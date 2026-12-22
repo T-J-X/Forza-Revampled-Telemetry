@@ -117,6 +117,10 @@ pub struct ScrimFit {
     pub stencil: Stencil,
     /// True when `stencil` is the car's own fit, false for the cover of a car that has none.
     pub learned: bool,
+    /// What a dash that is not set into the binnacle lights, `(x0, y0, x1, y1)` in the cluster's
+    /// local units: black then stands behind it and covers the car's dials
+    /// ([`ScrimFit::behind`]).
+    pub dash: Option<(f32, f32, f32, f32)>,
     /// The cowl's luminance next to the dials (linear; 0 = not sampled).
     pub cowl_luma: f32,
     /// Core alpha of the wheel-void pool behind the cluster (0..=1; 0 in hood and chase).
@@ -176,6 +180,7 @@ impl ScrimFit {
             void_feather: COLUMN_VOID_FEATHER,
             stencil,
             learned,
+            dash: None,
             cluster_origin: (
                 cockpit.anchor.0,
                 cockpit.anchor.1 - cockpit.height_offset_px * cockpit.scale,
@@ -211,12 +216,24 @@ impl ScrimFit {
         self
     }
 
-    /// True while the car has no fit of its own: the stencil is then black over its whole binnacle
-    /// ([`Stencil::unfitted_cover`]) and no carbon plate is drawn. The factory dials sit in a
-    /// different place in every car, so a plate cut for another one would leave them lit.
+    /// The fit under a dash that keeps its own size and place, because this car's opening is too
+    /// small for its figures or because the car has no fit, and that lights `marks` (local units):
+    /// black behind the dash and over the car's dials, and no carbon. Figures are hard to read on
+    /// bare carbon, and a plate that looks out from under a larger dash looks like a mistake.
+    #[must_use]
+    pub fn behind(mut self, marks: (f32, f32, f32, f32)) -> Self {
+        self.dash = Some(marks);
+        self
+    }
+
+    /// True where black covers the car's dials and no carbon plate is drawn: behind a dash that is
+    /// not set into the binnacle ([`ScrimFit::behind`]), and in any car with no fit of its own. The
+    /// factory dials sit in a different place in every car, so a plate cut for another one would
+    /// leave them lit: such a car is black over its whole binnacle ([`Stencil::unfitted_cover`]).
     #[must_use]
     pub fn is_cover(&self) -> bool {
-        !self.learned && matches!(self.style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted)
+        let carbon = matches!(self.style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted);
+        carbon && (!self.learned || self.dash.is_some())
     }
 
     /// A point on the 4K reference screen in the cockpit cluster's local units.
@@ -596,6 +613,10 @@ mod tests {
         };
         let s = ScrimFit::from_config(&cfg, FitView::Cockpit);
         assert!(s.learned && !s.is_cover());
+        // Behind a dash that does not go in, the same dials are covered in black.
+        let black = s.behind((-700.0, -300.0, 700.0, 230.0));
+        assert!(black.is_cover() && black.stencil == s.stencil);
+        assert!(!cockpit().behind((-700.0, -300.0, 700.0, 230.0)).is_cover());
         assert_eq!(
             s.stencil.shapes(),
             &[crate::stencil::GaugeShape::Circle {

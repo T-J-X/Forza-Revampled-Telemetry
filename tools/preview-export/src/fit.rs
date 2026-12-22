@@ -99,7 +99,7 @@ impl Ctx<'_> {
             Some(r) if !r.column => Layout::centered(r.placed.anchor, r.placed.scale, (W, H)),
             _ => base,
         };
-        let fit = ScrimFit::from_config(cfg, FitView::Cockpit).holding(placed.plate_foot);
+        let fit = placed.scrim(ScrimFit::from_config(cfg, FitView::Cockpit));
         let mut fit = scrim::pinned(fit, &base);
         if let Some(r) = self.r2.filter(|r| !r.column) {
             // Reference px map 1:1 to the target through the dash's own layout.

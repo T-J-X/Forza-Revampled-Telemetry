@@ -361,7 +361,7 @@ fn main() -> Result<()> {
                 let mut p = kit.begin_frame(&layout);
                 if matches!(sc.extra, Extra::Scrim | Extra::SetIn) {
                     let fit = fh6_core::ScrimFit::from_config(scrim_cfg, fh6_core::FitView::Cockpit);
-                    let fit = fh6_kit::scrim::pinned(fit.holding(placed.plate_foot), &layout);
+                    let fit = fh6_kit::scrim::pinned(placed.scrim(fit), &layout);
                     fh6_kit::scrim::draw_scrim(&mut p, &fit);
                     fh6_kit::scrim::draw_wash(
                         &mut p,

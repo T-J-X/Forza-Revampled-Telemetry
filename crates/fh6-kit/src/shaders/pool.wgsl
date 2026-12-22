@@ -15,7 +15,7 @@ struct Pools {
     origin: vec2<f32>,
     count: u32,
     pad: u32,
-    pools: array<Pool, 6>,
+    pools: array<Pool, 7>,
 };
 
 @group(0) @binding(0) var<uniform> pl: Pools;

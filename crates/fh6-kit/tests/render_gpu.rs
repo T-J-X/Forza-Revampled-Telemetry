@@ -723,7 +723,11 @@ fn a_dash_stands_on_black_glass_or_in_the_shadow_of_its_case() {
     let carbon = Rect::from_center_size(Vec2::ZERO, vec2(1900.0, 1060.0));
     let mut shown = |name: &str, stand: Stand, swing: f32| {
         // Two local units per 4K px, so the 3 px edge covers 3 px of this small target.
-        let seat = Seat { stand, px: 2.0 };
+        let seat = Seat {
+            stand,
+            px: 2.0,
+            clear: fh6_core::binnacle::GLASS_CLEAR_PX,
+        };
         render_named(&mut kit, &ctx, name, |p| {
             p.fill(&Shape::rect(carbon), Color::linear(0.2, 0.2, 0.2, 1.0));
             draw_seat(p, &seat, PlateLook::DEFAULT.swung(swing));

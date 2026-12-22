@@ -5,9 +5,9 @@ Built by `cargo run --release -p asset-forge -- scrim-plate <masters> <direction
 | File | What it is | Size | Bytes |
 |---|---|---|---|
 | `gloss/frame.png` | the plate's machined rim as a 9-slice (for housings; the overlay draws its rim as a line) | 192 x 192 | 32 KB |
-| `gloss/body.png` | one repeat of the gloss face under three positions of the key, one per colour channel (red -160°, green -135°, blue -110°); at rest median 0.0035, p95 0.0815, peak 0.346 linear | 2048 x 2048 | 7276 KB |
+| `gloss/body.png` | one repeat of the gloss face under three positions of the key, one per colour channel (red -160°, green -135°, blue -110°); at rest median 0.0036, p95 0.0813, peak 0.345 linear | 2048 x 2048 | 6976 KB |
 | `frosted/frame.png` | the plate's machined rim as a 9-slice (for housings; the overlay draws its rim as a line) | 192 x 192 | 29 KB |
-| `frosted/body.png` | one repeat of the frosted face under three positions of the key, one per colour channel (red -160°, green -135°, blue -110°); at rest median 0.0047, p95 0.0719, peak 0.319 linear | 2048 x 2048 | 7610 KB |
+| `frosted/body.png` | one repeat of the frosted face under three positions of the key, one per colour channel (red -160°, green -135°, blue -110°); at rest median 0.0049, p95 0.0720, peak 0.311 linear | 2048 x 2048 | 7178 KB |
 | `screw.png` | titanium screw (for housings) | 32 x 32 | 0 KB |
 | `dzus.png` | Dzus quarter-turn fastener | 32 x 32 | 1 KB |
 

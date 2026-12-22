@@ -82,6 +82,9 @@ pub struct Layout {
     pub safe: Rect,
     /// Target size in pixels.
     pub target: (u32, u32),
+    /// The dash draws its compact layout: the car's opening is too small to read its full one in
+    /// (`docs/design/SCRIM_FIT.md` §2c). Only ever set for a dash whose binnacle row names one.
+    pub compact: bool,
 }
 
 impl Layout {
@@ -124,6 +127,7 @@ impl Layout {
                 vec2(w - safe.side_px, h - safe.bottom_px),
             ),
             target,
+            compact: false,
         }
     }
 
@@ -190,6 +194,7 @@ impl Layout {
             envelope: Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0),
             safe: Rect::from_points(vec2(160.0 * k, 0.0), vec2(target.0 as f32 - 160.0 * k, h - 40.0 * k)),
             target,
+            compact: false,
         }
     }
 

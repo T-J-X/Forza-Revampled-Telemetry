@@ -482,8 +482,8 @@ fn dim_light(dim: f32) -> f32 {
 /// The soft black pools under the OSD, in target pixels: behind the live cluster, the focus
 /// echo, the driving position and the control column. They keep the menu dark over a bright game
 /// frame and are invisible on OLED black. `blocker` is the real dash blocker while it stands
-/// under the live cluster ([`live_backing`]): it is the backing then, and a car with no fit gives
-/// its black cover as pools. The driving position's pool shrinks with it above a raised cluster
+/// under the live cluster ([`live_backing`]): it is the backing then, and gives its black as pools
+/// where it draws no carbon. The driving position's pool shrinks with it above a raised cluster
 /// ([`drive_fit`]).
 ///
 /// The host passes them to `Kit::set_pools` every frame, as it passes [`underlay`] to
@@ -2625,9 +2625,9 @@ mod tests {
         assert_eq!(blocked.as_slice().len(), 2);
         assert!(alpha(&blocked, vec2(1150.0, 1825.0)) < 0.01);
 
-        // A car with no fit shows its black cover there, whole, with every other pool.
+        // A car with no fit shows its black there, whole, with the dash's and every other pool.
         let cfg = AppConfig::default();
-        let cover = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let cover = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit).behind((-700.0, -300.0, 700.0, 230.0));
         let covered = pools(&open_anim(1.0), frame, &layout, &cfg, Some(&cover));
         assert_eq!(covered.as_slice().len(), fh6_kit::MAX_POOLS);
         assert!(

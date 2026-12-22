@@ -5,7 +5,7 @@ use crate::math::{vec2, Rect, Vec2};
 use bytemuck::{Pod, Zeroable};
 
 /// Most pools one frame can have (`Kit::set_pools` keeps the first this many).
-pub const MAX_POOLS: usize = 6;
+pub const MAX_POOLS: usize = 7;
 
 /// Where an ellipse's fall-off bends, as a share of its radius, and the share of the core alpha
 /// left there.

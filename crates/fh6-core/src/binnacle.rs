@@ -9,6 +9,9 @@ use crate::fit::{opening, SCREEN_CENTRE};
 
 /// Black glass past a dash's outermost mark (4K px on the screen, at any scale).
 pub const GLASS_CLEAR_PX: f32 = 12.0;
+/// Black past the outermost mark of a dash that stands free of the carbon (4K px): no opening limits
+/// it, so its figures get more room to the edge.
+pub const FREE_CLEAR_PX: f32 = 28.0;
 /// The least carbon shown round a dash's glass or its own case (4K px).
 pub const CARBON_PX: f32 = 20.0;
 /// A scale this close to the least one still counts: 1% is under the glance gate's own spread.
@@ -24,6 +27,13 @@ pub struct DashFace {
     pub least_scale: f32,
     /// It draws its own case, so it sits straight on the carbon with no glass round it.
     pub own_case: bool,
+}
+
+/// Whether `cfg` hides the factory dials in full (carbon or, without room or a fit, black): only then
+/// does a dash stand on glass of its own. Through a thinner scrim the driver wants to see the car's.
+#[must_use]
+pub fn dials_covered(cfg: &AppConfig) -> bool {
+    matches!(cfg.oem_dash_style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted) && cfg.oem_dash_opaque_pct >= 100
 }
 
 /// Where a dash sits in a binnacle.
@@ -87,8 +97,7 @@ impl DashFace {
     /// [`DashFace::set_into`].
     #[must_use]
     pub fn in_binnacle(&self, cfg: &AppConfig, lowest: f32) -> Option<Inset> {
-        let carbon = matches!(cfg.oem_dash_style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted);
-        if !carbon || cfg.oem_dash_opaque_pct < 100 {
+        if !dials_covered(cfg) {
             return None;
         }
         self.set_into(opening(cfg)?, lowest)

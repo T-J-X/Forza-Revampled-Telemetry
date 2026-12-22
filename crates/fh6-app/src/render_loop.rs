@@ -332,13 +332,13 @@ struct DashBlocker {
     /// The carbon plate's light: the key swings with lateral G.
     look: PlateLook,
     wash: Wash,
-    /// What a dash that is set into the binnacle stands on: nothing of it is outside the carbon.
+    /// What the dash stands on, in the carbon or in front of black.
     seat: Option<Seat>,
 }
 
 /// Everything the dash lights, in cluster units: the cluster's envelope with `glow_reach` of
 /// room for glow that spills over it and, when a scrim is drawn, its dome or plate (the wash runs
-/// along the dome's top edge). The black cover of a car with no fit has no light to dim.
+/// along the dome's top edge). Black in place of the carbon has no light to dim.
 fn lit_area(layout: &Layout, glow_reach: f32, scrim: Option<&ScrimFit>) -> Rect {
     // A broken token must not turn the area inside out or make it infinite.
     let reach = if glow_reach.is_finite() {
@@ -865,9 +865,9 @@ impl Loop {
         };
         // The soft black under the frame goes to the kit as well: it writes it without blending,
         // where painting it cost about 0.4 ms of GPU time in a 4K frame. With the OSD open that is
-        // the OSD's. In the game it is the scrim's: the cover of a car with no fit, or the carbon
+        // the OSD's. In the game it is the scrim's: the black where no carbon is drawn, or the carbon
         // plate's wheel-void pool behind the cluster (Scrim v3 §2b), softer behind a dash with its
-        // own housing and gone behind one that is set into the binnacle.
+        // own housing and gone behind one that stands on glass or a case.
         let pools = match (osd, scrim.as_ref()) {
             (Some(o), _) if draw => o.host.pools(layout, o.frame, o.cfg, blocker.map(|(fit, _)| fit)),
             (None, Some(DashBlocker { fit, seat, .. })) if draw => {
@@ -1369,10 +1369,11 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         // Cockpit: scrim + wash under the cluster. Hood and chase: scrim 0 (`ScrimFit` gives 0).
         // It stays on the factory dials when the cluster is clamped to the screen, reaches down to
-        // hold a dash that is set into it, and as far as the game's wider view at speed moves the
-        // dials. The OSD holds the game still, and the dyno's speed is not the car's.
+        // hold a dash that is set into it (or is black behind one that is not), and as far as the
+        // game's wider view at speed moves the dials. The OSD holds the game still, and the dyno's
+        // speed is not the car's.
         let sway_mph = if osd_open || synthetic { 0.0 } else { data.speed_mph() };
-        let scrim_fit = ScrimFit::from_config(&cfg, view.fit_view()).holding(placed.plate_foot);
+        let scrim_fit = placed.scrim(ScrimFit::from_config(&cfg, view.fit_view()));
         let scrim_fit = scrim::pinned(scrim_fit, &base_layout).at_speed(sway_mph, &cfg);
         if let Some(learner) = learner.as_ref() {
             learner.tick(

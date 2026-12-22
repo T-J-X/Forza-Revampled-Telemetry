@@ -73,14 +73,21 @@ Shape test at the envelope: at y 1515 the core half-width is 592 px; at y 1760 i
 **Next, each in its own change:** the compact layouts for the dashes and cars §2c leaves outside; a car that fits itself on its first drive.
 
 ## 2c. The dash in the binnacle
-In the cockpit of a car with a fit, a dash is set into the opening instead of floating over it (the six-lead panel's placement A, 2026-12-16; Lead · Design, 2026-12-22). Code: `fh6_core::binnacle`, `fh6_kit::scrim::draw_seat`, `fh6_clusters::binnacle` (one row per dash).
+In the cockpit of a car with a fit, a dash is set into the opening instead of floating over it (the six-lead panel's placement A, 2026-12-16; Lead · Design, 2026-12-22). Where its figures would be too small to read there, and in a car with no fit, it keeps its own size and place on black glass of its own. Nothing a dash lights ever stands on bare carbon. Code: `fh6_core::binnacle`, `fh6_kit::scrim::draw_seat`, `fh6_clusters::binnacle` (one row per dash; `place` decides).
 
 **Size and place** (`DashFace::set_into`)
 - As large as the opening's width allows, never above its own size, with at least 20 px of carbon to each side, level in the plate and on the screen's centre line.
-- Never smaller than its live figures can be read: the row's `least_scale` is the smallest size at which the glance gate (`accessibility.blurGate`) still gives the gear 7:1 and every live figure 4.5:1, measured on the review renders with a 16 px margin round the figure. Where the opening is too small for that, the dash keeps its own size and place over the carbon.
+- Never smaller than its live figures can be read: the row's `least_scale` is the smallest size at which the glance gate (`accessibility.blurGate`) still gives the gear 7:1 and every live figure 4.5:1, measured on the review renders with a 16 px margin round the figure.
+- Where the opening is too small for that, the dash's **compact layout** goes in, if it has one (`Row::or_compact`): a second drawing with fewer, larger figures in a box of 1200 × 540 local units round the anchor. `Layout::compact` tells the dash to draw it.
 - A dash taller than the plate makes the plate reach down to hold it (`ScrimFit::holding`), with the dash's lowest mark still in the safe zone. It never grows up, where the cowl is.
 - No wheel-void pool then: nothing of the dash stands outside the carbon.
 - The driver's scale, height and anchor still apply on top.
+
+**A dash that does not go in** (neither layout reads, or the car has no fit)
+- It keeps its own size and place, on the same stand as in the carbon, with more room: its pane reaches 28 px past the outermost mark (one that follows dials keeps its 12).
+- Black instead of carbon (`ScrimFit::behind`): over the car's dials, opaque to the edge of its plate and soft over 8 px beyond, and behind everything the dash lights. A car with no fit has its whole binnacle in black, as in §2b.
+- Why not the carbon: figures are hard to read on it, and a plate's corners looking out from under a larger dash look like a mistake.
+- Only at 100% opacity with a carbon finish. Through a thinner plate or the dome the driver wants to see the car's own dials, so the dash stands on nothing there, as before.
 
 **What it stands on** (`Stand`)
 - **A pane of black glass** (off pixels) for a dash without a case: 12 px past its outermost mark, corners of 48 px at its own size (at least 26 on the screen).
@@ -88,7 +95,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 - **Its own case** for Bosch DDU, Valkyrie LMP1 and Retro Cyber (and an AMG MBUX dash with its slab on): a dark gap of 2 px round the outline and a soft shadow below it, on the carbon.
 - The pane's ground chamfer is 3 px wide, bright at the top left (0.19 linear) and dark at the bottom right (0.006), with a glint of at most 0.33 on the short stretch that faces the key. It swings with the plate's light.
 
-**Who goes in where.** Scales on the three measured cars with a roomy binnacle, from their calibrated plates (computed, 2026-12-22). A dash marked `-` needs its compact layout there. The Porsche 992's and the GT-R's openings are 766 and 608 px wide: 992 takes Bosch DDU at 0.89, Valkyrie LMP1 at 0.52 and Vision Spatial Glass at 0.50, the GT-R only Bosch DDU at 0.70.
+**Who goes in where.** Scales on the three measured cars with a roomy binnacle, from their calibrated plates (computed, 2026-12-22). A dash marked `-` needs its compact layout there; until it has one, it stands on black glass at its own size. The Porsche 992's and the GT-R's openings are 766 and 608 px wide: 992 takes Bosch DDU at 0.89, Valkyrie LMP1 at 0.52 and Vision Spatial Glass at 0.50, the GT-R only Bosch DDU at 0.70.
 
 | Dash | Least scale | Alpine | Subaru | Skyline |
 |---|---|---|---|---|
@@ -103,13 +110,13 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 | Valkyrie LMP1 | 0.42 | 0.74 | 0.84 | 0.84 |
 | Vision Spatial Glass | 0.42 | 0.70 | 0.83 | 0.80 |
 
-**A new dash** adds its row to `fh6_clusters::binnacle::row` once it has goldens: its bounds, its least scale and its stand. Its tests hold the row against the goldens. A dash without a row keeps its own placement.
+**A new dash** adds its row to `fh6_clusters::binnacle::row` once it has goldens: its bounds, its least scale and its stand, and those of its compact layout once that is drawn. Its tests hold the row against the goldens. A dash without a row keeps its own placement, with black behind the view's whole envelope.
 
 ## 3. Layering
 1. The game frame.
 2. **Scrim** (the plate, the cover or the dome), alpha × `OemDashOpaquePct`. The cover and the wheel void go to the kit as pools, under everything drawn, so glass refracts them too.
 3. **Binnacle ambient wash** (optional, the kit's wash, `fh6_kit::scrim::Wash`): a 1–2 px arc along the dome's top edge in the cluster's `primary` at alpha 12–35, brighter at night, like light spilling from the cluster onto the cowl lip. Never a fill.
-4. What a dash set into the binnacle stands on (§2c): its pane of black glass, or the gap and the shadow round its own case.
+4. What the dash stands on (§2c): its pane of black glass, or the gap and the shadow round its own case.
 5. The cluster (its glass at alpha 28–64 sits over the scrim's black, so glass reads as glass, not as a grey box).
 6. The OSD, when open.
 
@@ -130,7 +137,8 @@ In the low-seat target view (`target_wide_cockpit_fov.jpg`, `Param.y = −0.045`
 - No factory needle or digit visible at 100%, in day and night scenes: through the plate or the cover, beside it, or inside a glass dash; fitted, calibrated and unfitted; parked and at speed.
 - The dome has no visible edge, and neither its feather nor the plate's pool of light bands at 4K (dither on).
 - The plate's face holds its cap (p95 at most 0.20, glints at most 0.35), with the key at rest and swung to either side.
-- A dash set into the binnacle passes the glance gate at the size it has there, with at least 12 px of black glass past every mark, and no lit mark on the bare carbon.
+- A dash set into the binnacle passes the glance gate at the size it has there, with at least 12 px of black glass past every mark.
+- No dash has a lit mark on bare carbon, in any car, set in or not.
 - The scrim never overlaps the side mirrors, the A-pillar vents or the centre screen at default scale.
 - Hidden within 1 frame with the cluster (menus, pause, stale telemetry, Forza not focused).
 - Hood view shows no scrim.

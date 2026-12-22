@@ -11,7 +11,7 @@
 //! # use fh6_core::{AppConfig, FitView, ScrimFit};
 //! # fn draw(p: &mut Painter<'_>, cfg: &AppConfig) {
 //! let fit = ScrimFit::from_config(cfg, FitView::Cockpit);
-//! // The soft black (a car with no fit is all in it): `kit.set_pools(scrim::pools(...))`.
+//! // The soft black (all there is where no carbon is drawn): `kit.set_pools(scrim::pools(...))`.
 //! scrim::draw_scrim(p, &fit);
 //! let wash = scrim::Wash::from_config(cfg, p.palette().primary);
 //! scrim::draw_wash(p, &fit, wash);
@@ -26,7 +26,7 @@ use crate::painter::Painter;
 use crate::pool::{Pool, Pools};
 use crate::shape::{blob_distance, Dome, Glow, Outline, Piece, Shadow, Shape, Stroke};
 use crate::tokens::Tokens;
-use fh6_core::binnacle::GLASS_CLEAR_PX;
+use fh6_core::binnacle::{FREE_CLEAR_PX, GLASS_CLEAR_PX};
 use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::fit::ScrimFit;
 use fh6_core::stencil::{ref_to_target, GaugeShape, Stencil, MAX_SHAPES};
@@ -181,9 +181,9 @@ pub fn draw_scrim_with(p: &mut Painter<'_>, fit: &ScrimFit, look: PlateLook) {
 /// (4K reference px). A 911's five dials or a tach beside a screen become one plate.
 pub const PLATE_FUSE: f32 = 56.0;
 /// The blend where a hood lip meets the plate's body: small, because the smooth union swells an
-/// edge by up to `ln 2` times the blend where two pieces meet (56 px would flare the plate's top
-/// by 39 px past the board).
-pub const LIP_FUSE: f32 = 12.0;
+/// edge by up to `ln 2` times the blend where two pieces meet, and the lip's ends lie on the body's
+/// corners (12 px bent the plate's straight sides outwards by 5 px under the lip).
+pub const LIP_FUSE: f32 = 2.0;
 
 /// The blend a stencil's pieces are joined with: [`LIP_FUSE`] for a plate with a hood lip,
 /// [`PLATE_FUSE`] for separate dials.
@@ -390,8 +390,8 @@ fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, body: Option<ImageId>, dzus: 
     });
 }
 
-/// What a dash that is set into the car's binnacle meets the carbon with, in its local units
-/// (`docs/design/SCRIM_FIT.md` §2c).
+/// What a dash stands on in the cockpit, in its local units: set into the car's carbon plate, or
+/// free of it in front of black (`docs/design/SCRIM_FIT.md` §2c).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Stand {
     /// A pane of black glass with rounded corners round everything it lights (these bounds).
@@ -410,6 +410,8 @@ pub struct Seat {
     pub stand: Stand,
     /// One 4K reference px in the dash's local units.
     pub px: f32,
+    /// Black glass past its outermost mark (4K px).
+    pub clear: f32,
 }
 
 /// The most dials one pane follows.
@@ -436,20 +438,35 @@ const CHAMFER_KEY: (f32, f32) = (-130.0, 20.0);
 pub const CASE_GAP: f32 = 2.0;
 
 impl Seat {
-    /// `stand` under a dash drawn through `layout`.
+    /// `stand` under a dash set into the carbon and drawn through `layout`.
     #[must_use]
     pub fn new(stand: Stand, layout: &Layout) -> Self {
         let (k, _) = ref_to_target(layout.target);
         Self {
             stand,
             px: k / layout.scale.max(1e-3),
+            clear: GLASS_CLEAR_PX,
+        }
+    }
+
+    /// `stand` under a dash that stands free of the carbon: its pane has [`FREE_CLEAR_PX`] round the
+    /// marks. One that follows round dials keeps to them.
+    #[must_use]
+    pub fn free(stand: Stand, layout: &Layout) -> Self {
+        let clear = match stand {
+            Stand::Pane(_) => FREE_CLEAR_PX,
+            Stand::Dials(_) | Stand::Case(_) => GLASS_CLEAR_PX,
+        };
+        Self {
+            clear,
+            ..Self::new(stand, layout)
         }
     }
 
     /// The glass: its pieces, how many there are and their blend. No pieces for a dash with its
     /// own case.
     fn glass(&self) -> ([Piece; MAX_DIALS], usize, f32) {
-        let clear = GLASS_CLEAR_PX * self.px;
+        let clear = self.clear * self.px;
         let mut pieces = [Piece::circle(Vec2::ZERO, 0.0); MAX_DIALS];
         match self.stand {
             Stand::Pane(marks) => {
@@ -478,8 +495,8 @@ impl Seat {
     }
 }
 
-/// Draws what a dash stands on, after the carbon and before the dash: for a dash with its own case
-/// the dark gap round it and its shadow on the carbon; for the others the pane of black glass (the
+/// Draws what a dash stands on, after the scrim and before the dash: for a dash with its own case
+/// the dark gap round it and its shadow; for the others the pane of black glass (the
 /// panel's own black, an off pixel) in its contact shadow, with a ground chamfer that is bright
 /// towards the key and dark away from it, and swings with the plate's light (`look`).
 pub fn draw_seat(p: &mut Painter<'_>, seat: &Seat, look: PlateLook) {
@@ -601,7 +618,7 @@ pub fn pinned(mut fit: ScrimFit, base: &Layout) -> ScrimFit {
 }
 
 /// The scrim's soft black for `Kit::set_pools`, under everything drawn (so glass refracts it as
-/// well): the [`cover`] of a car with no fit, or the [`void_pool`] behind the cluster.
+/// well): the [`cover`] where no carbon is drawn, or the [`void_pool`] behind the cluster.
 #[must_use]
 pub fn pools(fit: &ScrimFit, layout: &Layout, cap: f32) -> Pools {
     let mut pools = cover(fit, layout);
@@ -611,11 +628,20 @@ pub fn pools(fit: &ScrimFit, layout: &Layout, cap: f32) -> Pools {
     pools
 }
 
-/// Softness of the cover's edge (4K reference px).
+/// Softness of the edge of the black over a car with no fit (4K reference px).
 pub const COVER_SIGMA: f32 = 24.0;
+/// The same where the dials are known, and behind a dash.
+pub const BLACK_SIGMA: f32 = 8.0;
+/// How far the black over a fitted car's dials reaches past its plate's outline (4K reference px):
+/// opaque to the outline's own edge.
+pub const BLACK_REACH: f32 = 2.0 * BLACK_SIGMA;
+/// The corner radius of that black (4K reference px), round the plate's own corners.
+const BLACK_RADIUS: f32 = 56.0;
 
-/// Black over the whole binnacle of a car with no fit ([`ScrimFit::is_cover`]), opaque at the
-/// fit's opacity. Empty for a fitted car, for the dome and when the scrim is off.
+/// The black where no carbon is drawn ([`ScrimFit::is_cover`]), opaque at the fit's opacity: over the
+/// dials of a fitted car, or over the whole binnacle of one with no fit, and behind the dash that
+/// stands in front of it ([`ScrimFit::behind`]). Empty where carbon is drawn, for the dome and when
+/// the scrim is off.
 #[must_use]
 pub fn cover(fit: &ScrimFit, layout: &Layout) -> Pools {
     let mut pools = Pools::NONE;
@@ -627,22 +653,36 @@ pub fn cover(fit: &ScrimFit, layout: &Layout) -> Pools {
         let (x, y) = fit.to_local((x, y));
         layout.to_target(vec2(x, y))
     };
-    for shape in fit.stencil.shapes() {
-        if let GaugeShape::RoundRect { x0, y0, x1, y1, r } = *shape {
-            pools.push(Pool::RoundRect {
-                rect: Rect::from_points(at(x0, y0), at(x1, y1)),
-                radius: r * k,
-                sigma: COVER_SIGMA * k,
-                alpha: fit.opacity,
-            });
+    let black = |rect: Rect, radius: f32, sigma: f32| Pool::RoundRect {
+        rect,
+        radius: radius * k,
+        sigma: sigma * k,
+        alpha: fit.opacity,
+    };
+    if fit.learned {
+        // One rectangle over all of them: the stencil may hold more shapes than a frame has pools.
+        if let Some((x0, y0, x1, y1)) = fit.stencil.bounds() {
+            let g = BLACK_REACH;
+            let rect = Rect::from_points(at(x0 - g, y0 - g), at(x1 + g, y1 + g));
+            pools.push(black(rect, BLACK_RADIUS, BLACK_SIGMA));
         }
+    } else {
+        for shape in fit.stencil.shapes() {
+            if let GaugeShape::RoundRect { x0, y0, x1, y1, r } = *shape {
+                pools.push(black(Rect::from_points(at(x0, y0), at(x1, y1)), r, COVER_SIGMA));
+            }
+        }
+    }
+    if let Some((x0, y0, x1, y1)) = fit.dash {
+        let marks = Rect::from_points(layout.to_target(vec2(x0, y0)), layout.to_target(vec2(x1, y1)));
+        pools.push(black(marks.expand(FREE_CLEAR_PX * k), GLASS_RADIUS, BLACK_SIGMA));
     }
     pools
 }
 
 /// The wheel-void pool behind the cluster (Scrim v3 §2b): a soft ellipse 1800 × 720 (4K px) under
 /// the cluster, kept clear of the plate, at `fit.pool` (capped by `cap` for dashes with their own
-/// housing). `None` when off, and for a car with no fit, whose [`cover`] backs the cluster.
+/// housing). `None` when off, and where the [`cover`] backs the cluster.
 #[must_use]
 pub fn void_pool(fit: &ScrimFit, layout: &Layout, cap: f32) -> Option<Pool> {
     let alpha = fit.pool.min(cap).clamp(0.0, 1.0) * fit.opacity.clamp(0.0, 1.0);
@@ -935,10 +975,11 @@ mod tests {
             let d = blob_distance(&pieces[..n], smooth, c);
             assert!(d <= -(FASTENER * 0.5), "fastener at {c:?} is {d} from the edge");
         }
-        // The lip does not flare the plate's top past the board's plate (x 1672–2188, ±8 px).
-        for x in [1655.0, 2205.0] {
-            for y in [1395.0, 1420.0, 1500.0] {
-                assert!(blob_distance(&pieces[..n], smooth, vec2(x, y)) > 0.0, "({x}, {y})");
+        // The plate's sides (x 1672 and 2188) run straight up to its corners under the lip.
+        for y in [1455.0, 1470.0, 1500.0, 1560.0] {
+            for (x, out) in [(1672.0, -1.0), (2188.0, 1.0)] {
+                let past = |by: f32| blob_distance(&pieces[..n], smooth, vec2(x + out * by, y));
+                assert!(past(1.6) > 0.0 && past(-0.1) < 0.0, "({x}, {y})");
             }
         }
         // Two dials far apart still get four fasteners on the plate.
@@ -1044,6 +1085,76 @@ mod tests {
             1,
             "the wheel-void pool"
         );
+    }
+
+    #[test]
+    fn black_hides_the_dials_behind_a_dash_too_large_for_the_opening() {
+        // The largest dash bounds in the catalog, at their own size.
+        let marks = (-720.0, -364.0, 720.0, 290.0);
+        for (car, dials) in MEASURED_CARS {
+            let measured = Stencil::from_shapes(dials);
+            // As the app learns it: one plate over the dials, or the dials alone.
+            for shapes in [measured.binnacle_fill().unwrap_or(measured), measured] {
+                let cfg = AppConfig {
+                    oem_dash_opaque_pct: 100,
+                    oem_gauge_shapes: shapes,
+                    ..AppConfig::default()
+                };
+                for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
+                    let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, target);
+                    let (px, dx) = ref_to_target(target);
+                    let parked = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit).behind(marks), &base);
+                    for mph in [0.0, 130.0, 261.0] {
+                        let fit = parked.at_speed(mph, &cfg);
+                        let pools = pools(&fit, &base, 1.0);
+                        assert_eq!(
+                            pools.as_slice().len(),
+                            2,
+                            "{car}: the dials and the dash, no wheel-void pool"
+                        );
+                        let covered = |p: Vec2| Pool::combined_alpha(pools.as_slice(), p);
+                        let zoom = speed_zoom(mph, cfg.wheel_less_cockpit_fov);
+                        for (dial, z) in dials.iter().flat_map(|d| [(d, 1.0), (d, zoom)]) {
+                            let at = dial.transformed(SCREEN_CENTRE, (z, z), (0.0, 0.0));
+                            let (x0, y0, x1, y1) = at.bounds();
+                            for i in 0..=24 {
+                                for j in 0..=24 {
+                                    let x = x0 + (x1 - x0) * i as f32 / 24.0;
+                                    let y = y0 + (y1 - y0) * j as f32 / 24.0;
+                                    if at.distance(x, y) > 0.0 {
+                                        continue;
+                                    }
+                                    let a = covered(vec2(x * px + dx, y * px));
+                                    assert!(a >= 0.998, "{car} at {mph} mph: ({x}, {y}) is {a} covered");
+                                }
+                            }
+                        }
+                        // Everything the dash lights stands on black, whatever the car looks like.
+                        for i in 0..=24 {
+                            for j in 0..=24 {
+                                let x = marks.0 + (marks.2 - marks.0) * i as f32 / 24.0;
+                                let y = marks.1 + (marks.3 - marks.1) * j as f32 / 24.0;
+                                let a = covered(base.to_target(vec2(x, y)));
+                                assert!(a >= 0.99, "{car}: ({x}, {y}) of the dash is {a} covered");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_dash_that_stands_free_has_more_glass_round_it_and_dials_keep_theirs() {
+        let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
+        let marks = Rect::from_points(vec2(-696.0, -364.0), vec2(697.0, 226.0));
+        let edge = |seat: Seat, at: Vec2| -seat.glass_distance(at).unwrap();
+        let left = vec2(-696.0, -60.0);
+        assert!((edge(Seat::new(Stand::Pane(marks), &layout), left) - GLASS_CLEAR_PX).abs() < 1e-3);
+        assert!((edge(Seat::free(Stand::Pane(marks), &layout), left) - FREE_CLEAR_PX).abs() < 1e-3);
+        const DIALS: [(Vec2, f32); 1] = [(Vec2 { x: 0.0, y: 0.0 }, 200.0)];
+        let rim = vec2(-200.0, 0.0);
+        assert!((edge(Seat::free(Stand::Dials(&DIALS), &layout), rim) - GLASS_CLEAR_PX).abs() < 1e-3);
     }
 
     #[test]

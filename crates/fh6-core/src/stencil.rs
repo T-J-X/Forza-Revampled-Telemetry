@@ -26,15 +26,20 @@ pub const REFERENCE_DIALS: (f32, f32, f32, f32) = (1705.0, 1405.0, 2150.0, 1585.
 pub const DEFAULT_MARGIN: f32 = 24.0;
 /// Largest margin the config accepts.
 pub const MARGIN_MAX: f32 = 120.0;
+/// Half the width of a plate's lip, and the radius of the body's corners under it. The lip's round
+/// ends lie on the body's top corners, so the plate's sides run straight up into its corners.
+pub const LIP_HALF_WIDTH: f32 = 16.0;
+/// How far the lip rises over the body's top in the middle of the plate.
+pub const LIP_RISE: f32 = 30.0;
 /// The reference binnacle's hood lip over the dials, for its plate's top edge: an arch rising
-/// 25 px over the plate's width, so the plate tucks under the lip as on the Scrim v3 clean-pass
-/// board (measured on that board's GT-R composite, ±8 px; before the margin).
+/// [`LIP_RISE`] over the plate's width, so the plate tucks under the lip as on the Scrim v3
+/// clean-pass board (measured on that board's GT-R composite, ±8 px; before the margin).
 pub const REFERENCE_LIP: GaugeShape = GaugeShape::Arch {
     cx: 1930.0,
-    cy: 2455.5,
-    r: 1030.5,
-    w: 16.0,
-    a: 0.2052,
+    cy: 2232.067,
+    r: 807.067,
+    w: LIP_HALF_WIDTH,
+    a: 0.273_511,
 };
 /// The reference plate's body below the lip (before the margin): x 1672–2188 and y 1415–1620
 /// once the margin is added, as on the board.
@@ -405,7 +410,7 @@ impl Stencil {
     #[must_use]
     pub fn reference_plate() -> Self {
         let (x0, y0, x1, y1) = REFERENCE_BODY;
-        Self::from_shapes(&[GaugeShape::round_rect(x0, y0, x1, y1, 4.0), REFERENCE_LIP])
+        Self::from_shapes(&[GaugeShape::round_rect(x0, y0, x1, y1, LIP_HALF_WIDTH), REFERENCE_LIP])
     }
 
     /// The plate for a car whose rev-linked dials these are: a body over its whole set of
@@ -431,17 +436,18 @@ impl Stencil {
         let h = tallest.3 - tallest.1;
         let half = (FILL_HALF * h).max(cx - x0).max(x1 - cx);
         let bottom = y1.max(tallest.3 + FILL_DOWN * h);
-        // The lip as on the reference plate: its top 30 px over the body's in the middle, its ends
-        // tucked into the body's top corners.
-        let (chord, sag) = (half - 24.0, 22.0);
+        // The lip as on the reference plate: its round ends on the body's top corners, its top
+        // LIP_RISE over the body's in the middle.
+        let (w, sag) = (LIP_HALF_WIDTH, LIP_RISE);
+        let chord = half - w;
         let r = (chord * chord + sag * sag) / (2.0 * sag);
         let mut fill = Self::from_shapes(&[
-            rect(cx - half, y0, cx + half, bottom, 4.0),
+            rect(cx - half, y0, cx + half, bottom, w),
             GaugeShape::Arch {
                 cx,
-                cy: y0 - 14.0 + r,
+                cy: y0 + w - sag + r,
                 r,
-                w: 16.0,
+                w,
                 a: (chord / r).clamp(-1.0, 1.0).asin(),
             },
         ]);
@@ -728,7 +734,7 @@ mod tests {
         // A bar of light says nothing about the instruments round it.
         let bar = Stencil::from_shapes(&[rect(1700.0, 1480.0, 2140.0, 1530.0, 6.0)]);
         assert_eq!(bar.binnacle_fill(), None);
-        // The lip keeps the reference plate's shape: 30 px over the body, its ends inside it.
+        // The lip keeps the reference plate's shape: 30 px over the body, its ends on its corners.
         let fill = Stencil::from_shapes(&[circle(1928.0, 1489.0, 92.0)])
             .binnacle_fill()
             .unwrap();
@@ -737,7 +743,8 @@ mod tests {
         };
         let (lx0, top, lx1, ends) = lip.bounds();
         assert!((y0 - top - 30.0).abs() < 0.5, "top {top}, body {y0}");
-        assert!(lx0 >= *x0 && lx1 <= *x1 && ends > *y0, "{lip:?}");
+        assert!((lx0 - x0).abs() < 0.1 && (lx1 - x1).abs() < 0.1, "{lip:?}");
+        assert!(ends > *y0, "{lip:?}");
         // A dial far to one side still sits under the plate.
         let side = Stencil::from_shapes(&[circle(1300.0, 1600.0, 90.0)]);
         let fill = side.binnacle_fill().unwrap();
