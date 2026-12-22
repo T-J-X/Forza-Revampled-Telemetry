@@ -10,6 +10,7 @@ Stopped on Lead · Efficiency's "save state"; carry on after its ring (13:00 UTC
 
 Next, in this order:
 
+0. **Read the specialist's rewritten pages first** (AGENTS, SKILLS and TASK of this dash, on `main` by then, else in the worktree `project-folder-org-7c7149`; the chat "Project folder organization", 2026-12-22). When they reach `main`, take main's copies and add this section to them. Their first find is question 160 below, with one test that proves it. They ask for one more picture in the request: the ring of look test 2 on board v4 beside `ref_13` and `ref_15`, all at one ring size. File v4 once, not in parts.
 1. **File the R0** (request in `D:\FH6\orchestrators\reviewers\requests\`, row in `mail\orch-supercar.md`, doorbell; orch-supercar first, then Lead · Design). It answers questions 159 to 165 of `20261222-1040_open-rulings-2.md` and asks whether drawing code may start on BRIEFING's four terms:
    - 159, the ring at 540 px with 43 px of metal and its centre 40 px above the anchor: the real share of its radius.
    - 160, one mark of the ring is one step of 500, 1,000 or 2,000 rpm on every car: recommended, drawn (`gen_v4.mjs`, `CAR=` and `LAW=`, `laws.sh`). The review car's face does not change. The scale then needs no learned peak power. If yes: `scale.rs` follows.
@@ -21,7 +22,7 @@ Next, in this order:
    - Also: neutral satin aluminium instead of titanium; the needle stays blue on the red face; the steady red glow behind the gear on the limiter, keep or drop (rule D); the 12 marks under rule C; torque in lb-ft; the car icon on AUTO only; the compact logo under 42 px.
 2. **Graphics card, one job of about 12 minutes** (cancelled at 11:15 with the save-state, so queue it again): six scenes of ring look test 3, then six cabin pictures at 1408x704, all in `work\2026-12-22\grain\seeds.py`. Judge them beside photo 13 and the film bar, put the winner's metal, lug and gasket numbers and the prompt into `recipe\recipe_wip.rs`, then into `tools/asset-forge/src/recipes/lfa_v10_nurburgring.rs`. The 4K cabin picture waits for Tools · ComfyUI's tile fix on `main`.
 3. **Penpot:** v4 full and compact on page `07 · LfaV10Nurburgring`.
-4. **Push the recipe**, wait for `ALL GREEN`, render the plates at 2x in three keys, post P3 and P4, Tools · Asset check, Lead · Design stage 4.
+4. **Push the recipe**, wait for `ALL GREEN` (the commits since `1b459579` have not been checked on GitHub: the run of `225c3da7` was cancelled for the merges), render the plates at 2x in three keys, post P3 and P4, Tools · Asset check, Lead · Design stage 4.
 5. **When on `main`:** `limiter_held` and `LimiterStyle` (the new `revs.rs` with 9 tests is in `work\2026-12-22\revs_hold\`), `FaceLight`, `Signals::trip` (replaces `Trip` in `readouts.rs`), keyline text.
 6. **Visual code**, then goldens, gates, bench, handover, closing review, panel, merge.
 
