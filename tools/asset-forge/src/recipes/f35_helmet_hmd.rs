@@ -28,8 +28,8 @@
 //!   with a level camera. [`haze`] then fades it by distance into a faint airglow at the limb. The
 //!   flat emissive plane before it had no relief, a displaced mesh read as snow dunes.
 //!   It renders a 4096 x 1024 luminance band with the level line on row [`HORIZON_ROW`] and the
-//!   deck's limb below it by the real dip angle; the dash draws it under the conformal horizon line,
-//!   inside the attitude window's faded edges, tinted the stroke hue and held under the 0.20 static cap.
+//!   deck's limb below it by the real dip angle; the dash draws it at 1:1 under the conformal horizon
+//!   line with faded edges, tinted the stroke hue and held under the 0.20 static cap.
 //!
 //! `cargo run --release -p asset-forge -- --masters f35_helmet_hmd build --set f35_helmet_hmd`
 //! (hold the local lane's GPU lock). `--only cloud_deck` runs the ComfyUI stage alone; `--only
@@ -149,12 +149,15 @@ const OPEN_SHARE: f32 = 0.018;
 /// stage refuses to run without it (the asset gate: no master is used before it passes).
 const PASSED_TILE: Option<&str> = None;
 
+/// The page's one scale (`RESEARCH.md` 11.12): the ladder, the flight path marker and this picture
+/// all sit at 18 px per degree at 4K, as the real page has them all at one scale.
+const PAGE_PX_PER_DEG: f32 = 18.0;
 /// The band's render size (px), the row of its level line (pitch 0) and the camera's focal length
-/// (px): 69 px per degree, twice the attitude window's 34.5, so the runtime band is conformal at 1:1.
+/// (px), which puts the runtime band, drawn at 1:1, on the page's scale.
 const BAND_W: u32 = 4096;
 const BAND_H: u32 = 1024;
 const HORIZON_ROW: u32 = 288;
-const FOCAL_PX: f32 = 3954.0;
+const FOCAL_PX: f32 = PAGE_PX_PER_DEG * 57.295_78 * (BAND_W as f32 / RUNTIME_W as f32);
 /// Cycles samples, and the volume bounces that carry light into the shaded sides.
 const SAMPLES: u32 = 48;
 const BOUNCES: u32 = 8;
@@ -189,12 +192,12 @@ const AMBIENT: f32 = 0.04;
 const MOON: (f32, f32, f32) = (-70.0, 14.0, 4.0);
 /// The haze: the distance over which the deck fades by 1 / e (m), the airglow it fades into (of
 /// the deck's p99.5) and the angle over which that glow dies out above the limb (degrees).
-const HAZE_M: f32 = 30_000.0;
+const HAZE_M: f32 = 20_000.0;
 const AIRGLOW: f32 = 0.10;
 const AIRGLOW_DEG: f32 = 0.6;
 
-/// Runtime band size (px): half the master, enough for the 560 x 240 window at 1:1 with the
-/// roll and pitch margins.
+/// Runtime band size (px): half the master, wide enough at 1:1 for the 1760 px hood page, and deep
+/// enough for the cockpit's deck, with the roll and pitch margins.
 const RUNTIME_W: usize = 2048;
 const RUNTIME_H: usize = 512;
 
@@ -703,7 +706,7 @@ fn build_band(ctx: &mut Ctx, scratch: &Path, tile: &Path, masters: Option<&Path>
             "color",
             format!(
                 "asset-forge f35_helmet_hmd: Blender Cycles {SAMPLES} spp, cloud volume from {tile_name} ({TILE_M} m a tile, \
-                 {RELIEF_M} m of relief), camera {CAM_HEIGHT_M} m above the deck, focal length {FOCAL_PX} px at {BAND_W}, moon \
+                 {RELIEF_M} m of relief), camera {CAM_HEIGHT_M} m above the deck, {PAGE_PX_PER_DEG} px a degree at {RUNTIME_W}, moon \
                  {MOON:?}, haze {HAZE_M} m; level line on row {} of {RUNTIME_H}",
                 HORIZON_ROW as usize * RUNTIME_H / BAND_H as usize
             ),
@@ -1187,9 +1190,11 @@ mod tests {
 
     #[test]
     fn band_is_conformal_at_runtime() {
-        // The attitude window's 34.5 px per degree (RESEARCH.md 11.2) at the band's centre.
         let runtime = FOCAL_PX * RUNTIME_W as f32 / BAND_W as f32;
-        assert!((runtime * 1.0_f32.to_radians().tan() - 34.5).abs() < 0.05);
+        assert!((runtime * 1.0_f32.to_radians().tan() - PAGE_PX_PER_DEG).abs() < 0.01);
+        // The hood page (1760 px) rolled 10 degrees with its 400 px of height still lies inside.
+        let (c, s) = (10.0_f32.to_radians().cos(), 10.0_f32.to_radians().sin());
+        assert!(1760.0 * c + 400.0 * s < RUNTIME_W as f32);
     }
 
     #[test]

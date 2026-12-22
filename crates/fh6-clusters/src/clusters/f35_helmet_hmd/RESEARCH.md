@@ -381,3 +381,20 @@ Tools · Asset check sent tile `_f` back twice: A11 on 2026-12-21 (the shared ha
 So a real deck is mostly mid grey, its dark share is veil and not sea, and its fine contrast is a third of round 3's. `deck_layout` in the recipe builds that form; its doc comment says how. The night tone stays where Asset check approved it on `_f` (linear p5 .011, p95 .565): a final grade gives .011 and .560 on the layout.
 
 **Tiling:** no half-offset pass. SDXL restyles a periodic layout; the small step it leaves at the wrap is removed with a periodic-plus-smooth decomposition (Moisan 2011, by FFT), which copies nothing; the 4x upscale runs over the tile padded with its own wrapped edges. On `_f`'s SDXL output this took the wrap step from 13.5 times the interior's to 0.1 times.
+
+### 11.12 One scale for the picture, the ladder and the marker (2026-12-22)
+
+On the real page the DAS picture, the pitch ladder and the flight path marker share one scale (11.2: 41.6 px per degree in both axes; that is what makes them conformal), and the picture lies behind the whole page. Board r3 has no picture, and its ladder has two scales: rung lengths at 34.5 px per degree, rung spacing at 15.6. So its ladder is squat (spacing / half rung 0.84, against 1.85 on the real page). For board r4:
+
+- **One scale, 18 px per page degree in both views:** ±5 degree rungs at ±90 px, half rungs 49 px (2.7 degrees), gap 54 px (3.0 degrees), the marker's cage at ±14.2 degrees (±256 px). At 18 the ±5 rungs still fit the 240 px window; at 20 they fall in its faded edge.
+- **No exaggeration:** pitch and roll at ×1 by default, so the rung labels are the car's real degrees (this settles D5; D8 keeps ×2 to ×4 as an option, with the labels divided to match). Pitch is not re-centred: on a 5 degree climb the +5 rung sits on the marker, as on the real page.
+- **The picture lies behind the page's lower half,** not in a 560 px box: the deck from its limb down to the envelope's edge, faded out at the sides and the bottom, black above the limb.
+- **The dip is real:** the horizon line marks level, and from 700 m above the deck its limb lies 0.85 degrees below that line, 15 px at 18 px per degree, as from a real cockpit.
+
+**Reference for the perspective view** (viewed and measured in the browser, not saved): "Clouds over the North Sea", Rose Abrams, CC0, 2048 x 1536, and "Chmury aerial", Andrzej Otrębski, CC BY-SA 4.0, 3559 x 2500, both on Wikimedia Commons: a stratocumulus deck in low light from an aircraft. Fine contrast (sd / mean of the linear luminance after a 65 px high-pass) by row below the glow's peak:
+
+| Photo | 94 px | 190 px | 334 px | 430 px | 600 px and more |
+|---|---|---|---|---|---|
+| North Sea | .017 | .047 | .104 | .21 | .19 to .28 |
+
+So the mounds are packed and flattened into thin bands far out, each with a lit side and a soft shadow, and the deck fades smoothly into the glow at the limb, with no hard horizon.
