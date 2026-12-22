@@ -7,7 +7,7 @@ Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps 
 2. A real `preview-export` build of `6da2adaa`, the render, and the picture comparison with v22d; HANDOVER `## Render evidence corrected`. Done: yes.
 3. GF5 (the RL13 note: the limiter look holds 0.5 s through a bounce). Ruled in before the panel, 2026-12-22. Merge `claude/limiter-hold` (`bc665558`, then `e4412b4b`), code and tests (`5884cee2`), the `--bounce` review sequence. Done: yes.
 4. GitHub's checks on the final head. Done: yes for `e4412b4b` (run 51031294664, all five jobs green); again if the head moves.
-5. Render that head; compare with the `6da2adaa` pictures; the full measurement log; a flash audit over a bounce; the brand zone at 1:1. Done: the main set and its comparison (all 20 stills identical); the rest is running (`chain42b.sh`).
+5. Render that head; compare with the `6da2adaa` pictures; the full measurement log; a flash audit over a bounce; the brand zone at 1:1. Done: the main set, its comparison (all 20 stills identical) and the 5% bounce in Strobe and Breath (both yes); the rest is running (`chain42c.sh`).
 6. Goldens twice on WSL lavapipe, and one bench pair, on the final head. Done: no.
 7. READY FOR GATE, then the panel (Orchestrator · Abstract runs it). Done: no.
 8. The coordinator's place in `MERGE-ORDER.md` (PR 178 and PR 183 go first), the rule 16 merge, MERGED. Done: no.
@@ -141,5 +141,5 @@ Reported, not changed (unchanged from v16d):
 - S17: the prompt's "seamless tileable" is dropped at the next etch regeneration.
 - The cold reviewer's "ball bearing" read of the unlit lamps: a plate look to take to Tools · Blender with the next plate.
 
-## Where it stands (2026-12-22 10:40 UTC)
-Code head `e4412b4b`, on top of PR 183's `22f6a0b6`. Both GATE YES of 2026-12-16 were withdrawn on 2026-12-22. The next step is the first open item under "Panel head (v24)". The scripts of the last round are `chain42.sh` (build, render, measure, bench) and `chain42b.sh` (the same from the second half of the render on) and the logs in `D:\FH6\dashes\faraday_mandala\review\r13\`; the pictures of `6da2adaa`, the baseline, are in `review\r13\baseline_6da2adaa\`.
+## Where it stands (2026-12-22 11:08 UTC)
+Code head `e4412b4b`, on top of PR 183's `22f6a0b6`. Both GATE YES of 2026-12-16 were withdrawn on 2026-12-22. The next step is the first open item under "Panel head (v24)". The scripts of the last round are `chain42.sh` (build, render, measure, bench) and `chain42c.sh` (the rest of the renders one by one in the build lane, then measure and bench) and the logs in `D:\FH6\dashes\faraday_mandala\review\r13\`; the pictures of `6da2adaa`, the baseline, are in `review\r13\baseline_6da2adaa\`.
