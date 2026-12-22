@@ -58,10 +58,13 @@ None yet.
 11. Unlit crown cells at 0.22 opacity, not the board's 0.14, so an unlit cell reads as a cell (the cold review, and the 2026-12-01 audit's RetroCyber smudge finding).
 12. The faceplate reflection at 0.4 (dark glass) and 0.25 (clear) of the Blender render: at full strength the cold reviewer read it as a smudge.
 13. The gear's shift halo at 0.1 and the upshift pulse as a 2 px streak 140 px long: the cold reviewer read the stronger versions as a soft numeral and stray blobs.
+14. Lit slats driven at full from the second slat up (`slat_level`, `SLAT_LIT`), not the board's 70%: the board drew 70% on a bare screen, and here the slot mask (median 0.57) and the dark glass sit on top. The idle slat alone keeps the rest level (0.2 cap test). Fix1 and fix2 measured 0.04 to 0.06 on the sun band against the board's 0.23 to 0.27, because every slat under the build-up zone sat at the idle rest level.
+15. The bright layer's bloom at 0.3 strength (the tokens' threshold 0.7): at the tokens' 0.8 the white gear wore a halo twice its width, where the board draws a tight glow.
+16. A dark body behind the sun (`NIGHT_GROUND`), so the gaps between the slats are black as on the board, not the purple sky.
 
 ## Known issues / debt
 - The OSD has no per-dash `config.extra` rows, so the six Retro options are set in `config.json` only. A shared OSD change, not made here.
-- The ridge is flat in the review renders: the review telemetry sends no height change.
+- The review telemetry sends no height change, so the review renders show only the board's far range (`RANGE`); the car's own elevation relief rides on it in the game (unit-tested, not rendered).
 
 ## Direction check (first build, 2026-12-16; render `D:\FH6\dashes\synthwave_outrun\renders\2026-12-16_first_build\`)
 
@@ -95,3 +98,5 @@ Its findings, each fixed or not:
 - Held sequence (`held_sequence/`, RL5, RL13, RL22): the shift hold, frames 12-41 at 8470/8530 rpm, flashes nowhere (RL5: yes). The limiter hold, frames 45-71 (27 frames): only the crown, 10 Hz at 3 on / 3 off, worst field 11431 px² of 21526, 36 px tall, no red flash, every rate over 3 Hz seen (RL13: yes; the one-second count is NOT ASSESSED, 27 frames). Frames 72-95 (upshift to 5th) show the upshift pulse, the gear's repaint and the speed's digits changing, single events, not a strobe; rechecked with `motion` on the next render.
 - RL17: `no_shift_cue` hides the shift state and the 14th slat, and the limiter still shows (the kit's `Signals::no_shift_cue` contract); unit test `no_shift_cue_never_shows_the_shift_state_but_the_limiter_still_shows`.
 - RL20: on the limiter the gear carries the shared HeroGear 2 Hz pulse (`draw_with` applies `pulsed`); no strobe sits beside the gear (the crown is at the screen's top). At the shift point the gear has its steady `secondary` halo.
+
+- Merge path (orch-retro, 2026-12-16): the branch keeps orch-retro's 32 commits (its own work, the branch was cut from it on purpose) and merges them into `main` with the dash by rule 16. Whichever Retro dash merges first carries them, the rest merge `main` cleanly (same SHAs), and orch-retro's PR #92 then shows merged. The workspace fmt gate covers `tools/asset-forge/src/recipes/glyph_dot_matrix.rs`; if it is not rustfmt-clean it is formatted on this branch before the merge.

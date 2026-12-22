@@ -100,9 +100,9 @@ const GHOST_SLAT: f32 = 0.07;
 const SLAT_ALPHA: f32 = 0.7;
 /// See [`SLAT_ALPHA`].
 const SLAT_REST: f32 = 0.55;
-/// A lit slat's drive once the build-up starts: full, because the slot mask (median 0.57) and the
-/// dark glass sit on top, so the board's 70% on a bare screen measures about 0.25 relative
-/// luminance only when the beam is driven at full under the mask (fix1: 0.06 at 70%).
+/// A lit slat's drive once the sun rises past the idle slat ([`slat_level`]): full, because the
+/// slot mask (median 0.57) and the dark glass sit on top of what the board drew at 70% on a bare
+/// screen (the board's lit slats measure 0.23 to 0.27 relative luminance).
 const SLAT_LIT: f32 = 1.0;
 /// The bloom of the bright layer: the tokens' threshold, a third of their strength, so the gear
 /// keeps the board's tight glow (at the tokens' 0.8 the white gear wore a halo twice its width).
@@ -310,6 +310,17 @@ fn slat_band(g: &Geo, k: usize) -> (f32, f32) {
     (bottom, bottom - (g.slat_h0 + g.slat_dh * k))
 }
 
+/// The lit slats' drive for `lit` slats lit: the rest level while only the idle slat is lit
+/// (at most 0.2 relative luminance), full from the second slat up (board R3 lights them at 70%
+/// on a bare screen, which under the slot mask and the dark glass needs the beam at full).
+fn slat_level(lit: usize) -> f32 {
+    if lit <= 1 {
+        on_screen(SLAT_ALPHA * SLAT_REST)
+    } else {
+        SLAT_LIT
+    }
+}
+
 /// The sun's half-width at height `y`.
 fn chord(g: &Geo, y: f32) -> f32 {
     let dy = y - g.horizon;
@@ -371,6 +382,9 @@ const NIGHT_GROUND: u32 = 0x03_02_06;
 /// The faceplate reflection's strength for the dark and the clear glass (the Blender render is
 /// lit for a showroom; in the binnacle it is a faint sheen, never a grey haze over the black).
 const REFLECTION: [f32; 2] = [0.4, 0.25];
+/// The share of the screen's width and height, from its top left, where the faceplate render has
+/// light (`crt_glass.png`: the rest stays under 0.002 relative luminance).
+const REFLECTION_LIT: [f32; 2] = [0.52, 0.41];
 /// The dark faceplate's tint (multiplied over the screen with the mask).
 const DARK_GLASS: [f32; 3] = [0.92, 0.9, 0.96];
 /// Half the side of the square inside the corner fall-off's clear disc (radius 0.9 of the unit
@@ -900,9 +914,7 @@ impl SynthwaveOutrun {
     /// shift point.
     fn draw_sun_lit(&self, p: &mut Painter<'_>, g: &Geo) {
         let build = self.staging.build;
-        // The rest level at idle only; any build-up drives the beam to full (the glow grows on).
-        let rest = on_screen(SLAT_ALPHA * SLAT_REST);
-        let level = rest + (SLAT_LIT - rest) * (build * 4.0).min(1.0);
+        let level = slat_level(self.staging.slats.iter().filter(|&&lit| lit).count());
         for k in 0..boot_slats(self.boot) {
             if !self.staging.slats[k] {
                 continue;
@@ -1208,8 +1220,15 @@ impl SynthwaveOutrun {
         if let (true, Some(img)) = (reflection > 0.0, self.images.glass) {
             p.scoped(|p| {
                 p.set_blend(BlendMode::Add);
+                // Only the render's lit corner: elsewhere it stays under 0.002 (invisible at 0.4).
+                let lit = rect(
+                    w.min.x,
+                    w.min.y,
+                    w.width() * REFLECTION_LIT[0],
+                    w.height() * REFLECTION_LIT[1],
+                );
                 p.fill(
-                    &Shape::rect(w),
+                    &Shape::rect(lit),
                     ImagePaint::new(img, w).tint(Color::WHITE.fade(reflection)),
                 );
             });
@@ -1407,6 +1426,13 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_idle_slat_rests_and_a_rising_sun_is_driven_at_full() {
+        assert!(slat_level(0) < SLAT_LIT && slat_level(1) < SLAT_LIT);
+        assert_eq!(slat_level(2), SLAT_LIT);
+        assert_eq!(slat_level(SLATS), SLAT_LIT);
     }
 
     #[test]
