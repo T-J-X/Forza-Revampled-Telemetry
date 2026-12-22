@@ -116,6 +116,7 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
+| Rack Focus | race lap under power, rear wheelspin | `drivetrain` (SPIN: the driven wheels' slip ratio), `tyre_combined_slip` (a tyre past its grip) |
 
 Every other dash's inputs are reachable in the common scenarios.
 
@@ -170,7 +171,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `AeroSmokeTunnel` | Aero Smoke Tunnel | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RattrapanteSector` | Rattrapante Sector | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SapphireMystery` | Sapphire Mystery | `rpm`, `max_rpm`, `gear`, `speed` |
-| `RackFocus` | Rack Focus | `rpm`, `max_rpm`, `gear`, `speed` |
+| `RackFocus` | Rack Focus | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `drivetrain`, `power`, `tyre_slip_ratio`, `tyre_combined_slip`, `tyre_temp`, `fuel`, `race_progress` |
 | `BionicSpaceframe` | Bionic Spaceframe | `rpm`, `max_rpm`, `gear`, `speed` |
 | `GeodesicWell` | Geodesic Well | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Lightpainter` | Lightpainter | `rpm`, `max_rpm`, `gear`, `speed` |

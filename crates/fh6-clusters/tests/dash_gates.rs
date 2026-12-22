@@ -565,6 +565,43 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
+    // RackFocus's SPIN lamp reads the slip of the wheels that are driven (front drive in the base
+    // packet, and only the rears spin here), and its tyre seats the grip each tyre uses. A lap is
+    // under way, so the lap tile, a low tank and a hot tyre are drawn too.
+    (
+        ClusterTheme::RackFocus,
+        Scenario {
+            name: "race lap under power, rear wheelspin",
+            packet: |i| {
+                let secs = i as f32 * SEQUENCE_DT;
+                let base = base_packet();
+                FH6TelemetryData {
+                    accel: 230,
+                    tire_temp_fl: 184.0,
+                    tire_temp_fr: 186.0,
+                    tire_temp_rl: 214.0,
+                    tire_temp_rr: 236.0,
+                    tire_slip_ratio_fl: 0.02,
+                    tire_slip_ratio_fr: 0.02,
+                    tire_slip_ratio_rl: 1.3,
+                    tire_slip_ratio_rr: 1.3,
+                    tire_combined_slip_fl: 0.4,
+                    tire_combined_slip_fr: 0.4,
+                    tire_combined_slip_rl: 0.6,
+                    tire_combined_slip_rr: 0.6,
+                    fuel: 0.62,
+                    lap_number: 2,
+                    race_position: 4,
+                    best_lap: 92.4,
+                    last_lap: 93.1,
+                    current_lap: 41.0 + secs,
+                    current_race_time: 226.5 + secs,
+                    distance_traveled: 7_350.0 + base.speed_ms * secs,
+                    ..base
+                }
+            },
+        },
+    ),
     // AmgMbuxSupersport's torque model: under the idle with power on, the idle is the model's
     // floor of n (τ = P·60 / (2π·max(rpm, idle, 500))).
     (

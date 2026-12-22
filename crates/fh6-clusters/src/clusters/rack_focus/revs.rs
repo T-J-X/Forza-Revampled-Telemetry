@@ -180,6 +180,11 @@ impl Revs {
         }
     }
 
+    /// True from the first pair on: the bar's fill then comes up to its full light (RL18).
+    pub(super) fn staged(&self) -> bool {
+        self.pairs[0].0
+    }
+
     /// Where the shift mark stands along the bar (0 to 1) while the red zone shows.
     pub(super) fn shift_mark(&self) -> Option<f32> {
         self.shift_at.filter(|_| self.pairs[RED_ZONE_PAIR].0)

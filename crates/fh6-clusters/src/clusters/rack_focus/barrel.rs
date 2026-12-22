@@ -100,9 +100,19 @@ pub(super) fn studio(azimuth: f32) -> (usize, f32) {
     (if off < 0.0 { 1 } else { 2 }, off.abs())
 }
 
+/// The light on the white paint of the iris ring where it stands `up` radians above the index
+/// line: the barrel's overhead softbox, seen by a surface that turns away under it. A fit to the
+/// look test of the barrel; `studio` swings the lobe with the light.
+pub(super) fn paint_light(up: f32, studio: (usize, f32)) -> f32 {
+    /// Where the lobe stands under each light, in radians.
+    const LOBE: [f32; 3] = [0.35, 0.35, 0.35];
+    let centre = LOBE[0] + (LOBE[studio.0.min(2)] - LOBE[0]) * studio.1;
+    0.30 * (up - centre).cos().max(0.0).powf(1.4) + 0.012
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::rack::{Load, Rack};
+    use super::super::rack::{Load, Rack, Settings};
     use super::*;
 
     fn load(brake: f32) -> Load {
@@ -113,7 +123,7 @@ mod tests {
             car: 1,
             live: true,
             hood: false,
-            trigger: None,
+            settings: Settings::default(),
         }
     }
 

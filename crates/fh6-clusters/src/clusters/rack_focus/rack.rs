@@ -10,6 +10,7 @@
 //! diameter, so the blur is linear in the amount `e` and the iris ring reads `T = 2 / e`
 //! ([`t_stop`]). The numbers are checked against the thin-lens formula in the tests. Plane 1's blur
 //! is a stylisation (2.2 px where the lens gives 4): the rev bar must stay readable under load.
+use fh6_core::config::AppConfig;
 use fh6_kit::math::{finite_or, vec2, Vec2};
 use fh6_kit::Easing;
 
@@ -18,7 +19,7 @@ pub(super) const G_ENTER: f32 = 0.85;
 /// Combined g under which the car counts as calm.
 const G_CALM: f32 = 0.5;
 /// Brake that opens the iris, and under which the car counts as calm.
-pub(super) const BRAKE: f32 = 0.35;
+const BRAKE: f32 = 0.35;
 /// Seconds the car must stay calm, without a break, before the iris closes.
 const CALM_S: f32 = 0.4;
 /// Seconds the iris stays open at least, so a chicane is one pull and not three.
@@ -32,7 +33,7 @@ const WINGS_LEAD_S: f32 = 0.05;
 const SPIKE_G: f32 = 3.0;
 const SPIKE_S: f32 = 0.05;
 /// A frame this long means the stream stalled: nothing eases across it.
-const STALL_S: f32 = 0.09;
+pub(super) const STALL_S: f32 = 0.09;
 
 /// The widest and the smallest stop on the iris ring.
 pub(super) const T_OPEN: f32 = 2.0;
@@ -42,9 +43,49 @@ pub(super) const T_CLOSED: f32 = 22.0;
 const SIGMA: [f32; 2] = [2.2, 8.0];
 /// How far each plane slides against plane 0 with the iris open and the head thrown sideways.
 const SLIDE: [f32; 2] = [0.5, 4.0];
-/// The light plane 2 loses with the iris open (0.15 in reduced-flash mode).
-const DIM: f32 = 0.30;
-const DIM_REDUCED: f32 = 0.15;
+/// The light plane 2 keeps with the iris open. In reduced-flash mode it loses half as much.
+const LIGHT: f32 = 0.70;
+
+/// The driver's own pull: keys of `config.json`, applied on the next frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Settings {
+    /// `RackFocusTriggerG`: the g that opens the iris, instead of the one learned from the car.
+    pub trigger: Option<f32>,
+    /// `RackFocusBrake`: the brake that opens it, 0 to 1.
+    pub brake: f32,
+    /// `RackFocusBlur`: the blur of plane 2 in px, plane 1 in step with it. At 0 no plane goes
+    /// soft or moves.
+    pub blur: f32,
+    /// `RackFocusLight`: the light plane 2 keeps.
+    pub light: f32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            trigger: None,
+            brake: BRAKE,
+            blur: SIGMA[1],
+            light: LIGHT,
+        }
+    }
+}
+
+impl Settings {
+    pub(super) fn read(cfg: &AppConfig) -> Self {
+        let number = |key: &str, lo: f32, hi: f32| {
+            let v = cfg.extra.get(key)?.as_f64()? as f32;
+            v.is_finite().then(|| v.clamp(lo, hi))
+        };
+        let own = Self::default();
+        Self {
+            trigger: number("RackFocusTriggerG", 0.4, 2.0),
+            brake: number("RackFocusBrake", 0.1, 1.0).unwrap_or(own.brake),
+            blur: number("RackFocusBlur", 0.0, 12.0).unwrap_or(own.blur),
+            light: number("RackFocusLight", 0.35, 1.0).unwrap_or(own.light),
+        }
+    }
+}
 
 /// What the rack needs from a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -61,8 +102,7 @@ pub(super) struct Load {
     pub live: bool,
     /// The hood view, whose wings go first.
     pub hood: bool,
-    /// The OSD's fixed trigger, instead of the learned one.
-    pub trigger: Option<f32>,
+    pub settings: Settings,
 }
 
 /// One plane's part in the pull: from where, to where, and how far along.
@@ -190,6 +230,7 @@ pub(super) struct Rack {
     /// Planes 1 and 2.
     pulls: [Pull; 2],
     booted: bool,
+    settings: Settings,
 }
 
 impl Rack {
@@ -206,6 +247,7 @@ impl Rack {
             grip: Grip::new(0),
             pulls: [Pull::at_rest(1.0); 2],
             booted: false,
+            settings: Settings::default(),
         }
     }
 
@@ -213,6 +255,8 @@ impl Rack {
     /// as it closes.
     pub(super) fn update(&mut self, load: &Load, reduced: bool, dt: f32) {
         let dt = finite_or(dt, 0.0).max(0.0);
+        let own = load.settings;
+        self.settings = own;
         if !load.live {
             // Paused, in a menu or stale: sharp at once, and the next live frame starts sharp.
             self.open = false;
@@ -238,9 +282,9 @@ impl Rack {
         self.grip.update(load.car, g, load.speed_ms, dt);
         self.throw = throw_of(load.g[0], self.throw, dt);
         let brake = finite_or(load.brake, 0.0);
-        let loaded = g >= load.trigger.unwrap_or_else(|| self.grip.trigger()) || brake >= BRAKE;
+        let loaded = g >= own.trigger.unwrap_or_else(|| self.grip.trigger()) || brake >= own.brake;
         self.since_open += dt;
-        self.calm = if g < G_CALM && brake < BRAKE {
+        self.calm = if g < G_CALM && brake < own.brake {
             self.calm + dt
         } else {
             0.0
@@ -288,7 +332,7 @@ impl Rack {
         self.pulls[1].amount(&self.ease)
     }
 
-    /// Plane 1: the rev bar and the tiles' figures.
+    /// Plane 1: the stone, the rev bar and the tiles' figures.
     pub(super) fn plane1(&self) -> Focus {
         Focus {
             light: 1.0,
@@ -298,14 +342,16 @@ impl Rack {
 
     /// Plane 2: the tiles, the lamps and the labels.
     pub(super) fn plane2(&self, reduced: bool) -> Focus {
-        self.focus(1, if reduced { DIM_REDUCED } else { DIM })
+        let lost = 1.0 - self.settings.light;
+        self.focus(1, if reduced { lost * 0.5 } else { lost })
     }
 
     fn focus(&self, plane: usize, dim: f32) -> Focus {
         let e = self.pulls[plane].amount(&self.ease);
+        let depth = self.settings.blur / SIGMA[1];
         Focus {
-            sigma: SIGMA[plane] * e,
-            slide: vec2(SLIDE[plane] * e * self.throw, 0.0),
+            sigma: SIGMA[plane] * depth * e,
+            slide: vec2(SLIDE[plane] * depth * e * self.throw, 0.0),
             light: 1.0 - dim * e,
         }
     }
@@ -358,7 +404,7 @@ mod tests {
             car: 7,
             live: true,
             hood: false,
-            trigger: None,
+            settings: Settings::default(),
         }
     }
 
@@ -581,7 +627,10 @@ mod tests {
         // The OSD's own trigger wins.
         let mut r = sharp();
         let load = Load {
-            trigger: Some(0.3),
+            settings: Settings {
+                trigger: Some(0.3),
+                ..Settings::default()
+            },
             ..cornering(0.55)
         };
         run(&mut r, &load, 0.4, DT);
