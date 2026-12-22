@@ -1,90 +1,102 @@
 # F35HelmetHmd: rules for this dash
 
-This file adds to [root AGENTS.md](../../../../../AGENTS.md) and [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then [RESEARCH.md](RESEARCH.md), which holds the facts, the mappings and the open questions behind every line here.
+The page a pilot sees inside the F-35 helmet, turned into a dash: thin green lines and boxed figures floating on black, a tilting ladder, and a small winged marker that shows where the car is really going. No screen, no case, no hardware.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md) (section 11 is measured from the real page and wins over the sections before it).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `F35HelmetHmd`, `f35_helmet_hmd` |
-| Build #, catalog row | 28, row 18 |
-| Category, shelf | Sci-Fi, shelf 3 (`catalog.rs`) |
-| Family | ADAS & HUD, spec [adas-hud.md](../../../../../docs/design/families/adas-hud.md) (moved here from Sci-Fi on 2026-11-21: it shares the flight-path marker, boresight and horizon) |
-| Target | `recreation`: it rebuilds the "virtual HUD" page of the F-35 Gen III Helmet Mounted Display as closely as the public sources allow; step 1 produces the feature inventory (RESEARCH.md R1 to R10, C1 to C8) and lists every deliberate change |
-| Views | cockpit (anchor (1920, 1835), envelope 1440 × 560) and hood (anchor (1920, 1760), envelope 1760 × 400) |
-| Pattern-setter | no (the family's is `TeslaAdas`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `F35HelmetHmd`, `f35_helmet_hmd`, "F-35 Helmet HMD" |
+| Build | #28, catalog row 18 |
+| Category, shelf | Sci-Fi, shelf 3 |
+| Family | [adas-hud](../../../../../docs/design/families/adas-hud.md) |
+| Target | `recreation` of the helmet's forward page, from public sources only |
+| Views | cockpit: anchor (1920, 1835), 1440 x 560; hood: anchor (1920, 1760), 1760 x 400 |
+| Design hat | 3D |
+| Penpot page | `07 · F35HelmetHmd`; the five board ids are in [README.md](README.md) |
+| Branch and PR | `claude/dash-f35-helmet-hmd-961739`, PR 166 (draft) |
+| Chat | "Build F35HelmetHmd dash", `local_2d8512c9-a58d-4abc-a76b-79cbe6b1cb8e` |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it. `spec.md` is a copy of the brief; where the two differ, the catalog wins.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a symbology engineer for fighter head-up and helmet displays: you drew the symbol sheets, wrote the drive laws and the priority tables that a symbol generator runs, and checked them frame by frame on cockpit tape and in the helmet rig. On this dash you answer for two things: every symbol stands where its angle puts it, and no line covers a figure.
 
-Design Council **3D** leads (family ADAS & HUD, by the phase 7 mapping in `program/phases/07-cluster-factory/AGENTS.md`). Root AGENTS.md describes 3D as the "Tesla FSD 3D Multi-Car ADAS & Vector Visualisation Director", with a background in autonomous-vehicle visualisation; its written mandate covers `TeslaAdas`, so this dash takes the family's HUD grammar: thin monochrome strokes, a boresight and a flight-path marker whose gap reads without numbers.
+What those years tell you here:
 
-## Rules that bind it
+- **The ladder rides on the marker.** On the real page the gap in the horizon is centred on the marker to 1 px, while both stand 11° right of the middle between the boxes. The F-16 tape shows the same: rungs within 2 px of the marker, 92 and 102 px off the gun cross. On board r3 the ladder stays in the middle, so in the drift state the marker lands on the `-5` label, 54 px under the horizon, and a level road reads as a 3.5° dive. Move marker, ladder, horizon and bank arc as one group; the deck only tilts and rises with them, and the boxes never move. [the real page; reference 12 at 64 and 68 s; both measured 2026-12-22]
+- **One rotation for marker, ladder and bank pointer.** Slip carries the marker along the tilted horizon, not along the screen: its height is climb × cos φ + slip × sin φ. On r3 the pointer also goes the wrong way: with the right end of the horizon 3° up it stands 5.5 px left of centre, where the T-45 tape has it on the right. Put all of them under one transform, and test it. [reference 13, page 4, equation 1; reference 15 at 18 s; r3 measured]
+- **A rung number is a promise.** r3 prints `5` on rungs 78 px from the horizon, 15.6 px a degree, while the old motion plan moves the ladder 56 px a degree: a 5° hill would read 18. The real page has one scale both ways, 41.6 px a degree up and 41.9 sideways. Board r4 has one as well, 18 px a degree: the `5` rungs at 90 px, and slip, pitch and climb by the same number. [r3 measured; `RESEARCH.md` 11.2, and 11.12 on the branch]
+- **Lines give way to figures.** On the real page the horizon stops 11 px, a quarter of a degree, short of the wing tips, and the side of a box is broken for 33 px where `R 7,850` stands in its way. On r3 a slip of 1.5° runs the wing 8 px into the horizon. Cut every line 9 px clear, with this right of way: figures, marker and caret, boxes, horizon, rungs, deck. [the real page, measured 2026-12-22]
+- **The marker has short wings and a long tail.** On the real page the ring is 1.1° across, a wing 0.8° and the tail 0.9°. r3 has 28, 24 and 14 px: the tail is half the ring. At r4's 18 px a degree the true size is 20, 14 and 16 px, little for the one mark that carries the slip. Keep the proportions, and show it at that size and at 38, 27 and 31 px. The second ring inside it is another symbol (our reading): leave it out. [the real page, measured 2026-12-22; sizes computed]
+- **All symbols lie at one depth.** The helmet shows both eyes the same picture, focused at infinity. A shadow, a tilt or a stack of layers says "screen". What floats is the difference between the boxes, which move 0 px, and the group, which follows the car. [`RESEARCH.md` R1]
+- **A line is a bell, not a bar with a halo.** On reference 8 the box line is about 11 px wide at half its height, with a round top, and 3 px further out the picture is back at its own level. The line is at least 3.3 times as bright as that picture; its white core is film that clipped. On r3 each line is flat from edge to edge, at a luminance of 0.749 or 0.52. Start from a 3 px stroke at full over a 5 px stroke at 30%, both in the one green, and keep the deck under a line at a third of it or less. [reference 8, crop 790,920 to 1040,1060, measured 2026-12-22]
+- **The picture under the lines is moonlight, not heat.** Low cloud does not show in a thermal picture, because it is about as warm as the ground; by moonlight it does. So the deck is what a night camera sees: bright tops, black gaps, a low moon. And the gaps shut at a slant, mainly because the sides of the clouds come into view: one satellite study counts 22 to 29% more water cloud at its most slanting angles. Even the lowest row of our band is seen 70° off straight down, so hardly a gap may show; a flat plane leaves them all open, a cloud with real height closes them. [[NASA, 2012-09-27](https://science.nasa.gov/earth/earth-observatory/marine-layer-clouds-off-the-california-coast-79758); [MODIS view-angle study, section 3.2](https://pmc.ncbi.nlm.nih.gov/articles/PMC4370763); the recipe's camera at `73657c6e`, computed]
+- **Jitter is this helmet's known fault.** The programme's testimony of 2013 lists it. At r4's 18 px a degree, one pixel is 0.056° of body shake. Filter the whole group once, with the 80 ms that `Signals::slip_deg` already has; a second filter on one part pulls the marker off the horizon. [`RESEARCH.md` R8; `crates/fh6-kit/src/cluster.rs`]
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the lock line and the gear box's 4 px top bar strobe (10 Hz, 50% duty); the `SHIFT` cue is steady; static strokes (boresight, window edges, brackets) stay at or under 0.20 relative luminance.
-- DESIGN_BAR §5: measure GPU in both views and in the parked state, keep goldens on lavapipe in WSL, check the hood envelope (1760 × 400) and the 4-digit fit.
-- The target rule (CATALOG, "Target"): a `recreation` rebuilds its real display; the order of authority puts the real display first, then the brief, then the family spec, then the category.
-- The Sci-Fi category line: a render must show "A piece of future or film hardware that still reads as a dash first: gear, speed and shift lights at a glance." The category note: the real helmet and head-up display conventions lead; the Sci-Fi category adds no film styling.
-- The family spec: HUD members follow collimated aviation symbology; the honesty rule (no map, route or traffic data presented as sensor data).
-- No row in "Real geometry and maths"; the mappings are kinematics only (RESEARCH.md sections 4 and 5).
-- The brief's Risk line: ladder at alpha 140 with only ±2 rungs, no halo below rank 3, exaggerated and sprung roll and pitch with the baseline removed, the hue lifted to OKLCH L ≥ 0.80 so the gear passes 7:1, only generic HUD conventions, never an exact copy of a real aircraft's format; hood: tapes (boxes) at ±560 and a 760 × 150 attitude window; under 0.06 ms.
-- Pre-research corrections that win over the brief: boxes, not tapes (Lockheed's published view, R4 and R5); the flight-path marker cages at the window edge (about ±20°), not ±35°.
-- The asset rule (CLUSTER_PROMPT, "Asset rules"): one bespoke ComfyUI and one bespoke Blender asset, visibly used; RESEARCH.md section 8 offers three gaps for a stroke display and leaves open how the rule applies.
+You send it back when:
 
-## TJX's words
+- with no climb, the marker's centre is more than 2 px off the horizon line, at any slip or roll;
+- a line runs through a figure, or a wing touches the horizon or a rung;
+- the bank pointer stands under the low end of the horizon;
+- the rung numbers and the pixels a degree disagree;
+- a gap in the deck is still open just under the horizon, or the deck is brighter than a third of the line over it.
 
-TJX has given no verdict on this dash, on the ADAS & HUD family or on the Sci-Fi category (`tjx-verdicts.md` names none of them; no thread has run). RESEARCH.md section 9, D8 carries over "TJS's 'change needle colour' idea" to the stroke colour, weight and halo.
+## Settled decisions
 
-On every dash:
-- TJX, 2026-11-23, on early procedural-only previews ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)): "straight factory"; "force it to use blender and comfyui, we want the best not subpar".
-- TJX, 2026-11-27 (CLUSTER_PROMPT step 5): "2027 future not anything less".
-- TJX, 2026-12-01 (`D:\FH6\audit\2026-12-01\findings.md`): "Seriously make sure all threads are correct alot of work looks like shit".
+- **The colour is `#66FF4D`, configurable** (TJX, 2026-12-16). The brief's `#3CFF7A` is out.
+- **TJX sits about 1 m from the screen** (2026-12-16). All type passes at that distance; strokes go from 4 to 3 px on board r4 (`RESEARCH.md` 11.10).
+- **Boxes, no tapes.** The published view of the real page has boxed figures. The revs are read on the line at the top.
+- **The gear takes the place of the boxed heading**, top centre. The speed box is left, the rpm box right.
+- **One hue.** Every state must therefore read by shape: an open or a closed box, a short or a full line, a boxed word.
+- **The marker is held at 256 px each side**, which is 14.2° at r4's scale, with a dashed line back to the centre; it never flashes there. The brief's 35 degrees would leave the window.
+- **A dim night cloud deck lies under the lines**, below the horizon. Board r4's plan puts it behind the whole lower half of the page, faded at the sides and the bottom, in place of the 560 px window (`RESEARCH.md` 11.12, on the branch). It stands in for the helmet's night picture. It is scenery: no target, track, map or traffic on it.
+- **Dropped:** the visor reflection plate (invisible, or a painted optic) and the glow look-up table (the kit's glow does it).
+- **No marks of the aircraft's or the helmet's maker.** The logo zone shows the driven car.
 
-## What it must never look like
+## TJX's words on this dash
 
-- A filled green box or a full-canvas white wash: v1 drew both, and the brief bans them.
-- The LCD helmet's green glow over the whole frame (RESEARCH.md R7): the dash recreates the OLED helmet, lit strokes only, true black elsewhere.
-- A flat outline sheet of thin shapes with no hierarchy (tjx-verdicts, "This is ass"): the gear and the `SHIFT` box must win the glance, the ladder stays at alpha 140.
-- A copy of a real aircraft's format, weapon symbology, or any maker or program mark (Lockheed, Collins, Elbit).
-- Its sibling `WindshieldHud`: that dash keeps the civil-car AR grammar and no pitch ladder; this one owns the ladder, the boresight and the winged flight-path marker.
-- Procedural-only work ("straight factory").
+- 2026-12-16, how far TJX sits from the TV: "About 1 m"
+- 2026-12-16, which green: "Real yellow-green"
+- 2026-12-01, on the work of all chats, not of this one alone: "Seriously make sure all threads are correct alot of work looks like shit"
 
-## Done means
+No verdict of TJX on the look of this dash is on file.
 
-- The Done rule (CATALOG, "The auto-chain", "Words with one meaning"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its signature moment works in `mockups/F35HelmetHmd/sequence/`: the lock line fills outside-in; at the shift rpm the four corner brackets snap into a closed box round the gear and a boxed `SHIFT` lights steady above it; on the limiter only the lock line and the box's 4 px top bar strobe; in a drift the flight-path marker slides off the boresight by β at 14 px/°, joined by a 1 px leash, caged at the window edge with a dashed ghost; below 5 m/s the marker fades out over 120 ms.
-- Both views exist and fit their envelopes; the hood shows ±1 rung in its 150 px window.
-- Its unit tests assert, without a GPU, RESEARCH.md section 5: β = 14.04° and 196.5 px at (5, 20) m/s; −6.84° and −95.8 px at (−3, 25); 45° and caged at (10, 10); vertical 0.955° and 53.5 px at (0.5, 30); 56 px per real degree of pitch; `#3CFF7A` at OKLCH L 0.879 and 15.8:1 on black.
-- Recognisable parts of the real page: a boxed speed on the left and a boxed value on the right, a heading scale, a winged flight-path marker over a thin pitch ladder, positive rungs solid and negative dashed, all in one hue on nothing.
-- Everything else: CLUSTER_PROMPT.md "Exit criteria".
+## The rev limiter
+
+The real page has a heading scale along the top and a bracket that closes when a value is on target. Those two carry the revs. Lead · Design ruled on 2026-12-22, 07:40 UTC (`D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`, rows 59 and 60, general answer D): r3's twelve dashes count as a strip and go; the ticks stay as the scale; the revs are one line along it; the limiter is the piece where that line meets the gear's box.
+
+| State | What the dash does |
+|---|---|
+| Rest | the scale with its ticks, thin and at 0.20 or less; the rev line dark; the gear's box dim |
+| Build-up | one line grows along the scale from both ends towards the gear's box |
+| Shift | the line is full up to its two short ends at the box, which stay dark; the box is closed and bright, and a boxed `SHIFT` stands under it, all steady |
+| Limiter | the same picture, steady, the gear too; only the two ends at the box flash: a mirrored pair, each at most 42 px with its glow, in the display's brightest green |
+
+Board r3 and the brief flash the whole 760 px line and the box's top bar, both far over 42 px. The plan of board r4 on the branch (`RESEARCH.md` 11.13, 2026-12-22 09:51 UTC) does not carry the ruling yet: it flashes two carets of 30 x 34 px beside a boxed `LIMIT`, and runs the line on round the box to the middle of its lower edge. Correct the first before r4 is drawn; show the second as a proposal.
+
+## What must be recognisable
+
+A boxed speed left and a boxed value right; a ticked scale on top; a ladder with solid rungs above the horizon and dashed ones below (six dashes to a half), each with an end tick pointing to the horizon; a small circle with wings and a tail; a small caret at its left wing; under them an arc of short bank ticks, wider than the ladder; one green line weight; nothing filled except the glyphs.
+
+## Never
+
+- A filled green box, a green wash over the frame, or a glow that lifts the black. The dash follows the later helmet, whose dark parts are dark.
+- A flat sheet of outlines in which every line is as loud as the gear.
+- Lock boxes, diamonds or any weapon sign that suggests a target the game does not send.
+- Bright static lines: boxes, brackets, ticks and labels stay at or under 0.20. So do the horizon and the rungs, for as long as they stand level and still.
+- The road scene of TeslaAdas or the windscreen graphics of WindshieldHud.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written (pre-research, 2026-11-28) |
-| Sources | Drive [`f35_helmet_hmd\references\`](https://drive.google.com/drive/folders/1dm7hCqjKcMTlh98BuBOBtl-_U7sQOW93) with `SOURCES.md` | listed in RESEARCH.md section 10; the Drive app was not mounted on 2026-12-01, so the folder's contents are unverified |
-| Reference photos | `D:\FH6\dashes\f35_helmet_hmd\` | no `references\` folder; RESEARCH.md section 2 lists 14 images for the PC to fetch |
-| Penpot page | `07 · F35HelmetHmd` in the master file | not created; no page or board ID recorded |
-| Masters | `D:\FH6\dashes\f35_helmet_hmd\masters\` | a `prebuild-worktree\computed\` folder holds `hmd_stroke_glow_master.png` and `antiglare_matte_grain` masters (colour, height, normal); not on `main`, no bespoke masters yet |
-| Runtime assets | `assets/clusters/f35_helmet_hmd/` | does not exist; no pre-build kit (procedural only by the brief) |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Recipe | [`tools/asset-forge/src/recipes/f35_helmet_hmd.rs`](../../../../../tools/asset-forge/src/recipes/f35_helmet_hmd.rs) | registered, empty (11 lines) |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/F35HelmetHmd_01_idle.png` to `_04_drift_braking.png` and `F35HelmetHmd_hood_01_idle.png` to `_04` | eight goldens of the scaffold frame (lavapipe, 2026-11-30) |
-| Renders | `mockups/F35HelmetHmd/` (gitignored); `D:\FH6\dashes\f35_helmet_hmd\renders\goldens-main\` | no dash render yet; the D: folder holds copies of the eight scaffold goldens |
-| FH6 drive | `D:\FH6\dashes\f35_helmet_hmd\` with `research\`, `boards\`, `masters\`, `renders\` | `research\` holds copies of `RESEARCH.md`, `README.md` and `spec.md`; `boards\` is empty |
+| What | Where |
+|---|---|
+| References | `D:\FH6\dashes\f35_helmet_hmd\references\` with `SOURCES.md`; "reference 8" is `ref_08_...`, "reference 12" is `12_...`. The real page itself is copyrighted, link only |
+| Boards | `D:\FH6\dashes\f35_helmet_hmd\boards\` (newest: `r3_*.png`) |
+| Findings on boards r2 and r3 | `D:\FH6\dashes\f35_helmet_hmd\boards\r2_review_orch-reviewers\FINDINGS.md` |
+| Cloud tiles | `D:\FH6\dashes\f35_helmet_hmd\masters\comfyui\` |
+| Asset check record | `D:\FH6\orchestrators\tools\asset-checks\f35_helmet_hmd.md` |
+| Recipe | [f35_helmet_hmd.rs](../../../../../tools/asset-forge/src/recipes/f35_helmet_hmd.rs), filled on the branch only |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Sci-Fi follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+Beyond the shared Done rule: beside the measured page the boxes, ladder, scale and marker sit where the real ones do; in a drift the marker leaves the centre by 18 px for each degree of slip, stays on the horizon and is held at the edge; the unit tests hold the values of `RESEARCH.md` section 5; all four rev states read apart in one colour.

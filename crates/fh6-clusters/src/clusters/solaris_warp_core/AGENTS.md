@@ -1,91 +1,99 @@
 # SolarisWarpCore: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md).
+A reactor instrument for the cockpit: two upright plasma columns, each held by ten titanium coils, stand either side of the gear. The plasma climbs with the revs and pinches with boost. No numeral says "rpm": the columns and the arc over the gear do.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every cell below, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash | `SolarisWarpCore` (`solaris_warp_core`), `ClusterTheme::SolarisWarpCore` |
-| Build # and catalog row | build #46, catalog row 24 (a rebuild: the v1 module is at commit `21e8a06`, `crates/fh6-clusters/src/legacy/solaris_warp_core.rs`) |
-| Category and shelf | Sci-Fi, shelf 4 (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Sci-Fi, FUI / film dialect, spec [sci-fi.md](../../../../../docs/design/families/sci-fi.md); pattern-setter `RetroCyber` |
-| Target | `concept`: no real car. [RESEARCH.md](RESEARCH.md) §1 names the benchmark: the Gas Dynamic Trap at the Budker Institute, Novosibirsk, a long straight axisymmetric magnetic mirror (JET and W7-X stay as mood references for the coil hall) |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on main, 2026-12-01 | ☐ not started; [mod.rs](mod.rs) is the shared scaffold |
+| Names | `SolarisWarpCore`, `solaris_warp_core` |
+| Build | #46, catalog row 24 |
+| Category, shelf | Sci-Fi, shelf 4 |
+| Family | [sci-fi](../../../../../docs/design/families/sci-fi.md) |
+| Target | `concept`, a rebuild (v1 is at `21e8a06`) |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3C |
+| Penpot page | `07 · SolarisWarpCore`, `e6c95bd1-6edc-80d6-8009-07f05392ce4c` |
+| Branch and PR | `claude/dash-solaris-warp-core-7ca262`, PR 154 (draft) |
+| Chat | "Build SolarisWarpCore dash", `local_7cc1c7a9-f306-4dcc-bdae-894fb02fa18a` |
 
-## Who leads
+## Who you are
 
-Design Council hat **3C** (sci-fi, retro, synthwave and abstract; [phase 7 AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md)). Root AGENTS.md's 3C mandate is written for the VFD dialect (`RetroCyber`, `SynthwaveOutrun`); this dash belongs to the family's other dialect, FUI and film hardware, and takes from 3C the ownership of the Penpot page, the signature moments and the design part of the closing review.
+You have 39 years of experience as a builder of straight magnetic mirror traps: you wound and stacked their round coils, set the end pair to the mirror ratio, and filmed the plasma through the gaps between the coils. On this dash you answer for plasma that is seen to stand inside real coils, and for every number the model prints.
 
-## Rules that bind it
+What those years tell you here:
 
-- **DESIGN_BAR §1** ([DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md)): the five goldens at 1:1 (`RetroCyber` is this family's), the Drive `solaris_warp_core\references\` folder and the reuse gate before Penpot.
-- **DESIGN_BAR §4**: the 12-pod strip fills outside-in and is the only part that strobes; the arc bridge is steady; coil hoops and every static rim at or under 0.20 luminance; tyre cells without glow.
-- **DESIGN_BAR §5**: KPR9 raw-material prompts for the plasma striations (never "gauge"); AHP11 envelope; AHP12 macro crops of a coil hoop and the arc ends; OOP9 parked GPU cost (the parked car is still by rule); DGM10 the plasma constants from Fitzpatrick, Haines and the Balmer data; DGM11 diesels with high boost, NA cars that never pinch, EVs; DGM15 pre-flight charts; DGM13 lavapipe goldens.
-- **Family spec, FUI dialect**: hairline structure, procedural geometry, a three-term neon light (core, 6 px halo, 24 px bloom at 0.12), glitch only as an event and never on the hero gear, Chakra Petch labels, no glow on ranks 4 and 5; signature sector boot within 1 s and skippable, gear and speed live from frame 1.
-- **Sci-Fi category, "A render must show"**: "A piece of future or film hardware that still reads as a dash first: gear, speed and shift lights at a glance."
-- **Maths row** (CATALOG, "Real geometry and maths"): trapped fraction √(1 − 1 ÷ R_m); Bennett μ₀I² = 8πN k_B(T_e + T_i); the column radius goes as I^(−3/2) under adiabatic compression; the fallback is this model at a lower resolution, not curl noise. Tests assert mirror ratio 4: loss-cone half-angle 30.00°, trapped fraction 0.8660.
-- **Pre-research corrections** (the brief's "Checked by pre-research" line, which wins): I^(−3/2) holds for γ = 5/3 (I^(−1) at γ = 2) and Z = 1; the curl-noise fallback conflicts with the maths row; circular hoops, not D-shaped; end coils carry about 8.4 times the current for R_m = 4; the white core is palette, since hot plasma's core is dark in visible light; benchmark the Gas Dynamic Trap.
-- **Idle is still** (brief's Risk line, RESEARCH.md §3 motion rule): the plasma noise advances only by distance and boost, never by the clock.
-- **Flash and telemetry** (CATALOG): only the strip strobes, 10 Hz at 50% duty, a 2 Hz breath in gentle mode; the arc never flickers; tyre temperature, fuel, torque and distance are decoded, offset confirmed at check C; models say `MODEL`.
-- **Risk line** (brief): column plasma peaks at 70% luminance while the gear is 100% ink on a dimming pad; two 90 × 380 noise columns plus bloom about 0.12 ms; the arc is a single SDF capsule.
+- **You look through a coil.** On board r5 each hoop has an opening 12 px high. The sprites have none: tilted 6 degrees with an 11 px bar, the front and back halves touch, and the plasma reads as a bar behind slats. Model the hoop at 10 degrees with an 8 px bar on a 54 px centre line: 116 px wide, opening 10.8 px. [measured on `r5_02` at x 1615 and on the runtime sprites; `ring_arc` in the recipe]
+- **Plasma stands in the bore.** The end winding is one sprite laid over the plasma, so the column starts behind a drum, and at idle 9 of its 30 px show. Give the winding a back half and a front half, as the hoops have. [`draw_coils` on the branch; the sprite's top edge is at y 103, the idle plasma's at y 94]
+- **The end pair makes the mirror, so count its turns.** The model gives it 8.4 times a hoop's current, for a mirror ratio of 4. Three turns at a hoop's current reach 1.6. Twelve, four high and three deep, reach 4.3 and measure 128 by 48 px, about the winding of board r5 (130 by 51). The sprite is 108 by 42, no wider than a hoop. [loop sum of RESEARCH.md 4.1 with centre lines at 47, 54 and 61 px; measured]
+- **Streaks have a scale.** The tile is drawn 1024 px wide, so a filament shows 4% of it: the light changes by 2% across the right one, and by 29% across the left one, in one ridge at its edge. Drawn 256 px wide, the tile puts about six ridges and a change of 37% across 40 px. [measured on `plasma_striation_luma.png` with the mapping of `draw_striation`]
+- **A pattern flows only while it overlaps itself.** Along the column the streaks lose half their likeness within 43 px. The code scrolls 64 px a metre: 42 px a frame at 88 mph, 105 px at full boost. From there on they flicker instead of flowing. Keep the step under 20 px a frame; the law is in SKILLS.md. [autocorrelation measured on the tile; `advect` and `STRIATION_SLOW` on the branch]
+- **The light sits in the skin.** A hot core hardly shines in visible light, the cool edge does: on MAST the edge line is 2.0 to 2.7 times as bright as the plasma just inside it. Our three layers peak in the middle. Keep the approved light core, and add a 2 px skin on each side, at least twice as bright as the trough between skin and core. [measured on reference 04; RESEARCH.md 4.4]
+- **Field lines set the width, density sets the light.** Within 100 px of the column's middle the tube narrows by only a tenth, 40 to 36 px. So a front that stands there keeps its width and fades. The board ends it square; the code draws it to a point over the top 22%. Keep the width and fade the last fifth, the core last. [flux-tube row of RESEARCH.md 11.2; `TIP` in `mod.rs`]
+- **The plasma is the lamp.** It lights a coil by the length of column that coil can see: 0.81 of full one hoop below the plasma's top, 0.5 at the top, 0.19 one hoop above, 0.08 two above. Give each hoop's plasma-lit sprite that opacity; a mask cut at the plasma's height would look painted. [inverse-square law along a line 54 px away, computed: (1 + d/√(54² + d²))/2]
+- **Nothing floats beside a magnet.** Coils whose currents run the same way pull each other together. On Q-cumber bolts tie the two cheeks of the end coil; on the trap clamps sit all round each coil. Ours hang in space. Show two thin dark rods behind the hoops on board r6, beside the same crop without them, and let Lead · Design choose. [references 15 and 02; [Ampère's force law](https://en.wikipedia.org/wiki/Amp%C3%A8re%27s_force_law)]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself, and [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md) holds none on the Sci-Fi family. On its target and the bar every dash meets:
-- 2026-11-28 (CATALOG, "Target"): "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
-- 2026-11-27 (CLUSTER_PROMPT.md step 5, the bar for every direction check): "2027 future not anything less".
-- 2026-11-23, on procedural-only previews (tjx-verdicts, "Rejected"): "force it to use blender and comfyui, we want the best not subpar".
+- a hoop's opening is under 9 px at its middle, or the plasma's foot ends in a straight cut instead of in the winding's bore;
+- on a 3x crop you count fewer than four streaks in either column;
+- a tyre bar, a label or a coil is brighter than the plasma body beside it (on r5 the tyre bars are 0.452, the plasma 0.193);
+- the two hoops nearest the plasma's top carry the same light;
+- the arc's outer segments, which light first, do not show whole (on r5 the winding hides 20 of their 36 px).
 
-## What it must never look like
+## Settled decisions
 
-- **Procedural-only** hardware (rejected 2026-11-23, above): the coil hoops are rendered titanium hardware, the plasma dressing a ComfyUI texture over the model.
-- **Family "Is not"**: a flat framed rectangle, always-on scanlines over off pixels, rainbow bargraphs, cyan, magenta and yellow at equal weight everywhere.
-- **The audit's findings on the family pattern-setter `RetroCyber`** (2026-12-01): over the GPU limit (p50 0.506 ms against 0.5 ms); unlit segments as near-invisible smudges; a gear digit that breaks the family's colour set.
-- **Clock-driven plasma** that moves at idle; **columns that out-shout the gear** (brief's risk).
-- **A light sabre**: a palette core with no edge sheath (RESEARCH.md §4.4 recommends a faint brighter shoulder at the rim).
-- **A tokamak**: D-shaped hoops belong to a torus; this is a straight mirror with circular hoops and a heavier end pair.
-- **Curl noise drawing the figure**: noise only dresses the model's envelope.
-- **A sibling**: `NeuralCyberSynapse` (one central organic tree), `TeslaAdas` (a road scene). The tell: two straight symmetric pillars with titanium hoops and an arch over the gear.
-- **The v1 module**: a rebuild starts from this research and the brief, not from the v1 look.
-- No findings of its own reviews yet; the audit of 2026-12-01 has no section for this dash.
+- **Benchmark:** the Gas Dynamic Trap at the Budker Institute, a straight magnetic mirror machine: round coils on one axis, the end pair heavier. JET and W7-X give mood only (RESEARCH). No visible-light photo of the trap's own plasma was found, so its colour and texture come from references 04, 05 and 18.
+- **Board r5 is the design in force** (Lead · Design, 5 of 5, 2026-12-16 12:41): `D:\FH6\dashes\solaris_warp_core\boards\r5_02_mid_cruise.png` and its six neighbours.
+- **No pod strip.** Lead · Design refused the 12 pods of board r4 (2026-12-16 11:11): a row laid over columns that already carry the revs, and a strobe that was too big. The rev arc ends in one keystone over the gear.
+- **Coils:** circular titanium hoops, ten a column; the first and last are wide end windings. Static p95 at most 0.20 on every key.
+- **Plasma height is the revs, plasma width is the boost.** Drawn 40 px wide at rest and 22 px at 20 psi, from the Bennett pinch relation. The dash prints that law's temperature ratio, x1.00 to x2.22, with the label PINCH MODEL, because it is a model, not a reading.
+- **Striations** move with distance travelled and with boost, never with the clock. The tile is a 0.70 to 1.0 multiplier on the plasma (Lead · Design, 2026-12-16 13:26).
+- **Floats on black:** no housing is drawn on the board. The binnacle's own housing is still to be designed (TASK item 2).
+- **Gear steady while the keystone strobes** (Lead · Design, 2026-12-16): no pulse at the limiter.
 
-## Done means
+## TJX's words on this dash
 
-- The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moments work from telemetry: plasma rises in both columns in step with rpm; boost pinches each filament from 40 to 22 px by a = 40 × (1 + 0.48968·boost⁺)^(−3/2); lateral G pushes the plasma up to 18 px toward one wall; at the shift rpm a steady 6 px arc in the shift colour bridges over the gear while only the strip strobes; on an upshift each coil the plasma drops through gives a one-frame 60% rim flash, top to bottom, within 50 ms; the boot energises the coils in pairs from the base in 5 steps; a parked car revving in neutral is still.
-- The unit tests assert, without a GPU: R_m 4 gives 30.0000° and 0.866025; a(2I) ÷ a(I) = 0.35355 and T(2I) ÷ T(I) = 4 at γ = 5/3; end coils at 8.4009 times the central current give R_m 4.000 for ten loops of radius 45 px over 380 px (RESEARCH.md §4).
-- Cockpit view only. Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+No quote on file for this dash. TJX's words on every concept dash are in the shared rules, section 8.
+
+## The rev limiter
+
+The columns and the arc that joins them over the gear. Nothing is added beside them.
+
+| State | What shows |
+|---|---|
+| Rest | plasma at its 30 px floor; the arc's 12 segments and the keystone unlit, a faint tint only |
+| Build-up | the plasma climbs in both columns; the segments light from the column caps inward to the gear |
+| Shift | the arc is closed, bright and steady in the shift colour, over the gear |
+| Limiter | the arc holds steady; only the keystone (38 x 22 px on the board) strobes white-hot at 10 Hz, and keeps an 18% ember in the dark half |
+
+## What must be recognisable
+
+- Two upright columns of round coils on a straight axis, with a heavier winding at each end.
+- A thin glowing filament with bright edges and lengthwise streaks, standing free inside the coils.
+- Coil halves in front of the plasma and behind it, so the plasma is held, not laid on top.
+- The gear between them, larger and brighter than either column.
+
+## Never
+
+- A row of pods or lamps, or coil rims and arc segments that strobe.
+- D-shaped tokamak hoops, a warp core from a film, or stepped bars in place of the plasma.
+- A light sabre: one flat bright bar with an even glow and a square end.
+- Plasma that moves while the car stands still, or columns that outshine the gear.
+- Curl noise or a tangle of fibres as the figure: rejected once in the first striation tile.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 |
-| Brief copy | [spec.md](spec.md) | copy of the catalog brief; the catalog wins |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\solaris_warp_core\references\` with `SOURCES.md` | 13 references listed in RESEARCH.md §2; no image bytes saved; no visible-light photo of GDT plasma found; Drive not mounted on 2026-12-01, contents unverified |
-| Penpot page | `07 · SolarisWarpCore` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | not created; IDs not recorded |
-| 4K masters | `D:\FH6\dashes\solaris_warp_core\masters\` (Drive fallback) | empty |
-| Pre-build kit | none (RESEARCH.md §8; [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md) calls the coil hoops optional profile strips with the brief's analytic bevel as default) | `assets/clusters/solaris_warp_core/` does not exist |
-| Recipe | [solaris_warp_core.rs](../../../../../tools/asset-forge/src/recipes/solaris_warp_core.rs) | registered, empty |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/SolarisWarpCore_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame |
-| Handover shots | `docs/handover-shots/cluster-solaris_warp_core-*` | none |
-| Renders | `mockups/SolarisWarpCore/` (git-ignored) | none |
-| FH6 drive | `D:\FH6\dashes\solaris_warp_core\` with `research\`, `boards\`, `masters\`, `renders\` | `renders\goldens-main\` holds the four scaffold goldens; the rest is empty |
+| What | Where |
+|---|---|
+| References, 20 with sources | `D:\FH6\dashes\solaris_warp_core\references\` (02 the trap from above, 15 and 16 mirror machines, 04, 05 and 18 plasma colour, 11 brushed metal) |
+| Board in force | `D:\FH6\dashes\solaris_warp_core\boards\`, files `r5_01` to `r5_07` |
+| Lead · Design's findings | `D:\FH6\dashes\solaris_warp_core\boards\r5_review_orch-reviewers\FINDINGS.md` and `D:\FH6\dashes\solaris_warp_core\boards\r4_pod_strip_ruling_orch-reviewers\FINDINGS.md` |
+| Asset check's record | `D:\FH6\orchestrators\tools\asset-checks\solaris_warp_core.md` |
+| Masters | `D:\FH6\dashes\solaris_warp_core\masters\` (`graded` holds the coil sprites at 4x, `comfyui` the striation tile) |
+| Code render | none yet |
+| Code and recipe | `mod.rs`, `model.rs` and `tools/asset-forge/src/recipes/solaris_warp_core.rs` on the branch; main still has the scaffold |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Sci-Fi follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the first and last frame of a held limiter show only the keystone changing; the coils lit by the plasma stand beside the film stills in `D:\FH6\shared\references\film-bar_2026-12-21\` at the same size and read no flatter; a blind viewer says "plasma held by coils", not "light sabre" or "bar graph".
