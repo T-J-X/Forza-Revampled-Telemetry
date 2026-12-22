@@ -1,72 +1,70 @@
 # ZNismoSport: task
 
-The dash's thread keeps this file current; each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- On the branch, not on `main`: the pods v5, the hub and the plastic grain with their recipe (`d719d09a`, 2026-12-16 13:00 UTC). `mod.rs` is still the scaffold, on the branch and on `main`.
+- Not committed in the worktree `.claude\worktrees\dash-z-nismo-sport-98858e`: v5.1 of the pods and hub (rendered 2026-12-16 17:58 UTC), its recipe, `ASSETS.md` and `TASK.md` (9 files). Commit them first.
+- Passed: board R4 (Lead · Design, 2026-12-09); pods v5 at Asset check (2026-12-16). Lead · Design sent v5 back on two shapes, the hub and the hoods. v5.1 answers both, but its hood hides the print: do not send it.
+- Back from plates to the board since 2026-12-22. Measured against references 01, 15 and 19, R4 itself is off: pod faces, scales and spacing, dial angle, emblem, ring and shift row. A fix starts on the board.
+- Ruled on 2026-12-22 (Lead · Design, 07:40 UTC): the gear stays at the car's own place, and the driven car's logo takes the place of the chrome Z, in the same chrome.
+- Needs: Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
+- These pages were rewritten on 2026-12-21 from `d719d09a`. The old ones are in `D:\FH6\dashes\z_nismo_sport\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` draws the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (the RZ34 TFT meter and the three pods); not yet checked by a dash thread.
-- Assets: the pre-build kit (two pod sprites, two computed surfaces); the cowl sprite and crackle paint do not match the real car. Board and code: none. Goldens: four scaffold goldens only.
-- No thread, no branch, no pull request.
+## Next action
 
-## Audit 2026-12-01
+Commit the 9 open files first, with explicit paths. Then copy `zn_board_r4.mjs` and `render.sh` from `D:\FH6\orchestrators\orch-retro\board-generators\` into the dash's own `boards\r5\` folder, name the first one `zn_board_r5.mjs`, and put in the pod and dial numbers of [SKILLS.md](SKILLS.md). Both run without a lane. Proof: the cruise picture beside `ref_01` and `ref_15` at the same size, every measured ratio within 3% of the photo.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it). The Retro category's lead `PorscheAnalog` has findings there and TJX's "amater hour"; read them before the board.
+Lifting the hood of v5.1 first would be lost work: the faces, scales and spacing under it change on R5.
 
-Design sign-off issue: not opened yet (2026-12-01)
+## Left, in order
 
-## What is left, in order
+### 1. Board R5, everything in one round
+Lane: Penpot, a review
+- The pods and the dial by the measured numbers, with the white zone arcs, the white grooves and the trapezoid row. One pod as ruled beside one as measured.
+- Four limiter pictures: rest, build-up, the needle at noon with the whole row red, and the limiter as an on frame, an off frame and their difference.
+- The driven car's logo in the centre, in the chrome of the Z: on the board the Porsche, as its dial logo, because the free centre is 96 px wide and a wordmark would be 7 px high there. The name TJX, up to 220 px wide, where no needle crosses it.
+- Twin-gauge needles that stop at 0.37 of their radius, before the figures; the 1200 x 540 layout; the colour options.
+- The open questions below, in the same request.
 
-### 1. Check and extend the research
-Read `RESEARCH.md` in full and check each point against its source. Frame the start-up video (PH11) and an owner NISMO start; find a sharp NISMO meter photo (red outline or red face); find a night photo of the pods; confirm the US pod order and boost face units, the strip's fill direction, the 6,800 rpm redline and 14.7 psi from a primary source; measure the pod sweep on PH1. Fetch PH1 to PH14 to `D:\FH6\dashes\z_nismo_sport\research\`. Add the five-golden notes.
-- Done when: `RESEARCH.md` has a dated step-1 section marking each S and P line confirmed or corrected, and the photos are on the FH6 drive.
+Done when: the strobe box is 42 px at most, glow included, the logo reads at 1:1, orch-retro and Lead · Design have passed R5, and the open questions have their answers.
 - Done: no
 
-### 2. Report the catalog wording
-Send the coordinator the corrections of RESEARCH.md §9 items 1 to 3 if the brief still differs: red zone starts at 12 o'clock, idle sits lower right, the pods are the RZ34's own period-style gauges with a fine-grain matte finish.
-- Done when: the message is sent and its answer is recorded in HISTORY.md.
+### 2. Plates, all in one render session
+Lane: the 3070, a review
+The table in [SKILLS.md](SKILLS.md), from the dash top to the emblem. Proofs beside the photos first, then one Asset check and one look by Lead · Design for all of them.
+Done when: Asset check has passed every new key, and Lead · Design has said yes to the pods beside reference 01 and to the screen beside reference 15 and the stills in `D:\FH6\shared\references\film-bar_2026-12-21\`, with no part that reads flatter.
 - Done: no
 
-### 3. Reuse gate
-Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: `pod_crystal_170` (use), `hooded_pod_170` (remake), `crackle_black_paint` (reject), `dash_top_leatherette` (check), `needle_dial`, `bezel`, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, `antiglare_matte_grain`, `lcd_backlight_mura`.
-- Done when: the inventory has a yes or no per KPR line.
+### 3. Build, then the direction check
+Lane: a build slot, the 3070, a review
+The modules written while waiting go together in `mod.rs`, with the tyre temperature checked in the game or its fallback used, and the colour options for pod needle, face and lamp under the dash's own keys.
+Done when: `mod.rs` has no `Scaffold::new`, the dash tests assert the values of RESEARCH section 4, the options are listed in `spec.md` and `mod.rs`, the cruise render matches board R5, and orch-retro has said yes to the look.
 - Done: no
 
-### 4. Penpot board
-Take a Penpot copy and draw page `07 · ZNismoSport`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states, plus one board of the Retro colour choices. Show the Ø440 Sport tach at (0, +10) with the red start at 12 o'clock, idle lower right, the red outline, the gear in the centre, the 10-cell green-yellow-red strip at the top of the screen part, speed 380 px left of the gear, and the three visor-topped pods at y −230 (G left, power centre, boost right) with black faces, white print and orange-red needles. Check a 4-digit power face and a square emblem (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\z_nismo_sport\boards\`, write the zone table in `mod.rs`.
-- Done when: the four states and the colour board are on the page, IDs are in `README.md`, exports are on the FH6 drive.
+### 4. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: `dash_gates` passes, the flash audit passes on a held limiter, a low-rev and a high-rev car are rendered, GPU is under 0.5 ms, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 5. ComfyUI assets
-Make the pod face print in the RZ34 style and the fine-grain dash-top surface, 4096², raw-material prompts with no "gauge" or "dial" words, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`).
-- Done when: the masters are in `masters\` and each has a row in `assets/clusters/z_nismo_sport/ASSETS.md`.
+### 5. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: every closing line is answered, orch-retro has run the six-lead panel, each confirmed finding is fixed, and `MERGED ZNismoSport` is posted.
 - Done: no
 
-### 6. Blender assets
-Through the hero library: the visor-topped cowl with a dark satin bezel, the orange-red needle and black hub cap (lit and unlit passes, tintable for the needle-colour key), and the screen's thin frame, three light azimuths each.
-- Done when: each is rendered at 4K, used in the build, and has an `ASSETS.md` row.
-- Done: no
+## While you wait
 
-### 7. First build and direction check
-Replace the scaffold: the cowls, crystals and needles at full strength, the screen tach, strip, gear and speed roughed in. Render with `preview-export --cluster ZNismoSport`, post the first-build update, then run the DC review once with real-vs-render sheets against PH1, PH2 and PH5 and the Retro house rule.
-- Done when: `DIRECTION CHECK ZNismoSport` is posted with its decision and the findings are in the handover.
-- Done: no
+- Write `scale.rs` and its tests: the `DialMode::Track` angles for limiters of 6,500, 7,500 and 9,500 rpm, with `shift_rpm` at 0 degrees each time.
+- Write `row.rs` and its tests: the four pairs, the whole row red on the frame of the needle at noon, the release 120 rpm under, nothing red with `no_shift_cue`.
+- Write `needles.rs` and its tests at 60, 120 and 144 Hz: no overshoot, the stepper's top speed, the G pod held at its end stops, 14.7 psi = 1.01 on the boost face, power that never divides by zero.
+- Write the recipe for all the plates on the hero library, up to the render call. It needs no lane until it renders.
+- Cut the evidence sheets on the CPU: references 01, 12 and 15 and frames 45, 165 and 265 of `ref_19`, each at the size its part has on the board.
+- Correct `RESEARCH.md` on the branch (part P6, sections 3, 9 and 11.2) with the measurements of 2026-12-22, and log it in `HISTORY.md`.
 
-### 8. Build, Retro keys and tests
-Finish the `Cluster`: the tach rotation from `shift_rpm`, the strip with hysteresis (on at 1.0, off below 0.97), the pods on the `needle` spring (G, power in `power_unit` with a 0 to 5 or 0 to 10 face, boost in ×100 kPa), the Retro `config.extra` keys for pod needle, face and print lighting (and bezel, outline, emblem, shift ramp if kept), named after the dash and listed in `spec.md`, `mod.rs` and the handover. Tests assert the RESEARCH.md §4 values.
-- Done when: `cargo test -p fh6-clusters z_nismo_sport` passes with those tests and the keys are documented in all three files.
-- Done: no
+## Open questions
 
-### 9. Verify
-Goldens on lavapipe in WSL, passing twice without a rewrite; `dash_gates` with the matrix row updated (boost, power, g_long, g_lat if read); GPU under 0.5 ms in the sequence p99 and parked; live bench within 0.3 ms of a scaffold dash; `glance` in every OSD colour choice, `unwrap`, `flash`, `static`, `motion`, `cvd`, the 3× macro and the sibling sheet.
-- Done when: each result is in the handover with its real output.
-- Done: no
-
-### 10. Handover, closing review, panel, merge
-Write `HANDOVER.md` with the kept parts, departures and Retro keys, walk the closing checklist, run the six-lead panel and its checker once, fix or report each confirmed finding, then merge by AGENTS.md rule 16 and post `MERGED ZNismoSport · <sha>`.
-- Done when: the Done rule of CATALOG.md holds on `origin/main`.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| The hub is ruled at 20 px, 0.14 of the face. On ref_01 the volt pod's dome measures 0.30 to 0.33 of the face, with the needle over it; the other two pods are unclear. Which size? | Lead · Design, with R5 | 2026-12-22, not asked yet |
+| The hoods are ruled down to 4 and 8 o'clock. On ref_01 their visible ends stand at about 2:35 and 9:30. Which shape? | Lead · Design, with R5 | 2026-12-22, not asked yet |
+| R4 prints the pod numerals at 0.17, which reads grey. May they be white at one constant level up to 0.75, and the ring's highlight too, as the shared rules allow a recreation? | Lead · Design, with R5 | 2026-12-22, not asked yet |
