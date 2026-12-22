@@ -47,6 +47,8 @@
 // The drawing moves over to these rules with the new plate.
 #[cfg(test)]
 mod motion;
+#[cfg(test)]
+mod scale;
 
 use crate::common::bezel::on_screen;
 use crate::common::gball::GBall;

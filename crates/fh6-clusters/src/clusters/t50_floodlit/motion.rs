@@ -446,7 +446,8 @@ mod tests {
                 (first.level, first.amber, 0.0, 0.0)
             );
         }
-        assert!(f.level > LEVEL_REST + LEVEL_BUILD_UP && f.level > LEVEL_LIMITER);
+        let others = [LEVEL_REST + LEVEL_BUILD_UP, LEVEL_LIMITER];
+        assert!(others.iter().all(|l| f.level > *l));
         assert!(!f.animating());
     }
 

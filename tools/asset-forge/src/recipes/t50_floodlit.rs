@@ -336,7 +336,8 @@ fn strobe_plate(im: &Img, centre: f32) -> Img {
         let x = px as f32 + 0.5 - half;
         let y = -(r1 + 1.0) + py as f32 + 0.5;
         let r = x.hypot(y);
-        let fade = ease((half - 0.5 - x.abs()) / 2.5) * ease((r - r0) / 2.0) * ease((r1 - r) / 2.0);
+        // The box is straight at its foot and the lamp is an arc, so the foot fades by height.
+        let fade = ease((half - 0.5 - x.abs()) / 2.5) * ease((-y - r0) / 2.0) * ease((r1 - r) / 2.0);
         let v = light(im, x, y - centre, MASTER as f32) / img::srgb_decode(peak);
         let v = img::srgb_encode((v * fade).clamp(0.0, 1.0));
         [v, v, v, 1.0]
