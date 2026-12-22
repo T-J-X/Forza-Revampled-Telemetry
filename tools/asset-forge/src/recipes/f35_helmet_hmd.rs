@@ -3,8 +3,8 @@
 //! The real helmet draws its stroke symbology over the DAS infrared and night-vision video of
 //! the world (`RESEARCH.md` R1, R10; reference 8, the F-15E LANTIRN frame, is the public
 //! analogue). The dash has no sensor video, so its replacement is a dim night cloud deck below
-//! the horizon inside the attitude window (`RESEARCH.md` section 5, replacement B; section 8,
-//! the night cloud-deck gap). It is scenery, never presented as sensor data (the family's
+//! the horizon, behind the lower half of the cockpit page (`RESEARCH.md` section 5, replacement
+//! B; sections 11.12 and 11.13). It is scenery, never presented as sensor data (the family's
 //! honesty rule): no target, track, map or traffic is ever drawn on it.
 //!
 //! Order (texture first, Blender last; `CLUSTER_PROMPT.md` "Asset rules"):
@@ -204,7 +204,7 @@ const RUNTIME_H: usize = 512;
 // The horizon sits in the band's upper half, with the deck below it, and the runtime band keeps
 // the master's aspect.
 const _: () = assert!(HORIZON_ROW > 0 && HORIZON_ROW < BAND_H / 2);
-const _: () = assert!(HORIZON_ROW as usize * RUNTIME_H % BAND_H as usize == 0);
+const _: () = assert!((HORIZON_ROW as usize * RUNTIME_H).is_multiple_of(BAND_H as usize));
 const _: () = assert!(SLAB_TOP_M < CAM_HEIGHT_M);
 const _: () = assert!(RUNTIME_W * BAND_H as usize == RUNTIME_H * BAND_W as usize);
 // The periodic fix runs its FFT at the layout's and the master's sizes, and the upscale maps one
