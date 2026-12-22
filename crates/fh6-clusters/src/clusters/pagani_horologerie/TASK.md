@@ -2,16 +2,16 @@
 
 ## Now
 
-- Stage: the final render of plate v7.9 and its sprites
+- Stage: the final render of plate v7.11 and its sprites
 - Boards v4.0 and v4.1 passed R0 on 2026-12-22 (Lead · Design, 07:30 and 11:19 UTC; orch-hypercar 11:16). Lead · Design's four answers of 12:35 (the fork with a lit blade; the red end as print at 0.17, lit at the shift; blank almonds; Outfit on the screen) are on board v4.2, on Penpot and in the code.
-- Six look tests of plate v7 in Blender (`D:\FH6\dashes\pagani_horologerie\renders\2026-12-22_look-v7\` to `-v7f\`; exposure -4.5 stops, gain 9.6, knee 0.42, cap 0.75), each laid beside the photos. v7.8 took the crossbar, the button, the visor, the porthole's plate and the pads from A1, A4, A5, A7, A10, C2, C3 and D2. v7.9 turns the silver centre shallower, so its fan stays under the knee, rounds the crossbar's light, cools the hub and blasts the porthole's plate.
+- Nine look tests of plate v7 in Blender (`D:\FH6\dashes\pagani_horologerie\renders\2026-12-22_look-v7\` to `-v7i_lines\`; exposure -4.5 stops, gain 9.6, knee 0.42, cap 0.75), each laid beside the photos. v7.8 took the crossbar, the button, the visor, the porthole's plate and the pads from A1, A4, A5, A7, A10, C2, C3 and D2. v7.9, the first full render, turned the silver centre shallower, so its fan stays under the knee, rounded the crossbar's light, cooled the hub and blasted the porthole's plate; it passed `asset-forge gate`. At 3x beside the photos it still showed rings on the silver, bright lines on grey instead of dark cuts in light metal, a hard edge round LIFTER and SOFT and a coarse blast. v7.10 put three of them right, but its lines came out too faint and its silver too even for the gate: v7.11 has the lines as measured on the car, one by one, a fine grain in the silver and a lighter hub.
 - The milling macro (ComfyUI, seed 40221) is sound: `tile-vet`, `check.py tile` and A12 beside its own SDXL base.
-- The code follows board v4.2. Trip comes from `Signals::trip`. GitHub run 51073644195 on `26836561`: green but for `every_ledger_file_exists_at_its_size`, which waits for the final sprites.
+- The code follows board v4.2. Trip comes from `Signals::trip`. GitHub run 51086251233 on `cba00e87`: green but for `every_ledger_file_exists_at_its_size`, which waits for the final sprites.
 - Needs: the 3070, Penpot, a build slot, WSL goldens, a panel seat.
 
 ## Next action
 
-The final render: `D:\FH6\dashes\pagani_horologerie\renders\2026-12-22_final-v7.9\run.cmd` on the local lane, with merge priority. Then FG1 to FG12, A1 to A12 at 3x, `asset-forge gate`, `check.py plate`, the sheets beside A1, B1, D1 and the film stills at one size, `hardware::PLATE_LIGHT` from the master, board v4.3 on the new plate, the row for Asset check and the stage 4 request to Lead · Design.
+The final render: `D:\FH6\dashes\pagani_horologerie\renders\2026-12-22_final-v7.11\run.cmd` on the local lane, with merge priority. Then FG1 to FG12, A1 to A12 at 3x, `asset-forge gate`, `check.py plate`, the sheets beside A1, B1, D1 and the film stills at one size, `hardware::PLATE_LIGHT` from the master, board v4.3 on the new plate, the row for Asset check and the stage 4 request to Lead · Design.
 
 ## Left, in order
 
@@ -52,7 +52,7 @@ Done when: orch-hypercar has run the six-lead panel, each confirmed finding is f
 
 ## While you wait
 
-- **The evidence:** the sheet for stage 4: A1, B1, D1 and film stills 02, 03 and 07 at one size, with plate v7.9; the FG1 to FG12 answers; the ten gate answers and IM1 to IM12 in `HANDOVER.md`.
+- **The evidence:** the sheet for stage 4: A1, B1, D1 and film stills 02, 03 and 07 at one size, with plate v7.11; the FG1 to FG12 answers; the ten gate answers and IM1 to IM12 in `HANDOVER.md`.
 
 ## Open questions
 
