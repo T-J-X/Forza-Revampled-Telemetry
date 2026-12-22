@@ -3,14 +3,17 @@
 //! `hardware.rs`. Where a part stands is `geom.rs`, what it does is `motion.rs`.
 //!
 //! Drawn in local px round the pivot. Nothing here allocates.
+use fh6_core::config::LogoZone;
+use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Affine, Cap, Color, FontId, Glow, Gradient, Painter, Palette, PowerUnit, Rect, Shape, SpeedUnit, Stroke,
-    TextStyle, Vec2,
+    vec2, Affine, Cap, Color, FontId, Glow, Gradient, ImageId, ImagePaint, Painter, Palette, PowerUnit, Rect, Shape,
+    SpeedUnit, Stroke, TextStyle, Vec2,
 };
 
 use super::geom::{
     corner_cell, corner_light, lit, polar, Figures, Geom, Icon, Size, BAR_AT, BOOST_AT, CORNER_CELLS, ENDS, ENDS_CAP,
-    HP_AT, KW_AT, LABEL_R, NAME, POWER_AT, RPM_WORD, SIDES, SMALL_CAP, TRIP, TWO_DIGITS,
+    HP_AT, KW_AT, LABEL_R, MAKER_ART, MAKER_BARS, MAKER_BOX, MAKER_CUT, MAKER_LEAN, NAME, POWER_AT, RPM_WORD, SIDES,
+    SMALL_CAP, TRIP, TWO_DIGITS,
 };
 use super::motion::Trip;
 use super::KoenigseggGyro;
@@ -147,6 +150,35 @@ fn curved(p: &mut Painter<'_>, word: &str, at: &[f32], style: &TextStyle) {
                 p.text(Vec2::ZERO, letter, style);
             });
         }
+    }
+}
+
+/// The maker's lettering in the middle of `into`, as large as it allows: cut out of the art of the maker's
+/// logo, with the line and the dot of the car's screen.
+fn draw_maker(p: &mut Painter<'_>, image: ImageId, into: Rect, ink: Color) {
+    let scale = (into.width() / MAKER_BOX.width()).min(into.height() / MAKER_BOX.height());
+    let at = |v: Vec2| into.center() + (v - MAKER_BOX.center()) * scale;
+    let cut = Rect::from_points(at(MAKER_CUT.min), at(MAKER_CUT.max));
+    let share = |v: Vec2| vec2(v.x / MAKER_ART.0 as f32, v.y / MAKER_ART.1 as f32);
+    let paint = ImagePaint {
+        uv: Rect::from_points(share(MAKER_CUT.min), share(MAKER_CUT.max)),
+        ..ImagePaint::new(image, cut)
+    };
+    p.fill(&Shape::rect(cut), paint.tint(ink));
+    for [left, right, top, foot] in MAKER_BARS {
+        let lean = MAKER_LEAN * (foot - top);
+        let corners = [
+            vec2(left + lean, top),
+            vec2(right + lean, top),
+            vec2(right, foot),
+            vec2(left, foot),
+        ];
+        p.fill(
+            &Shape::Polygon {
+                points: &corners.map(at),
+            },
+            ink,
+        );
     }
 }
 
@@ -382,13 +414,37 @@ impl KoenigseggGyro {
         });
     }
 
-    /// The panel where the car carries its maker's name, with the driven car's logo.
-    fn draw_panel(&self, p: &mut Painter<'_>, g: &Geom, c: &Colors) {
+    /// The panel where the car carries its maker's name, with the driven car's logo. The maker's own cars
+    /// have its lettering alone, as on the real screen.
+    pub(super) fn draw_panel(&self, p: &mut Painter<'_>, g: &Geom, c: &Colors) {
         let panel = g.panel.outline();
         p.fill(&Shape::Polygon { points: &panel }, c.panel);
-        let mut pal = self.palette;
-        pal.roles.ink_label = c.logo;
-        logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
+        let named = !self.logo.custom_name.trim().is_empty();
+        let own = self
+            .logo
+            .image
+            .filter(|&image| self.own_car && p.images().source_size(image) == Some(MAKER_ART));
+        match (own, self.logo.zone) {
+            (Some(image), LogoZone::Both) if named => {
+                let (top, line) = logo::split_both(g.logo);
+                draw_maker(p, image, top, c.logo);
+                let style = LogoStyle {
+                    text: c.logo.into(),
+                    cap: line.height(),
+                    ..LogoStyle::new(self.faces.wide)
+                };
+                logo::draw(p, line, &self.name_only, &style);
+            }
+            (Some(image), zone) if zone != LogoZone::Name || !named => {
+                let (middle, size) = (logo::fit(g.logo, MAKER_ART).center(), vec2(g.maker, g.logo.height()));
+                draw_maker(p, image, Rect::from_center_size(middle, size), c.logo);
+            }
+            _ => {
+                let mut pal = self.palette;
+                pal.roles.ink_label = c.logo;
+                logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
+            }
+        }
     }
 
     /// The speed and its unit on the tile at the foot; the full layout has the trip pair over it.

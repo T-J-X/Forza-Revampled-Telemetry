@@ -326,6 +326,28 @@ impl Circle {
     }
 }
 
+/// The maker, and where its lettering stands in the shared art of its logo, which has the crest beside
+/// it (`assets/logos/koenigsegg_dial.png`): the picture's size, the part to draw, and the letters' box.
+pub(super) const MAKER: &str = "Koenigsegg";
+pub(super) const MAKER_ART: (u32, u32) = (1024, 304);
+pub(super) const MAKER_CUT: Rect = Rect {
+    min: vec2(224.0, 96.0),
+    max: vec2(1012.0, 230.0),
+};
+pub(super) const MAKER_BOX: Rect = Rect {
+    min: vec2(240.9, 109.3),
+    max: vec2(995.0, 215.5),
+};
+/// What the car's screen adds to the letters (photos 01 and 02), in the same px: the line under them, which
+/// breaks at each g, and the dot that takes the i up to the K. Each: left and right end, top and foot.
+pub(super) const MAKER_BARS: [[f32; 4]; 3] = [
+    [239.7, 588.2, 197.9, 215.5],
+    [674.2, 826.5, 197.9, 215.5],
+    [569.2, 599.7, 109.3, 119.2],
+];
+/// The letters' lean: px to the right for each px up.
+pub(super) const MAKER_LEAN: f32 = 0.11;
+
 /// The panel behind the logo: a strip across the core whose ends lie on a circle.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Panel {
@@ -460,10 +482,13 @@ pub(super) struct Geom {
     pub unit: Figures,
     /// The rpm figures, with four digits and with five.
     pub rpm: [Figures; 2],
-    /// The logo's panel and zone. The kit pads the zone and lifts what stands in it by a fiftieth, so
-    /// that a wide word mark fills 206 px (268 in the compact layout), in the middle of the panel.
+    /// The logo's panel and zone. The kit pads the zone and lifts what stands in it by a fiftieth, and
+    /// the art has a margin of its own: a wide word mark is 206 px long (268 in the compact layout), a
+    /// badge 37 px tall (34), both in the middle of the panel.
     pub panel: Panel,
     pub logo: Rect,
+    /// How long the maker's lettering is on its own cars: 198 px on the Jesko's screen (photo 03).
+    pub maker: f32,
     /// The corner gauges' cells: inner and outer radius.
     pub corner: [f32; 2],
     /// The pictograms of the upper gauges, and of the lower ones where there is room for them.
@@ -596,9 +621,10 @@ pub(super) const FULL: Geom = Geom {
         foot: 79.0,
     },
     logo: Rect {
-        min: vec2(-107.8, 32.8),
-        max: vec2(107.8, 72.8),
+        min: vec2(-115.5, 26.7),
+        max: vec2(115.5, 79.3),
     },
+    maker: 198.0,
     corner: [233.8, 257.2],
     upper: ICON,
     lower: Some(Icon {
@@ -736,9 +762,10 @@ pub(super) const COMPACT: Geom = Geom {
         foot: 88.0,
     },
     logo: Rect {
-        min: vec2(-139.3, 42.6),
-        max: vec2(139.3, 86.6),
+        min: vec2(-147.9, 40.3),
+        max: vec2(147.9, 89.0),
     },
+    maker: 258.0,
     corner: [321.0, 352.0],
     upper: Icon {
         at: vec2(377.0, -173.0),
@@ -839,6 +866,7 @@ impl Geom {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_kit::logo;
 
     fn bounds(points: &[Vec2]) -> Rect {
         let mut r = Rect::from_points(points[0], points[0]);
@@ -1106,7 +1134,19 @@ mod tests {
             // The panel stands under the band and over the speed's tile, the logo in it.
             let panel = bounds(&g.panel.outline());
             assert!(panel.min.y > g.band.half && panel.max.y < g.speed_tile.y && panel.max.x < g.revs.r[0]);
-            assert!(g.logo.min.y > panel.min.y && g.logo.max.y < panel.max.y && g.logo.max.x < panel.max.x);
+            // Any logo keeps 5 px from the panel's edge: a square badge is the tallest, a long word mark the
+            // widest, and one in between comes nearest to the round ends. So does the maker's lettering.
+            let holds = |r: Rect| {
+                r.min.y >= g.panel.top + 5.0
+                    && r.max.y <= g.panel.foot - 5.0
+                    && vec2(r.max.x, r.max.y).length() <= g.panel.r - 5.0
+            };
+            for size in [(1024, 1024), (1024, 256), (1024, 188), (1024, 95)] {
+                assert!(holds(logo::fit(g.logo, size)), "{size:?}");
+            }
+            let letters = MAKER_BOX.size() * (g.maker / MAKER_BOX.width());
+            let letters = Rect::from_center_size(logo::fit(g.logo, MAKER_ART).center(), letters);
+            assert!(holds(letters), "{letters:?}");
         }
         // Full: the chevrons stand between the gear's tile and the band; compact: beside the numeral.
         for (g, places) in [(FULL, 1), (COMPACT, 2)] {

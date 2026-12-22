@@ -19,7 +19,7 @@
 //! | Trip | distance driven in this car, and since it last stood | cap 24, middles (±49, +97) | 4 |
 //! | Corners | throttle, brake, lateral and longitudinal G: one lit cell of six, a pictogram, the scale's ends | radius 234 to 257 | 4 |
 //! | G-meter | level housing and pendulum | left of the frame | 4 |
-//! | Logo | the car's logo or the driver's name on its panel | 216 × 40 at (0, +53) | 5 |
+//! | Logo | the car's logo or the driver's name on its panel; a Koenigsegg's is the lettering alone | 206 px long or 37 tall, middle (0, +52) | 5 |
 //! | Frame | turns 4° × tanh(steer / 40), and the glass's surround with it | round the glass, 640 × 384 | 5 |
 //!
 //! Where the host sets the dash into an opening too small for that ([`Layout::compact`]), it draws the
@@ -42,7 +42,9 @@
 //! the shared trip computer's distance, which it counts from the verified speed.
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
-use fh6_kit::{Cluster, FontId, FontRole, FrameInput, Layout, Logo, Painter, Palette, PaletteSource, Signals, Tokens};
+use fh6_kit::{
+    Cluster, FontId, FontRole, FrameInput, Layout, Logo, LogoZone, Painter, Palette, PaletteSource, Signals, Tokens,
+};
 
 use crate::common::face_light::{self, FaceLight};
 use crate::common::hero_gear::HeroGear;
@@ -82,6 +84,9 @@ pub struct KoenigseggGyro {
     face: FaceLight,
     sig: Signals,
     logo: Logo,
+    /// The driven car is the maker's own, and its logo for a line that carries the driver's name alone.
+    own_car: bool,
+    name_only: Logo,
     motion: Motion,
     /// How far under the shift point its cue lets go (rpm; token `revStages`).
     hyst: f32,
@@ -112,11 +117,20 @@ impl KoenigseggGyro {
             face: FaceLight::default(),
             sig: Signals::default(),
             logo: Logo::default(),
+            own_car: false,
+            name_only: Logo::default(),
             motion: Motion::default(),
             hyst: t.rev_stages.hysteresis_rpm,
             gear: HeroGear::new(t),
             light: VirtualLight::new(t),
         }
+    }
+
+    /// Takes over the driven car's logo.
+    fn show_logo(&mut self, logo: &Logo) {
+        self.logo.clone_from(logo);
+        self.own_car = logo.brand_name.trim().eq_ignore_ascii_case(geom::MAKER);
+        self.name_only = self.logo.clone().with_zone(LogoZone::Name);
     }
 }
 
@@ -138,7 +152,7 @@ impl Cluster for KoenigseggGyro {
             display
         };
         if self.logo != *input.logo {
-            self.logo.clone_from(input.logo);
+            self.show_logo(input.logo);
         }
         let raw = Raw {
             steer: input.telemetry.steer,

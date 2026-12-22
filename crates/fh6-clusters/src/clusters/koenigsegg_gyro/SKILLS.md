@@ -62,7 +62,7 @@ Start-up: none. The first frame, a race start and a gap of 0.09 s or more snap e
 
 ## Reuse
 
-- `common::{HeroGear, VirtualLight}` and `common::label::{logo_zone, LogoVariant}`, in use. A wordmark's zone is at most 220 x 44 px there; the board draws 224.
+- `common::{HeroGear, VirtualLight}` and `common::label::{logo_zone, LogoVariant}`, in use. A mark is at most 220 x 44 px there; ours are 206 px long or 37 px tall, in a zone that is larger by the pictures' own margin (29 px of 1024 a side). A Koenigsegg's lettering is cut out of `koenigsegg_dial.png` by `screen::draw_maker`.
 - `porsche_analog/hardware.rs` for the fade between renders of a turning part; `valkyrie_lmp1/mod.rs` for `POWER_TAU` and the reset on a new car.
 - The first twill master in `D:\FH6\dashes\koenigsegg_gyro\masters\comfyui\` is damaged (noise from the old seam pass): do not use it.
 - `img::cap_highlights`, then `img::box_down`, for the light's roll-off and the size (`tools/asset-forge/src/img.rs`).

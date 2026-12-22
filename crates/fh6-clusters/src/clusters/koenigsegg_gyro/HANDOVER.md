@@ -38,7 +38,7 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 | Coolant, fuel, oil and pressure in the corners | throttle, brake, lateral and longitudinal G | the game sends none of the four; checked fields only (rule 1) |
 | Indicator arrows at both ends of the rpm band | they fill over the last 8 % before the shift point, stand whole at it, and are the only part that strobes on the limiter | the rev device is the screen's own (golden rule of the limiter spec); the game sends no indicators |
 | Lamp tell-tales in the dome | a pair of lime chevrons there from the shift point on (in the compact layout one pair on each side of the gear) | `RESEARCH.md`, departure 3; board v5b, R0 PASS |
-| "Koenigsegg" on the panel, "JESKO" on the crown | the current car's logo or the driver's name on the panel, the driver's name engraved on the crown (blank when the panel already shows it) | the logo zone rule |
+| "Koenigsegg" on the panel, "JESKO" on the crown | on a Koenigsegg the same lettering, with its line and the high i (board v5d); on every other car that car's logo, or the driver's name. On the crown the driver's name is engraved (blank when the panel already shows it) | the logo zone rule |
 | Photo 03 has a soft streak of light across the crown | the crown stays dark | Lead · Design allows it (2026-12-22 12:35 UTC: "The crown may go dark, because it mirrors the dark roof"); a streak there drew a stray curl where the crown's section changes |
 | Photo 02 has a strip of light across the glass | the glass is clear | our metal is lit as on photo 03, where the flat glass mirrors only the dark roof; the strip would lie across the speed |
 
@@ -182,6 +182,9 @@ Open. They are answered on the first render with the new plates.
 - The shared review states carry no steering, so no preview shows the frame leaning. The evidence is the unit tests and board state 06. A state with steering is asked of the coordinator.
 - The second trip figure, the distance since the last stop, starts again when the host builds the dash anew after a camera change. The first one does not.
 - On an upshift whose first frame still has the revs on the limiter, the kit keeps the limiter look for that one frame.
+- The end of the ring's light and the rpm figures hold within 0.8 % of the limiter, so that nothing flickers while the revs stand at the shift point. When the revs fall, the light may stand up to 0.8 % (2 px) over them. It climbs without a delay.
+- The logo on the panel is the shared dial art of `assets/logos/`: a word mark 206 px long as on board v5b, a badge 37 px tall. The strokes of that art are bolder than the lettering on the board. All dashes share it, so it was not changed here. On a Koenigsegg the maker's lettering is cut out of the same art and the car's line and high i are drawn to it; should that picture ever change its size, the dash shows it whole until the letters are measured again (a test says so).
+- The metal's light follows the lean only up to 3 degrees, while the frame leans up to 4: the plates have three keys and end there.
 
 ## Review panel
 

@@ -333,3 +333,84 @@ fn the_rings_lit_cells_calm_down_on_the_limiter() {
         );
     }
 }
+
+/// The maker's lettering is where the panel cuts it out of the shared picture of its logo: nothing of
+/// the crest comes with it, no letter is cut, and the added line and dot run through none.
+#[test]
+fn the_makers_lettering_is_cut_from_its_logo() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logos/koenigsegg_dial.png");
+    let bytes = std::fs::read(path).expect("the maker's logo ships in assets/logos");
+    let (w, h, rgba) = fh6_kit::images::decode_png(&bytes).expect("a PNG");
+    assert_eq!((w, h), geom::MAKER_ART, "a new picture: measure its letters again");
+    let inked = |x: u32, y: u32| rgba[((y * w + x) * 4 + 3) as usize] > 127;
+    let (cut, want) = (geom::MAKER_CUT, geom::MAKER_BOX);
+    let [left, right, top, foot] = [cut.min.x, cut.max.x, cut.min.y, cut.max.y].map(|v| v as u32);
+    let ink = |along: &dyn Fn(u32) -> bool, from: u32, to: u32| {
+        let lit: Vec<u32> = (from..to).filter(|&v| along(v)).collect();
+        (lit[0] as f32, lit[lit.len() - 1] as f32 + 1.0)
+    };
+    let (x0, x1) = ink(&|x| (top..foot).any(|y| inked(x, y)), left, right);
+    let (y0, y1) = ink(&|y| (left..right).any(|x| inked(x, y)), top, foot);
+    for (got, want) in [(x0, want.min.x), (x1, want.max.x), (y0, want.min.y), (y1, want.max.y)] {
+        assert!((got - want).abs() <= 1.0, "the letters end at {got}, not {want}");
+    }
+    assert!(
+        !(0..h).any(|y| inked(left, y) || inked(right - 1, y)),
+        "the cut runs through ink"
+    );
+    for [left, right, top, foot] in geom::MAKER_BARS {
+        let y = ((top + foot) / 2.0) as u32;
+        assert!(
+            !(left as u32 + 3..right as u32 - 2).any(|x| inked(x, y)),
+            "a bar at {left} crosses a letter"
+        );
+    }
+}
+
+/// Each car's mark stands on the panel in both layouts: its brand's own picture, and on the maker's cars
+/// the lettering alone. A picture that is not the one the letters were measured on is drawn whole.
+#[test]
+fn the_panel_carries_each_cars_own_mark() {
+    let mut bench = Bench::new();
+    let mut dash = bench.settled(&STATES[1].telemetry(), &AppConfig::default());
+    let mut art = |(w, h): (u32, u32)| {
+        let white = vec![255; (w * h * 4) as usize];
+        let images = bench.kit.images_mut();
+        Some(images.upload_rgba8(&bench.device, &bench.queue, w, h, &white, "a logo"))
+    };
+    let (maker, badge) = (art(geom::MAKER_ART), art((1024, 1024)));
+    for g in [geom::FULL, geom::COMPACT] {
+        let c = Colors::new(&dash.palette, FaceLight::Real, &g);
+        let mut panel = |image, brand: &str, name: &str, zone| {
+            dash.show_logo(&Logo {
+                image,
+                brand_name: brand.to_owned(),
+                custom_name: name.to_owned(),
+                zone,
+                ..Logo::default()
+            });
+            bench.record(vec2(1920.0, 1080.0), |p, _| dash.draw_panel(p, &g, &c))
+        };
+        let (bare, _) = panel(None, "", "", LogoZone::Brand);
+        for zone in [LogoZone::Brand, LogoZone::Name, LogoZone::Both] {
+            for (image, name) in [
+                (maker, "TJX"),
+                (maker, ""),
+                (badge, "TJX"),
+                (None, "A Long Driver Name"),
+            ] {
+                let (own_box, own) = panel(image, " koenigsegg", name, zone);
+                let (other_box, other) = panel(image, "Porsche", name, zone);
+                assert_eq!(
+                    (own_box, other_box),
+                    (bare, bare),
+                    "{zone:?}, {name:?}: a mark leaves the panel"
+                );
+                // The driver's name alone looks the same on every car, and so does a whole picture.
+                let lettering = image == maker && (zone != LogoZone::Name || name.is_empty());
+                let wordmark = image.is_none() && zone != LogoZone::Name;
+                assert_eq!(own != other, lettering || wordmark, "{zone:?}, {name:?}, {image:?}");
+            }
+        }
+    }
+}
