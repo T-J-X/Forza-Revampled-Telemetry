@@ -1,4 +1,4 @@
-//! The screen's readouts (board v4.2, photographs A7 and D2). Over the crossbar stand the boost bar,
+//! The screen's readouts (board v4.3, photographs A7 and D2). Over the crossbar stand the boost bar,
 //! the speed in figures and the fuel bar; under it, two rows each side of the gear. Every value comes
 //! from the packet:
 //!

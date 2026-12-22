@@ -1,6 +1,6 @@
 //! The zone table: every part's place, in local px round the cockpit anchor (1920, 1835) on the
-//! 3840 × 2160 frame, x right, y down. The numbers are board v4.2's
-//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.2\`, on v4.0's R0 PASS of 2026-12-22; board px less
+//! 3840 × 2160 frame, x right, y down. The numbers are board v4.3's
+//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.3\`, on v4.0's R0 PASS of 2026-12-22; board px less
 //! (720, 320))
 //! and the plate's own (`tools/asset-forge/src/recipes/pagani_horologerie/shape.rs`), measured off
 //! photographs of the car (`RESEARCH.md`).
@@ -143,7 +143,7 @@ mod tests {
             && inner[1] + inner[3] <= outer[1] + outer[3]
     }
 
-    /// The board's generator (`gen52.mjs`), in its own board px.
+    /// The board's generator (`gen53.mjs`), in its own board px.
     #[test]
     fn the_zones_are_the_boards() {
         let board = |x: f32, y: f32| [x - 720.0, y - 320.0];

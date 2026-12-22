@@ -7,6 +7,17 @@ Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALO
 
 **Category note.** The Pagani Huayra is in the game and the Utopia is not. Step 1 names the Pagani whose dials this dash recreates.
 
+**What was built (2026-12-22).** The dash is a recreation of the Pagani Utopia's own cluster, true to the photos part by part (`RESEARCH.md`), on board v4.3. The text below is the first brief of 2026-11-28, kept as the catalog has it. Where they differ, the car wins:
+
+| The brief | Built, as on the car |
+|---|---|
+| speed left, tach right | rev counter left, speedometer right |
+| a black case drawn as a chamfer | the machined light aluminium binnacle under a carbon brow |
+| clous-de-Paris faces, pedal fans, a rotating bezel, a lume rail | a satin-black printed ring, a turned silver centre and a porthole with a crown wheel in each dial |
+| a grande-date window for the gear | the gear on a drum in the screen, between two bowed light lines |
+| the cartouche rail strobes at the limiter | the rev band's tip strobes; the red end of the print, the band, the lines and the hub light at the shift |
+| Saira Condensed | the car's stencil numerals and, on the screen, Outfit |
+
 An atelier chronograph. Two Ø420 dials, speed on the left and tach on the right, sit inside a tonneau case drawn only as a 1 px polished chamfer (50% lit, 15% shadow) around true black. Between them, on X = 1920, a twin-disc grande-date window holds the gear. Clous-de-Paris guilloché shows only where the G-driven light rakes it. Rank 1: Saira Condensed 700 gear, cap 170, in the window, under 12 lume cartouches set in a straight bridge rail (34 × 800 px) that joins the dial crowns. Rank 2: tabular Saira Condensed 600 speed, cap 96, low in the speed dial and 360 px from the gear. Rank 3: openworked primary-colour hands over Barlow Semi Condensed 500 numerals; the tach bezel is set per car so the shift rpm sits at 12. Rank 4: twin retrograde pedal fans under the window. Rank 5: the machined chamfers, and the crest under the tach's 6.
 
 - **Signature moment:** Grande-date jump. On a gear change the units disc jumps behind the window like an outsize date at midnight; the tens disc makes 10 a true two-digit numeral. The old numeral leaves 24 px upward under a 1 px window-edge shadow. The new one rises from 1.12 on the fast spring, and the window's polished frame takes the 1-frame 60% rim flash. At the limiter only the cartouche rail strobes. The steady cue is the tach bezel's 12 o'clock cartouche, which fills with the shift colour and stays lit. On a car change, and only then, the bezel ratchets round (24 detents, 600 ms) to put the new car's shift rpm under 12. The retrograde pedal hands fly back to zero on a critically damped snap spring.

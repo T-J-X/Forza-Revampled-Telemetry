@@ -1,4 +1,4 @@
-//! Drawing, in board order (board v4.2, `gen52.mjs`): the plate, the screen (the strip over its
+//! Drawing, in board order (board v4.3, `gen53.mjs`): the plate, the screen (the strip over its
 //! crossbar, the gear between its lines, the rows, the logo zone), the rev counter, the speedometer.
 //! Every part reads its state from [`PaganiHorologerie`]; nothing here allocates.
 use super::geom::{self, at};
@@ -100,6 +100,12 @@ const CAST: [f32; 3] = [5.0, 2.6, 0.5];
 /// The shade round the bars that keeps them apart from the silver under them (gate round 2, item 3):
 /// spread, softness, strength.
 const SHADE: [f32; 3] = [2.5, 4.0, 0.6];
+/// The crown wheel's shadow on the gilt wheel and the floor behind it: its length, softness and strength;
+/// the radius and width of the wheel's rim; the reach and width of its four spokes, and where the first
+/// one stands on the sprite (radians clockwise from 12 o'clock; `shape.rs`, `wheel`).
+const WHEEL_CAST: [f32; 3] = [3.0, 1.4, 0.55];
+const WHEEL_RIM: [f32; 2] = [27.6, 6.0];
+const WHEEL_SPOKE: [f32; 3] = [26.0, 4.4, 0.435];
 
 /// The fallback hardware: shares of the ink's light.
 const FALLBACK_METAL: f32 = 0.22;
@@ -503,6 +509,27 @@ impl PaganiHorologerie {
         let rect = frame(c, geom::WHEEL_SIDE);
         let spread = spin.spread();
         let copies = if spread <= 1e-4 { 1 } else { porthole::BLUR_COPIES };
+        p.scoped(|p| {
+            // The wheel lies behind its cover, so its shadow ends at the hole's edge.
+            p.clip(frame(c, 2.0 * geom::PORT_R), geom::PORT_R);
+            let [length, sigma, strength] = WHEEL_CAST;
+            let [rim, wide] = WHEEL_RIM;
+            let [reach, spoke, first] = WHEEL_SPOKE;
+            let away = polar(Vec2::ZERO, -length, self.light.angle());
+            p.shadow(
+                &Shape::ring(c, rim, wide),
+                Shadow::new(away, sigma, Color::BLACK.fade(strength)),
+            );
+            // Spokes that blur over a wider arc throw a fainter shadow.
+            let smeared = strength * spoke / (spoke + spread * reach * 0.5);
+            for a in [0.0, FRAC_PI_2] {
+                let a = wheel + first + a;
+                p.shadow(
+                    &Shape::line(polar(c, -reach, a), polar(c, reach, a), spoke),
+                    Shadow::new(away, sigma, Color::BLACK.fade(smeared)),
+                );
+            }
+        });
         let mut drawn = true;
         for k in 0..copies {
             let share = if copies > 1 {

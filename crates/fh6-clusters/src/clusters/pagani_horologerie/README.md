@@ -4,7 +4,7 @@ Catalog row 8 · `ClusterTheme::PaganiHorologerie` (config value `"PaganiHorolog
 
 The binnacle of the Pagani Utopia: a machined crescent under a carbon brow, a rev counter and a speedometer with a wheel turning in a porthole of each, and the car's own screen between them. mph is the default; km/h follows the driver's unit setting.
 
-Status (2026-12-22): **in rework on board v4.1.** The code follows the board; the plate it draws on (v7) waits for its Blender render and Tools · Asset check. What is done and what is left is in [TASK.md](TASK.md), the evidence in [HANDOVER.md](HANDOVER.md), the measurements and departures in [RESEARCH.md](RESEARCH.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status (2026-12-22): **the rework stands on board v4.3 and plate v7.9;** its reviews are next. What is done and what is left is in [TASK.md](TASK.md), the evidence in [HANDOVER.md](HANDOVER.md), the measurements and departures in [RESEARCH.md](RESEARCH.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/pagani_horologerie/`:
@@ -32,18 +32,20 @@ cargo test -p fh6-clusters pagani_horologerie
 cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster PaganiHorologerie --stats
 ```
-`preview-export --cluster` writes `mockups/PaganiHorologerie/`: the review states at 4K (cockpit), 1:1 crops, thumbnails, the 60-frame sequence (idle → redline strobe → gear change), the 96-frame held sequence and an `index.html` with GPU and colour-budget badges. The goldens are written and checked on lavapipe in WSL only (`docs/goldens.md`).
+`preview-export --cluster` writes `mockups/PaganiHorologerie/`: the review states at 4K (cockpit), 1:1 crops, thumbnails, the 60-frame sequence (idle → redline strobe → gear change), the 96-frame held sequence and an `index.html` with GPU and colour-budget badges. The goldens are written and checked on lavapipe only, on GitHub or in WSL (`docs/goldens.md`).
 
 ## Penpot boards
 Page `07 · PaganiHorologerie` (`aafb1b1d-d2ca-802d-8009-07f01e2754ec`) in the master file. Each board is 3840 x 2160 and named `PaganiHorologerie · cockpit · <state> · board <version>`; the page's rows go down by version. Sources and full-size pictures are in `D:\FH6\dashes\pagani_horologerie\boards\<version>\`.
 
 | Board | Where | What changed |
 |---|---|---|
-| **v4.1 (the code follows this one)** | rows y 40600 and 43000 | both dials fitted on photos of real cars: 270°, the car's print, stencil numerals, pins, slotted hand; light aluminium; mph first |
+| **v4.3 (the code follows this one)** | rows y 50200 and 52600 | v4.2 on the final plate v7.9: a round crossbar, the standing visor, the car's buttons, the bell plate, LIFTER and SOFT on their smooth strips, turned silver without rings; the wheel's own shadow |
+| v4.2 | rows y 45400 and 47800 | the hand as a fork with a lit blade, the car's porthole, the screen's own type and two colours, the red end as print |
+| v4.1 | rows y 40600 and 43000 | both dials fitted on photos of real cars: 270°, the car's print, stencil numerals, pins, slotted hand; light aluminium; mph first |
 | v4.0 (R0 PASS, Lead · Design, 2026-12-22) | y 35800 and 38200 | the hardware redrawn from daylight photos; the speed in figures over the crossbar; the gear between two bowed light lines |
 | v3.6, v3.5 | y 31000 and 33400, 26200 and 28600 | the needle's shadow; Lead · Design's R3 ruling |
 | v3.4, v3.3 | y 16200 and 18600, 21200 and 23600 | the R1 gate's fixes |
 | v3.2, v3.1, v3 | y 8400, 11200 and 13600 | the limiter ruling RL13 (c); TORQUE for OIL |
 | v2, v1 | top of the page | orch-hypercar's first drawings (2026-12-08, 2026-12-01) |
 
-States of v4.1: 01 idle, 02 mid cruise, 02b the same in km/h, 03 build-up, 04 shift, 05 limiter with its tip lit, 05b with the tip dark, 06 drift and brake (LAT G and LONG G when the game sends no tyre or trip data), 07 a four-digit torque with low fuel.
+States of v4.3: 01 idle, 02 mid cruise, 02b the same in km/h, 03 build-up, 04 shift, 05 limiter with its tip lit, 05b with the tip dark, 06 drift and brake (LAT G and LONG G when the game sends no tyre or trip data), 07 a four-digit torque with low fuel.
