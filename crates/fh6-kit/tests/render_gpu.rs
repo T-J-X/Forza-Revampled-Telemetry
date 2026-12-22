@@ -284,13 +284,21 @@ fn a_frame_that_starts_in_a_blurred_layer_shows_nothing_of_the_frame_before() {
         );
     });
     let after = render_named(&mut kit, &ctx, "blur_after_red", layer);
-    let mut differ = 0;
+    // The full frame also grew the kit's targets, so the same layer is filtered at other texture
+    // coordinates and its soft edge may round to the next level. The red frame would be 255 off.
+    let mut worst = 0u8;
     for y in 0..H {
         for x in 0..W {
-            differ += usize::from(first.pixel(x, y) != after.pixel(x, y));
+            let (a, b) = (
+                first.pixel(x, y).unwrap_or([0; 4]),
+                after.pixel(x, y).unwrap_or([0; 4]),
+            );
+            for (ca, cb) in a.iter().zip(b.iter()) {
+                worst = worst.max(ca.abs_diff(*cb));
+            }
         }
     }
-    assert_eq!(differ, 0, "{differ} pixels still show the frame before");
+    assert!(worst <= 2, "the frame before still shows: {worst} levels");
     assert!(at(&after, vec2(0.0, 0.0))[3] > 200, "the layer is drawn");
 }
 
