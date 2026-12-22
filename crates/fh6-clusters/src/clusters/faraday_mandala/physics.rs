@@ -197,6 +197,14 @@ impl Mix {
         a
     }
 
+    /// How far the pattern has gone from the hexagon band to the twelve-fold one (0..=1): the
+    /// hexagon band's own [`QUASI`] share counts as none of it.
+    #[must_use]
+    pub(super) fn fine(self) -> f32 {
+        let quasi = QUASI * self.hex;
+        ((self.twelve - quasi) / (1.0 - quasi)).clamp(0.0, 1.0)
+    }
+
     /// The 99th percentile slope of this mix's unit pattern ([`G99_SQ_HEX`], [`G99_HEX_12`]).
     #[must_use]
     pub(super) fn g99(self) -> f32 {
@@ -229,26 +237,39 @@ fn table(t: &[f32; 11], at: f32) -> f32 {
     t[i] + (t[i + 1] - t[i]) * f
 }
 
-/// The direction of wave `i` (radians): 30° steps from 0.
+/// How far the pattern stands turned on the screen (radians): a net whose lines ran level with the
+/// necks and the pods would read as a printed grid.
+const TURN: f32 = core::f32::consts::PI / 12.0;
+
+/// The direction of wave `i` (radians): 30° steps from [`TURN`].
 #[must_use]
 pub(super) fn direction(i: usize) -> f32 {
-    core::f32::consts::PI * i as f32 / WAVES as f32
+    TURN + core::f32::consts::PI * i as f32 / WAVES as f32
 }
 
-/// The slope law (`RESEARCH.md` §4 L1): the steepest tilt the pattern reaches for a throttle,
-/// `θ_max √(ε / 0.95)` with `ε = throttle − 0.05` (the √ε of a supercritical onset, A1), 0 at or
-/// below the onset.
+/// Where the pattern's centre of symmetry sits at the finest wavelength (px off the dish's middle),
+/// so the twelve-fold state is no rosette round the gear (a plate figure).
+const CENTRE: (f32, f32) = (37.0, -23.0);
+
+/// The phase of wave `i` (radians), the same at every wavelength, so the waves grow and shrink round
+/// the dish's middle and no crest crosses the metal faster than the change of wavelength needs.
 #[must_use]
-pub(super) fn target_tilt(throttle: f32, max_tilt: f32) -> f32 {
-    let eps = if throttle.is_finite() {
-        throttle.clamp(0.0, 1.0) - 0.05
+pub(super) fn phase(i: usize) -> f32 {
+    let (s, c) = direction(i).sin_cos();
+    -core::f32::consts::TAU / CAP_PX * (c * CENTRE.0 + s * CENTRE.1)
+}
+
+/// The throttle at which the surface breaks into waves.
+const ONSET: f32 = 0.05;
+
+/// How hard the throttle drives the waves: `√(ε / 0.95)` with `ε = throttle − 0.05`, the √ε of a
+/// supercritical onset (`RESEARCH.md` §4 L1, A1), so 0 at the onset and 1 at full throttle.
+#[must_use]
+pub(super) fn drive(throttle: f32) -> f32 {
+    if throttle.is_finite() {
+        ((throttle.clamp(0.0, 1.0) - ONSET).max(0.0) / (1.0 - ONSET)).sqrt()
     } else {
         0.0
-    };
-    if eps <= 0.0 {
-        0.0
-    } else {
-        max_tilt * (eps / 0.95).sqrt()
     }
 }
 
@@ -389,6 +410,10 @@ mod tests {
         // The hexagon band carries the quasi-pattern share, under half, so the hexagons lead.
         assert_eq!(Mix::at(5200.0, idle, max).twelve, QUASI);
         assert_eq!(Mix::at(900.0, idle, max).twelve, 0.0);
+        // The way to the twelve-fold band starts from the hexagon band, not from its share.
+        assert_eq!(Mix::at(900.0, idle, max).fine(), 0.0);
+        assert_eq!(Mix::at(5200.0, idle, max).fine(), 0.0);
+        assert_eq!(Mix::at(7100.0, idle, max).fine(), 1.0);
         assert_eq!(Mix::at(border - 150.0, idle, max).hex, 0.0);
         assert_eq!(Mix::at(border + 150.0, idle, max).hex, 1.0);
     }
@@ -480,10 +505,8 @@ mod tests {
 
     #[test]
     fn slope_law_hits_the_tilt() {
-        // The steepest tilt the dash asks for at 50% throttle, and the sampled p99 tilt it gets.
-        let max_tilt = 12.0_f32.to_radians();
-        let tilt = target_tilt(0.5, max_tilt);
-        assert!((tilt.to_degrees() - 8.27).abs() < 0.05, "{}", tilt.to_degrees());
+        // The 99th percentile of the drawn slopes is the tilt the dash asks for.
+        let tilt = 8.27_f32.to_radians();
         let mix = Mix::at(5200.0, 900.0, 8700.0);
         let k = 0.2;
         let a = amplitude(tilt, k, mix);
@@ -531,10 +554,13 @@ mod tests {
     }
 
     #[test]
-    fn flat_below_threshold() {
-        for t in [0.0, 0.03, 0.05, f32::NAN] {
-            assert_eq!(target_tilt(t, 0.2), 0.0, "throttle {t}");
+    fn the_drive_rises_as_the_root_past_the_onset() {
+        for t in [0.0, 0.03, 0.05, -1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(drive(t), 0.0, "throttle {t}");
         }
+        assert_eq!(drive(1.0), 1.0);
+        assert_eq!(drive(7.0), 1.0, "a throttle past the end is the end");
+        assert!((drive(0.5) - (0.45_f32 / 0.95).sqrt()).abs() < 1e-6);
         assert_eq!(amplitude(0.1, 0.0, Mix { hex: 0.0, twelve: 0.0 }), 0.0);
     }
 }

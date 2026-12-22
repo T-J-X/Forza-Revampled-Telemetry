@@ -1,12 +1,12 @@
 //! The dish's rendered hardware: the Blender plates from `assets/clusters/faraday_mandala/`
-//! (recipe `tools/asset-forge/src/recipes/faraday_mandala.rs`: the chrome lip, the lamp channel,
-//! the frosted opal diffuser and the two pods with their smoked windows, board v14; v22, board
-//! r11: no crown of lamps), rendered at three key-light azimuths and
-//! cross-faded by the virtual light; the procedural fallback when a file is missing; and the
-//! pre-built studio environment the liquid metal mirrors.
+//! (recipe `tools/asset-forge/src/recipes/faraday_mandala.rs`, board r13): the chrome lip, the band
+//! of black satin acrylic, the necks and the two pods with their smoked windows, and, as a plate of
+//! its own over the metal, the brim round the gear's black middle. Each is rendered at three
+//! key-light azimuths and cross-faded by the virtual light; a procedural fallback stands in when a
+//! file is missing. The lamp the liquid metal mirrors comes from the same recipe.
 //!
-//! [`FRAME`] is the plates' frame in local 4K px round the cockpit anchor (1 image px per local
-//! px after the recipe's box filter); keep it in step with the recipe's `FRAME`.
+//! [`FRAME`] and [`BRIM_FRAME`] are the plates' frames in local 4K px round the cockpit anchor (1
+//! image px per local px after the recipe's box filter); keep them in step with the recipe's.
 use fh6_kit::cluster::Setup;
 use fh6_kit::{vec2, Gradient, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Stroke, Vec2};
 
@@ -16,6 +16,8 @@ pub(super) const METAL_R: f32 = 203.0;
 const LIP_OUT: f32 = 216.0;
 const CHANNEL: (f32, f32) = (217.0, 240.0);
 pub(super) const BAND: (f32, f32) = (222.0, 238.0);
+/// The brim round the black middle: its inner and outer radius.
+pub(super) const BRIM: (f32, f32) = (94.0, 97.0);
 /// The pods (mirrored): centre |x|, width, height, corner radius; their smoked windows; the necks.
 pub(super) const POD: [f32; 4] = [465.0, 318.0, 150.0, 64.0];
 pub(super) const WINDOW: [f32; 4] = [465.0, 296.0, 98.0, 36.0];
@@ -38,6 +40,12 @@ pub(super) const FRAME: Rect = Rect {
     max: Vec2 { x: 700.0, y: 240.0 },
 };
 
+/// The brim plate's frame (local px), with room for its shadow.
+pub(super) const BRIM_FRAME: Rect = Rect {
+    min: Vec2 { x: -104.0, y: -104.0 },
+    max: Vec2 { x: 104.0, y: 104.0 },
+};
+
 /// A pod's or window's rect on side `sx` (−1 left, 1 right) from its `[|x|, w, h, _]`.
 pub(super) fn side_rect(spec: [f32; 4], sx: f32) -> Rect {
     Rect::from_center_size(vec2(sx * spec[0], 0.0), vec2(spec[1], spec[2]))
@@ -51,6 +59,7 @@ const HANDOVER_W: f32 = 0.12;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Hardware {
     plates: [Option<ImageId>; AZIMUTHS],
+    brims: [Option<ImageId>; AZIMUTHS],
 }
 
 /// Loads one of this cluster's files (a path under `assets/clusters/faraday_mandala/`), when the
@@ -70,10 +79,10 @@ fn load(setup: &mut Setup<'_>, rel: &str) -> Option<ImageId> {
     }
 }
 
-/// The pre-built liquid-metal studio (octahedral, white = radiance 16) the metal mirrors, or
+/// The picture the metal mirrors (octahedral, `metal`): one round lamp straight above the dish, or
 /// `None` for the kit's analytic studio.
 pub(super) fn load_environment(setup: &mut Setup<'_>) -> Option<ImageId> {
-    load(setup, "prebuild/computed/liquid_metal_studio_env.png")
+    load(setup, "lamp_head_env.png")
 }
 
 impl Hardware {
@@ -82,39 +91,59 @@ impl Hardware {
     pub(super) fn none() -> Self {
         Self {
             plates: [None; AZIMUTHS],
+            brims: [None; AZIMUTHS],
         }
     }
 
-    /// Loads the three plates.
+    /// Loads the plates.
     pub(super) fn load(setup: &mut Setup<'_>) -> Self {
         Self {
-            plates: [
-                load(setup, "hardware_0.png"),
-                load(setup, "hardware_1.png"),
-                load(setup, "hardware_2.png"),
-            ],
+            plates: ["hardware_0.png", "hardware_1.png", "hardware_2.png"].map(|f| load(setup, f)),
+            brims: ["brim_0.png", "brim_1.png", "brim_2.png"].map(|f| load(setup, f)),
         }
     }
 
     /// Draws the plates cross-faded for the virtual light at `angle` (radians), or the procedural
     /// hardware when the rest plate is missing.
     pub(super) fn draw(&self, p: &mut Painter<'_>, angle: f32, pal: &Palette) {
-        let Some(base) = self.plates[0] else {
+        if !cross_fade(p, &self.plates, FRAME, angle) {
             fallback(p, pal);
-            return;
-        };
-        p.fill(&Shape::rect(FRAME), ImagePaint::new(base, FRAME));
-        for (plate, &weight) in self.plates.iter().zip(&light_weights(angle)).skip(1) {
-            if let Some(image) = plate {
-                if weight > MIN_WEIGHT {
-                    p.scoped(|p| {
-                        p.set_opacity(weight.min(1.0));
-                        p.fill(&Shape::rect(FRAME), ImagePaint::new(*image, FRAME));
-                    });
-                }
+        }
+    }
+
+    /// Draws the brim round the metal's black middle, over the metal.
+    pub(super) fn draw_brim(&self, p: &mut Painter<'_>, angle: f32, pal: &Palette) {
+        if !cross_fade(p, &self.brims, BRIM_FRAME, angle) {
+            let width = BRIM.1 - BRIM.0;
+            p.fill(
+                &Shape::ring(Vec2::ZERO, BRIM.0 + 0.5 * width, width),
+                pal.roles.ink.intensity(BRIM_FALLBACK),
+            );
+        }
+    }
+}
+
+/// The light of the brim's fallback: the rendered brim's median.
+const BRIM_FALLBACK: f32 = 0.036;
+
+/// Draws one part's renders in `frame`, cross-faded for the virtual light at `angle` (radians). It
+/// answers `false`, and draws nothing, when the rest render is missing.
+fn cross_fade(p: &mut Painter<'_>, plates: &[Option<ImageId>; AZIMUTHS], frame: Rect, angle: f32) -> bool {
+    let Some(base) = plates[0] else {
+        return false;
+    };
+    p.fill(&Shape::rect(frame), ImagePaint::new(base, frame));
+    for (plate, &weight) in plates.iter().zip(&light_weights(angle)).skip(1) {
+        if let Some(image) = plate {
+            if weight > MIN_WEIGHT {
+                p.scoped(|p| {
+                    p.set_opacity(weight.min(1.0));
+                    p.fill(&Shape::rect(frame), ImagePaint::new(*image, frame));
+                });
             }
         }
     }
+    true
 }
 
 /// The weights of the three renders for the virtual light at `angle` (radians): the rest render

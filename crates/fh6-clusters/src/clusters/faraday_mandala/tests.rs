@@ -48,9 +48,9 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
 }
 
 #[test]
-fn the_readouts_sit_in_their_windows_and_the_gear_in_the_still_zone() {
+fn the_readouts_sit_in_their_windows_and_the_gear_on_the_black_middle() {
     let g = COCKPIT;
-    // The gear's widest ("10") and its cap stay inside the still zone, where no contour runs.
+    // The gear's widest ("10") and its cap stay on the black middle, inside the brim.
     // v20 (G23): with the change's entry too, the glyph at 1.12 and 24 px off its place
     // (`common::hero_gear`), so no frame of a change puts the numeral over the waves.
     const ENTRY: (f32, f32) = (1.12, 24.0);
@@ -59,7 +59,7 @@ fn the_readouts_sit_in_their_windows_and_the_gear_in_the_still_zone() {
         assert!(half.length() < g.still_r, "gear {gear} reaches {}", half.length());
         let entering = vec2(half.x * ENTRY.0, half.y * ENTRY.0 + ENTRY.1);
         assert!(
-            entering.length() < g.still_r + VEIL.0 * g.still_w,
+            entering.length() < g.still_r,
             "gear {gear} entering reaches {}",
             entering.length()
         );
@@ -111,6 +111,16 @@ fn the_plate_geometry_matches_the_recipe() {
     has(&format!(
         "pub const FRAME: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
         f.min.x, f.min.y, f.max.x, f.max.y
+    ));
+    let b = hardware::BRIM_FRAME;
+    has(&format!(
+        "pub const BRIM_FRAME: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        b.min.x, b.min.y, b.max.x, b.max.y
+    ));
+    has(&format!(
+        "pub const BRIM: (f32, f32) = ({:.1}, {:.1});",
+        hardware::BRIM.0,
+        hardware::BRIM.1
     ));
     has(&format!("pub const METAL_R: f32 = {:.1};", hardware::METAL_R));
     // Board r11 (v22): no crown of lamps in the plate.
@@ -200,10 +210,10 @@ fn a_gear_change_slips_half_a_wave_then_regrows_without_a_cut() {
     let dt = 1.0 / 60.0;
     c.update(Gear::Forward(3), dt, true, false);
     assert_eq!((c.sign(), c.slip()), (1.0, 0.0));
-    assert!(c.still_radius(203.0).is_none());
+    assert!(c.front(203.0).is_none());
     c.update(Gear::Forward(4), dt, false, false);
     // The slip starts; the pattern is still whole (no regrowth yet), so nothing is cut.
-    assert!(c.slip() > 0.0 && c.still_radius(203.0).is_none());
+    assert!(c.slip() > 0.0 && c.front(203.0).is_none());
     let mut last = surface(&c);
     let mut regrew_at = None;
     for frame in 0..60 {
@@ -211,7 +221,7 @@ fn a_gear_change_slips_half_a_wave_then_regrows_without_a_cut() {
         let now = surface(&c);
         assert!(step_of(last, now) < 0.7, "the surface jumps at frame {frame}");
         last = now;
-        if regrew_at.is_none() && c.still_radius(203.0).is_some() {
+        if regrew_at.is_none() && c.front(203.0).is_some() {
             regrew_at = Some(frame);
             // The regrowth starts at the slip's midpoint, a quarter wave in.
             assert!(
@@ -243,7 +253,7 @@ fn the_dish_never_goes_dark_through_a_gear_change() {
             ((p * p + q * q).sqrt() - 1.0).abs() < 1e-5,
             "frame {frames}: the waves lose height"
         );
-        let shown = c.waved_share(metal_r);
+        let shown = c.front(metal_r).map_or(1.0, |r| 1.0 - (r / metal_r).powi(2));
         assert!(shown >= 0.65, "frame {frames} after the change shows {shown}");
         c.update(Gear::Forward(4), dt, false, false);
         frames += 1;
@@ -253,10 +263,10 @@ fn the_dish_never_goes_dark_through_a_gear_change() {
     let mut d = GearChange::new();
     d.update(Gear::Forward(3), dt, true, false);
     d.update(Gear::Forward(4), dt, false, false);
-    while d.still_radius(metal_r).is_none() {
+    while d.front(metal_r).is_none() {
         d.update(Gear::Forward(4), dt, false, false);
     }
-    assert!(d.still_radius(metal_r).is_some_and(|r| r <= 0.6 * metal_r));
+    assert!(d.front(metal_r).is_some_and(|r| r <= 0.6 * metal_r));
 }
 
 #[test]
@@ -277,7 +287,7 @@ fn a_resume_replays_no_gear_change() {
     // Hidden, then shown again in another gear after a 0.1 s frame: a resume.
     c.update(Gear::Forward(3), 0.1, 0.1 >= RESUME_DT, false);
     assert!(!c.running());
-    assert_eq!(c.waved_share(203.0), 1.0);
+    assert_eq!((c.front(203.0), c.light()), (None, 1.0));
 }
 
 #[test]
@@ -314,23 +324,81 @@ fn under_reduced_flash_the_phase_does_not_slip_and_the_sign_holds() {
     for _ in 0..60 {
         c.update(Gear::Forward(4), dt, false, true);
         assert_eq!((c.sign(), c.slip()), (1.0, 0.0));
-        regrew |= c.still_radius(203.0).is_some();
+        regrew |= c.front(203.0).is_some();
     }
     assert!(regrew, "the regrowth still marks the change");
     assert!(!c.running());
 }
 
 #[test]
-fn lift_brings_a_dim_stage_to_the_floor_and_keeps_its_coverage() {
-    let ink = Color::linear(1.0, 1.0, 1.0, 1.0);
-    let red = Color::linear(1.0, 0.05, 0.02, 1.0);
-    let lifted = lift(red, ink, 0.5);
-    assert!((lifted.luminance() - 0.5).abs() < 1e-3);
-    assert!(lifted.r >= lifted.g, "still red");
-    let faded = lift(red.fade(0.5), ink, 0.5);
-    assert!((faded.a - 0.5).abs() < 1e-6);
-    let green = Color::linear(0.1, 0.9, 0.2, 1.0);
-    assert_eq!(lift(green, ink, 0.5), green);
+fn the_orange_brightens_along_its_own_hue() {
+    // Rule G: on the way to white an orange turns pink, past the alarm red, so it goes through peach.
+    let pal = Palette::family(&Tokens::default(), FAMILY);
+    let hue = pal.shift.to_oklch().h;
+    let hot = Hot::of(&pal);
+    for (c, luma) in [
+        (hot.shift_core, SHIFT_CORE_LUMA),
+        (hot.limit, LIMIT_LUMA),
+        (hot.limit_core, LIMIT_CORE_LUMA),
+    ] {
+        assert!((c.luminance() - luma).abs() < 2e-3, "{c}: {} for {luma}", c.luminance());
+        let off = Oklch::hue_distance(c.to_oklch().h, hue);
+        assert!(off < 2.0, "{c} is {off} degrees off the orange");
+    }
+    // A colour already that bright stays as it is.
+    assert_eq!(brighten(Color::WHITE, pal.roles.ink, 0.5), Color::WHITE);
+}
+
+#[test]
+fn every_brand_keeps_the_family_shift_and_builds_up_in_another_hue() {
+    // Rules F and G. The brand keeps its secondary and accent, and its primary when that is far
+    // enough from the shift orange.
+    let t = Tokens::default();
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/car_brands/car_brands.json");
+    let json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("the brands are in git")).expect("valid JSON");
+    let cars = fh6_core::CarDatabase::load(&path).expect("the brands load");
+    let family = Palette::family(&t, FAMILY);
+    let mut gave_way = Vec::new();
+    for name in json["BrandPalettes"].as_object().expect("the brands").keys() {
+        let given = Palette::factory(&t, cars.brand_palette(name).expect("a brand"), FAMILY);
+        let own = own_palette(&given, &t);
+        assert_eq!(own.shift, family.shift, "{name}");
+        assert_eq!((own.secondary, own.accent), (given.secondary, given.accent), "{name}");
+        let primary = own.primary.to_oklch();
+        assert!(
+            primary.c < GREY_CHROMA || Oklch::hue_distance(primary.h, own.shift.to_oklch().h) >= HUE_APART_DEG,
+            "{name} builds up in {}",
+            own.primary
+        );
+        if own.primary != given.primary {
+            assert_eq!(own.primary, family.primary, "{name}");
+            gave_way.push(name.clone());
+        }
+    }
+    assert!(gave_way.iter().any(|n| n == "Porsche"), "{gave_way:?}");
+    // The driver's own colours stay.
+    let orange = Color::rgb_u32(0xFF_6A_00);
+    let custom = Palette::custom(&t, orange, Color::WHITE, orange, None);
+    assert_eq!(own_palette(&custom, &t), custom);
+}
+
+#[test]
+fn an_arc_with_soft_ends_covers_its_sweep_once() {
+    for (sweep, feather) in [(2.0_f32, 0.1_f32), (0.05, 0.1), (0.0, 0.1)] {
+        let (ends, body) = feathered(1.0, sweep, feather);
+        let mut pieces: Vec<(f32, f32)> = ends.iter().map(|&(a, w, _)| (a, w)).chain([body]).collect();
+        pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut at = 1.0;
+        for (a, w) in pieces {
+            assert!((a - at).abs() < 1e-5 && w >= 0.0, "a gap at {at}: {a}, {w}");
+            at = a + w;
+        }
+        assert!((at - 1.0 - sweep).abs() < 1e-5, "it ends at {at}");
+        // Each end is darkest at its tip.
+        assert!(ends[0].2 < ends[2].2 && ends[3].2 < ends[5].2);
+        assert!((ends[3].0 + ends[3].1 - 1.0 - sweep).abs() < 1e-5);
+    }
 }
 
 #[test]
@@ -491,7 +559,7 @@ struct Look {
 
 fn look(c: &FaradayMandala) -> Look {
     Look {
-        band: c.band_light(&c.palette),
+        band: c.band_light(),
         lit: c.lit_sweep(&COCKPIT),
         metal: c.metal,
         metal_dark: c.metal_dark,
@@ -580,7 +648,7 @@ fn an_idle_dash_settles_and_stops_animating() {
         d.step(&mut c, &idle, 1.0 / 60.0);
     }
     assert!(!c.animating(), "idle for 4 s and still animating");
-    assert_eq!(c.tilt, 0.0);
+    assert!(c.waves.flat() && c.metal_dark);
 }
 
 #[test]
@@ -597,7 +665,7 @@ fn a_resume_snaps_the_surface_and_replays_nothing() {
     d.step(&mut c, &back, 0.1);
     assert_eq!(c.rpm_held, 4500.0, "the held rpm snaps");
     assert!(!c.change.running(), "no gear change replays");
-    assert_eq!(c.tilt, c.tilt_target, "the surface snaps to its height");
+    assert!(c.waves.settled() && !c.waves.flat(), "the surface snaps to its height");
 }
 
 #[test]
@@ -606,12 +674,6 @@ fn the_static_ink_stays_under_the_cap() {
     assert!(c.luminance() <= STATIC_LUMA + 1e-4);
     let dim = Color::linear(0.01, 0.01, 0.01, 1.0);
     assert_eq!(static_ink(dim), dim);
-}
-
-#[test]
-fn the_ring_lights_the_five_degree_facets() {
-    let ring = RingLight::new(deg(RING_ANGLE_DEG), deg(RING_WIDTH_DEG), [1.0; 3]);
-    assert!((ring.facet_tilt().to_degrees() - 5.0).abs() < 1e-4);
 }
 
 #[test]
@@ -661,7 +723,11 @@ fn the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter
     for i in 0..30 {
         d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
         assert!(c.at_shift() && !c.sig.on_limiter, "frame {i}");
-        assert_eq!(c.band_color(&pal), pal.shift, "frame {i}");
+        assert_eq!(
+            (c.band_light().0, c.metal_light().0),
+            (at_luminance(pal.shift, 1.0), pal.shift),
+            "frame {i}"
+        );
         assert_eq!(c.strobe_light(), 0.0, "frame {i}: the strobe ran at the shift point");
         assert!(!c.limiter_look(), "frame {i}: the limiter look came before the limiter");
     }
@@ -693,17 +759,17 @@ fn the_strobe_is_a_short_white_end_of_the_band() {
     let (mut c, d) = (bare(), Drive::new());
     let pal = c.palette;
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    let (shift, _) = c.band_light(&pal);
+    let (shift, _) = c.band_light();
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
     assert!(c.sig.on_limiter);
-    let (hot, core) = c.band_light(&pal);
+    let (hot, core) = c.band_light();
     assert!(
         hot.luminance() > shift.luminance() + 0.2,
         "white-hot is brighter than the shift"
     );
     let (r, g, b) = hot.straight_rgb();
     assert!(
-        b > 0.4 * r && g > 0.5 * r,
+        b > 0.4 * r && g > 0.5 * r && core.luminance() > 0.85,
         "the limiter band is near white, not red: {r} {g} {b}"
     );
     assert!(core.luminance() >= hot.luminance());
@@ -748,7 +814,7 @@ fn the_shift_band_is_the_brightest_the_band_shows_before_the_limiter() {
         assert!(!c.at_shift(), "{rpm} rpm is under the shift point");
         if c.lights.level() > 0.0 {
             built = true;
-            let (body, hot) = c.band_light(&pal);
+            let (body, hot) = c.band_light();
             most[0] = most[0].max(body.luminance());
             most[1] = most[1].max(hot.luminance());
         }
@@ -757,7 +823,7 @@ fn the_shift_band_is_the_brightest_the_band_shows_before_the_limiter() {
     assert!(built, "no build-up frame");
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
     assert!(c.at_shift() && !c.sig.on_limiter);
-    let (body, hot) = c.band_light(&pal);
+    let (body, hot) = c.band_light();
     assert!(
         body.luminance() >= most[0],
         "body {} under the build-up's {}",
@@ -788,9 +854,8 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
             d.step(&mut c, &sig, 1.0 / 60.0);
             assert!(!c.sig.on_limiter || c.at_shift(), "shift point {pct}, {rpm} rpm");
         }
-        // Held on the limiter, the band and the ring show the limiter's white-hot shift colour:
-        // neither keeps a build-up colour (RL6).
-        let pal = c.palette;
+        // Held on the limiter, the band shows the limiter's white-hot shift colour and the metal
+        // mirrors it: neither keeps a build-up colour (RL6).
         for i in 0..24 {
             let sig = Signals {
                 shift_rpm: shift,
@@ -800,9 +865,14 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
             d.step(&mut c, &sig, 1.0 / 60.0);
             assert!(c.sig.on_limiter, "shift point {pct}, frame {i}");
             assert_eq!(
-                c.band_color(&pal),
-                pal.shift.lerp(pal.roles.ink, LIMIT_WHITE),
+                c.band_light(),
+                (c.hot.limit, c.hot.limit_core),
                 "shift point {pct}, frame {i}: band"
+            );
+            let (metal, _, _) = c.metal_light();
+            assert!(
+                Oklch::hue_distance(metal.to_oklch().h, c.palette.shift.to_oklch().h) < 2.0,
+                "shift point {pct}, frame {i}: metal in {metal}"
             );
         }
     }
@@ -889,37 +959,41 @@ fn the_band_holds_under_the_shift_through_the_stages_and_leads_from_the_shift() 
     let pal = c.palette;
     d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
     assert_eq!(c.lights.level(), 0.0);
-    let (cruise, _) = c.band_light(&pal);
+    let (cruise, _) = c.band_light();
     assert!(
         (cruise.luminance() - BAND_LUMA).abs() < 1e-3,
         "cruise: the band at its own light"
     );
     d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
     assert!(c.lights.level() > 0.0 && !c.at_shift());
-    let (build, _) = c.band_light(&pal);
+    let (build, _) = c.band_light();
     assert!(
         build.luminance() < pal.shift.luminance(),
         "build-up under the shift colour"
     );
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    let (shift, hot) = c.band_light(&pal);
+    let (shift, hot) = c.band_light();
     assert!(shift.luminance() > build.luminance() && hot.luminance() >= SHIFT_CORE_LUMA - 1e-3);
 }
 
 #[test]
-fn the_ring_lends_the_metal_less_light_through_the_cue() {
-    // The waves step back while the band carries the cue, so their sparkle stays small (v22
-    // render: at full light the held shift flashed over a quarter of a 10-degree field).
+fn the_metal_takes_the_bands_colour_and_all_of_it_from_the_shift() {
     let (mut c, d) = (bare(), Drive::new());
     d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
-    assert_eq!(c.metal_level(), 1.0);
+    assert_eq!(c.metal_light(), (c.palette.primary, LAMP_TINT, 1.0));
+    // In the twelve-fold pattern, which holds through the build-up, the band leads the metal.
     d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
-    assert_eq!(c.metal_level(), METAL_IN_BUILD);
+    let (colour, tint, build) = c.metal_light();
+    assert_eq!((colour, tint), (c.palette.primary, LAMP_TINT));
+    assert!(build < 0.75, "the metal keeps {build} of its light");
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    assert_eq!(c.metal_level(), METAL_AT_SHIFT);
+    assert_eq!(c.metal_light(), (c.palette.shift, 1.0, metal::SHIFT_LEVEL));
+    // The limiter's first frame gives the metal no more light than the shift did.
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
     assert!(c.sig.on_limiter);
-    assert_eq!(c.metal_level(), METAL_AT_SHIFT);
+    let (hot, tint, level) = c.metal_light();
+    assert_eq!((tint, level), (1.0, metal::SHIFT_LEVEL));
+    assert!(hot.luminance() <= c.palette.shift.luminance() + 1e-4);
 }
 
 #[test]
@@ -932,7 +1006,7 @@ fn after_a_build_up_the_band_and_the_readouts_return_to_rest() {
     d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
     assert_eq!(c.lights.level(), 0.0, "a zero release drops the stage on the frame");
     let pal = c.palette;
-    let (rest, _) = c.band_light(&pal);
+    let (rest, _) = c.band_light();
     assert!(
         (rest.luminance() - BAND_LUMA).abs() < 1e-3,
         "the band did not return to its own light"
@@ -983,7 +1057,7 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     for i in 0..120 {
         let rpm = (2000.0 + 600.0 * i as f32).min(7600.0);
         d.step(&mut c, &revs(rpm), dt);
-        let crests = (c.k - k).abs() * CREST_REACH / TAU / dt;
+        let crests = (c.k - k).abs() * hardware::METAL_R / TAU / dt;
         assert!(
             crests <= CREST_RATE_HZ * 1.0001,
             "frame {i}: {crests} crests a second at the rim"
@@ -1004,7 +1078,7 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     d.step(&mut c, &revs(8500.0), dt);
     assert!(c.at_shift());
     assert!(
-        (c.k - k).abs() * CREST_REACH / TAU / dt <= CREST_RATE_HZ * 1.0001,
+        (c.k - k).abs() * hardware::METAL_R / TAU / dt <= CREST_RATE_HZ * 1.0001,
         "snapped at shift"
     );
     // Under reduced flash the slew runs at half the rate.
@@ -1016,7 +1090,7 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     quiet.step(&mut calm, &revs(2000.0), dt);
     let k = calm.k;
     quiet.step(&mut calm, &revs(7600.0), dt);
-    let crests = (calm.k - k).abs() * CREST_REACH / TAU / dt;
+    let crests = (calm.k - k).abs() * hardware::METAL_R / TAU / dt;
     assert!(
         crests > 0.0 && crests <= 0.5 * CREST_RATE_HZ * 1.0001,
         "{crests} under reduced flash"
@@ -1032,34 +1106,36 @@ fn the_limiter_cuts_the_waves_to_a_flat_mirror_and_they_return_after_it() {
     for _ in 0..120 {
         road.step(&mut c, 8460.0, 3);
     }
-    assert!(c.at_shift() && c.tilt > 0.0, "the shift still has its waves");
-    let at_shift = c.tilt;
+    assert!(c.at_shift() && !c.waves.flat(), "the shift still has its waves");
+    let at_shift = c.waves.tilt(c.mix);
+    let mut light = c.waves.light();
     // 0.3 s on the limiter, bouncing off it every other frame.
     for i in 0..18 {
         road.step(&mut c, if i % 2 == 0 { 8650.0 } else { 8400.0 }, 3);
-        assert_eq!(
-            c.tilt_target, 0.0,
-            "frame {i}: the cut starts on the limiter's first frame"
+        assert!(
+            c.waves.light() < light,
+            "frame {i}: the cut starts on the limiter's first frame and goes on"
         );
+        light = c.waves.light();
     }
+    let tilt = c.waves.tilt(c.mix);
     assert!(
-        c.tilt < 0.05 * at_shift,
-        "the waves did not decay: {} of {at_shift}",
-        c.tilt
+        tilt < 0.05 * at_shift && light < 1e-3,
+        "the waves did not decay: {tilt} of {at_shift}, light {light}"
     );
     // Off the limiter the kit holds the limiter look for LIMITER_HOLD_S, then the waves regrow. The
     // bounce's last frame was already off it.
     let mut back = None;
     for i in 1..60 {
         road.step(&mut c, 8460.0, 3);
-        if back.is_none() && c.tilt_target > 0.0 {
+        if back.is_none() && c.waves.light() > light {
             back = Some(i);
         }
     }
     let hold = (LIMITER_HOLD_S / road.dt).round() as usize;
     let back = back.unwrap_or(usize::MAX);
     assert!((hold - 1..=hold + 1).contains(&back), "regrew at frame {back}");
-    assert!(c.tilt > 0.5 * at_shift, "the waves did not return");
+    assert!(c.waves.tilt(c.mix) > 0.5 * at_shift, "the waves did not return");
 }
 
 #[test]
@@ -1144,11 +1220,11 @@ fn an_upshift_ends_the_limiter_look_on_its_frame() {
             !c.limiter_look() && !c.at_shift(),
             "{hz} Hz: the look outlived the upshift"
         );
-        assert_eq!(c.band_color(&c.palette), c.palette.primary, "{hz} Hz");
+        assert_eq!(c.metal_light().0, c.palette.primary, "{hz} Hz");
         assert_eq!(c.rpm_shown, 7510, "{hz} Hz: the digits follow at once");
         let rpm = c.lit_sweep(&COCKPIT) / COCKPIT.arc_sweep * 8700.0;
         assert!((rpm - 7510.0).abs() <= REV_BAND, "{hz} Hz: the band shows {rpm} rpm");
-        assert!(c.tilt_target > 0.0, "{hz} Hz: the pull stands on the upshift's frame");
+        assert!(!c.waves.flat(), "{hz} Hz: the pull stands on the upshift's frame");
         assert_eq!(c.strobe_light(), 0.0, "{hz} Hz");
     }
 }
@@ -1175,16 +1251,19 @@ fn a_resume_on_the_limiter_shows_that_cars_revs() {
 fn an_upshift_off_the_limiter_ends_the_cut_and_the_pull_stands_at_once() {
     // v21 (the verification runs on 79272e39 and a8137658): the cut held through the upshift, so
     // the pull in 4th drew a flat mirror. Off the limiter in a new gear the cut ends; the waves
-    // stand within GROW_S. The same-gear bounce still holds (the test above).
+    // stand within the growth time (0.12 s). The same-gear bounce still holds (the test above).
     let (mut c, mut road) = (bare(), Road::new(LimiterStyle::Strobe, 60.0));
     for _ in 0..120 {
         road.step(&mut c, 8460.0, 3);
     }
-    let at_shift = c.tilt;
+    let at_shift = c.waves.tilt(c.mix);
     for i in 0..12 {
         road.step(&mut c, if i % 2 == 0 { 8650.0 } else { 8540.0 }, 3);
     }
-    assert!(c.limiter_look() && c.tilt < 0.5 * at_shift, "the limiter cut the waves");
+    assert!(
+        c.limiter_look() && c.waves.tilt(c.mix) < 0.5 * at_shift,
+        "the limiter cut the waves"
+    );
     // The upshift to 4th as the review sequence draws it: the gear changes on a frame still on
     // the limiter (8,600 rpm), then the revs fall through 7,510 to 6,420.
     road.step(&mut c, 8600.0, 4);
@@ -1194,16 +1273,16 @@ fn an_upshift_off_the_limiter_ends_the_cut_and_the_pull_stands_at_once() {
     );
     road.step(&mut c, 7510.0, 4);
     assert!(!c.limiter_look(), "off the limiter in 4th the cut did not end");
-    assert!(c.tilt_target > 0.0, "the pull in 4th has no target");
-    let frames = (GROW_S / road.dt).ceil() as usize;
-    for i in 0..frames {
+    assert!(!c.waves.flat(), "the pull in 4th has no waves");
+    for i in 0..8 {
         road.step(&mut c, 6420.0 + 20.0 * i as f32, 4);
     }
+    let (now, mut settled) = (c.waves.tilt(c.mix), c.waves);
+    settled.update(Some(physics::drive(1.0)), 1.0, 0.0, true);
     assert!(
-        c.tilt > 0.9 * c.tilt_target,
-        "the pull in 4th is not standing after GROW_S: {} of {}",
-        c.tilt,
-        c.tilt_target
+        now > 0.9 * settled.tilt(c.mix),
+        "the pull in 4th is not standing after 0.13 s: {now} of {}",
+        settled.tilt(c.mix)
     );
 }
 
@@ -1280,9 +1359,9 @@ fn the_build_up_band_stands_out_yet_stays_under_the_shift_band() {
     let pal = c.palette;
     d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
     assert!(c.lights.level() > 0.0 && !c.at_shift());
-    let (build, build_hot) = c.band_light(&pal);
+    let (build, build_hot) = c.band_light();
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    let (shift, shift_hot) = c.band_light(&pal);
+    let (shift, shift_hot) = c.band_light();
     assert!(
         build_hot.luminance() >= 0.4,
         "build-up middle {}",
@@ -1372,7 +1451,9 @@ fn a_cut_below_the_engines_max_holds_and_strobes_on_the_cars_own_limiter() {
         c.sig.on_limiter,
         "the limiter at the car's cut, 700 rpm under the engine's max"
     );
-    assert_eq!(c.tilt_target, 0.0, "the cut starts on the car's own limiter");
+    let light = c.waves.light();
+    d.step(&mut c, &car(7990.0), 1.0 / 60.0);
+    assert!(c.waves.light() < light, "the cut starts on the car's own limiter");
     assert!(c.strobe_light() > 0.0, "the strobe starts on the car's own limiter");
     assert_eq!(FaradayMandala::arc_fraction(&c.sig, 8000.0), 1.0);
 }
