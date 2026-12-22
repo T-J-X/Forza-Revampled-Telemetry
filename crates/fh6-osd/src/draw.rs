@@ -2458,7 +2458,15 @@ mod tests {
         let fit = crate::fit::ConfigOnlyFit;
         let rows = model::rows(Tab::Fit, ctl.ctx(&cfg, &fit));
         let (geo, total) = geometry(&rows, ctl.ctx(&cfg, &fit), 0);
-        assert!(geo[0].section && geo[0].top > 0.0);
+        // The tab starts with the row itself, clear of the fade; a heading opens its own space.
+        assert!(!geo[0].section && geo[0].top >= EDGE_FADE);
+        let headed = rows
+            .as_slice()
+            .iter()
+            .position(|r| *r == RowId::BlockerStyle)
+            .expect("the blocker's rows");
+        let above = geo[headed - 1];
+        assert!(geo[headed].section && geo[headed].top >= above.top + above.h + SECTION_GAP);
         for w in geo[..rows.len()].windows(2) {
             assert!(w[1].top >= w[0].top + w[0].h);
         }

@@ -822,7 +822,6 @@ pub fn section(row: RowId) -> Option<&'static str> {
         RowId::Font => "Type",
         RowId::FovCockpit => "Field of view",
         RowId::SeatHeight => "Driving position",
-        RowId::ClusterHeight => "Cluster",
         RowId::BlockerStyle => "Factory dash blocker",
         RowId::OsdButton => "OSD",
         RowId::Stats => "Overlay",
@@ -1828,6 +1827,8 @@ mod tests {
             assert_eq!(labels("Fit", &cfg, &edit), want, "{cover:?}");
         }
         assert_eq!(section(RowId::BlockerStyle), Some("Factory dash blocker"));
+        // The tab starts with the row itself, as on the board: its label says "Cluster" already.
+        assert_eq!(section(RowId::ClusterHeight), None);
         // The rows change with the cover, at once.
         let (mut edit, mut fit) = (edit, EveryRowFit);
         assert!(adjust(RowId::BlockerStyle, 1, 1, &mut cfg, &mut edit, &mut fit).rows);
