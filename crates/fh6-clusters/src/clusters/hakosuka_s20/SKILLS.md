@@ -1,64 +1,87 @@
-# HakosukaS20: skills, tools and reuse
+# HakosukaS20: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU, cloud and build lock rules (section 5); the phase table is [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) §3 | Freeze expectations: the Retro wish, the period hardware, the OSD colour keys |
-| 1. R&D | web search, the built-in browser | Find a sharp front-on KPGC10 dial photo (Zama, the Toyota Automobile Museum, an auction gallery) for the red zone, speedometer range and odometer, needle colour and multiplier legend; confirm which side the tach sits on the KPGC10; find the tell-tale reset mechanism (RESEARCH.md §9) |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory the six kit items (and why `crackle_black_paint` is out), the family's Barlow atlases, the kit's glass for flat lenses, `common/` |
-| 2. Penpot | Penpot MCP through a local copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Board the cowl row, day and night lamp states, the drums, the tell-tale, the four relabelled small dials, the OSD colour choices |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Walnut console veneer and black leather-grain PVC (LIBRARY GAP lines); the dial-face print (brief); raw-material prompts only |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | Baton needle with hub, tell-tale needle and knob, the figure drums (glTF plus flipbook), the matt printed face swatch; reuse the kit's rings and lamps |
-| 5. First build and direction check | `fh6-visual-review` (DC lines, `cold-reviewer`), `automotive-hardware-parity` (AHP1 to AHP7, AHP11, and the Retro rule), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real-versus-render against PH1, PH2 and PH4; the Retro sibling sheet |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Drums through the mesh pass or flipbook, the tell-tale state, lamp falloff, the OSD keys |
-| 7. Verify | `rust-testing`, `gpu-lock` | Spring and drum tests; every OSD colour choice readable; goldens on WSL lavapipe |
-| 8. Product page | `preview-export` | `mockups/HakosukaS20/index.html` |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Kept parts, departures, the Retro OSD keys |
-| 10. Closing review | the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, the six-lead panel and `review-panel-checker` | Panel hat 3B |
+| Board r6 | `kit-and-prebuild-reuse-gate`, `penpot-uiux-design`, `automotive-hardware-parity` | The measured table in [TASK.md](TASK.md), item 1. Trace the rest at 4x on `ref_18`, `ref_20` and `ref_21`; `visual-review unwrap` round the pivot gives a photo's radii |
+| Parts, one round | `film-grade-hardware`, `blender-hero-assets` | The table below, in one scene. `ref_13`, `ref_21` and the film's stills are the bar |
+| Grains | `comfyui-hero-textures` | The PVC grain exists (seed 4812) and needs its real size, not a new roll. The card stock (seed 4803) is the wrong material |
+| Code | `rust-best-practices`, `instrument-motion` | Scale, needles, drum, counters, zone and jewel each in a file without a `Painter` |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held limiter over 21 frames or more; a car with no shift cue; a car that passes 240 km/h |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run with orch-retro |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::needle_dial` (the family's `needleDial` tach) for both big dials and the small dials, lit by the rim-lamp falloff instead of a backlight.
-- `common::shift` for the ten jewelled lamps; `common::label` for engraved labels and LogoZone; `common::bezel` rules for the chrome rims over clear pixels (`bezel::over_clear`, `bezel::level_alpha`).
-- `fh6_kit::mesh` (glTF pass) for the drums, with a flipbook fallback; `fh6_kit::OpticalGlass` for the flat lenses; `fh6_kit::anim` (`needle`, `snap` for drums, `light` for the tell-tale, `parallax`); `fh6_kit::Hysteresis` for the speed units drum.
-- `housing.rs`, `review.rs`.
-- Kit lacks (RESEARCH.md §8, LIBRARY GAP lines): walnut console veneer; black leather-grain PVC dash skin; period baton needle with hub; tell-tale needle and reset knob; figure drum set; rim-lamp falloff masks; matt printed dial-face swatch.
+Recipe on the branch: Cycles at 128 samples, seed 4801, two light keys (l160, l110), one key light and a studio world at 0.9, highlights rolled off from 0.22 to 0.34. Its own script renders the parts one by one. Four changes before the next render:
 
-## Assets
+1. **One scene.** Move the parts to the hero library's `Scene`, each at its real height: `Part::lathe` with a `Profile` for hood, ring and cone, one material slot per band; `Part::face`, `Part::jewel`, and `Part::mesh` for plates and wells. Alone, a cone has no print to mirror and a face no hood to shade it.
+2. **Grain at its real size.** `tile=48.0` makes a pebble of the PVC 0.3 px wide on the part, and `tile=96.0` a card fibre 0.4 px: neither can show. On `ref_21` a pebble is about 6 px at our size, so tile 890 px, with `GRAIN_SIZE` at 2048 (measured 2026-12-21).
+3. **Light.** Four `Light::soft` at azimuth -90, 0, 90 and 180, elevation 30 (`film-grade-hardware`, step 3), then lower `sc.rig.exposure` until the caps hold. The hood must still break the bright edge.
+4. **The zone's light.** `Passes { emission: true, .. }` with the zone as the only emitter gives the colour it throws on cone and wall.
 
-- Pre-build kit ([manifest.json](../../../../../assets/clusters/hakosuka_s20/prebuild/manifest.json), [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md)): `worn_steering_wood` (ComfyUI, seed 480002, wood the rings reflect; the wood that shows on this car is the console veneer), `tube_ring_420` (the big dials' chrome ring on a deep tube; step 1 measures the ring width), `small_dial_ring_150` (the small dials; the kit text still says three turned 12°), `jewel_lamp_28_off` and `_on` (the ten lamps), `crackle_black_paint` (for `ZNismoSport` only).
-- Recipe: [hakosuka_s20.rs](../../../../../tools/asset-forge/src/recipes/hakosuka_s20.rs), registered and empty.
-- Commands (each through `gpu-lock run --lane cloud`):
-  - `cargo run --release -p asset-forge -- --lane cloud --masters hakosuka_s20 build --set hakosuka_s20`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild hakosuka_s20`
-- Brief's Phase 6 line: Blender for both tubes with rings, faces, needles and hub caps, the drums as real cylinders with printed numerals, the jewelled lamp caps; ComfyUI for the black panel with its wooden insert, the dial-face print and the wood the rings reflect; MSDF atlases for Barlow Semi Condensed 500 and 700.
-- Masters go to `D:\FH6\dashes\hakosuka_s20\masters\`; the Drive folder is the fallback.
+| Part, from the back | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Counter wheels: trip 3 + 1, odometer 5; in the compact layout also the speed | `mat::matte` black, figures in `mat::ink`, white, and yellow for the tenths; grey plates 0.6 of a wheel wide between the trip wheels, a thin white line between the odometer's | fade to black at the top and bottom of the well | none | not started | gaps, plates and lines as on `ref_13` at 3x |
+| Gear drum, 12 faces | the same; radius 338 px for the board's step of 177 px | tilts only 18 degrees at the window's edge, so shading must show the curve | none | not started | the numeral darkens at top and bottom |
+| Gear bay, 112 x 224 | satin bezel, black sloped throat | light from the slot's top edge | none | rendered | the drum sits behind it, not in it |
+| Dial faces (344, 110) | matt black plastic sheet, `mat::matte`; print in `mat::ink`, a little glossier | wells roll over about 4 px into black, no frame; hood shadow on the top (on `ref_13` 120 to 160 keep a twentieth of the light on 40; ours stays r5's narrow lip shadow, which Lead · Design accepted because the top numerals keep 2.5:1) | a fine even matt grain, no fibres | rendered as one flat grey; the odometer's satin frame goes | sheet and print told apart by their sheen, top darker than bottom |
+| Face screws, two on each large dial | black cross-head, 14 px, 59 px left and right of the pivot | one glint in the cross | none | missing; r5 has grey dots at 88 px | a screw, not a dot |
+| REV jewel, 36 px | amber stone in a collar, `Part::jewel` | panes of light in the stone; colour on the collar | none | off and on rendered | a stone, not a dot |
+| Label plates of the small gauges | the face's black, raised | a curved edge that throws a line of shadow on the scale | none | missing | the pointer goes under it |
+| Pointers: two of 139 x 5, four small | orange `mat::enamel`, a slight ridge, blunt tip | live shadow on the face; 8 light renders | none | not rendered; vector on the board | a painted hand with thickness, its tail behind the hub |
+| Hub, 34 px | `mat::polished` collar 3 px wide on a black skirt, round a flat matt cap | a glint on the collar, the skirt dark | none | rendered 40 px wide with a glossy dome, hardly visible | collar, skirt and cap told apart |
+| Cone round the face | gloss black, `mat::matte` with `.rough(0.12)` to start | mirrors print and zone | none | missing | numerals upside down in it, faint |
+| Ring, at the cone's outer edge | polished, .70, roughness .16 | broken where the hood shades it | none | nearly black: the whole cowl peaks at 0.15 | brightest 10 degrees at least 7 times the darkest |
+| Large hoods (496 round 344) | black padded PVC, .018; throat glossier, roughness .30 | rolled mouth lit on one side; a long reflection that ends before the cone | PVC grain | curved throat rendered 2026-12-16, not committed: a wide soft grey ring, no grain | beside `ref_13`: near-black wall, one crisp window reflection, pebbles on the roll |
+| Small hoods (160 round 110) | the same | the same | PVC grain | as above | reads as a tube at its real size |
 
-## Penpot
+No flat glass: its reflection would lie on live data (shared rules).
 
-- Page `07 · HakosukaS20` in the master file; see [PENPOT.md](../../../../../docs/design/PENPOT.md).
-- Page and board IDs: not recorded. Write them into [README.md](README.md) and `HANDOVER.md` when made.
-- Export the boards to `D:\FH6\dashes\hakosuka_s20\boards\`.
+## Motion plan
 
-## Review commands
+Nothing is in code: every row is a proposal from `instrument-motion`, the design tokens or RESEARCH.md.
 
-Every cargo command goes through the build lane, for example `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe" run --lane build --thread "Build HakosukaS20 dash" --job "dash gates" -- cargo test -p fh6-clusters --test dash_gates`. A command that renders builds first under the build lane, then runs under `gpu.lock`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Tach needle | `rpm` with `rpm_rate` | token `needle`, 0.070 s, damping 0.75, feed-forward; no lead for 0.15 s after a gear change; rests on the peak at the limiter; never past the data | sprite in 8 light renders, live shadow | proposal |
+| Speed needle | `speed` | the same spring without feed-forward: `Signals` has no speed rate. Lag 16.7 ms (`instrument-motion`, section 3). Past the end of the scale it rests on the last mark | the same | proposal |
+| Speed figures, single or doubled | the car's own stored top speed | change only at a standstill or with the next car | the printed face | proposal |
+| AMP and OIL pointers | `g_long`; torque | AMP: token `needle`, the quick one. OIL: token `default`, 0.237 s, on torque smoothed over 0.10 s and worked out from power, because the packet value is not verified | sprite | proposal |
+| TEMP and FUEL pointers | tyre temperature; fuel | critically damped, 0.6 s (a guess, no source): a heated strip creeps and does not overshoot | sprite | proposal |
+| Gear drum, 12 faces (R, N, 1 to 10) | gear | critically damped, 0.080 s; the new gear starts 0.35 of a face (62 px) out, so it reads on its first frame; a skip rolls one face. RESEARCH.md section 4 has the older 0.102 s | drum mesh, or a strip bent in the kit | proposal |
+| Trip's yellow wheel | `distance_traveled`; speed x time until that offset is checked in the game | turns smoothly, 3.6 s a figure at 100 km/h | wheel strip | proposal |
+| Every other counter wheel | the wheel on its right | one figure, only while that wheel passes 9 to 0 | wheel strips | proposal |
+| Zone heat | rpm against the live shift point | rises with rpm, no spring; about 40 ms lamp decay (Our reading), ended on 0 below 1e-4 | kit light under the print | proposal |
+| Colour on cone and wall | the zone's heat | the same value on the same frame, at most a tenth of the zone's level | emission pass, `BlendMode::Add` | new with r6 |
+| BRAKE lens | the handbrake | on the exact frame; BEAM and CHG stay dark | kit light on the lens | proposal |
+| Jewel | `on_limiter` only | 10 Hz, half on, lit on its first frame | off and on sprites | sprites exist |
+| Reflection in the throat | lateral G | the two keys cross-faded; board: 28 degrees for each g from -40 | sprites | sprites exist |
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster HakosukaS20` (cockpit) | build lane, then `gpu.lock` |
-| `cargo test -p fh6-clusters hakosuka_s20` | build lane, then `gpu.lock` for the golden render |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images hakosuka_s20` in WSL with lavapipe ([goldens.md](../../../../../docs/goldens.md)) | build lane |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane only |
-| `cargo run --release -p visual-review -- glance mockups/HakosukaS20/02_mid_cruise_cockpit.png --anchor cockpit --zone gear:-100,-140,200,200` (gear drum window at (0, −40), cap 170; add the speed drums' zone from the board's `Geom`) | build lane |
-| `cargo run --release -p visual-review -- unwrap mockups/HakosukaS20/02_mid_cruise.png --anchor cockpit --center 290,-20 --radius 150,210 --from 120 --to 420` (the tach at (+290, −20): ticks, red zone, needle and tell-tale) | build lane |
-| `cargo run --release -p visual-review -- sheet mockups/HakosukaS20/sequence/frame_39.png mockups/HakosukaS20/sequence/frame_40.png mockups/HakosukaS20/sequence/frame_41.png mockups/HakosukaS20/sequence/frame_42.png --anchor cockpit --region -100,-140,200,200 --title "drum roll"` | build lane |
-| `cargo run --release -p visual-review -- flash mockups/HakosukaS20/sequence --frames 30-41` | build lane |
-| `cargo run --release -p visual-review -- static mockups/HakosukaS20/01_idle.png mockups/HakosukaS20/02_mid_cruise.png mockups/HakosukaS20/03_redline_strobe.png mockups/HakosukaS20/04_drift_braking.png mockups/HakosukaS20/sequence` (cowls, rims, print under 0.20) | build lane |
-| `cargo run --release -p visual-review -- cvd mockups/HakosukaS20/02_mid_cruise.png` (tell-tale told apart by shape, not only colour) | build lane |
-| Live bench: `mock-udp --scenario bmw_m4_cs` with `FH6_WheelDash -- --demo --cluster HakosukaS20 --stats --bench-seconds 60 --bench-out mockups/HakosukaS20/live_bench.md`, and once with `--scenario parked` | build lane, then `gpu.lock`; tell TJX first |
+Left out on purpose: the idle tremble and the cable flutter of RESEARCH.md section 3. Both would show values the car never had.
 
-Worked forms of every `visual-review` command: [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md).
+## Reuse
+
+- `common::VirtualLight`, `common::label` for the logo zone, `common::shift::LimiterCue` for the zone's heat.
+- `porsche_analog/readout.rs` for the held needle and `porsche_analog/hardware.rs` for the 8 light renders of a hand: the code, not the look.
+- PaganiHorologerie's gear drum has the 12 faces, both constants and the tests: `git show 241bf232:crates/fh6-clusters/src/clusters/pagani_horologerie/drum.rs`.
+- The board generator is `gen_r5.js.txt` in the r5 folder; r4's is `D:\FH6\orchestrators\orch-retro\board-generators\hako_board_r4.mjs`.
+
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters hakosuka_s20
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters hakosuka_s20 build --set hakosuka_s20
+cargo run --release -p preview-export -- --cluster HakosukaS20 --out D:\FH6\dashes\hakosuka_s20\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\HakosukaS20\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- The kit has no drum type and no counter with a carry. The hero library has no recessed instrument (hood, ring, cone, face with wells) and no preset for a bright surround.
+- No OFL face with the car's print has been found: digits 0.43 as wide as high, stems 0.09 of the height, a 7 with a curved stem. Barlow Condensed 400 is the closest so far.

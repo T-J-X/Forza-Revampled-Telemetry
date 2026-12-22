@@ -1,79 +1,78 @@
 # PorscheAnalog: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: merged, rework
+- On `main`: the build of 2026-11-27 (`7a058503`, handover `2f85973a`), with the brand logos of 2026-11-28 (`ea47b9ce`). It passed the closing review of that time. No six-lead panel ever ran on it.
+- TJX rejected its look on 2026-12-01, and the sign-off board said no the same day: 35 findings, issue #96. Lead · Design's queue puts this rework ahead of every other (`D:\FH6\orchestrators\reviewers\QUEUE.md`).
+- Of the rework, only the written direction of 2026-12-08 exists. No board, no plate and no code were made from it: `claude/rework-porsche_analog` holds nothing `main` lacks.
+- On 2026-12-22 the centre dial of photo R2 was measured again. It corrects the direction in eight places: the needle's end, its lit tail, the inner satin slope, the band's level, the twins on the wall, the 500 mark, the width of the figures and the tint of the bars. The numbers are in [AGENTS.md](AGENTS.md), "Who you are", and in the Blender plan of [SKILLS.md](SKILLS.md).
+- Not there yet: `POSTS.md` in `D:\FH6\dashes\porsche_analog\` and this dash's mailbox. Without a row in `POSTS.md`, Lead · Design and Asset check take no request.
+- GPU on `main`: 0.396 ms p50, 0.399 ms p99 (2026-12-01).
+- Lead · Design answered two questions on 2026-12-22 (07:40 UTC, rows 31 and 32 of `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`): the direction is the basis, with three changes, and parts that copy photos of the 992 may use the brighter levels. The eleven lenses in the lip go; the car's own shift display beside the rev counter comes.
+- Needs: Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
+- These pages were rewritten on 2026-12-21 from `9cdcf267` (`main`). The old ones are in `D:\FH6\dashes\porsche_analog\archive\pages_2026-12-21\`.
 
-- ✅ on `main` since 2026-11-27, and rejected by TJX on 2026-12-01: "yes because i looked back at the porshe cluster and thats amater hour". A merged dash is not an accepted one.
-- A rework is planned: the "Design sign-off board" thread re-reviews every built dash cold, and the rework runs on a `claude/rework-*` branch. The audit says "Rework first".
-- Exists: [RESEARCH.md](RESEARCH.md) with reference photos on the FH6 drive, the Penpot page (4 states, redrawn after builds 5 and 6 on 2026-11-27), the recipe and 31 runtime sprites, the module, 4 goldens, [HANDOVER.md](HANDOVER.md).
-- Missing: a six-lead review panel, the Retro rule's colour keys, board exports and masters on the FH6 drive.
-- No rework branch or pull request exists yet.
+## Next action
 
-## Audit 2026-12-01
+Draw the centre dial of rework board R1, cruise state, on the Penpot page: rings, marks and needle at the radii of the Blender plan, which correct `DIRECTION.md` sections 2.2 and 4.3. Proof: a 1:1 export with photo R2 beside it at the same dial size, in both orders, and every ring, bar and figure within 0.01 R of its measured place. Set the dial figures in the three faces of item 1. Start `POSTS.md` with that picture as P1.
 
-From `D:\FH6\audit\2026-12-01\findings.md` (one reviewer's first look at a 4K mid-cruise crop): items 1 to 6 below. GPU p50 0.396 ms, p99 0.399 ms, within the limit.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. One board round that asks everything
+Lane: Penpot, a review
+One R0 request carries all that Lead · Design has to see, so that nothing comes back for a second round:
+- the four states, a held shift, a held limiter, and both scale modes;
+- the dial figures in three faces beside photo R2, all at one size: Russo One, Tomorrow Bold and a Saira Bold widened to 0.88 as wide as high. Lead · Design chooses there. No new font (Lead · Design, 2026-12-22, no. 172);
+- the upshift strip, frames 41 to 44. The afterimage of the family spec, above 180°/s, is a fan of light: one frame, at most a tenth of the needle's light, never across gear or speed (Lead · Design, 2026-12-22, no. 174);
+- one sheet with the three colour keys, by `DIRECTION.md` section 6;
+- the compact layout over the GT-R first, 1200 x 540, by `D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`. The needle is the hero there. A 58 px gear was accepted for the merged dash in the wheel-delete study of 2026-12-15;
+- the PORSCHE wordmark above the hub, readable at 1:1.
 
-## What is left, in order
-
-### 1. Set the five dials into one binnacle
-The audit: the dials overlap like stacked coasters, where the real 992 sets its dials into one binnacle. Measure the real arrangement from the reference photos (R1, R3 and the 992.2 Classic view) and rebuild the layout on the board first.
-- Done when: a reference-vs-render sheet in both orders (`AHP`) shows the same binnacle arrangement, and a cold reader names the 992 cluster.
+Correct four points of the direction first: the eleven lenses become the car's own shift display beside the rev counter, from a photo named in the request; its strobe is one part of 42 px at most; the gear (cap 64) and speed (cap 36) are smaller than on `main` (96 and 66), so test them in the blur gate and use the 70 and 40 bays if they fail; and the light on the tube wall is the photo's, one short twin per mark, about 5 px, then black wall, so the long scallop goes (Lead · Design, 2026-12-22, no. 173).
+Done when: R0 is a pass, and Lead · Design's choice of the dial face is on file.
 - Done: no
 
-### 2. Machined bezels with real depth
-The audit: dark glossy plastic bezels with one thin highlight, no depth between bezel, chapter ring and dial face. Rebuild them in Blender through the hero library with machined metal and stacked layers, keeping static parts at or under 0.20.
-- Done when: at 100% in the cockpit composite the bezels read as machined metal with depth, and `visual-review static` passes.
+### 2. The code that needs no picture
+Lane: a build slot
+It may run beside items 1 and 3. The steps of the shift display in a new `shift.rs`, from `sig.rpm` and `shift_rpm`; the strobe on `on_limiter` only; the needle's hold and the limiter mark from `limiter_rpm`; the red ticks from `shift_rpm` to `limiter_rpm` (RL15; `main` starts them at `max_rpm`); `no_shift_cue` read. The three keys parsed only when the config changes, with `PorscheAnalogNumerals` readable as an old name. Details: `REV-LIMITER-SPEC.md` section 6.5, `ADOPTION-11.md` section 3.11, `DIRECTION.md` 9.3.
+Done when: `cargo test -p fh6-clusters porsche_analog` passes, with a test at the eight limiters of RL15 and one that runs frames 20 to 56 through its steps.
 - Done: no
 
-### 3. Dial faces that read as printed stock under a crystal
-The audit: flat dark grey discs, no texture, no printed-ink look, no crystal reflection. Give the faces their finish (the brief's sunburst at a low level) and the crystal a visible reflection by optics.md.
-- Done when: at 100% the faces read as printed dials behind glass, and the 3× macro crop (`AHP12`) shows the ink, the face and the crystal as separate layers.
+### 3. All plates in one hold of the lane
+Lane: the 3070, a review
+What reads flat on `main` today: the dial faces are plain grey, the bezels are thin plastic rings with a few glints, no tube has a wall, the G tube is thin drawn circles, and the hub is a black dome. Render every part of the Blender plan in one session: quarter-size previews, the dusk sky, the rings and lamps, then the coloured faces, about 30 minutes by the estimate in `DIRECTION.md` 8.2. Hand the whole set in as one row with its FG1 to FG12 answers.
+Done when: Asset check passes every plate on every light key, and Lead · Design passes them (stage 4) beside photo R2 and film stills 02 and 03 at the same size.
 - Done: no
 
-### 4. Move the gear off the scale
-The audit: the gear lens is a black ball pasted over the tach's 3 o'clock side and covers the scale. The closing review also found the gear reads third (V4). Place the gear where it leads without covering numerals or ticks.
-- Done when: no numeral or tick is covered in any state or on any of the 72 scales the tests cover, and a cold reader notices the gear first.
+### 4. First build, with the keys and the compact layout in it
+Lane: a build slot, the 3070, a review
+Floor and mouth layers with the sway, the needles with pin, lit tail and shadow, the bays, each value shown once, the shift display, the three keys, the compact layout. The OSD rows of the keys go through orch-osd. One render set answers the direction check for all of it.
+Done when: the code render matches the board in every state, each key shows in the OSD and passes the glance check with each value, `dash_gates` passes, and the direction check is a yes from you and from orch-retro.
 - Done: no
 
-### 5. Show the speed once
-The audit: the speed dial shows the speed twice (needle and a large figure that fills the face). Decide on the board which reading leads, following the real 992 tube.
-- Done when: the speed tube shows one primary reading, and the glance gate holds the speed at 4.5:1 or more.
+### 5. Verify
+Lane: the 3070, a build slot, WSL goldens
+Done when: RL1 to RL22 are answered, the flash audit passes on 21 frames or more, reduced flash included, the blind read passes, the live bench is inside the budget active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 6. A G tube that reads as an instrument
-The audit: concentric rings with a dot; BRK and THR are thin arcs that are hard to see. Rebuild it after the 992's Car & Info G-Force view.
-- Done when: the pedal arcs pass 3:1 at the glance gate and a cold reader names the tube's purpose.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: issue #96 is answered line by line, the keys are in `spec.md` and `HANDOVER.md`, the six-lead panel has run, `porsche_analog` is off `BEFORE_THE_PANEL`, and `MERGED PorscheAnalog` is posted.
 - Done: no
 
-### 7. Add the Retro rule's OSD colour keys
-DESIGN_BAR §3: needle colour, backlight colour and dial face colour, each physically believable, starting from the real car's colours. Today the needle follows the palette's primary and only `PorscheAnalogNumerals` (White or Heritage) exists. List every key in `spec.md`, `mod.rs` and HANDOVER.md, and show them in the OSD.
-- Done when: the three keys exist, are in the OSD, are documented in the three files, and the gear, speed and shift ring stay readable in every choice.
-- Done: no
+## While you wait
 
-### 8. Fix the open review lines
-V6 (static unit labels under 4.5:1 in the blur gate, a rule question), V8 (the "+" cue at cap 24), V15 (the Track face against the 992.1 photo, deliberate), the needle edge pops in the sprite cross-fade (request 12), the limiter hold assuming a bounce within 200 rpm (needs a real-game capture), and `GEAR_SETTLE_STEPS` in place of `HeroGear::snap` (request 7).
-- Done when: each is fixed or answered with evidence in HANDOVER.md.
-- Done: no
+- Write the measured dial into `RESEARCH.md`, and correct what it overturns there: the 240° sweep of the 992.1 (R2: 230°), the black hub cap (change K; R2: silver), the speed "in its own tube" (change L; R2 and R3 show it in the rev counter) and Barlow as the closest open face (change M).
+- Find a sharper, square-on photo of the 992.1 rev counter at night with the engine running. R2's dial is 416 px wide, taken by day with the engine off, so its light levels are daylight ones. Time a real upshift and the switch-on from a video in the built-in browser.
+- Measure the three faces of item 1 the way R2's figures were measured: width over height and ink share of 2 to 8, against 0.88 and 63 %.
+- Write the recipe: one floor and one mouth profile per tube with both satin slopes, the bars, the lens and the hub (`DIRECTION.md` 8.3), and the `geom.rs` test that holds the recipe's numbers to the dash's.
+- Prepare the sheets: FG1 (film still 02, R2, our crop), R2 beside the dial in both orders, and a table of the 35 findings with the item that closes each.
+- Draft the R0 request, the Asset check row and the orch-osd row, so that each goes out within minutes of its picture.
 
-### 9. Follow the order of work for the rework
-Board first: redraw the Penpot page `07 · PorscheAnalog` for items 1 to 7 before any code, then ComfyUI, then Blender (closing line 30 was a no for the first build).
-- Done when: the board's timestamps precede the asset builds and the first code commit of the rework.
-- Done: no
+## Open questions
 
-### 10. Run the six-lead review panel
-Run it once on the reworked build, write `## Review panel` in HANDOVER.md, and remove `porsche_analog` from `BEFORE_THE_PANEL` in `crates/fh6-clusters/tests/review_panel_gate.rs`.
-- Done when: `cargo test -p fh6-clusters --test review_panel_gate` passes with `porsche_analog` off the list.
-- Done: no
-
-### 11. Boards and masters on the FH6 drive
-Export the boards to `D:\FH6\dashes\porsche_analog\boards\` and copy the masters (the dial grain, the Blender job folders) to `masters\`.
-- Done when: both folders hold the files, hash-checked against their sources.
-- Done: no
-
-### 12. Merge the rework and record the sign-off
-Merge by AGENTS.md rule 16 after the closing review, and record the design sign-off board's answer and any words of TJX in HISTORY.md.
-- Done when: the rework is on `main` and HISTORY.md holds the sign-off.
-- Done: no
+| Question | Who answers | Since |
+|---|---|---|
+| Which of the three faces of item 1 for the dial figures? | Lead · Design chooses at the R0 of item 1 | 2026-12-22 |
+| Does the 992.1's needle sweep at switch-on? No source found, so none is planned | your own research, from a video | 2026-12-22 |

@@ -67,6 +67,11 @@ struct Globals {
     // glass and 256 px round it (renderer.rs `mirror_region`).
     mirror_min: vec2<f32>,
     mirror_max: vec2<f32>,
+    // The black underlay's transmission, decoded (renderer.rs `Globals::world_gain`).
+    world_gain: f32,
+    pad0: f32,
+    pad1: f32,
+    pad2: f32,
 };
 
 struct Paint {
@@ -531,6 +536,19 @@ fn ramp(pa: Paint, t_in: f32) -> vec4<f32> {
     return c;
 }
 
+// One grey surface rendered under three positions of the key (red: swung left, green: at rest, blue:
+// swung right), mixed by g3.xyz and lit by a soft pool (colors[1]: centre and 1 / half size;
+// colors[2]: the light away from it and what it adds; g3.w: a clear coat's haze). The pool falls
+// off slowly over near-black, so it is dithered by one 8-bit sRGB step (black stays black).
+fn relight(pa: Paint, p: vec2<f32>, px: f32, c: vec4<f32>) -> vec4<f32> {
+    let q = (p - pa.colors[1].xy) * pa.colors[1].zw;
+    let pool = exp(-1.6 * dot(q, q));
+    let lit = dot(c.rgb, pa.g3.xyz) * (pa.colors[2].x + pa.colors[2].y * pool) + pa.g3.w * pool * c.a;
+    let at = floor(p * px);
+    let dither = (hash2(at) + hash2(at + 37.0) - 1.0) * min(lit, 1.0 / (255.0 * 12.92));
+    return vec4<f32>(vec3<f32>(lit + dither), c.a);
+}
+
 fn sample_image_paint(pa: Paint, p: vec2<f32>, px: f32) -> vec4<f32> {
     let rect_min = pa.g0.xy;
     let rect_size = max(pa.g0.zw, vec2<f32>(1e-6));
@@ -550,6 +568,9 @@ fn sample_image_paint(pa: Paint, p: vec2<f32>, px: f32) -> vec4<f32> {
     }
     if (pa.g2.w > 0.5) {
         c = vec4<f32>(c.rgb * c.a, c.a);
+    }
+    if (pa.head.y == 1u) {
+        c = relight(pa, p, px, c);
     }
     return c * pa.colors[0];
 }
@@ -1194,7 +1215,8 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
             textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.y), lod).g,
             textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.z), lod).b,
         );
-        under = under + world * srgb_decode(vec3<f32>(1.0 - veil));
+        // Seen through the black underlay, as the game around the piece is.
+        under = under + world * g.world_gain * srgb_decode(vec3<f32>(1.0 - veil));
         veil = 1.0;
     }
 

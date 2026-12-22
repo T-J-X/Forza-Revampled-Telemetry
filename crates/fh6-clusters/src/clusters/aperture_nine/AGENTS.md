@@ -1,99 +1,101 @@
 # ApertureNine: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that builds this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then it reads [RESEARCH.md](RESEARCH.md) in full.
+A camera lens seen from the front. Its nine-blade iris is the tach: the opening closes on the gear as the revs rise. Speed and a light-meter ladder sit to the right of the lens, boost and the name to the left.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md). Section 0 of RESEARCH.md holds the design in force; until PR 93 merges it is only on the branch below.
 
 | Field | Value |
 |---|---|
-| Dash and snake name | `ApertureNine`, `aperture_nine` |
-| Build # and catalog row | build #53, catalog row 34 |
-| Category and shelf | Liquid Glass, shelf 7 of 8 (`catalog.rs`) |
-| Family | Modern Digital 2027, spec [modern-digital.md](../../../../../docs/design/families/modern-digital.md) |
-| Target | `concept`: no real car. `RESEARCH.md` names the benchmark: the nine-blade circular iris of the Canon RF15-35mm F2.8 L IS USM, seen through its front element |
-| Views | cockpit only |
-| Pattern-setter | no (the family's is `Gt7HoodPro`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `ApertureNine`, `aperture_nine`, "Aperture Nine" |
+| Build | #53, catalog row 34 |
+| Category, shelf | Liquid Glass, shelf 7 |
+| Family | [modern-digital](../../../../../docs/design/families/modern-digital.md); the glass follows [liquid-glass](../../../../../docs/design/families/liquid-glass.md) |
+| Target | `concept`; benchmark: the Canon RF15-35mm F2.8 L, nine blades with a circular opening |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B for the page and the closing review; 3A judges the glass |
+| Penpot page | `07 · ApertureNine`, `98153eeb-49a6-80aa-8009-07f5293aaf18` |
+| Branch and PR | research and boards: `claude/orch-liquid-glass-d0376d`, PR 93 (open). No branch of its own yet |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** by the phase 7 mapping of the Modern Digital family (root AGENTS.md gives 3B `Gt7HoodPro`, the family's pattern-setter: a frameless swept tach and a central gear pod). Because the category is Liquid Glass, the lens element in front of the blades follows the optics that root AGENTS.md assigns to 3A (`fh6_kit::OpticalGlass`, `docs/specs/optics.md`). 3B owns the Penpot page, the signature moments and the design section of the closing review.
+You have 39 years of experience as a builder of iris diaphragms for photographic and cine lenses: you have stamped, blackened and pinned the blades, laid packs of five to fifteen into their barrels by hand, set the open stop and the end stop, and taken apart the ones that came back. On this dash you answer for the iris: nine metal leaves on nine pins that close on the gear as one mechanism, behind glass that anyone can see is there.
 
-## Rules that bind it
+What those years tell you here (measured on 2026-12-22; lengths are scaled to a stop of r 200):
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens (the `LiquidGlass` lenses above all) and this dash's references before Penpot, and run the reuse gate.
-- DESIGN_BAR §4: the 15-pill crown fills outside-in on the exact threshold frame; the 300° ring and the housing stay at or under 0.20 relative luminance when static.
-- DESIGN_BAR §5: verify the iris and optics constants against primary sources (`DGM10`); the gear stays inside r 128 at cap 200 with any font (`DGM14`); goldens on lavapipe in WSL only.
-- The glass rule (CATALOG "Glass, and the two glass categories"): the front element is clear optical glass through `fh6_kit::OpticalGlass` and [optics.md](../../../../../docs/specs/optics.md); no frost, no flat tint, no painted rim, no fresnel band.
-- Category note: the iris is seen through glass; lens elements sit in front of the blades and refract them; the blades stay black metal.
-- Category line ("A render must show"): clear glass that reads by how it bends and catches light.
-- Family spec: frameless; the scale maps to the car's shift rpm; one contrast hue; red never for structure; the "Apex lock" idea (fusion exactly at shift rpm) is what the tangency moment carries here.
-- Target rule (`concept`): the Canon iris is the reference of the visual review.
-- Maths row: nine discs of radius R_b with centres at distance e; inscribed radius R_b − e; stops = 2 log₂(r₁ ÷ r₂); exact circle only at e = 0, so with R_b = 200 the iris is round at idle.
-- Brief Risk line: blades filled oledBlack, lit only by 1 px rims and a brushed lobe ≤ 18% luminance; aperture clamped at r ≥ 128; no overshoot; idle still.
-- Pre-research corrections that win over the brief: "one perfect circle at shift" contradicts the maths row, so the proposed shift event is the nine flats touching an etched r 128 circle; the benchmark is the Canon RF15-35mm (the Leica Summilux-M 50 ASPH now has 11 blades); `snap`, not `ribbon`, gives "no overshoot".
+- **The pins stand still.** A blade swings on its pin. Over the whole travel the outer end of its seam creeps 3.2 degrees (11 px) one way while the corner of the opening turns 5.7 the other way. On v1r4, which closes to r 128, both go clockwise, so the outer ends slide 17 degrees (60 px): the blades slip, they do not swing. Turn the opening against the way its seams run out. (RESEARCH.md 4.3, worked through for the seam; v1r4 frames `02` and `03`)
+- **An iris has two faces.** From one side the free tips lie on their neighbours, as on both Canons (reference 03 has seven blades, not nine). From the other side nine working edges run plain from the opening to the stop, and no tip shows. The settled pinwheel is that second face: each blade lies with its pin end over its neighbour's tip, and all nine seams run under the stop's lip. On v1r4 they end in the open at r 200. (references 01, 03 and 14b for the tips; RESEARCH.md 0.2, finding 4, for the pinwheel)
+- **The pack has no first blade.** The last one goes in under its neighbours, the hardest move at the bench ([Cosina](https://www.cosina.co.jp/news/diaphragm-blade-design-and-assembly/)). Nine flat leaves at nine heights leave one false step, eight blades high. Pitch every blade 0.7 degrees instead, pin end high, tip low: one thickness, 1.4 px, per 40 degrees, and the ring closes. (computed from a 45 µm blade, [US 6,818,287](https://patents.google.com/patent/US6818287B1/en), on the benchmark's 12.5 mm pupil)
+- **A seam is dark.** On matte blades it is a line at a tenth of the lower blade's light, with a soft shadow 6 to 9 px wide beside it. v1r4 has it the other way round: blades at 0.003, seams up to 0.21. Set the blades near 0.03, the film's median for metal, and the seams under 0.005. (reference 03; `film-grade-hardware` section 1)
+- **One tone for nine blades.** They lie in one plane under one light: seven spots on five blades of reference 14b measure 0.095 to 0.142. Their grain is about 2 px of reference 03, where one dash pixel is 4.7. So no fan of greys and no texture map: the shadow at the seam parts them. (references 14b and 03)
+- **Two lights.** Lit only from behind, a lens is a hole in a black disc: on reference 11 at f/2 the blades are 28 times darker than the opening and no seam shows. Light the blades from the studio first, then set the lamp behind the iris. Make it a ring lamp with a dark middle of r 118, not a disc under a black pad: the ink of the widest gear, R at cap 200, ends at about r 118. (reference 11; Saira Condensed 800, measured; GLASS_METHOD, "Never on a board")
+- **The glass edge proves nothing here.** The blades end at r 200 and v1r4's front glass at r 240, on one axis. No seam crosses that edge, and nobody can see 1.15 times with nothing beside it to compare. On a real lens the glass shows as one window lying across blades, seams and barrel at once: draw that. A glass of r 216 also bends the last 20 px of each seam by 4 px. (`Profile::magnifier`, traced; references 01 and 02)
+- **Wide open, the blades are out of sight.** The barrel's edge makes the circle. In our maths the blades lie exactly on it, so 1 px of closing lays nine seams of 70 degrees along the rim, and every idle hunt would make them shimmer. Let the stop's lip cover 3 px: the first 5% of the travel then moves nothing. (RESEARCH.md 1, B3; computed from 4.1)
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself (none in `tjx-verdicts.md`, `docs/PROGRESS.md` or the audit).
+- A seam is lighter than the blades it parts, or ends in the open instead of under the lip.
+- One seam has a deeper shadow than the other eight, or a tip, a pin or a slot is in view. The pins sit at r 310, behind the barrel.
+- Between idle and the shift point a seam's outer end moves more than 12 px along the stop, or the opening turns the way its seams run out.
+- With the rim of the glass covered you cannot tell that there is glass over the blades.
+- Revs that wander by 3% of the range at idle move anything inside the lens.
 
-On the Liquid Glass category, recorded in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md):
-- 2026-11-27, on the `LiquidGlass` pilot direction: "exactly we want 2027 future not anything less just modern in all fairness".
-- On the first Liquid Glass render (flat-faced pills and a disc with thin rims): "2027 future not anything less".
-- On a murky single-slab Liquid Glass: "liquid ass".
+## Settled decisions
 
-On the Modern Digital family, recorded in tjx-verdicts.md:
-- 2026-11-28, on the rebuilt `Gt7HoodPro` plate: "i like what you made"; on the lit LED run: "nrautiful"; where lit LEDs meet unlit lenses: "amazing"; on the before and after sheet: "this design is clean the two befores are so bad".
-- On the old `Gt7HoodPro` gear pod: "shit".
+All by orch-liquid-glass on 2026-12-01 unless another name stands there.
 
-On every dash, recorded in tjx-verdicts.md and [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md):
-- 2026-11-23, on procedural-only previews: "force it to use blender and comfyui, we want the best not subpar".
-- 2026-11-28, on concept targets (CATALOG.md): "it doesnt need a real car target take inspiration from my catagories".
-- 2026-11-28: "never ever dont we always make in penpot first then code ?".
+- **The iris is the tach, read by how far it has closed.** The catalog's numbered 300 degree ring and the blade tip as a pointer are dropped: a real iris does not spin, and four sibling dashes shared that arc.
+- **Geometry:** nine discs of radius 200, centres 0 to 62 px from the axis. The opening goes from r 200 at idle to r 138 at the car's shift point and stops there (Lead · Design, 2026-12-22; r 128 until then). It turns 5.74 degrees at most.
+- **At the shift the nine flats touch an etched r 138 ring.** They do not form a perfect circle: the catalog's words contradict the maths.
+- **The pinwheel is the signature.** Nine curved seams unfurl from a plain circle as the revs rise, each exact in its maths.
+- **Blades are matte, fine-grained and near black,** as on every macro photo. The pre-built `brushed_black_titanium_blade` swatch is rejected for them. The brushed highlight belongs to the turned ring.
+- **Light under the iris** shows only through the opening. It grows brighter as the opening narrows, and stays at or under 0.20 at idle.
+- **The front element is a real lens** (design review, 2026-12-09): clear sapphire at 1.15 times, a studio rim. The proof is an `fh6_kit::OpticalGlass` render beside the board at R0. The glass is r 216. The studio's window makes it visible: it lies across blades, seams and barrel, at 0.35 at most and never over the gear, and the seams bend 4 px at their outer ends (Lead · Design, 2026-12-22; this replaces blades bent where they cross its edge).
+- **Gear** seen through the lens, at 1.15 times (Lead · Design, 2026-12-22). It is seen at cap 200, so it is drawn at cap 174 under the glass; "10" is seen at cap 170 in both layouts (Lead · Design, 2026-12-22; 160 until then) and has its own frame on the board.
+- **The category's glass rule beats the family's tinted pod** in modern-digital.md.
+- **The catalog's 15-pill strip is overruled** by TJX's rev-limiter rule of 2026-12-09. Board v1r4 still draws it.
 
-On the audit that started these files, recorded in `D:\FH6\audit\2026-12-01\findings.md`: "Seriously make sure all threads are correct alot of work looks like shit".
+## TJX's words on this dash
 
-## What it must never look like
+No quote about this dash is on file. Two on its category bind it, both in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md):
 
-- A murky or frosted front element, or flat-faced glass with painted rims (tjx-verdicts: "liquid ass", "2027 future not anything less").
-- A hard straight-bladed polygon (reference photo 8, the five-blade pentagon, is the look to avoid).
-- Nine black blades sweeping the periphery and competing with the gear (brief Risk line; RESEARCH.md §9 item 2 on the 300° spin).
-- A scalloped nine-lobed edge from blade tips (option B of RESEARCH.md §4.4), which reads like `VisionPetals`.
-- What the audit found on the Liquid Glass sibling `VernierLoupe`: glass that smears the scale under it, a speed in a bevelled rectangle, and an empty binnacle (`D:\FH6\audit\2026-12-01\findings.md`).
-- The repeated concept skeleton the audit saw: a gear lens in the middle, speed as plain text on the right, beads above, a wordmark below (same file, "Seen across the concept dashes"). This brief also puts the gear in the centre and speed at +420, so the iris, ring and light-meter ladder must make the composition.
-- A sibling: `VernierLoupe` (one lens on a rail), `SapphireMystery` (an invisible disc with floating hands), `LiquidGlass` (glass plates with travelling rim light), `VisionPetals` (overlapping clear discs). Tell: opaque black metal under one round lens, and a closing hole (RESEARCH.md §9 item 8).
-- No review or audit findings exist for this dash yet.
+- On the first Liquid Glass render (flat pills and a disc with thin rims): "2027 future not anything less".
+- On a murky single slab: "liquid ass".
 
-## Done means
+## The rev limiter
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) ("The auto-chain", Words with one meaning): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Signature moment: at the shift rpm the nine flats touch the etched r 128 circle at once and the nine touch points light in steady `shift` (or the form the board picks); only the 15-pill crown strobes; on an upshift the iris re-opens on `snap` with a 1-frame rim flash (dropped in reduced flash).
-- The front element refracts the blades (about ×1.1 to ×1.2 through `Profile::magnifier`); the gear is drawn above the glass, undistorted.
-- Unit tests assert, without a GPU: inscribed(R_b, e) = R_b − e; corner(200, 72) = 130.8203; max/min(200, 72) = 1.02203; a circle at e = 0; 2 log₂(200 ÷ 128) = 1.28771 and the area count 1.26657 (name which); the nine-disc intersection equals the per-sector blade opening; the aperture never drops below 128 for any rpm ≥ shift; e = 2 R_p sin(α ÷ 2).
-- Cockpit view only, inside the 1440×560 envelope.
-- The rest: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) "Exit criteria".
+It is the iris and the light behind it. No second device. The ring at the shift and the single flashing piece are settled (Lead · Design, 2026-12-22; TASK.md, item 1). The rest of the shift and limiter looks below is a proposal for board v1r5; Lead · Design answers it at R0.
+
+| State | What shows |
+|---|---|
+| Rest | a plain round opening, r 200, its ring of light wide and dim, no seams |
+| Build-up | the blades close on the gear, the nine seams unfurl, the ring of light narrows and brightens |
+| Shift | the opening stands at r 138; the ring of light round the gear, r 118 to 138 and at its brightest, is whole and steady in the shift colour; nine short arcs light where the blades touch the etched ring |
+| Limiter | the blades, the ring of light and the nine arcs hold still, lit and steady; only one piece of at most 42 px, its glow included, flashes at 10 Hz (shared rules, section 4), never the whole ring |
+
+## What must be recognisable
+
+Nine overlapping blades with depth between them; the pinwheel of seams; a soft-cornered opening, never a hard polygon; a black lens barrel with a turned ring and an engraved name ring; one clear front element over it all. Compare with references 01, 04, 11 and 14a.
+
+## Never
+
+- A tinted annulus round the gear, or a painted light dot that stays still: both came back "no" on v1r4.
+- Blades drawn as thin arcs alone; a brushed or glossy blade.
+- A row of pills, a numbered ring, a pointer, or anything that travels round the rim.
+- A straight-bladed polygon (reference 08), or a scalloped nine-lobed edge that reads as `VisionPetals`.
+- An opening smaller than r 138, or an iris that shivers on the limiter.
+- Coating colours without a yes from Lead · Design: the default is uncoated sapphire.
 
 ## Where things are
 
-| What | Path | Today |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
-| Brief | [spec.md](spec.md) (CATALOG wins) | copied by the code re-cut |
-| Sources list | Google Drive `aperture_nine\references\SOURCES.md` (15 entries) | Drive not mounted on 2026-12-01; unverified here |
-| Reference photos | `D:\FH6\dashes\aperture_nine\research\` | none yet (only copies of `README.md`, `RESEARCH.md`, `spec.md`) |
-| Pre-build kit | `assets/clusters/aperture_nine/prebuild/` (`manifest.json`, `README.md`, `sheet.png`); the `brushed_black_titanium_blade` swatch is a 4096² master | on `main` |
-| Penpot page | `07 · ApertureNine` | none yet |
-| Board exports | `D:\FH6\dashes\aperture_nine\boards\` | empty |
-| 4K masters | `D:\FH6\dashes\aperture_nine\masters\` (Google Drive is the fallback) | empty |
-| Runtime assets | `assets/clusters/aperture_nine/` | only `prebuild/` |
-| Recipe | [aperture_nine.rs](../../../../../tools/asset-forge/src/recipes/aperture_nine.rs) | empty body |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | three rows, all for `prebuild/` files |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Optics it needs | [optics.md](../../../../../docs/specs/optics.md) §4 (contact magnifier), §7 (studio and light), §9 (thin film and multilayer stacks) | on `main` |
-| Scaffold bench | [docs/perf/render-kit.md](../../../../../docs/perf/render-kit.md) | a live bench row "Aperture Nine" (CPU per frame 0.623 / 0.783 ms p50 / p99) taken while the module was the scaffold |
-| Goldens | `tests/golden/images/ApertureNine_0{1..4}_*.png` | 4 files, of the scaffold frame |
-| Golden copies | `D:\FH6\dashes\aperture_nine\renders\goldens-main\` | the same 4 scaffold goldens |
-| Review renders | `mockups/ApertureNine/`, then `D:\FH6\dashes\aperture_nine\renders\` | none yet |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| What | Where |
+|---|---|
+| Board, newest | `D:\FH6\dashes\aperture_nine\boards\v1r4_sheet.png` |
+| Its review, with a 1:1 crop of the lens | `D:\FH6\dashes\aperture_nine\boards\v1r4_review_orch-reviewers\` |
+| Photos and their sources | `D:\FH6\dashes\aperture_nine\references\` (15 images, `SOURCES.md`) |
+| Start brief | `D:\FH6\orchestrators\orch-liquid-glass\START-ApertureNine.md` |
+| How glass goes on a board | `D:\FH6\orchestrators\liquid-glass\GLASS_METHOD.md` |
+| Recipe | `tools/asset-forge/src/recipes/aperture_nine.rs`, empty |
+
+## Done means
+
+The shared Done rule, and: beside references 04 and 14a at the same size the iris reads as metal blades with depth; unit tests prove that the opening is exactly r 138 at and above the shift point for every rpm range and turns against its seams; each gear, "10" included, stays clear of the blades; a sheet beside `SapphireMystery`, the nearest sibling, shows two different dashes.

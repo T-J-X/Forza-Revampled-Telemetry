@@ -1,79 +1,81 @@
 # CymaticResonanceField: task
 
-The dash's own thread ("Build CymaticResonanceField dash") owns this file from 2026-12-01 and keeps it current; each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- On the branch, not on `main`: the lip ring in code (`a90aa5e4`, 2026-12-16) and the sand macro (head `4d44bd62`, 2026-12-16 13:52 UTC); 7 commits ahead of `main`, 25 behind on 2026-12-22. `main` has the scaffold.
+- Passed: board r1.2 (R0, Lead · Design, 2026-12-16 11:40); sand macro b (Tools · Asset check, 2026-12-16). Render of `a90aa5e4`: GPU p50 0.198 ms, p99 0.230 ms; its flash audit said no (the whole ring strobes). Whether the unit tests and `dash_gates` pass on that head is not recorded.
+- Not saved: 18 changed files in the worktree, with the recipe that made the plates, the six runtime plates and a hero-library change. The plates of 17:36 UTC have no Asset check row.
+- Open in the mailbox: Asset check, 2026-12-22 06:35. The sand keeps its PASS; real grains vary more in brightness, p95/p5 2.7 against our 2.0. Item 4 settles it in code.
+- New in the mailbox, orch-psychedelic, 2026-12-22 11:12 UTC: on the passed board the limiter is brighter than the shift. On the limiter the ring drops to half its light; sand and jewel stay (numbers in AGENTS.md). The before and after pair goes out with the next P row. The plate round goes on as planned.
+- Needs: the 3070 and a Penpot seat, then a build slot, WSL goldens, a panel seat.
+- These pages were rewritten on 2026-12-21 from `4d44bd62`. The old ones are in `D:\FH6\dashes\cymatic_resonance_field\archive\pages_2026-12-21\`.
 
-- `main`: ◐; scaffold `mod.rs`; pre-research `RESEARCH.md` §1 to §10; eight scaffold goldens (cockpit and hood); an empty recipe.
-- Branch `claude/dash-cymatic_resonance_field` (draft PR #57, head `ef7ace8b`): `RESEARCH.md` §11 to §18, eight Penpot boards, a Blender recipe not yet rendered, a first-build module (`plate.rs`, `sand.rs`, `mod.rs`) that compiles, with one corrected unit test not re-run.
-- No assets, no render, no direction check, no ComfyUI asset.
-- The thread is paused.
+## Next action
 
-## Audit 2026-12-01
+Commit the worktree's recipe and plates on the branch, with the hero-library change as a commit of its own and without the four shared ledger files. Then change the recipe so that each view renders the still studio and the three keys as two light groups and balances the three runtime plates on the CPU ([SKILLS.md](SKILLS.md), "Light it once"), and queue that one render. Lowering the two swing keys in `plate_rig` cannot work: the library turns every lamp and the studio image with the key.
 
-From `D:\FH6\audit\2026-12-01\findings.md`, section "DriftGlass, SkylineR34Mfd, CymaticResonanceField":
-- No render found in its worktree or on `E:\fh6-scratch`.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Re-run the unit tests
-`cargo test -p fh6-clusters --lib cymatic` and `cargo test -p asset-forge cymatic` in the thread's cargo window, on the branch head after the 2026-11-30 merge.
-- Done when: all tests pass, including the corrected mapping test, with the output in the handover's work log.
+### 1. One plate render with everything in it
+Lane: the 3070
+The sand's ring of the face (0.60 to 0.97 R) has a p95 of 0.05, 0.72 and 0.60 on the three cockpit keys, and 0.07, 1.0 and 0.67 in the hood. The sand needs a median of 0.004 and a p95 of 0.013 there. The lip is black plastic with torn blotches at the upper left, the chamfer hardly shows, and the rim's light edge breaks into short pieces with hard ends and goes out at the front. The film still keeps an unbroken edge round every part. One job settles all of it: the two light groups, a clearer lip with a round top, a soft box of its own for the front chamfer, nine low lamps for the lip.
+Done when: the recipe's own check gives at most 0.004 (median) and 0.013 (p95) on the ring and 0.05 (p95) inside 0.55 R, on all three keys in both views; the three keys side by side read as one black plate with a moving sheen; the rim's edge can be followed all round; and a sheet at one scale with photo 01, `02-natural-aluminium-G04351.png` of the film bar and our plate shows no part that reads flatter, posted as P4.
 - Done: no
 
-### 2. Run the dash gates and fix the matrix row
-`cargo test -p fh6-clusters --test dash_gates`; update the `CymaticResonanceField` row of `docs/TELEMETRY_USAGE_MATRIX.md` from the observed inputs (the thread expects `g_lat` and `shift_rpm`), checking each one is meant, and that no unconfirmed field (surface rumble, rumble flags, suspension travel, `num_cylinders`) is read.
-- Done when: `dash_gates` passes in full on the branch.
+### 2. Board r1.3: every visible change in one round
+Lane: Penpot
+Draw it while the render waits in its queue, and finish it with the real plates under it. It carries the sand as single bars of upright grains with a bare centre; the ring's light on the face; three frames of the throw and one of a band change; the shift and limiter pair again, with the ring at half its light on the limiter; the small box (1200 x 540); and what hides the factory dials round the plate.
+Done when: both views and the small box stand on one sheet beside photos 01 and 02, the bars read 3:1 at the glance over the real plate, and it is posted as P2.
 - Done: no
 
-### 3. Settle the tilt and record the board IDs
-`RESEARCH.md` §11 and §18 decide 72° cockpit and 78° hood; the board post of 2026-11-29 says 76° and 80°. Pick one, make the board, the `Geom` zone table and §18 agree, and write the page and the eight board IDs into `README.md` and `HANDOVER.md`. Export the boards to `D:\FH6\dashes\cymatic_resonance_field\boards\`.
-- Done when: one tilt per view in all three places, the IDs recorded, eight exports on `D:`.
+### 3. Asset check, then one question to Lead · Design
+Lane: a review
+The request row names a real photo for each material (black plate at a low angle, smoked glass edge, knurled nut). The recipe needs `ortho_tilt`, a change in the shared `hero/bpy.rs` and `hero/frame.rs` that exists only here: ask its owner, through the coordinator, to accept it before it goes to `main`. Lead · Design gets the plate look and board r1.3 in one row.
+Done when: `VERDICTS.md` has PASS for both plates, and Lead · Design has said yes to the look and to r1.3.
 - Done: no
 
-### 4. A bespoke ComfyUI asset
-The asset rules need at least one bespoke ComfyUI asset, visibly used; `RESEARCH.md` §17 planned one (a lapped black-anodised aluminium surface for the plate) and §8 named another (a quartz-sand grain macro for per-grain sparkle, never placing a grain), but the branch's recipe says "No ComfyUI texture". Add one to the recipe with a raw-material prompt (`KPR9`), vet it at 1:1 (`KPR8`), and feed it to the Blender plate or the grains.
-- Done when: the recipe makes it, `assets/clusters/cymatic_resonance_field/ASSETS.md` has its row (recipe, seed, licence, master), and it shows in the render.
+### 4. The sand in code
+Lane: a build slot, the 3070
+In the render of 2026-12-16 every spoke is a double outline of flat dashes round a dusty centre, 1.3:1 at the glance on the fallback plate. Rebuild `settle()` by the four steps in SKILLS.md, "How a figure settles". Put the sand macro on the grains and widen their spread to p95/p5 2.7. Add mode (2,2) as the tenth figure: λ 9.1851, nodal circles at 0.560 and 0.888 R.
+Done when: a sheet beside photos 01 and 02 shows single dotted bars and a bare centre, and each of the ten figures reads 3:1 at the glance in both views, as a median along its lines.
 - Done: no
 
-### 5. Render the Blender assets
-`asset-forge --lane cloud --masters cymatic_resonance_field build --set cymatic_resonance_field` under `gpu-lock run --lane cloud`: the plate, the centre nut and the tine sprite at the rest key and the ±25° swing. Vet each at 1:1. Run `cloud down` and record `cloud spend`.
-- Done when: the runtime files and `ASSETS.md` are on the branch and the masters are in `D:\FH6\dashes\cymatic_resonance_field\masters\`.
+### 5. Ring, limiter, throw and small box in code
+Lane: a build slot, the 3070
+The jewel at the seam (28 px, no glow) in place of the worktree's 4 strobing cells; the ring in the saturated shift token, at half its light while `limiter_held` is set; its light on the face; `animating()` false once the cell level has reached its target. The throw picks the landing mode from the rpm at landing, not on the gear's frame, and gives each grain its own height and time; no bloom on the grains; no replay after the OSD or a pause. One `preview-export` run serves items 4 and 5.
+Done when: the on/off box measures at most 42 px on its longest side in both views, held shift and held limiter are told apart in a blind read, frames 42 to 50 show one figure at a time and end on the lower mode, with a test for it and for the replay, and the small box draws.
 - Done: no
 
-### 6. First render and the direction check
-`preview-export --cluster CymaticResonanceField` under `gpu-lock`, both views. Freeze expectations first (B1 to B6, the nine modes, the review states' modes, the throw at frame 42, the limiter strobe on the tines only). Run the DC lines, the cold reviewer once, the audit skills' DC checks, the design critique and the six-lead panel. Check the sibling sheet against `FaradayMandala`, `KineticLiquidMetal` and `ChronoMultiverse`, and that idle is still. Post `DIRECTION CHECK CymaticResonanceField`.
-- Done when: the decision and the DC lines are under `## Direction check` in `HANDOVER.md`, and the post is in the thread.
+### 6. The sign-off list and the records
+Lane: none
+Go through the 34 findings of issue 106: fix, or mark as replaced by r1.2 or r1.3. Log in `RESEARCH.md`: tilt, sizes, 14,000 grains, the grains sown again, no bow mark, no throttle sharpness, no road hop, no post under the plate, 1024 px sand master. Add the housing section.
+Done when: each finding has its line, and sections 11 and 18 match the code.
 - Done: no
 
-### 7. Fix the direction-check findings
-Board first, then ComfyUI and Blender where the assets change, then code. Re-check the two board findings of 2026-11-29 on the render: loose dotted spokes, visible unlit forks.
-- Done when: each finding has its fix and evidence, or its reason, in the handover.
+### 7. Verify
+Lane: a build slot, the 3070, WSL goldens
+Matrix row, `dash_gates`, mapping tests for the seven engines of section 14, load time and memory of the sand, live bench active, parked and dimmed, flash on both held states, goldens twice on WSL lavapipe.
+Done when: the output of each is in `HANDOVER.md`.
 - Done: no
 
-### 8. Finish the build
-Allocation-free `update()` and `draw()`; the sand images built once at load (measure the load time against §13's estimate under 0.3 s; a worker thread if longer); the procedural fallback for every asset; palette roles, the user's font, the logo zone and custom name.
-- Done when: closing-review lines A1 to A4 and B14 to B21 are yes with evidence.
+### 8. Handover, closing review, panel, merge
+Lane: a review, a panel seat
+Done when: every closing line is answered, orch-psychedelic has run the panel, each confirmed finding is fixed, and `MERGED CymaticResonanceField` is posted.
 - Done: no
 
-### 9. Verify
-Goldens written and checked on WSL lavapipe only (cockpit and hood, twice, byte-identical); clippy and rustfmt on the dash's files; GPU under 0.5 ms per state in both views and in the parked state; the live bench against a scaffold baseline; memory across cockpit ↔ hood switches (`DGM12`); the per-car mapping (diesel to EV, §14); the OSD carousel, logo and custom name through `preview-export --osd`.
-- Done when: the real output of each is in the handover.
-- Done: no
+## While you wait
 
-### 10. Product page and handover
-`mockups/CymaticResonanceField/index.html`; `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`, with the before and after pair, perf, assets, masters, cloud spend, and the departures: free-plate modes with a decorative centre nut, the tilt, the 300 ms re-form (about 10× faster than real sand), hops only from `acceleration_y`, line sharpness from the highest Γ since the last re-form.
-- Done when: every section of the template is filled.
-- Done: no
+Nothing here draws the dash: no visual code before the plates pass (orch-psychedelic, 2026-12-16 09:49). The tests run in the next build slot.
 
-### 11. Closing review and the six-lead panel
-The fixed checklist (lines 1 to 44), V1 to V26, the four audit skills, design critique, accessibility review, `rust-review`; then the six-lead panel with hat 3C and its checker; post `REVIEW PANEL CymaticResonanceField`.
-- Done when: every line is yes or NOT ASSESSED with its reason, or reported as unfixable, and `cargo test -p fh6-clusters --test review_panel_gate` passes.
-- Done: no
+- Write the recipe's compose step with its tests on small made-up pictures: the masks for face, ring and hardware from the `Geom` numbers, the ring budget, the knee.
+- Write `settle()` with its tests: a bar 0.007 to 0.028 R wide between 0.70 and 0.95 R, at most 3% of the grains off the line, a dot as high as wide, the circles of (2,2), and the λ² values of the maths row.
+- Write one grain's flight and its two hops as a type of its own, without a `Painter`, and test it at 60, 120 and 144 Hz: height 34 px × W², time 0.12 s × |W|, landing on its place.
+- Find the three real photos item 3 needs, in the browser, and put their links in `RESEARCH.md` section 2.
+- Lay out the evidence sheet of item 1 with photo 01 and the film still, and answer FG1 to FG12 as far as the old plates allow.
+- Send the coordinator the row about `ortho_tilt`; do item 6 line by line.
 
-### 12. Merge by rule 16
-Merge `origin/main` into the branch, run the gates on that head, post the `READY FOR MERGE CymaticResonanceField · PR #57` line with the head's hash, fast-forward `main`, post the `MERGED CymaticResonanceField` line with the `origin/main` hash, then check PR #57 and the branch by rule 17.
-- Done when: the Done rule holds on `origin/main` for `cymatic_resonance_field`.
-- Done: no
+## Open questions
+
+- The face's sheen stays faint (p95 0.05) and inside 0.55 R, and the sand's ring is as black as the Toronto plate, 0.004. Board r1.2 shows one flat tone. Lead · Design decides, with item 3.
+- When a grain's height follows W², nine of ten rise under half the peak on an upshift from (6,0). If the throw looks too quiet on the board, the peak may rise with its time (gravity stays 0.50 mm per px). Lead · Design decides, on the frames of r1.3.

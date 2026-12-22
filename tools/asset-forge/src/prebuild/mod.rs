@@ -7,7 +7,7 @@
 //!
 //! - **Textures (ComfyUI, SDXL + refiner + 4x-UltraSharp):** seamless 4096² masters of the
 //!   organic surfaces a brief names (forged carbon, leather, alcantara, enamel, paper ...), made
-//!   by [`texture::make_texture`] (half-offset seam repaint, `make_seamless` guard).
+//!   by [`texture::make_texture`] (joined across the wrap, and tested before it is filed).
 //! - **Swatches (Blender, Cycles):** 4096² tiles or discs of the procedural materials a brief
 //!   names (sunray and guilloché dials, brushed and anodised alloy, twill carbon ...), rendered
 //!   top-down and lit evenly (the rig is four times the tile's span away), with their normal and

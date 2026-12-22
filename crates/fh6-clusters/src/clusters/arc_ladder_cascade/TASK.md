@@ -1,69 +1,72 @@
 # ArcLadderCascade: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- On `main` (`aa0fb3a2`, 2026-12-22): the scaffold, the research and the board ids. No branch, no pull request, no chat of its own. No masters and no code.
+- Board r3 (2026-12-09) passed Lead · Design: the shift log reads at 8.5:1, and the redline stages stand apart. Only the redline was redrawn in r3; the other four states are r2.
+- Lead · Design answered this page's three open questions on 2026-12-22: the ladder is full at the shift point, live revs are never hidden, the sphere is polished metal. The row of 15 gaps goes. So one more board round comes before the plates, although the start brief says to go on to plates.
+- In the queue since 2026-12-16 08:21 UTC (`D:\FH6\orchestrators\START-QUEUE.md`). Queued dashes start one at a time, after every chat that exists has had its turn, and only with 5 GB of memory and 60 GB of the system disk free.
+- Needs: Penpot and the 3070, then a build slot, then WSL goldens, then a panel seat.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is `hv_hall_pano`.
+- These pages were rewritten on 2026-12-21 from `main` at `9cdcf267`; "Who you are", the lanes and the rulings came on 2026-12-22. The old ones are in `D:\FH6\dashes\arc_ladder_cascade\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` is the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (benchmark, Marx maths and corrections, telemetry, four LIBRARY GAP lines).
-- Board: none. Assets: none, no pre-build kit; the recipe is an empty stub.
-- Goldens: four scaffold goldens, which the real dash replaces.
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+On Penpot page `07 · ArcLadderCascade`, copy the boards to r4, take the row of 15 gaps away, draw one bay by the table in [SKILLS.md](SKILLS.md), turn it into all eleven places, and light it for the four rev states of [AGENTS.md](AGENTS.md). Proof: the four states side by side at 960 x 540, told apart without colour.
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Step 1: check and extend the pre-research
-Read [RESEARCH.md](RESEARCH.md), `spec.md` and the Drive `references\SOURCES.md` first (TJX, 2026-11-28 10:40, CLUSTER_PROMPT.md step 1: "Make sure it links to each one and when it launches it knows to access that Info"). Open photos 1 to 3 and confirm the descriptions and the white-cored, violet-fringed arc colour; take the erection time, the efficiency formula and the 1.2/50 µs shape from Kuffel, Zaengl and Kuffel (DGM10); add the five-golden notes and confirm the sibling check (`RattrapanteSector` also checks upshifts against the shift rpm).
-- Done when: `RESEARCH.md` has the confirmed benchmark, the textbook values, the golden notes and the sibling check with sources.
+### 1. Board r4: one round with everything in it
+Lane: Penpot, the 3070, a review
+Ask for R0 once, with all of this on it:
+- rest, build-up, shift and limiter, the limiter lit and dark; the ladder at 80, 90 and 100 % of the range; the cascade as its three frames, the main arc from stage 12
+- the new bay beside the passed one at 1:1: a stage of about 54 x 44 px, with balls of 28 px that stand across the arch, in place of the 8 px plates and the 13 px balls along it (Lead · Design, 2026-12-22, no. 238); black resistor rods in place of r3's two rails
+- each stage fully lit at half charge, not glowing with its voltage: the revs must be readable up to the shift point (Lead · Design, 2026-12-22, no. 239)
+- the clutch darkens the supply lug only; r2's dim of the whole ladder goes, because the clutch never dims the revs (Lead · Design, 2026-12-22, no. 240)
+- the core of the main arc 10 px wide, as on reference 16, in place of 2 px and inside the 3,000 px²; for the one arc of an upshift, 50 ms long and at least 333 ms apart. On the limiter only the one piece of at most 42 px flashes (Lead · Design, 2026-12-22, no. 241)
+- the brighter levels of a recreation for the sphere (reference 16) and the gap balls (05), to ask for on this board. The plates carry the revs and stay at 0.20 until they are lit (Lead · Design, 2026-12-22, no. 242)
+- one small look render of the sphere and three bays, in the library's own studio, beside the film still `02-natural-aluminium-G04351.png` and references 01, 05 and 16. It is a test for the board: it goes into `renders\`, never into `masters\`
+- the real logo art at the left (r3 has the word PORSCHE in the board's own type), or the name TJX, readable at 1:1
+- a caption on the log that says what below the line means: RESEARCH.md says early, the r2 review read it as a downshift
+- the housing for the wheel delete, agreed with Orchestrator · Scrim & dash fit, and the compact 1200 x 540 layout on its own board
+- `POSTS.md` started in the dash's folder on `D:`, with the P1 row
+Done when: Lead · Design passes R0 with the new bay, the material of each part and the housing in it, and the lit and dark limiter frames differ in a box of at most 42 px.
 - Done: no
 
-### 2. Step 1b: reuse gate
-KPR1 to KPR5 in `RESEARCH.md`: `chrome_matcap`, `chrome_fresnel`, `polished_steel_matcap`, `ShiftLights`, `TabularSpeed`, `HeroGear`, `VirtualLight`. Send the four LIBRARY GAP lines to the coordinator.
-- Done when: the inventory is recorded.
+### 2. All masters in one check
+Lane: the 3070, a review
+First `hv_hall_pano`, then one Blender scene: the beauty on three keys and the light groups. One row in Asset check's inbox carries every master, with the answers to FG1 to FG12 and the FG1 sheet.
+Done when: Asset check says PASS on every master, Lead · Design says yes at 1:1, and the gear reads at 7:1 on the sphere on each of the three keys.
 - Done: no
 
-### 3. Step 2: Penpot board
-Create `07 · ArcLadderCascade`: the twelve stages in a 220° horseshoe of radius 260 over the gear, each two 1 px plates with a ball gap; the gear electrode with its sphere rim (Saira Condensed 800, cap 210) and 90 px clearance; the straight 36 px 15-pod crown strip; speed (Saira Condensed 700, cap 100) right of the foot; the shift log as twelve unglowing impulse marks against one horizontal shift line. Four states and motion notes for the cascade, the recharge and the limiter corona. Decide RESEARCH.md §9: trigger-first order with stage 1 at the top (G2 recommended), linear or squared time map, arc colour. Zone table in `mod.rs`; IDs in `README.md`; exports to `D:\FH6\dashes\arc_ladder_cascade\boards\`.
-- Done when: the board fits the 1440×560 envelope, passes AHP11 and the board checks of `driver-glance-and-motion-audit`, and its IDs are in `README.md`.
+### 3. First build
+Lane: a build slot, the 3070, a review
+Replace the scaffold: join the modules of "While you wait" to the plates, the gear, the speed and the logo zone.
+Done when: the direction check is answered against reference 01, the render matches board r4, and `cargo test -p fh6-clusters arc_ladder_cascade` passes with the values of RESEARCH.md 4.
 - Done: no
 
-### 4. Step 3: ComfyUI arc core
-Build `air_arc_core_luma` (2048×128 seamless greyscale) on the cloud lane; raw-material prompt; vet at 1:1 (KPR8, KPR9).
-- Done when: master in `D:\FH6\dashes\arc_ladder_cascade\masters\`, runtime file and `ASSETS.md` row.
+### 4. Motion, verify and goldens
+Lane: a build slot, the 3070, WSL goldens
+Every row of the motion plan, then the whole verify list on one head. The log works on a diesel that cuts at 4,500 rpm and on a car that cuts at 12,000; on an electric car it hides.
+Done when: the flash audit passes on the cascade and on the held limiter, the log is seen to move in the sequence, static parts are inside the caps, the live bench is inside the budget active, parked and dimmed, the telemetry matrix row is updated, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 5. Step 4: Blender gap balls and insulators
-Render `marx_ball_gap_pair` (rest key and two G-swing keys) and `ceramic_insulator_sheds_normal` through the hero library; compute `marx_charge_profile_lut` (12×1024) in the same recipe.
-- Done when: all three exist with `ASSETS.md` rows, the table matches §4.3, and the recipe rebuilds them.
+### 5. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Name the departures: the stylised 50 ms, ball gaps, the shift target, the loop resistance in the maths row, light by half charge, the smoked barrel, the spark that never crosses.
+Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed or reported, and `MERGED ArcLadderCascade` is posted.
 - Done: no
 
-### 6. Step 5: first build and direction check
-Replace the scaffold with the ladder (ball gaps at full strength), the charge profile, the gear electrode and the strip roughed in. Render, post the first-build update, run the DC review once and post `DIRECTION CHECK ArcLadderCascade`. Real versus render against "Zap!".
-- Done when: the decision and findings are in `HANDOVER.md` and the post is made.
-- Done: no
+## While you wait
 
-### 7. Step 6: build
-Stage glow V_k(t*) with t* = 59.047 RC × f from the table; the cascade on a confirmed upshift edge (rpm falls within 300 ms), 50 ms trigger-first and accelerating, arcs under 3,000 px², then the recharge at 8 to 10 times speed; no cascade on R, N or N to 1; cascades at least 333 ms apart; the log tick against `Signals.shift_rpm` with go at |error| ≤ min(150, 0.5 × (max − shift)), caution if early, warning at the limiter; boost on the charge glow; clutch dims the gaps; reduced-flash mode drains over 150 ms. No allocation after warm-up.
-- Done when: `mod.rs` has no `Scaffold::new` and no unfinished stubs, and the cascade, recharge and limiter corona show in the sequence.
-- Done: no
+- Write `charge.rs` and its tests: the half-charge times, the front, the light of each stage, 63.409 RC, 600 kV, 1,500 J, all twelve full at the shift point, a car of 4,500 rpm and one of 12,000.
+- Write `log.rs` and its tests: a ring of twelve shifts, the window, a bar clipped at 20 px, hidden on an electric car.
+- Write `arc.rs` and its tests at 60, 120 and 144 Hz, the timing and the path only: the seeded line, the three steps, the area under 3,000 px², the 333 ms rule, the decay that ends on 0.
+- Write the recipe `tools/asset-forge/src/recipes/arc_ladder_cascade.rs` without a render: the profiles of ball, plate and sphere, the helper for a lying axis, the cyclorama.
+- Measure stem, nut, lug, cable boot and the sphere's band at 4x on references 01, 05 and 16. Put them into RESEARCH.md, with the new section "Housing in the wheel delete".
+- Lay out the FG1 sheet: the film still 02 and crops of references 01, 05 and 16 at one scale, with an empty column for our render.
 
-### 8. Step 7: verify
-Unit tests for every value in AGENTS.md "Done means"; renders under 0.5 ms GPU (brief: about 0.1 ms); the flash audit of the cascade and the limiter; parked and dimmed cost; diesel and 12,000 rpm cases for the log window (DGM11); goldens on WSL lavapipe twice; `dash_gates` with the matrix row updated (boost, clutch, g_lat, and torque if used); clippy and rustfmt; live bench against a scaffold baseline.
-- Done when: each command's real output is in `HANDOVER.md`.
-- Done: no
+## Open questions
 
-### 9. Step 8 and 9: product page and handover
-Generate `mockups/ArcLadderCascade/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, cloud spend and every departure (stylised timing, firing order, ball gaps, row wording, shift target).
-- Done when: `HANDOVER.md` has every template section.
-- Done: no
-
-### 10. Step 10: closing review, panel and merge
-Walk the closing checklist, run the review skills once, the six-lead panel and the checker; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post `MERGED ArcLadderCascade · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
+None. The five of 2026-12-22 are answered (no. 238 to 242): the size of a stage, its light, the clutch, the main arc and the brighter parts all stand in item 1.

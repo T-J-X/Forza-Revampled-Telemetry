@@ -1,90 +1,102 @@
 # RackFocus: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other work.
+A race display on one slab of black glass that uses a cinema lens's focus change as its mechanism: under load the second-rank data goes soft and the gear, speed and shift lights stay sharp.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `RackFocus`, `rack_focus` (`ClusterTheme::RackFocus`) |
-| Build #, catalog row | 58, catalog row 38 |
-| Category, shelf | Motorsport, shelf 8 of 8 (last in the Motorsport shelf) |
-| Family | Race Dash, spec [race-dash.md](../../../../../docs/design/families/race-dash.md) |
-| Target | `concept`: no real car; the idea comes from the brief and the Motorsport category, and `RESEARCH.md` names one real benchmark (a Cooke S4/i 50 mm cine prime at T2 performing a rack focus) |
-| Views | cockpit + hood |
-| Pattern-setter | no (the Race Dash pattern-setter is `BoschDdu`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold, `RESEARCH.md` is the pre-research note |
+| Names | `RackFocus`, `rack_focus`, "Rack Focus" |
+| Build | #58, catalog row 38 |
+| Category, shelf | Motorsport, shelf 8 |
+| Family | [race-dash](../../../../../docs/design/families/race-dash.md) |
+| Target | `concept`; benchmark: a Cooke S4/i 50 mm lens at T2 pulling focus |
+| Views | cockpit: anchor (1920, 1835), envelope 1440 x 560; hood: anchor (1920, 1760), envelope 1760 x 400 |
+| Design hat | 3B |
+| Penpot page | `07 · RackFocus`, `980af304-1a53-807a-8009-1ab7af4479c8` |
+| Branch and PR | `claude/dash-rack_focus`, PR 174 (draft, opened 2026-12-22) |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order) is the source for this row, and only the dash chain edits it.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a focus puller and lens technician on Cooke primes: you pulled iris and focus for night car scenes, and at the bench you cleaned, re-marked and projected the same lenses and judged the discs of light they make. On this dash you answer for the pull: a real lens could make it, and gear, speed and shift lights are sharp in every frame of it.
 
-Design Council hat **3B** (classic analog, horology, GT7 and motorsport; the phase 7 [AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md) maps the Race Dash family there). Root `AGENTS.md` Agent 3B is the GT7 telemetry director; for the family pattern-setter `BoschDdu` it asks for a sharp LED rev-limiter strobe and deep carbon specular bevels. This dash keeps that discipline and drops the housing: its depth is optical, not machined.
+What those years tell you here:
 
-## Rules that bind it
+- **The iris moves, not the focus.** Focus stays on the gear while the iris opens from T22 to T2; a focus pull would soften the gear too. Film crews make this pull with an iris motor and a turning filter. In code the lens has one state, the iris, and plane 0 never reads it. (`RESEARCH.md` section 4; [CineD on Cinefade](https://www.cined.com/cinefade-change-background-blur-constant-exposure/))
+- **Turn the ring, not the blur.** The T scale of the 50 mm S4/i is linear: 93 degrees from T2 to T22, 13.4 a stop. Turned at an even speed it gives sigma 0.7 px at the start, 2.4 at half time and 8 at the end. Easing the blur itself makes that ring jump 30 degrees in one frame. Move the ring, then read sigma = 16 / T. ([Cooke's data sheet](https://cookeoptics.com/wp-content/uploads/2021/11/Cooke-Lens-Specs-Brochure.pdf), S4/i table; computed)
+- **The light holds.** From T22 to T2 the lens lets in 121 times the light, and the filter takes it out again: only the blur changes. So gear, speed and pods are the same, pixel for pixel, in a sharp and a soft frame with the same data. Test that. (CineD, same page; computed)
+- **A plane goes soft as a whole.** On r6 the four lamp studs are baked into the plate and stay sharp beside words that are blurred, and the hood's wings were to start 0.05 s early. The chat's new recipe cuts each view into one picture per plane: blur each picture with its plane, seats and lamps included, and start both sides on one frame. (`r6_04_cockpit.png`; `RESEARCH.md` section 4, the key identity)
+- **Only light makes a disc.** At sigma 8 a 1 px line keeps 5% of its peak. On r6 the labels LAP and TYRES fall to 1.2:1 and the tyre outlines to nothing. Fill what has to survive: a 64 x 34 px tyre shape filled at 0.20 still stands 3.5:1 from the glass. (measured on `r6_04_cockpit.png`; computed)
+- **Colour and place outlive shape.** In the night street no sign can be read, but red tail lights and green signals still say what they are. So each tyre shows its temperature as a fill colour in its own corner, and can be read in the middle of a bend. (`ref_08`)
+- **A disc is flat and has no outline.** Behind an eight-leaf iris its rim is about 5% brighter than its middle; r6 draws the rim 4 times brighter. Fill it evenly and share out the light: a dot of radius 5 spread to radius 16 keeps a tenth of its brightness. Wide open it is round, so no octagons. (`ref_03` and r6, measured; `RESEARCH.md` section 11.1, C2)
+- **A gear can seem to run backwards.** The iris gear turns with the T scale: at the pull's fastest frame 6.1 degrees at 60 Hz. The chat's gear ring has 36 teeth, 10 degrees each, and a step of more than half a tooth reads as turning the other way. Cut 28 teeth or fewer, or show blurred teeth from half a tooth a frame on, as `barrel.rs` now asks: that picture has to be in the plate set. (`TOOTH_DEG` in `plate.rs`, `smear` in `barrel.rs`; computed)
+- **A small barrel is grooves and light, not numerals.** In the maker's photos the front hood has turned grooves 8% of its diameter apart, a broad light on one side that dies before the middle and a thin rim on the other. The chat's barrel has a radius of 41 px. There, grooves stand 7 px apart and whole stops 10 px: paint ticks, because a numeral cannot be read. (Cooke's data sheet, two photos measured; computed)
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and the Drive `rack_focus\references\` before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: the pod strip follows real shift-light logic (0 ms attack, outside-in, strobe on the strip's own clock); the laps tile falls back cleanly in free roam (no `---`); the 1 px rim and 18/255 crescent stay at or below 0.20 relative luminance as static parts.
-- DESIGN_BAR §5: asset vetting at 1:1, envelope (1440×560 cockpit, 1760×400 hood), 4-digit power, square emblems, parked/dimmed GPU cost, gear `10`, lavapipe goldens.
-- Family spec `race-dash.md`: honest race display, every lamp with a threshold, a priority and a real source; warnings outrank shift lights; `race` (Saira Condensed) for values, `text` labels; colour only by exception. This dash departs from the family's machined housing by brief: the slab is implied by its rim alone.
-- Target `concept`: one benchmark named in `RESEARCH.md` (the Cooke S4/i rack); the thread searches the web first and may name a better target.
-- Motorsport category, "A render must show": exact data on a strict grid in tabular figures, shift lights that behave like real hardware, nothing decorative.
-- The "pure professional" asset rule (CATALOG, "Glass, and the two glass categories"): no ornamental glow or sci-fi effects; ComfyUI and Blender serve material realism only.
-- "Real geometry and maths" row (CATALOG): thin-lens defocus, blur circle c = f² ÷ (N(s_f − f)) · |s − s_f| ÷ s, σ = c ÷ 4; 50 mm at f/2 focused at 5 m blurs an object at 2.5 m to 0.2525 mm. The unit tests assert it without a GPU.
-- Pre-research corrections that win over the brief (CATALOG brief, "Checked by pre-research"): 13 taps at quarter resolution, not 9 at half; plane 1 blurs half as much as plane 2; the mechanism is an iris pull; scale 0.99, not 0.97; dim to 70%, not 35%; TC/ABS lamps become SPIN/LOCK labelled `MODEL`; the family's TC threshold 0.15 should be about 1.0 in FH6's normalised slip.
-- The glass rule and the Psychedelic/Abstract colour law do not apply (Race Dash family, Motorsport category).
-- Brief's Risk line: data vanishing when wanted (mid-corner tyre temps) and the focus change itself drawing the eye. User thresholds in the OSD, critical alarms exempt, at most one transition per 1.2 s, ranks 1–3 never touched. Hood: the slab widens to 1760×400 and the plane 2 tiles move to the wings.
+You send it back when:
 
-## TJX's words
+- one pixel of the gear, the speed or a pod differs between a sharp and a soft frame with the same data;
+- the cockpit in state 04 shows fewer than seven soft shapes: four tyres, the G dot, two pedals;
+- a disc has an outline, a square edge, or a rim more than 10% brighter than its middle;
+- a soft tyre stands less than 3:1 from the glass, or a part of its plane is still sharp;
+- the iris ring turns more than 7 degrees in one frame at 60 Hz, or a sharp gear more than half a tooth.
 
-On this dash: none recorded (tjx-verdicts names no verdict on it; it has no thread).
+## Settled decisions
 
-On its category, Motorsport (from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md), all on `Gt7HoodPro`, 2026-11-28):
-- Loved: "i like what you made"; on the lit LED run: "nrautiful"; where the lit LEDs meet the unlit smoked lenses: "amazing"; on the before and after sheet: "this design is clean the two befores are so bad".
-- Rejected, on the old gear pod: "shit".
+- **Three planes on one slab** (board r6). Plane 0 is always sharp: shift pods, gear, speed. Plane 1 goes half soft: rev bar and tile values. Plane 2 goes fully soft: labels, tile frames, lamps that are off. Lit alarms stay sharp.
+- **Sizes, cockpit:** slab 1400 x 484 px, corner 28; ten pods 58 x 34 px, 72 px apart; gear in Saira Condensed 800 at cap 250; speed at cap 112; 60-cell rev bar; tile values at cap 40 to 42.
+- **Hood:** slab 1760 x 400 px, gear cap 180, speed cap 90, tiles on the wings. The rev bar sits on a hard-edged dark backing with 1.5 px cell outlines (Lead · Design, yes on 2026-12-16).
+- **When it goes soft:** at 0.85 g combined or 0.35 brake. Sharp again once under 0.5 g and 0.35 brake for 0.4 s, and never within 1.2 s of the start. Gear, speed and shift pods never change.
+- **How soft:** plane 2 sigma 8 px at 70% light, plane 1 sigma 2.2 px at full light. The lens formula gives 4 px for plane 1; the smaller value is a stated choice. Nothing changes size.
+- **Tiles:** LAP, TYRES, G, INPUT. Lamps: SPIN, LOCK, FUEL, TYRE. SPIN and LOCK are our model, not a game value.
+- **Plates:** the cockpit plates passed on 2026-12-15 (Lead · Design stage 4; Asset check, round 2). They are under the film bar of 2026-12-21, so plate v2 replaces them. The hood has none.
+- **Board r6** is on hold for the limiter (item 1 of TASK). Its three other changes passed on 2026-12-16.
 
-On the Race Dash benchmark (CLUSTER_PROMPT.md, Asset rules, no date given there): the Gran Turismo 7 in-car multi-function meter is "an insane example".
+## TJX's words on this dash
 
-On every concept dash (CATALOG.md, Target, 2026-11-28): "it doesnt need a real car target take inspiration from my catagories".
+No verdict of TJX on this dash is on file. This binds it, as every concept dash:
 
-On all work (`D:\FH6\audit\2026-12-01\findings.md`, the audit of 2026-12-01): "Seriously make sure all threads are correct alot of work looks like shit". On every dash (tjx-verdicts.md): "exactly we want 2027 future not anything less just modern in all fairness" (2026-11-27); on procedural-only previews (2026-11-23): "force it to use blender and comfyui, we want the best not subpar".
+- 2026-11-28: "it doesnt need a real car target take inspiration from my catagories"
 
-## What it must never look like
+## The rev limiter
 
-- Procedural only. The brief says "procedural only"; TJX rejected procedural-only dashes as "straight factory" (tjx-verdicts, 2026-11-23). The slab, rim and pods need bespoke ComfyUI and Blender assets (RESEARCH.md §8).
-- The old `Gt7HoodPro`: cyan swept ribbons, a glass gear pod, diamond lights (rejected).
-- A wireframe of outlined tiles, iOS-button pods, permanent decorative alarm lamps, five saturated hues at the limiter (race-dash.md, "Is not").
-- Depth made with plates or boxes. Depth is parallax, a dimming step and defocus only.
-- Plane 2 so soft or dim that the tyre temperatures vanish mid-corner (RESEARCH.md §4: at 35% a 5 px numeral falls to 8.6% of its sharp luminance).
-- A rack that pops into peripheral vision: no 0.97 scale (21 px corner motion), no more than one transition per 1.2 s.
-- Lamps named TC or ABS: FH6 sends no assist state.
-- Its siblings (RESEARCH.md §9): `SimPitWall` owns the friction circle and the analysis table; `Gt7ModularTripod` owns translucent panels and thin lines; `BoschDdu` owns the arched display and the machined housing. RackFocus must not grow a G-envelope or panels; Δ best lives inside a tile, never as a row.
-- The audit of 2026-12-01 has no section for this dash. Its "Seen across the concept dashes" lines still apply as warnings: one repeated skeleton (gear lens in the middle, plain speed text, a row of beads, a wordmark), bare type on black with no instrument round it, large empty black areas, and unlit shift lights as grey beads with no form.
+The slab's own pods and rev bar work as one sequence, in the sharp plane; there is no LIM or SHIFT lamp.
 
-## Done means
+| State | What shows |
+|---|---|
+| Rest | pods are unlit smoked lenses; no red |
+| Build-up | pod pairs light from the outside in at 0.90, 0.92, 0.94, 0.96 and 0.98 of the shift point (green, green, amber, amber, red); from 0.94 the bar shows its red base and the live shift mark |
+| Shift | all ten pods white and steady; the bar past the shift point red; a steady 10 px bar under the gear |
+| Limiter | all ten pods steady red; only a white-hot jewel (`#FFE8EC`, white core, 42 px at most) on the seam between pods 5 and 6 flashes at 10 Hz, dark when off; the bar under the gear goes out and the gear pulses at 2 Hz. Ruled on 2026-12-16, drawn on the draft of r7 |
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain), "The auto-chain": on a freshly fetched `origin/main`, this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moment works in `mockups/RackFocus/sequence/`: at combined G ≥ 0.85 g or brake ≥ 0.35 plane 2 racks out (σ 0 → 8 px on the iris-pull model, emphasized decelerate), plane 1 follows at half, gear, speed and pods stay sharp, lit alarms stay sharp; release below 0.5 g and brake below 0.35 for 400 ms, never before 1.2 s; rack back in on exit.
-- Gear change: the outgoing glyph defocuses as it leaves; the incoming glyph is never blurred.
-- Both views exist: cockpit (slab 1400×500) and hood (slab 1760×400, tiles on the wings).
-- Unit tests assert, without a GPU: c(50 mm, f/2, 5 m, 2.5 m) = 0.2525 mm; σ = c/4; σ0 = 0, σ1 = 4.00, σ2 = 8.00 px at full rack and 2.00, 4.00 at half; parallax ÷ blur diameter = t/A; breathing 1.0 m against 1.2 m = 1.0088; the rack state machine thresholds above.
-- Recognisable parts: no frame, a 1 px `light`-driven top rim and an 18/255 crescent, 10 slim 34 px pods, the `race` 800 gear at cap 250, speed at cap 112, the 60-segment bar with per-car numerals, corner-ticked tiles (laps, tyres, G-ball, inputs), SPIN/LOCK/FUEL/LIM/TYRE lamps.
-- The rest is [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md#exit-criteria), "Exit criteria".
+## What must be recognisable
+
+One slab with no frame, known by its lit top rim; ten slim pods in dark collars; the very large gear; the 60-cell bar; tiles marked only at their corners; and, under braking or in a corner, soft discs of light where the second-rank data was, beside a gear that stays sharp.
+
+## Never
+
+- All ten pods flashing (r6 was held for it).
+- Depth made with plates, boxes or a size change: only parallax, dimming and blur make it.
+- A second change within 1.2 s.
+- A blurred new gear, or a blurred lit alarm.
+- Lamps named TC or ABS: the game sends no such state.
+- The words AWAITS CHECK C on a render: they are a note on the board.
+- Parts of a sibling: the friction circle of `SimPitWall`, the round dials and panel of `Gt7ModularTripod`, the arch and housing of `BoschDdu`.
+- A wireframe of outlined tiles, grey beads for unlit lights, or large empty black areas.
 
 ## Where things are
 
-| What | Where | Today (2026-12-01) |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28; the dash thread checks and extends it |
-| Brief copy, readme | [spec.md](spec.md), [README.md](README.md) | on `main` |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\rack_focus\references\` with `SOURCES.md` (link in RESEARCH.md §2) | not verified on 2026-12-01 (the Drive app was not mounted); RESEARCH.md says no image bytes were saved |
-| Penpot page | `07 · RackFocus` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | none yet |
-| Masters | `D:\FH6\dashes\rack_focus\masters\` (Drive as fallback) | empty |
-| Runtime assets | `assets/clusters/rack_focus/` with its `ASSETS.md` | none (folder does not exist) |
-| Recipe | `tools/asset-forge/src/recipes/rack_focus.rs` | registered, empty body |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none name `rack_focus` |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/RackFocus_*.png` | 8 scaffold goldens (4 cockpit, 4 hood) |
-| Handover shots | `docs/handover-shots/cluster-rack_focus-*` | none |
-| Renders | `mockups/RackFocus/` (gitignored) | none on `main` |
-| FH6 drive | `D:\FH6\dashes\rack_focus\` with `boards\`, `masters\`, `renders\` | `boards\` and `masters\` empty; no `research\` folder; `renders\exciting-napier-8fa678\RackFocus\` holds a `preview-export` set dated 2026-11-22 (states, crops, 60-frame sequence, `index.html`) from the scaffold era |
+| What | Where |
+|---|---|
+| Board r6 | `D:\FH6\dashes\rack_focus\boards\`; generator `D:\FH6\dashes\rack_focus\boards\src\rackfocus_board_r6.mjs.txt` |
+| Lead · Design on r6 | `D:\FH6\dashes\rack_focus\boards\r6_review_orch-reviewers\FINDINGS.md` |
+| Lens and display photos | `D:\FH6\dashes\rack_focus\research\references\` (ref_03 discs of an eight-leaf iris, ref_08 a night street, ref_11 a display with depth). No photo of a lens barrel or of polished obsidian is on file |
+| Full research with section 11, plates, recipe | the dash's branch at `8308603c`: `RESEARCH.md` in this folder, `assets/clusters/rack_focus/`, [the recipe](../../../../../tools/asset-forge/src/recipes/rack_focus.rs) (a stub on `main`) |
+| Masters, slab texture | `D:\FH6\dashes\rack_focus\masters\` |
+| Asset check | `D:\FH6\orchestrators\tools\asset-checks\rack_focus.md` |
+| The modules, and the recipe of plate v2 | the dash's branch: `rack.rs`, `revs.rs`, `tiles.rs` and `barrel.rs` in this folder; `tools/asset-forge/src/recipes/rack_focus/` (`plate.rs`, `stone.rs`, `studio.rs`). The chat's own status is `D:\FH6\dashes\rack_focus\STATUS.md` |
+| Look tests of plate v2 | `D:\FH6\dashes\rack_focus\renders\2026-12-22_looktest4\`, the newest on 2026-12-22; later ones are rows in `D:\FH6\dashes\rack_focus\POSTS.md` |
+| Build brief | `D:\FH6\orchestrators\orch-motorsport\BUILD_RackFocus_brief.md` |
+
+## Done means
+
+The shared Done rule, and: in the motion sequence the second-rank data goes soft and comes back by the rule above while gear, speed and pods stay sharp; both views exist on rendered plates; tests hold the lens maths and the state machine; every tile shows a real value or is hidden.

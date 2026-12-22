@@ -8,6 +8,51 @@
 //! - `data.exr`: world normal XY (×0.5+0.5) and height (from the height range) as emission.
 //! - `ao.exr`, `rmh.exr` (roughness, metallic, height) and `emission.png` (lights off: only
 //!   lume, LEDs and emitters, for an Add layer).
+
+/// Options of [`HERO`] that came after dashes had rendered their plates, by JSON key. An
+/// option's code is an `if` that names its key in quotes, or a function called `<key>_...`: that
+/// code stays out of the fingerprint of every scene that does not use the option
+/// ([`script_for`]). (`eye` comes with BugattiTourbillon.)
+const OPTIONS: &[&str] = &["across", "eye"];
+
+/// The part of [`HERO`] that the scene `params` can run: the text without the options it does
+/// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
+/// and a change to an option renders only the plates that use it.
+#[must_use]
+pub fn script_for(params: &str) -> String {
+    let unused: Vec<&str> = OPTIONS
+        .iter()
+        .copied()
+        .filter(|key| !params.contains(&format!("\"{key}\"")))
+        .collect();
+    without(HERO, &unused)
+}
+
+/// `script` without the code of `options`, each block with everything indented under it.
+fn without(script: &str, options: &[&str]) -> String {
+    let opens = |code: &str| {
+        options.iter().any(|key| {
+            (code.starts_with("if ") && code.contains(&format!("'{key}'"))) || code.starts_with(&format!("def {key}_"))
+        })
+    };
+    let mut kept = String::with_capacity(script.len());
+    // The indent of the block being left out.
+    let mut block: Option<usize> = None;
+    for line in script.split_inclusive('\n') {
+        let code = line.trim_start_matches(' ');
+        let indent = line.len() - code.len();
+        if block.is_some_and(|at| indent > at || code.trim().is_empty()) {
+            continue;
+        }
+        block = opens(code).then_some(indent);
+        if block.is_none() {
+            kept.push_str(line);
+        }
+    }
+    kept
+}
+
+/// The script.
 pub const HERO: &str = r#"
 P = ARGS
 MATS = {}
@@ -138,6 +183,10 @@ def mat_metal(d):
         h = noise(nt, vec3(nt, x, y, z), 1.0 / grain, 6.0)
     if tang is not None and aniso > 0:
         setin(bs, 'Anisotropic', aniso)
+        if d.get('across', False):
+            # Grooves scatter light across themselves, so real turned metal shines towards the light
+            # and away from it. Off by default: the older sets are lit for the other direction.
+            setin(bs, 'Anisotropic Rotation', 0.25)
         nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
         lk(nt, tang, nm.inputs[0])
         lk(nt, nm.outputs[0], bs.inputs['Tangent'])
@@ -210,7 +259,7 @@ def mat_carbon(d):
     hx = M(nt, 'SINE', M(nt, 'MULTIPLY', M(nt, 'FRACT', M(nt, 'DIVIDE', x, t)), 3.14159265))
     h = M(nt, 'ADD', M(nt, 'MULTIPLY', o, hy), M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', 1.0, o), hx))
     bump(nt, bs, h, 0.6, t * 0.15)
-    setin(bs, 'Anisotropic', 0.8)
+    setin(bs, 'Anisotropic', d.get('aniso', 0.8))
     lk(nt, vec3(nt, o, M(nt, 'SUBTRACT', 1.0, o), 0.0), bs.inputs['Tangent'])
     setin(bs, 'Coat Weight', 1.0)
     setin(bs, 'Coat Roughness', 0.02)
@@ -226,7 +275,11 @@ def mat_forged(d, tex):
     im.image = bpy.data.images.load(tex, check_existing=True)
     im.image.colorspace_settings.name = 'Non-Color'
     tile = d.get('tile_px', 512.0)
-    lk(nt, vec3(nt, M(nt, 'DIVIDE', x, tile), M(nt, 'DIVIDE', y, tile), 0.0), im.inputs['Vector'])
+    # `origin_px`: where a tile starts in the part's own px, so a seam can be kept off a face.
+    ox, oy = d.get('origin_px', (0.0, 0.0))
+    u = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', x, ox), tile)
+    v = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', y, oy), tile)
+    lk(nt, vec3(nt, u, v, 0.0), im.inputs['Vector'])
     bw = node(nt, 'ShaderNodeRGBToBW')
     lk(nt, im.outputs['Color'], bw.inputs[0])
     lo, hi = d.get('dark', 0.006), d.get('light', 0.06)
@@ -246,6 +299,43 @@ def mat_forged(d, tex):
     ro.inputs['To Max'].default_value = d.get('rough', 0.42) * 0.55
     lk(nt, ro.outputs['Result'], bs.inputs['Roughness'])
     bump(nt, bs, bw.outputs[0], 0.25, 0.8)
+    dtex = d.get('direction')
+    if dtex and os.path.isfile(dtex):
+        # Fibre direction per flake (R = cos*0.5+0.5, G = sin*0.5+0.5, angle measured with y down
+        # the image; resin = 0.5, 0.5): each flake's anisotropic lobe follows its own fibre, so the
+        # rig's key, not a baked sheen, picks which flakes flash silver. The image's v runs up,
+        # so the tangent is (cos, -sin); resin (no direction) fades to isotropic.
+        di = node(nt, 'ShaderNodeTexImage', interpolation='Linear', extension='REPEAT')
+        di.image = bpy.data.images.load(dtex, check_existing=True)
+        di.image.colorspace_settings.name = 'Non-Color'
+        lk(nt, vec3(nt, u, v, 0.0), di.inputs['Vector'])
+        sc = node(nt, 'ShaderNodeSeparateColor')
+        lk(nt, di.outputs['Color'], sc.inputs[0])
+        dx = M(nt, 'MULTIPLY_ADD', sc.outputs[0], 2.0, -1.0)
+        dy = M(nt, 'MULTIPLY_ADD', sc.outputs[1], -2.0, 1.0)
+        lk(nt, vec3(nt, dx, dy, 0.0), bs.inputs['Tangent'])
+        ln = M(nt, 'SQRT', M(nt, 'ADD', M(nt, 'MULTIPLY', dx, dx), M(nt, 'MULTIPLY', dy, dy)))
+        # How much of this point is fibre: 0 on resin, 1 inside a flake. The map's anti-aliased
+        # flake edges blend toward resin (short vectors); ramping metal and anisotropy together
+        # over 0.6..0.9 fades an edge to dark resin. Ramping metal faster than anisotropy left
+        # every flake outlined by an isotropic metal rim that caught the key.
+        fib = node(nt, 'ShaderNodeMapRange', clamp=True)
+        lk(nt, ln, fib.inputs['Value'])
+        fib.inputs['From Min'].default_value = 0.6
+        fib.inputs['From Max'].default_value = 0.9
+        an = d.get('aniso', 0.85)
+        lk(nt, M(nt, 'MULTIPLY', fib.outputs['Result'], an), bs.inputs['Anisotropic'])
+        # Fibre reflects only specularly (metallic 1, its F0 the base colour); the resin between
+        # the flakes is a black dielectric under the coat. A luminance-driven metallic left half
+        # of each mid flake diffuse at albedo ~0.1, a grey floor the key lit everywhere.
+        lk(nt, fib.outputs['Result'], bs.inputs['Metallic'])
+        # ...and the resin's own colour stays the dark level (a dielectric diffuses its base
+        # colour, so the flake's F0 there would paint a grey rim instead).
+        rc = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
+        lk(nt, fib.outputs['Result'], rc.inputs[0])
+        rc.inputs[6].default_value = (lo, lo, lo, 1.0)
+        lk(nt, col.outputs['Result'], rc.inputs[7])
+        lk(nt, rc.outputs[2], bs.inputs['Base Color'])
     setin(bs, 'Coat Weight', d.get('coat', 1.0))
     setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
     return m
@@ -255,6 +345,8 @@ def mat_dielectric(d):
     setin(bs, 'Base Color', d.get('color', (0.5, 0.5, 0.5)))
     setin(bs, 'Metallic', 0.0)
     setin(bs, 'Roughness', d.get('rough', 0.5))
+    if 'spec' in d:
+        setin(bs, 'Specular IOR Level', d['spec'])
     if d.get('coat', 0.0) > 0:
         setin(bs, 'Coat Weight', d['coat'])
         setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
@@ -593,3 +685,35 @@ if passes.get('rmh'):
     restore(saved)
 done()
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every dash's plates carry a fingerprint of this text. A change to it renders all of them
+    /// again, each on its next recipe run, on the one card every dash shares.
+    #[test]
+    fn the_shared_script_is_the_one_the_plates_were_rendered_with() {
+        let shared = crate::ledger::fingerprint(&[script_for("{}").as_bytes(), crate::recipes::PRELUDE.as_bytes()]);
+        assert_eq!(
+            shared, "f56a9099db9e3f45",
+            "HERO or PRELUDE changed for every scene, so every plate of every dash would render again. \
+             For a new option, add its key to OPTIONS and keep its code in an `if` that names the key. \
+             If every plate must change, put the new value here"
+        );
+    }
+
+    #[test]
+    fn only_a_scene_that_uses_an_option_counts_its_code() {
+        let with = "def metal(d):\n    if aniso > 0:\n        a()\n        if d.get('across', False):\n            \
+                    # why\n\n            b()\n        c()\n    return m\n\ndef eye_lean(m):\n    x()\n\n    y()\n\n\
+                    def make(d):\n    m = metal(d)\n    if P.get('eye'):\n        eye_lean(m)\n    return m\n";
+        let plain = "def metal(d):\n    if aniso > 0:\n        a()\n        c()\n    return m\n\n\
+                     def make(d):\n    m = metal(d)\n    return m\n";
+        assert_eq!(without(with, &["across", "eye"]), plain);
+        assert_eq!(without(with, &[]), with);
+        let turned = "setin(bs, 'Anisotropic Rotation', 0.25)";
+        assert!(script_for(r#"{"across":true}"#).contains(turned));
+        assert!(!script_for(r#"{"finish":"spun"}"#).contains(turned));
+    }
+}

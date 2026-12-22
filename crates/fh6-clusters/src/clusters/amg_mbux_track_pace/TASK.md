@@ -1,84 +1,87 @@
 # AmgMbuxTrackPace: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- On `main`: the scaffold only. On the branch: no dash code either; the asset recipe, the telemetry fix in `spec.md` and the documents (`7147aa6c`, 2026-12-16 13:22 UTC). No texture or plate has been made.
+- Lead · Design passed board v3.2 (R0) on 2026-12-16 11:41 UTC: plates, then Asset check, then stage 4. Before that, orch-supercar passed v3.1.
+- orch-supercar on 2026-12-22 07:49 UTC, not answered yet: the plate render of 2026-12-16 never ran. Its log ends with "gave up waiting (--wait-minutes); nothing ran", although the task reported exit code 0. The plates may render: go through FG1 to FG12 of `film-grade-hardware` with the recipe, then queue the render again with a longer `--wait-minutes` and read the log's last line.
+- A check against the photos on 2026-12-21 found faults on v3.2 that the Blender plates would copy: the G marks miss their rings, the grooves cut the cells' light, and the road and the walls are lit from the wrong side ([AGENTS.md](AGENTS.md), "Who you are"). This page therefore proposes a board v3.3, with the missing logo zone, before the Blender job. Lead · Design has ruled since that the lanes move with v3.3 (item 1), so the road slab cannot be made from v3.2. Whether the whole Blender job waits is not agreed: orch-supercar has to say yes first. The two textures do not wait for it.
+- The recipe's four tests and clippy were reported green at `f0c7f0c9`; a run on the head is not recorded.
+- Seen on the board: no car logo and no TJX name. Item 1 puts that right.
+- Needs: Penpot, then a review, then a build slot, then the 3070, then a build slot, then WSL goldens, then a panel seat, then TJX.
+- These pages were rewritten on 2026-12-21 from `7147aa6c`. The old ones are in `D:\FH6\dashes\amg_mbux_track_pace\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28; no frame of the real gen-2 TRACK PACE cluster yet.
-- Board: none. Assets: none, and no pre-build kit (it waits for the frames).
-- Code: scaffold only. Goldens: eight of the scaffold frame (cockpit and hood).
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Copy `gen_v3_2.mjs.txt` into a new folder `boards\v3_3\` and correct it as item 1 says, the G-meter first. A sheet of photo 12, v3.2 and v3.3 at one scale, with 0.5, 1.0 and 1.5 g fed in so that each mark lies on its ring, proves it. Send that sheet to orch-supercar as the answer to its row of 07:49 and ask whether the Blender half may wait for v3.3. On a no, put the same corrections straight into the recipe and go to item 3; only the road slab still waits for v3.3. It needs no lane until the board goes on Penpot.
 
-No findings recorded for this dash.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. Board v3.3, everything in one round
+Lane: Penpot, a review
+Draw the cockpit, the hood and the compact 1200 x 540 box, four states each:
+- the G-meter with one scale, four figures, white until a peak, and 120 radial lines lit from below;
+- the lanes move, the rev form stays. Put the vanishing point 100 to 120 px above the cells in place of 308: the road then opens to both bottom corners and runs out under the side pages, as on photo 12, and each strip of light follows its own lane down from its cell. Lines under the side pages fade so that no figure stands on one. Show it with v3.3, beside photo 12 (Lead · Design, 2026-12-22, no. 171);
+- the road lit from its front edge, its grooves between the cells, the walls lit toward the road, rails and the gear's image on the road (SKILLS.md, "Motion plan");
+- a logo zone centred under the road's front edge, where the real screen has its wordmark (photos 04, 11 and 13): 336 x 54 px, so that `logo::fit` leaves the Porsche wordmark 22 px high (the 220 x 44 of `RESEARCH.md` 11.6 leaves it 14). The front edge comes up about 34 px for it. In the hood it goes under the timing column;
+- Power, Gas and Brake in the room that the fifth figure leaves;
+- the gear without its `M` (ruled on 2026-12-22).
 
-## What is left, in order
-
-### 1. Open the thread
-Post the introduction with `DASH AmgMbuxTrackPace` as its first line, the task, the rule files and what done looks like. Render the scaffold with `preview-export --cluster AmgMbuxTrackPace` and keep its `02_mid_cruise` as the "before". Open a draft pull request with the first push.
-- Done when: the introduction is posted, the before render is kept, and a draft pull request exists.
+Done when: v3.3 is on Penpot beside photo 12 and v3.2, posted as P1 with its CHECK table, and orch-supercar and then Lead · Design say yes in one request.
 - Done: no
 
-### 2. Step 1: read the shared AMG notes
-Read "Shared AMG MBUX notes" in `amg_mbux_superscreen/RESEARCH.md` and its handover, and the Supersport note on its branch, before searching.
-- Done when: RESEARCH.md says which shared rules it follows and where it departs.
-- Done: yes (2026-12-08, orch-supercar: RESEARCH.md line 7 and 'Deliberate changes' name the shared AMG rules it follows and where it departs; 11.6 sibling check against Supersport)
-
-### 3. Step 1: grab the frames
-Grab F1 to F11 (RESEARCH.md section 2.1) and save them to `D:\FH6\dashes\amg_mbux_track_pace\references\` with their sources. From them, measure the three parts' boxes, the G-meter form and its red maxima, the lap, delta and sector layout, the map's style and orientation, whether a rev band or speed figure is shown, the upshift bar in manual, the typeface and the colourway.
-- Done when: the feature inventory in RESEARCH.md is filled from frames, each feature with its frame.
-- Done: no (partly: 13 reference files on D: and 11.3 reads them, but the feature inventory still says it waits for frames and 11.7 lists the red delta box, upshift bar, hood view and map as not found)
-
-### 4. Step 1: settle the open questions
-Decide, with reasons in RESEARCH.md: font (Barlow Semi Condensed per the shared notes, against F1); gear size; whether the rev band stays (only if F1 or F6 shows it); colourway (DESIGN_BAR §2 makes red this dash's default accent; RESEARCH.md deliberate change 4 limits red to where the real menu uses it: reconcile the two and keep DESIGN_BAR); map heading-up or north-up; sectors (three equal thirds recommended); a manual "mark start" key for free roam; the line and brake coach bars only if check C shows data. Add the five-golden notes, the sibling check against the four other AMG dashes and DGM10 sources.
-- Done when: each of RESEARCH.md section 9 items 1 to 9 has a recorded choice and the colour conflict is resolved in favour of DESIGN_BAR.
-- Done: no (partly: 11.6 settles gear, rev band, colour, sectors and the colour conflict (red default), but section 9 items 1 to 9 have no recorded choice each (map orientation, mark-start key, coach bars) and 11.7 still lists open points)
-
-### 5. Step 1: verify the undecoded fields
-Check world position (Y-up), the lap fields, `distance_traveled` and the coach fields in the real game (check C), or plan their fallbacks: the self-closing trail lap, ∫ speed dt.
-- Done when: the handover draft says which fields were verified and which run on fallbacks.
+### 2. Floor and map glass
+Lane: a build slot, the 3070, a review
+Neither texture depends on v3.3. Build `asset-forge` from the branch and queue its `--only textures` half now, with a `--wait-minutes` longer than on 2026-12-16; the job counts as done only when the last line of its log says so.
+Done when: both masters are in `masters\` at 4096 px, a contact sheet and a 1:1 crop are posted as P3, and Tools · Asset check passes them.
 - Done: no
 
-### 6. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `gball`, `hero_gear`, `speed`, `shift`, `signed_bar`, `label`, `housing.rs`, `scrim::Wash`, `Hysteresis`, `antiglare_matte_grain`. Send the wash hook request to the coordinator.
-- Done when: the inventory is in RESEARCH.md and the hook request is sent.
-- Done: no (partly: inventory is in RESEARCH.md 11.5, but the wash hook request is listed as open for the coordinator, not sent)
-
-### 7. Step 2: Penpot board
-On page `07 · AmgMbuxTrackPace`, draw both views at 3840 × 2160 with their guides: the G-meter, the centre part (gear, `M`, speed, upshift bar), the telemetry part (map, lap, last, best, delta), detached on OLED black under the red default palette, in four states per view, plus the delta swing ahead and behind and the `TRAIL` state as motion notes. Put at least one replacement per dropped part on the board. Check the envelopes (AHP11). Write the page and board IDs into README.md; add the `Geom` tables to `mod.rs`. Export to `D:\FH6\dashes\amg_mbux_track_pace\boards\`.
-- Done when: the board has four states per view, the IDs are in README.md, and the exports are on D:.
-- Done: yes (2026-12-08, orch-supercar: README.md Penpot board section: page 07 id and 8 shape ids (4 cockpit, 4 hood) plus blue swap; exports in D:\FH6\dashes\amg_mbux_track_pace\boards\v1\)
-
-### 8. Steps 3 and 4: ComfyUI and Blender
-Make the dark panel material (ComfyUI, or computed halftone if F1 shows one) and the G-meter ring and lens (Blender, three light azimuths) through asset-forge on the cloud lane. Vet at 1:1, give each a row in the folder `ASSETS.md`, and put the masters in `D:\FH6\dashes\amg_mbux_track_pace\masters\`.
-- Done when: both bespoke assets are in `assets/clusters/amg_mbux_track_pace/` with rows and masters.
+### 3. All plates in one Blender job
+Lane: a build slot, the 3070, a review
+After v3.3 passes, or at once if orch-supercar says so (then without the road slab, whose lanes move with v3.3): the road slab for each view, the walls, the seat and the dome, with the four changes under "Before the render" in SKILLS.md. One sheet serves both checks: photo 12, a film still and our plates.
+Done when: every key measures p95 at most 0.20 and highlights at most 0.35, the key's glint on the dome passes 0.10 over black, no part on the sheet reads flatter than in photo 12, P4 is posted with a 1:1 crop, and Tools · Asset check and then Lead · Design (stage 4) pass it.
 - Done: no
 
-### 9. Step 5: first build and direction check
-Replace the scaffold with a first module: the G-meter part over its Blender render, the centre part and the telemetry part, live data roughed in. Render `02_mid_cruise` in both views, post the first-build update, then run the DC review and post `DIRECTION CHECK AmgMbuxTrackPace` with the decision.
-- Done when: the direction check is posted and its decision and findings are in the handover draft.
+### 4. First build
+Lane: a build slot, the 3070
+Every view of v3.3, from the modules written while waiting: G scale, timers, trail, map.
+Done when: the code draws v3.3, and tests cover the G marks on their rings, the quarter mile (402.336 m), 60 mph crossings between packets, braking 100 to 0 km/h at 1.2 g in 2.36 s, a lap that closes within 15 m and 30 degrees, and a reset on a jump over 100 m.
 - Done: no
 
-### 10. Step 6: build
-Finish the cluster: the G dot and held maxima, the drag timers (verified fields, ship first), the lap timer (game fields when non-zero, self-closing trail otherwise, `TRAIL` until a lap closes), the projection delta, the map decimated at lap close, the ghost dot, the delta swing, the wash lean, the hood delta bar, the replacements of RESEARCH.md section 5. Keep `update()` and `draw()` allocation-free.
-- Done when: every part of the board is drawn from live telemetry and the free-roam fallback shows no dead box.
+### 5. Check C in the real game
+Lane: TJX
+World position and the lap fields against a real lap. It can happen on any day, and the merge does not wait for it.
+Done when: `HANDOVER.md` says which fields were verified, with the recording; until then `TRAIL` and the timers stay.
 - Done: no
 
-### 11. Step 7: verify
-Write the timing tests (RESEARCH.md section 4), run `preview-export`, the goldens on lavapipe in WSL twice, `dash_gates`, clippy and rustfmt, the parked-state GPU measure in both views, the view-switch memory check and the live bench against a scaffold baseline.
-- Done when: every step 7 command passes with its output saved for the handover, GPU under 0.5 ms in both views and CPU share under 0.3 ms.
+### 6. Direction check
+Lane: the 3070, a review
+Done when: the 4K renders of every view stand beside board v3.3 and photo 12, posted as P6, and orch-supercar says yes.
 - Done: no
 
-### 12. Steps 8 and 9: product page and handover
-Generate `mockups/AmgMbuxTrackPace/index.html` under the default red palette; check the OSD carousel, the car-brand logo and the custom name in `preview-export --osd`. Write `HANDOVER.md` from the template with the before and after pair, perf numbers, assets, masters, each drop with its replacement, and the check C status.
-- Done when: the product page exists and HANDOVER.md has every section of the template.
+### 7. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: the flash audit passes on at least 21 limiter frames, stages 1 and 2 differ in the colour-vision and luminance views, the shift cue stays off in top gear, the live bench is inside the budget, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 13. Step 10: closing review, panel, merge
-Walk the closing checklist (lines 1 to 44, line 29 with the AMG rule), run the review skills once each, run the six-lead panel and its checker, fix what they confirm, then merge by AGENTS.md rule 16 and post the `MERGED AmgMbuxTrackPace` line with the `origin/main` head.
-- Done when: the Done rule holds on `origin/main`.
+### 8. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Done when: every closing line is answered, orch-supercar has run the six-lead panel, each confirmed finding is fixed, and `MERGED AmgMbuxTrackPace` is posted.
 - Done: no
+
+## While you wait
+
+- Bring section 11 of `RESEARCH.md` over: `git checkout d5aa8881 -- crates/fh6-clusters/src/clusters/amg_mbux_track_pace/RESEARCH.md`. Correct its "total" under the G-meter. Add the rings: photo 12, centre (277, 727), 49, 83 and 112 px; photo 11, centre (340, 709), 41.5, 72 and 97 px. Add a section "Housing in the wheel delete".
+- Write `gscale.rs`: g to radius for rings, marks and dot. Its tests: 0.439 R at 0.5 g, 0.738 R at 1.0 g, R at 1.5 g and above.
+- Write `timers.rs`: the acceleration and braking runs, with the numbers of `RESEARCH.md` section 4 as its tests.
+- Write `trail.rs` with the heading from lateral G. Its test: 1 g at 30 m/s comes back to its start after 19.2 s, on a circle of 91.7 m radius. Then change the Telemetry line of `spec.md`, which takes the trail from steer.
+- Change the recipe: glass over a black card, the seat apart, the walls turned round, the road slab with its corner test, `knee_static`.
+- Measure photos 04, 07, 08 and 09: delta box, lap time and gear against the height of the screen. Lay them beside our right column as the sheet for item 6.
+
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| Does a finished lap stand for 2 s (the brief) or 5 s (`LAP_HOLD_S` in `common::lap`)? | orch-supercar | 2026-12-21, not asked yet |
+| When can TJX drive one lap for check C? | TJX | 2026-12-16 |

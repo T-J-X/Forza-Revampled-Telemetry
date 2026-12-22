@@ -1,72 +1,92 @@
 # Gt3RsApogee: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- Board v10.4 passed R0 (orch-supercar, 2026-12-16 10:02), then Lead · Design for plates and code (11:30). Measured on photo 01 on 2026-12-22, its bezel, tick band, ring, needle, hub and pillar differ from the car, and no D line says so (Blender plan in [SKILLS.md](SKILLS.md)).
+- orch-supercar on 2026-12-22 07:49 UTC, not answered yet: do not wait for TJX on the two questions of 2026-12-16. The car is the 992.1 GT3 RS, the 992.2 versions are not part of this dash, and the plates for board v10.4 may render once the recipe has gone through FG1 to FG12.
+- This page proposes to put the edges right first, on a board v10.5. Asset check holds a plate against the real part (A4 in [the shared rules](../AGENTS.md)), so a render of the recipe as it stands would come back. That order is not agreed: orch-supercar has to say yes first.
+- No plate is rendered. The recipe's tests, clippy and release build passed on 2026-12-16. The old exe is gone from the build cache.
+- On the branch, not on `main`: board v10.4, the rewritten `spec.md` and `RESEARCH.md` section 12, and the Blender recipe (`68c77d11`). Head `064348c3`, 2026-12-16 17:11 UTC. `mod.rs` is still the scaffold there and on `main`.
+- TJX's order "Bugatti finishes today" stopped it on 2026-12-16 17:15 UTC. The Project Lead ended that hold on 2026-12-22: the next action is free to start.
+- Needs: Penpot, a build slot, the 3070, WSL goldens, a panel seat.
+- These pages were rewritten on 2026-12-21 from `064348c3`. The old ones are in `D:\FH6\dashes\gt3_rs_apogee\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
-- Exists: `RESEARCH.md` (pre-research of 2026-11-28), `spec.md`, `README.md`, the pre-build kit (ring, docking lights, foil height, star field, heat-shield coating), four scaffold goldens, an empty recipe.
-- Does not exist: reference photos on D:, a Penpot board, the attitude ball and cage, bespoke assets, `HANDOVER.md`.
-- No thread, branch or pull request.
+## Next action
 
-## Audit 2026-12-01
+Copy `gen_v10_4.mjs` to `gen_v10_5.mjs` in `D:\FH6\dashes\gt3_rs_apogee\boards\v10\` and give the counter the car's edges from the Blender plan: bezel, wall, tick band, ledge, batons, ring, needle, hub and pillar, the ring and the needle as item 1 has them. It needs no lane until the import into Penpot. The drawn counter laid over photo 01 at the same diameter, posted as P2, proves it. Send that sheet to orch-supercar as the answer to its row of 07:49 and ask whether the render may wait for v10.5. On a no, the same edges go straight into the recipe (item 3).
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. The audit's findings on the family's pattern-setter `PorscheAnalog` (TJX: "amater hour") are the family failure modes this dash avoids (AGENTS.md).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. Board v10.5: every visible change in one round
+Lane: Penpot, a review
+One request to orch-supercar, then to Lead · Design, holds all of it:
+- the car's edges, with a D line (D24 and up) for each one that stays off, such as the window's edge at +38 and the short tail;
+- the tick stages in the car's 11 px band, with RL4, RL11, RL12 and the strobe box measured again;
+- the logo zone on the right screen, where the car shows its own GT3 RS page (photo 05), sized for the wide Porsche wordmark and readable at 1:1. Board v10.4 shows neither the logo nor the name TJX;
+- the speedometer in mph on the car's own scale (ruled on 2026-12-22);
+- the limiter against Lead · Design's general rule D of 2026-12-22: the piece that flashes stays dark until the limiter, also at the shift point, where v10.4 lights it red;
+- the compact 1200 x 540 layout over the GT-R at 1:1;
+- the ring, by rule A (section 8 of [the shared rules](../AGENTS.md)) with photo 12 named in the request: one constant yellow round the whole ring, at most 0.50, with the car's ring width and numerals. The fill in the ring then goes and the needle alone reads the revs, so it is white with a dark edge and stays readable at 960x540 where it crosses the yellow. The yes counts with the R0 of this board (Lead · Design, 2026-12-22, no. 153);
+- the unlit tell-tales of photo 01 on the face, as dark print at 0.01 to 0.02, no brighter than on photo 01. They never light, and none stands behind the logo (Lead · Design, 2026-12-22, no. 155).
 
-## What is left, in order
-
-### 1. Check and extend the research (step 1)
-Check whether a 992.2 GT3 RS has been shown; open a photo of the 992.1 RS dial face (numerals, needle colour, lettering, whether a sweep happens at start); find the shift assistant's bar shape, segments, start rpm and flash rate; read the RS gear ratios; fetch the 13 references of RESEARCH.md §2 to `D:\FH6\dashes\gt3_rs_apogee\references\`; settle the FDAI ball's markings from photos 1 to 3; open the Hohmann sources; record the five-golden notes and the sibling check against `PorscheAnalog` and `AmgMbuxSupersport`.
-- Done when: every "unconfirmed" in RESEARCH.md is settled or carried with a reason, and the reference photos are on D:.
-- Done: yes (2026-12-08, orch-supercar: RESEARCH.md section 11 (11.1 re-checks, 11.2 photos, 11.7 'Still open' carries the rest with reasons); 16 reference files in D:\FH6\dashes\gt3_rs_apogee\research\references\ with SOURCES.md)
-
-### 2. Run the reuse gate (step 1b)
-KPR1 to KPR5 in RESEARCH.md: the kit items, the shared matcaps (`polished_steel_matcap`, `chrome_matcap`, `spun_titanium`), the D: gold maps, `common::needle_dial`, `ShiftLights`, `felt_force`, the mesh pass.
-- Done when: the KPR answers are in RESEARCH.md.
-- Done: yes (2026-12-08, orch-supercar: RESEARCH.md section 11.5: KPR1 to KPR3, KPR5, KPR9 answered; KPR4 and KPR8 marked NOT ASSESSED with the reason)
-
-### 3. Draw the Penpot board (step 2)
-Page `07 · Gt3RsApogee`: the Ø500 hubless ring at (0, −20) with the craft on the rim, the gear (cap 190) and speed (cap 96) in the centre, 12 docking lights on a 760 × 30 strip, the Ø260 ball left, the 300 × 300 transfer plot right, the two yellow bars; answers to RESEARCH.md §9 (red band from the limiter beyond 12, landing-rpm θ, `fast` at about 130 ms, the yellow role, no classic-face default, no power on the first board, no R8, nothing that reads as navigation, rate pointers after check C); the four states and the transfer burn.
-- Done when: the page exists with four states and the signature moment, and its IDs are in README.md.
-- Done: yes (2026-12-09, orch-supercar: board v6 PASSED orch-reviewers, D:\FH6\dashes\gt3_rs_apogee\boards\v6\review_orch-reviewers\FINDINGS.md; the transfer burn is judged with the plate and sprites per V15, V17, TV1 to TV3 and TV6; the V6 numerals are settled by the static print rule, PM Update 11)
-
-### 4. ComfyUI textures (step 3)
-Vet `mli_foil_crinkle_height` and `star_field_tile` at 1:1 (KPR8); make only what the kit lacks, prompted as raw material.
-- Done when: each texture used has an ASSETS.md row and its master on D:.
+Done when: both pass the nine states and the compact sheet, and `RESEARCH.md` 12.1 names every departure that is left.
 - Done: no
 
-### 5. Blender hardware (step 4)
-The LIBRARY GAP parts through the hero library: the attitude ball (glTF about 2,000 triangles, equirectangular 4096 × 2048 albedo, sprite fallback at three tilts), the gimbal cage, the rim craft, safety-wired fasteners; re-render the ring if step 1 changes its width; the gold matcap and Fresnel table.
-- Done when: the runtime files are in `assets/clusters/gt3_rs_apogee/` with ASSETS.md rows and masters on D:.
-- Done: partly (2026-12-09, orch-supercar: pod and ball sprites at three light azimuths, with black-oxide fasteners, lockwire and cage screws, are in `assets/clusters/gt3_rs_apogee/` with ASSETS.md rows and masters on D:, commit 4da5236a, orch-reviewers no objection; the glTF ball, equirect albedo and gold matcap are not made)
-
-### 6. First build and direction check (step 5)
-Replace the scaffold with the ring plate, craft, ball and plot roughed in; render `02_mid_cruise` in the cockpit composite; real-vs-render and sibling sheets; post `DIRECTION CHECK Gt3RsApogee`.
-- Done when: the decision and findings are in HANDOVER.md and the post is made.
+### 2. The pillar's grain from ComfyUI
+Lane: the 3070, a review
+Before the render, because the pillar uses it. It moves to another part if orch-supercar says so.
+Done when: a seamless 4096 px height map reads at 1:1 as the moulded plastic on photo 01, with no leather, foil or stripes in it, and P3 is posted.
 - Done: no
 
-### 7. Build the dash (step 6)
-The turned 240° scale scaled to the driven car's `max_rpm`; the craft on the `needle` spring; the learned `[f32; 10]` speed-per-rpm table (learn only with clutch 0, throttle over 0.2, |β| under 3°, steady rpm); θ from the landing rpm; vis-viva brightness; the ellipse closing on `fast`; docking lights with 120 rpm hysteresis; steady yellow bars; ball pitch and roll from felt force (1 g = 30°, clamp 60°); prograde marker by β; the replacements of RESEARCH.md §5 (mission elapsed time, event pages, Δv to shift, low-drag window labelled MODEL); edge cases of §6 (EV "SINGLE STAGE", unlearned gears dashed); logo zone, custom name, OSD carousel entry.
-- Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
+### 3. The recipe at v10.5, and one render of the whole set
+Lane: a build slot, the 3070
+Write the recipe while the board is in review. Answer FG1 to FG12 before the render, not after it.
+The bezel is blasted satin anthracite with one soft lobe of light and no turning rings: that meets the plate term "machined metal". The fine grooves belong on the black ring inside the dial, lower half, where photo 01 has them; on that photo it is the ring with the numerals (Lead · Design, 2026-12-22, no. 154).
+Done when: `tach`, `baton`, `needle`, `hub`, `screen` and `pillar` are in `masters\` with a new date, the caps are measured on every light key, and P4 shows the new `tach` beside photo 02 at 1:1.
 - Done: no
 
-### 8. Test the maths (step 7)
-The "Real geometry and maths" row (CATALOG.md, "Other categories": Kepler orbits) and the values of AGENTS.md "Done means", asserted without a GPU: r(0) = r₁ and r(π) = r₂; speed at the low point ÷ speed at the high point = r₂ ÷ r₁; e = 1/6 and r(π/2) = 116.667 for r₁ = 100, r₂ = 140; θ = 0 at the learned landing rpm.
-- Done when: `cargo test -p fh6-clusters gt3_rs_apogee` passes with them.
+### 4. Pass the plates, all in one request
+Lane: a review
+What read flat on board v10.4: the side screens are navy cards, the bezel a thin grey hoop, the ring a flat yellow fill, the hub a grey ball, the pillar a dark square.
+Done when: on one sheet with photo 02 and a film still at the same size none of the five reads flatter, Tools · Asset check says PASS on every key and on the grain, and Lead · Design passes stage 4 on both plate terms.
 - Done: no
 
-### 9. Verify (step 7)
-`preview-export` under 0.5 ms GPU p99 (est. 0.25 ms); goldens on WSL lavapipe twice; `dash_gates` with the matrix row updated; live bench with a scaffold baseline and `parked`; 3× macro crops; flash, static and cvd; sibling sheets.
-- Done when: every number is in HANDOVER.md with its output.
+### 5. First build
+Lane: a build slot, the 3070
+Replace the scaffold with the counter, both screens, the logo zone, the live data, the motion plan and the compact layout.
+Done when: the code render matches the board in all nine states and in the compact one, and P6 is posted.
 - Done: no
 
-### 10. Product page, handover, closing review and panel (steps 8 to 10)
-`mockups/Gt3RsApogee/index.html`; HANDOVER.md with departures D1 to D7; the closing checklist; the six-lead panel and checker; merge by root AGENTS.md rule 16 and post `MERGED Gt3RsApogee · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
+### 6. The seven items carried from the board
+Lane: a build slot
+Pointer clipped to the screen; a larger degree sign and the tyre unit settled; majors clearly longer than minors; ring 7 (2.62:1) and "1/min x 1000" (2.69:1) kept above 2.5:1; stages switch on the crossing frame; more room for "N" and "10"; "No lap" at lap time 0 and no fuel row at 0.995 and above.
+Done when: each has its test or crop in `HANDOVER.md`.
 - Done: no
 
-## New direction (2026-12-10, TJX via the Project lead)
-TJX: "it looks kind of basic", and "I was kind of expecting a more modern GT3 RS, like 2023." The dash is now the 992.1 GT3 RS cluster (2023, ordinal 3781), recreated and made better. Board v7.1 and the space theme (attitude ball, orbit plot, docking lights, fastener pods) are superseded; the items above that build them are void. The build chat starts from `D:\FH6\orchestrators\orch-supercar\START-Gt3RsApogee.md`. The pod re-render without the lockwire (v8) had already finished before the stop; it is left uncommitted and unused.
+### 7. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: `dash_gates` passes, the needle stays still on the held limiter, only the sector flashes, the bench is under 0.5 ms active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
+
+### 8. Handover, closing review, gate, panel, merge
+Lane: a review, a panel seat, a build slot, the 3070, WSL goldens
+Done when: every closing line is answered, the orchestrator's gate says yes, the panel has run, each confirmed finding is fixed, the coordinator has the catalog's old brief and target to correct, and `MERGED Gt3RsApogee` is posted.
+- Done: no
+
+## While you wait
+
+- Measure photos 02 and 03 as photo 01 was measured: how high the wall, the ledge and the hub stand. The lathe profile needs it.
+- Write the recipe's lathe profile and the meshes of needle and baton, with tests: the tip ends below the tick band, the tail clears the window by more than 8 px, the pillar is narrower than the counter.
+- Write the counter's logic in a file that draws nothing: scale angle, tick stages and batons with their 120 rpm, limiter sector. Step it at 60, 120 and 144 Hz.
+- Write the needle's mover after `porsche_analog/readout.rs`, with its three rules as tests, and the speed scale for mph and km/h, with a test that the pointer stays inside the glass.
+- Prepare the evidence sheets: photo 01, photo 12 and the board at one diameter; hub, baton, needle tip and bezel of photo 02 at 4x, each with an empty place for our crop.
+- Find the car's own mph scale, its top figure and its steps. A parts shop lists [an mph instrument](https://www.eurospares.co.uk/Porsche/992/2024_%28992-1_GT3_RS_ST%29/PartDiagrams/906-015/Combi-instrument_mph) for this car (seen as a search result, page not opened).
+
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| Is the constant yellow ring right beside photo 12, with the white needle across it (item 1)? The yes is given and counts with the R0 | Lead · Design, in the R0 of board v10.5 | 2026-12-22 |
+| Where does the ComfyUI asset go? Proposal: the pillar's grain, if photo 01 shows it at 1:1 (general rule B of 2026-12-22: a surface texture only where a photo shows one). Else a panorama that the gloss parts mirror | orch-supercar | 2026-12-21 |
+| Does the game send tyre temperatures in Fahrenheit or Celsius? | a check in the real game (check C) | not recorded |

@@ -1,88 +1,108 @@
 # Gt7HoodPro: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then the module's [RESEARCH.md](RESEARCH.md) and [HANDOVER.md](HANDOVER.md).
+Gran Turismo 7's Bonnet View meter, rebuilt as a 2027 production part: one low band along the bonnet, with GT7's smoked pod hung from the rev strip behind speed and gear. It is the default hood dash, and the user sees it as "Bonnet Line".
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash and snake name | `Gt7HoodPro` · `gt7_hood_pro` (`ClusterTheme::Gt7HoodPro`, the default hood theme; shown to the user as "Bonnet Line") |
-| Build # and catalog row | build #3 · catalog row 3 |
-| Category and shelf | Motorsport · shelf 1 (the category's lead dash) |
-| Family | Modern Digital 2027, spec [docs/design/families/modern-digital.md](../../../../../docs/design/families/modern-digital.md) |
-| Target | `recreation`: Gran Turismo 7's Bonnet View meter, the low band GT7 draws in the view our hood camera matches ([RESEARCH.md](RESEARCH.md)). It must be recognisable as that meter, part for part, with every departure listed |
-| Views | hood |
-| Pattern-setter | yes (★): the Modern Digital 2027 family's |
-| Status on `main`, 2026-12-01 | ✅ merged (PR #10, then the rev strip fix, PR #38) |
+| Names | `Gt7HoodPro`, `gt7_hood_pro`, "Bonnet Line" (never another game's name in the app) |
+| Build | #3, catalog row 3 |
+| Category, shelf | Motorsport, shelf 1 |
+| Family | [modern-digital](../../../../../docs/design/families/modern-digital.md), pattern-setter |
+| Target | `recreation`: the meter of GT7's Bonnet View |
+| Views | hood only: anchor (1920, 1760), envelope 1760 x 400 |
+| Design hat | 3B |
+| Penpot page | `07 · Gt7HoodPro`, `6fe75c5e-bb22-8084-8008-fd908bb325c8` |
+| Branch and PR | none open. Merged by PR 10, PR 38 (rev strip) and PR 141 (car-aware revs) |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source of these values. Only the dash chain edits that table.
+## Who you are
 
-## Who leads
+You have 39 years of experience as an overlay engineer for the bonnet and bumper views of driving simulators: you drew the rev strips, gear blocks and pedal bars that lie on the bare road with no panel under them, and you measured on captures what is left of them over a white bonnet. On this dash you answer for one thing: someone who plays GT7 knows the meter at one glance down at the bonnet, and it still looks like a made part when they look longer.
 
-Design Council hat **3B** (Overhead AR Road-Map & GT7 Telemetry Director). Root AGENTS.md describes `Gt7HoodPro` as "a frameless swept tach, central gear/speed pod, 4-corner tyre slip and G meter", activated on Hood `[4]`. That text predates the rebuild as GT7's Bonnet View band; the review panel of 2026-11-28 recorded the mismatch as a coordinator request.
+What those years tell you here (a "still" is a file under "Where things are"; sizes are 4K px):
 
-## Rules that bind it
+- **The strip is bowed.** GT7's ends lie 27 px lower than its middle over 788 px, 3.5% of its length, and the ticks stay upright instead of fanning out. Ours is straight. Bow the lenses and the plinth on board v4: 26 px over our 760. [measured on stills 03 and 09; K4 in [the sibling's note](../gt7_cockpit_pro/RESEARCH.md) has 22 px over 803]
+- **Eighty ticks, not a hundred.** The pattern repeats 80 times, give or take one; we drew 95. With 80 the pitch is 9.5 px, so a lens gets 6 px and the wall 3.5: room for a dome with a glint in it, which 5 px did not give. Board, recipe and `geom.rs` change together. [measured on stills 03 and 06]
+- **The strip starts early.** It is dark at 73% of the red line, 58% lit at 92 and 93%, 64% lit at 95%. If it is full at the red line, it starts at 81 to 85%. Ours starts at 93% of the shift point: on a pull of 3,000 rpm/s an 8,000 rpm car then gives the eye 0.19 s, against 0.37 s from 0.86 (computed). Draw the board at 0.86, as ruled (item 2 of [TASK.md](TASK.md)). [measured on stills 06 to 09; one published packet has 7,200 to 8,000 rpm: [gran-turismo-query](https://lib.rs/crates/gran-turismo-query)]
+- **The tile's digit is black.** On GT7's flat red it reads 5.1:1. Ours is white, and our bloom lifts the sprite's face from (255, 58, 68) to a pink (255, 96, 106): about 3:1. White on pure `warning` red stops at 3.7:1 (computed). Make digit and chevron black, and take the tile out of the bloom layer. [measured on still 07, `suggest_0.png` and our render of 2026-12-01]
+- **GT7 has a pod after all.** A grey see-through trapezoid hangs from the strip behind speed and gear. Over the white bonnet of still 03 it takes the white from 229 to 168, so the digits read 2.4:1 instead of 1.3:1. RESEARCH.md point 14 says there is no panel: correct it. Ours gets the pod too, dark enough to do that work without keylines (item 2 of [TASK.md](TASK.md)): measure the figures over white on the board, not after the build. [measured on still 03]
+- **The tyres are the light, the car is a line.** GT7 draws four plain white pills, 36 x 83 px, round two thin arcs and a capsule, with no car body. Ours is a 70 x 160 carbon body with grey 22 x 58 tyres. The body stays, and the tyres become GT7's pills: give them the area and the load the light. [measured on still 03; `CAR_WH` and `PILL_WH` in the recipe]
+- **Boost has its own dial.** GT7 puts 0 at 9 o'clock, 1 at 12, 2 at 3 and -1 at 6; the vacuum quarter is a comb of fine ticks, the pressure half a plain ring. We pour boost into the fuel gauge's arc, with four marks and no numerals. Draw the boost dial instead. [stills 06 to 09]
+- **The lit run has no white core.** GT7's ticks are one flat colour, about (208, 57, 77) on still 07 and pinker on still 03 (193, 74, 101, with the gaps between them), and 20 px above them the road keeps its colour. Ours has a white core in every lens and a halo that tints the ground between the digits. White has to wait for the limiter, or the white-hot lenses that Lead · Design ruled will not stand out. Drop the core, and keep the light inside the plinth. [measured on stills 03 and 07 and our render; `CORE_LIGHT` in `mod.rs`]
+- **Time it in the Normal View.** The Bonnet View has no rev counter, so a film of it never shows at which rpm the strip moves. The Normal View has a numbered dial with its red zone and the same strip in one frame. [stills 02 and 05 to 09]
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: this dash is one of the five golden benchmarks ("hood-view daylight legibility (black keylines, no box), dark-until-alert shift strip, compact hardware plinth").
-- DESIGN_BAR §4: named as the example: the shift strip stays dark below its 93% alert threshold and switches cleanly to red across the alert band; free-roam fallback (the trip, never `---`); static parts at or under 0.20.
-- DESIGN_BAR §5: lavapipe goldens only (the near-black glow step made card goldens fail on lavapipe, HANDOVER.md V26); daylight white-bonnet contrast (`OOP`); gear `10` in the suggested-gear tile (`DGM14`).
-- Family spec: one compact meter, the gear the largest glyph, red only for limits, black keylines for hood legibility, scales mapped to the car's shift rpm. The spec and its hero frames still describe the old gull-wing design (panel finding, open).
-- Target `recreation`: GT7's band leads; the house rules (ranks, flash, OLED black, palette roles, swappable font) outrank it.
-- Category line, "A render must show": exact data on a strict grid in tabular figures; shift lights that behave like real hardware; nothing decorative. Category note: it leads Motorsport, and `Gt7CockpitPro` is its cockpit sibling.
-- The "pure professional" asset rule binds the Race Dash family; this Motorsport dash of another family takes the Motorsport trait and keeps its own family's materials (CATALOG.md, "Glass, and the two glass categories").
-- Real geometry and maths: no row. Its own maths: the lit share f = clamp((rpm − 0.93 × shift) / (0.07 × shift), 0, 1), tested in `alert_progress`.
-- Brief's Risk line: over a bright bonnet or sky white digits lose their edge; every glyph, the divider and the logo carry a black keyline, with no dimming pad or box. Perf: three 1760 × 240 sprites cross-faded and about 140 SDF shapes, two bloom layers, 0.5 ms budget.
+You send it back when:
 
-## TJX's words
+- the strip is straight, or its ticks lean;
+- a white figure stands on a red or pink face, or the tile's digit is under 4.5:1 on any light key;
+- the strip is lit and its light tints the ground between the speed's digits;
+- at 960x540 the car's body is seen before its four tyres;
+- the build-up picture cannot be told from rest at 960x540.
 
-On this dash (recorded in [HANDOVER.md](HANDOVER.md) and [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)):
-- "i like what you made" (2026-11-28, 05:17Z to 05:18Z, on the direction-check sheet `dc_board_before_after.png`).
-- "shit" (same sheet, pinned on the old gull-wing render's gear pod).
-- "nrautiful" and "amazing" (same sheet; HANDOVER.md says both were pinned on the new rev bar's lit LED run and its head; tjx-verdicts.md puts "amazing" where the lit LEDs meet the unlit smoked lenses).
-- "this design is clean the two befores are so bad" (06:36Z, on the closing before-and-after sheet, pinned on the new redline state's lit run).
-- "could be spaced better to the right not all the way" (on the red tile) and "could be spaced better to the left, not all the way" (on the speed digits), same sheet; both done in commit `b3f3039`.
-- "never ever dont we always make in penpot first then code ?" (07:08Z, after the spacing went into code before the boards).
+## Settled decisions
 
-On its category: "its just clean" (2026-11-28; CATALOG.md category note), from "we already have Gt7HoodPro nearly finished id like some other variants of this as its just clean" (CATALOG.md, `Gt7CockpitPro` brief).
+- **GT7's band leads, and its pod comes with it:** one smoked trapezoid hung from the strip, with no keylines and no outline round the figures (item 2 of [TASK.md](TASK.md)). No other panel, no box, no dimming pad (dash's thread, 2026-11-28).
+- **The rev bar is dark until the alert.** It starts at 0.86 of the car's shift point, one constant for all three GT7 dashes (item 2 of [TASK.md](TASK.md)). DESIGN_BAR section 4 makes the dark strip the benchmark; its 93% holds for the other dashes.
+- **The bar lights in the fixed `warning` red,** never in a car's or brand's shift colour.
+- **The tile names the next gear up at the shift point.** GT7's own tile also suggests downshifts; ours does not.
+- **The limiter is the strip's last lenses, white-hot.** They stay dark until then, also at the shift point; bar and halo stay steady. The 42 px box holds even if GT7's whole bar blinks; RESEARCH.md logs that as a departure (Lead · Design, 2026-12-22).
+- **The hand-over keeps the slide TJX approved,** but the tile's digit is gone before it comes within a digit's width of the gear (Lead · Design, 2026-12-22).
+- **What the game cannot drive is replaced:** boost, -1 to 2 x100 kPa, stands in the fuel gauge's place, with the trip in the box under it. No tyre heat, wear, fuel or assists.
+- **Two lamps only:** the slide lamp (on at 8 degrees of slip above 8 m/s, off under 5) and the limiter lamp.
+- **The steering dot** takes the palette's primary colour. GT7's is red; red here means the revs.
+- **Faces:** speed and gear in one wide face, a widened Michroma (item 2 of [TASK.md](TASK.md)); plain Michroma for the trip, Orbitron 600 for the tile, Titillium Web 600 for labels.
+- **The logo** sits at the right end, in the place of GT7's second screen.
+- **Spacing** of the speed and of the tile follows TJX's two pins below (`b3f3039b`).
+- **Out of the compact-box work:** a hood dash gets no plate and no binnacle layout (orch-scrim, 2026-12-16).
 
-TJX's praise was given to the white run of the first rebuild. The rev strip fix (PR #38) made the run dark below the alert and red inside it; TJX has not commented on that change.
+## TJX's words on this dash
 
-## What it must never look like
+All 2026-11-28.
 
-- The old `Gt7HoodPro`: cyan swept wing ribbons, a glass gear pod, diamond lights ("shit"; "the two befores are so bad").
-- The family spec's "Is not": a SimHub template (thin arc, rounded-square gear box, candy tyre pills, crosshair), glossy gradient slabs, a hue on every widget.
-- Flat grey widgets: the direction check found the slots, lamps, trip box and tyre pills read as grey rounded rectangles at glance size; the panel still found the black glass an even lifted grey and the carbon chip not nameable as carbon.
-- A user-facing name that names another game: keep "Bonnet Line" for the user, `Gt7HoodPro` in code.
-- Its siblings: `Gt7CockpitPro` (the same instrument for the cockpit view) and `Gt7ModularTripod` (GT7's round dials and paged centre panel, which belong to it and not to this dash).
-- From the audit (2026-12-01): a main instrument that shows nothing in normal driving (the bar is dark at 5200 rpm); a car and tyre icon that reads as a dark mottled shape; a BOOST arc with no scale that reads as an empty bracket; an odometer pill with a bevel nothing else shares; telltales too small to read; a wide gap between the gear and THR, and a wordmark that floats at the far right.
+- "i like what you made", on the Blender hardware plate and the first render.
+- "nrautiful" and "amazing", on the lit LED run and where it meets the unlit smoked lenses. That run was white; TJX has not spoken on the change to a bar that stays dark until the alert.
+- "shit", on the old gull-wing gear pod, and "this design is clean the two befores are so bad".
+- "could be spaced better to the right not all the way" (the tile) and "could be spaced better to the left, not all the way" (the speed).
+- "never ever dont we always make in penpot first then code ?"
+- On more dashes like this one: "its just clean".
 
-## Done means
+## The rev limiter
 
-- The Done rule (CATALOG.md, "The auto-chain"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md` and `mod.rs` has no `Scaffold::new`. It holds today. A merge is not TJX's acceptance; the design sign-off board decides on a rework.
-- This dash's own bar:
-  - Signature moments in `mockups/Gt7HoodPro/sequence/`: the rev alert (dark below 93% of the shift point, red from the left across the alert, full and strobing at 10 Hz at the shift point, starting lit, a fifth of the light in the dark phase) and the hand-over (the red tile names the next gear, brightens for one frame when it is taken and slides into the gear while the new gear rises, never blank or doubled).
-  - Hood view at (1920, 1760) inside the 1760 × 400 envelope, legible over a bright bonnet by keylines alone.
-  - Maths asserted without a GPU: `alert_progress` with the research values (limiter 8000, shift 7760: 7300 → 0.153, 7500 → 0.521); the recipe-versus-zone-table drift test.
-  - Recognisable parts: the band with no panel, the 95-LED bar on the centre line, the steering dot, speed | divider | gear, the red suggested-gear tile, pedal bars either side, the tyre diagram, the round gauge with a box under it.
-  - GPU under 0.5 ms (audit: p50 0.166 ms, p99 0.247 ms).
-- The rest: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+GT7's own strip, with the red tile beside the gear. Nothing is added beside them. The code has 95 LEDs in a straight bar; board v4 proposes 80 on GT7's bow.
+
+| State | What shows |
+|---|---|
+| Rest | every lens smoked and dark, up to 0.86 of the shift point (built: 0.93) |
+| Build-up | the bar fills red from the left, from 0.86 of the shift point up to it |
+| Shift | the bar red and steady, its last lenses still dark (built: all 95 lit); the tile pops up with the next gear |
+| Limiter | the last lenses turn white-hot inside the 42 px box: a 10 Hz strobe, a 2 Hz breath or held, as the driver chose; the limiter lamp lights. Built: the whole 760 px bar strobes. Item 2 of [TASK.md](TASK.md) brings the ruled picture in |
+
+In the top gear the shift look stays off.
+
+## What must be recognisable
+
+A band with no panel but the smoked pod under the rev bar; the rev bar on the centre line; the steering dot on its rail above it; speed, a thin divider, then the larger gear; the red tile right of the gear; pedal bars either side; the car seen from above with four tyre bars; the round gauge with a box under it. The 17 points are in RESEARCH.md.
+
+## Never
+
+- The gull-wing ribbons, the glass gear pod or the diamond lights of the first build.
+- Thousand marks, a tinted alert zone or a violet alert on the bar: the v3 boards still show them, the code does not.
+- Any panel but GT7's pod, a dimming pad or a dark box behind the band.
+- A lit bar in cruise. A faint ghost run is only something Lead · Design may offer TJX at a sign-off.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | exists (2026-11-28, corrected by the rev strip fix) |
-| Sources | RESEARCH.md: GT7's online manual (race screen, racing views, the multi-function display), the PDTools packet decode, the reference picture links | exists |
-| Reference photos | Google Drive `gt7_hood_pro\references\` holds `SOURCES.md` (RESEARCH.md); the pictures are copyrighted and stay out of git | not verified on 2026-12-01; none on the FH6 drive |
-| Penpot page | `07 · Gt7HoodPro`, v3 boards, IDs in [SKILLS.md](SKILLS.md) | exists; behind the code since the rev strip fix |
-| 4K masters | Google Drive `FH6 WheelDash v2 - 4K Masters\gt7_hood_pro\` (`plate/beauty_0..2.png`, `suggest/beauty_0..2.png`, `gt7_hood_pro_forged_carbon.png`, `goldens_card/`) | not verified on 2026-12-01 (Drive not mounted) |
-| Runtime assets | `assets/clusters/gt7_hood_pro/` (`plate_0..2.png`, `suggest_0..2.png`) | exist |
-| Ledger | [assets/clusters/gt7_hood_pro/ASSETS.md](../../../../../assets/clusters/gt7_hood_pro/ASSETS.md); rows in `assets/ASSETS.md` | exist; master names do not match the Drive folders (panel finding) |
-| Telemetry matrix row | [docs/TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md), `Gt7HoodPro` | exists |
-| Goldens | `tests/golden/images/Gt7HoodPro_hood_*.png` (4) | exist, written on lavapipe by the rev strip fix |
-| Handover shots | `docs/handover-shots/cluster-gt7_hood_pro-*.png` (8) | exist |
-| `D:\FH6\dashes\gt7_hood_pro\research\` | HANDOVER.md, README.md, RESEARCH.md, spec.md, and `branch-gt7-hood-pro\` (the same four from the old worktree) | exists |
-| `D:\FH6\dashes\gt7_hood_pro\boards\` | Penpot board exports | empty |
-| `D:\FH6\dashes\gt7_hood_pro\masters\` | `runtime-branch-gt7-hood-pro\` (the runtime PNGs and ASSETS.md from the old worktree, not 4K masters) | runtime copies only |
-| `D:\FH6\dashes\gt7_hood_pro\renders\` | `Gt7HoodPro\` (hood states, crops, sequence, `index.html`), `gt7-hood-pro\`, `goldens-main\`, `handover-shots\`, `main-checkout\` | exists |
-| `D:\FH6\dashes\gt7_hood_pro\review\` | review images | exists |
+| What | Where |
+|---|---|
+| GT7 stills | `D:\FH6\dashes\gt7_cockpit_pro\research\references\`, `ref_01` to `ref_09`: 03 is the Bonnet View; 02 and 05 to 09 are the Normal View, strip and numbered rev counter in one frame. Links in RESEARCH.md |
+| Boards | Penpot only; no export on the disk |
+| Masters | `D:\FH6\dashes\gt7_hood_pro\masters\google-drive\` |
+| Newest full render on the card | `D:\FH6\dashes\gt7_hood_pro\renders\Gt7HoodPro\` (2026-12-01) |
+| Goldens | `tests/golden/images/Gt7HoodPro_hood_0*.png` |
+| Sign-off findings, 30 confirmed | `D:\FH6\dashes\gt7_hood_pro\review\board\issue.md`, also [issue 100](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/100) |
+| Recipe, runtime files | `tools/asset-forge/src/recipes/gt7_hood_pro.rs`, `assets/clusters/gt7_hood_pro/` |
+
+## Done means
+
+The shared Done rule, and: every confirmed finding of issue 100 fixed or answered by Lead · Design; the plate beside the film stills in `D:\FH6\shared\references\film-bar_2026-12-21\` with no part that reads flatter; every live label at 4.5:1 at the glance, also over a white bonnet in daylight; a cold reader names GT7's meter (both cold readers of 2026-11-28 said "Don't know").

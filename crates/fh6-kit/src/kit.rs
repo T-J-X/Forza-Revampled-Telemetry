@@ -9,13 +9,18 @@ use crate::painter::Painter;
 use crate::palette::Palette;
 use crate::pool::Pool;
 use crate::renderer::{FrameStats, GpuPassTime, Renderer};
-use crate::scene::Scene;
+use crate::scene::{Scene, MAX_MISSING};
 use crate::text::{FontError, FontRole, Fonts};
 use crate::tokens::Tokens;
 use std::time::Duration;
 
 /// Glyphs generated per frame at most when text uses characters not yet in the atlas.
 const GLYPHS_PER_FRAME: usize = 16;
+
+/// Frames from one fresh start of a full glyph atlas to the next, at least. A frame that needs
+/// more faces than one atlas holds then keeps the letters it has, instead of starting again on
+/// every frame.
+const ATLAS_REST: u32 = 120;
 
 /// Errors creating the kit.
 #[derive(Debug, thiserror::Error)]
@@ -38,6 +43,8 @@ pub struct Kit {
     palette: Palette,
     scene: Scene,
     frame_scale: f32,
+    /// Frames until a full glyph atlas may start again: [`ATLAS_REST`] on the frame it does.
+    atlas_rest: u32,
 }
 
 impl Kit {
@@ -58,6 +65,7 @@ impl Kit {
             palette,
             scene: Scene::new(),
             frame_scale: 1.0,
+            atlas_rest: 0,
         })
     }
 
@@ -167,6 +175,14 @@ impl Kit {
     pub fn begin_frame(&mut self, layout: &Layout) -> Painter<'_> {
         self.scene.clear();
         self.frame_scale = layout.scale;
+        // Every dash and every step through the OSD's font list brings faces of about 100 glyphs,
+        // and the atlas holds about 25 faces. Once it is full, the next letters would be missing
+        // for the rest of the session, so it starts again: here, where no recorded text samples it.
+        self.atlas_rest = self.atlas_rest.saturating_sub(1);
+        if self.atlas_rest == 0 && self.fonts.atlas_full() {
+            self.fonts.forget_glyphs();
+            self.atlas_rest = ATLAS_REST;
+        }
         Painter::new(
             &mut self.scene,
             &self.fonts,
@@ -196,12 +212,8 @@ impl Kit {
         target_size: (u32, u32),
         opacity: f32,
     ) -> FrameStats {
-        if !self.scene.missing_glyphs.is_empty() {
-            let n = self.scene.missing_glyphs.len().min(GLYPHS_PER_FRAME);
-            self.fonts.generate_missing(&self.scene.missing_glyphs[..n]);
-        }
         let margin = self.tokens.glow.max_bloom_radius * self.frame_scale;
-        self.renderer.render(
+        let stats = self.renderer.render(
             device,
             queue,
             encoder,
@@ -213,7 +225,22 @@ impl Kit {
             target_size,
             opacity,
             margin,
-        )
+        );
+        // After the render, never before it: new glyphs can grow the atlas, and this frame's
+        // glyph UVs are fractions of the height it was recorded at. The next frame uploads the
+        // grown atlas and lays its text out on it.
+        if !self.scene.missing_glyphs.is_empty() {
+            // On the frame of a fresh start only the role faces have their letters: the others
+            // come back all at once.
+            let most = if self.atlas_rest == ATLAS_REST {
+                MAX_MISSING
+            } else {
+                GLYPHS_PER_FRAME
+            };
+            let n = self.scene.missing_glyphs.len().min(most);
+            self.fonts.generate_missing(&self.scene.missing_glyphs[..n]);
+        }
+        stats
     }
 
     /// Call once every command buffer that carries a [`Kit::render`] since the previous call has
@@ -251,6 +278,14 @@ impl Kit {
         self.renderer.set_underlay(alpha);
     }
 
+    /// Sets the black the captured world (see [`Kit::set_refraction_source`]) is seen through,
+    /// where it differs from the underlay: a caller that dims its own frame as well passes the
+    /// undimmed alpha, so the world behind its glass is dimmed once. [`Kit::set_underlay`] resets
+    /// it to the underlay, so call this after it.
+    pub fn set_world_veil(&mut self, alpha: f32) {
+        self.renderer.set_world_veil(alpha);
+    }
+
     /// Sets the soft black pools under everything the next frames draw (see [`Pool`]): the same
     /// picture as painting them first, written in one pass that blends nothing. They stay set
     /// until the next call; an empty slice clears them. Pools that cannot show (no area, no
@@ -284,5 +319,136 @@ impl Kit {
     #[must_use]
     pub fn gpu_timeline(&self, device: &wgpu::Device) -> Option<Vec<GpuPassTime>> {
         self.renderer.read_gpu_timeline(device)
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    // `allow-unwrap-in-tests` covers the tests here, but not their helpers: it knows a test module
+    // by a plain `cfg(test)`.
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+    use crate::math::vec2;
+    use crate::testing::Offscreen;
+    use crate::text::{FontId, TextStyle, ATLAS_MAX_HEIGHT};
+    use std::future::Future;
+    use std::path::Path;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    fn block_on<F: Future>(f: F) -> F::Output {
+        let mut f = pin!(f);
+        let mut cx = Context::from_waker(Waker::noop());
+        loop {
+            if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+                return v;
+            }
+            std::thread::yield_now();
+        }
+    }
+
+    /// A kit with the font pack loaded, on a device that draws nothing.
+    fn kit_with_the_pack() -> (wgpu::Device, wgpu::Queue, Kit) {
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = wgpu::Backends::NOOP;
+        desc.backend_options.noop.enable = true;
+        let instance = wgpu::Instance::new(desc);
+        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).unwrap();
+        let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
+        let mut kit = Kit::new(&device, &queue, Tokens::default()).unwrap();
+        // The pack's faces are deferred: the first text in one rasterises its whole preload set.
+        kit.fonts_mut()
+            .load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts"))
+            .unwrap();
+        (device, queue, kit)
+    }
+
+    /// Glyph UVs are fractions of the atlas height at recording. A frame whose new glyphs grow
+    /// the atlas must still sample the atlas it was recorded with, or every letter in it shows a
+    /// slice of another one.
+    #[test]
+    fn a_frame_samples_the_atlas_it_was_recorded_with() {
+        const SIZE: (u32, u32) = (64, 64);
+        let (device, queue, mut kit) = kit_with_the_pack();
+        let target = Offscreen::new(&device, SIZE.0, SIZE.1);
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, SIZE);
+        let mut grew = 0;
+        for face in 0..kit.fonts().len() {
+            let recorded = kit.fonts.atlas.height;
+            if recorded >= ATLAS_MAX_HEIGHT {
+                break;
+            }
+            let style = TextStyle::new(FontId(u16::try_from(face).unwrap()), 20.0);
+            kit.begin_frame(&layout).text(vec2(0.0, 0.0), "Ag", &style);
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            kit.render(
+                &device,
+                &queue,
+                &mut encoder,
+                target.view(),
+                crate::testing::OFFSCREEN_FORMAT,
+                SIZE,
+                1.0,
+            );
+            queue.submit([encoder.finish()]);
+            kit.frame_submitted();
+            assert_eq!(
+                kit.renderer.atlas_texture_height(),
+                recorded,
+                "face {face}: recorded on one atlas height, drawn from another"
+            );
+            grew += u32::from(kit.fonts.atlas.height > recorded);
+        }
+        assert!(grew > 0, "the atlas never grew, so the test proved nothing");
+    }
+
+    /// Stepping through the dashes or the font list fills the atlas. What is drawn then must have
+    /// its letters all the same: a gear digit that found no room was gone for the whole session.
+    #[test]
+    fn a_full_atlas_starts_again_and_no_letter_is_lost() {
+        const SIZE: (u32, u32) = (64, 64);
+        let (device, queue, mut kit) = kit_with_the_pack();
+        let target = Offscreen::new(&device, SIZE.0, SIZE.1);
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, SIZE);
+        // One frame with two digits in `face`: how many of them were drawn.
+        let draw = |kit: &mut Kit, face: usize| {
+            let style = TextStyle::new(FontId(u16::try_from(face).unwrap()), 10.0);
+            kit.begin_frame(&layout).text(vec2(0.0, 0.0), "08", &style);
+            let drawn = kit.scene().instance_count();
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            kit.render(
+                &device,
+                &queue,
+                &mut encoder,
+                target.view(),
+                crate::testing::OFFSCREEN_FORMAT,
+                SIZE,
+                1.0,
+            );
+            queue.submit([encoder.finish()]);
+            kit.frame_submitted();
+            drawn
+        };
+
+        // Kept from starting again, the atlas fills up, and a face that finds no room never gets
+        // its digits.
+        kit.atlas_rest = u32::MAX;
+        let faces = kit.fonts().len();
+        let lost = (0..faces)
+            .find(|&face| (0..8).all(|_| draw(&mut kit, face) < 2))
+            .expect("the pack fills the atlas");
+        assert!(
+            kit.fonts.atlas_full(),
+            "face {lost} lost its digits while there was room"
+        );
+
+        // Free to start again, it has them one frame later, and so has every face after it.
+        kit.atlas_rest = 0;
+        for face in lost..faces.min(lost + 5) {
+            let late = (0..8).take_while(|_| draw(&mut kit, face) < 2).count();
+            assert!(late <= 1, "face {face}: {late} frames without its digits");
+        }
+        assert!(!kit.fonts.atlas_full());
     }
 }
