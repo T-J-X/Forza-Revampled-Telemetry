@@ -56,3 +56,5 @@ Run 51036380011 (`0b23131b`) found three faults, and a line by line comparison w
 - The review trip read 8.6 mi where the board reads 8.7: the page cuts the tenths off as an odometer does, and the shared review value lay just under 8.7. That value is now 14,002 m (it travels with PR 178).
 - The 9 beside the limiter's block stood 11 px too far out. `geom::rev_numeral` moves in a figure that would touch the block or the red zone, at any limiter.
 - `race_on` joins the dash's row in `docs/TELEMETRY_USAGE_MATRIX.md`: the needles stand in place at once when a race starts or stops, as the motion rules ask.
+- The first head that is green on every job is dc9cf791 (run 51046581285).
+- The four review states carry no fuel and no tyre temperature, so the gauges showed only their empty look. The dash is now also reviewed in the race states (`review::RACE_PAGE`), which have both: `race_02_mid_cruise` with 73 % fuel and 90 °C, `race_04_drift_braking` with a hot tyre in amber.
