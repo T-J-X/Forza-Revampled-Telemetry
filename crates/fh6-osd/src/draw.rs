@@ -2822,7 +2822,6 @@ mod tests {
     #[test]
     fn every_row_and_help_line_fits_the_column_at_ten_foot_sizes() {
         let (fonts, text, strong) = shipped_fonts_and_strong();
-        let cfg = AppConfig::default();
         let ctl = OsdController::new();
         let fit = crate::fit::ConfigOnlyFit;
         let focus = TextStyle::new(text, FOCUS_CAP);
@@ -2846,13 +2845,14 @@ mod tests {
             e.revs = revs.view;
             edits.push(e);
         }
+        // The Limiter light's value and help line follow its style.
+        let styles = fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
+            limiter_style,
+            ..AppConfig::default()
+        });
         let mut help_line = Line::new();
-        for edit in &edits {
-            let ctx = Ctx {
-                cfg: &cfg,
-                edit,
-                fit: &fit,
-            };
+        for (cfg, edit) in styles.iter().flat_map(|c| edits.iter().map(move |e| (c, e))) {
+            let ctx = Ctx { cfg, edit, fit: &fit };
             for tab in Tab::ALL {
                 for row in model::rows(tab, ctx).as_slice() {
                     let label = fonts.measure(model::label(*row, &fit), &focus).width;

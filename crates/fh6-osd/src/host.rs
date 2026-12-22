@@ -15,6 +15,7 @@
 use crate::anim::{AnimTargets, OsdAnim};
 use crate::draw::{self, DrawInput, Frame, LiveStatus, Thumb};
 use crate::drive::{self, DriveImages};
+use crate::dyno::DynoShow;
 use crate::fit::CockpitFit;
 use crate::model::{self, RowId, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
@@ -136,11 +137,17 @@ impl OsdHost {
             .map(|c| (c.idle_rpm.max(0.0), c.redline_rpm))
     }
 
-    /// True while one of the current car's rows has focus (the live dyno then dwells near the
-    /// top, so the shift lights and the limiter show).
+    /// What the live dyno shows for the focused row: near the top on one of the current car's
+    /// rows, so the shift lights show, and the ordinary sweep on every other.
     #[must_use]
-    pub fn revs_focused(&self, cfg: &AppConfig) -> bool {
-        self.ctl.mode() == Mode::Browse && self.ctl.focused_row(cfg, &*self.fit).is_some_and(model::is_revs_row)
+    pub fn dyno_show(&self, cfg: &AppConfig) -> DynoShow {
+        if self.ctl.mode() != Mode::Browse {
+            return DynoShow::Sweep;
+        }
+        match self.ctl.focused_row(cfg, &*self.fit) {
+            Some(row) if model::is_revs_row(row) => DynoShow::Dwell,
+            _ => DynoShow::Sweep,
+        }
     }
 
     /// Jumps to `tab` and focuses `row` there (previews, tests); false when the tab does not
@@ -427,6 +434,64 @@ mod tests {
     use super::*;
     use crate::fit::{ConfigOnlyFit, SCRIM_ROWS};
     use crate::model::{RowId, PROFILE_OVERRIDE_NOTE};
+    use crate::nav::RIGHT;
+    use fh6_core::LimiterStyle;
+
+    #[test]
+    fn only_the_limiter_light_row_holds_the_dash_on_its_limiter() {
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        let mut cfg = AppConfig::default();
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        host.set_revs(Box::new(crate::revs::FixedRevs::car(
+            "2021 Porsche 911 GT3",
+            950.0,
+            9000.0,
+            Some((9000.0, 8900.0)),
+        )));
+        let (mut dwell, mut limiter) = (Vec::new(), Vec::new());
+        for tab in Tab::ALL {
+            let rows = model::rows(tab, host.ctl.ctx(&cfg, &ConfigOnlyFit));
+            for row in rows.as_slice() {
+                assert!(host.focus_row(tab, *row, &cfg), "{row:?}");
+                match host.dyno_show(&cfg) {
+                    DynoShow::Sweep => {}
+                    DynoShow::Dwell => dwell.push(*row),
+                    DynoShow::Limiter(style) => {
+                        assert_eq!(style, cfg.limiter_style, "it carries the row's value");
+                        limiter.push(*row);
+                    }
+                }
+            }
+        }
+        assert_eq!(limiter, [RowId::LimiterStyle]);
+        assert_eq!(
+            dwell,
+            [
+                RowId::Revs,
+                RowId::Redline,
+                RowId::CarShift,
+                RowId::ShiftLights,
+                RowId::Relearn
+            ]
+        );
+
+        // Right changes the light, and the dyno hears of it.
+        assert!(host.focus_row(Tab::Cluster, RowId::LimiterStyle, &cfg));
+        let press = NavInput {
+            held: RIGHT,
+            pressed: RIGHT,
+            released: 0,
+            now: Duration::from_millis(16),
+            toggle_mask: cfg.osd_toggle_mask,
+            hold_ms: cfg.osd_hold_ms,
+        };
+        assert!(host.step(&press, &mut cfg).changed);
+        assert_eq!(host.dyno_show(&cfg), DynoShow::Limiter(LimiterStyle::Breath));
+
+        // The keyboard covers the rows.
+        host.ctl.start_keyboard(&cfg);
+        assert_eq!(host.dyno_show(&cfg), DynoShow::Sweep);
+    }
 
     #[test]
     fn a_row_the_car_profile_overrides_says_so() {

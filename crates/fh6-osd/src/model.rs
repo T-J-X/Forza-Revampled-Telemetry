@@ -2477,18 +2477,39 @@ mod tests {
     }
 
     #[test]
-    fn the_limiter_light_set_is_named_and_never_off() {
-        // Lead · Design C1: 10 Hz strobe (RL13) or the 2 Hz breath, which is reduced_flash (RL14).
+    fn the_limiter_light_set_is_named_and_says_what_each_choice_looks_like() {
+        // Lead · Design C1: 10 Hz strobe (RL13) or the 2 Hz breath (RL14); Steady only from a
+        // file today. The help lines are board Limiter light r1b.
         let mut cfg = AppConfig::default();
-        let edit = EditState::default();
+        let mut edit = EditState::default();
+        for (style, value, help) in [
+            (
+                LimiterStyle::Strobe,
+                "10 Hz strobe",
+                "Flashes ten times a second on the limiter",
+            ),
+            (
+                LimiterStyle::Breath,
+                "2 Hz breath",
+                "Swells twice a second on the limiter, never dark",
+            ),
+            (
+                LimiterStyle::Steady,
+                "Steady",
+                "Stays fully lit on the limiter; nothing flashes",
+            ),
+        ] {
+            cfg.limiter_style = style;
+            let mut line = Line::new();
+            format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
+            assert_eq!(line.as_str(), value);
+            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+            assert_eq!(line.as_str(), help);
+        }
+        edit.profile_override = true;
         let mut line = Line::new();
-        format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
-        assert_eq!(line.as_str(), "10 Hz strobe");
-        cfg.limiter_style = LimiterStyle::Breath;
-        format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
-        assert_eq!(line.as_str(), "2 Hz breath");
         assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
-        assert!(line.as_str().contains("never off"), "{}", line.as_str());
+        assert_eq!(line.as_str(), PROFILE_OVERRIDE_NOTE, "the car's profile still says so");
     }
 
     #[test]

@@ -21,8 +21,8 @@ use fh6_kit::{
 };
 use fh6_osd::nav::NavInput;
 use fh6_osd::{
-    model, AutoPause, CockpitFit, ConfigSaver, Frame, KeyboardInjector, LiveDynoGenerator, LiveStatus, OsdHost,
-    PauseInputs, RevsBackend, RevsNow,
+    model, AutoPause, CockpitFit, ConfigSaver, DynoShow, Frame, KeyboardInjector, LiveDynoGenerator, LiveStatus,
+    OsdHost, PauseInputs, RevsBackend, RevsNow,
 };
 use fh6_win::{ForegroundReader, OverlayHandle};
 use std::fmt::Write as _;
@@ -295,6 +295,12 @@ fn dyno_frame(dyno: &mut LiveDynoGenerator, dt: f32, last_raced_car: i32) -> FH6
         car_ordinal: last_raced_car,
         ..dyno.tick(dt)
     }
+}
+
+/// Tells the dyno which engine to run on and what the OSD's focused row wants to see.
+fn steer_dyno(dyno: &mut LiveDynoGenerator, osd: &OsdHost, osd_open: bool, cfg: &AppConfig) {
+    let show = if osd_open { osd.dyno_show(cfg) } else { DynoShow::Sweep };
+    dyno.set_engine(osd.dyno_engine(), show);
 }
 
 /// `layout` moved by the OLED orbit `offset` (whole target pixels). A move that would push the
@@ -1173,7 +1179,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         let data = if synthetic {
             // The dyno runs on the current car's revs when the OSD knows them (its sample
             // engine otherwise), and near the top while one of the car's revs rows has focus.
-            dyno.set_engine(osd.host.dyno_engine(), osd_open && osd.host.revs_focused(&base_cfg));
+            steer_dyno(&mut dyno, &osd.host, osd_open, &base_cfg);
             synth_data = dyno_frame(&mut dyno, dt.as_secs_f32(), last_car_ordinal);
             &synth_data
         } else {
@@ -1522,6 +1528,26 @@ mod tests {
         assert!(uses_dyno(true, false, false, true));
         assert!(!uses_dyno(false, false, true, false));
         assert!(!uses_dyno(false, false, false, true));
+    }
+
+    #[test]
+    fn the_limiter_light_rounds_start_again_when_the_menu_reopens() {
+        let cfg = AppConfig::default();
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(fh6_osd::ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        assert!(host.focus_row(model::Tab::Cluster, model::RowId::LimiterStyle, &cfg));
+        let mut dyno = LiveDynoGenerator::new();
+        for menu in ["first opened", "opened again"] {
+            let mut held = 0;
+            for _ in 0..1200 {
+                steer_dyno(&mut dyno, &host, true, &cfg);
+                let d = dyno_frame(&mut dyno, 1.0 / 60.0, 0);
+                held += usize::from(d.current_engine_rpm == d.engine_max_rpm);
+            }
+            assert_eq!(held, 3 * 96, "{menu}: three holds of 1.6 s");
+            // Closed over live telemetry: the dyno is not drawn.
+            steer_dyno(&mut dyno, &host, false, &cfg);
+        }
     }
 
     #[test]

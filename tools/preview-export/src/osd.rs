@@ -736,7 +736,7 @@ pub fn render_all(
         let mut live = Live::new(ctx, kit, tokens, assets, cars, live_logo, &cfg, view, charm_override);
         // As the overlay does: the dyno runs on the current car's revs, near the top while a
         // revs row has focus.
-        live.dyno.set_engine(host.dyno_engine(), host.revs_focused(&cfg));
+        live.dyno.set_engine(host.dyno_engine(), host.dyno_show(&cfg));
         let palette = live.palette;
         let base = Layout::from_config(&cfg, tokens, view, (W, H));
         for i in 0..45 {
