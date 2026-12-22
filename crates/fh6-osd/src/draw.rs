@@ -1421,26 +1421,6 @@ fn hue_track(rect: Rect) -> Gradient {
 const KNOB_R: f32 = 22.0;
 const KNOB_R_QUIET: f32 = 15.0;
 
-/// The values a slider row starts from in a fresh config, where its track marks the default
-/// (the menu has no reset button: A, B, X and Y stay with the gearbox).
-fn defaults() -> &'static AppConfig {
-    static DEFAULTS: std::sync::OnceLock<AppConfig> = std::sync::OnceLock::new();
-    DEFAULTS.get_or_init(AppConfig::default)
-}
-
-/// Where a slider's track marks its default: the fresh config's value, or for the current
-/// car's Redline and Shift point what Auto would use (learned, else the game's figure); none for
-/// the colour rows.
-fn slider_default(row: RowId, inp: &DrawInput<'_>) -> Option<f32> {
-    match (row, inp.ctl.edit.revs.car()) {
-        // Auto is the Every car shift point's default, and it is no place on the scale.
-        (RowId::Hue | RowId::Saturation | RowId::Brightness | RowId::ShiftPoint, _) => None,
-        (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
-        (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
-        _ => Some(model::slider_value(row, inp.ctl.ctx(defaults(), inp.fit))),
-    }
-}
-
 /// A source tag ("Learned", "Yours") left of a value that starts at `value_left`, kept
 /// [`LABEL_GAP`] clear of the label that ends at `label_right`. A tag that would come closer
 /// is left out: that happens only on the focused row, whose larger value is longer and whose
@@ -1549,7 +1529,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
                     if focused { ink.acc } else { ink.quiet() },
                 );
             }
-            if let Some(default) = slider_default(row, inp) {
+            if let Some(default) = model::slider_default(row, ctx) {
                 let at = x_at(default);
                 p.fill(
                     &Shape::round_rect(Rect::from_xywh(at - 1.0, ty - 14.0, 2.0, 28.0), 1.0),
@@ -2553,6 +2533,66 @@ mod tests {
                 s >= DRIVE_MIN_SCALE || fade < 1.0,
                 "it never shows below the smallest scale"
             );
+        }
+    }
+
+    /// What the light's front edge still has to go to a row when the focus leaves it, as a share of
+    /// its way there, at its worst while `dir` is held through the Fit tab.
+    fn way_left_in_a_hold(dir: u16, fps: u32) -> f32 {
+        let fonts = Fonts::new().expect("embedded font loads");
+        let mut cfg = AppConfig::default();
+        let (mut fit, frame) = (crate::fit::ConfigOnlyFit, Frame::new((3840, 2160)));
+        let mut ctl = OsdController::new();
+        ctl.open(&cfg, View::Cockpit);
+        let rows = model::rows(Tab::Fit, ctl.ctx(&cfg, &fit));
+        let from = if dir == crate::nav::DOWN { 0 } else { rows.len() - 1 };
+        assert!(ctl.focus_row(Tab::Fit, rows.as_slice()[from], &cfg, &fit));
+        let mut anim = OsdAnim::new(&fh6_kit::Tokens::default());
+        anim.reset(1920.0);
+        let front = |t: &AnimTargets| {
+            if dir == crate::nav::DOWN {
+                t.focus_bot
+            } else {
+                t.focus_top
+            }
+        };
+        let mut last = targets(&ctl, &cfg, &fit, &fonts, frame);
+        anim.settle(&last);
+        let (mut way, mut worst) = (f32::INFINITY, 0.0f32);
+        for i in 0..fps * 3 {
+            let input = crate::nav::NavInput {
+                held: dir,
+                pressed: if i == 0 { dir } else { 0 },
+                now: std::time::Duration::from_secs(1) * i / fps,
+                ..crate::nav::NavInput::default()
+            };
+            ctl.step(&input, &mut cfg, &mut fit, &mut crate::revs::NoRevs);
+            let to = targets(&ctl, &cfg, &fit, &fonts, frame);
+            if front(&to) != front(&last) {
+                let at = if dir == crate::nav::DOWN {
+                    anim.focus_bot.value()
+                } else {
+                    anim.focus_top.value()
+                };
+                worst = worst.max((front(&last) - at).abs() / way);
+                way = (front(&to) - front(&last)).abs();
+            }
+            anim.update(&to, 1.0 / fps as f32);
+            last = to;
+        }
+        worst
+    }
+
+    #[test]
+    fn the_light_reaches_a_held_row_before_the_focus_leaves_it() {
+        for (dir, fps) in [
+            (crate::nav::DOWN, 60),
+            (crate::nav::DOWN, 120),
+            (crate::nav::UP, 60),
+            (crate::nav::UP, 120),
+        ] {
+            let left = way_left_in_a_hold(dir, fps);
+            assert!(left <= 0.1, "button {dir}, {fps} fps: {left} of the way left");
         }
     }
 

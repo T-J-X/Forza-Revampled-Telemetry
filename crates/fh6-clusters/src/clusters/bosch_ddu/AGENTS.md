@@ -26,7 +26,7 @@ What those years tell you here. "Photo" is `ddu10_press.jpg`, turned to a front 
 - **Glass never touches the metal.** The unit is sealed to IP67, and a black joint of 0.6 to 0.8 mm (3 px) runs all round between the glass's ground edge and the bevel. The glass is 780 x 521 px in our 810 x 548 body, so joint, bevel and wall share 15 px a side. Ours has 6 px (`WALL`) and a joint of 0.05 (`GLASS_GAP`): no room for a wall, and one bright line. Make the glass smaller, not the body larger. [photo; RESEARCH.md, "What this dash recreates"]
 - **One light shades the bevel eight to one.** It reads 0.26 at the top and left, 0.05 at the right and 0.03 at the foot, and no outline shines anywhere. Ours is an evenly lit tube with a p95 of 0.50. Key it from the top left and let the foot go dark. [photo; sign-off audit]
 - **The lights are slots, not pills.** A dark one is a flat grey window of 5.2 x 1.35 mm with square ends: 21 x 5.5 px, four times as long as high. Ours are 28 x 10 with round ends. If the glance needs 28 px, make them 7 high, with no rim and no highlight. [photo; change H in RESEARCH.md read 22 x 9]
-- **A lit slot is one even value.** Green holds 0.71 and yellow 0.90 from end to end. The halo is down to a quarter 1.4 mm out (6 px) and gone at 2.5 mm (10 px), and it never reaches the metal: the brow over the lit lights is as grey as over the dark ones. A hot middle that fades to the ends is a bulb. Draw a flat core and a short halo. [photo]
+- **A lit slot is one even value.** Green holds 0.71 and yellow 0.90 from end to end. The halo is down to a quarter 1.4 mm out (6 px) and gone at 2.5 mm (10 px), and it never reaches the metal: the brow over the lit lights is as grey as over the dark ones. A hot middle that fades to the ends is a bulb. Draw a flat core, and a halo of at most 6 px as ruled (item 1 of [TASK.md](TASK.md)). [photo]
 - **The gauge is a trough on the middle of the screen, not a hole.** Its lips read 0.035 and its groove 0.011. It runs on under the horizon to 0 and 6, inside a hairline circle that closes all the way round, 69 mm across. Ours is 15% smaller, sits 25 px too high and is cut flat. Centre it and run it through. [photo; `GEOM` in `mod.rs`]
 - **There is one horizon, and it is light.** One line over all 152 mm of the screen: 0.43 behind the gear, 0.1 at the gauge's edge, under 0.01 at the ends, with a glow standing on it and a black hairline under it. Ours is two blue slabs with 84 px of nothing on each side of the disc. Draw one line with one falloff. [photo]
 - **The beam dies on its way to the driver.** Its edges measure 0.06 at the apex, 0.02 to 0.04 beside the gear and 0.01 at the foot. Ours only fall from 0.18 to 0.09, nine times too bright at the foot: that is the flat trapezoid the audit saw. Keep the photo's falloff, and the black line that cuts the beam from the trough. [photo; render of 2026-12-01]
@@ -50,10 +50,10 @@ You send it back when:
 - **The game sends no oil or water temperature,** so Bosch's TEMP panel shows the tyres.
 - **Side lights:** left, the brake in fifths; right, wheel spin under throttle.
 - **The case is anodised aluminium, not carbon,** against the older 3B line in the root file.
-- **Levels:** a part that copies the photo may use the recreation terms once the board's R0 names `ddu10_press.jpg`: print at one level up to 0.75, metal base 0.30, highlight 0.75 through a knee, with Face light, orbit and idle dim. Make a thin figure larger or heavier before brighter. Until that yes, 0.20 and 0.35 hold (Lead · Design, 2026-12-22, rule A).
+- **Levels:** a part that copies the photo may use the recreation terms once the board's R0 names `ddu10_press.jpg`: print at one level up to 0.75, metal base 0.30, highlight 0.75 through a knee, with Face light, orbit and idle dim. Make a thin figure larger or heavier before brighter. Until that yes, 0.20 and 0.35 hold (Lead · Design, 2026-12-22, rule A). The bevel has its yes: the photo's own levels (item 3 of [TASK.md](TASK.md)).
 - **The glass mirrors nothing.** The screen stays OLED black (orch-motorsport, 2026-12-16, change G).
 - **The housing in the car:** a bonded display on a bolted forged-carbon plate is the reference (Lead · Design, 2026-12-16). The plate and the outer case are orch-scrim's; the DDU's own case is this dash's.
-- **Faces:** Saira Condensed 700 for the gear, Saira Semi Condensed 600 for figures, Titillium Web for labels.
+- **Faces:** Saira Condensed 700 for the gear, regular Saira for rpm, speed and lap times (item 1 of [TASK.md](TASK.md)), Saira Semi Condensed 600 for the other figures, Titillium Web for labels.
 
 ## TJX's words on this dash
 
@@ -99,7 +99,7 @@ The arched case with a visible side wall; ten lights in groups of 2, 6 and 2; fi
 | Goldens | `tests/golden/images/BoschDdu_0*.png` and `BoschDdu_race_0*.png` |
 | Sign-off findings, 40 confirmed | `D:\FH6\dashes\bosch_ddu\review\board\`, also [issue 101](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/101) |
 | Start card of the rework | `D:\FH6\orchestrators\orch-motorsport\START-BoschDdu.md` |
-| Lead · Design's rulings of 2026-12-22 | `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`: rules A, B and D, row 3 |
+| Lead · Design's rulings of 2026-12-22 | `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`: rules A, B and D, row 3; `D:\FH6\orchestrators\reviewers\requests\20261222-1040_open-rulings-2.md`: no. 87 to 89 |
 | "Housing in the wheel delete", approved draft | `D:\FH6\orchestrators\scrim\bosch_ddu_housing_section.md` |
 | Compact box | `D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md` |
 | Recipe, runtime files | `tools/asset-forge/src/recipes/bosch_ddu.rs`, `assets/clusters/bosch_ddu/` |

@@ -7,6 +7,7 @@
 //! cargo run --release -p asset-forge -- sheet      # rewrite assets/contact-sheet.html and ASSETS.md
 //! cargo run --release -p asset-forge -- hero-smoke # one small GPU render: Blender path health check
 //! cargo run --release -p asset-forge -- hero-scrim <out_dir> [--texture <png>] # the forged-carbon scrim plate and its edge kit
+//! cargo run --release -p asset-forge -- hero-scene <scene.json> <out_dir> --set rigs.key.power=0.8 ... # try a look, no build
 //! cargo run --release -p asset-forge -- texture <name> <out_dir> [size] # one cookbook texture or environment, no ledger change
 //! cargo run --release -p asset-forge -- tile-vet <png>...  # does a tile wrap, with no copied border and no stamp?
 //! cargo run --release -p asset-forge -- gate <png or folder>... [--level normal|recreation|live] # would these plates come back?
@@ -47,6 +48,7 @@ mod selftest;
 mod sets;
 mod sheet;
 mod svg;
+mod turn;
 
 use error::{ForgeError, Result};
 use std::path::Path;
@@ -140,7 +142,9 @@ const SETS: &[&str] = &[
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args) {
+    let done = run(&args);
+    blender::close();
+    match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("asset-forge: {e}");
@@ -200,15 +204,29 @@ fn globals_from(
 fn run(args: &[String]) -> Result<()> {
     let mut paths = paths::Paths::discover();
     let args = globals(&mut paths, args)?;
+    // A folder outside a checkout (`gate` runs on any) gets no scratch folder of its own.
+    let in_checkout = paths.root.join("Cargo.toml").is_file();
+    let _in_use = in_checkout.then(|| turn::use_folder(&paths.scratch));
     let result = dispatch(&paths, &args);
     // Closes the forward to the pod, if this run opened one. The pod's idle clock starts here.
     cloud::close();
     result
 }
 
+/// True for the copy in `Dash_Tools\bin`, which any chat may run for `hero-scene` and `gate`.
+fn is_shared_copy(paths: &paths::Paths) -> bool {
+    let here = std::env::current_exe().ok().and_then(|p| p.canonicalize().ok());
+    let shared = paths.tools.join("bin").canonicalize().ok();
+    shared.is_some() && here.as_deref().and_then(std::path::Path::parent) == shared.as_deref()
+}
+
 fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
     let paths = paths.clone();
     match args.first().map(String::as_str) {
+        // It has the recipes of `main`, so a dash that built with it would get those, not its own.
+        Some(command @ ("build" | "prebuild" | "sheet")) if is_shared_copy(&paths) => Err(ForgeError::Usage(format!(
+            "{command} needs the asset-forge of your own branch (cargo build --release -p asset-forge): this shared copy has the recipes of main"
+        ))),
         Some("doctor") if paths.lane == lane::Lane::Cloud => cloud::cli(&paths, &["doctor".to_owned()]),
         Some("doctor") => doctor(&paths),
         Some("cloud") => cloud::cli(&paths, &args[1..]),
@@ -259,6 +277,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             hero::smoke::proof(&paths, name, std::path::Path::new(out))
         }
         Some("gate") => hero::gate::cli(&args[1..]),
+        Some("hero-scene") => hero::look::cli(&paths, &args[1..]),
         Some("hero-scrim") => {
             let Some(out) = args.get(1) else {
                 return Err(ForgeError::Usage(
@@ -346,7 +365,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] | tile-vet <png>... | gate <png or folder>... [--level normal|recreation|live] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] | tile-vet <png>... | gate <png or folder>... [--level normal|recreation|live] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--try <name> ...]... | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }

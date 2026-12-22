@@ -72,34 +72,39 @@ fn run_off(foot: f32, corner: f32) -> f32 {
 }
 
 /// The factory dials of five cars, measured on game frames (±6 px, before any margin), from the
-/// highest and narrowest binnacle to the lowest and widest: what [`UNFITTED_BODY`] is sized to.
-pub const MEASURED_CARS: [(&str, &[GaugeShape]); 5] = [
+/// highest and narrowest binnacle to the lowest and widest: what [`UNFITTED_BODY`] is sized to. The
+/// first dial of each car is its rev counter, the one the calibration finds. Last, how far the dark recess round them reaches over the tallest round one, up to the cowl, as the
+/// calibration measures it on the same frame ([`crate::gauge_learn::recess_over`]).
+pub const MEASURED_CARS: [(&str, &[GaugeShape], f32); 5] = [
     (
         "Nissan GT-R R35",
         &[
-            rect(1707.0, 1403.0, 1840.0, 1579.0, 66.0),
             circle(1928.0, 1489.0, 92.0),
+            rect(1707.0, 1403.0, 1840.0, 1579.0, 66.0),
             rect(2017.0, 1407.0, 2150.0, 1578.0, 30.0),
         ],
+        0.0,
     ),
     (
         "Porsche 911 GT3 RS (992)",
         &[
+            rect(1789.0, 1456.0, 2052.0, 1677.0, 105.0),
             circle(1470.0, 1624.0, 84.0),
             rect(1553.0, 1476.0, 1775.0, 1708.0, 100.0),
-            rect(1789.0, 1456.0, 2052.0, 1677.0, 105.0),
             rect(2064.0, 1482.0, 2297.0, 1703.0, 100.0),
             circle(2368.0, 1622.0, 84.0),
         ],
+        0.0,
     ),
     (
         "Subaru Legacy",
         &[
-            circle(1512.0, 1768.0, 92.0),
             circle(1730.0, 1728.0, 176.0),
+            circle(1512.0, 1768.0, 92.0),
             circle(2064.0, 1724.0, 186.0),
             circle(2314.0, 1753.0, 100.0),
         ],
+        0.0,
     ),
     (
         "Alpine A110",
@@ -108,15 +113,17 @@ pub const MEASURED_CARS: [(&str, &[GaugeShape]); 5] = [
             circle(2092.0, 1880.0, 176.0),
             rect(1828.0, 1700.0, 1982.0, 2015.0, 24.0),
         ],
+        170.0,
     ),
     (
         "Nissan Skyline 2000 Turbo RS",
         &[
-            circle(1630.0, 1900.0, 255.0),
             circle(2206.0, 1902.0, 248.0),
+            circle(1630.0, 1900.0, 255.0),
             rect(1110.0, 1735.0, 1390.0, 2080.0, 16.0),
             rect(2465.0, 1675.0, 2745.0, 2080.0, 16.0),
         ],
+        0.0,
     ),
 ];
 
@@ -127,6 +134,9 @@ pub const FILL_HALF: f32 = 1.65;
 pub const FILL_HALF_911: f32 = 2.45;
 /// How far below that dial the plate reaches, in the same heights: a neighbour may sit lower.
 pub const FILL_DOWN: f32 = 0.10;
+/// How much wider the plate gets on each side where it reaches up over a recess, in the same heights:
+/// the trim round an Alpine A110's recess ends 3 px past the plate its dials alone give.
+pub const RECESS_SIDE: f32 = 0.06;
 /// Width over height of a dial that counts as round.
 pub const ROUND_ASPECT: (f32, f32) = (0.8, 1.25);
 
@@ -468,30 +478,45 @@ impl Stencil {
     /// proportions of the measured binnacles ([`MEASURED_CARS`]): centred on the screen and `half`
     /// times the tallest round dial to each side ([`fill_half`]). `None` without a round dial, which
     /// says nothing about the rest: such a car keeps the plate of one that is not fitted.
+    ///
+    /// `recess` is how far the dark recess round the dials reaches over the tallest one, up to the
+    /// cowl (4K px, [`crate::gauge_learn::recess_over`]; 0 for a binnacle that ends at its dials):
+    /// the lip goes up to the cowl, and the plate takes in the trim round the recess too.
     #[must_use]
-    pub fn binnacle_fill(&self, half: f32) -> Option<Self> {
-        let round = |b: (f32, f32, f32, f32)| {
-            let aspect = (b.2 - b.0) / (b.3 - b.1).max(1e-3);
-            (ROUND_ASPECT.0..=ROUND_ASPECT.1).contains(&aspect)
-        };
-        let tallest = self
-            .shapes()
-            .iter()
-            .map(GaugeShape::bounds)
-            .filter(|b| round(*b))
-            .max_by(|a, b| (a.3 - a.1).total_cmp(&(b.3 - b.1)))?;
+    pub fn binnacle_fill(&self, half: f32, recess: f32) -> Option<Self> {
+        let tallest = self.tallest_dial()?;
         let (x0, y0, x1, y1) = self.bounds()?;
         let (cx, _) = crate::fit::SCREEN_CENTRE;
         let h = tallest.3 - tallest.1;
-        let half = (half.max(FILL_HALF) * h).max(cx - x0).max(x1 - cx);
+        let mut half = half.max(FILL_HALF) * h;
+        let mut top = y0;
+        if recess > 0.0 {
+            half += RECESS_SIDE * h;
+            top = top.min(tallest.1 - recess.min(h) + LIP_RISE);
+        }
+        let half = half.max(cx - x0).max(x1 - cx);
         let bottom = y1.max(tallest.3 + FILL_DOWN * h);
         // The lip as on the reference plate.
-        let body = (cx - half, y0, cx + half, bottom);
+        let body = (cx - half, top, cx + half, bottom);
         let mut fill = Self::from_shapes(&arched(body, LIP_HALF_WIDTH, LIP_RISE));
         for dial in self.shapes() {
             fill.push(*dial);
         }
         Some(fill)
+    }
+
+    /// The bounds of the tallest round dial, `None` when there is none ([`ROUND_ASPECT`]).
+    #[must_use]
+    pub fn tallest_dial(&self) -> Option<(f32, f32, f32, f32)> {
+        let round = |b: &(f32, f32, f32, f32)| {
+            let aspect = (b.2 - b.0) / (b.3 - b.1).max(1e-3);
+            (ROUND_ASPECT.0..=ROUND_ASPECT.1).contains(&aspect)
+        };
+        self.shapes()
+            .iter()
+            .map(GaugeShape::bounds)
+            .filter(round)
+            .max_by(|a, b| (a.3 - a.1).total_cmp(&(b.3 - b.1)))
     }
 
     /// What a car with no fit gets: one plate over every place a binnacle can be
@@ -731,7 +756,7 @@ mod tests {
     fn a_plate_grows_round_a_dash_and_keeps_its_lip() {
         let dial = circle(1928.0, 1489.0, 92.0);
         let plate = Stencil::from_shapes(&[dial])
-            .binnacle_fill(FILL_HALF)
+            .binnacle_fill(FILL_HALF, 0.0)
             .unwrap()
             .grown(DEFAULT_MARGIN);
         let body = plate.body().unwrap();
@@ -846,7 +871,7 @@ mod tests {
     fn least_cover(plate: &Stencil) -> f32 {
         MEASURED_CARS
             .iter()
-            .flat_map(|(_, dials)| dials.iter())
+            .flat_map(|(_, dials, _)| dials.iter())
             .map(|dial| least_inside(plate, dial))
             .fold(f32::INFINITY, f32::min)
     }
@@ -905,21 +930,23 @@ mod tests {
 
     #[test]
     fn a_learned_rev_counter_gives_a_plate_over_every_dial() {
-        for (car, dials) in MEASURED_CARS {
+        for (car, dials, recess) in MEASURED_CARS {
             // The calibration may find any of the large round dials, or several.
             let height = |d: &GaugeShape| d.bounds().3 - d.bounds().1;
             let tallest = dials.iter().map(height).fold(0.0, f32::max);
             let round: Vec<GaugeShape> = dials
                 .iter()
                 .filter(|d| height(d) >= 0.9 * tallest)
-                .filter(|d| Stencil::from_shapes(&[**d]).binnacle_fill(fill_half(car)).is_some())
+                .filter(|d| Stencil::from_shapes(&[**d]).tallest_dial().is_some())
                 .copied()
                 .collect();
             assert!(!round.is_empty(), "{car} has a round dial");
             let mut learned: Vec<Vec<GaugeShape>> = round.iter().map(|d| vec![*d]).collect();
             learned.push(round);
             for found in learned {
-                let fill = Stencil::from_shapes(&found).binnacle_fill(fill_half(car)).unwrap();
+                let fill = Stencil::from_shapes(&found)
+                    .binnacle_fill(fill_half(car), recess)
+                    .unwrap();
                 assert!(fill.shapes().iter().all(GaugeShape::is_valid), "{car}: {fill:?}");
                 let plate = fill.grown(DEFAULT_MARGIN);
                 for dial in dials {
@@ -931,16 +958,66 @@ mod tests {
     }
 
     #[test]
+    fn a_recess_higher_than_its_dials_is_covered_up_to_the_cowl() {
+        // The outer edge of the blue trim round the Alpine A110's recess, read off a game frame.
+        const TRIM: [(f32, f32); 14] = [
+            (1313.0, 1850.0),
+            (1322.0, 1760.0),
+            (1374.0, 1640.0),
+            (1455.0, 1578.0),
+            (1555.0, 1547.0),
+            (1660.0, 1546.0),
+            (1745.0, 1578.0),
+            (1920.0, 1610.0),
+            (2060.0, 1590.0),
+            (2140.0, 1550.0),
+            (2280.0, 1564.0),
+            (2364.0, 1592.0),
+            (2484.0, 1750.0),
+            (2496.0, 1864.0),
+        ];
+        let (car, dials, recess) = MEASURED_CARS[3];
+        assert!(car.contains("Alpine"), "{car}");
+        let hides = |plate: &Stencil| {
+            let plate = plate.grown(DEFAULT_MARGIN);
+            TRIM.iter().filter(|(x, y)| plate.distance(*x, *y) < 0.0).count()
+        };
+        for dial in &dials[..2] {
+            let found = Stencil::from_shapes(&[*dial]);
+            let low = found.binnacle_fill(FILL_HALF, 0.0).unwrap();
+            let high = found.binnacle_fill(FILL_HALF, recess).unwrap();
+            assert!(
+                hides(&low) < TRIM.len(),
+                "a plate cut to the dials leaves trim in sight"
+            );
+            assert_eq!(hides(&high), TRIM.len(), "{high:?}");
+            // Its lip ends at the cowl, its foot where it was.
+            let ((_, top, _, foot), was) = (high.bounds().unwrap(), low.bounds().unwrap());
+            assert!((top - (dial.bounds().1 - recess)).abs() < 0.5, "{high:?}");
+            assert_eq!(foot, was.3);
+        }
+        // No recess, a broken one, and one no binnacle has.
+        let one = Stencil::from_shapes(&dials[..1]);
+        for none in [-40.0, f32::NAN, f32::NEG_INFINITY] {
+            assert_eq!(one.binnacle_fill(FILL_HALF, none), one.binnacle_fill(FILL_HALF, 0.0));
+        }
+        let most = one.binnacle_fill(FILL_HALF, f32::INFINITY).unwrap();
+        let (_, y0, _, y1) = dials[0].bounds();
+        assert!(most.shapes().iter().all(GaugeShape::is_valid));
+        assert!((most.bounds().unwrap().1 - (y0 - (y1 - y0))).abs() < 0.5, "{most:?}");
+    }
+
+    #[test]
     fn a_fill_needs_a_round_dial_and_keeps_the_boards_lip() {
-        assert_eq!(Stencil::EMPTY.binnacle_fill(FILL_HALF), None);
+        assert_eq!(Stencil::EMPTY.binnacle_fill(FILL_HALF, 0.0), None);
         // A bar of light says nothing about the instruments round it.
         let bar = Stencil::from_shapes(&[rect(1700.0, 1480.0, 2140.0, 1530.0, 6.0)]);
-        assert_eq!(bar.binnacle_fill(FILL_HALF), None);
+        assert_eq!(bar.binnacle_fill(FILL_HALF, 0.0), None);
         // The lip keeps the reference plate's shape: 30 px over the body, its ends on its corners.
         let one = Stencil::from_shapes(&[circle(1928.0, 1489.0, 92.0)]);
-        let fill = one.binnacle_fill(FILL_HALF).unwrap();
+        let fill = one.binnacle_fill(FILL_HALF, 0.0).unwrap();
         assert_eq!(
-            one.binnacle_fill(f32::NAN),
+            one.binnacle_fill(f32::NAN, 0.0),
             Some(fill),
             "a broken width gets the usual one"
         );
@@ -953,14 +1030,14 @@ mod tests {
         assert!(ends > *y0, "{lip:?}");
         // A dial far to one side still sits under the plate.
         let side = Stencil::from_shapes(&[circle(1300.0, 1600.0, 90.0)]);
-        let fill = side.binnacle_fill(FILL_HALF).unwrap();
+        let fill = side.binnacle_fill(FILL_HALF, 0.0).unwrap();
         assert!(fill.bounds().unwrap().0 <= 1210.0);
         // A 911's five dials need a wider one.
         assert_eq!(fill_half("2023 Porsche 911 GT3 RS"), FILL_HALF_911);
         assert_eq!(fill_half("2021 Porsche Taycan Turbo S"), FILL_HALF);
         assert_eq!(fill_half(""), FILL_HALF);
         let width = |half: f32| {
-            let (x0, _, x1, _) = one.binnacle_fill(half).unwrap().body().unwrap();
+            let (x0, _, x1, _) = one.binnacle_fill(half, 0.0).unwrap().body().unwrap();
             x1 - x0
         };
         assert!(width(FILL_HALF_911) > 1.45 * width(FILL_HALF));
