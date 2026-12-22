@@ -24,11 +24,13 @@
 //! limiter states (`h1_shift_held`, `h2_limiter_held`) and the 96-frame held sequence
 //! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
 //!
-//! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequence
+//! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequences
 //! (`fh6_clusters::review::revs_sequence_frame`: a car with a learned limiter, shift point and
 //! top gear) to `<out>/<Name>/revs_motion/`: every frame for a packet whose `EngineMaxRpm` is the
-//! car's real limiter, the middle of each hold for one that says 8% more, and `key.csv` with
-//! each frame's rev signals.
+//! car's real limiter, the middle of each hold for one that says 8% more, every frame of an
+//! engine that bounces off its limiter by 3, 5 and 8% and then falls in the same gear
+//! (`revs_bounce_frame`), and `key.csv` with each frame's rev signals; the hood view's folders
+//! start with `hood_`.
 //!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
 //! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to

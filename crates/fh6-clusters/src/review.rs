@@ -579,6 +579,86 @@ pub fn revs_sequence_frame(i: u32, engine_max_rpm: f32) -> FH6TelemetryData {
         160..=161 => (ramp(8820.0, 8960.0, 159, 162), REVS_TOP_GEAR, 151.0, 1.0, 0.3),
         _ => (bounce, REVS_TOP_GEAR, 151.5, 1.0, 0.05),
     };
+    revs_packet(i, engine_max_rpm, (rpm, gear, mph, throttle, g_long))
+}
+
+/// Frames of the bounce sequence ([`revs_bounce_frame`]) at [`SEQUENCE_DT`]: 3 s.
+pub const REVS_BOUNCE_FRAMES: u32 = 180;
+/// How often the engine of the bounce sequence drops off its limiter (Hz).
+pub const REVS_BOUNCE_HZ: f32 = 8.0;
+/// The holds of the bounce sequence.
+pub const REVS_BOUNCE_PHASES: [RevsPhase; 5] = [
+    RevsPhase {
+        name: "bounce_3",
+        start: 12,
+        end: 42,
+    },
+    RevsPhase {
+        name: "bounce_5",
+        start: 42,
+        end: 72,
+    },
+    RevsPhase {
+        name: "bounce_8",
+        start: 72,
+        end: 102,
+    },
+    RevsPhase {
+        name: "falling",
+        start: 102,
+        end: 138,
+    },
+    RevsPhase {
+        name: "top_gear_bounce_5",
+        start: 150,
+        end: 180,
+    },
+];
+
+/// Frame `i` of the bounce sequence, for the same car as [`revs_sequence_frame`]: what a held
+/// limiter does not show. In 4th the engine bounces off its limiter eight times a second, by 3%
+/// (under the limiter latch, over the shift point), 5% (just over the shift point) and 8% (under
+/// the shift point's release); then the revs fall in the same gear, with no upshift; then the top
+/// gear bounces by 5%. Nothing but the limiter's one strobing light may flash with the bounce
+/// (rev-limiter spec, the note under RL13).
+#[must_use]
+pub fn revs_bounce_frame(i: u32) -> FH6TelemetryData {
+    let i = i.min(REVS_BOUNCE_FRAMES - 1);
+    let ramp = |from: f32, to: f32, start: u32, end: u32| {
+        let t = ((i as f32 - start as f32) / (end as f32 - start as f32)).clamp(0.0, 1.0);
+        from + (to - from) * t * t * (3.0 - 2.0 * t)
+    };
+    let bounce = |drop: f32| {
+        let cut = (i as f32 * SEQUENCE_DT * REVS_BOUNCE_HZ).fract() >= 0.5;
+        REVS_CUT_RPM * if cut { 1.0 - drop } else { 0.998 }
+    };
+    let drive = match i {
+        0..=11 => (ramp(7000.0, 8960.0, 0, 11), 4, ramp(118.0, 130.0, 0, 11), 1.0, 0.5),
+        12..=41 => (bounce(0.03), 4, 130.0, 1.0, 0.05),
+        42..=71 => (bounce(0.05), 4, 130.0, 1.0, 0.05),
+        72..=101 => (bounce(0.08), 4, 130.0, 1.0, 0.05),
+        102..=137 => (
+            ramp(8960.0, 6300.0, 101, 137),
+            4,
+            ramp(130.0, 124.0, 101, 137),
+            0.0,
+            -0.2,
+        ),
+        138..=149 => (
+            ramp(6300.0, 8960.0, 138, 149),
+            REVS_TOP_GEAR,
+            ramp(140.0, 151.0, 138, 149),
+            1.0,
+            0.4,
+        ),
+        _ => (bounce(0.05), REVS_TOP_GEAR, 151.5, 1.0, 0.05),
+    };
+    revs_packet(i, REVS_CUT_RPM, drive)
+}
+
+/// The packet of frame `i` of a revs sequence, at `(rpm, gear, mph, throttle, longitudinal G)`.
+fn revs_packet(i: u32, engine_max_rpm: f32, drive: (f32, u8, f32, f32, f32)) -> FH6TelemetryData {
+    let (rpm, gear, mph, throttle, g_long) = drive;
     let speed = mph * MPH_TO_MS;
     FH6TelemetryData {
         is_race_on: 1,
@@ -831,6 +911,48 @@ mod tests {
             .iter()
             .all(|p| p.end - p.start >= 21 && p.end <= REVS_SEQUENCE_FRAMES));
         assert!(REVS_PHASES.windows(2).all(|w| w[0].end <= w[1].start));
+    }
+
+    #[test]
+    fn the_bounce_sequence_leaves_the_limiter_and_holds_its_look() {
+        let (cfg, tokens, revs) = (AppConfig::default(), Tokens::default(), revs_car());
+        let mut smoother = SignalSmoother::new();
+        let frames: Vec<_> = (0..REVS_BOUNCE_FRAMES)
+            .map(|i| smoother.update_with_revs(&revs_bounce_frame(i), &cfg, &tokens, &revs, SEQUENCE_DT))
+            .collect();
+        let release = tokens.rev_stages.hysteresis_rpm;
+        for phase in &REVS_BOUNCE_PHASES {
+            let held = &frames[phase.start as usize..phase.end as usize];
+            let lowest = held.iter().map(|s| s.rpm).fold(f32::MAX, f32::min);
+            if phase.name == "falling" {
+                // The same gear from the limiter down past every stage: the look ends inside it.
+                assert!(held.iter().all(|s| !s.on_limiter || s.rpm > 8700.0));
+                assert!(held[0].limiter_held && !held[held.len() - 1].limiter_held);
+                assert_eq!(held[0].gear, held[held.len() - 1].gear);
+                assert!(lowest < 6500.0);
+                continue;
+            }
+            let switches = held.windows(2).filter(|w| w[0].on_limiter != w[1].on_limiter).count();
+            assert!(
+                switches >= 6,
+                "{}: the limiter state switches {switches} times",
+                phase.name
+            );
+            assert!(held.iter().all(|s| s.limiter_held), "{}: the look drops", phase.name);
+            // 3% and 5% stay over the shift point, 8% falls under its release.
+            let shift = held[0].shift_rpm;
+            assert_eq!(lowest < shift - release, phase.name == "bounce_8", "{}", phase.name);
+            assert_eq!(
+                held[0].no_shift_cue,
+                phase.name == "top_gear_bounce_5",
+                "{}",
+                phase.name
+            );
+        }
+        assert!(REVS_BOUNCE_PHASES
+            .iter()
+            .all(|p| p.end - p.start >= 21 && p.end <= REVS_BOUNCE_FRAMES));
+        assert!(REVS_BOUNCE_PHASES.windows(2).all(|w| w[0].end <= w[1].start));
     }
 
     #[test]
