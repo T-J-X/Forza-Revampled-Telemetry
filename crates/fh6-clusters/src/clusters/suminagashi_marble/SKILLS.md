@@ -1,87 +1,88 @@
-# SuminagashiMarble: skills, tools and reuse
+# SuminagashiMarble: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU, cloud and build lock rules (section 5); the phase table is [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations before any render: the Abstract line ("no texture draws it"), the maths row, the family's idle-is-still rule |
-| 1. R&D | web search, the built-in browser | Check [RESEARCH.md](RESEARCH.md) point by point: fetch R1 to R11 to the PC, confirm B3 (wobbling circles) on the photos, time a real suminagashi demonstration for drop spread and brush cadence (§3, unconfirmed), add the DGM15 pre-flight charts (per-car rev ranges, edge aliasing at 192 points, the comb cap, the CPU budget) and the DGM11 sibling check |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory the three kit surfaces, the Hakosuka jewel lamps, `fh6_kit` shapes and springs, `common/` parts; write it into RESEARCH.md |
-| 2. Penpot | Penpot MCP through a local copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Board with the rings at gears 1, 4 and 8, combed and uncombed (brief); the tray, stones, lamps and the limiter state; check AHP11 envelope and the 2.1 px clearance between ring 9 and the side stones (RESEARCH.md §4.2) |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Only what the kit lacks: the black river-stone surface (LIBRARY GAP), and a lacquer or water texture only if the computed ones fail at 1:1. Prompts name the raw material only |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The tray rim in black lacquer and the three stones as river pebbles at 4K with the G-swing light keys (brief) |
-| 5. First build and direction check | `fh6-visual-review` (DC lines, `cold-reviewer`), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Review against R1 (the benchmark sheet) and the sibling sheet of finished Abstract dashes |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The drop and tine maps with their inverses, ring edges of 192 points in fixed arrays, no allocation per frame |
-| 7. Verify | `rust-testing`, `gpu-lock` | Maths tests of RESEARCH.md §4.5; goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); parked GPU cost; extreme rev ranges |
-| 8. Product page | `preview-export` | `mockups/SuminagashiMarble/index.html` |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures (light on black, live comb, comb cap, stroke order), cloud spend |
-| 10. Closing review | all four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, the six-lead panel and `review-panel-checker` | Panel hat 3C for the design director |
+| Ink on the CPU | `fh6-visual-review` for the blind read | Both maps at gears 1, 4, 8 and 10, one 4K PNG each; nothing to queue for |
+| Board round 2 | `kit-and-prebuild-reuse-gate`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | Place the ink as one PNG with `import_image`; gear, speed and force are live Penpot text. A large SVG hangs the writers |
+| Board check | `fh6-visual-review`, `driver-glance-and-motion-audit` | A blurred thumbnail beside the newest CymaticResonanceField, FaradayMandala, VisionPetals and KaleidoscopeMirror pictures |
+| Lacquer, stone, water | `comfyui-hero-textures` | One bespoke river-stone surface; lacquer and water have computed masters. Three ComfyUI sheets of 2026-11-28 lie in `D:\FH6\dashes\suminagashi_marble\masters\google-drive\comfyui\`; Asset check has no row for them |
+| Tray and stone | `film-grade-hardware`, `blender-hero-assets` | The table below. One assembly, one lamp, one shadow |
+| Code | `rust-best-practices`, `instrument-motion` | The marbling maths in a file without the painter, tested alone |
+| Verify | `fh6-visual-review`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit` | Held shift, held limiter, 1.5 g on both axes, gear 10, idle |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::shape` and `Painter` polylines (route (a) of the maths rules: closed-form on the CPU, `Shape::Polyline` in chunks of at most 8 segments) for the ring edges; the brief's perf line counts about 240 line chunks.
-- `fh6_kit::anim` springs: `snap` for ring areas (RESEARCH.md §3), the default spring for the optional bamboo twist (§7 G2).
-- `common::shift` (ShiftLights, RevLimiterStrobe) for the ten lamps, filling outside-in with the house strobe.
-- `common::hero_gear` for the gear on its stone; `common::speed` (TabularSpeed) for the speed stone; `common::label` for MicroLabel and LogoZone.
-- `common::type_sets` for the Abstract type set; Exo 2 and Barlow Semi Condensed are in `assets/fonts/` (RESEARCH.md §8).
-- `housing.rs` for the OSD housing toggle; `review.rs` for the review states and the 60-frame sequence.
-- `fh6_kit::palette` for the colour-law ramp baked from `primary`, `secondary`, `accent`.
-- Kit lacks (RESEARCH.md §8, LIBRARY GAP lines): a black river-stone surface swatch; a 28 px lamp lens in this dash's idiom if the board rejects the Hakosuka jewels; a kirikane gold-leaf flake sprite set (optional).
+Recipe `tools/asset-forge/src/recipes/suminagashi_marble.rs`: registered, still empty. One lit scene for tray, stone and water, seen straight from above, three light keys, a master of at least 2x reduced with `box_down`. One lamp with a shape you can name, found again in the lip, the stone and the water. Parts from the outside in; sizes and roughness are start values.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture and builder | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Tray lip | black urushi, the glossy last coat ([rō-iro](https://projects.mcah.columbia.edu/jaanus/node/360)) over a duller one: base roughness 0.40, clear coat 0.05 | the wide glow and the sharp glint of one lamp together; a rounded crown, then an inner ledge in shade | `piano_black()` with `.rough(0.40)`, `.set("coat_rough", 0.05)`, `.named("urushi")`, on one `Part::mesh` swept round the tray; `urushi_lacquer` (seed 420001) for the brush drag | not built | a deep lip with a wet edge, not a brown outline |
+| Tray corners | the same, R about 90 | the glint runs round the corner without a break | the same mesh | not built | clear of the scrim at the lower corners |
+| Inner wall | the same; it leans outward, as on photo 01 | lit under the ledge, black at the water, about 18 px wide from above | the same mesh, its own slot in `mats` | missing | four tones from lip to water |
+| Water | black and clear; straight on it reflects 2% of the lamp, the lacquer's coat 4% (indices 1.333 and 1.5) | one soft reflection that slides with lateral g; black at the far edge | `Mat::new("dielectric", "still_water")`, black, roughness 0.02, `.set("spec", 0.25)`; the `still_water_sheen` height (420002) as ripples in the mesh | not built | a surface over the ink, never an even grey card: below 0.05 outside the reflection, and the reflection within its cap (TASK.md, item 3) |
+| Gear stone | river pebble, near-black, honed; the crown dry at 0.35, the shoulder wet and darker at 0.08 | a broad dull light on its shoulder; a low dome, never a disc | `Part::mesh` from the same outline as the first ring; river-stone master, still to be made | missing | a stone at 1:1 and at 960x540, and the gear at 7:1 on it |
+| Water's edge on the stone | the meniscus. Water climbs over about 2.7 mm, √(γ / ρg): 11 px, if the stone is a 50 mm pebble of 200 px | a curved band, bright on the lamp's side only; its lit pass is separate, for shift and limiter | a fillet in the water's mesh; the lit pass is `emission.png` of a second scene, drawn with `BlendMode::Add` | missing | the flashing piece stays in 42 px |
+| Shade of lip and stone | none | it falls on the older rings and the clear water too, never on the growing drop or a figure (TASK.md, item 3) | `ao.png` over the ink with `BlendMode::Multiply`; a cast shadow needs a second render | gap | ink darkens as it runs under the lip |
 
-- Pre-build kit ([manifest.json](../../../../../assets/clusters/suminagashi_marble/prebuild/manifest.json), [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md)): `urushi_lacquer` (computed, the tray rim's lacquer), `still_water_sheen` (computed, greyscale height for the water's faint sheen normal), `washi_paper_fibre` (computed, fibre texture under the labels). Deferred: the gear stone (Ø200) and the side stones (260 × 130), modelled with the layout.
-- Shared: `jewel_lamp_28_off` and `jewel_lamp_28_on` from the `HakosukaS20` kit, if the board wants glass lamps.
-- Recipe: [suminagashi_marble.rs](../../../../../tools/asset-forge/src/recipes/suminagashi_marble.rs), registered and empty.
-- Commands (each through `gpu-lock run --lane cloud`):
-  - `cargo run --release -p asset-forge -- --lane cloud --masters suminagashi_marble build --set suminagashi_marble`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild suminagashi_marble`
-- ComfyUI (brief): the grain of the lacquer, the faint sheen of still water as a normal map, a washi fibre texture; the computed kit covers all three, so ComfyUI adds the stone surface and any texture the 1:1 vetting rejects. Blender (brief): the tray rim and three river-pebble stones at 4K with the G-swing light variants.
-- Masters go to `D:\FH6\dashes\suminagashi_marble\masters\`; the Drive folder `FH6 WheelDash v2 - 4K Masters\suminagashi_marble\` is the fallback.
+Draw order: black water, live ink, shade, the water's reflection with `BlendMode::Add` (black water holds nothing else, so cut it out of the beauty render), lip and stone, lit passes, figures. Shade and reflection may lie on the older rings and the clear water, but stay off the growing drop and the figures (TASK.md, item 3). The ink is never in the plate.
 
-## Penpot
+## Motion plan
 
-- Page `07 · SuminagashiMarble` in the master file; see [PENPOT.md](../../../../../docs/design/PENPOT.md) for the file ID, the eight local writers and the page rules.
-- Page and board IDs: not recorded (no board yet). Write them into [README.md](README.md) and `HANDOVER.md` when made.
-- Export the boards to `D:\FH6\dashes\suminagashi_marble\boards\`.
+All live constants here are a proposal until the code has them.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Growing drop | rpm from the gear's entry to `shift_rpm` | raw fraction, area linear in rpm; the span is at least 300 rpm; its light climbs with the area | kit, computed bands | to build |
+| Older rings | the drop's area and the gear | the exact drop map on the drop's own frame; no spring of their own | kit | to build |
+| Ring areas on a gear change | gear | the token `snap` spring, 0.102 s, damping 1: a real drop needs about 0.11 s to 2 cm (newer RESEARCH.md, check 8, computed). Not `fluidSlosh`: ink does not overshoot | kit | to build |
+| Bamboo stir on an upshift | gear change | the pre-research's option: a vortex of about 6 degrees over 0.4 s, back to rest. Advice: leave it out, water does not unwind | one more map per point | R0 decides |
+| Comb, or breath | `g_lat`, then `g_long`, already smoothed in `Signals` | z = cap·tanh(60·g / cap) px, cap 65 with the lip at 100 px, 54 at 130; s rounded over 30 px if R0 says yes; no second filter | kit | to build |
+| Newest ring's light | throttle | smoothed over 0.10 s, inside its brightness cap | kit | to build |
+| Reflection on lacquer, stone and water | `g_lat` | `VirtualLight` between the three keys; in the water it slides over the older ink | sprites | after the plates |
+| Shift edge and lip | `shift_rpm`, `no_shift_cue` | on and off on the exact frame | kit over the plate's lit pass | to build |
+| Dark gap in the lit edge | `limiter_held` (on `main` since 2026-12-22) | opens on the first limiter frame, closes 0.5 s after the last one or on an upshift; no timer of your own | kit | to build |
+| Flashing piece in the gap | `on_limiter` | 10 Hz, 3 frames on and 3 off at 60 Hz; a 2 Hz breath with reduced flash | kit | to build |
+| Force number | √(g_lat² + g_long²) | one decimal, `Hysteresis` 0.05 | text | to build |
 
-Every cargo command goes through the build lane, for example `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe" run --lane build --thread "Build SuminagashiMarble dash" --job "dash gates" -- cargo test -p fh6-clusters --test dash_gates`. A command that renders builds first under the build lane, then runs under `gpu.lock`.
+Steady revs and no force: nothing moves and `animating()` is false.
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster SuminagashiMarble` (cockpit: 4 states, crops, 60-frame sequence, `index.html`) | build lane for the build, then `gpu.lock` |
-| `cargo test -p fh6-clusters suminagashi_marble` (unit tests and the golden render) | build lane, then `gpu.lock` for the golden render |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images suminagashi_marble` in WSL with lavapipe ([goldens.md](../../../../../docs/goldens.md)) | build lane |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane only |
-| `cargo run --release -p visual-review -- glance mockups/SuminagashiMarble/02_mid_cruise_cockpit.png --anchor cockpit --zone gear:-100,-80,200,200 --zone speed:290,-45,260,130` (zones from the brief's stones; replace with the board's `Geom`) | build lane |
-| `cargo run --release -p visual-review -- flash mockups/SuminagashiMarble/sequence --frames 30-41` | build lane |
-| `cargo run --release -p visual-review -- static mockups/SuminagashiMarble/01_idle.png mockups/SuminagashiMarble/02_mid_cruise.png mockups/SuminagashiMarble/03_redline_strobe.png mockups/SuminagashiMarble/04_drift_braking.png mockups/SuminagashiMarble/sequence` | build lane |
-| `cargo run --release -p visual-review -- motion mockups/SuminagashiMarble/sequence` (idle must be still) | build lane |
-| `cargo run --release -p visual-review -- cvd mockups/SuminagashiMarble/03_redline_strobe.png` (ring identity by position, not hue) | build lane |
-| `cargo run --release -p visual-review -- stretch mockups/SuminagashiMarble/02_mid_cruise.png --view cockpit` | build lane |
-| Live bench: `cargo run --release -p mock-udp -- --scenario bmw_m4_cs --port 8000 --duration 120 --rate-hz 60` with `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster SuminagashiMarble --stats --bench-seconds 60 --bench-out mockups/SuminagashiMarble/live_bench.md`, and once more with `--scenario parked` | build lane for the build, then `gpu.lock`; tell TJX first |
+**The tray map** (a proposal for round 2, worked out 2026-12-22). The plain drop map is a source on an endless sheet. This is the same source in a tray closed on the left, above and below, and open to the right. For each px² of ink that comes in, a point p = x + iy moves by dp/dA:
 
-Worked forms of every `visual-review` command: [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md).
+```
+conj(dp/dA) = (coth a + 1) / (4H),   a = π (p − p0) / (2H)
+```
 
-## Who to ask, and the asset gate (2026-12-09)
+Here y counts from the tray's middle line, H = 170 is half its height, and p0 is the source, at x = −150. The left wall is 428 px from it and changes nothing at that distance. Step a few hundred points from the stone's outline with RK4, 300 px² a step, and store the line after each step. The edge at area A = (f + k)·π·r² is then a blend of two stored lines.
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+- With the lip at 100 px, 7 px off round, and r = 50 px: areas exact to 0.001%, ten rings from x = −282 to +194, the last one 23 px wide downstream, no line nearer than 28 px to the upper or lower wall.
+- Strokes that keep these walls: x + q·cos(πy / H), forward in the middle and back along the sides; then y + q·(1 − y² / H²), with the distance in x from the source divided by 1 − 2qy / H². Both keep area. At 45 px each the ink reaches +279, so the speed's centre moves from +300 to about +400. With r = 60 px it reaches past +400, through the speed.
+- Its price: behind, above and below the stone, lines come as near as 1.6 px, and 79% of the tenth ring's length is under 12 px from the ninth. They must be drawn there as one tone, and the 12 px rule then holds only downstream.
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Reuse
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`, and `Strobe::LIMITER` with a `StrobeClock` for the flashing piece.
+- `Shape::Polygon` fills a band between two edges with the even-odd rule, in pieces of at most 8 segments a side: the shader tests every edge for every pixel of the bounds, and one line of 128 segments over 1240 px cost about 0.36 ms of GPU (`common/ribbon.rs`). Add a point where an edge crosses a stroke's axis, unless its corner is rounded.
+- FaradayMandala's branch (PR 25) for a rim that carries the revs and the 42 px strobe after its lamp row was removed.
+- The prebuild kit in [assets/clusters/suminagashi_marble/prebuild/](../../../../../assets/clusters/suminagashi_marble/prebuild/README.md).
+
+## Commands
+
+Run each through its lane (shared rules). Build `preview-export` on its own: beside `--bin FH6_WheelDash` it is skipped (orch-abstract, 2026-12-22).
+
+```
+cargo test -p fh6-clusters suminagashi_marble
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters suminagashi_marble build --set suminagashi_marble
+cargo run --release -p preview-export -- --cluster SuminagashiMarble --out D:\FH6\dashes\suminagashi_marble\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\SuminagashiMarble\sequence --frames 30-41
+```
+
+## Gaps
+
+- The kit fills polygons with a hard edge. A band with a soft edge of 2 to 3 px needs nested bands, or a paint that reads one number per pixel, the ink area inside that pixel's line: it would draw either map, the soft edge and the merge under 12 px in one pass. Ask the coordinator before the code step, with its GPU cost.
+- The hero library's `dielectric` takes no texture, normal map or index. The lacquer's brush drag and the wet stone need a builder of your own in the recipe.
+- `Part::extrude` has one bevel and one material, and `Part::dome` is round: lip, ledge, wall and pebble are meshes of your own.

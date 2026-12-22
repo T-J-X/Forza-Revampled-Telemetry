@@ -13,7 +13,7 @@
 
 ## Next action
 
-Merge `origin/main` once; the branch is far behind it. Then copy `zn_board_r4.mjs` and `render.sh` from `D:\FH6\orchestrators\orch-retro\board-generators\` into the dash's own `boards\r5\` folder, name the first one `zn_board_r5.mjs`, and put in the pod and dial numbers of [SKILLS.md](SKILLS.md). Both run without a lane. Proof: the cruise picture beside `ref_01` and `ref_15` at the same size, every measured ratio within 3% of the photo.
+Merge `origin/main` if it has moved (last merged 2026-12-22, `19e7474b`). Then copy `zn_board_r4.mjs` and `render.sh` from `D:\FH6\orchestrators\orch-retro\board-generators\` into the dash's own `boards\r5\` folder, name the first one `zn_board_r5.mjs`, and put in the pod and dial numbers of [SKILLS.md](SKILLS.md). Both run without a lane. Proof: the cruise picture beside `ref_01` and `ref_15` at the same size, every measured ratio within 3% of the photo.
 
 Lifting the hood of v5.1 first would be lost work: the faces, scales and spacing under it change on R5.
 
