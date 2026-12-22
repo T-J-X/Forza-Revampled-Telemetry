@@ -1,12 +1,13 @@
-//! The dash's bespoke ComfyUI texture: thin-ply carbon (Richard Mille's RM 50-03 split-seconds
-//! chronograph), whose plies of about 30 microns, each turned 45 degrees on the one below, are
-//! milled through so that they surface as wavy bands. The bands are those of this dash's own
-//! main plate: they ring its screws.
+//! The dash's bespoke ComfyUI texture: thin-ply carbon as on the case of Richard Mille's RM 50-03
+//! split-seconds chronograph, whose plies of about 30 microns, each turned 45 degrees on the one
+//! below, are milled through so that they surface as broad wavy bands in two dark greys. The bands are
+//! those of this dash's own main plate: they ring its screws.
 //!
-//! The plies are computed first ([`luma`], the layout), SDXL then draws them as photographed
-//! composite over that layout, 4x upscaled to a 4096 px master, and Blender lights the result
-//! like any other surface: a second map gives the lie of the fibres, so the bands trade places
-//! as the light swings.
+//! The plies are computed first ([`luma`], the layout), SDXL then draws them as a scan of a real
+//! composite over that layout, and Blender lights the result like any other surface: a second map
+//! gives the lie of the fibres, so the bands trade places as the light swings. The master covers the
+//! view's envelope in one piece, with no seam to repaint; it is the picture itself, enlarged to
+//! `SIDE` without a machine's guess at more detail.
 use super::parts::mech;
 use super::shape::ease;
 use super::View;
@@ -21,19 +22,26 @@ use std::time::Duration;
 
 /// The master's side (texels). It covers the width of the view's envelope.
 const SIDE: usize = 4096;
-/// How far SDXL may leave the layout.
-const DENOISE: f32 = 0.5;
+/// How far SDXL may leave the layout, and how closely it holds on to the borders of its plies.
+const DENOISE: f32 = 0.35;
+const BORDERS: f32 = 0.5;
 const SEED: u64 = 50_031;
-const PROMPT: &str = "macro photograph of machined thin-ply carbon fibre composite, satin surface, flowing damascus \
-    wood-grain pattern of stacked unidirectional carbon plies, silver grey, graphite and black layers, fine straight \
-    carbon filaments running through each layer, crisp torn layer edges, flat top-down, even diffuse light, \
-    monochrome material scan, highly detailed";
-const REJECT: &str = "colour, brown, wood knots, marble, stone, water, liquid, metal, woven twill, smooth gradient, \
-    glossy";
+const PROMPT: &str = "flat scan of matte black layered carbon fibre composite, broad smooth overlapping layers in two \
+    dark grey tones, soft edges between the layers, very fine even fibre grain inside each layer, flat top-down, even \
+    diffuse light, monochrome material scan, highly detailed";
+const REJECT: &str =
+    "wood, wood grain, slate, stone, marble, engraving, carved relief, embossed, bevelled, drop shadow, \
+    shadows, highlights, thin lines, streaks, scratches, outlines, cracks, torn edges, colour, brown, woven twill, \
+    glossy, liquid";
 
-/// The fibre angles of four plies in turn (degrees, y down), and how bright each lies.
-const FIBRE: [f32; 4] = [-45.0, 0.0, 45.0, 90.0];
-const TONE: [f32; 4] = [0.86, 0.50, 0.16, 0.36];
+/// The fibre angles of four plies in turn (degrees, y down). Each lies 45 degrees off the next, so that
+/// a border runs from one to the other and never through none.
+const FIBRE: [f32; 4] = [-45.0, 0.0, 45.0, 0.0];
+/// How bright the plies lie, in turn, and how much one differs from the next of its kind.
+const TONE: [f32; 2] = [0.75, 0.06];
+const VARY: f32 = 0.14;
+/// How wide the border between two plies is (px).
+const SOFT: f32 = 2.4;
 
 /// One view's carbon, as the materials read it.
 #[derive(Debug, Clone)]
@@ -84,61 +92,71 @@ fn noise(x: f32, y: f32, seed: i32) -> f32 {
 /// How deep in the stack the surface lies at a point (anchor-relative), in plies: the integer part
 /// is the ply on show.
 fn depth(x: f32, y: f32) -> f32 {
-    let d = 10.0
-        + 0.137 * y
-        + 0.047 * x
-        + 3.9 * noise(x / 130.0, y / 84.0, 21)
-        + 1.5 * noise(x / 58.0, y / 40.0, 22)
-        + 0.35 * noise(x / 33.0, y / 24.0, 31);
+    let d = 20.0
+        + 0.075 * y
+        + 0.020 * x
+        + 1.6 * noise(x / 170.0, y / 80.0, 33)
+        + 0.5 * noise(x / 60.0, y / 36.0, 34)
+        + 0.08 * noise(x / 9.0, y / 7.0, 35);
     // The cutter dips round each screw and pivot, so the plies ring it.
     let [cx, cy, _] = mech::COLUMN;
     let [[lx, ly], [sx, sy]] = mech::ARMS;
     [[cx, cy, 46.0], [lx, ly, 26.0], [sx, sy, 28.0]]
         .iter()
         .fold(d, |d, &[px, py, reach]| {
-            let q = ((x - px).hypot(y - py) - 0.55 * reach).max(0.0) / (0.5 * reach);
-            d - 4.4 * (-q * q).exp()
+            let q = ((x - px).hypot(y - py) - 0.55 * reach).max(0.0) / (0.7 * reach);
+            d - 1.6 * (-q * q).exp()
         })
 }
 
-/// The ply on show at a point.
+/// How many plies the surface cuts through in a px at a point: a ply is 1 over this wide there.
+fn climb(x: f32, y: f32) -> f32 {
+    const STEP: f32 = 0.5;
+    let across = depth(x + STEP, y) - depth(x - STEP, y);
+    let down = depth(x, y + STEP) - depth(x, y - STEP);
+    across.hypot(down).max(1e-4)
+}
+
+/// The surface at a point.
 struct Ply {
-    /// Which of the four directions its fibres have.
-    lie: usize,
-    /// How far the next ply is (0 to 0.5 plies).
-    edge: f32,
-    /// The fibres' grain (−1 to 1), and the ply's own tone (0 to 1).
-    grain: f32,
+    /// How bright it is (0 to 1).
     tone: f32,
+    /// The lie of its fibres (radians).
+    lie: f32,
 }
 
 fn ply(x: f32, y: f32) -> Ply {
-    let along = |k: usize| {
-        let (s, c) = FIBRE[k].to_radians().sin_cos();
-        (x * c + y * s, y * c - x * s)
+    let d = depth(x, y);
+    let own = |k: f32| {
+        let k = k as i32;
+        let turn = k.rem_euclid(4) as usize;
+        [TONE[turn % 2] + VARY * (hash(k, 77, 0) - 0.5), FIBRE[turn]]
     };
-    let lie = |d: f32| (d.floor() as i32).rem_euclid(4) as usize;
-    let mut d = depth(x, y);
-    // A border frays along the fibres.
-    let (u, w) = along(lie(d));
-    d += 0.10 * noise(u / 7.0, w / 1.3, 41) + 0.05 * noise(u / 3.0, w / 0.8, 43);
-    let k = lie(d);
-    let (u, w) = along(k);
-    let f = d - d.floor();
-    let seed = k as i32;
+    let (n, f) = (d.floor(), d - d.floor());
+    // Over the border, half of it on each side, a ply runs into the next one.
+    let half = (0.5 * SOFT * climb(x, y)).min(0.5);
+    let (next, k) = if f < half {
+        (n - 1.0, 0.5 - 0.5 * f / half)
+    } else if 1.0 - f < half {
+        (n + 1.0, 0.5 - 0.5 * (1.0 - f) / half)
+    } else {
+        (n, 0.0)
+    };
+    let (a, b, k) = (own(n), own(next), ease(0.0, 1.0, k));
+    let [tone, lie] = [0, 1].map(|i| a[i] + (b[i] - a[i]) * k);
     Ply {
-        lie: k,
-        edge: f.min(1.0 - f),
-        grain: 0.65 * noise(u / 26.0, w / 1.05, 51 + seed) + 0.35 * noise(u / 9.0, w / 0.6, 61 + seed),
-        tone: hash(d.floor() as i32, 5, 77),
+        tone,
+        lie: lie.to_radians(),
     }
 }
 
-/// How bright the layout is at a point (0 to 1).
+/// How bright the layout is at a point (0 to 1): its ply, and the fine grain of the fibres in it.
 fn luma(x: f32, y: f32) -> f32 {
     let p = ply(x, y);
-    let tone = TONE[p.lie] + 0.16 * (p.tone - 0.5);
-    (tone * (1.0 + 0.34 * p.grain) - 0.10 * (1.0 - ease(0.0, 0.05, p.edge))).clamp(0.02, 1.0)
+    let (s, c) = p.lie.sin_cos();
+    let (along, across) = (x * c + y * s, y * c - x * s);
+    let grain = 0.05 * noise(x / 0.9, y / 0.9, 91) + 0.22 * noise(along / 7.0, across / 0.8, 93);
+    (p.tone * (1.0 + grain)).clamp(0.01, 1.0)
 }
 
 /// The computed plies at the view's own size: what SDXL draws over.
@@ -157,22 +175,17 @@ fn layout(v: &View) -> Img {
 }
 
 /// The lie of the fibres on the square map: red the cosine, green the sine (y down), both halved
-/// about 0.5. It is averaged over each texel, so where two plies meet it shortens towards resin.
+/// about 0.5.
 fn directions(v: &View) -> Img {
     let [x0, y0, w, h] = v.anchor.envelope;
     let k = w / SIDE as f32;
     let rows = (h / k).ceil() as usize;
-    let unit = FIBRE.map(|a| a.to_radians().sin_cos());
     Img::from_fn(SIDE, SIDE, 3, |i, j| {
-        let mut d = [0.0_f32; 2];
-        if j < rows {
-            for (a, b) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
-                let (s, c) = unit[ply(x0 + (i as f32 + a) * k, y0 + (j as f32 + b) * k).lie];
-                d[0] += 0.125 * c;
-                d[1] += 0.125 * s;
-            }
+        if j >= rows {
+            return [0.5, 0.5, 0.5, 1.0];
         }
-        [0.5 + d[0], 0.5 + d[1], 0.5, 1.0]
+        let (s, c) = ply(x0 + (i as f32 + 0.5) * k, y0 + (j as f32 + 0.5) * k).lie.sin_cos();
+        [0.5 + 0.5 * c, 0.5 + 0.5 * s, 0.5, 1.0]
     })
 }
 
@@ -200,7 +213,6 @@ pub fn make(paths: &Paths, v: &View, dir: &Path) -> Result<PlyMap> {
     let mut job = Job::new(PROMPT, &format!("{NEGATIVE}, {REJECT}"), SEED);
     job.size = (w as u32, h as u32);
     job.init = Some((name.clone(), DENOISE));
-    job.upscale = Some(crate::paths::UPSCALER.into());
     job.prefix = format!("rattrapante_ply_{}", v.tag);
     let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
     let stamp = crate::ledger::fingerprint(&[graph.as_bytes(), &source]);
@@ -221,7 +233,7 @@ pub fn make(paths: &Paths, v: &View, dir: &Path) -> Result<PlyMap> {
         model,
         image: uploaded,
         canny: true,
-        strength: 0.55,
+        strength: BORDERS,
         end: 0.8,
     });
     println!(
@@ -269,15 +281,52 @@ mod tests {
     }
 
     #[test]
-    fn every_ply_shows_on_the_plate() {
-        let mut seen = [0u32; 4];
-        for (i, j) in (0..150).flat_map(|i| (0..31).map(move |j| (i, j))) {
-            let (x, y) = (-374.0 + 5.0 * i as f32, 86.0 + 5.0 * j as f32);
+    fn the_plates_bands_are_broad_and_of_two_greys() {
+        let (mut width, mut tone) = (Vec::new(), [0u32; 2]);
+        for (i, j) in (0..250).flat_map(|i| (0..52).map(move |j| (i, j))) {
+            let (x, y) = (-374.0 + 3.0 * i as f32, 86.0 + 3.0 * j as f32);
             if parts::plate_field(x, y) > 0.0 {
-                seen[ply(x, y).lie] += 1;
+                width.push(1.0 / climb(x, y));
+                tone[usize::from(ply(x, y).tone < 0.5 * (TONE[0] + TONE[1]))] += 1;
             }
         }
-        assert!(seen.iter().all(|&n| n > 40), "{seen:?}");
+        width.sort_by(f32::total_cmp);
+        let at = |share: f32| width[(share * width.len() as f32) as usize];
+        // Ten to twenty px, as wide as the case's bands stand beside its screws.
+        assert!((9.0..20.0).contains(&at(0.5)), "{}", at(0.5));
+        assert!(at(0.1) > 7.0 && at(0.9) < 26.0, "{} to {}", at(0.1), at(0.9));
+        let share = tone[0] as f32 / (tone[0] + tone[1]) as f32;
+        assert!((0.35..0.65).contains(&share), "{share}");
+    }
+
+    #[test]
+    fn the_plies_are_those_of_the_chosen_look_test() {
+        // Tone, lie and grain of variant 5 of 2026-12-22 (`boards/v4/proto/ply2.mjs`).
+        for ([x, y], want) in [
+            ([0.00, 100.00], [0.8105, -0.7854, 0.6659]),
+            ([-300.00, 150.00], [0.1158, 0.0000, 0.1163]),
+            ([212.50, 131.25], [0.2856, 0.2065, 0.2416]),
+            ([-120.50, 118.50], [0.0233, 0.0000, 0.0247]),
+            ([330.00, 201.00], [0.0344, 0.0000, 0.0289]),
+        ] {
+            let p = ply(x, y);
+            for (got, want) in [p.tone, p.lie, luma(x, y)].into_iter().zip(want) {
+                assert!((got - want).abs() < 2e-3, "{x} {y}: {got}, not {want}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_border_is_soft_and_its_fibres_turn_across_it() {
+        // Down one column of the plate: no step of tone between two px is a hard edge, and the lie of
+        // the fibres never jumps.
+        for x in [-300.0f32, -120.0, 40.0, 260.0] {
+            for k in 0..2000 {
+                let [a, b] = [0.0, 0.1].map(|q| ply(x, 60.0 + 0.1 * k as f32 + q));
+                assert!((a.tone - b.tone).abs() < 0.09, "{x} {k}: {} {}", a.tone, b.tone);
+                assert!((a.lie - b.lie).abs() < 0.12, "{x} {k}: {} {}", a.lie, b.lie);
+            }
+        }
     }
 
     #[test]

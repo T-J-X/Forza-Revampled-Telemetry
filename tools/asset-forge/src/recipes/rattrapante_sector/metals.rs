@@ -3,6 +3,8 @@
 use super::ply::PlyMap;
 use crate::hero::mat::{self, Mat};
 
+/// How much light the ruby holds.
+const RUBY_GLOW: f32 = 0.7;
 /// Grade-5 titanium, and its polished edge.
 const TITANIUM: [f32; 3] = [0.62, 0.60, 0.575];
 const TITANIUM_EDGE: [f32; 3] = [0.84, 0.825, 0.80];
@@ -80,7 +82,7 @@ pub fn ply(name: &str, map: &PlyMap, at: [f32; 2], light: f32) -> Mat {
         .set("coat", 0.0)
         .set("dark", 0.006)
         .set("light", light)
-        .set("aniso", 0.62)
+        .set("aniso", 0.35)
         .set("sparkle", 1.0)
         // Not read by Blender: other pictures under the same names make another scene.
         .set("stamp", map.stamp.as_str())
@@ -92,6 +94,10 @@ pub fn rose() -> Mat {
 /// Rose gold, polished.
 pub fn rose_edge() -> Mat {
     mat::polished(ROSE_EDGE).rough(0.13).named("rose_polished")
+}
+/// The bowl the ruby sits in: rose gold, polished soft enough that one side of it holds the light.
+pub fn rose_bowl() -> Mat {
+    mat::polished(ROSE_EDGE).rough(0.24).named("rose_bowl")
 }
 /// Steel, straight-grained: the limiter's stop.
 pub fn steel() -> Mat {
@@ -117,12 +123,12 @@ pub fn wheel() -> Mat {
         .set("grain", 0.8)
         .named("steel_wheel")
 }
-/// Steel, straight-grained: the clamp's arms.
+/// Steel, straight-grained, finely, as on reference 12: the clamp's arms.
 pub fn arm() -> Mat {
     mat::brushed(STEEL)
         .rough(0.40)
         .set("aniso", 0.75)
-        .set("grain", 0.8)
+        .set("grain", 0.35)
         .named("arm_grain")
 }
 /// Titanium, straight-grained: the bridge.
@@ -136,6 +142,10 @@ pub fn bridge() -> Mat {
 /// Steel, polished edges.
 pub fn steel_edge() -> Mat {
     mat::polished(STEEL_EDGE).rough(0.14).named("steel_polished")
+}
+/// Steel turned smooth, with no grain to be seen: the pins in the wheel's ring and their sinks.
+pub fn smooth(name: &str, rough: f32) -> Mat {
+    mat::polished(STEEL_EDGE).rough(rough).named(name)
 }
 /// Steel, its edges broken on the stone: the wheel, whose 180 teeth would sparkle like beads if they
 /// were polished.
@@ -184,9 +194,15 @@ pub fn lume_off() -> Mat {
 /// The ruby, pink as a watch's synthetic one is: on references 03 and 12 its green is 0.2 of its red
 /// and its blue 0.38 to 0.57.
 pub fn ruby() -> Mat {
-    mat::jewel([0.50, 0.09, 0.25], 1.0, 8.4)
+    mat::jewel([0.50, 0.09, 0.25], RUBY_GLOW, 8.4)
         .set("emit", serde_json::json!([1.0, 0.19, 0.48]))
         .named("ruby")
+}
+/// The ruby's oil sink, deep in the stone.
+pub fn ruby_deep() -> Mat {
+    mat::jewel([0.15, 0.010, 0.05], 0.6 * RUBY_GLOW, 8.4)
+        .set("emit", serde_json::json!([0.34, 0.03, 0.12]))
+        .named("ruby_deep")
 }
 /// The chamfer of the dash's case: titanium, its edge broken on the stone, so that its light runs round
 /// it softly.

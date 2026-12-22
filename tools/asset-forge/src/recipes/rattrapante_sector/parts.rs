@@ -8,8 +8,8 @@
 use super::metals as m;
 use super::ply::PlyMap;
 use super::shape::{
-    angle, arched, band, bevelled_end, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar, poly_field,
-    ring, roof_bar, section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
+    angle, arched, band, bevelled, bevelled_end, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar,
+    poly_field, ring, roof_bar, section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
 };
 use super::View;
 use crate::hero::geom::{Mesh, Outline, Profile};
@@ -55,7 +55,7 @@ pub mod mech {
     pub const WHEEL_Z: f32 = -5.0;
     pub const PITCH: f32 = 2.0;
     /// Its pins: their radius, and half the angle between the two of a pair.
-    pub const PINS: [f32; 2] = [444.0, 3.4];
+    pub const PINS: [f32; 2] = [444.0, 2.58];
     /// The bridge along the bottom: top, bottom (the envelope's edge cuts it) and half length.
     pub const BRIDGE: [f32; 3] = [221.0, 256.0, 392.0];
     /// Its lobes round the screws, both sides alike, and the hump that holds the ruby: centre and
@@ -570,8 +570,9 @@ pub fn arm(side: Side) -> Vec<Part> {
         let nose = smin(half - (turn - jaw).abs().to_radians() * r, top - r, 9.0);
         smax(smax(body(x, y), hub - (x - px).hypot(y - py), 9.0), nose, 5.0).min(r - rim - 0.4)
     };
-    // A flat brushed face and a broad polished edge, as on photo 12: a cushion reads as clay.
-    let mesh = zoned(bounds, 0.4, -4.0, field, &crowned(11.5, 2.8, 0.2, 4.0), 2);
+    // A flat brushed face up to a sharp corner, then a thin polished bevel of one width, as on photo 12:
+    // a cushion reads as clay.
+    let mesh = zoned(bounds, 0.4, -4.0, field, &bevelled(11.5, [1.0, 0.32], [1.2, 0.58]), 2);
     let mats = vec![m::arm(), m::steel_edge(), m::wall()];
     let mut out = vec![part(&format!("arm_{tag}"), 0.0, mesh, mats)];
     let head = Screw { r: 9.0, h: 3.0, slot };
@@ -731,78 +732,90 @@ pub fn split_wheel(span: f32, toothed: bool) -> Part {
     part("wheel", mech::WHEEL_Z, zoned(bounds, 0.4, -6.0, field, &zones, 2), mats)
 }
 
-/// The one pair of steel pins the wheel carries on its ring, in polished sinks (reference 03), drawn
-/// at 12 o'clock. The wall is polished; the floor and the heads are satin, because a mirror shows the
-/// black above it and would read as a hole.
+/// The one pair of steel pins the wheel carries on its ring, drawn at 12 o'clock, 40 px apart. As on
+/// reference 03 each stands in a wide sink with a dark wall and a light floor, a dark gap round it and
+/// light on its low head.
 pub fn wheel_pins() -> Vec<Part> {
     let ([r, half], z) = (mech::PINS, mech::WHEEL_Z + 1.9);
     let sink = section(&[
-        (11.2, 0.1, 0, true),
-        (10.6, 0.15, 0, true),
-        (10.0, -1.2, 1, true),
-        (7.0, -1.2, 0, true),
-        (6.9, -2.0, 0, false),
+        (14.8, 0.05, 0, true),
+        (12.9, -2.2, 1, true),
+        (7.9, -2.5, 2, true),
+        (7.8, -5.0, 2, false),
     ]);
     let pin = section(&[
-        (6.8, 0.0, 1, true),
-        (6.8, 2.0, 1, true),
-        (6.0, 2.8, 0, true),
-        (3.2, 3.3, 0, false),
-        (0.0, 3.4, 0, false),
+        (6.4, -4.0, 1, true),
+        (6.4, 0.2, 1, true),
+        (5.5, 1.0, 0, true),
+        (4.2, 1.22, 0, false),
+        (2.4, 1.36, 0, false),
+        (0.0, 1.42, 0, false),
     ]);
     let mut out = Vec::new();
     for (tag, side) in [("l", -half), ("r", half)] {
         let at = polar(r, side);
-        let hole = vec![m::steel_edge(), m::wheel()];
+        let hole = vec![m::smooth("sink_wall", 0.34), m::smooth("sink_floor", 0.32), m::recess()];
         out.push(Part::lathe(&format!("sink_{tag}"), at, z, sink.clone(), hole));
-        let head = vec![m::steel_spun(), m::steel_edge()];
-        out.push(Part::lathe(&format!("pin_{tag}"), at, z - 2.0, pin.clone(), head));
+        let head = vec![m::smooth("pin_head", 0.30), m::smooth("pin_edge", 0.20)];
+        out.push(Part::lathe(&format!("pin_{tag}"), at, z, pin.clone(), head));
     }
     out
 }
 
-/// The ruby the wheel's staff turns in: a flat ring with an oil sink, the staff's polished end in its
-/// hole, in a rose-gold chaton held by three blued screws (references 03 and 12). Round its own centre
-/// and `z` px up.
+/// The ruby the wheel's staff turns in, at the foot of a polished rose-gold bowl held by three blued
+/// screws (references 03 and 12): a pink ring round a dark oil sink, with the staff's polished end in
+/// its hole. Round its own centre and `z` px up.
 fn ruby(z: f32) -> Vec<Part> {
+    /// The bowl's steps from its lip to its foot, and how steep it is at each (degrees).
+    const STEPS: usize = 8;
+    const LEAN: [f32; 2] = [42.0, 24.0];
+    const BOWL: [f32; 2] = [12.7, 7.7];
+    let mut foot = 3.2;
     let mut cup = vec![
         (14.6, 0.0, 1, true),
-        (14.6, 2.0, 1, true),
-        (12.6, 3.2, 0, true),
-        (11.4, 3.2, 1, true),
+        (14.6, 2.6, 1, true),
+        (14.0, foot, 0, true),
+        (BOWL[0], foot, 1, true),
     ];
-    cup.extend((1..=6).map(|i| {
-        let (s, c) = (i as f32 / 6.0 * core::f32::consts::FRAC_PI_2).sin_cos();
-        (11.4 - 3.4 * s, 3.2 - 2.4 * (1.0 - c), 1, i == 6)
-    }));
-    cup.push((7.6, 0.5, 1, false));
-    let ring = [
-        (8.4, 0.0, 1, true),
-        (8.4, 3.0, 0, true),
-        (7.7, 3.6, 0, true),
-        (6.3, 3.6, 0, true),
-        (5.2, 2.7, 0, false),
-        (3.9, 2.0, 0, false),
-        (2.5, 1.7, 0, true),
-        (2.5, 0.2, 1, true),
+    for i in 1..=STEPS {
+        let step = (BOWL[0] - BOWL[1]) / STEPS as f32;
+        let lean = LEAN[0] + (LEAN[1] - LEAN[0]) * (i as f32 - 0.5) / STEPS as f32;
+        foot -= step * lean.to_radians().tan();
+        cup.push((BOWL[0] - step * i as f32, foot, 1, i == STEPS));
+    }
+    cup.push((7.6, foot - 0.8, 2, false));
+    let stone = [
+        (7.3, 0.0, 1, true),
+        (7.3, 0.8, 0, true),
+        (6.9, 1.3, 0, true),
+        (5.3, 1.4, 2, true),
+        (4.4, 0.4, 2, false),
+        (2.9, -0.1, 1, false),
+        (2.8, -1.4, 1, true),
     ];
     let staff = [
-        (2.0, 0.0, 0, true),
-        (2.0, 2.0, 0, true),
-        (1.5, 2.6, 0, false),
-        (0.8, 2.9, 0, false),
-        (0.0, 3.0, 0, false),
+        (1.8, -1.4, 0, true),
+        (1.8, 0.3, 0, true),
+        (1.3, 0.8, 0, false),
+        (0.0, 1.0, 0, false),
     ];
+    let (z, seat) = (z + 2.6, z + 2.6 + foot);
     let mut out = vec![
         Part::lathe(
             "chaton",
             ORIGIN,
-            z + 2.6,
+            z,
             section(&cup),
-            vec![m::rose(), m::rose_edge()],
+            vec![m::rose(), m::rose_bowl(), m::recess()],
         ),
-        Part::lathe("ruby", ORIGIN, z + 3.0, section(&ring), vec![m::ruby(), m::recess()]),
-        Part::lathe("staff", ORIGIN, z + 3.0, section(&staff), vec![m::steel_edge()]),
+        Part::lathe(
+            "ruby",
+            ORIGIN,
+            seat,
+            section(&stone),
+            vec![m::ruby(), m::recess(), m::ruby_deep()],
+        ),
+        Part::lathe("staff", ORIGIN, seat, section(&staff), vec![m::steel_edge()]),
     ];
     for k in 0..3 {
         let head = Screw {
@@ -810,7 +823,7 @@ fn ruby(z: f32) -> Vec<Part> {
             h: 2.2,
             slot: 40.0 + 70.0 * k as f32,
         };
-        let own = screw(&format!("chaton_screw{k}"), z + 2.8, head, &m::blued());
+        let own = screw(&format!("chaton_screw{k}"), z + 0.2, head, &m::blued());
         out.extend(set_down(own, 0.0, polar(17.2, 180.0 + 120.0 * k as f32)));
     }
     out

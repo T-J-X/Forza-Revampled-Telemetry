@@ -248,6 +248,32 @@ pub fn chamfered<'a>(top: f32, c: f32, slope: f32) -> Vec<Zone<'a>> {
     ]
 }
 
+/// A flat land (slot 0) `top` px high that runs up to a sharp corner, and round it a polished bevel
+/// (slot 1) in two facets, each `[width, slope]`. The inner one lies in the dark between the studio's
+/// roof and its ring, the outer one faces the ring: so a dark line parts the land from the light on its
+/// edge all the way round, as on reference 12.
+pub fn bevelled<'a>(top: f32, inner: [f32; 2], outer: [f32; 2]) -> Vec<Zone<'a>> {
+    let width = outer[0] + inner[0];
+    let corner = top - inner[0] * inner[1];
+    vec![
+        Zone {
+            to: outer[0],
+            height: Box::new(move |_, _, d| corner - (outer[0] - d) * outer[1]),
+            mat: 1,
+        },
+        Zone {
+            to: width,
+            height: Box::new(move |_, _, d| top - (width - d) * inner[1]),
+            mat: 1,
+        },
+        Zone {
+            to: f32::INFINITY,
+            height: Box::new(move |_, _, _| top),
+            mat: 0,
+        },
+    ]
+}
+
 /// A machined edge with a crowned land: the chamfer of [`chamfered`] at a slope of 0.55, then a top
 /// that keeps curving, `rise` px over the next `run` px, so a softbox slides over it instead of
 /// filling it.
