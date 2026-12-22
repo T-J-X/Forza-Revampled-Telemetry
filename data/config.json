@@ -35,7 +35,7 @@
   "ResyncCameraIndex": 3,
   "ResyncHoldMs": 1000,
   "OemDashOpaquePct": 100,
-  "OemDashStyle": "CarbonFrosted",
+  "OemDashStyle": "ClusterOwn",
   "OemDashBinnacleOffsetY": 0,
   "OemDashWidthScale": 1.0,
   "OemDashOffsetX": 0,
