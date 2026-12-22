@@ -64,7 +64,7 @@ pub struct ShiftLights {
 }
 
 /// Release time constant of the shift lights (tokens: release <= 50 ms).
-const RELEASE_TAU: f32 = 0.025;
+const RELEASE_TAU: f32 = 0.030;
 
 /// The release lands on its target once it is this close: an exponential approach in `f32`
 /// stalls at the smallest subnormal above the target (round to nearest keeps it there), which

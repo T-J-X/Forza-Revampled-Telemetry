@@ -55,7 +55,7 @@ jobs:
       base: ${{ steps.plan.outputs.base }}
       behind: ${{ steps.plan.outputs.behind }}
     steps:
-      # The cache and the next step are those of goldens.yml: change both files together.
+      # The cache and the driver are those of goldens.yml: change both files together.
       - &packages
         uses: actions/cache@v4
         with:
@@ -65,8 +65,9 @@ jobs:
       - &driver
         name: The driver of docs/goldens.md
         run: |
+          # Not --no-download: with it apt refuses kept files ("Pathname to install is not absolute").
           rm -f /etc/apt/apt.conf.d/docker-clean
-          kept() { ls /debs/*.deb >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends --allow-downgrades --no-download /debs/*.deb > /tmp/apt.txt 2>&1; }
+          kept() { ls /debs/*.deb >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends --allow-downgrades /debs/*.deb > /tmp/apt.txt 2>&1; }
           fetched() {
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config > /tmp/apt.txt 2>&1 || return 1
@@ -76,7 +77,7 @@ jobs:
               mesa-vulkan-drivers=26.0.8-1ubuntu0.3 libllvm21=1:21.1.8-6ubuntu1 libvulkan1 vulkan-tools > /tmp/apt.txt 2>&1 || return 1
             mkdir -p /debs && cp /var/cache/apt/archives/*.deb /debs/
           }
-          if kept; then echo "$(ls /debs | wc -l) kept packages"; elif tail -4 /tmp/apt.txt; fetched; then echo "$(ls /debs | wc -l) packages fetched"; else tail -30 /tmp/apt.txt; exit 1; fi
+          if kept; then echo "$(ls /debs | wc -l) kept packages"; elif tail -1 /tmp/apt.txt; fetched; then echo "$(ls /debs | wc -l) packages fetched"; else tail -30 /tmp/apt.txt; exit 1; fi
           grep -m1 'model name' /proc/cpuinfo
           vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverInfo'
           vulkaninfo --summary 2>/dev/null | grep -q 'llvmpipe (LLVM 21.1.8, 256 bits)'
