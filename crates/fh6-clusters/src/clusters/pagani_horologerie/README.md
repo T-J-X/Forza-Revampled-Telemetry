@@ -48,4 +48,4 @@ Page `07 · PaganiHorologerie` (`aafb1b1d-d2ca-802d-8009-07f01e2754ec`) in the m
 | v3.2, v3.1, v3 | y 8400, 11200 and 13600 | the limiter ruling RL13 (c); TORQUE for OIL |
 | v2, v1 | top of the page | orch-hypercar's first drawings (2026-12-08, 2026-12-01) |
 
-States of v4.3: 01 idle, 02 mid cruise, 02b the same in km/h, 03 build-up, 04 shift, 05 limiter with its tip lit, 05b with the tip dark, 06 drift and brake (LAT G and LONG G when the game sends no tyre or trip data), 07 a four-digit torque with low fuel.
+States of v4.3: 01 idle, 02 mid cruise, 02b the same in km/h, 03 build-up, 04 shift, 05 limiter with its tip lit, 05b with the tip dark, 06 drift and brake (LAT G and LONG G when the game sends no tyre or trip data), 07 a four-digit torque with low fuel, 08 the car's last gear past the shift point (nothing under the gear, no shift look).
