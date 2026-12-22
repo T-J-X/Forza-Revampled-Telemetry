@@ -33,6 +33,30 @@ From `RESEARCH.md` §14.3 (v2) and the v3 board, with [the shared inventory](../
 - `review.rs` states and `sequence_frame`; no race page (a drift run has no laps).
 - LIBRARY GAP: none recorded for v3.
 
+## Motion plan (v8)
+
+One row for every part that moves on the v8 board (`BOARD.md`). Scale: 80 car px to the metre, times the view's scale. Every mover snaps on its first frame, on a `race_on` change and when `dt` is 0.09 s or more. Constants marked (G) are guesses and stand in `RESEARCH.md` §17.4.
+
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| The car's yaw | side slip β from the local velocity (`drift.rs`) | one 50 ms low-pass (G) on the angle that is drawn; the run, the peak and the score read the raw angle | car sprite turned by β; 24 light keys 15° apart, the two nearest to (light − β) cross-faded, so the highlights stay on the light's side; its shadow drawn first, not turned with it | planned |
+| Front wheels | `steer` | ±127 to ±38° at the road wheel (G), 40 ms low-pass (G) | wheel sprite under the arch, turned β plus the steer angle: counter-steer shows | planned |
+| The road | speed × `dt` | scrolls along the line of travel; cross-fades into the streaked plate from 8 to 25 m/s (G), so no pattern beats against the frame rate | asphalt tile multiplied onto the car's light | planned |
+| Kerb stones | the learned kerb line (`kerb.rs`, MODEL) and speed | place: metres × 80; crawl: the road's speed, at most 312 px/s, which is three 104 px stone pairs a second (WCAG 2.3.1); their contrast falls as the cap is passed | separate stones, turned with the line, each with its own fade | planned |
+| Underglow, the rev light | `Signals` rpm and `shift_rpm` | seven equal steps from `Palette::stages[0]` of the shift point up to it, back 120 rpm lower (token); a step is full on its first frame and decays in 25 ms | atlas cells added on the road, then multiplied by the asphalt | logic written (`Bar`), drawing planned |
+| Shift: whole ring and cabin | rpm at or over `shift_rpm`, unless `no_shift_cue` | both on the same frame, steady; dark after an upshift until the revs fall under the shift point; decays in 25 ms | the ring cell in `shift` with a white core; the cabin plate round the gear | logic written, drawing planned |
+| Limiter: two exhaust pops | `on_limiter` | `Strobe::LIMITER`: 10 Hz, half on, lit on the first frame, the dark half keeps a fifth of the light; 2 Hz breath with reduced flash; simply lit in the Steady style | flame plate at each pipe, each at most 42 px with its glow; ring and cabin hold a steady dim white | logic written, drawing planned |
+| Brake lamps and their pool | `brake` | full on the first frame, 25 ms decay | lamp plate on the car, pool added on the road | planned |
+| Gear | `gear`, raw | whole on its first frame, 24 px out at 1.12 times, spring `fast` (0.168 s, ζ 0.9) | upright on the roof, over a soft shade | `HeroGear` |
+| Speed | `Signals` speed | whole-number hysteresis 0.6 | tabular figures | `TabularSpeed` |
+| Angle figure and arc | the yaw that is drawn | the arc's end is the car's nose, from the same value, so the two cannot part; figure hysteresis 1.0° | figure right; arc from the line of travel to the nose | planned |
+| Peak tick and PEAK | the run's peak | steps out with the peak, stays 1.5 s after the run | ink tick on the arc, figure under the angle | logic written |
+| Kerb gap: dot, line, lit edge, figure | `KerbMap::gap` (MODEL) | 60 ms low-pass (G); figure hysteresis 0.06 m; colour at 1.0, 0.7 and 0.4 m (PARKTRONIC, §16.1), back 0.05 m later; gone over 2.0 m | from the nearest rear corner to the kerb; the kerb's near edge lights in the same colour | logic written (`kerb.rs`) |
+| Tyre smoke | the rear tyres' combined slip (§6.8) | a pool of 24 puffs; up to 14 a second (G), each stays where it was born on the road, grows from 26 to 90 px and lives 0.9 s (G) | four ComfyUI puffs, each with its own turn, lit by the car's lamps | planned |
+| Score slot | the run's end | swaps in on that frame for 4 s, 120 ms fade | the score in the angle's place, SCORE or NEW BEST under it | logic written |
+| At rest | speed 0 | nothing moves and nothing breathes: `animating()` is false | | planned |
+| Race start | the `race_on` edge | every value is right on the first frame; the road light rises in 0.35 s (G) | opacity only | planned |
+
 ## Assets
 
 - Pre-build kit: none. `PREBUILD.md` lists DriftGlass as "procedural only by their briefs"; the asset rules still require one bespoke ComfyUI and one bespoke Blender asset, which the branch has.
@@ -45,7 +69,7 @@ From `RESEARCH.md` §14.3 (v2) and the v3 board, with [the shared inventory](../
 - Page `07 · DriftGlass` (`0642f537-df59-8061-8008-fdd49305139b`) in the master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; see [docs/design/PENPOT.md](../../../../../docs/design/PENPOT.md).
 - v3 boards (`BOARD.md` on the branch): `01_idle · v3` `93a2be9b-27c0-8018-8009-04dafb23f56c`, `02_mid_cruise · v3` `93a2be9b-27c0-8018-8009-04dafcb6d36a`, `03_redline_strobe · v3` `93a2be9b-27c0-8018-8009-04db00746e45`, `04_drift_braking · v3` `93a2be9b-27c0-8018-8009-04db04f4edaf`, signature `93a2be9b-27c0-8018-8009-04dc71d68c4c`, motion `93a2be9b-27c0-8018-8009-04dd4618ede3`.
 - Export boards to `D:\FH6\dashes\drift_glass\boards\` (empty on 2026-12-01; the four existing exports sit under `renders\scratch-slot-8-drift\mockups\DriftGlass\board\`).
-- The live boards are v7 (`BOARD.md`, "Boards (v7)"): six cockpit states at y 18000, four hood states at y 20400 and the chase composite at y 22800. v6 stays at y 15600.
+- The live boards are v8.3 (`BOARD.md`, "Boards (v8.3)"): nine cockpit states at y 27000, nine hood states at y 29400, the compact layout at y 31800 and 32600, seven chase states at y 33900. v7 stays at y 18000 to 22800, v6 at y 15600.
 - Take a seat with `gpu-lock take --lane penpot` as a background command, and work on the seat its output names (`LOCKED penpot-N.lock`).
 - `export_shape` often times out on 4K boards. In the plugin, `await shape.export({type:"png", scale:1})` takes about 15 s. POST its bytes as base64 to a small node receiver on 127.0.0.1 that writes `mockups/DriftGlass/board/` (the same CORS route as the large-SVG import). Export two or three boards per call, so each call stays under the tool's time limit.
 - A writer restart wipes `storage`. Keep the board helpers in a scratch `.js` file that the same receiver serves, and reload them with one `fetch` and `eval`. Wrap them as `(async function(storage, penpot){...})` and call it with both, because the eval'd code does not see the plugin's `storage`.

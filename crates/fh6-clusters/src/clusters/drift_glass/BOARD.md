@@ -1,6 +1,6 @@
-# Drift Glass: the Penpot board (v7, "the car is the hero", three views)
+# Drift Glass: the Penpot board (v8.3, "the car lights its own road", four layouts)
 
-The board is the Penpot page `07 · DriftGlass` (page `0642f537-df59-8061-8008-fdd49305139b`) in the master file (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`). It turns [`RESEARCH.md`](RESEARCH.md) §16 into geometry. The board comes before any code (CLUSTER_PROMPT step 2), and every later change starts here (TASK.md, "Review loop").
+The board is the Penpot page `07 · DriftGlass` (page `0642f537-df59-8061-8008-fdd49305139b`) in the master file (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`). It turns [`RESEARCH.md`](RESEARCH.md) §16 and §17 into geometry. The board comes before any code (CLUSTER_PROMPT step 2), and every later change starts here (TASK.md, "Review loop").
 
 History on the page, all kept and renamed:
 - v2 (visor, hexagon gear, 180° fan): rejected by TJX on 2026-11-29, "no do reesarch this design is too ai".
@@ -8,8 +8,68 @@ History on the page, all kept and renamed:
 - v4 sketch (a semicircle angle gauge, board `b477b883-3ad1-8041-8009-11c46476df30`): rejected by TJX on 2026-12-09, "okay no this is some bs".
 - v5 (the first frameless car, one state, board `b477b883-3ad1-8041-8009-11c852bdd978` at y 13200): superseded by v6, which adds the rev-limiter law.
 - v6 (six cockpit states at y 15600, IDs below): passed R0 at Orchestrator · Motorsport except two lines, the rank order (the gear roundel read smaller than the speed) and the views (only the cockpit drawn). v7 fixes both and keeps v6 as it was.
+- v7 (gear the largest numeral after the angle; hood and chase drawn): passed R0 at Orchestrator · Motorsport on 2026-12-15. Its flat lines on black gave way to v8's lit scene; its reading order stays.
 
-All coordinates are 4K px on a 3840×2160 board. The cockpit anchor is (1920, 1835). The envelope is 1440×560 from (1200, 1515) to (2640, 2075); every part stays inside it. The hood view (`[4]`) uses its own anchor (1920, 1760) and envelope 1760×400 (`tokens.layout.hood_envelope`), with the scrim at 0. The chase view uses the cockpit layout at the chase anchor, default (1920, 1900), and scale, default 0.8 (`chase_anchor_x`, `chase_anchor_y`, `chase_cluster_scale`).
+All coordinates are 4K px on a 3840×2160 board. Cockpit: anchor (1920, 1835), envelope 1440×560. Hood: anchor (1920, 1760), envelope 1760×400, scrim 0. Chase: the cockpit's layout at 0.8 round (3080, 1800), beside the player's car. Compact: 1200×540, corner radius 80, for narrow binnacles (`COMPACT-BOX.md`).
+
+## Boards (v8.3)
+
+The scenes on the boards are composites made with the same layers, order and blends as the kit will draw. Their art is a stand-in: the car is the recipe's own geometry shaded without Blender, and the road, smoke and kerb paint are procedural. The real plates replace them (`tools/asset-forge/src/recipes/drift_glass.rs`).
+
+IDs start with `22c762b5-3bf7-800c-8009-`.
+
+| State | Cockpit, y 27000 | Hood, y 29400 | Chase, y 33900 | Compact, y 31800 |
+|---|---|---|---|---|
+| 01 idle | `228555c3906d` | `2287d177399d` | | `228c60bd9779` |
+| 02 cruise | `22855b33dd75` | `2287d69e0365` | `228a9754e05d` | |
+| 03a build-up, 5 of 7 | `2284eec7095a` | `22879f4482d6` | `228bd5e307fb` | `228c50bb79e6` |
+| 03b shift, steady | `22844185a6f8` | `2287900ea75f` | `228b3245f022` | `228c466fa813` |
+| 03c limiter, lit frame | `2284e0d0063f` | `2287ad0d89d0` | `228bdbfac1f2` | `228c5629cb78` |
+| 04 drift and brake | `2284149bd72d` | `228789636c5f` | `228b3cca9029` | `228c418c3886` |
+| 05 over-rotation | `2284e8e98dad` | | | |
+| 06 right-hand slide | `22862694b6b7` | `22879776941d` | `228bc5410e02` | `228c4bb7122f` |
+| 07 slide scored | `22855006d67e` | `2287b3db6eae` | `228be25d11b4` | `228c65bbaa8a` |
+
+Hood 04 over a light bonnet `#B9BDC2`: `2287b9c57948`. Compact over real binnacles at y 32600: GT-R R35 at 0.438, 04 `228bb3a63209`, 03b `228badccff99`, 06 `228c36c95df8`; Subaru Legacy at 0.674, 04 `228c3bf67dd7`.
+
+Exports: `mockups/DriftGlass/board/v8_<view>_<state>.png` and one sheet a view, with copies in `D:\FH6\dashes\drift_glass\boards\v8\`; `v8_ref_vs_board.png` sets the real displays beside the board.
+
+### Parts (v8.3)
+
+Car px are the scene's own unit, 80 to the metre; box px are local 4K px round the anchor. The scene's origin is the roof's centre, car px (0, 26) from the car's middle.
+
+| # | Part | Cockpit | Hood | Chase (× 0.8) | Compact |
+|---|---|---|---|---|---|
+| | box px per car px; box y of the origin | 1.2; 8 | 0.72; 0 | 1.2; 8 | 1.25; 49.5 |
+| D1 | The road, lit by the car: half axes of the pool in car px, and nothing outside it | 330 × 236 | 430 × 306 | 330 × 236 | 330 × 214 |
+| D2 | The car from above, 384 × 192 car px, turned by β; both headlamp beams; smoke at the rear tyres | same | same | same | same |
+| D3 | Underglow, the rev light: seven steps from the nose to the exhaust | same | same | same | same |
+| D4 | Gear on the roof, upright, Saira Condensed 800 | 230 | 101 | 230 | 276 |
+| D5 | Angle arc from the line of travel to the nose: radius in car px, stroke | 240, 6 | 245, 5 | 240, 6 | 216, 6 |
+| D6 | Angle figure, right edge x, size, unsigned; PEAK under it | 690, 270; 46 at y 140 | 640, 230 | 630, 250 | 545, 168 |
+| D7 | Speed, left edge x, size; unit | −690, 110; 27 | −640, 92; 33 | −630, 130; 40 | −545, 130; none |
+| D8 | The learned kerb (MODEL), 48 car px wide, stones 52 car px, near edge lit in the gap's colour | same | same | same | same |
+| D9 | Gap: line and dot from the nearest rear corner, figure in metres, size and baseline | 80 at 200 (170 on the left) | 66 at 150 | 84 at 206 | 84 at 224 |
+| D10 | Score for 4 s after a slide, in the angle's place; LAST and BEST at cruise | 176; 44 at 142 and 192 | 150 | 170 | 100 |
+| D11 | The current car's logo: left edge x, baseline, wordmark height | −690, 225, 19 | −640, 102, 19 | −630, 121, 20 | −545, 124, 16 |
+
+Light, in scene-linear gain: pool 0.10; beams 0.30; brake pool 0.55; build-up 2.46 × the stage colour; shift 3.81 × (0.75 × `shift` + 0.25 white); limiter ring 1.12 × white; cabin 0.50 at the shift (0.24 compact) and 0.16 grey on the limiter; kerb edge 0.75 with a core line 0.9; pops 1.7 in the core and 0.42 in the glow, inside a radius of 20 box px. The road's texture multiplies all of it. A soft black shade under the gear: 0.62, compact 0.94.
+
+Clear views (hood, chase) stand on two soft shades and no pane. Super-ellipses of exponent 2.2 in box px, as half width, half height and middle y: hood 330 × 208 at −20 (0.94) and 860 × 186 at 8 (0.84); chase 420 × 290 at −44 (0.94) and 830 × 222 at 42 (0.88). Figures of 40 px and up carry a 5 px black keyline there.
+
+### Measured on the v8.3 exports (`visual-review glance`, 960×540, sigma 1.5)
+
+| Zone (needs) | Cockpit | Hood | Hood, light bonnet | Chase | GT-R 0.438 | Subaru 0.674 |
+|---|---|---|---|---|---|---|
+| Gear (7:1) | 11.7 to 15.1 | 8.2 to 10.9 | 10.9 | 10.8 to 13.6 | 7.1 to 8.6 | 13.0 |
+| Speed (4.5:1) | 7.1 to 15.2 | 13.5 | 6.7 | 4.7 to 9.9 | 6.9 to 7.9 | 12.6 |
+| Angle (4.5:1) | 13.7, at rest 5.2 | 13.4 | 6.8 | 9.0 to 11.4, at rest 7.0 | 6.6 to 7.7 | 10.9 |
+| Kerb gap (4.5:1) | 8.1 to 11.6 | 9.0 to 11.5 | 5.7 | 5.2 to 7.2 | 6.5 to 6.8 | 8.4 |
+| Shift ring (4.5:1) | 5.7 to 7.3 | 4.8 to 6.4 | | 6.9 | 5.2 | |
+| Exhaust pops, lit (4.5:1) | 7.6 to 9.5 | | | | | |
+| PEAK, LAST, BEST (4.5:1) | 4.9 to 5.9 | | | | | |
+| Unit (2.5:1) | 2.6 | 4.9 | 2.7 | 2.7 | none | none |
+| Logo (no floor; readable at 1:1) | 3.1 | 3.8 | 2.7 | 3.1 | 1.6 | 2.3 |
 
 ## Boards (v7)
 
@@ -63,13 +123,13 @@ Exports: `mockups/DriftGlass/board/v7_<view>_<state>.png`, the sheets `v7_views_
 
 Exports are in `mockups/DriftGlass/board/` (`v6_<state>.png`, the 1:1 crops `v6_<state>_crop.png`, and the sheets `v6_rev_states_sheet.png` and `v6_idle_drift_sheet.png`), with a copy in `D:\FH6\dashes\drift_glass\boards\`.
 
-## Palette for the boards
+## Palette for the boards (all versions)
 
 The palette comes from the car's brand at runtime; the boards use the default: `primary` `#2EE6FF` (live angle and its arc), `shift` `#978DFC` (the token; the edges and the roundel rim at the shift point), stages `#2BE37A` ×4 and `#FFB020` ×3, ink `#F4F7FB`, kerb red `#D7263D`, gap stages `#FFB020`, `#FF7A1A` and `#FF2D3A`. There is no red in the rev light: red is kept for a kerb that is touched.
 
 Type: Saira Condensed 800 (gear, angle), Saira Condensed 700 (speed, tabular), Titillium Web 600 caps (labels).
 
-## Parts
+## Parts (v6 and v7)
 
 Local coordinates are relative to the anchor: board x = 1920 + x, board y = 1835 + y.
 
@@ -87,7 +147,7 @@ Local coordinates are relative to the anchor: board x = 1920 + x, board y = 1835
 | D10 | LAST / BEST | right-aligned to local x 690, baseline 225, Titillium 24 at 0.55 | The last and best run scores. |
 | D11 | Logo zone | right-aligned to local x 690, baseline −280, Titillium 22 at 0.40 | The car's logo or brand name, or the driver's name (`input.logo`), never a literal brand. |
 
-## Measured on the board exports (visual-review, 2026-12-09)
+## Measured on the v6 exports (visual-review, 2026-12-09)
 
 | Check | Result |
 |---|---|
@@ -103,6 +163,6 @@ Local coordinates are relative to the anchor: board x = 1920 + x, board y = 1835
 
 ## Still to draw or decide
 
-- The chase composite over a real FH6 chase frame once one exists (v7 uses a GT7 stand-in).
-- RL13 asks for a strobe strip at most 42 px tall. The strobing parts here are two 6 px lines about 300 px long; the flash audit on the build's limiter hold decides whether their area passes.
-- The stand-in car becomes a Blender render; the board's proportions hold.
+- The chase composite over a real FH6 chase frame once one exists (v7 and v8 use a GT7 stand-in).
+- The flash audit on the build's limiter hold decides RL13: each pop fits in 42 px, and the two are apart.
+- The stand-in art gives way to the recipe's plates; the board's proportions hold.

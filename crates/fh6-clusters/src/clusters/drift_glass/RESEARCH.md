@@ -470,3 +470,27 @@ Orchestrator · Motorsport's R0 on the v6 board found the gear roundel (about 11
 - TJX asked for the angle and the kerb first: "i want to see angle, how close to a kerb etc dope as fuck epecially in chase cam", and for the drifting car as the dash: "incorperate the drifiting car cheffs kisss". So the car and the angle figure lead this dash, as a DriftBox leads with the angle.
 - The gear stays the largest numeral after the angle and is larger than the speed: v7 sets the gear at 140 in a roundel of radius 74 and the speed at 110. Measured on the v7 exports: gear 98 px tall against speed 75 px in the cockpit, 70 against 62 on the hood, 75 against 57 in the chase view (BOARD.md, "Measured on the v7 exports").
 - The shift keeps its place above the speed: at the shift point both drift-line edges and the gear roundel's rim light at once, the brightest state the dash shows (§16.3).
+
+## 17. v8: the car lights its own road (2026-12-22)
+
+R0 passed v7 (Orchestrator · Motorsport), but v7 still drew flat lines on black. v8 keeps v7's reading order and makes every part physical: one car on a wet-dark road at night, and everything the driver reads is light that the car or the kerb throws.
+
+### 17.1 What the real drift displays put on screen
+
+- Race Data Labs' tool for Formula Drift (references 06, 07, 26, 27): the car from above in its lane, its outer zone beside it, speed, angle and PROX (the distance to the other car) as figures. DriftGlass shows the same scene for one car: the car from above, the kerb beside it, the angle, the speed and the distance to the kerb.
+- Racelogic DriftBox (03): the angle is the largest figure, the speed left of it, the peak right of it. v8 keeps that order.
+- Formula Drift's live overlay (13, 14): angle over speed in a round pane on the chase picture. v8's chase view stands beside the player's car, with a soft shade in place of a pane.
+
+### 17.2 The rev light
+
+- The idea belongs to the scene: underglow, the light tube drift cars wear under their sills. It fills from the nose to the exhaust in seven steps (green, then amber), so revs read as light running round the car.
+- At the shift point the whole ring and the cabin round the gear light at once in the shift hue, steady, the brightest state (RL2, RL11, RL20). On the limiter the ring holds a dim white and the two exhaust pops strobe, each inside 42 px, where the fill ends (Lead · Design's ruling D of 2026-12-22).
+- Red never appears in the rev light. It means a kerb under 0.4 m, the brake lamps, or a car turning past the angle it can hold.
+
+### 17.3 Housing in the wheel delete
+
+TJX drives in the cockpit view with no wheel, and the car's own dials are always covered. DriftGlass is frameless: no bezel, no hood and no plate, so the housing is only the black pane it is lit on. In the cockpit that pane is the scrim's blanking glass, in narrow binnacles it is the compact box (1200 × 540, corner radius 80), and unlit parts of it are `#000000`. In the hood and chase views there is no pane at all: a soft shade under the scene fades to nothing before any edge shows. When `common/housing.rs` lands on `main`, the pane follows `housing::shown`.
+
+### 17.4 Gaps (not verified)
+
+Guesses, to be tuned on the motion sequence and in the real game: the 50 ms low-pass on the drawn yaw and the 40 ms one on the wheels; ±38° of steer at the road wheel for `steer` ±127; the 8 to 25 m/s cross-fade to the streaked road; the smoke's rate, size and life; the 60 ms low-pass on the gap; the 0.35 s rise at the race start; a kerb stone 0.65 m long. The rumble-strip flags and the world position are unverified against the real game, so the learned kerb stays labelled MODEL.
