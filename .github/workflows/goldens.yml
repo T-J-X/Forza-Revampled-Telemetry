@@ -27,11 +27,10 @@ jobs:
       - name: Mesa and the machine
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config libvulkan1 vulkan-tools >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config >/dev/null
           # The PC's driver of docs/goldens.md, from Ubuntu's own snapshot of 2026-08-28.
           apt-get update -qq --snapshot 20260828T000000Z
-          apt-cache madison mesa-vulkan-drivers | head -8
-          apt-get install -y -qq --no-install-recommends --allow-downgrades --snapshot 20260828T000000Z mesa-vulkan-drivers=26.0.8-1ubuntu0.3 libllvm21=1:21.1.8-6ubuntu1 | tail -3
+          apt-get install -y -qq --no-install-recommends --allow-downgrades --snapshot 20260828T000000Z mesa-vulkan-drivers=26.0.8-1ubuntu0.3 libllvm21=1:21.1.8-6ubuntu1 libvulkan1 vulkan-tools > /tmp/apt.log 2>&1 || { tail -30 /tmp/apt.log; exit 1; }
           dpkg -l mesa-vulkan-drivers 'libllvm*' | grep '^ii' | awk '{print $2, $3}'
           grep -m1 'model name' /proc/cpuinfo; grep -m1 -o 'avx512f' /proc/cpuinfo || echo 'no avx512'
           vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverInfo'
