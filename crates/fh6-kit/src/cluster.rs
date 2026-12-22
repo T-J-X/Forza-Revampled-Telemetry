@@ -91,8 +91,25 @@ impl Layout {
     /// The layout for `view` from the config: the view's anchor (authored at 4K), user scale
     /// (`ClusterScale` x the view's scale, 0.70–1.40), height offset (±240, local units) and
     /// safe zone, with the anchor clamped so the view's envelope never leaves the screen.
+    ///
+    /// This is the view's own place. A host that shows a catalog dash asks
+    /// `fh6_clusters::placement::layout` instead, which also knows the dashes that sit elsewhere.
     #[must_use]
     pub fn from_config(config: &AppConfig, tokens: &Tokens, view: View, target: (u32, u32)) -> Self {
+        Self::from_config_offset(config, tokens, view, target, Vec2::ZERO)
+    }
+
+    /// [`Layout::from_config`] with the view's anchor moved by `offset` (px at 4K, y down). The
+    /// move goes on top of the driver's own anchor and under their height offset and scale, and
+    /// the anchor is clamped after it, so the envelope still never leaves the screen.
+    #[must_use]
+    pub fn from_config_offset(
+        config: &AppConfig,
+        tokens: &Tokens,
+        view: View,
+        target: (u32, u32),
+        offset: Vec2,
+    ) -> Self {
         let (w, h) = (target.0.max(1) as f32, target.1.max(1) as f32);
         // v2 sizes are authored at user scale 1.0 (tokens); `CockpitScale` and `BonnetScale` are
         // v1 authoring multipliers and do not apply to kit clusters.
@@ -109,7 +126,10 @@ impl Layout {
             bottom_px: place.safe.bottom_px * k,
         };
         let (ax, ay) = clamp_anchor(
-            (place.anchor.0 * w / REF_WIDTH, place.anchor.1 * k),
+            (
+                (place.anchor.0 + offset.x) * w / REF_WIDTH,
+                (place.anchor.1 + offset.y) * k,
+            ),
             (envelope.min.x, envelope.min.y, envelope.max.x, envelope.max.y),
             scale,
             place.height_offset_px,
@@ -1061,6 +1081,39 @@ mod tests {
         let ch = Layout::from_config(&cfg, &t, View::Chase, (3840, 2160));
         assert_eq!(ch.anchor, vec2(1700.0, 1900.0));
         assert!((ch.scale - 0.8).abs() < 1e-5, "chase HUD defaults to 0.8");
+    }
+
+    #[test]
+    fn an_offset_moves_the_anchor_under_the_drivers_own_settings() {
+        let t = Tokens::default();
+        let cfg = AppConfig {
+            cockpit_anchor_x: 1900,
+            cockpit_anchor_y: 1800,
+            cockpit_height_offset_px: 30.0,
+            cluster_scale: 0.9,
+            ..AppConfig::default()
+        };
+        for (target, k) in [((3840u32, 2160u32), 1.0), ((1920, 1080), 0.5)] {
+            let at = Layout::from_config(&cfg, &t, View::Cockpit, target);
+            assert_eq!(
+                Layout::from_config_offset(&cfg, &t, View::Cockpit, target, Vec2::ZERO),
+                at
+            );
+            let moved = Layout::from_config_offset(&cfg, &t, View::Cockpit, target, vec2(40.0, -240.0));
+            assert_eq!(moved.anchor, vec2(1940.0 * k, 1560.0 * k));
+            assert_eq!(
+                Layout {
+                    anchor: at.anchor,
+                    ..moved
+                },
+                at,
+                "only the anchor moves"
+            );
+        }
+        // A move that would leave the screen stops at its edge.
+        let gone = Layout::from_config_offset(&cfg, &t, View::Cockpit, (3840, 2160), vec2(9000.0, -9000.0));
+        assert!(gone.to_target(gone.envelope.min).y >= gone.safe.min.y - 0.01);
+        assert!(gone.to_target(gone.envelope.max).x <= gone.safe.max.x + 0.01);
     }
 
     #[test]

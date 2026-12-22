@@ -25,7 +25,7 @@
 use super::edge::{EdgeSpec, Plate, Rim};
 use super::geom::{Outline, Profile};
 use super::lens::Form;
-use super::lettering::Cut;
+use super::lettering::{Cut, Lettering};
 use super::mat::{self, metal, Mat};
 use super::part::Part;
 use crate::error::Result;
@@ -322,6 +322,37 @@ impl Metals {
         ]
     }
 
+    /// A wheel of a gear train, `r` px to the tips of its teeth, its foot at `z` and turned by `deg`: fine
+    /// square teeth, a slim rim and `spokes` thin arms. It lies deep in a gap, and the shadow of what is over
+    /// it does the rest.
+    pub fn wheel(&self, name: &str, at: [f32; 2], z: f32, r: f32, spokes: usize, deg: f32) -> Result<Part> {
+        let polar = |q: f32, a: f32| [at[0] + q * a.sin(), at[1] - q * a.cos()];
+        let turn = deg.to_radians();
+        let (teeth, tall) = ((TAU * r / 4.8).round().max(6.0) as usize, 3.0);
+        let pitch = TAU / teeth as f32;
+        let border = (0..teeth).flat_map(|k| {
+            let a = turn + pitch * k as f32;
+            [(0.0, r - tall), (0.09, r), (0.45, r), (0.54, r - tall)].map(|(t, q)| polar(q, a + pitch * t))
+        });
+        let mut plate = Plate::new(Outline::closed(border.collect()), 2.6)
+            .border(EdgeSpec::rolled(0.35))
+            .crowned(0.0, 0.0);
+        // The windows between the arms, whose sides are parallel.
+        let (near, far) = ((0.17 * r).max(3.0), r - tall - 3.4);
+        let step = TAU / spokes.max(1) as f32;
+        for k in 0..spokes {
+            let side = |q: f32, t: f32| {
+                let half = 0.5 * step - (1.1 / q).min(1.0).asin();
+                polar(q, turn + step * k as f32 + half * t)
+            };
+            let arc = |q: f32, way: f32| (0..=16).map(move |i| (q, way * (i as f32 / 8.0 - 1.0)));
+            let ring: Vec<[f32; 2]> = arc(far, 1.0).chain(arc(near, -1.0)).map(|(q, t)| side(q, t)).collect();
+            plate = plate.opening(Outline::rounded(&ring, 0.8), EdgeSpec::rolled(0.35));
+        }
+        let [gear, wall] = [&self.gear, &self.wall].map(Clone::clone);
+        Part::machined(name, z, &plate, &[gear.clone(), gear.clone(), gear.clone(), wall, gear])
+    }
+
     /// A turning knob of radius `r` that stands `h` px over the housing's face at `z`: a dark joint, a
     /// reeded side, a polished chamfer and a dished turned top with a white line that points to `deg`.
     #[must_use]
@@ -494,7 +525,7 @@ impl Well {
             at,
             self.inner_top() - 5.0,
             tube,
-            vec![m.bright.clone()],
+            vec![m.edge.clone()],
         ));
         parts
     }
@@ -598,6 +629,15 @@ impl Screen {
             ),
         ])
     }
+}
+
+/// Print that stands `high` px over a ring whose face is at `top`: flat letters with a crisp edge, and the
+/// side turned away from the key in view, 1.2 px of it where they stand 2 px high. That side is what makes
+/// the film's numerals read as solid; a picture taken straight from above has none.
+#[must_use]
+pub fn print(name: &str, words: &Lettering, top: f32, high: f32, paint: &Mat) -> Part {
+    let mesh = words.raised(|_, _| top, high, 0.3).leaning(top + high, [0.5, 0.6]);
+    Part::mesh(name, [0.0, 0.0], 0.0, mesh, vec![paint.clone()])
 }
 
 /// One thick slab of clear glass over `outline`, from `z` up, its edges ground round by `round` px and
@@ -735,6 +775,36 @@ mod tests {
                 .to_owned()
         };
         assert_ne!(names(7.0), names(9.0));
+    }
+
+    #[test]
+    fn print_keeps_its_faces_in_place_and_shows_the_side_away_from_the_key() {
+        use super::super::lettering::{Face, Mark};
+        let word = Face::new("Barlow Semi Condensed", 600)
+            .unwrap()
+            .draw(&[Mark::word("I", [0.0, 0.0], 30.0)])
+            .unwrap();
+        let p = print("i", &word, 10.0, 2.0, &lacquer());
+        let super::super::part::Shape::Mesh(mesh) = &p.shape else {
+            panic!("a mesh");
+        };
+        // The box round what lies near a height.
+        let around = |z: f32| {
+            let near = mesh.verts.iter().filter(|v| (v[2] - z).abs() < 0.05);
+            near.fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, v| {
+                [b[0].min(v[0]), b[1].min(v[1]), b[2].max(v[0]), b[3].max(v[1])]
+            })
+        };
+        let (face, foot) = (around(12.0), around(9.5));
+        assert!(
+            (face[0] + face[2]).abs() < 0.2,
+            "the face stays in the middle: {face:?}"
+        );
+        let (right, down) = (foot[2] - face[2], foot[3] - face[3]);
+        assert!(
+            (1.2..=1.6).contains(&right) && (1.4..=1.9).contains(&down),
+            "{right} {down}"
+        );
     }
 
     #[test]
