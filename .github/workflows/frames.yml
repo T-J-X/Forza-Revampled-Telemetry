@@ -124,7 +124,10 @@ jobs:
           # (the rule of crates/fh6-clusters/build.rs).
           for side in branch main; do
             c=$base; [ $side = main ] || c=$GITHUB_SHA
-            git -C "$GITHUB_WORKSPACE" show "$c:crates/fh6-clusters/src/registry.rs" | sed -n 's/.*make: clusters::\([a-z0-9_]*\)::make.*/\1/p' > $side.all
+            git -C "$GITHUB_WORKSPACE" show "$c:crates/fh6-clusters/src/registry.rs" > registry.rs
+            sed -n 's/^ *make: clusters::\([a-z0-9_]*\)::make,$/\1/p' registry.rs > $side.all
+            rows=$(grep -c '^ *theme: ClusterTheme::' registry.rs)
+            [ "$rows" = "$(wc -l < $side.all)" ] || { echo "read $(wc -l < $side.all) of $rows dashes of the registry at $c"; exit 1; }
             git -C "$GITHUB_WORKSPACE" grep -l 'Scaffold::new' "$c" -- 'crates/fh6-clusters/src/clusters/*/mod.rs' | awk -F/ '{print $(NF-1)}' > $side.scaffolds || true
             grep -vxFf $side.scaffolds $side.all > $side.built || true
             grep -xFf $side.scaffolds $side.all > $side.placeholders || true
@@ -135,7 +138,8 @@ jobs:
           head -1 placeholders >> dashes
           sort -u branch.all main.all | grep -vxFf dashes | grep -vxFf placeholders > one-side || true
           # Each dash goes to all six parts, one set of its frames to each.
-          awk '{ n = split("revs revs-breath revs-steady states states-breath states-steady", set, " ")
+          # Trial c, not for main: only the --revs-motion runs in the default light, to spare the machines.
+          awk '{ n = split("revs", set, " ")
                  for (i = 1; i <= n; i++) print (NR + i) % 6, $1, set[i] }' dashes | sort -k3,3 -s > sets
           # A change of a dash's pages cannot move its picture, so it does not count.
           git -C "$GITHUB_WORKSPACE" diff --name-only "$base" "$GITHUB_SHA" | sed -nE '/\.md$/!s#^(crates/fh6-clusters/src|assets)/clusters/([^/]+)/.*#\2#p' | sort -u > own
