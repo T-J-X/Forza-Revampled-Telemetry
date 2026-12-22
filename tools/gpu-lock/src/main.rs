@@ -73,14 +73,15 @@ its closing review, review panel or merge gate, or an orchestrator gating one, m
 log records the class of every queue, take and release, with the thread and the job.
 
 The local lane is the PC's card (gpu.lock), one job at a time: ComfyUI, Blender, and every
-measurement. The light lane (light-1.lock, light-2.lock) is for jobs that hardly use the card, two
-at a time beside the local one: preview-export, sequences, before and after frames.
+measurement. The light lane (light-1.lock to light-3.lock) is for jobs that hardly use the card, two
+at a time beside the local one, and a third with 3 GB of RAM free: preview-export, sequences,
+before and after frames.
 --alone is for a run on the local lane that measures (the live bench, bench-render): it needs the
-card and both light slots. While it is the first in line for the card it takes both light slots,
-ahead of every light job in line, and then the card. Until it has both, the next job in line for
-the card goes first, so the card never stands idle for it. It gives the light slots back when a
+card and every light slot. While it is the first in line for the card it takes the light slots,
+ahead of every light job in line, and then the card. Until it has them all, the next job in line
+for the card goes first, so the card never stands idle for it. It gives the light slots back when a
 merge job goes ahead of it, when the job on the card needs one itself (a light job started by the
-same thread), and when one job keeps the card for 20 minutes after it had both.
+same thread), and when one job keeps the card for 20 minutes after it had them all.
 --early is for a run on the local lane that has work for the processor before its first picture: a
 plate job. It starts the command as soon as the run is next in line, while the job before it still
 uses the card. <program> is the asset-forge.exe (or the script) in the command that waits for the
@@ -275,7 +276,7 @@ fn dispatch(args: &[String]) -> Result<i32, Fail> {
     }
     if opts.alone && (command != "run" || opts.lane() != Lane::Local) {
         return Err(Fail::usage(
-            "--alone is for a `run` on the local lane: it takes the card and both light slots",
+            "--alone is for a `run` on the local lane: it takes the card and every light slot",
         ));
     }
     if opts.early.is_some() && (command != "run" || opts.lane() != Lane::Local || opts.alone) {
@@ -490,7 +491,7 @@ fn wait_in_line_with(
     }
 }
 
-/// Waits until a run that is `--alone` has the whole card: both light slots, then the card's own slot, which comes
+/// Waits until a run that is `--alone` has the whole card: every light slot, then the card's own slot, which comes
 /// first in the answer. `card` is its place in the card's line, or `None` when its thread has the card already.
 fn wait_for_the_whole_card(
     home: &Home,
@@ -500,11 +501,11 @@ fn wait_for_the_whole_card(
     give_up_at: Option<u64>,
 ) -> Result<Vec<Held>, Fail> {
     let mut progress = Progress::default();
-    let both = Lane::Light.slots().len();
+    let all = Lane::Light.slots().len();
     let waited = queue::wait_alone(home, who, card, limit, give_up_at, &mut |view, id, has| {
-        progress.show(view, id, None, &format!("; it has {has} of the {both} light slots"));
+        progress.show(view, id, None, &format!("; it has {has} of the {all} light slots"));
     })
-    .map_err(|error| Fail::io("taking the card and both light slots", &error))?;
+    .map_err(|error| Fail::io("taking the card and every light slot", &error))?;
     match waited {
         Alone::Ready(held) => Ok(held),
         Alone::Asked => Err(asked_to_leave(home, Lane::Local, who)),
@@ -996,8 +997,8 @@ fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         let waiting: Vec<&queue::Ticket> = view.waiting().collect();
         if waiting.is_empty() {
             println!("  nobody waits for the {} lane", lane.name());
-        } else if lane == Lane::Build && view.open() > 0 {
-            println!("  {}", queue::build_rules());
+        } else if let Some(rules) = queue::rules(lane).filter(|_| view.open() > 0) {
+            println!("  {rules}");
         }
         for (at, ticket) in waiting.iter().enumerate() {
             println!(

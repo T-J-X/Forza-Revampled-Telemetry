@@ -1,7 +1,7 @@
 //! The queue's files.
 //!
 //! The lock files (the lane's *slots*) are where they have always been, in `Dash_Tools\`:
-//! `gpu.lock` for the PC's card, `light-1.lock` and `light-2.lock` for the jobs that hardly use it
+//! `gpu.lock` for the PC's card, `light-1.lock` to `light-3.lock` for the jobs that hardly use it
 //! and run beside its own, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-10.lock` for the
 //! cloud pool (up to five pods, two jobs on each; asset-forge picks the pod), `penpot-1.lock` to
 //! `penpot-10.lock` for the local Penpot MCP copies, and `build-1.lock` to `build-3.lock` for the
@@ -25,13 +25,13 @@
 //!   one does;
 //! - `<id>.turn`: tells that command that its turn has come.
 //!
-//! A run that is `--alone` ([`wait_alone`]) needs the card and both light slots. While it is the
+//! A run that is `--alone` ([`wait_alone`]) needs the card and every light slot. While it is the
 //! first in line for the card it goes to the front of the light line, so no light job starts any
-//! more, and only when it has both light slots does it take the card. Until then the next card job
+//! more, and only when it has all of them does it take the card. Until then the next card job
 //! goes first. So the card never stands idle for it while somebody else could use it: on 2026-12-22
 //! measurements took the card first and then held it idle for up to 13 minutes, waiting for light
 //! jobs. It gives the light slots back when a merge job goes ahead of it, when the job on the card
-//! needs one itself, and when one job keeps the card for [`LIGHT_HELD`] after it had both.
+//! needs one itself, and when one job keeps the card for [`LIGHT_HELD`] after it had them all.
 //!
 //! An id is the time the run joined in nanoseconds, then its process id, both zero-padded, so
 //! the names sort in the order the runs joined. Each place has a class ([`Priority`], the
@@ -43,8 +43,10 @@
 //! The build lane has three rules more (2026-12-22): a third build starts only while enough RAM
 //! is free, a normal build needs some free RAM to start beside another one ([`View::pause`]), and
 //! at most two golden runs go at once, so the next other build goes ahead of a third one
-//! ([`View::turn`]). Nothing of this is written in the files: an older `gpu-lock` still waiting
-//! does not know the rules and takes a free slot when it is first in line.
+//! ([`View::turn`]). The light lane has the first of them: two jobs run at once, and a third with
+//! enough RAM. Nothing of this is written in the files: an older `gpu-lock` still waiting
+//! does not know the rules and takes a free slot when it is first in line. One that measures
+//! holds only the two light slots it knows, so no light job starts beside it.
 //!
 //! A waiting run glances whether anybody joined, left, or took or freed a slot ([`glance`]), and
 //! looks at the whole queue only then, or when it has not for a while. The further back it is,
@@ -93,23 +95,31 @@ const NEAR_LOOK: Duration = Duration::from_secs(2);
 /// The same for a run further back.
 const FULL_LOOK: Duration = Duration::from_secs(30);
 
-/// How long a run that is `--alone` holds both light slots while one job keeps the card, before it
+/// How long a run that is `--alone` holds the light slots while one job keeps the card, before it
 /// gives them back until the card changes hands. The longest card job on 2026-12-22 took 19 min.
 const LIGHT_HELD: Duration = Duration::from_secs(20 * 60);
 
 /// How long the place of a run that gave up waiting (`--wait-minutes`) is kept for its thread.
 pub const KEPT_SECS: u64 = 15 * 60;
 
-/// Builds that may run at once however short RAM is.
-const BUILDS_WHEN_SHORT: usize = 2;
+/// Builds, and light jobs, that may run at once however short RAM is.
+const AT_ONCE_WHEN_SHORT: usize = 2;
 
-/// Free RAM in MB for one build more than [`BUILDS_WHEN_SHORT`]. Of 241 builds on 2026-12-22 one in
+/// Free RAM in MB for one build more than [`AT_ONCE_WHEN_SHORT`]. Of 241 builds on 2026-12-22 one in
 /// ten had more than 1.9 GB of RAM at once, and one in a hundred more than 4.1 GB. The workspace
 /// gates, which take about 6 GB, run on GitHub.
 const THIRD_BUILD_MB: u64 = 5 * 1024;
 
 /// Free RAM in MB for a normal build to start beside another one.
 const NORMAL_BUILD_MB: u64 = 3 * 1024;
+
+/// Free RAM in MB for one light job more than [`AT_ONCE_WHEN_SHORT`]. Of 70 light jobs on 2026-12-22
+/// half had more than 1.1 GB in use at once, one in ten more than 1.8 GB, and none more than 2.3 GB.
+const THIRD_LIGHT_MB: u64 = 3 * 1024;
+
+/// Seconds a light job that just started is given to take its memory. It has it with its first
+/// picture, where a build goes on taking more for minutes.
+const LIGHT_SETTLE_SECS: u64 = 20;
 
 /// Golden runs the build lane has at once: they share one WSL machine.
 const GOLDENS_AT_ONCE: usize = 2;
@@ -187,7 +197,7 @@ impl Lane {
     pub fn slots(self) -> &'static [&'static str] {
         match self {
             Self::Local => &["gpu.lock"],
-            Self::Light => &["light-1.lock", "light-2.lock"],
+            Self::Light => &["light-1.lock", "light-2.lock", "light-3.lock"],
             Self::Cloud => &[
                 "gpu-cloud.lock",
                 "gpu-cloud-2.lock",
@@ -607,16 +617,22 @@ impl Stale {
     }
 }
 
-/// The free RAM in MB that a build of `class` needs to start beside `running` others, or `None`
-/// when it starts whatever is free. An empty lane always takes the next build, so it never stands
-/// still.
-fn ram_for(running: usize, class: Priority) -> Option<u64> {
-    match (running, class) {
-        (0, _) => None,
-        (running, _) if running >= BUILDS_WHEN_SHORT => Some(THIRD_BUILD_MB),
-        (_, Priority::Merge) => None,
-        (_, Priority::Normal) => Some(NORMAL_BUILD_MB),
+/// The free RAM in MB that a job of `class` needs to start in `lane` beside `running` others, or
+/// `None` when it starts whatever is free. An empty lane always takes the next job, so it never
+/// stands still.
+fn ram_for(lane: Lane, running: usize, class: Priority) -> Option<u64> {
+    match (lane, class) {
+        (Lane::Light, _) if running >= AT_ONCE_WHEN_SHORT => Some(THIRD_LIGHT_MB),
+        (Lane::Build, _) if running >= AT_ONCE_WHEN_SHORT => Some(THIRD_BUILD_MB),
+        (Lane::Build, Priority::Normal) if running > 0 => Some(NORMAL_BUILD_MB),
+        _ => None,
     }
+}
+
+/// Whether an id is one of a place at the front ([`Kept::front`]): a run that is `--alone` has it
+/// in the light line. Its time in microseconds has three digits fewer than that of [`new_id`].
+fn is_front(id: &str) -> bool {
+    id.starts_with("000000")
 }
 
 /// Whether a build's `--job` says that it writes or checks image goldens (on lavapipe in WSL).
@@ -625,12 +641,14 @@ fn is_golden_run(job: &str) -> bool {
     job.contains("golden") || job.contains("lavapipe")
 }
 
-/// Why a run that is next on the build lane does not start although a slot is free.
+/// Why a run that is next on the build or light lane does not start although a slot is free.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pause {
     /// [`GOLDENS_AT_ONCE`] golden runs are going, and this is one more.
     Goldens,
-    /// It needs free RAM, and the build that started last has not had the time to take its own.
+    /// An older `gpu-lock` measures: it holds the light slots it knows, and this is another one.
+    Measuring,
+    /// It needs free RAM, and the job that started last has not had the time to take its own.
     Settling,
     /// Less RAM is free than it needs. `free_mb` is `None` until it is known.
     Ram {
@@ -645,7 +663,8 @@ impl fmt::Display for Pause {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Goldens => write!(f, "{GOLDENS_AT_ONCE} golden runs are going, and no more go at once"),
-            Self::Settling => f.write_str("the last build has just started and is still taking its memory"),
+            Self::Measuring => f.write_str("a measurement needs the card to itself"),
+            Self::Settling => f.write_str("the last one has just started and is still taking its memory"),
             Self::Ram { needs_mb, free_mb } => {
                 write!(f, "it starts at {} GB of free RAM", needs_mb / 1024)?;
                 match free_mb {
@@ -657,14 +676,21 @@ impl fmt::Display for Pause {
     }
 }
 
-/// The build lane's rules in one line, for `status`.
+/// The lane's own rules in one line, for `status`, when it has any.
 #[must_use]
-pub fn build_rules() -> String {
-    format!(
-        "a free slot can wait: a third build needs {} GB of free RAM, a normal build beside another one {} GB, and at most {GOLDENS_AT_ONCE} golden runs go at once",
-        THIRD_BUILD_MB / 1024,
-        NORMAL_BUILD_MB / 1024
-    )
+pub fn rules(lane: Lane) -> Option<String> {
+    match lane {
+        Lane::Light => Some(format!(
+            "a free slot can wait: a third light job needs {} GB of free RAM",
+            THIRD_LIGHT_MB / 1024
+        )),
+        Lane::Build => Some(format!(
+            "a free slot can wait: a third build needs {} GB of free RAM, a normal build beside another one {} GB, and at most {GOLDENS_AT_ONCE} golden runs go at once",
+            THIRD_BUILD_MB / 1024,
+            NORMAL_BUILD_MB / 1024
+        )),
+        Lane::Local | Lane::Cloud | Lane::Penpot => None,
+    }
 }
 
 /// A slot's state.
@@ -758,12 +784,12 @@ impl View {
             .find(|ticket| !ticket.waits && !(full && is_golden_run(&ticket.who.job)))
     }
 
-    /// Why a waiting place stays in line although a build slot is free: `None` when it may start,
-    /// and also when all slots are held or it is somebody else's turn. `settle_secs` is how long
-    /// a build that just started has to take its memory, and `free_mb` the free RAM, which is
-    /// only asked for when it decides.
+    /// Why a waiting place stays in line although a build or light slot is free: `None` when it may
+    /// start, and also when all slots are held or it is somebody else's turn. `settle_secs` is how
+    /// long a build that just started has to take its memory (a light job at most
+    /// [`LIGHT_SETTLE_SECS`]), and `free_mb` the free RAM, which is only asked for when it decides.
     pub fn pause(&self, id: &str, settle_secs: u64, free_mb: &mut dyn FnMut() -> Option<u64>) -> Option<Pause> {
-        if self.lane != Lane::Build || self.open() == 0 {
+        if !matches!(self.lane, Lane::Build | Lane::Light) || self.open() == 0 {
             return None;
         }
         let me = self.waiting().find(|ticket| ticket.id == id)?;
@@ -773,7 +799,14 @@ impl View {
         if self.turn()?.id != id {
             return None;
         }
-        let needs_mb = ram_for(self.holders().count(), me.priority)?;
+        if self.holders().any(|lock| lock.ticket.as_deref().is_some_and(is_front)) {
+            return Some(Pause::Measuring);
+        }
+        let needs_mb = ram_for(self.lane, self.holders().count(), me.priority)?;
+        let settle_secs = match self.lane {
+            Lane::Light => settle_secs.min(LIGHT_SETTLE_SECS),
+            _ => settle_secs,
+        };
         if self.holders().any(|lock| lock.held < settle_secs) {
             return Some(Pause::Settling);
         }
@@ -1503,8 +1536,8 @@ impl Awake {
 }
 
 /// Waits in line until `place` holds a slot. `give_up_at` is a time in seconds since the epoch;
-/// `report` sees every look at the queue, for progress messages, with the reason when the build
-/// lane keeps a free slot from this run. It can break the wait off.
+/// `report` sees every look at the queue, for progress messages, with the reason when the lane
+/// keeps a free slot from this run. It can break the wait off.
 ///
 /// # Errors
 ///
@@ -1546,7 +1579,7 @@ pub fn wait_turn(
             Some(Pause::Ram { .. } | Pause::Settling) => (GLANCE, GLANCE),
             // The open slot could not be taken yet: Windows may still be deleting its old file.
             None if my_turn => (POLL, POLL),
-            Some(Pause::Goldens) | None => pace(view.behind(place.id()), std::process::id()),
+            Some(Pause::Goldens | Pause::Measuring) | None => pace(view.behind(place.id()), std::process::id()),
         };
         rest(step, most, || {
             awake.trust_beats();
@@ -1564,7 +1597,7 @@ pub struct Held {
     pub hold: Hold,
 }
 
-/// The light slots of a run that is `--alone`: both of them, or it has the card not to itself.
+/// The light slots of a run that is `--alone`: every one, or it has the card not to itself.
 #[derive(Debug)]
 pub struct Lights {
     slots: Vec<(Place, Option<Hold>)>,
@@ -1703,7 +1736,7 @@ impl Lights {
 /// How a wait for the whole card ended.
 #[derive(Debug)]
 pub enum Alone {
-    /// It has both light slots, and the card when it waited for that too: the card's slot first.
+    /// It has every light slot, and the card when it waited for that too: the card's slot first.
     Ready(Vec<Held>),
     /// `release` or `cancel` asked it to leave.
     Asked,
@@ -1719,10 +1752,10 @@ fn light_held() -> Duration {
         .map_or(LIGHT_HELD, Duration::from_secs)
 }
 
-/// Waits until a run that is `--alone` has both light slots and the card. `card` is its place in
+/// Waits until a run that is `--alone` has every light slot and the card. `card` is its place in
 /// the card's line, or `None` when its thread holds the card with a `take` already. While it is the
-/// first in line for the card it is at the front of the light line, and until it has both light
-/// slots its place says that it waits, so the next card job goes first. `report` sees every look:
+/// first in line for the card it is at the front of the light line, and until it has every
+/// light slot its place says that it waits, so the next card job goes first. `report` sees every look:
 /// the lane it waits for, the place it waits in, and how many light slots it holds.
 ///
 /// # Errors
@@ -1879,7 +1912,7 @@ mod tests {
     #[test]
     fn the_lanes_have_the_lock_files_asset_forge_reads() {
         assert_eq!(Lane::Local.slots(), ["gpu.lock"]);
-        assert_eq!(Lane::Light.slots(), ["light-1.lock", "light-2.lock"]);
+        assert_eq!(Lane::Light.slots(), ["light-1.lock", "light-2.lock", "light-3.lock"]);
         assert_eq!(Lane::parse("Light"), Some(Lane::Light));
         assert_eq!(Lane::Light.name(), "light");
         assert!(Lane::GPU.contains(&Lane::Light), "a light job runs on the card too");
@@ -2317,13 +2350,16 @@ mod tests {
     }
 
     #[test]
-    fn the_ram_a_build_needs_follows_how_many_run_and_its_class() {
+    fn the_ram_a_job_needs_follows_its_lane_how_many_run_and_its_class() {
         for class in Priority::SERVED {
-            assert_eq!(ram_for(0, class), None, "an empty lane never stands still");
-            assert_eq!(ram_for(2, class), Some(THIRD_BUILD_MB));
+            assert_eq!(ram_for(Lane::Build, 0, class), None, "an empty lane never stands still");
+            assert_eq!(ram_for(Lane::Build, 2, class), Some(THIRD_BUILD_MB));
+            assert_eq!(ram_for(Lane::Light, 0, class), None);
+            assert_eq!(ram_for(Lane::Light, 1, class), None);
+            assert_eq!(ram_for(Lane::Light, 2, class), Some(THIRD_LIGHT_MB));
         }
-        assert_eq!(ram_for(1, Priority::Merge), None);
-        assert_eq!(ram_for(1, Priority::Normal), Some(NORMAL_BUILD_MB));
+        assert_eq!(ram_for(Lane::Build, 1, Priority::Merge), None);
+        assert_eq!(ram_for(Lane::Build, 1, Priority::Normal), Some(NORMAL_BUILD_MB));
     }
 
     #[test]
@@ -2364,7 +2400,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_build_lane_asks_for_ram() {
+    fn a_lane_without_ram_rules_never_asks_for_ram() {
         let home = home("noram");
         let a = join(&home, Lane::Penpot, "A", Priority::Normal);
         let view = scan(&home, Lane::Penpot, Some(a.id()));
@@ -2373,6 +2409,64 @@ mod tests {
         let view = scan(&home, Lane::Penpot, Some(b.id()));
         assert_eq!(view.pause(b.id(), 90, &mut || panic!("nobody asks")), None);
         drop((a, b));
+        done(&home);
+    }
+
+    #[test]
+    fn a_third_light_job_waits_until_the_last_one_has_settled_and_ram_is_free() {
+        let home = home("thirdlight");
+        let two = ["A", "B"].map(|thread| {
+            let place = join(&home, Lane::Light, thread, Priority::Normal);
+            let view = scan(&home, Lane::Light, Some(place.id()));
+            assert_eq!(view.pause(place.id(), 90, &mut || panic!("nobody asks")), None);
+            let hold = try_take(&home, &view, &place, 600, true).unwrap().unwrap();
+            (place, hold)
+        });
+        let third = join(&home, Lane::Light, "C", Priority::Merge);
+        let mut view = scan(&home, Lane::Light, None);
+        assert_eq!(view.pause(third.id(), 90, &mut || Some(32_000)), Some(Pause::Settling));
+        // A picture has its memory much sooner than a build.
+        for (_, slot) in &mut view.slots {
+            if let Slot::Held(lock) = slot {
+                lock.held = LIGHT_SETTLE_SECS;
+            }
+        }
+        let short = |free_mb| {
+            Some(Pause::Ram {
+                needs_mb: THIRD_LIGHT_MB,
+                free_mb,
+            })
+        };
+        assert_eq!(view.pause(third.id(), 90, &mut || None), short(None));
+        let less = THIRD_LIGHT_MB - 1;
+        assert_eq!(view.pause(third.id(), 90, &mut || Some(less)), short(Some(less)));
+        assert_eq!(view.pause(third.id(), 90, &mut || Some(THIRD_LIGHT_MB)), None);
+        drop((two, third));
+        done(&home);
+    }
+
+    #[test]
+    fn a_light_job_never_starts_beside_the_measurement_of_an_older_gpu_lock() {
+        let home = home("oldalone");
+        // It knows two light slots, holds both and measures; the third one is free.
+        let bench = [0, 1].map(|nth| {
+            let front = Some(Kept::front(nth));
+            let place = Place::join(&home, Lane::Light, who("Bench"), Kind::Run, Priority::Merge, front).unwrap();
+            let view = scan(&home, Lane::Light, Some(place.id()));
+            let hold = try_take(&home, &view, &place, 600, true).unwrap().unwrap();
+            (place, hold)
+        });
+        let light = join(&home, Lane::Light, "Stills", Priority::Merge);
+        let view = scan(&home, Lane::Light, None);
+        assert_eq!(view.open(), 1);
+        assert_eq!(view.pause(light.id(), 0, &mut || Some(32_000)), Some(Pause::Measuring));
+        for (place, hold) in &bench {
+            hold.release(&home, place, "done");
+        }
+        drop(bench);
+        let view = scan(&home, Lane::Light, None);
+        assert_eq!(view.pause(light.id(), 0, &mut || Some(0)), None);
+        drop(light);
         done(&home);
     }
 
