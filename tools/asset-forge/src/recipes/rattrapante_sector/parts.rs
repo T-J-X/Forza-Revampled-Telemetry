@@ -703,28 +703,29 @@ fn lens_bounds(v: &View) -> [f32; 4] {
 /// The sapphire's setting: a polished lip either side of a rolled titanium top, round the sector.
 pub fn lens_setting(v: &View) -> Part {
     const WIDTH: f32 = 14.0;
-    // A polished lip either side, a fine groove, then a satin land that crowns.
-    const LIP: f32 = 2.0;
-    const GROOVE: f32 = 2.5;
+    // A picture frame: one satin land that stands highest at the crystal and leans outwards, so
+    // each side is one face with one light on it, between two polished lips.
+    const LIP: f32 = 1.8;
+    const GROOVE: f32 = 2.3;
     let [r0, r1, half] = v.lens;
     let f = lens_field(v);
     let field = |x: f32, y: f32| (f(x, y) + 0.5 * WIDTH).min(0.5 * WIDTH - f(x, y));
     let zones = [
         Zone {
             to: LIP,
-            height: Box::new(|_, _, d| 4.1 - (LIP - d) * 0.55),
+            height: Box::new(|x, y, d| (if f(x, y) > 0.0 { 4.4 } else { 2.4 }) - (LIP - d) * 0.6),
             mat: 1,
         },
         Zone {
             to: GROOVE,
-            height: Box::new(|_, _, _| 3.0),
+            height: Box::new(|x, y, _| if f(x, y) > 0.0 { 3.4 } else { 1.4 }),
             mat: 3,
         },
         Zone {
             to: f32::INFINITY,
-            height: Box::new(|_, _, d| {
-                let u = (1.0 - (d - GROOVE) / (0.5 * WIDTH - GROOVE)).max(0.0);
-                5.8 - 1.25 * u * u
+            height: Box::new(|x, y, _| {
+                let q = 0.5 * WIDTH - f(x, y) - GROOVE;
+                6.8 - 0.34 * q - 0.012 * q * q
             }),
             mat: 0,
         },
