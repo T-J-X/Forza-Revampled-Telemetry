@@ -2,21 +2,20 @@
 
 ## Now
 
-- Stage: plates
-- The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) has been at work again since 2026-12-22 06:02 UTC: plate v2 to the film's bar, board v4 and code v2 beside it. Draft pull request #143.
-- On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the movement as Lead · Design approved it and the light, colours and bent flats of look test 5 (`97cd0766`, 13:07 UTC), code v2 (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
-- Lead · Design passed board v3 (R0, 2026-12-16) and answered the five questions about plate v2 on 2026-12-22 (`20261222-1040_open-rulings-2.md`, rows 125 to 129): carbon on the main plate only, the track stays plain satin black, the ruby stands still in the bar, a broad steel ring with 180 teeth and no gilt wheel, ticks in the red sector by the car. The redrawn movement: "yes, go on to board v4".
-- Look test 5 (12:40 UTC) settled the light and the metal beside photos 03, 06 and 12 and the film. Since then (13:25 UTC): the gold markers end as on photo 06, cut square at the track with one small bright facet inside, and marker, numeral, gear lens and gear stand 10 px apart. Every part of both views is being rendered for board v4.
-- The drawing code for these pictures is written and passes clippy and its tests in a scratch copy; it comes onto the branch after stage 4.
-- Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `2628b29f`).
+- Stage: board. v4 has been with the reviewers since 2026-12-22, 15:10 UTC.
+- The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) is at work. Draft pull request #143.
+- Board v4 is finished (2026-12-22, 15:10 UTC): both views in seven states at 4K, the sheets beside the photos and the film, the catch-up strip, and a car each with low, high and electric revs. In `D:\FH6\dashes\rattrapante_sector\boards\v4\` and in Penpot (ids in its `README.md`).
+- The R0 request is with Orchestrator · Hypercar and Lead · Design: `D:\FH6\orchestrators\reviewers\requests\20261222-1509_RattrapanteSector_board_v4_R0.md`. It asks for the recreation terms part by part, and for the hand on a deep bounce of the limiter.
+- On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the board's shapes and light, code v2 without its look (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
+- The drawing code for the new pictures lies in a scratch copy; it comes onto the branch after stage 4.
+- Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `300eaf79`).
 - Code v1's GPU cost was 0.67 to 0.71 ms in the cockpit view, over the 0.5 ms budget. Code v2 draws the hardware only where a picture shows something; not measured yet. The goldens have not run.
 - The worktree has changed files of plate v1.5 under `assets/`, and the shared ledgers must stay out of any commit.
-- Needs: the 3070, then Penpot, then a look by Asset check and Lead · Design, then a panel seat.
 - These pages were rewritten on 2026-12-21 and checked against `00f3bc7e` on 2026-12-22. The old ones are in `D:\FH6\dashes\rattrapante_sector\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Board v4: compose both views from the test renders (`boards\v4\proto\board4.mjs`), judge them at 1:1 beside photos 03, 06 and 12 and film stills 02, 04 and 07, correct the recipe where a part falls short, and send Lead · Design the R0 request with the pre-check's output. Proof: the file in `D:\FH6\orchestrators\reviewers\requests\`.
+The final plates: build `asset-forge`, render every part of both views once through the recipe (`asset-forge --masters rattrapante_sector build --set rattrapante_sector`), hold them against the board's pictures at 1:1, run `asset-forge gate --level recreation`, and put the row in Asset check's inbox. They count as final only with the yes on board v4. Proof: the row in `D:\FH6\orchestrators\asset-check\INBOX.md`.
 
 ## Left, in order
 
