@@ -186,6 +186,7 @@ impl OsdHost {
             View::Hood => effective.bonnet_anchor_y,
             View::Chase => effective.chase_anchor_y,
         } as f32);
+        self.ctl.edit.live_dash = Some(model::theme_for_view(effective, self.ctl.edit.view));
     }
 
     /// Sets the font families the Font row offers (from the loaded faces).
@@ -306,7 +307,7 @@ impl OsdHost {
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
     pub fn update(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
         self.live_rpm = input.telemetry.current_engine_rpm;
-        let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
+        let to = self.targets(input, kit, frame, cfg);
         self.anim.update(&to, input.dt);
         if self.carousel_visible(cfg) {
             for (theme, cluster) in &mut self.thumbs {
@@ -320,7 +321,7 @@ impl OsdHost {
     /// Snaps motion to its targets and warms the thumbnails (previews).
     pub fn settle(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
         self.live_rpm = input.telemetry.current_engine_rpm;
-        let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
+        let to = self.targets(input, kit, frame, cfg);
         self.anim.settle(&to);
         for (_, cluster) in &mut self.thumbs {
             for _ in 0..30 {
@@ -329,11 +330,17 @@ impl OsdHost {
         }
     }
 
-    /// `to` with the live cluster's revs, which the focus platter's light breathes with.
-    fn with_revs(mut to: AnimTargets, input: &FrameInput<'_>) -> AnimTargets {
-        to.rev = input.signals.rpm_fraction;
-        to.at_shift = input.signals.shift_fraction >= 1.0;
-        to
+    /// Where motion heads this frame, with the live cluster's revs, which the focus platter's
+    /// light breathes with.
+    fn targets(&self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) -> AnimTargets {
+        // The Limiter light row holds the dash on its limiter, and red under a menu row for that
+        // long reads as a warning: its light keeps the accent.
+        let held = self.ctl.focused_row(cfg, &*self.fit) == Some(RowId::LimiterStyle);
+        AnimTargets {
+            rev: input.signals.rpm_fraction,
+            at_shift: input.signals.shift_fraction >= 1.0 && !held,
+            ..draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame)
+        }
     }
 
     /// The layout the live cluster is drawn with while the OSD is open.

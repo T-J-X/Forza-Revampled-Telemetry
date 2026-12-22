@@ -197,9 +197,10 @@ pub struct CatalogEntry {
     pub build_order: u8,
     /// The family's pattern-setter (★), built before its siblings.
     pub pattern_setter: bool,
-    /// Whether a light on the dash flashes or swells on the limiter, as the OSD's Limiter light
-    /// row says. False where the limiter burns steady whatever the row says, and the row's help
-    /// line then says so. `dash_gates` holds every dash to this.
+    /// Whether a light on the dash flashes ten times a second on the limiter in Strobe and swells
+    /// in Breath, as the OSD's Limiter light row says. False where the limiter burns steady
+    /// whatever the row says, and the row's help line then says so. `dash_gates` measures both and
+    /// holds every dash to this.
     pub limiter_light: bool,
 }
 

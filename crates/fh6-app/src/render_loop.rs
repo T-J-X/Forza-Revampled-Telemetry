@@ -40,8 +40,9 @@ const IDLE_WAIT: Duration = Duration::from_millis(50);
 const FALLBACK_REFRESH: Duration = Duration::from_micros(16_667);
 /// Benchmarks discard this much warm-up.
 const BENCH_WARMUP: Duration = Duration::from_secs(2);
-/// Longest `dt` a cluster sees (after a hide, a stall or a debugger pause).
-const MAX_DT: f32 = 0.1;
+/// Longest `dt` a cluster sees (after a hide, a stall or a debugger pause). The live dyno takes
+/// no longer steps, so both count the same time on the limiter.
+const MAX_DT: f32 = fh6_osd::dyno::MAX_STEP;
 /// After the OSD closes, keep drawing its working config until the saved file has been
 /// reloaded (so nothing flickers back), for at most this long.
 const FOLLOW_SAVE: Duration = Duration::from_secs(2);

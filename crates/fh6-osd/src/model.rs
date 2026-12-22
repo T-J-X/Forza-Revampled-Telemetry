@@ -429,6 +429,9 @@ pub struct EditState {
     /// The anchor height the live view really uses for the edited view (a car profile may move
     /// it); `None` = the config's own anchor.
     pub live_anchor_y: Option<f32>,
+    /// The dash the live view really shows for the edited view (a car profile can have its own);
+    /// `None` = the config's own.
+    pub live_dash: Option<ClusterTheme>,
     /// A charm declaration that replaces one dash's own ([`charm::declaration`]) for previews and
     /// tests only (`preview-export`'s charm review states): the overlay never sets it.
     pub charm_override: Option<(ClusterTheme, CharmDecl)>,
@@ -447,6 +450,7 @@ impl Default for EditState {
             camera: CameraApply::NextLaunch,
             profile_override: false,
             live_anchor_y: None,
+            live_dash: None,
             charm_override: None,
             revs: RevsView::Hidden,
         }
@@ -857,7 +861,8 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     out.clear();
     if row == RowId::LimiterStyle && !ctx.edit.profile_override {
         // What the chosen light does on the dash in the live view, which is on its limiter now.
-        let dash = catalog::entry(theme_for_view(ctx.cfg, ctx.edit.view));
+        let shown = ctx.edit.live_dash;
+        let dash = catalog::entry(shown.unwrap_or_else(|| theme_for_view(ctx.cfg, ctx.edit.view)));
         let light = match ctx.cfg.limiter_style {
             _ if dash.is_some_and(|d| !d.limiter_light) => "Nothing flashes on this dash's limiter",
             LimiterStyle::Strobe => "Flashes ten times a second on the limiter",

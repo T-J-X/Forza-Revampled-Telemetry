@@ -89,7 +89,8 @@ pub struct AnimTargets {
     /// The live cluster's rpm as a fraction of the limiter (0..1), which the platter's light
     /// breathes with.
     pub rev: f32,
-    /// The live cluster is at or past its shift point.
+    /// The platter's light turns to the shift colour: the live cluster is at or past its shift
+    /// point, and the focused row does not hold it there.
     pub at_shift: bool,
 }
 

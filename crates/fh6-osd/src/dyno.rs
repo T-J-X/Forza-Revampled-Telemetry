@@ -4,9 +4,7 @@
 use crate::revs::DEFAULT_SHIFT_SHARE;
 use fh6_core::telemetry::FH6TelemetryData;
 use fh6_core::LimiterStyle;
-use fh6_kit::{
-    auto_shift_cap, effective_shift_rpm, LimiterLatch, Strobe, StrobeClock, AUTO_SHIFT_WINDOW_RPM, MIN_LIMITER_RPM,
-};
+use fh6_kit::{auto_shift_cap, effective_shift_rpm, LimiterLatch, Strobe, AUTO_SHIFT_WINDOW_RPM, MIN_LIMITER_RPM};
 
 /// Seconds of sweep per full six-gear cycle at rate 1.
 const CYCLE: f32 = 6.0;
@@ -29,14 +27,18 @@ const DWELL_FROM: f32 = 0.6;
 const CLIMB_S: f32 = 0.9;
 /// A whole number of the limiter strobe's cycles.
 const HOLD_S: f32 = 1.6;
+/// How long before the end of its last strobe cycle a hold ends (s): in the middle of the dark
+/// half. A dash times its strobe itself and can be a few milliseconds or a frame off the dyno,
+/// and would show the first frame of one more flash if the hold ran to the end.
+const END_EARLY: f32 = 0.5 * (1.0 - Strobe::LIMITER.duty) / Strobe::LIMITER.hz;
 /// In shares of the band per second.
 const FALL_RATE: f32 = 0.73;
 /// Holds without a press; then the ordinary sweep, so a 10 Hz strobe never runs for as long as
 /// the menu is left on the row.
 const ROUNDS: u8 = 3;
-/// The longest step of a frame (s): the dash's clocks take no more either (`MAX_DT` in the
-/// overlay's render loop), so a stall does not end a hold inside a strobe cycle.
-const MAX_STEP: f32 = 0.1;
+/// The longest step of a frame (s). The overlay's render loop caps the dash's clocks with it
+/// too, so a stall does not end a hold inside a strobe cycle.
+pub const MAX_STEP: f32 = 0.1;
 
 /// Where the climb ends and a hold drops to (rpm): under the limiter's release, and under the
 /// release of an automatic shift point, because PorscheAnalog flashes from there.
@@ -233,7 +235,7 @@ impl LiveDynoGenerator {
             }
             Stage::Hold(until) => {
                 // What the dash's strobe clock would read on this frame.
-                if self.on_for.is_some_and(|t| t + dt + StrobeClock::LEAD >= until) {
+                if self.on_for.is_some_and(|t| t + dt + END_EARLY >= until) {
                     self.stage = Stage::Fall;
                     self.share = top;
                 }
@@ -251,8 +253,8 @@ impl LiveDynoGenerator {
         }
     }
 
-    /// Puts the dash on its limiter for at least [`HOLD_S`], to the end of a strobe cycle: a cut
-    /// cycle would show as a stray short flash.
+    /// Puts the dash on its limiter for [`HOLD_S`] or a little more, up to the dark half of a
+    /// strobe cycle ([`END_EARLY`]): a cut flash would show as a stray short one.
     fn hold(&mut self) {
         let hz = Strobe::LIMITER.hz;
         // A dash that is on its limiter already does not start its strobe clock again.

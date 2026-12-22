@@ -13,7 +13,7 @@
 //!   through the hold toggle and never does both.
 use crate::fit::CockpitFit;
 use crate::keyboard::{KeyOutcome, Keyboard};
-use crate::model::{self, Ctx, EditState, RowId, RowKind, Tab};
+use crate::model::{self, Ctx, EditState, RowId, RowKind, RowList, Tab};
 use crate::remap::{RemapCapture, RemapOutcome};
 use crate::revs::RevsBackend;
 use fh6_core::config::MASK_MANUAL_LOCK;
@@ -185,11 +185,40 @@ pub struct Notice {
 /// How long notices stay up.
 pub const NOTICE_TIME: Duration = Duration::from_millis(2200);
 
+/// Which row of a tab has focus: the row itself, which keeps the focus when others come or go,
+/// and its place in the list.
+#[derive(Debug, Clone, Copy, Default)]
+struct Focus {
+    at: usize,
+    row: Option<RowId>,
+}
+
+impl Focus {
+    fn on(rows: &RowList, at: usize) -> Self {
+        Self { at, row: rows.get(at) }
+    }
+
+    /// Its place in `rows`. Where its row is gone it keeps the place, but Relearn hands it to the
+    /// car's Shift point: a second press on Right would turn the car's shift lights off on the row
+    /// above, and make the dash flash on the one below.
+    fn place(self, rows: &RowList) -> usize {
+        let find = |row| rows.as_slice().iter().position(|r| *r == row);
+        let gone = |row| find(RowId::CarShift).filter(|_| row == RowId::Relearn);
+        let at = self.row.and_then(|row| find(row).or_else(|| gone(row)));
+        at.unwrap_or(self.at).min(rows.len().saturating_sub(1))
+    }
+
+    /// Settles on the row it has in `rows`.
+    fn follow(&mut self, rows: &RowList) {
+        *self = Self::on(rows, self.place(rows));
+    }
+}
+
 /// The OSD's navigation and editing state.
 #[derive(Debug, Clone)]
 pub struct OsdController {
     tab: Tab,
-    focus: [usize; 5],
+    focus: [Focus; 5],
     mode: Mode,
     /// Edit state shared with the rows.
     pub edit: EditState,
@@ -213,7 +242,7 @@ impl OsdController {
     pub fn new() -> Self {
         Self {
             tab: Tab::Cluster,
-            focus: [0; 5],
+            focus: [Focus::default(); 5],
             mode: Mode::Browse,
             edit: EditState::default(),
             keyboard: Keyboard::default(),
@@ -248,15 +277,10 @@ impl OsdController {
         self.tab = tab;
     }
 
-    /// The focused row index on the active tab.
+    /// The focused row's index in `rows`, the active tab's rows now.
     #[must_use]
-    pub fn focus_index(&self) -> usize {
-        self.focus[self.tab.index()]
-    }
-
-    /// Sets the focused row index on the active tab (previews, tests).
-    pub fn set_focus_index(&mut self, i: usize) {
-        self.focus[self.tab.index()] = i;
+    pub fn focus_index(&self, rows: &RowList) -> usize {
+        self.focus[self.tab.index()].place(rows)
     }
 
     /// Jumps to `tab` and focuses `row` there (previews, tests). Returns false, focusing the
@@ -265,7 +289,7 @@ impl OsdController {
         self.tab = tab;
         let rows = model::rows(tab, self.ctx(cfg, fit));
         let found = rows.as_slice().iter().position(|r| *r == row);
-        self.set_focus_index(found.unwrap_or(0));
+        self.focus[tab.index()] = Focus::on(&rows, found.unwrap_or(0));
         found.is_some()
     }
 
@@ -273,7 +297,7 @@ impl OsdController {
     #[must_use]
     pub fn focused_row(&self, cfg: &AppConfig, fit: &dyn CockpitFit) -> Option<RowId> {
         let rows = model::rows(self.tab, self.ctx(cfg, fit));
-        rows.get(self.focus_index().min(rows.len().saturating_sub(1)))
+        rows.get(self.focus_index(&rows))
     }
 
     /// The mode.
@@ -416,16 +440,14 @@ impl OsdController {
             }
         }
         let fire = self.repeater.update(held, pressed, now);
-        if fire.count == 0 {
-            return;
-        }
         let rows = model::rows(self.tab, self.ctx(cfg, &*fit));
+        let ti = self.tab.index();
+        self.focus[ti].follow(&rows);
         let n = rows.len();
-        if n == 0 {
+        if fire.count == 0 || n == 0 {
             return;
         }
-        let ti = self.tab.index();
-        let cur = self.focus[ti].min(n - 1);
+        let cur = self.focus[ti].at;
         match fire.dir {
             UP | DOWN => {
                 let d: i64 = if fire.dir == UP { -1 } else { 1 };
@@ -438,7 +460,7 @@ impl OsdController {
                         f = f.clamp(0, n as i64 - 1);
                     }
                 }
-                self.focus[ti] = f as usize;
+                self.focus[ti] = Focus::on(&rows, f as usize);
                 out.moved = true;
             }
             LEFT | RIGHT => {
@@ -463,11 +485,8 @@ impl OsdController {
                         self.start_remap(now);
                     }
                     if e.rows {
-                        // A row that is gone (Relearn, once pressed) gives the focus to the one
-                        // above it: the next one can belong to another section.
                         let rows = model::rows(self.tab, self.ctx(cfg, &*fit));
-                        let at = rows.as_slice().iter().position(|r| *r == row);
-                        self.focus[ti] = at.unwrap_or(cur.saturating_sub(1)).min(rows.len().saturating_sub(1));
+                        self.focus[ti].follow(&rows);
                     }
                 }
             }
@@ -540,6 +559,12 @@ mod tests {
             }
         }
 
+        /// The focused row's place in the list.
+        fn at(&self) -> usize {
+            let rows = model::rows(self.ctl.tab(), self.ctl.ctx(&self.cfg, &self.fit));
+            self.ctl.focus_index(&rows)
+        }
+
         fn frame(&mut self, t: u64, press: u16, release: u16) -> NavOutput {
             self.held = (self.held | press) & !release;
             let input = NavInput {
@@ -578,14 +603,14 @@ mod tests {
         let mut r = Rig::new();
         let last = model::rows(Tab::Cluster, r.ctl.ctx(&r.cfg, &r.fit)).len() - 1;
         r.tap(0, UP);
-        assert_eq!(r.ctl.focus_index(), last, "wrapped to the last Cluster row");
+        assert_eq!(r.at(), last, "wrapped to the last Cluster row");
         // Hold down: first press moves, repeats clamp at the end.
         r.frame(100, DOWN, 0);
-        assert_eq!(r.ctl.focus_index(), 0, "press wraps from the last row");
+        assert_eq!(r.at(), 0, "press wraps from the last row");
         for t in (116..2000).step_by(16) {
             r.frame(t, 0, 0);
         }
-        assert_eq!(r.ctl.focus_index(), last, "repeats stop at the end");
+        assert_eq!(r.at(), last, "repeats stop at the end");
     }
 
     #[test]
@@ -648,11 +673,11 @@ mod tests {
             assert_eq!(o, NavOutput::default(), "{b:#06x}");
         }
         assert_eq!(r.ctl.tab(), Tab::Cluster);
-        assert_eq!(r.ctl.focus_index(), 0);
+        assert_eq!(r.at(), 0);
         assert_eq!(r.cfg, before);
         // ABXY held together with the D-pad: only the D-pad counts.
         r.frame(1000, DOWN | 0x1000, 0);
-        assert_eq!(r.ctl.focus_index(), 1);
+        assert_eq!(r.at(), 1);
     }
 
     #[test]

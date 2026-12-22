@@ -333,7 +333,7 @@ pub fn tab_slots(fonts: &Fonts) -> ([f32; 5], [f32; 5], f32) {
 #[must_use]
 pub fn targets(ctl: &OsdController, cfg: &AppConfig, fit: &dyn CockpitFit, fonts: &Fonts, frame: Frame) -> AnimTargets {
     let rows = model::rows(ctl.tab(), ctl.ctx(cfg, fit));
-    let fi = ctl.focus_index().min(rows.len().saturating_sub(1));
+    let fi = ctl.focus_index(&rows);
     let (geo, total) = geometry(&rows, ctl.ctx(cfg, fit), fi);
     let g = geo[fi];
     let scroll = scroll_target(&geo[..rows.len()], fi, total);
@@ -1339,7 +1339,7 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     let fit = inp.fit;
     let ctx = inp.ctl.ctx(inp.cfg, fit);
     let list = model::rows(inp.ctl.tab(), ctx);
-    let fi = inp.ctl.focus_index().min(list.len().saturating_sub(1));
+    let fi = inp.ctl.focus_index(&list);
     let (geo, total) = geometry(&list, ctx, fi);
     let mut heading = Line::new();
     let scroll = inp.anim.scroll.value();
