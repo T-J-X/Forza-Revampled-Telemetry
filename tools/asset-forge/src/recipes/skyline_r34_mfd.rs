@@ -78,7 +78,7 @@ const SPEEDO_HUB: (f32, f32, f32) = (22.0, 10.0, 2.0);
 /// body (x0, x1, top, bottom, corner radius), the blend width, and the sprite's frame (x, y, w, h).
 pub const ARCH_TACH: (f32, f32, f32) = (20.0, -40.0, 264.0);
 pub const ARCH_SPEEDO: (f32, f32, f32) = (478.0, -40.0, 224.0);
-pub const PANEL_BODY: (f32, f32, f32, f32, f32) = (-238.0, 700.0, 20.0, 222.0, 40.0);
+pub const PANEL_BODY: (f32, f32, f32, f32, f32) = (-244.0, 702.0, -40.0, 222.0, 40.0);
 const PANEL_BLEND: f32 = 24.0;
 pub const PANEL_FRAME: (f32, f32, f32, f32) = (-252.0, -316.0, 966.0, 548.0);
 /// The MFD housing (outer w x h, corner radius) and its centre; the screen opening (centre
@@ -256,7 +256,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         (
             mfd_housing(&plastic),
             "mfd_housing",
-            format!("MFD housing {}x{} at {MFD_CENTRE:?}: moulded charcoal with a deep step to the screen, the joystick's chrome ring and knob, the button row; the REV. LED is its own sprite", MFD.0, MFD.1),
+            format!("MFD housing {}x{} at {MFD_CENTRE:?}: moulded charcoal with a stepped bezel round the LCD's black glass, the joystick's chrome ring and knob, the button row; the REV. LED is its own sprite", MFD.0, MFD.1),
         ),
         (
             rev_led(),
@@ -559,8 +559,11 @@ fn panel_sdf(x: f32, y: f32) -> f32 {
     let (hx, hy) = ((x1 - x0) * 0.5 - r, (bottom - top) * 0.5 - r);
     let (dx, dy) = ((x - (x0 + x1) * 0.5).abs() - hx, (y - (top + bottom) * 0.5).abs() - hy);
     let body = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - r;
+    // Each arch is its circle's upper half (cut at y = 0, inside the body), so the sides run
+    // straight down from the arches' widest point and no arc bulges below the body.
+    let arch = |a: (f32, f32, f32)| circle(a).max(y);
     geom::smin(
-        geom::smin(circle(ARCH_TACH), circle(ARCH_SPEEDO), PANEL_BLEND),
+        geom::smin(arch(ARCH_TACH), arch(ARCH_SPEEDO), PANEL_BLEND),
         body,
         PANEL_BLEND,
     )
@@ -594,14 +597,15 @@ fn panel_outline(n: usize) -> Outline {
 fn binnacle() -> Scene {
     let (x, y, w, h) = PANEL_FRAME;
     let mut s = plate("skyline_r34_mfd_binnacle", Frame::rect(x, y, w, h));
-    let alu = mat::brushed([0.42, 0.43, 0.45]).rough(0.36).named("r34_binnacle_alu");
+    let alu = mat::brushed([0.34, 0.345, 0.36]).rough(0.44).named("r34_binnacle_alu");
     s.add(Part::extrude("binnacle", panel_outline(720), 0.0, 6.0, 2.5, alu));
     s
 }
 
-/// The MFD housing round its own centre: the moulded charcoal body with a rounded edge, a deep
-/// step down to the screen opening, the joystick (a knurled satin-chrome ring round a black knob)
-/// the button row and the REV. LED's seat. The LED is its own sprite, so the cluster can light it.
+/// The MFD housing round its own centre: the moulded charcoal body with a rounded edge, a stepped
+/// bezel round the LCD's black glass, the joystick (a knurled satin-chrome ring round a black
+/// knob), the button row and the REV. LED's seat. The LED is its own sprite, so the cluster can
+/// light it.
 fn mfd_housing(plastic: &Path) -> Scene {
     let (w, h, r) = MFD;
     let mut s = plate(
@@ -627,9 +631,9 @@ fn mfd_housing(plastic: &Path) -> Scene {
         sec(0.0, 14.0, 0),
         sec(1.5, 15.5, 0),
         sec(band * 0.45, 15.8, 0),
-        sec(band * 0.7, 14.0, 0),
-        sec(band * 0.85, 6.0, 1),
-        sec(band, 4.0, 1),
+        sec(band * 0.7, 15.2, 0),
+        sec(band * 0.85, 14.8, 1),
+        sec(band, 14.6, 1),
     ];
     s.add(Part::mesh(
         "mfd_screen_step",
@@ -637,6 +641,15 @@ fn mfd_housing(plastic: &Path) -> Scene {
         0.0,
         frame_mesh(sx, sy, sw + 2.0 * band, sh + 2.0 * band, 12.0, 0.0, &step),
         vec![plastic_mat(plastic), step_mat()],
+    ));
+    // The LCD's black glass, flush inside the step (it also covers the body's centre seam).
+    s.add(Part::extrude(
+        "mfd_lcd_glass",
+        Outline::rrect(sx, sy, sw + 2.0, sh + 2.0, 4.0, 4),
+        14.0,
+        0.5,
+        0.3,
+        mat::matte([0.003, 0.003, 0.0035]).named("r34_lcd_glass").rough(0.3),
     ));
     let (jx, jy, jr) = JOY_AT;
     s.add(Part::ring(
