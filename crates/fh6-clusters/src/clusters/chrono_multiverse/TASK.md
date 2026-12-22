@@ -2,23 +2,30 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-01
+## State on 2026-12-22, 11:40 UTC
 
-- Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
-- Exists: `RESEARCH.md` (pre-research of 2026-11-28), `spec.md`, `README.md`, eight scaffold goldens (cockpit and hood), an empty recipe, ferrofluid matcap and Fresnel masters on D: from a pre-build worktree (not on `main`).
-- Does not exist: reference photos on D:, a Penpot board, bespoke assets, `assets/clusters/chrono_multiverse/`, `HANDOVER.md`.
-- No thread, branch or pull request.
+- Status on `main`: ☐ not started (`mod.rs` is the scaffold). The work is on `claude/dash-chrono-multiverse-ef8f46`, draft PR 190.
+- Board r6.1 (Penpot page `07 · ChronoMultiverse`) passed R0 for the cockpit and the hood on 2026-12-22 09:10 UTC. The compact layout (1200 x 540, small instrument openings) gets its own board and R0 later.
+- The recipe `tools/asset-forge/src/recipes/chrono_multiverse` is written: the room (ComfyUI), the crown's look-dev and the still parts in one scene per view (Blender). **No ComfyUI or Blender job has run yet.**
+- Rulings that change the spec: one glowing seam in the rail instead of pole caps; at the limiter only the tall spike's tip flashes (`on_limiter`); the spike, the seam at 60% and the gear's rim read `limiter_held` (PR 183). The Blender crown is black first: about 20% of the liquid brighter than 0.10.
+- Stopped at 11:35 UTC for the usage reset (13:00 UTC). No lock, seat or queue place is held.
+
+### Next step
+
+1. Read PR 190's checks for `978faf47` (its `forge` job is the first compile of the metal scene) and fix what is red.
+2. Queue the release build again (build lane; `build_crown.cmd`), then the four room candidates (`CHRONO_ROOM`; two prompts, two seeds), the crown looks and the metal looks (`CHRONO_METAL`) on the local card, one job at a time.
+3. Metal light, found on the CPU with `studio.js` before any render: the parts mirror the sides of the studio, not what is overhead, so `Look::default()` in `hardware.rs` still lights them wrongly. `m1.json` reads as round copper wire and turned steel. Still wrong in it: the coil is only 29% lit, the gear magnet's face ends in a straight vertical edge, and its p95 is 0.23 (cap 0.20). Fix these, then write the light into `Look::default()`.
+4. P4 post with a 1:1 crop and the FG1 sheet, Asset check row (with FG1 to FG12, and the room's 1024 px base beside its master for A12), then Lead · Design's stage 4.
+5. One row in `mail\coordinator.md` for the kit hook: the texture's size, its GPU time at 4K and the values passed each frame. No kit code before the coordinator answers.
+6. Correct the r6.1 R0 request once `visual-review stretch` on `r6_1_04_shift.png` has run; run the blind read; bring AGENTS.md, SKILLS.md, spec.md, README.md and HISTORY.md up to the board.
+
+The CPU light tests are in `D:\FH6\dashes\chrono_multiverse\renders\2026-12-22_metal-light-test\src\`: `still/studio.js` with `m1.json` (metal), `crown/trace4.js`, `room.js` and `l6.json` (its first entry, N1, is the crown's chosen light).
 
 ## Audit 2026-12-01
 
 No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. Its "Seen across the concept dashes" section, and its findings on the siblings `FaradayMandala` and `KineticLiquidMetal`, apply as patterns to avoid (AGENTS.md).
 
 Design sign-off issue: not opened yet (2026-12-01)
-
-## State on 2026-12-16
-
-- Current step: board r6 at R0 with Lead · Design (request 20261216-0947). Next: on PASS, Blender crown look-dev broadened to match the board (wider spikes, denser lattice), then ComfyUI/Blender plates for the rail with pole caps, then Asset check. On HOLD: back to the board.
-- Blockers: none. Penpot 1x exports of 4K boards time out; export 1520x640 crop boards instead.
 
 ## What is left, in order
 
@@ -33,14 +40,14 @@ KPR1 to KPR5 in RESEARCH.md: the shared liquid-metal studio and env band, `polis
 - Done: no
 
 ### 3. Draw the Penpot board (step 2)
-Page `07 · ChronoMultiverse`, cockpit and hood: the crown arc (cockpit 1300 px, rise 50, apex y −200; hood 1600 px, rise 24) with two staggered ranks side-on, the pole-piece gear (Exo 2 800, cap 200; hood cap 150) at (0, −20), speed at (+290, −10), twelve 30 px pole caps at y −292, four ferro-drops in a car footprint; answers to RESEARCH.md §9 items 1 to 9; the four states per view; the collapse wave and the ferrosoliton crown.
-- Done when: the page exists with four states per view and both signature moments, and its IDs are in README.md.
-- Done: no
+Page `07 · ChronoMultiverse`: board r6.1, cockpit and hood in every rev stage. R0 PASS on 2026-12-22 (`D:\FH6\dashes\chrono_multiverse\boards\r6_1_review_orch-reviewers\FINDINGS.md`). The compact layout is still to come.
+- Done when: the page exists with its states per view, R0 has passed, and its IDs are in README.md.
+- Done: no (R0 passed; the IDs are not in README.md and the compact board is not drawn)
 
 ### 4. ComfyUI and Blender assets (steps 3 and 4)
-One bespoke ComfyUI asset and one bespoke Blender asset that dress the surface (the dark studio with two softbox highlights that move with the G-light, its plate, and any pole-piece or coil hardware the board shows); the computed ferrofluid matcap and Fresnel table. Nothing baked draws a spike.
-- Done when: each asset is in `assets/clusters/chrono_multiverse/` with an ASSETS.md row and its master on D:.
-- Done: no
+The room the liquid mirrors (ComfyUI, one pass without a mask); the still parts as sprites per view and light key (Blender); the crown's look-dev as the reference for the live crown. Nothing baked draws a spike.
+- Done when: each asset is in `assets/clusters/chrono_multiverse/` with an ASSETS.md row and its master on D:, and Asset check and Lead · Design have passed them.
+- Done: no (recipe written, nothing rendered)
 
 ### 5. First build and direction check (step 5)
 Replace the scaffold with the pool and spikes roughed in; render `02_mid_cruise` in the cockpit composite and the hood render; run the blind glance read on the apex angle; post `DIRECTION CHECK ChronoMultiverse`.
