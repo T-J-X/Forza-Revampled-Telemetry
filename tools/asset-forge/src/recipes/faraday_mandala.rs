@@ -637,6 +637,7 @@ fn plate_rig() -> Rig {
         lights,
         hdri: 0.27,
         hdri_rot: key,
+        env: None,
         target: [0.0, -40.0, 0.0],
         exposure: EXPOSURE,
     }
