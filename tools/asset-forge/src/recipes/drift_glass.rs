@@ -3,11 +3,13 @@
 //! from straight above.
 //!
 //! - **The car (Blender):** a wide-body drift coupé sculpted in [`car`], lit by one studio that
-//!   stays put while the car turns under it. One plate per 15° of yaw, all the way round, so the
-//!   cluster can turn the sprite by the slip angle and cross-fade the two nearest plates: the
-//!   highlights stay on the light's side and run over the body as it slides. Its brake lamps and
-//!   the light in its cabin are emission plates for Add layers, its shadow a soft silhouette, and
-//!   the front wheel, tyre and rim, a sprite of its own that steers.
+//!   stays put while the car turns under it. The studio is painted ([`look::Tent`]): two long panels
+//!   on the ceiling and a thin band round the walls, which the lacquer mirrors as lines of light from
+//!   nose to tail. One plate per 15° of yaw, all the way round, so the cluster can turn the sprite by
+//!   the slip angle and cross-fade the two nearest plates: the highlights stay on the light's side
+//!   and run over the body as it slides. What its flanks mirror of the road its underglow lights,
+//!   its brake lamps and the light in its cabin are plates for Add layers, its shadow a soft
+//!   silhouette, and the front wheel, tyre and rim, a sprite of its own that steers.
 //! - **The kerb (Blender over a ComfyUI paint):** ribbed, painted blocks that repeat along y.
 //! - **The road and the smoke (ComfyUI):** a seamless asphalt with its speed-blurred twin and four
 //!   puffs of tyre smoke. The limiter's exhaust pops are drawn by the cluster.
@@ -17,7 +19,7 @@
 //!
 //! `cargo run --release -p asset-forge -- --masters drift_glass build --set drift_glass` (hold the
 //! local GPU lock). Each job is cached by its fingerprint, so a rebuild with nothing changed uses
-//! no GPU. `--only lights,pictures,car,brake,cabin,wheel,kerb` picks jobs (`lights` needs no
+//! no GPU. `--only lights,pictures,car,ring,brake,cabin,wheel,kerb` picks jobs (`lights` needs no
 //! GPU at all), and `asphalt`, `kerb_paint` or `smoke` one of the pictures; `DRIFT_GLASS_LOOK`
 //! runs a trial ([`look`]).
 mod car;
@@ -33,7 +35,7 @@ use crate::hero::frame::Frame;
 use crate::hero::geom::Mesh;
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::{Light, Rig};
+use crate::hero::rig::{self, Rig};
 use crate::hero::sdxl::{self, Job};
 use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
@@ -68,6 +70,17 @@ const SHADOW_DOWN: usize = 2;
 const STOPS: f32 = -3.0;
 /// The studio aims at the belt line.
 const TARGET_Z: f32 = 60.0;
+/// Height of the studio's picture (px): six to a degree, finer than any border in it.
+const TENT: usize = 1024;
+/// The lit road the car's flanks mirror, nearest band first: how far out of the underglow's tube it
+/// begins and ends (car px), and its light.
+const LIT_ROAD: [([f64; 2], f32); 5] = [
+    ([3.0, 8.0], 1.0),
+    ([8.0, 14.0], 0.72),
+    ([14.0, 22.0], 0.42),
+    ([22.0, 34.0], 0.2),
+    ([34.0, 52.0], 0.07),
+];
 /// Columns of the underglow's atlas.
 const GLOW_COLS: usize = 4;
 /// ComfyUI master size (px).
@@ -75,8 +88,12 @@ const MASTER: usize = 4096;
 /// The scrim's forged carbon (Tools · ComfyUI's v3b): flakes and their fibre directions.
 const CARBON: &str = r"D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png";
 const CARBON_DIRECTION: &str = r"D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_direction.png";
-/// One carbon tile (car px): the median flake is 7 px, about 9 cm of car.
-const CARBON_TILE: f32 = 400.0;
+/// One carbon tile (car px): the median flake is 3.5 px, 4.5 cm of car, as chopped fibre is. At
+/// twice that the bonnet reads as camouflage from the driver's seat (look test 1 and its preview).
+const CARBON_TILE: f32 = 200.0;
+/// How much of the flakes' relief stays. The library presses 0.8 px into the material, which is
+/// 1 cm of car: under a clear coat it reads as scratches.
+const RELIEF: f32 = 0.1;
 
 /// The ComfyUI pictures that ship. A prompt names only the surface or the one subject, so SDXL
 /// adds no objects of its own.
@@ -129,7 +146,7 @@ struct Book {
 
 /// Builds everything, or a trial's share of it.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
-    let (look, trial) = Look::load()?;
+    let (mut look, trial) = Look::load()?;
     let mut work = ctx.scratch("drift_glass")?;
     if trial {
         work = work.join("trial");
@@ -152,7 +169,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     if wants("lights") {
         make_lights(&out, &mut book)?;
     }
-    if ["car", "brake", "cabin"].into_iter().any(wants) {
+    if ["car", "ring", "brake", "cabin"].into_iter().any(wants) {
+        look.flakes = flat_flakes(&look.flakes, &work)?;
         let parts = car_parts(&look)?;
         if wants("car") {
             make_car(paths, &look, &parts, &work, &out, &mut book)?;
@@ -168,6 +186,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                     &mut book,
                 )?;
             }
+        }
+        if wants("ring") {
+            make_ring(paths, &look, &parts, &work, &out, &mut book)?;
         }
         if wants("brake") {
             make_brake(paths, &look, &parts, &work, &out, &mut book)?;
@@ -213,6 +234,8 @@ enum Lamps {
     Brake,
     /// The cabin: every pane is lit from inside, and nothing else is.
     Cabin,
+    /// None of them: the car in the dark, for the light its underglow throws back on it.
+    Off,
 }
 
 /// A part ready for Blender.
@@ -268,6 +291,16 @@ impl Body {
     }
 }
 
+/// The flakes' picture with [`RELIEF`] of its strength, in `dir`: the library presses the picture it
+/// colours the carbon with into the surface too.
+fn flat_flakes(src: &Path, dir: &Path) -> Result<PathBuf> {
+    let mut im = img::load(src)?.to_channels(1);
+    im.data.iter_mut().for_each(|v| *v *= RELIEF);
+    let out = dir.join("flakes.png");
+    img::save_png(&im, &out, true, false)?;
+    Ok(out)
+}
+
 /// The car's parts: cast here, or read from a trial's file.
 fn car_parts(look: &Look) -> Result<Vec<Body>> {
     #[derive(serde::Deserialize)]
@@ -312,13 +345,18 @@ fn car_parts(look: &Look) -> Result<Vec<Body>> {
 /// The hero material of a finish, with these lamps on.
 fn material(look: &Look, finish: Finish, lamps: Lamps) -> Mat {
     let braking = lamps == Lamps::Brake;
-    let forged = || {
-        mat::forged(CARBON, CARBON_TILE)
+    // The picture of the flakes is [`RELIEF`] times as strong, so the range it spans is as much wider.
+    let forged = |light: f32, name: &str| {
+        const DARK: f32 = 0.002;
+        mat::forged(&look.flakes.to_string_lossy(), CARBON_TILE)
             .set("direction", CARBON_DIRECTION)
             .set("aniso", 0.6)
-            .set("dark", 0.003)
+            .set("dark", DARK)
+            .set("light", DARK + (light - DARK) / RELIEF)
+            .rough(0.3)
             .set("coat", 1.0)
-            .set("coat_rough", 0.04)
+            .set("coat_rough", 0.02)
+            .named(name)
     };
     // The library's one builder with a colour texture; [`make_kerb`] adds the paint's file.
     let kerb = |tint: [f32; 3], name: &str| {
@@ -330,15 +368,16 @@ fn material(look: &Look, finish: Finish, lamps: Lamps) -> Mat {
             .rough(0.5)
     };
     let m = match finish {
-        // Two lobes: a satin metallic base under a hard, slightly orange-peeled lacquer.
+        // Two lobes: graphite flake under a hard lacquer. The base stays dark, so the lines of light
+        // in the lacquer carry the shape.
         Finish::Paint => Mat::new("metal", "dg_paint")
-            .color([0.17, 0.18, 0.205])
-            .rough(0.4)
-            .set("metallic", 0.7)
+            .color([0.13, 0.137, 0.157])
+            .rough(0.28)
+            .set("metallic", 0.8)
             .set("coat", 1.0)
-            .set("coat_rough", 0.045),
-        Finish::Forged => forged().set("light", 0.2).named("dg_forged"),
-        Finish::Roof => forged().set("light", 0.07).set("sparkle", 0.5).named("dg_roof"),
+            .set("coat_rough", 0.02),
+        Finish::Forged => forged(0.12, "dg_forged"),
+        Finish::Roof => forged(0.08, "dg_roof"),
         Finish::Satin => mat::matte([0.014, 0.014, 0.016]).rough(0.46).named("dg_satin"),
         // The cage and the pillars stand before the light, so they keep their shapes.
         Finish::Glass if lamps == Lamps::Cabin => mat::emissive([1.0; 3], 1.0).named("dg_glass"),
@@ -348,7 +387,7 @@ fn material(look: &Look, finish: Finish, lamps: Lamps) -> Mat {
             .named("dg_glass"),
         // Behind the glass, so it carries the glass's own reflection too.
         Finish::Cage => Mat::new("dielectric", "dg_cage")
-            .color([0.045, 0.046, 0.05])
+            .color([0.016, 0.016, 0.018])
             .rough(0.5)
             .set("coat", 1.0)
             .set("coat_rough", 0.0),
@@ -358,7 +397,11 @@ fn material(look: &Look, finish: Finish, lamps: Lamps) -> Mat {
             .named("dg_void"),
         Finish::Alloy => mat::machined_alu().set("grain", 0.6).named("dg_alloy"),
         Finish::Daylight => {
-            let on = if lamps == Lamps::Cabin { 0.0 } else { 0.55 };
+            let on = if matches!(lamps, Lamps::Cabin | Lamps::Off) {
+                0.0
+            } else {
+                0.55
+            };
             mat::emissive([0.80, 0.90, 1.0], on).named("dg_daylight")
         }
         Finish::Reflector => mat::polished(metal::CHROME).named("dg_reflector"),
@@ -380,45 +423,42 @@ fn material(look: &Look, finish: Finish, lamps: Lamps) -> Mat {
     look.finish(m)
 }
 
-/// The studio, turned so that the car stands at yaw 0 under the light of yaw `turn`.
-fn studio(look: &Look, span: f32, turn: f32) -> Rig {
-    const NAMES: [&str; 8] = ["key", "rim", "fill_a", "fill_b", "top", "lamp_5", "lamp_6", "lamp_7"];
-    let lights = look
-        .lamps
-        .iter()
-        .zip(NAMES)
-        .map(|(l, name)| {
-            Light::strip(
-                name,
-                l.az - turn,
-                l.el,
-                l.dist * span,
-                l.size[0] * span,
-                l.size[1] * span,
-                l.power,
-            )
-            .tint(l.tint)
-        })
-        .collect();
-    Rig {
-        lights,
-        hdri: look.hdri,
-        hdri_rot: look.lamps.first().map_or(-135.0, |l| l.az) - turn,
-        target: [0.0, 0.0, TARGET_Z],
-        exposure: STOPS,
-        env: None,
+/// The studio, painted: the picture Blender hangs round the car, and how bright its white is.
+struct Studio {
+    picture: PathBuf,
+    light: f32,
+}
+
+impl Studio {
+    /// Paints the look's tent into `dir`.
+    fn paint(look: &Look, dir: &Path) -> Result<Self> {
+        let (im, light) = look.tent.picture(TENT);
+        let picture = dir.join("tent.png");
+        img::save_png(&im, &picture, true, true)?;
+        Ok(Self { picture, light })
+    }
+
+    /// Round a car that stands at yaw `turn`; the car's own lamps are the only light without one.
+    fn rig(studio: Option<&Self>, turn: f32) -> Rig {
+        Rig {
+            lights: Vec::new(),
+            hdri: studio.map_or(0.0, |s| s.light),
+            hdri_rot: -turn,
+            target: [0.0, 0.0, TARGET_Z],
+            exposure: STOPS,
+            env: studio.map(|s| s.picture.clone()),
+        }
     }
 }
 
-/// A scene over `frame` with one beauty per yaw in `turns`.
-fn scene(look: &Look, name: &str, frame: [f32; 4], scale: f32, turns: &[f32]) -> Scene {
+/// A scene over `frame` with one beauty per yaw in `turns`: the car stays nose up, the studio turns.
+fn scene(look: &Look, studio: Option<&Studio>, name: &str, frame: [f32; 4], scale: f32, turns: &[f32]) -> Scene {
     let [x, y, w, h] = frame;
     let mut s = Scene::new(name, Frame::rect(x, y, w, h).scaled(scale));
-    // The studio is the car's own size in every scene, so all the parts share one light.
-    let span = CAR_FRAME[3];
-    s.rig = studio(look, span, turns.first().copied().unwrap_or(0.0));
-    let key = look.lamps.first().map_or(-135.0, |l| l.az);
-    s.swing = turns.iter().skip(1).map(|t| key - t).collect();
+    let first = turns.first().copied().unwrap_or(0.0);
+    s.rig = Studio::rig(studio, first);
+    // Without lamps the library counts a swing from its own rest key.
+    s.swing = turns.iter().skip(1).map(|t| rig::SWING[0] + first - t).collect();
     s.samples = look.samples;
     s.passes = Passes {
         swing: turns.len() > 1,
@@ -430,7 +470,9 @@ fn scene(look: &Look, name: &str, frame: [f32; 4], scale: f32, turns: &[f32]) ->
 /// The car's plates, one per yaw, and its shadow.
 fn make_car(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path, book: &mut Book) -> Result<()> {
     let turns = look.turns();
-    let mut s = scene(look, "drift_glass_car", CAR_FRAME, look.scale * DENSITY, &turns);
+    let studio = Studio::paint(look, work)?;
+    let scale = look.scale * DENSITY;
+    let mut s = scene(look, Some(&studio), "drift_glass_car", CAR_FRAME, scale, &turns);
     for p in parts {
         s.add(p.part(look, Lamps::Day));
     }
@@ -489,9 +531,83 @@ fn make_car(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path,
     Ok(())
 }
 
+/// The underglow's light on the car itself: what its flanks, sills and bumpers mirror of the road it
+/// lights. Without it the ring lies behind the car like a sticker.
+fn make_ring(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path, book: &mut Book) -> Result<()> {
+    let car = work.join("car").join("beauty_0.png");
+    if !car.is_file() {
+        return Err(tool_err(
+            "drift_glass",
+            format!("the ring's light needs {} (run the car job first)", car.display()),
+        ));
+    }
+    let mut s = scene(look, None, "drift_glass_ring", CAR_FRAME, look.scale * DENSITY, &[0.0]);
+    for p in parts {
+        s.add(p.part(look, Lamps::Off));
+    }
+    for (i, ([near, far], light)) in LIT_ROAD.into_iter().enumerate() {
+        let glow = mat::emissive([1.0; 3], light).named(&format!("dg_lit_road_{i}"));
+        s.add(Part::mesh(
+            &format!("lit_road_{i}"),
+            [0.0; 2],
+            0.0,
+            road_band(near, far),
+            vec![glow],
+        ));
+    }
+    let r = s.render(paths, &work.join("ring"))?;
+    let Some(beauty) = r.beauty.first() else {
+        return Ok(());
+    };
+    let plate = on_the_car(&img::load(beauty)?, &img::load(&car)?, look);
+    let bytes = img::save_png(&plate, &out.join("car_ring.png"), false, true)?;
+    println!("    car_ring: {}", Levels::of(&plate));
+    book.rows.push(format!(
+        "| `car_ring.png` | what the car mirrors of the road its closed underglow lights: flanks, sills and bumpers; light only, grey; the car's frame | {}x{} | {} KB | blender:hero (drift_glass::ring) | MIT (asset-forge) | Add layer over the car in the shift colour, as far back as the ring is lit. Master `hero_drift_glass_ring/beauty_0.png` |",
+        plate.w,
+        plate.h,
+        bytes / 1024,
+    ));
+    book.masters
+        .push((beauty.clone(), "the car lit by its underglow alone".into()));
+    Ok(())
+}
+
+/// A closed band of the road, flat at height 0.
+fn road_band(near: f64, far: f64) -> Mesh {
+    let ring = glow::band(near, far);
+    let n = ring.len() as u32;
+    Mesh {
+        verts: ring.iter().flatten().map(|p| [p[0] as f32, p[1] as f32, 0.0]).collect(),
+        faces: (0..n)
+            .map(|i| {
+                let j = (i + 1) % n;
+                vec![2 * i, 2 * i + 1, 2 * j + 1, 2 * j]
+            })
+            .collect(),
+        mats: vec![0; n as usize],
+        smooth: false,
+    }
+}
+
+/// The light of `src` on the car alone: `car` is its own render in the same frame, and only the
+/// pixels it covers whole count, so the bright road at its border adds nothing. Grey.
+fn on_the_car(src: &Img, car: &Img, look: &Look) -> Img {
+    let lit = Img::from_fn(src.w, src.h, 4, |x, y| {
+        let on = car.c == 4 && car.get_clamp(x as isize, y as isize, 3) > 0.995;
+        let k = if on { 1.0 } else { 0.0 };
+        [src.get(x, y, 0) * k, src.get(x, y, 1) * k, src.get(x, y, 2) * k, 1.0]
+    });
+    let lit = develop(&lit, look.ring, look.scale);
+    Img::from_fn(lit.w, lit.h, 1, |x, y| {
+        let c = |ch: usize| img::srgb_decode(lit.get(x, y, ch));
+        [img::srgb_encode(img::luma(c(0), c(1), c(2))), 0.0, 0.0, 1.0]
+    })
+}
+
 /// The brake lamps' light alone, as it falls on the lamps, the wing and the diffuser.
 fn make_brake(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path, book: &mut Book) -> Result<()> {
-    let mut s = scene(look, "drift_glass_brake", CAR_FRAME, look.scale * DENSITY, &[0.0]);
+    let mut s = scene(look, None, "drift_glass_brake", CAR_FRAME, look.scale * DENSITY, &[0.0]);
     s.passes.emission = true;
     for p in parts {
         s.add(p.part(look, Lamps::Brake));
@@ -536,7 +652,7 @@ fn make_brake(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Pat
 
 /// The light in the cabin at the shift point, through the panes and round the cage.
 fn make_cabin(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path, book: &mut Book) -> Result<()> {
-    let mut s = scene(look, "drift_glass_cabin", CAR_FRAME, look.scale * DENSITY, &[0.0]);
+    let mut s = scene(look, None, "drift_glass_cabin", CAR_FRAME, look.scale * DENSITY, &[0.0]);
     s.passes.emission = true;
     for p in parts {
         s.add(p.part(look, Lamps::Cabin));
@@ -562,13 +678,9 @@ fn make_cabin(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Pat
 /// round, so it takes the plate half a circle on.
 fn make_wheel(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Book) -> Result<()> {
     let turns: Vec<f32> = (0..8).map(|i| i as f32 * 45.0).collect();
-    let mut s = scene(
-        look,
-        "drift_glass_wheel",
-        WHEEL_FRAME,
-        look.scale * 2.0 * DENSITY,
-        &turns,
-    );
+    let studio = Studio::paint(look, work)?;
+    let scale = look.scale * 2.0 * DENSITY;
+    let mut s = scene(look, Some(&studio), "drift_glass_wheel", WHEEL_FRAME, scale, &turns);
     for p in car::wheel() {
         s.add(Body::from(p).part(look, Lamps::Day));
     }
@@ -612,7 +724,9 @@ fn make_kerb(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Boo
     for m in &mut part.mats {
         *m = m.clone().set("texture", json!(paint));
     }
-    let mut s = scene(look, "drift_glass_kerb", KERB_FRAME, KERB_SCALE * DENSITY, &[0.0]);
+    let studio = Studio::paint(look, work)?;
+    let scale = KERB_SCALE * DENSITY;
+    let mut s = scene(look, Some(&studio), "drift_glass_kerb", KERB_FRAME, scale, &[0.0]);
     s.add(part);
     let r = s.render(paths, &work.join("kerb"))?;
     let Some(beauty) = r.beauty.first() else {
@@ -1147,6 +1261,29 @@ mod tests {
     }
 
     #[test]
+    fn the_flakes_keep_their_colours_without_their_relief() {
+        let look = Look::default();
+        let m = material(&look, Finish::Forged, Lamps::Day).to_json();
+        let at = |k: &str| m[k].as_f64().unwrap();
+        // The brightest flake: white in the layout, a tenth of that in the picture Blender gets.
+        let white = at("dark") + (at("light") - at("dark")) * f64::from(RELIEF);
+        assert!((white - 0.12).abs() < 1e-3, "{white}");
+        let dir = std::env::temp_dir().join(format!("drift_glass_flakes_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("layout.png");
+        img::save_png(
+            &Img::from_fn(4, 4, 1, |x, _| [x as f32 / 3.0, 0.0, 0.0, 1.0]),
+            &src,
+            true,
+            false,
+        )
+        .unwrap();
+        let flat = img::load(&flat_flakes(&src, &dir).unwrap()).unwrap();
+        assert!((flat.get(3, 0, 0) - RELIEF).abs() < 1e-3 && flat.get(0, 0, 0) < 1e-4);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn every_finish_has_its_own_material() {
         let look = Look::default();
         let mut names: Vec<String> = Finish::ALL
@@ -1157,7 +1294,7 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), Finish::ALL.len());
         // A look changes a material by its name, so no lamp may change the name.
-        for lamps in [Lamps::Brake, Lamps::Cabin] {
+        for lamps in [Lamps::Brake, Lamps::Cabin, Lamps::Off] {
             for f in Finish::ALL {
                 assert_eq!(material(&look, f, lamps).name(), material(&look, f, Lamps::Day).name());
             }
@@ -1280,15 +1417,36 @@ mod tests {
     #[test]
     fn the_light_stays_put_while_the_car_turns() {
         let look = Look::default();
-        let turns = look.turns();
-        let s = scene(&look, "t", CAR_FRAME, 1.0, &turns);
-        let rigs = s.rigs();
-        assert_eq!(rigs.len(), turns.len());
-        for (rig, turn) in rigs.iter().zip(&turns) {
-            for (l, lamp) in rig.lights.iter().zip(&look.lamps) {
-                assert!((l.az + turn - lamp.az).rem_euclid(360.0) < 1e-2 || (l.az + turn - lamp.az).abs() < 1e-2);
+        let studio = Studio {
+            picture: PathBuf::from("tent.png"),
+            light: 12.0,
+        };
+        // Also when a trial's first yaw is not 0.
+        for turns in [look.turns(), vec![-38.0, 0.0, 322.0]] {
+            let rigs = scene(&look, Some(&studio), "t", CAR_FRAME, 1.0, &turns).rigs();
+            assert_eq!(rigs.len(), turns.len());
+            for (rig, turn) in rigs.iter().zip(&turns) {
+                assert!((rig.hdri_rot + turn).abs() < 1e-3, "{} at {turn}", rig.hdri_rot);
+                assert!(rig.lights.is_empty() && rig.env.is_some() && rig.hdri > 0.0);
             }
         }
+        // Without a studio only the car's own lamps burn.
+        let dark = Studio::rig(None, 0.0);
+        assert!(dark.env.is_none() && dark.hdri == 0.0);
+    }
+
+    #[test]
+    fn the_rings_light_stops_at_the_cars_border() {
+        let look = Look {
+            scale: 1.0,
+            ..Look::default()
+        };
+        let on = |x: usize| (4..12).contains(&x);
+        let car = Img::from_fn(16, 8, 4, |x, _| [0.1, 0.1, 0.1, if on(x) { 1.0 } else { 0.4 }]);
+        let lit = Img::from_fn(16, 8, 4, |x, _| if on(x) { [0.2, 0.2, 0.2, 1.0] } else { [1.0; 4] });
+        let p = on_the_car(&lit, &car, &look);
+        assert_eq!((p.w, p.h, p.c), (16, 8, 1));
+        assert!((0..16).all(|x| (p.get(x, 3, 0) > 0.01) == on(x)));
     }
 
     #[test]

@@ -126,6 +126,24 @@ fn tube() -> Vec<[f64; 3]> {
     out
 }
 
+/// A closed band of road round the car, `near` to `far` px outside the tube: its inner and outer
+/// border, point by point, clockwise from the nose.
+#[must_use]
+pub fn band(near: f64, far: f64) -> Vec<[[f64; 2]; 2]> {
+    let right = tube();
+    let left = right.iter().skip(1).rev().map(|p| [-p[0], p[1]]);
+    let ring: Vec<[f64; 2]> = right.iter().map(|p| [p[0], p[1]]).chain(left).collect();
+    let n = ring.len();
+    (0..n)
+        .map(|i| {
+            let (a, p, b) = (ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]);
+            let (tx, ty) = (b[0] - a[0], b[1] - a[1]);
+            let l = tx.hypot(ty).max(1e-9);
+            [near, far].map(|d| [p[0] + ty / l * d, p[1] - tx / l * d])
+        })
+        .collect()
+}
+
 /// The underglow with the stages `from..to` lit (0 = the nose, [`STAGES`] = the closed ring).
 #[must_use]
 pub fn underglow(from: usize, to: usize) -> Light {
@@ -196,6 +214,25 @@ fn normal(mut l: Light) -> Light {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_band_lies_outside_the_tube_all_round() {
+        let ring = tube();
+        let off = |p: [f64; 2]| {
+            ring.iter()
+                .map(|t| (p[0].abs() - t[0]).hypot(p[1] - t[1]))
+                .fold(f64::MAX, f64::min)
+        };
+        let band = band(4.0, 12.0);
+        for [near, far] in &band {
+            assert!((off(*near) - 4.0).abs() < 1.0, "{near:?}");
+            assert!((off(*far) - 12.0).abs() < 1.5, "{far:?}");
+            assert!(
+                far[0].hypot(far[1]) > near[0].hypot(near[1]),
+                "{near:?} is outside {far:?}"
+            );
+        }
+    }
 
     fn at(l: &Light, frame: [f64; 4], x: f64, y: f64) -> f32 {
         let (i, j) = (((x - frame[0]) / DOWN) as usize, ((y - frame[1]) / DOWN) as usize);

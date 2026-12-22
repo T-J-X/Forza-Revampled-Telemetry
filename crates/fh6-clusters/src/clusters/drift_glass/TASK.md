@@ -13,15 +13,14 @@
 
 ## Next action
 
-Look test 1 is rendered (2026-12-22, 22:32 UTC): `D:\FH6\dashes\drift_glass\looks\test1\`, beside TJX's film in `beside_film_cockpit.png` and `beside_film_chase.png`. This chat's own answer to the film bar's first question is no. Lead · Design has the sheets. Test 2 changes, in the recipe:
-1. paint: a darker base under the lacquer, thin strips of light along the shoulders in place of broad grey; the key lamp goes, because at 38 degrees it lies as a white patch on the windscreen (a lamp at elevation 90 - 2t shows in a face tilted by t; the screen is tilted about 25 degrees);
-2. forged carbon: chips about twice as large (tile 800 instead of 400 car px), and a softened copy of the layout map, because the library's relief of 0.8 px is 10 mm at this scale and reads as scratches;
-3. panel gaps: from about 1.9 to 0.9 car px (`GAP`, `LIP` in `car.rs`); at the dash's size they read as ink. Done;
-4. cage and glass border as panels of their own, so their edges are smooth. Done;
-5. a light layer for the ring on sills and bumpers (`Lamps::Ring`), beside the brake lamps' and the cabin's;
-6. ComfyUI's asphalt, kerb paint and smoke in the same launch.
-Lamps, from a preview on the processor that draws the same patches as the card's render: anything between 28 and 46 degrees high shows as a white band in the windscreen or the rear screen, at every yaw. So: a thin ring of strips at 16 to 24 degrees for the line along the shoulders, a soft overhead light above 50 degrees for bonnet and roof, nothing between.
-The mixes that worked best in test 1: `m3.json` there (no key lamp, the two side strips 3.2 to 3.6 times as strong).
+Look test 1 is rendered (2026-12-22, 22:32 UTC): `D:\FH6\dashes\drift_glass\looks\test1\`, beside TJX's film in `beside_film_cockpit.png` and `beside_film_chase.png`. This chat's own answer to the film bar's first question is no. Lead · Design has the sheets. What test 2 changes, all of it in the recipe:
+1. the studio is painted, no lamps any more (`look::Tent`): two long panels on the ceiling with a crisp outer border and a soft inner one, a thin band 20 degrees high all round for the line along the shoulders;
+2. paint: darker graphite under a hard lacquer; carbon at its true scale (a flake is 3.5 car px) with a tenth of the library's relief: larger chips read as camouflage from the driver's seat, pressed ones as scratches;
+3. panel gaps of 0.9 car px, cage and dash top as parts of their own;
+4. a plate for the ring's light on the car (`car_ring.png`, job `ring`).
+
+Look test 2 is in line for the card since 23:35 UTC (`C:\fh6-work\slot-8-drift\look\run_look2.sh`, results in `look\out2`; the studio whole and part by part, so its mix can still change without the card; `out2\light` has a lighter paint). When it is back: mix, put the car on the road, lay it beside the film with `beside_film.py`, answer the first question, sheet to Lead · Design. Then ComfyUI's asphalt, kerb paint and smoke with the kerb (`--only pictures,kerb`).
+A quick preview without the card: the scratch tool `lab\ibl.py` shades the recipe's own shape under the same painted studio; it matched the card's patches in test 1.
 
 ## Left, in order
 
