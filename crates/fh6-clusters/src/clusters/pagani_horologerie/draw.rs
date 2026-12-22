@@ -11,7 +11,7 @@ use super::stages::{self, Hue, Stage};
 use super::PaganiHorologerie;
 use crate::common::face_light::{self, FaceLight};
 use crate::common::label::{logo_zone, LogoVariant};
-use core::f32::consts::{FRAC_PI_2, PI, TAU};
+use core::f32::consts::{FRAC_PI_2, PI};
 use core::fmt::Write as _;
 use fh6_kit::math::smoothstep;
 use fh6_kit::{
@@ -517,7 +517,7 @@ impl PaganiHorologerie {
         let glow = Color::rgb_u32(LABEL_INK);
         p.scoped(|p| {
             p.translate(drum.center());
-            p.transform(Affine::scale_xy(drum.width() / 2.0, drum.height() / 2.0));
+            p.transform(&Affine::scale_xy(drum.width() / 2.0, drum.height() / 2.0));
             let [middle, out] = DRUM_GLOW;
             p.fill(
                 &Shape::circle(Vec2::ZERO, 1.0),

@@ -1,5 +1,5 @@
-//! The porthole movements: the open wheel with thirty teeth and five spokes that shows through each
-//! dial at 6 o'clock (photographs C2 and D2, `RESEARCH.md`), geared to its hand (Hypercar category:
+//! The porthole movements: the open wheel with thirty teeth and four spokes that shows through each
+//! dial at 6 o'clock (photographs C2, D1 and G1, `RESEARCH.md`), geared to its hand (Hypercar category:
 //! "a gear train turning at its hand's ratio"; Rust lead: "every gear and wheel angle is tested as
 //! the hand angle times its ratio"). The wheel moves only when its hand moves, so idle is still
 //! (AGENTS.md, signature moments).

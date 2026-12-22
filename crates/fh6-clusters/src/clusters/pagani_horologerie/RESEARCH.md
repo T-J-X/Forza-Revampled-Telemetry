@@ -331,7 +331,7 @@ Board v3 (orch-hypercar, R0 PASS by Lead · Design on 2026-12-15) and v3.1 (orch
 | The needles are critically damped (ζ 1.0 on the tokens' period T 0.07 s, feed-forward kept), not the family's ζ 0.75, and the value shown only moves toward the data, never past it (R1 fix, 2026-12-16) | R1 gate DGM4 and V21: the ζ 0.75 spring overshot the data by +10° on the climb and −15° after the upshift drop (`needles.rs`) |
 | The gear drum rolls on its own spring (T 0.08 s, ζ 1.0), starting 0.35 of a place out, not on the tokens' `fast` spring (R1 fix, 2026-12-16) | R1 gate DGM5 and V23: the new gear must read on its first frame and settle within 6 frames; the `fast` spring showed a shrunken old gear and a half-cut new one on the first frame and rolled for about 10 frames (`drum.rs`) |
 | The porthole crown wheel blurs round its axis (copies across up to two tooth pitches) from its speed smoothed over τ 0.1 s, instead of fading to a flat grey disc (R1 fix, 2026-12-16) | R1 gate V24 and V18: the needle's uneven step per frame flicked the wheel between crisp teeth and a flat disc for single frames, and the flat disc read as a procedural tell (`porthole.rs`) |
-| The start-up sweep (350 ms up, 300 ms back) runs only on a `race_on` rising edge seen after launch, so a dash built mid-race (a rebuild, the OSD, a review still) does not sweep | RetroCyber's boot and PorscheAnalog's panel finding 1 (`d63b679b`); a real first race start still sweeps, as the family spec asks (`needles.rs`) |
+| The start-up sweep (0.47 s each way) runs only on a `race_on` rising edge seen after launch, so a dash built mid-race (a rebuild, the OSD, a review still) does not sweep | RetroCyber's boot and PorscheAnalog's panel finding 1 (`d63b679b`); a real first race start still sweeps, as the family spec asks (`needles.rs`). The family's 350 ms and 300 ms are faster than a gauge motor turns (600 degrees a second, `AGENTS.md`) |
 | The screen's TYRES and TRIP rows show only when the game sends them (non-zero); otherwise those slots show LAT G and LONG G from the verified acceleration (R1 fix, 2026-12-16) | R1 gate AHP9 and OOP10: a raw 0 showed a dead `0 °F` and `0.0 mi` in every state, static at about Y 0.68. Tyre temperature and distance are decoded but unverified offsets (root AGENTS.md rule 1); acceleration is verified against the golden packets (`readout.rs`) |
 | **Fixed in board v3.5 and plate v6 (Lead · Design R3 ruling 1, 2026-12-16: "clous makes it a different watch").** Was: clous-de-Paris chapter faces, not the Utopia's plain dark chapter ring. Now a satin-black spun chapter ring round a polished domed silver centre | Tools · Asset check Check 1 asked for "a true clous de Paris" after plate v3's faces read as stripes (`D:\FH6\orchestrators\tools\asset-checks\pagani_horologerie.md`). Lead · Design passed them at board v3 R0 (`D:\FH6\dashes\pagani_horologerie\boards\v3_review_orch-reviewers\FINDINGS.md`) and at the plate v4.2 stage-4 look (`D:\FH6\dashes\pagani_horologerie\plates_v42_stage4_review_orch-reviewers\FINDINGS.md`: "clous yes"). Section 9.3 recommended the real plain face. Sibling check: guilloché is BugattiTourbillon's finish; clous here is a pyramid field, not a rose guilloché. The R1 gate sent the conflict to Lead · Design |
 | **Fixed in board v3.5 and plate v6 (R3 ruling 2).** Was: a plain satin crescent. Now fine diagonal flutes, 3.54 px (one period per 5 px of x + y, so no beat), shallow, with an anisotropic highlight along them that moves with the key | Plate v3's 6 px grooves were BACK at Asset check Check 1 (A11, the "corduroy" tell), which asked for no all-over diagonal flutes and a fine satin finish. Lead · Design's stage-4 look: "The flutes are gone and the crescent is smooth satin" |
@@ -381,14 +381,16 @@ A plane-to-picture fit (8 parameters) on the inner ends of the ticks, or on the 
 | Numerals beside a pin | 50, 80, 290 and 320 stand 11.4° to 12.1° off the pins, their ticks 8.5° to 13.4° | within 14° of a pin a numeral stands 11.8° off it |
 | End numerals | the 7 about 5° inside its tick, clear of the porthole's plate; the 370 about 3° outside | the same |
 | Pins | one at 9 and one at 3 o'clock on the print, dark hexagon sockets | r 116.4 px, 6.5 px |
-| Hand | two bars with an open slot, a slim neck, a white baton 6 px wide on the print, a looped counterweight | the same, the baton 7 px |
+| Hand | two bars with an open slot, a slim neck, a white baton 6 px wide on the print, a looped counterweight | the same: slot from the hub to r 73, neck at r 85 to 101, the baton 8 px wide from r 101 to 148 |
 | Silver centre | flat spun plate, a turned step, a polished bevel, two socket screws; 0.51 of the lip | the same, no dome |
 | Hub | 0.155 of the lip, spun, with a bevel | the same |
-| Porthole | 0.275 of the lip, 0.295 below the pivot, in a bell-shaped plate held by two small screws; an open toothed wheel with five spokes over a bearing | the same |
-| Collar | 1.07 of the lip, smooth satin with a polished lip; only the inner bevel is dark | the same |
-| Body | vertical machined lines, pitch 0.02 of the lip; screws beside the brow and at the foot | lines every 8 px, the same screws |
-| Brow | carbon, rounded over at both ends, dropping beside the screws | the same |
+| Porthole | 0.275 of the lip, 0.295 below the pivot, in a bell-shaped plate held by two small screws; an open toothed wheel with **four** spokes, one polished domed cap on its axis (0.27 of the wheel), nothing over the rim, a gilt part behind it (C2, C3, D1, G1; found by orch-hypercar, 2026-12-22 11:16) | the same: cover 52 px, hole 37, wheel 32, cap 9 |
+| Collar | 1.07 of the lip. From the print out (A3): the dark ring, a soft dark bevel, a satin slope, one slim bright lip, a satin slope outside; no black gap between it and the body, only a thin dip | the same: the slopes 0.14 to 0.26, the lip 4.6 px wide at 0.43 to 0.55 |
+| Body | vertical machined lines, 6.0 to 6.2 px apart at our size: reference 01 shows 3.05 to 3.12 of its own px to a line, and each line has its own depth (A10). The wider bands on A2 to A4 and B2 are moiré of the camera; they gave the 0.02 of the lip (8 px) of board v4.0. The coupe of C2 is bead-blasted, without lines | lines every 6 px, each with its own depth, the same screws |
+| Brow | a hollow carbon visor, rounded over at both ends, dropping beside the screws; a smooth dark rim 5 to 6 px wide with a thin light, a very fine twill inside (A1, A4, B1) | the same |
 | Screen | 1.15 lips wide, a machined crossbar a quarter of the way down | the same |
+| The screen's type and colours | a wide geometric sans; labels in mixed case, yellow-green; figures and scales warm cream; the unit small, close behind its figure; the neighbouring gears smaller, yellow-green, on a faint olive glow; the two lines fade out at both ends, red in SPORT and pale in COMFORT (D2, A7, E1) | Outfit, the closest of the repo's fonts; cream `#E8DEC8`, yellow-green `#A2B24C`; lines white at rest, warm at the shift, red on the limiter |
+| The almond | a blank-edged pointed plate, about 93 x 17 px, its middle 45 px above the hub's, with the maker's name on it (A8, A9, C3) | the same plate without the name |
 | Buttons | LIFTER low left, a second one low right (its word is half hidden: "SOF", our reading SOFT) | the same, each word on a smooth pad |
 
 ### Answers to open questions
@@ -396,14 +398,14 @@ A plane-to-picture fit (8 parameters) on the inner ends of the ticks, or on the 
 - **Counterweight and tail:** an open loop behind the hub. **Hands:** white batons on slotted metal bars.
 - **Typeface:** the dials' own stencil numerals; no font on the PC has them, so the dash draws them.
 - **Second finish:** the light aluminium (A, B, D) is the default by Lead · Design's R0 (2026-12-22); the dark binnacle (F1, photo 1) is a customer's choice.
-- **Still open:** what turns the porthole's wheel, a start-up sweep, and an mph face. No photo of one was found.
+- **Still open:** what turns the porthole's wheel, a start-up sweep, and an mph face. Two US cars were found on 2026-12-22, but no numeral on their dials can be read (`references\SOURCES.md`), so the mph face stays ours.
 
 ### Superseded
 - Step 1, items 2 and 3: "about 285° from −150°", "0.75° per km/h", "380". Item 4: "conical centre". Item 5: "no visible tail or counterweight", hub "0.17". Item 12: Saira for the numerals.
 - Rows of the table above: the sweep as a departure (the car sweeps 270° too), "Speed scale 0 to 360", critically damped needles (now the instrument-motion rules, `needles.rs`), diagonal flutes, the polished dome, the hub's 0.17, Saira Semi Condensed numerals, the needle's lit core, the unit plaques.
-- Reuse gate: the speedometer's scale is the car's; `common/speed.rs` is still not used, because its digit cells are 0.60 em wide and Saira Condensed's are narrower, so the figure draws each digit in its own measured cell.
+- Reuse gate: the speedometer's scale is the car's. The speed figure uses the kit's `Painter::number` and `common`'s `SpeedReadout` (the 0.6 hold), as `common/speed.rs` does; that component centres its three cells, and the car's figure stands right-aligned before its unit.
 
-### Departures of boards v4.0 and v4.1
+### Departures of boards v4.0 to v4.2
 Lead · Design's R0 of v4.0: PASS (2026-12-22, `boards\v4.0_review_orch-reviewers\FINDINGS.md`).
 
 | Departure | Why |
@@ -414,7 +416,7 @@ Lead · Design's R0 of v4.0: PASS (2026-12-22, `boards\v4.0_review_orch-reviewer
 | No PAGANI plaque on the silver centre | It would bake a maker into the plate. The car's oval at the screen's foot became the logo zone: the driven car's logo |
 | The gear is about three times the car's | Rank 1 of every dash |
 | The speed also stands in figures over the crossbar, white and larger than the car's | On the car too (D2); the glance gate |
-| Boost where the car shows coolant; TORQUE, POWER, TYRES and TRIP where it shows clock, date, consumption and range | The game sends none of those |
+| Boost where the car shows coolant; Torque, Power, Tyres and Trip where it shows clock, date, consumption and range | The game sends none of those |
 | The gear's two light lines warm at the shift and hold red on the limiter; the tach's band and its strobing 31 px tip | The car draws the lines red in SPORT (D2). RL1 to RL3: the cue sits in the car's own parts |
 | Warning windows stay black, no drive mode is named | Nothing true to show |
 
