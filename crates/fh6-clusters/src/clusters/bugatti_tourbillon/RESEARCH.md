@@ -280,27 +280,29 @@ The videos were not watched (no tool here plays video). See 11.6.
 
 ### 11.5 Reuse gate (kit-and-prebuild-reuse-gate), findings yes/no
 
-Rewritten on 2026-12-16 (board v2.8a) to say what the code and the recipe actually use; the 2026-12-01 table planned some reuse that the build replaced, and each such line now says why.
+Rewritten on 2026-12-16 (board v2.8a) and again on 2026-12-22 (board v2.9d) to say what the code and the recipe actually use; the 2026-12-01 table planned some reuse that the build replaced, and each such line now says why.
 
 | Item | Used? | Where, or why not |
 |---|---|---|
-| `fh6-kit` Painter SDF shapes, `TickRing`, MSDF text | yes | every printed scale, numeral and engraving (`draw.rs`), all held at or under 0.19 static luminance by `printed()` |
-| `fh6-kit` `cluster::MIN_LIMITER_RPM` | yes | `has_band`: under it there is no red zone and no ruby row (RL16) |
-| `fh6-kit` mesh pass (glTF) | no | the train is Blender sprites turned at run time (wheels, pinion, rack, hands), cheaper than a mesh pass and lit by the same studio as the plate |
+| `fh6-kit` Painter SDF shapes and MSDF text | yes | every printed scale, numeral and legend (`draw.rs`), all held at or under 0.74 linear by `still()`, and lower with the Face light |
+| `fh6-kit` `cluster::MIN_LIMITER_RPM` | yes | `band()`: under it there is no red line and no build-up (RL16) |
+| `fh6-kit` mesh pass (glTF) | no | the wheels, arms and hands are Blender sprites turned at run time, cheaper than a mesh pass and lit by the same sky as the plate |
 | `fh6-kit` optics (`OpticalGlass`, sapphire) | no | not drawn: over a still dial a crystal adds only static reflections, which the plate's static cap would have to absorb; the real cluster's crystal is clear and reads as no glass in references 02, 04 and 07. Reported as a departure in HANDOVER.md |
-| `fh6-kit` logo (`CarLogo`, host side) and `common::label::logo_zone` | yes | the 28 x 44 px zone beside the 9 o'clock ruby always draws through the shared `logo_zone` (dial variant), at the static cap; Name mode puts the driver's name on the 1 / 250 plate (board v2.8a) |
-| `common::shift::ShiftLights` | yes | inside `jewels.rs`: the strobe clock, the tokens' hysteresis and the reduced-flash breath (RL8, RL14); the row's own pictures sit on top |
-| `common::hero_gear::HeroGear` | yes | the window's gear letter and its 2 Hz limiter pulse (`update_on_limiter`, RL20) |
-| `common::speed::TabularSpeed`, `common::VirtualLight` | yes | the window's speed digits; the one light swung by lateral G that picks the plate's keys |
+| `fh6-kit` logo (`CarLogo`, host side) and `common::label::logo_zone` | yes | the window's bottom row: a wordmark left of the unit, a square or oval badge in its own 46 x 30 px slot; Name mode puts the driver's name there, Both puts them side by side |
+| `common::shift::ShiftLights` | yes | inside `zone.rs`: the strobe clock, the tokens' stages and hysteresis and the reduced-flash breath (RL8, RL14); the ring, its line and the rubies are its lamps |
+| `common::hero_gear::HeroGear` | yes | the window's gear and its 2 Hz limiter pulse (`update_on_limiter_styled`, RL20); its 24 px slide is not used, because the car's display swaps the figure in place |
+| `common::speed::TabularSpeed`, `common::VirtualLight`, `common::face_light` | yes | the window's speed digits; the one light swung by lateral G that picks the plate's keys; the OSD's Face light |
 | `common/needle_dial.rs` `DialScale` | no | the rev scale must end at the next thousand above the car's live limiter and keep numerals apart at any limiter up to 40,000 rpm (`RevScale`, steps of 1, 2 or 5 thousand); `DialScale` has a fixed top |
 | `common/bezel.rs`, `common/housing.rs` | no | the bezels and housing are in the Blender plate; without assets the fallback draws flat discs (no `bezel.rs` look is needed for a fallback) |
 | `common/type_sets.rs` | no | the faces are found once in `new` with `fonts.find` (Saira Condensed 700, Barlow Semi Condensed 600, the user's display font for the dial numerals) |
-| `common/seg7.rs`, `scaffold.rs`, `adas_road.rs`, `gball.rs`, `liquid.rs` | no | not on the real car |
-| Own prebuild `brushed_steel_linear`, `jewel_lens_30` | no | superseded by the Blender plate's brushed steel and by the shift chaton sprites (smoked, lit, white-hot); the prebuild files stay unreferenced and can be dropped at the next asset pass |
+| `common/seg7.rs`, `adas_road.rs`, `gball.rs`, `liquid.rs` | no | not on the real car |
+| Own prebuild `brushed_steel_linear`, `jewel_lens_30` | no | superseded by the recipe's own metals and by the rubies that `draw.rs` draws over the plate's stones; the files belong to the shared prebuild library and stay |
 | `koenigsegg_gyro` `brushed_titanium`, `pagani_horologerie` matcaps and anodised swatches | no | the hero library's materials (`mat::brushed`, `mat::spun`, `mat::polished`) render the same looks inside one Blender scene |
-| `pagani_horologerie` `clous_de_paris_p12`, `rose_guilloche_p24` | no | the real sub-dial faces are plain black (board v2.8: plain with an even fine frost) |
-| hero `Part::bezel`, `ring`, `face`, `dome`, `jewel`, `extrude`, `mesh`, `Outline::circle_union`, `blade` | yes | the plate, the sprites and the gear teeth (`toothed_rim`) |
-| hero `machined_alu`, `polished`, `brushed`, `spun` materials | yes | housing, anglage, the steel X bridge and hub plate, the turned hub |
+| `pagani_horologerie` `clous_de_paris_p12`, `rose_guilloche_p24` | no | the real small dials are black, brushed in a sunray, and the hero library's `mat::sunray` renders that |
+| hero `Part::ring`, `face`, `dome`, `extrude`, `lathe`, `mesh`, `Outline::rrect` | yes | the plate, its covers and every sprite; the teeth are meshes of the recipe, counted on the photos |
+| hero `machined_alu`, `polished`, `spun`, `sunray`, `piano_black`, `matte` materials | yes | housing, edges, turned rings and hubs, small dials, lacquered rings, floors |
+| hero `texture::make_patch` (ComfyUI) | yes | the brushing of the right dial's cross, bent round the hub with the new `rays` option |
+| New in the hero library: `fan`, `polar`, `rays`, `Scene::eye` | yes | no existing finish could take the photo's light by place (`fan`, `polar`), run a straight brushing out from a hub (`rays`) or mirror the sky to one eye under a parallel camera (`eye`); each is an option that no other scene sets |
 
 Section 8 LIBRARY GAP lines, checked:
 - Côtes de Genève stripes: **not needed.** No stripes are visible on the target car. Drop the gap.
@@ -407,9 +409,9 @@ The rev indication is the rev-limiter law's golden rule applied to a bespoke das
 | The window's bottom row carries the current car's logo, or the driver's name; a square or oval badge stands at the right in a 46 x 30 px slot and the unit moves under the speed | TJX's logo rule on every dash; the real window shows no logo |
 | The left dial's first sub-dial shows tyre temperatures, front over rear, with a tyre icon and F or R | Forza sends no oil or coolant temperature |
 | Each row's tyre icon and letter stand either side of the hands; the "90°" is centred, as on the car | Both hands stand near upright at working temperature and hid the icons |
-| Labels of 7.5 to 9 px (BOOST BAR, CARBURANT, TOURS MINUTE, NM X100) | 1:1 with the real dial's own small print; none is a glance reading |
+| Labels of 8.2 to 9 px of type (BOOST BAR and CARBURANT on their dials' curve, TOURS MINUTE, NM X100) | 1:1 with the real dial's own small print (its capitals are 6.2 px high in our scale); none is a glance reading |
 | The two long arms swing, the left one with the speed's hand and the right one with the revs'; the short arm, the sector and the small levers stand still | Our reading, no photo proves it (see The movement). A wheel that turns beside a still rack reads as a fault (Lead · Design, 2026-12-22) |
-| On the limiter the rev hand stands at the bounce's peak | Its tip flickered at 30 Hz |
+| While the revs stand at the limiter the rev hand rests at their peak. In a bounce that drops below the limiter the hand follows it, and the ring's colour, the white line and the revs' wheels rest at the peak | A wobble of 50 rpm made the hand's tip flicker at 30 Hz, and an end of the ring that jumps with every bounce would be a flash. The hand still shows a real bounce, as the car's would: its tip swings 17 px at 3 %, under the 42 px from which a needle may rest (RL13's note, Lead · Design, 2026-12-22) |
 | The heat colour runs under the four clamp tabs, which stay bare steel | They are parts of their own that lie on the ring |
 | The two turned rings' light is the car's by place, but at most 0.09 linear under a figure and about 0.20 where a hand passes; the rev ring's bright sweep lies at its foot, right of the lettering (142 to 160 degrees), where the car has a second one, not on the "5" | The real sweep reaches 0.9 under the 4, 5 and 6 and hides them. The rings were solved for figures of 0.30, which need 0.09 under them for 2.5:1 (orch-hypercar, 2026-12-22); at today's 0.45 they stand at 3.5:1 there |
 | The white rev line comes up to full at the shift point and turns red on the limiter | The car's line has one brightness. Ours makes the held shift the brightest picture and tells the limiter from it without colour (pre-check, line 4) |

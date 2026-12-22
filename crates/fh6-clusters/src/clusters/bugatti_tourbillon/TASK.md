@@ -4,13 +4,13 @@
 
 - Stage: first build, on `claude/admiring-cray-fd889f` (PR 135). `origin/main` is merged in (2026-12-22).
 - Board v2.9d is through R0 (Lead · Design, 2026-12-22, 14:30 UTC) with four spots for the plate, figures ahead of the hand at 0.45 and a gear that stays white. The monogram stays.
-- Every sprite has Asset check's PASS (round 23, 14:36 UTC). Plate round 24, with all eleven spots and the brushing of the right dial's cross from ComfyUI, is rendered (16:35 UTC) and is with Asset check, Lead · Design (stage 4) and orch-hypercar.
+- Every picture has its PASS: plate round 24 from Asset check, Lead · Design (stage 4) and orch-hypercar (2026-12-22, 16:42 UTC). No further plate round.
 - The code draws the board: speed scale over 270 degrees, every small print measured again, the limiter through the three bounces, a figure on a tab cut into it, each sprite drawn only where it holds anything.
 - First claim on every line, right behind the merge that is next (BRIEFING section 3): TJX made this dash the priority on 2026-12-16.
 
 ## Next action
 
-The code render of the pushed head: the review set, the three bounces and the flash audits, for Lead · Design's look check and orch-hypercar's walk R1 to R12. The board drawn again on the final plate, and copied to Penpot.
+The seven points of the code review (Lead · Design 17:44, orch-hypercar 17:42) are in the code and on the seven boards (04, 05 and 05b for the shift and the limiter, all of them for the wheels' shade). One sheet with them goes to Lead · Design, and orch-hypercar looks at what changed. Then the two hardware seats, and the closing set on the final head: goldens, live bench, GPU time, handover, the panel.
 
 ## Left, in order
 
@@ -37,25 +37,25 @@ Done when: the faces read as a brushed sunray beside references 04, 07 and 11, a
 Lane: a review.
 One row to Lead · Design with the sheets of items 1 to 3 and the open question below. orch-hypercar walks AHP3, AHP5 and AHP11 again on the same sheets.
 Done when: both say yes to board v2.9d.
-- Done: Lead · Design yes (14:30 UTC), Penpot lane closed; orch-hypercar walks AHP3 and AHP5 on the code render
+- Done: Lead · Design yes (14:30 UTC); orch-hypercar on the code render of head 2b8db388 (17:42 UTC): beside photo 02 yes, the wheels' shadow on the arms (FG5) goes into the round of item 7
 
 ### 5. Final plate and sprites
 Lane: the 3070, a review.
 One full-size render with all that R0 changed, and one row to Asset check with the FG1 to FG12 answers and, if ComfyUI makes the brushing, its 1024 px picture.
 Done when: the plate, the covers and every sprite have PASS on A1 to A12, and Lead · Design passes them at 1:1 (stage 4). No drawing code uses them before that.
-- Done: rendered; the three answers are open
+- Done: all three passed (16:38 to 16:42 UTC)
 
 ### 6. Code
 Lane: a build slot.
 Two trains in `train.rs`, each side wheel with its own hand at -32/30, and the right dial's wheels at -39/52. Speed, the upper hand, has the deeper hub wheel and so the wheel at 6 o'clock and the left arm; the revs have the others. This is a reading, no photo proves it. What must hold is that each wheel turns in step with its hand and against the wheel it meshes with (Lead · Design, 2026-12-22, no. 108).
 Then the two long arms on their hands (item 1); the ring's white line and figures (item 2); both centre hands held to the data; the covers over the wheels; 1001.
 Done when: the code draws board v2.9d, and GitHub's check (dash tests, `dash_gates`, clippy) is green on the pushed head.
-- Done: written, the dash's own 38 tests pass; GitHub's check runs on every push
+- Done: written, the dash's own 40 tests pass; GitHub's check runs on every push
 
 ### 7. The look check on the code render
 Lane: a build slot, a review.
 Done when: Lead · Design says yes, and the hands read at 4.5:1 against the cross at idle, cruise and shift (4.23, 4.65 and 4.49 on 2026-12-16).
-- Done: no
+- Done: looked at on head 2b8db388 (17:44 UTC): the look is approved but for the shift, with seven points for one round; the sheet of that round is open
 
 ### 8. Verify
 Lane: a build slot, the 3070, WSL goldens.

@@ -30,3 +30,13 @@ The asset build, the renders and the demo are GPU jobs: each goes through `gpu-l
 
 ## Penpot board
 Page `07 · BugattiTourbillon` (`1f56c9c2-6544-80e9-8009-07e252a738b7`) in the master file. The build is board v2.9d; its script `gen29d.mjs` and its seven 4K pictures are in `D:\FH6\dashes\bugatti_tourbillon\boards\v2.9d\`. The older boards are on the same page, above it.
+
+| State | Board ID on the page (row "v2.9d final", 2026-12-22) |
+|---|---|
+| 01 rest | `128a5a12-73eb-809c-8009-22f3bd6c10f7` |
+| 02 mid cruise | `128a5a12-73eb-809c-8009-22f3c10cdba3` |
+| 03 build-up | `128a5a12-73eb-809c-8009-22f3c608f74a` |
+| 04 shift, held | `128a5a12-73eb-809c-8009-22f3cdc7de35` |
+| 05 limiter, tip lit | `128a5a12-73eb-809c-8009-22f3d0b7e208` |
+| 05b limiter, tip dark | `128a5a12-73eb-809c-8009-22f3d387411f` |
+| 06 drift | `128a5a12-73eb-809c-8009-22f3c93da43b` |

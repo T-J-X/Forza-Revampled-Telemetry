@@ -66,7 +66,7 @@ const METAL_PEAK: f32 = 0.73;
 /// every arm of the cross on all three light keys (4.0 on the worst arm before, measured on round 23).
 const LEVEL_CENTRE_HANDS: f32 = 1.12;
 /// A rev figure the hand has not reached yet, and the white line behind the hand (references 01 and 07; Lead ·
-/// Design, 2026-12-22: 0.45, and at most 0.50 at idle and cruise; at the shift point the line is as bright as print).
+/// Design, 2026-12-22: 0.45, and at most 0.50 at idle and cruise; for the shift point see [`WIDE_W`]).
 const Y_AHEAD: f32 = 0.45;
 const Y_REV_LINE: f32 = 0.50;
 /// A rev figure lights over this many degrees before the hand reaches it, so revs that hover there never flicker.
@@ -165,10 +165,14 @@ const LINE_BED_W: f32 = 6.4;
 const LINE_LEAD_DEG: f32 = 0.8;
 const LINE_PRINT: u32 = 0xA8_1016;
 /// The halo of its lit part (sigma, intensity).
-const LINE_GLOW: (f32, f32) = (4.0, 0.5);
-/// The flashing tip: its white core, and the dark steel it shows between flashes (no red changes).
-const TIP_W: f32 = 6.0;
-const TIP_BED_W: f32 = 7.4;
+const LINE_GLOW: (f32, f32) = (4.0, 0.25);
+/// On the first shift frame the white line goes to full white and this wide, 94 to 102 px from the dial's centre, clear
+/// of the figures: with the narrow line the shift stood only 1.15:1 over the frame before it at the glance size (Lead ·
+/// Design, 2026-12-22). The flashing tip lies in the same band.
+const WIDE_RING: f32 = 98.0;
+const WIDE_W: f32 = 8.0;
+/// The flashing tip: a white core over the dark steel it shows between flashes (no red changes).
+const TIP_BED_W: f32 = 9.4;
 const TIP_STEEL: u32 = 0x10_1114;
 
 /// A ruby lights over this share of the shift rpm above its threshold.
@@ -176,6 +180,8 @@ const RUBY_RAMP: f32 = 0.02;
 const RUBY_PX: f32 = 8.0;
 const RUBY_TOP_PX: f32 = 6.6;
 const RUBY_RIGHT_PX: f32 = 5.4;
+/// How white a stone's glint is, unlit and lit: with the stone under it 0.75 at most at rest, like every highlight.
+const RUBY_GLINT: (f32, f32) = (0.74, 0.92);
 /// How dark an unlit stone is round its middle (clock degrees, share of black): light falls through it unevenly, crimson
 /// at the left and the upper right, nearly black at the lower right (reference 02, read every 45° on two stones).
 const RUBY_SHADE: [(f32, f32); 8] = [
@@ -220,6 +226,10 @@ const ARBOR_SHOWS: f32 = 38.0;
 /// the dial's centre), and that shadow: two copies of the metal in black (offset, alpha).
 const BRIDGE_OPEN: [f32; 2] = [OPENING, 0.46 * RTR];
 const BRIDGE_SHADOW: [(Vec2, f32); 2] = [(Vec2 { x: 1.4, y: 2.4 }, 0.5), (Vec2 { x: 2.8, y: 4.8 }, 0.4)];
+/// The centre dial's side wheels cast the same shadow on the long arms. They turn high above them, so a soft shade lies
+/// under all of the wheel first: how dark, and between which radii it ends, px (reference 02: beside the teeth the arm
+/// is almost black).
+const WHEEL_SHADE: (f32, [f32; 2]) = (0.65, [28.0, 38.0]);
 /// The hub's collar over the hands (its radius, px): on the two large dials, on the tyre dial and on the other two
 /// small ones, whose collars are of a darker steel (reference 02 at 8x).
 const HUB: f32 = 13.8;
@@ -475,8 +485,28 @@ fn ruby(p: &mut Painter<'_>, c: Vec2, r: f32, lit: f32, magenta: bool) {
             width_b: wide,
             cap: Cap::Round,
         },
-        Color::WHITE.with_alpha(0.92),
+        Color::WHITE.with_alpha(RUBY_GLINT.0 + (RUBY_GLINT.1 - RUBY_GLINT.0) * lit),
     );
+}
+
+/// A wheel's picture at a centre, turned by some degrees, in `tint`. As its teeth run into each other (`smear`), the
+/// blur comes in under them, then they go.
+fn turn_wheel(p: &mut Painter<'_>, wheel: &Wheel, (c, deg): (Vec2, f32), smear: f32, tint: Color, w: [f32; KEYS]) {
+    let mut teeth = 1.0;
+    if let (Some(spun), true) = (wheel.spun, smear > 0.0) {
+        let rect = Rect::from_center_size(c, wheel.still.frame);
+        p.scoped(|p| {
+            p.set_opacity((2.0 * smear).min(1.0));
+            p.fill(&Shape::rect(rect), ImagePaint::new(spun, rect).tint(tint));
+        });
+        teeth = (2.0 - 2.0 * smear).min(1.0);
+    }
+    if teeth > 0.0 {
+        p.scoped(|p| {
+            p.set_opacity(teeth);
+            art::turned(p, &wheel.still, c, deg.to_radians(), tint, w);
+        });
+    }
 }
 
 /// A thin line icon: `points` round `c`, `w` px wide.
@@ -561,6 +591,8 @@ impl BugattiTourbillon {
         let axis = C - vec2(0.0, ARBOR_RISE);
         let reach = 1.2 * self.art.wheel_hub.tip;
         let [revs, speed, _] = &self.trains;
+        let side = [(revs, RUBIES[0]), (speed, RUBIES[2])]
+            .map(|(train, (r, deg, _))| (train, (at(C, r * R, deg), CENTRE.side_deg(train.hand_deg))));
         p.scoped(|p| {
             // They lie deepest and pivot outside the opening, under the speed ring.
             p.clip(Rect::from_center_size(C, Vec2::splat(2.0 * OPENING)), OPENING);
@@ -572,8 +604,11 @@ impl BugattiTourbillon {
                 let turn = arm_deg(train.hand_deg, pose).to_radians();
                 art::turned(p, arm, C + pivot, turn, metal, w);
             }
+            for (train, pose) in side {
+                self.draw_wheel_shade(p, pose, train.smear);
+            }
         });
-        for (train, (r, deg, _), top) in [(revs, RUBIES[0], axis.y - reach), (speed, RUBIES[2], axis.y)] {
+        for ((train, pose), top) in side.into_iter().zip([axis.y - reach, axis.y]) {
             p.scoped(|p| {
                 // The arms' racks lie over the arbor's wheels at both sides (reference 02).
                 p.clip(
@@ -582,10 +617,24 @@ impl BugattiTourbillon {
                 );
                 self.draw_wheel(p, &self.art.wheel_hub, (axis, train.hand_deg), train.smear, w);
             });
-            let side = (at(C, r * R, deg), CENTRE.side_deg(train.hand_deg));
-            self.draw_wheel(p, &self.art.wheel, side, train.smear, w);
+            self.draw_wheel(p, &self.art.wheel, pose, train.smear, w);
         }
         self.draw_bridge(p, &self.art.bridge, C, BRIDGE_OPEN[0], w);
+    }
+
+    /// What a side wheel throws on the long arms below it: a soft shade under all of it, then its teeth's own shadow.
+    fn draw_wheel_shade(&self, p: &mut Painter<'_>, (c, deg): (Vec2, f32), smear: f32) {
+        let (alpha, [full, end]) = WHEEL_SHADE;
+        let (at, dark) = (c + BRIDGE_SHADOW[0].0, Color::BLACK.with_alpha(alpha));
+        let shade = Gradient::radial(at, end)
+            .stop(0.0, dark)
+            .stop(full / end, dark)
+            .stop(1.0, Color::BLACK.with_alpha(0.0));
+        p.fill(&Shape::circle(at, end), shade);
+        for (by, alpha) in BRIDGE_SHADOW {
+            let shade = Color::BLACK.with_alpha(alpha);
+            turn_wheel(p, &self.art.wheel, (c + by, deg), smear, shade, [1.0, 0.0, 0.0]);
+        }
     }
 
     /// The metal over the wheels round the centre `c` ([`Art::bridge`]), and its shadow on them within `open` px.
@@ -599,8 +648,7 @@ impl BugattiTourbillon {
         art::blend(p, &bridge.set, rect, Color::WHITE.intensity(self.metal()), w);
     }
 
-    /// A wheel at a centre, turned by some degrees. As its teeth run into each other (`smear`), the blur comes in
-    /// under them, then they go. A ring stands in when its files are missing.
+    /// A wheel at a centre, turned by some degrees. A ring stands in when its files are missing.
     fn draw_wheel(&self, p: &mut Painter<'_>, wheel: &Wheel, (c, deg): (Vec2, f32), smear: f32, w: [f32; KEYS]) {
         let metal = Color::WHITE.intensity(self.metal());
         if !wheel.still.ready() {
@@ -608,21 +656,7 @@ impl BugattiTourbillon {
             p.stroke(&Shape::circle(c, wheel.tip * 0.84), steel, Stroke::new(wheel.tip * 0.3));
             return;
         }
-        let mut teeth = 1.0;
-        if let (Some(spun), true) = (wheel.spun, smear > 0.0) {
-            let rect = Rect::from_center_size(c, wheel.still.frame);
-            p.scoped(|p| {
-                p.set_opacity((2.0 * smear).min(1.0));
-                p.fill(&Shape::rect(rect), ImagePaint::new(spun, rect).tint(metal));
-            });
-            teeth = (2.0 - 2.0 * smear).min(1.0);
-        }
-        if teeth > 0.0 {
-            p.scoped(|p| {
-                p.set_opacity(teeth);
-                art::turned(p, &wheel.still, c, deg.to_radians(), metal, w);
-            });
-        }
+        turn_wheel(p, wheel, (c, deg), smear, metal, w);
     }
 
     /// The speed scale on the black ring: a small tick every 10 km/h or 10 mph, a long one and a raised
@@ -725,20 +759,12 @@ impl BugattiTourbillon {
     fn draw_rev_print(&self, p: &mut Painter<'_>, pal: &Palette) {
         let white = self.still(pal.roles.ink, Y_PRINT);
         let ahead = self.still(pal.roles.ink, Y_AHEAD);
-        let hand = self.light_deg();
-        let limiter = self.band().map(|(_, lim)| lim);
         for k in (0..=self.scale.top_k as usize).step_by(self.scale.numeral_step() as usize) {
             let Some(text) = NUMERALS.get(k) else {
                 break;
             };
             let rpm = k as f32 * 1000.0;
-            let color = if limiter.is_some_and(|lim| rpm >= lim) {
-                self.still_own(RED_FIGURE)
-            } else {
-                let passed = (hand - self.scale.angle(rpm)) / FIGURE_RAMP_DEG + 1.0;
-                ahead.lerp(white, passed.clamp(0.0, 1.0))
-            };
-            let style = centred(self.faces.dial, 18.0 * BARLOW_CAP, color);
+            let style = centred(self.faces.dial, 18.0 * BARLOW_CAP, self.figure_color(rpm, ahead, white));
             let deg = self.scale.angle(rpm);
             let pos = at(C, FIGURE_RING * R, deg);
             match setting(deg, text.len()) {
@@ -761,9 +787,39 @@ impl BugattiTourbillon {
         arc_text(p, C, 0.520 * R, 180.0, "TOURS MINUTE X1000", &legend, 0.2);
     }
 
+    /// The colour of the rev figure at `rpm`: `white` once the light behind the hand has reached it, `ahead` before.
+    /// One at or past the limiter is red; while the limiter's red ring lies under it, it is white like the others.
+    fn figure_color(&self, rpm: f32, ahead: Color, white: Color) -> Color {
+        let deg = self.scale.angle(rpm);
+        match self.band() {
+            Some((_, lim)) if rpm >= lim => {
+                if self.sig.limiter_held && self.scale.angle(lim) > deg - FIGURE_RAMP_DEG {
+                    white
+                } else {
+                    self.still_own(RED_FIGURE)
+                }
+            }
+            _ => ahead.lerp(
+                white,
+                ((self.light_deg() - deg) / FIGURE_RAMP_DEG + 1.0).clamp(0.0, 1.0),
+            ),
+        }
+    }
+
+    /// The line behind the rev hand: its radius, its width and its colour.
+    fn rev_line(&self, pal: &Palette) -> (f32, f32, Color) {
+        match self.zone.phase() {
+            Phase::Rest | Phase::BuildUp(_) => (ZONE_RING, LINE_W, printed(pal.roles.ink, Y_REV_LINE)),
+            Phase::Shift => (WIDE_RING, WIDE_W, pal.roles.ink),
+            Phase::LimiterOn | Phase::LimiterOff | Phase::LimiterHeld => {
+                (ZONE_RING, LINE_W, Color::rgb_u32(LINE_PRINT))
+            }
+        }
+    }
+
     /// The line on the ring's polished inner bezel: white from 0 to the rev hand, at most to the red one (references
-    /// 01 and 07), and red from the live shift rpm to the end of the scale (RL15, `zone.rs`). The white one comes up to
-    /// full at the shift point, so the held shift is the brightest picture, and turns red with the ring on the limiter.
+    /// 01 and 07), and red from the live shift rpm to the end of the scale (RL15, `zone.rs`). The white one is wide and
+    /// full white while the shift look holds, the brightest picture, and turns red with the ring on the limiter.
     /// The red one, rest: the printed line. Build-up: brighter in three steps. Shift: full, with its halo. Limiter:
     /// held full, and only its last [`zone::TIP_PX`] flash white over dark steel (RL13).
     fn draw_line(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -771,12 +827,8 @@ impl BugattiTourbillon {
         let (from, hand) = (self.scale.angle(0.0), self.light_deg());
         let to = band_rpm.map_or(hand, |(shift, _)| hand.min(self.scale.angle(shift) - LINE_LEAD_DEG));
         if to > from {
-            let line = match self.zone.phase() {
-                Phase::Rest | Phase::BuildUp(_) => printed(pal.roles.ink, Y_REV_LINE),
-                Phase::Shift => printed(pal.roles.ink, Y_PRINT),
-                Phase::LimiterOn | Phase::LimiterOff | Phase::LimiterHeld => Color::rgb_u32(LINE_PRINT),
-            };
-            p.fill(&band(C, ZONE_RING, from, to, LINE_W), line);
+            let (r, width, color) = self.rev_line(pal);
+            p.fill(&band(C, r, from, to, width), color);
         }
         let Some((shift, lim)) = band_rpm else {
             return;
@@ -802,11 +854,11 @@ impl BugattiTourbillon {
             p.fill(&lit, red.with_alpha(level));
         }
         if tip != Tip::Zone {
-            let bed = band(C, ZONE_RING, tip_from - 0.6, a1 + 0.6, TIP_BED_W);
+            let bed = band(C, WIDE_RING, tip_from - 0.6, a1 + 0.6, TIP_BED_W);
             p.fill(&bed, Color::rgb_u32(TIP_STEEL));
         }
         if let Tip::Hot(k) = tip {
-            p.fill(&band(C, ZONE_RING, tip_from, a1, TIP_W), pal.roles.ink.fade(k));
+            p.fill(&band(C, WIDE_RING, tip_from, a1, WIDE_W), pal.roles.ink.fade(k));
         }
     }
 
@@ -1135,6 +1187,9 @@ fn is_wordmark((w, h): (u32, u32)) -> bool {
 mod tests {
     use super::super::WIN_ROUND;
     use super::*;
+    use crate::review::{HELD_LIMITER_FRAMES, HELD_SHIFT_FRAMES};
+    use fh6_core::theme::ClusterTheme;
+    use fh6_core::LimiterStyle;
     use std::path::Path;
 
     /// A PNG's width and height from its IHDR chunk (bytes 16..24, big-endian).
@@ -1213,6 +1268,60 @@ mod tests {
         let toyota = contain(BADGE_SIZE, (1024, 758));
         let corner = vec2(BADGE_AT.x + 0.5 * toyota.x, BADGE_AT.y + 0.5 * toyota.y);
         assert!(WIN_ROUND - (corner - C).length() >= 10.0, "{corner:?}");
+    }
+
+    #[test]
+    fn the_line_turns_wide_and_full_white_on_the_first_shift_frame() {
+        // RL9 and RL12: at the glance size the shift stood only 1.15:1 over the frame before it, and a blind reader
+        // called it easy to miss (2026-12-22). It holds without a change and goes with the shift look.
+        let (mut wide, mut crossed) = (Vec::new(), None);
+        crate::no_gpu::drive_held(
+            ClusterTheme::BugattiTourbillon,
+            BugattiTourbillon::new,
+            LimiterStyle::Strobe,
+            |i, dash, pal| {
+                if dash.sig.rpm >= dash.sig.shift_rpm {
+                    crossed = crossed.or(Some(i));
+                }
+                let (r, width, color) = dash.rev_line(pal);
+                if width > 2.0 * LINE_W * 0.9 && color == pal.roles.ink {
+                    assert!(
+                        r - 0.5 * width >= 93.9 && r + 0.5 * width <= 102.1,
+                        "frame {i}: clear of the figures"
+                    );
+                    wide.push(i);
+                }
+            },
+        );
+        assert_eq!(wide.first().copied(), crossed, "from the crossing frame");
+        let mut held = HELD_SHIFT_FRAMES;
+        assert!(held.all(|i| wide.contains(&i)), "wide on {wide:?}");
+        assert!(wide.iter().all(|i| *i < HELD_LIMITER_FRAMES.start), "wide on {wide:?}");
+    }
+
+    #[test]
+    fn a_figure_on_the_limiter_is_white_on_the_red_ring() {
+        // The bounce run's limiter lies on the 9, which stood red on red there at about 1.4:1 (Lead · Design,
+        // 2026-12-22). It changes with the ring, on the same frame, and never in between.
+        let mut frames = (0, 0);
+        crate::no_gpu::drive_bounce(
+            ClusterTheme::BugattiTourbillon,
+            BugattiTourbillon::new,
+            LimiterStyle::Strobe,
+            |i, dash, pal| {
+                let (white, ahead) = (dash.still(pal.roles.ink, Y_PRINT), dash.still(pal.roles.ink, Y_AHEAD));
+                let nine = dash.figure_color(9000.0, ahead, white);
+                if dash.sig.limiter_held {
+                    assert_eq!(nine, white, "frame {i}");
+                    frames.0 += 1;
+                } else {
+                    assert_eq!(nine, dash.still_own(RED_FIGURE), "frame {i}");
+                    frames.1 += 1;
+                }
+                assert_eq!(dash.figure_color(10_000.0, ahead, white), dash.still_own(RED_FIGURE));
+            },
+        );
+        assert!(frames.0 >= 90 && frames.1 > 0, "{frames:?}");
     }
 
     #[test]

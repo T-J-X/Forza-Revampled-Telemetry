@@ -100,8 +100,8 @@ Three dials, the centre one largest and highest; two white hands on one polished
 | Photos | `D:\FH6\dashes\bugatti_tourbillon\references\` (02 is the master, 04 and 07 confirm, 09 is the real car) |
 | Board | `D:\FH6\dashes\bugatti_tourbillon\boards\v2.9d\`, drawn by `gen29d.mjs` in it; the one before it is `boards\v2.9c\round20\` |
 | Masters | `D:\FH6\dashes\bugatti_tourbillon\masters\` |
-| Newest code render | `D:\FH6\dashes\bugatti_tourbillon\renders\code_hands\` |
-| Open gate report | `D:\FH6\dashes\bugatti_tourbillon\review\gate_step_a_77a45c60\STEP-A.md` |
+| Newest code render | the newest `code_<head>` folder in `D:\FH6\dashes\bugatti_tourbillon\renders\` |
+| Gate report | `D:\FH6\dashes\bugatti_tourbillon\review\gate_r1_r12_2b8db388\GATE-R1-R12.md`, or a newer `gate_*` folder beside it |
 | The film and its stills | `D:\FH6\dashes\bugatti_tourbillon\FILM.md`; the film folders never move |
 | Recipe | `tools/asset-forge/src/recipes/bugatti_tourbillon.rs` on the branch |
 
