@@ -24,9 +24,9 @@ pub const LIMIT: f32 = 20.0;
 /// idles at 7 to 20 % of its shift point.
 pub const BUILD: f32 = -6.2;
 const ORIGIN: [f32; 2] = [0.0, 0.0];
-/// How the flats of the applied batons and of the hands are bent: in how many pieces, and by how
-/// many px over their length ([`arched`]).
-pub const BATON_BOW: (u32, f32) = (16, 1.2);
+/// How the flats of the applied batons are bent: in how many pieces, and how high for each px of their
+/// length ([`arched`]).
+const BATON_BOW: (u32, f32) = (16, 1.2 / 28.0);
 /// The small facet at the inner end of a baton: how far it reaches along the ridge (in widths of the
 /// baton), and how steep it is (degrees).
 pub const BATON_END: [f32; 2] = [0.30, 40.0];
@@ -233,7 +233,7 @@ pub fn lit_dial(v: &View) -> Vec<Part> {
     out
 }
 
-/// The double baton with the light on in its two channels.
+/// The double baton with the light on in its two blocks of lume.
 pub fn lit_baton(v: &View) -> Vec<Part> {
     let mut out = double_baton(v);
     for p in out.iter_mut().filter(|p| p.name.starts_with("inlay")) {
@@ -273,51 +273,50 @@ fn rose() -> Vec<Mat> {
     vec![m::rose(), m::rose_edge(), m::wall()]
 }
 
-/// One applied baton at 12 o'clock: a roof, two long facets that meet on a sharp ridge, cut square
-/// where it meets the track, with one small facet at its inner end (reference 06). Its flats are bent a
-/// little, so that each runs from bright to dark.
-pub fn baton(v: &View) -> Part {
-    let [r0, r1, width] = v.baton;
-    let (pieces, rise) = BATON_BOW;
-    let top = 3.0 + 0.27 * width;
+/// A gold bar at 12 o'clock: a roof, two long facets that meet on a sharp ridge, cut square at its
+/// outer end, with one small facet at its inner end (reference 06). Its flats are bent a little, so
+/// that each runs from bright to dark.
+fn gold_bar([r0, r1]: [f32; 2], width: f32, wall: f32) -> Mesh {
+    let (pieces, bow) = BATON_BOW;
+    let rise = bow * (r1 - r0);
+    let top = wall + 0.27 * width;
     let roof = roof_bar(Roof {
         r: [r0, r1],
         width,
-        height: [3.0, top],
+        height: [wall, top],
     });
     // The end facet starts on the ridge, which has bent down a little by there.
     let [reach, steep] = BATON_END;
     let start = r0 + reach * width;
     let bend = 2.0 * (start - r0) / (r1 - r0) - 1.0;
     let at = [start, top - rise * bend * bend];
-    let mesh = bevelled_end(&arched(&roof, [r0, r1], pieces, rise), at, steep.to_radians().tan(), 1);
-    part("baton", 1.0, mesh, rose())
+    bevelled_end(&arched(&roof, [r0, r1], pieces, rise), at, steep.to_radians().tan(), 1)
 }
 
-/// The double baton at 12 o'clock, each bar with the black channel its inlay light lies in.
+/// One applied baton at 12 o'clock.
+pub fn baton(v: &View) -> Part {
+    let [r0, r1, width] = v.baton;
+    part("baton", 1.0, gold_bar([r0, r1], width, 3.0), rose())
+}
+
+/// The double baton at 12 o'clock (reference 06): two gold bars, each with a block of lume at its
+/// outer end, as deep as the bar is wide. The block is the dash's one flash, dark until the limiter.
 pub fn double_baton(v: &View) -> Vec<Part> {
     let ([r0, r1, _], [width, gap]) = (v.baton, v.double);
     let r1 = r1 + 2.0;
-    let (pieces, rise) = BATON_BOW;
     let mut out = Vec::new();
     for (tag, side) in [("l", -1.0_f32), ("r", 1.0)] {
         let x = side * 0.5 * (width + gap);
-        let bar = Bar {
-            r: [r0, r1],
-            width,
-            height: [3.6, 5.0],
-            chamfer: [2.4, 3.4],
-        };
-        let mesh = moved(arched(&facet_bar(bar), [r0, r1], pieces, rise), [x, 0.0]);
-        out.push(part(&format!("double_{tag}"), 1.0, mesh, rose()));
-        let slot = Outline::rrect(x, -0.5 * (r0 + r1), 3.4, r1 - r0 - 9.0, 1.4, 4);
+        let bar = moved(gold_bar([r0, r1 - width], width, 3.6), [x, 0.0]);
+        out.push(part(&format!("double_{tag}"), 1.0, bar, rose()));
+        let block = Outline::rrect(x, 0.5 * width - r1, width, width, 1.0, 4);
         out.push(Part::extrude(
             &format!("inlay_{tag}"),
-            outline(slot.points),
-            6.05,
-            0.12,
-            0.0,
-            m::recess(),
+            outline(block.points),
+            1.0,
+            4.2,
+            0.5,
+            m::lume_off(),
         ));
     }
     out

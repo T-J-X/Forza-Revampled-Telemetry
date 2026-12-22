@@ -60,7 +60,7 @@ pub fn lacquer_red() -> Mat {
 pub fn wall() -> Mat {
     mat::matte([0.012, 0.012, 0.014]).named("wall")
 }
-/// Slots, wells and the inlay channels: unlit black.
+/// Slots and wells: unlit black.
 pub fn recess() -> Mat {
     mat::emissive([0.0, 0.0, 0.0], 0.0).named("recess")
 }
@@ -175,6 +175,13 @@ pub fn lamp(channel: usize) -> Mat {
 /// Day lume.
 pub fn lume() -> Mat {
     mat::matte([0.80, 0.76, 0.64]).rough(0.8).named("lume")
+}
+/// The double baton's blocks of lume before their light comes on: a dark warm grey.
+pub fn lume_off() -> Mat {
+    mat::matte([0.050, 0.0475, 0.0415])
+        .rough(0.65)
+        .set("spec", 0.4)
+        .named("lume_off")
 }
 /// The ruby, pink as a watch's synthetic one is (reference 12).
 pub fn ruby() -> Mat {

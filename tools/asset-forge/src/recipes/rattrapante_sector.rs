@@ -11,14 +11,15 @@
 //!   main plate is milled. The chapter track stays a plain satin flange, so that nothing lies
 //!   behind its print (Lead · Design, 2026-12-22; Richard Mille's RM 50-03 has it so).
 //! - **Blender, one plate per view:** everything that stands still, over the envelope at 1:1: the
-//!   stepped titanium rail, the chapter track with its oxblood sector, the rose-gold double baton at
-//!   12 o'clock with two black channels for its inlay light, the limiter's steel stop, the shift
-//!   counter and, in the cockpit, the main plate, the dark floor under the wheel and the
+//!   stepped titanium rail, the chapter track with its oxblood sector, the limiter's steel stop, the
+//!   shift counter and, in the cockpit, the main plate, the dark floor under the wheel and the
 //!   split-seconds wheel's ring, which looks the same however far it has turned.
 //! - **Blender, sprites, in the same studio:** what moves or lies over something that moves: the
-//!   hands, one applied baton (the dash sets one per 1,000 rpm of the car's own scale), the gear
-//!   lens's setting and what its sapphire reflects, and in the cockpit the wheel's teeth and pins,
-//!   both clamp arms with their blade springs, the column wheel with its screw and the bridge.
+//!   hands, one applied baton (the dash sets one per 1,000 rpm of the car's own scale), the double
+//!   baton at 12 o'clock with a block of lume at the outer end of each bar, the gear lens's setting
+//!   and what its sapphire reflects, and in the cockpit the wheel's teeth and pins, both clamp arms
+//!   with their blade springs, the column wheel with its screw and the bridge. The gold markers have
+//!   a studio of their own ([`MARKERS`]).
 //!
 //! A part that stands still is rendered for the key light at rest (−135 degrees) and at the ends
 //! of the virtual light's swing (−160, −110). A part that turns is rendered for five keys 30
@@ -298,7 +299,7 @@ const HARDWARE: Grade = Grade {
 };
 /// The batons' rose gold, over [`HARDWARE`]'s exposure: on the real dial (reference 06) the gold
 /// stands out of the metal round it.
-const GOLD: f32 = 1.8;
+const GOLD: f32 = 1.7;
 /// The setting of the gear's sapphire copies no photo, so it keeps the caps of an invented part: 0.20
 /// over an even face, 0.35 at the brightest spot. Darker than the metal round it, it leaves the gear in
 /// front.
@@ -483,7 +484,7 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
     );
     own(
         "double",
-        "the double baton at 12 o'clock, each bar with the black channel its inlay light lies in",
+        "the double baton at 12 o'clock, each bar with a block of lume at its outer end, unlit",
         span(b0 - 4.0, b1 + 6.0, (v.double[0] + 0.5 * v.double[1] + 4.0).ceil()),
         &STILL,
         gold,
@@ -595,7 +596,7 @@ fn lamps(v: &View, lens: Frame) -> Vec<Picture> {
         spills,
         parts,
     };
-    let baton = Frame::rect(-18.0, -b1 - 8.0, 36.0, b1 - b0 + 12.0);
+    let baton = Frame::rect(-20.0, -b1 - 18.0, 40.0, 40.0);
     let hand = Frame::rect(-16.0, -(v.tip + 6.0), 32.0, v.tip + 10.0 - v.root);
     let own = |file, what, frame| Spill {
         file,
@@ -618,7 +619,7 @@ fn lamps(v: &View, lens: Frame) -> Vec<Picture> {
             baton,
             vec![own(
                 "spill_inlay",
-                "the light in the double baton's channels and on their walls",
+                "the double baton's two blocks of lume alight, and their light on the gold and the track",
                 baton,
             )],
             parts::lit_baton(v),
@@ -1241,45 +1242,37 @@ mod tests {
     }
 
     #[test]
-    fn every_baton_runs_from_bright_to_dark() {
-        // A facet at slope 0.54 mirrors the ring of strips at the azimuth of its own normal, and its
-        // bend carries that azimuth along the ring by `swing` to either side.
-        let (roof, [r0, r1, _]) = (0.54_f32, COCKPIT.baton);
-        let swing = (4.0 * parts::BATON_BOW.1 / (r1 - r0) / roof).atan().to_degrees();
-        assert!((14.0..18.0).contains(&swing), "{swing}");
-        // How much of the ring from `az` - swing to `az` + swing burns (in tenths of a degree).
-        let share = |key: f32, az: f32| {
-            let lights = studio(STUDIO, 1.0, key, [0.0, 0.0]).lights;
-            let n = (10.0 * swing) as i32;
-            let hit = (-n..=n).filter(|tenth| {
-                lights.iter().filter(|l| l.strip).any(|l| {
-                    let reach = (0.5 * l.size[0] / l.dist).atan().to_degrees();
-                    let off = (az + *tenth as f32 / 10.0 - l.az + 540.0).rem_euclid(360.0) - 180.0;
-                    off.abs() <= reach
-                })
-            });
-            hit.count() as f32 / (2 * n + 1) as f32
-        };
-        for turn in -55..=20 {
-            let turn = turn as f32;
-            // Its bright side (the left one) under the key at rest: always some light, never all.
-            let bright = share(-135.0, turn + 180.0);
-            assert!((0.05..0.95).contains(&bright), "{bright} of a baton at {turn} is lit");
-            for key in STILL {
-                let lit = share(key, turn).max(share(key, turn + 180.0));
-                assert!(lit > 0.0, "a baton at {turn} under {key} is dark");
-            }
-        }
-    }
-
-    #[test]
-    fn the_double_baton_is_as_bright_as_the_single_ones() {
+    fn each_bar_of_the_double_baton_is_gold_with_a_block_of_lume_at_its_outer_end() {
         for v in [COCKPIT, HOOD] {
-            let at = |x: f32, r: f32| dial(&v, x, v.piv - r)[0];
-            let mid = 0.5 * (v.baton[0] + v.baton[1]);
-            assert_eq!(at(0.5 * (v.double[0] + v.double[1]), mid), GOLD);
-            assert_eq!(at(0.0, v.track[0] + 2.0), 1.0);
-            assert_eq!(at(20.0, mid), 1.0);
+            let ([b0, b1, _], [width, gap]) = (v.baton, v.double);
+            let [mut gold, mut lume] = [0, 0];
+            for p in parts::double_baton(&v) {
+                let corners: Vec<[f32; 2]> = match &p.shape {
+                    Shape::Mesh(m) => m.verts.iter().map(|q| [q[0], q[1]]).collect(),
+                    Shape::Extrude { outline, .. } => outline.points.clone(),
+                    _ => Vec::new(),
+                };
+                let ends = |i: usize| {
+                    let all = corners.iter().map(|c| c[i]);
+                    [all.clone().fold(f32::MAX, f32::min), all.fold(f32::MIN, f32::max)]
+                };
+                let ([x0, x1], [y0, y1]) = (ends(0), ends(1));
+                assert!((x1 - x0 - width).abs() < 0.01 && x0.abs().min(x1.abs()) > 0.49 * gap);
+                let border = b1 + 2.0 - width;
+                let [inner, outer] = if p.name.starts_with("inlay") {
+                    lume += 1;
+                    [border, b1 + 2.0]
+                } else {
+                    gold += 1;
+                    [b0, border]
+                };
+                assert!((y1 + inner).abs() < 0.01 && (y0 + outer).abs() < 0.01, "{}", p.name);
+            }
+            assert_eq!([gold, lume], [2, 2]);
+            // Its light, glow and all, is the one flash: under 42 px either way.
+            let light = all(&v).into_iter().find(|p| p.file.starts_with("inlay"));
+            let frame = light.expect("the inlay has its light").frame;
+            assert!(frame.w <= 42.0 && frame.h <= 42.0);
         }
     }
 
