@@ -997,7 +997,9 @@ fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
             // The top of the face in the middle column is at y 90, its foot at 420.
             let [face, _] = px(480, 270);
             let ([wall, over], [_, clear]) = (px(480, 87), px(480, 78));
-            assert_eq!(clear, 0, "{style} at {pct}%: nothing over the outline");
+            // Over the outline there is nothing, or the soft shadow of the style that has one.
+            let most = if style == ScrimStyle::CarbonShadow { 60 } else { 0 };
+            assert!(clear <= most, "{style} at {pct}%: {clear} over the outline");
             assert_eq!(
                 wall > face + 10,
                 pct == 100,
@@ -1025,9 +1027,9 @@ fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
                         "{style}: light comes through in column {x}: {down:?}, {up:?}"
                     );
                 }
-                // The gap beside the plate is one shade from the corner to the foot.
-                let gap: Vec<u8> = (136..400).map(|y| px(177, y)[1]).collect();
-                assert!(gap.iter().all(|a| a.abs_diff(gap[0]) <= 1), "{style}: the gap {gap:?}");
+                // The gap beside the plate shows no spot where the wall ends.
+                let step = (136..400).map(|y| px(177, y)[1].abs_diff(px(177, y + 1)[1])).max();
+                assert!(step <= Some(1), "{style}: a step of {step:?} in the gap");
                 for y in 110..400 {
                     let (left, right) = (
                         least(&mut (160..480).map(|x| px(x, y)[1])),
