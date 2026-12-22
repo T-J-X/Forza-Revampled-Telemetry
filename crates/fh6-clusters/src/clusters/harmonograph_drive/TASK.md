@@ -17,8 +17,8 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 ## State on 2026-12-22
 
-- Board r2: HOLD, narrow (07:40 UTC). Board r3.1 answers its four findings and adds the compact layout; posted as P2, in Penpot (IDs in [README.md](README.md)), R0 requested 09:18 UTC. The board's decisions and formulas are in [RESEARCH.md](RESEARCH.md) section 9.1.
-- Next, when the R0 answer is in `D:\FH6\orchestrators\mail\HarmonographDrive.md`: a HOLD goes back to the board; a PASS starts the Blender plates (rail, rods, bobs, weights, channels, maker's plate) and the ComfyUI panorama that they mirror, then Asset check. No code before the board and its plates pass.
+- Board r3.1: **R0 PASS**, cockpit and compact (09:32 UTC). Its three small changes, the throttle rule and a trail that fits the kit go into r3.3 (`D:\FH6\dashes\harmonograph_drive\boards\r3\r3.3\`). The formulas are in [RESEARCH.md](RESEARCH.md) section 9.1.
+- Next: the Blender plates (rail, rods, bobs, weights, channels, maker's plate, in polished brass) and the ComfyUI studio panorama that they mirror, as recipe `tools/asset-forge/src/recipes/harmonograph_drive.rs`; then Asset check, then Lead · Design lays them beside the Newton & Co. photo and the film stills. No kit code before the plates pass.
 - Still open from step 1: the research checks, the reuse-gate notes, and a section "Housing in the wheel delete" in RESEARCH.md.
 
 ## Audit 2026-12-01
@@ -47,7 +47,7 @@ Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` (no kit; other kits' matcaps 
 ### 4. Step 2: Penpot board
 On page `07 · HarmonographDrive`, decide RESEARCH §9: the rotary form, precession from tyre slip with clutch slip as the smear, k = r_gear ÷ 3.0, a taller card (at least about 165 px, 3:2), a white line on smoked glass, the interval caption, the ink-density model kept or dropped. Draw the 4 cockpit states as separate pieces with grip-is-stillness, the new card and the limiter in the motion notes; check the envelope, gear 10 and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\harmonograph_drive\boards\`.
 - Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
-- Done: yes (board r3.1, 2026-12-22; its R0 is not answered yet)
+- Done: yes (board r3.1, R0 PASS 2026-12-22)
 
 ### 5. Step 3: ComfyUI
 The smoked-glass card texture (4096² seamless, soot on glass, 3% luminance modulation or less), raw-material prompt only, vetted at 1:1 (`KPR8`, `KPR9`).
