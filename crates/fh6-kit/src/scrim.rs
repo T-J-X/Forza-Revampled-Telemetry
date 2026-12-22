@@ -91,7 +91,8 @@ pub struct PlateLook {
     pub swing: f32,
     /// The machined edge's light at its brightest (linear).
     pub edge: f32,
-    /// The light on the plate's top wall at its brightest (linear): see [`PLATE_WALL`].
+    /// The light on the plate's top wall at its brightest (linear): see [`PLATE_WALL`]. It is under
+    /// a third of the edge's, so the two read as the corner of a board and not as one wide line.
     pub wall: f32,
     /// The hood lip's shadow on the plate's top edge, 0..=1 (its alpha at the lip; 0 draws none).
     /// It fades out [`LIP_SHADOW`] below the lip.
@@ -105,8 +106,8 @@ impl PlateLook {
         pool: 0.70,
         veil: 0.003,
         swing: 0.0,
-        edge: 0.045,
-        wall: 0.04,
+        edge: 0.10,
+        wall: 0.03,
         lip_shadow: LIP_SHADOW_ALPHA,
     };
 

@@ -999,7 +999,7 @@ fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
             let ([wall, over], [_, clear]) = (px(480, 87), px(480, 78));
             assert_eq!(clear, 0, "{style} at {pct}%: nothing over the outline");
             assert_eq!(
-                wall > 2 * face,
+                wall > face + 10,
                 pct == 100,
                 "{style} at {pct}%: wall {wall}, face {face}"
             );
