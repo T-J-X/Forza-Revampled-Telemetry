@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod anim;
+mod arrivals;
 mod clock;
 pub mod cluster;
 pub mod color;

@@ -2,12 +2,14 @@
 //! figures.
 //!
 //! Glyphs are generated with `fdsm` (a pure-Rust msdfgen) when a font loads, for the preload
-//! charset, and on demand afterwards (a glyph first used mid-frame appears on the next frame).
+//! charset, and on demand afterwards (a glyph first used mid-frame appears on the next frame, or
+//! once a thread has made it: [`Fonts::rasterise_in_background`]).
 //! Kerning pairs are measured once per face with `rustybuzz` (GPOS and `kern`), so laying out a
 //! string at draw time is table lookups only: no shaping and no allocation.
 //!
 //! Sizes are **cap heights** in local units (tokens `type`): a user font replacing the display
 //! face keeps the same optical size.
+use crate::arrivals::Workers;
 use crate::color::Color;
 use crate::math::{finite_or, vec2, Rect, Vec2};
 use crate::paint::Paint;
@@ -18,8 +20,10 @@ use fdsm::generate::generate_mtsdf;
 use fdsm::render::correct_sign_mtsdf;
 use fdsm::shape::{Contour, Shape};
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 use ttf_parser::{GlyphId, OutlineBuilder, Tag};
 
 /// Atlas pixels per em.
@@ -268,10 +272,27 @@ struct Glyph {
     visible: bool,
 }
 
+impl Glyph {
+    /// Stands for a letter that no face has, or that found no room in the atlas, so that it is not
+    /// tried again every frame.
+    const BLANK: Self = Self {
+        texels: [0; 4],
+        plane: [0.0; 4],
+        advance: 0.5,
+        gid: 0,
+        visible: false,
+    };
+
+    fn is_blank(&self) -> bool {
+        !self.visible && self.gid == 0
+    }
+}
+
 #[derive(Debug)]
 struct Face {
     desc: FontDesc,
-    data: Cow<'static, [u8]>,
+    /// Shared with the threads that rasterise its glyphs.
+    data: Arc<Cow<'static, [u8]>>,
     index: u32,
     /// `wght` value for variable fonts.
     wght: Option<f32>,
@@ -284,6 +305,12 @@ struct Face {
     kerning: HashMap<(u16, u16), f32>,
     /// Whether [`PRELOAD`] has been rasterised (folder loads defer it until the face is used).
     preloaded: bool,
+    /// Letters the background found the face does not have: the embedded face stands in for them.
+    lacks: HashSet<char>,
+    /// A glyph of it found no room in the atlas.
+    short: bool,
+    /// The frame ([`Fonts::next_frame`]) it was last drawn in.
+    drawn: Cell<u32>,
 }
 
 /// One glyph quad, ready for the painter.
@@ -418,6 +445,93 @@ impl Atlas {
         }
         self.dirty.push(DirtyRect { x, y, w, h });
     }
+
+    /// Copies the glyph at `texels` of the atlas `from` into this one; returns where it is now.
+    fn take(&mut self, from: &Self, texels: [u32; 4]) -> Option<[u32; 4]> {
+        let [x0, y0, x1, y1] = texels;
+        let (w, h) = (x1 - x0, y1 - y0);
+        let (x, y) = self.allocate(w, h)?;
+        for row in 0..h {
+            let at = |x: u32, y: u32| (((y + row) * ATLAS_WIDTH + x) * 4) as usize;
+            let (src, dst, len) = (at(x0, y0), at(x, y), (w * 4) as usize);
+            if let (Some(s), Some(d)) = (from.pixels.get(src..src + len), self.pixels.get_mut(dst..dst + len)) {
+                d.copy_from_slice(s);
+            }
+        }
+        self.dirty.push(DirtyRect { x, y, w, h });
+        Some([x, y, x + w, y + h])
+    }
+}
+
+/// Most threads that rasterise glyphs ([`Fonts::rasterise_in_background`]): the game needs the
+/// other processors.
+const GLYPH_THREADS: usize = 6;
+/// Glyphs in one job for them. A glyph takes 6 to 20 ms, so what a dash waits for is soon in.
+const GLYPHS_PER_JOB: usize = 4;
+
+/// Some glyphs of a face for a thread to rasterise.
+#[derive(Debug)]
+struct GlyphJob {
+    face: u16,
+    data: Arc<Cow<'static, [u8]>>,
+    index: u32,
+    wght: Option<f32>,
+    units_per_em: f32,
+    chars: Vec<char>,
+}
+
+/// A [`GlyphJob`] as it comes back: the face has none of the `chars` that are not in `made`.
+#[derive(Debug)]
+struct GlyphsMade {
+    face: u16,
+    chars: Vec<char>,
+    made: Vec<Rendered>,
+}
+
+fn make_glyphs(job: GlyphJob) -> GlyphsMade {
+    // Whoever asked is waiting for an answer: a rasteriser that gives up in a panic is one too.
+    let made = std::panic::catch_unwind(|| render_chunk(&job.data, job.index, job.wght, job.units_per_em, &job.chars));
+    GlyphsMade {
+        face: job.face,
+        made: made.unwrap_or_default(),
+        chars: job.chars,
+    }
+}
+
+/// The glyphs that are rasterised beside the frames ([`Fonts::rasterise_in_background`]).
+#[derive(Debug)]
+struct Background {
+    workers: Workers<GlyphJob, GlyphsMade>,
+    /// Asked for and not in yet, so that no glyph is asked for twice.
+    coming: HashSet<(u16, char)>,
+}
+
+impl Background {
+    /// Asks for `chars` of `face`, the face with number `id`.
+    fn ask(&mut self, id: u16, face: &Face, chars: &[char]) {
+        let new = |ch: &char| !face.lacks.contains(ch) && self.coming.insert((id, *ch));
+        let chars: Vec<char> = chars.iter().copied().filter(new).collect();
+        for part in chars.chunks(GLYPHS_PER_JOB) {
+            self.workers.ask(GlyphJob {
+                face: id,
+                data: Arc::clone(&face.data),
+                index: face.index,
+                wght: face.wght,
+                units_per_em: face.units_per_em,
+                chars: part.to_vec(),
+            });
+        }
+    }
+}
+
+/// The figures or the alphabet `ch` belongs to: what a dash that shows one of them shows next.
+fn kin(ch: char) -> &'static str {
+    match ch {
+        '0'..='9' => "0123456789.,:+-",
+        'A'..='Z' => "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        'a'..='z' => "abcdefghijklmnopqrstuvwxyz",
+        _ => "",
+    }
 }
 
 /// Every loaded face, the role table and the shared glyph atlas.
@@ -426,6 +540,9 @@ pub struct Fonts {
     faces: Vec<Face>,
     roles: [FontId; 9],
     pub(crate) atlas: Atlas,
+    background: Option<Background>,
+    /// Counts the frames, for [`Face::drawn`]; 0 is before the first.
+    frame: u32,
 }
 
 /// Most faces that can be loaded (the font pack is about 180 with its variable instances, plus
@@ -583,6 +700,8 @@ impl Fonts {
             faces: Vec::new(),
             roles: [FontId::FALLBACK; 9],
             atlas: Atlas::new(),
+            background: None,
+            frame: 0,
         };
         fonts.add_face(
             Cow::Borrowed(NOTO_SANS),
@@ -726,21 +845,102 @@ impl Fonts {
     /// Rasterises the preload set of `font` if that has not happened yet. Roles do this when
     /// they are assigned; call it for a face picked by [`Fonts::find`] (a user font choice) so
     /// its first frame has every digit and letter.
-    pub fn ensure_preloaded(&mut self, font: FontId) {
-        if self.faces.get(usize::from(font.0)).is_some_and(|f| !f.preloaded) {
+    ///
+    /// Returns whether the set is there, which is always so without a background. With one
+    /// ([`Fonts::rasterise_in_background`]) this only asks for what is missing: call it again.
+    pub fn ensure_preloaded(&mut self, font: FontId) -> bool {
+        let id = usize::from(font.0);
+        if self.faces.get(id).is_some_and(|f| !f.preloaded) {
             self.generate(font.0, PRELOAD.chars());
-            if let Some(face) = self.faces.get_mut(usize::from(font.0)) {
-                face.preloaded = true;
+            let background = self.background.is_some();
+            if let Some(face) = self.faces.get_mut(id) {
+                let known = |ch: char| face.glyphs.contains_key(&ch) || face.lacks.contains(&ch);
+                face.preloaded = !background || PRELOAD.chars().all(known);
             }
         }
+        self.faces.get(id).is_none_or(|f| f.preloaded)
+    }
+
+    /// From now on threads rasterise the glyphs, 6 to 20 ms each, and asking for one returns at
+    /// once: it is there after an [`Fonts::arrive`]. Where no thread can start (`wasm32`), they
+    /// are rasterised as before.
+    pub fn rasterise_in_background(&mut self) {
+        self.frame += 0;
+    }
+
+    /// Whether threads rasterise the glyphs ([`Fonts::rasterise_in_background`]).
+    pub(crate) fn has_background(&self) -> bool {
+        self.background.is_some()
+    }
+
+    /// Whether a glyph that was asked for is still on its way.
+    #[must_use]
+    pub fn is_rasterising(&self) -> bool {
+        self.background.as_ref().is_some_and(|b| !b.coming.is_empty())
+    }
+
+    /// Puts the glyphs the threads have made in the atlas. Never waits for one. Never call it
+    /// between recording a frame and rendering it: the recorded text would sample another atlas.
+    pub fn arrive(&mut self) {
+        while let Some(batch) = self.background.as_ref().and_then(|b| b.workers.try_next()) {
+            let GlyphsMade { face, chars, made } = batch;
+            self.place(face, &made);
+            for ch in chars {
+                if let Some(background) = self.background.as_mut() {
+                    background.coming.remove(&(face, ch));
+                }
+                let Some(f) = self.faces.get_mut(usize::from(face)) else {
+                    continue;
+                };
+                if face != 0 && !made.iter().any(|r| r.ch == ch) {
+                    f.lacks.insert(ch);
+                } else {
+                    f.glyphs.entry(ch).or_insert(Glyph::BLANK);
+                }
+            }
+        }
+    }
+
+    /// Asks the background for glyphs that are missing, and beneath them for the rest of the
+    /// figures or the alphabet they belong to ([`kin`]).
+    fn ask_for(&mut self, missing: &[(u16, char)]) {
+        let new: Vec<(u16, char)> = missing
+            .iter()
+            .map(|&(face, ch)| {
+                let lacks = self.faces.get(usize::from(face)).is_some_and(|f| f.lacks.contains(&ch));
+                (if lacks { 0 } else { face }, ch)
+            })
+            .filter(|glyph| self.background.as_ref().is_some_and(|b| !b.coming.contains(glyph)))
+            .collect();
+        // What is asked for last is made first.
+        for &(face, ch) in &new {
+            self.generate(face, kin(ch).chars().filter(|&k| !new.contains(&(face, k))));
+        }
+        for &(face, ch) in &new {
+            self.generate(face, std::iter::once(ch));
+        }
+    }
+
+    /// A frame begins: the faces its text uses are the ones [`Fonts::make_room`] keeps.
+    pub(crate) fn next_frame(&mut self) {
+        self.frame = self.frame.wrapping_add(1).max(1);
+    }
+
+    /// Makes room in a full atlas: starts a new one and moves the glyphs of the faces drawn last
+    /// into it, until half of its greatest height is taken. Their texels are copied, so no letter
+    /// that is being shown is rasterised again or missing for a frame. The other faces start again
+    /// when they are drawn.
+    ///
+    /// Never call it between recording a frame and rendering it.
+    pub(crate) fn make_room(&mut self) {
+        self.forget_glyphs();
     }
 
     /// Empties the glyph atlas, so that what is drawn next depends on nothing drawn before it: every
     /// face forgets its glyphs, then the fallback and the role faces get their preload set again.
     ///
-    /// The golden tests call it before each dash, and [`Kit::begin_frame`](crate::Kit::begin_frame)
-    /// when the atlas is full. Never call it between recording a frame and rendering it: the
-    /// recorded text would sample the emptied atlas.
+    /// The golden tests call it before each dash. Never call it between recording a frame and
+    /// rendering it: the recorded text would sample the emptied atlas.
     pub fn forget_glyphs(&mut self) {
         for face in &mut self.faces {
             face.glyphs.clear();
@@ -806,7 +1006,7 @@ impl Fonts {
         let id = FontId(self.faces.len() as u16);
         self.faces.push(Face {
             desc,
-            data,
+            data: Arc::new(data),
             index,
             wght,
             units_per_em: upm,
@@ -815,6 +1015,9 @@ impl Fonts {
             glyphs: HashMap::with_capacity(if preload { 160 } else { 0 }),
             kerning,
             preloaded: false,
+            lacks: HashSet::new(),
+            short: false,
+            drawn: Cell::new(0),
         });
         if preload {
             self.ensure_preloaded(id);
@@ -959,9 +1162,10 @@ impl Fonts {
         if let Some(g) = f.glyphs.get(&ch) {
             return Some((face, g));
         }
-        // Fall back to the embedded face only once this face's preload set exists: a deferred
-        // face must report its glyphs missing so they get generated, not borrow the fallback's.
-        if face != 0 && f.preloaded {
+        // Fall back to the embedded face only once this face's preload set exists, or it is known
+        // to lack the letter: a deferred face must report its glyphs missing so they get
+        // generated, not borrow the fallback's.
+        if face != 0 && (f.preloaded || f.lacks.contains(&ch)) {
             if let Some(g) = self.faces.first().and_then(|f| f.glyphs.get(&ch)) {
                 return Some((0, g));
             }
@@ -1040,6 +1244,9 @@ impl Fonts {
         origin: Vec2,
         mut emit: impl FnMut(Result<GlyphQuad, char>),
     ) {
+        if let Some(face) = self.faces.get(usize::from(run.face)) {
+            face.drawn.set(self.frame);
+        }
         let em = run.em;
         let tracking = finite_or(style.tracking, 0.0) * em;
         let local_per_texel = em / ATLAS_EM;
@@ -1079,8 +1286,12 @@ impl Fonts {
     }
 
     /// Generates glyphs for `(face, char)` pairs that are missing (called after a frame).
-    /// Returns how many were added.
+    /// Returns how many were added: none with a background, which is only asked for them.
     pub(crate) fn generate_missing(&mut self, missing: &[(u16, char)]) -> usize {
+        if self.background.is_some() {
+            self.ask_for(missing);
+            return 0;
+        }
         let mut added = 0;
         for &(face, ch) in missing {
             // A deferred face is used for the first time: rasterise its preload set too.
@@ -1119,22 +1330,14 @@ impl Fonts {
                 .filter(|f| !f.glyphs.contains_key(&ch))
             {
                 // Not in any face: remember an empty glyph so it is not retried every frame.
-                f.glyphs.insert(
-                    ch,
-                    Glyph {
-                        texels: [0; 4],
-                        plane: [0.0; 4],
-                        advance: 0.5,
-                        gid: 0,
-                        visible: false,
-                    },
-                );
+                f.glyphs.insert(ch, Glyph::BLANK);
             }
         }
         added
     }
 
-    /// Rasterises the MTSDF of every char in `chars` for face `face` and packs it.
+    /// Rasterises the MTSDF of every char in `chars` that face `face` has no glyph for, and packs
+    /// them. A background is only asked for them.
     fn generate(&mut self, face: u16, chars: impl Iterator<Item = char>) {
         let Some(f) = self.faces.get(usize::from(face)) else {
             return;
@@ -1143,7 +1346,19 @@ impl Fonts {
         if todo.is_empty() {
             return;
         }
+        if let Some(background) = self.background.as_mut() {
+            background.ask(face, f, &todo);
+            return;
+        }
         let rendered = render_glyphs(&f.data, f.index, f.wght, f.units_per_em, &todo);
+        self.place(face, &rendered);
+    }
+
+    /// Packs glyphs of `face` into the atlas.
+    fn place(&mut self, face: u16, rendered: &[Rendered]) {
+        let Some(f) = self.faces.get_mut(usize::from(face)) else {
+            return;
+        };
         for r in rendered {
             let mut glyph = Glyph {
                 texels: [0; 4],
@@ -1160,17 +1375,17 @@ impl Fonts {
                     }
                     None => {
                         tracing::warn!("glyph atlas full; {:?} not added", r.ch);
+                        f.short = true;
                         continue;
                     }
                 }
             }
-            if let Some(f) = self.faces.get_mut(usize::from(face)) {
-                f.glyphs.insert(r.ch, glyph);
-            }
+            f.glyphs.insert(r.ch, glyph);
         }
     }
 }
 
+#[derive(Debug)]
 struct Rendered {
     ch: char,
     gid: u16,
@@ -1815,6 +2030,102 @@ mod tests {
         assert!(
             f.glyph(0, '死').is_some_and(|(_, g)| !g.visible),
             "unsupported char remembered as blank"
+        );
+    }
+
+    /// The pack's fonts with a background.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn pack_in_background() -> Fonts {
+        let mut f = fonts();
+        f.load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts"))
+            .unwrap();
+        f.rasterise_in_background();
+        f
+    }
+
+    /// Frames until no glyph is on its way.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn settle(f: &mut Fonts) {
+        let started = std::time::Instant::now();
+        while f.is_rasterising() {
+            f.arrive();
+            assert!(started.elapsed().as_secs() < 60, "a glyph never came in");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_missing_glyph_is_only_asked_for_and_brings_its_kin() {
+        let mut f = pack_in_background();
+        let face = f.find("Michroma", 400, false).unwrap().0;
+        f.generate_missing(&[(face, '4')]);
+        assert!(f.glyph(face, '4').is_none(), "the frame waited for it");
+        settle(&mut f);
+        for ch in "0123456789".chars() {
+            let found = f.glyph(face, ch).map(|(from, g)| (from, g.visible));
+            assert_eq!(found, Some((face, true)), "{ch:?}");
+        }
+        assert!(f.glyph(face, 'A').is_none(), "what no dash asked for takes no room");
+        f.generate_missing(&[(face, '7')]);
+        assert!(!f.is_rasterising(), "what is there is not asked for again");
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn the_background_makes_the_same_glyphs() {
+        let mut now = fonts();
+        now.load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts"))
+            .unwrap();
+        let mut later = pack_in_background();
+        let face = now.find("Michroma", 400, false).unwrap();
+        assert!(
+            now.ensure_preloaded(face),
+            "without a background the set is there at once"
+        );
+        assert!(!later.ensure_preloaded(face), "with one it is only asked for");
+        settle(&mut later);
+        assert!(later.ensure_preloaded(face));
+        assert!(!later.is_rasterising(), "the set is not asked for twice");
+        let look = |f: &Fonts, ch: char| {
+            let (from, g) = f.glyph(face.0, ch).unwrap_or_else(|| panic!("{ch:?} is missing"));
+            let [x0, y0, x1, y1] = g.texels;
+            let rows = (y0..y1).flat_map(|y| {
+                let at = |x: u32| ((y * ATLAS_WIDTH + x) * 4) as usize;
+                f.atlas.pixels[at(x0)..at(x1)].to_vec()
+            });
+            (from, g.plane, g.advance, g.gid, g.visible, rows.collect::<Vec<u8>>())
+        };
+        for ch in PRELOAD.chars() {
+            assert!(look(&now, ch) == look(&later, ch), "{ch:?} differs");
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_letter_the_face_lacks_comes_from_the_embedded_one() {
+        let mut f = pack_in_background();
+        let face = f.find("Michroma", 400, false).unwrap().0;
+        let has = |id: u16, ch: char| {
+            let face = &f.faces[usize::from(id)];
+            let parsed = ttf_parser::Face::parse(&face.data, face.index).unwrap();
+            parsed.glyph_index(ch).is_some()
+        };
+        let foreign = ('\u{a1}'..'\u{500}')
+            .find(|&ch| has(0, ch) && !has(face, ch))
+            .expect("a letter only the embedded face has");
+        // Once to learn that the face lacks it, once for the one that stands in.
+        for ch in [foreign, '死'] {
+            for _ in 0..2 {
+                assert!(f.glyph(face, ch).is_none());
+                f.generate_missing(&[(face, ch)]);
+                settle(&mut f);
+            }
+        }
+        assert!(f.glyph(face, foreign).is_some_and(|(from, g)| from == 0 && g.visible));
+        assert!(
+            f.glyph(face, '死').is_some_and(|(_, g)| !g.visible),
+            "a letter of no face is remembered as blank"
         );
     }
 

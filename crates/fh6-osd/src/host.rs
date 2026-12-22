@@ -31,6 +31,35 @@ const THUMBS: usize = 3;
 /// Thumbnail clusters kept alive (the three shown plus a few recent ones).
 const THUMB_CACHE: usize = 7;
 
+/// A dash of the Cluster card, drawn small.
+struct Small {
+    theme: ClusterTheme,
+    cluster: Box<dyn Cluster>,
+    /// Its pictures that are still being loaded ([`Kit::load_in_background`]).
+    awaited: Vec<ImageId>,
+    /// It has every picture and letter it shows: until then its card stays empty.
+    ready: bool,
+}
+
+impl Small {
+    fn thumb(&self) -> Thumb<'_> {
+        Thumb {
+            theme: self.theme,
+            cluster: &*self.cluster,
+        }
+    }
+
+    /// Looks whether the dash has what it shows, and asks for the letters it lacks. Call it after
+    /// the dash's `update`.
+    fn get_ready(&mut self, kit: &mut Kit, frame: Frame) {
+        if self.ready {
+            return;
+        }
+        self.awaited.retain(|&picture| !kit.images().is_in(picture));
+        self.ready = draw::rehearse_thumb(kit, &self.thumb(), frame) && self.awaited.is_empty();
+    }
+}
+
 /// The OSD as a render loop sees it.
 pub struct OsdHost {
     /// Navigation and editing state.
@@ -42,7 +71,7 @@ pub struct OsdHost {
     revs: Box<dyn RevsBackend>,
     /// The live cluster's engine speed in the last frame (the rev map's fill).
     live_rpm: f32,
-    thumbs: Vec<(ClusterTheme, Box<dyn Cluster>)>,
+    thumbs: Vec<Small>,
     order: [Option<ClusterTheme>; THUMBS],
     /// Frames since the card last moved ([`OsdHost::prepare`]).
     still: u8,
@@ -251,6 +280,8 @@ impl OsdHost {
         let mut setup = kit.setup(device, queue, assets);
         self.env = liquid_glass::load_studio(&mut setup);
         self.drive = drive::load(&mut setup);
+        // The menu's own pictures: no dash waits for them.
+        kit.images_mut().take_awaited();
     }
 
     /// Forgets everything that was made for a kit: the carousel's clusters, the studio and the
@@ -274,6 +305,9 @@ impl OsdHost {
     /// live view's, which builds the chosen dash then, and after it each picture that is missing
     /// has a frame of its own. Steps that come faster than that show their names alone.
     ///
+    /// With a kit that loads beside the frames ([`Kit::load_in_background`]) the dashes at either
+    /// side wait until nothing is on its way: what the chosen one needs comes first.
+    ///
     /// Returns true while a picture may be missing; a preview calls it until it is false.
     pub fn prepare(
         &mut self,
@@ -296,20 +330,25 @@ impl OsdHost {
             return true;
         }
         self.still = self.still.saturating_add(1);
-        let missing = |theme: &ClusterTheme| !self.thumbs.iter().any(|(t, _)| t == theme);
+        let missing = |theme: &ClusterTheme| !self.thumbs.iter().any(|small| small.theme == *theme);
         let Some(theme) = [selected, after, before].into_iter().find(missing) else {
             return false;
         };
-        if self.still == 1 && theme != selected {
+        if theme != selected && (self.still == 1 || kit.is_loading()) {
             return true;
         }
         let cluster = {
             let mut setup = kit.setup(device, queue, assets);
             fh6_clusters::registry::create(theme, &mut setup)
         };
-        self.thumbs.push((theme, cluster));
+        self.thumbs.push(Small {
+            theme,
+            cluster,
+            awaited: kit.images_mut().take_awaited(),
+            ready: false,
+        });
         while self.thumbs.len() > THUMB_CACHE {
-            match self.thumbs.iter().position(|(t, _)| !order.contains(&Some(*t))) {
+            match self.thumbs.iter().position(|small| !order.contains(&Some(small.theme))) {
                 Some(i) => {
                     self.thumbs.remove(i);
                 }
@@ -319,29 +358,32 @@ impl OsdHost {
         true
     }
 
-    /// Advances motion and the thumbnail clusters with the frame the live cluster got.
-    pub fn update(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
+    /// Advances motion and the thumbnail clusters with the frame the live cluster got. Call it
+    /// before `begin_frame`: a new dash is rehearsed ([`Kit::rehearse`]) until it has every letter.
+    pub fn update(&mut self, input: &FrameInput<'_>, kit: &mut Kit, frame: Frame, cfg: &AppConfig) {
         self.live_rpm = input.telemetry.current_engine_rpm;
         let to = self.targets(input, kit, frame, cfg);
         self.anim.update(&to, input.dt);
         if self.carousel_visible(cfg) {
-            for (theme, cluster) in &mut self.thumbs {
-                if self.order.contains(&Some(*theme)) {
-                    cluster.update(input);
+            for small in &mut self.thumbs {
+                if self.order.contains(&Some(small.theme)) {
+                    small.cluster.update(input);
+                    small.get_ready(kit, frame);
                 }
             }
         }
     }
 
     /// Snaps motion to its targets and warms the thumbnails (previews).
-    pub fn settle(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
+    pub fn settle(&mut self, input: &FrameInput<'_>, kit: &mut Kit, frame: Frame, cfg: &AppConfig) {
         self.live_rpm = input.telemetry.current_engine_rpm;
         let to = self.targets(input, kit, frame, cfg);
         self.anim.settle(&to);
-        for (_, cluster) in &mut self.thumbs {
+        for small in &mut self.thumbs {
             for _ in 0..30 {
-                cluster.update(input);
+                small.cluster.update(input);
             }
+            small.get_ready(kit, frame);
         }
     }
 
@@ -392,10 +434,8 @@ impl OsdHost {
         if self.carousel_visible(cfg) {
             for (slot, theme) in thumbs.iter_mut().zip(self.order) {
                 let Some(theme) = theme else { continue };
-                *slot = self.thumbs.iter().find(|(t, _)| *t == theme).map(|(t, c)| Thumb {
-                    theme: *t,
-                    cluster: &**c,
-                });
+                let ready = |small: &&Small| small.theme == theme && small.ready;
+                *slot = self.thumbs.iter().find(ready).map(Small::thumb);
             }
         }
         draw::ui(
@@ -941,7 +981,7 @@ mod gates {
             };
             let info = allocation_counter::measure(|| {
                 host.prepare(&mut nk.kit, &nk.device, &nk.queue, assets, &cfg);
-                host.update(&input, &nk.kit, frame, &cfg);
+                host.update(&input, &mut nk.kit, frame, &cfg);
                 let layout = host.live_layout(&base, frame);
                 std::hint::black_box(host.pools(&layout, frame, &cfg, None).as_slice());
                 let mut p = nk.kit.begin_frame(&layout);
@@ -1001,7 +1041,7 @@ mod gates {
     fn the_limiter_light_row_keeps_its_colour_on_the_limiter() {
         // Lead · Design, 2026-12-22: red under a menu row reads as a warning, and this row holds
         // the dash on its limiter for as long as it has focus.
-        let nk = NoopKit::new();
+        let mut nk = NoopKit::new();
         let cfg = AppConfig::default();
         let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
@@ -1032,12 +1072,63 @@ mod gates {
         for (row, colour) in [(RowId::ShiftPoint, 1.0), (RowId::LimiterStyle, 0.0)] {
             assert!(host.focus_row(Tab::Cluster, row, &cfg));
             for _ in 0..120 {
-                host.update(&input, &nk.kit, Frame::new(TARGET), &cfg);
+                host.update(&input, &mut nk.kit, Frame::new(TARGET), &cfg);
             }
             let (tint, light) = (host.anim.shift_tint.value(), host.anim.breath.value());
             assert!((tint - colour).abs() < 0.01, "{row:?}: {tint} of the shift colour");
             assert!(light > 0.95, "{row:?}: lit by the revs: {light}");
         }
+    }
+
+    /// What a dash needs for the first time comes in beside the frames. Its card stays empty until
+    /// the dash is complete, and the dashes beside it ask for nothing before the chosen one is.
+    #[test]
+    fn a_small_dash_shows_once_it_is_complete_and_the_chosen_one_comes_first() {
+        let mut nk = NoopKit::new();
+        nk.kit.load_in_background(&nk.device, &nk.queue);
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let mut cfg = AppConfig::default();
+        let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        let chosen = ClusterTheme::AmgMbuxSupersport;
+        model::set_theme_for_view(&mut cfg, View::Cockpit, chosen);
+        assert!(host.focus_row(Tab::Cluster, RowId::Cluster, &cfg));
+        let palette = Palette::family(&nk.tokens, "liquidGlass");
+        let logo = Logo::default();
+        let fonts = nk.kit.font_choice(None);
+        let data = LiveDynoGenerator::new().tick(DT);
+        let signals = SignalSmoother::new().update(&data, &cfg, &nk.tokens, DT);
+        let input = FrameInput {
+            telemetry: &data,
+            signals: &signals,
+            dt: DT,
+            t: 0.0,
+            config: &cfg,
+            palette: &palette,
+            tokens: &nk.tokens,
+            fonts,
+            logo: &logo,
+            view: View::Cockpit,
+            limiter_style: cfg.limiter_style,
+            reduced_flash: cfg.limiter_style.reduced_flash(),
+        };
+        let started = std::time::Instant::now();
+        let mut waited = 0;
+        while host.thumbs.len() < THUMBS || host.thumbs.iter().any(|small| !small.ready) {
+            host.prepare(&mut nk.kit, &nk.device, &nk.queue, Some(&assets), &cfg);
+            host.update(&input, &mut nk.kit, Frame::new(TARGET), &cfg);
+            if let Some(first) = host.thumbs.first() {
+                assert_eq!(first.theme, chosen);
+                waited += u32::from(!first.ready);
+                assert!(
+                    first.ready || host.thumbs.len() == 1,
+                    "another dash asks for its files first"
+                );
+            }
+            nk.kit.arrive(&nk.device, &nk.queue, f64::MAX);
+            assert!(started.elapsed().as_secs() < 60, "a dash never got complete");
+        }
+        assert!(waited > 0, "its files were loaded while the frame waited");
     }
 
     #[test]
@@ -1055,9 +1146,9 @@ mod gates {
             let mut built = Vec::new();
             let mut more = true;
             for _ in 0..frames {
-                let had: Vec<ClusterTheme> = host.thumbs.iter().map(|(t, _)| *t).collect();
+                let had: Vec<ClusterTheme> = host.thumbs.iter().map(|small| small.theme).collect();
                 more = host.prepare(&mut nk.kit, &nk.device, &nk.queue, None, cfg);
-                let new = host.thumbs.iter().map(|(t, _)| *t).filter(|t| !had.contains(t));
+                let new = host.thumbs.iter().map(|small| small.theme).filter(|t| !had.contains(t));
                 built.push(new.collect::<Vec<_>>());
             }
             (built, more)

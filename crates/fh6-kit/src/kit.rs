@@ -9,7 +9,7 @@ use crate::painter::Painter;
 use crate::palette::Palette;
 use crate::pool::Pool;
 use crate::renderer::{FrameStats, GpuPassTime, Renderer};
-use crate::scene::{Scene, MAX_MISSING};
+use crate::scene::Scene;
 use crate::text::{FontError, FontRole, Fonts};
 use crate::tokens::Tokens;
 use std::time::Duration;
@@ -17,10 +17,10 @@ use std::time::Duration;
 /// Glyphs generated per frame at most when text uses characters not yet in the atlas.
 const GLYPHS_PER_FRAME: usize = 16;
 
-/// Frames from one fresh start of a full glyph atlas to the next, at least. A frame that needs
-/// more faces than one atlas holds then keeps the letters it has, instead of starting again on
-/// every frame.
-const ATLAS_REST: u32 = 120;
+/// Frames from one making of room in a full glyph atlas to the next, at least. A frame that needs
+/// more faces than one atlas holds then keeps the letters it has, instead of moving them on every
+/// frame.
+const ATLAS_REST: u32 = 30;
 
 /// Errors creating the kit.
 #[derive(Debug, thiserror::Error)]
@@ -43,7 +43,7 @@ pub struct Kit {
     palette: Palette,
     scene: Scene,
     frame_scale: f32,
-    /// Frames until a full glyph atlas may start again: [`ATLAS_REST`] on the frame it does.
+    /// Frames until a full glyph atlas may make room again: [`ATLAS_REST`] on the frame it does.
     atlas_rest: u32,
 }
 
@@ -175,12 +175,14 @@ impl Kit {
     pub fn begin_frame(&mut self, layout: &Layout) -> Painter<'_> {
         self.scene.clear();
         self.frame_scale = layout.scale;
-        // Every dash and every step through the OSD's font list brings faces of about 100 glyphs,
-        // and the atlas holds about 25 faces. Once it is full, the next letters would be missing
-        // for the rest of the session, so it starts again: here, where no recorded text samples it.
+        self.fonts.next_frame();
+        // Every dash and every step through the OSD's font list brings faces of up to 100 glyphs,
+        // and the atlas holds about 25 whole faces. Once it is full, the next letters would be
+        // missing for the rest of the session, so it makes room: here, where no recorded text
+        // samples it.
         self.atlas_rest = self.atlas_rest.saturating_sub(1);
         if self.atlas_rest == 0 && self.fonts.atlas_full() {
-            self.fonts.forget_glyphs();
+            self.fonts.make_room();
             self.atlas_rest = ATLAS_REST;
         }
         Painter::new(
@@ -191,6 +193,44 @@ impl Kit {
             &self.tokens,
             layout.transform(),
         )
+    }
+
+    /// From now on no frame waits for what a dash needs for the first time: threads read and
+    /// decode its pictures ([`Images::load_in_background`]) and rasterise its letters
+    /// ([`Fonts::rasterise_in_background`]), and [`Kit::arrive`] brings them in. A host then shows a
+    /// new dash once its pictures are in and a [`Kit::rehearse`] finds no letter missing.
+    ///
+    /// Without this call, and where no thread can start (`wasm32`), everything is there when the
+    /// call that asks for it returns.
+    pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.images.load_in_background(device, queue);
+        self.fonts.rasterise_in_background();
+    }
+
+    /// One frame's share of what is on its way: the letters that are ready, and pictures until
+    /// `budget_ms` has gone. Call it before [`Kit::begin_frame`], never between that and
+    /// [`Kit::render`]. It never waits.
+    pub fn arrive(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, budget_ms: f64) {
+        self.fonts.arrive();
+        self.images.arrive(device, queue, budget_ms);
+    }
+
+    /// Whether anything that was asked for is still on its way.
+    #[must_use]
+    pub fn is_loading(&self) -> bool {
+        self.images.is_loading() || self.fonts.is_rasterising()
+    }
+
+    /// Records what `draw` draws in `layout`, shows none of it, and asks for the letters it lacks.
+    /// Returns whether the next frame has them all, and those that come with them (a figure brings
+    /// the other nine): until then a new dash would show gaps. Without a background they are made
+    /// here, and it has. Like [`Kit::arrive`], for before [`Kit::begin_frame`].
+    pub fn rehearse(&mut self, layout: &Layout, draw: impl FnOnce(&mut Painter<'_>)) -> bool {
+        draw(&mut self.begin_frame(layout));
+        let had_all = self.scene.missing_glyphs.is_empty() && !self.fonts.atlas_full();
+        self.fonts.generate_missing(&self.scene.missing_glyphs);
+        self.scene.clear();
+        !self.fonts.has_background() || (had_all && !self.fonts.is_rasterising())
     }
 
     /// The scene recorded since [`Kit::begin_frame`] (counts, bounds).
@@ -230,14 +270,7 @@ impl Kit {
         // glyph UVs are fractions of the height it was recorded at. The next frame uploads the
         // grown atlas and lays its text out on it.
         if !self.scene.missing_glyphs.is_empty() {
-            // On the frame of a fresh start only the role faces have their letters: the others
-            // come back all at once.
-            let most = if self.atlas_rest == ATLAS_REST {
-                MAX_MISSING
-            } else {
-                GLYPHS_PER_FRAME
-            };
-            let n = self.scene.missing_glyphs.len().min(most);
+            let n = self.scene.missing_glyphs.len().min(GLYPHS_PER_FRAME);
             self.fonts.generate_missing(&self.scene.missing_glyphs[..n]);
         }
         stats
@@ -405,8 +438,9 @@ mod tests {
 
     /// Stepping through the dashes or the font list fills the atlas. What is drawn then must have
     /// its letters all the same: a gear digit that found no room was gone for the whole session.
+    /// And what was on the screen before keeps its own, without a gap of one frame.
     #[test]
-    fn a_full_atlas_starts_again_and_no_letter_is_lost() {
+    fn a_full_atlas_makes_room_and_no_letter_is_lost() {
         const SIZE: (u32, u32) = (64, 64);
         let (device, queue, mut kit) = kit_with_the_pack();
         let target = Offscreen::new(&device, SIZE.0, SIZE.1);
@@ -443,12 +477,42 @@ mod tests {
             "face {lost} lost its digits while there was room"
         );
 
-        // Free to start again, it has them one frame later, and so has every face after it.
+        // Free to make room, it takes none from the face drawn before.
         kit.atlas_rest = 0;
+        assert_eq!(draw(&mut kit, lost - 1), 2, "face {} lost its digits", lost - 1);
+        // The other one has its digits one frame later, and so has every face after it.
         for face in lost..faces.min(lost + 5) {
             let late = (0..8).take_while(|_| draw(&mut kit, face) < 2).count();
             assert!(late <= 1, "face {face}: {late} frames without its digits");
         }
         assert!(!kit.fonts.atlas_full());
+    }
+
+    /// With the background on, no frame waits for a new dash's letters: a rehearsal asks for them
+    /// and says when they are all there.
+    #[test]
+    fn a_dash_is_rehearsed_until_no_letter_is_missing() {
+        let (device, queue, mut kit) = kit_with_the_pack();
+        kit.load_in_background(&device, &queue);
+        let face = kit.fonts().find("Michroma", 400, false).unwrap();
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, (64, 64));
+        let dash = |p: &mut Painter<'_>| {
+            p.text(vec2(0.0, 0.0), "8 N", &TextStyle::new(face, 10.0));
+        };
+        assert!(!kit.rehearse(&layout, dash), "its letters cannot be there yet");
+        assert!(kit.is_loading(), "they were made while the frame waited");
+        let started = std::time::Instant::now();
+        while !kit.rehearse(&layout, dash) {
+            assert!(started.elapsed().as_secs() < 60, "the letters never came in");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            kit.arrive(&device, &queue, 1.0);
+        }
+        assert_eq!(kit.scene().instance_count(), 0, "a rehearsal is not shown");
+        dash(&mut kit.begin_frame(&layout));
+        assert_eq!(kit.scene().instance_count(), 2, "its first frame has every letter");
+        assert!(
+            kit.fonts().glyph(face.0, '4').is_some(),
+            "and the figures that come next"
+        );
     }
 }
