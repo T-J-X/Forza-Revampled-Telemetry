@@ -928,7 +928,7 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        let lights = |dash: &TeslaAdas, pal: &Palette| -> Vec<Option<Color>> {
+        let lights = |dash: &TeslaAdas, pal: &Palette| -> Vec<Option<fh6_kit::Color>> {
             (0..SEGMENTS as usize).map(|i| dash.shift.color_of(i, pal)).collect()
         };
         let theme = fh6_core::ClusterTheme::TeslaAdas;
