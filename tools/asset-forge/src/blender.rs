@@ -89,6 +89,7 @@ pub fn source(body: &str) -> String {
 
 /// Runs a whole script, prelude included, as [`run`] does.
 pub fn run_source(paths: &Paths, name: &str, source: &str, params: &serde_json::Value) -> Result<String> {
+    paths.may_start("Blender")?;
     let stdout = match paths.lane {
         Lane::Local => run_local(paths, name, source, params)?,
         Lane::Cloud => crate::cloud::remote::run_blender(paths, name, source, params)?,
@@ -105,6 +106,7 @@ pub fn run_source(paths: &Paths, name: &str, source: &str, params: &serde_json::
 
 /// Runs the script with this PC's Blender.
 fn run_local(paths: &Paths, name: &str, source: &str, params: &serde_json::Value) -> Result<String> {
+    crate::lane::require_card()?;
     if !paths.blender.is_file() {
         return Err(tool_err("blender", format!("not found at {}", paths.blender.display())));
     }

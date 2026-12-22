@@ -7,11 +7,15 @@
 //!
 //! ```ignore
 //! let m = Metals::black_titanium();
-//! let (dial, screen) = (Well::open(205.0), Screen::new(Form::Rect { w: 330.0, h: 210.0, corner: 22.0 }));
+//! let (dial, bar) = (Well::open(205.0), Well::closed(124.0));
+//! let screen = Screen::new(Form::Rect { w: 330.0, h: 210.0, corner: 22.0 });
 //! let plate = Plate::new(outline, HOUSING)
-//!     .opening(Outline::circle(at, dial.r), EdgeSpec::swell(8.0)) // the rim round the dial
-//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4))         // the frame's seat
-//!     .opening(window, EdgeSpec::opening(10.0));                  // a milled hole
+//!     .domed(3.6, 26.0)                                   // level, and falls to the border
+//!     .border(EdgeSpec::railed())
+//!     .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0))        // the main dial: a crisp lip
+//!     .opening(Outline::circle(pod, bar.r), EdgeSpec::opening(8.0).raised(5.0, 15.0)) // a pod swells
+//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(5.0, 18.0)) // a frame's seat
+//!     .opening(window, EdgeSpec::opening(8.0));           // a milled hole
 //! s.rig = Rig::film(span);
 //! s.eye = Some([0.0, -40.0, 1300.0]);
 //! s.add(m.shell("housing", &plate)?);
@@ -20,19 +24,26 @@
 //! ```
 //!
 //! The housing's base is the dial plane (z = 0), so every part here knows its own height.
-use super::edge::{EdgeSpec, Plate, Rim};
+use super::edge::{EdgeSpec, Plate};
 use super::geom::{Outline, Profile};
 use super::lens::Form;
+use super::lettering::{Cut, Lettering};
 use super::mat::{self, metal, Mat};
 use super::part::Part;
 use crate::error::Result;
 use serde_json::json;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-/// Height of the housing's face at its edges; the middle of an arm is crowned 4 px over it.
+/// Height of the housing's face. It falls away towards the border ([`Plate::domed`]) and swells round the
+/// pods ([`EdgeSpec::raised`]).
 pub const HOUSING: f32 = 24.0;
 /// Dark joint between two parts that are fitted into each other (px).
 const JOINT: f32 = 1.0;
+/// White lacquer: under the film's rig, whose surround is cool, it reads as neutral white.
+const WHITE: [f32; 3] = [0.824, 0.843, 0.874];
+/// How dark the hub's steel is against bare steel, and the sides of print against its face.
+const HUB: f32 = 0.75;
+const SIDE: f32 = 0.5;
 
 /// The metals of one film build. Every one has its own name, so two builds can stand in one scene.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,6 +72,8 @@ pub struct Metals {
     pub steel: Mat,
     /// Screw heads and tabs.
     pub screw: Mat,
+    /// Wheels and springs that lie open in a gap.
+    pub gear: Mat,
 }
 
 impl Metals {
@@ -74,7 +87,8 @@ impl Metals {
         };
         let named = |m: Mat, what: &str| m.named(&format!("{name}_{what}"));
         let turned = |c: [f32; 3], rough: f32| mat::spun(c).rough(rough).set("across", true);
-        let satin = |c: [f32; 3], rough: f32| mat::machined_alu().color(tone(c)).rough(rough);
+        // Small parts have no bead: at 1 to 2 px a grain it reads as noise on a hand.
+        let satin = |c: [f32; 3], rough: f32| mat::polished(tone(c)).rough(rough);
         Self {
             rim: named(rim.unwrap_or_else(|| body.clone()), "rim"),
             body: named(body, "body"),
@@ -95,14 +109,16 @@ impl Metals {
                     .rough(0.38),
                 "bridge",
             ),
-            hub: named(turned(tone(metal::STEEL), 0.20), "hub"),
-            steel: named(satin([0.88, 0.90, 0.94], 0.34), "steel"),
+            hub: named(turned(tone(metal::STEEL.map(|v| v * HUB)), 0.28), "hub"),
+            steel: named(satin([0.83, 0.89, 0.97], 0.34), "steel"),
             screw: named(satin([0.50, 0.508, 0.525], 0.34), "screw"),
+            gear: named(satin([0.46, 0.468, 0.49], 0.32), "gear"),
         }
     }
 
+    /// Blasted with fine beads and left so.
     fn satin(c: [f32; 3], rough: f32) -> Mat {
-        mat::machined_alu().color(c).rough(rough)
+        mat::machined_alu().color(c).rough(rough).set("grain", 0.9)
     }
 
     /// Natural aluminium.
@@ -168,51 +184,58 @@ impl Metals {
         Self::new("carbon", body, Some(rim), [0.40, 0.40, 0.42], [0.80, 0.80, 0.82])
     }
 
-    /// The five slots of a plate or a [`Rim`]: lip, ledge, land, wall, face.
+    /// The five slots of a plate or a [`super::edge::Rim`]: lip, ledge, land, wall, face.
     #[must_use]
     pub fn slots(&self) -> [Mat; 5] {
         let [rim, ledge, wall, body] = [&self.rim, &self.ledge, &self.wall, &self.body].map(Clone::clone);
         [rim.clone(), ledge, rim, wall, body]
     }
 
-    /// The housing: `plate` in these metals, its base on the dial plane. Lettering cut into it is the
-    /// body's own metal at a lower roughness: light draws it, not paint.
+    /// The housing: `plate` in these metals, its base on the dial plane. Letters of [`Cut::Vee`] are the
+    /// body's own metal, smoother, so light draws them; the floor of [`Cut::Milled`] is dark, as in the
+    /// film: take that one for words under 25 px.
     pub fn shell(&self, name: &str, plate: &Plate) -> Result<Part> {
         let mut mats = self.slots().to_vec();
-        if plate.words.is_some() {
-            let cut = format!("{}_cut", self.body.name());
-            mats.push(self.body.clone().rough(0.20).named(&cut));
+        if let Some((_, cut)) = &plate.words {
+            let floor = match cut {
+                Cut::Vee(_) => self.body.clone().rough(0.20),
+                Cut::Flat(_) | Cut::Milled(_) => mat::matte([0.010, 0.010, 0.012]).set("spec", 0.2),
+            };
+            mats.push(floor.named(&format!("{}_cut", self.body.name())));
         }
         Part::machined(name, 0.0, plate, &mats)
     }
 
-    /// The hub over a hand's pivot, `r` px in radius, its foot at `z`: a collar, a dark groove, a turned
-    /// middle with a polished rim, and the pin in it.
+    /// The hub over a hand's pivot, `r` px in radius, its foot at `z`: a dark turned disc with one hairline
+    /// step near its rim, and in its middle the flat end of the pin in a clean black ring.
     #[must_use]
     pub fn hub(&self, name: &str, at: [f32; 2], z: f32, r: f32) -> Vec<Part> {
         let k = r / 15.0;
-        // Slots: the turned middle, the polished edge, the groove. Walked from the axis outward.
-        let mut p = Profile::new();
-        let (pin, bore, top) = (0.20 * r, 0.27 * r, 6.0 * k);
-        for i in 0..=8 {
-            let a = FRAC_PI_2 * i as f32 / 8.0;
-            p = p.line(pin * a.sin(), top - 0.5 * k + 0.7 * k * a.cos(), 1, false);
-        }
-        p = p.sharp(pin, top - 1.8 * k, 2).sharp(bore, top - 1.8 * k, 2);
-        p = p.sharp(bore, top - 0.2 * k, 1).sharp(bore + 0.5 * k, top, 0);
-        // The turned middle falls a little towards its rim, so the light on it is a pair of wedges.
-        let (flat, foot) = (0.68 * r, 0.76 * r);
+        // Slots: turned faces, polished edges, black grooves. Walked from the axis outward.
+        let (top, pin, bore) = (6.0 * k, 0.21 * r, 0.33 * r);
+        let low = top - 2.6 * k;
+        let mut p = Profile::new()
+            .sharp(0.0, top - 0.3 * k, 0)
+            .sharp(pin - 0.35 * k, top - 0.3 * k, 1)
+            .sharp(pin, top - 0.65 * k, 2)
+            .sharp(pin, low, 2)
+            .sharp(bore, low, 2)
+            .sharp(bore, top - 0.35 * k, 1)
+            .sharp(bore + 0.35 * k, top, 0);
+        // The disc falls a little towards its rim, so the light on it is a pair of wedges.
+        let (from, step) = (bore + 0.35 * k, 0.80 * r);
         for i in 1..=10 {
             let t = i as f32 / 10.0;
-            let q = bore + 0.5 * k + (flat - bore - 0.5 * k) * t;
-            p = p.line(q, top - 0.6 * k * t * t, u8::from(i == 10), i == 10);
+            let slot = if i == 10 { 2 } else { 0 };
+            p = p.line(from + (step - from) * t, top - 0.5 * k * t * t, slot, i == 10);
         }
-        p = p.sharp(foot, top - 2.0 * k, 2).sharp(foot, 1.4 * k, 2);
-        p = p.sharp(0.82 * r, 1.4 * k, 2).sharp(0.82 * r, 2.6 * k, 1);
+        let ring = top - 0.8 * k;
+        p = p.sharp(step, top - 1.2 * k, 2).sharp(step + 0.45 * k, top - 1.2 * k, 2);
+        p = p.sharp(step + 0.45 * k, ring, 0);
+        let roll = 0.9 * k;
         for i in 0..=8 {
             let a = FRAC_PI_2 * i as f32 / 8.0;
-            let roll = 1.6 * k;
-            p = p.line(r - roll + roll * a.sin(), 2.8 * k - roll * (1.0 - a.cos()), 1, i == 0);
+            p = p.line(r - roll + roll * a.sin(), ring - roll * (1.0 - a.cos()), 1, i == 0);
         }
         p = p.sharp(r, 0.0, 2);
         vec![Part::lathe(
@@ -281,17 +304,12 @@ impl Metals {
         ]
     }
 
-    /// A polished stone of radius `r` in a metal setting, its foot at `z`. `colour` is the stone's
-    /// linear colour. `light` lights it from inside (0: dark; the film's rubies 3.2): it then shines on
-    /// the metal beside it. For a stone the kit switches, render the plate with 0 and the light as
+    /// A polished stone of radius `r` pressed flush into the metal at `z`, as the film's are: a hairline of
+    /// shade round it and no setting. `colour` is the stone's linear colour. `light` lights it from inside
+    /// (0: dark; a ruby that glows a little by itself 0.3): it then shines on the metal beside it. For a stone the kit switches, render the plate with 0 and the light as
     /// [`super::Scene::light_pass`].
     #[must_use]
     pub fn stone(&self, name: &str, at: [f32; 2], z: f32, r: f32, colour: [f32; 3], light: f32) -> Vec<Part> {
-        let mut rim = Rim::new(r, r * 1.5);
-        rim.height = r * 0.34;
-        rim.drop = 0.0;
-        let [_, ledge, _, wall, _] = self.slots();
-        let edge = self.edge.clone();
         let full = colour.iter().fold(1e-3_f32, |m, v| m.max(*v));
         // A name per colour and size: a scene keeps only one material of each name.
         let tag = colour.map(|v| (v * 255.0).round() as i32);
@@ -299,15 +317,40 @@ impl Metals {
             .set("emit", json!(colour.map(|v| (v / full).powi(2))))
             .named(&format!("stone_{}_{}_{}_{r:.1}_{light:.1}", tag[0], tag[1], tag[2]));
         vec![
-            Part::rim(
-                &format!("{name}_setting"),
-                at,
-                z,
-                rim,
-                [edge.clone(), ledge, edge.clone(), wall, edge],
-            ),
-            Part::dome(name, at, z + 0.1, r - 0.3, r * 0.62, 0.0, [gem.clone(), gem]),
+            Part::face(&format!("{name}_joint"), at, z + 0.05, r + 0.7, void()),
+            Part::dome(name, at, z + 0.1, r, r * 0.62, 0.0, [gem.clone(), gem]),
         ]
+    }
+
+    /// A wheel of a gear train, `r` px to the tips of its teeth, its foot at `z` and turned by `deg`: fine
+    /// square teeth, a slim rim and `spokes` thin arms. It lies deep in a gap, and the shadow of what is over
+    /// it does the rest.
+    pub fn wheel(&self, name: &str, at: [f32; 2], z: f32, r: f32, spokes: usize, deg: f32) -> Result<Part> {
+        let polar = |q: f32, a: f32| [at[0] + q * a.sin(), at[1] - q * a.cos()];
+        let turn = deg.to_radians();
+        let (teeth, tall) = ((TAU * r / 4.8).round().max(6.0) as usize, 3.0);
+        let pitch = TAU / teeth as f32;
+        let border = (0..teeth).flat_map(|k| {
+            let a = turn + pitch * k as f32;
+            [(0.0, r - tall), (0.09, r), (0.45, r), (0.54, r - tall)].map(|(t, q)| polar(q, a + pitch * t))
+        });
+        let mut plate = Plate::new(Outline::closed(border.collect()), 2.6)
+            .border(EdgeSpec::rolled(0.35))
+            .crowned(0.0, 0.0);
+        // The windows between the arms, whose sides are parallel.
+        let (near, far) = ((0.17 * r).max(3.0), r - tall - 3.4);
+        let step = TAU / spokes.max(1) as f32;
+        for k in 0..spokes {
+            let side = |q: f32, t: f32| {
+                let half = 0.5 * step - (1.1 / q).min(1.0).asin();
+                polar(q, turn + step * k as f32 + half * t)
+            };
+            let arc = |q: f32, way: f32| (0..=16).map(move |i| (q, way * (i as f32 / 8.0 - 1.0)));
+            let ring: Vec<[f32; 2]> = arc(far, 1.0).chain(arc(near, -1.0)).map(|(q, t)| side(q, t)).collect();
+            plate = plate.opening(Outline::rounded(&ring, 0.8), EdgeSpec::rolled(0.35));
+        }
+        let [gear, wall] = [&self.gear, &self.wall].map(Clone::clone);
+        Part::machined(name, z, &plate, &[gear.clone(), gear.clone(), gear.clone(), wall, gear])
     }
 
     /// A turning knob of radius `r` that stands `h` px over the housing's face at `z`: a dark joint, a
@@ -317,7 +360,7 @@ impl Metals {
         let grip = mat::knurled([0.30, 0.302, 0.315], 3.6, true)
             .rough(0.28)
             .named(&format!("{}_grip", self.body.name()));
-        let (cut, dish) = (r * 0.12, r * 0.05);
+        let (cut, dish) = (r * 0.12, r * 0.10);
         // Slots: top, chamfer, side, joint.
         let mut p = Profile::new();
         for i in 0..=12 {
@@ -340,7 +383,7 @@ impl Metals {
                 |_, y, _| z + h - dish * (1.0 - (y / (0.76 * r)).powi(2)) + 0.25,
                 |_, _, _| 0,
             ),
-            vec![mat::enamel([0.80, 0.84, 0.90]).named("knob_mark")],
+            vec![mat::enamel(WHITE).named("knob_mark")],
         );
         vec![
             Part::face(&format!("{name}_joint"), at, z + 0.15, r + 1.6, void()),
@@ -373,7 +416,7 @@ pub fn cover_glass() -> Mat {
 /// White lacquer for numerals, ticks and the inlay of a hand.
 #[must_use]
 pub fn lacquer() -> Mat {
-    mat::enamel([0.80, 0.84, 0.90]).named("white_lacquer")
+    mat::enamel(WHITE).named("white_lacquer")
 }
 
 fn bounds(o: &Outline, by: f32) -> [f32; 4] {
@@ -482,7 +525,7 @@ impl Well {
             at,
             self.inner_top() - 5.0,
             tube,
-            vec![m.bright.clone()],
+            vec![m.edge.clone()],
         ));
         parts
     }
@@ -557,7 +600,9 @@ impl Screen {
             .border(EdgeSpec::rolled((self.frame * 0.2).min(3.0)))
             .opening(self.form.outline(0.0).moved(at), self.edge())
             .crowned(0.0, 0.0);
-        let [rim, ledge, land, wall, _] = m.slots();
+        // The frame's face is flat, so its lips are what catches the light: they are polished.
+        let [rim, ledge, _, wall, _] = m.slots();
+        let lip = m.edge.clone();
         let glass = self.picture_z();
         Ok(vec![
             Part::extrude(
@@ -572,7 +617,7 @@ impl Screen {
                 &format!("{name}_frame"),
                 base,
                 &frame,
-                &[rim.clone(), ledge, land, wall, rim],
+                &[lip.clone(), ledge, lip, wall, rim],
             )?,
             Part::extrude(
                 &format!("{name}_glass"),
@@ -584,6 +629,23 @@ impl Screen {
             ),
         ])
     }
+}
+
+/// Print that stands `high` px over a ring whose face is at `top`: flat letters with a crisp edge, and the
+/// side turned away from the key in view, 1.2 px of it where they stand 2 px high, in the same paint at
+/// half its brightness. That side is what makes the film's numerals read as solid; a picture taken straight
+/// from above has none.
+#[must_use]
+pub fn print(name: &str, words: &Lettering, top: f32, high: f32, paint: &Mat) -> Part {
+    let round = 0.3;
+    let mut mesh = words.raised(|_, _| top, high, round).leaning(top + high, [0.5, 0.6]);
+    // A side reaches down past the rounded edge.
+    let edge = top + high - round - 0.01;
+    for (face, slot) in mesh.faces.iter().zip(&mut mesh.mats) {
+        *slot = u8::from(face.iter().any(|i| mesh.verts[*i as usize][2] < edge));
+    }
+    let side = paint.clone().dimmed(SIDE).named(&format!("{}_side", paint.name()));
+    Part::mesh(name, [0.0, 0.0], 0.0, mesh, vec![paint.clone(), side])
 }
 
 /// One thick slab of clear glass over `outline`, from `z` up, its edges ground round by `round` px and
@@ -613,10 +675,10 @@ mod tests {
         ]
     }
 
-    fn all(m: &Metals) -> [&Mat; 12] {
+    fn all(m: &Metals) -> [&Mat; 13] {
         [
             &m.body, &m.rim, &m.edge, &m.ledge, &m.wall, &m.bright, &m.dark, &m.grey, &m.bridge, &m.hub, &m.steel,
-            &m.screw,
+            &m.screw, &m.gear,
         ]
     }
 
@@ -629,7 +691,7 @@ mod tests {
         names.dedup();
         assert_eq!(
             (names.len(), n),
-            (72, 72),
+            (78, 78),
             "a scene keeps the first material of each name only"
         );
         // Turned and brushed metal shines the way real grooves do.
@@ -724,6 +786,36 @@ mod tests {
     }
 
     #[test]
+    fn print_keeps_its_faces_in_place_and_shows_the_side_away_from_the_key() {
+        use super::super::lettering::{Face, Mark};
+        let word = Face::new("Barlow Semi Condensed", 600)
+            .unwrap()
+            .draw(&[Mark::word("I", [0.0, 0.0], 30.0)])
+            .unwrap();
+        let p = print("i", &word, 10.0, 2.0, &lacquer());
+        let super::super::part::Shape::Mesh(mesh) = &p.shape else {
+            panic!("a mesh");
+        };
+        // The box round what lies near a height.
+        let around = |z: f32| {
+            let near = mesh.verts.iter().filter(|v| (v[2] - z).abs() < 0.05);
+            near.fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, v| {
+                [b[0].min(v[0]), b[1].min(v[1]), b[2].max(v[0]), b[3].max(v[1])]
+            })
+        };
+        let (face, foot) = (around(12.0), around(9.5));
+        assert!(
+            (face[0] + face[2]).abs() < 0.2,
+            "the face stays in the middle: {face:?}"
+        );
+        let (right, down) = (foot[2] - face[2], foot[3] - face[3]);
+        assert!(
+            (1.2..=1.6).contains(&right) && (1.4..=1.9).contains(&down),
+            "{right} {down}"
+        );
+    }
+
+    #[test]
     fn a_shadow_pass_holds_the_shadow_and_nothing_else() {
         let m = Metals::aluminium();
         let screen = Screen::new(Form::Round(60.0));
@@ -742,10 +834,29 @@ mod tests {
         let parts = json["parts"].as_array().unwrap();
         assert!(parts[..n].iter().all(|p| p["unseen"] == true && p["catcher"].is_null()));
         assert_eq!(parts[n]["catcher"], true);
+        let over = s.parts[n].top() - screen.picture_z();
         assert!(
-            (s.parts[n].top() - screen.picture_z()).abs() < 1e-4,
-            "it lies where the picture lies"
+            over > 0.0 && over < 0.5,
+            "it lies a hair over the glass, or that would shade it: {over}"
         );
         assert!(s.passes.beauty && !s.passes.emission);
+    }
+
+    #[test]
+    fn a_print_pass_shows_the_print_and_cuts_what_lies_over_it() {
+        let m = Metals::aluminium();
+        let mut s = Scene::new("dial", Frame::square(0.0, 0.0, 200.0).scaled(2.0));
+        s.parts = Well::closed(90.0).parts("dial", [0.0, 0.0], &m);
+        s.add(Part::face("mark", [0.0, -60.0], 14.0, 4.0, lacquer()));
+        s.parts.extend(m.hub("hub", [0.0, 0.0], 14.0, 12.0));
+        let exposure = s.rig.exposure;
+        let n = s.parts.len();
+        let s = s.print_pass(&["mark"], 2.0);
+        assert_eq!((s.name.as_str(), s.rig.exposure), ("dial_print", exposure + 2.0));
+        let json = s.to_json(std::path::Path::new("out"));
+        let parts = json["parts"].as_array().unwrap();
+        assert_eq!(parts.iter().filter(|p| p["holdout"] == true).count(), n - 1);
+        let mark = parts.iter().find(|p| p["name"] == "mark").unwrap();
+        assert!(mark["holdout"].is_null() && mark["unseen"].is_null());
     }
 }

@@ -37,6 +37,17 @@ pub enum Seen {
     No,
     /// Only the shadow that falls on it: black, as strong as the shadow is deep.
     Shadow,
+    /// As a hole: it hides what lies behind it, and shades and is mirrored as ever.
+    Hole,
+}
+
+/// The lip of a round rim: where a plate's edge has to gleam on one side and go dark on the other.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lip {
+    /// Centre (local px).
+    pub at: [f32; 2],
+    /// From the opening to the end of the roll (px).
+    pub r: [f32; 2],
 }
 
 /// One part.
@@ -56,6 +67,8 @@ pub struct Part {
     pub mats: Vec<Mat>,
     /// How it is in the picture.
     pub seen: Seen,
+    /// Its round lips, for the gate's rim test.
+    pub lips: Vec<Lip>,
 }
 
 impl Part {
@@ -68,6 +81,7 @@ impl Part {
             shape,
             mats,
             seen: Seen::Yes,
+            lips: Vec::new(),
         }
     }
 
@@ -207,13 +221,29 @@ impl Part {
             );
             return Err(crate::error::tool_err("machined plate", why));
         }
-        Ok(Self::mesh(name, [0.0, 0.0], z, plate.mesh()?, mats.to_vec()))
+        let mut part = Self::mesh(name, [0.0, 0.0], z, plate.mesh()?, mats.to_vec());
+        part.lips = plate
+            .openings
+            .iter()
+            .filter_map(|(hole, edge)| {
+                hole.as_circle().map(|(at, r)| Lip {
+                    at,
+                    r: [r, r + edge.width],
+                })
+            })
+            .collect();
+        Ok(part)
     }
 
     /// A round machined rim with the same edge towards the dial. Slots: lip, ledge, land, wall, face.
     #[must_use]
     pub fn rim(name: &str, at: [f32; 2], z: f32, rim: Rim, mats: [Mat; 5]) -> Self {
-        Self::lathe(name, at, z, rim.profile(), mats.to_vec())
+        let mut part = Self::lathe(name, at, z, rim.profile(), mats.to_vec());
+        part.lips.push(Lip {
+            at,
+            r: [rim.r_in, rim.r_in + rim.inner.width],
+        });
+        part
     }
 
     /// A mesh part (needles, stitches).
@@ -292,6 +322,7 @@ impl Part {
             Seen::Yes => None,
             Seen::No => Some("unseen"),
             Seen::Shadow => Some("catcher"),
+            Seen::Hole => Some("holdout"),
         };
         if let (Some(how), Some(o)) = (how, out.as_object_mut()) {
             o.insert(how.into(), true.into());

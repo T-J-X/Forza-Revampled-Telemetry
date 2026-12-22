@@ -40,6 +40,9 @@ pub struct HandSpec {
     pub width: f32,
     /// Its width at the tip.
     pub point: f32,
+    /// How far before the tip the blade starts to narrow; up to there it keeps its full width. 0 for a
+    /// blade that narrows all the way.
+    pub shoulder: f32,
     /// Radius of the cap over the pivot (0 for none).
     pub hub: f32,
     /// How far the ridge along the middle stands over the edges where the blade is widest. It falls
@@ -68,6 +71,7 @@ impl HandSpec {
             tail: tip * 0.22,
             width,
             point: 1.0,
+            shoulder: 0.0,
             hub: width * 0.9,
             ridge: width * 0.3,
             slot: None,
@@ -81,18 +85,22 @@ impl HandSpec {
     /// The right side's corners, tail to tip: half width and y.
     fn side(&self) -> Vec<[f32; 2]> {
         let h = self.width * 0.5;
-        let end = [(self.point * 0.5).max(0.2), -self.tip];
-        if self.from <= 0.0 {
-            return vec![[h * 0.8, self.tail], [h, 0.0], end];
-        }
         let stem = h * 0.4;
-        vec![
-            [h * 0.9, self.tail],
-            [stem, (self.tail * 0.5).min(self.hub.max(1.0))],
-            [stem * 0.9, -self.from],
-            [h, -self.from - self.width * 0.9],
-            end,
-        ]
+        let mut side = if self.from <= 0.0 {
+            vec![[h * 0.8, self.tail], [h, 0.0]]
+        } else {
+            vec![
+                [h * 0.9, self.tail],
+                [stem, (self.tail * 0.5).min(self.hub.max(1.0))],
+                [stem * 0.9, -self.from],
+                [h, -self.from - self.width * 0.9],
+            ]
+        };
+        if self.shoulder > 0.0 {
+            side.push([h, self.shoulder - self.tip]);
+        }
+        side.push([(self.point * 0.5).max(0.2), -self.tip]);
+        side
     }
 
     /// The outline.
@@ -179,7 +187,7 @@ impl HandSpec {
     /// The hand's parts, its base `z` px over the dial.
     pub fn parts(&self, name: &str, z: f32) -> Result<Vec<Part>> {
         let fault = |why: &str| Err(tool_err("hand", format!("{name}: {why}")));
-        if self.tip <= self.from + self.width || self.width <= 0.0 {
+        if self.tip - self.shoulder <= self.from + self.width || self.width <= 0.0 {
             return fault("the tip has to be further out than the blade's start and its width");
         }
         let o = self.outline();
@@ -198,7 +206,7 @@ impl HandSpec {
             smooth: true,
             ..Mesh::default()
         };
-        let Some(core) = sweep(&mut rim, &o, false, &roll, THICK, 0.0) else {
+        let Some(core) = sweep(&mut rim, &o, false, &roll, &|_, _| THICK, 0.0) else {
             return fault("it is too narrow for its rolled edge");
         };
         let mut parts = vec![Part::mesh(
@@ -408,6 +416,21 @@ mod tests {
         }
         // The stem is narrower than the blade.
         assert!(baton().half(-30.0) < 3.0 && (baton().half(-72.6) - 7.0).abs() < 0.01);
+        // With a shoulder the blade is as wide there as where it starts, and still ends in its point.
+        let sword = HandSpec {
+            shoulder: 30.0,
+            ..baton()
+        };
+        assert!((sword.half(-169.0) - 7.0).abs() < 0.01 && baton().half(-169.0) < 3.0);
+        assert!(sword.half(-199.9) < 0.6 && sword.parts("sword", 0.0).is_ok());
+        let short = HandSpec {
+            shoulder: 130.0,
+            ..baton()
+        };
+        assert!(
+            short.parts("short", 0.0).is_err(),
+            "the shoulder lies before the blade's widest place"
+        );
     }
 
     #[test]

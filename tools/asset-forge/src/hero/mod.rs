@@ -23,10 +23,13 @@
 //! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
 //!   limits Tools · Asset check reads, also as `asset-forge gate <png>...`.
 //! - [`look`]: `asset-forge hero-scene`, trials of lights, finishes and edges with no build.
+//! - [`sketch`]: `--sketch <folder>`, a scene's shape and light in half a minute without the card.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
 //! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
+//! - [`carbon`]: forged carbon, computed.
 pub mod bpy;
+pub mod carbon;
 pub mod demo;
 pub mod edge;
 pub mod film;
@@ -44,6 +47,7 @@ pub mod rig;
 pub mod scrim;
 pub mod sdxl;
 pub mod ship;
+pub mod sketch;
 pub mod smoke;
 pub mod texture;
 pub mod tile;
@@ -201,8 +205,27 @@ impl Scene {
         let [cx, cy] = f.centre();
         let plane = geom::Outline::rrect(cx, cy, f.w * 1.5, f.h * 1.5, 0.0, 1);
         let white = mat::matte([0.8, 0.8, 0.8]).named("shadow_plane");
+        // A hair over the glass that lies there, or the glass would shade it.
         self.parts
-            .push(Part::extrude("shadow_plane", plane, z - 1.0, 1.0, 0.0, white).shadow_only());
+            .push(Part::extrude("shadow_plane", plane, z - 0.7, 1.0, 0.0, white).shadow_only());
+        self.passes = Passes {
+            swing: self.passes.swing,
+            ..Passes::BEAUTY
+        };
+        self
+    }
+
+    /// The named parts alone, `stops` brighter, in the light and the shadows of this scene: numerals and
+    /// marks that read white on a dark plate, with real sides. What lies in front of them cuts its hole,
+    /// so the kit lays this layer over the plate. Leave the same parts in the plate: then no edge shows.
+    /// Print is held to [`gate::Level::Print`].
+    #[must_use]
+    pub fn print_pass(mut self, names: &[&str], stops: f32) -> Self {
+        self.name.push_str("_print");
+        for p in self.parts.iter_mut().filter(|p| !names.contains(&p.name.as_str())) {
+            p.seen = part::Seen::Hole;
+        }
+        self.rig.exposure += stops;
         self.passes = Passes {
             swing: self.passes.swing,
             ..Passes::BEAUTY
@@ -277,9 +300,9 @@ impl Scene {
 
     /// Renders into `out` (skipped when the same scene was already rendered there), then
     /// converts the EXR data passes to PNG. GPU jobs run one at a time; a failed render is
-    /// retried once (another chat may have been holding the 8 GB card).
+    /// retried once (another chat may have been holding the 8 GB card). A run with `--sketch` draws the
+    /// scene as [`sketch`] does instead, and stops.
     pub fn render(&self, paths: &Paths, out: &Path) -> Result<Rendered> {
-        std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
         let mut params = self.to_json(out);
         if let Some(picture) = &self.rig.env {
             // Without the picture Blender would light the plate with an even grey and not say so. A
@@ -304,6 +327,10 @@ impl Scene {
         let fresh = std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp)
             && beauty.iter().chain(&light).all(|p| p.is_file());
         if !fresh {
+            if let Some(folder) = &paths.sketch {
+                return Err(sketch::show(self, folder)?);
+            }
+            std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
             let name = format!("hero_{}", self.name);
             if let Err(first) = crate::blender::run(paths, &name, bpy::HERO, &params) {
                 eprintln!("  {name}: retrying once after: {first}");
@@ -313,9 +340,11 @@ impl Scene {
             convert_passes(out)?;
             // A plate with nothing in it (camera off the parts, film or alpha lost) is a failed
             // render, not a master: refuse it here, before a dash composites blank film.
+            // The one picture that is black by nature is a shadow: there only the alpha counts.
+            let shadow = self.parts.iter().any(|p| p.seen == part::Seen::Shadow);
             for b in &beauty {
                 let st = plate_stats(&img::load(b)?);
-                if let Some(why) = st.fault() {
+                if let Some(why) = st.fault().filter(|_| !shadow || st.coverage < 1e-5) {
                     return Err(crate::error::tool_err(
                         "blender",
                         format!("{}: {why} ({st})", b.display()),
