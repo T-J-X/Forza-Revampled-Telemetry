@@ -658,28 +658,29 @@ pub fn split_wheel(span: f32, toothed: bool) -> Part {
 }
 
 /// The one pair of steel pins the wheel carries on its ring, in polished sinks (reference 03), drawn
-/// at 12 o'clock. Their heads are satin: a mirror shows the black above it, and reads as a hole.
+/// at 12 o'clock. The wall is polished; the floor and the heads are satin, because a mirror shows the
+/// black above it and would read as a hole.
 pub fn wheel_pins() -> Vec<Part> {
     let ([r, half], z) = (mech::PINS, mech::WHEEL_Z + 1.9);
     let sink = section(&[
         (11.2, 0.1, 0, true),
-        (10.4, 0.2, 0, true),
-        (6.7, -1.5, 0, true),
-        (6.5, -2.0, 1, true),
-        (5.6, -2.0, 1, false),
+        (10.6, 0.15, 0, true),
+        (10.0, -1.2, 1, true),
+        (7.0, -1.2, 0, true),
+        (6.9, -2.0, 0, false),
     ]);
     let pin = section(&[
-        (5.6, 0.0, 1, true),
-        (5.6, 2.2, 1, true),
-        (4.7, 2.9, 0, true),
-        (2.6, 3.3, 0, false),
+        (6.8, 0.0, 1, true),
+        (6.8, 2.0, 1, true),
+        (6.0, 2.8, 0, true),
+        (3.2, 3.3, 0, false),
         (0.0, 3.4, 0, false),
     ]);
     let mut out = Vec::new();
     for (tag, side) in [("l", -half), ("r", half)] {
         let at = polar(r, side);
-        let polished = vec![m::steel_edge(), m::recess()];
-        out.push(Part::lathe(&format!("sink_{tag}"), at, z, sink.clone(), polished));
+        let hole = vec![m::steel_edge(), m::wheel()];
+        out.push(Part::lathe(&format!("sink_{tag}"), at, z, sink.clone(), hole));
         let head = vec![m::steel_spun(), m::steel_edge()];
         out.push(Part::lathe(&format!("pin_{tag}"), at, z - 2.0, pin.clone(), head));
     }
