@@ -193,6 +193,7 @@ impl Gear {
 }
 
 pub use fh6_core::config::{LogoZone, PowerUnit, SpeedUnit};
+pub use fh6_core::TripTotals;
 
 /// Telemetry decoded and smoothed for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -265,6 +266,10 @@ pub struct Signals {
     pub position: [f32; 3],
     /// Car ordinal.
     pub car_ordinal: i32,
+    /// The trip in this car so far: distance, driving time and peak power. The receive thread
+    /// counts it, also while no dash shows ([`fh6_core::trip`]); the host copies it here from the
+    /// frame's `trip`, and the smoother leaves it empty.
+    pub trip: TripTotals,
 }
 
 /// The limiter state comes on at this fraction of [`Signals::limiter_rpm`] (the shared fallback
@@ -461,6 +466,7 @@ impl SignalSmoother {
             yaw_rate: f(data.angular_velocity_y),
             position: [f(data.position_x), f(data.position_y), f(data.position_z)],
             car_ordinal: data.car_ordinal,
+            trip: TripTotals::default(),
         }
     }
 

@@ -8,7 +8,7 @@
 //! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
 use fh6_core::theme::ClusterTheme;
 use fh6_core::{AppConfig, FH6TelemetryData};
-use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, TripTotals, View};
 
 /// One review state.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -481,6 +481,29 @@ pub struct DriveContext<'a> {
     pub reduced_flash: bool,
 }
 
+/// The one trip of every review: 8.7 miles in 7:52 of driving, 598 hp at most. The overlay's comes
+/// from its receive thread ([`fh6_core::trip`]), which a review does not have.
+pub const TRIP_SO_FAR: TripTotals = TripTotals {
+    car_ordinal: 0,
+    distance_m: 14_001.0,
+    driving_s: 472.0,
+    peak_power_w: 445_930.0,
+};
+
+/// What `Signals::trip` reads with `data` in a review: [`TRIP_SO_FAR`] while the car moves, and
+/// an empty trip while it stands (the idle state is a car that was just loaded).
+#[must_use]
+pub fn trip_so_far(data: &FH6TelemetryData) -> TripTotals {
+    if data.speed_ms > 0.0 {
+        TripTotals {
+            car_ordinal: data.car_ordinal,
+            ..TRIP_SO_FAR
+        }
+    } else {
+        TripTotals::default()
+    }
+}
+
 /// Feeds a cluster as the overlay does: smoothed signals and a running clock.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Driver {
@@ -515,9 +538,10 @@ impl Driver {
 
     /// One `update` with `data`, then advances the clock by `dt`.
     pub fn step(&mut self, cluster: &mut dyn Cluster, data: &FH6TelemetryData, ctx: &DriveContext<'_>, dt: f32) {
-        let signals = self
+        let mut signals = self
             .smoother
             .update_with_revs(data, ctx.config, ctx.tokens, &self.revs, dt);
+        signals.trip = trip_so_far(data);
         cluster.update(&FrameInput {
             telemetry: data,
             signals: &signals,
@@ -665,6 +689,23 @@ mod tests {
         assert_eq!(b.wheels_in_puddle(), 0);
         assert!(b.timestamp_ms > a.timestamp_ms, "the packet clock runs");
         assert_eq!(b.current_engine_rpm, RAIN_CRUISE.rpm);
+    }
+
+    #[test]
+    fn a_review_shows_one_fixed_trip_once_the_car_moves() {
+        for state in &STATES {
+            let trip = trip_so_far(&state.telemetry());
+            if state.mph > 0.0 {
+                assert_eq!(trip, TRIP_SO_FAR, "{}", state.name);
+            } else {
+                assert_eq!(trip, TripTotals::default(), "{}", state.name);
+            }
+        }
+        // The figures belong together: 8.7 miles in 7:52 is 66 mph, and the power is 598 hp.
+        let average = TRIP_SO_FAR.average_ms().expect("more than a second");
+        assert!((average * 2.236_936 - 66.35).abs() < 0.05, "{average} m/s");
+        assert!((TRIP_SO_FAR.distance_m / 1_609.344 - 8.7).abs() < 0.001);
+        assert!((TRIP_SO_FAR.peak_power_w / 745.7 - 598.0).abs() < 0.01);
     }
 
     fn signals_of(data: &FH6TelemetryData, smoother: &mut SignalSmoother) -> fh6_kit::Signals {
