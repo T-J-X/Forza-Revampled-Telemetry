@@ -310,6 +310,11 @@ mod tests {
         (c.hypot(s) > 0.5).then(|| s.atan2(c).rem_euclid(PI))
     }
 
+    /// Whether two pixels show the same flake: its fibres turn only a little.
+    fn same(a: Option<f32>, b: Option<f32>) -> bool {
+        matches!((a, b), (Some(a), Some(b)) if (a - b).sin().abs() < 0.2)
+    }
+
     /// The share of `t` that `keep` picks.
     fn share(t: &Img, keep: impl Fn(f32) -> bool) -> f32 {
         t.data.iter().filter(|v| keep(**v)).count() as f32 / t.data.len() as f32
@@ -335,6 +340,24 @@ mod tests {
         ] {
             let report = tile::vet(&t, Wrap::Tile);
             assert!(report.faults().is_empty(), "{name}: {report}");
+        }
+    }
+
+    /// Not where the tile repeats, and not where two cores' bands of rows meet. From one line of
+    /// pixels to the next, 38 to 50 % stay on their flake; between two unrelated lines, 17 % at most.
+    #[test]
+    fn no_row_and_no_column_cuts_the_flakes() {
+        let f = sample();
+        let n = f.layout.w as isize;
+        for line in 0..n {
+            let down = (0..n)
+                .filter(|i| same(fibre(f, *i, line), fibre(f, *i, line + 1)))
+                .count();
+            let right = (0..n)
+                .filter(|i| same(fibre(f, line, *i), fibre(f, line + 1, *i)))
+                .count();
+            let least = down.min(right) as f32 / n as f32;
+            assert!(least > 0.27, "{least} of the flakes go on past row or column {line}");
         }
     }
 
@@ -373,7 +396,7 @@ mod tests {
     fn fibres_run_the_length_of_their_flakes() {
         let f = sample();
         let still_there = |turn: f32| {
-            let (mut same, mut all) = (0.0_f32, 0.0_f32);
+            let (mut same_flake, mut all) = (0.0_f32, 0.0_f32);
             for i in (0..f.layout.data.len()).step_by(7) {
                 let (x, y) = ((i % f.layout.w) as isize, (i / f.layout.w) as isize);
                 let Some(a) = fibre(f, x, y).filter(|a| (a.sin() * a.cos()).abs() > 0.35) else {
@@ -382,9 +405,9 @@ mod tests {
                 let (sin, cos) = (a + turn).sin_cos();
                 let there = fibre(f, x + (4.0 * cos).round() as isize, y + (4.0 * sin).round() as isize);
                 all += 1.0;
-                same += f32::from(there.is_some_and(|b| (a - b).sin().abs() < 0.2));
+                same_flake += f32::from(same(Some(a), there));
             }
-            same / f32::max(all, 1.0)
+            same_flake / f32::max(all, 1.0)
         };
         let (along, across) = (still_there(0.0), still_there(PI / 2.0));
         assert!(along > 1.5 * across, "along {along}, across {across}");
@@ -418,8 +441,7 @@ mod tests {
 
     #[test]
     fn a_seed_is_filed_once_under_its_own_name() {
-        let dir = std::env::temp_dir().join("forge_carbon_filed");
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = std::env::temp_dir().join(format!("forge_carbon_{}", std::process::id()));
         let filed = file(&dir, 64, 7).unwrap();
         let drawn = forged(64, 7);
         let (layout, direction) = (img::load(&filed.layout).unwrap(), img::load(&filed.direction).unwrap());
@@ -433,5 +455,6 @@ mod tests {
         assert_eq!(std::fs::read(&filed.layout).unwrap(), b"as it was");
         // Blender keeps its renders by the texture's name, so other flakes need another name.
         assert_ne!(file(&dir, 64, 8).unwrap().layout, filed.layout);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
