@@ -132,7 +132,7 @@ mod tests {
     const STARTS: std::ops::Range<u8> = 0..122;
 
     /// One frame of the dyno as a dash sees it.
-    #[derive(Debug, Clone, Copy)]
+    #[derive(Debug)]
     struct Seen {
         data: FH6TelemetryData,
         /// On the limiter, whether its strobe is lit; `None` off the limiter.
