@@ -1,78 +1,79 @@
-# BugattiTourbillon: skills, tools and reuse
+# BugattiTourbillon: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase table is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for BugattiTourbillon |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the Classic Analog spec, the Hypercar line and the `PorscheAnalog` goldens with the audit's findings on them |
-| 1. R&D | web search, built-in browser, `research-scout-lead` (optional) | Fetch the 15 images of RESEARCH.md §2 to `D:\FH6\dashes\bugatti_tourbillon\references\` and look at them (no photo has been viewed yet); find Bugatti's 'A New Era' cluster episode and the 2024 gear-train video and take frame grabs of the hands moving; settle §1.2 and §9 items 4 and 5 (second hand, window position, right dial contents, colours, numerals, typeface, red zone, start-up sweep); check the `wheel_rotation_speed_*` unit with r_eff |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | The kit (`brushed_steel_linear`, `jewel_lens_30`), the shared finishes of RESEARCH.md §8, the D: Fresnel LUTs |
-| 2. Penpot | `penpot` MCP (one copy via `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `automotive-hardware-parity` (AHP11) | Decide one dial or three (RESEARCH.md §9 item 1; recommended three), real hands or the carriage, the cage or not; the jewel strip (11 jewels, 30 × 740 px); the movement at ≤ 20% luminance and ≤ 12% of lit area; the four states; the retrograde drop |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The aventurine stone if the board offers it (LIBRARY GAP), raw material only; vet at 1:1 |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The LIBRARY GAP parts: Côtes de Genève stripes (add a guilloché 'stripes' mode to the hero library first), tapisserie and engine-turned tiles, milled aluminium for the case and numeral disc, a parametric wheel, pinion and rack recipe; the cage glTF (≤ 15k triangles) only if the board keeps it |
-| 5. First build and direction check | `rust-best-practices`, `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real-vs-render sheet against the cluster photos in both orders; the sibling sheet |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Every drawn wheel and rack driven by its hand's angle times its ratio |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | The tests of AGENTS.md "Done means"; goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)) |
-| 8. Product page | none | `mockups/BugattiTourbillon/index.html` |
-| 9. Handover | none | Every departure from the real cluster, and from the brief, with its reason |
-| 10. Closing review and panel | `fh6-visual-review` (V1 to V26), the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; panel agents `hmi-design-director` (hat 3B), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker` | [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md) |
+| Board v2.9d | `automotive-hardware-parity` (AHP3, AHP5, AHP11), `instrument-motion` (gears reference, section 1, for each mesh), `penpot` MCP on one writer | What stands where from references 02 and 04 at 5x; tooth shape, bevels and hands from 11; how the arms join from 03. Every compare sheet in both orders, at true 1:1 and at one exposure |
+| Textures | `comfyui-hero-textures` | The aluminium skin needs one, the sub-dial frost, and it is made again: one plain SDXL job and the 4x upscale, without asset-forge's seam step, the 1024 px base kept beside it for A12 (Project Lead, 2026-12-22). Stone, ice and carbon are only for the later skins |
+| Plate and sprites | `film-grade-hardware`, `blender-hero-assets` | The table below, all of it in one render. The film's stills are the bar |
+| Code | `rust-best-practices`, `instrument-motion` | `draw.rs`, `train.rs`, `zone.rs`, `art.rs` |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Blind read of the code render, held limiter, hands against the cross |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-hypercar |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::needle_dial` (`NeedleDial`, `DialScale`, `DialConfig`, `HubStyle`, `Lume`): the concentric centre hands and the satellite hands.
-- `common::ShiftLights` with `common::shift` pods: the 11-jewel strip, 10 Hz on its own clock, 150 rpm hysteresis.
-- `common::bezel` with `bezel::over_clear` or `bezel::level_alpha`, and `housing::shown(input.config, ClusterTheme::BugattiTourbillon)`, for the case over clear pixels.
-- `common::VirtualLight` for the G-driven light on the anglage; `common::speed::TabularSpeed` for the window; `common::label::logo_zone` for the driven car's logo or the custom name.
-- `fh6_kit::mesh` for a glTF cage or train if the board keeps one; `fh6_kit::Hysteresis` for the window digits.
-- Kit and shared files (RESEARCH.md §8): `brushed_steel_linear`, `jewel_lens_30`; `clous_de_paris_p12`, `rose_guilloche_p24` and `polished_steel_matcap` (PaganiHorologerie kit); `brushed_titanium` (KoenigseggGyro); `spun_titanium` (LfaV10Nurburgring) and `spun_titanium_arc_rail` (RattrapanteSector); `dial_ring_480` (T50Floodlit) as a bezel study.
-- LIBRARY GAP (RESEARCH.md §8 and PREBUILD.md): Côtes de Genève stripe tile (needs a guilloché 'stripes' mode); tapisserie tile; engine-turned tile; aventurine texture with a sparkle mask; milled aluminium swatch; a parametric watch wheel, pinion and rack recipe. Deferred by the kit: the Ø210 cage glTF.
+Recipe `tools/asset-forge/src/recipes/bugatti_tourbillon.rs` on the branch: Cycles at 256 samples, three light keys blended by lateral G, highlights rolled off to 0.75. The rows run from the driver inward, as the parts lie in reference 14, then the housing. Item numbers are those of [TASK.md](TASK.md).
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Hub | polished stepped collet with a dark bore and a steel pin: 14, 7.5 and 3 px radius (`Part::lathe`) | one line of light on each step | none | `hub_cap` has collar, bore and pin, but small and without a step: 11.5, 5 and 3.4 px: item 1 | the bore is dark and the pin stands in it |
+| Speed hand | steel frame, white inlay at 0.74, an opening where it crosses the rev ring, 0.45 to 0.575 R | polished edge, a shadow of its own that follows the G light | none | solid with a hairline (`baton_hand`): item 1 | the rev figure under it shows through |
+| Rev hand and the small hands | open steel frame from 0.14 to 0.45 R, then a solid white tip; the small ones steel with a white inlay and a turned cap | as above, the shadow shorter the lower the hand lies | none | built; the rev hand's opening ends at 0.32: item 1 | edges crisp at 3x |
+| Speed ring | dished black ring; its figures and long ticks are the tops of light guides that stand through slots | a side wall and a contact shadow on each figure | none | built | a figure has a side, not only a face |
+| Rev ring and tabs | steel brushed along the circle; tabs brushed along their length, six-lobe star screws | polished inner bezel, a 1 px fold line on each tab | none | built, and the heat runs under the tabs; its join between 0 and 4 is item 3 | the grain follows the ring, the fold shows |
+| Cross, both dials | dark satin steel, faces 0.10 to 0.12, grain fanning out from the hub; rim and arms are one plate, with a wall behind each window's edge | thin polished bevel; every window ends flat with round corners | none | the windows run to a point (`x_windows`): item 1 | hands read over it at 4.5:1 |
+| Cocks | the cross's own steel, a polished boss round each stone | bevelled legs, a shadow on the wheel below | none | centre built (`jewel_bracket`), at nearly three times the cross's tone; right dial has none: item 1 | no cock brighter than the cross |
+| Rubies | clear stone in a dark seat, red to magenta inside one stone (hue 350 to 315), a bright steel pivot in its middle | one small glint, a lit far edge | none | one flat hue, 347, on the render of 2026-12-16: item 3 | a stone with depth, not a red dot |
+| Side wheels and hub wheels | grey steel; side wheel 30 teeth to 30 px, hub wheel about 32 teeth to 32 px, 4 to 5 px deep in mesh (`toothed_rim`) | the same light all round (`ring_rig`), contact shadow | none | a third side wheel to remove, both hub wheels missing: item 1 | the light stays still while the teeth move |
+| Right dial's wheels | four spokes, about 50 fine teeth (49 to 53 by fits on references 02 and 11), 24 px to the tip, 0.30 of the radius from the hub; the cross covers part of each | as above | none | 18 teeth, 18 px, whole: item 1 | a fine edge, not a cog |
+| Arms in the ring | five, with straight-grained tops, polished flanks and pinions of ten and twelve leaves (reference 03) | a wide polished bevel, a shadow on what lies below | none | traced on reference 02 (`Part::extrude`, `rack_steel`), in pieces: items 1 and 3 | brightest tenth at least 1.3 times the median |
+| Sub-dial faces | black frosted paint, plain | the same in all three keys, only a soft sheen moves | frost master, 4096 px; it came BACK on A12 | built; the new frost is item 3 | no weave, no shards, no pattern that comes and goes |
+| Housing | milled aluminium, brushed flats, median 0.30 | polished chamfer all round; the reflection breaks up along the grain | none | retraced on reference 02, its light fitted to the photo (`CABIN`); metals in test: item 3 | beside `02-natural-aluminium-G04351.png`: ragged ridge edges, black at the horizon |
+| Four cut-outs | true holes with milled walls | a lit wall on the light's side, black inside | none | retraced: item 2 | the wall has a visible depth, not a line |
+| Lettering | cut 1/250 and CRAFTED BY TJX, raised 99 – ∞ | light in the cut's far wall | none | built | reads as metal at 3x |
 
-- Pre-build kit (PREBUILD.md): swatch `brushed_steel_linear` (Blender tile; the bridges' base albedo and roughness, 20% luminance at most); sprite `jewel_lens_30` (Blender, 42 px; a faceted jewel in a polished steel setting, tinted at run time). Left to the thread: Côtes de Genève stripes and the 210 px cage glTF.
-- Recipe: [bugatti_tourbillon.rs](../../../../../tools/asset-forge/src/recipes/bugatti_tourbillon.rs), registered and empty (11 lines).
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters bugatti_tourbillon build --set bugatti_tourbillon`; kit: `cargo run --release -p asset-forge -- --lane cloud prebuild bugatti_tourbillon`; each queued with `gpu-lock run --lane cloud`.
-- Brief: a glTF cage, a 5-wheel gear train and bridges (≤ 15k triangles) with an SDF fallback; a linear-brushed steel albedo with an anglage normal map; a Côtes de Genève stripe normal map; a jewel-lens matcap tinted from the palette; the brand-crest dial variant (the logo zone shows the driven car's logo instead).
-- Masters go to `D:\FH6\dashes\bugatti_tourbillon\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\bugatti_tourbillon\` is the fallback.
+**Cover sprites.** The plate is one picture, so a wheel drawn over it lies on top of the cross. Render each cross with all its cocks once more as a sprite of its own (`x_frame` and `jewel_bracket`, in place of `brackets`) and draw it over the wheels. Then the hub's wheels and the right dial's larger ones run under the cross, as on the car, and `LEVEL_BRACKETS` is no longer needed.
 
-## Penpot
+## Motion plan
 
-Page `07 · BugattiTourbillon` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\bugatti_tourbillon\boards\`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Rev hand | rpm with its rate | the token needle spring; no lead for 0.15 s after a gear change; at rest on the limiter's peak; held between its last place and the data. Computed for the review's pull: 0 rpm over instead of 241, worst error after the upshift 44 | sprite, 3 light keys | built but for the hold to the data: item 6 |
+| Speed hand | speed | the same spring, held to the data as well | sprite | built but for the hold to the data: item 6 |
+| Boost, fuel, tyre, power and torque hands | packet values | the token default spring; power smoothed over 0.10 s | sprites | built |
+| Wheel at 12 o'clock | the rev hand's angle x -32/30 | 30 teeth: blur from 3 degrees a frame, limit 6 (half a tooth). On the 10,000 rpm scale that is 6,250 and 12,500 rpm/s at 60 frames | sprite under the cover; six-copy tooth blur | turns 0.297 with the hand: item 6 |
+| Wheel at 6 o'clock | the speed hand's angle x -32/30 | blur from 3.9 mph a frame, limit 7.7 | the same sprite | follows the revs: item 6 |
+| Hub's two wheels | their hand, one for one; the speed hand's lies deeper | a tooth faces a gap: at rest the side wheel stands 6 degrees turned (`mesh_rest_deg`, `mesh_phase` in the gears reference) | sprite of 32 teeth, seen only at the windows' inner ends | missing: items 1 and 6 |
+| Right dial's wheels | the power hand's angle x -38/50 | 50 teeth: blur from 1.8 degrees a frame, limit 3.6. The 38 of the hidden hub wheel are computed from the wheels' size and distance (35 to 42) | sprite under the cover, same blur | 18 teeth, 0.3 with the hand: items 1 and 6 |
+| The two long arms | right one the revs, left one the speed (our reading) | 1 degree for 6.3 of the hand, 42 in all; teeth 2.3 degrees apart (fitted on reference 11) | in the plate; two sprites about their pivots if they are to move | stand still: open question |
+| Sector, lever and short arm | not known | none until the film shows it | in the plate | stand still |
+| Heated ring | revs against the shift point | tempered steel, straw to blue, up to the hand | kit | built |
+| Limiter | the flashing 28 px read `on_limiter`; ring and gear read `limiter_held`, the kit's 0.5 s hold (PR 183) | ring steady red, 28 px of the line at 10 Hz, gear at 2 Hz | kit | built, all on `on_limiter`: item 8 |
 
-## Review commands
+## Reuse
 
-All from the repo root. Cargo commands go through `gpu-lock run --lane build`; renders also need `gpu.lock`.
+- `common::HeroGear`, `TabularSpeed`, `ShiftLights` (its latch only), `VirtualLight`, `label` for the logo row.
+- `toothed_rim` in the recipe makes every wheel here: only its radii and tooth count change. `visual-review unwrap` counts the teeth and shows whether a rim runs true round its pivot (IM4, IM6).
+- PaganiHorologerie's branch (`claude/laughing-goldwasser-e3ac26`) has the tooth blur (`Spin` in `porthole.rs`) and a hand held to the data (`Needle` in `needles.rs`). `approach` in `common/tach.rs` does the same and is private: copy it with its test. Its light rig, `ring_rig`, is in this recipe already.
+- The seven skins' plates and ComfyUI masters are in `D:\FH6\dashes\bugatti_tourbillon\skins\` and `D:\FH6\dashes\bugatti_tourbillon\masters\comfyui\`. The obsidian and glacier ice there carry the seam step's shards: make them again before use (Project Lead, 2026-12-22).
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster BugattiTourbillon` (cockpit only) | build lane, then `gpu.lock` |
-| `cargo test -p fh6-clusters bugatti_tourbillon` | build lane; `gpu.lock` on the card; goldens written only on WSL lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane only |
-| `visual-review tiles` on `mockups/BugattiTourbillon/02_mid_cruise.png` with `--anchor cockpit`, a hub, jewel or gear-train region and `--zoom 3` (3× macro joinery) | build lane (CPU only) |
-| `visual-review unwrap` on `mockups/BugattiTourbillon/02_mid_cruise.png` with the centre dial's centre and radii from the board (the concentric scales) | build lane |
-| `cargo run --release -p visual-review -- flash mockups/BugattiTourbillon/sequence --frames 30-41` (jewel strip only) | build lane |
-| `cargo run --release -p visual-review -- motion mockups/BugattiTourbillon/sequence` (still at idle, the retrograde drop) | build lane |
-| `visual-review static` over `mockups/BugattiTourbillon/0[1-4]_*.png` and `mockups/BugattiTourbillon/sequence` (movement ≤ 0.20) | build lane |
-| `visual-review sheet` real vs render (both orders) against the cluster photos, and beside `PaganiHorologerie`, `KoenigseggGyro`, `RattrapanteSector` and the finished Hypercar dashes | build lane |
-| Live bench with `mock-udp --scenario bmw_m4_cs`, a scaffold baseline and the `parked` scenario (`--bench-out mockups/BugattiTourbillon/live_bench.md`) | `gpu.lock`; tell TJX first |
+## Commands
 
-## Who to ask, and the asset gate (2026-12-09)
+Run each through its lane (shared rules).
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+```
+cargo test -p fh6-clusters bugatti_tourbillon
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters bugatti_tourbillon build --set bugatti_tourbillon
+cargo run --release -p preview-export -- --cluster BugattiTourbillon --out D:\FH6\dashes\bugatti_tourbillon\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\BugattiTourbillon\sequence --frames 30-41
+```
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Gaps
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- No cover glass over the dials yet: `fh6_kit::OpticalGlass` is the way, and its cost has to fit the 0.5 ms budget.
+- The hood view does not exist, by design.
+- The kit has no gear train, and the hero library no toothed arm, pinion or cock. Write them in this folder and this recipe, and name them in the handover, so that the coordinator can lift them out.

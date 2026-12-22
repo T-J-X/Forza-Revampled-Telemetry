@@ -1,103 +1,104 @@
 # IsochromaticLoadPath: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that builds this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then it reads [RESEARCH.md](RESEARCH.md) in full.
+A single-seater seen from above, cut from one clear polycarbonate plate and lit in a polariscope: the revs load the wing, the wheels load the tyre patches, and the stress shows as fringes.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash and snake name | `IsochromaticLoadPath`, `isochromatic_load_path` |
-| Build # and catalog row | build #50, catalog row 46 |
-| Category and shelf | Psychedelic, shelf 6 of 8 (`catalog.rs`) |
-| Family | Fluid / Generative, spec [fluid-generative.md](../../../../../docs/design/families/fluid-generative.md) |
-| Target | `concept`: no real car. The idea comes from the brief and the Psychedelic category, and `RESEARCH.md` names one real benchmark (a clear disc loaded across a diameter in a dark-field circular polariscope) |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `IsochromaticLoadPath`, `isochromatic_load_path`, "Isochromatic Load Path" |
+| Build | #50, catalog row 46 |
+| Category, shelf | Psychedelic, shelf 6 |
+| Family | [fluid-generative](../../../../../docs/design/families/fluid-generative.md) |
+| Target | `concept`; the benchmark is a clear disc loaded across its diameter in a dark-field circular polariscope |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3C |
+| Penpot page | `07 · IsochromaticLoadPath`, `7c052bd3-2dfb-8094-8009-1ad1058ae776` |
+| Branch and PR | `claude/dash-isochromatic-load-path-43781f`, on this PC only: not pushed, no PR |
 
-## Who leads
+## Who you are
 
-Design Council hat **3C** (the phase 7 mapping puts the Fluid / Generative family with sci-fi, retro, synthwave and abstract). Root AGENTS.md names 3C for `RetroCyber` and `SynthwaveOutrun` and gives it a VFD mandate; that VFD look does not apply here. For this dash 3C owns the Penpot page, the signature moments and the design section of the closing review.
+You have 39 years of experience as a photoelastic stress analyst: you cut models from clear sheet, loaded them in circular polariscopes, counted their fringes, and checked the counts against your own plane-stress solutions. On this dash you answer for fringes that a loaded plate would really show, and that a driver can count.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before Penpot, and run the reuse gate.
-- DESIGN_BAR §4: the 13-pill strip follows real shift-light logic (outside-in, on the exact threshold frame); no static ring or chassis rim over 0.20 relative luminance (`visual-review static`).
-- DESIGN_BAR §5: verify every optical constant against primary sources (`DGM10`); pre-flight charts across 4-cyl, V8, V12 and EV before coding (`DGM15`); sibling check (`DGM11`); goldens on lavapipe in WSL only (`DGM13`).
-- Family spec: live physics always under the readouts, still at idle, never crossing the gear glyph; near-white under 15% of lit pixels.
-- Target rule (`concept`): name the benchmark in `RESEARCH.md` and use it as the reference of the visual review.
-- Category line ("A render must show"): a figure that is the solution of a named equation, driven by telemetry and still at idle; colour only where the model produces it.
-- Category note: the figure follows the row in "Real geometry and maths", which corrects the older brief where they differ.
-- Maths row: stress-optic law over Flamant's line load. N = t(σ₁ − σ₂) ÷ f_σ; dark field I = I₀ sin²(πN); fringes are circles tangent at the load with σ₁ − σ₂ = 2P ÷ (πd); circular polarisers show no isoclinics.
-- Colour law (CATALOG "Psychedelic and Abstract"): hue may vary only on the rank-4 figure and only for a model quantity (here fringe order); gear, speed, strip and tach stay on palette roles; red stays reserved. White-light Michel-Lévy colour needs the maths row to say so first (RESEARCH.md §9 item 3).
-- Baked assets dress the surface and never draw the figure (colour-law rule 5).
-- Brief Risk line: cap N at 8, antialias each fringe, fade fringes thinner than 3 px; spring and 2% deadband keep idle still; chassis in 1 px rims at ≤20% luminance, no fills.
-- Pre-research corrections that win over the brief: load sums equal m·g only while no wheel lifts; the isoclinic sweep rotates both quarter-wave plates, not the analyser; slip steps are 0.8 / 1.0, not 0.08 / 0.18.
+- **The light runs from the load to the support.** In the ring photo it fills the part between them. On r3 it stops at the tyre: blades and body stay black in cruise, at the shift and under braking, so the car is a grey outline. Solve r3's outline as one sheet, loaded at the tyres and held inside the tub's hoop. Under braking the front blades then light along their whole length, and nothing is lit behind the gear. [Lead · Design on r3; solved 2026-12-22, SKILLS.md "The field"]
+- **Add stresses, never fringes.** Single loads add up in the stresses: sum `sx`, `sy` and `txy` with their signs, then take N, then the sine. Added orders or added pictures give lines that cross, and no sheet shows that. [plane elasticity; the law of RESEARCH 4]
+- **The force sets the order, not the thickness.** A thicker sheet has less stress and shows more of it, and the two cancel. So one scale cannot serve both: with the tyres' constant of 103 px, 1 g of braking puts 44 orders into a front blade, finer than a pixel. The forces along and across the car need a constant of their own: 8 px gives 3.4 orders at 1 g, and cruise stays under 0.4. r3.1 has 16, and at 1 g 70% of the blade falls under 3 px a fringe. Write the second constant down as a choice. [solved 2026-12-22 on r3.1's outline]
+- **A part shows its shape.** The front blade is cut free on both sides, so it bends: a black line runs along its middle, and the orders rise to both edges. The rear blade is one with the floor: under power its load spreads into the floor as a wide glow, with two or three fringes at the tyre's neck. To read like the front one it needs a slot above it, and that has to be settled before the outline goes to Blender. [solved 2026-12-22 on the outlines of r3 and r3.1]
+- **In pure bending the lines run straight.** On the wing the stress depends only on the distance from the middle line. The middle stays black at every load; new lines enter at both edges at once and move inward: 3 dark lines from 0.31 of the shift point, 5 from 0.76, 7 from 0.94. Past the puck the true light would run on, 18 px at idle and 48 px before the shift, which reads up to 400 rpm too high. r3 cuts it at the puck: keep the cut as a written choice. [r3's `wing_order` and strip solution, rerun 2026-12-22]
+- **Dark field and light field are opposites.** In the beam photo the empty field beside the model is the brightest thing, 0.48 against 0.33 for the beam's bright bands. The ring photo is a dark field like ours: 0.014 where there is no model. Judge black, colour and plate beside the ring; use the beam for how sharp a band can be. [both photos measured]
+- **In white light only order zero is black.** Under a flat white the dark bands keep 0.05, 0.18, 0.31 and 0.41 of the full light at orders 1 to 4, and real polycarbonate pales sooner: its stress-optic coefficient changes by 17% over the visible range. So the size of the loops carries the load, with most of a tyre under order 3 and the colours yellow, red, green toward the load. r3's fade over 44 px at a tyre's free edges is drawn, not physics. Keep it off the side where the blade leaves, or the path is cut again. [computed as in RESEARCH 4.6; [Cloud 1970](https://opg.optica.org/abstract.cfm?URI=josa-60-8-1042); [TN-702-2](https://xdevs.com/doc/VPG/11212_tn.pdf)]
+- **The dark brush lies along the force.** With both quarter-wave plates turned, the light goes out along every line of force. In the wing and in a blade that is their whole length: at 0.96 g the wing keeps 18% and a front blade 10 to 37%, just when braking into a corner should light it. Turn the plates for the tyres only. [RESEARCH 4.3, computed]
+- **The lit outline is a second lamp.** A clear sheet without load cannot be seen in a dark field. A polished cut shows its two corners: two thin bright lines with clear material between. r3 draws a grey tube. At the 0.20 that static parts may have, 2.5:1 at the glance takes two lines of 3 to 4 px, and they fill a wall of 7 px. Try a chamfer of 11 px, so that 3 px stay clear. The light is neutral white: a fringe along a cut means stress frozen in by the cutter. [Lead · Design on r3; computed with the gate's blur; [Daniels et al. 2016](https://arxiv.org/pdf/1612.03525), on making particles]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself (none in `tjx-verdicts.md`, `docs/PROGRESS.md` or the audit).
+- the car brakes, pulls or corners and the light stops at a tyre, or anything is lit behind the gear or the speed;
+- the middle line of the wing is not black, the shift included, or you cannot count seven dark lines at the shift point;
+- a fringe crosses another, or ends anywhere but at an edge or at the puck: they are contour lines;
+- the outline falls under 2.5:1 at 960x540 anywhere, or reads as a grey tube;
+- a rev part is over 0.20 at idle or in cruise (r3: the wing's lines 0.29 in cruise), or the shift is not the brightest frame.
 
-On its category and target, recorded in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md):
-- 2026-11-28, on the Psychedelic and Abstract dashes: "the fluid ones i want real geomatry and maths going on"; they "will be insane", with "very complex geomatry on some".
-- 2026-11-28, on concept targets: "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
+## Settled decisions
 
-On every dash, recorded in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md) and [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md):
-- 2026-11-27: "exactly we want 2027 future not anything less just modern in all fairness".
-- 2026-11-23, on procedural-only previews: "force it to use blender and comfyui, we want the best not subpar".
-- 2026-11-28: "never ever dont we always make in penpot first then code ?".
+- **Form** (Lead · Design, 2026-12-22): a plan-view single-seater in one closed outline, wider than long, one solid blade to each tyre, no nose line. The front wing is the tachometer, with a puck on its leading edge. The gear stands in the cockpit opening, the speed on the engine cover, the brand on the rear wing. The type is Exo 2, numerals `#6F7D8C`.
+- **The wing is a beam:** held at its left end, pressed by the puck, supported 31 px inboard on the trailing edge. Its highest order is `0.75 + 0.75 t + 2 t^4`, with t the share of the shift point, so 3.5 at the shift.
+- **The tyres are blocks in white light,** pressed by the road and held by the blade: order 2.0 in the middle at rest. An unloaded one may be almost black.
+- **Lead · Design on r3, 2026-12-22 09:53 UTC, a HOLD for one more picture:**
+  1. The load path shows: the car as one clear sheet, loaded at the four tyres and held at the tub. Close to black at idle and in cruise, front blades lit under braking, rear ones under power, nothing behind the gear and the speed.
+  2. The puck is black with a thin rim until the limiter. Only there it goes white-hot, and the dark half of the flash is that same black.
+  3. The wing at the shift shows its fringes, the bright ones hotter, and stays the brightest frame.
+  4. The compact layout is a drawing of its own, 42 px for everything that is read. The logo may fill the rear wing; RPM, the half ticks and the sidepod lines may go.
+  5. RPM and MPH in the full layout are about 24 px high and one weight heavier.
+  6. The Blender sheet may start now with this outline, its edge two thin bright lines with clear material between.
+- **From r2, done and still binding:** an unbroken outline of 2.5:1 at the glance; black where nothing presses, 0.20 at idle; one colour on the wing and no cells; 16 px clear round the logo.
+- **The fringe law:** `I = sin^2(pi N) x [1 - sin^2(2e) sin^2(2(a - e))]`. In lateral G both quarter-wave plates turn together, `e = 45 degrees x clamp(g_lat / 1.2)`. Never turn the analyser alone: that lifts the background to 3%.
+- **Loads are a model:** normalised to a quarter of the weight, never below 0. Their sum is the weight only while no wheel lifts.
+- **Material:** polycarbonate, refractive index 1.585, in a dark field.
 
-On the audit that started these files, recorded in `D:\FH6\audit\2026-12-01\findings.md`: "Seriously make sure all threads are correct alot of work looks like shit".
+## TJX's words on this dash
 
-## What it must never look like
+None is on file about this dash by name. These bind it:
 
-- Procedural-only (tjx-verdicts, "Early previews": "straight factory"). The figure is procedural by design, so the bespoke ComfyUI and Blender assets must be visible surfaces, not garnish.
-- A flat outline sheet (tjx-verdicts: "This is ass"). The 1 px chassis rims must read as clear polycarbonate catching the G-driven light, not as a wireframe.
-- A screensaver, or a figure that moves at idle (family "Is not").
-- A toy plan-view car (brief Risk line).
-- The repeated concept skeleton the audit saw: a gear lens in the middle, speed as plain text on the right, beads above, a wordmark below, with large empty black areas (`D:\FH6\audit\2026-12-01\findings.md`, "Seen across the concept dashes").
-- A sibling: `SuminagashiMarble` (ink rings round a drop centre), `DichroicLouvre` (colour with viewing angle on slats), `FaradayMandala` (a lattice of light cells), `CymaticResonanceField` (nodal lines). The tell is four pinch points on a car outline (RESEARCH.md §9 item 9).
-- A grey background: rotating the analyser alone lifts the black field 3% (RESEARCH.md §4.3).
-- No review or audit findings exist for this dash yet.
+- 2026-11-28, on the psychedelic and abstract dashes: "the fluid ones i want real geomatry and maths going on".
+- 2026-11-28, on concept dashes: "it doesnt need a real car target take inspiration from my catagories" and "each chat though should first web search".
 
-## Done means
+## The rev limiter
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) ("The auto-chain", Words with one meaning): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Signature moment: trail-braking grows the outside-front patch to about 6 loops while the inside rear shrinks to a dim knot; lateral G fades in leaning isoclinic rays through the quarter-wave-plate sweep with the background still `#000000`.
-- Limiter: the wing fan freezes at its cap in a steady `shift` tint and only the 13 pills strobe. Gear change: the puck jumps at once and the fan collapses into the contact and re-forms at the new rpm on `snap`.
-- Unit tests assert, without a GPU: 0.636620, 1.273240 and 1.909859 × P on circles of diameter 1, 1/2 and 1/3; N = 0.5 gives I = I₀; the four loads sum to m·g while no wheel lifts (RESEARCH.md §4.4 table); background exactly 0 for every ε.
-- Cockpit view only, inside the 1440×560 envelope.
-- The rest: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) "Exit criteria".
+The load on the wing, handed to the cockpit rim round the gear. The wing alone shows it (Lead · Design, 2026-12-22).
+
+| State | What shows |
+|---|---|
+| Rest | straight lines from the endplate to the black puck, black past it, 0.20 at most (r3: 0.29 in cruise) |
+| Build-up | the number of dark lines: 3, then 5 from 0.76 of `shift_rpm`, 7 from 0.94; the light grows with them |
+| Shift | the whole wing, its cut edge and the rim round the gear in the shift colour, on one frame, steady and the brightest, the black fringes showing |
+| Limiter | the puck, at the wing's end, strobes white-hot in a box of 42 px at most, glow included (r3: 37 x 38), and is black in between; everything else holds |
+
+The red zone lies on the leading edge from `shift_rpm` to `limiter_rpm`.
+
+## What must be recognisable
+
+A clear plate with a polished edge that carries light; straight lines along the wing that end at the puck; loops that crowd toward each load on the tyres; light that runs from a loaded tyre through its blade; black where nothing presses; the plan of a single-seater with nose, wing, four wheels, tub, sidepods and rear wing. A cold reader says "a formula car, from above" (Lead · Design, 2026-12-22).
+
+## Never
+
+- Fringes laid as tiles beside the plate: they are inside it.
+- A rainbow by default, or fringes from noise.
+- Fringes that move while the load holds.
 
 ## Where things are
 
-| What | Path | Today |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
-| Brief | [spec.md](spec.md) (CATALOG wins) | copied by the code re-cut |
-| Sources list | Google Drive `isochromatic_load_path\references\SOURCES.md` | Drive not mounted on 2026-12-01; unverified here |
-| Reference photos | `D:\FH6\dashes\isochromatic_load_path\research\` | none yet (only copies of `README.md`, `RESEARCH.md`, `spec.md`) |
-| Penpot page | `07 · IsochromaticLoadPath` | none yet |
-| Board exports | `D:\FH6\dashes\isochromatic_load_path\boards\` | empty |
-| 4K masters | `D:\FH6\dashes\isochromatic_load_path\masters\` (Google Drive is the fallback) | empty |
-| Runtime assets | `assets/clusters/isochromatic_load_path/` | does not exist yet |
-| Recipe | [isochromatic_load_path.rs](../../../../../tools/asset-forge/src/recipes/isochromatic_load_path.rs) | empty body |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/IsochromaticLoadPath_0{1..4}_*.png` | 4 files, of the scaffold frame |
-| Golden copies | `D:\FH6\dashes\isochromatic_load_path\renders\goldens-main\` | the same 4 scaffold goldens |
-| Review renders | `mockups/IsochromaticLoadPath/`, then `D:\FH6\dashes\isochromatic_load_path\renders\` | none yet |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| What | Where |
+|---|---|
+| Findings on r3, the order for the next picture | `D:\FH6\dashes\isochromatic_load_path\boards\r3_review_orch-reviewers\FINDINGS.md` |
+| Board r3 beside r2, and its request | `D:\FH6\dashes\isochromatic_load_path\boards\r3\r3_vs_r2.png`; `D:\FH6\orchestrators\reviewers\requests\20261222-0947_IsochromaticLoadPath_board_r3_R0.md` |
+| Board r3.1, asked for R0 on 2026-12-22 at 11:02 UTC | `D:\FH6\dashes\isochromatic_load_path\boards\r31\r31_board.png`, frames in `states\` beside it; `D:\FH6\orchestrators\reviewers\requests\20261222-1102_IsochromaticLoadPath_board_r3.1_R0.md` |
+| Sources of r3 and of r3.1: `physics.py` and `sheet.py` (the fields), `car.py` (the outline), `render.py` (the levels), `measure.py` | `D:\FH6\dashes\isochromatic_load_path\boards\src\r3\`; `D:\FH6\dashes\isochromatic_load_path\boards\src\r31\` |
+| Findings on r2 and on r1 | `D:\FH6\dashes\isochromatic_load_path\boards\r2_review_orch-reviewers\FINDINGS.md`; `D:\FH6\dashes\isochromatic_load_path\boards\R1_review_orch-reviewers\FINDINGS.md` |
+| The ring photo (dark field, white light) and the beam photo (light field, orange lamp) | `D:\FH6\dashes\isochromatic_load_path\references\photos\Isochromatic.jpg` and `Isochromatics_in_polariscope.JPG` beside it |
+| Recipe | `tools/asset-forge/src/recipes/isochromatic_load_path.rs` (empty) |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Psychedelic follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the disc and load values of `RESEARCH.md` section 4 pass as unit tests, with a background of 0 at every angle of the plates; the fringes stand still under a steady load; beside the ring photo the plate reads as one clear, thick, cut piece.

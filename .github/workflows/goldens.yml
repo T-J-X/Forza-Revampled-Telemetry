@@ -3,8 +3,8 @@
 # Only on request, because the 20 free seats are shared by every chat:
 #   gh workflow run goldens.yml --ref <branch>
 #
-# 1. check  what the branch draws against the goldens in git, within the test's own tolerance
-# 2. twice  the branch draws every picture twice: the same bytes both times
+# 1. twice  the branch draws every picture twice: the same bytes both times
+# 2. check  if git holds other bytes for any of them, the test compares them within its own tolerance
 # 3. main   the same machine draws them with main's code. A picture whose bytes the branch changes
 #           must be in git with exactly the new bytes, so nothing changes a golden unnoticed.
 # The pictures that are missing in git are a download ("goldens"): look at each one, then commit it.
@@ -39,14 +39,27 @@ jobs:
       VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
       VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
     steps:
+      # Ubuntu's snapshot service takes 1 to 7 minutes, so the packages are kept. A run on main fills
+      # this for every branch; GitHub drops it after a week without use.
+      - uses: actions/cache@v4
+        with:
+          path: /debs
+          key: lavapipe-26.0.8-1ubuntu0.3-llvm-21.1.8-6ubuntu1
+
       - name: The driver of docs/goldens.md
         run: |
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config >/dev/null
-          # Exactly the PC's packages, from Ubuntu's own snapshot of 2026-08-28.
-          apt-get update -qq --snapshot 20260828T000000Z
-          apt-get install -y -qq --no-install-recommends --allow-downgrades --snapshot 20260828T000000Z \
-            mesa-vulkan-drivers=26.0.8-1ubuntu0.3 libllvm21=1:21.1.8-6ubuntu1 libvulkan1 vulkan-tools > /tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; exit 1; }
+          rm -f /etc/apt/apt.conf.d/docker-clean
+          kept() { ls /debs/*.deb >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends --allow-downgrades --no-download /debs/*.deb > /tmp/apt.txt 2>&1; }
+          fetched() {
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config > /tmp/apt.txt 2>&1 || return 1
+            # Exactly the PC's packages, from Ubuntu's own snapshot of 2026-08-28.
+            apt-get update -qq --snapshot 20260828T000000Z
+            apt-get install -y -qq --no-install-recommends --allow-downgrades --snapshot 20260828T000000Z \
+              mesa-vulkan-drivers=26.0.8-1ubuntu0.3 libllvm21=1:21.1.8-6ubuntu1 libvulkan1 vulkan-tools > /tmp/apt.txt 2>&1 || return 1
+            mkdir -p /debs && cp /var/cache/apt/archives/*.deb /debs/
+          }
+          if kept; then echo "$(ls /debs | wc -l) kept packages"; elif fetched; then echo "$(ls /debs | wc -l) packages fetched"; else tail -30 /tmp/apt.txt; exit 1; fi
           grep -m1 'model name' /proc/cpuinfo
           vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverInfo'
           vulkaninfo --summary 2>/dev/null | grep -q 'llvmpipe (LLVM 21.1.8, 256 bits)'
@@ -75,6 +88,8 @@ jobs:
           sed -i 's/features = \["dx12", "webgpu"/features = ["dx12", "vulkan", "webgpu"/' Cargo.toml
           sed -i 's/desc.backends = wgpu::Backends::DX12;/desc.backends = wgpu::Backends::VULKAN;/' crates/fh6-gpu/src/context.rs
           test "$(git diff --name-only | wc -l)" = 2
+          # so that cargo builds this commit's code and never keeps the other's
+          find crates -name '*.rs' -exec touch {} +
           END
 
           # draw FOLDER: every golden, as the code that is checked out draws it
@@ -83,6 +98,7 @@ jobs:
           set -euo pipefail
           rm -f tests/golden/images/*.png
           FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --nocapture > /tmp/draw.txt 2>&1 || { tail -60 /tmp/draw.txt; exit 1; }
+          grep -E '^ *Compiling fh6-' /tmp/draw.txt | sed 's/ (.*//' || true
           grep -m1 -o 'image goldens: Write on llvmpipe.*' /tmp/draw.txt
           mkdir -p "$1"
           mv tests/golden/images/*.png "$1"/
@@ -90,27 +106,33 @@ jobs:
           END
           chmod +x /usr/local/bin/at /usr/local/bin/draw
 
-      - name: 1. Check against the goldens in git
-        id: check
-        continue-on-error: true
+      - name: 1. The branch draws every picture twice
         run: |
           at "$GITHUB_SHA"
           cargo test -p fh6-clusters --test golden_images --no-run 2>&1 | tail -3
+          draw /tmp/first
+          draw /tmp/second
+
+      - name: 2. Check against the goldens in git
+        id: check
+        continue-on-error: true
+        run: |
+          git checkout -q -- tests/golden/images
+          same=0; other=0
+          for p in /tmp/first/*.png; do if cmp -s "$p" "tests/golden/images/${p##*/}"; then same=$((same+1)); else other=$((other+1)); fi; done
+          echo "$same pictures are in git byte for byte, $other are not"
+          if [ "$other" = 0 ]; then exit 0; fi
           cargo test -p fh6-clusters --test golden_images --no-fail-fast -- --nocapture > /tmp/check.txt 2>&1 && ok=0 || ok=1
           grep -E 'image goldens: |of pixels differ|golden missing|golden failed|^test result' /tmp/check.txt || tail -60 /tmp/check.txt
           grep -q 'image goldens: Check on llvmpipe' /tmp/check.txt
           exit $ok
-
-      - name: 2. The branch draws every picture twice
-        run: |
-          draw /tmp/first
-          draw /tmp/second
 
       - name: 3. Main's code draws them on the same machine
         run: |
           if [ "$base" = "$GITHUB_SHA" ]; then cp -r /tmp/first /tmp/main; exit 0; fi
           at "$base"
           draw /tmp/main
+          grep -q 'Compiling fh6-clusters' /tmp/draw.txt || { echo "main's code was not built"; exit 1; }
 
       - name: Verdict
         env:
@@ -136,7 +158,7 @@ jobs:
           done
           n() { wc -l < "/tmp/$1"; }
           red=""
-          [ "$CHECK" = success ] || red="$red the check of step 1 fails;"
+          [ "$CHECK" = success ] || red="$red the check against git fails;"
           [ "$(n unstable)" = 0 ] || red="$red $(n unstable) pictures come out differently the second time;"
           [ "$(n not-in-git)" = 0 ] || red="$red $(n not-in-git) pictures change with this branch and are not in git;"
           [ "$(n gone)" = 0 ] || red="$red $(n gone) pictures in git are no longer drawn;"

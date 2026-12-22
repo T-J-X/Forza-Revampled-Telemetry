@@ -1,72 +1,76 @@
 # GeodesicWell: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- On the branch, not on `main` (`59a40fbe`, 2026-12-22 09:58 UTC, pushed): research section 11, the records of the boards, the recipe for the ball and the jewel, and the maths with its tests, `field.rs` and `motion.rs`. `claude/limiter-hold` (PR 183) is merged in. `main` has only the scaffold and its eight goldens. Nothing is drawn yet.
+- Lead · Design passed board R2.2 (R0, five yes) on 2026-12-22 at 07:48 UTC; the plates come next, without a new R0. R2.4 (09:45 UTC) is in force: no ghost 8s, no road ahead, the lit cup as an even bowl of light.
+- Preview 1 of the plate and the ball (2026-12-16 14:02 UTC) was not used. The plate is a bright room with trusses, so the ball mirrors a grey ceiling, a flat grey patch and a pale floor. Nothing has gone to Asset check.
+- The build chat is at work again since 2026-12-22, in the worktree `%USERPROFILE%\Documents\FOV and Dash digtal clusters\.claude\worktrees\frosty-bardeen-df00f1`. Its new recipe makes 13 passes in one run: the ball in two layers, the rim and the lattice in the steel as a reference, and the jewel dark and lit. It is committed and GitHub has compiled it (`21c0da0a`); it is not rendered yet.
+- Needs: the 3070 now and Penpot beside it, then a review, a build slot, WSL goldens and a panel seat. Tests and clippy run on GitHub.
+- The pages of before 2026-12-21 are in `D:\FH6\dashes\geodesic_well\archive\pages_2026-12-21\`.
 
-- Status on main: ☐ not started. [mod.rs](mod.rs) is the shared scaffold; no thread, branch or pull request exists.
-- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28 (benchmark, maths with test values, κ_g correction, comfort and moiré rules).
-- Assets: no pre-build kit (procedural only by its brief), no bespoke asset, no masters.
-- Board: none. Goldens: eight of the scaffold frame (cockpit and hood).
+## Next action
 
-## Audit 2026-12-01
+Build `asset-forge` from the branch head and run the preview (`GEODESIC_WELL_PREVIEW=1`) in the local lane. Its studio plate is a ComfyUI panorama: hold it against its 1024 px picture at 1:1 first, because the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC); the fix is on `claude/tools-comfy-tile-seam`. Put the new ball and jewel beside `preview1\ball_prev_sheet.png` and film still 06 at one size. It is proved when the plate shows no room; the ball has a dark lower half, a key you can name and a thin lit edge; the rim's near point in `well_cockpit.exr` lies 0.20 of the radius under the centre; and the dark jewel reads as a stone in a seat.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Check and extend the research (step 1)
-Search the web first. Fetch the GP-B concept art and logo and check B1 to B6 at 1:1; confirm the Monge curvature formula in a printed source if one can be read; open the leads (Quilez's filterable grid, NASA's GP-B page); measure the benchmark's camera pitch; add the DGM15 pre-flight charts (line crossing rate and cell size against speed, the 6 px fade pitch, the polyline chunk count against the 0.3 ms CPU share) and the sibling check against `ArNavWayfinder`, `VisionSpatialGlass` and `ChronoEventHorizon`; save the fetched images to `D:\FH6\dashes\geodesic_well\research\`.
-- Done when: RESEARCH.md holds the checked benchmark, the charts and the sibling check, each with its source.
+### 1. The ball and the jewel, in one run
+Lane: a build slot, the 3070, a review
+Render the preview until the check above is yes, then the 4096 px masters of both in one run. Send plate, ball and jewel to Asset check as one row. If the ball goes black, give it light shapes to mirror; do not make the metal grey.
+Done when: Asset check passes all three, with every highlight at or under 0.35 on all three light keys.
 - Done: no
 
-### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
-Inspect the five shipped goldens at 1:1; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over `fh6_kit::perspective`, the shapes and springs, `blue_noise_128.png` and `common/`; name the bespoke ComfyUI and Blender assets the exit criteria need, or record why none fits.
-- Done when: RESEARCH.md has the five-golden notes, the KPR1 to KPR5 inventory and the asset decision.
+### 2. R2.4 on the Penpot page, with the last frames
+Lane: Penpot, a review
+- R2.4 in cockpit, hood and compact, with the passed ball and jewel in place, and the kit's parts as the Blender plan says: groove, contact shade, loop in the ball.
+- The housing for the no-wheel cockpit (a HUD is a frameless pane).
+- A low-rpm and a high-rpm car; top gear, where the shift look stays off; the shift point at 1.65 g to the side; the hood at 1.65 g of braking. Check the hood's gear, which reaches the envelope's top edge at y 1540.
+- The Porsche wordmark readable at 1:1 in each frame, and the name TJX once.
+- The first three questions below, each drawn as a pair.
+
+Done when: the page holds these frames, `RESEARCH.md` has its housing section, and in one request Lead · Design has passed the masters at 1:1 (stage 4) and answered the pairs.
 - Done: no
 
-### 3. Penpot board (step 2)
-Create `07 · GeodesicWell` and draw both views on the 3840 × 2160 board: the lattice floor (24 px near pitch, 2 px hairlines at alpha 46, 120 px dissolve), the well, the 28 px puck with its β notch, the κ_g path 1.5 s long, the ring at ρ = s, twelve 20 px pods at y −292, the gear at (0, −160), speed left, boost and lap right; idle, cruise, pull, limiter, braking and drift with the rim tear; the four review states per view and the motion notes. Decide RESEARCH.md §9 items 1 to 10 (well direction, puck fixed and well sliding, depth law, camera pitch per view, cell LOD, comfort switch default). Check AHP11 in both envelopes. Write the zone table into `mod.rs` and the IDs into README.md.
-- Done when: the page exists with both views, the states and the signature moment, IDs are in README.md, and exports are in `D:\FH6\dashes\geodesic_well\boards\`.
+### 3. The maths, tested
+Lane: none
+The sheet, the camera, the cells, the arms, the tear, the start-up and the crash are written with tests. Left: the loop in the ball and the hidden lines, in files with no `Painter`. This needs no plate and no board; GitHub's `check` runs the tests.
+Done when: the tests of `RESEARCH.md` section 4 and the loop's numbers below pass, and each mover passes at 60, 120 and 144 Hz.
 - Done: no
 
-### 4. ComfyUI asset (step 3)
-Make the asset named at item 2 on the cloud lane with a raw-material prompt (KPR9) and vet it at 1:1 (KPR8), or carry the "no" and its reason to the handover.
-- Done when: the asset is in `assets/clusters/geodesic_well/` with its ledger row and master on D:, or the handover records the reason.
+### 4. First build, with the calm floor in it
+Lane: a build slot, the 3070, a review
+Replace the scaffold in both views from board R2.4 with the passed sprites. Build the switch `geodesic_well.flow` with `true` and `still`. Grow the row in `docs/TELEMETRY_USAGE_MATRIX.md` to the fields the dash reads. One `preview-export` run gives the stills, both sequences and the flash audit.
+Done when: `mod.rs` has no `Scaffold::new`, `dash_gates` passes, no line passes a point over 10 times a second, the flash audit of the 27 limiter frames names only the jewel as the strobe, and Lead · Design passes the code render against the board.
 - Done: no
 
-### 5. Blender asset (step 4)
-Render the asset named at item 2 through the hero library, or carry the "no" and its reason to the handover.
-- Done when: the asset is in `assets/clusters/geodesic_well/` with its ledger row and master on D:, or the handover records the reason.
+### 5. Verify
+Lane: the 3070, WSL goldens
+Done when: the blind read passes, the live bench is under 0.3 ms of CPU for the dash and 0.5 ms of GPU active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 6. First build and direction check (step 5)
-Replace the scaffold with a first build: the projected lattice and well from live G, the pods and the readouts roughed in. Render `02_mid_cruise` in both views, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills, compare with the GP-B image and the Apple Vision sibling sheet, and post `DIRECTION CHECK GeodesicWell`.
-- Done when: the decision and every finding are in the handover draft and posted.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Top gear (no shift cue) and the held limiter are the two checks Lead · Design carried over from the board.
+Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed or reported, and `MERGED GeodesicWell` is posted.
 - Done: no
 
-### 7. Build the dash (step 6)
-Implement the height field, the RK4 path with κ_g = ω ÷ max(v, 3 m/s) (fallback a_lat ÷ v²), the world-locked lattice flow with the speed-chosen cell and its crossfade, the well offset and depth on `gBall`, the tear from combined slip (fallback |β| over 6°), the ring fill by ground-ellipse angle, the pods, the readouts (boost hidden if never above 0.5 psi, lap with a timer fallback), puck tilt from suspension (fallback MODEL), the comfort switch; no allocation after warm-up.
-- Done when: `mod.rs` has no `Scaffold::new` and the unit tests of RESEARCH.md §4 pass without a GPU.
-- Done: no
+## While you wait
 
-### 8. Verify (step 7)
-Run preview-export (both views), the goldens on WSL lavapipe twice without a rewrite, `dash_gates` (update the matrix row), clippy and fmt on the dash's files, the CPU cost of the polylines and the GPU cost under 0.5 ms in active and parked states, memory across cockpit and hood switches, the live bench against a scaffold baseline; compare renders with the board.
-- Done when: every command's real output is in the handover and all pass.
-- Done: no
+- **The hidden lines.** `facing` in `field.rs` says where the sheet turns its back on the eye. Cut each thread there, with the hood at 1.65 g of braking as the test. It is also the picture for question 2.
+- **The loop in the ball.** Write it with these numbers as its tests, in ball radii from the centre, up positive. Cockpit: near point -0.205, side (0.742, -0.006), widest 0.882 at 0.279, far point 0.993. Hood: near point -0.087, side (0.726, 0.026), widest 0.908 at 0.275 (computed for the recipe's two views).
+- **The missing frames of item 2.** Draw them on the CPU with the script in R2.4's `sources\` folder: two cars, top gear, the shift at 1.65 g to the side, the pairs for questions 1 to 3, and the contact shade in place of a black ellipse.
+- **The evidence sheet.** Each of the kit's five parts as its R2.4 crop at 1:1 and 4x, an empty place for the crop of the code, and a crop of film still 03 or 06 beside it.
+- **The housing section** of `RESEARCH.md` ("Housing in the wheel delete"), and the new matrix row.
 
-### 9. Product page and handover (steps 8 and 9)
-Generate `mockups/GeodesicWell/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, cloud spend and the departures (κ_g path in place of a pure geodesic, the well direction, the ring at ρ = s, the cell LOD, the comfort switch, any MODEL fallbacks).
-- Done when: HANDOVER.md exists with every section of the template.
-- Done: no
+## Open questions
 
-### 10. Closing review, panel and merge (step 10)
-Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED GeodesicWell` line with the `origin/main` head in the dash thread and the chain thread.
-- Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
-- Done: no
+The first three go to Lead · Design as pairs, together with the masters.
 
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| 1. The ball stays put while its dent slides away: at 1 g it stands 3.7 of its radii (hood 5.7) from the lowest point, on a 10.7 degree slope. Should it go with the lowest point? That would also free the start of the arms in the hood, which it covers under braking | Lead · Design | 2026-12-22 |
+| 2. From 0.8 g of braking the hood's near wall folds over itself. Raise the eye from 240 to 296 units, where nothing folds, or hide the folded lines in code? | Lead · Design | 2026-12-22 |
+| 3. At 1.65 g to the side the arms close 130 px beside the gear's centre (hood 152 px). Does that still end at the gear (RL22)? | Lead · Design | 2026-12-22 |
+| Combined slip: what does 1.0 mean, and which sign does the slip angle have? Until a log from the real game shows it, the tear uses beta over 6 degrees | a packet log from the real game, through the coordinator | 2026-11-28 |
