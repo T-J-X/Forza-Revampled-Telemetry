@@ -89,6 +89,36 @@ pub fn keep_outside(base: &Img, painted: &Img, mask: &Img) -> Img {
     })
 }
 
+/// `painted` with the fine detail that the trip through SDXL took from it, or it gave too much of.
+/// Where `mask` is black, `base` and `painted` are one picture before and after that trip, so the
+/// ratio of their detail there is what the repainted part lost too. On a fine, even grain that
+/// part showed as a soft cross (`bugatti_tourbillon_sub_grain`: a quarter of its detail gone).
+#[must_use]
+pub fn match_grain(base: &Img, painted: &Img, mask: &Img) -> Img {
+    let (w, h) = (base.w, base.h);
+    let plane = |i: &Img, ch: usize| -> Vec<f32> { (0..w * h).map(|k| i.get(k % w, k / w, ch)).collect() };
+    let outside: Vec<usize> = (0..w * h).filter(|k| mask.get(k % w, k / w, 0) < 0.01).collect();
+    let mut out = painted.clone();
+    for ch in 0..painted.c {
+        let (mut b, mut p) = (plane(base, ch), plane(painted, ch));
+        // Three sizes of detail, each what a wider blur takes away.
+        for r in [1, 2, 4] {
+            let (b_low, p_low) = (img::box_blur_wrap(&b, w, h, r), img::box_blur_wrap(&p, w, h, r));
+            let energy =
+                |v: &[f32], low: &[f32]| -> f64 { outside.iter().map(|&k| f64::from(v[k] - low[k]).powi(2)).sum() };
+            let (want, have) = (energy(&b, &b_low), energy(&p, &p_low));
+            if want > 0.0 && have > 0.0 {
+                let more = (want / have).sqrt().clamp(0.5, 2.0) as f32 - 1.0;
+                for (k, (v, low)) in p.iter().zip(&p_low).enumerate() {
+                    out.set(k % w, k / w, ch, out.get(k % w, k / w, ch) + more * (v - low));
+                }
+            }
+            (b, p) = (b_low, p_low);
+        }
+    }
+    out
+}
+
 /// The texture laid 2x2 (a panorama 2x1) at up to 1024 px a copy: the sheet that shows a wrap or
 /// a repeat to the eye.
 #[must_use]
@@ -331,6 +361,32 @@ mod tests {
             painted.get(128, 60, 0),
             "the cross is repainted"
         );
+    }
+
+    #[test]
+    fn the_repainted_cross_gets_its_grain_back() {
+        let base = picture(256, 16, 1);
+        let mask = seam_mask(256, 256, 0.08, Wrap::Tile);
+        // The trip through SDXL as half a blur: the same picture, softer.
+        let grey: Vec<f32> = (0..256 * 256).map(|k| base.get(k % 256, k / 256, 0)).collect();
+        let soft = img::box_blur_wrap(&grey, 256, 256, 1);
+        let painted = Img::from_fn(256, 256, 3, |x, y| {
+            let v = 0.5 * (soft[y * 256 + x] + grey[y * 256 + x]);
+            [v, v * 0.9, v * 0.8, 1.0]
+        });
+        // The fine detail inside the cross: the mean step between neighbours.
+        let grain = |i: &Img| -> f32 { (0..256).map(|y| (i.get(128, y, 0) - i.get(129, y, 0)).abs()).sum() };
+        let joined = keep_outside(&base, &match_grain(&base, &painted, &mask), &mask);
+        assert!(grain(&painted) < 0.75 * grain(&base), "the blur took it away");
+        assert!(
+            grain(&joined) > 0.9 * grain(&base),
+            "{} of {}",
+            grain(&joined),
+            grain(&base)
+        );
+        // Nothing to compare, nothing to change.
+        let flat = Img::from_fn(64, 64, 3, |_, _| [0.3, 0.3, 0.3, 1.0]);
+        assert_eq!(match_grain(&flat, &flat, &seam_mask(64, 64, 0.08, Wrap::Tile)), flat);
     }
 
     #[test]

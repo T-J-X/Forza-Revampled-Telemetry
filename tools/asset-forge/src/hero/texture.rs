@@ -7,8 +7,9 @@
 //! - [`make_patch`]: a texture that is used once and never repeats.
 //!
 //! A repeating texture is made as txt2img → rolled by half → its old borders, now a cross through
-//! the centre, repainted → the picture's own pixels put back everywhere else → 4x upscale with the
-//! far side as padding → [`tile::vet`]. A texture that fails the test stops the build.
+//! the centre, repainted and given the picture's grain → the picture's own pixels put back
+//! everywhere else → 4x upscale with the far side as padding → [`tile::vet`]. A texture that fails
+//! the test stops the build.
 //!
 //! Every job is cached next to its output with a `.fp` fingerprint of the graph, so reruns are
 //! free and a changed prompt or seed regenerates. Jobs run one at a time and VRAM is freed
@@ -232,7 +233,8 @@ fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out:
     seam.init = Some((up, SEAM_DENOISE));
     seam.mask = Some(mk);
     seam.prefix = format!("hero_{}_seam", r.name);
-    let joined = tile::keep_outside(&rolled, &run(&sdxl::build(&seam))?, &mask);
+    let painted = tile::match_grain(&rolled, &run(&sdxl::build(&seam))?, &mask);
+    let joined = tile::keep_outside(&rolled, &painted, &mask);
     let padded = c.upload_image(
         &format!("{}_joined.png", r.name),
         &img::encode_png(&tile::pad(&joined, WRAP_PAD, wrap), false, true)?,
