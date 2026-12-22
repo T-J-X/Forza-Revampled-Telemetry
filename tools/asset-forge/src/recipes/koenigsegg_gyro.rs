@@ -1120,14 +1120,16 @@ fn seen(d: f32) -> f32 {
     (sin * t).atan2(a + b * t).to_degrees()
 }
 
-/// Half the width of a lamp at elevation `el` (degrees) and `dist` px along the windows' bearing whose
-/// edge meets the mirror ray of the flank `d` px inside its outline and `y` px under the middle.
-fn reach(d: f32, y: f32, el: f32, dist: f32) -> f32 {
+/// Where the mirror ray of the flank, `d` px inside its outline and `y` px under the middle, meets the
+/// plane of a lamp at elevation `el` (degrees) and `dist` px along the windows' bearing: px from the
+/// lamp's middle, along its width towards the crown and upwards.
+fn mirrored(d: f32, y: f32, el: f32, dist: f32) -> [f32; 2] {
     let (sin, cos) = (90.0 - 2.0 * tilt(&FLANK, d)).to_radians().sin_cos();
     let ((sy, cy), (se, ce)) = (YAW.to_radians().sin_cos(), el.to_radians().sin_cos());
     let x = g::HW - d;
     let t = (dist - (x * cy + y * sy) * ce) / (cos * cy * ce + sin * se);
-    (x + cos * t) * sy - y * cy
+    let x = x + cos * t;
+    [x * sy - y * cy, sin * t * ce - (x * cy + y * sy) * se]
 }
 
 /// A side window: which side it stands on, the strip of flank that mirrors it (px inside the outline)
@@ -1161,11 +1163,23 @@ impl Window {
             let u = share(i + 0.5);
             let half = (high - low).to_radians() * 0.5;
             let (el, dist) = ((low + high) * 0.5, SPHERE * half.cos());
-            let wide = reach(from + (to - from) * u, start(u), el, dist);
+            // Towards the crown the flank shows a slat a little outside its own strip. The slat ends where
+            // the reflection of its middle crosses the line the window begins on.
+            let on_line = |d: f32| mirrored(d, start(((d - from) / (to - from)).clamp(0.0, 1.0)), el, dist);
+            let (mut outer, mut inner) = (g::RAIL, FLANK[FLANK.len() - 1].0);
+            for _ in 0..24 {
+                let d = (outer + inner) * 0.5;
+                if on_line(d)[1] < 0.0 {
+                    outer = d;
+                } else {
+                    inner = d;
+                }
+            }
+            let half_width = on_line((outer + inner) * 0.5)[0];
             out.push(softbox(
                 self.name,
                 [bearing + slide, el, dist],
-                [2.0 * wide, 2.0 * SPHERE * half.sin()],
+                [2.0 * half_width, 2.0 * SPHERE * half.sin()],
                 radiance,
                 look(u, (to - from) * u),
             ));
@@ -2153,7 +2167,8 @@ mod tests {
                     let d = from + (i as f32 + k) * each;
                     assert_eq!(shown(d, HEIGHT), [i], "{name}: {d} px");
                 }
-                // It begins where it says, and runs on past the envelope's floor.
+                // Above the line the window begins on the strip is dark, and below it lit, down to where
+                // the foot fades. The innermost strip closes towards the crown.
                 let d = from + (i as f32 + 0.5) * each;
                 let u = (i as f32 + 0.5) / slats as f32;
                 let start = if side > 0.0 {
@@ -2161,9 +2176,12 @@ mod tests {
                 } else {
                     -16.0 - 68.0 * u.sqrt()
                 };
-                assert!(!shown(d, start - 1.0).contains(&i), "{name}: {i} above {start}");
-                assert!(shown(d, start + 1.0).contains(&i), "{name}: {i} below {start}");
-                assert!(!shown(d, g::LEG).is_empty(), "{name}: {i} at the feet");
+                assert!(shown(d, start - 15.0).is_empty(), "{name}: {i} above {start}");
+                assert!(
+                    i + 1 == slats || !shown(d, start + 15.0).is_empty(),
+                    "{name}: {i} below {start}"
+                );
+                assert!(!shown(d, 258.0).is_empty(), "{name}: {i} at the foot");
             }
         }
     }
