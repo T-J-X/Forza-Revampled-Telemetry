@@ -1,7 +1,7 @@
 //! The studio round the dash's look-dev and its still parts: soft lights built as emissive sheets,
 //! and lamps for the lights that would stand in the camera's way. Its axes are the rail's: X to the
 //! right, Y along the rail's normal, Z toward the viewer along its top face.
-use super::liquid::EL_DEG;
+use super::liquid::{smooth, EL_DEG};
 use crate::hero::geom::Mesh;
 use crate::hero::mat;
 use crate::hero::part::Part;

@@ -2,7 +2,7 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-22, 11:40 UTC
+## State on 2026-12-22, 11:35 UTC
 
 - Status on `main`: ☐ not started (`mod.rs` is the scaffold). The work is on `claude/dash-chrono-multiverse-ef8f46`, draft PR 190.
 - Board r6.1 (Penpot page `07 · ChronoMultiverse`) passed R0 for the cockpit and the hood on 2026-12-22 09:10 UTC. The compact layout (1200 x 540, small instrument openings) gets its own board and R0 later.
@@ -12,7 +12,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 ### Next step
 
-1. Read PR 190's checks for `978faf47` (its `forge` job is the first compile of the metal scene) and fix what is red.
+1. Push a commit without `[skip ci]` so that GitHub compiles the recipe, and fix what is red. The first compile (`978faf47`) stopped at one missing import in `studio.rs`. It is fixed, but nothing after that point (types, the tests, clippy) has been checked yet.
 2. Queue the release build again (build lane; `build_crown.cmd`), then the four room candidates (`CHRONO_ROOM`; two prompts, two seeds), the crown looks and the metal looks (`CHRONO_METAL`) on the local card, one job at a time.
 3. Metal light, found on the CPU with `studio.js` before any render: the parts mirror the sides of the studio, not what is overhead, so `Look::default()` in `hardware.rs` still lights them wrongly. `m1.json` reads as round copper wire and turned steel. Still wrong in it: the coil is only 29% lit, the gear magnet's face ends in a straight vertical edge, and its p95 is 0.23 (cap 0.20). Fix these, then write the light into `Look::default()`.
 4. P4 post with a 1:1 crop and the FG1 sheet, Asset check row (with FG1 to FG12, and the room's 1024 px base beside its master for A12), then Lead · Design's stage 4.
