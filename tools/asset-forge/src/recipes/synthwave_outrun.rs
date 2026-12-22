@@ -8,10 +8,6 @@
 //!
 //! The dash draws the scene, the text and the phosphor bloom with the kit.
 mod materials;
-
-// Check the glass before R0. The existing asset set remains reproducible
-// until the shared film rig and reflection passes are available.
-#[cfg(test)]
 mod tube;
 
 use crate::blender;
@@ -155,6 +151,9 @@ fn mask_tile() -> Img {
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     if let Some(job @ ("stock" | "powder" | "plastic" | "mask-proof")) = ctx.only.as_deref() {
         return materials::prepare(ctx, job);
+    }
+    if let Some(job @ ("case-look" | "case-views" | "case-light")) = ctx.only.as_deref() {
+        return tube::study(ctx, job);
     }
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;

@@ -1,4 +1,4 @@
-//! Measured faceplate and moulding of the R4f arcade tube.
+//! Measured faceplate and moulding of the R4g arcade tube.
 //! Coordinates are relative to the horizon. Positive z faces the driver.
 //! The picture is behind a closed glass cap, with a separate deposit on
 //! the inner surface. The bezel is a sweep between the two board contours.
@@ -7,6 +7,7 @@ use crate::hero::frame::Frame;
 use crate::hero::geom::Mesh;
 use crate::hero::mat::{self, Mat};
 use crate::hero::part::Part;
+use crate::hero::rig::Rig;
 use crate::hero::{Passes, Scene};
 use std::path::Path;
 
@@ -43,7 +44,7 @@ impl View {
     fn tube(self) -> Tube {
         let (half, centre, edge, top, bottom, corner, radius) = match self {
             Self::Cockpit => ([720., 280.], 0., 664., -248., 244., 28., 3092.),
-            Self::Hood => ([880., 200.], 20., 850., -172., 212., 10., 3755.),
+            Self::Hood => ([880., 200.], 16., 816., -156., 188., 28., 3755.),
             Self::Compact => ([600., 270.], 0., 546., -236., 236., 80., 3092.),
         };
         Tube {
@@ -90,7 +91,7 @@ impl Tube {
 
     /// The outer mould and picture meet the same radial station in each
     /// quadrant. Follow the board's two quadratic corners and shallow bow.
-    /// The hood keeps the square slot with a 1.5 px tool radius.
+    /// The hood has a shallower bow and a shorter corner.
     fn rails(&self, i: usize) -> (Point, Point) {
         let quadrant = i / QUARTER;
         let k = i % QUARTER;
@@ -98,11 +99,11 @@ impl Tube {
         let sx = if quadrant >= 2 { -1. } else { 1. };
         let lower = matches!(quadrant, 1 | 2);
         let [w, h] = self.half;
-        let gap = if self.hood { 1.5 } else { 36. };
+        let gap = if self.hood { 28. } else { 36. };
         let c = self.corner;
         let edge = self.edge;
-        let bow = if self.hood { 0. } else { 24. };
-        let curve = if self.hood { 0. } else { 4. };
+        let bow = if self.hood { 16. } else { 24. };
+        let curve = 4.;
         let half = (self.bottom - self.top) * 0.5;
         let (ax, ay, bx, by) = if k < ROOF {
             let t = k as f32 / ROOF as f32;
@@ -128,7 +129,7 @@ impl Tube {
     /// A ray from the picture to the outer mould crosses the shadow
     /// gap, the glossy return, a rounded highlight and satin stipple.
     /// The front land of the deep tube stays 60 px ahead of the crown.
-    /// The narrow visor has 8 px for the entire profile at the roof.
+    /// All three have 20 px of face. Scale only the inner roll where the roof narrows.
     fn mould(&self) -> Mesh {
         let mut m = empty();
         let mut stride = 0;
@@ -137,13 +138,9 @@ impl Tube {
             let (dx, dy) = (xx - x, yy - y);
             let width = dx.hypot(dy);
             let z = self.cap(x, y);
-            let front = if self.hood { 9. } else { 60. };
-            let k = if self.hood {
-                (width / 30.).clamp(0.255, 0.72)
-            } else {
-                1.
-            };
-            let land = width - 8. * k;
+            let front = if self.hood { 24. } else { 60. };
+            let land = width - 20.;
+            let k = (land / 13.).clamp(0.52, 1.);
             let mut row = Vec::with_capacity(36);
             let mut station = |s: f32, depth: f32, mat: u8| {
                 row.push(([x + dx * (s / width), y + dy * (s / width), depth], mat));
@@ -237,8 +234,10 @@ impl Tube {
     fn film(&self, label: &str, stock: &Path) -> Scene {
         let [w, h] = self.half;
         let frame = Frame::rect(-w, self.centre - h, w * 2., h * 2.).scaled(2.);
-        let mut scene = Scene::new(&format!("synthwave_outrun_r4f_{label}"), frame);
+        let mut scene = Scene::new(&format!("synthwave_outrun_r4g_{label}"), frame);
         scene.samples = 320;
+        scene.rig = Rig::film(w * 2.).at(0., self.centre, 0.);
+        scene.eye = Some([0., self.centre - 246., 2250.]);
         scene.passes = Passes {
             swing: true,
             ..Passes::BEAUTY
@@ -273,6 +272,67 @@ impl Tube {
         ));
         scene
     }
+
+    /// One channel each for the sun, the two cheeks and the foot of the
+    /// digit. No direct picture and no strobe in the return plate. The
+    /// source lies just outside the last interface to model the light
+    /// already transmitted by the glass, exactly where the picture sits.
+    fn spill(&self, scene: Scene) -> Scene {
+        let mut scene = scene.light_pass();
+        let mut patch = |name: &str, bounds: [f32; 4], colour: [f32; 3], strength: f32| {
+            let source = self.surface(bounds, 0.20, 0.);
+            scene.add(
+                Part::mesh(
+                    name,
+                    [0., 0.],
+                    0.,
+                    source,
+                    vec![mat::emissive(colour, strength).named(name)],
+                )
+                .unseen(),
+            );
+        };
+        let r: f32 = if self.hood { 116. } else { 168. };
+        for i in 0..14 {
+            let y = -12. - i as f32 * if self.hood { 8. } else { 12. };
+            let b = y + if self.hood || i < 7 { 4. } else { 8. };
+            let half = (r * r - b * b).sqrt().round();
+            patch(&format!("slat_{i}"), [-half, y, half, b], [1., 0., 0.], 1.);
+        }
+        for (side, sign) in [("left", -1.), ("right", 1.)] {
+            let x = self.edge - 3.;
+            let start = if sign < 0. { -x } else { x - 192. };
+            let end = start + 192.;
+            patch(&format!("{side}_line"), [start, 0., end, 4.], [0., 1., 0.], 1.);
+            for (i, y) in [28., 40., 56., 80., 108., 136., 160., 188., 216.]
+                .into_iter()
+                .enumerate()
+            {
+                if y + 4. > self.bottom - 62. {
+                    break;
+                }
+                patch(&format!("{side}_rail_{i}"), [start, y, end, y + 4.], [0., 1., 0.], 0.28);
+            }
+        }
+        let h = if self.hood {
+            136.
+        } else if self.half[0] < 640. {
+            176.
+        } else {
+            208.
+        };
+        // Broad lower stroke and short right return of the calibration 5.
+        // Runtime values drive this low-frequency spill under the gear.
+        let y = h + 16.;
+        patch("foot", [-0.315 * h, y - 0.18 * h, 0.152 * h, y], [0., 0., 1.], 1.);
+        patch(
+            "ankle",
+            [0.051 * h, y - 0.40 * h, 0.268 * h, y - 0.18 * h],
+            [0., 0., 1.],
+            1.,
+        );
+        scene
+    }
 }
 
 /// The library's textured dielectric uses the supplied scan for both
@@ -294,6 +354,80 @@ impl View {
     pub(super) fn scene(self, stock: &Path) -> Scene {
         self.tube().film(self.label(), stock)
     }
+    pub(super) fn light(self, source: Scene) -> Scene {
+        self.tube().spill(source)
+    }
+}
+
+/// Single-key cabinet studies. Keep these away from the shipping tree
+/// and the 320-sample masters. No implicit re-generation of the stock.
+pub(super) fn study(ctx: &crate::ctx::Ctx, job: &str) -> crate::error::Result<()> {
+    use crate::error::tool_err;
+    use crate::hero::ship;
+    use crate::img;
+    let tiles = super::materials::masters(ctx)?;
+    for key in ["abs_stipple", "p22_powder"] {
+        for ext in [".png", "_base.png", ".vet"] {
+            if !tiles.join(format!("{key}{ext}")).is_file() {
+                return Err(tool_err("Synthwave", "finish and vet --only stock first"));
+            }
+        }
+    }
+    let mut paths = ctx.paths.clone();
+    paths.masters = None;
+    let folder = ctx.scratch(super::materials::DASH)?.join("look4g");
+    for view in VIEWS {
+        if job != "case-views" && view != View::Cockpit {
+            continue;
+        }
+        let mut sc = view.scene(&tiles);
+        sc.samples = 40;
+        sc.passes = Passes::BEAUTY;
+        let slot = folder.join(view.label());
+        if job == "case-light" {
+            let out = view.light(sc).render(&paths, &slot.join("light"))?;
+            let raw = img::load(
+                out.emission
+                    .as_deref()
+                    .ok_or_else(|| tool_err("Synthwave", "no emission pass"))?,
+            )?;
+            for (group, field) in ["dome", "cheeks", "sill"].into_iter().zip(img::split_groups(&raw)) {
+                img::save_png(
+                    &img::box_down(&field, 2),
+                    &slot.join(format!("{group}.png")),
+                    true,
+                    true,
+                )?;
+            }
+            continue;
+        }
+        let draw = |scene: &Scene, dir: &Path| -> crate::error::Result<()> {
+            let out = scene.render(&paths, dir)?;
+            let film = ship::film(&img::load(&out.beauty[0])?, 0);
+            img::save_png(&film, &dir.join("one.png"), false, true)?;
+            Ok(())
+        };
+        draw(&sc, &slot)?;
+        if job != "case-look" {
+            continue;
+        }
+        // The left corner includes the rim, return and glass. Hold the
+        // lights and the eye fixed as the film window moves to that crop.
+        sc.frame = Frame::rect(-720., -280., 254., 180.).scaled(2.);
+        for (row, glass) in [0.02_f32, 0.03, 0.06].into_iter().enumerate() {
+            for (col, wall) in [0.15_f32, 0.22, 0.32].into_iter().enumerate() {
+                let n = 1 + 3 * row + col;
+                sc.name = format!("synthwave_outrun_r4g_corner_{n}");
+                let m = &mut sc.parts[2].mats[0];
+                *m = m.clone().rough(glass);
+                let m = &mut sc.parts[0].mats[1];
+                *m = m.clone().rough(wall);
+                println!("  corner {n}: glass {glass:.2}, wall {wall:.2}");
+                draw(&sc, &slot.join(format!("corner_{n}")))?;
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -334,7 +468,9 @@ mod tests {
             assert_eq!(brow[1], t.centre - t.half[1]);
             assert_eq!(cheek[0], t.half[0]);
             assert_eq!(sill[1], t.centre + t.half[1]);
-            if !t.hood {
+            if t.hood {
+                assert_eq!(t.rails(ROOF).0, [t.edge - 28., t.top + 16.]);
+            } else {
                 assert_eq!(t.rails(ROOF).0, [t.edge - 36., t.top + 24.]);
             }
             let m = t.mould();
@@ -393,6 +529,36 @@ mod tests {
                 }
                 assert!(edges.values().all(|&n| n == 2), "{v:?} open edge");
             }
+        }
+    }
+
+    #[test]
+    fn three_light_groups_share_the_same_return_and_never_include_the_flash() {
+        for v in VIEWS {
+            let sc = v.light(v.scene(Path::new("stock")));
+            assert!(sc.passes.emission && !sc.passes.beauty && sc.swing.is_empty());
+            let emitters = &sc.parts[3..];
+            let mut labels = std::collections::BTreeSet::new();
+            let mut counts = [0; 3];
+            for panel in emitters {
+                assert!(panel.unseen);
+                assert!(labels.insert(&panel.name));
+                let mat = &panel.mats[0].v;
+                assert_eq!(mat["kind"], "emission");
+                let colour = mat["color"].as_array().unwrap();
+                assert_eq!(colour.iter().filter(|c| c.as_f64() == Some(1.)).count(), 1);
+                let i = colour.iter().position(|c| c.as_f64() == Some(1.)).unwrap();
+                counts[i] += 1;
+            }
+            assert_eq!(counts[0], 14);
+            assert_eq!(counts[2], 2);
+            assert_eq!(counts[1], if v == View::Hood { 12 } else { 16 });
+            let Shape::Mesh(ref m) = emitters[13].shape else {
+                panic!("slat")
+            };
+            let roof = if v == View::Hood { -116. } else { -168. };
+            assert_eq!(m.verts[0][1], roof);
+            assert_eq!(m.verts[0][0], if v == View::Hood { -30. } else { -51. });
         }
     }
 }

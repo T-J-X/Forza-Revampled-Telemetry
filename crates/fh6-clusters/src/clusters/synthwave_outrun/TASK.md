@@ -3,22 +3,23 @@
 ## Now
 
 - 2026-12-22. The inherited slat drive and reflection work was saved together at ecaa047c. The old GPU result in HANDOVER.md still needs a fresh bench on this version.
-- PR 157 (draft), claude/dash-synthwave-outrun-0958a3. R0 request 165 is on the board. R4f has 24 states and six reference boards on page 07. Export matches each source. 240 of 240 readings pass. Source, photos, logs and proof are in D:\FH6\dashes\synthwave_outrun\boards\r4_codex, with privately archived work under archive\R4f. Keep the older branch intact and transfer only this dash to a new branch off main before ready, as agreed with the coordinator. Check that 10b28616 is absent from that branch.
+- PR 157 (draft), claude/dash-synthwave-outrun-0958a3. R4f is preserved on page 07. The reviewer held it at R0 in message 196. Its cockpit housing can proceed with a 20 px face. Source, photos, logs and proof are in D:\FH6\dashes\synthwave_outrun\boards\r4_codex, with privately archived work under archive\R4f. Keep the older branch intact and transfer only this dash to a new branch off main before ready, as agreed with the coordinator. Check that 10b28616 is absent from that branch.
 - Lead Design answered 188 and 189. The bowed 1328 x 493 picture and its reflecting shroud are allowed. Magenta belongs to the sunset. The slat ends carry the stages in white, green and red independently of the brand. Count lit slats for a colour-free reading. The shift must stay brighter than the steady limiter disc. Final visual acceptance is still due.
 
-- 8f8a041c passed GitHub, including the scan spacing, tip clearance and moving lines. The stock recipe has two unique material samples and two calculated masks. The earlier housing path is still present while the R4f lights are being prepared. All glass and screens need the film comparison and explicit approval on the sheet (message 171).
+- 8f8a041c passed GitHub, including the scan spacing, tip clearance and moving lines. The stock recipe has two unique material samples and two calculated masks. Keep the earlier build path intact while testing the new cabinet on the film rig. All glass and screens need the film comparison and explicit approval on the sheet (message 171).
 
 - The 60564120 PNGs pass after loading as sRGB. Measured ratios are 0.95963 on the bright scans and 0.44920 on the dim scans. All three primaries have equal mean and all 96 repeats agree in each field. The comparison with photo 06 is masters/r4f/mask-proof.png. The prior files are preserved under archive/mask-first-8a8d148b.
-- The test model in tube.rs follows the R4f outlines in all three views. It seats closed glass over a second coated shell behind a continuous return. The bench sheet is masters/r4f/tube-profile.png. The live build still uses the previous assets. No plate has passed.
+- R4g closes the disc, steps the rev light up at shift, and places the flash above it. The limiter has a steady white gear and a double white horizon. The hood has the same 20 px face, bow and reflections as the cabinet. All studies use mph and miles. See boards/r4_codex/proof4g.
+- tube.rs uses the shared film rig, the two material scans and three groups of invisible sources for the physical reflections. Eight local tests passed. Keep both the hood and compact as studies until their design rulings. The live build still uses the previous assets. No plate has passed.
 
 ## Next action
 
-After the R4f ruling, run the two 4096 px sources through the local lane with `--only stock`. Check both against the bases. Use the shared film lighting from Tools Blender for the first full 1:1 study.
+Finish the R4g R0 packet and run the 4096 px P22 and ABS sources through the local lane with `--only stock`. Check both against the bases. After the tiles pass, `--only case-look` makes a cabinet proof with nine finish samples. `--only case-light` makes separate dome, cheek and sill passes. Compare first at 1:1 beside the film. Production waits for PR 268 to land and the design ruling.
 
 ## Left, in order
 
-### 1. Board R4f in review
-Lane for corrections is Penpot. See proof4f, ref4f and penpot4f. The submitted sheet includes the simulated white bonnet and the compact study at 526 × 237. A single 38 px cut flashes. The earlier blind read got gear and speed in 8 of 8. The dark limiter needed a clearer difference from shift. Look again in motion in the working build.
+### 1. Board R4g
+Lane for corrections is Penpot. See proof4g, ref4g and penpot4g. The proof includes the simulated white bonnet and the compact study at 526 × 237. A single 38 px cut flashes. The earlier blind read got gear and speed in 8 of 8. The dark limiter needed a clearer difference from shift. Look again in motion in the working build.
 
 Done when Lead Design passes R0.
 - Done: no
@@ -53,7 +54,7 @@ Use the separate compact study and its results at GT-R size. Check for an explic
 
 - The tests for the two scan weights and each slat run in scene::raster. Wire that geometry to the renderer once the drawing is approved.
 - Two masks beside photo 06 passed the PNG check. Confirm the beam profile on the actual text when integrated.
-- The geometry tests cover the cap, both closed layers and the three frames. Add the separate three-channel spill to the same scene with the film kit.
+- The geometry tests cover the cap, both closed layers, the three frames and the three channels of spill. Inspect the rendered returns against 01.
 - Lay out the FG1 sheet: reference 01's tube, reference 16's recess, a film still, and a free place for our crop.
 
 ## Questions answered on 2026-12-22, see Now
