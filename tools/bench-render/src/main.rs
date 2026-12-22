@@ -14,14 +14,15 @@
 
 mod spikes;
 
+use fh6_clusters::placement;
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::fluid::{Fluid, FluidConfig};
 use fh6_kit::optics::{Conductor, Profile};
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Brushed, Cluster, Color, Family, FrameInput, Glass, Grooves, ImagePaint, Kit, LayerOptions, Layout,
-    Logo, OpticalGlass, Palette, Rect, Refraction, RingLight, Shape, SignalSmoother, StandingWaves, Tokens, View,
+    deg, vec2, Brushed, Cluster, Color, Family, FrameInput, Glass, Grooves, ImagePaint, Kit, LayerOptions, Logo,
+    OpticalGlass, Palette, Rect, Refraction, RingLight, Shape, SignalSmoother, StandingWaves, Tokens, View,
 };
 use std::error::Error;
 use std::fmt::Write as _;
@@ -154,7 +155,6 @@ fn main() -> Result<()> {
     }
     let target = Offscreen::new(&ctx.device, W, H);
     let cfg = AppConfig::default();
-    let layout = Layout::from_config(&cfg, &tokens, View::Cockpit, (W, H));
     let logo = Logo {
         custom_name: "TJX".into(),
         ..Logo::default()
@@ -184,7 +184,6 @@ fn main() -> Result<()> {
         view_formats: &[],
     });
     let world_view = world_tex.create_view(&Default::default());
-    let world_rect = layout.transform().apply_rect(&layout.envelope.expand(48.0));
 
     let mut fluid = Fluid::new(&ctx.device, 256, 128, FluidConfig::default());
     let dye = kit
@@ -314,10 +313,11 @@ fn main() -> Result<()> {
         )]),
         ..scrim_cfg.clone()
     };
-    let own_layout = layout;
     let mut rows = Vec::new();
     let mut fluid_note: Option<Stats> = None;
     for sc in &scenarios {
+        let theme = sc.theme.unwrap_or(cfg.cockpit_hud_style);
+        let own_layout = placement::layout(theme, &cfg, &tokens, View::Cockpit, (W, H));
         let scrim_cfg = match sc.extra {
             Extra::SetIn => roomy_cfg.clone(),
             Extra::Unfitted(style) => AppConfig {
@@ -337,7 +337,7 @@ fn main() -> Result<()> {
         let layout = placed.layout;
         // As the overlay draws the dash blocker, where the scene has one.
         let blocker = matches!(sc.extra, Extra::Scrim | Extra::SetIn | Extra::Unfitted(_)).then(|| {
-            let fit = fh6_core::ScrimFit::from_config(scrim_cfg, fh6_core::FitView::Cockpit);
+            let fit = placement::scrim(theme, scrim_cfg, &tokens, View::Cockpit, (W, H));
             placed.scrim(fh6_kit::scrim::pinned(fit, &layout))
         });
         kit.set_pools(
@@ -368,6 +368,7 @@ fn main() -> Result<()> {
                     depth_or_array_layers: 1,
                 },
             );
+            let world_rect = layout.transform().apply_rect(&layout.envelope.expand(48.0));
             Some((world_view.clone(), world_rect))
         } else {
             None
