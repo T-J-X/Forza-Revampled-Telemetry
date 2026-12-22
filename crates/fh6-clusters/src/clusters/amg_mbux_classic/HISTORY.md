@@ -95,9 +95,11 @@ Lead · Design passed plates v4 at 15:38 UTC: ring, landscape and the glass's cl
 
 A Rust review of the module and of that file found one fault: `animating` asked `on_limiter`, but the breath runs on `limiter_held`, so between two packets of a bounce the breath could stand still. It now asks the strobe's own clock.
 
-### 2026-12-22, the first full render beside the board
+### 2026-12-22 · The first full render beside the board
 
 - Asset check passed the two faces at 15:52 UTC, so stage 4 is complete. The first render of every state with the plates came at 15:53 from GitHub's program for `ac0285ee` (run 51099202428, SHA256 3b8a9c47...b7037). Posted at 15:57: `D:\FH6\dashes\amg_mbux_classic\renders\2026-12-22_code_v3_7_plates\first_full_render.png`. The cold look is in `review\direction_check_v3_7\COLD_LOOK_first.md`.
 - Text, places and sizes match the board. Three things were weaker than on it, all for one reason: the board mixes its opacities in sRGB and the kit in linear light, and `thin` is only right over black. On the bright ring the needle's red was nearly gone (203, 186, 190 where the board has 222, 129, 149, five degrees from the needle). Over the lit glass the fine lines had 0.55 to 0.70 of the board's light. The dark edge round the numerals was a wide faint patch.
 - Fix in `draw.rs` and `plates.rs`: `dyed` takes as much of a known ground away as the board does (the ring's two bands and the glass's wall, by angle, measured on the plates), `cover` does the same for a light ink, and each numeral stands on two dark copies set 1.5 px apart. Tried first on the real plates outside the code: the mean error in the red light fell from 19 to 6 of 255 levels at the top of the dial.
+- Seen on the render of `63ffc837` (run 51104056607, all green; SHA256 9ab688ad...ec3d9b): five degrees from the needle the ring is 216, 143, 154, and the fine lines have the board's light within a tenth. Posted at 16:15: `renders\2026-12-22_code_63ffc837\three_corrections.png`.
+- A second, smaller one of the same kind: at rest the red zone was 45, 1, 3 where the board has 51, 5, 14, so a pure dark red instead of crimson. `over` mixes an ink channel by channel as the board does, and `thin` uses it.
 - Compare glow outside the ring on the `_cockpit` pictures only. The picture over clear black shows it at less than half its brightness, because there nothing black lies under it.

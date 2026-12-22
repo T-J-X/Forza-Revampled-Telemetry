@@ -123,9 +123,24 @@ fn tint(color: Color, white: f32) -> Color {
     Color::srgb(up(r), up(g), up(b), 1.0)
 }
 
+/// The board's own mix of `color` at an opacity over the opaque `under`: channel by channel in
+/// sRGB, so that a faint red keeps the board's tint.
+fn over(under: Color, color: Color, opacity: f32) -> Color {
+    let opacity = opacity.clamp(0.0, 1.0);
+    let mix = |under: f32, own: f32| {
+        let under = linear_to_srgb(under);
+        srgb_to_linear(under + (linear_to_srgb(own) - under) * opacity)
+    };
+    let ((ur, ug, ub), (r, g, b)) = (under.straight_rgb(), color.straight_rgb());
+    Color::linear(mix(ur, r), mix(ug, g), mix(ub, b), 1.0)
+}
+
 /// `color` at a board opacity, over black.
 pub(super) fn thin(color: Color, opacity: f32) -> Color {
-    color.fade(cover(opacity, 0.0))
+    Color {
+        a: cover(opacity, 0.0),
+        ..over(Color::BLACK, color, opacity)
+    }
 }
 
 /// How much of a light ink lands on a ground of its own light `ground` (0 to 1) at a board opacity.
@@ -418,10 +433,10 @@ impl AmgMbuxClassic {
                 })
         };
         let zone = band(ZONE_IN, ZONE_OUT, from, to);
-        p.fill(&zone, ink.red.intensity(0.004));
+        let floor = over(ink.black, ink.red, 0.045);
         p.fill(
             &zone,
-            across(&|t| thin(ink.red, (lights.zone * (0.45 + 0.80 * t)).min(1.0))),
+            across(&|t| over(floor, ink.red, lights.zone * (0.45 + 0.80 * t))),
         );
         if lights.hot > 0.0 {
             soft(p, &zone, 3.28, -2.4, ink.hot[0].fade(0.446 * lights.hot));
@@ -436,7 +451,7 @@ impl AmgMbuxClassic {
         let block = if self.block > 0.0 {
             ink.block.fade(self.block)
         } else {
-            thin(ink.red, 0.10)
+            over(ink.black, ink.red, 0.10)
         };
         if self.block > 0.0 {
             let lamp = band(BLOCK_IN, BLOCK_OUT, start, end);
@@ -769,8 +784,14 @@ mod tests {
         // Half of white over black in sRGB is #808080, which is 0.216 of the light.
         let half = thin(Color::WHITE, 0.5);
         assert!((half.luminance() * half.a - 0.214).abs() < 2e-3);
-        assert_eq!(thin(Color::WHITE, 1.0), Color::WHITE);
-        assert_eq!(thin(Color::WHITE, 0.0).a, 0.0);
+        assert!((thin(Color::WHITE, 1.0).g - 1.0).abs() < 1e-5);
+        assert_eq!(thin(Color::WHITE, 0.0), Color::TRANSPARENT);
+        // The red zone at rest, halfway in: board v3.7 has 54, 5, 14.
+        let red = Color::rgb_u32(0xE3_12_2E);
+        let rest = over(over(Color::BLACK, red, 0.045), red, 0.24 * 0.85);
+        for (c, board) in [(rest.r, 54.3), (rest.g, 5.3), (rest.b, 14.2)] {
+            assert!((linear_to_srgb(c) * 255.0 - board).abs() < 4.0);
+        }
     }
 
     /// What an ink gives over a lit ground is the board's own sRGB mix: exactly with [`dyed`], and
