@@ -6,10 +6,13 @@
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
 use crate::revs::{self, CarRevsView, RevsBackend, RevsEdit, RevsMode, RevsView};
+use fh6_clusters::binnacle;
 use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
 use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, FaceLight, LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{
+    AppConfig, CharmId, ClusterTheme, ColorMode, FaceLight, LimiterStyle, LogoZone, PowerUnit, ScrimStyle, SpeedUnit,
+};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -239,7 +242,8 @@ pub enum RowId {
     ClusterHeight,
     /// Cluster scale.
     ClusterScale,
-    /// What hides the factory dash: off, the dome, or the carbon plate (`OemDashStyle`).
+    /// What hides the factory dash: off, the dome, each cluster's own cover, or one for all of them
+    /// (`OemDashStyle`).
     BlockerStyle,
     /// A slider of the cover (scrim), from the cockpit-fit backend: shown while the chosen cover
     /// follows it.
@@ -932,6 +936,23 @@ pub fn limiter_help(flashes: bool, style: LimiterStyle) -> &'static str {
 /// current car's rows say where their values come from and how to change them.
 pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     out.clear();
+    if row == RowId::BlockerStyle && !ctx.edit.profile_override {
+        let says = match ctx.cfg.oem_dash_style {
+            // Only the cockpit has a cover.
+            ScrimStyle::ClusterOwn if ctx.edit.view != View::Cockpit => {
+                out.write_str("In the cockpit each cluster brings its own")
+            }
+            ScrimStyle::ClusterOwn => {
+                write!(
+                    out,
+                    "This cluster's own: {}",
+                    binnacle::own_cover(shown_dash(ctx), ctx.cfg).label()
+                )
+            }
+            _ => out.write_str("One choice for all clusters"),
+        };
+        return says.is_ok();
+    }
     if row == RowId::LimiterStyle && !ctx.edit.profile_override {
         // What the chosen light does on the dash in the live view, which is on its limiter now.
         let flashes = catalog::entry(shown_dash(ctx)).is_none_or(|d| d.limiter_light);
@@ -1758,7 +1779,7 @@ fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Ef
 mod tests {
     use super::*;
     use crate::fit::{ConfigOnlyFit, EveryRowFit};
-    use fh6_core::{ScrimStyle, WeatherMode};
+    use fh6_core::WeatherMode;
 
     fn ctx<'a>(cfg: &'a AppConfig, edit: &'a EditState) -> Ctx<'a> {
         Ctx {
@@ -1902,6 +1923,38 @@ mod tests {
         assert_eq!(section(RowId::SpeedUnit), Some("Units"));
         assert_eq!(section(RowId::PowerUnit), None);
         assert!(!labels("Cluster", &cfg, &edit).contains(&"Speed units"));
+    }
+
+    #[test]
+    fn the_blocker_row_says_which_cover_the_cluster_on_screen_brings() {
+        let mut line = Line::new();
+        let mut says = |theme, cover, view| {
+            let cfg = AppConfig {
+                cockpit_hud_style: theme,
+                oem_dash_style: cover,
+                ..AppConfig::default()
+            };
+            let edit = EditState {
+                view,
+                ..EditState::default()
+            };
+            assert!(help_line(RowId::BlockerStyle, ctx(&cfg, &edit), &mut line));
+            line.as_str().to_string()
+        };
+        let (amg, bosch) = (ClusterTheme::AmgMbuxSupersport, ClusterTheme::BoschDdu);
+        let own = ScrimStyle::ClusterOwn;
+        assert_eq!(says(amg, own, View::Cockpit), "This cluster's own: Black OLED");
+        assert_eq!(
+            says(bosch, own, View::Cockpit),
+            "This cluster's own: Carbon plate frosted"
+        );
+        // The other views have no cover of their own to name.
+        for view in [View::Hood, View::Chase] {
+            assert_eq!(says(amg, own, view), "In the cockpit each cluster brings its own");
+        }
+        for cover in ScrimStyle::ALL.into_iter().filter(|cover| *cover != own) {
+            assert_eq!(says(amg, cover, View::Cockpit), "One choice for all clusters");
+        }
     }
 
     #[test]

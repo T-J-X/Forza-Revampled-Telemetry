@@ -719,6 +719,24 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::NotWritten)),
     },
+    OsdState {
+        name: "58_blocker_own_glass",
+        caption: "Fit tab · Blocker style: Cluster's own, on a screen: one pane of black glass",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::AmgMbuxSupersport;
+            blocker_state(h, c, ScrimStyle::ClusterOwn)
+        },
+    },
+    OsdState {
+        name: "59_blocker_own_carbon",
+        caption: "Fit tab · Blocker style: Cluster's own, on a display with a case: the carbon plate",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::BoschDdu;
+            blocker_state(h, c, ScrimStyle::ClusterOwn)
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
