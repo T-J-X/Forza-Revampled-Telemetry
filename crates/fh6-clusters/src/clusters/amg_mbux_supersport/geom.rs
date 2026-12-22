@@ -326,6 +326,19 @@ impl RevScale {
     }
 }
 
+/// The scale's red end when the shift point stands `long` px from the last tick: how far off that
+/// tick's middle the thin line stops (`hair` with a tick at each end), and whether the shift point
+/// has a tick of its own. Two ticks within 12 px read as an H, so there the line runs into the last
+/// tick alone: the red zone shows on every car (RL15).
+#[must_use]
+pub fn red_end(long: f32, hair: f32) -> (f32, bool) {
+    if long > 12.0 {
+        (hair, true)
+    } else {
+        (0.0, false)
+    }
+}
+
 /// Torque in N·m from power and engine speed, τ = P · 60 / (2π · rpm), with rpm held at least at
 /// `floor_rpm` (the idle, or 500) so a stalled engine never divides by zero.
 #[must_use]
@@ -404,6 +417,31 @@ mod tests {
                 "limiter {max}: the mark stands at {mark}"
             );
         }
+    }
+
+    #[test]
+    fn rl15_the_red_zone_shows_on_every_car() {
+        let g = COCKPIT;
+        // Half of the last tick's width covers this much of the zone.
+        const HALF_TICK: f32 = 2.5;
+        for max in LAWS_LIMITERS {
+            let s = RevScale::new(max);
+            // The game's own shift point, then the earliest one the OSD offers.
+            for (share, least) in [(0.97, 4.0), (0.80, 20.0)] {
+                let long = g.r_end - g.radius(s.fraction(share * max));
+                let (gap, own_tick) = red_end(long, 5.0);
+                let line = long - gap.max(HALF_TICK);
+                assert!(
+                    line >= least,
+                    "limiter {max}, shift {share}: {line} px of red line are left of {long}"
+                );
+                // Never two ticks close enough to read as an H.
+                assert_eq!(own_tick, long > 12.0, "limiter {max}, shift {share}: {long} px");
+            }
+        }
+        // Both forms exist among the law's cars.
+        let form = |max: f32| red_end(g.r_end - g.radius(RevScale::new(max).fraction(0.97 * max)), 5.0).1;
+        assert!(form(8700.0) && !form(7000.0));
     }
 
     #[test]

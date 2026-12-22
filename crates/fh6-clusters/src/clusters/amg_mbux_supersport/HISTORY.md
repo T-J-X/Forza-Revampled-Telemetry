@@ -52,7 +52,7 @@ Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\supersport\`, Penpot 
 Branch `claude/limiter-look`. Six reviewers and a checker looked once at the car-aware revs and the limiter look; the 44 rows and what became of each are in `HANDOVER.md`, "Change panel: car-aware revs".
 - The tunnel is one picture (`tunnel.png`) instead of three plates and a dark overlay: a quarter less time on the card in every state. 98% of its pixels stay within 1 of 255 of the old frames; the rest, hairlines on the polished ribs, within 8.
 - The cell has the band's dots, lit and dark. The ring round the gear is 11 px wide. The rim's light sits in the middle of the frame's line, dies out over 130 px and lights the metal edge. The red band has no seams.
-- The red end of the scale has the GT 63's form.
+- The red end of the scale has the GT 63's form, and the red zone shows on every car: where the shift point stands close to the last tick only its own tick is left out.
 - The walls rest where the engine's bounce peaks while the driver is on the throttle: a bouncing engine no longer flashes a wide field.
 - The gear strip shows no gear the car does not have.
 - Tests at the law's eight limiters, and four that step the dash through the shift point, the limiter, a bounce and a lift.

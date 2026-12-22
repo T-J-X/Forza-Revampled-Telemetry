@@ -39,8 +39,8 @@ use fh6_kit::{
     VAlign, Vec2, View,
 };
 use geom::{
-    clean_top, torque_from_power, Geom, RevScale, CELL_GAP_DEG, COCKPIT, FIGURE_LIFT, MIN_SANE_MAX, VALUE_LOW_DEG,
-    VALUE_LOW_DEG_3,
+    clean_top, red_end, torque_from_power, Geom, RevScale, CELL_GAP_DEG, COCKPIT, FIGURE_LIFT, MIN_SANE_MAX,
+    VALUE_LOW_DEG, VALUE_LOW_DEG_3,
 };
 
 /// The config key of the centre content.
@@ -1242,7 +1242,8 @@ impl AmgMbuxSupersport {
                     gate.intensity(GATE_REST)
                 };
                 // The real display's red end: a thin line with a tick at both of its ends, the taller
-                // one at the scale's end and a hair off the line, so a short line makes no H.
+                // one at the scale's end and a hair off the line. A shift point close to the scale's
+                // end keeps the line and leaves out its own tick.
                 let a = g.at(r_red, g.scale_deg, sgn);
                 if !self.limiter {
                     let tick = |q: Vec2, (up, down, width): (f32, f32, f32)| {
@@ -1250,10 +1251,12 @@ impl AmgMbuxSupersport {
                     };
                     let (long, along) = ((b - a).length(), (a - b).normalize_or_zero());
                     let (thin, hair) = RED_LINE;
-                    let near = b + along * (0.5 * RED_TICKS[0].2 + hair);
+                    let (gap, own_tick) = red_end(long, 0.5 * RED_TICKS[0].2 + hair);
+                    let near = b + along * gap;
                     let strokes = [tick(b, RED_TICKS[0]), Shape::line(a, near, thin), tick(a, RED_TICKS[1])];
-                    // A shift point at the very end of the scale leaves its last tick alone.
-                    for stroke in strokes.iter().take(if long > 12.0 { 3 } else { 1 }) {
+                    // A line shorter than half the last tick's width would lie under it.
+                    let line = long > 0.5 * RED_TICKS[0].2;
+                    for stroke in strokes.iter().take(1 + usize::from(line) + usize::from(own_tick)) {
                         if self.in_gate {
                             // In the gate it burns, steady (deliberate change 8), close round its lines.
                             let burn = Glow {
