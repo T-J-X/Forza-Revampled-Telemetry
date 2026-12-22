@@ -17,7 +17,7 @@
 
 ## Next action
 
-Look test 7 is judged (`D:\FH6\dashes\t50_floodlit\look\DECISIONS4.md`): the light, the frame's metal and its curved sections are solved from photo 08 and stand in the recipe. The housing's second full render (15:38) passes the gate on all three keys and matches photo 08. One job renders the rest and the housing's last change: the leather shoulder that shines beside the pod, and the gear cap under a lamp of its own (`plate_v4_c.log`). Then: `tile-vet` on the suede, `asset-forge gate` and the PLATE lines of `PRE-CHECK.md`, compose cruise, shift and limiter with `compose_plate.py`, sheets with `stage4.py`, FG1 to FG12, Asset check, and Lead · Design's stage 4 with the hood area and the redline.
+The whole plate was rendered at 16:01 UTC and looked at part by part (`D:\FH6\dashes\t50_floodlit\look\DECISIONS4.md`, last section). One job in line renders the housing again (a rolled leather shoulder, the car's stronger blue suede, the right suede moved off the left one's pattern) and the raised blocks; the light pictures take their new colour from the cache (`plate_v4_d.log`). Then: `asset-forge gate`, `fg.py` and `check.py plate` on the new files, `settle.py` for the strength of each light, cruise, shift and limiter with `compose_plate.py`, sheets with `stage4.py`, `measure10.py` for PRE-CHECK 10, FG1 to FG12, a row in Asset check's inbox, and Lead · Design's stage 4 with the hood area and the redline.
 
 ## Left, in order
 
@@ -25,7 +25,7 @@ Look test 7 is judged (`D:\FH6\dashes\t50_floodlit\look\DECISIONS4.md`): the lig
 Lane: the 3070, a review
 One texture serves two places on board v5: black on the hood's underside, the car's blue on the lower dash.
 Done when: it has passed Asset check with no blotch and no repeat at 1:1, and its recipe and seed are in the dash's `ASSETS.md`.
-- Done: no
+- Done: 2026-12-22, Asset check PASS at 16:01 UTC (seed 50141, `7cd83aee`); not for a face higher than 380 px, where its large patches would show twice
 
 ### 2. Five answers before the plate is rendered
 Lane: a review, Penpot
