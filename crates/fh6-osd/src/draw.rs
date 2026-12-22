@@ -16,9 +16,9 @@ use fh6_core::{AppConfig, ClusterTheme, ScrimFit};
 use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
-    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Pools, Rect, Shape, Stroke, TextStyle, VAlign,
-    Vec2, View,
+    vec2, Affine, Align, Awaited, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
+    Kit, LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Pools, Rect, Shape, Stroke, TextStyle,
+    VAlign, Vec2, View,
 };
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -1920,29 +1920,43 @@ fn thumb_card(
     let radius = look.radius;
     p.fill(&Shape::round_rect(rect, radius), Color::BLACK.with_alpha(look.face));
     if let Some(t) = cell {
-        let size = rect.size();
-        let centre = rect.center();
         p.save();
         p.clip(rect, radius);
-        let world = p.current_transform();
-        // The dash's own envelope fills the card (a hood dash's is wider than the cockpit's), its
-        // centre on the card's centre.
-        let (view, env) = thumb_envelope(t.theme);
-        let local = THUMB_FILL * (size.x / env.width()).min(size.y / env.height());
-        let s = world.scale_factor() * local;
-        let c = world.apply(centre - env.center() * local);
-        // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
-        p.set_backdrops(false);
-        p.set_min_text_px(look.min_text_px * world.scale_factor());
-        p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
-        let mut layout = Layout::centered(c, s, inp.frame.size);
-        layout.view = view;
-        layout.envelope = env;
-        t.cluster.draw(p, &layout);
+        thumb_dash(p, t, rect, look.min_text_px, inp.frame);
         p.restore();
     }
     let rim = if look.bright_rim { ink.muted() } else { ink.hair() };
     p.stroke(&Shape::round_rect(rect, radius), rim, Stroke::rim_px(look.rim_px));
+}
+
+/// Draws the dash of `t` so that its own envelope fills the card `rect` (a hood dash's is wider
+/// than the cockpit's), its centre on the card's centre, without text smaller than `min_text_px`.
+/// It sets the painter's transform: call it between `save` and `restore`.
+fn thumb_dash(p: &mut Painter<'_>, t: &Thumb<'_>, rect: Rect, min_text_px: f32, frame: Frame) {
+    let size = rect.size();
+    let world = p.current_transform();
+    let (view, env) = thumb_envelope(t.theme);
+    let local = THUMB_FILL * (size.x / env.width()).min(size.y / env.height());
+    let s = world.scale_factor() * local;
+    let c = world.apply(rect.center() - env.center() * local);
+    // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
+    p.set_backdrops(false);
+    p.set_min_text_px(min_text_px * world.scale_factor());
+    p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
+    let mut layout = Layout::centered(c, s, frame.size);
+    layout.view = view;
+    layout.envelope = env;
+    t.cluster.draw(p, &layout);
+}
+
+/// Whether the next frame has every picture and letter of `t` on the middle card, the largest of
+/// the three ([`Kit::rehearse`]).
+pub(crate) fn rehearse_thumb(kit: &mut Kit, awaited: &mut Awaited, t: &Thumb<'_>, frame: Frame) -> bool {
+    let card = Rect::from_center_size(vec2(0.0, 0.0), vec2(CENTRE_W, CENTRE_H));
+    let world = Layout::centered(vec2(0.0, 0.0), 1.0, frame.size);
+    kit.rehearse(awaited, &world, |p| {
+        thumb_dash(p, t, card, CENTRE_LOOK.min_text_px, frame);
+    })
 }
 
 /// The view and envelope a thumbnail of `theme` draws in: the hood's for a dash whose catalog row
@@ -3020,14 +3034,16 @@ mod tests {
             edits.push(e);
         }
         // The Limiter light's value and help line follow its style, and the help line the dash.
-        let mut configs = vec![AppConfig {
-            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
-            ..AppConfig::default()
-        }];
-        configs.extend(fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
-            limiter_style,
-            ..AppConfig::default()
-        }));
+        for style in fh6_core::LimiterStyle::ALL {
+            let line = model::limiter_help(false, style);
+            assert!(fonts.measure(line, &help).width <= VX - TX, "\"{line}\" is too wide");
+        }
+        let mut configs = fh6_core::LimiterStyle::ALL
+            .map(|limiter_style| AppConfig {
+                limiter_style,
+                ..AppConfig::default()
+            })
+            .to_vec();
         // Face light: a help line for each choice, on a dash that has the row.
         configs.extend(fh6_core::FaceLight::ALL.map(|face_light| AppConfig {
             cockpit_hud_style: ClusterTheme::T50Floodlit,
