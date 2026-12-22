@@ -4,18 +4,18 @@
 //! OSD's product page (`osd/index.html`, no script). The OSD is driven through the same `OsdHost`
 //! the overlay uses, with the live dyno feeding the live cluster and the carousel.
 use crate::cluster::{inline_html, PAGE_CSS};
+use crate::save::{self, Saver};
 use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::binnacle;
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
+use fh6_clusters::placement;
 use fh6_clusters::registry;
 use fh6_clusters::review::trip_so_far;
-use fh6_core::{
-    AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit, ScrimStyle,
-};
+use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Logo, Palette, SignalSmoother, Tokens, View};
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
 use fh6_osd::{
@@ -24,6 +24,7 @@ use fh6_osd::{
 };
 use std::fmt::Write as _;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Frames rendered back to back before a state's timed frames, so the GPU is at full clocks.
@@ -958,11 +959,12 @@ pub fn render_all(
 ) -> Result<Vec<OsdRender>> {
     let target = Offscreen::new(&ctx.device, W, H);
     let frame = Frame::new((W, H));
-    let backdrop = backdrop.map(fit_backdrop);
+    let backdrop = backdrop.map(|bg| Arc::new(fit_backdrop(bg)));
     // With a backdrop the glass bends it, as it bends the captured game in the overlay; the
     // over-black renders then show the backdrop inside the glass too.
     let _world = backdrop.as_ref().map(|bg| attach_world(ctx, kit, bg));
     let mut renders = Vec::new();
+    let saver = Saver::new()?;
     // The first timed state also brings the GPU up from idle (about a second of frames), so every
     // state is timed at the clocks it runs at while the menu is open.
     let mut warm_up = FIRST_WARM_UP;
@@ -993,8 +995,9 @@ pub fn render_all(
         }
         live.dyno.set_engine(host.dyno_engine(), show);
         let palette = live.palette;
-        let own = Layout::from_config(&cfg, tokens, view, (W, H));
-        let placed = binnacle::place(model::theme_for_view(&cfg, view), &cfg, own);
+        let theme = model::theme_for_view(&cfg, view);
+        let own = placement::layout(theme, &cfg, tokens, view, (W, H));
+        let placed = binnacle::place(theme, &cfg, own);
         let base = placed.layout;
         for i in 0..45 {
             live.tick(tokens, &cfg, |input| {
@@ -1009,7 +1012,7 @@ pub fn render_all(
         let name = live.name;
         // As in the overlay: the real cover under the live cluster while a blocker row has focus
         // (Hood and chase resolve to opacity 0, so the soft pool stays).
-        let fit = scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base);
+        let fit = scrim::pinned(placement::scrim(theme, &cfg, tokens, view, (W, H)), &base);
         let blocker = Some(placed.scrim(fit))
             .filter(|fit| host.blocker_focused(&cfg) && fit.visible())
             .map(|fit| (fit, Wash::from_config(&cfg, palette.primary)));
@@ -1089,28 +1092,43 @@ pub fn render_all(
         let gpu_min_ms = gpu.first().copied();
         let full = out.join("osd").join(format!("{}.png", state.name));
         let thumb = out.join("_thumbs/osd").join(format!("{}.png", state.name));
-        let shown = img.over([0, 0, 0]);
-        shown.save_png(&full)?;
-        shown.downsample(THUMB_FACTOR).save_png(&thumb)?;
-        let over_game = backdrop.as_ref().map(|bg| over_image(&img, bg));
-        let over = match &over_game {
-            Some(o) => {
-                let full = out.join("osd").join(format!("{}_over_game.png", state.name));
-                let thumb = out.join("_thumbs/osd").join(format!("{}_over_game.png", state.name));
-                o.save_png(&full)?;
-                o.downsample(THUMB_FACTOR).save_png(&thumb)?;
-                Some((rel(out, &full), rel(out, &thumb)))
+        let over_game = backdrop.as_ref().map(|bg| {
+            let file = format!("{}_over_game.png", state.name);
+            let (full, thumb) = (out.join("osd").join(&file), out.join("_thumbs/osd").join(&file));
+            (Arc::clone(bg), full, thumb)
+        });
+        let drive_path = state
+            .drive
+            .then(|| out.join("osd").join(format!("{}_drive.png", state.name)));
+        let render = OsdRender {
+            name: state.name,
+            caption: state.caption,
+            full: rel(out, &full),
+            thumb: rel(out, &thumb),
+            over: over_game
+                .as_ref()
+                .map(|(_, full, thumb)| (rel(out, full), rel(out, thumb))),
+            drive: drive_path.as_deref().map(|path| rel(out, path)),
+            gpu_ms,
+            gpu_min_ms,
+            draws,
+        };
+        saver.save(move || {
+            let shown = img.over([0, 0, 0]);
+            save::png(&shown, &full)?;
+            save::png(&shown.downsample(THUMB_FACTOR), &thumb)?;
+            let mut seen = shown;
+            if let Some((bg, full, thumb)) = over_game {
+                seen = over_image(&img, &bg);
+                save::png(&seen, &full)?;
+                save::png(&seen.downsample(THUMB_FACTOR), &thumb)?;
             }
-            None => None,
-        };
-        let drive = if state.drive {
-            let [x, y, w, h] = DRIVE_CROP;
-            let path = out.join("osd").join(format!("{}_drive.png", state.name));
-            over_game.as_ref().unwrap_or(&shown).crop(x, y, w, h).save_png(&path)?;
-            Some(rel(out, &path))
-        } else {
-            None
-        };
+            if let Some(path) = drive_path {
+                let [x, y, w, h] = DRIVE_CROP;
+                save::png(&seen.crop(x, y, w, h), &path)?;
+            }
+            Ok(())
+        })?;
         println!(
             "OSD {:<24} {:>6.3} ms GPU median  {:>6.3} min  {:>3} draws  {:>2} passes  {:>2} segments",
             state.name,
@@ -1120,18 +1138,9 @@ pub fn render_all(
             passes,
             segments
         );
-        renders.push(OsdRender {
-            name: state.name,
-            caption: state.caption,
-            full: rel(out, &full),
-            thumb: rel(out, &thumb),
-            over,
-            drive,
-            gpu_ms,
-            gpu_min_ms,
-            draws,
-        });
+        renders.push(render);
     }
+    saver.finish()?;
     clear_backing(kit);
     Ok(renders)
 }
@@ -1188,11 +1197,12 @@ fn render_motion(
     // The overlay builds the first card's dashes while it is hidden.
     while host.warm(kit, &ctx.device, &ctx.queue, assets, &cfg, view) {}
     run.open(&mut host, &cfg);
-    let base = Layout::from_config(&cfg, tokens, view, (W, H));
+    let base = placement::layout(model::theme_for_view(&cfg, view), &cfg, tokens, view, (W, H));
     let dir = out.join("osd").join(run.dir);
     let thumbs = out.join("_thumbs/osd").join(run.dir);
     std::fs::create_dir_all(&dir)?;
     std::fs::create_dir_all(&thumbs)?;
+    let saver = Saver::new()?;
     let mut reel = Vec::new();
     for f in 0..run.frames {
         let input = run.input(f, &cfg);
@@ -1222,15 +1232,18 @@ fn render_motion(
         );
         target.copy_out(&mut encoder);
         ctx.queue.submit(Some(encoder.finish()));
-        let shown = target.read(&ctx.device)?.over([0, 0, 0]);
+        let img = target.read(&ctx.device)?;
         let file = format!("frame_{f:03}.png");
-        shown.downsample(SEQUENCE_FACTOR).save_png(&dir.join(&file))?;
-        if f % REEL_STEP == 0 {
-            let thumb = thumbs.join(&file);
-            shown.downsample(THUMB_FACTOR).save_png(&thumb)?;
-            reel.push(rel(out, &thumb));
-        }
+        let path = dir.join(&file);
+        let thumb = (f % REEL_STEP == 0).then(|| thumbs.join(&file));
+        reel.extend(thumb.as_deref().map(|thumb| rel(out, thumb)));
+        saver.save(move || {
+            let shown = img.over([0, 0, 0]);
+            save::png(&shown.downsample(SEQUENCE_FACTOR), &path)?;
+            thumb.map_or(Ok(()), |thumb| save::png(&shown.downsample(THUMB_FACTOR), &thumb))
+        })?;
     }
+    saver.finish()?;
     clear_backing(kit);
     if ctx.has_failed() {
         return Err(format!("wgpu reported an error rendering the OSD's {}", run.dir).into());

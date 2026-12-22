@@ -107,12 +107,16 @@ impl RgbaImage {
     #[must_use]
     pub fn over(&self, bg: [u8; 3]) -> RgbaImage {
         let mut pixels = self.pixels.clone();
+        // Black adds nothing to a premultiplied colour, and nearly every picture is put over it.
+        let adds_light = bg != [0, 0, 0];
         for p in pixels.chunks_exact_mut(4) {
-            let a = f32::from(p[3]) / 255.0;
-            for c in 0..3 {
-                p[c] = (f32::from(p[c]) + f32::from(bg[c]) * (1.0 - a))
-                    .round()
-                    .clamp(0.0, 255.0) as u8;
+            if adds_light {
+                let a = f32::from(p[3]) / 255.0;
+                for c in 0..3 {
+                    p[c] = (f32::from(p[c]) + f32::from(bg[c]) * (1.0 - a))
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                }
             }
             p[3] = 255;
         }
@@ -123,7 +127,8 @@ impl RgbaImage {
         }
     }
 
-    /// Writes a PNG (RGBA8).
+    /// Writes a PNG (RGBA8). A new encoder starts at `png`'s fast compression with the Sub filter,
+    /// the quickest pair it has, and the goldens in git are written with it: leave it.
     ///
     /// # Errors
     /// [`TestingError`] on I/O or encoding failure.
@@ -138,7 +143,8 @@ impl RgbaImage {
         let mut w = enc.write_header().map_err(|e| TestingError::Png(e.to_string()))?;
         w.write_image_data(&self.pixels)
             .map_err(|e| TestingError::Png(e.to_string()))?;
-        Ok(())
+        // Flushes too: dropping the writer would hide an error in the last bytes.
+        w.finish().map_err(|e| TestingError::Png(e.to_string()))
     }
 
     /// Reads an RGBA8 PNG written by [`RgbaImage::save_png`].
@@ -392,7 +398,8 @@ mod tests {
         let a = img(4, 4, [255, 255, 255, 255]);
         let d = a.downsample(2);
         assert_eq!((d.width, d.height), (2, 2));
-        let half = img(1, 1, [64, 64, 64, 128]).over([0, 0, 0]);
-        assert_eq!(half.pixels, vec![64, 64, 64, 255]);
+        let half = img(1, 1, [64, 64, 64, 128]);
+        assert_eq!(half.over([0, 0, 0]).pixels, vec![64, 64, 64, 255]);
+        assert_eq!(half.over([200, 100, 0]).pixels, vec![164, 114, 64, 255]);
     }
 }
