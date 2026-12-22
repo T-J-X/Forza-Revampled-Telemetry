@@ -126,8 +126,8 @@ fn material(f: Finish) -> Mat {
         // No shading at all: a black with a coat mirrors the studio and reads grey.
         Finish::Black => mat::emissive([0.0, 0.0, 0.0], 0.0),
         Finish::Glass => mat::piano_black(),
-        Finish::Print => mat::spun([0.085, 0.086, 0.092]).rough(0.42),
-        Finish::Ticks => mat::spun([0.12, 0.122, 0.13]).rough(0.38),
+        Finish::Print => mat::spun([0.045, 0.046, 0.05]).rough(0.42),
+        Finish::Ticks => mat::spun([0.062, 0.063, 0.068]).rough(0.38),
         Finish::Bevel => mat::spun([0.10, 0.10, 0.11]).rough(0.34),
         Finish::Collar => mat::spun([0.62, 0.64, 0.68]).rough(0.32),
         Finish::Silver => mat::spun([0.88, 0.89, 0.91]).rough(0.24),
@@ -138,6 +138,7 @@ fn material(f: Finish) -> Mat {
         Finish::Carbon => mat::carbon(6.0),
         Finish::Ink => mat::matte([0.010, 0.010, 0.012]).set("spec", 0.2),
         Finish::Blade => mat::polished([0.90, 0.91, 0.95]).rough(0.30),
+        Finish::Lume => mat::ink([0.82, 0.83, 0.86]),
     }
     .named(&format!("pagani_{f:?}"))
 }

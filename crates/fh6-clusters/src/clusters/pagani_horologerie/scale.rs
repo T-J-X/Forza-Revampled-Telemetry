@@ -1,22 +1,32 @@
-//! The two dials' scales, as printed on the car (board v4.0; photographs in `RESEARCH.md`): both
-//! start at 7 o'clock (−150° from 12), the rev counter sweeps 280° (40° per 1,000 rpm on the
-//! Utopia's 0–7), the speedometer 285° (0.75° per km/h: 0, 20, then every 30 to 380).
+//! The two dials' scales, as printed on the car (board v4.1; the ticks of four photographs fitted in
+//! `RESEARCH.md`): both sweep 270°, from half past seven to half past four (−135° to 135° from 12).
+//! The Utopia's rev counter prints 0 to 7 with a tick every 250 rpm; its speedometer 0, 20, then every
+//! 30 km/h, and 370 at the end, with a tick every 10.
 //!
 //! The rev scale is set per car (rev-limiter spec RL15, RL16): its end is the next whole step
 //! above the limiter, numerals every step, ticks every quarter step. The red zone runs from the
 //! live shift rpm to the live limiter, never from a fixed numeral. The speed scale is fixed per
-//! unit, as on the real car. No photograph shows a face in mph, so 0 to 240 every 30 on the same
-//! sweep is this dash's own.
+//! unit, as on the real car. No photograph shows a face in mph, so that one is this dash's own by the
+//! car's rule: 0, 20, then every 30 to 230. 230 mph is 370 km/h, so the hand stands at the same angle
+//! for the same speed on both.
 
+use core::f32::consts::{PI, TAU};
 use fh6_kit::cluster::SpeedUnit;
 use fh6_kit::math::finite_or;
 
-/// Angle of the scale's zero (radians, clockwise from 3 o'clock: −150° from 12 o'clock).
-pub const ZERO: f32 = 120.0 * core::f32::consts::PI / 180.0;
-/// The rev counter's sweep from zero to its end (degrees).
-pub const REV_SWEEP: f32 = 280.0;
-/// The speedometer's sweep (degrees).
-pub const SPEED_SWEEP: f32 = 285.0;
+/// Angle of the scale's zero (radians, clockwise from 3 o'clock: −135° from 12 o'clock).
+pub const ZERO: f32 = 0.75 * PI;
+/// A scale's sweep from zero to its end (radians).
+pub const SWEEP: f32 = 1.5 * PI;
+/// A numeral this near one of the pins at 9 and 3 o'clock stands [`PIN_CLEAR`] off it instead (radians):
+/// the car's 50, 80, 290 and 320 belong 8.5° and 13.4° off the pins, and all four stand 11.4° to 12.1°.
+const PIN_NEAR: f32 = 14.0 * PI / 180.0;
+/// How far such a numeral stands from the pin (radians).
+const PIN_CLEAR: f32 = 11.8 * PI / 180.0;
+/// How far the first and the last numeral stand outside their ticks (radians): the car's 7 stands 5°
+/// inside, clear of the porthole's plate, and its 370, with the 350 close by, 3° outside.
+const REV_ENDS: f32 = -5.0 * PI / 180.0;
+const KMH_ENDS: f32 = 3.0 * PI / 180.0;
 /// How far past the scale's end a needle may swing, as a share of the sweep.
 pub const OVERSWING: f32 = 1.02;
 /// The scale the face keeps until a car with a usable limiter is seen.
@@ -58,14 +68,14 @@ pub fn rev_full(limiter_rpm: f32) -> f32 {
 pub struct Scale {
     /// The value at the scale's end.
     pub full: f32,
-    /// The sweep from zero to the end (degrees).
-    pub sweep: f32,
     /// The first numeral after 0.
     pub first: f32,
     /// The value between the numerals after it.
     pub step: f32,
     /// The value between ticks.
     pub tick: f32,
+    /// How far the first and the last numeral stand outside their ticks (radians).
+    ends: f32,
 }
 
 impl Scale {
@@ -77,10 +87,10 @@ impl Scale {
         let step = rev_step(l);
         Self {
             full: rev_full(l),
-            sweep: REV_SWEEP,
             first: step,
             step,
             tick: step / TICKS_PER_STEP,
+            ends: REV_ENDS,
         }
     }
 
@@ -88,16 +98,16 @@ impl Scale {
     /// does; the figure on the screen goes on counting.
     #[must_use]
     pub fn speed(unit: SpeedUnit) -> Self {
-        let (full, first) = match unit {
-            SpeedUnit::Kmh => (380.0, 20.0),
-            SpeedUnit::Mph => (240.0, 30.0),
+        let (full, tick, ends) = match unit {
+            SpeedUnit::Kmh => (370.0, 10.0, KMH_ENDS),
+            SpeedUnit::Mph => (230.0, 5.0, 0.0),
         };
         Self {
             full,
-            sweep: SPEED_SWEEP,
-            first,
+            first: 20.0,
             step: 30.0,
-            tick: 10.0,
+            tick,
+            ends,
         }
     }
 
@@ -105,13 +115,13 @@ impl Scale {
     /// needle's overswing.
     #[must_use]
     pub fn angle(&self, value: f32) -> f32 {
-        ZERO + self.sweep.to_radians() * (finite_or(value, 0.0) / self.full.max(1.0)).clamp(0.0, OVERSWING)
+        ZERO + SWEEP * (finite_or(value, 0.0) / self.full.max(1.0)).clamp(0.0, OVERSWING)
     }
 
-    /// How many numerals the face carries (0 to the end).
+    /// How many numerals the face carries (0 to the end, which is always numbered).
     #[must_use]
     pub fn numerals(&self) -> usize {
-        ((self.full - self.first) / self.step.max(1.0)).round().max(0.0) as usize + 2
+        ((self.full - self.first) / self.step.max(1.0) - 1e-3).ceil().max(0.0) as usize + 2
     }
 
     /// The `i`-th numeral's value.
@@ -120,8 +130,31 @@ impl Scale {
         if i == 0 {
             0.0
         } else {
-            self.first + (i - 1) as f32 * self.step
+            (self.first + (i - 1) as f32 * self.step).min(self.full)
         }
+    }
+
+    /// Where the `i`-th numeral stands (radians, clockwise from 3 o'clock): at its value, or beside the
+    /// pin at 9 or 3 o'clock when it comes near one (one right on a pin goes up), and the ends where
+    /// the car has them.
+    #[must_use]
+    pub fn numeral_angle(&self, i: usize) -> f32 {
+        let v = self.numeral(i);
+        let a = self.angle(v);
+        if i == 0 {
+            return a - self.ends;
+        }
+        if v >= self.full {
+            return a + self.ends;
+        }
+        for (pin, up) in [(PI, 1.0), (TAU, -1.0)] {
+            let off = a - pin;
+            if off.abs() < PIN_NEAR {
+                let side = if off.abs() < 1e-3 { up } else { off.signum() };
+                return pin + side * PIN_CLEAR;
+            }
+        }
+        a
     }
 
     /// How many ticks the face carries, both ends included.
@@ -135,7 +168,8 @@ impl Scale {
     pub fn tick(&self, i: usize) -> (f32, bool) {
         let v = i as f32 * self.tick;
         let past = (v - self.first) / self.step.max(1.0);
-        let numbered = i == 0 || (past > -1e-3 && (past - past.round()).abs() < 1e-3);
+        let whole = past > -1e-3 && (past - past.round()).abs() < 1e-3;
+        let numbered = i == 0 || whole || v >= self.full - 1e-3;
         (v, numbered)
     }
 }
@@ -170,16 +204,15 @@ mod tests {
         (a - b).abs() < 1e-2
     }
 
-    /// The photographs' own angles (`RESEARCH.md`, A3, C3 and E1): 0 at −150°, 4 near 12 o'clock,
-    /// 7 at 130°.
+    /// The photographs' own angles (`RESEARCH.md`): 0 at −135°, 3.5 at 12 o'clock, 7 at 135°.
     #[test]
     fn the_utopia_reads_0_to_7_with_its_limiter_at_6700() {
         let s = Scale::rev(6_700.0);
         assert_eq!((s.full, s.step, s.numerals()), (7_000.0, 1_000.0, 8));
-        assert!(close(from_twelve(s.angle(0.0)), -150.0));
-        assert!(close(from_twelve(s.angle(4_000.0)), 10.0));
-        assert!(close(from_twelve(s.angle(7_000.0)), 130.0));
-        assert!(close(from_twelve(s.angle(6_700.0)), -150.0 + 40.0 * 6.7));
+        assert!(close(from_twelve(s.angle(0.0)), -135.0));
+        assert!(close(from_twelve(s.angle(3_500.0)), 0.0));
+        assert!(close(from_twelve(s.angle(7_000.0)), 135.0));
+        assert!(close(from_twelve(s.angle(6_700.0)), -135.0 + 270.0 / 7.0 * 6.7));
         // Quarter-thousand ticks: 29 from 0 to 7, every fourth numbered.
         assert_eq!(s.ticks(), 29);
         assert_eq!(s.tick(4), (1_000.0, true));
@@ -207,7 +240,7 @@ mod tests {
 
     /// RL15 and RL16 at the spec's limiters: the red zone is the live shift to the live limiter,
     /// both on the face; the numerals stay at most 11, at least 24° apart, and never under the
-    /// porthole (the 80° gap round 6 o'clock).
+    /// porthole (the 90° gap round 6 o'clock).
     #[test]
     fn red_zone_and_numerals_hold_at_every_spec_limiter() {
         for limiter in [
@@ -226,11 +259,8 @@ mod tests {
                 "{limiter}: the end is numbered"
             );
             for i in 0..s.numerals() {
-                let a = from_twelve(s.angle(s.numeral(i)));
-                assert!(
-                    (-150.0 - 1e-3..=130.0 + 1e-3).contains(&a),
-                    "{limiter}: numeral {i} at {a}°"
-                );
+                let a = from_twelve(s.numeral_angle(i));
+                assert!(a.abs() < 130.0 + 1e-2, "{limiter}: numeral {i} at {a}°");
             }
         }
     }
@@ -249,23 +279,52 @@ mod tests {
         assert!(red_zone(f32::NAN, 6_700.0).is_none());
     }
 
-    /// The car's own km/h face (A3, E1): 0, 20, 50, 80 … 380, 0.75° per km/h, a tick every 10.
+    /// The car's own km/h face, 0, 20, 50, 80 … 350 and 370 with a tick every 10, and the mph face made
+    /// by its rule: every numeral has its tick, and one speed stands at one angle on both.
     #[test]
     fn the_speed_faces_are_the_cars_and_hold_past_their_end() {
-        let k = Scale::speed(SpeedUnit::Kmh);
-        assert_eq!((k.full, k.numerals(), k.ticks()), (380.0, 14, 39));
-        let printed: Vec<f32> = (0..k.numerals()).map(|i| k.numeral(i)).collect();
-        assert_eq!(&printed[..5], &[0.0, 20.0, 50.0, 80.0, 110.0]);
-        assert_eq!(printed[13], 380.0);
-        assert!(close(from_twelve(k.angle(128.0)), -150.0 + 0.75 * 128.0));
-        let numbered: Vec<f32> = (0..k.ticks()).map(|i| k.tick(i)).filter(|t| t.1).map(|t| t.0).collect();
-        assert_eq!(numbered, printed, "every numeral has its tick");
-        let m = Scale::speed(SpeedUnit::Mph);
-        assert_eq!((m.full, m.numerals(), m.ticks()), (240.0, 9, 25));
-        assert_eq!((m.numeral(1), m.numeral(8)), (30.0, 240.0));
-        assert!(close(from_twelve(m.angle(240.0)), 135.0));
+        let (k, m) = (Scale::speed(SpeedUnit::Kmh), Scale::speed(SpeedUnit::Mph));
+        let printed = |s: &Scale| (0..s.numerals()).map(|i| s.numeral(i)).collect::<Vec<f32>>();
+        assert_eq!((k.full, k.ticks()), (370.0, 38));
+        assert_eq!(
+            printed(&k),
+            [0.0, 20.0, 50.0, 80.0, 110.0, 140.0, 170.0, 200.0, 230.0, 260.0, 290.0, 320.0, 350.0, 370.0]
+        );
+        assert_eq!((m.full, m.ticks()), (230.0, 47));
+        assert_eq!(printed(&m), [0.0, 20.0, 50.0, 80.0, 110.0, 140.0, 170.0, 200.0, 230.0]);
+        for s in [&k, &m] {
+            let numbered: Vec<f32> = (0..s.ticks()).map(|i| s.tick(i)).filter(|t| t.1).map(|t| t.0).collect();
+            assert_eq!(numbered, printed(s), "every numeral has its tick");
+            assert!(close(from_twelve(s.angle(s.full)), 135.0));
+        }
+        for mph in [30.0, 120.0, 230.0] {
+            let apart = (k.angle(mph * 1.609_344) - m.angle(mph)).to_degrees();
+            assert!(apart.abs() < 0.15, "{mph} mph: {apart}°");
+        }
         // A 420 km/h car holds the needle just past the end.
-        assert!(close(k.angle(420.0), ZERO + 285.0_f32.to_radians() * OVERSWING));
+        assert!(close(k.angle(420.0), ZERO + SWEEP * OVERSWING));
+    }
+
+    /// The car's 50 and 80, 290 and 320 stand beside the pins at 9 and 3 o'clock, and its 370 past its
+    /// tick (all five measured). On any face a numeral keeps clear of both pins, in order and not on
+    /// top of its neighbour.
+    #[test]
+    fn numerals_keep_clear_of_the_pins() {
+        let k = Scale::speed(SpeedUnit::Kmh);
+        for (i, on_the_car) in [(2, -101.9), (3, -78.2), (10, 78.4), (11, 102.2), (13, 138.0)] {
+            let a = from_twelve(k.numeral_angle(i));
+            assert!((a - on_the_car).abs() < 0.5, "numeral {i}: {a}° against {on_the_car}°");
+        }
+        assert_eq!(k.numeral_angle(6), k.angle(170.0), "the others stand on their value");
+        assert!(close(from_twelve(Scale::rev(6_700.0).numeral_angle(7)), 130.0));
+        let revs = [4_500.0, 5_500.0, 6_700.0, 7_500.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0].map(Scale::rev);
+        for s in revs.into_iter().chain([k, Scale::speed(SpeedUnit::Mph)]) {
+            let places: Vec<f32> = (0..s.numerals()).map(|i| from_twelve(s.numeral_angle(i))).collect();
+            for a in &places {
+                assert!((a.abs() - 90.0).abs() > 11.7, "{s:?}: a numeral on a pin at {a}°");
+            }
+            assert!(places.windows(2).all(|w| w[1] - w[0] > 13.0), "{s:?}: {places:?}");
+        }
     }
 
     #[test]

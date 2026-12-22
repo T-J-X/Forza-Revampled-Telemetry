@@ -1,10 +1,11 @@
 //! The metal of the Pagani Utopia's binnacle, in local 4K px round the cockpit anchor (y down, z up).
 //!
 //! The layout is board v4.0's (`D:\FH6\dashes\pagani_horologerie\boards\v4.0\hw50.mjs`), measured on
-//! daylight photos of real cars. Four forms the board leaves open come straight from the photos
+//! daylight photos of real cars. Five forms the board leaves open come straight from the photos
 //! (`references\SOURCES.md` names them): the brow's dropped ends beside the screws (A1, A4, D1), the
-//! size of the body screws (A4, D1), the porthole's bolted plate (A2, C2, D2) and the two-bar needle
-//! with its looped counterweight (A3, A8).
+//! size of the body screws (A4, D1), the porthole's bolted plate (A2, C2, D2), the dials' pins at 9 and
+//! 3 o'clock and the slotted hand with its white baton and looped counterweight (A2, A3, A8 and RM
+//! Sotheby's close-up of a speedometer).
 //!
 //! Nothing here knows Blender: every piece is a mesh plus the names of its finishes ([`Finish`]), so
 //! the shapes can be tested, and previewed on the CPU, on their own.
@@ -30,6 +31,8 @@ pub const CENTRE: f32 = 96.0;
 const STEP: f32 = 82.0;
 /// Where the numerals' ring steps up to the ticks' ring.
 const TICKS: f32 = 138.4;
+/// The two pins on the printed ring, from the pivot at 9 and 3 o'clock.
+const PIN: f32 = 116.4;
 /// The needle's hub.
 pub const HUB: f32 = 29.0;
 /// The porthole below the pivot (from the pivot), and the hole in its bolted plate.
@@ -123,8 +126,10 @@ pub enum Finish {
     Carbon,
     /// The lettering's black filling.
     Ink,
-    /// The needle's lit metal.
+    /// The hand's metal.
     Blade,
+    /// The hand's white baton.
+    Lume,
 }
 
 /// One piece: where it stands and what its material slots 0, 2 and 3 are made of. (Slot 1 stays
@@ -670,6 +675,18 @@ fn slot(w: f32, deg: f32) -> impl Fn(f32, f32) -> f32 {
     move |x, y| unturned([x, y], deg)[1].abs() - w * 0.5
 }
 
+/// A socket screw of radius `r` in its burred hole, on a surface at height `z`: the hole, then the
+/// head, whose hexagon is `hex` px from its middle to its flats.
+fn bolt(r: f32, z: f32, hex: f32) -> [Mesh; 2] {
+    let sink = [
+        Rail::soft(0.0, z + 0.2, 2),
+        Rail::sharp(r + 0.7, z + 0.2, 0),
+        Rail::sharp(r + 1.1, z + 0.6, 0),
+        Rail::soft(r + 1.7, z - 0.1, 0),
+    ];
+    [turned(&sink, None, 96), lifted(screw(r, 2.0, socket(hex)), z + 0.1)]
+}
+
 /// `m` lifted by `z`.
 fn lifted(mut m: Mesh, z: f32) -> Mesh {
     for v in &mut m.verts {
@@ -735,24 +752,16 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
         Rail::soft(CENTRE - 0.8, -1.5, 2),
     ];
     add("centre", at, turned(&centre, bore, RAYS), [Silver, Wall, Polished]);
-    // Its two screws stand on the step, each in a burred hole.
-    for s in [-1.0, 1.0] {
-        let p = [at[0] + s * (STEP + 2.5), at[1]];
-        let sink = [
-            Rail::soft(0.0, 11.1, 2),
-            Rail::sharp(6.9, 11.1, 0),
-            Rail::sharp(7.3, 11.5, 0),
-            Rail::soft(7.9, 10.8, 0),
-        ];
-        let name = if s < 0.0 { "l" } else { "r" };
-        add(
-            &format!("sink_{name}"),
-            p,
-            turned(&sink, None, 96),
-            [Polished, Black, Black],
-        );
-        let head = lifted(screw(6.2, 2.0, slot(1.7, 24.0 * s * side)), 11.0);
-        add(&format!("screw_{name}"), p, head, [Polished, Black, Black]);
+    // Its two screws stand on the step, and the two pins outside them on the print.
+    for (s, end) in [(-1.0, "l"), (1.0, "r")] {
+        for (name, r, [sink, head]) in [
+            ("", STEP + 2.5, bolt(6.2, 10.9, 2.7)),
+            ("pin_", PIN, bolt(5.0, 0.0, 2.3)),
+        ] {
+            let p = [at[0] + s * r, at[1]];
+            add(&format!("sink_{name}{end}"), p, sink, [Polished, Black, Black]);
+            add(&format!("screw_{name}{end}"), p, head, [Polished, Black, Black]);
+        }
     }
     // The porthole: a dark floor under a plate bolted to the dial, with a polished hole.
     const TOP: f32 = 18.0;
@@ -935,66 +944,76 @@ fn loft(rows: &[Vec<[f32; 3]>], slots: &[u8]) -> Mesh {
     m
 }
 
-/// Where the needle's two bars join into one blade, and its tip (px from the pivot).
-const NEEDLE_JOIN: f32 = 116.0;
-pub const NEEDLE_TIP: f32 = 151.0;
+/// Where the hand's open slot ends, where its white baton starts, and its tip (px from the pivot).
+const NEEDLE_SLOT: f32 = 73.0;
+const NEEDLE_LIT: f32 = 101.0;
+pub const NEEDLE_TIP: f32 = 148.0;
 
-/// The needle, pointing up from its pivot (A3, A8): two bevelled bars from the hub with the dial
-/// showing between them, joined into one flat blade with a square tip, and a looped counterweight.
+/// The hand, pointing up from its pivot: two bevelled bars from the hub with the dial showing between
+/// them, a slim neck where they join, a white baton from there to the tip, and a looped
+/// counterweight.
 #[must_use]
 pub fn needle() -> Vec<Cut> {
     use Finish::*;
+    // Half the width of the two bars, their slot, the neck and the baton.
+    const BARS: f32 = 4.5;
+    const SLOT: f32 = 1.5;
+    const NECK: f32 = 2.3;
+    const BATON: f32 = 3.5;
+    const FINE: f32 = 0.25;
     let o = [0.0, 0.0];
-    let half = |r: f32| 5.6 + (4.0 - 5.6) * (r - HUB) / (NEEDLE_TIP - HUB);
-    let bar: Vec<Vec<[f32; 3]>> = [HUB - 9.0, NEEDLE_JOIN]
-        .iter()
-        .map(|&r| {
-            let (w, s) = (half(r), 1.35);
-            [[-w, 0.0], [-w, 1.0], [-0.5 * (w + s), 2.0], [-s, 1.4], [-s, 0.0]]
-                .iter()
-                .map(|p| [p[0], -r, p[1]])
-                .collect()
-        })
-        .collect();
-    let bar = loft(&bar, &[2, 0, 0, 2]);
-    let blade: Vec<Vec<[f32; 3]>> = [(NEEDLE_JOIN, 1.0), (NEEDLE_TIP - 1.4, 1.0), (NEEDLE_TIP, 0.3)]
-        .iter()
-        .map(|&(r, up): &(f32, f32)| {
-            let w = half(r) - (1.0 - up) * 1.2;
-            [
-                [-w, 0.0],
-                [-w, up],
-                [-0.5, 2.2 * up],
-                [0.5, 2.2 * up],
-                [w, up],
-                [w, 0.0],
-            ]
-            .iter()
-            .map(|p| [p[0], -r, p[1]])
-            .collect()
-        })
-        .collect();
-    // The loop: a rounded square of round wire, 32 to 61 px behind the pivot.
+    let xs = grid(-5.0, 5.0, FINE);
+    let bars = |x: f32, y: f32| {
+        let r = -y;
+        let half = BARS + (NECK - BARS) * ease(NEEDLE_SLOT + 1.0, NEEDLE_SLOT + 12.0, r);
+        let off = r - r.clamp(HUB - 12.0, NEEDLE_SLOT - SLOT);
+        (half - x.abs())
+            .min(NEEDLE_LIT + 4.0 - r)
+            .min(r - HUB + 9.0)
+            .min(x.hypot(off) - SLOT)
+    };
+    let metal = cast(
+        &xs,
+        &grid(-NEEDLE_LIT - 4.5, 9.5 - HUB, FINE),
+        0.0,
+        bars,
+        |x, y| 0.5 + (1.15 * bars(x, y).max(0.0)).min(1.9),
+        |_, _| 0,
+    );
+    // The baton's corners are rounded by a pixel.
+    let baton = |x: f32, y: f32| {
+        let (mid, half) = ((NEEDLE_LIT + NEEDLE_TIP) * 0.5, (NEEDLE_TIP - NEEDLE_LIT) * 0.5);
+        let (dx, dy) = (x.abs() - BATON + 1.0, (y + mid).abs() - half + 1.0);
+        1.0 - dx.max(0.0).hypot(dy.max(0.0)) - dx.max(dy).min(0.0)
+    };
+    let white = cast(
+        &xs,
+        &grid(-NEEDLE_TIP - 0.5, 0.5 - NEEDLE_LIT, FINE),
+        0.6,
+        baton,
+        |x, y| 2.9 - 1.1 * (1.0 - (baton(x, y) / 1.1).clamp(0.0, 1.0)).powi(2),
+        |_, _| 0,
+    );
+    // The loop: round wire bent to a trapezoid, from the hub's edge to 54.5 px behind the pivot.
     let ring = Path::rounded(&[
-        ([-11.0, 32.5], 7.0),
-        ([11.0, 32.5], 7.0),
-        ([13.5, 61.0], 8.0),
-        ([-13.5, 61.0], 8.0),
+        ([-9.0, 28.6], 6.0),
+        ([9.0, 28.6], 6.0),
+        ([11.0, 54.5], 7.5),
+        ([-11.0, 54.5], 7.5),
     ]);
     let wire: Vec<Rail> = (0..=14)
         .map(|k| {
             let (s, c) = (PI * k as f32 / 14.0).sin_cos();
-            Rail::soft(2.5 * (1.0 - c), 2.4 * s, 0)
+            Rail::soft(1.9 * (1.0 - c), 2.2 * s, 0)
         })
         .collect();
-    let neck: Vec<Vec<[f32; 3]>> = [20.0, 34.5]
+    let neck: Vec<Vec<[f32; 3]>> = [20.0, 30.5]
         .iter()
         .map(|&y| vec![[-3.4, y, 0.0], [-2.2, y, 1.6], [2.2, y, 1.6], [3.4, y, 0.0]])
         .collect();
     vec![
-        Cut::plain("bar_l", o, bar.clone(), Blade),
-        Cut::plain("bar_r", o, mirrored(bar), Blade),
-        Cut::plain("blade", o, loft(&blade, &[2, 0, 0, 0, 2]), Blade),
+        Cut::plain("bars", o, metal, Blade),
+        Cut::plain("baton", o, white, Lume),
         Cut::plain("loop", o, sweep(&ring.walk(0.6), &wire, |_| [1.0, 0.0]), Polished),
         Cut::plain("neck", o, loft(&neck, &[0, 0, 0]), Polished),
     ]
@@ -1222,7 +1241,7 @@ mod tests {
             let (s, c) = deg.to_radians().sin_cos();
             [r * s, -r * c]
         };
-        for deg in [-150.0, 150.0] {
+        for deg in [-135.0, 135.0] {
             for r in [146.0, 150.0, 154.0] {
                 let p = polar(r, deg);
                 assert!(b.distance(p[0], p[1]) < -5.0, "tick at {deg}, {r}");
@@ -1276,9 +1295,10 @@ mod tests {
             assert!((x - DIAL[0]).hypot(v[1] - DIAL[1]) > GAP - 0.1, "{v:?}");
             assert!((x - BUTTON[0]).hypot(v[1] - BUTTON[1]) > BUTTON_R - 0.1, "{v:?}");
         }
-        // The lines leave the words' pads free, and the pads fill just that room.
+        // The lines leave the words' pads free, and the pads fill just that room. (The lines' coarser
+        // grid cuts a pad's rounded corner by up to 0.11 px.)
         for (k, name) in ["pad_lifter", "pad_soft"].iter().enumerate() {
-            assert!(tops.iter().all(|v| pad(k, v[0], v[1]) < 0.05), "{name}");
+            assert!(tops.iter().all(|v| pad(k, v[0], v[1]) < 0.15), "{name}");
             let Some(p) = cuts.iter().find(|c| c.name == *name) else {
                 unreachable!("no {name}");
             };
@@ -1321,7 +1341,15 @@ mod tests {
         let b = needle().iter().map(Cut::bounds).fold([0.0_f32; 4], |a, c| {
             [a[0].min(c[0]), a[1].min(c[1]), a[2].max(c[2]), a[3].max(c[3])]
         });
-        assert!((b[1] + NEEDLE_TIP).abs() < 1e-3 && (b[3] - 61.0).abs() < 0.1, "{b:?}");
+        assert!((b[1] + NEEDLE_TIP).abs() < 0.02 && (b[3] - 54.5).abs() < 0.1, "{b:?}");
         assert!((b[0] + b[2]).abs() < 0.1);
+        // The dial shows between the bars, and the baton lies on the metal at its foot.
+        let parts = needle();
+        let on = |k: usize, x: f32, y: f32| {
+            let verts = &parts[k].mesh.verts;
+            verts.iter().any(|v| (v[0] - x).hypot(v[1] - y) < 0.3)
+        };
+        assert!(!on(0, 0.0, -50.0) && on(0, 3.0, -50.0) && on(0, 0.0, -90.0));
+        assert!(on(0, 0.0, -NEEDLE_LIT - 2.0) && on(1, 0.0, -NEEDLE_LIT - 2.0));
     }
 }

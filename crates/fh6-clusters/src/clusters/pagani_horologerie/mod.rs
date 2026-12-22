@@ -3,7 +3,7 @@
 //! (`RESEARCH.md`): a light aluminium binnacle with two dials (rev counter left, speedometer right),
 //! each with a satin-black printed ring, a spun silver centre and a porthole at 6 o'clock whose wheel
 //! turns with its hand, and between them the screen: the gear on its drum, the speed in figures, four
-//! rows and two bars (board v4.0, R0 PASS 2026-12-22; plate v7).
+//! rows and two bars (board v4.1, on v4.0's R0 PASS of 2026-12-22; plate v7).
 //!
 //! The rev indication lives in two parts the car has (TJX's golden rule): the band on the rev
 //! counter's printed ring, which fills from `stage2` × the live shift rpm, and the two bowed light lines
@@ -11,13 +11,14 @@
 //! Only the band's tip strobes, and only on the limiter ([`stages`]). The red zone runs from the live
 //! shift rpm to the live limiter and the rev scale ends one step above the limiter ([`scale`]).
 //!
-//! Modules: [`geom`] (the zone table), [`hardware`] (the plate and sprites), [`scale`], [`stages`],
-//! [`needles`], [`drum`], [`porthole`], [`readout`] and `draw`.
+//! Modules: [`geom`] (the zone table), [`hardware`] (the plate and sprites), [`scale`], [`numerals`],
+//! [`stages`], [`needles`], [`drum`], [`porthole`], [`readout`] and `draw`.
 pub(crate) mod draw;
 pub(crate) mod drum;
 pub(crate) mod geom;
 pub(crate) mod hardware;
 pub(crate) mod needles;
+pub(crate) mod numerals;
 pub(crate) mod porthole;
 pub(crate) mod readout;
 pub(crate) mod scale;

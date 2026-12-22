@@ -1,6 +1,7 @@
 //! The zone table: every part's place, in local px round the cockpit anchor (1920, 1835) on the
-//! 3840 × 2160 frame, x right, y down. The numbers are board v4.0's
-//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.0\`, R0 PASS 2026-12-22; board px less (720, 320))
+//! 3840 × 2160 frame, x right, y down. The numbers are board v4.1's
+//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.1\`, on v4.0's R0 PASS of 2026-12-22; board px less
+//! (720, 320))
 //! and the plate's own (`tools/asset-forge/src/recipes/pagani_horologerie/shape.rs`), measured off
 //! photographs of the car (`RESEARCH.md`).
 //!
@@ -27,22 +28,26 @@ pub const SPEED_C: [f32; 2] = [459.0, 17.0];
 pub const PRINT: [f32; 2] = [100.0, 168.0];
 /// The radius of the rev band and the red zone, outside the ticks.
 pub const RING_R: f32 = 162.35;
-/// Tick radii: the outer end, and the inner ends of a numbered and a plain tick.
-pub const TICK_OUT: f32 = 154.0;
-/// Inner end of a numbered tick.
-pub const TICK_MAJOR_IN: f32 = 142.0;
-/// Inner end of a plain tick.
-pub const TICK_MINOR_IN: f32 = 146.0;
+/// The ticks' inner end, which they share.
+pub const TICK_IN: f32 = 140.4;
+/// The outer end of a plain tick; a numbered one reaches further out.
+pub const TICK_SHORT: f32 = 150.2;
+/// The outer end of a numbered tick.
+pub const TICK_LONG: f32 = 154.0;
 /// The numerals' centre radius.
-pub const NUMERAL_R: f32 = 121.0;
+pub const NUMERAL_R: f32 = 118.6;
+/// The numerals' cap heights: the rev counter's, and the speedometer's, whose figures run to three.
+pub const NUMERAL_CAP: [f32; 2] = [29.0, 25.0];
+/// The two pins on the print, at 9 and 3 o'clock: the radius they stand at, and their own.
+pub const PIN: [f32; 2] = [116.4, 6.7];
 /// The lit rim's radius, on the bevel outside the print.
 pub const LIT_RIM_R: f32 = 171.0;
 /// The silver centre's radius, and its step.
 pub const CENTRE_R: f32 = 96.0;
 /// The hub's radius.
 pub const HUB_R: f32 = 29.0;
-/// Where the needle's blade starts and ends.
-pub const NEEDLE_REACH: [f32; 2] = [HUB_R, 151.0];
+/// Where the hand's bars end in their neck, where its white baton starts, and its tip.
+pub const HAND: [f32; 3] = [80.0, 101.0, 148.0];
 
 /// Sprite sides, pivot at the centre: needle, hub, crown wheel, the porthole's bearing.
 pub const NEEDLE_SIDE: f32 = 312.0;
@@ -138,9 +143,9 @@ mod tests {
             && inner[1] + inner[3] <= outer[1] + outer[3]
     }
 
-    /// Board v4.0's generator (`gen50.mjs`), in its own board px.
+    /// The board's generator (`gen51.mjs`), in its own board px.
     #[test]
-    fn the_zones_are_board_v4_0s() {
+    fn the_zones_are_the_boards() {
         let board = |x: f32, y: f32| [x - 720.0, y - 320.0];
         assert_eq!(TACH_C, board(261.0, 337.0));
         assert_eq!(SPEED_C, board(1179.0, 337.0));
@@ -177,12 +182,15 @@ mod tests {
 
     #[test]
     fn the_scale_fits_on_the_print() {
-        const { assert!(TICK_MAJOR_IN < TICK_MINOR_IN && TICK_MINOR_IN < TICK_OUT) };
+        const { assert!(TICK_IN < TICK_SHORT && TICK_SHORT < TICK_LONG) };
         // The rev band (11 px) stands between the ticks and the print's edge.
-        const { assert!(RING_R - 5.5 > TICK_OUT && RING_R + 5.5 <= PRINT[1]) };
-        // The needle's tip ends inside the ticks, off the silver centre.
-        const { assert!(NEEDLE_REACH[1] < TICK_OUT && NEEDLE_REACH[1] > PRINT[0]) };
-        const { assert!(NUMERAL_R - 19.0 > PRINT[0] && NUMERAL_R + 19.0 < TICK_MAJOR_IN) };
+        const { assert!(RING_R - 5.5 > TICK_LONG && RING_R + 5.5 <= PRINT[1]) };
+        // The hand's baton lies whole on the black print and ends inside the ticks.
+        const { assert!(HAND[0] < HAND[1] && HAND[1] > PRINT[0] && HAND[2] < TICK_SHORT) };
+        // A numeral upright at 12 o'clock stays off the silver centre and off the ticks.
+        const { assert!(NUMERAL_R - NUMERAL_CAP[0] / 2.0 > PRINT[0]) };
+        const { assert!(NUMERAL_R + NUMERAL_CAP[0] / 2.0 < TICK_IN) };
+        const { assert!(PIN[0] - PIN[1] > PRINT[0] && PIN[0] + PIN[1] < TICK_IN) };
         const { assert!(CENTRE_R < PRINT[0]) };
     }
 

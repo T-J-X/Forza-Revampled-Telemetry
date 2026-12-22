@@ -1,8 +1,9 @@
-//! Drawing, in board order (board v4.0, `gen50.mjs`): the plate, the screen (the strip over its
+//! Drawing, in board order (board v4.1, `gen51.mjs`): the plate, the screen (the strip over its
 //! crossbar, the gear between its lines, the rows, the logo zone), the rev counter, the speedometer.
 //! Every part reads its state from [`PaganiHorologerie`]; nothing here allocates.
 use super::geom::{self, at};
 use super::hardware::{self, frame, KEYS};
+use super::numerals;
 use super::porthole::{self, Spin};
 use super::readout::{self, Figure};
 use super::scale::{self, Scale};
@@ -84,21 +85,19 @@ const CUT_TURN_DEG: f32 = -17.0;
 const CUT_LINE: f32 = 12.0;
 const CUT_MIN_PX: f32 = 6.0;
 
-/// The hand's light (C1, A9: the car's hands are lit): a slim bar along each half of the needle, from
-/// the hub to where they join, and one along the blade. Their places follow the needle's own faces
-/// (`shape.rs`, `needle`): x at the hub, x at the join, the join's radius, the end.
-const LIT: u32 = 0x00F1_EFFF;
-const LIT_BARS: [f32; 4] = [3.45, 2.9, 116.0, 149.0];
-const LIT_BAR_W: f32 = 2.2;
-const LIT_BLADE_W: f32 = 4.0;
-/// The hand's outline for its shadows: the blade's width at the pivot and at the tip, and the
-/// counterweight's loop (its distance behind the pivot, its radius, its wire).
-const HAND_W: [f32; 2] = [11.6, 8.0];
-const LOOP: [f32; 3] = [47.0, 11.5, 5.0];
+/// The hand's light (the car's baton is white and lit): it lies on the rendered baton
+/// (`shape.rs`, `needle`), this much inside its ends, and this wide.
+const LIT: u32 = 0x00F6_F4FF;
+const LIT_INSET: f32 = 1.4;
+const LIT_W: f32 = 5.4;
+/// The hand's outline for its shadows: the width of its bars and of its baton, and the counterweight's
+/// loop (its distance behind the pivot, its radius, its wire).
+const HAND_W: [f32; 2] = [9.0, 7.0];
+const LOOP: [f32; 3] = [41.5, 10.0, 3.8];
 /// The shadow the light throws: its length (the hand stands about 4 px over the dial, and the key
 /// throws 1.28 px per px), its softness, its strength.
 const CAST: [f32; 3] = [5.0, 2.6, 0.5];
-/// The shade round the blade that keeps it apart from the silver under it (gate round 2, item 3):
+/// The shade round the bars that keeps them apart from the silver under them (gate round 2, item 3):
 /// spread, softness, strength.
 const SHADE: [f32; 3] = [2.5, 4.0, 0.6];
 
@@ -122,33 +121,8 @@ pub(super) struct Faces {
     pub wide: FontId,
 }
 
-/// How one dial's marks are printed.
-struct Marks {
-    /// The numerals' cap height.
-    cap: f32,
-    /// A numbered tick's width.
-    major: f32,
-    /// A plain tick's opacity.
-    minor_opacity: f32,
-    /// The 0 stands clear of the bolted plate: turned on by this much (degrees), at this radius.
-    zero: [f32; 2],
-}
-
-const REV_MARKS: Marks = Marks {
-    cap: cap(38.0),
-    major: 3.2,
-    minor_opacity: 0.6,
-    zero: [5.0, geom::NUMERAL_R],
-};
-const SPEED_MARKS: Marks = Marks {
-    cap: cap(29.0),
-    major: 3.0,
-    minor_opacity: 0.55,
-    zero: [2.0, 128.0],
-};
-/// A numbered tick's opacity, and a plain tick's width.
-const MAJOR_OPACITY: f32 = 0.95;
-const MINOR_W: f32 = 2.0;
+/// The ticks, numbered and plain: how far out they reach, their width and their opacity.
+const TICKS: [[f32; 3]; 2] = [[geom::TICK_LONG, 3.3, 0.95], [geom::TICK_SHORT, 2.4, 0.7]];
 
 /// The board's colour of a stage hue, through the palette's role where one exists.
 fn hue(pal: &Palette, h: Hue) -> Color {
@@ -271,7 +245,7 @@ impl PaganiHorologerie {
             Some(from) if v >= from => pal.roles.warning,
             _ => Color::rgb_u32(PRINT_INK),
         };
-        self.draw_marks(p, c, &self.rev_scale, &REV_MARKS, ink, scale::rev_label);
+        self.draw_marks(p, c, &self.rev_scale, geom::NUMERAL_CAP[0], ink, scale::rev_label);
         self.engrave(p, c + vec2(-45.0, 24.0), cap(13.0), &["RPM", "\u{d7}1000"]);
         self.draw_porthole(p, pal, geom::TACH_C, self.tach_wheel, &self.tach_spin, w);
         self.draw_hand(p, pal, c, self.tach_angle, w);
@@ -328,7 +302,7 @@ impl PaganiHorologerie {
         lit_rim(p, c);
         let s = Scale::speed(self.sig.unit);
         let print = |_: f32| Color::rgb_u32(PRINT_INK);
-        self.draw_marks(p, c, &s, &SPEED_MARKS, print, |v| v.round().max(0.0) as u32);
+        self.draw_marks(p, c, &s, geom::NUMERAL_CAP[1], print, |v| v.round().max(0.0) as u32);
         let unit = match self.sig.unit {
             SpeedUnit::Kmh => "Km/h",
             SpeedUnit::Mph => "Mph",
@@ -338,45 +312,41 @@ impl PaganiHorologerie {
         self.draw_hand(p, pal, c, self.speed_angle, w);
     }
 
-    /// One dial's ticks and numerals, `ink` and `label` by value.
+    /// One dial's ticks and its numerals, `cap` px high; `ink` and `label` by value. The numerals are the
+    /// car's own type ([`numerals`]) until the driver picks a font.
     fn draw_marks(
         &self,
         p: &mut Painter<'_>,
         c: Vec2,
         s: &Scale,
-        marks: &Marks,
+        cap: f32,
         ink: impl Fn(f32) -> Color,
         label: impl Fn(f32) -> u32,
     ) {
         for i in 0..s.ticks() {
             let (v, numbered) = s.tick(i);
-            let (from, width, opacity) = if numbered {
-                (geom::TICK_MAJOR_IN, marks.major, MAJOR_OPACITY)
-            } else {
-                (geom::TICK_MINOR_IN, MINOR_W, marks.minor_opacity)
-            };
+            let [out, width, opacity] = TICKS[usize::from(!numbered)];
             let a = s.angle(v);
             p.fill(
-                &Shape::line(polar(c, from, a), polar(c, geom::TICK_OUT, a), width),
+                &Shape::line(polar(c, geom::TICK_IN, a), polar(c, out, a), width),
                 ink(v).fade(opacity),
             );
         }
         let mut text: StackStr<8> = StackStr::default();
         for i in 0..s.numerals() {
             let v = s.numeral(i);
-            text.clear();
-            if write!(text, "{}", label(v)).is_err() {
+            let (at, value, ink) = (polar(c, geom::NUMERAL_R, s.numeral_angle(i)), label(v), ink(v));
+            if self.faces.figure == self.own.figure {
+                numerals::print(p, at, value, cap, ink);
                 continue;
             }
-            let (turn, r) = if i == 0 {
-                (deg(marks.zero[0]), marks.zero[1])
-            } else {
-                (0.0, geom::NUMERAL_R)
-            };
-            let style = TextStyle::new(self.faces.figure, marks.cap)
-                .paint(ink(v))
-                .align(Align::Center, VAlign::CapMiddle);
-            p.text(polar(c, r, s.angle(v) + turn), text.as_str(), &style);
+            text.clear();
+            if write!(text, "{value}").is_ok() {
+                let style = TextStyle::new(self.faces.figure, cap)
+                    .paint(ink)
+                    .align(Align::Center, VAlign::CapMiddle);
+                p.text(at, text.as_str(), &style);
+            }
         }
     }
 
@@ -396,18 +366,19 @@ impl PaganiHorologerie {
     }
 
     /// A hand at `angle` (kit radians) round `c`: its shadows, the rendered needle turned from 12
-    /// o'clock and lit from where the light meets it, its lit bars, and the hub, which stays put under
+    /// o'clock and lit from where the light meets it, its lit baton, and the hub, which stays put under
     /// the light while the needle turns beneath it.
     fn draw_hand(&self, p: &mut Painter<'_>, pal: &Palette, c: Vec2, angle: f32, w: &[f32; KEYS]) {
         let turn = angle + FRAC_PI_2;
         let light = self.light.angle();
-        let [_, tip] = geom::NEEDLE_REACH;
+        let [neck, lit, tip] = geom::HAND;
         let [behind, r, wire] = LOOP;
-        let blade = Shape::needle(c, angle, tip, 0.0, HAND_W[0], HAND_W[1]);
+        let bars = Shape::line(c, polar(c, neck - HAND_W[0] / 2.0, angle), HAND_W[0]);
+        let baton = Shape::line(polar(c, neck, angle), polar(c, tip - HAND_W[1] / 2.0, angle), HAND_W[1]);
         let weight = Shape::ring(polar(c, -behind, angle), r, wire);
         let [spread, sigma, strength] = SHADE;
         p.shadow(
-            &blade,
+            &bars,
             Shadow {
                 offset: Vec2::ZERO,
                 sigma,
@@ -417,27 +388,20 @@ impl PaganiHorologerie {
         );
         let [length, sigma, strength] = CAST;
         let cast = Shadow::new(polar(Vec2::ZERO, -length, light), sigma, Color::BLACK.fade(strength));
-        p.shadow(&weight, cast);
-        p.shadow(&blade, cast);
+        for part in [&weight, &bars, &baton] {
+            p.shadow(part, cast);
+        }
         let keys = hardware::hand_weights(light, turn);
         if !mix_turned(p, &self.sprites.needle, &keys, frame(c, geom::NEEDLE_SIDE), turn) {
-            p.fill(&blade, hw(pal, FALLBACK_SILVER));
-            p.fill(&weight, hw(pal, FALLBACK_SILVER));
+            for part in [&weight, &bars, &baton] {
+                p.fill(part, hw(pal, FALLBACK_SILVER));
+            }
         }
         p.scoped(|p| {
             p.rotate_about(turn, c);
-            let lit = Color::rgb_u32(LIT);
-            let [x0, x1, join, end] = LIT_BARS;
-            for side in [-1.0, 1.0] {
-                p.fill(
-                    &Shape::line(c + vec2(side * x0, -geom::HUB_R), c + vec2(side * x1, -join), LIT_BAR_W),
-                    lit,
-                );
-            }
-            p.fill(
-                &Shape::line(c + vec2(0.0, -join), c + vec2(0.0, -end), LIT_BLADE_W),
-                lit,
-            );
+            let (from, to) = (lit + LIT_INSET, tip - LIT_INSET);
+            let bar = Rect::from_xywh(c.x - LIT_W / 2.0, c.y - to, LIT_W, to - from);
+            p.fill(&Shape::round_rect(bar, 1.0), Color::rgb_u32(LIT));
         });
         if !mix(p, &self.sprites.hub, w, frame(c, geom::HUB_SIDE)) {
             p.fill(&Shape::circle(c, geom::HUB_R), hw(pal, FALLBACK_SILVER));
@@ -741,6 +705,10 @@ fn fallback_plate(p: &mut Painter<'_>, pal: &Palette) {
         p.fill(&Shape::circle(c, geom::PRINT[1] + 28.0), metal);
         p.fill(&Shape::circle(c, geom::PRINT[1] + 6.0), hw(pal, FALLBACK_PRINT));
         p.fill(&Shape::circle(c, geom::CENTRE_R), hw(pal, FALLBACK_SILVER));
+        let [out, r] = geom::PIN;
+        for side in [-1.0, 1.0] {
+            p.fill(&Shape::circle(c + vec2(side * out, 0.0), r), metal);
+        }
         p.fill(
             &Shape::circle(c + vec2(0.0, geom::PORT_DROP), geom::PORT_R),
             Color::BLACK,
@@ -779,15 +747,11 @@ mod tests {
         assert_eq!(fit(Rect::from_xywh(0.0, 0.0, f32::NAN, 0.0)).0, 1.0);
     }
 
-    /// The lit bars lie on the needle's own faces (`shape.rs`): between its inner edge at 1.35 px and
-    /// its outer edge, which runs from 5.6 px at the hub to 4 px at the tip.
+    /// The light lies on the baton's own face (`shape.rs`: 7 px wide, a bevel of 1.1 px round it), and the
+    /// loop stands clear of the hub.
     #[test]
-    fn the_hands_light_lies_on_its_blade() {
-        let half = |r: f32| 5.6 - 1.6 * (r - geom::HUB_R) / (geom::NEEDLE_REACH[1] - geom::HUB_R);
-        let [x0, x1, join, end] = LIT_BARS;
-        for (x, r) in [(x0, geom::HUB_R), (x1, join)] {
-            assert!(x - LIT_BAR_W / 2.0 > 1.35 && x + LIT_BAR_W / 2.0 < half(r), "at {r}");
-        }
-        assert!(LIT_BLADE_W / 2.0 < half(end) && end < geom::NEEDLE_REACH[1]);
+    fn the_hands_light_lies_on_its_baton() {
+        const { assert!(LIT_W / 2.0 + 0.7 < HAND_W[1] / 2.0 && LIT_INSET >= 1.0) };
+        const { assert!(LOOP[0] - LOOP[1] - LOOP[2] / 2.0 > geom::HUB_R) };
     }
 }
