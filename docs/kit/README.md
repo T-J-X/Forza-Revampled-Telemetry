@@ -218,6 +218,8 @@ impl Needle {
 - `Spring` is closed-form (period `T`, damping `zeta`): exact at 60/120/144 Hz, any `dt`. Use the tokens' springs (`needle`, `ribbon`, `snap`, `fast`, `light`, `gBall`, `fluidSlosh`, ...). `update_tracking(target, target_rate, dt)` adds feed-forward so a climbing needle lags less than one 60 Hz frame.
 - `Smoothed<T>` (f32, Vec2, Color) for noisy channels; `Hysteresis` for the speed digit (changes only when the value moves by 0.6); `Easing` (tokens' M3 curves, 256-entry LUT); `Tween`; `Strobe::LIMITER` (10 Hz, 50%) and `Strobe::breath` for reduced-flash mode.
 - Animate only from `FrameInput::dt` and `t`, never a wall clock. Return `true` from `Cluster::animating` while something still moves without new telemetry, so the host renders between packets.
+- A dash is built again on every camera change, so what it remembers is lost. One that draws its own past (a trace, a trail, a lap) returns `true` from `Cluster::keeps_over_view_change`: when the new view shows the same dash, the host keeps the build and only the view changes. It must then read `FrameInput::view` and `Layout::view` every frame and load what every view needs in `make`.
+- The same dash names its past in `Cluster::history`: the seconds it shows, and a function for packet fields it reads and a review leaves at zero (the wheels). `fh6_clusters::review::Driver` then drives it up to each review state (pedals, gears, a road with a world position), so a still shows a past and not a flat line. Only reviews ask; the overlay never does.
 - Ready-made components with token motion: `fh6_clusters::common::{ShiftLights, GearGlyph, SpeedReadout, VirtualLight}`.
 
 ## 7. Effects
@@ -344,6 +346,7 @@ Every family composes these instead of re-drawing the same instrument. Each keep
 | `hero_gear` | `HeroGear` (+ `GearGlyph`) | the rank-1 gear with state colours, the 1.12 / 24 px entry, the 1-frame flash and the limiter pulse |
 | `speed` | `TabularSpeed` (+ `SpeedReadout`) | 3 fixed cells, the 0.6 hysteresis, optional ghost 8s, the unit label |
 | `label` | `micro_label`, `shy`, `metric`, `logo_zone` (`LogoVariant`) | rank-5 labels and the car logo / custom-name zone |
+| `face_light` | `supported`, `chosen`, `print`, `metal`, `ground` | the driver's Face light (config `FaceLight`: Real, Dim or Dark) for a recreation dash whose still print or metal is over the 0.20 house cap: read `chosen(input.config, theme)` in `update` and draw each still part at its helper's level, never a Dim or Dark number of your own; live light never changes with it |
 | `tach` | `TachArc`, `TachBar`, `TachChevron`, `LimiterCue`, `ChevronZones` | arc, segmented-bar and chevron tachs with the honest fill model (never shows revs the engine has not got) |
 | `needle_dial` | `NeedleDial`, `DialConfig`, `DialScale`, `OperatingBand` | classic analog dials: face, numerals, needle, hub, lume, optional track mode and afterimages |
 | `bezel` | `Bezel` (`BezelForm`, `BezelVariant`), `lit_rim`, `octagon` | machined and chamfered bezels lit by the virtual light |

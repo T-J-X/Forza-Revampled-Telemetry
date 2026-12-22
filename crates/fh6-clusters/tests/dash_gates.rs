@@ -16,6 +16,9 @@
 //! - Steady limiter: held on the limiter at a standstill with one constant packet, no dash's frame
 //!   changes at all in `LimiterStyle::Steady` over one second (see
 //!   [`the_steady_limiter_style_never_flashes_in_any_dash`] for what that does and does not see).
+//! - Face light: only the dashes listed in `common::face_light::supported` change with it, and a
+//!   listed one that has shipped does (see
+//!   [`the_face_light_changes_the_listed_dashes_and_no_other`]).
 //! - Every dash builds and draws with no asset folder (the fallback path), hostile packets
 //!   included.
 //! - Charm lane: every dash's charm declaration (`common::charm::declaration`) passes CH2 of the
@@ -38,13 +41,13 @@
 )]
 
 use fh6_clusters::catalog;
-use fh6_clusters::common::charm;
+use fh6_clusters::common::{charm, face_light};
 use fh6_clusters::registry::REGISTRY;
 use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
 use fh6_core::shift_learn::{CarRevs, LearnedRevs, RevOverrides};
 use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
 use fh6_core::telemetry::{decode, encode, MAX_ABS, PACKET_LEN};
-use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, LimiterStyle, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, FaceLight, LimiterStyle, PowerUnit, SpeedUnit};
 use fh6_kit::math::repairs;
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{wgpu, Cluster, ClusterEntry, FontChoice, Kit, Layout, Logo, Palette, Tokens, View};
@@ -1466,7 +1469,8 @@ fn g5_hostile_telemetry_and_odd_targets_stay_finite() {
 // --- The steady limiter style ---------------------------------------------------------------
 
 /// Updates on the limiter before the steady gate looks: the springs, the gear's entry, the limiter
-/// cue's ramp and the gear's 0.5 s pulse delay are all over.
+/// cue's ramp and the gear's 0.5 s pulse delay are all over. A dash that shows a longer past gets
+/// as many as it takes until the hold is all of that past.
 const STEADY_LEAD: u32 = 600;
 /// Frames the steady gate compares: one second, two whole periods of the 2 Hz breath.
 const STEADY_FRAMES: u32 = 40;
@@ -1505,7 +1509,8 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
         let mut cluster = nk.make(entry, !STEADY_WITHOUT_ASSETS.contains(&entry.theme));
         let ctx = drive.ctx(view);
         let mut driver = Driver::new();
-        for _ in 0..STEADY_LEAD {
+        let past = cluster.history().map_or(0.0, |h| h.seconds + 1.0);
+        for _ in 0..STEADY_LEAD.max((past / STEADY_DT) as u32) {
             driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
         }
         let mut first = None;
@@ -1560,6 +1565,66 @@ fn the_steady_limiter_style_never_flashes_in_any_dash() {
         failures
     });
     assert!(failures.is_empty(), "steady limiter failures:\n{}", failures.join("\n"));
+}
+
+// --- Face light ------------------------------------------------------------------------------
+
+/// Updates on a review state before the Face light gate looks.
+const FACE_LEAD: u32 = 60;
+
+/// `entry`'s frames at idle and at cruise in each Face light, in the order of
+/// [`FaceLight::ALL`]. Recorded again when the glyph atlas grew on the way.
+fn face_light_frames(nk: &mut NoopKit, entry: &ClusterEntry, view: View) -> [[u64; 2]; 3] {
+    let mut drive = Drive::new(nk, entry);
+    for _ in 0..4 {
+        let start = nk.kit.fonts().atlas_generation();
+        let mut prints = [[0; 2]; 3];
+        for (light, print) in FaceLight::ALL.into_iter().zip(&mut prints) {
+            drive.config.face_light = light;
+            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let mut cluster = nk.make(entry, true);
+            let ctx = drive.ctx(view);
+            let mut driver = Driver::new();
+            for (state, slot) in STATES.iter().zip(print) {
+                driver.settle(cluster.as_mut(), state, &ctx, FACE_LEAD, SEQUENCE_DT);
+                nk.draw_complete(cluster.as_ref(), &layout);
+                *slot = nk.kit.scene().fingerprint();
+            }
+        }
+        if nk.kit.fonts().atlas_generation() == start {
+            return prints;
+        }
+    }
+    panic!("the glyph atlas grew on four runs of the same states");
+}
+
+/// The Face light is for the dashes with a still part over the house level
+/// (`common::face_light::supported`), and for no other: every other dash draws the same frame in
+/// all three choices, and a listed one that has shipped draws three different ones, so it cannot
+/// merge on the recreation terms without the way down they ask for. What each choice shows is the
+/// dash's own test: its live light must not change with it.
+#[test]
+fn the_face_light_changes_the_listed_dashes_and_no_other() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme;
+        let mut failures = Vec::new();
+        for view in designed_views(entry) {
+            let [real, dim, dark] = face_light_frames(nk, entry, view);
+            if !face_light::supported(theme) {
+                if dim != real || dark != real {
+                    failures.push(format!(
+                        "{theme}, {view:?}: the frame changes with the Face light, so list it in face_light::supported"
+                    ));
+                }
+            } else if catalog::is_shipped(theme) && (dim == real || dark == real || dim == dark) {
+                failures.push(format!(
+                    "{theme}, {view:?}: two Face light choices draw the same frame; it must read face_light::chosen"
+                ));
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "Face light failures:\n{}", failures.join("\n"));
 }
 
 // --- Warm frames allocate nothing ------------------------------------------------------------
