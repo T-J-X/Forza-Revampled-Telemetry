@@ -8,7 +8,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 |---|---|---|
 | Board r6 | `kit-and-prebuild-reuse-gate`, `penpot-uiux-design`, `automotive-hardware-parity` | The measured table in [TASK.md](TASK.md), item 1. Trace the rest at 4x on `ref_18`, `ref_20` and `ref_21`; `visual-review unwrap` round the pivot gives a photo's radii |
 | Parts, one round | `film-grade-hardware`, `blender-hero-assets` | The table below, in one scene. `ref_13`, `ref_21` and the film's stills are the bar |
-| Grains | `comfyui-hero-textures` | The PVC grain exists (seed 4812) and needs its real size, not a new roll. The card stock (seed 4803) is the wrong material |
+| Grains | `comfyui-hero-textures` | The drawing of the PVC is good (seed 4812), its tile is not: `asset-forge tile-vet` refuses it, because `img::make_seamless` in our recipe copies the centre to the edges (2026-12-22). A hood covers only 0.56 of 890 px, so it needs no tile: draw it with `hero::texture::make_patch`, which also files the 1024 px base for check A12, same prompt and seed, and look at it at 1:1 again. The card stock (seed 4803) is refused too and is the wrong material |
 | Code | `rust-best-practices`, `instrument-motion` | Scale, needles, drum, counters, zone and jewel each in a file without a `Painter` |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held limiter over 21 frames or more; a car with no shift cue; a car that passes 240 km/h |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run with orch-retro |
@@ -18,7 +18,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 Recipe on the branch: Cycles at 128 samples, seed 4801, two light keys (l160, l110), one key light and a studio world at 0.9, highlights rolled off from 0.22 to 0.34. Its own script renders the parts one by one. Four changes before the next render:
 
 1. **One scene.** Move the parts to the hero library's `Scene`, each at its real height: `Part::lathe` with a `Profile` for hood, ring and cone, one material slot per band; `Part::face`, `Part::jewel`, and `Part::mesh` for plates and wells. Alone, a cone has no print to mirror and a face no hood to shade it.
-2. **Grain at its real size.** `tile=48.0` makes a pebble of the PVC 0.3 px wide on the part, and `tile=96.0` a card fibre 0.4 px: neither can show. On `ref_21` a pebble is about 6 px at our size, so tile 890 px, with `GRAIN_SIZE` at 2048 (measured 2026-12-21).
+2. **Grain at its real size.** `tile=48.0` makes a pebble of the PVC 0.3 px wide on the part, and `tile=96.0` a card fibre 0.4 px: neither can show. On `ref_21` a pebble is about 6 px at our size, so tile 890 px, with `GRAIN_SIZE` at 2048 (measured 2026-12-21). Shift the mapping by half a tile too: it has no offset, so today the edge of the picture runs through the middle of every hood.
 3. **Light.** Four `Light::soft` at azimuth -90, 0, 90 and 180, elevation 30 (`film-grade-hardware`, step 3), then lower `sc.rig.exposure` until the caps hold. The hood must still break the bright edge.
 4. **The zone's light.** `Passes { emission: true, .. }` with the zone as the only emitter gives the colour it throws on cone and wall.
 
@@ -35,7 +35,7 @@ Recipe on the branch: Cycles at 128 samples, seed 4801, two light keys (l160, l1
 | Hub, 34 px | `mat::polished` collar 3 px wide on a black skirt, round a flat matt cap | a glint on the collar, the skirt dark | none | rendered 40 px wide with a glossy dome, hardly visible | collar, skirt and cap told apart |
 | Cone round the face | gloss black, `mat::matte` with `.rough(0.12)` to start | mirrors print and zone | none | missing | numerals upside down in it, faint |
 | Ring, at the cone's outer edge | polished, .70, roughness .16 | broken where the hood shades it | none | nearly black: the whole cowl peaks at 0.15 | brightest 10 degrees at least 7 times the darkest |
-| Large hoods (496 round 344) | black padded PVC, .018; throat glossier, roughness .30 | rolled mouth lit on one side; a long reflection that ends before the cone | PVC grain | curved throat rendered 2026-12-16, not committed: a wide soft grey ring, no grain | beside `ref_13`: near-black wall, one crisp window reflection, pebbles on the roll |
+| Large hoods (496 round 344) | black padded PVC, .018; throat glossier, roughness .30 | rolled mouth lit on one side; a long reflection that ends before the cone | PVC grain | curved throat rendered 2026-12-16 (`a4023cc9`): a wide soft grey ring, no grain; the reflection at the top leans green (OKLCH hue 173, chroma 0.008), and on `ref_13` none does (hues 82, 271 and 301, chroma 0 to 0.009) | beside `ref_13`: near-black wall, one crisp window reflection, pebbles on the roll |
 | Small hoods (160 round 110) | the same | the same | PVC grain | as above | reads as a tube at its real size |
 
 No flat glass: its reflection would lie on live data (shared rules).

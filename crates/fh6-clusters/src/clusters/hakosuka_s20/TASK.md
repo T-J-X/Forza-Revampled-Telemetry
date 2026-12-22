@@ -3,16 +3,17 @@
 ## Now
 
 - Stage: board. r5 passed R0 on 2026-12-16. Round r6 comes before new plates, because it changes the scale, the pointers, the counter windows, the small gauges and the edge round the face.
-- On the branch, not on `main`: the recipe and Blender parts for board r5 (`3e1a737a`, 2026-12-16 16:30 UTC). The dash itself is not written: `mod.rs` is the scaffold on the branch and on `main` (`9cdcf267`).
-- Not committed: 18 files in the worktree `dash-hakosuka-s20-b617af`, the parts rendered again with the curved throat (2026-12-16 17:57 UTC).
+- **The dash rests** since 2026-12-22: it stands in line 6 of `orchestrators\ETA-ALL-DASHES.md`, and Lead · Efficiency rings when a place is free.
+- On the branch, not on `main`: the recipe and the Blender parts at r5 sizes, with the curved throat since 2026-12-22 (`a4023cc9`). The dash itself is not written: `mod.rs` is the scaffold on the branch and on `main` (`9cdcf267`). Nothing is uncommitted, and `main` is merged in (`505aeaa1`).
+- The curved throat works: soft reflections that move with the light, static p95 0.036 and peak 0.342 on both keys. It has no grain, no cone and no broken ring yet, so it did not go to Asset check: r6 replaces it. Beside the car: `renders\2026-12-16_blender_r5c\ref13_vs_straight_vs_curved.png` in the dash's folder.
 - Lead · Design passed board r5 (R0, 2026-12-16 10:52, with Blender as the next step; now r6 goes first) and sent back the v3 parts before it (10:40: the cowls read as flat discs). Asset check has no row for the r5 parts.
-- On 2026-12-21 branch, posts and mailbox held nothing newer than 2026-12-16. Two mailbox rows are open: orch-retro's RAM limit, and since 2026-12-22 Lead · Design's answer that the second hand does not return.
+- No mailbox row is open (2026-12-22). Lead · Design's answers 179 to 183 stand in item 1; the second hand does not return.
 - Needs: Penpot and a review, then the 3070, then a build slot, WSL goldens and a panel seat.
 - These pages were rewritten on 2026-12-21 from `3e1a737a`. The old ones are in `D:\FH6\dashes\hakosuka_s20\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Commit the 18 files with explicit paths. Then copy `gen_r5.js.txt` into a folder `r6` beside r5 and redraw the two large dials from the table in item 1: ticks through the band, numerals by their nearest edge, the car's pointer with its tail, both counter wells, the black cone with the bright ring at its outer edge. Proof: one sheet at one scale with `ref_20`, `ref_13`, r5 and r6, where at 4x no numeral of r6 touches a tick, the band or the edge.
+Copy `gen_r5.js.txt` into a folder `r6` beside r5 and redraw the two large dials from the table in item 1: ticks through the band, numerals by their nearest edge, the car's pointer with its tail, both counter wells, the black cone with the bright ring at its outer edge. Proof: one sheet at one scale with `ref_20`, `ref_13`, r5 and r6, where at 4x no numeral of r6 touches a tick, the band or the edge.
 
 ## Left, in order
 
@@ -52,7 +53,7 @@ Done when: Lead · Design passes r6 with, at 4x, no numeral on a tick, the band 
 
 ### 2. All parts in one Blender round
 Lane: the 3070
-Every row of the Blender plan, after its four changes. The still parts as one assembly; the pointers in 8 light renders; the drum with 12 faces; the counter wheels. The next queue slot then settles light, grain, depth and the moving parts at once.
+Every row of the Blender plan, after its four changes. The PVC picture comes first, drawn again as a patch (SKILLS.md, "Grains"): `tile-vet` refuses today's tile. The still parts as one assembly; the pointers in 8 light renders; the drum with 12 faces; the counter wheels. The next queue slot then settles light, grain, depth and the moving parts at once.
 Done when: the speedometer beside `ref_13` and a film still has no part that reads flatter; every static highlight stays at 0.35 or less with p95 at 0.20 or less on both keys; every moving part turns round its pivot without a wobble; and each part has a master and a runtime file.
 - Done: no
 
@@ -74,6 +75,7 @@ Done when: the flash audit over at least 21 held frames finds only the jewel; th
 
 ### 6. Handover, closing review, panel, merge
 Lane: a review, a panel seat, WSL goldens
+Before `ready`: take the 39 files of other dashes off the branch in one commit, `git checkout origin/main -- <path>` for the 15 that `main` has and `git rm` for the other 24. They belong to GlyphDotMatrix, GtrNismoMfd, SynthwaveOutrun, ZNismoSport and `categories/retro`. `git diff --name-only origin/main...HEAD` may then show only this dash's own files (Lead · TJX desk, 2026-12-22, `orchestrators\codex\BOARD.md` no. 92). That is newer than orch-retro's "keep them" of 2026-12-16.
 Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed or reported, and `MERGED HakosukaS20` is posted.
 - Done: no
 
