@@ -43,6 +43,11 @@ const VARY: f32 = 0.14;
 /// How wide the border between two plies is (px).
 const SOFT: f32 = 2.4;
 
+/// How much of the picture's contrast the map keeps. The shared carbon material raises a bump from its
+/// picture, and this carbon is milled flat: its bands differ in tone and in the lie of their fibres, not
+/// in height. So the map is all but even, and [`PlyMap::greys`] spreads its greys again.
+const RELIEF: f32 = 0.1;
+
 /// One view's carbon, as the materials read it.
 #[derive(Debug, Clone)]
 pub struct PlyMap {
@@ -61,12 +66,19 @@ impl PlyMap {
     pub fn at(v: &View, dir: &Path, stamp: String) -> Self {
         let [x, y, w, _] = v.anchor.envelope;
         Self {
-            colour: dir.join(format!("ply_{}.png", v.tag)),
+            colour: dir.join(format!("ply_{}_even.png", v.tag)),
             direction: dir.join(format!("ply_{}_direction.png", v.tag)),
             corner: [x, y],
             tile: w,
             stamp,
         }
+    }
+
+    /// The reflectances a material has to give the map's black and white so that the picture's own lie
+    /// at `dark` and `light`.
+    pub fn greys(dark: f32, light: f32) -> [f32; 2] {
+        let (mid, half) = (0.5 * (dark + light), 0.5 * (light - dark) / RELIEF);
+        [mid - half, mid + half]
     }
 }
 
@@ -203,8 +215,16 @@ fn squared(v: &View, picture: &Img) -> Img {
     out
 }
 
-/// Makes the carbon of `v` in `dir`, or finds it there: the layout, SDXL's picture of it and the
-/// two maps.
+/// `picture` with its greys drawn together about the middle ([`RELIEF`]).
+fn evened(picture: &Img) -> Img {
+    Img::from_fn(picture.w, picture.h, 3, |i, j| {
+        let l = 0.5 + RELIEF * (picture.get(i, j, 0) - 0.5);
+        [l, l, l, 1.0]
+    })
+}
+
+/// Makes the carbon of `v` in `dir`, or finds it there: the layout, SDXL's picture of it, the master
+/// and the two maps.
 pub fn make(paths: &Paths, v: &View, dir: &Path) -> Result<PlyMap> {
     std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     let source = img::encode_png(&layout(v), false, true)?;
@@ -215,7 +235,7 @@ pub fn make(paths: &Paths, v: &View, dir: &Path) -> Result<PlyMap> {
     job.init = Some((name.clone(), DENOISE));
     job.prefix = format!("rattrapante_ply_{}", v.tag);
     let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
-    let stamp = crate::ledger::fingerprint(&[graph.as_bytes(), &source]);
+    let stamp = crate::ledger::fingerprint(&[graph.as_bytes(), &source, &RELIEF.to_le_bytes()]);
     let map = PlyMap::at(v, dir, stamp);
     let mark = dir.join(format!("ply_{}.fp", v.tag));
     let fresh = map.colour.is_file()
@@ -251,7 +271,9 @@ pub fn make(paths: &Paths, v: &View, dir: &Path) -> Result<PlyMap> {
     let raw = dir.join(format!("ply_{}_sdxl.png", v.tag));
     img::write_file(&raw, &picture)?;
     img::write_file(&dir.join(format!("ply_{}_layout.png", v.tag)), &source)?;
-    img::save_png(&squared(v, &img::load(&raw)?), &map.colour, false, true)?;
+    let master = squared(v, &img::load(&raw)?);
+    img::save_png(&master, &dir.join(format!("ply_{}.png", v.tag)), false, true)?;
+    img::save_png(&evened(&master), &map.colour, true, false)?;
     img::save_png(&directions(v), &map.direction, false, false)?;
     img::write_file(&mark, map.stamp.as_bytes())?;
     Ok(map)
@@ -303,7 +325,7 @@ mod tests {
     fn the_plies_are_those_of_the_chosen_look_test() {
         // Tone, lie and grain of variant 5 of 2026-12-22 (`boards/v4/proto/ply2.mjs`).
         for ([x, y], want) in [
-            ([0.00, 100.00], [0.8105, -0.7854, 0.6659]),
+            ([0.00, 100.00], [0.8105, -std::f32::consts::FRAC_PI_4, 0.6659]),
             ([-300.00, 150.00], [0.1158, 0.0000, 0.1163]),
             ([212.50, 131.25], [0.2856, 0.2065, 0.2416]),
             ([-120.50, 118.50], [0.0233, 0.0000, 0.0247]),
@@ -313,6 +335,17 @@ mod tests {
             for (got, want) in [p.tone, p.lie, luma(x, y)].into_iter().zip(want) {
                 assert!((got - want).abs() < 2e-3, "{x} {y}: {got}, not {want}");
             }
+        }
+    }
+
+    #[test]
+    fn the_even_map_gives_the_pictures_greys_back() {
+        let [dark, light] = PlyMap::greys(0.006, 0.16);
+        for l in [0.0f32, 0.06, 0.5, 0.75, 1.0] {
+            let even = evened(&Img::from_fn(1, 1, 3, |_, _| [l, l, l, 1.0])).get(0, 0, 0);
+            assert!((even - 0.5).abs() <= 0.5 * RELIEF + 1e-6);
+            let shown = dark + (light - dark) * even;
+            assert!((shown - (0.006 + 0.154 * l)).abs() < 1e-5, "{l}: {shown}");
         }
     }
 

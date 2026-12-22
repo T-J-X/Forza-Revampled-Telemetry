@@ -72,15 +72,16 @@ pub fn recess() -> Mat {
 /// fibres lying as the ply map says, so the bands trade places as the light swings. `light` is the
 /// reflectance of the brightest ply.
 pub fn ply(name: &str, map: &PlyMap, at: [f32; 2], light: f32) -> Mat {
+    let [dark, light] = PlyMap::greys(0.006, light);
     // The map's tile runs right and down from the envelope's corner; Blender's v runs up.
     let origin = [map.corner[0] - at[0], -(map.corner[1] - at[1] + map.tile)];
     mat::forged(&map.colour.to_string_lossy(), map.tile)
         .named(name)
-        .rough(0.36)
+        .rough(0.32)
         .set("direction", map.direction.to_string_lossy().as_ref())
         .set("origin_px", serde_json::json!(origin))
         .set("coat", 0.0)
-        .set("dark", 0.006)
+        .set("dark", dark)
         .set("light", light)
         .set("aniso", 0.35)
         .set("sparkle", 1.0)

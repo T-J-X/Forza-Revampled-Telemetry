@@ -338,6 +338,14 @@ const SETTING: Grade = Grade {
     },
     ..HARDWARE
 };
+/// The case's edge, as an invented part: a steady 0.10 round its studio's soft ring, and what faces the
+/// key stands out of it, to about 0.23.
+const CASING: Grade = Grade {
+    gain: 0.3,
+    shoulder: Shoulder::Even { knee: 0.10, cap: 0.34 },
+    tint: rim_only,
+    ..HARDWARE
+};
 /// The hands: they turn every frame, and they are what is read.
 const HANDS: Grade = Grade {
     gain: 3.4,
@@ -855,10 +863,7 @@ fn movement(v: &View) -> Vec<Picture> {
         vec![parts::case_rim(v)],
     );
     case.lamps = CASE;
-    case.grade = Grade {
-        tint: rim_only,
-        ..SETTING
-    };
+    case.grade = CASING;
     let mut out = vec![
         teeth,
         of(

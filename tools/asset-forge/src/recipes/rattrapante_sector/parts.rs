@@ -756,7 +756,7 @@ pub fn wheel_pins() -> Vec<Part> {
         let at = polar(r, side);
         let hole = vec![m::smooth("sink_wall", 0.34), m::smooth("sink_floor", 0.32), m::recess()];
         out.push(Part::lathe(&format!("sink_{tag}"), at, z, sink.clone(), hole));
-        let head = vec![m::smooth("pin_head", 0.30), m::smooth("pin_edge", 0.20)];
+        let head = vec![m::smooth("pin_head", 0.30), m::smooth("pin_edge", 0.34)];
         out.push(Part::lathe(&format!("pin_{tag}"), at, z, pin.clone(), head));
     }
     out
@@ -912,11 +912,14 @@ pub fn lens_setting(v: &View) -> Part {
 /// The sapphire itself, black, so that a render of it holds only what it reflects: a 6 px bevel
 /// round a flat face.
 pub fn crystal(v: &View) -> Part {
+    /// How steep the bevel is: under 0.52 it looks past the studio's strips at rest and with the
+    /// light on the right, and the glass is not there (tried in both views, 2026-12-22).
+    const LEAN: f32 = 0.54;
     let f = lens_field(v);
     let zones = [
         Zone {
             to: 6.0,
-            height: Box::new(|_, _, d| 9.5 - (6.0 - d) * 0.5),
+            height: Box::new(|_, _, d| 9.5 - (6.0 - d) * LEAN),
             mat: 0,
         },
         Zone {
