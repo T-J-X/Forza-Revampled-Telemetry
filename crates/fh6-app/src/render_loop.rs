@@ -41,8 +41,9 @@ const IDLE_WAIT: Duration = Duration::from_millis(50);
 /// waited for, and on the road (AGENTS.md rule 7: under 1 ms of CPU for all of it).
 const ARRIVE_WAITING_MS: f64 = 2.0;
 const ARRIVE_DRIVING_MS: f64 = 0.3;
-/// Longest wait for the first dash to be complete; what is missing then comes in later.
-const FIRST_DASH_WAIT: Duration = Duration::from_secs(2);
+/// Longest wait for a dash to be complete. After it the dash shows as it is and the rest comes in
+/// later: a disk that hangs must not keep what the driver chose off the screen.
+const LONGEST_WAIT: Duration = Duration::from_secs(2);
 /// Fallback refresh interval when DWM timing is unavailable.
 const FALLBACK_REFRESH: Duration = Duration::from_micros(16_667);
 /// Benchmarks discard this much warm-up.
@@ -475,7 +476,7 @@ struct Active {
     born: Instant,
     /// Its pictures that are still on their way ([`Kit::load_in_background`]).
     awaited: Vec<ImageId>,
-    /// It has every picture and letter it shows.
+    /// It has every picture and letter it shows (or has waited [`LONGEST_WAIT`] for them).
     complete: bool,
 }
 
@@ -504,7 +505,7 @@ impl Active {
             self.cluster.draw(p, layout);
             self.charm.draw(p, logo);
         });
-        self.complete = letters && self.awaited.is_empty();
+        self.complete = (letters && self.awaited.is_empty()) || self.born.elapsed() >= LONGEST_WAIT;
     }
 
     /// Waits until the dash has all it shows, the letters of a chosen `font` included: at the
@@ -515,7 +516,7 @@ impl Active {
         loop {
             let has_font = font.is_none_or(|font| kit.fonts_mut().ensure_preloaded(font));
             self.rehearse(kit, layout, logo);
-            if (self.complete && has_font) || started.elapsed() >= FIRST_DASH_WAIT {
+            if (self.complete && has_font) || started.elapsed() >= LONGEST_WAIT {
                 break;
             }
             thread::sleep(Duration::from_millis(1));
