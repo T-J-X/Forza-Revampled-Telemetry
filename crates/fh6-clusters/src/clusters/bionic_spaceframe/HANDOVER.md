@@ -64,6 +64,8 @@ Recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs`, one command: `asset
 
 Plate v2 passed Asset check and Lead · Design's stage 4 on 2026-12-16. Plate v3 replaces it for the realism bar of 2026-12-21 (`film-grade-hardware`). Lead · Design cleared its seven differences from the board on 2026-12-22 (06:53 UTC): paler blasted aluminium, zinc bolts, a brick bond line at the strut joints, milled lips round the openings, and three small moves that make room for them (beam feet 9 px lower, tyre bosses 3 px larger, module bolts 5 px further out).
 
+Two more came out of a CPU preview of the casting before the first render (`masters\casting_preview.mjs`, the recipe's own maths): the webs in the crotches are hollow arcs that swell into the members and leave triangular windows, as on the 21C's rocker and uprights (`ref_05`), where the board has thin straight gussets; and the beam's lower chords bow 14 px instead of 9, so that no slit is left against the beam.
+
 ## Changes from the real car and from the brief
 
 - The 21C's own cluster is a screen in a carbon binnacle. This dash takes the printed chassis instead: node castings, collared struts with a bond line, webbed crotches, turned bosses, flange bolts (`RESEARCH.md`, parts kept).

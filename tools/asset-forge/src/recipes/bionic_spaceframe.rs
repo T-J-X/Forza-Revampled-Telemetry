@@ -35,7 +35,7 @@
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::{self, Frame};
-use crate::hero::geom::{smin, Mesh, Profile};
+use crate::hero::geom::{Mesh, Profile};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::rig::{Light, SWING};
@@ -187,7 +187,7 @@ struct Frame3 {
 const DIP: f32 = 2.5;
 /// How far the beam's lower chords bow away from it (px), as the braces of the 21C's dash carrier
 /// do (`ref_02`, top).
-const CHORD_BOW: f32 = 9.0;
+const CHORD_BOW: f32 = 14.0;
 
 impl Frame3 {
     fn find(&self, id: &str) -> usize {
@@ -317,15 +317,23 @@ impl Frame3 {
         f
     }
 
-    /// The thin bridges that web a node's crotches: between two neighbouring members an arc that
-    /// bellies in towards the node, so the opening left behind it is a rounded lightening window
-    /// (the 21C's uprights, `ref_05`). Three-dimensional points.
+    /// The bridges that web a node's crotches (the 21C's uprights and rocker, `ref_05`): between
+    /// two neighbouring members an arc hollow towards the open side, which leaves a rounded
+    /// triangular window at the boss. A crotch too wide for one gets a deep fillet against the
+    /// boss instead. Three-dimensional points.
     fn webs(&self) -> Vec<Vec<[f32; 3]>> {
         let mut out = Vec::new();
         for n in self.nodes.iter().filter(|n| matches!(n.kind, Kind::Tyre | Kind::Foot)) {
             let mut d = n.dirs.clone();
             d.sort_by(f32::total_cmp);
-            let l = n.r + if n.kind == Kind::Tyre { 32.0 } else { 27.0 };
+            // How far out the arcs spring from the members: past the socket of a tyre, and far
+            // enough along the acute corners of the beam for a window to open.
+            let l = n.r
+                + match (n.kind, n.id) {
+                    (Kind::Tyre, _) => 32.0,
+                    (_, "BFL" | "BFR") => 49.0,
+                    _ => 36.0,
+                };
             for i in 0..d.len() {
                 let mut gap = d[(i + 1) % d.len()] - d[i];
                 if gap <= 0.0 {
@@ -335,13 +343,19 @@ impl Frame3 {
                     continue;
                 }
                 let on = |a: f32, r: f32| [n.at[0] + a.cos() * r, n.at[1] + a.sin() * r];
-                let (p, q) = (on(d[i], l), on(d[i] + gap, l));
-                // The arc's middle stands 0.8 of the way out.
-                let c = on(d[i] + gap * 0.5, l * (1.6 - (gap * 0.5).cos()));
+                // The ends stop 5 px short of the members' axes: no hump on their far side.
+                let inset = 5.0 / l;
+                let (p, q) = (on(d[i] + inset, l), on(d[i] + gap - inset, l));
+                // How far out the arc's middle stands: never past its chord, and on the boss
+                // where less than 12 px would be left between the two.
+                let chord = (0.5 * gap - inset).cos();
+                let open = l * (0.94 * chord).min(0.8);
+                let middle = if open < n.r + 12.0 { 0.92 * n.r } else { open };
+                let c = on(d[i] + gap * 0.5, 2.0 * middle - l * chord);
                 out.push(
-                    (0..=12)
+                    (0..=32)
                         .map(|k| {
-                            let t = k as f32 / 12.0;
+                            let t = k as f32 / 32.0;
                             let (u, v, w) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
                             [
                                 u * p[0] + v * c[0] + w * q[0],
@@ -639,12 +653,21 @@ struct Tube {
     s: Vec<f32>,
     ra: f32,
     rb: f32,
+    /// How much wider its ends are than its middle (a share of the radius), and where along each
+    /// half (0 the middle, 1 the end) it starts to widen.
+    flare: [f32; 2],
     /// Where a socket joint notches the member (running length).
     notches: Vec<f32>,
 }
 
+/// The members' flare: waisted like printed bone.
+const BONE: [f32; 2] = [0.45, 0.45];
+/// The webs' radius at the middle (px) and their flare: they grow out of the members.
+const WEB_R: f32 = 4.2;
+const WEB: [f32; 2] = [0.95, 0.1];
+
 impl Tube {
-    fn new(pts: Vec<[f32; 3]>, ra: f32, rb: f32) -> Self {
+    fn new(pts: Vec<[f32; 3]>, ra: f32, rb: f32, flare: [f32; 2]) -> Self {
         let mut s = vec![0.0; pts.len()];
         for i in 1..pts.len() {
             let (a, b) = (pts[i - 1], pts[i]);
@@ -655,6 +678,7 @@ impl Tube {
             s,
             ra,
             rb,
+            flare,
             notches: Vec::new(),
         }
     }
@@ -663,10 +687,18 @@ impl Tube {
         self.s.last().copied().unwrap_or(0.0)
     }
 
-    /// The radius at running length `s`, without its notches: waisted like printed bone.
+    /// The radius at running length `s`, without its notches. The flare levels out at both ends,
+    /// so no ridge shows where the member runs into its round cap.
     fn radius(&self, s: f32) -> f32 {
         let t = (s / self.length().max(1e-3)).clamp(0.0, 1.0);
-        lerp(self.ra, self.rb, t) * (1.0 + 0.45 * (2.0 * t - 1.0).abs().powi(4))
+        let [share, from] = self.flare;
+        let flare = img::smoothstep(from, 1.0, (2.0 * t - 1.0).abs());
+        lerp(self.ra, self.rb, t) * (1.0 + share * flare)
+    }
+
+    /// The widest it gets (px).
+    fn widest(&self) -> f32 {
+        self.ra.max(self.rb) * (1.0 + self.flare[0])
     }
 
     /// Signed distance from `p` to the member's surface.
@@ -718,7 +750,20 @@ enum Plan {
     Band(Vec<[f32; 2]>, f32, f32),
 }
 
-/// One body of the casting, smooth-unioned into the ones before it over `blend` px.
+/// The union of two bodies with a fillet between them that reaches `k` px. Its curvature starts
+/// from nothing, so no crease shows where it begins.
+fn fillet(a: f32, b: f32, k: f32) -> f32 {
+    if k <= 0.0 {
+        return a.min(b);
+    }
+    let h = (k - (a - b).abs()).max(0.0) / k;
+    a.min(b) - h * h * h * k / 6.0
+}
+
+/// The widest fillet (px).
+const FILLET: f32 = 16.0;
+
+/// One body of the casting, joined to the ones before it with a fillet of `blend` px.
 #[derive(Debug, Clone)]
 struct Body {
     plan: Plan,
@@ -793,26 +838,27 @@ impl Casting {
             [-184.0, -184.0, 184.0, 184.0],
         );
         for t in tubes(&fr) {
-            let b = bbox(t.pts.iter().map(|p| [p[0], p[1]]), t.ra.max(t.rb) * 1.5);
-            c.push(Plan::Tube(t), [0.0; 2], 0.0, 11.0, b);
+            let b = bbox(t.pts.iter().map(|p| [p[0], p[1]]), t.widest());
+            c.push(Plan::Tube(t), [0.0; 2], 0.0, FILLET, b);
         }
         for pts in fr.webs() {
-            let b = bbox(pts.iter().map(|p| [p[0], p[1]]), 6.0);
-            c.push(Plan::Tube(Tube::new(pts, 3.7, 3.7)), [0.0; 2], 0.0, 9.0, b);
+            let t = Tube::new(pts, WEB_R, WEB_R, WEB);
+            let b = bbox(t.pts.iter().map(|p| [p[0], p[1]]), t.widest());
+            c.push(Plan::Tube(t), [0.0; 2], 0.0, FILLET, b);
         }
         // The two module frames, grown out of the members, with a boss at each corner.
         for id in ["SPD", "TIL"] {
             let at = fr.at(id);
             let outer = hexagon(at, HEX_OUT);
             let b = bbox(outer.iter().copied(), 1.0);
-            c.push(Plan::Band(outer, 2.0, 18.5), [3.0, HEX_TOP], 6.0, 12.0, b);
+            c.push(Plan::Band(outer, 2.0, 18.5), [3.0, HEX_TOP], 6.0, FILLET, b);
             for v in hexagon(at, HEX_BOLT) {
-                c.boss(v, 11.5, [3.0, 26.0], 3.5, 8.0);
+                c.boss(v, 11.5, [3.0, 26.0], 3.5, 12.0);
             }
         }
         // Lamp bars and the two column-mount pads, the pads with a raised lug at each end.
         for p in LAMPS {
-            c.solid(stadium(p, 95.0, 41.0), [1.0, LAMP_TOP], 3.5, 8.0);
+            c.solid(stadium(p, 95.0, 41.0), [1.0, LAMP_TOP], 3.5, 12.0);
         }
         for side in [-1.0_f32, 1.0] {
             let at = [side * PAD_X, PAD_Y];
@@ -820,23 +866,23 @@ impl Casting {
                 stadium(at, 2.0 * (PAD_HALF + PAD_R), 2.0 * PAD_R),
                 [1.0, PAD_TOP],
                 6.0,
-                12.0,
+                FILLET,
             );
             for dx in [-PAD_BOLT, PAD_BOLT] {
-                c.boss([at[0] + dx, at[1]], 19.0, [1.0, 27.0], 3.5, 6.0);
+                c.boss([at[0] + dx, at[1]], 19.0, [1.0, 27.0], 3.5, 9.0);
             }
         }
         // Upright bosses at the nodes and the beam's ends, their tops machined.
         for n in fr.nodes.iter().filter(|n| n.r > 0.0) {
             if n.id == "H2" {
-                c.boss(STROBE, STROBE_BOSS[0], [2.0, STROBE_BOSS[1]], 4.0, 9.0);
+                c.boss(STROBE, STROBE_BOSS[0], [2.0, STROBE_BOSS[1]], 4.0, 13.5);
             } else {
                 let round = if n.kind == Kind::Tyre { 5.0 } else { 3.5 };
-                c.boss(n.lug(), n.r, [1.0, n.top], round, 10.0);
+                c.boss(n.lug(), n.r, [1.0, n.top], round, 15.0);
             }
         }
         for x in [-BEAM_BOLT, BEAM_BOLT] {
-            c.boss([x, -278.0], 20.0, [5.0, 34.0], 4.0, 7.0);
+            c.boss([x, -278.0], 20.0, [5.0, 34.0], 4.0, 10.5);
         }
         // Every machined face is cut flat: the openings, the tyre sockets, the bolts' spot faces
         // and the strobe's seat.
@@ -885,8 +931,8 @@ impl Casting {
         self.solid(circle(at, r), z, round, blend);
     }
 
-    /// Bins every body into the cells it can touch. A smooth union reaches `blend` px, and the
-    /// widest is 12, so 16 px of margin keep every column exact near the surface.
+    /// Bins every body into the cells it can touch. No fillet reaches further than [`FILLET`], so
+    /// that margin keeps every column exact at the surface.
     fn bin(&mut self) {
         let rows = (ENV[3] / CELL).ceil() as usize;
         self.cells = vec![Vec::new(); self.cols * rows];
@@ -894,10 +940,10 @@ impl Casting {
             for j in 0..rows {
                 for i in 0..self.cols {
                     let (x, y) = (ENV[0] + i as f32 * CELL, ENV[1] + j as f32 * CELL);
-                    if b.bounds[0] < x + CELL + 16.0
-                        && b.bounds[2] > x - 16.0
-                        && b.bounds[1] < y + CELL + 16.0
-                        && b.bounds[3] > y - 16.0
+                    if b.bounds[0] < x + CELL + FILLET
+                        && b.bounds[2] > x - FILLET
+                        && b.bounds[1] < y + CELL + FILLET
+                        && b.bounds[3] > y - FILLET
                     {
                         self.cells[j * self.cols + i].push(k as u16);
                     }
@@ -933,7 +979,7 @@ impl Casting {
                 Plan::Tube(t) => t.dist([x, y, z]),
                 _ => extruded(*flat, z, b.z, b.round),
             };
-            smin(d, v, b.blend)
+            fillet(d, v, b.blend)
         })
     }
 
@@ -1146,7 +1192,7 @@ fn tubes(fr: &Frame3) -> Vec<Tube> {
                     [p[0], p[1], lerp(za, zb, t) - DIP * (PI * t).sin()]
                 })
                 .collect();
-            Tube::new(pts, m.ra, m.rb)
+            Tube::new(pts, m.ra, m.rb, BONE)
         })
         .collect();
     for j in joints(fr, &v) {
@@ -1169,11 +1215,11 @@ struct Joint {
 /// negative, from its end) and the side the collar is on.
 const JOINTS: [(&str, &str, f32, f32); 14] = [
     ("TF1", "BFR", 70.0, 1.0),
-    ("TF1", "BFR", -62.0, -1.0),
+    ("TF1", "BFR", -86.0, -1.0),
     ("TF2", "BFL", 70.0, 1.0),
-    ("TF2", "BFL", -62.0, -1.0),
-    ("SPD", "BFL", -72.0, -1.0),
-    ("TIL", "BFR", -72.0, -1.0),
+    ("TF2", "BFL", -86.0, -1.0),
+    ("SPD", "BFL", -86.0, -1.0),
+    ("TIL", "BFR", -86.0, -1.0),
     ("RL", "PADL", 118.0, 1.0),
     ("RR", "PADR", 118.0, 1.0),
     ("BL", "PADL", 73.0, 1.0),
