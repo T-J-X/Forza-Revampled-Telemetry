@@ -1087,8 +1087,9 @@ mod tests {
         let whole = |i: usize| cells[GREEN - 1].v[i] + cells[glow::STAGES - 1].v[i];
         let ring = &cells[glow::STAGES];
         assert!((0..ring.v.len()).all(|i| (whole(i) - ring.v[i]).abs() < 0.05));
-        // The road beside the car never clips, so the light's shape survives.
-        assert!(ring.v.iter().filter(|v| **v > 1.0).count() * 100 < ring.v.len());
+        // It never clips, so the light's shape survives, and it uses nearly the whole range.
+        let top = ring.v.iter().copied().fold(0.0_f32, f32::max);
+        assert!(top <= 1.0 && top > 0.9, "{top}");
         assert!((img::srgb_decode(light(ring).get(0, 0, 0))).abs() < 1e-4);
     }
 

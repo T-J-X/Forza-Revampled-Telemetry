@@ -41,6 +41,9 @@ const TUBE_HEIGHT: f64 = 11.0;
 /// From the tube, the underglow is whole up to the first distance and gone at the second (px),
 /// inside the frame on every side: the light ends as a halo round the car, never as a box.
 const HALO: [f64; 2] = [34.0, 84.0];
+/// Where the tube bends its light gathers, to 1.11 times what it throws along a straight. The
+/// plate keeps room for that, so nothing clips when it is saved.
+const HEADROOM: f64 = 1.12;
 /// Where the headlamps and the brake lamps are (right side), and how high.
 const HEADLAMP: [f64; 2] = [53.0, -156.0];
 const BRAKE_LAMP: [f64; 2] = [62.0, 152.0];
@@ -145,7 +148,7 @@ pub fn underglow(from: usize, to: usize) -> Light {
             .sum()
     };
     // Straight below a long tube of points `s` apart the sum is 2 / (h · s).
-    let full = 2.0 / (TUBE_HEIGHT * 2.0);
+    let full = HEADROOM * 2.0 / (TUBE_HEIGHT * 2.0);
     Light::over(GLOW_FRAME, |x, y| halo(x, y) * falls(x, y) / full)
 }
 
