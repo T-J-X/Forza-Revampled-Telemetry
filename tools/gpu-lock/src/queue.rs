@@ -28,10 +28,11 @@
 //! A run that is `--alone` ([`wait_alone`]) needs the card and every light slot. While it is the
 //! first in line for the card it goes to the front of the light line, so no light job starts any
 //! more, and only when it has all of them does it take the card. Until then the next card job
-//! goes first. So the card never stands idle for it while somebody else could use it: on 2026-12-22
-//! measurements took the card first and then held it idle for up to 13 minutes, waiting for light
-//! jobs. It gives the light slots back when a merge job goes ahead of it, when the job on the card
-//! needs one itself, and when one job keeps the card for [`LIGHT_HELD`] after it had them all.
+//! goes first. The light jobs already in line go before it ([`LightLine`]). So the card never
+//! stands idle for it while somebody else could use it: on 2026-12-22 measurements took the card
+//! first and then held it idle for up to 13 minutes, waiting for light jobs. It gives the light
+//! slots back when a merge job goes ahead of it, when the job on the card needs one itself, and
+//! when one job keeps the card for [`LIGHT_HELD`] after it had them all.
 //!
 //! An id is the time the run joined in nanoseconds, then its process id, both zero-padded, so
 //! the names sort in the order the runs joined. Each place has a class ([`Priority`], the
@@ -99,6 +100,11 @@ const FULL_LOOK: Duration = Duration::from_secs(30);
 /// gives them back until the card changes hands. The longest card job on 2026-12-22 took 19 min.
 const LIGHT_HELD: Duration = Duration::from_secs(20 * 60);
 
+/// How long a run that is `--alone` lets the light jobs go first that were in line before it. In
+/// the afternoon of 2026-12-22 three card jobs in ten were measurements. Played back, all runs
+/// together wait almost twice as long when each of those closes the light lane at once.
+const LIGHT_LINE_FIRST: Duration = Duration::from_secs(10 * 60);
+
 /// How long the place of a run that gave up waiting (`--wait-minutes`) is kept for its thread.
 pub const KEPT_SECS: u64 = 15 * 60;
 
@@ -141,9 +147,9 @@ pub const PAST_LIMIT_GRACE_SECS: u64 = 120;
 pub enum Lane {
     /// The PC's card: one job at a time.
     Local,
-    /// The jobs that hardly use the PC's card, two at a time beside the `local` one: review
-    /// renders, sequences, before and after frames. On 2026-12-22 one dash's review pictures held
-    /// the card for ten minutes at 2 % load while the renders that fill it waited.
+    /// The jobs that hardly use the PC's card, two at a time beside the `local` one and a third with
+    /// enough RAM: review renders, sequences, before and after frames. On 2026-12-22 one dash's review
+    /// pictures held the card for ten minutes at 2 % load while the renders that fill it waited.
     Light,
     /// The rented cloud pods: up to ten jobs at once, two on each of up to five pods.
     Cloud,
@@ -768,6 +774,11 @@ impl View {
         self.slots.len() - self.holders().count()
     }
 
+    /// Whether a run that is `--alone` has one of the lane's slots.
+    fn closed(&self) -> bool {
+        self.holders().any(|lock| lock.ticket.as_deref().is_some_and(is_front))
+    }
+
     /// Whether the build lane has all the golden runs it lets go at once.
     fn goldens_full(&self) -> bool {
         let running = self.holders().filter(|lock| is_golden_run(&lock.who.job)).count();
@@ -799,7 +810,7 @@ impl View {
         if self.turn()?.id != id {
             return None;
         }
-        if self.holders().any(|lock| lock.ticket.as_deref().is_some_and(is_front)) {
+        if self.closed() {
             return Some(Pause::Measuring);
         }
         let needs_mb = ram_for(self.lane, self.holders().count(), me.priority)?;
@@ -1744,19 +1755,61 @@ pub enum Alone {
     GaveUp,
 }
 
-/// [`LIGHT_HELD`], or the tests' stand-in (`GPU_LOCK_TEST_LIGHT_HELD_SECS`).
-fn light_held() -> Duration {
-    std::env::var("GPU_LOCK_TEST_LIGHT_HELD_SECS")
+/// The light jobs that go before a run that is `--alone`: those in line when it became the first for
+/// the card, or when the measurement before it ended. They do so for [`LIGHT_LINE_FIRST`] at most,
+/// and not while the card would stand idle for them.
+#[derive(Debug)]
+struct LightLine {
+    patience: Duration,
+    ahead: Option<(Vec<String>, Instant)>,
+}
+
+impl LightLine {
+    fn new() -> Self {
+        Self {
+            patience: patience("GPU_LOCK_TEST_LIGHT_LINE_SECS", LIGHT_LINE_FIRST),
+            ahead: None,
+        }
+    }
+
+    /// Whether the run `who` does not ask for the light slots yet.
+    fn goes_first(&mut self, home: &Home, who: &Who) -> bool {
+        let view = scan(home, Lane::Light, None);
+        if view.closed() {
+            self.ahead = None;
+            return true;
+        }
+        let (ids, since) = self.ahead.get_or_insert_with(|| {
+            let ids: Vec<String> = view.waiting().map(|ticket| ticket.id.clone()).collect();
+            if !ids.is_empty() {
+                let detail = format!("run --alone, to the light jobs in line: {}", ids.len());
+                home.log(Lane::Light, "-", "yields", who, &detail);
+            }
+            (ids, Instant::now())
+        });
+        since.elapsed() < self.patience && view.waiting().any(|ticket| ids.contains(&ticket.id))
+    }
+}
+
+/// `usual`, or the seconds that the tests set in `variable`.
+fn patience(variable: &str, usual: Duration) -> Duration {
+    std::env::var(variable)
         .ok()
         .and_then(|secs| secs.parse().ok())
-        .map_or(LIGHT_HELD, Duration::from_secs)
+        .map_or(usual, Duration::from_secs)
+}
+
+/// [`LIGHT_HELD`], or the tests' stand-in.
+fn light_held() -> Duration {
+    patience("GPU_LOCK_TEST_LIGHT_HELD_SECS", LIGHT_HELD)
 }
 
 /// Waits until a run that is `--alone` has every light slot and the card. `card` is its place in
 /// the card's line, or `None` when its thread holds the card with a `take` already. While it is the
-/// first in line for the card it is at the front of the light line, and until it has every
-/// light slot its place says that it waits, so the next card job goes first. `report` sees every look:
-/// the lane it waits for, the place it waits in, and how many light slots it holds.
+/// first in line for the card it is at the front of the light line, behind the jobs that were in it
+/// before ([`LightLine`]). Until it has every light slot its place says that it waits, so the next
+/// card job goes first. `report` sees every look: the lane it waits for, the place it waits in, and
+/// how many light slots it holds.
 ///
 /// # Errors
 ///
@@ -1775,6 +1828,7 @@ pub fn wait_alone(
     let late = || give_up_at.is_some_and(|at| clock::now_secs() >= at);
     let awake = Awake::new();
     let mut lights = Lights::new(limit_secs, light_held());
+    let mut light_line = LightLine::new();
     let mut complete_since: Option<Instant> = None;
     // The card job it gave the light slots back for.
     let mut given_back_for: Option<(Who, String)> = None;
@@ -1796,6 +1850,7 @@ pub fn wait_alone(
             .map(|lock| (lock.who.clone(), lock.started.clone()));
         if !first {
             lights.let_go(home, "given back: another run goes first");
+            light_line.ahead = None;
         } else if view
             .holders()
             .next()
@@ -1803,9 +1858,14 @@ pub fn wait_alone(
         {
             lights.let_go(home, "given back: the job on the card needs one");
             given_back_for.clone_from(&on_the_card);
+            light_line.ahead = None;
         } else if given_back_for.is_none() || given_back_for != on_the_card {
             given_back_for = None;
-            lights.gather(home, who, trust_beats)?;
+            // This run waits, so `turn` is the next job that can use the card.
+            let idle = view.open() > 0 && view.turn().is_none();
+            if !lights.slots.is_empty() || idle || !light_line.goes_first(home, who) {
+                lights.gather(home, who, trust_beats)?;
+            }
         }
         let complete = lights.complete();
         complete_since = complete.then(|| complete_since.unwrap_or_else(Instant::now));
@@ -1822,6 +1882,7 @@ pub fn wait_alone(
                 lights.let_go(home, "given back: one job keeps the card");
                 place.set_waits(true)?;
                 given_back_for = on_the_card;
+                light_line.ahead = None;
                 complete_since = None;
             }
         } else if first {

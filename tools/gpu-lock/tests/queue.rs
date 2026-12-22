@@ -209,6 +209,15 @@ impl Folder {
         take
     }
 
+    /// The threads L1, L2 and L3 hold the light slots.
+    fn hold_the_light_lane(&self) -> Vec<Child> {
+        ["L1", "L2", "L3"]
+            .iter()
+            .zip(LIGHT)
+            .map(|(thread, slot)| self.hold(thread, "light", slot, &[]))
+            .collect()
+    }
+
     /// Releases what `thread` holds on `lane`, and sees its `take` end.
     fn let_go(&self, thread: &str, lane: &str, take: &mut Child) {
         let out = self.output(&["release", "--thread", thread, "--lane", lane]);
@@ -725,6 +734,102 @@ fn a_run_alone_that_is_next_closes_the_light_lane_while_the_card_is_busy() {
     assert_eq!(finish(&mut bench, LONG), 0);
     assert_eq!(finish(&mut stills, LONG), 0);
     assert_eq!(folder.took(), ["Render", "Bench", "Bench", "Bench", "Bench", "Stills"]);
+}
+
+/// On 2026-12-22 two measurements in a row kept the light lane closed for 40 minutes, and nine light
+/// jobs waited all the while.
+#[test]
+fn the_light_jobs_in_line_go_before_a_run_alone_while_the_card_is_busy() {
+    let folder = Folder::new("alone-yields");
+    let mut render = folder.hold("Render", "local", "gpu.lock", &[]);
+    let mut lights = folder.hold_the_light_lane();
+    let mut stills = folder.take("Stills", &["--lane", "light", "--priority", "merge", "--minutes", "5"]);
+    wait_until("Stills to wait", LONG, || folder.waiting("light", "Stills"));
+    let mut bench = folder.run("Bench", "local", 100, &["--alone"]);
+    wait_until("the bench to let Stills go first", LONG, || {
+        folder.event("yields", "Bench").is_some()
+    });
+    let mut later = folder.run("Later", "light", 100, &["--priority", "merge"]);
+    wait_until("Later to wait", LONG, || folder.waiting("light", "Later"));
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(
+        !folder.waiting("light", "Bench"),
+        "it does not ask for a light slot yet"
+    );
+    folder.let_go("L1", "light", &mut lights[0]);
+    wait_until("the bench to ask once Stills has started", LONG, || {
+        folder.holder("light-1.lock").as_deref() == Some("Stills") && folder.waiting("light", "Bench")
+    });
+    folder.let_go("Stills", "light", &mut stills);
+    folder.let_go("L2", "light", &mut lights[1]);
+    folder.let_go("L3", "light", &mut lights[2]);
+    wait_until("the bench to have the light slots", LONG, || {
+        folder.has("Bench", &LIGHT)
+    });
+    assert!(!folder.started("Later"), "it joined after the bench was next");
+    folder.let_go("Render", "local", &mut render);
+    assert_eq!(finish(&mut bench, LONG), 0);
+    assert_eq!(finish(&mut later, LONG), 0);
+    assert_eq!(
+        folder.took(),
+        ["Render", "L1", "L2", "L3", "Stills", "Bench", "Bench", "Bench", "Bench", "Later"]
+    );
+}
+
+#[test]
+fn the_light_jobs_in_line_go_between_two_runs_alone() {
+    let folder = Folder::new("alone-twice");
+    let mut first = folder.run("First", "local", 300_000, &["--alone"]);
+    wait_until("the first bench to run", LONG, || folder.started("First"));
+    let mut second = folder.run("Second", "local", 100, &["--alone"]);
+    wait_until("the second bench to wait", LONG, || folder.waiting("local", "Second"));
+    let mut comfy = folder.run("Comfy", "local", 100, &[]);
+    let mut stills = folder.run("Stills", "light", 100, &[]);
+    wait_until("Comfy and Stills to wait", LONG, || {
+        folder.waiting("local", "Comfy") && folder.waiting("light", "Stills")
+    });
+    let out = folder.output(&["cancel", "--thread", "First"]);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    finish(&mut first, LONG);
+    for run in [&mut comfy, &mut stills, &mut second] {
+        assert_eq!(finish(run, LONG), 0);
+    }
+    let took = folder.took();
+    let at = |thread: &str| took.iter().position(|name| name == thread);
+    assert!(
+        at("Stills") < at("Second"),
+        "it waited before the second bench: {took:?}"
+    );
+}
+
+#[test]
+fn a_run_alone_lets_the_light_line_go_first_only_for_a_while() {
+    let folder = Folder::new("alone-patience");
+    let mut render = folder.hold("Render", "local", "gpu.lock", &[]);
+    let mut lights = folder.hold_the_light_lane();
+    let mut stills = folder.run("Stills", "light", 100, &["--priority", "merge"]);
+    wait_until("Stills to wait", LONG, || folder.waiting("light", "Stills"));
+    let mut command = folder.command(&["run", "--alone", "--thread", "Bench", "--job", "live bench", "--"]);
+    command
+        .args(Folder::job())
+        .env("GPU_LOCK_TEST_LIGHT_LINE_SECS", "1")
+        .env("GPU_LOCK_TEST_MARK", folder.mark("Bench"))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut bench = command.spawn().unwrap();
+    wait_until("the bench to ask for the light slots after all", LONG, || {
+        folder.event("yields", "Bench").is_some() && folder.waiting("light", "Bench")
+    });
+    for (thread, take) in ["L1", "L2", "L3"].iter().zip(&mut lights) {
+        folder.let_go(thread, "light", take);
+    }
+    wait_until("the bench to have the light slots", LONG, || {
+        folder.has("Bench", &LIGHT)
+    });
+    assert!(!folder.started("Stills"));
+    folder.let_go("Render", "local", &mut render);
+    assert_eq!(finish(&mut bench, LONG), 0);
+    assert_eq!(finish(&mut stills, LONG), 0);
 }
 
 #[test]

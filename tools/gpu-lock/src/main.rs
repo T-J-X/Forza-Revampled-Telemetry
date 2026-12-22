@@ -78,8 +78,9 @@ at a time beside the local one, and a third with 3 GB of RAM free: preview-expor
 before and after frames.
 --alone is for a run on the local lane that measures (the live bench, bench-render): it needs the
 card and every light slot. While it is the first in line for the card it takes the light slots,
-ahead of every light job in line, and then the card. Until it has them all, the next job in line
-for the card goes first, so the card never stands idle for it. It gives the light slots back when a
+and then the card. The light jobs that were in line before it go first, for 10 minutes at most and
+not while the card would stand idle for them. Until it has all the slots, the next job in line for
+the card goes first, so the card never stands idle for it. It gives the light slots back when a
 merge job goes ahead of it, when the job on the card needs one itself (a light job started by the
 same thread), and when one job keeps the card for 20 minutes after it had them all.
 --early is for a run on the local lane that has work for the processor before its first picture: a
