@@ -5,7 +5,7 @@
 //! anchor. The car shows them on a screen, so their light stands still. A file that is missing is
 //! drawn plainly.
 
-use super::draw::{band, dyed, open, soft, thin, turned, upright, STOPS};
+use super::draw::{band, dyed, soft, thin, turned, upright, STOPS};
 use super::geom::*;
 use super::AmgMbuxClassic;
 use crate::common::face_light;
@@ -16,9 +16,14 @@ use fh6_kit::{vec2, Color, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, 
 /// The folder under `assets/`.
 const DIR: &str = "clusters/amg_mbux_classic";
 
-/// Where a face and a ring lie round a dial's centre, in 4K px.
+/// Where each plate lies, in 4K px: a face and a ring round a dial's centre, the page's picture
+/// round the cockpit anchor.
 const FACE: Rect = square(226.0);
 const RING: Rect = square(233.0);
+const PAGE_LAND: Rect = Rect {
+    min: Vec2::new(-340.0, -265.0),
+    max: Vec2::new(340.0, 90.0),
+};
 /// The ring's 95th percentile and its brightest highlight, measured on `ring.png` (its own light,
 /// without its coverage).
 const RING_P95: f32 = 0.624;
@@ -45,11 +50,11 @@ const POOL_R: f32 = 62.0;
 const POOL_SPAN: f32 = 18.0;
 /// The star on the ring at the needle's tip.
 const STAR_AT: f32 = 207.0;
-/// Its wide red glow and its white core: blur, spread and opacity where the frame is open, and where
-/// a pixel is covered. They are the board's two blurs (4 at 0.6, 2 at 0.9), fitted through the kit's
-/// last step; for every share between, a straight mix of the two rows keeps within 8 of 255 levels.
-const STAR_OPEN: [[f32; 3]; 2] = [[3.65, -1.32, 0.68], [1.79, -0.85, 0.83]];
-const STAR_COVERED: [[f32; 3]; 2] = [[4.07, -5.0, 0.61], [2.12, -1.89, 1.0]];
+/// Its wide red glow and its white core: the disc's radius, then blur, spread and opacity. They are
+/// the board's two blurs (4 at 0.6, 2 at 0.9) as the kit shows them over black.
+const STAR_GLOWS: [(f32, [f32; 3]); 2] = [(11.0, [4.07, -5.0, 0.61]), (5.0, [2.12, -1.89, 1.0])];
+/// The black patch under it, in 4K px: solid as far as its light reaches, then soft.
+const STAR_PATCH: [f32; 2] = [38.0, 50.0];
 /// Points along each side of the red crescent.
 const CRESCENT: usize = 13;
 
@@ -102,11 +107,6 @@ impl Plates {
 }
 
 impl Plates {
-    /// Whether the page's landscape is there.
-    pub fn has_land(&self) -> bool {
-        self.land.is_some()
-    }
-
     /// The light of the glass under the fine lines, or none where the face is drawn plainly.
     pub fn glass(&self) -> f32 {
         if self.face_speed.is_some() {
@@ -121,10 +121,6 @@ impl AmgMbuxClassic {
     /// A dial's face with its glass, and the ring round it. In px round the dial's centre.
     pub(super) fn draw_dial(&self, p: &mut Painter<'_>, dial: Dial) {
         let ink = &self.inks;
-        p.scoped(|p| {
-            p.scale(K);
-            self.draw_star_outside(p, dial);
-        });
         let face = match dial {
             Dial::Speed => self.plates.face_speed,
             Dial::Revs => self.plates.face_revs,
@@ -163,7 +159,21 @@ impl AmgMbuxClassic {
     }
 
     /// The centre page's picture. The dials are drawn over its ends.
+    ///
+    /// Under it goes a black patch for each star, whose glow runs on past the ring. In the game that is
+    /// black on the black plate. Without the plate the glow would change at the ring's edge: a
+    /// half-clear light shows darker over a clear frame.
     pub(super) fn draw_page_ground(&self, p: &mut Painter<'_>) {
+        if !self.housing {
+            let [solid, end] = STAR_PATCH;
+            for (dial, centre) in [(Dial::Speed, SPEEDO), (Dial::Revs, TACH)] {
+                let at = centre + polar(STAR_AT * K, self.points_at(dial));
+                let black = Gradient::radial(at, end)
+                    .stop(solid / end, Color::BLACK)
+                    .stop(1.0, Color::TRANSPARENT);
+                p.fill(&Shape::circle(at, end), black);
+            }
+        }
         if let Some(land) = self.plates.land {
             p.image(PAGE_LAND, land);
         }
@@ -208,33 +218,12 @@ impl AmgMbuxClassic {
         });
     }
 
-    /// The white star where the needle meets the ring, as far as the dial reaches.
+    /// The white star where the needle meets the ring. Its two flares keep level and upright.
     pub(super) fn draw_star(&self, p: &mut Painter<'_>, deg: f32) {
-        p.scoped(|p| {
-            p.clip(square(RING_R), RING_R);
-            self.star(p, deg, 1.0);
-        });
-    }
-
-    /// The star's light beyond the ring, where the frame is open; the dial is drawn over the rest of
-    /// it.
-    fn draw_star_outside(&self, p: &mut Painter<'_>, dial: Dial) {
-        let (deg, centre) = (
-            self.points_at(dial),
-            match dial {
-                Dial::Speed => SPEEDO,
-                Dial::Revs => TACH,
-            },
-        );
-        self.star(p, deg, self.covered(centre + polar(STAR_AT * K, deg)));
-    }
-
-    /// The star over a ground that covers `share` of a pixel. Its two flares keep level and upright.
-    fn star(&self, p: &mut Painter<'_>, deg: f32, share: f32) {
         let ink = &self.inks;
         p.scoped(|p| {
             p.translate(polar(STAR_AT, deg));
-            for ((radius, [sigma, spread, opacity]), color) in star_glows(share).into_iter().zip([ink.lit, ink.star]) {
+            for ((radius, [sigma, spread, opacity]), color) in STAR_GLOWS.into_iter().zip([ink.lit, ink.star]) {
                 soft(
                     p,
                     &Shape::circle(Vec2::ZERO, radius),
@@ -247,16 +236,7 @@ impl AmgMbuxClassic {
                 // It fades evenly from the middle to both of its ends.
                 let paint = (0..STOPS).fold(Gradient::radial(Vec2::ZERO, half.length()), |g, i| {
                     let t = i as f32 / (STOPS - 1) as f32;
-                    let opacity = opacity * (1.0 - t);
-                    g.stop(
-                        t,
-                        if share < 1.0 {
-                            open(ink.star, opacity, share, 0.0)
-                        } else {
-                            // The ring is bright: this only adds to it.
-                            thin(ink.star, opacity)
-                        },
-                    )
+                    g.stop(t, thin(ink.star, opacity * (1.0 - t)))
                 });
                 p.fill(&Shape::line(-half, half, thick), paint);
             }
@@ -265,21 +245,21 @@ impl AmgMbuxClassic {
     }
 }
 
-/// The star's two glows over a ground that covers `share` of a pixel: the disc's radius, then its
-/// blur, spread and opacity.
-fn star_glows(share: f32) -> [(f32, [f32; 3]); 2] {
-    std::array::from_fn(|i| {
-        let settings = std::array::from_fn(|k| STAR_OPEN[i][k] + (STAR_COVERED[i][k] - STAR_OPEN[i][k]) * share);
-        ([11.0, 5.0][i], settings)
-    })
-}
-
 /// The crescent's outer edge lies just under the ring's inner one.
 const CRESCENT_OUT: f32 = RING_IN + 0.3;
 
 /// The light in a table at `deg` from twelve o'clock.
 fn at(lights: &ByAngle, deg: f32) -> f32 {
-    along(lights, deg.abs())
+    let deg = deg.abs();
+    let mut last = lights[0];
+    for &next in lights {
+        if deg < next.0 {
+            let t = (deg - last.0) / (next.0 - last.0).max(1e-3);
+            return last.1 + (next.1 - last.1) * t.max(0.0);
+        }
+        last = next;
+    }
+    last.1
 }
 
 /// The degrees either side of a needle at `deg` that its red light reaches along the ring. It ends
@@ -328,9 +308,8 @@ mod tests {
         assert!(wide(CRESCENT / 2) > 6.9 && wide(0) < 1.7 && wide(CRESCENT - 1) < 1.7);
     }
 
-    /// On an open pixel and on a covered one the star's glow is the board's, seen through the kit's
-    /// last step (`fs_resolve`): a red disc of 11 blurred by 4 at 0.6, a white one of 5 blurred by 2
-    /// at 0.9 over it.
+    /// Over black the star's glow is the board's: a red disc of 11 blurred by 4 at 0.6, and a white one
+    /// of 5 blurred by 2 at 0.9 over it. It ends inside its patch.
     #[test]
     fn the_star_glows_as_on_the_board() {
         // What is left of the two blurred discs at a distance from the star's middle.
@@ -352,25 +331,25 @@ mod tests {
                 tail
             }
         };
+        let ink = |x: f32, (radius, [sigma, spread, opacity]): (f32, [f32; 3])| {
+            opacity * left((x - radius - spread) / (sigma * std::f32::consts::SQRT_2))
+        };
         let inks = [Color::rgb_u32(0xFF_2A_4D), Color::WHITE].map(|c| <[f32; 3]>::from(c.straight_rgb()));
-        for share in [0.0, 0.12, 0.3, 0.6, 0.85, 1.0] {
-            for (x, discs) in BOARD {
-                let (mut cover, mut light, mut board) = (share, [0.0; 3], [0.0; 3]);
-                for (i, (radius, [sigma, spread, opacity])) in star_glows(share).into_iter().enumerate() {
-                    let ink = opacity * left((x - radius - spread) / (sigma * std::f32::consts::SQRT_2));
-                    let drawn = discs[i] * [0.6, 0.9][i];
-                    cover = cover * (1.0 - ink) + ink;
-                    for c in 0..3 {
-                        light[c] = light[c] * (1.0 - ink) + inks[i][c] * ink;
-                        board[c] = board[c] * (1.0 - drawn) + linear_to_srgb(inks[i][c]) * drawn;
-                    }
-                }
-                for (light, board) in light.into_iter().zip(board) {
-                    let shown = linear_to_srgb((light / cover.max(1e-4)).min(1.0)) * cover;
-                    assert!((shown - board).abs() < 0.045, "{share} {x}: {shown} {board}");
+        for (x, discs) in BOARD {
+            let (mut light, mut board) = ([0.0; 3], [0.0; 3]);
+            for (i, glow) in STAR_GLOWS.into_iter().enumerate() {
+                let (ink, drawn) = (ink(x, glow), discs[i] * [0.6, 0.9][i]);
+                for c in 0..3 {
+                    light[c] = light[c] * (1.0 - ink) + inks[i][c] * ink;
+                    board[c] = board[c] * (1.0 - drawn) + linear_to_srgb(inks[i][c]) * drawn;
                 }
             }
+            for (light, board) in light.map(linear_to_srgb).into_iter().zip(board) {
+                assert!((light - board).abs() < 0.045, "{x}: {light} {board}");
+            }
         }
+        let [solid, end] = STAR_PATCH;
+        assert!(STAR_GLOWS.into_iter().all(|glow| ink(solid / K, glow) < 1e-6) && solid > 34.0 * K && end > solid);
     }
 
     /// A table of lights holds its first value up to its first angle and its last one from there on.

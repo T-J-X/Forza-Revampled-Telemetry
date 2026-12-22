@@ -67,21 +67,6 @@ pub(super) const PAGE_LINES: [[f32; 2]; 2] = [[-173.0, -30.0], [60.0, 32.0]];
 /// How far a page line reaches to each side, and where it starts to bend.
 pub(super) const PAGE_LINE_END: f32 = 252.0;
 const PAGE_LINE_BEND: f32 = 150.0;
-/// The landscape between the dials, and how its picture runs out across and down (`PAGE_ACROSS` and
-/// `PAGE_DOWN` of its recipe).
-pub(super) const PAGE_LAND: Rect = Rect {
-    min: Vec2::new(-340.0, -265.0),
-    max: Vec2::new(340.0, 90.0),
-};
-const LAND_ACROSS: [(f32, f32); 4] = [(0.0, 0.0), (0.22, 1.0), (0.78, 1.0), (1.0, 0.0)];
-const LAND_DOWN: [(f32, f32); 6] = [
-    (0.0, 0.0),
-    (0.16, 0.4157),
-    (0.32, 1.0),
-    (0.62, 1.0),
-    (0.82, 0.4784),
-    (1.0, 0.0),
-];
 /// The points a page line is drawn through.
 pub(super) const PAGE_LINE_POINTS: usize = 18;
 
@@ -100,39 +85,9 @@ pub(super) fn kit_angle(deg: f32) -> f32 {
     (deg - 90.0).to_radians()
 }
 
-/// A table's value at `t`: straight between its points, the same beyond them.
+/// One of [`PAGE_LINES`], from left to right: straight in the middle, then bending ever faster.
 #[must_use]
-pub(super) fn along(table: &[(f32, f32)], t: f32) -> f32 {
-    let mut last = None;
-    for &(x, v) in table {
-        if t < x {
-            return last.map_or(v, |(x0, v0): (f32, f32)| {
-                v0 + (v - v0) * ((t - x0) / (x - x0).max(1e-3))
-            });
-        }
-        last = Some((x, v));
-    }
-    last.map_or(0.0, |(_, v)| v)
-}
-
-/// How much of a pixel the landscape covers at a point of the page (0 to 1).
-#[must_use]
-pub(super) fn land_share(at: Vec2) -> f32 {
-    let from = at - PAGE_LAND.min;
-    along(&LAND_ACROSS, from.x / PAGE_LAND.width()) * along(&LAND_DOWN, from.y / PAGE_LAND.height())
-}
-
-/// The height of one of [`PAGE_LINES`] at `x`: straight in the middle, then bending ever faster.
-#[must_use]
-pub(super) fn page_line_y([y, bend]: [f32; 2], x: f32) -> f32 {
-    let t = ((x.abs() - PAGE_LINE_BEND) / (PAGE_LINE_END - PAGE_LINE_BEND)).max(0.0);
-    // The board's curve, to 0.4 px.
-    y + bend * t * t * t.sqrt()
-}
-
-/// One of [`PAGE_LINES`], from left to right.
-#[must_use]
-pub(super) fn page_line(shape: [f32; 2]) -> [Vec2; PAGE_LINE_POINTS] {
+pub(super) fn page_line([y, bend]: [f32; 2]) -> [Vec2; PAGE_LINE_POINTS] {
     const HALF: usize = PAGE_LINE_POINTS / 2;
     std::array::from_fn(|i| {
         let (side, step) = if i < HALF {
@@ -142,7 +97,8 @@ pub(super) fn page_line(shape: [f32; 2]) -> [Vec2; PAGE_LINE_POINTS] {
         };
         let t = step as f32 / (HALF - 1) as f32;
         let x = PAGE_LINE_BEND + (PAGE_LINE_END - PAGE_LINE_BEND) * t;
-        vec2(side * x, page_line_y(shape, x))
+        // The board's curve, to 0.4 px.
+        vec2(side * x, y + bend * t * t * t.sqrt())
     })
 }
 
@@ -322,26 +278,6 @@ mod tests {
 
     fn near(a: f32, b: f32, eps: f32) -> bool {
         (a - b).abs() <= eps
-    }
-
-    /// The landscape is whole behind the trip and runs out towards its picture's ends: the strip,
-    /// the logo and the lower line's outer ends stand on an open frame.
-    #[test]
-    fn the_landscape_covers_the_middle_and_runs_out() {
-        assert_eq!(land_share(vec2(0.0, -58.0)), 1.0);
-        assert!(near(land_share(vec2(0.0, -265.0 + 0.16 * 355.0)), 0.4157, 1e-3));
-        assert!(near(land_share(vec2(0.0, -265.0 + 0.82 * 355.0)), 0.4784, 1e-3));
-        assert!(near(land_share(vec2(-340.0 + 0.11 * 680.0, -58.0)), 0.5, 1e-3));
-        for at in [
-            STRIP_AT,
-            vec2(0.0, 187.0),
-            vec2(-400.0, 0.0),
-            vec2(0.0, -300.0),
-            vec2(PAGE_LINE_END, page_line_y(PAGE_LINES[1], PAGE_LINE_END)),
-            vec2(f32::NAN, f32::NAN),
-        ] {
-            assert_eq!(land_share(at), 0.0, "{at:?}");
-        }
     }
 
     #[test]

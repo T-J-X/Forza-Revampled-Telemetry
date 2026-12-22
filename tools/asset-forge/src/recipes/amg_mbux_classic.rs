@@ -949,8 +949,9 @@ fn face_plate(land: &Img, at: [f32; 2]) -> Img {
 }
 
 /// The page's picture: the graded landscape between the dials, soft at its ends. At
-/// [`MASTER_SCALE`]. Nothing lies under it, and the overlay is mixed with what is behind it in sRGB,
-/// as the board mixes its layers: so the alpha is the board's own fade.
+/// [`MASTER_SCALE`]. The board fades it over black in sRGB, and what that leaves is its light. Its
+/// alpha runs out later than its light: so it shows the same over the black plate that covers the
+/// car's own dials and over a clear frame, where a half-covered light would show darker.
 fn page_plate(land: &Img) -> Img {
     let [x0, y0, w, h] = PAGE;
     let (left, top) = (x0 - ENVELOPE[0], y0 - ENVELOPE[1]);
@@ -958,8 +959,12 @@ fn page_plate(land: &Img) -> Img {
         let (px, py) = ((i as f32 + 0.5) / MASTER_SCALE, (j as f32 + 0.5) / MASTER_SCALE);
         let shown = ramp(&PAGE_ACROSS, px / w)[0] * ramp(&PAGE_DOWN, py / h)[0];
         let (lx, ly) = ((left + px) * MASTER_SCALE, (top + py) * MASTER_SCALE);
-        let c = [0, 1, 2].map(|ch| land.sample(lx, ly, ch, false));
-        [c[0], c[1], c[2], shown]
+        let cover = 1.0 - (1.0 - shown).powi(4);
+        let c = [0, 1, 2].map(|ch| {
+            let light = img::srgb_decode(land.sample(lx, ly, ch, false) * shown);
+            img::srgb_encode(light / cover.max(1e-6))
+        });
+        [c[0], c[1], c[2], cover]
     })
 }
 
@@ -1443,12 +1448,23 @@ mod tests {
         assert_eq!((im.w, im.h), (1360, 710));
         let alpha = |x: f32, y: f32| im.get((x * (im.w - 1) as f32) as usize, (y * (im.h - 1) as f32) as usize, 3);
         for (x, y) in [(0.0, 0.5), (1.0, 0.5), (0.5, 0.0), (0.5, 1.0)] {
-            assert!(alpha(x, y) < 0.003, "an edge at {x}, {y}");
+            assert!(alpha(x, y) < 0.008, "an edge at {x}, {y}");
         }
         assert_eq!(alpha(0.5, 0.5), 1.0);
-        assert!((im.get(im.w / 2, im.h / 2, 0) - 0.4).abs() < 1e-3);
-        // Its fade is the board's, not the fade's light in linear terms.
-        assert!((alpha(0.5, 0.16) - 0.4157).abs() < 0.01 && (alpha(0.5, 0.82) - 0.4784).abs() < 0.01);
+        // The board's fade, over the plate in the game and over a clear frame.
+        for (x, y, shown) in [
+            (0.5, 0.5, 1.0),
+            (0.5, 0.16, 0.4157),
+            (0.5, 0.82, 0.4784),
+            (0.11, 0.5, 0.5),
+        ] {
+            let (i, j) = ((x * im.w as f32) as usize, (y * im.h as f32) as usize);
+            let a = im.get(i, j, 3);
+            let light = img::srgb_decode(im.get(i, j, 0)) * a;
+            let (plate, clear) = (img::srgb_encode(light), img::srgb_encode(light / a) * a);
+            assert!((plate - 0.4 * shown).abs() < 2e-3, "{x} {y}: {plate}");
+            assert!((clear - 0.4 * shown).abs() < 0.012, "{x} {y}: {clear}");
+        }
         // No step anywhere along its middle row and column.
         for i in 1..im.w {
             assert!((im.get(i, im.h / 2, 3) - im.get(i - 1, im.h / 2, 3)).abs() < 0.02);
