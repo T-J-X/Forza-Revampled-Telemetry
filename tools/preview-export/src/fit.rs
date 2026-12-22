@@ -13,12 +13,12 @@
 //! (replacing the v1 tiny-skia scrim renders).
 use super::states::STATES;
 use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
-use fh6_clusters::registry;
-use fh6_core::{AppConfig, ClusterTheme, FitView, ScrimFit};
+use fh6_clusters::{placement, registry};
+use fh6_core::{AppConfig, ClusterTheme};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Family, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{Family, FrameInput, Kit, Logo, Palette, SignalSmoother, Tokens, View};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -78,8 +78,9 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     /// One kit frame: scrim + wash, then (optionally) a kit cluster warmed up on `state`.
     fn frame(&mut self, cfg: &AppConfig, cluster: Option<ClusterTheme>, frames: u32) -> Result<RgbaImage> {
-        let layout = Layout::from_config(cfg, self.tokens, View::Cockpit, (W, H));
-        let fit = ScrimFit::from_config(cfg, FitView::Cockpit);
+        let theme = cluster.unwrap_or(cfg.cockpit_hud_style);
+        let layout = placement::layout(theme, cfg, self.tokens, View::Cockpit, (W, H));
+        let fit = placement::scrim(theme, cfg, self.tokens, View::Cockpit, (W, H));
         let family = cluster.map_or(Family::LiquidGlass, |t| registry::resolve(t).family);
         let palette = Palette::family(self.tokens, family.key());
         self.kit.set_palette(palette);
@@ -200,7 +201,7 @@ fn shoot(
     let overlay = ctx.frame(cfg, Some(theme), frames)?;
     let shown = composite(&overlay, bg);
     shown.save_png(&dir.join(format!("{stem}.png")))?;
-    let layout = Layout::from_config(cfg, ctx.tokens, View::Cockpit, (W, H));
+    let layout = placement::layout(theme, cfg, ctx.tokens, View::Cockpit, (W, H));
     let origin = layout.to_target(fh6_kit::vec2(0.0, -75.0));
     let (cx, cy) = (origin.x.max(0.0) as u32, origin.y.max(0.0) as u32);
     let crop = shown.crop(
