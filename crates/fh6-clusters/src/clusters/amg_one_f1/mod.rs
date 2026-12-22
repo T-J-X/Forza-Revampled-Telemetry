@@ -44,11 +44,12 @@
 //!   (held at least 0.15 s) all twelve take `shift`, the fill's glow widens and the bracket arcs
 //!   round the gear turn `shift`, all steady. On the limiter (the shared fallback of the
 //!   rev-limiter spec, S1: in at 98.5% of the engine's maximum, out under 97.5%) the row strobes,
-//!   and only the row (10 Hz on its own clock, lit from the first frame; a 2 Hz breath in
-//!   reduced-flash mode), and after 0.5 s the gear pulses at 2 Hz and 25% depth. Only the lenses
-//!   blink: their halo stays lit through the dark phase, so nothing taller than a lens flashes. A
-//!   falling pull keeps an LED 120 rpm longer; for 0.15 s after an upshift the row is dark, so it
-//!   never lights or strobes over the new gear.
+//!   and only the row (10 Hz on its own clock, lit from the first frame; the driver's limiter
+//!   style can make it a 2 Hz breath or a steady light), and after 0.5 s the gear pulses at 2 Hz
+//!   and 25% depth (in Steady it holds still too). Only the lenses blink: their halo stays lit
+//!   through the dark phase, so nothing taller than a lens flashes. A falling pull keeps an LED
+//!   120 rpm longer; for 0.15 s after an upshift the row is dark, so it never lights or strobes
+//!   over the new gear.
 //! - **Gear change:** the shared hero gear's entry (1.12 → 1.0 on the `fast` spring) and the
 //!   selector row steps; a downshift's gear enters small instead (0.92 → 1.0), so up and down
 //!   read apart without colour. Nothing else on the screen moves.
@@ -83,8 +84,8 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::color::Oklch;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit,
-    Spring, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
+    ImagePaint, Layout, LimiterStyle, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, Smoothed,
+    SpeedUnit, Spring, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
 };
 
 // ---- the dash's factory palette ----
@@ -684,7 +685,7 @@ struct Leds {
     over: bool,
     /// Seconds the shift state has been on.
     over_for: f32,
-    /// At the limiter: the row strobes (or breathes).
+    /// At the limiter: the row strobes, breathes or stays lit, in the driver's limiter style.
     limit: bool,
     /// Seconds on the limiter (the gear's pulse starts after 0.5 s).
     held: f32,
@@ -772,10 +773,11 @@ impl Leds {
 
     /// `settling` (the first [`SHIFT_SETTLE_S`] after an upshift) drops every hold, ends the
     /// strobe and clears the row: the rpm is still high on the upshift's own frame, and a lit
-    /// row there would read as the new gear's.
-    fn update(&mut self, sig: &Signals, first: f32, dt: f32, calm: bool, settling: bool) {
+    /// row there would read as the new gear's. `style` is the driver's `FrameInput::limiter_style`.
+    fn update(&mut self, sig: &Signals, first: f32, dt: f32, style: impl Into<LimiterStyle>, settling: bool) {
+        let style = style.into();
         self.shown = sig.max_rpm >= MIN_LIMITER_RPM;
-        self.calm = calm;
+        self.calm = style.reduced_flash();
         self.ignite(sig, dt);
         let shift = shift_point(sig.shift_rpm, sig.max_rpm).max(1.0);
         let up = (0..LEDS).filter(|&i| sig.rpm >= led_threshold(i, shift, first)).count();
@@ -820,16 +822,13 @@ impl Leds {
         }
         self.held = if self.limit { self.held + dt } else { 0.0 };
         self.clock.update(self.limit, dt);
-        if !self.limit {
-            self.strobe_on = true;
-            self.breath = 1.0;
-        } else if calm {
-            self.strobe_on = true;
-            self.breath = Strobe::breath(self.clock.t());
+        let light = if self.limit {
+            Strobe::LIMITER.limiter_light(&self.clock, self.clock.t(), style)
         } else {
-            self.strobe_on = Strobe::LIMITER.lit(&self.clock);
-            self.breath = 1.0;
-        }
+            1.0
+        };
+        self.strobe_on = light > 0.0;
+        self.breath = if self.strobe_on { light } else { 1.0 };
     }
 
     /// Makes the stage colours for `pal` once (the cluster calls it when the palette changes).
@@ -1148,7 +1147,6 @@ pub struct AmgOneF1 {
     palette: Palette,
     sig: Signals,
     view: View,
-    calm: bool,
     fresh: bool,
     housing: bool,
     logo: Logo,
@@ -1252,7 +1250,6 @@ impl AmgOneF1 {
             palette: own_palette,
             sig: Signals::default(),
             view: View::Cockpit,
-            calm: false,
             fresh: true,
             housing: false,
             logo: Logo::default(),
@@ -1831,7 +1828,6 @@ impl Cluster for AmgOneF1 {
         let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
         self.fresh = false;
         self.palette = palette_for(input, &self.own_palette);
-        self.calm = input.reduced_flash;
         self.view = input.view;
         self.housing = housing::shown(input.config, ClusterTheme::AmgOneF1);
         if input.fonts.display != self.faces.role_display {
@@ -1863,8 +1859,10 @@ impl Cluster for AmgOneF1 {
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            // The time on the limiter drives the gear's pulse; a gear change drops it at once.
-            let held = if gear_changed { 0.0 } else { self.leds.held };
+            // The time on the limiter drives the gear's pulse; a gear change drops it at once,
+            // and in the Steady limiter style the gear never pulses.
+            let still = gear_changed || input.limiter_style == LimiterStyle::Steady;
+            let held = if still { 0.0 } else { self.leds.held };
             self.gear.update(sig.gear, held, dt);
         }
         self.since_shift = if gear_changed && !snap {
@@ -1878,7 +1876,8 @@ impl Cluster for AmgOneF1 {
             self.leds.rest();
         }
         self.leds.tint(&self.palette);
-        self.leds.update(&sig, self.palette.stages[0], dt, self.calm, settling);
+        self.leds
+            .update(&sig, self.palette.stages[0], dt, input.limiter_style, settling);
 
         // The rev fill on the ribbon spring with feed-forward (exact while settling).
         let rpm = sig.rpm.clamp(0.0, sig.max_rpm.max(1.0));
@@ -2144,6 +2143,13 @@ mod tests {
             l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, true, false);
             assert!(l.color_of(3, &pal).is_some(), "never dark in reduced-flash mode");
         }
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(ClusterTheme::AmgOneF1, AmgOneF1::new, |dash, pal| {
+            (0..LEDS).map(|i| dash.leds.color_of(i, pal)).collect()
+        });
     }
 
     /// One update of `l` at 60 Hz in a race.
