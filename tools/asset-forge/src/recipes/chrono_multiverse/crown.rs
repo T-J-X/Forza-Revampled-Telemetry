@@ -3,7 +3,8 @@
 //! is nothing but what it mirrors. The liquid is black first (a real crown shows about a tenth of
 //! itself brighter than 0.10; this one a fifth): each spike carries a wedge of the key that starts
 //! at the tip, is brightest near its right edge and fades out above the foot, and one small lamp
-//! travels with the engine speed, so the live end is where the light is.
+//! travels with the engine speed, so the live end is where the light is. Round it all stands a dark
+//! room ([`super::room`]), which fills the blacks with small faint shapes.
 //!
 //! - **The look-dev** (`build --set chrono_multiverse --only crown`): the crown on its rail in any
 //!   state, for the masters folder and as the reference the cluster's shader is held against. It is
@@ -15,6 +16,7 @@
 //! The studio's axes are the rail's: X to the right, Y along the rail's normal, Z toward the viewer
 //! along its top face. The camera looks down on that face from [`EL_DEG`].
 use super::liquid::{smooth, Liquid, Rail, Shape, State, COCKPIT, EL_DEG, FACE, HALF_DEPTH, HOOD};
+use super::room;
 use crate::error::{io_err, ForgeError, Result};
 use crate::hero::frame::Frame;
 use crate::hero::geom::Mesh;
@@ -52,12 +54,21 @@ const SEAM_CORE: f64 = 1.35;
 const EDGE: f64 = 0.9;
 const SEAM_EDGE: f64 = 0.35;
 
-/// Steps of an emissive sheet's glow, and of the light in the liquid's feet.
-const GLOW_STEPS: usize = 48;
+/// Steps of an emissive sheet's glow and the power they are spaced by: the room is mostly dark, so
+/// its steps are fine near black. Then the steps of the light in the liquid's feet.
+const GLOW: (usize, i32) = (48, 1);
+const ROOM_GLOW: (usize, i32) = (120, 2);
 const FEET_STEPS: usize = 120;
 const TIP_STEPS: usize = 12;
 /// How far the flashing tip reaches down the tall spike (px).
 const TIP_LEN: f64 = 14.0;
+
+/// How far the room's walls stand (px). Straight ahead they are behind the camera (4000 px up), and
+/// behind the crown they are past its far clip (6000 px down), so the camera never sees them.
+const ROOM_REACH: f64 = 7000.0;
+/// The room's cells: round the crown, and from the zenith down to the lowest elevation it lights.
+const ROOM_CELLS: [usize; 2] = [512, 150];
+const ROOM_LOW: f64 = -14.0;
 
 /// One soft light of the studio as the liquid mirrors it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -343,6 +354,10 @@ pub struct Look {
     pub reach: f64,
     /// Strength of Blender's studio HDRI as fill (0 = black).
     pub hdri: f32,
+    /// Radiance of the room's brightest light (0 = no room), and how far the room is turned round
+    /// the rail's normal (degrees).
+    pub room: f64,
+    pub room_turn: f64,
     pub seam: Option<Seam>,
     /// Height over which the seam's light fades in the feet (px).
     pub feet: f64,
@@ -384,6 +399,8 @@ impl Default for Look {
             back: Back::default(),
             reach: 30_000.0,
             hdri: 0.0,
+            room: 3.0,
+            room_turn: 0.0,
             seam: None,
             feet: 12.0,
             tip: 0.0,
@@ -462,8 +479,7 @@ pub fn looks() -> Result<Vec<Look>> {
 /// Reads a list of looks and checks their names.
 fn parse(text: &str) -> std::result::Result<Vec<Look>, String> {
     let looks: Vec<Look> = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
-    match looks.iter().find(|l| l.name.is_empty() || !l.name.chars().all(plain)) {
+    match looks.iter().find(|l| !super::plain_name(&l.name)) {
         Some(l) => Err(format!("the look name {:?} is not lower case, digits and _", l.name)),
         None => Ok(looks),
     }
@@ -505,16 +521,20 @@ fn standard() -> Vec<Look> {
     ]
 }
 
-/// The scene of one look.
+/// The scene of one look in the light of `room` (a map of [`room::light`]).
 #[must_use]
-pub fn scene(look: &Look) -> Scene {
+pub fn scene(look: &Look, room: Option<&Img>) -> Scene {
     let standard = if look.hood { CROWN_HOOD } else { CROWN_COCKPIT };
-    stage(
+    let mut s = stage(
         &format!("{SCENE}_{}", look.name),
         look,
         look.frame.unwrap_or(standard),
         0.0,
-    )
+    );
+    if let Some(light) = room.filter(|_| look.room > 0.0) {
+        s.add(room_part(light, look));
+    }
+    s
 }
 
 /// The rail alone with its empty seam, for the runtime plate of one view, the studio turned by
@@ -639,11 +659,12 @@ fn beyond(at: [f64; 3], dir: [f64; 3], reach: f64) -> [f32; 3] {
 }
 
 /// An emissive sheet of `n` cells: `at` places a corner and `glow` is a cell's share of `level`,
-/// both over 0..1. Dark cells are left out.
+/// both over 0..1, in `steps` spaced by the power `curve`. Dark cells are left out.
 fn sheet(
     name: &str,
     n: [usize; 2],
     (col, level): ([f32; 3], f64),
+    (steps, curve): (usize, i32),
     at: impl Fn(f64, f64) -> [f32; 3],
     glow: impl Fn(f64, f64) -> f64,
 ) -> Part {
@@ -658,7 +679,7 @@ fn sheet(
     for j in 0..n[1] {
         for i in 0..n[0] {
             let g = glow(share(i as f64 + 0.5, 0), share(j as f64 + 0.5, 1)).clamp(0.0, 1.0);
-            let step = (g * GLOW_STEPS as f64).round() as u8;
+            let step = (g.powf(1.0 / f64::from(curve)) * steps as f64).round() as u8;
             if step == 0 {
                 continue;
             }
@@ -667,9 +688,9 @@ fn sheet(
             m.mats.push(step - 1);
         }
     }
-    let mats = (1..=GLOW_STEPS)
+    let mats = (1..=steps)
         .map(|k| {
-            let share = k as f64 / GLOW_STEPS as f64;
+            let share = (k as f64 / steps as f64).powi(curve);
             mat::emissive(col, (level * share) as f32).named(&format!("cmv_{name}_{k}"))
         })
         .collect();
@@ -683,6 +704,7 @@ fn panel_part(name: &str, p: &Panel, look: &Look, at: [f64; 3], turn: f64) -> Pa
         name,
         [64, 64],
         (p.col, p.level * look.gain),
+        GLOW,
         |a, b| beyond(at, p.toward(uv(a), uv(b), turn), p.reach.unwrap_or(look.reach)),
         |a, b| p.glow(uv(a), uv(b)),
     )
@@ -697,12 +719,33 @@ fn back_part(look: &Look, at: [f64; 3]) -> Part {
         "back",
         [48, 76],
         (b.col, b.level * look.gain),
+        GLOW,
         |u, v| {
             let (sa, ca) = az(u).to_radians().sin_cos();
             let (se, ce) = el(v).to_radians().sin_cos();
             beyond(at, [sa * ce, se, ca * ce], look.reach)
         },
         |u, v| b.glow(az(u), el(v)),
+    )
+}
+
+/// The room as a dome of emissive cells round the crown.
+fn room_part(light: &Img, look: &Look) -> Part {
+    let rail = if look.hood { HOOD } else { COCKPIT };
+    let at = rail.place(rail.cx, 0.0, 30.0);
+    let az = |t: f64| t * 360.0 - 180.0;
+    let el = |t: f64| 90.0 + (ROOM_LOW - 90.0) * t;
+    sheet(
+        "room",
+        ROOM_CELLS,
+        (KEY, look.room * look.gain),
+        ROOM_GLOW,
+        |u, v| {
+            let (sa, ca) = az(u).to_radians().sin_cos();
+            let (se, ce) = el(v).to_radians().sin_cos();
+            beyond(at, [sa * ce, se, ca * ce], ROOM_REACH)
+        },
+        |u, v| room::share(light, az(u) - look.room_turn, el(v)),
     )
 }
 
@@ -981,7 +1024,7 @@ mod tests {
     #[test]
     fn every_look_fits_its_frame_and_its_material_slots() {
         for look in standard().into_iter().map(quick) {
-            let s = scene(&look);
+            let s = scene(&look, None);
             let (f, m) = (s.frame, mesh(&s, "crown"));
             for v in &m.verts {
                 assert!(v[0] > f.x && v[0] < f.x + f.w, "{}: x {}", look.name, v[0]);
@@ -1024,8 +1067,61 @@ mod tests {
     }
 
     #[test]
+    fn the_room_stands_round_the_crown_and_out_of_the_cameras_sight() {
+        // One white window at the left of the viewer, 30 to 50 degrees up.
+        let light = Img::from_fn(room::MAP.0, room::MAP.1, 1, |x, y| {
+            let (az, el) = (
+                (x as f64 / room::MAP.0 as f64 - 0.5) * 360.0,
+                (0.5 - y as f64 / room::MAP.1 as f64) * 180.0,
+            );
+            let lit = (-70.0..-50.0).contains(&az) && (30.0..50.0).contains(&el);
+            [if lit { 1.0 } else { 0.01 }, 0.0, 0.0, 1.0]
+        });
+        for hood in [false, true] {
+            let look = quick(Look {
+                hood,
+                ..Look::default()
+            });
+            let s = scene(&look, Some(&light));
+            let (f, m) = (s.frame, mesh(&s, "room"));
+            for face in &m.faces {
+                let ends = |k: usize| {
+                    face.iter()
+                        .map(|&i| m.verts[i as usize][k])
+                        .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)))
+                };
+                let (x, y, z) = (ends(0), ends(1), ends(2));
+                let over = x.0 < f.x + f.w && x.1 > f.x && y.0 < f.y + f.h && y.1 > f.y;
+                assert!(
+                    !over || z.0 > 4000.0 || z.1 < -6000.0,
+                    "the camera sees the room at {z:?}"
+                );
+            }
+            // The window's cells stand to the left, above and in front.
+            let top = (ROOM_GLOW.0 - 1) as u8;
+            let mut n = 0;
+            for (face, _) in m.faces.iter().zip(&m.mats).filter(|(_, &k)| k == top) {
+                let v = m.verts[face[0] as usize];
+                assert!(v[0] < 0.0 && v[1] < 0.0 && v[2] > 0.0, "{v:?}");
+                n += 1;
+            }
+            assert!(n > 500, "{n} bright cells");
+            assert!(s.parts.iter().filter(|p| p.name == "room").all(|p| p.mats.len() < 256));
+        }
+        let dark = Look {
+            room: 0.0,
+            ..quick(Look::default())
+        };
+        assert!(scene(&dark, Some(&light)).parts.iter().all(|p| p.name != "room"));
+        assert!(scene(&quick(Look::default()), None)
+            .parts
+            .iter()
+            .all(|p| p.name != "room"));
+    }
+
+    #[test]
     fn the_key_is_upper_left_and_the_glow_is_behind() {
-        let s = scene(&quick(Look::default()));
+        let s = scene(&quick(Look::default()), None);
         let mean = |name: &str| {
             let v = &mesh(&s, name).verts;
             let n = v.len() as f32;
@@ -1051,7 +1147,7 @@ mod tests {
         let far = (x * x + y * y + z * z).sqrt();
         assert!((f64::from(far / PX) - lead.reach).abs() < 0.1);
         for (look, rpm) in [(quick(Look::default()), 5200.0), (quick(shift_look()), 8500.0)] {
-            let s = scene(&look);
+            let s = scene(&look, None);
             assert_eq!(s.rig.lights.len(), 1);
             let front = COCKPIT.x_rpm(rpm) - COCKPIT.anchor[0];
             assert!((f64::from(s.rig.target[0]) - front).abs() < 6.0, "{rpm}");
@@ -1104,7 +1200,7 @@ mod tests {
     #[test]
     fn only_a_lit_seam_lights_the_feet() {
         let feet = |look: Look| {
-            let s = scene(&quick(look));
+            let s = scene(&quick(look), None);
             let m = mesh(&s, "crown");
             m.mats
                 .iter()

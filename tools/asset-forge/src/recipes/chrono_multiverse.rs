@@ -7,6 +7,9 @@
 //! cockpit and the hood on 2026-12-22. A dash thread that moves the layout changes the numbers here
 //! and rebuilds.
 //!
+//! - **The room (ComfyUI, SDXL):** a dark laboratory at night, all round the crown ([`room`]). The
+//!   black liquid is a mirror, so this picture is what fills its blacks. It lights the look-dev, and
+//!   the cluster reads the same map (`room.png`).
 //! - **The rail (Blender, Cycles):** the curved steel rail of each view with its dark seam in the
 //!   front face, seen 9.5° from above ([`crown::rail_plate`]). The cluster lights the seam and draws
 //!   the liquid on it.
@@ -23,16 +26,17 @@
 //! its ±25° swing, box-filtered to 1:1 and graded under the static cap ([`CAP_P95`], [`CAP_PEAK`]) in
 //! each light key, so the cluster draws it with no gain of its own.
 //!
-//! No ComfyUI texture: steel, soft iron, phenolic and enamelled copper are machined or drawn
-//! materials the hero library makes procedurally (`kit-and-prebuild-reuse-gate` KPR4: ComfyUI is
-//! for organic surfaces).
+//! Steel, soft iron, phenolic and enamelled copper stay procedural: they are machined or drawn, and
+//! the hero library makes them (`kit-and-prebuild-reuse-gate` KPR4: ComfyUI is for organic surfaces
+//! and environments).
 //!
 //! `cargo run --release -p asset-forge -- --masters chrono_multiverse build --set
-//! chrono_multiverse` (hold the local GPU lock); `--only crown` renders just the look-dev and
-//! `--only plates` just the runtime files. Each Blender scene is cached by its fingerprint, so a
-//! rebuild with nothing changed uses no GPU.
+//! chrono_multiverse` (hold the local GPU lock); `--only room` makes just the room, `--only crown`
+//! the look-dev and `--only plates` the still parts. The room and each Blender scene are cached by
+//! their fingerprints, so a rebuild with nothing changed uses no GPU.
 mod crown;
 mod liquid;
+mod room;
 
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
@@ -174,16 +178,69 @@ fn plates() -> Vec<Plate> {
     ]
 }
 
-/// Builds the plates and the crown's look-dev; writes the runtime files and the ledger.
+/// Whether `name` may name a file of a look or a room: lower case letters, digits and `_`.
+fn plain_name(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
+    !name.is_empty() && name.chars().all(plain)
+}
+
+/// Makes the room the liquid mirrors and returns its light. The standard room's map is a runtime
+/// file; a room that is only being tried stays in the scratch folder.
+fn build_room(
+    ctx: &Ctx,
+    scratch: &Path,
+    rows: &mut Vec<String>,
+    masters: &mut Vec<(PathBuf, String)>,
+) -> Result<Option<Img>> {
+    let (list, trial) = room::rooms()?;
+    let mut first = None;
+    for r in &list {
+        let dir = scratch.join("room");
+        let plate = room::plate(ctx, r, &dir)?;
+        let light = room::light(&img::load(&plate)?);
+        let file = if trial {
+            dir.join(format!("{}_light.png", r.name))
+        } else {
+            ctx.abs(&format!("{DIR}/room.png"))
+        };
+        let bytes = img::save_png(&room::encoded(&light), &file, false, true)?;
+        println!("  room {}: {}, {}", r.name, room::summary(&light), file.display());
+        if !trial {
+            rows.push(format!(
+                "| `room.png` | the room the black liquid mirrors: a dark laboratory at night, all round the crown (longitude across, the viewer in the middle; sRGB luminance, black at the join, the floor and the zenith) | {}x{} | {} KB | comfyui:sdxl (chrono_multiverse::room, seed {}, 32 steps, base + refiner, 4x-UltraSharp; one pass, no seam repaint) | SDXL output: CreativeML Open RAIL++-M; upscaler CC BY-NC-SA 4.0 | the mirror light of the crown, the pole ring and the slip drops. Master `room/{}` |",
+                light.w,
+                light.h,
+                bytes / 1024,
+                r.seed,
+                file_name(&plate),
+            ));
+            masters.push((plate, "the room the liquid mirrors, 4096 x 2048".to_owned()));
+        }
+        if first.is_none() {
+            first = Some(light);
+        }
+    }
+    Ok(first)
+}
+
+/// Builds the room, the plates and the crown's look-dev; writes the runtime files and the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let only = ctx.only.clone();
     let wants = |what: &str| only.as_deref().is_none_or(|o| what.contains(o));
     let scratch = ctx.scratch("chrono_multiverse")?;
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
+    let mut rows: Vec<String> = Vec::new();
 
+    // ComfyUI first: the crown is rendered in the room's light.
+    let looks = if wants("crown") { crown::looks()? } else { Vec::new() };
+    let light = if wants("room") || looks.iter().any(|l| l.room > 0.0) {
+        build_room(ctx, &scratch, &mut rows, &mut masters)?
+    } else {
+        None
+    };
     if wants("crown") {
-        for look in crown::looks()? {
-            let scene = crown::scene(&look);
+        for look in looks {
+            let scene = crown::scene(&look, light.as_ref());
             let out = scene.render(&ctx.paths, &scratch.join(format!("crown_{}", look.name)))?;
             let what = format!(
                 "crown look-dev, {} (reference for the cluster's shader, not shipped)",
@@ -204,7 +261,6 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             }
         }
     }
-    let mut rows: Vec<String> = Vec::new();
     if wants("plates") {
         let out_dir = ctx.abs(DIR);
         std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
@@ -276,12 +332,12 @@ fn render_plate(
 fn write_ledger(ctx: &Ctx, rows: &[String], masters: &[(PathBuf, String)], scratch: &Path) -> Result<()> {
     let previews = write_previews(masters, &scratch.join("previews"))?;
     let mut md = String::from(
-        "# ChronoMultiverse assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters chrono_multiverse build --set chrono_multiverse` (recipe `tools/asset-forge/src/recipes/chrono_multiverse.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. The ferrofluid crown is not an asset: the cluster computes it from the height function in `recipes/chrono_multiverse/liquid.rs` each frame.\n\nNo ComfyUI texture: steel, soft iron, phenolic and enamelled copper are procedural hero materials (kit-and-prebuild-reuse-gate KPR4).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# ChronoMultiverse assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters chrono_multiverse build --set chrono_multiverse` (recipe `tools/asset-forge/src/recipes/chrono_multiverse.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. The ferrofluid crown is not an asset: the cluster computes it from the height function in `recipes/chrono_multiverse/liquid.rs` each frame, and it mirrors the room of `room.png`.\n\nSteel, soft iron, phenolic and enamelled copper are procedural hero materials (kit-and-prebuild-reuse-gate KPR4).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## 4K masters (`--masters chrono_multiverse`)\n\nThe Blender outputs in one sub-folder per job, and a `*_preview.png` beside each.\n\n| Master | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (`--masters chrono_multiverse`)\n\nThe ComfyUI and Blender outputs in one sub-folder per job, and a `*_preview.png` beside each.\n\n| Master | What it is |\n|---|---|\n");
     for (path, what) in masters {
         let dir = path.parent().map_or_else(String::new, file_name);
         let _ = writeln!(md, "| `{dir}/{}` | {what} |", file_name(path));
