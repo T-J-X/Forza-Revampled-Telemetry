@@ -1,4 +1,5 @@
-# A trial, not for main: does Microsoft's newer software graphics card (WARP, from its NuGet package) end the crashes?
+# A trial, not for main: on which machines does Windows' software graphics card crash, and with which settings?
+# It downloads nothing that check.yml does not download too.
 name: debug-layer-trial
 
 on:
@@ -20,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { save-if: false }
       - run: cargo test -p fh6-kit --locked --no-run --test render_gpu
       - run: |
           New-Item -ItemType Directory out | Out-Null
@@ -27,55 +30,89 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: trial, path: out, retention-days: 1 }
 
-  # Every combination on the same machine, three starts each. A start is fine once three tests have passed.
+  # Two starts with the settings that crashed 18 times of 18 on one machine. A machine that survives them ends here;
+  # on one that crashes, the other settings follow.
   probe:
     needs: build
-    runs-on: windows-latest
-    timeout-minutes: 20
+    name: probe (${{ matrix.os }}, ${{ matrix.machine }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
-        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        machine: [1, 2, 3, 4, 5, 6]
+        os: [windows-latest, windows-2022]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: trial, path: windows }
-      - run: |
-          $zip = "$env:RUNNER_TEMP\warp.zip"
-          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.warp/1.0.23/microsoft.direct3d.warp.1.0.23.nupkg -OutFile $zip
-          $sum = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($zip)))
-          if ($sum -ne 'zK+1ZzJmcNq70OkQiEO94/10V9hcNfgI+WMK3C+mKkJ7OFBFtvYkvqHYRlO+Wh/l+TA9Qxq+Js/f9UfIzvAM1g==') { throw 'not the package we chose' }
-          Expand-Archive $zip "$env:RUNNER_TEMP\warp"
-          Copy-Item windows nuget -Recurse
-          Copy-Item "$env:RUNNER_TEMP\warp\build\native\bin\x64\d3d10warp.dll" nuget
-          $sign = Get-AuthenticodeSignature nuget/d3d10warp.dll
-          "TRIAL package: signature $($sign.Status), $($sign.SignerCertificate.Subject)"
+        with: { name: trial, path: bin }
       - run: |
           Add-Type -Namespace Crash -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           [void][Crash.Win]::SetErrorMode(0x8001)
           New-Item -Force 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps' | Out-Null
-          $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()
-          "TRIAL machine: $cpu, AVX-512 $([System.Runtime.Intrinsics.X86.Avx512F]::IsSupported)"
-          function Start-Once($warp, $layer) {
+          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+          $card = (Get-Item C:\Windows\System32\d3d10warp.dll).VersionInfo.ProductVersion
+          "TRIAL machine: $($cpu.Name.Trim()), $($cpu.NumberOfCores) cores, $($cpu.NumberOfLogicalProcessors) threads, AVX-512 $([System.Runtime.Intrinsics.X86.Avx512F]::IsSupported), WARP $card"
+          $sdk = 'C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64'
+          "TRIAL newer compiler here: $(Test-Path "$sdk\dxcompiler.dll")"
+          $path = $env:PATH
+          $script:crashes = 0
+          function Start-Once($compiler, $layer, $threads, $need) {
+            $env:PATH = if ($compiler -eq 'new') { "$sdk;$path" } else { $path }
             $env:WGPU_VALIDATION = $layer
             $out = "$env:RUNNER_TEMP\out.txt"
-            $p = Start-Process "$PWD\$warp\render_gpu.exe" '--test-threads=4' -WorkingDirectory "$PWD\crates\fh6-kit" -RedirectStandardOutput $out -RedirectStandardError "$out.err" -NoNewWindow -PassThru
+            Remove-Item $out -ErrorAction SilentlyContinue
+            $p = Start-Process "$PWD\bin\render_gpu.exe" "--test-threads=$threads" -WorkingDirectory "$PWD\crates\fh6-kit" -RedirectStandardOutput $out -RedirectStandardError "$out.err" -NoNewWindow -PassThru
             $null = $p.Handle
             $clock = [Diagnostics.Stopwatch]::StartNew()
             do {
-              $ended = $p.WaitForExit(500)
+              $ended = $p.WaitForExit(250)
               $ok = @(Select-String ' \.\.\. ok' $out -ErrorAction SilentlyContinue).Count
-            } until ($ended -or $ok -ge 3 -or $clock.Elapsed.TotalSeconds -gt 90)
+            } until ($ended -or $ok -ge $need -or $clock.Elapsed.TotalSeconds -gt 150)
             $s = [int]$clock.Elapsed.TotalSeconds
-            if ($ended) { return "CRASH 0x$('{0:x8}' -f $p.ExitCode) after $s s, $ok tests done" }
-            $dll = $p.Modules | Where-Object ModuleName -eq 'd3d10warp.dll'
+            if ($ended -and $p.ExitCode -eq 0) { return "fine, the whole program in $s s" }
+            if ($ended) { $script:crashes++; return "ENDED 0x$('{0:x8}' -f $p.ExitCode) after $s s, $ok tests done" }
+            $used = @($p.Modules | Where-Object ModuleName -in 'dxcompiler.dll', 'd3dcompiler_47.dll', 'D3D12SDKLayers.dll' | ForEach-Object ModuleName) -join ' '
             $p.Kill(); $p.WaitForExit()
-            "fine, $ok tests in $s s, $($dll.FileVersionInfo.ProductVersion) from $(Split-Path -Leaf (Split-Path $dll.FileName))"
+            "fine, $ok tests in $s s ($used)"
           }
-          foreach ($n in 1..3) {
-            foreach ($v in 'windows 0', 'windows 1', 'nuget 0', 'nuget 1') {
-              $warp, $layer = $v -split ' '
-              "TRIAL WARP $warp, layer ${layer}: $(Start-Once $warp $layer)"
-            }
+          function Start-Set($times, $compiler, $layer, $threads, $need) {
+            foreach ($n in 1..$times) { "TRIAL $compiler compiler, layer $layer, $threads at once: $(Start-Once $compiler $layer $threads $need)" }
           }
+          Start-Set 2 old 0 4 3
+          if ($script:crashes -eq 0) { 'TRIAL a good machine'; exit 0 }
+          'TRIAL A BAD MACHINE'
+          Start-Set 2 old 0 1 3
+          Start-Set 3 new 0 4 3
+          Start-Set 2 new 0 1 3
+          Start-Set 5 new 1 4 99
+          Start-Set 2 old 1 4 99
+          exit 0
+      - if: always()
+        run: |
+          foreach ($dump in Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime) {
+            $top = & 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -y 'srv*' -z $dump.FullName -c '.ecxr; k 5; q' |
+              Select-String '^[0-9a-f`]+ [0-9a-f`]+ +(\S+!.*)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+            "TRIAL stack: $($top -join ' < ')"
+          }
+          exit 0
+
+  # Would the kit's tests pass on the older Windows as they are?
+  whole:
+    name: whole (windows-2022)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      WGPU_VALIDATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { save-if: false }
+      - run: '''C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64'' >> $env:GITHUB_PATH'
+      - run: |
+          "TRIAL machine: $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim())"
+          cargo test -p fh6-kit --locked --no-fail-fast 2>&1 | ForEach-Object { "$_" } | Tee-Object out.txt
+          Select-String '^test result|FAILED|panicked|exit code|Running' out.txt | ForEach-Object { "TRIAL $($_.Line)" }
           exit 0
