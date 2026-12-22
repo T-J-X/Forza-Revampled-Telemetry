@@ -6,9 +6,15 @@
 //! race page ([`RACE_PAGE`]) is also reviewed on the same four states in a race
 //! ([`RACE_STATES`], [`Driver::settle_race`]): on the grid, then three moments of lap 3 of a
 //! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
+//!
+//! A dash that shows the past ([`Cluster::history`]) is driven up to each state first
+//! ([`Driver::settle`]). The two motion sequences are fed as they are: they open on an empty past.
+mod run_up;
+
+use fh6_core::shift_learn::{LearnedRevs, RevOverrides};
 use fh6_core::theme::ClusterTheme;
 use fh6_core::{AppConfig, FH6TelemetryData};
-use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, LimiterStyle, Logo, Palette, SignalSmoother, Tokens, View};
 
 /// One review state.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -462,6 +468,141 @@ pub fn held_sequence_frame(i: u32, limiter_rpm: f32) -> FH6TelemetryData {
     }
 }
 
+/// A named stretch of the car-aware revs sequence ([`revs_sequence_frame`]), `start..end`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RevsPhase {
+    /// Short name, used in the export's key.
+    pub name: &'static str,
+    /// Its first frame.
+    pub start: u32,
+    /// The frame after its last.
+    pub end: u32,
+}
+
+/// Frames in the car-aware revs sequence (60 Hz, 3.2 s).
+pub const REVS_SEQUENCE_FRAMES: u32 = 192;
+/// The holds of the car-aware revs sequence, in order. Each is at least 24 frames, more than the
+/// 21 the flash audit needs to see everything above 3 Hz (RL13).
+pub const REVS_PHASES: [RevsPhase; 6] = [
+    RevsPhase {
+        name: "below_shift",
+        start: 12,
+        end: 36,
+    },
+    RevsPhase {
+        name: "at_shift",
+        start: 38,
+        end: 62,
+    },
+    RevsPhase {
+        name: "under_limiter",
+        start: 64,
+        end: 88,
+    },
+    RevsPhase {
+        name: "limiter",
+        start: 90,
+        end: 120,
+    },
+    RevsPhase {
+        name: "top_gear_past_shift",
+        start: 136,
+        end: 160,
+    },
+    RevsPhase {
+        name: "top_gear_limiter",
+        start: 162,
+        end: 192,
+    },
+];
+/// The review car's real limiter: its learned cut (rpm).
+pub const REVS_CUT_RPM: f32 = 9000.0;
+/// The review car's shift point: the driver's own, the same in every gear (rpm).
+pub const REVS_SHIFT_RPM: f32 = 8500.0;
+/// The review car's learned top gear.
+pub const REVS_TOP_GEAR: u8 = 6;
+/// The review car's ordinal: `preview-export`'s default car, whose logo the renders show.
+pub const REVS_CAR_ORDINAL: i32 = 3667;
+
+/// The car of the revs sequence. Its limiter and its six gears are learned; its shift point is
+/// the driver's own, so it holds in the top gear too (a learned table has no point there, and the
+/// automatic one sits just under the limiter). Simulated: its numbers are not measured in the game.
+#[must_use]
+pub fn revs_car() -> CarRevs {
+    CarRevs {
+        car_ordinal: REVS_CAR_ORDINAL,
+        overrides: RevOverrides {
+            shift_rpm: Some(REVS_SHIFT_RPM),
+            ..RevOverrides::default()
+        },
+        learned: LearnedRevs {
+            car_ordinal: REVS_CAR_ORDINAL,
+            cut_rpm: REVS_CUT_RPM,
+            max_gear_seen: REVS_TOP_GEAR,
+            top_gear: REVS_TOP_GEAR,
+            revision: 1,
+            ..LearnedRevs::default()
+        },
+    }
+}
+
+/// Frame `i` of the car-aware revs sequence, for a car whose packet says `EngineMaxRpm` is
+/// `engine_max_rpm` (its real limiter stays [`REVS_CUT_RPM`]). A full-throttle pull in 4th, then
+/// the holds of [`REVS_PHASES`]: just below the shift point, just past it, close under
+/// the limiter, on the limiter; an upshift into the top gear, and there the same two holds past
+/// the shift point and on the limiter. Feed it with [`Driver::with_revs`] and [`revs_car`].
+#[must_use]
+pub fn revs_sequence_frame(i: u32, engine_max_rpm: f32) -> FH6TelemetryData {
+    let i = i.min(REVS_SEQUENCE_FRAMES - 1);
+    let even = i.is_multiple_of(2);
+    let ramp = |from: f32, to: f32, start: u32, end: u32| {
+        let t = ((i as f32 - start as f32) / (end as f32 - start as f32)).clamp(0.0, 1.0);
+        from + (to - from) * t * t * (3.0 - 2.0 * t)
+    };
+    let hold = |rpm: f32| if even { rpm - 30.0 } else { rpm + 30.0 };
+    let bounce = if even { 8990.0 } else { 8940.0 };
+    let (rpm, gear, mph, throttle, g_long) = match i {
+        0..=11 => (ramp(6500.0, 8350.0, 0, 11), 4, ramp(110.0, 126.0, 0, 11), 1.0, 0.5),
+        12..=35 => (hold(8400.0), 4, 126.5, 0.9, 0.2),
+        36..=37 => (ramp(8430.0, 8590.0, 35, 38), 4, 127.0, 1.0, 0.3),
+        38..=61 => (hold(8590.0), 4, 128.0, 0.9, 0.2),
+        62..=63 => (ramp(8620.0, 8790.0, 61, 64), 4, 128.5, 1.0, 0.3),
+        64..=87 => (hold(8790.0), 4, 129.0, 0.9, 0.2),
+        88..=89 => (ramp(8820.0, 8960.0, 87, 90), 4, 129.5, 1.0, 0.3),
+        90..=119 => (bounce, 4, 130.0, 1.0, 0.05),
+        120..=122 => (ramp(8900.0, 7000.0, 120, 122), REVS_TOP_GEAR, 130.5, 0.25, -0.05),
+        123..=135 => (
+            ramp(7000.0, 8760.0, 123, 135),
+            REVS_TOP_GEAR,
+            ramp(131.0, 150.0, 123, 135),
+            1.0,
+            0.4,
+        ),
+        136..=159 => (hold(8790.0), REVS_TOP_GEAR, 150.5, 0.9, 0.2),
+        160..=161 => (ramp(8820.0, 8960.0, 159, 162), REVS_TOP_GEAR, 151.0, 1.0, 0.3),
+        _ => (bounce, REVS_TOP_GEAR, 151.5, 1.0, 0.05),
+    };
+    let speed = mph * MPH_TO_MS;
+    FH6TelemetryData {
+        is_race_on: 1,
+        timestamp_ms: i.saturating_mul(16).saturating_add(16),
+        engine_max_rpm,
+        engine_idle_rpm: IDLE_RPM,
+        current_engine_rpm: rpm,
+        speed_ms: speed,
+        velocity_z: speed,
+        acceleration_x: 0.05 * G,
+        acceleration_z: g_long * G,
+        angular_velocity_y: 0.05 * G / speed,
+        power_watts: 310_000.0 * throttle * (rpm / REVS_CUT_RPM),
+        boost_psi: 18.0 * throttle - 2.0,
+        gear,
+        accel: (throttle * 255.0).round() as u8,
+        car_ordinal: REVS_CAR_ORDINAL,
+        ..Default::default()
+    }
+}
+
 /// What a [`Driver`] passes to every `update` besides the telemetry.
 #[derive(Debug, Clone, Copy)]
 pub struct DriveContext<'a> {
@@ -477,8 +618,8 @@ pub struct DriveContext<'a> {
     pub logo: &'a Logo,
     /// View.
     pub view: View,
-    /// Reduced-flash mode.
-    pub reduced_flash: bool,
+    /// The driver's limiter style (the frame's `limiter_style`, and its `reduced_flash` flag).
+    pub limiter_style: LimiterStyle,
 }
 
 /// Feeds a cluster as the overlay does: smoothed signals and a running clock.
@@ -529,7 +670,8 @@ impl Driver {
             fonts: ctx.fonts,
             logo: ctx.logo,
             view: ctx.view,
-            reduced_flash: ctx.reduced_flash,
+            limiter_style: ctx.limiter_style,
+            reduced_flash: ctx.limiter_style.reduced_flash(),
         });
         self.t += dt;
     }
@@ -550,7 +692,8 @@ impl Driver {
     }
 
     /// Settles `cluster` on a review state: `frames + 1` updates at `dt` (springs settle, the
-    /// strobe lands on its on-phase for the redline state at the default 30 frames).
+    /// strobe lands on its on-phase for the redline state at the default 30 frames). A dash that
+    /// shows the past ([`Cluster::history`]) is driven up to the state before that.
     pub fn settle(
         &mut self,
         cluster: &mut dyn Cluster,
@@ -559,10 +702,7 @@ impl Driver {
         frames: u32,
         dt: f32,
     ) {
-        let data = state.telemetry();
-        for _ in 0..=frames {
-            self.step(cluster, &data, ctx, dt);
-        }
+        self.settle_for(cluster, state, ctx, frames, dt, LIMITER_RPM);
     }
 
     /// Settles `cluster` on a review state in a race (the `index` of [`STATES`] and
@@ -614,6 +754,13 @@ impl Driver {
         dt: f32,
         limiter_rpm: f32,
     ) {
+        if let Some(history) = cluster.history() {
+            let stay = (frames.saturating_add(1), dt);
+            run_up::drive(state, limiter_rpm, &history, stay, |packet, dt| {
+                self.step(cluster, packet, ctx, dt);
+            });
+            return;
+        }
         let data = state.telemetry_for(limiter_rpm);
         for _ in 0..=frames {
             self.step(cluster, &data, ctx, dt);
@@ -624,6 +771,87 @@ impl Driver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_kit::text::FontId;
+    use fh6_kit::{History, Painter};
+
+    /// A dash that only notes the packets it is fed.
+    struct Probe {
+        history: Option<History>,
+        fed: Vec<FH6TelemetryData>,
+    }
+
+    impl Cluster for Probe {
+        fn update(&mut self, input: &FrameInput<'_>) {
+            self.fed.push(input.telemetry.clone());
+        }
+
+        fn draw(&self, _: &mut Painter<'_>, _: &fh6_kit::Layout) {}
+
+        fn history(&self) -> Option<History> {
+            self.history
+        }
+    }
+
+    /// The packets a dash with `history` is fed on its way to a still of `state`.
+    fn fed(history: Option<History>, state: &ReviewState, limiter_rpm: f32) -> Vec<FH6TelemetryData> {
+        let (config, tokens, logo) = (AppConfig::default(), Tokens::default(), Logo::default());
+        let ctx = DriveContext {
+            config: &config,
+            palette: &Palette::family(&tokens, "liquidGlass"),
+            tokens: &tokens,
+            fonts: FontChoice {
+                display: FontId::FALLBACK,
+                text: FontId::FALLBACK,
+                wide: FontId::FALLBACK,
+            },
+            logo: &logo,
+            view: View::Cockpit,
+            limiter_style: LimiterStyle::Strobe,
+        };
+        let mut probe = Probe {
+            history,
+            fed: Vec::new(),
+        };
+        let mut driver = Driver::new();
+        if limiter_rpm == LIMITER_RPM {
+            driver.settle(&mut probe, state, &ctx, 30, SEQUENCE_DT);
+        } else {
+            driver.settle_for(&mut probe, state, &ctx, 30, SEQUENCE_DT, limiter_rpm);
+        }
+        assert!((driver.t() - probe.fed.len() as f32 * SEQUENCE_DT).abs() < 0.01);
+        probe.fed
+    }
+
+    #[test]
+    fn a_dash_of_the_present_gets_the_state_and_nothing_else() {
+        for state in STATES.iter().chain(&HELD_STATES) {
+            assert_eq!(fed(None, state, LIMITER_RPM), vec![state.telemetry(); 31]);
+            assert_eq!(fed(None, state, 4500.0), vec![state.telemetry_for(4500.0); 31]);
+        }
+    }
+
+    #[test]
+    fn a_dash_that_shows_the_past_is_driven_up_to_the_state() {
+        let history = Some(History {
+            seconds: 12.0,
+            road: None,
+        });
+        for (state, limiter) in [
+            (&STATES[1], LIMITER_RPM),
+            (&STATES[2], 4500.0),
+            (&STATES[3], LIMITER_RPM),
+        ] {
+            let packets = fed(history, state, limiter);
+            assert_eq!(packets.len(), 720 + 31);
+            assert!(packets.iter().any(|p| p.brake > 200) && packets.iter().any(|p| p.accel == 255));
+            let last = &packets[750];
+            let own = state.telemetry_for(limiter);
+            assert_eq!(
+                (last.current_engine_rpm, last.speed_ms, last.accel, last.brake),
+                (own.current_engine_rpm, own.speed_ms, own.accel, own.brake)
+            );
+        }
+    }
 
     #[test]
     fn sequence_covers_idle_limiter_and_upshift() {
@@ -635,6 +863,39 @@ mod tests {
         assert_eq!(after.gear, 4);
         assert!(after.current_engine_rpm < 6500.0);
         assert_eq!(sequence_frame(500).gear, sequence_frame(59).gear);
+    }
+
+    #[test]
+    fn the_revs_sequence_holds_each_state_it_names() {
+        let (cfg, tokens, revs) = (AppConfig::default(), Tokens::default(), revs_car());
+        // The packet's EngineMaxRpm is right, then 8% above the real limiter.
+        for engine_max in [REVS_CUT_RPM, 1.08 * REVS_CUT_RPM] {
+            let mut smoother = SignalSmoother::new();
+            for i in 0..REVS_SEQUENCE_FRAMES {
+                let data = revs_sequence_frame(i, engine_max);
+                let s = smoother.update_with_revs(&data, &cfg, &tokens, &revs, SEQUENCE_DT);
+                let Some(phase) = REVS_PHASES.iter().find(|p| (p.start..p.end).contains(&i)) else {
+                    continue;
+                };
+                let past_shift = s.rpm >= s.shift_rpm;
+                let want = match phase.name {
+                    "below_shift" => (false, false, false),
+                    "at_shift" | "under_limiter" => (true, false, false),
+                    "limiter" => (true, true, false),
+                    "top_gear_past_shift" => (true, false, true),
+                    _ => (true, true, true),
+                };
+                assert_eq!(
+                    (past_shift, s.on_limiter, s.no_shift_cue),
+                    want,
+                    "{engine_max} frame {i}"
+                );
+            }
+        }
+        assert!(REVS_PHASES
+            .iter()
+            .all(|p| p.end - p.start >= 21 && p.end <= REVS_SEQUENCE_FRAMES));
+        assert!(REVS_PHASES.windows(2).all(|w| w[0].end <= w[1].start));
     }
 
     #[test]

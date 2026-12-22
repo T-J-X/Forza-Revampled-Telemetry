@@ -431,6 +431,19 @@ struct Active {
     born: Instant,
 }
 
+impl Active {
+    /// Moves this dash to `theme` in `view` if it can go on as it is: the same dash, in the same
+    /// view or one that keeps its build over a camera change
+    /// ([`Cluster::keeps_over_view_change`]). `false` means it has to be built again.
+    fn move_to(&mut self, theme: ClusterTheme, view: View) -> bool {
+        let goes_on = self.theme == theme && (self.view == view || self.cluster.keeps_over_view_change());
+        if goes_on {
+            self.view = view;
+        }
+        goes_on
+    }
+}
+
 struct Loop {
     gpu: Option<Gpu>,
     resources: KitResources,
@@ -639,7 +652,7 @@ impl Loop {
     /// Makes sure the active cluster matches the config and view.
     fn ensure_cluster(&mut self, cfg: &Arc<AppConfig>, view: View) {
         let theme = cfg.theme(view.fit_view());
-        if self.active.as_ref().is_some_and(|a| a.theme == theme && a.view == view) {
+        if self.active.as_mut().is_some_and(|a| a.move_to(theme, view)) {
             return;
         }
         let Some(gpu) = self.gpu.as_mut() else { return };
@@ -1305,7 +1318,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 fonts,
                 logo: lp.logo.logo(),
                 view,
-                reduced_flash: cfg.reduced_flash,
+                limiter_style: cfg.limiter_style,
+                reduced_flash: cfg.limiter_style.reduced_flash(),
             };
             active.cluster.update(&input_frame);
             active.charm.update(&input_frame);
@@ -1469,6 +1483,60 @@ mod tests {
         fh6_osd::model::set_theme_for_view(&mut cfg, View::Chase, ClusterTheme::Gt7HoodPro);
         assert_eq!(cfg.chase_hud_style, Some(ClusterTheme::Gt7HoodPro));
         assert_eq!(theme_for(&cfg, View::Chase), ClusterTheme::Gt7HoodPro);
+    }
+
+    /// A dash that draws nothing and says whether its one build serves every view.
+    struct Blank {
+        serves_every_view: bool,
+    }
+
+    impl Cluster for Blank {
+        fn update(&mut self, _: &FrameInput<'_>) {}
+
+        fn draw(&self, _: &mut Painter<'_>, _: &Layout) {}
+
+        fn keeps_over_view_change(&self) -> bool {
+            self.serves_every_view
+        }
+    }
+
+    fn active(serves_every_view: bool) -> Active {
+        let theme = ClusterTheme::SimInputTrace;
+        Active {
+            theme,
+            view: View::Cockpit,
+            family: Family::RaceDash,
+            cluster: Box::new(Blank { serves_every_view }),
+            charm: Pendant::new(theme),
+            born: Instant::now(),
+        }
+    }
+
+    #[test]
+    fn a_dash_that_serves_every_view_goes_on_through_a_hundred_camera_changes() {
+        let mut dash = active(true);
+        for i in 0..100 {
+            let view = [View::Hood, View::Chase, View::Cockpit][i % 3];
+            assert!(dash.move_to(ClusterTheme::SimInputTrace, view), "change {i}");
+            assert_eq!(dash.view, view, "change {i}");
+        }
+    }
+
+    #[test]
+    fn a_dash_of_one_view_is_built_again_on_a_camera_change() {
+        let mut dash = active(false);
+        assert!(dash.move_to(ClusterTheme::SimInputTrace, View::Cockpit), "no change");
+        assert!(!dash.move_to(ClusterTheme::SimInputTrace, View::Hood));
+        assert_eq!(dash.view, View::Cockpit, "unchanged until the new build is in");
+    }
+
+    #[test]
+    fn another_dash_is_always_built() {
+        for serves_every_view in [false, true] {
+            let mut dash = active(serves_every_view);
+            assert!(!dash.move_to(ClusterTheme::BoschDdu, View::Cockpit));
+            assert!(!dash.move_to(ClusterTheme::BoschDdu, View::Hood));
+        }
     }
 
     #[test]

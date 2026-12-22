@@ -192,7 +192,7 @@ impl Gear {
     }
 }
 
-pub use fh6_core::config::{LogoZone, PowerUnit, SpeedUnit};
+pub use fh6_core::config::{LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
 
 /// Telemetry decoded and smoothed for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -629,7 +629,15 @@ pub struct FrameInput<'a> {
     pub logo: &'a Logo,
     /// The current view.
     pub view: View,
-    /// Reduced-flash accessibility mode (strobes become a 2 Hz breath).
+    /// How the limiter light shows on the cut: the 10 Hz strobe, the 2 Hz breath or steady, never
+    /// off and never beyond RL13 (the driver's `LimiterStyle`, [`LimiterStyle`]). The shared
+    /// components take it (`ShiftLights`, `HeroGear` in `fh6_clusters::common`), and
+    /// [`crate::Strobe::limiter_light`] reads it for a dash's own limiter light.
+    pub limiter_style: LimiterStyle,
+    /// The old reduced-flash flag: always `limiter_style.reduced_flash()` (true for Breath and
+    /// Steady), and a host sets both. It is kept for the dashes that read only the flag, which
+    /// show the 2 Hz breath for Steady until each moves to [`FrameInput::limiter_style`] in its
+    /// own thread.
     pub reduced_flash: bool,
 }
 
@@ -652,6 +660,16 @@ pub struct Setup<'a> {
     pub assets: Option<&'a std::path::Path>,
 }
 
+/// The past a dash shows, which its review stills drive first ([`Cluster::history`]).
+#[derive(Debug, Clone, Copy)]
+pub struct History {
+    /// Seconds of driving on screen.
+    pub seconds: f32,
+    /// Fills in fields this dash reads and the drive leaves at zero (the wheels), from the metres
+    /// still to go to the still. Called for every packet of the drive and of the state itself.
+    pub road: Option<fn(&mut FH6TelemetryData, f32)>,
+}
+
 /// A cluster: per-cluster state updated each frame, drawn with a [`Painter`].
 pub trait Cluster {
     /// Advances state (springs, timers) for this frame.
@@ -664,6 +682,26 @@ pub trait Cluster {
     /// the host keeps rendering between packets.
     fn animating(&self) -> bool {
         false
+    }
+
+    /// Whether this one build serves every view. When the driver changes the camera and the new
+    /// view shows the same dash, the host then keeps it, with whatever it remembers (a trace, a
+    /// trail, a lap), and only [`FrameInput::view`] and [`Layout::view`] change. A dash that
+    /// says `false` is built again.
+    ///
+    /// Say `true` only if `update` and `draw` read the view each frame and nothing was loaded
+    /// for one view alone. A view that shows nothing (a chase camera without its HUD) is not
+    /// updated, so check the packet's timestamp for the time that went by.
+    fn keeps_over_view_change(&self) -> bool {
+        false
+    }
+
+    /// The past this dash shows (a trace, a driven path, a road), or `None` for a dash of the
+    /// present moment. A review state is one packet repeated, which would leave that past empty
+    /// or flat, so `fh6_clusters::review` drives such a dash up to the state first. The overlay
+    /// never asks.
+    fn history(&self) -> Option<History> {
+        None
     }
 
     /// The zone of the dash's rank-4 figure in local px under `layout` (the rect its `Geom` table

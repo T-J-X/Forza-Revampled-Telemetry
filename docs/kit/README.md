@@ -218,6 +218,8 @@ impl Needle {
 - `Spring` is closed-form (period `T`, damping `zeta`): exact at 60/120/144 Hz, any `dt`. Use the tokens' springs (`needle`, `ribbon`, `snap`, `fast`, `light`, `gBall`, `fluidSlosh`, ...). `update_tracking(target, target_rate, dt)` adds feed-forward so a climbing needle lags less than one 60 Hz frame.
 - `Smoothed<T>` (f32, Vec2, Color) for noisy channels; `Hysteresis` for the speed digit (changes only when the value moves by 0.6); `Easing` (tokens' M3 curves, 256-entry LUT); `Tween`; `Strobe::LIMITER` (10 Hz, 50%) and `Strobe::breath` for reduced-flash mode.
 - Animate only from `FrameInput::dt` and `t`, never a wall clock. Return `true` from `Cluster::animating` while something still moves without new telemetry, so the host renders between packets.
+- A dash is built again on every camera change, so what it remembers is lost. One that draws its own past (a trace, a trail, a lap) returns `true` from `Cluster::keeps_over_view_change`: when the new view shows the same dash, the host keeps the build and only the view changes. It must then read `FrameInput::view` and `Layout::view` every frame and load what every view needs in `make`.
+- The same dash names its past in `Cluster::history`: the seconds it shows, and a function for packet fields it reads and a review leaves at zero (the wheels). `fh6_clusters::review::Driver` then drives it up to each review state (pedals, gears, a road with a world position), so a still shows a past and not a flat line. Only reviews ask; the overlay never does.
 - Ready-made components with token motion: `fh6_clusters::common::{ShiftLights, GearGlyph, SpeedReadout, VirtualLight}`.
 
 ## 7. Effects
@@ -287,7 +289,7 @@ impl Cluster for MyCluster {
 }
 ```
 
-- `update(&mut self, &FrameInput)`: `telemetry` (raw packet), `signals` (decoded and smoothed: speed in the user's unit (`signals.unit`), the user's power unit (`signals.power_unit`: show power in it, never by the speed unit), rpm and its rate, `rpm_fraction`, `shift_fraction`, `Gear`, pedals, smoothed G and slip, yaw rate, position), `dt`, `t`, `config`, `palette`, `tokens`, `fonts` (display / text / wide, with the user's font override), `logo`, `view`, `reduced_flash`.
+- `update(&mut self, &FrameInput)`: `telemetry` (raw packet), `signals` (decoded and smoothed: speed in the user's unit (`signals.unit`), the user's power unit (`signals.power_unit`: show power in it, never by the speed unit), rpm and its rate, `rpm_fraction`, `shift_fraction`, `Gear`, pedals, smoothed G and slip, yaw rate, position), `dt`, `t`, `config`, `palette`, `tokens`, `fonts` (display / text / wide, with the user's font override), `logo`, `view`, `limiter_style` (the driver's `LimiterStyle`: Strobe, Breath or Steady) and `reduced_flash` (the old flag, `limiter_style.reduced_flash()`, which goes once every dash reads `limiter_style`). **A new dash reads `limiter_style` before its closing gate**, with a test like the shipped dashes' (`no_gpu::assert_follows_the_limiter_style`).
 - `draw(&self, &mut Painter, &Layout)`: record only; no state changes, no allocation.
 - Each cluster module exports its constructor, and the registry row (generated once in Phase 7 from `catalog::CATALOG`, never edited by a cluster chat) points at it:
 
@@ -328,7 +330,7 @@ ClusterEntry { theme: ClusterTheme::BoschDdu, name: "Bosch DDU", family: "raceDa
 - Fewer passes = less host CPU in wgpu (each render pass costs about 15–20 µs between recording, `finish` and `submit`): every `glass` layer adds a backdrop copy and three blur passes; bloom is one compute pass for its whole pyramid. Use one glass layer and group bloom draws.
 - A glass draw under a clip with an axis-aligned transform rasterises only the clip (plus one pixel for its anti-aliased edge), and its optics still come from the whole shape, so the picture inside the clip is unchanged. A big lens whose visible effect is in its rim band can be drawn once per band, each band under its own clip snapped to device pixels, and costs only the bands; the middle can be left out, or drawn under its own clip. Adjacent clips must abut exactly, or the seam is drawn twice.
 - Group draws by blend mode and image; a change starts a new draw call.
-- Strobes only on the shift strip (≤ 42 px tall), 10 Hz max; honour `reduced_flash`.
+- Strobes only on the shift strip (≤ 42 px tall), 10 Hz max; honour `limiter_style` (the 2 Hz breath for Breath, steady at the full lamp level for Steady; `Strobe::limiter_light`), or at least `reduced_flash`.
 - Hide is the host's job: never draw "hidden" states yourself.
 
 ## 12. Shared components (`fh6-clusters::common`)

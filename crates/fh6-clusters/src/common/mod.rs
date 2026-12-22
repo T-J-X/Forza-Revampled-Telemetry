@@ -24,13 +24,16 @@ pub mod type_sets;
 pub mod tyre_slip;
 
 use fh6_kit::{
-    vec2, Align, Color, FontId, Gear, LayerOptions, Painter, Palette, Rect, Shape, Signals, Spring, SpringSpec, Strobe,
-    StrobeClock, TextStyle, Tokens, VAlign,
+    vec2, Align, Color, FontId, Gear, LayerOptions, LimiterStyle, Painter, Palette, Rect, Shape, Signals, Spring,
+    SpringSpec, Strobe, StrobeClock, TextStyle, Tokens, VAlign,
 };
 
 /// Sequential shift lights (tokens `colorRoles.revStages`, `motion.shiftLights`,
 /// `motion.limiterStrobe`): fill outside-in onto the centre pod, 0 ms attack, <= 50 ms release,
 /// unlit pods neutral, the limiter strobes 10 Hz on the strip only.
+///
+/// The limiter light follows the driver's [`LimiterStyle`] (`FrameInput::limiter_style`): the
+/// 10 Hz strobe, the 2 Hz breath (RL14), or steady at the full shift-lamp level. Never off.
 ///
 /// Two update paths:
 /// - [`ShiftLights::update`] (today's behaviour, kept for every dash that has not moved yet):
@@ -85,28 +88,37 @@ impl ShiftLights {
         }
     }
 
-    /// Runs the strobe clock on `strobing` and reads the strobe (or the reduced-flash breath).
-    fn run_strobe(&mut self, strobing: bool, t: f32, dt: f32, reduced_flash: bool) {
+    /// Runs the strobe clock on `strobing` and reads the limiter light in `style`: the 10 Hz
+    /// strobe, the reduced-flash breath, or steady at the full lamp level (no strobe, no breath).
+    fn run_strobe(&mut self, strobing: bool, t: f32, dt: f32, style: LimiterStyle) {
         self.strobe_clock.update(strobing, dt);
         self.strobe_on = Strobe::LIMITER.lit(&self.strobe_clock);
         self.breath = Strobe::breath(t);
-        if reduced_flash {
-            self.strobe_on = true;
-        } else {
-            self.breath = 1.0;
+        match style {
+            LimiterStyle::Strobe => self.breath = 1.0,
+            LimiterStyle::Breath => self.strobe_on = true,
+            LimiterStyle::Steady => {
+                self.strobe_on = true;
+                self.breath = 1.0;
+            }
         }
     }
 
     /// Advances with this frame's signals (today's behaviour: the strip strobes from the shift
     /// point; see [`ShiftLights::update_split`] for the split the tokens ask for).
-    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced_flash: bool) {
+    ///
+    /// `style` is the driver's limiter style (`FrameInput::limiter_style`); a dash that still
+    /// passes the old `FrameInput::reduced_flash` gets the breath for `true` and the strobe for
+    /// `false`, as before.
+    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, style: impl Into<LimiterStyle>) {
+        let style = style.into();
         let start = palette.stages[0];
         let target = ((sig.shift_fraction - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0);
         self.follow(target, dt);
         self.split = false;
         self.over_shift = sig.shift_fraction >= 1.0;
         self.limiter = self.over_shift;
-        self.run_strobe(self.limiter, t, dt, reduced_flash);
+        self.run_strobe(self.limiter, t, dt, style);
     }
 
     /// Advances with this frame's signals, with the shift and the limiter split (rev-limiter
@@ -115,7 +127,9 @@ impl ShiftLights {
     /// (tokens `revStages.hysteresisRpm`) under the shift rpm; only `on_limiter` (normally
     /// [`Signals::on_limiter`]) strobes, lit on its first frame, and it implies the shift.
     /// With [`Signals::no_shift_cue`] set (the top gear, or a car with no shift cue; RL17) the
-    /// strip shows no build-up stage and no shift lamp, only the limiter.
+    /// strip shows no build-up stage and no shift lamp, only the limiter. On the limiter `style`
+    /// (`FrameInput::limiter_style`, or the old `FrameInput::reduced_flash`) picks the 10 Hz
+    /// strobe, the 2 Hz breath or the steady lamp at its full level.
     #[allow(clippy::too_many_arguments)]
     pub fn update_split(
         &mut self,
@@ -125,8 +139,9 @@ impl ShiftLights {
         palette: &Palette,
         t: f32,
         dt: f32,
-        reduced_flash: bool,
+        style: impl Into<LimiterStyle>,
     ) {
+        let style = style.into();
         let shift_rpm = fh6_kit::math::finite_or(sig.shift_rpm, 0.0);
         let rpm = fh6_kit::math::finite_or(sig.rpm, 0.0);
         let hysteresis = fh6_kit::math::finite_or(hysteresis_rpm, 0.0).max(0.0);
@@ -138,7 +153,7 @@ impl ShiftLights {
             // (`Signals::no_shift_cue`: "the limiter state still shows").
             self.over_shift = on_limiter;
             self.follow(if on_limiter { 1.0 } else { 0.0 }, dt);
-            self.run_strobe(self.limiter, t, dt, reduced_flash);
+            self.run_strobe(self.limiter, t, dt, style);
             return;
         }
         self.over_shift = if shift_rpm < 1.0 {
@@ -158,7 +173,7 @@ impl ShiftLights {
             ((fraction - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0)
         };
         self.follow(target, dt);
-        self.run_strobe(self.limiter, t, dt, reduced_flash);
+        self.run_strobe(self.limiter, t, dt, style);
     }
 
     /// True while the limiter strobe runs (the host keeps rendering between packets).
