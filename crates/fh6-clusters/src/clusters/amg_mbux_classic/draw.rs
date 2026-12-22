@@ -55,10 +55,9 @@ const UNIT_SIZE: f32 = 22.0;
 const SPEED_UNIT_Y: f32 = 54.0;
 const UNIT_OVER_Y: f32 = -92.0;
 const UNIT_UNDER_Y: f32 = 76.0;
-/// What lies under the page's two lines where they fade out: how much of a pixel the landscape covers
-/// there, and its light. Under the upper one it is the last of the sky, under the lower one the
-/// black end of the dunes.
-const UNDER_LINES: [[f32; 2]; 2] = [[0.75, 0.037], [0.22, 0.0]];
+/// The landscape's light under the page's two lines: the last of the sky, and the black end of the
+/// dunes.
+const UNDER_LINES: [f32; 2] = [0.037, 0.0];
 /// The page's title stands over its upper line.
 const TITLE_Y: f32 = -198.0;
 /// The menu's rows; the Trip page is the one the driver is on.
@@ -333,14 +332,22 @@ impl AmgMbuxClassic {
         }
     }
 
-    /// `color` at a board opacity on the page, where the landscape covers `share` of a pixel with the
-    /// light `ground` (none of it: 0). The housing covers all of it.
-    fn on_page(&self, color: Color, opacity: f32, share: f32, ground: f32) -> Color {
-        match (self.housing, self.plates.has_land()) {
-            (true, _) => thin(color, opacity),
-            (false, true) => open(color, opacity, share, ground),
-            (false, false) => open(color, opacity, 0.0, 0.0),
+    /// How much of a pixel is covered at a point of the page before the dials are drawn: all of it by
+    /// the housing, a share of it by the landscape.
+    pub(super) fn covered(&self, at: Vec2) -> f32 {
+        if self.housing {
+            1.0
+        } else if self.plates.has_land() {
+            land_share(at)
+        } else {
+            0.0
         }
+    }
+
+    /// `color` at a board opacity at a point of the page, where the landscape has the light `ground`.
+    fn on_page(&self, color: Color, opacity: f32, at: Vec2, ground: f32) -> Color {
+        let ground = if self.plates.has_land() { ground } else { 0.0 };
+        open(color, opacity, self.covered(at), ground)
     }
 
     /// The left dial: speed.
@@ -632,7 +639,7 @@ impl AmgMbuxClassic {
         self.draw_page_ground(p);
         let ink = &self.inks;
         let small = self.print_face();
-        for (shape, [share, ground]) in PAGE_LINES.into_iter().zip(UNDER_LINES) {
+        for (shape, ground) in PAGE_LINES.into_iter().zip(UNDER_LINES) {
             let along = [
                 (0.0, 0.0),
                 (0.12, 0.4),
@@ -645,7 +652,11 @@ impl AmgMbuxClassic {
             .into_iter()
             .fold(
                 Gradient::linear(vec2(-PAGE_LINE_END, 0.0), vec2(PAGE_LINE_END, 0.0)),
-                |g, (t, opacity)| g.stop(t, self.on_page(ink.line, opacity, share, ground)),
+                |g, (t, opacity)| {
+                    let x = PAGE_LINE_END * (2.0 * t - 1.0);
+                    let at = vec2(x, page_line_y(shape, x));
+                    g.stop(t, self.on_page(ink.line, opacity, at, ground))
+                },
             );
             let line = Shape::Polyline {
                 points: &page_line(shape),
@@ -666,10 +677,9 @@ impl AmgMbuxClassic {
                     &figure.digits(58.0, ink.figure),
                 );
                 p.text(vec2(0.0, -57.0), distance, &self.bold_face().at(27.0, ink.print));
-                // The landscape covers every pixel here.
                 for side in [-1.0, 1.0] {
                     fading_rule(p, 32.0 * side, 158.0 * side, -58.0, |opacity| {
-                        self.on_page(ink.red, opacity, 1.0, 0.0)
+                        self.on_page(ink.red, opacity, vec2(32.0, -58.0), 0.0)
                     });
                 }
                 let label = small.at(24.0, ink.print).tracking(0.3 / 24.0);
@@ -688,8 +698,7 @@ impl AmgMbuxClassic {
                     let y = -108.0 + 35.0 * i as f32;
                     let style = if i == MENU_AT {
                         let row = Shape::round_rect(Rect::from_xywh(-172.0, y - 16.0, 344.0, 32.0), 8.0);
-                        // The dunes run out under this row.
-                        p.fill(&row, self.on_page(ink.red, 0.22, 0.70, 0.0));
+                        p.fill(&row, self.on_page(ink.red, 0.22, vec2(0.0, y), 0.0));
                         p.stroke(&row, ink.red, Stroke::new(1.5));
                         self.faces.bold[0].at(28.0, ink.live).tracking(0.4 / 28.0)
                     } else {
@@ -719,7 +728,7 @@ impl AmgMbuxClassic {
         }
         for side in [-1.0, 1.0] {
             fading_rule(p, 150.0 * side, 190.0 * side, STRIP_AT.y - 1.0, |opacity| {
-                self.on_page(ink.red, opacity, 0.0, 0.0)
+                self.on_page(ink.red, opacity, STRIP_AT, 0.0)
             });
         }
         let style = LogoStyle {
@@ -731,7 +740,9 @@ impl AmgMbuxClassic {
         // Without the picture's texture its name stands there instead, and names have no mirror image.
         let loaded = |image: &ImageId| p.images().source_size(*image).is_some();
         if let Some(image) = self.logo_alone().filter(loaded) {
-            mirror_logo(p, image, at, |opacity| self.on_page(ink.logo, opacity, 0.0, 0.0));
+            mirror_logo(p, image, at, |opacity| {
+                self.on_page(ink.logo, opacity, at.center(), 0.0)
+            });
         }
     }
 
