@@ -1,6 +1,6 @@
 # SCRIM_FIT: the OEM dash blocker
 
-The scrim is the domed, OLED-black shape that hides the game's own instrument binnacle in cockpit view `[3]`, so our cluster sits in a clean black field and two sets of dials never compete. Phase 8 implements and calibrates it; this file is its design spec.
+The scrim hides the game's own instrument binnacle in cockpit view `[3]`, so two sets of dials never compete. TJX, 2026-12-16: "see i ride in cockpit no steering wheel, i dont wanna see oem but our beatiful clusters": **no factory dial ever shows, on any car, fitted or not, parked or at speed.** What ships is Scrim v3, a forged-carbon blanking plate cut to the car, and three more covers in the same outline for the driver to pick in the OSD (§2b). The dome of Phase 8 (§2) is still a style too. This file is the design spec of all of them.
 
 ![Annotated fit over the stock cockpit](scrim/scrim-fit-annotated.png)
 
@@ -29,7 +29,7 @@ Measured on `cockpit_with_wheel.jpg` with a 50 px grid:
 So the factory gauges sit **above** our cluster (around y 1335–1655) and our cluster sits over the wheel hub and column gap. The scrim must cover both: the factory binnacle above, and a black field behind the cluster.
 
 ## 2. The dome
-A **superellipse** (squircle-dome), not a rectangle, centred on the steering-column line.
+The first scrim, `OemDashStyle` "Dome". A **superellipse** (squircle-dome), not a rectangle, centred on the steering-column line.
 
 | Parameter | Value (4K px, scale 1.0) | Notes |
 |---|---|---|
@@ -45,12 +45,107 @@ Shape test at the envelope: at y 1515 the core half-width is 592 px; at y 1760 i
 
 **Why a dome:** a real binnacle is a hood. The dome's top edge replaces the cowl lip with a clean arc that reads as part of the car, and its sides fall away before they reach the A-pillar vent (x ≈ 1300–1460) and the centre screen (x ≈ 2540+).
 
+## 2b. The plate (Scrim v3, what ships)
+A blanking plate, as a race car closes its dash with, fills the binnacle under the hood lip. TJX chose the carbon (2026-12-15: "dark faded forged carbon", "frosted darkest"); the six-lead panel and Lead · Design settled the rest on 2026-12-16: 100% opaque, filling the binnacle, with the lip's shadow on it. Code: `fh6_core::stencil`, `fh6_core::fit`, `fh6_kit::scrim`.
+
+**Every car has one plate**
+
+| The car | Its plate |
+|---|---|
+| has its own stencil (`OemGaugeShapes`, at most 8 shapes in 4K px, in the config or the car's profile) | those shapes, plus `OemGaugeMarginPx` (24) |
+| calibrated from the OSD | the calibration finds what moves with the revs. From its tallest round dial, `Stencil::binnacle_fill` cuts one plate for the whole set: 1.65 dial heights to each side of the screen's middle (2.45 in a Porsche 911, which has five dials; `stencil::fill_half`), 0.10 below, under an arched lip. Where the dials stand in a dark recess that is much higher than they are, as in an Alpine A110, the calibration also measures how far it reaches up to the cowl (`gauge_learn::recess_over`): the lip goes up to there, and the plate covers the recess and the ring of trim round it |
+| calibrated without a round dial, or never fitted | `Stencil::unfitted_board`: one large board with an arched lip over the binnacle of any car. It is sized to the five cars measured on game frames (`MEASURED_CARS`), from the GT-R's high, narrow one to the Skyline's low, wide one |
+
+A plate that would end within 60 px of the screen's bottom edge runs off it with straight sides, so no strip of the cabin shows below or beside a corner.
+
+**Five finishes, one outline.** The dash and the plate stay where they are when the finish changes, and every finish hides the same dials. "ClusterOwn" (the default) leaves the finish to the cluster, black glass for a screen and frosted carbon round a case (§2c, "Its own cover"). The driver can pick one finish for all clusters instead, in the OSD (Fit, Blocker style; `OemDashStyle` in the config).
+
+| Finish | What it looks like |
+|---|---|
+| "CarbonFrosted", "CarbonGloss" | the lit carbon plate below |
+| "CarbonShadow" | the frosted plate, with a soft shadow round it on the cabin: 10 px down, sigma 20, black at 0.62. It lifts the plate off the cabin without a dark halo (TJX, 2026-12-22: "Do one also with shadow that's tamw") |
+| "BlackOled" | the outline in plain `#000000`, a screen that is off: no carbon, no edge light |
+| "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 90 px of it (sigma 16), at the same distance all round, the arched lip included. It goes to the kit as one pool (`Pool::Arched`) |
+
+"Dome" and "Off" are in the same row. Off, and any finish below 100% opacity, let the car's own dials show: that is the driver's choice.
+
+**It stays on the dials**
+- The plate is stored in 4K reference pixels of the screen and drawn in the cluster's local units (`ScrimFit::to_local`), so it stays on the binnacle in the game and follows the cluster in the OSD's live view. The wheel void's pool stays below its lower edge.
+- `scrim::pinned` holds it on the factory binnacle when the clamp that keeps a cluster on the screen moves the cluster (a large scale, a low offset).
+- `ScrimFit::at_speed` stretches it from where the dials sit parked to where the game's wider view at speed puts them (nothing changes up to 20 mph).
+- Dial positions assume the wheel-less cockpit at the default seat. Real captures at TJX's own FOV and seat are still to come.
+
+**The face.** `body.png` holds one repeat of the plate as Cycles rendered it under three positions of the key, one grey render in each colour channel (left -160°, rest -135°, right -110°). The kit mixes two neighbours and lights them (`Relight`), in one fill:
+- **Swing:** lateral G over 1.5 g moves the key, on the tokens' `light` spring, the same swing as the dashes' own metal (Lead · Design, 2026-12-22). The flakes that face the key glint, and the glints travel.
+- **Pool:** 30% of the light everywhere, the other 70% in one soft pool under the hood lip, upper left at rest, that moves with the key. A clear coat's haze of 0.003 sits in the pool, dithered.
+- **Cap:** p95 at most 0.20, sparse glints at most 0.35 (linear), held by the bake (`asset-forge scrim-plate`): the pool never adds up to more than the bake's own light. A cabin darker than the reference (`OemCowlLuma`) takes the plate down with it, a brighter one never lifts it.
+- **Thickness:** the plate is a board 4 mm thick, seen from above its top edge: 5 px of its top wall show over the face (`PLATE_WALL`), lit where the pool of light falls in and darker to both ends (0.03 linear at its brightest). Only the solid plate has it.
+- **Edges:** a 4 px shadow gap, a 2.5 px machined edge lit from the top left (0.10 linear at its brightest, three times the top wall, so the two read as the corner of a board; its light swings with the face's), the hood lip's shadow (72 px, 0.55 at the lip), and four Dzus fasteners, one in each corner of the plate and all at the same depth, each in its contact shadow. A fastener keeps at least 5 px of carbon to the plate's edge and to what the dash stands on; where there is less, both of that row are hidden under the dash.
+- **Without the files** the plate is a flat dark face of the same outline, never the dome.
+
+**The wheel void.** With the wheel deleted, a soft black ellipse of 1800 × 720 (`VoidPoolPct` 82) stands behind the cluster, below the plate; behind a dash with a housing of its own it is at most half as strong.
+
+**Next, each in its own change:** the compact layouts for the dashes and cars §2c leaves outside; a car that fits itself on its first drive.
+
+## 2c. The dash in the binnacle
+In the cockpit of a car with a fit, a dash is set into the opening instead of floating over it (the six-lead panel's placement A, 2026-12-16; Lead · Design, 2026-12-22). Where its figures would be too small to read there, and in a car with no fit, it keeps its own size and place, and the plate grows round it. Nothing a dash lights ever stands on bare carbon. Code: `fh6_core::binnacle`, `fh6_kit::scrim::draw_seat`, `fh6_clusters::binnacle` (one row per dash; `place` decides).
+
+**Size and place** (`DashFace::set_into`)
+- As large as the opening's width allows, never above its own size, with at least 20 px of carbon to each side, level in the plate and on the screen's centre line.
+- Never smaller than its live figures can be read: the row's `least_scale` is the smallest size at which the glance gate (`accessibility.blurGate`) still gives the gear 7:1 and every live figure 4.5:1, measured on the review renders with a 16 px margin round the figure.
+- Where the opening is too small for that, the dash's **compact layout** goes in, if it has one (`Row::or_compact`): a second drawing with fewer, larger figures in a box of 1200 × 540 local units round the anchor. `Layout::compact` tells the dash to draw it.
+- A dash taller than the plate makes the plate reach down to hold it (`ScrimFit::holding`), with the dash's lowest mark still in the safe zone. It never grows up, where the cowl is.
+- No wheel-void pool then: nothing of the dash stands outside the carbon.
+- The driver's scale, height and anchor still apply on top.
+
+**A dash that does not go in** (neither layout reads, or the car has no fit)
+- It keeps its own size and place, on the same stand as in the opening.
+- The plate grows round it (`ScrimFit::holding`): 24 px of plate past the dash's glass or case on every side, room for a fastener in each corner, over the car's dials as before. The lip keeps its height above the screen's bottom unless the dash comes within 30 px of it. So a plate's corners never look out from under a larger dash.
+- Only at 100% opacity with a plate finish. Through a thinner plate or the dome the driver wants to see the car's own dials, so the dash stands on nothing there, as before.
+- WindshieldHud, a raised head-up dash, floats over the plate and never stands on it.
+
+**Its own cover** (`Row::cover`, `own_cover`), drawn while Blocker style is "ClusterOwn". The finish follows the object (Lead · Design, 2026-12-15 to 12-22; TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make"):
+
+| Cover | Dashes | Why |
+|---|---|---|
+| "BlackOled": one pane of black glass over the whole binnacle, with no frame, carbon or fasteners | AMG MBUX Superscreen and Supersport (with their slab on too), Tesla ADAS, Vision Spatial Glass, Liquid Glass, GT7 Cockpit Pro, and a dash without a row yet | a screen, or glass that floats: no edge or lighter rectangle shows where the dash ends |
+| "BlackOled" | Valkyrie LMP1 | its wheel face is carbon itself, and two carbons side by side fight each other |
+| "CarbonFrosted": the bolted plate | Bosch DDU, Retro Cyber, Porsche Analog | a case or five bezels, set into the plate |
+
+- Windshield HUD brings "BlackOled" too: its glass floats in front of the cover, and carbon's flakes would shine through it behind the small print.
+- It counts at any strength, so nothing changes from black to carbon at 99%.
+- The row's help line names what the cluster on screen brings ("This cluster's own: Black OLED").
+
+**What it stands on** (`Stand`), on a carbon finish. The black finishes need nothing: the dash's light stands on `#000000` as on its own glass.
+- **A pane of black glass** (off pixels) for a dash without a case: 12 px past its outermost mark, corners of 48 px at its own size (at least 26 on the screen).
+- **A pane that follows its dials** for Porsche Analog: 12 px outside each of the five tubes. Round instruments on a tablet look wrong.
+- **Its own case** for Bosch DDU, Valkyrie LMP1 and Retro Cyber (and an AMG MBUX dash with its slab on): a dark gap of 2 px round the outline and a soft shadow below it, on the carbon.
+- The pane's ground chamfer is 3 px wide, bright at the top left (0.19 linear) and dark at the bottom right (0.006), with a glint of at most 0.33 on the short stretch that faces the key. It swings with the plate's light.
+
+**Who goes in where.** Scales on the five measured cars, from the plate the calibration gives them (computed, 2026-12-22; the test `who_goes_in_where_is_what_the_spec_says` holds the table). It goes by the rev counter, which in the Subaru and the Skyline is the smaller of the two large dials. A dash marked `-` needs its compact layout there; until it has one, it stands at its own size and the plate grows round it.
+
+| Dash | Least scale | Alpine | Subaru | Skyline | 992 | GT-R |
+|---|---|---|---|---|---|---|
+| AMG MBUX Superscreen | 0.76 | 0.92 | 0.89 | 0.83 | 0.83 | - (0.44) |
+| AMG MBUX Supersport | 0.78 | 0.80 | - (0.77) | 0.84 | - (0.71) | - (0.38) |
+| Bosch DDU | 0.60 | 0.97 | 0.99 | 0.81 | 1.00 | 0.70 |
+| GT7 Cockpit Pro | 0.98 | - (0.87) | - (0.84) | - (0.87) | - (0.78) | - (0.41) |
+| Liquid Glass | 1.00 | - (0.82) | - (0.79) | - (0.74) | - (0.73) | - (0.39) |
+| Porsche Analog | 1.00 | - (0.79) | - (0.76) | - (0.87) | - (0.71) | - (0.38) |
+| Retro Cyber | 1.00 | - (0.81) | - (0.78) | - (0.81) | - (0.72) | - (0.39) |
+| Tesla ADAS | 0.88 | - (0.80) | - (0.82) | - (0.66) | - (0.85) | - (0.45) |
+| Valkyrie LMP1 | 0.42 | 0.83 | 0.80 | 0.83 | 0.74 | - (0.40) |
+| Vision Spatial Glass | 0.42 | 0.81 | 0.78 | 0.78 | 0.72 | - (0.39) |
+
+**A new dash** adds its row to `fh6_clusters::binnacle::row` once it has goldens: its bounds, its least scale and its stand, and those of its compact layout once that is drawn. `pane` brings black glass and `cased` carbon; another cover goes in `Row::cover`. Its tests hold the row against the goldens. A dash without a row keeps its own placement, on a pane as large as the view's whole envelope.
+
 ## 3. Layering
 1. The game frame.
-2. **Scrim** (core plus feather), alpha × `OemDashOpaquePct`.
+2. **Scrim** (the plate or the dome), alpha × `OemDashOpaquePct`. The soft shadow and the wheel void go to the kit as pools, under everything drawn, so glass refracts them too.
 3. **Binnacle ambient wash** (optional, the kit's wash, `fh6_kit::scrim::Wash`): a 1–2 px arc along the dome's top edge in the cluster's `primary` at alpha 12–35, brighter at night, like light spilling from the cluster onto the cowl lip. Never a fill.
-4. The cluster (its glass at alpha 28–64 sits over the scrim's black, so glass reads as glass, not as a grey box).
-5. The OSD, when open.
+4. What the dash stands on (§2c): its pane of black glass, or the gap and the shadow round its own case.
+5. The cluster (its glass at alpha 28–64 sits over the scrim's black, so glass reads as glass, not as a grey box).
+6. The OSD, when open.
 
 ## 4. How the cluster sits in it
 - The cluster's **optical centre** (the gear) lands at the dome's lower-centre third: anchor (1920, 1835) is 75 px below the dome centre. The rank-1 strip (shift lights) falls in the upper core, well clear of the feather.
@@ -65,9 +160,12 @@ In the low-seat target view (`target_wide_cockpit_fov.jpg`, `Param.y = −0.045`
 2. measure the factory binnacle box in each, and
 3. store a per-car or per-class dome offset and scale, defaulting to the values above.
 
-## 6. Acceptance checks (Phase 8)
-- No factory needle or digit visible through the core at 100%, in day and night scenes.
-- No visible scrim edge: the feather has no banding at 4K (dither on).
+## 6. Acceptance checks
+- No factory needle or digit visible at 100%, in day and night scenes: through the plate, beside it, or inside a glass dash; in every finish; fitted, calibrated and unfitted; parked and at speed.
+- The dome has no visible edge, and neither its feather nor the plate's pool of light bands at 4K (dither on).
+- The plate's face holds its cap (p95 at most 0.20, glints at most 0.35), with the key at rest and swung to either side.
+- A dash set into the binnacle passes the glance gate at the size it has there, with at least 12 px of black glass past every mark.
+- No dash has a lit mark on bare carbon, in any car, set in or not.
 - The scrim never overlaps the side mirrors, the A-pillar vents or the centre screen at default scale.
 - Hidden within 1 frame with the cluster (menus, pause, stale telemetry, Forza not focused).
 - Hood view shows no scrim.

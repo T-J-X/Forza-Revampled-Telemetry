@@ -20,8 +20,9 @@ pub struct Comfy {
 }
 
 impl Comfy {
-    /// Connects to the run's lane. Locally it starts the portable server when needed (waits up
-    /// to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
+    /// Connects to the run's lane. Locally it refuses a run that holds another lane's lock, waits
+    /// for this run's turn at the card ([`crate::turn`]) and starts the portable server when needed
+    /// (up to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
     /// forward to the pod's ComfyUI.
     pub fn connect(paths: &Paths) -> Result<Self> {
         let masters = paths.masters.clone();
@@ -36,6 +37,8 @@ impl Comfy {
                 tag: Some(tag),
             });
         }
+        crate::lane::require_card()?;
+        crate::turn::wait()?;
         let agent = loopback_agent(120);
         let base = paths.comfy_url.trim_end_matches('/').to_owned();
         let me = Self {
@@ -98,8 +101,12 @@ impl Comfy {
         net::get_json(&self.agent, &format!("{}/system_stats", self.base))
     }
 
-    /// Queues `workflow` and waits for it; returns every output image's bytes.
+    /// Queues `workflow` and waits for it; returns every output image's bytes. On this PC the
+    /// Blender of this run closes first, so the models get the card.
     pub fn run(&self, workflow: &Value, timeout: Duration) -> Result<Vec<Vec<u8>>> {
+        if self.tag.is_none() {
+            crate::blender::close();
+        }
         let body = serde_json::json!({ "prompt": workflow, "client_id": "asset-forge" });
         let resp = net::post_json(&self.agent, &format!("{}/prompt", self.base), &body)?;
         let id = resp
@@ -113,7 +120,9 @@ impl Comfy {
                 return Err(tool_err("comfyui", format!("prompt {id} timed out")));
             }
             std::thread::sleep(Duration::from_millis(1500));
-            let hist = net::get_json(&self.agent, &format!("{}/history/{id}", self.base))?;
+            let hist = patient(READS, || {
+                net::get_json(&self.agent, &format!("{}/history/{id}", self.base))
+            })?;
             let Some(entry) = hist.get(&id) else { continue };
             if let Some(status) = entry.get("status") {
                 if status.get("status_str").and_then(Value::as_str) == Some("error") {
@@ -137,7 +146,7 @@ impl Comfy {
                         net::encode(sub),
                         net::encode(kind)
                     );
-                    images.push(net::get_bytes(&self.agent, &url)?);
+                    images.push(patient(READS, || net::get_bytes(&self.agent, &url))?);
                     names.push(filename.to_owned());
                 }
             }
@@ -211,6 +220,11 @@ impl Comfy {
             .send_json(serde_json::json!({ "unload_models": true, "free_memory": true }));
     }
 
+    /// True when `/queue` answers with nothing running and nothing pending.
+    fn queue_idle(&self) -> bool {
+        net::get_json(&self.agent, &format!("{}/queue", self.base)).is_ok_and(|q| is_idle(&q))
+    }
+
     /// Model files ComfyUI sees in `folder` (`checkpoints`, `controlnet`, `upscale_models` …).
     pub fn models(&self, folder: &str) -> Vec<String> {
         net::get_json(&self.agent, &format!("{}/models/{folder}", self.base))
@@ -235,6 +249,40 @@ impl Comfy {
             other => other,
         }
     }
+}
+
+/// A run that ends leaves no models cached on the PC's ComfyUI: left there, they held 12 GB of
+/// system memory with an empty queue. Another run's queued work keeps them loaded.
+impl Drop for Comfy {
+    fn drop(&mut self) {
+        if self.tag.is_none() && self.queue_idle() {
+            self.free_now();
+        }
+    }
+}
+
+/// How often one read of a job's state or pictures is tried, and the pause between two tries.
+const READS: (usize, Duration) = (3, Duration::from_secs(10));
+
+/// `read`, tried again when it fails: under load the server stops answering for a minute or two
+/// while its job runs on, and one lost answer must not throw that job away. Never for a submit,
+/// which would run the job twice.
+fn patient<T>((tries, pause): (usize, Duration), mut read: impl FnMut() -> Result<T>) -> Result<T> {
+    for _ in 1..tries {
+        match read() {
+            Err(e) => eprintln!("  {e}; trying again"),
+            done => return done,
+        }
+        std::thread::sleep(pause);
+    }
+    read()
+}
+
+/// True for a `/queue` answer whose two lists are both there and empty.
+fn is_idle(queue: &Value) -> bool {
+    ["queue_running", "queue_pending"]
+        .iter()
+        .all(|key| queue.get(key).and_then(Value::as_array).is_some_and(Vec::is_empty))
 }
 
 /// The name an image is uploaded under: as given on the local lane, and with this run's tag in
@@ -317,6 +365,36 @@ mod tests {
         let v = super::patch(wf, &p).unwrap_or_default();
         assert_eq!(v["3"]["inputs"]["seed"], serde_json::json!(42));
         assert_eq!(v["3"]["inputs"]["text"], serde_json::json!("a plasma plate"));
+    }
+
+    #[test]
+    fn a_lost_answer_does_not_throw_the_job_away() {
+        let calls = std::cell::Cell::new(0);
+        let answers_at = |n: usize| {
+            calls.set(0);
+            super::patient((3, std::time::Duration::ZERO), || {
+                calls.set(calls.get() + 1);
+                if calls.get() < n {
+                    return Err(super::tool_err("comfyui", format!("no answer {}", calls.get())));
+                }
+                Ok(calls.get())
+            })
+            .map_err(|e| e.to_string())
+        };
+        assert_eq!(answers_at(1), Ok(1));
+        assert_eq!(answers_at(3), Ok(3));
+        // It gives up in the end, with the last error.
+        assert!(answers_at(9).is_err_and(|e| e.contains("no answer 3")));
+        assert_eq!(calls.get(), 3);
+    }
+
+    #[test]
+    fn idle_needs_both_lists_empty() {
+        let idle = |v: serde_json::Value| super::is_idle(&v);
+        assert!(idle(serde_json::json!({"queue_running": [], "queue_pending": []})));
+        assert!(!idle(serde_json::json!({"queue_running": [1], "queue_pending": []})));
+        assert!(!idle(serde_json::json!({"queue_running": [], "queue_pending": [1]})));
+        assert!(!idle(serde_json::json!({})));
     }
 
     #[test]
