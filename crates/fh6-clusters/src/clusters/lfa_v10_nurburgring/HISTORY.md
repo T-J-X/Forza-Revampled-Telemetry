@@ -79,3 +79,11 @@ The chat "Build LfaV10Nurburgring dash" took the dash (TJX 07:47: "thats fine we
   - the 12 pipes carry the rev stages, and the ring is a Blender render composited over the drawn display.
 - The compact layout for small binnacles (`boards\v4\compact\`): the gear alone in the dial, the speed to its right, lap and stopwatch to its left. At the GT-R's 0.438x: gear 15:1, speed 12:1, strobe box 28x28 before scaling.
 - Logic written before the plates: `scale.rs`, `revs.rs` and `motion.rs`, 19 tests. `mod.rs` does not use them yet.
+
+## 2026-12-22 · Second ring look test, the other readouts, one Face light for all dashes
+- **Ring look test 2:** the form is right (steps, crest, lugs with pipes) and it reads as machined metal beside `ref_13`. Refused for its finish: the metal is too warm (`ref_13` measures neutral to cool), the six steps are too dark, the spun grain breaks the inner bevel into lines, and the lugs carry a hard black outline. Look test 3 changes those four.
+- **Paper grain:** the first SDXL texture was a drawn dial with numerals, not a grain; refused. New prompts and seeds are tried; without a clean one the face ships with no texture, since its effect is 1.5 to 3 %.
+- **No clock:** the game sends no time of day and a cluster may not read the PC's. Its place shows the race position in an event and the time driven in free roam (RESEARCH.md section 5, `readouts.rs`).
+- **Face light:** Lead · Design set one rule for every recreation (`common/face_light.rs`): Dim is the geometric mean of Real and Dark, Dark is 0.195 for print, and metal gets one factor. Board v4 follows it, with larger and heavier labels on Dark.
+- **The red face keeps black numerals with a white edge**, as photo 14 shows. Lit white ones read better at the glance size (2.5 to 3.5:1 against 1.6 to 2.3:1) and are shown beside them for Lead · Design.
+- **The recipe holds the measured ring.** GitHub's check found a fault the stand-in tests had missed: the highlight knee worked on encoded values instead of light. Fixed.

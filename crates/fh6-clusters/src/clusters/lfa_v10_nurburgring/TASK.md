@@ -4,13 +4,15 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 ## State on 2026-12-22
 
-- Chat "Build LfaV10Nurburgring dash" owns the dash (orchestrator orch-supercar), branch `claude/dash-lfa-v10-nurburgring-e63f20`, draft pull request #152.
-- Board v3.3 passed R0 with orch-supercar and Lead · Design on 2026-12-16. Board v4 (`D:\FH6\dashes\lfa_v10_nurburgring\boards\v4\`) redraws it from the photos and is in work; it goes through R0 again because the look changes.
-- The first ring plate was refused by this chat and archived. The ring is being remodelled in Blender look tests; the recipe in `tools/asset-forge` still holds the old flat ring and is replaced once a look test is right.
-- Scale, rev-stage and needle logic with tests: `scale.rs`, `revs.rs`, `motion.rs`, not wired into `mod.rs` yet.
-- Next: ring look test, all v4 states and their checks, R0, Penpot, plates at 2x in three keys, Tools · Asset check, Lead · Design stage 4, visual code.
-- Lead · Design's yes needed on v4: metal base at 0.30 or less and highlights at 0.75 or less; printed scales outside the face at one constant 0.60; white-face numerals at the real weight, 1.6 to 2.0:1 at the glance size; the dial centre 40 px above the anchor; the dial at 540 px.
-- Carried to code: the Face light setting (OSD), no shift cue in top gear or an EV, OLED orbit and parked idle dim from `fh6_core::oled_care`, a flash audit of at least 21 frames, the AUTO needle white or logged as D8, the `needle_dial.rs` request.
+- Chat "Build LfaV10Nurburgring dash" owns the dash (orchestrator orch-supercar), branch `claude/dash-lfa-v10-nurburgring-e63f20`, draft pull request #152. Tests and release tools build on GitHub (`gh-check.sh`), not in the local build line.
+- Board v3.3 passed R0 with orch-supercar and Lead · Design on 2026-12-16. Board v4 (`D:\FH6\dashes\lfa_v10_nurburgring\boards\v4\`) redraws it from the photos and is in work; it goes through R0 again because the look changes. The drawn display is finished in all 25 states; the ring waits for look test 3.
+- The recipe in `tools/asset-forge` draws the measured ring with look test 2's metal and lights; look test 3's winner replaces those numbers.
+- Logic with tests, compiled for tests only until the dash draws with it: `scale.rs`, `revs.rs`, `motion.rs`, `readouts.rs`.
+- Next: ring look test 3, compose and check all states, R0 for the full and the compact board, Penpot, plates at 2x in three keys, Tools · Asset check, Lead · Design stage 4, visual code.
+- Lead · Design's yes needed on v4: metal base at 0.30 or less and highlights at 0.75 or less; printed scales outside the face at one constant 0.60; white-face numerals at the real weight, 1.6 to 2.0:1 at the glance size, and black with a white edge on the red face; the dial centre 40 px above the anchor; the dial at 540 px; trip and race values instead of the clock.
+- Waiting for shared code on main: `FaceLight` (`common/face_light.rs`), `LimiterStyle` (replaces `reduced_flash` in `Revs::update`), and the trip computer (`Signals::trip`: replaces `Trip` in `readouts.rs`, and its peak power sets the SPORT top).
+- To ask for before the goldens: this dash in `review::RACE_PAGE`, so that its review states also run in a race.
+- Carried to code: no shift cue in top gear or an EV, OLED orbit and parked idle dim from `fh6_core::oled_care`, a flash audit of at least 21 frames, the AUTO needle white or logged as D8, the `needle_dial.rs` request.
 
 ## State on 2026-12-01
 
