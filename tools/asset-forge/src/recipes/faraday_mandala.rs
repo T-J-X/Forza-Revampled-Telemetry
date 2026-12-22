@@ -899,7 +899,8 @@ mod tests {
                 assert!(m.verts.iter().all(|v| v[0] * sx > 0.0), "each part stays on its side");
             }
         }
-        const { assert!(BRIM.1 < BRIM_FRAME[2] && BRIM.1 < BRIM_FRAME[3]) };
+        const { assert!(BRIM.1 < BRIM_FRAME[2]) };
+        const { assert!(BRIM.1 < BRIM_FRAME[3]) };
     }
 
     #[test]
