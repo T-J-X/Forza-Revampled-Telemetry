@@ -1,97 +1,104 @@
 # LiquidMorph: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other step.
+Drops of clear sapphire that hang from a rail of light and join when the car pulls or brakes, as Apple's Liquid Glass controls melt into each other. The revs fill the rail; at the shift point its small drops run together into one unbroken thread.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash | `LiquidMorph` (`liquid_morph`), display name "Liquid Morph" |
-| Build # and catalog row | build #24, catalog row 56 (new) |
-| Category and shelf | Abstract, shelf 2 |
-| Family | Liquid Glass ([liquid-glass.md](../../../../../docs/design/families/liquid-glass.md)) |
-| Target | `concept`: no real car. RESEARCH.md names the Liquid Glass morph of iOS 26 as Apple's SwiftUI sample shows it (the Landmarks badges flowing out of a toolbar button in one `GlassEffectContainer`, WWDC25 session 323) as the benchmark, and a liquid jet breaking into drops (Rayleigh, Savart) as the reference for the thread |
-| Views | cockpit only (anchor (1920, 1835), envelope 1440 × 560); no hood variant |
-| Pattern-setter | no (the family's is `LiquidGlass`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold |
+| Names | `LiquidMorph`, `liquid_morph`, "Liquid Morph" |
+| Build | #24, catalog row 56 |
+| Category, shelf | Abstract, shelf 2 |
+| Family | [liquid-glass](../../../../../docs/design/families/liquid-glass.md) |
+| Target | `concept`; benchmark: the iOS 26 morph inside a `GlassEffectContainer` (WWDC25 session 323, 19:51); for the thread, a liquid jet that breaks into drops (Rayleigh and Plateau) |
+| Views | cockpit only |
+| Design hat | 3A |
+| Penpot page | `07 · LiquidMorph`, `f620700b-5e59-8077-8009-07f2ffd43ed2`; holds rounds 2 and 3, later rounds are frames on `D:` |
+| Branch and PR | none yet, and no chat of its own |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a high-speed drop photographer in a capillary-flow laboratory: you hung clear drops from needles, let pairs of them touch and part, broke threads into beads, and lit them in dark field, so that only their edges showed. On this dash you answer for two things: every neck, waist and break is one that a liquid makes, and every drop is seen by what it bends and mirrors, never by a line drawn round it.
 
-Design Council hat 3A (Optical Glassmorphism and Apple CarPlay Ultra Director). Root AGENTS.md gives 3A separate drops of clear sapphire over OLED black, each a real optical object through `fh6_kit::OpticalGlass`, the light under the glass, thin rims from one studio, and liquid behaviour by smooth union; never a frosted or tinted panel, a painted rim or a texture inside the glass.
+What those years tell you here:
 
-## Rules that bind it
+- **A flat top enlarges nothing.** The view runs straight through it; only a dome enlarges, and a dome is steep near its edge. At 1.15 times over the gear drop (r 125) the glass tilts more than 22 degrees from 74 px out and mirrors the studio's strips there, and the "N" reaches 83 px. Draw 1.10 times, or 1.15 with the numeral at 160 px instead of 180 ([optics.md](../../../../../docs/specs/optics.md) section 4, contact magnifier; measured on `lm6_idle_4k.png`).
+- **The gear drop cannot see the rail.** The ribbon runs 85 px above its top edge, so there is no rev light for it to bend. Round 6 filled the gap with a painted ring and two bars under each big drop, and the bars read as a waterline. Take both out: under a big drop lies its figure, and at its foot the light that the neck brings down (`drawUnder` in `liquid_morph_v6.html`; review of round 5).
+- **A thread and its beads share one axis.** Round 6 hangs the beads 12 px under the rail, so at the shift the liquid would have to jump up. Centre them on the rail. Then the ribbon runs through the middle of each bead, and a half-ball shows it 1.7 times as high: 11 px as 19. On round 6 it only goes from 7 to 10 px (optics.md section 4, traced; measured on `lm6_stage_4k.png`).
+- **A lit thread keeps dark edges.** The violet bar of round 6 is flat because its light is 14 px wide: the thread spreads it over 18.1 of its 18.6 px. Put 8 px of light under it: that spreads over 13 px and leaves 2.7 px of dark glass on each side, which makes a round thread of it (same trace).
+- **Joined drops have one skin.** Once two drops touch, nothing is left between them. On round 6 the gear drop's own ring (r 105) still runs whole inside the joined body. Take every rim, bevel and pool of light from the outline of the joined body, never from the circle of one drop (`lm6_stage_4k.png`).
+- **A waist opens on a root of time.** A real bridge is fast at first, then slow; a spring starts slowly. The waist of this layout is 30 x √(blend length - 46.77) px wide, so let the blend length climb evenly from the touch on, and the real motion comes by itself (RESEARCH.md section 3; computed on 2026-12-22 for the settled sizes).
+- **A thread lets go beside each bead, not in the middle.** The liquid between two beads thins to a slim cone at each end, 18 degrees from the axis, breaks at both at once and leaves a small drop between: 12 to 22 px wide beside drops of 53 and 69 px in our drip photo. Draw all three, or the break reads as a fade ([Physics of liquid jets](https://people.maths.bris.ac.uk/~majge/rpp8_3_036601.pdf), section 4.3.1; [bridges filmed at break-up](https://arxiv.org/abs/2103.01492); reference `ref_10a`).
+- **Small drops are quick.** The time of a capillary motion grows with the radius to the power 1.5. Give each its own time after a join: 0.62 s for the gear drop, then 0.58 s for speed and 0.33 s for power. One spring for all three gives them away as software (RESEARCH.md section 4, the time unit √(ρR³/σ)).
 
-- [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens (`LiquidGlass` above all) and the references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the thread strobes; it holds once formed and breaks only below 0.95 of the shift rpm or on a gear change; digits hold by hysteresis; the channel's etched ticks and labels stay at or under 0.20 relative luminance.
-- DESIGN_BAR §5: primary-source constants (DGM10); the sibling check against `LiquidGlass`, `VisionPetals` and `KineticLiquidMetal` (DGM11); the maths pre-flight in RESEARCH.md before coding (DGM15); goldens on lavapipe in WSL only.
-- Family spec: one glass piece per instrument; light first and all glass in one `LayerOptions::glass(0.0)` layer; numerals where the lens tilts under 22°; a 0.92 black core under each numeral; the strobing strip at most 42 px tall; materialise by growing thickness, never opacity.
-- Target `concept`: the benchmark is named in RESEARCH.md §1; Apple's blur and adaptive tint are dropped (Clear only).
-- Category Abstract, "A render must show": "One abstract figure that is an exact formula of what the car is doing: calm at steady input, alive when driven, clean on black. No texture draws it."
-- Psychedelic and Abstract rules (CATALOG.md): the figure solves its named equation; pattern, never constant motion; the colour law (hue may change only across the rank-4 figure for a quantity of the model; gear, speed, shift lights and tach on their roles; red reserved); baked assets never draw the figure.
-- Glass rule (CATALOG "Glass, and the two glass categories"): clear optical glass from [optics.md](../../../../../docs/specs/optics.md); no frost, no flat tint, no painted rim, no fresnel band.
-- Real geometry and maths row: the kit's smooth union (optics.md §2) and the Rayleigh–Plateau break-up; with the natural-log exponential smooth minimum two outlines a gap g apart touch when k = g ÷ (2 ln 2); kR = 0.697, a wavelength of 9.015 R (9.014 R exactly), one wavelength's volume makes a drop of 1.891 R; with g = 65 px they touch at 46.89 px; R = 9 px gives a pitch of 81.1 px and drops of 17.0 px.
-- Brief's Risk line: glass with no straight edge can read as a grey smudge, so rims come from the kit's Fresnel, the light is under the glass and every numeral keeps its black core and passes the blur gate; cores stay still and necks never form over a digit; the strip spans at least 720 px (763 px as ten drops, about 817 px as the thread) and is at most 42 px tall in both states; if one group cannot take the thirteen pieces, stop and report it; est. 0.3 ms.
-- Pre-research corrections: add a test "the ten drops never exceed 42 px tall"; the thread cannot form by raising the blend length (the strip grows to 49 to 57 px), so it is its own capsule; the row joins with a snap near +0.17 g and needs hysteresis; on braking the brief parts the row while the family spec fuses it (the brief leads; the handover says so). The kit's `Shape::Blob` holds up to 64 pieces, so thirteen fit.
+You send it back when:
 
-## TJX's words
+- the gear numeral is as high with its glass as without, or a light under a big drop has no source you can name;
+- the ribbon in the middle of a bead is less than 1.5 times as high as between two beads;
+- an old edge shows inside a joined body, or an outline has a corner at 3x: round 6 has one where the neck meets the gear drop;
+- the thread at the shift is one flat colour from edge to edge;
+- the gear drop and the power drop swing in the same time after a join.
 
-On this dash: none yet. `tjx-verdicts.md` does not name it, and no thread exists.
+## Settled decisions
 
-On its category (CATALOG.md): Abstract was added by TJX on 2026-11-28, "eight brand-new dashes on top of these"; on the Psychedelic and Abstract dashes, 2026-11-28: "the fluid ones i want real geomatry and maths going on", they "will be insane", and "very complex geomatry on some".
+From board rounds 3 to 6 and their reviews. Sizes are 4K px from the dash's anchor.
 
-On its family (from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)):
-- `LiquidGlass` pilot direction, 2026-11-27: "exactly we want 2027 future not anything less just modern in all fairness".
-- The first Liquid Glass render (flat-faced pills and a disc with thin rims): "2027 future not anything less".
-- A murky single-slab Liquid Glass: "liquid ass".
-- Early procedural-only previews, 2026-11-23: "force it to use blender and comfyui, we want the best not subpar".
+- **Three round drops in a lopsided cascade,** not three pills in a row: gear r 125 at (0, -20); speed r 120, 22 degrees below it to the right; power r 82, 36 degrees below it to the left; gaps of 65. Agreed at round 3.
+- **The tach is a ribbon of light under the rail** (x from -408 to 408 at y -230), with the numerals 0 to 8 above it. The brief's channel at y +170 is dropped. Agreed at round 3.
+- **The drops join under braking as well as under power** (round 5b: the family's rule wins). Blend length: 30 px at rest; 30 + 100 per g under power, up to 60; 30 + 45 per g under braking. Two drops alone touch at 46.89 px, the three of this layout at 46.77 px: 0.17 g under power, 0.37 g under braking.
+- **Numerals never move.** Only the glass leans, 8 px per g round the gear's centre.
+- **Shape by smooth union** with exponential blending and one blend length for each group, so that joined pieces have one surface. The numbers are in `RESEARCH.md` section 4.
+- **Glass:** clear sapphire, n 1.768, flat top with bevels of 36, 18 and 12 px. The studio is this dash's own and darker than the pilot's. The reviews of rounds 3 to 6 also want the gear enlarged about 1.15 times, which a flat top cannot do: TASK.md, open questions.
+- **Type:** gear in Saira Condensed 700; speed and power in Saira 500 with fixed-width digits; labels in Titillium Web 700, `#767A82`.
+- **The rpm numerals are printed:** at most 0.20, at least 2.5:1 at the glance. The "0" is never lit, or it burns in.
+- **Peak power** holds until the next pull starts.
 
-## What it must never look like
+## TJX's words on this dash
 
-- One frosted or tinted slab ("liquid ass"), or flat-faced pills of today's phone widgets.
-- `LiquidGlass`: no cabochons over a rod, no caustic ribbon, no liquid-light caustic under the channel (`liquid_light.png` is `LiquidGlass`'s mark), no G lens.
-- `VisionPetals`: separate lenses that overlap; the audit found its petals flat blue discs that turn muddy where they overlap.
-- `VernierLoupe`: the audit found its speed in a bevelled rectangle, which the family rules out.
-- `KineticLiquidMetal`: chrome with an oil film; here the glass is clear with no colour inside.
-- A grey smudge on black, a neck crossing a digit, or a strip taller than 42 px.
-- The audit's concept-dash pattern ("Seen across the concept dashes"): a gear lens in the middle, bare speed text, a row of small grey beads, empty black areas. The audit has no section for this dash.
+None on file about it. These bind it through its family and category:
 
-## Done means
+- On the first Liquid Glass render: "2027 future not anything less".
+- On the abstract dashes, 2026-11-28: "the fluid ones i want real geomatry and maths going on".
 
-The Done rule ([CATALOG.md, "The auto-chain"](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain)): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`. This dash's own bar on top of that:
-- Signature moment, the thread: the lit drops run together from both ends and at the shift point the ten are one liquid thread 18 px thick; on an upshift it breaks back into ten drops at the Rayleigh–Plateau wavelength, new drops appearing by their lensing, never by a fade; only the thread strobes on the limiter. The three large drops join under acceleration and are three at a cruise, with join and part hysteresis.
-- Unit tests, without a GPU: the touch at k = g ÷ (2 ln 2), 46.89 px for g = 65; kR = 0.697019 and λ = 9.0144 R; for R = 9 px a pitch of 81.13 px and drops of 17.02 px; one drop's volume equals one pitch of thread; the ten drops never exceed 42 px tall, joined or apart; the joined/apart state switches at +0.19 g up and +0.12 g down.
-- Recognisable parts of the benchmark: separate rounded clear bodies that join through a smooth neck before contact and part again, on one plane.
-- Cockpit view only. The rest of the exit bar is CLUSTER_PROMPT.md "Exit criteria".
+## The rev limiter
+
+The rail, its ten small drops and the ribbon under it are one body of liquid; nothing is added beside it.
+
+| State | What shows |
+|---|---|
+| Rest | rail and drops clear and dark; the ribbon ends at the idle revs |
+| Build-up | the ribbon fills; the neck from the rail to the gear drop thickens from 4 to 12 px and brings the light to the drop's foot; the ten drops stay clear |
+| Shift | on the crossing frame rail and drops fuse into one steady violet thread, 18.6 px thick, end to end; the light at the gear drop's foot turns violet and holds |
+| Limiter | the thread is cut above the gear drop and only the cut strobes: still to be drawn, inside a box of 42 px and white-hot |
+
+Lead · Design ruled on 2026-12-22 (07:40 UTC): the ten drops are the dash's own form, on one condition. They never light one by one; they only fuse into the thread at the shift. So the pairs of round 6, lit at 80, 85, 90 and 95% of the shift point, go. A drop has no light of its own; below the shift it only bends the ribbon that runs behind it.
+
+## What must be recognisable
+
+- Clear drops that bend and enlarge what lies under them: the ribbon under each bead, the numeral under the gear drop.
+- Two drops that reach for each other, touch and share one skin, with a waist between them.
+- Many small drops that turn into one smooth thread at the shift.
+
+## Never
+
+- Glass drawn as an outline: a thin cyan ring round a black middle, a dotted lip, a grey blurred bridge. Rounds 5 and 6 were turned down for this.
+- "Magnified" type that is only a bigger font size.
+- Mercury or ferrofluid looks. Two such maps sit in the prebuilt set; they belong to the metal dashes.
+- `common::liquid`'s polynomial blend for the drops: its joins have a different shape from the maths in `RESEARCH.md`.
+- Yaw rate, torque or distance as an input: those packet fields are not verified.
 
 ## Where things are
 
-| What | Where | Today |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
-| Brief copy and README | [spec.md](spec.md), [README.md](README.md) | exist; RESEARCH.md builds on the catalog brief, not the older `spec.md` copy |
-| Sources | Drive `liquid_morph\references\SOURCES.md` (links in RESEARCH.md §2) | not verified on 2026-12-01 (Drive not mounted) |
-| Reference photos | `D:\FH6\dashes\liquid_morph\references\` | none on D:; RESEARCH.md §2 lists 13 entries to fetch |
-| Penpot page | `07 · LiquidMorph` | none yet |
-| Masters | `D:\FH6\dashes\liquid_morph\masters\` | `prebuild-worktree\computed\` (sapphire caustic dome at 0 and ±25°, sapphire caustic puddle, a Young–Laplace profile, a mercury Fresnel LUT, a ferrofluid matcap), not on `main`; no bespoke master yet |
-| Runtime assets | `assets/clusters/liquid_morph/` | none (folder does not exist on `main`) |
-| Recipe | [liquid_morph.rs](../../../../../tools/asset-forge/src/recipes/liquid_morph.rs) | registered, empty |
-| Ledger rows | `assets/ASSETS.md` | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's row) |
-| Goldens | `tests/golden/images/LiquidMorph_0[1-4]_*.png` | four scaffold goldens |
-| Renders | `mockups/LiquidMorph/` (local); `D:\FH6\dashes\liquid_morph\renders\` | `renders\goldens-main\` holds copies of the scaffold goldens |
-| Boards | `D:\FH6\dashes\liquid_morph\boards\` | empty |
-| Research copies | `D:\FH6\dashes\liquid_morph\research\` | README.md, RESEARCH.md, spec.md |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| What | Where |
+|---|---|
+| Newest board and its generator | `D:\FH6\dashes\liquid_morph\boards\2026-12-09_round6\` (`lm6_sheet.png`, `liquid_morph_v6.html`) |
+| Its review | `D:\FH6\dashes\liquid_morph\boards\2026-12-09_round6\review_orch-reviewers\FINDINGS.md` |
+| Start brief | `D:\FH6\orchestrators\orch-abstract\START-LiquidMorph.md` |
+| References | `D:\FH6\dashes\liquid_morph\research\references\` (01 to 04 Apple, 10 and 11 jets and drops; no picture of the morph itself yet) |
+| Studio plates | `D:\FH6\dashes\liquid_morph\masters\comfyui\`; version 1, the grey room, is the one chosen |
+| Computed maps | `D:\FH6\dashes\liquid_morph\masters\prebuild-worktree\computed\` |
+| Recipe, longer research, board ids | `origin/claude/orch-abstract-685073` (`c356a507`): `tools/asset-forge/src/recipes/liquid_morph.rs`, and `RESEARCH.md` and `README.md` in this folder |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Abstract follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: at 1:1 each bead enlarges the ribbon 1.5 times or more and the dome enlarges the gear, in the code as in the lens render; a test holds the whole strip under 42 px in height, and another the touch point at 46.89 px; the four rev states are told apart in a blind read.
