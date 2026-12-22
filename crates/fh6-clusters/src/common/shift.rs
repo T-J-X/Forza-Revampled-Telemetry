@@ -177,7 +177,7 @@ impl ShiftLights {
 
 /// The red of a strip on the limiter, as a share of `warning`'s light: under the shift lamps
 /// before it (RL11) and far under the white core beside it.
-const LIMITER_RED: f32 = 0.5;
+const LIMITER_RED: f32 = 0.45;
 /// The breath's clock runs a quarter of a period ahead, so it starts at its peak: the core is at
 /// full light on the limiter's first frame in every style.
 const BREATH_LEAD: f32 = 0.25 / Strobe::REDUCED_FLASH_HZ;
