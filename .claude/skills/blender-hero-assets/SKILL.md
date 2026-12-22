@@ -192,6 +192,47 @@ the kit after the needle), as `hero-demo` does.
   `bpy.ops.export_scene.gltf(export_format='GLB', export_apply=True)` from a recipe body (see
   `recipes/adas.rs`). Keep triangle budgets in the ledger QA line.
 
+## What plates came back for
+
+Each of these cost a dash at least one round.
+
+**Light**
+- Metal shows what surrounds it. Chrome or satin with one lamp in a dark world comes out as a
+  black ring: give it a lit surround (skill `film-grade-hardware`; in a script of your own,
+  `studio_world` at 0.9 or more).
+- A flat glossy face under the straight-down camera mirrors the overhead sky as a grey veil
+  (0.06 all over the first scrim plate). Lower `sky`, `sky2` and the HDRI there, to 0 for black resin.
+- A strip and its mirrored twin cross as an X in every cap and lens. Keep one strip, or give the
+  coat a roughness of 0.25 or more, and look at the caps at 4x.
+- Everything that stays put counts for the brightness caps, sprites on top of the plate included:
+  bridges, screws, jewels. Mirror gold and blued screws at roughness 0 reach 0.5; satin gold at
+  0.4 x `metal::GOLD` with roughness 0.35, and 0.3 on screws, stay under.
+
+**Materials**
+- A gap, slot or socket is `matte(..).set("spec", 0.0)`. Rough black still reflects the key at
+  0.035, as grey as the part beside it.
+- Frosted: roughen the base itself (0.9 for forged fibre). A rough coat over sharp metal still
+  flashes like gloss. At 1:1 the 95th percentile is 3.5 to 5 times the median; the real matte
+  cover measures 3.7.
+- Forged carbon is an unlit layout plus a fibre-direction map (`forged(..).set("direction", ..)`),
+  never a texture with its shine painted in. Start at roughness 0.42 without an overhead sky, and
+  move `origin_px` to keep a landmark flake off a part.
+- Guilloché and flutes turn with their part (`Part::rotated`). Give no two faces the same pitch at
+  the same angle, or they read as one striped sheet, and turn a clous face 45 degrees so that both
+  sets of grooves catch the key. No flutes without a photo of the real part that has them.
+- A thin clear pane (combiner, visor): a Fresnel mix of Transparent and Glossy, because Glass
+  makes the film opaque; emissive meshes, because a perfect mirror does not see area lights; flat
+  shading with a tiny bevel; and a perspective camera, because a straight-down one mirrors a
+  single direction.
+
+**Work**
+- Settle light and finish on small, quick renders, judged at runtime size, and render the master
+  once (`D:\FH6\orchestrators\tools\BLENDER.md`, "Look tests without a build").
+- Never run `build --force` on a finished set: it writes over masters that have passed. Set
+  `FH6_MASTERS_DIR` to a new folder with the date in its name.
+- A test on the size of a chamfered or lofted part allows for the inset: the top edge lies one
+  chamfer inside the outline.
+
 ## Done means
 
 - The hardware reads at arm's length on the full-frame shot, with no zoom.
