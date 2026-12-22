@@ -266,6 +266,35 @@ fn glass_bloom_blur_and_effects() {
 }
 
 #[test]
+fn a_frame_that_starts_in_a_blurred_layer_shows_nothing_of_the_frame_before() {
+    // A blurred layer is drawn into its own target. When it is the frame's first layer, putting it
+    // on the scene is the first thing that touches the scene, so that pass has to clear it. It did
+    // not, and the frame before stayed visible round the layer.
+    let (ctx, mut kit) = setup();
+    let layer = |p: &mut Painter<'_>| {
+        p.layer(LayerOptions::blurred(20.0), |p| {
+            p.fill(&Shape::rect(Rect::from_xywh(-50.0, -50.0, 100.0, 100.0)), Color::WHITE);
+        });
+    };
+    let first = render_named(&mut kit, &ctx, "blur_first", layer);
+    let _ = render_named(&mut kit, &ctx, "blur_red_frame", |p| {
+        p.fill(
+            &Shape::rect(Rect::from_xywh(-960.0, -540.0, 1920.0, 1080.0)),
+            Color::rgb_u32(0xFF2D3A),
+        );
+    });
+    let after = render_named(&mut kit, &ctx, "blur_after_red", layer);
+    let mut differ = 0;
+    for y in 0..H {
+        for x in 0..W {
+            differ += usize::from(first.pixel(x, y) != after.pixel(x, y));
+        }
+    }
+    assert_eq!(differ, 0, "{differ} pixels still show the frame before");
+    assert!(at(&after, vec2(0.0, 0.0))[3] > 200, "the layer is drawn");
+}
+
+#[test]
 fn a_blurred_layer_looks_the_same_when_far_draws_widen_the_work_rectangle() {
     // A blurred layer is blurred and composited only round what it drew, so a dot in the far
     // corner, which stretches the work rectangle over most of the target, changes nothing.
