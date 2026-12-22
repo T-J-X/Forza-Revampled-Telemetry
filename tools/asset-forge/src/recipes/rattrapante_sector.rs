@@ -183,7 +183,8 @@ enum Shoulder {
 }
 
 impl Shoulder {
-    /// Rolls off the highlights of `im`, which holds linear light.
+    /// Rolls off the highlights of `im`, which holds linear light. A strong colour keeps its hue: it
+    /// goes no further than its brightest channel.
     fn roll_off(self, im: &mut Img) {
         let luma = |px: &[f32]| 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
         let dim = |px: &mut [f32], k: f32| px.iter_mut().take(3).for_each(|p| *p *= k);
@@ -213,6 +214,12 @@ impl Shoulder {
                         dim(px, (knee + over / (1.0 + 0.8 * over + 8.2 * mean)) / (knee + over));
                     }
                 }
+            }
+        }
+        for px in im.data.chunks_exact_mut(4) {
+            let top = px[0].max(px[1]).max(px[2]);
+            if top > 1.0 {
+                dim(px, 1.0 / top);
             }
         }
     }
@@ -635,7 +642,8 @@ fn movement(v: &View) -> Vec<Picture> {
             pivot,
             &STILL,
             None,
-            parts::chrono_wheel(40.0),
+            // It ends under the bridge.
+            parts::chrono_wheel(22.8),
         ),
         of(
             "wheel_split",
@@ -991,11 +999,13 @@ mod tests {
 
     #[test]
     fn a_grade_keeps_hue_and_order_and_stays_under_its_cap() {
-        let live = developed(HANDS, 8, 2, |x, _| x as f32 / 7.0);
+        let live = developed(HANDS, 8, 2, |x, _| 0.05 * x as f32);
         let still = developed(HARDWARE, 80, 40, |x, _| x as f32 / 79.0);
         for x in 1..4 {
             assert!(live(x, 0) > live(x - 1, 0) && live(x, 0) < 0.80);
         }
+        let hot = developed(HANDS, 2, 2, |_, _| 1.0);
+        assert!(hot(0, 0) > live(3, 0) && hot(0, 0) < 0.80);
         for x in 1..40 {
             assert!(
                 still(x, 10) > still(x - 1, 10) && still(x, 10) < 0.20,

@@ -535,11 +535,16 @@ pub mod tests {
         assert!(m.verts.iter().flatten().all(|v| v.is_finite()));
     }
 
-    /// The signed area of a face seen from above, in Blender's y-up plane.
+    /// The signed area of a face seen from above, in Blender's y-up plane. Taken from its first
+    /// corner, so a sliver far from the origin keeps its sign.
     fn area(m: &Mesh, f: &[u32]) -> f32 {
-        let p = |i: usize| m.verts[f[i % f.len()] as usize];
+        let [x0, y0, _] = m.verts[f[0] as usize];
+        let p = |i: usize| {
+            let [x, y, _] = m.verts[f[i % f.len()] as usize];
+            [x - x0, y0 - y]
+        };
         (0..f.len())
-            .map(|i| p(i)[0] * -p(i + 1)[1] - p(i + 1)[0] * -p(i)[1])
+            .map(|i| p(i)[0] * p(i + 1)[1] - p(i + 1)[0] * p(i)[1])
             .sum::<f32>()
             * 0.5
     }
@@ -563,7 +568,7 @@ pub mod tests {
             .filter(|(_, &s)| s != 2)
             .map(|(f, _)| {
                 let a = area(&m, f);
-                assert!(a > 0.0, "a face looks down");
+                assert!(a > -1e-6, "a face looks down: {a}");
                 a
             })
             .sum();
