@@ -181,12 +181,21 @@ fn band([inner, outer]: [f32; 2], start: f32, sweep: f32) -> Shape<'static> {
     )
 }
 
+/// The heaviest weight to ask the kit for in letters of `em` px, where a device pixel is
+/// `device_px` wide. Beyond it the whole box a letter stands in lights up: the letter's field ends
+/// 4 texels from its strokes (64 to the em), full weight takes 2 of them, and an edge is a pixel
+/// wide.
+pub(super) fn clean_weight(em: f32, device_px: f32) -> f32 {
+    (2.0 - 16.5 * device_px / em).clamp(-1.0, 1.0)
+}
+
 /// Text in Michroma, a thin face, with a stroke of `stroke` px laid round its outline.
 #[derive(Debug, Clone, Copy)]
 struct Heavy {
     style: TextStyle,
-    /// What the kit's own weight cannot reach (px a side).
-    rest: f32,
+    em: f32,
+    /// What is laid on (px a side).
+    side: f32,
 }
 
 impl Heavy {
@@ -194,15 +203,12 @@ impl Heavy {
     const REACH: f32 = 1.0 / 32.0;
 
     fn new(font: FontId, em: f32, stroke: f32, ink: Color) -> Self {
-        let (side, reach) = (stroke * 0.5, em * Self::REACH);
         Self {
-            style: TextStyle {
-                weight: (side / reach).min(1.0),
-                ..TextStyle::new(font, em * CAP)
-                    .paint(ink)
-                    .align(Align::Left, VAlign::Baseline)
-            },
-            rest: (side - reach).max(0.0),
+            style: TextStyle::new(font, em * CAP)
+                .paint(ink)
+                .align(Align::Left, VAlign::Baseline),
+            em,
+            side: stroke * 0.5,
         }
     }
 
@@ -212,14 +218,23 @@ impl Heavy {
         self
     }
 
+    /// The weight to ask the kit for, and what it leaves over (px a side).
+    fn split(&self, device_px: f32) -> (f32, f32) {
+        let reach = self.em * Self::REACH;
+        let weight = (self.side / reach).min(clean_weight(self.em, device_px));
+        (weight, self.side - weight * reach)
+    }
+
     fn draw(&self, p: &mut Painter<'_>, pen: Vec2, text: &str) {
+        let (weight, rest) = self.split(p.device_px());
+        let style = TextStyle { weight, ..self.style };
         // Under a tenth of a px a side nobody sees.
-        if self.rest < 0.1 {
-            p.text(pen, text, &self.style);
+        if rest < 0.1 {
+            p.text(pen, text, &style);
             return;
         }
         for d in [vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0)] {
-            p.text(pen + d * self.rest, text, &self.style);
+            p.text(pen + d * rest, text, &style);
         }
     }
 }
@@ -410,8 +425,11 @@ impl Dial {
             return;
         }
         let ink = exposed(lamps.shift, 2.0).lerp(exposed(lamps.limiter, 2.4), light.red);
+        let sweep = (359.5 * closed).max(2.0);
+        // The ring stands clear of the cap; the needle's foot would show in the gap.
+        let gap = Shape::arc(Vec2::ZERO, r - 3.2, 3.4, deg(-90.0), deg(sweep), Cap::Butt);
+        p.fill(&gap, Color::BLACK);
         if closed < 1.0 {
-            let sweep = (359.5 * closed).max(2.0);
             p.fill(&Shape::arc(Vec2::ZERO, r, 4.5, deg(-90.0), deg(sweep), Cap::Round), ink);
             return;
         }
@@ -552,6 +570,21 @@ mod tests {
         let mine = Lamps::of(&Palette::custom(&tokens, green, Color::WHITE, Color::WHITE, None));
         assert_eq!(mine.shift[1], 1.0, "led by its strongest channel");
         assert_eq!(mine.limiter, Lamps::OWN.limiter);
+    }
+
+    #[test]
+    fn small_words_never_light_the_box_they_stand_in() {
+        // Outside its strokes a letter's field ends 4 texels away, and the atlas holds 64 to the em.
+        for (em, stroke) in [(15.5, 1.1), (16.5, 1.1), (26.0, 2.0), (34.0, 3.0)] {
+            let word = Heavy::new(FontId::FALLBACK, em, stroke, Color::WHITE);
+            for scale in [0.5_f32, 0.75, 1.0, 1.4] {
+                let (weight, rest) = word.split(1.0 / scale);
+                let edge = (4.0 - 2.0 * weight) * em / 64.0 * scale;
+                assert!(edge >= 0.5, "{em} px at {scale}: {edge}");
+                assert!((weight * em * Heavy::REACH + rest - stroke * 0.5).abs() < 1e-4);
+                assert!(rest >= 0.0);
+            }
+        }
     }
 
     #[test]

@@ -200,6 +200,12 @@ impl Flood {
         1.0 / (1.0 + EXPOSURE * (self.level - LEVEL_REST))
     }
 
+    /// True while all six lamps shine in one colour: always, but for the build-up to the shift.
+    pub(super) fn one_colour(&self) -> bool {
+        let [first, ..] = self.amber;
+        self.amber.iter().all(|a| (a - first).abs() < 1e-3)
+    }
+
     /// True while a lamp flashes or fades.
     pub(super) fn animating(&self) -> bool {
         self.fading || self.clock.running()
@@ -433,6 +439,16 @@ mod tests {
                 assert!(amber_at(i, (k + 1) as f32 / 100.0) >= amber_at(i, k as f32 / 100.0));
             }
         }
+        // Six passes are drawn between the two only.
+        let one = |t: f32| {
+            let amber = std::array::from_fn(|i| amber_at(i, t));
+            Flood {
+                amber,
+                ..Flood::default()
+            }
+            .one_colour()
+        };
+        assert!(one(0.0) && one(1.0) && !one(0.5) && !one(0.05) && !one(0.95));
     }
 
     #[test]

@@ -279,7 +279,13 @@ impl Hardware {
         let lit = exposed(seat_light(1, light, lamps, light.red), 0.7);
         for angle in angles {
             let dir = ray(angle);
-            let part = |from: f32, to: f32, width: f32| Shape::line(dir * from, dir * to, width);
+            let part = |from: f32, to: f32, width: f32| Shape::Line {
+                a: dir * from,
+                b: dir * to,
+                width_a: width,
+                width_b: width,
+                cap: Cap::Butt,
+            };
             p.shadow(
                 &part(BLOCK[0] - 1.0, BLOCK[1], 13.0),
                 Shadow::new(Vec2::ZERO, 2.0, shade(0.75)),

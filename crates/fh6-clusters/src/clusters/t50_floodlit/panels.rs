@@ -4,6 +4,7 @@
 //!
 //! Every coordinate counts from the dial's centre, in local px, y down.
 
+use super::dial::clean_weight;
 use super::screens::{Heat, Screens, Tank, CELLS};
 use crate::common::race::draw_fixed;
 use fh6_kit::{
@@ -77,9 +78,10 @@ impl Caption {
         Self { em, weight, tracking }
     }
 
-    fn style(self, font: FontId, ink: Color, align: Align) -> TextStyle {
+    /// `device_px` is the painter's.
+    fn style(self, font: FontId, ink: Color, align: Align, device_px: f32) -> TextStyle {
         TextStyle {
-            weight: self.weight,
+            weight: self.weight.min(clean_weight(self.em, device_px)),
             ..TextStyle::new(font, self.em * CAP)
                 .paint(ink)
                 .align(align, VAlign::Baseline)
@@ -499,11 +501,11 @@ impl Panels {
             }
         }
         let degrees = if unit == SpeedUnit::Mph { "°F" } else { "°C" };
-        let style = DEGREES.style(self.font, inks.caption, Align::Center);
+        let style = DEGREES.style(self.font, inks.caption, Align::Center, p.device_px());
         for sx in [-1.0, 1.0] {
             p.text(vec2(CAR.x + sx * BOX_X, CAR.y + 11.0), degrees, &style);
         }
-        let style = TYRE_STATUS.style(self.font, inks.caption, Align::Center);
+        let style = TYRE_STATUS.style(self.font, inks.caption, Align::Center, p.device_px());
         p.text(vec2(CAR.x, 239.0), "TYRE STATUS", &style);
     }
 
@@ -520,7 +522,7 @@ impl Panels {
             let text = usize::try_from(digit).ok().and_then(|d| DIGITS.get(d)).unwrap_or(&"0");
             p.text(vec2(x, 72.0), text, if i < zeros { &dim } else { &lit });
         }
-        let style = SPEED_UNIT.style(self.font, inks.caption, Align::Center);
+        let style = SPEED_UNIT.style(self.font, inks.caption, Align::Center, p.device_px());
         p.text(vec2(SPEED_X, 105.0), unit.label(), &style);
     }
 
@@ -593,7 +595,7 @@ impl Panels {
         p.fill(&Shape::circle(RING + now.g * G_PX, 9.5), inks.figure);
         let value = figure(self.font, 30.0, inks.figure, Align::Right);
         draw_fixed(p, RING + vec2(11.0, 84.0), now.g_tenths, 1, &value);
-        let style = G_UNIT.style(self.font, inks.caption, Align::Left);
+        let style = G_UNIT.style(self.font, inks.caption, Align::Left, p.device_px());
         p.text(RING + vec2(16.0, 84.0), "G", &style);
     }
 
@@ -602,7 +604,7 @@ impl Panels {
         let power = &now.power;
         // A car that has made 1,000 keeps the smaller figures, so they never change size in a pull.
         let (em, most_em) = if power.four_digits { (36.0, 25.5) } else { (45.0, 30.0) };
-        let style = POWER_UNIT.style(self.font, inks.caption, Align::Right);
+        let style = POWER_UNIT.style(self.font, inks.caption, Align::Right, p.device_px());
         let unit_left = p.text(vec2(RIGHT, 108.0), unit.label(), &style).min.x;
         let value = figure(self.font, em, inks.figure, Align::Right);
         draw_fixed(p, vec2(unit_left - 11.0, 108.0), power.figure(), 0, &value);
@@ -620,7 +622,7 @@ impl Panels {
                 inks.lit,
             );
         }
-        let style = MOST.style(self.font, inks.caption, Align::Left);
+        let style = MOST.style(self.font, inks.caption, Align::Left, p.device_px());
         p.text(vec2(464.0, 167.0), "MAX", &style);
         let value = figure(self.font, most_em, inks.figure, Align::Right);
         draw_fixed(p, vec2(RIGHT, 167.0), power.most, 0, &value);
@@ -636,7 +638,7 @@ impl Panels {
         ] {
             let style = figure(self.font, em, inks.figure, Align::Center);
             draw_fixed(p, vec2(x, 40.0), value, 0, &style);
-            let style = COMPACT_UNIT.style(self.font, inks.caption, Align::Center);
+            let style = COMPACT_UNIT.style(self.font, inks.caption, Align::Center, p.device_px());
             p.text(vec2(x, 112.0), unit, &style);
         }
     }

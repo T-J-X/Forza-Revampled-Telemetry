@@ -16,7 +16,8 @@
 //!    round, so one lamp turned to six places gives all six; on the face each keeps the two streaks
 //!    the car's night photo shows, at their own strengths. The wall's light is worked out from that
 //!    photo ([`grade`]). The cluster adds the pictures, each in its lamp's live colour and level:
-//!    blue, amber or the limiter's red.
+//!    blue, amber or the limiter's red. While all six shine in one colour it draws one picture of
+//!    them all instead ([`whole`]).
 //! 4. **Sprites:** the needle, the twelve o'clock strobe's lens, the tyre lamp unlit and lit.
 //!
 //! Live and therefore not here: the numerals, the rail and ticks, the gear, the panes' figures.
@@ -29,6 +30,7 @@ mod nap;
 mod plate;
 mod print;
 mod sculpt;
+mod whole;
 
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
@@ -621,6 +623,18 @@ impl Rows {
         ));
         Ok(())
     }
+
+    /// Writes the picture of all six lamps that belongs to `name.png`.
+    fn together(&mut self, ctx: &Ctx, name: &str, im: &Img, seed: u32) -> Result<()> {
+        self.save(
+            ctx,
+            &format!("{name}_all.png"),
+            "light, added",
+            &finish(im.clone(), seed),
+            &format!("computed from `{name}.png`: all six lamps at their strengths, full scale 1.6"),
+            "drawn instead of six passes while the lamps shine in one colour",
+        )
+    }
 }
 
 /// How a picture was made, for its row.
@@ -690,6 +704,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
         grade::navy(&mut im, dial);
         grade::shade_vanes(&mut im, dial);
         grade::dark_foot(&mut im, dial);
+        grade::dark_knobs(&mut im, dial);
         grade::blast(&mut im, dial);
         img::cap_highlights(&mut im, knee, cap);
         print::lay(ctx, &mut im, COCKPIT)?;
@@ -700,7 +715,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     }
     for (i, (name, im, read)) in keys.iter().enumerate() {
         let note = format!(
-            "at the key {:.0} degrees, box-filtered to 1:1, the leather turned to 210 degrees, the vanes and the rim's foot shaded, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
+            "at the key {:.0} degrees, box-filtered to 1:1, the leather turned to 210 degrees, the vanes, the rim's foot and the knobs' faces shaded, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
             SWING[i]
         );
         rows.save(
@@ -746,11 +761,14 @@ fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         ),
         "each lamp's streaks on the turned face, tinted and added live",
     )?;
+    rows.together(ctx, "face", &whole::stacked(&cells), 13)?;
+    let wall = finish(grade::wall(WALL_CELL, deep), 4);
+    rows.together(ctx, "wall", &whole::turned(&wall), 14)?;
     rows.save(
         ctx,
         "wall.png",
         "light, added",
-        &finish(grade::wall(WALL_CELL, deep), 4),
+        &wall,
         "computed from the car's night photo (ref 01): the foot at 0.45 of the lip, almost even all the way round",
         "a lamp's light on the conical wall, turned to its place, tinted and added live",
     )
@@ -771,11 +789,13 @@ fn caps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         };
         let field = turned(&im, 0.0, side);
         let gain = full_scale(&field, side, [r - 8.0, r]);
+        let cap = finish(light_cell(&field, side, gain, [0.0, r], CAP_LIGHT), 5);
+        rows.together(ctx, name, &whole::turned(&cap), 15)?;
         rows.save(
             ctx,
             &format!("{name}.png"),
             "light, added",
-            &finish(light_cell(&field, side, gain, [0.0, r], CAP_LIGHT), 5),
+            &cap,
             &blender_row(&sc, 0, &format!("one lamp at twelve, times {gain:.2}")),
             "a lamp's light on the gear cap, turned to its place, tinted and added live",
         )?;
@@ -926,7 +946,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     blocks(ctx, &mut rows)?;
     sprites(ctx, &mut rows)?;
     let mut md = format!(
-        "# T50Floodlit assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters t50_floodlit build --set t50_floodlit` (recipe `tools/asset-forge/src/recipes/t50_floodlit.rs` and its folder, plate v4 from board v5). The masters are in `D:\\FH6\\dashes\\t50_floodlit\\masters\\`. Positions are 4K px round the dial centre: the housing covers {}x{} from ({}, {}); the face's cells (lamps at 326, 62, 96 / 178, 208, 292 degrees clockwise from twelve), the wall and the caps stand round the centre, the wall and the caps with their lamp at twelve; the block and the needle point up. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys; the dial is cut out of them, so the cluster draws its own black disc under it. Pictures of light are grey: the cluster tints and adds them. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# T50Floodlit assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters t50_floodlit build --set t50_floodlit` (recipe `tools/asset-forge/src/recipes/t50_floodlit.rs` and its folder, plate v4 from board v5). The masters are in `D:\\FH6\\dashes\\t50_floodlit\\masters\\`. Positions are 4K px round the dial centre: the housing covers {}x{} from ({}, {}); the face's cells (lamps at 326, 62, 96 / 178, 208, 292 degrees clockwise from twelve), the wall and the caps stand round the centre, the wall and the caps with their lamp at twelve; the block and the needle point up. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys; the dial is cut out of them, so the cluster draws its own black disc under it. The pictures of light (`face`, `wall`, the caps, the block) are white light, and the cluster tints and adds them. Their green runs lower than their red and blue on purpose: weak light is deeper in colour than strong light on the car's photo, so do not even it out, and tint them with the lamp's plain colour. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
         COCKPIT[2], COCKPIT[3], COCKPIT[0], COCKPIT[1]
     );
     for r in &rows.0 {
@@ -957,10 +977,14 @@ mod tests {
             let (r, l) = (verts(&pair[0]), verts(&pair[1]));
             assert_eq!(r.len(), l.len());
             let same = |a: f32, b: f32| (a - b).abs() < 1e-3;
-            assert!(r
-                .iter()
-                .zip(&l)
-                .all(|(a, b)| same(a[0], -b[0]) && same(a[1], b[1]) && a[2] == b[2]));
+            assert!(r.iter().zip(&l).all(|(a, b)| same(a[0], -b[0]) && same(a[1], b[1])));
+            // Two hides never fold alike: only the brows differ, and only by the depth of a fold.
+            let apart = r.iter().zip(&l).map(|(a, b)| (a[2] - b[2]).abs()).fold(0.0, f32::max);
+            if pair[0].name.starts_with("brow") {
+                assert!((0.2..4.0).contains(&apart), "{apart}");
+            } else {
+                assert_eq!(apart, 0.0, "{}", pair[0].name);
+            }
         }
         for p in &parts {
             let v = verts(p);

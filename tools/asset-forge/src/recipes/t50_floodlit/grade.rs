@@ -68,6 +68,10 @@ const EDGE_LOW: [f32; 2] = [90.0, 160.0];
 /// See [`EDGE`].
 const EDGE_LEFT: f32 = 0.006;
 
+/// The knobs' matt faces are dark on the car from every side, so that the symbol stands out: the
+/// radius of a face (px), and the most light its paint keeps.
+const KNOB: [f32; 2] = [20.6, 0.028];
+
 /// The light of the lamp at twelve on the wall at `r` px and `off` degrees from it, without grain: 1
 /// is the lip right under the lamp. Also the same without the fall along the wall.
 fn wall_at(r: f32, off: f32) -> [f32; 2] {
@@ -219,6 +223,34 @@ pub(super) fn dark_foot(im: &mut Img, centre: [f32; 2]) {
     }
 }
 
+/// Holds the knobs' faces down where a key shines on them. The symbols are printed on afterwards.
+pub(super) fn dark_knobs(im: &mut Img, centre: [f32; 2]) {
+    let [radius, most] = KNOB;
+    for [out, down] in plate::CAPS {
+        for side in [-1.0, 1.0] {
+            let at = [centre[0] + side * out, centre[1] + down];
+            let (left, top) = ((at[0] - radius) as usize, (at[1] - radius) as usize);
+            let reach = 2 * radius as usize + 2;
+            let face: Vec<(usize, usize, f32)> = (top..(top + reach).min(im.h))
+                .flat_map(|y| (left..(left + reach).min(im.w)).map(move |x| (x, y)))
+                .map(|(x, y)| {
+                    let off = (x as f32 + 0.5 - at[0]).hypot(y as f32 + 0.5 - at[1]);
+                    (x, y, (radius + 0.5 - off).clamp(0.0, 1.0))
+                })
+                .filter(|&(_, _, on)| on > 0.0)
+                .collect();
+            let mut found: Vec<f32> = face.iter().map(|&(x, y, _)| level(lit(im, x, y))).collect();
+            found.sort_by(f32::total_cmp);
+            let middle = found.get(found.len() / 2).copied().unwrap_or(0.0);
+            if middle > most {
+                for (x, y, on) in face {
+                    dim(im, x, y, [lerp(1.0, most / middle, on); 3]);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -265,10 +297,15 @@ mod tests {
         let deviation = |rgb: [f32; 3]| {
             let mut im = Img::from_fn(200, 120, 4, |_, _| [rgb[0], rgb[1], rgb[2], 1.0]);
             blast(&mut im, [-900.0, 0.0]);
-            let lit: Vec<f32> = im.data.chunks_exact(4).map(|p| img::srgb_decode(p[1])).collect();
-            let mean = lit.iter().sum::<f32>() / lit.len() as f32;
-            let spread = lit.iter().map(|v| (v / mean - 1.0).powi(2)).sum::<f32>() / lit.len() as f32;
-            (mean / img::srgb_decode(rgb[1]), spread.sqrt())
+            // In f64: 24,000 equal values summed in f32 already miss their mean by more than the test allows.
+            let lit: Vec<f64> = im
+                .data
+                .chunks_exact(4)
+                .map(|p| f64::from(img::srgb_decode(p[1])))
+                .collect();
+            let mean = lit.iter().sum::<f64>() / lit.len() as f64;
+            let spread = lit.iter().map(|v| (v / mean - 1.0).powi(2)).sum::<f64>() / lit.len() as f64;
+            (mean / f64::from(img::srgb_decode(rgb[1])), spread.sqrt())
         };
         let (light, grain) = deviation([0.28, 0.285, 0.29]);
         assert!(
@@ -276,6 +313,27 @@ mod tests {
             "{light} {grain}"
         );
         assert!(deviation([0.10, 0.14, 0.18]).1 < 1e-4, "the leather keeps its own skin");
+    }
+
+    #[test]
+    fn a_knobs_face_stays_dark_under_every_key() {
+        let shone = |v: f32| {
+            let mut im = Img::from_fn(1488, 608, 4, |_, _| [v, v, v, 1.0]);
+            dark_knobs(&mut im, [744.0, 294.0]);
+            let at = |x: f32, y: f32| img::srgb_decode(im.get((x + 744.0) as usize, (y + 294.0) as usize, 0));
+            [at(-691.0, 25.0), at(698.0, 205.0), at(-691.0, 60.0)]
+        };
+        let [left, right, beside] = shone(0.35);
+        assert!(
+            (left - KNOB[1]).abs() < 1e-3 && (right - KNOB[1]).abs() < 1e-3,
+            "{left} {right}"
+        );
+        assert!(
+            (beside - img::srgb_decode(0.35)).abs() < 1e-5,
+            "the plate keeps its light"
+        );
+        let [left, _, beside] = shone(0.10);
+        assert!((left - beside).abs() < 1e-6, "a dark face is left alone");
     }
 
     #[test]

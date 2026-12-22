@@ -6,12 +6,13 @@
 //! other light off, so a picture here is light, not paint: the dash multiplies it with the live
 //! colour and level of each of the six lamps and adds it to the black dial. The face keeps one
 //! cell for each lamp, because every lamp has streaks of its own; the wall and the cap are round,
-//! so one picture turned to six places gives all six. The two thin lines on the wall's lip are
-//! drawn live, so that they stay crisp at every size.
+//! so one picture turned to six places gives all six. Six passes are only drawn while the lamps
+//! differ in colour, in the build-up to the shift; the rest of the time one picture of them all
+//! does. The two thin lines on the wall's lip are drawn live, so that they stay crisp at every size.
 //!
 //! Every coordinate counts from the dial's centre, in local px, y down.
 
-use super::dial::Lamps;
+use super::dial::{shade, Lamps};
 use super::hardware::{seat_colour, side_light, wall_light, SEATS};
 use super::motion::Flood;
 use fh6_kit::cluster::Setup;
@@ -63,6 +64,8 @@ const LINES: [[f32; 3]; 2] = [[230.7, 2.0, 1.6], [234.8, 1.4, 0.8]];
 const STOPS: [f32; 7] = [13.0, 70.0, 130.0, 157.0, 182.0, 251.0, 317.0];
 /// A line pales towards white by this share, as on the photo.
 const PALE: f32 = 0.2;
+/// The pictures of all six lamps hold this many times the light of one lamp's at the same value.
+const WHOLE: f32 = 1.6;
 /// How strong each picture is drawn, so that the light on the dial is the board's.
 const LEVEL: Levels = Levels {
     face: 1.07,
@@ -84,14 +87,21 @@ struct Levels {
     block: f32,
 }
 
+/// A part's light: from one lamp at a time, and from all six.
+#[derive(Debug, Clone, Copy)]
+struct Lit {
+    one: ImageId,
+    all: ImageId,
+}
+
 /// The pictures. Either all of them are there or the dash draws its plain stand-ins.
 #[derive(Debug, Clone)]
 pub(super) struct Plates {
     housing: [ImageId; 3],
-    face: ImageId,
-    wall: ImageId,
+    face: Lit,
+    wall: Lit,
     /// The full layout's and the compact layout's.
-    cap: [ImageId; 2],
+    cap: [Lit; 2],
     block: ImageId,
     needle: ImageId,
     strobe: ImageId,
@@ -111,11 +121,16 @@ fn lean(angle: f32) -> (usize, f32) {
     (other, t.clamp(0.0, 1.0))
 }
 
+/// A lamp's colour as it looks at full light.
+fn full([r, g, b]: [f32; 3]) -> [f32; 3] {
+    [r, g * FULL_GREEN, b]
+}
+
 /// `light` at `level`, as the tint of a picture of light, which is added. It may pass 1: the kit
 /// draws in linear light and only the last pass cuts it off.
 fn tint(light: [f32; 3], level: f32) -> Color {
-    let [r, g, b] = light.map(|c| c * level);
-    Color::linear(r, g * FULL_GREEN, b, 1.0)
+    let [r, g, b] = full(light).map(|c| c * level);
+    Color::linear(r, g, b, 1.0)
 }
 
 fn square(side: f32) -> Rect {
@@ -137,15 +152,22 @@ impl Plates {
                 .map_err(|e| tracing::warn!("T50Floodlit: {name} not loaded: {e}"))
                 .ok()
         };
+        let mut lit = |name: &str| {
+            Some(Lit {
+                one: load(&format!("{name}.png"))?,
+                all: load(&format!("{name}_all.png"))?,
+            })
+        };
+        let (face, wall, cap) = (lit("face")?, lit("wall")?, [lit("cap")?, lit("cap_compact")?]);
         Some(Self {
             housing: [
                 load("housing_k0.png")?,
                 load("housing_k1.png")?,
                 load("housing_k2.png")?,
             ],
-            face: load("face.png")?,
-            wall: load("wall.png")?,
-            cap: [load("cap.png")?, load("cap_compact.png")?],
+            face,
+            wall,
+            cap,
             block: load("block.png")?,
             needle: load("needle.png")?,
             strobe: load("strobe.png")?,
@@ -175,25 +197,34 @@ impl Plates {
         let [r, g, b] = lamps.drive.map(|c| c * GROUND * flood.level * blue);
         p.fill(&Shape::circle(Vec2::ZERO, FACE), Color::linear(r, 0.7 * g, b, 1.0));
         let glow = flood.level * flood.exposure();
+        let (on_face, on_wall) = (glow * LEVEL.face, glow * flood.rim() * LEVEL.wall);
+        let disc = Shape::circle(Vec2::ZERO, FACE);
+        let ring = Shape::ring(Vec2::ZERO, (FACE + HOLE) * 0.5, HOLE - FACE);
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
+            if flood.one_colour() {
+                let colour = tint(seat_colour(0, flood, lamps, 0.0), on_face * WHOLE);
+                p.fill(&disc, ImagePaint::new(self.face.all, square(FACE_CELL)).tint(colour));
+                let colour = tint(seat_colour(0, flood, lamps, flood.red), on_wall * WHOLE);
+                p.fill(&ring, ImagePaint::new(self.wall.all, square(WALL_CELL)).tint(colour));
+                return;
+            }
             for (i, (seat, weight)) in SEATS.into_iter().enumerate() {
                 // The face's cells carry each lamp's own strength already.
                 let paint = ImagePaint {
                     uv: cell(i % 3, i / 3, 3, 2),
-                    ..ImagePaint::new(self.face, square(FACE_CELL))
+                    ..ImagePaint::new(self.face.one, square(FACE_CELL))
                 };
-                let colour = tint(seat_colour(i, flood, lamps, 0.0), glow * LEVEL.face);
-                p.fill(&Shape::circle(Vec2::ZERO, FACE), paint.tint(colour));
-                let level = glow * flood.rim() * weight * LEVEL.wall;
-                let wall = tint(seat_colour(i, flood, lamps, flood.red), level);
+                p.fill(&disc, paint.tint(tint(seat_colour(i, flood, lamps, 0.0), on_face)));
+                let wall = tint(seat_colour(i, flood, lamps, flood.red), on_wall * weight);
                 p.scoped(|p| {
                     p.rotate_about(deg(seat), Vec2::ZERO);
-                    let ring = Shape::ring(Vec2::ZERO, (FACE + HOLE) * 0.5, HOLE - FACE);
-                    p.fill(&ring, ImagePaint::new(self.wall, square(WALL_CELL)).tint(wall));
+                    p.fill(&ring, ImagePaint::new(self.wall.one, square(WALL_CELL)).tint(wall));
                 });
             }
         });
+        // Where the face meets the wall the car has a dark seam.
+        p.fill(&Shape::ring(Vec2::ZERO, FACE + 0.2, 1.6), shade(0.75));
         Self::lines(p, flood, lamps);
     }
 
@@ -203,10 +234,10 @@ impl Plates {
         for [r, width, share] in LINES {
             let mut round = Gradient::conic(Vec2::ZERO, deg(STOPS[0] - 90.0));
             for at in STOPS.into_iter().chain([STOPS[0] + 360.0]) {
-                let light = wall_light(at, flood, lamps);
+                let light = full(wall_light(at, flood, lamps));
                 let most = light.into_iter().fold(0.0, f32::max);
-                let paled = light.map(|c| c + (most - c) * PALE);
-                round = round.stop((at - STOPS[0]) / 360.0, tint(paled, level * share));
+                let [r, g, b] = light.map(|c| (c + (most - c) * PALE) * level * share);
+                round = round.stop((at - STOPS[0]) / 360.0, Color::linear(r, g, b, 1.0));
             }
             p.fill(&Shape::ring(Vec2::ZERO, r, width), round);
         }
@@ -247,16 +278,20 @@ impl Plates {
     pub(super) fn cap(&self, p: &mut Painter<'_>, cap: f32, compact: bool, flood: &Flood, lamps: &Lamps) {
         let size = usize::from(compact);
         p.fill(&Shape::circle(Vec2::ZERO, cap + 0.5), Color::BLACK);
-        let rect = square(CAP_CELL[size]);
-        let glow = flood.level * flood.exposure();
+        let (rect, disc) = (square(CAP_CELL[size]), Shape::circle(Vec2::ZERO, cap + 1.0));
+        let glow = flood.level * flood.exposure() * LEVEL.cap;
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
+            if flood.one_colour() {
+                let colour = tint(seat_colour(0, flood, lamps, flood.red), glow * WHOLE);
+                p.fill(&disc, ImagePaint::new(self.cap[size].all, rect).tint(colour));
+                return;
+            }
             for (i, (seat, weight)) in SEATS.into_iter().enumerate() {
-                let colour = tint(seat_colour(i, flood, lamps, flood.red), glow * weight * LEVEL.cap);
+                let colour = tint(seat_colour(i, flood, lamps, flood.red), glow * weight);
                 p.scoped(|p| {
                     p.rotate_about(deg(seat), Vec2::ZERO);
-                    let paint = ImagePaint::new(self.cap[size], rect).tint(colour);
-                    p.fill(&Shape::circle(Vec2::ZERO, cap + 1.0), paint);
+                    p.fill(&disc, ImagePaint::new(self.cap[size].one, rect).tint(colour));
                 });
             }
         });
@@ -300,10 +335,8 @@ mod tests {
 
     #[test]
     fn eight_stops_follow_the_six_lamps_round_the_lip() {
-        let flood = Flood {
-            level: 1.0,
-            ..Flood::default()
-        };
+        let mut flood = Flood::default();
+        flood.level = 1.0;
         let blue = |at: f32| wall_light(at, &flood, &Lamps::OWN)[2];
         for at in 0_u16..360 {
             let at = STOPS[0] + f32::from(at);
