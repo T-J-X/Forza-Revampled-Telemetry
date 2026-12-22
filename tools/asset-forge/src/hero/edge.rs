@@ -278,9 +278,7 @@ pub(super) fn sweep(
     let mut fronts: Vec<Front> = Vec::with_capacity(stations.len());
     let mut left: Vec<usize> = (0..all.len()).collect();
     for s in &stations {
-        let Some(f) = advance(&all, &left, f64::from(s.d), into) else {
-            return None;
-        };
+        let f = advance(&all, &left, f64::from(s.d), into)?;
         left.clone_from(&f.sides);
         fronts.push(f);
     }
@@ -312,9 +310,7 @@ pub(super) fn sweep(
         mesh.faces.push(f);
         mesh.mats.push(slot);
     };
-    let Some((first, front)) = stations.first().zip(fronts.first()) else {
-        return None;
-    };
+    let (first, front) = stations.first().zip(fronts.first())?;
     let foot = line(mesh, front, floor.min(top + first.z));
     let rim = line(mesh, front, top + first.z);
     let m = front.sides.len();
