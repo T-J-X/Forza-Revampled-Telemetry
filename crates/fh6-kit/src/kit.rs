@@ -196,12 +196,8 @@ impl Kit {
         target_size: (u32, u32),
         opacity: f32,
     ) -> FrameStats {
-        if !self.scene.missing_glyphs.is_empty() {
-            let n = self.scene.missing_glyphs.len().min(GLYPHS_PER_FRAME);
-            self.fonts.generate_missing(&self.scene.missing_glyphs[..n]);
-        }
         let margin = self.tokens.glow.max_bloom_radius * self.frame_scale;
-        self.renderer.render(
+        let stats = self.renderer.render(
             device,
             queue,
             encoder,
@@ -213,7 +209,15 @@ impl Kit {
             target_size,
             opacity,
             margin,
-        )
+        );
+        // After the render, never before it: new glyphs can grow the atlas, and this frame's
+        // glyph UVs are fractions of the height it was recorded at. The next frame uploads the
+        // grown atlas and lays its text out on it.
+        if !self.scene.missing_glyphs.is_empty() {
+            let n = self.scene.missing_glyphs.len().min(GLYPHS_PER_FRAME);
+            self.fonts.generate_missing(&self.scene.missing_glyphs[..n]);
+        }
+        stats
     }
 
     /// Call once every command buffer that carries a [`Kit::render`] since the previous call has
@@ -292,5 +296,77 @@ impl Kit {
     #[must_use]
     pub fn gpu_timeline(&self, device: &wgpu::Device) -> Option<Vec<GpuPassTime>> {
         self.renderer.read_gpu_timeline(device)
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use crate::math::vec2;
+    use crate::testing::Offscreen;
+    use crate::text::{FontId, TextStyle, ATLAS_MAX_HEIGHT};
+    use std::future::Future;
+    use std::path::Path;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    fn block_on<F: Future>(f: F) -> F::Output {
+        let mut f = pin!(f);
+        let mut cx = Context::from_waker(Waker::noop());
+        loop {
+            if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+                return v;
+            }
+            std::thread::yield_now();
+        }
+    }
+
+    /// Glyph UVs are fractions of the atlas height at recording. A frame whose new glyphs grow
+    /// the atlas must still sample the atlas it was recorded with, or every letter in it shows a
+    /// slice of another one.
+    #[test]
+    fn a_frame_samples_the_atlas_it_was_recorded_with() {
+        const SIZE: (u32, u32) = (64, 64);
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = wgpu::Backends::NOOP;
+        desc.backend_options.noop.enable = true;
+        let instance = wgpu::Instance::new(desc);
+        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).unwrap();
+        let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
+        let mut kit = Kit::new(&device, &queue, Tokens::default()).unwrap();
+        // The pack's faces are deferred: the first text in one rasterises its whole preload set.
+        kit.fonts_mut()
+            .load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts"))
+            .unwrap();
+        let target = Offscreen::new(&device, SIZE.0, SIZE.1);
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, SIZE);
+        let mut grew = 0;
+        for face in 0..kit.fonts().len() {
+            let recorded = kit.fonts.atlas.height;
+            if recorded >= ATLAS_MAX_HEIGHT {
+                break;
+            }
+            let style = TextStyle::new(FontId(u16::try_from(face).unwrap()), 20.0);
+            kit.begin_frame(&layout).text(vec2(0.0, 0.0), "Ag", &style);
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            kit.render(
+                &device,
+                &queue,
+                &mut encoder,
+                target.view(),
+                crate::testing::OFFSCREEN_FORMAT,
+                SIZE,
+                1.0,
+            );
+            queue.submit([encoder.finish()]);
+            kit.frame_submitted();
+            assert_eq!(
+                kit.renderer.atlas_texture_height(),
+                recorded,
+                "face {face}: recorded on one atlas height, drawn from another"
+            );
+            grew += u32::from(kit.fonts.atlas.height > recorded);
+        }
+        assert!(grew > 0, "the atlas never grew, so the test proved nothing");
     }
 }
