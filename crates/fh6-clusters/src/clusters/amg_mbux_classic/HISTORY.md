@@ -84,3 +84,8 @@ The merge of `main` at `83503825` left two functions twice in `tools/asset-forge
 Eight finishes of the ring in one Blender launch, beside photos 01 and 02. The one with roughness 0.10 on both faces won: one crisp line at the sides with black outside it, and a brightest 10 degrees 7.9 times the darkest. `ff9c1055` holds it; every check on GitHub is green.
 
 `f0b63eb6`: the four plates, built once with that head's own `asset-forge`. All four are inside the recreation limits. Beside the photos the ring's light follows the car round the dial (at 70 degrees 0.53 of the top, the car 0.56; at 100 degrees 0.14, the car 0.15), and the wall of the glass is as bright as the car's. The landscape is a little lighter than on the board, still far under the 0.20 of the page.
+
+### 2026-12-22 · The glass's lower edge
+Asset check passed all four plates at 15:13 UTC and named one thing: the glass faded out below, as asked on board v3.4, and left its wall as two stubs at nine and three o'clock. All four dials of photos 01 and 02 show no stubs. From the wall's rounded end one clear edge runs on across the dial, hangs 12 px in the middle, and is lost in the dark there; a line 1 px wide runs on down the rim. `8f22fdce` puts both into the recipe with a test, `b170c3e4` holds the two new faces. Measured beside the car, the step at the edge is 1.4 to 3.1 (the car 1.2 to 3.9). Ring and landscape are byte for byte the same.
+
+The drawing code of v3.7 was rendered for the first time and laid over the board: every part matches. Without the plates its thin lines look too dark, because a half-clear line over nothing shows darker than over a solid dial. That is no fault: judge them once the faces are in.
