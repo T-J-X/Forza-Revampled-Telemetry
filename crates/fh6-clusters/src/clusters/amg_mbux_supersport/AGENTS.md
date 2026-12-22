@@ -48,7 +48,7 @@ You send it back when:
 - **Middle of the page:** the gear, the G-force or the engine page, set by `config.extra["AmgMbuxSupersportCentre"]`. The gear is the default.
 - **Torque is worked out from power and revs** and carries the word MODEL, because the packet's torque field is not verified.
 - **Arc ends** start at 400 kW and 700 N·m, a guess, then hold the highest value the car has shown.
-- **Rev labels** end at the limiter's own thousand.
+- **The scale** ends no more than 500 rpm past the limiter, and its red runs from the live shift point to its last tick ([TASK.md](TASK.md), item 1). The code still rounds the end up to a full thousand.
 - **No maker's mark of its own.** The logo zone shows the driven car's logo or the driver's name.
 - **Housing** (Lead · Design, 2026-12-15 and 12-16): over the wheel delete it is one pane of dead-front black glass, with no frame, carbon or fasteners. The pane may take the binnacle's shape. No lighter rectangle or seam may show where the dash ends inside it.
 - **Dropped:** the bottom band, the temperatures and the trip figures.
@@ -69,11 +69,11 @@ You send it back when:
 
 ## The rev limiter
 
-The fire walls themselves, in the tunnel. Left is what is built, right is what the rev-limiter spec (section 6.4) still asks for.
+The fire walls themselves, in the tunnel. Left is what is built, right is what the rev-limiter spec (section 6.4) still asks for; on how far the red runs, 6.4 gives way to the photo ([TASK.md](TASK.md), item 1).
 
 | State | Built on `main` | Owed |
 |---|---|---|
-| Rest | the red gate stands at the shift point at 0.8 of its light; the wall tips are red even at idle | one dim red area from the shift point to the limiter; no red in the wall tips below it; the scale past the limiter grey (the real red runs to the last tick: open question in TASK.md) |
+| Rest | the red gate stands at the shift point at 0.8 of its light; the wall tips are red even at idle | one dim red area from the shift point to the last tick; no red in the wall tips below it |
 | Build-up | the walls travel from the far mesh to the viewer with the revs | keep |
 | Shift | the gate burns steady with a wide red glow; lets go 120 rpm lower | the ring round the gear and the frame's rim light, and the gear moves about 0.85 towards ink (0.4 today) |
 | Limiter | the same picture as the shift; only this lights the gate in top gear | the wall fronts fuse with the red ends, which flare; steady, no strobe |

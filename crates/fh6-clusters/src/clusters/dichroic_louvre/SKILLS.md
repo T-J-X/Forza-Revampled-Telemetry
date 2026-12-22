@@ -26,8 +26,8 @@ Hue at full strength, then its luminance, at four turns of the fin: 8 pairs of 2
 | Orange | 450 nm, first order, passed | `#FF9C00` 0.47 | `#FFB200` 0.55 | `#FFE400` 0.69 | `#FFF9AF` 0.70 | `#00CEFF` 0.53, 45% |
 | Amber | 430 nm, first order, passed | `#FFC500` 0.62 | `#FFD800` 0.67 | `#FFF75F` 0.74 | `#FFF3C5` 0.72 | `#00AAFF` 0.38, 72% |
 | Green | 530 nm, third order, reflected | `#00FF60` 0.57 | `#00FF7F` 0.49 | `#00DFFF` 0.29 | `#A190FF` 0.28 | `#FF72EA` 0.43, 59% |
-| Magenta, proposal | 520 nm, third order, passed | `#FF81DD` 0.50 | `#FF97D0` 0.58 | `#FFD9A4` 0.75 | `#EAFF92` 0.72 | `#00FF7B` 0.50, 45% |
-| Blue, proposal | 570 nm, third order, passed | `#949CFF` 0.36 | `#CF7EFF` 0.35 | `#FF83E7` 0.48 | `#FFD3C5` 0.66 | `#FFF935` 0.64, 45% |
+| Magenta | 520 nm, third order, passed | `#FF81DD` 0.50 | `#FF97D0` 0.58 | `#FFD9A4` 0.75 | `#EAFF92` 0.72 | `#00FF7B` 0.50, 45% |
+| Blue | 570 nm, third order, passed | `#949CFF` 0.36 | `#CF7EFF` 0.35 | `#FF83E7` 0.48 | `#FFD3C5` 0.66 | `#FFF935` 0.64, 45% |
 
 ## Blender plan
 
@@ -58,7 +58,7 @@ No dash code exists yet, so every constant below is a proposal, taken from the d
 | The wave | rpm with its rate | one token ribbon spring, 0.070 s at 0.9, with feed-forward; never past the live value. All fins read this one value, with no delay per fin: a ganged louvre turns as one, so the wave is only the thresholds | the shared input of all fins | to build |
 | Wave on the limiter | bouncing rpm | rest on the peak while it drops less than 200 rpm for 0.1 s, then sink at 400 rpm/s; fins 26 to 28 read `limiter_held` (the kit's 0.5 s), tested with revs bouncing 3, 5 and 8% at 8 Hz | fin angles | to build |
 | Colour walk | each fin's angle | looked up at θ − 6° and θ + 6° for the two long edges, since the blade is bowed: 9° of hue across a cyan fin at 45° (photo 03 shows 38°); no easing of its own | kit gradient between the two | to build |
-| Face brightness | throttle | 70 to 100% of the 45% cap; full at once, 25 ms decay, ends on its target within 1e-4 | kit | to build |
+| Face brightness | throttle | 70 to 100% of the 45% cap, the shift frame excepted (next rows); full at once, 25 ms decay, ends on its target within 1e-4 | kit | to build |
 | Glint | the fin's angle and lateral G | the strip moves along its cone by `VirtualLight`: 25° at 1.5 g, critically damped, 0.150 s. That moves the glinting angle by 12.5°, half a fin along the arch. At most 0.20 at idle and in cruise, since a glint is not the live reading (RL18) | sheet 3, cross-faded over its three positions, tinted with the complement | to build |
 | Shift change | `shift_rpm` | on the exact frame, at the level of the colour walk, released 120 rpm under it; the same with reduced flash (RL10 and RL14; the 300 ms ramp in `RESEARCH.md` section 6 is older); off with `no_shift_cue` | all panes to the complement | to build |
 | Limiter | `on_limiter` | 10 Hz on the top 42 px of fin 28; 2 Hz breath, 40% deep, with reduced flash | kit, `StrobeClock` | to build |

@@ -18,7 +18,7 @@ Make the dash's worktree from `origin/main` (slug `dash-suminagashi-marble`) and
 
 ### 1. The ink, worked out before Penpot
 Lane: none
-Bring `RESEARCH.md` over from `origin/claude/orch-abstract-685073` first: it has the layout, but with the stone at −300 px, which is out. Then compute the ink on the CPU and judge it there, so that Penpot gets a finished picture. Each gear is a band of ink and a band of clear water. Compare the plain drop map with the tray map, the comb's point with the round breath, a compass circle with a pebble's outline, and a feathered band with a flat one.
+Bring `RESEARCH.md` over from `origin/claude/orch-abstract-685073` first: it has the layout, but with the stone at −300 px, which is out. Then compute the ink on the CPU and judge it there, so that Penpot gets a finished picture. Each gear is a band of ink and a band of clear water. Compare the plain drop map with the tray map, the comb's point with the round breath, and a compass circle with a pebble's outline. Every band is flat, with a soft edge of 2 to 3 px and no dark rim, because photo 02 wins (Lead · Design, 2026-12-22, no. 262).
 Done when: one sheet shows gears 1, 4, 8 and 10, at rest and at 0.9 g, in both maps, beside photos 01 and 02 at one scale; each "You send it back when" line of AGENTS.md is answered on it; and a blind read names ink or marbling.
 - Done: no
 
@@ -35,7 +35,7 @@ Done when: the four rev pictures differ at 960x540 and in grey, lettering and lo
 
 ### 3. Tray, stone and water at the film's level
 Lane: the 3070, a review
-On round 1 the lip is a flat brown line, the stone a black disc and the water plain black. Build the parts of the Blender plan in one lit scene and render them together, so that plate check and look check are asked once.
+On round 1 the lip is a flat brown line, the stone a black disc and the water plain black. Build the parts of the Blender plan in one lit scene and render them together, so that plate check and look check are asked once. The lamp's reflection in the water and the lip's shade may lie on the older rings and the clear water, at 0.35 at most, and never on the growing drop or a figure (Lead · Design, 2026-12-22, no. 263). The question named section 6 of the shared rules, which keeps both off live data, so this is its exception.
 Done when: Asset check passes A1 to A12, Lead · Design passes the plate, and it stands beside `06-white-ceramic-G05692.png` (two-layer gloss) with no part flatter.
 - Done: no
 
@@ -71,7 +71,5 @@ All of them go to the one R0 of item 2.
 |---|---|---|
 | The tray map instead of the plain drop map of the brief? It needs rings of π·50² px² instead of π·90², or the ink runs under the speed; edges nearer than 12 px are drawn as one tone | orch-abstract at R0, then the coordinator for the catalog's maths row | 2026-12-22 |
 | A round breath instead of the comb's point? | orch-abstract, at R0 | 2026-12-22 |
-| On photo 02 the ink is one flat tone up to an edge about 2 px wide, its rim at most 6% darker. Keep the feathered edge and the darker rim (settled 2026-12-09), or a flat band with a soft edge of 2 to 3 px? | Lead · Design | 2026-12-22 |
-| May the lamp's reflection in the water and the lip's shade lie on the older rings? The shared rules (section 6) keep both off live data | Lead · Design | 2026-12-22 |
 | Stone lip back at the catalog's 100 px? The 130 px were made for the ten lamps, which are gone | orch-abstract, at R0 | 2026-12-01 |
 | One stone under the gear (layout of 2026-12-01), or the brief's three with speed and force on their own? | orch-abstract, at R0 | 2026-12-01 |

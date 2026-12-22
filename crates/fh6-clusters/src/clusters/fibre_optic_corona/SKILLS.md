@@ -8,8 +8,8 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 |---|---|---|
 | Draft of the fan | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate` | An SVG drawn with `visual-review.exe render-svg --guide` (CPU, no lane). Lit threads use `mix-blend-mode: screen`; check on one overlap that the light adds |
 | Board v1r4 | `fh6-hmi-design-rules`, `design:design-critique`, `penpot` MCP on one writer | Everything on one sheet: item 2 of TASK.md |
-| Glass study for R0 | `rust-best-practices`, `optical-oled-physics-audit` | The gear under its dome, and the bar's edge over the threads, both `OpticalGlass` |
-| Faceplate texture | `comfyui-hero-textures`, `kit-and-prebuild-reuse-gate` | The prompt and seed 690001 are in `kits.rs` on the branch. If the honeycomb comes out uneven, compute it |
+| Glass study for R0 | `rust-best-practices`, `optical-oled-physics-audit` | The gear under its dome, in `OpticalGlass` |
+| ComfyUI panorama | `comfyui-hero-textures`, `kit-and-prebuild-reuse-gate` | What the chrome and the dome mirror: item 5 of TASK.md. The faceplate prompt in `kits.rs` on the branch, seed 690001, is not used |
 | Mouth, collar and fan | `film-grade-hardware`, `blender-hero-assets` | The table below, in one job |
 | Code | `rust-best-practices`, `instrument-motion` | `fan.rs` (curves, polygons, glints) and `revs.rs` without a `Painter`, tests first |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Shimmer in the threads; the wave in the flash audit |
@@ -17,7 +17,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-Nothing is rendered yet and the recipe is empty. All rows are proposals. On board v1r3 the collar is a ring with a painted grey gradient, its 37 cells are flat dots, and the fan is flat line art. The rows run from the back to the front; z is in px and 0 is the face of the bar and of the collar.
+Nothing is rendered yet and the recipe is empty. All rows are proposals. On board v1r3 the collar is a ring with a painted grey gradient, its 37 cells are flat dots, and the fan is flat line art. The rows run from the back to the front; z is in px and 0 is the plane of the front tips and of the collar's face.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -25,10 +25,10 @@ Nothing is rendered yet and the recipe is empty. All rows are proposals. On boar
 | 48 front threads, z -96 | the same | the same; they shade the back layer; ends on the front curve | none | to do | threads in front of threads |
 | Potted root, 28 px wide | black resin between the threads: `mat::matte([0.012, 0.012, 0.014])` | the knot, an emitter of its own | none | to do | the brightest point of the fan after the tips |
 | Mouth (ferrule) at (0, +104) | short drawn tube, satin chrome as on the lamp, not a mirror: `mat::brushed(metal::CHROME)`, wall 3 px | lip rolled 1.5 px so that it cannot nick a thread, darker band at the foot; its inner edge carries the knot | none | to do | reads as the ferrule crop of reference 05 |
-| Collar, r 64 | `Part::lathe` in chrome: polished lip .15, dark ledge .34, bright land, matt wall | mirrors a named light and the knot's colour; peak at most 0.20 (0.332 on v1r3) | none | to do | reads as chrome beside reference 05's stand |
-| Collar face, 37 cells | fused fibre ends: six-sided `Part::extrude`, 14 px across the flats, one polished plane, dark seams of 1 px | the light sits on the face itself, with no step below the window | fused faceplate, 4096 px | to do | hexagons that touch, as in reference 12 |
+| Collar, r 64 | `Part::lathe` in chrome: polished lip .15, dark ledge .34, bright land, matt wall | mirrors a named light and the knot's colour; peak at most 0.20 (0.332 on v1r3) | the ComfyUI panorama, mirrored | to do | reads as chrome beside reference 05's stand |
+| Collar face, 37 cells | fused fibre ends: six-sided `Part::extrude`, 14 px across the flats, one polished plane, dark seams of 1 px | the light sits on the face itself, with no step below the window | none | to do | hexagons that touch, as in reference 12 |
 | One tip, seen end-on, 256 px | polished end, slightly rounded, 2 px core inside a hair-thin skin | the core lit, soft edge; no halo baked in | none | to do | a point, not a disc, beside the crown crop |
-| Gear dome, and a tip bar if R0 keeps one on the curve | live `OpticalGlass`, clear sapphire | the studio only | none | kit | the numeral is magnified; the threads bend at the bar's edge |
+| Gear dome | live `OpticalGlass`, clear sapphire | the studio only | the ComfyUI panorama, mirrored | kit | the numeral is magnified |
 
 - **One job, both layouts.** Render the cockpit fan and the compact fan (28 threads a side at 20 px, cores 2.5 px) together, at twice their size (`Frame::envelope(&frame::COCKPIT).scaled(2.0)`, then `img::box_down`), exposure -4 stops with a knee.
 - **It writes** `fan_back` and `fan_front` (unlit, with alpha), `collar` with the mouth in three light keys, the tip, and one emission pass. In that pass the threads glow red, the root green and the cells blue, so that one render splits into three layers (`film-grade-hardware`, step 6).
@@ -46,7 +46,7 @@ No code exists. Constants come from RESEARCH.md sections 0, 4.8 and 7, the desig
 | Knot | share of lit threads times the light level | half the level of the lit tips | the green layer, `Add`, under `fan_front` | proposal |
 | Shift | `shift_rpm`, `no_shift_cue` | all tips steady, full level, halo 12 px, in the shift colour on their own frame; the dome's lower edge takes the colour | tint and halo size | proposal |
 | Limiter | `on_limiter` | the middle pair at 10 Hz, lit first, the dark half at a fifth; 2 Hz breath with reduced flash | the two tips at x -7 and +7 | proposal |
-| Leak at the turns | `limiter_held` | steady, on its frame, no ramp; the kit keeps it 0.5 s after the last limiter frame and ends it on an upshift (PR 183, not on `main` yet) | a 60 px band of the lit image under the tips, `Add` | proposal |
+| Leak at the turns | `limiter_held` | steady, on its frame, no ramp; the kit keeps it 0.5 s after the last limiter frame and ends it on an upshift (on `main` since 2026-12-22) | a 60 px band of the lit image under the tips, `Add` | proposal |
 | Upshift wave | `gear` up | only lit threads carry it, so the innermost lit tip flashes first; front at 4,000 px/s (token `upshiftGlow`), 49 to 184 ms from the mouth; each tip up 60% for 16.7 ms, then the 25 ms lamp decay; a tail of 6.4% of its travel. The front passes at least 5 tips a side per frame at 60 Hz and 2 at 144 Hz: never write "one frame" | a polygon between two lines of equal length, filled with the lit image | proposal |
 | Downshift wave | `gear` down | the same in reverse; the mouth's lip glints for 16.7 ms when it lands | the same | proposal |
 | Gear numeral | `gear` | whole on its first frame; it never waits for the wave | `HeroGear` | proposal |
@@ -62,7 +62,7 @@ The wave and its flashes are left out with reduced flash.
 
 - `fh6_kit::optics`: `numerical_aperture`, `bend_loss`, `bend_leak_free_ratio`, `modal_spread`, `side_glow_attenuation`, `Dispersion::PMMA`, all with tests.
 - `HeroGear`, `TabularSpeed`, `VirtualLight`, `gball::felt_force`, `glass_plate::dimming_pad`, `label` for the logo zone; `ShiftLights::update_split` for its timing only.
-- The studio map of the pilot, `assets/clusters/liquid_glass/studio_env.png`, and `assets/glass/blue_noise_128.png` for long dark gradients.
+- The studio map of the pilot, `assets/clusters/liquid_glass/studio_env.png`, until this dash has its own, and `assets/glass/blue_noise_128.png` for long dark gradients.
 - `Part::lathe`, `Part::extrude`, `Part::mesh`, `mat::polished`, `mat::brushed`, `mat::glass` in the hero library.
 
 ## Commands
