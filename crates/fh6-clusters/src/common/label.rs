@@ -7,6 +7,10 @@
 //! LogoZone: crest ≤ 96 px or wordmark ≤ 220 × 44 px; the dial variant is mono white at alpha 215
 //! with a 1 px engraved shadow; the fallback is the brand, then the custom name in the `wide`
 //! face (Michroma) caps, ≤ 14 characters (the kit's `logo::draw`).
+//!
+//! Keyline: a black ring round the strokes of a glyph, never a box, so that a readout floating
+//! over the road holds its edge against a bright bonnet or sky (tokens `type.keyline`).
+use core::f32::consts::TAU;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{Align, Color, FontId, Logo, Painter, Palette, Rect, TextStyle, Tokens, VAlign, Vec2};
 
@@ -123,6 +127,75 @@ pub fn metric(
     p.text(Vec2::new(r.min.x - gap, right.y), label, &ls);
 }
 
+/// The width of a keyline per cap height, its narrowest and its widest (local px).
+const KEYLINE_PER_CAP: f32 = 0.1;
+pub const KEYLINE_MIN: f32 = 3.0;
+const KEYLINE_MAX: f32 = 8.0;
+/// The coverage of a keyline (alpha 230).
+pub const KEYLINE_ALPHA: f32 = 0.9;
+
+/// How a keyline is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Keyline {
+    /// One hard ring.
+    #[default]
+    Hard,
+    /// The hard ring inside a wider, soft one, so that a hero's edge holds over a sunlit road.
+    Soft,
+}
+
+impl Keyline {
+    /// The rings: copies, radius in keyline widths and coverage, the outermost first.
+    const fn rings(self) -> &'static [(usize, f32, f32)] {
+        match self {
+            Self::Hard => &[(8, 1.0, KEYLINE_ALPHA)],
+            Self::Soft => &[(12, 1.7, 0.25), (8, 1.0, KEYLINE_ALPHA)],
+        }
+    }
+}
+
+/// The width of the keyline for a cap height.
+#[must_use]
+pub fn keyline_width(cap: f32) -> f32 {
+    (cap * KEYLINE_PER_CAP).clamp(KEYLINE_MIN, KEYLINE_MAX)
+}
+
+/// The offset of copy `i` of the `n` that make a ring of radius `r`.
+#[must_use]
+pub fn keyline_offset(i: usize, n: usize, r: f32) -> Vec2 {
+    Vec2::polar(Vec2::ZERO, r, i as f32 * TAU / n.max(1) as f32)
+}
+
+/// Draws the keyline of a text run: copies in `black` round `pos`. Draw the run itself over it.
+pub fn keyline_text(p: &mut Painter<'_>, pos: Vec2, text: &str, style: &TextStyle, black: Color, keyline: Keyline) {
+    let width = keyline_width(style.cap);
+    for &(n, k, alpha) in keyline.rings() {
+        let key = style.paint(black.with_alpha(alpha));
+        for i in 0..n {
+            p.text(pos + keyline_offset(i, n, width * k), text, &key);
+        }
+    }
+}
+
+/// [`keyline_text`] for a tabular number of `cells` cells.
+pub fn keyline_number(
+    p: &mut Painter<'_>,
+    pos: Vec2,
+    value: i64,
+    cells: u8,
+    style: &TextStyle,
+    black: Color,
+    keyline: Keyline,
+) {
+    let width = keyline_width(style.cap);
+    for &(n, k, alpha) in keyline.rings() {
+        let key = style.paint(black.with_alpha(alpha));
+        for i in 0..n {
+            p.number(pos + keyline_offset(i, n, width * k), value, cells, &key, None);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,6 +229,39 @@ mod tests {
         let (none, full) = logo_styles(FontId::FALLBACK, LogoVariant::Full, &pal);
         assert!(none.is_none());
         assert_eq!(full.tint, pal.roles.ink_label);
+    }
+
+    #[test]
+    fn a_keyline_follows_the_cap_between_its_ends() {
+        assert_eq!(keyline_width(12.0), KEYLINE_MIN, "a small label keeps an edge");
+        assert!((keyline_width(58.0) - 5.8).abs() < 1.0e-5);
+        assert_eq!(keyline_width(200.0), KEYLINE_MAX, "a hero never grows a box");
+    }
+
+    #[test]
+    fn a_keyline_goes_all_the_way_round() {
+        for keyline in [Keyline::Hard, Keyline::Soft] {
+            let mut wider = f32::MAX;
+            for &(n, k, alpha) in keyline.rings() {
+                let sum = (0..n).fold(Vec2::ZERO, |sum, i| {
+                    let at = keyline_offset(i, n, 5.0 * k);
+                    assert!((at.length() - 5.0 * k).abs() < 1.0e-4);
+                    sum + at
+                });
+                assert!(sum.length() < 1.0e-4, "{keyline:?}: no side is thicker than another");
+                assert!(
+                    k < wider && alpha <= KEYLINE_ALPHA,
+                    "{keyline:?}: the outermost ring first"
+                );
+                wider = k;
+            }
+            assert_eq!(keyline.rings().last().map(|r| (r.1, r.2)), Some((1.0, KEYLINE_ALPHA)));
+        }
+        assert_eq!(
+            keyline_offset(0, 0, 5.0),
+            Vec2::new(5.0, 0.0),
+            "an empty ring divides by nothing"
+        );
     }
 
     #[test]
