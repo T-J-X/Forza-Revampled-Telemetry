@@ -10,7 +10,7 @@
 //! sheet returns with the race.
 use super::channels::{Live, Peak, Reading, RecordGate, Records, Row, Table, ROWS};
 use super::curve::{learn_power, Engine, Landing, PowerCurve, Pull, Ratios, Shifts};
-use super::gg::{speed_band, Envelope, Maxima, Recorder, Sample};
+use super::gg::{speed_band, Envelope, Paper, Recorder, Sample};
 use super::motion::{top_from, ArmInput, GPen, PowerPen, RevArm};
 use super::revs::Revs;
 use crate::common::hero_gear::HeroGear;
@@ -40,8 +40,8 @@ const KEEP_MS: u32 = 45 * 60 * 1000;
 pub(super) struct Learned {
     car: i32,
     max_rpm: f32,
-    pub envelope: Envelope,
-    pub maxima: Maxima,
+    /// The g-g recorder's.
+    pub gg: Paper,
     pub records: Records,
     pub curve: PowerCurve,
     ratios: Ratios,
@@ -66,8 +66,7 @@ impl Learned {
         Self {
             car: sig.car_ordinal,
             max_rpm: sig.max_rpm,
-            envelope: Envelope::default(),
-            maxima: Maxima::default(),
+            gg: Paper::default(),
             records: Records::default(),
             curve: PowerCurve::new(sig.max_rpm),
             ratios: Ratios::default(),
@@ -183,7 +182,7 @@ impl Session {
         &self.sig
     }
 
-    /// The g-g recording and the edges that have just moved out.
+    /// The g-g recorder: the pen's trail, and the edges that have just moved out.
     pub fn recorder(&self) -> &Recorder {
         &self.recorder
     }
@@ -254,7 +253,9 @@ impl Session {
             gear_changed,
         };
         self.arm.update(arm, dt);
-        self.power.update(raw.power_watts, sig.throttle, sig.on_limiter, dt);
+        let full_w = self.w_scale.value();
+        self.power
+            .update(raw.power_watts, sig.throttle, sig.on_limiter, full_w, dt);
         let pen = self.pen.update(g, sig.on_limiter, dt);
         self.gear
             .update_on_limiter_styled(sig.gear, self.revs.limiting(), rule.limiter, dt);
@@ -277,10 +278,7 @@ impl Session {
             band: speed_band(sig.speed, sig.unit),
             counts: matches!(sig.gear, Gear::Forward(_)) && sig.speed_ms > ROLLING_MS,
         };
-        let sampled = self
-            .recorder
-            .update(sample, &mut learned.envelope, &mut learned.maxima, dt);
-        if sampled {
+        if self.recorder.update(sample, &mut learned.gg, dt) {
             let reading = Reading {
                 speed_ms: sig.speed_ms,
                 watts: raw.power_watts,
@@ -296,7 +294,7 @@ impl Session {
             speed_unit: sig.unit,
             power_unit: sig.power_unit,
         };
-        self.table.update(live, &learned.maxima, &learned.records, dt, snap);
+        self.table.update(live, &learned.gg.maxima, &learned.records, dt, snap);
 
         let (g_scale, w_scale) = Self::scales(&learned);
         self.g_scale.update(g_scale, dt);
@@ -310,7 +308,7 @@ impl Session {
     fn scales(learned: &Learned) -> (f32, f32) {
         let peak = learned.curve.peak().map_or(0.0, |p| p.watts);
         (
-            learned.envelope.full_scale(),
+            learned.gg.envelope.full_scale(),
             power_scale(peak.max(learned.records.watts)),
         )
     }
@@ -348,8 +346,9 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::super::gg::Side;
+    use super::super::gg::{Side, DOTS};
     use super::super::revs::Stage;
+    use super::super::stint::Stint;
     use super::*;
     use crate::review;
     use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
@@ -417,15 +416,49 @@ mod tests {
         let before = *host.learned();
         assert!(before.curve.shown());
         assert!(before.records.watts > 300_000.0);
-        assert!(before.maxima.of(Side::Power) > 0.3);
+        assert!(before.gg.maxima.of(Side::Power) > 0.3);
         host.camera_change();
         assert_eq!(host.session.learned(), None);
         host.feed(&last, DT);
         assert_eq!(host.learned().curve, before.curve);
-        assert_eq!(host.learned().envelope, before.envelope);
-        assert_eq!(host.learned().maxima, before.maxima);
+        assert_eq!(host.learned().gg.envelope, before.gg.envelope);
+        assert_eq!(host.learned().gg.maxima, before.gg.maxima);
+        let dots = |l: &Learned| l.gg.trace.newest_first().count();
+        assert!(dots(&before) > 0 && dots(host.learned()) >= dots(&before));
         assert!(!host.session.gear.animating(), "the camera change is no gear change");
         assert_eq!(host.session.arm.rpm(), last.current_engine_rpm);
+    }
+
+    #[test]
+    fn a_practice_lap_fills_the_sheet_for_every_review_picture() {
+        for (i, state) in review::STATES.iter().enumerate() {
+            let (mut host, name, to) = (Host::new(), state.name, state.telemetry());
+            for data in Stint::to(&to, review::LIMITER_RPM) {
+                host.feed(&data, DT);
+            }
+            assert!(
+                !host.session.revs.limiter_look(),
+                "{name}: the limiter starts with the state"
+            );
+            // As `Driver::settle` holds a state.
+            for _ in 0..=30 {
+                host.feed(&to, DT);
+            }
+            let (paper, curve) = (&host.learned().gg, &host.learned().curve);
+            let points: Vec<_> = curve.points().collect();
+            assert!(points.windows(2).all(|p| curve.joined(p[0], p[1])), "{name}: a gap");
+            assert!(
+                points[0].rpm < 2700.0 && points[points.len() - 1].rpm > 8500.0,
+                "{name}"
+            );
+            let edges = paper.envelope.edges();
+            assert!(edges.iter().all(|r| (0.45..1.35).contains(r)), "{name}: {edges:?}");
+            assert_eq!(paper.trace.newest_first().count(), DOTS, "{name}: a lap of dots");
+            assert_eq!(host.session.landing(), None, "{name}");
+            // Only the drift finds more grip than the lap did.
+            let gain = host.session.recorder().push().tag();
+            assert_eq!(gain.is_some(), i == 3, "{name}: {gain:?}");
+        }
     }
 
     #[test]
@@ -456,7 +489,7 @@ mod tests {
         host.drive(SimCar::NA_SCREAMER, SimScript::Cruise, 0.1);
         assert!(!host.learned().curve.shown());
         assert_eq!(host.learned().curve.peak(), None);
-        assert_eq!(host.learned().maxima.of(Side::Power), 0.0);
+        assert_eq!(host.learned().gg.maxima.of(Side::Power), 0.0);
         // The same car with another engine in it is another car.
         host.drive(SimCar::NA_SCREAMER, SimScript::Pull, 12.0);
         assert!(host.learned().curve.shown());
@@ -481,7 +514,7 @@ mod tests {
         // The OSD closes and the race goes on with what the driver had.
         host.feed(&last, DT);
         assert_eq!(host.learned().curve, raced.curve);
-        assert_eq!(host.learned().maxima, raced.maxima);
+        assert_eq!(host.learned().gg.maxima, raced.gg.maxima);
     }
 
     #[test]
@@ -515,7 +548,7 @@ mod tests {
             assert!((a.watts - b.watts).abs() <= a.watts * 1.0e-3, "{a:?} {b:?}");
         }
         assert_eq!(slow.curve.points().count(), fast.curve.points().count());
-        let (a, b) = (slow.maxima.of(Side::Power), fast.maxima.of(Side::Power));
+        let (a, b) = (slow.gg.maxima.of(Side::Power), fast.gg.maxima.of(Side::Power));
         assert!((a - b).abs() < 0.02, "{a} g and {b} g");
     }
 

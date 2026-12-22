@@ -4,7 +4,7 @@
 //! The pit wall's two pen recorders, built as one machine on the steering column, and they write
 //! down what this car really does. The rev recorder learns the engine's power curve from full
 //! throttle, fills it up to the revs in the colours of the rev stages, and marks where the revs
-//! land after an upshift. The g-g recorder draws the last four seconds of the tyres' work, and an
+//! land after an upshift. The g-g recorder dots down the tyres' work in the last corners, and an
 //! edge moves out only when the car has held more than before. Between them stand the gear and the
 //! speed, and the channel report beside them reads each channel now and at its best.
 //!
@@ -24,6 +24,8 @@ mod report_view;
 mod rev_view;
 mod revs;
 mod session;
+#[cfg(test)]
+mod stint;
 
 use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;

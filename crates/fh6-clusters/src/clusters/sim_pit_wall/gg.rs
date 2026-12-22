@@ -1,27 +1,34 @@
 //! The g-g recorder: where the car's acceleration has been, and how far it has gone.
 //!
-//! - [`Trace`]: the pen's last four seconds in 1/64 s bins, each with its speed band. The newest
-//!   half second is the trail.
+//! - [`Trace`]: the dots that the pen has left behind, each with its speed band. The paper keeps
+//!   the last [`DOTS`] of them, which is about a lap's corners.
+//! - [`Trail`]: the pen's last half second.
 //! - [`Envelope`]: the furthest the car has held in each of 24 directions.
 //! - [`Maxima`]: the largest G held to the left, to the right, under braking and on power.
 //! - [`Push`]: which edges have just moved out, and by how much.
+//!
+//! The trace, the envelope and the maxima are one car's [`Paper`]. The rest is the machine's.
 //!
 //! All G is the car's own acceleration in g, seen from above: x to the right, y forwards. It is
 //! not the force the driver feels, which points the other way.
 //!
 //! What grows a held value: three samples in a row, on their own packets, that all reach it, and
 //! never further than the pen is drawn. A kerb strike or a crash holds growth off for half a
-//! second, because an edge never shrinks again until the car changes.
+//! second, because an edge never shrinks again until the car changes. The pen is up for as long,
+//! so a crash leaves no dots either.
 use fh6_kit::{vec2, SpeedUnit, Vec2};
 use std::f32::consts::TAU;
 
 /// Directions in the envelope, 15 degrees each, clockwise from straight ahead.
 pub(super) const SECTORS: usize = 24;
-/// One bin of the recording (s).
+/// The recorder looks at the pen once in this time (s).
 const BIN_S: f32 = 1.0 / 64.0;
-/// Dots in the recording: four seconds.
-pub(super) const TRACE: usize = 256;
-/// The newest dots that make the trail: half a second.
+/// Dots that the paper keeps.
+pub(super) const DOTS: usize = 256;
+/// A dot stands at least this far from the one before it (share of the full scale), so that rings
+/// stay rings where the G changes slowly: 4.6 px on the diagram, for rings 6.4 px wide.
+const DOT_APART: f32 = 0.0325;
+/// Points in the trail: half a second.
 pub(super) const TRAIL: usize = 32;
 /// Samples in a row that must reach a value before it counts as held.
 const HELD_SAMPLES: usize = 3;
@@ -98,7 +105,7 @@ impl BinClock {
     /// Advances by `dt`. Returns where in this frame each finished bin closed, from 0 (the last
     /// frame) to 1 (this one).
     fn advance(&mut self, dt: f32) -> impl Iterator<Item = f32> {
-        let dt = finite(dt).clamp(0.0, TRACE as f32 * BIN_S);
+        let dt = finite(dt).clamp(0.0, TRAIL as f32 * BIN_S);
         let open = self.open;
         let closed = if dt > 0.0 { ((open + dt) / BIN_S).floor() } else { 0.0 };
         self.open = (open + dt - closed * BIN_S).clamp(0.0, BIN_S);
@@ -106,57 +113,69 @@ impl BinClock {
     }
 }
 
+/// The newest `N` of what is pushed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Newest<T, const N: usize> {
+    items: [T; N],
+    next: usize,
+    len: usize,
+}
+
+impl<T: Copy + Default, const N: usize> Default for Newest<T, N> {
+    fn default() -> Self {
+        Self {
+            items: [T::default(); N],
+            next: 0,
+            len: 0,
+        }
+    }
+}
+
+impl<T: Copy, const N: usize> Newest<T, N> {
+    fn push(&mut self, item: T) {
+        self.items[self.next] = item;
+        self.next = (self.next + 1) % N;
+        self.len = (self.len + 1).min(N);
+    }
+
+    /// The items from the newest to the oldest.
+    pub fn newest_first(&self) -> impl Iterator<Item = &T> {
+        (1..=self.len).map(|back| &self.items[(self.next + N - back) % N])
+    }
+}
+
+/// The pen's places in the last half second, one for each bin.
+pub(super) type Trail = Newest<Vec2, TRAIL>;
+
 /// One dot of the trace.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Dot {
-    /// The pen's place.
+    /// Where the pen stood.
     pub g: Vec2,
     /// The speed band, 0 to 4.
     pub band: u8,
 }
 
-/// The pen's last four seconds, one dot per bin.
-#[derive(Debug, Clone, PartialEq)]
+/// The dots that the pen has left behind.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Trace {
-    dots: [Dot; TRACE],
-    next: usize,
-    len: usize,
-    last: Vec2,
-}
-
-impl Default for Trace {
-    fn default() -> Self {
-        Self {
-            dots: [Dot::default(); TRACE],
-            next: 0,
-            len: 0,
-            last: Vec2::ZERO,
-        }
-    }
+    dots: Newest<Dot, DOTS>,
 }
 
 impl Trace {
-    /// Dots recorded so far, at most [`TRACE`].
-    pub fn len(&self) -> usize {
-        self.len
-    }
-
-    /// The dots from the newest to the oldest.
+    /// The dots from the newest to the oldest, at most [`DOTS`].
     pub fn newest_first(&self) -> impl Iterator<Item = &Dot> {
-        (1..=self.len).map(|back| &self.dots[(self.next + TRACE - back) % TRACE])
+        self.dots.newest_first()
     }
 
-    fn push(&mut self, dot: Dot) {
-        self.dots[self.next] = dot;
-        self.next = (self.next + 1) % TRACE;
-        self.len = (self.len + 1).min(TRACE);
-    }
-
-    /// Empties the trace; the pen stands at `g`.
-    fn restart(&mut self, g: Vec2) {
-        self.next = 0;
-        self.len = 0;
-        self.last = g;
+    /// Leaves `dot` on a paper that ends at `full` g, when it is clear of the one before it.
+    fn mark(&mut self, dot: Dot, full: f32) {
+        let on_paper = dot.g.x.abs().max(dot.g.y.abs()) <= full;
+        let last = self.newest_first().next().map(|d| d.g);
+        let clear = last.is_none_or(|last| (dot.g - last).length() >= DOT_APART * full);
+        if on_paper && clear {
+            self.dots.push(dot);
+        }
     }
 }
 
@@ -219,6 +238,14 @@ impl Maxima {
     pub fn of(&self, side: Side) -> f32 {
         self.held[side as usize]
     }
+}
+
+/// What the recorder has written down about one car.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Paper {
+    pub trace: Trace,
+    pub envelope: Envelope,
+    pub maxima: Maxima,
 }
 
 /// Decides when a raw sample is grip that the car held.
@@ -339,21 +366,23 @@ pub(super) struct Sample {
     pub counts: bool,
 }
 
-/// The recorder: the trace and the growth of the held values.
+/// The recorder: it writes on the paper, and draws the pen's trail.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(super) struct Recorder {
     clock: BinClock,
-    trace: Trace,
+    /// Where the pen stood on the last frame.
+    last: Vec2,
+    trail: Trail,
     gate: Gate,
     push: Push,
-    /// Time since the pen last moved (s): the trace stands still once this passes its length.
+    /// Time since the pen last moved (s): the trail is gone once this passes its length.
     still: f32,
 }
 
 impl Recorder {
-    /// The trace.
-    pub fn trace(&self) -> &Trace {
-        &self.trace
+    /// The pen's last half second.
+    pub fn trail(&self) -> &Trail {
+        &self.trail
     }
 
     /// The edges that have moved out lately.
@@ -363,16 +392,19 @@ impl Recorder {
 
     /// Starts again with the pen at `g`: a new car, or the first frame after a gap.
     pub fn restart(&mut self, g: Vec2) {
-        *self = Self::default();
-        self.trace.restart(finite_g(g));
+        *self = Self {
+            last: finite_g(g),
+            ..Self::default()
+        };
     }
 
-    /// Records one frame, and grows `envelope` and `maxima` where the car held more than before.
-    /// Returns true when the frame counted as a new sample, which is at most 64 times a second.
-    pub fn update(&mut self, sample: Sample, envelope: &mut Envelope, maxima: &mut Maxima, dt: f32) -> bool {
+    /// Records one frame on `paper`: a dot where the pen has moved on, and more room where the
+    /// car held more than before. Returns true when the frame counted as a new sample, which is
+    /// at most 64 times a second.
+    pub fn update(&mut self, sample: Sample, paper: &mut Paper, dt: f32) -> bool {
         let dt = finite(dt).max(0.0);
         let (pen, raw) = (finite_g(sample.pen), finite_g(sample.raw));
-        let from = self.trace.last;
+        let from = self.last;
         self.still = if (pen - from).length() > 1e-3 {
             0.0
         } else {
@@ -381,42 +413,46 @@ impl Recorder {
         self.push.age(dt);
         self.gate.quiet = (self.gate.quiet - dt).max(0.0);
 
-        let mut closed = false;
-        for at in self.clock.advance(dt) {
-            closed = true;
-            self.trace.push(Dot {
-                g: from.lerp(pen, at),
-                band: sample.band,
-            });
-        }
-        self.trace.last = pen;
+        let mut bins = self.clock.advance(dt).peekable();
         // At most one raw sample a frame, and at most one a bin. A packet lasts about one bin,
         // so no single packet can fill the gate: not on a fast screen that draws it three
         // times, and not in a long frame that spans three bins.
-        if closed && self.gate.sample(raw) && sample.counts {
-            self.grow(pen, envelope, maxima);
+        let closed = bins.peek().is_some();
+        let held = closed && self.gate.sample(raw);
+        let full = paper.envelope.full_scale();
+        for at in bins {
+            let g = from.lerp(pen, at);
+            self.trail.push(g);
+            if self.gate.quiet <= 0.0 {
+                let band = sample.band;
+                paper.trace.mark(Dot { g, band }, full);
+            }
+        }
+        self.last = pen;
+        if held && sample.counts {
+            self.grow(pen, paper);
         }
         closed
     }
 
-    fn grow(&mut self, pen: Vec2, envelope: &mut Envelope, maxima: &mut Maxima) {
+    fn grow(&mut self, pen: Vec2, paper: &mut Paper) {
         let sector = sector(pen);
         let radius = self.gate.held(Vec2::length).min(pen.length());
-        let edge = &mut envelope.edge[sector];
+        let edge = &mut paper.envelope.edge[sector];
         if radius > *edge {
             self.push.moved(sector, *edge, radius);
             *edge = radius;
         }
         for side in Side::ALL {
             let held = self.gate.held(|g| side.part(g)).min(side.part(pen));
-            let max = &mut maxima.held[side as usize];
+            let max = &mut paper.maxima.held[side as usize];
             *max = max.max(held);
         }
     }
 
-    /// True while the trace, a lit edge or the tag still changes with no new G.
+    /// True while the trail, a lit edge or the tag still changes with no new G.
     pub fn animating(&self) -> bool {
-        let settled = self.still > (TRACE + 1) as f32 * BIN_S;
+        let settled = self.still > (TRAIL + 1) as f32 * BIN_S;
         !settled || self.push.tag().is_some()
     }
 }
@@ -427,12 +463,11 @@ mod tests {
 
     const DT: f32 = 1.0 / 60.0;
 
-    /// A recorder with everything it grows.
+    /// A recorder with its paper.
     #[derive(Default)]
     struct Rig {
         rec: Recorder,
-        env: Envelope,
-        max: Maxima,
+        paper: Paper,
     }
 
     impl Rig {
@@ -448,7 +483,27 @@ mod tests {
                 band: 2,
                 counts: true,
             };
-            self.rec.update(sample, &mut self.env, &mut self.max, dt);
+            self.rec.update(sample, &mut self.paper, dt);
+        }
+
+        fn edges(&self) -> &[f32; SECTORS] {
+            self.paper.envelope.edges()
+        }
+
+        fn max(&self, side: Side) -> f32 {
+            self.paper.maxima.of(side)
+        }
+
+        /// How brightly a sector's moved edge shows.
+        fn light(&self, sector: usize) -> f32 {
+            self.rec.push().light(sector, &self.paper.envelope)
+        }
+
+        /// The dots, from the oldest to the newest.
+        fn dots(&self) -> Vec<Dot> {
+            let mut dots: Vec<Dot> = self.paper.trace.newest_first().copied().collect();
+            dots.reverse();
+            dots
         }
 
         /// Eases out to `g` and back over a second, as a corner does.
@@ -495,17 +550,17 @@ mod tests {
         for _ in 0..30 {
             rig.feed(vec2(0.8, -0.8), DT);
         }
-        for (s, &edge) in rig.env.edges().iter().enumerate() {
+        for (s, &edge) in rig.edges().iter().enumerate() {
             if s == 9 {
                 assert!((edge - 1.131_371).abs() < 1e-5, "{edge}");
             } else {
                 assert_eq!(edge, 0.0, "sector {s}");
             }
         }
-        assert!((rig.max.of(Side::Right) - 0.8).abs() < 1e-6);
-        assert!((rig.max.of(Side::Braking) - 0.8).abs() < 1e-6);
-        assert_eq!(rig.max.of(Side::Left), 0.0);
-        assert_eq!(rig.max.of(Side::Power), 0.0);
+        assert!((rig.max(Side::Right) - 0.8).abs() < 1e-6);
+        assert!((rig.max(Side::Braking) - 0.8).abs() < 1e-6);
+        assert_eq!(rig.max(Side::Left), 0.0);
+        assert_eq!(rig.max(Side::Power), 0.0);
     }
 
     #[test]
@@ -518,7 +573,7 @@ mod tests {
                 for _ in 0..hz as usize {
                     rig.feed(vec2(0.5, 0.0), dt);
                 }
-                let (env, max) = (rig.env, rig.max);
+                let (env, max) = (rig.paper.envelope, rig.paper.maxima);
                 // The pen has followed the spike, the worst case: only the gate is left.
                 for _ in 0..shown {
                     rig.feed(spike, dt);
@@ -526,8 +581,8 @@ mod tests {
                 for _ in 0..hz as usize {
                     rig.feed(vec2(0.5, 0.0), dt);
                 }
-                assert_eq!(rig.env, env, "{hz} Hz, {spike:?}");
-                assert_eq!(rig.max, max, "{hz} Hz, {spike:?}");
+                assert_eq!(rig.paper.envelope, env, "{hz} Hz, {spike:?}");
+                assert_eq!(rig.paper.maxima, max, "{hz} Hz, {spike:?}");
             }
         }
     }
@@ -538,7 +593,7 @@ mod tests {
         rig.feed(vec2(0.4, 0.0), DT);
         // 80 ms is five bins, but it is still one packet.
         rig.feed(vec2(1.2, 0.0), 0.08);
-        assert_eq!(rig.env, Envelope::default());
+        assert_eq!(rig.paper.envelope, Envelope::default());
     }
 
     #[test]
@@ -547,20 +602,22 @@ mod tests {
         for _ in 0..10 {
             rig.feed(vec2(0.3, 0.0), DT);
         }
-        let before = rig.env;
-        // A wall: 2.6 g for five packets, under the plausible limit but no tyre steps like that.
+        let before = rig.paper;
+        // A wall: 1.9 g for five packets, still on the paper, but no tyre steps like that.
         for _ in 0..5 {
-            rig.feed(vec2(2.6, 0.0), DT);
+            rig.feed(vec2(1.9, 0.0), DT);
         }
-        assert_eq!(rig.env, before, "the impact counted as grip");
+        assert_eq!(rig.paper, before, "the impact counted as grip");
         for i in 0..24 {
             rig.feed(vec2(1.2, 0.0), DT);
-            assert_eq!(rig.env, before, "grew {i} frames after the impact");
+            assert_eq!(rig.paper, before, "grew {i} frames after the impact");
         }
         for _ in 0..20 {
             rig.feed(vec2(1.2, 0.0), DT);
         }
-        assert!((rig.env.edges()[6] - 1.2).abs() < 1e-6, "real grip counts again");
+        assert!((rig.edges()[6] - 1.2).abs() < 1e-6, "real grip counts again");
+        assert!(rig.dots().iter().all(|d| d.g.x < 1.5), "the crash left a dot");
+        assert!(rig.dots().iter().any(|d| d.g.x > 1.0), "the pen writes again");
     }
 
     #[test]
@@ -574,69 +631,107 @@ mod tests {
             pen += (raw - pen) * 0.24;
             furthest = furthest.max(pen.length());
             rig.feed_split(pen, raw, DT);
-            assert!(rig.env.edges()[6] <= furthest + 1e-6, "frame {i}");
-            assert!(rig.max.of(Side::Right) <= furthest + 1e-6, "frame {i}");
+            assert!(rig.edges()[6] <= furthest + 1e-6, "frame {i}");
+            assert!(rig.max(Side::Right) <= furthest + 1e-6, "frame {i}");
         }
-        assert!(rig.env.edges()[6] > 1.25, "{}", rig.env.edges()[6]);
+        assert!(rig.edges()[6] > 1.25, "{}", rig.edges()[6]);
     }
 
     #[test]
     fn nothing_grows_where_g_says_nothing_about_grip() {
         let mut rig = Rig::default();
-        for _ in 0..60 {
+        for i in 0..60 {
+            let g = vec2(0.0, i as f32 * 0.01);
             let sample = Sample {
-                pen: vec2(0.0, 0.6),
-                raw: vec2(0.0, 0.6),
+                pen: g,
+                raw: g,
                 band: 0,
                 counts: false,
             };
-            rig.rec.update(sample, &mut rig.env, &mut rig.max, DT);
+            rig.rec.update(sample, &mut rig.paper, DT);
         }
-        assert_eq!(rig.env, Envelope::default());
-        assert_eq!(rig.max, Maxima::default());
-        assert_eq!(rig.rec.trace().len(), 64, "the trace still records");
+        assert_eq!(rig.paper.envelope, Envelope::default());
+        assert_eq!(rig.paper.maxima, Maxima::default());
+        assert!(rig.dots().len() > 7, "the pen still writes");
     }
 
     #[test]
-    fn the_trace_is_the_same_at_every_frame_rate() {
+    fn the_recording_is_the_same_at_every_frame_rate() {
         let record = |hz: f32| {
             let mut rig = Rig::default();
-            let frames = (3.0 * hz) as u32;
-            for i in 1..=frames {
+            for i in 1..=(3.0 * hz) as u32 {
                 let t = i as f32 / hz;
                 rig.feed(vec2((t * TAU).sin(), (t * TAU * 0.5).sin() * 0.6), 1.0 / hz);
             }
-            rig.rec.trace().clone()
+            rig
         };
-        let (slow, mid, fast) = (record(60.0), record(120.0), record(144.0));
-        assert_eq!(slow.len(), 192, "three seconds of 64 Hz bins");
-        for other in [&mid, &fast] {
-            // The last bin can fall on either side of the last frame.
-            assert!(other.len().abs_diff(slow.len()) <= 1);
-            let oldest = |t: &Trace| t.newest_first().map(|d| d.g).collect::<Vec<_>>();
-            let (a, b) = (oldest(&slow), oldest(other));
-            for (i, (p, q)) in a.iter().rev().zip(b.iter().rev()).enumerate() {
-                assert!((*p - *q).length() < 0.012, "bin {i}: {p:?} against {q:?}");
+        let slow = record(60.0);
+        let (dots, trail) = (slow.dots(), slow.rec.trail());
+        assert_eq!(trail.newest_first().count(), TRAIL);
+        for hz in [120.0, 144.0] {
+            let other = record(hz);
+            // Bin for bin. The last one can close on either side of the last frame.
+            let off = |by: usize| {
+                let pairs = trail.newest_first().skip(by).zip(other.rec.trail().newest_first());
+                pairs.map(|(p, q)| (*p - *q).length()).fold(0.0, f32::max)
+            };
+            assert!(off(0).min(off(1)) < 0.012, "{hz} Hz: the trail is {} g off", off(0));
+            // The dots stand on the same line, about as many of them.
+            let others = other.dots();
+            assert!(dots.len().abs_diff(others.len()) <= 3, "{hz} Hz");
+            for dot in &others {
+                let near = dots.iter().map(|d| (d.g - dot.g).length()).fold(f32::MAX, f32::min);
+                assert!(near < 0.09, "{hz} Hz: a dot {near} g from all others");
             }
         }
     }
 
     #[test]
-    fn the_trace_keeps_four_seconds_newest_first() {
+    fn dots_stand_clear_of_each_other_and_a_steady_car_leaves_none() {
         let mut rig = Rig::default();
+        // A slow corner: at 64 bins a second its dots would run into one thick line.
         for i in 0..600 {
-            rig.feed(vec2(i as f32 * 1e-3, 0.0), DT);
+            rig.feed(vec2(i as f32 * 1.5e-3, 0.0), DT);
         }
-        let trace = rig.rec.trace();
-        assert_eq!(trace.len(), TRACE);
-        let xs: Vec<f32> = trace.newest_first().map(|d| d.g.x).collect();
-        assert!(xs.windows(2).all(|w| w[0] >= w[1]), "not newest first");
-        assert!((xs[0] - 0.599).abs() < 0.002, "{}", xs[0]);
-        assert!(
-            (xs[0] - xs[TRACE - 1] - 0.239).abs() < 0.003,
-            "four seconds: {}",
-            xs[TRACE - 1]
-        );
+        let dots = rig.dots();
+        assert!(dots.windows(2).all(|w| w[1].g.x - w[0].g.x >= DOT_APART * SCALE_G));
+        assert!((12..=14).contains(&dots.len()), "{} dots over 0.9 g", dots.len());
+        let before = rig.paper.trace;
+        for i in 0..3600 {
+            rig.feed(vec2(0.9 + 0.01 * (i as f32 * 0.7).sin(), 0.0), DT);
+        }
+        assert_eq!(rig.paper.trace, before, "a minute of steady cornering");
+    }
+
+    #[test]
+    fn the_paper_keeps_the_last_dots_newest_first() {
+        let mut rig = Rig::default();
+        let at = |i: usize| vec2(0.8 * (i as f32 * 0.09).sin(), 0.8 * (i as f32 * 0.09).cos());
+        for i in 0..2 * DOTS {
+            rig.feed(at(i), DT);
+        }
+        let dots: Vec<Vec2> = rig.paper.trace.newest_first().map(|d| d.g).collect();
+        assert_eq!(dots.len(), DOTS);
+        assert!((dots[0] - at(2 * DOTS - 1)).length() < 0.05, "the newest comes first");
+        assert!(dots.windows(2).all(|w| (w[0] - w[1]).length() < 0.2), "in order");
+    }
+
+    #[test]
+    fn a_pen_off_the_paper_leaves_no_dot() {
+        let mut rig = Rig::default();
+        for i in 0..240 {
+            // Out to 2.4 g and back, where no edge grows because nothing counts.
+            let g = vec2(2.4 * (i as f32 / 240.0 * std::f32::consts::PI).sin(), 0.0);
+            let sample = Sample {
+                pen: g,
+                raw: g,
+                band: 0,
+                counts: false,
+            };
+            rig.rec.update(sample, &mut rig.paper, DT);
+        }
+        let furthest = rig.dots().iter().map(|d| d.g.x).fold(0.0, f32::max);
+        assert!((1.9..=SCALE_G).contains(&furthest), "{furthest}");
     }
 
     #[test]
@@ -649,8 +744,8 @@ mod tests {
         let (gain, light) = rig.rec.push().tag().expect("the edge moved out");
         assert!((gain - 0.10).abs() < 0.01, "+{gain}");
         assert_eq!(light, 1.0);
-        assert_eq!(rig.rec.push().light(6, &rig.env), 1.0, "its edge is lit");
-        assert_eq!(rig.rec.push().light(18, &rig.env), 0.0, "the other side is not");
+        assert_eq!(rig.light(6), 1.0, "its edge is lit");
+        assert_eq!(rig.light(18), 0.0, "the other side is not");
     }
 
     #[test]
@@ -663,7 +758,7 @@ mod tests {
         let mut lights = Vec::new();
         for _ in 0..90 {
             rig.feed(Vec2::ZERO, DT);
-            lights.push(rig.rec.push().light(18, &rig.env));
+            lights.push(rig.light(18));
         }
         assert!(lights.windows(2).all(|w| w[1] <= w[0]), "the light only goes out");
         let between = lights.iter().filter(|&&l| l > 0.0 && l < 1.0).count();
@@ -679,18 +774,18 @@ mod tests {
         rig.rest(1.5);
         rig.corner(vec2(1.012, 0.0), DT);
         assert_eq!(rig.rec.push().tag(), None);
-        assert_eq!(rig.rec.push().light(6, &rig.env), 0.0);
+        assert_eq!(rig.light(6), 0.0);
     }
 
     #[test]
     fn the_scale_steps_once_for_a_car_with_downforce() {
         let mut rig = Rig::default();
         rig.corner(vec2(1.85, 0.0), DT);
-        assert_eq!(rig.env.full_scale(), 2.0);
+        assert_eq!(rig.paper.envelope.full_scale(), 2.0);
         rig.corner(vec2(2.4, 0.0), DT);
-        assert_eq!(rig.env.full_scale(), 3.0);
+        assert_eq!(rig.paper.envelope.full_scale(), 3.0);
         rig.rest(5.0);
-        assert_eq!(rig.env.full_scale(), 3.0, "it does not step back");
+        assert_eq!(rig.paper.envelope.full_scale(), 3.0, "it does not step back");
     }
 
     #[test]
@@ -706,9 +801,9 @@ mod tests {
     fn a_parked_car_stops_asking_for_frames() {
         let mut rig = Rig::default();
         rig.corner(vec2(0.7, 0.0), DT);
-        rig.rest(2.0);
-        assert!(rig.rec.animating(), "the last corner is still in the trace");
-        rig.rest(3.0);
+        rig.rest(0.25);
+        assert!(rig.rec.animating(), "the last corner is still in the trail");
+        rig.rest(0.5);
         assert!(!rig.rec.animating());
     }
 
@@ -721,7 +816,8 @@ mod tests {
                 rig.feed(vec2(0.2, 0.1), bad);
             }
         }
-        assert!(rig.rec.trace().newest_first().all(|d| d.g.length().is_finite()));
-        assert!(rig.env.edges().iter().all(|r| r.is_finite()));
+        assert!(rig.dots().iter().all(|d| d.g.length().is_finite()));
+        assert!(rig.rec.trail().newest_first().all(|g| g.length().is_finite()));
+        assert!(rig.edges().iter().all(|r| r.is_finite()));
     }
 }

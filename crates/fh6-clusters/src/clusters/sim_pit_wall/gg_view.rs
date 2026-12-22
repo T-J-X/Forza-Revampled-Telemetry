@@ -1,9 +1,9 @@
-//! The g-g recorder as it is drawn: what the tyres have held in each direction, the last four
-//! seconds as dots coloured by speed, and the pen on its slide between two rulers.
+//! The g-g recorder as it is drawn: what the tyres have held in each direction, the last corners as
+//! dots coloured by speed, and the pen on its slide between two rulers.
 use super::channels::Figure;
 use super::geom::gg::{self, place};
 use super::geom::{index, rect};
-use super::gg::{sector_direction, speed_bands, Dot, Envelope, Push, Trace, SECTORS, TRAIL};
+use super::gg::{sector_direction, speed_bands, Envelope, Paper, Push, Trace, Trail, DOTS, SECTORS, TRAIL};
 use super::ink::{digits, faint, shade, veil};
 use super::session::Session;
 use super::{dashes, flag, Frame};
@@ -14,8 +14,8 @@ use std::fmt::Write as _;
 /// out before they go.
 const DOT: f32 = 0.62;
 const FADING: usize = 16;
-/// Dots closer than this to the last one drawn add nothing (px).
-const DOT_GAP: f32 = 0.5;
+/// A piece of the trail shorter than this adds nothing (px).
+const TRAIL_STEP: f32 = 0.5;
 /// The trail's opacity from its old end to the pen (board opacities).
 const TRAIL_ENDS: [f32; 2] = [0.15, 0.75];
 /// The dark that the slide's rod throws on the plot, and its width.
@@ -78,17 +78,18 @@ impl Total {
 pub(super) fn draw(p: &mut Painter<'_>, f: &Frame<'_>, total: &Total) {
     let (session, inks) = (f.session, f.inks);
     let full = session.g_scale();
-    let blank = Envelope::default();
-    let envelope = session.learned().map_or(&blank, |l| &l.envelope);
+    let blank = Paper::default();
+    let paper = session.learned().map_or(&blank, |l| &l.gg);
+    let envelope = &paper.envelope;
     let marks = Marks::of(envelope);
     let pen = place(session.pen.at(), full);
 
     grid(p, f, marks, full);
     words(p, f);
     let recorder = session.recorder();
-    trace(p, f, recorder.trace(), full);
+    trace(p, f, &paper.trace, full);
     held(p, f, envelope, recorder.push(), full);
-    trail(p, f, recorder.trace(), pen, full);
+    trail(p, f, recorder.trail(), pen, full);
 
     let [x, y] = gg::TOTAL_WORD;
     let word = &f.faces.print;
@@ -137,33 +138,19 @@ fn words(p: &mut Painter<'_>, f: &Frame<'_>) {
     }
 }
 
-/// The dots worth drawing: newest first, without those that lie on the last one, each with its
-/// place among all.
-fn apart(trace: &Trace, full: f32) -> impl Iterator<Item = (usize, Vec2, &Dot)> {
-    let mut last: Option<Vec2> = None;
-    trace.newest_first().enumerate().filter_map(move |(age, dot)| {
-        let at = place(dot.g, full);
-        if last.is_some_and(|l| (at - l).length() < DOT_GAP) {
-            return None;
-        }
-        last = Some(at);
-        Some((age, at, dot))
-    })
+/// How strongly a dot shows that `age` newer ones have followed: the oldest fade before they are
+/// dropped.
+fn dot_light(age: usize) -> f32 {
+    (DOTS.saturating_sub(age) as f32 / FADING as f32).min(1.0)
 }
 
-/// How strongly the dot at place `age` of `len` shows: the oldest fade before they are dropped.
-fn dot_light(age: usize, len: usize) -> f32 {
-    ((len - age.min(len)) as f32 / FADING as f32).min(1.0)
-}
-
-/// The last four seconds, each dot in the colour of the car's speed there.
+/// The dots the pen has left, each in the colour of the car's speed there.
 fn trace(p: &mut Painter<'_>, f: &Frame<'_>, trace: &Trace, full: f32) {
     let [radius, width] = gg::DOT;
-    let full_trace = trace.len() == super::gg::TRACE;
-    for (age, at, dot) in apart(trace, full) {
-        let light = if full_trace { dot_light(age, trace.len()) } else { 1.0 };
+    for (age, dot) in trace.newest_first().enumerate() {
         let color = f.inks.bands[usize::from(dot.band).min(f.inks.bands.len() - 1)];
-        p.stroke(&Shape::circle(at, radius), veil(color, DOT * light), Stroke::new(width));
+        let ring = Shape::circle(place(dot.g, full), radius);
+        p.stroke(&ring, veil(color, DOT * dot_light(age)), Stroke::new(width));
     }
 }
 
@@ -198,11 +185,11 @@ fn held(p: &mut Painter<'_>, f: &Frame<'_>, envelope: &Envelope, push: &Push, fu
 }
 
 /// The pen's last half second, up to where it stands.
-fn trail(p: &mut Painter<'_>, f: &Frame<'_>, trace: &Trace, pen: Vec2, full: f32) {
+fn trail(p: &mut Painter<'_>, f: &Frame<'_>, trail: &Trail, pen: Vec2, full: f32) {
     let mut to = pen;
-    for (age, dot) in trace.newest_first().take(TRAIL).enumerate() {
-        let from = place(dot.g, full);
-        if (to - from).length() < DOT_GAP {
+    for (age, &g) in trail.newest_first().enumerate() {
+        let from = place(g, full);
+        if (to - from).length() < TRAIL_STEP {
             continue;
         }
         let young = 1.0 - age as f32 / TRAIL as f32;
@@ -378,10 +365,10 @@ mod tests {
 
     #[test]
     fn the_oldest_dots_fade_before_they_are_dropped() {
-        assert_eq!(dot_light(0, 256), 1.0);
-        assert_eq!(dot_light(240, 256), 1.0);
-        assert!(dot_light(250, 256) < 0.4);
-        assert!(dot_light(255, 256) > 0.0 && dot_light(255, 256) < 0.1);
-        assert_eq!(dot_light(300, 256), 0.0);
+        assert_eq!(dot_light(0), 1.0);
+        assert_eq!(dot_light(DOTS - FADING), 1.0);
+        assert!(dot_light(DOTS - 6) < 0.4);
+        assert!(dot_light(DOTS - 1) > 0.0 && dot_light(DOTS - 1) < 0.1);
+        assert_eq!(dot_light(DOTS + 44), 0.0);
     }
 }

@@ -3,7 +3,7 @@
 //! Each one follows the data as a recorder's gantry would: quickly, never past the data, and
 //! still while the engine bounces off its limiter, because a bright part that shakes is a flash.
 //! The lit rev strip has no inertia and takes the raw rpm (`revs`).
-use fh6_kit::{vec2, Smoothed, Spring, SpringSpec, Vec2};
+use fh6_kit::{vec2, Spring, SpringSpec, Vec2};
 
 /// At the top of the revs, a drop smaller than this is the engine's bounce (rpm).
 const BOUNCE_RPM: f32 = 200.0;
@@ -12,8 +12,10 @@ const BOUNCE_S: f32 = 0.1;
 const SINK_RPM_S: f32 = 400.0;
 /// After a gear change the smoothed rpm rate still belongs to the old gear for this long (s).
 const NO_LEAD_S: f32 = 0.15;
-/// How quickly the pen follows the power (s).
+/// How quickly the pen follows the power (s), and the least time its servo takes over the whole
+/// power axis: a recorder's pen has a top speed, so a lift draws a line and is no jump.
 const POWER_TAU: f32 = 0.06;
+const POWER_TRAVEL_S: f32 = 0.2;
 /// On the limiter the pen stands at the pull's power for this long after the last full reading
 /// (s), then sinks by this share of it each second.
 const POWER_HOLD_S: f32 = 0.6;
@@ -140,29 +142,19 @@ impl RevArm {
 }
 
 /// The power that the pen on the rev arm marks (W).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct PowerPen {
-    pen: Smoothed<f32>,
+    at: f32,
     /// What the readout and the pen are fed: the engine's power, or on the limiter the power of
     /// the pull that reached it.
     fed: f32,
     since_full: f32,
 }
 
-impl Default for PowerPen {
-    fn default() -> Self {
-        Self {
-            pen: Smoothed::new(0.0, POWER_TAU),
-            fed: 0.0,
-            since_full: 0.0,
-        }
-    }
-}
-
 impl PowerPen {
     /// Where the pen stands (W).
     pub fn watts(&self) -> f32 {
-        self.pen.value()
+        self.at
     }
 
     /// The power for the readout (W): the engine's own, held through the limiter's bounce.
@@ -174,14 +166,14 @@ impl PowerPen {
     pub fn snap(&mut self, watts: f32) {
         let watts = finite(watts).max(0.0);
         *self = Self {
+            at: watts,
             fed: watts,
-            ..Self::default()
+            since_full: 0.0,
         };
-        self.pen.reset(watts);
     }
 
-    /// Advances one frame.
-    pub fn update(&mut self, watts: f32, throttle: f32, on_limiter: bool, dt: f32) {
+    /// Advances one frame, on a power axis that ends at `full_w`.
+    pub fn update(&mut self, watts: f32, throttle: f32, on_limiter: bool, full_w: f32, dt: f32) {
         let dt = finite(dt).max(0.0);
         let watts = finite(watts).max(0.0);
         if on_limiter && throttle >= LIFTED && watts < self.fed {
@@ -193,12 +185,14 @@ impl PowerPen {
             self.fed = watts;
             self.since_full = 0.0;
         }
-        self.pen.update(self.fed, dt);
+        let reach = finite(full_w).max(0.0) * dt / POWER_TRAVEL_S;
+        let way = (self.fed - self.at) * (1.0 - (-dt / POWER_TAU).exp());
+        self.at += way.clamp(-reach, reach);
     }
 
     /// True while the pen is still on its way.
     pub fn animating(&self) -> bool {
-        (self.pen.value() - self.fed).abs() > 200.0
+        (self.at - self.fed).abs() > 200.0
     }
 }
 
@@ -249,6 +243,8 @@ mod tests {
     use fh6_kit::{Gear, SignalSmoother, Signals, Tokens};
 
     const DT: f32 = 1.0 / 60.0;
+    /// The power axis of a 300 kW car (W).
+    const FULL_W: f32 = 344_000.0;
 
     /// Runs one of the review sequences through the shared signals.
     fn sequence(
@@ -402,7 +398,7 @@ mod tests {
             pen.snap(300_000.0);
             for i in 0..(2.0 * hz) as u32 {
                 let cut = (i / half_period) % 2 == 1;
-                pen.update(if cut { 0.0 } else { 300_000.0 }, 1.0, true, dt);
+                pen.update(if cut { 0.0 } else { 300_000.0 }, 1.0, true, FULL_W, dt);
                 assert_eq!(pen.reading(), 300_000.0, "{hz} Hz, frame {i}");
                 assert!((pen.watts() - 300_000.0).abs() < 1.0, "{hz} Hz, frame {i}");
             }
@@ -414,23 +410,44 @@ mod tests {
         let mut pen = PowerPen::default();
         pen.snap(300_000.0);
         // Off the throttle on the limiter: no bounce, no hold.
-        pen.update(0.0, 0.0, true, DT);
+        pen.update(0.0, 0.0, true, FULL_W, DT);
         assert_eq!(pen.reading(), 0.0);
         // A cut that goes on is not held for ever.
         pen.snap(300_000.0);
         for _ in 0..60 {
-            pen.update(20_000.0, 1.0, true, DT);
+            pen.update(20_000.0, 1.0, true, FULL_W, DT);
         }
         assert!(pen.reading() < 260_000.0, "{}", pen.reading());
         // Off the limiter the pen is there within a quarter of a second.
         for _ in 0..15 {
-            pen.update(120_000.0, 1.0, false, DT);
+            pen.update(120_000.0, 1.0, false, FULL_W, DT);
         }
         assert!((pen.watts() - 120_000.0).abs() < 2500.0, "{}", pen.watts());
         for _ in 0..30 {
-            pen.update(120_000.0, 1.0, false, DT);
+            pen.update(120_000.0, 1.0, false, FULL_W, DT);
         }
         assert!(!pen.animating());
+    }
+
+    #[test]
+    fn the_power_pen_has_a_top_speed() {
+        for hz in [60.0_f32, 120.0, 144.0] {
+            let dt = 1.0 / hz;
+            let mut pen = PowerPen::default();
+            pen.snap(300_000.0);
+            let mut last = pen.watts();
+            for i in 0..(0.35 * hz) as u32 {
+                pen.update(0.0, 0.0, false, FULL_W, dt);
+                assert_eq!(pen.reading(), 0.0, "the figure waits for nothing");
+                let step = last - pen.watts();
+                assert!(
+                    step >= 0.0 && step <= FULL_W * dt / POWER_TRAVEL_S + 1.0,
+                    "{hz} Hz, frame {i}"
+                );
+                last = pen.watts();
+            }
+            assert!(last < 6000.0, "{hz} Hz: still at {last} W");
+        }
     }
 
     #[test]
@@ -483,7 +500,7 @@ mod tests {
                     gear_changed: false,
                 };
                 assert!(arm.update(frame, dt).is_finite());
-                power.update(bad, bad, true, dt);
+                power.update(bad, bad, true, bad, dt);
                 assert!(power.watts().is_finite() && power.reading().is_finite());
                 assert!(pen.update(vec2(bad, bad), true, dt).length().is_finite());
             }
