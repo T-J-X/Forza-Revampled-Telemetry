@@ -356,15 +356,20 @@ impl Cell {
         fade: 1.0,
     };
 
-    /// Feeds a temperature (°C, or `None` when the game sends none).
-    fn update(&mut self, celsius: Option<f32>, crossfade: f32, dt: f32) {
+    /// Feeds a temperature (°C, or `None` when the game sends none). On a snap (a fresh dash,
+    /// the race flag changing or a resume) the cell shows its step at once, with no crossfade.
+    fn update(&mut self, celsius: Option<f32>, crossfade: f32, dt: f32, snap: bool) {
         let next = celsius.map(|c| latched(self.step, c));
         if next != self.step {
             self.from = self.step;
             self.step = next;
             self.fade = 0.0;
         }
-        self.fade = (self.fade + dt.max(0.0) / crossfade.max(1e-3)).min(1.0);
+        self.fade = if snap {
+            1.0
+        } else {
+            (self.fade + dt.max(0.0) / crossfade.max(1e-3)).min(1.0)
+        };
     }
 
     fn animating(&self) -> bool {
@@ -784,7 +789,7 @@ impl Cluster for SolarisWarpCore {
         // The thermal cells: FL, FR, RL, RR.
         let temps = [tm.tire_temp_fl, tm.tire_temp_fr, tm.tire_temp_rl, tm.tire_temp_rr];
         for (cell, raw) in self.cells.iter_mut().zip(temps) {
-            cell.update(tyre_celsius(raw), self.crossfade, dt);
+            cell.update(tyre_celsius(raw), self.crossfade, dt, snap);
         }
 
         // Power, torque and the MODEL readout.
@@ -1396,6 +1401,16 @@ mod tests {
         assert_eq!(rank(latched(Some(warm), edge + 0.5)), rank(warm));
         assert!(rank(latched(Some(warm), edge + THERMAL_HYST_C + 0.5)) > rank(warm));
         assert_eq!(latched(None, edge + 0.5), TyreStep::from_celsius(edge + 0.5));
+    }
+
+    #[test]
+    fn a_snap_shows_the_thermal_step_at_once_and_a_live_change_crossfades() {
+        let mut cell = Cell::OFF;
+        cell.update(Some(85.0), 0.25, 0.0, true);
+        assert_eq!(cell.step, Some(TyreStep::from_celsius(85.0)));
+        assert!(!cell.animating(), "a snapped cell must not start mid-crossfade");
+        cell.update(Some(140.0), 0.25, 1.0 / 60.0, false);
+        assert!(cell.animating(), "a live step change crossfades");
     }
 
     #[test]
