@@ -91,12 +91,13 @@ jobs:
           find crates -name '*.rs' -exec touch {} +
           END
 
-          # draw FOLDER: every golden, as the code that is checked out draws it
+          # draw FOLDER: every golden, as the code that is checked out draws it. One test at a time: all
+          # dashes share one sheet of letters, and the bytes depend on the order in which it fills
           cat > /usr/local/bin/draw <<'END'
           #!/bin/bash
           set -euo pipefail
           rm -f tests/golden/images/*.png
-          FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --nocapture > /tmp/draw.txt 2>&1 || { tail -60 /tmp/draw.txt; exit 1; }
+          FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --test-threads=1 --nocapture > /tmp/draw.txt 2>&1 || { tail -60 /tmp/draw.txt; exit 1; }
           grep -E '^ *Compiling fh6-' /tmp/draw.txt | sed 's/ (.*//' || true
           grep -m1 -o 'image goldens: Write on llvmpipe.*' /tmp/draw.txt
           mkdir -p "$1"
@@ -121,7 +122,7 @@ jobs:
           for p in /tmp/first/*.png; do if cmp -s "$p" "tests/golden/images/${p##*/}"; then same=$((same+1)); else other=$((other+1)); fi; done
           echo "$same pictures are in git byte for byte, $other are not"
           if [ "$other" = 0 ]; then exit 0; fi
-          cargo test -p fh6-clusters --test golden_images --no-fail-fast -- --nocapture > /tmp/check.txt 2>&1 && ok=0 || ok=1
+          cargo test -p fh6-clusters --test golden_images --no-fail-fast -- --test-threads=1 --nocapture > /tmp/check.txt 2>&1 && ok=0 || ok=1
           grep -E 'image goldens: |of pixels differ|golden missing|golden failed|^test result' /tmp/check.txt || tail -60 /tmp/check.txt
           grep -q 'image goldens: Check on llvmpipe' /tmp/check.txt
           exit $ok

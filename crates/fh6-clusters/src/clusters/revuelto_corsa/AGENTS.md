@@ -28,8 +28,8 @@ What those years tell you here:
 - **The window is not a box.** The side bars lean 8 degrees, wider at the foot; the floor ends about 55 px higher at the sides than in the middle; faint tiles still lie about 50 px outside the light line (display 430 px high). The board has upright sides and a floor that stops at the line, so its tyre bars hang on nothing. Draw the real outline in v3.3 and cut the plate to it. [measured on `ref_01`]
 - **The light line is white inside.** Its core is almost white in both looks (255, 247, 246 in Corsa; 244, 255, 255 in Strada) and 2 to 3 px wide. The colour is only in a halo of about 8 px a side, and each end fades out over its last 20 px. In the code draw halo, body and core as three strokes with tapered ends, never one red stripe. [measured on `ref_01` and `ref_02`]
 - **The mode in force stands at the top.** In all three photos the active name is at 12 o'clock and the right rotor is white; on `ref_05` the neighbours stand 58 degrees to each side, curved with the ring. On our Corsa board the pointer stands at SPORT while CORSA is lit at the side, and HYBRID is red. Put both right in v3.3. [`ref_01`, `ref_02`, `ref_05`; `gen_v3.mjs` lines 190 and 245]
-- **Lugs, not a knurl.** The real selector is a ring with six raised lugs and one tall grip tab round a hexagonal cap. Its picture on the screen has the same outline: a tab at the top, a shoulder on each side. The recipe turns a reeded ring. Ask for the lugs with v3.3, before the plate is rendered (TASK.md, open questions). [`ref_05` at 4x and 6x]
-- **Only the gear leans.** It slants 19 degrees, while the scale and speed figures stand upright. On the board the gear slants 12 and the scale figures are italic too, so the gear loses its own mark. Set the gear to 19 and ask for upright scale figures (TASK.md, open questions). [18.7 on `ref_01`, 18.5 on `ref_02`; `skewX(-12)` in `gen_v3.mjs`]
+- **Lugs, not a knurl.** The real selector is a ring with six raised lugs and one tall grip tab round a hexagonal cap. Its picture on the screen has the same outline: a tab at the top, a shoulder on each side. The recipe still turns a reeded ring, and board v3.2 draws one: ours gets lugs, tab and cap (TASK.md, item 1). [`ref_05` at 4x and 6x]
+- **Only the gear and its neighbours lean.** The gear slants 19 degrees, while the scale and speed figures stand upright. On board v3.2 the gear slants 12 and the scale figures are italic too, so the gear loses its own mark. Set the gear to 19 and the scale figures upright (TASK.md, item 2). [18.7 on `ref_01`, 18.5 on `ref_02`; `skewX(-12)` in `gen_v3.mjs`]
 
 You send it back when:
 - a rotor's pointer or its lit name is anywhere but at 12 o'clock;
@@ -45,11 +45,11 @@ You send it back when:
 - **The tiles are forged carbon** under a clear coat, from the shared tile v3b. At 1:1 they must read as a forged hex weave, not as print (Lead · Design, 2026-12-16).
 - **The gear is an outlined, slanted numeral** on a dark core. In Corsa its keyline is red in every gear before the shift (Lead · Design, 2026-12-16). The board draws neutral, and all of Strada, with a pale one. It does not change before the shift.
 - **Data:** G on the left, power on the right. Throttle and brake stand where the real car has battery and fuel. Tyre temperatures stand where it has coolant and oil, 44 px outside the chamfer, amber when hot and never red.
-- **Type:** gear in Saira Semi Condensed ExtraBold, figures in Saira wide italic, labels in Titillium Web Black.
+- **Type:** gear in Saira Semi Condensed ExtraBold, figures in Saira wide, labels in Titillium Web Black. The gear and its two neighbours lean, scale and speed figures stand upright ([TASK.md](TASK.md), item 2).
 - **The crown** (the light over the gear) sits 28 px outside the arc, not the 40 px of the first drawing (Lead · Design, 2026-12-16).
 - **The scale** ends at the limiter rounded up to the next 1,000 rpm. The board's car is cut at 9,500 and shifts at 9,215, so its scale ends at 10.
 - **Strada has no neighbouring gears.** Corsa keeps them.
-- **The rotors:** the left one names the look the driver chose, the right one shows the live axle split (Lead · Design, 2026-12-22). Board v3.2 still has the car's own mode names.
+- **The rotors** have the car's lugs, grip tab and hexagonal cap ([TASK.md](TASK.md), item 1). The left one names the look the driver chose, the right one shows the live axle split (Lead · Design, 2026-12-22). Board v3.2 still has a knurl and the car's own mode names.
 - **The ComfyUI asset** is the panorama that the slots' glass and the metal mirror (Lead · Design, 2026-12-22).
 
 ## TJX's words on this dash

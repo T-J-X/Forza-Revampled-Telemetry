@@ -45,7 +45,7 @@ You send it back when:
 - **A number is chosen by light, not drawn.** Each glyph is engraved on its own sheet: 12 sheets for the gear (R, N, 1 to 10), 10 for each speed digit. The fed sheet glows. The others show as faint engravings, at most 2.5% of the lit digit.
 - **Material: cast acrylic (PMMA)**, n 1.4905, critical angle 42.14 degrees, with an air gap between sheets. The kit has it: `Dispersion::PMMA`.
 - **The engraving glows evenly** by the capped graded law (cap 5% of the glyph's height), not by the brief's falloff with a 70% floor. The sill's lines do fade upward.
-- **The slab must be seen** (design review, 2026-12-09): polished edges with a real thickness, a lit slot with hot spots, a frosted etch with a 1 px cut line.
+- **The slab must be seen** (design review, 2026-12-09): polished edges with a real thickness, a lit slot with hot spots, a frosted etch with a cut line. The cut line is 3 px (Lead · Design, 2026-12-22; the review had asked for 1 px).
 - **The fed sheet's side edges catch light,** as on reference 17: thin, at most 0.35 (Lead · Design, 2026-12-22).
 - **Frost lies inside the cut only,** as the light source, never on a face (Lead · Design, 2026-12-22).
 - **A vector board cannot prove glass.** The proof is an `fh6_kit::OpticalGlass` render beside the board at R0 (orch-liquid-glass, 2026-12-09).
