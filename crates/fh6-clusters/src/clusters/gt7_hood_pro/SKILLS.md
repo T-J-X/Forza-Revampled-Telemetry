@@ -44,8 +44,8 @@ The rig is `band_rig`: the hero rig with its sky at 0.4 and its world at 0.5, on
 | Limiter | `on_limiter` for the light, `limiter_held` for the rest | the last four lenses, dark until then, also at the shift point; then white-hot: 34.5 x 26 px and about 3 px of glow, inside the 42 px box. 10 Hz, lit first; a 2 Hz breath with Breath; held lit with Steady. The rest of the bar turns GT7's red-pink, #C84F70, at 60% of the shift's light and stays steady | `common::shift::LimiterLamps`, `common::gt7::red_pink` | built (PR 240) |
 | Tile | shift state | pops 8% on the token snap spring; folds in 0.10 s; fades with 0.01 s when the revs drop | sprite, 3 light keys, outside the bloom layer | built, inside the bloom |
 | Tile to gear on an upshift | gear change | slides 159 px, shrinks by 45%, one white frame at 40%. The digit has to be gone by 0.045 s: from 49 ms, still 26% opaque, it stands within its own width of the gear (computed from `HAND_SLIDE`, `HAND_SHRINK`, `FOLD_S`) | sprite and glyph | built; "^4" beside the new "4" can read "44" (frames 42 to 47) |
-| Gear | `gear` | `HeroGear`, whole on its first frame | text, in the wide face | built in Orbitron 600 |
-| Speed | `speed` | `TabularSpeed` with its hysteresis | text, in the same wide face | built in plain Michroma |
+| Gear | `gear` | `HeroGear`, whole on its first frame | text, in the wide face | built, GT7's own digits |
+| Speed | `speed` | `TabularSpeed` with its hysteresis | text, in the same wide face | built, GT7's own digits |
 | Steering dot | `steer` / 127 | `Smoothed`, 0.03 s; it runs along the bow | kit | built on a straight rail; steer is 0 in every review state |
 | Tyre loads | the smoothed G in `Signals` | 0.5 at rest, 0.35 per g (a display choice, no source); no filter added; light 0.1 to 0.5 | kit fill | built; cruise and braking look alike at the glance: widen `PILL_LIGHT` |
 | Boost fill | boost | `Smoothed`, 0.10 s, as `instrument-motion` section 1 has it: the needle spring (ζ 0.75) overshoots a step by 2.8% (computed) and shows boost the car never had | kit fill from 9 o'clock; below 0 the comb lights back towards 6 | built on the token needle spring |

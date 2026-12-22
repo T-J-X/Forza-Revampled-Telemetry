@@ -24,6 +24,7 @@ pub mod speed;
 pub mod tach;
 pub mod type_sets;
 pub mod tyre_slip;
+pub mod wide_digits;
 
 use fh6_kit::{
     vec2, Align, Color, FontId, Gear, LayerOptions, LimiterStyle, Painter, Palette, Rect, Shape, Signals, Spring,

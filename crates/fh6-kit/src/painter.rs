@@ -527,7 +527,7 @@ impl<'f> Painter<'f> {
         own.figures = crate::text::Figures::Proportional;
         own.align = crate::text::Align::Left;
         let air = self.fonts.set_air(style);
-        let cell = self.fonts.set_width(0, style);
+        let cell = self.fonts.set_field(1, style);
         // From the last digit, centred in a cell of the widest one, back to the first.
         let mut x = right - cell;
         let mut field = Rect::from_points(vec2(right - width, pos.y), vec2(right, pos.y));

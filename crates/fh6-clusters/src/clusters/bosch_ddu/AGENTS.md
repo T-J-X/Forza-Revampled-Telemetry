@@ -53,7 +53,7 @@ You send it back when:
 - **Levels:** a part that copies the photo may use the recreation terms once the board's R0 names `ddu10_press.jpg`: print at one level up to 0.75, metal base 0.30, highlight 0.75 through a knee, with Face light, orbit and idle dim. Make a thin figure larger or heavier before brighter. Until that yes, 0.20 and 0.35 hold (Lead · Design, 2026-12-22, rule A). The bevel has its yes: the photo's own levels (item 3 of [TASK.md](TASK.md)).
 - **The glass mirrors nothing.** The screen stays OLED black (orch-motorsport, 2026-12-16, change G).
 - **The housing in the car:** a bonded display on a bolted forged-carbon plate is the reference (Lead · Design, 2026-12-16). The plate and the outer case are orch-scrim's; the DDU's own case is this dash's.
-- **Faces:** Saira Condensed 700 for the gear, regular Saira for rpm, speed and lap times (item 1 of [TASK.md](TASK.md)), Saira Semi Condensed 600 for the other figures, Titillium Web for labels.
+- **Faces:** regular Saira for every figure, 600 for the gear and 500 for the rest; Share Tech Mono, drawn a little heavier, for the labels, as the narrow machine print on the photo.
 
 ## TJX's words on this dash
 

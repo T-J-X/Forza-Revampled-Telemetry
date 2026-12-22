@@ -153,9 +153,10 @@ pub enum Figures {
     Proportional,
     /// Fixed 0.60 em cells for `0-9`, so values never shift as they change.
     Tabular,
-    /// For [`crate::Painter::number`]: every digit at its own width with kerning, so 118 stays
-    /// one figure, and only the last digit in a cell of the font's widest digit, so counting
-    /// moves nothing. In any other run it is the same as [`Figures::Proportional`].
+    /// For [`crate::Painter::number`]: the digits stand by their ink with the same air between
+    /// them, so 118 stays one figure in every font, and the last one is centred in a cell of the
+    /// widest digit, so counting moves nothing. In any other run it is the same as
+    /// [`Figures::Proportional`].
     Set,
 }
 
@@ -221,7 +222,7 @@ impl TextStyle {
         self
     }
 
-    /// With figures set at their own widths, the last digit in a fixed cell ([`Figures::Set`]).
+    /// With digits that stand by their ink, the last one in a fixed cell ([`Figures::Set`]).
     #[must_use]
     pub fn set_figures(mut self) -> Self {
         self.figures = Figures::Set;
@@ -1398,25 +1399,28 @@ impl Fonts {
         em * (SET_AIR_EM + style.tracking)
     }
 
-    /// The width [`Painter::number`](crate::Painter::number) gives a whole number `value` under
-    /// [`Figures::Set`]: that of the widest number with as many digits, where a leading 1 stays a
-    /// 1. So the last digit, and a unit placed beside the number, move only when the count of
-    /// digits changes, and from 199 to 200.
+    /// The width of a whole number `value` under [`Figures::Set`]: the ink of its digits, the air
+    /// between them and a full cell for the last one. So the number, and a unit placed beside it,
+    /// move only when another digit than the last changes.
     #[must_use]
     pub fn set_width(&self, value: i64, style: &TextStyle) -> f32 {
-        let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
-        let widest = em * self.widest_ink(style.font);
-        let (mut first, mut rest) = (value.unsigned_abs(), 0.0);
-        while first >= 10 {
-            first /= 10;
-            rest += 1.0;
+        const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+        let air = self.set_air(style);
+        let mut width = self.set_field(1, style);
+        let mut rest = value.unsigned_abs() / 10;
+        while rest > 0 {
+            width += self.set_ink(DIGITS[(rest % 10) as usize], style).1 + air;
+            rest /= 10;
         }
-        let lead = if first == 1 && rest > 0.0 {
-            self.set_ink("1", style).1
-        } else {
-            widest
-        };
-        lead + rest * (widest + self.set_air(style))
+        width
+    }
+
+    /// The room any number of `cells` digits needs under [`Figures::Set`].
+    #[must_use]
+    pub fn set_field(&self, cells: u8, style: &TextStyle) -> f32 {
+        let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
+        let cell = em * self.widest_ink(style.font);
+        cell + f32::from(cells.max(1) - 1) * (cell + self.set_air(style))
     }
 
     /// Measures `text` in `style`.
@@ -2150,7 +2154,7 @@ mod tests {
             f.ensure_preloaded(id);
             let set = TextStyle::new(id, 100.0).set_figures();
             let cells = TextStyle::new(id, 100.0).tabular();
-            let widest = f.set_width(8, &set);
+            let widest = f.set_field(1, &set);
             for digit in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
                 let (_, ink) = f.set_ink(digit, &set);
                 assert!(
@@ -2159,13 +2163,14 @@ mod tests {
                 );
             }
             // As wide as its digits and the air between them: narrower than three fixed cells.
-            let (hundred, two_hundred) = (f.set_width(118, &set), f.set_width(218, &set));
-            assert!(hundred < 3.0 * f.tabular_cell(&cells), "{family}: {hundred}");
-            assert!(
-                hundred < two_hundred,
-                "{family}: a leading 1 takes no more room than a 1"
-            );
-            assert_eq!(hundred, f.set_width(199, &set), "{family}: counting moves nothing");
+            let width = |v: i64| f.set_width(v, &set);
+            assert!(width(118) < 3.0 * f.tabular_cell(&cells), "{family}: {}", width(118));
+            assert!(width(118) < width(128), "{family}: a 1 takes no more room than a 1");
+            assert_eq!(width(110), width(119), "{family}: counting moves nothing");
+            for v in [0, 8, 10, 88, 100, 288, 400, 888] {
+                let cells = v.to_string().len() as u8;
+                assert!(width(v) <= f.set_field(cells, &set) + 1e-3, "{family}: {v}");
+            }
             let tight = cells.tracking(f.tabular_tight(id));
             assert!(
                 f.tabular_cell(&tight) >= widest,

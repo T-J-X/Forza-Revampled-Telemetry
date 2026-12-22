@@ -265,7 +265,7 @@ mod g {
     /// The speed (cap middle) and its unit (cap top).
     pub const SPEED: Vec2 = vec2(-337.0, 12.0);
     /// See [`SPEED`].
-    pub const SPEED_CAP: f32 = 104.0;
+    pub const SPEED_CAP: f32 = 92.0;
     /// See [`SPEED`].
     pub const UNIT: Vec2 = vec2(-337.0, 74.0);
     /// See [`SPEED`].
@@ -1107,11 +1107,10 @@ impl ValkyrieLmp1 {
         // One figure (118 keeps together), its last digit always in the same place.
         let mut speed = TextStyle::new(self.faces.digits, g::SPEED_CAP)
             .paint(roles.ink)
-            .align(Align::Right, VAlign::CapMiddle)
+            .align(Align::Center, VAlign::CapMiddle)
             .set_figures();
         speed.slant = FIGURE_SLANT;
-        let at = g::SPEED + vec2(p.fonts().set_width(100, &speed) * 0.5, 0.0);
-        p.number(at, self.speed.value(), 3, &speed, None);
+        p.number(g::SPEED, self.speed.value(), 3, &speed, None);
         let unit = TextStyle::new(self.faces.label, g::UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
             .tracking(WORD_TRACKING)
@@ -1381,11 +1380,12 @@ mod tests {
                 "{r:?} in the window"
             );
         }
-        // Three of the widest Titillium Web 700 digits are 2.13 caps wide at most.
-        let speed_right = g::SPEED.x + g::SPEED_CAP * 2.13 * 0.5;
+        // Three of the widest Titillium Web 700 digits with their air are 2.56 caps wide, and they
+        // lean 0.14.
+        let speed_right = g::SPEED.x + g::SPEED_CAP * (2.56 + 0.14) * 0.5;
         assert!(speed_right < g::DIAL_C.x - outer, "speed clear of the dial");
         assert!(g::TRACE.min.x > g::DIAL_C.x + outer, "trace clear of the dial");
-        let speed_left = g::SPEED.x - g::SPEED_CAP * 2.13 * 0.5;
+        let speed_left = g::SPEED.x - g::SPEED_CAP * (2.56 + 0.14) * 0.5;
         assert!(speed_left > g::WINDOW.min.x, "speed inside the window");
         // The tunnel stays inside the numerals; the friction circle inside the window, below the
         // speed's unit.

@@ -75,3 +75,6 @@ Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). T
 
 ### 2026-12-22 · The limiter look holds through a bounce
 Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The brow's middle six LEDs: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). New test: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear). No golden is meant to change.
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Regular Saira for every figure, 600 for the gear and 500 for the rest; Share Tech Mono, a little heavier, for the labels. Gear 10 is set at 0.77 so that it fits the beam, and the speed's cap is 56 (was 58) so that three wide digits fit the narrowest panel. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit).

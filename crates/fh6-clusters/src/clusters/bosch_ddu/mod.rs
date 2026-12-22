@@ -285,8 +285,6 @@ const UNIT_GAP: f32 = 2.0;
 const ROW_TRACKING: f32 = -0.02;
 /// The size of a gear with two digits, against one with a single digit: "10" fits the beam.
 const TWO_DIGIT_GEAR: f32 = 0.77;
-/// The speed's digits stand this much closer (em), so that three wide ones fit the narrowest panel.
-const SPEED_TRACKING: f32 = -0.02;
 /// The machine letters come in one thin weight: this much bolder (the kit's synthetic weight, two
 /// thirds of a pixel on a stroke at the label's size), their strokes hold at a glance.
 const LABEL_WEIGHT: f32 = 0.5;
@@ -464,7 +462,7 @@ const GEOM: Geom = Geom {
     shift_dy: 128.0,
     shift_h: 26.0,
     speed_dy: 81.0,
-    speed_cap: 58.0,
+    speed_cap: 56.0,
     unit_dy: 128.0,
     tyre_front_dy: 44.0,
     tyre_rear_dy: 98.0,
@@ -2255,9 +2253,7 @@ impl BoschDdu {
     fn draw_speed(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
         self.header(p, g, s, "SPEED", pal);
         // One figure: 118 keeps together, and its last digit stays where it is.
-        let digits = self
-            .figures(p, g.speed_cap, pal.roles.ink, Align::Right)
-            .tracking(SPEED_TRACKING);
+        let digits = self.figures(p, g.speed_cap, pal.roles.ink, Align::Right);
         p.number(
             vec2(s.x.1, s.head + g.speed_dy),
             self.speed.value(),
@@ -2479,7 +2475,7 @@ mod tests {
         // The recorded exception to the family's zone minimums (150, 84, 720; the module doc):
         // the real DDU 10's proportions lead, and these three sizes are held where they are.
         assert_eq!(g.gear_cap, 132.0);
-        assert_eq!(g.speed_cap, 58.0);
+        assert_eq!(g.speed_cap, 56.0);
         assert_eq!(g.top_led_x[TOP_LEDS - 1] - g.top_led_x[0] + g.top_led.x, 426.0);
         // Labels and units: 16 arcminutes at 0.9 m is 14.1 px (the review's standards table);
         // the tokens' smallest size is 12. The sizes that are the tokens' own stay bound to them.
@@ -3457,10 +3453,8 @@ mod tests {
         let power = run(g.power_cap);
         assert!(4.0 * fonts.tabular_cell(&power) <= narrow, "four power cells");
         assert!(width("POWER", &row) + ROW_GAP + width("kW", &row) <= narrow);
-        let speed = TextStyle::new(figures, g.speed_cap)
-            .tracking(SPEED_TRACKING)
-            .set_figures();
-        let widest = fonts.set_width(288, &speed);
+        let speed = TextStyle::new(figures, g.speed_cap).set_figures();
+        let widest = fonts.set_field(3, &speed);
         assert!(widest <= narrow, "three speed digits: {widest} px in {narrow}");
         // LAP TIMES: the lap and position after ACTUAL, a running lap of up to 59:59.9, the
         // widest gap, and a boxed time to the hundredth after PRED or BEST.

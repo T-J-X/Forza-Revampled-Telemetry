@@ -62,11 +62,9 @@ mod geom;
 mod hardware;
 
 use crate::common::gball::felt_force;
-use crate::common::gt7;
+use crate::common::gt7::{self, Edge, Figures};
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{
-    keyline_number, keyline_offset, keyline_text, keyline_width, Keyline, KEYLINE_ALPHA, KEYLINE_MIN,
-};
+use crate::common::label::{keyline_offset, keyline_text, keyline_width, Keyline, KEYLINE_ALPHA, KEYLINE_MIN};
 use crate::common::shift::LimiterLamps;
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
@@ -80,16 +78,11 @@ use fh6_kit::{
 use geom::{rect, Geom, HOOD};
 use hardware::Sprites;
 
-/// Michroma's digits are 0.95 to 1.0 em wide and the kit's tabular cell is 0.60 em, so the
-/// speed and trip cells add this much tracking (em) to hold them.
-const MICHROMA_TRACKING: f32 = 0.36;
 /// The lit LEDs' share of the light below the head LED, so the bar never outshines the gear.
 const TICK_BODY: f32 = 0.78;
 /// The alert range never starts below this share above idle (GT7 note, "idle near max"), so an
 /// engine that idles high does not light the bar at rest.
 const IDLE_MARGIN: f32 = 1.02;
-/// The kit's tabular cell (em): a user face's tracking is its widest digit less this.
-const TABULAR_CELL_EM: f32 = 0.6;
 /// The last LEDs of the bar: dark up to the limiter, also at the shift point, then white-hot. They
 /// are the one piece that flashes (RL13).
 const LIMITER_LENSES: usize = 4;
@@ -117,9 +110,6 @@ const PEDAL_LIGHT: f32 = 0.7;
 const BOOST_LIGHT: f32 = 0.7;
 /// The trip digits' share of the ink (GT7's odometer is light grey, under the speed).
 const TRIP_LIGHT: f32 = 0.77;
-/// The trip digits' synthetic weight: at 22 px cap the regular strokes fell to 3.6:1 in the
-/// 960 x 540 blur gate once the window went dark, under the 4.5:1 a readout needs.
-const TRIP_WEIGHT: f32 = 0.45;
 /// Tyre load per g of felt force on each axis, round the rest load of a half.
 const LOAD_PER_G: f32 = 0.35;
 /// A tyre lens's light at no load and at full load (below the speed's full ink: rank 4), and
@@ -158,9 +148,6 @@ const TILE_MARGIN: f32 = 10.0;
 /// The tile's face brightens on the frame the driver takes the gear (a click of light, kept
 /// below the gear's own light so the new gear leads).
 const FLASH_ALPHA: f32 = 0.4;
-/// The speed's synthetic weight: Michroma has one weight, and its thin strokes faded before
-/// the side groups in the squint view.
-const SPEED_WEIGHT: f32 = 0.3;
 /// Labels' tracking (em) and the logo zone's wordmark cap and tracking. A wordmark that would
 /// shrink under the label floor to fit is set in the label face at that floor instead.
 const LABEL_TRACKING: f32 = 0.0;
@@ -181,17 +168,12 @@ const TRIP_POINT: f32 = 5.0;
 /// The faces, resolved once in `new()`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
-    /// Speed and trip digits (Michroma: GT7's squared digits, with a plain zero).
-    speed: FontId,
-    /// Gear and the tile's digit (Orbitron 600).
-    gear: FontId,
+    /// Speed, gear and the tile's digit: GT7's own wide digits.
+    figures: Figures,
     /// Units and labels (Inter, the nearest of the pack to the game's own).
     label: FontId,
     /// The logo zone's wordmark.
     wide: FontId,
-    /// Extra tabular tracking (em) for the speed face; `None` for a user face, whose tracking
-    /// is measured from its digits when it is drawn.
-    tracking: Option<f32>,
 }
 
 /// The rev bar's state: GT7's rev alert, the shift point and the limiter look. The bar is no tach:
@@ -418,16 +400,10 @@ impl Gt7HoodPro {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let wide = setup.fonts.role(FontRole::Wide);
-        let (speed, tracking) = match setup.fonts.find("Michroma", 400, false) {
-            Some(face) => (face, Some(MICHROMA_TRACKING)),
-            None => (wide, None),
-        };
         let faces = Faces {
-            speed,
-            gear: setup.fonts.find("Orbitron", 600, false).unwrap_or(display),
+            figures: Figures::default(),
             label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide,
-            tracking,
         };
         Self {
             faces,
@@ -474,9 +450,7 @@ impl Cluster for Gt7HoodPro {
                 self.own
             } else {
                 Faces {
-                    speed: display,
-                    gear: display,
-                    tracking: None,
+                    figures: Figures(Some(display)),
                     ..self.own
                 }
             };
@@ -573,23 +547,6 @@ impl Cluster for Gt7HoodPro {
 }
 
 impl Gt7HoodPro {
-    /// The tabular tracking (em) of the speed face at `cap`: the dash's own for Michroma, or
-    /// for a user face the widest digit's advance less the kit's cell, so its digits never
-    /// overlap.
-    fn tracking(&self, p: &Painter<'_>, cap: f32) -> f32 {
-        if let Some(t) = self.faces.tracking {
-            return t;
-        }
-        let style = TextStyle::new(self.faces.speed, cap);
-        let em = cap / p.fonts().cap_ratio(self.faces.speed).max(0.1);
-        let widest = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
-            .iter()
-            .map(|d| p.measure(d, &style).width)
-            .filter(|w| w.is_finite())
-            .fold(0.0, f32::max);
-        (widest / em.max(1e-3) - TABULAR_CELL_EM).max(0.0)
-    }
-
     /// The lit LEDs over the plate's lenses (the unlit lenses are the plate's): the run with its
     /// bloom, then the white ones at its end, outside that layer so that nothing round them
     /// flashes (RL13).
@@ -728,16 +685,15 @@ impl Gt7HoodPro {
         let unit_w = finite(p.measure(unit, &unit_style).width);
 
         let ink = pal.roles.ink.intensity(TRIP_LIGHT);
-        let mut style = TextStyle::new(self.faces.speed, g.trip_cap)
+        let font = self.faces.figures.0.unwrap_or(self.faces.label);
+        let style = TextStyle::new(font, g.trip_cap)
             .paint(ink)
             .tabular()
-            .tracking(self.tracking(p, g.trip_cap))
+            .tracking(p.fonts().tabular_tight(font))
             .align(Align::Right, VAlign::CapMiddle);
-        style.weight = TRIP_WEIGHT;
         let cell = p.fonts().tabular_cell(&style);
-        let bias = tabular_bias(p, &style);
         let tenth_right = right - unit_w - TRIP_GAP;
-        p.number(vec2(tenth_right + bias, y), tenth, 1, &style, None);
+        p.number(vec2(tenth_right, y), tenth, 1, &style, None);
         // The point sits on the baseline between the two fields, a narrow cell of its own.
         let point_x = tenth_right - cell - TRIP_POINT;
         let point = Rect::from_xywh(point_x, y + g.trip_cap * 0.5 - TRIP_POINT, TRIP_POINT, TRIP_POINT);
@@ -749,7 +705,7 @@ impl Gt7HoodPro {
         } else {
             1
         };
-        p.number(vec2(point_x - TRIP_POINT * 0.4 + bias, y), whole, cells, &style, None);
+        p.number(vec2(point_x - TRIP_POINT * 0.4, y), whole, cells, &style, None);
     }
 
     /// The telltales: grey when off (GT7), the slide lamp amber and the limiter lamp red when on.
@@ -782,17 +738,25 @@ impl Gt7HoodPro {
     /// The speed, its unit, the divider and the gear, each glyph with a black keyline.
     fn draw_readout(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let black = pal.roles.oled_black;
-        let mut speed = TextStyle::new(self.faces.speed, g.speed_cap)
-            .paint(pal.roles.ink)
-            .tabular()
-            .tracking(self.tracking(p, g.speed_cap))
-            .align(Align::Right, VAlign::CapTop);
-        speed.weight = SPEED_WEIGHT;
-        let bias = tabular_bias(p, &speed);
-        let pos = vec2(g.speed_right + bias, g.speed_top);
+        let figures = self.faces.figures;
+        let edge = |cap: f32| {
+            Some(Edge {
+                black,
+                width: keyline_width(cap),
+                rings: Keyline::Soft,
+            })
+        };
+        let at = vec2(g.speed_right, g.speed_top);
         let value = self.speed.value().clamp(0, 999);
-        keyline_number(p, pos, value, g.speed_cells, &speed, black, Keyline::Soft);
-        p.number(pos, value, g.speed_cells, &speed, None);
+        figures.number(
+            p,
+            at,
+            value,
+            g.speed_cells,
+            g.speed_cap,
+            pal.roles.ink,
+            edge(g.speed_cap),
+        );
 
         let ink = static_ink(pal.roles.ink);
         let unit = match self.sig.unit {
@@ -804,7 +768,7 @@ impl Gt7HoodPro {
             .paint(ink)
             .tracking(LABEL_TRACKING)
             .align(Align::Right, VAlign::CapTop);
-        let unit_pos = vec2(g.speed_right - bias, g.unit_top);
+        let unit_pos = vec2(g.speed_right, g.unit_top);
         keyline_text(p, unit_pos, unit, &unit_style, black, Keyline::Hard);
         p.text(unit_pos, unit, &unit_style);
         let divider = rect(g.divider);
@@ -821,22 +785,19 @@ impl Gt7HoodPro {
             Gear::Neutral => pal.roles.ink,
             _ => self.gear.color(pal),
         };
-        let mut style = TextStyle::new(self.faces.gear, g.gear_cap)
-            .paint(color)
-            .align(Align::Left, VAlign::CapTop);
-        let width = p.measure(label, &style).width;
-        if width > g.gear_max_w && width.is_finite() {
-            style.cap = g.gear_cap * g.gear_max_w / width;
+        let mut cap = g.gear_cap;
+        let mut width = figures.width(p, label, cap);
+        if width > g.gear_max_w {
+            cap *= g.gear_max_w / width;
+            width = g.gear_max_w;
         }
-        let width = width.min(g.gear_max_w);
         let (dy, scale) = self.gear.entry();
         let center = vec2(g.gear_left + width * 0.5, g.gear_top + g.gear_cap * 0.5);
-        let at = vec2(-width * 0.5, -style.cap * 0.5);
+        let at = vec2(-width * 0.5, -cap * 0.5);
         p.scoped(|p| {
             p.translate(center + vec2(0.0, dy));
             p.scale(scale);
-            keyline_text(p, at, label, &style, black, Keyline::Soft);
-            p.text(at, label, &style);
+            figures.label(p, at, label, cap, color, edge(cap));
         });
     }
 
@@ -887,15 +848,16 @@ impl Gt7HoodPro {
                 );
                 // A proportional run, set smaller when "10" would overflow the face.
                 let label = Gear::Forward(d).label();
-                let mut style = TextStyle::new(self.faces.gear, g.sug_cap)
-                    .paint(pal.roles.ink)
-                    .align(Align::Center, VAlign::CapMiddle);
-                let width = p.measure(label, &style).width;
+                let figures = self.faces.figures;
+                let mut cap = g.sug_cap;
+                let mut width = figures.width(p, label, cap);
                 let room = g.sug_face.x - 2.0 * TILE_MARGIN;
-                if width > room && width.is_finite() {
-                    style.cap = g.sug_cap * room / width;
+                if width > room {
+                    cap *= room / width;
+                    width = room;
                 }
-                p.text(vec2(x, g.sug_digit_y), label, &style);
+                let at = vec2(x - width * 0.5, g.sug_digit_y - cap * 0.5);
+                figures.label(p, at, label, cap, pal.roles.ink, None);
             });
         });
     }
@@ -989,13 +951,6 @@ fn static_ink(ink: Color) -> Color {
     } else {
         ink
     }
-}
-
-/// How far right a tabular run in `style` must move so its digits sit centred on their cells:
-/// the kit centres each digit in a 0.60 em cell and adds the tracking after it.
-fn tabular_bias(p: &Painter<'_>, style: &TextStyle) -> f32 {
-    let em = style.cap / p.fonts().cap_ratio(style.font).max(0.1);
-    0.5 * style.tracking * em
 }
 
 /// The trip's whole units and its tenths digit for `units` driven, held at the tile's limit.

@@ -146,7 +146,7 @@ pub enum Keyline {
 
 impl Keyline {
     /// The rings: copies, radius in keyline widths and coverage, the outermost first.
-    const fn rings(self) -> &'static [(usize, f32, f32)] {
+    pub(crate) const fn rings(self) -> &'static [(usize, f32, f32)] {
         match self {
             Self::Hard => &[(8, 1.0, KEYLINE_ALPHA)],
             Self::Soft => &[(12, 1.7, 0.25), (8, 1.0, KEYLINE_ALPHA)],

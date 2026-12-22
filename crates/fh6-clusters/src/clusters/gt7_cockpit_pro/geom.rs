@@ -138,15 +138,16 @@ pub const POD: [[f32; 2]; 8] = [
 pub const POD_BOUNDS: [f32; 4] = [330.0, 150.0, 780.0, 150.0];
 
 /// The readout: speed right-aligned to the divider's left, its unit under it, the gear right of
-/// the divider. Caps are the hood's (58, 22, 88) × 1.36 (`RESEARCH.md` §11.4, Q3).
+/// the divider, as far from it as on GT7's cockpit still. The gear is 1.71 times as high as the
+/// speed there, and here (120 to 70); three of the game's wide digits end inside the pod.
 pub const DIVIDER: [f32; 4] = [719.0, 165.0, 2.0, 112.0];
-pub const SPEED_RIGHT: f32 = 658.0;
-pub const SPEED_TOP: f32 = 168.0;
-pub const SPEED_CAP: f32 = 79.0;
+pub const SPEED_RIGHT: f32 = 684.0;
+pub const SPEED_TOP: f32 = 171.0;
+pub const SPEED_CAP: f32 = 70.0;
 pub const SPEED_CELLS: u8 = 3;
 pub const UNIT_TOP: f32 = 266.0;
 pub const UNIT_CAP: f32 = 24.0;
-pub const GEAR_LEFT: f32 = 780.0;
+pub const GEAR_LEFT: f32 = 757.0;
 pub const GEAR_TOP: f32 = 165.0;
 pub const GEAR_CAP: f32 = 120.0;
 /// A two-digit gear is set smaller to keep clear of the tile.
