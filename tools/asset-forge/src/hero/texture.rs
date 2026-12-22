@@ -212,77 +212,6 @@ pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Resul
     Ok(out)
 }
 
-/// Generates `r` as a panorama that closes on itself, `width` x `width / 2` px (sRGB PNG in `dir`):
-/// txt2img near 1 MP, its outer edges rolled to the middle, the seam column repainted, the 4x
-/// upscale, and a short cross-fade over the new outer edge. Only the left and right edges meet;
-/// the poles stay as drawn. The negative is the recipe's own ([`NEGATIVE`] is for flat textures).
-pub fn make_panorama(paths: &Paths, r: &Recipe, width: usize, dir: &Path) -> Result<PathBuf> {
-    let out = dir.join(format!("{}.png", r.name));
-    let mut job = Job::new(r.prompt, r.negative, r.seed);
-    job.size = (1408, 704);
-    job.steps = 32;
-    job.prefix = format!("pano_{}", r.name);
-    let (fresh, fp) = cached(&out, &job);
-    if fresh {
-        return Ok(out);
-    }
-    let c = Comfy::connect(paths)?;
-    job.refiner = Models::probe(&c).refiner.map(|m| (m, 0.8));
-    let base = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, r.name)?.to_channels(3);
-    let up = c.upload_image(
-        &format!("{}_rolled.png", r.name),
-        &img::encode_png(&half_turn(&base), false, true)?,
-    )?;
-    let mask = Img::from_fn(base.w, base.h, 3, |x, _| {
-        let dx = (x as f32 + 0.5 - base.w as f32 * 0.5).abs() / (base.w as f32 * 0.06);
-        let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
-        [v, v, v, 1.0]
-    });
-    let mk = c.upload_image(&format!("{}_seam.png", r.name), &img::encode_png(&mask, false, false)?)?;
-    let mut seam = job.clone();
-    seam.init = Some((up, 0.55));
-    seam.mask = Some(mk);
-    seam.upscale = Some(crate::paths::UPSCALER.into());
-    seam.prefix = format!("pano_{}_seam", r.name);
-    let big = first_image(c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?, r.name)?.to_channels(3);
-    c.free();
-    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
-    img::save_png(&close_edge(&big.resize(width, width / 2, true)), &out, false, true)?;
-    stamp(&out, &fp)?;
-    println!("  panorama {} ({width}x{})", r.name, width / 2);
-    Ok(out)
-}
-
-/// The panorama `src` turned half way round (its outer edges meet in the middle column).
-fn half_turn(src: &Img) -> Img {
-    Img::from_fn(src.w, src.h, src.c, |x, y| {
-        std::array::from_fn(|ch| {
-            if ch < src.c {
-                src.get((x + src.w / 2) % src.w, y, ch)
-            } else {
-                1.0
-            }
-        })
-    })
-}
-
-/// Cross-fades the outer 2 % of the panorama `src` into the same rows half way round, so that its
-/// left and right edges meet.
-fn close_edge(src: &Img) -> Img {
-    let turned = half_turn(src);
-    let band = src.w as f32 * 0.02;
-    Img::from_fn(src.w, src.h, src.c, |x, y| {
-        let k = img::smoothstep(0.0, band, (x as f32 + 0.5).min(src.w as f32 - x as f32 - 0.5));
-        std::array::from_fn(|ch| {
-            if ch < src.c {
-                src.get(x, y, ch) * k + turned.get(x, y, ch) * (1.0 - k)
-            } else {
-                1.0
-            }
-        })
-    })
-}
-
 /// Restyles a seamless, computed source tile with SDXL so it reads as a photographed material
 /// while every feature stays where the source put it: img2img at `denoise` over the source
 /// (downsized to SDXL's 1024²), guided by ControlNet canny on the same source when a canny model
@@ -468,20 +397,5 @@ mod tests {
             assert_eq!(recipe(r.name), Some(*r));
             assert!(COOKBOOK.iter().filter(|o| o.seed == r.seed).count() == 1);
         }
-    }
-
-    #[test]
-    fn a_panorama_closes_on_itself() {
-        // A ramp across the width: its edges are as far apart as they can be.
-        let ramp = Img::from_fn(200, 8, 3, |x, _| {
-            let v = x as f32 / 199.0;
-            [v, v, v, 1.0]
-        });
-        let closed = close_edge(&ramp);
-        for y in 0..8 {
-            assert!((closed.get(0, y, 0) - closed.get(199, y, 0)).abs() < 0.12);
-            assert_eq!(closed.get(60, y, 1), ramp.get(60, y, 1), "the middle stays");
-        }
-        assert_eq!(half_turn(&half_turn(&ramp)).data, ramp.data);
     }
 }
