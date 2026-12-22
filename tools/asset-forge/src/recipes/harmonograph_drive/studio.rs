@@ -20,15 +20,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// The radiance that white stands for in the panorama.
-pub const PEAK: f32 = 4.0;
+pub const PEAK: f32 = 6.0;
 /// Seed of the workshop picture.
 pub const SEED: u64 = 190_901;
 /// How far SDXL may move from the computed lights: enough to paint a room, not to move a window.
 pub const DENOISE: f32 = 0.68;
 /// The workshop picture's prompt.
 pub const PROMPT: &str = "circular fisheye photograph looking up inside a dark Victorian scientific \
-     instrument workshop at midday, tall multi-pane sash windows with cool bright overcast sky, dark \
-     oak roof beams and rafters, shelves and cabinets in shadow, one small warm oil lamp glowing, \
+     instrument workshop at midday, tall multi-pane sash windows with cool bright overcast sky, warm \
+     brown oak roof beams and rafters, oak shelves and cabinets in shadow, one small warm oil lamp glowing, \
      deep shadows, very high contrast, photorealistic, sharp";
 /// What the prompt rejects.
 const NEGATIVE: &str = "people, person, text, letters, numbers, watermark, logo, frame, border, clock, \
@@ -40,7 +40,11 @@ const HORIZON: f32 = 0.97;
 const BAR: f32 = 1.6;
 /// The most light a wall of the picture may give (linear luminance), so that a window SDXL paints
 /// never adds to a computed one.
-const WALL_MAX: f32 = 0.3;
+const WALL_MAX: f32 = 0.15;
+
+/// Colour of the oak that lines the workshop. Its brown is what turns the shaded side of the yellow
+/// brass orange, as on the Newton & Co. photo.
+const WOOD: [f32; 3] = [1.2, 0.766, 0.414];
 
 /// A window with its glazing bars.
 struct Window {
@@ -59,31 +63,31 @@ const WINDOWS: [Window; 3] = [
         az: [-128.0, -58.0],
         el: [38.0, 60.0],
         panes: [4, 3],
-        light: [2.604, 2.716, 2.8],
+        light: [3.162, 3.298, 3.4],
     },
     Window {
         az: [-214.0, -152.0],
         el: [38.0, 60.0],
         panes: [4, 3],
-        light: [2.604, 2.716, 2.8],
+        light: [3.162, 3.298, 3.4],
     },
     Window {
         az: [-26.0, 10.0],
         el: [34.0, 50.0],
         panes: [2, 3],
-        light: [0.88, 0.99, 1.1],
+        light: [1.04, 1.17, 1.3],
     },
 ];
 
 /// Soft round lights: azimuth, elevation, spread, radiance in the middle. The oil lamp, then the
 /// skylight.
 const GLOWS: [(f32, f32, f32, [f32; 3]); 2] = [
-    (62.0, 30.0, 3.2, [3.6, 2.232, 1.08]),
-    (-112.0, 72.0, 9.0, [0.333, 0.343, 0.35]),
+    (62.0, 30.0, 3.2, [5.4, 3.348, 1.62]),
+    (-112.0, 72.0, 9.0, [1.51, 1.43, 1.29]),
 ];
 
 /// The low strip: from and to (azimuth), bottom and top (elevation), radiance.
-const STRIP: ([f32; 2], [f32; 2], [f32; 3]) = ([0.0, 95.0], [7.0, 19.0], [0.357, 0.391, 0.42]);
+const STRIP: ([f32; 2], [f32; 2], [f32; 3]) = ([0.0, 95.0], [7.0, 19.0], [0.51, 0.558, 0.6]);
 
 /// 0 to 1 while `x` goes from `-w / 2` to `w / 2`.
 fn ramp(x: f32, w: f32) -> f32 {
@@ -145,11 +149,11 @@ fn strip(az: f32, el: f32) -> [f32; 3] {
 fn walls(az: f32, el: f32) -> [f32; 3] {
     let k = if el > 0.0 {
         let shade = 1.0 - 0.45 * turn(az, 60.0).to_radians().cos().max(0.0);
-        0.038 + 0.152 * (el / 90.0).powf(1.6) * shade
+        0.0168 + 0.0672 * (el / 90.0).powf(1.6) * shade
     } else {
-        0.0285 * (el / 20.0).exp()
+        0.0126 * (el / 20.0).exp()
     };
-    [k, 0.88 * k, 0.74 * k]
+    WOOD.map(|c| k * c)
 }
 
 /// Where the fisheye view shows a direction above the horizon (0 to 1 across and down).
@@ -167,6 +171,7 @@ fn sky(u: f32, v: f32) -> Option<[f32; 2]> {
 }
 
 /// The computed room through the fisheye lens, for SDXL to repaint (sRGB, black outside the room).
+/// The walls are lifted, as a camera set for the room would show them.
 fn plan(size: usize) -> Img {
     let at = |i: usize| (i as f32 + 0.5) / size as f32;
     Img::from_fn(size, size, 3, |x, y| {
@@ -174,7 +179,7 @@ fn plan(size: usize) -> Img {
             return [0.0, 0.0, 0.0, 1.0];
         };
         let (w, l) = (walls(az, el), lights(az, el));
-        let v = |i: usize| img::srgb_encode((0.9 * (w[i] + l[i])).min(1.0));
+        let v = |i: usize| img::srgb_encode((2.0 * w[i] + 0.7 * l[i]).min(1.0));
         [v(0), v(1), v(2), 1.0]
     })
 }
@@ -220,22 +225,22 @@ pub fn luma(c: [f32; 3]) -> f32 {
     0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
 
-/// The gain that gives the picture's walls the light of the computed ones, on average over every
-/// direction that has no light in it.
-fn exposure(picture: &Img) -> f32 {
-    let (mut want, mut have) = (0.0, 0.0);
+/// The gain per channel that gives the picture's walls the light and the colour of the computed
+/// ones, on average over every direction that has no light in it.
+fn exposure(picture: &Img) -> [f32; 3] {
+    let (mut want, mut have) = ([0.0; 3], [0.0; 3]);
     for e in 5..85u8 {
         let el = f32::from(e);
         let weight = el.to_radians().cos();
         for a in (-180..180i16).step_by(2) {
             let az = f32::from(a);
             if luma(lights(az, el)) < 0.02 {
-                want += weight * luma(walls(az, el));
-                have += weight * luma(painted(picture, az, el));
+                add(&mut want, walls(az, el), weight);
+                add(&mut have, painted(picture, az, el), weight);
             }
         }
     }
-    want / have.max(1e-3)
+    [0, 1, 2].map(|i| want[i] / have[i].max(1e-3))
 }
 
 /// The room as an equirectangular picture `w` px wide (sRGB; white is [`PEAK`]), with the
@@ -249,7 +254,10 @@ pub fn panorama(picture: Option<&Img>, w: usize) -> Img {
         let mut sum = walls(az, el);
         // The lens is at its worst near the horizon, so the picture fades in above it.
         if let Some((p, gain)) = painting.filter(|_| el > 2.0) {
-            let c = painted(p, az, el).map(|v| v * gain);
+            let mut c = painted(p, az, el);
+            for (v, g) in c.iter_mut().zip(gain) {
+                *v *= g;
+            }
             let (k, fade) = ((WALL_MAX / luma(c).max(1e-6)).min(1.0), img::smoothstep(2.0, 10.0, el));
             for (s, v) in sum.iter_mut().zip(c) {
                 *s += (v * k - *s) * fade;
@@ -326,9 +334,18 @@ mod tests {
         let (a, b) = (mean(&bare), mean(&dressed));
         assert!((a - b).abs() < 0.35 * a, "{a} against {b}");
         assert!((luma(seen(&bare, -84.0, 56.0)) - luma(seen(&dressed, -84.0, 56.0))).abs() < 0.2);
+        // Its walls are oak, whatever the picture's own colour is.
+        let c = seen(&dressed, 120.0, 40.0);
+        assert!((c[2] / c[0] - WOOD[2] / WOOD[0]).abs() < 0.08, "{c:?}");
         // A picture's own sun may not outshine the windows.
-        let sun = Img::from_fn(64, 64, 3, |x, _| if x < 4 { [1.0; 4] } else { [0.02, 0.02, 0.02, 1.0] });
-        assert!(luma(seen(&panorama(Some(&sun), 512), 180.0, 12.0)) < 0.45);
+        let sun = Img::from_fn(
+            64,
+            64,
+            3,
+            |x, _| if x < 10 { [1.0; 4] } else { [0.05, 0.05, 0.05, 1.0] },
+        );
+        let glare = luma(seen(&panorama(Some(&sun), 512), 180.0, 12.0));
+        assert!((0.1..0.2).contains(&glare), "{glare}");
     }
 
     #[test]

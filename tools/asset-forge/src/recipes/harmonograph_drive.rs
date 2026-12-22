@@ -5,9 +5,9 @@
 //! - **Hardware (Blender, Cycles, the hero library; meshes in [`parts`]):** a brass rail with its
 //!   clamps, two bobs with a milled bevel, steel rev channels, the frame of the glass card and the
 //!   maker's plate. One plate per layout holds every still part in one scene, so the parts shade
-//!   and mirror each other. The colours follow the harmonograph of Newton & Co., London (Museum
-//!   photo in `RESEARCH.md`): polished brass with one clean reflection and dark edges, black
-//!   painted iron.
+//!   and mirror each other. The colours are measured on the Science Museum's photo of the Newton &
+//!   Co. harmonograph (1909-192, `RESEARCH.md` source 4): polished brass with one clean
+//!   reflection and dark edges, black painted iron.
 //! - **Room (computed, with one ComfyUI picture; [`studio`]):** what the metal mirrors.
 //!
 //! Every plate is rendered at the rest light and with the room turned 25 degrees either way, at
@@ -28,7 +28,7 @@ use crate::hero::rig::{Rig, SWING};
 use crate::hero::{bpy, plate_stats, Passes, Scene};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
-use parts::{Finish, COMPACT, FULL, WEIGHT_VIEW};
+use parts::{Finish, Layout, COMPACT, FULL, WEIGHT_VIEW};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -41,15 +41,16 @@ const PANORAMA: usize = 4096;
 /// The masters' size over the runtime size.
 const OVER: usize = 2;
 /// Blender renders this many stops under, so that no reflection of a window clips in the file.
-const STOPS: f32 = -2.0;
+const STOPS: f32 = -2.5;
 /// Linear luminance where the highlights start to roll off.
-const KNEE: f32 = 0.10;
+const KNEE: f32 = 0.11;
 /// What they never reach: a still part stays under 0.35 on the OLED.
 const CAP: f32 = 0.34;
 /// How much of its colour the brightest highlight loses.
-const FADE: f32 = 0.25;
-/// Polished brass (linear). On the Newton & Co. photo the body of the brass is 1 : 0.53 : 0.16.
-const BRASS: [f32; 3] = [0.90, 0.515, 0.150];
+const FADE: f32 = 0.08;
+/// Polished brass (linear). On the Newton & Co. photo the glints on the ball are 1 : 0.73 : 0.34 and its
+/// body, which mirrors a warm room, is 1 : 0.53 : 0.14.
+const BRASS: [f32; 3] = [0.90, 0.648, 0.252];
 
 /// The dash's materials.
 fn finish() -> Finish {
@@ -191,14 +192,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         PANORAMA / 2,
     ));
     let f = finish();
-    let jobs = [
-        ("plate_full", FULL.view, 1, parts::hardware(&FULL, &f)),
-        ("plate_compact", COMPACT.view, 1, parts::hardware(&COMPACT, &f)),
-        ("weight", WEIGHT_VIEW, 2, parts::weight(&f)),
-    ];
-    for (name, view, size, hardware) in jobs {
-        let s = scene(name, view, (size * OVER) as f32, hardware);
-        for (i, path) in render(ctx, &s, &room, &scratch.join(name))?.iter().enumerate() {
+    let plate = |l: &Layout| (format!("plate_{}", l.name), l.view, 1, parts::hardware(l, &f));
+    let weight = ("weight".to_owned(), WEIGHT_VIEW, 2, parts::weight(&f));
+    for (name, view, size, hardware) in [plate(&FULL), plate(&COMPACT), weight] {
+        let s = scene(&name, view, (size * OVER) as f32, hardware);
+        for (i, path) in render(ctx, &s, &room, &scratch.join(&name))?.iter().enumerate() {
             let im = img::box_down(&develop(&img::load(path)?), OVER);
             let file = format!("{name}_k{i}.png");
             let bytes = img::save_png(&im, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;

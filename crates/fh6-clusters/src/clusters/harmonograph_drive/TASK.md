@@ -21,7 +21,12 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Next: the Blender plates (rail, rods, bobs, weights, channels, maker's plate, in polished brass) and the ComfyUI studio panorama that they mirror, as recipe `tools/asset-forge/src/recipes/harmonograph_drive.rs`; then Asset check, then Lead · Design lays them beside the Newton & Co. photo and the film stills. No kit code before the plates pass.
 - Board r3.3 is posted and in Penpot (09:43 UTC); Lead · Design said yes to both of its additions (10:20 UTC).
 - The plate recipe is written: `tools/asset-forge/src/recipes/harmonograph_drive.rs` with `parts.rs` (the meshes, 11 tests) and `studio.rs` (the workshop the metal mirrors, 5 tests). Every push to this branch builds `asset-forge.exe` on GitHub (`.github/workflows/check.yml`).
-- Next: the first look test (each light on its own, six workshop pictures; `...\renders\2026-12-22_look-brass\`) waits on the local GPU lane. Lay it beside the Newton & Co. photo, settle the light and the ComfyUI seed in the recipe, then run `asset-forge --masters harmonograph_drive build --set harmonograph_drive` on that lane.
+- Paused before noon UTC to save usage; go on when Lead · Efficiency rings after 13:00 UTC. The last commit is unfinished, and GitHub skipped it: brighter windows, darker oak walls and a yellower brass, measured on the Newton & Co. photo (glints 1 : 0.73 : 0.34, body 1 : 0.53 : 0.14). A quick preview gave 1 : 0.74 : 0.32 for the glints. The recipe's tests have not run on it.
+- Next, in this order:
+  1. Take `main`'s copies of this folder's pages (PR 193 brings fact-checked ones), then add this branch's changes to them.
+  2. Run `cargo test -p asset-forge harmonograph`, or push without `[skip ci]` and let GitHub run it.
+  3. Make the look test's files again with `make_look.py` (they still hold the old brass). Then queue the look test on the local GPU lane and the asset-forge build on the build lane; both places were given up for the pause.
+  4. Lay the look test (each light on its own, six workshop pictures; `...\renders\2026-12-22_look-brass\`) beside the photo, settle the light and the ComfyUI seed in the recipe, then run `asset-forge --masters harmonograph_drive build --set harmonograph_drive` on the local GPU lane.
 - Still open from step 1: the research checks, and a section "Housing in the wheel delete" in RESEARCH.md.
 
 ## Audit 2026-12-01
