@@ -181,7 +181,7 @@ const RUBY_PX: f32 = 8.0;
 const RUBY_TOP_PX: f32 = 6.6;
 const RUBY_RIGHT_PX: f32 = 5.4;
 /// How white a stone's glint is, unlit and lit: with the stone under it 0.75 at most at rest, like every highlight.
-const RUBY_GLINT: (f32, f32) = (0.74, 0.92);
+const RUBY_GLINT: (f32, f32) = (0.73, 0.92);
 /// How dark an unlit stone is round its middle (clock degrees, share of black): light falls through it unevenly, crimson
 /// at the left and the upper right, nearly black at the lower right (reference 02, read every 45° on two stones).
 const RUBY_SHADE: [(f32, f32); 8] = [
@@ -228,8 +228,8 @@ const BRIDGE_OPEN: [f32; 2] = [OPENING, 0.46 * RTR];
 const BRIDGE_SHADOW: [(Vec2, f32); 2] = [(Vec2 { x: 1.4, y: 2.4 }, 0.5), (Vec2 { x: 2.8, y: 4.8 }, 0.4)];
 /// The centre dial's side wheels cast the same shadow on the long arms. They turn high above them, so a soft shade lies
 /// under all of the wheel first: how dark, and between which radii it ends, px (reference 02: beside the teeth the arm
-/// is almost black).
-const WHEEL_SHADE: (f32, [f32; 2]) = (0.65, [28.0, 38.0]);
+/// is almost black). Paint blends in light: 0.89 here is the board's 0.65.
+const WHEEL_SHADE: (f32, [f32; 2]) = (0.89, [28.0, 38.0]);
 /// The hub's collar over the hands (its radius, px): on the two large dials, on the tyre dial and on the other two
 /// small ones, whose collars are of a darker steel (reference 02 at 8x).
 const HUB: f32 = 13.8;
