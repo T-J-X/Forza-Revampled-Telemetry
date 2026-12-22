@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: v26 is finished: board r13 and r13b, plate v23, the brim, the lamp's picture and the code. Tools · Asset check and Lead · Design's stage 4 have passed it (2026-12-22, 16:01 and 16:02 UTC). It is with Orchestrator · Abstract for the gate; the panel comes after that.
+- Stage: v26 is finished: board r13 and r13b, plate v23, the brim, the lamp's picture and the code. Tools · Asset check and Lead · Design's stage 4 have passed it (2026-12-22, 16:01 and 16:02 UTC). Orchestrator · Abstract's gate said yes to every line on 2026-12-22, 19:24 UTC. The panel comes next.
 - **Numbering:** r12 is the five-digit rpm (v25). The metal, the rig and the brim are board **r13**.
 - On the branch: board r13, plate v23 and code v26. `main` holds the scaffold, its four goldens and the prebuilt studio maps.
 - Item 1 is closed: the flash audit over a bounce passes in Strobe (5% and 8%), Breath and Steady (`HANDOVER.md`, "Limiter hold").
@@ -12,11 +12,11 @@
 
 ## Next action
 
-Read `mail\FaradayMandala.md` for the gate's answer. Until it is there, the head stays where it is: no code, no plate, no board. A finding of the gate or the panel is fixed in one round, and the evidence for what it touches is made again.
+Wait for the panel: first the two hardware seats, then all six and the checker. Until the checker is done the head stays where it is, with no commit at all. The panel's findings are fixed in one round, and the evidence for what they touch is made again.
 
 ## Left, in order
 
-Items 2 to 4 stand before the READY, because three panels have sent the metal back for one fault, and the render of 2026-12-22 still shows it. The first open question asks for that order.
+Items 1 to 5 are done. The panel is next.
 
 ### 1. The limiter hold (GF5)
 Lane: a build slot
@@ -27,7 +27,7 @@ Done when: the flash audit passes over a bounce in Strobe, Breath and Steady.
 
 ### 2. Board r13: metal and rig in one round
 Lane: Penpot, a review
-The panels of v15 (finding 5), v16d (D16) and `f58ac408` (G12) each sent the metal back for hooks and nuts, and the cruise render of 2026-12-22 still shows them. One board settles every visible point, beside the laboratory photograph and a film still: the net, the line at the wall, the panel the metal mirrors, the band without speckle, the lip, the pods and necks. Show rest, cruise, shift, limiter, and 3,000 rpm with the throttle open, where the squares must read. The brim round the gear is a variant B.
+The panels of v15 (finding 5), v16d (D16) and `f58ac408` (G12) each sent the metal back for hooks and nuts, and v25's cruise still showed them. One board settled every visible point, beside the laboratory photograph and a film still: the net, the line at the wall, the panel the metal mirrors, the band without speckle, the lip, the pods and necks. Show rest, cruise, shift, limiter, and 3,000 rpm with the throttle open, where the squares must read. The brim round the gear is a variant B.
 Done when: P1 is posted and R0 is yes, with a yes or no on the brim.
 - Done: yes, 2026-12-22: Orchestrator · Abstract 14:07 UTC, Lead · Design 14:21, both with the brim. Conditions P1 to P4 and C1 to C4 are in `review\R0_board_r13.md` on the drive
 
@@ -47,7 +47,7 @@ Done when: at cruise the largest joined piece of light holds over half of the li
 Lane: the 3070, WSL goldens
 The pictures come from GitHub's exe for that head (shared rules, section 10). Until TJX allows the download, a local build of exactly that head will do, with the head, the cargo line, the time and the SHA256 in the log (Orchestrator · Abstract and the Project Lead, 2026-12-22). They are compared with the `6da2adaa` set in `review\r13\`, and each change is named. With them go a flash audit over the pull, both held stretches and a bounce, the full measurement log with the parked GPU time, the goldens twice, one bench pair, and 1:1 crops of the logo zone in four states.
 Done when: READY FOR GATE is in Orchestrator · Abstract's mailbox, it answers GATE YES, and the head has not moved since.
-- Done: no
+- Done: yes, 2026-12-22, 19:24 UTC, on `263659d6` (code `a759b444`); after it only .md
 
 ### 6. The panel
 Lane: a panel seat
@@ -61,8 +61,8 @@ Done when: every confirmed finding is fixed or reported, and no hardware or mate
 - Done: no
 
 ### 8. Merge
-Lane: WSL goldens
-Ask the coordinator for the place in the line once the panel is clean. `main` will hold these new pages and the branch the old ones: keep `main`'s three pages, then add what is newer.
+Lane: GitHub
+Once the panel is clean, write `ready, <sha>` in the coordinator's mailbox, with the head of the green golden run, and leave the branch alone: the merge train does the rest (`docs/merging.md`).
 Done when: the steps of root `AGENTS.md` rule 16 have passed and `MERGED FaradayMandala` is posted.
 - Done: no
 
@@ -75,10 +75,6 @@ Done when: PR 131 is merged or closed with a reason, and Orchestrator · Abstrac
 ## While you wait
 
 - Count the net on each new cruise render, as SKILLS.md, "Count the net", says, and write the number beside the photograph's.
-- Write the test for the ring: sample the waves with `StandingWaves::sample` and the light with `RingLight::radiance_toward`, and hold the lit share at 10, 42 and 100% throttle.
-- Write the lathe profile of the lip and the crowned pod faces into the recipe, without a render.
-- Write the prompt and the mapping of the panorama: which circle of the octahedral map lies within 24 degrees of the zenith.
-- Correct `RESEARCH.md`: 0.534 N/m is a measured value (section 2.2, departure 14), and departure 22 (thin lines instead of the photograph's web) can go, because the web lights 0.24 of the metal at cruise against 0.18 today (computed).
 - Lay out the FG1 sheet and the answers to `panel_r2\checker.md`, with an empty field for each new crop.
 
 ## Open questions
@@ -86,5 +82,4 @@ Done when: PR 131 is merged or closed with a reason, and Orchestrator · Abstrac
 | Question | Who answers | Since |
 |---|---|---|
 | Ruling A took the lamps off and lets the dish be the rev counter. Is that what "Isn't the Rev counter the animation ?" meant? | TJX | 2026-12-15 |
-| May the dash's chat download the `preview-export.exe` that GitHub builds for its head? Until then it builds the same head on the PC. | TJX, asked in the dash's chat | 2026-12-22 |
 | Is the packet's cylinder count right in the real game, and what do electric cars and rotaries send? | whoever runs the next in-game test | 2026-12-01 |

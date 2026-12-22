@@ -2340,7 +2340,7 @@ Round 10 answered every item and round 11 said what it changed (both above). v26
 - **G3 and TV4 (the snap at frame 27):** the sequence has no spike. The held sequence has one, frame 10, where the shift comes on.
 - **G4 and DGM7 (flash over 0–59):** the worst 10° field holds 6,556 of 21,526 px² (6,023 before the new level), the WCAG count passes and red is 0. The strip-height line stays no at 78 px (115 px at v20d): moving waves and digits, ruled live motion.
 - **G11 (`KEY_SHARE`, the metal without its cue):** the constant is gone. The lamp the metal mirrors leans with the g-force on the slosh spring (departure 30).
-- **G12, TV1 and TV2 (hex nuts, not metal):** the waves draw the net of Edwards and Fauve's photograph with joined crests: the largest piece holds 0.91 of the lit area in the cruise, 0.60 in the photograph. Lead · Design's stage 4: PASS.
+- **G12, TV1 and TV2 (hex nuts, not metal):** the waves draw the net of Kudrolli and Gollub's photograph (1996, Fig. 1a) with joined crests: the largest piece holds 0.91 of the lit area in the cruise, 0.60 in the photograph. Lead · Design's stage 4: PASS.
 - **G15 and G16 (grey or flat windows):** real black glass in plate v23 (asset check 8).
 - **G18 (the neck's joint):** no dark slit at the band (condition P3; asset check 8).
 - **G19 (labels):** units and legend 3.0 to 3.2:1, against the 2.5:1 of Update 11 ruling 1.
