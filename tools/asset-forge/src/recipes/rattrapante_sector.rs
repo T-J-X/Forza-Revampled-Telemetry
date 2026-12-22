@@ -279,6 +279,18 @@ const HARDWARE: Grade = Grade {
 /// The batons' rose gold, over [`HARDWARE`]'s exposure: on the real dial (reference 06) the gold
 /// stands out of the metal round it.
 const GOLD: f32 = 1.8;
+/// The setting of the gear's sapphire copies no photo, so it keeps the caps of an invented part: 0.20
+/// over an even face, 0.35 at the brightest spot. Darker than the metal round it, it leaves the gear in
+/// front.
+const SETTING: Grade = Grade {
+    gain: 1.2,
+    shoulder: Shoulder::Glints {
+        knee: 0.10,
+        even: 0.20,
+        spot: 0.34,
+    },
+    ..HARDWARE
+};
 /// The hands: they turn every frame, and they are what is read.
 const HANDS: Grade = Grade {
     gain: 3.4,
@@ -475,7 +487,7 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
         "the polished titanium setting of the gear's sapphire, over the hands",
         lens,
         &STILL,
-        HARDWARE,
+        SETTING,
         &[],
         vec![parts::lens_setting(v)],
     );
