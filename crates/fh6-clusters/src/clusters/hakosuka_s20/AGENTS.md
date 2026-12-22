@@ -1,92 +1,102 @@
 # HakosukaS20: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md).
+The binnacle of the 1971 Nissan Skyline 2000GT-R (KPGC10, S20 engine) as separate black tubes on true black, with needles, printed faces and a rolling gear drum.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every cell below, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash | `HakosukaS20` (`hakosuka_s20`), `ClusterTheme::HakosukaS20` |
-| Build # and catalog row | build #48, catalog row 64 |
-| Category and shelf | Retro, shelf 4 (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Classic Analog, spec [classic-analog.md](../../../../../docs/design/families/classic-analog.md); pattern-setter `PorscheAnalog` |
-| Target | `inspired` by the first Skyline GT-R, the "Hakosuka" (in the game as the 1971 Nissan Skyline 2000 GT-R): the KPGC10 hardtop binnacle leads, the PGC10 sedan is the second reference; keep its named parts, measured, and list every departure |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on main, 2026-12-01 | ☐ not started; [mod.rs](mod.rs) is the shared scaffold |
+| Names | `HakosukaS20`, `hakosuka_s20`, `ClusterTheme::HakosukaS20` |
+| Build | #48, catalog row 64 |
+| Category, shelf | Retro, shelf 4 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md) |
+| Target | `inspired`: the KPGC10 hardtop leads, the PGC10 saloon is second |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · HakosukaS20`, `30cd9ce6-ec0a-8053-8009-07f2fc179f84` (rounds 1 and 2; round 5 is not recorded there) |
+| Branch and PR | `claude/dash-hakosuka-s20-b617af`, draft PR 173. It also carries orch-retro's shared Retro commits, on purpose |
 
-[spec.md](spec.md) is an older copy (three small dials turned 12°, dials at ±250, crackle-black paint); the catalog brief (four stacked small dials, dials at ±290, black padded PVC) wins.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a restorer of the instruments of the 1968 to 1972 Nissan Skyline C10: you have stripped its tachometers, its cable-driven speedometers and its small gauges, printed their faces again, rebuilt their trip and odometer wheels, set them on the bench and put them back into their padded hoods. On this dash you answer for six instruments that the owner of a KPGC10 would take for their own, with pointers that never show a value the car did not have.
 
-Design Council hat **3B** (classic analog and horology; [phase 7 AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md)). Root AGENTS.md's 3B mandate for the family's `PorscheAnalog` asks for crisp dial ticks, an illuminated needle hub and a sequential shift cue; here they take the 1970 Japanese form: plain upright print, lamp-lit faces, a jewelled lamp row.
+Below, T is the radius at which the ticks of a large dial end. Photos are named as in `references\` and were measured on 2026-12-21: `ref_13` is a GT-R, `ref_20` a reproduction of its tachometer face, `ref_21` a 2000GT with the same binnacle. r5 is read from its generator.
 
-## Rules that bind it
+What those years tell you here:
 
-- **DESIGN_BAR §1** ([DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md)): the five goldens at 1:1 (`PorscheAnalog` is the family's rendered-dial golden, and TJX rejected it on 2026-12-01), the Drive `hakosuka_s20\references\` folder and the reuse gate before Penpot.
-- **DESIGN_BAR §3, the Retro rule**: faithful, realistic period hardware (cowls, rims, printed faces, needles and hubs, flat lenses, lamp lighting) through optics.md, Blender and ComfyUI, never stylised UI; OSD `config.extra` keys for at least the needle colour, the backlight (here the lamp and its filter) and the dial face, starting from the real car's colours, each listed in `spec.md`, `mod.rs` and `HANDOVER.md`; gear, speed and lamps readable in every choice. RESEARCH.md §1.3 proposes the keys (`HakosukaNeedle`, `HakosukaFace`, `HakosukaLamp`, `HakosukaLampLevel`, `HakosukaBezel`, `HakosukaSurround`).
-- **DESIGN_BAR §4**: the ten jewelled lamps fill outside-in and are the only part that strobes; the tell-tale and the drums behave like the period mechanisms; static cowls, rims and print at or under 0.20 luminance.
-- **DESIGN_BAR §5**: KPR8 and KPR9 on the walnut, PVC and dial-print textures (raw material only); AHP11 envelope and square emblem; AHP12 macro crops of a hub, a rim and a drum window; OOP9 parked GPU cost; DGM10 every engine and period fact from its source; DGM14 gear 10 on the drum; DGM13 lavapipe goldens.
-- **Retro category, "A render must show"**: "One named instrument or display technology of its era, drawn as that technology really looks: realistic old-school meters faithful to the real period hardware, never stylised UI." The Retro wish (CATALOG): real faces, printed scales and typefaces, real needles with hubs and shadows, the glass in front with its reflections, the light as it really lit.
-- **Family spec**: depth from stacked layers and screen-space shadows; static surfaces at or under 20% luminance; dial numerals in Barlow Semi Condensed; no ghost 8s on analog faces; no digits under a needle path (the speed drums sit in the speedometer's face where the needle never covers them); `needle` spring with feed-forward.
-- **Target `inspired`**: kept parts (RESEARCH.md §1): a row of separate deep black cowls with thin chrome rims, two big dials, four small dials stacked two high beside them, matt black faces with plain upright white print, lamp-lit through green filters, a black padded PVC dash with a walnut console. Departures: the drums, the tell-tale, the lamp row, the relabelled small dials.
-- **Flash and telemetry** (CATALOG): only the lamp row strobes, 10 Hz at 50% duty, a 2 Hz breath in gentle mode; the scale follows the driven car's maximum rpm; fuel, torque, tyre temperature and distance are decoded, offset confirmed at check C (the brief's "no verified telemetry" sentence is out of date for fuel); models say `MODEL`.
-- **No maths row**; the tests assert the spring and drum values of RESEARCH.md §4.
-- **Risk line** (brief): the drum window is the brightest part and the faces stay under 20% luminance; a roll takes at most 120 ms; it must read as a 1971 Japanese panel (black with the wooden insert, bright thin rings, plain numerals, no carbon, no chrome flourish), not `PorscheAnalog`; perf about 0.25 ms.
-- **Pre-research corrections** (the brief's "Checked by pre-research" line, which wins): redline 7,500 rpm on a 10,000 rpm scale; keep 1,197 KPGC10; black padded PVC with a walnut console, not crackle paint, so the kit's `crackle_black_paint` suits only `ZNismoSport`; four small dials; FUEL keeps its real dial, TEMP shows tyre temperature, OIL shows torque in kgf·m, the centre-zero AMP face shows longitudinal G; red zone, speedometer range and needle colour still open.
+- **The scale is small.** On the car the ticks end at 0.67 of the face radius, and the long ones run through the coloured band, flush with its outer edge. r5 stands its ticks outside the band, out to 0.77, and that drives the numerals onto the ring. Draw ticks and band together, inside 115 px on our face of 172. [`ref_21` and `ref_20`, measured]
+- **A numeral hangs from its tick by the nearest edge.** That edge lies at 1.07 to 1.08 T for every numeral from 10 to 100, wide or narrow. r5 centres them all on r 150, so 200 covers its own tick and the ring. Set the edge, and let the width run outwards. [`ref_20`, measured]
+- **The pointer ends in the ticks and has a tail.** Tip at 0.91 T, tail 0.29 T: 105 and 34 px here. r5's tip stands at 135 px, in the numerals, and its 18 px tail is hidden under a hub of 20. [`ref_20`, measured; Lead · Design asked for tips in the ticks on r2]
+- **Round the face runs a black cone that mirrors the print.** It is glossy, about a fifth of the face radius wide, and shows the numerals upside down at about 2% of their light. The lit edge outside it is broken: its brightest 10 degrees are 8.7 times the darkest. Render print, cone and hood in one scene, so that the reflection is real. [`ref_21`, measured; seen on `ref_13`]
+- **The zone paints the wall beside it.** On the car the yellow band stands as a smear on the wall of the tube over it, with 9% of the band's light. When our zone lights, let the cone and the wall outside it take its colour, steady, at a tenth of its level at most. The limiter grows without a new part. [`ref_13`, measured]
+- **The counters are holes in the dial.** The sheet rolls over a soft edge into a black well, without a frame. The trip over the hub has three white wheels and a yellow tenths wheel, with grey plates between them; the odometer under it has five, with a thin white line between each two. r5 has one window in a metal frame, and five digits alone can be read as the speed. Draw both wells. [`ref_13` at 3x; r2 review, Q1]
+- **The yellow wheel is the one that moves.** The dial says 637 rpm at 60 km/h: 637 turns of the cable to a kilometre. At 100 km/h the tenths wheel takes 3.6 s for a figure, the odometer's last wheel 36 s. Turn the yellow wheel smoothly; every other wheel stands still until the one on its right passes 9. [legend on `ref_13`; computed]
+- **A small gauge shows no hub.** On the three that the photos show, the pointer comes out from under a raised label plate with a curved edge, the numerals stand outside the ticks, and the label is printed on the plate, in yellow on the GT-R. r5 draws a hub, numerals inside the sweep and a boxed label, so its pointers cover their numerals. Turn that round on r6, and render the plate as a part of its own. [`ref_21`, OIL; `ref_13`, FUEL; `ref_14`, TEMP]
+- **A heat gauge creeps.** In the sister S30 a wire heats a bimetal strip, and the strip moves the hand of the temperature and the oil gauge. A strip has to warm up first, so such a hand creeps and never overshoots. Give TEMP and FUEL a critically damped spring, 0.6 s to start with, and AMP the quick one. [[the S30's gauges](https://forums.hybridz.org/topic/126416-how-complex-are-the-stock-temp-and-oil-pressure-gauges/); the creep and the 0.6 s are our reading, not checked on a C10]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself. On its category and family (each in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) unless noted):
-- 2026-11-28, on Skyline twists (the brief): "some retro and some modern".
-- 2026-11-28 10:53, on the `SkylineR34Mfd` research (the Retro wish): "Yes these old school ones that look realistic is what I'm looking for", "Retro".
-- 2026-11-28 10:55 (the Retro wish): "Yes and you can change for example needle color etc".
-- 2026-12-01, on the merged `PorscheAnalog`, the Retro category's lead dash and the Classic Analog pattern-setter (`D:\FH6\audit\2026-12-01\findings.md`): "amater hour".
+- at 4x a numeral touches a tick, the band or the edge of the face;
+- a pointer's tip leaves the ticks, or no orange tail stands behind the hub;
+- the edge round a face is one closed bright line: on `ref_13` it falls to a twentieth between 3 and 2 o'clock;
+- a counter window has a metal frame, or a small gauge has a hub or a boxed label;
+- the pebbles of the hood's PVC cannot be seen at 1:1.
 
-## What it must never look like
+## Settled decisions
 
-- **The rejected `PorscheAnalog`** (audit of 2026-12-01): overlapping dials like stacked coasters; dark glossy plastic bezels with one thin highlight and no depth between bezel, chapter ring and face; flat dark grey faces with no printed-ink look or crystal reflection; a gear lens pasted over a scale; speed shown twice (needle and a large figure filling the face). Here the speed drums sit small in the speedometer's face, and every cowl is its own object.
-- **Stylised UI posing as retro** (DESIGN_BAR §3; the Retro wish).
-- **A modern or European panel**: carbon, chrome flourishes, orange lume, italic type, a screen (RESEARCH.md, sibling note). Crackle paint is wrong for this car.
-- **A lost gear**: two equal dials and a small centre window can lose it (brief's risk).
-- **A sibling**: `SkylineR34Mfd` (1999, white italic numerals, a navy MFD), `GtrNismoMfd` (R35, carbon tach, blue LCDs), `PorscheAnalog` (five overlapping tubes), `ZNismoSport` (the RZ34's period-style pods), `T50Floodlit` (one floodlit dial).
-- No findings of its own reviews yet; the audit of 2026-12-01 has no section for this dash.
+- **Speed** is a needle on the right dial plus the odometer drum, once. There are no speed drums (option 1b, ruled in `BRIEFING.md` Update 11, 2026-12-09); only the compact layout has one small speed figure ([TASK.md](TASK.md), item 1).
+- **Order** as on the car: tachometer left, speedometer right. The gear drum in its own bay between them is a deliberate departure.
+- **Board r5 geometry** (Lead · Design, R0 PASS, 2026-12-16), 4K px: tach (1612, 1815), speedo (2228, 1815); mouth radius 248, face radius 172, lip 12, throat 62, chrome ring 3. Small dials at x 1280 and 2560, y 1735 and 1895, radius 80 round 55. Gear bay 112 x 224 at (1864, 1683), numeral in 200 px type, 142 px high. Odometer 134 x 43. It stands until r6 passes.
+- **Scales** as on the car: 0 to 240 km/h, with doubled figures for a car whose stored top speed lies above it (TASK.md, item 1); 0 to 100 (x100 rpm) over 250 degrees, 0 at -125, 25 degrees for each 1,000 rpm. The speed scale's sweep is about 270 degrees; its yellow starts at 100 km/h and turns red at 195 (`ref_13`: half a block of each between 190 and 200).
+- **Colours:** needle #DB8D04, face #202020, print #F6F6F6 on the car and #7A7A76 on the board (the static cap), yellow #EEDB02 to #B6B025, red #B82429 to #A2131A.
+- **Small dials** show what the game sends: AMP is longitudinal G, OIL is torque in kgf·m, TEMP is tyre temperature, FUEL is fuel. The handover lists this as a change from the car.
+- **No second hand.** The brief's red peak-hold needle went at r3 and does not return: the car has none on its rev counter (Lead · Design, 2026-12-22 07:40 UTC).
+- **Needles** stop short of the numerals (r4: tips at 146 px, tails 18; r5 draws 135 and 18). r6 asks for the car's own lengths (TASK.md, item 1).
+- **Materials:** padded black PVC cowls and a matt black face of plastic sheet, silk-screened, as [the maker of the reproduction face](https://car.watch.impress.co.jp/docs/news/1485447.html) describes the original. The recipe's card stock was a guess, and crackle paint is wrong for this car.
+- **OSD keys:** `HakosukaNeedle`, `HakosukaFace`, `HakosukaLamp`, `HakosukaLampLevel`, `HakosukaBezel`, `HakosukaSurround`.
 
-## Done means
+## TJX's words on this dash
 
-- The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moment works from telemetry: the tell-tale rides up with every pull, stays at the peak through the shift and returns when the next pull passes 3,000 rpm (RESEARCH.md §7 recommends small steps over about 400 ms, as a reset knob would move it); the drums roll one clean detent per change on `snap`, never left between two figures; on the limiter only the lamp row strobes.
-- The unit tests assert, without a GPU, the values of RESEARCH.md §4: drum within 2% of its detent at 95 ms and within 0.5% at 120.6 ms; tell-tale fall within 2% at 139.3 ms on `light`; drum pitch 226.7 px and radius 360.8 px for cap 170 (128.0 and 203.7 px for cap 96); the torque fallback (118 kW at 7,000 rpm gives 161.0 Nm).
-- The Retro OSD keys work and are listed in spec.md, mod.rs and the handover; the night lamp state passes the contrast gate at its dimmest.
-- Cockpit view only. Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+No quote about this dash is on file. These bind it through the category:
+
+- 2026-11-28, on the Skyline twists: "some retro and some modern"
+- 2026-11-28, on old gauges: "Yes these old school ones that look realistic is what I'm looking for"
+- 2026-11-28, on options: "Yes and you can change for example needle color etc"
+- 2026-12-01, on PorscheAnalog, the nearest merged dash: "amater hour"
+
+## The rev limiter
+
+The car's own printed zone, lit from behind, with one jewel telltale at 70 degrees on the tach face. The zone starts at the live car's shift point, not at a fixed number.
+
+| State | What shows |
+|---|---|
+| Rest | the yellow and red print, dim; the jewel off |
+| Build-up | the zone is lit by its lamp and warms as the needle nears it (board: glow 0.18 to 0.50 over 2,500 rpm) |
+| Shift | the zone steady at 60% heat; the gear window's backlight goes bulb-warm (#1C140A, numeral #FFD59A) |
+| Limiter | the zone at full heat and steady; only the 36 px jewel strobes, #FFFDF4 to #E9A65A, dark between flashes; box 29 x 29 px (Lead · Design). With the strobe switched off in the OSD the jewel holds a steady 18% ember |
+
+## What must be recognisable
+
+Deep glossy black tubes, not flat rings; the glossy black cone round the face, with the mirrored numerals on it, and the thin polished ring at its outer edge; two large equal dials with light condensed numerals; the orange needle with a grey cap in a polished collar; the separate counter wheels; the yellow then red zone at the end of the tach.
+
+## Never
+
+- The look of `PorscheAnalog`: coaster dials, plastic bezels, a slab behind the dials.
+- A bright polished lip at the mouth of a cowl. The bright ring is at the outer edge of the cone.
+- A row of lamps or dots over the tach (dropped on 2026-12-09, and again at r5).
+- Speed shown twice outside the compact layout, crackle paint, carbon, or italic type.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 |
-| Brief copy | [spec.md](spec.md) | older copy; the catalog brief wins |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\hakosuka_s20\references\` with `SOURCES.md` | PH1 to PH12 listed in RESEARCH.md §2; no sharp front-on KPGC10 dial photo found yet; Drive not mounted on 2026-12-01, contents unverified |
-| Penpot page | `07 · HakosukaS20` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | not created; IDs not recorded |
-| 4K masters | `D:\FH6\dashes\hakosuka_s20\masters\` (Drive fallback) | empty |
-| Pre-build kit | [manifest.json](../../../../../assets/clusters/hakosuka_s20/prebuild/manifest.json) | `worn_steering_wood`, `tube_ring_420`, `small_dial_ring_150`, `jewel_lamp_28_off`, `jewel_lamp_28_on`, `crackle_black_paint` (wrong for this car) |
-| Recipe | [hakosuka_s20.rs](../../../../../tools/asset-forge/src/recipes/hakosuka_s20.rs) | registered, empty |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | thirteen rows for the prebuild folder; no per-dash `ASSETS.md` yet |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/HakosukaS20_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame |
-| Handover shots | `docs/handover-shots/cluster-hakosuka_s20-*` | none |
-| Renders | `mockups/HakosukaS20/` (git-ignored) | none |
-| FH6 drive | `D:\FH6\dashes\hakosuka_s20\` with `research\`, `boards\`, `masters\`, `renders\` | `renders\goldens-main\` holds the four scaffold goldens; the rest is empty |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\hakosuka_s20\references\` (`ref_13` speedometer close-up is the master; 18 and 20 the tach face square on; 21 a 2000GT binnacle square on, with cone and small gauge; 14 the GT-R's hoods) |
+| Board in force, with its generator | `D:\FH6\dashes\hakosuka_s20\boards\r5\` (`gen_r5.js.txt`) |
+| Lead · Design on r5 | `D:\FH6\dashes\hakosuka_s20\boards\r5_review_orch-reviewers\` |
+| Masters | `D:\FH6\dashes\hakosuka_s20\masters\` |
+| Parts set in place | `D:\FH6\dashes\hakosuka_s20\renders\2026-12-16_blender_r5b\` (before the curved throat) |
+| Recipe | `tools/asset-forge/src/recipes/hakosuka_s20.rs` on the branch |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Retro follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the speedometer beside `ref_13` at the same size with no part that reads flatter; every numeral clear of its tick, the band and the ring; gear, speed and revs read in 8 of 8 blind frames; the zone right on a car that shifts at 6,000 rpm.

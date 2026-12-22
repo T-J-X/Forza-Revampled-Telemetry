@@ -1,99 +1,105 @@
 # ValkyrieLmp1: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that works on this dash reads, in this order: this `AGENTS.md`, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md) and [HANDOVER.md](HANDOVER.md).
+The screen and lights of the Aston Martin Valkyrie's steering wheel: a blue round rev counter with the gear at its centre, ten lights over it, forged carbon and gold controls round it. It takes the wheel's parts, not the wheel's shape.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits that table.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `ValkyrieLmp1`, `valkyrie_lmp1` |
-| Build #, catalog row | build #9, catalog row 13 |
-| Category, shelf | Hypercar, shelf 4 (`catalog.rs`) |
-| Family | Race Dash, spec [race-dash.md](../../../../../docs/design/families/race-dash.md) |
-| Target | `recreation`: the Aston Martin Valkyrie's own display leads; step 1 produces a feature inventory of the real display and lists every deliberate change. The real display is a screen on the steering wheel, so step 1's rule applies: take its parts, not its shape |
-| Views | cockpit and hood |
-| Pattern-setter | no (the family's is `BoschDdu`) |
-| Status on `main`, 2026-12-01 | ✅ done: merged at `fbbd50a` (PR #19; the catalog commit `59dc9efa`). Merged is not accepted: TJX has given no verdict on this dash, and the "Design sign-off board" thread plans a rework of every built dash on a `claude/rework-*` branch |
+| Names | `ValkyrieLmp1`, `valkyrie_lmp1`, "Valkyrie LMP1" |
+| Build | #9, catalog row 13 |
+| Category, shelf | Hypercar, shelf 4 |
+| Family | [race-dash](../../../../../docs/design/families/race-dash.md) |
+| Target | `recreation` of the road car's wheel. P1 to P3 show a customer's car of 2024, R1 the maker's reveal photo, R2, S1 and S2 the licensed replica (links under "Where things are") |
+| Views | cockpit 1440 x 560 at (1920, 1835); hood 1760 x 400 at (1920, 1760) |
+| Design hat | 3B |
+| Penpot page | `07 · ValkyrieLmp1`, `0642f537-df59-8061-8008-fdd5a2ae4179` (board v3 at y 15600, v3.1 chin at y 18000) |
+| Branch and PR | none of its own; merged as PR 19. The rework starts a new `claude/rework-*` branch. The coordinator's `claude/limiter-style` (PR 177, not merged on 2026-12-22) also changes this dash |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** (Race Dash under the phase 7 mapping; the panel's design director ran with the 3B hat). Root AGENTS.md's 3B section names `BoschDdu` and asks for "a sharper 16-LED CARTEK rev-limiter strobe and deeper carbon specular bevels"; this dash follows its own real wheel instead (1 + 8 + 1 lights, forged carbon).
+You have 39 years of experience as a builder of steering wheels with a built-in screen, for Le Mans prototypes and the hypercars made from them: you laid up the carbon plates, set the screen and the hidden shift lights behind their windows, and machined and fitted the toggles. On this dash you answer for one thing: with the badge covered, someone who has sat in a Valkyrie knows the wheel.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) §1: the five goldens and the references before any board change; this dash skipped it before Penpot (AHP1 no, closing line 41).
-- DESIGN_BAR §4: shift lights fill in hardware order and engage on the threshold frame; the free-roam fallback shows no dead lap or sector boxes; no static part over 0.20 luminance.
-- DESIGN_BAR §5: asset vetting at 1:1 (the knurl seam and the SDXL marks on the left shoulder are open), AHP11 (1000+ hp and a square emblem were never rendered), the 3x macro crop (the knurl aliases), parked GPU cost, `bezel::level_alpha` and `housing::shown` for the face-off variant, DGM14 (gear 10 NOT ASSESSED), goldens on WSL lavapipe only.
-- Family spec: an honest race display; every lamp has a threshold, a priority and a real telemetry source; nominal states neutral; `shift` is the strip's alone; no ornamental glow; data aligned, not boxed.
-- The Race Dash "pure professional" asset rule (CATALOG, "Glass, and the two glass categories").
-- Target `recreation` with the wheel-screen rule (CLUSTER_PROMPT step 1): the Valkyrie's parts (1 + 8 + 1 blue lights, a round counter numbered to the limiter with the gear at its centre, gold rotaries beside the screen, forged carbon) on a landscape cluster.
-- Hypercar category, "A render must show": "A mechanism, movement or structure seen working. Every part looks machined, jewelled or raced."
-- The brief's category note: the Porsche 963 and McLaren references are benchmarks only.
-- "Real geometry and maths": no row for this dash.
-- The brief's Risk line: delta-mode LEDs mistaken for shift lights. The delta crown was dropped (lap fields not verified), so the risk is now the reverse: only the strip may change state on the limiter.
-- Flash and telemetry: decoded and verified fields only; TC and ABS are this thread's own derived lamps, labelled derived until real-game check C; lap, tyre-temperature and slip-ratio fields are not used.
-- Housing: the forged-carbon wheel face is the real display's own hardware and is on by default; the OSD's Housing row turns it off, and everything else must stay legible then (TJX, 2026-11-29, below).
+- **The lights are hidden until they light.** One smoked panel with an arched top fills the space over the screen, and unlit it is blank on P1 and R1. Behind the replica's sit ten round lights: eight at one pitch, each single 1.55 pitches further out. Over our 940 px window draw them 30 px wide and 68 px apart, the singles 105 px out. With its 6 px glow a light then measures 42 px, so one of them may strobe. No caps, no tray. [measured on P1, R1 and S1]
+- **They fill in five pairs, from the outside in.** The two singles are no alarm lamps: they are the first pair. The replica lights its pairs at 60, 70, 80, 90 and 95 percent. So the lone first step is right, and finding F11 is answered. The replica's green, yellow and red are the default of a settings page; evo saw blue lights on the car. Keep the fill blue. [S2; `RESEARCH.md`, "The real display", row "Shift lights"]
+- **The counter sweeps 270 degrees.** A scale fitted through the numerals gives 271 on the 2024 car (error 1.1 px) and 268 on the replica (3.0 px). Our 240 misses them by 6.7 and 14.8 px. On a 0 to 12 scale a thousand takes 22.5 degrees, not 20. Draw 270 on board v4. [measured on P1 and R2]
+- **It is a band with a pointer, not an arc that fills.** The numerals stand in a band 35 percent of the radius wide, between two light rings, and a short red bar crosses it at the rpm. Ours is an arc of 16 px on a radius of 190, 8 percent, with nothing in it: part of what finding F20 calls flat. Draw band and pointer. The band never changes, so it stays under 0.20. [measured on P1 and R2]
+- **The red zone is live.** On the 2024 car, with the pointer at 1,200 rpm, it runs from 8,000 to 12,000; on the replica it starts at 11,000. PistonHeads writes that a hot engine brings it down as low as 8,000. Start it at `shift_rpm`, never at a numeral. It is 0.14 of the radius wide: 27 px on ours, not 5. [measured on P1, P3 and R2; `RESEARCH.md`, third pass]
+- **There is no knob on this wheel.** On R1, P1 and S1 a toggle, a short stalk with a boss, stands at each side of the screen with a scooped paddle under it; both cars have them in gold. Our two knurled discs copy nothing. The screen has a curved segment bar at each side of the counter, for water and oil temperature. The game sends neither, so those bars can carry pedals and power. Draw both versions; Lead · Design picks. [R1, P1, P2 and S1]
+- **The carbon is near black and shows by its edges.** On P2 a thin light contour crosses the black gloss every 32 to 87 px of the photo, and p95 is 4 to 11 times the median. Our face is one grey, at 1.2 times. The real plate has a scoop round the Start pad, and the crease carries one long streak. Model the scoop: a flat face cannot show gloss. [measured on P2 and on our render of 2026-12-01]
+- **The badge sits under the screen.** On R1 and P2 the maker's wings are a thin silver line drawing, centred between screen and Start pad, 0.29 and 0.30 of the plate's width. Put the logo zone there, 280 px wide and at least 44 high: the Porsche wordmark is then about 18 px high, not 12. [measured on R1 and P2]
+- **The reveal photo is not the car that was sold.** R1 has the gear in the ring and the speed beside it. P1 and R2 have the speed in the ring and the gear below it as a strip, `R N 1`, its neighbours dimmed. Ours keeps the gear in the middle, 0.41 of the window's height, because it must be read first. Log that as a departure; never call it the production layout. [P1, P3 and R2; R1 in `RESEARCH.md`, "Which picture is the production screen"]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash's look. tjx-verdicts.md does not name it. The words on record in its thread (HANDOVER.md):
-- 2026-11-29, on resume: "remember we also have a version of this without the slab"
-- 2026-11-29, on disk space: "use disk e for all for now"
-- 2026-11-29, on goldens: "Cloud lavapipe only"; 2026-11-30, relayed by the coordinator: "Merge PR #76 now"
+- an unlit light shows as a cap, a tray or a spot of its own;
+- the numerals of a 0 to 12 scale stand 20 degrees apart instead of 22.5;
+- the red zone starts at a numeral, or stays put when the shift point moves;
+- the carbon's p95 is under 4 times its median at 1:1, or no crease carries a streak;
+- the logo zone is off the centre line under the window, or the Porsche wordmark is under 17.7 px high.
 
-On every dash's logo zone (VisionSpatialGlass RESEARCH.md §11, 2026-11-29): "car brands do have to change when you change car or the user can add there name in the OSD". On every dash ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md), 2026-11-27): "2027 future not anything less". On early procedural previews (tjx-verdicts.md, 2026-11-23): "force it to use blender and comfyui, we want the best not subpar". No verdict names the Race Dash family or the Hypercar category.
+## Settled decisions
 
-## What it must never look like
+- **The counter** follows R2: blue, round, numbered from 0 to the next whole thousand over the car's maximum rpm, open at the foot. The gear sits at its centre, as on R1. `main` draws 240 degrees; the measured 270 goes on board v4.
+- **The lights** are the wheel's own: one single at each side and eight over the screen.
+- **The face** is forged carbon and the controls are gold anodised. The face is on by default; the OSD's Housing row turns it off, and everything else stays legible (TJX, 2026-11-29).
+- **The knurled rotaries** of `main` came from a misreading of R1. They stay until Lead · Design answers question 1 in `TASK.md`.
+- **The brief's lap delta and sector strip are dropped:** the game's lap data is not verified. In their place: a tunnel of rev rings, a 2.5 g friction circle, power, and a trace of throttle, brake and steering.
+- **TC and ABS lamps are derived** from throttle, brake, slip and deceleration, and are labelled as derived until the real-game check.
+- **The screen has no bloom.** Only the lights glow, by 6 px. The `shift` colour belongs to the lights alone.
+- **The chin** carries the car's logo in the centre (180 x 28 px on `main`) and the driver's name to its left (240 x 24 px).
+- **Not taken:** R1's red C-shaped arc and its outlined digits.
+- **Merged is not accepted.** The design sign-off of 2026-12-01 says no, with 49 confirmed findings: GitHub issue 95, still open on 2026-12-21.
+- **A compact layout is owed** for the binnacle (Orchestrator · Scrim & dash fit, 2026-12-16): 1200 x 540, gear cap at least 168, speed at least 84, anything that is read at least 42, all light inside the box.
 
-- The rejected patterns closest to this dash ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)): procedural-only hardware ("straight factory"), one slab with blobs stuck on, flat modern widgets, a material that shows only at 2x zoom.
-- A forged carbon that reads as "crushed foil or a plastic bag" (the cold reviewer at seed 2911) or as "blurred grey camouflage" (the audit); flat grey lozenge buttons; gold rings that look pasted on.
-- A generic arc tach with TC and ABS as plain text (the audit): the recreation needs a side-by-side with the real wheel display.
-- Siblings it must not be mistaken for: `BoschDdu` (anodised body, black glass face, 2 + 6 + 2 brow LEDs and side columns, a small 270° gauge with the gear in a beam), `AmgOneF1` (F1 wheel display, wheel-rim shift lights), and `RevueltoCorsa`, whose brief asks for larger, flatter forged chips than this dash's (HANDOVER "What sibling dashes must know"). The tunnel motif is shared with `AmgMbuxSuperscreen` and `VisionSpatialGlass` as an idea only; here it sits inside the counter as its depth.
-- Open review findings to remove: the knurl aliasing and seam at 9 o'clock, the spun caps' streak across the key and doubled under G, the face darker and coarser than the real wheel's silver marble, the hood as a 0.7 copy of the cockpit, the gear entry crossing "RPM x1000" for two frames.
+## TJX's words on this dash
 
-## Done means
+No verdict on its look is on file. Still binding:
 
-The Done rule (CATALOG.md, "The auto-chain"): on a freshly fetched `origin/main`, this folder holds `RESEARCH.md` and `HANDOVER.md` and `mod.rs` does not contain `Scaffold::new`. That holds today. Done is not TJX's acceptance: the rework by the design sign-off board is still to come.
+- 2026-11-29: "remember we also have a version of this without the slab"
+- 2026-11-29, on every dash's logo zone: "car brands do have to change when you change car or the user can add there name in the OSD"
 
-This dash's own bar on top of that:
-- The signature moment, as shipped: the ten lights fill outside-in from 0.75 of the shift point and take `shift` at it; on the limiter only the strip strobes at 10 Hz while the arc holds `primary`, the tunnel steady `primary` and the red band full `warning`.
-- Both views: cockpit inside 1440 x 560 round (1920, 1835) and hood inside 1760 x 400 round (1920, 1760), face on and face off.
-- The recognisable parts, checked as the frozen inventory F1 to F11: forged carbon readable at full frame, a round counter at least 40% of the window wide numbered 0 to ceil(limiter) (0 to 12 on an 11,100 rpm car), blue lit arc, exactly 10 lenses (8 in the partition, 1 on each shoulder), gear centred on the dial, tabular speed, TC and ABS lamps dark unless derived, gold knurled rings read as machined metal.
-- Tests: `scale_top_rounds_the_limiter_up`, `numerals_never_crowd_at_any_scale_top`, `layout_stays_inside_the_envelopes_and_clear` pass (`cargo test -p fh6-clusters valkyrie_lmp1`).
-- Every other exit criterion: CLUSTER_PROMPT.md "Exit criteria".
+## The rev limiter
+
+The wheel's own lights and the counter. This is what the code on `main` shows today; TASK items 3 and 5 change the parts named under the table.
+
+| State | What shows |
+|---|---|
+| Rest | ten smoked lenses, unlit; the counter's arc at the rpm; a dim red band from the shift point to the end of the scale |
+| Build-up | from 75% of the shift point the lenses fill from the outside in; the tunnel's seven rings light one after the other, from the gear outwards |
+| Shift | all ten lenses steady in `shift`; they let go 120 rpm lower |
+| Limiter | all ten lenses strobe at 10 Hz; the red band and the tunnel are full and steady; the gear pulses at 2 Hz after 0.5 s |
+
+- The strobe breaks the 42 px rule: one lens is 76 px wide, and all ten flash.
+- The tunnel's last ring lights at 91.5% of the limiter (`mod.rs`), before the shift point and not with the lights.
+- In top gear the shift look stays off; the limiter still shows.
+
+## What must be recognisable
+
+The blue counter with the gear in it; the ten lights over it; the forged carbon plate that narrows to a flat foot; gold controls at both sides. It must not be taken for `BoschDdu` (anodised box, LED brow), `AmgOneF1` (lights on a wheel rim) or `RevueltoCorsa` (larger, flatter chips).
+
+## Never
+
+- Carbon that reads as "crushed foil or a plastic bag" (cold reviewer) or "blurred grey camouflage" (audit of 2026-12-01).
+- Flat grey lozenge buttons, or gold rings that look pasted on.
+- A lap figure from packet fields that nobody has checked in the game.
+- The hood view as a 0.7 copy of the cockpit view.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) (six passes) | exists |
-| Handover | [HANDOVER.md](HANDOVER.md) | exists |
-| Sources | RESEARCH.md "Sources" and pass 3 | exists; no Drive `references\` folder or `SOURCES.md` (AHP1 no) |
-| Reference photos | R1 (Aston Martin's press interior) and R2 (the licensed replica's dashboard), images 13 and 40 of the TweakTown replica review; looked at in the browser, not copied | not stored anywhere |
-| Penpot page | `07 · ValkyrieLmp1` (`0642f537-df59-8061-8008-fdd5a2ae4179`), ids in [README.md](README.md) | exists; no board PNG saved |
-| 4K masters | Google Drive `FH6 WheelDash v2 - 4K Masters\valkyrie_lmp1\` (list in HANDOVER "Assets and masters") | listed in the handover; Drive was not mounted on 2026-12-01, so unverified here |
-| Runtime assets | [assets/clusters/valkyrie_lmp1/](../../../../../assets/clusters/valkyrie_lmp1/) and its [ASSETS.md](../../../../../assets/clusters/valkyrie_lmp1/ASSETS.md) | `wheel_{cockpit,hood}_k{0,1,2}.png` and `prebuild/` |
-| Recipe | [recipes/valkyrie_lmp1.rs](../../../../../tools/asset-forge/src/recipes/valkyrie_lmp1.rs) | exists (hero library) |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | exists |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md): `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` | exists |
-| Goldens | `tests/golden/images/ValkyrieLmp1_0[1-4]_*.png` and `ValkyrieLmp1_hood_0[1-4]_*.png` | written by main's regeneration on WSL lavapipe (`b9e65d5f`, 2026-11-30), after the merge; the thread wrote none |
-| Handover shots | `docs/handover-shots/cluster-valkyrie_lmp1-*.png` | six files |
-| Renders | the thread's at `D:\FH6\shared\scratch\from-e_2026-12-08\fh6-scratch\valkyrie\final\` (moved from `E:\fh6-scratch` on 2026-12-08; `f_brand`, `f_name`, `f_both`, `f_off`); the audit's at `D:\FH6\audit\2026-12-01\renders\ValkyrieLmp1\` | outside git |
-| `D:\FH6\dashes\valkyrie_lmp1\research\` | copies of RESEARCH, HANDOVER, README, spec and the branch worktree's module folder | exists |
-| `D:\FH6\dashes\valkyrie_lmp1\boards\` | no board export copied yet | empty |
-| `D:\FH6\dashes\valkyrie_lmp1\masters\` | asset-forge outputs and the branch runtime set | exists |
-| `D:\FH6\dashes\valkyrie_lmp1\renders\` | mockups, goldens from `main`, handover shots, the thread's scratch | exists |
-| `D:\FH6\dashes\valkyrie_lmp1\review\` | review images (cvd cockpit and hood, flash, board, mirror) | exists |
+| What | Where |
+|---|---|
+| P1, P2, P3 | [wheel](https://cdn.rmsothebys.com/1/d/3/1/4/9/1d314951b005c6f3e54fd014433887348005e0cf.webp), [plate](https://cdn.rmsothebys.com/f/3/0/3/2/c/f3032c235337b030ddecc4181afaeaa92e85af7a.webp) and [screen](https://cdn.rmsothebys.com/1/e/9/4/f/2/1e94f29680ab1c72b3f22a9b2ccd02e01d496332.webp) of [RM Sotheby's lot r0028, London 2025](https://rmsothebys.com/auctions/lf25/lots/r0028-2024-aston-martin-valkyrie-coupe/) |
+| R1, R2, S1, S2 | [reveal photo](https://static.tweaktown.com/content/1/1/11650_13_simagic-aston-martin-valkyrie-steering-wheel-review_full.jpg), the replica's [screen](https://static.tweaktown.com/content/1/1/11650_40_simagic-aston-martin-valkyrie-steering-wheel-review_full.jpg), [light panel](https://static.tweaktown.com/content/1/1/11650_14_simagic-aston-martin-valkyrie-steering-wheel-review_full.jpg) and [light settings](https://static.tweaktown.com/content/1/1/11650_32_simagic-aston-martin-valkyrie-steering-wheel-review_full.png). No photo is stored yet: TASK item 2 |
+| Board exports (SVG) | `D:\FH6\dashes\valkyrie_lmp1\masters\google-drive\board_v3\` |
+| Masters | `D:\FH6\dashes\valkyrie_lmp1\masters\google-drive\` (`comfyui`, `hero_valkyrie_cockpit`, `hero_valkyrie_hood`) |
+| Last full render set | `D:\FH6\dashes\valkyrie_lmp1\renders\ValkyrieLmp1\` (2026-12-01) |
+| Limiter before and after | `D:\FH6\dashes\valkyrie_lmp1\review\revs-adopt\` (2026-12-16) |
+| Audit | `D:\FH6\audit\2026-12-01\findings.md` |
+| Recipe | [valkyrie_lmp1.rs](../../../../../tools/asset-forge/src/recipes/valkyrie_lmp1.rs) |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Hypercar is number 2 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: issue 95 closed with an answer for each finding; the light panel, the carbon and the gold controls beside P1 and P2 at the same size with no part that reads flatter; both views laid out for themselves; every value legible with the Housing row off.

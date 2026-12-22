@@ -58,7 +58,7 @@ const FROST_FIBRE_LIGHT: f32 = 0.15;
 /// Where the forged texture's tile starts on the plate (`mat::forged`'s `origin_px`, object px). At 0 the v3b layout put its
 /// largest flake (about 1300 px², one flat grey landmark) in the plate's top-right; here the
 /// largest flake inside the plate is about 660 px² (searched over the tile on a 16 px grid).
-const ORIGIN: [f32; 2] = [-1856.0, -1920.0];
+pub const ORIGIN: [f32; 2] = [-1856.0, -1920.0];
 /// The corner sprite's own texture origin. It repeats at all four corners of every plate, so one
 /// big flat flake in it is a landmark four times over (Project Lead's 1:1 look, 2026-12-15:
 /// at [`ORIGIN`] the corner held a 620 px² flake); here its largest is about 200 px².

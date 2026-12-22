@@ -1,83 +1,86 @@
 # LumenEtch: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- On the branch `claude/orch-liquid-glass-d0376d` (PR 93, open, head `8e469a0c`, 2026-12-15 13:48 UTC): research step 1 and the board records. On `main`: only the scaffold in `mod.rs` and the older research note. No code, texture or render exists.
+- Board v1r3 (2026-12-08) came back from the design review of 2026-12-09 with "no" on glass, on the lit sill and on the rising light. R0 has not passed. Measured again on 2026-12-22 with `visual-review glance`: gear 17.3:1, speed 10.1:1, sill 1.7:1 in cruise and 2.1:1 at redline, where 3:1 is needed.
+- Lead · Design ruled on 2026-12-22: frost inside the cut only, never on a face; the fed sheet's side edges catch light, thin, at most 0.35.
+- Its own chat has been in the start queue since 2026-12-16 09:10 UTC and has not started: the queue stays paused until memory allows (1.8 GB free at 2026-12-22 10:11 UTC, `D:\FH6\orchestrators\efficiency\LOG.md`). No picture has been posted yet: there is no `POSTS.md`.
+- Needs: Penpot, then a build slot, then the 3070, then WSL goldens, then a panel seat. The drafts of v1r4 need no lane.
+- These pages were rewritten on 2026-12-21 from `8e469a0c`. The old ones are in `D:\FH6\dashes\lumen_etch\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` is the scaffold (`Scaffold::new`).
-- Research: the pre-research [RESEARCH.md](RESEARCH.md) of 2026-11-28; not yet checked by a dash thread.
-- Board, assets, code: none. Recipe registered, empty. No pre-build kit.
-- Goldens: 4 scaffold goldens (cockpit).
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Draw the gear window of board v1r4 at 1:1 as an SVG, offline, with `visual-review render-svg` (BRIEFING Update 8: no Penpot seat, about a second a picture). Twelve clear sheets 10 px apart, seen from the driver's eye, so that their top edges climb 3 px each. The 5 in upright scored lines, 3 px on a 6 px pitch, inside its 3 px cut line, with the unlit engravings at 2.5% and the fed sheet's side edges lit, thin, at most 0.35. The lit slot below, with its hot spots. Put it beside references 17 and 01 on one sheet and run `glance`: the gear keeps 7:1.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no LumenEtch section).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Open the thread and keep a before
-Open with `DASH LumenEtch`, the task, the rule files and what done looks like; draft pull request with the first push. Render the scaffold and keep `02_mid_cruise` full-frame.
-- Done when: the introduction is posted, the draft PR is open, the before render is saved.
+### 1. Board v1r4, with everything R0 must see
+Lane: Penpot
+Draft offline; only the reviewed final takes a seat. One round holds the four states, the four rev pictures, a board with gear 10, the logo zone and the lit side edges. The cut line is 3 px (Lead · Design, 2026-12-22, no. 212). Draft the board of item 10 from the same parts in the same round.
+Done when: all four states show sheets with thickness, a lit slot with hot spots, and a scored band in two halves whose head is half as bright as its foot; rest, build-up, shift and limiter differ at 960x540 and in grey; the sill reads 3:1 when lit and stays under 0.20 at rest, the first line too; the 17 dots are gone and the strobe has its own pane under the gear; the hairline is the gear sheet's top edge or gone; the tyre plan is filled engraving or gone; the Porsche wordmark reads at 1:1; RESEARCH.md has its "Housing in the wheel delete" section.
 - Done: no
 
-### 2. Check and extend the research (step 1)
-Check every point of RESEARCH.md; fetch the 12 references; open the cast-acrylic data sheets and US 5,901,266; decide PMMA or N-BK7 ("crystal"). Send the five LIBRARY GAP lines to the coordinator.
-- Done when: RESEARCH.md carries each point confirmed or corrected, the material choice and the five-golden notes.
+### 2. Glass study from the kit
+Lane: a build slot, the 3070
+Done when: an `OpticalGlass` render of one gear stack in PMMA stands beside the board at 1:1, and its edges read as clear acrylic.
 - Done: no
 
-### 3. Reuse gate (step 1b)
-Run KPR1–KPR5; record the reuse (`OpticalGlass`, `VirtualLight`, `shift`, `speed`, `tyre_slip`, blue-noise tile, `liquid_glass` studio); compare the `etched_glass_grain` candidate.
-- Done when: the answers are in RESEARCH.md.
+### 3. R0, asked once
+Lane: a review
+Done when: P1 is posted with its row in `POSTS.md`, the request names the rev limiter's placing, and Lead · Design has passed v1r4 or a later round.
 - Done: no
 
-### 4. Penpot board (step 2)
-On `07 · LumenEtch`: the 1200×500 slab seen only by its two face edges, the etched gear with cut line, speed, 40-line arch, 17-dot strip, tyre plan, hot spots at the base and the bright top edge; the light-pour show, the gear change, the limiter; four cockpit states. Record the rulings on frost, slab and assets (RESEARCH.md §9 items 1, 2, 7). Write the page and board IDs into README.md.
-- Done when: four states and the signature moment are on the board, the rulings are written, IDs recorded, exports in `D:\FH6\dashes\lumen_etch\boards\`.
+### 4. Engraving texture
+Lane: the 3070, a review
+One FG1 sheet holds both candidates: the ComfyUI frost (seed 620001) and HyperbolicTiles' computed grain.
+Done when: the 4096 px frost tiles, reads as laser engraving beside reference 08 at the size it has on the dash, and passes Asset check.
 - Done: no
 
-### 5. Add the optics first
-Add PMMA and the light-guide section to `docs/specs/optics.md` with sources, and ask the coordinator to schedule `Dispersion::PMMA` and the light-guide functions in `fh6_kit::optics` with their tests.
-- Done when: optics.md holds both sections and the kit work is merged or scheduled.
+### 5. Stacks and sill in Blender, to the film's bar
+Lane: the 3070, a review
+What reads flat today: the glyphs have one value, nothing has an edge, and there is no base. One run gives the still plate, the LED sprite, the strobe pane and the fed edges, so that Asset check gets one row.
+Done when: beside film still 03 and reference 17 at the same size you can count twelve top edges, see into the slot and name the light in the base's lacquer; one LED sprite added 38 times gives the lit sill of the board; Asset check and Lead · Design say yes.
 - Done: no
 
-### 6. ComfyUI frost (step 3)
-Make the cast-acrylic frost micro-texture (4096² seamless, height plus scatter weight, ≤4%) on the cloud lane; vet at 1:1.
-- Done when: the master is on the FH6 drive with an `ASSETS.md` row.
+### 6. First build
+Lane: a build slot, the 3070
+Done when: `mod.rs` draws the board in all states with no scaffold, the light-guide numbers and rev states have unit tests, the matrix row lists every field used, and the direction check is posted.
 - Done: no
 
-### 7. Blender reference render (step 4)
-Render the edge-lit engraved PMMA slab in Cycles (3840×1600 master) and bake the frost normal in `recipes/lumen_etch.rs`; compute the LED angular LUT.
-- Done when: the runtime files are in `assets/clusters/lumen_etch/` with `ASSETS.md` rows, masters on the FH6 drive, and κ and λ are calibrated against the render.
+### 7. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: the blind read passes, the flash audit passes on the held limiter and `diff` shows the strobe inside its pane, the gear's top half passes the blur gate, the live bench is inside the budget active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 8. First build and direction check (step 5)
-First build with the etch lit from the bottom bar and the data roughed in; post it; run the DC review and post `DIRECTION CHECK LumenEtch`.
-- Done when: the decision and findings are in the handover draft.
+### 8. Handover, closing review and panel
+Lane: a review, a panel seat
+Done when: every closing line is answered, orch-liquid-glass has run the gate and the six-lead panel, and each confirmed finding is fixed.
 - Done: no
 
-### 9. Build (step 6)
-Implement the capped graded etch (ε 25) inside the gear and speed, the uniform etch on the arch and tyre plan, throttle to LED flux 85–100% with λ fixed at 600 (or the brief's λ mapping labelled MODEL), the 40 arch LEDs outside-in with hysteresis, the 17-dot strip, the tyre plan's thermal steps (MODEL until check C) and slip outlines by weight and colour, the front-axle brake tick, "10+" above gear 10.
-- Done when: unit tests assert the values listed in AGENTS.md "Done means".
+### 9. Merge
+Lane: a build slot, WSL goldens
+Done when: rule 16 holds on one head and `MERGED LumenEtch` is posted.
 - Done: no
 
-### 10. Verify (step 7)
-`preview-export` (GPU under 0.5 ms; brief estimate 0.15 ms), goldens on WSL lavapipe twice, parked/dimmed cost, `dash_gates` with the updated matrix row (throttle, brake, G, tyre temps and slip), clippy, rustfmt, the live bench against a scaffold baseline.
-- Done when: every number and output is in the handover.
+### 10. Compact layout for tight binnacles
+Lane: Penpot, a review, a build slot, WSL goldens
+It has its own board and R0 (shared rules, section 6), and items 1 to 9 do not wait for it. Set its scored lines in screen pixels, not in layout units: at half size a 3 px line would be 1.5 px and shimmer.
+Done when: its R0 has passed, `mod.rs` draws it, the glance gate passes at its size in the car, and, if it lands after the merge, the change panel has passed.
 - Done: no
 
-### 11. Product page and handover (steps 8 and 9)
-Generate `mockups/LumenEtch/index.html`; write `HANDOVER.md` with the departures (material, throttle mapping, floor or graded etch, stylised timings, frost and slab rulings, assets).
-- Done when: `HANDOVER.md` exists with every template section.
-- Done: no
+## While you wait
 
-### 12. Closing review, panel and merge (step 10)
-Walk the checklist, run the review skills once each, the six-lead panel (`hmi-design-director` on hat 3A) and the checker; fix confirmed findings; post `REVIEW PANEL LumenEtch`; merge by AGENTS.md rule 16.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
+- Write `stack.rs`, with no `Painter`: the view from the driver's eye (755 px above the anchor, 1,892 px away), the loss through the sheets in front, the fan share F. Its tests: 3 px a sheet at the gear window's top edge, 0.419 behind eleven sheets, F 0.5 above the last LED and 0.10 at 0.57 of the height.
+- Write `sill.rs`: 19 pairs closing on the gear, the front pair's share, shift, limiter and breath. Its tests: a low-rev car, a high-rev car, an EV, top gear with no shift cue.
+- Write the recipe `lumen_etch.rs` in `tools/asset-forge/src/recipes/` from the Blender plan. It renders once v1r4 has passed.
+- Measure reference 09: how far up its three hot spots reach before they merge, against 0.553 of their spacing. The LED sprite follows that picture.
+- Lay out the FG1 sheet at one scale: film still 03, references 01, 09 and 17, and an empty place for our crop.
+- List the departures in RESEARCH.md: an even glow, no dark crossings, a capped veil, every numeral on one spot, LEDs in place of lamps.
 
-## Review loop (2026-12-09)
+## Open questions
 
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| Units and offsets of tyre temperature and slip | a run in the real game | 2026-12-01 |

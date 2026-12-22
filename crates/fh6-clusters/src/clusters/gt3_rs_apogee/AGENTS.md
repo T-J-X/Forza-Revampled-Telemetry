@@ -1,94 +1,104 @@
 # Gt3RsApogee: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other step.
+The cluster of the 992.1 Porsche 911 GT3 RS, the car sold with the Manthey Kit: an analogue rev counter with a Racing Yellow numeral ring between two angled 7-inch screens.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md). `RESEARCH.md` and `spec.md` on `main` still describe the dropped spaceflight idea. The ones in force are on the branch (`RESEARCH.md` section 12).
 
 | Field | Value |
 |---|---|
-| Dash | `Gt3RsApogee` (`gt3_rs_apogee`), display name "GT3 RS Apogee" |
-| Build # and catalog row | build #20, catalog row 54 (new) |
-| Category and shelf | Supercar, shelf 2 |
-| Family | Classic Analog ([classic-analog.md](../../../../../docs/design/families/classic-analog.md)) |
-| Target | `inspired`: keep the named parts of the 992.1 Porsche 911 GT3 RS cluster (game ordinal 3781), measured from the real car, and list every departure with its reason |
-| Views | cockpit only (anchor (1920, 1835), envelope 1440 × 560); no hood variant |
-| Pattern-setter | no (the family's is `PorscheAnalog`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold |
+| Names | `Gt3RsApogee`, `gt3_rs_apogee`, "GT3 RS Apogee" |
+| Build | #20, catalog row 54 |
+| Category, shelf | Supercar, shelf 2 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md) |
+| Target | `recreation` in the branch's `spec.md`; the catalog still says `inspired` |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · Gt3RsApogee`, `180be92d-cb84-806f-8009-07ebc92767a3` |
+| Branch and PR | `claude/dash-gt3-rs-apogee`, PR 133 (draft) |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+## Who you are
 
-## Who leads
+You have 39 years of experience as the instrument maker who builds and re-dials the analogue rev counters of Porsche's GT cars: you have turned their stepped dishes, set their light-guide needles and batons, sprayed their coloured numeral rings, and measured finished counters from the 964 RS to the 992.1 GT3 RS. On this dash you answer for the counter: laid over photo 01 at the same size, each edge sits where the car has it, or the difference has its own D line.
 
-Design Council hat 3B (classic analog, horology, GT7 and motorsport, by the phase 7 mapping). Root AGENTS.md gives 3B `PorscheAnalog`'s mandate: crisp 992 GT3 Weissach dial ticks, an illuminated needle hub and a sequential shift ring. This dash keeps the 992 GT3 RS's recognisable parts but drops the hub on purpose (D1, D2 in RESEARCH.md).
+R below is the counter's outer radius: 715 px on photo 01, 268 px on the board. Every measured edge stands in the Blender plan of [SKILLS.md](SKILLS.md).
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens (`PorscheAnalog` for the family) and the references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the 12 docking lights strobe; the two yellow assist bars and the apogee marker stay steady; digits hold by hysteresis; static ring parts stay at or under 0.20 relative luminance.
-- DESIGN_BAR §5: vet the kit's sprites and textures at 1:1; check the envelope, 4-digit power and a square emblem; 3× macro crops of the ring, craft and fasteners; goldens on lavapipe in WSL only.
-- Family spec (Classic Analog): one moving light over height and tangent fields, true-black faces, depth from stacked layers, every static surface at or under 20% luminance; the limiter strobe on the visor only and a steady wash from 92%; the `needle` spring (T 0.07, ζ 0.75, feed-forward).
-- Target `inspired`: kept parts are the one physical rev counter between two side instruments, the gear and speed window in the dial, the 240° sweep with whole-thousand numerals, the shift assistant's two yellow bars, the yellow 12 o'clock mark, the Track Screen idea and the turned scale of the 992.2 (RESEARCH.md §1.1); departures D1 to D7 (RESEARCH.md §1.4).
-- Category Supercar, "A render must show": "A named car whose recognisable display parts are there. A production screen or dial, not a race logger."
-- Real geometry and maths row (CATALOG.md, "Other categories"): Kepler orbits, a transfer ellipse between two circles; r(θ) = a(1 − e²) ÷ (1 + e cos θ), a = (r₁ + r₂) ÷ 2, e = (r₂ − r₁) ÷ (r₂ + r₁); brightness by vis-viva v² ∝ 2 ÷ r − 1 ÷ a; r(0) = r₁, r(π) = r₂, and speed at the low point ÷ speed at the high point = r₂ ÷ r₁.
-- Brief's Risk line: every space part does a driving job (the ball is the G and slip display, the plot is the shift coach) or is cut; the transfer plot never reads as a map or navigation; no warped grid (`GeodesicWell` owns it); the 3D ball moves only with real forces at rank 4 luminance; budget est. 0.25 ms (one mesh of about 2,000 triangles, two ellipses in chunks of 8 segments).
-- Pre-research corrections: θ restarts at 0.59π to 0.86π after an upshift, so measure θ from each gear's learned landing rpm; "300 ms on the fast spring" cannot happen (fast settles in about 126 ms, slow about 272 ms); the real red zone starts at the limit, so "red zone ends at 12 o'clock" runs against the car; angular velocities are decoded, so real FDAI rate pointers are possible after check C; the target stays the 992.1 car.
+- **The bezel is broad, and its glint is outside.** It is a satin band from 0.88 to 0.96 R with a rolled black edge round it: 0.12 R in all, where board v10.4 draws 0.06. The band is blasted: fine grain, no turning rings, one soft lobe of light. The bright hairline runs on the outer edge only. The recipe has a polished inner chamfer and a spun face: change both. (photo 01, measured; photo 02)
+- **Below the bezel stands a black mirror.** The wall from 0.88 down to 0.84 R is gloss black and repeats every lit baton at 0.3 to 0.6 of its light. Make the wall gloss in the plate, and draw the repeat in code on the frame the baton lights. (photo 01, measured)
+- **The batons fold over a step.** Between ticks and ring lies a satin ledge, 0.73 to 0.78 R. Each baton is one moulded light guide, 0.105 R long, that lies on the tick floor and bends over the ledge. Board and recipe have no ledge and flat bars. (photo 01, measured; photo 02, batons 5 and 6)
+- **The 500 tick is wider, not longer.** Nine yellow ticks stand between two batons, all 0.04 R long; the middle one is twice as wide, 1.5 against 0.7 degrees. Board v10.4 makes it longer at the same width. (photo 01, measured)
+- **The needle is a light guide, not a painted blade.** It is a bar 0.04 R wide with a lit core half as wide between polished flanks, an unlit black tip from 0.70 to 0.77 R and a black tail. It stops where the ticks begin, so it never hides the rev cue. Ours runs to 0.92 R, through them. It crosses a yellow ring, so ours is white with a dark edge ([TASK.md](TASK.md), item 1). (photos 01 and 02, measured; photo 12 for the white one)
+- **The face gives the needle back.** The smoked face is gloss: a second needle, about a third as bright, lies about 0.04 R above the real one and parallel to it. A soft shadow alone leaves the needle printed on the face. Draw the sprite twice. (photo 01, measured)
+- **The hub is a turned cap.** Its flat face is cut in rings and shows a fan of light: the brightest sector is 14 times the darkest, and the fan stays put while the needle turns. `mat::brushed` on a dome cannot make it. (photo 01, measured)
+- **The counter overhangs its foot.** The pillar is 0.65 of the counter's diameter at the top and 0.73 at the bottom, so black shows left and right of the dial. On board v10.4 it is 1.06: a card behind a clock. (photo 01, measured)
+- **A coloured ring carries small figures.** The ring is 0.13 R wide on photo 01 and about 0.16 R on TJX's yellow one; the numerals are 0.09 R high, with nothing between them. Board v10.4 has 0.22 R, 0.15 R and ten dots, because black on dim mustard needs bigger figures. On one constant yellow the car's ring width and numerals are enough: take them ([TASK.md](TASK.md), item 1). (photos 01 and 12, measured)
 
-## TJX's words
+You send it back when:
 
-On this dash: "the gt3 rs inspired would look dope with an out of this world design" (TJX, 2026-11-28, recorded in the dash's brief in CATALOG.md).
+- an edge of the counter is more than 0.015 R from its value in the plan and has no D line;
+- a lit tick is hidden by the needle at any revs;
+- a dark card shows beside the counter at the height of the hub;
+- the bezel has a bright line on its inner edge or turning rings on its face;
+- the fan on the hub turns with the needle, or its brightest sector is under 5 times its darkest.
 
-On its family's pattern-setter: `PorscheAnalog`, merged on `main`, "amater hour" (TJX, 2026-12-01, recorded in `D:\FH6\audit\2026-12-01\findings.md`, which adds "Rework first").
+## Settled decisions
 
-On every dash (from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)):
-- 2026-11-27: "exactly we want 2027 future not anything less just modern in all fairness".
-- Early procedural-only previews, 2026-11-23: "force it to use blender and comfyui, we want the best not subpar".
-- On the Gt7HoodPro hardware plate, 2026-11-28: "i like what you made" (rendered hardware kept dim, live data on top).
+- **Which car:** TJX asked on 2026-12-15 for the newest GT3 RS with a Manthey kit. The research found that this is the 992.1 car: no 992.2 GT3 RS had been shown, and the kit changes nothing in the cockpit. orch-supercar confirmed it on 2026-12-22: the 992.2 versions are not part of this dash.
+- **Dropped:** the spaceflight idea of the catalog brief (ball, cage, transfer plot, docking lights) and the three 992.2 versions of board v9.
+- **Counter:** 0 to 10 with 5 at 12 o'clock, 24 degrees per 1,000 rpm, black numerals, white needle with a dark edge.
+- **The ring is one constant yellow** all the way round, at most 0.50, as the real one is yellow all the time ([TASK.md](TASK.md), item 1). It no longer lights with the revs: the needle alone reads them. This replaces the decision of 2026-12-15, mustard `#8C7A17` at rest and RS yellow `#F2D31B` up to the needle; `#F2D31B` itself reads 0.66, so it has to come down.
+- **Window in the counter:** a straight top edge, the speed at 60 px over its unit, the gear at 96 px on the right as the hero.
+- **"GT3 RS"** stands in upright Titillium Web Black, because Porsche's own lettering is not free to ship.
+- **Left screen:** round speedometer in mph, on the car's own mph scale; km/h follows the driver's unit setting (Lead · Design, 2026-12-22; board v10.4 still shows km/h). A short yellow pointer; inside it the car from above with four tyre temperatures; fuel below. The game sends no aero setting, so the real aerodynamics page cannot be shown.
+- **Right screen:** the G-force page, then total g and lap time.
+- **Plate terms** (Lead · Design, 2026-12-16 11:30): the side screens read as angled glass, a black field with one soft reflection and a graded chamfer, not flat navy cards. The counter's bezel reads as machined metal; blasted satin anthracite meets that term ([TASK.md](TASK.md), item 3).
+- The other differences from the car are lines D11 to D23 in the branch's `RESEARCH.md` 12.1. The edges measured on 2026-12-22 are not among them yet (TASK.md, item 1).
 
-## What it must never look like
+## TJX's words on this dash
 
-- `PorscheAnalog`: no five tubes, no hub cap, no lenses in the bezel, no G plot in a tube (RESEARCH.md §1.3). The audit's findings on `PorscheAnalog` are the failure modes of this family to avoid: dials stacked like coasters, dark glossy plastic bezels with one thin highlight, flat dark grey faces with no printed-ink look or crystal reflection, a gear lens pasted over the scale, the speed shown twice.
-- `AmgMbuxSupersport`: no flat torque and power wings; the side parts are round instruments with physical depth.
-- `GeodesicWell`: no gravity-well lattice or warped grid.
-- A costume: two ideas glued together with space parts that do no driving job.
-- A navigation map: the transfer plot has no ground, no map lines, no latitude or longitude.
-- Flat vector fills where the ring, craft, ball and fasteners should be rendered hardware.
+- 2026-11-28: "the gt3 rs inspired would look dope with an out of this world design"
+- 2026-12-09: "Amazing gt3 RS I'm looking forward to a lot"
+- 2026-12-10, on the board before: "it looks kind of basic", "I was kind of expecting a more modern GT3 RS, like 2023."
+- 2026-12-15, with photos of the yellow ring: "gt3 i want this", "thats not this gt3 rs though", "i want all"
+- 2026-12-15, the last word on the car: "do research on the most modern 2026 gt3 rs porsche the insanely fast one, the one you can get with a mantai kit thats the dash i want"
+- 2026-12-01, on PorscheAnalog, the dash this one must not repeat: "amater hour"
 
-## Done means
+## The rev limiter
 
-The Done rule ([CATALOG.md, "The auto-chain"](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain)): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`. This dash's own bar on top of that:
-- Signature moment, the transfer burn: through a pull the craft climbs its transfer ellipse, brightest at perigee, and reaches apogee exactly at the shift rpm with the rim marker at 12 o'clock; on the upshift the ellipse closes into the next gear's circle and a new ellipse opens from it; on the limiter only the docking lights strobe while the apogee marker holds a steady `shift`; in a drift the prograde marker slides by β while the nose marker stays centred.
-- Unit tests, without a GPU: r(0) = r₁ and r(π) = r₂; with r₁ = 100, r₂ = 140, e = 1/6 and r(π/2) = 116.667; v(r₁) ÷ v(r₂) = r₂ ÷ r₁; θ = 0 at the learned landing rpm and π at the shift rpm; on the turned scale (9,000 / 8,730 / top 10,000) the limiter at +6.5° and idle 900 at −187.9°.
-- Recognisable parts: one rev counter in the middle with a part each side, the gear and speed in its centre, two yellow assist bars, the yellow 12 o'clock index.
-- Cockpit view only. The rest of the exit bar is CLUSTER_PROMPT.md "Exit criteria".
+The counter's own yellow tick track. There are no bars beside the counter (Lead · Design). Red starts at the car's live limiter, never at a printed 9.
+
+| State | What shows |
+|---|---|
+| Rest | dim ticks, dim red from the shift point to the end |
+| Build-up | ticks light yellow behind the needle from 75% of the shift point, grow long from 85%, turn amber from 93%; the red sector wakes at 93% |
+| Shift | the lit ticks go white-hot, the sector from shift to limiter is red with a light core, the gear turns bright yellow with a bar under it; all steady |
+| Limiter | only that sector flashes at 10 Hz: thick white-hot ticks, then red-dark; box 40 x 24 px |
+
+## What must be recognisable
+
+One round analogue counter, higher and larger than the screens; the yellow ring with black numerals; white batons and fine yellow ticks outside it; GT3 RS above the hub; the black window with speed and gear below it; two dark screens that turn towards the driver.
+
+## Never
+
+- PorscheAnalog's five round tubes, glossy plastic rims or flat grey faces.
+- Space parts, or shift bars beside the counter.
+- Flat navy cards as screens.
+- A km/h scale with mph written on it.
+- The old v8 plates: 21 of them lie uncommitted in the chat's worktree. Do not commit or draw them.
+- An aero, DRS or downforce setting: the game sends none.
 
 ## Where things are
 
-| What | Where | Today |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
-| Brief copy and README | [spec.md](spec.md), [README.md](README.md) | exist; the catalog brief wins |
-| Sources | Drive `gt3_rs_apogee\references\SOURCES.md` (link in RESEARCH.md §2) | not verified on 2026-12-01 (Drive not mounted) |
-| Reference photos | `D:\FH6\dashes\gt3_rs_apogee\references\` | none on D:; RESEARCH.md §2 lists 13 URLs to fetch |
-| Penpot page | `07 · Gt3RsApogee` | none yet |
-| Pre-build kit | `assets/clusters/gt3_rs_apogee/prebuild/` | README.md, manifest.json, sheet.png and `sprites/` (`rev_counter_ring_500`, `docking_light_off`, `docking_light_on`, each with three keys) |
-| Masters | `D:\FH6\dashes\gt3_rs_apogee\masters\` | `prebuild-worktree\` (the kit sheet, sprite passes, `computed\` gold Fresnel LUT, gold matcap and heat-shield coating maps); no bespoke master yet |
-| Runtime assets | `assets/clusters/gt3_rs_apogee/` | only `prebuild/` |
-| Recipe | [gt3_rs_apogee.rs](../../../../../tools/asset-forge/src/recipes/gt3_rs_apogee.rs) | registered, empty |
-| Ledger rows | `assets/ASSETS.md` | ten rows for the `prebuild/` files |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's row) |
-| Goldens | `tests/golden/images/Gt3RsApogee_0[1-4]_*.png` | four scaffold goldens |
-| Renders | `mockups/Gt3RsApogee/` (local); `D:\FH6\dashes\gt3_rs_apogee\renders\` | `renders\goldens-main\` holds copies of the scaffold goldens |
-| Boards | `D:\FH6\dashes\gt3_rs_apogee\boards\` | empty |
-| Research copies | `D:\FH6\dashes\gt3_rs_apogee\research\` | README.md, RESEARCH.md, spec.md |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\gt3_rs_apogee\research\references\`: 01 (straight on) is the master for proportions, 02 for materials, 12 is TJX's yellow ring, `SOURCES.md` lists the rest. TJX's close-up of 2026-12-15 came in chat only and is not on disk |
+| Board in force (v10.4, nine states) | `D:\FH6\dashes\gt3_rs_apogee\boards\v10_4\`, drawn by `D:\FH6\dashes\gt3_rs_apogee\boards\v10\gen_v10_4.mjs` |
+| Verdicts on it; rulings of 2026-12-22 | `D:\FH6\dashes\gt3_rs_apogee\review\R0_v10_4\R0.md`; `D:\FH6\dashes\gt3_rs_apogee\boards\v10_4_review_orch-reviewers\FINDINGS.md`; `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md` |
+| Old plates, for comparison only | `D:\FH6\dashes\gt3_rs_apogee\masters\plates\v8_before\` |
+| Posts and mailbox | `D:\FH6\dashes\gt3_rs_apogee\POSTS.md`; `D:\FH6\orchestrators\mail\Gt3RsApogee.md` |
+| Recipe | `tools/asset-forge/src/recipes/gt3_rs_apogee.rs` on the branch |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Supercar is number 4 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the counter laid over photo 01 with each edge in place or on a D line; the counter beside photo 02 at 1:1 with no part that reads flatter; the ring's yellow judged beside photo 12; the screens read as glass at an angle; the seven code items of board v10.4 closed.

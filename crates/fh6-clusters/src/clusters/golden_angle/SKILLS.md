@@ -1,74 +1,84 @@
-# GoldenAngle: skills, tools and reuse
+# GoldenAngle: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for GoldenAngle |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once | Render the scaffold (cockpit and hood) as the "before". |
-| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Fetch the 13 references of §2 (Commons URLs given). Confirm the g_lat sign on a recorded right-hand corner. Write the DGM15 pre-flight charts: seed counts per view and per c, rim motion per g, slew limits, cost of 856 and 1,592 positions a frame. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | Inventory the kit below; vet `seed_bead_26` (baked amber) and `bead_inner_sparkle` at 1:1. |
-| 2. Penpot | `penpot` MCP (copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · GoldenAngle`: the field at rest, +0.557 g (34 rays), −1.46 g (21 rays), the curled ±1 g arms, braking and accelerating breath, limiter, the gear-change ring; cockpit and hood. AHP11 checks for the pads (1000+ HP power on the left pad). |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Striped sunflower achene shell macro, 4096² seamless, at ≤4% modulation inside each bead (LIBRARY GAP). Raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | Neutral clear variant of `seed_bead_26` (three keys) so the palette ramp tints it (LIBRARY GAP); optional contact-shadow ring for overlapping beads. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Compare against the Commons head and ABOP fig. 4.2; sibling sheet against the finished Abstract dashes. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Positions on the CPU each frame (route (a) of CATALOG "What the kit can draw today"), culled to the ellipse and drawn as instanced sprites. |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); rim boiling on a sharp turn-in in the sequence. |
-| 8. Product page | — | `mockups/GoldenAngle/index.html`; read Penpot `10 · Configurator` first. |
-| 9. Handover | — | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); departures of RESEARCH.md §9; the colour-budget badge note (CATALOG Psychedelic and Abstract rule 4). |
-| 10. Closing review, panel | review skills as in the phase table; agents `hmi-design-director` (hat 3C), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers the field's motion in corners and deuteranopia on the 6% to 20–35% lit step. |
+| Stone tray, before the board | `film-grade-hardware`, `blender-hero-assets` | One picture with the pointed stone in every turn and size, unlit and lit: the review wants Blender seeds on round 2 |
+| Board round 2 | `kit-and-prebuild-reuse-gate`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | Compute the field at 4K from the tray's stones and place it as one PNG with `import_image`; keyhole, rim, gear, speed and power are live Penpot shapes |
+| Board check | `fh6-visual-review`, `driver-glance-and-motion-audit` | Arms at +0.5 and −0.21 g on a blurred sheet; one frame in the middle of a turn; cockpit and hood both |
+| ComfyUI asset | `comfyui-hero-textures` | The panorama in the last row of the Blender plan, before the plates |
+| Code | `rust-best-practices`, `instrument-motion` | Seed field, angle spring, lit order, contrast rule and flash count in a file without the painter |
+| Verify | `driver-glance-and-motion-audit`, `optical-oled-physics-audit`, `fh6-visual-review` | Slalom at 60, 120 and 144 Hz, held shift, held limiter |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- Pre-build kit (`assets/clusters/golden_angle/prebuild/`): `seed_bead_26` (38 px sprite at 1:1, rest key −135° and swing keys −160°/−110°) and `bead_inner_sparkle` (computed, 4096² master).
-- The `liquid_glass` studio plate (seed 77203) is the studio the bead reflects (PREBUILD.md).
-- HakosukaS20's `jewel_lamp_28_off` and `_on` for the ten lamps (RESEARCH.md §8; its row is 740 × 28, this dash's 760 × 28).
-- `common::shift` (`ShiftLights`) for the lamps, outside-in, strobe on the strip clock; `common::hero_gear`; `common::speed` (`TabularSpeed`); `common::tach` (`bar`) for the light bar; `common::label`; `common::type_sets` (Exo 2, Barlow Semi Condensed).
-- `fh6_kit::anim` springs and slew limiting, `fh6_kit::Hysteresis` on the lit count (one seed) and the readouts, `fh6_kit::palette` for the mod-21 ramp.
-- `housing.rs` and `review.rs`.
-- LIBRARY GAP lines (RESEARCH.md §8): neutral `seed_bead_26` variant (Blender), achene-shell macro (ComfyUI), optional overlap contact-shadow ring (computed).
+Recipe `tools/asset-forge/src/recipes/golden_angle.rs`: registered, still empty. Three light keys, masters of at least 2x reduced with `img::box_down`; exposure −4.5 stops, a knee from .12 to .35 and four soft side lights (`film-grade-hardware`, steps 1 and 3). Every seed moves, so its socket and its shadow belong to its own sprite, never to the plate. From the bottom up:
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Dish, the floor under the seeds | turned metal, `mat::spun([0.085, 0.086, 0.092])` at .42, its rings round the gear | crowned, so that the light changes across it | none | missing | between the arms at +0.56 g it shows for about 70 px at the tips: metal, over .002, not a hole |
+| Socket, one for each stone | black titanium wall that follows the lozenge, `mat::machined_alu` at [.085, .086, .096] and .36 | polished lip 1 px wide, [.24, .24, .265] at .15, bright toward the key; black inside; a soft shadow ring in the sprite's alpha | none | missing | the lip meets the neighbour's; the stone sits in it with its table level with the lip, it does not stand on it |
+| Stone, unlit | clear and neutral, `mat::sapphire`, over the socket's black floor in the same scene: alone it renders transparent in a sprite (`hero/mat.rs`) | a lozenge with rounded corners, its table 55% of the width, eight broad facets, a girdle, eight facets below, as `Part::mesh`; one small glint | none: the facets are the detail. At most the pale streak of reference 01 | missing: `seed_bead_26` is an opaque amber ball that cannot be tinted | a cut stone at 44 x 29 px, not a satin ball |
+| Stone, lit | the same stone over an `mat::emissive` lozenge of 75% of its size, in a second scene | that scene's `emission.png` (lights off), its level moved into the alpha: a bright heart of about 33 x 22 px, a dark girdle of 4 px, each facet another level | none | missing | no flat fill; the palette colours it cleanly |
+| Turns and sizes | sixteen turns of 11.25°; three sizes about 15% apart, and a stone in between is drawn smaller, never larger | the stone turns under lights that stay | none | missing | every long corner outward; each size is its own reduction from one master, no blur |
+| Rim, one for each view | black titanium land with a groove for the light, a dark ledge, a polished inner lip, a wall down to the dish | brightest 10 degrees 7 times the darkest; its own lit pass for shift and limiter | none | missing | four tones from lip to wall (FG7). No baked scale: ticks and figures follow the car's highest rpm, so they are live, at 0.20 or less |
+| Keyhole edge | the same titanium, a thin polished lip round gear and speed, a wall down to black | lit only at the upper left | none | missing | a cut-out with depth, not a mask |
+| ComfyUI asset | the panorama that dish, lips and tables mirror, on a cyclorama round the scene as in `tools/asset-forge/src/recipes/liquid_glass.rs` | broad shapes only: a low bright horizon on the key's side over dark ground. A lip 1 px wide shows nothing smaller | 4096 px master | missing | the dish has a light and a dark side, and the lips change from light to dark round the head; the same plate without it looks flatter |
 
-- Pre-build kit: `seed_bead_26` (Blender sprite), `bead_inner_sparkle` (computed). Command: `cargo run --release -p asset-forge -- --lane cloud prebuild golden_angle`.
-- Recipe: `tools/asset-forge/src/recipes/golden_angle.rs`, registered, empty body.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters golden_angle build --set golden_angle` under `gpu-lock run --lane cloud`.
-- Bespoke work the research calls for: the achene-shell ComfyUI macro and the neutral bead in Blender, each visibly used, each with an `ASSETS.md` row.
-- Masters: `D:\FH6\dashes\golden_angle\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\golden_angle\` is the fallback.
+The tray is one scene: sixteen turns at the rim's size and three sizes at one turn, each stone in its socket, at four times screen size, then the same lit from under. Dish, rim and keyhole follow as one scene for each view.
 
-## Penpot
+## Motion plan
 
-Page `07 · GoldenAngle` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\golden_angle\boards\`.
+All live constants here are a proposal until the code has them. `Signals` already smooths the G over 60 ms: add no second filter.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Divergence angle | `g_lat`, clamped to ±3 g | ±0.03 g deadband; one critically damped spring, period 0.40 s, 95% there in 0.30 s (RESEARCH 4.5); at most 2 g a second; snaps to the live value after a gap of 0.09 s | sprite positions, always drawn from the highest n down | to build |
+| Contrast of a lit stone | its own speed on its circle: r·n times the angle's rate | 0.25 up to 50 px/s, 0.09 from 100 px/s on, a straight line between; the bed between the stones takes up that light, so the lit field keeps its mean | level of the lit pass; the bed is one soft mask of the field under the stones, tinted | ruled, with no cross-fade; the flash count proves the numbers (TASK.md, item 2) |
+| Turn of a stone | its place, n·α | the nearest of sixteen baked turns; the rest, at most 5.6°, with `Painter::rotate_about`, so that the long corner never jumps | `ImagePaint` with `uv` | to build |
+| Spacing | `g_long`, clamped to ±1 g | the whole spacing times (1 + 0.06·g), on the same spring | sprite positions | to build |
+| Lit seeds | rpm | rank among the visible seeds from the highest n down, so the light comes in from the two tips to the gear; one seed of hysteresis; each fades up in 80 ms and lands exactly on its level | each stone whole before the next: its unlit picture, then its light with the level in the alpha, both `BlendMode::Normal`. One `Add` pass over the field would pile up 3 to 4 times on a spoke | to build |
+| Seed brightness | throttle | smoothed over 0.10 s, between 20 and 35% of the gear | lit pass | to build |
+| Rim fill | rpm to `limiter_rpm` | the token ribbon spring, 0.070 s, damping 0.9, with feed-forward and the three rules of `instrument-motion` section 3 (`LimiterHold` in `porsche_analog/readout.rs` is private: copy it with its test) | kit over the plate | to build |
+| Shift | `shift_rpm`, `no_shift_cue` | on and off on the exact frame, raw rpm | rim's lit pass | to build |
+| Limiter piece | `on_limiter` | `StrobeClock` at 10 Hz, 3 frames on and 3 off at 60 Hz; a 2 Hz breath with reduced flash | rim's lit pass | to build |
+| Seeds dark on the limiter | `limiter_held` | the kit holds it for 0.5 s after the last limiter frame and ends it at once on a gear change: no timer of your own (on `main` since 2026-12-22). Test a bounce of 3, 5 and 8% at 8 Hz | lit pass off | to build |
+| Gear change | gear | option: one faint ring of light from the rim to the gear in 250 ms, the way florets open (RESEARCH 3); off with reduced flash | lit pass | proposal, needs R0 |
+| Start-up | the first `race_on` the dash has seen | the same ring once, in 0.6 s; gear and speed are live from the first frame | lit pass | to build |
+| Power and its peak | power | digits held by `Hysteresis` on the raw value, 1% and at least 3 hp; the peak of a pull stays until the throttle is under 10% for 1 s | text | to build |
+| Glint on stones, lips and rim | `g_lat` | `VirtualLight` between the three keys, all of them at once | cross-fade of the keys | after the plates |
 
-| Command | Lock lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster GoldenAngle` (cockpit and hood) | build lane to compile, then `gpu.lock` |
-| `cargo test -p fh6-clusters golden_angle` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/GoldenAngle/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` and `$VR glance mockups/GoldenAngle/hood_<state>.png --anchor hood ...` | none (CPU) |
-| `$VR motion mockups/GoldenAngle/sequence` (still at steady input), `$VR flash ... --frames 30-41` | none |
-| `$VR static` over the four cockpit states plus `sequence`, and the four hood states (unlit seeds at or below 0.20) | none |
-| `$VR cvd`, `$VR stretch`, `$VR tiles ... --zoom 3` on beads at 1:1, `$VR blind mockups/GoldenAngle --seed <n> --anchor cockpit --mask <logo zone>` | none |
-| Live bench with `mock-udp` (`bmw_m4_cs`, then `parked`): `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster GoldenAngle --stats --bench-seconds 60 --bench-out mockups/GoldenAngle/live_bench.md` | `gpu.lock` (tell TJX first) |
+At steady speed on a straight road nothing moves and `animating()` is false.
 
-## Who to ask, and the asset gate (2026-12-09)
+The contrast row comes from a simulation of 2026-12-22 on both fields, with c·√n: 31 px round stones, all lit (the lozenge has 6% more area), this spring and cap, a step to 1 g and a 0.8 g slalom at 0.5 Hz, steps of 0.10 counted in any one second, the worst circle of 331 px. Of that circle 90 to 98% flashed more than three times without a remedy, and at most 4% with this one. The 5 px glint of the unlit stones alone stays at 2%. The spacing that grows makes the rim faster, so count again (TASK.md, item 2).
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Reuse
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+- `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`, and `ShiftLights` for its latch only.
+- `ImagePaint` with a `tint` for every seed: 210 to 230 stones a view with c·√n, more with the spacing that grows, in three or four images each, far under the kit's limit of 16,384.
+- FaradayMandala's branch (PR 25) for a rim that carries the revs and the 42 px strobe after its lamp row was removed.
+- The prebuild kit in [assets/clusters/golden_angle/prebuild/](../../../../../assets/clusters/golden_angle/prebuild/README.md): the sparkle map only, and only if the tray looks better with it.
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters golden_angle
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters golden_angle build --set golden_angle
+cargo run --release -p preview-export -- --cluster GoldenAngle --out D:\FH6\dashes\golden_angle\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\GoldenAngle\sequence --frames 30-41
+```
+
+## Gaps
+
+- No review sequence turns a corner: `sequence_frame` holds 0.12 g and `held_sequence_frame` 0.05 g (`crates/fh6-clusters/src/review.rs`), so the flash audit never sees the field move. Ask the coordinator for a slalom sequence; until then the field's own test counts the flashes.
+- `Part::lathe` and `Part::bezel` are round only: sweep the rim's profile along the ellipse as `Part::mesh`. `Part::jewel` is round, with too many facets above its girdle and none below.
+- `common::PathRibbon` has no public constructor for an ellipse. Ask the coordinator for one, or keep a local copy.
+- The Abstract set in `common/type_sets.rs` holds Jost at 400, and live figures need 500 or heavier. The font file is variable and another category's set already takes 500: ask the coordinator for it here, and draw the board in 500.
+- The hero library's rig takes no panorama: its `hdri` is only the strength of Blender's own studio picture. Copy the cyclorama of the Liquid Glass recipe.
+- The kit cannot relight a sprite by its normal map, so light moves only between the three baked keys.

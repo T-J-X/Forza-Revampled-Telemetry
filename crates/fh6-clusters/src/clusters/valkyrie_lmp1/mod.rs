@@ -80,7 +80,7 @@ use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
     ImagePaint, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke, TextStyle,
-    TickRing, Tokens, VAlign, Vec2, View,
+    TickRing, Tokens, VAlign, Vec2, View, LIMITER_IN_PCT,
 };
 
 /// Shift lights: one on each shoulder and eight in the centre partition.
@@ -94,11 +94,6 @@ const BAKED_LIGHTS: [f32; 3] = [-135.0, -160.0, -110.0];
 /// The renders' brightness on screen as a linear share (the studio render is lit for a
 /// monitor; in the cockpit the static structure stays under 20% on screen).
 const BAKED_GAIN: f32 = 0.55;
-/// The rpm at or above this share of the limiter enters the limiter state.
-const LIMITER_PCT: f32 = 0.985;
-/// The share below which the limiter state is left again (hysteresis, so an rpm bouncing on the
-/// limiter never flickers the dial between its two states).
-const LIMITER_EXIT_PCT: f32 = 0.96;
 /// The encoder arcs' share of their role's light, so the rank-4 encoders sit under the rank-3
 /// rev arc in the squint view (panel finding).
 const ENCODER_LIGHT: f32 = 0.55;
@@ -542,8 +537,12 @@ pub struct ValkyrieLmp1 {
     /// True until the first update: a freshly built cluster (a view switch rebuilds it) snaps the
     /// gear instead of animating an entry for a shift that did not happen.
     fresh: bool,
-    /// The limiter state, latched with hysteresis ([`LIMITER_PCT`], [`LIMITER_EXIT_PCT`]).
+    /// The limiter look of the dial and the tunnel (`Signals::limiter_held`: the car's limiter and
+    /// half a second after its last frame), so an engine bouncing off the limiter never flickers
+    /// them.
     limiter: bool,
+    /// The shift lights' release under the shift point (tokens `revStages.hysteresisRpm`).
+    hyst: f32,
     /// True while the virtual light's spring moved on the last update (the face crossfades).
     light_moving: bool,
     /// True while the smoothed power is still settling on the packet value (the share arc).
@@ -602,6 +601,7 @@ impl ValkyrieLmp1 {
             view: View::Cockpit,
             light: VirtualLight::new(t),
             shift: ShiftLights::new(PODS),
+            hyst: t.rev_stages.hysteresis_rpm,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
             power_w: Smoothed::new(0.0, POWER_TAU),
@@ -667,8 +667,7 @@ impl Cluster for ValkyrieLmp1 {
         let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
         self.fresh = false;
         self.sig = sig;
-        self.limiter =
-            sig.max_rpm > 1.0 && sig.rpm >= sig.max_rpm * if self.limiter { LIMITER_EXIT_PCT } else { LIMITER_PCT };
+        self.limiter = sig.limiter_held;
         self.palette = *input.palette;
         self.view = input.view;
         self.face = crate::housing::shown(input.config, ClusterTheme::ValkyrieLmp1);
@@ -710,11 +709,23 @@ impl Cluster for ValkyrieLmp1 {
         let light_before = self.light.angle();
         self.light.update(sig.g_lat, dt);
         self.light_moving = (self.light.angle() - light_before).abs() > 1e-5;
-        self.shift.update(&sig, &self.palette, input.t, dt, input.reduced_flash);
+        // A steady shift lamp from the shift point, the strobe only on the limiter, nothing of the
+        // shift in the top gear (car-aware revs; RL5, RL13, RL17).
+        self.shift.update_split(
+            &sig,
+            sig.on_limiter,
+            self.hyst,
+            &self.palette,
+            input.t,
+            dt,
+            input.limiter_style,
+        );
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            self.gear.update(sig.gear, 0.0, dt);
+            // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
+            self.gear
+                .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
         }
         self.speed.update(sig.speed);
 
@@ -923,8 +934,9 @@ impl ValkyrieLmp1 {
     fn draw_tunnel(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let limiter = self.on_limiter();
-        let frac = if self.sig.max_rpm > 1.0 && self.sig.rpm.is_finite() {
-            (self.sig.rpm / (self.sig.max_rpm * LIMITER_PCT)).clamp(0.0, 1.0)
+        // Full on the limiter latch's entry of the car's own limiter (`Signals::limiter_rpm`).
+        let frac = if self.sig.limiter_rpm > 1.0 && self.sig.rpm.is_finite() {
+            (self.sig.rpm / (self.sig.limiter_rpm * LIMITER_IN_PCT)).clamp(0.0, 1.0)
         } else {
             0.0
         };
@@ -1042,8 +1054,9 @@ impl ValkyrieLmp1 {
             );
         }
         // On the limiter the arc holds at the limiter (the rpm bouncing on it would flicker its
-        // head) and keeps its colour: only the LED strip changes state there.
-        let f = frac(if limiter { sig.max_rpm } else { sig.rpm }).clamp(0.0, 1.0);
+        // head) and keeps its colour: only the LED strip changes state there. Off it the arc is
+        // the rpm at once: the look holds, the figure never does.
+        let f = frac(if sig.on_limiter { sig.limiter_rpm } else { sig.rpm }).clamp(0.0, 1.0);
         if f > 1e-3 {
             let lit = pal.primary;
             // No halo: an OLED pixel does not bloom (Race Dash: no ornamental glow).
@@ -1471,5 +1484,15 @@ mod tests {
             [false, false],
             "no TC on front drive"
         );
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        let lights = |dash: &ValkyrieLmp1, pal: &Palette| -> Vec<Option<Color>> {
+            (0..PODS as usize).map(|i| dash.shift.color_of(i, pal)).collect()
+        };
+        let theme = fh6_core::ClusterTheme::ValkyrieLmp1;
+        crate::no_gpu::assert_follows_the_limiter_style(theme, ValkyrieLmp1::new, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, ValkyrieLmp1::new, lights);
     }
 }

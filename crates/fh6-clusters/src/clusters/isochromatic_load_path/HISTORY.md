@@ -52,3 +52,9 @@ Drawn after the r3 verdict (`boards\r3_review_orch-reviewers\FINDINGS.md`: the t
 - All five points of the r3 verdict are yes, measured by Lead · Design on the frames. The logo stays as it is: a logo needs about 1.8:1 at the glance, 2.5:1 is for scale print.
 - Yes to the pale blue wing on the 13 brands near the shift orange, with its test, and to the two thin edge lines.
 - Light and print may be coded now; the sheet, its edge and what is seen through it wait for stage 4. Motion, flash rate and colour-vision views come with the build.
+
+### 2026-12-22 20:12 UTC · Main merged, look test back in the card line
+TJX in this chat: "merge main and queue the look test again".
+- `origin/main` at `201ebe2f` is merged in (373 commits). Only `TASK.md` conflicted. The three pages are main's fact-checked copies of 2026-12-22 with this chat's results since r3 added: the R0 pass, draft PR 198, the look test.
+- Corrected in them, because a newer ruling or `main` says otherwise: the wing's lines may reach 0.50 at idle and in cruise (note to RL18; r3.1 measures p95 0.25 and 0.29 over the lit pixels), a brand gives way below 60 degrees of hue instead of 25 (rule G), the shift's crests never mix in ink, the limiter's three signals and `img::cap_highlights` are on `main`, and the compact layout's code comes after the merge.
+- Look test 1 (`D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet\`) waits for the card at normal priority, this time with no limit on the wait. The first try, in line from 10:56 to 14:56 UTC, gave up and never ran. Meshes, light settings and launch command were checked without the card; the script itself has not run in Blender yet.
