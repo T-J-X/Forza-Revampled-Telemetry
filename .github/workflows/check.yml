@@ -7,7 +7,8 @@
 # test-dashes    every test of fh6-clusters but its pictures, dash_gates included; after a change of pages or recipes only, the tests that read them
 # test-pictures  draws every dash (golden_images.rs), half of them on each of two machines, so that a wgpu error or a panic fails.
 #                Nothing is compared here: goldens.yml does that, on request.
-# test-rest      every test of the other crates, and parity-dump; after a change of recipes only, asset-forge's tests
+# test-kit       every test of fh6-kit: more than half of the time that the other crates' tests take
+# test-rest      every test of all other crates, and parity-dump; after a change of recipes only, asset-forge's tests
 # forge          asset-forge.exe, to download (built quickly: no LTO)
 # tools          preview-export.exe and visual-review.exe, to download (the same)
 #
@@ -76,7 +77,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal --component clippy,rustfmt; rustup default 1.100
       # Other people's crates, already compiled, so that a run builds only ours. Runs on main keep them and every branch reads them.
-      # A branch keeps none: no other branch could read them, and all branches share 10 GB. Do they ever look broken? gh cache delete --all
+      # A branch keeps none: no other branch could read them, and all share 10 GB. To start afresh, give this step another prefix-key.
       - &crates
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -158,13 +159,28 @@ jobs:
       - *tests
       - *dumps
 
+  test-kit:
+    needs: plan
+    if: needs.plan.outputs.code == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TESTS: -p fh6-kit
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      - *crates
+      - *compiler
+      - *tests
+      - *dumps
+
   test-rest:
     needs: plan
     if: needs.plan.outputs.code == 'true' || needs.plan.outputs.forge == 'true'
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      TESTS: --workspace --exclude fh6-clusters
+      TESTS: --workspace --exclude fh6-clusters --exclude fh6-kit
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
