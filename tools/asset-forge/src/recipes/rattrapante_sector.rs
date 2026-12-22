@@ -387,6 +387,9 @@ struct Picture {
     grade: Grade,
     /// The radius over which its shadow blurs, for a part whose shadow moves with it.
     shadow: Option<f32>,
+    /// The radius its teeth stand on and their pitch (degrees), for a wheel that can turn faster
+    /// than the eye follows ([`blur_teeth`]).
+    teeth: Option<[f32; 2]>,
     /// The lights to cut out of it, for a picture whose lamps burn; empty for a lit one.
     spills: Vec<Spill>,
     parts: Vec<Part>,
@@ -406,6 +409,7 @@ fn pictures(v: &View, map: &PlyMap) -> Vec<Picture> {
             keys,
             grade,
             shadow,
+            teeth: None,
             spills: Vec::new(),
             parts,
         });
@@ -518,6 +522,7 @@ fn lamps(v: &View, map: &PlyMap, lens: Frame) -> Vec<Picture> {
             ..HARDWARE
         },
         shadow: None,
+        teeth: None,
         spills,
         parts,
     };
@@ -629,6 +634,7 @@ fn plate(v: &View, map: &PlyMap) -> Picture {
         keys: &STILL,
         grade: Grade { tint: dial, ..HARDWARE },
         shadow: None,
+        teeth: None,
         spills: Vec::new(),
         parts: all,
     }
@@ -646,6 +652,7 @@ fn movement(v: &View) -> Vec<Picture> {
         keys,
         grade: HARDWARE,
         shadow,
+        teeth: None,
         spills: Vec::new(),
         parts,
     };
@@ -659,26 +666,30 @@ fn movement(v: &View) -> Vec<Picture> {
         parts::bridge(),
     );
     bridge.grade.tint = run_out;
+    let mut chrono = of(
+        "wheel_chrono",
+        "the gilt chronograph wheel's rim (one tooth is 1.2 degrees)",
+        Frame::rect(-176.0, -446.0, 352.0, 58.0),
+        pivot,
+        &STILL,
+        None,
+        // It ends under the bridge.
+        parts::chrono_wheel(22.8),
+    );
+    chrono.teeth = Some([mech::GILT[1], mech::PITCH[1]]);
+    let mut split = of(
+        "wheel_split",
+        "the split-seconds wheel: rubies in rose-gold chatons and screws on its spokes (the picture repeats every 45 degrees)",
+        Frame::rect(-388.0, -486.0, 776.0, 248.0),
+        pivot,
+        &TURNING,
+        Some(1.8),
+        parts::split_wheel(53.0),
+    );
+    split.teeth = Some([mech::LAND[1], mech::PITCH[0]]);
     vec![
-        of(
-            "wheel_chrono",
-            "the gilt chronograph wheel's rim (one tooth is 1.2 degrees)",
-            Frame::rect(-176.0, -446.0, 352.0, 58.0),
-            pivot,
-            &STILL,
-            None,
-            // It ends under the bridge.
-            parts::chrono_wheel(22.8),
-        ),
-        of(
-            "wheel_split",
-            "the split-seconds wheel: rubies in rose-gold chatons and screws on its spokes (the picture repeats every 45 degrees)",
-            Frame::rect(-388.0, -486.0, 776.0, 248.0),
-            pivot,
-            &TURNING,
-            Some(1.8),
-            parts::split_wheel(53.0),
-        ),
+        chrono,
+        split,
         of(
             "lever_l",
             "the left clamp lever, closed, its beak at the column wheel",
@@ -767,6 +778,40 @@ fn silhouette(im: &Img, blur: f32) -> Img {
     Img::from_fn(im.w, im.h, 4, |x, y| [0.0, 0.0, 0.0, DARK * soft.get(x, y, 0)])
 }
 
+/// A wheel's teeth as they look when they pass faster than the eye follows: in the ring outside
+/// `root` px the light of one whole `pitch` (degrees) spread evenly, over black, as solid as the
+/// teeth. `fr` is the frame of `im` round the wheel's centre.
+fn blur_teeth(im: &Img, fr: &Frame, [root, pitch]: [f32; 2]) -> Img {
+    const STEPS: usize = 16;
+    let mut lit = im.clone();
+    for px in lit.data.chunks_exact_mut(4) {
+        let cover = px[3];
+        px.iter_mut().take(3).for_each(|p| *p = img::srgb_decode(*p) * cover);
+    }
+    let turns: Vec<(f32, f32)> = (0..STEPS)
+        .map(|k| (((k as f32 + 0.5) / STEPS as f32 - 0.5) * pitch).to_radians().sin_cos())
+        .collect();
+    Img::from_fn(im.w, im.h, 4, |c, r| {
+        let [x, y] = [fr.x + c as f32 + 0.5, fr.y + r as f32 + 0.5];
+        let ring = (x.hypot(y) - root).clamp(0.0, 1.0);
+        let (mut light, mut cover) = ([0.0f32; 3], 0.0f32);
+        if ring > 0.0 {
+            for (s, k) in &turns {
+                let at = [x * k - y * s - fr.x, x * s + y * k - fr.y];
+                for (ch, sum) in light.iter_mut().enumerate() {
+                    *sum += lit.sample(at[0], at[1], ch, false);
+                }
+                cover = cover.max(lit.sample(at[0], at[1], 3, false));
+            }
+        }
+        if cover < 1.0 / 255.0 {
+            return [0.0; 4];
+        }
+        let [r, g, b] = light.map(|sum| img::srgb_encode(sum / (STEPS as f32 * cover)));
+        [r, g, b, cover * ring]
+    })
+}
+
 /// Adds a ±0.5 LSB triangular dither to the colour channels (encoded, 0..1) before the 8-bit
 /// quantise, so a soft roll-off does not band. Deterministic per pixel and `seed`.
 fn dither(im: &mut Img, seed: u32) {
@@ -838,6 +883,19 @@ fn keep(ctx: &Ctx, v: &View, mut pic: Picture, scratch: &std::path::Path, rows: 
                 &silhouette(&im, blur),
                 &format!("the alpha of `{}_k0.png`, blurred {blur} px", pic.file),
                 "its shadow, thrown away from the light while it moves",
+            )?;
+        }
+        if let Some(teeth) = pic.teeth {
+            let mut ring = blur_teeth(&im, &fr, teeth);
+            dither(&mut ring, i as u32);
+            row(
+                &format!("{}_teeth_k{i}.png", pic.file),
+                &ring,
+                &format!(
+                    "the teeth of `{}_k{i}.png` averaged over their pitch, {}°",
+                    pic.file, teeth[1]
+                ),
+                "its teeth when they pass faster than the eye follows",
             )?;
         }
         dither(&mut im, i as u32);
@@ -980,6 +1038,27 @@ mod tests {
         hood.extend(lit("hood"));
         assert_eq!(names(&COCKPIT), cockpit);
         assert_eq!(names(&HOOD), hood);
+    }
+
+    #[test]
+    fn blurred_teeth_are_one_even_ring() {
+        let fr = Frame::square(0.0, 0.0, 128.0);
+        let radius = |c: usize, r: usize| (fr.x + c as f32 + 0.5).hypot(fr.y + r as f32 + 0.5);
+        // White teeth from 40 to 60 px, five degrees wide and five apart.
+        let wheel = Img::from_fn(128, 128, 4, |c, r| {
+            let turn = shape::angle(fr.x + c as f32 + 0.5, fr.y + r as f32 + 0.5);
+            let tooth = (40.0..60.0).contains(&radius(c, r)) && turn.rem_euclid(10.0) < 5.0;
+            [1.0, 1.0, 1.0, f32::from(u8::from(tooth))]
+        });
+        let ring = blur_teeth(&wheel, &fr, [44.0, 10.0]);
+        for (c, r) in (0..128).flat_map(|r| (0..128).map(move |c| (c, r))) {
+            let (d, light, cover) = (radius(c, r), img::srgb_decode(ring.get(c, r, 0)), ring.get(c, r, 3));
+            if (46.0..58.0).contains(&d) {
+                assert!(cover > 0.99 && (light - 0.5).abs() < 0.1, "{d}: {light} {cover}");
+            } else if !(43.0..62.0).contains(&d) {
+                assert_eq!(cover, 0.0, "{d}");
+            }
+        }
     }
 
     #[test]
