@@ -85,7 +85,7 @@ same thread), and when one job keeps the card for 20 minutes after it had both.
 plate job. It starts the command as soon as the run is next in line, while the job before it still
 uses the card. <program> is the asset-forge.exe (or the script) in the command that waits for the
 card by itself; gpu-lock looks into it, and one that cannot wait starts at its turn. So does a
-command while less than 5 GB of RAM is free, beside or behind a run that is --alone, and while
+command while less than 4 GB of RAM is free, beside or behind a run that is --alone, and while
 another early command waits. --minutes counts from the turn. A command that ends before its turn leaves the
 line with its own exit code, and the card never waits for it.
 The cloud lane is the pool of up to five pods with

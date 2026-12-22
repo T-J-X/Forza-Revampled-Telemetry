@@ -23,7 +23,7 @@ use crate::ram::Ram;
 pub const VARIABLE: &str = "GPU_LOCK_TURN";
 
 /// The free RAM in MB that an early start needs, because two jobs are then in memory at once.
-const NEEDS_MB: u64 = 5 * 1024;
+const NEEDS_MB: u64 = 4 * 1024;
 
 /// The command of a run that waits in line, and may start before its turn.
 #[derive(Debug)]
