@@ -2,14 +2,14 @@
 
 ## Now
 
-- Stage: the whole board is in the code, plates included, since `ac0285ee`, and the first full render was looked at on 2026-12-22 at 15:54 UTC. Board v3.7 is in force: v3.5 and v3.6 passed R0 on 2026-12-22, and Lead · Design said yes to the ring and the glass of v3.7 at 14:34 UTC.
+- Stage: the direction check. Decided 2026-12-22 at 16:56 UTC: go with changes. The three changes are in the code since `896b99e2` (board v3.8): the units in the scale's letters, an upshift that puts its lights out at once, a new gear that stays clear of its words.
 - Stage 4 is complete: Lead · Design passed all four plates at 15:38 UTC, Asset check ring and landscape at 15:13 and the two faces at 15:52.
 - Not on `main`: `main` has the scaffold. Build 1 and build 2 (board v3.3) are gone from the branch.
-- Needs: GitHub's checks and goldens, a cold reviewer, the live bench alone on the card, a panel seat.
+- Needs: GitHub's checks and goldens, the live bench alone on the card, a panel seat.
 
 ## Next action
 
-Render the full set (stills and motion, light lane) with the program GitHub builds for the newest head: the red light on the ring, the fan of lines and the numerals' dark edge were corrected after the first full render. Compare with board v3.7 on the `_cockpit` pictures, then run the direction check.
+Render the full set (light lane) with the program GitHub builds for the newest head, look at frames 41 to 48 and 72 to 78 at 1:1 and at the units beside photos 01 and 02, and post the direction check. Then ask GitHub for the eight goldens.
 
 ## Left, in order
 
@@ -23,12 +23,12 @@ Done when: Asset check passes every plate, the ring with photos 01 and 02 beside
 Lane: a GitHub check
 `ac0285ee` has the code (`plates.rs`); its `dash_gates` passed on GitHub (run 51099202428).
 Done when: the dash draws its four plates, still draws plainly without them, `dash_gates` passes, and `02_mid_cruise` beside board v3.7 differs only in logged points.
-- Done: no
+- Done: yes, 2026-12-22 16:56 UTC: run 51110730387 on `f0a2ff3f`; the drawing without files is `review\direction_check_v3_7\noassets.png`
 
 ### 3. Direction check with a cold reviewer
-Lane: a review
-The first look at build 1 came before the freeze, so two lines are already no. Give the reviewer a packet with the logo masked and photos 01 and 04, and ask for the revs and the gear.
-Done when: the reviewer names it as an AMG Classic, reads both figures right, and the answers are in `D:\FH6\dashes\amg_mbux_classic\review\direction_check_v3_5\`.
+Lane: a review, then one render on the light lane
+The reviewer ran once, 16:34 UTC. The answers are in `D:\FH6\dashes\amg_mbux_classic\review\direction_check_v3_7\`, the decision is go with changes.
+Done when: the three changes are seen on a render of the new head and the check is posted.
 - Done: no
 
 ### 4. Verify
