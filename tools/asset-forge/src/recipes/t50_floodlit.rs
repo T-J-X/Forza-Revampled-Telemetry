@@ -187,6 +187,8 @@ fn film() -> Rig {
         ("sky", -115.0, 76.0, [1.76, 1.76], 0.046),
         ("key", -135.0, 38.0, [0.35, 0.35], 0.054),
         ("floor", 90.0, 30.0, [1.30, 0.80], 0.008),
+        // The passenger's side, for the fine line on the rim's inner roll at half past ten.
+        ("seat", 45.0, 70.0, [0.35, 0.35], 0.035),
     ];
     let light = |(name, az, el, [w, h], power): (&'static str, f32, f32, [f32; 2], f32)| {
         Light::strip(name, az, el, span * 2.2, span * w, span * h, power)

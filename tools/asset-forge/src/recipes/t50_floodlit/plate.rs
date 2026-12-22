@@ -141,8 +141,9 @@ pub mod m {
             .set("finish", finish)
             .set("grain", grain)
     }
+    /// Its grain is finer than a pixel, as on photos 02 and 08: coarser grain looks like leather.
     fn blasted(name: &str, color: [f32; 3], rough: f32) -> Mat {
-        metal(name, color, rough, "bead", 1.2)
+        metal(name, color, rough, "bead", 0.5)
     }
     fn polished(name: &str, color: [f32; 3], rough: f32) -> Mat {
         metal(name, color, rough, "polished", 1.0)
@@ -159,11 +160,24 @@ pub mod m {
     pub fn wall() -> Mat {
         blasted("wall", [0.016, 0.017, 0.019], 0.42)
     }
-    /// The pod's notched band with the smooth roll inside it, and the key block at twelve.
-    pub fn band() -> Mat {
-        polished("band", [0.40, 0.415, 0.44], 0.27)
+    /// The rim from the outside in: a machined edge, the blasted band with its notches, a dark crest that
+    /// faces the driver, and a polished roll down to the inner wall.
+    pub fn band_edge() -> Mat {
+        polished("band_edge", [0.49, 0.50, 0.525], 0.20)
     }
-    /// See [`band`].
+    /// See [`band_edge`].
+    pub fn band() -> Mat {
+        blasted("band", [0.18, 0.186, 0.197], 0.36)
+    }
+    /// See [`band_edge`].
+    pub fn crest() -> Mat {
+        blasted("crest", [0.165, 0.17, 0.18], 0.30)
+    }
+    /// See [`band_edge`].
+    pub fn roll() -> Mat {
+        polished("roll", [0.41, 0.42, 0.44], 0.18)
+    }
+    /// The smooth key block at twelve o'clock.
     pub fn key() -> Mat {
         polished("key", [0.15, 0.157, 0.17], 0.34)
     }
@@ -369,6 +383,32 @@ pub fn face_profile() -> Profile {
     p
 }
 
+/// How far the rim leans away from the dial, by the distance from its outer edge (px, degrees). Solved
+/// under the final light against photo 08 at 6x (`look\rim8draw.py`): the edge and the band mirror the
+/// windows, the crest mirrors the dark cabin, and the roll inside it catches the passenger's side.
+const RIM_LEAN: [P2; 12] = [
+    [0.0, 48.0],
+    [0.2, 36.0],
+    [0.8, 30.5],
+    [3.9, 25.0],
+    [6.8, 19.0],
+    [7.6, 14.0],
+    [8.8, 8.0],
+    [10.0, 2.0],
+    [11.6, -5.0],
+    [13.4, -10.0],
+    [14.8, -12.5],
+    [16.0, -12.5],
+];
+/// Where the notched band ends and the crest begins (radius, px).
+const CREST_EDGE: f32 = 257.6;
+
+/// The rim's height by radius.
+fn rim_height() -> impl Fn(f32) -> f32 {
+    let section = Section::new(&RIM_LEAN);
+    move |r| 62.6 + section.at(RIM - r)
+}
+
 /// How many places the band's notches keep: 2.25 degrees apart (photo 08, unrolled).
 const NOTCHES: i16 = 160;
 /// Places either side of twelve o'clock that the smooth key block takes.
@@ -376,36 +416,47 @@ const KEY_PLACES: i16 = 3;
 
 /// The pod's light band: a narrow face tilted outwards, with a small square notch at every place.
 fn band() -> Mesh {
-    // Degrees from a place, its notch's edges doubled, and the band's section.
+    // Degrees from a place, its notch's edges doubled.
     const STEPS: [f32; 10] = [-0.75, -0.42, -0.33, -0.27, 0.0, 0.27, 0.33, 0.42, 0.75, 1.125];
-    const SECTION: [P2; 9] = [
-        [258.2, 66.0],
-        [258.25, 66.5],
-        [259.35, 65.9],
-        [259.6, 65.76],
-        [262.7, 64.1],
-        [262.95, 63.95],
-        [263.9, 63.4],
-        [RIM, 62.6],
-        [RIM, -60.0],
-    ];
+    const DEPTH: f32 = 3.2;
+    let z = rim_height();
+    // The section from the crest outwards: radius, height, and how deep a notch cuts there.
+    let mut section = vec![[CREST_EDGE, z(CREST_EDGE) - 0.6, 0.0]];
+    section.extend([CREST_EDGE, 258.4, 259.0].map(|r| [r, z(r), 0.0]));
+    section.extend([259.1, 260.0, 261.0, 262.0, 262.7].map(|r| [r, z(r), DEPTH]));
+    section.extend([262.8, 263.2, 263.6, 263.9, 264.2, RIM].map(|r| [r, z(r), 0.0]));
+    section.push([RIM, -60.0, 0.0]);
     let turn = 360.0 / f32::from(NOTCHES);
-    let rows: Vec<Vec<[f32; 3]>> = (0..NOTCHES)
+    let places: Vec<(f32, bool)> = (0..NOTCHES)
         .flat_map(|k| STEPS.map(|s| (k, s)))
         .map(|(k, s)| {
             let cut = s.abs() < 0.3 && k > KEY_PLACES && k < NOTCHES - KEY_PLACES;
-            SECTION
+            (f32::from(k) * turn + s, cut)
+        })
+        .collect();
+    let rows: Vec<Vec<[f32; 3]>> = places
+        .iter()
+        .map(|&(at, cut)| {
+            section
                 .iter()
-                .enumerate()
-                .map(|(j, &[r, z])| {
-                    let [x, y] = polar(r, f32::from(k) * turn + s);
-                    [x, y, if cut && (3..=4).contains(&j) { z - 3.2 } else { z }]
+                .map(|&[r, z, depth]| {
+                    let [x, y] = polar(r, at);
+                    [x, y, if cut { z - depth } else { z }]
                 })
                 .collect()
         })
         .collect();
-    let mut m = net(&rows, true, |_| 0, |j| j == 3 || j == 4);
+    let mut m = net(&rows, true, |j| if section[j][0] > 263.5 { 2 } else { 0 }, |_| false);
     m.smooth = false;
+    // Every face that touches a notch's floor is dark: a bright wall in it reads as a bead of light.
+    let n = places.len();
+    let low = |i: usize, j: usize| places[i % n].1 && section[j][2] > 0.0;
+    for (f, slot) in m.mats.iter_mut().enumerate() {
+        let (i, j) = (f % n, f / n);
+        if low(i, j) || low(i + 1, j) || low(i, j + 1) || low(i + 1, j + 1) {
+            *slot = 1;
+        }
+    }
     m
 }
 
@@ -440,12 +491,22 @@ fn key() -> [Mesh; 2] {
 /// lamps' streaks are a picture of [`face`] alone.
 pub fn pod() -> Vec<Part> {
     let o = [0.0, 0.0];
-    let housing = Profile::new()
-        .sharp(258.3, -60.0, 3)
-        .sharp(258.3, 66.2, 3)
-        .sharp(258.15, 66.55, 2)
-        .round(255.2, 68.2, 2, 5.0)
-        .round(252.8, 68.0, 2, 0.7)
+    // The crest and the polished roll in steps of 0.4 px, then the dark wall. A point's metal runs from it
+    // to the next point.
+    let z = rim_height();
+    let mut housing = Profile::new().sharp(CREST_EDGE, -60.0, 3);
+    for k in 0..20_u8 {
+        let r = CREST_EDGE - 0.4 * f32::from(k);
+        let mat = if k < 12 { 0 } else { 2 };
+        housing.points.push(ProfilePoint {
+            r,
+            z: z(r),
+            mat,
+            sharp: k == 0,
+        });
+    }
+    let housing = housing
+        .round(249.6, z(249.6), 1, 0.3)
         .round(241.4, 61.4, 1, 0.6)
         .round(240.6, 59.8, 1, 0.5)
         .round(236.2, 58.0, 1, 0.6)
@@ -473,11 +534,11 @@ pub fn pod() -> Vec<Part> {
             o,
             0.0,
             housing,
-            vec![m::tube(), m::wall(), m::band(), m::black()],
+            vec![m::crest(), m::wall(), m::roll(), m::black()],
         ),
         Part::lathe("glass_edge", o, 0.0, glass, vec![m::edge(), m::black()]),
         Part::lathe("cone", o, 0.0, cone, vec![m::cone(), m::black()]),
-        Part::mesh("band", o, 0.0, band(), vec![m::band()]),
+        Part::mesh("band", o, 0.0, band(), vec![m::band(), m::black(), m::band_edge()]),
         Part::mesh("key", o, 0.0, block, vec![m::key(), m::key(), m::black()]),
         Part::mesh("key_gaps", o, 0.0, gaps, vec![m::black(), m::black(), m::black()]),
         Part::lathe("face_flat", o, 0.0, flat, vec![m::face()]),
@@ -971,12 +1032,34 @@ pub fn switch_plate() -> Vec<P2> {
     carrier(0.0, 0.0)
 }
 
-/// The cast nacelle, the polished lip and the black plate of the switch block.
+/// The cast nacelle, the polished lip and the black plate of the switch block. The lip is swept along
+/// the plate's wave: cut on a grid, its shine broke into steps. It stands over the plate's edge.
 fn switch_block() -> [Mesh; 3] {
-    let (cast_body, lip, plate) = (carrier(9.0, 1.0), carrier(1.5, 1.5), switch_plate());
+    const LIP: [Edge; 8] = [
+        (0.9, 10.0, 0, false),
+        (0.9, 21.8, 0, false),
+        (0.75, 22.5, 0, false),
+        (0.4, 23.0, 0, false),
+        (0.0, 23.2, 0, false),
+        (-0.4, 23.1, 0, false),
+        (-0.65, 22.8, 0, false),
+        (-0.75, 22.0, 0, false),
+    ];
+    let (cast_body, plate) = (carrier(9.0, 1.0), switch_plate());
+    let mut wave = resample(&plate, 1000);
+    let n = wave.len();
+    // The outline has a point per px of height, so its flat parts have corners: wear them off.
+    for _ in 0..6 {
+        wave = (0..n)
+            .map(|i| {
+                let (a, b, c) = (wave[(i + n - 1) % n], wave[i], wave[(i + 1) % n]);
+                [0_usize, 1].map(|k| 0.25 * a[k] + 0.5 * b[k] + 0.25 * c[k])
+            })
+            .collect();
+    }
     [
         body(&cast_body, 1.0, 0.0, |_, _, d| 9.0 + 11.0 * round_over(d, 10.0) / 10.0),
-        body(&lip, 0.7, 10.0, |_, _, d| 20.6 + round_over(d, 1.1)),
+        sweep(&wave, &LIP, true),
         body(&plate, 0.8, 10.0, |_, _, d| 22.0 + round_over(d, 0.8)),
     ]
 }
