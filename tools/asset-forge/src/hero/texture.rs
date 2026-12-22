@@ -219,7 +219,8 @@ fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out:
     let run = |graph: &Value| -> Result<Img> {
         Ok(first_image(c.run_retry(graph, Duration::from_secs(900))?, r.name)?.to_channels(3))
     };
-    let rolled = tile::roll(&run(&sdxl::build(job))?, wrap);
+    let base = run(&sdxl::build(job))?;
+    let rolled = tile::roll(&base, wrap);
     let mask = tile::seam_mask(rolled.w, rolled.h, SEAM_BAND, wrap);
     let up = c.upload_image(
         &format!("{}_rolled.png", r.name),
@@ -249,12 +250,13 @@ fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out:
     if (t.w, t.h) != size {
         t = t.resize(size.0, size.1, wrap == Wrap::Tile);
     }
-    file(&t, wrap, out, fp)
+    file(&t, &base, wrap, out, fp)
 }
 
-/// Tests a repeating texture and files it with its 2x2 sheet, its numbers and its stamp. One that
-/// fails stops the build: it is kept as `<name>_refused.png` to look at, without a stamp.
-fn file(t: &Img, wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
+/// Tests a repeating texture and files it with the picture SDXL drew (`<name>_base.png`, not
+/// rolled), its 2x2 sheet, its numbers and its stamp. One that fails stops the build: it is kept
+/// as `<name>_refused.png` to look at, without a stamp.
+fn file(t: &Img, base: &Img, wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
     let report = tile::vet(t, wrap);
     let faults = report.faults();
     let mut name = out.file_stem().and_then(|s| s.to_str()).unwrap_or("texture").to_owned();
@@ -262,8 +264,10 @@ fn file(t: &Img, wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
     if !faults.is_empty() {
         name.push_str("_refused");
     }
-    let sheet = out.with_file_name(format!("{name}_2x2.png"));
-    img::save_png(t, &out.with_file_name(format!("{name}.png")), false, true)?;
+    let at = |tail: &str| out.with_file_name(format!("{name}{tail}.png"));
+    let sheet = at("_2x2");
+    img::save_png(t, &at(""), false, true)?;
+    img::save_png(base, &at("_base"), false, true)?;
     img::save_png(&tile::sheet(t, wrap), &sheet, false, true)?;
     if !faults.is_empty() {
         return Err(tool_err(
@@ -520,7 +524,7 @@ mod tests {
             let v = x as f32 / 63.0;
             [v, v, v, 1.0]
         });
-        let said = file(&ramp, Wrap::Tile, &out, "abc").unwrap_err().to_string();
+        let said = file(&ramp, &ramp, Wrap::Tile, &out, "abc").unwrap_err().to_string();
         assert!(said.contains("left and right edges do not meet"), "{said}");
         assert!(dir.join("carbon_refused.png").is_file() && dir.join("carbon_refused_2x2.png").is_file());
         assert!(!out.exists() && !out.with_extension("fp").exists() && !vetted(&out, "abc"));
@@ -534,8 +538,10 @@ mod tests {
         let (fresh, fp) = cached(&out, &job);
         assert!(!fresh);
         let flat = Img::from_fn(64, 64, 3, |_, _| [0.3, 0.3, 0.3, 1.0]);
-        file(&flat, Wrap::Tile, &out, &fp).unwrap();
+        let drawn = Img::from_fn(16, 16, 3, |_, _| [0.3, 0.3, 0.3, 1.0]);
+        file(&flat, &drawn, Wrap::Tile, &out, &fp).unwrap();
         assert!(dir.join("leather_2x2.png").is_file());
+        assert_eq!(img::load(&dir.join("leather_base.png")).unwrap().w, 16);
         assert!(cached(&out, &job).0 && vetted(&out, &fp));
     }
 
