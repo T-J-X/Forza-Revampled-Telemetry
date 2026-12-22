@@ -1,354 +1,590 @@
 //! RackFocus's bespoke assets (`assets/clusters/rack_focus/`, ledger
-//! `assets/clusters/rack_focus/ASSETS.md`): the physical hardware of the racked slab, built from
-//! the reviewed board (`D:\FH6\dashes\rack_focus\boards\`, round 5: the four rev states on the
-//! r4 geometry, which passed orch-reviewers at r4).
+//! `assets/clusters/rack_focus/ASSETS.md`): a monolith of polished, struck obsidian whose top lip
+//! is the barrel of a cine lens (Blender, Cycles).
 //!
-//! - **The hardware plate (Blender, Cycles):** every static part in one plate registered to the
-//!   cockpit envelope (local px round the anchor (1920, 1835)): the polished obsidian slab with
-//!   its 1 px top rim, the ten slim pods' black-chrome collars with their unlit smoked lenses in
-//!   the top lip, the black-glass carrier of the 60-cell rev bar along the bottom edge, and the
-//!   four telltale coins' black-glass domes. The live parts (the lit pods, the lit bar cells, the
-//!   digits, the tile frames, the G dot, the input bars) are the cluster's vectors over it, so the
-//!   pods and the bar stay one staged sequence from the live shift point (REV-LIMITER-SPEC RL1,
-//!   RL15). Rendered orthographic at 2 px per 4K px at the virtual light's rest azimuth and its
-//!   swing, then box-filtered to 1:1, with `Gt7HoodPro`'s band rig.
+//! The dash pulls focus, so the hardware comes in the same three planes: the barrel with the ten
+//! shift-light windows, the strobe jewel, and the iris and drive rings (plane 0); the stone with
+//! the rev bar milled into it (plane 1); and the instruments sunk in the stone (plane 2). Each
+//! view is one scene, so the planes shade, shadow and mirror each other; a second render of the
+//! same scene in flat colours says which pixel belongs to which plane, and the picture is cut by
+//! it. The obsidian is black, so all it shows is the studio: [`studio`] paints that, and a render
+//! per light azimuth lets it swing with lateral G.
+//!
+//! Nothing live is baked in: no digit, scale numeral, lit lamp or lit cell. What a lamp, a cell
+//! and the jewel look like when lit comes as separate white light sprites, which the dash tints
+//! and adds; the drive ring comes in twelve steps of one tooth, because it turns with the focus.
 //!
 //! `cargo run --release -p asset-forge -- --masters rack_focus build --set rack_focus`
-//! (hold the local lane's GPU lock). The scene is cached by its fingerprint.
-use super::gt7_hood_pro::{
-    band_rig, black_chrome, black_glass, file_name, key_azimuth, runtime_png, slab, smoked_lens, MASTER_SCALE, SAMPLES,
-};
+//! (hold the local lane's GPU lock). Every scene is cached by its fingerprint.
+mod plate;
+mod stone;
+mod studio;
+
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;
-use crate::hero::mat::Mat;
+use crate::hero::mat;
 use crate::hero::part::Part;
+use crate::hero::rig::{Rig, SWING};
 use crate::hero::{Passes, Scene};
-use crate::img;
+use crate::img::{self, Img};
+use crate::procedural::Rng;
+use plate::{Layout, Rail};
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::Path;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/rack_focus";
+/// The dash's name in the masters store.
+const NAME: &str = "rack_focus";
 
-/// The plate's frame (local px round the cockpit anchor): the board's 1440 x 560 crop.
-const PLATE: [f32; 4] = [-720.0, -315.0, 1440.0, 560.0];
+/// Masters are rendered at 2 px per 4K px and averaged down.
+const SCALE: usize = 2;
+const SAMPLES: u32 = 256;
 
-/// The slab (board: the rim runs from x -700 to 700 at y -290 with 28 px corners; the face ends
-/// under the bar's numerals): centre, size, corner radius, height and rounded edge.
-const SLAB_C: [f32; 2] = [0.0, -48.0];
-const SLAB_WH: [f32; 2] = [1400.0, 484.0];
-const SLAB_R: f32 = 28.0;
-const SLAB_H: f32 = 6.0;
-const SLAB_BEVEL: f32 = 5.0;
+/// The studio is exposed three stops down, so the masters hold its highlights, and developed up
+/// again by `GAIN`.
+const EXPOSURE: f32 = -3.0;
+const GAIN: f32 = 3.04;
+/// Where a highlight starts to roll off, and what it never reaches (linear luminance).
+const KNEE: f32 = 0.12;
+const CAP: f32 = 0.35;
 
-/// The ten pods (board: pitch 72 from x -324, lens 58 x 34 in a 64 x 40 collar, top y -262).
-const PODS: usize = 10;
-const POD_X0: f32 = -324.0;
-const POD_PITCH: f32 = 72.0;
-const POD_CY: f32 = -242.0;
-const COLLAR: [f32; 2] = [64.0, 40.0];
-const LENS: [f32; 2] = [58.0, 34.0];
+/// The seamless flow-banding texture (ComfyUI, seed 580001) in the dash's masters folder.
+const RELIEF: &str = "prebuild/textures/obsidian_volcanic_glass.png";
 
-/// The rev bar's carrier (board: 60 cells of 18.07 px at pitch 22.07 from x -660, y 150 to 164).
-const BAR_C: [f32; 2] = [0.0, 157.0];
-const BAR_WH: [f32; 2] = [1336.0, 22.0];
-
-/// The telltale coins (board: r 4 at x -680 + 128 k, y 110).
-const COINS: usize = 4;
-const COIN_X0: f32 = -680.0;
-const COIN_PITCH: f32 = 128.0;
-const COIN_Y: f32 = 110.0;
-const COIN_R: f32 = 4.0;
-
-// Every part sits inside the plate (checked when the crate compiles).
-const _: () = {
-    assert!(SLAB_C[0] - SLAB_WH[0] * 0.5 > PLATE[0]);
-    assert!(SLAB_C[1] - SLAB_WH[1] * 0.5 > PLATE[1]);
-    assert!(SLAB_C[1] + SLAB_WH[1] * 0.5 < PLATE[1] + PLATE[3]);
-    assert!(POD_CY - COLLAR[1] * 0.5 > SLAB_C[1] - SLAB_WH[1] * 0.5);
-    assert!(BAR_C[1] + BAR_WH[1] * 0.5 < SLAB_C[1] + SLAB_WH[1] * 0.5);
-};
-
-/// The prebuilt obsidian texture (ComfyUI, seed 580001, seamless 4096 px) inside this dash's
-/// masters folder.
-const OBSIDIAN_TEX: &str = "prebuild/textures/obsidian_volcanic_glass.png";
-/// One texture tile in local px: wider than the 1400 px face, so the face never shows a repeat
-/// (a 520 px tile showed seams and squeezed the flow bands into scratch lines, re-render 1).
-const OBSIDIAN_TILE_PX: f32 = 1800.0;
-/// The texture's raw value range (p5 to p95, sRGB-encoded, read as Non-Color) stretched to the
-/// albedo range below.
-const OBSIDIAN_FROM: [f32; 2] = [0.07, 0.27];
-/// The face's albedo range: near-black volcanic glass whose flow banding shows faintly in the
-/// diffuse light (Asset check A11), with a body median near 0.003 to 0.006 linear (A4).
-const OBSIDIAN_ALBEDO: [f32; 2] = [0.0006, 0.004];
-/// The relief's bump: faint, so it shows as flow banding in the coat's reflections, never as
-/// lit grain (0.35 read as wood-grain scratches, re-render 1).
-const OBSIDIAN_BUMP: f32 = 0.1;
-/// The share of the band rig's uniform environment the plate keeps (a flat floor on the coat).
-const HDRI_KEEP: f32 = 0.15;
-/// The share of the band rig's overhead sky softboxes the plate keeps. Every flat face mirrors
-/// them, which put one even sRGB 28 to 33/255 floor on the whole slab (a grey card, Asset check
-/// A4; re-render 2 still read 0.011 with the albedo and world down). The window and strip
-/// lights, which carry the slab's shape as a moving band, are unchanged.
-const SKY_KEEP: f32 = 0.25;
-
-/// The obsidian texture, when this PC has the dash's masters.
-fn obsidian_texture() -> Option<String> {
-    let p = crate::lane::masters_dir("rack_focus").ok()?.join(OBSIDIAN_TEX);
-    p.is_file().then(|| p.to_string_lossy().to_string())
+/// One runtime picture: its file stem and its rectangle in the view's own local px.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Cut {
+    plane: Plane,
+    /// Left, top, width, height in the scene's coordinates.
+    rect: [i32; 4],
 }
 
-/// The slab's face: polished black obsidian under a clear coat (the prebuild swatch
-/// `polished_obsidian`), its albedo and a fine bump on base and coat driven by the prebuilt
-/// obsidian texture, so the studio's reflections ripple over flow banding instead of a flat fill
-/// (Asset check A11). The coat is rough enough that the window light's edge reads as a feathered
-/// sweep, not a hard horizon line (stage 4 look check, 2026-12-15).
-fn obsidian(relief: Option<String>) -> Mat {
-    let m = Mat::new("dielectric", "rf_polished_obsidian")
-        .color([0.003, 0.003, 0.0035])
-        .rough(0.14)
-        .set("spec", 0.35)
-        .set("coat", 1.0)
-        .set("coat_rough", 0.12);
-    match relief {
-        Some(p) => m
-            .set("relief", p)
-            .set("relief_tile_px", OBSIDIAN_TILE_PX)
-            .set("relief_from", serde_json::json!(OBSIDIAN_FROM))
-            .set("relief_dark", OBSIDIAN_ALBEDO[0])
-            .set("relief_light", OBSIDIAN_ALBEDO[1])
-            .set("relief_bump", OBSIDIAN_BUMP)
-            .set("relief_dist_px", 2.0),
-        None => m,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Plane {
+    Rail,
+    Stone,
+    Wells,
+}
+
+impl Plane {
+    const fn stem(self) -> &'static str {
+        match self {
+            Plane::Rail => "rail",
+            Plane::Stone => "stone",
+            Plane::Wells => "wells",
+        }
     }
 }
 
-/// Linear luminance where the highlight shoulder starts.
-const KNEE: f32 = 0.06;
-/// The shoulder's ceiling: no baked pixel of the static plate reaches it, so every glint line
-/// stays under the static cap (0.20; Lead · Design asks for 0.35 max and each glint line's p95
-/// at most 0.20).
-const CEILING: f32 = 0.20;
+/// The three planes of a view.
+fn cuts(l: &Layout) -> [Cut; 3] {
+    let [rail, stone, wells] = match l.name {
+        "hood" => [[-864, -302, 1728, 94], [-880, -262, 1760, 360], [-842, -200, 1466, 240]],
+        "compact" => [[-560, -308, 1120, 104], [-600, -262, 1200, 488], [50, -158, 492, 200]],
+        _ => [[-664, -304, 1328, 96], [-704, -262, 1408, 502], [-670, -170, 1248, 280]],
+    };
+    [(Plane::Rail, rail), (Plane::Stone, stone), (Plane::Wells, wells)].map(|(plane, rect)| Cut { plane, rect })
+}
 
-/// Maps linear luminance `y` through a soft shoulder: unchanged up to `KNEE`, then easing
-/// towards `CEILING` without reaching it.
+/// The light sprites: file stem, and rectangle in the scene.
+fn lights(l: &Layout) -> Vec<(&'static str, [i32; 4])> {
+    let [x, y, w, h] = l.bar;
+    let box_of = |c: [f64; 2], half: [i32; 2]| {
+        let [cx, cy] = c.map(|v| v.round() as i32);
+        [cx - half[0], cy - half[1], half[0] * 2, half[1] * 2]
+    };
+    let rail = stone::RAIL_Y;
+    let mut out = vec![("lit_bar", box_of([x, y], [(w * 0.5) as i32 + 4, (h * 0.5) as i32 + 4]))];
+    // The lamps are the same in every view, so one view gives them all.
+    if let (Rail::Long(0.0), Some(&lamp)) = (l.rail, l.lamps.first()) {
+        out.push(("lit_pod", box_of([plate::pod_x(plate::LIT_POD), rail], [36, 24])));
+        out.push(("lit_jewel", box_of([0.0, rail], [21, 21])));
+        out.push(("lit_lamp", box_of(lamp, [19, 19])));
+    }
+    out
+}
+
+fn scene(name: &str, frame: [f64; 4], parts: Vec<Part>, exposure: f32, samples: u32) -> Scene {
+    let [x, y, w, h] = frame.map(|v| v as f32);
+    let mut s = Scene::new(&format!("{NAME}_{name}"), Frame::rect(x, y, w, h).scaled(SCALE as f32));
+    // The parts bring their own light; nothing else shines.
+    s.rig = Rig {
+        lights: Vec::new(),
+        hdri: 0.0,
+        hdri_rot: 0.0,
+        target: [0.0; 3],
+        exposure,
+    };
+    s.swing = Vec::new();
+    s.passes = Passes::BEAUTY;
+    s.samples = samples;
+    s.parts = parts;
+    s
+}
+
+/// How wide the view's face is against the cockpit's: the crescent runs along all of it.
+fn wide(l: &Layout) -> f64 {
+    let of = |s: &[stone::Slab]| s.iter().map(|s| s.x1).fold(0.0, f64::max);
+    of(&l.slabs) / 700.0
+}
+
+fn studio_at(key: usize, wide: f64) -> Part {
+    studio::dome(f64::from(SWING[key] - SWING[0]), wide)
+}
+
+/// The same parts in flat colours: red for the barrel, green for the sunk instruments, blue for
+/// the stone.
+fn matte(l: &Layout) -> Vec<Part> {
+    let flat = |mut parts: Vec<Part>, name: &str, rgb: [f32; 3]| {
+        for p in &mut parts {
+            for m in &mut p.mats {
+                *m = mat::emissive(rgb, 1.0).named(name);
+            }
+        }
+        parts
+    };
+    let mut out = flat(plate::rail(l), "matte_rail", [1.0, 0.0, 0.0]);
+    out.extend(flat(plate::wells(l), "matte_wells", [0.0, 1.0, 0.0]));
+    out.extend(flat(plate::stone(l, None), "matte_stone", [0.0, 0.0, 1.0]));
+    out
+}
+
+/// Rolls a linear luminance off under [`CAP`]: unchanged up to [`KNEE`].
 fn shoulder(y: f32) -> f32 {
     if y <= KNEE {
         return y;
     }
-    let room = CEILING - KNEE;
+    let room = CAP - KNEE;
     KNEE + room * (1.0 - (-(y - KNEE) / room).exp())
 }
 
-/// Applies `shoulder` to every pixel of a runtime plate (straight alpha, sRGB), scaling the
-/// colour so its hue holds, and writes it back. Returns the file's new size.
-fn cap_highlights(path: &std::path::Path) -> Result<u64> {
-    let mut im = img::load(path)?;
-    for y in 0..im.h {
-        for x in 0..im.w {
-            let lin = [0, 1, 2].map(|ch| img::srgb_decode(im.get(x, y, ch)));
-            let l = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-            if l <= KNEE {
-                continue;
-            }
-            let k = shoulder(l) / l;
-            for (ch, v) in lin.iter().enumerate() {
-                im.set(x, y, ch, img::srgb_encode(v * k));
-            }
-        }
-    }
-    img::save_png(&im, path, false, true)
+/// Brings a master to its runtime size as premultiplied linear light, `gain` up, with its
+/// highlights rolled off when `soft`.
+fn develop(path: &Path, gain: f32, soft: bool) -> Result<Img> {
+    let src = img::load(path)?;
+    Ok(develop_image(&src, gain, soft))
 }
 
-/// Builds the plate, writes the runtime files and the ledger.
+fn develop_image(src: &Img, gain: f32, soft: bool) -> Img {
+    let n = (SCALE * SCALE) as f32;
+    Img::from_fn(src.w / SCALE, src.h / SCALE, 4, |x, y| {
+        let mut sum = [0.0_f32; 4];
+        for i in 0..SCALE * SCALE {
+            let (sx, sy) = (x * SCALE + i % SCALE, y * SCALE + i / SCALE);
+            let a = src.get(sx, sy, 3);
+            let c = [0, 1, 2].map(|k| img::srgb_decode(src.get(sx, sy, k)) * gain);
+            let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+            let k = if soft && l > KNEE { shoulder(l) / l } else { 1.0 };
+            for (s, v) in sum.iter_mut().zip([c[0] * k * a, c[1] * k * a, c[2] * k * a, a]) {
+                *s += v / n;
+            }
+        }
+        sum
+    })
+}
+
+/// The part of a developed view that belongs to `plane`, by the developed matte, still
+/// premultiplied.
+///
+/// At a border the pixel holds both planes. Each keeps the pixel's colour, so the two together
+/// give the render back; the stone is black where another plane covers it, which is what the
+/// barrel's and the wells' own shadows leave there once the planes slide.
+fn plane(view: &Img, matte: &Img, plane: Plane, under_rail: usize) -> Img {
+    Img::from_fn(view.w, view.h, 4, |x, y| {
+        let c = [0, 1, 2, 3].map(|k| view.get(x, y, k));
+        let [r, g, b] = [0, 1, 2].map(|k| matte.get(x, y, k));
+        let all = (r + g + b).max(1e-6);
+        let share = |s: f32| [c[0] * s / all, c[1] * s / all, c[2] * s / all, s.min(1.0)];
+        match plane {
+            Plane::Rail => share(r),
+            Plane::Wells => share(g),
+            Plane::Stone => {
+                let cover = b + g + if y >= under_rail { r } else { 0.0 };
+                if b > 0.02 {
+                    [c[0], c[1], c[2], cover.min(1.0)]
+                } else {
+                    [0.0, 0.0, 0.0, cover.min(1.0)]
+                }
+            }
+        }
+    })
+}
+
+/// Cuts `rect` (scene px) out of a picture of `frame`; what lies outside the frame stays empty.
+fn crop(p: &Img, frame: [f64; 4], rect: [i32; 4]) -> Img {
+    let (x0, y0) = (rect[0] - frame[0] as i32, rect[1] - frame[1] as i32);
+    Img::from_fn(rect[2] as usize, rect[3] as usize, 4, |x, y| {
+        let (x, y) = (x as i32 + x0, y as i32 + y0);
+        if x < 0 || y < 0 || x as usize >= p.w || y as usize >= p.h {
+            return [0.0; 4];
+        }
+        [0, 1, 2, 3].map(|k| p.get(x as usize, y as usize, k))
+    })
+}
+
+/// Light left outside `rect`, as a share of all the light: a cut must not lose any.
+fn lost(p: &Img, frame: [f64; 4], rect: [i32; 4]) -> f32 {
+    let sum = |p: &Img| p.data.chunks_exact(4).map(|c| c[3]).sum::<f32>();
+    1.0 - sum(&crop(p, frame, rect)) / sum(p).max(1e-6)
+}
+
+/// Premultiplied linear light to a runtime PNG (sRGB, straight alpha). The stone's crescent runs
+/// over some twenty steps of an 8-bit code, so the dark end is dithered by up to one step, or it
+/// would band on an OLED.
+fn save(p: &Img, path: &Path) -> Result<u64> {
+    img::save_png(&encode(p), path, false, true)
+}
+
+fn encode(p: &Img) -> Img {
+    let mut rng = Rng::new(580_002);
+    Img::from_fn(p.w, p.h, 4, |x, y| {
+        let a = p.get(x, y, 3);
+        let noise = (rng.f32() - rng.f32()) / 255.0;
+        if a <= 0.5 / 255.0 {
+            return [0.0; 4];
+        }
+        let c = [0, 1, 2].map(|k| img::srgb_encode(p.get(x, y, k) / a));
+        let peak = c[0].max(c[1]).max(c[2]);
+        let k = if peak > 0.5 / 255.0 && peak < 0.16 { noise } else { 0.0 };
+        [c[0] + k, c[1] + k, c[2] + k, a]
+    })
+}
+
+/// One row of the ledger.
+fn row(name: &str, what: &str, size: [i32; 2], bytes: u64, master: &str) -> String {
+    format!(
+        "| `{name}` | {what} | {}x{} | {} KB | blender:hero ({master}, Cycles, ortho at {SCALE} px per 4K px, 16-bit, averaged to 1:1; highlights rolled off under {CAP} linear luminance) | MIT (asset-forge) |",
+        size[0],
+        size[1],
+        bytes.div_ceil(1024),
+    )
+}
+
+/// Builds the three views, the light sprites and the ring's steps, and writes the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
-    let scratch = ctx.scratch("rack_focus")?;
-    let mut rows: Vec<String> = Vec::new();
-    let mut masters: Vec<(PathBuf, String)> = Vec::new();
+    let scratch = ctx.scratch(NAME)?;
+    let relief = crate::lane::masters_dir(NAME)
+        .ok()
+        .map(|d| d.join(RELIEF))
+        .filter(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned());
+    if relief.is_none() {
+        eprintln!("  {RELIEF} is missing: the stone renders without its flow banding");
+    }
+    let mut rows = Vec::new();
+    let beauty = |name: &str, frame: [f64; 4], parts: Vec<Part>, exposure: f32, samples: u32| -> Result<_> {
+        let s = scene(name, frame, parts, exposure, samples);
+        let out = s.render(&ctx.paths, &scratch.join(name))?;
+        Ok(out.beauty.into_iter().next().unwrap_or_default())
+    };
 
-    let relief = obsidian_texture();
-    let textured = relief.is_some();
-    let scene = plate(relief);
-    let out = scene.render(&ctx.paths, &scratch.join("plate"))?;
-    let (w, h) = scene.frame.resolution();
-    let k = MASTER_SCALE.round().max(1.0) as u32;
-    for (i, beauty) in out.beauty.iter().enumerate() {
-        let name = format!("plate_{i}.png");
-        runtime_png(beauty, &out_dir.join(&name))?;
-        let bytes = cap_highlights(&out_dir.join(&name))?;
-        let az = key_azimuth(&scene, i);
-        rows.push(format!(
-            "| `{name}` | the racked slab's static hardware: a near-black polished obsidian slab under a clear coat ({relief}) with its top rim, ten black-chrome pod collars ({cw} x {ch} px) with unlit smoked lenses in the top lip, the rev bar's black-glass carrier and four domed telltale coins; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (rack_focus::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1, highlights eased under {CEILING} linear luminance; Gt7HoodPro's band rig) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
-            relief = if textured {
-                "obsidian flow banding from the prebuilt obsidian_volcanic_glass texture, seed 580001"
+    for l in [Layout::cockpit(), Layout::hood(), Layout::compact()] {
+        let mask = develop(
+            &beauty(&format!("{}_matte", l.name), l.frame, matte(&l), 0.0, 64)?,
+            1.0,
+            false,
+        )?;
+        let under_rail = (stone::RAIL_Y - l.frame[1]) as usize;
+        for key in 0..SWING.len() {
+            let mut parts = plate::rail(&l);
+            parts.extend(plate::stone(&l, relief.clone()));
+            parts.extend(plate::wells(&l));
+            parts.push(studio_at(key, wide(&l)));
+            let job = format!("{}_{key}", l.name);
+            let view = develop(&beauty(&job, l.frame, parts, EXPOSURE, SAMPLES)?, GAIN, true)?;
+            for c in cuts(&l) {
+                let whole = plane(&view, &mask, c.plane, under_rail);
+                let gone = lost(&whole, l.frame, c.rect);
+                if gone > 1e-4 {
+                    eprintln!(
+                        "  {} {}: {:.2} % lies outside its cut",
+                        l.name,
+                        c.plane.stem(),
+                        gone * 100.0
+                    );
+                }
+                let name = format!("{}_{}_{key}.png", l.name, c.plane.stem());
+                let bytes = save(&crop(&whole, l.frame, c.rect), &out_dir.join(&name))?;
+                let what = format!(
+                    "{} at ({}, {}) in the scene, key light at {}°",
+                    match c.plane {
+                        Plane::Rail => "plane 0, the lens barrel with its unlit lamps,",
+                        Plane::Stone => "plane 1, the obsidian with the unlit rev bar,",
+                        Plane::Wells => "plane 2, the G dish, pedal slots, tyre seats and telltales,",
+                    },
+                    c.rect[0],
+                    c.rect[1],
+                    SWING[key],
+                );
+                rows.push(row(
+                    &name,
+                    &what,
+                    [c.rect[2], c.rect[3]],
+                    bytes,
+                    &format!("rack_focus::{job}"),
+                ));
+            }
+        }
+        let job = format!("{}_lit", l.name);
+        let glow = develop(&beauty(&job, l.frame, plate::lit(&l), 0.0, SAMPLES)?, 1.0, false)?;
+        for (stem, rect) in lights(&l) {
+            let name = if stem == "lit_bar" {
+                format!("{}_{stem}.png", l.name)
             } else {
-                "plain, the prebuilt texture was missing"
-            },
-            cw = COLLAR[0],
-            ch = COLLAR[1],
-            rw = w / k,
-            rh = h / k,
-            kb = bytes / 1024,
-            samples = scene.samples,
-            master = file_name(beauty),
-        ));
-        masters.push((beauty.clone(), format!("plate, key {az}°")));
+                format!("{stem}.png")
+            };
+            let bytes = save(&crop(&glow, l.frame, rect), &out_dir.join(&name))?;
+            let what = format!(
+                "light only, white, to be tinted and added: `{stem}` at ({}, {})",
+                rect[0], rect[1]
+            );
+            rows.push(row(
+                &name,
+                &what,
+                [rect[2], rect[3]],
+                bytes,
+                &format!("rack_focus::{job}"),
+            ));
+        }
     }
 
-    let mut md = String::from(
-        "# RackFocus assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters rack_focus build --set rack_focus` (recipe `tools/asset-forge/src/recipes/rack_focus.rs`, rig and shared materials from `recipes/gt7_hood_pro.rs`). The pre-built obsidian texture, swatch and pod sprites are in `prebuild/` (`asset-forge prebuild rack_focus`). The cluster draws a procedural fallback for every file that is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
-    );
+    for key in 0..SWING.len() {
+        let (frame, parts) = turning(key);
+        let job = format!("turning_{key}");
+        let view = develop(&beauty(&job, frame, parts, EXPOSURE, SAMPLES)?, GAIN, true)?;
+        let [w, h] = [TURN_CELL[0] * plate::PHASES as i32, TURN_CELL[1]];
+        let name = format!("drive_{key}.png");
+        let strip = with_blur(&crop(&view, frame, [frame[0] as i32, frame[1] as i32, w, h]));
+        let bytes = save(&strip, &out_dir.join(&name))?;
+        let what = format!(
+            "the drive ring in {} steps of one tooth, left to right, then their mean (the ring in motion), key light at {}°",
+            plate::PHASES,
+            SWING[key]
+        );
+        rows.push(row(
+            &name,
+            &what,
+            [strip.w as i32, h],
+            bytes,
+            &format!("rack_focus::{job}"),
+        ));
+        println!(
+            "  paint on the iris ring, key {key}: {}",
+            paint_curve(&view, w as usize)
+        );
+    }
+
+    let mut md = String::from(LEDGER);
     for r in &rows {
         let _ = writeln!(md, "{r}");
-    }
-    md.push_str("\n## 4K masters (`D:\\FH6\\dashes\\rack_focus\\masters\\`, Drive as fallback)\n\nCopied by `--masters rack_focus`, one sub-folder per job (`hero_rack_focus_<stem>`).\n\n| Master | What it is |\n|---|---|\n");
-    for (path, what) in &masters {
-        let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
     println!("  wrote {DIR}/ ({} runtime files + ASSETS.md)", rows.len());
     Ok(())
 }
 
-/// Pod `i`'s centre x.
-fn pod_x(i: usize) -> f32 {
-    POD_X0 + POD_PITCH * i as f32
+const LEDGER: &str = "# RackFocus assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters rack_focus build --set rack_focus` (recipe `tools/asset-forge/src/recipes/rack_focus.rs`). The 16-bit masters, at twice this size, go to `D:\\FH6\\dashes\\rack_focus\\masters\\`, one folder per job. The obsidian's flow banding is the prebuilt `obsidian_volcanic_glass.png` there (ComfyUI SDXL, seed 580001; `prebuild/` lists it). The cluster draws a plain fallback for every file that is missing.\n\nPlanes: the picture of each view is cut by focal plane, because the dash racks them separately. The hood's scene coordinates are its local ones less 82 px in y, the compact box's less 44.\n\n## Runtime files (in git)\n\n| File | What it is | Size | Bytes | Generator | Licence |\n|---|---|---|---|---|---|\n";
+
+/// A step's cell in the drive ring's strip: the ring and its two grooves.
+const TURN_CELL: [i32; 2] = [75, 96];
+/// Steps stand this far apart in the scene, so none sees its neighbour.
+const TURN_PITCH: f64 = 75.0;
+
+/// The drive ring at every step, then the iris ring in white paint, each lit as on the barrel.
+fn turning(key: usize) -> ([f64; 4], Vec<Part>) {
+    let left = -TURN_PITCH * 0.5 * (plate::PHASES as f64 + 1.0);
+    let mut parts = Vec::new();
+    for i in 0..plate::PHASES {
+        let x = left + TURN_PITCH * i as f64 + 6.0;
+        parts.extend(plate::drive(x, i as f64 / plate::PHASES as f64, &format!("drive_{i}")));
+    }
+    let x = left + TURN_PITCH * plate::PHASES as f64 + 4.0;
+    parts.push(plate::iris(x, Some(plate::paint())));
+    parts.push(studio_at(key, 1.0));
+    let frame = [
+        left,
+        stone::RAIL_Y - 48.0,
+        TURN_PITCH * (plate::PHASES as f64 + 1.0),
+        96.0,
+    ];
+    (frame, parts)
 }
 
-/// The slab's static hardware over [`PLATE`].
-fn plate(relief: Option<String>) -> Scene {
-    let [x, y, w, h] = PLATE;
-    let mut s = Scene::new("rack_focus_plate", Frame::rect(x, y, w, h).scaled(MASTER_SCALE));
-    s.rig = band_rig(&s.rig);
-    s.rig.hdri *= HDRI_KEEP;
-    for l in &mut s.rig.lights {
-        if l.name.starts_with("sky") {
-            l.power *= SKY_KEEP;
-        }
-    }
-    s.samples = SAMPLES;
-    s.passes = Passes {
-        beauty: true,
-        swing: true,
-        data: false,
-        ao: false,
-        rmh: false,
-        emission: false,
-    };
+/// The steps, and after them their mean: the ring when it turns too fast to show its teeth.
+fn with_blur(steps: &Img) -> Img {
+    let (n, cell) = (plate::PHASES, steps.w / plate::PHASES);
+    Img::from_fn(steps.w + cell, steps.h, 4, |x, y| {
+        [0, 1, 2, 3].map(|k| match x.checked_sub(steps.w) {
+            None => steps.get(x, y, k),
+            Some(x) => (0..n).map(|i| steps.get(x + i * cell, y, k)).sum::<f32>() / n as f32,
+        })
+    })
+}
 
-    s.add(slab(
-        "slab",
-        SLAB_C,
-        SLAB_WH,
-        SLAB_R,
-        0.0,
-        SLAB_H,
-        SLAB_BEVEL,
-        obsidian(relief),
-    ));
-
-    for i in 0..PODS {
-        let c = [pod_x(i), POD_CY];
-        s.add(slab(
-            &format!("pod_collar_{i}"),
-            c,
-            COLLAR,
-            COLLAR[1] * 0.5,
-            SLAB_H,
-            2.0,
-            1.0,
-            black_chrome(),
-        ));
-        s.add(slab(
-            &format!("pod_lens_{i}"),
-            c,
-            LENS,
-            LENS[1] * 0.5,
-            SLAB_H + 2.0,
-            3.0,
-            2.5,
-            smoked_lens(),
-        ));
-    }
-
-    s.add(slab("bar_carrier", BAR_C, BAR_WH, 4.0, SLAB_H, 2.0, 1.5, black_glass()));
-
-    for k in 0..COINS {
-        let c = [COIN_X0 + 10.0 + COIN_PITCH * k as f32, COIN_Y];
-        s.add(Part::dome(
-            &format!("coin_{k}"),
-            c,
-            SLAB_H,
-            COIN_R,
-            2.0,
-            1.0,
-            [black_glass(), black_chrome()],
-        ));
-    }
-    s
+/// How bright white paint is round the iris ring, at the heights the dash's strips use: linear
+/// luminance from the top edge down, every 4 px. The dash lights its scale with it.
+fn paint_curve(view: &Img, from: usize) -> String {
+    let (a, b) = (from + 20, from + 50);
+    (4..=92)
+        .step_by(4)
+        .map(|y| {
+            let sum: f32 = (a..b)
+                .map(|x| 0.2126 * view.get(x, y, 0) + 0.7152 * view.get(x, y, 1) + 0.0722 * view.get(x, y, 2))
+                .sum();
+            format!("{:.3}", sum / (b - a) as f32)
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hero::rig::SWING;
 
     #[test]
-    fn the_pods_follow_the_board_lip_and_are_mirrored_about_the_centre() {
-        let s = plate(None);
-        assert_eq!(
-            s.parts.iter().filter(|p| p.name.starts_with("pod_collar_")).count(),
-            PODS
-        );
-        assert_eq!(s.parts.iter().filter(|p| p.name.starts_with("pod_lens_")).count(), PODS);
-        // Pod 0 and pod 9 sit symmetric about the anchor (x -324 and 324 on the board).
-        assert!((pod_x(0) + pod_x(PODS - 1)).abs() < 0.01);
-        // The lens is no taller than the 42 px strobe limit (RL13).
-        const { assert!(COLLAR[1] <= 42.0 && LENS[1] < COLLAR[1]) };
+    fn the_strip_ends_with_the_mean_of_its_steps() {
+        let n = plate::PHASES;
+        let steps = Img::from_fn(3 * n, 2, 4, |x, _| [(x / 3) as f32, 0.5, 0.0, 1.0]);
+        let strip = with_blur(&steps);
+        assert_eq!((strip.w, strip.h), (3 * n + 3, 2));
+        assert_eq!(strip.get(3 * n - 1, 1, 0), (n - 1) as f32);
+        for x in 3 * n..strip.w {
+            assert!((strip.get(x, 1, 0) - (n - 1) as f32 * 0.5).abs() < 1e-5);
+            assert!((strip.get(x, 0, 1) - 0.5).abs() < 1e-6);
+        }
     }
 
     #[test]
-    fn the_bar_carrier_covers_all_sixty_board_cells() {
-        let first = -660.0f32;
-        let last = -660.0 + 59.0 * 22.07 + 18.07;
-        assert!(BAR_C[0] - BAR_WH[0] * 0.5 <= first && BAR_C[0] + BAR_WH[0] * 0.5 >= last);
-        const { assert!(BAR_C[1] - BAR_WH[1] * 0.5 <= 150.0 && BAR_C[1] + BAR_WH[1] * 0.5 >= 164.0) };
+    fn every_cut_lies_in_its_frame_and_holds_its_hardware() {
+        for l in [Layout::cockpit(), Layout::hood(), Layout::compact()] {
+            let [fx, fy, fw, fh] = l.frame;
+            let mut all: Vec<[i32; 4]> = cuts(&l).iter().map(|c| c.rect).collect();
+            all.extend(lights(&l).into_iter().map(|v| v.1));
+            for r in &all {
+                let [x, y, w, h] = r.map(f64::from);
+                assert!(
+                    x >= fx && y >= fy && x + w <= fx + fw && y + h <= fy + fh,
+                    "{} {r:?}",
+                    l.name
+                );
+            }
+            let [x, y, w, h] = cuts(&l)[2].rect.map(f64::from);
+            let holds = |c: [f64; 2], half: [f64; 2]| {
+                (0..2).all(|k| c[k] - half[k] >= [x, y][k] + 1.0 && c[k] + half[k] <= [x + w, y + h][k] - 1.0)
+            };
+            assert!(holds(l.dish, [plate::DISH_R * l.sunk; 2]));
+            assert!(l
+                .pedals
+                .iter()
+                .all(|&c| holds(c, plate::PEDAL.map(|v| v * 0.5 * l.sunk))));
+            assert!(l.seats.iter().all(|&c| holds(c, plate::SEAT.map(|v| v * 0.5))));
+            assert!(l.lamps.iter().all(|&c| holds(c, [plate::LAMP_R; 2])));
+        }
     }
 
     #[test]
-    fn the_highlight_shoulder_keeps_every_baked_pixel_under_the_static_cap() {
-        assert_eq!(shoulder(0.03), 0.03);
-        assert!((shoulder(KNEE) - KNEE).abs() < 1e-6);
+    fn the_stones_flat_top_hides_behind_the_barrel() {
+        for l in [Layout::cockpit(), Layout::hood(), Layout::compact()] {
+            let end = match l.rail {
+                Rail::Long(e) => 660.0 + e,
+                Rail::Short(k) => 515.0 * k,
+            };
+            for y in [-252.0, -240.0, -226.0, -216.0] {
+                for x in [-end - 1.0, end + 1.0] {
+                    assert!(l.slabs.iter().all(|s| s.outline(x, y) <= 0.0), "{} at {x}, {y}", l.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_jewels_light_stays_in_the_strobe_box() {
+        let all = lights(&Layout::cockpit());
+        let [.., w, h] = all.iter().find(|v| v.0 == "lit_jewel").expect("the jewel").1;
+        assert!(w <= 42 && h <= 42);
+        assert!(plate::JEWEL_R * 2.0 < 42.0);
+        // The compact box shows it at 0.90 at most, where 46 local px are 42 on the screen.
+        assert!(matches!(Layout::compact().rail, Rail::Short(k) if f64::from(w) * k <= 46.0));
+    }
+
+    #[test]
+    fn highlights_roll_off_under_the_cap_and_the_body_is_left_alone() {
+        assert_eq!(shoulder(0.08), 0.08);
         let mut last = 0.0;
-        for i in 0..=1000 {
-            let y = shoulder(i as f32 / 1000.0);
-            assert!(y >= last && y < CEILING);
+        for i in 0..=2000 {
+            let y = shoulder(i as f32 / 200.0);
+            assert!(y >= last && y < CAP + 1e-6);
             last = y;
         }
-        assert!(shoulder(1.0) > 0.18, "a full-white glint still reads as a highlight");
+        assert!(shoulder(1.0) > 0.3);
     }
 
     #[test]
-    fn the_obsidian_face_is_near_black_and_textured_when_the_master_is_there() {
-        let m = obsidian(Some("obsidian.png".into()));
-        assert_eq!(m.v.get("relief").and_then(|v| v.as_str()), Some("obsidian.png"));
-        // Asset check A4: the body's albedo stays near black (median 0.003 to 0.006 linear).
-        const { assert!(OBSIDIAN_ALBEDO[0] < OBSIDIAN_ALBEDO[1] && OBSIDIAN_ALBEDO[1] <= 0.008) };
-        const { assert!(OBSIDIAN_FROM[0] < OBSIDIAN_FROM[1]) };
-        const { assert!(HDRI_KEEP > 0.0 && HDRI_KEEP < 1.0 && SKY_KEEP > 0.0 && SKY_KEEP < 1.0) };
-        // One tile spans the whole face (no repeat), and the relief stays faint.
-        const { assert!(OBSIDIAN_TILE_PX > SLAB_WH[0] && OBSIDIAN_BUMP <= 0.15) };
-        assert!(obsidian(None).v.get("relief").is_none());
+    fn the_planes_put_back_together_give_the_picture() {
+        // One row: rail, a rail and stone border, stone, a stone and well border, well, stone edge.
+        let mix = [
+            [1.0, 0.0, 0.0],
+            [0.4, 0.0, 0.6],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.3, 0.7],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.5],
+        ];
+        let matte = Img::from_fn(6, 1, 4, |x, _| [mix[x][0], mix[x][1], mix[x][2], mix[x].iter().sum()]);
+        let view = Img::from_fn(6, 1, 4, |x, _| {
+            [
+                0.1 * (x as f32 + 1.0) * matte.get(x, 0, 3),
+                0.0,
+                0.0,
+                matte.get(x, 0, 3),
+            ]
+        });
+        let [stone, wells, rail] = [Plane::Stone, Plane::Wells, Plane::Rail].map(|p| plane(&view, &matte, p, 0));
+        for x in 0..6 {
+            let mut got = [stone.get(x, 0, 0), stone.get(x, 0, 3)];
+            for over in [&wells, &rail] {
+                let a = over.get(x, 0, 3);
+                got = [over.get(x, 0, 0) + got[0] * (1.0 - a), a + got[1] * (1.0 - a)];
+            }
+            assert!(
+                (got[0] - view.get(x, 0, 0)).abs() < 1e-6 && (got[1] - view.get(x, 0, 3)).abs() < 1e-6,
+                "{x}"
+            );
+        }
     }
 
     #[test]
-    fn the_plate_renders_every_swing_azimuth() {
-        let s = plate(None);
-        assert_eq!(s.rigs().len(), SWING.len());
-        assert!(s.passes.beauty && s.passes.swing);
-        assert_eq!(s.parts.iter().filter(|p| p.name.starts_with("coin_")).count(), COINS);
+    fn dithering_keeps_the_mean_and_leaves_black_and_bright_alone() {
+        let v = 0.0042_f32;
+        let p = Img::from_fn(
+            64,
+            64,
+            4,
+            |x, _| if x < 32 { [v, v, v, 1.0] } else { [0.0, 0.0, 0.0, 1.0] },
+        );
+        let e = encode(&p);
+        let q = |x: usize, y: usize| (e.get(x, y, 0) * 255.0).round() / 255.0;
+        let mean = (0..64 * 32).map(|i| img::srgb_decode(q(i % 32, i / 32))).sum::<f32>() / 2048.0;
+        assert!((mean / v - 1.0).abs() < 0.04, "{mean}");
+        assert!((0..64).all(|y| q(40, y) == 0.0));
+        let bright = encode(&Img::from_fn(8, 8, 4, |_, _| [0.2, 0.2, 0.2, 1.0]));
+        assert!(bright.data.chunks_exact(4).all(|c| c[0] == bright.data[0]));
+    }
+
+    #[test]
+    fn the_matte_names_each_plane_once() {
+        let m = matte(&Layout::cockpit());
+        for (name, part) in [
+            ("matte_rail", "iris"),
+            ("matte_wells", "dish"),
+            ("matte_stone", "bar_cells"),
+        ] {
+            let p = m.iter().find(|p| p.name == part).expect("the part is there");
+            assert!(p.mats.iter().all(|m| m.name() == name));
+        }
     }
 }
