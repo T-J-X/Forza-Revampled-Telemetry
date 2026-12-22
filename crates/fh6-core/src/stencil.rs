@@ -72,15 +72,15 @@ fn run_off(foot: f32, corner: f32) -> f32 {
 }
 
 /// The factory dials of five cars, measured on game frames (±6 px, before any margin), from the
-/// highest and narrowest binnacle to the lowest and widest: what [`UNFITTED_BODY`] is sized to. Last,
-/// how far the dark recess round them reaches over the tallest round one, up to the cowl, as the
+/// highest and narrowest binnacle to the lowest and widest: what [`UNFITTED_BODY`] is sized to. The
+/// first dial of each car is its rev counter, the one the calibration finds. Last, how far the dark recess round them reaches over the tallest round one, up to the cowl, as the
 /// calibration measures it on the same frame ([`crate::gauge_learn::recess_over`]).
 pub const MEASURED_CARS: [(&str, &[GaugeShape], f32); 5] = [
     (
         "Nissan GT-R R35",
         &[
-            rect(1707.0, 1403.0, 1840.0, 1579.0, 66.0),
             circle(1928.0, 1489.0, 92.0),
+            rect(1707.0, 1403.0, 1840.0, 1579.0, 66.0),
             rect(2017.0, 1407.0, 2150.0, 1578.0, 30.0),
         ],
         0.0,
@@ -88,9 +88,9 @@ pub const MEASURED_CARS: [(&str, &[GaugeShape], f32); 5] = [
     (
         "Porsche 911 GT3 RS (992)",
         &[
+            rect(1789.0, 1456.0, 2052.0, 1677.0, 105.0),
             circle(1470.0, 1624.0, 84.0),
             rect(1553.0, 1476.0, 1775.0, 1708.0, 100.0),
-            rect(1789.0, 1456.0, 2052.0, 1677.0, 105.0),
             rect(2064.0, 1482.0, 2297.0, 1703.0, 100.0),
             circle(2368.0, 1622.0, 84.0),
         ],
@@ -99,8 +99,8 @@ pub const MEASURED_CARS: [(&str, &[GaugeShape], f32); 5] = [
     (
         "Subaru Legacy",
         &[
-            circle(1512.0, 1768.0, 92.0),
             circle(1730.0, 1728.0, 176.0),
+            circle(1512.0, 1768.0, 92.0),
             circle(2064.0, 1724.0, 186.0),
             circle(2314.0, 1753.0, 100.0),
         ],
@@ -118,8 +118,8 @@ pub const MEASURED_CARS: [(&str, &[GaugeShape], f32); 5] = [
     (
         "Nissan Skyline 2000 Turbo RS",
         &[
-            circle(1630.0, 1900.0, 255.0),
             circle(2206.0, 1902.0, 248.0),
+            circle(1630.0, 1900.0, 255.0),
             rect(1110.0, 1735.0, 1390.0, 2080.0, 16.0),
             rect(2465.0, 1675.0, 2745.0, 2080.0, 16.0),
         ],

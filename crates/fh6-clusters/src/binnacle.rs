@@ -508,10 +508,10 @@ mod tests {
         }
     }
 
-    /// The Alpine's plate up to its cowl, over the recess and its trim: how the calibration cuts it.
-    fn raised_alpine() -> AppConfig {
-        let (car, dials, recess) = MEASURED_CARS[3];
-        let plate = Stencil::from_shapes(&dials[..1]).binnacle_fill(fill_half(car), recess);
+    /// A measured car ([`MEASURED_CARS`]) as the calibration fits it: the plate its rev counter gives.
+    fn calibrated(car: usize) -> AppConfig {
+        let (name, dials, recess) = MEASURED_CARS[car];
+        let plate = Stencil::from_shapes(&dials[..1]).binnacle_fill(fill_half(name), recess);
         AppConfig {
             oem_gauge_shapes: plate.expect("a round dial"),
             ..AppConfig::default()
@@ -523,7 +523,7 @@ mod tests {
         // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
         const SPEC: [(ClusterTheme, [bool; 5]); 10] = [
             (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
-            (ClusterTheme::AmgMbuxSupersport, [true, true, true, false, false]),
+            (ClusterTheme::AmgMbuxSupersport, [true, false, true, false, false]),
             (ClusterTheme::BoschDdu, [true; 5]),
             (ClusterTheme::Gt7CockpitPro, [false; 5]),
             (ClusterTheme::LiquidGlass, [false; 5]),
@@ -536,27 +536,12 @@ mod tests {
         let mut wrong = Vec::new();
         for (theme, goes_in) in SPEC {
             for (car, spec) in [3, 2, 4, 1, 0].into_iter().zip(goes_in) {
-                let (name, dials, recess) = MEASURED_CARS[car];
-                // It goes in whichever of the large round dials the calibration takes for the rev
-                // counter; the plate follows that dial's height.
-                let height = |d: &GaugeShape| d.bounds().3 - d.bounds().1;
-                let tallest = dials.iter().map(height).fold(0.0, f32::max);
-                let plates = dials
-                    .iter()
-                    .filter(|d| height(d) >= 0.9 * tallest)
-                    .filter_map(|dial| Stencil::from_shapes(&[*dial]).binnacle_fill(fill_half(name), recess));
-                let (mut fits, mut size) = (true, f32::INFINITY);
-                for plate in plates {
-                    let cfg = AppConfig {
-                        oem_gauge_shapes: plate,
-                        ..AppConfig::default()
-                    };
-                    let own = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
-                    let mut any_size = row(theme, &cfg).expect("a row");
-                    fits &= place_row(&any_size, &cfg, own).layout != own;
-                    any_size.face.least_scale = 0.0;
-                    size = size.min(place_row(&any_size, &cfg, own).layout.scale);
-                }
+                let (name, cfg) = (MEASURED_CARS[car].0, calibrated(car));
+                let own = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
+                let mut any_size = row(theme, &cfg).expect("a row");
+                let fits = place_row(&any_size, &cfg, own).layout != own;
+                any_size.face.least_scale = 0.0;
+                let size = place_row(&any_size, &cfg, own).layout.scale;
                 println!("{theme} in {name}: {size:.3} {}", if fits { "in" } else { "-" });
                 if fits != spec {
                     wrong.push(format!("{theme} in {name}: {size:.3}"));
@@ -590,7 +575,7 @@ mod tests {
     #[test]
     fn nothing_a_dash_lights_ever_stands_on_bare_carbon() {
         let tokens = Tokens::default();
-        for cfg in [fitted(), alpine(), raised_alpine(), AppConfig::default()] {
+        for cfg in [fitted(), alpine(), calibrated(3), AppConfig::default()] {
             for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
                 let own = Layout::from_config(&cfg, &tokens, View::Cockpit, target);
                 let to_4k = |p: Vec2| {
@@ -634,10 +619,7 @@ mod tests {
     #[test]
     fn a_plates_fasteners_stand_clear_of_the_dash_and_of_its_edge() {
         let tokens = Tokens::default();
-        let learned = MEASURED_CARS.iter().map(|(car, dials, recess)| {
-            let dials = Stencil::from_shapes(dials);
-            (*car, dials.binnacle_fill(fill_half(car), *recess).unwrap_or(dials))
-        });
+        let learned = (0..MEASURED_CARS.len()).map(|car| (MEASURED_CARS[car].0, calibrated(car).oem_gauge_shapes));
         for (car, stencil) in learned.chain([("a car with no fit", Stencil::EMPTY)]) {
             let cfg = AppConfig {
                 oem_gauge_shapes: stencil,

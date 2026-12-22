@@ -1026,6 +1026,42 @@ fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
     }
 }
 
+/// A dark cabin takes all of the plate down with it: its edge and its top wall, not the face alone.
+#[test]
+fn a_dark_cabin_dims_the_edge_with_the_face() {
+    let (ctx, mut kit) = setup();
+    let cfg = AppConfig {
+        oem_dash_style: ScrimStyle::CarbonFrosted,
+        oem_dash_opaque_pct: 100,
+        ..AppConfig::default()
+    };
+    let fit = ScrimFit {
+        stencil: Stencil::from_shapes(&[GaugeShape::round_rect(180.0, 120.0, 780.0, 420.0, 16.0)]),
+        cluster_origin: (480.0, 270.0),
+        cluster_scale: 0.5,
+        ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+    };
+    // The brightest pixel of each part in a column left of the middle: the wall, the edge, the face.
+    let mut parts = |cowl_luma: f32| {
+        let img = render_named(&mut kit, &ctx, &format!("cabin_{cowl_luma}"), |p| {
+            draw_scrim_with(
+                p,
+                &ScrimFit { cowl_luma, ..fit },
+                PlateLook::DEFAULT.with_lip_shadow(0.0),
+                None,
+            );
+        });
+        [115..119, 120..124, 260..280].map(|rows| rows.map(|y| img.pixels[((y * W + 300) * 4) as usize]).max())
+    };
+    let (day, night) = (parts(0.0), parts(0.002));
+    for (name, (day, night)) in ["wall", "edge", "face"].into_iter().zip(day.into_iter().zip(night)) {
+        assert!(
+            night > Some(0) && night < day,
+            "{name}: {night:?} by night, {day:?} by day"
+        );
+    }
+}
+
 /// The brand logo path the app takes on a car change: the index names the car's brand, its dial
 /// is decoded without a device (the app does that on its worker thread) and uploaded from 512 px
 /// down, and the logo zone draws that image instead of the wordmark.

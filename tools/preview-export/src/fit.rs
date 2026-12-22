@@ -1050,7 +1050,8 @@ fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32,
 /// way more research into the best way"). For every car in `FILE` (a JSON array of
 /// `{"name", "backdrop", "hug", "fill", "dashes"}`, the stencils in 4K reference px as in
 /// `car_profiles.json`): the stock binnacle, the plate of a car with no fit, the plate the
-/// calibration learns, and the plate filling the binnacle (fill) and cut to the car's dials (hug),
+/// calibration learns, and the plate filling the binnacle (fill) and cut to the car's dials (hug,
+/// its rev counter first: the dial the calibration finds),
 /// with its light at rest and swung, alone and under the car's dashes, each where the app puts it:
 /// set into the binnacle where it reads at that size, else at its own size and place
 /// (`"dashes": true` for the study's three, a list of dash names for those, absent or `false` for
@@ -1141,17 +1142,14 @@ pub fn plate_study(
         // The questions of 2026-12-15 (73% or 100%, round the dials or filling the binnacle) are
         // decided: 100% and filled, under the hood lip's shadow ("fill100lip", what ships). "nofit"
         // is what this car gets before it has a fit, "learned" the plate it gets once the
-        // calibration has found its largest dial, "left" and "right" the plate with the key swung
+        // calibration has found its rev counter, "left" and "right" the plate with the key swung
         // all the way in a corner, "fill100" the plate without the lip's shadow.
         let shipped = scrim::PlateLook::DEFAULT;
         let empty = fh6_core::Stencil::EMPTY;
-        let area = |s: &fh6_core::GaugeShape| {
-            let (x0, y0, x1, y1) = s.bounds();
-            (x1 - x0) * (y1 - y0)
-        };
-        let largest = hug.shapes().iter().max_by(|a, b| area(a).total_cmp(&area(b)));
         let half = fh6_core::stencil::fill_half(car["model"].as_str().unwrap_or_default());
-        let learned = largest
+        let learned = hug
+            .shapes()
+            .first()
             .and_then(|dial| {
                 let recess = recess_over(&bg, dial.bounds());
                 fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill(half, recess)

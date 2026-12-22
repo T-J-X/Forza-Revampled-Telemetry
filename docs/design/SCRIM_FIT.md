@@ -110,20 +110,20 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 - **Its own case** for Bosch DDU, Valkyrie LMP1 and Retro Cyber (and an AMG MBUX dash with its slab on): a dark gap of 2 px round the outline and a soft shadow below it, on the carbon.
 - The pane's ground chamfer is 3 px wide, bright at the top left (0.19 linear) and dark at the bottom right (0.006), with a glint of at most 0.33 on the short stretch that faces the key. It swings with the plate's light.
 
-**Who goes in where.** Scales on the five measured cars, from their calibrated plates (computed, 2026-12-22). A dash marked `-` needs its compact layout there; until it has one, it stands at its own size and the plate grows round it.
+**Who goes in where.** Scales on the five measured cars, from the plate the calibration gives them (computed, 2026-12-22; the test `who_goes_in_where_is_what_the_spec_says` holds the table). It goes by the rev counter, which in the Subaru and the Skyline is the smaller of the two large dials. A dash marked `-` needs its compact layout there; until it has one, it stands at its own size and the plate grows round it.
 
 | Dash | Least scale | Alpine | Subaru | Skyline | 992 | GT-R |
 |---|---|---|---|---|---|---|
-| AMG MBUX Superscreen | 0.76 | - (0.73) | 0.94 | 0.85 | 0.83 | - (0.44) |
-| AMG MBUX Supersport | 0.78 | - (0.75) | 0.81 | 0.86 | - (0.71) | - (0.38) |
-| Bosch DDU | 0.60 | 0.72 | 1.00 | 0.82 | 1.00 | 0.70 |
-| GT7 Cockpit Pro | 0.98 | - (0.77) | - (0.89) | - (0.89) | - (0.78) | - (0.41) |
-| Liquid Glass | 1.00 | - (0.65) | - (0.84) | - (0.75) | - (0.73) | - (0.39) |
-| Porsche Analog | 1.00 | - (0.76) | - (0.81) | - (0.89) | - (0.71) | - (0.38) |
-| Retro Cyber | 1.00 | - (0.72) | - (0.82) | - (0.82) | - (0.72) | - (0.39) |
-| Tesla ADAS | 0.88 | - (0.59) | - (0.84) | - (0.68) | - (0.85) | - (0.45) |
-| Valkyrie LMP1 | 0.42 | 0.73 | 0.84 | 0.84 | 0.74 | - (0.40) |
-| Vision Spatial Glass | 0.42 | 0.69 | 0.83 | 0.80 | 0.72 | - (0.39) |
+| AMG MBUX Superscreen | 0.76 | 0.92 | 0.89 | 0.83 | 0.83 | - (0.44) |
+| AMG MBUX Supersport | 0.78 | 0.80 | - (0.77) | 0.84 | - (0.71) | - (0.38) |
+| Bosch DDU | 0.60 | 0.97 | 0.99 | 0.81 | 1.00 | 0.70 |
+| GT7 Cockpit Pro | 0.98 | - (0.87) | - (0.84) | - (0.87) | - (0.78) | - (0.41) |
+| Liquid Glass | 1.00 | - (0.82) | - (0.79) | - (0.74) | - (0.73) | - (0.39) |
+| Porsche Analog | 1.00 | - (0.79) | - (0.76) | - (0.87) | - (0.71) | - (0.38) |
+| Retro Cyber | 1.00 | - (0.81) | - (0.78) | - (0.81) | - (0.72) | - (0.39) |
+| Tesla ADAS | 0.88 | - (0.80) | - (0.82) | - (0.66) | - (0.85) | - (0.45) |
+| Valkyrie LMP1 | 0.42 | 0.83 | 0.80 | 0.83 | 0.74 | - (0.40) |
+| Vision Spatial Glass | 0.42 | 0.81 | 0.78 | 0.78 | 0.72 | - (0.39) |
 
 **A new dash** adds its row to `fh6_clusters::binnacle::row` once it has goldens: its bounds, its least scale and its stand, and those of its compact layout once that is drawn. Its tests hold the row against the goldens. A dash without a row keeps its own placement, on a pane as large as the view's whole envelope.
 

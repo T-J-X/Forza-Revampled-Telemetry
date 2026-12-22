@@ -518,7 +518,7 @@ fn draw_plate(
                 around(p, area, hidden, |p| p.fill(&shape, paint));
             });
         }
-        let e = look.edge.clamp(0.0, PLATE_EDGE_LIGHT);
+        let e = look.edge.clamp(0.0, PLATE_EDGE_LIGHT) * cabin;
         let edge = from_key(lo, hi, deg(PLATE_KEY.0 + PLATE_KEY.1 * look.swing))
             .stop(0.0, Color::linear(e, e, e, o))
             .stop(0.45, Color::linear(e * 0.35, e * 0.35, e * 0.35, o))
@@ -1327,7 +1327,8 @@ mod tests {
         // plate over the dials, or the dials alone), and with a large dash on each of these.
         for (car, dials, recess) in MEASURED_CARS {
             let measured = Stencil::from_shapes(dials);
-            let learned = measured.binnacle_fill(fill_half(car), recess).unwrap_or(measured);
+            let learned = Stencil::from_shapes(&dials[..1]).binnacle_fill(fill_half(car), recess);
+            let learned = learned.expect("a round rev counter");
             for shapes in [Stencil::EMPTY, learned, measured] {
                 let cfg = |style| AppConfig {
                     oem_dash_style: style,
