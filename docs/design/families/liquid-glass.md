@@ -1,6 +1,6 @@
 # Family: Liquid Glass
 
-**Pattern-setter:** ★ `LiquidGlass` (the default cockpit theme and the design flagship), rebuilt on 2026-11-27 · **Members:** `LiquidGlass`, `VisionSpatialGlass`; new: `LumenEtch`, `VernierLoupe`, `DichroicLouvre`, `FibreOpticCorona` · **Reference build:** [`crates/fh6-clusters/src/clusters/liquid_glass/`](../../../crates/fh6-clusters/src/clusters/liquid_glass/) (its `README.md`, `RESEARCH.md` and `HANDOVER.md`) · **Optics:** [`docs/specs/optics.md`](../../specs/optics.md) · **Also owns:** the OSD material ([OSD_DIRECTION.md](../OSD_DIRECTION.md)), which still uses the legacy slab glass until it is rebuilt.
+**Pattern-setter:** ★ `LiquidGlass` (the default cockpit theme and the design flagship), rebuilt on 2026-11-27 · **Members:** `LiquidGlass`, `VisionSpatialGlass`; new: `CarplayIsland`, `LumenEtch`, `VernierLoupe`, `DichroicLouvre`, `FibreOpticCorona` · **Reference build:** [`crates/fh6-clusters/src/clusters/liquid_glass/`](../../../crates/fh6-clusters/src/clusters/liquid_glass/) (its `README.md`, `RESEARCH.md` and `HANDOVER.md`) · **Optics:** [`docs/specs/optics.md`](../../specs/optics.md) · **Also owns:** the OSD material ([OSD_DIRECTION.md](../OSD_DIRECTION.md)), which still uses the legacy slab glass until it is rebuilt.
 
 The hero frames in [`heroes/liquid-glass/`](../heroes/liquid-glass/) and the template image show the rejected first pilot (one capsule). Use the reference build's renders instead.
 
@@ -26,6 +26,7 @@ On OLED black, clear glass shows only where its edges mirror a light; studio pho
 - Token block `glass.optics`: synthetic sapphire (n_d 1.768), clarity 0.96 over 80 px, a slight lean to the palette's primary, no frost. Start from `tokens.optical_glass(&palette)`.
 - Glass over numerals keeps the clarity but drops the hue lean (the pilot's `clear` material), so white stays white through 100 px of glass.
 - Environment: a studio map rendered in Blender (key strip, far strip, horizon ring, and a cyclorama carrying a softened ComfyUI panorama), with the kit's analytic studio as the fallback. The rig's light colour leans 40% to the palette's primary, like a cabin's ambient light.
+- **Glass may be a render where Lead · Design has said yes for that dash** (first CarplayIsland, 2026-12-22). The pieces come out of one Blender scene with the film's light, in three light keys that follow lateral G, as metal does. The gleam and the rim's shadow are a pass of their own over the figures, so that the figures stand behind the glass. No live `OpticalGlass` goes on top of a rendered piece.
 - A black core (alpha 0.92) under each piece that holds numerals keeps them readable over a bright cabin or bonnet. Smoked glass would dim the numerals as much as the picture behind them.
 - Dispersion is real but under a pixel at these thicknesses; do not fake it.
 
@@ -50,7 +51,7 @@ Cockpit and hood. On the hood the scrim is off, so the black cores do the work o
 - Don't let the ribbon or the bead outshine the gear; don't strobe anything but the one piece the limiter owns.
 
 ## Assets
-The family's ComfyUI and Blender assets are environment, caustic and normal maps only (CLUSTER_PROMPT asset rules): no texture inside the glass. The pilot's are the Blender studio map with a ComfyUI panorama on its cyclorama, and a caustic ray traced in its recipe (SDXL could not draw one that tiles).
+The family's ComfyUI and Blender assets are environment, caustic and normal maps (CLUSTER_PROMPT asset rules), and the glass pieces themselves where they may be a render (above): no texture inside the glass. The pilot's are the Blender studio map with a ComfyUI panorama on its cyclorama, and a caustic ray traced in its recipe (SDXL could not draw one that tiles).
 
 ## References
 Apple Liquid Glass (WWDC25 sessions 219, 323 and 356; lensing, the travelling highlight, materialise), CarPlay Ultra themes, Lucid Clearview (a floating OLED), and *Light: Science & Magic* chapter 7 on lighting glass (bright-field and dark-field). See the pilot's `RESEARCH.md`.
