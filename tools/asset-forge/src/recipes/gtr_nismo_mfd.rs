@@ -60,11 +60,16 @@ const FACE_TOWS: usize = 64;
 const FACE_SEED: u32 = 3302;
 /// Tow boundaries wander by up to this share of a tow (wavy fibres, uneven widths).
 const FACE_JITTER: f32 = 0.06;
-/// The unlit tow direction against the lit one, as an sRGB multiplier. Tuned to ref_01: linear
-/// contrast on a 52x63 px patch p95/p5 9.0 and p75/p25 3.4 (this print 8.5-9.7 and 3.9-4.0), dark
-/// tows at 0.25-0.30 of the lit median (0.24), flecks to 2.5-2.65 times it at the 99th percentile
-/// (2.7).
-const FACE_DARK: f32 = 0.45;
+/// How far a lit tow's end climbs across its width, and how much its length varies, in tows (ref_01
+/// at 8x: about 1 px each).
+const FACE_TILT: f32 = 0.16;
+const FACE_ENDS: f32 = 0.10;
+/// The unlit tow direction against the lit one, as an sRGB multiplier. Tuned to three patches of
+/// ref_01 at the size it is drawn, in linear light (the car, then this print): p95/p5 9.0-17 and
+/// 8.3-9.5, p75/p25 3.4-4.1 and 4.1, dark tows 0.14-0.32 and 0.23 of the lit median, fine grain in
+/// the lit tows 0.23-0.34 and 0.30 of it, their flecks 2.15-2.45 and 2.47 times it at the 99th
+/// percentile.
+const FACE_DARK: f32 = 0.44;
 
 /// The light groups, rendered apart: the key, the low pane and the overhead pane and window that
 /// travel with it, the fill, the low panes at the right and the top, the low pane underneath, and an
@@ -1002,26 +1007,38 @@ fn fbm2(u: f32, v: f32, g: u32, seed: u32, octaves: u32) -> f32 {
 /// The face print: a flat 2x2 twill under lacquer, shaded by direction only. The warp tows catch the
 /// key and the weft tows stay dark (`dark`, an sRGB ratio), so the lit tows read as steps on black
 /// that climb to the right, as in the car. The lit tows carry fibre flecks 1 to 2 px across and a
-/// little longer along the fibre, and soften over half a pixel at their ends; the dark tows are
-/// smooth, with slow shading and only a trace of the flecks. Tow boundaries wander (`jitter`).
-/// Normalised so the 99.9th percentile is 1.0 and stored as sRGB.
+/// little longer along the fibre; their ends climb to the right too, no two at the same length, and
+/// their edges soften over half a pixel. The dark tows are smooth, with slow shading and only a
+/// trace of the flecks. Tow boundaries wander (`jitter`).
+/// Each pixel as drawn holds `over` x `over` samples, so the master keeps them and the runtime tile
+/// averages them. Normalised so the 99.9th percentile is 1.0 and stored as sRGB.
 /// History: v3 (flat ribbons, straight stripes) read as sticks; v4 (crowned tows and a drape) as
 /// basketwork, at less than half the photo's contrast; the v5 trial fell to the right, and its
-/// resin lines between the dark tows read as planks.
-fn face_twill(n: usize, tows: usize, jitter: f32, dark: f32) -> Img {
-    let cell = n as f32 / tows as f32;
-    let nf = n as f32;
-    let (g_across, g_along) = ((n * 2 / 3) as u32, (n / 2) as u32);
+/// resin lines between the dark tows read as planks; v6's square, equal ends read as pixels at 8x.
+fn face_twill(tows: usize, over: usize, jitter: f32, dark: f32) -> Img {
+    let cell = (FACE_SIZE / FACE_TOWS) as f32; // px as drawn; `over` samples are taken in each
+    let drawn = tows as f32 * cell;
+    let n = drawn as usize * over;
+    let wrap = tows as i64;
+    let (g_across, g_along) = ((drawn * 2.0 / 3.0) as u32, (drawn / 2.0) as u32);
     let dark_gain = dark.powf(2.2);
     let mut val = vec![0.0f32; n * n];
     for y in 0..n {
         for x in 0..n {
-            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-            let (uu, vv) = (px / nf, py / nf);
+            let (px, py) = ((x as f32 + 0.5) / over as f32, (y as f32 + 0.5) / over as f32);
+            let (uu, vv) = (px / drawn, py / drawn);
             let u = px / cell + 2.0 * jitter * fbm2(uu, vv, 16, FACE_SEED.wrapping_add(1), 2);
-            let v = py / cell + 2.0 * jitter * fbm2(uu, vv, 16, FACE_SEED.wrapping_add(2), 2);
-            let (i, j) = (u.floor() as i64, v.floor() as i64);
-            let fu = u - u.floor();
+            let (i, fu) = (u.floor() as i64, u - u.floor());
+            let v = py / cell + 2.0 * jitter * fbm2(uu, vv, 16, FACE_SEED.wrapping_add(2), 2) + FACE_TILT * (fu - 0.5);
+            // where tow i passes under the crossing tow above row j: no two ends alike
+            let edge =
+                |j: i64| j as f32 + FACE_ENDS * (2.0 * lattice(i, j, wrap, wrap, FACE_SEED.wrapping_add(31)) - 1.0);
+            let mut j = v.floor() as i64;
+            if v < edge(j) {
+                j -= 1;
+            } else if v >= edge(j + 1) {
+                j += 1;
+            }
             // i + j is constant along a line that climbs to the right (y points down)
             let step = (i + j).rem_euclid(4);
             let warp = step < 2;
@@ -1036,18 +1053,31 @@ fn face_twill(n: usize, tows: usize, jitter: f32, dark: f32) -> Img {
                 )
             };
             let (s1, s2) = (fleck(11), fleck(12));
-            let tow_seed = (tow as u32).wrapping_mul(2_654_435_761) ^ if warp { 0x5157 } else { 0xa3e1 };
+            let tow_seed =
+                (tow.rem_euclid(wrap) as u32).wrapping_mul(2_654_435_761) ^ if warp { 0x5157 } else { 0xa3e1 };
             let shade = 0.96 + 0.08 * hash(tow_seed);
+            let slow = 1.0 + fbm2(uu, vv, 32, FACE_SEED.wrapping_add(21), 2);
+            let unlit = dark_gain * 0.62 * shade * slow * (0.75 + 0.3125 * s1 * (1.0 + s2));
             val[y * n + x] = if warp {
-                // px to the nearer end of the lit pair (two cells side by side in a row)
-                let along = fu + step as f32;
-                let end = along.min(2.0 - along) * cell;
-                let soft = (0.45 + 1.1 * end).clamp(0.0, 1.0);
+                // px in from the step's outer side, its outer end and the small cut across the corner
+                let (side, end) = if step == 0 {
+                    (fu * cell, (v - edge(j)) * cell)
+                } else {
+                    ((1.0 - fu) * cell, (edge(j + 1) - v) * cell)
+                };
+                let corner = 0.6 + 1.2 * lattice(i, j, wrap, wrap, FACE_SEED.wrapping_add(32));
+                let inside = side
+                    .min(end)
+                    .min((side + end - corner) * std::f32::consts::FRAC_1_SQRT_2);
+                let soft = (0.45 + 1.1 * inside).clamp(0.0, 1.0);
+                // the tow turns toward the light at its upper end and away from it at the lower
+                let near = (1.0 - end / 2.5).clamp(0.0, 1.0);
+                let turn = if step == 0 { 1.0 + 0.1 * near } else { 1.0 - 0.2 * near };
                 let glint = ((s1 * s2 - 0.36) / 0.4).clamp(0.0, 1.0).powf(1.2);
-                shade * soft * (0.62 * (0.25 + 0.8625 * s1) + 0.8 * glint)
+                let lit = shade * turn * (0.62 * (0.25 + 0.8625 * s1) + 0.7 * glint);
+                unlit + (lit - unlit) * soft
             } else {
-                let slow = 1.0 + fbm2(uu, vv, 32, FACE_SEED.wrapping_add(21), 2);
-                dark_gain * 0.62 * shade * slow * (0.75 + 0.3125 * s1 * (1.0 + s2))
+                unlit
             };
         }
     }
@@ -1103,10 +1133,15 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows = Vec::new();
 
     if wants("face_carbon") {
-        let face = face_twill(FACE_SIZE, FACE_TOWS, FACE_JITTER, FACE_DARK);
+        let master = face_twill(FACE_TOWS, DOWN, FACE_JITTER, FACE_DARK);
+        let face = img::box_down(&master, DOWN).to_channels(3);
         let bytes = img::save_png(&face, &ctx.abs(&format!("{DIR}/face_carbon.png")), false, false)?;
+        if let Some(masters) = &ctx.paths.masters {
+            let png = img::encode_png(&master, true, false)?;
+            img::write_file(&masters.join("plates").join("face_carbon.png"), &png)?;
+        }
         rows.push(format!(
-            "| `face_carbon.png` | grey modulation, tileable | {s}x{s} | {} KB | asset-forge:gtr_nismo_mfd::face_twill flat 2x2 twill climbing to the right, shaded by direction (unlit tows {FACE_DARK} sRGB of lit), fibre flecks in the lit tows, boundary jitter {FACE_JITTER}, {FACE_TOWS} tows per tile (8 px, ref_01 7.6 px), seed={FACE_SEED}, sRGB multiplier, tile seam score {:.2}; the dash draws the key-side sheen | MIT (asset-forge) | the tach face's carbon print, multiplied by the face colour (OSD `GtrNismoMfdFace`) |",
+            "| `face_carbon.png` | grey modulation, tileable | {s}x{s} | {} KB | asset-forge:gtr_nismo_mfd::face_twill flat 2x2 twill climbing to the right, shaded by direction (unlit tows {FACE_DARK} sRGB of lit), fibre flecks in the lit tows, boundary jitter {FACE_JITTER}, {FACE_TOWS} tows per tile (8 px, ref_01 7.6 px), seed={FACE_SEED}, sRGB multiplier, lit ends tilted {FACE_TILT} and varied {FACE_ENDS} tow, {DOWN}x{DOWN} samples per pixel, tile seam score {:.2}; the dash draws the key-side sheen | MIT (asset-forge) | the tach face's carbon print, multiplied by the face colour (OSD `GtrNismoMfdFace`) |",
             bytes / 1024,
             img::tile_seam_score(&face),
             s = FACE_SIZE
@@ -1334,7 +1369,7 @@ mod tests {
     #[test]
     fn the_twill_tiles_and_stays_in_range() {
         let n = 128;
-        let face = face_twill(n, 16, FACE_JITTER, FACE_DARK);
+        let face = face_twill(16, 1, FACE_JITTER, FACE_DARK);
         // seamless: the step across the tile edge is no bigger than steps inside the tile
         let step = |a: usize, b: usize| {
             (0..n)
@@ -1354,7 +1389,8 @@ mod tests {
     #[test]
     fn the_twill_has_the_photo_contrast() {
         // ref_01 on a 52x63 px patch, linear light: p95/p5 9.0, p75/p25 3.4 (Asset check Check 2)
-        let face = face_twill(FACE_SIZE, FACE_TOWS, FACE_JITTER, FACE_DARK);
+        let face = img::box_down(&face_twill(FACE_TOWS, DOWN, FACE_JITTER, FACE_DARK), DOWN);
+        assert_eq!((face.w, face.h), (FACE_SIZE, FACE_SIZE));
         for (x0, y0) in [(40, 40), (200, 300), (400, 120)] {
             let mut v: Vec<f32> = (y0..y0 + 63)
                 .flat_map(|y| (x0..x0 + 52).map(move |x| (x, y)))
@@ -1373,7 +1409,7 @@ mod tests {
         // one tow right and one up stays on the same lit steps; right and down leaves them (ref_01)
         let n = 128;
         let cell = 8;
-        let face = face_twill(n, n / cell, FACE_JITTER, FACE_DARK);
+        let face = face_twill(n / cell, 1, FACE_JITTER, FACE_DARK);
         let diff = |dy: usize| {
             let mut s = 0.0;
             for y in 0..n {
@@ -1391,7 +1427,7 @@ mod tests {
     fn the_twill_is_not_a_stamp() {
         // one weave period (4 tows) apart, the print differs nearly as much as at a random offset
         let (n, tows) = (256, 32);
-        let face = face_twill(n, tows, FACE_JITTER, FACE_DARK);
+        let face = face_twill(tows, 1, FACE_JITTER, FACE_DARK);
         let diff = |dx: usize, dy: usize| {
             let mut s = 0.0;
             for y in 0..n {
