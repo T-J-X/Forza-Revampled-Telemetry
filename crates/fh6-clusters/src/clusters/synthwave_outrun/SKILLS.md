@@ -22,7 +22,7 @@ Write it again as one `hero::Scene` on `Frame::envelope(&frame::COCKPIT).scaled(
 
 | Part, from the back to the front | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
-| 1. Phosphor screen | red, green and blue stripes behind slots, drawn live | lit only where the beam lands | grain, 3 to 5% on lit areas (ComfyUI); two computed tiles of 12 x 12 px, one for the bright parts, one for the dim | the tile is grey, its slots two triads tall; no grain made | white ink breaks into red, green and blue at 3x and is white at 1:1; the lines show in the sun and the small type and have all but closed in the gear |
+| 1. Phosphor screen | red, green and blue stripes behind slots, drawn live | lit only where the beam lands | grain, 3 to 5% on lit areas (ComfyUI); two computed tiles of 12 x 12 px, one for the bright parts, one for the dim | two bands calculated at 0.88 and 0.25 drive with the 6 px stagger from 06. The older tile stays in service until the plate review | white ink breaks into red, green and blue at 3x and is white at 1:1; the lines show in the sun and the small type and have all but closed in the gear |
 | 2. Faceplate: 0 in the middle, -80 at the sides, -11 at top and bottom | polished black glass, `mat::piano_black().rough(0.03)`, the cap of a ball of 3092 px (hood 3755): `Part::lathe` with the arc as its `Profile`, out to 750 px. `Part::dome` steps 243 px at this size, too coarse | one `Light::strip` as a window behind the driver; the ball bends its image | none | built as a pillow at roughness 0.24: a smear of 500 x 80 px without an edge, drawn at 0.4 | you can trace the window's four edges |
 | 3. Seam at the glass, 4 px wide | light trap, `mat::matte([0.002, 0.002, 0.002]).set("spec", 0.0)` | none | none | missing | a black line between wall and picture |
 | 4. Shroud, from the glass up to +60 | smooth black ABS, `mat::matte([0.012, 0.012, 0.014]).rough(0.22)`; four walls that lean in 20 degrees, one `Part::mesh`, 25 px wide in the middle of the top, 47 at the sides, 50 in the corners | black by itself; it mirrors the picture (part 5) | none | built as a 20 px rounded bar | front edge, slope and seam on all four sides; the picture's edge bows 25 px |
@@ -69,6 +69,9 @@ C7 and B4 are rows of [RESEARCH.md](RESEARCH.md), section 1.
 Run each through its lane (shared rules).
 
 ```
+cargo test -p asset-forge synthwave_outrun
+cargo run --release -p asset-forge -- --masters synthwave_outrun build --set synthwave_outrun --only mask-proof
+cargo run --release -p asset-forge -- --masters synthwave_outrun build --set synthwave_outrun --only stock
 cargo test -p fh6-clusters synthwave_outrun
 cargo test -p fh6-clusters --test dash_gates
 cargo run --release -p asset-forge -- --masters synthwave_outrun build --set synthwave_outrun

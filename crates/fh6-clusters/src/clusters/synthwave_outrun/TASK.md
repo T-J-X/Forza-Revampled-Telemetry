@@ -6,9 +6,11 @@
 - PR 157 (draft), claude/dash-synthwave-outrun-0958a3. R0 request 165 is on the board. R4f has 24 states and six reference boards on page 07. Export matches each source. 240 of 240 readings pass. Source, photos, logs and proof are in D:\FH6\dashes\synthwave_outrun\boards\r4_codex, with privately archived work under archive\R4f. Keep the older branch intact and transfer only this dash to a new branch off main before ready, as agreed with the coordinator. Check that 10b28616 is absent from that branch.
 - Lead Design answered 188 and 189. The bowed 1328 x 493 picture and its reflecting shroud are allowed. Magenta belongs to the sunset. The slat ends carry the stages in white, green and red independently of the brand. Count lit slats for a colour-free reading. The shift must stay brighter than the steady limiter disc. Final visual acceptance is still due.
 
+- 8f8a041c passed GitHub, including the scan spacing, tip clearance and moving lines. The stock recipe has two unique material samples and two calculated masks. The earlier housing path is still present while the R4f lights are being prepared. All glass and screens need the film comparison and explicit approval on the sheet (message 171).
+
 ## Next action
 
-Prepare the two raw 4K material recipes for the phosphor and ABS before submitting the hardware job. R4f still needs its verdict.
+Run the mask proof from the checked asset-forge. Compare the two fields at 3× beside reference 06. Release the stock job after the R0 verdict.
 
 ## Left, in order
 

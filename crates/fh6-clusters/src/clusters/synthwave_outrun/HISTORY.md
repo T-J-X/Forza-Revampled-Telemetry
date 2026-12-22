@@ -42,3 +42,6 @@ The first pass in r4_codex preserved the branch work in ecaa047c. The picture si
 
 ### 2026-12-22 · Scan geometry under test
 The dashboard still draws the earlier layout. While R4f is in review, scene::raster checks all 14 slats in each aperture. The two scan weights sum to one and keep the centroid of a moving line in 8,193 positions. The warm-white cut cannot reach either red tip.
+
+### 2026-12-22 · The phosphor and moulding recipe
+8f8a041c passed the GitHub checks (run 51161083091). The new material study uses settled phosphor powder and moulded ABS. A pair of 12 × 12 multipliers staggers neighbouring six-pixel triads by three pixels. Integrating both neighbouring scans at the pixel centres gives 0.960 of peak on a bright line and 0.450 on a dim one. The printed mask proof compares that model with the raster. The old R3 render path stays in place while R4f is being reviewed.

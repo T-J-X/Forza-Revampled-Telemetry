@@ -7,6 +7,8 @@
 //! - `crt_mask.png`: the slot mask and scanline tile, a multiplier (computed here).
 //!
 //! The dash draws the scene, the text and the phosphor bloom with the kit.
+mod materials;
+
 use crate::blender;
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
@@ -146,6 +148,9 @@ fn mask_tile() -> Img {
 
 /// Builds the set.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
+    if let Some(job @ ("stock" | "powder" | "plastic" | "mask-proof")) = ctx.only.as_deref() {
+        return materials::prepare(ctx, job);
+    }
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("synthwave_outrun")?;
