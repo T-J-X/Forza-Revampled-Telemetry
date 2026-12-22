@@ -10,15 +10,19 @@
 //!   the window takes its red (the shared [`ShiftLights::update_split`] latch, released the same
 //!   hysteresis under the shift rpm, RL10, RL20);
 //! - **limiter:** the zone holds lit, the heated ring holds one steady red, and only the last
-//!   [`TIP_PX`] before the limiter flash white on the shared limiter strobe (only
-//!   [`Signals::on_limiter`] keys it, RL5, RL7, RL13), dark steel on the off phase.
+//!   [`TIP_PX`] before the limiter flash white in the driver's limiter style (only
+//!   [`Signals::limiter_light_on`] keys it, RL5, RL7, RL13), dark steel on the off phase. All but
+//!   the tip keeps this look while the engine bounces off its limiter ([`Signals::limiter_held`]).
+//!
+//! In the top gear ([`Signals::no_shift_cue`], RL17) there is no build-up, no shift and no red
+//! gear; the limiter still shows.
 //!
 //! No allocation, no GPU: the cluster asks [`RedZone::level`], [`RedZone::tip`] and
 //! [`RedZone::gear_red`] per frame.
 use crate::common::ShiftLights;
 use fh6_kit::math::finite_or;
 use fh6_kit::tokens::RevStages;
-use fh6_kit::{Palette, Signals};
+use fh6_kit::{LimiterStyle, Palette, Signals};
 
 /// The zone's level (a share of its full light) at rest: the printed red line.
 pub const LEVEL_REST: f32 = 0.3;
@@ -38,7 +42,7 @@ pub const STROBE_MAX_PX: f32 = 40.0;
 pub enum Tip {
     /// Lit as the rest of the zone (off the limiter).
     Zone,
-    /// The limiter's on phase, white-hot at this level (1, or the reduced-flash breath).
+    /// The limiter's on phase, white-hot at this level (1, or the breath).
     Hot(f32),
     /// The limiter's off phase: dark.
     Dark,
@@ -57,6 +61,8 @@ pub enum Phase {
     LimiterOn,
     /// On the limiter, the strobe's off phase: the tip dark, the rest lit.
     LimiterOff,
+    /// Between two bounces off the limiter: its look without the strobe, the tip lit as the rest.
+    LimiterHeld,
 }
 
 /// The zone's state machine.
@@ -69,6 +75,8 @@ pub struct RedZone {
     hysteresis: f32,
     steps: [bool; 3],
     phase: Phase,
+    /// False in the top gear (RL17).
+    cue: bool,
 }
 
 impl Default for RedZone {
@@ -92,29 +100,18 @@ impl RedZone {
             hysteresis: finite_or(stages.hysteresis_rpm, RevStages::DEFAULT_HYSTERESIS_RPM).max(0.0),
             steps: [false; 3],
             phase: Phase::Rest,
+            cue: true,
         }
     }
 
-    /// Advances with this frame's signals. `reduced_flash` softens the limiter strobe the shared
-    /// way (it never changes which picture is shown).
-    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced_flash: bool) {
-        if sig.no_shift_cue {
-            // RL17: top gear (or a car with no cue): no shift picture and no strobe.
-            let quiet = Signals {
-                shift_rpm: 0.0,
-                on_limiter: false,
-                ..*sig
-            };
-            self.lights
-                .update_split(&quiet, false, self.hysteresis, palette, t, dt, reduced_flash);
-            self.steps = [false; 3];
-            self.phase = Phase::Rest;
-            return;
-        }
+    /// Advances with this frame's signals. `style` is the driver's limiter style: the tip strobes,
+    /// breathes at 2 Hz or stays lit (it never changes which picture is shown).
+    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, style: LimiterStyle) {
         self.lights
-            .update_split(sig, sig.on_limiter, self.hysteresis, palette, t, dt, reduced_flash);
+            .update_split(sig, sig.on_limiter, self.hysteresis, palette, t, dt, style);
         let rpm = finite_or(sig.rpm, 0.0);
-        let shift = finite_or(sig.shift_rpm, 0.0);
+        self.cue = !sig.no_shift_cue;
+        let shift = if self.cue { finite_or(sig.shift_rpm, 0.0) } else { 0.0 };
         let hysteresis = self.hysteresis;
         for (lit, f) in self.steps.iter_mut().zip(self.stages) {
             let at = f * shift;
@@ -134,6 +131,8 @@ impl RedZone {
             } else {
                 Phase::LimiterOff
             }
+        } else if sig.limiter_held {
+            Phase::LimiterHeld
         } else if self.lights.over_shift() {
             Phase::Shift
         } else {
@@ -165,7 +164,7 @@ impl RedZone {
         match self.phase {
             Phase::Rest => LEVEL_REST,
             Phase::BuildUp(n) => LEVEL_STEPS[n.clamp(1, 3) - 1],
-            Phase::Shift | Phase::LimiterOn | Phase::LimiterOff => 1.0,
+            Phase::Shift | Phase::LimiterOn | Phase::LimiterOff | Phase::LimiterHeld => 1.0,
         }
     }
 
@@ -175,15 +174,22 @@ impl RedZone {
         match self.phase {
             Phase::LimiterOn => Tip::Hot(self.limiter_level(palette)),
             Phase::LimiterOff => Tip::Dark,
-            Phase::Rest | Phase::BuildUp(_) | Phase::Shift => Tip::Zone,
+            Phase::Rest | Phase::BuildUp(_) | Phase::Shift | Phase::LimiterHeld => Tip::Zone,
         }
     }
 
-    /// True when the gear in the window takes the zone's red: from the shift through both phases
-    /// of the limiter (RL20). It reads the zone's phase, so it changes on the zone's frame (RL2).
+    /// True while the dash shows its limiter look: the heated ring and its line one steady red.
+    #[must_use]
+    pub fn on_limiter(&self) -> bool {
+        matches!(self.phase, Phase::LimiterOn | Phase::LimiterOff | Phase::LimiterHeld)
+    }
+
+    /// True when the gear in the window takes the zone's red: from the shift through the limiter
+    /// (RL20), never in the top gear (RL17). It reads the zone's phase, so it changes on the zone's
+    /// frame (RL2).
     #[must_use]
     pub fn gear_red(&self) -> bool {
-        matches!(self.phase, Phase::Shift | Phase::LimiterOn | Phase::LimiterOff)
+        self.cue && (self.phase == Phase::Shift || self.on_limiter())
     }
 
     /// The limiter lamp's level this frame (1 on the strobe's on phase, the 2 Hz breath with
@@ -216,7 +222,9 @@ pub fn tip_deg(ring_px: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::Tokens;
+    use crate::review::{revs_bounce_frame, revs_car, REVS_BOUNCE_PHASES, SEQUENCE_DT};
+    use fh6_core::config::AppConfig;
+    use fh6_kit::{SignalSmoother, Tokens};
 
     const DT: f32 = 1.0 / 120.0;
 
@@ -232,7 +240,7 @@ mod tests {
     }
 
     fn run(row: &mut RedZone, pal: &Palette, rpm: f32, on_limiter: bool) -> Phase {
-        row.update(&sig(rpm, on_limiter), pal, 0.0, DT, false);
+        row.update(&sig(rpm, on_limiter), pal, 0.0, DT, LimiterStyle::Strobe);
         row.phase()
     }
 
@@ -314,7 +322,7 @@ mod tests {
         let mut row = RedZone::new(&Tokens::default().rev_stages);
         let (mut lo, mut hi) = (f32::MAX, f32::MIN);
         for k in 0..120 {
-            row.update(&sig(9400.0, true), &pal, k as f32 * DT, DT, true);
+            row.update(&sig(9400.0, true), &pal, k as f32 * DT, DT, LimiterStyle::Breath);
             assert_ne!(
                 row.phase(),
                 Phase::LimiterOff,
@@ -360,25 +368,64 @@ mod tests {
         let mut row = RedZone::new(&Tokens::default().rev_stages);
         let mut s = sig(f32::NAN, false);
         s.shift_rpm = 0.0;
-        row.update(&s, &pal, 0.0, DT, false);
+        row.update(&s, &pal, 0.0, DT, LimiterStyle::Strobe);
         assert_eq!(row.phase(), Phase::Rest);
         s.rpm = 9000.0;
-        row.update(&s, &pal, 0.0, DT, false);
+        row.update(&s, &pal, 0.0, DT, LimiterStyle::Strobe);
         assert_eq!(row.phase(), Phase::Rest, "no shift rpm, no build-up");
     }
 
     #[test]
-    fn no_shift_cue_shows_no_shift_and_no_strobe() {
+    fn rl17_the_top_gear_shows_the_limiter_and_nothing_before_it() {
         let pal = Palette::family(&Tokens::default(), "classicAnalog");
         let mut row = RedZone::new(&Tokens::default().rev_stages);
-        let quiet = Signals {
-            no_shift_cue: true,
-            ..sig(9400.0, true)
+        let mut top_gear = |rpm: f32, on_limiter: bool| {
+            let sig = Signals {
+                no_shift_cue: true,
+                ..sig(rpm, on_limiter)
+            };
+            row.update(&sig, &pal, 0.0, DT, LimiterStyle::Strobe);
+            assert!(!row.gear_red(), "no cue at the gear at {rpm} rpm");
+            row.phase()
         };
-        for _ in 0..30 {
-            row.update(&quiet, &pal, 0.0, DT, false);
-            assert_eq!(row.phase(), Phase::Rest);
-            assert_eq!(row.limiter_level(&pal), 0.0);
+        for rpm in [6500.0, 8000.0, 8700.0, 9200.0] {
+            assert_eq!(top_gear(rpm, false), Phase::Rest, "{rpm} rpm");
+        }
+        assert_eq!(top_gear(9400.0, true), Phase::LimiterOn, "lit on its first frame");
+        assert!((0..30).any(|_| top_gear(9400.0, true) == Phase::LimiterOff));
+        assert_eq!(top_gear(8300.0, false), Phase::Rest);
+    }
+
+    #[test]
+    fn rl13_nothing_but_the_tip_changes_while_the_engine_bounces_off_its_limiter() {
+        // Revs that drop 3, 5 and 8% under the limiter at 8 Hz, through the shared smoother, as the
+        // review's bounce sequence runs them; 0.5 s of each.
+        let (cfg, tokens) = (AppConfig::default(), Tokens::default());
+        let pal = Palette::family(&tokens, "classicAnalog");
+        for style in LimiterStyle::ALL {
+            let mut smoother = SignalSmoother::new();
+            let mut row = RedZone::new(&tokens.rev_stages);
+            let mut seen = [false; 3];
+            for i in 0..REVS_BOUNCE_PHASES[2].end {
+                let sig = smoother.update_with_revs(&revs_bounce_frame(i), &cfg, &tokens, &revs_car(), SEQUENCE_DT);
+                row.update(&sig, &pal, i as f32 * SEQUENCE_DT, SEQUENCE_DT, style);
+                if i < REVS_BOUNCE_PHASES[0].start {
+                    continue;
+                }
+                assert!(row.on_limiter(), "{style:?}, frame {i}: the ring leaves its red");
+                assert!(row.gear_red(), "{style:?}, frame {i}: the gear leaves its red");
+                assert_eq!(row.level(), 1.0, "{style:?}, frame {i}");
+                match row.phase() {
+                    Phase::LimiterOn => seen[0] = true,
+                    Phase::LimiterOff => seen[1] = true,
+                    _ => seen[2] = true,
+                }
+            }
+            // The strobe runs on the limiter itself; the breath and the steady light run through.
+            assert_eq!(
+                seen,
+                [true, style == LimiterStyle::Strobe, style == LimiterStyle::Strobe]
+            );
         }
     }
 
@@ -403,7 +450,7 @@ mod tests {
                     on_limiter: on,
                     ..Signals::default()
                 };
-                row.update(&s, &pal, 0.0, DT, false);
+                row.update(&s, &pal, 0.0, DT, LimiterStyle::Strobe);
                 match row.phase() {
                     Phase::LimiterOn | Phase::LimiterOff => seen_limiter = true,
                     Phase::Shift => assert!(!seen_limiter, "shift after the limiter at {pct}"),

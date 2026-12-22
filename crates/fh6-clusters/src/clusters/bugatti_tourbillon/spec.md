@@ -24,10 +24,12 @@ A recreation of the car's three-dial cluster: one machined aluminium housing, th
 | Idle, cruise | a white line on the ring's inner bezel from 0 to the hand; the figures the hand has passed are bright, the others dim; behind the hand the steel is tempered, from straw towards blue at the shift point |
 | Build-up | the red line from the shift point to the 10 brightens in three steps, and the rubies light one by one |
 | Shift | steady: the white line at full, the red line at full with its halo, every ruby lit, the gear red. The brightest picture of all |
-| Limiter | the whole ring and its line hold one steady red, a little darker than the shift; only the line's last 28 px flash, white over dark steel, at 10 Hz; the gear pulses at 2 Hz |
+| Limiter | the whole ring and its line hold one steady red, a little darker than the shift; only the line's last 28 px flash, white over dark steel, at 10 Hz; the gear pulses at 2 Hz. All of it but the flash stays steady while the engine bounces off its limiter, and the hand shows the bounce |
+| Top gear | no build-up, no shift look and no gear pulse, because there is no gear to shift to; the limiter still shows |
 
 - **Signature moment, the retrograde drop:** on an upshift the rev hand falls back on its spring, its wheels run back the other way with their teeth in a blur, and the right arm swings back with it.
 - **Light:** three renders of the plate and of every moving part, one per position of the key light; lateral G fades between them. The two turned rings carry the car's light by place, but never more than 0.09 linear under a figure.
+- **Face light (OSD):** Real, Dim and Dark scale the plate, the covers and the prints; the hands, the live figures, the shift and the limiter keep their light.
 - **Name mode:** the driver's name takes the logo's place in the window; in Both it stands beside it.
 
 ## Data

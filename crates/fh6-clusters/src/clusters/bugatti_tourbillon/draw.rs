@@ -12,6 +12,7 @@ use super::{
     RTR, RUBIES, RUBY_RIGHT, RUBY_TOP, SPEED_START_DEG, SPEED_SWEEP_DEG, SUBS, SUB_R, TORQUE_START_DEG,
     TORQUE_SWEEP_DEG, TYRE_HALF_SWEEP_DEG, ZONE_RING,
 };
+use crate::common::face_light;
 use crate::common::label::{logo_zone, LogoVariant};
 use core::f32::consts::TAU;
 use fh6_core::PowerUnit;
@@ -57,6 +58,13 @@ const Y_PRINT: f32 = 0.74;
 const Y_MINOR: f32 = 0.45;
 const Y_LABEL: f32 = 0.55;
 const Y_LOGO: f32 = 0.66;
+/// The 95th percentile and the brightest highlight of the plate and its covers, the brightest of the three light keys
+/// (measured on round 23): what the Face light's Dark holds under its caps.
+const METAL_P95: f32 = 0.55;
+const METAL_PEAK: f32 = 0.73;
+/// The speed hand is drawn this much brighter than its sprite: its white then stands 4.5:1 or more off every arm of
+/// the cross on all three light keys (4.0 to 7.6 before, measured on round 23).
+const LEVEL_SPEED_HAND: f32 = 1.12;
 /// A rev figure the hand has not reached yet, and the white line behind the hand (references 01 and 07; Lead ·
 /// Design, 2026-12-22: 0.30, and at most 0.50 at idle and cruise; at the shift point the line is as bright as print).
 const Y_AHEAD: f32 = 0.30;
@@ -197,8 +205,8 @@ const LEVEL_LEADING_ZERO: f32 = 0.22;
 const WORDMARK_ASPECT: f32 = 4.0;
 const ROW_AT: Vec2 = Vec2 { x: 0.0, y: 89.5 };
 const ROW_SIZE: Vec2 = Vec2 { x: 102.0, y: 14.0 };
-const BADGE_AT: Vec2 = Vec2 { x: 73.0, y: 57.5 };
-const BADGE_SIZE: Vec2 = Vec2 { x: 48.0, y: 32.0 };
+const BADGE_AT: Vec2 = Vec2 { x: 65.5, y: 55.5 };
+const BADGE_SIZE: Vec2 = Vec2 { x: 46.0, y: 30.0 };
 const UNIT_UNDER_AT: Vec2 = Vec2 { x: 0.0, y: 90.5 };
 const UNIT_UNDER_CAP: f32 = 13.0 * BARLOW_CAP;
 /// The driver's name (or a brand with no picture) on the row: its cap, its widest, its smallest cap.
@@ -415,11 +423,10 @@ fn sub_mark(p: &mut Painter<'_>, s: Vec2, k: u32, deg: f32, color: Color) {
 }
 
 impl BugattiTourbillon {
-    /// A still print at level `y`. The one place the shared Face light setting comes in for print: it is
-    /// not on `main` yet, so this is always Real (Project Lead and Lead · Design, 2026-12-22). Hands,
-    /// gear, speed, rubies and the shift and limiter lights never go through it.
+    /// A still print at level `y`, by the shared Face light setting (Real, Dim or Dark). Hands, gear,
+    /// speed, rubies and the shift and limiter lights never go through it.
     fn still(&self, color: Color, y: f32) -> Color {
-        printed(color, y)
+        printed(color, face_light::print(self.face, y))
     }
 
     /// A still print in a colour of its own (the red figures, the blue charge marks).
@@ -430,7 +437,7 @@ impl BugattiTourbillon {
 
     /// What the still metal's light is multiplied by: the same setting, for metal (Real is 1).
     fn metal(&self) -> f32 {
-        1.0
+        face_light::metal(self.face, METAL_P95, METAL_PEAK)
     }
 
     /// Draws everything in the local frame.
@@ -593,17 +600,13 @@ impl BugattiTourbillon {
     /// On the limiter the whole heated part holds one steady red (RL13). False while nothing is hot.
     fn draw_heat(&self, p: &mut Painter<'_>) -> bool {
         let from = self.scale.angle(0.0);
-        let to = self.rev_deg();
+        let to = self.light_deg();
         if to - from < 0.2 {
             return false;
         }
         let hottest = self.band().map_or(self.scale.top(), |(shift, _)| shift);
         let reach = (self.scale.angle(hottest) - from).max(1.0);
-        let stops: &[HeatStop] = if matches!(self.zone.phase(), Phase::LimiterOn | Phase::LimiterOff) {
-            &HEAT_LIMITER
-        } else {
-            &HEAT
-        };
+        let stops: &[HeatStop] = if self.zone.on_limiter() { &HEAT_LIMITER } else { &HEAT };
         let start = (from - 90.0 - HEAT_LEAD_DEG).to_radians();
         let mut metal = Gradient::conic(C, start);
         let mut light = Gradient::conic(C, start);
@@ -639,7 +642,7 @@ impl BugattiTourbillon {
     fn draw_rev_print(&self, p: &mut Painter<'_>, pal: &Palette) {
         let white = self.still(pal.roles.ink, Y_PRINT);
         let ahead = self.still(pal.roles.ink, Y_AHEAD);
-        let hand = self.rev_deg();
+        let hand = self.light_deg();
         let limiter = self.band().map(|(_, lim)| lim);
         for k in (0..=self.scale.top_k as usize).step_by(self.scale.numeral_step() as usize) {
             let Some(text) = NUMERALS.get(k) else {
@@ -666,13 +669,13 @@ impl BugattiTourbillon {
     /// last [`zone::TIP_PX`] flash white over dark steel (RL13).
     fn draw_line(&self, p: &mut Painter<'_>, pal: &Palette) {
         let band_rpm = self.band();
-        let (from, hand) = (self.scale.angle(0.0), self.rev_deg());
+        let (from, hand) = (self.scale.angle(0.0), self.light_deg());
         let to = band_rpm.map_or(hand, |(shift, _)| hand.min(self.scale.angle(shift) - LINE_LEAD_DEG));
         if to > from {
             let line = match self.zone.phase() {
                 Phase::Rest | Phase::BuildUp(_) => printed(pal.roles.ink, Y_REV_LINE),
                 Phase::Shift => printed(pal.roles.ink, Y_PRINT),
-                Phase::LimiterOn | Phase::LimiterOff => Color::rgb_u32(LINE_PRINT),
+                Phase::LimiterOn | Phase::LimiterOff | Phase::LimiterHeld => Color::rgb_u32(LINE_PRINT),
             };
             p.fill(&band(C, ZONE_RING, from, to, LINE_W), line);
         }
@@ -715,7 +718,7 @@ impl BugattiTourbillon {
     /// (RL17).
     fn draw_rubies(&self, p: &mut Painter<'_>) {
         let share = match self.band() {
-            Some((shift, _)) if !self.sig.no_shift_cue => finite_or(self.sig.rpm, 0.0) / shift.max(1.0),
+            Some((shift, _)) if !self.sig.no_shift_cue => finite_or(self.sig.light_rpm(), 0.0) / shift.max(1.0),
             _ => 0.0,
         };
         let lit = |from: f32| ((share - from) / RUBY_RAMP).clamp(0.0, 1.0);
@@ -1010,7 +1013,7 @@ impl BugattiTourbillon {
     /// hub cap over both.
     fn draw_centre_hands(&self, p: &mut Painter<'_>, w: [f32; KEYS]) {
         self.draw_hand(p, &self.art.hand_rpm, (C, self.rev_deg()), 1.0, w);
-        self.draw_hand(p, &self.art.hand_speed, (C, self.speed_deg()), 1.0, w);
+        self.draw_hand(p, &self.art.hand_speed, (C, self.speed_deg()), LEVEL_SPEED_HAND, w);
         self.draw_hub(p, (C, HUB), 1.0, w);
     }
 
@@ -1118,6 +1121,10 @@ mod tests {
             let corner = vec2(pos.x.abs() + size.x * 0.5, pos.y + size.y * 0.5);
             assert!((corner - C).length() <= WIN_ROUND, "{pos:?} {size:?}");
         }
+        // The tallest badge (Toyota's) ends 10 px or more before the window's edge.
+        let toyota = contain(BADGE_SIZE, (1024, 758));
+        let corner = vec2(BADGE_AT.x + 0.5 * toyota.x, BADGE_AT.y + 0.5 * toyota.y);
+        assert!(WIN_ROUND - (corner - C).length() >= 10.0, "{corner:?}");
     }
 
     #[test]

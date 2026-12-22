@@ -401,7 +401,7 @@ The rev indication is the rev-limiter law's golden rule applied to a bespoke das
 | The rubies light one by one at 80, 86, 92 and 97 % of the shift point | The real bearings, used as the build-up cue |
 | The gear turns red from the shift point and pulses at 2 Hz on the limiter | The gear's own cue (RL20) |
 | CRAFTED and BY TJX are cut into the left carrier, 99 – ∞ stands on the power ring | TJX, 2026-12-16: imprinted or embossed, never white text laid on the metal; credit TJX |
-| The window's bottom row carries the current car's logo, or the driver's name; a square or oval badge stands at the right in a 50 x 34 px slot and the unit moves under the speed | TJX's logo rule on every dash; the real window shows no logo |
+| The window's bottom row carries the current car's logo, or the driver's name; a square or oval badge stands at the right in a 46 x 30 px slot and the unit moves under the speed | TJX's logo rule on every dash; the real window shows no logo |
 | The left dial's first sub-dial shows tyre temperatures, front over rear, with a tyre icon and F or R | Forza sends no oil or coolant temperature |
 | Its "90°" stands 13 px right of the dial's centre line (the real one is centred), and each row's tyre icon and letter stand either side of the hands | Both hands stand near upright at working temperature and hid them |
 | Labels of 7.5 to 8 px (BOOST BAR, CARBURANT, TOURS MINUTE, NM X100) | 1:1 with the real dial's own small print; none is a glance reading |

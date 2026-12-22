@@ -38,10 +38,12 @@ mod draw;
 mod train;
 mod zone;
 
+use crate::common::face_light::{self, FaceLight};
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
 use art::Art;
+use fh6_core::theme::ClusterTheme;
 use fh6_core::PowerUnit;
 use fh6_kit::cluster::{Setup, MIN_LIMITER_RPM};
 use fh6_kit::math::finite_or;
@@ -261,6 +263,8 @@ pub struct BugattiTourbillon {
     sig: Signals,
     palette: Palette,
     view: View,
+    /// How bright the still parts stand (the shared setting; hands, digits and lights never change).
+    face: FaceLight,
     logo: Logo,
     /// The same logo set to show the brand only: the window places the driver's name itself.
     logo_brand: Logo,
@@ -274,7 +278,7 @@ pub struct BugattiTourbillon {
     speed: TabularSpeed,
     gear: HeroGear,
     zone: RedZone,
-    /// The limiter strobe's own clock (s since `on_limiter` came on) and last frame's flag.
+    /// The limiter light's own clock (s since it came on) and whether it was on last frame.
     strobe_t: f32,
     limiter_seen: bool,
     /// The wheels of the rev, the speed and the power hand.
@@ -326,6 +330,7 @@ impl BugattiTourbillon {
             sig: Signals::default(),
             palette,
             view: View::Cockpit,
+            face: FaceLight::Real,
             logo: Logo::default(),
             logo_brand: Logo::default(),
             scale: RevScale::for_limiter(0.0),
@@ -447,6 +452,18 @@ impl BugattiTourbillon {
         self.scale.angle(self.rev.shown)
     }
 
+    /// Where the light behind the rev hand ends (degrees): at the hand, and while the limiter look
+    /// holds at the highest revs the engine reached there, so a bouncing engine moves the hand and
+    /// not the light ([`Signals::light_rpm`], RL13).
+    fn light_deg(&self) -> f32 {
+        let hand = self.rev_deg();
+        if self.sig.limiter_held {
+            hand.max(self.scale.angle(finite_or(self.sig.light_rpm(), 0.0)))
+        } else {
+            hand
+        }
+    }
+
     /// The speed hand's angle on the dial (degrees).
     fn speed_deg(&self) -> f32 {
         let top = self.speed_top();
@@ -476,6 +493,7 @@ impl Cluster for BugattiTourbillon {
         self.sig = sig;
         self.palette = *input.palette;
         self.view = input.view;
+        self.face = face_light::chosen(input.config, ClusterTheme::BugattiTourbillon);
         self.follow_fonts(input.fonts.display);
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
@@ -490,8 +508,11 @@ impl Cluster for BugattiTourbillon {
             self.rev.reset(rpm);
             self.gear.snap(sig.gear);
         } else {
-            // RL20: the gear pulses at 2 Hz on the limiter (the shared HeroGear pulse).
-            self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+            // RL20: the gear pulses at 2 Hz on the limiter (the shared HeroGear pulse), through a
+            // bounce too, and never in the top gear (RL17).
+            let pulse = sig.limiter_held && !sig.no_shift_cue;
+            self.gear
+                .update_on_limiter_styled(sig.gear, pulse, input.limiter_style, dt);
         }
         // The rev hand: the raw rpm on the tokens' needle spring with its feed-forward (a geared
         // stepper that stops dead and flies back on an upshift).
@@ -501,6 +522,7 @@ impl Cluster for BugattiTourbillon {
             finite_or(sig.rpm_rate, 0.0)
         };
         // On the limiter the hand stands at the bounce's peak: following it, its tip flickered at 30 Hz.
+        // A deeper bounce leaves the limiter, and the hand shows it; the light behind it stays ([`Self::light_deg`]).
         self.limiter_peak = held_peak(sig.on_limiter && !snap, self.limiter_peak, rpm);
         if self.limiter_peak > 0.0 {
             self.rev.follow(self.limiter_peak, 0.0, dt);
@@ -508,15 +530,16 @@ impl Cluster for BugattiTourbillon {
             self.rev.follow(rpm, rate, dt);
         }
 
-        // The rubies: the shared split latch (shift steady, only `on_limiter` strobes), on the
-        // strobe's own clock from the frame the limiter comes on.
-        self.strobe_t = if sig.on_limiter && self.limiter_seen {
+        // The red line: the shared split latch (the shift steady, only the limiter's light runs), on
+        // that light's own clock from the frame it comes on.
+        let limiter = sig.limiter_light_on(input.limiter_style);
+        self.strobe_t = if limiter && self.limiter_seen {
             self.strobe_t + dt
         } else {
             0.0
         };
         self.zone
-            .update(&sig, &self.palette, self.strobe_t, dt, input.reduced_flash);
+            .update(&sig, &self.palette, self.strobe_t, dt, input.limiter_style);
 
         self.speed.update(sig.speed);
         if snap || unit_edge {
@@ -526,7 +549,7 @@ impl Cluster for BugattiTourbillon {
         self.feed_satellites(input, snap, dt);
         self.feed_wheels(snap || unit_edge);
         self.light.update(finite_or(sig.g_lat, 0.0), dt);
-        self.limiter_seen = sig.on_limiter;
+        self.limiter_seen = limiter;
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
@@ -543,6 +566,7 @@ impl Cluster for BugattiTourbillon {
             .clamp(0.0, self.scale.top())
             .max(self.limiter_peak);
         self.zone.animating()
+            || self.sig.limiter_held
             || self.gear.animating()
             || !self.rev.settled(rpm, 1.0)
             || !self.speed_hand.settled(finite_or(self.sig.speed, 0.0), 0.05)
