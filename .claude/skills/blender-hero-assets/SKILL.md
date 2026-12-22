@@ -84,6 +84,9 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   `ImagePaint { rect }` with no fitting. Use it for everything the kit composites.
 - **Persp** (`.persp(lens_mm, tilt_deg)`) only for hero stills and turntables; the z = 0 plane
   stays registered at tilt 0, proud parts get parallax.
+- **Tilted, without perspective** (`.ortho_tilt(tilt_deg)`) for a dial the cluster draws tilted: a flat
+  part shows squashed by the cosine of the tilt, exactly as the cluster draws it, and what stands on it
+  shows its height. The frame stays a rectangle on the screen, so the plate drops into its rect.
 - Sprites (needles, LED caps): `Frame::square(0, 0, size)`, pivot at the image centre, pointing
   **up** (−y). The kit rotates them.
 - `.scaled(0.5)` for previews: same coverage, half the pixels.
@@ -98,6 +101,9 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   span), second smaller sky opposite (sheen gradient), cool low rim strip opposite the key, warm
   low kicker at +95°, dim `studio.exr` HDRI (camera-invisible) for curved reflections.
 - `Rig::raking(span, az)`: one low light for relief proofs (guilloché, leather grain).
+- `rig.with_env(path)`: metal and glass mirror a 360° picture (2:1) of the dash's own in place of
+  `studio.exr`, as bright as the rig's `hdri` and turned by `hdri_rot`. A new picture under the old name
+  renders the plate again.
 - **G swing:** the kit has no normal-map relighting. `Scene::swing` (default −160°, −110°)
   renders extra beauties with every light turned; the cluster crossfades `beauty_0/1/2` by
   `VirtualLight` azimuth (RetroCyber's pattern). Normal/rmh passes are rendered for the day the
