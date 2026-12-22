@@ -1,12 +1,12 @@
 //! The queue's files.
 //!
 //! The lock files (the lane's *slots*) are where they have always been, in `Dash_Tools\`:
-//! `gpu.lock` for the PC's card, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-10.lock`
-//! for the cloud pool (up to five pods, two jobs on each; asset-forge picks the pod), and
-//! `penpot-1.lock` to `penpot-10.lock` for the local Penpot MCP copies, and `build-1.lock` to
-//! `build-3.lock` for the cargo builds of the threads (three at a time, so the PC keeps its
-//! memory). Their
-//! first three lines (`thread`, `started`, `job`) are the ones asset-forge reads; the queue adds
+//! `gpu.lock` for the PC's card, `light-1.lock` and `light-2.lock` for the jobs that hardly use it
+//! and run beside its own, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-10.lock` for the
+//! cloud pool (up to five pods, two jobs on each; asset-forge picks the pod), `penpot-1.lock` to
+//! `penpot-10.lock` for the local Penpot MCP copies, and `build-1.lock` to `build-3.lock` for the
+//! cargo builds of the threads (two or three at a time, so the PC keeps its memory). Their first
+//! three lines (`thread`, `started`, `job`) are the ones asset-forge reads; the queue adds
 //! `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`, and the holder touches the file
 //! every 10 s as its heartbeat.
 //!
@@ -26,6 +26,19 @@
 //! takes a free slot, so the lock goes to whoever asked first in the highest class, within one
 //! poll of its release. A holder is never pre-empted: the class only orders the waiters.
 //!
+//! The build lane has three rules more (2026-12-22): a third build starts only while enough RAM
+//! is free, a normal build needs some free RAM to start beside another one ([`View::pause`]), and
+//! at most two golden runs go at once, so the next other build goes ahead of a third one
+//! ([`View::turn`]). Nothing of this is written in the files: an older `gpu-lock` still waiting
+//! does not know the rules and takes a free slot when it is first in line.
+//!
+//! A waiting run glances whether anybody joined, left, or took or freed a slot ([`glance`]), and
+//! looks at the whole queue only then, or when it has not for a while. The further back it is,
+//! the less often it glances ([`pace`]): every [`POLL`] when its turn may be next, then a second
+//! longer for each run ahead of it, up to [`SLOWEST_GLANCE`]. So by the time its turn comes it
+//! looks often, and a long line costs next to nothing: with 56 runs in line, looking at
+//! everything five times a second took 1.2 processor cores (2026-12-22).
+//!
 //! The `priority:` line is new (2026-12-09); a ticket or lock file without it, written by an
 //! older `gpu-lock`, is `normal`. An older `gpu-lock` ignores the line and keeps its own
 //! first-come order, so while one still waits, it and the first `merge` waiter may both reach for
@@ -38,15 +51,48 @@
 //! holder would keep the caller's output pipe open.
 
 use std::cell::Cell;
+use std::fmt;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::clock;
+use crate::ram::Ram;
 
-/// How often a waiting or holding run looks at the queue.
+/// How often a holder looks at its slot, and a waiting run whose turn may be next glances at the
+/// queue.
 pub const POLL: Duration = Duration::from_millis(200);
+
+/// How often a run that waits for RAM looks at the queue. A run further back glances at it this
+/// much less often for every run it is behind ([`pace`]).
+const GLANCE: Duration = Duration::from_secs(1);
+
+/// The longest a waiting run goes between two glances, before its spread.
+const SLOWEST_GLANCE: Duration = Duration::from_secs(5);
+
+/// How often a run whose turn may be next looks at the whole queue although its glances saw no
+/// change: a glance does not see that a holder died.
+const NEAR_LOOK: Duration = Duration::from_secs(2);
+
+/// The same for a run further back.
+const FULL_LOOK: Duration = Duration::from_secs(30);
+
+/// How long the place of a run that gave up waiting (`--wait-minutes`) is kept for its thread.
+pub const KEPT_SECS: u64 = 15 * 60;
+
+/// Builds that may run at once however short RAM is.
+const BUILDS_WHEN_SHORT: usize = 2;
+
+/// Free RAM in MB for one build more than [`BUILDS_WHEN_SHORT`]: a workspace gate takes about
+/// 6 GB while it links its tests.
+const THIRD_BUILD_MB: u64 = 8 * 1024;
+
+/// Free RAM in MB for a normal build to start beside another one.
+const NORMAL_BUILD_MB: u64 = 3 * 1024;
+
+/// Golden runs the build lane has at once: they share one WSL machine.
+const GOLDENS_AT_ONCE: usize = 2;
 
 /// A lock file made by hand (no ticket) counts as held until it is this old.
 pub const HAND_MADE_STALE_SECS: u64 = 15 * 60;
@@ -60,36 +106,43 @@ pub const NO_BEAT_STALE_SECS: u64 = 120;
 /// A holder this far past its time limit is taken to be hung, and the next in line takes over.
 pub const PAST_LIMIT_GRACE_SECS: u64 = 120;
 
-/// The two GPUs, the Penpot writers, and the cargo builds.
+/// The PC's card with its light jobs, the cloud GPUs, the Penpot writers, and the cargo builds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lane {
     /// The PC's card: one job at a time.
     Local,
+    /// The jobs that hardly use the PC's card, two at a time beside the `local` one: review
+    /// renders, sequences, before and after frames. On 2026-12-22 one dash's review pictures held
+    /// the card for ten minutes at 2 % load while the renders that fill it waited.
+    Light,
     /// The rented cloud pods: up to ten jobs at once, two on each of up to five pods.
     Cloud,
     /// The local Penpot MCP copies on the PC (`docs/design/PENPOT.md`, "Parallel writers"): one
     /// thread per copy, so ten threads write to Penpot at once (TJX, 2026-12-01: "Add 2 more"). Slot `penpot-<n>.lock` is the
     /// MCP server `penpot-<n>`.
     Penpot,
-    /// The cargo builds on the PC: three at a time. Twelve dash threads that compile at once
-    /// run the PC out of memory (2026-11-29: 20 `rustc` processes, 1.4 GB free), so every cargo
-    /// build, test and clippy of a thread queues here. It guards memory and the CPU, not a GPU.
+    /// The cargo builds on the PC: two at a time, and a third while enough RAM is free. Twelve
+    /// dash threads that compile at once run the PC out of memory (2026-11-29: 20 `rustc`
+    /// processes, 1.4 GB free), and so do three workspace gates beside fifty chats (2026-12-22),
+    /// so every cargo build, test and clippy of a thread queues here. It guards memory and the
+    /// CPU, not a GPU.
     Build,
 }
 
 impl Lane {
     /// Every lane, for `status`.
-    pub const ALL: [Self; 4] = [Self::Local, Self::Cloud, Self::Penpot, Self::Build];
+    pub const ALL: [Self; 5] = [Self::Local, Self::Light, Self::Cloud, Self::Penpot, Self::Build];
 
     /// The GPU lanes: what `wait`, `release` and `cancel` look at without `--lane`, so letting go
     /// of the GPU never drops a Penpot slot the thread still works in, or the build it runs.
-    pub const GPU: [Self; 2] = [Self::Local, Self::Cloud];
+    pub const GPU: [Self; 3] = [Self::Local, Self::Light, Self::Cloud];
 
-    /// `local`, `cloud`, `penpot` or `build`, in any case.
+    /// `local`, `light`, `cloud`, `penpot` or `build`, in any case.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text.trim().to_ascii_lowercase().as_str() {
             "local" => Some(Self::Local),
+            "light" => Some(Self::Light),
             "cloud" => Some(Self::Cloud),
             "penpot" => Some(Self::Penpot),
             "build" => Some(Self::Build),
@@ -102,6 +155,7 @@ impl Lane {
     pub fn name(self) -> &'static str {
         match self {
             Self::Local => "local",
+            Self::Light => "light",
             Self::Cloud => "cloud",
             Self::Penpot => "penpot",
             Self::Build => "build",
@@ -113,6 +167,7 @@ impl Lane {
     pub fn slots(self) -> &'static [&'static str] {
         match self {
             Self::Local => &["gpu.lock"],
+            Self::Light => &["light-1.lock", "light-2.lock"],
             Self::Cloud => &[
                 "gpu-cloud.lock",
                 "gpu-cloud-2.lock",
@@ -152,7 +207,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn name(self) -> &'static str {
+    /// The word in tickets, lock files and the log.
+    #[must_use]
+    pub fn name(self) -> &'static str {
         match self {
             Self::Run => "run",
             Self::Take => "take",
@@ -520,6 +577,66 @@ impl Stale {
     }
 }
 
+/// The free RAM in MB that a build of `class` needs to start beside `running` others, or `None`
+/// when it starts whatever is free. An empty lane always takes the next build, so it never stands
+/// still.
+fn ram_for(running: usize, class: Priority) -> Option<u64> {
+    match (running, class) {
+        (0, _) => None,
+        (running, _) if running >= BUILDS_WHEN_SHORT => Some(THIRD_BUILD_MB),
+        (_, Priority::Merge) => None,
+        (_, Priority::Normal) => Some(NORMAL_BUILD_MB),
+    }
+}
+
+/// Whether a build's `--job` says that it writes or checks image goldens (on lavapipe in WSL).
+fn is_golden_run(job: &str) -> bool {
+    let job = job.to_ascii_lowercase();
+    job.contains("golden") || job.contains("lavapipe")
+}
+
+/// Why a run that is next on the build lane does not start although a slot is free.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pause {
+    /// [`GOLDENS_AT_ONCE`] golden runs are going, and this is one more.
+    Goldens,
+    /// It needs free RAM, and the build that started last has not had the time to take its own.
+    Settling,
+    /// Less RAM is free than it needs. `free_mb` is `None` until it is known.
+    Ram {
+        /// What it needs.
+        needs_mb: u64,
+        /// What is free.
+        free_mb: Option<u64>,
+    },
+}
+
+impl fmt::Display for Pause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Goldens => write!(f, "{GOLDENS_AT_ONCE} golden runs are going, and no more go at once"),
+            Self::Settling => f.write_str("the last build has just started and is still taking its memory"),
+            Self::Ram { needs_mb, free_mb } => {
+                write!(f, "it starts at {} GB of free RAM", needs_mb / 1024)?;
+                match free_mb {
+                    Some(mb) => write!(f, " ({}.{} GB now)", mb / 1024, mb % 1024 * 10 / 1024),
+                    None => Ok(()),
+                }
+            }
+        }
+    }
+}
+
+/// The build lane's rules in one line, for `status`.
+#[must_use]
+pub fn build_rules() -> String {
+    format!(
+        "a free slot can wait: a third build needs {} GB of free RAM, a normal build beside another one {} GB, and at most {GOLDENS_AT_ONCE} golden runs go at once",
+        THIRD_BUILD_MB / 1024,
+        NORMAL_BUILD_MB / 1024
+    )
+}
+
 /// A slot's state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Slot {
@@ -580,6 +697,68 @@ impl View {
     #[must_use]
     pub fn place_of(&self, id: &str) -> Option<usize> {
         self.waiting().position(|ticket| ticket.id == id).map(|at| at + 1)
+    }
+
+    fn holders(&self) -> impl Iterator<Item = &SlotLock> {
+        self.slots.iter().filter_map(|(_, slot)| match slot {
+            Slot::Held(lock) => Some(lock),
+            Slot::Stale(..) | Slot::Free => None,
+        })
+    }
+
+    /// The slots nobody holds, stale ones included.
+    #[must_use]
+    pub fn open(&self) -> usize {
+        self.slots.len() - self.holders().count()
+    }
+
+    /// Whether the build lane has all the golden runs it lets go at once.
+    fn goldens_full(&self) -> bool {
+        let running = self.holders().filter(|lock| is_golden_run(&lock.who.job)).count();
+        self.lane == Lane::Build && running >= GOLDENS_AT_ONCE
+    }
+
+    /// The waiting run whose turn it is: the first in line, or on the build lane the first that is
+    /// not one golden run too many.
+    #[must_use]
+    pub fn turn(&self) -> Option<&Ticket> {
+        let full = self.goldens_full();
+        self.waiting().find(|ticket| !(full && is_golden_run(&ticket.who.job)))
+    }
+
+    /// Why a waiting place stays in line although a build slot is free: `None` when it may start,
+    /// and also when all slots are held or it is somebody else's turn. `settle_secs` is how long
+    /// a build that just started has to take its memory, and `free_mb` the free RAM, which is
+    /// only asked for when it decides.
+    pub fn pause(&self, id: &str, settle_secs: u64, free_mb: &mut dyn FnMut() -> Option<u64>) -> Option<Pause> {
+        if self.lane != Lane::Build || self.open() == 0 {
+            return None;
+        }
+        let me = self.waiting().find(|ticket| ticket.id == id)?;
+        if self.goldens_full() && is_golden_run(&me.who.job) {
+            return Some(Pause::Goldens);
+        }
+        if self.turn()?.id != id {
+            return None;
+        }
+        let needs_mb = ram_for(self.holders().count(), me.priority)?;
+        if self.holders().any(|lock| lock.held < settle_secs) {
+            return Some(Pause::Settling);
+        }
+        let free_mb = free_mb();
+        if free_mb.is_some_and(|free| free >= needs_mb) {
+            None
+        } else {
+            Some(Pause::Ram { needs_mb, free_mb })
+        }
+    }
+
+    /// How many runs a waiting place is behind: 0 when its turn may be next, because an open slot
+    /// is left for it, or every slot is held and it is the first in line.
+    #[must_use]
+    pub fn behind(&self, id: &str) -> usize {
+        self.place_of(id)
+            .map_or(0, |place| place.saturating_sub(self.open().max(1)))
     }
 
     /// The slot a place holds, and the lock file it wrote.
@@ -694,11 +873,49 @@ pub struct Place {
     pub lane: Lane,
     joined: u64,
     live: Option<File>,
+    keep: bool,
+}
+
+/// The place of a run that gave up waiting, for its thread to come back to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kept {
+    id: String,
+    joined: u64,
+}
+
+/// The oldest place kept in `lane` for `thread` in this class. It is handed out once; a place
+/// kept for longer than [`KEPT_SECS`] is thrown away, whoever it was kept for.
+#[must_use]
+pub fn kept_place(home: &Home, lane: Lane, thread: &str, priority: Priority) -> Option<Kept> {
+    let dir = home.queue(lane);
+    let mut ids: Vec<String> = fs::read_dir(&dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter_map(|entry| Some(entry.file_name().to_str()?.strip_suffix(".kept")?.to_owned()))
+        .filter(|id| valid_id(id))
+        .collect();
+    ids.sort();
+    ids.into_iter().find_map(|id| {
+        let path = place_file(&dir, &id, "kept");
+        let age = fs::metadata(&path).ok()?.modified().ok()?.elapsed().unwrap_or_default();
+        if age.as_secs() > KEPT_SECS {
+            let _ = fs::remove_file(&path);
+            return None;
+        }
+        let text = fs::read_to_string(&path).ok()?;
+        if field(&text, "thread") != Some(thread) || Priority::read(field(&text, "priority")) != priority {
+            return None;
+        }
+        let joined = field(&text, "joined")?.parse().ok()?;
+        // Whoever removes the file has the place, so two runs never come back to the same one.
+        fs::remove_file(&path).ok()?;
+        Some(Kept { id, joined })
+    })
 }
 
 impl Place {
-    /// Joins the end of its class in `lane`'s queue. `id` is given by `take`, which made the id
-    /// for its holder.
+    /// Joins the end of its class in `lane`'s queue, or comes back to the place `back` that was
+    /// kept for its thread ([`kept_place`]).
     ///
     /// # Errors
     ///
@@ -709,11 +926,14 @@ impl Place {
         who: Who,
         kind: Kind,
         priority: Priority,
-        id: Option<String>,
+        back: Option<Kept>,
     ) -> io::Result<Self> {
         let dir = home.queue(lane);
         fs::create_dir_all(&dir)?;
-        let id = id.filter(|id| valid_id(id)).unwrap_or_else(new_id);
+        let Kept { id, joined } = back.unwrap_or_else(|| Kept {
+            id: new_id(),
+            joined: clock::now_secs(),
+        });
         // `.live` first, locked, so the place is alive before anyone can see its ticket.
         let live = OpenOptions::new()
             .write(true)
@@ -730,8 +950,9 @@ impl Place {
             kind,
             priority,
             lane,
-            joined: clock::now_secs(),
+            joined,
             live: Some(live),
+            keep: false,
         };
         // On an error here, dropping `place` removes the `.live` file again.
         OpenOptions::new()
@@ -758,6 +979,12 @@ impl Place {
     #[must_use]
     pub fn asked_to_let_go(&self) -> bool {
         place_file(&self.dir, &self.id, "release").exists()
+    }
+
+    /// Keeps the place for the thread for [`KEPT_SECS`] from when it is dropped. It leaves the
+    /// line all the same, so it holds nobody up meanwhile.
+    pub fn keep(&mut self) {
+        self.keep = true;
     }
 
     /// Writes the place's files again if someone deleted them (or the whole queue folder), so a
@@ -813,6 +1040,10 @@ impl Drop for Place {
             drop(live);
         }
         let _ = fs::remove_file(place_file(&self.dir, &self.id, "live"));
+        // Last, so that a run that comes back to the place finds it empty.
+        if self.keep {
+            let _ = fs::write(place_file(&self.dir, &self.id, "kept"), self.ticket_text());
+        }
     }
 }
 
@@ -981,17 +1212,18 @@ impl Hold {
     }
 }
 
-/// Takes the first free or stale slot for `place`, if `place` is first in line ([`View::waiting`]:
-/// `merge` before `normal`, then joining order). A slot that counts as held is never taken,
+/// Takes the first free or stale slot for `place`, if it is its turn ([`View::turn`]: `merge`
+/// before `normal`, then joining order). Whether the build lane has the RAM for it is asked
+/// before this ([`View::pause`]). A slot that counts as held is never taken,
 /// whatever the class. The lock file is made with `create_new`, so when two runs both think they
 /// are first (an older `gpu-lock` that orders by joining alone, next to a `merge` waiter), one of
 /// them gets it and the other waits on.
 ///
 /// Taking over a stale slot (read, remove, create) is not one atomic step, so two runs that both
-/// did it at once could remove each other's new lock file. Only one run may do it: when the
-/// waiter that joined first wrote its ticket with an older `gpu-lock`, that run takes itself to
-/// be first and takes stale slots over, and this one, first only by its class, takes free slots
-/// alone.
+/// did it at once could remove each other's new lock file. Only one run may do it, the first in
+/// line: a build that goes ahead of a golden run takes free slots alone. And when the waiter that
+/// joined first wrote its ticket with an older `gpu-lock`, that run takes itself to be first and
+/// takes stale slots over, and this one, first only by its class, takes free slots alone.
 ///
 /// # Errors
 ///
@@ -1003,18 +1235,20 @@ pub fn try_take(
     limit_secs: u64,
     trust_beats: bool,
 ) -> io::Result<Option<Hold>> {
-    if view.waiting().next().map(|ticket| ticket.id.as_str()) != Some(place.id()) {
+    if view.turn().map(|ticket| ticket.id.as_str()) != Some(place.id()) {
         return Ok(None);
     }
-    let leave_stale_to_older = view
-        .first_to_join()
-        .is_some_and(|first| first.legacy && first.id != place.id());
+    let first_in_line = view.place_of(place.id()) == Some(1);
+    let leave_stale = !first_in_line
+        || view
+            .first_to_join()
+            .is_some_and(|first| first.legacy && first.id != place.id());
     for (name, slot) in &view.slots {
         let path = home.slot(name);
         match slot {
             Slot::Held(_) => continue,
             Slot::Free => {}
-            Slot::Stale(..) if leave_stale_to_older => continue,
+            Slot::Stale(..) if leave_stale => continue,
             // Just after this PC wakes from sleep every heartbeat looks old: give the holders time to beat.
             Slot::Stale(_, Stale::NoHeartbeat) if !trust_beats => continue,
             Slot::Stale(lock, why) => {
@@ -1090,8 +1324,78 @@ pub enum Wait {
     GaveUp,
 }
 
+/// What a glance at a lane sees: when somebody last joined or left its line, and which of its
+/// slots have a lock file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Glance {
+    moved: Option<SystemTime>,
+    taken: Vec<bool>,
+}
+
+/// Glances at a lane: a look at the folder's time and at each slot, without opening a file.
+#[must_use]
+pub fn glance(home: &Home, lane: Lane) -> Glance {
+    Glance {
+        moved: fs::metadata(home.queue(lane)).and_then(|dir| dir.modified()).ok(),
+        taken: lane.slots().iter().map(|slot| home.slot(slot).exists()).collect(),
+    }
+}
+
+/// How often a run glances at the queue, and how often it looks at the whole of it when the
+/// glances see nothing, when it is `behind` that many runs ([`View::behind`]). The slower glances
+/// are up to a fifth sooner or later, by `spread` (the process id), so that a long line does not
+/// look all at once.
+#[must_use]
+pub fn pace(behind: usize, spread: u32) -> (Duration, Duration) {
+    if behind == 0 {
+        return (POLL, NEAR_LOOK);
+    }
+    let step = GLANCE
+        .saturating_mul(u32::try_from(behind).unwrap_or(u32::MAX))
+        .min(SLOWEST_GLANCE);
+    (step * (80 + spread % 41) / 100, FULL_LOOK)
+}
+
+/// Rests until `stirred` says that there is something to look at, asking it every `step`, and
+/// for `most` at most.
+pub fn rest(step: Duration, most: Duration, mut stirred: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while start.elapsed() < most {
+        std::thread::sleep(step);
+        if stirred() {
+            return;
+        }
+    }
+}
+
+/// Notices that the PC slept: more than 10 s went by between two looks at the clock.
+#[derive(Debug)]
+struct Awake {
+    looked: Cell<u64>,
+    woke: Cell<u64>,
+}
+
+impl Awake {
+    fn new() -> Self {
+        Self {
+            looked: Cell::new(clock::now_secs()),
+            woke: Cell::new(0),
+        }
+    }
+
+    /// Looks at the clock. Whether the holders have had the time to beat since the PC woke.
+    fn trust_beats(&self) -> bool {
+        let now = clock::now_secs();
+        if now > self.looked.replace(now).saturating_add(10) {
+            self.woke.set(now);
+        }
+        now >= self.woke.get().saturating_add(BEAT_SECS * 2)
+    }
+}
+
 /// Waits in line until `place` holds a slot. `give_up_at` is a time in seconds since the epoch;
-/// `report` sees every look at the queue, for progress messages.
+/// `report` sees every look at the queue, for progress messages, with the reason when the build
+/// lane keeps a free slot from this run.
 ///
 /// # Errors
 ///
@@ -1101,30 +1405,42 @@ pub fn wait_turn(
     place: &mut Place,
     limit_secs: u64,
     give_up_at: Option<u64>,
-    report: &mut dyn FnMut(&View),
+    report: &mut dyn FnMut(&View, Option<Pause>),
 ) -> io::Result<Wait> {
-    let mut last_look = clock::now_secs();
-    let mut woke_at = 0;
+    let late = || give_up_at.is_some_and(|at| clock::now_secs() >= at);
+    let awake = Awake::new();
+    let mut ram = Ram::from_env();
     loop {
         if place.asked_to_let_go() {
             return Ok(Wait::Asked);
         }
-        let now = clock::now_secs();
-        if now > last_look.saturating_add(10) {
-            woke_at = now;
-        }
-        last_look = now;
-        let trust_beats = now >= woke_at.saturating_add(BEAT_SECS * 2);
+        let trust_beats = awake.trust_beats();
         place.repair()?;
+        // Before the look, so that whatever moves during it counts as new.
+        let seen = glance(home, place.lane);
         let view = scan(home, place.lane, Some(place.id()));
-        if let Some(hold) = try_take(home, &view, place, limit_secs, trust_beats)? {
-            return Ok(Wait::Took(hold));
+        let pause = view.pause(place.id(), ram.settle_secs(), &mut || ram.free_mb());
+        if pause.is_none() {
+            if let Some(hold) = try_take(home, &view, place, limit_secs, trust_beats)? {
+                return Ok(Wait::Took(hold));
+            }
         }
-        if give_up_at.is_some_and(|at| clock::now_secs() >= at) {
+        if late() {
             return Ok(Wait::GaveUp);
         }
-        report(&view);
-        std::thread::sleep(POLL);
+        report(&view, pause);
+        let my_turn = view.open() > 0 && view.turn().is_some_and(|ticket| ticket.id == place.id());
+        let (step, most) = match pause {
+            // No file changes when RAM comes free, so the one run that waits for it looks itself.
+            Some(Pause::Ram { .. } | Pause::Settling) => (GLANCE, GLANCE),
+            // The open slot could not be taken yet: Windows may still be deleting its old file.
+            None if my_turn => (POLL, POLL),
+            Some(Pause::Goldens) | None => pace(view.behind(place.id()), std::process::id()),
+        };
+        rest(step, most, || {
+            awake.trust_beats();
+            late() || place.asked_to_let_go() || glance(home, place.lane) != seen
+        });
     }
 }
 
@@ -1150,6 +1466,11 @@ mod tests {
     #[test]
     fn the_lanes_have_the_lock_files_asset_forge_reads() {
         assert_eq!(Lane::Local.slots(), ["gpu.lock"]);
+        assert_eq!(Lane::Light.slots(), ["light-1.lock", "light-2.lock"]);
+        assert_eq!(Lane::parse("Light"), Some(Lane::Light));
+        assert_eq!(Lane::Light.name(), "light");
+        assert!(Lane::GPU.contains(&Lane::Light), "a light job runs on the card too");
+        assert!(Lane::ALL.contains(&Lane::Light), "status shows the light lane");
         assert_eq!(Lane::Cloud.slots().len(), 10);
         assert_eq!(Lane::Cloud.slots()[9], "gpu-cloud-10.lock");
         assert_eq!(Lane::Cloud.slots()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
@@ -1527,5 +1848,238 @@ mod tests {
         hold.release(&home, &merge, "done");
         drop(merge);
         done(&home);
+    }
+
+    /// Takes the next open slot of the build lane for a new run of `thread`.
+    fn build(home: &Home, thread: &str, job: &str, priority: Priority) -> (Place, Hold) {
+        std::thread::sleep(Duration::from_millis(2));
+        let place = Place::join(home, Lane::Build, Who::new(thread, job), Kind::Run, priority, None).unwrap();
+        let view = scan(home, Lane::Build, Some(place.id()));
+        let hold = try_take(home, &view, &place, 600, true).unwrap().unwrap();
+        (place, hold)
+    }
+
+    #[test]
+    fn the_ram_a_build_needs_follows_how_many_run_and_its_class() {
+        for class in Priority::SERVED {
+            assert_eq!(ram_for(0, class), None, "an empty lane never stands still");
+            assert_eq!(ram_for(2, class), Some(THIRD_BUILD_MB));
+        }
+        assert_eq!(ram_for(1, Priority::Merge), None);
+        assert_eq!(ram_for(1, Priority::Normal), Some(NORMAL_BUILD_MB));
+    }
+
+    #[test]
+    fn a_job_that_names_goldens_or_lavapipe_is_a_golden_run() {
+        assert!(is_golden_run("PR 177: Goldens twice"));
+        assert!(is_golden_run("check on LAVAPIPE in WSL"));
+        assert!(!is_golden_run("workspace gate"));
+    }
+
+    #[test]
+    fn a_normal_build_beside_another_waits_until_that_has_settled_and_ram_is_free() {
+        let home = home("pause");
+        let (first, hold) = build(&home, "A", "clippy", Priority::Normal);
+        let next = join(&home, Lane::Build, "B", Priority::Normal);
+        let later = join(&home, Lane::Build, "C", Priority::Normal);
+        let view = scan(&home, Lane::Build, None);
+        let pause = |id: &str, settle: u64, free: Option<u64>| view.pause(id, settle, &mut || free);
+        let short = |free_mb| {
+            Some(Pause::Ram {
+                needs_mb: NORMAL_BUILD_MB,
+                free_mb,
+            })
+        };
+        assert_eq!(pause(next.id(), 90, Some(32_000)), Some(Pause::Settling));
+        assert_eq!(pause(next.id(), 0, None), short(None), "not known yet: wait");
+        assert_eq!(
+            pause(next.id(), 0, Some(NORMAL_BUILD_MB - 1)),
+            short(Some(NORMAL_BUILD_MB - 1))
+        );
+        assert_eq!(pause(next.id(), 0, Some(NORMAL_BUILD_MB)), None);
+        assert_eq!(pause(later.id(), 0, Some(0)), None, "it is not its turn anyway");
+        hold.release(&home, &first, "done");
+        drop(first);
+        let view = scan(&home, Lane::Build, None);
+        assert_eq!(view.pause(next.id(), 90, &mut || Some(0)), None, "the lane is empty");
+        drop((next, later));
+        done(&home);
+    }
+
+    #[test]
+    fn only_the_build_lane_asks_for_ram() {
+        let home = home("noram");
+        let a = join(&home, Lane::Penpot, "A", Priority::Normal);
+        let view = scan(&home, Lane::Penpot, Some(a.id()));
+        let _hold = try_take(&home, &view, &a, 60, true).unwrap().unwrap();
+        let b = join(&home, Lane::Penpot, "B", Priority::Normal);
+        let view = scan(&home, Lane::Penpot, Some(b.id()));
+        assert_eq!(view.pause(b.id(), 90, &mut || panic!("nobody asks")), None);
+        drop((a, b));
+        done(&home);
+    }
+
+    #[test]
+    fn a_build_ahead_of_a_golden_run_too_many_leaves_a_stale_slot_to_the_first_in_line() {
+        let home = home("goldenstale");
+        let (g1, h1) = build(&home, "G1", "goldens", Priority::Normal);
+        let (g2, _h2) = build(&home, "G2", "goldens", Priority::Normal);
+        let gone = lock_text(
+            &who("Gone"),
+            clock::now_secs(),
+            "123-456",
+            clock::now_secs() + 600,
+            Kind::Run,
+            Priority::Normal,
+        );
+        fs::write(home.slot("build-3.lock"), &gone).unwrap();
+        std::thread::sleep(Duration::from_millis(2));
+        let golden = Who::new("G3", "goldens");
+        let g3 = Place::join(&home, Lane::Build, golden, Kind::Run, Priority::Normal, None).unwrap();
+        let b4 = join(&home, Lane::Build, "B4", Priority::Normal);
+        let view = scan(&home, Lane::Build, None);
+        assert_eq!(view.turn().map(|ticket| ticket.id.as_str()), Some(b4.id()));
+        assert_eq!(view.pause(g3.id(), 0, &mut || Some(32_000)), Some(Pause::Goldens));
+        assert!(try_take(&home, &view, &b4, 60, true).unwrap().is_none(), "it is stale");
+        assert_eq!(fs::read_to_string(home.slot("build-3.lock")).unwrap(), gone);
+        fs::remove_file(home.slot("build-3.lock")).unwrap();
+        let view = scan(&home, Lane::Build, None);
+        assert!(try_take(&home, &view, &b4, 60, true).unwrap().is_some(), "it is free");
+        // One golden run ends: the third one is next again.
+        h1.release(&home, &g1, "done");
+        drop(g1);
+        let view = scan(&home, Lane::Build, None);
+        assert_eq!(view.turn().map(|ticket| ticket.id.as_str()), Some(g3.id()));
+        drop((g2, g3, b4));
+        done(&home);
+    }
+
+    #[test]
+    fn a_kept_place_goes_back_to_its_thread_once_and_only_for_a_while() {
+        let home = home("kept");
+        let mut gone = join(&home, Lane::Build, "A", Priority::Normal);
+        let (id, joined) = (gone.id().to_owned(), gone.joined());
+        let other = join(&home, Lane::Build, "B", Priority::Normal);
+        gone.keep();
+        drop(gone);
+        assert_eq!(line(&scan(&home, Lane::Build, None)), ["B"], "it is out of the line");
+        assert_eq!(kept_place(&home, Lane::Build, "B", Priority::Normal), None);
+        assert_eq!(kept_place(&home, Lane::Build, "A", Priority::Merge), None);
+        assert_eq!(kept_place(&home, Lane::Local, "A", Priority::Normal), None);
+        let kept = kept_place(&home, Lane::Build, "A", Priority::Normal);
+        assert_eq!(kept, Some(Kept { id: id.clone(), joined }));
+        assert_eq!(
+            kept_place(&home, Lane::Build, "A", Priority::Normal),
+            None,
+            "handed out once"
+        );
+        let mut back = Place::join(&home, Lane::Build, who("A"), Kind::Run, Priority::Normal, kept).unwrap();
+        assert_eq!((back.id(), back.joined()), (id.as_str(), joined));
+        assert_eq!(line(&scan(&home, Lane::Build, None)), ["A", "B"]);
+        back.keep();
+        drop(back);
+        let path = place_file(&home.queue(Lane::Build), &id, "kept");
+        let file = File::options().write(true).open(&path).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(KEPT_SECS + 5))
+            .unwrap();
+        drop(file);
+        assert_eq!(kept_place(&home, Lane::Build, "A", Priority::Normal), None, "too late");
+        assert!(!path.exists());
+        drop(other);
+        done(&home);
+    }
+
+    #[test]
+    fn a_glance_sees_who_joins_or_leaves_and_which_slots_are_taken() {
+        let home = home("glance");
+        let a = join(&home, Lane::Local, "A", Priority::Normal);
+        let start = glance(&home, Lane::Local);
+        assert_eq!(glance(&home, Lane::Local), start, "nothing moved");
+        std::thread::sleep(Duration::from_millis(20));
+        let b = join(&home, Lane::Local, "B", Priority::Normal);
+        let joined = glance(&home, Lane::Local);
+        assert_ne!(joined, start);
+        let view = scan(&home, Lane::Local, None);
+        let hold = try_take(&home, &view, &a, 60, true).unwrap().unwrap();
+        let taken = glance(&home, Lane::Local);
+        assert_ne!(taken, joined);
+        hold.release(&home, &a, "done");
+        assert_ne!(glance(&home, Lane::Local), taken);
+        std::thread::sleep(Duration::from_millis(20));
+        let before = glance(&home, Lane::Local);
+        drop(b);
+        assert_ne!(glance(&home, Lane::Local), before);
+        drop(a);
+        done(&home);
+    }
+
+    #[test]
+    fn a_run_is_behind_the_runs_that_no_open_slot_is_left_for() {
+        let home = home("behind");
+        let places: Vec<Place> = ["A", "B", "C", "D", "E"]
+            .into_iter()
+            .map(|thread| join(&home, Lane::Build, thread, Priority::Normal))
+            .collect();
+        let behind = |view: &View| places.iter().map(|place| view.behind(place.id())).collect::<Vec<_>>();
+        let view = scan(&home, Lane::Build, None);
+        assert_eq!(behind(&view), [0, 0, 0, 1, 2], "three slots are open");
+        let _hold = try_take(&home, &view, &places[0], 60, true).unwrap().unwrap();
+        for slot in ["build-2.lock", "build-3.lock"] {
+            fs::write(home.slot(slot), "thread: by hand\nstarted: x\njob: y\n").unwrap();
+        }
+        let view = scan(&home, Lane::Build, None);
+        assert_eq!(view.open(), 0);
+        assert_eq!(
+            behind(&view),
+            [0, 0, 1, 2, 3],
+            "A holds one, and B is the first in line"
+        );
+        drop(places);
+        done(&home);
+    }
+
+    #[test]
+    fn the_further_back_a_run_is_the_less_often_it_looks() {
+        // 20 is the middle of the spread.
+        let step = |behind| pace(behind, 20).0;
+        assert_eq!(step(0), POLL, "the next in line takes the slot at once");
+        assert_eq!(step(1), Duration::from_secs(1));
+        assert_eq!(step(3), Duration::from_secs(3));
+        assert_eq!(step(5), Duration::from_secs(5));
+        assert_eq!(step(usize::MAX), Duration::from_secs(5));
+        let spread: Vec<Duration> = [0, 40, 41].map(|pid| pace(60, pid).0).to_vec();
+        assert_eq!(spread, [4, 6, 4].map(Duration::from_secs), "a fifth sooner or later");
+        assert_eq!(pace(0, 0).0, POLL);
+        assert_eq!(pace(0, 20).1, Duration::from_secs(2), "a holder that died is seen soon");
+        assert_eq!(pace(1, 20).1, Duration::from_secs(30));
+    }
+
+    #[test]
+    fn a_run_asks_at_its_pace_until_something_stirs_or_its_time_is_up() {
+        let step = Duration::from_millis(40);
+        let asked = Cell::new(0);
+        let start = Instant::now();
+        rest(step, Duration::from_secs(60), || {
+            asked.set(asked.get() + 1);
+            asked.get() == 2
+        });
+        assert_eq!(asked.get(), 2);
+        assert!(start.elapsed() >= step * 2, "{:?}", start.elapsed());
+        asked.set(0);
+        rest(step, step * 3, || {
+            asked.set(asked.get() + 1);
+            false
+        });
+        assert!((1..=3).contains(&asked.get()), "{}", asked.get());
+    }
+
+    #[test]
+    fn a_gap_between_two_looks_at_the_clock_means_that_the_pc_slept() {
+        let awake = Awake::new();
+        assert!(awake.trust_beats());
+        awake.looked.set(clock::now_secs() - 60);
+        assert!(!awake.trust_beats(), "the holders get 20 s to beat");
+        awake.woke.set(clock::now_secs() - BEAT_SECS * 2);
+        assert!(awake.trust_beats());
     }
 }

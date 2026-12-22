@@ -14,7 +14,7 @@
 use crate::model::{Line, SliderSpec};
 use fh6_core::shift_learn::{CarRevs, LearnedRevs, RevOverrides, LIMITER_ONLY_PCT, MAX_GEARS};
 use fh6_core::CarProfile;
-use fh6_kit::{effective_shift_rpm, LIMITER_IN_PCT, MIN_LIMITER_RPM};
+use fh6_kit::{auto_shift_cap, effective_shift_rpm, LIMITER_IN_PCT, MIN_LIMITER_RPM};
 use std::fmt::Write as _;
 
 /// Whether the car's revs follow what was learned or the driver's own numbers.
@@ -211,6 +211,11 @@ pub trait RevsBackend: Send {
     fn car_revs(&self) -> Option<CarRevs> {
         None
     }
+
+    /// The current car's idle and the redline the dash uses now (rpm), for the live dyno.
+    fn engine(&self) -> Option<(f32, f32)> {
+        self.view().car().map(|c| (c.idle_rpm, c.redline_rpm))
+    }
 }
 
 /// What the host knows of the current car, once a frame ([`RevsBackend::sync`]).
@@ -353,11 +358,14 @@ fn median_point(points: &[f32; MAX_GEARS], below_gear: u8) -> Option<f32> {
 }
 
 /// The learned shift point the rows show: the middle of the gears' points below the top gear,
-/// else 99% of the learned cut.
+/// else 99% of the learned cut; held one steady window under the limiter's entry, as in the
+/// dash (`fh6_kit::auto_shift_cap`).
 fn learned_shift(learned: &LearnedRevs) -> Option<f32> {
+    let cap = learned.cut().map_or(f32::MAX, auto_shift_cap);
     median_point(&learned.shift_rpm, learned.top_gear)
         .or_else(|| median_point(&learned.shift_rpm, 0))
         .or_else(|| learned.cut().map(|c| LIMITER_ONLY_PCT * c))
+        .map(|s| s.min(cap))
 }
 
 /// The revs `revs` give a car whose game redline is `game`, in one figure per row: the same
@@ -380,14 +388,14 @@ fn car_view(revs: &CarRevs, game: f32, every_car_pct: Option<f32>) -> (f32, Redl
     } else if let Some(p) = every_car_pct {
         (effective_shift_rpm(pct_base, p), ShiftFrom::EveryCar)
     } else if let Some(s) = median_point(&learned.shift_rpm, learned.top_gear).or(median_point(&learned.shift_rpm, 0)) {
-        (s, ShiftFrom::Learned)
+        (s.min(auto_shift_cap(redline)), ShiftFrom::Learned)
     } else if let Some(l) = known {
         let from = if o.limiter_rpm.is_some() {
             ShiftFrom::Yours
         } else {
             ShiftFrom::Learned
         };
-        (LIMITER_ONLY_PCT * l, from)
+        ((LIMITER_ONLY_PCT * l).min(auto_shift_cap(redline)), from)
     } else {
         (
             effective_shift_rpm(game.max(1.0), DEFAULT_SHIFT_SHARE),
@@ -523,6 +531,16 @@ impl<S: RevsStore> RevsBackend for LiveRevs<S> {
 
     fn car_revs(&self) -> Option<CarRevs> {
         (self.enabled && self.ordinal > 0).then(|| self.revs())
+    }
+
+    fn engine(&self) -> Option<(f32, f32)> {
+        // With the profiles off the rows are hidden, and the dash still uses the learned cut.
+        let mut revs = self.revs();
+        if !self.enabled {
+            revs.overrides = RevOverrides::default();
+        }
+        let redline = revs.known_limiter().unwrap_or(self.engine_max_rpm);
+        self.has_car().then_some((self.engine_idle_rpm, redline))
     }
 }
 
@@ -752,7 +770,7 @@ mod tests {
 
     fn learned_gt3() -> LearnedRevs {
         let mut shift_rpm = [0.0; MAX_GEARS];
-        for (i, s) in [8750.0, 8800.0, 8800.0, 8850.0, 8800.0, 0.0, 0.0].iter().enumerate() {
+        for (i, s) in [8650.0, 8700.0, 8700.0, 8740.0, 8700.0, 0.0, 0.0].iter().enumerate() {
             shift_rpm[i] = *s;
         }
         LearnedRevs {
@@ -806,11 +824,24 @@ mod tests {
         live.sync(&now(&learned, None, None));
         let c = live_car(&live);
         assert_eq!((c.redline_rpm, c.redline_from), (9000.0, RedlineFrom::Learned));
-        assert_eq!((c.shift_rpm, c.shift_from), (8800.0, ShiftFrom::Learned));
+        assert_eq!((c.shift_rpm, c.shift_from), (8700.0, ShiftFrom::Learned));
         assert_eq!(
             (c.learned_redline_rpm, c.learned_shift_rpm),
-            (Some(9000.0), Some(8800.0))
+            (Some(9000.0), Some(8700.0))
         );
+        // A learned cut with no point of its own: 99% of it, held one steady window (120 rpm)
+        // under the limiter's entry, as in the dash (fh6_kit::auto_shift_cap).
+        let cut_only = LearnedRevs {
+            shift_rpm: [0.0; MAX_GEARS],
+            ..learned_gt3()
+        };
+        live.sync(&now(&cut_only, None, None));
+        let c = live_car(&live);
+        assert_eq!(
+            (c.shift_rpm, c.learned_shift_rpm),
+            (0.985 * 9000.0 - 120.0, Some(0.985 * 9000.0 - 120.0))
+        );
+        live.sync(&now(&learned, None, None));
         // The Every car % beats what was learned (Manual in the dash's chain).
         live.sync(&now(&learned, None, Some(0.90)));
         let c = live_car(&live);
@@ -866,6 +897,37 @@ mod tests {
     }
 
     #[test]
+    fn with_the_profiles_off_the_dyno_runs_on_the_redline_the_dash_uses() {
+        // The rows are hidden then and the profile does not count, but the learned cut does.
+        let learned = LearnedRevs {
+            cut_rpm: 8900.0,
+            ..learned_gt3()
+        };
+        let profile = CarProfile {
+            car_ordinal: GT3,
+            limiter_rpm: Some(8000.0),
+            ..CarProfile::default()
+        };
+        let mut host = crate::OsdHost::new(&fh6_kit::Tokens::default(), Box::new(crate::ConfigOnlyFit));
+        host.set_revs(Box::new(LiveRevs::new(Recorder::default())));
+        for (profiles_enabled, redline) in [(true, 8000.0), (false, 8900.0)] {
+            let now = RevsNow {
+                profiles_enabled,
+                ..now(&learned, Some(&profile), None)
+            };
+            host.sync_revs(&now);
+            assert_eq!(host.revs() == RevsView::Hidden, !profiles_enabled);
+            let dash = CarRevs::resolve(now.profile.filter(|_| profiles_enabled), &learned, GT3);
+            assert_eq!(dash.known_limiter(), Some(redline), "what the dash uses");
+            assert_eq!(
+                host.dyno_engine(),
+                Some((950.0, redline)),
+                "profiles {profiles_enabled}"
+            );
+        }
+    }
+
+    #[test]
     fn live_revs_edits_show_at_once_and_save_to_the_profile() {
         let store = Recorder::default();
         let mut live = LiveRevs::new(store.clone());
@@ -875,11 +937,11 @@ mod tests {
         live.apply(RevsEdit::Mode(RevsMode::Manual));
         let c = live_car(&live);
         assert_eq!(c.mode, RevsMode::Manual);
-        assert_eq!((c.redline_rpm, c.shift_rpm), (9000.0, 8800.0), "nothing jumps");
+        assert_eq!((c.redline_rpm, c.shift_rpm), (9000.0, 8700.0), "nothing jumps");
         let saved = store.last().and_then(|(o, r)| r.map(|r| (o, r)));
         assert_eq!(
             saved.map(|(o, r)| (o, r.limiter_rpm, r.shift_rpm)),
-            Some((GT3, Some(9000.0), Some(8800.0)))
+            Some((GT3, Some(9000.0), Some(8700.0)))
         );
         // Still shown while the file has not reloaded...
         live.sync(&now(&learned, None, None));
@@ -888,7 +950,7 @@ mod tests {
         let profile = CarProfile {
             car_ordinal: GT3,
             limiter_rpm: Some(9000.0),
-            shift_rpm: Some(8800.0),
+            shift_rpm: Some(8700.0),
             ..CarProfile::default()
         };
         live.sync(&now(&learned, Some(&profile), None));

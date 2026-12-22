@@ -4,19 +4,23 @@
 //! page (`osd/index.html`, no script). The OSD is driven through the same `OsdHost` the overlay
 //! uses, with the live dyno feeding the live cluster and the carousel.
 use crate::cluster::{inline_html, PAGE_CSS};
-use crate::{rel, Result, DT, H, THUMB_FACTOR, W};
+use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
+use fh6_clusters::binnacle;
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::registry;
-use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LogoZone, ScrimFit};
+use fh6_clusters::review::trip_so_far;
+use fh6_core::{
+    AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit, ScrimStyle,
+};
 use fh6_gpu::GpuContext;
-use fh6_kit::scrim::Wash;
+use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
 use fh6_osd::{
-    draw, ConfigOnlyFit, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _, RevsEdit,
-    RevsMode, RevsView,
+    draw, ConfigOnlyFit, DynoShow, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _,
+    RevsEdit, RevsMode, RevsView,
 };
 use std::fmt::Write as _;
 use std::path::Path;
@@ -112,6 +116,13 @@ fn revs_state(host: &mut OsdHost, cfg: &AppConfig, revs: FixedRevs, row: RowId) 
     Duration::ZERO
 }
 
+/// Focuses the dash blocker's style row with `style` picked, so the live view shows it.
+fn blocker_state(host: &mut OsdHost, cfg: &mut AppConfig, style: ScrimStyle) -> Duration {
+    cfg.oem_dash_style = style;
+    focus(host, cfg, Tab::Fit, RowId::BlockerStyle);
+    Duration::ZERO
+}
+
 /// The charm review states' stand-in declaration: the outboard-left cockpit lane, over OLED
 /// black. No dash declares a lane yet (`charm::declaration` gives none for all 74), so the Charm
 /// rows would never show; the review states hand this to one dash through the preview-only
@@ -201,7 +212,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "07_fit_cluster_height",
-        caption: "Fit & camera · cluster height slider and default-height line",
+        caption: "Fit & camera · cluster height slider and default-height marker",
         drive: false,
         setup: |h, c| {
             c.cockpit_height_offset_px = 64.0;
@@ -389,7 +400,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "26_cluster_card_long_names",
-        caption: "Cluster tab · AMG MBUX Supersport: the longest names, the centre name stepped down and the side names on two lines",
+        caption: "Cluster tab · AMG MBUX Supersport: the longest names, the side names on two lines",
         drive: false,
         setup: |h, c| cluster_card_state(h, c, ClusterTheme::AmgMbuxSupersport),
     },
@@ -473,12 +484,64 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "37_limiter_light_breath",
-        caption: "Cluster tab · Limiter light at 2 Hz breath (reduced flash); never off",
+        caption: "Cluster tab · Limiter light at 2 Hz breath: the live view holds the dash on its limiter",
         drive: false,
         setup: |h, c| {
-            c.reduced_flash = true;
+            c.limiter_style = LimiterStyle::Breath;
             revs_state(h, c, review_car(true), RowId::LimiterStyle)
         },
+    },
+    OsdState {
+        name: "38_limiter_light_strobe",
+        caption: "Cluster tab · Limiter light at 10 Hz strobe, in its lit half: the live view holds the dash on its limiter",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::LimiterStyle),
+    },
+    OsdState {
+        name: "39_limiter_light_none",
+        caption: "Cluster tab · Limiter light on a dash whose limiter never flashes: its help line says so",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::AmgMbuxSupersport;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            revs_state(h, c, review_car(true), RowId::LimiterStyle)
+        },
+    },
+    OsdState {
+        name: "40_cluster_face_light",
+        caption: "Cluster tab · a dash that copies a car's lit dial: its Face light row (Real, Dim or Dark), set to Dark",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::T50Floodlit;
+            c.face_light = fh6_core::FaceLight::Dark;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            focus(h, c, Tab::Cluster, RowId::FaceLight);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "41_blocker_carbon",
+        caption: "Fit & camera · Blocker style: the frosted carbon plate",
+        drive: false,
+        setup: |h, c| blocker_state(h, c, ScrimStyle::CarbonFrosted),
+    },
+    OsdState {
+        name: "42_blocker_carbon_shadow",
+        caption: "Fit & camera · Blocker style: the carbon plate with a soft shadow round it",
+        drive: false,
+        setup: |h, c| blocker_state(h, c, ScrimStyle::CarbonShadow),
+    },
+    OsdState {
+        name: "43_blocker_black_oled",
+        caption: "Fit & camera · Blocker style: a panel of pure black",
+        drive: false,
+        setup: |h, c| blocker_state(h, c, ScrimStyle::BlackOled),
+    },
+    OsdState {
+        name: "44_blocker_soft_shadow",
+        caption: "Fit & camera · Blocker style: black with a soft edge",
+        drive: false,
+        setup: |h, c| blocker_state(h, c, ScrimStyle::SoftShadow),
     },
 ];
 
@@ -505,7 +568,7 @@ pub struct OsdRender {
 }
 
 /// Resizes `bg` to the render size (bilinear) for the over-the-game composites.
-fn fit_backdrop(bg: &RgbaImage) -> RgbaImage {
+pub(crate) fn fit_backdrop(bg: &RgbaImage) -> RgbaImage {
     let mut out = vec![0u8; (W * H * 4) as usize];
     let (sw, sh) = (bg.width.max(1) as f32, bg.height.max(1) as f32);
     for y in 0..H {
@@ -537,7 +600,7 @@ fn fit_backdrop(bg: &RgbaImage) -> RgbaImage {
 /// Attaches `bg` (already the render size) to the kit as the captured game frame, as the
 /// overlay's refraction capture does with `"GlassRefraction": true`: the OSD's glass then bends it.
 /// The texture must outlive the renders; [`clear_backing`] detaches it.
-fn attach_world(ctx: &GpuContext, kit: &mut Kit, bg: &RgbaImage) -> fh6_kit::wgpu::Texture {
+pub(crate) fn attach_world(ctx: &GpuContext, kit: &mut Kit, bg: &RgbaImage) -> fh6_kit::wgpu::Texture {
     use fh6_kit::wgpu;
     let size = wgpu::Extent3d {
         width: bg.width,
@@ -579,7 +642,7 @@ fn attach_world(ctx: &GpuContext, kit: &mut Kit, bg: &RgbaImage) -> fh6_kit::wgp
 }
 
 /// The overlay frame composited over an opaque backdrop (premultiplied over).
-fn over_image(fg: &RgbaImage, bg: &RgbaImage) -> RgbaImage {
+pub(crate) fn over_image(fg: &RgbaImage, bg: &RgbaImage) -> RgbaImage {
     let mut pixels = bg.pixels.clone();
     for (o, f) in pixels.chunks_exact_mut(4).zip(fg.pixels.chunks_exact(4)) {
         let a = f32::from(f[3]) / 255.0;
@@ -661,7 +724,8 @@ impl Live {
     /// cluster got (the OSD's own `update` or `settle`).
     fn tick(&mut self, tokens: &Tokens, cfg: &AppConfig, then: impl FnOnce(&FrameInput<'_>)) {
         let data = self.dyno.tick(DT);
-        let signals = self.smoother.update(&data, cfg, tokens, DT);
+        let mut signals = self.smoother.update(&data, cfg, tokens, DT);
+        signals.trip = trip_so_far(&data);
         let input = FrameInput {
             telemetry: &data,
             signals: &signals,
@@ -673,7 +737,8 @@ impl Live {
             fonts: self.fonts,
             logo: &self.logo,
             view: self.view,
-            reduced_flash: cfg.reduced_flash,
+            limiter_style: cfg.limiter_style,
+            reduced_flash: cfg.limiter_style.reduced_flash(),
         };
         self.cluster.update(&input);
         self.charm.update(&input);
@@ -723,7 +788,7 @@ pub fn render_all(
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
         let now = (state.setup)(&mut host, &mut cfg);
         let view = host.edit_view();
-        host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg);
+        while host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg) {}
         let charm_override = host.ctl.edit.charm_override;
         // Before a car the live dash shows no brand: its logo zone falls back to the custom name.
         let no_logo = Logo {
@@ -734,10 +799,18 @@ pub fn render_all(
         let live_logo = if host.revs() == RevsView::NoCar { &no_logo } else { logo };
         let mut live = Live::new(ctx, kit, tokens, assets, cars, live_logo, &cfg, view, charm_override);
         // As the overlay does: the dyno runs on the current car's revs, near the top while a
-        // revs row has focus.
-        live.dyno.set_engine(host.dyno_engine(), host.revs_focused(&cfg));
+        // revs row has focus and on the limiter while the Limiter light row has it. That row is
+        // rendered 0.73 s after a press: from the other light to this one, on the limiter at once.
+        let show = host.dyno_show(&cfg);
+        if let DynoShow::Limiter(style) = show {
+            live.dyno
+                .set_engine(host.dyno_engine(), DynoShow::Limiter(style.step(1)));
+        }
+        live.dyno.set_engine(host.dyno_engine(), show);
         let palette = live.palette;
-        let base = Layout::from_config(&cfg, tokens, view, (W, H));
+        let own = Layout::from_config(&cfg, tokens, view, (W, H));
+        let placed = binnacle::place(model::theme_for_view(&cfg, view), &cfg, own);
+        let base = placed.layout;
         for i in 0..45 {
             live.tick(tokens, &cfg, |input| {
                 if i == 44 {
@@ -751,7 +824,8 @@ pub fn render_all(
         let name = live.name;
         // As in the overlay: the real dash blocker under the live cluster while a blocker row
         // has focus (Hood and chase resolve to opacity 0, so the soft pool stays).
-        let blocker = Some(ScrimFit::from_config(&cfg, view.fit_view()))
+        let fit = scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base);
+        let blocker = Some(placed.scrim(fit))
             .filter(|fit| host.blocker_focused(&cfg) && fit.visible())
             .map(|fit| (fit, Wash::from_config(&cfg, palette.primary)));
         let mut img = RgbaImage {
@@ -765,12 +839,20 @@ pub fn render_all(
         let mut segments = 0;
         // Frame 1 queues missing glyphs; later frames are steady state and timed.
         // Timing: `warm_up` frames back to back (the GPU clocks up), then 20 timed frames.
-        let frames = if timing { warm_up + TIMED_FRAMES } else { 2 };
+        // Without timing: until every glyph is in the atlas, two frames at least.
+        let frames = if timing {
+            warm_up + TIMED_FRAMES
+        } else {
+            MAX_GLYPH_PASSES as u32
+        };
         for f in 0..frames {
             {
                 let mut p = kit.begin_frame(&layout);
                 let backing = blocker.as_ref().map(|(fit, wash)| (fit, *wash));
                 draw::live_backing(&mut p, backing);
+                if let Some(seat) = placed.seat.as_ref().filter(|_| backing.is_some()) {
+                    scrim::draw_seat(&mut p, seat, PlateLook::DEFAULT);
+                }
                 live.cluster.draw(&mut p, &layout);
                 live.charm.draw(&mut p, &live.logo);
                 host.draw(&mut p, &layout, &cfg, frame, now, name, LiveStatus::Dyno);
@@ -778,7 +860,10 @@ pub fn render_all(
             kit.set_underlay(host.underlay(now, &cfg));
             kit.set_world_veil(host.world_veil());
             kit.set_bloom(host.idle_dim(now, &cfg) >= 1.0);
-            kit.set_pools(host.pools(&layout, frame, &cfg, blocker.is_none()).as_slice());
+            kit.set_pools(
+                host.pools(&layout, frame, &cfg, blocker.as_ref().map(|(fit, _)| fit))
+                    .as_slice(),
+            );
             let mut encoder = ctx.device.create_command_encoder(&Default::default());
             let stats = kit.render(
                 &ctx.device,
@@ -792,7 +877,8 @@ pub fn render_all(
             draws = stats.draw_calls;
             passes = stats.passes;
             segments = kit.scene().segment_count();
-            let last = f + 1 == frames;
+            let complete = !timing && f > 0 && kit.scene().missing_glyph_count() == 0;
+            let last = complete || f + 1 == frames;
             if last {
                 target.copy_out(&mut encoder);
             }
@@ -804,6 +890,9 @@ pub fn render_all(
                 if let Some(d) = kit.gpu_time(&ctx.device) {
                     gpu.push(d.as_secs_f64() * 1000.0);
                 }
+            }
+            if last {
+                break;
             }
         }
         if ctx.has_failed() {
@@ -864,7 +953,7 @@ pub fn render_all(
 
 /// Takes the OSD's dim and pools off the kit, so what is rendered next (the scrim sheets, a
 /// cluster) does not get them.
-fn clear_backing(kit: &mut Kit) {
+pub(crate) fn clear_backing(kit: &mut Kit) {
     kit.set_underlay(0.0);
     kit.set_pools(&[]);
     kit.set_refraction_source(None);
@@ -928,7 +1017,7 @@ pub fn render_sequence(
         }
         kit.set_underlay(host.underlay(now, &cfg));
         kit.set_world_veil(host.world_veil());
-        kit.set_pools(host.pools(&layout, frame, &cfg, true).as_slice());
+        kit.set_pools(host.pools(&layout, frame, &cfg, None).as_slice());
         let mut encoder = ctx.device.create_command_encoder(&Default::default());
         kit.render(
             &ctx.device,
