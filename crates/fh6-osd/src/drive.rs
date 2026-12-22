@@ -1,4 +1,4 @@
-//! The driving position beside the camera rows of the Fit & camera tab: the seat, wheel and
+//! The driving position beside the camera rows of the Camera tab: the seat, wheel and
 //! dash that asset-forge's `osd` recipe renders (`assets/osd/`, ledger `assets/osd/ASSETS.md`),
 //! moved live (the seat and the eye with the seat height, the wheel with its offset), with the
 //! eye, the default eye and the FOV fan drawn on top in the same projection. The part whose row
@@ -82,10 +82,15 @@ const FAN_EDGE_END: f32 = 0.6;
 const DEFAULT_R: f32 = 24.0;
 /// The default ring's stroke (4K px).
 const RING_W: f32 = 4.0;
-/// The legend: its type size and its right edge and middle in the view (under the dash, clear
-/// of the seat at every height and the wheel at every offset).
-const LEGEND_CAP: f32 = 26.0;
+/// The legend: its type size (the ten-foot floor), its right edge and middle in the view (under
+/// the dash, clear of the seat at every height and the wheel at every offset), and its marks:
+/// their radius, the ring's stroke, the space before a word and the one between the two pairs.
+const LEGEND_CAP: f32 = 34.0;
 const LEGEND_AT: Vec2 = vec2(940.0, 536.0);
+const LEGEND_MARK_R: f32 = 12.0;
+const LEGEND_RING_W: f32 = 3.0;
+const LEGEND_GAP: f32 = 16.0;
+const LEGEND_NEXT: f32 = 44.0;
 // Checked when the crate compiles: the legend sits under the dash and inside the view.
 const _: () = {
     assert!(LEGEND_AT.y - LEGEND_CAP > DASH_RECT[1] + DASH_RECT[3]);
@@ -169,6 +174,8 @@ pub struct DriveState {
 pub struct Look {
     /// The OSD's accent.
     pub accent: Color,
+    /// Label ink (the legend).
+    pub label: Color,
     /// Secondary ink.
     pub muted: Color,
     /// The faintest ink (the line drawing).
@@ -314,31 +321,28 @@ fn fan(p: &mut Painter<'_>, eye: Vec2, fov_deg: f32, paint: Color, fill: bool, a
 }
 
 /// "● Your eye  ○ Default", right-aligned at `right_mid` (its right edge and cap middle). The
-/// marks are the view's dot and ring at the legend's type size.
+/// marks are the view's dot and ring, small.
 fn legend(p: &mut Painter<'_>, right_mid: Vec2, look: &Look, alpha: f32) {
+    let ink = look.label.fade(alpha);
     let style = TextStyle::new(look.text, LEGEND_CAP)
-        .paint(look.muted.fade(alpha))
+        .paint(ink)
         .align(Align::Left, VAlign::CapMiddle);
     let (eye_label, default_label) = ("Your eye", "Default");
-    let gap = 16.0;
-    let r = LEGEND_CAP * 0.45;
+    let r = LEGEND_MARK_R;
     let w_default = p.measure(default_label, &style).width;
     let w_eye = p.measure(eye_label, &style).width;
     let mut x = right_mid.x - w_default;
     p.text(vec2(x, right_mid.y), default_label, &style);
-    x -= gap + 2.0 * r;
+    x -= LEGEND_GAP + 2.0 * r;
     p.stroke(
-        &Shape::circle(vec2(x + r, right_mid.y), r - 1.25),
-        look.muted.fade(alpha),
-        Stroke::new(2.5),
+        &Shape::circle(vec2(x + r, right_mid.y), r - LEGEND_RING_W * 0.5),
+        ink,
+        Stroke::new(LEGEND_RING_W),
     );
-    x -= 2.5 * gap + w_eye;
+    x -= LEGEND_NEXT + w_eye;
     p.text(vec2(x, right_mid.y), eye_label, &style);
-    x -= gap + 2.0 * r;
-    p.fill(
-        &Shape::circle(vec2(x + r, right_mid.y), r - 2.0),
-        look.accent.fade(alpha),
-    );
+    x -= LEGEND_GAP + 2.0 * r;
+    p.fill(&Shape::circle(vec2(x + r, right_mid.y), r), look.accent.fade(alpha));
 }
 
 /// The line drawing used when the renders are missing: the seat's centre line, the wheel's rim
