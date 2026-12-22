@@ -48,7 +48,7 @@ mod model;
 use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::VirtualLight;
 use core::f32::consts::PI;
-use fh6_core::AppConfig;
+use fh6_core::{AppConfig, LimiterStyle};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Layout, Logo, Painter,
@@ -423,8 +423,8 @@ pub struct SkylineR34Mfd {
     lamps_lit: usize,
     over: bool,
     strobe: StrobeClock,
-    strobe_on: bool,
-    breath: f32,
+    /// How lit the centre pair is this frame (0..1).
+    centre: f32,
     quiet: bool,
     gear: Gear,
     prev_gear: Gear,
@@ -450,7 +450,6 @@ pub struct SkylineR34Mfd {
     light: VirtualLight,
     splash: Tween,
     unit: SpeedUnit,
-    calm: bool,
 }
 
 impl SkylineR34Mfd {
@@ -499,8 +498,7 @@ impl SkylineR34Mfd {
             lamps_lit: 0,
             over: false,
             strobe: StrobeClock::default(),
-            strobe_on: false,
-            breath: 1.0,
+            centre: 1.0,
             quiet: false,
             gear: Gear::Neutral,
             prev_gear: Gear::Neutral,
@@ -530,7 +528,6 @@ impl SkylineR34Mfd {
             light: VirtualLight::new(t),
             splash,
             unit: SpeedUnit::Mph,
-            calm: false,
         }
     }
 
@@ -550,16 +547,19 @@ impl SkylineR34Mfd {
     }
 
     /// The lamp row: dark below [`LAMP_START`] of the shift rpm, filling outside-in, latched over
-    /// the shift point with [`SHIFT_HYSTERESIS_RPM`], dark just after an upshift.
-    fn update_lamps(&mut self, sig: &Signals, rpm: f32, dt: f32, t: f32) {
+    /// the shift point with [`SHIFT_HYSTERESIS_RPM`] and through a bounce off the limiter, dark
+    /// just after an upshift. The centre pair is the limiter's light: steady from the shift point
+    /// up to the limiter, and on it as the driver chose in `style`.
+    fn update_lamps(&mut self, sig: &Signals, rpm: f32, style: LimiterStyle, dt: f32, t: f32) {
         let known = sig.shift_rpm.is_finite() && sig.shift_rpm > 500.0;
         let frac = if known { rpm / sig.shift_rpm } else { 0.0 };
-        let over = known
-            && if self.over {
-                rpm >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM
-            } else {
-                frac >= 1.0
-            };
+        let limiter = known && sig.limiter_light_on(style);
+        let crossed = if self.over {
+            rpm >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM
+        } else {
+            frac >= 1.0
+        };
+        let over = known && (limiter || sig.shift_look_holds() || crossed);
         self.over = over;
         let fill = ((frac - LAMP_START) / (1.0 - LAMP_START)).clamp(0.0, 1.0);
         self.lamps_lit = if over {
@@ -569,17 +569,15 @@ impl SkylineR34Mfd {
         } else {
             0
         };
-        if self.quiet {
+        if self.quiet && !limiter {
             self.lamps_lit = 0;
         }
-        self.strobe.update(over && !self.quiet, dt);
-        self.strobe_on = Strobe::LIMITER.lit(&self.strobe);
-        self.breath = Strobe::breath(t);
-        if self.calm {
-            self.strobe_on = true;
+        self.strobe.update(limiter, dt);
+        self.centre = if limiter {
+            Strobe::LIMITER.limiter_light(&self.strobe, t, style)
         } else {
-            self.breath = 1.0;
-        }
+            1.0
+        };
     }
 }
 
@@ -593,7 +591,6 @@ impl Cluster for SkylineR34Mfd {
         self.fresh = false;
         self.sig = sig;
         self.unit = sig.unit;
-        self.calm = input.reduced_flash;
         self.palette = *input.palette;
         self.opts = Options::from_config(input.config);
         self.look = Look::new(&self.opts, &self.palette);
@@ -654,7 +651,7 @@ impl Cluster for SkylineR34Mfd {
         if rpm < sig.shift_rpm || self.since_gear >= UPSHIFT_QUIET_S {
             self.quiet = false;
         }
-        self.update_lamps(&sig, rpm, dt, input.t);
+        self.update_lamps(&sig, rpm, input.limiter_style, dt, input.t);
 
         // Speed: held digits; the mini speedometer's needle.
         self.speed_shown = self.speed_hold.update(sig.speed.max(0.0));
@@ -768,12 +765,20 @@ impl Cluster for SkylineR34Mfd {
     fn animating(&self) -> bool {
         self.splash.running()
             || self.gear_fade.running()
-            || self.over
+            || self.strobe.running()
             || !self.needle.settled(self.sig.rpm, 1.0)
             || !self.mini.settled(self.mini.value(), 1e-4)
             || self.rows.iter().any(|r| !r.bar.settled(r.target, 1e-3))
             || !self.g[0].settled(self.g_target[0], 0.002)
             || !self.g[1].settled(self.g_target[1], 0.002)
+    }
+
+    /// The MFD's graph shows the last 30 seconds, so a review still drives them first.
+    fn history(&self) -> Option<fh6_kit::History> {
+        Some(fh6_kit::History {
+            seconds: model::HISTORY_LEN as f32 * model::HISTORY_DT,
+            road: None,
+        })
     }
 }
 
@@ -787,6 +792,18 @@ fn gear_rank(g: Gear) -> i32 {
 }
 
 impl SkylineR34Mfd {
+    /// The colour of the lamp row's pair `k` this frame, counted from the outside in; `None` when
+    /// it is dark.
+    fn lamp_color(&self, k: usize) -> Option<Color> {
+        if k >= self.lamps_lit {
+            return None;
+        }
+        if self.over && k == LAMPS_SIDE - 1 {
+            return (self.centre > 0.0).then(|| self.look.strobe.fade(self.centre));
+        }
+        Some(self.look.lamp[k])
+    }
+
     /// The lamp row: smoked caps, lit outside-in, the centre pair strobing on the limiter.
     fn draw_lamps(&self, p: &mut Painter<'_>, g: &Geom, w: [f32; 3]) {
         let pitch = g.lamp_span / LAMPS as f32;
@@ -797,16 +814,8 @@ impl SkylineR34Mfd {
                 p.fill(&Shape::circle(c, g.lamp_r + 3.0), Color::BLACK);
                 p.fill(&Shape::circle(c, g.lamp_r), self.hw.lamp_off);
             }
-            if k >= self.lamps_lit {
+            let Some(color) = self.lamp_color(k) else {
                 continue;
-            }
-            let color = if self.over && k == LAMPS_SIDE - 1 {
-                if !self.strobe_on {
-                    continue;
-                }
-                self.look.strobe.fade(self.breath)
-            } else {
-                self.look.lamp[k]
             };
             let lens = Shape::circle(c, g.lamp_r - 1.0);
             p.glow(&lens, color, Glow::new(7.0, 0.45));

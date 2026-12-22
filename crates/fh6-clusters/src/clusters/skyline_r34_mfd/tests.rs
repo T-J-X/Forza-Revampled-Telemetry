@@ -270,3 +270,37 @@ fn an_upshift_is_told_from_a_downshift() {
     assert!(gear_rank(Gear::Neutral) > gear_rank(Gear::Reverse));
     assert!(gear_rank(Gear::from_raw(10)) > gear_rank(Gear::from_raw(9)));
 }
+
+/// The centre pair of the lamp row, the limiter's light, as drawn this frame.
+fn centre_pair(dash: &SkylineR34Mfd, _: &Palette) -> Vec<Option<Color>> {
+    vec![dash.lamp_color(LAMPS_SIDE - 1)]
+}
+
+#[test]
+fn the_centre_pair_follows_the_drivers_limiter_style() {
+    let theme = fh6_core::ClusterTheme::SkylineR34Mfd;
+    crate::no_gpu::assert_follows_the_limiter_style(theme, SkylineR34Mfd::new, centre_pair);
+    crate::no_gpu::assert_holds_through_a_bounce(theme, SkylineR34Mfd::new, centre_pair);
+}
+
+#[test]
+fn the_lamp_row_is_full_and_steady_at_the_shift_point_and_flashes_only_on_the_limiter() {
+    use crate::review::{HELD_LIMITER_FRAMES, HELD_SHIFT_FRAMES};
+    let theme = fh6_core::ClusterTheme::SkylineR34Mfd;
+    let style = fh6_core::LimiterStyle::Strobe;
+    let mut dark_on_the_limiter = 0;
+    crate::no_gpu::drive_held(theme, SkylineR34Mfd::new, style, |i, dash, _| {
+        let pairs: Vec<bool> = (0..LAMPS_SIDE).map(|k| dash.lamp_color(k).is_some()).collect();
+        if HELD_SHIFT_FRAMES.contains(&i) {
+            assert!(pairs.iter().all(|&lit| lit), "shift frame {i}: {pairs:?}");
+        }
+        if HELD_LIMITER_FRAMES.contains(&i) {
+            assert!(
+                pairs[..LAMPS_SIDE - 1].iter().all(|&lit| lit),
+                "limiter frame {i}: {pairs:?}"
+            );
+            dark_on_the_limiter += usize::from(!pairs[LAMPS_SIDE - 1]);
+        }
+    });
+    assert!(dark_on_the_limiter > 0, "the strobe has dark frames on the limiter");
+}
