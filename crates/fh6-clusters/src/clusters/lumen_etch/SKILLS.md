@@ -1,76 +1,83 @@
-# LumenEtch: skills, tools and reuse
+# LumenEtch: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for LumenEtch |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once; read the `liquid_glass` reference build | Render the scaffold's `02_mid_cruise` as the "before". |
-| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Fetch the 12 references (2 direct URLs). Open the cast-acrylic data sheets (grade of n 1.49), US 5,901,266 (the graded law in patent form), a "crystal" award datasheet if the board wants glass. Confirm the PMMA index against its primary source (DGM10). |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | No kit. Compare HyperbolicTiles' computed `etched_glass_grain` as a frost candidate. |
-| 2. Penpot | `penpot` MCP (copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · LumenEtch`: the invisible slab with its two face edges, the etched gear, speed, arch, dot strip and tyre plan, the light-pour show, the gear change, the limiter with the top-edge line; four cockpit states. Rule on the three open questions of RESEARCH.md §9 (frost, slab, assets). |
-| optics.md | `optical-oled-physics-audit` | Before any code: add PMMA (§1) and the light-guide section (TIR trapping, guided flux, uniform and capped graded etch, top-edge escape, mixing distance) with sources. Kit code: through the coordinator. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Laser-engraved cast-acrylic frost micro-texture, 4096² seamless height plus scatter weight, ≤4% amplitude (LIBRARY GAP). Raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | Cycles reference render of an edge-lit engraved PMMA slab (n 1.4905, rear-face engraving, LED bar in the bottom edge), 3840×1600 master, to calibrate κ, λ, hot spots and the top-edge line; bake the frost normal. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Check the slab reads as clear, not a dark slab; sibling sheet against `LiquidGlass` and the finished Liquid Glass dashes. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Per-pixel etch brightness through a kit route (CATALOG "What the kit can draw today"); the light-guide functions in `fh6_kit::optics` with tests. |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); the gear top over the blur gate in every state. |
-| 8. Product page | — | `mockups/LumenEtch/index.html`; read Penpot `10 · Configurator` first. |
-| 9. Handover | — | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); departures of RESEARCH.md §9; stylised motion named. |
-| 10. Closing review, panel | review skills as in the phase table; agents `hmi-design-director` (hat 3A), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers reduced flash (strobe to 2 Hz breath; glint and pour dropped) and slip outlines by weight as well as colour. |
+| Board v1r4 | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate`, `design:design-critique`; drafts with `visual-review render-svg`, the final through the `penpot` MCP on one writer | Sheets, slot, rev states and compact box in one round. Check with `glance` (gear 7:1, speed 4.5:1, sill 3:1) and `probe` |
+| Glass study for R0 | `rust-best-practices`, `optical-oled-physics-audit` | One gear stack of `OpticalGlass` sheets in PMMA, rendered with the kit |
+| Engraving texture | `comfyui-hero-textures`, `kit-and-prebuild-reuse-gate` | The prompt and seed 620001 are in `kits.rs` on the branch. A [500 dpi laser raster](https://www.epiloglaser.com/en-uk/resources/sample-club/laser-cut-engraved-acrylic-led-sign/) is 0.16 px a line on this screen: enlarge the texture until one melt pit covers 3 to 6 px, or it turns into flat grey |
+| Stacks and sill | `film-grade-hardware`, `blender-hero-assets` | The table below. FG1 compares the lacquer with film still 03 (almost black, one thin line on the edge, one soft pool), the acrylic with references 01, 09 and 17 |
+| Code | `superpowers:test-driven-development`, `rust-best-practices`, `instrument-motion` | `stack.rs` and `sill.rs` first, both without a `Painter`, then `mod.rs`. Snap the 6 px score to whole px at every user scale, or it beats |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | The gear's top half at the blur gate; shimmer on the scored lines; the strobe's box |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3A) | Run by orch-liquid-glass |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::optics` and `fh6_kit::OpticalGlass` for the polished face edges (dark-field, optics.md §7); the `liquid_glass` studio plate and the kit's analytic studio.
-- `common::VirtualLight` (azimuth −135° + 25° × clamp(g/1.5)) for the edge light; `common::shift` for the 17-dot strip; `common::speed` (`TabularSpeed`, ghost 8s); `common::hero_gear`; `common::tyre_slip` (`TyreSlipQuad`) as the base for the tyre plan; `common::label`; `common::type_sets`.
-- `fh6_kit::Hysteresis` on the lit-LED count and the speed; `fh6_kit::anim` for the pour.
-- Shared assets: `assets/glass/blue_noise_128.png` (frost at ≤4%), the Saira, Saira Condensed and Titillium Web atlases.
-- `housing.rs`, `review.rs`.
-- LIBRARY GAP lines (RESEARCH.md §8): PMMA in optics.md and `Dispersion::PMMA` in `fh6_kit::optics` (the kit has only sapphire, N-BK7 and fused silica); a light-guide section in optics.md with functions and tests; the frost micro-texture (ComfyUI, normal baked in Blender); the Blender reference render; the LED-into-PMMA angular LUT (256 × 1, computed).
+Nothing is rendered yet and the recipe is empty. All rows are proposals, from the back layer to the front. 1 px is 0.317 mm on the 55-inch panel, so a 1.5 mm sheet is 4.7 px thick.
 
-## Assets
+**Camera.** `Frame::rect(-720.0, -1750.0, 1440.0, 1990.0).scaled(2.0).persp(47.3, 0.0)`, cropped to the envelope. Its centre is the driver's eye height, 755 px above the anchor; its distance is 1,892 px (0.60 m). The front sheet lies at z 0 and keeps its pixels (`hero/frame.rs`), and each sheet 10 px deeper climbs 3 px. In the library's usual ortho frame twelve sheets look like one.
 
-- Pre-build kit: none (PREBUILD.md lists LumenEtch as procedural only by its brief).
-- Recipe: `tools/asset-forge/src/recipes/lumen_etch.rs`, registered, empty body.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters lumen_etch build --set lumen_etch` under `gpu-lock run --lane cloud`.
-- ComfyUI: the engraved-acrylic frost. Blender: the reference render and the baked frost normal. Computed: the LED angular LUT. Each visibly used, each with an `ASSETS.md` row; no texture inside the glass.
-- Masters: `D:\FH6\dashes\lumen_etch\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\lumen_etch\` is the fallback.
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Backing of each stack | flat black: `mat::matte` with `spec` 0; [US 2,751,584](https://patents.google.com/patent/US2751584A/en) names black felt | mirrors nothing | none | to do | black between the sheets, no grey card |
+| Sill base | black lacquer: `mat::piano_black` at roughness .40 under its coat at .05 | front lip rolled over 7 px, a ledge, a bright land, a dark wall down into the slot | none | to do | a slot with depth, not a line; one light you can name in the lacquer |
+| Slot | a reflecting floor (US 6,481,131), flat black walls | light leaks where a sheet ends: on reference 01 the base reads 0.37 at the slot's end, 0.07 in front | none | to do | a pool of light at both ends |
+| 38 LEDs in the slot, 19 a side | square 5 mm packages, 15.8 px on a 30 px pitch; `mat::led_cap` over a die | a hot spot in the lowest 17 px of the sheet, spill on the slot wall | none | to do | separate points, as in reference 09 |
+| Rails | a black channel round each sheet's foot, as US 3,382,495 holds its plates | hides the foot, keeps light from the next sheet | none | to do | only the fed sheet lights up |
+| Two tach sheets, 570 x 52, from x 30 to 600 on each side | clear acrylic: `mat::glass` with `ior` 1.4905; lower edge polished, so that the LEDs stay separate | band scored on the rear face, 3 px lines on a 6 px pitch, 44 px high | frost on the lines | to do | a band at the glance, cut lines at 1:1 |
+| Strobe pane, 40 x 42, in place of the middle LED pair | the same, side walls polished, 10 px of black on each side | its own LED | the same | to do | its light stays in the pane, no pool on the base |
+| Gear stack, 12 sheets | the same: `Part::extrude`, 4.7 px thick, 0.5 px bevel, 10 px apart, air between | each top edge one thin line, 3 px above the one in front; the fed sheet's two side edges lit, thin, at most 0.35 | none in the clear part | to do | twelve edges counted beside reference 17 |
+| Speed stacks, 3 x 10 sheets | as the gear, cells 100 px apart | the top edges also step 2 px toward the gear | none in the clear part | to do | the digit reads before the edges |
+| Tyre plan and name plate | one thin sheet each, own light | as the gear, dimmer | none in the clear part | to do | the Porsche wordmark readable at 1:1 |
+| Every engraving | a V-cut with rough, broken walls in the rear face (US 2,751,584 scribes it with a diamond) | lit: `graded_etch`, the cut line brightest, upright lines inside. Unlit: at most 2.5% of that | cast-acrylic frost, 4096 px | live in the kit, not baked: font, name and logo can change | scored plastic beside reference 01, not a flat fill |
 
-## Penpot
+- One scene holds all still parts, so that the base mirrors the lit slot. Left out on purpose: the black cap that closes a Lixie, because our top edges carry the depth and the shift line.
+- **Render the light once.** Light adds up. Render one LED in a sill five LEDs wide as a white `emission` pass; the kit adds that sprite 38 times, 30 px apart, with `BlendMode::Add` in the palette's colour. The same run gives the strobe pane and the fed sheet's top and side edges. No layer per LED or per sheet is needed.
+- **Cycles will not carry light up a sheet.** A ray at 30 degrees meets the faces 31 times on its way up the 250 px window; the library stops at 16 bounces, 8 of them reflections (`hero/bpy.rs`, `gpu_cycles`). So nothing in the plate is lit through the acrylic. The recipe computes the LED-into-acrylic angle table (256 x 1), and the sprite's hot spot follows it.
 
-Page `07 · LumenEtch` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\lumen_etch\boards\`.
+## Motion plan
 
-## Review commands
+No code exists. Constants come from RESEARCH.md sections 0 and 4 or from the motion skill; every row is a proposal.
 
-| Command | Lock lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster LumenEtch` (cockpit) | build lane to compile, then `gpu.lock` |
-| `cargo test -p fh6-clusters lumen_etch` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
-| `cargo test -p fh6-kit optics` after the PMMA and light-guide additions | build lane |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/LumenEtch/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` (gear 7:1 at its top) | none (CPU) |
-| `$VR probe mockups/LumenEtch/02_mid_cruise.png --anchor cockpit --region <gear top>` and `<gear bottom>` to measure the falloff | none |
-| `$VR tiles ... --zoom 3` on the arch lines (moiré) and face edges; `$VR stretch` (off pixels black outside the etch) | none |
-| `$VR flash mockups/LumenEtch/sequence --frames 30-41`; `$VR motion`; `$VR static` over the four states plus `sequence` | none |
-| `$VR cvd mockups/LumenEtch/04_drift_braking.png` (slip outlines), `$VR blind ... --mask <logo zone>` | none |
-| Live bench with `mock-udp` (`bmw_m4_cs`, then `parked`): `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster LumenEtch --stats --bench-seconds 60 --bench-out mockups/LumenEtch/live_bench.md` | `gpu.lock` (tell TJX first) |
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Sill light | rpm between idle and shift point | no spring: light has no inertia. 19 LED pairs close on the gear, 366 rpm each on an 800 to 7,760 rpm car. The front pair is lit by its share of the step, so the front slides and needs no hysteresis; it blurs over 1.14 x height | LED sprite, added per LED | proposal |
+| Shift | `shift_rpm`, `no_shift_cue` | full and steady on its own frame | the same sprites, and the gear's top edge | proposal |
+| Limiter | `on_limiter` | `Strobe::LIMITER`: 10 Hz, lit first, in the 40 px pane only; the dark half keeps a fifth. `Strobe::breath`, 2 Hz, with reduced flash | the pane's sprite | proposal |
+| Gear | `gear` | the new sheet at 70% on its first frame, 100% within 50 ms; the old one at its unlit level on that same frame (DGM5) | live glyph, state from `HeroGear` | proposal |
+| Speed digits | `speed_ms` | whole digit at once, hysteresis 0.6 | live glyphs | proposal |
+| LED level | `throttle` | 85 to 100% | multiplies all sheets | proposal |
+| Depth under G | `g_lat`, `g_long` | the driver's head moves, not the glass: the rearmost edge shifts 2 px per g, 6 px at most, the others by their depth; critically damped at 12 rad/s (token `parallax`). Lit numerals stay put | edge sprites | proposal |
+| Light over the edges | `g_lat` | `VirtualLight`: -135 degrees, up to 25 more at 1.5 g, 0.150 s | kit glass | proposal |
+| Show | first `race_on` | light climbs the sheets in 200 ms; gear and speed readable from the first frame; a plain fade with reduced flash | sprites and glyphs | proposal |
+| Idle | nothing | still: an LED sign does not breathe | none | proposal |
 
-## Who to ask, and the asset gate (2026-12-09)
+## Reuse
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+- `fh6_kit::optics`: `Dispersion::PMMA`, `uniform_etch` (the sill, reach 64 px), `graded_etch` (the numerals), `graded_etch_top_escape`, `led_mixing_distance`, `opposite_edge_exit`, `normal_reflectance`.
+- `fh6_kit::OpticalGlass` in one `LayerOptions::glass(0.0)` layer; `common::VirtualLight`; `HeroGear` for its state; `TabularSpeed`; `ShiftLights::update_split` for its timing only; `label` for the logo zone; `glass_plate::dimming_pad` behind each stack.
+- The studio map of [liquid_glass](../liquid_glass/README.md), and `assets/glass/blue_noise_128.png` for grain.
+- HyperbolicTiles' computed `etched_glass_grain`: put it on one FG1 sheet with the ComfyUI texture, before a second run.
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Commands
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+The first two need no lane: start them from the root of a checkout, with the exe in `%USERPROFILE%\Documents\Dash_Tools\bin\`. Run the others through their lane (shared rules).
+
+```
+visual-review.exe render-svg v1r4_02.svg --guide --dash lumen_etch
+visual-review.exe glance <frame>.png --anchor cockpit --zone gear:-170,-195,340,250:7 --zone speed:-540,-140,300,130:4.5 --zone sill:-600,100,1200,128:3
+cargo test -p fh6-clusters lumen_etch
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters lumen_etch build --set lumen_etch
+cargo run --release -p preview-export -- --cluster LumenEtch --out D:\FH6\dashes\lumen_etch\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\LumenEtch\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- The kit lacks the fan function: the share of light above a run of lit LEDs (RESEARCH.md 0.2, finding 4). It goes into optics.md first.
+- The kit has no look-down projection for a stack and no loss through the sheets in front. Both are a few lines in the dash's own `stack.rs`.
+- `common::tyre_slip` uses Celsius and physical slip edges; the game sends other units. Shared code, for the coordinator.

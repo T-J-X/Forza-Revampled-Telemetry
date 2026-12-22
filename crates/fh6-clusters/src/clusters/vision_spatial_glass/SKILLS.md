@@ -1,87 +1,86 @@
-# VisionSpatialGlass: skills, tools and reuse
+# VisionSpatialGlass: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lane rules (section 5); the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps to skills.
+What to load at each step of the rework, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step (CLUSTER_PROMPT.md) | Skills, agents, MCP tools | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, `apple-design`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | The `LiquidGlass` goldens are the benchmark for optical glass; read the pilot's `RESEARCH.md` §2 and §4 and [optics.md](../../../../../docs/specs/optics.md) before touching glass. Freeze expectations (the F1 to F15 list in HANDOVER.md is the template). |
-| 1. R&D on the web | web search, the built-in browser, `research-scout-lead` | Start from [RESEARCH.md](RESEARCH.md). Fetch the frames still wanted (§10.2): WWDC25 219 at 7:20 and 16:50, the HIG Windows bottom-ornament figure, WWDC23 10076's eye-focus highlight; the panel called R2 a weak lensing reference (D15, R5). Re-derive the maths row's slab-shift values from optics.md §4 and §5. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Write the inventory into RESEARCH.md before any board change (KPR1 to KPR3 were no). The dash has no pre-build kit; `PREBUILD.md` lists it as procedural only. |
-| 2. Penpot | the `penpot` MCP, `driver-glance-and-motion-audit`, `automotive-hardware-parity` AHP11 | Page `07 · VisionSpatialGlass`. Open board items: the speed's place and the idle "0" (D2, D3, H3), the puck over the pane (D6, V19), "RPM ×1000" crossed by rings (D12), the mirrored double rpm scale (audit, H6), the logo zone inside the right wing (audit), the corner rails (audit, D19), the wings' contents in perspective (D14). |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` KPR1, KPR4, KPR5, KPR8, KPR9; `comfyui-hero-textures` | Glass family: environment, caustic and normal maps only, never a texture inside the glass. The cabin panorama (seed 102_203) has invented lettering and an emblem in its raw master (KPR9): re-prompt with "text", "logo", "gauges" and "emblem" in the negative and check the raw tile at 1:1. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` KPR4, KPR5; `blender-hero-assets` | The cabin lit in the Liquid Glass family's Blender studio (seed 102_301) gives `cabin_env.png`; the panel called it a token that the family studio dominates (T3). |
-| Masters | `asset-forge --masters vision_spatial_glass` | Masters to `D:\FH6\dashes\vision_spatial_glass\masters\`; Google Drive is the fallback. |
-| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, DC lines of the three audits, `design:design-critique` | The 28 Nov check was "go with changes", carried by TJX's "on path to being insane". A rework runs a new one with R1 and R2. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The zone table (`Geom`) at the top of `mod.rs`; all glass in one `LayerOptions::glass(0.0)` layer; numerals under the untilted pane. |
-| 7. Verify | `rust-testing`, `gpu-lock` | See "Review commands". |
-| 8. Product page | `preview-export` | `mockups/VisionSpatialGlass/index.html`. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Add to [HANDOVER.md](HANDOVER.md); never rewrite its records. |
-| 10. Closing review and panel | the V1 to V26 checklist (V19 for glass), the four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; agents `hmi-design-director` (hat 3A), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker` | Include a `visual-review sheet` against every finished Apple Vision dash and `LiquidGlass`. |
+| Board v6, one round | `kit-and-prebuild-reuse-gate`, `instrument-motion` (IM1), `driver-glance-and-motion-audit`, `penpot` MCP on one writer | The reuse inventory and the notes on the five golden dashes were never written: do both first. Test label contrast at 960 x 540 |
+| Cabin plate | `comfyui-hero-textures` | A new `PLATE_PROMPT` with no dashboard, gauges, screens, wheel or letters in it; the plate is used soft only |
+| Studio | `film-grade-hardware` (step 3), `blender-hero-assets` | The two studio rows below. The bar for a rim is the glass dome in film still 06: lit at its two sides, a quarter of that at its top |
+| Code | `rust-best-practices`, `instrument-motion` | A new `depth.rs` with no `Painter` in it, then `mod.rs`: `draw_tunnel`, `rail_at`, `draw_sky`, `draw_puck`, `wing`, `ribbon_x`, `draw_cores` |
+| Verify | `fh6-visual-review`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit` | A pair at -1 g and +1 g; held shift; held limiter in all three styles; an EV; the flash audit |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3A) | Run by orch-apple-vision |
 
-## Reuse from the kit and common/
+## Blender plan
 
-Already used (HANDOVER "Review findings", KPR answers):
-- `fh6-kit`: `OpticalGlass` pieces (tapered `Outline::Capsule` wings, pane, puck, blade dome), bloom layers, `Hysteresis`, springs and `Smoothed`, `Color::intensity` dimming, `SignalSmoother`.
-- `common/`: `HeroGear`, `TabularSpeed`, `ShiftLights`, `LimiterCue`, `VirtualLight`; the Liquid Glass family's `studio_glass`, `aim_studio` and `load_studio`.
-- `housing.rs` is not used (no housing); `review.rs` for states and the sequence.
-- `RESUME_DT` (0.09 s) resume on show, as PorscheAnalog does; AmgMbuxSuperscreen later ported the same rule.
+Recipe `tools/asset-forge/src/recipes/vision_spatial_glass.rs`: ComfyUI cabin plate, seed 102203, on the cyclorama of a Blender studio, seed 102301, cyclorama radiance 0.3. The glass itself is drawn live by `fh6_kit::OpticalGlass`; Blender makes what it reflects. From the back to the front, then the studio:
 
-Copied rather than shared (HANDOVER "Requests for shared code"): `Strip` (the 15-pod strobed strip on a clock from the shift point), `static_ink` and `backlash` from `liquid_glass/mod.rs`; the recipe's cube-map helpers from `recipes/liquid_glass.rs`. Move them to `common/` and `pub(crate)` family helpers.
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Housing panel | black OLED under cover glass, no frame | mirrors the panes' glow at about 6%, gone in its upper third | none | concept only, owned by Orchestrator · Scrim & dash fit | the glow is there, and no digit can be read in it |
+| Sky | light, no surface: horizon line, floor light, four cloud streaks | level 0.05; the line runs out before the pane | none | built; leans the wrong way | the horizon leans the way the puck's line does |
+| Rings 0 to 14 | tubes of light, 2 px far to 6 px near | dimmer and finer with distance; they end at the pane's bevel and at the puck | none | built; rings 0 to 7 run on behind the digits | no stripe behind the gear or the speed |
+| Ring 15, the shift and limiter light | a tube of light, 12 px at the shift, with a hot core and one dark piece above the gear, at most 42 px | the glow is drawn, inwards only; the rims of the pane and the wings mirror it (proposal: `OpticalGlass::ring`) | none | today the cue is 15 flat rounded rectangles on the blade: item 1 | a ring of light round the window, not an outline |
+| Wings | clear sapphire, n 1.768, polished bevel: `section(20.0, 30.0, 8.0)` | a lit near edge, a darker far edge; tips 36 px inside ring 15 | none | built; read as flat capsule outlines cut by the rings | the inner end is visibly farther away, and 20 px higher |
+| Rev scale | upright numerals on the front face, the track of light under the glass | numerals steady, the track lights | none | built twice and evenly spaced; the left one runs 8 to 1 | one scale; its steps grow from 25 px at the pane to 47 px at the tip |
+| Pane | the same glass, corners r 72: `section(28.0, 24.0, 14.0)`; sides with a bow, 18 px on the long ones and 11 px on the short ones, and a second pane with 8 px, for the choice on sheet D ([TASK.md](TASK.md), item 1); a solid black core from the bevel inwards | one small sharp glint inside a wide soft glow on the shoulder; the flat middle stays off | none | built; a flat rectangle with an even double hairline, its middle at 0.0015 | the middle is `#000000`, and ring light bends at the rim |
+| Puck | a clear dome, r 54: `dome(16.0, 8.0)`; its black core runs to the rim | the rim glint swings with lateral G | none | built; the pane's edge and the rings run through it | at 3x nothing behind it shows, and no stair-steps |
+| Blade | a plain glass pill, `dome(22.0, 4.0)` | as the pane's rim | none | built; it goes (Lead · Design, 2026-12-22 07:40 UTC) | no glass bar above the pane |
+| Studio: horizon ring | a lamp round the horizon, 0 to 9 degrees up | its even base, `RING_BASE` 0.9, is 59% of the light in the pane's top and left lines. This dash's own map may lower it ([TASK.md](TASK.md), item 1): at 0.2 a side with a bow of 18 px fades 4.5 to 1 from end to end | none | built | no side of the pane has one brightness from corner to corner |
+| Studio: key strip, far strip | black studio, two long softboxes built as Blender geometry: radiance 8, and 4.2 to 5.2 | gradients across each strip, so highlights have a soft end | none | built | highlight tapers at both ends |
+| Cabin on the cyclorama | dark night cabin, very soft | radiance 0.08 to 0.30; black within 44 degrees of the viewer | ComfyUI, 4096 px | built; invented lettering, a wheel emblem and two gauge screens: item 2 | no letter and no screen at 3x in the plate |
 
-What the kit lacks (research and panel):
-- A quadrilateral glass outline: the kit has circle, capsule and arc, so the homography wings became tapered capsules (RESEARCH §7, §9).
-- A per-piece rim-light gain for a glint through the glass: the Z-hop glints are painted strokes (D4, OOP3).
-- One material across a smooth union of different glass pieces: no liquid fusion (D10).
-- Clean sampling at a steep bevel: the pane's outer bevel aliases to a stipple with single green pixels at 6x (T7, AHP12).
-- `ShiftLights` releasing at once after an upshift (H2: higher stages show for 3 frames).
-- A GPU timer for the idle-dimmed frame (OOP9).
+- **The grey in the pane's middle (F21) is not the studio:** `cabin_env.png` is black at its centre. By calculation it is the tail of the key light on a flat face: at roughness 0.07 that gives 0.0018 before the palette's tint, and the render has 0.0015. Give the `clear` glass roughness 0.02, the kit's floor (about 0.0002, half a code of 255); the glint gets smaller and sharper, and the key strip in the map keeps drawing the wide highlight.
+- **The even outline is not the studio's fault either.** The kit's eye stands at infinity (optics.md), so a straight side mirrors one spot. A new bake can dim that line, not break it. A bow can: four `Piece::arc` bands, 144 px wide, with their ends on the corner centres, and a `Piece::round_rect` body inside them, all in the pane's blob (5 of its 64 pieces). Not tried yet; measure it, the dash stands at 0.418 of 0.5 ms.
+- **Never draw thickness as a second line.** Seen from 0.75 m, the back edge of the 28 px pane stands 2 px inside its front edge (computed). Thickness shows in what the bevel bends, and in highlights that move.
 
-## Assets
+## Motion plan
 
-- No pre-build kit: `PREBUILD.md` lists this dash as procedural only by its brief.
-- Recipe [recipes/vision_spatial_glass.rs](../../../../../tools/asset-forge/src/recipes/vision_spatial_glass.rs): a ComfyUI cabin panorama lit in the family's Blender studio, encoded as the environment map `cabin_env.png`, blurred 6 px, lit at 0.30, the 44° round the viewer cleared. Its plate cache key hashes only the first graph and a tag, and can fall back to a constant key (T5, S10).
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters vision_spatial_glass build --set vision_spatial_glass` in a `gpu-lock run --lane cloud` job; `cloud down` after the batch, and record the spend (closing line 34 was no: no spend line for this dash).
-- Work the reviews call for: a better cabin or sky environment plate (T3), a clean SDXL master (T4). Masters go to `D:\FH6\dashes\vision_spatial_glass\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\vision_spatial_glass\` is the fallback.
+Values are those in `mod.rs` on `main` unless marked "proposal".
 
-## Penpot
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Ring fill, wing ribbons | rpm with its rate | the token ribbon spring (0.070 s, damping 0.9) with feed-forward; a 60 rpm backlash holds it still on the limiter | kit strokes, head ring leans 0.3 to white | built |
+| Wings, pane, puck, blade | felt lateral G, limit 1.5 g | critical spring, 12 rad/s; 0, 6, 12 and 18 px per g, larger than life on purpose (RESEARCH.md 5) | position | built |
+| Tunnel and sky | the same spring | a point at depth z shifts by z / (D + z) of the eye's travel. Proposal: ring of scale s by -6 (1 - s) / 0.58 px per g, so ring 0 -6, ring 8 -3.3, ring 15 0, sky -10 | each ring, rail point and streak at its own depth | on `main` all by -6: item 3 |
+| Horizon, the puck's line | felt lateral G | 4 degrees per g, and 8. Proposal: one angle for both, with the end on the inside of the corner down, as a car rolls. The 4 has no source yet | rotation | built; they lean opposite ways: item 3 |
+| Wing toe | yaw derived from G and speed | 2 degrees at 0.6 rad/s, smoothed over 0.25 s | outer half height | built |
+| Rim light | lateral G | the token light spring (0.150 s, critical); 25 degrees at 1.5 g, optics.md 7 | studio turns with the key | built |
+| Puck bead | felt G | 40 px per g, reach 32 px, the token G-ball spring | glow, and a halo from body slip | built |
+| Gear numeral | gear | whole on its first frame, in from 1.12 on the token fast spring (0.168 s, damping 0.9) | `common::HeroGear` | built |
+| Upshift glint | gear change | 40 ms a layer, 20 ms wide, level 0.6 (the brief's values, no source); the pane recedes 6 px over 0.2 s | rim glint, from the back layer to the front one | built; off with reduced flash |
+| Warp ring | gear change | from the first ring clear of the pane to ring 15 in 0.22 s | one ring | built; off with reduced flash |
+| Streaks, clouds | speed | a rail in 1.3 s at 40 m/s, clouds 0.4 px/s per m/s; backwards in R; still in a pause and with reduced flash | light on the four corner rails | built; at a glance nobody can say what they mean (F8): item 1 |
+| Shift | `shift_rpm` | on the exact frame, off 120 rpm below; ring 15 is 12 px wide on that frame, and the other rings dim over 0.25 s (proposal) | ring 15, but for its dark piece | built on the blade: item 1 moves it |
+| Limiter light | `on_limiter` and the driver's limiter style (`FrameInput::limiter_style` on `claude/limiter-style`) | Strobe: 10 Hz, lit on its first frame. Breath: 2 Hz, 40% deep. Steady: lit | the dark piece of ring 15's top run, above the gear, now white-hot, at most 42 px with its glow; ring 15's steady look reads `sig.limiter_held` | on `main` all 15 pods strobe: item 1 |
+| Floor light | throttle, brake | smoothed over 0.15 s and 0.08 s | glow under the pane | built |
+| Brake arcs | brake | three steps, no fade | arcs under the puck | built |
+| Showing | race on | 200 ms, back to front; hides in one frame | glass thickness | built |
 
-- Page `07 · VisionSpatialGlass` (`347e5ae2-9e0b-80b1-8009-03925c3ac4cb`) in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Board v5 (the build): 01 idle `832d0cea-d688-8052-8009-04d6a323fca1`, 02 mid cruise `…04d6bf308168`, 03 redline strobe `…04d71b33a4d1`, 04 drift braking `…04d73fdb2901`, 05 what changed from v4 `…04d86174e27c` (ids start `832d0cea-d688-8052-8009-`). Board v4 and the earlier boards (motion notes, ideas, gear placement, gear change) are listed in [README.md](README.md) and HANDOVER.md.
-- Export the boards to `D:\FH6\dashes\vision_spatial_glass\boards\` (empty on 2026-12-01); the thread's exports are in `mockups/VisionSpatialGlass/board/`.
+## Reuse
 
-## Review commands
+- `common::HeroGear`, `TabularSpeed`, `ShiftLights` and `LimiterCue` (the latch), `VirtualLight`, `LogoZone`; `studio_glass`, `aim_studio` and `load_studio` from `liquid_glass`.
+- `OpticalGlass::ring` (`RingLight`, optics.md 7) mirrors a ring of light in every rim. No dash module uses it by name yet; try it for ring 15 before you draw a painted rim.
+- Leave the fusing cells of `liquid_glass/mod.rs` where they are: this limiter belongs to the tunnel.
+- `cabin_env.png` stays in use until its new plate passes Asset check.
 
-Run from the repo root with this thread's name in every `gpu-lock` call.
+## Commands
 
-| Command | Lane |
-|---|---|
-| `cargo build --release -p preview-export`, then `cargo run --release -p preview-export -- --cluster VisionSpatialGlass` (four states, cockpit, 60-frame sequence, `index.html`) | build lane, then `gpu.lock` |
-| `cargo run --release -p visual-review -- glance mockups/VisionSpatialGlass/<state>_cockpit.png --anchor cockpit --zone gear:-120,-150,240,280 --zone speed:-140,-228,190,104 --zone pods:-525,-316,1050,52:3 --zone ribbon:320,12,350,36:3` (the closing round's zones) | build lane (CPU tool) |
-| `visual-review flash mockups/VisionSpatialGlass/sequence --frames 30-41`, `motion`, `static` (four states, frames 10 to 59), `stretch`, `cvd` on `03` and `04`, `tiles --zoom 3` on the pane's bevel and the puck over the pane, `blind`, `sheet` of the upshift frames 39 to 50, `sheet` against R1, R2, `LiquidGlass` and the Apple Vision siblings | build lane |
-| `cargo test -p fh6-clusters vision_spatial_glass` (12 unit tests at the merge) | build with `--no-run` under the build lane, run under `gpu.lock` |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| Goldens: `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters vision_spatial_glass` on WSL lavapipe only ([docs/goldens.md](../../../../../docs/goldens.md)), then twice without it | build lane |
-| Live bench: `mock-udp --scenario bmw_m4_cs` and `--scenario parked`, `fh6-app --bin FH6_WheelDash -- --demo --cluster VisionSpatialGlass --stats --bench-seconds 60 --bench-out mockups/VisionSpatialGlass/live_bench.md`, and a scaffold dash for the baseline | `gpu.lock` |
+Run each through its lane (shared rules).
 
-Views: cockpit only.
+```
+cargo test -p fh6-clusters vision_spatial_glass
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters vision_spatial_glass build --set vision_spatial_glass
+cargo run --release -p preview-export -- --cluster VisionSpatialGlass --out D:\FH6\dashes\vision_spatial_glass\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\VisionSpatialGlass\held_sequence --frames 45-71
+```
 
-## Who to ask, and the asset gate (2026-12-09)
+## Gaps
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
-
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
-
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- The runtime black glass panel with its live mirror is not built (Orchestrator · Scrim & dash fit).
+- No eye distance in the kit's glass. With the eye at 0.75 m a straight side of 416 px would run 2.2 to 1 from end to end with the lower horizon ring, and no bow would be needed (computed). It is shared code, and every dash with straight-sided glass would gain: ask the coordinator.
+- No shared depth rig: the token `parallax` is not bound, so each dash with layers writes its own shift, horizon and turned plane. `depth.rs` is written so that it can move to `common/` later.
+- `asset-forge` does not see a changed refiner setting in its cache check (F31): set `job.refiner` before the fingerprint in this recipe; until then, check the output file's time.

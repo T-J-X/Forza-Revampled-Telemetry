@@ -5,6 +5,11 @@
 //!
 //! Colours are **linear** RGB. Metals use measured F0 reflectance (the `metal` module) rather
 //! than eyeballed greys; everything else is albedo.
+//!
+//! **Brushed, sunray and spun metal on a new plate: `.set("across", true)`.** Grooves scatter
+//! light across themselves, so a turned ring shines in line with the light, and a sunray dial at
+//! right angles to it. The kit lights them that way too (`docs/specs/optics.md` §7). Without
+//! `across` the shine is a quarter turn off: the default stays because older plates were lit for it.
 use serde_json::{json, Map, Value};
 
 /// Measured metal reflectance at normal incidence (linear RGB, from published n/k data).
@@ -125,7 +130,7 @@ pub fn jewel(color: [f32; 3], glow: f32, radius: f32) -> Mat {
         .set("radius", radius)
 }
 
-/// Linear brushed metal (grain along x).
+/// Linear brushed metal (grain along x). New plates add `across` (see the module's top).
 #[must_use]
 pub fn brushed(base: [f32; 3]) -> Mat {
     Mat::new("metal", "brushed")
@@ -137,7 +142,8 @@ pub fn brushed(base: [f32; 3]) -> Mat {
 }
 
 /// Sunray (sunburst) dial: grain runs radially from the centre, so a bright wedge pair turns
-/// with the light. Full strength: this is the dial, not an overlay.
+/// with the light. Full strength: this is the dial, not an overlay. New plates add `across` (see
+/// the module's top).
 #[must_use]
 pub fn sunray(base: [f32; 3]) -> Mat {
     Mat::new("metal", "sunray")
@@ -148,7 +154,8 @@ pub fn sunray(base: [f32; 3]) -> Mat {
         .set("grain", 0.7)
 }
 
-/// Spun / turned (concentric grain, like a lathe-turned bezel top or a CD).
+/// Spun / turned (concentric grain, like a lathe-turned bezel top or a CD). New plates add `across`
+/// (see the module's top).
 #[must_use]
 pub fn spun(base: [f32; 3]) -> Mat {
     Mat::new("metal", "spun")
@@ -191,7 +198,10 @@ pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
         .set("depth", 1.0)
 }
 
-/// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px.
+/// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px. Optional key `aniso`
+/// (default 0.8): the fibre's anisotropy. Lower it (about 0.4) when a single strip light leaves the
+/// tows that cross it black: real twill shows both directions, the cross tows dimmer, and that is
+/// what makes the diagonal read. A 3K 2×2 twill has a 2.0 mm tow pitch (12.5 ends per inch).
 #[must_use]
 pub fn carbon(tow: f32) -> Mat {
     Mat::new("carbon", "carbon")
@@ -301,7 +311,8 @@ pub fn alcantara(color: [f32; 3]) -> Mat {
         .set("sheen", 1.0)
 }
 
-/// Matte rubber or plastic.
+/// Matte rubber or plastic. Optional key `spec` (Principled's specular level; unset keeps Blender's 0.5):
+/// 0 for a light trap such as a shadow gap, which must not catch the key.
 #[must_use]
 pub fn matte(color: [f32; 3]) -> Mat {
     Mat::new("dielectric", "matte").color(color).rough(0.75)

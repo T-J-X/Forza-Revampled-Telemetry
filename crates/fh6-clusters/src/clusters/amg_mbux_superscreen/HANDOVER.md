@@ -508,3 +508,28 @@ Six seats at once, each a fresh project agent with the brief of `fh6-visual-revi
 | 43 | "golden_images 75 passed" compared nothing on the card (QA) | C | The dash's goldens are now written and checked on WSL lavapipe ("Goldens") |
 | 44 | Summary lines 41–44 no (all) | C | Reported through the items above |
 | 45 | The checker's own: the Rust seat's command rendered a golden on the card (checker) | — | Noted above; nothing written |
+
+## Car-aware revs adoption (2026-12-15)
+
+Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shipped dashes adopt car-aware revs, merged at 8cf4f0a3). The dash's marks now follow `Signals::shift_rpm`, `limiter_rpm`, `on_limiter`, `top_gear` and `no_shift_cue` (the rev-limiter spec, `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`); the form is unchanged (the golden rule: no device the reference lacks).
+
+- The rings are full at `limiter_rpm`; the gear strip lights steady from `sig.shift_rpm` (120 rpm release, off under `no_shift_cue`) instead of a fixed 8% fill window; the horizon line, the strip's strobe, the white-hot tunnel and the rpm underline key on `sig.on_limiter`, not on time past the shift; the hero gear pulses on the limiter itself.
+- Form unchanged. Goldens: none rewritten (lavapipe check passes; the changes are under four grey levels).
+- Owed (spec 6.x form items, not done): the two-part ring map; the near-ring heat and road glow are not re-anchored to the shift point.
+- Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
+- Owed, not done in this pass: the Penpot before/after board (step 2 of the Project Lead's order) and Lead · Design's R0 on the adopted dash; the six-lead review panel did not run on this change. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
+- The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
+
+## Limiter style (2026-12-22)
+
+Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). The horizon line and the gear's strip take the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at full level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished:** it can only be reached by editing `config.json` (the OSD offers Strobe and Breath), and in Steady it differs from the shift point by two thin lines and by colour. The Project Lead split the work on 2026-12-22 (07:14 UTC): this part is the setting only; the limiter's new look comes in part 2, with its board, Lead · Design's R0 and this dash's change panel. This part goes without an R0 only if every held limiter frame in Strobe and Breath equals `main`'s.
+
+## The shift look, and the limiter look through a bounce (2026-12-22)
+
+Branch `claude/limiter-held`. Lead · Design's R0 of the car-aware revs (2026-12-22 11:03 UTC) said no to this dash and gave one fix for both faults: "the rings turn pale and the inner edges of the two crescents light up from the shift point on, steady, together with the line under the gear"; its picture counts as the board (`D:\FH6\orchestrators\reviewers\revs-adopt-r0\review_lead-design\superscreen_shift_now_and_asked.png`).
+
+- **`Drive::pale`** is the one switch: from the shift point on (never in the top gear, RL17) and while the limiter look holds (`Signals::limiter_held`, half a second past the last limiter frame, or until the revs fall more than 10% under the limiter). It drives the pale rings (plate and procedural), the crescents' white light pipes and the strip under the gear. **`Drive::heat`** is full with it, whatever share of the limiter the car's shift point is, and `hot_from` keeps at least two lit rings in the pale zone.
+- Only the horizon line and the strip under the gear strobe, on the limiter itself. In Breath and Steady they run on through a bounce (`Signals::limiter_light_on`).
+- The rings stay at the peak of the bounce (`Signals::light_rpm`); the rpm figure shows the revs as they are.
+- The road's light and the rpm underline hold too, so on a bouncing limiter nothing but the two thin lines changes.
+- This partly answers item 4 of `TASK.md`: the shift look now covers 402 x 207 px instead of 96 x 6. The limiter's own look is still two thin lines, and comes with part 2 of the limiter style.
