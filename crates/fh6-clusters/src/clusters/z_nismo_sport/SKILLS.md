@@ -22,7 +22,7 @@ Recipe `z_nismo_sport.rs` on the branch: Cycles at 128 samples, seed 5701, three
 - Light on the photo, linear: one gleam of 0.16 to 0.48 near 7 o'clock, the rest of the ring 0.001 to 0.05, the face 0.004 to 0.009, the hub 0.003 to 0.006. Everything but the gleam is close to black.
 
 **The screen, measured on ref_15 and ref_19 with the same steps.** D is the radius of the dark disc, 148 px on R5.
-- **The rev scale is uneven:** 0 at 126 degrees from noon, 27 degrees per 1,000 rpm up to 2,000 (straight down), then 36 per 1,000; 7,000 at noon, 8,500 at 54. The photo and R5 differ by 1.8 degrees at most.
+- **The rev scale is uneven:** 0 at 126 degrees from noon, 27 degrees per 1,000 rpm up to 2,000 (straight down), then 36 per 1,000; 7,000 at noon, 8,500 at 54. The red zone runs from noon to that last tick, eight red grooves that fade inwards. The photo and R5 differ by 1.8 degrees at most.
 - Ring light brightest at the disc's edge, half as bright at 1.037 D, gone at 1.12 D; closed on the car, weakest at 6 o'clock. About eight grooves from 0.98 to 0.83 D. Long ticks from 0.88 D, 0.029 D wide; short ones 0.016. Numerals 0.127 D high, their centres at 0.79 D. Emblem 0.35 D wide. "nismo" 0.52 D wide, 0.08 D high, 0.58 D above the centre. Needle 0.30 to 0.95 D.
 - Row 1.85 D wide, 0.10 D clear of the disc, with three dim mirror rows under it. The car's cells are 0.036 D high; ours are 11 px, 0.074 D, for the glance.
 
@@ -68,7 +68,7 @@ No code yet: every row is a proposal from the brief, the tokens, the sources nam
 
 ## Reuse
 
-- Not `common::needle_dial::DialScale` with `DialMode::Track`: it spaces the thousands evenly, the real scale does not. The dash needs its own angle function (`scale.rs`, [TASK.md](TASK.md)).
+- Not `common::needle_dial::DialScale` with `DialMode::Track`: it spaces the thousands evenly, the real scale does not. The dash has its own: `scale.rs`, with a glide for gears that have a shift point of their own.
 - `common`: `HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`, `bezel::over_clear`.
 - `fh6-kit`: `TickRing` for the four scales, `Shape::arc` for the white zone arcs. `LimiterCue` never flashes: it can warm the ring, not strobe the cell.
 - `needles.rs` on PaganiHorologerie's branch (`241bf232`): a needle that stays inside its span, and a start-up sweep.

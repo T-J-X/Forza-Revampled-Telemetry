@@ -9,6 +9,10 @@ use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 
+/// The rev counter's uneven scale. Written ahead of the look (`TASK.md`), so only the tests use it yet.
+#[cfg(test)]
+mod scale;
+
 /// Z Nismo Sport (scaffold).
 #[derive(Debug, Clone)]
 pub struct ZNismoSport {

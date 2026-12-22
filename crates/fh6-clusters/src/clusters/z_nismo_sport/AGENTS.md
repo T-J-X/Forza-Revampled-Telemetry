@@ -42,8 +42,8 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board R4 passed** (Lead · Design, 2026-12-09). Rounds 2 and 3 took out the panel outline, the red arcs that were always on, and every static white above 0.20. R5 replaces it: request filed 2026-12-22, not passed yet ([TASK.md](TASK.md)). Print stands at one constant 0.50; metal, the pods' ring included, keeps p95 0.20 and 0.35 at most (orch-retro, 2026-12-22 20:05).
-- **The red zone starts at 12 o'clock** and runs clockwise; it does not end there. 0 sits at 126 degrees, a little past 4 o'clock, idle at the lower right. The scale is uneven: 27 degrees per 1,000 rpm up to 2,000, then 36. The kit's `DialMode::Track` is even and does not fit. [ref_15, measured 2026-12-22]
+- **Board R4 passed** (Lead · Design, 2026-12-09). Rounds 2 and 3 took out the panel outline, the red arcs that were always on, and every static white above 0.20. **Board R5 passed** in its place (Lead · Design, 2026-12-22 21:55, eight times yes): the layout, dial, row, pods, print, colours, shift and limiter are fixed. Print stands at one constant 0.50, on the screen too; metal, the pods' ring included, keeps p95 0.20 and 0.35 at most (orch-retro, 2026-12-22 20:05).
+- **The red zone starts at 12 o'clock** and runs clockwise; it does not end there. 0 sits at 126 degrees, a little past 4 o'clock, idle at the lower right. The scale is uneven: 27 degrees per 1,000 rpm up to 2,000, then 36. The kit's `DialMode::Track` is even and does not fit; `scale.rs` has the real one. [ref_15, measured 2026-12-22]
 - **Gear and logo** (Lead · Design, 2026-12-22 07:40 UTC): the gear stays at the real car's place, upper left of the dial. The driven car's logo stands in the centre in place of the chrome Z, in the same chrome. No maker's badge is baked into a plate. The driver's name stands where the car has "nismo".
 - **The pods are the RZ34's own gauges,** not 1969 hardware: fine-grain matte plastic, a satin ring, black faces, white print, orange needles.
 - **Pod order** as in the left-hand-drive car: boost left, power centre, G right. Power and G stand in for turbo speed and voltage, which the game does not send.
@@ -90,8 +90,8 @@ A tachometer whose redline is straight up; a thick glowing red-pink ring round i
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\z_nismo_sport\references\`: 01 the pods, 12 the dash top and its grain, 15 the NISMO screen, 19 the moving shift row, 20 the owner's manual, 21 the left-hand-drive cockpit |
-| Board | R5: `D:\FH6\dashes\z_nismo_sport\boards\r5\v11\`, its tools and `NOTES.md` one folder up. Before it: `boards\r4\` |
-| Open gate request | `D:\FH6\orchestrators\reviewers\requests\20261222-2142_ZNismoSport_board_R5_R0.md` |
+| Board | R5: `D:\FH6\dashes\z_nismo_sport\boards\r5\v11\` passed, `v13\` is the newest, its tools and `NOTES.md` one folder up. Before it: `boards\r4\` |
+| Last gate report | `D:\FH6\dashes\z_nismo_sport\boards\r5\review_lead-design\FINDINGS.md` |
 | Masters | `D:\FH6\dashes\z_nismo_sport\masters\`: the pods there are v5.1, not checked; their hood hides the print |
 | The pods part by part | section 11 of `RESEARCH.md`, so far only in the branch's copy |
 | Asset check record | `D:\FH6\orchestrators\tools\asset-checks\z_nismo_sport.md` |
