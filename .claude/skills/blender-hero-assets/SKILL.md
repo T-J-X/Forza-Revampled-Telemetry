@@ -204,6 +204,10 @@ Each of these cost a dash at least one round.
   (0.06 all over the first scrim plate). Lower `sky`, `sky2` and the HDRI there, to 0 for black resin.
 - A strip and its mirrored twin cross as an X in every cap and lens. Keep one strip, or give the
   coat a roughness of 0.25 or more, and look at the caps at 4x.
+- Softboxes laid exactly on each other in one plane count once in polished metal, because a mirror
+  ray sees only the first; rough faces add all of them and hide it (a crown at 0.0017 instead of
+  0.0196). For a soft fall-off give each step its own distance (20 px apart) with fewer than eight
+  lamps to a ray, or lay thin slats side by side.
 - Everything that stays put counts for the brightness caps, sprites on top of the plate included:
   bridges, screws, jewels. Mirror gold and blued screws at roughness 0 reach 0.5; satin gold at
   0.4 x `metal::GOLD` with roughness 0.35, and 0.3 on screws, stay under.
