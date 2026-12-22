@@ -57,7 +57,7 @@ pub(super) struct Layout {
 /// What the barrel carries beside its lamps.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Rail {
-    /// Iris and drive ring at the left, the maker's plate at the right. The ends move out by this
+    /// Iris and drive ring at the left, the maker's plate at the right. Both ends move out by this
     /// much, to make room for a ribbed grip each side.
     Long(f64),
     /// Iris ring left, drive ring right and nothing else, the whole barrel this much larger.
@@ -842,7 +842,8 @@ fn long_ends(e: f64) -> Vec<Part> {
             let q = ((a.to_degrees() / 6.0).rem_euclid(1.0) - 0.5).abs() * 2.0;
             -2.6 * ease(0.35, 0.75, q) * ease(0.0, 5.0, x.min(e - 8.0 - x))
         };
-        for (name, x) in [("grip_l", -418.0 - e), ("grip_r", 426.0)] {
+        // The iris and the drive ring stay beside the witness line, so the left grip is outside them.
+        for (name, x) in [("grip_l", -559.0 - e), ("grip_r", 426.0)] {
             out.push(ring(
                 name,
                 x,
@@ -852,11 +853,11 @@ fn long_ends(e: f64) -> Vec<Part> {
                 &[body(), edge()],
             ));
         }
-        out.push(gap("gap_grip_l", -420.0 - e, 2.0));
+        out.push(gap("gap_grip_l", -567.0 - e, 8.0));
         out.push(gap("gap_grip_r", 418.0 + e, 6.0));
     }
-    out.push(iris(IRIS_X - e, None));
-    out.extend(drive(DRIVE_X - e, 0.0, "drive"));
+    out.push(iris(IRIS_X, None));
+    out.extend(drive(DRIVE_X, 0.0, "drive"));
     out.push(ring(
         "fixed",
         -619.0 - e,

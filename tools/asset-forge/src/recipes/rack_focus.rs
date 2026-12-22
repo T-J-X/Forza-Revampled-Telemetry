@@ -4,11 +4,11 @@
 //!
 //! The dash pulls focus, so the hardware comes in the same three planes: the barrel with the ten
 //! shift-light windows, the strobe jewel, and the iris and drive rings (plane 0); the stone with
-//! the rev bar milled into it (plane 1); and the instruments sunk in the stone (plane 2). Each
-//! view is one scene, so the planes shade, shadow and mirror each other; a second render of the
-//! same scene in flat colours says which pixel belongs to which plane, and the picture is cut by
-//! it. The obsidian is black, so all it shows is the studio: [`studio`] paints that, and a render
-//! per light azimuth lets it swing with lateral G.
+//! the rev bar and the tyre seats milled into it (plane 1); and the other instruments sunk in the
+//! stone (plane 2). Each view is one scene, so the planes shade, shadow and mirror each other; a
+//! second render of the same scene in flat colours says which pixel belongs to which plane, and
+//! the picture is cut by it. The obsidian is black, so all it shows is the studio: [`studio`]
+//! paints that, and a render per light azimuth lets it swing with lateral G.
 //!
 //! Nothing live is baked in: no digit, scale numeral, lit lamp or lit cell. What a lamp, a cell
 //! and the jewel look like when lit comes as separate white light sprites, which the dash tints
@@ -99,7 +99,7 @@ fn lights(l: &Layout) -> Vec<(&'static str, [i32; 4])> {
     let mut out = vec![("lit_bar", box_of([x, y], [(w * 0.5) as i32 + 4, (h * 0.5) as i32 + 4]))];
     // The lamps are the same in every view, so one view gives them all.
     if let (Rail::Long(0.0), Some(&lamp)) = (l.rail, l.lamps.first()) {
-        out.push(("lit_pod", box_of([plate::pod_x(plate::LIT_POD), rail], [36, 24])));
+        out.push(("lit_pod", box_of([plate::pod_x(plate::LIT_POD), rail], [72, 48])));
         out.push(("lit_jewel", box_of([0.0, rail], [21, 21])));
         out.push(("lit_lamp", box_of(lamp, [19, 19])));
     }
@@ -134,8 +134,8 @@ fn studio_at(key: usize, wide: f64) -> Part {
     studio::dome(f64::from(SWING[key] - SWING[0]), wide)
 }
 
-/// The same parts in flat colours: red for the barrel, green for the sunk instruments, blue for
-/// the stone.
+/// The same parts in flat colours: red for the barrel, blue for the stone and what is read under
+/// load, green for the other sunk instruments.
 fn matte(l: &Layout) -> Vec<Part> {
     let flat = |mut parts: Vec<Part>, name: &str, rgb: [f32; 3]| {
         for p in &mut parts {
@@ -145,9 +145,13 @@ fn matte(l: &Layout) -> Vec<Part> {
         }
         parts
     };
+    // The tyre seats go with the stone, so their temperatures can be read through a corner.
+    let (seats, wells): (Vec<_>, Vec<_>) = plate::wells(l).into_iter().partition(|p| p.name.starts_with("seat"));
+    let mut stone = plate::stone(l, None);
+    stone.extend(seats);
     let mut out = flat(plate::rail(l), "matte_rail", [1.0, 0.0, 0.0]);
-    out.extend(flat(plate::wells(l), "matte_wells", [0.0, 1.0, 0.0]));
-    out.extend(flat(plate::stone(l, None), "matte_stone", [0.0, 0.0, 1.0]));
+    out.extend(flat(wells, "matte_wells", [0.0, 1.0, 0.0]));
+    out.extend(flat(stone, "matte_stone", [0.0, 0.0, 1.0]));
     out
 }
 
@@ -313,8 +317,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                     "{} at ({}, {}) in the scene, key light at {}°",
                     match c.plane {
                         Plane::Rail => "plane 0, the lens barrel with its unlit lamps,",
-                        Plane::Stone => "plane 1, the obsidian with the unlit rev bar,",
-                        Plane::Wells => "plane 2, the G dish, pedal slots, tyre seats and telltales,",
+                        Plane::Stone => "plane 1, the obsidian with the unlit rev bar and the tyre seats,",
+                        Plane::Wells => "plane 2, the G dish, pedal slots and telltales,",
                     },
                     c.rect[0],
                     c.rect[1],
@@ -337,7 +341,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             } else {
                 format!("{stem}.png")
             };
-            let bytes = save(&crop(&glow, l.frame, rect), &out_dir.join(&name))?;
+            let mut sprite = crop(&glow, l.frame, rect);
+            if stem == "lit_pod" {
+                sprite = fade_out(&sprite, 24, 4);
+            }
+            let bytes = save(&sprite, &out_dir.join(&name))?;
             let what = format!(
                 "light only, white, to be tinted and added: `{stem}` at ({}, {})",
                 rect[0], rect[1]
@@ -388,6 +396,19 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 }
 
 const LEDGER: &str = "# RackFocus assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters rack_focus build --set rack_focus` (recipe `tools/asset-forge/src/recipes/rack_focus.rs`). The 16-bit masters, at twice this size, go to `D:\\FH6\\dashes\\rack_focus\\masters\\`, one folder per job. The obsidian's flow banding is the prebuilt `obsidian_volcanic_glass.png` there (ComfyUI SDXL, seed 580001; `prebuild/` lists it). The cluster draws a plain fallback for every file that is missing.\n\nPlanes: the picture of each view is cut by focal plane, because the dash racks them separately. The hood's scene coordinates are its local ones less 82 px in y, the compact box's less 44.\n\n## Runtime files (in git)\n\n| File | What it is | Size | Bytes | Generator | Licence |\n|---|---|---|---|---|---|\n";
+
+/// Takes a light sprite down to nothing over its outer `x` and `y` px, so its box never shows.
+fn fade_out(sprite: &Img, x: usize, y: usize) -> Img {
+    let ease = |at: usize, end: usize, over: usize| {
+        let d = (at.min(end - 1 - at) as f32 + 0.5) / over as f32;
+        let t = d.min(1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    Img::from_fn(sprite.w, sprite.h, 4, |px, py| {
+        let k = ease(px, sprite.w, x) * ease(py, sprite.h, y);
+        [0, 1, 2, 3].map(|c| sprite.get(px, py, c) * k)
+    })
+}
 
 /// A step's cell in the drive ring's strip: the ring and its two grooves.
 const TURN_CELL: [i32; 2] = [75, 96];
@@ -455,6 +476,16 @@ mod tests {
         for x in 3 * n..strip.w {
             assert!((strip.get(x, 1, 0) - (n - 1) as f32 * 0.5).abs() < 1e-5);
             assert!((strip.get(x, 0, 1) - 0.5).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn a_lights_box_never_shows() {
+        let flat = Img::from_fn(144, 96, 4, |_, _| [0.5, 0.5, 0.5, 1.0]);
+        let faded = fade_out(&flat, 24, 4);
+        assert_eq!(faded.get(72, 48, 0), 0.5);
+        for (x, y) in [(0, 48), (143, 48), (72, 0), (72, 95)] {
+            assert!(faded.get(x, y, 0) < 0.03, "({x}, {y})");
         }
     }
 
