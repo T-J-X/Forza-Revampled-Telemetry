@@ -1,6 +1,6 @@
 # RetroCyber research: the Toyota Supra A70 "Panoramic Digital Meter"
 
-Step 1 of `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`. Researched on 2026-11-27 and 2026-11-28 from Toyota's own catalogue and press release, owner teardowns and forum threads, and photos of working clusters (marked as such). Every point names its source. Where no source says something, the gap is listed at the end rather than guessed.
+Step 1 of `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`. Researched on 2026-11-27 and 2026-11-28 from Toyota's own catalogue and press release, owner teardowns and forum threads, and photos of working clusters (marked as such). Corrected on 2026-12-22 for the rework of issue #102: two more photos of lit meters were found, and all four were enlarged and measured. That showed several points of the first version to be wrong (they are listed under "What the first version had wrong"). Every point names its source. Where no source says something, the gap is listed at the end rather than guessed.
 
 ## What this dash recreates
 
@@ -12,81 +12,112 @@ Step 1 of `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`. Researched on 2
 
 The runner-up was the Toyota Soarer Z20 "Space Vision Meter", a VFD seen through a half mirror so it floats ([Motor-Fan](https://motor-fan.jp/article/287448/); [Motor-Fan](https://motor-fan.jp/article/1673698/)). It is less documented and its Z20 car is not in FH6, so it was not chosen.
 
-The photo the layout below is measured from: a working LHD (km/h) Panoramic Digital Meter on a bench, lit, showing 215 km/h ([YouTube, "Supra MA70 LHD Digital Dash Swap over 180km/h", thumbnail at full size](https://www.youtube.com/watch?v=pdmxq5RCrNY)). A second photo of a JDM (RHD) car in its dash confirms the horizontal bar tach, the row of warning lamps under the panel and the TEMS graphic (a Reddit photo, `i.redd.it/bj6o3veaq3gz.jpg`, seen through Bing's preview because the browser pane blocks i.redd.it).
+## The photos
+
+| Name here | What it shows | Source |
+|---|---|---|
+| **bench** | A working LHD (km/h) meter on a bench, lit, from the front, reading 215 km/h | [YouTube, "Supra MA70 LHD Digital Dash Swap over 180km/h", thumbnail at full size](https://www.youtube.com/watch?v=pdmxq5RCrNY); `bench_lhd.jpg` in the packet |
+| **JDM** | A right-hand-drive automatic car's meter in its dash, in the dark, engine off | A Reddit photo, `i.redd.it/bj6o3veaq3gz.jpg`, seen through Bing's preview; `jdm_dash.jpg` in the packet |
+| **car A** | An LHD meter in a car on the move, daylight, 68 km/h and 3,100 rpm | [YouTube, "Driving with the LHD digital supra dash"](https://www.youtube.com/watch?v=PLTx3eNLb5g), thumbnail; viewed only |
+| **car B** | An LHD meter in a car, daylight, close to the front, 18 km/h and 1,100 rpm | [YouTube, "Toyota Supra MK3 Digidash lhd"](https://www.youtube.com/watch?v=Y5iVTB8vkxM), thumbnail; viewed only |
+
+The packet is `D:\FH6\dashes\retro_cyber\research\references\`, with `SOURCES.md` naming where each photo came from, its use here and its licence status. They are for reference only: none is shipped, traced or redrawn. A colour read off a photo carries that camera's exposure, so brightness is compared only within one photo.
+
+A fifth photo shows a real tube up close: ["Vacuum Fluorescent Digit", Wikimedia Commons, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Vacuum_Fluorescent_Digit.jpg), viewed only. Its lit cells are one even colour to a crisp edge, under thin dark hexagonal grid wires about 5 % as wide as a cell of the grid.
 
 ## What makes it recognisable
 
 ### Layout
-1. **One long, very low panel, about 6 to 1**, filling the binnacle from side to side behind one dark smoked lens. Behind the lens, separate VFD windows on black; the lens's lower edge carries the white printed labels (bench photo).
-2. **Left to right on the LHD meter:** a **fuel** window (bars with F and E, a pump icon); the **centre window** with the tach across the top and the speed below; a narrow **temperature** window (one vertical bar, H and C); a window with **oil pressure** and **turbo boost** as two slanted bar gauges (bench photo). The JDM meter has "both 'Turbo' and 'Oil' meters on the left side", next to its TEMS display (Supramania, "The LHD digidash bible").
-3. **No gear indicator on the manual car** (an inference from the bench photo, which shows none; no source states it). Automatic cars show the selector position in a separate block (seen in photos of automatic cars; not sourced).
+1. **One long, very low panel, about 6 to 1**, filling the binnacle from side to side behind one dark smoked lens. Its upper edge steps up over the middle. Behind the lens, separate VFD windows on black; the lens's lower part carries the white printed labels over one thin white rule, which steps up once at the right (bench).
+2. **Left to right on the LHD meter:** **fuel** (F and E, a pump icon); the **centre** with the tach across the top and the speed below; a narrow **temperature** gauge (H and C); **oil pressure** and **turbo boost** as two slanted gauges (bench). The JDM meter has turbo at the left end next to its TEMS display (JDM; Supramania, "The LHD digidash bible").
+3. **The manual car has no gear indicator** (bench, cars A and B show none; no source states it). **The automatic's sits right of the speed**: a row of small selector letters, L 2 D N R P, dim until chosen, the chosen one lit blue-green, under an amber transmission mark (JDM; the letters are at the limit of the photo).
 
 ### The tachometer
-4. **Horizontal, rising to the right.** The tach is a row of thin upright bars whose tops follow a gentle curve that climbs from the 0 at the left to the 8 at the right, over a thin curved baseline; the bars thicken towards the top end (bench photo; catalogue "horizontal tach").
-5. **Numerals 0 to 8 above the bars, following the same curve**, upright, about one cap height above the bar tops; "TACH ×1000r/min" printed at the top left of the window (bench photo).
-6. **The red zone is red numerals (7, 8) under a red bracket** that starts near 6,500 rpm and turns down at its ends; the bars themselves stay green (bench photo).
+4. **Horizontal, bowed, a scale arc over a band of bars over a baseline.** Each bar stands on the rpm it shows, **ten per 1,000 rpm** (counted on car B: eleven lit at 1,100 rpm), its width about 0.7 of the pitch; the bar on 0 is lit at rest (bench). Ticks hang from the arc every 500 rpm down to the bars' tops, those at whole thousands thick. Of the height from the arc to the baseline, a tick takes 37 %, a black gap 6 %, the bars 44 % and the gap to the baseline 13 % (car B). The baseline has small ticks of its own, upward, every 500 rpm (bench, car B). The whole band grows to the right: its height from arc to baseline 1.18 times (bench) to 1.3 times (car B, at an angle) from one end to the other.
+5. **Numerals 0 to 8 above the arc, following it**, upright; "TACH x1000r/min" printed over the arc's left end (bench).
+6. **The red zone is the arc itself in red**: from 6,500 rpm, with red ticks, thick at 7 and 8, to 8,000, where it ends in a tick. Its numerals 7 and 8 are white like the others, and the baseline under it stays lime (bench, car B).
 
 ### Speed and readouts
-7. **The speed is the largest figure**: three green-blue seven-segment digits about half the window's height, with a small "km/h" to the right and "SPEED" printed under the window (bench photo; catalogue "large speed numerals"). The JDM meter reads to 399 km/h (I Heart Japanese Cars, the gauge swap post).
-8. **A small trip readout left of the speed** ("0.9 km", labelled TWIN TRIP), and a small mode box at its left (bench photo).
+7. **The speed is the largest figure**: three seven-segment digits with "km/h" to the right in the same colour and "SPEED" printed under it (bench; catalogue "large speed numerals"). The JDM meter reads to 399 km/h (I Heart Japanese Cars, the gauge swap post). A digit is **0.70 of its height wide**, the next one starts **0.95** of its height further, its strokes are **0.11** thick, and it leans **8.5°** (fitted; bench: 0.71, 0.94, 0.13 with the camera's bloom, 9.9°; car B's 8: 0.69, stroke 0.10, 7.1°).
+8. **A small trip readout left of the speed** ("0.9 km", labelled TWIN TRIP) in the same digits, and a small lime mode box at its left (bench, cars A and B).
 
-### The bar gauges
-9. **Fuel: two columns of thick horizontal segments**, F at the top and E at the bottom (bench photo).
-10. **Temperature: one vertical bar in a narrow window**, its top cut on a slant, H and C (bench photo).
-11. **Oil and turbo: slanted parallelogram bar gauges** whose segments lean to the right, with small scale figures beside them (0, 4, 8 kg/cm² for oil; −2 to +0.5 for boost, ×100 mmHg) and their icons and names printed below (bench photo).
+### The side gauges
+9. **All four gauges share one form:** two leaning lines with ticks between them, short ones on one line and long ones (about 30 % of the width) on the other, thick at the ends; the live cells stand between the ticks, about 54 % of the width. Fuel has ten cells (car B).
+10. **Temperature** leans left, H and C; its live mark is a single bar that moves (bench, car B).
+11. **Oil and turbo** lean right, with small scale figures beside them (0, 4, 8 kg/cm² for oil; −2 to +0.5 for boost, ×100 mmHg) and their icons and names printed below (bench).
 
 ### Colour, light and glass
-12. **VFD phosphor green and blue-green on black**: the bars are yellow-green, the speed digits a bluer green, the numerals and printed labels near white, the red zone red; the catalogue lists yellow, blue, red, green and orange tubes (bench photo; catalogue).
-13. **The panel is glass-fronted VFD packages behind a lens of three layers** (I Heart Japanese Cars, the gauge swap post) **with a tinted "VFD filter acrylic"** (Supramania): off segments stay faintly visible as dark ghosts through the filter, and the lens shows the room's reflections across its whole width (bench photo).
-14. **Printed labels in a plain upright sans with small pictograms** (fuel pump, thermometer, oil can, turbo) (bench photo).
+12. **Two tube colours and white print.** Everything live (bars, gauge cells, speed, trip) and the units are one **blue-green**. Every scale, tick and gauge frame is **lime**. The numerals and labels are white print. The red zone is red. The transmission mark, part of the TEMS graphic and the warning marks are amber (JDM).
+
+| Part | bench | car A | car B |
+|---|---|---|---|
+| Lit cell, bar | `#C4FADB` (blown out) | `#2FAE81` (hue 159°) | `#52B58E` (hue 156°) |
+| Speed | `#B3F3E7` (blown out) | `#41CA9B` (hue 159°) | `#47C696` (hue 157°) |
+| Scale arc, frames | `#94D370` to `#A3E56B` (hue 92 to 99°) | | `#55693B` (hue 86°) |
+| Red zone | `#CF6D67` | | `#863844` |
+| Numerals, labels | `#DAEDD0`, `#DBE0E2` | | `#EBEEF4` |
+
+   On the bench the frames' relative luminance is 0.54 to 0.65 against the speed's 0.80, so they are about 0.7 to 0.8 as bright as the speed. In the dark (JDM) the lime frames are the brightest thing on the panel, and the print is dim.
+13. **The panel is glass-fronted VFD packages behind a lens of three layers** (I Heart Japanese Cars, the gauge swap post) **with a tinted "VFD filter acrylic"** (Supramania): off segments stay faintly visible as dark ghosts through the filter, and the lens shows the room's reflections across its whole width (bench).
+14. **Printed labels in a bold grotesque close to Helvetica, with small pictograms** (fuel pump, thermometer, oil can, turbo). Width over cap height: SPEED 4.4, TWIN TRIP 7.3, the tach legend 12.2 (bench).
 
 ### Behaviour
 15. **The panel lights segment by segment from black** when the ignition comes on; VFD segments switch, they do not fade like bulbs (owner videos of the swap; general VFD behaviour).
 
+### What the first version had wrong
+Until 2026-12-22 this note, the build on `main` and boards R1 to R2.1 took the lime scales for the live bars. So they had yellow-green bars of one height or rising to the right, four per 1,000 rpm, grey printed frames, red numerals, and labels under the rule in a lighter face. The photos of the two cars, where the band is lit, settled it. Board R2.2 corrected the colours and proportions, R2.3 the digits, and Lead · Design passed both on 2026-12-22.
+
 ## How the dash matches each feature
 
-| # | Feature of the real meter | In the dash | Match |
+"Drawn" is the dash's own value, cockpit / hood, from the tables in `mod.rs` and its unit tests; the values measured on the finished render are in `HANDOVER.md`.
+
+| # | Real meter | Drawn | Match |
 |---|---|---|---|
-| 1 | One long low panel behind a smoked lens, separate VFD windows on black, labels printed on the lens | One wide lens (kit optical glass, clear with a smoked absorption, crisp rims) whose outline steps like the A70's panel: a low strip across the whole width with a raised part over the centre window, joined by smooth shoulders. The windows are bare segments on black under it; the labels are printed in the lens's lower band | matched; the panel is taller than 6:1 in the cockpit view (change A), window edges change G |
-| 2 | Left to right: fuel, centre (tach over speed), temperature, oil and turbo | Left to right: pedal bars, centre (tach over speed), slip bar, power and boost slanted bars | layout matched; contents change B |
-| 3 | No gear indicator on the manual car | A gear window in the centre window, right of the speed under the red zone | deliberate change C |
-| 4 | Horizontal tach, bars rising to the right on a curved baseline | The same, one bar per 250 rpm, the bar tops on a rising curve | matched |
-| 5 | Numerals 0 to 8 on the same curve, "TACH ×1000r/min" | The same; the scale reads to the car's limiter rounded up to a whole thousand | matched |
-| 6 | Red numerals and a red bracket over the red zone, green bars | The same, with a printed red line under the baseline over the red zone and a tick at the limiter; the bracket is the shift light, six pods (change D) | matched, change D |
-| 7 | Big blue-green seven-segment speed, "km/h", "SPEED" | The same, ghost `888` behind it, the user's unit | matched |
-| 8 | Small trip readout left of the speed | Lateral G, "0.9 G" in the same place, "G-LOAD" under it | change B |
-| 9 | Fuel: two columns of thick segments | Throttle and brake columns | change B |
-| 10 | Temperature: one vertical bar, slanted top | Body slip angle bar, slanted top | change B |
-| 11 | Oil and turbo slanted bars with scale figures | Power and boost slanted bars with scale figures | power for oil (change B); boost matched |
-| 12 | Green, blue-green, white labels, red zone | The family's phosphor roles: green bars, cyan digits, white labels, red zone, magenta limiter | matched (change E for magenta) |
-| 13 | Glass-fronted VFDs behind a tinted filter: ghosts visible, lens reflections | 7 % ghosts, VFD grid mesh over lit phosphor only, kit optical glass with the studio's reflections. The small G readout sits in front of the mesh: its strokes are one mesh cell wide, so under it they read as outlines | matched |
-| 14 | Plain upright sans labels with pictograms | Titillium Web labels (OFL) with drawn pictograms | closest open match |
-| 15 | Segments switch on from black at ignition | A sector boot: the windows light left to right, segments switching, never fading | matched |
+| 1 | One long low panel, 6:1, stepped, behind a smoked lens; labels over a white rule that steps up once | One PMMA lens, 1396 × 508 / 1724 × 352 px (2.7:1 / 4.9:1), with the A70's step; the same rule and step | yes; the proportion is change A |
+| 2 | Fuel, centre (tach over speed), temperature, oil and turbo | Pedals, centre (tach over speed), slip, power and boost | layout yes; contents change B |
+| 3 | No gear on the manual; the automatic's selector letters right of the speed, under an amber mark | One amber gear digit, right of the speed | change C |
+| 4 | 10 bars per 1,000 rpm, 0.7 of the pitch, centred on their rpm, the first lit at rest | 10 per 1,000 rpm to 12,000 rpm (change I), 0.68 of the pitch, centred, the first lit at rest | yes |
+| 4 | Arc to baseline: tick 37 %, gap 6 %, bars 44 %, gap 13 % | At the middle: 27, 4, 61, 8 % / 25, 5, 61, 9 % | the bars are taller: change J |
+| 4 | The band grows 1.18 to 1.3 times to the right | 1.24 times | yes |
+| 4 | Ticks every 500 rpm, thick at the thousands; the baseline's own ticks | The same | yes |
+| 5 | White numerals 0 to 8 over the arc; the legend over its left end | The same, to the car's own limiter (change I) | yes |
+| 6 | The arc's red part with red ticks and white numerals | The same, from the car's shift point, with a thick red mark on its limiter | yes; the live cue is change D |
+| 7 | Digits 0.70 wide, 0.95 pitch, 0.11 stroke, 8.5° | 0.70, 0.95, 0.11, 8.5°, in the speed, the gear and the G readout; ghost 8s | yes |
+| 7 | "km/h" in the speed's colour, "SPEED" under it | The user's unit, dim blue-green; "SPEED" | yes |
+| 8 | The trip readout left of the speed | Lateral G in the same place, "G-LOAD" under it; no mode box | change B |
+| 9 | Fuel: two lines, short and long ticks, ten cells 54 % wide | Throttle and brake: the same form, ten cells 57 % wide, long ticks 26 % | form yes; contents change B |
+| 10 | Temperature leans left, one moving bar | Slip leans left, filled from the foot | change B |
+| 11 | Oil and turbo lean right, figures beside them | Power and boost lean right, figures over them and at the boost gauge's 0 | change B |
+| 12 | Blue-green cells, hue 156 to 159°; lime frames, hue 86 to 99°, 0.7 to 0.8 as bright as the speed; white print; red zone; amber | Cells and digits hue 161°; frames hue 84°, luminance 0.50 against the speed's 0.74 (0.68); print 0.25; red zone `#A82616`; gear `#FFD07F` | yes |
+| 13 | Glass-fronted tubes behind a tinted filter: ghosts, reflections | 7 % ghosts; grid mesh and filaments over lit cells only; a PMMA lens with one soft reflection | yes |
+| 13 | A tube's cells: even to a crisp edge, thin grid wires | Even cells with 3 % powder grain, the shared hex mesh at the strength that takes a real grid's 10 % of the light | yes |
+| 14 | A bold grotesque: 4.4, 7.3 and 12.2 caps wide; pictograms | Inter 700: 4.46, 7.21 and 12.07; drawn pictograms | yes, the closest open face |
+| 15 | Segments switch on from black at ignition | A sector boot, left to right, segments switching, never fading | yes |
 
 ## Deliberate changes and why
 
-- **A. Proportion.** The real panel is about 6:1; the cockpit envelope is 1440 × 560 (2.6:1). The dash keeps the A70's order and its long low windows but stacks them taller so the speed, gear and tach reach the sizes the tokens and ISO 15008 ask for. The hood view (1760 × 400) is closer to the real proportion.
-- **B. Contents of the side gauges.** Forza's telemetry carries no fuel level, coolant temperature, oil pressure or trip distance. The windows show verified fields instead, in the same shapes: throttle and brake (the fuel window's two columns), body slip angle (the temperature bar; `Signals::slip_deg`), engine power (the oil slant, from `power_watts`) and lateral G (the trip readout). Boost stays boost (`boost_psi`).
-- **C. A gear window.** The rank order puts the gear first, and the manual A70 has none. It sits in the centre window under the red zone, where the bench photo shows empty black, as a seven-segment digit larger than the speed.
-- **D. The red zone is the shift light and the limiter** (rework of 2026-12-16; board R2, Lead · Design R0 PASS). The A70 has no shift light. Its printed red zone becomes the rev limiter, built into the scale arc (the rev-limiter law): the arc's red part is cut into one segment per bar step from the shift point to the limiter, each 12 px over and 8 px under the arc in the cockpit. They light hot red one by one as the rpm passes them. On the limiter all of them hold steady, the one before the last dims, and only the last strobes at 10 Hz: unfiltered phosphor white on, dim red off, never dark, its longest side at most 42 px with its halo (Lead · Design, R1 call 2). In the top gear, or for a car with no shift cue, they do not build up, and the limiter still shows (RL17). The first build's six pods beside the arc are gone (sign-off finding: a separate row of pods).
-- **E. Colours of the A70's tubes, not the family accent.** The first build used the Sci-Fi family's cyan and magenta; the rework keeps the A70's own: yellow-green bars, a bluer-green speed and G, white print and a red zone (bench photo), and an amber gear (Lead · Design, R1 call 3: amber is one of the catalogue's five tube colours and keeps the gear at 7:1 on black). The OSD key `RetroCyberPhosphor` swaps the tube set as a filter would (`a70`, `bluegreen`, `amber`, `ice`); every choice keeps the gear and digits at 7:1 or better, and the red cue and white tip never change.
-- **F. The 2027 step.** A production 2027 VFD revival: bare VFD segments on black with their phosphor grain (a computed powder plate, after two SDXL attempts drew artefacts), the control-grid mesh and the filament wires over the lit phosphor, in a graphite surround rendered in Blender, behind a lens computed by the kit's optics (`docs/specs/optics.md`: Fresnel reflection, refraction at the rims, absorption in the smoked filter), lit by one studio light that swings with lateral G. The phosphor shows its grain and the grid mesh at 1:1, not only when zoomed. Whole tach bars switch as on the A70, and the next bar is dimmed by its grid duty to the rpm between two bars (modern VFD drivers set brightness per grid by duty), so the tach moves on every frame the rpm moves, never with a fade in time. On the limiter the tach holds the peak of the bounce for 0.1 s, as a damped gauge does, so the dimmed next bar does not flicker at the cut's 30 Hz; a gear change, a larger drop or a lift releases it at once. The speed and gear glow with local halos and no bloom pass, which keeps the dash inside the 0.5 ms GPU budget.
-- **G. Window edges.** On the A70 the windows are separate VFD packages whose edges show only as black on black through the smoked lens. Drawn outlines read as UI cards (cold reviewer, direction check), so the dash draws none: one thin printed rule runs under the windows, stepping up once at the slip window as the A70's printed line does, with the labels under it.
-- **H. Tenth gear and up.** A one-cell gear cannot show 10 (the shared seven-segment gear shows it as 0 with a point), so from tenth the gear shows two cells at 80 % of its cap.
+- **A. Proportion.** The real panel is about 6:1; the cockpit envelope is 1440 × 560 (2.6:1). The dash keeps the A70's order and its long low windows but stacks them taller so that the speed, gear and tach reach the sizes the tokens and ISO 15008 ask for. The hood view (1760 × 400) is closer to the real proportion.
+- **B. Contents of the side gauges.** Forza's telemetry carries no fuel level, coolant temperature, oil pressure or trip distance. The windows show verified fields instead, in the same shapes: throttle and brake (the fuel gauge's form, twice), body slip angle (the temperature gauge; `Signals::slip_deg`), engine power (the oil gauge, from `power_watts`) and lateral G (the trip readout). Boost stays boost (`boost_psi`), with its vacuum part under a 0 mark. The trip's mode box is left out: it would show nothing.
+- **C. A gear digit.** The rank order puts the gear first. The A70 shows a gear only on the automatic, as small letters right of the speed under an amber transmission mark. The dash puts one large seven-segment digit in that place, in that amber (Lead · Design, board R1: "Call 3, gear colour: yes. Amber is the A70's own ECT/TEMS phosphor").
+- **D. The red zone is the shift light and the limiter.** The A70 has no shift light. TJX's rule is to keep the real display's own device ("we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that", 2026-12-09, and "i want for that the rev limiter to be integated so much better than it is"), so the arc's red part does it. It starts at the car's shift point and is cut into even segments of about 250 rpm up to the limiter, 28 px tall in the cockpit and 22 px in the hood. At the shift point, on one frame and all steady: the segments light hot red, the lit band steps from 0.50 to the full light of its cells (0.82), the tach's lime scale from 0.50 to 0.80, and the gear's halo doubles. On the limiter only the last segment flashes, unfiltered white to dim red and never dark, 10 Hz, at most 42 px with its halo (Lead · Design, board R1, call 2); the one before it dims, the others hold, and the band falls to 65 % so that the flash leads. The flash follows the driver's limiter light setting (strobe, breath or steady). Everything on the limiter but the flash holds for the kit's half second, so that an engine bouncing off its limiter never flashes a large area. In the top gear, or for a car with no shift cue, only the limiter shows (RL17).
+- **E. The amber gear and the OSD's tube colours.** The dash's colours are the real meter's (row 12). The OSD key `RetroCyberPhosphor` swaps the tubes as a filter would: `a70`, `lime` (lime bars and gauges), `amber` or `ice`. Every choice keeps the gear at 7:1 or more, and the red cue and the white flash never change.
+- **F. The 2027 step.** A production 2027 VFD revival: bare cells on black with the powder grain of their phosphor (a computed plate, after two SDXL attempts drew artefacts), the control-grid mesh and the filament wires over the lit cells only, in a graphite moulding rendered in Blender, behind a PMMA lens computed by the kit's optics (`docs/specs/optics.md`), lit by one studio light that swings with lateral G. The lens's smoke is in the colours: every colour named here is the one seen through it. Whole tach bars switch as on the A70, and the next bar is dimmed by its grid duty to the rpm between two bars (modern VFD drivers set brightness per grid by duty), so the tach moves on every frame the rpm moves, never with a fade in time. On the limiter the tach holds the peak of the bounce, as a damped gauge does, so that the dimmed next bar does not flicker at the cut's 30 Hz; a gear change, a larger drop or a lift releases it at once. The cells glow with local halos and no bloom pass, which keeps the dash inside the GPU budget.
+- **G. Window edges.** On the A70 the windows are separate VFD packages whose edges show only as black on black through the smoked lens. Drawn outlines read as UI cards (cold reviewer, direction check of 2026-11-28), so the dash draws none.
+- **H. Tenth gear and up.** One cell cannot show 10, so from tenth the gear shows two cells at 67 % (cockpit) and 80 % (hood) of its cap.
+- **I. The scale follows the car.** The A70's ends at 8,000 rpm. Here it ends at the first numeral at least 250 rpm over the car's limiter. A scale that ends by 12,000 rpm is the A70's own: ten bars and one numeral per 1,000 rpm. One that ends by 24,000 has a bar per 200 rpm and a numeral per 2,000; one that ends by 30,000 a bar per 250 and a numeral per 5,000.
+- **J. Taller bars.** The bars take 61 % of the height between arc and baseline, the real ones 44 %. The dash's tach is 75 px tall in the cockpit and 56 px in the hood; at the real share the bars would be 33 and 25 px, and the lit band would lose over a quarter of its light, which carries the revs in the corner of the eye. The ticks and gaps give up the height.
+- **K. Bright frames, dim print.** The house rule holds static parts at or under 0.20 relative luminance (RL18, DESIGN_BAR). This dash departs from it by Lead · Design's rulings. For the frames, 2026-12-22 07:58 UTC: "take the bright ones, 0.50. This is a recreation, and a part that copies a photo may be as bright as the photo (rule A of the 83 rulings), one constant level". For the print, 08:14 UTC: "the print goes from 0.195 to 0.25", because GEAR read 2.2:1 at a glance against the 2.5:1 asked; it "is still half as bright as the frames, as on the night photo". The driver's Face light setting (`Dark`) takes both to 0.195.
+- **L. The digits' second image is left out.** In daylight each real digit has a fainter lime copy a few pixels to its lower right (bench, car B): a reflection inside the tube's glass. Drawn, it would read as a printing error and soften the speed.
 
 ## The five goldens (DESIGN_BAR §1, inspected 2026-12-16)
 
 Read at 1:1 before board R1 (`tests/golden/images/<Theme>[_hood]_<state>.png`, all four states):
 
-- **`LiquidGlass`:** true-black separation between separate objects, and optical glass whose rims bend what is under them. Taken: the lens is the kit's optical glass (PMMA with a neutral smoke), its rims bending the windows' edges, its face nearly black.
+- **`LiquidGlass`:** true-black separation between separate objects, and optical glass with crisp rims. Taken: the lens's edge is the kit's optical glass (PMMA), its face nearly black.
 - **`PorscheAnalog`:** a Blender-rendered housing that reads as metal at arm's length. Taken: the graphite moulding is a Blender render lit by the hero rig, crossfaded by lateral G between two key lights.
-- **`BoschDdu`:** a strict grid and a clean hierarchy. Taken: the windows sit on one baseline rule with labels under it, and the rank order is gear, speed, tach, side gauges, print.
-- **`Gt7HoodPro`:** dark until alert. Taken: the red cue is dark until the shift point, and only one small segment ever strobes.
+- **`BoschDdu`:** a strict grid and a clean hierarchy. Taken: the windows sit on one printed rule with their labels over it, and the rank order is gear, speed, tach, side gauges, print.
+- **`Gt7HoodPro`:** dark until alert. Taken: the red cue is unlit until the shift point, and only one small segment ever strobes.
 - **`RetroCyber`** (this dash's first build): what the sign-off rejected (issue #102): cyan and magenta UI colours, a separate row of six pods for the shift light, a wedge of bars of rising height, a G readout that read as outlines under the mesh. Each is replaced above (D, E) or in the match table.
-
-## Reference packet
-
-`D:\FH6\dashes\retro_cyber\research\references\` holds the two photos (`bench_lhd.jpg`, `jdm_dash.jpg`) with `SOURCES.md` naming where each came from, its use here and its licence status (reference only; neither is shipped or redrawn).
 
 ## Sibling uniqueness (Retro category)
 
@@ -103,14 +134,14 @@ Read at 1:1 before board R1 (`tests/golden/images/<Theme>[_hood]_<state>.png`, a
 
 ## Reuse inventory (`kit-and-prebuild-reuse-gate`)
 
-- **fh6-kit:** `OpticalGlass` and `Dispersion::PMMA` (the lens), `Shape::Blob` (the stepped outline), `Strobe::LIMITER` and `StrobeClock` (the tip), `Strobe::breath` (reduced flash), `seven_seg_mask` and `SEVEN_SEG_DIGITS` (the G readout), `ImagePaint` repeat (grain and mesh), `logo::draw` and `draw_image` (the logo zone).
+- **fh6-kit:** `OpticalGlass` and `Dispersion::PMMA` (the lens's edge), `Shape::Blob` (the stepped outline), `Signals::limiter_held`, `LimiterStyle`, `Strobe::LIMITER` and `StrobeClock` (the limiter's flash and its hold), `SEVEN_SEG_DIGITS` (the G readout), `ImagePaint` repeat (grain and mesh), `logo::draw` (the logo zone).
 - **common/:** `seg7` (the gear, speed and G cells, scanlines), `bezel::on_screen` and `lit_rim` (the fallback surround), `SpeedReadout`, `VirtualLight`.
-- **Assets:** `assets/clusters/retro_cyber/phosphor_grain.png` (computed in the recipe), `assets/scifi/vfd_hex_mesh.png` (the shared Sci-Fi mesh tile), `assets/logos/toyota_dial.png` (the maker's wordmark).
+- **Assets:** `assets/clusters/retro_cyber/phosphor_grain.png` (computed in the recipe), `assets/scifi/vfd_hex_mesh.png` (the shared Sci-Fi mesh tile), `assets/logos/<brand>_dial.png` (the car's brand; on a Toyota its emblem alone), Inter from `assets/fonts/` (the print).
 - **asset-forge hero library:** the surround is `Part::extrude` of the stepped outline with the polished-lip material and the hero rig (`tools/asset-forge/src/recipes/retro_cyber.rs`); the phosphor plate is a computed powder (CPU).
 - **Pre-build:** nothing; the surround's shape is the layout and the phosphor plate is the recipe's own (`PREBUILD.md`, "Dashes with nothing to pre-build").
 
 ## Gaps (not verified)
-- The exact number of tach bars per 1,000 rpm is not countable at the bench photo's resolution (about 4 to 5 per 1,000 rpm); the dash uses 4.
-- The JDM meter's full left-end layout (TEMS, door and boost) is known only from a low-resolution preview; the dash follows the clear LHD photo.
-- No source gives the VFD's phosphor wavelengths; the colours are taken from the photo and the family's roles.
+- The JDM meter's left end (turbo, TEMS) is known from one angled photo; the dash follows the LHD meter.
+- No source gives the VFD's phosphor wavelengths; the colours are read off the photos.
+- No photo shows a real meter past 3,100 rpm, so how the last lit bars look in the red zone is not known; the dash keeps them blue-green.
 - The lens's layer stack is from one owner teardown only.

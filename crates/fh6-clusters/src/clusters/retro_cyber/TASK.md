@@ -2,12 +2,22 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-01
+## State on 2026-12-22
 
-- Status on `main`: ✅ done by the Done rule (merged 2026-11-28, PR #9). Merged is not proof that TJX accepted it: no TJX verdict on its look is recorded, and the design sign-off board thread plans a rework of every built dash on a `claude/rework-*` branch.
-- Exists: `RESEARCH.md` (changes A to G), Penpot page `07 · RetroCyber` with eight state boards and motion notes (drawn after the code), a ComfyUI phosphor plate and graphite grain, a Blender surround per view, `mod.rs` with its unit tests, eight goldens, `HANDOVER.md` with the closing review and V1 to V26.
-- Missing: a six-lead review panel (the dash merged before the rule; it is in `BEFORE_THE_PANEL`); the Retro rule's OSD colour key.
-- No open branch or thread for this dash on 2026-12-01.
+- `main` holds the first build (merged 2026-11-28, PR #9), which the design sign-off board turned down (issue #102, 36 findings).
+- The rework is on `claude/rework-retro_cyber`, draft PR #168, in the build chat "Build RetroCyber dash". `D:\FH6\dashes\retro_cyber\research\notes\PLAN.md` puts the 36 findings under workstreams W1 to W16; posts are logged in `D:\FH6\dashes\retro_cyber\POSTS.md`.
+- Done: the research measured on four photos of the real meter; board R2.3 (Lead · Design, R0 PASS, 2026-12-22 08:14 UTC); `mod.rs` to that board, with the print at 0.25 and the kit's limiter light and hold; the recipe with Asset check's three fixes.
+- Not done: everything below that needs a render. The plates in the repo are still v2, which Asset check sent back.
+- `main` must first hold the shared limiter style and limiter hold this branch is built on (`D:\FH6\orchestrators\MERGE-ORDER.md`).
+
+## Next steps, in order
+
+1. GitHub's checks green on the branch's head.
+2. Release builds of `asset-forge` and `preview-export` on the PC (one build lane).
+3. Plates v3 on the PC's card, their light measured key by key, then Tools · Asset check.
+4. Renders in both views with the default car (the Porsche shield) and `--car 460` (a Toyota), the GPU time of every state against 0.5 ms, and the real, board and render sheets.
+5. The shared Face light setting for the frames and the print, once it is on `main` (`face_light::print` in the two arguments of `Inks::new`).
+6. Direction check, Lead · Design's stage 4, the final board on the Penpot page, goldens on lavapipe in WSL, closing review, panel, merge.
 
 ## Audit 2026-12-01
 
@@ -18,7 +28,7 @@ Design sign-off issue: [#102](https://github.com/T-J-X/Forza-Revampled-Telemetry
 ## What is left, in order
 
 ### 1. Bring the GPU time back under 0.5 ms
-The audit measured p50 0.506 ms, p99 0.512 ms on `main` (limit 0.5). The handover had every state at 0.423 to 0.487 ms at `a1fd67c` on the same card; the audit does not say what grew. Find it with `preview-export` timings per state and view, and cut it (the handover names the costs: surround fills, the glass layer, mesh and scanlines).
+The audit measured p50 0.506 ms, p99 0.512 ms on `main` (limit 0.5). The rework's build of board R2 (2026-12-16) was slower still: 0.588 to 0.602 ms in the cockpit view, 0.536 to 0.545 ms in the hood. The build of board R2.3 draws the glass only along the lens's edge, one halo per run of cells and no second fill of the panel; it has not been measured yet.
 - Done when: every state of both views, parked and dimmed included, is under 0.5 ms p50 and p99 on the card, recorded in the handover.
 - Done: no
 
@@ -28,17 +38,17 @@ The audit sees the unlit slip, power, boost and brake segments as near-invisible
 - Done: no
 
 ### 3. Rework the shift bracket so it does not read as a leftover
-The audit reads the small upper rev block at 6 to 9 as a leftover; the closing cold reviewer found the strip small and crowded on the 7 and 8 (finding 2), and the closing cold look's premortem said "the shift pods looking added on". Draw the change on the board first.
+In code since 2026-12-22: the bracket is gone, and the scale arc's own red zone is the cue (`RESEARCH.md` change D). What asked for it: the audit reads the small upper rev block at 6 to 9 as a leftover; the closing cold reviewer found the strip small and crowded on the 7 and 8 (finding 2), and the closing cold look's premortem said "the shift pods looking added on". Draw the change on the board first.
 - Done when: the closing cold reviewer reads the bracket as the shift light and the board shows the change before the code.
 - Done: no
 
 ### 4. Resolve the white gear against the VFD colour set
-The audit says the white gear digit breaks the VFD colour set. It is white on purpose: a magenta gear measured 6.3:1 in the blur gate, under the gear's 7:1 (`RESEARCH.md` change E). Find a phosphor colour from the A70's five tube colours (yellow, blue, red, green, orange) that reaches 7:1, or keep white and give the reason in the sign-off issue.
+The gear is amber, the A70's own (`RESEARCH.md` changes C and E): 11.8:1 at a glance on board R2.3, 9.1:1 with two cells. To confirm on the render.
 - Done when: the gear's colour is a period phosphor at 7:1 or more in every state, or the sign-off issue records the reason white stays.
 - Done: no
 
 ### 5. Add the Retro rule's OSD colour key
-DESIGN_BAR §3 and the Retro wish ask every Retro dash for OSD keys; `mod.rs` reads no `config.extra` key. Add a display or backlight colour key (the VFD phosphor as a physical tube or filter colour), default the A70's colours, keep gear, speed and shift light readable in every choice; the dash has no needle or dial face, so those keys do not apply. List the key in `spec.md`, `mod.rs` and `HANDOVER.md`, and add its OSD row.
+DESIGN_BAR §3 and the Retro wish ask every Retro dash for OSD keys. `RetroCyberPhosphor` (`a70`, `lime`, `amber`, `ice`) is in `mod.rs` and `spec.md`; the dash has no needle or dial face, so those keys do not apply. Left: `HANDOVER.md`, its OSD row, and a glance check with each choice.
 - Done when: the key exists, is listed in the three files, shows in the OSD, and a glance check passes with each choice.
 - Done: no
 
@@ -58,7 +68,7 @@ V5 (rpm zone not given on 3 of 8 glances; the limiter tick too small at glance s
 - Done: no
 
 ### 9. Close the rust review's open points
-The SDXL cache fingerprint leaves out steps and cfg; the recipe's geometry is hand-copied from the dash; the display font revert pattern (shared with LiquidGlass and Gt7HoodPro).
+The SDXL cache fingerprint no longer applies: the recipe has no SDXL step left. Open: the recipe's geometry is hand-copied from the dash; the display font revert pattern (shared with LiquidGlass and Gt7HoodPro).
 - Done when: each is fixed or reported again in the rework's handover with its reason.
 - Done: no
 

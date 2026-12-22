@@ -60,3 +60,21 @@ The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in
 
 ### 2026-12-15 · Car-aware revs adopted
 Branch `claude/revs-adopt-11`. The red zone starts at the car's shift point: the printed red line from `sig.shift_rpm`, the red numerals from the first thousand at or past it (was the nearest thousand); the limiter tick and the tach's bounce hold key on `limiter_rpm`. The bracket pods use `ShiftLights::update_split` with the tokens' hysteresis: steady in the shift colour from the shift point, strobing (or breathing in reduced flash, on the limiter's clock) only on `sig.on_limiter`, nothing under `no_shift_cue`; the gear halo warms on the limiter itself. Form unchanged. Goldens rewritten on lavapipe: all eight (`RetroCyber_01`..`04` and `RetroCyber_hood_01`..`04`: the review car shifts at 8,439, so the 8 is no longer red and the red line starts at 8,439). Crop pairs: `D:\FH6\dashes\retro_cyber\review\revs-adopt\`. Owed (spec 6.x form items, not done): the pod deletion. Penpot before/after board, Lead · Design's R0 and the six-lead panel are owed. Details: `HANDOVER.md`, "Car-aware revs adoption (2026-12-15)".
+
+### 2026-12-16 · Rework of issue #102 opens
+Build chat "Build RetroCyber dash", branch `claude/rework-retro_cyber`, draft PR #168. Plan of the 36 findings: `D:\FH6\dashes\retro_cyber\research\notes\PLAN.md`. Lead · Design ruled that the A70 recreation leads over the family's older octagon grammar (board R1, call 1); the family spec and root AGENTS.md, Agent 3C, took it over.
+
+### 2026-12-16 · Boards R1 and R2
+R1 (07:59 UTC): the six pods give way to the scale arc's own red zone; held on one point, the strobe (call 2: only the last segment, at most 42 px, white to dim red). The amber gear: yes. R2 (08:02): R0 PASS.
+
+### 2026-12-16 · Code to R2 and plates v2
+`d9ba9a0d` and `434889e6`. Two SDXL phosphor plates drew hatching, an edge band and round domes, so the phosphor became a computed powder. The surround came from the hero library. On the card: 0.588 to 0.602 ms cockpit, 0.536 to 0.545 ms hood, over the 0.5 ms budget.
+
+### 2026-12-22 · Asset check on plates v2: BACK
+The lip's glints reached 1.0 (A10), one chord cut the hood's upper right corner by 1.26 px (A3), the powder was eight times too strong for a real tube's even cells (A11). Form, light and alpha are right. The three fixes are in the recipe (`a60269ca`), not yet rendered.
+
+### 2026-12-22 · Boards R2.1, R2.2 and R2.3
+R2.1 (yes at 07:50 UTC): a logo zone that reads at 1:1 and follows the car, even lit cells, a weaker reflection. Then two more photos of lit meters, enlarged, showed that the boards had taken the lime scales for the live bars. R2.2 (R0 PASS, 07:58): blue-green cells, lime frames at 0.50, ten bars per 1,000 rpm, gauges between two ticked lines, labels over the rule, lettering matched. R2.3 (R0 PASS, 08:14): digits at the real one's width, pitch, stroke and lean; the print to 0.25. Lead · Design's words are in `RESEARCH.md`, change K, and `D:\FH6\dashes\retro_cyber\boards\r2*_review_orch-reviewers\`.
+
+### 2026-12-22 · Code to R2.3
+`a84cc865`, with the kit's limiter style and its half-second hold instead of a timer of the dash's own, and `9186c017`. `RESEARCH.md` rewritten against the four photos, with the measured value beside each row; the dash's other files follow it.
