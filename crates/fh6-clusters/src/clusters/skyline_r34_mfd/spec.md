@@ -29,3 +29,5 @@ The realistic period hardware is the default (the R34's stock night meters); the
 | `SkylineR34MfdRedTorque` | number, % | 100 (none) | the torque-load row's red zone; at 100 the row never turns red, since full throttle at the torque peak is 100 by definition |
 | `SkylineR34MfdPage` | `Bars`, `History`, `G` | `Bars` | the display's page: the three bars, the 30 s history (with the F-TORQUE dial on an all-wheel-drive car), or the G plot |
 | `SkylineR34MfdGraph` | `Boost`, `Throttle`, `Torque`, `G` | `Boost` | what the history page plots over 30 s |
+
+**What it stands on** where the car's own display is only dimmed (TJX, 2026-12-22): its own housing, the hood and the display's cowl, joined over the 14 px between them. With the housing switched off, the dials, the picture and the REV. LED stand on a pane of OLED black. Its row in `binnacle.rs` comes with its goldens, which measure the least size it reads at.

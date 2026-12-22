@@ -53,7 +53,7 @@ const FRONT: [f32; 4] = [-712.0, -166.0, 436.0, 248.0];
 pub const SCREEN: [f32; 4] = [-688.0, -140.0, 308.0, 180.0];
 const SLOPE: f32 = 10.0;
 pub const LAMP: [f32; 2] = [-319.0, -104.0];
-pub const TV: [f32; 2] = [-354.0, -64.0];
+pub const TV: [f32; 2] = [-356.0, -64.0];
 pub const STICK: [f32; 2] = [-322.0, -4.0];
 /// Where the ledge begins that leans forward and carries the keys; the first key, its size, the
 /// gap between the pairs.
