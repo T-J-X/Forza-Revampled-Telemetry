@@ -5,17 +5,16 @@
 //! 1. **Suede (ComfyUI, SDXL):** one seamless 4096 px master of split suede, evened out to a
 //!    neutral nap. It covers the hood's underside in black and the sill in blue, where the car
 //!    wears it. SDXL paints the material only; every form is modelled.
-//! 2. **Hardware (Blender, Cycles, the hero library):** the whole cockpit view in one scene at
-//!    true heights ([`plate`]), under the rest key and the two G-swing keys. Metals keep their real
-//!    colour and the scene is exposed three stops down, so broad sources model every surface; every
-//!    still highlight then rolls off. The compact layout cuts its pod out of the same picture and
-//!    lays its larger gear cap over it.
-//! 3. **Lamps:** the light of the face's six hidden lamps, one picture per lamp with every other
-//!    light off, in the drive's blue and in the shift's amber. The cluster adds them, each at its
-//!    own level, so the build-up and the shift change the light and never the hardware. The
-//!    limiter's red wall is one more picture.
-//! 4. **Sprites:** the twelve o'clock strobe's lens, the tyre lamp unlit and lit, the scale's
-//!    raised block at twelve angles, and the needle lit from either side.
+//! 2. **Housing (Blender, Cycles, the hero library):** everything that stands round the dial, in
+//!    one scene at true heights ([`plate`]), under the rest key and the two G-swing keys. Metals
+//!    keep their real colour and the scene is exposed three stops down, so broad sources model
+//!    every surface; every still highlight then rolls off. The dial itself is black here. The
+//!    compact layout cuts its pod out of the same picture.
+//! 3. **The lamps' light:** the dial has no light of its own, so its face, wall, blocks and cap are
+//!    rendered under one hidden lamp with every other light off, in white light on grey metal. The
+//!    dial is round, so one lamp turned to six places gives all six. The cluster adds the pictures,
+//!    each in its lamp's live colour and level: blue, amber or the limiter's red.
+//! 4. **Sprites:** the needle, the twelve o'clock strobe's lens, the tyre lamp unlit and lit.
 //!
 //! Live and therefore not here: the numerals, the rail and ticks, the gear, the panes' figures.
 //!
@@ -52,6 +51,11 @@ const FINE: usize = 4;
 const COCKPIT: [f32; 4] = [-744.0, -294.0, 1488.0, 608.0];
 /// The side of the square pictures round the dial.
 const POD: f32 = 540.0;
+/// The lip's inner edge (px from the centre). Inside it only the lamps light anything.
+const GLASS: f32 = 234.0;
+/// The sides of the face's six cells and of the wall's picture (px).
+const FACE_CELL: usize = 416;
+const WALL_CELL: usize = 472;
 /// Where a still highlight starts to roll off, and what it never reaches (linear luminance).
 const METAL: [f32; 2] = [0.12, 0.35];
 /// Exposure of the studio passes (stops).
@@ -66,26 +70,37 @@ const LAMPS: [[f32; 2]; 6] = [
     [208.0, 0.4],
     [292.0, 0.45],
 ];
-/// The lamps' colours: the drive, the shift and the limiter.
-const BLUE: [f32; 3] = [0.085, 0.40, 1.0];
-const AMBER: [f32; 3] = [1.0, 0.27, 0.03];
-const RED: [f32; 3] = [1.0, 0.035, 0.015];
-/// How far the brightest streak is driven: strong light pales, to the eye as to a camera.
-const HEAT: f32 = 2.6;
-/// The lamps' radius and height over the face.
-const LAMP: [f32; 2] = [224.0, 50.0];
+/// The lamp as the turned face mirrors it: how far off it stands (px), how high over the dial
+/// (degrees), and its side (px). A streak on the car is as bright at the hub as at the rim and
+/// 3 degrees wide all the way, which only a lamp far away gives.
+const FAR: [f32; 3] = [9000.0, 40.0, 100.0];
+/// Its power: the picture's brightest part stays under full scale.
+const FAR_POWER: f32 = 0.06;
+/// The same lamp as the wall, the blocks and the cap see it: strips close under the lip at this
+/// radius and height, this many degrees apart.
+const NEAR: [f32; 3] = [205.0, 62.0, 8.0];
+/// The strips' power.
+const NEAR_POWER: f32 = 0.45;
+/// How fast green falls behind red and blue where the light is faint: weak light keeps a deeper
+/// colour, on the car's photo and to the eye. Green is the second channel of the drive's blue and
+/// of the shift's amber.
+const DEEPEN: f32 = 1.15;
 /// The strobe's box round the lens at twelve: half its width, and its radii. All of its light
 /// stays inside, so it covers less than 42 px on its longest side.
 const STROBE: [f32; 3] = [20.0, 239.0, 254.0];
-/// The block sprites: one every 30 degrees, and each cell's width and height.
-const TURNS: usize = 12;
+/// A block's cell, width and height.
 const CELL: [usize; 2] = [16, 34];
 /// The gear cap's radius in the compact layout.
 const COMPACT_CAP: f32 = 106.0;
 /// The needle: where it leaves the gear cap, where its red tip starts and where it ends, and half
-/// its width at both ends.
-const NEEDLE: [f32; 3] = [79.5, 188.0, 197.0];
-const NEEDLE_HALF: [f32; 2] = [5.0, 2.5];
+/// its width at both ends. On the car (photo 08) it is a parallel blade that stops short of the
+/// raised blocks.
+const NEEDLE: [f32; 3] = [79.5, 171.0, 179.0];
+const NEEDLE_HALF: [f32; 2] = [3.2, 3.2];
+/// The power of the two lights beside it.
+const NEEDLE_POWER: f32 = 0.7;
+/// The ring of lamps the blocks stand under: its radius and height (px).
+const LAMP_RING: [f32; 2] = [222.0, 50.0];
 
 /// The suede. The prompt names the raw material only, so SDXL paints no instrument into it.
 const SUEDE: Recipe = Recipe {
@@ -123,31 +138,60 @@ fn blender([x, y, z]: [f32; 3]) -> [f32; 3] {
     [x * PX, -y * PX, z * PX]
 }
 
-/// One hidden lamp, every other light off: a strip under the lip that grazes the face, and a
-/// fainter one that washes the conical wall behind it.
-fn lamp(deg: f32) -> Value {
-    let on = |r: f32, z: f32| {
-        let [x, y] = polar(r, deg);
-        blender([x, y, z])
-    };
-    let strip = |name: &str, at: [f32; 3], aim: [f32; 3], size: [f32; 2], energy: f32| {
-        json!({
-            "name": name, "loc": at, "target": aim, "size": size.map(|v| v * PX),
-            "energy": energy, "color": [1.0, 1.0, 1.0], "strip": true,
-        })
-    };
+/// Lights only, with no studio round them.
+fn lit(lights: Vec<Value>) -> Value {
+    json!({ "lights": lights, "hdri": 0.0, "hdri_rot": 0.0, "exposure": 0.0 })
+}
+
+/// A light of `power` at `at`, aimed at `aim` (px round the dial centre), `size` px wide and high.
+/// It reaches `aim` as bright from any distance, as the library's rigs count power.
+fn lamp(name: &str, at: [f32; 3], aim: [f32; 3], size: [f32; 2], power: f32) -> Value {
+    let far = (0..3).map(|k| ((at[k] - aim[k]) * PX).powi(2)).sum::<f32>();
     json!({
-        "lights": [
-            strip("lamp", on(LAMP[0], LAMP[1]), on(150.0, 0.0), [40.0, 4.0], 60.0),
-            strip("wash", on(206.0, 62.0), on(232.0, 30.0), [70.0, 6.0], 30.0),
-        ],
-        "hdri": 0.0, "hdri_rot": 0.0, "exposure": 0.0,
+        "name": name, "loc": blender(at), "target": blender(aim), "size": size.map(|v| v * PX),
+        "energy": power * 10.0 * far, "color": [1.0, 1.0, 1.0], "strip": true,
     })
+}
+
+/// The hidden lamp at twelve for the turned face.
+fn far_lamp() -> Value {
+    let [far, height, side] = FAR;
+    let (up, out) = height.to_radians().sin_cos();
+    lit(vec![lamp(
+        "far",
+        [0.0, -far * out, far * up],
+        [0.0; 3],
+        [side; 2],
+        FAR_POWER,
+    )])
+}
+
+/// How bright the lamp's strip `off` degrees beside it is: a hot middle in a long soft tail.
+fn bell(off: f32) -> f32 {
+    1.75 * (-(off / 19.0).powi(2)).exp() + 0.26 * (-(off / 50.0).powi(2)).exp()
+}
+
+/// The hidden lamp at twelve for the wall and everything that stands up from the face.
+fn near_lamp() -> Value {
+    let [r, z, step] = NEAR;
+    let strips = (-8_i8..=8).map(|k| {
+        let off = f32::from(k) * step;
+        let ([x, y], [u, v]) = (polar(r, off), polar(plate::WALL - 1.4, off));
+        let width = step.to_radians() * r;
+        lamp(
+            &format!("near_{k}"),
+            [x, y, z],
+            [u, v, 50.0],
+            [width, 5.0],
+            NEAR_POWER * bell(off),
+        )
+    });
+    lit(strips.collect())
 }
 
 /// No light but the parts' own.
 fn dark() -> Value {
-    json!({ "lights": [], "hdri": 0.0, "hdri_rot": 0.0, "exposure": 0.0 })
+    lit(Vec::new())
 }
 
 /// `parts` seen through `frame`, `scale` master px per 4K px, under the film light.
@@ -200,26 +244,6 @@ fn render(ctx: &Ctx, sc: &Scene, rigs: Vec<Value>) -> Result<Vec<Img>> {
     Ok(images)
 }
 
-/// How far a lamp's streak leaves the lamp's own angle at radius `r` (degrees): the driver's eye
-/// stands 9 degrees over the dial's axis, so a turned face mirrors the lamp a little beside it.
-/// `far` is the second streak, across the dial.
-fn bend(lamp: f32, r: f32, far: bool) -> f32 {
-    const REACH: f32 = 222.0;
-    let from = polar(REACH, lamp);
-    let tilt = 9.0_f32.to_radians().sin();
-    let mut off = 0.0;
-    for _ in 0..30 {
-        let th = if far { lamp + 180.0 + off } else { lamp - off };
-        let p = polar(r, th);
-        let d = ((from[0] - p[0]).powi(2) + (from[1] - p[1]).powi(2) + 256.0).sqrt();
-        off = (d * tilt * th.to_radians().sin() / REACH)
-            .clamp(-1.0, 1.0)
-            .asin()
-            .to_degrees();
-    }
-    off
-}
-
 /// Linear light of a picture's pixel at `(x, y)` px round its centre, `scale` px per 4K px.
 fn light(im: &Img, x: f32, y: f32, scale: f32) -> f32 {
     let (u, v) = (x * scale + im.w as f32 * 0.5, y * scale + im.h as f32 * 0.5);
@@ -231,92 +255,68 @@ fn light(im: &Img, x: f32, y: f32, scale: f32) -> f32 {
     ) * at(3)
 }
 
-/// A lamp's light on the pod at 1:1 (linear, row by row), its streaks bent as the driver sees them.
-fn light_field(im: &Img, deg: f32) -> Vec<f32> {
-    let side = POD as usize;
-    let table: Vec<[f32; 2]> = (0..=plate::FACE as usize + 1)
-        .map(|r| [bend(deg, r as f32, false), bend(deg, r as f32, true)])
-        .collect();
-    let at = |x: f32, y: f32| {
-        let r = x.hypot(y);
-        if r <= plate::CAP + 0.5 || r >= plate::FACE - 0.5 {
-            return light(im, x, y, MASTER as f32);
-        }
-        let th = x.atan2(-y).to_degrees();
-        let [near, far] = table[r as usize];
-        let turn = lerp(-far, near, 0.5 + 0.5 * (th - deg).to_radians().cos());
-        let [sx, sy] = polar(r, th + turn);
-        light(im, sx, sy, MASTER as f32)
-    };
+/// The light of `im` in a square of `side` px round the dial centre, turned `deg` clockwise: linear,
+/// row by row, 3 x 3 samples a pixel.
+fn turned(im: &Img, deg: f32, side: usize) -> Vec<f32> {
+    let (s, c) = deg.to_radians().sin_cos();
+    let half = side as f32 * 0.5;
     (0..side * side)
         .map(|i| {
-            let x = (i % side) as f32 - POD * 0.5;
-            let y = (i / side) as f32 - POD * 0.5;
-            0.25 * (at(x + 0.25, y + 0.25) + at(x + 0.75, y + 0.25) + at(x + 0.25, y + 0.75) + at(x + 0.75, y + 0.75))
+            let sum: f32 = (0..9)
+                .map(|k| {
+                    let x = (i % side) as f32 + ((k % 3) as f32 + 0.5) / 3.0 - half;
+                    let y = (i / side) as f32 + ((k / 3) as f32 + 0.5) / 3.0 - half;
+                    light(im, x * c + y * s, y * c - x * s, MASTER as f32)
+                })
+                .sum();
+            sum / 9.0
         })
         .collect()
 }
 
-/// The gain that takes the brightest `share` of the light on the turned face to 1.
-fn full_scale(fields: &[Vec<f32>], share: f32) -> f32 {
-    let side = POD as usize;
-    let mut lit: Vec<f32> = fields
+/// How far pixel `i` of a square of `side` px stands from its centre.
+fn radius(i: usize, side: usize) -> f32 {
+    let half = side as f32 * 0.5;
+    ((i % side) as f32 + 0.5 - half).hypot((i / side) as f32 + 0.5 - half)
+}
+
+/// The gain that takes the brightest 0.2 % of the light between the radii `band` to 1.
+fn full_scale(field: &[f32], side: usize, band: [f32; 2]) -> f32 {
+    let mut found: Vec<f32> = field
         .iter()
-        .flat_map(|f| f.iter().enumerate())
-        .filter(|(i, _)| {
-            let x = (i % side) as f32 + 0.5 - POD * 0.5;
-            let y = (i / side) as f32 + 0.5 - POD * 0.5;
-            (plate::CAP + 4.0..plate::FACE - 4.0).contains(&x.hypot(y))
-        })
+        .enumerate()
+        .filter(|&(i, _)| (band[0]..band[1]).contains(&radius(i, side)))
         .map(|(_, &v)| v)
         .collect();
-    if lit.is_empty() {
-        return 1.0;
-    }
-    lit.sort_by(f32::total_cmp);
-    let k = ((1.0 - share) * (lit.len() - 1) as f32) as usize;
-    1.0 / lit[k].max(1e-4)
+    found.sort_by(f32::total_cmp);
+    let k = (0.998 * found.len().saturating_sub(1) as f32) as usize;
+    found.get(k).map_or(1.0, |v| 1.0 / v.max(1e-4))
 }
 
-/// The colour of `v` times the light of a full streak.
-fn glow(v: f32, colour: [f32; 3]) -> [f32; 3] {
-    colour.map(|c| img::srgb_encode(1.0 - (-HEAT * v * c).exp()))
-}
-
-/// The six lamps' pictures in one colour, three to a row.
-fn lamp_sheet(fields: &[Vec<f32>], gain: f32, colour: [f32; 3]) -> Img {
-    let side = POD as usize;
-    let cells: Vec<Img> = fields
-        .iter()
-        .zip(LAMPS)
-        .map(|(f, [_, strength])| {
-            Img::from_fn(side, side, 3, |x, y| {
-                let [r, g, b] = glow(f[y * side + x] * gain * strength, colour);
-                [r, g, b, 1.0]
-            })
-        })
-        .collect();
-    img::atlas(&cells, 3)
-}
-
-/// The conical wall in the limiter's red, opaque: the light of all six lamps together.
-fn red_wall(fields: &[Vec<f32>], gain: f32) -> Img {
-    let side = POD as usize;
-    Img::from_fn(side, side, 4, |x, y| {
-        let r = (x as f32 + 0.5 - POD * 0.5).hypot(y as f32 + 0.5 - POD * 0.5);
-        let sum: f32 = fields
-            .iter()
-            .zip(LAMPS)
-            .map(|(f, [_, strength])| f[y * side + x] * strength)
-            .sum();
-        let [cr, cg, cb] = glow(sum * gain, RED);
-        [
-            cr,
-            cg,
-            cb,
-            ease((r - plate::FACE) / 1.5) * ease((plate::WALL - r) / 1.5),
-        ]
+/// `field` times `gain` as a picture of white light, cut to the ring `band` with soft edges.
+fn light_cell(field: &[f32], side: usize, gain: f32, band: [f32; 2]) -> Img {
+    Img::from_fn(side, side, 3, |x, y| {
+        let i = y * side + x;
+        let r = radius(i, side);
+        let edge = ease(r - band[0] + 0.5) * ease(band[1] + 0.5 - r);
+        let v = (field[i] * gain).clamp(0.0, 1.0) * edge;
+        let (full, deep) = (img::srgb_encode(v), img::srgb_encode(v.powf(DEEPEN)));
+        [full, deep, full, 1.0]
     })
+}
+
+/// The housing with a black dial in it: the lamps light the dial, never the studio.
+fn without_dial(im: &mut Img, centre: [f32; 2]) {
+    for y in 0..im.h {
+        for x in 0..im.w {
+            let r = (x as f32 + 0.5 - centre[0]).hypot(y as f32 + 0.5 - centre[1]);
+            let keep = ease((r - GLASS + 1.0) / 1.5);
+            for ch in 0..3 {
+                let v = img::srgb_decode(im.get(x, y, ch)) * keep;
+                im.set(x, y, ch, img::srgb_encode(v));
+            }
+        }
+    }
 }
 
 /// The strobe's light at 1:1, faded out before the edge of its box.
@@ -341,30 +341,6 @@ fn strobe_plate(im: &Img, centre: f32) -> Img {
         let v = light(im, x, y - centre, MASTER as f32) / img::srgb_decode(peak);
         let v = img::srgb_encode((v * fade).clamp(0.0, 1.0));
         [v, v, v, 1.0]
-    })
-}
-
-/// The part of `im` round `(cx, cy)` px, turned `deg` back to upright: `w` x `h` px at 1:1 with
-/// straight alpha, 4 x 4 samples a pixel.
-fn upright(im: &Img, [cx, cy]: [f32; 2], deg: f32, [w, h]: [usize; 2]) -> Img {
-    let (s, c) = deg.to_radians().sin_cos();
-    let scale = FINE as f32;
-    Img::from_fn(w, h, 4, |px, py| {
-        let mut sum = [0.0_f32; 4];
-        for k in 0..16 {
-            let u = px as f32 + ((k % 4) as f32 + 0.5) / 4.0 - w as f32 * 0.5;
-            let v = py as f32 + ((k / 4) as f32 + 0.5) / 4.0 - h as f32 * 0.5;
-            let (x, y) = (cx + u * c - v * s, cy + u * s + v * c);
-            let (mx, my) = (x * scale + im.w as f32 * 0.5, y * scale + im.h as f32 * 0.5);
-            let a = im.sample(mx, my, 3, false);
-            for (ch, acc) in sum.iter_mut().enumerate().take(3) {
-                *acc += img::srgb_decode(im.sample(mx, my, ch, false)) * a;
-            }
-            sum[3] += a;
-        }
-        let a = sum[3].max(1e-6);
-        let rgb = [sum[0], sum[1], sum[2]].map(|v| img::srgb_encode(v / a));
-        [rgb[0], rgb[1], rgb[2], sum[3] / 16.0]
     })
 }
 
@@ -456,103 +432,160 @@ fn suede(ctx: &Ctx, rows: &mut Rows) -> Result<PathBuf> {
     Ok(neutral)
 }
 
-/// The still hardware: the cockpit plate, and the compact layout's gear cap.
-fn hardware(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
+/// Everything round the dial, under the studio at the three keys.
+fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     let [x, y, w, h] = COCKPIT;
     let mut parts = plate::pod();
-    parts.push(plate::cap(plate::CAP));
     parts.extend(plate::lamp_window(false));
     parts.extend(plate::wings(nap));
-    let views = [
-        (
-            scene("t50_cockpit", Frame::rect(x, y, w, h), MASTER, parts),
-            "cockpit",
-            "the cockpit view's still hardware: the pod with its turned face and gear cap, leather brows, suede underside and sill, vents, bars, screens, struts and switches; the compact layout cuts its pod out of it",
-        ),
-        (
-            scene(
-                "t50_cap",
-                Frame::square(0.0, 0.0, 2.0 * COMPACT_CAP + 4.0),
-                MASTER,
-                vec![plate::cap(COMPACT_CAP)],
-            ),
-            "cap",
-            "the compact layout's larger gear cap",
-        ),
-    ];
+    let sc = scene("t50_housing", Frame::rect(x, y, w, h), MASTER, parts);
     let [knee, cap] = METAL;
-    for (sc, file, what) in &views {
-        for (i, im) in render(ctx, sc, studio(sc))?.iter().enumerate() {
-            let mut im = img::box_down(im, MASTER);
-            img::cap_highlights(&mut im, knee, cap);
-            let note = format!("at the key {:.0} degrees, highlights rolled off under {cap}", SWING[i]);
-            rows.save(
-                ctx,
-                &format!("{file}_k{i}.png"),
-                "colour, straight alpha",
-                &im,
-                &blender_row(sc, i, &note),
-                what,
-            )?;
-        }
+    for (i, im) in render(ctx, &sc, studio(&sc))?.iter().enumerate() {
+        let mut im = img::box_down(im, MASTER);
+        without_dial(&mut im, [-x, -y]);
+        img::cap_highlights(&mut im, knee, cap);
+        let note = format!(
+            "at the key {:.0} degrees, highlights rolled off under {cap}, black inside {GLASS} px",
+            SWING[i]
+        );
+        rows.save(
+            ctx,
+            &format!("housing_k{i}.png"),
+            "colour, straight alpha",
+            &im,
+            &blender_row(&sc, i, &note),
+            "the pod's tube and lip, leather brows, suede underside and sill, vents, bars, screens, struts and switches; the compact layout cuts its pod out of it",
+        )?;
     }
     Ok(())
 }
 
-/// The hidden lamps' light in both colours, the limiter's red wall and the strobe's lens.
-fn lamps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
-    let mut parts = plate::pod();
-    parts.push(plate::cap(plate::CAP));
-    parts.extend(plate::lamp_window(false));
-    let sc = scene("t50_lamps", Frame::square(0.0, 0.0, POD), MASTER, parts);
-    let images = render(ctx, &sc, LAMPS.iter().map(|&[deg, _]| lamp(deg)).collect())?;
-    let fields: Vec<Vec<f32>> = images
-        .iter()
-        .zip(LAMPS)
-        .map(|(im, [deg, _])| light_field(im, deg))
-        .collect();
-    let gain = full_scale(&fields, 0.002);
-    let note = format!(
-        "passes 0 to 5, one hidden lamp each at 326, 62, 96, 178, 208 and 292 degrees with every other light off; streaks bent for an eye 9 degrees over the axis, times {gain:.2}, then the lamp's strength and colour"
-    );
-    for (file, colour, what) in [
-        (
-            "light_blue.png",
-            BLUE,
-            "the lamps' light in the drive, one cell per lamp",
-        ),
-        (
-            "light_amber.png",
-            AMBER,
-            "the lamps' light at the shift, one cell per lamp",
-        ),
-    ] {
-        rows.save(
-            ctx,
-            file,
-            "light, added",
-            &lamp_sheet(&fields, gain, colour),
-            &blender_row(&sc, 0, &note),
-            what,
-        )?;
-    }
+/// The lamps' light on the turned face, one cell per lamp, and on the conical wall, one lamp at
+/// twelve.
+fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
+    let sc = scene("t50_dial", Frame::square(0.0, 0.0, POD), MASTER, plate::pod());
+    let images = render(ctx, &sc, vec![far_lamp(), near_lamp()])?;
+    let [Some(face), Some(wall)] = [images.first(), images.get(1)] else {
+        return Err(tool_err("blender", "the dial needs two pictures"));
+    };
+    let band = [plate::CAP - 20.0, plate::FACE - 0.5];
+    let cells: Vec<Vec<f32>> = LAMPS.iter().map(|&[deg, _]| turned(face, deg, FACE_CELL)).collect();
+    let gain = cells
+        .first()
+        .map_or(1.0, |c| full_scale(c, FACE_CELL, [90.0, plate::FACE - 4.0]));
+    let cells: Vec<Img> = cells.iter().map(|c| light_cell(c, FACE_CELL, gain, band)).collect();
+    let [far, height, _] = FAR;
     rows.save(
         ctx,
-        "wall_red.png",
-        "colour, straight alpha",
-        &red_wall(&fields, gain),
-        &blender_row(&sc, 0, "the conical wall of the same six passes together, in red"),
-        "the wall on the limiter",
+        "face.png",
+        "light, added",
+        &img::atlas(&cells, 3),
+        &blender_row(
+            &sc,
+            0,
+            &format!("one lamp {far:.0} px off and {height:.0} degrees up, every other light off, times {gain:.2}, turned to 326, 62, 96, 178, 208 and 292 degrees"),
+        ),
+        "each lamp's streaks on the turned face, tinted and added live",
     )?;
+    let field = turned(wall, 0.0, WALL_CELL);
+    let gain = full_scale(&field, WALL_CELL, [plate::FACE + 1.0, plate::WALL - 1.0]);
+    let band = [plate::FACE - 0.5, GLASS];
+    rows.save(
+        ctx,
+        "wall.png",
+        "light, added",
+        &light_cell(&field, WALL_CELL, gain, band),
+        &blender_row(
+            &sc,
+            1,
+            &format!("one lamp at twelve as strips under the lip, times {gain:.2}"),
+        ),
+        "a lamp's light on the conical wall, turned to its place, tinted and added live",
+    )
+}
+
+/// The gear caps of both layouts under one lamp at twelve: tops dark, sides lit.
+fn caps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
+    for (name, r) in [("cap", plate::CAP), ("cap_compact", COMPACT_CAP)] {
+        let side = 2 * r as usize + 4;
+        let sc = scene(
+            &format!("t50_{name}"),
+            Frame::square(0.0, 0.0, side as f32),
+            MASTER,
+            vec![plate::cap(r)],
+        );
+        let Some(im) = render(ctx, &sc, vec![near_lamp()])?.pop() else {
+            continue;
+        };
+        let field = turned(&im, 0.0, side);
+        let gain = full_scale(&field, side, [r - 8.0, r]);
+        rows.save(
+            ctx,
+            &format!("{name}.png"),
+            "light, added",
+            &light_cell(&field, side, gain, [0.0, r]),
+            &blender_row(&sc, 0, &format!("one lamp at twelve, times {gain:.2}")),
+            "a lamp's light on the gear cap, turned to its place, tinted and added live",
+        )?;
+    }
+    Ok(())
+}
+
+/// One raised block at twelve, lit from the half ring at its left and from the one at its right.
+fn blocks(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
+    let [w, h] = CELL;
+    let mid = 0.5 * (plate::BLOCK[0] + plate::BLOCK[1]);
+    let mats = vec![plate::m::block(), plate::m::block_edge(), plate::m::black()];
+    let part = Part::mesh("block", [0.0, 0.0], 0.0, plate::block(), mats);
+    let frame = Frame::rect(-0.5 * w as f32, -mid - 0.5 * h as f32, w as f32, h as f32);
+    let sc = scene("t50_block", frame, FINE, vec![part]);
+    let ring = |side: f32| {
+        let strips = (1_u8..=21).map(|k| {
+            let [x, y] = polar(LAMP_RING[0], side * 8.0 * f32::from(k));
+            lamp(
+                &format!("ring_{k}"),
+                [x, y, LAMP_RING[1]],
+                [0.0, -mid, 12.0],
+                [30.0, 5.0],
+                NEAR_POWER / 21.0,
+            )
+        });
+        lit(strips.collect())
+    };
+    let sides: Vec<Img> = render(ctx, &sc, vec![ring(-1.0), ring(1.0)])?
+        .iter()
+        .map(|im| img::box_down(im, FINE))
+        .collect();
+    let peak = sides
+        .iter()
+        .flat_map(|im| (0..w * h).map(move |i| img::srgb_decode(im.get(i % w, i / w, 1)) * im.get(i % w, i / w, 3)))
+        .fold(1e-3, f32::max);
+    let cells: Vec<Img> = sides
+        .iter()
+        .map(|im| {
+            Img::from_fn(w, h, 3, |x, y| {
+                let v = img::srgb_encode(img::srgb_decode(im.get(x, y, 1)) * im.get(x, y, 3) / peak);
+                [v, v, v, 1.0]
+            })
+        })
+        .collect();
+    rows.save(
+        ctx,
+        "block.png",
+        "light, added",
+        &img::atlas(&cells, 2),
+        &blender_row(&sc, 0, "two cells, lit by the ring's left half and by its right half"),
+        "the raised block at each thousand, turned to its place, tinted and added live",
+    )
+}
+
+/// The strobe's lens, the tyre lamp and the needle.
+fn sprites(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
     let mut parts = plate::pod();
     parts.extend(plate::lamp_window(true));
     let centre = -0.5 * (STROBE[1] + STROBE[2]);
-    let sc = scene(
-        "t50_strobe",
-        Frame::rect(-40.0, centre - 24.0, 80.0, 48.0),
-        MASTER,
-        parts,
-    );
+    let frame = Frame::rect(-40.0, centre - 24.0, 80.0, 48.0);
+    let sc = scene("t50_strobe", frame, MASTER, parts);
     if let Some(im) = render(ctx, &sc, vec![dark()])?.first() {
         rows.save(
             ctx,
@@ -565,43 +598,6 @@ fn lamps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
                 "the twelve o'clock lens lit from behind, faded out inside 40 px",
             ),
             "the limiter's strobe",
-        )?;
-    }
-    Ok(())
-}
-
-/// The scale's raised block at every 30 degrees, side by side and upright, the tyre lamp and the
-/// needle.
-fn sprites(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
-    let [knee, cap] = METAL;
-    let mats = || vec![plate::m::block(), plate::m::block_edge(), plate::m::black()];
-    let parts = (0..TURNS)
-        .map(|k| {
-            let deg = 360.0 / TURNS as f32 * k as f32;
-            Part::mesh(&format!("block_{k}"), [0.0, 0.0], 0.0, plate::block(), mats()).rotated(deg)
-        })
-        .collect();
-    let sc = scene("t50_blocks", Frame::square(0.0, 0.0, 448.0), FINE, parts);
-    if let Some(im) = render(ctx, &sc, vec![sc.rig.to_json()])?.first() {
-        let [w, h] = CELL;
-        let mut row = Img::new(w * TURNS, h, 4);
-        for k in 0..TURNS {
-            let deg = 360.0 / TURNS as f32 * k as f32;
-            let centre = polar(0.5 * (plate::BLOCK[0] + plate::BLOCK[1]), deg);
-            row.paste(&upright(im, centre, deg, CELL), k * w, 0);
-        }
-        img::cap_highlights(&mut row, knee, cap);
-        rows.save(
-            ctx,
-            "blocks.png",
-            "colour, straight alpha",
-            &row,
-            &blender_row(
-                &sc,
-                0,
-                "twelve cells, one every 30 degrees clockwise from twelve, each turned upright",
-            ),
-            "the raised blocks of the scale: the nearest cell, turned to its thousand",
         )?;
     }
     let mut parts = plate::tell_tale("unlit", [-16.0, 0.0], false);
@@ -622,25 +618,23 @@ fn sprites(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
     let reach = NEEDLE[2] + 5.0;
     let (w, h) = (16.0, reach - NEEDLE[0] + 4.0);
     let sc = scene("t50_needle", Frame::rect(-0.5 * w, -reach, w, h), FINE, needle());
-    let sides = [("needle_l", 180.0), ("needle_r", 0.0)];
-    let rigs = sides
-        .iter()
-        .map(|&(_, az)| Rig::hero(300.0, az).at(0.0, -130.0, 0.0).to_json())
-        .collect();
-    for (i, (im, (file, az))) in render(ctx, &sc, rigs)?.iter().zip(sides).enumerate() {
-        let mut im = img::box_down(im, FINE);
-        img::cap_highlights(&mut im, 0.45, 0.8);
+    let sides = [-1.0, 1.0].map(|k| {
+        lamp(
+            &format!("side_{k}"),
+            [k * 200.0, -130.0, 110.0],
+            [0.0, -130.0, 2.0],
+            [60.0, 240.0],
+            NEEDLE_POWER,
+        )
+    });
+    if let Some(im) = render(ctx, &sc, vec![lit(sides.to_vec())])?.first() {
         rows.save(
             ctx,
-            &format!("{file}.png"),
+            "needle.png",
             "colour, straight alpha",
-            &im,
-            &blender_row(
-                &sc,
-                i,
-                &format!("with the key at {az:.0} degrees, highlights rolled off under 0.8"),
-            ),
-            "the needle; the two lit sides blend as it turns under the fixed key",
+            &img::box_down(im, FINE),
+            &blender_row(&sc, 0, "lit from both sides alike, so it looks the same at every angle"),
+            "the needle, turned to the revs",
         )?;
     }
     Ok(())
@@ -652,11 +646,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
     let mut rows = Rows(Vec::new());
     let nap = suede(ctx, &mut rows)?;
-    hardware(ctx, &mut rows, &nap)?;
-    lamps(ctx, &mut rows)?;
+    housing(ctx, &mut rows, &nap)?;
+    dial_light(ctx, &mut rows)?;
+    caps(ctx, &mut rows)?;
+    blocks(ctx, &mut rows)?;
     sprites(ctx, &mut rows)?;
     let mut md = format!(
-        "# T50Floodlit assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters t50_floodlit build --set t50_floodlit` (recipe `tools/asset-forge/src/recipes/t50_floodlit.rs` and its folder, plate v4 from board v5). The masters are in `D:\\FH6\\dashes\\t50_floodlit\\masters\\`. Positions are 4K px round the dial centre: the cockpit plate covers {}x{} from ({}, {}), each lamp cell and the red wall {POD}x{POD} round the centre (lamps at 326, 62, 96 / 178, 208, 292 degrees clockwise from twelve). `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# T50Floodlit assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters t50_floodlit build --set t50_floodlit` (recipe `tools/asset-forge/src/recipes/t50_floodlit.rs` and its folder, plate v4 from board v5). The masters are in `D:\\FH6\\dashes\\t50_floodlit\\masters\\`. Positions are 4K px round the dial centre: the housing covers {}x{} from ({}, {}); the face's cells (lamps at 326, 62, 96 / 178, 208, 292 degrees clockwise from twelve), the wall and the caps stand round the centre, the wall and the caps with their lamp at twelve; the block and the needle point up. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. Pictures of light are grey: the cluster tints and adds them. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
         COCKPIT[2], COCKPIT[3], COCKPIT[0], COCKPIT[1]
     );
     for r in &rows.0 {
@@ -713,65 +709,71 @@ mod tests {
         assert_eq!(p, plate::face_profile(), "the same grooves on every build");
     }
 
+    /// The value of a square cell at radius `r` and `deg` degrees clockwise from twelve.
+    fn at(field: &[f32], side: usize, r: f32, deg: f32) -> f32 {
+        let [x, y] = polar(r, deg);
+        let half = side as f32 * 0.5;
+        field[(y + half) as usize * side + (x + half) as usize]
+    }
+
     #[test]
-    fn a_streak_runs_to_its_lamp_and_bends_most_at_the_sides() {
-        // At twelve and six the eye, the lamp and the axis lie in one plane.
-        for far in [false, true] {
-            assert!(bend(180.0, 150.0, far).abs() < 0.2);
-        }
-        // Near the lamp the streak meets it; across the dial it leaves it.
-        assert!(bend(96.0, 206.0, false).abs() < 3.0);
-        assert!(bend(96.0, 206.0, true).abs() > 8.0);
-        for [a, _] in LAMPS {
-            for r in [90.0, 150.0, 200.0] {
-                assert!(bend(a, r, true).abs() < 25.0);
+    fn one_lamp_turns_to_every_place() {
+        // A picture with one straight streak from the hub to the rim at twelve.
+        let n = POD as usize * MASTER;
+        let im = Img::from_fn(n, n, 4, |x, y| {
+            let (x, y) = (x as f32 + 0.5 - n as f32 * 0.5, y as f32 + 0.5 - n as f32 * 0.5);
+            let v = if x.atan2(-y).to_degrees().abs() < 2.0 { 1.0 } else { 0.0 };
+            [v, v, v, 1.0]
+        });
+        for [deg, _] in LAMPS {
+            let field = turned(&im, deg, FACE_CELL);
+            for r in [100.0, 150.0, 200.0] {
+                assert!(at(&field, FACE_CELL, r, deg) > 0.9, "the streak to {deg} at {r} px");
+                assert!(at(&field, FACE_CELL, r, deg + 9.0) < 0.05);
+                assert!(at(&field, FACE_CELL, r, deg - 9.0) < 0.05);
             }
         }
     }
 
     #[test]
-    fn a_lamp_picture_keeps_its_streak_on_the_lamp() {
-        // A picture with one straight streak from the cap to the rim at the lamp's angle.
-        let deg = 62.0;
-        let n = POD as usize * MASTER;
-        let im = Img::from_fn(n, n, 4, |x, y| {
-            let (x, y) = (x as f32 + 0.5 - n as f32 * 0.5, y as f32 + 0.5 - n as f32 * 0.5);
-            let off = (x.atan2(-y).to_degrees() - deg + 540.0).rem_euclid(360.0) - 180.0;
-            let v = if off.abs() < 1.5 { 1.0 } else { 0.0 };
-            [v, v, v, 1.0]
-        });
-        let field = light_field(&im, deg);
-        let side = POD as usize;
-        let at = |r: f32, a: f32| {
-            let [x, y] = polar(r, a);
-            field[(y + POD * 0.5) as usize * side + (x + POD * 0.5) as usize]
-        };
-        for r in [100.0, 150.0, 200.0] {
-            assert!(at(r, deg - bend(deg, r, false)) > 0.9, "the streak at {r} px");
-            assert!(at(r, deg + 12.0) < 0.05);
-        }
-        assert!((full_scale(&[field], 0.002) - 1.0).abs() < 1e-3);
+    fn a_picture_of_light_keeps_to_its_ring_and_weak_light_deepens() {
+        let side = 40;
+        let cell = light_cell(&vec![0.05; side * side], side, 2.0, [8.0, 16.0]);
+        let value = |x: usize, ch: usize| img::srgb_decode(cell.get(x, side / 2, ch));
+        assert!((value(32, 0) - 0.1).abs() < 1e-3);
+        assert!(value(32, 1) < 0.8 * value(32, 0), "green falls faster");
+        assert_eq!((value(22, 0), value(38, 0)), (0.0, 0.0));
+        let full = light_cell(&vec![1.0; side * side], side, 1.0, [8.0, 16.0]);
+        assert!((full.get(32, side / 2, 1) - full.get(32, side / 2, 0)).abs() < 1e-6);
     }
 
     #[test]
-    fn strong_light_pales_and_no_light_stays_black() {
-        assert_eq!(glow(0.0, BLUE), [0.0; 3]);
-        let [r, g, b] = glow(1.0, BLUE);
-        assert!(r < g && g < b && b < 1.0, "{r} {g} {b}");
-        // The dimmer the light, the deeper its colour.
-        let faint = glow(0.05, BLUE);
-        assert!(faint[1] / faint[2] < g / b);
+    fn the_brightest_light_becomes_full_scale() {
+        let side = 100;
+        let field: Vec<f32> = (0..side * side)
+            .map(|i| if radius(i, side) < 30.0 { 0.25 } else { 9.0 })
+            .collect();
+        assert!((full_scale(&field, side, [0.0, 30.0]) - 4.0).abs() < 1e-3);
+        assert_eq!(full_scale(&field, side, [500.0, 600.0]), 1.0);
     }
 
     #[test]
-    fn the_red_wall_covers_the_wall_only() {
-        let side = POD as usize;
-        let wall = red_wall(&vec![vec![0.5; side * side]; LAMPS.len()], 1.0);
-        let alpha = |r: f32| wall.get((r + POD * 0.5) as usize, side / 2, 3);
-        assert!(alpha(219.0) > 0.99);
-        assert!(alpha(150.0) == 0.0 && alpha(240.0) == 0.0);
-        assert!(wall.get((219.0 + POD * 0.5) as usize, side / 2, 0) > 0.8);
-        assert!(wall.get((219.0 + POD * 0.5) as usize, side / 2, 1) < 0.5);
+    fn the_studio_lights_nothing_inside_the_lip() {
+        let mut im = Img::from_fn(600, 600, 4, |_, _| [0.5; 4]);
+        without_dial(&mut im, [300.0, 300.0]);
+        assert_eq!(im.get(300, 300, 0), 0.0);
+        assert_eq!(im.get(300 + 231, 300, 0), 0.0);
+        assert!((im.get(300 + 236, 300, 0) - 0.5).abs() < 1e-4);
+        assert_eq!(im.get(300, 300, 3), 0.5, "the dial stays covered");
+    }
+
+    #[test]
+    fn a_lamp_is_brightest_at_its_own_place() {
+        assert!((-8_i8..8).all(|k| (bell(f32::from(k) * 8.0) < bell(f32::from(k + 1) * 8.0)) == (k < 0)));
+        let near = near_lamp();
+        assert_eq!(near["lights"].as_array().map(Vec::len), Some(17));
+        // A streak as bright at the cap as at the rim needs a lamp many dials away.
+        assert!(FAR[0] > 30.0 * plate::FACE);
     }
 
     #[test]
@@ -790,28 +792,14 @@ mod tests {
     }
 
     #[test]
-    fn a_turned_cell_comes_back_upright() {
-        // A white bar 6 px wide at 90 degrees lies flat in the picture and stands in its cell.
-        let n = 448 * FINE;
-        let im = Img::from_fn(n, n, 4, |x, y| {
-            let x = (x as f32 + 0.5 - n as f32 * 0.5) / FINE as f32;
-            let y = (y as f32 + 0.5 - n as f32 * 0.5) / FINE as f32;
-            let on = (plate::BLOCK[0]..plate::BLOCK[1]).contains(&x) && y.abs() < 3.0;
-            [1.0, 1.0, 1.0, if on { 1.0 } else { 0.0 }]
-        });
-        let cell = upright(&im, polar(203.5, 90.0), 90.0, CELL);
-        assert!(cell.get(8, 17, 3) > 0.99 && cell.get(8, 5, 3) > 0.99);
-        assert!(cell.get(1, 17, 3) < 0.01 && cell.get(8, 1, 3) < 0.01);
-    }
-
-    #[test]
     fn the_needle_points_up_with_a_red_tip() {
         let parts = needle();
         assert_eq!(parts.len(), 2);
         let top = |p: &Part| verts(p).iter().map(|v| -v[1]).fold(f32::MIN, f32::max);
         assert_eq!(top(&parts[0]), NEEDLE[1]);
         assert_eq!(top(&parts[1]), NEEDLE[2]);
-        // It ends in a flat of 5 px, not in a hairline.
+        // It ends in a flat, not in a hairline, and short of the raised blocks.
+        assert!(NEEDLE[2] < plate::BLOCK[0] - 5.0);
         let tip = verts(&parts[1])
             .iter()
             .filter(|v| -v[1] == NEEDLE[2])
