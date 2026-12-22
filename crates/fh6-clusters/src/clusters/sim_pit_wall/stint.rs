@@ -1,12 +1,9 @@
-//! A practice lap for the review pictures.
+//! A practice lap for the review pictures of a dash that draws what it has learned.
 //!
-//! This dash draws what it has learned about the car, so a review state that is held from the
-//! first frame shows an empty sheet. A [`Stint`] is the drive before such a picture: one lap in
-//! the car of a given packet, and the way from there to that packet. The lap reaches every
-//! direction of the g-g diagram and pulls at full throttle from 2,200 rpm to the shift.
-//!
-//! It is written to move to `review`, beside `settle_race` and `settle_wet`, so it uses nothing
-//! of this dash.
+//! Such a dash shows an empty sheet in a review state that is held from the first frame. A
+//! [`Stint`] is the drive before the picture: one lap in the car of a given packet, and the way
+//! from there to that packet. The lap reaches every direction of the g-g diagram and pulls at
+//! full throttle from 2,200 rpm to the shift.
 use crate::review::{LIMITER_RPM, NEUTRAL, SEQUENCE_DT};
 use fh6_core::FH6TelemetryData;
 
@@ -91,8 +88,10 @@ const TO_THE_BRAKES: [Key; WAY] = [
 /// The car is at the packet's speed after this share of the way, and rests there for the last
 /// of it.
 const AT_SPEED: f32 = 0.85;
-/// Seconds into a stop when the road's small wobble has died away.
-const STILL_FROM_S: f32 = 5.0;
+/// The road is at its roughest from this speed (mph), and smooth again for the last of the way
+/// (s), so that the packet holds its own G from its first frame.
+const ROUGH_MPH: f32 = 30.0;
+const SMOOTH_S: f32 = 0.5;
 
 /// The speed the lap starts at (mph), in 2nd.
 const START_MPH: f32 = 17.0;
@@ -138,6 +137,15 @@ fn along(keys: &[Key], t: f32) -> [f32; 2] {
     })
 }
 
+/// The bumps, and the driver's hands: what they add at `t` seconds to the lateral and the
+/// longitudinal G.
+fn road(t: f32) -> [f32; 2] {
+    [
+        0.045 * (12.3 * t).sin() + 0.03 * (21.7 * t + 1.0).sin(),
+        0.035 * (9.1 * t + 2.0).sin() + 0.03 * (17.9 * t).sin(),
+    ]
+}
+
 /// Full-throttle power at `share` of the limiter (W). It meets the review states' power at the
 /// limiter, and peaks 6% above it at 87% of the revs.
 fn full_power(share: f32) -> f32 {
@@ -168,7 +176,7 @@ pub(super) struct Stint {
 impl Stint {
     /// The drive that ends where `to` begins, in the car of `to`, whose engine cuts out at
     /// `limiter_rpm`.
-    pub fn to(to: &FH6TelemetryData, limiter_rpm: f32) -> Self {
+    pub(super) fn to(to: &FH6TelemetryData, limiter_rpm: f32) -> Self {
         let last = if to.speed_ms < 1.0 {
             &TO_A_STOP
         } else if to.brake > 25 {
@@ -223,17 +231,11 @@ impl Iterator for Stint {
         let to_mph = self.to.speed_ms * MPH_PER_MS;
         let stopping = self.to.speed_ms < 1.0;
         let on_way = t - length(&LAP);
-        let moving = !stopping || on_way <= STILL_FROM_S;
-
-        let [mut lat, mut long] = if on_way <= 0.0 {
+        let [lat, mut long] = if on_way <= 0.0 {
             along(&LAP, t)
         } else {
             along(&self.way, on_way)
         };
-        if moving {
-            // The road, and the driver's hands.
-            lat += 0.03 * (36.6 * t).sin() + 0.02 * (14.2 * t + 1.0).sin();
-        }
 
         let mut own = None;
         if on_way <= 0.0 {
@@ -275,6 +277,12 @@ impl Iterator for Stint {
             self.lift -= SEQUENCE_DT;
         }
 
+        let brake = (-long / 1.3).clamp(0.0, 1.0);
+        let rough = (self.mph / ROUGH_MPH)
+            .min(left as f32 * SEQUENCE_DT / SMOOTH_S)
+            .min(1.0);
+        let bumps = road(t).map(|g| g * rough);
+
         let speed = self.mph / MPH_PER_MS;
         if on_way <= 0.0 {
             self.mph = (self.mph + long * G * SEQUENCE_DT * MPH_PER_MS).max(0.0);
@@ -288,14 +296,14 @@ impl Iterator for Stint {
             current_engine_rpm: rpm,
             speed_ms: speed,
             velocity_z: speed,
-            acceleration_x: lat * G,
-            acceleration_z: long * G,
+            acceleration_x: (lat + bumps[0]) * G,
+            acceleration_z: (long + bumps[1]) * G,
             angular_velocity_y: if speed > 2.0 { lat * G / speed } else { 0.0 },
             power_watts: full_power(rpm / self.limiter) * throttle,
             boost_psi: 18.0 * throttle - 2.0,
             gear: self.gear,
             accel: (throttle * 255.0).round() as u8,
-            brake: ((-long / 1.3).clamp(0.0, 1.0) * 255.0).round() as u8,
+            brake: (brake * 255.0).round() as u8,
             car_ordinal: self.to.car_ordinal,
             ..Default::default()
         })
@@ -360,7 +368,7 @@ mod tests {
                 last.lateral_g() - to.lateral_g(),
                 last.longitudinal_g() - to.longitudinal_g(),
             ];
-            assert!(step.iter().all(|g| g.abs() < 0.08), "{at:?}: {step:?} g off");
+            assert!(step.iter().all(|g| g.abs() < 0.01), "{at:?}: {step:?} g off");
             let under = to.current_engine_rpm.min(WAY_TOP * limiter);
             assert!((last.current_engine_rpm / under - 1.0).abs() < 0.02, "{at:?}");
         }

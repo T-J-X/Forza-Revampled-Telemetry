@@ -7,8 +7,8 @@
 //!
 //! Order (ComfyUI first, Blender last; AGENTS.md rule 14):
 //! - **Granite (ComfyUI):** one SDXL macro of a black granite surface plate ([`GRANITE`]: base,
-//!   refiner, 4x upscale to 4096 px), its brightness made neutral before Blender reads it. The
-//!   beds' rims are cut from it. One tile is wider than the widest rim and each stone part names
+//!   refiner, 4x upscale to 4096 px). Blender takes the crystals' places from it and their brightness
+//!   from a measured slab of black gabbro ([`stone_tile`]). The beds' rims are cut from it. One tile is wider than the widest rim and each stone part names
 //!   where on the tile it is cut ([`granite`]), so no tile edge falls on the stone and the seam
 //!   repaint is left out: both seeds of the r4 grain (650401, 650402) failed on the cross and the
 //!   crack streaks which that pass leaves.
@@ -21,7 +21,8 @@
 //!   the lit tips, the hairline and the index marks.
 //!
 //! Every picture has three keys, [`SWING`]: `_0` is −135°, `_1` −160°, `_2` −110°; the cluster
-//! cross-fades them with the virtual light. Print, numerals, ticks, the trace, the lit pipe and the
+//! cross-fades them with the virtual light. Blender renders each key one lamp at a time and the
+//! recipe adds the lamps up ([`LAYERS`]), so their balance changes without another render. Print, numerals, ticks, the trace, the lit pipe and the
 //! digits are the cluster's own drawing over the plates.
 //!
 //! `cargo run --release -p asset-forge -- --masters sim_pit_wall build --set sim_pit_wall`
@@ -52,8 +53,8 @@ use std::time::Duration;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/sim_pit_wall";
-/// Cycles samples of every picture.
-const SAMPLES: u32 = 256;
+/// Cycles samples of every layer: ten of them make 640 for each key of a picture.
+const SAMPLES: u32 = 64;
 /// Render px per runtime px: the plates, and the small sprites.
 const PLATE_SCALE: f32 = 2.0;
 const SPRITE_SCALE: f32 = 4.0;
@@ -339,6 +340,10 @@ const WALL: u8 = 2;
 const SUNK: u8 = 3;
 /// Segments of a rolled edge.
 const ROLL: usize = 8;
+/// How far the polished cut round a pocket falls for each px of its width: 30°. Seen from straight
+/// above, a face tilted by t mirrors what stands 90° - 2t up, so this cut mirrors the lights round
+/// the bench ([`rig`]), and one of 45° would mirror the dark horizon.
+const CUT_FALL: f32 = 0.577;
 
 /// A machined block: its outline, the height of its top, the radius its outer edge is rolled over
 /// and the pocket cut into it.
@@ -350,7 +355,7 @@ struct Block {
     pocket: Option<Pocket>,
 }
 
-/// A pocket: its opening, its depth and the width of the polished 45° cut round it.
+/// A pocket: its opening, its depth and the width of the polished cut round it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Pocket {
     rect: Rect,
@@ -396,17 +401,18 @@ impl Block {
             return loft(&bands, Some((face, self.top, BODY)));
         };
         let lip = p.rect.inset(-p.cut);
+        let sill = self.top - p.cut * CUT_FALL;
         bands.push(Band {
             slot: BODY,
             through: vec![(face, self.top), (lip, self.top)],
         });
         bands.push(Band {
             slot: EDGE,
-            through: vec![(lip, self.top), (p.rect, self.top - p.cut)],
+            through: vec![(lip, self.top), (p.rect, sill)],
         });
         bands.push(Band {
             slot: WALL,
-            through: vec![(p.rect, self.top - p.cut), (p.rect, self.top - p.depth)],
+            through: vec![(p.rect, sill), (p.rect, self.top - p.depth)],
         });
         loft(&bands, Some((p.rect, self.top - p.depth, SUNK)))
     }
@@ -522,7 +528,11 @@ mod m {
     }
     /// The pens' turned bronze bush.
     pub fn bronze() -> Mat {
-        mat::spun([0.72, 0.45, 0.21]).rough(0.24).named("spw_bronze")
+        Mat::new("spw_turned", "spw_bronze")
+            .color([0.72, 0.45, 0.21])
+            .rough(0.24)
+            .set("aniso", 0.9)
+            .set("grain", 0.8)
     }
     /// The unlit light pipe: smoked acrylic under a clear skin.
     pub fn pipe() -> Mat {
@@ -534,31 +544,54 @@ mod m {
     }
 }
 
-/// Lapped black granite, cut from the neutral texture `texture`: one tile per `tile` px, the part's
-/// lower left corner (`corner`, local px) `cut` px into it.
-fn granite(name: &str, texture: &Path, tile: f32, corner: [f32; 2], cut: [f32; 2]) -> Mat {
+/// The stone: the granite's map ([`normal_scores`]) and its tile on either layout.
+#[derive(Debug, Clone, PartialEq)]
+struct Stone {
+    map: PathBuf,
+    full: Tile,
+    compact: Tile,
+}
+
+/// A tile of the stone: how many local px it covers, and the median and the deviation of its
+/// albedo's bell curve ([`stone_tile`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Tile {
+    px: f32,
+    median: f32,
+    sigma: f32,
+}
+
+/// Lapped black granite, cut from `map`: the part's lower left corner (`corner`, local px) lies
+/// `cut` px into a tile. It scatters light widely, as a lapped face does, so the lamps lay no haze
+/// over its crystals.
+fn granite(name: &str, map: &Path, tile: Tile, corner: [f32; 2], cut: [f32; 2]) -> Mat {
     Mat::new("spw_granite", name)
-        .color(GRANITE_DARK)
-        .rough(0.34)
-        .set("light", serde_json::json!(GRANITE_LIGHT))
-        .set("texture", texture.to_string_lossy().to_string())
-        .set("tile_px", tile)
+        .color(GRANITE_TINT[0])
+        .rough(0.52)
+        .set("pale", serde_json::json!(GRANITE_TINT[1]))
+        .set("median", tile.median)
+        .set("sigma", tile.sigma)
+        .set("texture", map.to_string_lossy().to_string())
+        .set("tile_px", tile.px)
         // Blender's y points up.
         .set(
             "origin_px",
             serde_json::json!([corner[0] - cut[0], -corner[1] - cut[1]]),
         )
         .set("spread", GRANITE_SPREAD)
-        .set("from_sd", GRANITE_CRYSTALS[0])
-        .set("to_sd", GRANITE_CRYSTALS[1])
 }
 
-/// The stone's matrix and its palest crystals (linear albedo).
-const GRANITE_DARK: [f32; 3] = [0.040, 0.041, 0.043];
-const GRANITE_LIGHT: [f32; 3] = [0.46, 0.45, 0.43];
-/// Where on the texture's brightness (in deviations from its mean) a crystal starts to show and
-/// where it is at its palest.
-const GRANITE_CRYSTALS: [f32; 2] = [0.5, 2.4];
+/// The stone's brightness, after a photo of a polished slab of black gabbro, the rock that black
+/// surface plates are cut from ("Antik Nero gabbro texture Luhove deposit Ukraine", Wikimedia
+/// Commons, CC BY-SA 4.0; looked at and measured, not copied). Over that slab the logarithm of the
+/// luminance follows a bell curve: 0.0093, 0.0187, 0.0301, 0.0528, 0.1224 and 0.2241 at 5, 25, 50,
+/// 75, 95 and 99%. So the ground is not one black and the crystals are not one grey: the palest
+/// twentieth starts 4.1 times over the median. The lamps' reflection, the same over ground and
+/// crystals, takes part of that away, so the albedo spreads a little wider than the slab's picture.
+const GRANITE_MEDIAN: f32 = 0.055;
+const GRANITE_BRIGHT: f32 = 5.5;
+/// The slab's colour (RGB over its luminance) in its darkest quarter and in its palest fiftieth.
+const GRANITE_TINT: [[f32; 3]; 2] = [[0.86, 1.03, 1.12], [0.95, 1.01, 1.03]];
 /// One tile on the g-g rim and on the full bed's ends, and on the compact bed's ends (local px). At
 /// 341 px the master has 12 px per 4K px, so SDXL's crystals come out one to three px across.
 const GRANITE_TILE: f32 = 341.0;
@@ -579,14 +612,14 @@ const GRANITE: Recipe = Recipe {
                reflection, glitter, stars, night sky, bokeh, white granite, colour",
     seed: 650_501,
 };
-/// One standard deviation of the neutral granite round its mid-grey mean, and the window (radius,
-/// texture px) over which mean and deviation are evened out: several crystals wide.
+/// One deviation of the granite's map round its mid grey, and the window (radius, texture px) over
+/// which the macro's mean and deviation are evened out first: several crystals wide.
 const GRANITE_SPREAD: f32 = 0.12;
 const GRANITE_WINDOW: usize = 160;
-/// Version of that normalisation; a change re-renders the scenes that read the file.
-const GRANITE_NORMALISE: &[u8] = b"sim_pit_wall granite neutral v1";
+/// Version of that map; a change re-renders the scenes that read the file.
+const GRANITE_MAP: &[u8] = b"sim_pit_wall granite normal scores v2";
 
-/// bpy added to the hero script before it builds the scene. Both builders use the hero script's
+/// bpy added to the hero script before it builds the scene. The builders use the hero script's
 /// helpers (`principled`, `coords`, `M`, `vec3`, `node`, `lk`, `noise`, `bump`, `setin`).
 pub const BPY_MATERIALS: &str = r#"
 def mat_spw_brushed(d):
@@ -616,10 +649,19 @@ def mat_spw_brushed(d):
     bump(nt, bs, h, 0.3, g * 0.4)
     return m
 
+def mat_spw_turned(d):
+    # Metal turned on a lathe. Its grooves scatter light across themselves, so it shines towards the
+    # lamp and away from it; the hero script's 'spun' shines a quarter turn from there.
+    m = mat_metal(dict(d, finish='spun'))
+    for n in m.node_tree.nodes:
+        if n.type == 'BSDF_PRINCIPLED':
+            setin(n, 'Anisotropic Rotation', 0.25)
+    return m
+
 def mat_spw_granite(d):
-    # Lapped granite from the neutral texture (mean 0.5, one deviation = 'spread'): a dark matrix
-    # whose brightest grains are pale crystals, the matrix a little rougher than the crystals. The
-    # texture is mapped flat in local px, one tile per 'tile_px' from 'origin_px'.
+    # Lapped stone from a map of normal scores (mid grey is the median, one deviation = 'spread').
+    # Its brightness is median * exp(sigma * score); the ground is bluer and a little rougher than
+    # the crystals. The map lies flat in local px, one tile per 'tile_px' from 'origin_px'.
     m, nt, bs = principled(d['name'])
     x, y, z, r, th = coords(nt)
     im = node(nt, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
@@ -633,17 +675,22 @@ def mat_spw_granite(d):
     bw = node(nt, 'ShaderNodeRGBToBW')
     lk(nt, im.outputs['Color'], bw.inputs[0])
     sd = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', bw.outputs[0], 0.5), max(float(d.get('spread', 0.1)), 1e-3))
-    grain = node(nt, 'ShaderNodeMapRange', clamp=True, interpolation_type='SMOOTHSTEP')
+    bright = M(nt, 'MULTIPLY', M(nt, 'POWER', math.exp(float(d['sigma'])), sd), float(d['median']))
+    # 0 in the ground, 1 in the palest crystals: from one deviation under the median to two over it.
+    grain = node(nt, 'ShaderNodeMapRange', clamp=True)
     lk(nt, sd, grain.inputs['Value'])
-    grain.inputs['From Min'].default_value = float(d.get('from_sd', 0.5))
-    grain.inputs['From Max'].default_value = float(d.get('to_sd', 2.4))
+    grain.inputs['From Min'].default_value = -1.0
+    grain.inputs['From Max'].default_value = 2.0
     k = grain.outputs['Result']
-    dark, light = d['color'], d['light']
+    ground, pale = d['color'], d['pale']
     mx = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
     lk(nt, k, mx.inputs[0])
-    mx.inputs[6].default_value = (dark[0], dark[1], dark[2], 1.0)
-    mx.inputs[7].default_value = (light[0], light[1], light[2], 1.0)
-    lk(nt, mx.outputs[2], bs.inputs['Base Color'])
+    mx.inputs[6].default_value = (ground[0], ground[1], ground[2], 1.0)
+    mx.inputs[7].default_value = (pale[0], pale[1], pale[2], 1.0)
+    col = node(nt, 'ShaderNodeVectorMath', operation='SCALE')
+    lk(nt, mx.outputs[2], col.inputs[0])
+    lk(nt, M(nt, 'MINIMUM', bright, 0.7), col.inputs[3])
+    lk(nt, col.outputs[0], bs.inputs['Base Color'])
     setin(bs, 'Metallic', 0.0)
     setin(bs, 'IOR', 1.54)
     rough = float(d.get('rough', 0.34))
@@ -652,6 +699,7 @@ def mat_spw_granite(d):
     return m
 
 BUILDERS['spw_brushed'] = mat_spw_brushed
+BUILDERS['spw_turned'] = mat_spw_turned
 BUILDERS['spw_granite'] = mat_spw_granite
 "#;
 
@@ -682,6 +730,35 @@ const SURROUND: f32 = 0.032;
 const STRIPS: f32 = 0.012;
 /// The studio world, for the round parts.
 const HDRI: f32 = 0.04;
+
+/// A layer of light: one Cycles picture for each key, with only these lamps lit. Light adds up, so
+/// the sum of a key's layers is what Cycles gives with every lamp lit.
+struct Layer {
+    name: &'static str,
+    /// Its lamps in [`rig`]; none for the studio world's own light.
+    lamps: &'static [&'static str],
+    /// What it is multiplied by in the sum: 1 keeps the power its lamps were rendered at.
+    share: f32,
+}
+
+impl Layer {
+    const fn new(name: &'static str, lamps: &'static [&'static str], share: f32) -> Self {
+        Self { name, lamps, share }
+    }
+}
+
+const LAYERS: [Layer; 10] = [
+    Layer::new("key", &["key"], 1.0),
+    Layer::new("strips", &["rim", "kick"], 1.0),
+    Layer::new("sky", &["sky"], 1.0),
+    Layer::new("pool", &["pool"], 1.0),
+    Layer::new("north", &["north"], 1.0),
+    Layer::new("cyc_n", &["cyc_n"], 1.0),
+    Layer::new("cyc_e", &["cyc_e"], 1.0),
+    Layer::new("cyc_s", &["cyc_s"], 1.0),
+    Layer::new("cyc_w", &["cyc_w"], 1.0),
+    Layer::new("world", &[], 1.0),
+];
 
 /// The bench's light for hardware `span` px across round `at`, from film still 03 (black titanium:
 /// a near-black face, one thin line on the top edge, one soft pool in the middle).
@@ -856,7 +933,7 @@ fn clamp_block() -> Block {
 }
 
 /// The rev recorder's fixed parts, its bed's ends cut from the granite `stone`.
-fn rev_parts(b: &RevBench, stone: &Path, tile: f32) -> Vec<Part> {
+fn rev_parts(b: &RevBench, stone: &Path, tile: Tile) -> Vec<Part> {
     let k = b.k;
     let floor = z::FLOOR * k;
     let block = |rect: Rect, top: f32, roll: f32| Block::new(rect, top * k, roll * k);
@@ -893,12 +970,12 @@ fn rev_parts(b: &RevBench, stone: &Path, tile: f32) -> Vec<Part> {
 }
 
 /// The g-g recorder's fixed parts, its bed's rim cut from the granite `stone`.
-fn gg_parts(stone: &Path) -> Vec<Part> {
+fn gg_parts(stone: &Path, tile: Tile) -> Vec<Part> {
     let floor = z::FLOOR;
     let metal_part =
         |name: &str, b: Block, face: Mat, sunk: Mat| b.part(name, floor, [face, m::edge(), m::wall(), sunk]);
     let r = gg::STONE;
-    let g = granite("spw_granite_rim", stone, GRANITE_TILE, [r.x, r.y + r.h], GG_CUT);
+    let g = granite("spw_granite_rim", stone, tile, [r.x, r.y + r.h], GG_CUT);
     let [tray, rim, side, top] = gg_blocks();
     let mut v = vec![
         metal_part("gg_tray", tray, m::cast(), m::black()),
@@ -990,7 +1067,7 @@ fn tip_parts() -> Vec<Part> {
 }
 
 /// Every picture of the set, its stone cut from the neutral granite `stone`.
-fn pieces(stone: &Path) -> Vec<Piece> {
+fn pieces(stone: &Stone) -> Vec<Piece> {
     let sprite = |file, what, frame: [f32; 4], light, parts| Piece {
         file,
         what,
@@ -1000,8 +1077,8 @@ fn pieces(stone: &Path) -> Vec<Piece> {
         parts,
         gates: highlight_gates(frame).to_vec(),
     };
-    let mut full = rev_parts(&REV, stone, GRANITE_TILE);
-    full.extend(gg_parts(stone));
+    let mut full = rev_parts(&REV, &stone.map, stone.full);
+    full.extend(gg_parts(&stone.map, stone.full));
     full.extend(clamp_parts());
     let mut gates = highlight_gates(PLATE).to_vec();
     gates.extend(rev_gates(&REV));
@@ -1042,7 +1119,7 @@ fn pieces(stone: &Path) -> Vec<Piece> {
             frame: COMPACT,
             scale: PLATE_SCALE,
             light: COMPACT_LIGHT,
-            parts: rev_parts(&REV_COMPACT, stone, GRANITE_TILE_COMPACT),
+            parts: rev_parts(&REV_COMPACT, &stone.map, stone.compact),
             gates: compact_gates,
         },
         sprite(
@@ -1146,23 +1223,43 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let scratch = ctx.scratch("sim_pit_wall")?;
 
     // 1. ComfyUI: the granite.
-    let stone = granite_texture(&ctx.paths, &scratch.join("textures"))?;
+    let map = granite_texture(&ctx.paths, &scratch.join("textures"))?;
+    let scores = img::load(&map)?;
+    let stone = Stone {
+        full: stone_tile(&scores, GRANITE_TILE),
+        compact: stone_tile(&scores, GRANITE_TILE_COMPACT),
+        map,
+    };
+    drop(scores);
+    println!("  granite: full {:?}, compact {:?}", stone.full, stone.compact);
     let mut rows = vec![format!(
-        "| (no runtime file: cut into the plates' rims) | black granite macro | 4096x4096 | master | comfyui:sim_pit_wall::GRANITE (SDXL base 1.0 + refiner, 1024², 4x-UltraSharp, no seam pass) seed={seed}, made neutral over a {GRANITE_WINDOW} px window (deviation {GRANITE_SPREAD}): `{file}` | CreativeML Open RAIL++-M output (SDXL; upscaler CC BY-NC-SA 4.0); MIT (asset-forge) | the g-g bed's rim and the rev bed's two ends; one tile covers {GRANITE_TILE} px |",
+        "| (no runtime file: cut into the plates' rims) | black granite macro | 4096x4096 | master | comfyui:sim_pit_wall::GRANITE (SDXL base 1.0 + refiner, 1024², 4x-UltraSharp, no seam pass) seed={seed}, evened out over a {GRANITE_WINDOW} px window and mapped to normal scores (deviation {GRANITE_SPREAD}): `{file}`; albedo median {median:.4} and deviation {sigma:.2} on a bell curve | CreativeML Open RAIL++-M output (SDXL; upscaler CC BY-NC-SA 4.0); MIT (asset-forge) | the g-g bed's rim and the rev bed's two ends; one tile covers {GRANITE_TILE} px |",
         seed = GRANITE.seed,
-        file = file_name(&stone),
+        file = file_name(&stone.map),
+        median = stone.full.median,
+        sigma = stone.full.sigma,
     )];
     if let Some(m) = &ctx.paths.masters {
-        copy_master(m, "comfyui", &stone)?;
+        copy_master(m, "comfyui", &stone.map)?;
     }
 
     // 2. Blender: the plates and the sprites, levelled, reduced to 1:1 and measured.
     let (mut shots, mut faults) = (Vec::new(), Vec::new());
     for piece in pieces(&stone) {
         let scene = piece.scene();
-        let beauty = render(&scene, &ctx.paths, &scratch.join(piece.file))?;
-        for (i, master) in beauty.iter().enumerate() {
-            let mut im = img::load(master)?.to_channels(4);
+        let layers = scratch.join(piece.file);
+        render(&scene, &ctx.paths, &layers)?;
+        for i in 0..SWING.len() {
+            let mut im = mixed(&layers, i, |l| l.share)?;
+            let st = plate_stats(&im);
+            if let Some(why) = st.fault() {
+                return Err(tool_err("blender", format!("{} at key {i}: {why} ({st})", piece.file)));
+            }
+            let master = layers.join(format!("{}_{i}_master.png", piece.file));
+            img::write_file(&master, &img::encode_png(&im, true, true)?)?;
+            if let Some(m) = &ctx.paths.masters {
+                copy_master(m, &format!("hero_{}", scene.name), &master)?;
+            }
             level(&mut im);
             let image = img::box_down(&im, piece.scale.round().max(1.0) as usize);
             let name = format!("{}_{i}.png", piece.file);
@@ -1183,15 +1280,16 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             println!("  {name}: {readings}");
             let az = key_azimuth(&scene, i);
             let row = format!(
-                "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {w}x{h} | {{bytes}} KB | blender:hero (sim_pit_wall::pieces, Cycles {SAMPLES} samples, seed 0, ortho at {scale} px per local px, levelled at exposure {EXPOSURE} with a {KNEE} to {CAP} knee, box-filtered to 1:1); {readings} | MIT (asset-forge) | frame x {x}, y {y} in local px; cross-faded with the virtual light. Master `hero_{scene}/{file}` |",
+                "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {w}x{h} | {{bytes}} KB | blender:hero (sim_pit_wall::pieces, one lamp at a time: {n} layers of {SAMPLES} Cycles samples, seed 0, ortho at {scale} px per local px, added up and levelled at exposure {EXPOSURE} with a {KNEE} to {CAP} knee, box-filtered to 1:1); {readings} | MIT (asset-forge) | frame x {x}, y {y} in local px; cross-faded with the virtual light. Master `hero_{scene}/{file}` |",
                 what = piece.what,
+                n = LAYERS.len(),
                 w = image.w,
                 h = image.h,
                 scale = piece.scale,
                 x = piece.frame[0],
                 y = piece.frame[1],
                 scene = scene.name,
-                file = file_name(master),
+                file = file_name(&master),
             );
             shots.push(Shot { name, image, row });
         }
@@ -1224,15 +1322,15 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## Masters\n\nIn `D:\\FH6\\dashes\\sim_pit_wall\\masters\\` (Drive as the fallback), copied by `--masters sim_pit_wall`: the SDXL macro and its neutral copy in `comfyui/`, the 16-bit Blender outputs in one `hero_sim_pit_wall_<picture>/` folder each.\n");
+    md.push_str("\n## Masters\n\nIn `D:\\FH6\\dashes\\sim_pit_wall\\masters\\` (Drive as the fallback), copied by `--masters sim_pit_wall`: the SDXL macro, its 1024 px base and its map in `comfyui/`, the 16-bit mixed pictures at 2x (sprites 4x), before levelling, in one `hero_sim_pit_wall_<picture>/` folder each.\n");
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
     println!("  wrote {DIR}/ ({} pictures + ASSETS.md)", shots.len());
     Ok(())
 }
 
-/// The neutral granite in `dir`: the SDXL macro (made once per prompt, seed and models), then its
-/// brightness evened out ([`img::neutral_luma`]). The file's name carries the fingerprint of both
-/// steps, so the scenes that read it re-render when one changes.
+/// The granite's map in `dir`: the SDXL macro (made once per prompt, seed and models), then its
+/// brightness as normal scores ([`normal_scores`]). The file's name carries the fingerprint of
+/// both steps, so the scenes that read it re-render when one changes.
 fn granite_texture(paths: &Paths, dir: &Path) -> Result<PathBuf> {
     std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     let raw = dir.join(format!("{}.png", GRANITE.name));
@@ -1252,7 +1350,24 @@ fn granite_texture(paths: &Paths, dir: &Path) -> Result<PathBuf> {
         println!("  comfyui granite, seed {}", GRANITE.seed);
         let c = Comfy::connect(paths)?;
         job.refiner = Models::probe(&c).refiner.map(|m| (m, 0.8));
-        let made = c.run_retry(&sdxl::build(&job), Duration::from_secs(900));
+        // The 1024 px picture first: Asset check lays it beside the master (A12). ComfyUI keeps it, so
+        // the second job only scales it up.
+        let small = Job {
+            upscale: None,
+            ..job.clone()
+        };
+        let made = c
+            .run_retry(&sdxl::build(&small), Duration::from_secs(900))
+            .and_then(|pngs| {
+                if let Some(png) = pngs.first() {
+                    let base = dir.join(format!("{}_base_1024.png", GRANITE.name));
+                    img::write_file(&base, png)?;
+                    if let Some(m) = &paths.masters {
+                        copy_master(m, "comfyui", &base)?;
+                    }
+                }
+                c.run_retry(&sdxl::build(&job), Duration::from_secs(900))
+            });
         // The models leave the card before Blender needs it, also after a failure.
         c.free();
         let png = made?
@@ -1263,17 +1378,105 @@ fn granite_texture(paths: &Paths, dir: &Path) -> Result<PathBuf> {
         std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))?;
     }
     let fp = crate::ledger::fingerprint(&[
-        GRANITE_NORMALISE,
+        GRANITE_MAP,
         fp.as_bytes(),
         &GRANITE_WINDOW.to_le_bytes(),
         &GRANITE_SPREAD.to_le_bytes(),
     ]);
-    let out = dir.join(format!("{}_neutral_{}.png", GRANITE.name, &fp[..12.min(fp.len())]));
+    let out = dir.join(format!("{}_scores_{}.png", GRANITE.name, &fp[..12.min(fp.len())]));
     if !out.is_file() {
-        let flat = img::neutral_luma(&img::load(&raw)?, GRANITE_WINDOW, GRANITE_SPREAD);
-        img::save_png(&flat, &out, false, true)?;
+        let map = normal_scores(&img::load(&raw)?, GRANITE_WINDOW, GRANITE_SPREAD);
+        img::save_png(&map, &out, false, true)?;
     }
     Ok(out)
+}
+
+/// A texture's brightness as normal scores, for a material that knows how the real thing's
+/// brightness spreads. The logarithm of the luminance is evened out over a wrapping window (radius
+/// `window` texels), so no part of the texture is darker than another; then each texel's rank among
+/// all of them becomes the deviation that has this rank on a bell curve (3 at most), times
+/// `spread`, round mid grey.
+fn normal_scores(src: &Img, window: usize, spread: f32) -> Img {
+    let (w, h, last) = (src.w, src.h, src.c.max(1) - 1);
+    let texel = |i: usize, ch: usize| src.get(i % w, i / w, ch.min(last));
+    let lum: Vec<f32> = (0..w * h)
+        .map(|i| (img::luma(texel(i, 0), texel(i, 1), texel(i, 2)) + 0.002).ln())
+        .collect();
+    let mean = img::box_blur_wrap(&lum, w, h, window);
+    let off: Vec<f32> = lum.iter().zip(&mean).map(|(l, m)| l - m).collect();
+    let squares: Vec<f32> = off.iter().map(|o| o * o).collect();
+    let var = img::box_blur_wrap(&squares, w, h, window);
+    // Ranks from a histogram over -8 to 8 deviations.
+    const BINS: usize = 1 << 16;
+    let bin = |i: usize| {
+        let z = off[i] / var[i].max(0.0).sqrt().max(1e-4);
+        (((z + 8.0) / 16.0).clamp(0.0, 1.0) * (BINS - 1) as f32) as usize
+    };
+    let mut count = vec![0_u32; BINS];
+    for i in 0..w * h {
+        count[bin(i)] += 1;
+    }
+    let all = f64::from(u32::try_from(w * h).unwrap_or(u32::MAX).max(1));
+    let mut below = 0.0_f64;
+    let score: Vec<f32> = count
+        .iter()
+        .map(|&n| {
+            let rank = (below + f64::from(n) * 0.5) / all;
+            below += f64::from(n);
+            0.5 + spread * bell_deviation(rank).clamp(-3.0, 3.0)
+        })
+        .collect();
+    Img::from_fn(w, h, 3, |x, y| {
+        let v = score[bin(y * w + x)];
+        [v, v, v, 1.0]
+    })
+}
+
+/// A tile of the stone that covers `px` local px of its map. A display pixel averages several
+/// texels, which takes contrast out of crystals no wider than itself. So the deviation is the one
+/// that leaves the averages' palest twentieth [`GRANITE_BRIGHT`] times over their median, and the
+/// median puts theirs at [`GRANITE_MEDIAN`].
+fn stone_tile(map: &Img, px: f32) -> Tile {
+    let n = (map.w as f32 / px).round().max(1.0) as usize;
+    let (cols, rows) = (map.w / n, map.h / n);
+    let score = |x: usize, y: usize| (map.get(x, y, 0) - 0.5) / GRANITE_SPREAD;
+    let averages = |sigma: f32| {
+        let mut v: Vec<f32> = (0..cols * rows)
+            .map(|i| {
+                let (x, y) = (i % cols * n, i / cols * n);
+                let texels = (0..n * n).map(|t| (sigma * score(x + t % n, y + t / n)).exp());
+                texels.sum::<f32>() / (n * n) as f32
+            })
+            .collect();
+        [0.5, 0.95].map(|q| quantile(&mut v, q).max(1e-6))
+    };
+    let (mut low, mut high) = (0.1_f32, 3.0_f32);
+    for _ in 0..12 {
+        let mid = 0.5 * (low + high);
+        let [median, bright] = averages(mid);
+        if bright < GRANITE_BRIGHT * median {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    let sigma = 0.5 * (low + high);
+    Tile {
+        px,
+        median: GRANITE_MEDIAN / averages(sigma)[0],
+        sigma,
+    }
+}
+
+/// The deviation under which the share `rank` (0 to 1) of a bell curve lies: Winitzki's closed form
+/// of the inverse error function, within 0.01 deviations between 0.2% and 99.8%.
+fn bell_deviation(rank: f64) -> f32 {
+    const A: f64 = 0.147;
+    let x = (2.0 * rank - 1.0).clamp(-1.0 + 1e-9, 1.0 - 1e-9);
+    let log = (1.0 - x * x).ln();
+    let half = 2.0 / (std::f64::consts::PI * A) + log * 0.5;
+    let inverse_erf = ((half * half - log / A).sqrt() - half).max(0.0).sqrt();
+    (std::f64::consts::SQRT_2 * inverse_erf * x.signum()) as f32
 }
 
 /// Levels a master (straight alpha, sRGB-encoded, rendered [`STOPS`] down): back to 0 stops, times
@@ -1320,45 +1523,98 @@ fn script() -> Result<String> {
     Ok(hero.replacen(HERO_ANCHOR, &format!("{BPY_MATERIALS}\n{HERO_ANCHOR}"), 1))
 }
 
-/// Renders the scene's beauty passes into `out` with the hero script plus [`BPY_MATERIALS`], as
-/// `Scene::render` does: skipped when the same scene was already rendered there (fingerprint of
-/// the script and the parameters, which name the granite by its own fingerprint), retried once
-/// after a failure, and refused when a picture is blank or black. With `--masters` a cached render
-/// is copied to the masters folder too (a fresh one is copied by `blender::run`). Returns the
-/// beauty files, rest key first.
-fn render(scene: &Scene, paths: &Paths, out: &Path) -> Result<Vec<PathBuf>> {
+/// What Blender gets for a scene: for each key the layers of [`LAYERS`], in that order, so key `k`'s
+/// layer `i` comes out as `beauty_<k * 10 + i>.png`.
+fn layered(scene: &Scene, out: &Path) -> serde_json::Value {
+    let mut params = scene.to_json(out);
+    let mut rigs = Vec::new();
+    for key in params["rigs"].as_array().into_iter().flatten() {
+        for layer in &LAYERS {
+            let mut rig = key.clone();
+            let mine = |l: &&serde_json::Value| l["name"].as_str().is_some_and(|n| layer.lamps.contains(&n));
+            let lamps: Vec<_> = key["lights"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(mine)
+                .cloned()
+                .collect();
+            if !layer.lamps.is_empty() {
+                rig["hdri"] = serde_json::json!(0.0);
+            }
+            rig["lights"] = serde_json::Value::Array(lamps);
+            rigs.push(rig);
+        }
+    }
+    params["rigs"] = serde_json::Value::Array(rigs);
+    params
+}
+
+/// Renders every layer of `scene` into `out`, unless the same scene was rendered there already.
+/// Tries twice: another chat may have been holding the 8 GB card. The layers stay on this machine;
+/// the masters are the mixed pictures.
+fn render(scene: &Scene, paths: &Paths, out: &Path) -> Result<()> {
     std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
     let source = script()?;
-    let params = scene.to_json(out);
+    let params = layered(scene, out);
     let text = serde_json::to_string(&params).map_err(|e| tool_err("sim_pit_wall", e.to_string()))?;
     let fp = crate::ledger::fingerprint(&[source.as_bytes(), crate::recipes::PRELUDE.as_bytes(), text.as_bytes()]);
     let fp_path = out.join(".fp");
-    let n = if scene.passes.swing { 1 + scene.swing.len() } else { 1 };
-    let beauty: Vec<PathBuf> = (0..n).map(|i| out.join(format!("beauty_{i}.png"))).collect();
-    let fresh = std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) && beauty.iter().all(|p| p.is_file());
+    let whole = (0..SWING.len() * LAYERS.len()).all(|i| out.join(format!("beauty_{i}.png")).is_file());
     let name = format!("hero_{}", scene.name);
-    if fresh {
+    if whole && std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) {
         println!("  {name}: cached");
-        if let Some(m) = &paths.masters {
-            let copied = crate::lane::sink_dir(m, &name, out)?;
-            println!("  masters: {copied} file(s) from {name} copied to {}", m.display());
-        }
-        return Ok(beauty);
+        return Ok(());
     }
     println!("  blender {name}");
-    if let Err(first) = crate::blender::run(paths, &name, &source, &params) {
+    let own = Paths {
+        masters: None,
+        ..paths.clone()
+    };
+    if let Err(first) = crate::blender::run(&own, &name, &source, &params) {
         eprintln!("  {name}: retrying once after: {first}");
         std::thread::sleep(Duration::from_secs(20));
-        crate::blender::run(paths, &name, &source, &params)?;
+        crate::blender::run(&own, &name, &source, &params)?;
     }
-    for b in &beauty {
-        let st = plate_stats(&img::load(b)?);
-        if let Some(why) = st.fault() {
-            return Err(tool_err("blender", format!("{}: {why} ({st})", b.display())));
+    std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))
+}
+
+/// Key `key` of the picture whose layers are in `dir`: their sum, each at its `share`. The layers
+/// are straight colour with the same alpha, so the colours add up as they are.
+fn mixed(dir: &Path, key: usize, share: impl Fn(&Layer) -> f32) -> Result<Img> {
+    let linear: Vec<f32> = (0..=u16::MAX)
+        .map(|v| img::srgb_decode(f32::from(v) / 65535.0))
+        .collect();
+    let decode = |v: f32| linear[(v.clamp(0.0, 1.0) * 65535.0).round() as usize];
+    let mut sum: Option<Img> = None;
+    for (i, layer) in LAYERS.iter().enumerate() {
+        let path = dir.join(format!("beauty_{}.png", key * LAYERS.len() + i));
+        let one = img::load(&path)?.to_channels(4);
+        let k = share(layer);
+        let total = sum.get_or_insert_with(|| {
+            let mut dark = one.clone();
+            dark.data.chunks_exact_mut(4).for_each(|px| px[..3].fill(0.0));
+            dark
+        });
+        if total.data.len() != one.data.len() {
+            return Err(tool_err(
+                "blender",
+                format!("{}: not the size of its first layer", path.display()),
+            ));
+        }
+        for (t, o) in total.data.chunks_exact_mut(4).zip(one.data.chunks_exact(4)) {
+            for c in 0..3 {
+                t[c] += decode(o[c]) * k;
+            }
         }
     }
-    std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))?;
-    Ok(beauty)
+    let mut im = sum.ok_or_else(|| tool_err("sim_pit_wall", "a picture has no layers"))?;
+    for px in im.data.chunks_exact_mut(4) {
+        for v in &mut px[..3] {
+            *v = img::srgb_encode(*v);
+        }
+    }
+    Ok(im)
 }
 
 /// Copies `path` into `<masters>/<sub>/`.
@@ -1376,6 +1632,20 @@ mod tests {
     use crate::hero::part::Shape;
 
     const BENCHES: [(&RevBench, [f32; 4]); 2] = [(&REV, PLATE), (&REV_COMPACT, COMPACT)];
+
+    /// The stone without its texture.
+    fn stone() -> Stone {
+        let tile = |px| Tile {
+            px,
+            median: GRANITE_MEDIAN,
+            sigma: 1.0,
+        };
+        Stone {
+            map: "granite.png".into(),
+            full: tile(GRANITE_TILE),
+            compact: tile(GRANITE_TILE_COMPACT),
+        }
+    }
 
     /// A rectangle's right and bottom edge.
     fn far(r: Rect) -> [f32; 2] {
@@ -1550,7 +1820,7 @@ mod tests {
             area(BODY)
         );
         let heights = |want: f32| mesh.verts.iter().any(|v| (v[2] - want).abs() < 1e-4);
-        assert!(heights(20.0) && heights(14.0) && heights(-5.0));
+        assert!(heights(20.0) && heights(20.0 - 1.2 * CUT_FALL) && heights(14.0) && heights(-5.0));
         assert!(mesh.verts.iter().all(|v| v[2] <= 20.0 + 1e-4));
     }
 
@@ -1580,7 +1850,7 @@ mod tests {
             }
         }
         // The origin is where the tile starts, in Blender's y-up px.
-        let g = granite("g", Path::new("g.png"), 341.0, [-644.0, 225.0], [17.5, 17.5]);
+        let g = granite("g", Path::new("g.png"), stone().full, [-644.0, 225.0], [17.5, 17.5]);
         let origin: Vec<f64> = g.v["origin_px"]
             .as_array()
             .into_iter()
@@ -1591,16 +1861,63 @@ mod tests {
     }
 
     #[test]
-    fn the_hero_script_takes_both_builders_once() {
+    fn a_map_of_normal_scores_follows_the_bell_curve_whatever_the_texture_s_own_spread() {
+        // Closed form against the table of the normal distribution.
+        for (rank, deviation) in [(0.5, 0.0), (0.8413, 1.0), (0.9772, 2.0), (0.05, -1.645), (0.0013, -3.0)] {
+            assert!((bell_deviation(rank) - deviation).abs() < 0.02, "{rank}");
+        }
+        // Few bright crystals in much dark ground, lighter on the left than on the right.
+        let mut seed = 7_u32;
+        let grain = Img::from_fn(96, 96, 3, |x, _| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let light = 0.35 + 0.15 * (core::f32::consts::TAU * x as f32 / 96.0).sin();
+            let crystal = (f64::from(seed >> 8) / f64::from(1_u32 << 24)) as f32;
+            let v = img::srgb_encode(light * (-2.5 * crystal).exp());
+            [v, v, v, 1.0]
+        });
+        let map = normal_scores(&grain, 8, 0.12);
+        let quantiles = |from: usize| {
+            let mut v: Vec<f32> = (0..96 * 48).map(|i| map.get(from + i % 48, i / 48, 0)).collect();
+            [0.05, 0.5, 0.95].map(|q| quantile(&mut v, q))
+        };
+        for (got, z) in quantiles(0).iter().zip([-1.645, 0.0, 1.645]) {
+            assert!((got - (0.5 + 0.12 * z)).abs() < 0.03, "{got} for {z}");
+        }
+        for (l, r) in quantiles(0).iter().zip(quantiles(48)) {
+            assert!((l - r).abs() < 0.03, "left {l}, right {r}");
+        }
+        // One texel per px needs the plain bell curve; the averages of nine need a wider one, and
+        // both leave the median where it belongs.
+        let exact = stone_tile(&map, 96.0);
+        assert!((exact.sigma - GRANITE_BRIGHT.ln() / 1.645).abs() < 0.05, "{exact:?}");
+        assert!((exact.median - GRANITE_MEDIAN).abs() < 0.002, "{exact:?}");
+        let averaged = stone_tile(&map, 32.0);
+        assert!(averaged.sigma > exact.sigma + 0.3, "{averaged:?}");
+        assert!(averaged.median < exact.median, "{averaged:?}");
+        // A flat picture is mid grey, not a division by its spread.
+        let flat = normal_scores(&Img::from_fn(8, 8, 3, |_, _| [0.2, 0.2, 0.2, 1.0]), 2, 0.12);
+        assert!((flat.get(3, 3, 0) - 0.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_stone_s_tints_carry_no_brightness_of_their_own() {
+        for [r, g, b] in GRANITE_TINT {
+            assert!((0.2126 * r + 0.7152 * g + 0.0722 * b - 1.0).abs() < 0.005);
+        }
+    }
+
+    #[test]
+    fn the_hero_script_takes_every_builder_once() {
         let s = script().unwrap_or_default();
-        assert_eq!(s.matches("BUILDERS['spw_granite']").count(), 1);
-        assert_eq!(s.matches("BUILDERS['spw_brushed']").count(), 1);
+        for name in ["granite", "brushed", "turned"] {
+            assert_eq!(s.matches(&format!("BUILDERS['spw_{name}']")).count(), 1, "{name}");
+        }
         assert_eq!(s.matches(HERO_ANCHOR).count(), 1);
     }
 
     #[test]
     fn every_picture_renders_its_three_keys_and_its_file_name_is_its_own() {
-        let all = pieces(Path::new("granite.png"));
+        let all = pieces(&stone());
         assert_eq!(all.len(), 8);
         for (i, p) in all.iter().enumerate() {
             assert!(all[..i].iter().all(|q| q.file != p.file), "{}", p.file);
@@ -1621,8 +1938,57 @@ mod tests {
     }
 
     #[test]
+    fn the_layers_light_every_lamp_once_and_the_world_alone() {
+        let scene = &pieces(&stone())[2].scene();
+        let whole = scene.to_json(Path::new("out"));
+        let keys = whole["rigs"].as_array().map_or(0, Vec::len);
+        assert_eq!(keys, SWING.len());
+        let params = layered(scene, Path::new("out"));
+        let rigs = params["rigs"].as_array().cloned().unwrap_or_default();
+        assert_eq!(rigs.len(), keys * LAYERS.len());
+        for (k, layers) in rigs.chunks(LAYERS.len()).enumerate() {
+            let key = &whole["rigs"][k];
+            let mut lit: Vec<&serde_json::Value> = Vec::new();
+            for (layer, rig) in LAYERS.iter().zip(layers) {
+                let lamps = rig["lights"].as_array().map(Vec::as_slice).unwrap_or_default();
+                assert_eq!(lamps.len(), layer.lamps.len(), "{}", layer.name);
+                let world = rig["hdri"].as_f64().unwrap_or(-1.0);
+                assert_eq!(world > 0.0, layer.lamps.is_empty(), "{}", layer.name);
+                assert_eq!(rig["exposure"], key["exposure"]);
+                lit.extend(lamps);
+            }
+            // Every lamp of the key, unchanged, in exactly one layer.
+            let all = key["lights"].as_array().map(Vec::as_slice).unwrap_or_default();
+            assert_eq!(lit.len(), all.len());
+            assert!(all.iter().all(|l| lit.contains(&l)));
+        }
+    }
+
+    #[test]
+    fn a_mix_adds_the_layers_up_in_light_and_keeps_the_alpha() {
+        let dir = std::env::temp_dir().join(format!("spw_mix_{}", std::process::id()));
+        // Layer i is a flat grey of 0.01 * i in light, half covered.
+        for i in 0..LAYERS.len() {
+            let v = img::srgb_encode(0.01 * i as f32);
+            let one = Img::from_fn(3, 2, 4, |_, _| [v, v, v, 0.5]);
+            let png = img::encode_png(&one, true, true).unwrap_or_default();
+            assert!(img::write_file(&dir.join(format!("beauty_{}.png", LAYERS.len() + i)), &png).is_ok());
+        }
+        let sum = |share: fn(&Layer) -> f32| {
+            mixed(&dir, 1, share).map(|m| (img::srgb_decode(m.get(1, 1, 2)), m.get(1, 1, 3)))
+        };
+        let even = sum(|_| 1.0);
+        let key_only = sum(|l| if l.name == "strips" { 2.0 } else { 0.0 });
+        let missing = mixed(&dir, 0, |_| 1.0);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(even.is_ok_and(|(v, a)| (v - 0.45).abs() < 1e-3 && (a - 0.5).abs() < 1e-3));
+        assert!(key_only.is_ok_and(|(v, _)| (v - 0.02).abs() < 1e-4));
+        assert!(missing.is_err());
+    }
+
+    #[test]
     fn every_picture_holds_its_parts_and_a_sprite_leaves_room_round_them() {
-        for p in pieces(Path::new("granite.png")) {
+        for p in pieces(&stone()) {
             let room = if p.scale == SPRITE_SCALE { 2.0 } else { 0.0 };
             let [x, y, w, h] = p.frame;
             for part in &p.parts {

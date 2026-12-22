@@ -2,11 +2,22 @@
 
 Catalog row 65 · `ClusterTheme::SimPitWall` (config value `"SimPitWall"`) · Motorsport category · target `concept` · Race Dash family · cockpit.
 
-Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `common::scaffold` until the dash thread replaces it. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **in work** (branch `claude/dash-sim-pit-wall`, PR #148): the approved board r5b is in code, its Blender plate is not rendered yet. What is left is in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+
+Two pen recorders on one machine. The rev recorder learns the engine's power curve and shows where the revs stand under it; the g-g recorder dots down the G the car has held. The gear and the speed stand between them, and a channel report beside them reads each channel now and at its best.
+
+| Module | Holds |
+|---|---|
+| `session.rs` | everything that is learned or moves, advanced once a frame; it never draws |
+| `revs.rs`, `curve.rs`, `gg.rs`, `channels.rs`, `motion.rs` | its parts: the rev stages, the power curve and the landing after an upshift, the g-g recorder, the report's figures, the arms and pens |
+| `rev_view.rs`, `gg_view.rs`, `report_view.rs`, `hero_view.rs` | the drawing |
+| `geom.rs`, `ink.rs`, `hardware.rs` | the places, the colours and type, the Blender parts and their shadows |
+
+A dash that draws what it has learned is empty on its first frame, so its review pictures are to start after a practice lap (`stint.rs`, tests only until step 3 of [TASK.md](TASK.md) is done).
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/sim_pit_wall/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
-- `assets/clusters/sim_pit_wall/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/sim_pit_wall.rs` (registered, empty until the dash needs bespoke assets).
+- `assets/clusters/sim_pit_wall/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/sim_pit_wall.rs` (the machined plate, its moving parts and the granite).
 - `tests/golden/images/SimPitWall_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
 Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.

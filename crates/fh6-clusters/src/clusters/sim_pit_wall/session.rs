@@ -453,7 +453,12 @@ mod tests {
             );
             let edges = paper.envelope.edges();
             assert!(edges.iter().all(|r| (0.45..1.35).contains(r)), "{name}: {edges:?}");
-            assert_eq!(paper.trace.newest_first().count(), DOTS, "{name}: a lap of dots");
+            // The whole lap is on the paper, its first corner too.
+            let dots = paper.trace.newest_first().count();
+            assert!((160..DOTS).contains(&dots), "{name}: {dots} dots");
+            let first = vec2(0.92, -0.52);
+            let kept = paper.trace.newest_first().any(|d| (d.g - first).length() < 0.12);
+            assert!(kept, "{name}: the first corner is gone");
             assert_eq!(host.session.landing(), None, "{name}");
             // Only the drift finds more grip than the lap did.
             let gain = host.session.recorder().push().tag();

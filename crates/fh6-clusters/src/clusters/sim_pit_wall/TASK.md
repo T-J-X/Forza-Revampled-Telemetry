@@ -1,72 +1,57 @@
 # SimPitWall: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+The dash's chat keeps this page current, at every step and before it stops. What was done is in [HISTORY.md](HISTORY.md).
 
-## State on 2026-12-01
-
-- Status on main: ☐ not started. [mod.rs](mod.rs) is the shared scaffold; no thread, branch or pull request exists.
-- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28; six i2 screenshots fetched to `D:\FH6\dashes\sim_pit_wall\references\`.
-- Assets: the four-item pre-build kit; no bespoke ComfyUI or Blender asset; no masters.
-- Board: none. Goldens: four of the scaffold frame.
-
-## Audit 2026-12-01
-
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it). Its findings on `BoschDdu` and `Gt7HoodPro` are listed in [AGENTS.md](AGENTS.md).
-
-Design sign-off issue: not opened yet (2026-12-01)
+| | |
+|---|---|
+| **Stage** | board r5b passed R0 on 2026-12-22 (07:48 UTC, full and compact); the dash is in code; the plates are being made (steps 3 and 4 of CLUSTER_PROMPT) |
+| **Branch, pull request** | `claude/dash-sim-pit-wall`, draft PR #148. It holds branches that are not on `main` yet and go there first: PR #176, #177, #179, #180, #182 (the review drive) and #183 (limiter hold) |
+| **Lanes it needs** | local: the granite and the plates (about 6 minutes), then `preview-export` (about 5). build: only for what GitHub cannot build |
+| **Now** | paused at 11:35 UTC on 2026-12-22 for Lead · Efficiency, until the bell after 13:00 UTC. The last commit is saved with `[skip ci]`: it has not been compiled as a whole |
+| **Next action** | 1. Look at what the graphics card made, at 1:1, beside the photo of the Coulter recorder and the film stills: `target\asset-forge\sim_pit_wall\`, the masters folder and `mockups\SimPitWall\`; then put the four shared ledgers back (`git checkout --`). 2. Read the three pages a specialist wrote for this dash before the next render (they come with `main`, or in the worktree `project-folder-org-7c7149`), and check their pen speed against `motion.rs`. 3. Step 3 below. 4. Push without `[skip ci]` and wait for green |
 
 ## What is left, in order
 
-### 1. Measure the benchmark (step 1)
-Search the web first. Measure the i2 dark scheme on `ref_01` to `ref_05` (plot-area colour, grid colour and weight, channel palette, UI font, tabular figures); watch the HP Academy g-g videos at the cited times; compare ATLAS and Pi Toolbox screenshots and say in RESEARCH.md if either is the better benchmark; add the sibling check against `SimInputTrace`, `BoschDdu`, `RackFocus` and `Gt7ModularTripod`. Pass the LIBRARY GAP lines to the coordinator.
-- Done when: RESEARCH.md states the measured scheme and the benchmark choice, with sources.
+### 1. ComfyUI: the granite (step 3)
+One SDXL macro of a lapped black granite surface plate, seed 650501, no seam repaint (`GRANITE` in the recipe). It is cut into the rim of the g-g bed and the two ends of the rev bed.
+- Done when: Tools · Asset check has passed it (A1 to A11), it is visible as granite at 1:1 on the rim, its master is in `D:\FH6\dashes\sim_pit_wall\masters\comfyui\` and its row in `assets/clusters/sim_pit_wall/ASSETS.md`.
 - Done: no
 
-### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
-Inspect the five shipped goldens at 1:1, with the audit findings on `BoschDdu` and `Gt7HoodPro` in mind; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over the kit, `common::gball`, `common::race`, `common::shift` and the fonts; write the inventory into RESEARCH.md.
-- Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
+### 2. Blender: two plates and six sprites (step 4)
+`plate`, `compact`, `arm`, `pen`, `slide`, `tip`, `compact_arm`, `compact_pen`, each at three light angles, by `tools/asset-forge/src/recipes/sim_pit_wall.rs`. The recipe refuses a set that breaks a brightness limit. SKILLS.md gets a Blender plan with the numbers that were measured, not the ones that were planned.
+- Done when: FG1 to FG12 (`film-grade-hardware`) are answered yes at 1:1 on a posted sheet beside the film stills and `ref_14_coulter_xy_recorder_ii.jpg`; Asset check has passed all eight; Lead · Design's look check (stage 4) is a yes.
+- Tell Lead · Design at stage 4 what differs from the board: the dots of the trace stay on the paper, one for each place; the trace and the power curve take the family's #00B4FF from the palette, not the board's #3B8BFF; in frame 04 the pen stands on the left, because the review packet is a left-hander.
 - Done: no
 
-### 3. Penpot board (step 2)
-Create `07 · SimPitWall` and draw on the strict grid: the gear (Saira Condensed 800, cap 200) at (0, −60) under 14 LEDs (760 × 32, 56 px pitch); tabular speed under the gear; the rev bar across the top over the learned power curve (plain until three bands hold data); the Ø300 g-g diagram on the left (full scale 2.0 g proposed, rings every 0.5 g, axes labelled as acceleration), its live dot, 500 ms trail and 24-sector envelope, the four tyre circles in its corners; the six-row channel table on the right with live values bright and `MAX` values small and dim, plus the race or free-roam seventh row; the envelope growth with its `+0.04 g` tag; the landing marker. Four review states, motion notes, the zen tier. Decide RESEARCH.md §9 items 3 to 8 (full scale, torque unit, persistence, paging) and the LED fill (§7 L-A or L-B). Check AHP11 and a 1000+ HP row. Write the zone table into `mod.rs` and the IDs into README.md.
-- Done when: the page exists with the states and signature moments, IDs are in README.md, and exports are in `D:\FH6\dashes\sim_pit_wall\boards\`.
+### 3. The review pictures start after a practice lap
+A dash that draws what it has learned is empty on its first frame. PR #182 (in this branch since `c9ea8c11`) drives a dash up to every review state if it returns `Cluster::history()`, so no shared code has to change for this dash. My own change to the shared review code is withdrawn; tell the Coordinator (row of 10:54 in `mail\coordinator.md`).
+
+What to write: `history()` in `mod.rs` returns 31.6 s for the lap and 12 s for the drive's own last part, and its `road` function in `stint.rs` writes the lap into the packets of the first 31.6 s. It reads the time from the packet's own clock (`timestamp_ms` starts at 17), so it keeps no state: the G comes from the keys of `LAP`, the speed from their integral, and the gear from this table, worked out for `RPM_PER_MPH` from 2nd at 17 mph (seconds → gear): 4.52 → 3, 6.88 → 4, 10.32 → 3, 15.68 → 4, 17.10 → 3, 18.45 → 2, 20.52 → 3, 26.30 → 4. `Stint` and its ways to a state then go. The 60-frame and the held sequence still open on an empty sheet, as in the game.
+- Done when: the test `a_practice_lap_fills_the_sheet_for_every_review_picture` feeds the dash through `review::Driver::settle` and passes for all four states.
 - Done: no
 
-### 4. ComfyUI texture (step 3)
-Make the etched anti-glare cover-glass macro, 4096² seamless, on the cloud lane with a raw-material prompt (KPR9); vet it at 1:1 (KPR8); keep its luminance modulation subtle over black.
-- Done when: it is in `assets/clusters/sim_pit_wall/` with its ledger row and master on D:.
+### 4. First render and the direction check (steps 5 and 6)
+- Done when: the four states, the 60-frame sequence and the held limiter are rendered at 4K with the new plates, compared with board r5b at 1:1, the checklist of `fh6-visual-review` is answered, and `DIRECTION CHECK SimPitWall` is posted.
 - Done: no
 
-### 5. Blender hardware (step 4)
-Render the anodised frame-edge strip for the diagram and the table at the rest key and two light azimuths, and the LED carrier from `carbon_twill_carrier`, through the hero library; lit LEDs at the swing keys only if the board makes them swing; AHP12 macro crops.
-- Done when: the renders are in `assets/clusters/sim_pit_wall/` with ledger rows and masters on D:.
+### 5. Verify (step 7)
+- Done when, with the real output in HANDOVER.md: the flash audit passes over a held limiter of 21 frames or more; the motion lines IM1 to IM12 are answered; the static parts keep the brightness caps over seven states; the glance test passes; the dash costs under 0.5 ms of GPU at 4K, parked and dimmed too, and under 0.3 ms of CPU on the live bench (tell TJX before it starts); the goldens on lavapipe in WSL are the same twice; GitHub's checks are green on the exact head.
+- The matrix's sentence "Ten dashes have their own code today" counts this dash from its merge on.
 - Done: no
 
-### 6. First build and direction check (step 5)
-Replace the scaffold with a first build: the carrier and frame edges at full strength, the g-g dot, envelope and table from live telemetry roughed in. Render `02_mid_cruise`, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills, compare with `ref_01` and `ref_05` and the Motorsport sibling sheet, and post `DIRECTION CHECK SimPitWall`.
-- Done when: the decision and every finding are in the handover draft and posted.
+### 6. Product page and handover (steps 8 and 9)
+- Done when: `mockups/SimPitWall/index.html` exists; HANDOVER.md has every section of the template, the Penpot ids, the KIT GAPs by name, and the departures from RESEARCH.md.
 - Done: no
 
-### 7. Build the dash (step 6)
-Implement the g-g from `Signals` (acceleration, not felt force), the sector index and envelope with the growth gates (3 frames, |g| up to 3.5 g, the crash and airborne gates), the trail, the gain tag, the power curve with band width max(250, max_rpm ÷ 48) learned under its throttle and clutch gates and cleared on a car change, the LED fill and strobe, the landing marker, the per-gear ratio table, the channel table with `MAX` rows, the seventh row (Δ BEST or BOOST), the tyre circles gated by check C; no allocation after warm-up.
-- Done when: `mod.rs` has no `Scaffold::new` and the unit tests of RESEARCH.md §4 and §6 pass without a GPU.
+### 7. Closing review, panel, merge (step 10)
+- Done when: the closing checklist is answered, RL1 to RL22 included; the six seats and the checker have run on the final build; every confirmed finding is fixed; PR #177 and PR #183 are on `main`; the merge has followed rule 16 and `MERGED SimPitWall` is posted.
 - Done: no
 
-### 8. Verify (step 7)
-Run preview-export, the goldens on WSL lavapipe twice without a rewrite, `dash_gates` (update the matrix row to the inputs read), clippy and fmt on the dash's files, the rank-4 luminance under 35%, the parked and active GPU cost under 0.5 ms, the live bench against a scaffold baseline; compare renders with the board.
-- Done when: every command's real output is in the handover and all pass.
+### 8. The compact layout in code
+Its board and its R0 are done, and its plate and sprites come with step 2. Orchestrator · Scrim & dash fit decides how a dash is told which layout to draw; there is no such switch in the code yet, and no dash waits for it.
+- Done when: the dash draws board `C01` to `C04L` in the 1200 x 540 box when the host asks for it, and the glance test passes at 0.438x, the size in the GT-R.
 - Done: no
 
-### 9. Product page and handover (steps 8 and 9)
-Generate `mockups/SimPitWall/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, cloud spend and the departures (acceleration on the g-g, the band width, the tyre circles and Δ BEST gated by check C, session-only learning).
-- Done when: HANDOVER.md exists with every section of the template.
-- Done: no
+## Open questions
 
-### 10. Closing review, panel and merge (step 10)
-Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED SimPitWall` line with the `origin/main` head in the dash thread and the chain thread.
-- Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+None that only TJX can answer.

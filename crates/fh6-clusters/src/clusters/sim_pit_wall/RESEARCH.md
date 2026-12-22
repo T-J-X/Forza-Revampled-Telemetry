@@ -29,6 +29,32 @@ What makes the benchmark recognisable (all **Cited** unless marked):
 
 **Unconfirmed, step 1 measures it from refs 1 to 5:** the dark scheme's exact plot-area colour, grid colour and weight, the default channel palette, the UI font and whether figures are tabular. **Our reading of the recognisable core:** a black plot square with a thin cross of zero axes and a fine grey grid, a cloud of coloured dots that is wider than tall and heavier at the bottom, a curve over an rpm axis, and a dense, right-aligned table of MIN / MAX figures beside it, all flat, with no glow and no ornament. The dash keeps that grammar at rank 4 and lays the race-display ranks (gear, speed, LEDs) over it.
 
+## 1b. The hardware's benchmark: an X-Y pen recorder (2026-12-22)
+
+i2 is software, so it gives the dash its data grammar and no hardware. The machine that draws a g-g diagram and a power curve on paper is an X-Y recorder: a flat bed, an arm that crosses it on one axis, and a pen that rides the arm on the other. **Reference: the Coulter X-Y Recorder II**, front view (`ref_14`, [Wikimedia Commons, Hgrobe, CC BY-SA 3.0](https://commons.wikimedia.org/wiki/File:Coulter-plotter_hg.jpg); studied, never shipped).
+
+| # | What the photo shows | What the dash does with it |
+|---|---|---|
+| X1 | A white ruler along the whole top rail, 0 to 15, with ten fine ticks to a step, between two dark end caps | The rev ruler on the beam over the plot, dark tape between two cast cheeks, numerals in thousands |
+| X2 | The arm hangs from the ruler. A small triangle at its head points at the scale | The arm's top shoe carries an index that touches the ticks |
+| X3 | The pen stands off its arm on a bracket, to the side | The g-g pen stands 16 px beside its slide's rod, so the rod hides none of the trace under the pen |
+| X4 | A pointer on the pen's carriage reads a second scale on the arm | The slide and the pen read against the g-g recorder's two rulers, at the top and at the side |
+| X5 | The lower rail is the widest metal, and it carries the print: the maker on its left, the model on its right | The brushed rail under the rev plot: what the plot shows and its units on the left, the engine's peak and the shift point in a window on the right |
+| X6 | Small screws along the bed's lower edge, just above that rail | The rail's own screws |
+| X7 | The bed is pale aluminium with holes and slots that hold the paper down | Not taken. The bed is black, because every live mark lies on it and the panel is an OLED |
+
+**Our reading:** the hardware is allowed because every moving part of it carries a live value: the arm the revs, its pen the power the engine makes now, the slide and its pen the G. Lead · Design agreed on 2026-12-22 ("it is not ornament").
+
+**The stone.** Metrology plates are cut from black gabbro and sold as black granite: Mitutoyo's is ["exceptionally fine-grained"](https://www.tequipment.net/Mitutoyo/Granite-Surface-Plate/Surface-Plates/), and Starrett's black ["creates little glare"](https://starrett.com/dms/flipbooks/Cat-33/inc/html/416.html). Reference photo: a polished slab, [Antik Nero gabbro](https://commons.wikimedia.org/wiki/File:Antik_Nero_gabbro_texture_Luhove_deposit_Ukraine.jpg) (CC BY-SA 4.0), measured on its 960x514 preview:
+
+| Reading | The slab | What the recipe does with it |
+|---|---|---|
+| Luminance at 5, 25, 50, 75, 95 and 99% | 0.0093, 0.0187, 0.0301, 0.0528, 0.1224, 0.2241: a bell curve on a logarithmic scale | The texture gives only the crystals' places; the brightness follows this curve. The palest twentieth starts 4.1 times over the median, calibrated at the size of one 4K pixel |
+| Colour, RGB over luminance | 0.86, 1.03, 1.12 in the darkest quarter; 0.95, 1.01, 1.03 in the palest fiftieth | The ground is a little blue, the crystals almost neutral |
+| Crystals | Short laths about 2 px long and wide, no direction (autocorrelation 0.57 at 1 px and 0.10 at 2 px, the same both ways) | One to three px across on the rim |
+
+[A close-up of a sister rock](https://commons.wikimedia.org/wiki/File:Impala_Black_Granite_(gabbronorite)_Bushveld_Complex.jpg) (CC BY 2.0) shows why it sparkles in every direction: the pale feldspar grows as straight-edged laths that lie across one another, with black pyroxene between them.
+
 ## 2. Reference photos
 
 | # | What it shows | Direct image URL | Source page |
@@ -47,7 +73,7 @@ What makes the benchmark recognisable (all **Cited** unless marked):
 | 12 | ATLAS Scatterplot and Summary display figures | page only | [ATLAS Scatterplot](https://docs.atlas.mclarenapplied.com/key-functionality/analyse/viewer/displays/scatterplot/) |
 | 13 | Pi Toolbox display list and screenshots | page only | [Pi Toolbox product information](https://www.cosworth.com/media/2erfisc1/pi-toolbox-product-information-v2.pdf) |
 
-Drive `references` folder: https://drive.google.com/drive/folders/161rLc8pQxo1ORrXrISDn2gL-903v9Z0k (`SOURCES.md` lists all 13 with the six direct URLs; no image bytes could be saved here, the PC fetches them).
+Drive `references` folder: https://drive.google.com/drive/folders/161rLc8pQxo1ORrXrISDn2gL-903v9Z0k (`SOURCES.md` lists all of them with the six direct URLs; no image bytes could be saved here, the PC fetches them).
 
 ## 3. How the real thing behaves, with motion notes
 
@@ -217,3 +243,20 @@ Telemetry:
 - Forza Horizon 6 Data Out documentation: https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
 
 Repo: `program/phases/07-cluster-factory/CATALOG.md` (brief, Motorsport row, Flash and telemetry, Tell it apart), `CLUSTER_PROMPT.md` ("The bar"), `docs/design/families/race-dash.md`, `data/design_tokens.json` (`revStages`, `limiterStrobe`), `crates/fh6-core/src/telemetry.rs`, `crates/fh6-kit/src/cluster.rs` (`Signals`, `SignalSmoother`), `docs/TELEMETRY_USAGE_MATRIX.md` (Inputs), `crates/fh6-clusters/src/clusters/sim_input_trace/RESEARCH.md`, PR #18 `PREBUILD.md`, `kits.rs` and the sim_pit_wall manifest.
+
+## 11. What the board settled (r5b, 2026-12-22)
+
+Section 9's open points, and two of section 7's ideas, as they stand now:
+
+| Point | Settled |
+|---|---|
+| Shift lights (section 7, L-A and L-B) | Neither. The 14 LEDs went on board r3, because they were BoschDdu's vocabulary. The revs light a pipe under the curve, in the shared stages (75, 85, 93 and 100% of the shift rpm). No optimal-upshift model is drawn |
+| Gear change (section 7, G-A) | Taken: the marker drops at the rpm the new gear lands on, with its share of the engine's best power, and holds for 1.5 s |
+| 1, lap and tyre fields | Not drawn. The report's seven rows are the G to each side, under braking and on power, the speed, the power and the boost, each now and at its best |
+| 2, band width | max(250, max rpm ÷ 48) rpm |
+| 3, full scale of the g-g | 2.0 g, and one step to 3.0 g when an edge passes 1.9 g |
+| 4, acceleration and not felt force | Taken; the diagram names its directions ACC, BRK, L and R |
+| 6, torque | Not drawn |
+| 7, persistence | One car's sheet lasts for the session. It outlives a camera change, because the host builds the dash anew on each one, and it is dropped for another car |
+| 8, table paging | None |
+| The trace | Rings in the colour of the car's speed, five bands of equal lightness, no red one. One for each place the pen has been, 0.065 g from every other on the 2.0 g scale, in the speed of its last visit; the last 256 places, which is all of a lap |

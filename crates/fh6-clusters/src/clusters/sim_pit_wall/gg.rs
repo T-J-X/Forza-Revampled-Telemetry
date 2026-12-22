@@ -1,7 +1,7 @@
 //! The g-g recorder: where the car's acceleration has been, and how far it has gone.
 //!
-//! - [`Trace`]: the dots that the pen has left behind, each with its speed band. The paper keeps
-//!   the last [`DOTS`] of them, which is about a lap's corners.
+//! - [`Trace`]: the places the pen has been, one dot each, in the speed band of its last visit.
+//!   The paper keeps the last [`DOTS`] of them, which is all of a lap.
 //! - [`Trail`]: the pen's last half second.
 //! - [`Envelope`]: the furthest the car has held in each of 24 directions.
 //! - [`Maxima`]: the largest G held to the left, to the right, under braking and on power.
@@ -25,8 +25,8 @@ pub(super) const SECTORS: usize = 24;
 const BIN_S: f32 = 1.0 / 64.0;
 /// Dots that the paper keeps.
 pub(super) const DOTS: usize = 256;
-/// A dot stands at least this far from the one before it (share of the full scale), so that rings
-/// stay rings where the G changes slowly: 4.6 px on the diagram, for rings 6.4 px wide.
+/// A place has this radius (share of the full scale): 4.6 px on the diagram, for rings 6.4 px
+/// wide, so that rings stay rings where the pen moves slowly or goes over its own line.
 const DOT_APART: f32 = 0.0325;
 /// Points in the trail: half a second.
 pub(super) const TRAIL: usize = 32;
@@ -138,9 +138,24 @@ impl<T: Copy, const N: usize> Newest<T, N> {
         self.len = (self.len + 1).min(N);
     }
 
+    /// The index of the item that is `back` steps older than the newest.
+    fn index(&self, back: usize) -> usize {
+        (self.next + N - 1 - back) % N
+    }
+
+    /// Makes the item that is `back` steps older than the newest the newest, and returns it.
+    fn renew(&mut self, back: usize) -> &mut T {
+        for older in (1..=back).rev() {
+            let (from, to) = (self.index(older), self.index(older - 1));
+            self.items.swap(from, to);
+        }
+        let newest = self.index(0);
+        &mut self.items[newest]
+    }
+
     /// The items from the newest to the oldest.
     pub fn newest_first(&self) -> impl Iterator<Item = &T> {
-        (1..=self.len).map(|back| &self.items[(self.next + N - back) % N])
+        (0..self.len).map(|back| &self.items[self.index(back)])
     }
 }
 
@@ -156,7 +171,7 @@ pub(super) struct Dot {
     pub band: u8,
 }
 
-/// The dots that the pen has left behind.
+/// The places the pen has been, in the order of its last visits.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Trace {
     dots: Newest<Dot, DOTS>,
@@ -168,13 +183,22 @@ impl Trace {
         self.dots.newest_first()
     }
 
-    /// Leaves `dot` on a paper that ends at `full` g, when it is clear of the one before it.
+    /// The pen is at `dot`, on a paper that ends at `full` g. A place it has not been before gets
+    /// the dot. One that has a dot keeps it, and gives it the new visit's speed. So a rough
+    /// straight, whose G wanders over the same few places, does not push the corners off the
+    /// paper.
     fn mark(&mut self, dot: Dot, full: f32) {
         let on_paper = dot.g.x.abs().max(dot.g.y.abs()) <= full;
-        let last = self.newest_first().next().map(|d| d.g);
-        let clear = last.is_none_or(|last| (dot.g - last).length() >= DOT_APART * full);
-        if on_paper && clear {
-            self.dots.push(dot);
+        let here = |d: &Dot| (dot.g - d.g).length() < DOT_APART * full;
+        if !on_paper {
+            return;
+        }
+        let place = self.newest_first().position(here);
+        match place {
+            // Still at the place of the last dot.
+            Some(0) => {}
+            Some(back) => self.dots.renew(back).band = dot.band,
+            None => self.dots.push(dot),
         }
     }
 }
@@ -659,7 +683,8 @@ mod tests {
     fn the_recording_is_the_same_at_every_frame_rate() {
         let record = |hz: f32| {
             let mut rig = Rig::default();
-            for i in 1..=(3.0 * hz) as u32 {
+            // Once round the figure.
+            for i in 1..=(2.0 * hz) as u32 {
                 let t = i as f32 / hz;
                 rig.feed(vec2((t * TAU).sin(), (t * TAU * 0.5).sin() * 0.6), 1.0 / hz);
             }
@@ -704,9 +729,64 @@ mod tests {
     }
 
     #[test]
+    fn a_place_the_pen_has_been_keeps_its_dot_and_takes_the_new_speed() {
+        let mut rig = Rig::default();
+        rig.rec.restart(vec2(0.0, 0.9));
+        let lap = |rig: &mut Rig, band: u8| {
+            for i in 0..180 {
+                let turn = i as f32 / 180.0 * TAU;
+                let g = vec2(turn.sin(), turn.cos()) * 0.9;
+                let sample = Sample {
+                    pen: g,
+                    raw: g,
+                    band,
+                    counts: true,
+                };
+                rig.rec.update(sample, &mut rig.paper, DT);
+            }
+        };
+        lap(&mut rig, 1);
+        let once = rig.dots();
+        for _ in 0..5 {
+            lap(&mut rig, 3);
+        }
+        let dots = rig.dots();
+        assert!(dots.len() < once.len() + 10, "{} dots, then {}", once.len(), dots.len());
+        assert!(dots.iter().all(|d| d.band == 3), "a dot kept its old speed");
+        let apart = DOT_APART * SCALE_G;
+        for (i, a) in dots.iter().enumerate() {
+            assert!(
+                dots[..i].iter().all(|b| (a.g - b.g).length() >= apart),
+                "two dots in one place"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rough_straight_does_not_push_a_corner_off_the_paper() {
+        let mut rig = Rig::default();
+        rig.corner(vec2(1.0, -0.4), DT);
+        let corner = rig.dots();
+        // Two minutes of bumps, up to 0.09 g each way.
+        for i in 0..7200 {
+            let t = i as f32 * DT;
+            rig.feed(vec2(0.09 * (t * 11.0).sin(), 0.09 * (t * 17.3).cos()), DT);
+        }
+        let dots = rig.dots();
+        for dot in &corner {
+            assert!(dots.iter().any(|d| d.g == dot.g), "{:?} is gone", dot.g);
+        }
+        assert!(dots.len() < corner.len() + 20, "{} dots for the straight", dots.len());
+    }
+
+    #[test]
     fn the_paper_keeps_the_last_dots_newest_first() {
         let mut rig = Rig::default();
-        let at = |i: usize| vec2(0.8 * (i as f32 * 0.09).sin(), 0.8 * (i as f32 * 0.09).cos());
+        // A spiral outwards, 0.075 g a frame and 0.1 g a turn, never the same place twice.
+        let at = |i: usize| {
+            let turn = (9.43 * i as f32).sqrt();
+            vec2(turn.sin(), turn.cos()) * (0.0159 * turn)
+        };
         for i in 0..2 * DOTS {
             rig.feed(at(i), DT);
         }
