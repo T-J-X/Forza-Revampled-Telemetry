@@ -121,10 +121,11 @@ Every other dash's inputs are reachable in the common scenarios.
 
 ## Dashes
 
-Ten dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 64 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28,
-the liquid-metal dash added later that day and the Retro dash added on 2026-12-09, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
-limiter, gear and speed.
+Twelve dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
+Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport,
+GT7 Cockpit Pro, Faraday Mandala). The other 62 (38 from the first catalog, the 23 still to build of the
+24 added on 2026-11-28, and the Retro dash added on 2026-12-09, at the end of the table) draw the shared
+scaffold (`common::scaffold`), which reads rpm, the limiter, gear and speed.
 
 AMG MBUX Supersport shows torque derived from `power`, `rpm` and `idle_rpm` (τ = P·60 / (2π·n), the
 idle as the floor of n). It does not read the packet's `torque`, which is unverified: no golden

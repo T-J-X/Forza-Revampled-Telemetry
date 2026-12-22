@@ -6,8 +6,13 @@
 //! [`plate`] the turned plate let into it, a horseshoe from below 0 over the top to below 9. Under the
 //! ring the casting is whole, so its lip flows into the ring's wall at both ends of the plate.
 //! [`trace`] walks along the line where a field is 0, and every edge is swept along such a line
-//! ([`Swept::band`]), so it runs on without steps: cut out of a grid, edges come out beaded. The grid in [`cast`] carries only the slow swell from the ring up to
-//! the housings, and ends unseen under the swept edges.
+//! ([`Swept::band`]), so it runs on without steps: cut out of a grid, edges come out beaded. The grid in
+//! [`cast`] carries only the slow swell from the ring up to the housings, and ends unseen under the swept
+//! edges.
+//!
+//! Why these builders are the recipe's own: the library's `Part::extrude` gives an outline one flat top, one
+//! bevel and one material. This body has a plate let into it, five finishes across its edges and a swell
+//! between two heights ([`cast`]), and its openings are not round, as `Part::bezel` is ([`opening`]).
 use super::{inset, slot, POD};
 use crate::hero::geom::{Mesh, Outline};
 use std::f32::consts::FRAC_PI_2;

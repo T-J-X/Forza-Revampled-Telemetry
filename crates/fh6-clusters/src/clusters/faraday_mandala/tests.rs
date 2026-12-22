@@ -1036,6 +1036,56 @@ fn the_zones_are_two_rods_from_the_first_stage_to_the_limiter() {
 }
 
 #[test]
+fn no_tick_crosses_a_zones_glass_and_every_mark_stays_readable() {
+    // Orchestrator · Abstract, 2026-12-22 22:30 UTC: "the ticks end beside the tube, none crosses the glass".
+    let (g, mut c) = (COCKPIT, bare());
+    let mut beside = 0;
+    for limiter in (4_500..=20_500).step_by(250) {
+        let limiter = limiter as f32;
+        for share in [0.90, 0.97, 0.985] {
+            c.sig = Signals {
+                max_rpm: limiter,
+                limiter_rpm: limiter,
+                shift_rpm: share * limiter,
+                ..revs(2_000.0)
+            };
+            let zones = c.zones(&g);
+            for mark in marks(limiter) {
+                let a = g.arc_start + g.arc_sweep * (mark.rpm / limiter);
+                let on_rod = zones.iter().flatten().any(|(rod, _)| rod.covers(a));
+                let Some(tick) = tick(&mark, mark.figure.is_some(), on_rod) else {
+                    assert!(on_rod && mark.figure.is_some(), "{limiter}: {} has no mark", mark.rpm);
+                    continue;
+                };
+                assert!(tick.outer - tick.inner >= 7.0 && tick.width >= 2.0);
+                beside += usize::from(on_rod);
+                for (rod, _) in zones.iter().flatten() {
+                    // The nearest point of the glass: its axis, or the end of its axis, and its own radius.
+                    let along = a.clamp(rod.start, rod.start + rod.sweep);
+                    let axis = Vec2::polar(g.dish, ZONE.axis, along);
+                    for r in [tick.inner, tick.outer] {
+                        let gap = (Vec2::polar(g.dish, r, a) - axis).length() - ZONE.glass;
+                        assert!(
+                            gap >= 0.5 * tick.width,
+                            "{limiter}: the tick at {} on the glass",
+                            mark.rpm
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(beside > 50, "ticks beside a rod: {beside}");
+    // The hood view draws no figures, so there each mark on a rod has its tick.
+    let mark = Mark {
+        rpm: 8_000.0,
+        figure: Some("8"),
+    };
+    assert!(tick(&mark, false, true).is_some() && tick(&mark, true, true).is_none());
+    const { assert!(ROD_TICK.0 > hardware::TRACK.1 && ROD_TICK.1 < hardware::PLATE_R) };
+}
+
+#[test]
 fn the_rods_light_up_with_the_revs_and_in_top_gear_on_the_limiter_alone() {
     let g = COCKPIT;
     let alight = |c: &FaradayMandala| {

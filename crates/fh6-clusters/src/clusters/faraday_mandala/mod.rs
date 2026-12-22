@@ -235,8 +235,6 @@ const ZONE_TINT: f32 = 0.2;
 const ZONE_LIGHT: (f32, f32) = (0.24, 0.42);
 /// The gap between the two rods' round ends (px).
 const ROD_GAP: f32 = 2.0;
-/// A tick that falls on a rod is a dark ring round it, this opaque.
-const RING: f32 = 0.8;
 /// Throttle at which the surface stands and at which it falls flat again (2% guard on the onset).
 const ONSET_ON: f32 = 0.07;
 const ONSET_OFF: f32 = 0.05;
@@ -265,8 +263,9 @@ const SLIP_DIM: f32 = 0.08;
 /// The most the metal's mirror leans with longitudinal G (radians per g, and the limit in g).
 const LEAN_PER_G: f32 = 0.02;
 const G_LIMIT: f32 = 1.5;
-/// The static ink cap (relative luminance) for parts that never change.
-const STATIC_LUMA: f32 = 0.19;
+/// The light of the scale's figures (relative luminance), a hair under the cap of 0.20 for parts that never
+/// change: the 3 stands on the plate's lit side, and at 0.19 it read 2.4:1 at the glance.
+const STATIC_LUMA: f32 = 0.198;
 /// v19: the printed units, the scale legend and the logo (MPH, RPM, ×1000) sit just under the static print cap of
 /// Update 11 ruling 1 (at most 0.20 static, at least 2.5:1 at the glance; gate round 1, DGM2: they
 /// read 2.2–2.3:1 at 0.19 and the old caps).
@@ -275,6 +274,8 @@ const PRINT_LUMA: f32 = 0.195;
 /// at the track's outer edge.
 const FIGURE_TICK: (f32, f32) = (246.0, 3.0);
 const HALF_TICK: (f32, f32) = (250.0, 2.0);
+/// Where a rod fills the track, a tick stands beside its glass, on the plate: inner and outer radius.
+const ROD_TICK: (f32, f32) = (259.5, 267.0);
 const TICK_LUMA: f32 = 0.17;
 /// The speed unit's cap, and the gap between the digits and their unit.
 const UNIT_CAP: f32 = 26.0;
@@ -294,7 +295,7 @@ const LEGEND_WEIGHT: f32 = 0.8;
 const LEGEND_AT: Vec2 = Vec2 { x: -145.2, y: 222.0 };
 /// The scale figures' synthetic weight: Exo 2's heaviest loaded instance is 600, and the figures need more
 /// stroke than that to carry 2.5:1 through the glance blur under the static print cap.
-const FIGURE_WEIGHT: f32 = 0.9;
+const FIGURE_WEIGHT: f32 = 1.0;
 /// The caps of a scale with two-digit figures, one figure a thousand or one every two, and their weight (Saira
 /// Condensed at 700 has nearly the stroke they need).
 const NARROW_CAPS: [f32; 2] = [22.6, 20.6];
@@ -1001,7 +1002,7 @@ impl FaradayMandala {
     }
 
     /// Rank 5: the scale on the turned plate. In its track the two zones, and a tick at each figure and half
-    /// way between two, on a rod a dark ring round it; on the plate the thousands of rpm.
+    /// way between two; on the plate the thousands of rpm. No tick crosses a zone's glass ([`tick`]).
     fn draw_scale(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let max = Self::scale_top(&self.sig);
         if !(max.is_finite() && max > 1.0) {
@@ -1016,18 +1017,13 @@ impl FaradayMandala {
         let on_rod = |a: f32| zones.iter().flatten().any(|(rod, _)| rod.covers(a));
         for mark in marks(max) {
             let a = g.arc_start + g.arc_sweep * (mark.rpm / max);
-            let (inner, width) = if mark.figure.is_some() { FIGURE_TICK } else { HALF_TICK };
-            let line = Shape::line(
-                Vec2::polar(g.dish, inner, a),
-                Vec2::polar(g.dish, hardware::TRACK.1, a),
-                width,
-            );
-            let ink = if on_rod(a) {
-                Color::BLACK.fade(RING)
-            } else {
-                own.tick.lerp(lit.tick, beside(a))
+            // The hood view has no figures, so there every mark keeps its tick.
+            let figure = mark.figure.is_some() && self.view != View::Hood;
+            let Some(Tick { inner, outer, width }) = tick(&mark, figure, on_rod(a)) else {
+                continue;
             };
-            p.fill(&line, ink);
+            let line = Shape::line(Vec2::polar(g.dish, inner, a), Vec2::polar(g.dish, outer, a), width);
+            p.fill(&line, own.tick.lerp(lit.tick, beside(a)));
         }
         // At hood scale the figures fall under the 17.7 px floor (V8): they are left out there, with the
         // response line (closing panel v15, finding 53).
@@ -1434,9 +1430,9 @@ impl Rod {
         Shape::arc(g.dish, ZONE.axis, 2.0 * ZONE.glass, self.start, sweep, Cap::Round)
     }
 
-    /// Whether the rod lies at the angle `a`.
+    /// Whether a tick in the track at the angle `a` would touch the rod's glass, or come within a pixel of it.
     fn covers(self, a: f32) -> bool {
-        let end = ZONE.glass / ZONE.axis;
+        let end = (ZONE.glass + 0.5 * FIGURE_TICK.1 + 1.0) / ZONE.axis;
         a >= self.start - end && a <= self.start + self.sweep + end
     }
 }
@@ -1592,6 +1588,29 @@ fn draw_line(
 struct Mark {
     rpm: f32,
     figure: Option<&'static str>,
+}
+
+/// The line of a mark on the scale: its two radii and its width (px).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Tick {
+    inner: f32,
+    outer: f32,
+    width: f32,
+}
+
+/// The tick of `mark`: in the scale's track, or beside the glass where a rod fills the track. A `figure` drawn
+/// there stands against the rod itself and is its own mark.
+fn tick(mark: &Mark, figure: bool, on_rod: bool) -> Option<Tick> {
+    let (inner, width) = if mark.figure.is_some() { FIGURE_TICK } else { HALF_TICK };
+    if !on_rod {
+        return Some(Tick {
+            inner,
+            outer: hardware::TRACK.1,
+            width,
+        });
+    }
+    let (inner, outer) = ROD_TICK;
+    (!figure).then_some(Tick { inner, outer, width })
 }
 
 /// Thousands of rpm from one figure of the scale to the next, for a scale that ends at `max` rpm.

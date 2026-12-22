@@ -1,6 +1,10 @@
 //! What stands in the cast body of board r14: the dish's bezel, the seat of the arc, the gear's collar,
 //! the two clear tubes with their cores, and the cover glass of the side displays (local 4K px round the
 //! dish's centre, y down, z up from the liquid's level).
+//!
+//! Why three builders are the recipe's own: the library turns profiles a full circle and has no body that
+//! runs along an arc and ends, as [`rod`] and [`caps`] do; and its crystal is a round one, where
+//! [`cover_glass`] follows the housings' rounded rectangle.
 use super::{slot, POD};
 use crate::hero::geom::{Mesh, Outline, Profile, ProfilePoint};
 use std::f32::consts::TAU;

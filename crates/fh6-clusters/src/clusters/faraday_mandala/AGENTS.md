@@ -50,7 +50,7 @@ You send it back when:
 - **Cylinders:** the setting `FaradayMandalaCylinders` wins, then the packet's count (not yet checked against the real game), then 4.
 - **The metal's light** (board r13): one round lamp straight above and the band as a soft ring, no key light. Level metal is the brightest, so the lamps go out with the waves: on no frame of a lift, a throttle-on, a gear change or the limiter's cut is the metal brighter than before or after it (Orchestrator · Abstract, C1).
 - **The brim** round the still middle is in (variant B, both R0s): 3 px of the lip's chrome, one glint on the key's side, darker than the gear and the lit band. **The band is black-and-white acrylic,** black when off (Lead · Design, no. 271).
-- **Colour:** the shift is the family's orange on every car, and it gets brighter along its own hue, never towards white (Lead · Design, rules F and G).
+- **Colour:** the shift is the family's orange on every car (hue 37.7), and everything it lights reads 38 to 43 at the glance, never pink. The liquid takes the orange itself; what is brighter turns a little towards yellow, the arc's hot top by 30°, the thin tube by 9°, the print by 2° (Lead · Design, rules F and G, 2026-12-22).
 - **The flash count over the whole 60-frame sequence** shows a 115 px strip from the moving waves and digits. Lead · Design ruled it no blocker (2026-12-15).
 
 ## TJX's words on this dash
