@@ -4,27 +4,13 @@
 //!
 //! Two fields say where the metal ends, both positive inside: [`body`] is the whole outline, and
 //! [`plate`] the turned plate let into it, a horseshoe from below 0 over the top to below 9. Under the
-//! ring the casting is whole, so its lip flows into the ring's wall at both ends of the plate. [`trace`] walks along the line where a field is 0, and
-//! every edge is swept along such a line ([`Swept::band`]), so it runs on without steps: cut out of a
-//! grid, edges come out beaded. The grid in [`cast`] carries only the slow swell from the ring up to
+//! ring the casting is whole, so its lip flows into the ring's wall at both ends of the plate.
+//! [`trace`] walks along the line where a field is 0, and every edge is swept along such a line
+//! ([`Swept::band`]), so it runs on without steps: cut out of a grid, edges come out beaded. The grid in [`cast`] carries only the slow swell from the ring up to
 //! the housings, and ends unseen under the swept edges.
-use super::{inset, POD};
+use super::{inset, slot, POD};
 use crate::hero::geom::{Mesh, Outline};
 use std::f32::consts::FRAC_PI_2;
-
-/// Slots of the cast's materials.
-pub(super) mod slot {
-    /// The casting's own satin.
-    pub const BODY: u8 = 0;
-    /// Its polished lips.
-    pub const LIP: u8 = 1;
-    /// A brushed ledge in shade, and the track for the ticks.
-    pub const LEDGE: u8 = 2;
-    /// The turned scale plate; at a housing's opening the fine land.
-    pub const PLATE: u8 = 3;
-    /// Black walls.
-    pub const WALL: u8 = 4;
-}
 
 /// The body's radius round the dish, its flat foot, and the radius of the arc's channel in it.
 pub(super) const R_OUT: f32 = 310.0;
@@ -104,7 +90,11 @@ fn plate([x, y]: [f32; 2]) -> f32 {
     let r = x.hypot(y);
     let (sin, cos) = PLATE_END_DEG.to_radians().sin_cos();
     let ends = if y > 0.0 { x.abs() * cos - y * sin } else { PLATE_R };
-    let ring = cut(cut(PLATE_R - r, PLATE_FOOT - y, PLATE_FILLET), r - PLATE_IN, 0.85 * PLATE_FILLET);
+    let ring = cut(
+        cut(PLATE_R - r, PLATE_FOOT - y, PLATE_FILLET),
+        r - PLATE_IN,
+        0.85 * PLATE_FILLET,
+    );
     cut(ring, ends, PLATE_FILLET)
 }
 
@@ -242,7 +232,13 @@ pub(super) fn cast() -> Mesh {
 
     // The rolled shoulder, upright at the outline, and a little way on over the swell.
     let mut rolled: Vec<_> = quarter(16)
-        .map(|u| ring(&outline, |p| u * shoulder(p), |_, q| GROUND + (top(q) - GROUND) * roll(u)))
+        .map(|u| {
+            ring(
+                &outline,
+                |p| u * shoulder(p),
+                |_, q| GROUND + (top(q) - GROUND) * roll(u),
+            )
+        })
         .collect();
     rolled.push(ring(&outline, |p| 1.12 * shoulder(p), |_, q| top(q)));
     s.band(&rolled, slot::BODY);
@@ -256,12 +252,24 @@ pub(super) fn cast() -> Mesh {
     s.band(&level, slot::BODY);
 
     // The lip round the plate: from the swell over its polished roll down into the groove.
-    let rolled = |u: f32| ring(&seat, |p| -u * lip(p), |p, q| top(q) - LIP_DROP * lip(p) * (1.0 - roll(u)));
+    let rolled = |u: f32| {
+        ring(
+            &seat,
+            |p| -u * lip(p),
+            |p, q| top(q) - LIP_DROP * lip(p) * (1.0 - roll(u)),
+        )
+    };
     s.band(&[1.12, 1.0, 0.9, 0.8, 0.7, LIP_POLISH].map(rolled), slot::BODY);
-    s.band(&[LIP_POLISH, 0.48, 0.37, 0.27, 0.18, 0.11, 0.055, 0.018, 0.0].map(rolled), slot::LIP);
+    s.band(
+        &[LIP_POLISH, 0.48, 0.37, 0.27, 0.18, 0.11, 0.055, 0.018, 0.0].map(rolled),
+        slot::LIP,
+    );
     let flat = |d: f32, z: f32| ring(&seat, |_| d, |_, _| z);
     let inner = GROOVE_W + CHAMFER_W;
-    s.band(&[rolled(0.0), flat(0.0, GROOVE_FLOOR), flat(GROOVE_W, GROOVE_FLOOR)], slot::WALL);
+    s.band(
+        &[rolled(0.0), flat(0.0, GROOVE_FLOOR), flat(GROOVE_W, GROOVE_FLOOR)],
+        slot::WALL,
+    );
     s.band(&[flat(GROOVE_W, GROOVE_FLOOR), flat(inner, PLATE_TOP)], slot::LIP);
 
     turned_plate(&mut s, &flat(inner, PLATE_TOP));
@@ -279,7 +287,7 @@ fn turned_plate(s: &mut Swept, edge: &[[f32; 3]]) {
     let steps = [
         (PLATE_R, PLATE_TOP, slot::PLATE),
         (TRACK.1 + 0.4, PLATE_TOP, slot::LIP),
-        (TRACK.1, floor, slot::LEDGE),
+        (TRACK.1, floor, slot::TRACK),
         (TRACK.0, floor, slot::LIP),
         (TRACK.0 - 0.4, PLATE_TOP, slot::PLATE),
         (PLATE_IN, PLATE_TOP, slot::PLATE),
@@ -291,7 +299,7 @@ fn turned_plate(s: &mut Swept, edge: &[[f32; 3]]) {
     let mut outer: Vec<usize> = (0..half).collect();
     outer.sort_by(|&a, &b| turn(&edge[a]).total_cmp(&turn(&edge[b])));
     const RAYS: usize = 2880;
-    let end = edge.iter().map(|v| turn(v)).fold(0.0_f32, f32::max);
+    let end = edge.iter().map(turn).fold(0.0_f32, f32::max);
     let span = |t: f32| -> Option<(f32, f32)> {
         // Where the ray at `t` crosses the line: the nearest and the farthest crossing.
         let mut got: Option<(f32, f32)> = None;
@@ -319,11 +327,18 @@ fn turned_plate(s: &mut Swept, edge: &[[f32; 3]]) {
         for &(t, (lo, hi)) in &rays {
             let (sin, cos) = t.sin_cos();
             for (r, z) in [(r1, z1), (r0, z0)] {
-                let r = if slot == slot::PLATE && r == PLATE_IN { lo } else { r.clamp(lo, hi) };
+                let r = if slot == slot::PLATE && r == PLATE_IN {
+                    lo
+                } else {
+                    r.clamp(lo, hi)
+                };
                 m.verts.push([r * sin, -r * cos, z]);
             }
         }
-        let wide = |i: u32| (m.verts[i as usize][0] - m.verts[i as usize + 1][0]).hypot(m.verts[i as usize][1] - m.verts[i as usize + 1][1]);
+        let wide = |i: u32| {
+            (m.verts[i as usize][0] - m.verts[i as usize + 1][0])
+                .hypot(m.verts[i as usize][1] - m.verts[i as usize + 1][1])
+        };
         let faces: Vec<Vec<u32>> = (1..rays.len() as u32)
             .map(|i| first + 2 * (i - 1))
             .filter(|&at| wide(at) + wide(at + 2) > 1e-3)
@@ -396,7 +411,17 @@ pub(super) fn opening(sx: f32) -> Mesh {
     band(&[(OPEN - 0.4, HOUSING_TOP + 0.02), (12.6, 17.14), LIP[0]], slot::BODY);
     band(&LIP, slot::LIP);
     band(&[LIP[8], (17.6, 10.6), (19.8, 10.2), (20.0, 10.4)], slot::LEDGE);
-    band(&[(20.0, 10.4), (20.1, 11.2), (20.35, 11.75), (21.0, 11.9), (21.5, 11.6), (21.7, 11.0)], slot::LIP);
+    band(
+        &[
+            (20.0, 10.4),
+            (20.1, 11.2),
+            (20.35, 11.75),
+            (21.0, 11.9),
+            (21.5, 11.6),
+            (21.7, 11.0),
+        ],
+        slot::LAND,
+    );
     band(&[(21.7, 11.0), (21.9, 3.0), (22.4, 3.0)], slot::WALL);
     s.mesh.smooth = true;
     s.mesh
@@ -420,8 +445,15 @@ mod tests {
             for (i, &(p, n)) in line.iter().enumerate() {
                 let next = line[(i + 1) % line.len()].0;
                 assert!(field(p).abs() < 0.01, "{p:?} lies {} off the edge", field(p));
-                assert!(field(along(p, n, 1.0)) > 0.3, "{n:?} does not lead into the metal at {p:?}");
-                assert!((0.5 * STEP..1.6 * STEP).contains(&far(p, next)), "a gap of {} at {p:?}", far(p, next));
+                assert!(
+                    field(along(p, n, 1.0)) > 0.3,
+                    "{n:?} does not lead into the metal at {p:?}"
+                );
+                assert!(
+                    (0.5 * STEP..1.6 * STEP).contains(&far(p, next)),
+                    "a gap of {} at {p:?}",
+                    far(p, next)
+                );
             }
         }
     }
@@ -442,13 +474,22 @@ mod tests {
         for &(p, n) in outline.iter().step_by(7) {
             assert!(shoulder(p) > 5.0, "no room for the shoulder at {p:?}");
             let d = 1.12 * shoulder(p);
-            assert!(nearest(&outline, along(p, n, d)).0 > 0.97 * d, "the shoulder folds at {p:?}");
+            assert!(
+                nearest(&outline, along(p, n, d)).0 > 0.97 * d,
+                "the shoulder folds at {p:?}"
+            );
         }
         for &(p, n) in seat.iter().step_by(7) {
             for d in [-1.12 * lip(p), GROOVE_W + CHAMFER_W] {
-                assert!(nearest(&seat, along(p, n, d)).0 > 0.95 * d.abs(), "the lip folds at {p:?}");
+                assert!(
+                    nearest(&seat, along(p, n, d)).0 > 0.95 * d.abs(),
+                    "the lip folds at {p:?}"
+                );
             }
-            assert!(outside(along(p, n, -lip(p))) > BORE_W, "the lip runs into the channel at {p:?}");
+            assert!(
+                outside(along(p, n, -lip(p))) > BORE_W,
+                "the lip runs into the channel at {p:?}"
+            );
         }
     }
 
@@ -462,7 +503,10 @@ mod tests {
         let mut seen = vec![f32::MIN; cols * rows];
         for f in &m.faces {
             let v: Vec<[f32; 3]> = f.iter().map(|&i| m.verts[i as usize]).collect();
-            let bound = |k: usize| v.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[k]), b.max(p[k])));
+            let bound = |k: usize| {
+                v.iter()
+                    .fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[k]), b.max(p[k])))
+            };
             let ((xa, xb), (ya, yb)) = (bound(0), bound(1));
             for y in ya.floor() as i32..=yb.ceil() as i32 {
                 for x in xa.floor() as i32..=xb.ceil() as i32 {
@@ -492,7 +536,11 @@ mod tests {
         assert!((top([0.0, -300.0]) - TOP).abs() < 0.01);
         assert!(PLATE_TOP < TOP - 2.0 && TRACK.1 < PLATE_R - 30.0);
         let open = opening(-1.0);
-        let z = open.verts.iter().map(|v| v[2]).fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v), b.max(v)));
+        let z = open
+            .verts
+            .iter()
+            .map(|v| v[2])
+            .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v), b.max(v)));
         assert!((z.1 - HOUSING_TOP).abs() < 0.05 && z.0 < 4.0, "{z:?}");
     }
 }

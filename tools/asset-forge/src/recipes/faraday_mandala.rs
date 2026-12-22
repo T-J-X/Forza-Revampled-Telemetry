@@ -1,29 +1,25 @@
 //! FaradayMandala's bespoke assets (`assets/clusters/faraday_mandala/`, ledger
 //! `assets/clusters/faraday_mandala/ASSETS.md`): the dish's hardware, rendered in Blender through
-//! the hero library and drawn by the cluster at full strength round everything live, and the
-//! picture the liquid metal mirrors, painted in ComfyUI.
+//! the hero library and drawn by the cluster round everything live, and the picture the liquid metal
+//! mirrors, painted in ComfyUI.
 //!
 //! The liquid metal itself is not an asset: the kit draws it live as standing waves on a conductor
-//! (`fh6_kit::OpticalGlass::metal`). What is made here is the rig round it, as board r13 on the
-//! Penpot page `07 · FaradayMandala` lays it out (local 4K px round the cockpit anchor):
+//! (`fh6_kit::OpticalGlass::metal`). What is made here is the rig round it, as board r14 (version B) on
+//! the Penpot page `07 · FaradayMandala` lays it out, in local 4K px round the dish's centre, which the
+//! cluster draws 10 px over the cockpit anchor. All of it is one Blender scene, so that every part
+//! shades and mirrors its neighbours, in the light of TJX's film ([`plate_rig`]):
 //!
-//! - **The lip,** R 203 to 216: turned chrome with a polished roll the metal meets, a dark ledge,
-//!   a spun land with a faint crown, and a polished outer roll ([`lip_profile`]).
-//! - **The lamp channel,** R 217 to 240: a spun gunmetal groove with a bright outer edge
-//!   ([`channel_profile`]).
-//! - **The lamp band,** R 222 to 238: a bar of black acrylic in that groove, crowned, with rolled
-//!   edges ([`band_profile`]). It is black when off; the cluster lights the rpm on it. It was a
-//!   frosted opal until v22 (Lead · Design, question 271, 2026-12-22: no speckle, no frost).
-//! - **The pods and necks:** gunmetal, the pods brushed and the necks bead-blasted. The pods have a
-//!   low crown ([`pod_mesh`]), the necks a barrel top ([`neck_mesh`]), so the light changes across
-//!   them, and a facet cut into the bare metal draws one bright line round them ([`edge_steps`]). Each pod
-//!   holds an anti-reflection black window behind a sloped, polished edge ([`window_edge_mesh`]);
-//!   the cluster writes the rpm (left) and the speed (right) into it.
-//! - **The brim,** R 94 to 97: a thin chrome edge round the still middle, with one facet that falls
-//!   outwards, so it has one glint, on the key's side ([`brim_profile`]). It is a plate of its own,
-//!   because the cluster draws it over the metal.
-//! - **No shift lamps** (board r11, Lead · Design's ruling A on the rev-limiter law, 2026-12-15):
-//!   the lit band carries the revs, the shift and the limiter.
+//! - **The cast body** ([`cast`]): one piece of aluminium that holds the turned scale plate and grows
+//!   into both side displays, each a rolled lip, a dark ledge, a fine land and a black wall, with domed
+//!   glass over a black panel. The cluster prints the scale on the plate, lets the amber and red zones
+//!   into its track, and writes the rpm (left) and the speed (right) under the glass.
+//! - **The dish's bezel, the arc's seat and the gear's collar** ([`turned`]), turned round the liquid.
+//! - **Two clear glass tubes** ([`turned::ARC`], [`turned::THIN`]): the rev arc in its seat, and a thin
+//!   one round the gear. In the plate their cores are dark. The light they give, on themselves and on
+//!   the metal beside them, is a picture of its own ([`LAMPS_FILE`]), which the cluster uncovers along
+//!   the arc, tints and adds.
+//! - **The shade on the liquid** ([`turned::light_on_liquid`]): what the bezel and the collar keep from
+//!   it, and the light's fall across the dish, as black with alpha in the plates' open ring.
 //!
 //! **The lamp head (ComfyUI):** [`LAMP_HEAD`], one round lamp of milky glass with twelve small lamps
 //! behind it, seen straight up from the dish in a dark room, painted over the drawing
@@ -34,12 +30,12 @@
 //! the kit's metal mirrors: brightest at the zenith, falling softly to black by [`LAMP_FADE_DEG`],
 //! so the steep flanks stay black.
 //!
-//! **Hardware (Blender, Cycles):** two scenes at the three key azimuths of [`SWING`], ortho at
+//! **Hardware (Blender, Cycles):** the plate at the three key azimuths of [`SWING`], ortho at
 //! [`MASTER_SCALE`] px per 4K px, box-filtered to 1:1, straight alpha: `hardware_0.png` (−135°),
-//! `hardware_1.png` (−160°), `hardware_2.png` (−110°) over [`FRAME`], and `brim_0.png` to
-//! `brim_2.png` over [`BRIM_FRAME`]. Every metal has its measured reflectance; the exposure is what
-//! keeps the plates dark ([`EXPOSURE`]), and the highlights roll off under the static cap
-//! ([`HIGHLIGHT_CAP`]).
+//! `hardware_1.png` (−160°), `hardware_2.png` (−110°) over [`FRAME`]; and [`LAMPS_FILE`] over the same
+//! frame, from two renders without any other light. Every metal has its measured reflectance; the
+//! exposure is what keeps the plates dark ([`EXPOSURE`]), and the highlights roll off under the static
+//! cap ([`HIGHLIGHT_CAP`]).
 //!
 //! `cargo run --release -p asset-forge -- --masters faraday_mandala build --set faraday_mandala`
 //! (hold the local GPU lock). Each scene is cached by its fingerprint, so a rebuild with nothing
@@ -47,7 +43,7 @@
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::frame::Frame;
-use crate::hero::geom::{Mesh, Outline, Profile, ProfilePoint};
+use crate::hero::geom::{Profile, ProfilePoint};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::rig::{Light, Rig, SWING};
@@ -59,6 +55,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 mod cast;
+mod turned;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/faraday_mandala";
@@ -70,83 +67,42 @@ const MASTER_SCALE: f32 = 2.0;
 /// Cycles samples of a plate (the skill's figure for a 4K beauty).
 const SAMPLES: u32 = 384;
 
-/// The plate's frame (local 4K px round the cockpit anchor, y down): `x0, y0, x1, y1`, as
-/// `hardware::FRAME` in `crates/fh6-clusters/src/clusters/faraday_mandala/hardware.rs`. It is the
-/// cockpit envelope's height (the channel's bottom at y 240; the top kept at y −320 from the
-/// v14–v21 crown, so the cluster's frame and the scale's numerals keep their places) and the
-/// pods' reach (x ±624).
-pub const FRAME: [f32; 4] = [-700.0, -320.0, 700.0, 240.0];
-/// The brim's frame, as `hardware::BRIM_FRAME`.
-pub const BRIM_FRAME: [f32; 4] = [-104.0, -104.0, 104.0, 104.0];
-/// The metal's radius, where the lip begins, and the lip's width.
-pub const METAL_R: f32 = 203.0;
-const LIP_W: f32 = 13.0;
-/// The lamp channel's inner and outer radius, and the height of its floor.
-const CHANNEL: (f32, f32) = (217.0, 240.0);
-const CHANNEL_FLOOR: f32 = 0.4;
-/// The lamp band's inner and outer radius, its height over the channel's floor, the radius of its
-/// rolled edges and the height of its crown.
-pub const BAND: (f32, f32) = (222.0, 238.0);
-const BAND_H: f32 = 3.2;
-const BAND_ROLL: f32 = 2.0;
-const BAND_CROWN: f32 = 0.7;
-/// The brim's inner and outer radius, and the slope of its facet, which falls outwards only: a
-/// half-round wire shows two glints, one on each side of the ring (Lead - Design asked for one).
-pub const BRIM: (f32, f32) = (94.0, 97.0);
-const BRIM_TILT_DEG: f32 = 28.0;
-/// The pods (mirrored left and right): centre |x|, width, height, corner radius. Their outer edge
-/// stops at x ±624, 70 px inside the v14 pods, clear of the car's centre screen (closing panels
-/// v14f and v15).
+/// The plate's frame (local 4K px round the dish's centre, y down): `x0, y0, x1, y1`, as
+/// `hardware::FRAME` in `crates/fh6-clusters/src/clusters/faraday_mandala/hardware.rs`. With the dish
+/// [`RISE`] px over the cockpit anchor it fills the cockpit envelope's height.
+pub const FRAME: [f32; 4] = [-700.0, -310.0, 700.0, 250.0];
+/// How far the dish's centre lies over the cockpit anchor (Orchestrator · Abstract, 2026-12-22: the
+/// dash sat low in the scrim's window).
+pub const RISE: f32 = 10.0;
+/// The side displays' housings (mirrored left and right): centre |x|, width, height, corner radius.
+/// Their outer edge stops at x ±624, clear of the car's centre screen (closing panels v14f and v15).
 pub const POD: [f32; 4] = [465.0, 318.0, 150.0, 64.0];
-/// The bright edge round the pods and along the necks: a facet cut into the bare metal, [`EDGE_W`]
-/// wide with its small roll ([`EDGE_ROLL`], a radius). Its slope mirrors the walls of the rig,
-/// which stand at [`WALL_EL`], so the line runs all the way round, as on the housing of TJX's film.
-const EDGE_ROLL: f32 = 0.4;
-const EDGE_W: f32 = 2.0;
-const EDGE_TILT_DEG: f32 = 30.0;
-/// How high the pods' outline lies over the dial plane (the necks pass beneath it), the height of
-/// the crown behind the edge and how far in from the outline the crown would peak; and the
-/// segments of each rounded corner.
-const POD_LIFT: f32 = 3.0;
-const POD_CROWN: f32 = 2.4;
-const POD_REACH: f32 = 27.0;
-const POD_SEGS: usize = 18;
-/// The smoked windows in the pods: centre |x|, width, height, corner radius.
-pub const WINDOW: [f32; 4] = [465.0, 296.0, 98.0, 36.0];
-/// The polished edge round each window, as a margin round it, and how far the glass lies under the
-/// pod's face beside it: a slope down to the glass, so the edge is light on one side and dark on
-/// the other. The flat bezel of v22 read as an even grey outline.
-const EDGE_MARGIN: f32 = 5.0;
-const EDGE_DEPTH: f32 = 1.9;
-/// The windows' cover glass: near-mirror, and anti-reflection coated as a production display's is:
-/// Blender's specular level 0.06 (F0 about 0.5%, an eighth of bare glass) and no clear coat, so the
-/// strips lie on it as a soft sheen and do not wash the digits (v20a render).
-const WINDOW_ROUGH: f32 = 0.05;
-const WINDOW_SPEC: f32 = 0.06;
-/// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
-pub const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
-/// The height of the necks' barrel top, and how far their long edges lie under the dial plane, so
-/// they pass beneath the pods.
-const NECK_CROWN: f32 = 3.5;
-const NECK_SINK: f32 = 2.0;
-/// The joint where each neck meets the channel's outer wall: a gap this wide (px) that the neck's
-/// end follows, over a dark floor this deep, so the neck reads as a part seated against the dish
-/// (closing panel v14f). On board r13 the floor lay at the neck's own height, and its two ends
-/// showed as slits beside the crown (Orchestrator - Abstract, P3).
-const NECK_JOINT_W: f32 = 3.0;
-const NECK_JOINT_Z: f32 = -4.0;
-/// Segments of the joint's arcs: it follows the channel's curved wall across the neck's height
-/// (re-panel on f58ac408, G18: the straight joint left a wedge of up to 5 px against the wall).
-const JOINT_SEGS: usize = 16;
-/// The joint's near-black, matte; and the walls nobody sees into.
-const JOINT: [f32; 3] = [0.006, 0.006, 0.007];
-const WALL: [f32; 3] = [0.012, 0.012, 0.014];
+
+/// Slots of the parts' materials, in the order of [`materials`].
+mod slot {
+    /// The casting's own satin.
+    pub const BODY: u8 = 0;
+    /// Its polished lips, and those of the turned parts.
+    pub const LIP: u8 = 1;
+    /// A brushed ledge in shade.
+    pub const LEDGE: u8 = 2;
+    /// The turned scale plate.
+    pub const PLATE: u8 = 3;
+    /// Black walls.
+    pub const WALL: u8 = 4;
+    /// A spun land in the casting's metal.
+    pub const LAND: u8 = 5;
+    /// The plate's recess for the ticks and the amber and red zones.
+    pub const TRACK: u8 = 6;
+    /// The arc's seat.
+    pub const SEAT: u8 = 7;
+    /// Black glass.
+    pub const GLASS: u8 = 8;
+}
 
 /// The runtime plates' highlight roll-off: knee and cap (linear luminance), under Lead · Design's
 /// static-highlight cap of 0.35 (2026-12-15).
 const HIGHLIGHT_CAP: (f32, f32) = (0.12, 0.34);
-/// Elevation of the four dim walls round the dish (degrees).
-const WALL_EL: f32 = 30.0;
 /// The brightness limit the build checks the runtime files against: the 95th percentile of
 /// relative luminance over the covered pixels (static parts stay under the 20% burn-in cap).
 const LIMIT_P95: f32 = 0.2;
@@ -195,23 +151,29 @@ const LAMP_RELIEF_RANGE: (f32, f32) = (0.4, 2.0);
 /// How far the frosted glass spreads each lamp (degrees, one standard deviation).
 const LAMP_SOFT_DEG: f32 = 0.35;
 
-/// Exposure of the plates (stops). Every metal has its measured reflectance and the lights are set
-/// for that; this is what brings the plates down to the 20% a static part may show.
+/// Exposure of the plates (stops). Every metal has its measured reflectance and the lights are those of
+/// TJX's film; this is what brings the plates down to the 20% a static part may show.
 const EXPOSURE: f32 = -4.5;
-/// The brim is exposed two stops lower: its one glint is a tenth of so thin a ring, and it stays
-/// darker than the gear and the lit band.
-const BRIM_EXPOSURE: f32 = EXPOSURE - 2.0;
-/// Roughness of the finishes, chosen on the light sheet of 2026-12-22 (`_look-plate-v25` on the
-/// FH6 drive): soft enough that a light becomes a glow with a beginning and an end. The lip's two
-/// polished rolls, its spun land, the brushed pods, the blasted necks, the windows' edges, and the
-/// acrylic's body and clear coat.
-const LIP_INNER_ROUGH: f32 = 0.18;
-const LIP_OUTER_ROUGH: f32 = 0.22;
-const LAND_ROUGH: f32 = 0.34;
-const POD_ROUGH: f32 = 0.34;
-const NECK_ROUGH: f32 = 0.38;
-const EDGE_ROUGH: f32 = 0.2;
-const ACRYLIC_ROUGH: (f32, f32) = (0.2, 0.1);
+/// The film's product table: how much further out every light of [`Rig::hero`] stands, so that it lies
+/// evenly over the whole dash, and the elevation and power of the four big soft lights round it, which
+/// the rims mirror (the Bugatti recipe, `ec65a6fa`, l.978).
+const SPREAD: f32 = 2.2;
+const SURROUND: (f32, f32) = (30.0, 0.30);
+
+/// The light of the two tubes, for the cluster to add: red holds the arc in its own colour, green what
+/// turns white along its hot top, blue the thin tube round the gear. White is the brightest of a core.
+const LAMPS_FILE: &str = "lamps.png";
+/// Strips of a lit core from its side to its top, how bright its side is, and how fast it turns hot.
+const STRIPS: u8 = 9;
+const CORE_SIDE: f32 = 0.16;
+const CORE_HOT: f32 = 1.7;
+/// How bright a lit core is at its top in [`LAMPS_FILE`]: under white, so that nothing clips.
+const CORE_TOP: f32 = 0.95;
+/// The arc's light on the metal beside it comes from the core and from a thin line over the glass, as
+/// far over it and as thick as this, [`GLOW`] times as bright as the core's top: the tube alone, half
+/// sunk in its seat, lit nothing but the seat (look 1).
+const GLOW_LINE: (f32, f32) = (1.0, 1.2);
+const GLOW: f32 = 2.6;
 
 /// Builds the runtime map and the plates, writes the runtime files, the dash's ledger and the
 /// previews.
@@ -248,57 +210,62 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     ));
     masters.push(head);
 
-    // 2. Blender: the hardware and the brim at the three key azimuths.
-    for (scene, stem, what, used) in [
-        (
-            hardware_scene(),
-            "hardware",
-            "the dish hardware: turned chrome lip, spun gunmetal groove, black acrylic lamp band, two brushed gunmetal pods with recessed anti-reflection black windows, joined by bead-blasted necks",
-            "drawn at full strength round the live metal, under the lit band and the readouts; the cluster shows the azimuth nearest the virtual light",
-        ),
-        (
-            brim_scene(),
-            "brim",
-            "the brim: a chrome edge round the still middle, with one facet that falls outwards",
-            "drawn over the metal at the same azimuth as the hardware",
-        ),
-    ] {
-        let [x0, y0, x1, y1] = [scene.frame.x, scene.frame.y, scene.frame.x + scene.frame.w, scene.frame.y + scene.frame.h];
-        let stops = scene.rig.exposure;
-        let beauty = scene.render(&ctx.paths, &scratch.join(stem))?.beauty;
-        if beauty.len() != SWING.len() {
+    // 2. Blender: the plate at the three key azimuths.
+    let scene = hardware_scene();
+    let beauty = scene.render(&ctx.paths, &scratch.join("hardware"))?.beauty;
+    if beauty.len() != SWING.len() {
+        return Err(tool_err(
+            "faraday_mandala",
+            format!("{} renders of the plate, expected {}", beauty.len(), SWING.len()),
+        ));
+    }
+    let [x0, y0, x1, y1] = FRAME;
+    for (i, (master, az)) in beauty.iter().zip(SWING).enumerate() {
+        let name = format!("hardware_{i}.png");
+        let mut plate = img::box_down(&img::load(master)?, MASTER_SCALE as usize);
+        img::cap_highlights(&mut plate, HIGHLIGHT_CAP.0, HIGHLIGHT_CAP.1);
+        let p95 = brightness_p95(&plate);
+        if p95 > LIMIT_P95 {
             return Err(tool_err(
                 "faraday_mandala",
-                format!("{} {stem} renders, expected {}", beauty.len(), SWING.len()),
+                format!("{name}: luminance p95 {p95:.3} over the static limit {LIMIT_P95}; lower EXPOSURE"),
             ));
         }
-        for (i, (master, az)) in beauty.iter().zip(SWING).enumerate() {
-            let name = format!("{stem}_{i}.png");
-            let mut small = img::box_down(&img::load(master)?, MASTER_SCALE as usize);
-            img::cap_highlights(&mut small, HIGHLIGHT_CAP.0, HIGHLIGHT_CAP.1);
-            let p95 = brightness_p95(&small);
-            if p95 > LIMIT_P95 {
-                return Err(tool_err(
-                    "faraday_mandala",
-                    format!("{name}: luminance p95 {p95:.3} over the static limit {LIMIT_P95}; lower EXPOSURE"),
-                ));
-            }
-            let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
-            rows.push(format!(
-                "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (faraday_mandala::{stem}_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {x0}..{x1}, y {y0}..{y1}, exposure {stops} stops, box-filtered to 1:1 by `img::box_down`, highlights rolled off from {knee} to {cap} by `img::cap_highlights`) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | {used}. Master `hero_{scene_name}/{file}` (16-bit) |",
-                w = small.w,
-                h = small.h,
-                kb = bytes.div_ceil(1024),
-                knee = HIGHLIGHT_CAP.0,
-                cap = HIGHLIGHT_CAP.1,
-                scene_name = scene.name,
-                file = file_name(master),
-            ));
-            masters.push(master.clone());
-        }
+        shade_liquid(&mut plate, az);
+        let bytes = img::save_png(&plate, &out_dir.join(&name), false, true)?;
+        rows.push(format!(
+            "| `{name}` | the hardware as one assembly: cast aluminium body with a turned scale plate and both side displays under domed glass, the dish's bezel, the rev arc and the gear's thin tube as clear glass with dark cores, the gear's collar; in the open ring the shade on the liquid (black with alpha); key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {x0}..{x1}, y {y0}..{y1} round the dish's centre, exposure {EXPOSURE} stops, box-filtered to 1:1 by `img::box_down`, highlights rolled off from {knee} to {cap} by `img::cap_highlights`, `shade_liquid`) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn over the liquid metal, under the tubes' light, the scale and the readouts, the dish's centre {RISE} px over the cockpit anchor; the cluster shows the azimuth nearest the virtual light. Master `hero_{scene_name}/{file}` (16-bit) |",
+            w = plate.w,
+            h = plate.h,
+            kb = bytes.div_ceil(1024),
+            knee = HIGHLIGHT_CAP.0,
+            cap = HIGHLIGHT_CAP.1,
+            scene_name = scene.name,
+            file = file_name(master),
+        ));
+        masters.push(master.clone());
     }
 
-    // 3. Previews beside the masters, and the ledger.
+    // 3. Blender: what the two tubes light up, alone in the dark: the tubes themselves, and the metal.
+    let mut lit = Vec::with_capacity(2);
+    for (stem, glow) in [("lamps", false), ("lamps_glow", true)] {
+        let Some(master) = lamp_scene(glow).render(&ctx.paths, &scratch.join(stem))?.beauty.pop() else {
+            return Err(tool_err("faraday_mandala", format!("no render of {stem}")));
+        };
+        lit.push(img::box_down(&img::load(&master)?, MASTER_SCALE as usize));
+        masters.push(master);
+    }
+    let lamps = join_lamps(&lit[0], &lit[1]);
+    let bytes = img::save_png(&lamps, &out_dir.join(LAMPS_FILE), false, true)?;
+    rows.push(format!(
+        "| `{LAMPS_FILE}` | the light of the two glass tubes over the same frame: red the rev arc, green what turns white along its hot top, blue the thin tube round the gear, each with its light on the metal beside it (sRGB, opaque) | {w}x{h} | {kb} KB | blender:hero (faraday_mandala::lamp_scene, Cycles {SAMPLES} samples, the same parts without any other light; `join_lamps` takes the tubes from the first render and the metal from the second, which has a thin line of light {over} px over the arc, {GLOW} times as bright as its core) seed=0 | MIT (asset-forge) | uncovered along the arc by the revs, tinted and added over the plate. Masters `hero_faraday_mandala_lamps/beauty_0.png`, `hero_faraday_mandala_lamps_glow/beauty_0.png` (16-bit) |",
+        w = lamps.w,
+        h = lamps.h,
+        kb = bytes.div_ceil(1024),
+        over = GLOW_LINE.0,
+    ));
+
+    // 4. Previews beside the masters, and the ledger.
     let previews = write_previews(ctx.paths.masters.as_deref(), &masters, &scratch.join("previews"))?;
     let mut md = format!(
         "# FaradayMandala assets\n\nWritten by `tools/asset-forge/src/recipes/faraday_mandala.rs` (`asset-forge build --set faraday_mandala`); do not edit by hand. The 4K masters of these files are on the FH6 drive in `D:\\FH6\\dashes\\{MASTERS_SUB}\\masters\\` (the `--masters` folder of the build); a Drive copy under `FH6 WheelDash v2 - 4K Masters/{MASTERS_SUB}/` older than these files is superseded. The retired pictures of the lamp band's opal (the frost of 2026-11-29, seed 73211, and the etch of 2026-12-15, seed 73527) stay in `comfyui/` there as the record: since board r13 the band is black acrylic without a texture. The pre-built kit (studio environment, mercury and chrome matcaps, Fresnel tables) is in `prebuild/`, with its own manifest.\n\n| File | What | Size | Bytes | Recipe and seed | Licence | Use and master |\n|---|---|---|---|---|---|---|\n",
@@ -312,279 +279,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
-/// One point of a lathe profile: radius and height (local px), material slot, sharp or smooth.
-type Row = (f32, f32, u8, bool);
-
-/// A roll of a lathe profile: `steps` + 1 smooth points on the ellipse round `centre` with the half
-/// axes `half`, from `deg.0` to `deg.1` (0 = outward, 90 = up), all of material `slot`.
-fn roll(centre: (f32, f32), half: (f32, f32), deg: (f32, f32), steps: u8, slot: u8) -> impl Iterator<Item = Row> {
-    (0..=steps).map(move |k| {
-        let a = (deg.0 + (deg.1 - deg.0) * f32::from(k) / f32::from(steps)).to_radians();
-        (centre.0 + half.0 * a.cos(), centre.1 + half.1 * a.sin(), slot, false)
-    })
-}
-
-/// The lathe profile through `rows`.
-fn profile(rows: impl IntoIterator<Item = Row>) -> Profile {
-    let mut p = Profile::new();
-    p.points = rows
-        .into_iter()
-        .map(|(r, z, mat, sharp)| ProfilePoint { r, z, mat, sharp })
-        .collect();
-    p
-}
-
-/// The lip, from the metal out: a polished roll the metal meets, a dark ledge 1.3 px down, a spun
-/// land with a faint crown, a polished outer roll that steps down to the lamp channel. Slots: inner
-/// roll, land, ledge, outer roll, wall.
-fn lip_profile() -> Profile {
-    let (r0, r1) = (METAL_R, METAL_R + LIP_W);
-    let mut rows: Vec<Row> = vec![(r0, -4.0, 4, true)];
-    rows.extend(roll((r0 + 3.2, 1.8), (3.2, 3.2), (180.0, 92.0), 8, 0));
-    rows.extend([
-        (r0 + 3.4, 5.0, 2, true),
-        (r0 + 3.6, 3.7, 2, true),
-        (r0 + 4.9, 3.7, 2, true),
-        (r0 + 5.1, 5.3, 1, true),
-        (r0 + 6.2, 5.62, 1, false),
-        (r0 + 7.3, 5.72, 1, false),
-        (r0 + 8.4, 5.62, 1, false),
-        (r0 + 9.4, 5.4, 3, false),
-    ]);
-    rows.extend(roll((r1 - 3.6, 2.0), (3.6, 3.4), (88.0, 0.0), 9, 3));
-    rows.push((r1, -4.0, 4, true));
-    profile(rows)
-}
-
-/// The lamp channel: a spun floor between the lip's foot and an outer wall with a bright edge.
-/// Slots: floor, walls, edge.
-fn channel_profile() -> Profile {
-    let (r0, r1) = CHANNEL;
-    profile([
-        (r0 - 0.8, -4.0, 1, true),
-        (r0 - 0.8, CHANNEL_FLOOR, 0, true),
-        (r1 - 1.3, CHANNEL_FLOOR, 1, true),
-        (r1 - 1.3, 2.6, 2, false),
-        (r1 - 1.0, 3.0, 2, false),
-        (r1 - 0.4, 3.0, 2, false),
-        (r1, 2.6, 1, false),
-        (r1, -1.0, 1, true),
-    ])
-}
-
-/// The lamp band: a black acrylic bar in the channel, its edges rolled at [`BAND_ROLL`], its top
-/// crowned by [`BAND_CROWN`], so the light lies along it as one line.
-fn band_profile() -> Profile {
-    let ((r0, r1), f) = (BAND, BAND_ROLL);
-    let (mid, half) = ((r0 + r1) * 0.5, (r1 - r0) * 0.5 - f);
-    let mut rows: Vec<Row> = vec![(r0, 0.0, 0, true)];
-    rows.extend(roll((r0 + f, BAND_H - f), (f, f), (180.0, 90.0), 6, 0));
-    rows.extend(
-        [-0.83_f32, -0.58, -0.33, 0.0, 0.33, 0.58, 0.83]
-            .map(|t| (mid + half * t, BAND_H + BAND_CROWN * (1.0 - t * t), 0, false)),
-    );
-    rows.extend(roll((r1 - f, BAND_H - f), (f, f), (90.0, 0.0), 6, 0));
-    rows.push((r1, 0.0, 0, true));
-    profile(rows)
-}
-
-/// The brim at the edge of the still middle, in the lip's chrome: highest at its inner edge, then
-/// one facet ([`BRIM_TILT_DEG`]) down to the metal. Every part of it faces outwards, so the key
-/// lights it on its own side only.
-fn brim_profile() -> Profile {
-    let ((r0, r1), slope) = (BRIM, BRIM_TILT_DEG.to_radians().tan());
-    let (a, b) = (r0 + 0.3, r1 - 0.4);
-    let top = 1.2;
-    let foot = top - slope * (b - a);
-    profile([
-        (r0, -2.0, 0, true),
-        (r0, top + 0.02, 0, true),
-        (a, top, 0, false),
-        (a + 0.15, top - slope * 0.15, 0, false),
-        (b - 0.15, foot + slope * 0.15, 0, false),
-        (b, foot, 0, false),
-        (r1 - 0.1, foot - 0.5, 0, false),
-        (r1, foot - 1.0, 0, false),
-        (r1, -2.0, 0, true),
-    ])
-}
-
-/// Steps in from an outline across the bright edge: its small roll, then its flat facet, with a
-/// step close to each end of the facet so that smooth shading leaves it flat.
-fn edge_steps() -> impl Iterator<Item = f32> {
-    let roll =
-        (0..=4_u8).map(|k| EDGE_ROLL * (1.0 - (f32::from(k) * 0.25 * (90.0 - EDGE_TILT_DEG)).to_radians().cos()));
-    roll.chain([0.4, EDGE_W - 0.15, EDGE_W])
-}
-
-/// Height of the bright edge `d` px in from its outline, constant behind it.
-fn edge_height(d: f32) -> f32 {
-    let (sin, cos) = (90.0 - EDGE_TILT_DEG).to_radians().sin_cos();
-    let start = EDGE_ROLL * (1.0 - cos);
-    if d < start {
-        let u = 1.0 - (d / EDGE_ROLL).max(0.0);
-        return EDGE_ROLL * (1.0 - u * u).max(0.0).sqrt();
-    }
-    EDGE_ROLL * sin + (d.min(EDGE_W) - start) * EDGE_TILT_DEG.to_radians().tan()
-}
-
-/// Height of a pod's face `d` px in from its outline: the bright edge, then the low crown.
-fn pod_height(d: f32) -> f32 {
-    let t = 1.0 - ((d - EDGE_W) / (POD_REACH - EDGE_W)).clamp(0.0, 1.0);
-    POD_LIFT + edge_height(d) + POD_CROWN * (1.0 - t * t)
-}
-
-/// How far a window's edge begins inside its pod's outline.
-fn edge_inset() -> f32 {
-    (POD[2] - WINDOW[2]) * 0.5 - EDGE_MARGIN
-}
-
-/// One closed ring of a mesh: its points, and the material slot of the faces that lead to it.
-type Ring = (Vec<[f32; 3]>, u8);
-
-/// The ring along `outline` at the height `z`.
-fn level(outline: Outline, z: f32, slot: u8) -> Ring {
-    (outline.points.into_iter().map(|[x, y]| [x, y, z]).collect(), slot)
-}
-
-/// A smooth mesh through closed `rings` with the same number of points, outermost first, open in
-/// the middle.
-fn ring_mesh(rings: impl IntoIterator<Item = Ring>) -> Mesh {
-    let mut m = Mesh {
-        smooth: true,
-        ..Mesh::default()
-    };
-    let mut last: Option<(u32, u32)> = None;
-    for (ring, slot) in rings {
-        let (first, n) = (m.verts.len() as u32, ring.len() as u32);
-        m.verts.extend(ring);
-        if let Some((a, _)) = last.filter(|&(_, k)| k == n) {
-            m.faces
-                .extend((0..n).map(|i| vec![a + i, a + (i + 1) % n, first + (i + 1) % n, first + i]));
-            m.mats.resize(m.faces.len(), slot);
-        }
-        last = Some((first, n));
-    }
-    m
-}
-
-/// The rounded rectangle `[centre x, width, height, corner radius]`, mirrored to side `sx` and
-/// grown by `by` on every side.
-fn rounded([cx, w, h, r]: [f32; 4], sx: f32, by: f32) -> Outline {
-    Outline::rrect(sx * cx, 0.0, w + 2.0 * by, h + 2.0 * by, r + by, POD_SEGS)
-}
-
-/// How far `(x, y)` lies inside such a rounded rectangle (negative outside it).
+/// How far `(x, y)` lies inside the rounded rectangle `[centre |x|, width, height, corner radius]` on
+/// either side (negative outside it).
 fn inset([x, y]: [f32; 2], [cx, w, h, r]: [f32; 4]) -> f32 {
     let (u, v) = ((x.abs() - cx).abs() - (0.5 * w - r), y.abs() - (0.5 * h - r));
     r - u.max(0.0).hypot(v.max(0.0)) - u.max(v).min(0.0)
-}
-
-/// A pod on side `sx`, open at its window: a wall down past the necks, the bright edge (slot 1),
-/// then a low crown (slot 0), so the light changes across its frame as on a machined housing. The
-/// frame is 26 px wide over the window and 11 px at its ends, so its rings run from the pod's
-/// outline to the window's edge, and end just under that edge.
-fn pod_mesh(sx: f32) -> Mesh {
-    let outer = rounded(POD, sx, -EDGE_W).points;
-    let inner = rounded(WINDOW, sx, EDGE_MARGIN - 0.3).points;
-    let face = [0.02_f32, 0.08, 0.18, 0.3, 0.45, 0.6, 0.8, 1.0].map(|t| {
-        let across = |(a, b): (&[f32; 2], &[f32; 2])| {
-            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            [p[0], p[1], pod_height(inset(p, POD))]
-        };
-        (outer.iter().zip(&inner).map(across).collect(), 0)
-    });
-    ring_mesh(
-        std::iter::once(level(rounded(POD, sx, 0.0), -POD_LIFT, 1))
-            .chain(edge_steps().map(|d| level(rounded(POD, sx, -d), pod_height(d), 1)))
-            .chain(face),
-    )
-}
-
-/// The polished edge of the window on side `sx`: up over a small roll, then a slope down to the
-/// glass.
-fn window_edge_mesh(sx: f32) -> Mesh {
-    let (m, foot) = (EDGE_MARGIN, pod_height(edge_inset()));
-    let steps = [
-        (-0.6_f32, -2.0_f32),
-        (0.0, 0.3),
-        (0.25, 0.75),
-        (0.8, 1.1),
-        (1.5, 1.2),
-        (2.1, 1.05),
-        (2.6, 0.7),
-        (m + 0.2, -EDGE_DEPTH),
-        (m + 0.2, -EDGE_DEPTH - 2.1),
-    ];
-    ring_mesh(steps.map(|(d, z)| level(rounded(WINDOW, sx, m - d), foot + z, 0)))
-}
-
-/// A neck on side `sx`: a bar with the bright edge along both sides (slot 1) and a barrel top (slot
-/// 0), so the light changes across it. Its inner end follows the joint at the dish, its outer end
-/// lies under the pod.
-fn neck_mesh(sx: f32) -> Mesh {
-    let (half, flat) = (NECK[2] * 0.5, NECK[2] * 0.5 - EDGE_W);
-    let mut ys: Vec<f32> = edge_steps()
-        .map(|d| half - d)
-        .chain([0.99, 0.93, 0.8, 0.62, 0.42, 0.2, 0.0].map(|t| flat * t))
-        .collect();
-    ys.extend(ys.clone().iter().rev().skip(1).map(|y| -y));
-    let height = |y: f32| {
-        let t = (y.abs() / flat).min(1.0);
-        edge_height(half - y.abs()) + NECK_CROWN * (1.0 - t * t) - NECK_SINK
-    };
-    let (seat, outer) = (CHANNEL.1 + NECK_JOINT_W, NECK[0] + NECK[1] * 0.5);
-    let mut m = Mesh {
-        smooth: true,
-        ..Mesh::default()
-    };
-    for &y in &ys {
-        let ends = [(seat * seat - y * y).sqrt(), outer];
-        m.verts.extend(ends.map(|x| [sx * x, y, height(y)]));
-    }
-    m.faces = (0..ys.len() as u32 - 1)
-        .map(|k| vec![2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2])
-        .collect();
-    m.mats = ys
-        .windows(2)
-        .map(|y| u8::from(y[0].abs().min(y[1].abs()) > flat - 1e-3))
-        .collect();
-    m
-}
-
-/// The joint between a neck and the channel's outer wall, on side `sx`: an annular sector from the
-/// wall (R [`CHANNEL`].1) out by [`NECK_JOINT_W`], across the neck's height, so it follows the
-/// curved wall with no wedge.
-fn joint_outline(sx: f32) -> Outline {
-    let (r0, r1) = (CHANNEL.1, CHANNEL.1 + NECK_JOINT_W);
-    // Each arc spans the neck's height at its own radius, so the joint ends flush with the neck.
-    let half = |r: f32| (NECK[2] * 0.5 / r).asin();
-    let base = if sx < 0.0 { std::f32::consts::PI } else { 0.0 };
-    let at = |r: f32, a: f32| [r * a.cos(), r * a.sin()];
-    let arc = |r: f32, from: f32, to: f32| -> Vec<[f32; 2]> {
-        (0..=JOINT_SEGS)
-            .map(|i| at(r, base + from + (to - from) * i as f32 / JOINT_SEGS as f32))
-            .collect()
-    };
-    let mut points = arc(r1, -half(r1), half(r1));
-    points.extend(arc(r0, half(r0), -half(r0)));
-    Outline { points }
-}
-
-/// A window's glass: black, with an anti-reflection coat and no clear coat ([`WINDOW_ROUGH`],
-/// [`WINDOW_SPEC`]), as a production cluster's cover glass is.
-fn window_glass() -> Mat {
-    mat::piano_black()
-        .rough(WINDOW_ROUGH)
-        .set("coat", 0.0)
-        .set("spec", WINDOW_SPEC)
-        .named("fm_window")
-}
-
-/// The lip's polished chrome: a roughness that spreads a light into a glow with a beginning and an
-/// end, not a hairline.
-fn lip_chrome(name: &str, rough: f32) -> Mat {
-    mat::polished(metal::CHROME).rough(rough).named(name)
 }
 
 /// A turned or brushed metal whose highlight lies in line with the lamp, as on a real turned ring
@@ -593,177 +292,268 @@ fn grained(m: Mat, rough: f32, name: &str) -> Mat {
     m.rough(rough).set("across", true).named(name)
 }
 
+/// The materials of every metal part, by [`slot`]. The body is the film's bead-blasted aluminium with
+/// polished edges, its plate a darker turned metal, so that the printed figures stand out on it.
+fn materials() -> Vec<Mat> {
+    /// The film's natural aluminium (its housing, `ec65a6fa`).
+    const ALUMINIUM: [f32; 3] = [0.84, 0.88, 0.95];
+    vec![
+        mat::machined_alu().color(ALUMINIUM).rough(0.30).named("fm_body"),
+        mat::polished(metal::ALUMINIUM).rough(0.15).named("fm_lip"),
+        grained(
+            mat::brushed([0.16, 0.165, 0.18]).set("aniso", 0.85).set("grain", 0.8),
+            0.34,
+            "fm_ledge",
+        ),
+        grained(mat::spun([0.20, 0.204, 0.215]), 0.36, "fm_plate"),
+        mat::matte([0.012, 0.012, 0.014]).named("fm_wall"),
+        grained(mat::spun(ALUMINIUM), 0.30, "fm_land"),
+        grained(mat::spun([0.10, 0.102, 0.11]), 0.42, "fm_track"),
+        grained(mat::spun(metal::GUNMETAL), 0.26, "fm_seat"),
+        black_glass(),
+    ]
+}
+
+/// The black glass under the gear and over the side displays.
+fn black_glass() -> Mat {
+    Mat::new("dielectric", "fm_glass")
+        .color([0.0015, 0.0015, 0.002])
+        .rough(0.11)
+        .set("spec", 0.5)
+}
+
 /// The passes of a plate: the beauty at the three key azimuths.
 const PASSES: Passes = Passes {
     swing: true,
     ..Passes::BEAUTY
 };
 
-/// The plates' lights, mixed on the light sheet of 2026-12-22, where every one of them was rendered
-/// alone and measured. A big warm softbox at the key's azimuth with a small one inside it makes the
-/// lip's one wide glow; a box overhead lights the crowns of the pods; four dim walls, wide enough to
-/// meet at the corners, keep the dark side of the lip from going out and draw the line round the
-/// pods; and a faint strip over each window lies on its glass. They aim at the dish's upper half, as
-/// [`Rig::hero`] does for a round dial.
+/// The lights of TJX's film over the whole dash: the hero rig, its key hard and its two strips low, and
+/// four big soft lights round it for the rims, all [`SPREAD`] times as far away; and one long pane
+/// straight above, dim, which lies on the flat black glass.
 fn plate_rig() -> Rig {
-    const WARM: [f32; 3] = [1.0, 0.97, 0.92];
-    const COOL: [f32; 3] = [0.88, 0.94, 1.0];
-    let (s, key) = (FRAME[2] - FRAME[0], SWING[0]);
-    let far = s * 2.2;
-    let overhead = Light {
-        size: [s * 1.6, s * 0.5],
-        ..Light::soft("top", -90.0, 74.0, far, s, 0.815)
-    };
-    let mut lights = vec![
-        Light::soft("key", key, 38.0, far, s * 0.8, 2.94).tint(WARM),
-        Light::soft("key_core", key, 38.0, far, s * 0.35, 0.68).tint(WARM),
-        overhead,
-        Light::soft("sky", key + 20.0, 56.0, s * 2.0, s * 0.8, 0.136),
-        Light::soft("rim", key + 180.0, 30.0, far, s * 0.35, 0.136).tint(COOL),
-        Light::strip("window_l", -125.0, 84.0, s * 2.0, s * 1.2, s * 0.02, 0.027).fixed(),
-        Light::strip("window_r", -55.0, 84.0, s * 2.0, s * 1.2, s * 0.02, 0.027).fixed(),
-    ];
-    lights.extend(
-        [
-            ("wall_t", -90.0, 0.638),
-            ("wall_r", 0.0, 0.638),
-            ("wall_b", 90.0, 0.701),
-            ("wall_l", 180.0, 0.701),
-        ]
-        .map(|(name, az, power)| Light {
-            size: [s * 3.4, s * 0.7],
-            ..Light::soft(name, az, WALL_EL, far, s, power)
-        }),
+    let (span, key) = (FRAME[2] - FRAME[0], SWING[0]);
+    let mut rig = Rig::hero(span, key);
+    let (el, power) = SURROUND;
+    rig.lights.extend(
+        [("wall_t", -90.0), ("wall_r", 0.0), ("wall_b", 90.0), ("wall_l", 180.0)]
+            .map(|(name, az)| Light::soft(name, az, el, span * 2.2, span * 1.3, power)),
     );
-    Rig {
-        lights,
-        hdri: 0.27,
-        hdri_rot: key,
-        env: None,
-        target: [0.0, -40.0, 0.0],
-        exposure: EXPOSURE,
+    rig.lights.push(
+        Light::strip("pane", -96.0, 79.5, span * 2.2, span * 1.5, span * 0.15, 0.05)
+            .tint([0.93, 0.97, 1.0])
+            .fixed(),
+    );
+    for light in &mut rig.lights {
+        light.dist *= SPREAD;
+        light.size = light.size.map(|px| px * SPREAD);
     }
+    rig.exposure = EXPOSURE;
+    rig
 }
 
-/// An empty scene over `frame` (`x0, y0, x1, y1`) under the plate's lights.
-fn plate_scene(name: &str, [x0, y0, x1, y1]: [f32; 4]) -> Scene {
+/// An empty scene over [`FRAME`] under `rig`.
+fn scene(name: &str, rig: Rig) -> Scene {
+    let [x0, y0, x1, y1] = FRAME;
     let mut s = Scene::new(name, Frame::rect(x0, y0, x1 - x0, y1 - y0).scaled(MASTER_SCALE));
-    s.rig = plate_rig();
+    s.rig = rig;
     s.samples = SAMPLES;
-    s.passes = PASSES;
     s
 }
 
-/// The hardware scene over [`FRAME`].
-fn hardware_scene() -> Scene {
-    let mut s = plate_scene("faraday_mandala_hardware", FRAME);
-    let wall = || mat::matte(WALL).named("fm_wall");
-    s.add(Part::lathe(
-        "lip",
-        [0.0, 0.0],
-        0.0,
-        lip_profile(),
-        vec![
-            lip_chrome("fm_lip_inner", LIP_INNER_ROUGH),
-            grained(mat::spun(metal::CHROME), LAND_ROUGH, "fm_lip_land"),
-            grained(
-                mat::brushed([0.16, 0.165, 0.18]).set("aniso", 0.6),
-                0.34,
-                "fm_lip_ledge",
-            ),
-            lip_chrome("fm_lip_outer", LIP_OUTER_ROUGH),
-            wall(),
-        ],
-    ));
-    s.add(Part::lathe(
-        "channel",
-        [0.0, 0.0],
-        0.0,
-        channel_profile(),
-        vec![
-            grained(mat::spun(metal::GUNMETAL), 0.3, "fm_channel"),
-            wall(),
-            mat::polished(metal::GUNMETAL).rough(0.22).named("fm_channel_edge"),
-        ],
-    ));
-    s.add(Part::lathe(
-        "band",
-        [0.0, 0.0],
-        CHANNEL_FLOOR,
-        band_profile(),
-        vec![mat::piano_black()
-            .rough(ACRYLIC_ROUGH.0)
-            .set("coat_rough", ACRYLIC_ROUGH.1)
-            .named("fm_band")],
-    ));
-    // One metal in two finishes, so the pods and the necks read as two parts: brushed and blasted.
-    let brushed = || grained(mat::brushed(metal::GUNMETAL).set("grain", 0.5), POD_ROUGH, "fm_pod");
-    let blasted = || {
-        mat::machined_alu()
-            .color(metal::GUNMETAL)
-            .rough(NECK_ROUGH)
-            .set("grain", 0.6)
-            .named("fm_neck")
-    };
-    let cut_edge = || lip_chrome("fm_cut_edge", EDGE_ROUGH);
+/// The metal and the clear glass: everything but the tubes' cores.
+fn still_parts() -> Vec<Part> {
+    let at = [0.0, 0.0];
+    let turned = |name: &str, p: Profile| Part::lathe(name, at, 0.0, p, materials());
+    let clear = || mat::glass([1.0, 1.0, 1.0]).set("ior", 1.72).named("fm_tube");
+    let mut parts = vec![
+        Part::mesh("cast", at, 0.0, cast::cast(), materials()),
+        turned("bezel", turned::bezel()),
+        turned("seat", turned::seat(cast::BORE)),
+        turned("collar", turned::collar()),
+        Part::mesh(
+            "arc_glass",
+            at,
+            0.0,
+            arc_rod(turned::ARC.glass, 6.0, 48, |_| 0),
+            vec![clear()],
+        ),
+        Part::lathe(
+            "thin_glass",
+            at,
+            0.0,
+            torus(turned::THIN.glass, 24, |_| 0),
+            vec![clear()],
+        ),
+    ];
     for (side, sx) in [("l", -1.0_f32), ("r", 1.0)] {
-        let at = [0.0, 0.0];
-        let part = |name: &str| format!("{name}_{side}");
-        s.add(Part::mesh(
-            &part("neck"),
+        parts.push(Part::mesh(
+            &format!("opening_{side}"),
             at,
             0.0,
-            neck_mesh(sx),
-            vec![blasted(), cut_edge()],
+            cast::opening(sx),
+            materials(),
         ));
-        s.add(Part::extrude(
-            &part("neck_joint"),
-            joint_outline(sx),
-            NECK_JOINT_Z,
-            0.2,
-            0.0,
-            mat::matte(JOINT).named("fm_neck_joint"),
-        ));
-        s.add(Part::mesh(
-            &part("pod"),
+        let edge = Mat::new("dielectric", "fm_glass_edge")
+            .color([0.02, 0.024, 0.028])
+            .rough(0.05)
+            .set("spec", 1.0)
+            .set("coat", 1.0)
+            .set("coat_rough", 0.03);
+        parts.push(Part::mesh(
+            &format!("cover_{side}"),
             at,
             0.0,
-            pod_mesh(sx),
-            vec![brushed(), cut_edge()],
+            turned::cover_glass(sx),
+            vec![black_glass(), edge],
         ));
-        s.add(Part::mesh(
-            &part("window_edge"),
-            at,
-            0.0,
-            window_edge_mesh(sx),
-            vec![mat::polished(metal::GUNMETAL).rough(EDGE_ROUGH).named("fm_window_edge")],
-        ));
-        s.add(Part::extrude(
-            &part("window"),
-            Outline::rrect(sx * WINDOW[0], 0.0, WINDOW[1], WINDOW[2], WINDOW[3], 10),
-            pod_height(edge_inset()) - EDGE_DEPTH - 1.0,
-            1.0,
-            0.3,
-            window_glass(),
-        ));
+    }
+    parts
+}
+
+/// A rod in the arc's place, `past` degrees longer than the scale at each end.
+fn arc_rod(rad: f32, past: f32, around: u8, slot: impl Fn(f32) -> u8) -> crate::hero::geom::Mesh {
+    let (from, to) = (turned::SCALE_FROM, turned::SCALE_FROM + turned::SCALE_SWEEP);
+    turned::rod(turned::ARC, rad, (from - past, to + past), around, slot)
+}
+
+/// A full ring in the thin tube's place, turned in one piece so that it has no joint; `slot` as for
+/// [`turned::rod`].
+fn torus(rad: f32, around: u8, slot: impl Fn(f32) -> u8) -> Profile {
+    let mut p = Profile::new();
+    let step = std::f32::consts::TAU / f32::from(around);
+    p.points = (0..=around)
+        .map(|k| {
+            // Outside, over the top, inside, and back under the foot.
+            let (sin, cos) = (step * f32::from(k)).sin_cos();
+            ProfilePoint {
+                r: turned::THIN.axis + rad * cos,
+                z: turned::THIN.z + rad * sin,
+                mat: slot((step * (f32::from(k) + 0.5)).sin()),
+                sharp: false,
+            }
+        })
+        .collect();
+    p
+}
+
+/// The hardware scene over [`FRAME`], both tubes dark: frosted cores in clear glass.
+fn hardware_scene() -> Scene {
+    let mut s = scene("faraday_mandala_hardware", plate_rig());
+    s.passes = PASSES;
+    s.parts = still_parts();
+    let dark = || mat::matte([0.30, 0.31, 0.33]).rough(0.5).named("fm_core");
+    s.add(Part::mesh(
+        "arc_core",
+        [0.0, 0.0],
+        0.0,
+        arc_rod(turned::ARC.core, 0.0, 36, |_| 0),
+        vec![dark()],
+    ));
+    s.add(Part::lathe(
+        "thin_core",
+        [0.0, 0.0],
+        0.0,
+        torus(turned::THIN.core, 20, |_| 0),
+        vec![dark()],
+    ));
+    s
+}
+
+/// The strip of a lit core for the height of its middle (1 = its top; the lower half is as its side).
+fn strip(up: f32) -> u8 {
+    (up.clamp(0.0, 1.0) * f32::from(STRIPS - 1)).round() as u8
+}
+
+/// The materials of a lit core, from its side to its top: brightest along the top, and there partly
+/// white. `colour` says which channels of [`LAMPS_FILE`] its light and its white go into.
+fn core_strips(name: &str, colour: impl Fn(f32) -> [f32; 3]) -> Vec<Mat> {
+    (0..STRIPS)
+        .map(|i| {
+            let hot = (f32::from(i) / f32::from(STRIPS - 1)).powf(CORE_HOT);
+            let light = CORE_TOP * (CORE_SIDE + (1.0 - CORE_SIDE) * hot);
+            mat::emissive(colour(hot), light).named(&format!("{name}_{i}"))
+        })
+        .collect()
+}
+
+/// The tubes lit, and nothing else: no other light, no room to mirror. With `glow` a thin line of light
+/// over the arc lights the metal beside it; that line hides the tube, so [`join_lamps`] takes the tube
+/// from the scene without it.
+fn lamp_scene(glow: bool) -> Scene {
+    let mut rig = plate_rig();
+    rig.lights.clear();
+    (rig.hdri, rig.exposure) = (0.0, 0.0);
+    let name = if glow {
+        "faraday_mandala_lamps_glow"
+    } else {
+        "faraday_mandala_lamps"
+    };
+    let mut s = scene(name, rig);
+    s.passes = Passes::BEAUTY;
+    s.parts = still_parts();
+    let at = [0.0, 0.0];
+    let arc = core_strips("fm_arc", |hot| [1.0, hot, 0.0]);
+    s.add(Part::mesh(
+        "arc_core",
+        at,
+        0.0,
+        arc_rod(turned::ARC.core, 0.0, 36, strip),
+        arc,
+    ));
+    let thin = core_strips("fm_thin", |_| [0.0, 0.0, 1.0]);
+    s.add(Part::lathe(
+        "thin_core",
+        at,
+        0.0,
+        torus(turned::THIN.core, 20, strip),
+        thin,
+    ));
+    if glow {
+        let (over, rad) = GLOW_LINE;
+        let line = arc_rod(rad, -1.0, 12, |_| 0);
+        let light = mat::emissive([1.0, 0.0, 0.0], CORE_TOP * GLOW).named("fm_glow");
+        s.add(Part::mesh("glow", at, turned::ARC.glass + over, line, vec![light]));
     }
     s
 }
 
-/// The brim's scene over [`BRIM_FRAME`], a stop darker and without the lamp opposite the key, which
-/// would light a second glint.
-fn brim_scene() -> Scene {
-    let mut s = plate_scene("faraday_mandala_brim", BRIM_FRAME);
-    s.rig.exposure = BRIM_EXPOSURE;
-    s.rig.lights.retain(|l| l.name != "rim");
-    s.add(Part::lathe(
-        "brim",
-        [0.0, 0.0],
-        0.0,
-        brim_profile(),
-        vec![lip_chrome("fm_brim", LIP_INNER_ROUGH)],
-    ));
-    s
+/// [`LAMPS_FILE`] from its two renders: the tubes from `tubes`, all the metal beside them from `glow`.
+fn join_lamps(tubes: &Img, glow: &Img) -> Img {
+    let on_glass = |r: f32| {
+        [turned::ARC, turned::THIN]
+            .map(|t| (t.glass + 0.5 - (r - t.axis).abs()).clamp(0.0, 1.0))
+            .into_iter()
+            .fold(0.0_f32, f32::max)
+    };
+    Img::from_fn(tubes.w, tubes.h, 3, |x, y| {
+        let [px, py] = [x as f32 + 0.5 + FRAME[0], y as f32 + 0.5 + FRAME[1]];
+        let k = on_glass(px.hypot(py));
+        let of = |im: &Img, c: usize| img::srgb_decode(im.get(x, y, c)) * im.get(x, y, 3);
+        let mix = |c: usize| img::srgb_encode(of(glow, c) + (of(tubes, c) - of(glow, c)) * k);
+        [mix(0), mix(1), mix(2), 1.0]
+    })
+}
+
+/// Puts the shade on the liquid under what the plate shows of its open ring, for a key at `az`: black,
+/// as opaque as the light that is missing there.
+fn shade_liquid(plate: &mut Img, az: f32) {
+    for y in 0..plate.h {
+        for x in 0..plate.w {
+            let p = [x as f32 + 0.5 + FRAME[0], y as f32 + 0.5 + FRAME[1]];
+            let r = p[0].hypot(p[1]);
+            if r < turned::COLLAR.1 - 2.0 || r > turned::BEZEL.0 + 2.0 {
+                continue;
+            }
+            let over = plate.get(x, y, 3);
+            let all = over + (1.0 - over) * (1.0 - turned::light_on_liquid(p, az));
+            for c in 0..3 {
+                let light = img::srgb_decode(plate.get(x, y, c)) * over / all.max(1e-4);
+                plate.set(x, y, c, img::srgb_encode(light));
+            }
+            plate.set(x, y, 3, all);
+        }
+    }
 }
 
 /// The drawing that [`LAMP_HEAD`] is painted over, at SDXL's own size: a disc of milky glass,
@@ -946,173 +736,96 @@ fn file_name(p: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hero::geom::Outline;
 
-    /// The cockpit envelope, local px: x −720..720, y −320..240.
+    /// The cockpit envelope round its anchor, local px: x −720..720, y −320..240.
     const ENVELOPE: [f32; 4] = [-720.0, -320.0, 720.0, 240.0];
 
-    /// The lowest and highest point of `m`.
-    fn heights(m: &Mesh) -> (f32, f32) {
-        m.verts
-            .iter()
-            .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v[2]), hi.max(v[2])))
+    /// Every point of a part as (x, y); a turned part gives its widest ring's four ends.
+    fn seen(part: &Part) -> Vec<[f32; 2]> {
+        match &part.shape {
+            crate::hero::part::Shape::Mesh(m) => m.verts.iter().map(|v| [v[0], v[1]]).collect(),
+            crate::hero::part::Shape::Lathe(p) => {
+                let r = p.extents().1;
+                vec![[-r, 0.0], [r, 0.0], [0.0, -r], [0.0, r]]
+            }
+            crate::hero::part::Shape::Extrude { outline, .. } => outline.points.clone(),
+        }
     }
 
     #[test]
     fn every_part_sits_inside_the_frame_and_the_frame_inside_the_cockpit_envelope() {
         let [x0, y0, x1, y1] = FRAME;
-        assert!(x0 >= ENVELOPE[0] && y0 >= ENVELOPE[1] && x1 <= ENVELOPE[2] && y1 <= ENVELOPE[3]);
-        let r = CHANNEL.1;
-        for edge in [-x0, -y0, x1, y1] {
-            assert!(r <= edge, "the channel fits the frame");
-        }
-        for sx in [-1.0, 1.0] {
-            for m in [pod_mesh(sx), window_edge_mesh(sx), neck_mesh(sx)] {
-                assert!(m.verts.iter().all(|v| v[0] > x0 && v[0] < x1 && v[1] > y0 && v[1] < y1));
-                assert!(m.verts.iter().all(|v| v[0] * sx > 0.0), "each part stays on its side");
+        // Drawn RISE px higher, the frame fills the envelope's height.
+        assert!(x0 >= ENVELOPE[0] && x1 <= ENVELOPE[2]);
+        assert_eq!([y0 - RISE, y1 - RISE], [ENVELOPE[1], ENVELOPE[3]]);
+        for part in &hardware_scene().parts {
+            for [x, y] in seen(part) {
+                let inside = x > x0 && x < x1 && y > y0 - 0.5 && y < y1 + 0.5;
+                assert!(inside, "{} reaches ({x}, {y})", part.name);
             }
         }
-        const { assert!(BRIM.1 < BRIM_FRAME[2]) };
-        const { assert!(BRIM.1 < BRIM_FRAME[3]) };
     }
 
     #[test]
-    fn the_rings_nest_from_the_still_middle_to_the_channel() {
-        const { assert!(BRIM.0 < BRIM.1 && BRIM.1 < METAL_R) };
-        const { assert!(METAL_R + LIP_W < CHANNEL.0 && CHANNEL.0 < BAND.0 && BAND.1 < CHANNEL.1) };
-        // The necks reach from the channel into the pods.
-        const { assert!(NECK[0] - NECK[1] * 0.5 < CHANNEL.1 && NECK[0] + NECK[1] * 0.5 > POD[0] - POD[1] * 0.5) };
-        for (name, p, r0, r1) in [
-            ("lip", lip_profile(), METAL_R, METAL_R + LIP_W),
-            ("channel", channel_profile(), CHANNEL.0 - 0.8, CHANNEL.1),
-            ("band", band_profile(), BAND.0, BAND.1),
-            ("brim", brim_profile(), BRIM.0, BRIM.1),
+    fn every_face_has_its_material() {
+        for part in hardware_scene().parts.iter().chain(&lamp_scene(true).parts) {
+            let slots: Vec<u8> = match &part.shape {
+                crate::hero::part::Shape::Mesh(m) => {
+                    let n = m.verts.len() as u32;
+                    assert!(m.faces.iter().flatten().all(|&i| i < n), "{}", part.name);
+                    assert_eq!(m.mats.len(), m.faces.len(), "{}", part.name);
+                    m.mats.clone()
+                }
+                crate::hero::part::Shape::Lathe(p) => p.points.iter().map(|q| q.mat).collect(),
+                crate::hero::part::Shape::Extrude { .. } => vec![0],
+            };
+            let last = slots.into_iter().max().unwrap();
+            assert!(usize::from(last) < part.mats.len(), "{}: slot {last}", part.name);
+        }
+        // The list of metals is in the order of its slots.
+        let names: Vec<String> = materials().iter().map(|m| m.name().to_owned()).collect();
+        for (at, name) in [
+            (slot::BODY, "fm_body"),
+            (slot::LIP, "fm_lip"),
+            (slot::LEDGE, "fm_ledge"),
+            (slot::PLATE, "fm_plate"),
+            (slot::WALL, "fm_wall"),
+            (slot::LAND, "fm_land"),
+            (slot::TRACK, "fm_track"),
+            (slot::SEAT, "fm_seat"),
+            (slot::GLASS, "fm_glass"),
         ] {
-            let (a, b, ..) = p.extents();
-            assert!((a - r0).abs() < 1e-3 && (b - r1).abs() < 1e-3, "{name}: {a}..{b}");
-            // Seen from above no profile folds under itself.
-            assert!(p.points.windows(2).all(|w| w[1].r >= w[0].r - 1e-3), "{name} undercuts");
+            assert_eq!(names[usize::from(at)], name);
         }
-    }
-
-    #[test]
-    fn a_pod_is_open_under_its_window_and_the_glass_lies_in_a_sloped_edge() {
-        for sx in [-1.0_f32, 1.0] {
-            let (pod, edge) = (pod_mesh(sx), window_edge_mesh(sx));
-            for m in [&pod, &edge, &neck_mesh(sx)] {
-                let n = m.verts.len() as u32;
-                assert!(!m.faces.is_empty() && m.faces.iter().flatten().all(|&i| i < n));
-                assert_eq!(m.mats.len(), m.faces.len());
-            }
-            // Every ring meets the next one all the way round.
-            let ring = 4 * (POD_SEGS + 1);
-            for m in [&pod, &edge] {
-                assert_eq!(m.faces.len(), m.verts.len() - ring, "a gap between two rings");
-            }
-            // The pod stays off the glass all the way round, its ends too, and its innermost ring
-            // lies just under the edge.
-            for (i, v) in pod.verts.iter().enumerate() {
-                let into = inset([v[0], v[1]], WINDOW) + EDGE_MARGIN;
-                assert!(into < 0.31, "{v:?} lies {into} px inside the edge");
-                assert!(i < pod.verts.len() - ring || into > 0.29, "a gap of {into} px at {v:?}");
-            }
-            // The edge rises over the pod's face and falls to under it, so it has a light and a dark side.
-            let face = pod_height(edge_inset());
-            let (lo, hi) = heights(&edge);
-            assert!(hi > face + 1.0 && lo < face - EDGE_DEPTH, "{lo}..{hi} round {face}");
-        }
-        // The crown keeps rising up to the window.
-        assert!(pod_height(edge_inset()) > pod_height(10.0) && pod_height(10.0) > pod_height(EDGE_W));
     }
 
     #[test]
     fn the_inset_is_the_distance_from_a_rounded_outline() {
+        let [cx, w, h, r] = POD;
         for by in [-1.5_f32, 0.0, 6.0] {
-            for [x, y] in rounded(POD, -1.0, -by).points {
+            for [x, y] in Outline::rrect(-cx, 0.0, w - 2.0 * by, h - 2.0 * by, r - by, 18).points {
                 assert!((inset([x, y], POD) - by).abs() < 1e-3, "({x}, {y}) for {by}");
             }
         }
     }
 
     #[test]
-    fn a_bright_edge_runs_round_the_pods_and_along_the_necks() {
-        // The facet's slope mirrors the walls of light, seen from straight above.
-        assert!((90.0 - 2.0 * EDGE_TILT_DEG - WALL_EL).abs() < 1.0);
-        let slope = (edge_height(EDGE_W) - edge_height(0.5)) / (EDGE_W - 0.5);
-        assert!((slope.atan().to_degrees() - EDGE_TILT_DEG).abs() < 0.1, "{slope}");
-        assert!(edge_height(0.0).abs() < 1e-4, "the edge starts at the outline");
-        assert!(
-            (edge_height(9.0) - edge_height(EDGE_W)).abs() < 1e-4,
-            "and is level behind its facet"
-        );
-        for sx in [-1.0_f32, 1.0] {
-            let (pod, neck) = (pod_mesh(sx), neck_mesh(sx));
-            // Slot 1 is the bare metal: all of it lies within the edge's width of the outline.
-            for (m, side) in [(&pod, POD[2] * 0.5), (&neck, NECK[2] * 0.5)] {
-                let cut = m.faces.iter().zip(&m.mats).filter(|&(_, &slot)| slot == 1);
-                let ys: Vec<f32> = cut
-                    .flat_map(|(f, _)| f.iter().map(|&i| m.verts[i as usize][1].abs()))
-                    .collect();
-                assert!(ys.iter().any(|&y| (y - side).abs() < 1e-3), "it starts at the outline");
-                assert!(m.mats.contains(&0), "the face behind it is brushed");
-            }
-            let widest = neck
-                .faces
-                .iter()
-                .zip(&neck.mats)
-                .filter(|&(_, &slot)| slot == 1)
-                .flat_map(|(f, _)| f.iter().map(|&i| neck.verts[i as usize][1].abs()))
-                .fold(f32::MAX, f32::min);
-            assert!((NECK[2] * 0.5 - EDGE_W - widest).abs() < 1e-3, "{widest}");
-            // The necks pass under the pods, and end on the joint's outer arc.
-            assert!(heights(&neck).1 < POD_LIFT, "a neck pokes through its pod");
-            for v in neck.verts.iter().step_by(2) {
-                assert!((v[0].hypot(v[1]) - CHANNEL.1 - NECK_JOINT_W).abs() < 1e-3);
-            }
-            assert!(
-                NECK_JOINT_Z + 0.2 < heights(&neck).0,
-                "the joint's floor lies under the neck"
-            );
-        }
-    }
-
-    #[test]
-    fn the_brim_falls_outwards_only() {
-        let p = brim_profile();
-        let top: Vec<_> = p.points.iter().filter(|q| q.z > -1.9).collect();
-        assert!(
-            top.windows(2).all(|w| w[1].z < w[0].z && w[1].r > w[0].r - 1e-3),
-            "a second glint"
-        );
-        let scene = brim_scene();
-        assert!(scene.rig.lights.iter().all(|l| l.name != "rim") && scene.rig.exposure < EXPOSURE);
-        assert!(scene.rig.lights.iter().any(|l| l.name == "key"));
-    }
-
-    #[test]
-    fn the_joints_follow_the_channel_wall() {
-        for sx in [-1.0_f32, 1.0] {
-            for [x, y] in joint_outline(sx).points {
-                let r = x.hypot(y);
-                assert!(r > CHANNEL.1 - 1e-3 && r < CHANNEL.1 + NECK_JOINT_W + 1e-3, "r {r}");
-                assert!(x * sx > 0.0 && y.abs() <= NECK[2] * 0.5 + 1e-3);
-            }
-        }
-    }
-
-    #[test]
-    fn the_scenes_render_the_swing_with_black_acrylic_and_no_lamps() {
+    fn the_plate_is_one_assembly_in_the_films_light_with_its_tubes_dark() {
         let s = hardware_scene();
-        assert_eq!(s.rigs().len(), SWING.len());
-        assert_eq!(s.parts.len(), 3 + 10);
-        let text = s.to_json(Path::new("out")).to_string();
-        for gone in ["fm_lamp", "fm_crown", "fm_opal", "leather"] {
-            assert!(!text.contains(gone), "{gone} came back");
-        }
-        assert!(text.contains("fm_band") && text.contains("fm_window_edge"));
-        // The fixtures of the room stay put while the key turns with lateral G.
-        for (light, turns) in [("key", true), ("window_l", false), ("window_r", false)] {
-            let az: Vec<f32> = s
-                .rigs()
+        assert_eq!((s.rigs().len(), s.parts.len()), (SWING.len(), 6 + 4 + 2));
+        assert!(
+            !s.to_json(Path::new("out")).to_string().contains("emit_strength"),
+            "a lamp is lit"
+        );
+        // The hero rig stands as far out as in the film, with a wall of light on every side.
+        let far = (FRAME[2] - FRAME[0]) * 2.2 * SPREAD;
+        assert!((s.rig.lights[0].dist - far).abs() < 1.0);
+        assert_eq!(s.rig.lights.iter().filter(|l| l.name.starts_with("wall_")).count(), 4);
+        // The pane over the glass stays put while the key turns with lateral G.
+        for (light, turns) in [("key", true), ("wall_t", true), ("pane", false)] {
+            let rigs = s.rigs();
+            let az: Vec<f32> = rigs
                 .iter()
                 .filter_map(|r| r.lights.iter().find(|l| l.name == light).map(|l| l.az))
                 .collect();
@@ -1120,12 +833,70 @@ mod tests {
             assert_eq!(az.iter().any(|a| (a - az[0]).abs() > 1.0), turns, "{light}: {az:?}");
         }
         const { assert!(HIGHLIGHT_CAP.0 < HIGHLIGHT_CAP.1 && HIGHLIGHT_CAP.1 < 0.35) };
-        // The brim is a plate of its own under the same lights, but for the lamp opposite the key.
-        let b = brim_scene();
-        assert_eq!((b.parts.len(), b.rigs().len()), (1, SWING.len()));
-        let shared: Vec<_> = s.rig.lights.iter().filter(|l| l.name != "rim").collect();
-        assert_eq!(b.rig.lights.iter().collect::<Vec<_>>(), shared);
-        assert_eq!(shared.len() + 1, s.rig.lights.len());
+    }
+
+    #[test]
+    fn the_lamps_are_lit_alone_and_brightest_along_their_tops() {
+        let (tubes, glow) = (lamp_scene(false), lamp_scene(true));
+        for s in [&tubes, &glow] {
+            assert!(s.rig.lights.is_empty() && s.rig.hdri == 0.0 && s.rig.exposure == 0.0);
+            assert_eq!(s.rigs().len(), 1 + s.swing.len());
+            assert!(!s.passes.swing, "one render is enough");
+        }
+        assert_eq!(glow.parts.len(), tubes.parts.len() + 1);
+        assert_eq!([strip(-1.0), strip(0.0), strip(1.0)], [0, 0, STRIPS - 1]);
+        let light = |m: &Mat| m.to_json()["emit_strength"].as_f64().unwrap();
+        let core = core_strips("c", |hot| [1.0, hot, 0.0]);
+        assert!(core.windows(2).all(|w| light(&w[1]) > light(&w[0])));
+        assert!((light(&core[usize::from(STRIPS) - 1]) - f64::from(CORE_TOP)).abs() < 1e-6);
+    }
+
+    /// The pixel of a plate at `(x, y)` round the dish's centre.
+    fn px(x: f32, y: f32) -> (usize, usize) {
+        ((x - FRAME[0]) as usize, (y - FRAME[1]) as usize)
+    }
+
+    fn blank(rgba: [f32; 4]) -> Img {
+        let (w, h) = ((FRAME[2] - FRAME[0]) as usize, (FRAME[3] - FRAME[1]) as usize);
+        Img::from_fn(w, h, 4, |_, _| rgba)
+    }
+
+    #[test]
+    fn the_lamps_picture_takes_each_tube_and_the_metal_from_its_own_render() {
+        let joined = join_lamps(&blank([0.8, 0.4, 0.2, 1.0]), &blank([0.1, 0.0, 0.0, 1.0]));
+        let at = |r: f32| {
+            let (x, y) = px(r, 0.0);
+            [0, 1, 2].map(|c| joined.get(x, y, c))
+        };
+        for r in [turned::ARC.axis, turned::THIN.axis] {
+            let got = at(r);
+            assert!(
+                (got[0] - 0.8).abs() < 0.01 && (got[1] - 0.4).abs() < 0.01,
+                "{r}: {got:?}"
+            );
+        }
+        for r in [60.0, 150.0, 212.0, 260.0] {
+            assert!((at(r)[0] - 0.1).abs() < 0.01 && at(r)[1] < 0.01, "{r}: {:?}", at(r));
+        }
+    }
+
+    #[test]
+    fn the_shade_lies_only_where_the_plate_is_open() {
+        let mut open = blank([0.0; 4]);
+        shade_liquid(&mut open, SWING[0]);
+        let at = |im: &Img, x: f32, y: f32| {
+            let (x, y) = px(x, y);
+            im.get(x, y, 3)
+        };
+        // Darkest under the bezel on the key's side, clear in the middle of the ring there.
+        assert!(at(&open, -140.0, -140.0) > 0.9 && at(&open, -112.0, -112.0) < 0.1);
+        assert_eq!(at(&open, 0.0, 0.0), 0.0);
+        assert_eq!(at(&open, 260.0, 0.0), 0.0);
+        // Metal that covers the ring keeps its colour.
+        let mut metal = blank([0.5, 0.4, 0.3, 1.0]);
+        shade_liquid(&mut metal, SWING[0]);
+        let (x, y) = px(-112.0, -112.0);
+        assert!((metal.get(x, y, 0) - 0.5).abs() < 0.002 && metal.get(x, y, 3) == 1.0);
     }
 
     /// The map's light `(dx, dy)` px off its middle, as a multiple of the light in the lamp's middle.
