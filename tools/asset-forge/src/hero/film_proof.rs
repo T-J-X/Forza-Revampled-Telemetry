@@ -1,12 +1,12 @@
 //! The example of [`super::film`]: one small cluster out of the ready parts. A dial well with two hands over
 //! an open gear train, a round screen in its frame, a plain dial, three lamps and four milled windows in
-//! a housing that swells round every dial, all in one lit scene.
+//! a housing that swells round its pods, all in one lit scene.
 //!
 //! `asset-forge hero-proof film <out_dir>` renders it once (the plate, its print, the lamp's light and
 //! the frame's shadow on the picture), puts the layers together the way the kit does, and writes
 //! `film.png` at 1:1. That is the picture to lay beside the film.
 use super::edge::{EdgeSpec, Plate};
-use super::film::{lacquer, print, Metals, Screen, Well, HOUSING};
+use super::film::{lacquer, print, void, Metals, Screen, Well, HOUSING};
 use super::frame::Frame;
 use super::gate::{self, Level};
 use super::geom::Outline;
@@ -39,18 +39,21 @@ const SMALL: f32 = 124.0;
 /// The lamps' places round the dial's foot (degrees clockwise from 12); the middle one is lit.
 const LAMPS: [f32; 3] = [170.0, 180.0, 190.0];
 const LIT: usize = 1;
-/// Where the hands stand (degrees clockwise from 12): 128 mph, 5800 rpm, and the oil's pressure.
-const SPEED: f32 = -39.0;
+/// Where the hands stand (degrees clockwise from 12): 32 mph, 5800 rpm, and 4.7 bar of oil pressure. One
+/// flank of each then faces the key, as in the film.
+const SPEED: f32 = -111.0;
 const REVS: f32 = 39.0;
-const SMALL_HAND: f32 = -52.0;
+const SMALL_HAND: f32 = 21.0;
 /// The plate is rendered at the film's own exposure. Where that is more than the caps allow, the finished
 /// master is lit down, as [`super::ship::Ship::gain`] does it.
 const STOPS: f32 = FILM_STOPS + 1.5;
-/// How much brighter the print is: white lacquer then stands at 0.65, static print's own limit is 0.75.
-const PRINT: f32 = 1.9;
+/// How much brighter the print is: white lacquer then stands at 0.70, static print's own limit is 0.75.
+const PRINT: f32 = 2.1;
+/// How bright the lit lamp burns, white being 1.
+const LAMP: f32 = 3.0;
 /// The stones' colour, and their light: they glow a little by themselves, as in the film.
-const RUBY: [f32; 3] = [0.42, 0.004, 0.022];
-const GLOW: f32 = 0.5;
+const RUBY: [f32; 3] = [0.34, 0.003, 0.018];
+const GLOW: f32 = 0.3;
 /// The parts that are print.
 const PRINTED: [&str; 11] = [
     "numerals",
@@ -152,7 +155,7 @@ fn lamp() -> LensSpec {
 /// Stone number `k` on the bridge.
 fn ruby(m: &Metals, k: usize, light: f32) -> Vec<Part> {
     let at = polar(DIAL, 54.0, 90.0 * k as f32);
-    m.stone(&format!("ruby_{k}"), at, 14.0, 6.2, RUBY, light)
+    m.stone(&format!("ruby_{k}"), at, 14.0, 7.4, RUBY, light)
 }
 
 /// The same scene with the middle lamp on, for the light pass. The stones' own glow is in the plate
@@ -187,13 +190,18 @@ pub(super) fn scene() -> Result<Scene> {
     // The housing: a crisp lip round each dial, the screen's seat, four milled windows, three lamps, and
     // the maker's words on the ring.
     let left = [-POD[0], POD[1]];
-    let (dial, bar) = (Well::open(RECESS), Well::closed(SMALL));
+    // The inner ring is a little wider than the film's: it carries the red arc as well as its numerals.
+    let dial = Well {
+        inner: Some([0.455 * RECESS, 0.60 * RECESS]),
+        ..Well::open(RECESS)
+    };
+    let bar = Well::closed(SMALL);
     let screen = Screen::new(Form::Round(PICTURE));
     let lamp = lamp();
     let mut plate = Plate::new(hull(), HOUSING)
-        .domed(4.5, 30.0)
+        .domed(3.6, 26.0)
         .border(EdgeSpec::railed())
-        .opening(Outline::circle(DIAL, RECESS), EdgeSpec::opening(10.0).raised(2.5, 16.0))
+        .opening(Outline::circle(DIAL, RECESS), EdgeSpec::opening(10.0))
         .opening(Outline::circle(POD, SMALL), EdgeSpec::opening(8.0).raised(5.0, 15.0))
         .opening(screen.hole(left), EdgeSpec::rolled(1.4).raised(5.0, 18.0));
     for side in [-1.0, 1.0] {
@@ -264,7 +272,7 @@ pub(super) fn scene() -> Result<Scene> {
     // Four tabs hold the inner ring, each with its screw.
     for k in 0..4 {
         let deg = 45.0 + 90.0 * k as f32;
-        let tab = Plate::new(sector(DIAL, [0.555 * RECESS, 0.70 * RECESS], deg, 5.6, 2.5), 5.0)
+        let tab = Plate::new(sector(DIAL, [0.58 * RECESS, 0.70 * RECESS], deg, 5.6, 2.5), 5.0)
             .border(EdgeSpec::rolled(1.0))
             .crowned(0.0, 0.0);
         let [_, ledge, _, wall, _] = m.slots();
@@ -276,7 +284,7 @@ pub(super) fn scene() -> Result<Scene> {
         )?);
         s.parts.extend(m.screw(
             &format!("tab_screw_{k}"),
-            polar(DIAL, 0.635 * RECESS, deg),
+            polar(DIAL, 0.645 * RECESS, deg),
             21.0,
             4.2,
             17.0 * k as f32,
@@ -292,12 +300,12 @@ pub(super) fn scene() -> Result<Scene> {
     let red = mat::enamel([0.60, 0.012, 0.010]).named("red_lacquer");
     let mid = 0.5 * (dial.numbers[0] + dial.numbers[1]);
     let speeds = ["0", "40", "80", "120", "160", "200", "240", "280", "320", "360"];
-    let numerals = scale.numerals(mid, 21.5, &speeds);
+    let numerals = scale.numerals(mid, 23.0, &speeds);
     let (from, to) = (dial.ticks[0] + 1.6, dial.ticks[1] - 1.6);
     let ticks = scale.ticks([from + 3.0, to], 1.5, 45);
     let minor: Vec<Mark> = (0..=45).filter(|k| k % 5 != 0).map(|k| ticks[k].clone()).collect();
     let inner = dial.inner.map_or(0.5 * RECESS, |[a, b]| 0.5 * (a + b));
-    let small = scale.numerals(inner - 0.5, 16.0, &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+    let small = scale.numerals(inner + 2.4, 15.5, &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
     let mut raise = |name: &str, marks: &[Mark], top: f32, up: f32, paint: &mat::Mat| -> Result<()> {
         s.add(print(name, &words.draw(marks)?, top, up, paint));
         Ok(())
@@ -323,26 +331,40 @@ pub(super) fn scene() -> Result<Scene> {
     raise("small_red", &small[8..], dial.inner_top(), 1.0, &red)?;
     let unit = [Mark::ring("REVS X1000", DIAL, inner, 180.0, 11.0)];
     raise("small_unit", &unit, dial.inner_top(), 0.5, &white)?;
-    let near = dial.inner.map_or(inner, |[a, _]| a) + 1.4;
-    let zone = sector(DIAL, [near, near + 2.6], 120.0, 15.0, 0.6);
-    s.add(Part::extrude("redline", zone, dial.inner_top(), 0.5, 0.2, red));
+    // Clear of the bezel, which covers the ring's first 3 px.
+    let near = dial.inner.map_or(inner, |[a, _]| a) + 3.9;
+    // The red end of the scale lies on a black bed, so it has an edge on the bright ring.
+    let zone = |by: f32| sector(DIAL, [near - by, near + 4.0 + by], 120.0, 15.0 + 0.6 * by, 0.6);
+    s.add(Part::extrude(
+        "redline_bed",
+        zone(0.6),
+        dial.inner_top(),
+        0.2,
+        0.0,
+        void(),
+    ));
+    s.add(Part::extrude("redline", zone(0.0), dial.inner_top(), 0.7, 0.2, red));
 
-    // The two hands over all of it, the broad slotted one below, and the hub on their pivot.
+    // The two hands over all of it, broad and slotted, and the hub on their pivot.
     let revs = HandSpec {
-        from: 26.0,
-        tail: 40.0,
-        width: 13.0,
-        point: 2.2,
+        from: 20.0,
+        tail: 34.0,
+        point: 1.6,
+        shoulder: 26.0,
         hub: 0.0,
-        ridge: 3.0,
-        slot: Some([38.0, 66.0, 4.6]),
-        ..HandSpec::new(0.475 * RECESS, 13.0, m.steel.clone())
+        ridge: 2.4,
+        slot: Some([40.0, 66.0, 7.0]),
+        ..HandSpec::new(0.475 * RECESS, 14.5, m.steel.clone())
     };
     let speed = HandSpec {
-        tail: 52.0,
+        from: 20.0,
+        tail: 46.0,
+        point: 1.4,
+        shoulder: 34.0,
         hub: 0.0,
-        ridge: 2.6,
-        ..HandSpec::new(0.745 * RECESS, 8.6, m.steel.clone())
+        ridge: 2.0,
+        slot: Some([38.0, 80.0, 5.4]),
+        ..HandSpec::new(0.745 * RECESS, 11.5, m.steel.clone())
     };
     for (hand, name, z, deg) in [(revs, "revs_hand", 20.5, REVS), (speed, "speed_hand", 26.0, SPEED)] {
         for mut p in hand.parts(name, z)? {
@@ -350,7 +372,7 @@ pub(super) fn scene() -> Result<Scene> {
             s.add(p.rotated(deg));
         }
     }
-    s.parts.extend(m.hub("hub", DIAL, 26.0, 14.0));
+    s.parts.extend(m.hub("hub", DIAL, 26.0, 15.0));
 
     // The plain dial on the right: a closed face, a raised ring of ticks, a slim hand.
     s.parts.extend(bar.parts("bar", POD, &m));
@@ -410,7 +432,7 @@ fn picture(w: usize, h: usize) -> Result<Img> {
         format!("M{x0} {y0} A92 92 0 {} 1 {x1} {y1}", u8::from(to - from > 180.0))
     };
     let doc = format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><circle cx="{x}" cy="{y}" r="{PICTURE}" fill="#000000"/><g fill="none" stroke-width="5"><path d="{}" stroke="#3a4046"/><path d="{}" stroke="#f2f4f6"/><path d="{}" stroke="#d8201c"/></g><g font-family="Barlow Semi Condensed" font-weight="600" fill="#f2f4f6" text-anchor="middle"><text x="{x}" y="{}" font-size="104">4</text><text x="{x}" y="{}" font-size="38">128</text><text x="{x}" y="{}" font-size="17" fill="#9aa3ab">mph</text></g></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><circle cx="{x}" cy="{y}" r="{PICTURE}" fill="#000000"/><g fill="none" stroke-width="5"><path d="{}" stroke="#3a4046"/><path d="{}" stroke="#f2f4f6"/><path d="{}" stroke="#d8201c"/></g><g font-family="Barlow Semi Condensed" font-weight="600" fill="#f2f4f6" text-anchor="middle"><text x="{x}" y="{}" font-size="104">2</text><text x="{x}" y="{}" font-size="38">32</text><text x="{x}" y="{}" font-size="17" fill="#9aa3ab">mph</text></g></svg>"##,
         sweep(-125.0, 98.0),
         sweep(-125.0, 34.0),
         sweep(102.0, 125.0),
@@ -424,7 +446,7 @@ fn picture(w: usize, h: usize) -> Result<Img> {
 }
 
 /// The plate under its print, the picture under the frame's shadow and the lamp's light, added up in
-/// linear light.
+/// linear light. The lamp burns brighter than the screen can show, so its middle goes towards white.
 fn layers(plate: &Img, print: &Img, picture: &Img, shadow: &Img, light: &Img, tint: [f32; 3]) -> Img {
     Img::from_fn(plate.w, plate.h, 4, |x, y| {
         let lin = |im: &Img, c: usize| img::srgb_decode(im.get(x, y, c)) * im.get(x, y, 3);
@@ -433,7 +455,8 @@ fn layers(plate: &Img, print: &Img, picture: &Img, shadow: &Img, light: &Img, ti
             // Digits of a screen stand under the same ceiling as static print.
             let live = 0.75 * lin(picture, c) * bright;
             let still = lin(print, c) + lin(plate, c) * (1.0 - print.get(x, y, 3));
-            img::srgb_encode(still + live + lin(light, 0) * tint[c])
+            let lamp = 1.0 - (-LAMP * lin(light, 0) * tint[c]).exp();
+            img::srgb_encode(still + live + lamp)
         };
         [px(0), px(1), px(2), 1.0]
     })
@@ -535,7 +558,8 @@ mod tests {
         let out = out(&none);
         let at = |c: usize| img::srgb_decode(out.get(0, 0, c));
         // 0.1 of the plate, 0.5 * 0.75 * 0.75 of the picture, and the lamp in green and half in blue.
-        for (c, want) in [(0, 0.38125), (1, 0.58125), (2, 0.48125)] {
+        for (c, lamp) in [(0, 0.0_f32), (1, 0.6), (2, 0.3)] {
+            let want = 0.38125 + 1.0 - (-lamp).exp();
             assert!((at(c) - want).abs() < 1e-3, "{c}: {}", at(c));
         }
     }
