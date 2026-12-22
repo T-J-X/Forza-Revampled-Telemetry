@@ -8,7 +8,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 |---|---|---|
 | Board r3 | `instrument-motion`, `driver-glance-and-motion-audit`, `fh6-visual-review`; then the `penpot` MCP on one writer | Correct the water in a copy of `gen_r2.py` first (CPU, no lane), then import once |
 | Glass and lamp | `film-grade-hardware`, `blender-hero-assets` | One scene for wall, ports and lamp. The table below says what the first set lacks |
-| Grain | `comfyui-hero-textures`, `kit-and-prebuild-reuse-gate` | Raw material words only; judge the tile at its runtime size, 1024 px, at 1:1 |
+| ComfyUI plate | `comfyui-hero-textures`, `kit-and-prebuild-reuse-gate` | The slow patches or the panorama (TASK.md, item 2), never the sparks. Raw material words only; judge the tile at its runtime size, 1024 px, at 1:1 |
 | Code | `rust-best-practices`, `instrument-motion` | `flow.rs` holds the rpm map, the light law, the pair and the sparks, with no `Painter` |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Flash audit over 21 limiter frames or more; near-black stretch at idle |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Run by orch-psychedelic |
@@ -27,7 +27,7 @@ Recipe on the branch: Cycles, 256 samples, light power 0.18, knee 0.12 to a ceil
 | Lips of the mouth | the same wall, flared as a glassblower joins tube to bulb | a glint on each lip | none | a sharp corner with a fold | radius 26 on the water side and never under 13, or the outer line crosses itself |
 | Four ports: front wheels at (152, -156) and (548, -156), rear wheels at (152, 156) and (548, 156) | a slot through the water side with a ground face and a polished lip | a dark slot with one lit lip | none | settled with r2.1, but drawn neither there nor in the recipe; board r3 gives the form | at rest you can point to each wheel |
 | Light in the glass | the same wall over a blue strip in the water | enters on the water side, dies across the 13 px, gathers at lips and ports | none | not usable: the strip itself is in the picture, clipped to (0, 255, 255), with a kink at the mouth | only glass in the picture; blue, not cyan; no pixel clipped |
-| Spark grain | none, a mask | none | ComfyUI, 4096 px, seed 66047 | at runtime size 1.1 specks per 1,000 px², 9.5 wide in the median, with upscaler hatching; the board's wall light has 22 bright points per 1,000 px² | single sparks of 1 to 3 px, no hatching, no straight lines |
+| Slow patches of the bloom, or the panorama that the glass mirrors (TASK.md, item 2) | none, a mask | none | ComfyUI, 4096 px | to be made. The spark grain of seed 66047 goes: at runtime size 1.1 specks per 1,000 px², 9.5 wide in the median, with upscaler hatching; the board's wall light has 22 bright points per 1,000 px², and these come from the blue noise | the photo's patches beside ours, no hatching, no straight lines |
 
 - The strip needs no library change. It lies wholly inside the water's outline and the glass wholly outside: clear the lit master there with the recipe's own `in_water` and a ramp of one pixel.
 - Render wall, ports and lamp in one scene, then cut the lamp out as its own sprite, so that each shades the other.
@@ -41,13 +41,13 @@ No code exists. Every constant is a proposal: from `gen_r2.py`, RESEARCH.md, the
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Rpm front | `rpm` with `rpm_rate` | token `ribbon`: 0.070 s, damping 0.9, feed-forward; never past the data; rests on the peak at the limiter. One map to px along the glass: 780 px of channel up to 0.75 of the shift point, 590 px of wall from lip to shift mark, 139 px on to the pole | live; one value for channel, front, both arms, ticks and red zone | proposal; r2.1 uses one map for the light and another for the ticks |
-| Front's shape | the front | tip minus 34·(y/58)² px (board); the light at the glass then reads 289 rpm low, with 12 px 102 low | live | board r3 decides |
+| Front's shape | the front | tip minus 12·(y/58)² px (TASK.md, item 1); the light at the glass then reads 102 rpm low, with r2.1's 34 px 289 low | live | ruled; board r3 draws it |
 | Light of the wall layers | throttle and stage | speed 0.35 + 0.65·throttle; layer 22 px; gain 1 + 0.6·stage, + 0.5 at the shift (board); tip and sparks at most 0.50 at idle and in cruise (shared rule). Eases over 0.25 s behind the front (research); ahead of it dark at lamp speed, 25 ms (`RELEASE_TAU`) | live, sparks on top | proposal |
-| Sparks | the light under them, thinned by a slow patch map | one flash: 40 ms to its peak, 1/e in 38 ms, dark after 133 ms ([PeerJ 12:e17516](https://europepmc.org/articles/PMC11177854)). Drifts at 1 - (y/58)² of the centre speed. One site fires at most every 0.4 s, under the 3 Hz line. Still in a parked car | live, about 1,400 with both arms full, a mover of its own | new, not on the board |
-| Slip pair at each port | combined slip per wheel | starts at 0.6, clamped at 1.4 over it; cores 60 px apart, 15 + 6·amount px; light decay 0.10 s, dissipation 5/s. It leaves the port at 450 px/s and coasts 90 px, to where the board draws it. Facing inward, the right core turns clockwise, the left one against it | one shear field per pair, under the glyphs and kept off them | proposal; the board draws two separate rings |
-| Two limiter eddies | `limiter_held` | core 26 px at (560, ±64), so the ring glows at 35 px. The arms run to the pole and turn back along the axis: the upper eddy turns clockwise, the lower one against it. Steady; rise 0.25 s with `LimiterCue` | live | on r2.1 without their rings |
+| Sparks | the light under them, thinned by a slow patch map | one flash: 40 ms to its peak, 1/e in 38 ms, dark after 133 ms ([PeerJ 12:e17516](https://europepmc.org/articles/PMC11177854)). Drifts at 1 - (y/58)² of the centre speed. One site fires at most every 0.4 s, under the 3 Hz line. Still in a parked car | live, sites from the blue noise, single sparks of 1 to 3 px, about 1,400 with both arms full, a mover of its own | new, not on the board |
+| Slip pair at each port | combined slip per wheel | starts at 0.6, clamped at 1.4 over it; cores 60 px apart, 15 + 6·amount px; light decay 0.10 s, dissipation 5/s. It leaves the port at 450 px/s and coasts 90 px, to where the board draws it. Facing inward, the right core turns clockwise, the left one against it | the computed atlas, one shear field per pair, under the glyphs and kept off them | proposal; the board draws two separate rings |
+| Two limiter eddies | `limiter_held` | core 26 px at (560, ±64), so the ring glows at 35 px. The arms run to the pole and turn back along the axis: the upper eddy turns clockwise, the lower one against it. Steady; rise 0.25 s with `LimiterCue` | the computed atlas | on r2.1 without their rings |
 | Photophore | `on_limiter`; its glow `limiter_held` | dark until the limiter, also at the shift; then 10 Hz between 100 and 18%, lit on the first frame; glow outside the body steady at 55% | sprite, unlit and lit, covering the light behind it | r2.1 lights it from the build-up on; board r3 corrects it |
-| Gear change | `gear` | the new numeral whole on its first frame; the front falls with the rpm and its old tip sheds one eddy pair, gone in about 0.5 s | `HeroGear`, live eddies | proposal, not on the board |
+| Gear change | `gear` | the new numeral whole on its first frame; the front falls with the rpm and its old tip sheds one eddy pair, gone in about 0.5 s | `HeroGear`, eddies from the computed atlas | proposal, not on the board |
 | Spark density | `wheels_in_puddle()` | steps for 0 to 4 wheels | number of sites that may fire | proposal, not on the board |
 | Highlight on the glass | `g_lat` | token `light`: 0.150 s, critically damped | cross-fade of the three wall keys | proposal |
 
@@ -75,6 +75,6 @@ cargo run --release -p preview-export -- --cluster AbyssalShearBloom --out D:\FH
 
 ## Gaps
 
-- The kit has no paint that works out a formula per pixel, so the board's light law cannot be drawn as it stands ([TASK.md](TASK.md), "Open questions").
+- The kit has no paint that works out a formula per pixel, so the eddies come from an atlas computed from the formulas, and the light at the walls from strokes and single sparks ([TASK.md](TASK.md), item 4).
 - The hero library has no preset for the four soft surround lights.
 - Asset check wants a named real photo of each material (A4). None is on file for a glass vessel full of water or for a photophore, and the film stills show no glass. The benchmark photo is a link only.

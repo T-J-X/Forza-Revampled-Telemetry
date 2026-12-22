@@ -42,12 +42,12 @@ You send it back when:
 ## Settled decisions
 
 - **One arch is the rev scale and the shift lights:** 95 LEDs, 9 x 30 px since board r6. The full arch is the car's limiter, and a small triangle outside it marks the live shift point.
-- **The readout** stands on the centre line: speed, a thin divider, then the gear. Michroma and Orbitron 600, as on the hood dash, with caps of 79 and 120 (1.36 times the hood's).
+- **The readout** stands on the centre line: speed, a thin divider, then the gear. Speed and gear share one wide face, a widened Michroma, on all three GT7 dashes (item 1 of [TASK.md](TASK.md); built in Michroma and Orbitron 600), with caps of 79 and 120 (1.36 times the hood's).
 - **The pod is TJX's:** an octagon of 780 x 150, a thin frosted Liquid Glass slab over forged carbon v3b, made for the scrim (seed 93001). The slab gives the gloss; the recipe gives the carbon no coat. The Project Lead approved that reuse, so the carbon is not a ComfyUI texture of this dash. Lead · Design allows no dash without a ComfyUI asset of its own (2026-12-22, row B), so this one still owes it: the panorama that its chrome and glass mirror.
 - **The tile** names the next gear up, inside the pod at the right of the gear.
 - **Dropped from the first brief:** ribbons, diamonds, a gear squircle. They came from the old hood design. Also no round dials and no paged side screen.
-- **Red stays GT7's `warning` red** at the shift and the limiter, not the car's shift colour.
-- **On the limiter the arch stays steady red, and only its last lenses light up, white-hot, in one 42 px box** (Lead · Design, 2026-12-22, rows D and 5). They are dark until then, also at the shift point. They strobe at 10 Hz, breathe at 2 Hz or stay lit, as the driver chose. The gear does not pulse.
+- **Red stays GT7's `warning` red** in build-up and at the shift, not the car's shift colour.
+- **On the limiter the whole arch turns pale and stays steady, and its last two lenses light up, white-hot, in one 42 px box** (Lead · Design, 2026-12-22, rows D and 5; item 1 of [TASK.md](TASK.md)). They are dark until then, also at the shift point. They strobe at 10 Hz, breathe at 2 Hz or stay lit, as the driver chose. The gear does not pulse.
 - **Below the pod:** a G puck in a black-glass dish, a slide lamp that is dead-front at rest, power, and a run timer to 60 and 100 mph (100 and 200 km/h).
 - **Unlit scale parts are print:** at least 2.5:1, at most 0.20 (Lead · Design, 2026-12-09).
 - **No housing of its own:** a HUD is a frameless pane (shared rules, section 6).
@@ -66,12 +66,12 @@ The arch itself, with the tile in the pod. Nothing is added beside them.
 | State | What shows |
 |---|---|
 | Rest and cruise | a dim ink run from 0 rpm up to the revs, with a brighter head; the rest of the lenses dark |
-| Build-up | from 93% of the shift point the whole run turns red with a warm core |
+| Build-up | from 0.86 of the shift point (built: 0.93) the whole run turns red with a warm core |
 | Shift | the run steady red with hot cores; the tile rises with the next gear |
-| Limiter, as ruled | the arch steady red; lenses 94 and 95 white-hot, 4.5:1 or more, with no red in them; no gear pulse. The pair is our proposal, item 1 of [TASK.md](TASK.md) |
+| Limiter, as ruled | the whole arch pale and steady while the limiter holds, at 60% of the shift frame's level; lenses 94 and 95, at its end, flash white-hot, 4.5:1 or more, with no red in them; no gear pulse |
 | Limiter, as built | the whole arch strobes red at 10 Hz and the gear pulses at 2 Hz after 0.5 s: far over the 42 px box |
 
-The rev-limiter spec (section 7) asks for red and flash only from the shift point to the arch's end. In the top gear the shift look stays off.
+The rev-limiter spec (section 7, 2026-12-09) asked for red and flash only from the shift point to the arch's end; the rulings of 2026-12-22 in the table are newer and win. In the top gear the shift look stays off.
 
 ## What must be recognisable
 
@@ -96,7 +96,7 @@ One shallow arch of LED ticks; the steering dot above its crest; the wide pod of
 | Panel | `D:\FH6\dashes\gt7_cockpit_pro\review\panel\` |
 | Asset check record | `D:\FH6\orchestrators\tools\asset-checks\gt7_cockpit_pro.md` |
 | Compact box | `D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md` |
-| Lead · Design's rulings of 2026-12-22 | `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`, rows B, D, 2 and 5 |
+| Lead · Design's rulings of 2026-12-22 | `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`, rows B, D, 2 and 5; `D:\FH6\orchestrators\reviewers\requests\20261222-1040_open-rulings-2.md`, no. 86, 90 and 91 |
 | Recipe, runtime files | `tools/asset-forge/src/recipes/gt7_cockpit_pro.rs`, `assets/clusters/gt7_cockpit_pro/` |
 
 ## Done means

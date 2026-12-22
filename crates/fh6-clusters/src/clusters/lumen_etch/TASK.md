@@ -12,13 +12,13 @@
 
 ## Next action
 
-Draw the gear window of board v1r4 at 1:1 as an SVG, offline, with `visual-review render-svg` (BRIEFING Update 8: no Penpot seat, about a second a picture). Twelve clear sheets 10 px apart, seen from the driver's eye, so that their top edges climb 3 px each. The 5 in upright scored lines, 3 px on a 6 px pitch, inside its cut line, with the unlit engravings at 2.5% and the fed sheet's side edges lit, thin, at most 0.35. The lit slot below, with its hot spots. Put it beside references 17 and 01 on one sheet and run `glance`: the gear keeps 7:1.
+Draw the gear window of board v1r4 at 1:1 as an SVG, offline, with `visual-review render-svg` (BRIEFING Update 8: no Penpot seat, about a second a picture). Twelve clear sheets 10 px apart, seen from the driver's eye, so that their top edges climb 3 px each. The 5 in upright scored lines, 3 px on a 6 px pitch, inside its 3 px cut line, with the unlit engravings at 2.5% and the fed sheet's side edges lit, thin, at most 0.35. The lit slot below, with its hot spots. Put it beside references 17 and 01 on one sheet and run `glance`: the gear keeps 7:1.
 
 ## Left, in order
 
 ### 1. Board v1r4, with everything R0 must see
 Lane: Penpot
-Draft offline; only the reviewed final takes a seat. One round holds the four states, the four rev pictures, a board with gear 10, the logo zone, the lit side edges and both versions of the cut-line question below. Draft the board of item 10 from the same parts in the same round.
+Draft offline; only the reviewed final takes a seat. One round holds the four states, the four rev pictures, a board with gear 10, the logo zone and the lit side edges. The cut line is 3 px (Lead · Design, 2026-12-22, no. 212). Draft the board of item 10 from the same parts in the same round.
 Done when: all four states show sheets with thickness, a lit slot with hot spots, and a scored band in two halves whose head is half as bright as its foot; rest, build-up, shift and limiter differ at 960x540 and in grey; the sill reads 3:1 when lit and stays under 0.20 at rest, the first line too; the 17 dots are gone and the strobe has its own pane under the gear; the hairline is the gear sheet's top edge or gone; the tyre plan is filled engraving or gone; the Porsche wordmark reads at 1:1; RESEARCH.md has its "Housing in the wheel delete" section.
 - Done: no
 
@@ -29,7 +29,7 @@ Done when: an `OpticalGlass` render of one gear stack in PMMA stands beside the 
 
 ### 3. R0, asked once
 Lane: a review
-Done when: P1 is posted with its row in `POSTS.md`, the request names the rev limiter's placing and the cut-line question below, and Lead · Design has passed v1r4 or a later round.
+Done when: P1 is posted with its row in `POSTS.md`, the request names the rev limiter's placing, and Lead · Design has passed v1r4 or a later round.
 - Done: no
 
 ### 4. Engraving texture
@@ -83,5 +83,4 @@ Done when: its R0 has passed, `mod.rs` draws it, the glance gate passes at its s
 
 | Question | Who answers | Since |
 |---|---|---|
-| Is the cut line 1 px, as the design review asks, or 3 px? The catalog allows no engraved line under 3 px | Lead · Design, at R0 | 2026-12-22 |
 | Units and offsets of tyre temperature and slip | a run in the real game | 2026-12-01 |

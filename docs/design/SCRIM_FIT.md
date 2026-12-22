@@ -53,7 +53,7 @@ A blanking plate, as a race car closes its dash with, fills the binnacle under t
 | The car | Its plate |
 |---|---|
 | has its own stencil (`OemGaugeShapes`, at most 8 shapes in 4K px, in the config or the car's profile) | those shapes, plus `OemGaugeMarginPx` (24) |
-| calibrated from the OSD | the calibration finds what moves with the revs. From its tallest round dial, `Stencil::binnacle_fill` cuts one plate for the whole set: 1.65 dial heights to each side of the screen's middle (2.45 in a Porsche 911, which has five dials; `stencil::fill_half`), 0.10 below, under an arched lip |
+| calibrated from the OSD | the calibration finds what moves with the revs. From its tallest round dial, `Stencil::binnacle_fill` cuts one plate for the whole set: 1.65 dial heights to each side of the screen's middle (2.45 in a Porsche 911, which has five dials; `stencil::fill_half`), 0.10 below, under an arched lip. Where the dials stand in a dark recess that is much higher than they are, as in an Alpine A110, the calibration also measures how far it reaches up to the cowl (`gauge_learn::recess_over`): the lip goes up to there, and the plate covers the recess and the ring of trim round it |
 | calibrated without a round dial, or never fitted | `Stencil::unfitted_board`: one large board with an arched lip over the binnacle of any car. It is sized to the five cars measured on game frames (`MEASURED_CARS`), from the GT-R's high, narrow one to the Skyline's low, wide one |
 
 A plate that would end within 60 px of the screen's bottom edge runs off it with straight sides, so no strip of the cabin shows below or beside a corner.
@@ -79,12 +79,13 @@ A plate that would end within 60 px of the screen's bottom edge runs off it with
 - **Swing:** lateral G over 1.5 g moves the key, on the tokens' `light` spring, the same swing as the dashes' own metal (Lead · Design, 2026-12-22). The flakes that face the key glint, and the glints travel.
 - **Pool:** 30% of the light everywhere, the other 70% in one soft pool under the hood lip, upper left at rest, that moves with the key. A clear coat's haze of 0.003 sits in the pool, dithered.
 - **Cap:** p95 at most 0.20, sparse glints at most 0.35 (linear), held by the bake (`asset-forge scrim-plate`): the pool never adds up to more than the bake's own light. A cabin darker than the reference (`OemCowlLuma`) takes the plate down with it, a brighter one never lifts it.
-- **Edges:** a 4 px shadow gap, a 2.5 px machined edge lit from the top left (its light swings with the face's), the hood lip's shadow (72 px, 0.55 at the lip), and four Dzus fasteners, one in each corner of the plate and all at the same depth, each in its contact shadow. A fastener keeps at least 5 px of carbon to the plate's edge and to what the dash stands on; where there is less, both of that row are hidden under the dash.
+- **Thickness:** the plate is a board 4 mm thick, seen from above its top edge: 5 px of its top wall show over the face (`PLATE_WALL`), lit where the pool of light falls in and darker to both ends (0.03 linear at its brightest). Only the solid plate has it.
+- **Edges:** a 4 px shadow gap, a 2.5 px machined edge lit from the top left (0.10 linear at its brightest, three times the top wall, so the two read as the corner of a board; its light swings with the face's), the hood lip's shadow (72 px, 0.55 at the lip), and four Dzus fasteners, one in each corner of the plate and all at the same depth, each in its contact shadow. A fastener keeps at least 5 px of carbon to the plate's edge and to what the dash stands on; where there is less, both of that row are hidden under the dash.
 - **Without the files** the plate is a flat dark face of the same outline, never the dome.
 
 **The wheel void.** With the wheel deleted, a soft black ellipse of 1800 × 720 (`VoidPoolPct` 82) stands behind the cluster, below the plate; behind a dash with a housing of its own it is at most half as strong.
 
-**Next, each in its own change:** the compact layouts for the dashes and cars §2c leaves outside; a car that fits itself on its first drive; the trim round a binnacle that is higher than its dials (the Alpine's blue ring shows above the plate).
+**Next, each in its own change:** the compact layouts for the dashes and cars §2c leaves outside; a car that fits itself on its first drive.
 
 ## 2c. The dash in the binnacle
 In the cockpit of a car with a fit, a dash is set into the opening instead of floating over it (the six-lead panel's placement A, 2026-12-16; Lead · Design, 2026-12-22). Where its figures would be too small to read there, and in a car with no fit, it keeps its own size and place, and the plate grows round it. Nothing a dash lights ever stands on bare carbon. Code: `fh6_core::binnacle`, `fh6_kit::scrim::draw_seat`, `fh6_clusters::binnacle` (one row per dash; `place` decides).
@@ -109,20 +110,20 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 - **Its own case** for Bosch DDU, Valkyrie LMP1 and Retro Cyber (and an AMG MBUX dash with its slab on): a dark gap of 2 px round the outline and a soft shadow below it, on the carbon.
 - The pane's ground chamfer is 3 px wide, bright at the top left (0.19 linear) and dark at the bottom right (0.006), with a glint of at most 0.33 on the short stretch that faces the key. It swings with the plate's light.
 
-**Who goes in where.** Scales on the five measured cars, from their calibrated plates (computed, 2026-12-22). A dash marked `-` needs its compact layout there; until it has one, it stands at its own size and the plate grows round it.
+**Who goes in where.** Scales on the five measured cars, from the plate the calibration gives them (computed, 2026-12-22; the test `who_goes_in_where_is_what_the_spec_says` holds the table). It goes by the rev counter, which in the Subaru and the Skyline is the smaller of the two large dials. A dash marked `-` needs its compact layout there; until it has one, it stands at its own size and the plate grows round it.
 
 | Dash | Least scale | Alpine | Subaru | Skyline | 992 | GT-R |
 |---|---|---|---|---|---|---|
-| AMG MBUX Superscreen | 0.76 | - (0.73) | 0.94 | 0.85 | 0.83 | - (0.44) |
-| AMG MBUX Supersport | 0.78 | - (0.75) | 0.81 | 0.86 | - (0.71) | - (0.38) |
-| Bosch DDU | 0.60 | 0.72 | 1.00 | 0.82 | 1.00 | 0.70 |
-| GT7 Cockpit Pro | 0.98 | - (0.77) | - (0.89) | - (0.89) | - (0.78) | - (0.41) |
-| Liquid Glass | 1.00 | - (0.65) | - (0.84) | - (0.75) | - (0.73) | - (0.39) |
-| Porsche Analog | 1.00 | - (0.76) | - (0.81) | - (0.89) | - (0.71) | - (0.38) |
-| Retro Cyber | 1.00 | - (0.72) | - (0.82) | - (0.82) | - (0.72) | - (0.39) |
-| Tesla ADAS | 0.88 | - (0.59) | - (0.84) | - (0.68) | - (0.85) | - (0.45) |
-| Valkyrie LMP1 | 0.42 | 0.73 | 0.84 | 0.84 | 0.74 | - (0.40) |
-| Vision Spatial Glass | 0.42 | 0.69 | 0.83 | 0.80 | 0.72 | - (0.39) |
+| AMG MBUX Superscreen | 0.76 | 0.92 | 0.89 | 0.83 | 0.83 | - (0.44) |
+| AMG MBUX Supersport | 0.78 | 0.80 | - (0.77) | 0.84 | - (0.71) | - (0.38) |
+| Bosch DDU | 0.60 | 0.97 | 0.99 | 0.81 | 1.00 | 0.70 |
+| GT7 Cockpit Pro | 0.98 | - (0.87) | - (0.84) | - (0.87) | - (0.78) | - (0.41) |
+| Liquid Glass | 1.00 | - (0.82) | - (0.79) | - (0.74) | - (0.73) | - (0.39) |
+| Porsche Analog | 1.00 | - (0.79) | - (0.76) | - (0.87) | - (0.71) | - (0.38) |
+| Retro Cyber | 1.00 | - (0.81) | - (0.78) | - (0.81) | - (0.72) | - (0.39) |
+| Tesla ADAS | 0.88 | - (0.80) | - (0.82) | - (0.66) | - (0.85) | - (0.45) |
+| Valkyrie LMP1 | 0.42 | 0.83 | 0.80 | 0.83 | 0.74 | - (0.40) |
+| Vision Spatial Glass | 0.42 | 0.81 | 0.78 | 0.78 | 0.72 | - (0.39) |
 
 **A new dash** adds its row to `fh6_clusters::binnacle::row` once it has goldens: its bounds, its least scale and its stand, and those of its compact layout once that is drawn. Its tests hold the row against the goldens. A dash without a row keeps its own placement, on a pane as large as the view's whole envelope.
 
