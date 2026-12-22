@@ -19,7 +19,7 @@
 //!   as a looping reel, every state, the measured badges and the GPU p50/p99.
 use crate::fit::{background, composite};
 use crate::gallery::Badges;
-use crate::{Result, DT, H, THUMB_FACTOR, W};
+use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
 use fh6_clusters::review::{
@@ -37,8 +37,6 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
-/// Most frames a render is repeated while glyphs are still being added to the atlas.
-const MAX_GLYPH_PASSES: usize = 16;
 /// Frames timed once the picture is complete; the GPU time reported is their median, so a
 /// one-off cost (the first sampling of a new 4K texture, another process on the GPU) does not
 /// stand in for the frame time.

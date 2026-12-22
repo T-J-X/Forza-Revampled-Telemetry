@@ -77,6 +77,8 @@ const W: u32 = 3840;
 const H: u32 = 2160;
 const THUMB_FACTOR: u32 = 4;
 const DT: f32 = 1.0 / 60.0;
+/// Most frames a render is repeated while glyphs are still being added to the atlas.
+const MAX_GLYPH_PASSES: usize = 16;
 /// The car whose logo the previews show unless `--car` says otherwise: the 2021 Porsche 911 GT3.
 const DEFAULT_CAR: i32 = 3667;
 /// The driver's custom name in every preview config: what a dash's greeting says, and what the
@@ -414,7 +416,7 @@ fn run() -> Result<()> {
             let mut stats = fh6_kit::FrameStats::default();
             let mut gpu_ms = None;
             let mut missing = 1;
-            for _ in 0..16 {
+            for _ in 0..MAX_GLYPH_PASSES {
                 if missing == 0 {
                     break;
                 }
