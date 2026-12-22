@@ -1,9 +1,11 @@
 //! Physical parts: the "render physical part" helper. Each constructor builds one piece of
 //! instrument hardware at a position in local px, with its materials per slot. A [`super::Scene`]
 //! renders any set of parts together, so bezels shadow faces and crystals refract dials.
+use super::edge::{Plate, Rim};
 use super::frame::PX;
 use super::geom::{self, BezelSpec, Mesh, Outline, Profile};
 use super::mat::Mat;
+use crate::error::Result;
 use serde_json::{json, Value};
 
 /// The geometry of a part.
@@ -176,6 +178,19 @@ impl Part {
     #[must_use]
     pub fn extrude(name: &str, outline: Outline, z: f32, thick: f32, bevel: f32, mat: Mat) -> Self {
         Self::new(name, [0.0, 0.0], z, Shape::Extrude { outline, thick, bevel }, vec![mat])
+    }
+
+    /// A plate cut the way a machine leaves it ([`super::edge`]): a crowned face, a rolled border and
+    /// openings with a lip, a ledge, a land and a wall. Slots: lip, ledge, land, wall, face. Refuses
+    /// a plate whose edges do not fit it.
+    pub fn machined(name: &str, z: f32, plate: &Plate, mats: [Mat; 5]) -> Result<Self> {
+        Ok(Self::mesh(name, [0.0, 0.0], z, plate.mesh()?, mats.to_vec()))
+    }
+
+    /// A round machined rim with the same edge towards the dial. Slots: lip, ledge, land, wall, face.
+    #[must_use]
+    pub fn rim(name: &str, at: [f32; 2], z: f32, rim: Rim, mats: [Mat; 5]) -> Self {
+        Self::lathe(name, at, z, rim.profile(), mats.to_vec())
     }
 
     /// A mesh part (needles, stitches).

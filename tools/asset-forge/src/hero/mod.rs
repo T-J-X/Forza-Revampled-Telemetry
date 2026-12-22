@@ -13,6 +13,7 @@
 //! - [`rig`]: calibrated studio rigs in the kit's light convention, plus the G-swing azimuths.
 //! - [`mat`]: the PBR cookbook as data (metals by measured F0, finishes, glass, leather …).
 //! - [`geom`]: lathe profiles with fillets, outlines, needle blades, all in px.
+//! - [`edge`]: the machined edge (lip, ledge, land, wall), cut into a plate or turned as a rim.
 //! - [`part`]: bezels, faces, rings, crystals, domes, housings, needles, stitches.
 //! - [`bpy`]: the Blender side, a Rust string constant.
 //! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
@@ -23,6 +24,7 @@
 //! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
 pub mod bpy;
 pub mod demo;
+pub mod edge;
 pub mod frame;
 pub mod gate;
 pub mod geom;

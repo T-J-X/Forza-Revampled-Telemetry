@@ -124,6 +124,8 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
 - `Rig::hero(span, key_az)`: hard key (el 38°, power 1.6), overhead sky softbox (el 76°, power 0.14, 2.0 ×
   span), second smaller sky opposite (sheen gradient), cool low rim strip opposite the key, warm
   low kicker at +95°, dim `studio.exr` HDRI (camera-invisible) for curved reflections.
+- `Rig::surround(span)`, on top of `hero`: four big soft lights round the plate. Rolled edges, rims
+  and lips mirror only what stands round them; without it they go black.
 - `Rig::raking(span, az)`: one low light for relief proofs (guilloché, leather grain).
 - `rig.with_env(path)`: metal and glass mirror a 360° picture (2:1) of the dash's own in place of
   `studio.exr`, as bright as the rig's `hdri` and turned by `hdri_rot`. A new picture under the old name
@@ -176,6 +178,28 @@ builder — check a new material there first.
 absolute px, pillow bevel), `mesh` (needles via `geom::blade`, stitching via
 `part::stitches`). Lathe profiles take fillets (`Profile::round`); shapes from
 `Outline::rrect` or `Outline::circle_union` (smooth union of gauge pods — a binnacle shroud).
+
+### The machined edge (`hero/edge.rs`)
+
+One round bevel in one metal reads as a drawn line. A cutter leaves four bands: a rolled lip, a
+dark ledge, a fine land at the hole and a wall. Give metals per slot (lip, ledge, land, wall, face)
+and sizes in px; the look stays your dash's own.
+
+```rust
+let plate = Plate::new(outline, 20.0)                         // border rolled 7 px, face crowned 4 px
+    .opening(Outline::rounded(&traced, 9.0), EdgeSpec::opening(10.0)); // the hole one sees through
+s.add(Part::machined("casting", 0.0, &plate, [satin.clone(), ledge, satin.clone(), wall, satin])?);
+s.add(Part::rim("tach_rim", at, 12.0, Rim::new(226.0, 250.0), rim_metals));
+s.rig = Rig::hero(span, -135.0).surround(span);
+s.rig.exposure = -4.5; // -3 only for a named real part whose highlights may reach 0.75
+```
+
+- Lip, land and face: the body's own satin (roughness 0.30) or a polish at 0.15; ledge: `brushed`
+  [.16, .165, .18] at 0.34; wall: `matte`. A thin screen frame: `EdgeSpec::lip()` in a metal at 0.20.
+- `Part::machined` refuses an edge that does not fit (too wide, too deep, into its neighbour) and
+  says which one.
+- `geom::cast` sculpts any other body from a distance field and a height; it is not for cut edges.
+- Proof: `asset-forge hero-proof machined_edge <dir>`.
 
 Stack heights in px above the dial plane: hood top ≈ −14, faces 0, wells/bearings 0.6, bezels
 0..10, crystals 10–14. Keep crystals in a **separate glass scene** (reflections only, drawn by

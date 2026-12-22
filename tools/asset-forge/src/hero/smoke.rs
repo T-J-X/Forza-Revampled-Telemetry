@@ -59,15 +59,20 @@ pub fn run(paths: &Paths, cpu_ok: bool) -> Result<()> {
     Ok(())
 }
 
-/// The five proof renders (`asset-forge hero-proof <name> <out_dir>`): one cookbook material
-/// each, on the part it is made for, 4096 × 4096, rest key, 256 samples, the hero rig.
-pub const PROOFS: [&str; 5] = [
+/// The proof renders (`asset-forge hero-proof <name> <out_dir>`), 256 samples, the hero rig: five
+/// cookbook materials, each on the part it is made for, 4096 × 4096, rest key; and the machined edge,
+/// 512 px of a dash at 4x under all three light keys ([`SWUNG`]).
+pub const PROOFS: [&str; 6] = [
     "polished_bezel",
     "sunray_dial",
     "knurled_crown",
     "sapphire_crystal",
     "led_cap",
+    SWUNG,
 ];
+
+/// The proof that is also rendered at both swing keys: an edge has to be judged as the light moves.
+const SWUNG: &str = "machined_edge";
 
 /// Local px across the proof frame; the output is 4096 px, so 4 output px per local px.
 const PROOF_SPAN: f32 = 1024.0;
@@ -212,9 +217,91 @@ fn proof_scene(name: &str) -> Option<(super::Scene, &'static str)> {
             s.add(Part::ring("housing", c, 0.0, 300.0, 380.0, 40.0, mat::machined_alu()));
             (s, "mat::led_cap([0.9, 0.06, 0.02], glow 3.0) (PMMA IOR 1.49) on Part::dome r 300, h 130, chrome collar, machined aluminium housing, piano-black well")
         }
+        SWUNG => (machined_edge().ok()?, "Part::machined with a traced opening (EdgeSpec::opening 10 px), a rolled border and a 4 px crown in satin aluminium [0.84, 0.88, 0.95] at 0.30 (ledge brushed at 0.34, walls matte black); Part::rim r 74-98 with a polished lip at 0.15 round a dark dial; a 5 px screen frame with EdgeSpec::lip at 0.20; Rig::hero with Rig::surround at -3 stops"),
         _ => return None,
     };
     Some((s, recipe))
+}
+
+/// The machined edge on the three parts that need it: an opening milled into a casting, a round
+/// rim, and the thin frame of a screen, at their real size on a dash (512 px of it).
+fn machined_edge() -> Result<super::Scene> {
+    use super::edge::{EdgeSpec, Plate, Rim};
+    use super::frame::Frame;
+    use super::geom::Outline;
+    use super::mat::{self, metal};
+    use super::part::Part;
+    use super::rig::{Rig, SWING};
+    const SPAN: f32 = 512.0;
+    let mut s = super::Scene::new(SWUNG, Frame::square(0.0, 0.0, SPAN).scaled(4.0));
+    s.rig = Rig::hero(SPAN, SWING[0]).surround(SPAN);
+    s.rig.exposure = -3.0;
+    let satin = mat::machined_alu()
+        .color([0.84, 0.88, 0.95])
+        .rough(0.3)
+        .named("edge_satin");
+    let ledge = mat::brushed([0.16, 0.165, 0.18]).rough(0.34).named("edge_ledge");
+    let wall = mat::matte([0.012, 0.012, 0.014]).named("edge_wall");
+    let polish = mat::polished(metal::ALUMINIUM).rough(0.15).named("edge_polish");
+    let frame = mat::machined_alu().rough(0.2).named("edge_frame");
+    let glass = mat::piano_black().named("edge_glass");
+    // The left upper opening of the Bugatti Tourbillon's cluster, traced on the press photo.
+    let opening = Outline::rounded(
+        &[
+            [-186.0, -112.0],
+            [-92.0, -158.0],
+            [-58.0, -138.0],
+            [-84.0, -18.0],
+            [-202.0, -80.0],
+        ],
+        9.0,
+    );
+    let (dial, r) = ([104.0, -84.0], 92.0);
+    let round = Outline::closed(
+        (0..180)
+            .map(|k| {
+                let a = (2.0 * k as f32).to_radians();
+                [dial[0] + r * a.cos(), dial[1] + r * a.sin()]
+            })
+            .collect(),
+    );
+    let screen = |grow: f32| Outline::rrect(0.0, 116.0, 340.0 + grow, 120.0 + grow, 14.0 + 0.5 * grow, 16);
+    let plate = Plate::new(Outline::rrect(0.0, 0.0, 476.0, 430.0, 44.0, 24), 20.0)
+        .opening(opening, EdgeSpec::opening(10.0))
+        .opening(round, EdgeSpec::rolled(2.0))
+        .opening(screen(8.0), EdgeSpec::rolled(3.0));
+    s.add(Part::machined(
+        "casting",
+        0.0,
+        &plate,
+        [satin.clone(), ledge.clone(), satin.clone(), wall.clone(), satin.clone()],
+    )?);
+    s.add(Part::rim(
+        "rim",
+        dial,
+        16.0,
+        Rim::new(74.0, 98.0),
+        [polish.clone(), ledge.clone(), polish.clone(), wall.clone(), satin],
+    ));
+    s.add(Part::face(
+        "dial",
+        dial,
+        4.0,
+        90.0,
+        mat::spun([0.085, 0.086, 0.092]).rough(0.42),
+    ));
+    s.add(Part::extrude("screen", screen(0.0), 0.0, 14.0, 0.3, glass));
+    let ring = Plate::new(screen(0.0), 18.0)
+        .border(EdgeSpec::lip())
+        .opening(screen(-10.0), EdgeSpec::lip())
+        .crowned(0.0, 0.0);
+    s.add(Part::machined(
+        "frame",
+        0.0,
+        &ring,
+        [frame.clone(), ledge, frame.clone(), wall, frame],
+    )?);
+    Ok(s)
 }
 
 /// Renders proof `name` into `<out_dir>/<name>/`, copies the plate to `<out_dir>/<name>.png`
@@ -227,8 +314,13 @@ pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()>
         )
     })?;
     s.samples = 256;
-    s.passes = Passes::BEAUTY;
-    s.swing.clear();
+    s.passes = Passes {
+        swing: name == SWUNG,
+        ..Passes::BEAUTY
+    };
+    if !s.passes.swing {
+        s.swing.clear();
+    }
     let dir = out_dir.join(name);
     std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
     let stamp = dir.join(".fp");
@@ -266,7 +358,12 @@ pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()>
     std::fs::copy(plate, &png).map_err(|e| io_err(&png, e))?;
     let (rx, ry) = s.frame.resolution();
     let info = format!(
-        "name: {name}\nrecipe: tools/asset-forge/src/hero/smoke.rs proof_scene(\"{name}\"): {recipe}\nrig: Rig::hero, rest key -135 deg, no swing\nsize: {rx} x {ry}, 16-bit RGBA PNG, straight alpha, sRGB, Standard view\nsamples: {} (fixed, OptiX denoise)\nseed: 0 (Cycles seed from the forge prelude; hero scenes pass none)\nversion: {version}\ndevice: {device} (OptiX)\nrender time: {secs:.1} s (Blender start-up included)\nplate: {st}\n",
+        "name: {name}\nrecipe: tools/asset-forge/src/hero/smoke.rs proof_scene(\"{name}\"): {recipe}\nrig: Rig::hero, {}\nsize: {rx} x {ry}, 16-bit RGBA PNG, straight alpha, sRGB, Standard view\nsamples: {} (fixed, OptiX denoise)\nseed: 0 (Cycles seed from the forge prelude; hero scenes pass none)\nversion: {version}\ndevice: {device} (OptiX)\nrender time: {secs:.1} s (Blender start-up included)\nplate: {st}\n",
+        if s.passes.swing {
+            "rest key -135 deg (beauty_0), swing keys -160 and -110 deg (beauty_1, beauty_2)"
+        } else {
+            "rest key -135 deg, no swing"
+        },
         s.samples
     );
     let txt = out_dir.join(format!("{name}.txt"));
