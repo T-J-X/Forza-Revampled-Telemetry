@@ -105,7 +105,7 @@ Fixed lines, written V1 to V26 in the handover (the tool table's "Lines" column 
 13. **DC** Unprompted and with the logo masked, the cold reviewer named the target maker or display (for a concept dash, the real display it is benchmarked against). Its words are quoted. [method 6]
 14. **DC** Every line of the frozen feature inventory has a measured render value beside the reference value (angles from `unwrap` or the protractor, counts from the unrolled strip, colours from `probe`), marked matched or logged as a deliberate change. At the direction check: the layout, geometry and colour lines. [method 12; CLUSTER_PROMPT line 25]
 15. **DC** Blurred to the same coarse level, the reference and the render show the same arrangement of masses and light, with the same answer in both left/right orders. [method 13]
-16. **DC** On the board-against-render sheet and overlay, every board zone sits in the same place at the same size, and the render looks clearly richer than the board and the before render. [method 14, 15; CLUSTER_PROMPT asset rules]
+16. **DC** On the board-against-render sheet and overlay, every board zone sits in the same place at the same size, and the render looks clearly richer than the board and the before render. In both, the logo zone shows the car's logo (the Porsche by default) or the name TJX, readable at 1:1; empty, or a placeholder box, is a no. [method 14, 15; CLUSTER_PROMPT asset rules; the shared dash rules, section 7]
 
 **E. Materials, light and glass**
 17. **DC** Without zooming (full frame and cockpit composite), every physical part's material can be named, and each part shows highlights that fit its shape and one key light. [materials; CLUSTER_PROMPT line 27]

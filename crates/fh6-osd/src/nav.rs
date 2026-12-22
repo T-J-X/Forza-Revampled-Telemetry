@@ -842,6 +842,24 @@ mod tests {
     }
 
     #[test]
+    fn the_face_light_steps_once_per_press_and_never_on_a_gearbox_button() {
+        let mut r = Rig::new();
+        r.cfg.cockpit_hud_style = fh6_core::ClusterTheme::T50Floodlit;
+        r.ctl.open(&r.cfg, View::Cockpit);
+        assert!(r.ctl.focus_row(Tab::Cluster, RowId::FaceLight, &r.cfg, &r.fit));
+        assert!(r.frame(0, RIGHT, 0).changed);
+        assert_eq!(r.cfg.face_light, fh6_core::FaceLight::Dim);
+        for t in (16..1000).step_by(16) {
+            assert!(!r.frame(t, 0, 0).changed, "still held at {t} ms");
+        }
+        r.frame(1016, 0, RIGHT);
+        for (i, b) in [0x1000u16, 0x2000, 0x4000, 0x8000, 0xF000].into_iter().enumerate() {
+            assert!(!r.tap(1100 + i as u64 * 100, b).changed, "button {b:#06x}");
+        }
+        assert_eq!(r.cfg.face_light, fh6_core::FaceLight::Dim);
+    }
+
+    #[test]
     fn weather_choice_steps_once_per_press_and_ignores_abxy() {
         let mut r = Rig::new();
         r.cfg.cockpit_hud_style = fh6_core::ClusterTheme::AmgMbuxSuperscreen;

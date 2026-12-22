@@ -21,8 +21,8 @@ use crate::model::{self, RowId, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
 use crate::revs::{NoRevs, RevsBackend, RevsNow, RevsView};
 use fh6_clusters::clusters::liquid_glass;
-use fh6_core::{oled_care, AppConfig, ClusterTheme};
-use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
+use fh6_core::{oled_care, AppConfig, ClusterTheme, ScrimFit};
+use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Pools, Tokens, View};
 use std::path::Path;
 use std::time::Duration;
 
@@ -162,7 +162,7 @@ impl OsdHost {
     pub fn blocker_focused(&self, cfg: &AppConfig) -> bool {
         matches!(
             self.ctl.focused_row(cfg, &*self.fit),
-            Some(crate::model::RowId::Scrim(_))
+            Some(crate::model::RowId::Scrim(_) | crate::model::RowId::BlockerStyle)
         )
     }
 
@@ -352,11 +352,11 @@ impl OsdHost {
     /// The soft black pools under the OSD for this frame. The host passes them to
     /// `Kit::set_pools` before it renders, and an empty slice once the OSD is closed. `layout`
     /// is the live cluster's ([`OsdHost::live_layout`]); `cfg` is the config being edited (the
-    /// driving position's pool follows its seat height); `live_pool` is false while the host
-    /// draws the real dash blocker under the cluster instead ([`draw::live_backing`]).
+    /// driving position's pool follows its seat height); `blocker` is the real dash blocker while
+    /// the host draws it under the cluster ([`draw::live_backing`]).
     #[must_use]
-    pub fn pools(&self, layout: &Layout, frame: Frame, cfg: &AppConfig, live_pool: bool) -> draw::Pools {
-        draw::pools(&self.anim, frame, layout, cfg, live_pool)
+    pub fn pools(&self, layout: &Layout, frame: Frame, cfg: &AppConfig, blocker: Option<&ScrimFit>) -> Pools {
+        draw::pools(&self.anim, frame, layout, cfg, blocker)
     }
 
     /// Draws the OSD (after the backdrop and the live cluster). `layout` is the live cluster's
@@ -920,7 +920,7 @@ mod gates {
                 host.prepare(&mut nk.kit, &nk.device, &nk.queue, assets, &cfg);
                 host.update(&input, &nk.kit, frame, &cfg);
                 let layout = host.live_layout(&base, frame);
-                std::hint::black_box(host.pools(&layout, frame, &cfg, true).as_slice());
+                std::hint::black_box(host.pools(&layout, frame, &cfg, None).as_slice());
                 let mut p = nk.kit.begin_frame(&layout);
                 draw::live_backing(&mut p, None);
                 host.draw(&mut p, &layout, &cfg, frame, now, "Live", LiveStatus::Dyno);
