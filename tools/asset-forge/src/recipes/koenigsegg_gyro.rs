@@ -1692,7 +1692,8 @@ mod tests {
 
     #[test]
     fn the_tows_stand_on_the_textures_phase() {
-        let (n, tile) = (1280, TWILL_TILE);
+        // 64 whole pixels a tow, so that a texture pixel and its place on the relief are in one tow.
+        let (n, tile) = (64 * TWILL_TOWS, TWILL_TILE);
         let (_, dir) = twill(n);
         let k = tile / n as f32;
         let (mut top, mut low) = (0.0_f32, f32::MAX);

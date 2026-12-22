@@ -8,6 +8,11 @@ The dash's thread keeps this file current; each item has a "Done:" line that is 
 - Plates: the hub-v1 set of 2026-12-16 is withdrawn (it did not match the car). Set v2 (`frame`, `ring`, `meter`, `pendulum`) is in the recipe and waits for its look test, Tools · Asset check and Lead · Design's stage 4. Its carbon tile is made again once the seam pass of `texture::restyle_texture` is mended.
 - Code: `motion.rs` (all movement), `geom.rs` (both layouts' geometry) and `screen.rs` (everything on the glass, full and compact) stand and are tested. `hardware.rs` still draws board v3's metal; it is replaced whole after stage 4. `draw_compact` waits for the host's flag (`layout.compact`, PR 130).
 - Shared: the driver's Face light setting comes from this chat (draft PR 180).
+- **Next step (12:00 UTC):** look test 4 stands in the graphics card's line (frame in black chrome and in real chrome, G-meter, pendulum, one picture per light). Then, in order:
+  1. Sheet per sprite beside the photo, pick the mix. Found so far: the frame wants no horizon light from the sides (that alone gives the flank ref_03's pointed window reflection) and a low side strip for the lip's bright line; the ring wants the panes at about 2.3 and the horizon at 0.2; the G-meter wants a flat bar and a polished scale ring (ref_02, ref_13).
+  2. Send Lead · Design the frame in both finishes beside ref_03 (open question 118).
+  3. Move the shapes, the split light rows and the levels into the recipe; merge `main` once PR 194 is on it, delete the carbon tile's `.fp`, build the tile and the masters as two short jobs.
+  4. Tools · Asset check, stage 4, then the hardware part of the code.
 
 ## State on 2026-12-16
 
