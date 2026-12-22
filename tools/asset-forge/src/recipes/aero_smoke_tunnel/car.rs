@@ -329,9 +329,11 @@ pub fn tool_marks(x: f64, y: f64) -> f64 {
             * smoothstep(-0.15, 0.35, slat);
     }
     z += 0.5 * gauss(lamp(ax, y) + 0.8, 0.7);
-    let wander = 1.6 * value_noise(x * 0.05 + 90.0, y * 0.018 + 40.0);
-    let depth = 0.35 + 0.65 * value_noise(x * 0.09 + 40.0, y * 0.02 + 40.0);
-    z + 0.055 * depth * (std::f64::consts::TAU * (x + wander) / 3.1).sin()
+    // The mill's passes are nearly smoothed away: faint streaks along the car, as in R12.
+    let wander = 5.0 * value_noise(x * 0.05 + 90.0, y * 0.018 + 40.0);
+    let depth = value_noise(x * 0.09 + 40.0, y * 0.02 + 40.0).powi(2);
+    let pass = |long: f64| (std::f64::consts::TAU * (x + wander) / long).sin();
+    z + depth * (0.020 * pass(3.1) + 0.055 * pass(8.3))
 }
 
 /// Positive (px) where the car wears film-black glass: screens, side windows, lamps.

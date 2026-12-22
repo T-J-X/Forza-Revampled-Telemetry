@@ -4,7 +4,7 @@
 //! Finishes follow named photos (the dash's `RESEARCH.md`, section 2): the clay car R12, the fittings
 //! R14, the frame R15.
 use super::car;
-use super::layout::{rounded, Layout, Milled, LIP, WINDOW_TOP};
+use super::layout::{Layout, Milled, LIP, WINDOW_TOP};
 use super::solid::{pipe, turned, Cast};
 use crate::hero::geom::{Mesh, Outline, Profile, ProfilePoint};
 use crate::hero::mat::{metal, Mat};
@@ -26,14 +26,25 @@ fn dull(name: &str, color: [f32; 3], rough: f32) -> Mat {
     Mat::new("dielectric", name).color(color).rough(rough)
 }
 
+/// What shines by itself in a picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Glow {
+    /// Nothing: the plate.
+    Nothing,
+    /// The smoke in the tube: the rev light.
+    Tube,
+    /// The lens at the tube's end: the strobe.
+    Lens,
+}
+
 /// The finishes. No two neighbours share one.
 struct Finishes {
     aluminium: Mat,
     lip: Mat,
     ledge: Mat,
     wall: Mat,
-    recess: Mat,
-    floor: Mat,
+    dark: Mat,
+    disc: Mat,
     steel: Mat,
     satin: Mat,
     black: Mat,
@@ -46,8 +57,10 @@ struct Finishes {
 }
 
 impl Finishes {
-    /// `lit` fills the tube's bore with light, for the pass that shows only what shines.
-    fn new(lit: bool) -> Self {
+    fn new(glow: Glow) -> Self {
+        let lit = |name: &str, color: [f32; 3]| Mat::new("emission", name).color(color).set("emit_strength", 6.0);
+        // An OLED pixel that is off: behind the figures, under the smoke, inside the unlit tube.
+        let off = |name: &str| dull(name, [0.0, 0.0, 0.0], 1.0).set("spec", 0.0);
         Self {
             aluminium: metallic("alu", [0.84, 0.88, 0.95], 0.30, "bead").set("grain", 1.2),
             lip: metallic("lip", metal::ALUMINIUM, 0.15, "polished"),
@@ -55,8 +68,10 @@ impl Finishes {
                 .set("aniso", 0.85)
                 .set("grain", 0.8),
             wall: dull("wall", [0.012, 0.012, 0.014], 0.75),
-            recess: metallic("recess", [0.030, 0.030, 0.033], 0.46, "bead"),
-            floor: dull("floor", [0.010, 0.010, 0.011], 0.6).set("spec", 0.25),
+            dark: off("dark"),
+            disc: metallic("disc", [0.060, 0.062, 0.068], 0.34, "spun")
+                .set("aniso", 0.9)
+                .set("grain", 0.8),
             steel: metallic("steel", metal::STEEL, 0.21, "polished"),
             satin: metallic("satin", metal::STEEL, 0.30, "bead"),
             black: metallic("blackti", [0.085, 0.086, 0.096], 0.36, "bead").set("grain", 1.2),
@@ -64,24 +79,22 @@ impl Finishes {
                 .color([0.985, 0.995, 1.0])
                 .rough(0.0)
                 .set("ior", 1.47),
-            core: if lit {
-                Mat::new("emission", "core")
-                    .color([1.0, 0.985, 0.96])
-                    .set("emit_strength", 6.0)
-            } else {
-                dull("core", [0.05, 0.052, 0.056], 0.55)
+            core: match glow {
+                Glow::Tube => lit("core", [1.0, 0.985, 0.96]),
+                _ => off("core"),
             },
-            clay: dull("clay", [0.52, 0.27, 0.15], 0.58).set("spec", 0.38),
-            screen: dull("cglass", [0.004, 0.004, 0.005], 0.05)
-                .set("coat", 1.0)
-                .set("coat_rough", 0.0),
+            clay: dull("clay", [0.46, 0.235, 0.125], 0.50).set("spec", 0.45),
+            // What it mirrors is added afterwards (`mirror`).
+            screen: dull("cglass", [0.004, 0.004, 0.005], 1.0).set("spec", 0.0),
             ring: metallic("ring", [0.16, 0.165, 0.175], 0.36, "spun")
                 .set("aniso", 0.9)
                 .set("grain", 0.8),
-            lens: Mat::new("glass", "lens")
-                .color([0.98, 0.99, 1.0])
-                .rough(0.0)
-                .set("ior", 1.77),
+            lens: match glow {
+                Glow::Lens => lit("lens", [1.0, 0.985, 0.94]),
+                _ => dull("lens", [0.010, 0.010, 0.011], 0.08)
+                    .set("coat", 1.0)
+                    .set("coat_rough", 0.0),
+            },
         }
     }
 }
@@ -162,7 +175,7 @@ fn frame(f: &Finishes, parts: &mut Vec<Part>) {
         area: [-716.0, -305.0, 716.0, 235.0],
         step: 4.0,
         floor: None,
-        field: &|x, y| (shape.outer(x, y) - 4.0).min(rounded([x, y], [0.0, 8.0], [449.0, 214.0], 20.0)),
+        field: &|x, y| (shape.outer(x, y) - 4.0).min(5.0 - shape.window(x, y, 0.0, 40.0)),
         height: &|_, _, _| RECESS,
         slot: &|_, _, _| 0,
         wall: 0,
@@ -176,7 +189,7 @@ fn frame(f: &Finishes, parts: &mut Vec<Part>) {
         slot: &|_, _, _| 0,
         wall: 0,
     };
-    for (name, cast, mat) in [("recess", recess, &f.recess), ("floor", floor, &f.floor)] {
+    for (name, cast, mat) in [("recess", recess, &f.dark), ("floor", floor, &f.dark)] {
         let mut mesh = cast.mesh();
         mesh.smooth = false;
         parts.push(solid(name, mesh, vec![mat.clone()]));
@@ -221,7 +234,7 @@ fn table(at: [f64; 2], radius: f64, f: &Finishes, parts: &mut Vec<Part>) {
         (r - 11.0, 0.25, 0, false),
         (r - 10.4, -0.4, 0, false),
     ];
-    parts.push(upright("disc", at, FLOOR, &disc, vec![f.floor.clone()]));
+    parts.push(upright("disc", at, FLOOR, &disc, vec![f.disc.clone()]));
     for step in 0..36 {
         let a = f64::from(step * 10).to_radians();
         let size = if step % 3 == 0 { [2.4, 12.0] } else { [1.6, 7.0] };
@@ -326,6 +339,13 @@ fn clay_car(l: &Layout, f: &Finishes, parts: &mut Vec<Part>) {
     }
 }
 
+/// Whether the car covers this point of the layout.
+#[must_use]
+pub fn on_car(l: &Layout, x: f64, y: f64) -> bool {
+    let (x, y) = ((x - l.car[0]) / l.car_scale, (y - l.car[1]) / l.car_scale);
+    car::body(x, y) > 0.0 || car::wing(x, y) > 0.0 || car::mirror(x, y) > 0.0
+}
+
 /// The smoke manifold: the glass, the light's bore, its fittings, the nozzles, and at its end the
 /// lens that strobes on the limiter.
 fn rake(l: &Layout, f: &Finishes, parts: &mut Vec<Part>) {
@@ -343,17 +363,13 @@ fn rake(l: &Layout, f: &Finishes, parts: &mut Vec<Part>) {
             parts.push(solid(&name, mesh, vec![mat.clone()]));
         };
     for (k, s) in l.unions.iter().enumerate() {
-        let ([x, y, tx, ty], w) = (tube.at(*s), 13.0);
+        let ([x, y, tx, ty], w) = (tube.at(*s), 9.0);
         let clamp = [
             [0.0, 11.1],
-            [0.0, 13.2],
-            [0.8, 14.0],
-            [w * 0.28, 14.0],
-            [w * 0.34, 12.9],
-            [w * 0.66, 12.9],
-            [w * 0.72, 14.0],
-            [w - 0.8, 14.0],
-            [w, 13.2],
+            [0.0, 12.6],
+            [0.9, 13.5],
+            [w - 0.9, 13.5],
+            [w, 12.6],
             [w, 11.1],
         ];
         let back = 0.5 * w * size;
@@ -364,7 +380,7 @@ fn rake(l: &Layout, f: &Finishes, parts: &mut Vec<Part>) {
             &clamp,
             size,
             40,
-            &f.black,
+            &f.satin,
         );
     }
     let inlet = [
@@ -438,8 +454,8 @@ fn rake(l: &Layout, f: &Finishes, parts: &mut Vec<Part>) {
 
 /// Everything in the picture.
 #[must_use]
-pub fn parts(l: &Layout, lit: bool) -> Vec<Part> {
-    let (f, mut parts) = (Finishes::new(lit), Vec::new());
+pub fn parts(l: &Layout, glow: Glow) -> Vec<Part> {
+    let (f, mut parts) = (Finishes::new(glow), Vec::new());
     if l.frame {
         frame(&f, &mut parts);
     }
@@ -451,16 +467,33 @@ pub fn parts(l: &Layout, lit: bool) -> Vec<Part> {
     parts
 }
 
-/// The studio: the hero rig with its key at `key`, and four soft walls round it, so every rolled edge
-/// has something to mirror on every side.
+/// The studio. Two long soft panels, one over the rake and one left of the tube's leg, draw the
+/// bright line that runs along the glass and light the car from the upper left; both are long enough
+/// to do so when the light swings by 25°. A small key gives the fittings their glints, a faint sky
+/// fades across the flat metal, and two thin cool strips opposite the panels part the far edges from
+/// the black.
 #[must_use]
 pub fn rig(key: f32) -> Rig {
-    let span = 1440.0;
-    let mut rig = Rig::hero(span, key);
-    for (name, az) in [("wall0", -90.0), ("wall1", 0.0), ("wall2", 90.0), ("wall3", 180.0)] {
-        rig.lights
-            .push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, 0.30));
+    let s = 1440.0;
+    // Each is long enough to meet its neighbours: a gap between two shows as a dark ray in the spun
+    // turntable.
+    let panel = |name, turn: f32, el: f32, wide: f32, power| {
+        let long = 2.1 * 2.2 * el.to_radians().cos();
+        Light::strip(name, key + turn, el, s * 2.2, s * long, s * wide, power)
+    };
+    Rig {
+        // The key comes first: the library turns the swing rigs from the first light's azimuth.
+        lights: vec![
+            Light::soft("key", key, 34.0, s * 2.2, s * 0.25, 0.40).tint([1.0, 0.96, 0.90]),
+            panel("top", 45.0, 36.0, 0.45, 0.42).tint([1.0, 0.98, 0.95]),
+            panel("side", -45.0, 28.0, 0.45, 0.80).tint([1.0, 0.98, 0.95]),
+            Light::soft("sky", key, 78.0, s * 2.0, s * 0.9, 0.023),
+            panel("low", -135.0, 26.0, 0.10, 0.06).tint([0.85, 0.93, 1.0]),
+            panel("far", 135.0, 26.0, 0.10, 0.05).tint([0.85, 0.93, 1.0]),
+        ],
+        hdri: 0.0,
+        hdri_rot: key,
+        target: [0.0, -40.0, 0.0],
+        exposure: 0.0,
     }
-    rig.exposure = -3.0;
-    rig.at(0.0, -40.0, 0.0)
 }

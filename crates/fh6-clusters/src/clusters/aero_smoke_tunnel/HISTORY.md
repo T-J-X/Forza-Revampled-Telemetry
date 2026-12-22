@@ -36,3 +36,11 @@ Lead · Design's R0 on board r2 (07:40 UTC, `D:\FH6\dashes\aero_smoke_tunnel\boa
 - The generators of board r3 and the first Blender scenes are written; no render has finished yet.
 - The recipe is in Rust: `layout.rs`, `car.rs`, `solid.rs`, `scene.rs`, 10 tests, compared vertex by vertex with the scratch scene. A quick CPU view of the queued scenes found the compact car cut off at the nose and tail before it cost a graphics slot; fixed.
 - Reference photos R12 to R15 (clay model, tunnel smoke, fittings, milled aluminium) are named in RESEARCH.md, with the reuse gate's answers.
+
+### 2026-12-22 · Look test 1 and what it changed
+Blender rendered the first plates of both layouts (`D:\FH6\dashes\aero_smoke_tunnel\renders\2026-12-22_look\out\`, posted as P4 at 10:57 UTC). Judged by this thread at 1:1: the car lit too flat, the nuts in one tone, the glass speckled like a black hose, the plug a noisy blob, the clamps like tape, the recess grey, a step in the frame's top line. The pass with only the smoke's light was clean.
+- The light is now two long soft panels, a small key, a faint sky and two thin cool strips. The surfaces behind the live parts are pure black, the plug is a dark dome, the clamps have rounded edges, and the car stands on a dark spun disc.
+- The clay's colour comes from Porsche's own two photos (R12), and the car keeps its own brightness limits as a recreated part (Lead · Design's ruling A). The strobe has its own picture.
+- Ruling B (every dash has a ComfyUI asset): a wind tunnel's ceiling seen from below, which the car's glass mirrors. The recipe works out the mirrored ray itself, so Blender's shared library stays as it is. No ComfyUI picture has been made yet; the preview used drawn rows of lamps.
+- The scene was tuned with a small CPU path tracer that reads the recipe's own parts, because the graphics line was 35 jobs deep. By that preview the hardware stays inside its caps (p95 0.18 of 0.20, highlights 0.35) at the resting light. Blender has not confirmed it.
+- Paused at 11:35 UTC on Lead · Efficiency's request (usage reset at 13:00 UTC); the waiting graphics job was taken out of the line.

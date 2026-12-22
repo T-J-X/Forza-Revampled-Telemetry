@@ -2,16 +2,27 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-22
+## State on 2026-12-22, 11:35 UTC: paused for the usage reset at 13:00 UTC
 
-- Current step: 4, board r3, and the look tests of step 6 (Lead · Design: "the Blender plates for the clay car, the nozzles and the frame may start now").
+- Current step: 4, board r3, with the look tests of step 6 (Lead · Design: "the Blender plates for the clay car, the nozzles and the frame may start now").
 - The verdict on r2 is HOLD, narrow: `D:\FH6\dashes\aero_smoke_tunnel\boards\r2_review_orch-reviewers\FINDINGS.md`, items 1 to 5. The rev limiter's form (the tube round to the gear) passed; the strobe becomes its one end piece.
-- Built: `flow.rs`, the smoke itself, with 13 tests (run them with `cargo test -p fh6-clusters aero_smoke`). The board draws its smoke from the numbers this file prints (`dump_threads`).
-- The recipe `aero_smoke_tunnel` holds both layouts, the car and the scene, with 10 tests. It gives the same parts as the scratch scene of the look test (compared vertex by vertex). Its light and finishes change with the look test.
-- Scratch generators, look tests and drafts: `D:\FH6\dashes\aero_smoke_tunnel\boards\gen\r3\` and `renders\2026-12-22_look\`.
-- Next: when the look test has rendered, compose all seven states in both layouts, measure them (glance, static, flash, colour vision, envelope), place the compact one over the GT-R at 1:1 and the Subaru, request R0. Then the ComfyUI ceiling, the recipe and Asset check.
-- Open for Lead · Design: the window is 814 to 862 px wide instead of the 980 agreed in r2 (room for the logo and larger print); the recess is black instead of grey panels.
-- Blockers: none. The render waits in the local lane.
+- Built: `flow.rs`, the smoke itself, 13 tests (`cargo test -p fh6-clusters aero_smoke`). The board draws its smoke from the numbers this file prints (`dump_threads`).
+- Built: the recipe `aero_smoke_tunnel`, 13 tests: both layouts, the car, the rake, the light, the strobe's own picture, the car's own brightness limits (0.30 to 0.75) and the ComfyUI ceiling that the car's glass mirrors (`mirror.rs`). **On this head the tests and clippy ran only against stand-ins for the forge's own modules.** The commit skips GitHub's check, so the next push must run it.
+- Nothing is queued or running, and no Penpot seat is held.
+
+### Next steps, in order
+
+1. **The car's glass.** The windscreen mirrors the ceiling in waves like a contour map, because `car::height` bends twice there. Give the glass its own slope in `car.rs` (windscreen about 0.51 along the car and -0.006 x across; differences over 2 to 3 px for the rear screen and the lamps), use it in `mirror::glint`, fade the share out as the ray nears the horizon, turn the ceiling by a quarter of the light's swing, lay the rows across the car.
+2. **The dark ray on the turntable** at about 132° from the car's centre: trace each light alone (`ONLY=key`, `top`, `side`, `sky`, `low`, `far` with `look.exe`) and mend the light that leaves it. Longer panels did not remove it.
+3. **Look test 2.** The two `*_scene.json` in `renders\2026-12-22_look2\` are older than the clay and the panels: write them again (`look.exe job <folder>`), make both scene files with `hero3.py` on the CPU, put a `READY` file there, then queue `look2.cmd` (12 minutes at most; it leaves at once without `READY`). `gpu-lock` takes at most `--wait-minutes 240`.
+4. **Board r3.** `compose.mjs` with GAIN 1 and KNEE 0.12, the car's own knee by a mask, the logo 222 px wide at x -577. All seven states in both layouts; measure glance, static, flash, colour vision, the strobe's box and the envelope with the plates; the compact one over the GT-R at 1:1 and the Subaru.
+5. **R0 request for r3**, with the three numbers orch-psychedelic asked for on 2026-12-22 11:12 UTC: the strobe's box (42 px at most), the light of the shift frame against the limiter frame (the shift is the brightest), and that the logo is the car's own file.
+6. Then the masters by the recipe, the dash's `ASSETS.md`, Asset check, and Lead · Design's look check at 1:1.
+
+- For the code: only the strobe reads `sig.on_limiter`; the tube and the smoke read `sig.limiter_held` (branch `claude/limiter-hold`, PR 183, until it is on `main`). No timer of our own.
+- Open for Lead · Design, to name in the request: the window is 814 to 862 px wide instead of the 980 agreed in r2 (room for the logo and larger print); the recess is black instead of grey panels; a dark spun disc under the car; the smoke turns amber from the shift point; the vortex street replaces the Föppl pair (MODEL); the compact layout has no logo; the full layout for the Subaru, the Skyline and the Alpine, the compact one for the GT-R and the 992.
+- Tools and drafts: `D:\FH6\dashes\aero_smoke_tunnel\boards\gen\r3\` (`preview\` holds the CPU preview of the recipe's scene and the stand-in test harness), `renders\2026-12-22_look\` and `renders\2026-12-22_look2\`.
+- Blockers: none.
 
 ## State on 2026-12-16
 

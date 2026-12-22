@@ -211,7 +211,8 @@ impl Milled {
     }
 
     /// Distance to the window's edge grown by `pad`, positive in the window; `k` rounds its corners.
-    fn window(&self, x: f64, y: f64, pad: f64, k: f64) -> f64 {
+    #[must_use]
+    pub fn window(&self, x: f64, y: f64, pad: f64, k: f64) -> f64 {
         let row = y.clamp(-215.0, 230.0);
         let slope = 0.5 * (self.half.at(row + 1.0) - self.half.at(row - 1.0));
         let side = (self.half.at(row) + pad - x.abs()) / slope.hypot(1.0);

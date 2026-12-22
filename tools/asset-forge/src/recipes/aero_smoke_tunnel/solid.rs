@@ -6,6 +6,9 @@
 use crate::hero::geom::Mesh;
 use std::collections::HashMap;
 
+/// A turned edge that bends by more than this many degrees stays crisp.
+const CRISP: f64 = 30.0;
+
 fn push(mesh: &mut Mesh, p: [f64; 3]) -> u32 {
     mesh.verts.push(p.map(|c| c as f32));
     mesh.verts.len() as u32 - 1
@@ -162,7 +165,8 @@ pub fn pipe(path: &[Station], z: f64, outer: f64, bore: f64, sides: usize) -> Me
 }
 
 /// A turned part whose axis starts at `at` (x, y, z) and runs along the unit direction `along` in
-/// the plane. `profile` is `[distance along the axis, radius]`; a radius of 0 closes the end.
+/// the plane. `profile` is `[distance along the axis, radius]`; a radius of 0 closes the end. Where
+/// the profile bends by more than 30° the edge stays crisp, as a lathe tool leaves it.
 #[must_use]
 pub fn turned(at: [f64; 3], along: [f64; 2], profile: &[[f64; 2]], sides: usize, smooth: bool) -> Mesh {
     let mut mesh = Mesh {
@@ -170,23 +174,24 @@ pub fn turned(at: [f64; 3], along: [f64; 2], profile: &[[f64; 2]], sides: usize,
         ..Mesh::default()
     };
     let [dx, dy] = along;
-    let rings: Vec<Vec<u32>> = profile
-        .iter()
-        .map(|[s, r]| {
-            let (x, y) = (at[0] + dx * s, at[1] + dy * s);
-            if *r < 0.01 {
-                return vec![push(&mut mesh, [x, y, at[2]])];
-            }
-            (0..sides)
-                .map(|k| {
-                    let (up, side) = (std::f64::consts::TAU * (k as f64 + 0.5) / sides as f64).sin_cos();
-                    push(&mut mesh, [x - dy * side * r, y + dx * side * r, at[2] + up * r])
-                })
-                .collect()
-        })
-        .collect();
-    for pair in rings.windows(2) {
-        let (a, b) = (&pair[0], &pair[1]);
+    let ring = |mesh: &mut Mesh, [s, r]: [f64; 2]| -> Vec<u32> {
+        let (x, y) = (at[0] + dx * s, at[1] + dy * s);
+        if r < 0.01 {
+            return vec![push(mesh, [x, y, at[2]])];
+        }
+        (0..sides)
+            .map(|k| {
+                let (up, side) = (std::f64::consts::TAU * (k as f64 + 0.5) / sides as f64).sin_cos();
+                push(mesh, [x - dy * side * r, y + dx * side * r, at[2] + up * r])
+            })
+            .collect()
+    };
+    let slope = |p: &[[f64; 2]]| (p[1][1] - p[0][1]).atan2(p[1][0] - p[0][0]);
+    // The ring a band shares with the one before it; a crisp edge gets a ring for each side.
+    let mut shared: Option<Vec<u32>> = None;
+    for i in 1..profile.len() {
+        let a = shared.take().unwrap_or_else(|| ring(&mut mesh, profile[i - 1]));
+        let b = ring(&mut mesh, profile[i]);
         for k in 0..sides {
             let l = (k + 1) % sides;
             match (a.len() > 1, b.len() > 1) {
@@ -194,6 +199,12 @@ pub fn turned(at: [f64; 3], along: [f64; 2], profile: &[[f64; 2]], sides: usize,
                 (true, false) => face(&mut mesh, vec![a[k], a[l], b[0]], 0),
                 (false, true) => face(&mut mesh, vec![a[0], b[k], b[l]], 0),
                 (false, false) => {}
+            }
+        }
+        if i + 1 < profile.len() {
+            let bend = slope(&profile[i..=i + 1]) - slope(&profile[i - 1..=i]);
+            if bend.cos() > CRISP.to_radians().cos() {
+                shared = Some(b);
             }
         }
     }
