@@ -1,12 +1,12 @@
 //! The queue's files.
 //!
 //! The lock files (the lane's *slots*) are where they have always been, in `Dash_Tools\`:
-//! `gpu.lock` for the PC's card, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-10.lock`
-//! for the cloud pool (up to five pods, two jobs on each; asset-forge picks the pod), and
-//! `penpot-1.lock` to `penpot-10.lock` for the local Penpot MCP copies, and `build-1.lock` to
-//! `build-3.lock` for the cargo builds of the threads (two or three at a time, so the PC keeps
-//! its memory). Their
-//! first three lines (`thread`, `started`, `job`) are the ones asset-forge reads; the queue adds
+//! `gpu.lock` for the PC's card, `light-1.lock` and `light-2.lock` for the jobs that hardly use it
+//! and run beside its own, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-10.lock` for the
+//! cloud pool (up to five pods, two jobs on each; asset-forge picks the pod), `penpot-1.lock` to
+//! `penpot-10.lock` for the local Penpot MCP copies, and `build-1.lock` to `build-3.lock` for the
+//! cargo builds of the threads (two or three at a time, so the PC keeps its memory). Their first
+//! three lines (`thread`, `started`, `job`) are the ones asset-forge reads; the queue adds
 //! `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`, and the holder touches the file
 //! every 10 s as its heartbeat.
 //!
@@ -32,10 +32,12 @@
 //! ([`View::turn`]). Nothing of this is written in the files: an older `gpu-lock` still waiting
 //! does not know the rules and takes a free slot when it is first in line.
 //!
-//! A run whose turn may be next looks at the whole queue every [`POLL`]. One further back glances
-//! once a second whether anybody joined, left, or took a slot ([`glance`]), and looks at the
-//! whole queue only then, or every [`FULL_LOOK`]: with 56 runs in line, looking five times a
-//! second took 1.2 processor cores (2026-12-22).
+//! A waiting run glances whether anybody joined, left, or took or freed a slot ([`glance`]), and
+//! looks at the whole queue only then, or when it has not for a while. The further back it is,
+//! the less often it glances ([`pace`]): every [`POLL`] when its turn may be next, then a second
+//! longer for each run ahead of it, up to [`SLOWEST_GLANCE`]. So by the time its turn comes it
+//! looks often, and a long line costs next to nothing: with 56 runs in line, looking at
+//! everything five times a second took 1.2 processor cores (2026-12-22).
 //!
 //! The `priority:` line is new (2026-12-09); a ticket or lock file without it, written by an
 //! older `gpu-lock`, is `normal`. An older `gpu-lock` ignores the line and keeps its own
@@ -58,15 +60,23 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::clock;
 use crate::ram::Ram;
 
-/// How often a holder, and a waiting run whose turn may be next, looks at the queue.
+/// How often a holder looks at its slot, and a waiting run whose turn may be next glances at the
+/// queue.
 pub const POLL: Duration = Duration::from_millis(200);
 
-/// How often a run further back in line glances at the queue ([`glance`]), and one that waits
-/// for RAM looks at it.
-pub const GLANCE: Duration = Duration::from_secs(1);
+/// How often a run that waits for RAM looks at the queue. A run further back glances at it this
+/// much less often for every run it is behind ([`pace`]).
+const GLANCE: Duration = Duration::from_secs(1);
 
-/// How often a run further back looks at the whole queue although its glances saw no change.
-pub const FULL_LOOK: Duration = Duration::from_secs(10);
+/// The longest a waiting run goes between two glances, before its spread.
+const SLOWEST_GLANCE: Duration = Duration::from_secs(5);
+
+/// How often a run whose turn may be next looks at the whole queue although its glances saw no
+/// change: a glance does not see that a holder died.
+const NEAR_LOOK: Duration = Duration::from_secs(2);
+
+/// The same for a run further back.
+const FULL_LOOK: Duration = Duration::from_secs(30);
 
 /// How long the place of a run that gave up waiting (`--wait-minutes`) is kept for its thread.
 pub const KEPT_SECS: u64 = 15 * 60;
@@ -96,11 +106,15 @@ pub const NO_BEAT_STALE_SECS: u64 = 120;
 /// A holder this far past its time limit is taken to be hung, and the next in line takes over.
 pub const PAST_LIMIT_GRACE_SECS: u64 = 120;
 
-/// The two GPUs, the Penpot writers, and the cargo builds.
+/// The PC's card with its light jobs, the cloud GPUs, the Penpot writers, and the cargo builds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lane {
     /// The PC's card: one job at a time.
     Local,
+    /// The jobs that hardly use the PC's card, two at a time beside the `local` one: review
+    /// renders, sequences, before and after frames. On 2026-12-22 one dash's review pictures held
+    /// the card for ten minutes at 2 % load while the renders that fill it waited.
+    Light,
     /// The rented cloud pods: up to ten jobs at once, two on each of up to five pods.
     Cloud,
     /// The local Penpot MCP copies on the PC (`docs/design/PENPOT.md`, "Parallel writers"): one
@@ -117,17 +131,18 @@ pub enum Lane {
 
 impl Lane {
     /// Every lane, for `status`.
-    pub const ALL: [Self; 4] = [Self::Local, Self::Cloud, Self::Penpot, Self::Build];
+    pub const ALL: [Self; 5] = [Self::Local, Self::Light, Self::Cloud, Self::Penpot, Self::Build];
 
     /// The GPU lanes: what `wait`, `release` and `cancel` look at without `--lane`, so letting go
     /// of the GPU never drops a Penpot slot the thread still works in, or the build it runs.
-    pub const GPU: [Self; 2] = [Self::Local, Self::Cloud];
+    pub const GPU: [Self; 3] = [Self::Local, Self::Light, Self::Cloud];
 
-    /// `local`, `cloud`, `penpot` or `build`, in any case.
+    /// `local`, `light`, `cloud`, `penpot` or `build`, in any case.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text.trim().to_ascii_lowercase().as_str() {
             "local" => Some(Self::Local),
+            "light" => Some(Self::Light),
             "cloud" => Some(Self::Cloud),
             "penpot" => Some(Self::Penpot),
             "build" => Some(Self::Build),
@@ -140,6 +155,7 @@ impl Lane {
     pub fn name(self) -> &'static str {
         match self {
             Self::Local => "local",
+            Self::Light => "light",
             Self::Cloud => "cloud",
             Self::Penpot => "penpot",
             Self::Build => "build",
@@ -151,6 +167,7 @@ impl Lane {
     pub fn slots(self) -> &'static [&'static str] {
         match self {
             Self::Local => &["gpu.lock"],
+            Self::Light => &["light-1.lock", "light-2.lock"],
             Self::Cloud => &[
                 "gpu-cloud.lock",
                 "gpu-cloud-2.lock",
@@ -736,11 +753,12 @@ impl View {
         }
     }
 
-    /// Whether a waiting place's turn may be next: no more runs are ahead of it than there are
-    /// open slots, or none when every slot is held.
+    /// How many runs a waiting place is behind: 0 when its turn may be next, because an open slot
+    /// is left for it, or every slot is held and it is the first in line.
     #[must_use]
-    pub fn near(&self, id: &str) -> bool {
-        self.place_of(id).is_none_or(|place| place <= self.open().max(1))
+    pub fn behind(&self, id: &str) -> usize {
+        self.place_of(id)
+            .map_or(0, |place| place.saturating_sub(self.open().max(1)))
     }
 
     /// The slot a place holds, and the lock file it wrote.
@@ -1323,12 +1341,27 @@ pub fn glance(home: &Home, lane: Lane) -> Glance {
     }
 }
 
-/// Rests until `stirred` says that there is something to look at, asking it every [`GLANCE`], and
-/// for [`FULL_LOOK`] at most.
-pub fn rest(mut stirred: impl FnMut() -> bool) {
+/// How often a run glances at the queue, and how often it looks at the whole of it when the
+/// glances see nothing, when it is `behind` that many runs ([`View::behind`]). The slower glances
+/// are up to a fifth sooner or later, by `spread` (the process id), so that a long line does not
+/// look all at once.
+#[must_use]
+pub fn pace(behind: usize, spread: u32) -> (Duration, Duration) {
+    if behind == 0 {
+        return (POLL, NEAR_LOOK);
+    }
+    let step = GLANCE
+        .saturating_mul(u32::try_from(behind).unwrap_or(u32::MAX))
+        .min(SLOWEST_GLANCE);
+    (step * (80 + spread % 41) / 100, FULL_LOOK)
+}
+
+/// Rests until `stirred` says that there is something to look at, asking it every `step`, and
+/// for `most` at most.
+pub fn rest(step: Duration, most: Duration, mut stirred: impl FnMut() -> bool) {
     let start = Instant::now();
-    while start.elapsed() < FULL_LOOK {
-        std::thread::sleep(GLANCE);
+    while start.elapsed() < most {
+        std::thread::sleep(step);
         if stirred() {
             return;
         }
@@ -1396,16 +1429,18 @@ pub fn wait_turn(
             return Ok(Wait::GaveUp);
         }
         report(&view, pause);
-        if pause.is_some() {
-            std::thread::sleep(GLANCE);
-        } else if view.near(place.id()) {
-            std::thread::sleep(POLL);
-        } else {
-            rest(|| {
-                awake.trust_beats();
-                late() || place.asked_to_let_go() || glance(home, place.lane) != seen
-            });
-        }
+        let my_turn = view.open() > 0 && view.turn().is_some_and(|ticket| ticket.id == place.id());
+        let (step, most) = match pause {
+            // No file changes when RAM comes free, so the one run that waits for it looks itself.
+            Some(Pause::Ram { .. } | Pause::Settling) => (GLANCE, GLANCE),
+            // The open slot could not be taken yet: Windows may still be deleting its old file.
+            None if my_turn => (POLL, POLL),
+            Some(Pause::Goldens) | None => pace(view.behind(place.id()), std::process::id()),
+        };
+        rest(step, most, || {
+            awake.trust_beats();
+            late() || place.asked_to_let_go() || glance(home, place.lane) != seen
+        });
     }
 }
 
@@ -1431,6 +1466,11 @@ mod tests {
     #[test]
     fn the_lanes_have_the_lock_files_asset_forge_reads() {
         assert_eq!(Lane::Local.slots(), ["gpu.lock"]);
+        assert_eq!(Lane::Light.slots(), ["light-1.lock", "light-2.lock"]);
+        assert_eq!(Lane::parse("Light"), Some(Lane::Light));
+        assert_eq!(Lane::Light.name(), "light");
+        assert!(Lane::GPU.contains(&Lane::Light), "a light job runs on the card too");
+        assert!(Lane::ALL.contains(&Lane::Light), "status shows the light lane");
         assert_eq!(Lane::Cloud.slots().len(), 10);
         assert_eq!(Lane::Cloud.slots()[9], "gpu-cloud-10.lock");
         assert_eq!(Lane::Cloud.slots()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
@@ -1974,37 +2014,63 @@ mod tests {
     }
 
     #[test]
-    fn a_run_is_near_its_turn_when_no_more_are_ahead_than_slots_are_open() {
-        let home = home("near");
+    fn a_run_is_behind_the_runs_that_no_open_slot_is_left_for() {
+        let home = home("behind");
         let places: Vec<Place> = ["A", "B", "C", "D", "E"]
             .into_iter()
             .map(|thread| join(&home, Lane::Build, thread, Priority::Normal))
             .collect();
-        let near = |view: &View| places.iter().filter(|place| view.near(place.id())).count();
+        let behind = |view: &View| places.iter().map(|place| view.behind(place.id())).collect::<Vec<_>>();
         let view = scan(&home, Lane::Build, None);
-        assert_eq!(near(&view), 3, "three slots are open");
+        assert_eq!(behind(&view), [0, 0, 0, 1, 2], "three slots are open");
         let _hold = try_take(&home, &view, &places[0], 60, true).unwrap().unwrap();
         for slot in ["build-2.lock", "build-3.lock"] {
             fs::write(home.slot(slot), "thread: by hand\nstarted: x\njob: y\n").unwrap();
         }
         let view = scan(&home, Lane::Build, None);
         assert_eq!(view.open(), 0);
-        assert!(view.near(places[1].id()), "the first in line looks often");
-        assert!(!view.near(places[2].id()));
+        assert_eq!(
+            behind(&view),
+            [0, 0, 1, 2, 3],
+            "A holds one, and B is the first in line"
+        );
         drop(places);
         done(&home);
     }
 
     #[test]
-    fn a_run_far_back_asks_once_a_second_until_something_stirs() {
+    fn the_further_back_a_run_is_the_less_often_it_looks() {
+        // 20 is the middle of the spread.
+        let step = |behind| pace(behind, 20).0;
+        assert_eq!(step(0), POLL, "the next in line takes the slot at once");
+        assert_eq!(step(1), Duration::from_secs(1));
+        assert_eq!(step(3), Duration::from_secs(3));
+        assert_eq!(step(5), Duration::from_secs(5));
+        assert_eq!(step(usize::MAX), Duration::from_secs(5));
+        let spread: Vec<Duration> = [0, 40, 41].map(|pid| pace(60, pid).0).to_vec();
+        assert_eq!(spread, [4, 6, 4].map(Duration::from_secs), "a fifth sooner or later");
+        assert_eq!(pace(0, 0).0, POLL);
+        assert_eq!(pace(0, 20).1, Duration::from_secs(2), "a holder that died is seen soon");
+        assert_eq!(pace(1, 20).1, Duration::from_secs(30));
+    }
+
+    #[test]
+    fn a_run_asks_at_its_pace_until_something_stirs_or_its_time_is_up() {
+        let step = Duration::from_millis(40);
         let asked = Cell::new(0);
         let start = Instant::now();
-        rest(|| {
+        rest(step, Duration::from_secs(60), || {
             asked.set(asked.get() + 1);
             asked.get() == 2
         });
         assert_eq!(asked.get(), 2);
-        assert!(start.elapsed() >= GLANCE * 2, "{:?}", start.elapsed());
+        assert!(start.elapsed() >= step * 2, "{:?}", start.elapsed());
+        asked.set(0);
+        rest(step, step * 3, || {
+            asked.set(asked.get() + 1);
+            false
+        });
+        assert!((1..=3).contains(&asked.get()), "{}", asked.get());
     }
 
     #[test]

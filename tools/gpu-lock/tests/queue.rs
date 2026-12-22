@@ -1,8 +1,9 @@
 //! Real `gpu-lock` processes sharing one folder: the order of the queue and the hand-over gap,
 //! holders and waiters whose process dies, a lock file made by hand, the time limit, `take`,
-//! `release`, `cancel`, `status`, the cloud lane's ten slots, the penpot lane's ten, the build
-//! lane's three with its RAM and golden-run limits, a place kept for a run that gave up waiting,
-//! and merge priority (`--priority merge`, with a waiter in the older format).
+//! `release`, `cancel`, `status`, the light lane beside the card's own, a run that has the whole
+//! card (`--alone`), the cloud lane's ten slots, the penpot lane's ten, the build lane's three with
+//! its RAM and golden-run limits, a place kept for a run that gave up waiting, and merge priority
+//! (`--priority merge`, with a waiter in the older format).
 //!
 //! These tests also run on a PC at full load, where starting a process can take seconds. So a
 //! lock that has to be held while something is checked is held by a `take` until it is released
@@ -20,10 +21,14 @@ use std::time::{Duration, Instant, SystemTime};
 
 const GPU_LOCK: &str = env!("CARGO_BIN_EXE_gpu-lock");
 
-/// Not a test: the job the other tests queue. It sleeps for `GPU_LOCK_TEST_SLEEP_MS`.
+/// Not a test: the job the other tests queue. It leaves the file `GPU_LOCK_TEST_MARK` when it
+/// starts, and sleeps for `GPU_LOCK_TEST_SLEEP_MS`.
 #[test]
 #[ignore = "the job the other tests run; it only sleeps"]
 fn sleeper() {
+    if let Some(mark) = std::env::var_os("GPU_LOCK_TEST_MARK") {
+        fs::write(mark, "started").unwrap();
+    }
     let ms = std::env::var("GPU_LOCK_TEST_SLEEP_MS")
         .ok()
         .and_then(|ms| ms.parse().ok())
@@ -88,9 +93,19 @@ impl Folder {
             .arg("--")
             .args(Self::job())
             .env("GPU_LOCK_TEST_SLEEP_MS", ms.to_string())
+            .env("GPU_LOCK_TEST_MARK", self.mark(thread))
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         command.spawn().unwrap()
+    }
+
+    fn mark(&self, thread: &str) -> PathBuf {
+        self.0.join(format!("{thread}.started"))
+    }
+
+    /// Whether the job of `thread`'s run has started.
+    fn started(&self, thread: &str) -> bool {
+        self.mark(thread).exists()
     }
 
     fn output(&self, args: &[&str]) -> Output {
@@ -462,6 +477,82 @@ fn cancel_stops_a_running_job_and_frees_the_lock() {
     assert!(String::from_utf8_lossy(&out.stdout).contains("RELEASED gpu.lock"));
     assert_eq!(finish(&mut a, LONG), 4);
     assert_eq!(folder.holder("gpu.lock"), None);
+}
+
+#[test]
+fn the_light_lane_runs_two_jobs_beside_the_card_s_own() {
+    let folder = Folder::new("light");
+    let mut render = folder.hold("Render", "local", "gpu.lock", &[]);
+    let mut one = folder.hold("L1", "light", "light-1.lock", &[]);
+    let mut two = folder.hold("L2", "light", "light-2.lock", &[]);
+    let mut third = folder.run("L3", "light", 100, &[]);
+    wait_until("L3 to wait", LONG, || folder.waiting("light", "L3"));
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(!folder.started("L3"), "both light slots are held");
+    // The light jobs run on the card, so a release without --lane lets go of them too.
+    let out = folder.output(&["release", "--thread", "L1"]);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(finish(&mut one, LONG), 0);
+    assert_eq!(finish(&mut third, LONG), 0);
+    assert_eq!(folder.holder("gpu.lock").as_deref(), Some("Render"));
+    folder.let_go("L2", "light", &mut two);
+    folder.let_go("Render", "local", &mut render);
+}
+
+#[test]
+fn a_run_alone_waits_for_the_light_jobs_and_goes_before_the_next_ones() {
+    let folder = Folder::new("alone");
+    let mut frames = folder.hold("Frames", "light", "light-1.lock", &[]);
+    let mut badges = folder.hold("Badges", "light", "light-2.lock", &[]);
+    let mut early = folder.run("Early", "light", 100, &[]);
+    wait_until("Early to wait", LONG, || folder.waiting("light", "Early"));
+    let mut bench = folder.run("Bench", "local", 100, &["--alone"]);
+    wait_until("the bench to ask for a light slot", LONG, || {
+        folder.waiting("light", "Bench")
+    });
+    assert_eq!(folder.holder("gpu.lock").as_deref(), Some("Bench"));
+    folder.let_go("Badges", "light", &mut badges);
+    let asked = || {
+        let log = folder.log();
+        log.iter()
+            .filter(|e| e.event == "queued" && e.thread == "Bench")
+            .count()
+    };
+    wait_until("the bench to ask for the other one", LONG, || asked() == 3);
+    assert_eq!(folder.holder("light-2.lock").as_deref(), Some("Bench"));
+    assert!(!folder.started("Bench"), "a light job still runs beside it");
+    folder.let_go("Frames", "light", &mut frames);
+    assert_eq!(finish(&mut bench, LONG), 0);
+    assert!(folder.started("Bench"));
+    assert_eq!(finish(&mut early, LONG), 0);
+    assert_eq!(
+        folder.took(),
+        ["Frames", "Badges", "Bench", "Bench", "Bench", "Early"],
+        "the card, then both light slots, and nobody in between"
+    );
+}
+
+#[test]
+fn a_run_alone_that_is_cancelled_frees_the_whole_card() {
+    let folder = Folder::new("alone-cancel");
+    let card = [
+        ("local", "gpu.lock"),
+        ("light", "light-1.lock"),
+        ("light", "light-2.lock"),
+    ];
+    let mut bench = folder.run("Bench", "local", 60_000, &["--alone"]);
+    wait_until("the bench to start", LONG, || folder.started("Bench"));
+    for (_, slot) in card {
+        assert_eq!(folder.holder(slot).as_deref(), Some("Bench"), "{slot}");
+    }
+    let out = folder.output(&["cancel", "--thread", "Bench"]);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(finish(&mut bench, LONG), 4);
+    for (at, (lane, slot)) in card.into_iter().enumerate() {
+        let next = format!("N{at}");
+        let mut take = folder.hold(&next, lane, slot, &[]);
+        folder.let_go(&next, lane, &mut take);
+    }
 }
 
 #[test]
