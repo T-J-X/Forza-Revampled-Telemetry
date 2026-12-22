@@ -410,7 +410,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     ));
     let mut grain_notes = Vec::new();
     let mut grain_paths = Vec::new();
-    for (name, prompt, seed) in [("ceramic", CERAMIC_PROMPT, CERAMIC_SEED), ("epoxy", EPOXY_PROMPT, EPOXY_SEED)] {
+    for (name, prompt, seed) in [
+        ("ceramic", CERAMIC_PROMPT, CERAMIC_SEED),
+        ("epoxy", EPOXY_PROMPT, EPOXY_SEED),
+    ] {
         let raw = sdxl_cached(ctx, &scratch, name, prompt, GRAIN_NEGATIVE, seed)?;
         let grain = modulation(&raw, GRAIN_SIZE, (0.0, 1.0));
         let path = scratch.join(format!("{name}_grain.png"));
@@ -456,7 +459,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 use_ = part.use_,
             ));
             if i == 0 {
-                over(&mut preview, &img::box_down(&im, SCALE as usize), part.at.0 - MARGIN, part.at.1 - MARGIN);
+                over(
+                    &mut preview,
+                    &img::box_down(&im, SCALE as usize),
+                    part.at.0 - MARGIN,
+                    part.at.1 - MARGIN,
+                );
             }
         }
     }
