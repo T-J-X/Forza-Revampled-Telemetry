@@ -19,6 +19,7 @@
 //!   limits Tools · Asset check reads, also as `asset-forge gate <png>...`.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
+//! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
 pub mod bpy;
 pub mod demo;
 pub mod frame;
@@ -32,6 +33,7 @@ pub mod sdxl;
 pub mod ship;
 pub mod smoke;
 pub mod texture;
+pub mod tile;
 
 use crate::error::{io_err, Result};
 use crate::img::{self, Img};
@@ -212,7 +214,7 @@ impl Scene {
         let params = self.to_json(out);
         let text = serde_json::to_string(&params).unwrap_or_default();
         let fp = crate::ledger::fingerprint(&[
-            bpy::HERO.as_bytes(),
+            bpy::script_for(&text).as_bytes(),
             crate::recipes::PRELUDE.as_bytes(),
             text.as_bytes(),
         ]);

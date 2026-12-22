@@ -7,6 +7,8 @@
 //! cargo run --release -p asset-forge -- sheet      # rewrite assets/contact-sheet.html and ASSETS.md
 //! cargo run --release -p asset-forge -- hero-smoke # one small GPU render: Blender path health check
 //! cargo run --release -p asset-forge -- hero-scrim <out_dir> [--texture <png>] # the forged-carbon scrim plate and its edge kit
+//! cargo run --release -p asset-forge -- texture <name> <out_dir> [size] # one cookbook texture or environment, no ledger change
+//! cargo run --release -p asset-forge -- tile-vet <png>...  # does a tile wrap, with no copied border and no stamp?
 //! cargo run --release -p asset-forge -- gate <png or folder>... [--level normal|recreation|live] # would these plates come back?
 //! ```
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
@@ -40,12 +42,14 @@ mod paths;
 mod prebuild;
 mod procedural;
 mod recipes;
+mod scrim_plate;
 mod selftest;
 mod sets;
 mod sheet;
 mod svg;
 
 use error::{ForgeError, Result};
+use std::path::Path;
 use std::process::ExitCode;
 
 const SETS: &[&str] = &[
@@ -241,6 +245,8 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             Ok(())
         }
         Some("prebuild") => prebuild::cli(&paths, &args[1..]),
+        Some("texture") => texture(&paths, &args[1..]),
+        Some("tile-vet") => tile_vet(&args[1..]),
         Some("hero-demo") => hero::demo::run(&paths, args.iter().any(|a| a == "--preview")),
         Some("hero-smoke") => hero::smoke::run(&paths, args.iter().any(|a| a == "--cpu-ok")),
         Some("hero-proof") => {
@@ -325,15 +331,81 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             );
             hero::demo::versus(std::path::Path::new(board), std::path::Path::new(after), &out).map(|p| println!("wrote {}", p.display()))
         }
+        Some("scrim-plate") => {
+            let (Some(masters), Some(direction), Some(out)) = (args.get(1), args.get(2), args.get(3)) else {
+                return Err(ForgeError::Usage(
+                    "asset-forge scrim-plate <plate v2 masters dir> <fibre direction map.png> <out dir>".into(),
+                ));
+            };
+            let [masters, direction, out] = [masters, direction, out].map(std::path::Path::new);
+            scrim_plate::build(masters, direction, out).map(|_| ())
+        }
         Some("sheet") => {
             let mut ledger = ledger::Ledger::load(&paths.assets())?;
             ledger.save()?;
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | gate <png or folder>... [--level normal|recreation|live] | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] | tile-vet <png>... | gate <png or folder>... [--level normal|recreation|live] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
+}
+
+/// `texture <name> <out_dir> [size]`: one texture of the cookbook, or one environment, 4096 px wide
+/// unless `size` says otherwise.
+fn texture(paths: &paths::Paths, args: &[String]) -> Result<()> {
+    use hero::texture as tex;
+    let (Some(name), Some(dir)) = (args.first(), args.get(1).map(Path::new)) else {
+        return Err(ForgeError::Usage("asset-forge texture <name> <out_dir> [size]".into()));
+    };
+    let size = match args.get(2).map(|s| s.parse::<usize>()) {
+        None => 4096,
+        Some(Ok(px)) if (256..=8192).contains(&px) => px,
+        Some(_) => return Err(ForgeError::Usage("the size is a number of px from 256 to 8192".into())),
+    };
+    let made = match (tex::recipe(name), tex::plate(name)) {
+        (Some(r), _) => tex::make_texture(paths, &r, size, dir)?,
+        (None, Some(r)) => tex::make_panorama(paths, &r, size, dir)?,
+        (None, None) => {
+            let known: Vec<&str> = tex::COOKBOOK.iter().chain(tex::PLATES).map(|r| r.name).collect();
+            return Err(ForgeError::Usage(format!(
+                "no texture named {name}; there are {}",
+                known.join(", ")
+            )));
+        }
+    };
+    println!("wrote {}", made.display());
+    Ok(())
+}
+
+/// `tile-vet <png>...`: the test every ComfyUI tile gets, on files that already exist. A picture
+/// twice as wide as it is high counts as a panorama.
+fn tile_vet(files: &[String]) -> Result<()> {
+    use hero::tile::{vet, Wrap};
+    if files.is_empty() {
+        return Err(ForgeError::Usage("asset-forge tile-vet <png>...".into()));
+    }
+    let mut refused = 0;
+    for f in files {
+        let t = img::load(Path::new(f))?;
+        let report = vet(&t, if t.w == 2 * t.h { Wrap::Panorama } else { Wrap::Tile });
+        let faults = report.faults();
+        println!(
+            "{} {f}: {report}",
+            if faults.is_empty() { "sound  " } else { "REFUSED" }
+        );
+        for fault in &faults {
+            println!("        {fault}");
+        }
+        refused += usize::from(!faults.is_empty());
+    }
+    if refused > 0 {
+        return Err(error::tool_err(
+            "tile-vet",
+            format!("{refused} of {} refused", files.len()),
+        ));
+    }
+    Ok(())
 }
 
 /// Checks Blender, ComfyUI, the models and the GPU; fails when a required piece is missing.

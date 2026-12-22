@@ -28,11 +28,11 @@ What those years tell you here:
 - **Below the bezel stands a black mirror.** The wall from 0.88 down to 0.84 R is gloss black and repeats every lit baton at 0.3 to 0.6 of its light. Make the wall gloss in the plate, and draw the repeat in code on the frame the baton lights. (photo 01, measured)
 - **The batons fold over a step.** Between ticks and ring lies a satin ledge, 0.73 to 0.78 R. Each baton is one moulded light guide, 0.105 R long, that lies on the tick floor and bends over the ledge. Board and recipe have no ledge and flat bars. (photo 01, measured; photo 02, batons 5 and 6)
 - **The 500 tick is wider, not longer.** Nine yellow ticks stand between two batons, all 0.04 R long; the middle one is twice as wide, 1.5 against 0.7 degrees. Board v10.4 makes it longer at the same width. (photo 01, measured)
-- **The needle is a light guide, not a painted blade.** It is a bar 0.04 R wide with a lit core half as wide between polished flanks, an unlit black tip from 0.70 to 0.77 R and a black tail. It stops where the ticks begin, so it never hides the rev cue. Ours runs to 0.92 R, through them. (photos 01 and 02, measured; photo 12 for the white one)
+- **The needle is a light guide, not a painted blade.** It is a bar 0.04 R wide with a lit core half as wide between polished flanks, an unlit black tip from 0.70 to 0.77 R and a black tail. It stops where the ticks begin, so it never hides the rev cue. Ours runs to 0.92 R, through them. It crosses a yellow ring, so ours is white with a dark edge ([TASK.md](TASK.md), item 1). (photos 01 and 02, measured; photo 12 for the white one)
 - **The face gives the needle back.** The smoked face is gloss: a second needle, about a third as bright, lies about 0.04 R above the real one and parallel to it. A soft shadow alone leaves the needle printed on the face. Draw the sprite twice. (photo 01, measured)
 - **The hub is a turned cap.** Its flat face is cut in rings and shows a fan of light: the brightest sector is 14 times the darkest, and the fan stays put while the needle turns. `mat::brushed` on a dome cannot make it. (photo 01, measured)
 - **The counter overhangs its foot.** The pillar is 0.65 of the counter's diameter at the top and 0.73 at the bottom, so black shows left and right of the dial. On board v10.4 it is 1.06: a card behind a clock. (photo 01, measured)
-- **A coloured ring carries small figures.** The ring is 0.13 R wide on photo 01 and about 0.16 R on TJX's yellow one; the numerals are 0.09 R high, with nothing between them. Ours has 0.22 R, 0.15 R and ten dots, because black on dim mustard needs bigger figures. Put both rings on one sheet for Lead · Design ([TASK.md](TASK.md), open questions). (photos 01 and 12, measured)
+- **A coloured ring carries small figures.** The ring is 0.13 R wide on photo 01 and about 0.16 R on TJX's yellow one; the numerals are 0.09 R high, with nothing between them. Board v10.4 has 0.22 R, 0.15 R and ten dots, because black on dim mustard needs bigger figures. On one constant yellow the car's ring width and numerals are enough: take them ([TASK.md](TASK.md), item 1). (photos 01 and 12, measured)
 
 You send it back when:
 
@@ -46,13 +46,13 @@ You send it back when:
 
 - **Which car:** TJX asked on 2026-12-15 for the newest GT3 RS with a Manthey kit. The research found that this is the 992.1 car: no 992.2 GT3 RS had been shown, and the kit changes nothing in the cockpit. orch-supercar confirmed it on 2026-12-22: the 992.2 versions are not part of this dash.
 - **Dropped:** the spaceflight idea of the catalog brief (ball, cage, transfer plot, docking lights) and the three 992.2 versions of board v9.
-- **Counter:** 0 to 10 with 5 at 12 o'clock, 24 degrees per 1,000 rpm, black numerals, white needle.
-- **The ring lights with the revs** (Lead · Design, 2026-12-15): mustard `#8C7A17` at rest, RS yellow `#F2D31B` from 1,250 rpm up to the needle. The real ring is yellow all the time.
+- **Counter:** 0 to 10 with 5 at 12 o'clock, 24 degrees per 1,000 rpm, black numerals, white needle with a dark edge.
+- **The ring is one constant yellow** all the way round, at most 0.50, as the real one is yellow all the time ([TASK.md](TASK.md), item 1). It no longer lights with the revs: the needle alone reads them. This replaces the decision of 2026-12-15, mustard `#8C7A17` at rest and RS yellow `#F2D31B` up to the needle; `#F2D31B` itself reads 0.66, so it has to come down.
 - **Window in the counter:** a straight top edge, the speed at 60 px over its unit, the gear at 96 px on the right as the hero.
 - **"GT3 RS"** stands in upright Titillium Web Black, because Porsche's own lettering is not free to ship.
 - **Left screen:** round speedometer in mph, on the car's own mph scale; km/h follows the driver's unit setting (Lead · Design, 2026-12-22; board v10.4 still shows km/h). A short yellow pointer; inside it the car from above with four tyre temperatures; fuel below. The game sends no aero setting, so the real aerodynamics page cannot be shown.
 - **Right screen:** the G-force page, then total g and lap time.
-- **Plate terms** (Lead · Design, 2026-12-16 11:30): the side screens read as angled glass, a black field with one soft reflection and a graded chamfer, not flat navy cards. The counter's bezel reads as machined metal.
+- **Plate terms** (Lead · Design, 2026-12-16 11:30): the side screens read as angled glass, a black field with one soft reflection and a graded chamfer, not flat navy cards. The counter's bezel reads as machined metal; blasted satin anthracite meets that term ([TASK.md](TASK.md), item 3).
 - The other differences from the car are lines D11 to D23 in the branch's `RESEARCH.md` 12.1. The edges measured on 2026-12-22 are not among them yet (TASK.md, item 1).
 
 ## TJX's words on this dash

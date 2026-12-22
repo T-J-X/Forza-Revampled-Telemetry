@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Board v10.5 | `automotive-hardware-parity`, `fh6-visual-review`, `penpot` MCP on one writer | The car's edges from the Blender plan, the logo zone, mph and the compact layout, all in one round |
+| Board v10.5 | `automotive-hardware-parity`, `fh6-visual-review`, `penpot` MCP on one writer | The car's edges from the Blender plan, the constant yellow ring, the logo zone, mph and the compact layout, all in one round |
 | One texture | `comfyui-hero-textures` | The pillar's moulded grain, made before the render |
 | Plates and sprites | `film-grade-hardware`, `blender-hero-assets` | The table below. Photos 01 and 02 and the film's stills beside every render |
 | Code | `rust-best-practices`, `instrument-motion` | `mod.rs` is the scaffold on `main` and on the branch |
@@ -31,11 +31,11 @@ Turn everything from the rolled edge in to the chrome ring as one `Part::lathe`:
 | Tick floor, 0.80 to 0.84 R | matte black, deep below the bezel | the bezel darkens its outer edge | none | in the recipe | the floor sits lower than ring and bezel |
 | Ledge, 0.73 to 0.78 R | the satin of the bezel band | bright on the same side as the bezel | bead | missing | a second satin ring shows inside the ticks |
 | `baton` sprite, 28 x 11 px, 0.73 to 0.835 R | milky light guide bent over the ledge: `Part::mesh`, `mat::enamel([0.86, 0.86, 0.84])` | eight keys, as the needle; its lit state in `emission.png` (`Passes { emission: true, .. }`) | none | missing: the board draws flat bars | the bend shows at 3x |
-| Numeral ring, 0.585 to 0.71 R | satin lacquer, light grey, tinted yellow in code; stands 2.5 px proud | soft shade on both edges, a slow sheen | fine grain; ten turned grooves 4.5 px apart, clear in the empty foot, faint under the numerals (photos 01 and 02) | in the recipe, 60 px wide, no grooves; wider than 48 px it covers the ledge | the tint reads as lacquer, not as a flat fill |
+| Numeral ring, 0.585 to 0.71 R | satin lacquer, light grey, tinted one constant yellow in code ([TASK.md](TASK.md), item 1); stands 2.5 px proud | soft shade on both edges, a slow sheen | fine grain; ten turned grooves 4.5 px apart in the lower half, clear in the empty foot (photos 01 and 02) | in the recipe, 60 px wide, no grooves; wider than 48 px it covers the ledge | the tint reads as lacquer, not as a flat fill |
 | Chrome ring, 0.545 to 0.55 R | polished chrome | breaks into short glints | none | in the recipe | no even grey line all round |
-| Face, to 0.54 R | smoked gloss black, `mat::piano_black` | one faint reflection | none | matte in the recipe | the mirrored needle belongs on it |
+| Face, to 0.54 R | smoked gloss black, `mat::piano_black`, with the unlit tell-tales as dark print ([TASK.md](TASK.md), item 1) | one faint reflection | none | matte in the recipe | the mirrored needle belongs on it |
 | Window cover | glossy black, straight top edge at +38 (the car: +54), its two upper corners cut at a slant over the last 16 px | one soft reflection that ends above the figures | none | in the recipe, corners not cut | the edge is a step in the glass, not a drawn line |
-| Needle, 10 px wide, tip 206, tail 29 (the car: 60; the recipe's assert keeps it more than 8 px off the window at +38) | light guide: a white core 5 px wide between two polished flanks, black from 188 px to the tip, black tail | the flanks change with the light, the core does not; a live shadow | none | in the recipe as a faceted lacquer blade, tip 246, tail 22 | flank, core, flank: three lines at 3x |
+| Needle, 10 px wide, tip 206, tail 29 (the car: 60; the recipe's assert keeps it more than 8 px off the window at +38) | light guide: a white core 5 px wide with a dark edge on each side ([TASK.md](TASK.md), item 1), black from 188 px to the tip, black tail | the core does not change with the light; a live shadow | none | in the recipe as a faceted lacquer blade, tip 246, tail 22 | edge, core, edge: three lines at 3x; at 960x540 it reads where it crosses the yellow |
 | Hub, r 22 | flat aluminium cap cut in rings: `Part::lathe`, `mat::spun(metal::ALUMINIUM).rough(0.20)`, a 1 px chamfer | a fan of light that stays put; no collar shows from the front | turned rings | in the recipe as a brushed dome, r 19 | bright metal as in photo 02, not a grey ball (board) |
 
 ## Motion plan
@@ -47,7 +47,7 @@ No code yet: every constant is a proposal from the skill, the tokens or photo 01
 | Needle | rpm with its rate | token `needle`: 0.070 s, ζ 0.75, feed-forward. It rests on the peak of a limiter bounce, has no lead for 0.15 s after a gear change and never passes the data | sprite, the nearest two of eight keys | proposal |
 | Its mirror image and its shadow | the needle's shown value | same angle, same frame. Mirror: 10 px straight up the screen, because the eye sits above the counter; a third of the light, inside the face only (photo 01). Shadow: 3 px, σ 2 px, 40% (`common/needle_dial.rs`), on ring and ledge | the sprite again under `Painter::clip`, radius 145; `Painter::shadow` | proposal |
 | Batons and their repeat in the wall | rpm against each 1,000 | white at once on the crossing frame, grey 120 rpm lower: a steady 3,000 rpm, or a limiter at 8,000, must not flicker | `emission.png` with `BlendMode::Add`; a streak outwards at 0.3 to 0.6 of it (photo 01) | proposal |
-| Yellow ring | the needle's shown value | none of its own; lit from 1,250 rpm to the needle | kit tint over the plate | proposal |
+| Yellow ring | nothing | stands still: one constant yellow, no fill with the revs ([TASK.md](TASK.md), item 1) | kit tint over the plate | proposal |
 | Tick stages | rpm against `shift_rpm` | on at once on the crossing frame, off 120 rpm lower; not on the next 100 rpm tick. At 85% the light runs inwards over the ledge, as the batons do: 11 px becomes 28 | kit | proposal |
 | Limiter sector | `on_limiter` | 10 Hz, half on, lit first; reduced flash is a 2 Hz breath. No repeat of it in the wall: the flashing box stays within 42 px | kit | proposal |
 | Gear, speed | gear, speed | gear whole on its frame (`HeroGear`); speed held by 0.6 | kit text | proposal |

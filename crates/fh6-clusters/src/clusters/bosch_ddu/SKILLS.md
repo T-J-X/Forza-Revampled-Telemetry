@@ -21,18 +21,18 @@ The recipe renders one housing in Cycles, 384 samples, with three light keys (re
 |---|---|---|---|---|---|
 | Back shell | the grey metal of the case, a little lighter (0.12) | parted from the frame by a dark seam (0.06) | bead blast | missing | the seam shows in the wall at 3x |
 | Case wall | satin grey metal, fine bead. Bosch names no material; ours is anodised aluminium | 0.10 at the bevel, falling to the seam | bead blast, ComfyUI seed 71207 | built, with 6 px a side for everything (`WALL`); seen as a thin bright tube round black | about 7 of the 15 px a side are wall, and it has depth |
-| Bevel | the same metal, machined smoother, about 5 px wide from the front | 0.26 at the top and left, 0.05 at the right, 0.03 at the foot, and it moves with the key. Rule A allows this once R0 names the photo; without that yes G29 holds: 0.10 to 0.18, a knee to 0.35 at most on the 15 to 20% of the arc facing the key | none | built as an even line, p95 0.50 (sign-off audit) to 0.54 (scrim panel) | brightest over darkest 7 or more on every key (FG7); the levels that R0 gave it |
+| Bevel | the same metal, machined smoother, about 5 px wide from the front | the photo's own levels, as ruled (item 3 of [TASK.md](TASK.md)): 0.26 at the top and left, 0.05 at the right, 0.03 at the foot, no outline; it moves with the key | none | built as an even line, p95 0.50 (sign-off audit) to 0.54 (scrim panel) | brightest over darkest 7 or more on every key (FG7), at these levels |
 | Joint | black seal, matt | a real gap of 3 px with a floor | none | missing: `GLASS_GAP` is 0.05 | black all round at 3x |
 | Cover glass | black glass, bonded, edge to edge | the ground edge is a hairline of 0.01 to 0.02; the face mirrors nothing | none | built without the ground edge | `#000000` where unlit |
 | Dark lights, 20 | flat grey windows in the glass's black print, 0.07 | square ends, no rim, no relief, no highlight | none | built as raised round lozenges | flat, 28 x 7 at most |
 | Light sensor | a smoked window of 5 mm (21 px), 0.01, under the right-hand lights ([manual](https://www.manualslib.com/manual/1580875/Bosch-Ddu-10.html), p. 142) | none | none | built at 16 px, with a ring | a faint flat disc |
 | Gauge trough | dark dished track, rendered without band, needle or print | lips 0.035, groove 0.011, the dish inside 0.045; a blue wash rises from the horizon | none | missing; seen as an empty black hole | a bowl with depth that runs on under the horizon |
-| Lit lights | light, not hardware: an even core, a halo of 10 px | none on the metal round it | none | drawn in code as a pale pill with an even rim | beside the photo's green and yellow lights |
+| Lit lights | light, not hardware: a flat, even core with square ends, a halo of at most 6 px | none on the metal round it | none | drawn in code as a pale pill with an even rim | beside the photo's green and yellow lights |
 | Needle | a white hairline from the band's outer edge in to half the ring's radius, fading out | its own shadow on the trough | none | drawn in code as a thick bar from ring to ring | crisp at 3x |
 
 No screw shows on the front. **In the recipe:** `housing_outline()` takes the new outline (keep the crest at -316, lower the corners), and `GEOM` in `mod.rs` the same numbers, because a test compares the two. `body_profile()` gets a band each for shell, seam, wall, bevel and joint, and `body_mesh()` a material slot per band (`Mesh.mats`, `Part::mesh`): `mat::machined_alu()` in the body's colour, the bevel at a lower roughness. The windows are `Part::extrude` with no bevel, flush with the glass. `housing_rig()` keeps its key and gets the four soft surround lights of `film-grade-hardware` step 3 (`Light::soft`); lower the exposure, do not darken the metal.
 
-The lights, the beam, the horizon, the headings and all figures are light, so the kit draws them: a slot is `Shape::rect` filled with one colour plus `Painter::glow`; the horizon and the beam are fills with `Gradient::linear`; the halo of PREDICTED is a bloom layer, as on the gear (`LayerOptions`, `GEAR_BLOOM`). That saves an emission pass for each colour group. Spec 6.1 asks for rendered lit lenses that light the brow. The photo shows neither, so send it with board v3 (Lead · Design, 2026-12-22: where a photo contradicts a ruling, the photo wins).
+The lights, the beam, the horizon, the headings and all figures are light, so the kit draws them: a slot is `Shape::rect` filled with one colour plus `Painter::glow`; the horizon and the beam are fills with `Gradient::linear`; the halo of PREDICTED is a bloom layer, as on the gear (`LayerOptions`, `GEAR_BLOOM`). That saves an emission pass for each colour group. Spec 6.1 asks for rendered lit lenses that light the brow. The photo shows neither, and the spec gives way to it (item 1 of [TASK.md](TASK.md)).
 
 ## Motion plan
 
@@ -77,4 +77,4 @@ cargo run --release -p visual-review -- flash <render folder>\BoschDdu\held_sequ
 ## Gaps
 
 - The recipe takes its caps from its own rig. The highlight knee of `film-grade-hardware` is not on `main`: take `img::cap_highlights` from commit `2e3b1a14`.
-- No face in the font pack has the photo's wide figures with a foot under the 1. Tomorrow has the foot but cut corners, Share Tech Mono has it but is narrow and slashes the zero.
+- No face in the font pack has the photo's wide figures with a foot under the 1. Tomorrow has the foot but cut corners, Share Tech Mono has it but is narrow and slashes the zero. The ruling takes regular Saira, spaced to the photo (item 1 of [TASK.md](TASK.md)).

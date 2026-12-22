@@ -23,12 +23,12 @@ Recipe `tools/asset-forge/src/recipes/suminagashi_marble.rs`: registered, still 
 | Tray lip | black urushi, the glossy last coat ([rō-iro](https://projects.mcah.columbia.edu/jaanus/node/360)) over a duller one: base roughness 0.40, clear coat 0.05 | the wide glow and the sharp glint of one lamp together; a rounded crown, then an inner ledge in shade | `piano_black()` with `.rough(0.40)`, `.set("coat_rough", 0.05)`, `.named("urushi")`, on one `Part::mesh` swept round the tray; `urushi_lacquer` (seed 420001) for the brush drag | not built | a deep lip with a wet edge, not a brown outline |
 | Tray corners | the same, R about 90 | the glint runs round the corner without a break | the same mesh | not built | clear of the scrim at the lower corners |
 | Inner wall | the same; it leans outward, as on photo 01 | lit under the ledge, black at the water, about 18 px wide from above | the same mesh, its own slot in `mats` | missing | four tones from lip to water |
-| Water | black and clear; straight on it reflects 2% of the lamp, the lacquer's coat 4% (indices 1.333 and 1.5) | one soft reflection that slides with lateral g; black at the far edge | `Mat::new("dielectric", "still_water")`, black, roughness 0.02, `.set("spec", 0.25)`; the `still_water_sheen` height (420002) as ripples in the mesh | not built | a surface over the ink, below 0.05, never an even grey card |
+| Water | black and clear; straight on it reflects 2% of the lamp, the lacquer's coat 4% (indices 1.333 and 1.5) | one soft reflection that slides with lateral g; black at the far edge | `Mat::new("dielectric", "still_water")`, black, roughness 0.02, `.set("spec", 0.25)`; the `still_water_sheen` height (420002) as ripples in the mesh | not built | a surface over the ink, never an even grey card: below 0.05 outside the reflection, and the reflection within its cap (TASK.md, item 3) |
 | Gear stone | river pebble, near-black, honed; the crown dry at 0.35, the shoulder wet and darker at 0.08 | a broad dull light on its shoulder; a low dome, never a disc | `Part::mesh` from the same outline as the first ring; river-stone master, still to be made | missing | a stone at 1:1 and at 960x540, and the gear at 7:1 on it |
 | Water's edge on the stone | the meniscus. Water climbs over about 2.7 mm, √(γ / ρg): 11 px, if the stone is a 50 mm pebble of 200 px | a curved band, bright on the lamp's side only; its lit pass is separate, for shift and limiter | a fillet in the water's mesh; the lit pass is `emission.png` of a second scene, drawn with `BlendMode::Add` | missing | the flashing piece stays in 42 px |
-| Shade of lip and stone | none | it falls on the live ink too | `ao.png` over the ink with `BlendMode::Multiply`; a cast shadow needs a second render | gap | ink darkens as it runs under the lip |
+| Shade of lip and stone | none | it falls on the older rings and the clear water too, never on the growing drop or a figure (TASK.md, item 3) | `ao.png` over the ink with `BlendMode::Multiply`; a cast shadow needs a second render | gap | ink darkens as it runs under the lip |
 
-Draw order: black water, live ink, shade, the water's reflection with `BlendMode::Add` (black water holds nothing else, so cut it out of the beauty render), lip and stone, lit passes, figures. Shade and reflection stay off the growing drop and the figures (shared rules, section 6). The ink is never in the plate.
+Draw order: black water, live ink, shade, the water's reflection with `BlendMode::Add` (black water holds nothing else, so cut it out of the beauty render), lip and stone, lit passes, figures. Shade and reflection may lie on the older rings and the clear water, but stay off the growing drop and the figures (TASK.md, item 3). The ink is never in the plate.
 
 ## Motion plan
 
@@ -44,7 +44,7 @@ All live constants here are a proposal until the code has them.
 | Newest ring's light | throttle | smoothed over 0.10 s, inside its brightness cap | kit | to build |
 | Reflection on lacquer, stone and water | `g_lat` | `VirtualLight` between the three keys; in the water it slides over the older ink | sprites | after the plates |
 | Shift edge and lip | `shift_rpm`, `no_shift_cue` | on and off on the exact frame | kit over the plate's lit pass | to build |
-| Dark gap in the lit edge | `limiter_held` (PR 183, branch `claude/limiter-hold`, until it is on `main`) | opens on the first limiter frame, closes 0.5 s after the last one or on an upshift; no timer of your own | kit | to build |
+| Dark gap in the lit edge | `limiter_held` (on `main` since 2026-12-22) | opens on the first limiter frame, closes 0.5 s after the last one or on an upshift; no timer of your own | kit | to build |
 | Flashing piece in the gap | `on_limiter` | 10 Hz, 3 frames on and 3 off at 60 Hz; a 2 Hz breath with reduced flash | kit | to build |
 | Force number | √(g_lat² + g_long²) | one decimal, `Hysteresis` 0.05 | text | to build |
 
@@ -83,6 +83,6 @@ cargo run --release -p visual-review -- flash <render folder>\SuminagashiMarble\
 
 ## Gaps
 
-- The kit fills polygons with a hard edge. A feathered band with a darker rim needs nested bands, or a paint that reads one number per pixel, the ink area inside that pixel's line: it would draw either map, the rim and the merge under 12 px in one pass. Ask the coordinator before the code step, with its GPU cost.
+- The kit fills polygons with a hard edge. A band with a soft edge of 2 to 3 px needs nested bands, or a paint that reads one number per pixel, the ink area inside that pixel's line: it would draw either map, the soft edge and the merge under 12 px in one pass. Ask the coordinator before the code step, with its GPU cost.
 - The hero library's `dielectric` takes no texture, normal map or index. The lacquer's brush drag and the wet stone need a builder of your own in the recipe.
 - `Part::extrude` has one bevel and one material, and `Part::dome` is round: lip, ledge, wall and pebble are meshes of your own.

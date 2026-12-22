@@ -67,7 +67,7 @@ Nothing is in code: every row is a proposal from `instrument-motion`, the design
 | Upshift lamp | raw rpm against the live shift point | full on its first frame; yellow from shift point minus 700 x (max rpm / 9,000); red and steady from the shift point | kit | proposal |
 | Red teeth, pod ring | rpm over the shift point | full on the first frame, steady; the ring at 60% while `limiter_held` is on (R0 of r6) | kit, bloom | proposal |
 | Limiter piece | `on_limiter` | 10 Hz, white-hot, 42 px at most with its glow; dark until then | kit | proposal |
-| MFM arcs | boost, torque, G | smoothed over 0.10 s; the figure stays raw. Boost angle: 120 x v below 0, 80 x v above, v in kgf/cm²: -2 psi at -17, 5.6 at +31, 16 at +90 degrees | kit | proposal |
+| MFM arcs | boost, torque, G | smoothed over 0.10 s; the figure stays raw. Boost angle: 120 x v below 0, 80 x v above, v in kgf/cm²: -2 psi at -17, 5.6 at +31, 16 at +90 degrees. Figure and numerals in the player's unit, psi with mph | kit | proposal |
 | MFM histories | G, pedals | one ring buffer over 20 s, newest at the right; it fills while another page shows | kit | proposal |
 | Light on the rings | lateral G | `VirtualLight`, three keys cross-faded in linear light | sprites | to be rendered again |
 | Start-up | ignition | no needle sweep until a video of the car shows one | none | open |
