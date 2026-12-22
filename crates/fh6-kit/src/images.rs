@@ -373,15 +373,15 @@ impl Images {
     /// host gives [`Images::arrive`] a share of every frame, and shows a dash once everything it
     /// was built with is in ([`crate::Kit::awaiting`]).
     ///
-    /// Each thread runs `begin` first. Where no thread can start (`wasm32`), files load as before.
-    pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, begin: fn()) {
+    /// Where no thread can start (`wasm32`), files load as before.
+    pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         if self.background.is_some() {
             return;
         }
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 4);
         let limit: (usize, fn(&PictureJob) -> usize) = (PICTURES_HELD, PictureJob::weight);
         let threads = threads.clamp(1, PICTURE_THREADS);
-        let Some(workers) = Workers::start_limited("fh6-pictures", threads, begin, limit, do_picture_job) else {
+        let Some(workers) = Workers::start_limited("fh6-pictures", threads, limit, do_picture_job) else {
             tracing::warn!("no picture thread started: a dash holds the frame while its files load");
             return;
         };
@@ -1522,7 +1522,7 @@ mod background_tests {
             let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).unwrap();
             let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
             let mut images = Images::new(&device, &queue);
-            images.load_in_background(&device, &queue, || {});
+            images.load_in_background(&device, &queue);
             let dir = std::env::temp_dir().join(format!("fh6-kit-background-{}-{name}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             Self {

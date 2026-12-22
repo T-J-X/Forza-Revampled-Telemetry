@@ -836,9 +836,8 @@ fn new_kit(ctx: &GpuContext, resources: &KitResources) -> Option<Kit> {
                 frosted = plates.frosted.is_some(),
                 "dash blocker carbon plate"
             );
-            // No frame waits for a dash that is shown for the first time, and the game's own
-            // threads do not wait for the ones that load it.
-            kit.load_in_background(&ctx.device, &ctx.queue, fh6_win::system::step_back);
+            // No frame waits for a dash that is shown for the first time.
+            kit.load_in_background(&ctx.device, &ctx.queue);
             Some(kit)
         }
         Err(err) => {
@@ -1933,7 +1932,7 @@ mod tests {
         let mut kit = Kit::new(&device, &queue, tokens).unwrap();
         kit.fonts_mut().load_dir(&repo_root().join("assets/fonts")).unwrap();
         kit.bind_font_roles();
-        kit.load_in_background(&device, &queue, || {});
+        kit.load_in_background(&device, &queue);
         (device, queue, kit)
     }
 

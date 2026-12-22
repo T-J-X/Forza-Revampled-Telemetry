@@ -234,11 +234,11 @@ impl Kit {
     /// Without this call, and where no thread can start (`wasm32`), everything is there when the
     /// call that asks for it returns.
     ///
-    /// Each thread runs `begin` first: a host lowers its priority there, because the game needs the
-    /// processors more.
-    pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, begin: fn()) {
-        self.images.load_in_background(device, queue, begin);
-        self.fonts.rasterise_in_background(begin);
+    /// The threads keep the usual priority. Below it they hardly run while other programs keep every
+    /// processor busy, and a dash took up to 15 s to come.
+    pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.images.load_in_background(device, queue);
+        self.fonts.rasterise_in_background();
     }
 
     /// One frame's share of what is on its way: the letters that are ready, and pictures until
@@ -630,7 +630,7 @@ mod tests {
     #[test]
     fn a_frames_share_says_whether_anything_came_in() {
         let (device, queue, mut kit) = kit_with_the_pack();
-        kit.load_in_background(&device, &queue, || {});
+        kit.load_in_background(&device, &queue);
         assert!(!kit.arrive(&device, &queue, f64::MAX), "nothing was asked for");
         let shares = |kit: &mut Kit| {
             let started = std::time::Instant::now();
@@ -652,35 +652,11 @@ mod tests {
         assert!(shares(&mut kit) > 0, "letters count as well");
     }
 
-    #[test]
-    fn every_thread_begins_with_what_the_host_wants() {
-        static BEGUN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-        fn begin() {
-            let name = std::thread::current().name().unwrap_or_default().to_owned();
-            BEGUN.lock().unwrap().push(name);
-        }
-        let (device, queue, mut kit) = kit_with_the_pack();
-        kit.load_in_background(&device, &queue, begin);
-        let face = kit.fonts().find("Michroma", 400, false).unwrap();
-        kit.fonts_mut().ensure_preloaded(face);
-        let path = png_file("begin", 64);
-        kit.load_image(&device, &queue, &path).unwrap();
-        while kit.is_loading() {
-            kit.arrive(&device, &queue, f64::MAX);
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
-        std::fs::remove_file(&path).unwrap();
-        let begun = BEGUN.lock().unwrap();
-        for name in ["fh6-pictures", "fh6-glyphs"] {
-            assert!(begun.iter().any(|thread| thread == name), "{name}: {begun:?}");
-        }
-    }
-
     /// The driver has stepped past other dashes: theirs are hundreds of letters.
     #[test]
     fn a_dash_does_not_wait_for_the_letters_of_others() {
         let (device, queue, mut kit) = kit_with_the_pack();
-        kit.load_in_background(&device, &queue, || {});
+        kit.load_in_background(&device, &queue);
         let face = kit.fonts().find("Michroma", 400, false).unwrap();
         for other in (1..10).map(FontId).filter(|&other| other != face) {
             kit.fonts_mut().ensure_preloaded(other);
@@ -695,7 +671,7 @@ mod tests {
     #[test]
     fn a_dash_waits_for_the_text_it_named_when_it_was_built() {
         let (device, queue, mut kit) = kit_with_the_pack();
-        kit.load_in_background(&device, &queue, || {});
+        kit.load_in_background(&device, &queue);
         let (style, mut awaited) = kit.awaiting(|kit| {
             let face = kit.fonts().find("Michroma", 400, false).unwrap();
             kit.fonts_mut().preload_text(face, "\u{e9}");
@@ -713,7 +689,7 @@ mod tests {
     #[test]
     fn a_dash_learns_that_a_picture_could_not_be_read() {
         let (device, queue, mut kit) = kit_with_the_pack();
-        kit.load_in_background(&device, &queue, || {});
+        kit.load_in_background(&device, &queue);
         let path = png_file("half", 300);
         let whole = std::fs::read(&path).unwrap();
         std::fs::write(&path, &whole[..whole.len() * 2 / 3]).unwrap();
@@ -732,7 +708,7 @@ mod tests {
     #[test]
     fn a_dash_is_rehearsed_until_no_letter_is_missing() {
         let (device, queue, mut kit) = kit_with_the_pack();
-        kit.load_in_background(&device, &queue, || {});
+        kit.load_in_background(&device, &queue);
         let face = kit.fonts().find("Michroma", 400, false).unwrap();
         let layout = Layout::centered(vec2(32.0, 32.0), 1.0, (64, 64));
         let dash = |p: &mut Painter<'_>| {

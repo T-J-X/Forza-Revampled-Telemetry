@@ -1220,7 +1220,7 @@ mod gates {
     impl OnTheCard {
         fn new(chosen: ClusterTheme, assets: Option<PathBuf>) -> Self {
             let mut nk = NoopKit::new();
-            nk.kit.load_in_background(&nk.device, &nk.queue, || {});
+            nk.kit.load_in_background(&nk.device, &nk.queue);
             let mut cfg = AppConfig::default();
             let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
             host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);

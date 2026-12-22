@@ -108,11 +108,11 @@ pub(crate) struct Workers<J, D> {
 }
 
 impl<J: Send + 'static, D: Send + 'static> Workers<J, D> {
-    /// Starts up to `threads` threads called `name`, which run `begin` and then `work` on every
-    /// job; `None` where no thread can start (`wasm32`). `work` answers every job, also one it
-    /// cannot do: whoever asked is waiting.
-    pub(crate) fn start(name: &str, threads: usize, begin: fn(), work: fn(J) -> D) -> Option<Self> {
-        Self::start_limited(name, threads, begin, (usize::MAX, |_| 0), work)
+    /// Starts up to `threads` threads called `name`, which run `work` on every job; `None` where no
+    /// thread can start (`wasm32`). `work` answers every job, also one it cannot do: whoever asked
+    /// is waiting.
+    pub(crate) fn start(name: &str, threads: usize, work: fn(J) -> D) -> Option<Self> {
+        Self::start_limited(name, threads, (usize::MAX, |_| 0), work)
     }
 
     /// [`Workers::start`] for results that take memory until they are taken: a job begins only
@@ -121,7 +121,6 @@ impl<J: Send + 'static, D: Send + 'static> Workers<J, D> {
     pub(crate) fn start_limited(
         name: &str,
         threads: usize,
-        begin: fn(),
         (most, weight): (usize, fn(&J) -> usize),
         work: fn(J) -> D,
     ) -> Option<Self> {
@@ -131,7 +130,6 @@ impl<J: Send + 'static, D: Send + 'static> Workers<J, D> {
         for _ in 0..threads {
             let (shared, outbox) = (Arc::clone(&shared), outbox.clone());
             let spawned = std::thread::Builder::new().name(name.to_owned()).spawn(move || {
-                begin();
                 while let Some(job) = shared.next() {
                     if outbox.send(work(job)).is_err() {
                         break;
@@ -289,7 +287,7 @@ mod tests {
 
     #[test]
     fn every_job_is_answered_and_the_threads_end_with_their_owner() {
-        let workers = Workers::start("fh6-test", 3, || {}, |n: u32| n * 2).expect("threads");
+        let workers = Workers::start("fh6-test", 3, |n: u32| n * 2).expect("threads");
         for n in 0..20 {
             workers.ask(n);
         }
