@@ -3034,14 +3034,16 @@ mod tests {
             edits.push(e);
         }
         // The Limiter light's value and help line follow its style, and the help line the dash.
-        let mut configs = vec![AppConfig {
-            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
-            ..AppConfig::default()
-        }];
-        configs.extend(fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
-            limiter_style,
-            ..AppConfig::default()
-        }));
+        for style in fh6_core::LimiterStyle::ALL {
+            let line = model::limiter_help(false, style);
+            assert!(fonts.measure(line, &help).width <= VX - TX, "\"{line}\" is too wide");
+        }
+        let mut configs = fh6_core::LimiterStyle::ALL
+            .map(|limiter_style| AppConfig {
+                limiter_style,
+                ..AppConfig::default()
+            })
+            .to_vec();
         // Face light: a help line for each choice, on a dash that has the row.
         configs.extend(fh6_core::FaceLight::ALL.map(|face_light| AppConfig {
             cockpit_hud_style: ClusterTheme::T50Floodlit,

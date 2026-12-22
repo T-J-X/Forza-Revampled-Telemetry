@@ -11,6 +11,8 @@
 //! | rev scales | rays at 4.3° below, from r 195 to r 560, mirrored | 365 px each |
 //! | walls (fire) | arcs centred on the vanishing point, −26° .. +17.4°, at the rpm's radius | |
 //! | frame | circle r 590, clipped at y −300 | |
+//! | mouths (shift, limiter) | arcs r 174.5 to 185.5, −50° .. +17.4°, and r 585.5 to 590.5, −27° .. +17.4° | up to 11 and 5 wide |
+//! | limiter cell | from the limiter's radius 24.5 px outwards, 4.0° .. 7.2° below, mirrored | 27 x 34 |
 //! | floor | between the 17.4° rays, mesh → y 145 (sag 8) | 1054 px at the front |
 //! | torque / power arcs | r 640, −24° .. +4°, left / right | |
 //! | speed | centre (0, −246), cap 74 | 3 cells |
@@ -35,6 +37,23 @@ pub struct Geom {
     pub r_frame: f32,
     /// Torque and power arc radius.
     pub r_arc: f32,
+    /// The tunnel's far mouth, the ring round the gear: its light ends half of `mouth_w` outside this
+    /// radius and grows inwards from there.
+    pub r_ring: f32,
+    /// The tunnel's near mouth, the frame's rim: the middle of its light.
+    pub r_rim: f32,
+    /// How wide the rim's light is.
+    pub mouth_w: f32,
+    /// The top end of the ring's light above the horizontal (degrees).
+    pub ring_top_deg: f32,
+    /// The rim's top end (degrees above the horizontal): under the top clip's fade.
+    pub rim_top_deg: f32,
+    /// The limiter's flashing cell: its two ends below the horizontal (degrees). It covers the
+    /// scale line and stands clear of the scale's last figure.
+    pub cell_deg: (f32, f32),
+    /// The cell's width, from the limiter's radius outwards. It ends short of the rim's light for
+    /// every limiter, so no pixel of the rim changes with it.
+    pub cell_w: f32,
     /// The rev scale ray below the horizontal (degrees).
     pub scale_deg: f32,
     /// The floor ray below the horizontal (degrees).
@@ -78,6 +97,13 @@ pub const COCKPIT: Geom = Geom {
     r_end: 560.0,
     r_frame: 590.0,
     r_arc: 640.0,
+    r_ring: 183.0,
+    r_rim: 588.0,
+    mouth_w: 5.0,
+    ring_top_deg: 50.0,
+    rim_top_deg: 27.0,
+    cell_deg: (4.0, 7.2),
+    cell_w: 24.5,
     scale_deg: 4.3,
     floor_deg: 17.4,
     wall_top_deg: 26.0,
@@ -109,8 +135,13 @@ pub const COCKPIT: Geom = Geom {
 /// The measured stretch of the 0–2,000 rpm band against one 2,000 rpm step (`RESEARCH.md`, real
 /// behaviour study item 2).
 pub const STRETCH: f32 = 1.4;
-/// The red gate starts at this share of the scale's end (measured: 6,800 of 8,000).
-pub const RED_SHARE: f32 = 0.85;
+/// The dark gap between the limiter's cell and the red band above and below it (degrees: 3 px).
+pub const CELL_GAP_DEG: f32 = 0.35;
+/// How far the feet of the scale's figures stand above its line.
+pub const FIGURE_LIFT: f32 = 10.0;
+/// The red end of a car without a shift point starts at this share of the scale's end (measured on
+/// the GT 63: at the 7,000 tick of 8,000).
+pub const RED_SHARE: f32 = 0.875;
 /// The lowest angle the torque and power values ride down to (degrees, − above): below it a
 /// four-digit value would leave the envelope, so it waits there for the fill.
 pub const VALUE_LOW_DEG: f32 = -17.0;
@@ -138,6 +169,24 @@ impl Geom {
     pub fn top_deg(&self, r: f32) -> f32 {
         let s = ((self.vp.y - self.clip_top) / r.max(1.0)).min(1.0);
         -s.asin().to_degrees()
+    }
+
+    /// The outer radius of the red band at `ang` degrees when its inner edge is at `r_limit`: a
+    /// crescent that opens from the walls' top tip and fills the slot to the rim from just above
+    /// the horizontal down.
+    #[must_use]
+    pub fn band_outer(&self, ang: f32, r_limit: f32) -> f32 {
+        let t = (ang + self.wall_top_deg) / (self.floor_deg + self.wall_top_deg).max(1.0);
+        r_limit + (self.r_rim - r_limit).max(0.0) * (1.7 * t).clamp(0.0, 1.0).powf(0.7)
+    }
+
+    /// What the tunnel's picture fills of the plate it is mapped to: its ink (the frame's rim, the
+    /// arc rails, the floor) and a few pixels to spare. Every pixel more costs time for nothing.
+    #[must_use]
+    pub fn relief(&self) -> Rect {
+        let floor = self.vp.y + self.r_frame * self.floor_deg.to_radians().sin();
+        let half = self.r_arc + 6.0;
+        Rect::from_points(vec2(-half, self.clip_top - 2.0), vec2(half, floor + 5.0))
     }
 
     /// The half-width of the floor's front edge.
@@ -223,11 +272,14 @@ impl RevScale {
             }
         };
         push(0);
-        push(1);
+        // Above 20 the first thousand is too short for a figure of its own.
+        if end <= 20 {
+            push(1);
+        }
         let mut v = 2;
-        // Every `step` from 2; a label closer than 1.5 of a thousand to the end gives way to it.
+        // Every `step` from 2; a label closer to the end than 0.7 of a step gives way to it.
         while v + 1 < end {
-            if (end - v) as f32 >= 1.5 {
+            if (end - v) as f32 >= (0.7 * step as f32).max(1.5) {
                 push(v);
             }
             v += step;
@@ -269,9 +321,23 @@ impl RevScale {
     /// The red gate's start in rpm.
     #[must_use]
     pub fn red_rpm(&self) -> f32 {
-        // Never above 97% of the limiter: a low limiter (under about 5,700 rpm) would otherwise
-        // put the gate past the rpm the engine can reach.
+        // Never above 97% of the limiter: a limiter just past a full thousand, up to about 6,100 rpm,
+        // would otherwise put the gate past the rpm the engine can reach.
         (RED_SHARE * self.end as f32 * 1000.0).min(0.97 * self.limit)
+    }
+}
+
+/// The scale's red end when the shift point stands `long` px from the last tick: how far off that
+/// tick's middle the thin line stops (`hair` with a tick at each end), and how many of its three
+/// strokes are drawn: the last tick, the line, the shift point's own tick. Two ticks within 12 px
+/// read as an H, so there the line runs into the last tick alone: the red zone shows on every car
+/// (RL15). A line under 5 px would only thicken that tick.
+#[must_use]
+pub fn red_end(long: f32, hair: f32) -> (f32, usize) {
+    if long > 12.0 {
+        (hair, 3)
+    } else {
+        (0.0, if long >= 5.0 { 2 } else { 1 })
     }
 }
 
@@ -320,6 +386,124 @@ mod tests {
         }
     }
 
+    /// The box (width, height) of the limiter's cell when the limiter stands at radius `r_limit`.
+    fn cell_box(g: &Geom, r_limit: f32) -> Vec2 {
+        let (a, b) = (g.cell_deg.0.to_radians(), g.cell_deg.1.to_radians());
+        let far = r_limit + g.cell_w;
+        vec2(far * a.cos() - r_limit * b.cos(), far * b.sin() - r_limit * a.sin())
+    }
+
+    /// The limiters the rev-limiter law names for its tests (RL15).
+    const LAWS_LIMITERS: [f32; 8] = [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 22_000.0];
+
+    #[test]
+    fn rl15_the_red_end_and_the_limiter_mark_stand_at_the_cars_own_revs() {
+        let g = COCKPIT;
+        for max in LAWS_LIMITERS {
+            let s = RevScale::new(max);
+            let place = |rpm: f32| g.radius(s.fraction(rpm));
+            let mark = place(max);
+            // From the earliest shift point the OSD offers to one just under the limiter.
+            for share in [0.80, 0.97, 0.995] {
+                let red = place(share * max);
+                assert!(
+                    g.r_mesh < red && red < mark,
+                    "limiter {max}, shift {share}: {red} and {mark}"
+                );
+            }
+            // At the scale's end only where the limiter is a full thousand, never rounded up to it.
+            let short = s.end as f32 * 1000.0 - max;
+            assert_eq!(
+                mark < g.r_end - 0.5,
+                short > 1.0,
+                "limiter {max}: the mark stands at {mark}"
+            );
+        }
+    }
+
+    #[test]
+    fn rl15_the_red_zone_shows_on_every_car() {
+        let g = COCKPIT;
+        // Half of the last tick's width covers this much of the zone.
+        const HALF_TICK: f32 = 2.5;
+        for max in LAWS_LIMITERS {
+            let s = RevScale::new(max);
+            // The game's own shift point, then the earliest one the OSD offers.
+            for (share, least) in [(0.97, 4.0), (0.80, 20.0)] {
+                let long = g.r_end - g.radius(s.fraction(share * max));
+                let (gap, strokes) = red_end(long, 5.0);
+                let line = long - gap.max(HALF_TICK);
+                assert!(
+                    line >= least,
+                    "limiter {max}, shift {share}: {line} px of red line are left of {long}"
+                );
+                // Never two ticks close enough to read as an H.
+                let own_tick = usize::from(long > 12.0);
+                assert_eq!(strokes, 2 + own_tick, "limiter {max}, shift {share}: {long} px");
+            }
+        }
+        // Both forms exist among the law's cars.
+        let form = |max: f32| red_end(g.r_end - g.radius(RevScale::new(max).fraction(0.97 * max)), 5.0).1;
+        assert_eq!((form(8700.0), form(7000.0)), (3, 2));
+        // A shift point on the last tick itself: that tick alone, and never a line past it.
+        for long in [0.0, 2.0, 4.9] {
+            assert_eq!(red_end(long, 5.0), (0.0, 1));
+        }
+    }
+
+    #[test]
+    fn rl13_the_limiter_cell_is_small_and_never_reaches_the_rim() {
+        let g = COCKPIT;
+        // From the lowest limiter a scale can carry to the scale's end.
+        for r in [g.r_mesh, 380.0, 505.0, 549.0, g.r_end] {
+            let size = cell_box(&g, r);
+            // 42 px is the law; 4 are left for the anti-aliased edge.
+            assert!(size.x <= 38.0 && size.y <= 38.0, "limiter at r {r}: {size:?}");
+            assert!(size.x > 20.0 && size.y > 8.0, "limiter at r {r}: {size:?}");
+            assert!(
+                r + g.cell_w <= g.r_rim - 3.0,
+                "limiter at r {r}: the cell reaches the rim"
+            );
+        }
+        // The ring clears the mesh, the rim's light the scale's end and the top clip. (It lies on the
+        // frame's own line, which takes its colour.)
+        assert!(g.r_ring + g.mouth_w < g.r_mesh);
+        assert!(g.r_rim > g.r_end && g.at(g.r_rim + g.mouth_w, -g.rim_top_deg, 1.0).y > g.clip_top);
+    }
+
+    #[test]
+    fn the_cell_covers_the_scale_line_and_clears_the_last_figure() {
+        let g = COCKPIT;
+        assert!(g.cell_deg.0 < g.scale_deg && g.scale_deg < g.cell_deg.1);
+        for max in LAWS_LIMITERS.into_iter().chain([8100.0]) {
+            let cell = g.radius(RevScale::new(max).fraction(max)) + g.cell_w;
+            // Where the cell reaches under the figure, whose feet are the lowest there.
+            let under = cell.min(g.r_end - 10.0);
+            let top = g.at(under, g.cell_deg.0 - CELL_GAP_DEG, 1.0).y;
+            let feet = g.at(g.r_end, g.scale_deg, 1.0).y - FIGURE_LIFT;
+            assert!(
+                top >= feet + 2.0,
+                "limiter {max}: the cell starts at {top}, the figure ends at {feet}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_red_band_opens_from_the_walls_tip_to_the_rim() {
+        let g = COCKPIT;
+        for r in [505.0, 549.0, g.r_end] {
+            assert!((g.band_outer(-g.wall_top_deg, r) - r).abs() < 1e-3);
+            assert!((g.band_outer(g.scale_deg, r) - g.r_rim).abs() < 1e-3);
+            assert!((g.band_outer(g.floor_deg, r) - g.r_rim).abs() < 1e-3);
+            let mut last = r;
+            for i in 0..=20 {
+                let now = g.band_outer(-g.wall_top_deg + 1.5 * i as f32, r);
+                assert!(now >= last && now <= g.r_rim + 1e-3);
+                last = now;
+            }
+        }
+    }
+
     #[test]
     fn the_red_gate_is_always_reachable() {
         // From an electric car's low limiter to a V12's: the gate starts under the limiter.
@@ -343,7 +527,7 @@ mod tests {
         assert!((a - b).abs() < 1e-5);
         let step = s.fraction(4000.0) - s.fraction(2000.0);
         assert!((s.fraction(2000.0) / step - STRETCH).abs() < 1e-4);
-        assert!((s.red_rpm() - 6800.0).abs() < 0.5);
+        assert!((s.red_rpm() - 7000.0).abs() < 0.5);
         // Idle 750 stands just inside 1, as every real idle photo shows.
         assert!(s.fraction(750.0) < s.fraction(1000.0));
         assert!(s.fraction(750.0) > 0.08);
@@ -357,7 +541,13 @@ mod tests {
             (8700.0, 9, &[0, 1, 2, 4, 6, 9][..]),
             (12000.0, 12, &[0, 1, 2, 4, 6, 8, 10, 12][..]),
             (13500.0, 14, &[0, 1, 2, 6, 10, 14][..]),
-            (20000.0, 20, &[0, 1, 2, 6, 10, 14, 18, 20][..]),
+            (4500.0, 5, &[0, 1, 2, 5][..]),
+            (7050.0, 8, &[0, 1, 2, 4, 6, 8][..]),
+            (9500.0, 10, &[0, 1, 2, 4, 6, 8, 10][..]),
+            (18000.0, 18, &[0, 1, 2, 6, 10, 14, 18][..]),
+            (20000.0, 20, &[0, 1, 2, 6, 10, 14, 20][..]),
+            (22000.0, 22, &[0, 2, 7, 12, 17, 22][..]),
+            (29500.0, 30, &[0, 2, 7, 12, 17, 22, 30][..]),
             (0.0, 8, &[0, 1, 2, 4, 6, 8][..]),
             (f32::NAN, 8, &[0, 1, 2, 4, 6, 8][..]),
         ] {
