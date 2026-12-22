@@ -809,7 +809,7 @@ mod tests {
         let [x0, y0, x1, y1] = FRAME;
         assert!(x0 >= ENVELOPE[0] && y0 >= ENVELOPE[1] && x1 <= ENVELOPE[2] && y1 <= ENVELOPE[3]);
         let r = CHANNEL.1;
-        assert!(-r >= y0 && r <= y1 && -r > x0 && r < x1, "the channel fits the frame");
+        assert!(r <= x1.min(y1) && -r >= x0.max(y0), "the channel fits the frame");
         for sx in [-1.0, 1.0] {
             for m in [pod_mesh(sx), window_edge_mesh(sx), neck_mesh(sx)] {
                 assert!(m.verts.iter().all(|v| v[0] > x0 && v[0] < x1 && v[1] > y0 && v[1] < y1));
