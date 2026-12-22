@@ -26,7 +26,7 @@ pub const BUILD: f32 = -6.2;
 const ORIGIN: [f32; 2] = [0.0, 0.0];
 /// How the flats of the applied batons are bent: in how many pieces, and how high for each px of their
 /// length ([`arched`]).
-const BATON_BOW: (u32, f32) = (16, 1.2 / 28.0);
+const BATON_BOW: (u32, f32) = (28, 3.4 / 28.0);
 /// The small facet at the inner end of a baton: how far it reaches along the ridge (in widths of the
 /// baton), and how steep it is (degrees).
 pub const BATON_END: [f32; 2] = [0.30, 40.0];
@@ -274,8 +274,8 @@ fn rose() -> Vec<Mat> {
 }
 
 /// A gold bar at 12 o'clock: a roof, two long facets that meet on a sharp ridge, cut square at its
-/// outer end, with one small facet at its inner end (reference 06). Its flats are bent a little, so
-/// that each runs from bright to dark.
+/// outer end, with one small facet at its inner end (reference 06). Its flats are bent along their
+/// length, so that each runs from bright to dark: one even flat reads as painted wood.
 fn gold_bar([r0, r1]: [f32; 2], width: f32, wall: f32) -> Mesh {
     let (pieces, bow) = BATON_BOW;
     let rise = bow * (r1 - r0);
@@ -657,8 +657,8 @@ pub fn split_wheel(span: f32, toothed: bool) -> Part {
     part("wheel", mech::WHEEL_Z, zoned(bounds, 0.4, -6.0, field, &zones, 2), mats)
 }
 
-/// What the wheel carries on its ring, at 12 o'clock: a pair of steel pins in polished sinks
-/// (reference 03), one flat, one domed.
+/// The one pair of steel pins the wheel carries on its ring, in polished sinks (reference 03), one
+/// flat, one domed; drawn at 12 o'clock.
 pub fn wheel_pins() -> Vec<Part> {
     let ([r, half], z) = (mech::PINS, mech::WHEEL_Z + 1.9);
     let sink = section(&[

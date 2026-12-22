@@ -823,7 +823,7 @@ fn movement(v: &View) -> Vec<Picture> {
         teeth,
         of(
             "wheel_pins",
-            "two steel pins in polished sinks on the wheel's ring (the dash sets a pair every 60 degrees)",
+            "the two steel pins in polished sinks on the wheel's ring, one pair on the whole wheel",
             Frame::rect(-42.0, -460.0, 84.0, 32.0),
             pivot,
             &TURNING,
