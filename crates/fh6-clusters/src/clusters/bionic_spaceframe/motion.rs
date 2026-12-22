@@ -507,6 +507,16 @@ mod tests {
     }
 
     #[test]
+    fn two_seconds_past_the_shift_point_never_look_like_the_limiter() {
+        // RL7: the limiter's look comes from the limiter, never from time.
+        let held = |i: u32| held_sequence_frame(HELD_SHIFT_FRAMES.start + i % 30, 8700.0);
+        play(120, held, 120.0, false, |i, sig, rev| {
+            assert!(!sig.on_limiter, "packet {i} at {} rpm", sig.rpm);
+            assert_eq!(rev.state(), RevState::Shift, "packet {i}");
+        });
+    }
+
+    #[test]
     fn reduced_flash_breathes_and_never_goes_dark() {
         let pal = palette();
         play(
