@@ -20,9 +20,10 @@ pub struct Comfy {
 }
 
 impl Comfy {
-    /// Connects to the run's lane. Locally it starts the portable server when needed (waits up
-    /// to 4 minutes) and refuses a run that holds another lane's lock; on the cloud lane it starts
-    /// the pod when needed and goes through the SSH forward to the pod's ComfyUI.
+    /// Connects to the run's lane. Locally it refuses a run that holds another lane's lock, waits
+    /// for this run's turn at the card ([`crate::turn`]) and starts the portable server when needed
+    /// (up to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
+    /// forward to the pod's ComfyUI.
     pub fn connect(paths: &Paths) -> Result<Self> {
         let masters = paths.masters.clone();
         if paths.lane == crate::lane::Lane::Cloud {
@@ -37,6 +38,7 @@ impl Comfy {
             });
         }
         crate::lane::require_card()?;
+        crate::turn::wait()?;
         let agent = loopback_agent(120);
         let base = paths.comfy_url.trim_end_matches('/').to_owned();
         let me = Self {
@@ -99,8 +101,12 @@ impl Comfy {
         net::get_json(&self.agent, &format!("{}/system_stats", self.base))
     }
 
-    /// Queues `workflow` and waits for it; returns every output image's bytes.
+    /// Queues `workflow` and waits for it; returns every output image's bytes. On this PC the
+    /// Blender of this run closes first, so the models get the card.
     pub fn run(&self, workflow: &Value, timeout: Duration) -> Result<Vec<Vec<u8>>> {
+        if self.tag.is_none() {
+            crate::blender::close();
+        }
         let body = serde_json::json!({ "prompt": workflow, "client_id": "asset-forge" });
         let resp = net::post_json(&self.agent, &format!("{}/prompt", self.base), &body)?;
         let id = resp

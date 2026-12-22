@@ -3,7 +3,8 @@
 # Only on request, because the 20 free seats are shared by every chat:
 #   gh workflow run goldens.yml --ref <branch>
 #
-# 1. twice  the branch draws every picture twice: the same bytes both times
+# 1. twice  the branch draws every picture twice, each dash alone and then after other dashes: the
+#           same bytes both times
 # 2. check  if git holds other bytes for any of them, the test compares them within its own tolerance
 # 3. main   the same machine draws them with main's code. A picture whose bytes the branch changes
 #           must be in git with exactly the new bytes, so nothing changes a golden unnoticed.
@@ -47,8 +48,9 @@ jobs:
 
       - name: The driver of docs/goldens.md
         run: |
+          # Not --no-download: with it apt refuses kept files ("Pathname to install is not absolute").
           rm -f /etc/apt/apt.conf.d/docker-clean
-          kept() { ls /debs/*.deb >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends --allow-downgrades --no-download /debs/*.deb > /tmp/apt.txt 2>&1; }
+          kept() { ls /debs/*.deb >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends --allow-downgrades /debs/*.deb > /tmp/apt.txt 2>&1; }
           fetched() {
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config > /tmp/apt.txt 2>&1 || return 1
@@ -91,27 +93,59 @@ jobs:
           find crates -name '*.rs' -exec touch {} +
           END
 
-          # draw FOLDER: every golden, as the code that is checked out draws it. One test at a time: all
-          # dashes share one sheet of letters, and the bytes depend on the order in which it fills
+          # some DASH...: the golden tests of these dashes, one after the other in one program
+          cat > /usr/local/bin/some <<'END'
+          #!/bin/bash
+          log=$(mktemp)
+          "$exe" --exact --test-threads=1 --nocapture "$@" > "$log" 2>&1
+          code=$?
+          cat "$log"
+          exit $code
+          END
+
+          # golden alone|together: builds the golden tests and runs them all, four programs at a time.
+          # `alone` gives each dash a program of its own, `together` gives each program every fourth
+          # dash. What a dash draws must not depend on the dashes before it
+          cat > /usr/local/bin/golden <<'END'
+          #!/bin/bash
+          set -euo pipefail
+          cargo test -p fh6-clusters --test golden_images --no-run 2>&1 | tee /tmp/build.txt
+          exe=$(sed -n 's/^ *Executable .*(\(.*\))$/\1/p' /tmp/build.txt)
+          export exe
+          "$exe" --list 2>/dev/null | sed -n 's/: test$//p' > /tmp/dashes.txt
+          if [ "$1" = together ]; then
+            awk '{ l[NR % 4] = l[NR % 4] " " $0 } END { for (i in l) print l[i] }' /tmp/dashes.txt
+          else
+            cat /tmp/dashes.txt
+          fi | xargs -r -P 4 -L 1 some
+          END
+
+          # what-failed LOG: the part of a log that says why
+          cat > /usr/local/bin/what-failed <<'END'
+          #!/bin/bash
+          grep -A12 -E 'panicked|^error' "$1" | tail -80 | grep . || tail -60 "$1"
+          END
+
+          # draw FOLDER alone|together: every golden, as the code that is checked out draws it
           cat > /usr/local/bin/draw <<'END'
           #!/bin/bash
           set -euo pipefail
           rm -f tests/golden/images/*.png
-          FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --test-threads=1 --nocapture > /tmp/draw.txt 2>&1 || { tail -60 /tmp/draw.txt; exit 1; }
+          FH6_UPDATE_GOLDEN=1 golden "$2" > /tmp/draw.txt 2>&1 || { what-failed /tmp/draw.txt; exit 1; }
           grep -E '^ *Compiling fh6-' /tmp/draw.txt | sed 's/ (.*//' || true
           grep -m1 -o 'image goldens: Write on llvmpipe.*' /tmp/draw.txt
           mkdir -p "$1"
           mv tests/golden/images/*.png "$1"/
-          echo "$(ls "$1" | wc -l) pictures"
+          echo "$(ls "$1" | wc -l) pictures, $2, in $SECONDS s"
           END
-          chmod +x /usr/local/bin/at /usr/local/bin/draw
+          chmod +x /usr/local/bin/{at,some,golden,what-failed,draw}
 
       - name: 1. The branch draws every picture twice
         run: |
           at "$GITHUB_SHA"
           cargo test -p fh6-clusters --test golden_images --no-run 2>&1 | tail -3
-          draw /tmp/first
-          draw /tmp/second
+          draw /tmp/first alone
+          draw /tmp/second together
 
       - name: 2. Check against the goldens in git
         id: check
@@ -122,16 +156,17 @@ jobs:
           for p in /tmp/first/*.png; do if cmp -s "$p" "tests/golden/images/${p##*/}"; then same=$((same+1)); else other=$((other+1)); fi; done
           echo "$same pictures are in git byte for byte, $other are not"
           if [ "$other" = 0 ]; then exit 0; fi
-          cargo test -p fh6-clusters --test golden_images --no-fail-fast -- --test-threads=1 --nocapture > /tmp/check.txt 2>&1 && ok=0 || ok=1
-          grep -E 'image goldens: |of pixels differ|golden missing|golden failed|^test result' /tmp/check.txt || tail -60 /tmp/check.txt
-          grep -q 'image goldens: Check on llvmpipe' /tmp/check.txt
-          exit $ok
+          golden together > /tmp/check.txt 2>&1 && ok=0 || ok=1
+          grep -m1 -o 'image goldens: Check on llvmpipe.*' /tmp/check.txt || { what-failed /tmp/check.txt; exit 1; }
+          if [ $ok = 0 ]; then echo "all of them are within the test's tolerance"; exit 0; fi
+          grep -E 'of pixels differ|golden missing|golden failed' /tmp/check.txt || what-failed /tmp/check.txt
+          exit 1
 
       - name: 3. Main's code draws them on the same machine
         run: |
           if [ "$base" = "$GITHUB_SHA" ]; then cp -r /tmp/first /tmp/main; exit 0; fi
           at "$base"
-          draw /tmp/main
+          draw /tmp/main together
           grep -q 'Compiling fh6-clusters' /tmp/draw.txt || { echo "main's code was not built"; exit 1; }
 
       - name: Verdict

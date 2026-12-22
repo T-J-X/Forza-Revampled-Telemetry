@@ -2,7 +2,7 @@
 //!
 //! A full-screen settings menu drawn with the render kit: the live cluster (the real selected
 //! cluster, driven by the live dyno while the game is paused) beside a glass control panel
-//! with five tabs. Every change is applied to the live view at once and saved to
+//! with six tabs. Every change is applied to the live view at once and saved to
 //! `config.json` in the background. Navigation uses only the D-pad, LB/RB, View and Menu:
 //! A, B, X and Y belong to the manual gearbox and are stripped before any input is read.
 //!
@@ -36,7 +36,7 @@ pub mod saver;
 
 pub use draw::{Frame, LiveStatus};
 pub use dyno::{DynoShow, LiveDynoGenerator};
-pub use fit::{CameraApply, CockpitFit, ConfigOnlyFit, FitRow, LearnStatus, SCRIM_ROWS};
+pub use fit::{Acts, CameraApply, CockpitFit, ConfigOnlyFit, FitRow, LearnFailure, LearnStatus, SCRIM_ROWS};
 pub use host::OsdHost;
 pub use model::{theme_for_view, Tab};
 pub use nav::{Mode, NavInput, NavOutput, OsdController};

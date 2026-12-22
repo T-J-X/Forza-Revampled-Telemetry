@@ -16,6 +16,8 @@ pub mod car_brands;
 #[cfg(windows)]
 pub mod foreground;
 #[cfg(windows)]
+pub mod job;
+#[cfg(windows)]
 pub mod keyboard;
 #[cfg(windows)]
 pub mod monitor;
