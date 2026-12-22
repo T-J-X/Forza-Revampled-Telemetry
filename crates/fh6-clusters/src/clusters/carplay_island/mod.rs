@@ -34,8 +34,10 @@
 //!   Steady.
 //! - **Limiter:** the island falls to about half that light and one small piece in its middle
 //!   strobes at 10 Hz, breathes or stays lit, as the driver's [`LimiterStyle`] says; the gear
-//!   takes the tokens' 2 Hz pulse. Only that piece follows `on_limiter`: the rest keeps the look
-//!   while the kit's `limiter_held` does, so a bouncing engine never makes it flicker (RL13).
+//!   takes the tokens' 2 Hz pulse. Only the strobe follows `on_limiter`. The bar, the gear and the
+//!   piece's two calm styles keep the look while the kit's `limiter_held` does, and the light in
+//!   the scale and its figure rest on the peak, so an engine that bounces off its limiter makes
+//!   none of them flicker (RL13, RL14).
 //!
 //! In the top gear, or in a car without a shift cue, only the piece in the middle speaks, and only
 //! on the limiter (RL17). One colour per meaning: the primary colour for speed and revs, `shift`
@@ -53,7 +55,7 @@ mod motion;
 use self::geom::{Geom, Scale, COCKPIT, COMPACT};
 use self::hardware::{Plates, Size};
 use self::light::Inks;
-use self::motion::{resumes, BrakeLamps, Island, RevCue, RevFront, SpeedFront, TopSpeed};
+use self::motion::{resumes, BrakeLamps, CalmFigure, Island, RevCue, RevFront, SpeedFront, TopSpeed};
 use crate::clusters::liquid_glass::studio_glass;
 use crate::common::face_light;
 use crate::common::hero_gear::HeroGear;
@@ -147,8 +149,7 @@ pub struct CarplayIsland {
     /// left, rear right; `None` while the packet sends none) and fuel.
     rpm_held: Hysteresis,
     rpm_shown: i64,
-    g_held: Hysteresis,
-    g_shown: i64,
+    g: CalmFigure,
     tyre_held: [Hysteresis; 4],
     tyres: Option<[i64; 4]>,
     fuel: Option<f32>,
@@ -214,8 +215,7 @@ impl CarplayIsland {
             speed: TabularSpeed::new(),
             rpm_held: Hysteresis::new(0.0, RPM_HOLD),
             rpm_shown: 0,
-            g_held: Hysteresis::new(0.0, G_HOLD),
-            g_shown: 0,
+            g: CalmFigure::new(G_HOLD),
             tyre_held: [Hysteresis::new(0.0, TYRE_HOLD); 4],
             tyres: None,
             fuel: None,
@@ -250,6 +250,12 @@ impl CarplayIsland {
             self.island.update(self.cue.light(), dt);
             self.brake.update(sig.brake, dt);
         }
+        let g = 100.0 * finite_or(sig.g_lat, 0.0).hypot(finite_or(sig.g_long, 0.0));
+        if resume {
+            self.g.snap(g.min(999.0));
+        } else {
+            self.g.update(g.min(999.0), dt);
+        }
         let pulse = sig.limiter_held && !sig.no_shift_cue;
         self.gear
             .update_on_limiter_styled(sig.gear, pulse, input.limiter_style, dt);
@@ -261,10 +267,8 @@ impl CarplayIsland {
     fn read(&mut self, input: &FrameInput<'_>) {
         let sig = &self.sig;
         self.speed.update(sig.speed);
-        let rpm = self.rpm_held.update(finite_or(sig.rpm, 0.0)) as f32;
+        let rpm = self.rpm_held.update(self.rev_front.target()) as f32;
         self.rpm_shown = ((rpm / RPM_STEP).round() * RPM_STEP).clamp(0.0, 99_950.0) as i64;
-        let g = finite_or(sig.g_lat, 0.0).hypot(finite_or(sig.g_long, 0.0));
-        self.g_shown = self.g_held.update((100.0 * g).min(999.0));
         let car = input.telemetry;
         self.tyres = tyres_celsius([car.tire_temp_fl, car.tire_temp_fr, car.tire_temp_rl, car.tire_temp_rr]).map(|t| {
             let mut shown = [0; 4];
@@ -363,6 +367,7 @@ impl Cluster for CarplayIsland {
             || self.rev_front.moving()
             || self.speed_front.moving()
             || self.brake.moving()
+            || self.g.moving()
             || self.light_moving
     }
 }

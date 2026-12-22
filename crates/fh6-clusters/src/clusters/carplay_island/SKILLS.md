@@ -36,13 +36,14 @@ Each mover is its own type in `motion.rs`, which has no `Painter`; the constants
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Front of the light in the rev scale, its tail, the ring round the gear, the marks that turn dark in it | `rpm`, `rpm_rate` | token `ribbon` (0.070 s, ζ 0.9) with feed-forward; rests on the peak of a limiter bounce; no feed-forward for 0.15 s after a gear change; never past the data | live gradient on the rendered channel | in code, tested |
+| Front of the light in the rev scale, its tail, the ring round the gear, the marks that turn dark in it | `rpm`, `rpm_rate` | token `ribbon` (0.070 s, ζ 0.9) with feed-forward; on the limiter it rests on the highest revs of the last two stretches of 0.25 s, so a bounce of any depth moves nothing; revs that fall for 0.09 s, or 0.12 s off the limiter, are a lift and let go at once; no feed-forward for 0.15 s after a gear change; never past the data | live gradient on the rendered channel | in code, tested |
 | Front of the light in the speed scale and its ring | `speed` | token `ribbon`, no feed-forward (`Signals` has no speed rate) | same | in code, tested |
-| Speed, rev, G and tyre figures | `speed`, `rpm`, G, tyre temperature | `Hysteresis` on the raw value: 0.6, 100 rpm (shown to the nearest 50), 0.02 g, 0.6 °C | live text | in code |
+| Speed, rev and tyre figures | `speed`, the rev front's target, tyre temperature | `Hysteresis`: 0.6, 100 rpm (shown to the nearest 50), 0.6 °C; the rev figure rests with the light through a bounce | live text | in code, tested |
+| G figure | `g_lat`, `g_long` | `CalmFigure`: a band of 0.02 g, and every number stands for at least 0.2 s | live text | in code, tested |
 | Gear | `gear`; `limiter_held` for its pulse | `HeroGear` (shared) | live text | in code |
 | Light in the island | raw `rpm` against `shift_rpm` | none: on its frame, 0 at 75 % of the shift rpm, full at the shift point, released 120 rpm lower | live bar under the glass | in code, tested |
 | The island's glass | the light inside it | opens with the light; closes behind it, critically damped at 14 rad/s | live sapphire | in code, tested |
-| Middle piece on the limiter | `on_limiter` | 10 Hz strobe, 2 Hz breath or steady, as the driver chose; lit on its first frame | live bar | in code, tested |
+| Middle piece on the limiter | `on_limiter` for the strobe, `limiter_held` for the other two | 10 Hz strobe, 2 Hz breath or steady, as the driver chose; lit on its first frame; the breath and the steady lamp run on through a bounce (RL13) | live bar | in code, tested |
 | Violet ring that closes round the gear | the shift point | on its frame | live arc | in code |
 | Brake lamps of the car | `brake` | full on the first frame, decay 25 ms | rendered pass, added | in code, tested |
 | Light under each tyre | `g_lat`, `g_long` | weight transfer of a rigid car | live glow | in code, tested |

@@ -45,7 +45,8 @@ impl Tick {
 }
 
 /// The ticks of a layout. `per_step` counts them from one numeral to the next, on the speed dial
-/// and on the rev dial.
+/// and on the rev dial. Each step's middle tick is the longer `mid`, where there is one: it stands
+/// on the same circle as the `minor` ones and has their ink, so the two are drawn as one ring.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Ticks {
     pub major: Tick,
@@ -471,6 +472,16 @@ mod tests {
         assert!(g.gear.cap >= 168.0 && g.speed.cap >= 84.0 && g.unit.cap >= 42.0);
         assert!(g.dial.ticks.minor.width >= 2.5 && g.dial.accent.width >= 2.5);
         assert!(g.island.strobe.x <= 46.0 && g.island.strobe.y <= 46.0);
+    }
+
+    #[test]
+    fn the_middle_ticks_share_a_ring_with_the_minor_ones() {
+        for ticks in [COCKPIT.dial.ticks, COMPACT.dial.ticks] {
+            let Some(mid) = ticks.mid else { continue };
+            assert_eq!((mid.r, mid.faint), (ticks.minor.r, ticks.minor.faint));
+            assert!(mid.length > ticks.minor.length);
+            assert!(ticks.per_step.iter().all(|n| n % 2 == 0));
+        }
     }
 
     #[test]

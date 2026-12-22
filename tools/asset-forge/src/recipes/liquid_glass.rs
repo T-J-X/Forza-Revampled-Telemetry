@@ -696,7 +696,7 @@ fn stats(values: &[f32]) -> (f32, f32, f32) {
 
 /// The plate as the cyclorama shows it: blurred in linear light by [`PLATE_SOFTEN_PX`], cached
 /// by fingerprint beside the plate.
-pub(crate) fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
+fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
     let out = scratch.join("studio_plate_soft.png");
     let src = crate::ctx::read(plate)?;
     let fp = fingerprint(&[&src, format!("soften v1 {PLATE_SOFTEN_PX}").as_bytes()]);

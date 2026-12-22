@@ -290,13 +290,25 @@ impl Inks {
         round.at(front + BLEED_SWEEP, self.bleed.intensity(0.0)).paint
     }
 
-    /// The smoked floor, a little brighter at the inner edge of the channel.
-    pub fn track(&self, center: Vec2, dial: &Dial) -> Gradient {
-        let (inner, outer) = dial.floor;
+    /// The black body of a dial and the smoked floor in it, a little brighter at the inner edge of
+    /// the channel. One paint for both, because a second fill over a whole dial costs as much
+    /// again. The floor fills the band from `inner` to `outer`; the picture of the channel is
+    /// black at both of its ends.
+    pub fn body(&self, center: Vec2, dial: &Dial, (inner, outer): (f32, f32)) -> Gradient {
         let c = self.track.intensity(LIGHT_WHITE);
-        Gradient::radial(center, outer)
-            .stop(inner / outer, c.intensity(1.15))
-            .stop(1.0, c.intensity(0.70))
+        let (near, far) = (c.intensity(1.15), c.intensity(0.70));
+        [
+            (inner - 0.5, Color::BLACK),
+            (inner + 0.5, near),
+            (dial.floor.0.max(inner + 0.5), near),
+            (dial.floor.1.min(outer - 0.5), far),
+            (outer - 0.5, far),
+            (outer + 0.5, Color::BLACK),
+        ]
+        .into_iter()
+        .fold(Gradient::radial(center, dial.body), |g, (r, ink)| {
+            g.stop(r / dial.body, ink)
+        })
     }
 
     /// The shift zone ahead of the light, brighter towards the limiter.
@@ -351,7 +363,7 @@ impl Inks {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clusters::carplay_island::geom::{COCKPIT, SCALE_SWEEP};
+    use crate::clusters::carplay_island::geom::{COCKPIT, COMPACT, SCALE_SWEEP};
     use fh6_kit::Tokens;
 
     fn palette() -> Palette {
@@ -527,10 +539,21 @@ mod tests {
     }
 
     #[test]
-    fn the_track_covers_the_channel() {
-        let g = Inks::new(&palette(), FaceLight::Real).track(Vec2::ZERO, &COCKPIT.dial);
-        let stops = g.stops();
-        assert!(stops[0].color.luminance() > stops[1].color.luminance());
-        assert!(stops[0].color.luminance() < 0.02);
+    fn the_body_is_black_but_for_the_smoked_floor() {
+        let inks = Inks::new(&palette(), FaceLight::Real);
+        for d in [&COCKPIT.dial, &COMPACT.dial] {
+            // With the rendered channel the light fills more than the floor, without it just that.
+            for band in [(d.core, d.body - 1.5), d.floor] {
+                let g = inks.body(Vec2::ZERO, d, band);
+                assert!(g.stops().windows(2).all(|s| s[0].offset <= s[1].offset), "{band:?}");
+                let at = |r: f32| g.sample(r / d.body);
+                assert!((0..=10).all(|i| at(i as f32).a == 1.0));
+                assert_eq!(at(0.0).luminance(), 0.0);
+                assert_eq!(at(band.0 - 1.0).luminance(), 0.0);
+                assert_eq!(at(band.1 + 1.0).luminance(), 0.0);
+                let (near, far) = (at(d.floor.0 + 1.0).luminance(), at(d.floor.1 - 1.0).luminance());
+                assert!(near > far && far > 0.005 && near < 0.02, "{near} to {far}");
+            }
+        }
     }
 }

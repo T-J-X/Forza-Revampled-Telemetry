@@ -150,9 +150,11 @@ pub(super) fn dial_metal(
     light: f32,
     shown: f32,
 ) {
-    let body = Shape::circle(c, dial.body);
+    // Inside the core the picture is black.
+    let (core, body) = (dial.core - 2.0, dial.body);
+    let metal = Shape::ring(c, 0.5 * (core + body), body - core);
     let rect = Rect::from_center_size(c, Vec2::splat(2.0 * dial.picture));
-    if part.add(p, &body, rect, light_weights(light), shown) {
+    if part.add(p, &metal, rect, light_weights(light), shown) {
         return;
     }
     let ink = |y: f32| pal.roles.ink.intensity(y * shown);

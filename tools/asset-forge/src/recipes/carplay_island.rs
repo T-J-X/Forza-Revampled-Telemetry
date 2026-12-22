@@ -31,10 +31,11 @@ use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
+use crate::procedural::blur;
 use crate::recipes::liquid_glass::{self, PlateSpec};
 use serde_json::json;
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/carplay_island";
@@ -52,8 +53,12 @@ const PLATE_SEED: u64 = 18_203;
 const CABIN_SEAM: (f32, f32) = (0.85, 0.12);
 /// Plate size (2:1).
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
-/// Radiance of the plate's white on the cyclorama: faint second reflections, well under the key.
-const PLATE_RADIANCE: f32 = 0.20;
+/// Radiance of the plate's white on the cyclorama: a second, fainter reflection inside the first
+/// one, which makes the cut edges read as thick glass. Well under the key's.
+const PLATE_RADIANCE: f32 = 1.5;
+/// Blur of the plate (px of its 4096): a cut edge is a few pixels wide, and the lamps and lines of
+/// a sharp cabin would stand in it as specks.
+const PLATE_SOFTEN_PX: f32 = 28.0;
 /// How much of the plate's colour survives on the cyclorama (asset check A4: a warm cabin must not
 /// tint the glass at environment gain 16). The plate is a neutral dark cabin.
 const PLATE_KEEP_COLOUR: f32 = 0.12;
@@ -248,15 +253,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
 
     // 2. Blender: the studio as six cube faces.
-    let soft_plate = liquid_glass::soften_plate(&plate_path, &scratch)?;
-    desaturate(&soft_plate, PLATE_KEEP_COLOUR)?;
+    let cabin = cabin_light(&plate_path, &scratch)?;
     let params = json!({
         "out": scratch.to_string_lossy(),
         "seed": BLENDER_SEED,
         "size": FACE_SIZE,
         "fov": FACE_FOV_DEG,
         "samples": STUDIO_SAMPLES,
-        "plate": soft_plate.to_string_lossy(),
+        "plate": cabin.to_string_lossy(),
         "plate_radiance": PLATE_RADIANCE,
         "panels": PANELS.iter().map(SoftBox::json).collect::<Vec<_>>(),
         "ring": json!({
@@ -265,7 +269,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }),
         "faces": FACES.iter().map(|(n, f, u)| json!([n, f, u])).collect::<Vec<_>>(),
     });
-    let plate_bytes = crate::ctx::read(&soft_plate)?;
+    let plate_bytes = crate::ctx::read(&cabin)?;
     let script = studio_script();
     let fp = fingerprint(&[script.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
     let fp_path = scratch.join("studio.fp");
@@ -425,12 +429,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): four soft boxes (key high on the left at radiance {}, kick on the right, two fills); horizon ring 0..{RING_ELEV_DEG}°; cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::cabin_plate, SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam band ±{}% repainted at denoise {}, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt=\"{PLATE_PROMPT}\") softened and at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the pane and the dials' sapphire reflect (`OpticalGlass` environment, gain 16) |",
+        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): four soft boxes (key high on the left at radiance {}, kick on the right, two fills); horizon ring 0..{RING_ELEV_DEG}°; cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::cabin_plate, SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam band ±{}% repainted at denoise {}, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt=\"{PLATE_PROMPT}\") softened by {PLATE_SOFTEN_PX} px, {}% of its colour kept, at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the pane and the dials' sapphire reflect (`OpticalGlass` environment, gain 16) |",
         PANELS[0].radiance,
         CABIN_SEAM.1 * 100.0,
         CABIN_SEAM.0,
         PLATE_SIZE.0,
-        PLATE_SIZE.1
+        PLATE_SIZE.1,
+        PLATE_KEEP_COLOUR * 100.0
     );
     for part in &parts {
         let _ = writeln!(md, "{}", part.row());
@@ -511,13 +516,18 @@ fn shoulder(y: f32, t: Tone) -> f32 {
     }
 }
 
+/// The linear luminance of a pixel of an sRGB-encoded picture. `img::luma` decodes the pixel
+/// itself: a value that is already linear would be decoded twice and read far too dark.
+fn luminance(im: &Img, x: usize, y: usize) -> f32 {
+    img::luma(im.get(x, y, 0), im.get(x, y, 1), im.get(x, y, 2))
+}
+
 /// Exposes a straight-alpha, sRGB-encoded picture through `t`, keeping its hues.
 fn tone(im: &Img, t: Tone) -> Img {
     Img::from_fn(im.w, im.h, 4, |x, y| {
-        let lin = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, y, c)));
-        let l = img::luma(lin[0], lin[1], lin[2]);
+        let l = luminance(im, x, y);
         let k = if l > 1e-6 { shoulder(l, t) / l } else { t.gain };
-        let [r, g, b] = lin.map(|v| img::srgb_encode((v * k).min(1.0)));
+        let [r, g, b] = [0, 1, 2].map(|c| img::srgb_encode((img::srgb_decode(im.get(x, y, c)) * k).min(1.0)));
         [r, g, b, im.get(x, y, 3)]
     })
 }
@@ -536,23 +546,19 @@ fn car_tone(level: f32, rest: f32) -> Tone {
 /// by [`LIGHT_TONE`].
 fn light_picture(master: &Img, ro: f32, ri: f32) -> Img {
     let down = img::box_down(master, DIAL_SCALE);
-    let luma_at = |x: usize, y: usize| {
-        let lin = [0, 1, 2].map(|c| img::srgb_decode(down.get(x, y, c)));
-        img::luma(lin[0], lin[1], lin[2])
-    };
     let half = DIAL_PX as f32 / 2.0;
     let mut floor = Vec::new();
     for y in 0..down.h {
         for x in 0..down.w {
             let r = (x as f32 + 0.5 - half).hypot(y as f32 + 0.5 - half);
             if r > ri + 12.0 && r < ro - 9.0 {
-                floor.push(luma_at(x, y));
+                floor.push(luminance(&down, x, y));
             }
         }
     }
     let median = percentile(&mut floor, 0.5).max(1e-4);
     Img::from_fn(down.w, down.h, 3, |x, y| {
-        let v = img::srgb_encode(shoulder(luma_at(x, y) / median, LIGHT_TONE) / LIGHT_WHITE);
+        let v = img::srgb_encode(shoulder(luminance(&down, x, y) / median, LIGHT_TONE) / LIGHT_WHITE);
         [v, v, v, 1.0]
     })
 }
@@ -570,8 +576,7 @@ fn light_of(im: &Img) -> (f32, f32) {
     let mut lit = Vec::new();
     for y in 0..im.h {
         for x in 0..im.w {
-            let lin = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, y, c)));
-            let l = img::luma(lin[0], lin[1], lin[2]);
+            let l = luminance(im, x, y);
             if (im.c < 4 || im.get(x, y, 3) > 0.5) && l > 0.002 {
                 lit.push(l);
             }
@@ -646,23 +651,29 @@ impl Part {
     }
 }
 
-/// Pulls the plate's colour towards its luminance, keeping `keep` of it, and writes it back.
-fn desaturate(path: &Path, keep: f32) -> Result<()> {
-    let mut plate = img::load(path)?;
-    if plate.c < 3 {
-        return Ok(());
-    }
-    for y in 0..plate.h {
-        for x in 0..plate.w {
-            let lin = [0, 1, 2].map(|c| img::srgb_decode(plate.get(x, y, c)));
-            let l = img::luma(lin[0], lin[1], lin[2]);
-            for (c, v) in lin.iter().enumerate() {
-                plate.set(x, y, c, img::srgb_encode(l + (v - l) * keep));
-            }
-        }
-    }
-    img::save_png(&plate, path, false, true)?;
-    Ok(())
+/// The cabin plate as the cyclorama shows it: blurred by [`PLATE_SOFTEN_PX`] in linear light, with
+/// [`PLATE_KEEP_COLOUR`] of its colour. A quarter of the plate's size holds all that is left of it.
+fn cabin_light(plate: &Path, scratch: &Path) -> Result<PathBuf> {
+    const SHRINK: usize = 4;
+    let out = scratch.join("cabin_light.png");
+    let small = img::box_down(&img::load(plate)?.to_channels(3), SHRINK);
+    let sigma = PLATE_SOFTEN_PX / SHRINK as f32;
+    // The panorama meets itself at its left and right edges, but not at its top and bottom ones.
+    let pad = (3.0 * sigma).ceil() as usize;
+    let wide = Img::from_fn(small.w + 2 * pad, small.h, 3, |x, y| {
+        let sx = (x + small.w - pad) % small.w;
+        let [r, g, b] = [0, 1, 2].map(|ch| img::srgb_decode(small.get(sx, y, ch)));
+        [r, g, b, 1.0]
+    });
+    let soft = blur(&wide, sigma, false);
+    let light = Img::from_fn(small.w, small.h, 3, |x, y| {
+        let rgb = [0, 1, 2].map(|ch| soft.get(x + pad, y, ch));
+        let grey = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+        let [r, g, b] = rgb.map(|v| img::srgb_encode(grey + (v - grey) * PLATE_KEEP_COLOUR));
+        [r, g, b, 1.0]
+    });
+    img::save_png(&light, &out, false, true)?;
+    Ok(out)
 }
 
 /// Copies a master to the `--masters` folder (when given) and notes it for the ledger.

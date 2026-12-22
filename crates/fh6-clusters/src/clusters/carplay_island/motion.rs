@@ -3,16 +3,18 @@
 //!
 //! | Mover | Driven by | Model |
 //! |---|---|---|
-//! | [`RevFront`] | `rpm`, `rpm_rate` | the tokens' `ribbon` spring with feed-forward. It rests on the peak of a limiter bounce, runs without feed-forward for 0.15 s after a gear change, and never passes the data |
+//! | [`RevFront`] | `rpm`, `rpm_rate` | the tokens' `ribbon` spring with feed-forward. It rests on the peak of a limiter bounce however deep it is, lets go of it 0.09 s into a lift, runs without feed-forward for 0.15 s after a gear change, and never passes the data |
 //! | [`SpeedFront`] | `speed` | the same spring without feed-forward (`Signals` has no speed rate) |
-//! | [`RevCue`] | raw `rpm` against the shared `Signals` thresholds | none: rest, build-up, shift and limiter each start on their own frame (RL8, RL9) |
+//! | [`RevCue`] | raw `rpm` against the shared `Signals` thresholds | none: rest, build-up, shift and limiter each start on their own frame (RL8, RL9). Off the limiter the strobe piece stops at once; its calm styles run on through a bounce |
 //! | [`Island`] | the light inside it | opens with the light, closes behind it on a critically damped spring at 14 rad/s |
 //! | [`BrakeLamps`] | `brake` | full on the first frame, off with a time constant of 25 ms |
 //! | [`tyre_loads`] | `g_lat`, `g_long` | the weight each tyre carries (`Signals` has smoothed the G already) |
+//! | [`CalmFigure`] | a value that never stands still, such as the G | a new number only after 0.2 s, so a digit can be read and none blinks |
 //! | [`TopSpeed`] | `speed_ms` | the mark at the top speed reached since the dash came up |
-use fh6_kit::cluster::MIN_LIMITER_RPM;
 use fh6_kit::math::finite_or;
-use fh6_kit::{Gear, LimiterStyle, Signals, SpeedUnit, Spring, SpringSpec, Strobe, StrobeClock, TripTotals};
+use fh6_kit::{
+    Gear, Hysteresis, LimiterStyle, Signals, SpeedUnit, Spring, SpringSpec, Strobe, StrobeClock, TripTotals,
+};
 
 /// A step this long means the dash was hidden (the host caps `dt` at 0.1 s): everything shows its
 /// live value at once instead of sweeping to it. The same limit as the other dashes.
@@ -35,9 +37,15 @@ pub(super) struct RevFront {
     spring: Spring,
     shown: f32,
     target: f32,
-    /// The peak of the current bounce, and the time since the revs last reached it.
-    peak: f32,
-    since_peak: f32,
+    /// The revs of the last frame, how long they have been falling, and how long the engine has
+    /// been off its limiter.
+    rpm: f32,
+    falling: f32,
+    off_limiter: f32,
+    /// The highest revs of this stretch of a bounce and of the one before it, and the age of this
+    /// one.
+    peaks: [f32; 2],
+    stretch: f32,
     /// Time left in which the revs count as bouncing, so their rate says nothing.
     bouncing: f32,
     gear: Gear,
@@ -45,13 +53,17 @@ pub(super) struct RevFront {
 }
 
 impl RevFront {
-    /// Near the limiter a drop smaller than this is a bounce: 200 rpm, or on an engine that revs
-    /// higher 4 % of its limiter (rev-limiter spec, RL13: a bounce is about 3 % deep).
-    const BOUNCE_RPM: f32 = 200.0;
-    const BOUNCE_SHARE: f32 = 0.04;
-    /// How long the peak is held exactly, and how fast it then sinks towards the revs (rpm/s).
-    const PEAK_HOLD_S: f32 = 0.1;
-    const PEAK_SINK: f32 = 400.0;
+    /// A bounce off the limiter is told from a lift by its time, not by its depth. At 8 Hz
+    /// (rev-limiter spec, RL13) the revs fall for 0.063 s and are back on the limiter 0.094 s
+    /// after they left it, 8 % deep. So revs that fall for longer than the first of these are a
+    /// lift, and off the limiter for longer than the second the bounce is over.
+    const LIFT_S: f32 = 0.09;
+    const OFF_LIMITER_S: f32 = 0.12;
+    /// Two cycles at 8 Hz: whatever the frame rate, the highest revs of two such stretches are the
+    /// same from one bounce to the next.
+    const STRETCH_S: f32 = 0.25;
+    /// The rate still holds a bounce for this long.
+    const RATE_SETTLE_S: f32 = 0.1;
     /// After a gear change the rate still holds the drop of the old gear.
     const GEAR_SETTLE_S: f32 = 0.15;
 
@@ -60,8 +72,11 @@ impl RevFront {
             spring: Spring::new(spec, 0.0),
             shown: 0.0,
             target: 0.0,
-            peak: 0.0,
-            since_peak: 0.0,
+            rpm: 0.0,
+            falling: 0.0,
+            off_limiter: Self::OFF_LIMITER_S,
+            peaks: [0.0; 2],
+            stretch: 0.0,
             bouncing: 0.0,
             gear: Gear::Neutral,
             since_gear: Self::GEAR_SETTLE_S,
@@ -75,7 +90,8 @@ impl RevFront {
             spring: Spring::new(self.spring.spec, rpm),
             shown: rpm,
             target: rpm,
-            peak: rpm,
+            rpm,
+            peaks: [rpm; 2],
             gear: sig.gear,
             ..Self::new(self.spring.spec)
         };
@@ -88,9 +104,11 @@ impl RevFront {
         if sig.gear != self.gear {
             self.gear = sig.gear;
             self.since_gear = 0.0;
+            self.off_limiter = Self::OFF_LIMITER_S;
             self.release(rpm);
+        } else {
+            self.rest_on_peak(rpm, sig.on_limiter, dt);
         }
-        self.rest_on_peak(rpm, finite_or(sig.limiter_rpm, 0.0), dt);
         let rate = if self.bouncing > 0.0 || self.since_gear < Self::GEAR_SETTLE_S {
             0.0
         } else {
@@ -102,32 +120,48 @@ impl RevFront {
     }
 
     /// Sets the target: the peak of a bounce off the limiter, else the revs themselves.
-    fn rest_on_peak(&mut self, rpm: f32, limiter: f32, dt: f32) {
-        let band = Self::BOUNCE_RPM.max(Self::BOUNCE_SHARE * limiter);
-        let near = limiter >= MIN_LIMITER_RPM && rpm >= limiter - band;
-        let drop = self.peak - rpm;
-        if near && drop > 0.0 && drop < band {
-            self.since_peak += dt;
-            if self.since_peak > Self::PEAK_HOLD_S {
-                self.peak = (self.peak - Self::PEAK_SINK * dt).max(rpm);
-            }
-            self.bouncing = Self::PEAK_HOLD_S;
-        } else if near && drop <= 0.0 {
-            // A new peak.
-            self.peak = rpm;
-            self.since_peak = 0.0;
-            self.bouncing = (self.bouncing - dt).max(0.0);
+    fn rest_on_peak(&mut self, rpm: f32, on_limiter: bool, dt: f32) {
+        self.off_limiter = if on_limiter { 0.0 } else { self.off_limiter + dt };
+        self.falling = if rpm > self.rpm {
+            0.0
+        } else if rpm < self.rpm || self.falling > 0.0 {
+            // The same packet drawn twice does not end a fall.
+            self.falling + dt
         } else {
-            // A lift: the hold ends on its frame.
+            0.0
+        };
+        self.rpm = rpm;
+        if self.off_limiter >= Self::OFF_LIMITER_S || self.falling >= Self::LIFT_S {
             self.release(rpm);
+            return;
         }
-        self.target = self.peak;
+        self.stretch += dt;
+        if self.stretch >= Self::STRETCH_S {
+            self.stretch = 0.0;
+            self.peaks = [rpm, self.peaks[0]];
+        }
+        self.peaks[0] = self.peaks[0].max(rpm);
+        self.target = self.peaks[0].max(self.peaks[1]);
+        self.bouncing = if rpm < self.target {
+            Self::RATE_SETTLE_S
+        } else {
+            (self.bouncing - dt).max(0.0)
+        };
     }
 
+    /// Follows the revs from here on.
     fn release(&mut self, rpm: f32) {
-        self.peak = rpm;
-        self.since_peak = 0.0;
+        self.rpm = rpm;
+        self.target = rpm;
+        self.peaks = [rpm; 2];
+        self.stretch = 0.0;
         self.bouncing = 0.0;
+    }
+
+    /// Where the front is on its way to: the revs, or the peak of a bounce. The rpm figure shows
+    /// this one, so that its digits rest with the light.
+    pub fn target(&self) -> f32 {
+        self.target
     }
 
     pub fn value(&self) -> f32 {
@@ -199,7 +233,10 @@ pub(super) struct RevCue {
     calls_shift: bool,
     /// How far the build-up has come: 0 where it starts, 1 at the shift point.
     share: f32,
+    /// Runs while the engine is on its limiter.
     strobe: StrobeClock,
+    /// Runs while the limiter look holds, for the styles that never flash.
+    calm: StrobeClock,
 }
 
 impl RevCue {
@@ -209,17 +246,19 @@ impl RevCue {
             calls_shift: false,
             share: 0.0,
             strobe: StrobeClock::default(),
+            calm: StrobeClock::default(),
         }
     }
 
     /// Advances by `dt`. The build-up starts at `stage1` of the shift point; every stage releases
     /// `hysteresis` rpm under the point where it came on (RL10). The limiter's own look is the
     /// kit's [`Signals::limiter_held`], so an engine that bounces off its limiter never makes the
-    /// bar flicker (RL13); the strobe piece alone follows [`Signals::on_limiter`].
+    /// bar flicker (RL13); the strobe alone follows [`Signals::on_limiter`].
     pub fn update(&mut self, sig: &Signals, stage1: f32, hysteresis: f32, dt: f32) {
         let rpm = finite_or(sig.rpm, 0.0);
         let shift = finite_or(sig.shift_rpm, 0.0);
         self.strobe.update(sig.on_limiter, dt);
+        self.calm.update(sig.limiter_held, dt);
 
         let cue = !sig.no_shift_cue && shift >= 1.0;
         self.calls_shift = cue;
@@ -260,12 +299,17 @@ impl RevCue {
         }
     }
 
-    /// The light of the strobe piece in the driver's `style` (on and off at 10 Hz, a 2 Hz breath,
-    /// or steady), and `None` when the engine is not on its limiter on this very frame (RL13).
+    /// The light of the strobe piece in the driver's `style`, or `None` while it does not speak.
+    /// The 10 Hz strobe stops on the frame the engine leaves its limiter. The 2 Hz breath and the
+    /// steady light run on through a bounce, or they would flash with it (RL13, RL14).
     pub fn strobe(&self, style: LimiterStyle) -> Option<f32> {
-        self.strobe
+        let clock = match style {
+            LimiterStyle::Strobe => &self.strobe,
+            LimiterStyle::Breath | LimiterStyle::Steady => &self.calm,
+        };
+        clock
             .running()
-            .then(|| Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), style))
+            .then(|| Strobe::LIMITER.limiter_light(clock, clock.t(), style))
     }
 
     /// True while a picture of this cue changes on its own.
@@ -394,6 +438,59 @@ pub(super) fn tyre_loads(g_lat: f32, g_long: f32) -> [f32; 4] {
         0.25 - side + rear,
     ]
     .map(|load| load.clamp(0.0, 1.0))
+}
+
+/// A figure for a value that never stands still. It changes once the value has moved by `band`,
+/// and it stands for at least [`CalmFigure::STAND_S`], so a driver can read it and no digit
+/// changes faster than 5 times a second (2.5 flashes, under the 3 of WCAG 2.3.1).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct CalmFigure {
+    held: Hysteresis,
+    shown: i64,
+    stood: f32,
+    /// A new number waits for the old one to have stood long enough.
+    waiting: bool,
+}
+
+impl CalmFigure {
+    const STAND_S: f32 = 0.2;
+
+    pub fn new(band: f32) -> Self {
+        Self {
+            held: Hysteresis::new(0.0, band),
+            shown: 0,
+            stood: 0.0,
+            waiting: false,
+        }
+    }
+
+    /// Shows the live value at once.
+    pub fn snap(&mut self, value: f32) {
+        *self = Self::new(self.held.threshold);
+        self.held = Hysteresis::new(finite_or(value, 0.0), self.held.threshold);
+        self.shown = self.held.update(value);
+    }
+
+    /// Advances by `dt`.
+    pub fn update(&mut self, value: f32, dt: f32) {
+        self.stood += dt;
+        let next = self.held.update(value);
+        self.waiting = next != self.shown;
+        if self.waiting && self.stood >= Self::STAND_S {
+            self.shown = next;
+            self.stood = 0.0;
+            self.waiting = false;
+        }
+    }
+
+    pub fn shown(&self) -> i64 {
+        self.shown
+    }
+
+    /// True while a new number still waits.
+    pub fn moving(&self) -> bool {
+        self.waiting
+    }
 }
 
 const METRES_PER_MILE: f64 = 1609.344;
@@ -563,31 +660,67 @@ mod tests {
         }
     }
 
+    /// The revs of an engine that bounces off `limiter` at 8 Hz, `depth` of it deep, as a cut
+    /// (a square wave) or as a real fall and climb (a triangle).
+    fn bounce(limiter: f32, depth: f32, cut: bool, t: f32) -> f32 {
+        let phase = (8.0 * t).fract();
+        let low = if cut {
+            f32::from(u8::from(phase >= 0.5))
+        } else {
+            1.0 - (2.0 * phase - 1.0).abs()
+        };
+        limiter * (1.0 - depth * low)
+    }
+
     #[test]
-    fn a_deep_bounce_on_a_high_revving_engine_is_held_too() {
-        let dt = 1.0 / 120.0;
-        let mut car = Car::new(18_000.0, 0.97);
-        let mut front = RevFront::new(RIBBON);
-        front.snap(&car.at(18_000.0, dt));
-        for i in 0..240 {
-            // 3 % deep at 8 Hz.
-            let rpm = if (i / 7) % 2 == 0 { 18_000.0 } else { 17_460.0 };
-            let shown = front.update(&car.at(rpm, dt), dt);
-            assert!(shown > 17_990.0, "frame {i}: {shown}");
+    fn a_bounce_of_any_depth_moves_neither_the_light_nor_the_bar_nor_the_calm_lamp() {
+        for hz in RATES {
+            for limiter in LIMITERS {
+                for (depth, cut) in [0.03, 0.05, 0.08].into_iter().flat_map(|d| [(d, true), (d, false)]) {
+                    let dt = 1.0 / hz;
+                    let mut car = Car::new(limiter, 0.97);
+                    let (mut front, mut cue) = (RevFront::new(RIBBON), RevCue::new());
+                    front.snap(&car.at(limiter, dt));
+                    let mut breath = None;
+                    for i in 0..(2.0 * hz) as usize {
+                        let case = format!("{hz} Hz, limiter {limiter}, {depth} deep, cut {cut}, frame {i}");
+                        let sig = car.at(bounce(limiter, depth, cut, i as f32 * dt), dt);
+                        front.update(&sig, dt);
+                        cue.update(&sig, STAGE1, HYSTERESIS, dt);
+                        // Between two samples the sampled peak differs by a little.
+                        assert!(front.value() > 0.992 * limiter, "{case}: {}", front.value());
+                        assert!(front.target() > 0.992 * limiter, "{case}: {}", front.target());
+                        assert_eq!((cue.stage(), cue.light()), (Stage::Limiter, 1.0), "{case}");
+                        assert_eq!(cue.strobe(LimiterStyle::Steady), Some(1.0), "{case}");
+                        // 40 % deep at 2 Hz: at most 0.4 x pi x 2 a second.
+                        let now = cue.strobe(LimiterStyle::Breath).unwrap_or_default();
+                        let before = breath.replace(now).unwrap_or(now);
+                        assert!((now - before).abs() <= 2.6 * dt, "{case}: {before} to {now}");
+                    }
+                }
+            }
         }
     }
 
     #[test]
-    fn a_lift_ends_the_hold_on_its_frame() {
-        let dt = 1.0 / 60.0;
-        let mut car = Car::new(8_700.0, 0.97);
-        let mut front = RevFront::new(RIBBON);
-        front.snap(&car.at(8_690.0, dt));
-        front.update(&car.at(8_640.0, dt), dt);
-        assert_eq!(front.value(), 8_690.0);
-        front.update(&car.at(8_300.0, dt), dt);
-        assert!(front.value() < 8_690.0);
-        assert!(front.moving());
+    fn a_lift_lets_go_of_the_peak_within_a_tenth_of_a_second() {
+        for hz in RATES {
+            for limiter in LIMITERS {
+                let dt = 1.0 / hz;
+                let mut car = Car::new(limiter, 0.97);
+                let mut front = RevFront::new(RIBBON);
+                front.snap(&car.at(limiter, dt));
+                let revs = |i: usize| limiter * (1.0 - 0.45 * i as f32 * dt);
+                let held = (1..60)
+                    .take_while(|&i| {
+                        front.update(&car.at(revs(i), dt), dt);
+                        front.target() > revs(i)
+                    })
+                    .count();
+                assert!(held as f32 * dt < 0.1, "{hz} Hz, limiter {limiter}: {held} frames");
+                assert!(front.moving(), "{hz} Hz, limiter {limiter}");
+            }
+        }
     }
 
     #[test]
@@ -736,6 +869,31 @@ mod tests {
         }
         assert_eq!(cue.stage(), Stage::Limiter);
         assert_eq!(cue.strobe(LimiterStyle::Strobe), Some(1.0), "its one piece speaks");
+    }
+
+    #[test]
+    fn a_calm_figure_stands_for_a_fifth_of_a_second_and_ends_on_the_value() {
+        for hz in RATES {
+            let dt = 1.0 / hz;
+            let mut figure = CalmFigure::new(2.0);
+            figure.snap(62.0);
+            assert_eq!(figure.shown(), 62);
+            // The G after a pull: it settles from 0.62 to 0.13.
+            let (mut last, mut stood) = (figure.shown(), 0.0);
+            for i in 1..=(1.0 * hz) as usize {
+                let g = 13.0 + 49.0 * (-(i as f32) * dt / 0.06).exp();
+                figure.update(g, dt);
+                stood += dt;
+                if figure.shown() != last {
+                    assert!(stood > 0.199, "{hz} Hz: stood for {stood} s");
+                    (last, stood) = (figure.shown(), 0.0);
+                }
+            }
+            assert!((figure.shown() - 13).abs() <= 2, "{hz} Hz: {}", figure.shown());
+            assert!(!figure.moving(), "{hz} Hz");
+            figure.snap(f32::NAN);
+            assert_eq!(figure.shown(), 0);
+        }
     }
 
     #[test]
