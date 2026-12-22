@@ -72,8 +72,9 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::{
     vec2, Affine, Align, BlendMode, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis,
-    ImageId, ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals,
-    Smoothed, SpeedUnit, Spread, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
+    ImageId, ImagePaint, LayerOptions, Layout, LimiterStyle, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect,
+    Shape, Signals, Smoothed, SpeedUnit, Spread, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign,
+    Vec2, View,
 };
 use scene::{
     cross_lines, curve_shift, halo_diameter, kappa, line_offset, spot_width, Bezel, ElevationTrail, FaceGlass, Finish,
@@ -486,6 +487,7 @@ pub struct SynthwaveOutrun {
     housing: bool,
     staging: RevStaging,
     strobe: StrobeClock,
+    limiter_style: LimiterStyle,
     reduced_flash: bool,
     /// The frame clock (s), for the reduced-flash breath.
     t: f32,
@@ -568,6 +570,7 @@ impl SynthwaveOutrun {
             housing: true,
             staging: RevStaging::default(),
             strobe: StrobeClock::default(),
+            limiter_style: LimiterStyle::default(),
             reduced_flash: false,
             t: 0.0,
             gear: HeroGear::new(t),
@@ -720,11 +723,12 @@ impl Cluster for SynthwaveOutrun {
         self.light_moving = (self.light.angle() - before).abs() > 1e-5;
         self.staging
             .update(&sig, self.pal.stages[0], input.tokens.rev_stages.hysteresis_rpm);
-        self.strobe.update(self.staging.limiter, dt);
+        self.limiter_style = input.limiter_style;
+        self.strobe.update(sig.limiter_light_on(input.limiter_style), dt);
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+            self.gear.update_on_limiter(sig.gear, self.staging.limiter, dt);
         }
         self.speed.update(sig.speed);
         self.update_motion(input, dt);
@@ -774,7 +778,7 @@ impl Cluster for SynthwaveOutrun {
         let pulse = self.gear.was_upshift() && self.gear.since_change() < PULSE_S;
         let standby = self.parked > STANDBY_AFTER_S && self.parked < STANDBY_AFTER_S + STANDBY_RAMP_S;
         self.gear.animating()
-            || self.strobe.running()
+            || (self.strobe.running() && self.limiter_style != LimiterStyle::Steady)
             || self.light_moving
             || self.kappa_moving
             || self.boot < BOOT_S
@@ -1036,13 +1040,7 @@ impl SynthwaveOutrun {
     /// all of them strobing in the shift lamp (the only thing that flashes).
     fn draw_crown_lit(&self, p: &mut Painter<'_>, g: &Geo) {
         if self.staging.limiter {
-            let level = if self.reduced_flash {
-                Strobe::breath(self.strobe.t())
-            } else if Strobe::LIMITER.lit(&self.strobe) {
-                1.0
-            } else {
-                0.0
-            };
+            let level = Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), self.limiter_style);
             if level <= 0.0 {
                 return;
             }

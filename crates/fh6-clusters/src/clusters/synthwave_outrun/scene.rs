@@ -174,7 +174,7 @@ pub struct RevStaging {
     pub cells: [bool; CELLS],
     /// At or past the shift rpm (steady; released `hysteresis` under it).
     pub shift: bool,
-    /// On the limiter (`Signals::on_limiter`): only the crown strobes.
+    /// Hold the disc through limiter dips. Only the lamp follows the selected flash style.
     pub limiter: bool,
     /// 0 below the first rev stage, 1 at the shift point: the beam current of the lit slats.
     pub build: f32,
@@ -184,12 +184,12 @@ impl RevStaging {
     /// Advances with this frame's signals. `stage1` is the palette's first rev stage (a fraction
     /// of the shift rpm), `hysteresis` the tokens' `revStages.hysteresisRpm`.
     pub fn update(&mut self, sig: &Signals, stage1: f32, hysteresis: f32) {
-        let rpm = finite_or(sig.rpm, 0.0).max(0.0);
+        let rpm = finite_or(sig.light_rpm(), 0.0).max(0.0);
         let shift = finite_or(sig.shift_rpm, 0.0).max(0.0);
         let idle = finite_or(sig.idle_rpm, 0.0).clamp(0.0, shift);
         let hyst = finite_or(hysteresis, 0.0).max(0.0);
         let stage1 = finite_or(stage1, 0.75).clamp(0.0, 0.99);
-        self.limiter = sig.on_limiter;
+        self.limiter = sig.on_limiter || sig.limiter_held;
         if shift < 1.0 {
             // No usable shift point (a menu, an unknown car): only the limiter shows.
             self.shift = self.limiter;
@@ -701,6 +701,24 @@ mod tests {
             r.update(&s, 0.75, 120.0);
             assert!(on && r.limiter && r.shift, "pct {pct}");
         }
+    }
+
+    #[test]
+    fn the_sun_holds_through_a_limiter_dip_and_releases_with_the_kit() {
+        let mut sig = Signals {
+            rpm: 8100.0,
+            idle_rpm: 900.0,
+            shift_rpm: 8439.0,
+            limiter_held: true,
+            limiter_peak_rpm: 8680.0,
+            ..Signals::default()
+        };
+        let mut staging = RevStaging::default();
+        staging.update(&sig, 0.75, 120.0);
+        assert!(staging.limiter && staging.shift && staging.slats.iter().all(|lit| *lit));
+        sig.limiter_held = false;
+        staging.update(&sig, 0.75, 120.0);
+        assert!(!staging.limiter && !staging.shift);
     }
 
     #[test]
