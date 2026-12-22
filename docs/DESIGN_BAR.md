@@ -8,7 +8,7 @@ Non-negotiable visual, behavioral, and reuse bar for every FH6 WheelDash cluster
 
 Before drawing a single shape in Penpot (Step 2) or running any asset job, every dash thread **must** inspect:
 
-1. **The five shipped golden benchmarks** (`tests/golden/images/<Theme>[_hood]_<state>.png`, 1920×1080 envelope+24 px crops; and `mockups/<Theme>/` if generated locally):
+1. **The five shipped golden benchmarks** (`tests/golden/images/<Theme>[_hood]_<state>.png`, renders at 1920×1080 cropped to the envelope plus 24 px: 768×329 for the cockpit, 928×248 for the hood; and `mockups/<Theme>/` if generated locally):
    - **`LiquidGlass`** (`tests/golden/images/LiquidGlass_01_idle.png` .. `04_drift_braking.png` and `LiquidGlass_hood_01_idle.png` .. `04_drift_braking.png`) — optical glass refraction, dark-field rim lighting, true-black separation.
    - **`PorscheAnalog`** (`tests/golden/images/PorscheAnalog_01_idle.png` .. `04_drift_braking.png`) — Blender-rendered hardware depth, anisotropic metal, dauphine needle, lume, period realism.
    - **`BoschDdu`** (`tests/golden/images/BoschDdu_01_idle.png` .. `04_drift_braking.png`) — motorsport tabular discipline, strict grid, LED lens caps, clean race-tile hierarchy.

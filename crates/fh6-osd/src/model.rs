@@ -228,8 +228,12 @@ pub enum RowId {
     ClusterHeight,
     /// Cluster scale.
     ClusterScale,
+    /// What hides the factory dash: off, the dome, or the carbon plate (`OemDashStyle`).
+    BlockerStyle,
     /// A dash-blocker (scrim) row from the cockpit-fit backend.
     Scrim(u8),
+    /// Learn the car's own dials for the carbon plate (when the backend offers it).
+    LearnGauges,
     /// Re-align the camera ring (when the backend offers it).
     Resync,
     /// The OSD toggle button (remapper).
@@ -614,6 +618,10 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             ] {
                 r.push(id);
             }
+            r.push(RowId::BlockerStyle);
+            if ctx.fit.can_learn() {
+                r.push(RowId::LearnGauges);
+            }
             // Keep one slot for the resync action.
             let room = MAX_ROWS.saturating_sub(r.len() + 1);
             for i in 0..ctx.fit.scrim_rows().len().min(room) {
@@ -675,6 +683,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         | RowId::Preset
         | RowId::Font
         | RowId::LogoZone
+        | RowId::BlockerStyle
         | RowId::CharmStyle
         | RowId::CharmSwing => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
@@ -700,7 +709,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
-        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::OsdButton => RowKind::Action,
+        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::LearnGauges | RowId::OsdButton => RowKind::Action,
         RowId::FactorySwatches | RowId::FaceButtons => RowKind::Info,
     }
 }
@@ -749,11 +758,13 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::CameraPatch => "Camera patch",
         RowId::ClusterHeight => "Cluster height",
         RowId::ClusterScale => "Cluster scale",
+        RowId::BlockerStyle => "Blocker style",
         RowId::Scrim(i) => fit
             .scrim_rows()
             .get(usize::from(i))
             .map_or("Blocker strength", |f| f.label),
         RowId::Resync => "Resync camera",
+        RowId::LearnGauges => "Fit factory dash",
         RowId::OsdButton => "OSD button",
         RowId::HoldTime => "Hold time",
         RowId::AutoPause => "Pause game when open",
@@ -777,7 +788,7 @@ pub fn section(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::FovCockpit => "Field of view",
         RowId::SeatHeight => "Driving position",
         RowId::ClusterHeight => "Cluster",
-        RowId::Scrim(0) => "Dash blocker",
+        RowId::BlockerStyle => "Dash blocker",
         RowId::OsdButton => "OSD",
         RowId::Stats => "Overlay",
         RowId::FaceButtons => "Gearbox",
@@ -1198,6 +1209,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
+            RowId::BlockerStyle => out.write_str(cfg.oem_dash_style.label()),
             RowId::FaceLight => out.write_str(cfg.face_light.name()),
             RowId::CharmStyle => {
                 let theme = theme_for_view(cfg, edit.view);
@@ -1238,6 +1250,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             }
             RowId::Reroll => out.write_str("Roll"),
             RowId::Resync => out.write_str("Run"),
+            RowId::LearnGauges => ctx.fit.learn_status().write(out),
             RowId::OsdButton => {
                 crate::remap::mask_label(cfg.osd_toggle_mask, out);
                 Ok(())
@@ -1461,6 +1474,10 @@ pub fn adjust_with(
                 fit.resync(cfg);
                 Effect::default()
             }
+            RowId::LearnGauges => {
+                fit.learn_gauges(cfg);
+                Effect::default()
+            }
             _ => Effect::default(),
         },
         RowKind::Choice | RowKind::Carousel => adjust_choice(row, d, cfg, edit),
@@ -1519,6 +1536,10 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
         RowId::Cluster => {
             let next = theme_step(theme_for_view(cfg, edit.view), d);
             select_theme(cfg, edit, next)
+        }
+        RowId::BlockerStyle => {
+            cfg.oem_dash_style = cfg.oem_dash_style.step(d);
+            Effect::CHANGED
         }
         RowId::Weather => {
             cfg.weather = cfg.weather().step(d);

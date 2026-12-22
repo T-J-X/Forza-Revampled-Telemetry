@@ -106,7 +106,7 @@ p.scoped(|p| {
 ```
 
 - Gradients: up to 8 stops, `Spread::{Pad, Repeat, Reflect}`, interpolated in linear premultiplied light. Two stops at the same offset make a hard edge. Coordinates are in the shape's local space, so gradients move with transforms.
-- Images: load once in your cluster's constructor with `setup.images.load_file(device, queue, path, svg_size)` (`.png`, `.ktx2` (RGBA8 or BC7, optionally zstd), `.svg` through resvg). Images get mips; `ImageWrap::Repeat` tiles. `p.nine_slice(rect, image, insets, uv_insets, tint)` keeps corners.
+- Images: load once in your cluster's constructor with `setup.images.load_file(device, queue, path, svg_size)` (`.png`, `.ktx2` (RGBA8 or BC7, optionally zstd), `.svg` through resvg). Images get mips; `ImageWrap::Repeat` tiles. `p.nine_slice(rect, image, insets, uv_insets, tint)` keeps corners. `ImagePaint::relight(Relight { swing, center, half, ambient, pool, veil })` lights an image that holds one grey surface rendered under three key positions in its colour channels (red -160°, green -135° at rest, blue -110°): the kit mixes two neighbours by `swing` and adds a soft pool, so a still texture's glints travel with the key for one fill (the scrim's carbon plate).
 - Blend modes: `Normal` (default), `Add`, `Screen`, `Multiply`. A change of blend mode or image starts a new draw call: group draws by blend and image.
 
 ## 4. Light and material
