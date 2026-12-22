@@ -2,17 +2,21 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## Paused 2026-12-16 (usage hold until the 12-22 reset or the Project Lead's ring)
+## Now (2026-12-22)
 
-Done so far: board v3 (R0 PASS 09:37), plate v2 (Asset check PASS, Lead · Design stage 4 PASS for code 13:20), committed 35d94017 and 0c57b2e3 (draft PR 167).
+The hold ended on 2026-12-22. Done: board v3 (R0 PASS), plate v2 (Asset check and stage 4 PASS, replaced by v3), the plate v3 recipe, the dash's code in five files, its telemetry row, probe and race review states, and a draft of `HANDOVER.md`.
 
-Next steps, in order, on resume:
-1. Stage 4 condition (before goldens): the recipe already has `cap_highlights(KNEE 0.12, CEILING 0.30)` (committed WIP, not built). Run the asset-forge clippy, tests and release build on the build lane. Re-render the plate on the local lane, then `git checkout` the four shared ledgers. Check that p95 ≤0.20 and max <0.30, post the top luminance bins to Lead · Design (a mail row plus a `send_message` ring), then commit the plate files.
-2. Dash code: `mod.rs` is the first full draft (WIP, **never compiled yet**). Run `cargo clippy -p fh6-clusters --all-targets -- -D warnings` and `cargo test -p fh6-clusters --lib bionic` through gpu-lock, then fix the API errors. Run rustfmt.
-3. Add the Done-line maths tests: θ_p 45° at the five points, 48 struts, crossings and arc length (the RESEARCH values use r₀ 150; board v3 uses r₀ 176, so state which applies).
-4. `dash_gates`: copy the observed row into TELEMETRY_USAGE_MATRIX after checking each input.
-5. Run preview-export, the visual review, the ≥21-frame flash audit (WCAG 2.3.1) and RL17. Post P5 and P6.
-6. Goldens on WSL lavapipe (twice). Run the perf bench, write HANDOVER.md, then R1-READY to orch-hypercar, the six-lead panel and the merge (rule 16).
+Next, in order:
+1. **Build gate** on the build lane: `asset-forge` clippy, tests and release, then `fh6-clusters` clippy and the dash's tests.
+2. **Plate v3** on the local lane (ComfyUI skin, then Blender in three keys). `git checkout` the four shared ledgers after every run. Measure it with `D:\FH6\dashes\bionic_spaceframe\masters\measure_plate.mjs`: base at most 0.30, highlights at most 0.75 through a knee, bond line at most 0.05 with no red-check pixel, and the frame still fades before the gear and speed in the squint view (Lead · Design's terms of 06:53). FG1 to FG12, a sheet beside `ref_25` at the same size, then Asset check and stage 4.
+3. `dash_gates`; correct the matrix row to what it prints.
+4. `preview-export` with the Porsche logo and with the name TJX; visual review, flash audit over at least 21 frames, RL1 to RL22, IM1 to IM12.
+5. Goldens on lavapipe in WSL, twice (four states and four race states); the live bench (tell TJX first).
+6. The Penpot page: `boards\v3\penpot_import.mjs` with a seat held.
+7. `R1-READY` to orch-hypercar, the six-lead panel and its checker, the merge by rule 16.
+8. After the merge: the compact 1200 x 540 layout, as its own round.
+
+Watch for: **the Limiter light setting** (Strobe, Breath or Steady; branch `claude/limiter-style`, not on `main` yet). In Steady the hub's lens stays lit on the limiter. When it lands, `Rev::strobe` takes it.
 
 ## State on 2026-12-01
 

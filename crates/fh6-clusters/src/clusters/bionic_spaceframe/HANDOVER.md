@@ -1,0 +1,90 @@
+# HANDOVER: Dash · BionicSpaceframe (catalog row 39)
+
+Working draft of the build chat, started on 2026-12-22. Measured values, the direction check and the reviews are added when they exist; until then their sections are not here.
+
+- Branch `claude/dash-bionic_spaceframe`, draft pull request [167](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/167).
+- Target `inspired`: the Czinger 21C's 3D-printed node chassis. Views: cockpit; the hood view shows the cockpit layout at 0.7 scale.
+
+## Penpot
+
+Board v3 passed R0 at Lead · Design on 2026-12-16 (09:37 UTC). It was drawn offline because every Penpot seat was held, and its files are in `D:\FH6\dashes\bionic_spaceframe\boards\v3\` (nine 4K states, `gen3.mjs`). The import to page `07 · BionicSpaceframe` is scripted (`penpot_import.mjs` beside them); the page and board IDs go here and in `README.md`.
+
+## What was built
+
+The dash is one printed casting. Its members follow the two families of log spirals of a Michell torque wheel (r = 176 e^(±t) px), run into webbed nodes, and stand under a Warren-truss beam and round a hub ring. Every readout sits in a part of the casting that has a reason to be there:
+
+| Part of the casting | Shows |
+|---|---|
+| Hub ring, with a double hexagon inside it | the gear |
+| Ten smoked window lenses in the beam | the revs: the only rev scale |
+| One turned lens in the hub's top boss | the limiter's strobe |
+| Left and right hexagon modules | the speed; three tiles |
+| Four turned sockets where the first crossings lie | the tyres |
+| Four lamp lenses under the hub | SPIN, FUEL, LIM, LOCK |
+| The plates in the two column pads | performance index and driven wheels; the car's logo or the driver's name |
+
+Files: `geom.rs` (layout and its maths), `hardware.rs` (the render and the plain frame that replaces it without assets), `motion.rs` (what moves), `readouts.rs` (the figures), `mod.rs` (the `Cluster`).
+
+## Telemetry
+
+Covered by the golden packets: rpm, max rpm, speed, gear, throttle, brake, acceleration, drivetrain, power, boost.
+
+Cited but not yet checked against the game (**check C**); each has a reading for "not sent":
+
+| Field | Used for | When it is not sent |
+|---|---|---|
+| `tire_temp_*` (read as °F, as BoschDdu does) | the four tyre figures, the ring of a hot tyre | no figure |
+| `tire_combined_slip_*` (1.0 = the grip limit) | the ring near the limit and past it | no ring |
+| `tire_slip_ratio_*` | SPIN (rear pair over 1.0 with throttle), LOCK (front pair over 1.0 with brake); both labelled MODEL | dark |
+| `fuel` (0 to 1) | FUEL under 10 %, only once the level has moved 0.5 % since it was first seen | dark; also in free roam, whose tank never drains |
+| `lap_number`, `current_lap`, `last_lap`, `best_lap`, `race_position` | the tiles in an event | the free-roam tiles: power, boost, trip |
+| `car_performance_index` | the left plate | left out; the driven wheels stay |
+
+A lap time that does not exist yet gives its tile to power or boost. No tile ever shows dashes or a false zero. The trip counts the distance driven since the dash was built, on the packet clock, so it starts again when the dash is reloaded.
+
+## Motion plan
+
+| What moves | Driven by | Law | Drawn as |
+|---|---|---|---|
+| Beam windows, gear hexagon, hub reflection, strobe lens, LIM | raw rpm through one state (`motion::Rev`) | on at once; the fill falls in 25 ms; shift and limiter end on their own frame | light added to the rendered lenses |
+| Load-path glint | a change between two forward gears | 4,000 px/s; hub to pads on an upshift, pads to hub on a downshift; none into or out of N or R, with reduced flash, or on returning from the OSD; under the strobe it waits up to 0.25 s | white at 0.6 of ink at most, along two of the members |
+| Casting | lateral g | 4 px per g, 4 px at most, critically damped at 12 rad/s; the figures stay still | the whole casting shifted |
+| Light on the casting | lateral g (`VirtualLight`) | 25° at 1.5 g; once, at the first race start, up from the left in 0.6 s while the gear, speed and revs are already live | cross-fade of the plate's three keys |
+| SPIN, FUEL, LOCK | their condition | on at once, held 0.35 s after its cause, then out in 25 ms | light in the lamp's lens |
+| Tyre rings | combined slip and temperature | at once; a worse ring is held 0.35 s | a ring on the socket's floor |
+
+At idle nothing moves.
+
+## Assets and masters
+
+Recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs`, one command: `asset-forge --masters bionic_spaceframe build --set bionic_spaceframe`. The runtime files, seeds and licences are in `assets/clusters/bionic_spaceframe/ASSETS.md`; the masters are in `D:\FH6\dashes\bionic_spaceframe\masters\`.
+
+- **Casting plate** (Blender): one scene at three key-light azimuths, 2880x1120 16-bit masters, 1440x560 runtime files.
+- **Printed skin** (ComfyUI, seed 68021): the grain of the as-printed metal, pressed into the casting as relief before the render.
+
+Plate v2 passed Asset check and Lead · Design's stage 4 on 2026-12-16. Plate v3 replaces it for the realism bar of 2026-12-21 (`film-grade-hardware`). Lead · Design cleared its seven differences from the board on 2026-12-22 (06:53 UTC): paler blasted aluminium, zinc bolts, a brick bond line at the strut joints, milled lips round the openings, and three small moves that make room for them (beam feet 9 px lower, tyre bosses 3 px larger, module bolts 5 px further out).
+
+## Changes from the real car and from the brief
+
+- The 21C's own cluster is a screen in a carbon binnacle. This dash takes the printed chassis instead: node castings, collared struts with a bond line, webbed crotches, turned bosses, flange bolts (`RESEARCH.md`, parts kept).
+- The brief's 36 px pod strip and 12 px beam channel became the beam's ten windows, so the revs are the casting's own openings (the rev-limiter law).
+- The brief's column mounts at (±420, 210) stand at (±470, 196), as pads that carry a plate.
+- On the limiter only the hub's lens strobes. The windows, the hexagon and LIM hold steady (R0, RL13).
+
+## Shared places touched
+
+- `docs/TELEMETRY_USAGE_MATRIX.md`: this dash's row, and its probe in the Scenarios table.
+- `crates/fh6-clusters/tests/dash_gates.rs`: that probe, "every tyre slipping, off the pedals, low tank".
+- `crates/fh6-clusters/src/review.rs`: this dash in `RACE_PAGE`, for its event tiles (four more renders and goldens).
+- `tools/asset-forge/src/img.rs`: `cap_highlights`, brought over unchanged from commit 2e3b1a14.
+
+## Requests for shared code
+
+- **`ShiftLights` never lands on 0 after a lift** (`common/mod.rs`, `follow`): in f32 the fill stops at about 1e-45, and `pod_color` lights the outermost pods for any fill over 0. This dash has its own floor of 0.02. Sent to the coordinator on 2026-12-22.
+- **KIT GAP: no public lamp type.** Every dash writes its own lens light (body, hot core, spill) and its own hold and decay.
+- **`VirtualLight` has no snap.** After a gap this dash advances it by a second instead.
+
+## What sibling dashes must know
+
+- `Rev` in `motion.rs` turns `ShiftLights::update_split` into one state (rest, build-up, shift, limiter), so no part can change on another frame. It is private to this dash but has no layout in it.
+- A plate drawn with straight cross-fades thickens its edges as the light swings. `hardware.rs` gives the keys shares that add up to one coverage and adds the second key, which is exact as long as nothing of the dash lies under the plate.
