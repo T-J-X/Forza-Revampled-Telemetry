@@ -1054,7 +1054,7 @@ impl MipChain {
     /// The same picture, to be drawn in its own colour: a logo whose colour is part of it (TJX's
     /// pearl), where a maker's white logo takes the dash's ink. A paint's tint keeps two things
     /// to say about it: its opacity, and how light the ink is that it stands in for. The picture
-    /// is as light as that ink, within [`OWN_COLOUR_LEAST`] and [`OWN_COLOUR_MOST`].
+    /// gets [`OWN_COLOUR_LIGHT`] times that light, at most [`OWN_COLOUR_MOST`].
     #[must_use]
     pub fn in_own_colour(mut self) -> Self {
         self.own_colour = true;
