@@ -356,3 +356,69 @@ Parallax proof (Computed): at 30 m/s on 4 m cells the lattice passes at 7.5 cell
 4. Type: brief faces (Saira Condensed 800, Saira Light, Titillium Web 600) or the Apple Vision type set (Nunito 700 / Outfit 500 / Lexend 400). The brief wins unless the coordinator says otherwise.
 5. Lap readout in free roam: hide (recommended) rather than the session-timer fallback.
 6. Section 9's questions 1, 3, 4, 7 and 8 stand; question 9 is answered for the swirl (dropped) and still open for the rumble ripples.
+
+## 12. Decisions of the build (2026-12-16 to 2026-12-22)
+
+Where this section differs from the ones before it, this one wins. It settles sections 9 and 11.7, but for the meaning of a combined slip of 1.0 (check C).
+
+The board is R2.5, `D:\FH6\dashes\geodesic_well\boards\R2_round2\R2.5\`. **Measured** means read off a rendered frame with `visual-review`.
+
+### 12.1 Departures from the brief
+
+| The brief | The dash | Why |
+|---|---|---|
+| Twelve 20 px pods at y −292 | None. The well's rim is the tachometer: both arms fill from the near point to the far point, under the gear. A jewel at the far point is the only part that strobes | Rev-limiter law: the limiter is part of the dash's own form, never a row of lamps beside it. Board R2, passed by Lead · Design on 2026-12-16 |
+| The ring closes at its near point | It closes at its far point, and snaps shut at the shift | The far point sits right under the gear, where the driver already looks |
+| The predicted path is drawn on the floor | No path, and no trail behind the ball | Lead · Design, 2026-12-22: "No. The dent and the ball are the picture, and WindshieldHud already draws a predicted path." With it goes the yaw rate; nothing on the dash reads it now |
+| Lap time, with a timer as its fallback | Hidden in free roam | Lead · Design, 2026-12-22: "Hide it." A timer the game did not send would pose as a lap |
+| The well slides half a sigma per g | It sets off at that rate and eases off toward a limit: `lim (1 - e^(-0.5 s g / lim))`, with its own limit to the side, ahead and back in each view (12.3) | Half a sigma per g ran the rim through the speed from about 0.4 g of throttle, behind the gear under braking, and into the lap time in a fast bend |
+| s = 150, D at most 60 | s = 330 (cockpit and compact) and 360 (hood), D = 0.32 s at rest, + 0.107 s per g, at most 0.427 s: the same shape, larger | At s = 150 the rim is 208 × 91 px, too small for the rank 3 instrument (11.7 item 2) |
+| A 28 px puck with a β notch, tilted by the suspension | A polished steel ball of 52 px (hood 40, compact 56), and a chevron on the sheet for β. No tilt | A ball shows the sheet, the rim and the lights in its mirror; a tilt would not show on it |
+| The β notch always shows | The chevron fades in between 2 and 6 degrees of slip, clear of the ball | A blind reader took it for a hook on the ball. Below 2 degrees it says nothing the driver needs |
+| Lattice pitch 24 px at the near edge | 44 u in the cockpit, 54 u in the hood and compact views, 53 to 86 px at the near edge | With smaller squares the far half of the floor blurs into a grey haze at glance size (blind read, 2026-12-22) |
+| Cell size in steps (N5) | `cell = (v + 8) / 10` metres, without steps | No line is ever doubled or dropped, and the lines pass at `10 v / (v + 8)` a second, always under 10 |
+| The sheet turns with the car's yaw | It passes along the car's velocity and never turns | A turning floor is the strongest cause of sickness (N2, N3) |
+| Lattice fades past 1.5 s of travel | A fixed reach of 1,500 u (compact 1,300 u), with a round far edge | At a standstill 1.5 s of travel is nothing, and the floor would vanish (11.1) |
+
+The RK4 solver of section 4 lives in the tests of [field.rs](field.rs). It draws nothing, but a geodesic goes wrong with any wrong derivative of the sheet, so the flyby, Clairaut's constant and the circle still prove them.
+
+### 12.2 A bright line that streams past is a flash
+
+Stills hide this; only a moving run shows it. On board R2.3 the lattice inside the lit rim was bright. At 136 mph its cross lines pass 8.8 times a second, so every pixel they crossed flashed at that rate (Measured, 24 frames at 60 Hz in the cockpit): 48,880 px² in the worst 10-degree field, where WCAG 2.3.1 allows 21,526, and 169 px tall, where the shift strip may be 42.
+
+The rule, in [motion.rs](motion.rs) as `Flow::keep` and on the board since R2.4:
+
+- A family of lines keeps its light up to 1.5 lines a second and has none left at 2.5. The rails, which stand still when the car drives straight, stay lit.
+- The light a family gives up becomes a steady glow of the sheet: a bowl that brightens from its bottom to the rim, and a pool along the lit arc.
+- The faint grey lattice may stream: at most 0.087 linear over black, under the 0.10 step that counts as a flash.
+- Inside a lit bowl and its halo the grey lattice gives way to the light, and is back 56 px outside the rim. Over the red bowl of the limiter a grey line takes enough red away to count as a red flash (Measured: 8,277 px on the first draft, still 43 px tall at half its light; with the lattice gone only the jewel's own 36 × 26 px flash).
+- With the comfort switch on, nothing streams and every line keeps its light.
+
+### 12.3 Where the rim may go
+
+The rim is the one part that moves among readings that stand still, so its travel is bounded by them, not by the packet. The limits below keep it at least 6 px clear of the side figures, 5 px of the speed and 4 px of the gear, at every load up to 3 g in every direction, and the hood's near wall never turns its back to the eye (Computed; `the_rim_stays_clear_of_every_reading_up_to_three_g` and `every_view_sees_the_whole_cup_under_any_load`).
+
+| View | To the side | Ahead (braking) | Back (throttle) |
+|---|---|---|---|
+| Cockpit | 445 u | 174 u | 85 u |
+| Hood | 486 u | 48 u | 48 u |
+| Compact | 445 u | 174 u | 61 u |
+
+Near 0 g the well still moves at half a sigma per g, so a light touch of the throttle shows as before.
+
+### 12.4 Colours and brightness
+
+While the palette comes from the factory or the family, the dash keeps its own: primary `#539BFF`, accent `#38BDF8`, a white shift, and warning red for the limiter only. It takes the player's palette when that is custom or random. 14 of the 37 brand palettes have a red primary, and a red rim at rest would read as the limiter (Lead · Design, 2026-12-22: yes).
+
+The lit arms are the live reading. At idle and in cruise they are at most 0.48 bright (`#8ABAFF`), under the 0.50 of RL18. From 0.85 of the shift rpm their light gathers toward white, and it is white only from the shift on.
+
+### 12.5 Housing in the wheel delete
+
+- The dash is a HUD, so its pane is frameless: no bezel, no cover glass and no backing plate of its own. Everything unlit is `#000000`. The ball, the rim's steel channel and the jewel stand on the sheet and are the only hardware.
+- In the cockpit with the wheel deleted, the housing round it belongs to orch-scrim and draws only when `housing::shown` says so. It may not put a shadow or a reflection on a reading.
+- In a tight binnacle the dash uses its own compact layout of 1200 × 540: gear cap 168, speed cap 84 in a heavier cut, MPH cap 50, no boost and no lap. Measured at the GT-R's scale of 0.438, the tightest opening: gear at least 16.0:1, speed 7.5:1, MPH 2.6:1. At the Subaru's 0.674: 18.3:1, 10.2:1 and 3.1:1.
+- Open: the look of the housing itself (orch-scrim), and the kit's hook for a compact layout, which does not exist yet.
+
+### 12.6 The blind read (2026-12-22)
+
+One `cold-reviewer` saw eight masked frames of board R2.4 without a name or a note: 8 of 8 right for gear, speed, light stage and rpm zone, in all three views. The findings, and what board R2.5 does about each, are in `boards\R2_round2\R2.4\selfcheck\blind_read_71.md`.

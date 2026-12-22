@@ -9,21 +9,44 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 | Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: the Apple Vision line (world-fixed graphics, parallax), the family's honesty rule, the comfort rules |
 | 1. R&D | web search, the built-in browser | Fetch the GP-B concept art and logo, check B1 to B6 at 1:1, confirm the Gaussian-curvature formula in a printed text if one is found, open the leads of RESEARCH.md §10 (Quilez filterable grids, NASA's GP-B page), measure the benchmark camera pitch |
 | 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory `fh6_kit::perspective`, `shape` polylines, springs, `blue_noise_128.png`, `common/`; record that there is no kit |
-| 2. Penpot | Penpot MCP through a local copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Cockpit and hood boards: lattice, well, puck, path, ring at ρ = s, pods, readouts; the tear; the questions of RESEARCH.md §9 |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The research names no texture: choose at the reuse gate what bespoke asset the exit criteria's ComfyUI line is met by, or report it as a "no" with the reason |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The same for the Blender line |
+| 2. Penpot | Penpot MCP through a local copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `instrument-motion` | Done: board R2.5, cockpit, hood and compact. Audit a moving run of a board (24 frames at 60 Hz through `visual-review flash`), never only its stills (RESEARCH.md 12.2) |
+| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The studio panorama that the steel ball mirrors (SDXL and 4x-UltraSharp, seed 145211) |
+| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets`, `film-grade-hardware` (FG1 to FG12) | The polished steel ball, layer by layer (the panorama, the sheet, the lamps), and the limiter's jewel |
 | 5. First build and direction check | `fh6-visual-review` (DC lines, `cold-reviewer`), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real-versus-render sheet against the GP-B image; the Apple Vision sibling sheet; both views |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Preallocated 64 × 32 vertex buffer, RK4 path with κ_g, CPU projection into polylines of at most 8 segments |
+| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Lattice pieces of about 60 px as `Shape::Line` with butt caps, from the maths in [field.rs](field.rs) and the movers in [motion.rs](motion.rs); no path |
 | 7. Verify | `rust-testing`, `gpu-lock` | Maths tests; CPU bench of the polyline chunks; moiré and flow checks; goldens on WSL lavapipe for both views |
 | 8. Product page | `preview-export` | `mockups/GeodesicWell/index.html` |
 | 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures: κ_g path, well direction, ring at ρ = s, cell LOD, comfort switch |
 | 10. Closing review | the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, the six-lead panel and `review-panel-checker` | Panel hat 3D |
 
+## Motion plan
+
+The movers live in [motion.rs](motion.rs), with no painter and no clock of their own; each has one value a frame, and every part that belongs to it reads that value. "Code" means written and tested; nothing is drawn yet.
+
+| What moves | Driven by | Model and constants (source) | Drawn | Status |
+|---|---|---|---|---|
+| The well under the ball | the felt force, from `g_lat` and `g_long` | Spring 0.168 s, ζ 0.9 on each axis (token `gBall`). Sets off at half a sigma per g (the brief) and eases off toward the view's limit (RESEARCH.md 12.3, computed from the board). A jump over 3 g between two packets holds it 0.2 s (guess) | the sheet, the rim, the jewel, the bowl and the ball's mirror | Code |
+| The well's depth | the size of the same force | 0.32 s, + 0.107 s per g, at most 0.427 s (RESEARCH.md section 4) | the same | Code |
+| The rim's two arms | raw `rpm` between `idle_rpm` and `limiter_rpm` | None: a lit scale follows the raw revs (`instrument-motion`, bar) | light in the rim's channel, from the near point to the far point | Code |
+| The build-up | raw `rpm` from 0.85 of `shift_rpm` (token `revStages`) | Straight line from 0.35 of its light at the first frame to 1 at the shift (guess, seen on the board) | the halo, the core and the arms' heads | Code |
+| The shift | `shift_rpm`; lets go 120 rpm lower (token) | Full on its frame, then an afterglow of 25 ms (token `shiftLights`) | rim white, bowl and halo blue, steady | Code |
+| The limiter's red | `Signals::limiter_held` | Full on its frame, held 0.5 s by the kit, then 25 ms | bowl and halo red, steady | Code |
+| The jewel | `on_limiter` | `Strobe::LIMITER`, 10 Hz, lit on its first frame, a fifth of its light in the dark half (token `limiterStrobe`); a 2 Hz breath or a steady light by `limiter_style` | the lens at the rim's far point, the only strobe | Code |
+| The lattice | `velocity_x`, `velocity_z` | Squares of (v + 8) / 10 m, so at most 10 lines a second (RESEARCH.md 12.1). A family of lines gives its light to a steady glow between 1.5 and 2.5 lines a second (12.2). Still under 0.05 m/s, and with the comfort switch | faint grey lines; the lit threads in the bowl | Code |
+| The slip chevron | the same two | `atan2`, above 5 m/s and moving forward; fades in between 2 and 6 degrees (blind read) | a mark on the sheet beside the ball | Code (angle); the fade comes with the drawing |
+| The tear | `tire_combined_slip_*` over 1.0, heals under 0.9; the drift angle over 6 degrees when the packet has no slip | Opens on 0.102 s, ζ 1 (token `snap`), heals on 0.168 s, ζ 0.9 (token `fast`); one side at a time | the rift, its amber edges and torn threads, the gap in the rim | Code |
+| The upshift's wave | `HeroGear::since_change`, upshifts only | One ridge from the ball to the rim in 0.2 s, 0.027 s high (guess) | the sheet | Code (shape); the clock is the kit's |
+| Start-up | the first `race_on` the dash sees | The sheet is laid outward in 0.6 s (guess, on token `emphasizedDecelerate`); the light runs round the rim and back in 0.35 and 0.30 s (token `ignitionSweep`) | the lattice and the rim | Code |
+| The lamps on the ball, the rim's lips and the shadow | `g_lat` | `common::VirtualLight`: -135° and up to 25° at 1.5 g, 0.150 s, ζ 1 (token `light`) | the ball's lamp layer turns about its centre; lips and shadow are live | With the plates |
+| Speed | `speed` | `Hysteresis` 0.6 (`common::speed`) | figures | With the drawing |
+
+Everything takes its place at once on the first frame, when the race starts or stops, and after a frame of 0.09 s or more. With reduced flash there is no start-up show and no wave. KIT GAP: a layout hook for the compact view.
+
 ## Reuse from the kit and common/
 
 - `fh6_kit::perspective` (the pinhole camera and road-curvature model ported from the ADAS cluster) for the floor camera in both views.
 - `fh6_kit::shape` (`Shape::Polyline` in chunks of at most 8 segments, SDF circles for the puck and pods) and `fh6_kit::anim` (`gBall` spring for well offset and depth, `fast` for the tear's healing, `slow` for the airborne relax).
-- `common::shift` for the twelve pods and their strobe; `common::hero_gear` for the floating gear; `common::speed` (0.6 hysteresis); `common::label` for boost, lap and LogoZone.
+- `common::hero_gear` for the floating gear; `common::speed` (0.6 hysteresis); `common::label` for boost, lap and LogoZone.
 - `common::adas_road` is the family's road scene; this dash has no road, so take only its camera and fade conventions if they fit, never its road.
 - `assets/glass/blue_noise_128.png` ([file](../../../../../assets/glass/blue_noise_128.png)) to dither the lattice's far fade.
 - `housing.rs`, `review.rs` (both views in the review states).
@@ -32,17 +55,18 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 ## Assets
 
 - Pre-build kit: none ([PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md): procedural only by its brief).
-- Recipe: [geodesic_well.rs](../../../../../tools/asset-forge/src/recipes/geodesic_well.rs), registered and empty.
-- Commands (each through `gpu-lock run --lane cloud`):
-  - `cargo run --release -p asset-forge -- --lane cloud --masters geodesic_well build --set geodesic_well`
+- Recipe: [geodesic_well.rs](../../../../../tools/asset-forge/src/recipes/geodesic_well.rs): the panorama, 13 Blender passes, the knees and the sprites.
+- Commands (the card's jobs through `gpu-lock run --lane local`, rule 15), with the release `asset-forge`:
+  - `GEODESIC_WELL_PREVIEW=1 asset-forge build --set geodesic_well`: a small test render, no runtime files
+  - `GEODESIC_WELL_STAGE=render asset-forge build --set geodesic_well`: the card's part of the full run; the same command without it then does the CPU's part outside the lane
   - The dash has no pre-build kit, so `prebuild geodesic_well` has nothing to make.
-- The brief's Phase 6 line is procedural only (a 64 × 32 grid, SDF puck, pods and ring; MSDF atlases Saira Condensed 800, Saira Light, Titillium Web 600). CLUSTER_PROMPT's exit criteria still ask for one bespoke ComfyUI and one bespoke Blender asset used in the cluster; the thread names them at the reuse gate and board, or reports the line in the handover.
+- The brief's Phase 6 line is procedural only. The two bespoke assets are the panorama and the steel ball that mirrors it (Lead · Design's general rule B, 2026-12-22, allows exactly this).
 - Masters go to `D:\FH6\dashes\geodesic_well\masters\`; the Drive folder is the fallback.
 
 ## Penpot
 
 - Page `07 · GeodesicWell` in the master file; see [PENPOT.md](../../../../../docs/design/PENPOT.md).
-- Page and board IDs: not recorded. Write them into [README.md](README.md) and `HANDOVER.md` when made.
+- Page and board IDs: [README.md](README.md). Board R2.5 is on D: and waits for a Penpot seat.
 - Export the boards to `D:\FH6\dashes\geodesic_well\boards\`.
 
 ## Review commands
