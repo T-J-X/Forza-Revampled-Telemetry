@@ -56,9 +56,9 @@ const TURN_DEG: [f32; 2] = [-70.0, 35.0];
 
 /// 95th percentile and brightest light of each part as rendered: the highest reading over its three
 /// pictures, by the plate gate (this dash's `ASSETS.md`) and by the pre-check, whichever is stricter.
-const METER_LIGHT: [f32; 2] = [0.414, 0.638];
-const FRAME_LIGHT: [f32; 2] = [0.343, 0.617];
-const RING_LIGHT: [f32; 2] = [0.469, 0.638];
+const METER_LIGHT: [f32; 2] = [0.254, 0.305];
+const FRAME_LIGHT: [f32; 2] = [0.172, 0.309];
+const RING_LIGHT: [f32; 2] = [0.195, 0.266];
 
 /// The renders of each part. A set counts only when it is whole.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -204,11 +204,16 @@ fn rect([x, y, w, h]: [f32; 4]) -> Rect {
 }
 
 impl KoenigseggGyro {
+    /// How far the light has swung from its rest key, from one outer key (-1) to the other (1).
+    pub(super) fn swing(&self) -> f32 {
+        super::finite((self.light.angle().to_degrees() - REST_DEG) / SWING_DEG).clamp(-1.0, 1.0)
+    }
+
     /// The metal behind the glass and round it, on the frame's pivot.
     pub(super) fn draw_hardware(&self, p: &mut Painter<'_>, g: &Geom) {
         let light = self.light.angle();
         let turned = light.to_degrees() - REST_DEG;
-        let still = Mix::key(turned / SWING_DEG);
+        let still = Mix::key(self.swing());
         self.draw_meter(p, still, light);
         self.draw_frame(p, g, turned);
         let level = face_light::metal(self.face, RING_LIGHT[0], RING_LIGHT[1]);

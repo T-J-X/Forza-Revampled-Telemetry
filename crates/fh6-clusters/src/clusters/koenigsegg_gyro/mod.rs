@@ -1,7 +1,8 @@
 //! Koenigsegg Gyro (`ClusterTheme::KoenigseggGyro`), catalog row 11: Hypercar, Classic Analog,
 //! cockpit. The Jesko SmartCluster (`RESEARCH.md`; board v5 final, R0 PASS 2026-12-22): a polished
 //! frame that turns with the wheel round a screen whose round core stays level, and the Jesko's
-//! pendulum G-meter beside it. Everything on the glass is drawn live (`screen.rs`); the metal is
+//! pendulum G-meter beside it. Everything behind the glass is drawn live (`screen.rs`), and the frame's
+//! shadow and a window's light lie on it (`glass.rs`); the metal is
 //! rendered in Blender (`hardware.rs`, assets in `assets/clusters/koenigsegg_gyro/`, recipe
 //! `tools/asset-forge/src/recipes/koenigsegg_gyro.rs`). Where a part stands is `geom.rs`; what moves
 //! it, and how, is `motion.rs`.
@@ -51,6 +52,7 @@ use crate::common::hero_gear::HeroGear;
 use crate::common::VirtualLight;
 
 mod geom;
+mod glass;
 mod hardware;
 mod motion;
 mod screen;

@@ -11,9 +11,9 @@ use fh6_kit::{
 };
 
 use super::geom::{
-    corner_cell, corner_light, lit, polar, Figures, Geom, Icon, Size, BAR_AT, BOOST_AT, CORNER_CELLS, ENDS, ENDS_CAP,
-    HP_AT, KW_AT, LABEL_R, MAKER_ART, MAKER_BARS, MAKER_BOX, MAKER_CUT, MAKER_LEAN, NAME, POWER_AT, RPM_WORD, SIDES,
-    SMALL_CAP, TRIP, TWO_DIGITS,
+    corner_cell, corner_light, lit, polar, rise, Figures, Geom, Icon, Size, BAR_AT, BOOST_AT, CORNER_CELLS, ENDS,
+    ENDS_CAP, HP_AT, KW_AT, LABEL_R, MAKER_ART, MAKER_BARS, MAKER_BOX, MAKER_CUT, MAKER_LEAN, NAME, POWER_AT, RPM_WORD,
+    SIDES, SMALL_CAP, TRIP, TWO_DIGITS,
 };
 use super::motion::Trip;
 use super::KoenigseggGyro;
@@ -126,7 +126,7 @@ fn scale_cell(p: &mut Painter<'_>, side: f32, r: [f32; 2], ends: [f32; 2], head:
         cell(p, side, r, ends, dark);
     }
     if let Some(part) = part {
-        cell(p, side, r, part, light);
+        cell(p, side, r, part, dark.lerp(light, rise(ends, part)));
     }
 }
 
@@ -213,6 +213,9 @@ impl KoenigseggGyro {
                 self.draw_surround(p, g, &c);
             });
             self.draw_core(p, g, &c);
+            if g.size == Size::Full {
+                self.draw_glass(p, g);
+            }
         });
     }
 

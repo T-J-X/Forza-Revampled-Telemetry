@@ -83,6 +83,14 @@ pub(super) fn lit(cell: [f32; 2], head: f32) -> Option<[f32; 2]> {
     (cell[1] - head > 0.05).then(|| [cell[0].max(head), cell[1]])
 }
 
+/// The share of its light that the lit `part` of a cell shows: it comes up over the first degree and a
+/// half. At full light its first pixel or two would stand on the cell's end as a white line.
+pub(super) fn rise(cell: [f32; 2], part: [f32; 2]) -> f32 {
+    const WHOLE: f32 = 1.5;
+    let t = ((part[1] - part[0]) / WHOLE.min(cell[1] - cell[0])).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// The band across the middle: half height, tip and the length of its pointed ends.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Band {
@@ -922,6 +930,19 @@ mod tests {
                 cells.iter().filter(|c| **c == Some(true)).count() <= 1,
                 "{i}: {cells:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_cells_light_comes_up_with_its_lit_part() {
+        for g in [FULL, COMPACT] {
+            for c in g.revs.cells().chain(g.fans.into_iter().flatten().flat_map(Fan::cells)) {
+                assert!((rise(c, c) - 1.0).abs() < 1e-4, "{c:?} lit whole");
+                // The first pixel, 0.32 degrees of the ring, stays close to the dark cell under it.
+                assert!(rise(c, [c[1] - 0.32, c[1]]) < 0.24, "{c:?}");
+                let light = |i: i32| rise(c, [c[1] - i as f32 * 0.01, c[1]]);
+                assert!((0..150).all(|i| light(i + 1) >= light(i) && light(i + 1) - light(i) < 0.02));
+            }
         }
     }
 
