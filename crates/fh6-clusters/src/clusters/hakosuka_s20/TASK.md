@@ -7,6 +7,7 @@
 - On the branch, not on `main`: the recipe and the Blender parts at r5 sizes, with the curved throat since 2026-12-22 (`a4023cc9`). The dash itself is not written: `mod.rs` is the scaffold on the branch and on `main` (`9cdcf267`). Nothing is uncommitted, and `main` is merged in (`505aeaa1`).
 - The curved throat works: soft reflections that move with the light, static p95 0.036 and peak 0.342 on both keys. It has no grain, no cone and no broken ring yet, so it did not go to Asset check: r6 replaces it. Beside the car: `renders\2026-12-16_blender_r5c\ref13_vs_straight_vs_curved.png` in the dash's folder.
 - Lead · Design passed board r5 (R0, 2026-12-16 10:52, with Blender as the next step; now r6 goes first) and sent back the v3 parts before it (10:40: the cowls read as flat discs). Asset check has no row for the r5 parts.
+- GitHub's check of `d017c5b6` (run 51152872969, 2026-12-22): every test and every build green. `lint` is red on the formatting of two inherited recipes, `glyph_dot_matrix.rs` and `synthwave_outrun.rs`, and stops there, so clippy has not run on the merged head. Leave both as they are: they do not come along to the final branch. This dash's own recipe is formatted.
 - No mailbox row is open (2026-12-22). Lead · Design's answers 179 to 183 stand in item 1; the second hand does not return.
 - Needs: Penpot and a review, then the 3070, then a build slot, WSL goldens and a panel seat.
 - These pages were rewritten on 2026-12-21 from `3e1a737a`. The old ones are in `D:\FH6\dashes\hakosuka_s20\archive\pages_2026-12-21\`.
@@ -75,7 +76,8 @@ Done when: the flash audit over at least 21 held frames finds only the jewel; th
 
 ### 6. Handover, closing review, panel, merge
 Lane: a review, a panel seat, WSL goldens
-Before `ready`: take the 39 files of other dashes off the branch in one commit, `git checkout origin/main -- <path>` for the 15 that `main` has and `git rm` for the other 24. They belong to GlyphDotMatrix, GtrNismoMfd, SynthwaveOutrun, ZNismoSport and `categories/retro`. `git diff --name-only origin/main...HEAD` may then show only this dash's own files (Lead · TJX desk, 2026-12-22, `orchestrators\codex\BOARD.md` no. 92). That is newer than orch-retro's "keep them" of 2026-12-16.
+Before `ready`: a fresh branch, never a removal commit on this one (orch-retro, 2026-12-22 19:52 UTC). `git fetch origin main`, `git switch -c claude/dash-hakosuka-s20-final origin/main`, then `git checkout claude/dash-hakosuka-s20-b617af -- <path>` for this dash's own paths only: its module folder, its assets, its recipe, its goldens. Its row of the telemetry matrix goes in by hand. Commit, push, draft PR, GitHub's check and the goldens on that head, then `ready`. This branch stays as it is, and PR 173 is closed with one line that names the new one. On the branch for `main`, `git merge-base --is-ancestor 10b28616 HEAD` must end with 1.
+Why: HakosukaS20, ZNismoSport, GtrNismoMfd and SynthwaveOutrun share orch-retro's 32 commits, which hold 39 files of other dashes. Once a commit that takes them off is on `main`, the next of the four that merges `main` loses its own copies without a conflict. Tried on the real branches on 2026-12-22: with the removal commit SynthwaveOutrun loses 5 files and 133 lines of research and ZNismoSport 151 lines; with a fresh branch nobody loses anything.
 Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed or reported, and `MERGED HakosukaS20` is posted.
 - Done: no
 
