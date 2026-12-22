@@ -16,8 +16,8 @@ use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, Signa
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
 use fh6_osd::{
-    draw, ConfigOnlyFit, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _, RevsEdit,
-    RevsMode, RevsView,
+    draw, ConfigOnlyFit, DynoShow, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _,
+    RevsEdit, RevsMode, RevsView,
 };
 use std::fmt::Write as _;
 use std::path::Path;
@@ -474,10 +474,26 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "37_limiter_light_breath",
-        caption: "Cluster tab · Limiter light at 2 Hz breath (reduced flash); never off",
+        caption: "Cluster tab · Limiter light at 2 Hz breath: the live view holds the dash on its limiter",
         drive: false,
         setup: |h, c| {
             c.limiter_style = LimiterStyle::Breath;
+            revs_state(h, c, review_car(true), RowId::LimiterStyle)
+        },
+    },
+    OsdState {
+        name: "38_limiter_light_strobe",
+        caption: "Cluster tab · Limiter light at 10 Hz strobe, in its lit half: the live view holds the dash on its limiter",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::LimiterStyle),
+    },
+    OsdState {
+        name: "39_limiter_light_none",
+        caption: "Cluster tab · Limiter light on a dash whose limiter never flashes: its help line says so",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::AmgMbuxSupersport;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
             revs_state(h, c, review_car(true), RowId::LimiterStyle)
         },
     },
@@ -737,8 +753,14 @@ pub fn render_all(
         let live_logo = if host.revs() == RevsView::NoCar { &no_logo } else { logo };
         let mut live = Live::new(ctx, kit, tokens, assets, cars, live_logo, &cfg, view, charm_override);
         // As the overlay does: the dyno runs on the current car's revs, near the top while a
-        // revs row has focus.
-        live.dyno.set_engine(host.dyno_engine(), host.revs_focused(&cfg));
+        // revs row has focus and on the limiter while the Limiter light row has it. That row is
+        // rendered 0.73 s after a press: from the other light to this one, on the limiter at once.
+        let show = host.dyno_show(&cfg);
+        if let DynoShow::Limiter(style) = show {
+            live.dyno
+                .set_engine(host.dyno_engine(), DynoShow::Limiter(style.step(1)));
+        }
+        live.dyno.set_engine(host.dyno_engine(), show);
         let palette = live.palette;
         let base = Layout::from_config(&cfg, tokens, view, (W, H));
         for i in 0..45 {

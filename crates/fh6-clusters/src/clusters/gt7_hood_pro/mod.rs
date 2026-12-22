@@ -214,6 +214,8 @@ struct RevBar {
     over: bool,
     /// On the limiter (`Signals::on_limiter`) the whole bar strobes.
     limiter: bool,
+    /// The driver's limiter style; set before each update.
+    style: LimiterStyle,
     /// Seconds on the limiter (wrapped at 1 s, a whole number of strobe and breath periods);
     /// `None` off it.
     since: Option<f32>,
@@ -224,7 +226,8 @@ impl RevBar {
     /// shift point, strobing only on `Signals::on_limiter`. The frame that reaches the limiter
     /// reads 0 on the strip's clock, so the strobe starts on its lit phase whatever the app's
     /// clock reads. With `no_shift_cue` (RL17) neither the alert nor the shift state shows; the
-    /// limiter still does.
+    /// limiter still does. In the breath and steady styles the limiter state also holds through a
+    /// bounce off the limiter ([`Signals::limiter_light_on`]).
     fn update(&mut self, sig: &Signals, palette: &Palette, ticks: usize, dt: f32, fresh: bool) {
         // No backlash: the limiter's bounce sits above the shift point, where the whole bar is
         // lit, and inside the 590 rpm alert range a held rpm would draw a pull LEDs behind.
@@ -238,8 +241,10 @@ impl RevBar {
         } else {
             0.0
         };
-        self.limiter = known && sig.on_limiter;
-        self.over = known && (self.limiter || (cue && shift >= if self.over { 1.0 - h } else { 1.0 }));
+        self.limiter = known && sig.limiter_light_on(self.style);
+        // Between two bounces off the limiter the shift state stays: the bar is full and steady.
+        self.over = known
+            && (self.limiter || sig.shift_look_holds() || (cue && shift >= if self.over { 1.0 - h } else { 1.0 }));
         let stage = palette.stages[2];
         self.alert = known && (self.over || (cue && shift >= if self.alert { stage - h } else { stage }));
         // GT7's strip: dark below the alert, lit across the alert range, full while it strobes.
@@ -515,6 +520,7 @@ impl Cluster for Gt7HoodPro {
         let g = &HOOD;
         let fresh = self.fresh;
 
+        self.rev.style = input.limiter_style;
         self.rev.update(&sig, input.palette, g.ticks, dt, fresh);
         if fresh {
             self.gear.snap(sig.gear);
@@ -558,8 +564,9 @@ impl Cluster for Gt7HoodPro {
             } else {
                 slip >= SLIDE_ON_DEG && moving >= SLIDE_MIN_MS
             };
-        // The limiter lamp is the shared latch on the car's limiter (0.985 in, 0.975 out).
-        self.limiter = self.rev.limiter;
+        // The limiter lamp: the shared latch on the car's limiter (0.985 in, 0.975 out), held
+        // through a bounce off it, so the lamp never blinks (the note under RL13).
+        self.limiter = self.rev.limiter || (finite(sig.limiter_rpm) >= MIN_LIMITER_RPM && sig.limiter_held);
 
         self.light.update(sig.g_lat, dt);
         self.fresh = false;
@@ -1331,13 +1338,12 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        crate::no_gpu::assert_follows_the_limiter_style(
-            fh6_core::ClusterTheme::Gt7HoodPro,
-            Gt7HoodPro::new,
-            |dash, pal| {
-                let (body, head) = dash.rev.colors(pal, dash.limiter_style);
-                vec![Some(body), Some(head), Some(dash.rev.core(pal, dash.limiter_style))]
-            },
-        );
+        let lights = |dash: &Gt7HoodPro, pal: &Palette| -> Vec<Option<Color>> {
+            let (body, head) = dash.rev.colors(pal, dash.limiter_style);
+            vec![Some(body), Some(head), Some(dash.rev.core(pal, dash.limiter_style))]
+        };
+        let theme = fh6_core::ClusterTheme::Gt7HoodPro;
+        crate::no_gpu::assert_follows_the_limiter_style(theme, Gt7HoodPro::new, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, Gt7HoodPro::new, lights);
     }
 }
