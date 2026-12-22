@@ -4,7 +4,7 @@
 
 - Stage: plates. Board v4.2 passed R0 on 2026-12-22 21:02 UTC; Lead · Design wants a quick proof of the whole Blender scene first, on the sheet of `beside_film.py`, with one limiter picture beside it
 - On `main`: the scaffold, four scaffold goldens and the prebuild kit. Nothing of the design is merged.
-- On the branch: the cluster code draws board v4.2 since 2026-12-22 (`27382cea`): both dials, the gear and speed windows, the limiter's parts, the three display pages, on plain bodies (`hardware.rs`) that stand in for the plates. The recipe is still v4.1's, and the sprites of plate run 2 (`54fac489`, not passed) are no longer drawn: F43 lists them at the end.
+- On the branch: the cluster code draws board v4.2 since 2026-12-22 (`27382cea`): both dials, the gear and speed windows, the limiter's parts, the three display pages, on plain bodies (`hardware.rs`) that stand in for the plates. The recipe is v4.2's since 2026-12-22: one scene, every plate out of it.
 - Board v4.2 is drawn and checked (2026-12-22): `D:\FH6\dashes\skyline_r34_mfd\boards\v4.2\`, generator `gen42.mjs`, 22 states in `png\`, sheets and printed checks in `check\`, the photo measurements in `measure\`. Board v4.1 passed R0 on 2026-12-16; v4.2 follows Lead · Design's answers 175 and 176.
 - Not one of the eight dashes at work this week (BRIEFING, 2026-12-22): TJX asked for it in this chat. Work that needs no lane goes on; the 3070 goes to the eight first.
 - Needs: a build slot, the 3070, goldens and a panel seat.
@@ -17,7 +17,7 @@ New orders of 2026-12-22 that count here: no letter or figure is baked into a pl
 
 **The plates are split already** (`scene.rs`, `plate(Layer)`, tested): housing, fittings (what stays when the driver switches the housing off), and the two faces as sheen (black paint, added) and as paint (grey 0.8 minus the sheen, tinted to the face colour). All come out of the one scene at three angles of the light, without the needles. Needles: one sprite set for both dials, which are of one size. Their shadow is the needle's own shape moved by a fixed step away from the light, soft, so the kit draws it. Still to write: the build that renders and ships them (the old recipe `skyline_r34_mfd.rs` shows the pattern, `hero::ship` with `Ship::film` the finish), the needle's sprites and the REV. lamp's light. The Project Lead's five points on look 1 (22:31) are in the scene since `61323221`: crowned panel, black rings with a gleam, lighter plastics with grain, needles lit from their middle, TJX's logo (`compose.py` sets it).
 
-Beside it, without the card: the dash's row in `binnacle.rs`, the OSD rows of its options, the limiter pull at 1:1 against `boards\v4.2\png` (first renders: `renders\2026-12-22_code-v4.2`), and the history and G pages on a render, with all-wheel drive (F17, F20).
+**Next, in this order:** (1) look test 2 is in the card's line (`renders\2026-12-22_look-unit2`): lay print and lamps over it, put it beside the film and beside `photo_tach.png`, correct `scene.rs` until the film question is yes, then send the proof to Lead · Design. (2) Without the card: draw the pictures of `recipes/skyline_r34_mfd.rs` in `hardware.rs`, with the plain shapes as the fallback. Every option as a picture: `R34_LOOKS=<folder> cargo test -p fh6-clusters --lib skyline_r34_mfd::looks` (`looks.rs`); the 22 board states are the measure, and the pages, the presets, km/h and no housing match it since 2026-12-22. (3) The dash's row in `binnacle.rs` comes with the goldens; the OSD writes the option rows.
 
 ## Left, in order
 
@@ -33,11 +33,11 @@ Done when: Lead · Design has answered R0 for v4.2 with a yes or no on every poi
 Lane: a build slot
 Work down the Blender plan in SKILLS.md, and straighten the panel's flanks (`panel_sdf`, `PANEL_BLEND`). Ask the coordinator for the grain direction before you start; the way round it is in SKILLS.md, "Gaps". The film's light, rims and finishes (`Rig::film`, `Plate`, `EdgeSpec`, `Screen`) are in this branch since `37c37583`, out of Tools · Blender's PR 268: use them, write none of your own. PR 268 has to be on `main` before this dash merges. One dark scene in layers: the case, the panel with real thickness, the wells with a wall, the faces below, needles with a body and a cast shadow. Give each correction a test: straight flanks, the bar longer than the cap, screws at 3 and 9 o'clock, no texture on the housing.
 Done when: the recipe's tests pass, and `findstr` finds a new phrase of it in the built `asset-forge.exe`.
-- Done: no
+- Done: the scene in layers and the step that ships it, 14 tests (2026-12-22); still open: its look beside the film
 
 ### 3. Plates to the film's bar: one render, one check
 Lane: the 3070, a review
-Before it, build `dial_print_v3` again: it is older than the seam fix `c8eb8d7b`. Delete the `.fp` file beside the picture, build, and test the tile with `asset-forge tile-vet <png>`. All sprites in one job, in three light angles. First question, before the photo and the numbers: `beside_film.py` puts the plate beside TJX's film render at the size on the screen, and Lead · Design or the Project Lead says whether it is as real. One sheet at 1:1 shows the photo, film still 02 and the plate. One row in the Asset check inbox holds the exact paths, the answers to FG1 to FG12, and `dial_print_v3`, which only the chat itself has passed (A4, A11). `pod_plastic_v3` drops out and needs no check. Then stage 4.
+The step is written: `asset-forge -- build --set skyline_r34_mfd` renders the plates, the needle in eight lights and the lamps' light (`recipes/skyline_r34_mfd.rs` says how the dash lays them over one another). No part uses a ComfyUI picture any more, `dial_print_v3` included: the car's own faces are a smooth printed film, and at their brightness no grain shows. All sprites in one job, in three light angles. First question, before the photo and the numbers: `beside_film.py` puts the plate beside TJX's film render at the size on the screen, and Lead · Design or the Project Lead says whether it is as real. One sheet at 1:1 shows the photo, film still 02 and the plate. One row in the Asset check inbox holds the exact paths and the answers to FG1 to FG12. Then stage 4.
 Done when: `VERDICTS.md` says PASS for the print and every sprite, and Lead · Design has passed the plates at 1:1.
 - Done: no
 

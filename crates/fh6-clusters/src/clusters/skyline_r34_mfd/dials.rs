@@ -24,6 +24,10 @@ const SHORT_MPH: [f32; 2] = [0.845, 0.03];
 const BIG: f32 = 0.146;
 const SMALL: f32 = 0.094;
 const MILES: f32 = 0.134;
+/// The km/h face holds wider numbers, so they are a little smaller and the small scale lies further in:
+/// the figures' height, and where that scale's ticks begin on either face.
+const KILOMETRES: f32 = 0.121;
+const INNER: [f32; 2] = [0.497, 0.482];
 /// Dark figures on a light face look thinner, so they are this much taller.
 const ON_PAPER: f32 = 1.14;
 /// Where the car's own figures stand on its scale of 10, from 0 to 10.
@@ -201,6 +205,8 @@ impl SkylineR34Mfd {
     pub(super) fn draw_speedometer(&self, p: &mut Painter<'_>) {
         let (c, look) = (SPEEDO, &self.look);
         let scale = SpeedScale::of(self.unit);
+        let km = self.unit == SpeedUnit::Kmh;
+        let (high, inner) = if km { (KILOMETRES, INNER[1]) } else { (MILES, INNER[0]) };
         self.bodies.draw_well(p, c, look);
         for (v, long) in scale.ticks() {
             tick(
@@ -214,9 +220,16 @@ impl SkylineR34Mfd {
                 continue;
             }
             let (angle, label) = (scale.angle(v), model::fixed(v, 0));
-            let w = [0.11, 0.222, 0.284][label.as_str().len().clamp(1, 3) - 1];
-            let r = seat(angle, w, MILES) + if v > 0.0 { 0.004 } else { 0.02 };
-            let face = (self.figure_face(), MILES * R);
+            // The hundreds with a narrow 1 are narrower than the others.
+            let w = match label.as_str().len() {
+                1 => 0.11,
+                2 => 0.222,
+                _ if km && v >= 200.0 => 0.33,
+                _ => 0.284,
+            } * high
+                / MILES;
+            let r = seat(angle, w, high) + if v > 0.0 { 0.004 } else { 0.02 };
+            let face = (self.figure_face(), high * R);
             print(
                 p,
                 Vec2::polar(c, r * R, angle),
@@ -235,8 +248,8 @@ impl SkylineR34Mfd {
         for (v, long) in other.ticks().take_while(|(v, _)| *v <= scale.end * per) {
             let angle = scale.angle(v / per);
             let line = Shape::Line {
-                a: Vec2::polar(c, 0.497 * R, angle),
-                b: Vec2::polar(c, 0.522 * R, angle),
+                a: Vec2::polar(c, inner * R, angle),
+                b: Vec2::polar(c, (inner + 0.025) * R, angle),
                 width_a: 2.0,
                 width_b: 2.0,
                 cap: Cap::Butt,
@@ -244,7 +257,7 @@ impl SkylineR34Mfd {
             p.fill(&line, look.fine);
             if long {
                 let (label, h) = (model::fixed(v, 0), 0.055);
-                let r = seat(angle, 0.04 * label.as_str().len() as f32, h) - LONG[0] + 0.497;
+                let r = seat(angle, 0.04 * label.as_str().len() as f32, h) - LONG[0] + inner;
                 let face = (self.faces.legend, h * R);
                 print(
                     p,

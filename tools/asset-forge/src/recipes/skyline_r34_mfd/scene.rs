@@ -61,6 +61,19 @@ const LEDGE: f32 = 49.5;
 const KEYS: [f32; 4] = [-593.0, 57.0, 44.0, 22.0];
 const PAIRS: f32 = 12.0;
 
+/// The pictures' frames (x, y, w, h): the whole unit, the two dials, the dials with the REV. lamp beside
+/// them, the lamp with the light round it, and a needle upright on its pivot.
+const UNIT: [f32; 4] = [-728.0, -326.0, 1456.0, 532.0];
+const DIALS: [f32; 4] = [-224.0, -250.0, 914.0, 420.0];
+const BESIDE: [f32; 4] = [-338.0, -250.0, 1028.0, 420.0];
+const GLOW: [f32; 4] = [LAMP[0] - 60.0, LAMP[1] - 60.0, 120.0, 120.0];
+const UPRIGHT: [f32; 4] = [-10.0, -180.0, 20.0, 236.0];
+
+/// A frame rendered at twice its size on the screen.
+fn framed([x, y, w, h]: [f32; 4]) -> Frame {
+    Frame::rect(x, y, w, h).scaled(2.0)
+}
+
 /// What of the unit is lit.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Lit {
@@ -759,17 +772,20 @@ fn own_lights() -> [Light; 3] {
     ]
 }
 
-/// The whole unit with its needles at `turn` (rev counter and speedometer, degrees clockwise from 12).
-pub fn unit(turn: [f32; 2], lit: Lit) -> Result<Scene> {
-    let mut s = Scene::new(
-        "skyline_r34_mfd_unit",
-        Frame::rect(-728.0, -326.0, 1456.0, 532.0).scaled(2.0),
-    );
-    s.rig = Rig::film(1456.0).at(0.0, -60.0, 0.0);
+/// An empty scene in the unit's light, seen from the driver's seat, at the rest angle of the light.
+fn stage(name: &str, frame: [f32; 4]) -> Scene {
+    let mut s = Scene::new(name, framed(frame));
+    s.rig = Rig::film(UNIT[2]).at(0.0, -60.0, 0.0);
     s.rig.lights.extend(own_lights());
     s.eye = Some([0.0, -60.0, 1400.0]);
     s.passes = Passes::BEAUTY;
     s.swing.clear();
+    s
+}
+
+/// The whole unit with its needles at `turn` (rev counter and speedometer, degrees clockwise from 12).
+pub fn unit(turn: [f32; 2], lit: Lit) -> Result<Scene> {
+    let mut s = stage("skyline_r34_mfd_unit", UNIT);
 
     s.add(shroud(
         "shroud",
@@ -816,6 +832,9 @@ pub enum Layer {
     /// The two faces in a paint of this grey. In black only their sheen is left; what a light one shows
     /// more than that is the paint's own light, which the dash takes in the colour of the driver's face.
     Faces(f32),
+    /// The display's front glass alone: what it mirrors, to add over the live picture. The housing's plate
+    /// has a hole there, so the picture lies in its frame.
+    Screen,
 }
 
 impl Layer {
@@ -824,10 +843,21 @@ impl Layer {
         let face = part.ends_with("_face");
         let fitting = ["_wall", "_cap", "_screw_", "gear_glass", "odometer", "rev"];
         let fitting = !face && fitting.iter().any(|f| part.contains(f));
+        let glass = part == "screen_glass";
         match self {
             Layer::Faces(_) => face,
             Layer::Fittings => fitting,
-            Layer::Housing => !face && !fitting,
+            Layer::Screen => glass,
+            Layer::Housing => !face && !fitting && !glass,
+        }
+    }
+
+    fn frame(self) -> [f32; 4] {
+        match self {
+            Layer::Housing => UNIT,
+            Layer::Fittings => BESIDE,
+            Layer::Faces(_) => DIALS,
+            Layer::Screen => SCREEN,
         }
     }
 
@@ -837,22 +867,25 @@ impl Layer {
             Layer::Fittings => "skyline_r34_mfd_fittings",
             Layer::Faces(grey) if grey < 0.1 => "skyline_r34_mfd_faces_sheen",
             Layer::Faces(_) => "skyline_r34_mfd_faces_paint",
+            Layer::Screen => "skyline_r34_mfd_screen",
         }
     }
 }
 
-/// One plate of the unit, at the three angles of the light: the scene as it stands in the car, without the
-/// needles, which move and so are sprites of their own.
-pub fn plate(layer: Layer) -> Result<Scene> {
-    let dark = Lit {
-        needles: 0.0,
-        rev: false,
-    };
-    let mut s = unit([0.0; 2], dark)?;
+/// The unit without its needles, which move and so are sprites of their own. The REV. lamp is on or off.
+pub fn still(rev: bool) -> Result<Scene> {
+    let mut s = unit([0.0; 2], Lit { needles: 0.0, rev })?;
+    s.parts.retain(|p| !p.name.contains("needle"));
+    Ok(s)
+}
+
+/// One plate of the [`still`] unit, at the three angles of the light, as it stands in the car.
+pub fn plate(still: &Scene, layer: Layer) -> Scene {
+    let mut s = still.clone();
     s.name = layer.name().into();
+    s.frame = framed(layer.frame());
     s.swing = SWING[1..].to_vec();
     s.passes.swing = true;
-    s.parts.retain(|p| !p.name.contains("needle"));
     s.parts = std::mem::take(&mut s.parts)
         .into_iter()
         .map(|mut p| {
@@ -868,7 +901,50 @@ pub fn plate(layer: Layer) -> Result<Scene> {
             }
         })
         .collect();
-    Ok(s)
+    s
+}
+
+/// What the display's frame throws on its picture, to lay over the live one.
+pub fn screen_shadow(still: &Scene) -> Scene {
+    let mut s = plate(still, Layer::Screen);
+    s.parts.retain(|p| p.name != "screen_glass");
+    s.shadow_pass(PICTURE)
+}
+
+/// The light of the REV. lamp: its lens lit, and what it throws on the housing round it.
+pub fn rev_light() -> Result<Scene> {
+    let mut s = still(true)?;
+    s.name = "skyline_r34_mfd_rev".into();
+    s.frame = framed(GLOW);
+    Ok(s.light_pass())
+}
+
+/// Angles of the light a needle is rendered at, one eighth of a turn apart.
+pub const NEEDLE_KEYS: usize = 8;
+
+/// A needle alone, upright on its pivot. The dash turns it, so the light turns the other way over it: the
+/// picture `k` has the light `k` eighths of a turn on from rest. Its bar is a dark one, for the light in it
+/// comes as a picture of its own ([`needle_light`]) in the colour the driver chose.
+pub fn needle_body() -> Scene {
+    let mut s = stage("skyline_r34_mfd_needle", UPRIGHT);
+    s.parts = needle("needle", [0.0; 2], 0.0, 0.0);
+    for m in s.parts.iter_mut().flat_map(|p| &mut p.mats) {
+        if m.name().starts_with("needle_red") {
+            *m = m.clone().color([0.02; 3]);
+        }
+    }
+    s.swing = (1..NEEDLE_KEYS)
+        .map(|k| SWING[0] + 360.0 * k as f32 / NEEDLE_KEYS as f32)
+        .collect();
+    s.passes.swing = true;
+    s
+}
+
+/// The light in a needle's bar, white in the red channel.
+pub fn needle_light() -> Scene {
+    let mut s = stage("skyline_r34_mfd_needle", UPRIGHT);
+    s.parts = needle("needle", [0.0; 2], 0.0, 1.0);
+    s.light_pass()
 }
 
 #[cfg(test)]
@@ -876,16 +952,22 @@ mod tests {
     use super::*;
     use crate::hero::mat::metal;
     use crate::hero::part::Seen;
+    use std::sync::LazyLock;
 
-    fn scene() -> Scene {
-        unit(
-            [-60.0, -40.0],
-            Lit {
-                needles: 0.0,
-                rev: false,
-            },
-        )
-        .unwrap()
+    /// The whole unit, dark, its needles where they stand at 5200 rpm and 118 mph (`02_mid_cruise`).
+    static UNIT_DARK: LazyLock<Scene> = LazyLock::new(|| {
+        let dark = Lit {
+            needles: 0.0,
+            rev: false,
+        };
+        unit(TURN, dark).unwrap()
+    });
+    /// The same without needles: what the plates come out of.
+    static STILL: LazyLock<Scene> = LazyLock::new(|| still(false).unwrap());
+    const TURN: [f32; 2] = [-19.0, 19.87];
+
+    fn scene() -> &'static Scene {
+        &UNIT_DARK
     }
 
     fn part<'a>(s: &'a Scene, name: &str) -> &'a Part {
@@ -938,7 +1020,7 @@ mod tests {
             let back = [q[0] * c - q[1] * s, q[0] * s + q[1] * c];
             assert!(dist(*p, back) < 1e-2, "{p:?} {back:?}");
         }
-        assert_eq!(part(&scene(), "panel").rot, 90.0);
+        assert_eq!(part(scene(), "panel").rot, 90.0);
     }
 
     #[test]
@@ -970,7 +1052,7 @@ mod tests {
         let s = scene();
         for (name, at) in [("tach", TACH), ("speedo", SPEEDO)] {
             for (side, x) in [("w", at[0] - 0.29 * R), ("e", at[0] + 0.29 * R)] {
-                let p = part(&s, &format!("{name}_screw_{side}"));
+                let p = part(s, &format!("{name}_screw_{side}"));
                 assert_eq!(p.at, [x, AXIS]);
             }
         }
@@ -979,7 +1061,7 @@ mod tests {
     #[test]
     fn the_hood_stands_higher_over_the_dials_than_beside_them() {
         let s = scene();
-        let crate::hero::part::Shape::Mesh(m) = &part(&s, "shroud").shape else {
+        let crate::hero::part::Shape::Mesh(m) = &part(s, "shroud").shape else {
             panic!("the shroud is a mesh");
         };
         let top =
@@ -993,18 +1075,9 @@ mod tests {
     /// `R34_SCENES=<folder> cargo test -p asset-forge r34` and then `asset-forge hero-scene`.
     #[test]
     fn the_scene_and_its_light_are_complete() {
-        // Where the board's needles stand at 5200 rpm and 118 mph (`02_mid_cruise`).
-        let turn = [-19.0, 19.87];
-        let dark = unit(
-            turn,
-            Lit {
-                needles: 0.0,
-                rev: false,
-            },
-        )
-        .unwrap();
+        let dark = scene();
         let light = unit(
-            turn,
+            TURN,
             Lit {
                 needles: 1.0,
                 rev: true,
@@ -1017,9 +1090,9 @@ mod tests {
             let on = |m: &Mat| m.v.get("emit_strength").and_then(serde_json::Value::as_f64) > Some(0.0);
             s.parts.iter().filter(|p| p.mats.iter().any(on)).count()
         };
-        assert_eq!((lit(&dark), lit(&light)), (0, 3));
+        assert_eq!((lit(dark), lit(&light)), (0, 3));
         if let Some(dir) = std::env::var_os("R34_SCENES").map(std::path::PathBuf::from) {
-            for s in [&dark, &light] {
+            for s in [dark, &light] {
                 let text = serde_json::to_string(&s.to_json(&dir)).unwrap();
                 std::fs::write(dir.join(format!("hero_{}.json", s.name)), text).unwrap();
             }
@@ -1029,8 +1102,8 @@ mod tests {
     /// The plates laid over one another are the whole unit: each part but the needles is in one of them.
     #[test]
     fn every_part_is_in_one_plate_and_the_others_still_shade_it() {
-        let layers = [Layer::Housing, Layer::Fittings, Layer::Faces(0.0)];
-        let plates = layers.map(|l| plate(l).unwrap());
+        let layers = [Layer::Housing, Layer::Fittings, Layer::Faces(0.0), Layer::Screen];
+        let plates = layers.map(|l| plate(&STILL, l));
         let whole = scene();
         let still = whole.parts.iter().filter(|p| !p.name.contains("needle"));
         for (i, part) in still.enumerate() {
@@ -1051,17 +1124,69 @@ mod tests {
             ("tach_face", 2),
             ("panel", 0),
             ("shroud", 0),
-            ("screen_glass", 0),
+            ("screen_glass", 3),
         ] {
             let part = plates[layer].parts.iter().find(|p| p.name == name).unwrap();
             assert_eq!(part.seen, Seen::Yes, "{name}");
         }
     }
 
+    /// A smaller picture is a window on the same scene: the light and the eye stay where they are.
+    #[test]
+    fn every_picture_holds_its_parts_and_keeps_the_units_light() {
+        let whole = scene();
+        let inside = |[x, y, w, h]: [f32; 4], at: [f32; 2], r: f32| {
+            at[0] - r > x && at[1] - r > y && at[0] + r < x + w && at[1] + r < y + h
+        };
+        for frame in [UNIT, DIALS, BESIDE] {
+            assert!(
+                inside(frame, TACH, R + 1.0) && inside(frame, SPEEDO, R + 1.0),
+                "{frame:?}"
+            );
+            assert!(frame.iter().all(|v| v.fract() == 0.0), "{frame:?}: whole pixels");
+        }
+        assert!(inside(BESIDE, LAMP, 16.0) && inside(GLOW, LAMP, 40.0));
+        let mut pictures: Vec<Scene> = [Layer::Housing, Layer::Fittings, Layer::Faces(0.8), Layer::Screen]
+            .map(|l| plate(&STILL, l))
+            .to_vec();
+        pictures.extend([screen_shadow(&STILL), needle_body()]);
+        for s in pictures {
+            assert_eq!((&s.rig, s.eye), (&whole.rig, whole.eye), "{}", s.name);
+            assert!((s.frame.scale - 2.0).abs() < 1e-6, "{}", s.name);
+        }
+    }
+
+    #[test]
+    fn a_needle_comes_in_eight_lights_and_its_own_light_apart() {
+        let s = needle_body();
+        let az: Vec<f32> = s.rigs().iter().map(|r| r.lights[0].az).collect();
+        assert_eq!(az.len(), NEEDLE_KEYS);
+        assert!(az.windows(2).all(|w| (w[1] - w[0] - 45.0).abs() < 1e-3), "{az:?}");
+        let [x, y, w, h] = UPRIGHT;
+        for (r, half) in [
+            (BAR[0][0] - 4.5, 0.0),
+            (BAR[2][0] + 1.5, 0.0),
+            (0.0, bar_half(BAR[0][0]) + 1.7),
+        ] {
+            assert!(-r > y + 2.0 && -r < y + h - 2.0, "{r}");
+            assert!(-half > x + 2.0 && half < x + w - 2.0, "{half}");
+        }
+        for (s, lit) in [(needle_light(), 1), (rev_light().unwrap(), 1)] {
+            assert!(s.passes.emission && !s.passes.beauty, "{}", s.name);
+            let on = |m: &Mat| m.v.get("emit_strength").and_then(serde_json::Value::as_f64) > Some(0.0);
+            assert_eq!(
+                s.parts.iter().filter(|p| p.mats.iter().any(on)).count(),
+                lit,
+                "{}",
+                s.name
+            );
+        }
+    }
+
     /// The two pictures of the faces differ in the paint alone.
     #[test]
     fn the_faces_come_as_sheen_and_as_paint() {
-        let [sheen, paint] = [0.0, 0.8].map(|grey| plate(Layer::Faces(grey)).unwrap());
+        let [sheen, paint] = [0.0, 0.8].map(|grey| plate(&STILL, Layer::Faces(grey)));
         assert_ne!(sheen.name, paint.name);
         let other = |s: &Scene| {
             s.materials()
