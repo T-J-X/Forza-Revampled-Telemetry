@@ -34,7 +34,7 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 | The Jesko | Here | Why |
 |---|---|---|
 | The screen turns with the wheel, up to ±522° | the frame leans steer × 0.1, ±4° at most, and the figures stay level | the cockpit envelope; Orchestrator · Hypercar's ruling of 2026-12-16. The full turn (variant B) is TJX's open question |
-| It turns about the wheel's axis, 627 px under the screen's middle | about its own middle | the same envelope; put to Orchestrator · Hypercar 2026-12-22, answer open |
+| It turns about the wheel's axis, 627 px under the screen's middle | about its own middle | the digits must stand still; at 4° the wheel's axis would carry them 44 px sideways. Yes from Lead · Design, 2026-12-22 12:35 UTC |
 | Coolant, fuel, oil and pressure in the corners | throttle, brake, lateral and longitudinal G | the game sends none of the four; checked fields only (rule 1) |
 | Indicator arrows at both ends of the rpm band | they fill over the last 8 % before the shift point, stand whole at it, and are the only part that strobes on the limiter | the rev device is the screen's own (golden rule of the limiter spec); the game sends no indicators |
 | Lamp tell-tales in the dome | a pair of lime chevrons there from the shift point on (in the compact layout one pair on each side of the gear) | `RESEARCH.md`, departure 3; board v5b, R0 PASS |

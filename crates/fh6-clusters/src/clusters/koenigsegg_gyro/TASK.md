@@ -1,89 +1,83 @@
 # KoenigseggGyro: task
 
-The dash's thread keeps this file current; each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-22
-
-- Branch `claude/dash-koenigsegg_gyro`, draft PR #147. Board v5 final, full and compact, has its R0 (Lead · Design, 06:51 and 08:26 UTC); `README.md` lists the Penpot boards.
-- Plates: the hub-v1 set of 2026-12-16 is withdrawn (it did not match the car). Set v2 (`frame`, `ring`, `meter`, `pendulum`) is in the recipe and waits for its look test, Tools · Asset check and Lead · Design's stage 4. Its carbon tile is made again once the seam pass of `texture::restyle_texture` is mended.
-- Code: `motion.rs` (all movement), `geom.rs` (both layouts' geometry) and `screen.rs` (everything on the glass, full and compact) stand and are tested. `hardware.rs` still draws board v3's metal; it is replaced whole after stage 4. `draw_compact` waits for the host's flag (`layout.compact`, PR 130).
-- Shared: the driver's Face light setting came from this chat and is on `main` since 81325db3 (PR 180).
+- Stage: plates
+- **Board v5 final is the board to build,** both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC, in place of v4; it is v5 with the recess open) and v5c for tight binnacles (08:26 UTC). The three changes of the second answer are in it: on the limiter the ring's lit cells at 0.50, the band's rim still, true black ground in the compact layout. It is on the Penpot page since 09:47 UTC. Answers and conditions: `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\FINDINGS.md` and `D:\FH6\dashes\koenigsegg_gyro\boards\v5c_review_orch-reviewers\FINDINGS.md`.
+- Measured on board v5 at 960x540, over seven states: gear at least 11.4:1, speed 5.6:1, rpm 4.6:1, printed scale 3.0:1.
+- **On the glass everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry) and `screen.rs`. Against the board at most 0.81% of the pixels differ in the full layout and 0.36% in the compact one. `draw_compact` waits for the host's flag (`layout.compact`, PR 130).
+- **The metal is being rendered again.** `hardware.rs` still draws board v3's and is replaced whole after stage 4. The recipe holds the four sprites of v5b, the G-meter's rim and pendulum measured off photo 02 at five times its size. Look test 5 (13:04 UTC) shows photo 03's pointed reflection on the flanks.
+- **The frame is real chrome** (Lead · Design, 2026-12-22 12:35 UTC): the ring's metal, exposure lowered, the crown dark, one long soft light on each flank.
+- **The carbon tile** of 2026-12-16 was damaged by our own seam pass. The mended pass is on `main` (PR 194) and the recipe's weave is rewritten; the tile is made again next.
+- The frames and plates with the carbon on the hub (2026-12-16, in the worktree, not committed) are out of date: v5b has no carbon hub.
+- **Face light** came from this chat and is on `main` since 81325db3.
 - `HANDOVER.md` is drafted: what the code and the boards prove is answered, the rest says open.
-- **Next step (12:35 UTC):** look test 5 stands in the graphics card's line (one Blender launch, one picture per light: the frame in black chrome and in real chrome, ring, G-meter, pendulum). Look test 4 showed what was wrong: at a roughness of 0.10 the metal smears the window's reflection, so the flank never gets ref_03's pointed start. The recipe now has mirrors (0.05 to 0.09), a window built from twelve slats, the G-meter's rim measured off ref_02 at five times its size, a needle as thin as the car's and a flat bar with dark ends. Then, in order:
-  1. Sheet per sprite beside the photo, pick the mix (`LEVELS` in the recipe holds the first guess).
-  2. Send Lead · Design the frame in both finishes beside ref_03 (open question 118).
-  3. Move the shapes, the split light rows and the levels into the recipe; merge `main` once PR 194 is on it, delete the carbon tile's `.fp`, build the tile and the masters as two short jobs.
-  4. Tools · Asset check, stage 4, then the hardware part of the code.
+- GitHub's check is green on `d9a29098` (run 51057865276, five of five).
+- Not run yet: the direction check, the GPU time of the new sprites, goldens, the live bench.
+- Needs: the 3070, then Asset check and Lead · Design, then goldens, then a panel seat.
 
-## State on 2026-12-16
+## Next action
 
-- GO from Orchestrator · Hypercar; branch `claude/dash-koenigsegg_gyro`, draft PR #147. Plates in (`assets/clusters/koenigsegg_gyro/`), board v3 R0 PASS. Module written; build, board v4 for the corner changes, renders, goldens, gates, handover and closing review remain. GPU work is local only (the cloud lane is closed).
+1. Put look test 5's light and the chrome into the recipe (`LEVELS`), widen the right flank's window (photo 03's band is twice as wide as ours) and take the dark smudge off the crown's corner.
+2. Delete the tile's `.fp` in `target/asset-forge/koenigsegg_gyro/textures/`, build the tile, check it 2 x 2.
+3. Render the masters as two short jobs, look at them beside photos 02 and 03, then Asset check.
 
-## Earlier state, 2026-12-01
+## Left, in order
 
-- Status on `main`: ☐ not started. `mod.rs` draws the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (Jesko SmartCluster inventory); not yet checked by a dash thread.
-- Assets: the pre-build kit (`carbon_twill_12`, `brushed_titanium`, `instrument_ring_540`) exists. Board and code: none. Goldens: four scaffold goldens only.
-- No thread, no branch, no pull request.
+Items 2 and 3 run side by side: they use different lanes.
 
-## Audit 2026-12-01
+### 1. The shared Face light setting
+Lane: a build slot, WSL goldens
+Written on its own branch, never on this dash's; it goes in with PR 176 and PR 177, on the coordinator's word. `AppConfig::face_light` (a bad value loads as Real) and one helper in `common/`: Real as passed, Dark at most 0.195, Dim the square root of Real x Dark. Live light never changes with it. The OSD row is orch-osd's.
+Done when: the goldens and the motion sequence of every shipped dash are unchanged, the whole gate of rule 16 passes, and the branch is merged after `claude/limiter-style`.
+- Done: yes, on `main` at 81325db3 (2026-12-22 12:03 UTC)
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it). The family pattern-setter `PorscheAnalog` has findings there and TJX's "amater hour"; read them before the board.
-
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Check and extend the research
-Read `RESEARCH.md` in full and check each point against its source. Watch the Motor1 France video from 5 min 36 s: the counter-rotation timing, whether the corner icons turn (R13), and any start-up. Count the segment ring (R6) and read the POWER and BOOST fill (R10) on sharper frames. Capture photos 5 to 8 (Gemera, CC850, G-meter, Top Gear gallery) and fetch every photo to `D:\FH6\dashes\koenigsegg_gyro\research\`. Add the five-golden notes.
-- Done when: `RESEARCH.md` has a dated step-1 section that marks each R line confirmed or corrected, and the photos are on the FH6 drive.
-- Done: yes, `RESEARCH.md` section 11
-
-### 2. Reuse gate
-Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: the three kit items, `chrome_matcap`, `chrome_fresnel`, `alcantara_black`, Michroma, the Koenigsegg dial logo, `needle_dial`, `bezel`, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`.
-- Done when: the inventory has a yes or no per KPR line.
-- Done: yes, `RESEARCH.md` section 12 (2026-12-22, after the board)
-
-### 3. Penpot board
-Take a Penpot copy and draw page `07 · KoenigseggGyro`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states, and a steering-turned state. Decide on the board: the frame shape (480 × 288 real rectangle, or a round frame holding a polished 5:3 window), the rotation range (±522° real mapping with a 'fixed frame' toggle, or a clamp), the pendulum G-meter in place of the horizon, the shift strip (the indicator arrows), the square digit face and the colour roles (lime to `accent`). Show the level zone: segment ring, lime arcs, gear at 12, rpm band, POWER and BOOST arcs, speed stack, four corner gauges with their replacements. Check `1000+ HP` and a square emblem (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\koenigsegg_gyro\boards\`, write the zone table in `mod.rs`.
-- Done when: the page holds the four states, IDs are in `README.md`, exports are on the FH6 drive.
-- Done: yes, board v5 final, 15 boards, R0 PASS 2026-12-22
-
-### 4. ComfyUI asset
-Make one bespoke texture the hardware wears (for example the Alcantara rim band, if the board draws it), 4096² seamless, raw-material prompt, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`).
-- Done when: the master is in `masters\` and its row is in `assets/clusters/koenigsegg_gyro/ASSETS.md`.
+### 2. One plate round: recess, frame, lip, ring, glass, G-meter
+Lane: the 3070, a review
+Every row of the Blender plan in one request. The frame's metal is ruled and the G-meter ring has its two halves. The screen's light on lip and ring and the light on the glass are drawn live, after the plates.
+Done when: one row in Asset check's inbox carries every master with its FG1 to FG12 answers and gets PASS; Lead · Design says yes beside photos 02 and 03 and `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`; the light levels of [AGENTS.md](AGENTS.md) hold on all three keys; the dash's `ASSETS.md` rows are right.
 - Done: no
 
-### 5. Blender assets
-Through the hero library: the polished 5:3 bezel (or the round frame), the lacquered G-meter face, the glossy cover-glass reflection map and the engraved-line strip (plain line or the custom name, never copied brand lettering).
-- Done when: each is rendered at 4K, used in the build, and has an `ASSETS.md` row.
+### 3. The housing and the compact box, seen by Scrim & dash fit
+Lane: a review
+Both are made. In the 1200 x 540 box v5c has the gear at 168, the speed at 88 and nothing that is read under 42 px; the display stands there without its frame. `RESEARCH.md` on the branch has "Housing in the wheel delete" (section 11, `777e9960`): the full layout brings its own, the frame with its legs, the recess and the top of the airbag's ring, faded to black at the foot. No yes of Scrim & dash fit to either is on file.
+Done when: Orchestrator · Scrim & dash fit says yes to the housing, with the frame at -4 and at +4 degrees in the picture, and to the compact box.
 - Done: no
 
-### 6. First build and direction check
-Replace the scaffold: the Blender hardware at full strength, the turning frame and the level zone roughed in. Render with `preview-export --cluster KoenigseggGyro`, post the first-build update, then run the DC review once with real-vs-render sheets against photos 1 to 3.
-- Done when: `DIRECTION CHECK KoenigseggGyro` is posted with its decision and the findings are in the handover.
+### 4. Port both boards
+Lane: GitHub's check
+Done when: the render matches the board, the leading rev cell fills in part, the drawn G-meter is a bar, the peaks start again on a new car, and the dash's tests and `dash_gates` pass on the head.
+- Done: the glass yes (2026-12-22), the metal no
+
+### 5. Direction check, with the tilt in the picture
+Lane: the 3070, a review
+Done when: every row of the freeze list for v5b has a yes, no or NOT ASSESSED with a crop; a render or a live capture shows the frame at -4 and at +4 degrees with the zone level; orch-hypercar has said yes to the look.
 - Done: no
 
-### 7. Build and tests
-Finish the `Cluster`: steer from the raw telemetry on a critically damped spring with a 720°/s slew cap, the counter-rotation from the same state, segments with 60 rpm hysteresis, power against the session peak, boost in bar (hidden for NA cars and EVs), D for single-speed EVs, the pendulum with the derived roll term until check C. Tests assert the RESEARCH.md §4 values.
-- Done when: `cargo test -p fh6-clusters koenigsegg_gyro` passes with those tests.
+### 6. Verify
+Lane: the 3070, a build slot, WSL goldens
+Done when: the goldens match twice on WSL lavapipe; the held limiter passes the flash audit over 21 frames or more, one arrow head measured alone at no more than 42 px with the rim held still; the live bench is inside the budget active, parked and dimmed.
 - Done: no
 
-### 8. Verify
-Goldens on lavapipe in WSL, passing twice without a rewrite; `dash_gates` with the matrix row updated (`steer`, `g_lat`, `power`, `boost` added if read); GPU under 0.5 ms in the sequence p99 and parked state; live bench within 0.3 ms of the scaffold; `static`, `flash`, `motion`, `cvd`, the 3× macro and the sibling sheet.
-- Done when: each result is in the handover with its real output.
+### 7. Handover, closing review, panel, merge
+Lane: a build slot, a panel seat, a review
+Done when: `HANDOVER.md` answers every closing line, the panel has run, each confirmed finding is fixed, and `MERGED KoenigseggGyro` is posted.
 - Done: no
 
-### 9. Product page and handover
-`preview-export` writes `mockups/KoenigseggGyro/index.html`. Write `HANDOVER.md` with every departure from the Jesko and its reason, and the roll status.
-- Done when: both exist.
-- Done: no
+## While you wait
 
-### 10. Closing review, panel, merge
-Walk the closing checklist, run the six-lead panel and its checker once, fix or report each confirmed finding, then merge by AGENTS.md rule 16 and post `MERGED KoenigseggGyro · <sha>`.
-- Done when: the Done rule of CATALOG.md holds on `origin/main`.
-- Done: no
+- **The movers.** `motion.rs` has them all, with tests at 60, 120 and 144 Hz. Still to add with the new `hardware.rs`: the frame's light less its tilt, the 3.7 px gap at -4, 0 and +4 degrees, and the band level at every step of a sweep.
+- **`RESEARCH.md`, what `777e9960` left open.** Section 11 has the measurements, the housing and the departures. Still to do: photo 02 turns by 56 degrees; R2, because on [Qt's page](https://www.qt.io/koenigsegg-built-with-qt) the words about the wheel's orientation seem to mean the pads on the spokes.
+- **The freeze list for v5b,** a new file beside `FREEZE_b3.md`: each feature with its measured place and its tolerance.
+- **The evidence sheets.** Cut the photo crop of every part in the Blender plan now, at the board's size, so that each render drops into its place (`visual-review sheet`, CPU only). The G-meter: photo 02 at 5x.
+- **One row to the coordinator** for a review state that steers. Without it no render ever shows this dash's one signature move.
 
-## Review loop (2026-12-09)
+## Open questions
 
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| Variant B: a smaller screen, at its life size, whose frame turns up to 25 degrees, in place of 4 degrees? It does not block the build | TJX | 2026-12-16 |
+| May the tilt ease into its stop, `4 x tanh(steer / 40)`? Steering x 0.1 stands still from 31% of the lock | orch-hypercar | 2026-12-22 |
+| The full layout brings its own housing, and its frame turns by up to 4 degrees; a housing does not turn. May it stand in the opening like that? The compact layout has no frame | Orchestrator · Scrim & dash fit | 2026-12-22 |
+
+Answered on 2026-12-22 by Lead · Design: the frame is real chrome with the exposure lowered (118), and it keeps turning about its own centre (119).

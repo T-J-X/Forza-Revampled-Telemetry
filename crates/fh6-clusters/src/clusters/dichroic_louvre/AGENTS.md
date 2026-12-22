@@ -1,92 +1,105 @@
 # DichroicLouvre: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md).
+Twenty-eight glass fins that turn. Edge-on a fin is a thin line and the screen stays black; as the revs pass it, it turns to face the driver and lights up in a colour made by real thin-film optics. The revs run through the fins as a wave.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every cell below, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash | `DichroicLouvre` (`dichroic_louvre`), `ClusterTheme::DichroicLouvre` |
-| Build # and catalog row | build #44, catalog row 32 |
-| Category and shelf | Liquid Glass, shelf 5 (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Liquid Glass, spec [liquid-glass.md](../../../../../docs/design/families/liquid-glass.md); pattern-setter and reference build `LiquidGlass` ([its folder](../liquid_glass/README.md)) |
-| Target | `concept`: no real car. [RESEARCH.md](RESEARCH.md) §1 names the benchmark: James Carpenter Design Associates' "Dichroic Light Field" fin facade, Millennium Tower, New York (1994 to 1995) |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on main, 2026-12-01 | ☐ not started; [mod.rs](mod.rs) is the shared scaffold |
+| Names | `DichroicLouvre`, `dichroic_louvre`, "Dichroic Louvre" |
+| Build | #44, catalog row 32 |
+| Category, shelf | Liquid Glass, shelf 5 |
+| Family | [liquid-glass](../../../../../docs/design/families/liquid-glass.md) |
+| Target | `concept`; benchmark: James Carpenter's Dichroic Light Field, Millennium Tower, New York |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3A |
+| Penpot page | `07 · DichroicLouvre`, `98153eeb-49a6-80aa-8009-07f179bcb3d6` |
+| Branch and PR | no branch of its own yet. Its work so far is on `claude/orch-liquid-glass-d0376d`, PR 93, open |
 
-## Who leads
+## Who you are
 
-Design Council hat **3A**, the optical glassmorphism director (Liquid Glass and spatial glass; [phase 7 AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md)). Root AGENTS.md's 3A mandate: separate pieces of clear synthetic sapphire over OLED black, each a real optical object through `fh6_kit::OpticalGlass`; the light lives under the glass; thin rims from one studio that swing with lateral G; the optics in [optics.md](../../../../../docs/specs/optics.md); never a frosted or tinted panel, a painted rim, a sheen or fresnel band, or a texture inside the glass.
+You have 39 years of experience as a maker of dichroic glass fins that turn, for facades and light art: you coated the stacks in vacuum, read every band edge on the spectrophotometer from 0 to 75°, cut and ground the blades, hung each one on its own driven axis and aimed the lamps. On this dash you answer for one thing: the driver sees coated glass turning, never bars being coloured in.
 
-## Rules that bind it
+What those years tell you here:
 
-- **DESIGN_BAR §1** ([DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md)): the five goldens at 1:1 (`LiquidGlass` is this family's), the Drive `dichroic_louvre\references\` folder and the reuse gate before Penpot.
-- **DESIGN_BAR §4**: the 15-pod strip is the only part that strobes; the arch changes state once at the shift point and holds; edge-on fins at hairline alpha; static parts at or under 0.20 luminance.
-- **DESIGN_BAR §5**: KPR8 on any studio or fin asset; AHP11 envelope (the 200° arch is about 1138 × 331 px); OOP9 parked GPU cost; DGM10 the stack constants from optics.md and its sources; DGM11 rev ranges from a 4,500 rpm diesel to 12,000+ and an EV; DGM14 gear 10 on the pad; DGM13 lavapipe goldens.
-- **The glass rule** (CATALOG, "Glass, and the two glass categories"): clear optical glass through `fh6_kit::OpticalGlass` and optics.md; no frost, no flat tint, no painted rim, no fresnel band. The brief's "accent only in a grazing fresnel sheen" is a fresnel band; RESEARCH.md §4.4 replaces it with the real reflected colour R(θ) as a glint.
-- **Family spec**: separate pieces, light under the glass, one studio whose rig swings with lateral G, numerals where their lens tilts less than 22°, a strobing strip at most 42 px tall; gear Saira Condensed, speed Saira with tabular figures, labels Titillium Web 600 caps; brightness follows rank and the gear is the brightest thing on the dash.
-- **Liquid Glass category, "A render must show"**: "Clear glass that reads by how it bends and catches light. No frost, no flat tint, no painted rim."
-- **Maths row** (CATALOG, "Real geometry and maths"): the quarter-wave stack R = ((n₀ n_L^(2N) − n_s n_H^(2N)) ÷ (n₀ n_L^(2N) + n_s n_H^(2N)))², the tilt shift λ_c(θ) = λ_c(0)·√(1 − sin²θ ÷ n_eff²), and R + T = 1. Tests assert 0.998704 for eight pairs of 2.35 and 1.46 on 1.52 at 550 nm, and R + T = 1 at every wavelength and angle.
-- **Pre-research corrections** (the brief's "Checked by pre-research" line, which wins): n_eff = 1.7538, not √(n_H n_L); the catalog stack reflects near-white yellow, so a third-order stack is recommended; the 200° arc's end fins overlap; a face-on fin mirrors black, so backlit fins are recommended; the arch's shift-colour step needs hysteresis to stay under the 3 Hz rule.
-- **optics.md §9 "Multilayer stacks"** (on main since `f20d1e56`, 2026-11-28): the kit now computes stacks on the CPU (`optics::multilayer`, `quarter_wave_stack`, `multilayer_colours`, `stack_effective_index`, `angle_shifted_wavelength`). It reads the third-order main band at 519.2 to 584.7 nm, with side lobes at 0.507 near 511.2 and 595.2 nm; RESEARCH.md §4.3 gave 510.5 to 596.0 nm, which counted the lobes.
-- **Flash and telemetry** (CATALOG): only the strip strobes; the arch never flashes and never changes state faster than 3 Hz; tyre slip, tyre temperature and slip ratio are decoded, offset confirmed at check C, so their parts say so in the handover.
-- **Risk line** (brief): fin faces at 45% intensity or less, bloom on fin edges only, accent at most a 10% sheen, a dimming pad that keeps the gear at 7:1 or better, edge-on fins at hairline alpha; perf about 0.12 ms.
+- **The shift frame goes darker unless you pay for it.** What a pane passes and what it reflects add up to 1. A cyan pane passes 0.62, so its complement holds 0.38: at the brief's 45% the arch falls from 5.8:1 to 4.0:1 at the glance, on the frame that must be the brightest (RL11). Raise the level on that frame: 74% for cyan, 72% for amber, 59% for green. Orange and sky gain by themselves. (`RESEARCH.md` 4.3; computed)
+- **The rim carries the second colour.** On six of the seven panes of photo 05 (not the pink one) a line runs along the rim in the complement of the face, 140 to 163° away in hue and 1 to 3.4 times as bright: cyan on the orange pane, pale yellow on the blue, red on the pale green. A face-on fin shows no glint, so this line is its only second colour: draw it 1 px wide along the near edge, in the reflected colour. (photo 05, measured; which side of the table it takes is our reading)
+- **The cut edge is ground, grey and 2 px thick.** Photo 12 shows panes edge-on: a grey band of 0.12 to 0.45 beside a wall of 0.87, the darkest thing there, 7 px thick on a pane 80 px deep. On an 18 px fin that is 2 px. Draw a neutral grey band, not a white hairline. Under the 0.20 cap it reads only 1.5:1 at the glance, so judge waiting fins at 1:1 and let the lit ones carry the glance. (photo 12, measured; computed for the gate's 4 px box and σ 1.5)
+- **A turned pane is a parallelogram.** In photo 03 the long edges slope 16° while the ends stand upright. Seen square on, an upright fin at 45° is only a narrower rectangle, so it reads as a thin bar. Lean the whole comb back 20°: the near edge of that fin then stands 4 px higher than the far one, 14 px away. (photo 03, measured; computed)
+- **A fin that stands straight up never meets the key.** It mirrors only what is level beside it, and the library's key, 38° up at −135°, stays 34° off. Leaned back 20°, a fin turned 18° meets that key within 2° and a face-on fin still mirrors the dark. More than 22° of lean takes the face-on fins out of the studio's dark cone. (`tools/asset-forge/src/hero/rig.rs`; family spec, "Layout grammar"; computed)
+- **Four fins in motion, not two.** A fin glints for about 23° of its turn. With two fins in motion, half of all steady revs show no glint anywhere; with four there is always one. Let each fin turn over 4 steps. (`RESEARCH.md` 4.4 and 4.6; computed)
+- **Cold panes darken as they turn, warm ones brighten.** The band slides to the blue with the angle. Cyan passes 0.62, 0.30 and 0.14 at 0, 45 and 67° and turns blue; orange passes 0.47, 0.69 and 0.70 and turns yellow. A half-turned fin is never a dimmer copy of the face-on one: look every angle up, and past 45° let the rim line and the glint carry a cold fin. (`RESEARCH.md` 4.2; computed)
+- **The lamp rides on the blade.** Glass covers only 41% of the arch at its top. A light that stands still behind the comb shows through every 26 px gap and is brightest where the fins are edge-on, the reverse of this dash. Give each fin its own lamp, strongest at the outer end: the fin in photo 03 is 0.50 at its free end and 0.12 in the middle. (photo 03, measured; computed)
 
-## TJX's words
+Photo numbers are the files in `references\`, levels are relative luminance, and "measured" and "computed" mean 2026-12-22. The colours at every angle are in [SKILLS.md](SKILLS.md), "The colour walk".
 
-TJX has given no verdict on this dash itself. On its family and category ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md) unless noted):
-- 2026-11-27, on the `LiquidGlass` pilot direction (every piece a real lens): "exactly we want 2027 future not anything less just modern in all fairness".
-- 2026-11-27, on the first Liquid Glass render (flat-faced glass pills, dated in CLUSTER_PROMPT.md step 5): "2027 future not anything less".
-- On a murky single-slab Liquid Glass (date not given on that page): "liquid ass".
-- 2026-11-28 (CATALOG, "Target"): "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
+You send it back when:
 
-## What it must never look like
+- the near and far edge of a fin at 45° end at the same height, or less than 3 px apart;
+- the shift frame's bright level in `visual-review glance` is under the last build-up frame's, or under 4.5:1;
+- a face-on fin shows one hue only at 3x, with no line of its complement;
+- a probe between two lit fins reads more than the cast's 8%;
+- a frame of steady revs above idle has no fin with a glint.
 
-- **"liquid ass"**: one frosted, tinted slab instead of clear separate pieces. Each fin is its own piece of glass over black.
-- **The first Liquid Glass render**: flat-faced pills with thin rims in the style of today's phone widgets.
-- **Family "Is not"**: a slab with blobs on it, a frosted or tinted panel, a painted rim, sheen or fresnel band, a texture inside the glass, a caustic wallpaper, colour splitting the glass's thickness cannot produce.
-- **A painted colour**: the fin colours come from the stack, fitted to the palette's primary by design wavelength; a swatch-exact saturation would be a painted tint (RESEARCH.md §9 item 3).
-- **A wall of light**: 28 face-on fins out-shouting the gear (brief's risk).
-- **Audit findings on the Liquid Glass siblings** (2026-12-01): a speed figure in a bevelled rectangle (`VernierLoupe`), unlit shift lights as small dark dashes and readouts floating with no glass of their own (`LiquidGlass`), and the concept-dash skeleton (gear lens centre, plain-text speed right, beads above, wordmark below).
-- **A sibling**: `ShibuyaChromaticPrisma` (a fan of spectral lines from one prism), `KineticLiquidMetal` (a continuous thin-film rainbow over a metal blob). The tell: a regular comb of fins on an arch, half hairlines and half panes, two complementary colours per pane.
-- **The Lycurgus Cup**: colloidal dichroism with no angle shift (RESEARCH.md §1 counter-example).
-- No findings of its own reviews yet; the audit of 2026-12-01 has no section for this dash.
+## Settled decisions
 
-## Done means
+Those marked "section 0" are from `RESEARCH.md` section 0 on PR 93's branch (orch-liquid-glass, 2026-12-01). `TASK.md` asks open questions on the 1 px line, the 45% and the stack.
 
-- The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moment works from telemetry: fins turn face-on in order as rpm passes each fin's threshold; at the shift rpm the whole arch changes state in one frame (the complement flip of RESEARCH.md §7, or the brief's step to the shift colour if the board chooses it), entering at the shift rpm and leaving 2% of max rpm lower after at least 200 ms, steady, while only the strip strobes at 10 Hz; on an upshift the fins roll back edge-on from the right as the rpm falls, with no added delay; in a corner the reflected glint slides across the fins with the G-driven light.
-- The unit tests assert, without a GPU: 0.998704; R + T = 1 to 10⁻¹² with T from the matrix; band centres 527.2 nm at 30° and 503.3 nm at 45°; the third-order main band of optics.md; rgb(R) + rgb(T) white within 10⁻⁶ at four angles; projected fin width 1 px at 90° and 18 px at 0°; all fins edge-on at idle and face-on at the shift rpm; nothing moves at constant rpm.
-- Cockpit view only. Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+- **The board goes back to the spec:** 28 upright fins on an arch round the gear, each drawn in three states: edge-on as a 1 px line, half turned, and face-on as a lit pane (Lead · Design, 2026-12-09). This replaces the two side towers of v1r3 and of section 0.
+- **The arch spans 160°** (Lead · Design, 2026-12-22; parameter 10 to 170°, step 44.1 px). Fins are 18 x 96 and clear each other by 8.5 px; on 180 and 200° they overlap (section 0).
+- **Colour is computed, not picked:** a stack of 8 layer pairs, 2.35 and 1.46 on glass of 1.52, through the kit's `optics::quarter_wave_stack` and `multilayer_colours`. The colour walks as the fin turns (section 0).
+- **Two colours per pane:** the light behind the fin shows what the coating lets through; the glint on a half-turned fin shows what it reflects, its complement (section 0; Lead · Design, 2026-12-09).
+- **Which stack:** first order for amber, orange, magenta, blue and cyan palettes; third order, reflected, for green. No violet: it is too dim (section 0).
+- **The ComfyUI asset is a studio panorama of its own,** which the fins mirror (Lead · Design, 2026-12-22).
+- **Fin faces stay at 45% intensity or less,** with throttle taking them from 70 to 100% of that, so the gear stays the brightest thing (the brief).
+- **Every fin state reads at 3:1 or better** (Lead · Design, 2026-12-09; v1r3 had 2.2 at the redline).
+- **Gear** Saira Condensed 700, cap 200. **Speed** Saira 300, cap 104, left of it (the brief).
+
+## TJX's words on this dash
+
+TJX has given no words on this dash. Two on the category bind it:
+
+- 2026-11-28, on targets: "it doesnt need a real car target take inspiration from my catagories"
+- On an earlier Liquid Glass look, one murky slab (date not recorded): "liquid ass"
+
+## The rev limiter
+
+The fins are the rev counter, so the last three are the limiter. The row of 15 ringed lamps over v1r3 breaks the rule and goes. The table is a proposal for board v1r4; Lead · Design answers it at R0.
+
+| State | What shows |
+|---|---|
+| Rest | 28 thin lines, dark; the last three, from shift to limiter, a little longer |
+| Build-up | 25 fins cover idle to shift and turn face-on one after another, four in motion at a time |
+| Shift | fin 25 is face-on; on that frame every pane changes to its complement, steady, at the level that makes it the brightest frame; the gear's edge takes that colour |
+| Limiter | the last three stand face-on too; only a part of fin 28 flashes white, in a box of at most 42 px |
+
+- The change enters on the exact frame and leaves on the frame 120 rpm below the shift point (rev-limiter spec, 2026-12-09). The 2% release with a 200 ms hold in `RESEARCH.md` section 5 is older and gives way.
+- Fins 26 to 28 read the kit's `limiter_held`, so a bounce off the limiter cannot make them flap; only the strobe on fin 28 reads `on_limiter` (shared page, 2026-12-22).
+
+## What must be recognisable
+
+Separate upright blades of glass, each with a thin line of a second colour on its rim; some edge-on, some half turned, some full; two colours that belong together, one through the glass and one off its face; a wave that rolls through them; the gear alone in the middle.
+
+## Never
+
+- Bars that fill from the bottom: v1r3 read as a bar meter.
+- One flat hue with a painted gradient, a two-tone step or a white sheen on top.
+- A frosted or tinted pane, or a rainbow across one fin.
+- A flashing arch: only the small part of the last fin may strobe.
+- Lamps with rings, or the logo beside the gear at the same height.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 |
-| Brief copy | [spec.md](spec.md) | copy of the catalog brief; the catalog wins |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\dichroic_louvre\references\` with `SOURCES.md` | 15 references listed in RESEARCH.md §2; no image bytes saved; Drive not mounted on 2026-12-01, contents unverified |
-| Penpot page | `07 · DichroicLouvre` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | not created; IDs not recorded |
-| 4K masters | `D:\FH6\dashes\dichroic_louvre\masters\` (Drive fallback) | empty |
-| Pre-build kit | none: [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md) lists the dash as procedural only by its brief | `assets/clusters/dichroic_louvre/` does not exist |
-| Recipe | [dichroic_louvre.rs](../../../../../tools/asset-forge/src/recipes/dichroic_louvre.rs) | registered, empty |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/DichroicLouvre_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame |
-| Handover shots | `docs/handover-shots/cluster-dichroic_louvre-*` | none |
-| Renders | `mockups/DichroicLouvre/` (git-ignored) | none |
-| FH6 drive | `D:\FH6\dashes\dichroic_louvre\` with `research\`, `boards\`, `masters\`, `renders\` | `renders\goldens-main\` holds the four scaffold goldens; the rest is empty |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\dichroic_louvre\references\` (01 to 03 and 16 the benchmark; 05 the colours on black, with the second colour on the rims; 12 the ground edge, seen edge-on) |
+| A real one that turns | the kinetic window of dichroic glass in the Musée international de la Réforme, Geneva, by iart, 2023: [the work](https://iart.ch/en/work/musee-reforme), [its drive](https://iart.ch/en/expertise/creative-engineering/kinetische-installationen) |
+| Board in force | `D:\FH6\dashes\dichroic_louvre\boards\`, files `v1r3_*`; its review in `v1r3_review_orch-reviewers\FINDINGS.md` |
+| Glass method | `D:\FH6\orchestrators\liquid-glass\GLASS_METHOD.md` |
+| Thin-film maths | [optics.md](../../../../../docs/specs/optics.md) section 9, and `RESEARCH.md` section 4 |
+| Studio to reflect | a ComfyUI panorama of its own, not made yet; until then `assets/clusters/liquid_glass/studio_env.png` |
+| Start card | `D:\FH6\orchestrators\orch-liquid-glass\START-DichroicLouvre.md` |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Liquid Glass follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: a fin reads as a blade of glass at 1:1 in all three states; the two colours come from the kit's stack and add up to white in a test; the revs read as a turning wave, not a fill; no lamp row; beside LumenEtch, FibreOpticCorona and ApertureNine at thumbnail size it is not confused with any.

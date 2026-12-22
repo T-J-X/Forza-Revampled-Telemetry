@@ -224,7 +224,7 @@ R9 is settled as far as photos can: the arrows sit where turn signals would, and
 10. The still print is at 0.45 of full light, with the Face light setting for less (0.30, 0.195). On the car it is as bright as the digits.
 11. Tight binnacles get a compact layout: the display's own face without the frame, the G-meter, the scales and the trip pair.
 
-12. The frame leans round the middle of its own screen. On the car it turns round the wheel's axis, 627 px lower on this scale; from there 4° would push the screen 44 px sideways, off the level core. Put to Orchestrator · Hypercar on 2026-12-22.
+12. The frame leans round the middle of its own screen. On the car it turns round the wheel's axis, 627 px lower on this scale; from there 4° would push the screen 44 px sideways, off the level core. Lead · Design said yes on 2026-12-22: the digits must stand still.
 
 **Gaps (not verified).** The pendulum's real spring and damping (the dash uses 0.5 s at a damping of 0.6, a guess). What the pair of three-digit numbers shows on the car. The fourth corner gauge. How the ring, POWER and BOOST move with the engine running. The bezel's metal.
 

@@ -23,6 +23,8 @@
 //! plus the held rev-limiter review (rev-limiter spec S7): the held "at shift, under limiter" and
 //! limiter states (`h1_shift_held`, `h2_limiter_held`) and the 96-frame held sequence
 //! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
+//! `--stills` leaves out both sequences and the page, for trying a look: in 27 sets the motion
+//! frames took 88% of the time. The flash audit, the gate and the panel need the full set.
 //!
 //! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequence
 //! (`fh6_clusters::review::revs_sequence_frame`: a car with a learned limiter, shift point and
@@ -66,6 +68,7 @@ mod gallery;
 mod osd;
 mod states;
 
+use fh6_clusters::review::trip_so_far;
 use fh6_clusters::{catalog, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
@@ -100,6 +103,8 @@ struct Args {
     frames: u32,
     out: Option<PathBuf>,
     cluster: Option<String>,
+    /// With `--cluster`: the states only, no motion sequences and no page.
+    stills: bool,
     backdrop: Option<PathBuf>,
     osd: bool,
     osd_state: Option<String>,
@@ -146,6 +151,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         frames: 30,
         out: None,
         cluster: None,
+        stills: false,
         backdrop: None,
         osd: false,
         osd_state: None,
@@ -170,6 +176,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--backdrop" => args.backdrop = Some(PathBuf::from(it.next().ok_or("--backdrop needs a value")?)),
             "--osd" => args.osd = true,
             "--no-timing" => args.no_timing = true,
+            "--stills" => args.stills = true,
             "--revs-motion" => args.revs_motion = true,
             "--osd-state" => {
                 args.osd = true;
@@ -201,12 +208,15 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
             other => return Err(format!("unknown argument {other:?}").into()),
         }
+    }
+    if args.stills && args.cluster.is_none() {
+        return Err("--stills needs --cluster NAME".into());
     }
     Ok(args)
 }
@@ -359,6 +369,7 @@ fn run() -> Result<()> {
             &out,
             name,
             args.frames,
+            args.stills,
             timing,
             &logo,
             args.max_rpm,
@@ -431,7 +442,8 @@ fn run() -> Result<()> {
             let data = state.telemetry_for(args.max_rpm);
             let mut t = 0.0;
             for _ in 0..=args.frames {
-                let signals = smoother.update(&data, &cfg, &tokens, DT);
+                let mut signals = smoother.update(&data, &cfg, &tokens, DT);
+                signals.trip = trip_so_far(&data);
                 cluster.update(&FrameInput {
                     telemetry: &data,
                     signals: &signals,
@@ -798,6 +810,18 @@ mod tests {
         assert!(a.no_assets);
         assert_eq!(a.cluster.as_deref(), Some("PorscheAnalog"));
         assert!(args(&["--fit", "--no-assets"]).expect("--fit --no-assets").no_assets);
+    }
+
+    #[test]
+    fn stills_need_a_cluster() {
+        assert!(!args(&["--cluster", "LiquidGlass"]).expect("the full set").stills);
+        assert!(
+            args(&["--stills", "--cluster", "LiquidGlass"])
+                .expect("--stills")
+                .stills
+        );
+        let bad = args(&["--stills"]).expect_err("no cluster").to_string();
+        assert_eq!(bad, "--stills needs --cluster NAME");
     }
 
     /// The shipped car database and logo index, and the assets folder.

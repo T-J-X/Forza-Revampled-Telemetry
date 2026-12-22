@@ -1,100 +1,105 @@
 # GlyphDotMatrix: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other step.
+LED dot-matrix instruments of the 1980s as real parts on black: one round-lens gear module, one HP square-die speed package, one long LED bar for the revs, and a dyno sheet that draws the car's own power curve.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash | `GlyphDotMatrix` (`glyph_dot_matrix`), display name "Glyph Dot Matrix" |
-| Build # and catalog row | build #21, catalog row 6 (a rebuild of the v1 dash) |
-| Category and shelf | Retro, shelf 5 |
-| Family | Modern Digital 2027 ([modern-digital.md](../../../../../docs/design/families/modern-digital.md)) |
-| Target | `concept`: no real car. RESEARCH.md names the Nothing Phone (3) Glyph Matrix as the benchmark for the dot optics, and the 1980s LED dot-matrix display (HP HDSP-2000 family, 5 × 7 and 8 × 8 modules, scoreboards) as the period hardware it is faithful to |
-| Views | cockpit only (anchor (1920, 1835), envelope 1440 × 560); no hood variant |
-| Pattern-setter | no (the family's is `Gt7HoodPro`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold |
+| Names | `GlyphDotMatrix`, `glyph_dot_matrix`, `ClusterTheme::GlyphDotMatrix` |
+| Build | #21, catalog row 6 |
+| Category, shelf | Retro, shelf 5 |
+| Family | [modern-digital](../../../../../docs/design/families/modern-digital.md) |
+| Target | `concept`; the parts are measured against the HP HDSP-2000 family, the dot optics against the Nothing Phone (3) |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · GlyphDotMatrix`, `b568ed3f-64cd-806f-8008-fd9fe6b662c9` (rounds 1 to 5; 6 and 7 are not recorded there) |
+| Branch and PR | `claude/glyph-dot-matrix-build`, draft PR 163 |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a builder of hermetic 5 x 7 LED character displays of the HP HDSP-2000 class: you attached the dice, stitched the gold wires, sealed the glass lids, fitted the contrast filters and panels round them, and opened and measured the parts that came back. On this dash you answer for one thing: lit or dark, every dot sits in a part that could be lifted out and put in a socket.
 
-Design Council hat 3B (by the phase 7 mapping for the Modern Digital 2027 family, whose pattern-setter `Gt7HoodPro` 3B owns). Root AGENTS.md's 3B section names `Gt7HoodPro`'s frameless clean language. The Retro category's period-hardware realism also binds this dash (rule below), so 3B leads with the Retro rule beside the family spec.
+What those years tell you here:
 
-## Rules that bind it
+- **A character is narrower than the gap beside it.** HP draws characters of 2.11 x 3.7 mm every 4.44 mm in a body of 17.7 x 7.25 mm. At our 376 px that is 45 x 79 px with 50 px between them. Ours are 68 x 96 px with 25 to 29 px between them: the spacing is right, the characters are too wide. On board r8 keep the rows at 14 px and bring the columns in to 12 (11.3 by the drawing, taken up to a whole pixel): the gap grows to 36 px, and the driver die fits. ([HP data sheet, March 1980](https://www.mikrocontroller.net/attachment/574855/HDSP-2000.pdf), p. 1; ours from `geom.rs`)
+- **A bare die is dark in its middle.** The bond pad blocks the light there: 0.53 against 0.87 on a lit green die, 0.67 to 0.77 against 0.84 to 0.90 on a yellow one. Ours has a white-hot core. Draw a bright square round a dark pad of 3 px, a quarter of the dot pitch. Only the moulded discs of gear and bar have a hot centre. (Measured on `ref_23` and `ref_26`: linear light as the camera saw it)
+- **Light runs along the row, not down the column.** The five dice of a row share one trace; wires join the rows. On the yellow part a die reads 0.87, the gap to the next die of its row 0.6, and the gap to the next row 0.24. Ours spreads 12 px round every die, so the number becomes one amber block. Let the glow follow the row and keep the gaps between rows dark. (AN 1016, `ref_18`, p. 3; measured on `ref_26`)
+- **The frame is the darkest part, and the floor is not.** On the yellow part the black frame reads 0.004, the ceramic floor 0.07, the driver die 0.12, the gold pads 0.42 to 0.51. Ours is upside down: rim 0.033, floor 0.008, and a driver die that nobody can find (0.0075). Model a black frame about 16 px wide round a paler, plum-grey floor. (`ref_26` against our `2026-12-16_r7_hyst`; the width from `ref_26` and `ref_34`, straightened)
+- **A moulded module has a flat face.** Its discs are white diffused epoxy, flush with the face and paler than it. The outer ones stand half a pitch from the edge, because modules butt together. So on board r8 draw no domes, no dark rings and no glint on each disc, and draw our 216 x 288 housing as two parts: a bezel, and a 150 x 210 module in it. (`ref_05`, photo, and 8 dots of 4 mm in 32 mm; `ref_28`, "white diffused", "stackable")
+- **The 45° of a louvre is its tilt, not its direction.** The slats run level: HP's 0° film sees 180° sideways and 60° up and down. `draw_filter` draws them on the diagonal, across the bar as well. Draw them level, or show the film only as a darker face. (AN 1015, `ref_17`, p. 27)
+- **One lid, one reflection.** All 140 dice lie under a single flat glass that mirrors 4% of the light and scatters 0.2%. Give the lid one soft window reflection that fades out over the first character, which is always blank. Never a gloss on each die. (AN 1015, p. 27 and Fig. 34)
+- **A dot has no inertia, and dimming does not change its colour.** The part redraws its five columns within 10 ms and dims over 1000 to 1 by its on-time. So no fade-in, no afterglow and no scan lines in the motion; a dimmer dot keeps its hue at a lower linear level. (AN 1016, p. 3)
+- **LED yellow is amber.** 583 nm converts to (255, 170, 0). Our (250, 197, 36) was read in the brightest band of `ref_26`, where the red channel clips; its unclipped lit pixels average (255, 177, 62). The colour is settled, so board r8 shows both and Lead · Design chooses. Amber costs 17% of the luminance. (RESEARCH.md 1.3 P5, and 11.2 on the branch; computed with the CIE 1931 curves)
 
-- [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens (`Gt7HoodPro` for the family, `RetroCyber` for the Retro neighbour) and the references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §3, Retro rule: realistic period LED dot-matrix hardware (dark ceramic or epoxy face, domed wells, a tilted contrast filter, lit dots with a hot core and soft halo), never stylised UI; OSD `config.extra` keys for the display colour and the filter, listed in `spec.md`, `mod.rs` and `HANDOVER.md` (RESEARCH.md §1.4 proposes `GlyphDotMatrixFilter`, `GlyphDotMatrixLouvre`, `GlyphDotMatrixGhost`, `GlyphDotMatrixDot`); there is no needle and no printed dial face, so those keys do not apply; gear, speed and shift dots stay readable in every choice.
-- DESIGN_BAR §4: only the super-dot row strobes; the dyno shift hint (dots beyond the learned peak at 60%) is steady; digits hold by hysteresis; unlit wells and labels stay at or under 0.20 relative luminance.
-- DESIGN_BAR §5: vet every asset at 1:1; check the envelope (the 1,152 px bar fits 1,440), 4-digit power and a square emblem; goldens on lavapipe in WSL only.
-- Family spec (Modern Digital 2027): frameless; the gear the largest glyph; red only for limits; every scale mapped to the car's shift rpm; no SimHub template look.
-- Target `concept`: the benchmark is named in RESEARCH.md §1; the dash borrows the scoreboard grammar, not any car's layout.
-- Category Retro, "A render must show": "One named instrument or display technology of its era, drawn as that technology really looks: realistic old-school meters faithful to the real period hardware, never stylised UI". The Retro wish in CATALOG.md says the concept dashes in this category, this one included, keep their idea but draw it as a real period technology would show it.
-- Real geometry and maths: no row. The unit tests still assert the derived torque and the dyno binning (RESEARCH.md §4).
-- Brief's Risk line: v1 failed on rank inversion (rings and a canvas-wide grid dominated, the gear was tiny), and dense dot fields can moiré on the WRGB subpixels; gear dots at least 24 px and the only bloom; dyno at or under 30% luminance with no glow; even-pixel pitches with fwidth antialiasing; no grid outside cells; about 1,500 instanced dots in one draw, est. 0.05 ms; fixed dyno arrays.
-- Pre-research correction: PREBUILD.md lists this dash as procedural only, but the asset rules require bespoke ComfyUI and Blender assets.
+You send it back when:
 
-## TJX's words
+- at 3x a lit die has no dark pad, or two lit rows run together;
+- the unlit package shows no driver die between characters 1 and 2, and between 3 and 4;
+- the package's frame measures brighter than its floor;
+- an unlit disc has a ring or a glint of its own, or a filter line runs on the diagonal;
+- a digit or its glow touches the frame.
 
-On this dash: none yet. `tjx-verdicts.md` does not name it, and no thread exists.
+## Settled decisions
 
-On its category (Retro wish, CATALOG.md, 2026-11-28 10:53 and 10:55):
-- "Yes these old school ones that look realistic is what I'm looking for", "Retro".
-- "Yes and you can change for example needle color etc".
+- **Yellow with red only at the limit** (proposal A). LED yellow (250, 197, 36), high-efficiency red (255, 42, 20).
+- **The bar is the one rev instrument** (Lead · Design, 2026-12-16 10:30). The 11 super-dots of the catalog brief are folded into it, and their lamp strip is gone.
+- **The gear keeps the LED colour in every state.** In red it read 4.0:1 (direction check, 2026-12-16). Its window rim lights in the shift colour instead.
+- **Speed package** 376 x 160 at a 14 px die pitch: larger than the real part, on purpose. Board r8 asks for a narrower column pitch ([TASK.md](TASK.md)). Square dice for the HP package, round lenses for the epoxy gear module, on purpose.
+- **Layout** (local units): gear module 216 x 288 at (-108, -235), dots 24 on a 30 pitch; bar 64 columns x 3 rows, dots 14 on an 18 pitch; dyno left of the gear, 64 bins x 22 rows; logo zone 192 x 96 at (512, -248).
+- **Lenses are drawn by the kit,** with no lens sprite, as long as they pass the 1:1 look (Lead · Design, 2026-12-16).
+- **The dyno stays empty until the first full-throttle pull.** A placeholder curve would be false data.
+- **No PI badge:** the field is not verified. The logo zone took its place.
+- **Torque** on the dyno is worked out from power and rpm, because the packet's own torque field is not confirmed in the game.
+- **Static print** at 0.17 luminance; the learned dyno at 0.28 with no glow.
+- **OSD keys:** `GlyphDotMatrixLed`, `ShiftLed`, `Filter`, `Face`, `Die`, `Louvre`, `Ghost`. There is no needle, so no needle key.
 
-On its target type, 2026-11-28: "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search" (CATALOG.md, "Target").
+## TJX's words on this dash
 
-On its family's pattern-setter `Gt7HoodPro` (from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)):
-- The rebuilt plate, 2026-11-28: "i like what you made"; on the lit LED run: "nrautiful"; where the lit LEDs meet the unlit smoked lenses: "amazing"; on the before and after sheet: "this design is clean the two befores are so bad".
-- The old `Gt7HoodPro`: "shit".
+No quote about this dash is on file. These bind it through the category:
 
-On every dash: "exactly we want 2027 future not anything less just modern in all fairness" (2026-11-27), and on procedural-only previews: "force it to use blender and comfyui, we want the best not subpar" (2026-11-23).
+- 2026-11-28, on Retro: "some retro and some modern"
+- 2026-11-28, on old displays: "Yes these old school ones that look realistic is what I'm looking for"
+- 2026-11-28, on the target type: "it doesnt need a real car target take inspiration from my catagories"
+- 2026-11-28, on Gt7HoodPro's plate in the same family: the lit LED run "nrautiful", and where lit LEDs meet unlit smoked lenses "amazing". That is the level for this dash's lenses
 
-## What it must never look like
+## The rev limiter
 
-- The v1 dash: rings and a canvas-wide dot grid dominating a tiny gear, PCB traces, registration crosses, perimeter glyph strips and "OP-1" readout modules.
-- A full-field dot grid: unlit dots exist only inside glyph cells and bar tracks.
-- A flat or stylised dot UI that only hints at the period (Retro wish), or flat SDF discs with no lens, well or filter.
-- `RetroCyber` (VFD segments, cyan phosphor, filter glass) or `SynthwaveOutrun` at thumbnail size.
-- A copy of the phone: no Nothing marks, no Ndot face (the glyphs are original 5 × 7 bitmaps), and no big 25 × 25 disc.
-- Grey beads for unlit shift lights (audit, "Seen across the concept dashes": "Unlit shift lights are grey beads that carry no form of their own"). The audit has no section for this dash.
+One bar of LEDs. Its red columns start at the car's live shift point.
 
-## Done means
+| State | What shows |
+|---|---|
+| Rest | dark wells; a dim red dye marks the columns past the shift point |
+| Build-up | the bar fills in yellow: body 0.55, head full, 0.35 past the learned power peak |
+| Shift | the whole red zone steady in red; the gear window's rim lit in red, 3 px |
+| Limiter | the middle lens of the last two columns strobes white-hot at 10 Hz; its dark half is a warm ember at half the light. All else stays steady |
 
-The Done rule ([CATALOG.md, "The auto-chain"](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain)): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`. This dash's own bar on top of that:
-- Signature moment, the self-drawing dyno: at throttle ≥ 0.95 each of 64 rpm bins keeps the highest power (filled dots) and torque (hollow ring dots), so the car's wide-open-throttle curve draws itself in the first pulls; a 2 × 2 operating point rides it; the learned peak gets a 3-dot crown; past it the bar dots beyond dim to 60%. The gear change re-rasters top to bottom in 50 ms with the new value present from frame 1. Only the super-dot row strobes.
-- Unit tests, without a GPU: τ = P × 60 ÷ (2π × rpm), 300 kW at 6,000 rpm gives 477.5 N·m, with no sample below 300 rpm; bin widths 112.5 rpm (800 to 8,000) and 171.9 rpm (1,000 to 12,000); a sweep at 15,000 rpm/s over 800 to 8,000 leaves no empty bin; both 64-bin arrays reset when the car ordinal changes; the gear cell 150 × 210 px and the speed 272 px wide.
-- Recognisable parts: round dots in real wells behind a filter, 5 × 7 character cells, a scoreboard dot bar.
-- Cockpit view only. The rest of the exit bar is CLUSTER_PROMPT.md "Exit criteria".
+A car with no shift cue keeps the red zone and the rim dark. Reduced flash turns the strobe into a breath.
+
+## What must be recognisable
+
+The HP package as a part: a glass block in a black frame, gold pads, small square dice, and the two driver dice between them. The gear as a moulded module of round discs in a bezel. The self-drawing power curve, with the live operating point on it.
+
+## Never
+
+- A full-field grid of dots, or dots outside a cell or a track.
+- A row of lamps above the gear.
+- The phone as the subject: it is a benchmark for the dots only.
+- A pane drawn over nothing, or a filter that turns the lit dots muddy.
+- A guessed curve on the dyno.
 
 ## Where things are
 
-| What | Where | Today |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
-| Brief copy and README | [spec.md](spec.md), [README.md](README.md) | exist; the catalog brief wins |
-| Sources | Drive `glyph_dot_matrix\references\SOURCES.md` (link in RESEARCH.md §2) | not verified on 2026-12-01 (Drive not mounted); RESEARCH.md says refs 1 to 5 were saved there |
-| Reference photos | `D:\FH6\dashes\glyph_dot_matrix\references\` | none on D: |
-| Penpot page | `07 · GlyphDotMatrix` | none recorded; step 1 looks for a page from before 2026-11-27 |
-| Masters | `D:\FH6\dashes\glyph_dot_matrix\masters\` | `prebuild-worktree\` (a prebuild sheet, `computed\contrast_filter_tints_master.png`, `computed\led_dot_halo_{amber,clear,neutral,red}_master.png`, `swatches\smoked_filter_substrate\`), not on `main`; no bespoke master yet |
-| Runtime assets | `assets/clusters/glyph_dot_matrix/` | none (folder does not exist on `main`) |
-| Recipe | [glyph_dot_matrix.rs](../../../../../tools/asset-forge/src/recipes/glyph_dot_matrix.rs) | registered, empty |
-| Ledger rows | `assets/ASSETS.md` | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's row) |
-| Goldens | `tests/golden/images/GlyphDotMatrix_0[1-4]_*.png` | four scaffold goldens |
-| Renders | `mockups/GlyphDotMatrix/` (local); `D:\FH6\dashes\glyph_dot_matrix\renders\` | `renders\goldens-main\` holds copies of the scaffold goldens |
-| Boards | `D:\FH6\dashes\glyph_dot_matrix\boards\` | empty |
-| Research copies | `D:\FH6\dashes\glyph_dot_matrix\research\` | README.md, RESEARCH.md, spec.md |
-| v1 code | `git show f1b3a3c:crates/fh6-clusters/src/clusters/glyph_dot_matrix.rs` (and `21e8a06:crates/fh6-clusters/src/legacy/glyph_dot_matrix.rs` per root AGENTS.md) | read only, to know what failed |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\glyph_dot_matrix\references\`: `ref_26` the yellow part lit, `ref_34` the package unlit, `ref_23` dice and wires at macro scale, `ref_05` the flat moulded module |
+| Makers' papers | the same folder: `ref_17` AN 1015 on filters, `ref_18` AN 1016 on the HDSP-2000 family, `ref_28` a 5 x 7 module. The HDSP-2000 data sheet is not saved there yet (link above) |
+| Board in force | `D:\FH6\dashes\glyph_dot_matrix\boards\r7\`, drawn by `D:\FH6\orchestrators\orch-retro\board-generators\glyph_board_r7.mjs` |
+| Lead · Design on r7 | `D:\FH6\dashes\glyph_dot_matrix\boards\r7_review_orch-reviewers\` |
+| Newest render | `D:\FH6\dashes\glyph_dot_matrix\renders\2026-12-16_r7_hyst\GlyphDotMatrix\` |
+| Masters | `D:\FH6\dashes\glyph_dot_matrix\masters\` |
+| Code, recipe | `glyph_dot_matrix/` with `HANDOVER.md`, and `tools/asset-forge/src/recipes/glyph_dot_matrix.rs`, on the branch |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Retro follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: at one size beside `ref_26` (lit) and `ref_34` (unlit) the speed package reads as the same kind of part; the N and the 3 read in 8 of 8 blind frames; the dyno's curve matches the car's power within its bins after one pull.

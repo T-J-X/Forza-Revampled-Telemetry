@@ -1,14 +1,43 @@
-# Image goldens: lavapipe in WSL on the PC
+# Image goldens: lavapipe, on GitHub or in WSL on the PC
 
-The image goldens (`tests/golden/images/*.png`, checked by `cargo test -p fh6-clusters --test golden_images`) are written and checked on one renderer only: Mesa's software Vulkan driver, lavapipe, in WSL Ubuntu on the PC.
+The image goldens (`tests/golden/images/*.png`, checked by `cargo test -p fh6-clusters --test golden_images`) are written and checked on one renderer only: Mesa's software Vulkan driver, lavapipe. Two places have it, and they draw the same bytes:
+
+- **GitHub**, with the workflow `goldens` (`.github/workflows/goldens.yml`): the first choice since 2026-12-22. It takes no build lane and no memory of the PC.
+- **WSL Ubuntu on the PC**: the second way, when GitHub cannot be reached or its queue is long.
+
+How it came to this:
 
 - TJX, 2026-11-29: "Cloud lavapipe only": no golden is written on the RTX card, which differs from lavapipe by one level on near-black steps (0.5 to 0.8% of pixels).
-- TJX, 2026-11-30, choosing "WSL lavapipe here" when no cloud session could start from the PC: the goldens are made with lavapipe in WSL on this PC. A cloud container's lavapipe (another Mesa, LLVM or CPU) may not draw the same pixels, so the goldens are not written or checked there.
-- The reference: Ubuntu in WSL 2, Mesa 26.0.8-1ubuntu0.3, `llvmpipe (LLVM 21.1.8, 256 bits)`, Vulkan 1.4.335, on the i9-12900H (AVX2, no AVX-512; llvmpipe compiles its shaders for the host CPU, so the CPU is part of the reference). rustc 1.100.0, as on Windows. If Mesa is upgraded in WSL, every golden is regenerated in the same commit.
+- TJX, 2026-11-30, choosing "WSL lavapipe here" when no cloud session could start from the PC. This page then said that another machine's lavapipe may not draw the same pixels.
+- Measured on 2026-12-22: it does. All 392 pictures have the same SHA256 from WSL on the PC (i9-12900H) and from GitHub (AMD EPYC 9V45), and a GitHub machine with an Intel Xeon 8370C named the same files. On the same day TJX asked the Project Lead to "just sort out a perfect pipeline so we can get as much done as proper full blast", and the Project Lead moved the golden check to GitHub.
+- The reference, in both places: Mesa 26.0.8-1ubuntu0.3, `llvmpipe (LLVM 21.1.8, 256 bits)`, rustc 1.100.0. llvmpipe compiles its shaders for the processor it finds, so the workflow sets `LP_NATIVE_VECTOR_WIDTH=256`: GitHub's machines have AVX-512, the PC has not. If Mesa is upgraded, both places change and every golden is drawn again in the same commit.
 
 `golden_images` enforces this (`crates/fh6-clusters/tests/support/mod.rs`, `GoldenMode`): it compares or writes only on llvmpipe through wgpu's Vulkan backend as a CPU device. On any other adapter (the card, WARP) it still renders every cluster, so a wgpu error or a panic fails, but compares nothing and prints one line saying so; `FH6_UPDATE_GOLDEN` fails there rather than overwrite a golden with a card render. `FH6_GOLDEN_STRICT=1` compares or writes on any adapter, for a deliberate experiment only.
 
-## One-time setup (WSL Ubuntu, as root)
+## On GitHub
+
+From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, about 8 minutes):
+
+```
+bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folder>
+```
+
+It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and prints the verdict. The run does three things on one machine:
+
+1. **Check:** what your branch draws against the goldens in git, within the test's own tolerance.
+2. **Twice:** your branch draws every picture two times. The bytes must be the same.
+3. **Main:** `main`'s code draws them too. A picture whose bytes your branch changes must be in git with exactly the new bytes. So a change in shared code can no longer move another dash's picture unnoticed.
+
+| Verdict | What to do |
+|---|---|
+| `GOLDENS GREEN <sha>` | on exactly your head it replaces both golden runs of rule 16 |
+| `not-in-git`, your own dash | the new pictures are in your folder: open every one and check it like a render (`fh6-visual-review`), copy them to `tests/golden/images/`, commit them by explicit path, push, ask again |
+| `not-in-git`, another dash | your shared code changes that dash: take the change back, or show it to its chat first |
+| `unstable` | the picture depends on something that is not the state (time, a random seed, the order of threads): fix that |
+| `gone` | a golden in git that nothing draws any more: delete it with the code that drew it |
+| "older than main's own code" | an old drift within the tolerance, not yours: leave it alone |
+
+## In WSL: one-time setup (Ubuntu, as root)
 
 ```
 apt-get install -y build-essential pkg-config libvulkan1 mesa-vulkan-drivers vulkan-tools
@@ -19,7 +48,7 @@ VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json vulkaninfo --summary
 
 `vulkaninfo` must show `deviceName = llvmpipe (LLVM 21.1.8, 256 bits)` and `driverInfo = Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)`.
 
-## The local Vulkan switch (never committed)
+## In WSL: the local Vulkan switch (never committed)
 
 The test device is DX12 only, so the WSL build needs two local edits:
 
@@ -28,7 +57,7 @@ The test device is DX12 only, so the WSL build needs two local edits:
 
 Before committing, undo them (`git checkout -- Cargo.toml Cargo.lock crates/fh6-gpu/src/context.rs`) and stage the golden PNGs by explicit path. A Windows build in the same folder needs them undone too.
 
-## Writing and checking a dash's goldens
+## In WSL: writing and checking a dash's goldens
 
 From the worktree root in Git Bash (WSL starts in the same folder), with the build through the gpu-lock `build` lane (lavapipe uses the CPU, not the card):
 

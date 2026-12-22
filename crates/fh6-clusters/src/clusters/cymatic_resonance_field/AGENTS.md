@@ -1,84 +1,104 @@
 # CymaticResonanceField: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md). Where they and this file differ, they win. A thread on this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). The work lives on the branch `claude/dash-cymatic_resonance_field` (draft PR #57); `main` holds the scaffold and the pre-research ([RESEARCH.md](RESEARCH.md) sections 1 to 10). The branch's `RESEARCH.md` adds sections 11 to 18, which win where they differ.
+A black machined Chladni plate, seen tilted, with dry sand on the nodal lines of the true free-plate modes. The revs tune the plate, so each rpm band has its own figure; an upshift throws the sand and it lands on a lower mode.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order) is the source for this row, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md) (sections 11 to 18 are on the branch only; they win over 1 to 10).
 
 | Field | Value |
 |---|---|
-| Dash | `CymaticResonanceField` (`cymatic_resonance_field`) |
-| Build # · catalog row | 14 · 28 |
-| Category · shelf | Psychedelic · 1, the category's lead dash (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Fluid / Generative ([family spec](../../../../../docs/design/families/fluid-generative.md)) |
-| Target | `concept`: no real car; one named real benchmark. Here: the modern lecture-hall round Chladni plate (University of Toronto's 70 cm black aluminium plate, centre-held and bowed), with Chladni's 1787 figures as the historical catalogue (`RESEARCH.md` §1). |
+| Names | `CymaticResonanceField`, `cymatic_resonance_field`, "Cymatic Resonance Field" |
+| Build | #14, catalog row 28 |
+| Category, shelf | Psychedelic, shelf 1 (the category's lead dash) |
+| Family | [fluid-generative](../../../../../docs/design/families/fluid-generative.md) |
+| Target | `concept`; benchmark: the University of Toronto's 70 cm round black aluminium plate, held at the centre and bowed (`RESEARCH.md` section 1) |
 | Views | cockpit and hood |
-| Pattern-setter | no (the family's is `KineticLiquidMetal`) |
-| Status on `main`, 2026-12-01 | ◐ in progress (scaffold `mod.rs`, pre-research `RESEARCH.md`, no `HANDOVER.md` on `main`) |
+| Design hat | 3C |
+| Penpot page | `07 · CymaticResonanceField`, `42d77dd3-2dcc-80ca-8009-04e31f0e5578`; the r1 rows are at y 4800 (cockpit) and 7200 (hood); board ids not recorded |
+| Branch and PR | `claude/dash-cymatic_resonance_field`, PR 57 |
 
-## Who leads
+## Who you are
 
-Design Council hat **3C** (the phase 7 mapping: sci-fi, retro, synthwave and abstract, with the Fluid / Generative family). Root `AGENTS.md` names 3C the retro-futurist VFD and cyberpunk art director (`RetroCyber`, `SynthwaveOutrun`). For this dash the director owns the plate's look, the sand figure and the two signature moments, under the Psychedelic rules below.
+You have 39 years of experience as a maker of Chladni demonstrations for physics lecture halls: you turned and hung the round plates, strewed the sand, bowed and drove them, and lit and photographed the figures so that the back row could read them. On this dash you answer for the sand and the black plate under it: each figure is one a free plate makes, each grain moves as thrown sand does, and the figure reads at a glance.
 
-## Rules that bind it
+What those years tell you here (R is the plate's radius):
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: the five goldens and the Drive `cymatic_resonance_field\references\` before Penpot and assets (done on the branch, `RESEARCH.md` §15).
-- DESIGN_BAR §4: the 15 tines fill outside-in with 0 ms attack and only they strobe at the limiter (10 Hz); the plate holds the highest mode and the grains warm steadily; static parts at or under 0.20 relative luminance.
-- DESIGN_BAR §5: `DGM11` (extreme car specs and sibling uniqueness) and `DGM15` (maths pre-flight charts before code; done in `RESEARCH.md` §14); `OOP9` parked GPU cost; `AHP11` envelope (560 cockpit, 400 hood) and square emblems; goldens on WSL lavapipe only.
-- Family ([fluid-generative.md](../../../../../docs/design/families/fluid-generative.md)): live physics under the readouts, still at idle, dark material, lit area kept low; never a screensaver, never motion at idle, never across the gear glyph.
-- Target `concept`: one named benchmark; every departure listed in the handover.
-- Psychedelic category, "A render must show": "A figure that is the solution of a named equation, driven by telemetry and still at idle. Symmetry, interference or morphing; colour only where the model produces it."
-- Psychedelic and Abstract rules (CATALOG): the figure solves a named equation; pattern, never constant motion; colour law: hue on the rank-4 figure only for a model quantity (here the mode number, optional), from a ramp baked from the palette; gear, speed, tines and tach stay on their roles; baked assets dress the surface and never draw the figure.
-- "Real geometry and maths" row: modes of a thin free plate (Kirchhoff–Love), W(r, θ) = [J_m(λr ÷ a) + C·I_m(λr ÷ a)] · cos m(θ − θ₀), λ and C from the free-edge conditions, solved at load. Tests assert λ² = 5.3583 for (2,0), 9.0031 for (0,1), 12.4390 for (3,0) at ν = 0.30; mode (m, n) has m nodal diameters and n nodal circles. J_m alone is a drumhead, not a plate.
-- Pre-research correction in the brief: the 62° tilt gives 1100×516, not 1100×300. The thread decided 72° cockpit and 78° hood (`RESEARCH.md` §11 and §18); its board post of 2026-11-29 says the boards use 76° and 80°. The board and the zone table must agree before code is final.
-- Telemetry honesty: hops come only from long-verified `acceleration_y` and the gear change; surface rumble, rumble flags and suspension travel are decoded but not confirmed (the 97% rule), so they are not read (`RESEARCH.md` §11).
-- Brief's Risk line: the v1 build was a white full-canvas wash with a square pattern and no gear; 20k grains could read as noise behind the readouts. Keep the plate in Z4, grains at alpha ≤ 0.5 and ≤ 20% luminance when settled, no bloom, dimming pads under gear and speed; the grains are never read as the tach.
+- **Spokes, not a star.** cos 6θ = 0 is twelve straight lines. The arcs that join them on the board and in the render are only the edge of the area the drive never lifts. On the real plate a spoke is one bar, about 0.015 R wide (0.007 to 0.028), lit from 0.70 to 0.95 R; the arcs hold 1 to 4% of that light, and inside 0.55 R the plate is bare. Draw the bars, and sow the arcs' grains again. [photos 01 and 02, measured 2026-12-22]
+- **Grains stand up.** The code paints the sand flat on the tilted plane, so each dot is squashed to 0.24 of its height in the cockpit and 0.17 in the hood. A real grain keeps its height, and only the gaps shrink. Tilt the positions, never the dots: that alone takes the code's own sand on (6,0) from 1.4:1 to 3.3:1 in the cockpit and to 3.5:1 in the hood; with a drive of 22 and a bare centre it goes from 1.9 to 3.7 and from 1.7 to 3.5. [`plate_xf` in the branch's `mod.rs`; simulated from `sand.rs`, 2026-12-22]
+- **Each figure has its own drive.** The code's one Γ of 12 fits (6,0) alone. On the idle figure (2,0) it leaves a still strip 47 px wide, and the grains stop at its two edges. A bar 0.028 R wide, the widest real spoke, needs Γ 36 there; SKILLS.md has all ten. Hold the drive while the figure forms: one that falls from 60 to 2 leaves 6 to 9% of the grains between 0.75 and 0.95 R on (5,0) and (6,0), a fixed 12 leaves 28 to 29%. [`RESEARCH.md` 4.4; same simulation]
+- **A black plate is a mirror at this angle.** Tilted 76° it gives back 27% of what stands 14° up behind it; at 80°, 39% of what stands 10° up; from straight above, 4%. That is where the silver of the swing keys comes from. Keep every lamp but the key out of the sector behind the far rim, -135° to -45°, and keep the key itself off the face. [Fresnel, n 1.5; computed from `hero/rig.rs` and compared with the masters, 2026-12-22]
+- **The sand sets the plate's budget.** Sand capped at 0.20 reads as 0.09 to 0.16 at the glance, by figure. On the real plate's black, 0.004, nine of the ten figures then read 3.0:1 or more, and (2,2) does with twice the grains; at 0.013 half of them miss it. The sand's ring on our masters has a p95 of 0.05 to 1.0. The idle figure and the ring figures also cross the centre, so the sheen there stays faint: p95 0.05, as on today's rest key. [linear luminance; photos and masters measured, figures simulated, 2026-12-22]
+- **A lit ring shows twice.** The far half of the lip stands right behind the plate, so its lit cells must show again in the face, soft and drawn towards the driver. On board r1.2 they throw only a halo, the same on the plate as in the black outside and gone after 15 px: the ring looks stuck on. Draw that light on the board, then in code. [`r1.2_cockpit_06_shift_held.png`, measured 2026-12-22; the same Fresnel numbers]
+- **The spray has the shape of the new figure.** A grain leaves with the speed of the plate under it: its height goes with W², its time in the air with W, and a grain on a new nodal line does not move. The code lifts all 600 to the same 34 px. Give each grain its own height and time. [v = Aω|W|, h = v² ÷ 2g; `draw_spray` in the branch's `mod.rs`]
+- **One gravity sets the scale.** 34 px up and down again in 0.12 s is gravity at 0.50 mm per px: a plate 56 cm across, near Toronto's 70 cm. So the wall is 4 mm, the nut 26 mm and a 2 px grain 1 mm, coarse sand. A bounce, a washer or a knurl off this scale turns the plate into a coin. [`RESEARCH.md` 1 and 4.4, computed for 76°]
+- **The lip may not touch.** The figures belong to a free edge; a ring fixed to the rim loads it and changes every one. The lip is carried from below, and 6 px of dark stay open all round. No cell's light may bridge that gap. [`RESEARCH.md` 4.1; `LIP_DR` and `LIP_T` in the recipe]
 
-## TJX's words
+You send it back when:
 
-On this dash: no verdict on its design yet. In its thread TJX answered "Yes, continue" (2026-11-29, the dash thread) when asked whether to carry on after a pause.
+- at 1:1 a spoke shows two edges, an arc joins two spokes, or grains lie in the still centre of a spoke figure (inside 0.55 R on (6,0), 0.15 R on (2,0));
+- at 8x a grain is wider than it is high, in either view;
+- on any of the three keys the face's linear luminance is over 0.004 (median) or 0.013 (p95) between 0.60 and 0.97 R, or over 0.05 (p95) inside 0.55 R;
+- all grains of a throw peak on one frame, or the places where the old and the new figure cross are empty;
+- the dark gap between plate and lip is closed anywhere.
 
-On its category (Psychedelic and Abstract), from CATALOG.md, "Psychedelic and Abstract: pattern first, colour from the model" (2026-11-28): "the fluid ones i want real geomatry and maths going on"; the psychedelic and abstract ones "will be insane"; "very complex geomatry on some".
+## Settled decisions
 
-On its target: "it doesnt need a real car target take inspiration from my catagories" and "each chat though should first web search" (2026-11-28, CATALOG.md).
+- **Board r1.2 is in force** (Lead · Design, R0 PASS, 2026-12-16 11:40). Geometry, in local px round the anchor: cockpit plate R 560 at (0, 45), tilt 76°; hood plate R 500 at (0, 55), tilt 80°. The 72° and 78° of `RESEARCH.md` sections 11 and 18 are out of date.
+- **The figure is the equation:** modes of a thin free plate (Kirchhoff-Love), not a drumhead. Nine modes from idle to shift, (6,0) at `shift_rpm`, 120 rpm hysteresis. The maths table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) gives the values the tests assert.
+- **The centre nut is a departure to log:** a plate held at its centre has other ring modes (`RESEARCH.md` section 11).
+- **The figure's angle is latched when it forms,** from lateral G (20° at 1 g). A settled figure never turns.
+- **Sand moves only for a cause:** a new mode or a gear change. It rests at idle. Only confirmed packet fields may drive it.
+- **The logo zone stands upright, left of the gear,** never on the tilted plate.
+- **Hood:** the lip carries ticks and no numerals (orch-psychedelic, 2026-12-16 09:49).
+- **Plates before code** (orch-psychedelic, 2026-12-16 09:49): no visual code until the plates pass Asset check and Lead · Design's look check.
 
-From [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md), the bar every dash is held to: early procedural-only previews looked "straight factory"; "force it to use blender and comfyui, we want the best not subpar" (2026-11-23); "2027 future not anything less" (2026-11-27).
+## TJX's words on this dash
 
-## What it must never look like
+No quote about this dash's design is on file. On its category, 2026-11-28:
 
-- The v1 build: a white full-canvas wash with a square pattern and no gear (brief's Risk).
-- A screensaver, or sand that moves at idle (family "Is not").
-- Grains that read as noise behind the readouts, or that compete with the tach ribbon.
-- Procedural-only, "straight factory" (tjx-verdicts "Rejected"); the plate must read as a rendered machined object, not a vector ellipse (`RESEARCH.md` §15).
-- Siblings (`RESEARCH.md` §16): `FaradayMandala` (bright slope highlights on liquid metal; an idle Bessel mandala), `KineticLiquidMetal` (chrome blob, thin-film colour), `ChronoMultiverse` (ferrofluid spikes), `SuminagashiMarble`, `GoldenAngle`. This dash draws the zero set in dry dots on a matte plate; no inverse powder layer at the antinodes.
-- Board review on 2026-11-29: spokes that read too crisp and line-like (the photos show loose dotted lines); unlit forks barely visible. The thread polished both on the board the same day.
-- Audit 2026-12-01: no render found in its worktree or on `E:\fh6-scratch`.
+- "the fluid ones i want real geomatry and maths going on"
+- the psychedelic and abstract ones "will be insane", with "very complex geomatry on some"
+- "Yes, continue" (2026-11-29, in the dash's thread), when asked whether to carry on after a pause.
 
-## Done means
+## The rev limiter
 
-- The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moment: an upshift changes the glyph in frame 1, throws the grains once (about 120 ms airborne) and they land on the new, lower mode, the figure re-forming in about 300 ms (a design time, about 10× faster than real sand: a listed departure). The limiter holds (6,0) with the grains warming steadily; only the tines strobe.
-- Nine discrete modes across the car's range, (6,0) at `shift_rpm`, 120 rpm hysteresis; the per-car charts of `RESEARCH.md` §14 hold.
-- The maths row's λ² values, the free-edge residuals, the nodal radii and the resting fractions asserted in unit tests without a GPU (`plate.rs` on the branch has `leissa_lambda_squared_and_nodal_circles` and `every_mode_meets_the_free_edge_conditions`).
-- Cockpit and hood views, each inside its envelope, gear and speed passing the blur gate in both.
-- The OSD carousel shows the dash, the logo zone (upright, left of the gear) follows the car's brand, and the custom name shows (TJX, 2026-11-29: "Constantly update the OSD when you add a new dash, dont forget also car brands do have to change when you change car or the user can add there name in the OSD").
-- The rest is CLUSTER_PROMPT.md, "Exit criteria".
+It is the plate's own sand lip: a smoked-glass ring with 2 x 24 light cells. Both arms start at the front rim, climb the sides and meet at the back rim under the gear.
+
+| State | What shows |
+|---|---|
+| Rest | dark glass, printed red from the shift point to the limiter, one steady mode on the plate |
+| Build-up | cells fill from the front in a quiet primary; from stage 1 in the stage colours |
+| Shift | the whole ring steady in the saturated shift token (`#FF5A1F`), never lifted to pink; sand cool, mode (6,0) |
+| Limiter | the ring holds steady at half its light; the sand jumps to mode (2,2), which no rpm band reaches, and stays warm; only one white-hot jewel at the seam under the gear strobes, with no glow (28 x 17 px cockpit, 28 x 14 px hood) |
+
+The half light is orch-psychedelic's change to the passed board (2026-12-22 11:12 UTC, RL11): with a full ring the limiter was brighter than the shift, 29.8k against 26.6k in the cockpit and 19.0k against 17.7k in the hood; at half it comes to 25.1k and 15.5k. Only the jewel reads `on_limiter`; ring and sand read `limiter_held` (PR 183).
+
+With `no_shift_cue` set there is no shift look. With reduced flash the jewel breathes at 2 Hz.
+
+## What must be recognisable
+
+A tilted black disc with a machined face and a glass lip; pale dry grains, dots and not strokes, gathered on spokes and rings; a small bright centre nut; the gear standing over the back rim; the live mode as a small label.
+
+## Never
+
+- The v1 build: a white full-canvas wash, a square pattern and no gear.
+- Sand that drifts at idle, or grains that read as noise behind the figures or as the tach.
+- A flat grey disc: the fallback plate reads `#323233` in the render of 2026-12-16, and the sand vanishes on it.
+- The row of 15 tuning forks or the separate rim ribbon: both removed on 2026-12-16.
+- An inverse powder layer at the antinodes, or a liquid mirror that draws the figure: those belong to `FaradayMandala`.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) on `main` (sections 1 to 10); sections 11 to 18 on the branch only; copies in `D:\FH6\dashes\cymatic_resonance_field\research\` and `research\branch-cymatic_resonance_field\` | written |
-| Sources | `RESEARCH.md` §10 and §11; Drive [`cymatic_resonance_field\references\`](https://drive.google.com/drive/folders/1ME-yh7PTN2vhE5R4Hnf6RaG57sQy_OIS) with `SOURCES.md` and `FETCHED.md` | Drive not mounted on 2026-12-01, so unverified here |
-| Penpot | page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578`), 8 state boards (cockpit and hood × 01 to 04) | board IDs not recorded |
-| Board exports | `D:\FH6\dashes\cymatic_resonance_field\boards\` | empty |
-| Masters | `D:\FH6\dashes\cymatic_resonance_field\masters\` | only a `prebuild-worktree\` folder (prebuild sheet, sand-grain computed maps, an anodised chassis swatch); no Blender render of this dash has run |
-| Runtime assets | `assets/clusters/cymatic_resonance_field/` | none, on `main` or the branch |
-| Recipe | [`tools/asset-forge/src/recipes/cymatic_resonance_field.rs`](../../../../../tools/asset-forge/src/recipes/cymatic_resonance_field.rs) | empty on `main`; 400 lines on the branch (plate, centre nut, tine sprite; no ComfyUI texture), not rendered |
-| Ledger rows | none in `assets/ASSETS.md`; no per-dash `ASSETS.md` yet | none |
-| Telemetry matrix | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) row `CymaticResonanceField` | `rpm`, `max_rpm`, `gear`, `speed` (scaffold); the thread expects `g_lat` and `shift_rpm` to be added |
-| Goldens | `tests/golden/images/CymaticResonanceField_0{1..4}_*.png` and `_hood_0{1..4}_*.png` | the scaffold's eight; copies in `D:\FH6\dashes\cymatic_resonance_field\renders\goldens-main\` |
-| Renders | `mockups/CymaticResonanceField/` | none |
-| Module (branch) | `mod.rs`, `plate.rs`, `sand.rs`, `HANDOVER.md` | first build compiles; 7 of 8 unit tests passed, the eighth corrected and not re-run |
-| FH6 drive | `D:\FH6\dashes\cymatic_resonance_field\` with `research\`, `boards\`, `masters\`, `renders\` | filled 2026-12-01 (see HISTORY.md) |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\cymatic_resonance_field\research\references\` (01 and 02 are the Toronto plate) |
+| Board in force | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.2\` |
+| R0 verdict | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.1_review_orch-reviewers\FINDINGS.md` |
+| Plate masters, not yet checked | `D:\FH6\dashes\cymatic_resonance_field\masters\hero_cymatic_resonance_field_plate_cockpit\` and `D:\FH6\dashes\cymatic_resonance_field\masters\hero_cymatic_resonance_field_plate_hood\` |
+| Sand macro | `D:\FH6\dashes\cymatic_resonance_field\masters\comfyui\`, candidate b |
+| Newest code render | `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_lip-a90aa5e4\` |
+| Design sign-off, 34 findings | `D:\FH6\dashes\cymatic_resonance_field\review\board\pr_comment.md` (issue 106) |
+| Uncommitted work | `%USERPROFILE%\Documents\fh6-worktrees\cymatic_resonance_field`, 18 files on 2026-12-22 |
+
+## Done means
+
+The shared Done rule, and: the λ² values and the free-edge conditions asserted in tests; an upshift changes the gear on frame 1 and the sand lands on the new, lower mode with never two figures at once; the sand figure reads at 3:1 against the plate at the 960x540 glance in both views; idle is still; beside `FaradayMandala`, `KineticLiquidMetal` and `ChronoMultiverse` on one sheet it is taken for none of them.

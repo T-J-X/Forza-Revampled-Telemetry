@@ -108,12 +108,11 @@ text in a prompt.
 - One GPU job at a time on this card, across Blender and ComfyUI and across every thread. Hold
   `%USERPROFILE%\Documents\Dash_Tools\gpu.lock` for the job through `gpu-lock` (root `SKILLS.md`, section 5). Never
   start ComfyUI work while a Cycles render is running from the same recipe.
-- ComfyUI jobs run on the rented 24 GB pod by default (TJX, 2026-11-27: cloud first):
-  `--lane cloud` before the asset-forge command runs the same graphs there, under
-  one of the ten cloud lock files, queued with `gpu-lock run --lane cloud` (root `SKILLS.md`, section 5;
-  `docs/cloud-gpu.md`).
-  Measured there on 2026-11-27: the same 4096² texture in 9 to 12 s once the checkpoint is
-  loaded, against 27 s here. The 8 GB rules in this section apply when a job runs on this PC.
+- Every ComfyUI job runs on this PC's card, one at a time, through `gpu-lock run` on the local lane
+  (root `SKILLS.md`, section 5). The rented cloud lane closed on 2026-12-08 (root `AGENTS.md`
+  rule 15), so never put `--lane cloud` before an asset-forge command.
+  Measured on 2026-11-27: a 4096² texture takes 27 s here once the checkpoint is loaded. The 8 GB
+  rules in this section apply to every job.
 - Measured on this card (2026-11-27): 1024² at 32 steps plus the 4x upscale to 4096² takes 58 s
   and peaks at 7.5 GB.
 - `Comfy::run_retry` frees VRAM (`POST /free`) and retries once on an out-of-memory error;
