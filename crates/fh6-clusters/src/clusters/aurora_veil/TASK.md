@@ -2,6 +2,13 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-22
+
+- Board r2 passed with four changes (Lead · Design, 07:55 UTC). Board r2.1 is on Penpot (IDs in README.md) and waits for the re-check of shift, limiter, idle and compact.
+- Both plates are allowed. The massif's terrain is grown (scratch scripts and `s1.npz`, `s3.npz` in `D:\FH6\dashes\aurora_veil\boards\r21\src\`); its first Blender look test and six SDXL sky tests wait in the local GPU line.
+- Next: judge the massif look test, tune it, put the terrain and the scene into `tools/asset-forge/src/recipes/aurora_veil.rs`, render the master, then Tools · Asset check. No visual code before the board and both plates pass.
+- Pull request: #160 (draft).
+
 ## State on 2026-12-16
 
 - Chat "Build AuroraVeil dash" open (orch-psychedelic's brief), branch `claude/dash-aurora-veil-fab968`.

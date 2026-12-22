@@ -197,6 +197,29 @@ LIBRARY GAP: computed `aurora_line_colours`, a 16-bit linear table of the three 
 7. **Lean scale.** 12° at 1.2 g is a proposal; check against the felt-G range of the test cars.
 8. **Customisable without losing the physics:** palette or emission colours (above), curtain brightness (alpha cap 64 and lower), star field on or off, horizon on or off, keogram on or off, ray count (48 or 64), all as `config.extra` keys; font through the user font role. Defaults: emission body, stars off, horizon on, keogram on, 64 rays.
 
+### 9.1 Decisions (2026-12-22)
+
+| Item | Choice | Decided by |
+|---|---|---|
+| 1 Figure layer | The curtain is the tach and may carry the emission colours; the two beads that read the revs stay on the palette's primary. | Lead · Design's pass of board r2 |
+| 2 Colour | Emission body, taken from the green of reference photo 1 instead of the yellow-green a dark-adapted eye sees, with the violet N2 fringe along the base. No red crown. | Lead · Design: "greener" |
+| 3 Shift | At the shift point the curtain's whole lower border turns the palette's `shift` violet, thick and steady. The cruise fringe is thin and redder (hue 318), so the two cannot be confused. | Lead · Design, change 1 |
+| Limiter | Only the bead over the gear flashes: 10 Hz, lit on its first frame, 32 x 34 px with its glow. Everything else holds still at 60%. The corona splay on the limiter is dropped. | Lead · Design, change 1 (RL13) |
+| 4 Heading tape | Not drawn. The keogram has the bottom row. | this thread |
+| 6 Rays | Vertical at rest; the whole curtain leans with side load, 12 degrees at most. | this thread |
+| 7 Lean scale | 12 degrees at 1.2 g stays a proposal until it runs on real data. | open |
+| 5, 8 | Not settled: the catalog row's colour text, and the `config.extra` keys. | open |
+| Compact | Laid out again at 1200 x 540: gear, speed, curtain, logo. No keogram, no mountains. | this thread |
+| Bespoke Blender asset | The snow massif replaces `black_glass_gloss`: the finding on board r2 asks for terrain lit by the curtain, and the black-glass swatch has no place left on the board. | Lead · Design ("start both now") |
+
+### 9.2 Kit and prebuild reuse gate (KPR1 to KPR5, 2026-12-22)
+
+- `KPR1`: yes. `PREBUILD.md` made no kit for this dash, `assets/clusters/aurora_veil/` does not exist, and the FH6 drive's masters folder holds no `prebuild`.
+- `KPR2`: yes. Rays: `Painter::image` with a tint, a transform and `BlendMode::Add`, one sprite per ray on a folded base line. Folds and ray phases: `noise::simplex2` and `simplex3`. Lean and lift: `anim::Spring` on fluidSlosh. Limiter: `StrobeClock`. Digits: `Hysteresis`. Colours: `Oklch`. Mountains: `ImagePaint` with a tint per light group.
+- `KPR3`: yes. `HeroGear`, `TabularSpeed`, `LimiterCue`, `label::logo_zone`, `label::micro_label`, and the review states of `review.rs`.
+- `KPR4`: NOT ASSESSED until the recipe is written. Plan: the sky through `hero/sdxl.rs` and `hero/texture.rs`; the massif with the shared bpy prelude.
+- `KPR5`: yes. One departure: nothing in `hero/` makes terrain, so the massif needs its own erosion model (stream power, thermal creep, snow laid by slope, lee and hollow) and its own scene.
+
 ## 10. Sources
 
 **Physics and observation**

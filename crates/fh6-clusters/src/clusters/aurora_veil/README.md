@@ -29,3 +29,7 @@ Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · AuroraVeil` `9d7
 | r2 · 02 · mid cruise (cockpit) | `e6f68f9c-9d7e-8081-8009-1aca9300404b` | `boards\r2\penpot_r2_02_mid_cruise.png` |
 | r2 · 03 · at shift, held under limiter (cockpit) | `e6f68f9c-9d7e-8081-8009-1aca930ee452` | `boards\r2\penpot_r2_03_shift_held.png` |
 | r2 · states, motion, r1 findings | `e6f68f9c-9d7e-8081-8009-1aca931c51e7` | `boards\r2\penpot_r2_states_board.png` |
+| r2.1 · 02 · mid cruise (cockpit) | `5faba644-387e-8072-8009-2284eecbbcc8` | `boards\r21\penpot_r21_02_mid_cruise.png` |
+| r2.1 · 03 · at the shift (cockpit) | `5faba644-387e-8072-8009-2284eedb93bb` | `boards\r21\penpot_r21_03_shift.png` |
+| r2.1 · 04 · on the limiter (cockpit) | `5faba644-387e-8072-8009-2284eeecbd35` | `boards\r21\penpot_r21_04_limiter.png` |
+| r2.1 · idle, limiter off, compact layout, r2 findings | `5faba644-387e-8072-8009-2284eefc2784` | `boards\r21\penpot_r21_sheet.png` |
