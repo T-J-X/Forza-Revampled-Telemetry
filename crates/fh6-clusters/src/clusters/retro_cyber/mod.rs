@@ -1,6 +1,7 @@
 //! Retro Cyber (`ClusterTheme::RetroCyber`), catalog row 19: the Sci-Fi family's pattern-setter
 //! (VFD dialect), cockpit + hood, build #6; reworked against the design sign-off's 36 findings
-//! (issue #102). Board R2.3 passed Lead · Design's R0 on 2026-12-22.
+//! (issue #102). Board R2.4 passed Lead · Design's R0 on 2026-12-22; R2.5, the side gauges' lean,
+//! is with them.
 //!
 //! A recreation of the **Toyota Supra A70 "Panoramic Digital Meter"** (1986–1993), the full-width
 //! vacuum-fluorescent panel Toyota's catalogue sold with "large VFD tubes in five colours" and a
@@ -13,7 +14,8 @@
 //!    shows, the band growing to the right; a lit scale arc over them with its ticks hanging from
 //!    it, a lit baseline under them, white numerals above), the seven-segment speed with ghost
 //!    8s, lateral G where the A70 shows its trip, and the gear.
-//! 3. **Slip window** (the A70's temperature gauge): body slip angle.
+//! 3. **Slip window** (the A70's temperature gauge): body slip angle. It leans left and is the
+//!    other gauges' mirror image, as the real one.
 //! 4. **Gauge window** (the A70's oil and turbo gauges): engine power and boost.
 //!
 //! Colour, as on the real meter: everything live is one blue-green phosphor, every frame, scale
@@ -81,18 +83,18 @@
 //! |---|---|---|---|
 //! | Z5 | lens (moulding 21 / 17 px outside) | (−698, −298)..(698, 210), r 36 | (−862, −202)..(862, 150), r 30 |
 //! | Z5 | stepped outline: strip top, raised part | y −172; x −550..340 | y −140; x −722..442 |
-//! | Z4 | pedal window | (−688, −148)..(−522, 142) | (−852, −124)..(−700, 96) |
-//! | Z3 | centre window | (−500, −288)..(330, 142) | (−670, −192)..(432, 96) |
+//! | Z4 | pedal window | (−688, −148)..(−494, 142) | (−852, −124)..(−684, 96) |
+//! | Z3 | centre window | (−482, −288)..(312, 142) | (−670, −192)..(421, 96) |
 //! | Z3 | tach | x −470..300, arc y −138 → −150 rising 30, bars 38 → 54 | x −640..400, arc y −82 → −92 rising 22, bars 28 → 40 |
 //! | Z1 | red zone's cue | 8 px over, 20 px under the arc | 8 px over, 14 px under the arc |
 //! | Z2 | speed (first cell's top left x, foot) | (−286, 124), cap 108 | (−390, 92), cap 96 |
 //! | Z1 | gear | (142, 124), cap 182; two cells (101, 124), cap 122 | (240, 92), cap 118; two cells (216, 92), cap 94 |
 //! | Z4 | G readout | (−470, 124), cap 62 | (−640, 92), cap 54 |
-//! | Z4 | slip window | (342, −148)..(440, 134) | (454, −122)..(544, 92) |
-//! | Z4 | gauge window | (456, −122)..(672, 134) | (572, −98)..(834, 92) |
+//! | Z4 | slip window | (324, −122)..(443, 122) | (434, −98)..(541, 96) |
+//! | Z4 | gauge window | (456, −122)..(672, 122) | (572, −98)..(834, 74) |
 //! | Z5 | logo zone (its logo starts at the left edge) | (−470, −288)..(−70, −244) | (−440, −190)..(−130, −154) |
 //! | Z5 | tach legend | baseline y −222, cap 18 | baseline y −165, cap 15 |
-//! | Z5 | labels, white rule under them | labels cap 16 at y 172, rule y 190 | labels cap 16 at y 122, rule y 134 |
+//! | Z5 | labels, white rule under them | labels cap 16 at y 172, rule y 190; 24 px higher from x 453 | labels cap 16 at y 122, rule y 134; 24 px higher from x 570 |
 use crate::common::bezel::{lit_rim, on_screen};
 use crate::common::seg7::{
     draw_scanlines, Emission, Phosphor, Reveal, Seg7Digit, Seg7Geometry, Seg7Number, Segments, GAP_RATIO, POINT,
@@ -164,12 +166,15 @@ const TIP_MAX: f32 = 28.0;
 const COLUMN_CELLS: usize = 10;
 /// Cells of the power and boost gauges.
 const SLANT_CELLS: usize = 11;
-/// A gauge's cells between its side lines, as shares of its width.
+/// How far every side gauge leans per px of its height: 15 degrees. The real meter's four measure
+/// 12.7 to 17.3 with the photo's perspective taken off (`RESEARCH.md`).
+const GAUGE_LEAN: f32 = 0.27;
+/// A gauge's cells between its side lines, as shares of its width from its line with short ticks.
 const CELL_SPAN: (f32, f32) = (0.12, 0.69);
-/// A gauge's ticks as shares of its width: a short one from the left line, a long one from here to
-/// the right line.
+/// A gauge's ticks as shares of its width from its line with short ticks: how long those are, and
+/// where the long ones start, which reach to its other line.
 const GAUGE_TICKS: (f32, f32) = (0.08, 0.74);
-/// The shortest left tick (local px).
+/// The shortest a short tick gets (local px).
 const GAUGE_TICK_MIN: f32 = 4.0;
 /// Height of a gauge's end ticks and of those between them (local px).
 const GAUGE_TICK_H: (f32, f32) = (7.0, 5.0);
@@ -306,16 +311,18 @@ const LABEL_GAP: f32 = 8.0;
 const LABEL_ICON: (f32, f32) = (1.75, 0.8);
 /// Between a scale figure and its unit, and between a gauge and its figure (local px).
 const FIGURE_GAP: (f32, f32) = (5.0, 7.0);
-/// Caps of the power and boost scales' figures and of their units (local px). The power scale
+/// Caps of the slip, power and boost scales' figures and of their units (local px). The power scale
 /// re-ranges to the car, so its figure is a live readout: 17.7 px or more (ISO 15008's 20 arcmin
 /// at 0.9 m). The units are smaller than the figures, as on the real meter.
 const SCALE_CAP: (f32, f32) = (18.0, 14.0);
-/// The figures over the slanted gauges stand this far over their cells (local px).
+/// The figures over the slip, power and boost gauges stand this far over their cells (local px).
 const FIGURE_RISE: f32 = 14.0;
 /// The pictograms over the pedal gauges stand this far over their cells (local px).
 const ICON_RISE: f32 = 10.0;
 /// Stroke of the printed rule (local px).
 const RULE_STROKE: f32 = 2.5;
+/// The rule steps up by this many label caps, at 45 degrees (`RESEARCH.md`).
+const RULE_RISE: f32 = 1.5;
 /// Stroke of the pictograms, in their 20-unit box.
 const ICON_STROKE: f32 = 2.2;
 /// The real meter's digits, fitted on two photos of it (`RESEARCH.md`): their width, the space
@@ -645,8 +652,8 @@ impl Figure {
     }
 }
 
-/// A side gauge: cells between two leaning lines, short ticks on the left one and long ticks on
-/// the right one, as the A70's four.
+/// A side gauge: cells between two leaning lines, short ticks on one and long ticks on the one it
+/// leans to, as the A70's four.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Gauge {
     /// The left line's x at the cells' foot.
@@ -655,7 +662,7 @@ struct Gauge {
     y: (f32, f32),
     /// From line to line.
     w: f32,
-    /// How far it leans right per px of height.
+    /// How far it leans right per px of height; negative leans left ([`GAUGE_LEAN`]).
     lean: f32,
     cells: usize,
     /// Black between two cells.
@@ -670,13 +677,23 @@ impl Gauge {
         self.x + self.lean * (self.y.1 - y)
     }
 
+    /// The part `from..to` of its width, shares from its line with short ticks, as distances from
+    /// its left line. The gauge that leans left is a mirror image: its short ticks are at its right.
+    fn across(&self, (from, to): (f32, f32)) -> (f32, f32) {
+        if self.lean < 0.0 {
+            (self.w * (1.0 - to), self.w * (1.0 - from))
+        } else {
+            (self.w * from, self.w * to)
+        }
+    }
+
     /// The cells `from..to` (0 is at the foot) and the gaps between them as one piece: its foot's
     /// left and right corner, then its top's right and left.
     fn column(&self, from: usize, to: usize) -> [Vec2; 4] {
         let pitch = (self.y.1 - self.y.0 + self.gap) / self.cells as f32;
         let foot = self.y.1 - from as f32 * pitch;
         let top = self.y.1 - to as f32 * pitch + self.gap;
-        let (l, r) = (self.w * CELL_SPAN.0, self.w * CELL_SPAN.1);
+        let (l, r) = self.across(CELL_SPAN);
         let (xf, xt) = (self.x_at(foot), self.x_at(top));
         [
             vec2(xf + l, foot),
@@ -695,7 +712,7 @@ impl Gauge {
         (self.y.0 - FRAME_OVER, self.y.1 + FRAME_OVER)
     }
 
-    /// The left and the right tick at `mark`; the end ticks lie inside the frame's ends.
+    /// The short and the long tick at `mark`; the end ticks lie inside the frame's ends.
     fn ticks(&self, mark: f32) -> [Rect; 2] {
         let (top, foot) = self.frame();
         let (end, between) = GAUGE_TICK_H;
@@ -707,12 +724,11 @@ impl Gauge {
             (foot - mark * (foot - top), between)
         };
         let x = self.x_at(y);
-        let short = (self.w * GAUGE_TICKS.0).max(GAUGE_TICK_MIN);
-        let (y0, y1) = (y - h * 0.5, y + h * 0.5);
-        [
-            rect(x, y0, x + short, y1),
-            rect(x + self.w * GAUGE_TICKS.1, y0, x + self.w, y1),
-        ]
+        let short = GAUGE_TICKS.0.max(GAUGE_TICK_MIN / self.w);
+        [(0.0, short), (GAUGE_TICKS.1, 1.0)].map(|part| {
+            let (l, r) = self.across(part);
+            rect(x + l, y - h * 0.5, x + r, y + h * 0.5)
+        })
     }
 }
 
@@ -770,7 +786,7 @@ struct Geom {
     unit_cap: f32,
     /// Throttle, brake, slip, power, boost.
     gauges: [Gauge; 5],
-    /// The printed rule, and where it steps up by [`Geom::rise`] (x).
+    /// The printed rule, and where its raised part starts (x), [`Geom::rise`] higher.
     rule_y: f32,
     rule_step: f32,
     /// The labels' baseline over the rule.
@@ -784,9 +800,9 @@ struct Geom {
 }
 
 impl Geom {
-    /// How far the rule and the labels right of its step rise.
+    /// How far the rule's raised part and the labels on it stand over the rest.
     fn rise(&self) -> f32 {
-        self.label_cap * 0.6
+        self.label_cap * RULE_RISE
     }
 }
 
@@ -803,20 +819,20 @@ const fn pedal(x: f32, y: (f32, f32), gap: f32) -> Gauge {
         x,
         y,
         w: 50.0,
-        lean: 0.127,
+        lean: GAUGE_LEAN,
         cells: COLUMN_CELLS,
         gap,
         marks: &[0.0, 0.25, 0.5, 0.75, 1.0],
     }
 }
 
-/// The slip gauge of either view: it leans to the panel's middle.
-const fn slip(x: f32, y: (f32, f32), w: f32, gap: f32) -> Gauge {
+/// The slip gauge of either view: it leans left, to the panel's middle.
+const fn slip(x: f32, y: (f32, f32), gap: f32) -> Gauge {
     Gauge {
         x,
         y,
-        w,
-        lean: -0.14,
+        w: 50.0,
+        lean: -GAUGE_LEAN,
         cells: COLUMN_CELLS,
         gap,
         marks: &[0.0, 0.5, 1.0],
@@ -829,7 +845,7 @@ const fn slant(x: f32, y: (f32, f32), w: f32, gap: f32, marks: &'static [f32]) -
         x,
         y,
         w,
-        lean: 0.27,
+        lean: GAUGE_LEAN,
         cells: SLANT_CELLS,
         gap,
         marks,
@@ -843,10 +859,10 @@ const COCKPIT: Geom = Geom {
     hump: (-550.0, 340.0),
     surround: 21.0,
     windows: [
-        rect(-688.0, -148.0, -522.0, 142.0),
-        rect(-500.0, -288.0, 330.0, 142.0),
-        rect(342.0, -148.0, 440.0, 134.0),
-        rect(456.0, -122.0, 672.0, 134.0),
+        rect(-688.0, -148.0, -494.0, 142.0),
+        rect(-482.0, -288.0, 312.0, 142.0),
+        rect(324.0, -122.0, 443.0, 122.0),
+        rect(456.0, -122.0, 672.0, 122.0),
     ],
     tach: Tach {
         x: (-470.0, 300.0),
@@ -886,17 +902,17 @@ const COCKPIT: Geom = Geom {
     gauges: [
         pedal(-676.0, (-108.0, 136.0), 4.0),
         pedal(-612.0, (-108.0, 136.0), 4.0),
-        slip(382.0, (-136.0, 126.0), 52.0, 4.0),
-        slant(460.0, (-114.0, 126.0), 48.0, 4.0, &[0.0, 0.5, 1.0]),
-        slant(556.0, (-114.0, 126.0), 48.0, 4.0, &[0.0, BOOST_ZERO, 1.0]),
+        slip(388.0, (-114.0, 114.0), 4.0),
+        slant(460.0, (-114.0, 114.0), 48.0, 4.0, &[0.0, 0.5, 1.0]),
+        slant(556.0, (-114.0, 114.0), 48.0, 4.0, &[0.0, BOOST_ZERO, 1.0]),
     ],
     rule_y: 190.0,
-    rule_step: 330.0,
+    rule_step: 453.0,
     label_y: 172.0,
     label_cap: 16.0,
     figure_cap: 16.0,
     icon: 28.0,
-    right: [344.0, 437.0, 565.0],
+    right: [352.0, 437.0, 565.0],
 };
 
 /// Hood: the scrim is 0 %, so the panel widens and lowers, closer to the A70's own 6:1.
@@ -907,10 +923,10 @@ const HOOD: Geom = Geom {
     hump: (-722.0, 442.0),
     surround: 17.0,
     windows: [
-        rect(-852.0, -124.0, -700.0, 96.0),
-        rect(-670.0, -192.0, 432.0, 96.0),
-        rect(454.0, -122.0, 544.0, 92.0),
-        rect(572.0, -98.0, 834.0, 92.0),
+        rect(-852.0, -124.0, -684.0, 96.0),
+        rect(-670.0, -192.0, 421.0, 96.0),
+        rect(434.0, -98.0, 541.0, 96.0),
+        rect(572.0, -98.0, 834.0, 74.0),
     ],
     tach: Tach {
         x: (-640.0, 400.0),
@@ -950,12 +966,12 @@ const HOOD: Geom = Geom {
     gauges: [
         pedal(-848.0, (-88.0, 88.0), 3.0),
         pedal(-784.0, (-88.0, 88.0), 3.0),
-        slip(486.0, (-112.0, 80.0), 50.0, 3.0),
-        slant(578.0, (-90.0, 80.0), 78.0, 3.0, &[0.0, 0.5, 1.0]),
-        slant(702.0, (-90.0, 80.0), 78.0, 3.0, &[0.0, BOOST_ZERO, 1.0]),
+        slip(486.0, (-90.0, 88.0), 3.0),
+        slant(578.0, (-90.0, 66.0), 78.0, 3.0, &[0.0, 0.5, 1.0]),
+        slant(702.0, (-90.0, 66.0), 78.0, 3.0, &[0.0, BOOST_ZERO, 1.0]),
     ],
     rule_y: 134.0,
-    rule_step: 452.0,
+    rule_step: 570.0,
     label_y: 122.0,
     label_cap: 16.0,
     figure_cap: 16.0,
@@ -2682,19 +2698,22 @@ impl RetroCyber {
             &unit,
         );
 
-        // The gauges' figures: at the slip gauge's top and foot, over the power and the boost
-        // gauge, and at the boost gauge's 0.
+        // The gauges' figures: over the slip gauge and left of its foot (the A70's `C`), over the
+        // power and the boost gauge, and right of the boost gauge's 0.
         let figure = left(g.figure_cap);
         let [thr, brk, slip, power, boost] = &g.gauges;
-        let beside = |gauge: &Gauge, y: f32| gauge.x_at(y) + gauge.w + FIGURE_GAP.1;
+        let (ends, units) = (left(SCALE_CAP.0), left(SCALE_CAP.1));
         let (top, foot) = slip.y;
         p.text(
-            vec2(beside(slip, top), top - FRAME_OVER + g.figure_cap),
+            vec2(slip.x_at(top) + slip.w * 0.5, top - FIGURE_RISE),
             "45\u{b0}",
-            &figure,
+            &ends.align(Align::Center, VAlign::Baseline),
         );
-        p.text(vec2(beside(slip, foot), foot + FRAME_OVER), "0", &figure);
-        let (ends, units) = (left(SCALE_CAP.0), left(SCALE_CAP.1));
+        p.text(
+            vec2(slip.x_at(foot) - FIGURE_GAP.1, foot + FRAME_OVER),
+            "0",
+            &figure.align(Align::Right, VAlign::Baseline),
+        );
         let digit = p.measure("0", &ends).width;
         for (gauge, value, unit) in [
             (power, self.power_scale.top, self.sig.power_unit.label()),
@@ -2710,20 +2729,21 @@ impl RetroCyber {
         }
         let [zero, _] = boost.ticks(BOOST_ZERO);
         let y = zero.center().y;
-        p.text(vec2(beside(boost, y), y + g.figure_cap * 0.5), "0", &figure);
+        let x = boost.x_at(y) + boost.w + FIGURE_GAP.1;
+        p.text(vec2(x, y + g.figure_cap * 0.5), "0", &figure);
         for (gauge, icon) in [(thr, Icon::Throttle), (brk, Icon::Brake)] {
             let y = gauge.y.0;
             let at = vec2(gauge.x_at(y) + (gauge.w - g.icon) * 0.5, y - ICON_RISE - g.icon);
             draw_icon(p, icon, at, g.icon, ink);
         }
 
-        // The A70's white rule, with its step up at the right-hand gauges, and the labels over it.
+        // The A70's white rule, with its step up before the power gauge, and the labels over it.
         let (y, rise) = (g.rule_y, g.rise());
         p.fill(
             &Shape::Polyline {
                 points: &[
                     vec2(g.lens.min.x + 24.0, y),
-                    vec2(g.rule_step - 14.0, y),
+                    vec2(g.rule_step - rise, y),
                     vec2(g.rule_step, y - rise),
                     vec2(g.lens.max.x - 24.0, y - rise),
                 ],
@@ -2743,19 +2763,21 @@ impl RetroCyber {
             &centred,
         );
         p.text(vec2(g.gear.centre(1).x, g.label_y), "GEAR", &centred);
-        // Right of the rule's step each label follows its pictogram under its own gauge, moved
-        // right where a wide user font would run them into each other.
+        // The right-hand labels follow their pictograms. The slip gauge's stands before the rule's
+        // step, moved left where a wide user font would run into it; the other two stand on the
+        // raised part, moved right where one would run into the next.
         let (size, over) = (g.label_cap * LABEL_ICON.0, LABEL_ICON.1);
-        let y = g.label_y - rise;
-        let mut free = f32::MIN;
-        for ((text, icon), at) in [("SLIP", Icon::Slip), ("POWER", Icon::Power), ("BOOST", Icon::Boost)]
-            .into_iter()
-            .zip(g.right)
-        {
-            let x = at.max(free + LABEL_GAP);
+        let lead = size + LABEL_ICON_GAP;
+        let [slip_at, power_at, boost_at] = g.right;
+        let step = g.rule_step - rise + (g.rule_y - g.label_y);
+        let slip_at = slip_at.min(step - LABEL_GAP - lead - p.measure("SLIP", &label).width);
+        let mut print = |x: f32, y: f32, text: &str, icon: Icon| {
             draw_icon(p, icon, vec2(x, y - size * over), size, ink);
-            free = p.text(vec2(x + size + LABEL_ICON_GAP, y), text, &label).max.x;
-        }
+            p.text(vec2(x + lead, y), text, &label).max.x
+        };
+        print(slip_at, g.label_y, "SLIP", Icon::Slip);
+        let free = print(power_at, g.label_y - rise, "POWER", Icon::Power) + LABEL_GAP;
+        print(boost_at.max(free), g.label_y - rise, "BOOST", Icon::Boost);
     }
 
     /// The units' style: dim lit phosphor, as on the real meter.
@@ -2912,11 +2934,15 @@ mod tests {
                     assert!(a.max.x + 12.0 <= b.min.x, "windows {a:?} and {b:?}");
                 }
             }
-            // The labels stand on the rule, both under the windows and inside the lens.
-            let foot = g.windows.iter().fold(f32::MIN, |y, w| y.max(w.max.y));
-            assert!(g.label_y - g.label_cap - g.rise() > foot, "labels under the windows");
+            // The labels stand on the rule, which steps up between the slip and the gauge window:
+            // each under its own window, and all inside the lens.
+            let [.., slip, slants] = g.windows;
+            for w in &g.windows[..3] {
+                assert!(g.label_y - g.label_cap > w.max.y, "labels under {w:?}");
+            }
+            assert!(g.label_y - g.rise() - g.label_cap * LABEL_ICON.0 * LABEL_ICON.1 > slants.max.y);
             assert!(g.label_y + 4.0 < g.rule_y && g.rule_y < g.lens.max.y - LENS_SECTION.1);
-            assert!(g.windows[1].max.x <= g.rule_step && g.rule_step <= g.windows[2].min.x);
+            assert!(slip.max.x <= g.rule_step && g.rule_step <= slants.min.x);
             // The logo zone sits on the raised part's flat face, clear of the lens's rounded edge
             // and of the numerals under it, over the legend or right of it.
             let face = hump.inset(LENS_SECTION.1);
@@ -3034,7 +3060,8 @@ mod tests {
                     // Thick enough to read, clear of both lines, and black between two cells.
                     assert!(c[0].y - c[3].y >= 9.0, "cell {i} is {} px", c[0].y - c[3].y);
                     let (l, r) = (c[0].x - gauge.x_at(c[0].y), gauge.x_at(c[0].y) + gauge.w - c[1].x);
-                    assert!(l >= FRAME_STROKE && r >= gauge.w * 0.3, "cell {i}: {l} and {r}");
+                    let (short, long) = if gauge.lean < 0.0 { (r, l) } else { (l, r) };
+                    assert!(short >= FRAME_STROKE && long >= gauge.w * 0.3, "cell {i}: {l} and {r}");
                     if i > 0 {
                         assert!((gauge.cell(i - 1)[3].y - c[0].y - gauge.gap).abs() < 1e-3);
                     }
@@ -3042,11 +3069,20 @@ mod tests {
                 // The whole column is its cells and the gaps between them.
                 let column = around(&gauge.column(0, gauge.cells));
                 assert!((column.min.y - gauge.y.0).abs() < 1e-3 && (column.max.y - gauge.y.1).abs() < 1e-3);
-                for r in gauge.marks.iter().flat_map(|m| gauge.ticks(*m)) {
-                    assert!(inside(frame.expand(0.01), r), "{r:?} in {frame:?}");
-                    let cells = gauge.x_at(r.center().y) + gauge.w * CELL_SPAN.0;
-                    let right = gauge.x_at(r.center().y) + gauge.w * CELL_SPAN.1;
-                    assert!(r.max.x <= cells + 1.0 || r.min.x >= right + 1.0, "{r:?} on the cells");
+                for mark in gauge.marks {
+                    let [short, long] = gauge.ticks(*mark);
+                    for r in [short, long] {
+                        assert!(inside(frame.expand(0.01), r), "{r:?} in {frame:?}");
+                        let (l, right) = gauge.across(CELL_SPAN);
+                        let x = gauge.x_at(r.center().y);
+                        assert!(
+                            r.max.x <= x + l + 1.0 || r.min.x >= x + right + 1.0,
+                            "{r:?} on the cells"
+                        );
+                    }
+                    // The long ticks hang from the line the gauge leans to.
+                    assert!(long.width() > 2.0 * short.width());
+                    assert_eq!(long.center().x > short.center().x, gauge.lean > 0.0);
                 }
             }
             // The pedal pictograms stand over their gauge, clear of each other and of the lens.
@@ -3060,8 +3096,9 @@ mod tests {
             for i in [icon(thr), icon(brk)] {
                 assert!(i.min.y > g.strip_top + LENS_SECTION.1 + 2.0 && i.max.y < thr.frame().0 - 4.0);
             }
-            // Neighbouring gauges keep apart.
-            for (a, b) in [(0, 1), (3, 4)] {
+            // All lean alike, the slip gauge the other way, and neighbours keep apart.
+            assert_eq!(g.gauges.map(|g| g.lean / GAUGE_LEAN), [1.0, 1.0, -1.0, 1.0, 1.0]);
+            for (a, b) in [(0, 1), (2, 3), (3, 4)] {
                 let (a, b) = (&g.gauges[a], &g.gauges[b]);
                 assert!(b.x - a.x - a.w >= 12.0);
             }
@@ -3069,11 +3106,19 @@ mod tests {
             // and that one of the lens's edge. Widths in caps: Inter 700's figure, kW and psi.
             const _: () = assert!(SCALE_CAP.0 >= 17.7);
             let half = |cells: f32, unit: f32| 0.5 * (cells * 0.93 * SCALE_CAP.0 + FIGURE_GAP.0 + unit * SCALE_CAP.1);
-            let [.., power, boost] = &g.gauges;
+            let [.., slip, power, boost] = &g.gauges;
             let middle = |gauge: &Gauge| gauge.x_at(gauge.y.0) + gauge.w * 0.5;
-            let (power, boost) = (middle(power) + half(4.0, 2.23), middle(boost));
-            assert!(boost - half(2.0, 2.02) - power >= 10.0, "{power} and {boost}");
+            let (full, power, boost) = (middle(slip), middle(power), middle(boost));
+            let (left, right) = (power - half(4.0, 2.23), power + half(4.0, 2.23));
+            assert!(boost - half(2.0, 2.02) - right >= 10.0, "{right} and {boost}");
             assert!(boost + half(2.0, 2.02) <= g.lens.max.x - LENS_SECTION.1);
+            // "45\u{b0}" (2.4 caps) stands on their line, clear of them and of the tach's last
+            // numeral ("30" at the most), beside or under it.
+            let reach = 1.2 * SCALE_CAP.0;
+            assert!(left - full - reach >= 10.0 && slip.y.0 == power.y.0);
+            let last = g.numeral_at(1.0);
+            let under = slip.y.0 - FIGURE_RISE - SCALE_CAP.0 - last.y;
+            assert!(under >= 10.0 || full - reach - last.x - 0.93 * g.tach.num_cap >= 10.0);
         }
     }
 
