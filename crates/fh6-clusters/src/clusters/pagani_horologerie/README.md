@@ -39,7 +39,7 @@ Page `07 · PaganiHorologerie` (`aafb1b1d-d2ca-802d-8009-07f01e2754ec`) in the m
 
 | Board | Where | What changed |
 |---|---|---|
-| **v4.3 (the code follows this one)** | rows y 50200 and 52600 | v4.2 on the final plate v7.12: machined lines as on the car, a round crossbar, the standing visor, the car's buttons, the bell plate, LIFTER and SOFT on their smooth strips, turned silver without rings; the wheel's own shadow |
+| **v4.3 (the code follows this one)** | rows y 50200 and 52600 | v4.2 on the final plate v7.12: machined lines as on the car, a round crossbar, the standing visor, the car's buttons, the bell plate, LIFTER and SOFT on their smooth strips, turned silver without rings; the wheel's own shadow; a tenth state, the car's last gear; live figures a step brighter than the print; the hand's lit blade white and as wide as its baton |
 | v4.2 | rows y 45400 and 47800 | the hand as a fork with a lit blade, the car's porthole, the screen's own type and two colours, the red end as print |
 | v4.1 | rows y 40600 and 43000 | both dials fitted on photos of real cars: 270°, the car's print, stencil numerals, pins, slotted hand; light aluminium; mph first |
 | v4.0 (R0 PASS, Lead · Design, 2026-12-22) | y 35800 and 38200 | the hardware redrawn from daylight photos; the speed in figures over the crossbar; the gear between two bowed light lines |
@@ -48,4 +48,4 @@ Page `07 · PaganiHorologerie` (`aafb1b1d-d2ca-802d-8009-07f01e2754ec`) in the m
 | v3.2, v3.1, v3 | y 8400, 11200 and 13600 | the limiter ruling RL13 (c); TORQUE for OIL |
 | v2, v1 | top of the page | orch-hypercar's first drawings (2026-12-08, 2026-12-01) |
 
-States of v4.3: 01 idle, 02 mid cruise, 02b the same in km/h, 03 build-up, 04 shift, 05 limiter with its tip lit, 05b with the tip dark, 06 drift and brake (LAT G and LONG G when the game sends no tyre or trip data), 07 a four-digit torque with low fuel, 08 the car's last gear past the shift point (nothing under the gear, no shift look).
+States of v4.3: 01 idle, 02 mid cruise, 02b the same in km/h, 03 build-up, 04 shift, 05 limiter with its tip lit, 05b with the tip dark, 06 drift and brake (LAT G and LONG G when the game sends no tyre or trip data), 07 a four-digit torque with low fuel, 08 the car's last gear past the shift point (nothing under the gear, no build-up and no shift look).

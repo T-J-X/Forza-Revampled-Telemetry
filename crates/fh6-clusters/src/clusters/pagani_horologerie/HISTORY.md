@@ -81,3 +81,13 @@ The 3x look at v7.11 also showed the lips as an even white line all round: 2.5 t
 
 ### 2026-12-22 · Code review before the closing review
 `rust-review` over the module found no reachable panic, no per-frame allocation and no unguarded division, and two small faults on the screen, both fixed with a test. A G figure that rounds to nothing could read "-0.00". And in a car's known top gear the drum still showed the next gear, which the car does not have; now nothing stands there. A field of the rev state that nothing read is gone.
+
+### 2026-12-22 · Plate v7.12, the final one
+The fourth full render (18:01 UTC, 1536 samples) is the plate that ships. `asset-forge gate` takes every file. Beside the photos: no ten-pixel block of the silver centres is flat in any light (on v6.1 it was 101 of 114), the silver falls 3.6 to 4.4 times from its lightest to its darkest twentieth (A8 and A9: 5 to 6), the dials' lips stand at 7.0 to 18.9 times between their brightest and darkest 10 degrees (A3: 12), the lips of the screen and the windows at 9.8 to 19.1 (A4: 16). At 3x the lips have no beads and no steps, and the ribs show streaks and no tiles.
+
+### 2026-12-22 · The code beside the board: light, the last gear, the hand
+A first render of the code on the new sprites, laid beside the board, showed four things.
+- **The code was brighter than the board.** The board mixes encoded numbers, the kit mixes light, so a glow of 0.18 on the board is 0.05 in the kit. Every soft light, shadow and quiet print now stands at the board's level on its own ground, within 10%, and the test `the_lights_give_the_boards_picture` holds it there.
+- **In the car's last gear the band still built up,** though there is no gear left to ask for (RL17). Now nothing builds up there, and only the limiter shows. Board first (state 08), then the code.
+- **The smallest live figure read 4.3:1 through the blur gate.** The live figures and the two bars are a step brighter than the print now.
+- **The hands lost to the figures at the squint, and at the shift the rev hand read 4.0:1,** because the lit red figure stands beside it. Their light is white and fills the baton now, 7.2 px wide instead of 6.4; the baton itself keeps its 8 px. The rev hand reads 4.3:1 there now (a graphic asks 3:1), and at the squint both hands lead the figures in every state but idle, where the speed hand on 0 is level with them.

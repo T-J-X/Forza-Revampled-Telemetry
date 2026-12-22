@@ -15,7 +15,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-Plate v7 follows boards v4.0 to v4.2 and replaces v6.2, which was coded and never rendered. Its forms stand in `recipes/pagani_horologerie/shape.rs`, its look comes from eleven tests in `renders\2026-12-22_look-v7*`, each laid beside the photos: real metal colours, exposure -4.5 stops, gain 9.6, a knee at 0.42 that closes at 0.75. Turned faces are fine tool marks in a plain polished metal, because `mat::spun` turned its light a quarter off the real one until the library got `across` (2026-12-22). The marks are all alike and 0.18 px apart: wider ones, or ones that differ, beat against the render's pixels and show as rings (v7.9). Their steepness sets the fan: 0.40 keeps the silver inside the levels of A8 and A9, steeper marks pile its light up at the knee. The parts stand from the back to the front; the status column says what v7.12 has. Put every still part in one `Scene` at its true height, with `Rig::hero` and four `Light::soft` at 30 degrees round it. Three light keys are blended by lateral G. R0 sets the levels: body 0.22 to 0.30, silver centres a step above it, lips, bevels and crossbar up to 0.75 through a knee (`img::cap_highlights`).
+Plate v7 follows boards v4.0 to v4.3 and replaces v6.2, which was coded and never rendered. Its forms stand in `recipes/pagani_horologerie/shape.rs`, its look comes from eleven tests in `renders\2026-12-22_look-v7*`, each laid beside the photos: real metal colours, exposure -4.5 stops, gain 9.6, a knee at 0.42 that closes at 0.75. Turned faces are fine tool marks in a plain polished metal, because `mat::spun` turned its light a quarter off the real one until the library got `across` (2026-12-22). The marks are all alike and 0.18 px apart: wider ones, or ones that differ, beat against the render's pixels and show as rings (v7.9). Their steepness sets the fan: 0.40 keeps the silver inside the levels of A8 and A9, steeper marks pile its light up at the knee. The parts stand from the back to the front; the status column says what v7.12 has. Put every still part in one `Scene` at its true height, with `Rig::hero` and four `Light::soft` at 30 degrees round it. Three light keys are blended by lateral G. R0 sets the levels: body 0.22 to 0.30, silver centres a step above it, lips, bevels and crossbar up to 0.75 through a knee (`img::cap_highlights`).
 
 | Part | Material and finish | Light and edge | Status | Check at 1:1 |
 |---|---|---|---|---|
@@ -33,7 +33,7 @@ Plate v7 follows boards v4.0 to v4.2 and replaces v6.2, which was coded and neve
 | Needle fork and counterweight | two polished steel rails, 8 to 12 px apart at the hub, that close to the blade's width at r 110; behind the hub an open loop 25 px across and 29 px long (A8, C2, C3) | eight light renders, one every 45 degrees, so that the glint stays on the light's side | as planned | the silver shows between the rails |
 | Hub | `Part::lathe`, a turned light metal, cooler and more satin than the silver round it (A8, A9), with a polished bevel; its own sprite, never turned | a fan toward the key | as planned | turned metal, no plastic |
 
-The blade of the needle is a lamp, so the kit draws it: from r 101 to 148, 8 px wide, over the baton of the sprite.
+The blade of the needle is a lamp, so the kit draws it: from r 101 to 148, white, 7.2 px wide on the sprite's baton of 8.
 
 ## Motion plan
 
@@ -50,6 +50,14 @@ The blade of the needle is a lamp, so the kit draws it: from r 101 to 148, 8 px 
 | Light on the metal | lateral G | keys at -135, -160 and -110 degrees | three plates blended | built |
 | Start-up | the first race start the dash has seen | 600 degrees a second, the top speed of an X27 gauge motor (link in [AGENTS.md](AGENTS.md)): 0.47 s up and 0.47 s back over 270 degrees, 0.94 s in all. No source shows that the Utopia sweeps | sprite | built |
 | Chapter ring, lines round the gear, hub lamp | the four rev stages | steady; the tip follows the driver's limiter style (10 Hz strobe, breath, steady) | kit | built, on `limiter_held` |
+
+## From the board to the code
+
+The board is an SVG, so its opacities mix encoded values; the kit mixes light. The same number in both looks right for solid parts only, and makes glows and quiet print two to eight times too bright (found on the first test render, 2026-12-22).
+
+- Colour on black: a board opacity `a` is about `a^2.2` of light. 0.62 becomes 0.35, 0.5 becomes 0.22, 0.18 becomes 0.05 on the dark ring.
+- Black ink and shadows go the other way: 0.55 becomes 0.79, 0.75 becomes 0.94.
+- `the_lights_give_the_boards_picture` (`draw.rs`) holds every level to the board's picture within 10%. Change a level on the board first, then the constant and its line in that test.
 
 ## Reuse
 

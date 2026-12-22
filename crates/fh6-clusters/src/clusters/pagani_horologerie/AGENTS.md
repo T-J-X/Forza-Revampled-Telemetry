@@ -54,7 +54,7 @@ A ruling by Lead · Design goes before any of these.
 - **Scales** as measured on the car (A3, G1; board v4.1): both dials sweep 270 degrees, from 7:30 to 4:30. Revs: a tick every 250 rpm, the end per car. **mph is the default** (TJX: "we do mph"): 0, 20, then every 30 to 230, a tick every 5; 230 mph stands where the car prints 370 km/h. km/h prints the car's own figures: 0, 20, 50, 80, 110, 140, 170, 200, 230, 260, 290, 320, 350, 370. No photo of a real mph dial could be read (`references\SOURCES.md`).
 - **Between the dials**: the gear on a rolling drum between the two lines (window 150 px wide, numeral 118 px high), four figures, the speed, a boost and a fuel bar, a logo zone of 250 x 44 px.
 - **Only data the game sends.** Torque took the oil row; there is no drive-mode label. Tyre and trip rows give way to lateral and longitudinal G when they are not sent.
-- **Print** is warm cream, #E8DEC8, at one constant level, 0.75 at most (recreation terms, 2026-12-22).
+- **Print** is warm cream, #E8DEC8, at one constant level, 0.75 at most (recreation terms, 2026-12-22). The live figures and the two bars are a step brighter, #F3E9D3: print never outshines them, and they never outshine the hands at the squint.
 - **The hub lamp stays steady red on the limiter** (Lead · Design, yes).
 
 ## TJX's words on this dash
@@ -71,11 +71,11 @@ The chapter ring of the rev dial is the instrument. The two bowed light lines ro
 | State | What shows |
 |---|---|
 | Rest | the two lines white; the scale's red end as dark print, from the car's shift point up |
-| Build-up | a cream arc grows on the chapter ring from 85% of the shift point |
+| Build-up | a cream arc grows on the chapter ring from 85% of the shift point; not in the car's top gear, where only the limiter shows (RL17) |
 | Shift | the red end lights up; the arc full in the warm shift colour, lines and hub lamp warm, all steady |
 | Limiter | ring sector, lines and hub lamp steady red; only the last 11 degrees (31 px) strobe at 10 Hz, white-hot and lit first, behind a thin black seam. Reduced flash: a 2 Hz breath |
 
-The limiter look holds for half a second after the last limiter frame (`limiter_held`), so an engine that bounces off its limiter moves only the tip, which reads `on_limiter`. In top gear, where no shift is due, the shift look stays off (`no_shift_cue`) and nothing stands under the gear on its drum (`top_gear`). The tip follows the driver's limiter style: strobe, breath or steady.
+The limiter look holds for half a second after the last limiter frame (`limiter_held`), so an engine that bounces off its limiter moves only the tip, which reads `on_limiter`. In top gear, where no shift is due, the build-up and the shift look stay off (`no_shift_cue`) and nothing stands under the gear on its drum (`top_gear`). The tip follows the driver's limiter style: strobe, breath or steady.
 
 ## What must be recognisable
 
@@ -96,7 +96,7 @@ The limiter look holds for half a second after the last limiter frame (`limiter_
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\pagani_horologerie\references\` (01 is the master, 02 the coupe, 03 at night) and its `views_2026-12-22\` (A1 head-on by day, A2 rev dial, C2 porthole, D2 live screen) |
-| Boards | `D:\FH6\dashes\pagani_horologerie\boards\v3.5\` (hardware), `D:\FH6\dashes\pagani_horologerie\boards\v3.6\` (needle shadow), `D:\FH6\dashes\pagani_horologerie\boards\v4.1\` (passed), `D:\FH6\dashes\pagani_horologerie\boards\v4.2\` (`gen52.mjs` live layer; the hardware is a Blender look render), `D:\FH6\dashes\pagani_horologerie\boards\v4.3\` (the same live layer on the final plate) |
+| Boards | `D:\FH6\dashes\pagani_horologerie\boards\v3.5\` (hardware), `D:\FH6\dashes\pagani_horologerie\boards\v3.6\` (needle shadow), `D:\FH6\dashes\pagani_horologerie\boards\v4.1\` (passed), `D:\FH6\dashes\pagani_horologerie\boards\v4.2\` (`gen52.mjs` live layer; the hardware is a Blender look render), `D:\FH6\dashes\pagani_horologerie\boards\v4.3\` (the final plate; live figures a step brighter, the logo at the size the app draws it, the car's top gear) |
 | Masters | `D:\FH6\dashes\pagani_horologerie\masters\hero_pagani_plate_cockpit\` |
 | Newest pictures | the last rows of `D:\FH6\dashes\pagani_horologerie\POSTS.md` |
 | Rulings and reports | R0 of board v4.0: `D:\FH6\dashes\pagani_horologerie\boards\v4.0_review_orch-reviewers\FINDINGS.md`. The porthole sheet: `D:\FH6\dashes\pagani_horologerie\review\orch_v4.1_20261222\porthole_car_vs_v4.1.png`. Under `D:\FH6\dashes\pagani_horologerie\review\`: `r1_gate_182a5b4d`, `r1_regate_1023ebf6`, `plate_v6.1_stage4_review_orch-reviewers` |

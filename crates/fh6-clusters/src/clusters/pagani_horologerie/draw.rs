@@ -30,9 +30,10 @@ const fn cap(px: f32) -> f32 {
 /// yellow-green.
 const PRINT_INK: u32 = 0x00E8_DEC8;
 const LABEL_INK: u32 = 0x00A2_B24C;
-/// The live figures and bars on the screen: the same cream at a figure's full light, so the smallest of
-/// them ("0.05") still reads 4.5:1 through the blur gate, and a reading outshines the print beside it.
-const LIVE_INK: u32 = 0x00FF_F4DC;
+/// The live figures and bars on the screen: the same cream a step brighter, so the smallest of them
+/// ("0.05") still reads 4.5:1 through the blur gate and a reading outshines the print beside it, yet the
+/// hands lead them at the squint.
+const LIVE_INK: u32 = 0x00F3_E9D3;
 /// The empty part of a bar.
 const TRACK: u32 = 0x0023_262B;
 /// The strip: its scale figures, the units beside its glyphs, the speed and its unit, and the ticks
@@ -99,10 +100,11 @@ const CUT_LINE: f32 = 12.0;
 const CUT_MIN_PX: f32 = 6.0;
 
 /// The hand's light (the car's baton is white and lit): it lies on the rendered baton
-/// (`shape.rs`, `needle`), this much inside its ends, and this wide.
-const LIT: u32 = 0x00F6_F4FF;
+/// (`shape.rs`, `needle`), this much inside its ends, and this wide. White, because the lit red figure
+/// beside the hand at the shift takes a part of its contrast.
+const LIT: u32 = 0x00FF_FFFF;
 const LIT_INSET: f32 = 1.4;
-const LIT_W: f32 = 6.4;
+const LIT_W: f32 = 7.2;
 /// The hand's outline for its shadows: the width of its bars and of its baton, and the counterweight's
 /// loop (its distance behind the pivot, its radius, its wire).
 const HAND_W: [f32; 2] = [9.0, 8.0];
@@ -152,8 +154,6 @@ pub(super) struct Still {
     pub print: f32,
     /// The yellow-green labels and units.
     pub label: f32,
-    /// The gear lines at rest.
-    pub lines: f32,
 }
 
 impl Still {
@@ -162,19 +162,16 @@ impl Still {
         metal: 1.0,
         print: 1.0,
         label: 1.0,
-        lines: 1.0,
     };
 
     /// The levels for the driver's choice.
     pub fn of(light: FaceLight) -> Self {
         let share = |real: f32| face_light::print(light, real) / real;
-        let lines = Color::rgb_u32(Hue::Cool.rgb()).luminance() * stages::LINE_REST[1];
         let [p95, peak] = hardware::PLATE_LIGHT;
         Self {
             metal: face_light::metal(light, p95, peak),
             print: share(Color::rgb_u32(PRINT_INK).luminance()),
             label: share(Color::rgb_u32(LABEL_INK).luminance()),
-            lines: share(lines),
         }
     }
 }
@@ -644,8 +641,7 @@ impl PaganiHorologerie {
                 let [width, glow] = LINE_HALO;
                 p.fill(&line(width), faded(drum, light.fade(glow)));
             }
-            let level = if look.glow { 1.0 } else { self.still.lines };
-            p.fill(&line(look.line_width), faded(drum, light.fade(look.line_level * level)));
+            p.fill(&line(look.line_width), faded(drum, light.fade(look.line_level)));
         }
     }
 
@@ -889,12 +885,12 @@ mod tests {
     }
 
     /// The Face light setting: Real is the board's own light bit for bit; Dark brings every still part to
-    /// the house level and leaves none of them off.
+    /// the house level and leaves none of them off. The gear lines rest under that level already.
     #[test]
     fn dim_and_dark_turn_down_the_print_and_the_metal() {
         assert_eq!(Still::of(FaceLight::Real), Still::REAL);
         let (dim, dark) = (Still::of(FaceLight::Dim), Still::of(FaceLight::Dark));
-        let parts = |s: Still| [s.metal, s.print, s.label, s.lines];
+        let parts = |s: Still| [s.metal, s.print, s.label];
         for (dim, dark) in parts(dim).into_iter().zip(parts(dark)) {
             assert!(1.0 > dim && dim > dark && dark > 0.1, "{dim} {dark}");
         }
@@ -903,6 +899,8 @@ mod tests {
             print <= 0.75 && (print * dark.print - face_light::STILL_DARK).abs() < 1e-4,
             "{print}"
         );
+        let lines = Color::rgb_u32(Hue::Cool.rgb()).luminance() * stages::LINE_REST[1];
+        assert!(lines <= face_light::STILL_DARK, "{lines}");
     }
 
     /// The board mixes encoded colours, the kit mixes light: every level gives the board's luminance on the
@@ -951,11 +949,11 @@ mod tests {
         );
     }
 
-    /// The light lies on the baton's own face (`shape.rs`: 8 px wide, a bevel of 1.1 px round it), and the
-    /// loop stands clear of the hub.
+    /// The light fills the baton (`shape.rs`: 8 px wide) up to a fine edge of the rendered hand all round
+    /// it, and the loop stands clear of the hub.
     #[test]
     fn the_hands_light_lies_on_its_baton() {
-        const { assert!(LIT_W / 2.0 + 0.7 < HAND_W[1] / 2.0 && LIT_INSET >= 1.0) };
+        const { assert!(LIT_W / 2.0 + 0.4 <= HAND_W[1] / 2.0 && LIT_INSET >= 1.0) };
         const { assert!(LOOP[0] - LOOP[1] - LOOP[2] / 2.0 > geom::HUB_R) };
     }
 }
