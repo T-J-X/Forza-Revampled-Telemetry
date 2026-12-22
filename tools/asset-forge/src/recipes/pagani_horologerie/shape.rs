@@ -26,8 +26,13 @@ const DEEP: f32 = 26.0;
 /// it under another angle. [`seen`] leans every piece by half that angle.
 pub const EYE: [f32; 3] = [0.0, -60.0, 2400.0];
 /// The body's shoulder: how wide a band along its outline falls off, and by how much at the outline (px). A
-/// face that is flat up to its edge looks cut out of card; this one turns through the lights before it ends.
-const SHOULDER: [f32; 2] = [26.0, 5.0];
+/// face that is flat up to its edge looks cut out of card. This one turns through the lights before it ends,
+/// and the crescent outside a dial is all shoulder, so one broad light slides over it from top to bottom.
+const SHOULDER: [f32; 2] = [46.0, 11.0];
+/// The same round a button, whose lobe has no room for more; and how far from the button's middle the one
+/// begins and ends to pass into the other.
+const LOBE_SHOULDER: [f32; 2] = [26.0, 5.0];
+const LOBE_ENDS: [f32; 2] = [50.0, 120.0];
 /// The left dial's centre; the right one is its mirror image.
 pub const DIAL: [f32; 2] = [-459.0, 17.0];
 /// The printed ring's outside, and the foot of the dial's rim.
@@ -261,14 +266,23 @@ fn seen(mut cuts: Vec<Cut>) -> Vec<Cut> {
     cuts
 }
 
+/// How far the face lies under its own height at `(x, y)`, on its way down to the outline ([`SHOULDER`]).
+fn fall(body: &Path, x: f32, y: f32) -> f32 {
+    let from_button = (x.abs() + BUTTON[0]).hypot(y - BUTTON[1]);
+    let k = ease(LOBE_ENDS[0], LOBE_ENDS[1], from_button);
+    let [wide, deep] = [0, 1].map(|i| LOBE_SHOULDER[i] + k * (SHOULDER[i] - LOBE_SHOULDER[i]));
+    deep * (1.0 - body.distance(x, y) / wide).clamp(0.0, 1.0).powi(2)
+}
+
 /// The pieces with the body's shoulder: whatever stands on the face near the outline bends down with it, so
-/// nothing loses its seat. The brow hangs free over the edge and stays as it is.
+/// nothing loses its seat. The brow hangs free over the edge, and the dials' turned rings are set into the
+/// body with a wall 6 px deep: both stay as they are.
 fn shouldered(mut cuts: Vec<Cut>, body: &Path) -> Vec<Cut> {
-    let [wide, deep] = SHOULDER;
-    for c in cuts.iter_mut().filter(|c| !c.name.starts_with("brow")) {
+    let stiff = |name: &str| ["brow", "rpm_", "speed_"].iter().any(|s| name.starts_with(s));
+    for c in cuts.iter_mut().filter(|c| !stiff(&c.name)) {
+        let [x, y] = c.at;
         for v in &mut c.mesh.verts {
-            let in_by = body.distance(v[0] + c.at[0], v[1] + c.at[1]);
-            v[2] -= deep * (1.0 - in_by / wide).clamp(0.0, 1.0).powi(2);
+            v[2] -= fall(body, v[0] + x, v[1] + y);
         }
     }
     cuts
@@ -1201,6 +1215,48 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
     seen(shouldered(cuts, &body))
 }
 
+/// The rolled edge the screen has when the driver turns the housing off (TJX, 2026-12-22: "It doesn't always
+/// need a frame"): its width, its fall, and its slope where it begins. It turns through the key's mirror
+/// angle, so a line of light runs along it.
+const ROLL: [f32; 3] = [9.0, 9.0, 0.15];
+/// Its render's frame: x, y, width, height (local px).
+pub const SCREEN_ALONE: [f32; 4] = [-244.0, -289.0, 488.0, 472.0];
+
+/// The screen without the housing: its lip, its crossbar and its black ground as they stand in the binnacle,
+/// and a rolled edge of its own outside. The dials need no render: cut out at their collars, the plate's are
+/// the same.
+pub fn screen_alone() -> Vec<Cut> {
+    let mut cuts = binnacle(&|_, _| 0.0);
+    cuts.retain(|c| c.name == "screen_lip" || c.name == "crossbar");
+    let sight = screen();
+    let [wide, high, start] = ROLL;
+    let mut roll = vec![Rail::sharp(-SCREEN_LIP - wide, FACE - high - 5.0, 2)];
+    roll.extend((0..=12).map(|k| {
+        let out = wide * (1.0 - k as f32 / 12.0);
+        let z = FACE - start * out - (high - start * wide) * (out / wide).powi(2);
+        match k {
+            0 | 12 => Rail::sharp(-SCREEN_LIP - out, z, 0),
+            _ => Rail::soft(-SCREEN_LIP - out, z, 0),
+        }
+    }));
+    let o = [0.0, 0.0];
+    cuts.extend(seen(vec![
+        Cut::plain(
+            "screen_ground",
+            o,
+            patch(&sight, -0.5, -8.0, |_, _| -8.0),
+            Finish::Black,
+        ),
+        Cut::plain(
+            "screen_roll",
+            o,
+            sweep(&sight.walk(1.0), &roll, |_| [1.0, 0.0]),
+            Finish::Collar,
+        ),
+    ]));
+    cuts
+}
+
 /// Joins rows of points into a strip: `slots[k]` is the material of the band between points `k` and
 /// `k + 1` of every row. Flat facets.
 fn loft(rows: &[Vec<[f32; 3]>], slots: &[u8]) -> Mesh {
@@ -1556,22 +1612,27 @@ mod tests {
         let [left, ..] = body.bounds();
         let flat = |name: &str| {
             let mesh = Mesh {
-                verts: [-0.5, 0.0, 13.0, 26.0, 60.0]
+                verts: [-0.5, 0.0, SHOULDER[0] / 2.0, SHOULDER[0], 60.0]
                     .map(|d| [left + d, LOBE[1], FACE])
                     .to_vec(),
                 ..Mesh::default()
             };
             Cut::plain(name, [0.0, 0.0], mesh, Finish::Milled)
         };
-        let cuts = shouldered(vec![flat("face"), flat("brow")], &body);
+        let cuts = shouldered(vec![flat("face"), flat("brow"), flat("rpm_collar")], &body);
         let drops = |c: &Cut| c.mesh.verts.iter().map(|v| FACE - v[2]).collect::<Vec<_>>();
         let [wide, deep] = SHOULDER;
         for (got, want) in drops(&cuts[0]).into_iter().zip([deep, deep, deep / 4.0, 0.0, 0.0]) {
             assert!((got - want).abs() < 0.02, "{got} {want}");
         }
-        assert!(drops(&cuts[1]).iter().all(|&d| d == 0.0));
-        // It ends before the dials' collars start.
-        assert!(LOBE_R - COLLAR + (DIAL[0] - LOBE[0]) > wide);
+        assert!(cuts[1..].iter().all(|c| drops(c).iter().all(|&d| d == 0.0)));
+        // Round a button it is slighter, so the button's turned face stays all but flat.
+        let button = [0.0, BUTTON_R].map(|r| fall(&body, BUTTON[0] - r, BUTTON[1]));
+        assert!(button[0] == 0.0 && button[1] < 1.0, "{button:?}");
+        // Where it runs under a dial's collar, the collar's wall reaches lower than the face.
+        let foot = |a: f32| fall(&body, DIAL[0] + COLLAR * a.cos(), DIAL[1] + COLLAR * a.sin());
+        let most = (0..360).map(|a| foot((a as f32).to_radians())).fold(0.0, f32::max);
+        assert!(most > 1.0 && most < 5.0, "{most} {wide}");
     }
 
     #[test]
@@ -1585,7 +1646,10 @@ mod tests {
     /// Every mesh is sound: indices in range, one material a face, no slot 1, no lost numbers.
     #[test]
     fn every_piece_is_a_sound_mesh() {
-        let cuts: Vec<Cut> = [binnacle(&no_relief), needle(), hub(), wheel(), bearing()].concat();
+        let mut alone = screen_alone();
+        alone.retain(|c| c.name.starts_with("screen_") && c.name != "screen_lip");
+        assert_eq!(alone.len(), 2);
+        let cuts: Vec<Cut> = [binnacle(&no_relief), alone, needle(), hub(), wheel(), bearing()].concat();
         assert!(cuts.len() > 50);
         for c in &cuts {
             let n = c.mesh.verts.len() as u32;
@@ -1597,6 +1661,24 @@ mod tests {
         }
         let names: std::collections::BTreeSet<&str> = cuts.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names.len(), cuts.len());
+    }
+
+    /// Without the housing the screen's own edge fits its render's frame and stays clear of both dials.
+    #[test]
+    fn without_the_housing_the_screen_stands_clear_of_the_dials() {
+        let [x, y, w, h] = SCREEN_ALONE;
+        for c in screen_alone() {
+            for v in &c.mesh.verts {
+                let (px, py) = (c.at[0] + v[0], c.at[1] + v[1]);
+                assert!(px > x + 1.0 && px < x + w - 1.0, "{} at {px}", c.name);
+                assert!(py > y + 1.0 && py < y + h - 1.0, "{} at {py}", c.name);
+                assert!(
+                    (px.abs() + DIAL[0]).hypot(py - DIAL[1]) > COLLAR + 15.0,
+                    "{} at {px} {py}",
+                    c.name
+                );
+            }
+        }
     }
 
     /// The face carries the lines, and is cut wherever something else stands.

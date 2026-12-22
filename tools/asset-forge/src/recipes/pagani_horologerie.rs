@@ -1,6 +1,6 @@
 //! PaganiHorologerie's bespoke assets (`assets/clusters/pagani_horologerie/`, ledger
 //! `assets/clusters/pagani_horologerie/ASSETS.md`), set `pagani_horologerie`: the Pagani Utopia's
-//! binnacle from boards v4.0 to v4.4 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
+//! binnacle from boards v4.0 to v4.5 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
 //! board, photos and masters in `D:\FH6\dashes\pagani_horologerie\`).
 //!
 //! - **Milling macro (ComfyUI, SDXL):** the uneven grain of a blasted aluminium face, seamless and
@@ -17,9 +17,11 @@
 //!   sides (the cluster turns it and blends the two renders nearest to the light), its hub, the
 //!   porthole's wheel (lit evenly all round, so it can turn) and the domed cap on its axis.
 //!
-//! The film-grade method (`film-grade-hardware`): real metal colours under a soft studio at -4.5 stops,
-//! so nothing clips in the 16-bit master at 2x; [`Grade`] then brings it to its place on the dash and
-//! rolls the highlights off.
+//! The film-grade method (`film-grade-hardware`): real metal colours in a studio of lamps that end, at
+//! -3 stops, so the metal is as dark as in TJX's film render and only its edges gleam. The camera is
+//! parallel, so the shape bends each face a little ([`shape::EYE`], the body's shoulder) and the light
+//! travels over it. The 16-bit master is kept [`HEADROOM`] stops darker, so that no mirrored lamp clips in
+//! it; [`Grade`] gives exactly those stops back and rolls the glints off under 0.35.
 //!
 //! Not here: the marks and numerals, the screen's content and the warning lights (the kit draws
 //! them), and the hood view (cockpit only).
@@ -77,37 +79,36 @@ const DIR: &str = "assets/clusters/pagani_horologerie";
 /// about a pixel wide.
 const SAMPLES: u32 = 256;
 const PLATE_SAMPLES: u32 = 1536;
+/// The screen's without the housing: plain rolled metal, no fine relief.
+const ALONE_SAMPLES: u32 = 768;
 /// Render px per runtime px of the masters.
 const MASTER: usize = 2;
-/// The studio's exposure (stops). The metal keeps its real colour and the exposure makes it dark, as in TJX's
-/// film: nothing lifts the picture afterwards.
+/// The picture's exposure (stops). The metal keeps its real colour and the exposure makes it dark, as in TJX's
+/// film.
 const STOPS: f32 = -3.0;
+/// How many stops darker the master is kept, so that the lamps mirrored in the rims do not clip in its 16 bits.
+const HEADROOM: f32 = 3.0;
 /// The studio is built for the whole binnacle, so a sprite meets the light it meets on the plate.
 const SPAN: f32 = 1440.0;
 
-/// From the studio's exposure to the dash: a straight gain, then a knee that rolls the highlights off
-/// under a cap it never reaches. The hue is kept.
+/// From the master to the dash: its headroom back, then a knee that rolls the highlights off under a cap it
+/// never reaches. The hue is kept.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Grade {
-    gain: f32,
     knee: f32,
     cap: f32,
 }
 
-/// The plate's (film bar, 2026-12-22): no gain, and a knee that rolls the glints off under 0.35.
-const GRADE: Grade = Grade {
-    gain: 1.0,
-    knee: 0.12,
-    cap: 0.35,
-};
+/// The plate's (film bar, 2026-12-22): the body stays as it was lit, and the glints roll off under 0.35.
+const GRADE: Grade = Grade { knee: 0.08, cap: 0.35 };
 
 impl Grade {
     /// Grades a straight-alpha, sRGB-encoded image in linear light.
     fn apply(self, im: &mut Img) {
         let c = im.c;
-        let span = self.cap - self.knee;
+        let (gain, span) = (HEADROOM.exp2(), self.cap - self.knee);
         for px in im.data.chunks_exact_mut(c.max(3)) {
-            let lin = [0, 1, 2].map(|i| img::srgb_decode(px[i]) * self.gain);
+            let lin = [0, 1, 2].map(|i| img::srgb_decode(px[i]) * gain);
             let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
             let k = if y > self.knee {
                 let u = (y - self.knee) / span;
@@ -154,10 +155,11 @@ fn material(f: Finish) -> Mat {
             .set("grain", 0.6),
         Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27).set("across", true),
         Finish::Gilt => mat::polished([0.72, 0.50, 0.18]).rough(0.24),
+        // A clearer coat mirrors the lamps' own edges, and the brow's round ends look creased.
         Finish::Carbon => mat::polished([0.10, 0.101, 0.107])
             .rough(0.30)
             .set("coat", 1.0)
-            .set("coat_rough", 0.12),
+            .set("coat_rough", 0.22),
         Finish::Lacquer => mat::ink([0.006, 0.006, 0.007])
             .rough(0.34)
             .set("coat", 1.0)
@@ -186,15 +188,17 @@ fn studio(at: [f32; 2]) -> Rig {
         Light::soft("key", key, 36.0, FAR, 288.0, 1.9).tint([1.0, 0.97, 0.92]),
         // One box overhead, a little to the left: the pool of light on the body and the silver.
         Light::soft("sky", key - 25.0, 80.0, SPAN * 2.0, 1000.0, 0.14),
-        // Two cool ones on the other side, for the right half of the face and for the shoulders that turn
-        // away from the key.
+        // A cool one on the other side, for the right half of the face.
         Light::soft("sky2", 10.0, 74.0, SPAN * 2.0, 700.0, 0.05).tint([0.9, 0.95, 1.0]),
-        Light::soft("far", key + 180.0, 54.0, SPAN * 2.0, 700.0, 0.08).tint([0.9, 0.95, 1.0]),
         // Three thin strips that draw the gleam on every edge: opposite the key, low beside it, and from the
-        // driver's side for the crossbar and the brow.
-        Light::strip("rim", key + 180.0, 14.0, SPAN * 1.8, SPAN * 1.4, SPAN * 0.08, 1.2).tint([0.85, 0.93, 1.0]),
+        // driver's left knee for the lower edges. From straight below it lit both ends of the body alike.
+        Light::strip("rim", key + 180.0, 14.0, SPAN * 1.8, SPAN * 1.4, SPAN * 0.08, 0.8).tint([0.85, 0.93, 1.0]),
         Light::strip("low", key, 8.0, SPAN * 1.8, SPAN * 1.4, SPAN * 0.08, 0.8),
-        Light::strip("south", 90.0, 36.0, SPAN * 1.8, SPAN * 1.6, SPAN * 0.10, 0.90).tint([1.0, 0.97, 0.93]),
+        Light::strip("south", 118.0, 36.0, SPAN * 1.8, SPAN * 1.6, SPAN * 0.10, 0.45).tint([1.0, 0.97, 0.93]),
+        // A box over the driver's lap and one on the right: the gleam that slides over the body's lower left
+        // edge and over the right dial's outer shoulder.
+        Light::soft("lap", 125.0, 58.0, SPAN * 2.0, 700.0, 0.10).tint([1.0, 0.97, 0.93]),
+        Light::soft("right", 0.0, 50.0, SPAN * 2.0, 900.0, 0.16).tint([0.95, 0.97, 1.0]),
     ];
     // The surround: just enough that no slope is a hole.
     for (name, az) in [("cyc_n", -90.0), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {
@@ -202,10 +206,10 @@ fn studio(at: [f32; 2]) -> Rig {
     }
     Rig {
         lights,
-        hdri: 0.08,
+        hdri: 0.05,
         hdri_rot: key,
         target: [at[0], at[1], 0.0],
-        exposure: STOPS,
+        exposure: STOPS - HEADROOM,
         env: None,
     }
 }
@@ -222,10 +226,10 @@ fn ring_rig() -> Rig {
             .zip(NAMES)
             .map(|(k, n)| Light::soft(n, 30.0 * f32::from(k), 50.0, SPAN * 2.2, SPAN * 0.5, 0.22))
             .collect(),
-        hdri: 0.08,
+        hdri: 0.05,
         hdri_rot: 0.0,
         target: [0.0, 0.0, 0.0],
-        exposure: STOPS,
+        exposure: STOPS - HEADROOM,
         env: None,
     }
 }
@@ -316,7 +320,7 @@ struct Job {
     scene: Scene,
 }
 
-/// The plate, then the sprites.
+/// The plate, the sprites, then the screen without the housing.
 fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
     let frame = Frame::envelope(&frame::COCKPIT).scaled(MASTER as f32);
     let mut plate = scene("plate_cockpit", frame, shape::binnacle(relief));
@@ -333,6 +337,19 @@ fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
         down: sp.down(),
         scene: sp.scene(),
     }));
+    let [x, y, w, h] = shape::SCREEN_ALONE;
+    let mut alone = scene(
+        "screen_alone",
+        Frame::rect(x, y, w, h).scaled(MASTER as f32),
+        shape::screen_alone(),
+    );
+    alone.samples = ALONE_SAMPLES;
+    jobs.push(Job {
+        file: "screen_alone",
+        what: "the screen without the housing (the OSD's housing row off): its lip, its crossbar and a rolled edge of its own, black inside; the dials beside it are the plate's, cut out at their collars",
+        down: MASTER,
+        scene: alone,
+    });
     jobs
 }
 
@@ -453,13 +470,12 @@ fn keep(ctx: &Ctx, job: &Job, out: &Rendered, rows: &mut Vec<String>) -> Result<
             _ => "lit evenly all round".into(),
         };
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles, {} samples, seed 0, {STOPS} stops, 16-bit {MASTER}x master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png`; gain {}, knee {} under {}); {key} | MIT (asset-forge) | {what} |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles, {} samples, seed 0, {STOPS} stops, 16-bit {MASTER}x master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png` kept {HEADROOM} stops darker; knee {} under {}); {key} | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,
             sc.samples,
             sc.name,
-            GRADE.gain,
             GRADE.knee,
             GRADE.cap,
         ));
@@ -556,7 +572,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         return Ok(());
     }
     let mut md = String::from(
-        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from boards v4.0 to v4.4). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from boards v4.0 to v4.5). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
@@ -615,7 +631,7 @@ mod tests {
             let n = if sc.passes.swing { 1 + sc.swing.len() } else { 1 };
             assert_eq!(n, keys, "{file}");
             assert_eq!(sc.frame.resolution().0 as usize % down, 0, "{file}");
-            assert!(sc.rig.exposure == STOPS, "{file}");
+            assert!(sc.rig.exposure == STOPS - HEADROOM, "{file}");
         }
     }
 
@@ -632,10 +648,10 @@ mod tests {
         }
     }
 
-    /// The grade is a straight gain below the knee, and rolls off without a flat top above it.
+    /// The grade gives the master's headroom back below the knee, and rolls off without a flat top above it.
     #[test]
     fn the_grade_keeps_the_darks_and_rolls_the_highlights_off_under_the_cap() {
-        let steps: Vec<f32> = (0..=64).map(|k| k as f32 / 64.0).collect();
+        let (gain, steps) = (HEADROOM.exp2(), (0..=64).map(|k| k as f32 / 64.0).collect::<Vec<f32>>());
         let mut im = Img::from_fn(steps.len(), 1, 4, |x, _| {
             let v = img::srgb_encode(steps[x]);
             [v, v, v, 0.5]
@@ -645,8 +661,8 @@ mod tests {
         for (i, (a, b)) in steps.iter().zip(&out).enumerate() {
             assert!(*b < GRADE.cap, "{a} gives {b}");
             assert!(i == 0 || *b > out[i - 1], "flat at {a}");
-            if a * GRADE.gain <= GRADE.knee {
-                assert!((b - a * GRADE.gain).abs() < 1e-3, "{a} gives {b}");
+            if a * gain <= GRADE.knee {
+                assert!((b - a * gain).abs() < 1e-3, "{a} gives {b}");
             }
         }
         assert!((im.get(3, 0, 3) - 0.5).abs() < 1e-6);
