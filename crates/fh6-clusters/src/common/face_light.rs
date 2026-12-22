@@ -46,7 +46,8 @@ pub const HIGHLIGHT_DARK: f32 = 0.35;
 pub const fn supported(theme: ClusterTheme) -> bool {
     matches!(
         theme,
-        ClusterTheme::BugattiTourbillon
+        ClusterTheme::AmgMbuxClassic
+            | ClusterTheme::BugattiTourbillon
             | ClusterTheme::KoenigseggGyro
             | ClusterTheme::LfaV10Nurburgring
             | ClusterTheme::T50Floodlit
@@ -102,7 +103,8 @@ fn step(light: FaceLight, real: f32, dark: f32) -> f32 {
 mod tests {
     use super::*;
 
-    const LISTED: [ClusterTheme; 4] = [
+    const LISTED: [ClusterTheme; 5] = [
+        ClusterTheme::AmgMbuxClassic,
         ClusterTheme::BugattiTourbillon,
         ClusterTheme::KoenigseggGyro,
         ClusterTheme::LfaV10Nurburgring,

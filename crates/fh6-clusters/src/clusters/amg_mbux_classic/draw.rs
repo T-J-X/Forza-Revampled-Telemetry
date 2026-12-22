@@ -1,0 +1,655 @@
+//! How AmgMbuxClassic is drawn: the light and the print of board v3.5. Every size, place and level
+//! is the board's; what belongs to a scale is in [`super::geom`].
+//!
+//! The board blends its opacities in sRGB and the kit blends in linear light, so a board opacity
+//! goes through [`thin`], which gives the same light over a dark face.
+
+use super::geom::*;
+use super::lights::Stage;
+use super::page::{self, Page};
+use super::{AmgMbuxClassic, Face};
+use crate::common::face_light;
+use fh6_core::FaceLight;
+use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
+use fh6_kit::logo::{self, LogoStyle};
+use fh6_kit::{
+    vec2, Cap, Color, Gear, Gradient, Painter, Palette, Rect, Shape, SpeedUnit, StackStr, Stroke, TextStyle, Vec2,
+};
+use std::fmt::Write as _;
+
+/// The slant of the scales' figures and of the units (12 degrees).
+const SLANT: f32 = 0.212_557;
+/// The kit's gradients hold this many stops.
+const STOPS: usize = 8;
+/// The menu's rows; the Trip page is the one the driver is on.
+const MENU: [&str; 5] = ["Engine data", "Tyres", "G-force", "Trip", "Settings"];
+const MENU_AT: usize = 3;
+const STRIP: [&str; 4] = ["P", "R", "N", "D"];
+
+/// One frame's inks, from the palette's roles and the driver's Face light.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Inks {
+    /// The dials' red, the same when lit, and the shift block's two pinks (inner and outer edge).
+    red: Color,
+    lit: Color,
+    hot: [Color; 2],
+    /// The needle's core, the warm bar under the gear, the limiter's block, a gauge that warns.
+    core: Color,
+    bar: Color,
+    block: Color,
+    amber: Color,
+    /// Live figures, and the trip's quieter ones.
+    live: Color,
+    figure: Color,
+    /// Print: numerals, a gauge's marks (and its 1, which is so thin that it needs a step more),
+    /// units, labels, the logo.
+    numeral: Color,
+    mark: Color,
+    one: Color,
+    unit: Color,
+    print: Color,
+    logo: Color,
+    /// The unlit hairlines behind a scale.
+    hairline: Color,
+    /// A gauge: its light, its empty body and that body's inner edge; the last two and its print
+    /// with no data.
+    tank: Color,
+    body: Color,
+    edge: Color,
+    body_off: Color,
+    edge_off: Color,
+    print_off: Color,
+    black: Color,
+}
+
+impl Inks {
+    pub fn of(pal: &Palette, light: FaceLight) -> Self {
+        let ink = pal.roles.ink;
+        let grey = |level: f32| ink.intensity(level / ink.luminance().max(0.05));
+        let print = |real: f32| grey(face_light::print(light, real));
+        Self {
+            red: pal.primary,
+            lit: tint(pal.primary, 0.108),
+            hot: [tint(pal.primary, 0.38), tint(pal.primary, 0.625)],
+            core: tint(pal.primary, 0.94),
+            bar: tint(pal.roles.caution, 0.81),
+            block: tint(pal.roles.caution, 0.89),
+            amber: pal.roles.caution,
+            live: ink,
+            figure: grey(0.70),
+            numeral: print(0.72),
+            mark: print(0.48),
+            one: print(0.58),
+            unit: print(0.42),
+            print: print(0.36),
+            logo: print(0.18),
+            hairline: Color::linear(ink.r * 0.474, ink.g * 0.587, ink.b * 0.726, 1.0),
+            tank: grey(0.62),
+            body: grey(0.055),
+            edge: grey(0.15),
+            body_off: grey(0.028),
+            edge_off: grey(0.07),
+            print_off: grey(0.075),
+            black: pal.roles.oled_black,
+        }
+    }
+
+    /// The housing behind the dash, when the driver wants one.
+    pub fn housing(&self) -> Color {
+        self.black.with_alpha(0.92)
+    }
+}
+
+/// `color` at its most vivid, `white` of the way to white (in sRGB, where the board mixed it).
+fn tint(color: Color, white: f32) -> Color {
+    let (r, g, b) = color.straight_rgb();
+    let [r, g, b] = [r, g, b].map(linear_to_srgb);
+    let most = r.max(g).max(b).max(1e-3);
+    let up = |v: f32| v / most + (1.0 - v / most) * white;
+    Color::srgb(up(r), up(g), up(b), 1.0)
+}
+
+/// `color` at a board opacity.
+fn thin(color: Color, opacity: f32) -> Color {
+    color.fade(srgb_to_linear(opacity.clamp(0.0, 1.0)))
+}
+
+/// A ramp straight up from a dial's middle, from radius `from` to radius `to`; `opacity` gives the
+/// board's opacity along it (0 to 1).
+fn ramp(color: Color, from: f32, to: f32, opacity: impl Fn(f32) -> f32) -> Gradient {
+    (0..STOPS).fold(Gradient::linear(vec2(0.0, -from), vec2(0.0, -to)), |g, i| {
+        let t = i as f32 / (STOPS - 1) as f32;
+        g.stop(t, thin(color, opacity(t)))
+    })
+}
+
+/// A straight, butt-ended line that may taper.
+fn line(a: Vec2, b: Vec2, width_a: f32, width_b: f32) -> Shape<'static> {
+    Shape::Line {
+        a,
+        b,
+        width_a,
+        width_b,
+        cap: Cap::Butt,
+    }
+}
+
+/// The same straight up from a dial's middle, `x` beside it, between two radii.
+fn upright(x: f32, from: f32, to: f32, width_from: f32, width_to: f32) -> Shape<'static> {
+    line(vec2(x, -from), vec2(x, -to), width_from, width_to)
+}
+
+/// The part of a dial between two radii and two board angles.
+fn band(inner: f32, outer: f32, from: f32, to: f32) -> Shape<'static> {
+    let radius = (inner + outer) * 0.5;
+    Shape::arc(
+        Vec2::ZERO,
+        radius,
+        outer - inner,
+        kit_angle(from),
+        (to - from).to_radians(),
+        Cap::Butt,
+    )
+}
+
+/// Draws with the dial turned so that the board angle `deg` points straight up. A thin shape then
+/// covers a thin quad, whatever its angle.
+fn turned(p: &mut Painter<'_>, deg: f32, f: impl FnOnce(&mut Painter<'_>)) {
+    p.scoped(|p| {
+        p.rotate_about(deg.to_radians(), Vec2::ZERO);
+        f(p);
+    });
+}
+
+/// `style` slanted, and where its middle goes so that the slant leaves it at `at`.
+fn slanted(at: Vec2, style: TextStyle) -> (Vec2, TextStyle) {
+    let style = TextStyle { slant: SLANT, ..style };
+    (vec2(at.x - SLANT * style.cap * 0.5, at.y), style)
+}
+
+fn slanted_text(p: &mut Painter<'_>, at: Vec2, text: &str, style: TextStyle) {
+    let (at, style) = slanted(at, style);
+    p.text(at, text, &style);
+}
+
+/// A red rule 2 px high that fades from `x` towards `end`.
+fn fading_rule(p: &mut Painter<'_>, x: f32, end: f32, y: f32, color: Color) {
+    let paint = Gradient::linear(vec2(x, y), vec2(end, y))
+        .stop(0.0, color)
+        .stop(0.33, thin(color, 0.67))
+        .stop(0.67, thin(color, 0.33))
+        .stop(1.0, Color::TRANSPARENT);
+    p.fill(&Shape::rect(Rect::from_points(vec2(x, y), vec2(end, y + 2.0))), paint);
+}
+
+/// Tabular cells for `v`.
+fn cells(v: i64) -> u8 {
+    match v {
+        0..=9 => 1,
+        10..=99 => 2,
+        _ => 3,
+    }
+}
+
+/// Which gauge a ring carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Tank {
+    Fuel,
+    Tyre,
+}
+
+impl AmgMbuxClassic {
+    /// The left dial: speed.
+    pub(super) fn draw_speedometer(&self, p: &mut Painter<'_>) {
+        let ink = &self.inks;
+        let deg = self.speed_scale.degrees(self.speed_hand.value());
+        self.draw_lines(p, self.speed_scale.lines(), deg, 1.0);
+        self.draw_ticks(p, None);
+        self.draw_tank(p, Tank::Fuel);
+        self.draw_needle(p, deg, false);
+        self.draw_numerals(p, self.speed_scale.ticks(), 27.5);
+        let (at, style) = slanted(
+            vec2(0.0, -6.0),
+            self.own_or_users(p, self.faces.numeral).digits(92.0, ink.live),
+        );
+        p.number(at, self.speed_shown, cells(self.speed_shown), &style, None);
+        let unit = match self.sig.unit {
+            SpeedUnit::Mph => "mph",
+            SpeedUnit::Kmh => "km/h",
+        };
+        slanted_text(p, vec2(0.0, 54.0), unit, self.faces.figure.at(25.0, ink.unit));
+    }
+
+    /// The right dial: revs, with the rev limiter built into its scale.
+    pub(super) fn draw_rev_counter(&self, p: &mut Painter<'_>) {
+        let ink = &self.inks;
+        let deg = self.rev_scale.degrees(self.rev_hand.value());
+        let lights = self.lamps.now();
+        self.draw_lines(p, self.rev_scale.lines(), deg, lights.lines);
+        self.draw_zone(p);
+        self.draw_ticks(p, Some(self.zone));
+        self.draw_tank(p, Tank::Tyre);
+        self.draw_needle(p, deg, self.stage.past_shift());
+        self.draw_numerals(p, self.rev_scale.ticks(), 30.5);
+        let gear = self.own_or_users(p, self.faces.gear);
+        self.gear.draw(p, vec2(0.0, -12.0), gear.id, 170.0 * gear.cap, ink.live);
+        slanted_text(p, vec2(0.0, 78.0), "x1000/min", self.faces.figure.at(24.0, ink.unit));
+        if lights.bar > 0.0 {
+            let bar = Rect::from_xywh(-40.0, 98.0, 80.0, 20.0);
+            p.fill(&Shape::round_rect(bar, 5.0), ink.bar.fade(lights.bar));
+        }
+    }
+
+    /// The hairlines behind a scale: grey ones ahead of the needle, and red ones up to it that glow
+    /// down over the 26 degrees behind it.
+    fn draw_lines(&self, p: &mut Painter<'_>, lines: impl Iterator<Item = f32>, needle: f32, level: f32) {
+        // The light left along a line, from its outer end to its inner one.
+        let fade = |t: f32| (1.021 - t).clamp(0.0, 1.0).powf(1.25);
+        let unlit = ramp(self.inks.hairline, LINE_OUT, LINE_IN, |t| 0.34 * fade(t));
+        let lit = ramp(self.inks.lit, LINE_OUT, LINE_IN, |t| (1.35 * fade(t)).min(1.0));
+        for deg in lines {
+            turned(p, deg, |p| {
+                if deg <= needle + 1e-3 {
+                    let k = (0.30 + 0.70 * (-(needle - deg) / 26.0).exp()) * level;
+                    let width = 1.3 + 0.9 * k;
+                    p.set_opacity(srgb_to_linear(k));
+                    p.fill(&upright(0.0, LINE_OUT, LINE_IN, width, width), lit);
+                } else {
+                    p.fill(&upright(0.0, LINE_OUT, LINE_IN, 1.0, 1.0), unlit);
+                }
+            });
+        }
+    }
+
+    /// The wedges of a scale: a pair at every numeral, a short one between them. On the rev counter
+    /// they are red from the shift point on, and the shift and limiter blocks swallow theirs.
+    fn draw_ticks(&self, p: &mut Painter<'_>, zone: Option<[f32; 2]>) {
+        let ink = &self.inks;
+        let scale = if zone.is_some() {
+            self.rev_scale
+        } else {
+            self.speed_scale
+        };
+        let past_shift = self.stage.past_shift();
+        for (deg, numeral) in scale.ticks() {
+            let color = match zone {
+                Some([from, to]) if deg >= from - 0.01 => {
+                    let block = if self.stage == Stage::Limiter {
+                        BLOCK_GAP + BLOCK_SWEEP - 0.1
+                    } else {
+                        0.0
+                    };
+                    if past_shift && deg <= to + block {
+                        continue;
+                    }
+                    if past_shift {
+                        ink.lit
+                    } else {
+                        ink.red
+                    }
+                }
+                _ => ink.numeral,
+            };
+            turned(p, deg, |p| {
+                if numeral.is_some() {
+                    for x in [-2.35, 2.35] {
+                        p.fill(&upright(x, TICK_OUT, TICK_MAJOR, 3.1, 2.0), color);
+                    }
+                } else {
+                    p.fill(&upright(0.0, TICK_OUT, TICK_MINOR, 3.6, 2.2), color);
+                }
+            });
+        }
+    }
+
+    fn draw_numerals(&self, p: &mut Painter<'_>, ticks: impl Iterator<Item = (f32, Option<u32>)>, size: f32) {
+        let style = self.own_or_users(p, self.faces.numeral).at(size, self.inks.numeral);
+        let mut text = StackStr::<8>::new();
+        for (deg, numeral) in ticks {
+            if let Some(n) = numeral {
+                text.clear();
+                let _ = write!(text, "{n}");
+                slanted_text(p, polar(NUMERAL_R, deg), text.as_str(), style);
+            }
+        }
+    }
+
+    /// The red zone from the live shift point to the live limiter, the limiter's block past it, and
+    /// the red line that runs on to the end of the scale.
+    fn draw_zone(&self, p: &mut Painter<'_>) {
+        let ink = &self.inks;
+        let [from, to] = self.zone;
+        let lights = self.lamps.now();
+        let across = |color: &dyn Fn(f32) -> Color| {
+            [0.0, 0.5, 1.0]
+                .into_iter()
+                .fold(Gradient::radial(Vec2::ZERO, ZONE_OUT), |g, t| {
+                    g.stop((ZONE_IN + (ZONE_OUT - ZONE_IN) * t) / ZONE_OUT, color(t))
+                })
+        };
+        let zone = band(ZONE_IN, ZONE_OUT, from, to);
+        p.fill(&zone, ink.red.intensity(0.004));
+        p.fill(
+            &zone,
+            across(&|t| thin(ink.red, (lights.zone * (0.45 + 0.80 * t)).min(1.0))),
+        );
+        if lights.hot > 0.0 {
+            p.scoped(|p| {
+                p.set_opacity(lights.hot);
+                p.fill(&zone, across(&|t| ink.hot[0].lerp(ink.hot[1], t)));
+            });
+        }
+        let start = to + BLOCK_GAP;
+        let end = start + BLOCK_SWEEP;
+        p.fill(&band(BLOCK_IN - 2.0, BLOCK_OUT + 2.0, start, end), ink.black);
+        let block = if self.block > 0.0 {
+            ink.block.fade(self.block)
+        } else {
+            thin(ink.red, 0.10)
+        };
+        p.fill(&band(BLOCK_IN, BLOCK_OUT, start, end), block);
+        let line = if self.stage.past_shift() { ink.lit } else { ink.red };
+        p.fill(&band(ZONE_OUT - 3.0, ZONE_OUT, from, A0 + SWEEP), line);
+    }
+
+    /// The needle: a blade of red light with a white core. Over a lit block it stands in a black
+    /// key line.
+    fn draw_needle(&self, p: &mut Painter<'_>, deg: f32, keyed: bool) {
+        let ink = &self.inks;
+        turned(p, deg, |p| {
+            if keyed {
+                p.fill(&upright(0.0, ZONE_IN - 1.0, ZONE_OUT + 1.0, 10.0, 10.0), ink.black);
+            }
+            p.fill(
+                &upright(0.0, NEEDLE_IN, NEEDLE_OUT, 3.0, 6.4),
+                ramp(ink.lit, NEEDLE_IN, NEEDLE_OUT, |t| 1.1 * (t + 0.06).powf(0.8)),
+            );
+            p.fill(
+                &upright(0.0, CORE_IN, NEEDLE_OUT, 1.1, 3.2),
+                ramp(ink.core, CORE_IN, NEEDLE_OUT, |t| (t + 0.04).powf(0.6)),
+            );
+        });
+    }
+
+    /// The gauge in a ring's open bottom: four segments that fill from the left, a hook at each end,
+    /// its marks, its icon and its name. With no data it stays dim and empty.
+    fn draw_tank(&self, p: &mut Painter<'_>, kind: Tank) {
+        let ink = &self.inks;
+        let (gauge, marks, warn): (_, _, fn(f32) -> bool) = match kind {
+            Tank::Fuel => (&self.fuel, ["0", "1"], |v| v < FUEL_LOW),
+            Tank::Tyre => (&self.tyre, ["C", "H"], |v| v > TYRE_HOT),
+        };
+        let on = gauge.value.is_some();
+        let warn = gauge.value.is_some_and(warn);
+        let light = if warn { ink.amber } else { ink.tank };
+        let (body, edge) = if on {
+            (ink.body, ink.edge)
+        } else {
+            (ink.body_off, ink.edge_off)
+        };
+        for s in segments(gauge.fill.value()) {
+            p.fill(&band(GAUGE_IN, GAUGE_OUT, s.to, s.from), body);
+            p.fill(&band(GAUGE_IN, GAUGE_IN + 1.6, s.to, s.from), edge);
+            if on && s.lit < s.from {
+                p.fill(&band(GAUGE_IN, GAUGE_OUT, s.lit, s.from), light);
+            }
+        }
+        let hook = |from: f32| band(HOOK_IN, GAUGE_IN + 0.2, from, from + 0.85);
+        p.fill(&hook(GAUGE_LEFT - 0.85), if on { light } else { edge });
+        if kind == Tank::Tyre {
+            let red = if on { ink.red } else { thin(ink.red, 0.45) };
+            p.fill(&band(GAUGE_IN, GAUGE_OUT, GAUGE_RIGHT, GAUGE_RIGHT + 5.6), red);
+            p.fill(&hook(GAUGE_RIGHT), red);
+        } else {
+            p.fill(&hook(GAUGE_RIGHT), edge);
+        }
+        let mark = |color: Color| self.faces.mark.at(26.0, if on { color } else { ink.print_off });
+        let last = if kind == Tank::Fuel { ink.one } else { ink.mark };
+        slanted_text(p, polar(185.5, GAUGE_LEFT - 0.6), marks[0], mark(ink.mark));
+        slanted_text(p, polar(185.5, GAUGE_RIGHT + 0.6), marks[1], mark(last));
+        let print = if on { ink.print } else { ink.print_off };
+        let sign = if warn { ink.amber } else { print };
+        let name = match kind {
+            Tank::Fuel => {
+                slanted_text(p, vec2(0.0, 188.5), "1/2", mark(ink.mark));
+                pump(p, vec2(-32.0, 152.0), sign, ink.black);
+                ("FUEL", 152.0)
+            }
+            Tank::Tyre => {
+                tread(p, vec2(-31.0, 160.0), sign, ink.black);
+                ("TYRE", 160.0)
+            }
+        };
+        let label = self.print_face().at(25.0, print).tracking(1.2 / 25.0);
+        p.text(vec2(15.0, name.1 + 0.6), name.0, &label);
+    }
+
+    /// The centre page: this car's trip, or the menu until the car first moves.
+    pub(super) fn draw_page(&self, p: &mut Painter<'_>) {
+        let ink = &self.inks;
+        let small = self.print_face();
+        let title = small.at(25.0, ink.print).tracking(2.2 / 25.0);
+        match self.page {
+            Page::Trip => {
+                let [distance, average, peak] = page::labels(self.sig.unit, self.sig.power_unit);
+                let figure = self.own_or_users(p, self.faces.figure);
+                p.text(vec2(0.0, -171.0), "TRIP", &title);
+                p.text(
+                    vec2(0.0, -104.0),
+                    self.trip.distance.as_str(),
+                    &figure.digits(58.0, ink.figure),
+                );
+                p.text(vec2(0.0, -57.0), distance, &self.bold_face().at(27.0, ink.print));
+                fading_rule(p, -32.0, -158.0, -58.0, ink.lit);
+                fading_rule(p, 32.0, 158.0, -58.0, ink.lit);
+                let label = small.at(24.0, ink.print).tracking(0.3 / 24.0);
+                for (x, value, name) in [
+                    (-119.0, self.trip.time.as_str(), "drive time"),
+                    (0.0, self.trip.average.as_str(), average),
+                    (119.0, self.trip.peak.as_str(), peak),
+                ] {
+                    p.text(vec2(x, -5.0), value, &figure.digits(31.0, ink.figure));
+                    p.text(vec2(x, 31.0), name, &label);
+                }
+            }
+            Page::Menu => {
+                p.text(vec2(0.0, -171.0), "MENU", &title);
+                for (i, row) in MENU.iter().enumerate() {
+                    let y = -108.0 + 35.0 * i as f32;
+                    let style = if i == MENU_AT {
+                        let row = Shape::round_rect(Rect::from_xywh(-172.0, y - 16.0, 344.0, 32.0), 8.0);
+                        p.fill(&row, thin(ink.red, 0.22));
+                        p.stroke(&row, ink.red, Stroke::new(1.5));
+                        self.faces.bold[0].at(28.0, ink.live).tracking(0.4 / 28.0)
+                    } else {
+                        small.at(26.0, ink.print).tracking(0.4 / 26.0)
+                    };
+                    p.text(vec2(0.0, y), row, &style);
+                }
+            }
+        }
+    }
+
+    /// P R N D with the gear's letter lit, between two red rules, and the car's logo under it.
+    pub(super) fn draw_strip(&self, p: &mut Painter<'_>) {
+        let ink = &self.inks;
+        let now = match self.sig.gear {
+            Gear::Reverse => 1,
+            Gear::Neutral => 2,
+            Gear::Forward(_) => 3,
+        };
+        for (i, letter) in STRIP.iter().enumerate() {
+            let style = if i == now {
+                self.faces.gear.at(42.0, ink.live)
+            } else {
+                self.bold_face().at(33.0, ink.print)
+            };
+            p.text(STRIP_AT + vec2(STRIP_PITCH * i as f32, 0.0), letter, &style);
+        }
+        fading_rule(p, -150.0, -190.0, STRIP_AT.y - 1.0, ink.lit);
+        fading_rule(p, 150.0, 190.0, STRIP_AT.y - 1.0, ink.lit);
+        let style = LogoStyle {
+            tint: ink.logo,
+            text: ink.logo.into(),
+            ..LogoStyle::new(self.faces.wide)
+        };
+        logo::draw(p, LOGO, &self.logo, &style);
+    }
+
+    /// The driver's own font at `face`'s size, or `face` itself.
+    fn own_or_users(&self, p: &Painter<'_>, face: Face) -> Face {
+        self.users_font.map_or(face, |id| Face {
+            id,
+            fit: p.fonts().tabular_fit_tracking(id, 0.0),
+            ..face
+        })
+    }
+
+    /// The labels' faces. Dimmer print is set heavier, so that it still reads at a glance.
+    fn print_face(&self) -> Face {
+        self.faces.print[usize::from(self.face_light != FaceLight::Real)]
+    }
+
+    fn bold_face(&self) -> Face {
+        self.faces.bold[usize::from(self.face_light != FaceLight::Real)]
+    }
+}
+
+/// A fuel pump, 25 px wide, round `at`.
+fn pump(p: &mut Painter<'_>, at: Vec2, color: Color, dark: Color) {
+    /// The hose, from the pump's side down and up to the nozzle.
+    const HOSE: [Vec2; 11] = [
+        Vec2::new(6.0, 0.5),
+        Vec2::new(8.6, 0.5),
+        Vec2::new(9.9, 1.0),
+        Vec2::new(10.4, 2.4),
+        Vec2::new(10.4, 6.2),
+        Vec2::new(10.9, 7.5),
+        Vec2::new(12.1, 8.0),
+        Vec2::new(13.3, 7.5),
+        Vec2::new(13.8, 6.2),
+        Vec2::new(13.8, -4.4),
+        Vec2::new(9.8, -8.6),
+    ];
+    p.scoped(|p| {
+        p.translate(at);
+        p.fill(&Shape::round_rect(Rect::from_xywh(-9.0, -11.0, 15.0, 22.0), 2.5), color);
+        p.fill(&Shape::round_rect(Rect::from_xywh(-6.0, -8.0, 9.0, 6.6), 1.0), dark);
+        p.fill(&Shape::rect(Rect::from_xywh(-11.0, 10.4, 19.0, 2.4)), color);
+        p.fill(
+            &Shape::Polyline {
+                points: &HOSE,
+                width: 2.0,
+                closed: false,
+            },
+            color,
+        );
+    });
+}
+
+/// A tyre seen from the front, 16 px wide, round `at`.
+fn tread(p: &mut Painter<'_>, at: Vec2, color: Color, dark: Color) {
+    p.scoped(|p| {
+        p.translate(at);
+        p.fill(&Shape::round_rect(Rect::from_xywh(-8.0, -12.0, 16.0, 24.0), 4.6), color);
+        for side in [-1.0, 1.0] {
+            p.fill(&line(vec2(2.6 * side, -11.0), vec2(2.6 * side, 11.0), 1.7, 1.7), dark);
+            for y in [-7.5, -1.2, 5.1] {
+                p.fill(&line(vec2(8.0 * side, y), vec2(4.4 * side, y + 2.3), 1.7, 1.7), dark);
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fh6_kit::Tokens;
+
+    fn inks(light: FaceLight) -> Inks {
+        Inks::of(&Palette::family(&Tokens::default(), super::super::PALETTE_KEY), light)
+    }
+
+    fn close(a: Color, rgb: [u8; 3], within: i32) -> bool {
+        let [r, g, b, _] = a.to_srgb8();
+        [r, g, b]
+            .iter()
+            .zip(rgb)
+            .all(|(a, b)| (i32::from(*a) - i32::from(b)).abs() <= within)
+    }
+
+    /// The board's own colours come out of the AMG palette.
+    #[test]
+    fn the_inks_are_the_boards() {
+        let ink = inks(FaceLight::Real);
+        for (color, rgb) in [
+            (ink.red, [0xE3, 0x12, 0x2E]),
+            (ink.lit, [0xFF, 0x2A, 0x4D]),
+            (ink.hot[0], [0xFF, 0x6A, 0x84]),
+            (ink.hot[1], [0xFF, 0xA6, 0xB4]),
+            (ink.core, [0xFF, 0xF1, 0xF3]),
+            (ink.bar, [0xFF, 0xF3, 0xCF]),
+            (ink.block, [255, 244, 236]),
+            (ink.amber, [0xFF, 0xB0, 0x20]),
+            (ink.hairline, [0xAF, 0xC3, 0xDA]),
+        ] {
+            assert!(close(color, rgb, 7), "{:?} for {rgb:?}", color.to_srgb8());
+        }
+        for (color, level) in [
+            (ink.numeral, 0.72),
+            (ink.figure, 0.70),
+            (ink.mark, 0.48),
+            (ink.unit, 0.42),
+            (ink.print, 0.36),
+            (ink.logo, 0.18),
+            (ink.tank, 0.62),
+        ] {
+            assert!((color.luminance() - level).abs() < 2e-3, "{level}");
+        }
+    }
+
+    /// RL18: the red print of the rev counter rests under the still-light cap.
+    #[test]
+    fn the_red_print_rests_under_a_fifth() {
+        assert!(inks(FaceLight::Real).red.luminance() < 0.20);
+    }
+
+    #[test]
+    fn the_face_light_dims_print_and_nothing_live() {
+        let [real, dim, dark] = FaceLight::ALL.map(inks);
+        for of in [
+            |i: &Inks| i.numeral,
+            |i: &Inks| i.mark,
+            |i: &Inks| i.one,
+            |i: &Inks| i.unit,
+            |i: &Inks| i.print,
+        ] {
+            let [a, b, c] = [&real, &dim, &dark].map(|i| of(i).luminance());
+            assert!(a > b && b > c && c <= 0.196, "{a} {b} {c}");
+        }
+        for of in [
+            |i: &Inks| i.live,
+            |i: &Inks| i.figure,
+            |i: &Inks| i.tank,
+            |i: &Inks| i.lit,
+            |i: &Inks| i.block,
+            |i: &Inks| i.bar,
+        ] {
+            assert_eq!(of(&real), of(&dark));
+        }
+    }
+
+    #[test]
+    fn a_board_opacity_gives_the_boards_light() {
+        // Half of white over black in sRGB is #808080, which is 0.216 of the light.
+        let half = thin(Color::WHITE, 0.5);
+        assert!((half.luminance() * half.a - 0.214).abs() < 2e-3);
+        assert_eq!(thin(Color::WHITE, 1.0), Color::WHITE);
+        assert_eq!(thin(Color::WHITE, 0.0).a, 0.0);
+    }
+
+    #[test]
+    fn the_speed_has_a_cell_for_every_digit() {
+        assert_eq!([0, 9, 10, 99, 100, 999].map(cells), [1, 1, 2, 2, 3, 3]);
+    }
+}

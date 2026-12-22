@@ -131,10 +131,9 @@ idle as the floor of n). It does not read the packet's `torque`, which is unveri
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
 
-AMG MBUX Classic reads `g_lat` twice: through the virtual light that turns its plates, and with
-`speed` to dead-reckon the centre page's driven trail (the turn rate is the lateral acceleration over
-the speed), so it does not read the world `position`, whose offsets are not checked against the real
-game yet. `race_progress` gives the trail page's distance and lap time.
+AMG MBUX Classic's centre page shows this car's trip so far: distance, driving time, average speed
+and peak power. The receive thread counts them (`fh6_core::trip`), so they reach the dash through
+`Signals::trip` and not from the packet, and `power` is not in its row.
 
 | Theme | Dash | Reads |
 |---|---|---|
@@ -198,7 +197,7 @@ game yet. `race_progress` gives the trail page's distance and lap time.
 | `GtrNismoMfd` | GT-R Nismo MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SimInputTrace` | Sim Input Trace | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LorenzButterfly` | Lorenz Butterfly | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgMbuxClassic` | AMG MBUX Classic | `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `tyre_temp`, `fuel`, `race_progress` |
+| `AmgMbuxClassic` | AMG MBUX Classic | `rpm`, `max_rpm`, `gear`, `speed`, `tyre_temp`, `fuel` |
 | `SuminagashiMarble` | Suminagashi Marble | `rpm`, `max_rpm`, `gear`, `speed` |
 | `T50Floodlit` | T.50 Floodlit | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HakosukaS20` | Hakosuka S20 | `rpm`, `max_rpm`, `gear`, `speed` |

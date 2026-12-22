@@ -1,5 +1,4 @@
-//! What moves on AmgMbuxClassic: the two needles and the red zone's light. No `Painter` in here, so
-//! the tests need no GPU.
+//! What moves on AmgMbuxClassic: the two needles. No `Painter` in here, so the tests need no GPU.
 //!
 //! A needle follows its value on the tokens' needle spring (0.070 s, ζ 0.75) and keeps three rules:
 //!
@@ -24,9 +23,6 @@ const PEAK_HOLD_S: f32 = 0.1;
 const PEAK_SINK: f32 = 400.0;
 /// No feed-forward for this long after a gear change (s).
 const SHIFT_LEAD_OFF_S: f32 = 0.15;
-/// The red zone's light goes out with this time constant (s): 26 % is left after two 60 Hz frames
-/// (tokens `shiftLights`: 0 ms on, at most 50 ms off).
-const ZONE_RELEASE_TAU: f32 = 0.025;
 
 /// A needle: its value on the needle spring, never outside the span between its last place and
 /// the data.
@@ -152,33 +148,6 @@ impl RevHand {
     #[must_use]
     pub fn moving(&self, rpm: f32, eps: f32) -> bool {
         !self.hand.stands_on(self.peak, eps) || !self.hand.stands_on(finite_or(rpm, self.peak), eps)
-    }
-}
-
-/// The red zone's light: full on its first frame, out by decay, and then exactly on its level.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(super) struct ZoneLight {
-    level: f32,
-}
-
-impl ZoneLight {
-    /// The level now.
-    #[must_use]
-    pub fn level(&self) -> f32 {
-        self.level
-    }
-
-    /// Goes to `level` at once.
-    pub fn snap(&mut self, level: f32) {
-        self.level = finite_or(level, 0.0).max(0.0);
-    }
-
-    /// Follows `target` for `dt` seconds: up at once, down with [`ZONE_RELEASE_TAU`].
-    pub fn update(&mut self, target: f32, dt: f32) -> f32 {
-        let target = finite_or(target, 0.0).max(0.0);
-        let left = (self.level - target) * (-finite_or(dt, 0.0).max(0.0) / ZONE_RELEASE_TAU).exp();
-        self.level = if left > 1e-4 { target + left } else { target };
-        self.level
     }
 }
 
@@ -395,31 +364,5 @@ mod tests {
         let mut speed = Hand::new(needle());
         speed.snap(f32::NAN);
         assert_eq!(speed.follow(f32::NAN, f32::NAN, f32::NAN), 0.0);
-        let mut light = ZoneLight::default();
-        assert_eq!(light.update(f32::NAN, f32::NAN), 0.0);
-    }
-
-    #[test]
-    fn the_zone_light_is_full_at_once_and_goes_out_onto_its_level() {
-        for hz in RATES {
-            let dt = 1.0 / hz;
-            let mut light = ZoneLight::default();
-            assert_eq!(light.update(1.0, dt), 1.0, "{hz} Hz: no fade in");
-            let mut t = 0.0;
-            while t < 1.0 / 30.0 - 1e-4 {
-                light.update(0.0, dt);
-                t += dt;
-            }
-            assert!(
-                (light.level() - (-t / ZONE_RELEASE_TAU).exp()).abs() < 1e-3,
-                "{hz} Hz: {}",
-                light.level()
-            );
-            while t < 0.3 {
-                light.update(0.24, dt);
-                t += dt;
-            }
-            assert_eq!(light.level(), 0.24, "{hz} Hz: it never lands");
-        }
     }
 }
