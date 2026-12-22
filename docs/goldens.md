@@ -38,6 +38,37 @@ It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and pr
 | `gone` | a golden in git that nothing draws any more: delete it with the code that drew it |
 | "older than main's own code" | an old drift within the tolerance, not yours: leave it alone |
 
+## The motion frames, on GitHub
+
+The goldens are still pictures. Shared code can leave all of them alone and still change how a dash moves. The workflow `frames` (`.github/workflows/frames.yml`, since 2026-12-22) draws every motion frame with `main`'s code and with yours and compares the bytes. It uses the driver above, so it needs neither the card nor a lane.
+
+From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 20 to 30 minutes):
+
+```
+bash ~/Documents/Dash_Tools/bin/gh-check.sh --frames --pictures <an empty folder>
+```
+
+- **Drawn:** every dash that is built on both sides, taken from the registry, as `preview-export` draws it: all states of both views, `sequence/`, `held_sequence/` and the `--revs-motion` runs, each with the three limiter styles. One placeholder stands for all dashes that are not built yet.
+- **Not drawn:** Face light Dim and Dark, other cars and logo zones, the OSD, and the times on the graphics card. Show those yourself when your change touches them.
+- Each dash and limiter style has a process of its own, on both sides. `preview-export` keeps one glyph atlas for everything it draws, so in one process a new font in one dash would change the bytes of every dash drawn after it. (The golden test empties the atlas before each dash.)
+
+| Verdict | What to do |
+|---|---|
+| `FRAMES SAME <sha>` | nothing moves differently. On your head this is the proof that a branch with shared code owes the other dashes |
+| `FRAMES CHANGED <sha>`, green | only dashes whose own folder you change differ: look at the pairs in your folder and say in the handover what changed |
+| `this branch moves another dash`, red | your shared code changes the dashes it names: take the change back, or show the pairs to their chats first |
+| `FRAMES INCOMPLETE <sha>`, red | a dash failed, or drew fewer frames than `main`. The lines below say which and why. If a machine stopped, ask again with `--again` |
+
+The download holds at most 42 of the frames that differ, spread over the dashes, each as `<dash>-<sequence>-<frame>-branch.png` and `-main.png`.
+
+## Review renders without the card
+
+```
+bash ~/Documents/Dash_Tools/bin/gh-check.sh --render <Name> <an empty folder>
+```
+
+GitHub draws the dash from your pushed head, as `preview-export --cluster <Name>` does, and the folder comes back to you. `--flags "<list>"` adds any of `--stills`, `--revs-motion`, `--no-assets`, `--limiter-style breath|steady`, `--face-light dim|dark`, `--logo-zone Name|Both`, `--max-rpm <N>` and `--car <N>`. The page in it shows no GPU times: those are measured on the card.
+
 ## In WSL: one-time setup (Ubuntu, as root)
 
 ```
