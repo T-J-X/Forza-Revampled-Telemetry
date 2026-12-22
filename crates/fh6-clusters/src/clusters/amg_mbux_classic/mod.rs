@@ -203,7 +203,7 @@ impl AmgMbuxClassic {
         let t = setup.tokens;
         let faces = Faces {
             numeral: Face::find(setup, "Saira", 400),
-            mark: [500, 700].map(|w| Face::find(setup, "Saira", w)),
+            mark: [500, 600].map(|w| Face::find(setup, "Saira", w)),
             gear: Face::find(setup, "Saira Condensed", 800),
             figure: Face::find(setup, "Saira Semi Condensed", 600),
             print: [600, 800].map(|w| Face::find(setup, "Saira Condensed", w)),
