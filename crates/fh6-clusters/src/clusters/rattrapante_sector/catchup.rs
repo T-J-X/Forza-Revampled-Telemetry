@@ -102,6 +102,7 @@ impl ShotRing {
     }
 
     /// True with no shot yet.
+    #[cfg(test)]
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len == 0
@@ -266,7 +267,11 @@ impl CatchUp {
         } else {
             0.0
         };
-        self.learn(s, rpm, dt);
+        // The ratios and the counter are the driver's: the OSD's dyno runs with the race off and teaches
+        // neither.
+        if s.race_on {
+            self.learn(s, rpm, dt);
+        }
         let caught = self.catch(s);
         match self.phase {
             Phase::Riding => self.shown = main_deg,
@@ -276,8 +281,8 @@ impl CatchUp {
                 match s.gear {
                     Gear::Neutral if t <= CONFIRM_S => self.phase = Phase::Between { t },
                     Gear::Forward(g) if g > self.capture.gear => {
-                        let expect = self.expected(g);
-                        self.confirm(rpm, t, expect);
+                        let expect = self.expected(s, g);
+                        self.confirm(s, t, expect);
                     }
                     _ => self.release(),
                 }
@@ -285,7 +290,7 @@ impl CatchUp {
             Phase::Pending { t, expect } => {
                 self.stand(caught, dt);
                 if matches!(s.gear, Gear::Forward(_)) {
-                    self.confirm(rpm, t + dt, expect);
+                    self.confirm(s, t + dt, expect);
                 } else {
                     self.release();
                 }
@@ -344,28 +349,35 @@ impl CatchUp {
         self.phase = match to {
             Some(to) => Phase::Pending {
                 t: 0.0,
-                expect: self.expected(to),
+                expect: self.expected(s, to),
             },
             None => Phase::Between { t: 0.0 },
         };
         true
     }
 
-    /// The rpm a shift from the caught gear into `to` lands on, with both ratios known.
-    fn expected(&self, to: u8) -> Option<f32> {
+    /// The rpm a shift from the caught gear into `to` lands on, with both ratios known. The dyno's
+    /// gearbox is not the car's.
+    fn expected(&self, s: &Signals, to: u8) -> Option<f32> {
+        if !s.race_on {
+            return None;
+        }
         rpm_after(self.capture.rpm, self.ratio(self.capture.gear), self.ratio(to)).filter(|e| *e < self.capture.rpm)
     }
 
     /// Scores the shift once the revs have fallen as the ratio step says; lets go when they have not
-    /// within [`CONFIRM_S`].
-    fn confirm(&mut self, rpm: f32, t: f32, expect: Option<f32>) {
+    /// within [`CONFIRM_S`]. Only a shift in a race is counted.
+    fn confirm(&mut self, s: &Signals, t: f32, expect: Option<f32>) {
         let from = self.capture.rpm;
+        let rpm = finite_or(s.rpm, 0.0).max(0.0);
         let landed = match expect {
             Some(e) => (rpm - e).abs() <= CONFIRM_TOL * e && rpm <= 0.5 * (from + e),
             None => rpm <= (1.0 - BLIND_DROP) * from,
         };
         if landed {
-            self.shots.push(self.capture.miss());
+            if s.race_on {
+                self.shots.push(self.capture.miss());
+            }
             self.phase = Phase::Held { t };
         } else if t > CONFIRM_S {
             self.release();
@@ -527,6 +539,7 @@ mod tests {
             shift_rpm: 7760.0,
             max_rpm: 8000.0,
             limiter_rpm: 8000.0,
+            race_on: true,
             ..Signals::default()
         }
     }
@@ -914,6 +927,34 @@ mod tests {
         assert_eq!(rig.c.steps() % 2, 0, "and the clamp is open");
         rig.c.snap(&s, Scale::default(), 900.0, -55.0, true);
         assert!(rig.c.shots().is_empty() && rig.c.ratio(3) == 0.0);
+    }
+
+    #[test]
+    fn the_osds_dyno_counts_nothing_and_teaches_nothing() {
+        for hz in [60.0f32, 144.0] {
+            let mut rig = at_the_shift(hz);
+            rig.hold(&sig(5900.0, 4, 7700.0 / K3), 0.3);
+            let (shots, ratios) = (rig.c.shots().len(), rig.c.ratios);
+            // The driver pauses: the dyno pulls through its own gears, long ones, with the race off.
+            let dyno = |rpm: f32, gear: u8| Signals {
+                race_on: false,
+                ..sig(rpm, gear, rpm / (90.0 / f32::from(gear)))
+            };
+            let off = dyno(3000.0, 2);
+            rig.c.snap(&off, Scale::default(), 3000.0, -40.0, false);
+            let mut caught = 0;
+            for gear in 2..6 {
+                rig.hold(&dyno(6000.0, gear), 1.0);
+                rig.hold(&dyno(7700.0, gear), 0.1);
+                rig.frame(&dyno(5200.0, gear + 1));
+                caught += u32::from(rig.c.clamped());
+                rig.hold(&dyno(5200.0, gear + 1), 0.4);
+                assert!(rig.c.clamped(), "{hz} Hz: the preview shows the hand held");
+                rig.hold(&dyno(5200.0, gear + 1), 2.0);
+            }
+            assert_eq!(caught, 4, "{hz} Hz");
+            assert_eq!((rig.c.shots().len(), rig.c.ratios), (shots, ratios), "{hz} Hz");
+        }
     }
 
     #[test]

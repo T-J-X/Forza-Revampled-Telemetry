@@ -90,4 +90,7 @@ None. Both of 2026-12-22 are answered: the hands rest on the limiter through a b
 Ideas that come after a PASS. A PASS stays a PASS: only a gap against the named photo, a broken rule or TJX's words reopen a part (`DASH-PIPELINE.md`, 2026-12-22).
 
 - Finer grain on the right post of the gear's frame (Lead · Design, 2026-12-22, 18:20 UTC).
+- Light that runs across each blued screw, as on photo 03; ours are even (Lead · Design, 2026-12-22, 19:52 UTC).
+- The start-up sweep of both hands, once the app tells a dash of the first race start (`SKILLS.md`, Gaps).
+- The case's chamfer runs at 0.085 along its lower edge, where board v4.1 has 0.02 (my look, 2026-12-22, 19:58 UTC); only if the case is rendered again.
 - The light on the sapphire's bevel runs dark in the two upper corners; only if the glass is rendered again (Asset check, 2026-12-22, 18:22 UTC).

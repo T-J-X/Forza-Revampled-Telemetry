@@ -1,5 +1,5 @@
 //! What moves and how, with no painter: the main hand, the scale that turns when the shift point
-//! changes, the start-up sweep, the split-seconds wheel, the clamp and the light.
+//! changes, the split-seconds wheel, the clamp and the light.
 //!
 //! The main hand is the tokens' `needle` spring with feed-forward under three rules, so that it
 //! never shows a value the engine never had:
@@ -36,10 +36,6 @@ const FLUTTER_HOLD_S: f32 = 0.1;
 pub const RESUME_DT: f32 = 0.09;
 /// Period of the scale's turn to a new shift point (s, critically damped).
 const TURN_PERIOD_S: f32 = 0.9;
-/// The start-up sweep: up to the limiter stop, and back (s; tokens `motion.ignitionSweep`).
-pub const SWEEP_UP_S: f32 = 0.35;
-/// The way back (s).
-pub const SWEEP_DOWN_S: f32 = 0.30;
 /// Time constant of a lamp that goes out (s; tokens `motion.shiftLights`), and where it is out.
 const LAMP_TAU: f32 = 0.025;
 const LAMP_OUT: f32 = 1e-4;
@@ -148,7 +144,6 @@ impl MainHand {
         let drop = self.target - live;
         let flutters = !steps
             && s.throttle > LIFT
-            && !s.no_shift_cue
             && self.target >= s.shift_rpm
             && drop > 0.0
             && drop < FLUTTER * limiter;
@@ -227,48 +222,6 @@ impl ScaleTurn {
         !(self.idle.settled(self.to.idle, 0.5)
             && self.shift.settled(self.to.shift, 0.5)
             && self.limit.settled(self.to.limit, 0.5))
-    }
-}
-
-/// The start-up sweep: both hands run up to the limiter stop and back, once, on the first race
-/// start the dash sees. A dash built in mid-race never saw the start, so it never sweeps.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Sweep {
-    t: f32,
-    started: bool,
-    seen_off: bool,
-}
-
-impl Sweep {
-    /// Advances on the race flag.
-    pub fn update(&mut self, race_on: bool, dt: f32) {
-        if self.started {
-            self.t += finite_or(dt, 0.0).max(0.0);
-        } else if !race_on {
-            self.seen_off = true;
-        } else {
-            self.started = true;
-            self.t = if self.seen_off { 0.0 } else { SWEEP_UP_S + SWEEP_DOWN_S };
-        }
-    }
-
-    /// True while it runs.
-    #[must_use]
-    pub fn running(&self) -> bool {
-        self.started && self.t < SWEEP_UP_S + SWEEP_DOWN_S
-    }
-
-    /// `live` with the sweep over it, on a scale that ends at `full`: never under the live value.
-    #[must_use]
-    pub fn apply(&self, live: f32, full: f32) -> f32 {
-        if !self.running() {
-            return live;
-        }
-        if self.t < SWEEP_UP_S {
-            return live.max(full * smoothstep(0.0, SWEEP_UP_S, self.t));
-        }
-        let back = 1.0 - smoothstep(SWEEP_UP_S, SWEEP_UP_S + SWEEP_DOWN_S, self.t);
-        live + (full - live).max(0.0) * back
     }
 }
 
@@ -494,27 +447,27 @@ mod tests {
             .collect()
     }
 
+    /// The packet that each frame of a display of `hz` draws: the last that came, from a game that sends
+    /// sixty a second.
+    fn on_a_display(hz: u32, packets: u32) -> impl Iterator<Item = u32> {
+        (0..packets * hz / 60).map(move |frame| frame * 60 / hz)
+    }
+
     #[test]
     fn the_hand_never_reads_past_the_data_on_the_review_sequence() {
-        for rate in [60.0f32, 120.0, 144.0] {
+        let all = review(0..60, false);
+        for hz in [60, 120, 144] {
             let mut h = hand();
-            let mut last = 0.0f32;
-            for (i, s) in review(0..60, false).iter().enumerate() {
-                if i == 0 {
-                    h.snap(s);
-                    last = h.value();
-                    continue;
-                }
-                let steps = (rate / 60.0).ceil() as u32;
-                for _ in 0..steps {
-                    h.update(s, SEQUENCE_DT / steps as f32);
-                }
-                let v = h.value();
+            h.snap(&all[0]);
+            let mut last = h.value();
+            for i in on_a_display(hz, 60).skip(1) {
+                let s = &all[i as usize];
+                let v = h.update(s, 1.0 / hz as f32);
                 // Resting on the limiter is the one time it stands above the engine.
                 let hi = hand_rpm(s).max(last) + 0.01;
                 assert!(
                     v <= hi && v >= s.rpm.min(last) - 0.01,
-                    "frame {i} at {rate} Hz: {v} for {}",
+                    "packet {i} at {hz} Hz: {v} for {}",
                     s.rpm
                 );
                 last = v;
@@ -564,33 +517,32 @@ mod tests {
     #[test]
     fn through_bounces_of_3_5_and_8_percent_it_stands_in_one_place() {
         let (config, tokens, revs) = (AppConfig::default(), Tokens::default(), revs_car());
-        for hz in [60.0f32, 120.0, 144.0] {
+        for hz in [60, 120, 144] {
             let (mut smoother, mut h) = (SignalSmoother::new(), hand());
-            let steps = (hz / 60.0).ceil() as u32;
-            let (mut stand, mut frames) = ([f32::MAX, 0.0f32], 0);
-            for i in 0..REVS_BOUNCE_FRAMES {
-                let s = smoother.update_with_revs(&revs_bounce_frame(i), &config, &tokens, &revs, SEQUENCE_DT);
+            let dt = 1.0 / hz as f32;
+            let (mut stand, mut frames, mut was) = ([f32::MAX, 0.0f32], 0, 0);
+            for i in on_a_display(hz, REVS_BOUNCE_FRAMES) {
+                let s = smoother.update_with_revs(&revs_bounce_frame(i), &config, &tokens, &revs, dt);
                 if i == 0 {
                     h.snap(&s);
                 }
                 let before = h.value();
-                for _ in 0..steps {
-                    h.update(&s, SEQUENCE_DT / steps as f32);
-                }
+                h.update(&s, dt);
                 match i {
                     // From a tenth of a second after the first touch to the last frame under power.
                     18..=101 => {
                         stand = [stand[0].min(h.value()), stand[1].max(h.value())];
                         frames += 1;
                     }
-                    102 => assert!(h.value() < before, "{hz} Hz: a lift lets go on its own frame"),
+                    102 if was < 102 => assert!(h.value() < before, "{hz} Hz: a lift lets go on its own frame"),
                     // In the top gear as well, where no shift cue shows.
-                    156.. => assert!(h.value() > 0.995 * s.limiter_rpm, "{hz} Hz, frame {i}: {}", h.value()),
+                    156.. => assert!(h.value() > 0.995 * s.limiter_rpm, "{hz} Hz, packet {i}: {}", h.value()),
                     _ => {}
                 }
+                was = i;
             }
             assert!(
-                frames == 84 && stand[1] - stand[0] < 0.5,
+                frames >= 84 * hz / 60 && stand[1] - stand[0] < 0.5,
                 "{hz} Hz: it moves from {stand:?}"
             );
         }
@@ -600,18 +552,18 @@ mod tests {
     fn a_flutter_past_the_shift_point_does_not_shake_it() {
         let (config, tokens) = (AppConfig::default(), Tokens::default());
         for max in [4_500.0f32, 8_700.0, 18_000.0] {
-            for hz in [60.0f32, 120.0, 144.0] {
+            // The scale is as fine in the top gear, where no shift cue shows.
+            for (hz, top_gear) in [(60, false), (120, false), (144, false), (60, true), (144, true)] {
                 let (mut smoother, mut h) = (SignalSmoother::new(), hand());
-                let steps = (hz / 60.0).ceil() as u32;
+                let dt = 1.0 / hz as f32;
                 let mut stand = [f32::MAX, 0.0f32];
-                for i in 0..HELD_SHIFT_FRAMES.end {
-                    let s = smoother.update(&held_sequence_frame(i, max), &config, &tokens, SEQUENCE_DT);
+                for i in on_a_display(hz, HELD_SHIFT_FRAMES.end) {
+                    let mut s = smoother.update(&held_sequence_frame(i, max), &config, &tokens, dt);
+                    s.no_shift_cue |= top_gear;
                     if i == 0 {
                         h.snap(&s);
                     }
-                    for _ in 0..steps {
-                        h.update(&s, SEQUENCE_DT / steps as f32);
-                    }
+                    h.update(&s, dt);
                     // A tenth of a second after the revs got there.
                     if i >= HELD_SHIFT_FRAMES.start + 6 {
                         stand = [stand[0].min(h.value()), stand[1].max(h.value())];
@@ -619,7 +571,7 @@ mod tests {
                 }
                 assert!(
                     stand[1] - stand[0] < 1e-4 * max,
-                    "{max} at {hz} Hz: it moves from {stand:?}"
+                    "{max} at {hz} Hz, top gear {top_gear}: it moves from {stand:?}"
                 );
             }
         }
@@ -736,30 +688,6 @@ mod tests {
         );
         t.snap(Scale::new(700.0, 4_000.0, 4_500.0));
         assert_eq!(t.scale().shift, 4_000.0);
-    }
-
-    #[test]
-    fn the_sweep_runs_once_on_a_race_start_it_saw() {
-        let mut s = Sweep::default();
-        s.update(false, SEQUENCE_DT);
-        s.update(true, SEQUENCE_DT);
-        let (mut top, mut frames) = (0.0f32, 0);
-        while s.running() {
-            let v = s.apply(900.0, 8_700.0);
-            assert!(v >= 900.0, "never under the live value");
-            top = top.max(v);
-            s.update(true, SEQUENCE_DT);
-            frames += 1;
-            assert!(frames < 60, "it ends within a second");
-        }
-        assert!(top > 8_600.0, "{top}");
-        assert_eq!(s.apply(900.0, 8_700.0), 900.0);
-        s.update(false, SEQUENCE_DT);
-        s.update(true, SEQUENCE_DT);
-        assert!(!s.running(), "it never replays after a pause");
-        let mut mid = Sweep::default();
-        mid.update(true, SEQUENCE_DT);
-        assert!(!mid.running(), "nor on a dash built in mid-race");
     }
 
     #[test]

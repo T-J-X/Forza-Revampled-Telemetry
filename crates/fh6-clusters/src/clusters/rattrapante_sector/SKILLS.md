@@ -60,7 +60,7 @@ One value per part per frame. "Token" is `data/design_tokens.json`, "spec" REV-L
 | Shift light: track, lume, lens setting | rpm at or over the shift point | whole on the crossing frame, off by decay; at 0.4 while the red sector is lit, so the shift stays the brightest state (RL11) | time constant 25 ms, 0 under 1e-4 (skill; token `motion.shiftLights` wants it gone in about 50 ms); lets go 120 rpm under (token `revStages`, RL10) |
 | Red sector | `on_limiter` | as above | in at 98.5 %, out at 97.5 % of the limiter (shared Signals) |
 | Double baton's inlay | `on_limiter` | dark until then (Lead · Design, 2026-12-22: the limiter lights one piece that is dark at the shift point); 10 Hz, lit on its first frame, its dark half at a fifth of the light | spec, RL13, RL14 (reduced flash: a 2 Hz breath 40 % deep) |
-| Start-up sweep, both hands | the race flag, once | up 0.35 s, back 0.30 s, never under the live value | token `motion.ignitionSweep` |
+| Start-up sweep, both hands | none | none: a hidden dash is not updated, so no dash sees the race start (Gaps) | token `motion.ignitionSweep` |
 | Speed digits | `speed` | hysteresis | token `speedDisplay` |
 | Coach marks and the split hand's verdict | the capture's distance from the shift point of the gear that was left | on from the frame that confirms the shift to the end of the catch-up | go within 100 rpm, caution within 300, warning beyond (board) |
 | Ticks between the shift point and the limiter | the live car's red sector | redrawn with the scale | one per 20 rpm where that leaves 12 px, else per 50 or 100, every 100 longer (Lead · Design, 2026-12-22) |
@@ -90,7 +90,7 @@ Rev-limiter lines that need no render:
 
 ## Reuse
 
-- `common::VirtualLight` and `TabularSpeed`; the kit's `Strobe::LIMITER` and `OpticalGlass`.
+- `common::VirtualLight`, `SpeedReadout`, `label::logo_zone` and `housing`; the kit's `Strobe::LIMITER`, `Spring`, `Smoothed` and `History`. In the recipe: `hero::mat`, `hero::geom`, `hero::part` and `hero::rig`; no script of its own.
 - `common::face_light` (the driver's brightness for print and still metal) and `Strobe::limiter_light` (the driver's limiter style).
 - From `porsche_analog` on `main`: `readout.rs` (rest on the limiter), `feed_needle` and `RESUME_DT` in `mod.rs`, and `hardware.rs` (blend of the two nearest light renders).
 
@@ -112,3 +112,5 @@ cargo run --release -p visual-review -- flash <render folder>\RattrapanteSector\
 - The hero library has no flat part whose chamfer has its own finish (`Part::extrude` has one material), no toothed ring and no ridged bar. This dash's v2 recipe has its own in `shape.rs` (`zoned`, `roof_bar`, `facet_bar`); other dashes with levers and wheels need the same.
 - The kit has no alpha mask. Code v2 covers the hands' roots with the movement bar and fades only what lies outside it.
 - `OpticalGlass` has no sector outline: the lens is a rendered sapphire whose reflection is added.
+- KIT GAP, the start-up sweep: the app updates no dash while it is hidden, so the first race start would have to come with the frame input.
+- KIT GAP, figures on an axis: `Painter::number` centres a row of tracked figures half a tracking off (5.5 px here). `Face::onto_axis` makes up for it; it goes out when the kit does it itself.

@@ -3,6 +3,7 @@
 //! from 12 o'clock about the hidden pivot `(0, piv)`.
 
 use super::tiles::Area;
+use fh6_kit::cluster::LIMITER_IN_PCT;
 use fh6_kit::{deg, vec2, Rect, Vec2};
 
 /// The fan's left end (degrees from 12 o'clock): the scale is printed from here on, and no hand goes
@@ -596,14 +597,15 @@ impl Default for Scale {
 }
 
 impl Scale {
-    /// The scale from the frame's revs, kept ordered: idle below shift below the limiter, each
-    /// gap at least 100 rpm, whatever the packet holds.
+    /// The scale from the frame's revs, kept ordered whatever the packet holds: idle at least 200 rpm
+    /// below the shift point, and that no higher than the kit lets it come to the limiter
+    /// ([`LIMITER_IN_PCT`]), or 100 rpm below it where that is higher.
     #[must_use]
     pub fn new(idle: f32, shift: f32, limit: f32) -> Self {
         let finite = |v: f32, d: f32| if v.is_finite() { v } else { d };
         let limit = finite(limit, 8000.0).max(1200.0);
         let idle = finite(idle, 0.0).clamp(0.0, limit - 400.0);
-        let shift = finite(shift, limit).clamp(idle + 200.0, limit - 100.0);
+        let shift = finite(shift, limit).clamp(idle + 200.0, (limit - 100.0).max(LIMITER_IN_PCT * limit));
         Self {
             idle,
             shift,
@@ -998,6 +1000,15 @@ mod tests {
                 let px = r * (s.angle(9000.0 + step as f32) - s.angle(9000.0)).to_radians();
                 assert!(px >= 11.9, "{sector} rpm: {px}");
             }
+        }
+    }
+
+    #[test]
+    fn the_latest_shift_point_stands_at_12_o_clock_on_every_engine() {
+        // The kit lets the live shift point come up to its limiter threshold, and no higher.
+        for limit in [4_500.0f32, 6_600.0, 6_700.0, 8_700.0, 18_000.0, 22_000.0] {
+            let live = LIMITER_IN_PCT * limit;
+            assert_eq!(Scale::new(900.0, live, limit).angle(live), 0.0, "limiter {limit}");
         }
     }
 

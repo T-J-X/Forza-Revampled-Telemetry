@@ -56,7 +56,7 @@ use fh6_kit::{
 };
 use geom::{case, kit_angle, mech, Geom, Metrics, Scale, FAN_DEG, LIMIT_DEG, RAIL_DEG};
 use lights::{Lights, Stage, BUILD_FROM, SHIFT_ON_LIMITER};
-use motion::{Jaws, KeyLight, MainHand, ScaleTurn, Sweep, Wheel, RESUME_DT};
+use motion::{Jaws, KeyLight, MainHand, ScaleTurn, Wheel, RESUME_DT};
 use tiles::Tiles;
 
 /// Numerals and gear strings, without allocation.
@@ -181,6 +181,12 @@ impl Face {
     fn digit_tracking(&self) -> f32 {
         self.metrics.widest() * self.metrics.cap + DIGIT_AIR - TABULAR_CELL_EM
     }
+
+    /// What brings a row of these figures, `cap` px high and centred by [`Painter::number`], onto its
+    /// axis (px): the kit centres the row of cells, but each figure in a cell without its tracking.
+    fn onto_axis(&self, cap: f32) -> f32 {
+        0.5 * self.digit_tracking() * cap / self.metrics.cap
+    }
 }
 
 /// The faces of the numerals: the dash's own, or the driver's display font in the place of all three.
@@ -219,7 +225,6 @@ pub struct RattrapanteSector {
     race_on: bool,
     fresh: bool,
     hand: MainHand,
-    sweep: Sweep,
     catchup: CatchUp,
     /// The angles both hands show this frame (degrees): the wheel, the shadows and the light on the
     /// track all read them.
@@ -277,7 +282,6 @@ impl RattrapanteSector {
             race_on: false,
             fresh: true,
             hand: MainHand::new(t.springs.needle),
-            sweep: Sweep::default(),
             catchup: CatchUp::new(t.springs.snap),
             main_deg: -FAN_DEG,
             split_deg: -FAN_DEG,
@@ -370,8 +374,6 @@ impl RattrapanteSector {
         }
     }
 
-    /// The plate: rail, track, double baton, limiter stop, shift counter and, in the cockpit, the
-    /// movement's main plate and the split-seconds wheel's ring.
     /// The hood's dial: black from the rail down, as the watch's own, so that the print, the hands and the
     /// readouts read over a white bonnet too. It fades out under the envelope: no edge and no box.
     fn draw_ground(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
@@ -400,6 +402,8 @@ impl RattrapanteSector {
         });
     }
 
+    /// The plate: rail, track, double baton, limiter stop, shift counter and, in the cockpit, the
+    /// movement's main plate and the split-seconds wheel's ring.
     fn draw_plate(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         match &self.art.of(self.view).plate {
             Some(set) => {
@@ -926,7 +930,7 @@ impl RattrapanteSector {
             }
             None => {
                 // The sapphire's inner bevel as a faint keyline.
-                let hi = half - 6.2 / (r0 / 57.3);
+                let hi = half - (6.2 / r0).to_degrees();
                 sector_outline(p, g, r0 + 6.0, r1 - 6.0, hi, 1.0, pal.roles.ink.intensity(0.035));
             }
         }
@@ -969,7 +973,8 @@ impl RattrapanteSector {
             10..=99 => 2,
             _ => 3,
         };
-        p.number(vec2(g.speed[0], g.speed[1]), speed, cells, &speed_style, None);
+        let x = g.speed[0] + face.onto_axis(speed_style.cap);
+        p.number(vec2(x, g.speed[1]), speed, cells, &speed_style, None);
         let unit = match self.unit {
             SpeedUnit::Mph => "mph",
             SpeedUnit::Kmh => "km/h",
@@ -996,7 +1001,7 @@ impl RattrapanteSector {
         p.fill(&Shape::line(c - vec2(50.0, 0.0), c + vec2(50.0, 0.0), 1.2), ring);
         p.fill(&Shape::line(c - vec2(0.0, 50.0), c + vec2(0.0, 50.0), 1.2), ring);
         let shots = self.catchup.shots();
-        let n = if shots.is_empty() { 0 } else { shots.len() };
+        let n = shots.len();
         for i in 0..n {
             let Some(d) = shots.get(i) else { continue };
             let slot = (i + catchup::SHOTS - n) as f32;
@@ -1005,7 +1010,7 @@ impl RattrapanteSector {
             let col = shot_color(band(d), slot, pal);
             let newest = i + 1 == n;
             let (at, r) = (vec2(x, y), if newest { NEW_SHOT } else { OLD_SHOT });
-            p.fill(&Shape::circle(at, r + SHOT_EDGE), Color::BLACK);
+            p.fill(&Shape::circle(at, r + SHOT_EDGE), pal.roles.oled_black);
             p.fill(&Shape::circle(at, r), col);
             if newest {
                 p.stroke(&Shape::circle(at, r), warm, Stroke::new(1.2));
@@ -1124,9 +1129,8 @@ impl Cluster for RattrapanteSector {
             self.hand.update(s, dt);
         }
         self.scale = self.turn.scale();
-        self.sweep.update(s.race_on, dt);
         // One value a frame for each hand: its wheel, its shadow and its light all read it.
-        self.main_deg = self.scale.angle(self.sweep.apply(self.hand.value(), self.scale.limit));
+        self.main_deg = self.scale.angle(self.hand.value());
         let stood = self.hand.stands_at();
         if snap {
             self.catchup.snap(s, self.scale, stood, self.main_deg, new_car);
@@ -1156,14 +1160,8 @@ impl Cluster for RattrapanteSector {
         self.face = face_light::chosen(input.config, ClusterTheme::RattrapanteSector);
         self.housed = self.geom().mech && housing::shown(input.config, ClusterTheme::RattrapanteSector);
         self.driver_font = Some(input.fonts.display).filter(|font| *font != self.faces.role_display);
-        let l = input.logo;
-        if self.logo.image != l.image
-            || self.logo.loading != l.loading
-            || self.logo.zone != l.zone
-            || self.logo.brand_name != l.brand_name
-            || self.logo.custom_name != l.custom_name
-        {
-            self.logo.clone_from(l);
+        if self.logo != *input.logo {
+            self.logo.clone_from(input.logo);
         }
     }
 
@@ -1201,7 +1199,6 @@ impl Cluster for RattrapanteSector {
     fn animating(&self) -> bool {
         self.hand.animating()
             || self.turn.animating()
-            || self.sweep.running()
             || self.catchup.animating()
             || self.jaws.animating()
             || !self.column.settled(self.column_target(), 1e-2)
@@ -1230,6 +1227,22 @@ mod tests {
     use crate::no_gpu::{assert_follows_the_limiter_style, assert_rev_light_stays_through_a_bounce, drive_bounce};
     use crate::review::REVS_CUT_RPM;
     use fh6_core::LimiterStyle;
+
+    #[test]
+    fn a_lone_figure_stands_on_the_speeds_own_axis() {
+        let mut fonts = Fonts::new().expect("the embedded face");
+        let font = fonts.role(FontRole::Display);
+        fonts.ensure_preloaded(font);
+        let face = Face::new(&fonts, font);
+        for cap in [80.0, 100.0] {
+            let style = TextStyle::new(font, cap).tabular().tracking(face.digit_tracking());
+            let em = cap / fonts.cap_ratio(font);
+            // The kit: a row centred by its cells, a figure in the middle of a cell without its tracking.
+            let left = face.onto_axis(cap) - 0.5 * fonts.tabular_cell(&style);
+            let middle = left + 0.5 * TABULAR_CELL_EM * em;
+            assert!(middle.abs() < 0.01, "cap {cap}: {middle} px off");
+        }
+    }
 
     #[test]
     fn the_shift_is_amber_on_every_brand_and_outshines_the_build_up() {
@@ -1305,9 +1318,7 @@ mod tests {
     }
 
     #[test]
-    fn the_strobe_lives_only_on_the_double_baton() {
-        // The double baton's two blocks of lume are the only strobe: with the light they throw, under
-        // 42 px either way.
+    fn the_strobe_with_its_glow_stays_under_42_px() {
         for g in [geom::COCKPIT, geom::HOOD] {
             let off = 0.5 * (g.double[0] + g.double[1]);
             for x in [-off, off] {
