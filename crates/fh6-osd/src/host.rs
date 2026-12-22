@@ -264,6 +264,7 @@ impl OsdHost {
 
     /// Creates the Cluster card's clusters if the selection moved while its row has focus, and
     /// loads the OSD's assets if [`OsdHost::load_assets`] has not. Call before `begin_frame`.
+    /// Returns true while a picture is still to come.
     pub fn prepare(
         &mut self,
         kit: &mut Kit,
@@ -271,10 +272,10 @@ impl OsdHost {
         queue: &wgpu::Queue,
         assets: Option<&Path>,
         cfg: &AppConfig,
-    ) {
+    ) -> bool {
         self.load_assets(kit, device, queue, assets);
         if !self.carousel_visible(cfg) {
-            return;
+            return false;
         }
         let selected = model::theme_for_view(cfg, self.ctl.edit.view);
         let mut order = [None; THUMBS];
@@ -282,7 +283,7 @@ impl OsdHost {
             *slot = Some(model::theme_step(selected, i as i32 - 1));
         }
         if order == self.order {
-            return;
+            return false;
         }
         self.order = order;
         for theme in order.into_iter().flatten() {
@@ -302,6 +303,7 @@ impl OsdHost {
                 None => break,
             }
         }
+        false
     }
 
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
@@ -1026,6 +1028,65 @@ mod gates {
     }
 
     #[test]
+    fn a_step_on_the_cluster_card_shows_its_name_before_a_dash_is_built() {
+        // Lead · Design, 2026-12-22: a dash that comes late shows its name and count at once. The
+        // card draws both itself, so the frame of a step builds nothing; the live view then has
+        // the next frame, and each picture that is missing has one of its own.
+        let mut nk = NoopKit::new();
+        let mut cfg = AppConfig::default();
+        let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        assert!(host.focus_row(Tab::Cluster, RowId::Cluster, &cfg));
+        // The dashes each of the next `frames` frames builds, and whether the last one leaves some.
+        let mut frames = |host: &mut OsdHost, cfg: &AppConfig, frames: usize| {
+            let mut built = Vec::new();
+            let mut more = true;
+            for _ in 0..frames {
+                let had: Vec<ClusterTheme> = host.thumbs.iter().map(|(t, _)| *t).collect();
+                more = host.prepare(&mut nk.kit, &nk.device, &nk.queue, None, cfg);
+                let new = host.thumbs.iter().map(|(t, _)| *t).filter(|t| !had.contains(t));
+                built.push(new.collect::<Vec<_>>());
+            }
+            (built, more)
+        };
+        let dash = |cfg: &AppConfig, step| model::theme_step(model::theme_for_view(cfg, View::Cockpit), step);
+
+        // The row takes the focus: the names, then the chosen dash with the live view's, then
+        // the ones beside it.
+        let (built, more) = frames(&mut host, &cfg, 5);
+        assert_eq!(
+            built,
+            [
+                vec![],
+                vec![dash(&cfg, 0)],
+                vec![dash(&cfg, 1)],
+                vec![dash(&cfg, -1)],
+                vec![]
+            ]
+        );
+        assert!(!more, "all there");
+
+        // One step to the right: the chosen dash's picture is there, only the next one is new.
+        let mut t = 1000;
+        press(&mut host, &mut cfg, t, RIGHT, RIGHT);
+        press(&mut host, &mut cfg, t + 50, 0, 0);
+        let (built, more) = frames(&mut host, &cfg, 4);
+        assert_eq!(built, [vec![], vec![], vec![dash(&cfg, 1)], vec![]]);
+        assert!(!more, "all there");
+
+        // Steps that come faster than that show their names and build nothing.
+        for _ in 0..3 {
+            t += 1000;
+            press(&mut host, &mut cfg, t, RIGHT, RIGHT);
+            press(&mut host, &mut cfg, t + 50, 0, 0);
+            assert_eq!(frames(&mut host, &cfg, 1), (vec![vec![]], true));
+        }
+        // Then the chosen dash comes first.
+        let (built, _) = frames(&mut host, &cfg, 1);
+        assert_eq!(built, [vec![dash(&cfg, 0)]]);
+    }
+
+    #[test]
     fn a_new_kit_gets_its_own_assets_and_thumbnails() {
         let dir = stand_in_assets("device");
         let assets = Some(dir.as_path());
@@ -1042,7 +1103,7 @@ mod gates {
         // `prepare` finds them loaded and reads nothing again; it builds the Cluster card: the
         // selected dash and its neighbours (fewer while fewer than three dashes have shipped).
         let shown = fh6_clusters::catalog::shipped().len().clamp(1, THUMBS);
-        host.prepare(&mut old.kit, &old.device, &old.queue, assets, &cfg);
+        while host.prepare(&mut old.kit, &old.device, &old.queue, assets, &cfg) {}
         assert_eq!((host.env, host.drive), loaded);
         assert_eq!(host.thumbs.len(), shown);
 
@@ -1053,7 +1114,7 @@ mod gates {
 
         // The new kit gets its own images and its own carousel.
         let mut new = NoopKit::new();
-        host.prepare(&mut new.kit, &new.device, &new.queue, assets, &cfg);
+        while host.prepare(&mut new.kit, &new.device, &new.queue, assets, &cfg) {}
         let env = host.env.expect("the studio loads into the new kit");
         let drive = host.drive.expect("the layers load into the new kit");
         for image in [
@@ -1076,10 +1137,10 @@ mod gates {
         // Only the focused Cluster row shows its card: with another row focused no thumbnail is
         // made, and the card's three come when the row takes focus.
         assert!(host.focus_row(Tab::Cluster, RowId::Category, &cfg));
-        host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg);
+        assert!(!host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg));
         assert!(host.thumbs.is_empty() && host.order == [None; THUMBS]);
         assert!(host.focus_row(Tab::Cluster, RowId::Cluster, &cfg));
-        host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg);
+        while host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg) {}
         assert_eq!(host.thumbs.len(), shown);
         let selected = model::theme_for_view(&cfg, View::Cockpit);
         assert_eq!(
