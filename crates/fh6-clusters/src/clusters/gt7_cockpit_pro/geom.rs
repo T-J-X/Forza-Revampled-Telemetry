@@ -68,6 +68,16 @@ impl Arch {
         }
     }
 
+    /// The square round LED `i`'s middle, as wide as the LED shrunk by `inset` is long: light that
+    /// falls off inside the lens ([`LimiterLamps::red_lens`](crate::common::shift::LimiterLamps::red_lens))
+    /// is measured on it.
+    #[must_use]
+    pub fn lens_box(&self, i: usize, inset: [f32; 2]) -> Rect {
+        let a = self.start() + self.pitch() * i as f32;
+        let middle = b(self.c) + vec2(a.cos(), a.sin()) * (self.r_out - 0.5 * self.len);
+        Rect::from_center_size(middle, Vec2::splat(self.len - 2.0 * inset[0]))
+    }
+
     /// The angle from one tick to the next.
     #[must_use]
     pub fn pitch(&self) -> f32 {
