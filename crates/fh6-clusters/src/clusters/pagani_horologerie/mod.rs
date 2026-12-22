@@ -3,7 +3,8 @@
 //! (`RESEARCH.md`): a light aluminium binnacle with two dials (rev counter left, speedometer right),
 //! each with a satin-black printed ring, a spun silver centre and a porthole at 6 o'clock whose wheel
 //! turns with its hand, and between them the screen: the gear on its drum, the speed in figures, four
-//! rows and two bars (board v4.1, on v4.0's R0 PASS of 2026-12-22; plate v7).
+//! rows and two bars, in the car's own type and colours (board v4.2, on v4.0's R0 PASS of 2026-12-22;
+//! plate v7).
 //!
 //! The rev indication lives in two parts the car has (TJX's golden rule): the band on the rev
 //! counter's printed ring, which fills from `stage2` × the live shift rpm, and the two bowed light lines
@@ -81,9 +82,9 @@ impl PaganiHorologerie {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            bold: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            figure: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 700, false).unwrap_or(text),
+            bold: setup.fonts.find("Outfit", 600, false).unwrap_or(display),
+            figure: setup.fonts.find("Outfit", 500, false).unwrap_or(display),
+            label: setup.fonts.find("Outfit", 500, false).unwrap_or(text),
             cut: setup.fonts.find("STIX Two Text", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
         };

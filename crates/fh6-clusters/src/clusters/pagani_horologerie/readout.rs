@@ -1,4 +1,4 @@
-//! The screen's readouts (board v4.0, photographs A7 and D2). Over the crossbar stand the boost bar,
+//! The screen's readouts (board v4.2, photographs A7 and D2). Over the crossbar stand the boost bar,
 //! the speed in figures and the fuel bar; under it, two rows each side of the gear. Every value comes
 //! from the packet:
 //!
@@ -7,12 +7,12 @@
 //! | Over the bar, left | boost, 0–2 bar (0–30 psi in mph) | `boost_psi` | covered by the golden packets |
 //! | Over the bar, middle | speed in figures | `Signals::speed` | covered |
 //! | Over the bar, right | fuel, hidden when full (≥ 0.995, `OOP10`) or not sent | `fuel` 0..1 | decoded, unverified |
-//! | Left 1 | TORQUE | `power_watts`, `current_engine_rpm`: P × 60 ÷ (2π n) | covered (computed) |
-//! | Left 2 | POWER (kW or hp, the power unit) | `power_watts` | covered |
-//! | Right 1 | TYRES | mean of `tire_temp_*` (Forza sends °F; °C in km/h), when any is sent | decoded, unverified |
-//! | Right 2 | TRIP | `distance_traveled` (km or mi), when sent | decoded, unverified |
-//! | Right 1, fallback | LAT G | `acceleration_x` ÷ g | covered by the golden packets |
-//! | Right 2, fallback | LONG G | `acceleration_z` ÷ g | covered by the golden packets |
+//! | Left 1 | Torque | `power_watts`, `current_engine_rpm`: P × 60 ÷ (2π n) | covered (computed) |
+//! | Left 2 | Power (kW or hp, the power unit) | `power_watts` | covered |
+//! | Right 1 | Tyres | mean of `tire_temp_*` (Forza sends °F; °C in km/h), when any is sent | decoded, unverified |
+//! | Right 2 | Trip | `distance_traveled` (km or mi), when sent | decoded, unverified |
+//! | Right 1, fallback | Lateral | `acceleration_x` ÷ g | covered by the golden packets |
+//! | Right 2, fallback | Accel | `acceleration_z` ÷ g | covered by the golden packets |
 //!
 //! The tyre and trip offsets are unverified, so a slot whose value the game does not send (0) shows
 //! lateral or longitudinal G from the verified acceleration instead of a dead "0 °F" or "0.0 mi" (R1
@@ -68,9 +68,9 @@ pub enum Row {
     Tyres,
     /// Distance this session.
     Trip,
-    /// Lateral acceleration (the TYRES slot's fallback).
+    /// Lateral acceleration (the tyres' fallback).
     LatG,
-    /// Longitudinal acceleration (the TRIP slot's fallback).
+    /// Longitudinal acceleration (the trip's fallback).
     LongG,
 }
 
@@ -80,16 +80,16 @@ pub const LEFT: [Row; 2] = [Row::Torque, Row::Power];
 pub const RIGHT: [Row; 2] = [Row::Tyres, Row::Trip];
 
 impl Row {
-    /// The caps label over the figure.
+    /// The label over the figure, in the car's mixed case (D2).
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Row::Torque => "TORQUE",
-            Row::Power => "POWER",
-            Row::Tyres => "TYRES",
-            Row::Trip => "TRIP",
-            Row::LatG => "LAT G",
-            Row::LongG => "LONG G",
+            Row::Torque => "Torque",
+            Row::Power => "Power",
+            Row::Tyres => "Tyres",
+            Row::Trip => "Trip",
+            Row::LatG => "Lateral",
+            Row::LongG => "Accel",
         }
     }
 }
@@ -310,7 +310,7 @@ impl Readouts {
         self.boost.value()
     }
 
-    /// True while the boost bar still moves (a quarter pixel of its 112).
+    /// True while the boost bar still moves (a quarter pixel of its 104).
     #[must_use]
     pub fn animating(&self) -> bool {
         (self.boost.value() - self.boost_to).abs() > 0.002

@@ -1,6 +1,6 @@
 //! PaganiHorologerie's bespoke assets (`assets/clusters/pagani_horologerie/`, ledger
 //! `assets/clusters/pagani_horologerie/ASSETS.md`), set `pagani_horologerie`: the Pagani Utopia's
-//! binnacle from board v4.1 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
+//! binnacle from board v4.2 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
 //! board, photos and masters in `D:\FH6\dashes\pagani_horologerie\`).
 //!
 //! - **Milling macro (ComfyUI, SDXL):** the tool chatter of a milled aluminium face, seamless and
@@ -10,13 +10,14 @@
 //!   1:1 over the whole envelope, one assembly with real heights ([`shape`]): the milled light
 //!   aluminium body with its rolled edge and lobes, the openings' polished lips, the carbon brow, the
 //!   crossbar, the buttons and screws, and the two dials with their collars, printed rings, silver
-//!   centres and bolted portholes. Rendered at the rest key and the two G-swing keys; the cluster
-//!   blends them with lateral G.
+//!   centres and bolted portholes. Turned faces carry the lathe's marks as geometry, so their fan of
+//!   light turns with the key. Rendered at the rest key and the two G-swing keys; the cluster blends
+//!   them with lateral G.
 //! - **Sprites (the same studio, square frames, pivot at the centre):** the needle lit from eight
 //!   sides (the cluster turns it and blends the two renders nearest to the light), its hub, the
-//!   porthole's wheel (lit evenly all round, so it can turn) and the bearing over it.
+//!   porthole's wheel (lit evenly all round, so it can turn) and the domed cap on its axis.
 //!
-//! The film-grade method (`film-grade-hardware`): real metal colours under a soft studio at -3 stops,
+//! The film-grade method (`film-grade-hardware`): real metal colours under a soft studio at -4.5 stops,
 //! so nothing clips in the 16-bit master at 2x; [`Grade`] then brings it to its place on the dash and
 //! rolls the highlights off.
 //!
@@ -24,9 +25,9 @@
 //! them), and the hood view (cockpit only).
 //!
 //! `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie`
-//! (local card, under the local GPU lock). `--only look` renders quick look tests into the scratch
-//! folder instead and leaves the repo alone. The cluster draws its procedural hardware when the files
-//! are missing.
+//! (local card, under the local GPU lock). `--only look` renders the same scenes with few samples into
+//! the scratch folder instead and leaves the repo alone. The cluster draws its procedural hardware when
+//! the files are missing.
 mod shape;
 
 use crate::ctx::Ctx;
@@ -74,7 +75,7 @@ const SAMPLES: u32 = 256;
 /// Render px per runtime px of the masters.
 const MASTER: usize = 2;
 /// The studio's exposure (stops): the brightest glint stays under white in the 16-bit master.
-const STOPS: f32 = -3.0;
+const STOPS: f32 = -4.5;
 /// The studio is built for the whole binnacle, so a sprite meets the light it meets on the plate.
 const SPAN: f32 = 1440.0;
 
@@ -90,7 +91,7 @@ struct Grade {
 /// The plate's (Lead · Design, 2026-12-22: the body at 0.22 to 0.30, the silver centres a step above
 /// it, lips, bevels and the crossbar up to 0.75 through a knee).
 const GRADE: Grade = Grade {
-    gain: 2.4,
+    gain: 9.6,
     knee: 0.42,
     cap: 0.75,
 };
@@ -104,7 +105,8 @@ impl Grade {
             let lin = [0, 1, 2].map(|i| img::srgb_decode(px[i]) * self.gain);
             let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
             let k = if y > self.knee {
-                (self.knee + span * (1.0 - (-(y - self.knee) / span).exp())) / y
+                let u = (y - self.knee) / span;
+                (self.knee + span * u / (1.0 + u)) / y
             } else {
                 1.0
             };
@@ -115,27 +117,36 @@ impl Grade {
     }
 }
 
-/// The material of a finish: real colours, which the exposure and the grade bring to the dash.
+/// The material of a finish: real colours, which the exposure and the grade bring to the dash. The
+/// turned faces are plain polished metal: their marks are in the mesh.
 fn material(f: Finish) -> Mat {
     const ALU: [f32; 3] = [0.84, 0.88, 0.95];
+    const SILVER: [f32; 3] = [0.88, 0.89, 0.91];
     match f {
         Finish::Milled => mat::brushed(ALU).rough(0.30).set("aniso", 0.0),
         Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.15),
+        Finish::Lip => mat::polished(metal::ALUMINIUM).rough(0.24),
         Finish::Ledge => mat::brushed([0.16, 0.165, 0.18]).rough(0.34).set("aniso", 0.0),
         Finish::Wall => mat::matte([0.012, 0.012, 0.014]),
         // No shading at all: a black with a coat mirrors the studio and reads grey.
         Finish::Black => mat::emissive([0.0, 0.0, 0.0], 0.0),
-        Finish::Glass => mat::piano_black(),
-        Finish::Print => mat::spun([0.045, 0.046, 0.05]).rough(0.42),
-        Finish::Ticks => mat::spun([0.062, 0.063, 0.068]).rough(0.38),
-        Finish::Bevel => mat::spun([0.10, 0.10, 0.11]).rough(0.34),
-        Finish::Collar => mat::spun([0.62, 0.64, 0.68]).rough(0.32),
-        Finish::Silver => mat::spun([0.88, 0.89, 0.91]).rough(0.24),
-        Finish::Steel => mat::spun(metal::STEEL).rough(0.20),
-        Finish::Blasted => mat::machined_alu().color([0.16, 0.162, 0.17]).rough(0.42),
+        Finish::Glass => mat::ink([0.004, 0.004, 0.005]).rough(0.18).set("spec", 0.25),
+        Finish::Print => mat::polished([0.045, 0.046, 0.05]).rough(0.42),
+        Finish::Ticks => mat::polished([0.062, 0.063, 0.068]).rough(0.38),
+        Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
+        Finish::Collar => mat::polished([0.40, 0.41, 0.43]).rough(0.34),
+        Finish::Silver => mat::polished(SILVER).rough(0.24),
+        Finish::Almond => mat::polished(SILVER).rough(0.26),
+        Finish::Steel => mat::polished(metal::STEEL).rough(0.22),
+        Finish::Rolled => mat::polished(metal::STEEL).rough(0.30),
+        Finish::Blasted => mat::polished([0.16, 0.162, 0.17]).rough(0.34),
         Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27),
-        Finish::Gilt => mat::polished([0.90, 0.62, 0.22]).rough(0.2),
-        Finish::Carbon => mat::carbon(6.0),
+        Finish::Gilt => mat::polished([0.50, 0.33, 0.11]).rough(0.24),
+        Finish::Carbon => mat::carbon(3.0),
+        Finish::Lacquer => mat::ink([0.006, 0.006, 0.007])
+            .rough(0.34)
+            .set("coat", 1.0)
+            .set("coat_rough", 0.09),
         Finish::Ink => mat::matte([0.010, 0.010, 0.012]).set("spec", 0.2),
         Finish::Blade => mat::polished([0.90, 0.91, 0.95]).rough(0.30),
         Finish::Lume => mat::ink([0.82, 0.83, 0.86]),
@@ -234,7 +245,7 @@ fn sprites() -> Vec<Sprite> {
     vec![
         Sprite {
             file: "needle",
-            size: 2.0 * (shape::NEEDLE_TIP + 5.0),
+            size: 2.0 * (shape::NEEDLE_TIP + 8.0),
             lit: Lit::Hand,
             what: "the needle: two bars with a slot between them, a slim neck, a white baton and a looped counterweight (photos A3, A8, G1); one render per 45 degrees of light, the cluster turns it and blends the two nearest",
             cuts: shape::needle(),
@@ -243,24 +254,51 @@ fn sprites() -> Vec<Sprite> {
             file: "hub",
             size: 2.0 * (shape::HUB + 3.0),
             lit: Lit::Still,
-            what: "the needle's hub: a spun steel cap with a polished bevel (A8), drawn unturned over the needle",
+            what: "the needle's hub: a turned steel cap with a rolled edge (A8), drawn unturned over the needle",
             cuts: shape::hub(),
         },
         Sprite {
             file: "crown_wheel",
             size: 2.0 * (shape::WHEEL_R + 3.0),
             lit: Lit::Wheel,
-            what: "the porthole's wheel: thirty teeth, five flared spokes (C2), lit evenly all round so it can turn",
+            what: "the porthole's wheel: thirty teeth, four flared spokes (C2, D1), lit evenly all round so it can turn",
             cuts: shape::wheel(),
         },
         Sprite {
             file: "port_bearing",
-            size: 2.0 * (shape::PORT_R + 2.0),
+            size: 2.0 * (shape::BEARING_R + 3.0),
             lit: Lit::Still,
-            what: "over the wheel: its polished bearing on a dark seat, the next wheel's beside it, a gilt cock from below (C2, D2)",
+            what: "the wheel's bearing: a turned collar and one polished domed cap on the wheel's own axis (C2, C3, D1)",
             cuts: shape::bearing(),
         },
     ]
+}
+
+/// One render of the set: its scene, the runtime files' stem, the ledger's words and the render px per
+/// runtime px.
+struct Job {
+    file: &'static str,
+    what: &'static str,
+    down: usize,
+    scene: Scene,
+}
+
+/// The plate, then the sprites.
+fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
+    let frame = Frame::envelope(&frame::COCKPIT).scaled(MASTER as f32);
+    let mut jobs = vec![Job {
+        file: "plate_cockpit",
+        what: "the cockpit binnacle: milled light aluminium with its rolled edge, the screen's and the windows' polished lips, the carbon brow with its dropped ends, crossbar, buttons, screws, LIFTER and SOFT, and two dials (slim polished lip between satin slopes, satin-black printed ring, turned silver centre with its almond plate, bolted porthole)",
+        down: MASTER,
+        scene: scene("plate_cockpit", frame, shape::binnacle(relief)),
+    }];
+    jobs.extend(sprites().into_iter().map(|sp| Job {
+        file: sp.file,
+        what: sp.what,
+        down: sp.down(),
+        scene: sp.scene(),
+    }));
+    jobs
 }
 
 impl Sprite {
@@ -311,21 +349,24 @@ impl Relief {
     }
 }
 
-/// Grades a render's keys, scales them to their runtime size and writes them to the repo as
-/// `<file>_k<i>.png`, with a ledger row each.
-fn keep(
-    ctx: &Ctx,
-    sc: &Scene,
-    out: &Rendered,
-    (file, what): (&str, &str),
-    down: usize,
-    rows: &mut Vec<String>,
-) -> Result<()> {
+/// Key `path` of a render, graded and at its runtime size.
+fn graded(path: &Path, down: usize) -> Result<Img> {
+    let mut im = img::load(path)?.to_channels(4);
+    GRADE.apply(&mut im);
+    Ok(img::box_down(&im, down))
+}
+
+/// Writes a render's keys to the repo as `<file>_k<i>.png`, with a ledger row each.
+fn keep(ctx: &Ctx, job: &Job, out: &Rendered, rows: &mut Vec<String>) -> Result<()> {
+    let Job {
+        file,
+        what,
+        down,
+        scene: sc,
+    } = job;
     let keys = sc.rigs();
     for (i, path) in out.beauty.iter().enumerate() {
-        let mut im = img::load(path)?.to_channels(4);
-        GRADE.apply(&mut im);
-        let im = img::box_down(&im, down);
+        let im = graded(path, *down)?;
         let name = format!("{file}_k{i}.png");
         let bytes = img::save_png(&im, &ctx.abs(&format!("{DIR}/{name}")), false, true)?;
         let key = match keys.get(i).and_then(|r| r.lights.first()) {
@@ -346,55 +387,23 @@ fn keep(
     Ok(())
 }
 
-/// The look tests: the plate at 1:1 and its details at 2x and 3x (the ribs with three crowns), rest
-/// key only, each graded at three gains, into `<scratch>\look\` and the masters' `look\`.
+/// The look test: the same scenes with few samples, graded, into `<scratch>\look\` and the masters'
+/// `look\`.
 fn look(ctx: &Ctx, scratch: &Path, relief: &dyn Fn(f32, f32) -> f32) -> Result<()> {
-    let lifter = Frame::rect(-690.0, 90.0, 230.0, 150.0).scaled(3.0);
-    let shots = [
-        ("plate", Frame::envelope(&frame::COCKPIT), shape::CROWN),
-        (
-            "dial",
-            Frame::rect(-672.0, -196.0, 426.0, 426.0).scaled(2.0),
-            shape::CROWN,
-        ),
-        (
-            "brow",
-            Frame::rect(-560.0, -310.0, 330.0, 220.0).scaled(3.0),
-            shape::CROWN,
-        ),
-        ("lifter", lifter, shape::CROWN),
-        ("lifter_flat", lifter, 0.4),
-        ("lifter_round", lifter, 1.4),
-    ];
-    let mut jobs: Vec<(Scene, &str)> = shots
-        .map(|(name, frame, crown)| (scene(name, frame, shape::binnacle(relief, crown)), name))
-        .into();
-    for sp in sprites() {
-        let name = sp.file;
-        jobs.push((sp.scene(), name));
-    }
-    for (mut sc, name) in jobs {
-        sc.samples = 96;
-        if name != "needle" {
-            sc.passes = Passes::BEAUTY;
-        }
-        println!("  look {name} ({} parts)", sc.parts.len());
-        let out = sc.render(&ctx.paths, &scratch.join("look").join(name))?;
+    let to = scratch.join("look");
+    for mut job in jobs(relief) {
+        job.scene.samples = 64;
+        println!("  look {} ({} parts)", job.file, job.scene.parts.len());
+        let out = job.scene.render(&ctx.paths, &to.join(job.file))?;
         for (i, path) in out.beauty.iter().enumerate() {
-            let raw = img::load(path)?.to_channels(4);
-            for gain in [1.8, 2.4, 3.2] {
-                let mut im = raw.clone();
-                Grade { gain, ..GRADE }.apply(&mut im);
-                let file = format!("{name}_k{i}_g{:.0}.png", gain * 10.0);
-                let to = scratch.join("look").join(&file);
-                img::save_png(&im, &to, false, true)?;
-                if let Some(m) = &ctx.paths.masters {
-                    copy_master(m, "look", &to)?;
-                }
+            let to = to.join(format!("{}_k{i}.png", job.file));
+            img::save_png(&graded(path, job.down)?, &to, false, true)?;
+            if let Some(m) = &ctx.paths.masters {
+                copy_master(m, "look", &to)?;
             }
         }
     }
-    println!("  look tests in {}", scratch.join("look").display());
+    println!("  look test in {}", to.display());
     Ok(())
 }
 
@@ -429,30 +438,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         file = file_name(&macro_png),
     )];
     // 2. Blender: the plate, then the sprites.
-    let frame = Frame::envelope(&frame::COCKPIT).scaled(MASTER as f32);
-    let plate = scene("plate_cockpit", frame, shape::binnacle(&height, shape::CROWN));
-    println!("  blender binnacle plate (cockpit, {} parts)", plate.parts.len());
-    let out = plate.render(&ctx.paths, &scratch.join("plate_cockpit"))?;
-    keep(
-        ctx,
-        &plate,
-        &out,
-        (
-            "plate_cockpit",
-            "the cockpit binnacle: milled light aluminium with its rolled edge, the screen's and the windows' polished lips, the carbon brow with its dropped ends, crossbar, buttons, screws, LIFTER and SOFT, and two dials (polished lip, satin collar, satin-black printed ring, spun silver centre, bolted porthole)",
-        ),
-        MASTER,
-        &mut rows,
-    )?;
-    for sp in sprites() {
-        let (file, what, down) = (sp.file, sp.what, sp.down());
-        let sc = sp.scene();
-        println!("  blender sprite {file}");
-        let out = sc.render(&ctx.paths, &scratch.join(file))?;
-        keep(ctx, &sc, &out, (file, what), down, &mut rows)?;
+    for job in jobs(&height) {
+        println!("  blender {} ({} parts)", job.file, job.scene.parts.len());
+        let out = job.scene.render(&ctx.paths, &scratch.join(job.file))?;
+        keep(ctx, &job, &out, &mut rows)?;
     }
     let mut md = String::from(
-        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v4.1). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v4.2). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
@@ -484,7 +476,7 @@ mod tests {
 
     fn plate() -> Scene {
         let frame = Frame::envelope(&frame::COCKPIT);
-        scene("plate_cockpit", frame, shape::binnacle(&|_, _| 0.0, shape::CROWN))
+        scene("plate_cockpit", frame, shape::binnacle(&|_, _| 0.0))
     }
 
     /// Every finish has its own material: a scene keeps one material per name.

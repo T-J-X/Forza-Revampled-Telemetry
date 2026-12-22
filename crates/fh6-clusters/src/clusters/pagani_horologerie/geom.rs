@@ -1,6 +1,6 @@
 //! The zone table: every part's place, in local px round the cockpit anchor (1920, 1835) on the
-//! 3840 × 2160 frame, x right, y down. The numbers are board v4.1's
-//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.1\`, on v4.0's R0 PASS of 2026-12-22; board px less
+//! 3840 × 2160 frame, x right, y down. The numbers are board v4.2's
+//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.2\`, on v4.0's R0 PASS of 2026-12-22; board px less
 //! (720, 320))
 //! and the plate's own (`tools/asset-forge/src/recipes/pagani_horologerie/shape.rs`), measured off
 //! photographs of the car (`RESEARCH.md`).
@@ -9,10 +9,10 @@
 //! |---|---|---|---|
 //! | Gear | the rolling gear between two bowed light lines, the shift and limiter cue | x ±75 (lines ±84), y −154 to 92 | 1 |
 //! | Tach | rev counter, left; its printed ring carries the rev indication | centre (−459, 17), ring r 100 to 168 | 2 |
-//! | Speed | the figure over the crossbar, and the speedometer's needle | right end (14, −189); centre (459, 17) | 3 |
+//! | Speed | the figure over the crossbar, and the speedometer's needle | right end (28, −189); centre (459, 17) | 3 |
 //! | Screen | boost and fuel bars over the crossbar, two rows each side of the gear | x ±221, y −266 to 160 | 4 |
 //! | Logo zone | the oval's place at the screen's foot: the car's brand or the custom name | −125, 106, 250 × 44 | 5 |
-//! | Portholes | a crown wheel turned by its needle, seen through the dial | r 38 at 122 under each pivot | 5 |
+//! | Portholes | a crown wheel turned by its needle, seen through the dial | r 37 at 122 under each pivot | 5 |
 //! | Plate | the Blender binnacle: light aluminium, two dials, screen, windows, buttons | −720, −320, 1440 × 560 | 5 |
 
 use fh6_kit::{vec2, Rect, Vec2};
@@ -54,14 +54,14 @@ pub const NEEDLE_SIDE: f32 = 312.0;
 /// The hub sprite's side.
 pub const HUB_SIDE: f32 = 64.0;
 /// The crown wheel sprite's side.
-pub const WHEEL_SIDE: f32 = 76.0;
+pub const WHEEL_SIDE: f32 = 70.0;
 /// The bearing sprite's side.
-pub const BEARING_SIDE: f32 = 80.0;
+pub const BEARING_SIDE: f32 = 28.0;
 
 /// A porthole's drop below its dial's pivot, and its radius.
 pub const PORT_DROP: f32 = 122.0;
 /// The porthole's radius.
-pub const PORT_R: f32 = 38.0;
+pub const PORT_R: f32 = 37.0;
 
 /// The screen's opening; its top is an arc that falls 20 px to the corners.
 pub const SCREEN: [f32; 4] = [-221.0, -266.0, 442.0, 426.0];
@@ -71,12 +71,12 @@ pub const CROSSBAR: [f32; 2] = [-180.0, -169.0];
 pub const INSET: f32 = 26.0;
 
 /// The boost and fuel bars: width, height and top.
-pub const BAR: [f32; 3] = [112.0, 6.0, -196.0];
+pub const BAR: [f32; 3] = [104.0, 6.0, -196.0];
 /// The speed figure's right end and baseline.
-pub const SPEED: [f32; 2] = [14.0, -189.0];
-/// Its unit's left end: 0.38 of the figure's height further on, as on the car
-/// (`RESEARCH.md`; orch-hypercar, 2026-12-22).
-pub const SPEED_UNIT_X: f32 = 30.0;
+pub const SPEED: [f32; 2] = [28.0, -189.0];
+/// Its unit's left end: a third of the figure's height further on, as on the car (0.38 on D2, which has
+/// room to spare; `RESEARCH.md`; orch-hypercar, 2026-12-22).
+pub const SPEED_UNIT_X: f32 = 42.0;
 
 /// The gear drum's window.
 pub const DRUM: [f32; 4] = [-75.0, -154.0, 150.0, 246.0];
@@ -84,17 +84,17 @@ pub const DRUM: [f32; 4] = [-75.0, -154.0, 150.0, 246.0];
 pub const LINE: [f32; 2] = [84.0, 9.0];
 /// The clear space a row keeps from a line's middle: half its 18 px halo plus 5 px.
 pub const LINE_CLEAR: f32 = 14.0;
-/// The current gear's cap height in the drum (Saira Condensed 700 at 168 px).
+/// The current gear's cap height in the drum (Outfit 600 at 168 px).
 pub const GEAR_CAP: f32 = 118.0;
 
 /// The two rows' label baselines, and the drop from a label to its figure.
 pub const ROWS: [f32; 2] = [-104.0, -2.0];
 /// From a label's baseline to its figure's.
-pub const ROW_DROP: f32 = 39.0;
+pub const ROW_DROP: f32 = 34.0;
 /// The width a row may take, from its inset to a line's clear space.
 pub const ROW_ROOM: f32 = -SCREEN[0] - INSET - LINE[0] - LINE_CLEAR;
-// The room holds a 4-digit figure and its unit before a row has to shrink much.
-const _: () = assert!(ROW_ROOM >= 4.0 * 14.0 + 5.0 + 32.0);
+// The room holds a 3-digit figure (0.59 em a digit at 34 px) and the longest unit at full size.
+const _: () = assert!(ROW_ROOM >= 3.0 * 20.1 + 3.0 + 33.0);
 
 /// The logo zone, on the black under the gear: wide enough for a wordmark (Porsche's is 7.5 times
 /// as wide as it is high) and as high as a crest needs.
@@ -143,7 +143,7 @@ mod tests {
             && inner[1] + inner[3] <= outer[1] + outer[3]
     }
 
-    /// The board's generator (`gen51.mjs`), in its own board px.
+    /// The board's generator (`gen52.mjs`), in its own board px.
     #[test]
     fn the_zones_are_the_boards() {
         let board = |x: f32, y: f32| [x - 720.0, y - 320.0];
@@ -212,9 +212,10 @@ mod tests {
 
     #[test]
     fn the_speed_figure_keeps_its_gap_and_its_bars() {
-        // 0.38 of a 43 px figure.
-        assert!((SPEED_UNIT_X - SPEED[0] - 0.38 * 43.4).abs() < 1.0);
-        // Three digits (27 px each at most) clear the boost bar.
-        const { assert!(SPEED[0] - 3.0 * 27.5 > SCREEN[0] + INSET + BAR[0] + 10.0) };
+        // A third of the figure's 42 px.
+        assert!((SPEED_UNIT_X - SPEED[0] - 14.0).abs() < 0.1);
+        // Three digits (35.4 px each) clear the boost bar, and the unit (36 px) the fuel bar.
+        let bar = SCREEN[0] + INSET + BAR[0];
+        assert!(SPEED[0] - 3.0 * 35.4 > bar + 10.0 && SPEED_UNIT_X + 36.0 < -bar - 10.0);
     }
 }

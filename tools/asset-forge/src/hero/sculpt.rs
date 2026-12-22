@@ -4,7 +4,8 @@
 //! - [`sweep`]: an edge profile carried along a path (rolled rims, milled lips, wire). Its rows
 //!   follow the path, so a fine step stays one clean line where a grid would bead.
 //! - [`cast`]: a face cut to any field, its border clipped smooth, its height a function.
-//! - [`turned`]: a turned disc or ring with a round hole bored off centre.
+//! - [`turned`]: a turned disc or ring with a round hole bored off centre, and [`marks`]: the fine
+//!   ridges a lathe leaves on its face.
 //! - [`Lettering`]: text as a mask, laid on the metal as paint or cut into it.
 //!
 //! Local 4K px, y down, z toward the viewer, as in [`super::geom`]. Material slot 1 stays out of
@@ -375,6 +376,31 @@ pub fn sweep(stops: &[Stop], rails: &[Rail], fit: impl Fn(&Stop) -> [f32; 2]) ->
     mesh
 }
 
+/// A turned face as the tool leaves it: ridges and furrows from `a` to `b` (radius, height), `pitch`
+/// px apart on average and up to `steep` px deep per px of their width, no two the same (the same ones
+/// at every call). Leave it unsmoothed: its light then gathers in the two wedges a lathe-cut face
+/// shows, one towards the lamp and one away from it.
+#[must_use]
+pub fn marks(a: [f32; 2], b: [f32; 2], pitch: f32, steep: f32, slot: u8) -> Vec<Rail> {
+    let mut seed = 0x2545_F491_u32;
+    let mut next = || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        seed as f32 / 4_294_967_296.0
+    };
+    let rise = (b[1] - a[1]) / (b[0] - a[0]);
+    let mut out = Vec::new();
+    let (mut r, mut furrow) = (a[0], false);
+    while r < b[0] - 0.175 * pitch {
+        let w = 0.5 * pitch * (0.6 + 0.8 * next());
+        let depth = if furrow { w * steep * (0.3 + 0.7 * next()) } else { 0.0 };
+        out.push(Rail::soft(r, a[1] + rise * (r - a[0]) - depth, slot));
+        r += w;
+        furrow = !furrow;
+    }
+    out.push(Rail::soft(b[0], b[1], slot));
+    out
+}
+
 /// A turned disc or ring round the origin: `rails` give radius and height from the inside out.
 /// `hole` bores a round hole of a given radius through it, off centre (its centre lies farther out
 /// than its radius).
@@ -431,7 +457,10 @@ pub fn turned(rails: &[Rail], hole: Option<([f32; 2], f32)>, rays: usize) -> Mes
             if row.0 < d && rows[j + 1].0 >= d && (cut[k] || cut[next]) {
                 continue;
             }
-            let ids = [k * m + j, next * m + j, next * m + j + 1, k * m + j + 1];
+            // All rays share one vertex at the centre. With one each, the triangles round it would share
+            // no edge, and Blender would face each of them up or down on its own.
+            let id = |ray: usize, j: usize| if rows[j].0 <= 0.0 { j } else { ray * m + j };
+            let ids = [id(k, j), id(next, j), id(next, j + 1), id(k, j + 1)];
             let v = ids.map(|i| mesh.verts[i]);
             let mut face: Vec<u32> = Vec::with_capacity(4);
             for (i, &id) in ids.iter().enumerate() {
@@ -738,9 +767,35 @@ mod tests {
             let k = f.len() as f32;
             assert!(off(&[c[0] / k, c[1] / k, 0.0]) > hr - 0.6);
         }
-        // Without a hole it is a whole disc.
+        // Without a hole it is a whole disc, every inner edge shared by two faces.
         let whole = turned(&rails, None, 90);
         assert_eq!(whole.faces.len(), 90 * 2);
+        let mut edges = HashMap::new();
+        for f in &whole.faces {
+            for (i, &a) in f.iter().enumerate() {
+                let b = f[(i + 1) % f.len()];
+                *edges.entry((a.min(b), a.max(b))).or_insert(0) += 1;
+            }
+        }
+        // The crisp edge at 60 px parts the disc from the ring round it: three open rims.
+        assert_eq!(edges.values().filter(|&&n| n == 1).count(), 3 * 90);
+        assert_eq!(edges.values().filter(|&&n| n == 2).count(), 2 * 90);
+    }
+
+    #[test]
+    fn a_lathe_leaves_its_marks_and_never_cuts_deeper_than_told() {
+        let m = marks([10.0, 5.0], [80.0, 5.7], 0.7, 0.3, 3);
+        let (first, last) = (m[0], m[m.len() - 1]);
+        assert!((first.at, first.z, last.at, last.z) == (10.0, 5.0, 80.0, 5.7));
+        assert!((180..=220).contains(&m.len()), "{}", m.len());
+        for w in m.windows(2) {
+            let run = w[1].at - w[0].at;
+            assert!((0.12..0.5).contains(&run), "{run} px at {}", w[0].at);
+            let slope = (w[1].z - w[0].z) / run - 0.01;
+            assert!(slope.abs() < 0.71 && slope.abs() > 0.01, "{slope} at {}", w[0].at);
+        }
+        assert!(m.iter().all(|r| r.slot == 3 && !r.sharp));
+        assert_eq!(m, marks([10.0, 5.0], [80.0, 5.7], 0.7, 0.3, 3));
     }
 
     #[test]

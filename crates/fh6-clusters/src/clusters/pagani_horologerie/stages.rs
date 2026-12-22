@@ -237,7 +237,7 @@ pub struct Look {
 /// The red zone's opacity off the limiter.
 pub const ZONE_DIM: f32 = 0.5;
 /// The gear lines at rest: their stroke (px) and opacity.
-pub const LINE_REST: [f32; 2] = [2.5, 0.42];
+pub const LINE_REST: [f32; 2] = [2.8, 0.55];
 /// The gear lines' stroke from the shift on (px).
 pub const LINE_LIT_W: f32 = 5.0;
 
@@ -501,7 +501,7 @@ mod tests {
     fn the_look_follows_board_v4_0_stage_by_stage() {
         let rest = Look::of(Stage::Rest);
         assert_eq!((rest.ring, rest.hub, rest.glow), (None, None, false));
-        assert_eq!((rest.line, rest.line_width, rest.line_opacity), (Hue::Cool, 2.5, 0.42));
+        assert_eq!((rest.line, rest.line_width, rest.line_opacity), (Hue::Cool, 2.8, 0.55));
         assert_eq!(rest.zone_opacity, ZONE_DIM, "the red zone is printed dim at rest");
         let build = Look::of(Stage::Build);
         assert_eq!(build.ring, Some(Hue::Ink));

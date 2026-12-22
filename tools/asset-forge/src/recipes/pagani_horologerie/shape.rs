@@ -1,16 +1,19 @@
 //! The metal of the Pagani Utopia's binnacle, in local 4K px round the cockpit anchor (y down, z up).
 //!
-//! The layout is board v4.0's (`D:\FH6\dashes\pagani_horologerie\boards\v4.0\hw50.mjs`), measured on
-//! daylight photos of real cars. Five forms the board leaves open come straight from the photos
-//! (`references\SOURCES.md` names them): the brow's dropped ends beside the screws (A1, A4, D1), the
-//! size of the body screws (A4, D1), the porthole's bolted plate (A2, C2, D2), the dials' pins at 9 and
-//! 3 o'clock and the slotted hand with its white baton and looped counterweight (A2, A3, A8 and RM
-//! Sotheby's close-up of a speedometer).
+//! The layout is board v4.2's (`D:\FH6\dashes\pagani_horologerie\boards\v4.2`), measured on daylight
+//! photos of real cars (`references\SOURCES.md` names them): the machined lines, 6 px apart (reference
+//! 01), the dials' collar with one slim lip between two satin slopes (A3, A4, B2), the brow's dropped
+//! ends beside the screws (A1, A4, D1), the body screws (A4, D1), the porthole's bolted plate, its
+//! four-spoked wheel and domed cap (C2, C3, D1, G1), the dials' pins at 9 and 3 o'clock, the blank
+//! almond plate over the hub (A8, A9, C3) and the slotted hand with its white baton and looped
+//! counterweight (A2, A3, A8 and RM Sotheby's close-up of a speedometer).
 //!
 //! Nothing here knows Blender: every piece is a mesh plus the names of its finishes ([`Finish`]), so
 //! the shapes can be tested, and previewed on the CPU, on their own.
 use crate::hero::geom::Mesh;
-use crate::hero::sculpt::{cast, ease, grid, sweep, tangent, towards, turned, Lettering, Path, Piece, Rail, Stop};
+use crate::hero::sculpt::{
+    cast, ease, grid, marks, sweep, tangent, towards, turned, Lettering, Path, Piece, Rail, Stop,
+};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// The height of the machined face (the tops of its ribs). The dials' printed rings lie at 0.
@@ -19,13 +22,12 @@ pub const FACE: f32 = 14.0;
 pub const DIAL: [f32; 2] = [-459.0, 17.0];
 /// The printed ring's outside, and the foot of the dial's rim.
 pub const RING: f32 = 168.0;
-/// The rim's polished lip runs from here to [`LIP`].
-const WALL: f32 = 176.0;
-/// The lip's outside (the dial's nominal size on the car: 376 px across).
-const LIP: f32 = 188.0;
-/// The collar's foot, and the black gap round it.
-const COLLAR: f32 = 196.0;
-const GAP: f32 = 199.4;
+/// The collar on the car (A3, by radius): a dark bevel up from the ring to here, a satin slope up to
+/// the lip, one slim polished lip, a satin slope down, and a thin shadow where it meets the body.
+const WALL: f32 = 174.0;
+const LIP: [f32; 2] = [181.4, 186.0];
+const COLLAR: f32 = 194.6;
+const GAP: f32 = 195.4;
 /// The silver centre, and the turned step its two screws sit on.
 pub const CENTRE: f32 = 96.0;
 const STEP: f32 = 82.0;
@@ -37,10 +39,10 @@ const PIN: f32 = 116.4;
 pub const HUB: f32 = 29.0;
 /// The porthole below the pivot (from the pivot), and the hole in its bolted plate.
 pub const PORT: [f32; 2] = [0.0, 122.0];
-pub const PORT_R: f32 = 38.0;
+pub const PORT_R: f32 = 37.0;
 /// The plate's top arc round the hole, the lean of its flared sides (degrees) and its foot along the
 /// dial's wall.
-const BELL_R: f32 = 55.5;
+const BELL_R: f32 = 52.0;
 const BELL_LEAN: f32 = 22.0;
 const BELL_FOOT: f32 = 167.0;
 /// Its two screws (from the pivot, either side).
@@ -65,15 +67,21 @@ const BASE: f32 = 234.0;
 const SCREWS: [[f32; 2]; 2] = [[-482.0, -199.0], [-258.0, 199.0]];
 const SCREW_R: f32 = 11.5;
 const SINK_R: f32 = 13.0;
-/// Rays of the dials' turned parts (under 2 px apart at the collar).
+/// Rays of the dials' smooth turned parts (under 2 px apart at the collar), and of the faces that
+/// carry the lathe's marks.
 const RAYS: usize = 720;
+const FACE_RAYS: usize = 180;
+/// The lathe's marks: how far apart and how steep they are on the silver and on the printed ring.
+/// They are finer than a pixel, so the eye sees no rings, only the fan of light they add up to.
+const TURNED: [f32; 2] = [0.24, 0.3];
+const TURNED_PRINT: [f32; 2] = [0.3, 0.3];
 /// The machined lines: pitch, half a rib's width, the slope of its side, how far it is crowned and
-/// how deep the line is cut.
-pub const PITCH: f32 = 8.0;
-const RIB: f32 = 3.1;
+/// how deep the line is cut (each line has its own depth, [`own`]).
+pub const PITCH: f32 = 6.0;
+const RIB: f32 = 1.95;
 const RIB_SIDE: f32 = 0.35;
-pub const CROWN: f32 = 0.8;
-const CUT: f32 = 1.4;
+const CROWN: f32 = 0.5;
+const CUT: f32 = 1.25;
 /// The lips of the screen and of the warning-light windows.
 const SCREEN_LIP: f32 = 11.0;
 const WINDOW_LIP: f32 = 9.0;
@@ -96,6 +104,8 @@ pub enum Finish {
     Milled,
     /// Polished aluminium: edges, lips, bevels, the crossbar.
     Polished,
+    /// The dials' lip, polished a little softer.
+    Lip,
     /// The ledge inside an opening.
     Ledge,
     /// A wall in its own shadow.
@@ -114,16 +124,20 @@ pub enum Finish {
     Collar,
     /// The silver centre and the buttons, spun.
     Silver,
-    /// The hub's face, spun steel.
+    /// The hub's face, spun steel, and its rolled edge.
     Steel,
+    Rolled,
+    /// The blank plate over the hub.
+    Almond,
     /// The porthole's bolted plate, bead-blasted.
     Blasted,
     /// The gear train.
     Train,
-    /// The gilt cock under the wheel.
+    /// The gilt wheel deep in the porthole.
     Gilt,
-    /// The brow's carbon.
+    /// The brow's carbon, and the plain lacquer of its rim.
     Carbon,
+    Lacquer,
     /// The lettering's black filling.
     Ink,
     /// The hand's metal.
@@ -465,13 +479,24 @@ fn opening(path: &Path, w: f32, share: impl Fn(&Stop) -> f32) -> Mesh {
     sweep(&path.walk(1.0), &r, |s| [share(s), 0.0])
 }
 
-/// The height of the upright lines over their rib's top, at `x`, for ribs crowned by `crown`.
-fn rib(x: f32, crown: f32) -> f32 {
-    let d = ((x / PITCH).rem_euclid(1.0) - 0.5).abs() * PITCH;
+/// How much deeper or shallower than the mean line `k` is cut (0.75 to 1.25): no two neighbours on a
+/// real face catch the light alike (A10).
+fn own(k: i32) -> f32 {
+    0.75 + 0.5 * (k.cast_unsigned().wrapping_mul(0x9E37_79B1) % 1009) as f32 / 1008.0
+}
+
+/// The height of the upright lines over their rib's top, at `x`.
+fn rib(x: f32) -> f32 {
+    let t = x / PITCH;
+    let k = t.floor();
+    let d = (t - k - 0.5).abs() * PITCH;
+    let crown = CROWN * own(k as i32);
     if d <= RIB {
         -crown * (d / RIB).powi(2)
     } else {
-        -crown - CUT * ((d - RIB) / RIB_SIDE).min(1.0)
+        // The line belongs to the ribs on both its sides.
+        let line = 7000 + (t.round() as i32);
+        -crown - CUT * own(line) * ((d - RIB) / RIB_SIDE).min(1.0)
     }
 }
 
@@ -494,7 +519,7 @@ fn pad(word: usize, x: f32, y: f32) -> f32 {
 /// The machined face, cut round every opening: the field of upright lines, then the two words' smooth
 /// pads. `relief` is the milling macro's own height. The meshes are drawn a quarter turn back, so a
 /// part turned by 90 degrees has the brushed finish's grain upright.
-fn face(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> [Mesh; 3] {
+fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
     // Grid lines run along every edge of every rib.
     const ACROSS: [f32; 9] = [
         -RIB - RIB_SIDE,
@@ -552,7 +577,7 @@ fn face(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> [Mesh; 3] {
         &grid(y0, y1, 2.0),
         FACE - 5.5,
         |x, y| field(x, y).min(-pad(0, x, y)).min(-pad(1, x, y)),
-        |x, y| FACE + rib(x, crown) + relief(x, y),
+        |x, y| FACE + rib(x) + relief(x, y),
         |_, _| 0,
     );
     let smooth = |k: usize| {
@@ -582,17 +607,32 @@ fn face(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> [Mesh; 3] {
     })
 }
 
-/// A flat patch of a path's inside at height `z`, `inset` px in from it.
-fn patch(path: &Path, inset: f32, z: f32) -> Mesh {
+/// A patch of a path's inside, `inset` px in from it, its top at `height(x, y)` (at most `z`).
+fn patch(path: &Path, inset: f32, z: f32, height: impl Fn(f32, f32) -> f32) -> Mesh {
     let [x0, y0, x1, y1] = path.bounds();
     cast(
         &grid(x0 - 1.0, x1 + 1.0, 4.0),
         &grid(y0 - 1.0, y1 + 1.0, 4.0),
         z - 0.5,
         |x, y| path.distance(x, y) - inset,
-        |_, _| z,
+        height,
         |_, _| 0,
     )
+}
+
+/// `m` with every face shaded on its own, as [`marks`] need.
+fn faceted(mut m: Mesh) -> Mesh {
+    m.smooth = false;
+    m
+}
+
+/// A turned face from `a` to `b` (radius, height) that ends in a crisp edge into `next`'s slot.
+fn face_to(a: [f32; 2], b: [f32; 2], [pitch, steep]: [f32; 2], next: u8) -> Vec<Rail> {
+    let mut r = marks(a, b, pitch, steep, 0);
+    if let Some(last) = r.last_mut() {
+        last.slot = next;
+    }
+    r
 }
 
 /// A flat disc at height `z`.
@@ -601,9 +641,10 @@ fn disc(r: f32, z: f32) -> Mesh {
 }
 
 /// The brow: its rolled edge, and its inside, a raised rim along the top and round the dropped ends
-/// with a hollow that slopes down to the lower edge.
+/// (slot 3, plain lacquer as on A4) with a hollow of carbon that slopes down to the lower edge.
 fn carbon() -> [Mesh; 2] {
     const ROLL: f32 = 3.0;
+    const RIM: f32 = 7.4;
     let whole = brow();
     let (rim, lower) = brow_edges(&whole);
     let top = |x: f32, y: f32| {
@@ -622,7 +663,7 @@ fn carbon() -> [Mesh; 2] {
         FACE - 6.0,
         |x, y| whole.distance(x, y) - ROLL + 0.1,
         top,
-        |_, _| 0,
+        |x, y| if rim.distance(x, y).abs() < RIM { 3 } else { 0 },
     );
     [edge, inside]
 }
@@ -706,52 +747,37 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
     };
     // The ring, the ticks' ring a step higher, and the black gap round the centre.
     let bore = Some((PORT, PORT_R + 3.0));
-    let ring = [
-        Rail::sharp(CENTRE - 2.0, -1.5, 2),
-        Rail::sharp(CENTRE + 4.2, -1.5, 2),
-        Rail::sharp(CENTRE + 4.8, 0.0, 0),
-        Rail::sharp(TICKS, 0.0, 3),
-        Rail::sharp(TICKS + 1.0, 1.2, 3),
-        Rail::soft(RING + 0.6, 1.2, 3),
-    ];
-    add("ring", at, turned(&ring, bore, RAYS), [Print, Black, Ticks]);
-    // The rim: a satin slope up from the ring, a fine chamfer and line, and the polished lip.
-    const N: usize = 24;
-    let mut rim = vec![
+    let [pitch, steep] = TURNED_PRINT;
+    let mut ring = vec![Rail::soft(CENTRE - 2.0, -1.5, 2), Rail::soft(CENTRE + 4.2, -1.5, 2)];
+    ring.extend(marks([CENTRE + 4.8, 0.0], [TICKS, 0.0], pitch, steep, 0));
+    ring.extend(marks([TICKS + 1.0, 1.2], [RING + 0.6, 1.2], pitch, steep, 3));
+    let ring = faceted(turned(&ring, bore, FACE_RAYS));
+    add("ring", at, ring, [Print, Black, Ticks]);
+    // The rim: a dark bevel up from the ring.
+    let rim = [
         Rail::soft(RING - 0.4, 0.6, 3),
-        Rail::soft(169.6, 5.2, 3),
-        Rail::soft(172.6, 13.2, 3),
-        Rail::sharp(WALL, 21.5, 0),
-        Rail::sharp(WALL + 1.2, 23.2, 2),
-        Rail::sharp(WALL + 1.8, 22.4, 0),
+        Rail::soft(169.8, 3.8, 3),
+        Rail::soft(172.0, 9.0, 3),
+        Rail::soft(WALL + 0.1, 14.2, 3),
     ];
-    let (mid, half) = ((WALL + 1.8 + LIP) * 0.5, (LIP - WALL - 1.8) * 0.5);
-    rim.extend((1..=N).map(|k| {
-        let (s, c) = (PI * k as f32 / N as f32).sin_cos();
-        Rail::soft(mid - half * c, 21.5 + 4.5 * s, 0)
-    }));
     add("rim", at, turned(&rim, None, RAYS), [Polished, Wall, Bevel]);
-    // The collar falls away to the black gap.
-    let mut collar: Vec<Rail> = (0..=12)
+    add("collar", at, turned(&collar(), None, RAYS), [Collar, Black, Lip]);
+    // The centre: a turned face, a fine step, a turned land and a polished bevel rolled over its edge.
+    let mut centre = vec![Rail::soft(0.0, 10.4, 0)];
+    centre.extend(face_to([HUB - 7.0, 10.4], [STEP - 0.6, 10.4], TURNED, 2));
+    centre.extend([Rail::soft(STEP - 0.6, 9.2, 2), Rail::soft(STEP + 0.6, 9.2, 2)]);
+    centre.extend(marks([STEP + 0.6, 10.9], [CENTRE - 6.4, 10.9], TURNED[0], TURNED[1], 0));
+    let centre = faceted(turned(&centre, bore, FACE_RAYS));
+    add("centre", at, centre, [Silver, Wall, Wall]);
+    let mut bevel: Vec<Rail> = (0..=8)
         .map(|k| {
-            let (s, c) = (FRAC_PI_2 * k as f32 / 12.0).sin_cos();
-            Rail::soft(LIP + 0.3 + (COLLAR - LIP - 0.3) * s, 10.5 + 10.5 * c, 0)
+            let t = k as f32 / 8.0;
+            Rail::soft(CENTRE - 6.5 + 5.7 * t, 10.9 - 1.6 * t - 2.6 * t * t, 0)
         })
         .collect();
-    collar.extend([Rail::sharp(COLLAR, 8.8, 2), Rail::soft(GAP + 0.6, 8.8, 2)]);
-    add("collar", at, turned(&collar, None, RAYS), [Collar, Black, Black]);
-    // The centre: a spun face, the turned step, an outer land and a polished bevel.
-    let centre = [
-        Rail::soft(0.0, 10.4, 0),
-        Rail::sharp(STEP - 0.6, 10.4, 2),
-        Rail::sharp(STEP - 0.6, 9.2, 2),
-        Rail::sharp(STEP + 0.6, 9.2, 2),
-        Rail::sharp(STEP + 0.6, 10.9, 0),
-        Rail::sharp(CENTRE - 6.5, 10.9, 3),
-        Rail::sharp(CENTRE - 0.8, 7.0, 2),
-        Rail::soft(CENTRE - 0.8, -1.5, 2),
-    ];
-    add("centre", at, turned(&centre, bore, RAYS), [Silver, Wall, Polished]);
+    bevel.extend([Rail::sharp(CENTRE - 0.8, 6.7, 2), Rail::soft(CENTRE - 0.8, -1.5, 2)]);
+    add("centre_bevel", at, turned(&bevel, bore, RAYS), [Polished, Wall, Wall]);
+    add("almond", [at[0], at[1] - 45.0], almond(), [Almond, Wall, Wall]);
     // Its two screws stand on the step, and the two pins outside them on the print.
     for (s, end) in [(-1.0, "l"), (1.0, "r")] {
         for (name, r, [sink, head]) in [
@@ -763,27 +789,32 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
             add(&format!("screw_{name}{end}"), p, head, [Polished, Black, Black]);
         }
     }
-    // The porthole: a dark floor under a plate bolted to the dial, with a polished hole.
+    // The porthole: a deep dark well with a gilt wheel of the train at its bottom (C2), under a plate
+    // bolted to the dial, a little crowned, with a polished hole.
     const TOP: f32 = 18.0;
     let hole = [at[0] + PORT[0], at[1] + PORT[1]];
-    add("port_floor", hole, disc(PORT_R + 3.0, 2.0), [Wall, Wall, Wall]);
+    add("port_floor", hole, disc(PORT_R + 3.0, -6.0), [Wall, Wall, Wall]);
+    add("port_train", hole, train(), [Gilt, Wall, Wall]);
     let plate = bell();
-    let foot = sweep(&plate.walk(0.8), &rolled(1.4, TOP, 3.0, 3.2), |_| [1.0, 0.0]);
+    let fall = |x: f32, y: f32| -0.0014 * ((x - PORT[0]).powi(2) + (y - PORT[1] + 18.0).powi(2));
+    let foot = sweep(&plate.walk(0.8), &rolled(1.4, TOP, 3.0, 3.2), |s| {
+        [1.0, fall(s.at[0] + 3.0 * s.inward[0], s.at[1] + 3.0 * s.inward[1])]
+    });
     add("port_edge", at, foot, [Blasted, Wall, Wall]);
     let [x0, y0, x1, y1] = plate.bounds();
     let flat = cast(
         &grid(x0, x1, 0.8),
         &grid(y0, y1, 0.8),
         TOP - 1.5,
-        |x, y| (plate.distance(x, y) - 2.9).min((x - PORT[0]).hypot(y - PORT[1]) - PORT_R - 2.5),
-        |_, _| TOP,
+        |x, y| (plate.distance(x, y) - 2.9).min((x - PORT[0]).hypot(y - PORT[1]) - PORT_R - 1.9),
+        |x, y| TOP + fall(x, y),
         |_, _| 0,
     );
     add("port_plate", at, flat, [Blasted, Wall, Wall]);
     let mut lip = vec![Rail::sharp(PORT_R, 2.0, 2)];
     lip.extend((0..=8).map(|k| {
         let (s, c) = (FRAC_PI_2 * k as f32 / 8.0).sin_cos();
-        Rail::soft(PORT_R + 2.6 * (1.0 - c), TOP - 2.4 + 2.5 * s, 0)
+        Rail::soft(PORT_R + 2.0 * (1.0 - c), TOP - 1.9 + 1.9 * s, 0)
     }));
     add("port_lip", hole, turned(&lip, None, 256), [Polished, Wall, Wall]);
     for s in [-1.0, 1.0] {
@@ -798,6 +829,84 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
         let head = lifted(screw(4.6, 1.8, socket(1.8)), TOP);
         add(&format!("port_screw_{name}"), p, head, [Polished, Black, Black]);
     }
+}
+
+/// The dial's collar from its foot on the rim outwards: a satin slope (slot 0), the slim lip leaning
+/// out (slot 3) and a satin slope that dives past the body's face.
+fn collar() -> Vec<Rail> {
+    const TOP: f32 = 20.6;
+    const LEAN: f32 = 0.4;
+    const FOOT: f32 = 10.8;
+    let [start, end] = LIP;
+    let mut r: Vec<Rail> = (0..=8)
+        .map(|k| {
+            let t = k as f32 / 8.0;
+            Rail::soft(WALL + (start - WALL) * t, 14.0 + 7.0 * t - 0.9 * t * t, 0)
+        })
+        .collect();
+    r.extend((0..=12).map(|k| {
+        let u = k as f32 / 6.0 - 1.0;
+        let at = start + (end - start) * k as f32 / 12.0;
+        let z = TOP - LEAN * (at - start) - 0.5 * ((u.abs() - 0.55).max(0.0) / 0.45).powi(2);
+        match k {
+            0 => Rail::sharp(at, z, 3),
+            12 => Rail::sharp(at, z, 0),
+            _ => Rail::soft(at, z, 3),
+        }
+    }));
+    let (z, run) = (TOP - LEAN * (end - start) - 0.5, COLLAR - end);
+    let (a, b) = (0.62, (z - FOOT - 0.62 * run) / (run * run));
+    r.extend((1..=12).map(|k| {
+        let t = run * k as f32 / 12.0;
+        Rail::soft(end + t, z - a * t - b * t * t, 0)
+    }));
+    r.push(Rail::soft(GAP + 0.6, FOOT - 0.4, 0));
+    r
+}
+
+/// The pointed almond plate over a hub, 93 by 17 px, round its own middle. The car's carries its
+/// maker's name; ours stays blank.
+fn almond() -> Mesh {
+    const HALF: [f32; 2] = [46.5, 8.5];
+    let r = (HALF[0] * HALF[0] + HALF[1] * HALF[1]) / (2.0 * HALF[1]);
+    let field = |x: f32, y: f32| {
+        let far = r - HALF[1];
+        (r - x.hypot(y - far)).min(r - x.hypot(y + far))
+    };
+    cast(
+        &grid(-47.0, 47.0, 0.4),
+        &grid(-9.0, 9.0, 0.25),
+        10.2,
+        field,
+        |x, y| {
+            let d = field(x, y);
+            let edge = 0.9 * (1.0 - (d / 0.9).clamp(0.0, 1.0)).powi(2) + 0.6 * ease(1.4, 2.0, d);
+            11.8 - edge - 0.5 * (y / HALF[1]).powi(2) - 0.7 * (x / HALF[0]).powi(2)
+        },
+        |_, _| 0,
+    )
+}
+
+/// The gilt wheel at the bottom of the porthole's well, cut round by it.
+fn train() -> Mesh {
+    const AT: [f32; 2] = [-7.0, 30.0];
+    let field = |x: f32, y: f32| {
+        let (dx, dy) = (x - AT[0], y - AT[1]);
+        let t = 1.0 - 2.0 * ((dx.atan2(-dy) / TAU * 34.0).rem_euclid(1.0) - 0.5).abs();
+        (17.4 + 2.2 * ((t - 0.4) / 0.3).clamp(0.0, 1.0) - dx.hypot(dy)).min(PORT_R + 1.0 - x.hypot(y))
+    };
+    cast(
+        &grid(-28.0, 14.0, 0.3),
+        &grid(9.0, 40.0, 0.3),
+        -6.0,
+        field,
+        |x, y| {
+            let r = (x - AT[0]).hypot(y - AT[1]);
+            let edge = 0.9 * (1.0 - (field(x, y) / 0.9).clamp(0.0, 1.0)).powi(2);
+            -2.4 - edge - 0.9 * ease(13.4, 12.6, r) * ease(5.0, 5.8, r)
+        },
+        |_, _| 0,
+    )
 }
 
 /// A word engraved along its dial's collar, the letters' feet away from the dial's centre: seriffed
@@ -827,14 +936,14 @@ fn word(text: &str, side: f32, mid: f32) -> Mesh {
 }
 
 /// Every piece of the binnacle's plate. `relief` is the milling macro's own height (px) at a point of
-/// the machined face, `crown` how far its ribs are crowned ([`CROWN`]).
+/// the machined face.
 #[must_use]
-pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Vec<Cut> {
+pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
     use Finish::*;
     let o = [0.0, 0.0];
     let (body, sight, glass) = (outline(), screen(), window());
     let mut cuts = vec![
-        Cut::plain("floor", o, patch(&body, 3.0, -7.5), Black),
+        Cut::plain("floor", o, patch(&body, 3.0, -7.5, |_, _| -7.5), Black),
         Cut::plain("edge", o, edge(&body), Polished),
         Cut::new(
             "screen_lip",
@@ -847,8 +956,13 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Vec<Cut> {
     let lip = opening(&glass, WINDOW_LIP, |s| {
         lip_share(s.at, [-s.inward[0], -s.inward[1]], WINDOW_LIP)
     });
-    let pane = patch(&glass, -0.3, FACE - 8.5);
-    let machined = face(relief, crown).into_iter().zip(["face", "pad_lifter", "pad_soft"]);
+    // The glass leans back towards its foot, so the studio's light runs out down it (A4).
+    let [_, y0, _, y1] = glass.bounds();
+    let pane = patch(&glass, -0.3, FACE - 8.5, |_, y| {
+        let t = (y - y0) / (y1 - y0);
+        FACE - 8.5 - (y1 - y0) * (0.01 * t + 0.075 * t * t)
+    });
+    let machined = face(relief).into_iter().zip(["face", "pad_lifter", "pad_soft"]);
     cuts.extend(machined.map(|(m, name)| Cut {
         turn: 90.0,
         ..Cut::plain(name, o, m, Milled)
@@ -859,14 +973,15 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Vec<Cut> {
         Cut::plain("window_l", o, pane.clone(), Glass),
         Cut::plain("window_r", o, mirrored(pane), Glass),
     ]);
-    // The buttons: a spun disc inside a fine dark ring and a polished bevel, in a black gap.
-    let button = [
-        Rail::soft(0.0, FACE + 3.0, 0),
-        Rail::sharp(19.8, FACE + 3.0, 2),
-        Rail::sharp(19.8, FACE + 1.8, 2),
-        Rail::sharp(21.0, FACE + 1.8, 2),
-        Rail::sharp(21.0, FACE + 3.0, 0),
-        Rail::sharp(23.4, FACE + 3.0, 3),
+    // The buttons: a turned disc inside a fine dark ring and a polished bevel, in a black gap.
+    let mut button = vec![Rail::soft(0.0, FACE + 3.0, 0)];
+    button.extend(face_to([0.4, FACE + 3.0], [19.8, FACE + 3.0], TURNED, 2));
+    button.extend([Rail::soft(19.8, FACE + 1.8, 2), Rail::soft(21.0, FACE + 1.8, 2)]);
+    button.extend(marks([21.0, FACE + 3.0], [23.4, FACE + 3.0], TURNED[0], TURNED[1], 0));
+    let skirt = [
+        Rail::soft(23.3, FACE + 3.0, 0),
+        Rail::soft(24.2, FACE + 2.7, 0),
+        Rail::soft(25.4, FACE + 1.7, 0),
         Rail::sharp(26.6, FACE, 2),
         Rail::soft(26.6, FACE - 5.0, 2),
     ];
@@ -894,11 +1009,17 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Vec<Cut> {
             disc(BUTTON_R + 0.6, FACE - 4.6),
             Black,
         ));
-        cuts.push(Cut::new(
+        cuts.push(Cut::plain(
             &format!("button_{name}"),
             at,
-            turned(&button, None, 256),
-            [Silver, Wall, Polished],
+            faceted(turned(&button, None, FACE_RAYS)),
+            Silver,
+        ));
+        cuts.push(Cut::plain(
+            &format!("button_skirt_{name}"),
+            at,
+            turned(&skirt, None, 256),
+            Polished,
         ));
         for (k, p) in SCREWS.iter().enumerate() {
             let at = [side * -p[0], p[1]];
@@ -921,8 +1042,8 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Vec<Cut> {
         cuts.push(Cut::plain(&text.to_lowercase(), o, word(text, side, mid), Ink));
     }
     let [edge, inside] = carbon();
-    cuts.push(Cut::plain("brow_edge", o, edge, Carbon));
-    cuts.push(Cut::plain("brow", o, inside, Carbon));
+    cuts.push(Cut::plain("brow_edge", o, edge, Lacquer));
+    cuts.push(Cut::new("brow", o, inside, [Carbon, Wall, Lacquer]));
     cuts
 }
 
@@ -959,7 +1080,7 @@ pub fn needle() -> Vec<Cut> {
     const BARS: f32 = 4.5;
     const SLOT: f32 = 1.5;
     const NECK: f32 = 2.3;
-    const BATON: f32 = 3.5;
+    const BATON: f32 = 4.0;
     const FINE: f32 = 0.25;
     let o = [0.0, 0.0];
     let xs = grid(-5.0, 5.0, FINE);
@@ -1019,44 +1140,46 @@ pub fn needle() -> Vec<Cut> {
     ]
 }
 
-/// The needle's hub: a spun steel cap with a polished bevel.
+/// The needle's hub: a turned steel cap with a rolled edge.
 #[must_use]
 pub fn hub() -> Vec<Cut> {
-    let cap = [
-        Rail::soft(0.0, 5.6, 0),
-        Rail::soft(12.0, 5.5, 0),
-        Rail::sharp(HUB - 4.4, 5.1, 3),
-        Rail::sharp(HUB - 0.4, 2.0, 2),
+    let mut face = vec![Rail::soft(0.0, 5.6, 0)];
+    face.extend(marks([0.4, 5.6], [HUB - 3.0, 5.3], TURNED[0], 0.35, 0));
+    let edge = [
+        Rail::soft(HUB - 3.1, 5.3, 0),
+        Rail::soft(HUB - 2.3, 5.0, 0),
+        Rail::soft(HUB - 1.4, 4.3, 0),
+        Rail::soft(HUB - 0.8, 3.4, 0),
+        Rail::sharp(HUB - 0.4, 2.2, 2),
         Rail::soft(HUB - 0.4, 0.0, 2),
     ];
-    vec![Cut::new(
-        "hub",
-        [0.0, 0.0],
-        turned(&cap, None, 256),
-        [Finish::Steel, Finish::Wall, Finish::Polished],
-    )]
+    let o = [0.0, 0.0];
+    vec![
+        Cut::plain("hub", o, faceted(turned(&face, None, FACE_RAYS)), Finish::Steel),
+        Cut::plain("hub_edge", o, turned(&edge, None, 256), Finish::Rolled),
+    ]
 }
 
 /// The wheel's teeth, and its tip.
 pub const TEETH: usize = 30;
-pub const WHEEL_R: f32 = 35.0;
+pub const WHEEL_R: f32 = 32.0;
 
-/// The porthole's open wheel (C2): thirty slim teeth, a thin rim, and five spokes that flare into
-/// the rim and the hub.
+/// The porthole's open wheel (C2, D1, G1): thirty slim teeth, a thin rim, and four spokes that flare
+/// into the rim and the hub.
 #[must_use]
 pub fn wheel() -> Vec<Cut> {
-    const ROOT: f32 = 30.2;
-    const RIM: f32 = 27.4;
-    const HUB_R: f32 = 7.0;
-    const SPOKES: f32 = 5.0;
+    const ROOT: f32 = 28.4;
+    const RIM: f32 = 25.0;
+    const HUB_R: f32 = 9.6;
+    const SPOKES: f32 = 4.0;
     let field = |x: f32, y: f32| {
         let (r, a) = (x.hypot(y), x.atan2(-y));
         // The tooth's flank: 0 at the gap's middle, 1 at the tooth's.
         let t = 1.0 - 2.0 * ((a / TAU * TEETH as f32).rem_euclid(1.0) - 0.5).abs();
-        let teeth = ROOT + (WHEEL_R - ROOT) * ((t - 0.42) / 0.26).clamp(0.0, 1.0) - r;
+        let teeth = ROOT + (WHEEL_R - ROOT) * ((t - 0.46) / 0.2).clamp(0.0, 1.0) - r;
         let sector = TAU / SPOKES;
-        let off = (a + 0.2).rem_euclid(sector) - sector * 0.5;
-        let half = 1.05 + 2.4 * ((HUB_R - r) / 3.4).exp() + 1.8 * ((r - RIM) / 1.7).exp();
+        let off = (a + 0.35).rem_euclid(sector) - sector * 0.5;
+        let half = 2.2 + 2.4 * ((HUB_R - r) / 1.9).exp() + 2.4 * ((r - RIM) / 1.6).exp();
         let spoke = if off.cos() > 0.0 {
             (half - (r * off.sin()).abs()).min(RIM + 1.0 - r)
         } else {
@@ -1064,71 +1187,44 @@ pub fn wheel() -> Vec<Cut> {
         };
         teeth.min(r - RIM).max(spoke).max(HUB_R - r)
     };
-    let g = grid(-WHEEL_R - 0.6, WHEEL_R + 0.6, 0.3);
+    let g = grid(-WHEEL_R - 0.6, WHEEL_R + 0.6, 0.25);
     let m = cast(
         &g,
         &g,
         0.0,
         field,
-        |x, y| 2.2 - 0.9 * (1.0 - (field(x, y) / 0.8).clamp(0.0, 1.0)).powi(2),
+        |x, y| 3.0 - 1.1 * (1.0 - (field(x, y) / 1.1).clamp(0.0, 1.0)).powi(2),
         |_, _| 0,
     );
     vec![Cut::plain("wheel", [0.0, 0.0], m, Finish::Train)]
 }
 
-/// What stands over the wheel (C2, D2): its polished bearing on a dark seat, the next wheel's beside
-/// it, and a gilt cock that reaches in from below.
+/// How far the wheel's bearing reaches from its axis.
+pub const BEARING_R: f32 = 11.0;
+
+/// The wheel's bearing (C2, C3, D1, G1): a turned collar and one polished dome on the wheel's own
+/// axis. Nothing else stands over the wheel.
 #[must_use]
 pub fn bearing() -> Vec<Cut> {
-    use Finish::*;
+    const N: usize = 16;
     let o = [0.0, 0.0];
-    let next = [16.3, -1.5];
-    let seat = |r: f32| {
-        turned(
-            &[
-                Rail::soft(0.0, 4.0, 0),
-                Rail::sharp(r - 0.8, 4.0, 0),
-                Rail::sharp(r, 3.2, 2),
-                Rail::soft(r, 0.5, 2),
-            ],
-            None,
-            96,
-        )
-    };
-    const N: usize = 10;
-    let cap: Vec<Rail> = (0..=N)
+    let collar = [
+        Rail::soft(0.0, 5.0, 0),
+        Rail::sharp(9.6, 5.0, 0),
+        Rail::soft(10.4, 4.6, 0),
+        Rail::sharp(BEARING_R, 3.6, 2),
+        Rail::soft(BEARING_R, 0.0, 2),
+    ];
+    let mut cap: Vec<Rail> = (0..=N)
         .map(|k| {
             let (s, c) = (FRAC_PI_2 * k as f32 / N as f32).sin_cos();
-            Rail::soft(5.6 * s, 4.0 + 3.6 * c, 0)
+            Rail::soft(9.0 * s, 5.4 + 5.6 * c, 0)
         })
         .collect();
-    // The cock is cut round by the hole it stands in.
-    let finger = Path::rounded(&[
-        ([-7.5, 20.0], 5.5),
-        ([6.0, 20.0], 5.5),
-        ([8.0, 42.0], 1.0),
-        ([-9.5, 42.0], 1.0),
-    ]);
-    let field = |x: f32, y: f32| finger.distance(x, y).min(PORT_R - 0.4 - x.hypot(y));
-    let cock = cast(
-        &grid(-10.0, 9.0, 0.3),
-        &grid(19.0, 38.0, 0.3),
-        0.5,
-        field,
-        |x, y| 4.6 - 1.4 * (1.0 - (field(x, y) / 1.6).clamp(0.0, 1.0)).powi(2),
-        |_, _| 0,
-    );
+    cap.push(Rail::soft(9.0, 4.6, 0));
     vec![
-        Cut::plain("cock", o, cock, Gilt),
-        Cut::plain("seat", o, seat(10.4), Blasted),
-        Cut::plain("cap", o, turned(&cap, None, 96), Polished),
-        Cut::plain("next_seat", next, seat(7.4), Blasted),
-        Cut::new(
-            "next_cap",
-            next,
-            lifted(screw(6.2, 2.4, slot(1.4, 35.0)), 4.6),
-            [Polished, Black, Black],
-        ),
+        Cut::plain("bearing_collar", o, turned(&collar, None, 128), Finish::Rolled),
+        Cut::plain("bearing_cap", o, turned(&cap, None, 128), Finish::Lip),
     ]
 }
 
@@ -1255,10 +1351,47 @@ mod tests {
         assert!(b.bounds()[3] < RING);
     }
 
+    /// The collar's lip is the car's: one slim band, higher than the slopes on both its sides, and the
+    /// collar ends below the body's face without a gap.
+    #[test]
+    fn the_collar_has_one_slim_lip() {
+        let c = collar();
+        let lip: Vec<&Rail> = c.iter().filter(|r| r.slot == 3).collect();
+        assert!((lip[0].at - LIP[0]).abs() < 1e-4 && lip.len() == 12);
+        assert!((4.0..5.5).contains(&(LIP[1] - LIP[0])));
+        let top = c.iter().map(|r| r.z).fold(0.0, f32::max);
+        for w in c.windows(2) {
+            assert!(w[1].at > w[0].at - 1e-4, "{} after {}", w[1].at, w[0].at);
+            assert!(
+                (w[1].z - w[0].z).abs() < 1.3,
+                "a step of {} at {}",
+                w[1].z - w[0].z,
+                w[1].at
+            );
+            if w[0].at < LIP[0] - 1.0 {
+                assert!(w[1].z > w[0].z && w[1].z < top + 1e-4);
+            }
+            if w[0].at >= LIP[1] {
+                assert!(w[1].z < w[0].z);
+            }
+        }
+        let last = c[c.len() - 1];
+        assert!(last.at > GAP && last.z < FACE - CUT * 1.25 - CROWN);
+    }
+
+    /// The almond stands on the silver centre, clear of the hub, the step and the screws.
+    #[test]
+    fn the_almond_lies_on_the_silver() {
+        for v in almond().verts {
+            let r = v[0].hypot(v[1] - 45.0);
+            assert!(r > HUB + 5.0 && r < STEP - 5.0, "{v:?}");
+        }
+    }
+
     /// Every mesh is sound: indices in range, one material a face, no slot 1, no lost numbers.
     #[test]
     fn every_piece_is_a_sound_mesh() {
-        let cuts: Vec<Cut> = [binnacle(&no_relief, CROWN), needle(), hub(), wheel(), bearing()].concat();
+        let cuts: Vec<Cut> = [binnacle(&no_relief), needle(), hub(), wheel(), bearing()].concat();
         assert!(cuts.len() > 50);
         for c in &cuts {
             let n = c.mesh.verts.len() as u32;
@@ -1275,7 +1408,7 @@ mod tests {
     /// The face carries the lines, and is cut wherever something else stands.
     #[test]
     fn the_face_has_its_lines_and_its_openings() {
-        let cuts = binnacle(&no_relief, CROWN);
+        let cuts = binnacle(&no_relief);
         let Some(f) = cuts.iter().find(|c| c.name == "face") else {
             unreachable!("no face");
         };
@@ -1309,14 +1442,22 @@ mod tests {
                 assert!(pad(k, q[0], q[1]) > -0.05, "{name}: {q:?}");
             }
         }
-        assert!(rib(4.0, CROWN).abs() < 1e-6 && (rib(0.0, CROWN) + CROWN + CUT).abs() < 1e-6);
-        assert!((rib(12.0, CROWN) - rib(4.0, CROWN)).abs() < 1e-6);
+        // A rib's middle is the highest, each line has its own depth, and none is lost.
+        let depths: Vec<f32> = (0..40).map(|k| -rib(k as f32 * PITCH)).collect();
+        for (k, d) in depths.iter().enumerate() {
+            assert!(rib((k as f32 + 0.5) * PITCH).abs() < 1e-3, "rib {k}");
+            assert!(
+                (0.74 * (CUT + CROWN)..1.26 * (CUT + CROWN)).contains(d),
+                "line {k}: {d}"
+            );
+        }
+        assert!(depths.windows(2).filter(|w| (w[0] - w[1]).abs() > 0.05).count() > 25);
     }
 
     /// The milling macro moves the ribs by its own small height and nothing else.
     #[test]
     fn the_milling_macro_only_moves_the_ribs() {
-        let (flat, milled) = (binnacle(&no_relief, CROWN), binnacle(&|_, _| 0.1, CROWN));
+        let (flat, milled) = (binnacle(&no_relief), binnacle(&|_, _| 0.1));
         for (a, b) in flat.iter().zip(&milled) {
             if a.name == "face" || a.name.starts_with("pad_") {
                 let up = a
@@ -1335,9 +1476,21 @@ mod tests {
 
     #[test]
     fn the_wheel_has_its_teeth_and_the_needle_its_length() {
-        let w = &wheel()[0].mesh;
-        let far = w.verts.iter().map(|v| v[0].hypot(v[1])).fold(0.0_f32, f32::max);
-        assert!((far - WHEEL_R).abs() < 0.1, "{far}");
+        let far = |cuts: &[Cut]| {
+            let verts = cuts.iter().flat_map(|c| &c.mesh.verts);
+            verts.map(|v| v[0].hypot(v[1])).fold(0.0_f32, f32::max)
+        };
+        assert!((far(&wheel()) - WHEEL_R).abs() < 0.1, "{}", far(&wheel()));
+        assert!((far(&bearing()) - BEARING_R).abs() < 0.01 && WHEEL_R < PORT_R - 4.0);
+        // Four spokes, a quarter turn apart, and nothing between them (the car: C2, C3, D1).
+        let cuts = wheel();
+        let metal_at = |turn: f32, near: f32| {
+            let (s, c) = (turn * FRAC_PI_2 + 0.435).sin_cos();
+            let p = [17.0 * s, -17.0 * c];
+            let mut verts = cuts.iter().flat_map(|c| &c.mesh.verts);
+            verts.any(|v| (v[0] - p[0]).hypot(v[1] - p[1]) < near)
+        };
+        assert!((0..4u8).all(|k| metal_at(f32::from(k), 0.3) && !metal_at(f32::from(k) + 0.5, 6.0)));
         let b = needle().iter().map(Cut::bounds).fold([0.0_f32; 4], |a, c| {
             [a[0].min(c[0]), a[1].min(c[1]), a[2].max(c[2]), a[3].max(c[3])]
         });

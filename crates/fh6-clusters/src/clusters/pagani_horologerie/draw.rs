@@ -1,4 +1,4 @@
-//! Drawing, in board order (board v4.1, `gen51.mjs`): the plate, the screen (the strip over its
+//! Drawing, in board order (board v4.2, `gen52.mjs`): the plate, the screen (the strip over its
 //! crossbar, the gear between its lines, the rows, the logo zone), the rev counter, the speedometer.
 //! Every part reads its state from [`PaganiHorologerie`]; nothing here allocates.
 use super::geom::{self, at};
@@ -14,8 +14,8 @@ use core::f32::consts::{FRAC_PI_2, PI, TAU};
 use core::fmt::Write as _;
 use fh6_kit::math::smoothstep;
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Cap, Color, FontId, Gradient, ImageId, ImagePaint, Painter, Palette, Rect, Shadow,
-    Shape, SpeedUnit, StackStr, Stroke, TextStyle, VAlign, Vec2,
+    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gradient, ImageId, ImagePaint, Painter, Palette, Rect,
+    Shadow, Shape, SpeedUnit, StackStr, Stroke, TextStyle, VAlign, Vec2,
 };
 
 /// A board font size as a cap height.
@@ -23,44 +23,44 @@ const fn cap(px: f32) -> f32 {
     px * 0.7
 }
 
-/// The screen's readout colours (the Utopia's cyan and yellow, board `C.cyan`, `C.yel`; no token
-/// carries them).
-const CYAN: u32 = 0x003F_E0FF;
-const YELLOW: u32 = 0x00FF_D24A;
-/// The dials' printed ink and the screen's labels (board `C.ink`): the Utopia's cream, not the
-/// palette's cool white (R1 gate). Red prints take the palette's warning role.
+/// The screen's two print colours, off the car's own screen (D2, A7, reference 01; board `C.ink`,
+/// `C.green`; no token carries them): the figures and scales in warm cream, which the dials' print
+/// shares, not the palette's cool white (R1 gate), and the labels, units and neighbouring gears in
+/// yellow-green. Red prints take the palette's warning role.
 const PRINT_INK: u32 = 0x00E8_DEC8;
+const LABEL_INK: u32 = 0x00A2_B24C;
 /// The empty part of a bar.
 const TRACK: u32 = 0x0023_262B;
-/// The strip: its scale figures, the units beside its glyphs, the speed and its unit.
-const STRIP_CAP: f32 = cap(22.0);
-const STRIP_UNIT_CAP: f32 = cap(21.0);
-const SPEED_CAP: f32 = cap(62.0);
-/// The width the speed's three digits may take.
-const SPEED_ROOM: f32 = 84.0;
+/// The strip: its scale figures, the units beside its glyphs, the speed and its unit, and the ticks
+/// under a bar (width, length).
+const STRIP_CAP: f32 = cap(20.0);
+const STRIP_UNIT_CAP: f32 = cap(18.0);
+const SPEED_CAP: f32 = cap(60.0);
+const SPEED_UNIT_CAP: f32 = cap(19.0);
+const BAR_TICK: [f32; 2] = [1.6, 5.0];
 
-/// The gear drum (board `drumG`): its middle, its shoulders at 0.3 and 0.7, black at the ends, where
-/// the cylinder turns away over a tenth of the window.
-const DRUM_FACE: u32 = 0x0014_171B;
-const DRUM_EDGE: u32 = 0x000D_0F12;
+/// The glow behind the gear (D2): its light at the middle and at 0.55 of the way out.
+const DRUM_GLOW: [f32; 2] = [0.27, 0.09];
+/// The figures turn away over a tenth of the window at its top and bottom.
 const DRUM_FADE: f32 = 0.1;
+/// The gear lines run out over this share of their length at each end (D2).
+const LINE_FADE: f32 = 0.16;
 /// From one gear to the next on the drum: a neighbour's whole glyph stands in the window (cold
 /// reviewer, 2026-12-16).
 const DRUM_PITCH: f32 = 102.0;
-/// A neighbour's size and ink.
-const NEIGHBOUR_CAP: f32 = cap(48.0);
-const NEIGHBOUR_INK: u32 = 0x008F_8676;
-const NEIGHBOUR_OPACITY: f32 = 0.6;
+/// A neighbour's size and its ink's opacity.
+const NEIGHBOUR_CAP: f32 = cap(46.0);
+const NEIGHBOUR_OPACITY: f32 = 0.62;
+/// The width a gear may take in the window (a tenth gear's two figures).
+const GEAR_ROOM: f32 = 140.0;
 /// The lit gear lines' halo: width and opacity.
 const LINE_HALO: [f32; 2] = [18.0, 0.2];
 
-/// A row: its label, its figure, and its unit (a long unit is set a little smaller).
-const ROW_LABEL_CAP: f32 = cap(22.0);
-const ROW_CAP: f32 = cap(36.0);
-const ROW_UNIT_CAP: f32 = cap(21.0);
-const ROW_LONG_UNIT_CAP: f32 = cap(19.0);
-/// The space between a figure and its unit.
-const ROW_UNIT_GAP: f32 = 5.0;
+/// A row: its label, its figure, its unit, and the space between the two.
+const ROW_LABEL_CAP: f32 = cap(20.0);
+const ROW_CAP: f32 = cap(34.0);
+const ROW_UNIT_CAP: f32 = cap(17.0);
+const ROW_UNIT_GAP: f32 = 3.0;
 
 /// The rev band's red zone and its halo: width, and the halo's opacity.
 const ZONE_W: f32 = 8.0;
@@ -89,10 +89,10 @@ const CUT_MIN_PX: f32 = 6.0;
 /// (`shape.rs`, `needle`), this much inside its ends, and this wide.
 const LIT: u32 = 0x00F6_F4FF;
 const LIT_INSET: f32 = 1.4;
-const LIT_W: f32 = 5.4;
+const LIT_W: f32 = 6.4;
 /// The hand's outline for its shadows: the width of its bars and of its baton, and the counterweight's
 /// loop (its distance behind the pivot, its radius, its wire).
-const HAND_W: [f32; 2] = [9.0, 7.0];
+const HAND_W: [f32; 2] = [9.0, 8.0];
 const LOOP: [f32; 3] = [41.5, 10.0, 3.8];
 /// The shadow the light throws: its length (the hand stands about 4 px over the dial, and the key
 /// throws 1.28 px per px), its softness, its strength.
@@ -109,11 +109,12 @@ const FALLBACK_PRINT: f32 = 0.012;
 /// The fonts the dash uses.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Faces {
-    /// The gear, the speed, the strip and the rows' figures (Saira Condensed 700).
+    /// The gear and the rows' figures (Outfit 600, the closest of the pack to the car's own face).
     pub bold: FontId,
-    /// The rows' units (Saira Condensed 600), and the dials' numerals when the driver picks a font.
+    /// The speed, the strip and the units (Outfit 500), and the dials' numerals when the driver picks a
+    /// font.
     pub figure: FontId,
-    /// The rows' labels (Titillium Web 700).
+    /// The rows' labels and the neighbouring gears (Outfit 500).
     pub label: FontId,
     /// The units cut into the silver (STIX Two Text 600; the car's are seriffed capitals).
     pub cut: FontId,
@@ -441,40 +442,35 @@ impl PaganiHorologerie {
         if !drawn {
             let r = geom::PORT_R * 0.8;
             p.fill(&Shape::ring(c, r, 5.0), hw(pal, 0.12));
-            for i in 0..5 {
-                let a = wheel + i as f32 * TAU / 5.0;
-                p.fill(&Shape::line(c, polar(c, r, a), 2.4), hw(pal, 0.10));
+            for i in 0..4 {
+                let a = wheel + i as f32 * FRAC_PI_2;
+                p.fill(&Shape::line(c, polar(c, r, a), 4.4), hw(pal, 0.10));
             }
         }
         if !mix(p, &self.sprites.bearing, w, frame(c, geom::BEARING_SIDE)) {
-            p.fill(&Shape::circle(c, 6.0), hw(pal, FALLBACK_SILVER));
+            p.fill(&Shape::circle(c, 9.0), hw(pal, FALLBACK_SILVER));
         }
     }
 
     /// The gear on its drum, between the two bowed light lines that carry the shift and the limiter.
     fn draw_gear(&self, p: &mut Painter<'_>, pal: &Palette) {
         let drum = geom::rect(geom::DRUM);
-        let down = |stops: [(f32, Color); 5]| {
-            stops.into_iter().fold(
-                Gradient::linear(vec2(0.0, drum.min.y), vec2(0.0, drum.max.y)),
-                |g, (t, c)| g.stop(t, c),
-            )
-        };
-        let (face, edge) = (Color::rgb_u32(DRUM_FACE), Color::rgb_u32(DRUM_EDGE));
-        p.fill(
-            &Shape::rect(drum),
-            down([
-                (0.0, Color::BLACK),
-                (0.3, edge),
-                (0.5, face),
-                (0.7, edge),
-                (1.0, Color::BLACK),
-            ]),
-        );
+        let glow = Color::rgb_u32(LABEL_INK);
+        p.scoped(|p| {
+            p.translate(drum.center());
+            p.transform(Affine::scale_xy(drum.width() / 2.0, drum.height() / 2.0));
+            let [middle, out] = DRUM_GLOW;
+            p.fill(
+                &Shape::circle(Vec2::ZERO, 1.0),
+                Gradient::radial(Vec2::ZERO, 1.0)
+                    .stop(0.0, glow.fade(middle))
+                    .stop(0.55, glow.fade(out))
+                    .stop(1.0, glow.fade(0.0)),
+            );
+        });
         let [prev, cur, next] = self.drum.labels();
         let roll = self.drum.roll();
-        let bright = pal.roles.ink;
-        let dim = Color::rgb_u32(NEIGHBOUR_INK).fade(NEIGHBOUR_OPACITY);
+        let (bright, dim) = (pal.roles.ink, glow.fade(NEIGHBOUR_OPACITY));
         p.scoped(|p| {
             p.clip(drum, 0.0);
             for (label, place) in [(prev, roll - 1.0), (cur, roll), (next, roll + 1.0)] {
@@ -482,22 +478,24 @@ impl PaganiHorologerie {
                 // Size and ink follow the place on the cylinder: full in the window's middle, a
                 // neighbour's one place out.
                 let k = smoothstep(0.0, 1.0, place.abs());
-                let style = TextStyle::new(self.faces.bold, geom::GEAR_CAP + (NEIGHBOUR_CAP - geom::GEAR_CAP) * k)
-                    .paint(bright.lerp(dim, k))
-                    .align(Align::Center, VAlign::CapMiddle);
-                p.text(drum.center() + vec2(0.0, place * DRUM_PITCH), t, &style);
+                let style = |size: f32| {
+                    TextStyle::new(self.faces.bold, size)
+                        .paint(bright.lerp(dim, k))
+                        .align(Align::Center, VAlign::CapMiddle)
+                };
+                let size = geom::GEAR_CAP + (NEIGHBOUR_CAP - geom::GEAR_CAP) * k;
+                let size = size * fit_scale(p.measure(t, &style(size)).width, GEAR_ROOM);
+                p.text(drum.center() + vec2(0.0, place * DRUM_PITCH), t, &style(size));
             }
             // The cylinder turns away at the window's ends: the figures darken into it.
             let clear = Color::BLACK.fade(0.0);
             p.fill(
                 &Shape::rect(drum),
-                down([
-                    (0.0, Color::BLACK),
-                    (DRUM_FADE, clear),
-                    (0.5, clear),
-                    (1.0 - DRUM_FADE, clear),
-                    (1.0, Color::BLACK),
-                ]),
+                Gradient::linear(vec2(0.0, drum.min.y), vec2(0.0, drum.max.y))
+                    .stop(0.0, Color::BLACK)
+                    .stop(DRUM_FADE, clear)
+                    .stop(1.0 - DRUM_FADE, clear)
+                    .stop(1.0, Color::BLACK),
             );
         });
         let look = self.rev.look();
@@ -505,74 +503,61 @@ impl PaganiHorologerie {
         for side in [-1.0f32, 1.0] {
             let (c, r, half) = geom::line_arc(side);
             let from = if side < 0.0 { PI } else { 0.0 } - half;
-            let line = |width: f32| Shape::arc(c, r, width, from, 2.0 * half, Cap::Round);
+            let line = |width: f32| Shape::arc(c, r, width, from, 2.0 * half, Cap::Butt);
             if look.glow {
                 let [width, glow] = LINE_HALO;
-                p.fill(&line(width), light.fade(glow));
+                p.fill(&line(width), faded(drum, light.fade(glow)));
             }
-            p.fill(&line(look.line_width), light.fade(look.line_opacity));
+            p.fill(&line(look.line_width), faded(drum, light.fade(look.line_opacity)));
         }
     }
 
     /// The strip over the crossbar (A7): the boost bar, the speed in figures, the fuel bar (hidden when
     /// the tank is full or the game sends none).
     fn draw_strip(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let [width, _, y] = geom::BAR;
+        let [width, height, y] = geom::BAR;
         let [sx, _, sw, _] = geom::SCREEN;
         let text = |size: f32, align: Align, ink: Color| {
-            TextStyle::new(self.faces.bold, size)
+            TextStyle::new(self.faces.figure, size)
                 .paint(ink)
                 .align(align, VAlign::Baseline)
         };
-        let bar = |p: &mut Painter<'_>, x: f32, share: f32, ink: Color, marks: [&str; 3]| {
-            let [w, h, y] = geom::BAR;
-            p.fill(&Shape::rect(Rect::from_xywh(x, y, w, h)), Color::rgb_u32(TRACK));
+        let (ink, small) = (print_ink(1.0), Color::rgb_u32(LABEL_INK));
+        let bar = |p: &mut Painter<'_>, x: f32, share: f32, light: Color, marks: [&str; 3]| {
+            let block = |x: f32, y: f32, w: f32, h: f32| Shape::rect(Rect::from_xywh(x, y, w, h));
+            p.fill(&block(x, y, width, height), Color::rgb_u32(TRACK));
             if share > 0.0 {
-                p.fill(&Shape::rect(Rect::from_xywh(x, y, w * share.min(1.0), h)), ink);
+                p.fill(&block(x, y, width * share.min(1.0), height), light);
             }
+            let [tick, long] = BAR_TICK;
             for ((mark, align), k) in marks
                 .into_iter()
                 .zip([Align::Left, Align::Center, Align::Right])
                 .zip(0u8..)
             {
-                let x = x + w * 0.5 * f32::from(k);
-                p.text(vec2(x, y - 8.0), mark, &text(STRIP_CAP, align, print_ink(1.0)));
+                let k = 0.5 * f32::from(k);
+                p.fill(&block(x + (width - tick) * k, y + height, tick, long), print_ink(0.7));
+                p.text(vec2(x + width * k, y - 8.0), mark, &text(STRIP_CAP, align, ink));
             }
         };
 
         let x = sx + geom::INSET;
         let (_, marks, unit) = readout::boost_scale(self.sig.unit);
-        bar(p, x, self.readouts.boost(), Color::rgb_u32(CYAN), marks);
+        bar(p, x, self.readouts.boost(), ink, marks);
         turbine(p, vec2(x + 32.0, y - 37.0), print_ink(0.8));
-        p.text(
-            vec2(x + 52.0, y - 31.0),
-            unit,
-            &text(STRIP_UNIT_CAP, Align::Left, print_ink(0.9)),
-        );
+        let beside = text(STRIP_UNIT_CAP, Align::Left, small);
+        p.text(vec2(x + 52.0, y - 32.0), unit, &beside);
 
-        let [right, base] = geom::SPEED;
-        let full = text(SPEED_CAP, Align::Center, pal.roles.ink);
-        // Each digit stands in a cell of its own, so the figure never jitters.
-        let k = fit_scale(3.0 * p.measure("0", &full).width, SPEED_ROOM);
-        let digit = text(SPEED_CAP * k, Align::Center, pal.roles.ink);
-        let cell = p.measure("0", &digit).width;
-        let mut figure: StackStr<8> = StackStr::default();
-        if write!(figure, "{}", self.readouts.speed()).is_ok() {
-            let digits = figure.as_str();
-            for (i, end) in (1..=digits.len()).rev().enumerate() {
-                if let Some(d) = digits.get(end - 1..end) {
-                    p.text(vec2(right - cell * (i as f32 + 0.5), base), d, &digit);
-                }
-            }
-        }
+        let figure = text(SPEED_CAP, Align::Right, pal.roles.ink);
+        p.number(at(geom::SPEED), self.readouts.speed(), 3, &figure, None);
         let unit = match self.sig.unit {
             SpeedUnit::Kmh => "km/h",
             SpeedUnit::Mph => "mph",
         };
         p.text(
-            vec2(geom::SPEED_UNIT_X, base),
+            vec2(geom::SPEED_UNIT_X, geom::SPEED[1]),
             unit,
-            &text(STRIP_CAP, Align::Left, print_ink(1.0)),
+            &text(SPEED_UNIT_CAP, Align::Left, small),
         );
 
         let v = self.readouts.values();
@@ -581,56 +566,46 @@ impl PaganiHorologerie {
             let (level, glyph) = if v.fuel_low() {
                 (pal.roles.warning, pal.roles.warning)
             } else {
-                (Color::rgb_u32(YELLOW), print_ink(0.85))
+                (ink, print_ink(0.85))
             };
             bar(p, x, fuel, level, ["E", "1/2", "F"]);
             pump(p, vec2(x + width - 34.0, y - 39.0), glyph);
         }
     }
 
-    /// The rows each side of the gear: TORQUE and POWER in cyan; TYRES (or LAT G) and TRIP (or LONG G)
-    /// in yellow. Each figure carries its unit, smaller, beside it.
+    /// The rows each side of the gear: torque and power; the tyres and the trip, or lateral and
+    /// longitudinal G. Each figure carries its unit, smaller, beside it.
     fn draw_rows(&self, p: &mut Painter<'_>) {
         let [sx, _, sw, _] = geom::SCREEN;
         let v = self.readouts.values();
         let mut fig = Figure::default();
-        for (rows, x, colour, align) in [
-            (readout::LEFT, sx + geom::INSET, CYAN, Align::Left),
-            (readout::RIGHT, sx + sw - geom::INSET, YELLOW, Align::Right),
+        let style = |face: FontId, size: f32, ink: u32| {
+            TextStyle::new(face, size)
+                .paint(Color::rgb_u32(ink))
+                .align(Align::Left, VAlign::Baseline)
+        };
+        for (rows, x, align) in [
+            (readout::LEFT, sx + geom::INSET, Align::Left),
+            (readout::RIGHT, sx + sw - geom::INSET, Align::Right),
         ] {
             for (row, y) in rows.into_iter().zip(geom::ROWS) {
                 let row = readout::shown(row, v);
                 let unit = readout::format(row, v, self.sig.unit, self.sig.power_unit, &mut fig);
-                let label = TextStyle::new(self.faces.label, ROW_LABEL_CAP)
-                    .paint(Color::rgb_u32(PRINT_INK))
-                    .align(align, VAlign::Baseline)
-                    .tracking(0.09);
+                let label = style(self.faces.label, ROW_LABEL_CAP, LABEL_INK).align(align, VAlign::Baseline);
                 p.text(vec2(x, y), row.label(), &label);
-                let unit_cap = if unit.chars().count() > 3 {
-                    ROW_LONG_UNIT_CAP
-                } else {
-                    ROW_UNIT_CAP
+                let set = |p: &Painter<'_>, k: f32| {
+                    let value = style(self.faces.bold, ROW_CAP * k, PRINT_INK);
+                    let small = style(self.faces.figure, ROW_UNIT_CAP * k, PRINT_INK);
+                    let left = p.measure(fig.as_str(), &value).width + ROW_UNIT_GAP;
+                    (value, small, left, left + p.measure(unit, &small).width)
                 };
-                let style = |face: FontId, size: f32| {
-                    TextStyle::new(face, size)
-                        .paint(Color::rgb_u32(colour))
-                        .align(Align::Left, VAlign::Baseline)
-                };
-                let (big, slim) = (self.faces.bold, self.faces.figure);
                 // A figure too wide for its column shrinks to fit, so it never reaches the gear's line.
-                let whole = p.measure(fig.as_str(), &style(big, ROW_CAP)).width
-                    + ROW_UNIT_GAP
-                    + p.measure(unit, &style(slim, unit_cap)).width;
-                let k = fit_scale(whole, geom::ROW_ROOM);
-                let (value, small) = (style(big, ROW_CAP * k), style(slim, unit_cap * k));
-                let fig_w = p.measure(fig.as_str(), &value).width + ROW_UNIT_GAP;
-                let left = match align {
-                    Align::Right => x - fig_w - p.measure(unit, &small).width,
-                    _ => x,
-                };
+                let k = fit_scale(set(p, 1.0).3, geom::ROW_ROOM);
+                let (value, small, across, whole) = set(p, k);
+                let left = if align == Align::Right { x - whole } else { x };
                 let base = y + geom::ROW_DROP;
                 p.text(vec2(left, base), fig.as_str(), &value);
-                p.text(vec2(left + fig_w, base), unit, &small);
+                p.text(vec2(left + across, base), unit, &small);
             }
         }
     }
@@ -643,6 +618,16 @@ fn fit_scale(width: f32, room: f32) -> f32 {
     } else {
         1.0
     }
+}
+
+/// `light` down a gear line, run out at both its ends ([`LINE_FADE`]).
+fn faded(drum: Rect, light: Color) -> Gradient {
+    let none = light.fade(0.0);
+    Gradient::linear(vec2(0.0, drum.min.y), vec2(0.0, drum.max.y))
+        .stop(0.0, none)
+        .stop(LINE_FADE, light)
+        .stop(1.0 - LINE_FADE, light)
+        .stop(1.0, none)
 }
 
 /// The lit outer rim round a dial centred on `c` (Lead · Design R3).
@@ -748,7 +733,7 @@ mod tests {
         assert_eq!(fit(Rect::from_xywh(0.0, 0.0, f32::NAN, 0.0)).0, 1.0);
     }
 
-    /// The light lies on the baton's own face (`shape.rs`: 7 px wide, a bevel of 1.1 px round it), and the
+    /// The light lies on the baton's own face (`shape.rs`: 8 px wide, a bevel of 1.1 px round it), and the
     /// loop stands clear of the hub.
     #[test]
     fn the_hands_light_lies_on_its_baton() {
