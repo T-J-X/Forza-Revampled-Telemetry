@@ -593,7 +593,11 @@ fn crop(scene: &mut Value, [x, y, w, h]: [f64; 4]) -> Result<()> {
     }
     let (k, px) = (density(scene), f64::from(PX));
     let res = [(w * k).round().max(1.0), (h * k).round().max(1.0)];
-    scene["frame"]["centre"] = json!([(x + w * 0.5) * px, -(y + h * 0.5) * px]);
+    // A tilted frame shows a point of z = 0 at y cos(tilt), so its aim lies further out.
+    let squash = scene["frame"]["ortho_tilt"]
+        .as_f64()
+        .map_or(1.0, |t| t.to_radians().cos().max(1e-3));
+    scene["frame"]["centre"] = json!([(x + w * 0.5) * px, -(y + h * 0.5) / squash * px]);
     scene["frame"]["res"] = json!([res[0] as u32, res[1] as u32]);
     scene["frame"]["ortho_scale"] = json!(res[0] / k * px);
     Ok(())
@@ -752,6 +756,19 @@ mod tests {
         // The height range of the data passes stays the file's: a look draws no data pass.
         want["height_range"] = file(&plate())["height_range"].clone();
         same(&tried(&plate(), line), &want, "scene");
+    }
+
+    #[test]
+    fn a_crop_of_a_tilted_frame_aims_at_what_shows_there() {
+        let mut scene = file(&plate());
+        scene["frame"]["ortho_tilt"] = json!(60.0);
+        crop(&mut scene, [20.0, -10.0, 120.0, 60.0]).unwrap();
+        // The middle, (80, 20) on the screen, is (80, 40) on the plate: cos 60 degrees is 0.5.
+        let centre = floats::<2>(&scene["frame"]["centre"]).unwrap();
+        assert!(
+            (centre[0] - 0.8).abs() < 1e-6 && (centre[1] + 0.4).abs() < 1e-6,
+            "{centre:?}"
+        );
     }
 
     #[test]
