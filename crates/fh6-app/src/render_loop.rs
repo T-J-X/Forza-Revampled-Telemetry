@@ -5,6 +5,7 @@ use crate::latency::{caught_next_vsync, FrameStats, Percentiles, SAMPLE_CAPACITY
 use crate::refraction::{RefractionSource, RETRY};
 use crate::resources::KitResources;
 use fh6_clusters::common::charm::Pendant;
+use fh6_clusters::placement;
 use fh6_core::oled_care::{OledCare, OledCareEngine, OledCareInputs};
 use fh6_core::{
     AppConfig, CarProfilesFile, CarRevs, ClusterTheme, ConfigHandle, FH6TelemetryData, ProfilesHandle, ScrimFit,
@@ -328,7 +329,7 @@ fn dash_revs(menu: Option<&OsdHost>, saved: CarRevs) -> CarRevs {
 
 /// `layout` moved by the OLED orbit `offset` (whole target pixels). A move that would push the
 /// cluster's envelope out of the layout's safe zone is cut back, so the clamp of
-/// [`Layout::from_config`] still holds.
+/// [`placement::layout`] still holds.
 fn orbited(mut layout: Layout, offset: (i32, i32)) -> Layout {
     let on_screen = layout.transform().apply_rect(&layout.envelope);
     let safe = layout.safe;
@@ -1330,7 +1331,15 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 bypass,
                 // The plate shows whole from its first frame: a fade would let the factory
                 // needles through. The OSD draws no plate until a blocker row has focus.
-                covers_dials: !osd_open && ScrimFit::from_config(&cfg, camera_view.fit_view()).visible(),
+                covers_dials: !osd_open
+                    && placement::scrim(
+                        cfg.theme(camera_view.fit_view()),
+                        &cfg,
+                        &lp.resources.tokens,
+                        camera_view,
+                        lp.size,
+                    )
+                    .visible(),
             },
             dt,
         );
@@ -1348,7 +1357,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             if let Some(active) = lp.active.as_mut() {
                 active.charm.rest();
             }
-            let layout = Layout::from_config(&cfg, &lp.resources.tokens, camera_view, lp.size);
+            let theme = cfg.theme(camera_view.fit_view());
+            let layout = placement::layout(theme, &cfg, &lp.resources.tokens, camera_view, lp.size);
             if osd_open {
                 // Hidden (the game lost focus): input meant for another window is dropped.
                 let _ = input.take_edges();
@@ -1403,7 +1413,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         let chosen = (cfg.theme(view.fit_view()), view);
         let (theme, view) = lp.named.shown(lp.active.as_mut(), chosen, osd_open);
         // With a fit for the car, the cockpit's dash is set into that car's own binnacle.
-        let own_layout = Layout::from_config(&cfg, &lp.resources.tokens, view, lp.size);
+        let own_layout = placement::layout(theme, &cfg, &lp.resources.tokens, view, lp.size);
         let placed = fh6_clusters::binnacle::place(theme, &cfg, own_layout);
         let base_layout = placed.layout;
         let layout = if osd_open {
@@ -1458,7 +1468,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         // the game's wider view at speed moves them, and grows round the dash that stands on it. The
         // OSD holds the game still, and the dyno's speed is not the car's.
         let sway_mph = if osd_open || synthetic { 0.0 } else { data.speed_mph() };
-        let scrim_fit = scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base_layout);
+        let scrim_fit = placement::scrim(theme, &cfg, &lp.resources.tokens, view, lp.size);
+        let scrim_fit = scrim::pinned(scrim_fit, &base_layout);
         let scrim_fit = placed.scrim(scrim_fit.at_speed(sway_mph, &cfg));
         if let Some(learner) = learner.as_ref() {
             learner.tick(
@@ -1768,7 +1779,14 @@ mod tests {
         let sf90 = cc.resolve(&base, &profiles, 3595);
         assert_eq!(sf90.cockpit_anchor_y, 1820);
         assert_eq!(sf90.oem_dash_opaque_pct, 95);
-        assert_eq!(ScrimFit::from_config(&sf90, View::Cockpit.fit_view()).opacity, 0.95);
+        let scrim = placement::scrim(
+            sf90.theme(View::Cockpit.fit_view()),
+            &sf90,
+            &fh6_kit::Tokens::default(),
+            View::Cockpit,
+            (3840, 2160),
+        );
+        assert_eq!(scrim.opacity, 0.95);
         let again = cc.resolve(&base, &profiles, 3595);
         assert!(Arc::ptr_eq(&sf90, &again), "cached while nothing changes");
         let back = cc.resolve(&base, &profiles, 4122);
@@ -1784,11 +1802,22 @@ mod tests {
     fn layouts_scale_from_4k_and_follow_the_camera() {
         let cfg = AppConfig::default();
         let tokens = fh6_kit::Tokens::default();
-        let cockpit = Layout::from_config(&cfg, &tokens, View::from_camera_index(3), (3840, 2160));
+        let layout =
+            |cfg: &AppConfig, view: View, size| placement::layout(cfg.theme(view.fit_view()), cfg, &tokens, view, size);
+        let cockpit = layout(&cfg, View::from_camera_index(3), (3840, 2160));
         assert_eq!(cockpit.anchor, vec2(1920.0, 1835.0));
-        let hood = Layout::from_config(&cfg, &tokens, View::from_camera_index(4), (1920, 1080));
+        let hood = layout(&cfg, View::from_camera_index(4), (1920, 1080));
         assert_eq!(hood.anchor, vec2(960.0, 880.0), "bonnet anchor at half resolution");
         assert!((hood.scale - cockpit.scale * 0.5).abs() < 1e-6);
+        // The raised head-up display sits on the sightline in the cockpit, and on the bonnet
+        // where every other dash does.
+        let hud = AppConfig {
+            cockpit_hud_style: ClusterTheme::WindshieldHud,
+            bonnet_hud_style: ClusterTheme::WindshieldHud,
+            ..cfg
+        };
+        assert_eq!(layout(&hud, View::Cockpit, (3840, 2160)).anchor, vec2(1920.0, 1595.0));
+        assert_eq!(layout(&hud, View::Hood, (1920, 1080)).anchor, vec2(960.0, 880.0));
     }
 
     #[test]
@@ -1843,7 +1872,8 @@ mod tests {
 
     #[test]
     fn orbit_moves_the_dash_by_whole_pixels() {
-        let base = Layout::from_config(
+        let base = placement::layout(
+            ClusterTheme::BoschDdu,
             &AppConfig::default(),
             &fh6_kit::Tokens::default(),
             View::Cockpit,
@@ -1923,7 +1953,8 @@ mod tests {
         let cluster = Rect::from_points(vec2(-816.0, -416.0), vec2(816.0, 336.0));
         assert_eq!(lit_area(&layout, 96.0, None), cluster, "hood and chase: no scrim");
         // The default dome: centre (0, -75), semi-axes 640 x 470, widest feather 140.
-        let fit = ScrimFit::from_config(&cfg, View::Cockpit.fit_view());
+        let tokens = fh6_kit::Tokens::default();
+        let fit = placement::scrim(ClusterTheme::BoschDdu, &cfg, &tokens, View::Cockpit, (3840, 2160));
         let lit = lit_area(&layout, 96.0, Some(&fit));
         assert_eq!(lit, Rect::from_points(vec2(-816.0, -685.0), vec2(816.0, 535.0)));
         // The wash is the lip along the top of the dome: from its apex at y -545 down to y -404,
@@ -1945,7 +1976,10 @@ mod tests {
         };
         assert_eq!(cfg.oem_dash_style, ScrimStyle::CarbonFrosted);
         let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
-        let fit = ScrimFit::from_config(&cfg, View::Cockpit.fit_view());
+        let tokens = fh6_kit::Tokens::default();
+        let cover =
+            |cfg: &AppConfig| placement::scrim(ClusterTheme::BoschDdu, cfg, &tokens, View::Cockpit, (3840, 2160));
+        let fit = cover(&cfg);
         let plate = scrim::bounds(&fit);
         assert!(
             plate.max.x > plate.min.x && plate.max.y > plate.min.y,
@@ -1963,7 +1997,7 @@ mod tests {
                 oem_dash_style: style,
                 ..cfg.clone()
             };
-            let black = ScrimFit::from_config(&black, View::Cockpit.fit_view());
+            let black = cover(&black);
             assert!(black.visible());
             assert_eq!(lit_area(&layout, 96.0, Some(&black)), lit_area(&layout, 96.0, None));
         }
