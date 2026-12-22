@@ -40,6 +40,13 @@
 //! with another style than Strobe the output goes to `mockups/limiter-<style>/` unless `--out`
 //! says otherwise. The OSD states set their own.
 //!
+//! `--face-light real|dim|dark` sets the driver's Face light (the config's `FaceLight`; default
+//! Real, the golden one) for the dashes of the whole run, of `--cluster` and of `--fit`: how
+//! bright a recreation dash shows its still print and metal
+//! (`fh6_clusters::common::face_light`). With another choice than Real the output goes to
+//! `mockups/face-<choice>/` unless `--out` says otherwise. The OSD states set their own, and
+//! `--revs-motion` renders Real only.
+//!
 //! `--frames N` sets the warm-up length (default 30 frames at 60 Hz).
 //! `--car ORDINAL` picks the car whose brand logo every logo zone shows, loaded from
 //! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads the same dial on a worker
@@ -61,7 +68,7 @@ mod states;
 
 use fh6_clusters::review::trip_so_far;
 use fh6_clusters::{catalog, registry};
-use fh6_core::{AppConfig, CarDatabase, LimiterStyle, LogoZone};
+use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -107,6 +114,8 @@ struct Args {
     max_rpm: f32,
     /// The driver's limiter style (`--limiter-style`; default Strobe, the golden one).
     limiter_style: LimiterStyle,
+    /// The driver's Face light (`--face-light`; default Real, the golden one).
+    face_light: FaceLight,
     /// Only the car-aware revs sequence of `--cluster` (`--revs-motion`).
     revs_motion: bool,
 }
@@ -123,6 +132,11 @@ impl Args {
     /// True when `--limiter-style` asks for another style than the golden one (Strobe).
     fn other_limiter_style(&self) -> bool {
         self.limiter_style != LimiterStyle::Strobe
+    }
+
+    /// True when `--face-light` asks for another choice than the golden one (Real).
+    fn other_face_light(&self) -> bool {
+        self.face_light != FaceLight::Real
     }
 }
 
@@ -143,6 +157,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         fonts: false,
         max_rpm: REVIEW_MAX_RPM,
         limiter_style: LimiterStyle::Strobe,
+        face_light: FaceLight::Real,
         revs_motion: false,
     };
     while let Some(a) = it.next() {
@@ -181,9 +196,13 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
                 let value = it.next().ok_or("--limiter-style needs strobe, breath or steady")?;
                 args.limiter_style = value.parse().map_err(|e| format!("--limiter-style {value:?}: {e}"))?;
             }
+            "--face-light" => {
+                let value = it.next().ok_or("--face-light needs real, dim or dark")?;
+                args.face_light = value.parse().map_err(|e| format!("--face-light {value:?}: {e}"))?;
+            }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -193,7 +212,18 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
     Ok(args)
 }
 
+/// The checkout to work in: the nearest folder at or above the current one that holds the design
+/// tokens and the fonts, so an exe built elsewhere (GitHub's `check` workflow) works in any
+/// worktree. Without one, the checkout this exe was built from.
 fn workspace_root() -> PathBuf {
+    let is_repo = |d: &&Path| d.join("data/design_tokens.json").is_file() && d.join("assets/fonts").is_dir();
+    if let Some(found) = std::env::current_dir()
+        .ok()
+        .as_deref()
+        .and_then(|cwd| cwd.ancestors().find(is_repo))
+    {
+        return found.to_path_buf();
+    }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     manifest
         .parent()
@@ -225,7 +255,7 @@ fn run() -> Result<()> {
     let args = parse_args(std::env::args().skip(1))?;
     let root = workspace_root();
     let default_out = if args.no_assets { "mockups/no-assets" } else { "mockups" };
-    // Another car's rpm range, or another limiter style, writes beside the review car's renders,
+    // Another car's rpm range, limiter style or Face light writes beside the review car's renders,
     // never over them.
     let out = args.out.clone().unwrap_or_else(|| {
         let mut base = root.join(default_out);
@@ -234,6 +264,9 @@ fn run() -> Result<()> {
         }
         if args.other_limiter_style() {
             base = base.join(format!("limiter-{}", args.limiter_style.name().to_ascii_lowercase()));
+        }
+        if args.other_face_light() {
+            base = base.join(format!("face-{}", args.face_light.name().to_ascii_lowercase()));
         }
         base
     });
@@ -246,6 +279,9 @@ fn run() -> Result<()> {
             args.limiter_style,
             args.limiter_style.label()
         );
+    }
+    if args.other_face_light() {
+        println!("Face light: {} (--face-light)", args.face_light);
     }
     fs::create_dir_all(&out)?;
 
@@ -284,6 +320,7 @@ fn run() -> Result<()> {
         current_camera_index: 3,
         custom_driver_name: DRIVER_NAME.to_string(),
         limiter_style: args.limiter_style,
+        face_light: args.face_light,
         ..Default::default()
     };
     // The whole run draws the OSD states, which need the car database; `--cluster` and `--fit`
@@ -308,6 +345,9 @@ fn run() -> Result<()> {
         if args.other_limiter_style() {
             return Err("--revs-motion renders the Strobe limiter only; leave out --limiter-style".into());
         }
+        if args.other_face_light() {
+            return Err("--revs-motion renders the Real face light only; leave out --face-light".into());
+        }
         return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo);
     }
     if let Some(name) = args.cluster.as_deref() {
@@ -324,6 +364,7 @@ fn run() -> Result<()> {
             &logo,
             args.max_rpm,
             args.limiter_style,
+            args.face_light,
         );
     }
     if args.fit {
@@ -716,6 +757,28 @@ mod tests {
         assert_eq!(
             args(&["--limiter-style"]).expect_err("no value").to_string(),
             "--limiter-style needs strobe, breath or steady"
+        );
+    }
+
+    #[test]
+    fn face_light_defaults_to_real_and_takes_each_choice() {
+        let a = args(&[]).expect("no arguments");
+        assert_eq!(a.face_light, FaceLight::Real, "the golden choice");
+        assert!(!a.other_face_light());
+        for (name, light) in [
+            ("real", FaceLight::Real),
+            ("dim", FaceLight::Dim),
+            ("Dark", FaceLight::Dark),
+        ] {
+            let a = args(&["--cluster", "KoenigseggGyro", "--face-light", name]).expect("a choice");
+            assert_eq!(a.face_light, light);
+            assert_eq!(a.other_face_light(), light != FaceLight::Real);
+        }
+        let bad = args(&["--face-light", "off"]).expect_err("never off").to_string();
+        assert!(bad.starts_with("--face-light \"off\": "), "{bad}");
+        assert_eq!(
+            args(&["--face-light"]).expect_err("no value").to_string(),
+            "--face-light needs real, dim or dark"
         );
     }
 

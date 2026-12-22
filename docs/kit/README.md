@@ -344,6 +344,7 @@ Every family composes these instead of re-drawing the same instrument. Each keep
 | `hero_gear` | `HeroGear` (+ `GearGlyph`) | the rank-1 gear with state colours, the 1.12 / 24 px entry, the 1-frame flash and the limiter pulse |
 | `speed` | `TabularSpeed` (+ `SpeedReadout`) | 3 fixed cells, the 0.6 hysteresis, optional ghost 8s, the unit label |
 | `label` | `micro_label`, `shy`, `metric`, `logo_zone` (`LogoVariant`) | rank-5 labels and the car logo / custom-name zone |
+| `face_light` | `supported`, `chosen`, `print`, `metal`, `ground` | the driver's Face light (config `FaceLight`: Real, Dim or Dark) for a recreation dash whose still print or metal is over the 0.20 house cap: read `chosen(input.config, theme)` in `update` and draw each still part at its helper's level, never a Dim or Dark number of your own; live light never changes with it |
 | `tach` | `TachArc`, `TachBar`, `TachChevron`, `LimiterCue`, `ChevronZones` | arc, segmented-bar and chevron tachs with the honest fill model (never shows revs the engine has not got) |
 | `needle_dial` | `NeedleDial`, `DialConfig`, `DialScale`, `OperatingBand` | classic analog dials: face, numerals, needle, hub, lume, optional track mode and afterimages |
 | `bezel` | `Bezel` (`BezelForm`, `BezelVariant`), `lit_rim`, `octagon` | machined and chamfered bezels lit by the virtual light |

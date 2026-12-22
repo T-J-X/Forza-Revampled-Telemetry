@@ -3057,7 +3057,13 @@ mod tests {
                 for frame in 0..480 {
                     let phase = (frame % period) as f32 / period as f32;
                     let rpm = top(frame / period) - depth * phase;
-                    rev.update(&signals_at(rpm, 9000.0, shift_rpm), &pal, dt, false, frame == 0);
+                    rev.update(
+                        &signals_at(rpm, 9000.0, shift_rpm),
+                        &pal,
+                        dt,
+                        LimiterStyle::Strobe,
+                        frame == 0,
+                    );
                     dropped_out |= !rev.leds.over;
                     shown.push(rev.digits.shown);
                     band.push(rev.digits.held);
@@ -3083,21 +3089,63 @@ mod tests {
         // An upshift's drop releases the digits on its first frame, and an old peak never comes
         // back as the rpm climbs again.
         let mut rev = Rev::new();
-        rev.update(&signals_at(9000.0, 9000.0, 9000.0), &pal, dt, false, true);
-        rev.update(&signals_at(9000.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(9000.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            true,
+        );
+        rev.update(
+            &signals_at(9000.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 9000);
-        rev.update(&signals_at(6500.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(6500.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 6500, "an upshift shows the new rpm at once");
-        rev.update(&signals_at(8600.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(8600.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(
             rev.digits.shown, 8600,
             "released until the shift point is reached again"
         );
         // A climb that has not reached the shift point is never held.
         let mut rev = Rev::new();
-        rev.update(&signals_at(8000.0, 9000.0, 8730.0), &pal, dt, false, true);
-        rev.update(&signals_at(8600.0, 9000.0, 8730.0), &pal, dt, false, false);
-        rev.update(&signals_at(8400.0, 9000.0, 8730.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(8000.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            true,
+        );
+        rev.update(
+            &signals_at(8600.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
+        rev.update(
+            &signals_at(8400.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 8400);
     }
 
