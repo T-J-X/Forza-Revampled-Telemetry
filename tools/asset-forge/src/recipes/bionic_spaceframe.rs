@@ -183,6 +183,8 @@ struct Frame3 {
     members: Vec<Member>,
 }
 
+/// Steps along a curved axis: fine enough that no step shows in the metal.
+const FINE: usize = 96;
 /// How far a member's middle sinks under its ends (px), so its crest runs from light to dark.
 const DIP: f32 = 2.5;
 /// How far the beam's lower chords bow away from it (px), as the braces of the 21C's dash carrier
@@ -280,7 +282,7 @@ impl Frame3 {
             ("H7", "RR", 7, 1.0),
             ("H0", "RR", 0, -1.0),
         ] {
-            f.link(a, b, spiral(m, sg, 0.0, t8, 16), 9.0, 8.0);
+            f.link(a, b, spiral(m, sg, 0.0, t8, FINE), 9.0, 8.0);
         }
         for (a, b, m, sg) in [
             ("FR", "TIL", 1, -1.0),
@@ -288,7 +290,7 @@ impl Frame3 {
             ("FL", "SPD", 3, 1.0),
             ("RL", "SPD", 5, -1.0),
         ] {
-            f.link(a, b, spiral(m, sg, t8, t4, 16), 8.0, 7.0);
+            f.link(a, b, spiral(m, sg, t8, t4, FINE), 8.0, 7.0);
         }
         for (a, b, ra, rb, bow) in [
             ("H5", "BL", 8.0, 7.0, 0.0),
@@ -306,9 +308,9 @@ impl Frame3 {
             ("TF2", "BFL", 6.0, 6.0, CHORD_BOW),
         ] {
             let (pa, pb) = (f.at(a), f.at(b));
-            let pts = (0..=20)
+            let pts = (0..=FINE)
                 .map(|s| {
-                    let t = s as f32 / 20.0;
+                    let t = s as f32 / FINE as f32;
                     [lerp(pa[0], pb[0], t), lerp(pa[1], pb[1], t) + bow * (PI * t).sin()]
                 })
                 .collect();
@@ -353,14 +355,15 @@ impl Frame3 {
                 let middle = if open < n.r + 12.0 { 0.92 * n.r } else { open };
                 let c = on(d[i] + gap * 0.5, 2.0 * middle - l * chord);
                 out.push(
-                    (0..=32)
+                    (0..=FINE)
                         .map(|k| {
-                            let t = k as f32 / 32.0;
+                            let t = k as f32 / FINE as f32;
                             let (u, v, w) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
                             [
                                 u * p[0] + v * c[0] + w * q[0],
                                 u * p[1] + v * c[1] + w * q[1],
-                                n.z - 1.0 - 2.5 * (PI * t).sin(),
+                                // Level at both ends, so no crease shows where it starts.
+                                n.z - 1.0 - 2.5 * (PI * t).sin().powi(2),
                             ]
                         })
                         .collect(),
@@ -701,25 +704,28 @@ impl Tube {
         self.ra.max(self.rb) * (1.0 + self.flare[0])
     }
 
-    /// Signed distance from `p` to the member's surface.
-    fn dist(&self, p: [f32; 3]) -> f32 {
-        let (mut best, mut at) = (f32::MAX, 0.0);
+    /// The member as the column over `p` sees it: px to its axis in plan, the axis's height at
+    /// the nearest point and the radius there. The axes lie all but level, so the plan's nearest
+    /// point serves every height, and with [`FINE`] short steps the surface shows no ridges.
+    fn over(&self, p: [f32; 2]) -> [f32; 3] {
+        let (mut best, mut at, mut z) = (f32::MAX, 0.0, 0.0);
         for i in 0..self.pts.len() - 1 {
             let (a, b) = (self.pts[i], self.pts[i + 1]);
-            let e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            let w = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
-            let l2 = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).max(1e-6);
-            let h = ((w[0] * e[0] + w[1] * e[1] + w[2] * e[2]) / l2).clamp(0.0, 1.0);
-            let d2 = (w[0] - e[0] * h).powi(2) + (w[1] - e[1] * h).powi(2) + (w[2] - e[2] * h).powi(2);
+            let e = [b[0] - a[0], b[1] - a[1]];
+            let w = [p[0] - a[0], p[1] - a[1]];
+            let l2 = (e[0] * e[0] + e[1] * e[1]).max(1e-6);
+            let h = ((w[0] * e[0] + w[1] * e[1]) / l2).clamp(0.0, 1.0);
+            let d2 = (w[0] - e[0] * h).powi(2) + (w[1] - e[1] * h).powi(2);
             if d2 < best {
                 best = d2;
                 at = lerp(self.s[i], self.s[i + 1], h);
+                z = lerp(a[2], b[2], h);
             }
         }
         let notch = self.notches.iter().fold(0.0_f32, |n, j| {
             n.max(2.8 * (1.0 - img::smoothstep(1.3, 2.9, (at - j - 0.3).abs())))
         });
-        best.sqrt() - (self.radius(at) - notch)
+        [best.sqrt(), z, self.radius(at) - notch]
     }
 
     /// The axis at running length `s`: the point and the unit direction.
@@ -808,8 +814,9 @@ struct Casting {
 /// Bin size (px).
 const CELL: f32 = 24.0;
 
-/// A body as one column of the grid sees it: a plan's signed distance does not change with height.
-type Column<'a> = Vec<(&'a Body, f32)>;
+/// A body as one column of the grid sees it: a plan's signed distance, which does not change with
+/// height, or what [`Tube::over`] gives.
+type Column<'a> = Vec<(&'a Body, [f32; 3])>;
 
 impl Casting {
     fn new() -> Self {
@@ -960,23 +967,23 @@ impl Casting {
         for &k in &self.cells[j * self.cols + i] {
             let b = &self.bodies[usize::from(k)];
             let flat = match &b.plan {
-                Plan::Tube(_) => 0.0,
-                Plan::Solid(o) => o.sd([x, y]),
-                Plan::Ring(r, half) => (x.hypot(y) - r).abs() - half,
+                Plan::Tube(t) => t.over([x, y]),
+                Plan::Solid(o) => [o.sd([x, y]), 0.0, 0.0],
+                Plan::Ring(r, half) => [(x.hypot(y) - r).abs() - half, 0.0, 0.0],
                 Plan::Band(o, near, far) => {
                     let d = -sd_core([x, y], o);
-                    (d - 0.5 * (near + far)).abs() - 0.5 * (far - near)
+                    [(d - 0.5 * (near + far)).abs() - 0.5 * (far - near), 0.0, 0.0]
                 }
             };
             out.push((b, flat));
         }
     }
 
-    /// Signed distance to the casting at `(x, y, z)`.
-    fn depth(column: &[(&Body, f32)], x: f32, y: f32, z: f32) -> f32 {
-        column.iter().fold(1e3, |d, (b, flat)| {
+    /// Signed distance to the casting at height `z` in a column.
+    fn depth(column: &[(&Body, [f32; 3])], z: f32) -> f32 {
+        column.iter().fold(1e3, |d, (b, [flat, axis, r])| {
             let v = match &b.plan {
-                Plan::Tube(t) => t.dist([x, y, z]),
+                Plan::Tube(_) => flat.hypot(z - axis) - r,
                 _ => extruded(*flat, z, b.z, b.round),
             };
             fillet(d, v, b.blend)
@@ -990,7 +997,7 @@ impl Casting {
         if column.is_empty() {
             return (1e3, 0.0);
         }
-        let at = |z: f32| Self::depth(column, x, y, z);
+        let at = |z: f32| Self::depth(column, z);
         let (mut low, mut zl) = (f32::MAX, 0.0);
         for i in 0..=9 {
             let z = i as f32 * 4.0;
