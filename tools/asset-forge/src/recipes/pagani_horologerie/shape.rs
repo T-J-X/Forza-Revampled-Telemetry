@@ -9,7 +9,7 @@
 //! Nothing here knows Blender: every piece is a mesh plus the names of its finishes ([`Finish`]), so
 //! the shapes can be tested, and previewed on the CPU, on their own.
 use crate::hero::geom::Mesh;
-use crate::hero::sculpt::{cast, ease, grid, sweep, towards, turned, Lettering, Path, Piece, Rail, Stop};
+use crate::hero::sculpt::{cast, ease, grid, sweep, tangent, towards, turned, Lettering, Path, Piece, Rail, Stop};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// The height of the machined face (the tops of its ribs). The dials' printed rings lie at 0.
@@ -78,11 +78,13 @@ const WINDOW_LIP: f32 = 9.0;
 const SCREEN: [f32; 4] = [221.0, -266.0, -246.0, 160.0];
 /// The crossbar through the screen: its middle line and its radius.
 const BAR: [f32; 2] = [-174.5, 5.5];
-/// The brow's top edge: its height at the middle, its radius, and its rounded ends' two radii.
+/// The brow's top edge: its height at the middle, its radius, how far it reaches past the screw's
+/// middle, and the radii of the round it comes down in and of the claw that round closes in.
 const BROW_TOP: f32 = -317.5;
 const BROW_R: f32 = 2140.0;
-const BROW_SHOULDER: f32 = 40.0;
-const BROW_TOE: f32 = 18.0;
+const BROW_REACH: f32 = 53.0;
+const BROW_SHOULDER: f32 = 50.0;
+const BROW_CLAW: f32 = 5.0;
 
 /// What a piece is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +160,7 @@ impl Cut {
     }
 
     /// The piece's bounding box `[x0, y0, x1, y1]` in local px.
+    #[cfg(test)]
     #[must_use]
     pub fn bounds(&self) -> [f32; 4] {
         let start = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
@@ -322,41 +325,50 @@ pub fn window() -> Path {
     }
 }
 
-/// The carbon brow: a band over the arc that rounds over at each end, drops down beside the screw
-/// and closes in a round toe. Its lower edge runs concentric with the arc and wraps the screw.
+/// The carbon brow (A1, A4, D1): a band over the arc whose top edge comes round in one sweep at each
+/// end and closes in a claw beside the screw. Its lower edge runs concentric with the arc, turns
+/// down round the screw and meets the claw.
 #[must_use]
 pub fn brow() -> Path {
-    // The free ring of metal round the screw, up to the brow.
-    const ROUND_SCREW: f32 = 14.0;
+    // The metal left free over the screw's middle, and the round of the lower edge beside it.
+    const OVER: f32 = 14.0;
+    const ROUND: f32 = 20.0;
+    // Where on the shoulder the claw sits (degrees clockwise from 3 o'clock).
+    const CLAW_AT: f32 = 150.0;
     let (a, _) = arch();
     let s = SCREWS[0];
-    let low = (s[0] - a[0]).hypot(s[1] - a[1]) + ROUND_SCREW;
-    let turn = towards(a, s, low);
-    let toe = [s[0] - ROUND_SCREW - BROW_TOE, s[1]];
-    let out = toe[0] - BROW_TOE;
+    let low = (s[0] - a[0]).hypot(s[1] - a[1]) + OVER;
+    let (turn, hollow) = (towards(a, s, low), towards(a, s, low - ROUND));
     let b = [0.0, BROW_TOP + BROW_R];
-    let hx = out + BROW_SHOULDER;
+    let hx = s[0] - BROW_REACH + BROW_SHOULDER;
     let h = [hx, b[1] - ((BROW_R - BROW_SHOULDER).powi(2) - hx * hx).sqrt()];
+    let (sin, cos) = CLAW_AT.to_radians().sin_cos();
+    let on_shoulder = |r: f32| [h[0] + r * cos, h[1] + r * sin];
+    let claw = on_shoulder(BROW_SHOULDER - BROW_CLAW);
+    let (leave, meet) = tangent(hollow, -ROUND, claw, BROW_CLAW);
     let arc = Piece::arc;
     Path::symmetric(vec![
         arc(a, low, [0.0, a[1] - low], turn, false),
-        arc(s, ROUND_SCREW, turn, [s[0] - ROUND_SCREW, s[1]], false),
-        arc(toe, BROW_TOE, [toe[0] + BROW_TOE, toe[1]], [out, toe[1]], true),
-        Piece::Line {
-            from: [out, toe[1]],
-            to: [out, h[1]],
-        },
-        arc(h, BROW_SHOULDER, [out, h[1]], towards(b, h, BROW_R), true),
+        arc(hollow, ROUND, turn, leave, false),
+        Piece::Line { from: leave, to: meet },
+        arc(claw, BROW_CLAW, meet, on_shoulder(BROW_SHOULDER), true),
+        arc(
+            h,
+            BROW_SHOULDER,
+            on_shoulder(BROW_SHOULDER),
+            towards(b, h, BROW_R),
+            true,
+        ),
         arc(b, BROW_R, towards(b, h, BROW_R), [0.0, BROW_TOP], true),
     ])
 }
 
-/// The brow's edge in two parts: its rim (the top edge and both dropped ends) and its lower edge.
+/// The brow's edge in two parts: its rim (the top edge down to both claws) and its lower edge.
 fn brow_edges(whole: &Path) -> (Path, Path) {
     let p = &whole.pieces;
     let n = p.len();
-    let rim = p[2..n - 2].to_vec();
-    let lower = p[..2].iter().chain(&p[n - 2..]).copied().collect();
+    let rim = p[3..n - 3].to_vec();
+    let lower = p[..3].iter().chain(&p[n - 3..]).copied().collect();
     (Path { pieces: rim }, Path { pieces: lower })
 }
 
@@ -458,22 +470,26 @@ fn rib(x: f32, crown: f32) -> f32 {
     }
 }
 
-/// How much of the upright lines stands at a point: none on the smooth pads under the two words.
-fn lined(x: f32, y: f32) -> f32 {
-    WORDS
-        .iter()
-        .map(|&(_, side, mid, half)| {
-            let (dx, dy) = (x - side * -DIAL[0], y - DIAL[1]);
-            let r = dx.hypot(dy);
-            let off = (dx.atan2(-dy).to_degrees() - mid + 540.0).rem_euclid(360.0) - 180.0;
-            1.0 - ease(-0.5, 1.0, (PAD_R - r).min((half - off.abs()).to_radians() * r))
-        })
-        .fold(1.0, f32::min)
+/// How far a point lies inside a smooth pad, the strip along the collar that the lines leave free for
+/// a word (A5): positive on the pad, its outer corners rounded.
+fn pad(word: usize, x: f32, y: f32) -> f32 {
+    const CORNER: f32 = 3.0;
+    let (_, side, mid, half) = WORDS[word];
+    let (dx, dy) = (x - side * -DIAL[0], y - DIAL[1]);
+    let r = dx.hypot(dy);
+    let off = (dx.atan2(-dy).to_degrees() - mid + 540.0).rem_euclid(360.0) - 180.0;
+    let (out, end) = (PAD_R - r, (half - off.abs()).to_radians() * r);
+    if out < CORNER && end < CORNER {
+        CORNER - (CORNER - out).hypot(CORNER - end)
+    } else {
+        out.min(end)
+    }
 }
 
-/// The machined face, cut round every opening. `relief` is the milling macro's own height. The mesh is
-/// drawn a quarter turn back, so a part turned by 90 degrees has the brushed finish's grain upright.
-fn face(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Mesh {
+/// The machined face, cut round every opening: the field of upright lines, then the two words' smooth
+/// pads. `relief` is the milling macro's own height. The meshes are drawn a quarter turn back, so a
+/// part turned by 90 degrees has the brushed finish's grain upright.
+fn face(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> [Mesh; 3] {
     // Grid lines run along every edge of every rib.
     const ACROSS: [f32; 9] = [
         -RIB - RIB_SIDE,
@@ -513,27 +529,52 @@ fn face(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Mesh {
             };
             d - w + 0.5
         };
+        let gap = far(DIAL, GAP);
+        if window + gap < 2.0 {
+            // Between the window's lip and the dial's gap no metal is left.
+            return -1.0;
+        }
         (body.distance(x, y) - 7.6)
             .min(-sight.distance(x, y) - SCREEN_LIP + 0.5)
             .min(window)
-            .min(far(DIAL, GAP))
+            .min(gap)
             .min(far(BUTTON, BUTTON_LAND - 0.4))
             .min(far(SCREWS[0], SINK_R - 0.4))
             .min(far(SCREWS[1], SINK_R - 0.4))
     };
-    let mut m = cast(
+    let lines = cast(
         &xs,
         &grid(y0, y1, 2.0),
         FACE - 5.5,
-        field,
-        |x, y| FACE + rib(x, crown) * lined(x, y) + relief(x, y),
+        |x, y| field(x, y).min(-pad(0, x, y)).min(-pad(1, x, y)),
+        |x, y| FACE + rib(x, crown) + relief(x, y),
         |_, _| 0,
     );
-    for v in &mut m.verts {
-        let q = unturned([v[0], v[1]], 90.0);
-        (v[0], v[1]) = (q[0], q[1]);
-    }
-    m
+    let smooth = |k: usize| {
+        let (_, side, mid, half) = WORDS[k];
+        let ends = [mid - half, mid + half].map(f32::to_radians);
+        let across = |f: fn(f32) -> f32, c: f32, sign: f32| {
+            let at = ends.map(|a| [GAP, PAD_R + 1.0].map(|r| c + sign * r * f(a)));
+            let all = at.concat();
+            let (a, b) = all.iter().fold((f32::MAX, f32::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+            grid(a - 1.0, b + 1.0, 0.5)
+        };
+        cast(
+            &across(f32::sin, side * -DIAL[0], 1.0),
+            &across(f32::cos, DIAL[1], -1.0),
+            FACE - 5.5,
+            |x, y| field(x, y).min(pad(k, x, y)),
+            |x, y| FACE + relief(x, y),
+            |_, _| 0,
+        )
+    };
+    [lines, smooth(0), smooth(1)].map(|mut m| {
+        for v in &mut m.verts {
+            let q = unturned([v[0], v[1]], 90.0);
+            (v[0], v[1]) = (q[0], q[1]);
+        }
+        m
+    })
 }
 
 /// A flat patch of a path's inside at height `z`, `inset` px in from it.
@@ -786,10 +827,6 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Vec<Cut> {
     let mut cuts = vec![
         Cut::plain("floor", o, patch(&body, 3.0, -7.5), Black),
         Cut::plain("edge", o, edge(&body), Polished),
-        Cut {
-            turn: 90.0,
-            ..Cut::plain("face", o, face(relief, crown), Milled)
-        },
         Cut::new(
             "screen_lip",
             o,
@@ -802,6 +839,11 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32, crown: f32) -> Vec<Cut> {
         lip_share(s.at, [-s.inward[0], -s.inward[1]], WINDOW_LIP)
     });
     let pane = patch(&glass, -0.3, FACE - 8.5);
+    let machined = face(relief, crown).into_iter().zip(["face", "pad_lifter", "pad_soft"]);
+    cuts.extend(machined.map(|(m, name)| Cut {
+        turn: 90.0,
+        ..Cut::plain(name, o, m, Milled)
+    }));
     cuts.extend([
         Cut::new("window_lip_l", o, lip.clone(), [Polished, Wall, Ledge]),
         Cut::new("window_lip_r", o, mirrored(lip), [Polished, Wall, Ledge]),
@@ -1139,13 +1181,15 @@ mod tests {
         }
         assert!(screen().distance(0.0, -266.0).abs() < 0.01);
         assert!((screen().distance(0.0, -160.0) - 106.0).abs() < 0.2);
-        // The brow drops below the screw's middle, and leaves the screw free.
+        // The brow comes down past the screw's middle, and leaves the screw free.
         let (b, s) = (brow(), SCREWS[0]);
-        assert!(b.distance(s[0] - 32.0, s[1] + 12.0) > 0.0);
+        assert!(b.distance(s[0] - 40.0, s[1] + 10.0) > 0.0);
         assert!(b.distance(s[0], s[1]) < -SINK_R);
-        // Its toe stands on the body, clear of the dial's gap.
-        let toe = [s[0] - 32.0, s[1]];
-        assert!((toe[0] - DIAL[0]).hypot(toe[1] - DIAL[1]) - BROW_TOE > GAP + 2.0);
+        // Its claw ends on the body, clear of the dial's gap.
+        assert!(b.bounds()[3] < s[1] + 20.0);
+        for p in b.walk(2.0) {
+            assert!((-p.at[0].abs() - DIAL[0]).hypot(p.at[1] - DIAL[1]) > GAP + 5.0, "{p:?}");
+        }
     }
 
     /// Nothing of the openings, screws and lobes runs into its neighbour.
@@ -1187,7 +1231,8 @@ mod tests {
         for s in [-1.0, 1.0] {
             assert!(b.distance(s * BELL_SCREW[0], BELL_SCREW[1]) > 5.4 + 2.0);
         }
-        assert!(b.distance(0.0, PORT[1]) > PORT_R + 10.0);
+        // At its foot, where the dial's wall cuts it, the plate is still 6 px wide.
+        assert!(b.distance(0.0, PORT[1]) > PORT_R + 6.0);
         assert!(b.bounds()[3] < RING);
     }
 
@@ -1231,6 +1276,19 @@ mod tests {
             assert!((x - DIAL[0]).hypot(v[1] - DIAL[1]) > GAP - 0.1, "{v:?}");
             assert!((x - BUTTON[0]).hypot(v[1] - BUTTON[1]) > BUTTON_R - 0.1, "{v:?}");
         }
+        // The lines leave the words' pads free, and the pads fill just that room.
+        for (k, name) in ["pad_lifter", "pad_soft"].iter().enumerate() {
+            assert!(tops.iter().all(|v| pad(k, v[0], v[1]) < 0.05), "{name}");
+            let Some(p) = cuts.iter().find(|c| c.name == *name) else {
+                unreachable!("no {name}");
+            };
+            let [x0, y0, x1, y1] = p.bounds();
+            assert!(x1 - x0 > 40.0 && y1 - y0 > 30.0, "{name}: {x0} {y0} {x1} {y1}");
+            for v in &p.mesh.verts {
+                let q = unturned([v[0], v[1]], -90.0);
+                assert!(pad(k, q[0], q[1]) > -0.05, "{name}: {q:?}");
+            }
+        }
         assert!(rib(4.0, CROWN).abs() < 1e-6 && (rib(0.0, CROWN) + CROWN + CUT).abs() < 1e-6);
         assert!((rib(12.0, CROWN) - rib(4.0, CROWN)).abs() < 1e-6);
     }
@@ -1240,7 +1298,7 @@ mod tests {
     fn the_milling_macro_only_moves_the_ribs() {
         let (flat, milled) = (binnacle(&no_relief, CROWN), binnacle(&|_, _| 0.1, CROWN));
         for (a, b) in flat.iter().zip(&milled) {
-            if a.name == "face" {
+            if a.name == "face" || a.name.starts_with("pad_") {
                 let up = a
                     .mesh
                     .verts

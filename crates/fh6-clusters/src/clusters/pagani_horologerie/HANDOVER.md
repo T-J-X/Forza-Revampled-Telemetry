@@ -1,6 +1,6 @@
 # HANDOVER: PaganiHorologerie (build #34, Hypercar, Classic Analog, recreation of the Pagani Utopia cluster)
 
-Thread `Build PaganiHorologerie dash`, branch `claude/laughing-goldwasser-e3ac26`, PR #134. Opened on 2026-12-15; the R1 gate at `182a5b4d` came back NOT READY, and this head carries its fixes (2026-12-16). Its checklist is `## Closing review` since the R1 fixes (2026-12-16, at the R1 gate's request); `## Review panel` follows after orch-hypercar runs the panel (root `AGENTS.md` rule 12, `review_panel_gate`).
+Thread `Build PaganiHorologerie dash`, branch `claude/laughing-goldwasser-e3ac26`, PR #134. Opened on 2026-12-15; the R1 gate at `182a5b4d` came back NOT READY, and this head carries its fixes (2026-12-16). The restart of 2026-12-22 rebuilds the plate and the code on board v4.0, so the closing review below is open again: its answers are those of the R1 fixes on plate v6.1 and are given anew on plate v7. The heading `## Closing review` returns with them, and `## Review panel` after orch-hypercar runs the panel (root `AGENTS.md` rule 12, `review_panel_gate`).
 
 ## State
 
@@ -235,7 +235,7 @@ At the R1 fixes (2026-12-16), on the build with plate v5.1, sprites v5.2 and boa
 - Fixed 2026-12-16: the drum's neighbours were cut by the window and read as stray marks ("<", "K"); they now sit whole at a 102 px pitch and fade with the cylinder (code first, then recorded in board v3.4).
 - Flash audit, RL13 option (c) (Lead · Design 2026-12-15 16:23; board v3.2 on Penpot page 07, files in `D:\FH6\dashes\pagani_horologerie\boards\v3.2\`): on the limiter the ring sector and the drum lip hold steady red; only the tip at the sector's limiter end strobes (11° of dial, a 31 px chord, white-hot `#FFE8EC` lit, red-dark `#3A1612` off, behind a black seam). Board on/off diff: changed box 23 × 33 px, 0 red px. Dash sequence (`visual-review flash mockups/PaganiHorologerie/sequence --frames 30-41`): tallest flashing part 21 px (≤ 42: yes), worst 10° field 407 of 21,526 px² (yes), red flash 1 px at 30 Hz where the needle crosses the red zone as it bounces on the cut (not the tip). Before (c), the lip and ring strobed red over 174 × 185 px (a no).
 
-## Closing review
+## Checklist at the R1 fixes (2026-12-16, plate v6.1; answered again on plate v7)
 
 Answered at the R1 fixes (2026-12-16) on this head, line by line against `CLUSTER_PROMPT.md` "Closing review (fixed checklist)". The six-lead panel (line 40) is run by orch-hypercar after R1, and its findings go under `## Review panel`. Evidence paths are under `mockups/PaganiHorologerie/` unless named otherwise.
 

@@ -207,6 +207,6 @@ mod tests {
         // 0.38 of a 43 px figure.
         assert!((SPEED_UNIT_X - SPEED[0] - 0.38 * 43.4).abs() < 1.0);
         // Three digits (27 px each at most) clear the boost bar.
-        assert!(SPEED[0] - 3.0 * 27.5 > SCREEN[0] + INSET + BAR[0] + 10.0);
+        const { assert!(SPEED[0] - 3.0 * 27.5 > SCREEN[0] + INSET + BAR[0] + 10.0) };
     }
 }

@@ -24,6 +24,17 @@ pub fn towards(a: [f32; 2], b: [f32; 2], r: f32) -> [f32; 2] {
     [a[0] + dx / d * r, a[1] + dy / d * r]
 }
 
+/// The two ends of the straight run that leaves the circle round `a` and meets the one round `b`,
+/// touching both, with the body on its right. A radius is positive where the body lies inside its
+/// circle and negative where it lies outside.
+#[must_use]
+pub fn tangent(a: [f32; 2], ra: f32, b: [f32; 2], rb: f32) -> ([f32; 2], [f32; 2]) {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let d = dx.hypot(dy).max(1e-6);
+    let (s, c) = (dy.atan2(dx) + ((rb - ra) / d).clamp(-1.0, 1.0).acos()).sin_cos();
+    ([a[0] - ra * c, a[1] - ra * s], [b[0] - rb * c, b[1] - rb * s])
+}
+
 /// Smoothstep from 0 at `a` to 1 at `b`.
 #[must_use]
 pub fn ease(a: f32, b: f32, x: f32) -> f32 {
@@ -639,6 +650,22 @@ mod tests {
         assert!((p.distance(-33.0, 10.0) - peg().distance(33.0, 10.0)).abs() < 1e-3);
     }
 
+    /// A run between a hollow corner and a round one touches both circles at right angles.
+    #[test]
+    fn a_tangent_touches_both_circles_with_the_body_on_its_right() {
+        for (a, ra, b, rb) in [
+            ([0.0_f32, 0.0_f32], -20.0_f32, [-60.0_f32, 30.0_f32], 5.0_f32),
+            ([0.0, 0.0], 12.0, [50.0, -10.0], 30.0),
+        ] {
+            let (p, q) = tangent(a, ra, b, rb);
+            let l = (q[0] - p[0]).hypot(q[1] - p[1]);
+            let inward = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
+            for (c, r, e) in [(a, ra, p), (b, rb, q)] {
+                assert!((e[0] + inward[0] * r - c[0]).hypot(e[1] + inward[1] * r - c[1]) < 1e-3);
+            }
+        }
+    }
+
     #[test]
     fn a_swept_edge_keeps_its_distance_and_splits_at_a_crisp_rail() {
         let p = peg();
@@ -701,9 +728,9 @@ mod tests {
         let (hole, hr) = ([0.0, 70.0], 20.0);
         let m = turned(&rails, Some((hole, hr)), 720);
         let off = |v: &[f32; 3]| (v[0] - hole[0]).hypot(v[1] - hole[1]);
-        assert!(m.verts.iter().all(|v| off(v) > hr - 0.01));
-        // No face lies over the hole: every face's middle is outside it.
+        // No face lies over the hole: its corners and its middle are outside it.
         for f in &m.faces {
+            assert!(f.iter().all(|&i| off(&m.verts[i as usize]) > hr - 0.01));
             let c = f.iter().fold([0.0; 3], |c, &i| {
                 let v = m.verts[i as usize];
                 [c[0] + v[0], c[1] + v[1], c[2] + v[2]]
