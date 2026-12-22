@@ -33,16 +33,16 @@ Numerals `fluid` (Exo 2); labels `text`. `primary` tints the fresnel kicker and 
 - Do keep fluid behind and below glyphs; cap pool luminance inside the gear box at 45%.
 - Don't let near-white exceed 15% of lit pixels (thin streaks, not chrome slabs).
 
-## FaradayMandala (Abstract, as built; re-panel on f58ac408, G36)
+## FaradayMandala (Abstract, as built; board r13)
 The family member that does not use the KineticLiquidMetal layout grammar above; its own grammar and its departures from this spec are in `crates/fh6-clusters/src/clusters/faraday_mandala/RESEARCH.md` §6.
 
 | Zone | Element | Geometry |
 |---|---|---|
 | Z1 | no shift lamps (departure 29, board r11): the band below carries the shift and the limiter | — |
-| Z1 | gear in the dish's still zone | (0, 0), Saira Condensed 700 cap 116, still zone R 94 easing to 124 (departure 12: not the family's `fluid` 800) |
-| Z3 | rev band: an etched opal diffuser, the dash's one rev instrument | R 222..238, 270° from 7:30 clockwise; the whole ring takes the shift colour from the shift rpm (departure 13: not a glow under the redline end only), white-hot on the limiter, and only its last 9° at the limiter end strobes (departure 29) |
-| Z4 | liquid metal dish, Faraday standing waves | R 203 in a chrome lip to R 216; strobed at the crest; flat black mirror on the limiter (departure 26); the ring it mirrors dims to 0.7 in the build-up and 0.40 from the shift |
-| Z2 | speed and rpm | in two piano-black pods joined to the dish by brushed necks, x ±440 |
+| Z1 | gear on the black middle of the dish | (0, 0), Saira Condensed 700 cap 116; a 3 px chrome brim at R 94 to 97 ends the waves round it (departure 12: not the family's `fluid` 800) |
+| Z3 | rev band: black-and-white acrylic, black when off, the dash's one rev instrument | R 222..238, 270° from 7:30 clockwise; the whole ring takes the family's shift colour, on every car, from the shift rpm (departure 13: not a glow under the redline end only), white-hot on the limiter, and only its last 9° at the limiter end strobes (departure 29) |
+| Z4 | liquid metal dish, Faraday standing waves | R 203 in a chrome lip to R 216; drawn at the crest; lit by one lamp straight above and by the band as a soft ring, so the crests join into a net on black (departure 30); the lamps go out with the waves (departure 31); flat black on the limiter (departure 26); it takes the shift colour with the band |
+| Z2 | speed and rpm | in two crowned black pods joined to the dish by bead-blasted necks, x ±465 |
 
 ## Phase 6 assets
 Liquid-metal and ferrofluid flipbooks (64 frames, 1024² cells) with matching flow and normal maps, Chladni plates, studio environment LUT, curl-noise textures.
