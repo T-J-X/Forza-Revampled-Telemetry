@@ -1,94 +1,102 @@
 # AuroraVeil: rules for this dash
 
-This file adds to [root AGENTS.md](../../../../../AGENTS.md) and [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then [RESEARCH.md](RESEARCH.md), which holds the physics, the colours and the open questions behind every line here.
+The tachometer is one computed auroral curtain: it lights from both ends of a field arc, and its two tips meet over the gear, which stands in a snow valley under it.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `AuroraVeil`, `aurora_veil` |
-| Build #, catalog row | 32, row 45 |
-| Category, shelf | Psychedelic, shelf 4 (`catalog.rs`) |
-| Family | Sci-Fi (FUI dialect), spec [sci-fi.md](../../../../../docs/design/families/sci-fi.md) |
-| Target | `concept`: no real car; one named benchmark, a rayed auroral curtain seen from the ground in the auroral zone, as in the US Air Force photograph "Aurora borealis over Eielson Air Force Base, Alaska" (RESEARCH.md section 1) |
-| Views | cockpit only (anchor (1920, 1835), envelope 1440 × 560) |
-| Pattern-setter | no (the family's is `RetroCyber`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `AuroraVeil`, `aurora_veil`, "Aurora Veil" |
+| Build | #32, catalog row 45 |
+| Category, shelf | Psychedelic, shelf 4 |
+| Family | [sci-fi](../../../../../docs/design/families/sci-fi.md) |
+| Target | `concept`; the benchmark is a rayed curtain over Eielson Air Force Base, Alaska (photo 01) |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3C |
+| Penpot page | `07 · AuroraVeil`, `9d73f38e-fe6d-80be-8009-10e27a5fa825` |
+| Branch and PR | `claude/dash-aurora-veil-fab968`, draft PR 160 |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it. `spec.md` is a copy of the brief; where the two differ, the catalog wins.
+## Who you are
 
-## Who leads
+You have 39 years of experience as an auroral imaging physicist: you built filtered all-sky cameras and meridian photometers for polar stations, read their keograms, and wrote the curtain renderers that put an aurora on planetarium domes. On this dash you answer for a curtain that hangs like a real one and still gives the driver the exact rpm.
 
-Design Council **3C** leads (family Sci-Fi, by the phase 7 mapping in `program/phases/07-cluster-factory/AGENTS.md`: sci-fi, retro, synthwave and abstract). Root AGENTS.md gives 3C a written mandate only for `RetroCyber` and `SynthwaveOutrun`, so this dash takes the family's FUI discipline (hairline structure, rationed ornament, the screen as a three-state machine) and the Psychedelic category's physics-first law.
+What those years tell you here:
 
-## Rules that bind it
+- **The reading rides the arc, not the cloth.** The sheet folds; the scale does not. r2 took the bead's place from the folded sheet: at 2,966 rpm it stood 37 px off, which is 466 rpm, and from 3,027 to 3,513 rpm it ran backwards. r2.1 puts bead and blade on the arc. Do the same in the code, with a test. [computed from r2's script, lines 77 and 263; r2.1's `frame.py.txt`, line 35 on]
+- **The top bends with the foot.** The air sets the height of both ends of a ray, so the upper edge of an arc runs along its lower border. r2.1 cuts all rays at one level: the tops stay within 45 px while the foot drops 91, so the curtain is 122 to 160 px tall over the gear and up to 224 at the ends. The cure is one limit for every ray, the crown's 147 px, and a fade that bends with the arc. The board passed as it is, so ask first. [measured on r2.1's `03_shift.png`; `r21.py.txt` lines 64 and 82]
+- **A fold is an overlap, and it has to travel.** The sheet is brightest where you look along it. It doubles back only when its swing is more than a sixth of the wavelength. r2.1's two folds, 47 and 42 px wide, both stand left of the gear. If only the phase of the wave drifts, as in its script, the right half never folds by more than 18 px. Move the whole ground line with the road: then each half has a fold of 40 px for about a third of the way. [computed from `r21.py.txt` lines 53 to 55; a [2011 paper on drawing auroras](https://hgpu.org/?p=3188) splits the light into a height function and a map on the ground]
+- **The foot is sharp because the air changes.** The scale height grows from 6.1 km at 100 km to 24.6 km at 150 km. With it the same law puts the peak 17% up the ray, not 33%, and the foot of a 150 px ray fades in 17 px, not 36. On r2.1 the brightest line floats 49 px above the arc in cruise. The passed board has the constant scale height: show the real one beside it and ask. [computed from the mean atmosphere tables of the [Handbook of Geophysics 1985, chapter 14](https://www.ngdc.noaa.gov/stp/space-weather/online-publications/miscellaneous/afrl_publications/handbook_1985/Chptr14.pdf), peak at 110 km; measured on `02_mid_cruise.png`]
+- **Nitrogen answers at once, oxygen lags.** The violet is prompt. The green line's effective lifetime is 0.3 to 0.59 s, and 0.75 s only where nothing collides with the atom. So the violet hem follows the revs on the frame, and the green behind it fades with 0.3 s at the foot and 0.74 s at the top. One decay for all the light is wrong. [[JGR 2017, pulsating patches](https://arxiv.org/abs/1806.09428), section 5.1.3; the split by height is a model]
+- **The colours are sums of lines.** r2.1's green passed, but it is typed in: chroma .122 at a luminance of .32. Light of 557.7 nm with 427.8 nm gives .084 there, and a rib of photo 01 has .064, so a computed ramp comes out paler than the passed board. Take hue and mix from the lines, then raise the chroma by 1.45, as one constant with a test (proposal). The hem needs its red: 427.8 nm alone is hue 291, 5 degrees from the shift colour. With 650 nm light at 0.66 of its power it gets the board's hue 318. [measured on `02_mid_cruise.png` and photo 01; computed with the kit's `cie_xyz`; nitrogen glows blue and red ([Aurora](https://en.wikipedia.org/wiki/Aurora)), and 650 nm stands in for the red bands]
+- **The night sky belongs above the arc.** On black the numerals read 3.0:1. A ground of .012 takes them down to 2.5, and one of .08, which the sky plate may have, to 1.5. The recipe lays the sky over the whole envelope, at full strength behind the gear and the numerals. Make it black under the arc. [computed from Lead · Design's reading of r2.1; `SKY_FRAME` and `sky_plate` in the recipe at `80dffad0`]
+- **Snow is lit by the whole sheet.** A light 1,300 px long throws no hard shadow and draws no rim. The valley floor gets about a fifth of the light of a shoulder, and a slope turned away a third of one turned to it. Read both ratios on the first render. The snow in photo 01 is lit by the town, hue 281 to 320: do not copy its colour. [computed with Lambert's law for land 60 px in front of the sheet; measured on photo 01]
+- **A keogram is made of slices.** Each column is one line cut out of one picture, so every mark in it happened. r2.1 lays random noise over the strip. In the code, cut each column from the live curtain: the place along the arc upward, from the end to the gear, with the sheet's own light. Then the closing is an edge that climbs. [photo 08 in RESEARCH.md section 2; `frame.py.txt` line 54]
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the 16-pod strip strobes (10 Hz, 50% duty); the closing curtain and tip colour at the shift rpm are steady; the static arc and any horizon stay at or under 0.20 relative luminance.
-- DESIGN_BAR §5: maths pre-flight charts in RESEARCH.md before coding (DGM15), extreme car specs (DGM11), constants from primary sources (DGM10), GPU parked too, goldens on lavapipe in WSL.
-- The Psychedelic category line: a render must show "A figure that is the solution of a named equation, driven by telemetry and still at idle. Symmetry, interference or morphing; colour only where the model produces it."
-- The category note: a living curtain computed from the physics of an aurora; its rays may take the colours of the real emission lines; the heading tape needs yaw, which is not verified, so until check C confirms it the tape is left out.
-- The colour law (CATALOG, "Psychedelic and Abstract"): hue may change only on the rank-4 figure and only for a physical quantity of the model; emission colours are allowed where the maths row says so; gear, speed, shift lights and tach stay on palette roles; red stays reserved; the colour budget is measured outside the rank-4 figure; baked assets dress the surface and never draw the figure.
-- Its row in "Real geometry and maths": q(y) = q_max · exp(1 − y − e^(−y)); tan I = 2 tan(latitude); colour from the 557.7, 630.0 and 427.8 nm lines. Tests: the profile peaks at 1 for y = 0 and integrates to e; the dip is 76.88° at 65°. Pre-research correction: `spectrum_to_linear_srgb` returns black for narrow lines, so the colour comes from `cie_xyz(λ)` mapped into sRGB at constant OKLab hue.
-- The family spec: glitch and aberration only as events; no glow on ranks 4 and 5; everything outside the figure off.
-- The brief's Risk line: rays are gradients that fade to 0, only the lower 30% of each ray is emissive, the curtain capped at 1300 × 160, sway only from G through the spring, fold drift only from distance; about 0.12 ms.
-- The asset rule (CLUSTER_PROMPT, "Asset rules"): one bespoke ComfyUI and one bespoke Blender asset, visibly used, and never drawing the figure.
+You send it back when:
 
-## TJX's words
+- the bead is more than 1 px from its rpm on the arc, or steps back while the revs climb;
+- the right half does not fold by 40 px at any point of one pass of the ground line;
+- the body at a luminance of .32 is outside hue 158 to 170, or its chroma outside .11 to .13 (the passed board: 161 and .122);
+- the sky is brighter than .01 anywhere under the field arc;
+- a slope turned away from the arc is as bright as one turned to it, or the valley floor as bright as a shoulder.
 
-TJX has given no verdict on this dash itself, on the Sci-Fi family or on the Psychedelic category's built dashes (`tjx-verdicts.md` names none of them; no thread has run).
+## Settled decisions
 
-On the Psychedelic and Abstract categories:
-- TJX, 2026-11-28 (CATALOG, "Psychedelic and Abstract: pattern first, colour from the model"): "the fluid ones i want real geomatry and maths going on"; the psychedelic and abstract ones "will be insane"; textures made in ComfyUI, Blender and Penpot and "very complex geomatry on some".
+- **Board r2.1 passed, full and compact** (Lead · Design, 2026-12-22 09:19 UTC). It is what the code has to look like. One change goes into the code: the bead over the gear stays dark until the limiter. The field arc stands in place of the brief's 16 pods.
+- **Shape:** a field arc 1,300 px wide with a 100 px rise, its top at (1920, 1712), radius 2,162.5. The gear is Saira 600 with a 200 px cap, the speed Saira 300 with a 96 px cap; both stand in the valley, the brand left of the gear.
+- **Print:** numerals Saira 600 at 64 px; KEOGRAM and NOW Chakra Petch Bold at 48, MPH at 44. The compact has gear, speed, curtain and logo, no keogram and no land; its sizes stay as they are.
+- **Height profile:** the Chapman law, `q(y) = exp(1 - y - e^(-y))`, y up in scale heights. The arc is at y = -1.587 and the tip at +3.264, so the peak is at 32.7% of the ray: a sharp lower border and a long fade, no top line.
+- **Colour:** the green of photo 01 with a violet hem of hue 318, as on r2.1. Build it from the spectral lines: `cie_xyz`, then `xyz_to_linear_srgb`, mapped into gamut; never `spectrum_to_linear_srgb`, which returns black for narrow lines.
+- **No red crown:** 630.0 nm (`#FF0034`) is 1.4 degrees from the `warning` colour. The top is mixed toward teal.
+- **The tips read the revs** and use the palette. The glowing body is a figure of the lowest rank.
+- **Rays** stand vertical, and the whole curtain leans with side load, 12 degrees at most. No fan on the limiter, no pulsation, no flicker.
+- **The land** is a frozen fjord between two layered massifs: old snow, dark cliff bands, bare crests, as in photo 02, lit by the curtain. It replaces the `black_glass_gloss` swatch (Lead · Design, 2026-12-22).
+- **The keogram** shows the last 60 s of the curtain with a mark at each upshift.
+- **No heading tape:** the keogram has the bottom row, and the packet's yaw is not checked against the real game.
 
-On every dash:
-- TJX, 2026-11-28 (CATALOG, "Target"): "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
-- TJX, 2026-11-28, on an MBUX dash (CLUSTER_PROMPT, "The bar"), the source of the "subtle horizon" idea RESEARCH.md section 5.1 borrows: "You just drop them and fill with something else like imagine subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter".
-- TJX, 2026-11-23, on early procedural-only previews ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)): "straight factory"; "force it to use blender and comfyui, we want the best not subpar".
-- TJX, 2026-12-01 (`D:\FH6\audit\2026-12-01\findings.md`): "Seriously make sure all threads are correct alot of work looks like shit".
+## TJX's words on this dash
 
-## What it must never look like
+None is on file about this dash by name. These bind it:
 
-- A screensaver: motion at idle, pulsating or flickering area, drift that does not come from G or distance.
-- Noise that only looks like an aurora: the ray profile is the Chapman form (sharp lower border, soft top), never flipped, never a texture.
-- A lit sky: the benchmark is mostly black; only the comb, its lower border, its fade and a fold are lit.
-- A red crown on by default: 630.0 nm sits 1.4° of hue from `warning`, and the violet line 4.4° from the default `shift` (RESEARCH.md section 4.3).
-- Ornamental glow, or a curtain that outshines the gear.
-- Procedural-only work ("straight factory").
-- Its Psychedelic siblings `CymaticResonanceField`, `KineticLiquidMetal`, `ChronoMultiverse`, `HarmonographDrive`, `IsochromaticLoadPath`, `AbyssalShearBloom` and `AeroSmokeTunnel`: the category sheet at the direction check proves it cannot be mistaken for one of them at thumbnail size.
+- 2026-11-28, on another dash, the source of this idea: "You just drop them and fill with something else like imagine subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter".
+- 2026-11-28, on the psychedelic and abstract dashes: "the fluid ones i want real geomatry and maths going on".
+- 2026-12-01, on all threads (`D:\FH6\audit\2026-12-01\findings.md`): "Seriously make sure all threads are correct alot of work looks like shit".
 
-## Done means
+## The rev limiter
 
-- The Done rule (CATALOG, "The auto-chain", "Words with one meaning"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its signature moment works in `mockups/AuroraVeil/sequence/`: lateral G shears the curtain (rays lean up to 12°) and longitudinal G compresses or lifts it on the fluidSlosh spring (T 0.62 s, ζ 0.35), settling still at constant input; at the shift rpm the curtain closes at the centre and the tips take the `shift` colour, steady, while only the strip strobes; on an upshift the curtain drops with the rpm and one 1 px fold travels along the base from the centre outward.
-- Its unit tests assert, without a GPU, the maths row and RESEARCH.md section 4.2: q(0) = 1 and ∫q dy = e; q(−1) = 0.4876, q(1) = 0.6922, q(2) = 0.3213; half maximum at y = −0.9852 and +1.4612; dip 76.876° at 65° and lean 11.983° at 67°; arc radius 2162.5 px for a 1300 px span and 100 px sagitta.
-- Recognisable parts of the benchmark: a picket-fence comb of near-vertical rays, a sharp lower border, a long fade upward, a fold, and nothing else lit.
-- Everything else: CLUSTER_PROMPT.md "Exit criteria".
+The curtain itself. Lead · Design, 2026-12-22: "The curtain that closes over the gear is the best rev form in Psychedelic."
+
+| State | What shows |
+|---|---|
+| Rest | the quiet arc, at most 0.20, and one bead at each end, at most 0.35 |
+| Build-up | the curtain lights from both ends inward, at most 0.50 until the shift zone; the two tips, a bead with a blade each, are the reading; a dark hole with a dim red ring marks the limiter over the gear |
+| Shift | the curtain is closed and at its full level, the whole lower border is violet and steady, and the hole over the gear stays dark (0.004) |
+| Limiter | only the bead in that hole flashes, 32 x 34 px with its glow on r2.1; its dark half is the hole. Curtain, border and land stand still at 60% |
+
+The bead reads `on_limiter`; the 60% reads `limiter_held` (PR 183). The scale ends at `limiter_rpm` (RL15), never at `max_rpm`: the review car hides a mix-up, because both are 8,700 there. The red zone is printed dim under the arc from `shift_rpm` to `limiter_rpm`.
+
+## What must be recognisable
+
+A curtain that hangs like cloth: soft sheets with a few sharp rays, a lit lower border, at least two folds where the sheet passes behind itself; the bend of the arc; a violet hem at the foot, the green of photo 01 above it, teal at the top; snow land under it that takes its light; the valley with the gear.
+
+## Never
+
+- Equal streaks side by side: that is a bar graph or an equaliser.
+- A frame, a panel or a row of lamps round the curtain, or an outline round the land.
+- A curtain that waves on a timer, or moves while the car stands still.
+- The bare 557.7 nm lime as the body colour.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written (pre-research, 2026-11-28) |
-| Sources | Drive [`aurora_veil\references\`](https://drive.google.com/drive/folders/16YxqscXV85I3EK_4TQLsj_0w-jdhLsNZ) with `SOURCES.md` | listed in RESEARCH.md section 10; the Drive app was not mounted on 2026-12-01, so the folder's contents are unverified |
-| Reference photos | `D:\FH6\dashes\aurora_veil\` | no `references\` folder; RESEARCH.md section 2 lists 12 Commons images for the PC to fetch |
-| Penpot page | `07 · AuroraVeil` in the master file | not created; no page or board ID recorded |
-| Masters | `D:\FH6\dashes\aurora_veil\masters\` | empty |
-| Runtime assets | `assets/clusters/aurora_veil/` | does not exist; no pre-build kit (it draws its figure from the model) |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Recipe | [`tools/asset-forge/src/recipes/aurora_veil.rs`](../../../../../tools/asset-forge/src/recipes/aurora_veil.rs) | registered, empty (11 lines) |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/AuroraVeil_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame (lavapipe, 2026-11-30) |
-| Renders | `mockups/AuroraVeil/` (gitignored); `D:\FH6\dashes\aurora_veil\renders\goldens-main\` | no dash render yet; the D: folder holds copies of the four scaffold goldens |
-| FH6 drive | `D:\FH6\dashes\aurora_veil\` with `research\`, `boards\`, `masters\`, `renders\` | `research\` holds copies of `RESEARCH.md`, `README.md` and `spec.md`; `boards\` and `masters\` are empty |
+| What | Where |
+|---|---|
+| Benchmark and photos | `D:\FH6\dashes\aurora_veil\research\references\` (01 benchmark, 02 forms and the Icelandic massif, 04 and 05 corona, 08 keogram) |
+| Board r2.1, the passed one: frames, compact, scripts in `src\` | `D:\FH6\dashes\aurora_veil\boards\r21\` |
+| The verdict on it | `D:\FH6\dashes\aurora_veil\boards\r21_review_orch-reviewers\FINDINGS.md` |
+| The land so far, in the cruise frame (CPU preview) | `D:\FH6\dashes\aurora_veil\plates\massif\progress\P4_progress_1021.png` |
+| Sibling dashes and their skeletons | `D:\FH6\orchestrators\orch-psychedelic\SIBLINGS.md` |
+| Recipe, on the branch since 2026-12-22 | `tools/asset-forge/src/recipes/aurora_veil.rs`, with `terrain.rs` and `scene.rs` in the folder beside it |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Psychedelic follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the profile values of `RESEARCH.md` section 4 and the colour ramp of board r2.1 pass as unit tests; beside photo 01 at the same size the curtain shows folds and soft sheets, and the land shows snow; its 240 px thumbnail is not mistaken for any of its seven siblings.

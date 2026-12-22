@@ -257,6 +257,34 @@ Beyond the brief (boards v3 to v5, recorded here at the code review, 30 Nov): th
 
 Logo zone: TJX, 29 Nov: "car brands do have to change when you change car or the user can add there name in the OSD". The dash draws `input.logo` (the brand follows the car; the custom name shows for a car with no brand). Showing the custom name beside a known brand is a shared kit/OSD setting the coordinator is scheduling (shared fix pending), so the dash adds no name line of its own.
 
+## 12. Housing in the wheel delete (2026-12-16, orch-scrim)
+
+TJX, 2026-12-16, on the first CGI housings: "maybe a black oled panel woild be perfect for this, sizeable we can try it with tiny bezel of some futuristic material or that may no work", and "because then the full spatialglass glow can be retractive and reflective and look insane". And on every housing: "each scrim and dash fit is custom for each dash we make".
+
+**What it is.** In the cockpit view the dash sits on its own black OLED glass panel. The panel fills the car's binnacle under the hood lip, and its top edge is tucked under the lip.
+- The panel is frameless.
+- Its unlit glass is `#000000`.
+- It carries one cover-glass reflection of about 5-6%. That is what bare glass returns at the 45-50 degrees the panel is seen at; 15% would need about 68 degrees. The reflection is a dithered gradient that starts under the lip and reaches 0 within the panel's upper third, never over live data (Lead · Design rulings 3 and G15).
+- The panes' glow is mirrored in the panel at that strength, so the glass reads as reflective without a lifted floor.
+
+The scrim's decision panel chose it. That was the six-lead panel and its checker (record `D:\FH6\orchestrators\scrim\decide\DECISION.md`, D5):
+- **The carbon plate is out:** ruling 2 says a screen gets black glass.
+- **The tiny bezel was tried as TJX asked.** It was re-rendered in titanium with a rolled edge, lit by the windscreen. Its only bright edge faces the windscreen and sits under the hood lip. At 1:1 its sides read as a faint hairline at 0.036, so its material cannot be named (`D:\FH6\orchestrators\scrim\shots\vsg_bezel_test_1to1.png`).
+- The frameless panel stands.
+
+**A deliberate change from V4** ("Everything is glass, nothing is opaque", section 2). The real visionOS window has no backing, but in the car the factory binnacle must be hidden. A clear pane over the factory dials bent the factory's odometer and rpm scale into the glass (`D:\FH6\orchestrators\scrim\shots\vision_oled_before_after_panel_fixes.png`). Over the panel the glass bends only black (`oled_panel_lg_vsg_clean_glass.png`). orch-apple-vision accepted the change on TJX's word (mail, 2026-12-16 08:50).
+
+**What it does not change.**
+- The panes, the puck and the wings stay the kit's clear optical glass; the panel is the surface under them.
+- The scrim draws nothing in the blade slot (Lead · Design, 2026-12-16 08:00). The blade itself goes into this dash's rework (the rev-limiter law).
+- In the hood and chase views there is no panel; the scrim is 0% there.
+
+**Open, owned by orch-scrim.**
+- The runtime panel is not built yet. The concept is Cycles with a 2D composite (`D:\FH6\orchestrators\scrim\panel\concept_v5\`).
+- The reflection's position comes from the mirror geometry at the panel's real tilt (G14).
+- A per-car fit comes from the fit record.
+- The GPU cost is to be measured against this dash's 0.439 ms.
+
 ## 8. Sources
 
 Apple:
