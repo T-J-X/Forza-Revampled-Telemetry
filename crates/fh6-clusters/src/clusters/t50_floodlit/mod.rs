@@ -17,6 +17,7 @@
 //! | [`dial`] | draws the scale, the red zone, the gear and its ring, the lamp window |
 //! | [`panels`] | draws the screens |
 //! | [`hardware`] | draws the pod, the light in it, the needle and the gear cap |
+//! | [`plates`] | the rendered parts of all that |
 //!
 //! Zones, in local 4K px from the dial's centre, which stands 50 px above the cockpit anchor
 //! (1920, 1835):
@@ -39,11 +40,13 @@ mod dial;
 mod hardware;
 mod motion;
 mod panels;
+mod plates;
 mod scale;
 mod screens;
 
 use crate::common::face_light;
 use crate::common::hero_gear::HeroGear;
+use crate::common::VirtualLight;
 use dial::{Dial, Lamps};
 use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
@@ -85,6 +88,9 @@ pub struct T50Floodlit {
     scales: [Scale; 2],
     panels: Panels,
     hardware: Hardware,
+    /// Where the light on the housing comes from: lateral G swings it.
+    light: VirtualLight,
+    light_moves: bool,
     sig: Signals,
     latch: RevLatch,
     stage: Stage,
@@ -119,6 +125,7 @@ impl T50Floodlit {
     /// Builds the cluster.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
+        let hardware = Hardware::new(setup);
         let role = |role| setup.fonts.role(role);
         let find = |family: &str, weight: u16, or: FontRole| {
             setup.fonts.find(family, weight, false).unwrap_or_else(|| role(or))
@@ -137,7 +144,9 @@ impl T50Floodlit {
             dials: [false, true].map(|compact| Dial::new(print, compact)),
             scales: [false, true].map(|compact| Scale::new(0.0, compact)),
             panels: Panels::new(find("Jost", 600, FontRole::Text)),
-            hardware: Hardware::new(),
+            hardware,
+            light: VirtualLight::new(setup.tokens),
+            light_moves: false,
             sig: Signals::default(),
             latch: RevLatch::default(),
             stage: Stage::Rest,
@@ -219,6 +228,9 @@ impl Cluster for T50Floodlit {
         self.stage = self.latch.update(&sig, input.tokens.rev_stages.hysteresis_rpm);
         self.flood.update(self.stage, &sig, dt, input.limiter_style, snap);
         self.needle.update(&sig, dt, snap);
+        let before = self.light.angle();
+        self.light.update(sig.g_lat, dt);
+        self.light_moves = (self.light.angle() - before).abs() > 1e-5;
         if snap {
             self.gear.snap(sig.gear);
         } else {
@@ -237,15 +249,19 @@ impl Cluster for T50Floodlit {
                 p.translate(CENTRE);
             }
             if self.housing {
-                hardware.housing(p, compact);
+                hardware.housing(p, self.light.angle().to_degrees(), compact);
             }
             hardware.face(p, flood, lamps);
             dial.print(p, scale, red_zone(&self.sig), flood);
             hardware.blocks(p, scale.blocks(), flood, lamps);
-            dial.tyre_lamp(p, self.screens.tyres.lens());
+            let cold = self.screens.tyres.lens();
+            match hardware.plates() {
+                Some(plates) if !compact => plates.tyre_lamp(p, cold),
+                _ => dial.tyre_lamp(p, cold),
+            }
             let angle = scale.angle(self.needle.rpm());
             hardware.needle(p, angle, dial.cap(), compact, flood, lamps);
-            hardware.cap(p, dial.cap(), flood, lamps);
+            hardware.cap(p, dial.cap(), compact, flood, lamps);
             dial.ring(p, flood, lamps);
             let ink = self.gear.color(&self.palette);
             let ink = if self.stage == Stage::Shift {
@@ -255,7 +271,11 @@ impl Cluster for T50Floodlit {
             };
             let own = self.gear_face == self.own_gear_face;
             dial.gear(p, &self.gear, self.gear_face, own, ink);
-            dial.window(p, flood.beacon);
+            match hardware.plates() {
+                // The window itself is part of the housing's picture.
+                Some(plates) if self.housing => plates.window(p, flood.beacon),
+                _ => dial.window(p, flood.beacon),
+            }
             if compact {
                 self.panels.compact(p, &self.screens, &self.sig);
             } else {
@@ -267,7 +287,11 @@ impl Cluster for T50Floodlit {
     }
 
     fn animating(&self) -> bool {
-        self.flood.animating() || self.needle.animating() || self.gear.animating() || self.screens.animating()
+        self.light_moves
+            || self.flood.animating()
+            || self.needle.animating()
+            || self.gear.animating()
+            || self.screens.animating()
     }
 }
 

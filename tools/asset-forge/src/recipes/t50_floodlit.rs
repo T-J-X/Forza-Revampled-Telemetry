@@ -11,11 +11,12 @@
 //!    light of a windscreen above it. Every still highlight then rolls off, and each key is read as
 //!    Asset check reads it before it is written. The dial is cut out of it. The compact layout takes
 //!    its pod from the same picture.
-//! 3. **The lamps' light:** the dial has no light of its own, so its face, wall, blocks and cap are
-//!    rendered under one hidden lamp with every other light off, in white light on grey metal. The
-//!    dial is round, so one lamp turned to six places gives all six; on the face each keeps the two
-//!    streaks the car's night photo shows, at their own strengths. The cluster adds the pictures,
-//!    each in its lamp's live colour and level: blue, amber or the limiter's red.
+//! 3. **The lamps' light:** the dial has no light of its own, so its face, blocks and cap are rendered
+//!    under one hidden lamp with every other light off, in white light on grey metal. The dial is
+//!    round, so one lamp turned to six places gives all six; on the face each keeps the two streaks
+//!    the car's night photo shows, at their own strengths. The wall's light is worked out from that
+//!    photo ([`grade`]). The cluster adds the pictures, each in its lamp's live colour and level:
+//!    blue, amber or the limiter's red.
 //! 4. **Sprites:** the needle, the twelve o'clock strobe's lens, the tyre lamp unlit and lit.
 //!
 //! Live and therefore not here: the numerals, the rail and ticks, the gear, the panes' figures.
@@ -23,6 +24,7 @@
 //! `cargo run --release -p asset-forge -- --masters t50_floodlit build --set t50_floodlit` (local
 //! card, under the local GPU lock). The cluster draws its procedural hardware when the files are
 //! missing.
+mod grade;
 mod nap;
 mod plate;
 mod print;
@@ -126,16 +128,14 @@ const MARKS: [f32; 2] = [0.30, 0.22];
 const FAR: [f32; 3] = [9000.0, 40.0, 100.0];
 /// Its power: the picture's brightest part stays under full scale.
 const FAR_POWER: f32 = 0.06;
-/// The same lamp as the wall, the blocks and the cap see it: strips close under the lip at this
+/// The same lamp as the cap sees it: strips close under the lip at this
 /// radius and height, this many degrees apart.
 const NEAR: [f32; 3] = [205.0, 62.0, 8.0];
-/// The strips' power, for the wall and for the cap, whose edge mirrors them.
-const NEAR_POWER: f32 = 0.45;
+/// The strips' power for the cap, whose edge mirrors them.
 const CAP_POWER: f32 = 0.010;
 /// How bright the dash draws the full scale of each light picture in cruise (its blue, linear): the
 /// measure for [`deep`].
 const FACE_LIGHT: f32 = 0.65;
-const WALL_LIGHT: f32 = 0.90;
 const CAP_LIGHT: f32 = 0.80;
 const BLOCK_LIGHT: f32 = 0.50;
 /// The strobe's box round the lens at twelve: half its width, and its radii. All of its light
@@ -245,8 +245,7 @@ fn bell(off: f32) -> f32 {
 }
 
 /// The hidden lamp at twelve for what stands up from the face: strips under the lip, each turned to
-/// `aim` (radius and height, px) at its own angle. A strip shines to its front only, so the wall
-/// outside it and the cap inside it need a lamp each.
+/// `aim` (radius and height, px) at its own angle: a strip shines to its front only.
 fn near_lamp(aim: [f32; 2], power: f32) -> Value {
     let [r, z, step] = NEAR;
     let strips = (-15_i8..=15).map(|k| {
@@ -687,6 +686,8 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     for (i, im) in render(ctx, &sc, studio(&sc))?.iter().enumerate() {
         let mut im = img::box_down(im, MASTER);
         without_dial(&mut im, [-x, -y]);
+        grade::navy(&mut im, [-x, -y]);
+        grade::shade_vanes(&mut im, [-x, -y]);
         img::cap_highlights(&mut im, knee, cap);
         print::lay(ctx, &mut im, COCKPIT)?;
         let name = format!("housing_k{i}.png");
@@ -696,7 +697,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     }
     for (i, (name, im, read)) in keys.iter().enumerate() {
         let note = format!(
-            "at the key {:.0} degrees, box-filtered to 1:1, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
+            "at the key {:.0} degrees, box-filtered to 1:1, the leather turned to 210 degrees, the vanes shaded by the hood, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
             SWING[i]
         );
         rows.save(
@@ -742,25 +743,12 @@ fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         ),
         "each lamp's streaks on the turned face, tinted and added live",
     )?;
-    let sc = scene("t50_wall", Frame::square(0.0, 0.0, POD), MASTER, plate::pod());
-    let hidden = near_lamp([plate::WALL - 1.4, 50.0], NEAR_POWER);
-    let Some(wall) = render(ctx, &sc, vec![hidden])?.pop() else {
-        return Err(tool_err("blender", "the wall has no picture"));
-    };
-    let field = turned(&wall, 0.0, WALL_CELL);
-    let gain = full_scale(&field, WALL_CELL, [plate::FACE + 1.0, plate::WALL - 1.0]);
-    // The face's own edge catches this lamp too; the face has a picture of its own.
-    let band = [plate::FACE + 1.0, GLASS];
     rows.save(
         ctx,
         "wall.png",
         "light, added",
-        &finish(light_cell(&field, WALL_CELL, gain, band, WALL_LIGHT), 4),
-        &blender_row(
-            &sc,
-            0,
-            &format!("one lamp at twelve as strips under the lip, times {gain:.2}"),
-        ),
+        &finish(grade::wall(WALL_CELL, deep), 4),
+        "computed from the car's night photo (ref 01): the foot at 0.45 of the lip, almost even all the way round",
         "a lamp's light on the conical wall, turned to its place, tinted and added live",
     )
 }
@@ -1199,11 +1187,8 @@ mod tests {
     #[test]
     fn a_lamp_is_brightest_at_its_own_place() {
         assert!((-8_i8..8).all(|k| (bell(f32::from(k) * 8.0) < bell(f32::from(k + 1) * 8.0)) == (k < 0)));
-        // Lit at the wall outside the strips, then at the cap inside them.
-        for aim in [[plate::WALL - 1.4, 50.0], [plate::CAP - 3.0, 3.0]] {
-            let near = near_lamp(aim, NEAR_POWER);
-            assert_eq!(near["lights"].as_array().map(Vec::len), Some(31));
-        }
+        let near = near_lamp([plate::CAP - 3.0, 3.0], CAP_POWER);
+        assert_eq!(near["lights"].as_array().map(Vec::len), Some(31));
         // A streak as bright at the cap as at the rim needs a lamp many dials away.
         const { assert!(FAR[0] > 30.0 * plate::FACE) };
     }

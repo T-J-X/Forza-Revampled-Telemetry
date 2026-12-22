@@ -32,6 +32,10 @@ const LEVEL_BUILD_UP: f32 = 0.40;
 const LEVEL_SHIFT: f32 = 1.25;
 /// See [`LEVEL_REST`].
 const LEVEL_LIMITER: f32 = 0.80;
+/// The shift lifts the wall under the lip by this share more than the rest.
+const RIM: f32 = 0.12;
+/// The rendered light follows the lamps at this share of their pace.
+const EXPOSURE: f32 = 0.5;
 /// A lamp that goes out loses 63% of its light in this time (s): the tokens' `shiftLights`.
 const RELEASE_TAU: f32 = 0.025;
 /// A fading lamp is out once it is this close to its goal, so the dash comes to rest.
@@ -182,6 +186,18 @@ impl Flood {
             lamp(self.beacon, 0.0, dt)
         };
         self.fading = fading || (!limiter && self.beacon > 0.0);
+    }
+
+    /// How much brighter the wall under the lip is than the lamps' level: only the shift lifts it.
+    pub(super) fn rim(&self) -> f32 {
+        let build_up = LEVEL_REST + LEVEL_BUILD_UP;
+        1.0 + RIM * ((self.level - build_up) / (LEVEL_SHIFT - build_up)).clamp(0.0, 1.0)
+    }
+
+    /// How far the rendered light is held back as the lamps get brighter than at rest, as a camera's
+    /// exposure would: drawn in full, the shift's amber would lose its colour.
+    pub(super) fn exposure(&self) -> f32 {
+        1.0 / (1.0 + EXPOSURE * (self.level - LEVEL_REST))
     }
 
     /// True while a lamp flashes or fades.

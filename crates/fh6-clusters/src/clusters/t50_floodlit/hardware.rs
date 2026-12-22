@@ -8,7 +8,9 @@
 use super::dial::{exposed, shade, Lamps};
 use super::motion::{Flood, LAMPS};
 use super::panels::Pen;
+use super::plates::Plates;
 use super::scale::ray;
+use fh6_kit::cluster::Setup;
 use fh6_kit::{deg, vec2, Cap, Color, Gradient, Painter, Rect, Shadow, Shape, Stroke, Vec2};
 
 /// The pod's outer edge.
@@ -38,7 +40,7 @@ const SHADOW: [f32; 3] = [4.7, 3.4, 2.1];
 const SHADOW_LEAST: f32 = 0.25;
 /// Where the lamps sit (degrees clockwise from 12) and how strong each is, in the order of
 /// [`Flood::amber`].
-const SEATS: [(f32, f32); LAMPS] = [
+pub(super) const SEATS: [(f32, f32); LAMPS] = [
     (326.0, 0.85),
     (62.0, 1.0),
     (96.0, 0.5),
@@ -48,6 +50,13 @@ const SEATS: [(f32, f32); LAMPS] = [
 ];
 /// A lamp's radius and its height over the face, and the needle's height, for its shadows.
 const LAMP: [f32; 2] = [222.0, 50.0];
+/// The upright edge of a raised block mirrors the lit wall this many degrees to its own side, and
+/// this far (px) from its lamp the wall still glows there.
+const EDGE: f32 = 27.0;
+/// See [`EDGE`].
+const GLOW: f32 = 125.0;
+/// The wall itself is lit far more evenly than its glow: a lamp reaches this far (px) along it.
+const REACH: f32 = 200.0;
 /// See [`LAMP`].
 const NEEDLE_H: f32 = 8.0;
 
@@ -91,10 +100,11 @@ impl Wing {
     }
 }
 
-/// The plain stand-ins.
+/// The instrument's metal: the rendered parts, or plain stand-ins without them.
 #[derive(Debug, Clone)]
 pub(super) struct Hardware {
     wings: [Wing; 2],
+    plates: Option<Plates>,
 }
 
 /// The needle's corners from `from` to `to` px out along `dir`, `half` its width at both ends.
@@ -123,11 +133,50 @@ fn share(i: usize, at: Vec2) -> f32 {
     light(SEATS[i]) / SEATS.into_iter().map(light).sum::<f32>()
 }
 
-/// How bright lamp `i` is and in which light: the drive's, the shift's, or red on the limiter.
+/// Which light lamp `i` shines in: the drive's, the shift's, or red on the limiter.
+pub(super) fn seat_colour(i: usize, light: &Flood, lamps: &Lamps, red: f32) -> [f32; 3] {
+    let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|c| a[c] + (b[c] - a[c]) * t);
+    mix(mix(lamps.drive, lamps.shift, light.amber[i]), lamps.limiter, red)
+}
+
+/// The same at the strength lamp `i` has.
 fn seat_light(i: usize, light: &Flood, lamps: &Lamps, red: f32) -> [f32; 3] {
     let weight = SEATS[i].1 * light.level;
-    let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|c| a[c] + (b[c] - a[c]) * t);
-    mix(mix(lamps.drive, lamps.shift, light.amber[i]), lamps.limiter, red).map(|c| c * weight)
+    seat_colour(i, light, lamps, red).map(|c| c * weight)
+}
+
+/// How much of a lamp's light arrives at a place on the wall `off` degrees away from it, when the
+/// lamp reaches `reach` px along the wall.
+fn along(off: f32, reach: f32) -> f32 {
+    let way = 2.0 * LAMP[0] * (deg(off) * 0.5).sin();
+    (reach / way.hypot(reach)).powi(3)
+}
+
+/// The light on the wall at `angle` degrees, right under the lip.
+pub(super) fn wall_light(angle: f32, light: &Flood, lamps: &Lamps) -> [f32; 3] {
+    let mut sum = [0.0; 3];
+    for (i, (seat, _)) in SEATS.into_iter().enumerate() {
+        let near = along(angle - seat, REACH);
+        for (sum, c) in sum.iter_mut().zip(seat_light(i, light, lamps, light.red)) {
+            *sum += c * near;
+        }
+    }
+    sum
+}
+
+/// The light on the two edges of the block at `angle` degrees, the left one first. An edge mirrors
+/// the lit wall [`EDGE`] degrees to its own side; a lamp right there gives it all it has.
+pub(super) fn side_light(angle: f32, light: &Flood, lamps: &Lamps) -> [[f32; 3]; 2] {
+    [-EDGE, EDGE].map(|side| {
+        let mut sum = [0.0; 3];
+        for (i, (seat, _)) in SEATS.into_iter().enumerate() {
+            let near = along(seat - angle - side, GLOW);
+            for (sum, c) in sum.iter_mut().zip(seat_light(i, light, lamps, light.red)) {
+                *sum += c * near;
+            }
+        }
+        sum
+    })
 }
 
 /// The shadow lamp `i` throws of the needle's stretch `reach` along `dir`: as deep as that lamp's
@@ -151,15 +200,25 @@ fn needle_shadow(p: &mut Painter<'_>, i: usize, dir: Vec2, reach: [f32; 2], wide
 }
 
 impl Hardware {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(setup: &mut Setup<'_>) -> Self {
         Self {
             wings: [Wing::new(-1.0), Wing::new(1.0)],
+            plates: Plates::load(setup),
         }
     }
 
+    /// The rendered parts, when they are there.
+    pub(super) fn plates(&self) -> Option<&Plates> {
+        self.plates.as_ref()
+    }
+
     /// What the driver can turn off: the pod's shell and, in the full layout, the hoods and the
-    /// screens' glass.
-    pub(super) fn housing(&self, p: &mut Painter<'_>, compact: bool) {
+    /// screens' glass. `angle` is where its light comes from (degrees).
+    pub(super) fn housing(&self, p: &mut Painter<'_>, angle: f32, compact: bool) {
+        if let Some(plates) = &self.plates {
+            plates.housing(p, angle, compact);
+            return;
+        }
         if !compact {
             for wing in &self.wings {
                 let glass = Shape::Polygon { points: &wing.glass };
@@ -192,6 +251,10 @@ impl Hardware {
 
     /// The black face, the wall round it and the lamps' light on both.
     pub(super) fn face(&self, p: &mut Painter<'_>, light: &Flood, lamps: &Lamps) {
+        if let Some(plates) = &self.plates {
+            plates.light(p, light, lamps);
+            return;
+        }
         p.fill(&Shape::circle(Vec2::ZERO, LIP), Color::rgb_u32(0x02_0304));
         p.fill(&Shape::circle(Vec2::ZERO, FACE), Color::rgb_u32(0x05_070A));
         let r = (WALL + FACE) * 0.5;
@@ -222,6 +285,10 @@ impl Hardware {
                 Shadow::new(Vec2::ZERO, 2.0, shade(0.75)),
             );
             p.fill(&part(BLOCK[0], BLOCK[1], 9.8), Color::rgb_u32(0x05_070A));
+            if let Some(plates) = &self.plates {
+                plates.block(p, angle, light, lamps);
+                continue;
+            }
             p.fill(&part(BLOCK[0] + 3.8, BLOCK[1], 6.4), Color::rgb_u32(0x27_313B));
             p.fill(&part(BLOCK[0] + 0.2, BLOCK[0] + 3.8, 6.4), lit);
         }
@@ -246,6 +313,10 @@ impl Hardware {
                 needle_shadow(p, lamp, dir, [cap - 6.0, TIP[1]], wide);
             }
         });
+        if let Some(plates) = &self.plates {
+            plates.needle(p, angle, compact);
+            return;
+        }
         let mut part = |reach: [f32; 2], half: [f32; 2], ink: Color| {
             let points = blade(dir, reach, half.map(|h| h * wide));
             p.fill(&Shape::Polygon { points: &points }, ink);
@@ -260,11 +331,15 @@ impl Hardware {
     }
 
     /// The gear cap: turned metal with a lit chamfer.
-    pub(super) fn cap(&self, p: &mut Painter<'_>, cap: f32, light: &Flood, lamps: &Lamps) {
+    pub(super) fn cap(&self, p: &mut Painter<'_>, cap: f32, compact: bool, light: &Flood, lamps: &Lamps) {
         p.shadow(
             &Shape::circle(Vec2::ZERO, cap + 3.0),
             Shadow::new(vec2(3.0, 7.0), 5.0, shade(0.8)),
         );
+        if let Some(plates) = &self.plates {
+            plates.cap(p, cap, compact, light, lamps);
+            return;
+        }
         let [left, right] = [0, 1].map(|i| exposed(seat_light(i, light, lamps, 0.0), 0.8));
         let edge = Color::rgb_u32(0x16_1A1F);
         p.fill(
@@ -287,6 +362,15 @@ impl Hardware {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_wall_is_lit_as_evenly_as_on_the_car() {
+        let mut light = Flood::default();
+        light.level = 1.0;
+        let round = (0_u16..360).map(|a| wall_light(f32::from(a), &light, &Lamps::OWN)[2]);
+        let (least, most) = round.fold((f32::MAX, 0.0_f32), |(a, b), v| (a.min(v), b.max(v)));
+        assert!((1.5..2.5).contains(&(most / least)), "{least} to {most}");
+    }
 
     #[test]
     fn a_shadow_falls_away_from_its_lamp() {
@@ -323,8 +407,7 @@ mod tests {
 
     #[test]
     fn the_two_wings_mirror_each_other() {
-        let hardware = Hardware::new();
-        let [left, right] = &hardware.wings;
+        let [left, right] = &[Wing::new(-1.0), Wing::new(1.0)];
         for (l, r) in [(&left.hood, &right.hood), (&left.glass, &right.glass)] {
             assert_eq!(l.len(), r.len());
             assert!(l.iter().zip(r).all(|(l, r)| (l.x + r.x).abs() < 1e-3 && l.y == r.y));

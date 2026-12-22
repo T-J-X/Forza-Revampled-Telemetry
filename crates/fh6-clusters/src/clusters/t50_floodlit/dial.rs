@@ -32,14 +32,17 @@ const CELLS: [f32; 2] = [RAIL_IN, RAIL_OUT];
 /// See [`CELLS`].
 const CELLS_COMPACT: [f32; 2] = [192.0, RAIL_OUT];
 /// The low step on the wall behind those cells, as on the car: inner and outer radius.
-const STEP: [f32; 2] = [206.4, 215.2];
+const STEP: [f32; 2] = [206.4, 214.4];
 /// See [`STEP`].
 const STEP_COMPACT: [f32; 2] = [206.4, 216.5];
-/// How far the step's bevelled ends run in: degrees, and at most this share of the step.
-const BEVEL: [f32; 2] = [1.9, 0.4];
-/// The red zone's print and what it lights up to on the limiter: the cells and the step's face,
-/// then its bevelled ends.
-const RED: [[u32; 2]; 2] = [[0xDC_4235, 0xFF_6350], [0xA5_281E, 0xD8_402E]];
+/// How much its two outer corners are cut off: px, and at most this share of the step's length.
+const CHAMFER: [f32; 2] = [3.0, 0.4];
+/// How many straight pieces make its outer edge, and how many corners it has in all.
+const STEP_PIECES: usize = 12;
+/// See [`STEP_PIECES`].
+const STEP_CORNERS: usize = 2 * (STEP_PIECES + 1) + 2;
+/// The red zone's print, the cells and the step alike, and what it lights up to on the limiter.
+const RED: [u32; 2] = [0xDC_4235, 0xFF_6350];
 /// The tyre lamp, where the real car keeps its oil lamp.
 const TYRE_LAMP: Vec2 = Vec2::new(0.0, -135.0);
 /// The lamp window at 12 o'clock and the lens in it: inner and outer radius.
@@ -143,16 +146,27 @@ fn at_level(ink: Color, level: f32) -> Color {
     ink.intensity(level / ink.luminance().max(1e-3))
 }
 
-/// The red zone's ink `i` ([`RED`]). Printed red keeps under the house level for light that never
-/// moves; `lit` brings it up on the limiter.
-fn red_ink(i: usize, lit: f32) -> Color {
-    let [printed, hot] = RED[i].map(Color::rgb_u32);
+/// The red zone's ink. Printed red keeps under the house level for light that never moves; `lit`
+/// brings it up on the limiter.
+fn red_ink(lit: f32) -> Color {
+    let [printed, hot] = RED.map(Color::rgb_u32);
     printed.lerp(hot, lit)
 }
 
-/// How far the bevelled ends of a step from `from` to `to` degrees run in (degrees).
-fn bevel(from: f32, to: f32) -> f32 {
-    BEVEL[0].min(BEVEL[1] * (to - from).max(0.0))
+/// The outline of the low step from `from` to `to` degrees: its outer edge runs parallel to the
+/// rail from end to end, and its two outer corners are cut off.
+fn step([inner, outer]: [f32; 2], from: f32, to: f32) -> [Vec2; STEP_CORNERS] {
+    let sweep = (to - from).max(0.0);
+    let cut = (CHAMFER[0] / outer).to_degrees().min(CHAMFER[1] * sweep);
+    let low = outer - cut.to_radians() * outer;
+    let mut points = [ray(from) * low; STEP_CORNERS];
+    points[STEP_PIECES + 2] = ray(to) * low;
+    for i in 0..=STEP_PIECES {
+        let t = i as f32 / STEP_PIECES as f32;
+        points[1 + i] = ray(from + cut + (sweep - 2.0 * cut) * t) * outer;
+        points[STEP_PIECES + 3 + i] = ray(to - sweep * t) * inner;
+    }
+    points
 }
 
 /// A band between two radii, over `sweep` degrees from `start` degrees clockwise from 12.
@@ -283,7 +297,7 @@ impl Dial {
         if let Some([from, to]) = zone {
             // Under the rail's lines, which run on over it.
             let cells = if self.compact { CELLS_COMPACT } else { CELLS };
-            p.fill(&band(cells, from, to - from), red_ink(0, light.red));
+            p.fill(&band(cells, from, to - from), red_ink(light.red));
         }
         self.rail(p, scale, light.ring, red.map_or(f32::INFINITY, |[shift, _]| shift));
         if let Some(zone) = zone {
@@ -322,47 +336,42 @@ impl Dial {
     fn rail(&self, p: &mut Painter<'_>, scale: &Scale, warm: f32, shift: f32) {
         let [outer, inner, half, fine] = self.inks.rail.map(|[cool, amber]| cool.lerp(amber, warm));
         let line = |r: f32, w: f32| Shape::arc(Vec2::ZERO, r, w, deg(START - 90.0), deg(SWEEP), Cap::Butt);
-        let marks = |from: u32, thousands: u32, each: u32, reach: f32, w: f32| {
-            let [a, b] = [from, from + thousands].map(|k| scale.angle(k as f32 * 1000.0));
+        let ticks = |from: f32, to: f32, count: u32, reach: f32, w: f32| {
+            let [a, b] = [from, to].map(|k| scale.angle(k * 1000.0));
             Shape::Ticks(
-                TickRing::new(Vec2::ZERO, RAIL_OUT, deg(a - 90.0), deg(b - a), thousands * each + 1)
-                    .minor(RAIL_OUT - reach, w),
+                TickRing::new(Vec2::ZERO, RAIL_OUT, deg(a - 90.0), deg(b - a), count).minor(RAIL_OUT - reach, w),
             )
         };
         let top = scale.top();
+        let hundreds = |from: u32, to: u32| ticks(from as f32, to as f32, (to - from) * 10 + 1, RAIL_IN, 1.0);
+        // The half thousands only: a raised block stands at every whole one.
+        let halves = |w: f32| ticks(0.5, top as f32 - 0.5, top, HALF_IN, w);
         if self.compact {
             p.fill(&line(RAIL_OUT, 2.8), outer);
-            p.fill(&marks(0, top, 2, HALF_IN, 3.0), half);
+            p.fill(&halves(3.0), half);
             return;
         }
         p.fill(&line(RAIL_OUT, 1.3), outer);
         p.fill(&line(RAIL_IN, 1.1), inner);
         if top <= 2 * FINE_K {
-            p.fill(&marks(0, top, 10, RAIL_IN, 1.0), fine);
+            p.fill(&hundreds(0, top), fine);
         } else {
             let from = if shift.is_finite() {
                 scale.thousand_under(shift).min(top - FINE_K)
             } else {
                 top - FINE_K
             };
-            p.fill(&marks(0, FINE_K, 10, RAIL_IN, 1.0), fine);
-            p.fill(&marks(from, top - from, 10, RAIL_IN, 1.0), fine);
+            p.fill(&hundreds(0, FINE_K), fine);
+            p.fill(&hundreds(from, top), fine);
         }
-        p.fill(&marks(0, top, 2, HALF_IN, 1.5), half);
+        p.fill(&halves(1.5), half);
     }
 
     /// The car's low step on the wall behind the red cells, between two angles, and the limiter's
     /// longer rung. Both light up while the engine is on the limiter.
     fn red_step(&self, p: &mut Painter<'_>, [from, to]: [f32; 2], lit: f32) {
-        let [inner, outer] = if self.compact { STEP_COMPACT } else { STEP };
-        let bevel = bevel(from, to);
-        // The face laps its bevels by a hair, or the joint would show the wall.
-        let face = band([inner, outer], from + bevel - 0.05, to - from - 2.0 * bevel + 0.1);
-        p.fill(&face, red_ink(0, lit));
-        for (end, top) in [(from, from + bevel), (to, to - bevel)] {
-            let points = [ray(end) * inner, ray(top) * outer, ray(top) * inner];
-            p.fill(&Shape::Polygon { points: &points }, red_ink(1, lit));
-        }
+        let points = step(if self.compact { STEP_COMPACT } else { STEP }, from, to);
+        p.fill(&Shape::Polygon { points: &points }, red_ink(lit));
         let (rung, width) = (ray(to), if self.compact { 3.0 } else { 2.4 });
         p.fill(&Shape::line(rung * HALF_IN, rung * RAIL_OUT, width), self.inks.print);
     }
@@ -500,22 +509,38 @@ mod tests {
 
     #[test]
     fn printed_red_keeps_under_the_house_level_and_lights_up_on_the_limiter() {
-        for i in 0..RED.len() {
-            assert!(red_ink(i, 0.0).luminance() < 0.2, "RL18");
-            assert!(red_ink(i, 1.0).luminance() > red_ink(i, 0.0).luminance() * 1.5);
-        }
-        assert!(red_ink(0, 1.0).luminance() > 0.3);
+        assert!(red_ink(0.0).luminance() < 0.2, "RL18");
+        assert!(red_ink(1.0).luminance() > 0.3);
     }
 
     #[test]
-    fn the_red_step_keeps_a_face_on_every_car() {
-        // The automatic shift point stands 120 rpm under where the limiter's state begins.
-        for limiter in [4_500.0, 7_050.0, 8_700.0, 14_000.0, 21_500.0] {
+    fn the_red_steps_outer_edge_runs_parallel_to_the_rail_on_every_car() {
+        // The automatic shift point stands 120 rpm under where the limiter's state begins; the last
+        // one is a shift point set far below it.
+        for (limiter, shift) in [
+            (4_500.0, 4_312.0),
+            (8_700.0, 8_449.0),
+            (21_500.0, 21_057.0),
+            (9_000.0, 6_500.0),
+        ] {
             let scale = Scale::new(limiter, false);
-            let [from, to] = [limiter * 0.985 - 120.0, limiter].map(|rpm| scale.angle(rpm));
-            assert!(to - from - 2.0 * bevel(from, to) > 0.19 * (to - from), "{limiter}");
+            let [from, to] = [shift, limiter].map(|rpm| scale.angle(rpm));
+            let points = step(STEP, from, to);
+            let edge = &points[1..=STEP_PIECES + 1];
+            assert!(edge.iter().all(|c| (c.length() - STEP[1]).abs() < 1e-2), "{limiter}");
+            for pair in edge.windows(2) {
+                // A straight piece leaves the circle by less than half a px.
+                assert!(((pair[0] + pair[1]) * 0.5).length() > STEP[1] - 0.5, "{limiter}");
+            }
+            let flat = (edge[0] - edge[STEP_PIECES]).length() / (deg(to - from) * STEP[1]);
+            assert!(flat > 0.19, "{limiter}: {flat}");
+            assert!(points
+                .iter()
+                .all(|c| (STEP[0] - 1e-2..STEP[1] + 1e-2).contains(&c.length())));
         }
-        assert_eq!(bevel(10.0, 10.0), 0.0);
+        assert!(step(STEP, 10.0, 10.0)
+            .iter()
+            .all(|c| c.x.is_finite() && c.y.is_finite()));
     }
 
     #[test]
