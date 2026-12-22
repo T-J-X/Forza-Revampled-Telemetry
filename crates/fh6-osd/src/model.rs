@@ -720,6 +720,16 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
     }
 }
 
+/// Which of the arrows beside its value a row shows, left and right: what a press does there.
+#[cfg(test)]
+pub(crate) fn arrows(row: RowId, ctx: Ctx<'_>) -> (bool, bool) {
+    match kind(row, ctx) {
+        RowKind::Choice | RowKind::Carousel => (true, true),
+        RowKind::Action => (false, true),
+        RowKind::Slider(_) | RowKind::Toggle | RowKind::Info => (false, false),
+    }
+}
+
 /// The row label (sentence case).
 #[must_use]
 pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
@@ -1692,8 +1702,8 @@ fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Ef
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fit::ConfigOnlyFit;
-    use fh6_core::WeatherMode;
+    use crate::fit::{ConfigOnlyFit, EveryRowFit};
+    use fh6_core::{ScrimStyle, WeatherMode};
 
     fn ctx<'a>(cfg: &'a AppConfig, edit: &'a EditState) -> Ctx<'a> {
         Ctx {
@@ -1717,6 +1727,170 @@ mod tests {
             }
         }
         assert_eq!(Tab::Cluster.step(-1), Tab::Controls);
+    }
+
+    /// The labels of the tab called `name`, with everything the overlay's backend offers.
+    fn labels(name: &str, cfg: &AppConfig, edit: &EditState) -> Vec<&'static str> {
+        let tab = Tab::ALL.into_iter().find(|t| t.label() == name);
+        let tab = tab.unwrap_or_else(|| panic!("no tab is called {name}"));
+        let fit = &EveryRowFit;
+        let rows = rows(tab, Ctx { cfg, edit, fit });
+        rows.as_slice().iter().map(|r| label(*r, fit)).collect()
+    }
+
+    #[test]
+    fn what_acts_at_once_stands_beside_cluster_and_the_camera_has_its_own_tab() {
+        // Board Fewer presses r1: Fit acts now, Camera is read by the game at its next start.
+        let names: Vec<&str> = Tab::ALL.into_iter().map(Tab::label).collect();
+        assert_eq!(names, ["Cluster", "Fit", "Colour", "Type & logo", "Camera", "Controls"]);
+        let (cfg, edit) = (AppConfig::default(), EditState::default());
+        assert_eq!(
+            labels("Camera", &cfg, &edit),
+            [
+                "Cockpit FOV",
+                "Hood FOV",
+                "Chase FOV",
+                "Seat height",
+                "Wheel offset",
+                "Camera patch",
+                "Resync camera"
+            ]
+        );
+        assert_eq!(section(RowId::FovCockpit, &edit), Some("Field of view"));
+        assert_eq!(section(RowId::SeatHeight, &edit), Some("Driving position"));
+    }
+
+    #[test]
+    fn a_cover_shows_only_the_sliders_that_act_on_it() {
+        // Which act was read in the covers' code and confirmed by orch-scrim, 2026-12-22.
+        let (mut cfg, edit) = (AppConfig::default(), EditState::default());
+        let box_of = ["Blocker strength", "Blocker width", "Blocker height"];
+        let place = ["Blocker left / right", "Blocker up / down"];
+        for cover in ScrimStyle::ALL {
+            cfg.oem_dash_style = cover;
+            let mut want = vec!["Cluster height", "Cluster scale", "Blocker style"];
+            match cover {
+                ScrimStyle::Off => {}
+                ScrimStyle::Dome => {
+                    want.extend(box_of);
+                    want.extend(["Crown arch", "Corner softness"]);
+                    want.extend(place);
+                    want.extend(["Edge feather", "Steering column gap"]);
+                }
+                _ => {
+                    want.push("Fit factory dash");
+                    want.extend(box_of);
+                    want.extend(place);
+                    want.extend(["Plate margin", "Shadow behind cluster"]);
+                }
+            }
+            assert_eq!(labels("Fit", &cfg, &edit), want, "{cover:?}");
+        }
+        assert_eq!(section(RowId::BlockerStyle, &edit), Some("Factory dash blocker"));
+        // The rows change with the cover, at once.
+        let (mut edit, mut fit) = (edit, EveryRowFit);
+        assert!(adjust(RowId::BlockerStyle, 1, 1, &mut cfg, &mut edit, &mut fit).rows);
+    }
+
+    #[test]
+    fn the_units_have_a_heading_of_their_own_on_controls() {
+        // Lead · Design's term to the board: the rows above them are about buttons.
+        let (cfg, edit) = (AppConfig::default(), EditState::default());
+        let controls = labels("Controls", &cfg, &edit);
+        assert_eq!(controls[controls.len() - 2..], ["Speed units", "Power units"]);
+        assert_eq!(section(RowId::SpeedUnit, &edit), Some("Units"));
+        assert_eq!(section(RowId::PowerUnit, &edit), None);
+        assert!(!labels("Cluster", &cfg, &edit).contains(&"Speed units"));
+    }
+
+    #[test]
+    fn cluster_is_ours_and_the_factory_dash_is_the_cars() {
+        // Board Fewer presses r1, 4f: one word for each of the two.
+        let mut line = Line::new();
+        let check = |words: &str, row: RowId| {
+            let ours = words.to_lowercase().replace("factory dash", "");
+            assert!(!ours.contains("dash"), "{row:?} says \"{words}\"");
+        };
+        let gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        for entry in &fh6_clusters::catalog::CATALOG {
+            for cover in ScrimStyle::ALL {
+                let cfg = AppConfig {
+                    cockpit_hud_style: entry.theme,
+                    oem_dash_style: cover,
+                    ..AppConfig::default()
+                };
+                for edit in [EditState::default(), revs_edit(&gt3)] {
+                    let fit = &EveryRowFit;
+                    let c = Ctx {
+                        cfg: &cfg,
+                        edit: &edit,
+                        fit,
+                    };
+                    for tab in Tab::ALL {
+                        for row in rows(tab, c).as_slice() {
+                            check(label(*row, fit), *row);
+                            section_text(*row, &edit, &mut line);
+                            check(line.as_str(), *row);
+                            help_line(*row, c, &mut line);
+                            check(line.as_str(), *row);
+                        }
+                    }
+                }
+            }
+        }
+        // The charm rows show on no dash yet.
+        for row in [RowId::Charm, RowId::CharmStyle, RowId::CharmSwing] {
+            check(help(row, &EditState::default()).unwrap_or(""), row);
+        }
+    }
+
+    #[test]
+    fn left_brings_the_last_palette_back() {
+        // Board Fewer presses r1, 5.
+        const FRESH: &str = "Right rolls a new palette and keeps it";
+        let mut cfg = AppConfig {
+            color_mode: ColorMode::Random,
+            ..AppConfig::default()
+        };
+        let (mut edit, mut fit) = (EditState::default(), ConfigOnlyFit);
+        let says = |edit: &EditState| help(RowId::Reroll, edit).unwrap_or("").to_string();
+        // A palette kept on every car, and a new one for every car: both come back as they were.
+        for kept in [Some(7), None] {
+            cfg.palette_seed = kept;
+            assert_eq!(says(&edit), FRESH);
+            assert_eq!(arrows(RowId::Reroll, ctx(&cfg, &edit)), (false, true));
+            assert!(!adjust(RowId::Reroll, -1, 1, &mut cfg, &mut edit, &mut fit).changed);
+            assert!(adjust(RowId::Reroll, 1, 1, &mut cfg, &mut edit, &mut fit).changed);
+            assert_ne!(cfg.palette_seed, kept);
+            assert_eq!(says(&edit), "New palette \u{b7} Left brings the last one back");
+            assert_eq!(arrows(RowId::Reroll, ctx(&cfg, &edit)), (true, true));
+            assert!(adjust(RowId::Reroll, -1, 1, &mut cfg, &mut edit, &mut fit).changed);
+            assert_eq!(cfg.palette_seed, kept);
+        }
+        assert_eq!(says(&edit), FRESH);
+        // The switch under it makes a palette of its own: nothing to go back to.
+        adjust(RowId::Reroll, 1, 1, &mut cfg, &mut edit, &mut fit);
+        adjust(RowId::PaletteLock, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(says(&edit), FRESH);
+    }
+
+    #[test]
+    fn the_arrows_beside_a_value_say_what_a_press_does() {
+        let mut cfg = AppConfig::default();
+        let gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        let edit = revs_edit(&gt3);
+        assert_eq!(arrows(RowId::BlockerStyle, ctx(&cfg, &edit)), (true, true));
+        assert_eq!(arrows(RowId::Relearn, ctx(&cfg, &edit)), (false, true));
+        assert_eq!(arrows(RowId::Redline, ctx(&cfg, &edit)), (false, false));
+        assert_eq!(
+            arrows(RowId::ClusterScale, ctx(&cfg, &edit)),
+            (false, false),
+            "its knob says it"
+        );
+        // At Auto the Every car shift point has no knob, and Right starts its scale.
+        assert_eq!(arrows(RowId::ShiftPoint, ctx(&cfg, &edit)), (false, true));
+        cfg.shift_point_pct = Some(0.9);
+        assert_eq!(arrows(RowId::ShiftPoint, ctx(&cfg, &edit)), (false, false));
     }
 
     #[test]
@@ -2346,18 +2520,6 @@ mod tests {
         assert!(cfg.camera_patch_auto);
         assert_eq!(help(RowId::SeatHeight, &edit), Some(CameraApply::NextLaunch.notice()));
 
-        // Every dash-blocker row and the resync action fit on the tab.
-        let r = rows(
-            Tab::Fit,
-            Ctx {
-                cfg: &cfg,
-                edit: &edit,
-                fit: &fit,
-            },
-        );
-        let scrim = r.as_slice().iter().filter(|r| matches!(r, RowId::Scrim(_))).count();
-        assert_eq!(scrim, crate::fit::SCRIM_ROWS.len());
-        assert_eq!(r.as_slice().last(), Some(&RowId::Resync));
         cfg.resync_camera_index = 4;
         adjust(RowId::Resync, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(fit.0, Some(4));
@@ -2537,17 +2699,8 @@ mod tests {
     #[test]
     fn without_a_revs_backend_the_cluster_tab_keeps_its_rows() {
         let rows = car_rows(&EditState::default());
-        let tail = &rows[rows.len() - 4..];
-        assert_eq!(
-            tail,
-            [
-                RowId::SpeedUnit,
-                RowId::PowerUnit,
-                RowId::ShiftPoint,
-                RowId::LimiterStyle
-            ]
-        );
-        assert_eq!(section(RowId::LimiterStyle, &EditState::default()), None);
+        assert_eq!(rows[rows.len() - 2..], [RowId::LimiterStyle, RowId::ShiftPoint]);
+        assert_eq!(section(RowId::LimiterStyle, &EditState::default()), Some("Every car"));
     }
 
     #[test]
@@ -2712,7 +2865,7 @@ mod tests {
     #[test]
     fn on_a_dash_without_a_limiter_light_the_help_line_says_so() {
         // Lead · Design, 2026-12-22: a help line must be true on the dash that is on screen.
-        const NONE: &str = "For your other dashes; this one stays lit on the limiter";
+        const NONE: &str = "For your other clusters; this one stays lit on the limiter";
         let mut cfg = AppConfig {
             cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
             ..AppConfig::default()
@@ -2774,6 +2927,18 @@ mod tests {
         assert!(!adjust_with(RowId::Relearn, -1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3).revs);
         adjust_with(RowId::Relearn, 1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3);
         assert_eq!(edit.revs.car().map(|c| c.learned()), Some(false));
+        // The row stays, and Left brings the car's revs back (board Fewer presses r1, 5).
+        assert!(car_rows(&edit).contains(&RowId::Relearn));
+        format_value(RowId::Relearn, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Forgotten");
+        assert!(help_line(RowId::Relearn, ctx(&cfg, &edit), &mut line));
+        assert_eq!(line.as_str(), "Left brings this car's revs back");
+        assert_eq!(arrows(RowId::Relearn, ctx(&cfg, &edit)), (true, false));
+        assert!(!adjust_with(RowId::Relearn, 1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3).revs);
+        assert!(adjust_with(RowId::Relearn, -1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3).revs);
+        assert_eq!(edit.revs.car().map(|c| c.learned()), Some(true));
+        format_value(RowId::Relearn, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "");
         assert_eq!(cfg, before, "the car's revs never land in config.json");
     }
 }

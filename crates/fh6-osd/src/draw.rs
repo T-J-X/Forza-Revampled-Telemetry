@@ -628,14 +628,7 @@ fn live_zone(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     );
     let (dot, status) = match inp.status {
         // The dyno runs on the current car's revs when there is one (the host sets its engine).
-        LiveStatus::Dyno => (
-            ink.accent(),
-            match inp.ctl.edit.revs {
-                revs::RevsView::Car(_) => "Game paused \u{b7} live dyno on this car's revs",
-                revs::RevsView::NoCar => "Game paused \u{b7} live dyno (sample engine)",
-                revs::RevsView::Hidden => "Game paused \u{b7} live dyno",
-            },
-        ),
+        LiveStatus::Dyno => (ink.accent(), paused_words(&inp.ctl.edit.revs)),
         LiveStatus::Telemetry => (ink.pal.roles.go, "Live telemetry"),
     };
     p.fill(&Shape::circle(vec2(x + 8.0, 342.0), 8.0), dot);
@@ -667,6 +660,22 @@ fn live_zone(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
             let paint = if cand == 0 { ink.muted() } else { ink.ink() };
             echo_value(p, ink, vec2(cx, 860.0), l.as_str(), "", paint);
         }
+    }
+}
+
+/// True while the focused Cluster card names the dash in the live view, so the header leaves its
+/// name out. A car's profile can have a dash of its own: then only the header says which one shows.
+#[cfg(test)]
+fn card_names_live(_ctl: &OsdController, _cfg: &AppConfig, _fit: &dyn CockpitFit) -> bool {
+    false
+}
+
+/// What runs the live view while the game is paused.
+fn paused_words(revs: &revs::RevsView) -> &'static str {
+    match revs {
+        revs::RevsView::Car(_) => "Game paused \u{b7} live dyno on this car's revs",
+        revs::RevsView::NoCar => "Game paused \u{b7} live dyno (sample engine)",
+        revs::RevsView::Hidden => "Game paused \u{b7} live dyno",
     }
 }
 
@@ -1090,6 +1099,17 @@ const FLOOR_BAND: f32 = 24.0;
 /// face (its dark letter is over 10:1 on it).
 const KEY_R: f32 = 18.0;
 const KEY_FACE: f32 = 0.9;
+
+/// How the inner light rises from the top of its band to its flat part: the share of the way,
+/// and the share of the floor's strength there.
+#[cfg(test)]
+const INNER_RISE: [(f32, f32); 3] = [(0.0, 0.0), (0.55, INNER_MID / INNER_FLOOR), (1.0, 1.0)];
+
+/// The cap height the middle card's name is set at, for a name `width` px wide at [`FOCUS_CAP`].
+#[cfg(test)]
+fn card_name_cap(_width: f32) -> f32 {
+    0.0
+}
 
 /// The light a focused piece gives from within: a glow rising from its floor through the bottom
 /// [`INNER_BAND`], under the glass, so the rounded edge bends a band of it into the rim (Liquid
@@ -2338,7 +2358,9 @@ fn field_colour(acc: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fit::EveryRowFit;
     use crate::revs::RevsBackend as _;
+    use fh6_core::ScrimStyle;
 
     #[test]
     fn thumbnails_fit_the_envelope_their_dash_draws_in() {
@@ -2419,32 +2441,99 @@ mod tests {
     fn every_scroll_shows_the_focused_row_its_heading_and_the_last_row_unfaded() {
         let cfg = AppConfig::default();
         let ctl = OsdController::new();
-        let fit = crate::fit::ConfigOnlyFit;
-        let rows = model::rows(Tab::Fit, ctl.ctx(&cfg, &fit));
-        let n = rows.len();
         let visible = ROWS_Y1 - ROWS_Y0;
-        for fi in 0..n {
-            let (geo, total) = geometry(&rows, ctl.ctx(&cfg, &fit), fi);
-            let s = scroll_target(&geo[..n], fi, total);
-            let g = geo[fi];
-            let top = ROWS_Y0 + g.top - s;
-            assert!(
-                (edge_fade(top, top + g.h) - 1.0).abs() < 1e-3,
-                "row {fi} in full view at scroll {s}"
-            );
-            if g.section {
-                let y = top - g.gap - 30.0;
-                assert!(edge_fade(y - 18.0, y + 18.0) > 0.99, "row {fi}'s heading shows");
-            }
-            if fi + 1 == n {
-                let last = geo[n - 1];
-                let top = ROWS_Y0 + last.top - s;
+        for tab in Tab::ALL {
+            let ctx = ctl.ctx(&cfg, &EveryRowFit);
+            let rows = model::rows(tab, ctx);
+            let n = rows.len();
+            for (fi, row) in rows.as_slice().iter().enumerate() {
+                let (geo, total) = geometry(&rows, ctx, fi);
+                let s = scroll_target(&geo[..n], fi, total);
+                let g = geo[fi];
+                let top = ROWS_Y0 + g.top - s;
                 assert!(
-                    edge_fade(top, top + last.h) > 0.99,
-                    "the last row is not faded at the end"
+                    (edge_fade(top, top + g.h) - 1.0).abs() < 1e-3,
+                    "{row:?} in full view at scroll {s}"
                 );
-                assert!(s <= total - visible + EDGE_FADE + 0.5);
+                if g.section {
+                    let y = top - g.gap - 30.0;
+                    assert!(edge_fade(y - 18.0, y + 18.0) > 0.99, "{row:?}'s heading shows");
+                }
+                if fi + 1 == n {
+                    assert!(s <= (total - visible + EDGE_FADE).max(0.0) + 0.5, "{tab:?} ends at {s}");
+                }
             }
+        }
+    }
+
+    #[test]
+    fn the_light_under_the_focused_row_rises_evenly() {
+        // Board Fewer presses r1, 4d: a jump in its slope draws a line across the glass.
+        let slope = |w: &[(f32, f32)]| (w[1].1 - w[0].1) / (w[1].0 - w[0].0);
+        let slopes: Vec<f32> = INNER_RISE.windows(2).map(slope).collect();
+        assert_eq!(
+            (INNER_RISE[0], INNER_RISE[INNER_RISE.len() - 1]),
+            ((0.0, 0.0), (1.0, 1.0))
+        );
+        for w in slopes.windows(2) {
+            assert!(w[1] >= w[0] && w[1] - w[0] < 0.8, "slopes {slopes:?}");
+        }
+    }
+
+    #[test]
+    fn a_paused_game_shows_a_demo_drive() {
+        // Board Fewer presses r1, 4g: nobody asked for a dyno.
+        let car = crate::revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, None);
+        assert_eq!(
+            paused_words(&car.view()),
+            "Game paused \u{b7} demo drive with this car's revs"
+        );
+        for revs in [revs::RevsView::NoCar, revs::RevsView::Hidden] {
+            assert_eq!(paused_words(&revs), "Game paused \u{b7} demo drive");
+        }
+    }
+
+    #[test]
+    fn the_header_leaves_the_name_to_the_cluster_card() {
+        // Board Fewer presses r1, 4a: one name, one place.
+        let (cfg, fit) = (AppConfig::default(), EveryRowFit);
+        let mut ctl = OsdController::new();
+        ctl.open(&cfg, View::Cockpit);
+        for tab in Tab::ALL {
+            for row in model::rows(tab, ctl.ctx(&cfg, &fit)).as_slice() {
+                assert!(ctl.focus_row(tab, *row, &cfg, &fit));
+                assert_eq!(card_names_live(&ctl, &cfg, &fit), *row == RowId::Cluster, "{row:?}");
+            }
+        }
+        // The live view shows the dash of the car's profile, not the one on the card.
+        assert!(ctl.focus_row(Tab::Cluster, RowId::Cluster, &cfg, &fit));
+        let picked = model::theme_for_view(&cfg, View::Cockpit);
+        ctl.edit.live_dash = Some(model::theme_step(picked, 1));
+        assert!(!card_names_live(&ctl, &cfg, &fit));
+        ctl.edit.live_dash = Some(picked);
+        assert!(card_names_live(&ctl, &cfg, &fit));
+        // The keyboard covers the card.
+        ctl.start_keyboard(&cfg);
+        assert!(!card_names_live(&ctl, &cfg, &fit));
+    }
+
+    #[test]
+    fn the_middle_dash_is_named_under_its_card() {
+        // Board Fewer presses r1, 4a: as large as the focused row's words, and smaller only for a
+        // name wider than its card, down to 40 px.
+        let (fonts, _, strong) = shipped_fonts_and_strong();
+        let full = TextStyle::new(strong, FOCUS_CAP);
+        for e in &fh6_clusters::catalog::CATALOG {
+            let width = fonts.measure(e.display, &full).width;
+            let cap = card_name_cap(width);
+            assert!((40.0..=FOCUS_CAP).contains(&cap), "{} at {cap}", e.display);
+            let set = width * cap / FOCUS_CAP;
+            assert!(set <= CENTRE_W + 0.5 || cap == 40.0, "{} is {set} px", e.display);
+            assert!(
+                cap == FOCUS_CAP || width > CENTRE_W,
+                "{} is smaller than it need be",
+                e.display
+            );
         }
     }
 
@@ -2489,7 +2578,11 @@ mod tests {
             (RowId::WheelOffset, true),
             (RowId::ClusterHeight, false),
         ] {
-            assert!(ctl.focus_row(Tab::Fit, row, &cfg, &fit), "{row:?} is on the Fit tab");
+            let mut tabs = Tab::ALL.into_iter();
+            assert!(
+                tabs.any(|tab| ctl.focus_row(tab, row, &cfg, &fit)),
+                "no tab lists {row:?}"
+            );
             let lift = targets(&ctl, &cfg, &fit, &fonts, frame).echo_lift;
             assert_eq!(lift, if lifted { 1.0 } else { 0.0 }, "{row:?}");
         }
@@ -2739,12 +2832,13 @@ mod tests {
         let (fonts, _) = shipped_fonts();
         let (centres, widths, cap) = tab_slots(&fonts);
         assert!(cap >= 34.0, "tab cap {cap}");
-        for i in 0..4 {
+        let last = Tab::ALL.len() - 1;
+        for i in 0..last {
             let gap = (centres[i + 1] - widths[i + 1] * 0.5) - (centres[i] + widths[i] * 0.5);
             assert!(gap >= 2.0 * TAB_FILL_PAD, "gap {gap} after tab {i}");
         }
         assert!(centres[0] - widths[0] * 0.5 >= TX - 0.5);
-        assert!(centres[4] + widths[4] * 0.5 <= CX1 - 28.0 + 0.5);
+        assert!(centres[last] + widths[last] * 0.5 <= CX1 - 28.0 + 0.5);
     }
 
     /// The shipped text face and its SemiBold, which the OSD sets keycap letters, the face
@@ -2837,7 +2931,7 @@ mod tests {
         let ctl = OsdController::new();
         let fit = crate::fit::ConfigOnlyFit;
         let rows = model::rows(Tab::Controls, ctl.ctx(&cfg, &fit));
-        assert_eq!(rows.as_slice().last(), Some(&RowId::FaceButtons));
+        assert!(rows.as_slice().contains(&RowId::FaceButtons));
         for fi in 0..rows.len() {
             let (geo, total) = geometry(&rows, ctl.ctx(&cfg, &fit), fi);
             let s = scroll_target(&geo[..rows.len()], fi, total);
@@ -2853,7 +2947,7 @@ mod tests {
     fn every_row_and_help_line_fits_the_column_at_ten_foot_sizes() {
         let (fonts, text, strong) = shipped_fonts_and_strong();
         let ctl = OsdController::new();
-        let fit = crate::fit::ConfigOnlyFit;
+        let (mut roll, mut fit) = (AppConfig::default(), EveryRowFit);
         let focus = TextStyle::new(text, FOCUS_CAP);
         // The help line is set in SemiBold (help_style).
         let help = TextStyle::new(strong, HELP_CAP);
@@ -2869,8 +2963,13 @@ mod tests {
         manual.apply(crate::revs::RevsEdit::Mode(crate::revs::RevsMode::Manual));
         let unlearned = crate::revs::FixedRevs::car("2025 BMW M4 CS", 800.0, 17_600.0, None);
         learned.apply(crate::revs::RevsEdit::ShiftLights(false));
-        let mut edits = vec![ctl.edit.clone(), overridden];
-        for revs in [learned, manual, unlearned, crate::revs::FixedRevs::no_car()] {
+        // Relearn and Re-roll after a press, when Left brings the last ones back.
+        let mut forgotten = manual;
+        forgotten.apply(crate::revs::RevsEdit::Relearn);
+        let mut rolled = ctl.edit.clone();
+        model::adjust(RowId::Reroll, 1, 1, &mut roll, &mut rolled, &mut fit);
+        let mut edits = vec![ctl.edit.clone(), overridden, rolled];
+        for revs in [learned, manual, unlearned, forgotten, crate::revs::FixedRevs::no_car()] {
             let mut e = ctl.edit.clone();
             e.revs = revs.view;
             edits.push(e);
@@ -2890,6 +2989,14 @@ mod tests {
             face_light,
             ..AppConfig::default()
         }));
+        // Every cover, with a random palette and with colours of your own: each shows its own rows.
+        for color_mode in [fh6_core::ColorMode::Random, fh6_core::ColorMode::Custom] {
+            configs.extend(ScrimStyle::ALL.map(|oem_dash_style| AppConfig {
+                color_mode,
+                oem_dash_style,
+                ..AppConfig::default()
+            }));
+        }
         let mut help_line = Line::new();
         for (cfg, edit) in configs.iter().flat_map(|c| edits.iter().map(move |e| (c, e))) {
             let ctx = Ctx { cfg, edit, fit: &fit };
@@ -2911,11 +3018,11 @@ mod tests {
                     let tag = 0.0;
                     // What sits right of the value: both chevrons or a switch. Unfocused, the
                     // Cluster row reads as a choice; focused it is its card.
-                    let extra = match model::kind(*row, ctx) {
-                        RowKind::Choice | RowKind::Carousel => 2.0 * 36.0 + 18.0,
-                        RowKind::Toggle => 96.0 + 24.0,
-                        RowKind::Action => 36.0,
-                        _ => 0.0,
+                    let extra = match (model::kind(*row, ctx), model::arrows(*row, ctx)) {
+                        (RowKind::Toggle, _) => 96.0 + 24.0,
+                        (_, (true, true)) => 2.0 * 36.0 + 18.0,
+                        (_, (false, false)) => 0.0,
+                        _ => 36.0,
                     };
                     let room = (VX - TX) - (label + 48.0 + tag + value + extra);
                     assert!(room >= 0.0, "{tab:?} {row:?} ({:?}): {} px short", edit.revs, -room);

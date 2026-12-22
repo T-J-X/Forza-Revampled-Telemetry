@@ -321,6 +321,26 @@ impl CockpitFit for ConfigOnlyFit {
     }
 }
 
+/// A backend that offers every row the overlay's own does, and touches no file.
+#[cfg(test)]
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct EveryRowFit;
+
+#[cfg(test)]
+impl CockpitFit for EveryRowFit {
+    fn camera_changed(&mut self, cfg: &AppConfig) -> CameraApply {
+        ConfigOnlyFit.camera_changed(cfg)
+    }
+
+    fn can_resync(&self) -> bool {
+        true
+    }
+
+    fn can_learn(&self) -> bool {
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

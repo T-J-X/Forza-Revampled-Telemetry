@@ -1,8 +1,8 @@
 //! 4K kit renders of the OSD: every tab, focus and slider states, the keyboard and the
-//! remapper, plus GPU timings for `docs/perf/osd.md`, the motion sequence
-//! (`osd/sequence/frame_NNN.png`, for `visual-review flash` and `motion`) and the OSD's product
-//! page (`osd/index.html`, no script). The OSD is driven through the same `OsdHost` the overlay
-//! uses, with the live dyno feeding the live cluster and the carousel.
+//! remapper, plus GPU timings for `docs/perf/osd.md`, two motion runs (`osd/sequence/` and
+//! `osd/keyboard_hold/`, `frame_NNN.png` each, for `visual-review flash` and `motion`) and the
+//! OSD's product page (`osd/index.html`, no script). The OSD is driven through the same `OsdHost`
+//! the overlay uses, with the live dyno feeding the live cluster and the carousel.
 use crate::cluster::{inline_html, PAGE_CSS};
 use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::binnacle;
@@ -48,29 +48,97 @@ const DRIVE_CROP: [u32; 4] = [630, 400, 1120, 1060];
 /// The OSD's GPU budget for a whole frame at 4K (ms).
 const BUDGET_MS: f64 = 1.5;
 
-/// The motion sequence at 60 fps, as `(frame, buttons held from that frame on)`: the menu opens
-/// on the cockpit FOV row, right is held for a second (hold-to-repeat, the WCAG flash test's
-/// span), released, focus moves down a row, and RB changes the tab.
-const SEQUENCE: [(u32, u16); 7] = [(0, 0), (24, RIGHT), (84, 0), (108, DOWN), (112, 0), (144, RB), (148, 0)];
-/// Frames in the sequence (3 s).
-const SEQUENCE_FRAMES: u32 = 180;
-/// The sequence's frames are the 4K frame at half size (`visual-review flash --scale 2`).
+/// A motion run at 60 fps, from the frame the menu opens on.
+struct Motion {
+    /// Its folder under `osd/`.
+    dir: &'static str,
+    /// The row the menu opens on; the custom name's comes with the keyboard open.
+    row: RowId,
+    /// The driver's name in the config.
+    driver: &'static str,
+    /// The buttons, as `(frame, held from that frame on)`.
+    steps: &'static [(u32, u16)],
+    /// How many frames it has.
+    frames: u32,
+}
+
+/// The motion sequence (3 s): the menu opens on the cockpit FOV row, right is held for a second
+/// (hold-to-repeat, the WCAG flash test's span), released, focus moves down a row, and RB changes
+/// the tab.
+const SEQUENCE: Motion = Motion {
+    dir: "sequence",
+    row: RowId::FovCockpit,
+    driver: crate::DRIVER_NAME,
+    steps: &[(0, 0), (24, RIGHT), (84, 0), (108, DOWN), (112, 0), (144, RB), (148, 0)],
+    frames: 180,
+};
+
+/// LB held on the keyboard for 1.25 s: the press takes one letter, and from 0.4 s on ten more go
+/// in a second, back to the name alone.
+const KEYBOARD_HOLD: Motion = Motion {
+    dir: "keyboard_hold",
+    row: RowId::CustomName,
+    driver: "TJX WHEELDASH",
+    steps: &[(0, 0), (24, LB), (99, 0)],
+    frames: 132,
+};
+
+/// The runs' frames are the 4K frame at half size (`visual-review flash --scale 2`).
 const SEQUENCE_FACTOR: u32 = 2;
 /// The product page's reel plays every `REEL_STEP`th frame as a thumbnail, at half speed.
 const REEL_STEP: u32 = 2;
 
-/// The buttons held at `frame` of the sequence.
-fn sequence_held(frame: u32) -> u16 {
-    SEQUENCE
-        .iter()
-        .rev()
-        .find(|(at, _)| *at <= frame)
-        .map_or(0, |(_, held)| *held)
+impl Motion {
+    /// The buttons held at `frame`.
+    fn held(&self, frame: u32) -> u16 {
+        self.steps
+            .iter()
+            .rev()
+            .find(|(at, _)| *at <= frame)
+            .map_or(0, |(_, held)| *held)
+    }
+
+    /// The controller's state at `frame`.
+    fn input(&self, frame: u32, cfg: &AppConfig) -> NavInput {
+        let held = self.held(frame);
+        let before = frame.checked_sub(1).map_or(0, |f| self.held(f));
+        NavInput {
+            held,
+            pressed: held & !before,
+            released: before & !held,
+            now: Duration::from_secs_f32(frame as f32 * DT),
+            toggle_mask: cfg.osd_toggle_mask,
+            hold_ms: cfg.osd_hold_ms,
+        }
+    }
+
+    /// The config the run starts from.
+    fn config(&self) -> AppConfig {
+        AppConfig {
+            custom_driver_name: self.driver.into(),
+            ..review_config()
+        }
+    }
+
+    /// Opens the menu on the run's row.
+    fn open(&self, host: &mut OsdHost, cfg: &AppConfig) {
+        host.open(cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        focus(host, cfg, self.row);
+        if self.row == RowId::CustomName {
+            host.ctl.start_keyboard(cfg);
+        }
+    }
 }
 
-fn focus(host: &mut OsdHost, cfg: &AppConfig, tab: Tab, row: RowId) {
-    if !host.focus_row(tab, row, cfg) {
-        eprintln!("OSD preview: {row:?} is not on {tab:?} with this config; focusing the first row");
+/// Focuses `row` on the tab that lists it.
+/// The OSD as the overlay runs it, for a review state or a motion run.
+fn review_host(tokens: &Tokens) -> OsdHost {
+    OsdHost::new(tokens, Box::new(ConfigOnlyFit))
+}
+
+fn focus(host: &mut OsdHost, cfg: &AppConfig, row: RowId) {
+    if !Tab::ALL.into_iter().any(|tab| host.focus_row(tab, row, cfg)) {
+        eprintln!("OSD preview: no tab lists {row:?} with this config");
     }
 }
 
@@ -93,7 +161,7 @@ fn custom_accent(host: &mut OsdHost, cfg: &mut AppConfig, hex: &str) -> Duration
     cfg.accent_hex = hex.into();
     // Opened again, as the overlay would with this config, so the colour rows read it.
     host.open(cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
-    focus(host, cfg, Tab::Colour, RowId::ColourMode);
+    focus(host, cfg, RowId::ColourMode);
     Duration::ZERO
 }
 
@@ -112,14 +180,14 @@ fn review_car(learned: bool) -> FixedRevs {
 /// Gives the OSD `revs` for the current car and focuses `row` on the Cluster tab.
 fn revs_state(host: &mut OsdHost, cfg: &AppConfig, revs: FixedRevs, row: RowId) -> Duration {
     host.set_revs(Box::new(revs));
-    focus(host, cfg, Tab::Cluster, row);
+    focus(host, cfg, row);
     Duration::ZERO
 }
 
 /// Focuses the dash blocker's style row with `style` picked, so the live view shows it.
 fn blocker_state(host: &mut OsdHost, cfg: &mut AppConfig, style: ScrimStyle) -> Duration {
     cfg.oem_dash_style = style;
-    focus(host, cfg, Tab::Fit, RowId::BlockerStyle);
+    focus(host, cfg, RowId::BlockerStyle);
     Duration::ZERO
 }
 
@@ -138,7 +206,7 @@ const REVIEW_CHARM: CharmDecl = CharmDecl {
 fn cluster_card_state(host: &mut OsdHost, cfg: &mut AppConfig, theme: ClusterTheme) -> Duration {
     cfg.cockpit_hud_style = theme;
     host.open(cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
-    focus(host, cfg, Tab::Cluster, RowId::Cluster);
+    focus(host, cfg, RowId::Cluster);
     Duration::ZERO
 }
 
@@ -148,7 +216,7 @@ fn charm_state(host: &mut OsdHost, cfg: &mut AppConfig, theme: ClusterTheme, sty
     cfg.set_charm(theme, true);
     cfg.set_charm_style(theme, style);
     host.ctl.edit.charm_override = Some((theme, REVIEW_CHARM));
-    focus(host, cfg, Tab::Cluster, row);
+    focus(host, cfg, row);
 }
 
 const STATES: &[OsdState] = &[
@@ -157,7 +225,7 @@ const STATES: &[OsdState] = &[
         caption: "Cluster tab · the Cluster card focused (three live thumbnails, the count within the category)",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Cluster, RowId::Cluster);
+            focus(h, c, RowId::Cluster);
             Duration::ZERO
         },
     },
@@ -166,7 +234,7 @@ const STATES: &[OsdState] = &[
         caption: "Cluster tab · editing the Hood view (live view follows)",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Cluster, RowId::EditView);
+            focus(h, c, RowId::EditView);
             press(h, c, 0, RIGHT, RIGHT);
             Duration::from_millis(100)
         },
@@ -177,7 +245,7 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| {
             c.color_mode = ColorMode::Custom;
-            focus(h, c, Tab::Colour, RowId::Hue);
+            focus(h, c, RowId::Hue);
             Duration::ZERO
         },
     },
@@ -188,7 +256,7 @@ const STATES: &[OsdState] = &[
         setup: |h, c| {
             c.color_mode = ColorMode::Random;
             c.palette_seed = Some(4242);
-            focus(h, c, Tab::Colour, RowId::Reroll);
+            focus(h, c, RowId::Reroll);
             Duration::ZERO
         },
     },
@@ -197,7 +265,7 @@ const STATES: &[OsdState] = &[
         caption: "Type & logo tab · font choice focused",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Type, RowId::Font);
+            focus(h, c, RowId::Font);
             Duration::ZERO
         },
     },
@@ -206,7 +274,7 @@ const STATES: &[OsdState] = &[
         caption: "Fit & camera · cockpit FOV: the echo lifts over the rendered driving position",
         drive: true,
         setup: |h, c| {
-            focus(h, c, Tab::Fit, RowId::FovCockpit);
+            focus(h, c, RowId::FovCockpit);
             Duration::ZERO
         },
     },
@@ -216,7 +284,7 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| {
             c.cockpit_height_offset_px = 64.0;
-            focus(h, c, Tab::Fit, RowId::ClusterHeight);
+            focus(h, c, RowId::ClusterHeight);
             Duration::ZERO
         },
     },
@@ -225,7 +293,7 @@ const STATES: &[OsdState] = &[
         caption: "Fit & camera · dash blocker rows (scrolled)",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Fit, RowId::Scrim(1));
+            focus(h, c, RowId::Scrim(1));
             Duration::ZERO
         },
     },
@@ -234,7 +302,7 @@ const STATES: &[OsdState] = &[
         caption: "Controls tab · hold time slider",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Controls, RowId::HoldTime);
+            focus(h, c, RowId::HoldTime);
             Duration::ZERO
         },
     },
@@ -243,7 +311,7 @@ const STATES: &[OsdState] = &[
         caption: "On-screen keyboard for the custom name",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Type, RowId::CustomName);
+            focus(h, c, RowId::CustomName);
             h.ctl.start_keyboard(c);
             press(h, c, 0, 0, LB);
             press(h, c, 20, RIGHT, RIGHT);
@@ -255,7 +323,7 @@ const STATES: &[OsdState] = &[
         caption: "OSD button remapper mid-capture (View + L3 held)",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Controls, RowId::OsdButton);
+            focus(h, c, RowId::OsdButton);
             h.ctl.start_remap(Duration::ZERO);
             press(h, c, 0, VIEW | 0x0040, VIEW | 0x0040);
             press(h, c, 600, VIEW | 0x0040, 0);
@@ -268,7 +336,7 @@ const STATES: &[OsdState] = &[
         drive: true,
         setup: |h, c| {
             c.driver_seat_height_m = 0.020;
-            focus(h, c, Tab::Fit, RowId::SeatHeight);
+            focus(h, c, RowId::SeatHeight);
             Duration::ZERO
         },
     },
@@ -278,7 +346,7 @@ const STATES: &[OsdState] = &[
         drive: true,
         setup: |h, c| {
             c.steering_wheel_offset_y_m = -0.070;
-            focus(h, c, Tab::Fit, RowId::WheelOffset);
+            focus(h, c, RowId::WheelOffset);
             Duration::ZERO
         },
     },
@@ -307,7 +375,7 @@ const STATES: &[OsdState] = &[
         setup: |h, c| {
             c.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
             h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
-            focus(h, c, Tab::Cluster, RowId::Housing);
+            focus(h, c, RowId::Housing);
             Duration::ZERO
         },
     },
@@ -319,7 +387,7 @@ const STATES: &[OsdState] = &[
             c.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
             c.weather = fh6_core::WeatherMode::Rain;
             h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
-            focus(h, c, Tab::Cluster, RowId::Weather);
+            focus(h, c, RowId::Weather);
             Duration::ZERO
         },
     },
@@ -329,7 +397,7 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| {
             c.logo_zone = LogoZone::Name;
-            focus(h, c, Tab::Type, RowId::LogoZone);
+            focus(h, c, RowId::LogoZone);
             Duration::ZERO
         },
     },
@@ -339,7 +407,7 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| {
             c.logo_zone = LogoZone::Both;
-            focus(h, c, Tab::Type, RowId::LogoZone);
+            focus(h, c, RowId::LogoZone);
             Duration::ZERO
         },
     },
@@ -348,7 +416,7 @@ const STATES: &[OsdState] = &[
         caption: "OLED care · the open OSD after 200 s with no button: dimmed to the idle floor, live cluster and paused game included",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Cluster, RowId::EditView);
+            focus(h, c, RowId::EditView);
             // The last allowed button at 0 s; the frame is drawn 200 s later, 20 s into the dim.
             press(h, c, 0, 0, 0);
             Duration::from_secs(200)
@@ -377,7 +445,7 @@ const STATES: &[OsdState] = &[
         caption: "Cluster tab · the Category row focused: left and right pick a category with a shipped dash, the Cluster row under it one line",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Cluster, RowId::Category);
+            focus(h, c, RowId::Category);
             Duration::ZERO
         },
     },
@@ -409,7 +477,7 @@ const STATES: &[OsdState] = &[
         caption: "Controls tab · the Gearbox row focused: what each face button does in the car (pictures only; the OSD never reads A, B, X or Y)",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Controls, RowId::FaceButtons);
+            focus(h, c, RowId::FaceButtons);
             Duration::ZERO
         },
     },
@@ -418,7 +486,7 @@ const STATES: &[OsdState] = &[
         caption: "Controls tab · Stats overlay focused: the Gearbox row unfocused under it",
         drive: false,
         setup: |h, c| {
-            focus(h, c, Tab::Controls, RowId::Stats);
+            focus(h, c, RowId::Stats);
             Duration::ZERO
         },
     },
@@ -515,7 +583,7 @@ const STATES: &[OsdState] = &[
             c.cockpit_hud_style = ClusterTheme::T50Floodlit;
             c.face_light = fh6_core::FaceLight::Dark;
             h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
-            focus(h, c, Tab::Cluster, RowId::FaceLight);
+            focus(h, c, RowId::FaceLight);
             Duration::ZERO
         },
     },
@@ -783,7 +851,7 @@ pub fn render_all(
     let mut warm_up = FIRST_WARM_UP;
     for state in STATES.iter().filter(|s| only.is_none_or(|o| s.name.contains(o))) {
         let mut cfg = review_config();
-        let mut host = OsdHost::new(tokens, Box::new(ConfigOnlyFit));
+        let mut host = review_host(tokens);
         host.set_fonts(kit.fonts().families());
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
         let now = (state.setup)(&mut host, &mut cfg);
@@ -959,10 +1027,7 @@ pub(crate) fn clear_backing(kit: &mut Kit) {
     kit.set_refraction_source(None);
 }
 
-/// Renders the motion sequence ([`SEQUENCE`]) over OLED black into `out/osd/sequence/`, every
-/// frame at half size, and returns the product page's reel: every [`REEL_STEP`]th frame as a
-/// thumbnail (paths relative to `out`). The OSD is stepped as the overlay's render loop steps
-/// it: input, `prepare`, the live cluster's `update`, the OSD's `update`, then the draw.
+/// Renders both motion runs, and returns the product page's reel: the [`SEQUENCE`]'s.
 #[allow(clippy::too_many_arguments)]
 pub fn render_sequence(
     ctx: &GpuContext,
@@ -973,38 +1038,46 @@ pub fn render_sequence(
     logo: &Logo,
     out: &Path,
 ) -> Result<Vec<String>> {
+    render_motion(ctx, kit, tokens, assets, cars, logo, out, &KEYBOARD_HOLD)?;
+    render_motion(ctx, kit, tokens, assets, cars, logo, out, &SEQUENCE)
+}
+
+/// Renders `run` over OLED black into its folder, every frame at half size, and returns every
+/// [`REEL_STEP`]th frame as a thumbnail (paths relative to `out`). The OSD is stepped as the
+/// overlay's render loop steps it: input, `prepare`, the live cluster's `update`, the OSD's
+/// `update`, then the draw.
+#[allow(clippy::too_many_arguments)]
+fn render_motion(
+    ctx: &GpuContext,
+    kit: &mut Kit,
+    tokens: &Tokens,
+    assets: Option<&Path>,
+    cars: &CarDatabase,
+    logo: &Logo,
+    out: &Path,
+    run: &Motion,
+) -> Result<Vec<String>> {
     let target = Offscreen::new(&ctx.device, W, H);
     let frame = Frame::new((W, H));
-    let mut cfg = review_config();
+    let mut cfg = run.config();
     let view = View::Cockpit;
     let mut live = Live::new(ctx, kit, tokens, assets, cars, logo, &cfg, view, None);
     // The dash is already running when the menu opens.
     for _ in 0..45 {
         live.tick(tokens, &cfg, |_| {});
     }
-    let mut host = OsdHost::new(tokens, Box::new(ConfigOnlyFit));
+    let mut host = review_host(tokens);
     host.set_fonts(kit.fonts().families());
-    host.open(&cfg, view, cfg.cockpit_anchor_x as f32);
-    focus(&mut host, &cfg, Tab::Fit, RowId::FovCockpit);
+    run.open(&mut host, &cfg);
     let base = Layout::from_config(&cfg, tokens, view, (W, H));
-    let dir = out.join("osd").join("sequence");
-    let thumbs = out.join("_thumbs/osd/sequence");
+    let dir = out.join("osd").join(run.dir);
+    let thumbs = out.join("_thumbs/osd").join(run.dir);
     std::fs::create_dir_all(&dir)?;
     std::fs::create_dir_all(&thumbs)?;
     let mut reel = Vec::new();
-    let mut before = 0;
-    for f in 0..SEQUENCE_FRAMES {
-        let held = sequence_held(f);
-        let now = Duration::from_secs_f32(f as f32 * DT);
-        let input = NavInput {
-            held,
-            pressed: held & !before,
-            released: before & !held,
-            now,
-            toggle_mask: cfg.osd_toggle_mask,
-            hold_ms: cfg.osd_hold_ms,
-        };
-        before = held;
+    for f in 0..run.frames {
+        let input = run.input(f, &cfg);
+        let now = input.now;
         host.step(&input, &mut cfg);
         host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg);
         live.tick(tokens, &cfg, |input| host.update(input, kit, frame, &cfg));
@@ -1041,10 +1114,12 @@ pub fn render_sequence(
     }
     clear_backing(kit);
     if ctx.has_failed() {
-        return Err("wgpu reported an error rendering the OSD sequence".into());
+        return Err(format!("wgpu reported an error rendering the OSD's {}", run.dir).into());
     }
     println!(
-        "OSD sequence: {SEQUENCE_FRAMES} frames at 60 fps written to {}",
+        "OSD {}: {} frames at 60 fps written to {}",
+        run.dir,
+        run.frames,
         dir.display()
     );
     Ok(reel)
@@ -1204,13 +1279,47 @@ mod tests {
 
     #[test]
     fn the_sequence_holds_right_for_a_full_second_and_ends_released() {
-        assert_eq!(sequence_held(0), 0);
-        let held = (0..SEQUENCE_FRAMES).filter(|f| sequence_held(*f) == RIGHT).count();
+        assert_eq!(SEQUENCE.held(0), 0);
+        let held = (0..SEQUENCE.frames).filter(|f| SEQUENCE.held(*f) == RIGHT).count();
         assert_eq!(held, 60, "WCAG's count test needs one second of the held state");
-        assert_eq!(sequence_held(110), DOWN);
-        assert_eq!(sequence_held(146), RB);
-        assert_eq!(sequence_held(SEQUENCE_FRAMES - 1), 0);
-        assert!(SEQUENCE.windows(2).all(|w| w[0].0 < w[1].0), "steps are in frame order");
+        assert_eq!(SEQUENCE.held(110), DOWN);
+        assert_eq!(SEQUENCE.held(146), RB);
+        for run in [&SEQUENCE, &KEYBOARD_HOLD] {
+            assert_eq!(run.held(run.frames - 1), 0, "{}", run.dir);
+            assert!(
+                run.steps.windows(2).all(|w| w[0].0 < w[1].0),
+                "{}: steps are in frame order",
+                run.dir
+            );
+        }
+    }
+
+    #[test]
+    fn lb_held_on_the_keyboard_goes_back_to_the_name() {
+        // One letter at once, none before 0.4 s, then ten a second.
+        let mut cfg = KEYBOARD_HOLD.config();
+        let mut host = review_host(&Tokens::default());
+        KEYBOARD_HOLD.open(&mut host, &cfg);
+        let mut names = Vec::new();
+        for f in 0..KEYBOARD_HOLD.frames {
+            host.step(&KEYBOARD_HOLD.input(f, &cfg), &mut cfg);
+            names.push(host.ctl.keyboard().result().to_owned());
+        }
+        assert_eq!(names[23], "TJX WHEELDASH");
+        assert_eq!(names[24], "TJX WHEELDAS", "the press takes one at once");
+        assert_eq!(names[47], "TJX WHEELDAS", "a press of under 0.4 s takes no second");
+        assert_eq!(names[49], "TJX WHEELDA");
+        assert_eq!(names[98], "TJX", "then ten a second");
+        assert_eq!(names.last().map(String::as_str), Some("TJX"));
+    }
+
+    #[test]
+    fn the_fit_tab_is_rendered_with_the_row_the_overlay_has() {
+        // The overlay can learn where a car's own dash stands, so it offers "Fit factory dash".
+        let cfg = review_config();
+        let mut host = review_host(&Tokens::default());
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        assert!(host.focus_row(Tab::Fit, RowId::LearnGauges, &cfg));
     }
 
     #[test]

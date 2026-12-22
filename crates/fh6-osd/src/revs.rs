@@ -119,6 +119,8 @@ pub struct CarRevsView {
     /// The car has no gears to shift (an EV, once the API verifies it): no shift cue at all,
     /// whatever the driver set (rev-limiter spec RL17).
     pub ev: bool,
+    /// The driver had its learned revs forgotten in this menu, and Left still brings them back.
+    pub forgotten: bool,
 }
 
 impl CarRevsView {
@@ -189,6 +191,8 @@ pub enum RevsEdit {
     ShiftLights(bool),
     /// Forget what was learned on this car; it learns again.
     Relearn,
+    /// Bring back what [`RevsEdit::Relearn`] forgot, until the menu closes.
+    BringBack,
 }
 
 /// The car-aware revs backend behind the "This car" rows.
@@ -205,6 +209,9 @@ pub trait RevsBackend: Send {
     /// What the host knows of the current car this frame (the overlay's render loop). A
     /// backend that keeps its own car ignores it.
     fn sync(&mut self, _now: &RevsNow<'_>) {}
+
+    /// The menu has closed: what Left could still bring back is final.
+    fn settle(&mut self) {}
 
     /// The current car's revs as the dash should use them now, edits not yet saved included,
     /// for the live dyno's frames. `None`: the host resolves them itself.
@@ -445,6 +452,7 @@ impl<S: RevsStore> RevsBackend for LiveRevs<S> {
             shift_lights: !o.no_shift_cue,
             // One forward gear: the profile's GearCount, or learned on this car (an EV).
             ev: o.gear_count == Some(1) || learned.top_gear == 1,
+            forgotten: false,
         })
     }
 
@@ -494,6 +502,7 @@ impl<S: RevsStore> RevsBackend for LiveRevs<S> {
                 self.relearn_from = Some(self.learned.revision);
                 return;
             }
+            RevsEdit::BringBack => return,
             RevsEdit::Mode(_) | RevsEdit::Redline(_) | RevsEdit::Shift(_) | RevsEdit::ShiftLights(_) => return,
         }
         self.edit(o);
@@ -602,6 +611,7 @@ impl FixedRevs {
                 learned_shift_rpm: learned.map(|l| l.1),
                 shift_lights: true,
                 ev: false,
+                forgotten: false,
             }),
             auto,
         }
@@ -664,6 +674,7 @@ impl RevsBackend for FixedRevs {
                     (car.redline_rpm, car.redline_from, car.shift_rpm, car.shift_from) = self.auto;
                 }
             }
+            RevsEdit::BringBack => {}
             RevsEdit::Redline(_) | RevsEdit::Shift(_) => {}
         }
     }
@@ -994,6 +1005,8 @@ mod tests {
         let learned = learned_gt3();
         live.sync(&now(&learned, None, None));
         live.apply(RevsEdit::Relearn);
+        assert_eq!(live_car(&live).redline_from, RedlineFrom::Game);
+        live.settle();
         assert_eq!(store.last(), Some((GT3, None)), "asked the learner and the file");
         let c = live_car(&live);
         assert_eq!((c.redline_from, c.shift_from), (RedlineFrom::Game, ShiftFrom::Default));
@@ -1009,6 +1022,66 @@ mod tests {
         live.sync(&now(&fresh, None, None));
         assert!(live.relearn_from.is_none());
         assert_eq!(live_car(&live).learned_redline_rpm, None);
+    }
+
+    #[test]
+    fn left_brings_a_cars_revs_back_until_the_menu_closes() {
+        // Board Fewer presses r1, 5: one press must not lose what the car took laps to learn.
+        let store = Recorder::default();
+        let mut live = LiveRevs::new(store.clone());
+        let learned = learned_gt3();
+        live.sync(&now(&learned, None, None));
+        let before = live_car(&live);
+        assert!(!before.forgotten);
+        live.apply(RevsEdit::Relearn);
+        let c = live_car(&live);
+        assert_eq!(
+            (c.forgotten, c.learned(), c.redline_from),
+            (true, false, RedlineFrom::Game)
+        );
+        assert_eq!(
+            live.car_revs().map(|r| r.learned.cut()),
+            Some(None),
+            "the dash forgets too"
+        );
+        assert_eq!(store.last(), None, "nothing is lost yet");
+        // The learner goes on underneath: another gear learned changes nothing on screen.
+        let more = LearnedRevs { revision: 5, ..learned };
+        live.sync(&now(&more, None, None));
+        assert!(live_car(&live).forgotten);
+        live.apply(RevsEdit::BringBack);
+        assert_eq!(live_car(&live), before);
+        live.settle();
+        assert_eq!(store.last(), None, "brought back, so the close forgets nothing");
+
+        // Forgotten and closed: final, and asked for once.
+        live.apply(RevsEdit::Relearn);
+        live.settle();
+        live.settle();
+        assert_eq!(store.0.lock().map(|v| v.len()).unwrap_or(0), 1);
+        assert_eq!(store.last(), Some((GT3, None)));
+        let c = live_car(&live);
+        assert_eq!((c.forgotten, c.learned()), (false, false));
+        live.apply(RevsEdit::BringBack);
+        assert!(!live_car(&live).learned(), "Left has nothing to bring back now");
+    }
+
+    #[test]
+    fn a_car_forgotten_in_the_menu_stays_forgotten_when_the_next_one_comes() {
+        let store = Recorder::default();
+        let mut live = LiveRevs::new(store.clone());
+        let learned = learned_gt3();
+        live.sync(&now(&learned, None, None));
+        live.apply(RevsEdit::Relearn);
+        let next = RevsNow {
+            car_ordinal: GT3 + 1,
+            ..now(&learned, None, None)
+        };
+        live.sync(&next);
+        assert_eq!(store.last(), Some((GT3, None)), "the car it was asked for");
+        assert!(!live_car(&live).forgotten);
+        live.settle();
+        assert_eq!(store.0.lock().map(|v| v.len()).unwrap_or(0), 1);
     }
 
     #[test]
@@ -1093,5 +1166,19 @@ mod tests {
         assert_eq!((c.shift_rpm, c.shift_from), (7350.0, ShiftFrom::Default));
         assert!(!NoRevs.view().shown());
         assert!(FixedRevs::no_car().view.shown());
+    }
+
+    #[test]
+    fn a_preview_car_gets_its_learned_revs_back_too() {
+        let mut revs = FixedRevs::car("2025 BMW M4 CS", 800.0, 7600.0, Some((7500.0, 7400.0)));
+        let before = revs;
+        revs.apply(RevsEdit::Relearn);
+        assert!(car(&revs).forgotten);
+        revs.apply(RevsEdit::BringBack);
+        assert_eq!(revs.view(), before.view());
+        revs.apply(RevsEdit::Relearn);
+        revs.settle();
+        revs.apply(RevsEdit::BringBack);
+        assert!(!car(&revs).learned() && !car(&revs).forgotten);
     }
 }

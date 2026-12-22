@@ -475,15 +475,16 @@ impl OsdController {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fit::ConfigOnlyFit;
+    use crate::fit::EveryRowFit;
     use crate::model::RowId;
+    use fh6_core::ScrimStyle;
 
     const MS: fn(u64) -> Duration = Duration::from_millis;
 
     struct Rig {
         ctl: OsdController,
         cfg: AppConfig,
-        fit: ConfigOnlyFit,
+        fit: EveryRowFit,
         revs: Box<dyn RevsBackend>,
         held: u16,
     }
@@ -496,7 +497,7 @@ mod tests {
             Self {
                 ctl,
                 cfg,
-                fit: ConfigOnlyFit,
+                fit: EveryRowFit,
                 revs: Box::new(crate::revs::NoRevs),
                 held: 0,
             }
@@ -509,22 +510,75 @@ mod tests {
             r.cfg.color_mode = fh6_core::config::ColorMode::Custom;
             let mut revs = crate::revs::FixedRevs::car("Test car", 900.0, 9000.0, None);
             revs.apply(crate::revs::RevsEdit::Mode(crate::revs::RevsMode::Manual));
-            r.ctl.edit.revs = revs.view();
-            r.revs = Box::new(revs);
+            r.drive(revs);
             r
         }
 
-        fn sliders(&self) -> Vec<(Tab, RowId, model::SliderSpec)> {
-            let ctx = self.ctl.ctx(&self.cfg, &self.fit);
-            let mut out = Vec::new();
-            for tab in Tab::ALL {
-                for row in model::rows(tab, ctx).as_slice() {
-                    if let RowKind::Slider(spec) = model::kind(*row, ctx) {
-                        out.push((tab, *row, spec));
+        /// Makes `car` the current car.
+        fn drive(&mut self, car: crate::revs::FixedRevs) {
+            self.ctl.edit.revs = car.view();
+            self.revs = Box::new(car);
+        }
+
+        /// Every slider of the menu once, with a cover that shows it.
+        fn sliders(&mut self) -> Vec<(ScrimStyle, Tab, RowId, model::SliderSpec)> {
+            let mut out: Vec<(ScrimStyle, Tab, RowId, model::SliderSpec)> = Vec::new();
+            for cover in [ScrimStyle::Dome, ScrimStyle::CarbonFrosted] {
+                self.cfg.oem_dash_style = cover;
+                let ctx = self.ctl.ctx(&self.cfg, &self.fit);
+                for tab in Tab::ALL {
+                    for row in model::rows(tab, ctx).as_slice() {
+                        match model::kind(*row, ctx) {
+                            RowKind::Slider(spec) if out.iter().all(|(_, _, r, _)| r != row) => {
+                                out.push((cover, tab, *row, spec));
+                            }
+                            _ => {}
+                        }
                     }
                 }
             }
             out
+        }
+
+        /// The tab that lists `row` now.
+        fn tab_of(&self, row: RowId) -> Tab {
+            let ctx = self.ctl.ctx(&self.cfg, &self.fit);
+            let lists = |tab: &Tab| model::rows(*tab, ctx).as_slice().contains(&row);
+            Tab::ALL
+                .into_iter()
+                .find(lists)
+                .unwrap_or_else(|| panic!("no tab lists {row:?}"))
+        }
+
+        fn focused(&self) -> RowId {
+            self.ctl.focused_row(&self.cfg, &self.fit).expect("a row has the focus")
+        }
+
+        /// The fewest presses of Up, Down, LB and RB from here to every row of the menu.
+        fn presses_to_every_row(&mut self) -> Vec<(Tab, RowId, u32)> {
+            let mut found: Vec<(Tab, RowId, u32)> = Vec::new();
+            let mut edge = vec![self.ctl.clone()];
+            let (mut presses, mut t) = (0, 0);
+            while !edge.is_empty() {
+                let mut next = Vec::new();
+                for ctl in edge {
+                    self.ctl = ctl.clone();
+                    let here = (self.ctl.tab(), self.focused());
+                    if found.iter().any(|(tab, row, _)| (*tab, *row) == here) {
+                        continue;
+                    }
+                    found.push((here.0, here.1, presses));
+                    for button in [UP, DOWN, LB, RB] {
+                        self.ctl = ctl.clone();
+                        t += 100;
+                        self.tap(t, button);
+                        next.push(self.ctl.clone());
+                    }
+                }
+                edge = next;
+                presses += 1;
+            }
+            found
         }
 
         /// Focuses the slider `row` with its value at one end: the low one for `dir` RIGHT.
@@ -582,15 +636,60 @@ mod tests {
     fn bumpers_switch_tabs_and_wrap() {
         let mut r = Rig::new();
         r.tap(0, RB);
-        assert_eq!(r.ctl.tab(), Tab::Colour);
+        assert_eq!(r.ctl.tab().label(), "Fit");
         r.tap(100, LB);
         r.tap(200, LB);
         assert_eq!(r.ctl.tab(), Tab::Controls);
+        r.tap(300, LB);
+        assert_eq!(r.ctl.tab().label(), "Camera");
+    }
+
+    #[test]
+    fn every_setting_is_within_six_presses_of_a_fresh_start() {
+        // Board Fewer presses r1. The old Dome acts on nine sliders, so one of them is at seven.
+        for dash in fh6_clusters::catalog::shipped() {
+            for cover in ScrimStyle::ALL {
+                let mut r = Rig::new();
+                r.cfg.color_mode = fh6_core::ColorMode::Custom;
+                r.cfg.cockpit_hud_style = dash.theme;
+                r.cfg.oem_dash_style = cover;
+                // A learned car shows the most rows: Relearn comes with it.
+                let learned = Some((9000.0, 8900.0));
+                r.drive(crate::revs::FixedRevs::car("Test car", 900.0, 9000.0, learned));
+                let mut far = r.presses_to_every_row();
+                for tab in Tab::ALL {
+                    for row in model::rows(tab, r.ctl.ctx(&r.cfg, &r.fit)).as_slice() {
+                        let reached = far.iter().any(|(t, seen, _)| (t, seen) == (&tab, row));
+                        assert!(reached, "{}, {cover:?}: {row:?} is out of reach", dash.display);
+                    }
+                }
+                far.retain(|(_, _, presses)| *presses > 6);
+                let dome = cover == ScrimStyle::Dome && far.len() == 1 && far[0].2 == 7;
+                assert!(far.is_empty() || dome, "{}, {cover:?}: {far:?}", dash.display);
+            }
+        }
+    }
+
+    #[test]
+    fn a_fresh_start_opens_on_the_cluster_card_and_later_ones_where_you_left() {
+        let mut r = Rig::new();
+        assert_eq!((r.ctl.tab(), r.focused()), (Tab::Cluster, RowId::Cluster));
+        r.tap(0, DOWN);
+        let left = r.focused();
+        assert_ne!(left, RowId::Cluster);
+        r.ctl.open(&r.cfg, View::Cockpit);
+        assert_eq!((r.ctl.tab(), r.focused()), (Tab::Cluster, left));
+        r.tap(100, RB);
+        r.tap(200, DOWN);
+        let left = (r.ctl.tab(), r.focused());
+        r.ctl.open(&r.cfg, View::Cockpit);
+        assert_eq!((r.ctl.tab(), r.focused()), left);
     }
 
     #[test]
     fn up_wraps_on_press_and_clamps_while_held() {
         let mut r = Rig::new();
+        assert!(r.ctl.focus_row(Tab::Cluster, RowId::EditView, &r.cfg, &r.fit));
         let last = model::rows(Tab::Cluster, r.ctl.ctx(&r.cfg, &r.fit)).len() - 1;
         r.tap(0, UP);
         assert_eq!(r.at(), last, "wrapped to the last Cluster row");
@@ -651,9 +750,9 @@ mod tests {
             RowId::Scrim(0),
             RowId::HoldTime,
         ] {
-            assert!(all.iter().any(|(_, r, _)| *r == row), "{row:?} is a slider");
+            assert!(all.iter().any(|(_, _, r, _)| *r == row), "{row:?} is a slider");
         }
-        for (tab, row, spec) in all {
+        for (cover, tab, row, spec) in all {
             for (dir, fps) in [(RIGHT, 60), (RIGHT, 120), (LEFT, 60), (LEFT, 120)] {
                 let gone = |r: &Rig| {
                     let share = spec.fraction(r.value(row));
@@ -664,6 +763,7 @@ mod tests {
                     }
                 };
                 let mut r = Rig::with_every_slider();
+                r.cfg.oem_dash_style = cover;
                 r.at_the_far_end_from(tab, row, dir);
                 assert!(gone(&r) < 1e-3, "{row:?} starts at its end");
                 let mut middle = None;
@@ -696,7 +796,7 @@ mod tests {
         let default = AppConfig::default().wheel_less_cockpit_fov;
         for (dir, fps) in [(RIGHT, 60), (LEFT, 60), (RIGHT, 120), (LEFT, 120)] {
             let mut r = Rig::new();
-            r.at_the_far_end_from(Tab::Fit, RowId::FovCockpit, dir);
+            r.at_the_far_end_from(r.tab_of(RowId::FovCockpit), RowId::FovCockpit, dir);
             let mut stood = 0;
             for i in 0..fps * 4 {
                 r.frame_at(frame_time(i, fps), if i == 0 { dir } else { 0 }, 0);
@@ -712,7 +812,8 @@ mod tests {
         }
         // Single presses walk straight through it, however quick.
         let mut r = Rig::new();
-        assert!(r.ctl.focus_row(Tab::Fit, RowId::FovCockpit, &r.cfg, &r.fit));
+        let tab = r.tab_of(RowId::FovCockpit);
+        assert!(r.ctl.focus_row(tab, RowId::FovCockpit, &r.cfg, &r.fit));
         r.cfg.wheel_less_cockpit_fov = default - 1.0;
         for (i, want) in [default, default + 1.0, default + 2.0].into_iter().enumerate() {
             r.tap(i as u64 * 40, RIGHT);
@@ -720,7 +821,7 @@ mod tests {
         }
         // Off the default a hold leaves at once: the press, and the first repeat after 280 ms.
         let mut r = Rig::new();
-        assert!(r.ctl.focus_row(Tab::Fit, RowId::FovCockpit, &r.cfg, &r.fit));
+        assert!(r.ctl.focus_row(tab, RowId::FovCockpit, &r.cfg, &r.fit));
         let times = changes(&mut r, RIGHT, 120, 1, |r| r.value(RowId::FovCockpit).to_bits());
         assert!(times[0] == 0.0 && (0.279..0.29).contains(&times[1]), "{times:?}");
     }
@@ -760,7 +861,8 @@ mod tests {
         for fps in [60, 120] {
             for (tab, dir) in [(Tab::Fit, DOWN), (Tab::Cluster, DOWN)] {
                 let mut r = Rig::with_every_slider();
-                r.ctl.set_tab(tab);
+                let first = model::rows(tab, r.ctl.ctx(&r.cfg, &r.fit)).as_slice()[0];
+                assert!(r.ctl.focus_row(tab, first, &r.cfg, &r.fit));
                 let times = changes(&mut r, dir, fps, 3, Rig::at);
                 assert_steady(&times, 0.1, fps, "down the list");
                 let last = model::rows(tab, r.ctl.ctx(&r.cfg, &r.fit)).len() - 1;
@@ -780,6 +882,50 @@ mod tests {
             assert!(r.ctl.focus_row(Tab::Cluster, RowId::Cluster, &r.cfg, &r.fit));
             let times = changes(&mut r, RIGHT, fps, 3, |r| model::theme_for_view(&r.cfg, View::Cockpit));
             assert_steady(&times, 0.3, fps, "the Cluster card");
+        }
+    }
+
+    #[test]
+    fn a_held_font_row_shows_each_face_for_a_moment() {
+        for fps in [60, 120] {
+            let mut r = Rig::new();
+            r.ctl.edit.fonts = (1..=46).map(|i| format!("Face {i}")).collect();
+            assert!(r.ctl.focus_row(Tab::Type, RowId::Font, &r.cfg, &r.fit));
+            let times = changes(&mut r, RIGHT, fps, 3, |r| r.cfg.cluster_font.clone());
+            assert_steady(&times, 0.3, fps, "the Font row");
+        }
+    }
+
+    #[test]
+    fn lb_on_the_keyboard_deletes_one_letter_and_more_only_when_held() {
+        // Lead · Design, 2026-12-22: a normal press takes one letter, so a held one waits 0.4 s.
+        let letters = |r: &Rig| r.ctl.keyboard().text.len();
+        for fps in [60, 120] {
+            let mut r = Rig::new();
+            r.cfg.custom_driver_name = "ABCDEFGHIJKLMN".into();
+            r.ctl.start_keyboard(&r.cfg);
+            let times = changes(&mut r, LB, fps, 1, letters);
+            let frame = 1.0 / fps as f32 + 1e-3;
+            assert_eq!(
+                (times[0], times.len()),
+                (0.0, 7),
+                "one at once, seven in a second: {times:?}"
+            );
+            for (i, t) in times.iter().enumerate().skip(1) {
+                let due = 0.4 + (i - 1) as f32 * 0.1;
+                assert!(
+                    (due - 1e-3..=due + frame).contains(t),
+                    "letter {i} at {t} s, due at {due} s"
+                );
+            }
+            // A slow thumb's press, let go after 0.35 s.
+            let before = letters(&r);
+            r.frame(5000, LB, 0);
+            for t in (5016..5350).step_by(16) {
+                r.frame(t, 0, 0);
+            }
+            r.frame(5350, 0, LB);
+            assert_eq!(letters(&r), before - 1);
         }
     }
 
@@ -843,28 +989,23 @@ mod tests {
     #[test]
     fn abxy_never_does_anything() {
         let mut r = Rig::new();
-        let before = r.cfg.clone();
+        let (before, start) = (r.cfg.clone(), r.at());
         for (i, b) in [0x1000u16, 0x2000, 0x4000, 0x8000, 0xF000].into_iter().enumerate() {
             let o = r.tap(i as u64 * 100, b);
             assert_eq!(o, NavOutput::default(), "{b:#06x}");
         }
-        assert_eq!(r.ctl.tab(), Tab::Cluster);
-        assert_eq!(r.at(), 0);
+        assert_eq!((r.ctl.tab(), r.at()), (Tab::Cluster, start));
         assert_eq!(r.cfg, before);
         // ABXY held together with the D-pad: only the D-pad counts.
         r.frame(1000, DOWN | 0x1000, 0);
-        assert_eq!(r.at(), 1);
+        assert_eq!(r.at(), start + 1);
     }
 
     #[test]
     fn the_gearbox_row_pictures_the_face_buttons_and_binds_nothing() {
         let mut r = Rig::new();
         let rows = model::rows(Tab::Controls, r.ctl.ctx(&r.cfg, &r.fit));
-        assert_eq!(
-            rows.as_slice().last(),
-            Some(&RowId::FaceButtons),
-            "the Controls tab ends on it"
-        );
+        assert!(rows.as_slice().contains(&RowId::FaceButtons));
         assert_eq!(
             model::kind(RowId::FaceButtons, r.ctl.ctx(&r.cfg, &r.fit)),
             RowKind::Info
@@ -978,6 +1119,7 @@ mod tests {
     #[test]
     fn edit_view_category_and_carousel_follow_each_other() {
         let mut r = Rig::new();
+        assert!(r.ctl.focus_row(Tab::Cluster, RowId::EditView, &r.cfg, &r.fit));
         r.tap(0, RIGHT); // Edit view: Hood
         assert_eq!(r.ctl.edit.view, View::Hood);
         r.tap(100, DOWN);

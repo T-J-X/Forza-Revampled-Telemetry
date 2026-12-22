@@ -159,6 +159,12 @@ impl OsdHost {
         self.ctl.focus_row(tab, row, cfg, &*self.fit)
     }
 
+    /// Focuses `row` on the tab that lists it.
+    #[cfg(test)]
+    fn focus(&mut self, row: RowId, cfg: &AppConfig) -> bool {
+        Tab::ALL.into_iter().any(|tab| self.focus_row(tab, row, cfg))
+    }
+
     /// Whether a dash-blocker row has focus (the live view then shows the real blocker under
     /// the cluster, see [`draw::live_backing`]).
     #[must_use]
@@ -207,6 +213,9 @@ impl OsdHost {
         self.last_tab = self.ctl.tab();
         self.last_input = None;
     }
+
+    /// The OSD closed: what Left could still bring back is final.
+    pub fn closed(&mut self) {}
 
     /// The view the live cluster should show (the one being edited).
     #[must_use]
@@ -532,24 +541,49 @@ mod tests {
     }
 
     #[test]
-    fn relearn_hands_the_focus_to_a_row_a_second_press_leaves_alone() {
-        // The row goes once the car's revs are forgotten, and nobody chose the one that takes its
-        // focus: Right on the Shift lights above it turns them off in this car, and the Limiter
-        // light under it makes the dash flash.
+    fn relearn_keeps_its_row_until_the_menu_closes() {
+        // Left there brings the car's revs back (board Fewer presses r1, 5). The next opening has
+        // no such row, and nobody chose the one that takes its focus: Right on the Shift lights
+        // above it turns them off in this car, and the Limiter light under it makes the dash flash.
         let mut cfg = AppConfig::default();
         let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
         host.set_revs(gt3(true));
         host.open(&cfg, View::Cockpit, 1920.0);
-        assert!(host.focus_row(Tab::Cluster, RowId::Relearn, &cfg));
+        assert!(host.focus(RowId::Relearn, &cfg));
         assert!(press_right(&mut host, &mut cfg, 16).revs);
-        let row = host.ctl.focused_row(&cfg, &ConfigOnlyFit);
-        assert_eq!(row, Some(RowId::CarShift));
-        assert_eq!(host.dyno_show(&cfg), DynoShow::Dwell);
+        let row = |host: &OsdHost, cfg: &AppConfig| host.ctl.focused_row(cfg, &ConfigOnlyFit);
+        assert_eq!(row(&host, &cfg), Some(RowId::Relearn));
 
         let before = (host.revs(), cfg.clone());
         let again = press_right(&mut host, &mut cfg, 400);
         assert!(!again.revs && !again.changed, "a second press: {again:?}");
-        assert_eq!((host.revs(), cfg), before);
+        assert_eq!((host.revs(), cfg.clone()), before);
+
+        host.closed();
+        host.open(&cfg, View::Cockpit, 1920.0);
+        assert_eq!(row(&host, &cfg), Some(RowId::CarShift));
+        assert_eq!(host.dyno_show(&cfg), DynoShow::Dwell);
+        assert_eq!(
+            host.revs().car().map(|c| (c.learned(), c.forgotten)),
+            Some((false, false))
+        );
+    }
+
+    #[test]
+    fn a_new_palette_is_kept_once_the_menu_closes() {
+        let mut cfg = AppConfig {
+            color_mode: fh6_core::ColorMode::Random,
+            ..AppConfig::default()
+        };
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, 1920.0);
+        assert!(host.focus(RowId::Reroll, &cfg));
+        assert!(press_right(&mut host, &mut cfg, 16).changed);
+        let says = |host: &OsdHost| model::help(RowId::Reroll, &host.ctl.edit);
+        assert_eq!(says(&host), Some("New palette \u{b7} Left brings the last one back"));
+        host.closed();
+        host.open(&cfg, View::Cockpit, 1920.0);
+        assert_eq!(says(&host), Some("Right rolls a new palette and keeps it"));
     }
 
     #[test]
@@ -584,7 +618,7 @@ mod tests {
     #[test]
     fn the_limiter_light_row_speaks_of_the_dash_in_the_live_view() {
         // A car's profile can have its own dash, which the live view shows and the row does not.
-        const NONE: &str = "For your other dashes; this one stays lit on the limiter";
+        const NONE: &str = "For your other clusters; this one stays lit on the limiter";
         const STROBE: &str = "Flashes ten times a second on the limiter";
         let global = AppConfig::default();
         let own = AppConfig {
@@ -648,7 +682,7 @@ mod tests {
             camera_patch_auto: true,
             ..base.clone()
         };
-        assert!(host.focus_row(Tab::Fit, RowId::CameraPatch, &base));
+        assert!(host.focus(RowId::CameraPatch, &base));
         host.note_profile(&base, &auto);
         assert_eq!(
             model::help(RowId::CameraPatch, &host.ctl.edit),
@@ -866,12 +900,12 @@ mod gates {
             Duration::ZERO
         }),
         ("the cockpit FOV and the driving position", |h, c| {
-            assert!(h.focus_row(Tab::Fit, RowId::FovCockpit, c));
+            assert!(h.focus(RowId::FovCockpit, c));
             Duration::ZERO
         }),
         ("the seat height", |h, c| {
             c.driver_seat_height_m = 0.020;
-            assert!(h.focus_row(Tab::Fit, RowId::SeatHeight, c));
+            assert!(h.focus(RowId::SeatHeight, c));
             Duration::ZERO
         }),
         ("the cluster height and its default line", |h, c| {
