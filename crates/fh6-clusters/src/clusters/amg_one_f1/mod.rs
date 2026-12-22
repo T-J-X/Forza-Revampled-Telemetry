@@ -79,8 +79,8 @@ use crate::common::VirtualLight;
 use crate::housing;
 use core::f32::consts::PI;
 use fh6_core::{ClusterTheme, ColorMode};
-use fh6_kit::color::Oklch;
 use fh6_kit::cluster::Setup;
+use fh6_kit::color::Oklch;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis, ImageId,
     ImagePaint, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit,
@@ -987,7 +987,6 @@ impl Tach {
         }
         road[ROAD_POINTS - 1].x
     }
-
 }
 
 /// The 0–100 km/h (or 0–60 mph) timer.
@@ -2106,7 +2105,11 @@ mod tests {
         l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
         assert!(l.over && l.limit);
         for i in 0..LEDS {
-            assert_eq!(l.color_of(i, &pal), Some(stage_inks(&pal)[3]), "LED {i} lit on the first frame");
+            assert_eq!(
+                l.color_of(i, &pal),
+                Some(stage_inks(&pal)[3]),
+                "LED {i} lit on the first frame"
+            );
         }
         // 10 Hz at 50%: dark after 3 frames at 60 Hz.
         for _ in 0..3 {
@@ -2293,7 +2296,10 @@ mod tests {
             let pts = &tach.path[edge];
             let lens = &tach.lens[edge];
             assert!((pts[0] - vec2(ROAD[3].x * if edge == 0 { 1.0 } else { -1.0 }, ROAD[3].y)).length() < 1e-3);
-            assert!((pts[ROAD_POINTS - 1].x.abs() - ROAD[0].x.abs()).abs() < 1e-3, "the junction");
+            assert!(
+                (pts[ROAD_POINTS - 1].x.abs() - ROAD[0].x.abs()).abs() < 1e-3,
+                "the junction"
+            );
             assert!((pts[TACH_POINTS - 1] - APEX).length() < 1e-2, "the apex");
             assert!(lens.windows(2).all(|w| w[1] > w[0]), "the path only moves on");
             // The arch keeps its distance from the gear: clear of the bracket arcs.
@@ -2301,7 +2307,10 @@ mod tests {
                 assert!(((*p - GEAR_AT).length() - ARCH_R).abs() < 0.05);
             }
         }
-        assert!((tach.lens[0][TACH_POINTS - 1] - tach.lens[1][TACH_POINTS - 1]).abs() < 1e-2, "mirrored");
+        assert!(
+            (tach.lens[0][TACH_POINTS - 1] - tach.lens[1][TACH_POINTS - 1]).abs() < 1e-2,
+            "mirrored"
+        );
     }
 
     #[test]
@@ -2340,11 +2349,16 @@ mod tests {
         };
         let mids: Vec<f32> = c.notches[0].iter().map(|&(a, b)| d((a + b) * 0.5)).collect();
         assert!(mids.windows(2).all(|w| w[1] >= w[0]), "{mids:?}");
-        assert!(d(zone_start) + 30.0 >= mids[LEDS - 1], "the last notch is at the zone's start");
+        assert!(
+            d(zone_start) + 30.0 >= mids[LEDS - 1],
+            "the last notch is at the zone's start"
+        );
         assert!(shift < 8_700.0 * LIMIT_ON);
         // A car with no limiter draws nothing and never divides by zero.
         c.fill_to(&signals(3_000.0, 0.0), 3_000.0, 0.75);
-        assert!(c.fill[0][..c.fill_n[0]].iter().all(|p| p.x.is_finite() && p.y.is_finite()));
+        assert!(c.fill[0][..c.fill_n[0]]
+            .iter()
+            .all(|p| p.x.is_finite() && p.y.is_finite()));
     }
 
     #[test]
@@ -2437,7 +2451,17 @@ mod tests {
     #[test]
     fn extreme_engines_keep_ordered_thresholds_under_the_limiter() {
         // A diesel, road cars, the ONE, V12 race engines, a hostile limiter (RL15, RL16).
-        for max in [4_500.0_f32, 7_000.0, 7_050.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0, 21_000.0, 1.0e30] {
+        for max in [
+            4_500.0_f32,
+            7_000.0,
+            7_050.0,
+            8_700.0,
+            9_500.0,
+            12_000.0,
+            18_000.0,
+            21_000.0,
+            1.0e30,
+        ] {
             let shift = shift_point(max * 0.97, max);
             let t: Vec<f32> = (0..LEDS).map(|i| led_threshold(i, shift, 0.75)).collect();
             assert!(t.windows(2).all(|w| w[0] < w[1]), "{max}");
@@ -2483,7 +2507,11 @@ mod tests {
             let inks = stage_inks(&pal);
             let sources = [pal.roles.go, pal.roles.caution, pal.roles.warning, pal.shift];
             for (k, (ink, src)) in inks.iter().zip(sources).enumerate() {
-                assert!((ink.luminance() - LED_LUMA[k]).abs() < 0.01, "stage {k}: {}", ink.luminance());
+                assert!(
+                    (ink.luminance() - LED_LUMA[k]).abs() < 0.01,
+                    "stage {k}: {}",
+                    ink.luminance()
+                );
                 let (a, b) = (ink.to_oklch(), src.to_oklch());
                 assert!(Oklch::hue_distance(a.h, b.h) < 15.0, "stage {k} keeps its hue");
             }
