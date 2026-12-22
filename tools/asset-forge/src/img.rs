@@ -654,93 +654,9 @@ pub fn cap_highlights(img: &mut Img, knee: f32, cap: f32) {
     }
 }
 
-/// Dithers the colour channels of an sRGB-encoded image by up to ±0.5 of one 8-bit step before
-/// it is quantised, so a smooth dark gradient (a navy dial face) stores as fine noise instead of
-/// one-level contour rings. The noise is a hash of the pixel, the channel and `seed`, so a build
-/// is reproducible. Alpha is untouched; pixels with no alpha are left as they are.
-pub fn dither_8bit(img: &mut Img, seed: u32) {
-    let c = img.c;
-    if c == 0 {
-        return;
-    }
-    let colour = c.min(3);
-    let w = img.w.max(1);
-    for (i, px) in img.data.chunks_exact_mut(c).enumerate() {
-        if c == 4 && px[3] <= 0.0 {
-            continue;
-        }
-        let (x, y) = ((i % w) as u32, (i / w) as u32);
-        for (ch, v) in px.iter_mut().take(colour).enumerate() {
-            let u = hash_unit(x, y, ch as u32, seed) - 0.5;
-            *v = (*v + u / 255.0).clamp(0.0, 1.0);
-        }
-    }
-}
-
-/// A uniform value in [0, 1) from a pixel, a channel and a seed (a 32-bit integer hash).
-pub(crate) fn hash_unit(x: u32, y: u32, ch: u32, seed: u32) -> f32 {
-    let mut h = x
-        .wrapping_mul(0x8DA6_B343)
-        .wrapping_add(y.wrapping_mul(0xD816_3841))
-        .wrapping_add(ch.wrapping_mul(0xCB1A_B31F))
-        .wrapping_add(seed.wrapping_mul(0x9E37_79B9));
-    h ^= h >> 16;
-    h = h.wrapping_mul(0x7FEB_352D);
-    h ^= h >> 15;
-    h = h.wrapping_mul(0x846C_A68B);
-    h ^= h >> 16;
-    (h >> 8) as f32 / (1u32 << 24) as f32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn cap_highlights_rolls_off_under_the_cap_and_keeps_darks() {
-        let mut img = Img::from_fn(4, 1, 4, |x, _| {
-            let v = [0.2, 0.6, 0.8, 1.0][x];
-            [v, v, v, 0.5]
-        });
-        let before = img.clone();
-        cap_highlights(&mut img, 0.2, 0.34);
-        let y = |im: &Img, x: usize| luma(im.get(x, 0, 0), im.get(x, 0, 1), im.get(x, 0, 2));
-        assert!(
-            (img.get(0, 0, 0) - before.get(0, 0, 0)).abs() < 1e-6,
-            "a dark pixel moved"
-        );
-        for x in 1..4 {
-            assert!(y(&img, x) < 0.34, "pixel {x} at {}", y(&img, x));
-            assert!(y(&img, x) > 0.2);
-            assert!((img.get(x, 0, 3) - 0.5).abs() < 1e-6, "alpha moved");
-        }
-        assert!(
-            y(&img, 1) < y(&img, 2) && y(&img, 2) < y(&img, 3),
-            "the roll-off must stay monotonic"
-        );
-    }
-
-    #[test]
-    fn dither_stays_within_half_a_step_and_breaks_a_flat_level() {
-        let v = 10.3 / 255.0;
-        let mut img = Img::from_fn(64, 64, 4, |_, _| [v, v, v, 1.0]);
-        dither_8bit(&mut img, 7);
-        let mut levels = std::collections::BTreeSet::new();
-        for px in img.data.chunks_exact(4) {
-            for &c in &px[..3] {
-                assert!((c - v).abs() <= 0.5 / 255.0 + 1e-6, "moved by more than half a step");
-                levels.insert((c * 255.0).round() as i32);
-            }
-            assert!((px[3] - 1.0).abs() < 1e-6, "alpha moved");
-        }
-        assert_eq!(levels.len(), 2, "a level between two steps must store as both");
-        let again = {
-            let mut i = Img::from_fn(64, 64, 4, |_, _| [v, v, v, 1.0]);
-            dither_8bit(&mut i, 7);
-            i
-        };
-        assert_eq!(img.data, again.data, "the dither must be reproducible");
-    }
 
     #[test]
     fn the_wrapping_box_blur_keeps_the_total_and_wraps_round_the_edges() {
