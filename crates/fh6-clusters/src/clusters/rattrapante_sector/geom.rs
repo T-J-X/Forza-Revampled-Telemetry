@@ -28,10 +28,11 @@ pub struct Geom {
     pub num: [f32; 2],
     /// Gear lens: inner and outer radius, half angle (degrees), gear cap height.
     pub lens: [f32; 4],
-    /// Dial fade (top, bottom) and the hands' fade.
-    pub fade: [f32; 2],
-    /// The hands' fade (top, bottom).
+    /// Where the hands fade out at the envelope's bottom (top, bottom).
     pub hand_fade: [f32; 2],
+    /// Out to this angle (degrees) the movement's bridge covers the hands' roots, so they need no
+    /// fade (0 where there is no bridge).
+    pub bridge_deg: f32,
     /// Hand tip radius (the main hand) and root radius.
     pub tip: f32,
     /// Hand root radius (out of the envelope at 12 o'clock).
@@ -44,9 +45,7 @@ pub struct Geom {
     pub unit: Vec2,
     /// Shot group centre and px per rpm.
     pub shot: [f32; 3],
-    /// Logo zone centre (a 44 px square).
-    pub logo: Vec2,
-    /// The wide logo zone that holds a custom name.
+    /// The logo zone: the car's emblem or wordmark, or the driver's name.
     pub name_zone: Rect,
     /// The envelope (local).
     pub env: Rect,
@@ -56,7 +55,7 @@ pub struct Geom {
     pub split_frame: Rect,
     /// The 1,000 rpm baton's frame (at 12 o'clock).
     pub baton_frame: Rect,
-    /// The lens setting's frame.
+    /// The frame of the sapphire and its setting.
     pub lens_frame: Rect,
 }
 
@@ -69,15 +68,14 @@ pub const COCKPIT: Geom = Geom {
     double: [9.0, 7.0],
     num: [770.0, 25.2],
     lens: [500.0, 740.0, 13.0, 210.0],
-    fade: [200.0, 240.0],
     hand_fade: [206.0, 240.0],
+    bridge_deg: 42.0,
     tip: 842.0,
     root: 380.0,
     mech: true,
     speed: [420.0, 45.0, 100.0],
     unit: Vec2 { x: 420.0, y: 118.0 },
     shot: [420.0, 186.0, 0.14],
-    logo: Vec2 { x: 672.0, y: 214.0 },
     name_zone: Rect {
         min: Vec2 { x: 470.0, y: 194.0 },
         max: Vec2 { x: 694.0, y: 236.0 },
@@ -99,8 +97,8 @@ pub const COCKPIT: Geom = Geom {
         max: Vec2 { x: 11.0, y: -786.0 },
     },
     lens_frame: Rect {
-        min: Vec2 { x: -180.0, y: -750.0 },
-        max: Vec2 { x: 181.0, y: -471.0 },
+        min: Vec2 { x: -182.0, y: -752.0 },
+        max: Vec2 { x: 182.0, y: -472.0 },
     },
 };
 
@@ -113,15 +111,14 @@ pub const HOOD: Geom = Geom {
     double: [8.0, 6.0],
     num: [742.0, 22.0],
     lens: [516.0, 712.0, 13.0, 160.0],
-    fade: [132.0, 180.0],
     hand_fade: [150.0, 180.0],
+    bridge_deg: 0.0,
     tip: 812.0,
     root: 444.0,
     mech: false,
     speed: [410.0, 60.0, 80.0],
     unit: Vec2 { x: 410.0, y: 122.0 },
     shot: [780.0, 70.0, 0.14],
-    logo: Vec2 { x: -790.0, y: 80.0 },
     name_zone: Rect {
         min: Vec2 { x: -868.0, y: 58.0 },
         max: Vec2 { x: -650.0, y: 102.0 },
@@ -143,43 +140,56 @@ pub const HOOD: Geom = Geom {
         max: Vec2 { x: 10.0, y: -758.0 },
     },
     lens_frame: Rect {
-        min: Vec2 { x: -174.0, y: -722.0 },
-        max: Vec2 { x: 174.0, y: -487.0 },
+        min: Vec2 { x: -176.0, y: -724.0 },
+        max: Vec2 { x: 176.0, y: -488.0 },
     },
 };
 
-/// The cockpit's split-seconds mechanism (board v3 `wheel`, `jawA`, `colW`, `pivScrew`).
+/// The cockpit's movement. Rectangles are the sprites' frames: the wheels' are pivot-relative, the
+/// others anchor-relative.
 pub mod mech {
     use fh6_kit::{Rect, Vec2};
 
-    /// Ruby chaton radius on the split-seconds wheel (wheel R 480 − 46).
-    pub const RUBY_R: f32 = 434.0;
-    /// The ruby travels 0.4° per degree of the split hand, within ±16°.
-    pub const RUBY_GAIN: f32 = 0.4;
-    /// The ruby's travel limit (degrees).
-    pub const RUBY_MAX: f32 = 16.0;
-    /// Tooth pitch (degrees): the teeth sprite turns modulo one pitch.
-    pub const PITCH: f32 = 0.9;
-    /// The wheel turns this many degrees per degree of the split hand.
-    pub const WHEEL_GAIN: f32 = 0.25;
-    /// Column wheel centre (anchor-relative) and its sprite half size.
-    pub const COLUMN: Vec2 = Vec2 { x: -300.0, y: 204.0 };
+    const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
+        Rect {
+            min: Vec2 { x: x0, y: y0 },
+            max: Vec2 { x: x1, y: y1 },
+        }
+    }
+
+    /// The chronograph wheel (under the main hand), its visible top.
+    pub const CHRONO: Rect = rect(-176.0, -446.0, 176.0, -388.0);
+    /// The split-seconds wheel (under the split hand): the ±53° that can come into view.
+    pub const SPLIT: Rect = rect(-388.0, -486.0, 388.0, -238.0);
+    /// The left clamp lever with its closed shoe on the rim, and its pivot.
+    pub const LEVER_L: Rect = rect(-292.0, 126.0, -124.0, 206.0);
+    /// The left lever's pivot.
+    pub const LEVER_L_PIVOT: Vec2 = Vec2 { x: -238.0, y: 173.0 };
+    /// How far the left lever opens (degrees; its shoe lifts off the rim).
+    pub const LEVER_L_OPEN: f32 = -6.0;
+    /// The right clamp lever.
+    pub const LEVER_R: Rect = rect(124.0, 124.0, 332.0, 228.0);
+    /// The right lever's pivot.
+    pub const LEVER_R_PIVOT: Vec2 = Vec2 { x: 300.0, y: 196.0 };
+    /// How far the right lever opens (degrees).
+    pub const LEVER_R_OPEN: f32 = 3.6;
+    /// Column wheel centre.
+    pub const COLUMN: Vec2 = Vec2 { x: -300.0, y: 190.0 };
     /// The column wheel's sprite half size.
-    pub const COLUMN_HALF: f32 = 40.0;
-    /// One column step (seven columns: a step is half a column pitch).
-    pub const COLUMN_STEP_DEG: f32 = 360.0 / 14.0;
-    /// Ruby sprite half size.
-    pub const RUBY_HALF: f32 = 34.0;
-    /// Teeth sprite frame, pivot-relative.
-    pub const TEETH: Rect = Rect {
-        min: Vec2 { x: -292.0, y: -488.0 },
-        max: Vec2 { x: 292.0, y: -392.0 },
-    };
-    /// Clamp sprite frame, pivot-relative.
-    pub const CLAMP: Rect = Rect {
-        min: Vec2 { x: -292.0, y: -506.0 },
-        max: Vec2 { x: 320.0, y: -394.0 },
-    };
+    pub const COLUMN_HALF: f32 = 38.0;
+    /// The half size of the sprite of its screw, which stands still.
+    pub const COLUMN_SCREW_HALF: f32 = 14.0;
+    /// Seven columns: the wheel's picture repeats every pitch, and one step is half of it.
+    pub const COLUMN_PERIOD_DEG: f32 = 360.0 / 7.0;
+    /// One step of the column wheel.
+    pub const COLUMN_STEP_DEG: f32 = COLUMN_PERIOD_DEG / 2.0;
+    /// The bridge along the bottom, over the hands' roots.
+    pub const BRIDGE: Rect = rect(-396.0, 208.0, 396.0, 240.0);
+    /// How far a lever throws its shadow onto the split-seconds wheel (px): the key stands 38
+    /// degrees up, so 1.28 px for each px of height.
+    pub const LEVER_THROW: f32 = 11.0;
+    /// How far the split-seconds wheel throws its onto the chronograph wheel.
+    pub const WHEEL_THROW: f32 = 20.0;
 }
 
 impl Geom {
@@ -203,6 +213,17 @@ impl Geom {
     pub fn at(&self, r: f32, a: f32) -> Vec2 {
         let t = a.to_radians();
         vec2(r * t.sin(), self.piv - r * t.cos())
+    }
+
+    /// Where the root of a hand at dial angle `a` is gone, and from where it is whole (radii): under
+    /// the bridge it needs no fade, elsewhere it leaves before the envelope's bottom edge does.
+    #[must_use]
+    pub fn hand_root(&self, a: f32) -> [f32; 2] {
+        if a.abs() <= self.bridge_deg {
+            return [0.0; 2];
+        }
+        let c = a.to_radians().cos().max(0.1);
+        [(self.piv - self.hand_fade[1]) / c, (self.piv - self.hand_fade[0]) / c]
     }
 
     /// A pivot-relative frame placed in anchor space (unrotated).
@@ -284,6 +305,20 @@ mod tests {
         assert!((g.piv - 880.0 * FAN_DEG.to_radians().cos() - 135.3).abs() < 0.05);
         // The rail itself (R 878) tops out inside the envelope.
         assert!(g.piv - g.rail[0] >= g.env.min.y);
+    }
+
+    #[test]
+    fn a_hand_is_gone_before_the_envelopes_edge() {
+        assert_eq!(COCKPIT.hand_root(-20.0), [0.0; 2], "under the bridge");
+        for (g, a) in [(COCKPIT, -55.0), (COCKPIT, -43.0), (HOOD, -30.0), (HOOD, 20.0)] {
+            let [gone, solid] = g.hand_root(a);
+            assert!(solid > gone);
+            assert!((g.at(gone, a).y - g.env.max.y).abs() < 0.01, "{a}: gone at the edge");
+            assert!(
+                (g.at(solid, a).y - g.hand_fade[0]).abs() < 0.01,
+                "{a}: whole above the fade"
+            );
+        }
     }
 
     #[test]

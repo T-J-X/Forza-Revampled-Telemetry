@@ -20,7 +20,7 @@ Design sign-off issue: not opened yet (2026-12-01)
 
 - Thread: the chat "Build RattrapanteSector dash" (since 07:12 UTC, TJX "work"), branch `claude/dash-rattrapante_sector`, draft PR #143.
 - Board v3: R0 PASS (Lead · Design, 06:07), `D:\FH6\dashes\rattrapante_sector\boards\v3\`; it replaces the 15-baton chord and the linear 110° fan with the piecewise scale (idle −55°, shift 12 o'clock, limiter +20°).
-- No ComfyUI asset: every surface is a Blender material (item 5 is not needed).
+- The bespoke ComfyUI asset (item 5; corrected 2026-12-22): the thin-ply carbon of the movement's main plate and of the chapter track, after the Richard Mille RM 50-03 split-seconds chronograph. SDXL draws the ply texture over a layer map computed from this dash's own parts; Blender lights it through a fibre-direction map. It must read at 1:1. The earlier note that no ComfyUI asset is needed was wrong.
 - Blender plate v1.4 and sprites at f2f793ec: Asset check BACK on the rail crest only (plateau at 0.19), re-graded at knee 0.2 / ceiling 0.34 with dither (plate v1.5); everything else yes. Stage-4 look requested from Lead · Design.
 - Dash code v1 (item 8, first cut): `geom.rs` (board geometry, scale, envelope tests), `catchup.rs` (capture, ratio confirm, hold, snap, shot ring, with tests), `mod.rs` (draw).
 

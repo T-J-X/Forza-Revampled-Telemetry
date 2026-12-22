@@ -1,0 +1,166 @@
+//! The materials of plate v2: real metal colours, one finish per neighbour (film-grade-hardware,
+//! `D:\FH6\shared\pages_2026-12-21\skills\`), lit three stops down and graded afterwards.
+use super::ply::PlyMap;
+use crate::hero::mat::{self, Mat};
+
+/// Grade-5 titanium, and its polished edge.
+const TITANIUM: [f32; 3] = [0.62, 0.60, 0.575];
+const TITANIUM_EDGE: [f32; 3] = [0.84, 0.825, 0.80];
+/// The movement's steel, and its polished edge.
+const STEEL: [f32; 3] = [0.70, 0.675, 0.635];
+const STEEL_EDGE: [f32; 3] = [0.88, 0.865, 0.835];
+/// 5N rose gold (reference 06): the reflection itself is copper, not grey with a tint.
+const ROSE: [f32; 3] = [0.88, 0.42, 0.235];
+const ROSE_EDGE: [f32; 3] = [0.99, 0.56, 0.35];
+/// Gilt brass.
+const GILT: [f32; 3] = [0.92, 0.60, 0.24];
+const GILT_EDGE: [f32; 3] = [0.98, 0.76, 0.42];
+
+/// The rail's satin land.
+pub fn rail() -> Mat {
+    mat::spun(TITANIUM)
+        .rough(0.28)
+        .set("aniso", 0.8)
+        .set("grain", 0.9)
+        .named("rail_satin")
+}
+/// The rail's inner slope, ground across the rail's own grain.
+pub fn rail_slope() -> Mat {
+    mat::sunray(TITANIUM)
+        .rough(0.30)
+        .set("aniso", 0.6)
+        .set("grain", 0.8)
+        .named("rail_slope")
+}
+/// Polished titanium: every edge of the rail, the lens setting and the bar.
+pub fn titanium_edge() -> Mat {
+    mat::polished(TITANIUM_EDGE).rough(0.12).named("titanium_polished")
+}
+/// The satin top of the lens setting and of the movement bar.
+pub fn setting() -> Mat {
+    mat::brushed(TITANIUM)
+        .rough(0.27)
+        .set("aniso", 0.7)
+        .set("grain", 0.8)
+        .named("setting_satin")
+}
+/// The rail's groove and the setting's rebate.
+pub fn groove() -> Mat {
+    mat::matte([0.012, 0.012, 0.013])
+        .rough(0.6)
+        .set("spec", 0.3)
+        .named("groove")
+}
+/// Walls in shadow.
+pub fn wall() -> Mat {
+    mat::matte([0.012, 0.012, 0.014]).named("wall")
+}
+/// Slots, wells and the inlay channels: unlit black.
+pub fn recess() -> Mat {
+    mat::emissive([0.0, 0.0, 0.0], 0.0).named("recess")
+}
+/// Thin-ply carbon on a part whose origin is `at` (anchor-relative px): satin, no clear coat, its
+/// fibres lying as the ply map says, so the bands trade places as the light swings. `light` is the
+/// reflectance of the brightest ply.
+pub fn ply(name: &str, map: &PlyMap, at: [f32; 2], light: f32) -> Mat {
+    // The map's tile runs right and down from the envelope's corner; Blender's v runs up.
+    let origin = [map.corner[0] - at[0], -(map.corner[1] - at[1] + map.tile)];
+    mat::forged(&map.colour.to_string_lossy(), map.tile)
+        .named(name)
+        .rough(0.36)
+        .set("direction", map.direction.to_string_lossy().as_ref())
+        .set("origin_px", serde_json::json!(origin))
+        .set("coat", 0.0)
+        .set("dark", 0.006)
+        .set("light", light)
+        .set("aniso", 0.62)
+        .set("sparkle", 1.0)
+        // Not read by Blender: other pictures under the same names make another scene.
+        .set("stamp", map.stamp.as_str())
+}
+/// Rose gold, satin.
+pub fn rose() -> Mat {
+    mat::machined_alu()
+        .color(ROSE)
+        .rough(0.26)
+        .set("grain", 0.8)
+        .named("rose_satin")
+}
+/// Rose gold, polished.
+pub fn rose_edge() -> Mat {
+    mat::polished(ROSE_EDGE).rough(0.13).named("rose_polished")
+}
+/// Steel, straight-grained: the levers.
+pub fn steel() -> Mat {
+    mat::brushed(STEEL)
+        .rough(0.30)
+        .set("aniso", 0.75)
+        .set("grain", 0.7)
+        .named("steel_satin")
+}
+/// Steel, turned: the wheels.
+pub fn steel_spun() -> Mat {
+    mat::spun(STEEL)
+        .rough(0.28)
+        .set("aniso", 0.85)
+        .set("grain", 0.7)
+        .named("steel_spun")
+}
+/// Steel, polished edges.
+pub fn steel_edge() -> Mat {
+    mat::polished(STEEL_EDGE).rough(0.14).named("steel_polished")
+}
+/// Heat-blued steel: the screws.
+pub fn blued() -> Mat {
+    mat::polished([0.05, 0.17, 0.86]).rough(0.20).named("blued")
+}
+/// Heat-blued steel, brighter: the split hand.
+pub fn blued_edge() -> Mat {
+    mat::polished([0.10, 0.27, 0.95]).rough(0.15).named("blued_edge")
+}
+/// Gilt brass, turned: the chronograph wheel.
+pub fn gilt() -> Mat {
+    mat::spun(GILT).rough(0.28).set("aniso", 0.8).named("gilt")
+}
+/// Gilt brass, polished edges.
+pub fn gilt_edge() -> Mat {
+    mat::polished(GILT_EDGE).rough(0.14).named("gilt_polished")
+}
+/// One pearl of the pearled floor.
+pub fn pearl() -> Mat {
+    mat::spun([0.36, 0.355, 0.35])
+        .rough(0.24)
+        .set("aniso", 0.94)
+        .set("grain", 0.7)
+        .named("perlage")
+}
+/// The floor of the shift counter: black metal, turned.
+pub fn counter_floor() -> Mat {
+    mat::spun([0.150, 0.148, 0.145])
+        .rough(0.30)
+        .set("aniso", 0.92)
+        .set("grain", 1.0)
+        .named("counter_floor")
+}
+/// A lamp burning in one colour channel (0 red, 1 green, 2 blue), so that one render holds three.
+pub fn lamp(channel: usize) -> Mat {
+    let color = [0, 1, 2].map(|c| if c == channel { 1.0 } else { 0.0 });
+    mat::emissive(color, super::LAMP).named(["lamp_r", "lamp_g", "lamp_b"][channel.min(2)])
+}
+/// Day lume.
+pub fn lume() -> Mat {
+    mat::matte([0.80, 0.76, 0.64]).rough(0.8).named("lume")
+}
+/// The ruby.
+pub fn ruby() -> Mat {
+    mat::jewel([0.50, 0.004, 0.022], 1.1, 8.4)
+        .set("emit", serde_json::json!([1.0, 0.006, 0.005]))
+        .named("ruby")
+}
+/// The sapphire: black, so a render of it holds only what it reflects.
+pub fn crystal() -> Mat {
+    Mat::new("dielectric", "crystal")
+        .color([0.0, 0.0, 0.0])
+        .rough(0.03)
+        .set("spec", 0.98)
+}

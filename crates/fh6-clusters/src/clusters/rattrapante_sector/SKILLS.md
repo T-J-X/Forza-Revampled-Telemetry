@@ -73,3 +73,27 @@ Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation
 - **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
 - **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
 - **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+
+## Motion plan (IM1, 2026-12-22)
+
+One value per part per frame. "Token" is `data/design_tokens.json`, "spec" REV-LIMITER-SPEC section 4, "skill" the `instrument-motion` skill, "board" board v3 (R0 PASS); a constant marked *guess* has no source yet and is judged on the sequence.
+
+| Part | Driven by | Model | Constants and their source |
+|---|---|---|---|
+| Main hand (`motion::MainHand`) | `rpm` | spring with feed-forward; shown value always between its last place and the data | `needle` 0.070 s, zeta 0.75 (token); rests on the peak of a bounce within 200 rpm of the limiter, 0.1 s still, then 400 rpm/s; no feed-forward for 0.15 s after a gear change (skill) |
+| Split hand (`catchup::CatchUp`) | the rpm of the frame before the gear edge, then the main hand | held 1.2 s, then a snap onto the main hand, no overshoot | 1.2 s (board); `snap` 0.102 s, zeta 1.0 (token) |
+| Gilt chronograph wheel | the main hand's angle, 1:1 (same arbor) | none of its own; teeth blur | tooth pitch 1.2 degrees; blur from a quarter to half a pitch a frame, speed smoothed over 0.1 s (skill) |
+| Split-seconds wheel | the split hand's angle, 1:1 | as above | tooth pitch 0.9 degrees; the picture repeats every 45 degrees |
+| Clamp levers | the clamp state | `snap` spring | open by 6 degrees left, 3.6 right (*guess*: enough to see daylight at the shoe) |
+| Column wheel | captures and catch-ups counted | `snap` spring, one tooth a step | 360/14 degrees: 14 ratchet teeth, seven columns |
+| Scale: ticks, batons, numerals, coach marks, light on the track | idle, shift point and limiter of the live car | critically damped, all on one spring; at once for another car | 0.9 s (skill) |
+| Shadows of hands, split-seconds wheel, levers | their part's angle and the light | drawn live, thrown away from the light | 12, 15, 20 and 11 px: 1.28 px for each px of height (film-grade-hardware) |
+| Light on every metal part | `g_lat` | `VirtualLight` spring; keys cross-faded, a turning part by its own angle | -135 degrees, 25 degrees of swing at 1.5 g (token) |
+| Shift light: track, lume, lens setting | rpm at or over the shift point | whole on the crossing frame, off by decay; at 0.4 while the red sector is lit, so the shift stays the brightest state (RL11) | time constant 25 ms, 0 under 1e-4 (skill; token `motion.shiftLights` wants it gone in about 50 ms); lets go 120 rpm under (token `revStages`, RL10) |
+| Red sector | `on_limiter` | as above | in at 98.5 %, out at 97.5 % of the limiter (shared Signals) |
+| Double baton's inlay | `on_limiter` | dark until then (Lead · Design, 2026-12-22: the limiter lights one piece that is dark at the shift point); 10 Hz, lit on its first frame, its dark half at a fifth of the light | spec, RL13, RL14 (reduced flash: a 2 Hz breath 40 % deep) |
+| Start-up sweep, both hands | the race flag, once | up 0.35 s, back 0.30 s, never under the live value | token `motion.ignitionSweep` |
+| Speed digits | `speed` | hysteresis | token `speedDisplay` |
+| Shot group | each upshift's distance from the shift point | a dot lands on the frame of the capture | board |
+
+Every mover snaps on the first frame, for another car, on a change of the race flag and after a gap of 0.09 s or more.

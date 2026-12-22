@@ -28,6 +28,7 @@ Build #61, catalog row 36, category Hypercar, Target `concept`, family Classic A
 
 ### 1.3 Siblings and other candidates
 - **Patek Philippe 5370P** (black grand feu enamel, Breguet numerals, leaf hands with lume, congruent rhodiumed split hands, 41 mm, movement 7.1 mm). Its black dial suits the family's true-black face better, but its two seconds hands are the same colour, so it cannot teach the two-metal pairing. **Better target?** No; keep the Double Split as the benchmark and use the 5370P only for the black-dial look and the isolator photos (2 and 3).
+- **Richard Mille RM 50-03** (2017, with McLaren): a split-seconds chronograph too, and the source for one material of this dash. Its case is thin-ply carbon: plies tens of microns thick, laid at changing angles and milled through, so the cut face shows wandering light and dark bands. The movement's main plate and the chapter track take that material (board v4). **Viewed** in the browser on 2026-12-22, not downloaded: [photo](https://quillandpad.com/wp-content/uploads/2017/12/Richard-Mille-RM-50-03.jpg), [article](https://quillandpad.com/2017/12/10/richard-mille-rm-50-03-tourbillon-split-seconds-chronograph-ultralight-mclaren-f1-born-cutting-edge-science-revved-partnership/).
 - **Distinct from siblings** (Our reading): `PaganiHorologerie` is two bright-metal dials in a crescent with a date window; `KoenigseggGyro` a counter-rotating ring and a pendulum G-meter; `BugattiTourbillon` a round dial with gear trains; `SapphireMystery` a floating hand in an invisible disc. Only this dash has a **fan, not a dial, and two hands that part and rejoin**. Keep it free of guilloché, gear trains and portholes, which belong to the others.
 
 ## 2. Reference photos
@@ -219,6 +220,7 @@ Not needed: any glass texture for the lens (the kit computes it, optics.md).
 - https://revolutionwatch.com/available-in-the-shop-the-iwc-gst-chrono-rattrapante-and-how-it-works/ (2022)
 - https://revolutionwatch.com/marvels-engineering-iwcs-double-chronographs/ (W. Koh, 2018)
 - https://watchesbysjx.com/2025/02/chronograph-reset-mechanism-explained.html (D. Ichim, 2025)
+- https://quillandpad.com/2017/12/10/richard-mille-rm-50-03-tourbillon-split-seconds-chronograph-ultralight-mclaren-f1-born-cutting-edge-science-revved-partnership/ (2017)
 
 **Physics**
 - https://en.wikipedia.org/wiki/Super-LumiNova

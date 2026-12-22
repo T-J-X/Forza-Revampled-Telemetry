@@ -1,54 +1,76 @@
 //! Rattrapante Sector (`ClusterTheme::RattrapanteSector`), catalog row 36.
-//! Hypercar category, Classic Analog family, cockpit and hood. Board v3 (R0 PASS, Lead · Design
-//! 2026-12-16), `D:\FH6\dashes\rattrapante_sector\boards\v3\`.
+//! Hypercar category, Classic Analog family, cockpit and hood. Board v4
+//! (`D:\FH6\dashes\rattrapante_sector\boards\v4\`; layout from board v3, R0 PASS 2026-12-16).
 //!
 //! A split-seconds chronograph sector: two lance hands turn about a pivot hidden 640 px under the
 //! cockpit anchor (644 under the hood's) over a ±55° fan. Idle sits at −55°, the live shift point
 //! at 12 o'clock and the limiter at +20° (`geom::Scale`), so the shift index is always straight up.
 //! The chapter track carries the revs: a cream build-up fill from 0.9 × the shift point, the amber
 //! shift fill, the steady red sector on the limiter, and the double baton's inlay at 12 o'clock,
-//! the dash's only strobe (white-hot, 10 Hz, on `Signals::on_limiter`; a breath with reduced
-//! flash). On an upshift the blued split hand freezes at the rpm of the frame before the gear edge,
+//! dark until the limiter and the dash's only strobe (white-hot, 10 Hz, on `Signals::on_limiter`;
+//! a breath with reduced flash). On an upshift the blued split hand freezes at the rpm of the frame before the gear edge,
 //! the coach band fills from it to 12 o'clock by band (go ±100, caution ±300, warning beyond), the
-//! clamp closes, a shot lands in the group, and after 1.2 s it snaps down onto the main hand
-//! (`catchup`).
+//! clamp closes on the split-seconds wheel, a shot lands in the group, and after 1.2 s the hand
+//! snaps down onto the main hand (`catchup`).
 //!
-//! Hardware is rendered (recipe `tools/asset-forge/src/recipes/rattrapante_sector.rs`, three light
-//! keys crossfaded by the virtual light): the spun-titanium rail, the black and red enamel flange,
-//! the rose-gold batons, the lens setting, the hands, and in the cockpit the split-seconds wheel,
-//! its ruby, the clamp and the column wheel. Every sprite has a vector fallback.
+//! The movement works as a rattrapante's does: the main hand turns the gilt chronograph wheel, the
+//! split hand the steel split-seconds wheel over it, and when the clamp holds the one the other
+//! runs on underneath (`motion`).
 //!
-//! Telemetry read: `rpm` (hands, track light, stages, catch-up), `max_rpm` and `idle_rpm` (the
-//! scale), `gear` (lens, captures), `speed` (digits, ratio learning), `g_lat`/`g_long` (the light;
-//! no capture over 3 g), `clutch` (ratio learning).
+//! Hardware is rendered (recipe `tools/asset-forge/src/recipes/rattrapante_sector.rs`) and lit by
+//! one virtual light (`art`): the titanium rail, the fired enamel track, the rose-gold batons and
+//! hands, the sapphire and its setting, and in the cockpit the movement. Every part has a vector
+//! fallback.
+//!
+//! Telemetry read: `rpm` (hands, wheels, track light, stages, catch-up), `max_rpm` and `idle_rpm`
+//! (the scale), `gear` (lens, captures), `speed` (digits, ratio learning), `g_lat`/`g_long` (the
+//! light; no capture over 3 g), `clutch` (ratio learning).
 
+mod art;
 mod catchup;
 mod geom;
+mod motion;
 
 use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::{SpeedReadout, VirtualLight};
+use art::{Art, Pose};
 use catchup::{band, Band, CatchUp};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, ImageId, ImagePaint,
-    LayerOptions, Layout, Logo, LogoZone, Painter, Palette, Rect, Shadow, Shape, Signals, SpeedUnit, Spring, Strobe,
-    StrobeClock, Stroke, TextStyle, TickRing, VAlign, Vec2, View, MIN_LIMITER_RPM,
+    vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Layout, Logo, Painter,
+    Palette, Rect, Shape, Signals, SpeedUnit, Spring, Strobe, StrobeClock, Stroke, TextStyle, TickRing, VAlign, Vec2,
+    View, MIN_LIMITER_RPM,
 };
 use geom::{kit_angle, mech, Geom, Scale, FAN_DEG, LIMIT_DEG, RAIL_DEG};
+use motion::{Lamp, MainHand, ScaleTurn, Sweep, Wheel, CHRONO_PITCH, RESUME_DT, SPLIT_PERIOD, SPLIT_PITCH};
 
 /// Numerals and gear strings, without allocation.
 const NUMERALS: [&str; 26] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
     "21", "22", "23", "24", "25",
 ];
-/// Fade strips per 40 px of fade (4 px each).
-const FADE_STRIP_PX: f32 = 4.0;
 /// The build-up stage starts at this fraction of the shift point (REV-LIMITER-SPEC §4).
 const BUILD_FROM: f32 = 0.9;
-/// Shadow offset of the hands and its blur (local px).
-const HAND_SHADOW: [f32; 2] = [9.0, 4.0];
+/// Level of the cream build-up fill (linear), under the shift lamp's luminance.
+const BUILD_LEVEL: f32 = 0.52;
+/// A shift colour under this OKLCH chroma is white or grey.
+const NEUTRAL_CHROMA: f32 = 0.05;
+/// The main hand's lance widens from this fraction of its length to this one (the recipe's
+/// `main_hand`).
+const LANCE: [f32; 2] = [0.66, 0.9];
+/// How far the main hand and the split hand over it throw their shadows (px).
+const HAND_THROW: [f32; 2] = [12.0, 15.0];
+/// What the shift lamps keep once the red sector is lit, so that the shift stays the brightest
+/// state (REV-LIMITER-SPEC RL11).
+const SHIFT_ON_LIMITER: f32 = 0.4;
+/// What the strobe keeps of its light in its dark half, so that a still never looks unlit.
+const STROBE_FLOOR: f32 = 0.2;
+/// Copies of a wheel drawn over one tooth pitch when its teeth are too fast to follow.
+const SMEAR_COPIES: u32 = 6;
+/// Air between the tabular speed digits (em).
+const DIGIT_AIR: f32 = 0.035;
 /// Numerals within this angle of 12 o'clock give way to the double baton.
-const TWELVE_KEEP_OUT_DEG: f32 = 1.5;
+const TWELVE_KEEP_OUT_DEG: f32 = 1.9;
 /// Keyline offset round the gear (local px).
 const GEAR_KEYLINE: f32 = 3.0;
 
@@ -61,12 +83,17 @@ enum Stage {
     Limiter,
 }
 
-fn stage_of(s: &Signals) -> Stage {
+/// The rev stage of this frame (REV-LIMITER-SPEC §4), read from [`Signals`] alone: no spring and
+/// no ramp decides it. The shift state comes on at the crossing frame and lets go only once the
+/// rpm is `hysteresis` rpm under the shift point (tokens `revStages.hysteresisRpm`, RL10), so an
+/// engine that hovers there never flickers. With no gear to shift to only the limiter shows (RL17).
+fn stage_of(s: &Signals, was: Stage, hysteresis: f32) -> Stage {
+    let held = matches!(was, Stage::Shift | Stage::Limiter);
     if s.on_limiter {
         Stage::Limiter
-    } else if s.no_shift_cue {
+    } else if s.no_shift_cue || !s.rpm.is_finite() || s.shift_rpm < 1.0 {
         Stage::Rest
-    } else if s.rpm >= s.shift_rpm {
+    } else if s.rpm >= s.shift_rpm || (held && s.rpm >= s.shift_rpm - hysteresis) {
         Stage::Shift
     } else if s.rpm >= BUILD_FROM * s.shift_rpm {
         Stage::Build
@@ -75,79 +102,15 @@ fn stage_of(s: &Signals) -> Stage {
     }
 }
 
-/// One rendered part at its three light keys (−135°, −160°, −110°).
-type Keys = Option<[ImageId; 3]>;
-
-/// The rendered hardware of one view.
-#[derive(Debug, Clone, Copy, Default)]
-struct ViewArt {
-    plate: Keys,
-    hand: Keys,
-    split: Keys,
-    baton: Keys,
-    lens: Keys,
-}
-
-/// Every rendered part.
-#[derive(Debug, Clone, Copy, Default)]
-struct Art {
-    cockpit: ViewArt,
-    hood: ViewArt,
-    teeth: Keys,
-    ruby: Keys,
-    column: Keys,
-    clamp_open: Keys,
-    clamp_closed: Keys,
-}
-
-impl Art {
-    fn load(setup: &mut Setup<'_>) -> Self {
-        let mut keys = |stem: &str| -> Keys {
-            let mut out = [None; 3];
-            for (k, slot) in out.iter_mut().enumerate() {
-                let path = setup
-                    .assets?
-                    .join("clusters")
-                    .join("rattrapante_sector")
-                    .join(format!("{stem}_k{k}.png"));
-                if !path.is_file() {
-                    return None;
-                }
-                match setup.images.load_file(setup.device, setup.queue, &path, None) {
-                    Ok(id) => *slot = Some(id),
-                    Err(e) => {
-                        tracing::warn!("RattrapanteSector: {stem}_k{k}.png did not load ({e}); drawn as vectors");
-                        return None;
-                    }
-                }
-            }
-            Some([out[0]?, out[1]?, out[2]?])
-        };
-        let mut view = |name: &str| ViewArt {
-            plate: keys(&format!("plate_{name}")),
-            hand: keys(&format!("hand_{name}")),
-            split: keys(&format!("split_{name}")),
-            baton: keys(&format!("baton_{name}")),
-            lens: keys(&format!("lens_setting_{name}")),
-        };
-        let cockpit = view("cockpit");
-        let hood = view("hood");
-        Self {
-            cockpit,
-            hood,
-            teeth: keys("wheel_teeth"),
-            ruby: keys("ruby"),
-            column: keys("column_wheel"),
-            clamp_open: keys("clamp_open"),
-            clamp_closed: keys("clamp_closed"),
-        }
-    }
-
-    fn of(&self, view: View) -> &ViewArt {
-        match view {
-            View::Cockpit => &self.cockpit,
-            _ => &self.hood,
-        }
+/// The colour of the shift state. The board's amber (R0) is the caution role: a brand whose shift
+/// flash is white, or nearly so, would hide the steady shift among the cream build-up and the
+/// white-hot limiter strobe (RL4). Any other shift colour of the palette keeps its hue, lifted to
+/// a lit lamp ([`Palette::shift_lamp`], RL11).
+fn shift_color(pal: &Palette) -> Color {
+    if pal.shift.to_oklch().c < NEUTRAL_CHROMA {
+        pal.roles.caution
+    } else {
+        pal.shift_lamp()
     }
 }
 
@@ -166,6 +129,22 @@ struct Faces {
     role_display: FontId,
 }
 
+/// The tracking that closes the kit's fixed 0.60 em digit cell onto `font`'s widest digit plus
+/// [`DIGIT_AIR`]: a condensed face's figures would otherwise stand far apart ("1 1 8").
+fn digit_tracking(fonts: &fh6_kit::Fonts, font: FontId) -> f32 {
+    let style = TextStyle::new(font, 100.0);
+    let em = fonts.measure("8", &style).em.max(1.0);
+    let widest = NUMERALS[..10]
+        .iter()
+        .map(|d| fonts.measure(d, &style).width / em)
+        .fold(0.0, f32::max);
+    if widest > 0.0 {
+        widest + DIGIT_AIR - fonts.tabular_cell(&style) / em
+    } else {
+        0.0
+    }
+}
+
 /// Rattrapante Sector.
 #[derive(Debug, Clone)]
 pub struct RattrapanteSector {
@@ -173,18 +152,37 @@ pub struct RattrapanteSector {
     faces: Faces,
     /// Gear and speed face this frame (the user's display font when chosen).
     hero: [FontId; 2],
+    /// Tracking of the speed digits in `hero[1]`, for the dash's own face.
+    own_tracking: f32,
     view: View,
+    /// The scale as drawn: it turns to a new shift point, and everything on it turns with it.
+    turn: ScaleTurn,
     scale: Scale,
+    car: i32,
+    race_on: bool,
+    fresh: bool,
     stage: Stage,
-    /// The main hand (rpm) on the needle spring with feed-forward.
-    needle: Spring,
+    /// Release hysteresis of the shift state (tokens `revStages.hysteresisRpm`).
+    hysteresis: f32,
+    hand: MainHand,
+    sweep: Sweep,
     catchup: CatchUp,
+    /// The angles both hands show this frame (degrees): the wheels, the shadows and the light on
+    /// the track all read them.
+    main_deg: f32,
+    split_deg: f32,
+    chrono: Wheel,
+    split: Wheel,
     light: VirtualLight,
     strobe: StrobeClock,
+    /// The shift light (the fill, the setting, the lume) and the red sector.
+    shift_lamp: Lamp,
+    red_lamp: Lamp,
     /// The clamp's jaws: 0 open, 1 closed.
     jaw: Spring,
     /// The column wheel's turn (degrees).
     column: Spring,
+    column_wheel: Wheel,
     speed: SpeedReadout,
     unit: SpeedUnit,
     gear: Gear,
@@ -214,15 +212,29 @@ impl RattrapanteSector {
             art,
             faces,
             hero: [faces.gear, faces.speed],
+            own_tracking: digit_tracking(setup.fonts, faces.speed),
             view: View::Cockpit,
+            turn: ScaleTurn::new(scale),
             scale,
+            car: 0,
+            race_on: false,
+            fresh: true,
             stage: Stage::Rest,
-            needle: Spring::new(t.springs.needle, scale.idle),
+            hysteresis: t.rev_stages.hysteresis_rpm,
+            hand: MainHand::new(t.springs.needle),
+            sweep: Sweep::default(),
             catchup: CatchUp::new(t.springs.snap),
+            main_deg: -FAN_DEG,
+            split_deg: -FAN_DEG,
+            chrono: Wheel::new(CHRONO_PITCH, CHRONO_PITCH),
+            split: Wheel::new(SPLIT_PERIOD, SPLIT_PITCH),
             light: VirtualLight::new(t),
             strobe: StrobeClock::default(),
-            jaw: Spring::new(t.springs.fast, 0.0),
+            shift_lamp: Lamp::default(),
+            red_lamp: Lamp::default(),
+            jaw: Spring::new(t.springs.snap, 0.0),
             column: Spring::new(t.springs.snap, 0.0),
+            column_wheel: Wheel::new(mech::COLUMN_PERIOD_DEG, mech::COLUMN_PERIOD_DEG),
             speed: SpeedReadout::new(),
             unit: SpeedUnit::default(),
             gear: Gear::Neutral,
@@ -233,18 +245,13 @@ impl RattrapanteSector {
         }
     }
 
+    /// Where the column wheel stands: one step at each capture and one at each catch-up.
+    fn column_target(&self) -> f32 {
+        self.catchup.steps() as f32 * mech::COLUMN_STEP_DEG
+    }
+
     fn geom(&self) -> &'static Geom {
         Geom::of(self.view)
-    }
-
-    /// The main hand's angle (degrees from 12 o'clock).
-    fn main_deg(&self) -> f32 {
-        self.scale.angle(self.needle.value())
-    }
-
-    /// The split hand's angle.
-    fn split_deg(&self) -> f32 {
-        self.scale.angle(self.catchup.shown_rpm())
     }
 
     /// The light's azimuth in degrees (−135° at rest).
@@ -252,10 +259,9 @@ impl RattrapanteSector {
         self.light.angle().to_degrees()
     }
 
-    /// A unit vector towards the key light (screen space).
-    fn light_dir(&self) -> Vec2 {
-        let a = self.light.angle();
-        vec2(a.cos(), a.sin())
+    /// How bright the shift lamps are: whole at the shift point, sunk while the red sector is lit.
+    fn shift_level(&self) -> f32 {
+        self.shift_lamp.level() * (1.0 - (1.0 - SHIFT_ON_LIMITER) * self.red_lamp.level())
     }
 
     /// The double baton's strobe: lit, and how bright (the breath with reduced flash).
@@ -264,97 +270,108 @@ impl RattrapanteSector {
             return 0.0;
         }
         if self.reduced_flash {
-            0.35 + 0.65 * Strobe::breath(self.strobe.t())
+            Strobe::breath(self.strobe.t())
         } else if Strobe::LIMITER.lit(&self.strobe) {
             1.0
         } else {
-            0.0
+            STROBE_FLOOR
         }
     }
 }
 
-/// Draws a part from its three keys, crossfaded by the light's azimuth: the rest key at full
-/// strength, then the swing key over it in proportion.
-fn keyed(p: &mut Painter<'_>, keys: &[ImageId; 3], rect: Rect, light_deg: f32) {
-    let (other, k) = if light_deg < -135.0 {
-        (keys[1], ((-135.0 - light_deg) / 25.0).clamp(0.0, 1.0))
-    } else {
-        (keys[2], ((light_deg + 135.0) / 25.0).clamp(0.0, 1.0))
-    };
-    p.fill(&Shape::rect(rect), ImagePaint::new(keys[0], rect));
-    if k > 0.002 {
-        p.fill(
-            &Shape::rect(rect),
-            ImagePaint::new(other, rect).tint(Color::WHITE.fade(k)),
-        );
+/// Draws a wheel turned by `turn` degrees; its teeth smear over one pitch as `blur` goes to 1.
+fn smeared(p: &mut Painter<'_>, turn: f32, pitch: f32, blur: f32, draw: &mut dyn FnMut(&mut Painter<'_>, f32)) {
+    if blur <= 0.02 {
+        draw(p, turn);
+        return;
     }
-}
-
-/// Draws `draw` solid above `fade[0]` and fading out to nothing at `fade[1]`, in strips of
-/// [`FADE_STRIP_PX`] (the kit has no alpha mask; each strip only rasterises its clip).
-fn faded(p: &mut Painter<'_>, env: Rect, fade: [f32; 2], draw: &mut dyn FnMut(&mut Painter<'_>)) {
-    p.save();
-    p.clip(Rect::from_points(env.min, vec2(env.max.x, fade[0])), 0.0);
-    draw(p);
-    p.restore();
-    let n = ((fade[1] - fade[0]) / FADE_STRIP_PX).ceil().max(1.0) as u32;
-    let h = (fade[1] - fade[0]) / n as f32;
-    for i in 0..n {
-        let y0 = fade[0] + h * i as f32;
-        p.save();
-        p.clip(Rect::from_points(vec2(env.min.x, y0), vec2(env.max.x, y0 + h)), 0.0);
-        p.set_opacity(1.0 - (i as f32 + 0.5) / n as f32);
-        draw(p);
-        p.restore();
+    for k in 0..SMEAR_COPIES {
+        let at = (k as f32 + 0.5) / SMEAR_COPIES as f32 - 0.5;
+        p.scoped(|p| {
+            // Copy k at 1/(k + 1): every copy weighs the same in the end.
+            p.set_opacity(1.0 / (k + 1) as f32);
+            draw(p, turn + at * pitch * blur);
+        });
     }
 }
 
 impl RattrapanteSector {
-    /// The plate and, in the cockpit, the split-seconds mechanism (faded at the bottom).
-    fn draw_hardware(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let art = self.art.of(self.view);
-        let light = self.light_deg();
-        let split = self.split_deg();
-        match art.plate {
-            Some(k) => keyed(p, &k, g.env, light),
+    /// The plate: rail, track, double baton, limiter stop and, in the cockpit, the movement's plate.
+    fn draw_plate(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        match &self.art.of(self.view).plate {
+            Some(set) => art::fixed(p, set, g.env, self.light_deg()),
             None => self.draw_plate_vectors(p, g, pal),
         }
-        if !g.mech {
-            return;
-        }
+    }
+
+    /// The movement under the hands, from the floor up: the chronograph wheel, the split-seconds
+    /// wheel, the clamp and the column wheel, each with its own shadow.
+    fn draw_movement(&self, p: &mut Painter<'_>, g: &Geom) {
+        let light = self.light_deg();
         let piv = g.pivot();
-        if let Some(k) = self.art.teeth {
-            let turn = (split * mech::WHEEL_GAIN).rem_euclid(mech::PITCH);
-            p.save();
-            p.rotate_about(fh6_kit::deg(turn), piv);
-            keyed(p, &k, g.placed(mech::TEETH), light);
-            p.restore();
+        let m = &self.art.movement;
+        if let Some(set) = &m.chrono {
+            let rect = g.placed(mech::CHRONO);
+            smeared(p, self.chrono.turn(), CHRONO_PITCH, self.chrono.blur(), &mut |p, a| {
+                art::fixed_turned(p, set, rect, light, piv, a);
+            });
         }
-        if let Some(k) = self.art.ruby {
-            let ra = (split * mech::RUBY_GAIN).clamp(-mech::RUBY_MAX, mech::RUBY_MAX);
-            let c = g.at(mech::RUBY_R, ra);
-            let rect = Rect::from_center_size(c, vec2(2.0 * mech::RUBY_HALF, 2.0 * mech::RUBY_HALF));
-            p.save();
-            p.rotate_about(fh6_kit::deg(split * mech::WHEEL_GAIN), c);
-            keyed(p, &k, rect, light);
-            p.restore();
-        }
-        let rect = g.placed(mech::CLAMP);
-        let jaw = self.jaw.value().clamp(0.0, 1.0);
-        if let (Some(open), Some(closed)) = (self.art.clamp_open, self.art.clamp_closed) {
-            if jaw < 0.5 {
-                keyed(p, &open, rect, light);
-            } else {
-                keyed(p, &closed, rect, light);
+        if let Some(set) = &m.split {
+            let rect = g.placed(mech::SPLIT);
+            if let Some(dark) = m.split_shadow {
+                art::shadow(p, dark, rect, piv, self.split.turn(), light, mech::WHEEL_THROW);
             }
+            smeared(p, self.split.turn(), SPLIT_PITCH, self.split.blur(), &mut |p, a| {
+                art::turning(p, set, rect, light, piv, a);
+            });
         }
-        if let Some(k) = self.art.column {
-            let c = mech::COLUMN;
-            let rect = Rect::from_center_size(c, vec2(2.0 * mech::COLUMN_HALF, 2.0 * mech::COLUMN_HALF));
-            p.save();
-            p.rotate_about(fh6_kit::deg(self.column.value()), c);
-            keyed(p, &k, rect, light);
-            p.restore();
+        let open = 1.0 - self.jaw.value().clamp(0.0, 1.0);
+        for (set, dark, rect, at, deg) in [
+            (
+                &m.lever_l,
+                m.lever_l_shadow,
+                mech::LEVER_L,
+                mech::LEVER_L_PIVOT,
+                mech::LEVER_L_OPEN,
+            ),
+            (
+                &m.lever_r,
+                m.lever_r_shadow,
+                mech::LEVER_R,
+                mech::LEVER_R_PIVOT,
+                mech::LEVER_R_OPEN,
+            ),
+        ] {
+            let Some(set) = set else { continue };
+            if let Some(dark) = dark {
+                art::shadow(p, dark, rect, at, deg * open, light, mech::LEVER_THROW);
+            }
+            art::fixed_turned(p, set, rect, light, at, deg * open);
+        }
+        let square = |half: f32| Rect::from_center_size(mech::COLUMN, vec2(2.0 * half, 2.0 * half));
+        if let Some(set) = &m.column {
+            art::turning(
+                p,
+                set,
+                square(mech::COLUMN_HALF),
+                light,
+                mech::COLUMN,
+                self.column_wheel.turn(),
+            );
+        }
+        if let Some(set) = &m.column_screw {
+            art::fixed(p, set, square(mech::COLUMN_SCREW_HALF), light);
+        }
+    }
+
+    /// The movement's bridge, over the hands' roots.
+    fn draw_bridge(&self, p: &mut Painter<'_>, pal: &Palette) {
+        match &self.art.movement.bridge {
+            Some(set) => art::fixed(p, set, mech::BRIDGE, self.light_deg()),
+            None => p.fill(
+                &Shape::round_rect(Rect::from_points(vec2(-390.0, 224.0), vec2(390.0, 239.6)), 6.0),
+                pal.roles.ink.intensity(0.10),
+            ),
         }
     }
 
@@ -401,8 +418,9 @@ impl RattrapanteSector {
         let w = g.track[1] - g.track[0] - 2.0;
         let s = &self.scale;
         let a_build = s.angle(BUILD_FROM * s.shift);
-        let am = self.main_deg();
+        let am = self.main_deg;
         let cream = pal.roles.ink.lerp(pal.roles.caution, 0.15);
+        let shift = shift_color(pal);
         let band_fill = |p: &mut Painter<'_>, a0: f32, a1: f32, paint: fh6_kit::Paint, glow: Color| {
             if a1 - a0 < 0.05 {
                 return;
@@ -412,54 +430,46 @@ impl RattrapanteSector {
             p.fill(&shape, paint);
         };
         let coach = self.catchup.coach();
-        p.layer(LayerOptions::bloom(), |p| {
-            match self.stage {
-                Stage::Build if coach.is_none() => {
-                    let tip = cream.lerp(pal.shift, 0.55);
-                    let grad = Gradient::linear(g.at(g.track[1], a_build), g.at(g.track[1], am))
-                        .stop(0.0, cream.intensity(0.92))
-                        .stop(1.0, tip.intensity(0.92));
-                    band_fill(p, a_build, am, grad.into(), tip.fade(0.4));
-                }
-                Stage::Shift | Stage::Limiter => {
-                    band_fill(p, a_build, 0.0, pal.shift.into(), pal.shift.fade(0.5));
-                }
-                _ => {}
+        if self.stage == Stage::Build && coach.is_none() {
+            // Under the shift lamp's luminance all the way (RL11): the shift is the brightest.
+            let tip = cream.lerp(shift, 0.55);
+            let grad = Gradient::linear(g.at(g.track[1], a_build), g.at(g.track[1], am))
+                .stop(0.0, cream.intensity(BUILD_LEVEL))
+                .stop(1.0, tip.intensity(BUILD_LEVEL));
+            band_fill(p, a_build, am, grad.into(), tip.fade(0.4));
+        }
+        let amber = self.shift_level();
+        if amber > 0.0 {
+            band_fill(p, a_build, 0.0, shift.fade(amber).into(), shift.fade(0.5 * amber));
+        }
+        let red = self.red_lamp.level();
+        if red > 0.0 {
+            let warning = pal.roles.warning;
+            band_fill(p, 0.0, LIMIT_DEG, warning.fade(red).into(), warning.fade(0.5 * red));
+        }
+        if let (Some(d), false) = (coach, self.no_shift_cue) {
+            let col = band_color(band(d), pal).intensity(0.95);
+            let a = self.split_deg;
+            band_fill(p, a.min(0.0), a.max(0.0), col.into(), col.fade(0.5));
+        }
+        // The double baton's inlay: dark until the limiter, and the only strobe.
+        let lit = self.strobe_level();
+        let inlay = pal.roles.ink.intensity(0.02).lerp(pal.roles.ink, lit);
+        let off = 0.5 * (g.double[0] + g.double[1]);
+        let (r0, r1) = (g.baton[0], g.baton[1] + 2.0);
+        for sg in [-1.0, 1.0] {
+            let x = sg * off;
+            let rect = Rect::from_points(vec2(x - 1.8, g.piv - r1 + 5.0), vec2(x + 1.8, g.piv - r0 - 5.0));
+            if lit > 0.0 {
+                let halo = Rect::from_points(vec2(x - 3.5, g.piv - r1 + 3.0), vec2(x + 3.5, g.piv - r0 - 3.0));
+                p.glow(
+                    &Shape::round_rect(halo, 2.0),
+                    pal.roles.ink.fade(0.55 * lit),
+                    Glow::new(2.2, 0.8),
+                );
             }
-            if self.stage == Stage::Limiter {
-                band_fill(p, 0.0, LIMIT_DEG, pal.roles.warning.into(), pal.roles.warning.fade(0.5));
-            }
-            if let Some(d) = coach {
-                if !self.no_shift_cue {
-                    let col = band_color(band(d), pal).intensity(0.95);
-                    let a = self.split_deg();
-                    band_fill(p, a.min(0.0), a.max(0.0), col.into(), col.fade(0.5));
-                }
-            }
-            // The double baton's inlay: the shift index, and the only strobe.
-            let lit = self.strobe_level();
-            let off = 0.5 * (g.double[0] + g.double[1]);
-            let r1 = g.baton[1] + 2.0;
-            let r0 = g.baton[0];
-            let inlay = match self.stage {
-                Stage::Limiter => pal.roles.ink.intensity(0.02).lerp(pal.roles.ink, lit),
-                Stage::Shift => pal.shift,
-                _ => pal.roles.ink.intensity(0.02),
-            };
-            for sg in [-1.0, 1.0] {
-                let x = sg * off;
-                let rect = Rect::from_points(vec2(x - 1.8, g.piv - r1 + 5.0), vec2(x + 1.8, g.piv - r0 - 5.0));
-                if lit > 0.0 {
-                    let halo = Rect::from_points(vec2(x - 3.5, g.piv - r1 + 3.0), vec2(x + 3.5, g.piv - r0 - 3.0));
-                    p.glow(
-                        &Shape::round_rect(halo, 2.0),
-                        pal.roles.ink.fade(0.55 * lit),
-                        Glow::new(2.2, 0.8),
-                    );
-                }
-                p.fill(&Shape::round_rect(rect, 1.5), inlay);
-            }
-        });
+            p.fill(&Shape::round_rect(rect, 1.5), inlay);
+        }
     }
 
     /// The printed railway (rails, 100 rpm ticks), the coach marks, the batons and numerals.
@@ -516,161 +526,126 @@ impl RattrapanteSector {
             };
             p.fill(&Shape::line(g.at(g.track[0], a), g.at(g.track[1] + 4.0, a), 2.2), col);
         }
-        // Applied batons at each 1,000 rpm, numerals inside them.
-        let art = self.art.of(self.view);
+        // Applied batons at each 1,000 rpm, then the numerals inside them (each a run of its own,
+        // so the kit merges them).
         let light = self.light_deg();
+        let first = ((s.idle / 1000.0).ceil() as u32).max(1);
+        let last = ((s.limit / 1000.0).floor() as u32).min(NUMERALS.len() as u32 - 1);
+        let marks = |f: &mut dyn FnMut(u32, f32)| {
+            for k in first..=last {
+                let a = s.angle(k as f32 * 1000.0);
+                if a.abs() >= TWELVE_KEEP_OUT_DEG && a < LIMIT_DEG - 0.6 {
+                    f(k, a);
+                }
+            }
+        };
+        match &self.art.of(self.view).baton {
+            Some(set) => art::turning_run(p, set, g.placed(g.baton_frame), light, piv, &mut |put| {
+                marks(&mut |_, a| put(a));
+            }),
+            None => marks(&mut |_, a| {
+                let shape = Shape::line(g.at(g.baton[0], a), g.at(g.baton[1], a), g.baton[2]);
+                p.fill(&shape, pal.roles.caution.intensity(0.22));
+            }),
+        }
         let num_style = TextStyle::new(self.faces.num, g.num[1])
             .paint(ink.intensity(0.19))
             .align(Align::Center, VAlign::CapMiddle);
-        let first = (s.idle / 1000.0).ceil() as u32;
-        let last = ((s.limit / 1000.0).floor() as u32).min(NUMERALS.len() as u32 - 1);
-        for k in first.max(1)..=last {
-            let a = s.angle(k as f32 * 1000.0);
-            if a.abs() < TWELVE_KEEP_OUT_DEG {
-                continue;
-            }
-            match art.baton {
-                Some(keys) => {
-                    p.save();
-                    p.rotate_about(fh6_kit::deg(a), piv);
-                    keyed(p, &keys, g.placed(g.baton_frame), light);
-                    p.restore();
-                }
-                None => {
-                    let shape = Shape::line(g.at(g.baton[0], a), g.at(g.baton[1], a), g.baton[2]);
-                    p.fill(&shape, pal.roles.caution.intensity(0.22));
-                }
-            }
-            let c = g.at(g.num[0], a);
-            if c.y > g.fade[0] + 6.0 {
-                continue;
-            }
-            p.text(c, NUMERALS[k as usize], &num_style);
-        }
+        marks(&mut |k, a| {
+            p.text(g.at(g.num[0], a), NUMERALS[k as usize], &num_style);
+        });
     }
 
-    /// The two hands with their shadows; the main hand's lume turns to the shift colour at the
+    /// The two hands, each over its own shadow; the main hand's lume turns to the shift colour at the
     /// shift point and on the limiter.
     fn draw_hands(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let art = self.art.of(self.view);
-        let piv = g.pivot();
-        let light = self.light_deg();
-        let l = self.light_dir();
-        let shadow_off = -l * HAND_SHADOW[0];
-        let am = self.main_deg();
-        let asp = self.split_deg();
-        let rot = |pt: Vec2, a: f32| -> Vec2 {
-            let t = a.to_radians();
-            let d = pt - piv;
-            piv + vec2(d.x * t.cos() - d.y * t.sin(), d.x * t.sin() + d.y * t.cos())
+        let (Some(main), Some(split)) = (&art.hand, &art.split) else {
+            return self.draw_hands_vectors(p, g, pal);
         };
-        let b0 = 0.66 * g.tip;
-        let b1 = 0.9 * g.tip;
-        let at = |w: f32, r: f32| vec2(w, g.piv - r);
-        // Main hand shadow (the lance outline), offset away from the light.
-        let lance = [
-            at(-5.0, g.root),
-            at(-5.0, b0),
-            at(-11.0, b1),
-            at(0.0, g.tip),
-            at(11.0, b1),
-            at(5.0, b0),
-            at(5.0, g.root),
-        ];
-        let mut pts = [Vec2::ZERO; 7];
-        for (o, i) in pts.iter_mut().zip(lance) {
-            *o = rot(i, am);
+        let light = self.light_deg();
+        let pose = |frame: Rect, turn: f32| Pose {
+            rect: g.placed(frame),
+            pivot: g.pivot(),
+            turn,
+            root: g.hand_root(turn),
+        };
+        let at = pose(g.hand_frame, self.main_deg);
+        if let Some(dark) = art.hand_shadow {
+            art::hand_shadow(p, dark, at, light, HAND_THROW[0]);
         }
-        let black = pal.roles.oled_black;
-        p.shadow(
-            &Shape::Polygon { points: &pts },
-            Shadow::new(shadow_off, HAND_SHADOW[1], black.with_alpha(0.6)),
-        );
-        // The lume insert, as the recipe cuts it (`lume_insert`).
-        let lume = [
-            at(-1.6, b0 + 8.0),
-            at(-5.8, b1),
-            at(0.0, g.tip - 14.0),
-            at(5.8, b1),
-            at(1.6, b0 + 8.0),
-        ];
-        p.save();
-        p.rotate_about(fh6_kit::deg(am), piv);
-        match art.hand {
-            Some(k) => keyed(p, &k, g.placed(g.hand_frame), light),
-            None => {
-                p.fill(&Shape::Polygon { points: &lance }, pal.roles.caution.intensity(0.35));
-                p.fill(&Shape::Polygon { points: &lume }, pal.roles.ink.intensity(0.7));
-            }
+        art::hand(p, main, at, light);
+        self.draw_lume(p, g, pal, None);
+        let at = pose(g.split_frame, self.split_deg);
+        if let Some(dark) = art.split_shadow {
+            art::hand_shadow(p, dark, at, light, HAND_THROW[1]);
         }
-        if matches!(self.stage, Stage::Shift | Stage::Limiter) {
-            let shape = Shape::Polygon { points: &lume };
-            p.glow(&shape, pal.shift.fade(0.55), Glow::new(2.2, 0.8));
-            p.fill(&shape, pal.shift);
-        }
-        p.restore();
-        // The split hand: blued steel on top, its shadow a soft dark line.
-        let s0 = rot(at(0.0, g.root), asp);
-        let s1 = rot(at(0.0, b0 + 6.0), asp);
-        p.fill(
-            &Shape::line(s0 + shadow_off * 0.4, s1 + shadow_off * 0.4, 4.4),
-            black.with_alpha(0.5),
-        );
-        p.save();
-        p.rotate_about(fh6_kit::deg(asp), piv);
-        match art.split {
-            Some(k) => keyed(p, &k, g.placed(g.split_frame), light),
-            None => p.fill(
-                &Shape::line(at(0.0, g.root), at(0.0, g.tip + 2.0), 2.2),
-                pal.primary_text,
-            ),
-        }
-        p.restore();
+        art::hand(p, split, at, light);
     }
 
-    /// The gear lens: the rendered setting, its light at the shift point, the sapphire bevel's
-    /// crescent from the key light, and the gear printed under the crystal with a black keyline.
+    /// The light in the main hand's lume, cut as the recipe cuts its slot (`main_hand`); `idle` is
+    /// its colour with no light in it, for a hand that has no render.
+    fn draw_lume(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, idle: Option<Color>) {
+        let amber = self.shift_level();
+        if amber <= 0.0 && idle.is_none() {
+            return;
+        }
+        let (b0, b1) = (LANCE[0] * g.tip, LANCE[1] * g.tip);
+        let at = |w: f32, r: f32| vec2(w, g.piv - r);
+        let slot = Shape::Polygon {
+            points: &[
+                at(-1.5, b0 + 14.0),
+                at(-6.4, b1 - 1.0),
+                at(0.0, g.tip - 21.0),
+                at(6.4, b1 - 1.0),
+                at(1.5, b0 + 14.0),
+            ],
+        };
+        p.scoped(|p| {
+            p.rotate_about(fh6_kit::deg(self.main_deg), g.pivot());
+            if let Some(color) = idle {
+                p.fill(&slot, color);
+            }
+            if amber > 0.0 {
+                let shift = shift_color(pal);
+                p.glow(&slot, shift.fade(0.55 * amber), Glow::new(2.2, 0.8));
+                p.fill(&slot, shift.fade(amber));
+            }
+        });
+    }
+
+    /// The hands as vectors when their renders are missing.
+    fn draw_hands_vectors(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let piv = g.pivot();
+        let (b0, b1) = (LANCE[0] * g.tip, LANCE[1] * g.tip);
+        let at = |w: f32, r: f32| vec2(w, g.piv - r);
+        // Both start where the fade would end.
+        let root = |a: f32| g.hand_root(a)[1].clamp(g.root, g.tip - 1.0);
+        let r = root(self.main_deg);
+        p.scoped(|p| {
+            p.rotate_about(fh6_kit::deg(self.main_deg), piv);
+            let gold = pal.roles.caution.intensity(0.35);
+            if r < b0 {
+                p.fill(&Shape::line(at(0.0, r), at(0.0, b0), 10.0), gold);
+            }
+            let head = [at(-5.0, b0), at(-11.0, b1), at(0.0, g.tip), at(11.0, b1), at(5.0, b0)];
+            p.fill(&Shape::Polygon { points: &head }, gold);
+        });
+        self.draw_lume(p, g, pal, Some(pal.roles.ink.intensity(0.7)));
+        p.scoped(|p| {
+            p.rotate_about(fh6_kit::deg(self.split_deg), piv);
+            let from = at(0.0, root(self.split_deg));
+            p.fill(&Shape::line(from, at(0.0, g.tip + 2.0), 2.2), pal.primary_text);
+        });
+    }
+
+    /// The gear lens: the gear with its black keyline over the hands that pass under it, the
+    /// rendered setting, what the sapphire reflects, and at the shift point the setting lit.
     fn draw_lens(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let art = self.art.of(self.view);
-        let piv = g.pivot();
         let [r0, r1, half, cap] = g.lens;
-        match art.lens {
-            Some(k) => keyed(p, &k, g.placed(g.lens_frame), self.light_deg()),
-            None => {
-                let metal = pal.roles.ink.intensity(0.25);
-                sector_outline(p, g, r0, r1, half, 6.0, metal);
-            }
-        }
-        if matches!(self.stage, Stage::Shift | Stage::Limiter) {
-            let c = pal.shift;
-            p.layer(LayerOptions::bloom(), |p| {
-                sector_glow(p, g, r0, r1, half, c);
-                sector_outline(p, g, r0, r1, half, 3.0, c);
-            });
-        }
-        // The sapphire's inner bevel: a faint keyline, and the crescent where it faces the light.
-        let l = self.light_dir();
-        let ri0 = r0 + 6.0;
-        let ri1 = r1 - 6.0;
-        let hi = half - 6.2 / (r0 / 57.3);
-        sector_outline(p, g, ri0, ri1, hi, 1.0, pal.roles.ink.intensity(0.035));
-        let top = (-l.y).clamp(0.0, 1.0);
-        let left = (-l.x).clamp(0.0, 1.0);
-        let gl = ((self.light_deg() + 135.0) / 25.0).clamp(-1.0, 1.0);
-        let a_key = -hi + 2.0 + 9.0 * gl;
-        let spec = pal.roles.rim_specular;
-        for (da, k) in [(-2.0, 0.45), (0.0, 1.0), (2.0, 0.45)] {
-            let a = a_key + da;
-            p.fill(
-                &Shape::arc(piv, ri1, 2.0, kit_angle(a - 1.0), fh6_kit::deg(2.0), Cap::Round),
-                spec.intensity(0.55 * k * (0.4 + 0.6 * top)),
-            );
-        }
-        p.fill(
-            &Shape::line(g.at(ri0 + 12.0, -hi), g.at(ri1 - 18.0, -hi), 1.4),
-            spec.intensity(0.15 + 0.35 * left),
-        );
-        // The gear.
+        let light = self.light_deg();
+        let frame = g.placed(g.lens_frame);
         let gear = match self.gear {
             Gear::Reverse => "R",
             Gear::Neutral => "N",
@@ -697,10 +672,25 @@ impl RattrapanteSector {
         ] {
             p.text(c + vec2(dx, dy) * GEAR_KEYLINE, gear, &key);
         }
-        let style = TextStyle::new(self.hero[0], cap)
-            .paint(pal.roles.ink)
-            .align(Align::Center, VAlign::CapMiddle);
-        p.text(c, gear, &style);
+        p.text(c, gear, &key.paint(pal.roles.ink));
+        match &art.crystal {
+            Some(set) => art::reflection(p, set, frame, light),
+            None => {
+                // The sapphire's inner bevel as a faint keyline.
+                let hi = half - 6.2 / (r0 / 57.3);
+                sector_outline(p, g, r0 + 6.0, r1 - 6.0, hi, 1.0, pal.roles.ink.intensity(0.035));
+            }
+        }
+        match &art.setting {
+            Some(set) => art::fixed(p, set, frame, light),
+            None => sector_outline(p, g, r0, r1, half, 6.0, pal.roles.ink.intensity(0.25)),
+        }
+        let amber = self.shift_level();
+        if amber > 0.0 {
+            let c = shift_color(pal).fade(amber);
+            sector_glow(p, g, r0, r1, half, c);
+            sector_outline(p, g, r0, r1, half, 3.0, c);
+        }
     }
 
     /// Speed, unit, the shot group and the logo zone.
@@ -709,6 +699,7 @@ impl RattrapanteSector {
         let speed_style = TextStyle::new(self.hero[1], g.speed[2])
             .paint(ink)
             .tabular()
+            .tracking(self.digit_tracking(p))
             .align(Align::Center, VAlign::CapMiddle);
         p.number(vec2(g.speed[0], g.speed[1]), self.speed.value(), 3, &speed_style, None);
         let unit = match self.unit {
@@ -743,12 +734,21 @@ impl RattrapanteSector {
                 p.stroke(&dot, ink, Stroke::new(1.2));
             }
         }
-        // The logo zone: the brand's emblem, or the custom name across the wide zone.
-        let zone = match self.logo.zone {
-            LogoZone::Brand => Rect::from_center_size(g.logo, vec2(44.0, 44.0)),
-            LogoZone::Name | LogoZone::Both => g.name_zone,
-        };
-        logo_zone(p, zone, &self.logo, self.faces.wide, LogoVariant::Dial, pal);
+        // The logo zone: the car's emblem or wordmark, or the driver's own name, in one wide zone
+        // (a 966x70 wordmark needs all 224 px of it to read at 1:1).
+        logo_zone(p, g.name_zone, &self.logo, self.faces.wide, LogoVariant::Dial, pal);
+    }
+}
+
+impl RattrapanteSector {
+    /// The tracking of the speed digits: measured once for the dash's own face, and on the frame
+    /// for a display font the user has put in its place.
+    fn digit_tracking(&self, p: &Painter<'_>) -> f32 {
+        if self.hero[1] == self.faces.speed {
+            self.own_tracking
+        } else {
+            digit_tracking(p.fonts(), self.hero[1])
+        }
     }
 }
 
@@ -807,21 +807,43 @@ impl Cluster for RattrapanteSector {
         } else {
             s.max_rpm
         };
-        self.scale = Scale::new(s.idle_rpm, s.shift_rpm, limit);
-        let top = self.scale.limit * 1.02;
-        let rpm = if s.rpm.is_finite() { s.rpm.clamp(0.0, top) } else { 0.0 };
-        let rate = if s.rpm_rate.is_finite() { s.rpm_rate } else { 0.0 };
-        let main = self.needle.update_tracking(rpm, rate, dt);
-        if !main.is_finite() {
-            self.needle.reset(rpm);
+        let to = Scale::new(s.idle_rpm, s.shift_rpm, limit);
+        // The dash takes the car as it is on its first frame, for another car, on a change of the
+        // race flag and after a gap in which it was hidden; it never sweeps to catch up.
+        let race_edge = s.race_on != self.race_on;
+        let snap = self.fresh || race_edge || s.car_ordinal != self.car || input.dt >= RESUME_DT;
+        self.fresh = false;
+        self.car = s.car_ordinal;
+        self.race_on = s.race_on;
+        if snap {
+            self.turn.snap(to);
+            self.hand.snap(s);
+        } else {
+            self.turn.update(to, dt);
+            self.hand.update(s, limit, dt);
         }
-        self.catchup.update(s, self.needle.value(), dt);
+        self.scale = self.turn.scale();
+        self.sweep.update(s.race_on, dt);
+        self.catchup.update(s, self.hand.value(), dt);
+        // One value a frame for each hand: its wheel, its shadow and its light all read it.
+        let full = self.scale.limit;
+        self.main_deg = self.scale.angle(self.sweep.apply(self.hand.value(), full));
+        self.split_deg = self.scale.angle(self.sweep.apply(self.catchup.shown_rpm(), full));
+        self.chrono.update(self.main_deg, dt);
+        self.split.update(self.split_deg, dt);
         self.light.update(if s.g_lat.is_finite() { s.g_lat } else { 0.0 }, dt);
-        self.stage = stage_of(s);
+        self.stage = stage_of(s, self.stage, self.hysteresis);
         self.strobe.update(self.stage == Stage::Limiter, dt);
+        let shifting = matches!(self.stage, Stage::Shift | Stage::Limiter);
+        self.shift_lamp.update(shifting, dt);
+        self.red_lamp.update(self.stage == Stage::Limiter, dt);
+        if snap {
+            self.shift_lamp.snap(shifting);
+            self.red_lamp.snap(self.stage == Stage::Limiter);
+        }
         self.jaw.update(if self.catchup.clamped() { 1.0 } else { 0.0 }, dt);
-        self.column
-            .update(self.catchup.steps() as f32 * mech::COLUMN_STEP_DEG, dt);
+        self.column.update(self.column_target(), dt);
+        self.column_wheel.update(self.column.value(), dt);
         self.speed
             .update(if s.speed.is_finite() { s.speed.max(0.0) } else { 0.0 });
         self.unit = s.unit;
@@ -848,10 +870,16 @@ impl Cluster for RattrapanteSector {
         let g = self.geom();
         p.save();
         p.clip(g.env, 0.0);
-        faded(p, g.env, g.fade, &mut |p| self.draw_hardware(p, g, &pal));
+        self.draw_plate(p, g, &pal);
+        if g.mech {
+            self.draw_movement(p, g);
+        }
         self.draw_track_light(p, g, &pal);
         self.draw_dial(p, g, &pal);
-        faded(p, g.env, g.hand_fade, &mut |p| self.draw_hands(p, g, &pal));
+        self.draw_hands(p, g, &pal);
+        if g.mech {
+            self.draw_bridge(p, &pal);
+        }
         self.draw_lens(p, g, &pal);
         self.draw_readouts(p, g, &pal);
         p.restore();
@@ -859,13 +887,17 @@ impl Cluster for RattrapanteSector {
 
     fn animating(&self) -> bool {
         let jaw_target = if self.catchup.clamped() { 1.0 } else { 0.0 };
-        !self.needle.settled(self.needle.value(), 0.5)
+        self.hand.animating()
+            || self.turn.animating()
+            || self.sweep.running()
             || self.catchup.animating()
             || !self.jaw.settled(jaw_target, 1e-3)
-            || !self
-                .column
-                .settled(self.catchup.steps() as f32 * mech::COLUMN_STEP_DEG, 1e-2)
+            || !self.column.settled(self.column_target(), 1e-2)
+            || self.chrono.animating()
+            || self.split.animating()
             || self.stage == Stage::Limiter
+            || self.shift_lamp.animating()
+            || self.red_lamp.animating()
     }
 }
 
@@ -877,6 +909,9 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tokens `revStages.hysteresisRpm`.
+    const HYST: f32 = 120.0;
 
     fn sig(rpm: f32) -> Signals {
         Signals {
@@ -892,18 +927,71 @@ mod tests {
 
     #[test]
     fn stages_follow_the_rev_limiter_spec() {
-        assert_eq!(stage_of(&sig(4600.0)), Stage::Rest);
-        assert_eq!(stage_of(&sig(7350.0)), Stage::Build);
-        assert_eq!(stage_of(&sig(7800.0)), Stage::Shift);
+        let from_rest = |s: &Signals| stage_of(s, Stage::Rest, HYST);
+        assert_eq!(from_rest(&sig(4600.0)), Stage::Rest);
+        assert_eq!(from_rest(&sig(7350.0)), Stage::Build);
+        assert_eq!(from_rest(&sig(7760.0)), Stage::Shift, "on the crossing frame (RL9)");
         let mut s = sig(8000.0);
         s.on_limiter = true;
-        assert_eq!(stage_of(&s), Stage::Limiter);
+        assert_eq!(from_rest(&s), Stage::Limiter);
         // RL17: no shift cue, but the limiter still shows.
         s.no_shift_cue = true;
-        assert_eq!(stage_of(&s), Stage::Limiter);
+        assert_eq!(from_rest(&s), Stage::Limiter);
         let mut s = sig(7800.0);
         s.no_shift_cue = true;
-        assert_eq!(stage_of(&s), Stage::Rest);
+        assert_eq!(from_rest(&s), Stage::Rest);
+        assert_eq!(from_rest(&sig(f32::NAN)), Stage::Rest);
+    }
+
+    #[test]
+    fn the_shift_state_releases_120_rpm_under_the_shift_point() {
+        // RL10: an engine that hovers round the shift point keeps the shift state ...
+        for rpm in [7759.0, 7700.0, 7640.0] {
+            assert_eq!(stage_of(&sig(rpm), Stage::Shift, HYST), Stage::Shift, "{rpm}");
+            assert_eq!(
+                stage_of(&sig(rpm), Stage::Limiter, HYST),
+                Stage::Shift,
+                "{rpm} off the limiter"
+            );
+            assert_eq!(
+                stage_of(&sig(rpm), Stage::Build, HYST),
+                Stage::Build,
+                "{rpm} on the way up"
+            );
+        }
+        // ... and the first frame under the band lets go of it, an upshift included.
+        assert_eq!(stage_of(&sig(7639.0), Stage::Shift, HYST), Stage::Build);
+        assert_eq!(stage_of(&sig(5600.0), Stage::Limiter, HYST), Stage::Rest);
+    }
+
+    #[test]
+    fn holding_past_the_shift_point_never_becomes_the_limiter() {
+        // RL7: two seconds between the shift point and the limiter stay the steady shift state.
+        let mut stage = Stage::Rest;
+        for _ in 0..240 {
+            stage = stage_of(&sig(7850.0), stage, HYST);
+            assert_eq!(stage, Stage::Shift);
+        }
+    }
+
+    #[test]
+    fn a_white_brand_flash_shifts_in_amber_and_a_coloured_one_keeps_its_hue() {
+        let tokens = fh6_kit::Tokens::default();
+        let base = Palette::family(&tokens, "classicAnalog");
+        let with = |shift: Color| {
+            let mut p = base;
+            p.shift = shift;
+            p
+        };
+        assert_eq!(shift_color(&with(Color::WHITE)), base.roles.caution);
+        let green = with(base.roles.go);
+        let hue = |c: Color| c.to_oklch().h;
+        assert!(fh6_kit::color::Oklch::hue_distance(hue(shift_color(&green)), hue(base.roles.go)) < 3.0);
+        // RL11: the shift is brighter than the brightest the build-up gets.
+        for p in [with(Color::WHITE), green, base] {
+            let cream = p.roles.ink.lerp(p.roles.caution, 0.15);
+            assert!(shift_color(&p).luminance() > cream.intensity(BUILD_LEVEL).luminance());
+        }
     }
 
     #[test]
@@ -916,13 +1004,33 @@ mod tests {
     }
 
     #[test]
+    fn the_shift_shows_more_light_than_the_limiter() {
+        // RL11: the light that the lamps put on the panel, area times luminance.
+        let pal = Palette::family(&fh6_kit::Tokens::default(), "classicAnalog");
+        let [amber, red, white] = [shift_color(&pal), pal.roles.warning, pal.roles.ink].map(|c| c.luminance());
+        for g in [geom::COCKPIT, geom::HOOD] {
+            let track = |deg: f32| 0.5 * (g.track[0] + g.track[1]) * deg.to_radians() * (g.track[1] - g.track[0] - 2.0);
+            // The build-up is shortest on a car that idles far below its shift point.
+            let build = track((1.0 - BUILD_FROM) * FAN_DEG);
+            let [r0, r1, half, _] = g.lens;
+            let setting = 3.0 * ((r0 + r1) * (2.0 * half).to_radians() + 2.0 * (r1 - r0));
+            let (b0, b1) = (LANCE[0] * g.tip + 14.0, LANCE[1] * g.tip - 1.0);
+            let lume = 0.5 * (3.0 + 12.8) * (b1 - b0) + 0.5 * 12.8 * (g.tip - 21.0 - b1);
+            let inlay = 2.0 * 3.6 * (g.baton[1] - g.baton[0] - 8.0);
+            let shift = amber * (build + setting + lume);
+            let limiter = SHIFT_ON_LIMITER * shift + red * track(LIMIT_DEG) + white * inlay;
+            assert!(limiter < 0.95 * shift, "limiter {limiter}, shift {shift}");
+        }
+    }
+
+    #[test]
     fn the_lens_holds_the_gear_where_the_hands_pass() {
         for g in [geom::COCKPIT, geom::HOOD] {
             let [r0, r1, _, cap] = g.lens;
             assert!(cap < r1 - r0, "the gear fits the lens radially");
             assert!(g.root < r0 && g.tip > r1, "the hands pass under the lens");
             let c = g.at(0.5 * (r0 + r1), 0.0);
-            assert!(c.y - 0.5 * cap >= g.env.min.y && c.y + 0.5 * cap <= g.fade[0]);
+            assert!(c.y - 0.5 * cap >= g.env.min.y && c.y + 0.5 * cap <= g.hand_fade[0]);
         }
     }
 }
