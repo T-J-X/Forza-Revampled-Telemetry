@@ -14,15 +14,15 @@ Labels: **Cited** means read that day from the linked source; **Seen** is a kind
 | C1 | "噛み合ったギヤをモチーフにしたコンビメーター": a meter whose motif is engaged gears; tachometer in the centre, a large shift (gear) indicator at its upper right; a machined-aluminium-look three-dimensional meter ring; a bold, heavy typeface ("骨太な書体") for legibility. | Cited NIS-JP |
 | C2 | Five instruments, not three: speedometer (left), tachometer (centre, largest), transmission position indicator (a separate small round pod at the tach's upper right), fuel gauge and engine coolant temperature gauge (small round pods, right). The tachometer carries the upshift indicator; the vehicle information display sits in the tach. | Cited MAN09 p.81; Seen US24 |
 | C3 | Tach face, 2024: dark carbon-weave print; white bold upright numerals 0 to 8 with "RPM×1000"; white bar ticks on a toothed ring whose tooth roots glow blue; red ticks from 7 to past 8. 2011: plain charcoal face with the same toothed relief, "x1000r/min". | Seen US24, CW11 |
-| C4 | Tach geometry: about 25.6° per 1,000 rpm, linear, 0 at about −133° from 12 o'clock, 8,000 at about +72°, 5,000 near 12 o'clock (fit residual 3.6°; 2011 photo agrees within 3°). The red ticks run on to roughly 9,000 at about +98°, where the LCD window begins; no "9" is printed. | Computed from US24 numeral centres; scale end unconfirmed |
+| C4 | Tach geometry: 26.14° per 1,000 rpm, linear, 0 at −134.4° from 12 o'clock and 8,000 at +74.7°, where the scale ends; 5,000 stands 3.7° left of 12 o'clock. The red teeth run from 7 to 8. (Corrected 2026-12-22, section 12: the first reading of 25.6° and a scale on to 9,000 came from the numeral centres.) | Computed from the ticks of US24 |
 | C5 | The lower-right quadrant of the tach face is a blue backlit LCD: digital speed ("0 MPH", "0 km/h") large, odometer and trip (A/B) small, white digits. | Seen US24, CW11; MAN09 p.82 |
 | C6 | Needles: long tapered amber-orange pointers (about #FF7A1A lit, with a paler hot core; redder about #FF4A1A in the daylight 2011 shot), no visible tail, over a large flat matte black hub cap. Fuel and temperature pods use the same needle and cap. | Seen US24, CW11 |
 | C7 | Speedometer, US: 0 to 220 MPH in white outer numerals with an inner red km/h scale (20 to 340); zero sits at the lower right and the scale runs clockwise through 6, 9 and 12 o'clock to about 2 o'clock, a sweep near 320°. JDM: 340 km/h. | Seen US24 (angles approximate); 340 km/h in the VS17 image title |
 | C8 | Gear pod: chrome-ringed round window, saturated blue LCD (about #1E6BFF) with one large white segmented glyph ("P"); unlit segments faintly visible. It blinks when the selected gear cannot be engaged in M. | Seen US24, CW11, CW-D; Cited MAN09 p.84 |
-| C9 | Rings: thick machined aluminium rims with a bright outer chamfer and darker inner bevel, about 0.11 to 0.13 of the dial radius (25 to 30 px at Ø460). | Seen US24; Computed, approximate |
+| C9 | Rings: satin machined alloy 22 px wide at Ø460 (r 208 to 230) with a polished lip on the INNER edge (r 204 to 208). There is no bright outer chamfer. (Corrected 2026-12-22, section 12.) | Seen US24, NISMO24; Computed |
 | C10 | Upshift indicator: three lamps on the tachometer, green, yellow, red. AUTO (factory default): yellow about 700 rpm before the red zone, red just before it. MANUAL: a set point from 3,000 to 6,300 rpm in 100 rpm steps; green flashes from about 500 rpm before it and lights steadily at it. Works in M only. | Cited MAN09 pp.85-86 |
 | C11 | Instrument brightness is adjustable, stored separately for day and night. Meters illuminate at ignition ON; needles may move slightly after OFF. | Cited MAN09 pp.81, 87 |
-| C12 | NISMO: "tachometer features a red design", carbon-like meter finish (2013); "Red-accented tachometer" (2024); Alcantara meter hood. Photos show a red tach chapter with white numerals round a dark centre, the speedometer staying black. | Cited NIS13, US24KIT; Seen NISMO24, GAW16 (low resolution; red face versus red band unconfirmed) |
+| C12 | NISMO: "tachometer features a red design", carbon-like meter finish (2013); "Red-accented tachometer" (2024); Alcantara meter hood. Photos show a broad red band under the white numerals round a dark centre, the speedometer staying black; on the 2017 and later car the tooth ring outside it is black with white ticks (section 12). | Cited NIS13, US24KIT; Seen NISMO24, GAW16, AE14 |
 | C13 | From the 2017 model every GT-R has a carbon-style meter finish. Redline 7,000 to 7,100 rpm. | Cited webcheck leads (2017 kit; Wikipedia) |
 | C14 | Lighting source: a third-party "LED globe repair/upgrade" kit is sold for the R35 cluster, which suggests replaceable lamps; whether the factory lamps are incandescent or LED is unconfirmed. | Cited JJ |
 
@@ -81,7 +81,7 @@ Drive `references` folder (with `SOURCES.md`): https://drive.google.com/drive/fo
 
 ## 4. The maths
 No row in "Real geometry and maths" for this dash. Mappings the unit tests can assert, all **Computed**:
-- Tach angle θ(rpm) = −133° + 25.63° × rpm ÷ 1000 on the real 8,000 rpm face; the dash rescales so θ_max = +98° at `max_rpm` (θ = −133° + 231° × rpm ÷ max_rpm), and the red ticks start at `max_rpm` − 1,000 × (max_rpm ÷ 9,000) (the real 7,000 of 9,000 is 0.778).
+- Tach angle θ(rpm) = −134.4° + 26.14° × rpm ÷ 1000 on the real 8,000 rpm face; the dash rescales so the scale ends at the same +74.7° for every car (θ = −134.4° + 209.12° × rpm ÷ full scale, full scale = `max_rpm` rounded up to the next 1,000). The red teeth run from the car's own shift rpm to its limiter rpm (RL15). (Corrected 2026-12-22.)
 - MFM boost: kgf/cm² = psi × 0.070307. θ = −111° × (−b) for b < 0, θ = 74° × b for b ≥ 0 (111° per 1.5), clamped to −1..+1.5. Review states: −2 psi → −0.141 (−15.6°), 5.6 psi → 0.394 (+29.1°), 16 psi → 1.125 (+83.3°).
 - Upshift thresholds scaled to the car: red zone R = 0.778 × `max_rpm` (or the house `shift_rpm`, see 9.4); yellow at R − 700 × (max_rpm ÷ 9,000); red at R − 100 × (max_rpm ÷ 9,000).
 - G in g = m/s² ÷ 9.80665; absolute G = √(g_lat² + g_long²).
@@ -149,7 +149,7 @@ Kit `gtr_nismo_mfd` (PR #18 branch): `carbon_twill_surround` (Blender 4096² til
 Shared parts to reuse: `alcantara_black` (MclarenSlimDisplay, the NISMO Alcantara meter hood), `lcd_backlight_mura` (SkylineR34Mfd, the blue LCD quadrant and gear pod), `antiglare_matte_grain` (SimInputTrace, the MFM screen face), `shift_led_32_off/on` (SimInputTrace, the lamp row), `pod_crystal_170` (ZNismoSport, the small pods' lenses), `spun_aluminium_chapter` (T50Floodlit, ring face brushing if the board wants it).
 
 LIBRARY GAP: mesh-gear tooth ring, Blender sprite about Ø420 for a Ø460 dial, the toothed relief of the tach chapter with an emissive mask at the tooth roots for the blue glow; it is the R35's signature and no kit has it (blender-hero-assets).
-LIBRARY GAP: carbon-weave face print, Blender 4096² tile, fine matte 2×2 weave (tows about 4 px at 4K), flatter and less glossy than `carbon_twill_surround`, for the tach face under the numerals (blender-hero-assets).
+LIBRARY GAP: carbon-weave face print, Blender 4096² tile, fine matte 2×2 weave (tows 7.6 px across at Ø460, measured 2026-12-22; the first note said 4), flatter and less glossy than `carbon_twill_surround`, for the tach face under the numerals (blender-hero-assets).
 LIBRARY GAP: lit amber needle and matte black hub cap, Blender sprites (needle about 210 × 14 px, cap about Ø70) with translucent body and a hot core pass, tinted at run time (blender-hero-assets).
 LIBRARY GAP: thick machined pod ring for the small pods (gear, fuel, heat), Blender sprite about Ø180 with a 22 px rim, three light keys; `small_dial_ring_150` is a thin chrome ring and does not match (blender-hero-assets).
 LIBRARY GAP: MSDF atlas of an OFL segment font (DSEG7 Classic or similar) for the gear pod's segmented glyph with ghost segments (asset-forge MSDF).
@@ -268,3 +268,59 @@ OSD keys (`config.extra`, default first): `GtrNismoMfdNeedle` (amber lit, red, w
 - The sibling separation and a first layout that fits the envelope with no overlaps.
 - The MSDF segment font (not needed, V20).
 Still to do: confirm the layout on the Penpot board, re-render `tach_ring_460` at 26 px, build the tooth-ring relief, matte carbon print, needle/hub and pod-ring parts (section 8), and close the open points in 11.1.
+
+## 12. Measured again for board r6 (2026-12-22)
+
+Tools · Asset check held the plates and the board against the photos and the board lost. Everything below was then measured on the photos themselves, at the board's own scale (tach radius 230 px), and it wins over the sections above.
+
+**New source, AE14.** Auto Express, Nissan GT-R NISMO 2014 gallery, https://www.autoexpress.co.uk/nissan/gt-r/84638/nissan-gt-r-nismo-2014-pictures ; the cabin photo https://images.autoexpress.co.uk/autoexpress/_gtr_nismo_084_0.jpg (5000 × 3324) is the sharp NISMO tach close-up that sections 2 and 11 still wanted, and https://images.autoexpress.co.uk/autoexpress/_gtr_nismo_083_0.jpg shows the plate on the console. Viewed in the browser only, not saved.
+
+### 12.1 The dial (ref_01, ref_11, AE14; lengths in px at radius 230)
+| Part | Measured | Used in r6 |
+|---|---|---|
+| Scale | 26.14° per 1,000 rpm from −134.4°; ends at 8 | yes |
+| Ring | satin alloy r 208 to 230; one polished inner lip r 204 to 208 | yes |
+| Ring light, ref_01 (linear) | 0.125 at the top, 0.495 at 30°, clipped at 135° to 165°, 0.302 at the foot, 0.013 at 270° | shape of the light yes; the base is 0.15 all round, from ref_11 (0.14 to 0.22), by Lead · Design's ruling of 2026-12-22 |
+| Ticks | from r 202.5 in to 172.5 (1,000s) and 181.4 (500s); a hairline at each 250 | yes |
+| Teeth | crest r 182.5, floor r 170 round each tick | yes |
+| Red band, NISMO | from the teeth in to r 106.5; its right end is flat, at y −9.6 | yes |
+| Name bar, NISMO | black, y −9.6 to +26.6, letters 12 px high | yes, with the driver's name |
+| Centre | satin dish r 72 to 76, hub ring r 29 | yes |
+| LCD | between r 78.5 and r 187, blue | yes |
+| Small pods | radius 95; hub 31 px right of the middle | yes |
+| Upshift lamp, NISMO | three bars and a block, r 88 to 105, 53° to 72° | yes |
+| "RPMx1000" | y −123 to −109 | yes |
+| Blue light at the tooth roots | on the standard carbon face only, not on the NISMO | yes |
+| Red zone, standard face | red ticks only, no band behind them; the band is the NISMO's | yes |
+| Edge of the standard plate | the carbon ends at r 164; a plain satin bevel runs down to the teeth and catches the light from 45° to 92° only (0.08 to 0.11 at r 166, gone at r 180) | yes |
+
+The 2014 NISMO has a red ring behind the ticks; the 2017 and later car (ref_11, ref_13) has a black one with white ticks and a red comb from 7 to 8. The game's cars are the 2020 and the 2024, so the board follows the later car.
+
+### 12.2 The carbon (ref_01, three patches, linear light)
+| Measure | Car | The runtime face, v7 |
+|---|---|---|
+| Tow width at Ø460 | 7.6 px | 8 px |
+| p95 ÷ p5 on a 52 × 63 px patch | 9.0 to 17 | 8.3 to 9.5 |
+| p75 ÷ p25 | 3.4 to 4.1 | 4.1 |
+| Dark tows against the lit median | 0.14 to 0.32 | 0.23 |
+| Fine grain in the lit tows against their median | 0.23 to 0.34 | 0.30 |
+| Flecks, 99th percentile against the lit median | 2.15 to 2.45 | 2.47 |
+
+The tows lie flat and are told apart by direction only. The steps climb to the right, their lit ends tilt and no two are the same length. There is no crown, drape or resin line: the lists that asked for a crown and a drape were withdrawn.
+
+The light on it (mean linear light with the print, the needle and the LCD masked out, angles clockwise from the top): a glow at the lower left, 0.038 at 225° and r 105; 0.002 at the top and 0.005 at the right. The cup round the hub (r < 76) is lit the other way round: its wall, from r 46 out, has a crescent of 0.06 at 45° and 0.004 at 180°, its flat floor holds 0.015, and the hub throws an oval shadow over the floor at the right. The recipe's `face_light` and `cup_light` are fitted to these values.
+
+### 12.3 The Multi Function Meter (ref_03, ref_09)
+- Frame: smooth dark chrome in two steps, a dark glossy outer slope about 9 px wide with a crisp edge, a white crest of 3 to 4 px with a fine second line, then a satin wall lit at the left and the foot. Not brushed, not grey.
+- Boost dial, ref_03: −1 at −120°, −0.5 at −60°, 0 at the top, 0.5 at 40°, 1 at 80°, 1.5 at 120°, and the bar runs inside the ring of ticks. This replaces M9's two segments of 111° and the boost formula of section 4: θ = 120° × b for b < 0 and 80° × b for b ≥ 0.
+- The car's screens show tabs 1 to 4 and A to G (M3).
+
+### 12.4 The plate on the console (AE14)
+Brushed aluminium, 2.95 to 1, four rivets, dark inked letters. The dash's brand plate is this part.
+
+### 12.5 Departures that board r6 keeps, and why
+1. **The gear pod is larger than on the car** (radius 118 against 95 for the small pods): the gear leads the glance. Lead · Design, 2026-12-22 07:30 UTC.
+2. **Tyre heat where the car has coolant**, with a tyre as its pictogram: the packet has no coolant temperature. Same ruling.
+3. **The red teeth light from the car's own shift rpm to its limiter**, and on the limiter one tooth flashes; on the car they are print. The rev-limiter law asks for the four stages (RL4, RL13, RL15).
+4. **No speedometer dial, no gearbox-mode box and no odometer.** The speed stands in the tach's LCD, as on the car; the mode is not in the packet, and the trip in miles stands where the odometer was.
+5. **The MFM stands beside the tach** in place of the speedometer; on the car it is on the console.
