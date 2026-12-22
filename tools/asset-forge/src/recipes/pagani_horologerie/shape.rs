@@ -88,18 +88,22 @@ const FACE_RAYS: usize = 120;
 const TURNED: [f32; 2] = [0.18, 0.56];
 const TURNED_SILVER: [f32; 2] = [0.18, 0.40];
 const TURNED_PRINT: [f32; 2] = [0.18, 0.26];
-/// The machined lines: their pitch, how far the rib between two of them is crowned, how deep a line is
-/// cut ([`own`] varies it), half its floor's width and how steep its walls are. On the car they are thin
-/// dark cuts in light metal (A4, A5, A10): the ribs stay almost flat, or one flank of each mirrors a
-/// lamp, and the face reads as bright lines on grey.
+/// The machined lines: their pitch, how far the rib between two of them is crowned, and a line's own
+/// width ([`own`] varies it), its depth and the run of its walls. On the car dark and light stripes are
+/// about equally wide (A4, A5, A10). The ribs stay almost flat, or one flank of each mirrors a lamp and
+/// the face reads as bright lines on grey; and a line's floor is as dull as the cutter leaves it
+/// ([`Finish::Groove`]), because a clean cut in metal this bright throws its light back out and shows
+/// no darker than the ribs.
 pub const PITCH: f32 = 6.0;
 const CROWN: f32 = 0.12;
-const CUT: f32 = 1.6;
-const FLOOR: f32 = 0.4;
-const STEEP: f32 = 3.5;
+const CUT: f32 = 2.1;
+const CUT_DEEP: f32 = 1.2;
+const CUT_WALL: f32 = 0.45;
+/// How much longer the macro's grain is drawn along the lines than across them: the cutter's streaks.
+const STREAK: f32 = 6.0;
 /// The words' pads take the macro this many times finer and this much shallower than the lines: a
 /// satin blast, smooth beside the lines (A5, A10).
-const PAD_GRAIN: [f32; 2] = [4.0, 0.2];
+const PAD_GRAIN: [f32; 2] = [4.0, 0.1];
 /// How far from a pad the lines start to run out (the cutter lifts off, A5), and how far the pad reaches
 /// under their ends.
 const RUN_OUT: f32 = 4.0;
@@ -127,6 +131,8 @@ const TWILL: f32 = 3.1;
 pub enum Finish {
     /// The body's face: natural aluminium, milled in fine upright lines.
     Milled,
+    /// The floor of a milled line: the same metal, dull from the cutter.
+    Groove,
     /// Polished aluminium: edges, lips, bevels.
     Polished,
     /// The crossbar, a rod polished softer than the lips, so its light runs round it (D2).
@@ -181,8 +187,6 @@ pub struct Cut {
     pub name: String,
     /// Where its own origin stands.
     pub at: [f32; 2],
-    /// Its turn (degrees clockwise on screen); the mesh is drawn turned back by as much.
-    pub turn: f32,
     /// The shape.
     pub mesh: Mesh,
     /// The finishes of slots 0, 2 and 3.
@@ -194,7 +198,6 @@ impl Cut {
         Self {
             name: name.into(),
             at,
-            turn: 0.0,
             mesh,
             of,
         }
@@ -211,19 +214,10 @@ impl Cut {
     pub fn bounds(&self) -> [f32; 4] {
         let start = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         self.mesh.verts.iter().fold(start, |b, v| {
-            let p = unturned([v[0], v[1]], -self.turn);
-            let (x, y) = (p[0] + self.at[0], p[1] + self.at[1]);
+            let (x, y) = (v[0] + self.at[0], v[1] + self.at[1]);
             [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
         })
     }
-}
-
-/// `p` turned `deg` degrees counter-clockwise on screen round the origin: where a point has to sit on
-/// a part that is turned `deg` clockwise to land at `p`.
-#[must_use]
-pub fn unturned(p: [f32; 2], deg: f32) -> [f32; 2] {
-    let (s, c) = deg.to_radians().sin_cos();
-    [p[0] * c + p[1] * s, -p[0] * s + p[1] * c]
 }
 
 /// The mirror image about x = 0.
@@ -506,19 +500,31 @@ fn opening(path: &Path, w: f32, share: impl Fn(&Stop) -> f32) -> Mesh {
     sweep(&path.walk(1.0), &r, |s| [share(s), 0.0])
 }
 
-/// How much deeper or shallower than the mean line `k` is cut (0.75 to 1.25): no two neighbours on a
-/// real face catch the light alike (A10).
+/// How much wider or narrower than the mean line `k` is cut (0.6 to 1.4): a wide one reads darker than a
+/// narrow one, and no two neighbours on a real face catch the light alike (A4, A10).
 fn own(k: i32) -> f32 {
-    0.75 + 0.5 * (k.cast_unsigned().wrapping_mul(0x9E37_79B1) % 1009) as f32 / 1008.0
+    0.6 + 0.8 * (k.cast_unsigned().wrapping_mul(0x9E37_79B1) % 1009) as f32 / 1008.0
 }
 
-/// The height of the machined face at `x`, below the ribs' tops. A deeper line is a wider one, as the
-/// cutter leaves it.
-fn rib(x: f32) -> f32 {
-    let t = x / PITCH;
-    let off = (t - t.round()).abs() * PITCH;
-    let line = CUT * own(t.round() as i32) - STEEP * (off - FLOOR).max(0.0);
-    -CROWN * (1.0 - 2.0 * off / PITCH).powi(2) - line.max(0.0)
+/// Half the width of line `k`, and of its floor.
+fn cut(k: i32) -> [f32; 2] {
+    let half = CUT / 2.0 * own(k);
+    [half, (half - CUT_WALL).max(0.15)]
+}
+
+/// The line nearest to `x` and how far `x` lies from its middle.
+fn nearest(x: f32) -> (i32, f32) {
+    let k = (x / PITCH).round();
+    (k as i32, (x - k * PITCH).abs())
+}
+
+/// The height of the machined face at `x`, below the ribs' tops, where the lines are cut `deep` (0 to 1)
+/// of their depth.
+fn rib(x: f32, deep: f32) -> f32 {
+    let (k, off) = nearest(x);
+    let [half, floor] = cut(k);
+    let line = ((half - off) / (half - floor)).clamp(0.0, 1.0);
+    -deep * (CROWN * (1.0 - 2.0 * off / PITCH).powi(2) + CUT_DEEP * line)
 }
 
 /// How far a point lies inside a smooth pad, the strip along the collar that the lines leave free for
@@ -538,8 +544,7 @@ fn pad(word: usize, x: f32, y: f32) -> f32 {
 }
 
 /// The machined face, cut round every opening: the field of upright lines, then the two words' smooth
-/// pads. `relief` is the milling macro's own height. The meshes are drawn a quarter turn back, so a
-/// part turned by 90 degrees has the brushed finish's grain upright.
+/// pads. `relief` is the milling macro's own height.
 fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
     let (body, sight, glass) = (outline(), screen(), window());
     let [x0, y0, x1, y1] = body.bounds();
@@ -547,14 +552,14 @@ fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
     // Grid lines on both edges of each line's walls, one close outside, and three on the rib.
     let xs: Vec<f32> = (first..=last)
         .flat_map(|k| {
-            let wall = FLOOR + CUT * own(k) / STEEP;
+            let [half, floor] = cut(k);
             [
-                -wall - 0.25,
-                -wall,
-                -FLOOR,
-                FLOOR,
-                wall,
-                wall + 0.25,
+                -half - 0.25,
+                -half,
+                -floor,
+                floor,
+                half,
+                half + 0.25,
                 PITCH / 3.0,
                 PITCH / 2.0,
                 PITCH / 1.5,
@@ -595,6 +600,8 @@ fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
             .min(far(SCREWS[0], SINK_R - 0.4))
             .min(far(SCREWS[1], SINK_R - 0.4))
     };
+    // How deep the lines are cut: they run out at the words' pads, narrower and narrower.
+    let deep = |x: f32, y: f32| ease(0.0, RUN_OUT, -pad(0, x, y).max(pad(1, x, y)));
     // Rows every 2 px, and every half px where the lines run out.
     let near = |y: f32| {
         WORDS.iter().any(|&(_, _, mid, half)| {
@@ -617,11 +624,15 @@ fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
         &rows,
         FACE - 5.5,
         |x, y| field(x, y).min(-pad(0, x, y)).min(-pad(1, x, y)),
+        |x, y| FACE + rib(x, deep(x, y)) + relief(x, y / STREAK),
         |x, y| {
-            let deep = ease(0.0, RUN_OUT, -pad(0, x, y).max(pad(1, x, y)));
-            FACE + rib(x) * deep + relief(x, y)
+            let ((k, off), deep) = (nearest(x), deep(x, y));
+            if deep > 0.3 && off < cut(k)[0] * deep {
+                3
+            } else {
+                0
+            }
         },
-        |_, _| 0,
     );
     let smooth = |k: usize| {
         let (_, side, mid, half) = WORDS[k];
@@ -641,13 +652,7 @@ fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
             |_, _| 0,
         )
     };
-    [lines, smooth(0), smooth(1)].map(|mut m| {
-        for v in &mut m.verts {
-            let q = unturned([v[0], v[1]], 90.0);
-            (v[0], v[1]) = (q[0], q[1]);
-        }
-        m
-    })
+    [lines, smooth(0), smooth(1)]
 }
 
 /// A patch of a path's inside, `inset` px in from it, its top at `height(x, y)` (at most `z`).
@@ -1048,10 +1053,7 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
         FACE - 8.5 - (y1 - y0) * (0.01 * t + 0.075 * t * t)
     });
     let machined = face(relief).into_iter().zip(["face", "pad_lifter", "pad_soft"]);
-    cuts.extend(machined.map(|(m, name)| Cut {
-        turn: 90.0,
-        ..Cut::plain(name, o, m, Milled)
-    }));
+    cuts.extend(machined.map(|(m, name)| Cut::new(name, o, m, [Milled, Wall, Groove])));
     cuts.extend([
         Cut::new("window_lip_l", o, lip.clone(), [Polished, Wall, Ledge]),
         Cut::new("window_lip_r", o, mirrored(lip), [Polished, Wall, Ledge]),
@@ -1450,7 +1452,7 @@ mod tests {
         assert!((4.0..5.5).contains(&(LIP[1] - LIP[0])));
         let top = c.iter().map(|r| r.z).fold(0.0, f32::max);
         let last = c[c.len() - 1];
-        assert!(last.at > BORE + 0.5 && last.z < FACE - CUT * 1.25 - CROWN);
+        assert!(last.at > BORE + 0.5 && last.z < FACE - CUT_DEEP - CROWN);
         assert!(c[c.len() - 2].at == last.at && c[c.len() - 2].z > FACE);
         for w in c[..c.len() - 1].windows(2) {
             assert!(w[1].at > w[0].at - 1e-4, "{} after {}", w[1].at, w[0].at);
@@ -1502,17 +1504,9 @@ mod tests {
         let Some(f) = cuts.iter().find(|c| c.name == "face") else {
             unreachable!("no face");
         };
-        let tops: Vec<[f32; 3]> = f
-            .mesh
-            .verts
-            .iter()
-            .map(|v| {
-                let p = unturned([v[0], v[1]], -90.0);
-                [p[0], p[1], v[2]]
-            })
-            .collect();
+        let tops = &f.mesh.verts;
         assert!(tops.len() > 40_000, "{}", tops.len());
-        for v in &tops {
+        for v in tops {
             let x = -v[0].abs();
             assert!(screen().distance(x, v[1]) < -SCREEN_LIP + 0.7, "{v:?}");
             assert!((x - DIAL[0]).hypot(v[1] - DIAL[1]) > BORE - 0.1, "{v:?}");
@@ -1528,20 +1522,26 @@ mod tests {
             let [x0, y0, x1, y1] = p.bounds();
             assert!(x1 - x0 > 40.0 && y1 - y0 > 30.0, "{name}: {x0} {y0} {x1} {y1}");
             for v in &p.mesh.verts {
-                let q = unturned([v[0], v[1]], -90.0);
-                assert!(pad(k, q[0], q[1]) > -PAD_UNDER - 0.05, "{name}: {q:?}");
+                assert!(pad(k, v[0], v[1]) > -PAD_UNDER - 0.05, "{name}: {v:?}");
             }
         }
-        // A rib's middle is the highest, each line has its own depth, and none is lost.
-        let depths: Vec<f32> = (0..40).map(|k| -rib(k as f32 * PITCH)).collect();
-        for (k, d) in depths.iter().enumerate() {
-            assert!(rib((k as f32 + 0.5) * PITCH).abs() < 1e-3, "rib {k}");
+        // A rib's middle is the highest, every line is cut to one depth, and each has its own width: no
+        // line is lost and no rib is thinner than the lines beside it.
+        let wide: Vec<f32> = (0..40).map(|k| 2.0 * cut(k)[0]).collect();
+        for (k, w) in wide.iter().enumerate() {
+            assert!(rib((k as f32 + 0.5) * PITCH, 1.0).abs() < 1e-3, "rib {k}");
+            let deep = -rib(k as f32 * PITCH, 1.0);
+            assert!((deep - CUT_DEEP - CROWN).abs() < 1e-3, "line {k}: {deep}");
             assert!(
-                (0.74 * (CUT + CROWN)..1.26 * (CUT + CROWN)).contains(d),
-                "line {k}: {d}"
+                (0.59 * CUT..1.41 * CUT).contains(w) && *w < PITCH / 2.0,
+                "line {k}: {w}"
             );
         }
-        assert!(depths.windows(2).filter(|w| (w[0] - w[1]).abs() > 0.05).count() > 25);
+        assert!(wide.windows(2).filter(|w| (w[0] - w[1]).abs() > 0.05).count() > 25);
+        // Only the lines are dull, and they cover as much of the face as they are wide.
+        let dull = f.mesh.mats.iter().filter(|&&m| m == 3).count();
+        assert!(dull * 5 > f.mesh.mats.len(), "{dull} of {}", f.mesh.mats.len());
+        assert_eq!(f.of, [Finish::Milled, Finish::Wall, Finish::Groove]);
     }
 
     /// The milling macro moves the ribs by its own small height and nothing else.
