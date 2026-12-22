@@ -53,6 +53,16 @@ pub(crate) fn new_instance() -> wgpu::Instance {
     wgpu::Instance::new(desc)
 }
 
+/// The software adapter (WARP).
+fn fallback_adapter(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<wgpu::Adapter, GpuError> {
+    Ok(block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        force_fallback_adapter: true,
+        compatible_surface: surface,
+        ..Default::default()
+    }))?)
+}
+
 impl GpuContext {
     /// A device without any window: hardware adapter first, then WARP.
     ///
@@ -61,6 +71,17 @@ impl GpuContext {
     pub fn headless() -> Result<Self, GpuError> {
         let instance = new_instance();
         Self::from_instance(instance, None)
+    }
+
+    /// A device without any window that draws on the processor (WARP): review renders while other
+    /// work holds the graphics card. Slow, and never for timings or goldens.
+    ///
+    /// # Errors
+    /// As [`GpuContext::headless`].
+    pub fn headless_on_cpu() -> Result<Self, GpuError> {
+        let instance = new_instance();
+        let adapter = fallback_adapter(&instance, None)?;
+        Self::from_adapter(instance, adapter)
     }
 
     /// A device able to present to `surface` (made from the same instance).
@@ -78,14 +99,13 @@ impl GpuContext {
             Ok(adapter) => adapter,
             Err(err) => {
                 tracing::warn!(error = %err, "no hardware adapter, trying WARP");
-                block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                    power_preference: wgpu::PowerPreference::HighPerformance,
-                    force_fallback_adapter: true,
-                    compatible_surface: surface,
-                    ..Default::default()
-                }))?
+                fallback_adapter(&instance, surface)?
             }
         };
+        Self::from_adapter(instance, adapter)
+    }
+
+    fn from_adapter(instance: wgpu::Instance, adapter: wgpu::Adapter) -> Result<Self, GpuError> {
         let info = adapter.get_info();
         let summary = AdapterSummary {
             name: info.name.clone(),

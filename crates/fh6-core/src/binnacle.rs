@@ -50,8 +50,8 @@ impl DashFace {
     /// large as its width allows, at most its own size, with [`CARBON_PX`] of carbon round it, on
     /// the screen's centre line as far as the opening reaches. A taller plate holds it in the
     /// middle of its height; a shorter one grows down to it (`ScrimFit::holding`), as far as
-    /// `lowest`, which nothing of the dash passes. `None` when that would make a live figure too
-    /// small to read.
+    /// `lowest`, which none of the dash's marks passes (the glass and the carbon under them may).
+    /// `None` when that would make a live figure too small to read.
     #[must_use]
     pub fn set_into(&self, opening: (f32, f32, f32, f32), lowest: f32) -> Option<Inset> {
         let (mx0, my0, mx1, my1) = self.marks;
@@ -64,12 +64,8 @@ impl DashFace {
         if !finite || w < 1.0 || h < 1.0 {
             return None;
         }
-        let clear = self.clear_px();
-        let edge = clear + CARBON_PX;
-        // Under the glass the carbon may run on into the screen's safe margin.
-        let scale = ((ox1 - ox0 - 2.0 * edge) / w)
-            .min((lowest - oy0 - edge - clear) / h)
-            .min(1.0);
+        let edge = self.clear_px() + CARBON_PX;
+        let scale = ((ox1 - ox0 - 2.0 * edge) / w).min((lowest - oy0 - edge) / h).min(1.0);
         if scale <= 0.0 || scale < NEAR_ENOUGH * self.least_scale {
             return None;
         }
@@ -77,7 +73,7 @@ impl DashFace {
         // `min` instead of `clamp` keep a rounding error from panicking.
         let reach = edge + 0.5 * w * scale;
         let cx = SCREEN_CENTRE.0.min(ox1 - reach).max(ox0 + reach);
-        let foot = oy1.max(oy0 + h * scale + 2.0 * edge).min(lowest + CARBON_PX);
+        let foot = oy1.max(oy0 + h * scale + 2.0 * edge).min(lowest + edge);
         let cy = 0.5 * (oy0 + foot);
         Some(Inset {
             anchor: (cx - 0.5 * (mx0 + mx1) * scale, cy - 0.5 * (my0 + my1) * scale),
@@ -111,7 +107,7 @@ mod tests {
         own_case: false,
     };
     /// The bottom of the default safe zone on a 4K screen.
-    const LOWEST: f32 = 2132.0;
+    const LOWEST: f32 = 2120.0;
 
     /// The dash's glass (or case) on the screen.
     fn glass(face: &DashFace, at: Inset) -> (f32, f32, f32, f32) {
@@ -142,14 +138,15 @@ mod tests {
                 let g = glass(&face, at);
                 let (left, top, right) = (g.0 - opening.0, g.1 - opening.1, opening.2 - g.2);
                 assert!(left.min(top).min(right) >= CARBON_PX - 0.01, "{opening:?}: {g:?}");
-                assert!(g.3 <= LOWEST + 0.01, "{opening:?}: {g:?}");
-                let fills = left.min(right) < CARBON_PX + 0.01 || LOWEST - g.3 < 0.01;
+                let deepest = LOWEST + face.clear_px();
+                assert!(g.3 <= deepest + 0.01, "{opening:?}: {g:?}");
+                let fills = left.min(right) < CARBON_PX + 0.01 || deepest - g.3 < 0.01;
                 assert!(
                     fills || at.scale == 1.0,
                     "{opening:?}: smaller than it could be, {at:?}"
                 );
                 // Level in the plate, which reaches down as far as it needs to.
-                let foot = opening.3.max(g.3 + CARBON_PX).min(LOWEST + CARBON_PX);
+                let foot = opening.3.max(g.3 + CARBON_PX).min(deepest + CARBON_PX);
                 assert!(
                     (top - (foot - g.3)).abs() < 0.01,
                     "{opening:?}: {g:?} on a plate to {foot}"

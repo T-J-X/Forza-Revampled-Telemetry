@@ -1079,8 +1079,8 @@ fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32,
 /// (`"dashes": true` for the study's three, a list of dash names for those, absent or `false` for
 /// none) → `plate-study/<car>/<option>_<dash>.png`, plus the overlay alone (premultiplied) as
 /// `ov_<option>.png` and each dash alone at its own size and place as `mask_<dash>.png` for
-/// measuring. A car with the dashes is cropped to [`STUDY_CROP`], one without to [`plate_crop`];
-/// `crop.txt` says which.
+/// measuring. `"options"` (a list of option names) renders only those, with no masks. A car with
+/// the dashes is cropped to [`STUDY_CROP`], one without to [`plate_crop`]; `crop.txt` says which.
 pub fn plate_study(
     gpu: &GpuContext,
     kit: &mut Kit,
@@ -1146,8 +1146,11 @@ pub fn plate_study(
             STUDY_CROP
         };
         fs::write(dir.join("crop.txt"), format!("{x} {y} {w} {h}\n"))?;
+        let only: Option<Vec<&str>> = car["options"]
+            .as_array()
+            .map(|names| names.iter().filter_map(serde_json::Value::as_str).collect());
         // Each dash alone, with no plate and no pool: its alpha marks the dash's own pixels.
-        for &theme in dashes {
+        for &theme in dashes.iter().filter(|_| only.is_none()) {
             let cfg = AppConfig {
                 void_pool_pct: 0,
                 ..config(0, 0.0, 1.0)
@@ -1183,7 +1186,15 @@ pub fn plate_study(
             // the lip shadow falls back to its level band there.
             ("hug100lip", hug, 100, shipped),
         ];
-        for (option, stencil, pct, look) in options {
+        if let Some(unknown) = only
+            .iter()
+            .flatten()
+            .find(|name| options.iter().all(|(option, ..)| option != *name))
+        {
+            return Err(format!("plate study: {name}: there is no option {unknown}").into());
+        }
+        let wanted = |option: &str| only.as_ref().is_none_or(|names| names.contains(&option));
+        for (option, stencil, pct, look) in options.into_iter().filter(|(option, ..)| wanted(option)) {
             ctx.look = look;
             let cfg = AppConfig {
                 oem_dash_style: ScrimStyle::CarbonFrosted,

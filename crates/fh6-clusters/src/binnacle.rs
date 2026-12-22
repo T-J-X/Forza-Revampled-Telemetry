@@ -262,8 +262,8 @@ mod tests {
         ClusterTheme::ValkyrieLmp1,
         ClusterTheme::VisionSpatialGlass,
     ];
-    /// Local units per golden pixel.
-    const TEXEL: f32 = 2.0;
+    /// How far a golden places a mark's edge, in local units: across one of its half-size pixels.
+    const TEXEL: f32 = 2.0 * std::f32::consts::SQRT_2;
 
     /// The local units of every pixel a cockpit golden of `theme` lights to 24 of 255 or more. The
     /// goldens are half-size crops whose first pixel is local (-768, -368).
@@ -281,7 +281,7 @@ mod tests {
                 for (i, px) in rgba.chunks_exact(4).enumerate() {
                     if px[..3].iter().any(|c| *c >= 24) {
                         let (x, y) = (i % w as usize, i / w as usize);
-                        points.push(vec2(x as f32 + 0.5, y as f32 + 0.5) * TEXEL - vec2(768.0, 368.0));
+                        points.push(vec2(x as f32 + 0.5, y as f32 + 0.5) * 2.0 - vec2(768.0, 368.0));
                     }
                 }
             }

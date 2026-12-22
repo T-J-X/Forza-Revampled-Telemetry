@@ -739,7 +739,8 @@ fn a_dash_stands_on_black_glass_or_in_the_shadow_of_its_case() {
     assert!(top > 2 * foot && left > 2 * right, "{top} {foot}, {left} {right}");
     assert!((60..=125).contains(&top) && foot <= 60, "{top} {foot}");
     let grey = at(&pane, vec2(-800.0, -400.0))[1];
-    assert!(edge(&pane, 0.0, 190.0) < grey / 2, "its shadow on the carbon");
+    let shade = edge(&pane, 0.0, 178.0);
+    assert!(shade + 30 < grey, "its shadow on the carbon: {shade} of {grey}");
     // The key's swing moves the light along the edge.
     let (l, r) = (
         shown("seat_left", Stand::Pane(marks), -1.0),

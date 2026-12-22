@@ -132,8 +132,8 @@ impl Layout {
     /// with no fit, or a binnacle too small for the dash's figures.
     ///
     /// The driver's anchor, height and scale still move and size it from there (the scale about
-    /// the middle of the dash). What has to stay on the screen is the dash's glass or its own
-    /// case, which is smaller than the view's envelope.
+    /// the middle of the dash). What has to stay in the safe zone is what the dash lights, which
+    /// is smaller than the view's envelope.
     #[must_use]
     pub fn in_binnacle(&self, config: &AppConfig, face: &DashFace) -> Option<Self> {
         if self.view != View::Cockpit {
@@ -149,11 +149,10 @@ impl Layout {
             at.anchor.0 + 0.5 * (x0 + x1) * shrink + place.anchor.0 - COCKPIT_ANCHOR.0,
             at.anchor.1 + 0.5 * (y0 + y1) * shrink + place.anchor.1 - COCKPIT_ANCHOR.1,
         );
-        let clear = face.clear_px() / scale.max(1e-3);
         let (w, h) = (self.target.0.max(1) as f32, self.target.1.max(1) as f32);
         let (ax, ay) = clamp_anchor(
             (anchor.0 * k + dx, anchor.1 * k),
-            (x0 - clear, y0 - clear, x1 + clear, y1 + clear),
+            face.marks,
             scale * k,
             self.height_offset,
             (w, h),
@@ -782,7 +781,7 @@ mod tests {
 
     /// A car whose fit has a 1265 x 388 opening (a Subaru Legacy's).
     fn fitted() -> AppConfig {
-        let body = fh6_core::GaugeShape::round_rect(1290.0, 1577.0, 2555.0, 1965.0, 4.0);
+        let body = fh6_core::GaugeShape::round_rect(1290.0, 1577.0, 2550.0, 1965.0, 4.0);
         AppConfig {
             oem_gauge_shapes: fh6_core::Stencil::from_shapes(&[body]),
             ..AppConfig::default()
@@ -805,9 +804,9 @@ mod tests {
             let own = Layout::from_config(&cfg, &t, View::Cockpit, target);
             let l = own.in_binnacle(&cfg, &FACE).expect("room for the dash");
             let m = marks_4k(&l);
-            // The opening's 1265 px less 12 of glass and 20 of carbon a side, on the screen's
+            // The opening's 1260 px less 12 of glass and 20 of carbon a side, on the screen's
             // centre line, with the same carbon over it.
-            assert!((m.width() - 1201.0).abs() < 0.1, "{target:?}: {m:?}");
+            assert!((m.width() - 1196.0).abs() < 0.1, "{target:?}: {m:?}");
             assert!((m.center().x - 1920.0).abs() < 0.1, "{target:?}: {m:?}");
             assert!((m.min.y - (1577.0 + 32.0)).abs() < 0.1, "{target:?}: {m:?}");
             assert!(

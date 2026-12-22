@@ -40,6 +40,9 @@
 //! with another style than Strobe the output goes to `mockups/limiter-<style>/` unless `--out`
 //! says otherwise. The OSD states set their own.
 //!
+//! `--cpu` draws on the processor (WARP) instead of the graphics card: slow, but it needs no GPU
+//! lock, so a review render does not wait for the card. Never for timings or goldens.
+//!
 //! `--frames N` sets the warm-up length (default 30 frames at 60 Hz).
 //! `--car ORDINAL` picks the car whose brand logo every logo zone shows, loaded from
 //! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads the same dial on a worker
@@ -102,6 +105,8 @@ struct Args {
     /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
     logo_zone: LogoZone,
     fonts: bool,
+    /// Draw on the processor instead of the graphics card (`--cpu`): slow, but it needs no GPU lock.
+    cpu: bool,
     /// The plate study's cars (`--plate-study FILE`, with `--fit`).
     plate_study: Option<PathBuf>,
     /// The review car's `EngineMaxRpm` (`--max-rpm`; default 8,700, the golden review car).
@@ -142,6 +147,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         no_assets: false,
         logo_zone: LogoZone::Brand,
         fonts: false,
+        cpu: false,
         plate_study: None,
         max_rpm: REVIEW_MAX_RPM,
         limiter_style: LimiterStyle::Strobe,
@@ -153,6 +159,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--plate-study" => {
                 args.plate_study = Some(PathBuf::from(it.next().ok_or("--plate-study needs a file")?));
             }
+            "--cpu" => args.cpu = true,
             "--fonts" => args.fonts = true,
             "--no-assets" => args.no_assets = true,
             "--frames" => args.frames = it.next().ok_or("--frames needs a value")?.parse()?,
@@ -188,7 +195,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--cpu] [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -258,7 +265,11 @@ fn run() -> Result<()> {
         eprintln!("tokens: {e}; using built-in defaults");
         Tokens::default()
     });
-    let ctx = GpuContext::headless()?;
+    let ctx = if args.cpu {
+        GpuContext::headless_on_cpu()?
+    } else {
+        GpuContext::headless()?
+    };
     println!("GPU: {}", ctx.adapter_summary());
     let mut kit = Kit::new(&ctx.device, &ctx.queue, tokens.clone())?;
     // `--no-timing` renders two frames per OSD state instead of 120 (software adapters).
