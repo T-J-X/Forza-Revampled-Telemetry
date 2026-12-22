@@ -17,6 +17,34 @@ Build #32, catalog row 45, category Psychedelic, Target `concept`, family Sci-Fi
 
 **Our reading:** the benchmark is mostly black. Its light is a thin, near-vertical comb with a hard bottom edge and a long fading top, which suits an OLED and the brief's "the sky stays black". The visual review asks: does the render show a picket-fence comb, a sharp lower border, a fade upward and a fold, and nothing else lit? The brief's other references (Lucid Gravity's black glass, BMW Panoramic Vision's dark band) are restraint references for the housing, not the benchmark. No better real target was found: no production car shows an aurora figure.
 
+### 1.1 The five golden dashes (2026-12-22)
+
+Looked at side by side with board r2.1 in mid cruise (goldens of `02_mid_cruise`; Gt7HoodPro in its hood view).
+
+| Golden | What it does well | What this dash takes from it |
+|---|---|---|
+| `LiquidGlass` | The revs arch over the gear; thin light on true black | The same order: revs on top, gear under the apex, black between the parts |
+| `PorscheAnalog` | Rendered hardware with real light and depth | The depth has to come from the massif: snow and rock from Blender, lit by the live curtain |
+| `BoschDdu` | A strict grid; the gear is the largest thing | One baseline for logo, gear, speed and unit (y 1944), one for the keogram (y 2050) |
+| `Gt7HoodPro` | Dark until there is something to say | The bead over the gear stays dark until the limiter |
+| `RetroCyber` | Light that looks emitted: bright core, soft glow, faint ghost segments | Rays with a bright core and a soft top; the quiet arc as the curtain's ghost |
+
+Two honest differences: this dash prints four live values (revs, gear, speed, the last minute) where the goldens print six or more, because G, boost and slip show as movement here; and its KEOGRAM and NOW labels are larger than any label on the goldens. The second goes to the direction check.
+
+### 1.2 The seven sibling dashes (2026-12-22)
+
+| Sibling, newest board | Its figure | The revs run | Can it be confused with this dash? |
+|---|---|---|---|
+| `KineticLiquidMetal` v14 | A puddle of liquid metal round the gear | Clockwise on a dial | no |
+| `CymaticResonanceField` r1.2 | Sand figures on a plate in perspective | Round the plate's rim | no |
+| `ChronoMultiverse` r6.1 | Ferrofluid spikes on an arched bar | Left to right | Nearest in layout: an arch over its numerals, the gear under the apex, the logo at the lower left |
+| `HarmonographDrive` r3.3 | A pendulum drawing between two dials | Round a dial | no |
+| `IsochromaticLoadPath` r3 | Stress fringes in a wishbone-shaped body | Left to right on a straight bar | no |
+| `AeroSmokeTunnel` r3 | Smoke lines round a model car in a milled frame | Left to right in a glass tube | no |
+| `AbyssalShearBloom` r2 | Glowing plankton in a flask-shaped channel | Along the channel | Nearest in light: a blue glow on black |
+
+AuroraVeil is the only one whose revs close from both ends, the only green one, the only one with a landscape, and the only one with no frame or hardware at all.
+
 ## 2. Reference photos
 
 | # | What it shows | Direct image URL | Source page |
@@ -51,7 +79,7 @@ Drive `references` folder (with `SOURCES.md`): https://drive.google.com/drive/fo
 | T7 | Alfvén waves travelling Earthward accelerate the auroral electrons; their Poynting flux can power about a third of global auroral light, up to half before midnight. Lab measurements showed the resonant energy transfer. | **Cited**, Schroeder et al., Nat. Commun. 12, 3103 (2021), [PMC8184961](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8184961/) |
 | T8 | A field line oscillating with a period of about six minutes made the aurora brighten and dim at the same pace (field-line resonance, THEMIS). | **Cited**, [NASA, 2016](https://www.nasa.gov/missions/themis/nasas-themis-sees-auroras-move-to-the-rhythm-of-earths-magnetic-field) |
 | T9 | Substorm: quiet arcs turn active "in a few minutes" and recover over 1 to 3 hours; over a night forms run glow to corona and fade in reverse order. | **Cited**, Wikipedia, "Changes with time" |
-| T10 | The ~3 Hz modulation inside pulsating patches named in this run's brief: **unconfirmed** (the sources read do not give it). Step 1 checks a pulsating-aurora review. | unconfirmed |
+| T10 | Pulsating patches carry an inner modulation of about 3 Hz (3 ± 1 Hz, up to about 20% of the brightness). The dash does not use it. | **Cited**, from search extracts on 2026-12-22, not the full texts: Kawamura's thesis ([UEC](https://uec.repo.nii.ac.jp/record/9968/files/1841002_Thesis.pdf)); Nanjo et al. ([preprint](https://egusphere.copernicus.org/preprints/2026/egusphere-2026-2506/)) |
 
 ### 3.2 Every state of the dash, from the physics
 
@@ -110,7 +138,7 @@ Row: q(y) = q_max · exp(1 − y − e^(−y)); tan I = 2 tan λ; colours from 5
 
 ### 4.4 Kelvin–Helmholtz curls (Computed)
 
-The inviscid Rayleigh equation for the shear layer U(y) = U₀ tanh(y/δ), solved by finite differences (600 points on ±12δ): the fastest-growing wave has kδ = 0.445, growth rate 0.1897 U₀/δ, wavelength **14.12 δ**. Against T3, a 3 km curl spacing gives δ = 0.21 km and 8 km gives 0.57 km, the same order as the thin-arc widths Sandahl reviews (0.5 to 1.5 km gap, about 900 m Alfvénic arcs; **Cited**). For the dash: the base line's thickness sets δ, curls appear at 14.1 δ spacing, and they grow at 0.19 U/δ with U from the slip (§5). The thread re-checks kδ = 0.4446 and 0.1897 against Michalke (1964), whose values these match from memory only.
+The inviscid Rayleigh equation for the shear layer U(y) = U₀ tanh(y/δ), solved by finite differences (600 points on ±12δ): the fastest-growing wave has kδ = 0.445, growth rate 0.1897 U₀/δ, wavelength **14.12 δ**. Against T3, a 3 km curl spacing gives δ = 0.21 km and 8 km gives 0.57 km, the same order as the thin-arc widths Sandahl reviews (0.5 to 1.5 km gap, about 900 m Alfvénic arcs; **Cited**). For the dash: the base line's thickness sets δ, curls appear at 14.1 δ spacing, and they grow at 0.19 U/δ with U from the slip (§5). **Checked on 2026-12-22 with a second method** (Runge–Kutta shooting on the Rayleigh equation, using the layer's symmetry): growth 0.1897 at kδ = 0.4446, wavelength 14.13 δ, the same. A published viscous run of the same layer peaks at 0.45 ([arXiv 1410.0522](https://arxiv.org/abs/1410.0522), search extract). Michalke's 1964 paper itself was not read.
 
 ## 5. Telemetry mapping
 
@@ -201,7 +229,7 @@ LIBRARY GAP: computed `aurora_line_colours`, a 16-bit linear table of the three 
 
 | Item | Choice | Decided by |
 |---|---|---|
-| 1 Figure layer | The curtain is the tach and may carry the emission colours; the two beads that read the revs stay on the palette's primary. | Lead · Design's pass of board r2 |
+| 1 Figure layer | The curtain is the tach and may carry the emission colours; the two beads that read the revs take the car's brand colour by the rule of section 9.4. | Lead · Design's pass of board r2 |
 | 2 Colour | Emission body, taken from the green of reference photo 1 instead of the yellow-green a dark-adapted eye sees, with the violet N2 fringe along the base. No red crown. | Lead · Design: "greener" |
 | 3 Shift | At the shift point the curtain's whole lower border turns the palette's `shift` violet, thick and steady. The cruise fringe is thin and redder (hue 318), so the two cannot be confused. | Lead · Design, change 1 |
 | Limiter | Only the bead over the gear flashes: 10 Hz, lit on its first frame, 32 x 35 px with its glow. Everything else holds still at 60%. The corona splay on the limiter is dropped. | Lead · Design, change 1 (RL13) |
@@ -242,7 +270,34 @@ LIBRARY GAP: computed `aurora_line_colours`, a 16-bit linear table of the three 
 
 **No comb in the rays** (Computed). 64 rays stand 20.6 px apart and need a sigma of 10.7 px before the gaps drop under 1%, which is too soft for a ray. The curtain uses 340 rays 3.9 px apart with a sigma of 4.6 px or more, and their gaps vanish (ripple 2e-12). The narrowest bright ray is 5.2 px wide at half height on a 4K screen and 2.6 px on 1080p, so none flickers as it drifts.
 
-**What the curtain costs** (Computed; to be measured on the first build). All rays together cover 2.6 megapixels in cruise and 5.7 at the shift, where the wide soft rays of the back sheet are 3.3 of it. 48 back rays instead of 110 still leave no gaps and bring the shift to 3.8. That is about 390 sprites, far under the kit's limit of 16,384.
+**What the curtain costs** (Computed; to be measured on the first build). All rays together cover 2.6 megapixels in cruise and 5.7 at the shift, where the wide soft rays of the back sheet are 3.3 of it. 48 back rays instead of 110 still leave no gaps and bring the shift to 3.8. That is about 390 sprites, far under the kit's limits (16,384 shapes, 2,048 paints).
+
+**The look holds with plain sprites** (three states drawn both ways on 2026-12-22, `boards\preflight\kit_sprites_vs_board_1047.png` on the FH6 drive; script beside it). The board's painter softens bright light per pixel and blurs it; the kit does neither in a dash. The build gets the same picture this way:
+
+- One additive image per ray: a Gaussian across, the Chapman profile up, sheared for the lean. The image holds the profile in steps of 1/8 of overdrive, each already bent by the soft cap (straight to 55% of the cap, then easing into it). A ray takes the step of its neighbourhood: the summed light of the rays round it, its local top, divided by the cap.
+- Only the bright middle of a ray is held down that way. Its violet foot and blue top keep their strength, as on the board.
+- The glow is not a blur. The 48 wide rays behind carry 30% of the light in front of them, in a slightly bluer green.
+- Overlaps still push single points over the cap (drawn: 0.59 for a cap of 0.50 in cruise; 1.05 for 0.82 at the shift, at the feet of the brightest rays, whose violet light is not held down). So the build caps the foot's own light too, sets the curtain's cap lower, and a unit test sums the rays and checks the drawn maximum.
+
+**It moves as planned** (motion study of 6.6 s at 60 fps, `boards\preflight\aurora_motion.mp4`; script beside it). Drawn with the same sprites from a made-up drive: pull, shift point, 0.8 s on the limiter, upshift, a corner at 1.05 g with slip, braking at 0.95 g. `visual-review flash` over the limiter hold: only the bead flashes, 30 x 30 px, 3 frames on and 3 off, 674 px² in the worst field of view where 21,526 are allowed. `visual-review motion`: no stall; every large change is an event (shift point, limiter, upshift, a digit).
+
+### 9.4 Colours on real cars (2026-12-22)
+
+The board uses the default palette. In the game the palette comes from the car's brand (`assets/car_brands/car_brands.json`), and there the look Lead · Design passed breaks (`boards\preflight\P2_brand_colours_1118.png`):
+
+| Car | What the brand palette does to the board |
+|---|---|
+| Porsche, Ferrari, Toyota, Nissan, Honda and others | The beads turn alarm red; the shift border turns white |
+| The 111 cars without a brand palette | The shift border turns red |
+| Alfa Romeo | The shift border turns the curtain's own green |
+| Subaru, Volkswagen, Aston Martin, Jaguar | The beads are too dark to see |
+| Lamborghini, Lotus | The beads are as green as the curtain |
+
+**The rule for the build:**
+
+- **Beads:** the first of the brand's primary, accent and secondary colours that has a chroma of 0.06 or more and lies at least 25° of hue from alarm red (24.8°), 35° from the curtain's green (159°) and 20° from the border's violet (286.2°). It is lifted to an OKLCH lightness of 0.74 or more at the same hue. If none fits, ice blue `#2EE6FF`. Of 693 cars, 434 keep a colour of their brand and 259 get the ice blue (Porsche: the crest's gold).
+- **Shift border:** the nitrogen violet `#7C5CFF` on every brand palette. It follows `palette.shift` only when the driver has set a palette of their own, and falls back to the violet if that colour is within 35° of the curtain's green. This departs from "shift lights stay on the palette", so Lead · Design was asked for a yes or no on 2026-12-22 at 11:19 UTC.
+- A unit test runs the rule over every brand palette, a red, a green and a black custom palette, and random ones.
 
 ## 10. Sources
 
@@ -260,9 +315,9 @@ LIBRARY GAP: computed `aurora_line_colours`, a 16-bit linear table of the three 
 
 **Leads not read in this run (step 1)**
 - AFRL Handbook of Geophysics (1985), ch. 9 (Chapman function): https://www.ngdc.noaa.gov/stp/space-weather/online-publications/miscellaneous/afrl_publications/handbook_1985/Chptr09.pdf
-- Fang et al. 2010, electron impact ionisation parameterisation: https://data.ucar.edu/sq/dataset/electron-impact-ionization-a-new-parameterization-for-100-ev-to-1-mev-electrons
+- Fang et al. 2010, electron impact ionisation parameterisation (not needed: the ray profile stays labelled MODEL): https://data.ucar.edu/sq/dataset/electron-impact-ionization-a-new-parameterization-for-100-ev-to-1-mev-electrons
 - Baranoski et al., simulating auroral dynamics (graphics): http://cuca.cs.uwaterloo.ca/resources/docs/aurora-dynamics.pdf
-- Mesoscale auroral curls, GRL 2024: https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2023GL107889
+- Mesoscale auroral curls, GRL 2024: https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2023GL107889 (abstract seen on 2026-12-22: waves of about 100 km along the edge of several arcs, thirty times the size of the curls of T3, so the dash does not use them)
 
 **Images:** the twelve Wikimedia Commons pages in §2.
 

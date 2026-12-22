@@ -24,7 +24,7 @@ Design Council **3C** leads (family Sci-Fi, by the phase 7 mapping in `program/p
 ## Rules that bind it
 
 - [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the 16-pod strip strobes (10 Hz, 50% duty); the closing curtain and tip colour at the shift rpm are steady; the static arc and any horizon stay at or under 0.20 relative luminance.
+- DESIGN_BAR §4: only the bead over the gear strobes (10 Hz, lit on its first frame, on the limiter only) and it is dark before that; the violet border at the shift point is steady; arc, print, logo and the resting land stay at or under 0.20 relative luminance. There is no shift strip: the curtain is the rev cue.
 - DESIGN_BAR §5: maths pre-flight charts in RESEARCH.md before coding (DGM15), extreme car specs (DGM11), constants from primary sources (DGM10), GPU parked too, goldens on lavapipe in WSL.
 - The Psychedelic category line: a render must show "A figure that is the solution of a named equation, driven by telemetry and still at idle. Symmetry, interference or morphing; colour only where the model produces it."
 - The category note: a living curtain computed from the physics of an aurora; its rays may take the colours of the real emission lines; the heading tape needs yaw, which is not verified, so until check C confirms it the tape is left out.
@@ -55,32 +55,33 @@ On every dash:
 - A red crown on by default: 630.0 nm sits 1.4° of hue from `warning`, and the violet line 4.4° from the default `shift` (RESEARCH.md section 4.3).
 - Ornamental glow, or a curtain that outshines the gear.
 - Procedural-only work ("straight factory").
+- A dash that only works in the default palette: the game colours it by the car's brand (RESEARCH.md section 9.4 has the rule and the pictures).
 - Its Psychedelic siblings `CymaticResonanceField`, `KineticLiquidMetal`, `ChronoMultiverse`, `HarmonographDrive`, `IsochromaticLoadPath`, `AbyssalShearBloom` and `AeroSmokeTunnel`: the category sheet at the direction check proves it cannot be mistaken for one of them at thumbnail size.
 
 ## Done means
 
 - The Done rule (CATALOG, "The auto-chain", "Words with one meaning"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its signature moment works in `mockups/AuroraVeil/sequence/`: lateral G shears the curtain (rays lean up to 12°) and longitudinal G compresses or lifts it on the fluidSlosh spring (T 0.62 s, ζ 0.35), settling still at constant input; at the shift rpm the curtain closes at the centre and the tips take the `shift` colour, steady, while only the strip strobes; on an upshift the curtain drops with the rpm and one 1 px fold travels along the base from the centre outward.
+- Its signature moment works in `mockups/AuroraVeil/sequence/`: lateral G shears the curtain (rays lean up to 12°) and longitudinal G compresses or lifts it on the fluidSlosh spring (T 0.62 s, ζ 0.35), settling still at constant input; at the shift rpm the curtain closes at the centre and its lower border turns violet, thick and steady; on the limiter only the bead over the gear strobes and the rest holds at 60%; on an upshift the two beads jump back with the rpm on the same frame, the old light fades with the green line's 0.74 s, and one fold travels along the base from the centre outward.
 - Its unit tests assert, without a GPU, the maths row and RESEARCH.md section 4.2: q(0) = 1 and ∫q dy = e; q(−1) = 0.4876, q(1) = 0.6922, q(2) = 0.3213; half maximum at y = −0.9852 and +1.4612; dip 76.876° at 65° and lean 11.983° at 67°; arc radius 2162.5 px for a 1300 px span and 100 px sagitta.
 - Recognisable parts of the benchmark: a picket-fence comb of near-vertical rays, a sharp lower border, a long fade upward, a fold, and nothing else lit.
 - Everything else: CLUSTER_PROMPT.md "Exit criteria".
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
+| What | Where | State on 2026-12-22 |
 |---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written (pre-research, 2026-11-28) |
+| Research note | [RESEARCH.md](RESEARCH.md) | checked and extended: decisions 9.1, reuse gate 9.2, pre-flight charts and motion study 9.3, brand colours 9.4 |
 | Sources | Drive [`aurora_veil\references\`](https://drive.google.com/drive/folders/16YxqscXV85I3EK_4TQLsj_0w-jdhLsNZ) with `SOURCES.md` | listed in RESEARCH.md section 10; the Drive app was not mounted on 2026-12-01, so the folder's contents are unverified |
-| Reference photos | `D:\FH6\dashes\aurora_veil\` | no `references\` folder; RESEARCH.md section 2 lists 12 Commons images for the PC to fetch |
-| Penpot page | `07 · AuroraVeil` in the master file | not created; no page or board ID recorded |
-| Masters | `D:\FH6\dashes\aurora_veil\masters\` | empty |
-| Runtime assets | `assets/clusters/aurora_veil/` | does not exist; no pre-build kit (it draws its figure from the model) |
+| Reference photos | `D:\FH6\dashes\aurora_veil\research\references\` | reference 2 is the named photo for the mountains (its crop at 2250, 3960 to 3470, 4300), reference 1 for the curtain's green |
+| Penpot page | `07 · AuroraVeil` in the master file; IDs in [README.md](README.md) | board r2.1 passed R0, full and compact |
+| Masters | `D:\FH6\dashes\aurora_veil\masters\` | none yet; both plates wait in the local GPU line |
+| Runtime assets | `assets/clusters/aurora_veil/` | not made yet; the recipe below writes them |
 | Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
 | Recipe | [`tools/asset-forge/src/recipes/aurora_veil.rs`](../../../../../tools/asset-forge/src/recipes/aurora_veil.rs) | written: the night sky (SDXL) and the snow massif (land grown in Rust, lit in Blender); not rendered yet |
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
 | Goldens | `tests/golden/images/AuroraVeil_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame (lavapipe, 2026-11-30) |
-| Renders | `mockups/AuroraVeil/` (gitignored); `D:\FH6\dashes\aurora_veil\renders\goldens-main\` | no dash render yet; the D: folder holds copies of the four scaffold goldens |
-| FH6 drive | `D:\FH6\dashes\aurora_veil\` with `research\`, `boards\`, `masters\`, `renders\` | `research\` holds copies of `RESEARCH.md`, `README.md` and `spec.md`; `boards\` and `masters\` are empty |
+| Renders | `D:\FH6\dashes\aurora_veil\boards\preflight\`, `plates\massif\progress\` | board tests, motion study, land previews; `mockups/AuroraVeil/` is empty until the first build |
+| FH6 drive | `D:\FH6\dashes\aurora_veil\` with `research\`, `boards\`, `plates\`, `masters\`, `renders\` | every post is a row in `POSTS.md` |
 
 ## Organisation and gates (2026-12-09)
 

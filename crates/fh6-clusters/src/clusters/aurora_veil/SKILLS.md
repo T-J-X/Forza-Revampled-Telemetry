@@ -7,11 +7,11 @@
 | Step | Load | What it means for this dash |
 |---|---|---|
 | Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the benchmark photo (reference 1) and its 4 s exposure row (reference 2) before opening any render. Read [optics.md](../../../../../docs/specs/optics.md) before any spectral colour. |
-| 1. R&D | web search, built-in browser | Check RESEARCH.md at its sources; read the leads it could not (the AFRL Handbook chapter 9 for the Chapman form, Fang et al. 2010, the 2024 GRL curls paper); confirm or drop the ~3 Hz pulsation claim (T10); re-check kδ = 0.4446 and growth 0.1897 against Michalke (1964). Write the pre-flight charts (DGM15). Inspect the five goldens. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory `fh6_kit::optics` (`cie_xyz`, `xyz_to_linear_srgb`), `color` (OKLab), `anim` (fluidSlosh), `common::shift`, `hero_gear`, `speed`, `label`; the `gt3_rs_apogee` `star_field_tile`; `mat::piano_black()` in the hero library. |
-| 2. Penpot | `penpot` MCP (`gpu-lock --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · AuroraVeil`: the 1300 px arc with 100 px sagitta, 64 rays as the tach, the strip under the arc, gear and speed, in the four states, plus the solar-wind lean, the shift closing and the upshift fold as motion notes; check the 160 px curtain and the gear's 7:1. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The `polar_night_airglow_plate` (RESEARCH.md section 8, LIBRARY GAP), at 8% luminance or less, behind the curtain, never the figure. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The `black_glass_gloss` swatch (LIBRARY GAP), the floating black-glass face of the Lucid Gravity reference. |
+| 1. R&D | web search, built-in browser | Done on 2026-12-22 except one lead: the physics points are checked (RESEARCH.md section 3 T10, 4.4, 9.3), the goldens and siblings compared (1.1, 1.2). |
+| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Done: RESEARCH.md section 9.2. |
+| 2. Penpot | `penpot` MCP (`gpu-lock --lane penpot`), `driver-glance-and-motion-audit` | Done: board r2.1 passed, full and compact. Still to swap in: the Blender massif and the bead that is dark until the limiter. |
+| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The night sky behind the curtain (`night_sky.png`): stars and faint airglow, at 8% luminance or less, never the figure. |
+| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets`, `film-grade-hardware` (FG1 to FG12) | The snow massif in three light groups (outer, middle, inner third of the curtain), so that the live curtain lights it. |
 | 5. First build, direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Benchmark photo against render, both orders; `visual-review sheet` beside every finished Psychedelic dash. |
 | 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The ray profile and line colours computed once at load; the afterglow decays on fall only (0.74 s). |
 | 7. Verify | `rust-testing`, `visual-review` | The maths-row tests and RESEARCH.md section 4.2; goldens on lavapipe in WSL ([goldens.md](../../../../../docs/goldens.md)). |
@@ -23,25 +23,46 @@
 
 - `fh6_kit::optics::cie_xyz` and `xyz_to_linear_srgb`, with `color`'s OKLab gamut mapping: the emission-line colours (never `spectrum_to_linear_srgb`, which returns black for narrow lines).
 - `fh6_kit::anim`: the fluidSlosh spring (T 0.62 s, ζ 0.35) for shear and lift.
-- `common::shift`: the 16-pod strip, its stages and its strobe on the strip's own clock.
+- `common::shift` is not used: the curtain and the bead over the gear are the rev cue. The bead's strobe is `anim::Strobe::LIMITER` on its own clock.
 - `common::hero_gear`, `common::speed`: the Saira 600 gear (cap 200) and the Saira 300 speed (cap 96).
 - `common::label`: Chakra Petch labels and the logo zone.
-- `assets/clusters/gt3_rs_apogee/prebuild/` `star_field_tile` (seed 200003): the optional faint sky, at 8% luminance or less.
-- The hero library's `mat::piano_black()`: a black-glass binnacle face.
-- LIBRARY GAP lines from RESEARCH.md section 8: `polar_night_airglow_plate` (ComfyUI), `black_glass_gloss` (Blender swatch), `aurora_line_colours` (computed table and Chapman ramp).
+- `assets/clusters/gt3_rs_apogee/prebuild/` `star_field_tile` (seed 200003): the fallback sky if the dash's own plate does not pass.
+- The hero library's `gpu_cycles`, `rig` and passes for the massif scene; `mat::piano_black()` is not used, because the dash has no glass face.
+- LIBRARY GAP lines from RESEARCH.md section 8: the sky is made by this dash's recipe; `black_glass_gloss` is dropped; the line colours are computed at load.
 
 ## Assets
 
 - Pre-build kit: none (PREBUILD.md: it draws its figure from the model).
 - Recipe: [`recipes/aurora_veil.rs`](../../../../../tools/asset-forge/src/recipes/aurora_veil.rs), written: the night sky (`sky`) and the snow massif (`massif`, with `terrain.rs` and `scene.rs` in `recipes/aurora_veil/`). Run it with `asset-forge -- --masters aurora_veil build --set aurora_veil` under the local GPU lock.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters aurora_veil build --set aurora_veil` through `gpu-lock run --lane cloud`; `asset-forge cloud down` after the batch ([cloud-gpu.md](../../../../../docs/cloud-gpu.md)). There is no kit on `main` to `prebuild`.
-- ComfyUI: `polar_night_airglow_plate`, 3840 px wide, seamless left to right, faint airglow low over a black horizon with sparse stars. Blender: `black_glass_gloss`, 4096² seamless with normal and roughness passes. Computed: `aurora_line_colours`, a 16-bit linear table and a 256 × 1 ramp from `cie_xyz`.
+- The cloud lane is closed (root AGENTS.md rule 15): never `--lane cloud`. Each job holds the local lane only while it runs.
+- Outputs: `night_sky.png`, `massif_night.png`, `massif_outer.png`, `massif_middle.png`, `massif_inner.png` and the folder's own `ASSETS.md`.
 - Masters go to `D:\FH6\dashes\aurora_veil\masters\`; the Google Drive folder is the fallback.
+
+## Motion plan
+
+From the motion study of 2026-12-22 (RESEARCH.md section 9.3), by the rules of the `instrument-motion` skill (`D:\FH6\shared\pages_2026-12-21\skills\`). Status of every row: drawn in the study, not built.
+
+| What moves | Driven by | Model and constants | Drawn with |
+|---|---|---|---|
+| The two beads and their light | `rpm` over `idle_rpm` to `limiter_rpm` | None: they stand on the raw value on its own frame. They bounce with the revs on the limiter, but there the curtain is closed and they are hidden | discs and one gradient sprite each |
+| Curtain, lit part | the same fraction, outside in | Follows the beads at once on the way up. On a fall a ray keeps 40% of its light, which fades with the green line's 0.74 s | 340 front and 48 back ray sprites |
+| Curtain, height | the same fraction, times the lift | 52 px plus 84 px at the limiter | the same sprites |
+| Lean | felt lateral G | 12° at 1.2 g, spring 0.62 s, ζ 0.35, clamped | shear of the sprites |
+| Lift and press | felt longitudinal G | up to +7% under power and −20% under braking, the same spring | height of the sprites |
+| Fold drift | `distance_traveled` | 0.40 px per metre for the rays, 0.6 of that for the folds; a parked car's curtain is still | place of the sprites |
+| Curls along the base | slip above 3° | 62 px apart, 7 px high, running at 2.2 times the drift, on the same spring | place of the sprites |
+| Violet border | `rpm` at or over `shift_rpm` | Full on its first frame, off with 25 ms | one arc and its glow |
+| Bead over the gear | `on_limiter` | 10 Hz, half on, lit on its first frame; dark otherwise | one disc and a gradient |
+| 60% hold | `limiter_held` (pull request 183) | On at once, off 0.5 s after the last limiter frame or on the upshift's own frame | gain on curtain, border and land |
+| Upshift fold | `gear` going up | One fold and a brighter patch from the centre outward at 1,900 px/s, fading with 0.5 s | place and light of the sprites |
+| Land | the curtain's light by thirds | None: it is lit by the same numbers | three light-group plates |
+| Keogram | `rpm` over the last 60 s | One column per 63 ms, newest at the right | a ring of columns |
+| Gear and speed | `gear`; `speed` with 0.6 of hysteresis | The new figure is whole on its first frame | `common::hero_gear`, `common::speed` |
 
 ## Penpot
 
 - Page `07 · AuroraVeil` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Page and board IDs: not recorded (no board yet).
+- Page and board IDs: in [README.md](README.md). Board r2.1 is the passed one.
 - Export boards at 3840 × 2160 to `D:\FH6\dashes\aurora_veil\boards\`.
 
 ## Review commands
@@ -53,7 +74,7 @@ Run from the repo root. `VR="cargo run --release -p visual-review --"`; the comm
 | `cargo run --release -p preview-export -- --cluster AuroraVeil` (cockpit) | build it under `--lane build`, run it under `gpu.lock` |
 | `$VR tiles mockups/AuroraVeil/02_mid_cruise_cockpit.png` | none |
 | `$VR glance mockups/AuroraVeil/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` (the curtain must not take the glance) | none |
-| `$VR flash mockups/AuroraVeil/sequence --frames 30-41` (only the strip may flash) | none |
+| `$VR flash mockups/AuroraVeil/sequence --frames 30-41` (only the bead may flash) | none |
 | `$VR motion mockups/AuroraVeil/sequence` (a still idle; sway only from G) | none |
 | `$VR cvd mockups/AuroraVeil/03_redline_strobe.png` (stages by position) | none |
 | `$VR stretch mockups/AuroraVeil/02_mid_cruise.png --view cockpit` (a black sky between rays) | none |

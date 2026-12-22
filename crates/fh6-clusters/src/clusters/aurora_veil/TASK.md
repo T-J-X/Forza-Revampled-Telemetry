@@ -5,7 +5,8 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-22
 
 - Board r2.1 passed R0, full and compact (Lead · Design, 09:19 UTC; `boards\r21_review_orch-reviewers\FINDINGS.md`). One change goes into the code: the bead over the gear stays dark until the limiter. At the shift it is a dark hole in the violet border, as in cruise, and the dark half of the flash goes there too. The bead reads `on_limiter`; the 60% on curtain, border and mountains reads `limiter_held` (pull request 183).
-- Both plates are allowed. The land is grown in Rust (`tools/asset-forge/src/recipes/aurora_veil/terrain.rs`) and lit in Blender (`scene.rs` beside it); the recipe that makes the runtime plates is written. Its first look test and six SDXL sky tests wait in the local GPU line.
+- Both plates are allowed. The land is grown in Rust (`tools/asset-forge/src/recipes/aurora_veil/terrain.rs`) and lit in Blender (`scene.rs` beside it); the recipe that makes the runtime plates is written and passes its tests on GitHub. Its first look test in Blender and six SDXL sky tests wait in the local GPU line; the release build and the masters are queued behind them.
+- The design is proven to move and to be drawable with the kit's sprites (RESEARCH.md 9.3), and its colours have a rule for every brand (9.4; Lead · Design was asked for a yes or no on the violet border at 11:19 UTC).
 - Next: judge the look test, tune the scene, render the masters with `asset-forge build --set aurora_veil`, then Tools · Asset check. No code of the dash before both plates pass (the brief's rule).
 - Pull request: #160 (draft).
 
@@ -34,31 +35,31 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Open the thread
 Post the introduction with `DASH AuroraVeil` as its first line, the task, the rule files and what done looks like. Render the scaffold with `preview-export --cluster AuroraVeil` and keep its `02_mid_cruise` as the "before". Open a draft pull request with the first push.
 - Done when: the introduction is posted, the before render is kept, and a draft pull request exists.
-- Done: no
+- Done: yes, except the before render: it waits in the local GPU line behind the release build. Pull request #160.
 
 ### 2. Step 1: check and extend the research
 Check every RESEARCH.md point at its source; read the unread leads (AFRL Handbook chapter 9, Fang et al. 2010, the 2024 curls paper); confirm or drop T10; re-check the Kelvin–Helmholtz numbers. Write the DGM15 pre-flight charts (the curtain across 4-cylinder, V8, V12 and EV rpm ranges, the 64-ray aliasing at 20.96 px pitch, the GPU budget), the five-golden notes and a sibling check against the seven other Psychedelic dashes.
 - Done when: RESEARCH.md says what was checked, corrected and added, with sources and charts, and its LIBRARY GAP lines have gone to the coordinator.
-- Done: no
+- Done: yes (2026-12-22). T10 confirmed from extracts, the curl numbers re-computed with a second method, the 2024 curls paper set aside (100 km waves), the pre-flight charts, the five goldens and the siblings written. Not read: the AFRL Handbook chapter 9 (the profile is the standard Chapman form and stays labelled MODEL).
 
 ### 3. Step 1: settle the open questions
 Decide, with reasons in RESEARCH.md: which layer is the rank-4 figure (tips on palette roles, the glow body as the figure, recommended); emission colours or palette (`config.extra` `aurora_colour`, default emission without the red crown); the shift tip against the violet line; the heading tape only after check C; vertical rays at rest and arc normals only at the corona moment; the lean scale (12° at 1.2 g proposed); the `config.extra` keys (brightness, stars, horizon, keogram, ray count). Report the catalog row's colour route fix to the coordinator.
 - Done when: each of RESEARCH.md section 9 items 1 to 8 has a recorded choice.
-- Done: no
+- Done: all but three (RESEARCH.md 9.1): the lean scale is tried on real data first, the catalog row's colour text and the `config.extra` keys are open.
 
 ### 4. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `optics` (`cie_xyz`), `color`, `anim`, `shift`, `hero_gear`, `speed`, `label`, the `star_field_tile`, `mat::piano_black()`.
 - Done when: the inventory is in RESEARCH.md.
-- Done: no
+- Done: yes (RESEARCH.md 9.2).
 
 ### 5. Step 2: Penpot board
 On page `07 · AuroraVeil`, draw the 3840 × 2160 board with the cockpit guide: the field arc, the 64-ray curtain with the Chapman profile (arc at the lower 10% point, tip at the upper 10% point), the strip, gear and speed, the faint sky, in the four states, plus the solar-wind lean, the shift closing and the Alfvén pulse and fold on an upshift as motion notes. Write the page and board IDs into README.md; add the `Geom` zone table to `mod.rs`. Export to `D:\FH6\dashes\aurora_veil\boards\`.
 - Done when: the board has four states, the IDs are in README.md, and the exports are on D:.
-- Done: no
+- Done: yes (board r2.1, R0 passed on 2026-12-22). It replaces the list above: no 16-pod strip, no heading tape. The `Geom` table comes with the first code.
 
 ### 6. Steps 3 and 4: ComfyUI and Blender
-Make `polar_night_airglow_plate` (ComfyUI, 8% luminance or less) and `black_glass_gloss` (Blender swatch) through asset-forge on the cloud lane, and compute `aurora_line_colours`. Vet at 1:1; neither asset draws the figure. Rows in the folder `ASSETS.md`, masters in `D:\FH6\dashes\aurora_veil\masters\`.
-- Done when: both bespoke assets are in `assets/clusters/aurora_veil/` with rows and masters.
+Make the night sky (ComfyUI, 8% luminance or less) and the snow massif (Blender, three light groups) with `asset-forge -- --masters aurora_veil build --set aurora_veil` on the local GPU lane. Vet at 1:1 against reference 2; neither asset draws the figure. Each light key at 0.35 or less with a p95 of 0.20 or less, at the shift too. Rows in the folder `ASSETS.md`, masters in `D:\FH6\dashes\aurora_veil\masters\`. Then FG1 to FG12, Tools · Asset check and Lead · Design's look at 1:1.
+- Done when: both plates are in `assets/clusters/aurora_veil/` with rows and masters, and both have passed.
 - Done: no
 
 ### 7. Step 5: first build and direction check
