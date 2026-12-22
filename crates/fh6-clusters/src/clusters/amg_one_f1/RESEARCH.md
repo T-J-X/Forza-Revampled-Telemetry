@@ -476,6 +476,17 @@ Any car (RL15): the ceiling's channels are baked without marks. The numerals, th
 | Depth | lateral G | ceiling 2 px and housing 4 px per g against the numeral, critically damped at 12 rad/s |
 | Everything | telemetry holds | still |
 
+### Flash in quick upshifts and on the limiter (measured 2026-12-22 on the look-test plates)
+Tool: `visual-review flash` on 60 Hz frames, at the panel's 200 nits peak.
+
+| Run | Result | Largest box and area |
+|---|---|---|
+| Held limiter, 24 frames | yes | the next gear's digit, 25 x 35 px, 630 px; 10 Hz, 3 frames on, 3 off; no red flash |
+| Upshifts, 0.5 s per gear, 90 frames, first light mix | no | 23,657 px, 100 px tall against 42 allowed: the head and its beam sweep over a place and leave it again before each shift |
+| The same after the two limits below | yes | 560 px, 10 px tall |
+
+A place that the moving head crosses gets brighter and darker again, and then the shift lights it a second time. Two flashes per gear break the limit when gears follow within half a second. So the head stands out from the lit channels by less than 0.10 of relative luminance, and the light in the haze is rolled off below 0.10. The climb is then one flash per gear, however fast the gears come. Both numbers are measured again on the final plates.
+
 ### Housing in the wheel delete
 TJX drives in the cockpit view with no steering wheel, so nothing stands in front of the dash. The real display is a tablet that stands free on the column. v8 draws it so: black glass in a slim machined aluminium frame, and the arched plinth in black titanium at the bottom that carries it. The hall sits behind the glass. Everything unlit is `#000000`.
 

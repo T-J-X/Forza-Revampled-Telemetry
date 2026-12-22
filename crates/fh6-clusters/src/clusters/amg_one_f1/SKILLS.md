@@ -1,67 +1,77 @@
-# AmgOneF1: skills, tools and reuse
+# AmgOneF1: skills, plans and commands
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps to skills.
+The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool and holds the lock rules (section 5). This page holds only what is special to this dash. The design is v8, "the revs light the room" ([AGENTS.md](AGENTS.md), [RESEARCH.md](RESEARCH.md) "v8").
 
-## By step
+## Skills by step, where this dash is special
 
-| Step (CLUSTER_PROMPT.md) | Skills, agents, MCP | What it means for this dash |
+| Step | Use | Here |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations before opening a render. Read DESIGN_BAR §2 (AMG rule) and the shared AMG notes in [amg_mbux_superscreen/RESEARCH.md](../amg_mbux_superscreen/RESEARCH.md), "Shared AMG MBUX notes". |
-| 1. R&D | web search, the built-in browser, `research-scout-lead` for a second read | Done on the branch: frames F1–F11 from the press photos and the game's cockpit, and the newest-screen research of 2026-12-01. Any new claim about the real screen (LED lit colours, typeface, red-edge width) is still unconfirmed: find a source or name it as this thread's own design. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | Recorded in `RESEARCH.md` (branch). Re-run only if the kit or `common/` changed under the dash. |
-| 2. Penpot | `penpot` MCP ([PENPOT.md](../../../../../docs/design/PENPOT.md)), `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Every change goes on the board first, then into code (CLUSTER_PROMPT.md step 2; a later Penpot change loops back through ComfyUI and Blender). Check the 1440×560 envelope, 4-digit power on the right meter and a square emblem on the badge plate. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | Raw-material prompts only (alcantara, carbon, anti-glare grain). Vet each tile at 1:1 before Blender. |
-| 4. Blender | `blender-hero-assets` (hero library), `Blender` MCP for looking only | The wheel bar: carbon, 12 domed lenses in black cups, alcantara shoulders, three key azimuths. The audit found the shoulders and wings flat grey: the material must read at glance scale. |
-| 5. Direction check | `fh6-visual-review` (DC lines), `cold-reviewer` once, `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | TJX gave the direction directly (see AGENTS.md); his words decide. The thread posts a real-vs-board-vs-render sheet with each render (it did so for v3, v3.1 and v4). |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Allocation-free `update()` and `draw()`; palette roles only; the drawn rev scale capped before any loop. |
-| 7. Verify | `rust-testing`, `gpu-lock`, `visual-review` | Goldens on lavapipe in WSL only ([goldens.md](../../../../../docs/goldens.md)); `dash_gates`; live bench against a scaffold dash. |
-| 8. Product page | `preview-export` | `mockups/AmgOneF1/index.html`; read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The branch's `HANDOVER.md` is a draft; it still needs the closing checklist and `## Review panel`. |
-| 10. Closing review | `fh6-visual-review` (V1–V26), `cold-reviewer` once, the four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, then the six-lead panel (`hmi-design-director` with the 3B hat, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | The cold reviewer and seven skills ran once on 2026-12-01 at `27bb4c33`; the panel has not run. Put the render beside every finished AMG dash and every finished Hypercar dash in a `visual-review sheet` (CATALOG.md, "Tell it apart from its siblings"). |
+| Board | Penpot seat from `gpu-lock take --lane penpot`, `driver-glance-and-motion-audit`, `automotive-hardware-parity` | the room is a picture made from Blender passes; every digit, line and colour on top of it is live text and vectors in Penpot |
+| ComfyUI | `comfyui-hero-textures`, `KPR8`, `KPR9` | one plate: thin stage haze on black. It is flattened, made seamless and used only to break up the light in the air. Prompt the smoke alone, never a stage or a dash |
+| Blender | `film-grade-hardware`, `blender-hero-assets` | the hall, the gears and the frame; the plan is below |
+| Motion | `instrument-motion` | the plan is below; one value per part per frame |
+| Review | `fh6-visual-review` | put the real screen (`research\references\`, the 1920 x 1440 press photo) beside every render at one scale; look at the frame, the carbon and the gear's edges at 3x |
 
-## Reuse from the kit and common/
+## Blender plan
 
-From `RESEARCH.md` (branch, `KPR2`, `KPR3`); the kit guide is [docs/kit/README.md](../../../../../docs/kit/README.md):
-- `fh6_kit::Hysteresis` for speed, torque, boost, power and timer digits; `StrobeClock` with `Strobe::LIMITER` and `Strobe::breath` for the row only; `Spring` for the rev fill, the bend and the power ring; `Gradient`, `Shape::round_rect`, `Shape::arc`, `Polyline` (chunks of at most 8 segments); tabular `TextStyle`; images for the Blender plates.
-- `common::shift::draw_pod` for the lens optics of the 12 LEDs (own left-to-right fill over it, as `BoschDdu`'s top LEDs do, because the real wheel does not fill outside-in).
-- `common::hero_gear::HeroGear` for the gear entry; `common::speed::TabularSpeed`; `common::label::{logo_zone, LogoVariant}` so the logo zone shows brand, name or both; `common::race::format_fixed`; `common::VirtualLight` for the bar's three key azimuths; `common::bezel::level_alpha` with `housing::shown` for the optional housing.
-- `housing.rs`: one `Some(false)` arm in `housing::default_for` (on the branch).
-- No glass, fluid, particles or mesh: the Race Dash family uses none.
-- LIBRARY GAP lines in `RESEARCH.md` §8: a 34 px LED lens cap pair (unless the board accepts the shared 32 px caps), and a bead-blasted aluminium swatch for the optional housing's edge. The kit's font pack has no italic Saira; the scale's italics use the kit's synthetic slant (branch `HANDOVER.md`).
+One scene, one eye: the camera stands 800 px in front of the gear's plane with a lens shift, so the vanishing point is (0, -64) in local px and 1 px on the gear's plane is 1 px on the screen.
 
-## Assets
+| Part | Built as | Finish |
+|---|---|---|
+| Gears R, N, 1 to 10 | chiselled solid: the glyph's exact distance field gives an even bevel to a flat face; own cell of 260 x 330 | polished aluminium bevel (roughness .13), satin light face |
+| Ceiling | 60 channels between fins that run to the vanishing point; the channel is a diffuser, the fin has a chamfer that catches its light | black titanium fins, bare aluminium edges |
+| Floor | plates with chamfered seams, slots that read as round dots, lacquer over anodising | dark lacquer, so it mirrors the gear and the blades |
+| Blades | a rail with a light channel in its crown, along one curve per side | red anodised, brushed |
+| Crescents | lens-shaped glass with a rounded edge | glass, index 1.52 |
+| Ring and boost rods | nine glass blocks on a machined rim; two glass rods in turned collars | smoked glass, polished aluminium |
+| Ledge | one swept profile: lip, land, channel with a glass pipe, console | satin, bright and dark metal side by side |
+| Frame | polished roll, satin land, dark inner wall; a carbon sill (2x2 twill, light and dark tows); an arched plinth with a cut pocket for the logo | aluminium, carbon under clear coat, black titanium |
 
-- **Pre-build kit** (`assets/clusters/amg_one_f1/prebuild/manifest.json`, on `main`): `carbon_twill_rim` (Blender swatch, 4096², with normal and rmh) for the bar's carbon; `antiglare_matte_grain` (computed, 4096 master) as a micro-grain of at most 4% luminance over the screen face. Deferred by the kit: the housing, the rim and the LED caps.
-- **Recipe:** `tools/asset-forge/src/recipes/amg_one_f1.rs`: 11 lines (empty) on `main`; on the branch it builds the ComfyUI alcantara tile (seed 52016) and the Blender wheel bar (`amg_one_f1::bar_scene`, Cycles 384 samples, keys at −135°, −160°, −110°).
-- **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters amg_one_f1 build --set amg_one_f1`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild amg_one_f1`
-- **Still called for by the brief and research:** the anti-glare matrix of the screen face (the prebuilt grain exists; the branch's `mod.rs` and `ASSETS.md` do not use it); the optional housing's machined metal edge.
-- **Masters:** `D:\FH6\dashes\amg_one_f1\masters\` first; Google Drive `FH6 WheelDash v2 - 4K Masters\amg_one_f1\` as the fallback.
+**Passes.** Each light is rendered alone and added in linear light: the dark hall, the floor's pool, the ceiling's 12 sections, the head at each step, blades, both crescents, ring, the gear's face. White light only; the code tints it with palette roles. Nothing baked carries a state.
 
-## Penpot
+**Rules learned here**
+- Bevel a numeral from its distance field. Blender's curve bevel tears at the inner corners of 4, 5 and 7.
+- Keep wall joints away from the figures: long panels, and a soft black pool behind the left block and inside the ring.
+- Fins must not cast shadows on each other's channels, or the ceiling turns into stripes that flicker with the revs.
+- The head's own light on the ceiling is cut to about a tenth; the channels already show it.
+- Carbon needs light tows and dark tows of different grey, not only a bump, or it reads as brick.
 
-- Page `07 · AmgOneF1` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- IDs recorded in the branch's `README.md`: page `05a6efaa-c835-805e-8009-04e1aeb21e67`; board `AmgOneF1 · v4 modern screen · 02 mid cruise` `3eee7194-b75b-8003-8009-0652ab82de81`; board v3 (approved for the recode) `93a2be9b-27c0-8018-8009-057ea7442ff1`; the four state boards of the first pass (IDs not recorded).
-- Export boards to `D:\FH6\dashes\amg_one_f1\boards\` (empty on 2026-12-01).
+## Motion plan (IM1)
 
-## Review commands
+| Part | Driven by | Model | Why |
+|---|---|---|---|
+| Lit channels, head, beam | raw rpm / `limiter_rpm` | none: light has no inertia | the revs are the message |
+| Light in the room | the same rpm | the two nearest baked steps, mixed | no popping |
+| Shift: whole ceiling, next gear's crescent | `shift_rpm` | on the crossing frame; off 120 rpm under | RL8, RL10 |
+| Limiter: blades | `on_limiter` | on the same frame; hold through 120 rpm | a bouncing limiter must not flash them |
+| Next gear's digit | `on_limiter` | `Strobe::LIMITER`, lit first; reduced flash `Strobe::breath` | RL13, RL14 |
+| Numeral | gear | whole on its first frame; no other flourish than the light falling back | IM: one flourish |
+| Brake, power, boost rods, ring block | value | `Smoothed` 0.10 s for power and boost; brake and G raw | |
+| Depth: ceiling 2 px, housing 4 px per g against the numeral | `g_lat` | critically damped, 12 rad/s, clamped at 1.5 g | parallax, as behind real glass |
+| Haze | speed, then `g_lat` | drifts across; stands still when the telemetry holds | nothing moves on a still car |
 
-Run from the repo root. `GL` stands for `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`; `VR` for `cargo run --release -p visual-review --`.
+The light that moves is a moving bright mark, so it is a flash candidate: see "The rev limiter" in AGENTS.md for the two limits.
 
-| Command | Lock lane |
-|---|---|
-| `cargo check -p fh6-clusters -p asset-forge` | build (`GL run --lane build ...`) |
-| `cargo test -p fh6-clusters amg_one_f1` and `cargo test -p asset-forge amg_one_f1` | build |
-| `cargo test -p fh6-clusters --test dash_gates` | build (no GPU) |
-| `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings` | build |
-| `cargo run --release -p preview-export -- --cluster AmgOneF1` (cockpit) | `gpu.lock` (`GL run -- ...`) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images amg_one_f1` on lavapipe in WSL, then twice without the variable | build ([goldens.md](../../../../../docs/goldens.md)) |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster AmgOneF1 --stats --bench-seconds 60 --bench-out mockups/AmgOneF1/live_bench.md`, with `mock-udp --scenario bmw_m4_cs`, and once on a scaffold dash | `gpu.lock`; tell TJX first |
-| `$VR glance mockups/AmgOneF1/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` | none |
-| `$VR flash mockups/AmgOneF1/sequence --frames 30-41` (the row only may flash) | none |
-| `$VR static mockups/AmgOneF1/01_idle.png ... mockups/AmgOneF1/sequence` | none |
-| `$VR tiles mockups/AmgOneF1/02_mid_cruise.png --anchor cockpit --region <bar zone> --zoom 3` (AHP12 macro of the LED lenses) | none |
-| `$VR cvd mockups/AmgOneF1/03_redline_strobe.png` (LED stages must read without colour) | none |
-| `$VR sheet <real photo> mockups/AmgOneF1/02_mid_cruise.png@cockpit --labels "real|render"` | none |
-| `$VR blind mockups/AmgOneF1 --seed <new n> --anchor cockpit --mask <logo zone>` | none |
+## Reuse
+
+- Kit: `Painter::image` with `ImagePaint.uv` and `tint`, `BlendMode::Add`, `Shape::Polyline`, `Glow`, `Spring`, `StrobeClock`, `Oklch`, pools behind the figures, `CarLogo`.
+- `common/`: `label::logo_zone`, `speed::TabularSpeed`, `gball::felt_force`, `housing::shown` with `bezel::level_alpha`.
+- `mod.rs` (v7) already holds, with tests: `shift_point`, the limiter latch, `in_hue`, `stage_inks`. Keep them; drop the drawing.
+- Pre-build kit: `carbon_twill_rim`. `antiglare_matte_grain` is not used: the glass is polished black.
+- Asked of nobody yet: `shift_y` on the hero library's `Frame::persp` (KPR5, departure 1).
+
+## Commands
+
+`GL` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`, `VR` is `"$USERPROFILE/Documents/Dash_Tools/bin/visual-review.exe"`.
+
+| What | Command | Lane |
+|---|---|---|
+| Unit tests | `cargo test -p fh6-clusters amg_one_f1`; `cargo test -p asset-forge amg_one_f1` | build |
+| Dash gates | `cargo test -p fh6-clusters --test dash_gates` | build |
+| Plates | `cargo run --release -p asset-forge -- --masters amg_one_f1 build --set amg_one_f1` | `GL run` |
+| Renders | `cargo run --release -p preview-export -- --cluster AmgOneF1` | `GL run` |
+| Goldens | `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images amg_one_f1`, on lavapipe in WSL only ([goldens.md](../../../../../docs/goldens.md)) | build |
+| Glance | `VR glance <frame> --anchor cockpit --zone gear:... --zone speed:...`: draw every box round its glyph with background on all sides, or a sound figure reads as a miss | none |
+| Flash | `VR flash <folder of 60 Hz frames>`: 24 frames of a held limiter, and 90 frames of upshifts, 0.5 s per gear | none |
+| Without colour | `VR cvd <shift frame>` and `<limiter frame>` | none |
+| Live bench | as in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) step 7, once with a scaffold dash | `GL run`; tell TJX first |
