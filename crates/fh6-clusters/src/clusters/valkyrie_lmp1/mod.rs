@@ -933,7 +933,7 @@ impl ValkyrieLmp1 {
                     p.fill(&shape, roles.oled_black.with_alpha(SMOKED_LENS));
                 }
                 if core {
-                    self.limiter_lamps.draw_core(p, lens, 7.0, &LIMITER_CORE, pal);
+                    self.limiter_lamps.draw_core(p, lens.center(), &LIMITER_CORE, pal);
                 }
                 continue;
             };

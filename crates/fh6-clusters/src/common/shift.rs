@@ -259,22 +259,20 @@ impl LimiterLamps {
             .stop(1.0, red.intensity(0.75))
     }
 
-    /// Draws the core inside `lens` (corner radius `radius`): white-hot, fading to nothing inside
-    /// the lens. Draw it outside every bloom layer, which would carry the flash past the lens.
-    pub fn draw_core(&self, p: &mut Painter<'_>, lens: Rect, radius: f32, core: &LimiterCore, palette: &Palette) {
+    /// Draws the core with its middle at `at`: white-hot, fading to nothing inside
+    /// [`LimiterCore::reach`]. Draw it outside every bloom layer, which would carry the flash past
+    /// that, and over optical glass, which would stretch it into a block.
+    pub fn draw_core(&self, p: &mut Painter<'_>, at: Vec2, core: &LimiterCore, palette: &Palette) {
         let Some(white) = self.white(palette) else { return };
-        let hot = Rect::from_center_size(lens.center(), core.hot);
-        p.scoped(|p| {
-            p.clip(lens, radius);
-            p.glow(
-                &Shape::round_rect(hot, hot.width().min(hot.height()) * 0.5),
-                white,
-                Glow {
-                    fill_inside: true,
-                    ..Glow::new(core.sigma, 1.0)
-                },
-            );
-        });
+        let hot = Rect::from_center_size(at, core.hot);
+        p.glow(
+            &Shape::round_rect(hot, hot.width().min(hot.height()) * 0.5),
+            white,
+            Glow {
+                fill_inside: true,
+                ..Glow::new(core.sigma, 1.0)
+            },
+        );
     }
 }
 

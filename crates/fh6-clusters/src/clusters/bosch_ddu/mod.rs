@@ -243,8 +243,8 @@ const LED_RIM: f32 = 0.5;
 /// ([`LimiterLamps`]), and that core.
 const CORE_LEDS: [usize; 2] = [TOP_LEDS / 2 - 1, TOP_LEDS / 2];
 const LIMITER_CORE: LimiterCore = LimiterCore {
-    hot: Vec2 { x: 20.0, y: 7.0 },
-    sigma: 2.4,
+    hot: Vec2 { x: 20.0, y: 5.0 },
+    sigma: 2.0,
 };
 /// The rev gauge's lit band: its strength under the scale ring and at its inner edge, and the
 /// bright edge under the ring: its strength at the band's start (its head is at full strength)
@@ -1639,7 +1639,7 @@ impl BoschDdu {
                 (Some(_), Some(red)) => Self::red_led(p, rect, red),
                 (Some(_), None) => {
                     self.led(p, rect, None, core, true, pal);
-                    leds.limiter.draw_core(p, rect, rect.height() * 0.5, &LIMITER_CORE, pal);
+                    leds.limiter.draw_core(p, rect.center(), &LIMITER_CORE, pal);
                 }
                 (None, lit) => self.led(p, rect, lit, core, true, pal),
             }

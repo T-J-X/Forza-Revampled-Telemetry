@@ -172,8 +172,8 @@ const MIN_ARC_PX: f32 = 1.0;
 /// ([`LimiterLamps`]), and that core.
 const CORE_PILLS: [usize; 2] = [PILLS / 2 - 1, PILLS / 2];
 const LIMITER_CORE: LimiterCore = LimiterCore {
-    hot: vec2(24.0, 8.0),
-    sigma: 2.2,
+    hot: vec2(22.0, 8.0),
+    sigma: 2.8,
 };
 /// Width of the ribbon's backlash (rpm): wider than the engine's bounce on the limiter (about
 /// 50 rpm from one frame to the next), so the ribbon and the bead hold still there, and a
@@ -1093,15 +1093,11 @@ impl LiquidGlass {
     }
 
     /// The white core in the two cabochons over the gear, on the limiter. It is drawn over the glass:
-    /// under it the domed lens stretches the light to its full height, a hard white block, and the
-    /// glass round it carries the flash on.
+    /// under it the domed lens stretches the light into a hard white block.
     fn draw_limiter_core(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let centers = g.pill_centers();
         for i in CORE_PILLS {
-            let lens = Rect::from_center_size(centers[i], g.pill);
-            self.strip
-                .limiter
-                .draw_core(p, lens, lens.height() * 0.5, &LIMITER_CORE, pal);
+            self.strip.limiter.draw_core(p, centers[i], &LIMITER_CORE, pal);
         }
     }
 

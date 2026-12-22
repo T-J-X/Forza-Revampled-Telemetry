@@ -68,8 +68,8 @@ const SEGMENTS: u32 = 16;
 /// on the limiter ([`LimiterLamps`]), and that core.
 const CORE_PILLS: u32 = 2;
 const LIMITER_CORE: LimiterCore = LimiterCore {
-    hot: vec2(20.0, 7.0),
-    sigma: 3.2,
+    hot: vec2(22.0, 6.0),
+    sigma: 2.8,
 };
 /// How bright a pill is while it only shows the revs (below the first shift stage): an opaque
 /// grey of this share of the ink's light, so it reads the same over the scrim and on the hood
@@ -626,7 +626,7 @@ impl TeslaAdas {
                 let round = rect.height() * 0.5;
                 if i + CORE_PILLS >= SEGMENTS {
                     draw_pod(p, rect, None, &style, pal);
-                    self.limiter.draw_core(p, rect, round, &LIMITER_CORE, pal);
+                    self.limiter.draw_core(p, rect.center(), &LIMITER_CORE, pal);
                 } else {
                     let shape = Shape::round_rect(rect, round);
                     p.glow(&shape, red, Glow::new(style.glow_sigma, style.glow));

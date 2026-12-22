@@ -179,8 +179,8 @@ const REV_BAND: f32 = 60.0;
 /// ([`LimiterLamps`]), and that core.
 const CORE_POD: usize = PODS / 2;
 const LIMITER_CORE: LimiterCore = LimiterCore {
-    hot: vec2(17.0, 10.0),
-    sigma: 3.4,
+    hot: vec2(20.0, 10.0),
+    sigma: 3.2,
 };
 /// The tunnel, the rev bars and the wings' edges on the limiter: the strip's red (`warning`), at
 /// this share of its light.
@@ -929,6 +929,7 @@ impl Cluster for VisionSpatialGlass {
         self.draw_ribbons(p, g, &pal, heat);
         self.draw_pods(p, g, &pal);
         self.draw_glass(p, g);
+        self.draw_limiter_core(p, g, &pal);
         self.draw_wing_text(p, g, &pal);
         self.draw_rims(p, g, &pal, heat);
     }
@@ -1375,10 +1376,16 @@ impl VisionSpatialGlass {
             match self.strip.light(i, pal) {
                 Some(red) if limiter.held() => p.fill(&shape, LimiterLamps::red_lens(red, r)),
                 Some(color) => p.fill(&shape, color),
-                None if i == CORE_POD => limiter.draw_core(p, r, r.height() * 0.5, &LIMITER_CORE, pal),
                 None => {}
             }
         }
+    }
+
+    /// The white core in the middle pod, on the limiter. It is drawn over the glass: under it the
+    /// blade stretches the light into a hard white block.
+    fn draw_limiter_core(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let at = g.pod_centers()[CORE_POD] + vec2(self.shear_px(Some(3)), 0.0);
+        self.strip.limiter.draw_core(p, at, &LIMITER_CORE, pal);
     }
 
     /// `hue`, or the strip's red while the limiter look holds: the tunnel, the gear's glow and the
