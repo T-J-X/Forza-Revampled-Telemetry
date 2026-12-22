@@ -497,6 +497,18 @@ const STATES: &[OsdState] = &[
             revs_state(h, c, review_car(true), RowId::LimiterStyle)
         },
     },
+    OsdState {
+        name: "40_cluster_face_light",
+        caption: "Cluster tab · a dash that copies a car's lit dial: its Face light row (Real, Dim or Dark), set to Dark",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::T50Floodlit;
+            c.face_light = fh6_core::FaceLight::Dark;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            focus(h, c, Tab::Cluster, RowId::FaceLight);
+            Duration::ZERO
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
