@@ -6,9 +6,9 @@ The dash's chat keeps this file current. Each step has a "Done:" line that is ye
 
 - Chat "Build AmgMbuxClassic dash", branch `claude/dash-amg-mbux-classic`, draft PR 145; directed by orch-supercar (`D:\FH6\orchestrators\mail\orch-supercar.md`; this dash's mailbox is `mail\AmgMbuxClassic.md`).
 - Board v3.5 has its R0 PASS, full and compact, from Lead · Design (09:38) and orch-supercar (09:41).
-- Code: every part of the board that is light or print is written (orch-supercar's yes of 10:07) and green on GitHub. GitHub checks each push; `bash ~/Documents/Dash_Tools/bin/gh-check.sh` shows the result.
+- Code: every part of the board that is light or print is written (orch-supercar's yes of 10:07), green on GitHub and rendered once; three faults from that render are fixed. GitHub checks each push; `bash ~/Documents/Dash_Tools/bin/gh-check.sh` shows the result.
 - The board is on Penpot page `07 · AmgMbuxClassic` (y 18690 and down), and as PNGs in `D:\FH6\dashes\amg_mbux_classic\boards\v3_5\after_r0\`.
-- Two jobs of plates v4 wait in the graphics queue: the look test of the landscape and the ring, and the final set.
+- The look test of plates v4 (landscape and ring) waits in the graphics queue with merge priority; the final set follows it. The code that draws the plates is written and built outside the branch.
 
 ## What is left, in order
 

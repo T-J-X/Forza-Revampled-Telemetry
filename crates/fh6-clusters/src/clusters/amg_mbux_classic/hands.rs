@@ -2,8 +2,8 @@
 //!
 //! A needle follows its value on the tokens' needle spring (0.070 s, ζ 0.75) and keeps three rules:
 //!
-//! 1. Within [`LIMITER_BAND`] of the limiter the rev needle rests on the peak of the bounce, as a
-//!    damped hand does, instead of buzzing with it.
+//! 1. In the red zone the rev needle rests on the peak of a bounce, as a damped hand does, instead
+//!    of buzzing with it. It rests once: when the revs go on falling it goes with them.
 //! 2. For [`SHIFT_LEAD_OFF_S`] after a gear change it runs without feed-forward: the rate still
 //!    belongs to the old gear.
 //! 3. What it shows stays between its last place and the data, on every frame, so it never reads a
@@ -14,8 +14,9 @@
 use fh6_kit::math::finite_or;
 use fh6_kit::{Spring, SpringSpec};
 
-/// A drop of less than this near the limiter is a bounce off it (rpm); a bigger one ends the rest.
-const LIMITER_BAND: f32 = 200.0;
+/// A drop of less than this in the red zone is a bounce (rpm); a bigger one ends the rest. The zone
+/// counts as at least this wide.
+const BOUNCE: f32 = 200.0;
 /// How long a peak is held still when no new one comes (s). The limiter's bounce brings one every
 /// frame or two.
 const PEAK_HOLD_S: f32 = 0.1;
@@ -76,7 +77,9 @@ pub(super) struct Revs {
     /// The engine speed (rpm) and its rate (rpm/s).
     pub rpm: f32,
     pub rate: f32,
-    /// The live limiter (rpm); 0 when the car has none.
+    /// Where the red zone starts and ends: the shift point and the live limiter (rpm); 0 when the
+    /// car has none.
+    pub shift: f32,
     pub limiter: f32,
     /// True on the frame a new gear comes in.
     pub new_gear: bool,
@@ -89,6 +92,8 @@ pub(super) struct RevHand {
     /// The peak it rests on (rpm), and how long ago the revs last reached it (s).
     peak: f32,
     since_peak: f32,
+    /// True from a peak until the rest on it ends; the next climb makes a new one.
+    may_rest: bool,
     /// How long the feed-forward still stays off (s): a bounce, or a gear change.
     lead_off: f32,
 }
@@ -101,6 +106,7 @@ impl RevHand {
             hand: Hand::new(spec),
             peak: 0.0,
             since_peak: 0.0,
+            may_rest: true,
             lead_off: 0.0,
         }
     }
@@ -116,6 +122,7 @@ impl RevHand {
         self.hand.snap(rpm);
         self.peak = self.hand.value();
         self.since_peak = 0.0;
+        self.may_rest = true;
         self.lead_off = 0.0;
     }
 
@@ -123,19 +130,26 @@ impl RevHand {
     pub fn update(&mut self, revs: Revs, dt: f32) -> f32 {
         let dt = finite_or(dt, 0.0).max(0.0);
         let rpm = finite_or(revs.rpm, self.hand.value());
-        let near = revs.limiter > LIMITER_BAND && rpm >= revs.limiter - LIMITER_BAND;
+        let shift = if revs.shift > 0.0 { revs.shift } else { f32::MAX };
+        let in_zone = revs.limiter > BOUNCE && self.peak >= shift.min(revs.limiter - BOUNCE);
         let drop = self.peak - rpm;
         self.lead_off = (self.lead_off - dt).max(0.0);
-        if near && !revs.new_gear && drop > 0.0 && drop < LIMITER_BAND {
+        if drop <= 0.0 {
+            // A new peak.
+            self.peak = rpm;
+            self.since_peak = 0.0;
+            self.may_rest = true;
+        } else if in_zone && self.may_rest && drop < BOUNCE && !revs.new_gear {
             self.since_peak += dt;
             if self.since_peak > PEAK_HOLD_S {
                 self.peak = (self.peak - PEAK_SINK * dt).max(rpm);
+                self.may_rest = self.peak > rpm;
             }
             self.lead_off = self.lead_off.max(PEAK_HOLD_S);
         } else {
-            // A new peak, or the end of the rest: a gear change, a lift out of the band, a big drop.
+            // Outside the zone, or the rest is over: a gear change, a lift, a coast.
             self.peak = rpm;
-            self.since_peak = 0.0;
+            self.may_rest = false;
         }
         if revs.new_gear {
             self.lead_off = SHIFT_LEAD_OFF_S;
@@ -154,12 +168,15 @@ impl RevHand {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::review::{held_sequence_frame, sequence_frame, HELD_LIMITER_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES};
+    use crate::review::{
+        held_sequence_frame, sequence_frame, HELD_LIMITER_FRAMES, HELD_SHIFT_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES,
+    };
     use fh6_core::{AppConfig, FH6TelemetryData};
     use fh6_kit::{Gear, SignalSmoother, Signals, Tokens};
 
     /// The display rates of the motion rules.
     const RATES: [f32; 3] = [60.0, 120.0, 144.0];
+    const SHIFT: f32 = 8_439.0;
     const LIMITER: f32 = 8_700.0;
 
     fn needle() -> SpringSpec {
@@ -170,6 +187,7 @@ mod tests {
         Revs {
             rpm,
             rate,
+            shift: SHIFT,
             limiter: LIMITER,
             new_gear: false,
         }
@@ -192,6 +210,7 @@ mod tests {
                     Revs {
                         rpm: s.rpm,
                         rate: s.rpm_rate,
+                        shift: s.shift_rpm,
                         limiter: s.limiter_rpm,
                         new_gear: s.gear != gear,
                     },
@@ -236,13 +255,52 @@ mod tests {
     #[test]
     fn a_long_hold_on_the_limiter_keeps_the_needle_still() {
         let run = drive((0..HELD_LIMITER_FRAMES.end).map(|i| held_sequence_frame(i, LIMITER)));
-        let hold = &run[HELD_LIMITER_FRAMES.start as usize + 1..];
-        assert_eq!(hold.len(), 26);
+        // Two frames up from its rest at the shift point, then still.
+        let hold = &run[HELD_LIMITER_FRAMES.start as usize + 2..];
+        assert_eq!(hold.len(), 25);
         assert!(
             hold.iter().all(|f| f.1 == hold[0].1),
             "{:?}",
             hold.iter().map(|f| f.1).collect::<Vec<_>>()
         );
+    }
+
+    /// The revs shake by 60 on alternate frames there: the red zone beside the needle must not.
+    #[test]
+    fn a_long_hold_at_the_shift_point_keeps_the_needle_still() {
+        let run = drive((0..HELD_SHIFT_FRAMES.end).map(|i| held_sequence_frame(i, LIMITER)));
+        // It takes six frames to come to rest on the first peak.
+        let hold = &run[HELD_SHIFT_FRAMES.start as usize + 6..];
+        assert!(hold.len() > 20 && hold.iter().any(|f| f.0.rpm < 8_500.0));
+        assert!(
+            hold.iter().all(|f| f.1 == 8_530.0),
+            "{:?}",
+            hold.iter().map(|f| f.1).collect::<Vec<_>>()
+        );
+    }
+
+    /// A long red zone (a learned shift point): the needle rests once, then goes down with the revs.
+    #[test]
+    fn a_coast_through_the_red_zone_does_not_stutter() {
+        for hz in RATES {
+            let dt = 1.0 / hz;
+            let mut hand = RevHand::new(needle());
+            hand.snap(8_600.0);
+            let (rate, mut rpm, mut last) = (-1_000.0, 8_600.0, 8_600.0);
+            for i in 1..=(1.2 * hz) as u32 {
+                rpm += rate * dt;
+                let frame = Revs {
+                    shift: 7_000.0,
+                    ..revs(rpm, rate)
+                };
+                let shown = hand.update(frame, dt);
+                if i as f32 * dt > PEAK_HOLD_S + dt {
+                    assert!(shown < last, "{hz} Hz: it stops again at {shown}, step {i}");
+                }
+                last = shown;
+            }
+            assert!(last - rpm < 40.0, "{hz} Hz: {} behind", last - rpm);
+        }
     }
 
     #[test]

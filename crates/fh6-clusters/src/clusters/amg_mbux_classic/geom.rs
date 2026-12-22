@@ -176,27 +176,16 @@ impl Scale {
 }
 
 /// Where a numeral of the rev counter stands, from the dial's centre: on the numerals' circle, or
-/// further in where a wide one (two figures) would touch the red zone, or where any would crowd the
-/// limiter's block. `half` is half its width and height, and `limiter` the limiter's board angle.
-/// Nothing else counts, so no numeral moves while the car is driven (RL16).
+/// further in where a wide one (two figures) would touch the red zone, or one in the driver's own
+/// wide font the limiter's block. `half` is half its width and height. Nothing else counts, so no
+/// numeral moves while the car is driven (RL16).
 #[must_use]
-pub(super) fn rev_numeral(deg: f32, wide: bool, half: Vec2, limiter: f32) -> Vec2 {
-    /// How far out a numeral's corner may reach: beside the block, and any wide one.
-    const BESIDE: f32 = ZONE_IN - 9.0;
-    const WIDE: f32 = ZONE_IN - 2.0;
+pub(super) fn rev_numeral(deg: f32, wide: bool, half: Vec2) -> Vec2 {
+    // How far out its corner may reach.
+    let reach = if wide { ZONE_IN - 2.0 } else { BLOCK_IN - 2.0 };
     let (sin, cos) = deg.to_radians().sin_cos();
-    let (sin, cos) = (sin.abs(), cos.abs());
-    let either_side = ((half.x * cos + half.y * sin) / NUMERAL_R).to_degrees();
-    let block = limiter + BLOCK_GAP;
-    let reach = if deg + either_side > block && deg - either_side < block + BLOCK_SWEEP {
-        BESIDE
-    } else if wide {
-        WIDE
-    } else {
-        return polar(NUMERAL_R, deg);
-    };
     // The radius at which the far corner of the numeral's box is `reach` from the centre.
-    let along = half.x * sin + half.y * cos;
+    let along = half.x * sin.abs() + half.y * cos.abs();
     let r = (along * along + reach * reach - half.x * half.x - half.y * half.y)
         .max(0.0)
         .sqrt()
@@ -329,15 +318,12 @@ mod tests {
         vec2(figures * 0.65 * 30.5 + 4.5, 21.0) * 0.5
     }
 
-    /// The board's numerals: on their circle, with the 9 beside the limiter's block at 142.
+    /// The board's numerals all stand on one circle, the 9 beside the limiter's block too.
     #[test]
-    fn the_numeral_beside_the_block_steps_in_as_on_the_board() {
-        let s = Scale::revs(8_700.0);
-        let limiter = s.zone(8_439.0, 8_700.0)[1];
-        for (deg, n) in s.ticks().filter_map(|(d, n)| n.map(|n| (d, n))) {
-            let r = rev_numeral(deg, false, half(n), limiter).length();
-            let board = if n == 9 { 142.0 } else { NUMERAL_R };
-            assert!(near(r, board, 0.3), "{n}: {r}");
+    fn the_boards_numerals_stand_on_one_circle() {
+        for (deg, n) in Scale::revs(8_700.0).ticks().filter_map(|(d, n)| n.map(|n| (d, n))) {
+            let r = rev_numeral(deg, false, half(n)).length();
+            assert!(near(r, NUMERAL_R, 1e-3), "{n}: {r}");
         }
     }
 
@@ -346,20 +332,13 @@ mod tests {
     fn no_numeral_touches_the_zone_the_block_or_its_neighbour() {
         for limiter in LIMITERS {
             let s = Scale::revs(limiter);
-            let to = s.zone(0.97 * limiter, limiter)[1];
             let boxes: Vec<(f32, Vec2, Vec2)> = s
                 .ticks()
-                .filter_map(|(deg, n)| n.map(|n| (deg, rev_numeral(deg, n >= 10, half(n), to), half(n))))
+                .filter_map(|(deg, n)| n.map(|n| (deg, rev_numeral(deg, n >= 10, half(n)), half(n))))
                 .collect();
             for (deg, at, half) in &boxes {
                 let corner = vec2(at.x.abs() + half.x, at.y.abs() + half.y).length();
-                let most = if (to..=to + BLOCK_GAP + BLOCK_SWEEP).contains(deg) {
-                    ZONE_IN - 9.0
-                } else if half.x > 15.0 {
-                    ZONE_IN - 2.0
-                } else {
-                    BLOCK_IN - 2.0
-                };
+                let most = if half.x > 15.0 { ZONE_IN - 2.0 } else { BLOCK_IN - 2.0 };
                 assert!(
                     corner <= most + 1e-2,
                     "{limiter}: the numeral at {deg} reaches {corner}"

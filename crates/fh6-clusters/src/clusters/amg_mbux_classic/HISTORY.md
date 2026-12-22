@@ -59,3 +59,9 @@ Run 51036380011 (`0b23131b`) found three faults, and a line by line comparison w
 - The first head that is green on every job is dc9cf791 (run 51046581285).
 - The four review states carry no fuel and no tyre temperature, so the gauges showed only their empty look. The dash is now also reviewed in the race states (`review::RACE_PAGE`), which have both: `race_02_mid_cruise` with 73 % fuel and 90 °C, `race_04_drift_braking` with a hot tyre in amber.
 - `README.md` lists the approved Penpot boards with their IDs, `spec.md` says what was built against the brief, and the family spec names this dash's rev staging (RL21).
+
+### 2026-12-22 · First render of the code, and three fixes
+The first render of the v3.5 code (without plates) was laid over the board in two colours, and its sequences went through the flash audit. Every part stood where the board has it, except:
+- **The digital speed read "1 1 8".** Every figure had the cell of the widest one, and a 1 is narrow in this face. The number is now set close, as the board has it, and centred as if it ended in a 0.
+- **The 9 beside the limiter's block stood 12 px too far in.** The entry "First full check on GitHub" above is wrong there: the board only moves that figure in its compact layout. All ten now stand on one circle, and only a figure of two digits, or one in a wider font, moves in.
+- **A sliver of the red zone flickered beside the needle at the shift point**, because the needle shook with the revs. It now rests on the peak of a bounce in the whole red zone, and only once per climb, so a coast does not stutter.

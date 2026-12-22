@@ -13,7 +13,8 @@ use fh6_core::FaceLight;
 use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Cap, Color, Gear, Gradient, Painter, Palette, Rect, Shape, SpeedUnit, StackStr, Stroke, TextStyle, Vec2,
+    vec2, Align, Cap, Color, Gear, Gradient, Painter, Palette, Rect, Shape, SpeedUnit, StackStr, Stroke, TextStyle,
+    Vec2,
 };
 use std::fmt::Write as _;
 
@@ -182,13 +183,30 @@ fn fading_rule(p: &mut Painter<'_>, x: f32, end: f32, y: f32, color: Color) {
     p.fill(&Shape::rect(Rect::from_points(vec2(x, y), vec2(end, y + 2.0))), paint);
 }
 
-/// Tabular cells for `v`.
-fn cells(v: i64) -> u8 {
-    match v {
-        0..=9 => 1,
-        10..=99 => 2,
-        _ => 3,
+/// The number whose width the digital speed is centred by: its own below ten, else the same with a
+/// 0 for its last figure. So nothing moves while only that figure counts.
+fn centred_as(v: i64) -> i64 {
+    if v < 10 {
+        v
+    } else {
+        v - v % 10
     }
+}
+
+/// The digital speed as the board sets it, its figures close together. Equal cells would leave holes
+/// round every 1 in a face this wide.
+fn draw_speed(p: &mut Painter<'_>, at: Vec2, v: i64, style: TextStyle) {
+    let (at, style) = slanted(at, style);
+    let mut text = StackStr::<24>::new();
+    let _ = write!(text, "{}", centred_as(v));
+    let left = at.x - p.fonts().measure(text.as_str(), &style).width * 0.5;
+    text.clear();
+    let _ = write!(text, "{v}");
+    let style = TextStyle {
+        align: Align::Left,
+        ..style
+    };
+    p.text(vec2(left, at.y), text.as_str(), &style);
 }
 
 /// Which gauge a ring carries.
@@ -208,11 +226,8 @@ impl AmgMbuxClassic {
         self.draw_tank(p, Tank::Fuel);
         self.draw_needle(p, deg, false);
         self.draw_numerals(p, self.speed_scale.ticks(), 27.5, |deg, _, _| polar(NUMERAL_R, deg));
-        let (at, style) = slanted(
-            vec2(0.0, -6.0),
-            self.own_or_users(p, self.faces.numeral).digits(92.0, ink.live),
-        );
-        p.number(at, self.speed_shown, cells(self.speed_shown), &style, None);
+        let style = self.own_or_users(p, self.faces.numeral).at(92.0, ink.live);
+        draw_speed(p, vec2(0.0, -6.0), self.speed_shown, style);
         let unit = match self.sig.unit {
             SpeedUnit::Mph => "mph",
             SpeedUnit::Kmh => "km/h",
@@ -230,9 +245,8 @@ impl AmgMbuxClassic {
         self.draw_ticks(p, Some(self.zone));
         self.draw_tank(p, Tank::Tyre);
         self.draw_needle(p, deg, self.stage.past_shift());
-        let limiter = self.zone[1];
         self.draw_numerals(p, self.rev_scale.ticks(), 30.5, |deg, n, half| {
-            rev_numeral(deg, n >= 10, half, limiter)
+            rev_numeral(deg, n >= 10, half)
         });
         let gear = self.own_or_users(p, self.faces.gear);
         self.gear.draw(p, vec2(0.0, -12.0), gear.id, 170.0 * gear.cap, ink.live);
@@ -666,7 +680,10 @@ mod tests {
     }
 
     #[test]
-    fn the_speed_has_a_cell_for_every_digit() {
-        assert_eq!([0, 9, 10, 99, 100, 999].map(cells), [1, 1, 2, 2, 3, 3]);
+    fn the_speed_moves_only_when_more_than_its_last_figure_changes() {
+        assert_eq!([0, 7, 9].map(centred_as), [0, 7, 9]);
+        for v in 10..400 {
+            assert_eq!(centred_as(v), v / 10 * 10);
+        }
     }
 }

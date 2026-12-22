@@ -262,6 +262,7 @@ impl Cluster for AmgMbuxClassic {
                 Revs {
                     rpm: s.rpm,
                     rate: s.rpm_rate,
+                    shift: s.shift_rpm,
                     limiter,
                     new_gear: s.gear != self.sig.gear,
                 },
