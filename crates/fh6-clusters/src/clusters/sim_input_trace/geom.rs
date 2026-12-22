@@ -622,7 +622,7 @@ mod tests {
     fn the_gear_leads_and_the_speed_keeps_its_size() {
         // Tokens, `zones`: a gear cap of 150 px or more and a speed cap of 84 px or more in the
         // cockpit; the gear leads in both views.
-        assert!(COCKPIT.gear.cap_two >= 150.0 && COCKPIT.speed.line.cap >= 84.0);
+        const { assert!(COCKPIT.gear.cap_two >= 150.0 && COCKPIT.speed.line.cap >= 84.0) };
         for (name, g) in views() {
             assert!(g.gear.line.cap >= 1.9 * g.speed.line.cap, "{name}");
             let gear_top = g.gear.line.y - g.gear.line.cap;

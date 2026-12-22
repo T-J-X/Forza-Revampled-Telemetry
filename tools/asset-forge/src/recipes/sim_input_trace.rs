@@ -1218,13 +1218,16 @@ struct Brightness {
     max: f32,
     /// The trace glass's 99th percentile, 6 px inside its frame.
     glass_p99: f32,
+    /// The metal's flat land round the channel: its 5th, 50th and 95th percentile. The first and the
+    /// last lie well apart when the light falls off along it, and close together when it is one tone.
+    land: [f32; 3],
 }
 
 /// Measures `im`, the 1:1 plate of `v` (straight alpha, sRGB).
 fn brightness(im: &Img, v: &View) -> Brightness {
     let [px, py, ..] = v.plate();
     let glass = grow(v.rect(v.win), -6.0);
-    let (mut metal, mut pane) = (Vec::new(), Vec::new());
+    let (mut metal, mut pane, mut land) = (Vec::new(), Vec::new(), Vec::new());
     for y in 0..im.h {
         for x in 0..im.w {
             let l = img::luma(im.get(x, y, 0), im.get(x, y, 1), im.get(x, y, 2)) * im.get(x, y, 3);
@@ -1234,13 +1237,32 @@ fn brightness(im: &Img, v: &View) -> Brightness {
             } else if l > LIT_FLOOR {
                 metal.push(l);
             }
+            if on_land(v, lx, ly) {
+                land.push(l);
+            }
         }
     }
     Brightness {
         max: metal.iter().copied().fold(0.0, f32::max),
         p95: percentile(&mut metal, 0.95),
         glass_p99: percentile(&mut pane, 0.99),
+        land: [0.05, 0.5, 0.95].map(|q| percentile(&mut land, q)),
     }
+}
+
+/// Whether local `(x, y)` lies on the metal's flat land round the channel, clear of its cut edges,
+/// the lip and the limiter fin.
+fn on_land(v: &View, x: f32, y: f32) -> bool {
+    let out = -inside(v.channel(), [v.detail.chan_r; 4], x, y);
+    let on_face = match v.body {
+        Body::Housing(_) => {
+            let [x0, x1] = [v.house[0] + RIM, v.house[2] - RIM];
+            let rail = grow(v.rect([x0, v.rail[0], x1, v.rail[1]]), -1.5);
+            out > LIP[0] + 0.7 && inside(rail, [0.0; 4], x, y) > 0.0
+        }
+        Body::Carrier => out > LIP[0] && out < CARRIER - CUT,
+    };
+    on_face && inside(v.fin_rect(), [0.0; 4], x, y) < -1.0
 }
 
 /// The `q` quantile of `v` (0 when empty).
@@ -1420,8 +1442,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let small = img::box_down(&im, MASTER_SCALE);
             let b = brightness(&small, &v);
             println!(
-                "  {name}: metal p95 {:.3}, max {:.3}; glass p99 {:.4}",
-                b.p95, b.max, b.glass_p99
+                "  {name}: metal p95 {:.3}, max {:.3}; land p5 {:.3}, p50 {:.3}, p95 {:.3}; glass p99 {:.4}",
+                b.p95, b.max, b.land[0], b.land[1], b.land[2], b.glass_p99
             );
             if b.p95 > LIMIT_P95 || b.max > LIMIT_MAX || b.glass_p99 > LIMIT_GLASS {
                 return Err(tool_err(
@@ -1432,7 +1454,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
             let az = SWING.get(i).copied().unwrap_or(SWING[0]);
             rows.push(format!(
-                "| `{name}` | the {view} instrument's unlit hardware, key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (sim_input_trace::scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {px}..{x1}, y {py}..{y1}; hero rig with four surrounds at {STOPS} stops, graded to {EXPOSURE} with highlights eased from {KNEE} under {CEILING}, box-filtered to 1:1) seed=0; metal luminance p95 {p95:.3}, max {max:.3}, glass p99 {glass:.4} | MIT (asset-forge) | drawn at full strength under everything live; the cluster cross-fades the three keys with the virtual light. Master `hero_{scene}/{file}` |",
+                "| `{name}` | the {view} instrument's unlit hardware, key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (sim_input_trace::scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {px}..{x1}, y {py}..{y1}; hero rig with four surrounds at {STOPS} stops, graded to {EXPOSURE} with highlights eased from {KNEE} under {CEILING}, box-filtered to 1:1) seed=0; metal luminance p95 {p95:.3}, max {max:.3}, flat land p5 {land5:.3} to p95 {land95:.3}, glass p99 {glass:.4} | MIT (asset-forge) | drawn at full strength under everything live; the cluster cross-fades the three keys with the virtual light. Master `hero_{scene}/{file}` |",
                 view = v.name,
                 w = small.w,
                 h = small.h,
@@ -1442,6 +1464,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 p95 = b.p95,
                 max = b.max,
                 glass = b.glass_p99,
+                land5 = b.land[0],
+                land95 = b.land[2],
                 scene = unlit.name,
                 file = file_name(master),
             ));
@@ -1654,6 +1678,37 @@ mod tests {
                 let s = scene(&v, lit, Path::new("macro.png"));
                 assert!(s.rig.lights.is_empty() && s.rig.hdri == 0.0 && !s.passes.swing);
             }
+        }
+    }
+
+    #[test]
+    fn the_land_measure_reads_the_metal_beside_the_channel_and_nothing_else() {
+        for v in VIEWS {
+            let [px, py, pw, ph] = v.plate();
+            let rail = v.rect([v.house[0], v.rail[0], v.house[2], v.rail[1]]);
+            let (mut n, mut above, mut below) = (0, 0, 0);
+            for j in 0..ph as usize {
+                for i in 0..pw as usize {
+                    let (x, y) = (px + i as f32 + 0.5, py + j as f32 + 0.5);
+                    if !on_land(&v, x, y) {
+                        continue;
+                    }
+                    n += 1;
+                    above += usize::from(y < v.mid());
+                    below += usize::from(y > v.mid());
+                    assert!(y > rail[1] && y < rail[3], "{}: {x}, {y}", v.name);
+                    assert!(
+                        inside(v.channel(), [v.detail.chan_r; 4], x, y) < 0.0,
+                        "{}: {x}, {y}",
+                        v.name
+                    );
+                }
+            }
+            assert!(
+                n > 1500 && above > 700 && below > 700,
+                "{}: {n} ({above}, {below})",
+                v.name
+            );
         }
     }
 
