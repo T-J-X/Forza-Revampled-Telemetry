@@ -58,8 +58,10 @@ const PLATE_NEGATIVE: &str = "people, furniture, car, text, logo, watermark, win
     daylight, grey room, white walls, white floor, concrete, bright room, colourful, frame, border, \
     vignette, cartoon, illustration, blurry, jpeg artifacts, distorted";
 const PLATE_SEED: u64 = 145_211;
-/// Plate size (2:1).
-const PLATE_SIZE: (usize, usize) = (4096, 2048);
+/// The plate's width in the build itself (2:1).
+const PLATE_WIDTH: usize = 4096;
+/// Columns of the look test's plate that its two ends share.
+const PLATE_OVERLAP: usize = 96;
 /// The studio's contrast, raised in linear light so that its walls stay black.
 const WORLD_GAMMA: f32 = 1.8;
 /// The shaped world's 99th-percentile linear luminance on Blender's world.
@@ -168,13 +170,15 @@ const LAMPS: [Lamp; 5] = [
 ];
 
 /// One dash view, as board R2 fixed it: focal length (px), eye height and distance to the ball
-/// (floor units), the well's sigma (floor units) and the ball's radius on screen (px).
+/// (floor units), the well's sigma and the lattice's cell (floor units) and the ball's radius on
+/// screen (px).
 struct View {
     name: &'static str,
     focal: f32,
     eye: f32,
     dist: f32,
     sigma: f32,
+    cell: f32,
     ball_px: f32,
 }
 
@@ -185,6 +189,7 @@ const VIEWS: [View; 2] = [
         eye: 500.0,
         dist: 1420.0,
         sigma: 330.0,
+        cell: 44.0,
         ball_px: 26.0,
     },
     View {
@@ -193,11 +198,11 @@ const VIEWS: [View; 2] = [
         eye: 240.0,
         dist: 1560.0,
         sigma: 360.0,
+        cell: 54.0,
         ball_px: 20.0,
     },
 ];
-/// The lattice's cell (floor units), its stroke and the rim's mean stroke (screen px).
-const CELL: f32 = 36.0;
+/// The lattice's stroke and the rim's mean stroke (screen px).
 const LINE_PX: f32 = 2.0;
 const RIM_PX: f32 = 7.0;
 
@@ -233,7 +238,7 @@ impl View {
         json!({
             "sigma": self.sigma / r,
             "depth": self.depth() / r,
-            "cell": CELL / r,
+            "cell": self.cell / r,
             "line": 0.5 * LINE_PX * px,
             "rim": 0.5 * RIM_PX * px,
         })
@@ -607,7 +612,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let render_dir = scratch.join(if preview { "ball_preview" } else { "ball" });
 
     // 1. ComfyUI: the studio plate, and the world shaped from it.
-    let plate_path = studio_plate(ctx, &scratch)?;
+    let plate_path = studio_plate(ctx, &scratch, preview)?;
     let (world_path, world_p99) = world_plate(&plate_path, &scratch)?;
 
     // 2. Blender: the ball's passes.
@@ -759,9 +764,7 @@ fn ledger_text(sprites: &[String], stats: &[String], masters: &[String]) -> Stri
     }
     let _ = writeln!(
         md,
-        "\nThe studio plate (no runtime file) is the world of the `world` layers: comfyui:geodesic_well::studio_plate (SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam column repainted at denoise 0.55, 4x-UltraSharp, {}x{}) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\"; CreativeML Open RAIL++-M output (SDXL). Its contrast is raised (gamma {WORLD_GAMMA}) and everything below the horizon is its mirror image in a black glass table (Fresnel, F0 0.04).\n\nKnees on linear relative luminance, `L` up to `k`, then `k + (c - k)(1 - exp(-(L - k)/(c - k)))`: world k {} c {}, lights k {} c {}, unlit jewel k {} c {}. The ball's two layers are added in linear light, so no pixel passes {:.2} at any light angle. The lit jewel is live light, not a static part: its glass has a median of {JEWEL_BODY} and rolls off to white (k {} c {}).\n\n## Measured (over the part; the ball with both layers together)\n\n| Part, view | Light | Linear luminance |\n|---|---|---|",
-        PLATE_SIZE.0,
-        PLATE_SIZE.1,
+        "\nThe studio plate (no runtime file) is the world of the `world` layers: comfyui:geodesic_well::studio_plate (SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, joined across its wrap and upscaled by asset-forge's `texture::make_panorama` with 4x-UltraSharp, {PLATE_WIDTH} px wide) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\"; CreativeML Open RAIL++-M output (SDXL). Its contrast is raised (gamma {WORLD_GAMMA}) and everything below the horizon is its mirror image in a black glass table (Fresnel, F0 0.04).\n\nKnees on linear relative luminance, `L` up to `k`, then `k + (c - k)(1 - exp(-(L - k)/(c - k)))`: world k {} c {}, lights k {} c {}, unlit jewel k {} c {}. The ball's two layers are added in linear light, so no pixel passes {:.2} at any light angle. The lit jewel is live light, not a static part: its glass has a median of {JEWEL_BODY} and rolls off to white (k {} c {}).\n\n## Measured (over the part; the ball with both layers together)\n\n| Part, view | Light | Linear luminance |\n|---|---|---|",
         WORLD_KNEE.from,
         WORLD_KNEE.to,
         LIGHTS_KNEE.from,
@@ -1042,74 +1045,63 @@ fn world_plate(plate: &Path, scratch: &Path) -> Result<(PathBuf, f32)> {
     Ok((out, p99))
 }
 
-/// Generates the studio panorama: txt2img near 1 MP, roll by half the width, repaint the seam
-/// column, 4x upscale, resize to [`PLATE_SIZE`], and cross-fade the outer seam.
-fn studio_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
-    let out = scratch.join("studio_plate.png");
+/// The studio panorama for a look test: SDXL's own picture near 1 MP, its two ends laid over each
+/// other ([`overlapped`]). No repaint and no upscaling.
+///
+/// The build itself needs the shared panorama step, which joins, upscales and tests the plate. Every
+/// ComfyUI seam pass from 2026-11-27 to 2026-12-22 left noise in the picture, this recipe's own copy
+/// included, so nothing is made with it any more.
+fn studio_plate(ctx: &Ctx, scratch: &Path, preview: bool) -> Result<PathBuf> {
+    if !preview {
+        return Err(tool_err(
+            "comfyui",
+            format!("the {PLATE_WIDTH} px studio plate waits for texture::make_panorama on main"),
+        ));
+    }
+    let out = scratch.join("studio_plate_look.png");
     let mut job = Job::new(PLATE_PROMPT, PLATE_NEGATIVE, PLATE_SEED);
     job.size = (1408, 704);
     job.steps = 32;
     job.prefix = "fh6_geodesic_well_plate".into();
     let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
-    let fp = fingerprint(&[graph.as_bytes(), b"x-seam v1"]);
+    let fp = fingerprint(&[graph.as_bytes(), b"overlap v1"]);
     let fp_path = out.with_extension("fp");
     if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
         println!("  = comfyui studio plate (fresh)");
         return Ok(out);
     }
-    println!("  comfyui studio plate (SDXL, {}x{})", PLATE_SIZE.0, PLATE_SIZE.1);
+    println!("  comfyui studio plate (SDXL, {}x{})", job.size.0, job.size.1);
     let c = Comfy::connect(&ctx.paths)?;
-    let models = Models::probe(&c);
-    job.refiner = models.refiner.clone().map(|m| (m, 0.8));
-    let decode = |bytes: Vec<Vec<u8>>, what: &str| -> Result<Img> {
-        let b = bytes
-            .into_iter()
-            .next()
-            .ok_or_else(|| tool_err("comfyui", format!("{what}: no image")))?;
-        let tmp = scratch.join(format!("{what}.png"));
-        img::write_file(&tmp, &b)?;
-        img::load(&tmp)
-    };
-    let base = decode(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, "plate_base")?.to_channels(3);
-    let (w, h) = (base.w, base.h);
-    let rolled = Img::from_fn(w, h, 3, |x, y| {
-        let sx = (x + w / 2) % w;
-        [base.get(sx, y, 0), base.get(sx, y, 1), base.get(sx, y, 2), 1.0]
-    });
-    let mask = Img::from_fn(w, h, 3, |x, _| {
-        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * 0.06);
-        let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
-        [v, v, v, 1.0]
-    });
-    let up = c.upload_image("fh6_gw_plate_rolled.png", &img::encode_png(&rolled, false, true)?)?;
-    let mk = c.upload_image("fh6_gw_plate_seam.png", &img::encode_png(&mask, false, false)?)?;
-    let mut seam = job.clone();
-    seam.init = Some((up, 0.55));
-    seam.mask = Some(mk);
-    seam.upscale = Some(crate::paths::UPSCALER.into());
-    seam.prefix = "fh6_geodesic_well_plate_seam".into();
-    let big = decode(
-        c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?,
-        "plate_seam",
-    )?
-    .to_channels(3);
+    job.refiner = Models::probe(&c).refiner.map(|m| (m, 0.8));
+    let bytes = c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?;
     c.free();
-    let plate = big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false);
-    let (pw, ph) = (plate.w, plate.h);
-    let band = pw as f32 * 0.02;
-    let guarded = Img::from_fn(pw, ph, 3, |x, y| {
-        let d = (x as f32 + 0.5).min(pw as f32 - x as f32 - 0.5);
-        let k = img::smoothstep(0.0, band, d);
-        let sx = (x + pw / 2) % pw;
-        let mut px = [0.0_f32; 4];
-        for (ch, v) in px.iter_mut().enumerate().take(3) {
-            *v = plate.get(x, y, ch) * k + plate.get(sx, y, ch) * (1.0 - k);
-        }
-        px
-    });
-    img::save_png(&guarded, &out, false, true)?;
+    let first = bytes
+        .into_iter()
+        .next()
+        .ok_or_else(|| tool_err("comfyui", "studio plate: no image".to_string()))?;
+    let base = scratch.join("studio_plate_base.png");
+    img::write_file(&base, &first)?;
+    let plate = overlapped(&img::load(&base)?.to_channels(3), PLATE_OVERLAP);
+    img::save_png(&plate, &out, false, true)?;
     img::write_file(&fp_path, fp.as_bytes())?;
     Ok(out)
+}
+
+/// `src` with its last `by` columns cross-faded over its first ones, so that it repeats from left
+/// to right. The picture gets `by` columns narrower, and no part of it shows twice.
+fn overlapped(src: &Img, by: usize) -> Img {
+    let w = src.w - by;
+    Img::from_fn(w, src.h, 3, |x, y| {
+        let k = img::smoothstep(0.0, by as f32, x as f32 + 0.5);
+        let c = |ch| {
+            if x < by {
+                src.get(x, y, ch) * k + src.get(x + w, y, ch) * (1.0 - k)
+            } else {
+                src.get(x, y, ch)
+            }
+        };
+        [c(0), c(1), c(2), 1.0]
+    })
 }
 
 #[cfg(test)]
@@ -1250,5 +1242,22 @@ mod tests {
             .iter()
             .filter(|q| q["mode"] == "well")
             .all(|q| q["well"]["sigma"].as_f64().is_some_and(|s| s > 7.0)));
+    }
+
+    #[test]
+    fn the_look_tests_plate_repeats_from_left_to_right_and_shows_nothing_twice() {
+        // A picture whose brightness runs from 0.2 to 0.8 across, so its two ends differ most.
+        let ramp = |x: usize| 0.2 + 0.6 * x as f32 / 1407.0;
+        let src = Img::from_fn(1408, 8, 3, |x, _| [ramp(x), ramp(x), ramp(x), 1.0]);
+        let out = overlapped(&src, PLATE_OVERLAP);
+        assert_eq!((out.w, out.h), (1408 - PLATE_OVERLAP, 8));
+        let inside = 1.0 / 1407.0;
+        let wrap = (out.get(0, 0, 0) - out.get(out.w - 1, 0, 0)).abs();
+        assert!(wrap < 3.0 * inside, "the ends meet: {wrap}");
+        for x in 1..out.w {
+            let step = (out.get(x, 0, 0) - out.get(x - 1, 0, 0)).abs();
+            assert!(step < 0.6 * 1.6 / PLATE_OVERLAP as f32, "no edge at {x}: {step}");
+        }
+        assert_eq!(out.get(PLATE_OVERLAP, 3, 1), src.get(PLATE_OVERLAP, 3, 1));
     }
 }

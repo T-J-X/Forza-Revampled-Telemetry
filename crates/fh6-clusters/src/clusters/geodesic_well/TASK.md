@@ -4,10 +4,20 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 ## State on 2026-12-22
 
-- Status: in build. [mod.rs](mod.rs) is still the shared scaffold; [field.rs](field.rs) (the well) and [motion.rs](motion.rs) (what moves) are written and tested. Branch `claude/dash-geodesic-well-183865`, pull request 155 (draft).
-- Board: R2.2 passed R0's follow-up at Lead · Design (2026-12-22, five yes). R2.5 is the current board; its changes since R2.2 are with Lead · Design.
-- Plates: the recipe is finished and its release build is made; the first test render waits in the local lane. No visual code before the plates pass stage 4.
+- Status: in build. [mod.rs](mod.rs) is still the shared scaffold; [field.rs](field.rs) (the well), [motion.rs](motion.rs) (what moves) and [mirror.rs](mirror.rs) (what the ball mirrors) are written and tested. Branch `claude/dash-geodesic-well-183865`, pull request 155 (draft).
+- Board: R2.2 passed R0's follow-up at Lead · Design (2026-12-22, five yes). R2.5 is the current board and passes its own checks (`R2_round2\R2.5\selfcheck\`); the request to Lead · Design about its changes since R2.2 is not written yet.
+- Plates: the recipe no longer repaints a seam itself (every ComfyUI seam pass from 2026-11-27 to 2026-12-22 left noise). Its look test uses the picture as SDXL drew it; the 4096 px build stops with a message until `texture::make_panorama` (PR 194) is on `main`. No visual code before the plates pass stage 4.
 - Rulings: RESEARCH.md section 12.
+
+## Next steps (saved 2026-12-22 11:35 UTC: paused until Lead · Efficiency rings after 13:00 UTC)
+
+Two jobs wait in line and need nobody when they end: the release build of asset-forge, then the look test of the ball and the jewel (its pictures land in `target/asset-forge/geodesic_well/ball_preview`).
+
+1. Read the three pages a specialist rewrote for this dash (on `main`, or in the worktree `project-folder-org-7c7149`). Their first find, measured on R2.1: at 1 g the ball stands 3.7 of its radii (hood 5.7) from the lowest point of the dent, on a 10.7 degree slope. Draw both versions as a pair.
+2. Write the one request to Lead · Design: that pair, what changed from R2.2 to R2.5 and why (RESEARCH.md section 12), and the pre-check output. The strobing box is 42 x 31 px in the cockpit, 39 x 26 on the hood and 44 x 33 in the compact layout, which allows 46.
+3. [mirror.rs](mirror.rs) needs three more tests: hiding too much, hiding points in front of the ball, and showing the inside of the ball all go unnoticed today.
+4. Look at the look test at 1:1 beside the film stills; then lamps, prompt and knees.
+5. When PR 194 is on `main`: merge `main`, make the plate with `texture::make_panorama`, run the 4K build.
 
 ## Audit 2026-12-01
 

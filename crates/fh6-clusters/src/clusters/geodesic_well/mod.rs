@@ -10,6 +10,7 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 
 pub mod field;
+pub mod mirror;
 pub mod motion;
 
 /// Geodesic Well (scaffold).
