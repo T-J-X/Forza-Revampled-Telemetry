@@ -16,9 +16,9 @@ use fh6_core::{AppConfig, ClusterTheme, ScrimFit};
 use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
-    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Pools, Rect, Shape, Stroke, TextStyle, VAlign,
-    Vec2, View,
+    vec2, Affine, Align, Awaited, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
+    Kit, LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Pools, Rect, Shape, Stroke, TextStyle,
+    VAlign, Vec2, View,
 };
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -176,6 +176,9 @@ pub struct DrawInput<'a> {
     /// The accent of last resort, when neither the palette's accent nor its primary can light
     /// the glass ([`osd_accent`]): the Liquid Glass family's primary from the tokens.
     pub fallback_accent: Color,
+    /// Where the live cluster sits at height offset 0 (4K units down the screen): the
+    /// default-height marker's place.
+    pub default_y: f32,
     /// The OSD's OLED idle dim ([`crate::OsdHost::idle_dim`]): 1 in use, down to the dimmer's
     /// floor after three idle minutes. It turns down the light of the whole frame drawn so far,
     /// the live cluster included.
@@ -984,13 +987,9 @@ pub fn drive_fit(live: &Layout, frame: Frame, seat_mm: f32) -> (f32, f32) {
 /// developer overlay and ran onto the game's minimap). It stands [`GUIDE_CLEAR`] right of the
 /// cluster, or left of it when a wide or enlarged dash leaves no room before the live zone's edge.
 fn default_height_line(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
-    // The edited view's anchor (Phase 8 per-view placement); a car profile may move it, and the
-    // marker follows what the live view really uses.
-    let y = inp.ctl.edit.live_anchor_y.unwrap_or(match inp.ctl.edit.view {
-        View::Hood => inp.cfg.bonnet_anchor_y as f32,
-        View::Chase => inp.cfg.chase_anchor_y as f32,
-        View::Cockpit => inp.cfg.cockpit_anchor_y as f32,
-    });
+    // The edited view's anchor (Phase 8 per-view placement); a car profile or a raised dash may
+    // move it, and the marker follows what the live view really uses.
+    let y = inp.default_y;
     let k = inp.frame.k.max(1e-6);
     let env = inp.live.envelope;
     let left = inp.live.to_target(vec2(env.min.x, 0.0)).x / k - GUIDE_CLEAR;
@@ -1921,29 +1920,43 @@ fn thumb_card(
     let radius = look.radius;
     p.fill(&Shape::round_rect(rect, radius), Color::BLACK.with_alpha(look.face));
     if let Some(t) = cell {
-        let size = rect.size();
-        let centre = rect.center();
         p.save();
         p.clip(rect, radius);
-        let world = p.current_transform();
-        // The dash's own envelope fills the card (a hood dash's is wider than the cockpit's), its
-        // centre on the card's centre.
-        let (view, env) = thumb_envelope(t.theme);
-        let local = THUMB_FILL * (size.x / env.width()).min(size.y / env.height());
-        let s = world.scale_factor() * local;
-        let c = world.apply(centre - env.center() * local);
-        // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
-        p.set_backdrops(false);
-        p.set_min_text_px(look.min_text_px * world.scale_factor());
-        p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
-        let mut layout = Layout::centered(c, s, inp.frame.size);
-        layout.view = view;
-        layout.envelope = env;
-        t.cluster.draw(p, &layout);
+        thumb_dash(p, t, rect, look.min_text_px, inp.frame);
         p.restore();
     }
     let rim = if look.bright_rim { ink.muted() } else { ink.hair() };
     p.stroke(&Shape::round_rect(rect, radius), rim, Stroke::rim_px(look.rim_px));
+}
+
+/// Draws the dash of `t` so that its own envelope fills the card `rect` (a hood dash's is wider
+/// than the cockpit's), its centre on the card's centre, without text smaller than `min_text_px`.
+/// It sets the painter's transform: call it between `save` and `restore`.
+fn thumb_dash(p: &mut Painter<'_>, t: &Thumb<'_>, rect: Rect, min_text_px: f32, frame: Frame) {
+    let size = rect.size();
+    let world = p.current_transform();
+    let (view, env) = thumb_envelope(t.theme);
+    let local = THUMB_FILL * (size.x / env.width()).min(size.y / env.height());
+    let s = world.scale_factor() * local;
+    let c = world.apply(rect.center() - env.center() * local);
+    // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
+    p.set_backdrops(false);
+    p.set_min_text_px(min_text_px * world.scale_factor());
+    p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
+    let mut layout = Layout::centered(c, s, frame.size);
+    layout.view = view;
+    layout.envelope = env;
+    t.cluster.draw(p, &layout);
+}
+
+/// Whether the next frame has every picture and letter of `t` on the middle card, the largest of
+/// the three ([`Kit::rehearse`]).
+pub(crate) fn rehearse_thumb(kit: &mut Kit, awaited: &mut Awaited, t: &Thumb<'_>, frame: Frame) -> bool {
+    let card = Rect::from_center_size(vec2(0.0, 0.0), vec2(CENTRE_W, CENTRE_H));
+    let world = Layout::centered(vec2(0.0, 0.0), 1.0, frame.size);
+    kit.rehearse(awaited, &world, |p| {
+        thumb_dash(p, t, card, CENTRE_LOOK.min_text_px, frame);
+    })
 }
 
 /// The view and envelope a thumbnail of `theme` draws in: the hood's for a dash whose catalog row
@@ -2393,6 +2406,7 @@ mod tests {
     use super::*;
     use crate::fit::EveryRowFit;
     use crate::revs::RevsBackend as _;
+    use fh6_clusters::placement;
     use fh6_core::ScrimStyle;
 
     #[test]
@@ -2643,7 +2657,8 @@ mod tests {
         let frame = Frame::new((3840, 2160));
         // At the default anchor, height and scale it is drawn whole; with the seat lowest it
         // hangs 55 px lower and shrinks a little to keep its clearance.
-        let base = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
+        let layout = |theme, cfg: &AppConfig| placement::layout(theme, cfg, &tokens, View::Cockpit, (3840, 2160));
+        let base = layout(ClusterTheme::BoschDdu, &cfg);
         assert_eq!(drive_fit(&base, frame, seat_mm(&cfg)), (1.0, 1.0));
         let (low, fade) = drive_fit(&base, frame, model::SEAT.min);
         assert!(low > 0.95 && fade == 1.0, "{low} {fade}");
@@ -2654,7 +2669,7 @@ mod tests {
                 cockpit_anchor_y: cfg.cockpit_anchor_y - lift,
                 ..cfg.clone()
             };
-            let mut live = Layout::from_config(&raised, &tokens, View::Cockpit, (3840, 2160));
+            let mut live = layout(ClusterTheme::BoschDdu, &raised);
             live.scale *= scale;
             let (s, fade) = drive_fit(&live, frame, model::SEAT.min);
             let cluster_top = live.to_target(vec2(0.0, live.envelope.min.y)).y;
@@ -2795,7 +2810,10 @@ mod tests {
             oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
             ..AppConfig::default()
         };
-        let plate = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let tokens = fh6_kit::Tokens::default();
+        let cover =
+            |cfg: &AppConfig| placement::scrim(ClusterTheme::BoschDdu, cfg, &tokens, View::Cockpit, (3840, 2160));
+        let plate = cover(&cfg);
         let blocked = pools(&open_anim(0.0), frame, &layout, &cfg, Some(&plate));
         assert_eq!(blocked.as_slice().len(), 2);
         assert!(alpha(&blocked, vec2(1150.0, 1825.0)) < 0.01);
@@ -2805,7 +2823,7 @@ mod tests {
             oem_dash_style: fh6_core::ScrimStyle::SoftShadow,
             ..AppConfig::default()
         };
-        let soft = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let soft = cover(&cfg);
         let covered = pools(&open_anim(1.0), frame, &layout, &cfg, Some(&soft));
         assert_eq!(covered.as_slice().len(), 4);
         assert!(covered.as_slice().len() <= fh6_kit::MAX_POOLS);
