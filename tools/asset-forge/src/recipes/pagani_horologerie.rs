@@ -130,6 +130,7 @@ fn material(f: Finish) -> Mat {
     const NICKEL: [f32; 3] = [0.63, 0.645, 0.67];
     match f {
         Finish::Milled => mat::brushed(ALU).rough(0.30).set("aniso", 0.0),
+        Finish::Satin => mat::brushed(ALU).rough(0.37).set("aniso", 0.0),
         Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.19),
         Finish::Lip => mat::polished(metal::ALUMINIUM).rough(0.24),
         Finish::Rod => mat::polished(metal::ALUMINIUM).rough(0.30),
@@ -142,11 +143,14 @@ fn material(f: Finish) -> Mat {
         Finish::Ticks => mat::polished([0.047, 0.048, 0.052]).rough(0.38),
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
         Finish::Collar => mat::polished([0.29, 0.30, 0.32]).rough(0.34),
-        Finish::Silver => mat::polished(SILVER).rough(0.24),
+        Finish::Silver => mat::polished(SILVER).rough(0.22),
         Finish::Almond => mat::brushed(SILVER).rough(0.26).set("aniso", 0.0),
         Finish::Steel => mat::polished(NICKEL).rough(0.22),
         Finish::Rolled => mat::polished(NICKEL).rough(0.30),
-        Finish::Blasted => mat::machined_alu().color([0.40, 0.405, 0.425]).rough(0.36),
+        Finish::Blasted => mat::machined_alu()
+            .color([0.40, 0.405, 0.425])
+            .rough(0.36)
+            .set("grain", 0.6),
         Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27),
         Finish::Gilt => mat::polished([0.72, 0.50, 0.18]).rough(0.24),
         Finish::Carbon => mat::polished([0.075, 0.076, 0.082]).rough(0.30),

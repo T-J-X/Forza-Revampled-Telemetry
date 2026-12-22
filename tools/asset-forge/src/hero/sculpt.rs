@@ -376,28 +376,26 @@ pub fn sweep(stops: &[Stop], rails: &[Rail], fit: impl Fn(&Stop) -> [f32; 2]) ->
     mesh
 }
 
-/// A turned face as the tool leaves it: ridges and furrows from `a` to `b` (radius, height), `pitch`
-/// px apart on average and up to `steep` px deep per px of their width. Any few furrows side by side
-/// hold the same mix of depths, so the face is even along its radius and shows no rings. Leave it
-/// unsmoothed: its light then changes with the angle alone and gathers in the wedges a lathe-cut face
-/// shows, one towards each lamp and one away from it.
+/// A turned face as the tool leaves it, from `a` to `b` (radius, height): one furrow like the next,
+/// about `pitch` px apart, its flanks up to `steep` px deep per px of their width. Smooth shading runs
+/// the slope evenly from a crest over the flank to the furrow's foot and back, so the light on the face
+/// changes with the angle alone and gathers in the wedges a lathe-cut face shows, one towards each lamp
+/// and one away from it.
+///
+/// Keep `pitch` under three eighths of a render px, where the render's pixel filter ends. Wider furrows,
+/// and furrows that differ from one another, beat against the pixels and show as rings.
 #[must_use]
 pub fn marks(a: [f32; 2], b: [f32; 2], pitch: f32, steep: f32, slot: u8) -> Vec<Rail> {
-    // Steps of these two irrational numbers fall evenly over 0 to 1, however few of them are taken.
-    const DEPTH: f32 = 0.618_034;
-    const WIDTH: f32 = 0.754_878;
-    let rise = (b[1] - a[1]) / (b[0] - a[0]);
-    let mut out = Vec::new();
-    let (mut r, mut k) = (a[0], 0_usize);
-    while r < b[0] - 0.175 * pitch {
-        let depth = match k % 2 {
-            0 => 0.0,
-            _ => 0.5 * pitch * steep * (0.3 + 0.7 * ((k / 2) as f32 * DEPTH).fract()),
-        };
-        out.push(Rail::soft(r, a[1] + rise * (r - a[0]) - depth, slot));
-        r += 0.5 * pitch * (0.85 + 0.3 * (k as f32 * WIDTH).fract());
-        k += 1;
-    }
+    let (run, rise) = (b[0] - a[0], b[1] - a[1]);
+    let furrows = (run / pitch).round().max(1.0);
+    let quarter = 0.25 * run / furrows;
+    let mut out: Vec<Rail> = (0..4 * furrows as usize)
+        .map(|k| {
+            let deep = [0.0, 1.0, 2.0, 1.0][k % 4] * quarter * steep;
+            let along = k as f32 * quarter;
+            Rail::soft(a[0] + along, a[1] + rise * along / run - deep, slot)
+        })
+        .collect();
     out.push(Rail::soft(b[0], b[1], slot));
     out
 }
@@ -784,31 +782,20 @@ mod tests {
     }
 
     #[test]
-    fn a_lathe_leaves_its_marks_and_never_cuts_deeper_than_told() {
+    fn a_lathe_leaves_one_furrow_like_the_next_and_never_cuts_deeper_than_told() {
         let m = marks([10.0, 5.0], [80.0, 5.7], 0.7, 0.3, 3);
         let (first, last) = (m[0], m[m.len() - 1]);
-        assert!((first.at, first.z, last.at, last.z) == (10.0, 5.0, 80.0, 5.7));
-        assert!((180..=220).contains(&m.len()), "{}", m.len());
-        for w in m.windows(2) {
+        assert_eq!((first.at, first.z, last.at, last.z), (10.0, 5.0, 80.0, 5.7));
+        assert_eq!(m.len(), 4 * 100 + 1);
+        // Down, down, up, up: each flank is one straight slope with a rail in its middle.
+        for (k, w) in m.windows(2).enumerate() {
             let run = w[1].at - w[0].at;
-            assert!((0.12..0.5).contains(&run), "{run} px at {}", w[0].at);
+            assert!((run - 0.175).abs() < 1e-3, "{run} px at {}", w[0].at);
             let slope = (w[1].z - w[0].z) / run - 0.01;
-            assert!(slope.abs() < 0.36 && slope.abs() > 0.01, "{slope} at {}", w[0].at);
-        }
-        // Even along the radius: any eight furrows are as deep on average as any other eight.
-        let deep: Vec<f32> = m
-            .iter()
-            .skip(1)
-            .step_by(2)
-            .map(|r| 5.0 + 0.01 * (r.at - 10.0) - r.z)
-            .collect();
-        let mean = deep.iter().sum::<f32>() / deep.len() as f32;
-        for w in deep[..deep.len() - 1].windows(8) {
-            let here = w.iter().sum::<f32>() / 8.0;
-            assert!((here / mean - 1.0).abs() < 0.1, "{here} against {mean}");
+            let want = if k % 4 < 2 { -0.3 } else { 0.3 };
+            assert!((slope - want).abs() < 0.01, "{slope} at {}", w[0].at);
         }
         assert!(m.iter().all(|r| r.slot == 3 && !r.sharp));
-        assert_eq!(m, marks([10.0, 5.0], [80.0, 5.7], 0.7, 0.3, 3));
     }
 
     #[test]
