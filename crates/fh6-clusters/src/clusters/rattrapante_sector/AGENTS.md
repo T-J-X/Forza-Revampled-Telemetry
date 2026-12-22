@@ -44,7 +44,7 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board v3 is in force** (R0 PASS, Lead · Design, 2026-12-16 06:07). It dropped the 15-baton shift row of v2: the rail, the track and the hand are the rev display.
+- **Board v4.1 is in force** (R0 PASS, Lead · Design, 2026-12-22 16:00 UTC). The rail, the track and the hand are the rev display; the 15-baton shift row of v2 is gone. Its terms: the hand fades into dark shade that still covers what lies behind it, never by turning transparent; the amber frame round the gear stays as wide and bright as drawn, because it alone keeps the shift brighter than the limiter.
 - **Fan:** ±55 degrees round a pivot 640 px under the cockpit anchor (644 in the hood). Rail outer radius 878 (hood 844), track 826 to 852 (796 to 820), hand tip 842 (812). These replace the brief's radii, which broke both envelopes.
 - **Scale follows the car:** idle at -55 degrees in the cockpit and -48.75 in the hood, the live shift point at 12 o'clock, the limiter at +20. In the hood the scale runs on below idle to the end of the track: at -55 the hand would stand out of sight there. A limiter that is a round thousand has its numeral; where the hand that rests on the limiter would cover it, the numeral stands to the right of the hand and its marker keeps its place. The rail runs on to +55; past the limiter the flange carries only the unit, `RPM × 1000`, set round it as photo 06 sets its maker's name.
 - **Two hands.** The main hand reads the revs. The split hand rides on top of it, as on the watch, freezes on an upshift, holds 1.2 s and catches up with no overshoot. The arc between the split hand and 12 o'clock shows the miss: within 100 rpm, within 300, or beyond. On the limiter both hands rest at the highest point the revs reached, only while `limiter_held` is on and the throttle is above half; they let go on the frame of a lift, of an upshift, or when the hold ends (Lead · Design, 2026-12-22 15:38 UTC).
@@ -53,7 +53,7 @@ You send it back when:
 - **The gear sits in a sapphire lens** of ±13 degrees that the hands pass behind. [optics.md](../../../../../docs/specs/optics.md) binds it: clear glass, no tint, no frost, no painted crescent. Under it the hands stand in the shade of its setting, at half their light, so that the gear reads.
 - **Speed, unit and badge** (or the driver's name) share one axis.
 - **Faces:** Jost for the numerals, Saira Condensed 800 for the gear and 600 for the speed, the kit's wide face for the name.
-- **Board v4.1 is with Lead · Design for R0** and plate v2 in work, for the film's bar (2026-12-22). Until v4.1 has R0, v3's layout and rev states hold.
+- **Plate v2 is in work** for the film's bar (2026-12-22). Stage 4 looks at four parts beside their photos: the pins and the ruby's gold bowl (03), the carbon's broad flat bands (RM 50-03), the clamp arms (12: a flat brushed face up to a crisp corner, then a thin polished bevel of one width).
 - **Two departures approved** on plate v1.4 (Lead · Design, 2026-12-16 10:50): the flange is satin black enamel, and the printed track rails are the kit's, not the plate's.
 
 - **Movement and materials of plate v2** (Lead · Design, 2026-12-22, rows 125 to 129): thin-ply carbon on the main plate only, the dash's one ComfyUI texture; the track stays plain satin black; the ruby stands still in the bridge; the wheel is a broad steel ring with 180 teeth and two steel pins; the opened scale keeps ticks in the red sector, 20 rpm apart where that leaves 12 px, else 50 or 100.
@@ -92,9 +92,9 @@ Two long hands from a hidden pivot, one rose gold with lume and one blued steel;
 |---|---|
 | Photos | `D:\FH6\dashes\rattrapante_sector\references\` (11 and 12 the clamp, the split wheel and the jewel in its bridge; 03, 04 and 17 chatons, blued screws and grained levers; 01 and 06 the two hands; 08 and 09 a polished case and black enamel) |
 | Research, longer copy | `D:\FH6\dashes\rattrapante_sector\research\RESEARCH.md`, from "Step 1 completed ahead": the photos described and the open questions answered. This part is not in the repo's `RESEARCH.md` |
-| Boards | v4.1, at the reviewers: `D:\FH6\dashes\rattrapante_sector\boards\v4.1\`, every size in its `README.md`. In force until it passes: `boards\v3\` |
+| Board in force | v4.1: `D:\FH6\dashes\rattrapante_sector\boards\v4.1\`, every size in its `README.md` |
 | Plate v2 prototype | `D:\FH6\dashes\rattrapante_sector\boards\v4\proto\` (`geo4.mjs` holds the parts and their heights, `lib.mjs` the light: `film9` and `marks`) |
-| Board and plate verdicts | `D:\FH6\dashes\rattrapante_sector\boards\v3_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\rattrapante_sector\renders\2026-12-16_plate_v1\v1.4_stage4_review_orch-reviewers\FINDINGS.md`, `D:\FH6\orchestrators\tools\asset-checks\rattrapante_sector.md` |
+| Board and plate verdicts | `D:\FH6\dashes\rattrapante_sector\boards\v4.1_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\rattrapante_sector\renders\2026-12-16_plate_v1\v1.4_stage4_review_orch-reviewers\FINDINGS.md`, `D:\FH6\orchestrators\tools\asset-checks\rattrapante_sector.md` |
 | Masters | `D:\FH6\dashes\rattrapante_sector\masters\` (`hero_rattrapante_*`) |
 | Newest picture | the last row of `D:\FH6\dashes\rattrapante_sector\POSTS.md` |
 | Recipe, code | `tools/asset-forge/src/recipes/rattrapante_sector.rs`; `mod.rs`, `geom.rs`, `catchup.rs`, all on the branch |

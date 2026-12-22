@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage: board. v4.1 has been with Lead · Design for R0 since 2026-12-22, 15:59 UTC: `D:\FH6\orchestrators\reviewers\requests\20261222-1559_RattrapanteSector_board_v4.1_R0.md`. Orchestrator · Hypercar said yes to it at 15:21.
+- Stage: plates. Board v4.1 has its R0 PASS (Lead · Design, 2026-12-22, 16:00 UTC): `D:\FH6\dashes\rattrapante_sector\boards\v4.1_review_orch-reviewers\FINDINGS.md`.
 - The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) is at work. Draft pull request #143.
 - Board v4.1 is in `D:\FH6\dashes\rattrapante_sector\boards\v4.1\` and in Penpot: both views in seven states at 4K, a car each with low, high and electric revs, the housing, and v4 beside v4.1.
-- Before the final plates three parts of the movement get a last look test, as the orchestrator asked: small pins in wide sinks, a gold bowl round the ruby, broad flat carbon bands.
+- Before the final plates four parts of the movement get a last look test, as the orchestrator and the R0 asked: small pins in wide sinks, a gold bowl round the ruby, broad flat carbon bands, clamp arms with a flat face, a sharp corner and a thin even bevel.
 - On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the board's shapes and light, code v2 without its look (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
 - The drawing code for the new pictures lies in a scratch copy; it comes onto the branch after stage 4. It already has board v4.1's geometry and the hands' rest on the limiter.
 - Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `1bf4a3ad`).
@@ -14,7 +14,7 @@
 
 ## Next action
 
-The final plates: build `asset-forge`, render every part of both views and the case once through the recipe (`asset-forge --masters rattrapante_sector build --set rattrapante_sector`), hold them against the board's pictures at 1:1, run `asset-forge gate --level recreation` (`normal` for the gear's setting and the case), and put the row in Asset check's inbox. They count as final only with the yes on board v4.1. Proof: the row in `D:\FH6\orchestrators\asset-check\INBOX.md`.
+The final plates: build `asset-forge`, render every part of both views and the case once through the recipe (`asset-forge --masters rattrapante_sector build --set rattrapante_sector`), hold them against the board's pictures at 1:1, run `asset-forge gate --level recreation` (`normal` for the gear's setting and the case), and put the row in Asset check's inbox. Proof: the row in `D:\FH6\orchestrators\asset-check\INBOX.md`.
 
 ## Left, in order
 
@@ -54,7 +54,7 @@ Lane: Penpot, a review
 
 Finished as v4, corrected as v4.1 after the orchestrator's and Lead · Design's findings, and sent.
 Done when: board v4 shows the plate at 1:1 beside the references, the Porsche logo and the name TJX readable at 1:1 in every view, mph, the lens as glass and the housing; and Lead · Design gives R0 and passes stage 4.
-- Done: no
+- Done: yes for the board (R0 PASS, 2026-12-22, 16:00 UTC); stage 4 is step 4
 
 ### 6. Code to the board
 Lane: a build slot, the 3070
