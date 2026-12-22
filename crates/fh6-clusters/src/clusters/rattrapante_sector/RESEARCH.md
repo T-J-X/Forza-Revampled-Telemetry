@@ -230,3 +230,30 @@ Not needed: any glass texture for the lens (the kit computes it, optics.md).
 - https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
 
 **Repo**: `program/phases/07-cluster-factory/CATALOG.md` (brief, category, flash rules); `docs/design/families/classic-analog.md`; `docs/design/TOKENS.md` and `data/design_tokens.json` (springs, lume, layout envelopes); `docs/specs/optics.md` §4, §6, §8, §9, §11; `docs/TELEMETRY_USAGE_MATRIX.md`; `crates/fh6-kit/src/cluster.rs` (`Signals`, `Gear::from_raw`); the SapphireMystery, VernierLoupe, PaganiHorologerie and KoenigseggGyro notes; PR #18 branch `claude/project-thread-ib67x9` (`PREBUILD.md`, the kit manifest).
+
+## 11. Housing in the wheel delete (draft, 2026-12-22, for Scrim & fit's review)
+
+TJX, 2026-12-16: "yes each scrim and dash fit is custom for each dash we make". The shared rule is that the finish follows the object. This object is a watch dial with its own bezel, so it gets no second one.
+
+**What it is.** In the cockpit view the fan sits in a sector-shaped opening in the car's blanking plate, like a dial in its case. The plate and the opening cover the factory dials on every car.
+
+- **The opening follows the fan**, 12 px outside the titanium rail and its cut ends, and closes along the bottom under the bridge. A rounded rectangle would leave empty glass above both ends of the fan; Lead · Design ruled the same for round dials (PorscheAnalog, 2026-12-22: "its opening follows the five dials, 12 px outside them").
+- **Its face is black lacquer, `#000000`**, with no reflection: the sapphire over the gear is the only glass on this dash, and a second reflection would lie over the hands.
+- **The rail is the bezel.** The opening's edge is one 3 px chamfer, bright at the top left and dark at the bottom right, and nothing else: a lit second line beside the rail would read as a doubled rim.
+- **The plate round it** is the car's carbon blanking plate. The dash's own thin-ply carbon stays inside the opening, on the main plate and the chapter track, so the two weaves never touch.
+
+**It fits every measured car as it is.** The marks are 1429 x 471 px. Scaled into the five openings of `COMPACT-BOX.md`:
+
+| Car | Scale | Gear (floor 72 px) | Speed (floor 36 px) |
+|---|---|---|---|
+| GT-R R35 | 0.368 | 77 px | 37 px |
+| Porsche 992 GT3 RS | 0.514 | 108 px | 51 px |
+| Subaru Legacy | 0.773 | 162 px | 77 px |
+| Skyline RS 1983 | 0.998 | 210 px | 100 px |
+| Alpine A110 | 0.830 | 174 px | 83 px |
+
+At the GT-R's size `visual-review glance` reads the gear at 13.8:1 and the speed at 4.9:1 at the shift point, the brightest state. So no compact layout is planned; the scale numerals and the logo are static print and shrink with the dash.
+
+**Departure.** No watch has a carbon plate round its dial. The blanking plate is ours, because it has to cover a road car's factory dials.
+
+**Open, owned by Scrim & fit:** the opening's outline per car, the chamfer's graded catch, and its GPU cost. **Open here:** nothing until that outline exists. The dash draws no housing of its own, so `housing::default_for` needs no entry for it.

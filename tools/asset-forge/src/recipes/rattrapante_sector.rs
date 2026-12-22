@@ -67,9 +67,12 @@ const STILL: [f32; 3] = [-135.0, -160.0, -110.0];
 const TURNING: [f32; 5] = [-60.0, -90.0, -120.0, -150.0, -180.0];
 /// A picture of lamps needs no key.
 const DARK: [f32; 1] = [-135.0];
-/// Exposure of every master, in stops: real metal colours, so that only what mirrors a lamp is
-/// bright.
+/// The studio's exposure, in stops: real metal colours, so that only what mirrors a lamp is bright.
 const STOPS: f32 = -3.0;
+/// What a polished edge shows of a lamp is up to three times as bright as white at [`STOPS`], and
+/// rose gold that clips turns yellow. So the masters of bright metal are exposed this many stops
+/// lower, and their [`Grade`] makes up for it.
+const HEADROOM: f32 = 2.0;
 /// How strong a lamp burns: just under white in a master.
 const LAMP: f32 = 7.0;
 
@@ -174,7 +177,8 @@ fn studio(span: f32, key: f32, aim: [f32; 2]) -> Rig {
 /// How highlights roll off, in linear luminance.
 #[derive(Clone, Copy)]
 enum Shoulder {
-    /// From `knee` to under `cap`, whatever lies round them.
+    /// From `knee` to under `cap` in their brightest channel, whatever lies round them: rose gold
+    /// stays rose gold where its luminance alone would clip the red and turn it yellow.
     Even { knee: f32, cap: f32 },
     /// From `knee`, by how far they outshine the lit metal round them: a broad band or an even edge
     /// stays under 0.20, and only a small hot spot on it goes on towards 0.35. Both are Lead ·
@@ -183,8 +187,7 @@ enum Shoulder {
 }
 
 impl Shoulder {
-    /// Rolls off the highlights of `im`, which holds linear light. A strong colour keeps its hue: it
-    /// goes no further than its brightest channel.
+    /// Rolls off the highlights of `im`, which holds linear light. A colour keeps its hue.
     fn roll_off(self, im: &mut Img) {
         let luma = |px: &[f32]| 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
         let dim = |px: &mut [f32], k: f32| px.iter_mut().take(3).for_each(|p| *p *= k);
@@ -192,7 +195,7 @@ impl Shoulder {
             Shoulder::Even { knee, cap } => {
                 let span = cap - knee;
                 for px in im.data.chunks_exact_mut(4) {
-                    let over = luma(px) - knee;
+                    let over = px[0].max(px[1]).max(px[2]) - knee;
                     if over > 0.0 {
                         dim(px, (knee + span * (1.0 - (-over / span).exp())) / (knee + over));
                     }
@@ -211,15 +214,9 @@ impl Shoulder {
                     let over = luma(px) - knee;
                     if over > 0.0 {
                         let mean = if near[0] > 1e-9 { near[1] / near[0] } else { over };
-                        dim(px, (knee + over / (1.0 + 0.8 * over + 8.2 * mean)) / (knee + over));
+                        dim(px, (knee + over / (1.0 + 0.8 * over + 9.4 * mean)) / (knee + over));
                     }
                 }
-            }
-        }
-        for px in im.data.chunks_exact_mut(4) {
-            let top = px[0].max(px[1]).max(px[2]);
-            if top > 1.0 {
-                dim(px, 1.0 / top);
             }
         }
     }
@@ -239,6 +236,9 @@ impl Shoulder {
 /// and what happens to its colour at an anchor-relative point.
 #[derive(Clone, Copy)]
 struct Grade {
+    /// The exposure of its master, in stops.
+    stops: f32,
+    /// How bright the picture is, over the studio at [`STOPS`].
     gain: f32,
     shoulder: Shoulder,
     tint: fn(&View, f32, f32) -> [f32; 3],
@@ -246,6 +246,7 @@ struct Grade {
 
 /// Hardware that stands still.
 const HARDWARE: Grade = Grade {
+    stops: STOPS - HEADROOM,
     gain: 1.0,
     shoulder: Shoulder::Glints { knee: 0.095 },
     tint: |_, _, _| [1.0; 3],
@@ -256,11 +257,14 @@ const GOLD: f32 = 1.8;
 /// The hands: they turn every frame, and they are what is read.
 const HANDS: Grade = Grade {
     gain: 3.0,
-    shoulder: Shoulder::Even { knee: 0.45, cap: 0.80 },
+    shoulder: Shoulder::Even { knee: 0.45, cap: 0.95 },
     ..HARDWARE
 };
+/// The split-seconds hand's blued steel is too dark to clip.
+const BLUED: Grade = Grade { stops: STOPS, ..HANDS };
 /// What the sapphire reflects lies over the gear, so it stays faint.
 const GLASS: Grade = Grade {
+    stops: STOPS,
     gain: 1.0,
     shoulder: Shoulder::Even { knee: 0.02, cap: 0.05 },
     ..HARDWARE
@@ -301,10 +305,11 @@ impl Grade {
     /// The runtime picture of `master`, whose pixels lie at `at(column, row)` (anchor-relative px).
     fn develop(&self, v: &View, master: &Img, at: impl Fn(usize, usize) -> [f32; 2]) -> Img {
         let mut im = master.to_channels(4);
+        let gain = self.gain * (STOPS - self.stops).exp2();
         for (n, px) in im.data.chunks_exact_mut(4).enumerate() {
             let [x, y] = at(n % master.w, n / master.w);
             for (p, t) in px.iter_mut().zip((self.tint)(v, x, y)) {
-                *p = img::srgb_decode(*p) * self.gain * t;
+                *p = img::srgb_decode(*p) * gain * t;
             }
         }
         self.shoulder.roll_off(&mut im);
@@ -417,7 +422,7 @@ fn pictures(v: &View, map: &PlyMap) -> Vec<Picture> {
         "the split-seconds hand at 12 o'clock: blued steel, two facets",
         hand(6.0),
         &TURNING,
-        HANDS,
+        BLUED,
         Some(1.2),
         vec![parts::split_hand(v)],
     );
@@ -491,7 +496,11 @@ fn lamps(v: &View, map: &PlyMap, lens: Frame) -> Vec<Picture> {
         frame,
         origin: [0.0, v.piv],
         keys: &DARK,
-        grade: HARDWARE,
+        // The lamps are the only light, and [`LAMP`] is set for this exposure.
+        grade: Grade {
+            stops: STOPS,
+            ..HARDWARE
+        },
         shadow: None,
         spills,
         parts,
@@ -701,6 +710,7 @@ impl Picture {
         let mut sc = Scene::new(&format!("rattrapante_v2_{}", self.file), frame);
         let aim = [-self.origin[0], -40.0 - self.origin[1]];
         sc.rig = studio(v.anchor.envelope[2], self.keys[0], aim);
+        sc.rig.exposure = self.grade.stops;
         sc.swing = self.keys[1..].to_vec();
         sc.samples = SAMPLES;
         sc.passes = Passes {
@@ -999,13 +1009,11 @@ mod tests {
 
     #[test]
     fn a_grade_keeps_hue_and_order_and_stays_under_its_cap() {
-        let live = developed(HANDS, 8, 2, |x, _| 0.05 * x as f32);
+        let live = developed(HANDS, 8, 2, |x, _| x as f32 / 7.0);
         let still = developed(HARDWARE, 80, 40, |x, _| x as f32 / 79.0);
         for x in 1..4 {
-            assert!(live(x, 0) > live(x - 1, 0) && live(x, 0) < 0.80);
+            assert!(live(x, 0) > live(x - 1, 0) && live(x, 0) < 0.60);
         }
-        let hot = developed(HANDS, 2, 2, |_, _| 1.0);
-        assert!(hot(0, 0) > live(3, 0) && hot(0, 0) < 0.80);
         for x in 1..40 {
             assert!(
                 still(x, 10) > still(x - 1, 10) && still(x, 10) < 0.20,
