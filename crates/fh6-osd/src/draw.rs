@@ -2567,9 +2567,9 @@ mod tests {
         }
     }
 
-    /// How far behind the focus the light's front edge is, in rows, at its worst while `dir` is
-    /// held through the Fit tab: 1 is the row the focus has just left.
-    fn light_behind_a_hold(dir: u16, fps: u32) -> f32 {
+    /// What the light's front edge still has to go to a row when the focus leaves it, as a share of
+    /// its way there, at its worst while `dir` is held through the Fit tab.
+    fn way_left_in_a_hold(dir: u16, fps: u32) -> f32 {
         let fonts = Fonts::new().expect("embedded font loads");
         let mut cfg = AppConfig::default();
         let (mut fit, frame) = (crate::fit::ConfigOnlyFit, Frame::new((3840, 2160)));
@@ -2589,7 +2589,7 @@ mod tests {
         };
         let mut last = targets(&ctl, &cfg, &fit, &fonts, frame);
         anim.settle(&last);
-        let (mut row, mut worst) = (1.0f32, 0.0f32);
+        let (mut way, mut worst) = (f32::INFINITY, 0.0f32);
         for i in 0..fps * 3 {
             let input = crate::nav::NavInput {
                 held: dir,
@@ -2600,30 +2600,30 @@ mod tests {
             ctl.step(&input, &mut cfg, &mut fit, &mut crate::revs::NoRevs);
             let to = targets(&ctl, &cfg, &fit, &fonts, frame);
             if front(&to) != front(&last) {
-                row = (front(&to) - front(&last)).abs();
+                let at = if dir == crate::nav::DOWN {
+                    anim.focus_bot.value()
+                } else {
+                    anim.focus_top.value()
+                };
+                worst = worst.max((front(&last) - at).abs() / way);
+                way = (front(&to) - front(&last)).abs();
             }
             anim.update(&to, 1.0 / fps as f32);
-            let at = if dir == crate::nav::DOWN {
-                anim.focus_bot.value()
-            } else {
-                anim.focus_top.value()
-            };
-            worst = worst.max((front(&to) - at).abs() / row);
             last = to;
         }
         worst
     }
 
     #[test]
-    fn the_light_stays_within_a_row_of_a_held_focus() {
+    fn the_light_reaches_a_held_row_before_the_focus_leaves_it() {
         for (dir, fps) in [
             (crate::nav::DOWN, 60),
             (crate::nav::DOWN, 120),
             (crate::nav::UP, 60),
             (crate::nav::UP, 120),
         ] {
-            let behind = light_behind_a_hold(dir, fps);
-            assert!(behind <= 1.0, "button {dir}, {fps} fps: {behind} rows behind");
+            let left = way_left_in_a_hold(dir, fps);
+            assert!(left <= 0.1, "button {dir}, {fps} fps: {left} of the way left");
         }
     }
 

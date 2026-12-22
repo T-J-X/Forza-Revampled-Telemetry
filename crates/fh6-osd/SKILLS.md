@@ -64,7 +64,7 @@ Worked out on 2026-12-22 from the code at `9353666c` and the render `D:\FH6\osd\
 | Held D-pad (`hold.rs`, #218) | First repeat after 280 ms. Then a row or a key every 100 ms, a dash of the Cluster card every 300 ms, a slider 45 % of its range a second. A slider goes from end to end in 2.3 to 3.0 s |
 | Let go 250 ms after the middle | Every one of the 23 sliders stands at 62.5 % at most, at 60 and at 120 frames a second (a test in `nav.rs`). Before #218, 11 stood at the far end |
 | Choice, switch and action rows; LB on the keyboard | One press, one step; holding does nothing more |
-| Focus light | Front edge 90 % there after 92 ms, back edge after 153, the list's scroll after 129. Down a held list the front edge stays within one row of the focus (a test in `draw.rs`) |
+| Focus light | Front edge 90 % there after 92 ms, back edge after 153, the list's scroll after 129. Down a held list the front edge has come 93 % of the way to a row when the focus goes on (a test in `draw.rs` asks for 90) |
 | Presses to the farthest row from a fresh start | Cluster 6 (13 rows), Colour 4, Type & logo 4, Fit & camera 10 (17 rows), Controls 3. The first and last row of a tab are one press apart. TJX on the keyboard takes 17 |
 | Eye angle at 1 m | From a value in the column to the live dash 44 degrees, from the large value above the dash 16, from the Cluster card to the header's name 45 |
 | Outer 5% | 192 px at the sides, 108 at top and bottom. Lit pixels start 160 px in on the left (header), 109 on the right (scroll bar), 178 at the top and 116 at the bottom |
