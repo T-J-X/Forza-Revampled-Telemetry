@@ -33,3 +33,24 @@ By the thread "Dash docs + FH6 drive": `AGENTS.md`, `SKILLS.md`, `HISTORY.md` an
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\gt7_modular_tripod\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\gt7_modular_tripod\research\references\`, and everything else to `D:\FH6\dashes\gt7_modular_tripod\masters\google-drive\`. On Drive the folder held: `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-08 · Board r1 and r2
+By the Motorsport orchestrator's thread: page `07 · Gt7ModularTripod` in Penpot, one state, a part-for-part copy of GT7's layout. First review (Lead · Design, 2026-12-09): the layout is right, the material is not ("a flat #111112 pod, thin vector rings"), the dial numerals are over the still-light cap, no hood view.
+
+### 2026-12-15 and 12-16 · Board r3 and r4
+All four rev states in both views. r3 was held for one item: the whole strip strobed red. r4 keeps the strip steady red and strobes only its last five lenses, white-hot (34 x 25 px): R0 PASS on 2026-12-16.
+
+### 2026-12-16 · Plates v1 and v2, and this thread
+Blender plates per view with the 100 lens caps; a computed anti-glare matrix in place of the pre-built one, which failed at 1:1. v2 passed Tools · Asset check and Lead · Design's look check; both noted that the metal reads weak. This thread ("Build Gt7ModularTripod dash") was opened the same day to carry the dash to its merge; draft pull request #149.
+
+### 2026-12-16 to 12-21 · Hold
+All dashes stood still while the project was sorted. TJX lifted it on 2026-12-22: "Then get to work".
+
+### 2026-12-22 · Board r5 and r5.1
+Four changes for a real recreation, each asked of Lead · Design first: white print at GT7's own light, GT7's pictograms for the lamps, a window with the car's logo, and the display's pages (TRAIL, G-G, SLIP, POWER, BRAKE, LAP). r5 was held for weight and spacing; r5.1 passed R0 at 07:09 UTC. Two additions: engine power on the boost arc of a car without a turbo, and GT7's red share at the top of the pedal bars.
+
+### 2026-12-22 · Plate v3, five looks
+Look tests on the board's geometry: smoked glass that mirrors a pit garage (ComfyUI), rings turned with a dished track, then a ring of eight soft lights so the thin metal is lit all the way round, held against a photo of a real Lexus LFA ring. Look 5 is the recipe.
+
+### 2026-12-22 · The code
+The scaffold is gone: 13 files, 35 unit tests. The first full check on GitHub (run 51014164988) found three faults, all in the tests themselves; the second (run 51019285839) is green: lint, every test, the dash gates, the release tools. The dash follows the shared limiter hold, limiter style, Face light and keyline of the same day.

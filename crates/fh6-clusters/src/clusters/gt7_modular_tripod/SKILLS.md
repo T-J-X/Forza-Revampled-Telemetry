@@ -7,42 +7,59 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 | Step | Load | What it means for this dash |
 |---|---|---|
 | Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §4 | Read [RESEARCH.md](RESEARCH.md), [race-dash.md](../../../../../docs/design/families/race-dash.md), [gt7_hood_pro/HANDOVER.md](../gt7_hood_pro/HANDOVER.md) and [gt7_cockpit_pro/RESEARCH.md](../gt7_cockpit_pro/RESEARCH.md). |
-| 1. R&D | web search, `anthropic-skills:built-in-browser` | Confirm with a GT7 video: the fill band with no needle, the strip dark until the alert and the tach fill turning red, the blink rate, the start-up, R and N, the grey arrows at the pod corners (point 13). Capture the URLs of the other five MFD pictures. Keep every picture out of git; save to the Drive references and `D:\FH6\dashes\gt7_modular_tripod\research\`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`) | No kit; inventory `gt7_hood_pro`'s assets and recipe materials, `common/` and the hero library; send the four `LIBRARY GAP` lines through the coordinator. |
-| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Page `07 · Gt7ModularTripod`: the meter at 0.773 scale in the cockpit (1756 × 724 measured), the re-arranged hood layout (dials about Ø365 level with the pod, MFD under it), the MFD pages of RESEARCH §5 (TRAIL, G-G, SLIP, POWER, BRAKE, FUEL, SURFACE, LAP), the grip telltales; 4 states per view and the dark-to-red strip and slot hand-off in the motion notes. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | A seamless 4096 px smoked anti-glare micro-matrix for the pod and MFD panels, so they read as tinted display glass, not flat grey; raw-material prompt only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` | The dial ring sprite (Ø486 at 4K, a satin dark 5 px track with a machined lip, three azimuths −110°, −135°, −160°), the glass swatch sampled from the ComfyUI matrix, and the smoked LED lens cap (24 × 32 px, shared with `Gt7CockpitPro`). |
+| 1. R&D | web search, `anthropic-skills:built-in-browser` | Done: [RESEARCH.md](RESEARCH.md), with the manual's pictures as the reference set. Keep every picture out of git. |
+| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`) | Done: RESEARCH §10.3. |
+| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Page `07 · Gt7ModularTripod`, board r5.1: both views, seven states and the fit frames. A visible change goes to the board first. |
+| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | The pit garage every glass mirrors (`room.rs`, seed 400402). The anti-glare matrix is computed (`gt7_modular_tripod.rs`, seed 400401), because the pre-built tile failed at 1:1. |
+| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets`, `film-grade-hardware` | One plate per view with everything that never moves, and the suggested-gear box in two sprites, each at three light azimuths, rendered at 3 px per 4K px. |
 | 5. Direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`, daylight hood contrast), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference set: the manual's pictures 1 to 6 beside the render, both orders; the sibling sheet against `Gt7HoodPro`, `Gt7CockpitPro` and the finished Motorsport dashes. |
-| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | `Geom` tables for both views; `config.extra` keys `Gt7ModularTripodPage` and `Gt7ModularTripodPanel` (RESEARCH §9 item 9). |
+| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns`, `instrument-motion` | State in files with no `Painter` (`rev.rs`, `lamps.rs`, `gauges.rs`, `pages.rs`), drawing beside it; one config key, `Gt7ModularTripodPage`. |
 | 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`, `OOP10`), `driver-glance-and-motion-audit` (`DGM12`, `DGM14`) | Commands below; extreme cars (max rpm under 1,000, 12,000+, a 4,500 diesel, an EV). |
 | 8. Product page | built by `preview-export` | Read the Penpot page `10 · Configurator` first. |
 | 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The catalog corrections (RESEARCH §9 item 10) and the strip finding for `Gt7HoodPro` (item 4) for the lead. |
 | 10. Closing review | step 5 in full, `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR9`), `design:accessibility-review`, `rust-review` with `rust-skills`, then the six-lead panel (`hmi-design-director` with hat 3B, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Findings and yes/no only. |
 
+## Motion plan
+
+What moves, on what, and how. Every value is raw on its frame unless a model is named, and every mover snaps on the first frame, when `race_on` changes and after a gap of 0.09 s.
+
+| Part | Driven by | Model and constants (source) | Drawn |
+|---|---|---|---|
+| Speed ring | `speed` | raw, as GT7's fill | vector band in the plate's track |
+| Speedometer's scale | speed per rpm of the gear, held within 1.2% for 0.5 s | grows only; glides on the token spring `default`, ring and fill together | print |
+| Rev ring | `rpm`, `limiter_held` | raw; on the limiter it rests on the peak for 0.1 s, then follows at 12,000 rpm/s (the needle rule of `instrument-motion`, faster because a fill has no mass) | vector band |
+| Tick strip | `shift_rpm`, `limiter_rpm`, `on_limiter`, `limiter_held` | each stage on its crossing frame, released 120 rpm under it (token `revStages.hysteresisRpm`); the tip 10 Hz, 3 frames on and 3 off, or the 2 Hz breath, or steady (`Strobe::limiter_light`) | lit lenses over the rendered caps |
+| Red band, limiter mark | the same signals | on their frame | vectors |
+| Gear | `gear` | swaps on its frame | figure |
+| Suggested-gear box | `shift_rpm`, `gear`, `no_shift_cue` | red on its frame; taken, it drains toward the gear in 1/12 s, 5 frames (RESEARCH §7) | two rendered sprites |
+| Telltales, kerb rings | slip ratio, `handbrake`, `rumble_strip`, body slip, `fuel` | full light on the first frame, at least 0.4 s on (under 3 changes a second), then a 25 ms afterglow (a filament's) | vectors on the rendered lenses |
+| Braking tint of the pod | the game's AI brake difference | 80 ms time constant, so it never flashes | gradient |
+| Pedal bars | `throttle`, `brake` | raw; the red share eases over 50 ms | vectors |
+| Page change | config key, a front lock under braking | one window's width on the token spring `default`; title and dots on the frame; the event at most once in 5 s, never on the limiter | clipped content |
+| G dot and its tail | `g_lat`, `g_long` | `common::gball`; the tail is 6 dots, 80 ms apart | vectors |
+| Slip arc and peak mark | `tyre_slip_ratio` of the driven axle | the arc raw, the figure and mark the peak of the last 2 s | vectors |
+| Power arc | `power` | 0.10 s time constant; the figures raw through 3 units of hysteresis | vectors |
+| Lock bias | slip under braking | 0.25 s time constant | vectors |
+| Trail | `position` | a mark every 0.25 s, 240 of them; the picture turns with the course over 0.20 s | vectors |
+| Boost or power arc | `boost`, `power` | 0.10 s time constant; changes from one to the other in 0.08 s, once per car | vectors |
+| Light on the metal | `g_lat` | `VirtualLight`, ±25° round −135° | cross-fade of three renders |
+
+Not moving, on purpose: no start-up sweep (GT7's is not documented), and nothing blinks but the strip's tip.
+
 ## Reuse from the kit and common/
 
-- `common::shift` (`ShiftLights`, `RevLimiterStrobe`): the tick strip, dark until the alert, strobing on its own clock.
-- `common::race` (`AlarmColumn` lamps and data tiles): the circled telltale rows and the MFD page values.
-- `common::gball` (rings at 0.5, 1.0 and 1.5 g): the G-G page drawn in the radar's rings.
-- `common::tyre_slip` (`TyreSlipQuad`): the tyre diagram block.
-- `common::hero_gear`, `common::speed` (`TabularSpeed`, hysteresis), `common::label` (`MicroLabel`, `LogoZone`).
-- `fh6_kit::anim` (the `default` spring for the page slide, a critically damped fill), `text` (MSDF; the `Gt7HoodPro` faces Michroma, Orbitron and Titillium Web as defaults), `palette`, `logo::CarLogo`.
-- From `gt7_hood_pro` on `main`: the red enamel suggested-gear tile `suggest_0..2.png` (110 × 102, scale 0.79 or re-render to 87 × 72), the recipe's black glass, black chrome and smoked LED lens materials, the forged-carbon master (seed 73101) only if the tyre block gets a car chip. Its 1760 × 240 plate is layout-bound and not reusable.
-- What the kit lacks ([RESEARCH.md](RESEARCH.md) §8): the smoked anti-glare micro-matrix, the Ø486 dial ring sprite, a circled telltale icon set in GT7's thin-ring style (SVG for the kit's icon atlas), the smoked LED lens cap.
+RESEARCH §10.3 lists what the dash takes from the kit, `common/` and the hero library, and why each own part exists.
 
 ## Assets
 
-- **Pre-build kit:** none.
-- **Recipe:** [gt7_modular_tripod.rs](../../../../../tools/asset-forge/src/recipes/gt7_modular_tripod.rs), registered and empty. Replace the body of its `build`.
-- **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters gt7_modular_tripod build --set gt7_modular_tripod`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild gt7_modular_tripod` only if a kit is added for it
-- **Work the research calls for:** ComfyUI, the anti-glare micro-matrix; Blender, the dial ring sprite, the glass swatch and the LED lens cap; the telltale icon set drawn in Penpot. Materials serve realism only (Race Dash rule). Every asset at 4K, a row in `assets/clusters/gt7_modular_tripod/ASSETS.md`.
-- **Masters:** `D:\FH6\dashes\gt7_modular_tripod\masters\` (`--masters` writes there first); Google Drive `FH6 WheelDash v2 - 4K Masters\gt7_modular_tripod\` is the fallback.
+- **Recipe:** [gt7_modular_tripod.rs](../../../../../tools/asset-forge/src/recipes/gt7_modular_tripod.rs) with `room.rs` (the garage picture and the crowned glass) and `trim.rs` (swept rings and window frames). `cargo run --release -p asset-forge -- --masters gt7_modular_tripod build --set gt7_modular_tripod`, on the local GPU lane. Never `build --force` into the masters.
+- **Runtime files:** `assets/clusters/gt7_modular_tripod/`: `plate_cockpit_{0,1,2}`, `plate_hood_{0,1,2}`, `box_{0,1,2}`, `suggest_{0,1,2}` (light at −135°, −160°, −110°), with their rows in its `ASSETS.md`.
+- **Masters:** `D:\FH6\dashes\gt7_modular_tripod\masters\`. Look tests: `renders\plate_v3\`.
+- **Caps to check on every key:** glints at most 0.35, 95th percentile at most 0.195.
 
 ## Penpot
 
-- Page `07 · Gt7ModularTripod` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (none in `README.md`; no `HANDOVER.md`).
+- Page `07 · Gt7ModularTripod` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). The page is `489cb0aa-4cff-80d3-8009-10e47fa37a57`. The board's source is `D:\FH6\dashes\gt7_modular_tripod\boards\src\gt7mt_board_r51.mjs.txt`.
 - Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export every board to `D:\FH6\dashes\gt7_modular_tripod\boards\`.
 
 ## Review commands
@@ -52,7 +69,7 @@ Run from the repo root. `gpu-lock` is `"$USERPROFILE/Documents/Dash_Tools/bin/gp
 | Command | Lane |
 |---|---|
 | `cargo run --release -p preview-export -- --cluster Gt7ModularTripod` (cockpit and hood) | GPU: `gpu-lock run` (local card) |
-| `cargo run --release -p visual-review -- glance` on `*_cockpit.png` and `hood_*.png`, `unwrap` on both dials (the 276° sweep and fill), `static` for both views, `flash mockups/Gt7ModularTripod/sequence --frames 30-41` (only the strip), `sheet` of the strobe onset (dark until the alert), `cvd` (telltales carry letters), `probe` on the small labels, `blind`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)) | no GPU lock; the cargo run takes `--lane build` |
+| `cargo run --release -p visual-review -- glance` on `*_cockpit.png` and `hood_*.png`, `unwrap` on both dials (the 276° sweep and fill), `static` for both views, `flash mockups/Gt7ModularTripod/sequence --frames 30-41` (only the strip), `sheet` of the strobe onset (dark until the alert), `cvd` (each telltale has its own pictogram), `probe` on the small labels, `blind`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)) | no GPU lock; the cargo run takes `--lane build` |
 | `cargo test -p fh6-clusters gt7_modular_tripod` (goldens on lavapipe in WSL, [goldens.md](../../../../../docs/goldens.md)) | `--lane build`; never a card golden |
 | `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
 | `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`; `rustfmt --edition 2021 --check` on this folder and the recipe | `--lane build` (`rustfmt` needs no lock) |
