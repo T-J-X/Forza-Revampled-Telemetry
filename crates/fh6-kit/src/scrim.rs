@@ -711,13 +711,13 @@ pub const SOFT_SIGMA: f32 = 24.0;
 /// the outline 0.6% is left of what lies under it, and of a dial, which lies further in, next to
 /// nothing.
 pub const SOFT_REACH: f32 = 2.5 * SOFT_SIGMA;
-/// The part of a high lip that gets a pool of its own: its share of the body's half width, and the
-/// pool's corner radius (4K reference px).
+/// The pool under a plate's arched lip: its share of the body's half width, and its corner radius
+/// (4K reference px).
 const SOFT_LIP: (f32, f32) = (0.6, 160.0);
 
 /// The whole of [`ScrimStyle::SoftShadow`]: the plate in black with a soft edge, opaque at the fit's
-/// opacity over every factory dial. Its body is one pool, and a lip that rises well over the body
-/// (the plate of a car with no fit) a second. Empty for the other styles and when nothing shows.
+/// opacity over every factory dial. Its body is one pool and the arch of its lip a second. Empty
+/// for the other styles and when nothing shows.
 #[must_use]
 pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Pools {
     let mut pools = Pools::NONE;
@@ -743,7 +743,7 @@ pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Pools {
     });
     let corner = lip.map_or(0.0, |(_, w, _)| w);
     pools.push(black((x0 - g, y0 - g, x1 + g, y1 + g), corner + g));
-    if let Some((cx, _, top)) = lip.filter(|(_, _, top)| *top < y0 - g) {
+    if let Some((cx, _, top)) = lip {
         let (share, radius) = SOFT_LIP;
         let half = share * 0.5 * (x1 - x0);
         pools.push(black((cx - half, top - g, cx + half, 0.5 * (y0 + y1)), radius));
@@ -1185,23 +1185,16 @@ mod tests {
                 oem_gauge_shapes: Stencil::reference_plate(),
                 ..unfitted.clone()
             };
-            // The unfitted car's plate has a high arch, which is a pool of its own.
-            let (body, arch) = if style == ScrimStyle::SoftShadow {
-                (1, 2)
-            } else {
-                (0, 0)
-            };
+            // The plate's body and the arch of its lip.
+            let black = 2 * usize::from(style == ScrimStyle::SoftShadow);
             let wheel_void = usize::from(style.is_plate());
-            assert_eq!(
-                count(&fitted, FitView::Cockpit),
-                (body, body, body + wheel_void),
-                "{style}"
-            );
-            assert_eq!(
-                count(&unfitted, FitView::Cockpit),
-                (arch, arch, arch + wheel_void),
-                "{style}"
-            );
+            for cfg in [&fitted, &unfitted] {
+                assert_eq!(
+                    count(cfg, FitView::Cockpit),
+                    (black, black, black + wheel_void),
+                    "{style}"
+                );
+            }
             assert_eq!(count(&unfitted, FitView::Hood), (0, 0, 0), "{style} in the hood view");
             let off = AppConfig {
                 oem_dash_opaque_pct: 0,
