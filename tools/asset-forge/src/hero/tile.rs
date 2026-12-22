@@ -478,8 +478,8 @@ mod tests {
     }
 
     /// The trip through SDXL as half a blur: the same picture, softer.
-    fn softer(src: &Img, wrap: Wrap) -> Img {
-        let low = blur(&plane(src, 0), (src.w, src.h), 1, wrap);
+    fn softer(src: &Img) -> Img {
+        let low = img::box_blur_wrap(&plane(src, 0), src.w, src.h, 1);
         grey(src.w, |x, y| 0.5 * (low[y * src.w + x] + src.get(x, y, 0)))
     }
 
@@ -487,7 +487,7 @@ mod tests {
     fn the_repainted_cross_gets_its_grain_back() {
         let base = picture(256, 16, 1);
         let mask = seam_mask(256, 256, 0.08, Wrap::Tile);
-        let soft = softer(&base, Wrap::Tile);
+        let soft = softer(&base);
         // What SDXL painted into the cross is three times as rough as the picture.
         let painted = grey(256, |x, y| {
             soft.get(x, y, 0) + 2.0 * mask.get(x, y, 0) * (soft.get(x, y, 0) - 0.45)
@@ -526,16 +526,15 @@ mod tests {
                 .sum();
             (sum / core.len() as f32).sqrt()
         };
-        // SDXL painted the cross a quarter darker than the even surface it joins.
-        let even = grey(256, |x, y| 0.4 + 0.05 * hash(x, y, 3));
+        // SDXL painted the cross a quarter darker than the surface it joins, which is even but for
+        // a slow change from side to side.
+        let even = grey(256, |x, y| {
+            0.4 + 0.1 * (x as f32 * std::f32::consts::TAU / 256.0).sin() + 0.05 * hash(x, y, 3)
+        });
         let darker = grey(256, |x, y| even.get(x, y, 0) - 0.1 * mask.get(x, y, 0));
         let joined = join(&even, &darker, &mask, Wrap::Tile);
-        assert!(
-            (mean(&joined) - mean(&even)).abs() < 0.01,
-            "{} beside {}",
-            mean(&joined),
-            mean(&even)
-        );
+        let left = apart(&joined, &even);
+        assert!(left < 0.02, "the cross is still {left} off");
         // Clouds painted into clouds go up and down as much as the rest, and stay.
         let sky = picture(256, 32, 1);
         let level = mean(&sky);
@@ -546,9 +545,11 @@ mod tests {
 
     #[test]
     fn a_panoramas_sky_takes_nothing_from_its_ground() {
-        let base = grey(256, |x, y| 0.1 + 0.6 * y as f32 / 256.0 + 0.05 * hash(x, y, 5));
+        // The same picture before and after SDXL, which took half its grain.
+        let view = |grain: f32| grey(256, |x, y| 0.1 + 0.6 * y as f32 / 256.0 + grain * (hash(x, y, 5) - 0.5));
+        let (base, painted) = (view(0.06), view(0.03));
         let mask = seam_mask(256, 256, 0.08, Wrap::Panorama);
-        let joined = join(&base, &softer(&base, Wrap::Panorama), &mask, Wrap::Panorama);
+        let joined = join(&base, &painted, &mask, Wrap::Panorama);
         let row = |i: &Img, y: usize| (118..138).map(|x| i.get(x, y, 0)).sum::<f32>() / 20.0;
         for y in [0, 255] {
             let (new, old) = (row(&joined, y), row(&base, y));
