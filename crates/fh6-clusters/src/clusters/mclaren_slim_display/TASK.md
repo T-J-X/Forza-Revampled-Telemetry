@@ -19,9 +19,12 @@
 - Readout 1fefef0e passed GitHub run 51161214767. The two-face geometry and revised motor pass all 29 local dash tests. A first start takes 0.60 s. A driver request takes 2.10 s from end to end. The projection tests use 901 angles. Wire the new geometry into the drawing when the actual surfaces are ready.
 - Message 171 extends the film requirement to every screen. Model the cover with the frame and capture its projected shadow in the look check. See masters/v42/fold-handoff.png for the six approved design frames. The design moves both main readings at 60 degrees.
 
+- The 4096 px black nap and 1024 px base passed tile-vet, preflight and the 12-block test. See masters/v42/McLaren-tiles.txt and McLaren_a12.png. Keep the two source files together. External Asset check will see them with the render.
+- The three frames each seat a 3.5 px coated cover over the black matrix. The revised corner gives 14 px minimum on 11 cockpit boards. Track has 11 px on eight states and the strip 9 px on six. See masters/v42/clearance.txt, power-clearance.png and fitpanes2.log. All 11 recipe tests pass. Recheck on the rendered keys and after fitting to the car.
+
 ## Next action
 
-Render and check the black Alcantara with the 1024 base in masters/v42. Review the shared film light and add actual cover glass to the measured frame before the proof run.
+Use the shared film rig for the six Blender parts, check the numbered 1:1 trials beside the film and photo 05, then check the housing shadow, ring and spear before the production run. Board 187 covers the shared commit.
 
 ## Left, in order
 

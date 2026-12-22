@@ -63,6 +63,12 @@ From the code at `a9ff648f` and the direction check. Rows marked "proposal" are 
 | Drift fan | `Signals::slip_deg` | the blades spread to the side the car slides to; held at 0 under about 10 mph, where the angle is noise; a mark keeps the best angle of the run | kit over the blades | v4.1; today a G dot is built |
 | Light on the hardware | `g_lat` | `VirtualLight`, cross-fade of three keys; the pointer between its two nearest of 8 | sprites | built |
 
+## Current build, 2026-12-22
+
+The 720S uses one piece of hardware in each view. Each rolls over the same stack of glass, air and black backing. The cockpit uses Alcantara from the 4096 px master on the upper and lower return. The two hood faces use it below the carbon. The cockpit centre lies 40 px above the mount. Keep the top of the opening at -315 and the sill at +222 from that mount. The fitted boards place the nearest lit pixel 14 px in from this opening.
+
+The build accepts `--only nap` for the source and `--only look` for the six proofs, including the nine shoulder crops. Each group of renders uses the shared Blender process. The masters go through the same light and finish as the proofs. A material test does not approve a plate.
+
 ## Reuse
 
 - `common::label::logo_zone` for the logo, `common::gball`, `common::hero_gear`, `common::speed`, `common::lap` for the lap text.
@@ -86,6 +92,6 @@ cargo run --release -p visual-review -- flash <render folder>\MclarenSlimDisplay
 
 - No measured time for the real fold. McLaren's film (YouTube `PUHm-rzsbsI`) is the source to time.
 - No photo of a lit 765LT strip, and none of the display in Track mode with its shift lights in colour.
-- No ComfyUI asset can be seen on this dash, and every dash must show one: the Alcantara of rows 1 and 7.
+- Check the nap from the verified ComfyUI master at 1:1 on both the sill and the cockpit roll.
 - KIT GAP: nothing in the kit bends a drawn group in perspective. Placing each group with `fold::project` avoids it.
 - LIBRARY GAP: `mat::alcantara` names no `texture` key; `mat::leather` does.

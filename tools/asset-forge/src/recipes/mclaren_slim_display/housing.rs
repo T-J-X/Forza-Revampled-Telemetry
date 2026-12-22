@@ -105,6 +105,100 @@ fn outline(folded: bool, aperture: bool) -> Vec<Corner> {
     v
 }
 
+/// Photo 09 and the cockpit fit. All drawing positions here are relative
+/// to the tach centre (40 px above the driver's mounting point). The clear
+/// opening is ±710, -315 to +222 in mounting coordinates. Keep the upper
+/// satin lip just inside the 560 px envelope at the centre. Its shoulders
+/// broaden where the roof curves down to meet the sloping sides.
+fn cabin_outline(window: bool) -> Vec<Corner> {
+    let (sill, width, height) = if window {
+        (262., 710., -275.)
+    } else {
+        (278., 719., -279.)
+    };
+    let mut v = if window {
+        vec![
+            [-656., sill, 22.],
+            [-width, 22., 98.],
+            [-width, -134., 93.],
+            [-679., -185., 108.],
+            [-596., -239., 104.],
+        ]
+    } else {
+        vec![
+            [-676., sill, 28.],
+            [-width, 28., 112.],
+            [-width, -142., 88.],
+            [-692., -200., 104.],
+            [-606., -258., 105.],
+        ]
+    };
+    let side = v.len();
+    for j in -24..=24 {
+        let x = j as f32 / 24.;
+        let y = height + if window { 21. } else { 10. } * x.powi(2);
+        v.push([x * 504., y, 180.]);
+    }
+    for i in (0..side).rev() {
+        let [x, y, r] = v[i];
+        v.push([-x, y, r]);
+    }
+    v
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Panel {
+    Cockpit,
+    Track,
+    Strip,
+}
+
+impl Panel {
+    fn edge(self, aperture: bool) -> Vec<Corner> {
+        match self {
+            Self::Cockpit => cabin_outline(aperture),
+            Self::Track => outline(false, aperture),
+            Self::Strip => outline(true, aperture),
+        }
+    }
+}
+
+/// A cover above a separate dark panel. Seat both pieces a little way
+/// under the wall. The lip is opaque and casts its shadow through the
+/// front glass. The pigments of the back sheet stay below specular light.
+/// The two solids have a small air gap rather than coincident faces.
+fn display_stack(scene: &mut super::Scene, panel: Panel) {
+    let outline = boundary(&panel.edge(true), 1024);
+    let mid = if panel == Panel::Strip { 124. } else { 0. };
+    let sheet = |extra: f32| super::Outline {
+        points: outline
+            .iter()
+            .map(|&[x, y]| {
+                let h = if panel == Panel::Strip { 50. } else { 210. };
+                [x * (1. + extra / 650.), mid + (y - mid) * (1. + extra / h)]
+            })
+            .collect(),
+    };
+    scene.add(Part::extrude(
+        "lcd_black_matrix",
+        sheet(1.6),
+        -1.6,
+        1.6,
+        0.32,
+        mat::matte([0.010, 0.009, 0.012])
+            .named("black_polariser")
+            .set("spec", 0.08)
+            .rough(0.64),
+    ));
+    let ar = mat::glass([0.986, 0.991, 1.0])
+        .named("ar_cover_glass")
+        .rough(0.025)
+        .set("ior", 1.52)
+        .set("film_nm", 107.)
+        .set("film_ior", 1.38);
+    scene.add(Part::extrude("cover_glass", sheet(0.9), 0.7, 3.5, 0.45, ar));
+}
+
 fn finishes(tex: &Path) -> Vec<Mat> {
     vec![
         mat::carbon(4.75)
@@ -149,9 +243,10 @@ fn inside(window: &[Point], j: usize, folded: bool) -> Point {
 /// Sweep a moulded return from the outer silhouette to the wall of the OLED.
 /// The first rows turn the outer edge over. At the screen a 3.4 px satin land
 /// breaks the twill, followed by polished aluminium and the dark recess.
-fn shell(folded: bool) -> Mesh {
-    let out = boundary(&outline(folded, false), N);
-    let window = boundary(&outline(folded, true), N);
+fn shell(panel: Panel) -> Mesh {
+    let folded = panel == Panel::Strip;
+    let out = boundary(&panel.edge(false), N);
+    let window = boundary(&panel.edge(true), N);
     let mut mesh = Mesh {
         verts: Vec::new(),
         faces: Vec::new(),
@@ -174,7 +269,7 @@ fn shell(folded: bool) -> Mesh {
         let crown = if folded { 6.6 } else { 4.5 + 3.1 * upper };
         let z = 29. - dip;
         let mut row = Vec::<(f32, f32, u8)>::new();
-        let cloth = if (folded && !top && p[1] > 182.) || (!folded && !top) {
+        let cloth = if panel == Panel::Cockpit || (folded && !top && p[1] > 182.) || (!folded && !top) {
             1
         } else {
             0
@@ -205,8 +300,10 @@ fn shell(folded: bool) -> Mesh {
             (0.15, -0.78, 4),
             (0.10, -1.35, 4),
             (0.05, -3.0, if folded && !top { 6 } else { 4 }),
-            (0.0, -9.2, 5),
-            (0.0, -12.0, 5),
+            (0.0, (-9.2_f32).max(5.1 - base), 5),
+            // At the extremities the cheek is lower. Hold a positive
+            // seat above the lid even there, then return to the backing.
+            (0.0, -base - 1.8, 5),
         ] {
             row.push((1. - trim * frac / length, base + h, m));
         }
@@ -249,23 +346,28 @@ fn knuckle(x0: f32, x1: f32, cy: f32, zc: f32, r: f32, segs: usize) -> Mesh {
 
 /// The fixed barrels live only on the lower rail when the Track face is up.
 /// The folded silhouette presents the soft rolled return instead.
-pub(super) fn housing(folded: bool, tex: &Path) -> Piece {
-    let (name, rect, caption) = if folded {
-        (
+pub(super) fn housing(panel: Panel, tex: &Path) -> Piece {
+    let (name, rect, caption) = match panel {
+        Panel::Strip => (
             "cowl",
             [-740., 52., 1480., 148.],
-            "76 px folded screen with splayed cheeks, tapered twill and nap",
-        )
-    } else {
-        (
+            "folded cover and recessed display, tapered twill and nap",
+        ),
+        Panel::Track => (
             "track",
             [-740., -200., 1480., 400.],
-            "Track bezel with short hinge barrels and suede sill",
-        )
+            "Track cover and shadow under the return, short hinge barrels and suede sill",
+        ),
+        Panel::Cockpit => (
+            "binnacle",
+            [-720., -280., 1440., 560.],
+            "720S glass, black polariser and Alcantara return in the cockpit opening",
+        ),
     };
     let mut scene = stage(name, rect, -4.5);
-    scene.add(Part::mesh("rolled_bezel", [0., 0.], 0., shell(folded), finishes(tex)));
-    if !folded {
+    scene.add(Part::mesh("rolled_bezel", [0., 0.], 0., shell(panel), finishes(tex)));
+    display_stack(&mut scene, panel);
+    if panel == Panel::Track {
         let metal = mat::brushed(metal::GUNMETAL).rough(0.50).named("satin_barrels");
         for side in [-1., 1.] {
             for i in 0..3 {
@@ -296,8 +398,8 @@ mod tests {
     fn no_crossing_or_fold_back_on_either_cheek() {
         // Test all four corners of every section, not just the diagonals.
         // In screen space positive z faces have clockwise-negative area.
-        for folded in [false, true] {
-            let mesh = shell(folded);
+        for panel in [Panel::Cockpit, Panel::Track, Panel::Strip] {
+            let mesh = shell(panel);
             let stride = mesh.verts.len() / N;
             for (i, face) in mesh.faces.iter().enumerate() {
                 let band = i % (stride - 1);
@@ -307,9 +409,9 @@ mod tests {
                     let (a, b, c) = (at(0), at(1), at(3));
                     let area = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
                     if rim {
-                        assert!(area.abs() < 0.0001, "wall {folded}/{i}/{k} is tilted");
+                        assert!(area.abs() < 0.0001, "wall {panel:?}/{i}/{k} is tilted");
                     } else {
-                        assert!(area > 0., "backwards {folded}/{i}/{k} area={area}");
+                        assert!(area > 0., "backwards {panel:?}/{i}/{k} area={area}");
                     }
                 }
             }
@@ -318,13 +420,50 @@ mod tests {
 
     #[test]
     fn return_has_no_step_in_height_at_the_material_change() {
-        for folded in [false, true] {
-            let mesh = shell(folded);
+        for panel in [Panel::Cockpit, Panel::Track, Panel::Strip] {
+            let mesh = shell(panel);
             let m = mesh.verts.len() / N;
             for (i, p) in mesh.verts.iter().enumerate() {
                 let next = mesh.verts[(i + m) % mesh.verts.len()];
                 let dz = (p[2] - next[2]).abs();
-                assert!(dz < 0.24, "sudden step {folded}/{i} {dz}");
+                assert!(dz < 0.24, "sudden step {panel:?}/{i} {dz}");
+            }
+        }
+    }
+
+    #[test]
+    fn cockpit_keeps_the_clear_opening_above_the_actual_mount() {
+        let pts = boundary(&Panel::Cockpit.edge(true), N);
+        let x = pts.iter().map(|p| p[0].abs()).fold(0_f32, f32::max);
+        assert!((x - 710.).abs() < 0.1);
+        assert!((pts[0][1] - 40. + 315.).abs() < 0.05);
+        assert!((pts[N / 2][1] - 40. - 222.).abs() < 0.1);
+        // The wide electric and early-shift readings come closest at
+        // these right-hand corners. Leave at least 12 px to the return.
+        for mark in [[695., -118.], [694., -121.], [697., -112.]] {
+            assert!(pts.iter().all(|&p| distance(p, mark) >= 12.));
+        }
+        let frame = shell(Panel::Cockpit);
+        assert!(frame.verts.iter().all(|[x, y, _]| x.abs() < 720. && y.abs() < 280.));
+    }
+
+    #[test]
+    fn the_real_cover_sits_under_the_lip_on_every_panel() {
+        for panel in [Panel::Cockpit, Panel::Track, Panel::Strip] {
+            let scene = housing(panel, Path::new("nap.png")).scene;
+            let backing = &scene.parts[1];
+            let pane = &scene.parts[2];
+            assert_eq!(backing.top(), 0.);
+            assert!(pane.z > backing.top());
+            assert_eq!(pane.mats[0].v["kind"], "glass");
+            assert!((pane.top() - 4.2).abs() < 0.001);
+            let crate::hero::part::Shape::Mesh(m) = &scene.parts[0].shape else {
+                panic!("the opening needs its rolled wall");
+            };
+            let stride = m.verts.len() / N;
+            for section in m.verts.chunks_exact(stride) {
+                assert!(section[stride - 1][2] <= backing.z);
+                assert!(section[stride - 2][2] > pane.top());
             }
         }
     }
@@ -335,7 +474,7 @@ mod tests {
             let pts = boundary(&outline(folded, true), N);
             assert!(pts[0][0].abs() < 0.05 && (pts[0][1] - top).abs() < 0.05);
             assert!((pts[N / 2][1] - bottom).abs() < 0.1);
-            let hw = shell(folded);
+            let hw = shell(if folded { Panel::Strip } else { Panel::Track });
             assert!(hw
                 .verts
                 .iter()

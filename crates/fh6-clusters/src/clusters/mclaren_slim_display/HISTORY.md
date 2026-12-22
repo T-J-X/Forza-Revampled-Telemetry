@@ -67,3 +67,7 @@ Board #159 superseded the metal exception before the first render. Use the film 
 1fefef0e passed GitHub run 51161214767, including the readout tests. The new motor follows RESEARCH 11.14. A driver request takes 2.10 s with 315 ms ramps and no rebound. The welcome keeps 0.60 s. The new projection is under test beside the approved v4.2 sequence. Both faces share one joint and the strip owns gear and speed from 60 degrees. The film briefly shows two sets of numbers. We deliberately show them once. All 29 local tests passed. The drawing still awaits the v4.2 plates.
 
 TJX at 20:08 UTC, reported by the project lead on the board in 171, "keep going, make them all look like the blender renders". The cover glass, reflection and shadow now count in the same comparison as the housing. For the next look, compare at 1:1 with the film first and then the photos.
+
+### 2026-12-22 · Recess and cover
+
+The first cockpit opening left just 5.8 px for 1877 HP. Moving the upper corner of the return, leaving the board fixed, takes the least clearance to 14 px across 11 frames. Track and the slim face clear 11 and 9 px on their own eight and six frames. The three panels now have separate black backings and coated glass. The ledge stays above the glass even at the tips. Eleven geometry and recipe tests pass. The black Alcantara passed tile-vet on both axes with 0.02 drift and the outer blocks correlate at 0.94 median with the base. These are source and fit checks. Film, plate and live checks remain open.

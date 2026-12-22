@@ -22,6 +22,8 @@ use std::path::Path;
 mod housing;
 mod instruments;
 
+use housing::Panel;
+
 const DASH: &str = "mclaren_slim_display";
 const DIR: &str = "assets/clusters/mclaren_slim_display";
 
@@ -52,8 +54,9 @@ fn stage(stem: &str, [x, y, w, h]: [f32; 4], ev: f32) -> Scene {
 
 fn plan(tile: &Path) -> Vec<Piece> {
     vec![
-        housing::housing(false, tile),
-        housing::housing(true, tile),
+        housing::housing(Panel::Cockpit, tile),
+        housing::housing(Panel::Track, tile),
+        housing::housing(Panel::Strip, tile),
         instruments::dial(),
         instruments::spear(),
         instruments::coupe(),
@@ -69,7 +72,7 @@ fn ledger(rows: &[String]) -> String {
         The kit loads premultiplied runtime keys. Static hardware uses the standard film limits, with a 0.12 knee and 0.34 ceiling.\n\n\
         ## Upholstery\n\n\
         The 4096 px file masters/v42/alcantara_black.png and its 1024 px base are kept together. \
-        The nap runs over the Track cheeks and sill and returns beneath the folded cowl. \
+        The nap runs over the cockpit surround, the Track cheeks and sill, and beneath the folded cowl. \
         Cookbook alcantara_black, seed 61419, SDXL Base 1.0 and Refiner 1.0, 4x-UltraSharp. \
         CreativeML Open RAIL++-M. Both seams are repainted with the padded wrap and checked by tile-vet. \
         The 4.75 px carbon twill is geometric.\n\n\
@@ -184,11 +187,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn registration_and_light_keys_match_the_two_faces_and_three_instruments() {
+    fn registration_and_light_keys_match_the_three_windows_and_three_instruments() {
         let parts = plan(Path::new("nap.png"));
         let expected = [
-            ("track", [-740., -200., 1480., 400.], 7, 3),
-            ("cowl", [-740., 52., 1480., 148.], 1, 3),
+            ("binnacle", [-720., -280., 1440., 560.], 3, 3),
+            ("track", [-740., -200., 1480., 400.], 9, 3),
+            ("cowl", [-740., 52., 1480., 148.], 3, 3),
             ("sport", [-256., -256., 512., 512.], 2, 3),
             ("spear", [-14., -249., 28., 146.], 1, 8),
             ("coupe", [-52., -100., 104., 200.], 5, 3),
@@ -237,8 +241,8 @@ mod tests {
     #[test]
     fn materials_keep_the_reference_tow_pitch_and_the_same_nap_on_both_panels() {
         let file = Path::new("alcantara_black.png");
-        for folded in [false, true] {
-            let sc = housing::housing(folded, file).scene;
+        for panel in [Panel::Cockpit, Panel::Track, Panel::Strip] {
+            let sc = housing::housing(panel, file).scene;
             let mat = &sc.parts[0].mats;
             assert_eq!(mat[0].v["kind"], "carbon");
             assert_eq!(mat[0].v["tow"], 4.75);
