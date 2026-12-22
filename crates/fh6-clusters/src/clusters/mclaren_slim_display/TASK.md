@@ -6,10 +6,14 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 - Code: `a9ff648f` has the first build of both views. Its structure stays, its look goes (direction check: no-go; [HISTORY.md](HISTORY.md)).
 - Board: v4 has its yes on the direction from both reviewers, with changes ([HISTORY.md](HISTORY.md)). v4.1 carries them: drafts in `D:\FH6\dashes\mclaren_slim_display\boards\v4\draft\` (`v41_*.png`), scripts in `boards\v4\work\` (`v41.py`, `v41h.py`, `measure41.py`; `pen_layers.py` and `serve.py` hand the layers to Penpot).
-- **Next step:** finish the Penpot page `07 · MclarenSlimDisplay` (boards named `v4.1 · ...`: cockpit, hood, slim, compact over the GT-R and the Subaru, fold key frames), then R0 from Orchestrator · Supercar, then from Lead · Design. Name the photo behind each bright part in the request. Plates start only after both.
-- Asked and open: Orchestrator · Scrim for the car's own screen opening in the cockpit (right edge at x +710 from the envelope's centre; their mailbox, 12-22 08:06). Without it the power figure moves in.
+- Penpot page `07 · MclarenSlimDisplay` is drawn (2026-12-22 10:00 UTC): 11 cockpit boards, 6 hood, 5 slim, 5 compact, 5 fold key frames, 7 in-view boards, the real display beside the board, and a notes board. All at 1:1 with named layers, every board named `v4.1 · ...`. The exports are in `boards\v4\penpot\export\`, the checks in `boards\v4\work\_final_check.log` (`final_check.py`).
+- Contrast on the exports: every zone yes in every state at 1.0, 0.84 and 0.77 (cockpit), 1.0 (hood, slim) and at the GT-R's and the Subaru's size (compact), except the empty pedal bar at idle.
+- **Next step:** R0 from Orchestrator · Supercar, then from Lead · Design. Name the photo behind each bright part in the request. Plates start only after both.
+- Cockpit opening (Orchestrator · Scrim, 12-22 08:59): agreed at x +/-710 from the envelope's centre with my own top and bottom. No generic window: at code time add one row to `crates/fh6-clusters/src/binnacle.rs` (pull request 130) with `marks` (the bounds of everything lit), `least_scale` and a `Stand` (`Case` with the 720S screen's outline, or `Pane`). Local units there run from the anchor (1920, 1835), 40 px below my centre.
+- `least_scale` is 0.77: live figures have a 23 px cap, so they are 17.7 px there, and the Alpine gives 0.77. Smaller openings (GT-R, 992) take the compact box.
 - Plates after R0: ring and rim, wedges, needle, tab, fan blades, gauges, car with tyre and brake masks, hood shell (carbon cowl, Alcantara cheeks), fold flipbook of 12 to 24 frames, an Alcantara nap from ComfyUI. Code comes last.
 - Also open in the code: the digits and the needle flicker at 30 Hz on the limiter (spring and hysteresis), and the hood envelope starts at y 1540, not 1560.
+- Limiter hold (Lead · Design, 12-22 08:28): write no timer. The flashing lamp reads `sig.on_limiter`; the dimmed band, the red rim end and the white gear read `sig.limiter_held`, which stays on for 0.5 s after the last limiter frame and ends at an upshift. It is pull request 183; until that is on `main`, build against the branch `claude/limiter-hold`.
 
 ## State on 2026-12-01
 
