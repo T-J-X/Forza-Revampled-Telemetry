@@ -157,6 +157,7 @@ struct Faces {
     gear: FontId,
     speed: FontId,
     label: FontId,
+    legend: FontId,
     wide: FontId,
     role_display: FontId,
 }
@@ -318,6 +319,7 @@ impl BugattiTourbillon {
             // Bold, as the gear (board v2.8: the idle speed reads at 4.5:1 or more in the blur gate).
             speed: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
             label: setup.fonts.find("Barlow Semi Condensed", 600, false).unwrap_or(text),
+            legend: setup.fonts.find("Barlow Condensed", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };

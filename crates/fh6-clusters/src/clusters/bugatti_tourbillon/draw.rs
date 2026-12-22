@@ -78,6 +78,12 @@ const RED_FIGURE: u32 = 0xFF3A30;
 /// Cap height of the two faces as a share of the em (the board sets sizes in em).
 const BARLOW_CAP: f32 = 0.70;
 const SAIRA_CAP: f32 = 0.688;
+/// The smallest type size: under 8 px the letter shader leaves a film over every glyph's square (its distance range is
+/// then less than half a pixel wide on each side).
+const MIN_TYPE: f32 = 8.2;
+/// The legend on a small dial's ring (reference 02): its cap, and the radius of the caps' middle. It follows the ring.
+const SUB_LEGEND_CAP: f32 = 8.9 * BARLOW_CAP;
+const SUB_LEGEND_R: f32 = 0.85 * SUB_R;
 
 /// A raised figure's cast shadow and its lower edge (offset, colour, alpha), as the real applied
 /// numerals (reference 01), for a cap of [`LIFT_CAP`] and more. Smaller prints stand lower.
@@ -253,7 +259,7 @@ const UNIT_UNDER_CAP: f32 = 13.0 * BARLOW_CAP;
 /// The driver's name (or a brand with no picture) on the row: its cap, its widest, its smallest cap.
 const NAME_CAP: f32 = 14.0 * SAIRA_CAP;
 const NAME_W: f32 = 94.0;
-const NAME_MIN_CAP: f32 = 5.0;
+const NAME_MIN_CAP: f32 = MIN_TYPE * SAIRA_CAP;
 /// Both, a wordmark and the name: two lines inside the lens (centres, and their own sizes).
 const PAIR_LOGO_AT: Vec2 = Vec2 { x: 0.0, y: 86.5 };
 const PAIR_LOGO_SIZE: Vec2 = Vec2 { x: 88.0, y: 11.0 };
@@ -956,9 +962,8 @@ impl BugattiTourbillon {
                 let pos = at(s, 0.56 * SUB_R, -135.0 + 67.5 * k as f32);
                 label(p, pos, text, self.faces.dial, 14.4 * BARLOW_CAP, color);
             }
-            let cap = 7.5 * BARLOW_CAP;
-            let style = centred(self.faces.label, cap, white).tracking(0.05);
-            p.text(s + vec2(0.0, 0.88 * SUB_R - 0.5 * cap), legend, &style);
+            let style = centred(self.faces.legend, SUB_LEGEND_CAP, white);
+            arc_text(p, s, SUB_LEGEND_R, 180.0, legend, &style, 0.15);
             if fuel {
                 let c = s + vec2(0.0, 0.40 * SUB_R);
                 p.stroke(
