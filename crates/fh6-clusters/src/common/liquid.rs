@@ -708,8 +708,8 @@ impl Droplets {
 }
 
 /// The limiter latch: on at the shift rpm, off `hysteresis_rpm` (tokens
-/// `revStages.hysteresisRpm`, 120) below it; or, split (rev-limiter spec S2, opt-in), on exactly
-/// while [`Signals::on_limiter`] is.
+/// `revStages.hysteresisRpm`, 120) below it; or, split (rev-limiter spec S2, opt-in), on while the
+/// limiter look holds ([`Signals::limiter_held`]), through an engine's bounce off the limiter.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct LimiterLatch {
     on: bool,
@@ -727,7 +727,7 @@ impl LimiterLatch {
     fn update(&mut self, sig: &Signals, split: bool) -> bool {
         let shift_rpm = finite_or(sig.shift_rpm, 0.0);
         if split {
-            self.on = sig.on_limiter;
+            self.on = sig.on_limiter || sig.limiter_held;
         } else if shift_rpm < 1.0 {
             self.on = false;
         } else if finite_or(sig.shift_fraction, 0.0) >= 1.0 {

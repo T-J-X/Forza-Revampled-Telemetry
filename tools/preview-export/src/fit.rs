@@ -11,18 +11,17 @@
 //!
 //! It also renders the kit scrim alone at 0/50/100% over black into `Scrim/OemScrim_<pct>pct.png`
 //! (replacing the v1 tiny-skia scrim renders).
-use super::states::STATES;
 use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::binnacle;
 use fh6_clusters::registry;
-use fh6_clusters::review::trip_so_far;
+use fh6_clusters::review::{DriveContext, Driver, ReviewState, STATES};
 use fh6_core::{AppConfig, ClusterTheme, FitView, GaugeShape, ScrimFit, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    vec2, Color, Family, FrameInput, Gradient, ImagePaint, Kit, Layout, Logo, Painter, Palette, Piece, Rect, Shadow,
-    Shape, SignalSmoother, Stroke, Tokens, Vec2, View,
+    vec2, Color, Family, Gradient, ImagePaint, Kit, Layout, Logo, Painter, Palette, Piece, Rect, Shadow, Shape, Stroke,
+    Tokens, Vec2, View,
 };
 use std::fmt::Write as _;
 use std::fs;
@@ -83,7 +82,7 @@ struct Ctx<'a> {
     /// Housing r2: the dash drawn in its housing (placement A or B).
     r2: Option<R2Frame>,
     /// The review state the dash is driven with.
-    state: super::states::ReviewState,
+    state: ReviewState,
 }
 
 impl Ctx<'_> {
@@ -119,29 +118,16 @@ impl Ctx<'_> {
             None => None,
         };
         if let Some(c) = built.as_mut() {
-            let fonts = self.kit.font_choice(None);
-            let data = self.state.telemetry();
-            let mut smoother = SignalSmoother::new();
-            let mut t = 0.0;
-            for _ in 0..=frames {
-                let mut signals = smoother.update(&data, cfg, self.tokens, DT);
-                signals.trip = trip_so_far(&data);
-                c.update(&FrameInput {
-                    telemetry: &data,
-                    signals: &signals,
-                    dt: DT,
-                    t,
-                    config: cfg,
-                    palette: &palette,
-                    tokens: self.tokens,
-                    fonts,
-                    logo: self.logo,
-                    view: View::Cockpit,
-                    limiter_style: cfg.limiter_style,
-                    reduced_flash: cfg.limiter_style.reduced_flash(),
-                });
-                t += DT;
-            }
+            let drive = DriveContext {
+                config: cfg,
+                palette: &palette,
+                tokens: self.tokens,
+                fonts: self.kit.font_choice(None),
+                logo: self.logo,
+                view: View::Cockpit,
+                limiter_style: cfg.limiter_style,
+            };
+            Driver::new().settle(c.as_mut(), &self.state, &drive, frames, DT);
         }
         // The soft black under the frame, as the overlay draws it; without a cluster there is no
         // wheel-void pool.
