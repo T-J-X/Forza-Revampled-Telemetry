@@ -230,6 +230,9 @@ impl Back {
     }
 }
 
+/// How far the seam's light runs sideways inside the liquid (px): about the height of the feet.
+const SPREAD: f64 = 34.0;
+
 /// The light in the rail's seam.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -271,9 +274,18 @@ impl Seam {
         [at(self.from, rail.left), at(self.to, rail.right)]
     }
 
-    /// Its level at `s`.
-    fn at(&self, [a, b]: [f64; 2], s: f64) -> f64 {
-        self.level * smooth(a - 3.0, a + 3.0, s) * smooth(b + 3.0, b - 3.0, s)
+    /// Its level at `s`: the slot itself ends within a few px.
+    fn at(&self, span: [f64; 2], s: f64) -> f64 {
+        self.soft(span, s, 3.0)
+    }
+
+    /// Its level inside the liquid at `s`, where the light has run sideways through the feet.
+    fn spread(&self, span: [f64; 2], s: f64) -> f64 {
+        self.soft(span, s, SPREAD)
+    }
+
+    fn soft(&self, [a, b]: [f64; 2], s: f64, by: f64) -> f64 {
+        self.level * smooth(a - by, a + by, s) * smooth(b + by, b - by, s)
     }
 }
 
@@ -749,7 +761,7 @@ fn crown_part(look: &Look, rail: &Rail) -> Part {
         if let Some((m, span)) = seam {
             // The light fades up the foot, and toward the silhouette where the film is thick.
             let through = 0.25 + 0.75 * facing(c);
-            let glow = m.at(span, s) * m.under * (-z.max(0.0) / look.feet).exp() * through;
+            let glow = m.spread(span, s) * m.under * (-z.max(0.0) / look.feet).exp() * through;
             let step = ((glow / brightest.max(1e-6)).sqrt() * FEET_STEPS as f64).round() as usize;
             if step > 0 {
                 return FEET + step.min(FEET_STEPS) - 1;
@@ -1118,6 +1130,14 @@ mod tests {
             ..Look::default()
         });
         assert!(part > 0 && part * 2 < whole, "{part} of {whole}");
+        // The slot ends sharply; the light in the liquid does not cut a spike in two.
+        let (m, span) = (Seam::default(), [100.0, 400.0]);
+        assert!(m.at(span, 96.0) < 1e-9 && m.at(span, 104.0) > 1.0 - 1e-9);
+        let edge = [80.0, 100.0, 120.0].map(|s| m.spread(span, s));
+        assert!(
+            edge[0] > 0.1 && (edge[1] - 0.5).abs() < 1e-9 && edge[2] < 0.9,
+            "{edge:?}"
+        );
     }
 
     #[test]
