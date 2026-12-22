@@ -188,8 +188,8 @@ const MARKERS: &[Lamp] = &[
 /// a soft ring stands there, brighter on the key's side, with one short strip over the key: the edge is
 /// a steady 0.10, and at most 0.35 only on the arc that faces the light (Lead · Design's ruling G29).
 const CASE: &[Lamp] = &[
-    ("ring_key", 5.0, 32.0, 1.7, [0.40, 0.30], 0.30, [1.0, 0.98, 0.94]),
     ("ring0", 0.0, 32.0, 1.7, [1.42, 0.42], 0.55, [1.0, 0.985, 0.96]),
+    ("ring_key", 5.0, 32.0, 1.7, [0.40, 0.30], 0.30, [1.0, 0.98, 0.94]),
     ("ring1", 45.0, 32.0, 1.7, [1.42, 0.42], 0.52, [1.0, 0.985, 0.96]),
     ("ring2", 90.0, 32.0, 1.7, [1.42, 0.42], 0.50, [1.0, 0.985, 0.96]),
     ("ring3", 135.0, 32.0, 1.7, [1.42, 0.42], 0.42, [0.95, 0.975, 1.0]),
@@ -1318,8 +1318,8 @@ mod tests {
                 let rigs = sc.rigs();
                 assert_eq!(rigs.len(), keys.len());
                 for (r, key) in rigs.iter().zip(keys) {
-                    // The first lamp is the key: at its azimuth, or 5 degrees on for the case's.
-                    assert!((r.lights[0].az - key).abs() < 5.1);
+                    // The first lamp stands at the key: `Scene::rigs` turns the studio by it.
+                    assert!((r.lights[0].az - key).abs() < 1e-3);
                     // Every lamp keeps its place round the key.
                     assert_eq!(r.lights.len(), lamps.len());
                     for (light, lamp) in r.lights.iter().zip(lamps) {

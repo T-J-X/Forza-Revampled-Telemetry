@@ -5,9 +5,9 @@
 - Stage: plates. Board v4.1 has its R0 PASS (Lead · Design, 2026-12-22, 16:00 UTC): `D:\FH6\dashes\rattrapante_sector\boards\v4.1_review_orch-reviewers\FINDINGS.md`.
 - The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) is at work. Draft pull request #143.
 - Board v4.1 is in `D:\FH6\dashes\rattrapante_sector\boards\v4.1\` and in Penpot: both views in seven states at 4K, a car each with low, high and electric revs, the housing, and v4 beside v4.1.
-- Before the final plates four parts of the movement get a last look test, as the orchestrator and the R0 asked: small pins in wide sinks, a gold bowl round the ruby, broad flat carbon bands, clamp arms with a flat face, a sharp corner and a thin even bevel.
+- The four parts the orchestrator and the R0 asked for are chosen beside their photos and in the recipe: pins in wide sinks, the ruby's gold bowl, flat waved carbon bands, clamp arms with a flat face, a sharp corner and a thin even bevel (`D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_look_test_2\sheet_chosen.png`).
 - On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the board's shapes and light, code v2 without its look (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
-- The drawing code for the new pictures lies in a scratch copy; it comes onto the branch after stage 4. It already has board v4.1's geometry and the hands' rest on the limiter.
+- The drawing code for the new pictures lies in a scratch copy; it comes onto the branch after stage 4. It already has board v4.1's geometry, the hands' rest on the limiter, the hand that fades into dark shade but covers what lies behind it (the R0's term for the hood at idle) and the case of its own.
 - Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `1bf4a3ad`).
 - Code v1's GPU cost was 0.67 to 0.71 ms in the cockpit view, over the 0.5 ms budget. Code v2 draws the hardware only where a picture shows something; not measured yet. The goldens have not run.
 - The worktree has changed files of plate v1.5 under `assets/`, and the shared ledgers must stay out of any commit.
