@@ -533,3 +533,17 @@ Branch `claude/limiter-held`. Lead · Design's R0 of the car-aware revs (2026-12
 - The rings stay at the peak of the bounce (`Signals::light_rpm`); the rpm figure shows the revs as they are.
 - The road's light and the rpm underline hold too, so on a bouncing limiter nothing but the two thin lines changes.
 - This partly answers item 4 of `TASK.md`: the shift look now covers 402 x 207 px instead of 96 x 6. The limiter's own look is still two thin lines, and comes with part 2 of the limiter style.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look-screen` (PR 242), by the coordinator. Until now the limiter was two thin lines, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for the shift and for the limiter. This section replaces what the two above say about the horizon line and the strip under the gear. What changed in the code is the last entry of `HISTORY.md`.
+
+- **Shift:** the near walls turn pale, the crescents' inner edges and the strip under the gear burn white, steady. The gap between the tube and the crescents stays black. In the top gear nothing says shift.
+- **Limiter:** all of that turns the alarm red and holds for half a second after the last limiter frame. The gap fills with red dots, and in one cell a side, at 9 and 3 o'clock, a white light flashes as the driver chose: strobe, breath or steady. The horizon line no longer says anything about the revs, and the gear stands still.
+- **What flashes:** the two white cells, 18 x 36 px each, on a black bed of 18 x 42 px. Lit against dark they read 10.2:1 at the glance gate, and 3.0:1 against the red dots beside them. No red pixel in them changes.
+- **Flash audit, 192 frames at 60 Hz:** 973 px on the held limiter, none of them red, against 2,000 before. In bounces of 3, 5 and 8% it is 2,592, 2,371 and 2,717 px, against 7,054, 6,830 and 7,216. All but the two cells is the rolling figures and the live arcs, as before; in Breath and Steady 9 px are left on the held limiter. The 3% bounce keeps its old no from the height of an rpm figure (50 px against 42), the fall from the limiter its old no from the figures and the arcs.
+- **Light of the whole frame:** rest 26.8k, build-up 29.4k, shift 35.9k, limiter 32.7k lit and 31.9k dark. The shift is the brightest.
+- **Glance gate:** gear 12.7:1 at the shift and on the limiter (11.4 in the top gear), speed 6.3 to 7.0:1.
+- **R0:** the drawing passed on 2026-12-22 at 16:03 UTC with five yes and one term, met here: no red pixel may flash. It is in `D:\FH6\orchestrators\reviewers\limiter-style\board\superscreen\review_lead-design\FINDINGS.md`.
+- **Frames:** `D:\FH6\archive\limiter-look\AmgMbuxSuperscreen\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), audits beside it in `_audit\`.
+- **Goldens:** `03_redline_strobe`, the one with the limiter in it, is drawn again after Lead · Design's yes to the frames.

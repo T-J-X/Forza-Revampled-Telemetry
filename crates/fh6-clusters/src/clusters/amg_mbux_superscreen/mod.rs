@@ -145,9 +145,13 @@ const GAP_GROUND: f32 = 0.16;
 const GAP_SAMPLES: usize = 25;
 /// The width of the light on the crescents' inner edges.
 const EDGE_W: f32 = 3.4;
-/// A cell's heart at full light, and how softly it ends: gone inside the cell's bed.
-const CELL_HEART: Vec2 = Vec2 { x: 6.0, y: 15.0 };
-const CELL_SIGMA: f32 = 1.5;
+/// A cell's own dots: their pitch and the height of a row. They stand in the cell's middle, three and
+/// two in turn, a little closer than the gap's, so both of its sides and both of its ends match.
+const CELL_DOTS: (f32, f32) = (5.6, 4.85);
+/// A cell's heart at full light, and how softly it ends: gone inside the cell's bed. The heart melts
+/// the cell's dots into one light; the outer rows stay single dots.
+const CELL_HEART: Vec2 = Vec2 { x: 10.8, y: 28.0 };
+const CELL_SIGMA: f32 = 1.1;
 /// The upshift ring: how long it runs down the tunnel (s) and its peak light.
 const PULSE_S: f32 = 0.32;
 const PULSE_LEVEL: f32 = 0.9;
@@ -1131,22 +1135,32 @@ impl AmgMbuxSuperscreen {
                 red.intensity(GAP_LIGHT * GAP_GROUND * g.gap_level(u * top)),
             );
         }
+        let edge = |i: usize| {
+            let dy = top * (2.0 * i as f32 / (GAP_SAMPLES - 1) as f32 - 1.0);
+            let (near, far) = g.gap(dy);
+            (dy, near, far.max(near))
+        };
+        // Neighbouring slabs overlap by half a pixel each way, so no seam shows.
+        let lap = 0.5 * p.device_px();
         for side in [-1.0_f32, 1.0] {
-            let mut pts = [Vec2::ZERO; 2 * GAP_SAMPLES];
-            for i in 0..GAP_SAMPLES {
-                let dy = top * (2.0 * i as f32 / (GAP_SAMPLES - 1) as f32 - 1.0);
-                let (near, far) = g.gap(dy);
-                pts[i] = g.tunnel + vec2(side * near, dy);
-                pts[2 * GAP_SAMPLES - 1 - i] = g.tunnel + vec2(side * far.max(near), dy);
+            // The ground, slab by slab: one polygon of the whole outline would cost its 50 points
+            // on every pixel of a box that is mostly tube (0.07 ms at 4K).
+            for i in 1..GAP_SAMPLES {
+                let ((y0, n0, f0), (y1, n1, f1)) = (edge(i - 1), edge(i));
+                if f0 <= n0 && f1 <= n1 {
+                    continue;
+                }
+                let at = |x: f32, y: f32| g.tunnel + vec2(side * x, y);
+                let points = [at(n0, y0 - lap), at(f0, y0 - lap), at(f1, y1 + lap), at(n1, y1 + lap)];
+                p.fill(&Shape::Polygon { points: &points }, ground);
             }
-            p.fill(&Shape::Polygon { points: &pts }, ground);
             for k in -rows..=rows {
                 let dy = k as f32 * row_h;
                 let shift = if k.rem_euclid(2) == 1 { 0.5 } else { 0.0 };
                 if let Some((x, count)) = dots(g.gap(dy), shift) {
                     let level = GAP_LIGHT * (1.05 + GAP_GROUND) * g.gap_level(dy);
                     if level > 0.004 {
-                        p.fill(&dot_row(g.tunnel, side, x, dy, count), red.intensity(level));
+                        p.fill(&dot_row(g.tunnel, side, x, dy, count, GAP_PITCH), red.intensity(level));
                     }
                 }
             }
@@ -1160,16 +1174,16 @@ impl AmgMbuxSuperscreen {
                 let white = pal.roles.ink.intensity(d.cell);
                 let reach = g.cell_bed.y * 0.5 - 2.0;
                 let paint = Gradient::radial(at, reach)
-                    .stop(0.45, white)
-                    .stop(0.75, white.intensity(0.35))
+                    .stop(0.62, white)
+                    .stop(0.80, white.intensity(0.65))
                     .stop(1.0, Color::TRANSPARENT);
-                let near = (g.cell_bed.x * 0.5 - 1.0, (at.x - g.tunnel.x).abs());
-                let n = (reach / row_h).floor() as i32;
+                let (pitch, row) = CELL_DOTS;
+                let middle = (at.x - g.tunnel.x).abs();
+                let n = (reach / row).ceil() as i32;
                 for k in -n..=n {
-                    let shift = if k.rem_euclid(2) == 1 { 0.5 } else { 0.0 };
-                    if let Some((x, count)) = dots((near.1 - near.0, near.1 + near.0), shift) {
-                        p.fill(&dot_row(g.tunnel, side, x, k as f32 * row_h, count), paint);
-                    }
+                    let count = if k.rem_euclid(2) == 1 { 2 } else { 3 };
+                    let x = middle - 0.5 * (count - 1) as f32 * pitch;
+                    p.fill(&dot_row(g.tunnel, side, x, k as f32 * row, count, pitch), paint);
                 }
                 let heart = Rect::from_center_size(at, CELL_HEART);
                 p.glow(
@@ -1566,15 +1580,16 @@ fn dots((near, far): (f32, f32), shift: f32) -> Option<(f32, u32)> {
     (last >= first).then(|| ((first + shift) * GAP_PITCH, (last - first) as u32 + 1))
 }
 
-/// A row of `count` round dots on `side` of the tunnel's axis, the first one's middle `x` from it.
-fn dot_row(tunnel: Vec2, side: f32, x: f32, dy: f32, count: u32) -> Shape<'static> {
-    let far = x + (count.max(1) - 1) as f32 * GAP_PITCH;
+/// A row of `count` round dots, `pitch` apart, on `side` of the tunnel's axis, the first one's middle
+/// `x` from it.
+fn dot_row(tunnel: Vec2, side: f32, x: f32, dy: f32, count: u32, pitch: f32) -> Shape<'static> {
+    let far = x + (count.max(1) - 1) as f32 * pitch;
     let half = GAP_DOT * 0.5;
     let (x0, x1) = if side < 0.0 { (-far, -x) } else { (x, far) };
     Shape::Bar(SegmentedBar {
         rect: Rect::from_points(tunnel + vec2(x0 - half, dy - half), tunnel + vec2(x1 + half, dy + half)),
         count,
-        gap: GAP_PITCH - GAP_DOT,
+        gap: pitch - GAP_DOT,
         lit: count as f32,
         radius: half,
         unlit: Color::TRANSPARENT,
