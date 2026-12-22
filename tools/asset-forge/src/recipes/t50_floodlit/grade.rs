@@ -113,9 +113,14 @@ const RIM_HUES: [[f32; 3]; 4] = [
 const NOTCH: [f32; 2] = [0.12, 0.74];
 /// How much of the render's fine grain stays on the rim.
 const RIM_GRAIN: f32 = 0.05;
-/// The key block at twelve keeps its own light: this far to either side, and the rim's comes in over the
-/// next stretch (degrees).
-const KEY_BLOCK: [f32; 2] = [8.5, 4.0];
+/// Two parts stand on the rim at twelve and keep their own light, the key block over the band and the
+/// lamp's box over the lip; the roll runs on between them, and so do the lines beside them. Half the
+/// block's width and how high its foot is over the dial's centre (px).
+const KEY_BLOCK: [f32; 2] = [31.0, 256.0];
+/// The same for the box and its top.
+const LAMP_BOX: [f32; 2] = [21.0, 253.0];
+/// How far the block shades the roll under it, and the box the lip's line beside it (px).
+const SHADED: [f32; 2] = [2.5, 4.5];
 
 /// The rim's outer edge low on the pod is dark on the car: radii, the height where that starts and
 /// where it is reached, and the most light that is left there.
@@ -313,12 +318,13 @@ fn blended(round: &Round) -> Round {
     std::array::from_fn(|i| 0.25 * round[(i + 71) % 72] + 0.5 * round[i] + 0.25 * round[(i + 1) % 72])
 }
 
-/// The light of [`GLEAM`] on the rim at `r` px from the centre and `at` degrees from twelve.
-fn rim_light(r: f32, at: f32) -> [f32; 3] {
+/// The light of [`GLEAM`] on the rim at `r` px from the centre and `at` degrees from twelve. `lip` is the
+/// share of the lip's line that arrives.
+fn rim_light(r: f32, at: f32, lip: f32) -> [f32; 3] {
     let place = (at / 15.0).rem_euclid(24.0);
     let k = place as usize % 24;
     let line = |i: usize| (-0.5 * ((r - RIM_LINES[i][0]) / RIM_LINES[i][1]).powi(2)).exp();
-    let on = [line(0), line(1), on_band(r), line(2)];
+    let on = [lip * line(0), line(1), on_band(r), line(2)];
     let mut light = [RIM_DARK; 3];
     for (zone, on) in on.into_iter().enumerate() {
         let level = on * lerp(GLEAM[k][zone], GLEAM[(k + 1) % 24][zone], place.fract());
@@ -334,23 +340,44 @@ fn on_band(r: f32) -> f32 {
     (r - BAND[0] + 0.5).clamp(0.0, 1.0) * (BAND[1] + 0.5 - r).clamp(0.0, 1.0)
 }
 
-/// Lays the light of [`GLEAM`] on the rim. Its shape stays the render's: the notches, the key block at
+/// What the parts at twelve leave of the rim's light, `u` px beside the dial's centre and `up` px over
+/// it: 0 on the parts themselves and 1 beside them, then the share of all light and that of the lip's
+/// line that arrives there.
+fn at_twelve(u: f32, up: f32) -> [f32; 3] {
+    if up < 0.0 {
+        return [1.0; 3];
+    }
+    let beside = |half: f32| (u.abs() - half + 0.5).clamp(0.0, 1.0);
+    let [block, foot] = KEY_BLOCK;
+    let [lamp, top] = LAMP_BOX;
+    let free = beside(block).max((foot - up + 0.5).clamp(0.0, 1.0));
+    let free = free * beside(lamp).max((up - top + 0.5).clamp(0.0, 1.0));
+    let under = ease((foot + 1.0 - up) / SHADED[0]);
+    let lip = ease((u.abs() - lamp + 1.0) / SHADED[1]);
+    [free, lerp(under, 1.0, beside(block)), lip]
+}
+
+/// Lays the light of [`GLEAM`] on the rim. Its shape stays the render's: the notches, the parts at
 /// twelve and the metal's grain. `turn` is how far the lights have swung (degrees), and the gleam with
 /// them.
 pub(super) fn gleam(im: &mut Img, centre: [f32; 2], turn: f32) {
-    let polar = |x: usize, y: usize| {
-        let (u, v) = (x as f32 + 0.5 - centre[0], y as f32 + 0.5 - centre[1]);
-        (u.hypot(v), u.atan2(-v).to_degrees().rem_euclid(360.0))
-    };
+    let place = |x: usize, y: usize| (x as f32 + 0.5 - centre[0], centre[1] - y as f32 - 0.5);
     let before = im.clone();
     let rim: Vec<_> = (1..im.h - 1)
         .flat_map(|y| (1..im.w - 1).map(move |x| (x, y)))
-        .map(|(x, y)| (x, y, polar(x, y)))
-        .filter(|(_, _, (r, _))| (RIM[0] - 0.5..RIM[1] + 0.5).contains(r))
+        .filter(|&(x, y)| {
+            let (u, up) = place(x, y);
+            (RIM[0] - 0.5..RIM[1] + 0.5).contains(&u.hypot(up))
+        })
         .collect();
+    let polar = |x: usize, y: usize| {
+        let (u, up) = place(x, y);
+        (u.hypot(up), u.atan2(up).to_degrees().rem_euclid(360.0))
+    };
     // How bright the band is on the whole at each place round the dial: far under it lies a notch.
     let (mut light, mut count) = ([0.0; 72], [0.0; 72]);
-    for &(x, y, (r, at)) in &rim {
+    for &(x, y) in &rim {
+        let (r, at) = polar(x, y);
         if (BAND[0]..BAND[1]).contains(&r) {
             let i = (at / 5.0) as usize % 72;
             light[i] += level(lit(&before, x, y));
@@ -359,7 +386,10 @@ pub(super) fn gleam(im: &mut Img, centre: [f32; 2], turn: f32) {
     }
     let (light, count) = (blended(&light), blended(&count));
     let band: Round = std::array::from_fn(|i| light[i] / count[i].max(1.0));
-    for (x, y, (r, at)) in rim {
+    for (x, y) in rim {
+        let (r, at) = polar(x, y);
+        let (u, up) = place(x, y);
+        let [free, all, lip] = at_twelve(u, up);
         let own = lit(&before, x, y);
         let around = (0..9)
             .map(|i| level(lit(&before, x + i % 3 - 1, y + i / 3 - 1)))
@@ -368,10 +398,9 @@ pub(super) fn gleam(im: &mut Img, centre: [f32; 2], turn: f32) {
         let grain = (level(own) / around.max(1e-4)).clamp(1.0 - RIM_GRAIN, 1.0 + RIM_GRAIN);
         let share = level(own) / round_at(&band, at).max(1e-4);
         let metal = ((share - NOTCH[0]) / (NOTCH[1] - NOTCH[0])).clamp(0.0, 1.0);
-        let keep = grain * lerp(1.0, metal, on_band(r));
-        let beside = ease((at.min(360.0 - at) - KEY_BLOCK[0]) / KEY_BLOCK[1]);
-        let on = beside * (r - RIM[0] + 0.5).clamp(0.0, 1.0) * (RIM[1] + 0.5 - r).clamp(0.0, 1.0);
-        for (ch, light) in rim_light(r, at - turn).into_iter().enumerate() {
+        let keep = all * grain * lerp(1.0, metal, on_band(r));
+        let on = free * (r - RIM[0] + 0.5).clamp(0.0, 1.0) * (RIM[1] + 0.5 - r).clamp(0.0, 1.0);
+        for (ch, light) in rim_light(r, at - turn, lip).into_iter().enumerate() {
             im.set(x, y, ch, img::srgb_encode(lerp(own[ch], light * keep, on).min(1.0)));
         }
     }
@@ -491,9 +520,49 @@ mod tests {
         assert!(notch < 0.05, "the notch has {notch}");
         let swung = shone(25.0);
         assert!((mean(&swung, 340.0, whole) / mean(&rest, 315.0, whole) - 1.0).abs() < 0.1);
-        // Beside the rim and on the key block nothing changes.
-        for (x, y) in [(300, 300 - 240), (300 + 275, 300), (300, 300 - 256)] {
+        // At six nothing stands on the rim: it is as dark as beside it.
+        for x in [300, 290, 330] {
+            assert!(level(lit(&rest, x, 300 + 255)) < 0.03, "at six, {x}");
+        }
+        // Beside the rim, on the key block and on the lamp's box nothing changes.
+        for (x, y) in [
+            (300, 300 - 240),
+            (300 + 275, 300),
+            (300, 300 - 257),
+            (300 + 30, 300 - 262),
+            (300 - 20, 300 - 250),
+        ] {
             assert!((rest.get(x, y, 1) - 0.35).abs() < 1e-4, "at {x}, {y}");
+        }
+    }
+
+    /// Photo 08: at twelve the light runs on up to the block and the lamp's box, and between them.
+    #[test]
+    fn the_rims_light_runs_on_to_the_parts_at_twelve() {
+        for turn in [0.0, 25.0, -25.0] {
+            let mut im = Img::from_fn(600, 600, 4, |_, _| [0.35, 0.35, 0.35, 1.0]);
+            gleam(&mut im, [300.0, 300.0], turn);
+            // The brightest light across a line at each half degree.
+            let across = |radii: [i32; 2], half: i32| {
+                let mut line = [0.0; 121];
+                line.iter_mut().zip(-half..=half).for_each(|(line, i)| {
+                    let (sin, cos) = (0.5 * i as f32).to_radians().sin_cos();
+                    *line = (2 * radii[0]..=2 * radii[1])
+                        .map(|r| 0.5 * r as f32)
+                        .map(|r| level(lit(&im, (300.0 + r * sin) as usize, (300.0 - r * cos) as usize)))
+                        .fold(0.0, f32::max);
+                });
+                line
+            };
+            let apart = |line: &[f32], from: usize| {
+                let pairs = line.iter().zip(&line[from..]);
+                pairs.map(|(a, b)| (a / b).max(b / a)).fold(1.0, f32::max)
+            };
+            // The lip's line from 6 degrees on, where the box's own shade ends.
+            let lip = across([249, 251], 60);
+            assert!(apart(&lip[..49], 8) < 2.0 && apart(&lip[72..], 8) < 2.0, "lip, {turn}");
+            let roll = across([254, 255], 40);
+            assert!(apart(&roll[..81], 8) < 2.0, "roll, {turn}");
         }
     }
 
