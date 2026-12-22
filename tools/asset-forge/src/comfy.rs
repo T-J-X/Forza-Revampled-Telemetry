@@ -20,8 +20,8 @@ pub struct Comfy {
 }
 
 impl Comfy {
-    /// Connects to the run's lane. Locally it starts the portable server when needed (waits up
-    /// to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
+    /// Connects to the run's lane. Locally it waits for this run's turn at the card
+    /// ([`crate::turn`]), then starts the portable server when needed (up to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
     /// forward to the pod's ComfyUI.
     pub fn connect(paths: &Paths) -> Result<Self> {
         let masters = paths.masters.clone();
@@ -36,6 +36,7 @@ impl Comfy {
                 tag: Some(tag),
             });
         }
+        crate::turn::wait()?;
         let agent = loopback_agent(120);
         let base = paths.comfy_url.trim_end_matches('/').to_owned();
         let me = Self {
