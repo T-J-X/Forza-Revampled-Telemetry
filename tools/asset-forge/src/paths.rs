@@ -1,7 +1,7 @@
 //! Where the tools and the repo live. Defaults follow ONBOARDING.md; `FH6_BLENDER`,
 //! `FH6_COMFYUI` and `FH6_COMFYUI_URL` override them. The GPU lane and the masters folder come
 //! from the command line (`--lane`, `--masters`) or from `FH6_GPU_LANE` and `FH6_MASTERS`; the
-//! previews' folder comes from `--preview`.
+//! sketches' folder comes from `--sketch`.
 use crate::error::{tool_err, Result};
 use crate::lane::Lane;
 use std::path::PathBuf;
@@ -27,9 +27,9 @@ pub struct Paths {
     /// A dash's folder in the Drive masters folder; when set, every Blender output folder and
     /// every master-sized ComfyUI image is also copied there.
     pub masters: Option<PathBuf>,
-    /// Where a run that only previews puts its picture ([`crate::hero::preview`]); such a run starts
+    /// Where a run that only sketches puts its picture ([`crate::hero::sketch`]); such a run starts
     /// neither Blender nor ComfyUI.
-    pub preview: Option<PathBuf>,
+    pub sketch: Option<PathBuf>,
 }
 
 /// The SDXL checkpoint file name in `models/checkpoints`.
@@ -68,16 +68,16 @@ impl Paths {
             scratch,
             lane: Lane::Local,
             masters: None,
-            preview: None,
+            sketch: None,
         }
     }
 
-    /// Refuses `what` to a run that only previews.
+    /// Refuses `what` to a run that only sketches.
     pub fn may_start(&self, what: &str) -> Result<()> {
-        match self.preview {
+        match self.sketch {
             Some(_) => Err(tool_err(
-                "preview",
-                format!("{what} has work to do before the first scene, and a preview does not start it"),
+                "sketch",
+                format!("{what} has work to do before the first scene, and a sketch does not start it"),
             )),
             None => Ok(()),
         }

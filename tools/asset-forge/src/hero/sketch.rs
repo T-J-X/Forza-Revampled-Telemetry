@@ -1,9 +1,9 @@
 //! A scene's look in seconds, with no Blender and no card: every face of its parts mirrors the rig's
 //! lamps, and the key throws its shadow. It settles shape, heights, layout and the balance of the light
 //! before a job queues for the card. It knows no grain, no light that bounces from part to part and no
-//! clear glass, so the render stays the judge.
+//! clear glass, and lines under half a pixel come out dotted, so the render stays the judge.
 //!
-//! `asset-forge --preview <folder> <the usual command>` draws the first scene that would be rendered into
+//! `asset-forge --sketch <folder> <the usual command>` draws the first scene that would be rendered into
 //! `<folder>/<scene>.png`, at 1:1 and finished as a plate is, and stops there. Scenes that are up to date
 //! are passed as usual. Nothing is written to the recipe's own folder.
 use super::frame::{View, PX};
@@ -45,7 +45,7 @@ enum Kind {
     Lamp,
 }
 
-/// A material as the preview knows it, on the part that wears it.
+/// A material as the sketch knows it, on the part that wears it.
 #[derive(Debug, Clone, PartialEq)]
 struct Surface {
     kind: Kind,
@@ -524,7 +524,7 @@ fn shares() -> [f32; 9] {
 /// first picture of [`Scene::render`].
 pub fn draw(scene: &Scene) -> Result<Img> {
     if scene.frame.view != View::Ortho {
-        return Err(tool_err("preview", "only for a camera that looks straight down"));
+        return Err(tool_err("sketch", "only for a camera that looks straight down"));
     }
     let (w, h) = scene.frame.resolution();
     let (w, h) = (w as usize, h as usize);
@@ -651,7 +651,7 @@ pub(super) fn show(scene: &Scene, folder: &Path) -> Result<ForgeError> {
     let to = folder.join(format!("{}.png", scene.name));
     img::save_png(&plate, &to, false, true)?;
     println!(
-        "  preview: {} ({}x{}, {:.1} s on the processor)\n  {}",
+        "  sketch: {} ({}x{}, {:.1} s on the processor)\n  {}",
         to.display(),
         plate.w,
         plate.h,
@@ -661,7 +661,7 @@ pub(super) fn show(scene: &Scene, folder: &Path) -> Result<ForgeError> {
     println!(
         "  shape, heights, layout and lamps only: no grain, no bounced light, no clear glass. Nothing was rendered"
     );
-    Ok(ForgeError::Previewed(to.display().to_string()))
+    Ok(ForgeError::Sketched(to.display().to_string()))
 }
 
 #[cfg(test)]

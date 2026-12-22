@@ -51,9 +51,9 @@ pub enum ForgeError {
         /// What failed.
         message: String,
     },
-    /// `--preview` drew the first scene that would be rendered; the run stops there, as asked.
-    #[error("preview only: {0}")]
-    Previewed(String),
+    /// `--sketch` drew the first scene that would be rendered; the run stops there, as asked.
+    #[error("a sketch only: {0}")]
+    Sketched(String),
     /// Bad command-line usage.
     #[error("usage: {0}")]
     Usage(String),

@@ -12,9 +12,9 @@
 //! cargo run --release -p asset-forge -- tile-vet <png>...  # does a tile wrap, with no copied border and no stamp?
 //! cargo run --release -p asset-forge -- gate <png or folder>... [--level normal|print|live] [--rim cx,cy,inner,outer] # would these plates come back?
 //! ```
-//! `--preview <folder>` before any command that renders draws its first scene that is not up to date into
-//! that folder instead, in seconds and without the card, and stops ([`hero::preview`]): shape, heights,
-//! layout and lamps, before a job queues.
+//! `--sketch <folder>` before any command that renders draws its first scene that is not up to date into
+//! that folder instead, in half a minute and without the card, and stops ([`hero::sketch`]): shape,
+//! heights, layout and lamps, before a job queues.
 //!
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
 //! seed) matches `assets/forge.lock.json` and its files exist.
@@ -149,7 +149,7 @@ fn main() -> ExitCode {
     let done = run(&args);
     blender::close();
     match done {
-        Ok(()) | Err(ForgeError::Previewed(_)) => ExitCode::SUCCESS,
+        Ok(()) | Err(ForgeError::Sketched(_)) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("asset-forge: {e}");
             ExitCode::FAILURE
@@ -157,7 +157,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// Takes `--lane <local|cloud>`, `--masters <snake_name>` and `--preview <folder>` out of the arguments
+/// Takes `--lane <local|cloud>`, `--masters <snake_name>` and `--sketch <folder>` out of the arguments
 /// (they may stand anywhere) and applies them, or `FH6_GPU_LANE` and `FH6_MASTERS` for the first two
 /// when they are absent.
 fn globals(paths: &mut paths::Paths, args: &[String]) -> Result<Vec<String>> {
@@ -183,7 +183,7 @@ fn globals_from(
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            flag @ ("--lane" | "--masters" | "--preview") => {
+            flag @ ("--lane" | "--masters" | "--sketch") => {
                 let value = it
                     .next()
                     .cloned()
@@ -191,7 +191,7 @@ fn globals_from(
                 match flag {
                     "--lane" => lane = Some(value),
                     "--masters" => masters = Some(value),
-                    _ => paths.preview = Some(value.into()),
+                    _ => paths.sketch = Some(value.into()),
                 }
             }
             _ => rest.push(arg.clone()),
@@ -370,7 +370,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] [seed] | tile-vet <png>... | gate <png or folder>... [--level normal|print|live] [--rim <cx,cy,inner,outer>] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--try <name> ...]... | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] [--sketch <folder>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] [seed] | tile-vet <png>... | gate <png or folder>... [--level normal|print|live] [--rim <cx,cy,inner,outer>] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--try <name> ...]... | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }
@@ -574,15 +574,18 @@ mod tests {
     }
 
     #[test]
-    fn a_run_that_previews_starts_neither_blender_nor_comfyui() {
-        let (rest, paths) = parse(&["build", "--preview", "looks", "--set", "glass"]);
+    fn a_run_that_only_sketches_starts_neither_blender_nor_comfyui() {
+        let (rest, paths) = parse(&["build", "--sketch", "looks", "--set", "glass"]);
         assert_eq!(rest.unwrap(), args(&["build", "--set", "glass"]));
-        assert_eq!(paths.preview.as_deref(), Some(Path::new("looks")));
+        assert_eq!(paths.sketch.as_deref(), Some(Path::new("looks")));
         assert!(paths.may_start("Blender").is_err());
         assert!(comfy::Comfy::connect(&paths).is_err());
         assert!(blender::run(&paths, "nothing", "", &serde_json::json!({})).is_err());
         assert!(parse(&["doctor"]).1.may_start("Blender").is_ok());
-        assert!(parse(&["doctor", "--preview"]).0.is_err());
+        assert!(parse(&["doctor", "--sketch"]).0.is_err());
+        // The half-size flag of the demo, the scrim and the prebuild is another one, and theirs.
+        let (rest, paths) = parse(&["hero-demo", "--preview"]);
+        assert_eq!((rest.unwrap(), paths.sketch), (args(&["hero-demo", "--preview"]), None));
     }
 
     #[test]
