@@ -1,9 +1,11 @@
 //! Physical parts: the "render physical part" helper. Each constructor builds one piece of
 //! instrument hardware at a position in local px, with its materials per slot. A [`super::Scene`]
 //! renders any set of parts together, so bezels shadow faces and crystals refract dials.
+use super::edge::{Plate, Rim};
 use super::frame::PX;
 use super::geom::{self, BezelSpec, Mesh, Outline, Profile};
 use super::mat::Mat;
+use crate::error::Result;
 use serde_json::{json, Value};
 
 /// The geometry of a part.
@@ -40,6 +42,9 @@ pub struct Part {
     pub shape: Shape,
     /// Material per slot.
     pub mats: Vec<Mat>,
+    /// The camera looks through it, yet it shades the others and they mirror it: what stands round a
+    /// moving part in the moving part's own picture.
+    pub unseen: bool,
 }
 
 impl Part {
@@ -51,6 +56,7 @@ impl Part {
             rot: 0.0,
             shape,
             mats,
+            unseen: false,
         }
     }
 
@@ -178,6 +184,27 @@ impl Part {
         Self::new(name, [0.0, 0.0], z, Shape::Extrude { outline, thick, bevel }, vec![mat])
     }
 
+    /// A plate cut the way a machine leaves it ([`super::edge`]): a crowned face, a rolled border and
+    /// openings with a lip, a ledge, a land and a wall. Slots: lip, ledge, land, wall, face, and ink
+    /// for a plate with lettering. Refuses a plate whose edges do not fit it.
+    pub fn machined(name: &str, z: f32, plate: &Plate, mats: &[Mat]) -> Result<Self> {
+        let slots = 5 + usize::from(plate.words.is_some());
+        if mats.len() != slots {
+            let why = format!(
+                "{name} has {} materials for {slots} slots (lip, ledge, land, wall, face, and ink with lettering)",
+                mats.len()
+            );
+            return Err(crate::error::tool_err("machined plate", why));
+        }
+        Ok(Self::mesh(name, [0.0, 0.0], z, plate.mesh()?, mats.to_vec()))
+    }
+
+    /// A round machined rim with the same edge towards the dial. Slots: lip, ledge, land, wall, face.
+    #[must_use]
+    pub fn rim(name: &str, at: [f32; 2], z: f32, rim: Rim, mats: [Mat; 5]) -> Self {
+        Self::lathe(name, at, z, rim.profile(), mats.to_vec())
+    }
+
     /// A mesh part (needles, stitches).
     #[must_use]
     pub fn mesh(name: &str, at: [f32; 2], z: f32, mesh: Mesh, mats: Vec<Mat>) -> Self {
@@ -188,6 +215,14 @@ impl Part {
     #[must_use]
     pub fn rotated(mut self, deg: f32) -> Self {
         self.rot = deg;
+        self
+    }
+
+    /// There, but not in the picture: it shades the others and they mirror it. A hand rendered with its
+    /// dial, bezel and bridge unseen is lit as it is in the car, on a clear ground.
+    #[must_use]
+    pub fn unseen(mut self) -> Self {
+        self.unseen = true;
         self
     }
 
@@ -232,6 +267,10 @@ impl Part {
             for (k, v) in e {
                 o.insert(k.clone(), v.clone());
             }
+        }
+        // Only when set, so the parts of finished plates keep their JSON.
+        if let (true, Some(o)) = (self.unseen, out.as_object_mut()) {
+            o.insert("unseen".into(), true.into());
         }
         out
     }

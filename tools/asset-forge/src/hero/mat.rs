@@ -82,6 +82,21 @@ impl Mat {
         self.v.get("name").and_then(Value::as_str).unwrap_or("mat")
     }
 
+    /// Takes the tint out of an unlit material (grey of the same luminance). One that glows keeps
+    /// its colour.
+    pub fn neutral(&mut self) {
+        let glows = self.v.get("kind").and_then(Value::as_str) == Some("emission")
+            || self.v.get("emit_strength").and_then(Value::as_f64) > Some(0.0);
+        let rgb = self.v.get("color").and_then(Value::as_array).map(|c| {
+            let at = |i: usize| c.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+            0.2126 * at(0) + 0.7152 * at(1) + 0.0722 * at(2)
+        });
+        if let (false, Some(y)) = (glows, rgb) {
+            let grey = [y as f32; 3];
+            self.v.insert("color".into(), json!(grey));
+        }
+    }
+
     /// JSON for Blender.
     #[must_use]
     pub fn to_json(&self) -> Value {
