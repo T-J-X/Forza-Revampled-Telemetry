@@ -454,3 +454,18 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 ## Limiter style (2026-12-22)
 
 Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). The rev arch takes the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at full level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished:** it can only be reached by editing `config.json` (the OSD offers Strobe and Breath), and in Steady the arch differs from the shift point only by its last few LEDs. The Project Lead split the work on 2026-12-22 (07:14 UTC): this part is the setting only; the limiter's new look comes in part 2, with its board, Lead · Design's R0 and this dash's change panel. This part goes without an R0 only if every held limiter frame in Strobe and Breath equals `main`'s.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look-gt7` (PR 240), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
+
+- **Shift:** as before: the red run with its bright cores, steady, and the tile for the next gear.
+- **Limiter:** the run turns GT7's own pale red-pink and holds, also while the engine bounces. The last two lenses burn white and are the one light that flashes, as the driver chose: strobe, breath or steady. The gear stands still. In the top gear there is no tile.
+- **What flashes:** the two white lenses, 39 x 40 px together, light included. Lit against dark they read 4.7:1 at the glance gate (4.5 is needed), and 3.7:1 against the pink beside them. The pink has 0.56 of the shift's light (60% was asked for).
+- **Flash audit, 192 frames at 60 Hz:** 708 px flash on the held limiter and up to 1,632 px in the bounces, none of them red, against 17,050 px (18,506 red) before. In Breath and Steady nothing flashes on the held limiter, and up to 924 px of rolling figures in the bounces. The fall from the limiter keeps its old no from the rolling digits (4,004 px, 4,186 before).
+- **Light of the whole frame:** rest 24.3k, build-up 27.0k, shift 31.3k, limiter 28.5k lit and 28.0k dark. The shift is the brightest.
+- **Glance gate:** gear 12.5:1 at the shift and on the limiter, 11.1:1 in the top gear; speed 8.1:1 or more.
+- **Up to the shift point** the pictures are the ones of `main`: the largest step is 4 of 255, on at most 394 px, and comes from the newer shader compiler the new frames were drawn with.
+- **R0:** the drawing passed on 2026-12-22 at 15:38 UTC, four yes, with two terms for the code, both met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\gt7\review_lead-design\FINDINGS.md`.
+- **Frames:** `D:\FH6\archive\limiter-look\Gt7CockpitPro\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), the printed checks in `_audit\print_Gt7CockpitPro.txt`.
+- **Goldens:** the ones with a shift or a limiter in them are drawn again after Lead · Design's yes to the frames.
