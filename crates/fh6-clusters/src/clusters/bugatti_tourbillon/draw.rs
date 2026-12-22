@@ -192,7 +192,7 @@ const SPEED_END_IN_DEG: f32 = 3.5;
 const GEAR_CAP: f32 = 27.0 * SAIRA_CAP;
 const GEAR_AT: Vec2 = Vec2 { x: -76.0, y: 60.7 };
 const SPEED_CAP: f32 = 45.0 * SAIRA_CAP;
-const SPEED_AT: Vec2 = Vec2 { x: 0.0, y: 63.5 };
+const SPEED_AT: Vec2 = Vec2 { x: -2.5, y: 63.5 };
 /// Brings the kit's digit cell (0.60 em) to the face's own widest digit, so the three stand as close as on the car.
 const SPEED_TRACKING: f32 = -0.11;
 const UNIT_CAP: f32 = 15.0 * BARLOW_CAP;

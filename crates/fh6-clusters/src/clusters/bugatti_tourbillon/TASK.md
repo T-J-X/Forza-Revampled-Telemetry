@@ -10,7 +10,7 @@
 
 ## Next action
 
-Item 11 below, its code: the film's metal stands in the dash (`art.rs`, `train.rs`, `draw.rs`, 26 pictures in `assets/clusters/bugatti_tourbillon/`). Next: look at the stills beside the film at 1:1 and put right what differs; then the recipe that writes these pictures; then item 8. The order of the Project Lead is `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`; where it and `film-grade-hardware` differ, the order holds.
+Item 11 below, points 2 and 4. The recipe is written and its scene is the film's, part for part; it waits for the card (`gpu-lock`, thread BugattiTourbillon, about 12 minutes) and then writes the 26 pictures and `ASSETS.md`. Meanwhile: merge `origin/main`, add this dash's `cased` row, bring the pages in line. After the pictures: rows to Asset check, board v3.0a, then item 8. The order of the Project Lead is `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`; where it and `film-grade-hardware` differ, the order holds.
 
 ## Left, in order
 
@@ -62,8 +62,8 @@ Lane: the 3070, a review, TJX.
 The still plate rendered once from the film's own scene (its parts, metal, lights, exposure and view) at twice its size on the screen, without hands, lit stones or anything that changes. Hands, hub, stones and their red light as layers from the same scene in the same metal; the kit draws the hands' shadow by their height; no even outline round anything. Where the recipe has changed since the film (movement, rev ring, right dial, housing colour), the film's version comes back. Highlights at most .35 and p95 at most .20, held by a knee at the top, never by lifting the body. If the shift ring or the heat colour needs the metal ring lit, it is lit as a lamp over the dark ring.
 State, 2026-12-22, 22:10 UTC: the Project Lead's yes for the metal came at 20:58 (hands three times as bright, rims held at 0.35, stones at rest as dark as the film's, the line inside the rev ring becomes the ring's own polished lip or goes). Both renders are done and stand on the film's picture (median 1.6 of 255 at the screen's size). The code is written; the pictures come from `post.py` on the drive.
 Left of this item, in order:
-1. Look at the stills beside the film at 1:1: stones, lip, shadows of the hands, heat at build-up, shift and limiter, the stones' light.
-2. The recipe writes the same files: parts of `ec65a6fa`, the film's layer script as a Rust string constant, the work of `post.py` in Rust. Check: the scene's JSON against the film's `hero_bugatti_*.json`, the pictures against these.
+1. Done (22:16 UTC): the stills beside the film at 1:1, every state; `renders\P5_code_beside_film.png`, `P5_code_shift_limiter.png`.
+2. The recipe writes the same files. Written; its 103 still parts, wheels, cocks, hands and nine lamps are the film's own (`scripts\parity.py`). Left: its render, and its pictures against the ones in the dash. One wanted difference: a wheel at speed keeps its light where the lamps are.
 3. Rows to Asset check, board v3.0a in Penpot.
 4. This dash's row in `binnacle.rs` (its own case, `cased`), after `origin/main` is merged in: what it stands on when the car's display is only dimmed (TJX, 2026-12-22, 21:50 UTC). Letters stay print that the code draws, but for the three engravings in the metal (1/250, CRAFTED BY TJX, 99 to infinity).
 5. The pages that still tell the old hardware: `AGENTS.md`, `SKILLS.md`, `spec.md`, `RESEARCH.md`, `HANDOVER.md`.
@@ -74,7 +74,7 @@ How (worked out on 2026-12-22; the proof's scripts and layers: `look/tjx_2026-12
 - **Turning parts under still lamps:** a strip of the same part at many angles, the camera turned with it. The code turns the picture and fades between two neighbours, so shape stays sharp and the light stays put. The light swing is an offset of that angle.
 - **Heat colour and rev line:** light added on the metal of the ring and its polished lip; the four steel tabs stand over it.
 - **Shadows of the hands:** two soft ones each, contact and cast, by the hand's height.
-- **With it, from orch-hypercar (20:05):** the gear steady on the limiter in `mod.rs`, `spec.md` and `RESEARCH.md` alike; the three speed digits on the dial's axis (`SPEED_AT.x`); one look at the small labels at the OSD's 70 % size.
+- **With it, from orch-hypercar (20:05), done:** the gear holds steady on the limiter in the code and on every page; the three speed digits stand on the dial's axis; at the OSD's 70 % size every figure reads, and the smallest names (BOOST BAR, CARBURANT, NM X100, HP) are 5 to 6 px high and hard to read, without a loss of data.
 Done when: one sheet shows plate and hands in the cruise position beside `al-0900.png`, both 998 px wide and once at 1:1 of the master; orch-hypercar, Lead · Design and the Project Lead have it; TJX has seen it. Then the code, the goldens and one panel.
 - Done: no
 

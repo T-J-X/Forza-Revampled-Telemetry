@@ -20,9 +20,8 @@
 //! - **The heat and the limiter:** the steel rev ring takes the colours of tempered steel behind the
 //!   rev hand, straw to blue at the shift point, and the movement's rubies light one by one into the
 //!   shift. The red line brightens in three steps and lights full at the shift (`zone.rs`); the gear in
-//!   the window stays white, as on the car. On the limiter the whole ring holds one steady red, only the
-//!   line's last 28 px flash white (10 Hz on the shared strobe), and the gear pulses at 2 Hz
-//!   (HeroGear; rev-limiter spec RL4, RL13, RL20).
+//!   the window stays white and steady, as on the car. On the limiter the whole ring holds one steady red, and
+//!   only the line's last 28 px flash white (10 Hz on the shared strobe; rev-limiter spec RL4, RL13).
 //! - **The retrograde drop:** on an upshift the rev hand falls back on its spring, and the wheel it
 //!   drives at 12 o'clock runs back the other way at the car's 32 to 30, its teeth a blur while it is
 //!   fast, and the right arm swings back with it, 1 degree for 6.3 of the hand (`train.rs`). The window
@@ -504,11 +503,9 @@ impl Cluster for BugattiTourbillon {
             self.rev.reset(rpm);
             self.gear.snap(sig.gear);
         } else {
-            // RL20: the gear pulses at 2 Hz on the limiter (the shared HeroGear pulse), through a
-            // bounce too, and never in the top gear (RL17).
-            let pulse = sig.limiter_held && !sig.no_shift_cue;
-            self.gear
-                .update_on_limiter_styled(sig.gear, pulse, input.limiter_style, dt);
+            // Without RL20's pulse: the car's own figure holds on the limiter, and the end of the rev line is the only
+            // thing that flashes (Lead · Design, 2026-12-22).
+            self.gear.update(sig.gear, 0.0, dt);
         }
         // The rev hand: the raw rpm on the tokens' needle spring with its feed-forward (a geared
         // stepper that stops dead and flies back on an upshift).
@@ -620,7 +617,7 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::Color;
+    use fh6_kit::{Color, Gear, LimiterStyle};
 
     #[test]
     fn the_rev_scale_runs_to_the_next_thousand_above_the_limiter() {
@@ -716,6 +713,25 @@ mod tests {
             (d.light_deg() - REV_START_DEG) / 270.0
         });
         crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, make, |d| d.trains[0].hand_deg / 270.0);
+    }
+
+    #[test]
+    fn the_gear_stays_white_and_steady_on_the_limiter() {
+        // As on the car (Lead · Design, 2026-12-22): only the end of the rev line flashes.
+        for style in [LimiterStyle::Strobe, LimiterStyle::Breath, LimiterStyle::Steady] {
+            let (mut seen, mut last) = (0, Gear::Neutral);
+            crate::no_gpu::drive_held(
+                ClusterTheme::BugattiTourbillon,
+                BugattiTourbillon::new,
+                style,
+                |i, d, _| {
+                    seen += 1;
+                    last = d.gear.gear();
+                    assert_eq!(d.gear.pulsed(Color::WHITE), Color::WHITE, "{style}, frame {i}");
+                },
+            );
+            assert!(seen > 60 && matches!(last, Gear::Forward(_)), "{seen} frames, {last:?}");
+        }
     }
 
     #[test]
