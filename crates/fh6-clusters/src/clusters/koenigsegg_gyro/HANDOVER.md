@@ -325,7 +325,7 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 ## Verification output
 
 - GitHub, 2d5cad5d, run 51091873040: `forge`, `test-rest`, `test-dashes`, `lint`, `tools` all success. This dash's 42 tests in `test-dashes` and 18 in `test-rest` (the recipe's among them) are all `ok`; `dash_gates`: "19 passed; 0 failed".
-- On this PC, 4b10b2d8: clippy exit 0; "60 passed; 0 failed" for this dash. GitHub, 04356810, run 51144797091: all green. The box on black glass reads the goldens in its tests, so the heads after it go green together with them.
+- On this PC, 4b10b2d8: clippy exit 0; "60 passed; 0 failed" for this dash. With `main` 4dcb523b merged in (eec14cc7): clippy exit 0; "75 passed; 0 failed" for this dash, its row and the housings. GitHub's check, all jobs green: 04356810 (run 51144797091), 8c1916d3 (51172028169), 5014d6ac (51182883217); eec14cc7 is running (51192771609). Goldens: run 51183052569 on 5014d6ac drew the four that are in git; run 51192892185 on eec14cc7 has to find them unchanged.
 - Least scale in a binnacle, on the code's own pictures: full 0.82, compact 0.42 (gear 7:1, live figures 4.5:1, each on its own ground; `D:\FH6\dashes\koenigsegg_gyro\renders\least_scale_2026-12-22.txt`).
 - The code against the boards, drawn as SVG at 4K: 0.09 to 0.81 % of the pixels of the full layout and 0.16 to 0.36 % of the compact one differ by more than 24 levels (font edges).
 

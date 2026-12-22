@@ -9,13 +9,13 @@
 - **The first look from the code has its yes** (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC), beside TJX's film too ("yes, as real", 20:06 UTC). Lead · Design wants no further picture before the panel.
 - **Face light** came from this chat and is on `main` since 81325db3.
 - **Look 9 (4b10b2d8) is the final picture:** `D:\FH6\dashes\koenigsegg_gyro\renders\look9_2026-12-22\`. The direction check is done; V4, V10 and V13 are not met and wait for Orchestrator · Hypercar's ruling (asked 2026-12-22 22:20 UTC). V1 to V26 and the audits are answered in [HANDOVER.md](HANDOVER.md), but for the goldens and the live bench.
-- Pushed: 5014d6ac, with `main` 6acf8631 in it. The heads since 04356810 (green, run 51144797091) carry the box on black glass, whose tests read this dash's goldens: they go green together with them.
+- Pushed: eec14cc7 (23:01 UTC), with `main` 4dcb523b in it and the four goldens in git. The check was green on every head since 04356810; on this one it is run 51192771609, and the goldens' second run is 51192892185.
 - **GPU time** before the cover glass: p99 0.19 ms full, 0.18 compact, 0.20 with the frame at its stop (budget 0.5; `D:\FH6\dashes\koenigsegg_gyro\renders\gpu_2026-12-22.txt`). The run with glass and running light is in line.
 - **Over the car's own display, only dimmed** (TJX, 21:50 UTC): black, the ground of its row, tested on two cars. The shared code that keeps it below 100 % comes from Orchestrator · Scrim & dash fit.
 
 ## Next action
 
-1. The goldens: GitHub's run 51183052569 on 5014d6ac draws them. Lead · TJX desk puts the four pictures into `D:\FH6\dashes\koenigsegg_gyro\renders\goldens_5014d6ac\`. Open each one, copy it to `tests/golden/images/`, run the binnacle tests, commit, push; then a second run has to be green.
+1. The goldens: run 51192892185 has to say that nothing changed. A golden that did change was drawn by `main`'s new text or picture code: compare it with the one in git first.
 2. GPU time and live bench. One card job in line (`--alone`) does the bench while driving, first this dash and then the scaffold ChronoEventHorizon, and then the GPU time; the app is built from 6808110f. The parked pair needs a second job. The bench has its own settings file, so that it never writes the game's camera files, and it stops when the game or a WheelDash is running. TJX is told before it starts.
 3. The Rust review: one fresh reader, read only, since 22:26 UTC. Record its findings in `HANDOVER.md`, each fixed or with the reason why not.
 4. TJX's own logo (21:52 UTC: the pearl TJX logo instead of PORSCHE on every new picture): nothing to change in this dash. The shared code brings it with an empty driver's name (Orchestrator · OSD, 22:41 UTC), so the crown stays blank beside it, and the goldens do not change. When it is on `main`, draw the next picture with it and close the row of 22:20 in the mailbox.
