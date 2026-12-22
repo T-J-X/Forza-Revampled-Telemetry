@@ -8,9 +8,12 @@
 
 - 8f8a041c passed GitHub, including the scan spacing, tip clearance and moving lines. The stock recipe has two unique material samples and two calculated masks. The earlier housing path is still present while the R4f lights are being prepared. All glass and screens need the film comparison and explicit approval on the sheet (message 171).
 
+- The 60564120 PNGs pass after loading as sRGB. Measured ratios are 0.95963 on the bright scans and 0.44920 on the dim scans. All three primaries have equal mean and all 96 repeats agree in each field. The comparison with photo 06 is masters/r4f/mask-proof.png. The prior files are preserved under archive/mask-first-8a8d148b.
+- The test model in tube.rs follows the R4f outlines in all three views. It seats closed glass over a second coated shell behind a continuous return. The bench sheet is masters/r4f/tube-profile.png. The live build still uses the previous assets. No plate has passed.
+
 ## Next action
 
-Regenerate the two masks from the corrected checked binary. Compare them at 3× beside 06. Release the material job after R0. The old files in archive/mask-first-8a8d148b show a missing linear to sRGB conversion.
+After the R4f ruling, run the two 4096 px sources through the local lane with `--only stock`. Check both against the bases. Use the shared film lighting from Tools Blender for the first full 1:1 study.
 
 ## Left, in order
 
@@ -49,8 +52,8 @@ Use the separate compact study and its results at GT-R size. Check for an explic
 ## While you wait
 
 - The tests for the two scan weights and each slat run in scene::raster. Wire that geometry to the renderer once the drawing is approved.
-- Make `mask_tile()` return two tiles that take their dark rows from `beam_profile` (96% for the gear, 45% for the small type), with slots shaped as on reference 06. Set both beside the photo at 3x.
-- Write the Blender scene into the recipe, parts 2 to 7, with a test that the faceplate falls 80 px at the sides and 11 px at top and bottom.
+- Two masks beside photo 06 passed the PNG check. Confirm the beam profile on the actual text when integrated.
+- The geometry tests cover the cap, both closed layers and the three frames. Add the separate three-channel spill to the same scene with the film kit.
 - Lay out the FG1 sheet: reference 01's tube, reference 16's recess, a film still, and a free place for our crop.
 
 ## Questions answered on 2026-12-22, see Now

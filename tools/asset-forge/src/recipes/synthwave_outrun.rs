@@ -9,6 +9,11 @@
 //! The dash draws the scene, the text and the phosphor bloom with the kit.
 mod materials;
 
+// Check the glass before R0. The existing asset set remains reproducible
+// until the shared film rig and reflection passes are available.
+#[cfg(test)]
+mod tube;
+
 use crate::blender;
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};

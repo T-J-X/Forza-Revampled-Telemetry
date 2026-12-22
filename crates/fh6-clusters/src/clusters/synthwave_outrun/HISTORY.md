@@ -48,3 +48,7 @@ The dashboard still draws the earlier layout. While R4f is in review, scene::ras
 
 ### 2026-12-22 · Correct the mask export
 The linear model was right, but the 8a8d148b PNGs read back at 0.910 and 0.178. The encoder writes the sRGB tag and leaves the samples unchanged. Encode the model once and check it after PNG decoding, including each colour channel. This is a material study before the live render. The submitted board is unchanged.
+
+### 2026-12-22 · The two masks and the tube
+
+GitHub 51165876267 built the corrected exporter at 60564120. Linear light after sRGB read-back was 0.95963 and 0.44920. The first test caught the earlier unencoded samples. Both 12 px patterns repeat 96 times exactly, with equal primary area. The tube now uses a sphere of radius 3092 px and a separate backing. Its sag across 1400 × 520 is 80.28 px at each side and 10.95 px at the top. The three returns follow the dimensions in the board submission. The housing on the hood has a shallower top section to fit the 8 px margin. Proof of the actual reflection and exposure is due after the material checks.
