@@ -765,8 +765,6 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::review::HELD_LIMITER_FRAMES;
-    use fh6_core::{ClusterTheme, LimiterStyle};
 
     #[test]
     fn layout_stays_inside_the_view_envelopes_and_meets_the_zone_minimums() {
@@ -927,37 +925,12 @@ mod tests {
         }
     }
 
-    /// The pills over the held sequence's limiter hold, frame by frame, driven through the
-    /// dash's own `update` in `style`.
-    fn limiter_hold(style: LimiterStyle) -> Vec<Vec<Option<fh6_kit::Color>>> {
-        let mut frames = Vec::new();
-        crate::no_gpu::drive_held(ClusterTheme::TeslaAdas, TeslaAdas::new, style, |i, dash, pal| {
-            if HELD_LIMITER_FRAMES.contains(&i) {
-                frames.push((0..SEGMENTS as usize).map(|k| dash.shift.color_of(k, pal)).collect());
-            }
-        });
-        assert_eq!(frames.len(), HELD_LIMITER_FRAMES.len());
-        frames
-    }
-
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        let steady = limiter_hold(LimiterStyle::Steady);
-        for (i, frame) in steady.iter().enumerate() {
-            assert!(
-                frame.iter().all(Option::is_some),
-                "limiter frame {i} is dark: {frame:?}"
-            );
-            assert_eq!(*frame, steady[0], "limiter frame {i} is not steady");
-        }
-        // The same hold strobes and breathes, so the dash follows the style it is given.
-        let strobe = limiter_hold(LimiterStyle::Strobe);
-        assert!(
-            strobe.iter().any(|f| f.iter().all(Option::is_none)),
-            "the strobe has dark frames"
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::TeslaAdas,
+            TeslaAdas::new,
+            |dash, pal| (0..SEGMENTS as usize).map(|i| dash.shift.color_of(i, pal)).collect(),
         );
-        let breath = limiter_hold(LimiterStyle::Breath);
-        assert!(breath.iter().flatten().all(Option::is_some), "the breath is never dark");
-        assert!(breath.iter().any(|f| *f != breath[0]), "the breath breathes");
     }
 }
