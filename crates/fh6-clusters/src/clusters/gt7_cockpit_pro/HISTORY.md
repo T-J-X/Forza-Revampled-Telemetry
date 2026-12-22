@@ -183,3 +183,11 @@ Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). T
 
 ### 2026-12-22 · The limiter look holds through a bounce
 Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The arch: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). Its length still follows the limiter state in every style. New test: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear). No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look-gt7` (PR 240), part 2 of the limiter light. Lead · Design passed the drawing on 2026-12-22 at 15:38 UTC, with two terms: the hood dash's red rev lamp holds through a bounce, and the top gear shows the limiter without the tile for the next gear. Until now the whole arch flashed on the limiter, in the red of the shift.
+- Shift: as before, steady red with bright cores. The last two lenses, 94 and 95, stay dark up to the limiter.
+- Limiter: the run turns GT7's own pale red-pink (`#C84F70`) at 60% of its light at the shift, and holds while the engine bounces. The last two lenses burn white-hot, and only they flash. They follow the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
+- The gear no longer pulses on the limiter, in any style.
+- In the top gear the limiter shows the same picture without the tile.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\gt7\Gt7CockpitPro\`, Penpot page "08 · Limiter look".

@@ -119,9 +119,9 @@ const LIMITER_LENSES: usize = 2;
 /// A white lens inside its cell (radial, tangential inset): 28 x 8 of 30 x 9 px, a little more than
 /// a red one, so the pair stands out 4.5:1 at a glance.
 const HOT_INSET: [f32; 2] = [1.0, 0.5];
-/// The soft edge of a white lens: sigma (px) and strength. Gone within 4 px, so the pair and its
+/// The soft edge of a white lens: sigma (px) and strength. Gone within 3.2 px, so the pair and its
 /// light stay inside 42 px.
-const HOT_EDGE: (f32, f32) = (1.1, 0.5);
+const HOT_EDGE: (f32, f32) = (1.0, 0.5);
 /// A lens's light while the limiter holds: 60% of its mean light at the shift point, 0.357.
 const PALE_LIGHT: f32 = 0.214;
 /// The tokens' cap for static parts on black (relative luminance).
@@ -1351,13 +1351,19 @@ mod tests {
 
     #[test]
     fn the_white_lenses_and_their_light_stay_inside_42_px() {
-        let last = |i: usize| ARCH.lens(ARCH.ticks - 1 - i, HOT_INSET).bounds();
-        let pair = last(0).union(&last(1));
-        // The edge's light is under 12 of 255 past 3 sigma.
-        let reach = 6.0 * HOT_EDGE.0;
-        assert!(
-            pair.width() + reach <= 42.0 && pair.height() + reach <= 42.0,
-            "{pair:?}"
-        );
+        // From the lenses' own corners: `Shape::bounds` takes a slanted line as a capsule.
+        let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+        for i in ARCH.ticks - LIMITER_LENSES..ARCH.ticks {
+            let Shape::Line { a, b, width_a, .. } = ARCH.lens(i, HOT_INSET) else {
+                panic!("a lens is a line");
+            };
+            let side = (b - a).normalize_or_zero().perp() * (width_a * 0.5);
+            for corner in [a - side, a + side, b - side, b + side] {
+                (lo, hi) = (lo.min(corner), hi.max(corner));
+            }
+        }
+        // The edge's light is under 12 of 255 past 3.13 sigma.
+        let pair = hi - lo + Vec2::splat(2.0 * 3.13 * HOT_EDGE.0);
+        assert!(pair.x <= 42.0 && pair.y <= 42.0, "{pair:?}");
     }
 }

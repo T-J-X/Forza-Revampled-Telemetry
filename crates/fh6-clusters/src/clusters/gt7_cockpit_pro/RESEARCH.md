@@ -65,7 +65,7 @@ The pictures are copyrighted: they stay out of git (`mockups/references/` is ign
 | Idle | A few ticks lit from the left end; the readout steady | Cited (pictures) | lit ticks from the left foot of the arch |
 | Cruise | White run grows with rpm; the speed changes, the gear holds | Cited (pictures) | the arch fills on the `ribbon` spring (T 0.07 s, ζ 0.9, feed-forward) |
 | Pull to the limiter | "Lights up as the engine revolution gets close to the red zone"; in the Bonnet picture the **whole lit run** turns red-pink at once | Cited (item 13); hood note point 10 | whole lit run takes `shift` from the warning stage, as the hood dash |
-| Limiter | The packet has `RevLimiterBlinkAlertActive` ("Rev Limiting is active"), between `MinAlertRPM` and `MaxAlertRPM` | Cited ([PDTools `SimulatorPacket.cs`](https://github.com/Nenkai/PDTools/blob/master/PDTools.SimulatorInterface/SimulatorPacket.cs)) | blink rate undocumented: use the house strobe on the shift strip only |
+| Limiter | The packet has `RevLimiterBlinkAlertActive` ("Rev Limiting is active"), between `MinAlertRPM` and `MaxAlertRPM` | Cited ([PDTools `SimulatorPacket.cs`](https://github.com/Nenkai/PDTools/blob/master/PDTools.SimulatorInterface/SimulatorPacket.cs)) | blink rate undocumented. Since 2026-12-22 only the last two lenses strobe and the strip turns pale and holds, as GT7's own run does near the top. GT7 may blink its whole bar; the 42 px box of the rev-limiter law is a deliberate departure |
 | Gear change | The suggested-gear box (a downshift suggestion, 15 = none) disappears when no gear is suggested; `AT`/`MT` tag under it | Cited (packet; pictures) | as the hood dash: the tile shows gear + 1 at the shift point and folds into the gear when taken |
 | Braking | **"Red text will blink and the meter panel will turn red"** before a corner; the brake bar shows ABS reduction in red | Cited (item 11, Brake Pressure) | panel tint driven by `normalized_ai_brake_difference`, steady, never blinking (section 5) |
 | Drift / lateral G | Countersteer assist and stability telltales turn red when engaged | Cited (assist items) | slide lamp from body slip β, as the hood dash; light on rims follows lateral G |
@@ -88,7 +88,7 @@ No row in "Real geometry and maths". The modelled figure is the arch; these valu
 ## 5. Telemetry mapping
 | Visual part | Input | Status | Transform |
 |---|---|---|---|
-| Arch tick run, alert colour, strobe | `rpm`, `max_rpm`, Signals `shift_rpm` | verified | n = round(N x rpm/max_rpm); whole run `shift` from 93% of the shift point; strobe from the shift point |
+| Arch tick run, alert colour, strobe | `rpm`, `max_rpm`, Signals `shift_rpm` | verified | n = round(N x rpm/max_rpm); whole run `shift` from 93% of the shift point; steady at the shift point; on the limiter the run turns pale and only the last two lenses strobe (2026-12-22) |
 | Speed with unit | `speed` | verified | m/s → mph or km/h, tabular, display hysteresis |
 | Gear, suggestion tile | `gear`, rpm | verified, derived | tile = gear + 1 at the shift point (gears 1 to 9), as the hood dash |
 | Steering dot | `steer` | verified | −127..127 → rail travel, τ 30 ms |
