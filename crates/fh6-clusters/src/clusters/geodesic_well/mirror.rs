@@ -12,33 +12,33 @@ use std::f32::consts::FRAC_PI_2;
 /// the sheet to a thousandth of the ball's radius, one more is spare.
 const ROUNDS: usize = 4;
 
-/// The ball where it stands on the sheet.
+/// The ball where it lies on the sheet.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Mirror {
     centre: Vec3,
     radius: f32,
-    /// The way to the eye, and the screen's up at a right angle to it. The screen's right is the
-    /// floor's own.
+    /// The way to the eye, and the picture's right and up at right angles to it.
     eye: Vec3,
+    right: Vec3,
     up: Vec3,
 }
 
 impl Mirror {
-    /// A ball with a radius of `px` on screen, on the sheet of `well`. On a slope it touches the
-    /// sheet uphill of its middle, so it stands a little higher than its radius.
+    /// A ball in the lowest point of `well`, where the sheet is level. With no load it has a radius
+    /// of `px` on screen.
     #[must_use]
     pub fn new(floor: &Floor, well: &Well, px: f32) -> Self {
-        let at = floor.ball();
-        let radius = px / floor.px_per_unit(at.y);
-        let slope = well.slope(at);
-        let rise = radius * (1.0 + slope.dot(slope)).sqrt();
-        let centre = vec3(at.x, well.height(at) + rise, at.y);
-        let eye = (vec3(at.x, floor.eye, 0.0) - centre).normalize_or_zero();
+        let at = well.lowest();
+        let radius = px / floor.px_per_unit(floor.rest_z);
+        let centre = vec3(at.x, well.height(at) + radius, at.y);
+        let eye = (vec3(0.0, floor.eye, 0.0) - centre).normalize_or_zero();
+        let right = vec3(-eye.z, 0.0, eye.x).normalize_or_zero();
         Self {
             centre,
             radius,
             eye,
-            up: vec3(0.0, -eye.z, eye.y),
+            right,
+            up: right.cross(eye),
         }
     }
 
@@ -67,16 +67,17 @@ impl Mirror {
             a = (a - miss / rate.min(-1e-3)).clamp(0.0, FRAC_PI_2);
         }
         let out = a.sin() / off.max(1e-6);
-        Some(vec2(side.x, -side.dot(self.up)) * out)
+        Some(vec2(side.dot(self.right), -side.dot(self.up)) * out)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::field::plan;
     use super::*;
     use std::f32::consts::{PI, TAU};
 
-    /// The three views and their ball's radius (board R2.5).
+    /// The three views and their ball's radius (board R2.6).
     const VIEWS: [(Floor, f32); 3] = [(Floor::COCKPIT, 26.0), (Floor::HOOD, 20.0), (Floor::COMPACT, 28.0)];
 
     fn near(a: f32, b: f32, tol: f32) -> bool {
@@ -86,7 +87,7 @@ mod tests {
     /// The surface's direction at an image point: the image is its shadow along the sight line.
     fn facing(m: &Mirror, q: Vec2) -> Vec3 {
         let out = (1.0 - q.dot(q)).max(0.0).sqrt();
-        vec3(q.x, 0.0, 0.0) + m.up * -q.y + m.eye * out
+        m.right * q.x + m.up * -q.y + m.eye * out
     }
 
     /// How far light from the point leaves the ball beside the way to the eye (sine of the angle).
@@ -98,7 +99,7 @@ mod tests {
     }
 
     #[test]
-    fn the_ball_rests_on_the_sheet_on_any_slope() {
+    fn the_ball_rests_on_the_sheet_under_any_load() {
         for (floor, px) in &VIEWS {
             for a in 0..8 {
                 for g in [0.0, 1.0, 3.0] {
@@ -106,7 +107,7 @@ mod tests {
                     let m = Mirror::new(floor, &w, *px);
                     let mut gap = f32::MAX;
                     for (i, k) in (-20..=20).flat_map(|i| (-20..=20).map(move |k| (i, k))) {
-                        let p = floor.ball() + vec2(i as f32, k as f32) * (0.02 * m.radius);
+                        let p = w.lowest() + vec2(i as f32, k as f32) * (0.02 * m.radius);
                         gap = gap.min((vec3(p.x, w.height(p), p.y) - m.centre).length() / m.radius);
                     }
                     assert!(
@@ -124,7 +125,7 @@ mod tests {
             let m = Mirror::new(floor, &Well::under(floor, Vec2::ZERO), *px);
             let down = m.eye.y.asin();
             let far = 1.0e7;
-            let ball = floor.ball();
+            let ball = floor.rest();
             for (p, height, want) in [
                 (ball + vec2(0.0, -far), 0.0, vec2(0.0, (0.5 * down).sin())),
                 (ball + vec2(0.0, far), 0.0, vec2(0.0, -(0.5 * (PI - down)).sin())),
@@ -154,7 +155,7 @@ mod tests {
                     for ring in 0..40 {
                         for i in 0..32 {
                             let r = m.radius * (1.2 + 0.5 * ring as f32);
-                            let p = floor.ball() + Vec2::from_angle(TAU * i as f32 / 32.0) * r;
+                            let p = w.lowest() + Vec2::from_angle(TAU * i as f32 / 32.0) * r;
                             let h = w.height(p);
                             let Some(q) = m.image(p, h) else { continue };
                             assert!(q.length() <= 1.0 + 1e-4, "{g} g, {p:?}: {q:?} lies on the ball");
@@ -172,7 +173,10 @@ mod tests {
         for (floor, px) in &VIEWS {
             let w = Well::under(floor, Vec2::ZERO);
             let m = Mirror::new(floor, &w, *px);
-            let at = |theta: f32| m.image(w.rim(theta), w.rim_height()).unwrap();
+            let at = |theta: f32| {
+                let (p, height) = plan(w.rim().at(theta));
+                m.image(p, height).unwrap()
+            };
             let (front, back, right, left) = (at(0.0), at(PI), at(0.5 * PI), at(-0.5 * PI));
             assert!(
                 front.y > 0.05 && front.y < 0.4,
@@ -182,7 +186,7 @@ mod tests {
             assert!(near(right.x, -left.x, 1e-4) && near(right.y, left.y, 1e-4) && right.x > 0.6);
             for i in 0..24 {
                 let theta = TAU * i as f32 / 24.0;
-                let p = w.centre + (w.rim(theta) - w.centre) * 0.4;
+                let p = w.centre + (plan(w.rim().at(theta)).0 - w.centre) * 0.4;
                 if let Some(bowl) = m.image(p, w.height(p)) {
                     assert!(bowl.length() > at(theta).length(), "point {i}: {bowl:?}");
                 }
@@ -195,16 +199,11 @@ mod tests {
         for (floor, px) in &VIEWS {
             let w = Well::under(floor, Vec2::ZERO);
             let m = Mirror::new(floor, &w, *px);
-            let behind = floor.ball() + vec2(0.0, 3.0 * m.radius);
+            let behind = floor.rest() + vec2(0.0, 3.0 * m.radius);
             assert_eq!(
                 m.image(behind, w.height(behind)),
                 None,
                 "the ball hides what lies behind it"
-            );
-            assert_eq!(
-                m.image(floor.ball(), m.centre.y),
-                None,
-                "nothing shows from inside the ball"
             );
             // A point that passes behind the ball from left to right.
             let mut last: Option<Vec2> = None;
@@ -227,6 +226,56 @@ mod tests {
     }
 
     #[test]
+    fn the_ball_hides_only_what_lies_behind_or_inside_it() {
+        for (floor, px) in &VIEWS {
+            for load in [Vec2::ZERO, vec2(-1.65, 0.0), vec2(1.0, 1.0)] {
+                let m = Mirror::new(floor, &Well::under(floor, load), *px);
+                // A point so many radii toward the eye, and so many beside the sight line.
+                let at = |ahead: f32, off: f32| {
+                    let p = m.centre + (m.eye * ahead + m.right * off) * m.radius;
+                    m.image(vec2(p.x, p.z), p.y)
+                };
+                for off in [0.0, 0.3, 0.9] {
+                    let q = at(3.0, off).expect("a point before the ball shows in it");
+                    assert!(q.length() < 0.4 && q.x > -1e-6, "{off} radii beside the line: {q:?}");
+                    assert_eq!(at(-3.0, off), None, "the ball hides it");
+                    assert_eq!(at(0.4, off * 0.9), None, "nothing shows from inside the ball");
+                }
+                let edge = at(-3.0, 1.05).expect("just beside the ball it is in sight again");
+                assert!(edge.length() > 0.99, "and shows at the edge: {edge:?}");
+                assert!(at(0.0, 1.5).is_some_and(|q| q.x > 0.7 && q.y.abs() < 1e-3));
+            }
+        }
+    }
+
+    #[test]
+    fn the_rims_picture_stands_where_the_board_drew_it() {
+        // Ball radii from its middle, right and down as on the screen: the near point, the right
+        // side and the far point of a level well. Found by walking over the ball's surface in the
+        // board's program, without the equation used here.
+        for (floor, px, want) in [
+            (
+                Floor::COCKPIT,
+                26.0,
+                [vec2(0.0, 0.2045), vec2(0.7424, 0.0056), vec2(0.0, -0.9931)],
+            ),
+            (
+                Floor::HOOD,
+                20.0,
+                [vec2(0.0, 0.1172), vec2(0.7354, -0.0081), vec2(0.0, -0.9979)],
+            ),
+        ] {
+            let w = Well::under(&floor, Vec2::ZERO);
+            let m = Mirror::new(&floor, &w, px);
+            for (theta, want) in [0.0, 0.5 * PI, PI].into_iter().zip(want) {
+                let (p, height) = plan(w.rim().at(theta));
+                let q = m.image(p, height).expect("the rim shows in the ball");
+                assert!((q - want).length() < 1e-3, "at {theta}: {q:?}, not {want:?}");
+            }
+        }
+    }
+
+    #[test]
     fn the_rims_picture_never_jumps_up_to_three_g() {
         for (floor, px) in &VIEWS {
             for a in 0..12 {
@@ -234,7 +283,10 @@ mod tests {
                 let ring = |g: f32| {
                     let w = Well::under(floor, dir * g);
                     let m = Mirror::new(floor, &w, *px);
-                    (0..48).map(move |i| m.image(w.rim(TAU * i as f32 / 48.0), w.rim_height()))
+                    (0..48).map(move |i| {
+                        let (p, height) = plan(w.rim().at(TAU * i as f32 / 48.0));
+                        m.image(p, height)
+                    })
                 };
                 for step in 0..600 {
                     let g = step as f32 * 0.005;

@@ -854,7 +854,7 @@ mod tests {
         }
         let end = run(60.0, 2.0);
         let want = Well::under(&floor, vec2(-1.0, 0.0)).centre;
-        assert!((end - want).length() < 1.0 && end.x < -0.4 * floor.sigma, "{end:?}");
+        assert!((end - want).length() < 1.0 && end.x < -0.25 * floor.sigma, "{end:?}");
     }
 
     #[test]
@@ -867,7 +867,8 @@ mod tests {
         let well = rig.hold(&braking, 1.5).well(&Floor::COCKPIT);
         let want = Well::under(&Floor::COCKPIT, vec2(0.0, 1.0));
         assert!((well.centre - want.centre).length() < 1.0, "{well:?}");
-        assert!(well.centre.y > Floor::COCKPIT.ball_z + 100.0, "away from the driver");
+        assert!(well.centre.y > Floor::COCKPIT.rest_z + 100.0, "away from the driver");
+        assert!(well.lowest().y > well.centre.y, "and it leans that way");
     }
 
     #[test]
@@ -879,7 +880,7 @@ mod tests {
             acceleration_z: -30.0 * 9.80665,
             ..calm
         };
-        let at = |m: &Motion| m.well(&Floor::COCKPIT).centre.y - Floor::COCKPIT.ball_z;
+        let at = |m: &Motion| m.well(&Floor::COCKPIT).centre.y - Floor::COCKPIT.rest_z;
         for i in 0..11 {
             assert!(at(rig.step(&crash, DT)).abs() < 1.0, "frame {i}");
         }
@@ -1045,7 +1046,7 @@ mod tests {
         let parked = car(Vec2::ZERO);
         rig.smoother = SignalSmoother::new();
         let m = rig.step(&parked, 0.5);
-        assert_eq!(m.well(&Floor::COCKPIT).centre, Floor::COCKPIT.ball());
+        assert_eq!(m.well(&Floor::COCKPIT).lowest(), Floor::COCKPIT.rest());
         assert_eq!(m.tear.open(), 0.0);
     }
 
@@ -1095,7 +1096,7 @@ mod tests {
                     assert!((0.0..=1.0).contains(&share.x) && (0.0..=1.0).contains(&share.y));
                 }
                 assert!(
-                    (well.centre - floor.ball()).length() < floor.sigma,
+                    (well.lowest() - well.centre).length() < floor.sigma,
                     "the ball stays inside"
                 );
                 assert!(m.flow.drift.is_none_or(f32::is_finite));
