@@ -7,7 +7,7 @@ Status: **rebuilt as Gran Turismo 7's Bonnet View meter** (2026-11-28, thread "R
 ## What it is
 One low band of separate parts floating over the bonnet, with no panel behind it, laid out as GT7 lays out its compact meter: a straight rev bar of 95 LEDs on the centre line with the steering dot above it; under it the speed, a thin divider and the gear; a red key tile beside the gear that names the gear to take; a pedal bar either side; and on the left the tyre diagram, a small round gauge with the trip box under it. GT7 draws flat graphics. Here the parts are rendered hardware (one Blender plate, lit by the cluster's virtual light): a black-glass light bar on a black-chrome plinth, smoked LED lenses, a forged-carbon car chip, a polished boost scale, black-glass pedal slots and a red enamel key.
 
-The two signature moments are GT7's rev alert and the hand-over of the gear. The bar is dark until the revs reach 93% of the shift point; from there it lights red from the left across the alert range, full at the shift point, where it strobes and the red tile pops up with the next gear. When the driver takes that gear, the tile brightens for one frame and folds shut towards the gear while the new gear rises into place.
+The two signature moments are GT7's rev alert and the hand-over of the gear. The bar is dark until the revs reach 93% of the shift point; from there it lights red from the left across the alert range, full at the shift point but for its last four lenses, where it holds and the red tile pops up with the next gear. On the limiter the bar turns GT7's pale pink and holds, and only the last four lenses flash, white-hot. When the driver takes that gear, the tile brightens for one frame and folds shut towards the gear while the new gear rises into place.
 
 ## How the module is laid out
 | Part | Where | Notes |
@@ -15,11 +15,11 @@ The two signature moments are GT7's rev alert and the hand-over of the gear. The
 | Zone table | the module doc of `mod.rs`, then `Geom` and `HOOD` in `geom.rs` | every size and position in local 4K px round the hood anchor; `fit` scales the band into another view's envelope; tests keep the zones inside the envelope and apart, and one test reads the asset recipe and fails if the two drift |
 | Hardware | `hardware.rs` | `Sprites` (the plate and the tile at three light azimuths), `light_weights` (the cross-fade), `fallback_plate` and `fallback_tile` (drawn when a file is missing), and the two lamp icons |
 | Faces | `Faces` in `mod.rs` | resolved once in `new()`; a user display font replaces the numerals |
-| State | `Gt7HoodPro`, `RevBar`, `Tile` | the LED run with its release and strobe clock, the tile's pop, flash and fold, the shared components and the smoothed inputs |
+| State | `Gt7HoodPro`, `RevBar`, `Tile` | the LED run with its release and the limiter's hold and light, the tile's pop, flash and fold, the shared components and the smoothed inputs |
 | `update` | `impl Cluster` | copies the signals, advances the run, the tile, the steering dot, the lamps and the trip; no allocation |
 | `draw` | `draw_rev`, `draw_steer`, `draw_pedals`, `draw_tyres`, `draw_boost`, `draw_trip`, `draw_lamps`, `draw_readout`, `draw_tile`, `draw_logo` | the plate first at full strength, then the live fills in its black-glass channels, then the readouts; every glyph, the divider and the logo carry a black keyline, and nothing sits on a box |
 
-Shared components it composes (`crate::common`): `HeroGear`, `TabularSpeed`, `VirtualLight` and `gball::felt_force`. Its own helpers: `RevBar` (GT7's alert: dark below it, lit red across it by `alert_progress`, and the strip strobes on its own clock from the shift point so it starts lit and keeps a fifth of its light in the dark phase), `Tile` (the suggested gear), `tyre_load` (weight transfer), `static_ink` (the static cap, by light and not by coverage) and the keyline helpers.
+Shared components it composes (`crate::common`): `HeroGear`, `TabularSpeed`, `VirtualLight` and `gball::felt_force`. Its own helpers: `RevBar` (GT7's alert: dark below it, lit red across it by `alert_progress`, steady at the shift point; on the limiter the run turns GT7's red-pink and holds, and the last four lenses take `LimiterLamps`' light, so they start lit), `Tile` (the suggested gear), `tyre_load` (weight transfer), `static_ink` (the static cap, by light and not by coverage) and the keyline helpers.
 
 ## Files this cluster owns
 - `crates/fh6-clusters/src/clusters/gt7_hood_pro/`
