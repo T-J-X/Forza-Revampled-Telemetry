@@ -756,8 +756,14 @@ impl Part {
         } else {
             String::new()
         };
+        let grade = if car && self.is_static {
+            let Lift { amount, at, .. } = CAR_LIFT;
+            format!(", exposed for a p95 of {CAR_P95}, its mid tones lifted by {amount} round {at}")
+        } else {
+            String::new()
+        };
         format!(
-            "| `{}` | sprite, sRGB, straight alpha | {}x{} | {} KB | blender:carplay_island::{script} (Cycles, {PART_SAMPLES} samples, seed={seed}), box-filtered from the {}x master | MIT (asset-forge) | {}{light} |",
+            "| `{}` | sprite, sRGB, straight alpha | {}x{} | {} KB | blender:carplay_island::{script} (Cycles, {PART_SAMPLES} samples, seed={seed}), box-filtered from the {}x master{grade} | MIT (asset-forge) | {}{light} |",
             self.file,
             self.size.0,
             self.size.1,
