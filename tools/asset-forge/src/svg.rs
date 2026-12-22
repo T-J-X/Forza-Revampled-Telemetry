@@ -34,8 +34,14 @@ pub fn render_longest(tree: &usvg::Tree, longest: u32, label: &str) -> Result<Im
 
 /// Rasterises at exactly `w`x`h` with scale `k` from SVG units.
 pub fn render_into(tree: &usvg::Tree, w: u32, h: u32, k: f32, label: &str) -> Result<Img> {
+    render_area(tree, [0.0, 0.0], [w, h], k, label)
+}
+
+/// Rasterises `w`x`h` px from the point `(x, y)` of the drawing on, with scale `k` from SVG units.
+pub fn render_area(tree: &usvg::Tree, [x, y]: [f32; 2], [w, h]: [u32; 2], k: f32, label: &str) -> Result<Img> {
     let mut pixmap = tiny_skia::Pixmap::new(w, h).ok_or_else(|| image_err(Path::new(label), "zero-size pixmap"))?;
-    resvg::render(tree, tiny_skia::Transform::from_scale(k, k), &mut pixmap.as_mut());
+    let place = tiny_skia::Transform::from_row(k, 0.0, 0.0, k, -x * k, -y * k);
+    resvg::render(tree, place, &mut pixmap.as_mut());
     Ok(from_premultiplied(pixmap.data(), w as usize, h as usize))
 }
 

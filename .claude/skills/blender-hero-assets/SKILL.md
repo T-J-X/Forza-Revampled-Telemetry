@@ -59,9 +59,11 @@ beside the masters, and returns the rows for the dash's `ASSETS.md`. When a key 
 writes nothing and gives the numbers. Don't write your own roll-off or export.
 
 - A part that moves (needle, hand, lit lamp): `.level(Level::Live)`. It is measured, not capped.
-- Metal measured off the real car, once Lead · Design's yes stands in the dash's `FINDINGS.md`:
-  `.level(Level::Recreation)` (metal up to 0.30, highlights up to 0.75).
-- Files that already exist: `asset-forge gate <png or folder>... [--level normal|recreation|live]`
+- A plate lit with `Rig::film`: `.film()`, the film's own roll-off (0.12 towards 0.34).
+- Static print measured off the real car (numerals, marks), once Lead · Design's yes stands in the
+  dash's `FINDINGS.md`: `.level(Level::Print)`, up to 0.75. Metal, glass and leather are held to the
+  normal limits on every dash: 0.35, and 95 % of the part under 0.20.
+- Files that already exist: `asset-forge gate <png or folder>... [--level normal|print|live]`
   (no GPU, a second per file). Run it before you file the plate in `INBOX.md`. An "ok" is not Asset
   check's PASS: it cannot see the material, the shape or the real photo.
 
@@ -124,6 +126,17 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
 - `Rig::hero(span, key_az)`: hard key (el 38°, power 1.6), overhead sky softbox (el 76°, power 0.14, 2.0 ×
   span), second smaller sky opposite (sheen gradient), cool low rim strip opposite the key, warm
   low kicker at +95°, dim `studio.exr` HDRI (camera-invisible) for curved reflections.
+- `Rig::surround(span)`, on top of `hero`: four big soft lights round the plate. Rolled edges, rims
+  and lips mirror only what stands round them; without it they go black.
+- **`Rig::film(span)`: the light of TJX's Tourbillon film, for every new plate.** The hero rig and its
+  surround, 2.2 times as far and as large, at -4.5 stops. Give each part the colour of its real metal
+  and leave the exposure alone. Finish with `Ship::film()`, or with `ship::film(&master, seed)` when
+  the recipe puts layers together itself.
+- `Scene::eye = Some([x, y, distance])`: the camera is parallel, so a flat face mirrors one spot of the
+  room and reads as paint. With the driver's eye set (the middle of the dash, about 1300 px away) every
+  flat face shows its own piece of the room, under its clear coat too.
+- `Part::unseen()`: there, but not in the picture. It shades the others and they mirror it, so a
+  moving part rendered by itself is lit as it is in the car.
 - `Rig::raking(span, az)`: one low light for relief proofs (guilloché, leather grain).
 - `rig.with_env(path)`: metal and glass mirror a 360° picture (2:1) of the dash's own in place of
   `studio.exr`, as bright as the rig's `hdri` and turned by `hdri_rot`. A new picture under the old name
@@ -132,6 +145,7 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   renders extra beauties with every light turned; the cluster crossfades `beauty_0/1/2` by
   `VirtualLight` azimuth (RetroCyber's pattern). Normal/rmh passes are rendered for the day the
   kit gets a lit-sprite pass.
+- **Lights that stand still** in the swing (a lamp of the car, a window): name them in `Scene::still`.
 - Lights are invisible to camera; nothing but the hardware ever lands in the alpha.
 
 ## Material cookbook (`hero/mat.rs`)
@@ -176,6 +190,74 @@ builder — check a new material there first.
 absolute px, pillow bevel), `mesh` (needles via `geom::blade`, stitching via
 `part::stitches`). Lathe profiles take fillets (`Profile::round`); shapes from
 `Outline::rrect` or `Outline::circle_union` (smooth union of gauge pods — a binnacle shroud).
+
+### The machined edge (`hero/edge.rs`)
+
+One round bevel in one metal reads as a drawn line. A cutter leaves four bands: a rolled lip, a
+dark ledge, a fine land at the hole and a wall. Give metals per slot (lip, ledge, land, wall, face)
+and sizes in px; the look stays your dash's own.
+
+```rust
+let plate = Plate::new(outline, 20.0)                         // border rolled 7 px, face crowned 4 px
+    .opening(Outline::rounded(&traced, 9.0), EdgeSpec::opening(10.0)); // the hole one sees through
+s.add(Part::machined("casting", 0.0, &plate, &[satin.clone(), ledge, satin.clone(), wall, satin])?);
+s.add(Part::rim("tach_rim", at, 12.0, Rim::new(226.0, 250.0), rim_metals));
+s.rig = Rig::film(span);
+```
+
+- Lip, land and face: the body's own satin (roughness 0.30) or a polish at 0.15; ledge: `brushed`
+  [.16, .165, .18] at 0.34; wall: `matte`. A thin screen frame: `EdgeSpec::lip()` in a metal at 0.20.
+- `Part::machined` refuses an edge that does not fit (too wide, too deep, into its neighbour) and
+  says which one.
+- `geom::cast` sculpts any other body from a distance field and a height; it is not for cut edges.
+- Proof: `asset-forge hero-proof machined_edge <dir>`.
+
+### Lettering and scales in the metal (`hero/lettering.rs`)
+
+Text laid over a finished render reads as a sticker. Cut it, or let it stand proud:
+
+```rust
+let face = Face::new("Barlow Semi Condensed", 600)?;           // a family and weight of assets/fonts
+let dial = Dial { at, from: -120.0, to: 120.0 };               // degrees clockwise from 12
+let mut marks = dial.ticks([108.0, 116.0], 1.6, 40);
+marks.extend(dial.numerals(86.0, 17.0, &["0", "50", "100"]));
+marks.push(Mark::ring("CRAFTED", at, 110.0, 180.0, 11.0));     // curved, upright on both halves
+let plate = plate.engraved(face.draw(&marks)?, Cut::Vee(1.1)); // then a sixth material: the ink
+let raised = face.draw(&[Mark::word("KM/H", at, 30.0)])?.raised(|x, y| plate.face(x, y), 1.6, 0.5);
+```
+
+- `Cut::Vee` is a graver's cut: its flanks mirror `Rig::surround`, so light draws the letters.
+  `Cut::Flat` has a floor and upright walls: give the ink an enamel for a filled letter.
+- `size` is the font size; words are centred on the middle of their capitals. Read the size and the
+  place off the real part at 4x, not by eye.
+- A family, a weight or a letter that the pack lacks is refused, never replaced.
+- Proof: `asset-forge hero-proof lettering <dir>`.
+
+### Lenses and the light they throw (`hero/lens.rs`)
+
+```rust
+let lamp = LensSpec::new(Form::Round(20.0), Glass::Smoked); // or Rect, Hex, Drop; Clear, Stone(rgb)
+plate = plate.opening(lamp.hole(at), lamp.seat);
+for p in lamp.parts("lamp_0", at, 20.0, OFF) { s.add(p); }  // 20.0: the height of the plate's face
+```
+
+- **Light adds up.** Render the plate once with every lamp `OFF` (three keys), then the same scene with
+  its lamps lit as `scene.light_pass()`: studio off, exposure 0, neutral white. The kit adds that layer
+  in the lamp's colour, and it is right at every light angle.
+- **Lamps that switch on their own** are groups, three to a pass: `channel(group, pass)` as their
+  light, then `img::split_groups` gives one neutral picture per group.
+- Unlit glass is clearly darker than its metal (about 0.016), with one highlight and a thin catch at
+  the rim that moves with the key. A disc in the metal's own tone reads as a sticker.
+- A lamp that is not in a plate: `lens_set` renders it in a collar of its own.
+- Proof: `asset-forge hero-proof lens_set <dir>`.
+
+### Hands and needles (`hero/hand.rs`)
+
+`hand_set(paths, out, name, &HandSpec { .. }, &all_round(8))` gives a sprite per light azimuth and
+`shadow.png` for the contact shadow. Take the two sprites on either side of (the light's azimuth - the
+hand's angle) and mix them. `HandSpec::new(tip, width, metal)` is a plain needle; `from` gives it a
+stem, `slot` an opening, `inlay` fills it, `tip_colour` paints the tip. For a hand inside a plate:
+`HandSpec::parts`. Proof: `asset-forge hero-proof hand_set <dir>`.
 
 Stack heights in px above the dial plane: hood top ≈ −14, faces 0, wells/bearings 0.6, bezels
 0..10, crystals 10–14. Keep crystals in a **separate glass scene** (reflections only, drawn by
