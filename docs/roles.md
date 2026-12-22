@@ -18,7 +18,7 @@ The seven leads and the four design hats: background, mandate and what each answ
 - **Peripheral glanceability (under 150 ms):** hero gear, tabular speed, the sequential rev limiter / shift lights and slip angle must read in peripheral vision at 220+ MPH.
 - **Low bucket-seat posture:** `Param.y = -0.045 m` and `DefaultOffsetFromSteeringWheelY = -0.035`. The driver sits deep in the seat with a natural sightline through the windscreen and the steering-column gap, not perched high like stock Forza. This is applied by `fh6-win::camera_patcher`.
 - **View-specific layouts:**
-  - **Wheel-less Cockpit `[3]`:** the cluster sits in the black steering-column gap, anchored at `(1920, 1835)` in 4K. The in-car 3D factory binnacle behind it is masked by the domed OEM scrim (`OemDashOpaquePct`, 0–100%), so two dials never fight for attention.
+  - **Wheel-less Cockpit `[3]`:** the cluster sits in the black steering-column gap, anchored at `(1920, 1835)` in 4K. The in-car 3D factory binnacle behind it is covered by the OEM scrim, one plate cut to each car's dials (`OemDashStyle`, `OemDashOpaquePct`; `docs/design/SCRIM_FIT.md`), so two dials never fight for attention.
   - **Hood `[4]`:** reached by pressing `RB` from `[3]`, anchored at `(1920, 1760)`. The scrim is forced to 0%, and `BonnetHudStyle` (default `Gt7HoodPro`) takes over: a wider, lower, frameless swept tach, a central gear/speed pod, 4-corner tyre-slip bars and a G meter.
 - **Translucent OLED OSD:**
   - Opening it pauses the game (ESC via `SendInput` while `IsRaceOn == 1`, the game is in front and auto-pause is on) and shows the full-screen OSD (`docs/design/OSD.md`): the real cluster live on the left, driven by the dyno preview, and a glass control panel on the right.
