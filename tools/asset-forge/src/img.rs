@@ -592,30 +592,6 @@ pub fn neutral_luma(src: &Img, window: usize, spread: f32) -> Img {
     })
 }
 
-/// Soft-caps the baked highlights of a static OLED plate or sprite (straight alpha, sRGB-encoded):
-/// linear luminance above `knee` rolls off towards `cap` and never reaches it, and the hue is kept
-/// (the linear RGB is scaled). Alpha is untouched. Lead · Design's static-highlight rule (2026-12-15)
-/// caps a static plate's peak at 0.35; a knee of 0.2 keeps every glint's own p95 at or under 0.2.
-pub fn cap_highlights(img: &mut Img, knee: f32, cap: f32) {
-    let c = img.c;
-    if c < 3 || cap <= knee {
-        return;
-    }
-    let span = cap - knee;
-    for px in img.data.chunks_exact_mut(c) {
-        let lin = [srgb_decode(px[0]), srgb_decode(px[1]), srgb_decode(px[2])];
-        let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-        if y <= knee {
-            continue;
-        }
-        let rolled = knee + span * (1.0 - (-(y - knee) / span).exp());
-        let k = rolled / y;
-        for (v, l) in px.iter_mut().zip(lin) {
-            *v = srgb_encode(l * k);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -708,29 +684,5 @@ mod tests {
         let back = back.unwrap_or_else(|_| image::Rgba32FImage::new(1, 1));
         assert_eq!(back.width(), 4);
         assert!((back.get_pixel(3, 2)[0] - 1.0).abs() < 1e-4);
-    }
-
-    #[test]
-    fn cap_highlights_rolls_off_under_the_cap_and_keeps_darks() {
-        let mut img = Img::from_fn(4, 1, 4, |x, _| {
-            let v = [0.2, 0.6, 0.8, 1.0][x];
-            [v, v, v, 0.5]
-        });
-        let before = img.clone();
-        cap_highlights(&mut img, 0.2, 0.34);
-        let y = |im: &Img, x: usize| luma(im.get(x, 0, 0), im.get(x, 0, 1), im.get(x, 0, 2));
-        assert!(
-            (img.get(0, 0, 0) - before.get(0, 0, 0)).abs() < 1e-6,
-            "a dark pixel moved"
-        );
-        for x in 1..4 {
-            assert!(y(&img, x) < 0.34, "pixel {x} at {}", y(&img, x));
-            assert!(y(&img, x) > 0.2);
-            assert!((img.get(x, 0, 3) - 0.5).abs() < 1e-6, "alpha moved");
-        }
-        assert!(
-            y(&img, 1) < y(&img, 2) && y(&img, 2) < y(&img, 3),
-            "the roll-off must stay monotonic"
-        );
     }
 }
