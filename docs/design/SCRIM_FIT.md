@@ -56,7 +56,7 @@ A blanking plate, as a race car closes its dash with, fills the binnacle under t
 | calibrated from the OSD | the calibration finds what moves with the revs. From its tallest round dial, `Stencil::binnacle_fill` cuts one plate for the whole set: 1.65 dial heights to each side of the screen's middle (2.45 in a Porsche 911, which has five dials; `stencil::fill_half`), 0.10 below, under an arched lip |
 | calibrated without a round dial, or never fitted | `Stencil::unfitted_board`: one large board with an arched lip over the binnacle of any car. It is sized to the five cars measured on game frames (`MEASURED_CARS`), from the GT-R's high, narrow one to the Skyline's low, wide one |
 
-A plate that would end within 60 px of the screen's bottom edge runs off it, so no strip of the cabin shows below.
+A plate that would end within 60 px of the screen's bottom edge runs off it with straight sides, so no strip of the cabin shows below or beside a corner.
 
 **Five finishes, one outline.** The driver picks one in the OSD (Fit & camera, Blocker style; `OemDashStyle` in the config). The dash and the plate stay where they are when the driver switches, and every finish hides the same dials.
 
@@ -70,6 +70,7 @@ A plate that would end within 60 px of the screen's bottom edge runs off it, so 
 "Dome" and "Off" are in the same row. Off, and any finish below 100% opacity, let the car's own dials show: that is the driver's choice.
 
 **It stays on the dials**
+- The plate is stored in 4K reference pixels of the screen and drawn in the cluster's local units (`ScrimFit::to_local`), so it stays on the binnacle in the game and follows the cluster in the OSD's live view. The wheel void's pool stays below its lower edge.
 - `scrim::pinned` holds it on the factory binnacle when the clamp that keeps a cluster on the screen moves the cluster (a large scale, a low offset).
 - `ScrimFit::at_speed` stretches it from where the dials sit parked to where the game's wider view at speed puts them (nothing changes up to 20 mph).
 - Dial positions assume the wheel-less cockpit at the default seat. Real captures at TJX's own FOV and seat are still to come.

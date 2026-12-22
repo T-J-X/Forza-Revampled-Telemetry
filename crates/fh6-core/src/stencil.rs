@@ -48,8 +48,8 @@ pub const REFERENCE_BODY: (f32, f32, f32, f32) = (1696.0, 1439.0, 2164.0, 1596.0
 /// The body of the plate over a car that has no fit yet, `(x0, y0, x1, y1)` before the margin. With
 /// its lip ([`UNFITTED_LIP`]) it hides every dial of [`MEASURED_CARS`], parked and at speed: the
 /// wide binnacles sit low on the screen, where the body is, and the narrow ones high, under the
-/// arch. Its foot runs off the screen.
-pub const UNFITTED_BODY: (f32, f32, f32, f32) = (1044.0, 1525.0, 2796.0, 2176.0);
+/// arch. Its foot runs off the screen, past it by the radius of its corners.
+pub const UNFITTED_BODY: (f32, f32, f32, f32) = (1044.0, 1525.0, 2796.0, 2224.0);
 /// That plate's lip: half its width, which is the radius of the body's corners as well, and how far
 /// it rises over the body.
 pub const UNFITTED_LIP: (f32, f32) = (64.0, 120.0);
@@ -59,13 +59,13 @@ const SCREEN_FOOT: f32 = 2160.0;
 /// A plate that ends less than this far above the screen's bottom edge runs off it instead: a sliver
 /// of cabin under a plate looks like a mistake, and factory trim can light it (an Alpine A110's).
 const FOOT_NEAR: f32 = 60.0;
-/// How far past the edge it then runs, so that neither its corners nor its lit edge show.
-const FOOT_PAST: f32 = 40.0;
 
-/// Where a plate that has to reach down to `foot` ends.
-fn run_off(foot: f32) -> f32 {
+/// Where a plate with corners of the radius `corner` that has to reach down to `foot` ends. One that
+/// runs off the screen goes past its edge by that radius: its sides leave the screen straight, and
+/// none of the cabin shows beside a corner.
+fn run_off(foot: f32, corner: f32) -> f32 {
     if foot > SCREEN_FOOT - FOOT_NEAR {
-        foot.max(SCREEN_FOOT + FOOT_PAST)
+        foot.max(SCREEN_FOOT + corner)
     } else {
         foot
     }
@@ -573,29 +573,37 @@ impl Stencil {
         let Some(old) = self.body().or_else(|| self.bounds()).filter(|_| sound) else {
             return *self;
         };
-        let body = (old.0.min(ax0), old.1.min(ay0), old.2.max(ax1), run_off(old.3.max(ay1)));
-        if self.body() == Some(body) {
-            return *self;
-        }
         let is_body = |s: &GaugeShape| matches!(s, GaugeShape::RoundRect { .. }) && self.body() == Some(s.bounds());
-        let lip = self.shapes().iter().find_map(|s| match *s {
-            GaugeShape::Arch { cy, r, w, .. } => {
-                // A high lip keeps its top where it was: only a dash that comes closer to it than
-                // the least rise takes the plate further up the windscreen.
-                let top = cy - r - w;
-                let rise = old.1 - top;
-                Some((w, (body.1 - top).min(rise).max(LIP_RISE.min(rise))))
-            }
-            _ => None,
-        });
         let corner = self.shapes().iter().find_map(|s| match *s {
             GaugeShape::RoundRect { r, .. } if is_body(s) => Some(r),
             _ => None,
         });
+        // The lip's top and half its width.
+        let lip = self.shapes().iter().find_map(|s| match *s {
+            GaugeShape::Arch { cy, r, w, .. } => Some((cy - r - w, w)),
+            _ => None,
+        });
+        // The new plate's corners are as round as its lip's ends, or as the old plate's.
+        let round = match (corner, lip) {
+            (Some(_), Some((_, w))) => w,
+            (Some(r), None) => r,
+            (None, _) => LIP_HALF_WIDTH + DEFAULT_MARGIN,
+        };
+        let foot = run_off(old.3.max(ay1), round);
+        let body = (old.0.min(ax0), old.1.min(ay0), old.2.max(ax1), foot);
+        if self.body() == Some(body) {
+            return *self;
+        }
         let mut out = match (corner, lip) {
-            (Some(_), Some((w, rise))) => Self::from_shapes(&arched(body, w, rise)),
-            (Some(r), None) => Self::from_shapes(&[rect(body.0, body.1, body.2, body.3, r)]),
-            (None, _) => Self::from_shapes(&arched(body, LIP_HALF_WIDTH + DEFAULT_MARGIN, LIP_RISE)),
+            (Some(_), Some((top, _))) => {
+                // A high lip keeps its top where it was: only a dash that comes closer to it than
+                // the least rise takes the plate further up the windscreen.
+                let rise = old.1 - top;
+                let rise = (body.1 - top).min(rise).max(LIP_RISE.min(rise));
+                Self::from_shapes(&arched(body, round, rise))
+            }
+            (Some(_), None) => Self::from_shapes(&[rect(body.0, body.1, body.2, body.3, round)]),
+            (None, _) => Self::from_shapes(&arched(body, round, LIP_RISE)),
         };
         // A shape that finds no room is a dial, and the body lies over all of them.
         for shape in self.shapes() {
@@ -778,6 +786,16 @@ mod tests {
         assert_eq!(subaru.holding((1500.0, 1600.0, 2300.0, 1900.0)), subaru);
         let held = subaru.holding((1188.0, 1439.0, 2652.0, 2157.0));
         assert_eq!(held.body(), Some((1188.0, 1439.0, 2652.0, 2200.0)));
+        // Their sides are straight down to the edge: no corner shows, with cabin beside it.
+        let board = Stencil::unfitted_board().grown(DEFAULT_MARGIN);
+        let wide = board.holding((900.0, 1500.0, 2900.0, 2093.0));
+        for plate in [alpine.holding(inside), held, board, wide] {
+            let (x0, _, x1, _) = plate.body().unwrap();
+            for x in [x0, x1] {
+                let off = plate.distance(x, SCREEN_FOOT);
+                assert!(off.abs() < 0.05, "{x}: the side lies {off} px off at the edge");
+            }
+        }
     }
 
     #[test]
@@ -817,8 +835,8 @@ mod tests {
         let drawn = board.grown(DEFAULT_MARGIN);
         assert_eq!(
             drawn.body().map(|b| b.3),
-            Some(SCREEN_FOOT + FOOT_PAST),
-            "it runs off the screen"
+            Some(SCREEN_FOOT + UNFITTED_LIP.0 + DEFAULT_MARGIN),
+            "it runs off the screen with straight sides"
         );
         let least = least_cover(&drawn);
         assert!(least >= 8.0, "a dial lies only {least} px inside");
