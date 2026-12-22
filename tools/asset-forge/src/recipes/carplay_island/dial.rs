@@ -93,7 +93,8 @@ def turned(name, colour, rough, pitch, depth, aniso):
 
 ALU = (0.84, 0.88, 0.95)                     # real reflectance; the exposure does the darkening
 SEAT = turned('seat', ALU, 0.30, 2.3, 0.28, 0.75)
-LIP = principled('lip', Base_Color=(*ALU, 1.0), Metallic=1.0, Roughness=0.13)
+FOOT = principled('foot', Base_Color=(*ALU, 1.0), Metallic=1.0, Roughness=0.13)
+LIP = principled('lip', Base_Color=(0.42, 0.44, 0.475, 1.0), Metallic=1.0, Roughness=0.13)  # dark nickel
 LAND = principled('land', Base_Color=(0.035, 0.038, 0.042, 1.0), Metallic=1.0, Roughness=0.36)
 GROOVE = principled('groove', Base_Color=(0.05, 0.062, 0.072, 1.0), Metallic=1.0, Roughness=0.24)
 WALL = principled('wall', Base_Color=(0.60, 0.63, 0.67, 1.0), Metallic=1.0, Roughness=0.20)
@@ -103,11 +104,17 @@ ACRYLIC = principled('acrylic', Base_Color=(0.0035, 0.0100, 0.0150, 1.0), Roughn
                      Coat_Weight=1.0, Coat_Roughness=0.03)
 
 lathe('land', [(244.2, -16), (243.6, -16), (243.0, -4.2)] + fillet(242.2, -4.0, 0.8, 0, 80, 4), LAND, DO)
-lathe('foot', [(242.2, -3.2)] + fillet(241.0, -2.9, 1.3, 0, 78) + [(240.6, -1.7)], LIP, DO)
+lathe('foot', [(242.2, -3.2)] + fillet(241.0, -2.9, 1.3, 0, 78) + [(240.6, -1.7)], FOOT, DO)
 # The cone: 32 degrees at its foot, 22 at its crown, so the key and the kick land on it.
 lathe('seat', [(240.6, -1.7), (236.6, 0.75), (232.6, 2.95), (228.4, 5.0), (224.6, 6.55)], SEAT, DO)
 lathe('groove', [(224.6, 6.55), (224.3, 5.7), (223.9, 5.7)], GROOVE, DO)
-lathe('lip', [(223.9, 5.7)] + fillet(222.5, 5.9, 1.4, 20, 176, 14) + [(221.0, 2.5), (220.9, -4)], LIP, DO)
+# The lip: a rounded crest and, inside it, a flat polished bevel of 51 degrees (two more points
+# near its ends keep its shading flat). Straight down on it one looks along its mirror over the
+# channel's wall and onto the floor, so the ring shines beside the lit part of the scale and stays
+# dark beside the rest.
+BEVEL = [(223.0, 6.26), (221.38, 4.26)]
+lathe('lip', [(224.1, 5.7)] + fillet(223.5, 6.0, 0.55, 0, 141, 8) + BEVEL + fillet(221.65, 3.87, 0.45, 141, 180, 4)
+      + [(220.9, -4)], LIP, DO)
 lathe('gap', [(220.9, -4), (208.6, -4)], BLACK, DO)
 # The walls lean, so they mirror the lit floor and the channel reads as deep.
 lathe('outer_wall', [(208.6, -4), (208.6, 0.4)] + fillet(207.9, 0.4, 0.7, 0, 116) + [(203.6, -8.2)], WALL, DO)
@@ -234,14 +241,14 @@ def caustics(w=1056, h=88, seed=18):
         a = (u + rng.random((gh, gw)) - du * 150) % gw
         b = np.clip(v + rng.random((gh, gw)) - dv * 150, 0, gh - 1e-3)
         hits += np.histogram2d(b.ravel(), a.ravel(), bins=(gh, gw), range=((0, gh), (0, gw)))[0]
-    hits = np.fft.ifft2(np.fft.fft2(hits / hits.mean()) * np.exp(-14.0 * (fu ** 2 + fv ** 2))).real
+    hits = np.fft.ifft2(np.fft.fft2(hits / hits.mean()) * np.exp(-110.0 * (fu ** 2 + fv ** 2))).real
     c = hits[gh // 4: gh // 4 + h * 2]
     return (c / c.mean()).astype(np.float32)
 
 
 def lit_floor():
-    # The light guide under the scale: caustics held well under the print, brighter towards its
-    # outer wall as a bent guide is.
+    # The light guide under the scale: one even light across the band, as on the real display, a
+    # touch brighter towards the outer wall, with caustics held well under the print.
     c = caustics()
     h, w = c.shape
     im = bpy.data.images.new('caustics', w, h, float_buffer=True, is_data=True)
@@ -261,9 +268,7 @@ def lit_floor():
     tex.image, tex.extension = im, 'REPEAT'
     lk(nt, uv.outputs[0], tex.inputs['Vector'])
     ripple = math_node(nt, 'ADD', math_node(nt, 'MULTIPLY', math_node(nt, 'SUBTRACT', tex.outputs[0], vb=1.0), vb=0.045), vb=1.0)
-    guide = math_node(nt, 'SMOOTH_MIN', across, vb=1.0)
-    guide.node.inputs[2].default_value = 0.2
-    guide = math_node(nt, 'ADD', math_node(nt, 'MULTIPLY', guide, vb=0.34), vb=0.80)
+    guide = math_node(nt, 'ADD', math_node(nt, 'MULTIPLY', across, vb=0.07), vb=0.96)
     em = node(nt, 'ShaderNodeEmission')
     lk(nt, math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', ripple, guide), vb=0.62), em.inputs['Strength'])
     out = node(nt, 'ShaderNodeOutputMaterial')

@@ -9,12 +9,15 @@
 //! - **Studio environment (Blender):** six 4096 px cube faces from the cluster's position,
 //!   resampled to one octahedral map: the four soft boxes of board R8.1 (key high on the left,
 //!   kick on the right, two weak fills) and the family's horizon ring with its lobe at the key.
-//! - **Dial bodies (Blender, [`dial`]):** the turned aluminium seat, its polished lips and the
+//! - **Dial bodies (Blender, [`dial`]):** the turned aluminium seat, its dark nickel lip and the
 //!   scale's channel, for the rev dial (with its engraved legend), the speed dial and the compact
 //!   layout's dial, each at the virtual light's rest azimuth and its ±25° swing; and the scale's
-//!   own light on the channel, which the dash opens up to the value.
-//! - **Plan-view car (Blender, [`car`]):** a generic grand tourer at the same three lights, and
-//!   its brake lamps alone.
+//!   own light on the channel and in the bevel of the lip, which the dash opens up to the value.
+//! - **Plan-view car (Blender, [`car`]):** a generic grand tourer at the same three lights, two
+//!   thin strips over its flanks among them, and its brake lamps alone.
+//!
+//! Every picture that never moves is held to the shared plate gate (`hero::gate`), and a build with
+//! a fault ends in an error that names them all.
 //!
 //! The studio script is Liquid Glass's (`liquid_glass::STUDIO`, panels as data, with boxes whose
 //! ends fade) and so are the plate, softening and octahedral steps, so the two studios differ
@@ -29,6 +32,7 @@ mod dial;
 use crate::blender;
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
+use crate::hero::gate::{self, Level};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use crate::procedural::blur;
@@ -158,7 +162,8 @@ const CAR_SCALE: usize = 8;
 const CAR_VIEW_M: [f32; 2] = [2.308, 4.90];
 const DIAL_SEED: u64 = 18_411;
 const CAR_SEED: u64 = 18_401;
-const PART_SAMPLES: u32 = 512;
+/// 16 to 64 render pixels make one of the picture's, and each takes this many samples.
+const PART_SAMPLES: u32 = 192;
 /// The virtual light's swing, rest first: degrees for the dials, metres of the key for the car,
 /// whose light rests right of the centre line. A wider swing would flatten the car on one side
 /// and lose it on the other.
@@ -190,8 +195,9 @@ const METAL_TONE: Tone = Tone {
     knee: 0.12,
     top: 0.35,
 };
+/// The car is rendered two stops under, so its gain lifts it again.
 const CAR_TONE: Tone = Tone {
-    gain: 0.50,
+    gain: 1.60,
     knee: 0.0,
     top: 0.35,
 };
@@ -379,7 +385,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             } else {
                 tone(&img::box_down(&img::load(&master)?, DIAL_SCALE), METAL_TONE)
             };
-            parts.push(Part::save(ctx, &out, &im, !is_light, what)?);
+            parts.push(Part::save(ctx, &out, im, !is_light, what)?);
         }
     }
     let params = json!({
@@ -419,7 +425,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 "plan-view car under one light key (rest, left, right), cross-faded by the virtual light",
             )
         };
-        parts.push(Part::save(ctx, file, &im, !brake, what)?);
+        parts.push(Part::save(ctx, file, im, !brake, what)?);
+    }
+    // Only now, so that one bad picture never costs the renders after it.
+    let faults: Vec<String> = parts.iter().filter_map(Part::fault).collect();
+    if !faults.is_empty() {
+        return Err(tool_err("carplay_island", faults.join("\n  ")));
     }
 
     // The cluster's own ledger.
@@ -594,25 +605,32 @@ struct Part {
     p95: f32,
     max: f32,
     is_static: bool,
+    /// Why Asset check would send it back; empty when it would not.
+    faults: Vec<String>,
     what: &'static str,
 }
 
 impl Part {
-    /// Writes the picture and measures its light. A part that never moves must keep the static
-    /// rule, or the build fails: the fix is its [`Tone`], never a looser rule.
-    fn save(ctx: &Ctx, file: &str, im: &Img, is_static: bool, what: &'static str) -> Result<Self> {
+    /// Dithers the picture to its 8 bits, measures its light and writes it. A part that never
+    /// moves must keep the static rule and pass the plate gate: the fix for a fault is its light
+    /// or its [`Tone`], never a looser rule.
+    fn save(ctx: &Ctx, file: &str, mut im: Img, is_static: bool, what: &'static str) -> Result<Self> {
         let path = ctx.abs(&format!("{DIR}/{file}"));
-        let (p95, max) = light_of(im);
-        if is_static && (p95 > STATIC_P95 || max > METAL_TONE.top + 0.005) {
-            return Err(tool_err(
-                "carplay_island",
-                format!(
-                    "{file}: p95 {p95:.3} (at most {STATIC_P95}), brightest {max:.3} (at most {})",
-                    METAL_TONE.top
-                ),
-            ));
+        img::dither_8bit(&mut im, DIAL_SEED as u32);
+        for v in &mut im.data {
+            *v = (*v * 255.0).round() / 255.0;
         }
-        let bytes = img::save_png(im, &path, false, true)?;
+        let (p95, max) = light_of(&im);
+        let mut faults = Vec::new();
+        if is_static {
+            let report = gate::check(&im, Level::Normal);
+            println!("  {file}: {report}");
+            faults = report.faults();
+            if p95 > STATIC_P95 {
+                faults.push(format!("95 % of its lit pixels stay under {p95:.3}, not {STATIC_P95}"));
+            }
+        }
+        let bytes = img::save_png(&im, &path, false, true)?;
         println!(
             "  {file}: {}x{}, p95 {p95:.3}, brightest {max:.3}, {} KB",
             im.w,
@@ -626,8 +644,14 @@ impl Part {
             p95,
             max,
             is_static,
+            faults,
             what,
         })
+    }
+
+    /// Its faults in one line, if it has any.
+    fn fault(&self) -> Option<String> {
+        (!self.faults.is_empty()).then(|| format!("{}: {}", self.file, self.faults.join("; ")))
     }
 
     /// The ledger's row.

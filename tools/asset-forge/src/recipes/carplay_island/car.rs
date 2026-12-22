@@ -82,7 +82,7 @@ def body(s, x):
     return np.logaddexp(z * 46.0, cab * 46.0) / 46.0, z, cab
 
 
-STEP = .0050
+STEP = .0025                                 # fine enough for a shut line's lip to run clean
 S, X = np.meshgrid(np.arange(0, L + STEP, STEP), np.arange(-1.0, 1.0 + STEP, STEP), indexing='ij')
 AX = np.abs(X)
 Z, Z_BODY, Z_CAB = body(S, X)
@@ -126,7 +126,7 @@ def rounded(sides, radius):
 # Shut lines: 13 mm wide, 16 mm deep.
 bonnet = rounded([AX - (.600 + .070 * ss(.42, 1.6, S)), (.330 - .150 * (1 - (AX / .60) ** 2)) - S], .150)
 boot = rounded([AX - (.555 + .02 * (S - 4.0)), (4.02 + .05 * (AX / .5) ** 2) - S, S - 4.405], .060)
-cuts = [groove(bonnet) * (S < 1.74), groove(boot), groove(AX - (r + .022), .005) * (S > 2.24) * (S < 3.40) * on_cab,
+cuts = [groove(bonnet) * (S < 1.74), groove(boot), groove(AX - (r + .022), .0065) * (S > 2.24) * (S < 3.40) * on_cab,
         groove(np.hypot(X - .70, S - 3.42) - .060, .005)]                       # roof rail, filler flap
 for start, lean in ((1.90, .10), (3.02, -.06)):                                 # doors
     cuts.append(groove(S - (start + lean * (AX - .8))) * (AX > b + .012))
@@ -174,8 +174,8 @@ def lit(name, colour, power):
     return m, em
 
 
-# Metallic paint under a clear coat, with a fine orange peel.
-paint = principled('paint', Base_Color=(.70, .73, .78, 1.0), Metallic=1.0, Roughness=.30, Coat_Weight=1.0,
+# Liquid metal paint under a clear coat, with a fine orange peel.
+paint = principled('paint', Base_Color=(.70, .73, .78, 1.0), Metallic=1.0, Roughness=.16, Coat_Weight=1.0,
                    Coat_Roughness=.035)
 nt = paint.node_tree
 peel, bump = node(nt, 'ShaderNodeTexNoise'), node(nt, 'ShaderNodeBump')
@@ -232,8 +232,14 @@ def soft_box(name, loc, size, power, rot=(0.0, 0.0, 0.0), colour=(1.0, 1.0, 1.0)
 
 
 COOL = (.86, .93, 1.0)
-key = soft_box('key', (.95, .10, 3.0), (2.2, 8.2), 1.55, (math.pi, 0, 0))
-studio = [key, soft_box('left', (-3.3, 0, 2.1), (1.2, 9.0), 1.5, (0, math.radians(-122), 0), COOL),
+# A broad key models the bonnet and the roof, dim enough that no panel comes out as one even grey;
+# two long, thin strips over the car's flanks draw the crests as crisp lines. The three move
+# together, so in a corner the lines run over the body.
+MOVING = [(soft_box('key', (.95, .10, 3.0), (2.2, 8.2), .66, (math.pi, 0, 0)), .95),
+          (soft_box('strip_right', (1.30, .10, 3.0), (.28, 8.2), 9.5, (math.pi, 0, 0)), 1.30),
+          (soft_box('strip_left', (-1.30, .10, 3.0), (.28, 8.2), 6.0, (math.pi, 0, 0), COOL), -1.30)]
+studio = [ob for ob, _ in MOVING] + [
+          soft_box('left', (-3.3, 0, 2.1), (1.2, 9.0), 1.5, (0, math.radians(-122), 0), COOL),
           soft_box('right', (3.3, 0, 2.1), (1.2, 9.0), 3.0, (0, math.radians(122), 0), COOL),
           soft_box('nose', (0, 4.6, 2.4), (4.4, 2.2), 1.3, (math.radians(118), 0, 0)),
           soft_box('rear', (0, -4.6, 2.4), (4.4, 2.2), 1.1, (math.radians(-118), 0, 0))]
@@ -244,14 +250,17 @@ world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.0
 
 resolution(sc, ARGS['size'][0], ARGS['size'][1])
 cam = ortho_cam(sc, VIEW[0], z=9.0, clip_end=30.0)
-view(sc, 'Standard', exposure=0.0)
+# Two stops under, so that the strips keep their shape in the picture; the tone curve lifts it.
+view(sc, 'Standard', exposure=-2.0)
 for i, shift in enumerate(ARGS['swings']):
-    key.location.x = .95 + float(shift)
+    for ob, x in MOVING:
+        ob.location.x = x + float(shift)
     save(sc, os.path.join(OUT, 'car_%d.png' % i))
 for ob in studio:
     ob.hide_render = True
 tail_light.inputs['Strength'].default_value = 14.0
 running_light.inputs['Strength'].default_value = 0.0
+view(sc, 'Standard', exposure=0.0)
 save(sc, os.path.join(OUT, 'car_brake.png'))
 done()
 "#;
