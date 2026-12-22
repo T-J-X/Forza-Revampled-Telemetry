@@ -250,7 +250,7 @@ pub(super) mod hero {
     pub const SPEED: [f32; 2] = [163.0, 92.0];
     pub const UNIT: [f32; 2] = [194.0, 20.0];
     /// The brand's logo, or the driver's name.
-    pub const LOGO: [f32; 4] = [-110.0, 203.0, 220.0, 36.0];
+    pub const LOGO: [f32; 4] = [-110.0, 205.0, 220.0, 34.0];
     pub const LOGO_CAP: f32 = 24.0;
 }
 

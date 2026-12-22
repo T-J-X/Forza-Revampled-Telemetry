@@ -11,12 +11,12 @@
 
 ## Next action
 
-Build the bench's metal again, in the look-dev program first (`D:\FH6\dashes\sim_pit_wall\recipe-lookdev_2026-12-22\`). The level to reach is the frame TJX called "cool as fuck" (2026-12-22, 22:05 UTC, `D:\FH6\dashes\amg_mbux_classic\renders\posts\2026-12-22_2204_film_frame_and_wells.png`):
+Look test 2 is built (`D:\FH6\dashes\sim_pit_wall\recipe-lookdev_2026-12-22\look2\`: `lookdev2.sh` lays the film library over the tree for the build and takes it back) and stands in the card's line since 22:35 UTC on 2026-12-22. Its ten lamp layers land in `target/asset-forge/sim_pit_wall/look2/`; balance them on the processor, lay board r6's live drawing over them (`boards\src\r6\`: `METAL=off`, then `compose.py.txt`), and ask the question beside the film. The level to reach is the frame TJX called "cool as fuck" (2026-12-22, 22:05 UTC, `D:\FH6\dashes\amg_mbux_classic\renders\posts\2026-12-22_2204_film_frame_and_wells.png`):
 1. sections that are round instead of flat: rolled lips round each window, a crown on the rail, the cheeks and the corner block, deeper windows; `Plate`, `EdgeSpec` and `Screen` of `hero/film.rs` (branch `claude/tools-blender-film`) before any shape of our own;
 2. satin metal exposed dark, with a different finish on each neighbour, and the arm and the slide darker than the pen;
 3. light from windows near the bench, as in AmgMbuxClassic's `scene.rs`: it begins somewhere on an edge, is brightest at one place and dies away; `Scene.eye` over the middle, so that flat faces are not one even grey;
 4. a stone of fine, even grain: at our size the rim shows 10 px of it.
-Then a look test of up to 5 minutes with merge priority, and the same question beside the film. The board gets the new metal once it is a yes. Until then: "While you wait".
+After a no: change the shapes or the windows and test again, up to 5 minutes, with merge priority. After a yes the board gets the new metal as r6, and the recipe takes it in for both layouts once the film library (PR 268) is on `main`. Until then: "While you wait".
 
 ## Left, in order
 
@@ -61,8 +61,7 @@ Done when: every closing line is answered, each confirmed panel finding is fixed
 ## While you wait
 
 - Lay the look test's edges and shadows beside the measures of `ref_14` in [RESEARCH.md](RESEARCH.md) section 1b: joints of 1 to 2 px, one lit edge to each face, two shadows to each moving part.
-- Draft for `HANDOVER.md` the answers to RL1 to RL22 that the board and the tests settle.
-
+- The handover is drafted: `D:\FH6\dashes\sim_pit_wall\handover-draft.md` (closing lines, motion, shared code) and `handover-draft_limiter.md` (RL1 to RL22). Fill in "later" as the evidence comes. It moves into this folder at the gate, because a `HANDOVER.md` here counts as a finished dash.
 - Read `D:\FH6\orchestrators\reviewers\modern\MODERN.md` when it is there: TJX wants a modern look and lettering on every dash (2026-12-22, 21:39 and 21:42 UTC, Project Lead's chat). Until then no new font. A change to the type goes to the board first.
 
 ## Open questions
