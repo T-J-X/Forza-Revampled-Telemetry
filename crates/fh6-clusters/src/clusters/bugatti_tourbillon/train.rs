@@ -1,9 +1,8 @@
-//! The movement's wheels (references 02 and 11). Each centre hand has its own two: one on its arbor, which turns with
-//! it one for one, and the side wheel this one drives the other way round, the revs' at 12 o'clock and the speed's
-//! at 6. The power hand's wheel lies hidden under the right dial's cross and drives the four under its rubies.
-//! They turn as the car's would, so the movement is still while its hand is still, and an upshift runs the revs'
-//! wheels back with their hand (the retrograde drop). Beside the wheels two long arms with racks swing with the same
-//! hands: the left one with the speed's, the right one with the revs' ([`arm_deg`]).
+//! The movement's wheels, as the film's scene has them. The 40-tooth wheel on the centre hands' arbor turns with the rev
+//! hand and drives the two side wheels it reaches, at 12 and 6 o'clock, the other way round. The other two, at 3 and
+//! 9, stand clear of it: their drive lies under the rev ring, and they turn with the speed hand. On the right dial a
+//! hidden wheel on the power hand's arbor drives all four. So the movement is still while its hands are still, and an
+//! upshift runs the revs' wheels back with their hand (the retrograde drop).
 //!
 //! Teeth that move half a tooth or more in one frame would seem to turn back, so they run into a blur from a quarter
 //! of a tooth on ([`smear`]).
@@ -18,26 +17,16 @@ pub struct Mesh {
     pub side: f32,
 }
 
-/// Either hand of the centre dial (counted on references 02 and 11).
+/// Either hand of the centre dial (the film's wheels, by their teeth).
 pub const CENTRE: Mesh = Mesh {
-    arbor: 32.0,
+    arbor: 40.0,
     side: 30.0,
 };
-/// The right dial: the side wheels counted, the hidden arbor's from their size and distance.
+/// The right dial: the side wheels' teeth, and the hidden arbor's from their size and distance.
 pub const RIGHT: Mesh = Mesh {
-    arbor: 39.0,
-    side: 52.0,
+    arbor: 20.0,
+    side: 18.0,
 };
-
-/// A centre hand turns this many times as far as its long arm (the racks of reference 11 beside its hands' pinions).
-const ARM_GEAR: f32 = 6.3;
-
-/// How far (degrees, clockwise) a long arm has swung from its picture when its hand stands `hand_deg` from rest and
-/// stood `pose_deg` from it in the picture: the other way round, as a rack beside the pinion on the hand's arbor.
-#[must_use]
-pub fn arm_deg(hand_deg: f32, pose_deg: f32) -> f32 {
-    (pose_deg - hand_deg) / ARM_GEAR
-}
 
 impl Mesh {
     /// The side wheel's turn (degrees) when its hand stands `hand_deg` from rest: the other way round, a tooth of
@@ -103,19 +92,11 @@ mod tests {
     }
 
     #[test]
-    fn an_arm_stands_as_in_its_picture_at_its_pose_and_swings_against_its_hand() {
-        assert_eq!(arm_deg(43.2, 43.2), 0.0);
-        // Over a whole scale it swings 43 degrees back.
-        assert!((arm_deg(270.0, 0.0) + 42.86).abs() < 0.01);
-        assert!(arm_deg(0.0, 43.2) > 0.0);
-    }
-
-    #[test]
     fn the_teeth_blur_before_they_would_seem_to_turn_back() {
-        // Half a tooth of the arbor's wheel is 5.6 degrees.
-        assert_eq!(smear(2.8, CENTRE.arbor), 0.0);
-        assert!((0.1..0.9).contains(&smear(4.2, CENTRE.arbor)));
-        assert_eq!(smear(-5.7, CENTRE.arbor), 1.0);
+        // Half a tooth of the arbor's wheel is 4.5 degrees.
+        assert_eq!(smear(2.2, CENTRE.arbor), 0.0);
+        assert!((0.1..0.9).contains(&smear(3.4, CENTRE.arbor)));
+        assert_eq!(smear(-4.6, CENTRE.arbor), 1.0);
         assert_eq!(smear(f32::NAN, CENTRE.arbor), 1.0);
     }
 

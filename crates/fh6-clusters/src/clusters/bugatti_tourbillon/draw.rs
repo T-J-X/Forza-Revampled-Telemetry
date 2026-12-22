@@ -1,16 +1,16 @@
-//! Drawing, back to front, as board v2.9d: the plate, the movement's long arms, its wheels and the metal
-//! over them, the centre dial's printed scales, the heat-coloured rev ring with its white and red line and
-//! its rubies, the window, the two satellites, then the centre hands and their hub cap. Nothing here allocates:
-//! every string is a constant and every point is computed on the stack. The printed parts are the
-//! real dial's white numerals over black (TJX, 2026-12-16, lifted the 0.20 static cap for this
-//! dash), up to [`PRINT_CAP`]; the hands, the window's digits, the ring and the rubies are live.
-use super::art::{self, Sprite, Wheel, KEYS};
-use super::train::{arm_deg, CENTRE, RIGHT};
+//! Drawing, back to front: the plate, the movement's wheels and the metal over them, the centre dial's printed scales,
+//! the rev ring's heat with its lit lip and its red line, the light of the rubies, the window, the two satellites, then
+//! the centre hands and their cap. All metal comes out of the film's own scene (`art.rs`); what is drawn here is print,
+//! light on that metal, and the readout. Nothing here allocates: every string is a constant and every point is computed
+//! on the stack. The printed parts are the real dial's white numerals over black (TJX, 2026-12-16, lifted the 0.20
+//! static cap for this dash), up to [`PRINT_CAP`]; the hands, the window's digits, the ring and the rubies are live.
+use super::art::{self, Hand, Light, Strip};
+use super::train::{CENTRE, RIGHT};
 use super::zone::{self, Phase, Tip};
 use super::{
-    at, BugattiTourbillon, ARBOR_RISE, ARM_LEFT, ARM_RIGHT, C, L, LR, OPENING, POWER_START_DEG, POWER_SWEEP_DEG, R, RT,
-    RTR, RUBIES, RUBY_RIGHT, RUBY_TOP, SPEED_START_DEG, SPEED_SWEEP_DEG, SUBS, SUB_R, TORQUE_START_DEG,
-    TORQUE_SWEEP_DEG, TYRE_HALF_SWEEP_DEG, WIN_ROUND, ZONE_RING,
+    at, BugattiTourbillon, C, L, LR, POWER_START_DEG, POWER_SWEEP_DEG, R, RT, RTR, RUBIES, RUBY_RIGHT, RUBY_TOP,
+    SPEED_START_DEG, SPEED_SWEEP_DEG, SUBS, SUB_R, TORQUE_START_DEG, TORQUE_SWEEP_DEG, TRAIN_OF, TYRE_HALF_SWEEP_DEG,
+    WIN_ROUND, ZONE_RING,
 };
 use crate::common::face_light;
 use crate::common::label::{logo_zone, LogoVariant};
@@ -19,8 +19,8 @@ use fh6_core::PowerUnit;
 use fh6_kit::logo::{OPTICAL_LIFT, SAFE_PADDING};
 use fh6_kit::math::finite_or;
 use fh6_kit::{
-    vec2, Align, BlendMode, Cap, Color, FontId, Gear, Glow, Gradient, ImagePaint, LogoZone, Painter, Palette, Rect,
-    Shape, SpeedUnit, Stroke, TextStyle, VAlign, Vec2,
+    vec2, Align, BlendMode, Cap, Color, FontId, Gear, Glow, Gradient, LogoZone, Painter, Palette, Rect, Shape,
+    SpeedUnit, Stroke, TextStyle, VAlign, Vec2,
 };
 
 /// The hood view draws the cockpit table at this scale (560 px tall → 392, inside the hood's
@@ -60,16 +60,11 @@ const Y_MINOR: f32 = 0.45;
 const Y_LABEL: f32 = 0.55;
 const Y_LOGO: f32 = 0.66;
 /// The 95th percentile and the brightest highlight of the plate and its covers, the brightest of the three light keys
-/// (measured on round 23): what the Face light's Dark holds under its caps.
-const METAL_P95: f32 = 0.55;
-const METAL_PEAK: f32 = 0.73;
-/// The two centre hands are drawn this much brighter than their sprites: their white then stands 4.5:1 or more off
-/// every arm of the cross on all three light keys (4.0 on the worst arm before, measured on round 23).
-const LEVEL_CENTRE_HANDS: f32 = 1.12;
-/// A rev figure the hand has not reached yet, and the white line behind the hand (references 01 and 07; Lead ·
-/// Design, 2026-12-22: 0.45, and at most 0.50 at idle and cruise; for the shift point see [`WIDE_W`]).
+/// (measured on the film's metal): what the Face light's Dark holds under its caps.
+const METAL_P95: f32 = 0.195;
+const METAL_PEAK: f32 = 0.35;
+/// A rev figure the hand has not reached yet (references 01 and 07; Lead · Design, 2026-12-22: 0.45).
 const Y_AHEAD: f32 = 0.45;
-const Y_REV_LINE: f32 = 0.50;
 /// A rev figure lights over this many degrees before the hand reaches it, so revs that hover there never flicker.
 const FIGURE_RAMP_DEG: f32 = 2.0;
 /// The board's print colours: the red of a warning mark, the brighter red of a red figure.
@@ -94,72 +89,63 @@ const LIFT: [(Vec2, u32, f32); 2] = [
 ];
 const LIFT_CAP: f32 = 9.8;
 
-/// The heat ring: its band on the raised rev ring (shares of R).
-const HEAT_R: (f32, f32) = (0.489, 0.572);
+/// The heat ring: its band on the raised rev ring, inside its polished edge (px from the dial's middle).
+const HEAT_R: (f32, f32) = (102.6, 118.6);
 /// Its gradient starts this far (degrees) before zero rpm, so the wrapped end never shows there.
 const HEAT_LEAD_DEG: f32 = 3.0;
-/// One heat stop: its place from zero rpm to the shift point, the colour that multiplies the ring's
-/// steel (so the brushing stays) and the light screened on top, both linear.
-type HeatStop = (f32, [f32; 3], [f32; 3]);
-/// Tempered steel from straw over bronze and purple to blue: board v2.9d's colours, solved for the plate's own ring
-/// where the heat runs (0.10 linear on average: 0.05 to 0.09 under the figures, about 0.20 between them).
+/// One heat stop: its place from zero rpm to the shift point, and the colour the ring's bare steel takes there (linear).
+type HeatStop = (f32, [f32; 3]);
+/// The ring's own light, where the lamps leave it dark (the median of its steel; linear).
+const RING_STEEL: f32 = 0.039;
+/// How much of the heat's light the steel throws back by its own finish; the rest lies evenly on it, like a lamp close by.
+const HEAT_BY_STEEL: f32 = 0.55;
+/// Tempered steel from straw over bronze and purple to blue: the film's own straw at the start, board v2.9d's colours
+/// from bronze on.
 const HEAT: [HeatStop; 7] = [
-    (0.00, [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]),
-    (0.20, [1.0, 0.966, 0.328], [0.082, 0.023, 0.007]),
-    (0.42, [1.0, 0.733, 0.192], [0.194, 0.019, 0.005]),
-    (0.60, [1.0, 0.561, 1.0], [0.133, 0.010, 0.140]),
-    (0.74, [0.874, 0.732, 1.0], [0.017, 0.013, 0.395]),
-    (0.88, [0.228, 1.0, 1.0], [0.005, 0.038, 0.558]),
-    (1.00, [0.133, 1.0, 1.0], [0.008, 0.075, 0.520]),
+    (0.00, [RING_STEEL, RING_STEEL, RING_STEEL]),
+    (0.12, [0.118, 0.085, 0.044]),
+    (0.42, [0.275, 0.091, 0.024]),
+    (0.60, [0.220, 0.066, 0.226]),
+    (0.74, [0.103, 0.085, 0.456]),
+    (0.88, [0.028, 0.134, 0.602]),
+    (1.00, [0.021, 0.168, 0.568]),
 ];
 /// On the limiter the whole ring holds one steady red, a little under the held shift's light (pre-check, line 4).
 const HEAT_LIMITER: [HeatStop; 3] = [
-    (0.00, [1.0, 0.370, 0.392], [0.349, 0.0, 0.001]),
-    (0.60, [1.0, 0.173, 0.144], [0.658, 0.001, 0.001]),
-    (1.00, [1.0, 0.148, 0.059], [0.751, 0.002, 0.001]),
+    (0.00, [0.414, 0.037, 0.040]),
+    (0.60, [0.692, 0.018, 0.015]),
+    (1.00, [0.776, 0.017, 0.007]),
 ];
 
-/// The screwed tabs that lie on the rev ring (the recipe's `tab`): their places, half their width and where they
-/// begin (shares of R). The heat runs under them.
+/// The screwed tabs that lie on the rev ring (the scene's `x_tab`): their places, half their width and where they begin
+/// (px from the dial's middle). The heat runs under them.
 const TAB_DEG: [f32; 4] = [45.0, 135.0, 225.0, 315.0];
-const TAB_HALF: f32 = 0.0445;
-const TAB_FROM: f32 = 0.489;
+const TAB_HALF: f32 = 11.8;
+const TAB_FROM: f32 = 102.4;
 
 /// The rev figures' ring (a share of R).
 pub(super) const FIGURE_RING: f32 = 0.522;
-/// A cut figure's black filling and the light on its far wall (offset, level), and the dark seam round one that
-/// reaches over a tab's edge (width, px).
-const CUT_FILL: u32 = 0x0E_0F11;
-const CUT_WALL: (Vec2, f32) = (Vec2 { x: 0.5, y: 0.7 }, 0.5);
+/// The dark seam round a figure that reaches over a tab's edge: its colour and its width (px).
+const SEAM_INK: u32 = 0x0E_0F11;
 const SEAM: f32 = 1.6;
 
-/// How a rev figure is set. The car's own scale of 10,000 puts none on the two upper tabs; one of 6, 9 or 12 thousand
-/// does, and a white figure is lost on their bright steel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Setting {
-    /// Raised off the ring, as on the car.
-    Ring,
-    /// It reaches over a tab's edge: raised, with a dark seam round it.
-    Edge,
-    /// It lands on a tab: cut into the steel and filled black, as the left dial's engraving.
-    Tab,
-}
-
-/// The setting of a rev figure of `digits` digits that stands at `deg`.
-pub(super) fn setting(deg: f32, digits: usize) -> Setting {
-    let off = (deg.abs() - TAB_DEG[0]).abs().to_radians() * FIGURE_RING * R;
+/// Whether a rev figure of `digits` digits that stands at `deg` reaches over the edge of a tab: it gets a dark seam round
+/// it. One that lies whole on a tab or on the ring needs none, both are dark steel; the film's own 0 and 10 stand on the
+/// two lower tabs.
+pub(super) fn over_tab_edge(deg: f32, digits: usize) -> bool {
+    // The four tabs stand a quarter turn apart.
+    let to_axis = (deg.rem_euclid(90.0) - TAB_DEG[0]).abs();
+    let off = to_axis.to_radians().sin() * FIGURE_RING * R;
     // Half of what a figure takes up across the tab, whose arm lies at 45 degrees.
     let half = if digits > 1 { 9.4 } else { 7.0 };
-    if digits == 1 && off < TAB_HALF * R - half {
-        Setting::Tab
-    } else if off < TAB_HALF * R + half - 1.0 {
-        Setting::Edge
-    } else {
-        Setting::Ring
-    }
+    (off - TAB_HALF).abs() < half - 2.0
 }
 
-/// The red line on the rev ring's polished inner bezel: its width, its dark bed and its print.
+/// The rev ring's own polished lip, all the way round its inner edge: where it lies, how wide it is and how many times
+/// brighter its metal stands from 0 to the rev hand (Project Lead, 2026-12-22: the lip itself and no drawn line).
+const LIP: (f32, f32) = (93.9, 7.0);
+const LIP_LIGHT: f32 = 4.0;
+/// The red line on the rev ring beside that lip: its width, its dark bed and its print.
 const LINE_W: f32 = 4.2;
 const LINE_BED_W: f32 = 6.4;
 /// Its bed begins this far (degrees) before it.
@@ -178,66 +164,11 @@ const TIP_STEEL: u32 = 0x10_1114;
 
 /// A ruby lights over this share of the shift rpm above its threshold.
 const RUBY_RAMP: f32 = 0.02;
-const RUBY_PX: f32 = 8.0;
-const RUBY_TOP_PX: f32 = 6.6;
-const RUBY_RIGHT_PX: f32 = 5.4;
-/// How white a stone's glint is, unlit and lit: with the stone under it 0.75 at most at rest, like every highlight.
-const RUBY_GLINT: (f32, f32) = (0.73, 0.92);
-/// How dark an unlit stone is round its middle (clock degrees, share of black): light falls through it unevenly, crimson
-/// at the left and the upper right, nearly black at the lower right (reference 02, read every 45° on two stones).
-const RUBY_SHADE: [(f32, f32); 8] = [
-    (0.0, 0.39),
-    (42.0, 0.06),
-    (88.0, 0.36),
-    (150.0, 0.66),
-    (205.0, 0.42),
-    (258.0, 0.0),
-    (288.0, 0.0),
-    (360.0, 0.39),
-];
-
-/// The hands' dark outline (Lead · Design, board v2.9 R0 fix 3): four copies of the sprite in
-/// black, this far out; then their soft shadow, two more copies (offset, alpha).
-const HAND_OUTLINE_PX: f32 = 2.0;
-const HAND_OUTLINE: [Vec2; 4] = [
-    Vec2 {
-        x: HAND_OUTLINE_PX,
-        y: 0.0,
-    },
-    Vec2 {
-        x: -HAND_OUTLINE_PX,
-        y: 0.0,
-    },
-    Vec2 {
-        x: 0.0,
-        y: HAND_OUTLINE_PX,
-    },
-    Vec2 {
-        x: 0.0,
-        y: -HAND_OUTLINE_PX,
-    },
-];
-const CAST: [(Vec2, f32); 2] = [(Vec2 { x: 2.0, y: 3.5 }, 0.45), (Vec2 { x: 3.2, y: 5.4 }, 0.3)];
-
 /// A full tank never drains in free roam: the fuel hand dims to this level (OOP10).
 const FUEL_FULL_LEVEL: f32 = 0.2;
-/// How wide the arbor's wheels show, px: their teeth stand only in the upper and the lower window.
-const ARBOR_SHOWS: f32 = 38.0;
-/// The open part of each dial's movement, where the shadow of the metal over it falls on its arms and wheels (px from
-/// the dial's centre), and that shadow: two copies of the metal in black (offset, alpha).
-const BRIDGE_OPEN: [f32; 2] = [OPENING, 0.46 * RTR];
-const BRIDGE_SHADOW: [(Vec2, f32); 2] = [(Vec2 { x: 1.4, y: 2.4 }, 0.5), (Vec2 { x: 2.8, y: 4.8 }, 0.4)];
-/// The centre dial's side wheels cast the same shadow on the long arms. They turn high above them, so a soft shade lies
-/// under all of the wheel first: how dark, and between which radii it ends, px (reference 02: beside the teeth the arm
-/// is almost black). Paint blends in light: 0.89 here is the board's 0.65.
-const WHEEL_SHADE: (f32, [f32; 2]) = (0.89, [28.0, 38.0]);
-/// The hub's collar over the hands (its radius, px): on the two large dials, on the tyre dial and on the other two
-/// small ones, whose collars are of a darker steel (reference 02 at 8x).
+/// The cap over the centre hands (its radius, px) and the soft shadow under it on the cross: how far it falls and how far
+/// out it reaches. The hands' pictures hold its shadow on them.
 const HUB: f32 = 13.8;
-const HUB_TYRES: f32 = 9.6;
-const HUB_SUB: f32 = 7.1;
-const SUB_HUB_LEVEL: f32 = 0.5;
-/// The soft shadow the large hub casts on its hands: how far down it falls and how far out it reaches (px).
 const HUB_SHADOW: [f32; 2] = [2.2, 19.0];
 /// The steel of the procedural wheels (the fallback when a sprite is missing).
 const LEVEL_STEEL: f32 = 0.3;
@@ -346,12 +277,6 @@ fn printed(color: Color, y: f32) -> Color {
     }
 }
 
-/// The colour `t` of the way from `a` to `b` (sRGB, 0 to 255 a channel).
-fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> Color {
-    let c = |i: usize| (a[i] + (b[i] - a[i]) * t) / 255.0;
-    Color::srgb(c(0), c(1), c(2), 1.0)
-}
-
 /// A tick from `r0` to `r1` round `c` at `deg` (clockwise from 12), `w` px wide.
 fn tick(p: &mut Painter<'_>, c: Vec2, r0: f32, r1: f32, deg: f32, w: f32, color: Color) {
     p.fill(
@@ -454,86 +379,16 @@ fn steel(c: Vec2, r: f32, k: f32) -> Gradient {
         .stop(1.0, Color::rgb_u32(0x4A_4F55).intensity(k))
 }
 
-/// A bearing ruby as reference 02 shows it: a smooth dark stone, lit unevenly ([`RUBY_SHADE`]), its pivot
-/// hole dark to the lower left, a hard glint to the upper right and a thin black shadow ring, no facets.
-/// `lit` (0 to 1) lights it from inside; `magenta` is the small one above the rev ring, with a smaller glint.
-fn ruby(p: &mut Painter<'_>, c: Vec2, r: f32, lit: f32, magenta: bool) {
-    let lit = lit.clamp(0.0, 1.0);
-    if lit > 0.02 {
-        // Its light on the metal and the glass round it, fallen off as fast as on the board (measured there
-        // in rings 4 px apart).
-        let red = |alpha: f32| Color::srgb(0.878, 0.078, 0.11, alpha);
-        let spill = Gradient::radial(c, r * 3.4)
-            .stop(0.0, Color::srgb(1.0, 0.165, 0.141, 0.76))
-            .stop(0.35, red(0.21))
-            .stop(0.51, red(0.095))
-            .stop(0.66, red(0.044))
-            .stop(0.81, red(0.016))
-            .stop(1.0, red(0.0));
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Screen);
-            p.set_opacity(lit);
-            p.fill(&Shape::circle(c, r * 3.4), spill);
-        });
-    }
-    let (rim, mid, core) = if magenta {
-        ([84.0, 0.0, 48.0], [226.0, 14.0, 134.0], [128.0, 0.0, 70.0])
+/// A wheel at a centre, turned by some degrees, in `tint`. As its teeth run into each other (`smear`), the blur comes in
+/// under them, then they go.
+fn turn_wheel(p: &mut Painter<'_>, wheel: &Strip, at: (Vec2, f32), smear: f32, tint: Color, light: Light) {
+    let teeth = if smear > 0.0 {
+        wheel.cell(p, wheel.turns, (at.0, light.swing_deg), tint, (2.0 * smear).min(1.0));
+        (2.0 - 2.0 * smear).min(1.0)
     } else {
-        ([74.0, 0.0, 22.0], [206.0, 24.0, 70.0], [104.0, 4.0, 30.0])
+        1.0
     };
-    let core = mix(core, [255.0, 120.0, 96.0], lit);
-    let stone = Gradient::radial(c - vec2(r * 0.08, 0.0), r * 1.12)
-        .stop(0.0, core)
-        .stop(0.34, core)
-        .stop(0.62, mix(mid, [255.0, 34.0, 40.0], lit))
-        .stop(0.86, mix(rim, [170.0, 0.0, 20.0], lit))
-        .stop(1.0, mix([14.0, 0.0, 4.0], [90.0, 0.0, 10.0], lit));
-    p.fill(&Shape::circle(c, r * 1.11), Color::rgb_u32(0x05_0405));
-    p.fill(&Shape::circle(c, r), stone);
-    if lit < 1.0 {
-        let mut shade = Gradient::conic(c, (-90.0_f32).to_radians());
-        for (deg, dark) in RUBY_SHADE {
-            shade = shade.stop(deg / 360.0, Color::srgb(0.04, 0.0, 0.016, dark * (1.0 - lit)));
-        }
-        p.fill(&Shape::circle(c, r), shade);
-    }
-    p.fill(
-        &Shape::circle(c + vec2(-r * 0.12, r * 0.10), r * 0.27),
-        mix([8.0, 0.0, 3.0], [255.0, 200.0, 180.0], lit),
-    );
-    let glint = c + vec2(r * 0.14, -r * 0.10);
-    let along = Vec2::polar(Vec2::ZERO, r * 0.055, 38.0_f32.to_radians());
-    let wide = if magenta { 0.36 } else { 0.47 } * r;
-    p.fill(
-        &Shape::Line {
-            a: glint - along,
-            b: glint + along,
-            width_a: wide,
-            width_b: wide,
-            cap: Cap::Round,
-        },
-        Color::WHITE.with_alpha(RUBY_GLINT.0 + (RUBY_GLINT.1 - RUBY_GLINT.0) * lit),
-    );
-}
-
-/// A wheel's picture at a centre, turned by some degrees, in `tint`. As its teeth run into each other (`smear`), the
-/// blur comes in under them, then they go.
-fn turn_wheel(p: &mut Painter<'_>, wheel: &Wheel, (c, deg): (Vec2, f32), smear: f32, tint: Color, w: [f32; KEYS]) {
-    let mut teeth = 1.0;
-    if let (Some(spun), true) = (wheel.spun, smear > 0.0) {
-        let rect = Rect::from_center_size(c, wheel.still.frame);
-        p.scoped(|p| {
-            p.set_opacity((2.0 * smear).min(1.0));
-            p.fill(&Shape::rect(rect), ImagePaint::new(spun, rect).tint(tint));
-        });
-        teeth = (2.0 - 2.0 * smear).min(1.0);
-    }
-    if teeth > 0.0 {
-        p.scoped(|p| {
-            p.set_opacity(teeth);
-            art::turned(p, &wheel.still, c, deg.to_radians(), tint, w);
-        });
-    }
+    wheel.turned(p, at, tint, teeth, light);
 }
 
 /// A thin line icon: `points` round `c`, `w` px wide.
@@ -574,27 +429,27 @@ impl BugattiTourbillon {
     /// Draws everything in the local frame.
     pub(super) fn draw_all(&self, p: &mut Painter<'_>) {
         let pal = self.palette;
-        let w = art::light_weights(self.light.angle());
-        self.draw_plate(p, &pal, w);
-        self.draw_movement(p, w);
+        let light = Light::at(self.light.angle());
+        self.draw_plate(p, &pal, light);
+        self.draw_movement(p, light);
         self.draw_speed_scale(p, &pal);
         if self.draw_heat(p) {
-            self.draw_tabs(p, w);
+            self.draw_tabs(p, light);
         }
         self.draw_rev_print(p, &pal);
         self.draw_line(p, &pal);
         self.draw_rubies(p);
         self.draw_window(p, &pal);
-        self.draw_tyres(p, &pal, w);
-        self.draw_boost_and_fuel(p, &pal, w);
-        self.draw_right(p, &pal, w);
-        self.draw_centre_hands(p, w);
+        self.draw_tyres(p, &pal, light);
+        self.draw_boost_and_fuel(p, &pal, light);
+        self.draw_right(p, &pal, light);
+        self.draw_centre_hands(p, light);
     }
 
     /// The movement plate, or the procedural housing when its files are missing.
-    fn draw_plate(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
+    fn draw_plate(&self, p: &mut Painter<'_>, pal: &Palette, light: Light) {
         let k = self.metal();
-        if self.art.has_plate() && art::plate(p, &self.art.plate, Color::WHITE.intensity(k), w) {
+        if self.art.has_plate() && art::plate(p, &self.art.plate, Color::WHITE.intensity(k), light) {
             return;
         }
         let rim = pal.roles.ink.intensity(0.12 * k);
@@ -605,85 +460,35 @@ impl BugattiTourbillon {
             p.stroke(&Shape::circle(c, r + 6.0), rim, Stroke::new(2.0));
         }
         p.stroke(
-            &Shape::circle(C, 0.5 * (HEAT_R.0 + HEAT_R.1) * R),
-            pal.roles.ink.intensity(0.076 * k),
-            Stroke::new((HEAT_R.1 - HEAT_R.0) * R),
+            &Shape::circle(C, 0.5 * (HEAT_R.0 + HEAT_R.1)),
+            pal.roles.ink.intensity(RING_STEEL * k),
+            Stroke::new(HEAT_R.1 - HEAT_R.0),
         );
         p.fill(&Shape::Polygon { points: &self.window }, pal.roles.oled_black);
     }
 
-    /// The centre dial's long arms, and its wheels under the cross and the brackets that carry the rubies: in the
-    /// upper window the revs' pair, in the lower one the speed's (`train.rs`).
-    fn draw_movement(&self, p: &mut Painter<'_>, w: [f32; KEYS]) {
-        let axis = C - vec2(0.0, ARBOR_RISE);
-        let reach = 1.2 * self.art.wheel_hub.tip;
-        let [revs, speed, _] = &self.trains;
-        let side = [(revs, RUBIES[0]), (speed, RUBIES[2])]
-            .map(|(train, (r, deg, _))| (train, (at(C, r * R, deg), CENTRE.side_deg(train.hand_deg))));
-        p.scoped(|p| {
-            // They lie deepest and pivot outside the opening, under the speed ring.
-            p.clip(Rect::from_center_size(C, Vec2::splat(2.0 * OPENING)), OPENING);
-            let metal = Color::WHITE.intensity(self.metal());
-            for (arm, (pivot, pose), train) in [
-                (&self.art.arm_left, ARM_LEFT, speed),
-                (&self.art.arm_right, ARM_RIGHT, revs),
-            ] {
-                let turn = arm_deg(train.hand_deg, pose).to_radians();
-                art::turned(p, arm, C + pivot, turn, metal, w);
-            }
-            for (train, pose) in side {
-                self.draw_wheel_shade(p, pose, train.smear);
-            }
-        });
-        for ((train, pose), top) in side.into_iter().zip([axis.y - reach, axis.y]) {
-            p.scoped(|p| {
-                // The arms' racks lie over the arbor's wheels at both sides (reference 02).
-                p.clip(
-                    Rect::from_xywh(axis.x - 0.5 * ARBOR_SHOWS, top, ARBOR_SHOWS, reach),
-                    0.0,
-                );
-                self.draw_wheel(p, &self.art.wheel_hub, (axis, train.hand_deg), train.smear, w);
-            });
-            self.draw_wheel(p, &self.art.wheel, pose, train.smear, w);
+    /// The centre dial's wheels, the arbor's under the four round it (`train.rs`), and the metal over them.
+    fn draw_movement(&self, p: &mut Painter<'_>, light: Light) {
+        let revs = &self.trains[0];
+        self.draw_wheel(p, &self.art.wheel_hub, (C, revs.hand_deg), revs.smear, light);
+        for ((r, deg, _), train) in RUBIES.into_iter().zip(TRAIN_OF) {
+            let train = &self.trains[train];
+            let at = (at(C, r * R, deg), CENTRE.side_deg(train.hand_deg));
+            self.draw_wheel(p, &self.art.wheel_side, at, train.smear, light);
         }
-        self.draw_bridge(p, &self.art.bridge, C, BRIDGE_OPEN[0], w);
+        self.art.bridge.draw(p, C, Color::WHITE.intensity(self.metal()), light);
     }
 
-    /// What a side wheel throws on the long arms below it: a soft shade under all of it, then its teeth's own shadow.
-    fn draw_wheel_shade(&self, p: &mut Painter<'_>, (c, deg): (Vec2, f32), smear: f32) {
-        let (alpha, [full, end]) = WHEEL_SHADE;
-        let (at, dark) = (c + BRIDGE_SHADOW[0].0, Color::BLACK.with_alpha(alpha));
-        let shade = Gradient::radial(at, end)
-            .stop(0.0, dark)
-            .stop(full / end, dark)
-            .stop(1.0, Color::BLACK.with_alpha(0.0));
-        p.fill(&Shape::circle(at, end), shade);
-        for (by, alpha) in BRIDGE_SHADOW {
-            let shade = Color::BLACK.with_alpha(alpha);
-            turn_wheel(p, &self.art.wheel, (c + by, deg), smear, shade, [1.0, 0.0, 0.0]);
-        }
-    }
-
-    /// The metal over the wheels round the centre `c` ([`Art::bridge`]), and its shadow on them within `open` px.
-    fn draw_bridge(&self, p: &mut Painter<'_>, bridge: &Sprite, c: Vec2, open: f32, w: [f32; KEYS]) {
-        let rect = Rect::from_center_size(c, bridge.frame);
-        let inside = Shape::circle(c, open);
-        for (by, alpha) in BRIDGE_SHADOW {
-            let shade = Color::BLACK.with_alpha(alpha);
-            art::blend_in(p, &bridge.set, &inside, rect.translate(by), shade, [1.0, 0.0, 0.0]);
-        }
-        art::blend(p, &bridge.set, rect, Color::WHITE.intensity(self.metal()), w);
-    }
-
-    /// A wheel at a centre, turned by some degrees. A ring stands in when its files are missing.
-    fn draw_wheel(&self, p: &mut Painter<'_>, wheel: &Wheel, (c, deg): (Vec2, f32), smear: f32, w: [f32; KEYS]) {
+    /// A wheel at a centre, turned by some degrees. A ring stands in when its file is missing.
+    fn draw_wheel(&self, p: &mut Painter<'_>, wheel: &Strip, (c, deg): (Vec2, f32), smear: f32, light: Light) {
         let metal = Color::WHITE.intensity(self.metal());
-        if !wheel.still.ready() {
+        if wheel.image.is_none() {
             let steel = self.palette.roles.ink.intensity(LEVEL_STEEL * self.metal());
-            p.stroke(&Shape::circle(c, wheel.tip * 0.84), steel, Stroke::new(wheel.tip * 0.3));
+            let tip = 0.44 * wheel.frame.width();
+            p.stroke(&Shape::circle(c, tip * 0.84), steel, Stroke::new(tip * 0.3));
             return;
         }
-        turn_wheel(p, wheel, (c, deg), smear, metal, w);
+        turn_wheel(p, wheel, (c, deg), smear, metal, light);
     }
 
     /// The speed scale on the black ring: a small tick every 10 km/h or 10 mph, a long one and a raised
@@ -752,14 +557,14 @@ impl BugattiTourbillon {
         let reach = (self.scale.angle(hottest) - from).max(1.0);
         let stops: &[HeatStop] = if self.zone.on_limiter() { &HEAT_LIMITER } else { &HEAT };
         let start = (from - 90.0 - HEAT_LEAD_DEG).to_radians();
-        let mut metal = Gradient::conic(C, start);
-        let mut light = Gradient::conic(C, start);
-        for (u, mul, add) in stops {
+        let (mut metal, mut light) = (Gradient::conic(C, start), Gradient::conic(C, start));
+        for (u, hot) in stops {
             let t = (HEAT_LEAD_DEG + u * reach) / 360.0;
-            metal = metal.stop(t, Color::linear(mul[0], mul[1], mul[2], 1.0));
-            light = light.stop(t, Color::linear(add[0], add[1], add[2], 1.0));
+            let (by_steel, even) = heat_light(*hot);
+            metal = metal.stop(t, Color::linear(by_steel[0], by_steel[1], by_steel[2], 1.0));
+            light = light.stop(t, Color::linear(even[0], even[1], even[2], 1.0));
         }
-        let ring = band(C, 0.5 * (HEAT_R.0 + HEAT_R.1) * R, from, to, (HEAT_R.1 - HEAT_R.0) * R);
+        let ring = band(C, 0.5 * (HEAT_R.0 + HEAT_R.1), from, to, HEAT_R.1 - HEAT_R.0);
         p.scoped(|p| {
             p.set_blend(BlendMode::Multiply);
             p.fill(&ring, metal);
@@ -769,15 +574,15 @@ impl BugattiTourbillon {
         true
     }
 
-    /// The plate's four tabs once more, over the heat: they are steel of their own and lie on the ring.
-    fn draw_tabs(&self, p: &mut Painter<'_>, w: [f32; KEYS]) {
+    /// The metal's four tabs once more, over the heat: they are steel of their own and lie on the ring.
+    fn draw_tabs(&self, p: &mut Painter<'_>, light: Light) {
         let tint = Color::WHITE.intensity(self.metal());
+        let (bridge, frame) = (&self.art.bridge, self.art.bridge.rect(C));
         for deg in TAB_DEG {
-            let side = at(Vec2::ZERO, TAB_HALF * R, deg + 90.0);
-            let (near, far) = (at(C, TAB_FROM * R, deg), at(C, HEAT_R.1 * R + 1.0, deg));
+            let side = at(Vec2::ZERO, TAB_HALF, deg + 90.0);
+            let (near, far) = (at(C, TAB_FROM, deg), at(C, HEAT_R.1 + 1.0, deg));
             let points = [near - side, near + side, far + side, far - side];
-            let tab = Shape::Polygon { points: &points };
-            art::blend_in(p, &self.art.plate, &tab, art::PLATE, tint, w);
+            art::blend_in(p, &bridge.set, &Shape::Polygon { points: &points }, frame, tint, light);
         }
     }
 
@@ -794,21 +599,13 @@ impl BugattiTourbillon {
             let style = centred(self.faces.dial, 18.0 * BARLOW_CAP, self.figure_color(rpm, ahead, white));
             let deg = self.scale.angle(rpm);
             let pos = at(C, FIGURE_RING * R, deg);
-            match setting(deg, text.len()) {
-                Setting::Ring => raised(p, pos, 0.0, text, &style),
-                Setting::Edge => {
-                    let seam = style.paint(Color::rgb_u32(CUT_FILL));
-                    for step in 0..8 {
-                        p.text(at(pos, SEAM, step as f32 * 45.0), text, &seam);
-                    }
-                    raised(p, pos, 0.0, text, &style);
-                }
-                Setting::Tab => {
-                    let (offset, level) = CUT_WALL;
-                    p.text(pos + offset, text, &style.paint(self.still(Color::WHITE, level)));
-                    p.text(pos, text, &style.paint(Color::rgb_u32(CUT_FILL)));
+            if over_tab_edge(deg, text.len()) {
+                let seam = style.paint(Color::rgb_u32(SEAM_INK));
+                for step in 0..8 {
+                    p.text(at(pos, SEAM, step as f32 * 45.0), text, &seam);
                 }
             }
+            raised(p, pos, 0.0, text, &style);
         }
         let legend = centred(self.faces.label, 8.0 * BARLOW_CAP, white);
         arc_text(p, C, 0.520 * R, 180.0, "TOURS MINUTE X1000", &legend, 0.2);
@@ -833,20 +630,23 @@ impl BugattiTourbillon {
         }
     }
 
-    /// The line behind the rev hand: its radius, its width and its colour.
-    fn rev_line(&self, pal: &Palette) -> (f32, f32, Color) {
+    /// The light behind the rev hand: its radius, its width, its colour and how it lies on the metal.
+    fn rev_line(&self, pal: &Palette) -> (f32, f32, Color, BlendMode) {
         match self.zone.phase() {
-            Phase::Rest | Phase::BuildUp(_) => (ZONE_RING, LINE_W, printed(pal.roles.ink, Y_REV_LINE)),
-            Phase::Shift => (WIDE_RING, WIDE_W, pal.roles.ink),
+            Phase::Rest | Phase::BuildUp(_) => {
+                let lit = Color::linear(LIP_LIGHT, LIP_LIGHT, LIP_LIGHT, 1.0);
+                (LIP.0, LIP.1, lit, BlendMode::Multiply)
+            }
+            Phase::Shift => (WIDE_RING, WIDE_W, pal.roles.ink, BlendMode::Normal),
             Phase::LimiterOn | Phase::LimiterOff | Phase::LimiterHeld => {
-                (ZONE_RING, LINE_W, Color::rgb_u32(LINE_PRINT))
+                (ZONE_RING, LINE_W, Color::rgb_u32(LINE_PRINT), BlendMode::Normal)
             }
         }
     }
 
-    /// The line on the ring's polished inner bezel: white from 0 to the rev hand, at most to the red one (references
-    /// 01 and 07), and red from the live shift rpm to the end of the scale (RL15, `zone.rs`). The white one is wide and
-    /// full white while the shift look holds, the brightest picture, and turns red with the ring on the limiter.
+    /// The rev ring's inner edge: its own polished lip lit from 0 to the rev hand, at most to the red line (references
+    /// 01 and 07), and the red line from the live shift rpm to the end of the scale (RL15, `zone.rs`). While the shift
+    /// look holds, the light is wide and full white, the brightest picture; it turns red with the ring on the limiter.
     /// The red one, rest: the printed line. Build-up: brighter in three steps. Shift: full, with its halo. Limiter:
     /// held full, and only its last [`zone::TIP_PX`] flash white over dark steel (RL13).
     fn draw_line(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -854,8 +654,11 @@ impl BugattiTourbillon {
         let (from, hand) = (self.scale.angle(0.0), self.light_deg());
         let to = band_rpm.map_or(hand, |(shift, _)| hand.min(self.scale.angle(shift) - LINE_LEAD_DEG));
         if to > from {
-            let (r, width, color) = self.rev_line(pal);
-            p.fill(&band(C, r, from, to, width), color);
+            let (r, width, color, blend) = self.rev_line(pal);
+            p.scoped(|p| {
+                p.set_blend(blend);
+                p.fill(&band(C, r, from, to, width), color);
+            });
         }
         let Some((shift, lim)) = band_rpm else {
             return;
@@ -889,20 +692,23 @@ impl BugattiTourbillon {
         }
     }
 
-    /// The movement's rubies: the four round the hub light one by one into the shift, the small
-    /// magenta one above the ring last (board v2.9c). In top gear, or with no cue, none lights
-    /// (RL17).
+    /// The light of the movement's rubies, on themselves and on the metal round them: the four round the hub shine one
+    /// by one into the shift, the small magenta one above the ring last (board v2.9c). In top gear, or with no cue, none
+    /// does (RL17). The dark stones are part of the metal's pictures.
     fn draw_rubies(&self, p: &mut Painter<'_>) {
         let share = match self.band() {
             Some((shift, _)) if !self.sig.no_shift_cue => finite_or(self.sig.light_rpm(), 0.0) / shift.max(1.0),
             _ => 0.0,
         };
         let lit = |from: f32| ((share - from) / RUBY_RAMP).clamp(0.0, 1.0);
-        for (r, deg, from) in RUBIES {
-            ruby(p, at(C, r * R, deg), RUBY_PX, lit(from), false);
+        for (i, (r, deg, from)) in (0..).zip(RUBIES.into_iter().chain([RUBY_TOP])) {
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                self.art
+                    .glow
+                    .cell(p, i, (at(C, r * R, deg), 0.0), Color::WHITE, lit(from));
+            });
         }
-        let (r, deg, from) = RUBY_TOP;
-        ruby(p, at(C, r * R, deg), RUBY_TOP_PX, lit(from), true);
     }
 
     /// The driver's name, when the logo setting shows it (Name or Both, with a name set).
@@ -1003,7 +809,7 @@ impl BugattiTourbillon {
 
     /// The left dial's first sub-dial: tyre temperatures from 50 to 130 °C, the front over the top
     /// half and the rear over the bottom. The maker's lettering round the dial is cut into the plate.
-    fn draw_tyres(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
+    fn draw_tyres(&self, p: &mut Painter<'_>, pal: &Palette, light: Light) {
         let white = self.still(pal.roles.ink, Y_PRINT);
         let red = self.still_own(RED);
         let red_figure = self.still_own(RED_FIGURE);
@@ -1035,13 +841,12 @@ impl BugattiTourbillon {
             label(p, s + vec2(8.0, y), axle, font, 12.0 * BARLOW_CAP, white);
         }
         for deg in [half(self.sat[2].value()), 180.0 - half(self.sat[3].value())] {
-            self.draw_hand(p, &self.art.hand_sub, (s, deg), 1.0, w);
+            self.draw_hand(p, &self.art.hand_sub, (s, deg), 1.0, light);
         }
-        self.draw_hub(p, (s, HUB_TYRES), SUB_HUB_LEVEL, w);
     }
 
     /// The left dial's other two sub-dials: boost (bar) and fuel.
-    fn draw_boost_and_fuel(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
+    fn draw_boost_and_fuel(&self, p: &mut Painter<'_>, pal: &Palette, light: Light) {
         let white = self.still(pal.roles.ink, Y_PRINT);
         let red = self.still_own(RED);
         for (s, nums, legend, hand, fuel) in [
@@ -1077,15 +882,14 @@ impl BugattiTourbillon {
             }
             // A full tank never drains in free roam: the fuel hand dims to the static cap (OOP10).
             let level = if fuel && self.fuel_full { FUEL_FULL_LEVEL } else { 1.0 };
-            self.draw_hand(p, &self.art.hand_sub, (s, -135.0 + 270.0 * hand), level, w);
-            self.draw_hub(p, (s, HUB_SUB), SUB_HUB_LEVEL, w);
+            self.draw_hand(p, &self.art.hand_sub, (s, -135.0 + 270.0 * hand), level, light);
         }
     }
 
     /// The right dial: power on the black outer ring, torque on the steel inner one, the brake
     /// charge's three blue marks, and a wheel under each of its four rubies that turns with the
     /// power hand.
-    fn draw_right(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
+    fn draw_right(&self, p: &mut Painter<'_>, pal: &Palette, light: Light) {
         const RUBY_AT: [f32; 4] = [0.0, 90.0, 180.0, 270.0];
         let ink = pal.roles.ink;
         let white = self.still(ink, Y_PRINT);
@@ -1093,9 +897,11 @@ impl BugattiTourbillon {
         for deg in RUBY_AT {
             let turn = RIGHT.side_deg(self.trains[2].hand_deg);
             let c = at(RT, RUBY_RIGHT * RTR, deg);
-            self.draw_wheel(p, &self.art.wheel_right, (c, turn), self.trains[2].smear, w);
+            self.draw_wheel(p, &self.art.wheel_right, (c, turn), self.trains[2].smear, light);
         }
-        self.draw_bridge(p, &self.art.bridge_right, RT, BRIDGE_OPEN[1], w);
+        self.art
+            .bridge_right
+            .draw(p, RT, Color::WHITE.intensity(self.metal()), light);
         let p_deg = |f: f32| POWER_START_DEG + POWER_SWEEP_DEG * f;
         let t_deg = |f: f32| TORQUE_START_DEG + TORQUE_SWEEP_DEG * f;
         // All of a scale's small ticks are alike, bright and short; only those at a figure are wider (reference 02).
@@ -1141,64 +947,60 @@ impl BugattiTourbillon {
             p.rotate_about((deg + 180.0).to_radians(), pos);
             label(p, pos, power_unit, self.faces.label, 10.0 * BARLOW_CAP, white);
         });
-        for deg in RUBY_AT {
-            ruby(p, at(RT, RUBY_RIGHT * RTR, deg), RUBY_RIGHT_PX, 0.0, false);
-        }
         // As on the car, torque is the lower, open hand and power the upper one.
         let torque = (RT, t_deg(self.sat[1].value()));
-        self.draw_hand(p, &self.art.hand_torque, torque, 1.0, w);
-        self.draw_hand(p, &self.art.hand_power, (RT, p_deg(self.sat[0].value())), 1.0, w);
-        self.draw_hub(p, (RT, HUB), 1.0, w);
+        self.draw_hand(p, &self.art.hand_torque, torque, 1.0, light);
+        self.draw_hand(p, &self.art.hand_power, (RT, p_deg(self.sat[0].value())), 1.0, light);
     }
 
-    /// One hand (its hub and its angle in degrees) at a brightness: its shadow and its dark outline, then its sprite
-    /// (or a plain needle when its files are missing).
-    fn draw_hand(&self, p: &mut Painter<'_>, sprite: &Sprite, (c, deg): (Vec2, f32), level: f32, w: [f32; KEYS]) {
-        let turn = deg.to_radians();
-        if !sprite.ready() {
-            let len = 0.5 * sprite.frame.y - 6.0;
+    /// One hand (its pivot and its angle in degrees) at a brightness: its two shadows, which fall the way the lamps throw
+    /// them, then its metal (or a plain needle when its file is missing).
+    fn draw_hand(&self, p: &mut Painter<'_>, hand: &Hand, (c, deg): (Vec2, f32), level: f32, light: Light) {
+        if hand.metal.image.is_none() {
+            let len = -hand.metal.frame.min.y - 6.0;
             let wide = (0.05 * len).max(4.0);
             let needle = Shape::needle(c, (deg - 90.0).to_radians(), len, 0.15 * len, wide, 0.4 * wide);
             p.fill(&needle, self.palette.roles.ink.intensity(level));
             return;
         }
-        // Black copies need one key only: the light does not change a silhouette.
-        let flat = [1.0, 0.0, 0.0];
-        for (offset, alpha) in CAST {
-            art::turned(p, sprite, c + offset, turn, Color::BLACK.with_alpha(alpha), flat);
+        let (sin, cos) = light.swing_deg.to_radians().sin_cos();
+        for (cell, fall) in (0..).zip(hand.falls) {
+            let to = c + vec2(fall.x * cos - fall.y * sin, fall.x * sin + fall.y * cos);
+            hand.shade.cell(p, cell, (to, deg), Color::WHITE, 1.0);
         }
-        for offset in HAND_OUTLINE {
-            art::turned(p, sprite, c + offset, turn, Color::BLACK, flat);
-        }
-        art::turned(p, sprite, c, turn, Color::WHITE.intensity(level), w);
+        hand.metal
+            .turned(p, (c, deg), Color::WHITE.intensity(level), 1.0, light);
     }
 
-    /// The centre hands: revs under speed, as the real car's (references 07 and 09), and the turned
-    /// hub cap over both.
-    fn draw_centre_hands(&self, p: &mut Painter<'_>, w: [f32; KEYS]) {
-        self.draw_hand(p, &self.art.hand_rpm, (C, self.rev_deg()), LEVEL_CENTRE_HANDS, w);
-        self.draw_hand(p, &self.art.hand_speed, (C, self.speed_deg()), LEVEL_CENTRE_HANDS, w);
-        self.draw_hub(p, (C, HUB), 1.0, w);
-    }
-
-    /// The turned collar over the hands at `c`, `r` px in radius, and the soft shadow it casts on them.
-    fn draw_hub(&self, p: &mut Painter<'_>, (c, r): (Vec2, f32), level: f32, w: [f32; KEYS]) {
-        let k = r / HUB;
-        let [fall, reach] = HUB_SHADOW.map(|v| v * k);
-        let at = c + vec2(0.0, fall);
-        let dark = Color::BLACK.with_alpha(0.75);
-        let shade = Gradient::radial(at, reach)
+    /// The centre hands: revs under speed, as the real car's (references 07 and 09), and the turned cap over both.
+    fn draw_centre_hands(&self, p: &mut Painter<'_>, light: Light) {
+        let [fall, reach] = HUB_SHADOW;
+        let under = C + vec2(0.0, fall);
+        let dark = Color::BLACK.with_alpha(0.6);
+        let shade = Gradient::radial(under, reach)
             .stop(0.0, dark)
             .stop(0.66, dark)
             .stop(1.0, Color::BLACK.with_alpha(0.0));
-        p.fill(&Shape::circle(at, reach), shade);
-        let cap = self.art.hub_cap.scaled(k);
-        let metal = level * self.metal();
-        if !art::turned(p, &cap, c, 0.0, Color::WHITE.intensity(metal), w) {
-            p.fill(&Shape::circle(c, r), steel(c, r, metal));
-            p.fill(&Shape::circle(c, 0.3 * r), self.palette.roles.oled_black);
+        p.fill(&Shape::circle(under, reach), shade);
+        self.draw_hand(p, &self.art.hand_rpm, (C, self.rev_deg()), 1.0, light);
+        self.draw_hand(p, &self.art.hand_speed, (C, self.speed_deg()), 1.0, light);
+        let metal = self.metal();
+        if !self.art.hub_cap.draw(p, C, Color::WHITE.intensity(metal), light) {
+            p.fill(&Shape::circle(C, HUB), steel(C, HUB, metal));
+            p.fill(&Shape::circle(C, 0.3 * HUB), self.palette.roles.oled_black);
         }
     }
+}
+
+/// What the light of a heat stop does to the ring: what its steel is multiplied by, and what is screened on top, so that
+/// its bare steel ([`RING_STEEL`]) takes the stop's colour.
+fn heat_light(hot: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    let by_steel = hot.map(|c| c.mul_add(HEAT_BY_STEEL, (1.0 - HEAT_BY_STEEL) * c.min(RING_STEEL)));
+    let mut even = [0.0; 3];
+    for ((e, c), s) in even.iter_mut().zip(hot).zip(by_steel) {
+        *e = ((c - s) / (1.0 - s)).max(0.0);
+    }
+    (by_steel.map(|s| s / RING_STEEL), even)
 }
 
 /// The slot of a wordmark under the speed: as large as [`ROW_LOGO`] allows, and its lower corners
@@ -1326,7 +1128,7 @@ mod tests {
                 if dash.sig.rpm >= dash.sig.shift_rpm {
                     crossed = crossed.or(Some(i));
                 }
-                let (r, width, color) = dash.rev_line(pal);
+                let (r, width, color, _) = dash.rev_line(pal);
                 if width > 2.0 * LINE_W * 0.9 && color == pal.roles.ink {
                     assert!(
                         r - 0.5 * width >= 93.9 && r + 0.5 * width <= 102.1,
@@ -1386,8 +1188,19 @@ mod tests {
             assert!(stops.windows(2).all(|s| s[0].0 < s[1].0));
             assert_eq!((stops[0].0, stops[stops.len() - 1].0), (0.0, 1.0));
         }
-        // At zero rpm the ring is the bare steel: the heat adds nothing at rest.
-        assert_eq!(HEAT[0].1, [1.0; 3]);
-        assert_eq!(HEAT[0].2, [0.0; 3]);
+        // At zero rpm the ring is the bare steel: the heat changes nothing there.
+        let (by_steel, even) = heat_light(HEAT[0].1);
+        assert!(by_steel.iter().all(|k| (k - 1.0).abs() < 1e-6) && even.iter().all(|e| e.abs() < 1e-6));
+    }
+
+    #[test]
+    fn the_bare_steel_takes_each_heat_colour() {
+        for (_, hot) in HEAT.into_iter().chain(HEAT_LIMITER) {
+            let (by_steel, even) = heat_light(hot);
+            for ((k, e), want) in by_steel.into_iter().zip(even).zip(hot) {
+                let lit = k * RING_STEEL;
+                assert!((lit + e - lit * e - want).abs() < 1e-5, "{hot:?}");
+            }
+        }
     }
 }

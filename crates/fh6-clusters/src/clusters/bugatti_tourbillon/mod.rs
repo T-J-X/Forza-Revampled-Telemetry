@@ -73,34 +73,27 @@ const SUB_R: f32 = 57.0;
 /// The window at 6 o'clock, the real car's lens (board v2.9c, reference 02; the plate has the same
 /// opening): the straight top's y and its half width, the shoulders, and the round bottom's radius
 /// about the dial's centre.
-const WIN_TOP: f32 = 32.0;
-const WIN_TOP_HALF: f32 = 74.0;
-const WIN_SHOULDER: Vec2 = Vec2 { x: 119.0, y: 62.0 };
+const WIN_TOP: f32 = 33.2;
+const WIN_TOP_HALF: f32 = 91.0;
+const WIN_SHOULDER: Vec2 = Vec2 { x: 115.8, y: 62.6 };
 const WIN_ROUND: f32 = 180.0;
 /// Points of the window's outline (the top edge's two ends, then the round bottom from right to
 /// left), for the plate's procedural fallback.
 const WIN_POINTS: usize = 26;
 /// The red line's ring, the rev ring's polished inner bezel (board v2.9c).
 const ZONE_RING: f32 = 0.468 * R;
-/// The arbor's wheels lie deeper than the hub over them, so on reference 02 their axis is this far above its middle
-/// (px); from there both side wheels are equally far.
-const ARBOR_RISE: f32 = 1.35;
-/// The two long arms with their racks: what each turns about (px from the centre dial's middle) and how far from rest
-/// its hand stands in its picture (the recipe's `g::ARM_LEFT` at 0 km/h and `g::ARM_RIGHT` at 1,600 of 10,000 rpm).
-const ARM_LEFT: (Vec2, f32) = (Vec2 { x: -160.0, y: -50.0 }, 0.0);
-const ARM_RIGHT: (Vec2, f32) = (Vec2 { x: 155.0, y: -50.0 }, 43.2);
-/// The dial's opening round its two rings' movement: the inner edge of the speed scale (px from its middle).
-const OPENING: f32 = 0.699 * R;
 /// The four rubies round the hub (radius as a share of R, angle), each where the real one sits, and
 /// the share of the shift rpm from which it lights; then the small magenta one above the rev ring.
 const RUBIES: [(f32, f32, f32); 4] = [
-    (0.279, 0.0, 0.80),
-    (0.343, 87.7, 0.86),
-    (0.266, 180.0, 0.92),
-    (0.339, 271.2, 0.97),
+    (0.282, 0.0, 0.80),
+    (0.335, 85.0, 0.86),
+    (0.267, 180.0, 0.92),
+    (0.342, 275.0, 0.97),
 ];
+/// The train that turns the wheel under each of them: 0 the revs', 1 the speed's (`train.rs`).
+const TRAIN_OF: [usize; 4] = [0, 1, 0, 1];
 /// The right dial's four rubies stand this far from its centre (share of its radius).
-const RUBY_RIGHT: f32 = 0.30;
+const RUBY_RIGHT: f32 = 0.28;
 const RUBY_TOP: (f32, f32, f32) = (0.644, 0.0, 0.98);
 
 /// The rev hand's full sweep: from −135° (zero) over 270°.
@@ -660,14 +653,19 @@ mod tests {
                 assert!(a0 <= a + 1e-3, "lim {lim} pct {pct}");
                 assert!(zone::tip_deg(ZONE_RING) > 0.0 && zone::tip_deg(ZONE_RING) < 17.0);
             }
-            // No figure is lost on the bright steel of an upper tab: it is cut into it, or has a seam round it.
+            // A figure whose middle lies near a tab's edge has a seam round it, one well on a tab or on the ring has none.
             for k in (0..=s.top_k).step_by(s.numeral_step() as usize) {
                 let deg = s.angle(k as f32 * 1000.0);
-                let off = (deg.abs() - 45.0).abs().to_radians() * draw::FIGURE_RING * R;
-                match draw::setting(deg, if k < 10 { 1 } else { 2 }) {
-                    draw::Setting::Tab => assert!(off < 2.4 && k < 10, "limiter {lim}: {k} is cut off the tab"),
-                    draw::Setting::Edge => assert!(off < 18.0, "limiter {lim}: {k} has a seam on the ring"),
-                    draw::Setting::Ring => assert!(off > 14.0, "limiter {lim}: {k} lies on a tab"),
+                let off = (deg.abs().rem_euclid(90.0) - 45.0).abs().to_radians().sin() * draw::FIGURE_RING * R;
+                match draw::over_tab_edge(deg, if k < 10 { 1 } else { 2 }) {
+                    true => assert!(
+                        (4.0..20.0).contains(&off),
+                        "limiter {lim}: {k} has a seam, {off} px off a tab"
+                    ),
+                    false => assert!(
+                        !(8.0..16.0).contains(&off),
+                        "limiter {lim}: {k} crosses a tab's edge, {off} px"
+                    ),
                 }
             }
             // Numeral spacing along the figures' ring stays over 18 px.
@@ -677,20 +675,17 @@ mod tests {
     }
 
     #[test]
-    fn the_cars_own_scale_has_no_figure_on_a_tab_and_one_of_nine_thousand_has_two() {
-        let on = |limiter: f32| {
+    fn the_usual_scales_have_no_figure_across_a_tabs_edge() {
+        for limiter in [5500.0, 8700.0, 9000.0, 11_500.0] {
             let s = RevScale::for_limiter(limiter);
-            (0..=s.top_k)
-                .step_by(s.numeral_step() as usize)
-                .filter(|k| {
-                    draw::setting(s.angle(*k as f32 * 1000.0), if *k < 10 { 1 } else { 2 }) != draw::Setting::Ring
-                })
-                .collect::<Vec<_>>()
-        };
-        assert!(on(9000.0).is_empty());
-        assert_eq!(on(8700.0), [3, 6]);
-        assert_eq!(on(5500.0), [2, 4]);
-        assert_eq!(on(11_500.0), [4, 8]);
+            for k in (0..=s.top_k).step_by(s.numeral_step() as usize) {
+                let deg = s.angle(k as f32 * 1000.0);
+                assert!(
+                    !draw::over_tab_edge(deg, if k < 10 { 1 } else { 2 }),
+                    "limiter {limiter}: {k}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -810,13 +805,18 @@ mod tests {
     }
 
     #[test]
-    fn both_side_wheels_mesh_and_the_rubies_light_in_order() {
-        // From the arbor's axis both side wheels stand equally far, near enough for their teeth to meet and too far
-        // for a tip to touch the other's root (23.4 and 25.6 px, `g::WHEEL` and `g::WHEEL_HUB` in the recipe).
-        let up = RUBIES[0].0 * R - ARBOR_RISE;
-        let down = RUBIES[2].0 * R + ARBOR_RISE;
-        assert!((up - down).abs() < 0.1, "{up} {down}");
-        assert!(up < 30.0 + 32.0 && up > 23.4 + 32.0 && up > 25.6 + 30.0);
+    fn the_wheels_in_mesh_turn_with_the_revs_and_the_others_clear_them() {
+        // The tips of the arbor's wheel and of a side wheel, px from their middles (the film's `wheel40` and `wheel24`).
+        let reach = 36.0 + 28.5;
+        for (i, (r, _, _)) in RUBIES.iter().enumerate() {
+            let meshes = r * R < reach;
+            assert_eq!(meshes, i % 2 == 0, "ruby {i} stands {} px from the arbor", r * R);
+            assert_eq!(TRAIN_OF[i] == 0, meshes, "wheel {i}");
+        }
+    }
+
+    #[test]
+    fn the_rubies_light_in_order() {
         let from = RUBIES.map(|r| r.2);
         assert!(from.windows(2).all(|f| f[0] < f[1]) && from[3] < RUBY_TOP.2);
         assert!(RUBY_TOP.2 + 0.02 <= 1.0, "every ruby is lit at the shift point");

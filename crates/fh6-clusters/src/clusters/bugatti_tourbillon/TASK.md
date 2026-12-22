@@ -10,7 +10,7 @@
 
 ## Next action
 
-Item 11 below: the still plate, the hands, the hub, the stones and their red light rendered from the film's scene, and one sheet beside the film for TJX, before any code. The order of the Project Lead is `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`; where it and `film-grade-hardware` differ, the order holds.
+Item 11 below, its code: the film's metal stands in the dash (`art.rs`, `train.rs`, `draw.rs`, 26 pictures in `assets/clusters/bugatti_tourbillon/`). Next: look at the stills beside the film at 1:1 and put right what differs; then the recipe that writes these pictures; then item 8. The order of the Project Lead is `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`; where it and `film-grade-hardware` differ, the order holds.
 
 ## Left, in order
 
@@ -60,7 +60,13 @@ Done when: Lead · Design says yes, and the hands read at 4.5:1 against the cros
 ### 11. The film's hardware (comes before items 8 and 9)
 Lane: the 3070, a review, TJX.
 The still plate rendered once from the film's own scene (its parts, metal, lights, exposure and view) at twice its size on the screen, without hands, lit stones or anything that changes. Hands, hub, stones and their red light as layers from the same scene in the same metal; the kit draws the hands' shadow by their height; no even outline round anything. Where the recipe has changed since the film (movement, rev ring, right dial, housing colour), the film's version comes back. Highlights at most .35 and p95 at most .20, held by a knee at the top, never by lifting the body. If the shift ring or the heat colour needs the metal ring lit, it is lit as a lamp over the dark ring.
-State, 2026-12-22, 21:27 UTC: the Project Lead's yes for the metal came at 20:58 (hands three times as bright, rims held at 0.35, stones at rest as dark as the film's, the line inside the rev ring becomes the ring's own polished lip or goes). The final layers and the turning parts are in the card's line. Next: `art.rs` with a strip of pictures per turning part, `train.rs` with the film's wheels (40 teeth in the middle, four of 30, four of 18), `draw.rs` in the order of the layers, then the recipe writes the same files, then goldens and the panel.
+State, 2026-12-22, 22:10 UTC: the Project Lead's yes for the metal came at 20:58 (hands three times as bright, rims held at 0.35, stones at rest as dark as the film's, the line inside the rev ring becomes the ring's own polished lip or goes). Both renders are done and stand on the film's picture (median 1.6 of 255 at the screen's size). The code is written; the pictures come from `post.py` on the drive.
+Left of this item, in order:
+1. Look at the stills beside the film at 1:1: stones, lip, shadows of the hands, heat at build-up, shift and limiter, the stones' light.
+2. The recipe writes the same files: parts of `ec65a6fa`, the film's layer script as a Rust string constant, the work of `post.py` in Rust. Check: the scene's JSON against the film's `hero_bugatti_*.json`, the pictures against these.
+3. Rows to Asset check, board v3.0a in Penpot.
+4. This dash's row in `binnacle.rs` (its own case, `cased`), after `origin/main` is merged in: what it stands on when the car's display is only dimmed (TJX, 2026-12-22, 21:50 UTC). Letters stay print that the code draws, but for the three engravings in the metal (1/250, CRAFTED BY TJX, 99 to infinity).
+5. The pages that still tell the old hardware: `AGENTS.md`, `SKILLS.md`, `spec.md`, `RESEARCH.md`, `HANDOVER.md`.
 
 How (worked out on 2026-12-22; the proof's scripts and layers: `look/tjx_2026-12-22/`):
 - **Scene:** the part builders of recipe `ec65a6fa` (its `build_exploded`, floors in gunmetal) hold all 45 kinds of parts of the film's scene. The film adds: stones as pressed spheres (radius 7.8 and 5.4 px, height 0.62, clear coat, glow 3.2), four soft lamps round the plate, every lamp 2.2 times as far away and as large. Seen straight on without a lens, 3 stops down, as rendered: no grade, no lift. **Light of the film's shot (found 2026-12-22, 21:18 UTC):** the whole rig turned 25 degrees to the left, the library's swing position 1 (key 290, rim 110, walls 335, 65, 155 and 245 degrees), every lamp at its normal strength. The dash's rest picture uses that rig; its light swings from there to 50 left and to 0.
