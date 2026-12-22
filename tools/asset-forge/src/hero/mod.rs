@@ -23,6 +23,7 @@
 //! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
 //!   limits Tools · Asset check reads, also as `asset-forge gate <png>...`.
 //! - [`look`]: `asset-forge hero-scene`, trials of lights, finishes and edges with no build.
+//! - [`preview`]: `--preview <folder>`, a scene's shape and light in seconds without the card.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
 //! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
@@ -42,6 +43,7 @@ pub mod lettering;
 pub mod look;
 pub mod mat;
 pub mod part;
+pub mod preview;
 pub mod rig;
 pub mod scrim;
 pub mod sdxl;
@@ -298,9 +300,9 @@ impl Scene {
 
     /// Renders into `out` (skipped when the same scene was already rendered there), then
     /// converts the EXR data passes to PNG. GPU jobs run one at a time; a failed render is
-    /// retried once (another chat may have been holding the 8 GB card).
+    /// retried once (another chat may have been holding the 8 GB card). A run with `--preview` draws the
+    /// scene as [`preview`] does instead, and stops.
     pub fn render(&self, paths: &Paths, out: &Path) -> Result<Rendered> {
-        std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
         let mut params = self.to_json(out);
         if let Some(picture) = &self.rig.env {
             // Without the picture Blender would light the plate with an even grey and not say so. A
@@ -325,6 +327,10 @@ impl Scene {
         let fresh = std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp)
             && beauty.iter().chain(&light).all(|p| p.is_file());
         if !fresh {
+            if let Some(folder) = &paths.preview {
+                return Err(preview::show(self, folder)?);
+            }
+            std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
             let name = format!("hero_{}", self.name);
             if let Err(first) = crate::blender::run(paths, &name, bpy::HERO, &params) {
                 eprintln!("  {name}: retrying once after: {first}");

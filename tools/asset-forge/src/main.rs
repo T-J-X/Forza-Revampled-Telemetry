@@ -12,6 +12,10 @@
 //! cargo run --release -p asset-forge -- tile-vet <png>...  # does a tile wrap, with no copied border and no stamp?
 //! cargo run --release -p asset-forge -- gate <png or folder>... [--level normal|print|live] [--rim cx,cy,inner,outer] # would these plates come back?
 //! ```
+//! `--preview <folder>` before any command that renders draws its first scene that is not up to date into
+//! that folder instead, in seconds and without the card, and stops ([`hero::preview`]): shape, heights,
+//! layout and lamps, before a job queues.
+//!
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
 //! seed) matches `assets/forge.lock.json` and its files exist.
 //!
@@ -145,7 +149,7 @@ fn main() -> ExitCode {
     let done = run(&args);
     blender::close();
     match done {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) | Err(ForgeError::Previewed(_)) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("asset-forge: {e}");
             ExitCode::FAILURE
@@ -153,8 +157,9 @@ fn main() -> ExitCode {
     }
 }
 
-/// Takes `--lane <local|cloud>` and `--masters <snake_name>` out of the arguments (they may
-/// stand anywhere) and applies them, or `FH6_GPU_LANE` and `FH6_MASTERS` when they are absent.
+/// Takes `--lane <local|cloud>`, `--masters <snake_name>` and `--preview <folder>` out of the arguments
+/// (they may stand anywhere) and applies them, or `FH6_GPU_LANE` and `FH6_MASTERS` for the first two
+/// when they are absent.
 fn globals(paths: &mut paths::Paths, args: &[String]) -> Result<Vec<String>> {
     globals_from(
         paths,
@@ -178,15 +183,15 @@ fn globals_from(
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            flag @ ("--lane" | "--masters") => {
+            flag @ ("--lane" | "--masters" | "--preview") => {
                 let value = it
                     .next()
                     .cloned()
                     .ok_or_else(|| ForgeError::Usage(format!("{flag} needs a value")))?;
-                if flag == "--lane" {
-                    lane = Some(value);
-                } else {
-                    masters = Some(value);
+                match flag {
+                    "--lane" => lane = Some(value),
+                    "--masters" => masters = Some(value),
+                    _ => paths.preview = Some(value.into()),
                 }
             }
             _ => rest.push(arg.clone()),
@@ -566,6 +571,18 @@ mod tests {
         )
         .unwrap();
         assert_eq!(paths.lane, lane::Lane::Local);
+    }
+
+    #[test]
+    fn a_run_that_previews_starts_neither_blender_nor_comfyui() {
+        let (rest, paths) = parse(&["build", "--preview", "looks", "--set", "glass"]);
+        assert_eq!(rest.unwrap(), args(&["build", "--set", "glass"]));
+        assert_eq!(paths.preview.as_deref(), Some(Path::new("looks")));
+        assert!(paths.may_start("Blender").is_err());
+        assert!(comfy::Comfy::connect(&paths).is_err());
+        assert!(blender::run(&paths, "nothing", "", &serde_json::json!({})).is_err());
+        assert!(parse(&["doctor"]).1.may_start("Blender").is_ok());
+        assert!(parse(&["doctor", "--preview"]).0.is_err());
     }
 
     #[test]
