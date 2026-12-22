@@ -38,7 +38,7 @@ pub(super) const PLATE: (usize, usize) = (4864, 3328);
 /// above the glass. The camera stands lower, so only mirrors see it.
 const CARD: [f32; 2] = [4096.0, 4096.0 * 832.0 / 1216.0];
 const CARD_Y: f32 = -40.0;
-const CARD_Z: f32 = 5000.0;
+pub(super) const CARD_Z: f32 = 5000.0;
 /// Its brightness where the plate is white.
 const RADIANCE: f32 = 8.0;
 /// How far it slides along the dash when the light swings 25 degrees with the car's lateral g.

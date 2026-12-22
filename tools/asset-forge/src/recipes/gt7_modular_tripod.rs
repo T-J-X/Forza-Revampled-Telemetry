@@ -26,7 +26,7 @@
 //!   wall. The live parts (lit lenses and tip strobe, fill bands, red zone, limiter mark,
 //!   numerals and ticks, whose scale follows the car, kerb rings, sub-gauges, digits, page
 //!   content, pedal fills, telltale light) are the cluster's vectors over it. Rendered
-//!   orthographic at 2 px per 4K px at the virtual light's rest azimuth and its swing,
+//!   orthographic at 3 px per 4K px at the virtual light's rest azimuth and its swing,
 //!   box-filtered to 1:1, and every highlight rolled off under the glint cap.
 //! - **The gear+1 box (Blender), two sprites:** the empty window GT7 keeps beside the gear at
 //!   rest, and the red key lit from below that shows from the shift point; the cluster places
@@ -37,7 +37,7 @@
 mod room;
 mod trim;
 
-use super::gt7_hood_pro::{arc_band, file_name, key_azimuth, MASTER_SCALE, SAMPLES};
+use super::gt7_hood_pro::{arc_band, file_name, key_azimuth, SAMPLES};
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;
@@ -50,6 +50,9 @@ use crate::img;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use trim::{band, roll, Band};
+
+/// Render px per 4K px: the rings' lips are 1.3 px wide, and at 2 their corners still broke up.
+const MASTER_SCALE: f32 = 3.0;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/gt7_modular_tripod";
@@ -211,6 +214,13 @@ const GLASS_HAZE: f32 = 0.055;
 const POD_CROWN: ([f32; 2], f32) = ([2.4, 11.0], 0.3);
 const DIAL_CROWN: ([f32; 2], f32) = ([5.5, 5.5], 0.5);
 const MFD_CROWN: ([f32; 2], f32) = ([3.6, 5.0], 0.4);
+
+/// The ring of soft boxes over the metal ([`rig`]): how high they stand (degrees), their size
+/// (shares of the plate's width) and power, and how far they lean to the light's side.
+const RING_EL: f32 = 55.0;
+const RING_SIZE: f32 = 0.95;
+const RING_POWER: f32 = 0.35;
+const RING_LEAN: f32 = 0.45;
 
 /// The exposure (stops): the metals keep their measured reflectance and the camera stops down.
 const EXPOSURE: f32 = -3.0;
@@ -442,13 +452,19 @@ fn wall() -> Mat {
         .set("spec", 0.2)
 }
 
-/// The windows' and the lenses' dark glass.
+/// The windows' dark glass.
 fn pane() -> Mat {
     Mat::new("dielectric", "gt7mt_window_glass")
         .color([0.02, 0.02, 0.0225])
         .rough(0.3)
         .set("coat", 1.0)
         .set("coat_rough", 0.02)
+}
+
+/// The lamps' and the buttons' domes: the same glass, satin, so the garage is a soft sheen on
+/// them and never a figure behind a pictogram.
+fn lamp_glass() -> Mat {
+    pane().set("coat_rough", 0.14).named("gt7mt_lamp_glass")
 }
 
 /// An unlit LED lens cap: smoked clear plastic.
@@ -470,8 +486,10 @@ fn rail() -> Mat {
 }
 
 /// The rig over a plate `span` px wide: a warm key and a cool rim for the edges, a low kicker,
-/// and four large dim boxes round the dash that the rolled edges mirror, so a part's outline
-/// never drops out on its dark side. No overhead light: the glasses would show it as grey.
+/// four large dim boxes round the dash, and over them a ring of eight soft boxes that lights
+/// every land and lip all the way round, brightest at the top left. The ring stands
+/// [`RING_EL`] high: lower than anything a glass mirrors, so the metal gets its light and the
+/// smoked glass stays dark. No overhead light, for the same reason.
 fn rig(span: f32, at: [f32; 2]) -> Rig {
     let key = SWING[0];
     let boxed = |mut l: Light, size: [f32; 2]| {
@@ -479,8 +497,13 @@ fn rig(span: f32, at: [f32; 2]) -> Rig {
         l
     };
     let round = |name, az: f32, share: f32| Light::soft(name, az, 30.0, 2.2 * span, 1.3 * span, 0.18 * share);
+    let ring = (0..8).map(|i| {
+        let az = 45.0 * i as f32;
+        let share = 1.0 - RING_LEAN + RING_LEAN * (az + 100.0).to_radians().cos();
+        Light::soft("ring", az, RING_EL, 2.2 * span, RING_SIZE * span, RING_POWER * share)
+    });
     Rig {
-        lights: vec![
+        lights: [
             Light::soft("key", key, 38.0, 2.2 * span, 0.35 * span, 2.6).tint([1.0, 0.97, 0.92]),
             boxed(Light::soft("rim", key + 180.0, 14.0, 1.8 * span, 0.0, 2.0), [1.4, 0.08]).tint([0.85, 0.93, 1.0]),
             boxed(Light::soft("kick", key + 95.0, 18.0, 1.8 * span, 0.0, 1.0), [1.0, 0.08]).tint([1.0, 0.9, 0.8]),
@@ -488,7 +511,10 @@ fn rig(span: f32, at: [f32; 2]) -> Rig {
             round("box_left", 180.0, 1.0),
             round("box_right", 0.0, 0.45),
             round("box_foot", 90.0, 0.35),
-        ],
+        ]
+        .into_iter()
+        .chain(ring)
+        .collect(),
         hdri: 0.0,
         hdri_rot: key,
         target: [at[0], at[1], 0.0],
@@ -630,7 +656,7 @@ fn lens(s: &mut Scene, name: &str, c: [f32; 2], r: f32) {
         trim::ring(&bezel, r),
         frame_mats(),
     ));
-    // The lens: a low dome that shows the whole garage in small.
+    // The lens: a low satin dome.
     let mut dome = Profile::new();
     dome.points.extend((0..=24).map(|i| {
         let t = i as f32 / 24.0;
@@ -641,7 +667,7 @@ fn lens(s: &mut Scene, name: &str, c: [f32; 2], r: f32) {
             sharp: false,
         }
     }));
-    s.add(Part::lathe(&format!("{name}_lens"), c, 0.0, dome, vec![pane()]));
+    s.add(Part::lathe(&format!("{name}_lens"), c, 0.0, dome, vec![lamp_glass()]));
 }
 
 /// Where each glass of a view lies, its half size, and its crown ([`room::glass`]).
@@ -1068,6 +1094,29 @@ mod tests {
             assert_eq!(s.parts.iter().filter(|p| p.name == "ceiling").count(), 1);
             assert_eq!(s.rig.lights[0].name, "key");
         }
+    }
+
+    #[test]
+    fn no_glass_mirrors_the_ring_of_lights() {
+        // The steepest a glass leans is at its rim; it mirrors twice that off the vertical.
+        let steepest = glasses()
+            .into_iter()
+            .flat_map(|(_, half, spread, bulge)| {
+                [0, 1].map(|i| half[i] * (spread[i] - 1.0) * (1.0 + bulge) / (2.0 * room::CARD_Z))
+            })
+            .fold(0.0, f32::max);
+        let mirrored = 2.0 * steepest.atan().to_degrees();
+        let lowest_edge = 90.0 - RING_EL - (0.5 * RING_SIZE / 2.2).atan().to_degrees();
+        assert!(mirrored + 5.0 < lowest_edge, "{mirrored} {lowest_edge}");
+        // The light keeps its side: the top left is the bright one.
+        let ring: Vec<_> = rig(SPAN, [0.0; 2])
+            .lights
+            .into_iter()
+            .filter(|l| l.name == "ring")
+            .collect();
+        assert_eq!(ring.len(), 8);
+        let at = |az: f32| ring.iter().find(|l| (l.az - az).abs() < 0.5).map_or(0.0, |l| l.power);
+        assert!(at(270.0) > 3.0 * at(90.0) && at(90.0) > 0.0);
     }
 
     #[test]
