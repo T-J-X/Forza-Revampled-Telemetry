@@ -713,6 +713,8 @@ Category **Retro** · target `recreation` · family Sci-Fi · catalog row 19 · 
 
 **Category note.** Its rebuild recreates the Panoramic Digital Meter of the Toyota Supra (A70).
 
+**The brief below is history** (Lead · Design, 2026-12-16): the octagon, the chevrons and the pod strip are gone. The design is in the dash's [`AGENTS.md`](../../../crates/fh6-clusters/src/clusters/retro_cyber/AGENTS.md) and in [`families/sci-fi.md`](../../../docs/design/families/sci-fi.md).
+
 Design board (recorded before the re-cut): Penpot `07 · RetroCyber` (`6fe75c5e-bb22-8084-8008-fd924684ddca`) · `mockups/RetroCyber/index.html`.
 
 A vacuum-fluorescent tube in a machined housing: a 10 px gunmetal chamfer45 ring with light-driven 28 px chamfers around a 1380x500 #000000 cavity. Four VFD layers: Seg7 phosphor (0 px); a 6 px hex grid that only modulates lit phosphor; five 1 px filament wires seen as dark lines across lit segments (+1 px); front glass shown only by a light-driven crescent and 1 px rim, never a tint (+3 px). Rank 1: octagon-bay Seg7 gear, cap 220, 45% white core, under a 38 px slanted 15-pod strip. Rank 2: Seg7 speed, cap 112, ghost 8s. Rank 3: a 24-chevron rising arc, 14 primary, 6 secondary, 4 accent. Rank 4: unglowing THR/BRK/BST columns and a 13x5 dot G-scope. Scanlines multiply emission.
@@ -1464,7 +1466,7 @@ TJX, 2026-11-28: "the fluid ones i want real geomatry and maths going on". This 
 | `SynthwaveOutrun` (Retro) | Perspective of a ground-plane grid | A line at depth z sits f H_e ÷ z under the horizon. On a curve it shifts by κz² ÷ 2. | f = 900 px, eye height 1.2 m: lines at 5, 10, 20 and 40 m sit 216, 108, 54 and 27 px under the horizon. |
 
 ## Code re-cut
-The code re-cut brought the code level with this page on 2026-11-28: `catalog.rs` holds the 72 rows with their category, shelf, target and build number, and the 24 added dashes have their themes (48 to 71), scaffold modules, registry rows, goldens, telemetry-matrix rows and empty asset-forge recipes. It was one Rust thread, started by the coordinator, and used no dash slot. What it did, for the record:
+The code re-cut brought the code level with this page on 2026-11-28: `catalog.rs` holds the 72 rows with their category, shelf, target and build number, and the 24 added dashes have their themes (48 to 71), scaffold modules, registry rows, goldens, telemetry-matrix rows and empty asset-forge recipes. It was one Rust thread, started by the coordinator, and used no dash slot. A later row needs the same files: `git show --stat f620c378` (row 74) lists them. What the re-cut did, for the record:
 
 **The 24 added dashes.** Keys are final from the moment the re-cut is requested; afterwards only a display name or an OSD label may change. Theme values and catalog rows follow the build order of the added dashes.
 

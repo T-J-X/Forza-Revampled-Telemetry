@@ -108,7 +108,7 @@ Source: `D:\FH6\orchestrators\DASH-PIPELINE.md`. TJX: "every single new dash clu
 | # | Step | Gate |
 |---|---|---|
 | 1 | Deep research, 3 to 4 hours: the real display from 15+ sources and several angles; its motion (frames from real video timing the start-up, shift light, limiter and gear change); its rev indication (which part of the form carries it, the real redline and cut, RL1); each physical part's material with close-ups mapped to the Blender cookbook and ComfyUI prompts; what to beat (the 5 benchmarks plus the best shipped dash of its family); the frozen feature inventory, each element tied to its telemetry field | `research-scout-lead`, then the orchestrator's yes/no |
-| 2 | Penpot board: 4 states per view at 4K; real, board and target side by side; the rev limiter in the form; the logo zone filled; motion notes | orchestrator R0, then Lead · Design (may hold within 1 hour) |
+| 2 | Penpot board: 4 states per view at 4K; real, board and target side by side; the rev limiter in the form; the logo zone filled; motion notes | orchestrator R0, then Lead · Design (may hold within 1 hour); a point passed as "carry into code" is answered by name at gates 4 and 6 |
 | 3 | ComfyUI, then Blender, through `gpu-lock` | Tools · Asset check passes every master |
 | 4 | First build and direction check | orchestrator's yes/no on the look |
 | 5 | Build and verify: code, the goldens run on GitHub green (`docs/goldens.md`), `dash_gates`, the live bench, renders on 3 cars (low-rev, high-rev, EV) | everything green |
@@ -120,7 +120,7 @@ Source: `D:\FH6\orchestrators\DASH-PIPELINE.md`. TJX: "every single new dash clu
 **The review loop: always back to the board** (TJX: "always going back to the penpot board if the review is not happy and tweaking things etc"). When any review is not happy (a no at the step 1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code:
 1. Tweak the board: the parts the finding names, plus anything they touch. Export before and after.
 2. The orchestrator re-checks the changed parts against R0 and the finding.
-3. Changed hardware or material means new ComfyUI or Blender plates, then Tools · Asset check.
+3. Changed hardware or material means new ComfyUI or Blender plates, then Tools · Asset check. A material other than the approved board's needs Lead · Design's yes before you make it.
 4. Rebuild; re-run only the lines that failed, plus any line the change could affect.
 5. Log the loop in `HISTORY.md`: the finding, the board before and after, what changed downstream.
 

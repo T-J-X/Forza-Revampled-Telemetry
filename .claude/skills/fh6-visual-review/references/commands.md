@@ -127,6 +127,8 @@ $VR render-svg r2_cockpit.svg --background none --out D:/FH6/dashes/gt3_rs_apoge
 
 Draws an SVG board to a 3840x2160 PNG on the CPU (resvg), with every font in `assets/fonts/` (101 OFL files) and any `--fonts DIR` you add: no browser, no Penpot writer tab (about 1 GB of RAM each) and no GPU lock, so a board can be drafted and iterated while the card is busy with ComfyUI or Blender. Penpot stays the design file: the reviewed final goes there (TJX, 2026-11-28: board first, then code).
 
+Read the SVG before the picture. A blurred glow (`filter=`) on a tick, strip, needle or screen edge, or a red span at a fixed rpm, held three boards at R0 (12-09 to 12-15).
+
 - Write the SVG at `width="3840" height="2160"` in frame pixels, so its numbers are the `Geom` table's; another size is scaled to fit and centred, with a note when the aspect differs. `--size WxH` draws at another size.
 - The background is OLED black unless `--background #RRGGBB` or `none` (transparent, straight alpha) says otherwise.
 - `--guide` also writes `<board>_guide.png`: the cockpit `[3]` envelope 1440x560 from (1200, 1515) with its anchor (1920, 1835), and the hood `[4]` envelope 1760x400 from (1040, 1540) with its anchor (1920, 1760), read from `data/design_tokens.json` (CATALOG.md, "Design boards").
