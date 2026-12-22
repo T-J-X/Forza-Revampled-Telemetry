@@ -36,6 +36,9 @@ use crate::img;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+#[cfg_attr(not(test), allow(dead_code))]
+mod scene;
+
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/skyline_r34_mfd";
 /// This dash's folder name inside the Drive masters folder.

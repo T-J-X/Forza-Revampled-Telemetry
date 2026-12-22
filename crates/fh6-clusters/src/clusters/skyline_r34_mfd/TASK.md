@@ -11,7 +11,7 @@
 
 ## Next action
 
-Write the unit as one scene in `tools/asset-forge/src/recipes/skyline_r34_mfd/scene.rs` (hood, aluminium, both wells, needles and MFD housing), after the eight points of the R0 report (AGENTS.md, "R0 report"), out of the film's ready parts. A test of it writes the scene's JSON; `asset-forge hero-scene` out of this branch's own build draws it, with no build between two looks. Render it quickly and small, lay it on the sheet of `beside_film.py` with `boards\v4.2\check\env_rev_d_limiter_on.png` beside it, and send both to Lead · Design before the high-quality render.
+The unit stands as one scene in `tools/asset-forge/src/recipes/skyline_r34_mfd/scene.rs` (hood, aluminium, both wells, needles, MFD housing). `R34_SCENES=<folder>` before `cargo test -p asset-forge skyline_r34_mfd` writes its two JSON files; `asset-forge hero-scene` out of this branch's own build draws them. The first look test (`renders\2026-12-22_look-unit1`, job `tools\r34-look1.sh` on D:) is in line for the card. When it is drawn: put plate, print (`boards\v4.2\print\png\env_02_mid_cruise.png`, made by `make_print.mjs`) and lamps together with `tools\compose.py`, look at it beside TJX's film with `beside_film.py` and beside the car's photo, correct the scene by the eight points of the R0 report (AGENTS.md), then send the sheet with `boards\v4.2\check\env_rev_d_limiter_on.png` beside it to Lead · Design, before any high-quality render. In that message say that the torque row has no red mark unless the driver sets one.
 
 ## Left, in order
 
