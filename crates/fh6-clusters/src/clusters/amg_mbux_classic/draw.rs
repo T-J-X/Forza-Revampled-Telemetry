@@ -1,4 +1,4 @@
-//! How AmgMbuxClassic is drawn: the light and the print of board v3.7. Every size, place and level
+//! How AmgMbuxClassic is drawn: the light and the print of board v3.9. Every size, place and level
 //! is the board's; what belongs to a scale is in [`super::geom`].
 //!
 //! The board blends its opacities in sRGB and the kit blends in linear light, so a board opacity
@@ -11,12 +11,12 @@ use super::page::{self, Page};
 use super::plates::GLASS_END;
 use super::{AmgMbuxClassic, Face};
 use crate::common::face_light;
-use fh6_core::FaceLight;
+use fh6_core::{FaceLight, LogoZone};
 use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Align, Cap, Color, Gear, Gradient, Painter, Palette, Rect, Shadow, Shape, SpeedUnit, StackStr, Stroke,
-    TextStyle, Vec2,
+    vec2, Affine, Align, Cap, Color, Gear, Gradient, ImageId, ImagePaint, Paint, Painter, Palette, Rect, Shadow, Shape,
+    SpeedUnit, StackStr, Stroke, TextStyle, Vec2,
 };
 use std::fmt::Write as _;
 
@@ -25,6 +25,19 @@ const SLANT: f32 = 0.267_949;
 /// The red light of a scale dies away behind the needle: down to this share, over this many degrees.
 const FALL_TO: f32 = 0.30;
 const FALL_DEG: f32 = 26.0;
+/// The symbols' middle in the open foot of a dial, and how far their own feet lie under it.
+const SIGN_Y: f32 = 152.0;
+const PUMP_FOOT: f32 = 12.8;
+const TREAD_FOOT: f32 = 12.0;
+/// The display's floor shows a symbol's foot again: from this board opacity to nothing, this deep.
+const FLOOR_TOP: f32 = 0.32;
+const FLOOR_DEPTH: f32 = 7.5;
+/// The same for the logo, with a gap under its letters. Its file is clear round them: 29 of the
+/// 1,024 pixels of its longer side.
+const LOGO_TOP: f32 = 0.34;
+const LOGO_DEPTH: u8 = 8;
+const LOGO_GAP: f32 = 5.0;
+const LOGO_BORDER: f32 = 29.0 / 1024.0;
 /// The kit's gradients hold this many stops.
 const STOPS: usize = 8;
 /// The gear's middle in its dial, and its font size.
@@ -544,19 +557,25 @@ impl AmgMbuxClassic {
         slanted_text(p, polar(185.5, GAUGE_RIGHT + 0.6), marks[1], mark(last));
         let print = if on { ink.print } else { ink.print_off };
         let sign = if warn { ink.amber } else { print };
-        let name = match kind {
+        // Both symbols stand at one height, as on the car, and show again in the display's floor.
+        let (name, x, foot, symbol): (_, _, _, Symbol) = match kind {
             Tank::Fuel => {
                 slanted_text(p, vec2(0.0, 188.5), "1/2", mark(ink.mark));
-                pump(p, vec2(-32.0, 152.0), sign, ink.black);
-                ("FUEL", 152.0)
+                ("FUEL", -32.0, PUMP_FOOT, pump)
             }
-            Tank::Tyre => {
-                tread(p, vec2(-31.0, 160.0), sign, ink.black);
-                ("TYRE", 160.0)
-            }
+            Tank::Tyre => ("TYRE", -31.0, TREAD_FOOT, tread),
         };
+        p.scoped(|p| {
+            p.translate(vec2(x, SIGN_Y));
+            symbol(p, sign.into(), ink.black.into());
+            if on {
+                p.transform(&mirror(foot + 0.5));
+                let (light, dark) = floor_light(foot, sign, ink.black);
+                symbol(p, light.into(), dark.into());
+            }
+        });
         let label = self.print_face().at(25.0, print).tracking(1.2 / 25.0);
-        p.text(vec2(15.0, name.1 + 0.6), name.0, &label);
+        p.text(vec2(15.0, SIGN_Y + 0.6), name, &label);
     }
 
     /// The centre page, open between two thin lines: this car's trip, or the menu until the car
@@ -599,8 +618,8 @@ impl AmgMbuxClassic {
                     &figure.digits(58.0, ink.figure),
                 );
                 p.text(vec2(0.0, -57.0), distance, &self.bold_face().at(27.0, ink.print));
-                fading_rule(p, -32.0, -158.0, -58.0, ink.lit);
-                fading_rule(p, 32.0, 158.0, -58.0, ink.lit);
+                fading_rule(p, -32.0, -158.0, -58.0, ink.red);
+                fading_rule(p, 32.0, 158.0, -58.0, ink.red);
                 let label = small.at(24.0, ink.print).tracking(0.3 / 24.0);
                 for (x, value, name) in [
                     (-119.0, self.trip.time.as_str(), "drive time"),
@@ -645,14 +664,26 @@ impl AmgMbuxClassic {
             };
             p.text(STRIP_AT + vec2(STRIP_PITCH * i as f32, 0.0), letter, &style);
         }
-        fading_rule(p, -150.0, -190.0, STRIP_AT.y - 1.0, ink.lit);
-        fading_rule(p, 150.0, 190.0, STRIP_AT.y - 1.0, ink.lit);
+        fading_rule(p, -150.0, -190.0, STRIP_AT.y - 1.0, ink.red);
+        fading_rule(p, 150.0, 190.0, STRIP_AT.y - 1.0, ink.red);
         let style = LogoStyle {
             tint: ink.logo,
             text: ink.logo.into(),
             ..LogoStyle::new(self.faces.wide)
         };
-        logo::draw(p, LOGO, &self.logo, &style);
+        let at = logo::draw(p, LOGO, &self.logo, &style);
+        // Without the picture's texture its name stands there instead, and names have no mirror image.
+        let loaded = |image: &ImageId| p.images().source_size(*image).is_some();
+        if let Some(image) = self.logo_alone().filter(loaded) {
+            mirror_logo(p, image, at, ink.logo);
+        }
+    }
+
+    /// The car's logo when it stands in its zone as a picture, without a driver's name.
+    fn logo_alone(&self) -> Option<ImageId> {
+        let logo = &self.logo;
+        let named = logo.zone != LogoZone::Brand && !logo.custom_name.trim().is_empty();
+        logo.image.filter(|_| !logo.loading && !named)
     }
 
     /// The driver's own font at `face`'s size, or `face` itself.
@@ -679,8 +710,11 @@ impl AmgMbuxClassic {
     }
 }
 
-/// A fuel pump, 25 px wide, round `at`.
-fn pump(p: &mut Painter<'_>, at: Vec2, color: Color, dark: Color) {
+/// A gauge's symbol, drawn round the origin in its own light and its dark.
+type Symbol = fn(&mut Painter<'_>, Paint, Paint);
+
+/// A fuel pump, 25 px wide.
+fn pump(p: &mut Painter<'_>, light: Paint, dark: Paint) {
     /// The hose, from the pump's side down and up to the nozzle.
     const HOSE: [Vec2; 11] = [
         Vec2::new(6.0, 0.5),
@@ -695,34 +729,68 @@ fn pump(p: &mut Painter<'_>, at: Vec2, color: Color, dark: Color) {
         Vec2::new(13.8, -4.4),
         Vec2::new(9.8, -8.6),
     ];
+    p.fill(&Shape::round_rect(Rect::from_xywh(-9.0, -11.0, 15.0, 22.0), 2.5), light);
+    p.fill(&Shape::round_rect(Rect::from_xywh(-6.0, -8.0, 9.0, 6.6), 1.0), dark);
+    p.fill(&Shape::rect(Rect::from_xywh(-11.0, PUMP_FOOT - 2.4, 19.0, 2.4)), light);
+    p.fill(
+        &Shape::Polyline {
+            points: &HOSE,
+            width: 2.0,
+            closed: false,
+        },
+        light,
+    );
+}
+
+/// A tyre seen from the front, 16 px wide.
+fn tread(p: &mut Painter<'_>, light: Paint, dark: Paint) {
+    let body = Rect::from_xywh(-8.0, -TREAD_FOOT, 16.0, 2.0 * TREAD_FOOT);
+    p.fill(&Shape::round_rect(body, 4.6), light);
+    for side in [-1.0, 1.0] {
+        p.fill(&line(vec2(2.6 * side, -11.0), vec2(2.6 * side, 11.0), 1.7, 1.7), dark);
+        for y in [-7.5, -1.2, 5.1] {
+            p.fill(&line(vec2(8.0 * side, y), vec2(4.4 * side, y + 2.3), 1.7, 1.7), dark);
+        }
+    }
+}
+
+/// What lies over the height `y` turned over, under it.
+fn mirror(y: f32) -> Affine {
+    Affine::scale_xy(1.0, -1.0).then(&Affine::translate(vec2(0.0, 2.0 * y)))
+}
+
+/// The light and the dark of a symbol in the display's floor: a third of its own light at its
+/// `foot`, and gone [`FLOOR_DEPTH`] over it. The dark covers that light as long as there is any.
+fn floor_light(foot: f32, light: Color, dark: Color) -> (Gradient, Gradient) {
+    let fall = || Gradient::linear(vec2(0.0, foot), vec2(0.0, foot - FLOOR_DEPTH));
+    let light = [0.0, 0.25, 0.5, 0.75, 1.0]
+        .iter()
+        .fold(fall(), |g, &t| g.stop(t, thin(light, FLOOR_TOP * (1.0 - t))));
+    let dark = fall().stop(0.0, dark).stop(0.6, dark).stop(1.0, Color::TRANSPARENT);
+    (light, dark)
+}
+
+/// The foot of the logo `image`, drawn at `at`, in the display's floor: the car shows its AMG
+/// letters like that (photos 01 and 02).
+fn mirror_logo(p: &mut Painter<'_>, image: ImageId, at: Rect, ink: Color) {
+    let foot = logo_foot(at);
     p.scoped(|p| {
-        p.translate(at);
-        p.fill(&Shape::round_rect(Rect::from_xywh(-9.0, -11.0, 15.0, 22.0), 2.5), color);
-        p.fill(&Shape::round_rect(Rect::from_xywh(-6.0, -8.0, 9.0, 6.6), 1.0), dark);
-        p.fill(&Shape::rect(Rect::from_xywh(-11.0, 10.4, 19.0, 2.4)), color);
-        p.fill(
-            &Shape::Polyline {
-                points: &HOSE,
-                width: 2.0,
-                closed: false,
-            },
-            color,
-        );
+        p.transform(&mirror(foot + 0.5 * LOGO_GAP));
+        for row in 0..LOGO_DEPTH {
+            let y = foot - f32::from(row);
+            let fade = 1.0 - (f32::from(row) + 0.5) / f32::from(LOGO_DEPTH);
+            let slice = Rect::from_points(vec2(at.min.x, y - 1.0), vec2(at.max.x, y));
+            p.fill(
+                &Shape::rect(slice),
+                ImagePaint::new(image, at).tint(thin(ink, LOGO_TOP * fade)),
+            );
+        }
     });
 }
 
-/// A tyre seen from the front, 16 px wide, round `at`.
-fn tread(p: &mut Painter<'_>, at: Vec2, color: Color, dark: Color) {
-    p.scoped(|p| {
-        p.translate(at);
-        p.fill(&Shape::round_rect(Rect::from_xywh(-8.0, -12.0, 16.0, 24.0), 4.6), color);
-        for side in [-1.0, 1.0] {
-            p.fill(&line(vec2(2.6 * side, -11.0), vec2(2.6 * side, 11.0), 1.7, 1.7), dark);
-            for y in [-7.5, -1.2, 5.1] {
-                p.fill(&line(vec2(8.0 * side, y), vec2(4.4 * side, y + 2.3), 1.7, 1.7), dark);
-            }
-        }
-    });
+/// Where the letters of a logo drawn at `at` end: every logo file has the same clear border.
+fn logo_foot(at: Rect) -> f32 {
+    at.max.y - at.width().max(at.height()) * LOGO_BORDER
 }
 
 #[cfg(test)]
@@ -818,6 +886,36 @@ mod tests {
             |i: &Inks| i.bar,
         ] {
             assert_eq!(of(&real), of(&dark));
+        }
+    }
+
+    /// The mirror images are print that never moves, so they stay faint, and clear of what is under them.
+    #[test]
+    fn the_floor_shows_a_foot_faintly_and_clear_of_the_print_under_it() {
+        let ink = inks(FaceLight::Real);
+        let (sign, logo) = (thin(ink.print, FLOOR_TOP), thin(ink.logo, LOGO_TOP));
+        for (light, own) in [(sign, 0.36), (logo, 0.18)] {
+            assert!(
+                (0.05..0.20).contains(&(light.luminance() / own)),
+                "{}",
+                light.luminance() / own
+            );
+        }
+        // The 1/2 under the pump: its capitals are 0.70 of its size.
+        let half = 188.5 - 0.35 * 24.0;
+        assert!(SIGN_Y + PUMP_FOOT + 1.0 + FLOOR_DEPTH < half - 3.0);
+        assert_eq!(mirror(10.0).apply(vec2(3.0, 8.0)), vec2(3.0, 12.0));
+    }
+
+    /// A logo as wide as the zone or as high as it: letters, gap and mirror image stay in the envelope.
+    #[test]
+    fn the_logos_mirror_image_stays_in_the_envelope() {
+        let bottom = 240.0; // 1515 + 560 - 1835
+        for size in [(1024, 128), (1024, 1024), (574, 1024)] {
+            let at = logo::fit(LOGO, size);
+            let foot = logo_foot(at);
+            assert!(LOGO.center().y < foot && foot < at.max.y, "{size:?}");
+            assert!(foot + LOGO_GAP + f32::from(LOGO_DEPTH) < bottom, "{size:?}");
         }
     }
 
