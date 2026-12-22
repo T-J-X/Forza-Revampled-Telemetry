@@ -334,6 +334,11 @@ impl Held {
     pub(super) fn figure(&self) -> i64 {
         self.figure
     }
+
+    /// The value behind it, for the bar beside the figure: it rests when the figure does.
+    pub(super) fn value(&self) -> f32 {
+        self.top
+    }
 }
 
 #[cfg(test)]

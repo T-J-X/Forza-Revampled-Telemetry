@@ -7,14 +7,14 @@
 //! than a 1.
 use fh6_kit::{vec2, Vec2};
 
-/// Where 0 rpm stands.
-pub(super) const START: f32 = 227.0;
+/// Where 0 rpm stands: low on the right, so the scale's gap is at 3 o'clock as on the car.
+pub(super) const START: f32 = 137.0;
 /// How far the scale runs from there.
 pub(super) const SWEEP: f32 = 271.0;
 /// The longest scale (thousands of rpm).
 const LONGEST: u32 = 30;
-/// Room for the figures of the fullest scale: 0 to 14.
-const MOST_FIGURES: usize = 15;
+/// Room for the figures of the fullest scale, the car's own: 0 to 13.
+const MOST_FIGURES: usize = 14;
 /// A block at a thousand steps aside when it stands closer than this to the red zone (degrees).
 const BLOCK_CLEAR: f32 = 4.6;
 
@@ -267,8 +267,8 @@ impl Scale {
             (true, 6..=10) => (2, top.min(9)),
             (true, 11..=20) => (3, 9),
             (true, _) => (5, 9),
-            (false, 0..=14) => (1, top),
-            (false, 15..=21) => (2, top),
+            (false, 0..=13) => (1, top),
+            (false, 14..=22) => (2, top),
             (false, _) => (5, top),
         };
         let r = self.ink_r() - self.stroke() * 0.5;
@@ -382,12 +382,12 @@ mod tests {
     #[test]
     fn the_scale_runs_271_degrees_and_holds_the_needle_at_its_ends() {
         let s = Scale::new(8700.0, false);
-        assert_eq!(s.angle(0.0), 227.0);
-        assert_eq!(s.angle(9000.0), 498.0);
-        assert_eq!(s.angle(4500.0), 362.5);
-        assert_eq!(s.angle(-10.0), 227.0);
-        assert_eq!(s.angle(12_000.0), 498.0);
-        assert_eq!(s.angle(f32::NAN), 227.0);
+        assert_eq!(s.angle(0.0), 137.0);
+        assert_eq!(s.angle(9000.0), 408.0);
+        assert_eq!(s.angle(4500.0), 272.5);
+        assert_eq!(s.angle(-10.0), 137.0);
+        assert_eq!(s.angle(12_000.0), 408.0);
+        assert_eq!(s.angle(f32::NAN), 137.0);
     }
 
     #[test]
@@ -457,11 +457,13 @@ mod tests {
                 let s = Scale::new(top as f32 * 1000.0, compact);
                 let all: Vec<_> = s.figures().map(|(t, pen)| (t, bounds(&s, t, pen))).collect();
                 assert!((2..=MOST_FIGURES).contains(&all.len()), "top {top}: {}", all.len());
+                // The car prints every figure to 13, and its 11 and 12 stand 5 px apart.
+                let least = if compact || top > 13 { 12.0 } else { 5.0 };
                 for (i, (a, x)) in all.iter().enumerate() {
                     for (b, y) in &all[i + 1..] {
                         let gap = (y[0] - x[2]).max(x[0] - y[2]).max(y[1] - x[3]).max(x[1] - y[3]);
                         assert!(
-                            gap > 13.0,
+                            gap > least,
                             "compact {compact}, top {top}: {a} and {b} are {gap} px apart"
                         );
                     }
@@ -476,7 +478,7 @@ mod tests {
             (8700.0, "9"),
             (12_100.0, "13"),
             (18_000.0, "18"),
-            (21_500.0, "20"),
+            (21_500.0, "22"),
             (28_000.0, "25"),
         ] {
             let s = Scale::new(limiter, false);

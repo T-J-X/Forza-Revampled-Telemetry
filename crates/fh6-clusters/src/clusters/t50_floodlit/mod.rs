@@ -49,6 +49,8 @@
 mod motion;
 #[cfg(test)]
 mod scale;
+#[cfg(test)]
+mod screens;
 
 use crate::common::bezel::on_screen;
 use crate::common::gball::GBall;
