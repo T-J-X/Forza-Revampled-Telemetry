@@ -1,24 +1,27 @@
 //! SimInputTrace's bespoke assets (`assets/clusters/sim_input_trace/`, ledger
-//! `assets/clusters/sim_input_trace/ASSETS.md`): the instrument's hardware, one plate per view, and
-//! the light its lenses throw on that hardware. Built from the reviewed board (r3 + r4, Lead ·
-//! Design R0 PASS on 2026-12-16, and r5, which takes the rpm scale into the housing;
-//! `D:\FH6\dashes\sim_input_trace\boards\`, generator `src\r5\sit_board_r5.mjs.txt`).
+//! `assets/clusters/sim_input_trace/ASSETS.md`): the instrument's hardware, one plate per layout
+//! (cockpit, hood, compact), and the light its lenses throw on that hardware. Built from the
+//! reviewed boards (r5.1 and the compact layout, Lead · Design PASS on 2026-12-22;
+//! `D:\FH6\dashes\sim_input_trace\boards\`, generators `src\r5.1\` and `src\compact\`).
 //!
 //! Order (ComfyUI first, Blender last):
-//! - **Hard-coat macro (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of type III
-//!   hard-anodised metal, made neutral (luminance only, an even mean and spread) before Blender
-//!   reads it. It is the colour, roughness and relief of every satin metal face: the top rail, the
-//!   rim and the channel floor.
-//! - **The plates (Blender, Cycles):** one scene per view with true heights. One sculpted frame of
-//!   black titanium: a rim round the instrument and a rail across it, under the rpm scale, with the
-//!   rev channel milled into it, its edges diamond-cut, with a raised lip round the channel. In the channel, on a coved floor:
-//!   the rev thread (a half-round light pipe), sixteen smoked lens caps in black-chrome collars, the
-//!   red-zone cap and the limiter fin. Under the rail: the trace window (etched, anti-reflection
-//!   coated cover glass in a bevelled frame), the two pedal light bars in their slots (cockpit) and
-//!   the divider fin. The face between the parts is shading-free black, so the OLED stays off there.
-//!   Lit as the film renders are (`film-grade-hardware`): real metal colours, the hero rig with four
-//!   soft surrounds, exposed three stops down and graded back under the static highlight cap.
-//!   Rendered at 2 px per 4K px at the three keys of [`SWING`], box-filtered to 1:1.
+//! - **Hard-coat macro (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of bead-blasted,
+//!   type III hard-anodised aluminium, made neutral (luminance only, an even mean and spread) before
+//!   Blender reads it. It is the colour, roughness and relief of every matt metal face: the rail,
+//!   the rim, the compact carrier and the channel floor.
+//! - **The plates (Blender, Cycles):** one scene per layout with true heights. In the cockpit and on
+//!   the hood one sculpted frame of bead-blasted hard-coat anodise, matt and even, with no screws and
+//!   no end cheeks: a rim round the instrument and a rail across it, under the rpm scale, with the
+//!   rev channel milled into it, its edges diamond-cut, with a raised lip round the channel. The
+//!   compact layout has no housing of its own (the car's cover plate stands round it), so its channel
+//!   lies in a slim carrier. In the channel, on a coved floor: the rev thread (a half-round light
+//!   pipe), sixteen smoked lens caps in black-chrome collars, the red-zone cap and the limiter fin.
+//!   Under it: the trace window (etched, anti-reflection coated cover glass in a bevelled frame), the
+//!   two pedal light bars in their slots (cockpit, compact) and the divider fin. The face between the
+//!   parts is shading-free black, so the OLED stays off there. Lit as the film renders are
+//!   (`film-grade-hardware`): real metal colours, one hard key, soft surrounds, exposed three stops
+//!   down and graded back under the static highlight cap. Rendered at 2 px per 4K px at the three
+//!   keys of [`SWING`], box-filtered to 1:1.
 //! - **The light (Blender):** the same scenes with every studio light off and one lens, the red
 //!   zone, the limiter fin, the thread and a pedal bar glowing, so the glow on the collars, the
 //!   channel and the lips is the real spill of a lit cap on this metal. Each group has its own colour
@@ -49,26 +52,78 @@ const MASTER_SCALE: usize = 2;
 /// Cycles samples of every pass.
 const SAMPLES: u32 = 256;
 
-/// The pedal bars and the space round them (cockpit only).
+/// The pedal bars.
 #[derive(Debug, Clone, Copy)]
 struct Bars {
     /// Left edges of the brake and the throttle slot, and their width.
     x: [f32; 2],
     w: f32,
+    /// How far the light bar stands off its slot's edges.
+    inset: f32,
 }
 
-/// One view's layout: the board's `GEOM` entry (r5), in the board's own numbers (`y` is counted
-/// from `oy` under the anchor).
+/// What holds a layout's rev channel.
+#[derive(Debug, Clone, Copy)]
+enum Body {
+    /// One sculpted frame: the rim round the instrument (its outer corner radius) and the rail.
+    Housing(f32),
+    /// A slim carrier round the channel alone.
+    Carrier,
+}
+
+/// The rev rule's small parts (px).
+#[derive(Debug, Clone, Copy)]
+struct Detail {
+    /// Corner radius of a lens and of the channel.
+    lens_r: f32,
+    chan_r: f32,
+    /// How far the channel runs past the thread and the red zone.
+    pad: f32,
+    /// The limiter fin: its centre past the red zone, its width, and how far it crosses the
+    /// channel's lips.
+    fin: [f32; 3],
+    /// How much the red zone is lower than a lens, above and below.
+    red_inset: f32,
+    /// The caps' and collars' heights against the full layouts'.
+    relief: f32,
+    /// The trace frame's width.
+    frame: f32,
+}
+
+/// Board `rule()`.
+const FULL: Detail = Detail {
+    lens_r: 3.5,
+    chan_r: 6.0,
+    pad: 8.0,
+    fin: [5.0, 3.0, 4.0],
+    red_inset: 3.0,
+    relief: 1.0,
+    frame: 4.0,
+};
+
+/// Board `compactRule()`.
+const SMALL: Detail = Detail {
+    lens_r: 5.0,
+    chan_r: 9.0,
+    pad: 10.0,
+    fin: [7.5, 5.0, 5.0],
+    red_inset: 4.0,
+    relief: 1.2,
+    frame: 5.0,
+};
+
+/// One layout: the board's `GEOM` entry (r5.1), in the board's own numbers (`y` is counted from
+/// `oy` under the anchor).
 #[derive(Debug, Clone, Copy)]
 struct View {
     name: &'static str,
     anchor: Anchor,
     oy: f32,
-    /// The instrument's outline `x0, y0, x1, y1` and corner radius.
+    body: Body,
+    /// The instrument's outline `x0, y0, x1, y1` (for the compact layout: round its hardware).
     house: [f32; 4],
-    house_r: f32,
-    /// The top rail's upper and lower edge: the scale strip lies above it, the face below (the
-    /// shift caret hangs from its lower edge).
+    /// The metal round the channel, top and bottom. In a housing that is the rail: the scale strip
+    /// lies above it, the face below (the shift caret hangs from its lower edge).
     rail: [f32; 2],
     /// The rev channel's top and bottom.
     chan: [f32; 2],
@@ -78,13 +133,14 @@ struct View {
     lens_x0: f32,
     pitch: f32,
     lens: [f32; 2],
-    /// The red zone's ends; the channel closes 8 px past its right end.
+    /// The red zone's ends.
     red: [f32; 2],
     /// The trace window `x0, y0, x1, y1`.
     win: [f32; 4],
     bars: Option<Bars>,
     /// The divider fin's x.
-    div: f32,
+    div: Option<f32>,
+    detail: Detail,
 }
 
 /// Cockpit `[3]`: anchor (1920, 1835).
@@ -92,8 +148,8 @@ const COCKPIT: View = View {
     name: "cockpit",
     anchor: frame::COCKPIT,
     oy: 36.0,
+    body: Body::Housing(20.0),
     house: [-712.0, -260.0, 712.0, 150.0],
-    house_r: 20.0,
     rail: [-220.0, -174.0],
     chan: [-212.0, -182.0],
     thread: [-700.0, 150.0, 14.0],
@@ -105,8 +161,10 @@ const COCKPIT: View = View {
     bars: Some(Bars {
         x: [330.0, 378.0],
         w: 34.0,
+        inset: 4.0,
     }),
-    div: 446.0,
+    div: Some(446.0),
+    detail: FULL,
 };
 
 /// Hood `[4]`: anchor (1920, 1760).
@@ -114,8 +172,8 @@ const HOOD: View = View {
     name: "hood",
     anchor: frame::HOOD,
     oy: 20.0,
+    body: Body::Housing(18.0),
     house: [-872.0, -214.0, 872.0, 124.0],
-    house_r: 18.0,
     rail: [-174.0, -134.0],
     chan: [-168.0, -140.0],
     thread: [-860.0, 380.0, 12.0],
@@ -125,19 +183,43 @@ const HOOD: View = View {
     red: [790.0, 846.0],
     win: [-860.0, -70.0, 640.0, 40.0],
     bars: None,
-    div: 656.0,
+    div: Some(656.0),
+    detail: FULL,
 };
 
-/// Lenses in the row, the corner radius of a lens and of the channel.
+/// The compact layout inside a car's own binnacle: 1200 x 540 local units round their centre
+/// (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`), drawn at 0.43 to 0.90 of this size.
+const COMPACT: View = View {
+    name: "compact",
+    anchor: Anchor {
+        screen: [1920.0, 1835.0],
+        envelope: [-600.0, -270.0, 1200.0, 540.0],
+    },
+    oy: 0.0,
+    body: Body::Carrier,
+    house: [-578.0, -256.0, 566.0, 130.0],
+    rail: [-252.0, -200.0],
+    chan: [-246.0, -206.0],
+    thread: [-560.0, -150.0, 26.0],
+    lens_x0: -126.0,
+    pitch: 38.0,
+    lens: [30.0, 30.0],
+    red: [488.0, 548.0],
+    win: [-560.0, -100.0, 190.0, 122.0],
+    bars: Some(Bars {
+        x: [222.0, 292.0],
+        w: 52.0,
+        inset: 7.0,
+    }),
+    div: None,
+    detail: SMALL,
+};
+
+/// Every layout, in the order it is rendered.
+const VIEWS: [View; 3] = [COCKPIT, HOOD, COMPACT];
+
+/// Lenses in the row.
 const LENSES: usize = 16;
-const LENS_R: f32 = 3.5;
-const CHAN_R: f32 = 6.0;
-/// How far the channel runs past the thread and the red zone, and the limiter fin's centre past the
-/// red zone; the fin's width and how far it crosses the channel's lips (board `rule()`).
-const CHAN_PAD: f32 = 8.0;
-const FIN_X: f32 = 5.0;
-const FIN_W: f32 = 3.0;
-const FIN_OVER: f32 = 4.0;
 /// The divider's top above the window and its bottom above the outline's (board `frame()`).
 const DIV_TOP: f32 = 40.0;
 const DIV_BOTTOM: f32 = 14.0;
@@ -155,31 +237,43 @@ const RIM: f32 = 4.0;
 const CUT: f32 = 1.2;
 const LIP: [f32; 2] = [1.3, 0.7];
 const INNER_CUT: f32 = 0.8;
+/// The compact carrier's width round its channel.
+const CARRIER: f32 = 4.0;
 /// Mesh step of the sculpted frame and the caps (film skill: 0.35 px at cut edges).
 const STEP: f32 = 0.35;
 
 /// The macro: size, one deviation of the neutral copy (sRGB-encoded units), the window (radius,
-/// texels) its mean and spread are evened out over, and one repeat on the metal (local px).
+/// texels) its mean and spread are evened out over, and one repeat on the metal (local px). At
+/// 341 px a 4K px holds 12 texels, so the blasted pits come out one to two px across.
 const TEXTURE_SIZE: usize = 4096;
 const TEXTURE_SPREAD: f32 = 0.08;
 const TEXTURE_WINDOW: usize = 48;
-const BODY_TILE: f32 = 96.0;
+const BODY_TILE: f32 = 341.0;
 /// Version of the neutral copy; a change here re-renders the scenes that read it.
 const TEXTURE_VERSION: &[u8] = b"sim_input_trace neutral hard coat v1";
 
 /// The ComfyUI macro. The prompt names only the surface finish.
 const HARD_COAT: Recipe = Recipe {
     name: "sim_input_trace_hard_coat",
-    prompt: "extreme macro photograph of type III hard anodised aluminium, dense matte oxide surface, \
-             fine uniform satin grain with tiny irregular pits, a completely flat metal surface \
-             filling the whole frame, top-down, even soft diffuse light, seamless tileable texture, \
-             physically based material scan, neutral grey",
+    prompt: "extreme macro photograph of bead blasted hard anodised aluminium, dense matte oxide \
+             surface, fine uniform grain of tiny round overlapping craters, a completely flat metal \
+             surface filling the whole frame, top-down, even soft diffuse light, seamless tileable \
+             texture, physically based material scan, neutral grey",
     negative: "machined lines, brushed streaks, scratches, dents, scuffs, screws, holes, edges, \
                corners, reflections, specular highlights, colour tint, rust, corrosion, dust, \
                fingerprints, fabric, leather pores, carbon weave, gradient, cracks, grid",
     seed: 590_031,
 };
 
+/// The studio's lights (see [`studio`]): the hard key, the share of the hero rig's rim and kick
+/// strips that is kept (they are narrow, so at full power every collar shows a flat white dot), the
+/// overhead pair, each of the four surrounds, and the studio world for the round parts.
+const KEY: f32 = 1.2;
+const STRIPS: f32 = 0.10;
+const SKY: f32 = 0.04;
+const POOL: f32 = 0.06;
+const SURROUND: f32 = 0.20;
+const HDRI: f32 = 0.04;
 /// The studio is exposed this many stops down, so no highlight clips in the 16-bit master.
 const STOPS: f32 = -3.0;
 /// The grade: full exposure times this, then highlights ease from the knee towards the ceiling, so
@@ -203,28 +297,40 @@ const GUTTER: usize = 8;
 
 // The board's numbers fit together (checked when the crate compiles).
 const _: () = {
-    let views = [COCKPIT, HOOD];
     let mut i = 0;
-    while i < views.len() {
-        let v = views[i];
+    while i < VIEWS.len() {
+        let v = VIEWS[i];
+        let d = v.detail;
         let [ex, ey, ew, eh] = v.anchor.envelope;
         assert!(v.house[0] - MARGIN >= ex && v.house[2] + MARGIN <= ex + ew);
         assert!(v.house[1] - MARGIN + v.oy >= ey && v.house[3] + MARGIN + v.oy <= ey + eh);
-        // The channel leaves the rim's width at both ends, and the lens row ends before the red zone.
-        assert!(v.thread[0] - CHAN_PAD - v.house[0] >= RIM && v.house[2] - v.red[1] - CHAN_PAD >= RIM);
+        // The channel leaves the metal's width at both ends, and the lens row ends before the red
+        // zone.
+        assert!(v.thread[0] - d.pad - v.house[0] >= RIM && v.house[2] - v.red[1] - d.pad >= RIM);
         assert!(v.lens_x0 + v.pitch * (LENSES - 1) as f32 + v.lens[0] < v.red[0]);
         assert!(v.thread[1] < v.lens_x0);
         assert!(v.lens[1] < v.chan[1] - v.chan[0]);
-        // The rail keeps a land on both sides of the channel, and the scale strip has room above it.
-        assert!(v.rail[1] - v.chan[1] > LIP[0] + INNER_CUT + 2.0);
-        assert!(v.chan[0] - v.rail[0] > LIP[0] + INNER_CUT + 2.0);
-        assert!(v.rail[0] - v.house[1] - RIM > 24.0);
-        assert!(v.chan[0] - FIN_OVER > v.rail[0] && v.chan[1] + FIN_OVER < v.rail[1]);
-        assert!(v.win[1] - RIM > v.rail[1] && v.win[2] < v.div && v.win[3] < v.house[3]);
+        // The fin stays on the metal.
+        assert!(v.chan[0] - d.fin[2] > v.rail[0] && v.chan[1] + d.fin[2] < v.rail[1]);
+        assert!(v.win[1] - d.frame > v.rail[1] && v.win[3] + d.frame < v.house[3]);
+        if let Some(x) = v.div {
+            assert!(v.win[2] < x);
+        }
+        match v.body {
+            // The rail keeps a land on both sides of the channel, and the scale strip has room above.
+            Body::Housing(r) => {
+                assert!(v.rail[1] - v.chan[1] > LIP[0] + INNER_CUT + 2.0);
+                assert!(v.chan[0] - v.rail[0] > LIP[0] + INNER_CUT + 2.0);
+                assert!(v.rail[0] - v.house[1] - RIM > 24.0 && r > RIM);
+            }
+            Body::Carrier => {
+                assert!(v.rail[1] - v.chan[1] > CARRIER && v.chan[0] - v.rail[0] > CARRIER);
+            }
+        }
         i += 1;
     }
     assert!(KNEE < CEILING && CEILING < LIMIT_MAX);
-    assert!(CUT + LIP[0] < RIM);
+    assert!(CUT + LIP[0] < RIM && CUT + LIP[0] < CARRIER);
 };
 
 /// bpy added to the hero script before it builds the scene: the hard-coated metal, the etched cover
@@ -347,9 +453,9 @@ impl View {
     /// The rev channel.
     fn channel(&self) -> [f32; 4] {
         self.rect([
-            self.thread[0] - CHAN_PAD,
+            self.thread[0] - self.detail.pad,
             self.chan[0],
-            self.red[1] + CHAN_PAD,
+            self.red[1] + self.detail.pad,
             self.chan[1],
         ])
     }
@@ -384,35 +490,37 @@ impl View {
         [self.thread[0], self.mid() - half, self.thread[1], self.mid() + half]
     }
 
-    /// The red-zone cap: 6 px lower than a lens (board `rule()`).
+    /// The red-zone cap.
     fn red_rect(&self) -> [f32; 4] {
-        let half = self.lens[1] * 0.5 - 3.0;
+        let half = self.lens[1] * 0.5 - self.detail.red_inset;
         [self.red[0], self.mid() - half, self.red[1], self.mid() + half]
     }
 
     /// The limiter fin.
     fn fin_rect(&self) -> [f32; 4] {
-        let x = self.red[1] + FIN_X;
+        let [out, w, over] = self.detail.fin;
+        let x = self.red[1] + out;
         [
-            x - FIN_W * 0.5,
-            self.y(self.chan[0]) - FIN_OVER,
-            x + FIN_W * 0.5,
-            self.y(self.chan[1]) + FIN_OVER,
+            x - w * 0.5,
+            self.y(self.chan[0]) - over,
+            x + w * 0.5,
+            self.y(self.chan[1]) + over,
         ]
     }
 
-    /// The pedal slots, brake first (cockpit only).
-    fn slots(&self) -> Vec<[f32; 4]> {
+    /// The pedal slots and the light bar in each, brake first (not on the hood).
+    fn slots(&self) -> Vec<([f32; 4], [f32; 4])> {
         let [_, y0, _, y1] = self.rect(self.win);
-        self.bars
-            .map(|b| b.x.iter().map(|&x| [x, y0, x + b.w, y1]).collect())
-            .unwrap_or_default()
+        let Some(b) = self.bars else {
+            return Vec::new();
+        };
+        b.x.iter()
+            .map(|&x| {
+                let slot = [x, y0, x + b.w, y1];
+                (slot, grow(slot, -b.inset))
+            })
+            .collect()
     }
-}
-
-/// The light bar inside a pedal slot (board: 4 px in on every side).
-fn bar_rect([x0, y0, x1, y1]: [f32; 4]) -> [f32; 4] {
-    grow([x0, y0, x1, y1], -4.0)
 }
 
 /// A rectangle grown by `d` px on every side.
@@ -621,9 +729,9 @@ mod m {
             .set("bump", 0.12)
             .set("bump_px", 0.5)
     }
-    /// The frame's faces: satin black titanium (the film's third still).
+    /// The metal's faces: bead-blasted hard-coat anodise, matt and even.
     pub fn land(texture: &str) -> Mat {
-        hard_coat("rail_hard_coat", texture, [0.085, 0.086, 0.096], 0.36)
+        hard_coat("bead_blasted_hard_coat", texture, [0.090, 0.090, 0.094], 0.46)
     }
     /// The channel's milled floor: the same metal, darker and rougher, drawn along the rail.
     pub fn floor(texture: &str) -> Mat {
@@ -653,13 +761,14 @@ mod m {
             .set("spec", 0.0625)
             .set("grain", 2.0)
     }
-    /// An unlit smoked cap: dark polycarbonate under a satin clear coat.
+    /// An unlit smoked cap: dark polycarbonate under a satin clear coat. A glossier coat shows the
+    /// same crossed strip lights on all sixteen.
     fn smoked() -> Mat {
         Mat::new("dielectric", "smoked_cap")
             .color([0.010, 0.010, 0.0115])
-            .rough(0.30)
+            .rough(0.45)
             .set("coat", 1.0)
-            .set("coat_rough", 0.12)
+            .set("coat_rough", 0.28)
     }
     /// The cap `cap` in the pass `lit`: glowing in its group's channel, else smoked.
     pub fn cap(cap: Cap, lit: Lit, size: [f32; 2]) -> Mat {
@@ -721,6 +830,90 @@ fn frame_part(name: &str, rect: [f32; 4], r: f32, z: f32, w: f32, h: f32) -> Par
     Part::mesh(name, [0.0, 0.0], z, mesh, vec![m::chrome(), m::cut(), m::wall()])
 }
 
+/// The sculpted frame: rim and rail in one piece, `r` its outer corner radius, with the channel, the
+/// scale strip and the face cut through.
+fn housing(v: &View, r: f32, texture: &str) -> Part {
+    let (house, channel) = (v.rect(v.house), v.channel());
+    let (strip, opening) = (v.strip(), v.opening());
+    let edge = |x: f32, y: f32| inside(house, [r; 4], x, y);
+    let chan = |x: f32, y: f32| -inside(channel, [v.detail.chan_r; 4], x, y);
+    let (low, tight) = (r - RIM, 3.0);
+    let open = |x: f32, y: f32| {
+        let above = inside(strip, [low, low, tight, tight], x, y);
+        let below = inside(opening, [tight, tight, low, low], x, y);
+        -above.max(below)
+    };
+    let body = cast(
+        grow(house, STEP),
+        STEP,
+        FACE_Z,
+        |x, y| edge(x, y).min(chan(x, y)).min(open(x, y)),
+        |x, y, _| {
+            let (e, c, o) = (edge(x, y).max(0.0), chan(x, y).max(0.0), open(x, y).max(0.0));
+            // The lip stands proud of the rail: its inner side is cut, its outer side steps down.
+            let lip = LIP[1] * (1.0 - img::smoothstep(LIP[0], LIP[0] + STEP, c)) - (0.5 - c).max(0.0);
+            LAND_Z - (CUT - e).max(0.0) - (INNER_CUT - o).max(0.0) + lip
+        },
+        |x, y, _| u8::from(edge(x, y) < CUT || open(x, y) < INNER_CUT || chan(x, y) < LIP[0]),
+    );
+    Part::mesh(
+        "frame",
+        [0.0, 0.0],
+        0.0,
+        body,
+        vec![m::land(texture), m::cut(), m::wall()],
+    )
+}
+
+/// The compact layout's carrier: a slim ring of the same metal round the channel, with the same cut
+/// edge and lip.
+fn carrier(v: &View, texture: &str) -> Part {
+    let (lip, top) = (CARRIER - LIP[0], LAND_Z + LIP[1]);
+    let mesh = moulding(
+        grow(v.channel(), CARRIER),
+        v.detail.chan_r + CARRIER,
+        &[
+            Band::new(2, &[[0.0, FACE_Z], [0.0, LAND_Z - CUT]]),
+            Band::new(1, &[[0.0, LAND_Z - CUT], [CUT, LAND_Z]]),
+            Band::new(0, &[[CUT, LAND_Z], [lip, LAND_Z]]),
+            Band::new(
+                1,
+                &[
+                    [lip, LAND_Z],
+                    [lip + 0.2, top],
+                    [CARRIER - 0.5, top],
+                    [CARRIER, top - 0.5],
+                ],
+            ),
+        ],
+        None,
+    );
+    Part::mesh(
+        "carrier",
+        [0.0, 0.0],
+        0.0,
+        mesh,
+        vec![m::land(texture), m::cut(), m::wall()],
+    )
+}
+
+/// A black-chrome collar round a cap on the channel's floor, `relief` times the full layouts'
+/// height.
+fn collar(name: &str, cap: [f32; 4], r: f32, relief: f32) -> Part {
+    let [foot, top, inner] = [2.8, 3.2, 2.4].map(|z| z * relief);
+    let mesh = moulding(
+        grow(cap, 1.9),
+        r + 1.9,
+        &[
+            Band::new(1, &[[0.0, 0.0], [0.0, foot]]),
+            Band::new(0, &[[0.0, foot], [0.4, top], [1.1, top], [1.6, inner]]),
+            Band::new(1, &[[1.6, inner], [1.6, 0.0]]),
+        ],
+        None,
+    );
+    Part::mesh(name, [0.0, 0.0], FLOOR_Z, mesh, vec![m::chrome(), m::wall()])
+}
+
 /// The hardware of `v`: the unlit plate under the studio, or a light pass.
 fn scene(v: &View, lit: Lit, texture: &Path) -> Scene {
     let [px, py, pw, ph] = v.plate();
@@ -745,50 +938,25 @@ fn scene(v: &View, lit: Lit, texture: &Path) -> Scene {
     };
 
     let texture = texture.to_string_lossy();
-    let house = v.rect(v.house);
-    let channel = v.channel();
-    let (strip, opening) = (v.strip(), v.opening());
+    let (d, channel) = (v.detail, v.channel());
 
-    // The face: off.
+    // The face: off. Then the metal round the channel.
+    let (cut, r) = match v.body {
+        Body::Housing(r) => (CUT, r - CUT),
+        Body::Carrier => (0.0, MARGIN),
+    };
     s.add(Part::extrude(
         "face",
-        rounded(grow(house, -CUT), v.house_r - CUT),
+        rounded(grow(v.rect(v.house), -cut), r),
         FACE_Z - 1.0,
         1.0,
         0.0,
         m::black(),
     ));
-
-    // The frame: rim and top rail in one piece, with the channel, the scale strip and the face cut
-    // through.
-    let edge = |x: f32, y: f32| inside(house, [v.house_r; 4], x, y);
-    let chan = |x: f32, y: f32| -inside(channel, [CHAN_R; 4], x, y);
-    let (low, tight) = (v.house_r - RIM, 3.0);
-    let open = |x: f32, y: f32| {
-        let above = inside(strip, [low, low, tight, tight], x, y);
-        let below = inside(opening, [tight, tight, low, low], x, y);
-        -above.max(below)
-    };
-    let body = cast(
-        grow(house, STEP),
-        STEP,
-        FACE_Z,
-        |x, y| edge(x, y).min(chan(x, y)).min(open(x, y)),
-        |x, y, _| {
-            let (e, c, o) = (edge(x, y).max(0.0), chan(x, y).max(0.0), open(x, y).max(0.0));
-            // The lip stands proud of the rail: its inner side is cut, its outer side steps down.
-            let lip = LIP[1] * (1.0 - img::smoothstep(LIP[0], LIP[0] + STEP, c)) - (0.5 - c).max(0.0);
-            LAND_Z - (CUT - e).max(0.0) - (INNER_CUT - o).max(0.0) + lip
-        },
-        |x, y, _| u8::from(edge(x, y) < CUT || open(x, y) < INNER_CUT || chan(x, y) < LIP[0]),
-    );
-    s.add(Part::mesh(
-        "frame",
-        [0.0, 0.0],
-        0.0,
-        body,
-        vec![m::land(&texture), m::cut(), m::wall()],
-    ));
+    s.add(match v.body {
+        Body::Housing(r) => housing(v, r, &texture),
+        Body::Carrier => carrier(v, &texture),
+    });
 
     // The channel: a wall, a cove and the milled floor.
     let cove: Vec<[f32; 2]> = (0..=8)
@@ -804,7 +972,7 @@ fn scene(v: &View, lit: Lit, texture: &Path) -> Scene {
         0.0,
         moulding(
             channel,
-            CHAN_R,
+            d.chan_r,
             &[
                 Band::new(1, &[[0.0, LAND_Z], [0.25, FLOOR_Z + 3.0]]),
                 Band { slot: 0, points: cove },
@@ -820,7 +988,7 @@ fn scene(v: &View, lit: Lit, texture: &Path) -> Scene {
     let round: Vec<[f32; 2]> = (0..=14)
         .map(|k| {
             let a = core::f32::consts::FRAC_PI_2 * k as f32 / 14.0;
-            [(r - 0.02) * (1.0 - a.cos()), r * 0.8 * a.sin()]
+            [(r - 0.02) * (1.0 - a.cos()), (r * 0.8).min(8.0) * a.sin()]
         })
         .collect();
     s.add(Part::mesh(
@@ -834,67 +1002,38 @@ fn scene(v: &View, lit: Lit, texture: &Path) -> Scene {
     // The sixteen lenses in their collars.
     for i in 0..LENSES {
         let l = v.lens_rect(i);
-        s.add(Part::mesh(
-            &format!("collar_{i:02}"),
-            [0.0, 0.0],
-            FLOOR_Z,
-            moulding(
-                grow(l, 1.9),
-                LENS_R + 1.9,
-                &[
-                    Band::new(1, &[[0.0, 0.0], [0.0, 2.8]]),
-                    Band::new(0, &[[0.0, 2.8], [0.4, 3.2], [1.1, 3.2], [1.6, 2.4]]),
-                    Band::new(1, &[[1.6, 2.4], [1.6, 0.0]]),
-                ],
-                None,
-            ),
-            vec![m::chrome(), m::wall()],
-        ));
+        s.add(collar(&format!("collar_{i:02}"), l, d.lens_r, d.relief));
         s.add(cap_part(
             &format!("lens_{i:02}"),
             l,
-            LENS_R,
+            d.lens_r,
             FLOOR_Z,
-            5.6,
-            1.6,
+            5.6 * d.relief,
+            1.6 * d.relief,
             m::cap(Cap::Lens(i), lit, v.lens),
         ));
     }
 
     // The red zone's cap in its collar, and the limiter fin across the channel.
-    let red = v.red_rect();
-    s.add(Part::mesh(
-        "red_collar",
-        [0.0, 0.0],
-        FLOOR_Z,
-        moulding(
-            grow(red, 1.9),
-            3.0 + 1.9,
-            &[
-                Band::new(1, &[[0.0, 0.0], [0.0, 2.8]]),
-                Band::new(0, &[[0.0, 2.8], [0.4, 3.2], [1.1, 3.2], [1.6, 2.4]]),
-                Band::new(1, &[[1.6, 2.4], [1.6, 0.0]]),
-            ],
-            None,
-        ),
-        vec![m::chrome(), m::wall()],
-    ));
+    let (red, red_r) = (v.red_rect(), d.lens_r - 0.5);
+    s.add(collar("red_collar", red, red_r, d.relief));
     s.add(cap_part(
         "red_zone",
         red,
-        3.0,
+        red_r,
         FLOOR_Z,
-        5.0,
-        1.2,
+        5.0 * d.relief,
+        1.2 * d.relief,
         m::cap(Cap::Red, lit, [red[2] - red[0], red[3] - red[1]]),
     ));
+    let fin_w = d.fin[1];
     s.add(Part::extrude(
         "limiter_fin",
-        rounded(v.fin_rect(), FIN_W * 0.5),
+        rounded(v.fin_rect(), fin_w * 0.5),
         FLOOR_Z,
         LAND_Z - FLOOR_Z + 2.0,
         1.0,
-        m::cap(Cap::Fin, lit, [FIN_W, FIN_W]),
+        m::cap(Cap::Fin, lit, [fin_w, fin_w]),
     ));
 
     // The trace window: etched cover glass in its frame.
@@ -907,12 +1046,12 @@ fn scene(v: &View, lit: Lit, texture: &Path) -> Scene {
         0.0,
         m::etched(),
     ));
-    s.add(frame_part("trace_frame", win, 1.0, GLASS_Z, 4.0, 2.6));
+    s.add(frame_part("trace_frame", win, 1.0, GLASS_Z, d.frame, 2.6));
 
     // The pedal bars in their slots.
-    for (i, slot) in v.slots().into_iter().enumerate() {
-        s.add(frame_part(&format!("pedal_frame_{i}"), slot, 2.4, GLASS_Z, 2.4, 2.2));
-        let bar = bar_rect(slot);
+    for (i, (slot, bar)) in v.slots().into_iter().enumerate() {
+        let name = format!("pedal_frame_{i}");
+        s.add(frame_part(&name, slot, 2.4, GLASS_Z, d.frame * 0.6, 2.2));
         let half = (bar[2] - bar[0]) * 0.5;
         let c = [(bar[0] + bar[2]) * 0.5, (bar[1] + bar[3]) * 0.5];
         let local = [bar[0] - c[0], bar[1] - c[1], bar[2] - c[0], bar[3] - c[1]];
@@ -935,34 +1074,45 @@ fn scene(v: &View, lit: Lit, texture: &Path) -> Scene {
     }
 
     // The divider between the traces and the gear.
-    s.add(Part::extrude(
-        "divider",
-        rounded(
-            [
-                v.div - 0.8,
-                v.y(v.win[1] - DIV_TOP),
-                v.div + 0.8,
-                v.y(v.house[3] - DIV_BOTTOM),
-            ],
-            0.8,
-        ),
-        FACE_Z,
-        8.0,
-        0.6,
-        m::chrome(),
-    ));
+    if let Some(x) = v.div {
+        let fin = [x - 0.8, v.y(v.win[1] - DIV_TOP), x + 0.8, v.y(v.house[3] - DIV_BOTTOM)];
+        s.add(Part::extrude(
+            "divider",
+            rounded(fin, 0.8),
+            FACE_Z,
+            8.0,
+            0.6,
+            m::chrome(),
+        ));
+    }
     s
 }
 
-/// The studio: the hero rig with four soft surrounds, so every edge finds a light, exposed
-/// [`STOPS`] down.
+/// The studio. A matt face seen from straight above mirrors a wide cone round the zenith, so one big
+/// overhead softbox would turn the rail one even grey. Here a small one (`pool`) stands over the lens
+/// row, so the light falls off along the rail towards its far end, over a faint `sky`. The hard key
+/// and two weak strips draw the cut edges, and four soft lights round the horizon keep the edges on
+/// the far side from falling to black. Exposed [`STOPS`] down.
 fn studio(f: &Frame) -> Rig {
     let span = f.w.max(f.h);
     let [cx, cy] = f.centre();
     let mut r = Rig::hero(span, SWING[0]).at(cx, cy, 0.0);
-    for (name, az) in [("cyc_n", -90.0_f32), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {
-        r.lights.push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, 0.30));
+    r.lights.retain(|l| matches!(l.name, "key" | "rim" | "kick"));
+    for l in &mut r.lights {
+        l.power = if l.name == "key" { KEY } else { l.power * STRIPS };
     }
+    let soft = |name: &'static str, az: f32, el: f32, dist: f32, size: f32, power: f32| {
+        Light::soft(name, az, el, span * dist, span * size, power)
+    };
+    r.lights.extend([
+        soft("sky", SWING[0] + 20.0, 76.0, 2.0, 1.6, SKY),
+        soft("pool", 0.0, 74.0, 1.2, 0.30, POOL),
+        soft("cyc_n", -90.0, 30.0, 2.2, 1.3, SURROUND),
+        soft("cyc_e", 0.0, 30.0, 2.2, 1.3, SURROUND),
+        soft("cyc_s", 90.0, 30.0, 2.2, 1.3, SURROUND),
+        soft("cyc_w", 180.0, 30.0, 2.2, 1.3, SURROUND),
+    ]);
+    r.hdri = HDRI;
     r.exposure = STOPS;
     r
 }
@@ -1185,7 +1335,7 @@ fn sprites(v: &View, first: &Img, second: &Img) -> Vec<Sprite> {
         rect: thread,
         light: cut_light(first, v, 2, thread),
     });
-    if let Some(slot) = v.slots().first() {
+    if let Some((slot, _)) = v.slots().first() {
         let bar = grow(*slot, 6.0);
         out.push(Sprite {
             name: "bar",
@@ -1258,8 +1408,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         file = file_name(&neutral),
     ));
 
-    // 2. Blender: per view, the plate at three keys, then its light.
-    for v in [COCKPIT, HOOD] {
+    // 2. Blender: per layout, the plate at three keys, then its light.
+    for v in VIEWS {
         let [px, py, pw, ph] = v.plate();
         let unlit = scene(&v, Lit::Off, &neutral);
         let beauty = render(&unlit, &ctx.paths, &scratch.join(format!("{}_plate", v.name)))?;
@@ -1343,7 +1493,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## The light atlases\n\nPlace is `x0, y0, x1, y1` in local 4K px round the view's anchor; the lens sprite is lens 8's place and moves one pitch per lens.\n\n| File | Sprite | Place | Colour layer (x, y, w, h) | Core (x, y) | What |\n|---|---|---|---|---|---|\n");
+    md.push_str("\n## The light atlases\n\nPlace is `x0, y0, x1, y1` in local px round the layout's origin (4K px in the cockpit and on the hood); the lens sprite is lens 8's place and moves one pitch per lens.\n\n| File | Sprite | Place | Colour layer (x, y, w, h) | Core (x, y) | What |\n|---|---|---|---|---|---|\n");
     for r in &atlas_rows {
         let _ = writeln!(md, "{r}");
     }
@@ -1441,6 +1591,13 @@ mod tests {
         assert_eq!(b[0], 765.5);
         assert_eq!(COCKPIT.channel(), [-708.0, -176.0, 696.0, -146.0]);
         assert_eq!(COCKPIT.fin_rect(), [691.5, -180.0, 694.5, -142.0]);
+        // The compact board counts from the box's centre.
+        let (a, b) = (COMPACT.lens_rect(0), COMPACT.lens_rect(15));
+        assert_eq!([a[0], a[1], a[2], a[3]], [-126.0, -241.0, -96.0, -211.0]);
+        assert_eq!(b[0], 444.0);
+        assert_eq!(COMPACT.channel(), [-570.0, -246.0, 558.0, -206.0]);
+        assert_eq!(COMPACT.red_rect(), [488.0, -237.0, 548.0, -215.0]);
+        assert_eq!(COMPACT.fin_rect(), [553.0, -251.0, 558.0, -201.0]);
     }
 
     #[test]
@@ -1458,6 +1615,9 @@ mod tests {
     fn the_frame_has_real_openings() {
         // No vertex of the sculpted frame lies in the channel or the face opening.
         let v = COCKPIT;
+        let Body::Housing(r) = v.body else {
+            panic!("the cockpit has a housing");
+        };
         let s = scene(&v, Lit::Off, Path::new("macro.png"));
         let frame = s.parts.iter().find(|p| p.name == "frame");
         let Some(crate::hero::part::Shape::Mesh(mesh)) = frame.map(|p| &p.shape) else {
@@ -1465,12 +1625,36 @@ mod tests {
         };
         assert!(!mesh.verts.is_empty());
         for p in &mesh.verts {
-            assert!(inside(v.channel(), [CHAN_R; 4], p[0], p[1]) < 0.05, "{p:?}");
+            assert!(inside(v.channel(), [v.detail.chan_r; 4], p[0], p[1]) < 0.05, "{p:?}");
             assert!(inside(v.strip(), [16.0, 16.0, 3.0, 3.0], p[0], p[1]) < 0.05, "{p:?}");
             assert!(inside(v.opening(), [3.0, 3.0, 16.0, 16.0], p[0], p[1]) < 0.05, "{p:?}");
-            assert!(inside(v.rect(v.house), [v.house_r; 4], p[0], p[1]) > -0.05, "{p:?}");
+            assert!(inside(v.rect(v.house), [r; 4], p[0], p[1]) > -0.05, "{p:?}");
         }
         assert_eq!(mesh.faces.len(), mesh.mats.len());
+    }
+
+    #[test]
+    fn every_layout_has_its_parts_and_lights_one_group_per_channel() {
+        let count = |s: &Scene, name: &str| s.parts.iter().filter(|p| p.name.starts_with(name)).count();
+        for v in VIEWS {
+            let s = scene(&v, Lit::Off, Path::new("macro.png"));
+            assert_eq!(count(&s, "lens_"), LENSES, "{}", v.name);
+            assert_eq!(count(&s, "collar_"), LENSES, "{}", v.name);
+            assert_eq!(
+                count(&s, "frame") + count(&s, "carrier"),
+                1,
+                "{}: one body round the channel",
+                v.name
+            );
+            assert_eq!(count(&s, "pedal_bar_"), if v.bars.is_some() { 2 } else { 0 });
+            assert_eq!(count(&s, "divider"), usize::from(v.div.is_some()));
+            // The key comes first: the swing turns every light by the key's own turn.
+            assert_eq!(s.rig.lights.first().map(|l| l.name), Some("key"));
+            for lit in [Lit::First, Lit::Second] {
+                let s = scene(&v, lit, Path::new("macro.png"));
+                assert!(s.rig.lights.is_empty() && s.rig.hdri == 0.0 && !s.passes.swing);
+            }
+        }
     }
 
     #[test]
@@ -1494,7 +1678,7 @@ mod tests {
 
     #[test]
     fn every_sprite_lies_on_the_plate_and_in_the_atlas() {
-        for v in [COCKPIT, HOOD] {
+        for v in VIEWS {
             let [px, py, pw, ph] = v.plate();
             let pass = Img::new(pw as usize, ph as usize, 4);
             let cut = sprites(&v, &pass, &pass);
