@@ -19,7 +19,9 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 - Board r3.1: **R0 PASS**, cockpit and compact (09:32 UTC). Its three small changes, the throttle rule and a trail that fits the kit go into r3.3 (`D:\FH6\dashes\harmonograph_drive\boards\r3\r3.3\`). The formulas are in [RESEARCH.md](RESEARCH.md) section 9.1.
 - Next: the Blender plates (rail, rods, bobs, weights, channels, maker's plate, in polished brass) and the ComfyUI studio panorama that they mirror, as recipe `tools/asset-forge/src/recipes/harmonograph_drive.rs`; then Asset check, then Lead · Design lays them beside the Newton & Co. photo and the film stills. No kit code before the plates pass.
-- Board r3.3 is posted and in Penpot (09:43 UTC). First look test (light passes for polished brass, six panorama trials) waits on the local GPU lane; an asset-forge build waits on the build lane. Generators: `D:\FH6\dashes\harmonograph_drive\boards\gen\hd_parts.py` (the meshes) and `make_look.py`; output in `...\renders\2026-12-22_look-brass\`.
+- Board r3.3 is posted and in Penpot (09:43 UTC); Lead · Design said yes to both of its additions (10:20 UTC).
+- The plate recipe is written: `tools/asset-forge/src/recipes/harmonograph_drive.rs` with `parts.rs` (the meshes, 11 tests) and `studio.rs` (the workshop the metal mirrors, 5 tests). Every push to this branch builds `asset-forge.exe` on GitHub (`.github/workflows/check.yml`).
+- Next: the first look test (each light on its own, six workshop pictures; `...\renders\2026-12-22_look-brass\`) waits on the local GPU lane. Lay it beside the Newton & Co. photo, settle the light and the ComfyUI seed in the recipe, then run `asset-forge --masters harmonograph_drive build --set harmonograph_drive` on that lane.
 - Still open from step 1: the research checks, and a section "Housing in the wheel delete" in RESEARCH.md.
 
 ## Audit 2026-12-01
