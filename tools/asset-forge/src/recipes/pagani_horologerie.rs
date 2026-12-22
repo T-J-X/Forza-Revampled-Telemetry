@@ -1,6 +1,6 @@
 //! PaganiHorologerie's bespoke assets (`assets/clusters/pagani_horologerie/`, ledger
 //! `assets/clusters/pagani_horologerie/ASSETS.md`), set `pagani_horologerie`: the Pagani Utopia's
-//! binnacle from board v4.0 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
+//! binnacle from board v4.1 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
 //! board, photos and masters in `D:\FH6\dashes\pagani_horologerie\`).
 //!
 //! - **Milling macro (ComfyUI, SDXL):** the tool chatter of a milled aluminium face, seamless and
@@ -236,7 +236,7 @@ fn sprites() -> Vec<Sprite> {
             file: "needle",
             size: 2.0 * (shape::NEEDLE_TIP + 5.0),
             lit: Lit::Hand,
-            what: "the needle: two bevelled bars joined into a square blade, and a looped counterweight (photos A3, A8); one render per 45 degrees of light, the cluster turns it and blends the two nearest",
+            what: "the needle: two bars with a slot between them, a slim neck, a white baton and a looped counterweight (photos A3, A8, G1); one render per 45 degrees of light, the cluster turns it and blends the two nearest",
             cuts: shape::needle(),
         },
         Sprite {
@@ -452,7 +452,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         keep(ctx, &sc, &out, (file, what), down, &mut rows)?;
     }
     let mut md = String::from(
-        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v4.0). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v4.1). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
