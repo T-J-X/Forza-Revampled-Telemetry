@@ -27,8 +27,6 @@ concurrency:
 env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
-  # The tests are the long part, not the compiler: dash_gates takes 111 s unoptimised and 13 s optimised.
-  CARGO_PROFILE_DEV_OPT_LEVEL: "1"
   CARGO_PROFILE_RELEASE_LTO: "off"
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
   CARGO_TERM_COLOR: never
@@ -79,6 +77,10 @@ jobs:
     if: needs.plan.outputs.code == 'true' || needs.plan.outputs.pages == 'true'
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      # Here the tests are the long part, not the compiler: 7.8 min unoptimised, 5.5 optimised.
+      # In test-rest it is the other way round, so that job stays unoptimised.
+      CARGO_PROFILE_DEV_OPT_LEVEL: "1"
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
