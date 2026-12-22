@@ -243,14 +243,19 @@ s.parts.extend(screen.parts("info", there, &m)?);               // frame, joint,
   the caps; add `Ship::gain(0.9)` and export again. Same number for every part that stands in one light.
 - `Outline::traced(origin, reach, n, field)` makes a housing out of circles and boxes joined with `smin`.
 - Small parts: `m.hub`, `m.screw`, `m.stone` (in its setting, its light on the metal beside it), `m.knob`,
+  `m.wheel` (fine square teeth, slim rim, thin arms; it belongs deep in a gap, under a bridge),
   `slab` (one thick piece of glass), `HandSpec::parts` with `m.steel` and an inlay of `lacquer()`.
+- Numerals and ticks: `print(name, &words, well.numbers_top(), 2.0, &lacquer())`. They stand 2 px high and
+  show the side turned away from the key, 1.2 px of it. Seen straight from above a letter has no side, and
+  without one it reads as a sticker.
 - Three layers come out of the same scene, so they fit: `print_pass(names, stops)` is the numerals alone,
   white and with real sides, cut where a hand lies over them; `shadow_pass(z)` is the frame's shadow on a
   live picture; `light_pass()` is what the lamps throw.
 - `Well::open` is the film's main dial, `Well::closed` a plain one. `numbers_top()`, `ticks_top()` and
   `inner_top()` are the heights for raised lettering.
-- Proof and example: `hero/film_proof.rs`, `asset-forge hero-proof film <dir>`; `film.png` there is the
-  picture to lay beside the film (`D:\FH6\orchestrators\reviewers\film-bar\beside_film.py`).
+- Proof and example: `hero/film_proof.rs`, `asset-forge hero-proof film <dir>`: a cluster of three dials
+  with a screen, knobs, lamps and a hand, out of these calls alone. `film.png` there is the picture to lay
+  beside the film (`D:\FH6\orchestrators\reviewers\film-bar\beside_film.py`).
 
 ### Lettering and scales in the metal (`hero/lettering.rs`)
 
