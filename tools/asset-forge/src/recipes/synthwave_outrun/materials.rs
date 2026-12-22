@@ -61,7 +61,7 @@ pub(super) fn prepare(ctx: &Ctx, what: &str) -> Result<()> {
     }
     if matches!(what, "stock" | "mask-proof") {
         for (name, drive) in [("bright", 0.88), ("dim", 0.25)] {
-            let mask = mask_tile(drive);
+            let mask = display_mask(drive);
             let path = folder.join(format!("slot_{name}.png"));
             img::save_png(&mask, &path, false, true)?;
             let mut detail = Img::new(144, 96, 3);
@@ -120,6 +120,16 @@ fn mask_tile(drive: f32) -> Img {
     mask
 }
 
+/// The sampler reads an sRGB image. The PNG writer only attaches a
+/// colour-space tag. Convert the linear coefficients exactly once here.
+fn display_mask(drive: f32) -> Img {
+    let mut im = mask_tile(drive);
+    for c in &mut im.data {
+        *c = img::srgb_encode(*c);
+    }
+    im
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,6 +138,25 @@ mod tests {
     fn drive_closes_the_dark_rows_by_the_measured_amount() {
         for (drive, want) in [(0.25, 0.45), (0.50, 0.71), (0.88, 0.96), (1., 1.)] {
             assert!((interline(drive) - want).abs() < 0.005);
+        }
+    }
+
+    #[test]
+    fn png_after_the_sampler_keeps_the_two_interline_levels() {
+        for (drive, want) in [(0.88, 0.96), (0.25, 0.45)] {
+            let bytes = img::encode_png(&display_mask(drive), false, true).expect("mask PNG");
+            let file = image::load_from_memory(&bytes).expect("open the mask").to_rgb8();
+            let mut light = [[0_f32; 3]; 2];
+            for (_, y, rgb) in file.enumerate_pixels() {
+                let row = ((y % 4) / 2) as usize;
+                for (sum, encoded) in light[row].iter_mut().zip(rgb.0) {
+                    *sum += img::srgb_decode(f32::from(encoded) / 255.);
+                }
+            }
+            for (dim, peak) in light[1].iter().zip(light[0]) {
+                assert!((*dim / peak - want).abs() < 0.005);
+                assert!((peak - light[0][0]).abs() < 0.0001);
+            }
         }
     }
 

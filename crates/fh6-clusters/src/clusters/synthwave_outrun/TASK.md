@@ -10,7 +10,7 @@
 
 ## Next action
 
-Run the mask proof from the checked asset-forge. Compare the two fields at 3× beside reference 06. Release the stock job after the R0 verdict.
+Regenerate the two masks from the corrected checked binary. Compare them at 3× beside 06. Release the material job after R0. The old files in archive/mask-first-8a8d148b show a missing linear to sRGB conversion.
 
 ## Left, in order
 

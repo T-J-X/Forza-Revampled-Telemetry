@@ -45,3 +45,6 @@ The dashboard still draws the earlier layout. While R4f is in review, scene::ras
 
 ### 2026-12-22 · The phosphor and moulding recipe
 8f8a041c passed the GitHub checks (run 51161083091). The new material study uses settled phosphor powder and moulded ABS. A pair of 12 × 12 multipliers staggers neighbouring six-pixel triads by three pixels. Integrating both neighbouring scans at the pixel centres gives 0.960 of peak on a bright line and 0.450 on a dim one. The printed mask proof compares that model with the raster. The old R3 render path stays in place while R4f is being reviewed.
+
+### 2026-12-22 · Correct the mask export
+The linear model was right, but the 8a8d148b PNGs read back at 0.910 and 0.178. The encoder writes the sRGB tag and leaves the samples unchanged. Encode the model once and check it after PNG decoding, including each colour channel. This is a material study before the live render. The submitted board is unchanged.
