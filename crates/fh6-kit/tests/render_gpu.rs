@@ -954,6 +954,133 @@ fn each_plate_style_hides_its_outline_and_only_a_shadow_reaches_past_it() {
     kit.set_pools(&[]);
 }
 
+/// A solid plate is a board seen from above: its top wall shows over the face and nowhere else, and
+/// no light of the cabin comes through where two parts of its edge meet.
+#[test]
+fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
+    let (ctx, mut kit) = setup();
+    // An arched top, so its edge crosses the pixels at every height.
+    let (half, rise, w) = (284.0_f32, 30.0, 16.0);
+    let r = (half * half + rise * rise) / (2.0 * rise);
+    let stencil = Stencil::from_shapes(&[
+        GaugeShape::round_rect(480.0 - half - w, 120.0, 480.0 + half + w, 420.0, w),
+        GaugeShape::Arch {
+            cx: 480.0,
+            cy: 120.0 + w - rise + r,
+            r,
+            w,
+            a: (half / r).asin(),
+        },
+    ]);
+    for style in ScrimStyle::ALL.into_iter().filter(|style| style.is_carbon()) {
+        for pct in [100, 80] {
+            let cfg = AppConfig {
+                oem_dash_style: style,
+                oem_dash_opaque_pct: pct,
+                ..AppConfig::default()
+            };
+            let fit = ScrimFit {
+                stencil,
+                cluster_origin: (480.0, 270.0),
+                cluster_scale: 0.5,
+                ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+            };
+            // The flat face: every part of it has the same light.
+            let look = PlateLook::DEFAULT.with_lip_shadow(0.0);
+            let img = render_named(&mut kit, &ctx, &format!("edge_{style}_{pct}"), |p| {
+                draw_scrim_with(p, &fit, look, None);
+            });
+            let px = |x: u32, y: u32| {
+                let i = ((y * W + x) * 4) as usize;
+                [img.pixels[i], img.pixels[i + 3]]
+            };
+            // The top of the face in the middle column is at y 90, its foot at 420.
+            let [face, _] = px(480, 270);
+            let ([wall, over], [_, clear]) = (px(480, 87), px(480, 78));
+            // Over the outline there is nothing, or the soft shadow of the style that has one.
+            let most = if style == ScrimStyle::CarbonShadow { 60 } else { 0 };
+            assert!(clear <= most, "{style} at {pct}%: {clear} over the outline");
+            assert_eq!(
+                wall > face + 10,
+                pct == 100,
+                "{style} at {pct}%: wall {wall}, face {face}"
+            );
+            assert_eq!(over == 255, pct == 100, "{style} at {pct}%: {over} of the cabin hidden");
+            // The dark gap, not a wall, beside it and below it.
+            for (x, y) in [(177, 270), (782, 270), (480, 422)] {
+                let [light, hidden] = px(x, y);
+                assert!(
+                    light == 0 && hidden > 150,
+                    "{style} at {pct}%: {light}, {hidden} at ({x}, {y})"
+                );
+            }
+            if pct == 100 {
+                // From outside to the middle on all four sides, past the end of the wall too.
+                let least = |line: &mut dyn Iterator<Item = u8>| line.skip_while(|a| *a < 225).min();
+                for x in 200..760 {
+                    let (down, up) = (
+                        least(&mut (60..270).map(|y| px(x, y)[1])),
+                        least(&mut (270..440).rev().map(|y| px(x, y)[1])),
+                    );
+                    assert!(
+                        down.min(up) >= Some(225),
+                        "{style}: light comes through in column {x}: {down:?}, {up:?}"
+                    );
+                }
+                // The gap beside the plate shows no spot where the wall ends.
+                let step = (136..400).map(|y| px(177, y)[1].abs_diff(px(177, y + 1)[1])).max();
+                assert!(step <= Some(1), "{style}: a step of {step:?} in the gap");
+                for y in 110..400 {
+                    let (left, right) = (
+                        least(&mut (160..480).map(|x| px(x, y)[1])),
+                        least(&mut (480..800).rev().map(|x| px(x, y)[1])),
+                    );
+                    assert!(
+                        left.min(right) >= Some(225),
+                        "{style}: light comes through in row {y}: {left:?}, {right:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// A dark cabin takes all of the plate down with it: its edge and its top wall, not the face alone.
+#[test]
+fn a_dark_cabin_dims_the_edge_with_the_face() {
+    let (ctx, mut kit) = setup();
+    let cfg = AppConfig {
+        oem_dash_style: ScrimStyle::CarbonFrosted,
+        oem_dash_opaque_pct: 100,
+        ..AppConfig::default()
+    };
+    let fit = ScrimFit {
+        stencil: Stencil::from_shapes(&[GaugeShape::round_rect(180.0, 120.0, 780.0, 420.0, 16.0)]),
+        cluster_origin: (480.0, 270.0),
+        cluster_scale: 0.5,
+        ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+    };
+    // The brightest pixel of each part in a column left of the middle: the wall, the edge, the face.
+    let mut parts = |cowl_luma: f32| {
+        let img = render_named(&mut kit, &ctx, &format!("cabin_{cowl_luma}"), |p| {
+            draw_scrim_with(
+                p,
+                &ScrimFit { cowl_luma, ..fit },
+                PlateLook::DEFAULT.with_lip_shadow(0.0),
+                None,
+            );
+        });
+        [115..119, 120..124, 260..280].map(|rows| rows.map(|y| img.pixels[((y * W + 300) * 4) as usize]).max())
+    };
+    let (day, night) = (parts(0.0), parts(0.002));
+    for (name, (day, night)) in ["wall", "edge", "face"].into_iter().zip(day.into_iter().zip(night)) {
+        assert!(
+            night > Some(0) && night < day,
+            "{name}: {night:?} by night, {day:?} by day"
+        );
+    }
+}
+
 /// The brand logo path the app takes on a car change: the index names the car's brand, its dial
 /// is decoded without a device (the app does that on its worker thread) and uploaded from 512 px
 /// down, and the logo zone draws that image instead of the wordmark.

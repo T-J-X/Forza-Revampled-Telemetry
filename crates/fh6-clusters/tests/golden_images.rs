@@ -40,6 +40,9 @@ fn check(theme: ClusterTheme) {
     let mut failures = Vec::new();
     let mut gpu = support::gpu();
     let mode = support::golden_mode(gpu.ctx.adapter_summary());
+    // All dashes share one kit. Emptied here, its glyph atlas holds this dash's letters only, so the
+    // pictures are the same drawn alone, in any order, and after another dash brings new faces.
+    gpu.kit.fonts_mut().forget_glyphs();
     for (view, suffix) in [(View::Cockpit, ""), (View::Hood, "_hood")] {
         let wanted = match view {
             View::Hood => views.hood,
