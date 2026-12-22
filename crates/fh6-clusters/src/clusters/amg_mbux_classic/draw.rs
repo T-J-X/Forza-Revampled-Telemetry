@@ -759,8 +759,9 @@ fn mirror(y: f32) -> Affine {
     Affine::scale_xy(1.0, -1.0).then(&Affine::translate(vec2(0.0, 2.0 * y)))
 }
 
-/// The light and the dark of a symbol in the display's floor: a third of its own light at its
-/// `foot`, and gone [`FLOOR_DEPTH`] over it. The dark covers that light as long as there is any.
+/// The light and the dark of a symbol in the display's floor: a third of its board opacity at its
+/// `foot`, which is a tenth of its light, and gone [`FLOOR_DEPTH`] over it. The dark covers that
+/// light as long as there is any.
 fn floor_light(foot: f32, light: Color, dark: Color) -> (Gradient, Gradient) {
     let fall = || Gradient::linear(vec2(0.0, foot), vec2(0.0, foot - FLOOR_DEPTH));
     let light = [0.0, 0.25, 0.5, 0.75, 1.0]
@@ -894,12 +895,10 @@ mod tests {
     fn the_floor_shows_a_foot_faintly_and_clear_of_the_print_under_it() {
         let ink = inks(FaceLight::Real);
         let (sign, logo) = (thin(ink.print, FLOOR_TOP), thin(ink.logo, LOGO_TOP));
-        for (light, own) in [(sign, 0.36), (logo, 0.18)] {
-            assert!(
-                (0.05..0.20).contains(&(light.luminance() / own)),
-                "{}",
-                light.luminance() / own
-            );
+        for (faint, own) in [(sign, 0.36), (logo, 0.18)] {
+            // `luminance` is the straight colour's; over black its coverage makes it light.
+            let share = faint.luminance() * faint.a / own;
+            assert!((0.05..0.20).contains(&share), "{share}");
         }
         // The 1/2 under the pump: its capitals are 0.70 of its size.
         let half = 188.5 - 0.35 * 24.0;
