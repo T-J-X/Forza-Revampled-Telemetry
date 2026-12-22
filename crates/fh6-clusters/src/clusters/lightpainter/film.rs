@@ -1,4 +1,5 @@
 //! What of the driven road the film shows, and what the caption says about it.
+use super::trail::STEP;
 use fh6_core::SpeedUnit;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::Vec2;
@@ -23,6 +24,14 @@ pub fn axle_split(slip: f32, speed: f32) -> f32 {
     EXAGGERATION * WHEELBASE * slip.sin() * slides * rolls
 }
 
+/// Half the road's width (m): a pass at walking pace, a motorway at 46 m/s, and in a slide both
+/// axles' lamps stay 2 m clear of its edges. `split` is [`axle_split`].
+#[must_use]
+pub fn half_width(speed: f32, split: f32) -> f32 {
+    let wide = (0.28 * finite_or(speed, 0.0)).clamp(4.4, 13.0);
+    (0.5 * wide).max(0.5 * finite_or(split, 0.0).abs() + 2.0)
+}
+
 /// The frame's soft edges (local px): each pair is where the road is gone and where it is whole.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Frame {
@@ -36,15 +45,15 @@ pub struct Frame {
     pub bottom: (f32, f32),
 }
 
-/// One node on the film.
+/// The road across one node, on the film.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Seen {
-    /// Its place (local px).
-    pub at: Vec2,
+    /// The top left corner of the road and its stones there (local px).
+    pub lo: Vec2,
+    /// Their bottom right corner.
+    pub hi: Vec2,
     /// Metres before the lens.
     pub depth: f32,
-    /// Half the road's width there (px).
-    pub half: f32,
     /// Metres of road behind the car.
     pub behind: f32,
 }
@@ -60,30 +69,39 @@ impl Frame {
     /// How much of a node shows (0..=1), with the lens `distance` metres from the car.
     #[must_use]
     pub fn shows(&self, node: &Seen, distance: f32) -> f32 {
-        let (x, y, half) = (node.at.x, node.at.y, node.half);
-        // The top and bottom see the road foreshortened: its near wall stands up, its verge lies flat.
-        let edges = smoothstep(self.left.0, self.left.1, x - 0.5 * half)
-            * smoothstep(self.top.0, self.top.1, y - 0.4 * half)
-            * smoothstep(-self.bottom.0, -self.bottom.1, -y - 0.125 * half);
-        let figures = smoothstep(-self.right.0, -self.right.1, -x);
-        let old = smoothstep(NEWEST.0, NEWEST.1, node.behind);
+        let edges = smoothstep(self.left.0, self.left.1, node.lo.x)
+            * smoothstep(self.top.0, self.top.1, node.lo.y)
+            * smoothstep(-self.bottom.0, -self.bottom.1, -node.hi.y);
+        let figures = smoothstep(-self.right.0, -self.right.1, -node.hi.x);
+        let old = ((node.behind - NEWEST.0) / (NEWEST.1 - NEWEST.0)).clamp(0.0, 1.0);
         edges * (figures * old + 1.0 - old) * smoothstep(UNDER.0 * distance, UNDER.1 * distance, node.depth)
     }
 }
 
-/// Hides runs of fewer than `least` nodes that do not reach the car (index 0): a stray scrap of
-/// road at the frame's edge says nothing.
-pub fn drop_scraps(shows: &mut [f32], least: usize) {
+/// Hides every piece of road that does not reach the car (index 0) and is under 60 m long, or
+/// nowhere comes out of the frame's soft edge: a stray scrap says nothing.
+pub fn drop_scraps(shows: &mut [f32]) {
     /// Less than this is nothing.
     const GONE: f32 = 0.02;
+    /// The shortest piece (nodes).
+    const LEAST: usize = (60.0 / STEP) as usize;
+    /// Some of it shows at least this much.
+    const OUT: f32 = 0.6;
+    /// A piece that starts this close behind the car (nodes) is the car's own.
+    const OWN: usize = (5.0 / STEP) as usize;
     let mut from = 0;
     while from < shows.len() {
         let shown = shows[from] > GONE;
-        let run = shows[from..].iter().take_while(|k| (**k > GONE) == shown).count();
-        if shown && from > 0 && run < least {
-            shows[from..from + run].fill(0.0);
+        let run = shows[from..]
+            .iter()
+            .take_while(|k| (**k > GONE) == shown)
+            .count()
+            .max(1);
+        let piece = &mut shows[from..from + run];
+        if shown && from > OWN && (run < LEAST || piece.iter().all(|k| *k < OUT)) {
+            piece.fill(0.0);
         }
-        from += run.max(1);
+        from += run;
     }
 }
 
@@ -143,13 +161,30 @@ mod tests {
         bottom: (552.0, 478.0),
     };
 
+    /// A road as thin as a hair at one place.
     fn seen(x: f32, y: f32) -> Seen {
         Seen {
-            at: vec2(x, y),
+            lo: vec2(x, y),
+            hi: vec2(x, y),
             depth: 90.0,
-            half: 10.0,
             behind: 300.0,
         }
+    }
+
+    #[test]
+    fn the_road_is_as_wide_as_the_car_is_fast_and_a_slide_needs_room() {
+        for (speed, wide) in [
+            (0.0, 4.4),
+            (15.0, 4.4),
+            (30.0, 8.4),
+            (40.0, 11.2),
+            (90.0, 13.0),
+            (f32::NAN, 4.4),
+        ] {
+            assert!((2.0 * half_width(speed, 0.0) - wide).abs() < 1e-3, "{speed} m/s");
+        }
+        // Both axles' lamps stand on the road, 2 m from its edge.
+        assert!((half_width(20.0, 8.0) - 6.0).abs() < 1e-4 && (half_width(20.0, -8.0) - 6.0).abs() < 1e-4);
     }
 
     #[test]
@@ -174,12 +209,30 @@ mod tests {
     }
 
     #[test]
-    fn a_wide_road_starts_to_fade_earlier() {
-        let wide = Seen {
-            half: 80.0,
-            ..seen(500.0, 145.0)
+    fn a_wide_road_fades_where_its_own_edge_leaves_the_frame() {
+        let road = |x: (f32, f32), y: (f32, f32)| {
+            FRAME.shows(
+                &Seen {
+                    lo: vec2(x.0, y.0),
+                    hi: vec2(x.1, y.1),
+                    ..seen(0.0, 0.0)
+                },
+                56.0,
+            )
         };
-        assert!(FRAME.shows(&wide, 56.0) < 0.5 * FRAME.shows(&seen(500.0, 145.0), 56.0));
+        assert_eq!(road((70.0, 1064.0), (134.0, 478.0)), 1.0, "it fills the frame");
+        for (name, x, y) in [
+            ("left", (35.0, 500.0), (200.0, 400.0)),
+            ("top", (200.0, 500.0), (119.0, 400.0)),
+            ("right", (200.0, 1092.0), (200.0, 400.0)),
+            ("bottom", (200.0, 500.0), (200.0, 515.0)),
+        ] {
+            assert!(
+                (road(x, y) - 0.5).abs() < 1e-3,
+                "half over the {name} edge: {}",
+                road(x, y)
+            );
+        }
     }
 
     #[test]
@@ -201,24 +254,45 @@ mod tests {
 
     #[test]
     fn the_newest_metres_may_stand_beside_the_figures() {
-        let car = Seen {
-            behind: 5.0,
-            ..seen(1110.0, 300.0)
+        let at = |behind| {
+            FRAME.shows(
+                &Seen {
+                    behind,
+                    ..seen(1110.0, 300.0)
+                },
+                56.0,
+            )
         };
-        assert_eq!(FRAME.shows(&car, 56.0), 1.0);
-        assert!(FRAME.shows(&Seen { behind: 80.0, ..car }, 56.0) < 0.2);
+        let old = at(80.0);
+        assert!(at(5.0) == 1.0 && old < 0.2, "{old}");
+        assert!(
+            (at(42.5) - 0.5 * (1.0 + old)).abs() < 1e-3,
+            "it fades evenly with the metres"
+        );
     }
 
     #[test]
     fn a_stray_scrap_goes_and_the_road_at_the_car_stays() {
-        let mut k = [1.0f32; 100];
-        k[8..20].fill(0.0);
-        k[45..60].fill(0.0);
-        k[70..].fill(0.0);
-        drop_scraps(&mut k, 24);
+        let mut k = [0.0f32; 200];
+        k[..8].fill(1.0);
+        k[20..50].fill(1.0);
+        k[60..89].fill(1.0);
+        k[100..150].fill(0.55);
+        k[160..200].fill(0.65);
+        drop_scraps(&mut k);
         assert!(k[..8].iter().all(|v| *v == 1.0), "the road at the car went");
-        assert!(k[20..45].iter().all(|v| *v == 1.0), "25 nodes are a road");
-        assert!(k[60..].iter().all(|v| *v == 0.0), "10 nodes are a scrap");
+        assert!(k[20..50].iter().all(|v| *v == 1.0), "60 m are a road");
+        assert!(k[60..89].iter().all(|v| *v == 0.0), "58 m are a scrap");
+        assert!(
+            k[100..150].iter().all(|v| *v == 0.0),
+            "a road that never comes out is one too"
+        );
+        assert!(k[160..].iter().all(|v| *v == 0.65), "the oldest road went");
+        // The car's own piece may start a node or two behind it.
+        let mut k = [0.0f32; 60];
+        k[2..9].fill(0.4);
+        drop_scraps(&mut k);
+        assert!(k[2..9].iter().all(|v| *v == 0.4));
     }
 
     #[test]

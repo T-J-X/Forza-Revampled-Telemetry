@@ -212,6 +212,24 @@ impl Trail {
         self.node(0).map_or(0.0, |n| distance(self.head.pos, n.pos))
     }
 
+    /// The place `metres` behind the car along its own road, `None` off its ends.
+    #[must_use]
+    pub fn back(&self, metres: f32) -> Option<[f32; 3]> {
+        if metres.is_nan() || metres < 0.0 {
+            return None;
+        }
+        let lead = self.lead();
+        let (a, b, k) = if metres < lead {
+            (self.head()?.pos, self.node(0)?.pos, metres / lead)
+        } else {
+            let at = (metres - lead) / STEP;
+            let (i, k) = (at as usize, at.fract());
+            let a = self.node(i)?.pos;
+            (a, if k > 0.0 { self.node(i + 1)?.pos } else { a }, k)
+        };
+        Some(std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k))
+    }
+
     /// Metres of road on film.
     #[must_use]
     pub fn metres(&self) -> f32 {
@@ -268,6 +286,24 @@ mod tests {
         straight(&mut t, 0.0, 450.0, 90.0, 20.0);
         assert!((0..t.len() - 1).all(|i| (gap(&t, i) - STEP).abs() < 2e-3));
         assert!((t.metres() - 450.0).abs() < 0.05, "{} m", t.metres());
+    }
+
+    #[test]
+    fn any_place_on_the_road_can_be_asked_for_by_its_metres_behind_the_car() {
+        let mut t = Trail::new();
+        assert_eq!(t.back(0.0), None);
+        // 10.75 m along +z: the newest node stands 0.75 m behind the car.
+        t.update(&at(0.0, 0.0, 0.0, 15.0), 1.0 / 60.0);
+        for k in 1..=43 {
+            t.update(&at(0.0, 0.0, k as f32 * 0.25, 15.0), 1.0 / 60.0);
+        }
+        for m in [0.0, 0.4, 0.75, 1.75, 2.75, 7.3, 10.75] {
+            let z = t.back(m).map(|p| p[2]);
+            assert!(z.is_some_and(|z| (z - (10.75 - m)).abs() < 1e-3), "{m} m behind: {z:?}");
+        }
+        assert_eq!(t.back(10.8), None, "before the road starts");
+        assert_eq!(t.back(-1.0), None);
+        assert_eq!(t.back(f32::NAN), None);
     }
 
     #[test]
