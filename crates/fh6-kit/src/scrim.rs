@@ -193,8 +193,9 @@ pub fn draw_scrim_with(p: &mut Painter<'_>, fit: &ScrimFit, look: PlateLook, sea
 pub const PLATE_FUSE: f32 = 56.0;
 /// The blend where a hood lip meets the plate's body: small, because the smooth union swells an
 /// edge by up to `ln 2` times the blend where two pieces meet, and the lip's ends lie on the body's
-/// corners (12 px bent the plate's straight sides outwards by 5 px under the lip).
-pub const LIP_FUSE: f32 = 2.0;
+/// corners (12 px bent the plate's straight sides outwards by 5 px under the lip, and 2 px still by
+/// more than one).
+pub const LIP_FUSE: f32 = 0.5;
 
 /// The blend a stencil's pieces are joined with: [`LIP_FUSE`] for a plate with a hood lip,
 /// [`PLATE_FUSE`] for separate dials.
