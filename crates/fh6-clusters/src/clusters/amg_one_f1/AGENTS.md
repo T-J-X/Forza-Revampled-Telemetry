@@ -19,7 +19,7 @@ This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER
 2. **The ceiling is the tachometer.** Channels light from left to right with the revs, on the real screen's own opening scale. The head of the light throws a beam through thin haze onto the numeral.
 3. **Colours.** Ice-white channels, a navy floor, amber for the head, boost and power, red for the zone, the blades and the brake. All from palette roles.
 4. **What stands where.** Boost and its peak on the left, G in a ring of nine glass blocks on the right, the gears before and after in two glass crescents, brake and power in the ledge's channel, the speed under it, the driven car's logo or the driver's name in the plinth.
-5. **The housing** is the real one: a slim polished aluminium edge round black glass, a carbon sill under it, an arched plinth. It is this dash's optional housing (`housing::shown`).
+5. **The housing** is the real one: a slim dark polished edge round black glass (its light peaks at places and fades along the edge, never an even line), a lip of twill carbon under it, an arched plinth of brushed dark titanium with a black glass pocket for the brand. It is this dash's optional housing (`housing::shown`).
 6. **Nothing the game does not send.** No battery, ERS, drive program, aero, DRS or charge value. The gear is shown once, large.
 7. **Every number scales to the driven car**: numerals, the zone and the channels follow `limiter_rpm` and `shift_rpm`.
 

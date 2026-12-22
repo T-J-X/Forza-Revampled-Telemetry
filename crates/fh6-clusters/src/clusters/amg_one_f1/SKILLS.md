@@ -25,7 +25,7 @@ One scene, one eye: the camera stands 800 px in front of the gear's plane with a
 | Crescents | lens-shaped glass with a rounded edge | glass, index 1.52 |
 | Ring and boost rods | nine glass blocks on a machined rim; two glass rods in turned collars | smoked glass, polished aluminium |
 | Ledge | one swept profile: lip, land, channel with a glass pipe, console | satin, bright and dark metal side by side |
-| Frame | polished roll, satin land, dark inner wall; a carbon sill (2x2 twill, light and dark tows); an arched plinth with a cut pocket for the logo | aluminium, carbon under clear coat, black titanium |
+| Frame | polished roll, satin land, dark inner wall; a carbon lip (2x2 twill, light and dark tows); an arched plinth with a pocket of black glass for the logo. Ten short strips close to the edges make the hot spots; a broad light turns every edge evenly grey | dark titanium, carbon under clear coat, brushed titanium |
 
 **Passes.** Each light is rendered alone and added in linear light: the dark hall, the floor's pool, the ceiling's 12 sections, the head at each step, blades, both crescents, ring, the gear's face. White light only; the code tints it with palette roles. Nothing baked carries a state.
 

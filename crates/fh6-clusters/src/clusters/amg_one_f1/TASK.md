@@ -7,8 +7,9 @@ Rule: from 2026-12-01 the dash's own thread (`Build AmgOneF1 dash`) keeps this f
 - **A new design, v8, is being drawn.** TJX rejected v7 on 2026-12-09 ("wtf is this", "give up on this for now move onto next") and said why on 2026-12-10, in this chat: "it kind of looks ridiculous and nothing like any of the other dashes. It almost looks a little bit retro, but isn't. It's lacking a lot of depth and textures that the others have, but also creativity. It's rather basic and kind of not really what we want going on." v8 is not a tune of v6 or v7: depth and real textures at the level of the other dashes, and a creative idea of its own.
 - The restart is row 12 of TJX's order queue (`D:\FH6\orchestrators\TJX-ORDER-QUEUE.md`: "AmgOneF1: new design | board to TJX first") and `D:\FH6\orchestrators\RESTART-2026-12-22.md`.
 - The idea, its measurements, the four rev pictures and the departures are in `RESEARCH.md`, "v8 (2026-12-21): the revs light the room".
+- Orchestrator · Hypercar looked at the first pictures on 2026-12-22 (07:35 UTC): "a strong start", with one fix, the limiter darker than the shift (done: 7% down). It answers R0 first, then Lead · Design, then TJX.
 - `mod.rs` on this branch still draws v7, the rejected look. No visual code of v8 is written before TJX has said yes to the board.
-- `origin/main` was merged at `fa324882` (2026-12-22 UTC). No cargo gate has run on that head yet.
+- `origin/main` was merged at `fa324882` (2026-12-22 UTC). No cargo gate has run on that head yet. Tests, clippy and the workspace gate now run on GitHub at every push that changes code (`D:\FH6\orchestrators\BRIEFING.md`, 2026-12-22 08:21 UTC); goldens, renders and the live bench stay on the PC.
 
 ## What is left, in order
 

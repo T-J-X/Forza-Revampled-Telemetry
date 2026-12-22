@@ -454,9 +454,9 @@ Source: a 1920 x 1440 press photo in `D:\FH6\dashes\amg_one_f1\research\referenc
 | Rest | almost dark: the first channels lit at the left, the navy pool, the numeral |
 | Build-up | the lit part of the ceiling grows and brightens; in cruise it stays at or under 0.20 (RL18); from stage 3 the new channels are red |
 | Shift | the whole ceiling lights in the shift colour on one frame, steady, the brightest it ever gets (RL11); the next gear lights in its crescent (RL20) |
-| Limiter | the ceiling stays as it was, and the channels in both blades burn red from the driver's corners up to the gear; only the next gear's digit strobes, 10 Hz, in a box under 42 px (RL13) |
+| Limiter | the ceiling goes 7% down, so the shift stays the brightest picture (RL11), and the channels in both blades burn red from the driver's corners up to the gear; only the next gear's digit strobes, 10 Hz, in a box under 42 px (RL13) |
 
-Why the ceiling does not change on the limiter: the shared `on_limiter` turns off again when the revs bounce 1% under it, so a room that turned red would flash red over a large area several times a second. The blades are small, and they read as two lines without colour (RL19).
+Why the ceiling does not turn red on the limiter: the shared `on_limiter` turns off again when the revs bounce 1% under it, so a room that turned red would flash red over a large area several times a second. The blades are small, and they read as two lines without colour (RL19). The 7% step hangs on the blades' own latch (it leaves 120 rpm under the limiter), and it is under the 10% change that counts as a flash. Orchestrator · Hypercar asked for this step on 2026-12-22, because the first pictures had the limiter 2.6% brighter than the shift.
 Any car (RL15): the ceiling's channels are baked without marks. The numerals, the thousand pairs and the red zone are drawn from this car's limiter and shift point.
 
 ### Departures from the real screen
@@ -487,8 +487,14 @@ Tool: `visual-review flash` on 60 Hz frames, at the panel's 200 nits peak.
 
 A place that the moving head crosses gets brighter and darker again, and then the shift lights it a second time. Two flashes per gear break the limit when gears follow within half a second. So the head stands out from the lit channels by less than 0.10 of relative luminance, and the light in the haze is rolled off below 0.10. The climb is then one flash per gear, however fast the gears come. Both numbers are measured again on the final plates.
 
+### Light levels (2026-12-22)
+Relative luminance of a lit channel: 0.138 up to 75% of the shift point, 0.180 to 85%, 0.235 to 93%, 0.30 above; the head adds 0.035; the shift 0.97, the limiter 0.90. The first mix had 0.150 at rest and in cruise, and 894 pixels of the ceiling were over the 0.20 of RL18: the light that each channel throws on the fins beside it was as bright as the channel. That light now has a soft knee baked into each step (0.40, cap 0.72 of the channel), and the fins' own glints stay under 0.035. Rest measures 0.185 at most, cruise 0.201.
+
+### The compact layout
+The frozen box is 1200 x 540 local px with corners of 80, shown at 0.438 (GT-R) to 0.674 (Subaru Legacy). It is a layout of its own and not the big dash made smaller: the same hall, rendered again without the ring and the boost rods, the gear at cap 196, the neighbours' digits at cap 43, the speed at cap 87, thousand marks of 4 x 16 px without numerals, brake and power as lines without words, no frame. The hall fades to black over the last 40 px. The first try kept the scale numerals and small digits, and 12 readings missed the glance test at the GT-R's size; without them none does.
+
 ### Housing in the wheel delete
-TJX drives in the cockpit view with no steering wheel, so nothing stands in front of the dash. The real display is a tablet that stands free on the column. v8 draws it so: black glass in a slim machined aluminium frame, and the arched plinth in black titanium at the bottom that carries it. The hall sits behind the glass. Everything unlit is `#000000`.
+TJX drives in the cockpit view with no steering wheel, so nothing stands in front of the dash. The real display is a tablet that stands free on the column. v8 draws it so: black glass in a slim polished edge, a lower lip of twill carbon, and the arched plinth in brushed dark titanium that carries it, with a pocket of black glass for the brand. The edge is darker than on the real tablet, for two reasons: the film stills' metal is dark and peaks at one place along an edge, and an evenly bright edge would stand at the static cap all the way round. The hall sits behind the glass. Everything unlit is `#000000`.
 
 ### Five-golden inspection for v8
 Looked at on one sheet: `LiquidGlass` 02 and 03, `PorscheAnalog` 02, `BoschDdu` 02, `Gt7HoodPro` hood 02, `RetroCyber` 02.
