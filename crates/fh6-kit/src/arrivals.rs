@@ -38,6 +38,17 @@ impl<J> Shared<J> {
         self.more.notify_one();
     }
 
+    /// Puts `job` beneath all the others.
+    fn put_last(&self, job: J) {
+        self.pile().jobs.insert(0, job);
+        self.more.notify_one();
+    }
+
+    /// Moves the jobs that are `wanted` again to the top, in the order they have.
+    fn raise(&self, wanted: impl Fn(&J) -> bool) {
+        self.pile().jobs.sort_by_cached_key(wanted);
+    }
+
     /// The top of the pile, waiting for one while it is empty; `None` once it is closed.
     fn next(&self) -> Option<J> {
         let mut pile = self.pile();
@@ -92,6 +103,16 @@ impl<J, D> Workers<J, D> {
         self.shared.put(job);
     }
 
+    /// Asks for `job` once everything else is done.
+    pub(crate) fn ask_last(&self, job: J) {
+        self.shared.put_last(job);
+    }
+
+    /// Does the jobs that are `wanted` before the others that no thread has begun.
+    pub(crate) fn raise(&self, wanted: impl Fn(&J) -> bool) {
+        self.shared.raise(wanted);
+    }
+
     /// The next result that is done, without waiting for one.
     pub(crate) fn try_next(&self) -> Option<D> {
         self.done.try_recv().ok()
@@ -120,6 +141,18 @@ mod tests {
         assert_eq!(order, [3, 2, 1]);
         shared.close();
         assert!(shared.next().is_none(), "closed: nobody waits any more");
+    }
+
+    #[test]
+    fn what_can_wait_is_done_last_and_what_is_asked_for_again_first() {
+        let shared = Shared::new();
+        for job in 1..=5 {
+            shared.put(job);
+        }
+        shared.put_last(6);
+        shared.raise(|job| [2, 4, 9].contains(job));
+        let order: Vec<_> = (0..6).filter_map(|_| shared.next()).collect();
+        assert_eq!(order, [4, 2, 5, 3, 1, 6], "both in the order they had");
     }
 
     #[test]

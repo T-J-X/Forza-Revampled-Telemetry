@@ -975,11 +975,12 @@ impl Renderer {
             self.atlas_generation = atlas.generation;
             self.shape_group = None;
             atlas.dirty.clear();
+            // The rest of the new texture is as clear as the rest of the atlas.
             atlas.dirty.push(crate::text::DirtyRect {
                 x: 0,
                 y: 0,
                 w: ATLAS_WIDTH,
-                h: atlas.height,
+                h: atlas.rows_in_use(),
             });
         }
         for r in atlas.dirty.drain(..) {

@@ -21,7 +21,7 @@ use fdsm::render::correct_sign_mtsdf;
 use fdsm::shape::{Contour, Shape};
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 use ttf_parser::{GlyphId, OutlineBuilder, Tag};
@@ -32,8 +32,10 @@ pub const ATLAS_EM: f32 = 64.0;
 pub const PX_RANGE: f32 = 8.0;
 /// Atlas width in texels.
 pub const ATLAS_WIDTH: u32 = 2048;
-/// Largest atlas height in texels (it starts at 1024 and doubles).
+/// Largest atlas height in texels: it starts at [`ATLAS_FIRST_HEIGHT`] and doubles, or has this
+/// height at once ([`Fonts::rasterise_in_background`]).
 pub const ATLAS_MAX_HEIGHT: u32 = 4096;
+const ATLAS_FIRST_HEIGHT: u32 = 1024;
 /// Tabular digit cell, in em (tokens `type.tabular`: 0.60 em).
 pub const TABULAR_CELL_EM: f32 = 0.60;
 /// Characters generated when a font loads.
@@ -392,8 +394,8 @@ pub(crate) struct Atlas {
 }
 
 impl Atlas {
-    fn new() -> Self {
-        let height = 1024;
+    /// An empty one that is `height` rows high.
+    fn new(height: u32) -> Self {
         Self {
             pixels: vec![0; (ATLAS_WIDTH * height * 4) as usize],
             height,
@@ -403,6 +405,15 @@ impl Atlas {
             dirty: Vec::with_capacity(256),
             generation: 0,
             full: false,
+        }
+    }
+
+    /// Makes it `height` rows high, unless it is higher already.
+    fn grow_to(&mut self, height: u32) {
+        if self.height < height {
+            self.height = height;
+            self.pixels.resize((ATLAS_WIDTH * height * 4) as usize, 0);
+            self.generation = self.generation.wrapping_add(1);
         }
     }
 
@@ -422,14 +433,17 @@ impl Atlas {
                 self.full = true;
                 return None;
             }
-            self.height *= 2;
-            self.pixels.resize((ATLAS_WIDTH * self.height * 4) as usize, 0);
-            self.generation += 1;
+            self.grow_to(self.height * 2);
         }
         let at = (self.shelf_x, self.shelf_y);
         self.shelf_x += pw;
         self.shelf_h = self.shelf_h.max(ph);
         Some(at)
+    }
+
+    /// The rows from the top that hold a glyph.
+    pub(crate) fn rows_in_use(&self) -> u32 {
+        (self.shelf_y + self.shelf_h).min(self.height)
     }
 
     fn blit(&mut self, x: u32, y: u32, w: u32, h: u32, rgba: &[u8]) {
@@ -504,33 +518,61 @@ struct Background {
     workers: Workers<GlyphJob, GlyphsMade>,
     /// Asked for and not in yet, so that no glyph is asked for twice.
     coming: HashSet<(u16, char)>,
+    /// See [`Fonts::take_asked`].
+    asked: HashSet<(u16, char)>,
 }
 
 impl Background {
-    /// Asks for `chars` of `face`, the face with number `id`.
+    /// Asks for `chars` of `face`, the face with number `id`, before everything else: also for
+    /// those that are on their way and lie beneath what was asked for since.
     fn ask(&mut self, id: u16, face: &Face, chars: &[char]) {
+        if chars.iter().any(|&ch| self.coming.contains(&(id, ch))) {
+            self.workers
+                .raise(|job| job.face == id && job.chars.iter().any(|ch| chars.contains(ch)));
+        }
+        for job in self.jobs(id, face, chars) {
+            self.workers.ask(job);
+        }
+    }
+
+    /// Asks for `chars` of `face` after everything else.
+    fn ask_last(&mut self, id: u16, face: &Face, chars: &[char]) {
+        for job in self.jobs(id, face, chars) {
+            self.workers.ask_last(job);
+        }
+    }
+
+    /// The jobs for those of `chars` that are not on their way yet: now they are.
+    fn jobs(&mut self, id: u16, face: &Face, chars: &[char]) -> Vec<GlyphJob> {
         let new = |ch: &char| !face.lacks.contains(ch) && self.coming.insert((id, *ch));
         let chars: Vec<char> = chars.iter().copied().filter(new).collect();
-        for part in chars.chunks(GLYPHS_PER_JOB) {
-            self.workers.ask(GlyphJob {
-                face: id,
-                data: Arc::clone(&face.data),
-                index: face.index,
-                wght: face.wght,
-                units_per_em: face.units_per_em,
-                chars: part.to_vec(),
-            });
-        }
+        let job = |part: &[char]| GlyphJob {
+            face: id,
+            data: Arc::clone(&face.data),
+            index: face.index,
+            wght: face.wght,
+            units_per_em: face.units_per_em,
+            chars: part.to_vec(),
+        };
+        chars.chunks(GLYPHS_PER_JOB).map(job).collect()
+    }
+
+    /// Notes those of `chars` that are on their way as asked for ([`Fonts::take_asked`]).
+    fn note(&mut self, id: u16, chars: &[char]) {
+        let glyphs = chars.iter().map(|&ch| (id, ch));
+        self.asked.extend(glyphs.filter(|glyph| self.coming.contains(glyph)));
     }
 }
 
-/// The figures or the alphabet `ch` belongs to: what a dash that shows one of them shows next.
+/// The figures or the alphabet `ch` belongs to: what a dash that shows one of them shows next. And
+/// the space, which no frame reports as missing: it draws nothing, but a line without it is set
+/// too wide.
 fn kin(ch: char) -> &'static str {
     match ch {
-        '0'..='9' => "0123456789.,:+-",
-        'A'..='Z' => "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-        'a'..='z' => "abcdefghijklmnopqrstuvwxyz",
-        _ => "",
+        '0'..='9' => " 0123456789.,:+-",
+        'A'..='Z' => " ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        'a'..='z' => " abcdefghijklmnopqrstuvwxyz",
+        _ => " ",
     }
 }
 
@@ -699,7 +741,7 @@ impl Fonts {
         let mut fonts = Self {
             faces: Vec::new(),
             roles: [FontId::FALLBACK; 9],
-            atlas: Atlas::new(),
+            atlas: Atlas::new(ATLAS_FIRST_HEIGHT),
             background: None,
             frame: 0,
         };
@@ -855,7 +897,7 @@ impl Fonts {
             let background = self.background.is_some();
             if let Some(face) = self.faces.get_mut(id) {
                 let known = |ch: char| face.glyphs.contains_key(&ch) || face.lacks.contains(&ch);
-                face.preloaded = !background || PRELOAD.chars().all(known);
+                face.preloaded = !background || (!face.short && PRELOAD.chars().all(known));
             }
         }
         self.faces.get(id).is_none_or(|f| f.preloaded)
@@ -871,13 +913,40 @@ impl Fonts {
             self.background = workers.map(|workers| Background {
                 workers,
                 coming: HashSet::new(),
+                asked: HashSet::new(),
             });
+            if self.background.is_some() {
+                self.atlas.grow_to(ATLAS_MAX_HEIGHT);
+            }
         }
+    }
+
+    /// An atlas with nothing in it. With a background it has its full height at once: to grow
+    /// means a new texture, and a copy of all there is, in the middle of a frame.
+    fn empty_atlas(&self) -> Atlas {
+        Atlas::new(if self.background.is_some() {
+            ATLAS_MAX_HEIGHT
+        } else {
+            ATLAS_FIRST_HEIGHT
+        })
     }
 
     /// Whether threads rasterise the glyphs ([`Fonts::rasterise_in_background`]).
     pub(crate) fn has_background(&self) -> bool {
         self.background.is_some()
+    }
+
+    /// The glyphs a frame showed or [`Fonts::preload_text`] named since the last call that are
+    /// still on their way, and those that come with them ([`kin`]): what whoever asked waits for.
+    pub(crate) fn take_asked(&mut self) -> HashSet<(u16, char)> {
+        self.background
+            .as_mut()
+            .map_or_else(HashSet::new, |background| std::mem::take(&mut background.asked))
+    }
+
+    /// Whether this glyph of a face is still on its way.
+    pub(crate) fn is_coming(&self, glyph: (u16, char)) -> bool {
+        self.background.as_ref().is_some_and(|b| b.coming.contains(&glyph))
     }
 
     /// Whether a glyph that was asked for is still on its way.
@@ -909,22 +978,40 @@ impl Fonts {
     }
 
     /// Asks the background for glyphs that are missing, and beneath them for the rest of the
-    /// figures or the alphabet they belong to ([`kin`]).
+    /// figures or the alphabet they belong to ([`kin`]). The rest of [`PRELOAD`] follows after
+    /// everything else: the gear that is a figure now is an N or an R later.
     fn ask_for(&mut self, missing: &[(u16, char)]) {
-        let new: Vec<(u16, char)> = missing
-            .iter()
-            .map(|&(face, ch)| {
-                let lacks = self.faces.get(usize::from(face)).is_some_and(|f| f.lacks.contains(&ch));
-                (if lacks { 0 } else { face }, ch)
-            })
-            .filter(|glyph| self.background.as_ref().is_some_and(|b| !b.coming.contains(glyph)))
-            .collect();
-        // What is asked for last is made first.
-        for &(face, ch) in &new {
-            self.generate(face, kin(ch).chars().filter(|&k| !new.contains(&(face, k))));
+        let Some(background) = self.background.as_mut() else {
+            return;
+        };
+        let mut wanted: BTreeMap<u16, BTreeSet<char>> = BTreeMap::new();
+        for &(face, ch) in missing {
+            let lacks = self.faces.get(usize::from(face)).is_some_and(|f| f.lacks.contains(&ch));
+            wanted.entry(if lacks { 0 } else { face }).or_default().insert(ch);
         }
-        for &(face, ch) in &new {
-            self.generate(face, std::iter::once(ch));
+        let absent = |face: &Face, chars: &mut dyn Iterator<Item = char>| -> Vec<char> {
+            chars.filter(|ch| !face.glyphs.contains_key(ch)).collect()
+        };
+        // What is asked for last is made first.
+        for (&id, chars) in &wanted {
+            let Some(face) = self.faces.get(usize::from(id)) else {
+                continue;
+            };
+            let with_them: BTreeSet<char> = chars.iter().flat_map(|&ch| kin(ch).chars()).collect();
+            let with_them = absent(face, &mut with_them.difference(chars).copied());
+            background.ask(id, face, &with_them);
+            background.note(id, &with_them);
+            if !face.preloaded {
+                background.ask_last(id, face, &absent(face, &mut PRELOAD.chars()));
+            }
+        }
+        for (&id, chars) in &wanted {
+            let Some(face) = self.faces.get(usize::from(id)) else {
+                continue;
+            };
+            let chars = absent(face, &mut chars.iter().copied());
+            background.ask(id, face, &chars);
+            background.note(id, &chars);
         }
     }
 
@@ -943,7 +1030,8 @@ impl Fonts {
         let mut order: Vec<usize> = (0..self.faces.len()).collect();
         // The embedded face first: it stands in for the letters the others lack.
         order.sort_by_key(|&i| (i != 0, std::cmp::Reverse(self.faces[i].drawn.get())));
-        let full = std::mem::replace(&mut self.atlas, Atlas::new());
+        let empty = self.empty_atlas();
+        let full = std::mem::replace(&mut self.atlas, empty);
         // A new generation makes the renderer start a new texture and upload all of it.
         self.atlas.generation = full.generation.wrapping_add(1);
         for i in order {
@@ -951,6 +1039,7 @@ impl Fonts {
             let mut glyphs: Vec<(char, Glyph)> = face.glyphs.drain().collect();
             if i != 0 && (face.drawn.get() == 0 || self.atlas.shelf_y >= ATLAS_MAX_HEIGHT / 2) {
                 face.preloaded = false;
+                face.short = false;
                 continue;
             }
             // A letter that found no room is asked for again.
@@ -980,10 +1069,11 @@ impl Fonts {
         for face in &mut self.faces {
             face.glyphs.clear();
             face.preloaded = false;
+            face.short = false;
         }
         // A new generation makes the renderer start a new texture and upload all of it.
         let generation = self.atlas.generation.wrapping_add(1);
-        self.atlas = Atlas::new();
+        self.atlas = self.empty_atlas();
         self.atlas.generation = generation;
         for font in std::iter::once(FontId::FALLBACK).chain(self.roles) {
             self.ensure_preloaded(font);
@@ -1001,6 +1091,9 @@ impl Fonts {
     pub fn preload_text(&mut self, font: FontId, text: &str) {
         self.ensure_preloaded(font);
         self.generate(font.0, text.chars());
+        if let Some(background) = self.background.as_mut() {
+            background.note(font.0, &text.chars().collect::<Vec<char>>());
+        }
     }
 
     fn add_face(
@@ -2096,14 +2189,125 @@ mod tests {
         let face = f.find("Michroma", 400, false).unwrap().0;
         f.generate_missing(&[(face, '4')]);
         assert!(f.glyph(face, '4').is_none(), "the frame waited for it");
+        // What the frame waits for: the figure, the other nine and the space beside them.
+        let asked = f.take_asked();
+        for ch in "0123456789 ".chars() {
+            assert!(asked.contains(&(face, ch)), "{ch:?}");
+        }
+        assert!(
+            !asked.contains(&(face, 'A')),
+            "no frame waits for what it does not show"
+        );
         settle(&mut f);
         for ch in "0123456789".chars() {
             let found = f.glyph(face, ch).map(|(from, g)| (from, g.visible));
             assert_eq!(found, Some((face, true)), "{ch:?}");
         }
-        assert!(f.glyph(face, 'A').is_none(), "what no dash asked for takes no room");
+        // A gear that is a figure now is an N or an R later.
+        for ch in PRELOAD.chars() {
+            assert!(f.glyph(face, ch).is_some(), "{ch:?} did not follow");
+        }
         f.generate_missing(&[(face, '7')]);
         assert!(!f.is_rasterising(), "what is there is not asked for again");
+    }
+
+    /// No frame reports a space as missing: it draws nothing. Without it a line is set with the
+    /// nominal half em, more than twice the space of most faces.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_line_is_as_wide_as_without_a_background() {
+        let mut now = fonts();
+        now.load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts"))
+            .unwrap();
+        let mut later = pack_in_background();
+        let face = now.find("Titillium Web", 600, false).unwrap();
+        let line = "Left brings the last one back";
+        let missing: Vec<(u16, char)> = line
+            .chars()
+            .filter(|ch| !ch.is_whitespace())
+            .map(|ch| (face.0, ch))
+            .collect();
+        let mut widths = [&mut now, &mut later].map(|f| {
+            f.generate_missing(&missing);
+            let asked = f.take_asked();
+            while asked.iter().any(|&glyph| f.is_coming(glyph)) {
+                f.arrive();
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            f.prepare_run(line, &TextStyle::new(face, 24.0)).unwrap().width
+        });
+        widths.sort_by(f32::total_cmp);
+        assert!(widths[1] - widths[0] < 0.01, "{widths:?}");
+    }
+
+    /// The letters of the dash that is chosen now come before those of the dashes passed by.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_letter_asked_for_again_does_not_wait_behind_the_others() {
+        let mut f = pack_in_background();
+        let faces: Vec<FontId> = (1..7).map(FontId).collect();
+        for &face in &faces {
+            f.ensure_preloaded(face);
+        }
+        // The first of them is at the bottom of the pile.
+        let glyph = (faces[0].0, '4');
+        f.generate_missing(&[glyph]);
+        let started = std::time::Instant::now();
+        while f.is_coming(glyph) {
+            f.arrive();
+            assert!(started.elapsed().as_secs() < 60, "it never came in");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let waits = |face: &FontId| PRELOAD.chars().filter(|&ch| f.is_coming((face.0, ch))).count();
+        let left: usize = faces.iter().map(waits).sum();
+        assert!(left > 300, "it came in with the last {left} of 600");
+    }
+
+    /// Growing it, or starting a new one, copies up to 32 MiB to the card in one frame.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn with_a_background_the_atlas_has_its_full_height_from_the_start() {
+        let mut f = fonts();
+        let before = f.glyph(0, 'I').unwrap().1.texels;
+        f.rasterise_in_background();
+        assert_eq!(f.atlas.height, ATLAS_MAX_HEIGHT);
+        assert_eq!(
+            f.glyph(0, 'I').unwrap().1.texels,
+            before,
+            "what was there keeps its place"
+        );
+        let generation = f.atlas.generation;
+        f.ensure_preloaded(FontId::FALLBACK);
+        settle(&mut f);
+        assert_eq!(f.atlas.generation, generation);
+        f.make_room();
+        assert_eq!(f.atlas.height, ATLAS_MAX_HEIGHT);
+        // Only the rows that hold a glyph are copied to the card.
+        let [_, _, _, last] = f.glyph(0, '±').unwrap().1.texels;
+        assert!(
+            (last..ATLAS_MAX_HEIGHT / 4).contains(&f.atlas.rows_in_use()),
+            "{} rows for a face that ends at {last}",
+            f.atlas.rows_in_use()
+        );
+    }
+
+    /// The Font row turned to a face whose letters had found no room: the dash had none for as
+    /// long as it took to make them again.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_face_that_found_no_room_is_not_there_yet() {
+        let mut f = pack_in_background();
+        let face = f.find("Michroma", 400, false).unwrap();
+        f.atlas.shelf_y = ATLAS_MAX_HEIGHT;
+        assert!(!f.ensure_preloaded(face));
+        settle(&mut f);
+        assert!(f.atlas_full());
+        assert!(!f.ensure_preloaded(face), "none of its letters has a place");
+        f.make_room();
+        assert!(!f.ensure_preloaded(face), "asked for again");
+        settle(&mut f);
+        assert!(f.ensure_preloaded(face));
+        assert!(f.glyph(face.0, 'R').is_some_and(|(_, g)| g.visible));
     }
 
     #[test]
