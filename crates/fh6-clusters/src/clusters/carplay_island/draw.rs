@@ -6,7 +6,9 @@
 //! | 0 | the dials | not at all |
 //! | 1 | the pane, the car and the figures in it | 2 px per g |
 //! | 2 | the island | 4 px per g |
-use super::geom::{Capsule, Line, Pane, Scale, Tick, FUEL_START, FUEL_SWEEP, SCALE_START, SCALE_SWEEP, TOP_MARK_HALF};
+use super::geom::{
+    four, Capsule, Line, Pane, Scale, Tick, FUEL_START, FUEL_SWEEP, SCALE_START, SCALE_SWEEP, TOP_MARK_HALF,
+};
 use super::hardware::{car, dial_metal, light_the_channel, Part, LIGHT_EDGE};
 use super::light::{glow, strength, Zone, BLEED_SWEEP, TAIL_SWEEP};
 use super::motion::{tyre_loads, Stage};
@@ -16,8 +18,8 @@ use core::fmt::Write as _;
 use fh6_kit::math::finite_or;
 use fh6_kit::shape::TickRing;
 use fh6_kit::{
-    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Glow, Gradient, LayerOptions, Paint, Painter, Piece, Rect,
-    Shape, SpeedUnit, StackStr, TextStyle, VAlign, Vec2,
+    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gear, Glow, Gradient, LayerOptions, Paint, Painter, Piece,
+    Rect, Shape, SpeedUnit, StackStr, TextStyle, VAlign, Vec2,
 };
 
 /// Parallax of the two upper depths (px per g of lateral G).
@@ -190,8 +192,26 @@ impl CarplayIsland {
         let mut buf: StackStr<16> = StackStr::new();
         write_grouped(&mut buf, self.rpm_shown);
         self.draw_foot(p, c, -14.0, "RPM", buf.as_str());
-        self.gear
-            .draw(p, c + vec2(0.0, g.gear.y), self.faces.gear, g.gear.cap, &self.palette);
+        self.draw_gear(p, c + vec2(0.0, g.gear.y));
+    }
+
+    /// The gear, with the shared entry motion. A 4 in the dash's own face is drawn from its
+    /// outline (see [`four`]); its counter is black, as the middle of the dial is.
+    fn draw_gear(&self, p: &mut Painter<'_>, at: Vec2) {
+        let cap = self.geom.gear.cap;
+        if !self.faces.own_gear || self.gear.gear() != Gear::Forward(4) {
+            self.gear.draw(p, at, self.faces.gear, cap, &self.palette);
+            return;
+        }
+        let (outline, counter) = four(cap);
+        let (below, scale) = self.gear.entry();
+        let ink = self.gear.pulsed(self.gear.color(&self.palette));
+        p.scoped(|p| {
+            p.translate(at + vec2(0.0, below));
+            p.scale(scale);
+            p.fill(&Shape::Polygon { points: &outline }, ink);
+            p.fill(&Shape::Polygon { points: &counter }, self.palette.roles.oled_black);
+        });
     }
 
     /// The shift zone on the rev scale: from the live shift point to the live limiter, never to

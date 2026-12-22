@@ -89,17 +89,17 @@ const PANELS: [SoftBox; 4] = [
         name: "key",
         centre: [-0.602, -0.718, 0.45],
         along: [0.766, -0.643, 0.0],
-        half: [1.55, 0.28],
-        ends: 1.0,
-        radiance: 3.2,
+        half: [1.38, 0.28],
+        ends: 0.7,
+        radiance: 2.9,
     },
     // From -62 to 22 degrees: the right rim.
     SoftBox {
         name: "kick",
         centre: [0.893, -0.325, 0.42],
         along: [0.342, 0.940, 0.0],
-        half: [0.90, 0.24],
-        ends: 0.6,
+        half: [0.82, 0.24],
+        ends: 0.5,
         radiance: 1.3,
     },
     // From 118 to 172 degrees: the corner at the bottom left.
@@ -107,8 +107,8 @@ const PANELS: [SoftBox; 4] = [
         name: "left",
         centre: [-0.778, 0.545, 0.42],
         along: [0.574, 0.819, 0.0],
-        half: [0.51, 0.24],
-        ends: 0.4,
+        half: [0.46, 0.24],
+        ends: 0.36,
         radiance: 0.36,
     },
     // From 26 to 114 degrees: the bottom rim.
@@ -116,8 +116,8 @@ const PANELS: [SoftBox; 4] = [
         name: "low",
         centre: [0.325, 0.893, 0.42],
         along: [0.940, -0.342, 0.0],
-        half: [0.97, 0.24],
-        ends: 0.7,
+        half: [0.88, 0.24],
+        ends: 0.6,
         radiance: 0.55,
     },
 ];
@@ -689,9 +689,10 @@ mod tests {
                 let reach = span(near).2 - span(far).1;
                 assert!(
                     reach < gap.abs(),
-                    "{} and {} overlap: {reach} of {gap} degrees",
+                    "{} and {} overlap: {reach} of {} degrees",
                     p.name,
-                    q.name
+                    q.name,
+                    gap.abs()
                 );
             }
         }

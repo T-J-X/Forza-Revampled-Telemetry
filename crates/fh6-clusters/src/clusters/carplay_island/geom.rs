@@ -210,7 +210,7 @@ pub(super) const COCKPIT: Geom = Geom {
         body: 244.0,
         floor: (132.4, 203.6),
         core: 124.0,
-        crystal: Band { r: 220.6, width: 12.0 },
+        crystal: Band { r: 220.6, width: 3.0 },
         ticks: Ticks {
             major: Tick::new(202.5, 14.0, 3.6),
             mid: Some(Tick::faint(202.5, 10.0, 2.8)),
@@ -265,7 +265,7 @@ pub(super) const COMPACT: Geom = Geom {
         body: 229.2,
         floor: (143.5, 188.7),
         core: 136.0,
-        crystal: Band { r: 205.7, width: 12.0 },
+        crystal: Band { r: 205.7, width: 3.0 },
         ticks: Ticks {
             major: Tick::new(186.0, 26.0, 7.0),
             mid: None,
@@ -372,10 +372,61 @@ impl Scale {
     }
 }
 
+/// The "4" of Inter Tight Bold as one outline and its counter, in font units (y up).
+///
+/// The font builds it from two contours that overlap, and the kit's glyph atlas (64 px per em)
+/// nicks the edges where they cross. That shows at the size of the gear, so the gear draws its 4
+/// from these points.
+const FOUR: [(f32, f32); 11] = [
+    (64.8, 261.6),
+    (64.8, 509.2),
+    (686.4, 1490.0),
+    (1080.8, 1490.0),
+    (1080.8, 514.0),
+    (1265.6, 514.0),
+    (1265.6, 261.6),
+    (1080.8, 261.6),
+    (1080.8, 0.0),
+    (779.2, 0.0),
+    (779.2, 261.6),
+];
+const FOUR_COUNTER: [(f32, f32); 5] = [
+    (381.2, 514.0),
+    (381.2, 526.0),
+    (773.2, 1146.0),
+    (785.2, 1146.0),
+    (785.2, 514.0),
+];
+/// The height of that face's capitals, and the width its "4" takes in a line (font units).
+const FOUR_CAP: f32 = 1490.0;
+const FOUR_ADVANCE: f32 = 1321.0;
+
+/// The outline and the counter of the "4" at cap height `cap`, placed round the origin as centred
+/// text is.
+pub(super) fn four(cap: f32) -> ([Vec2; 11], [Vec2; 5]) {
+    let at = |(x, y): (f32, f32)| vec2(x - 0.5 * FOUR_ADVANCE, 0.5 * FOUR_CAP - y) * (cap / FOUR_CAP);
+    (FOUR.map(at), FOUR_COUNTER.map(at))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use fh6_kit::cluster::effective_shift_rpm;
+
+    #[test]
+    fn the_outlined_four_is_a_cap_high_and_holds_its_counter() {
+        let (outline, counter) = four(160.0);
+        let span = |points: &[Vec2]| {
+            let (first, rest) = points.split_first().expect("an outline has points");
+            rest.iter()
+                .fold((*first, *first), |(lo, hi), p| (lo.min(*p), hi.max(*p)))
+        };
+        let (lo, hi) = span(&outline);
+        assert!((lo.y + 80.0).abs() < 1e-3 && (hi.y - 80.0).abs() < 1e-3);
+        assert!(hi.x - lo.x < 160.0 * FOUR_ADVANCE / FOUR_CAP, "inside its own width");
+        let (inner_lo, inner_hi) = span(&counter);
+        assert!(inner_lo.x > lo.x && inner_lo.y > lo.y && inner_hi.x < hi.x && inner_hi.y < hi.y);
+    }
 
     /// How far a layout's own parts reach.
     fn reach(g: &Geom) -> Rect {

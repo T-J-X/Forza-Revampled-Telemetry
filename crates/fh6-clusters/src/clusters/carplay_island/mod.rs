@@ -90,6 +90,8 @@ struct Faces {
     figure: FontId,
     label: FontId,
     wide: FontId,
+    /// The gear is set in the dash's own face.
+    own_gear: bool,
     /// The display role these were chosen for: a user's own font replaces the first three.
     role_display: FontId,
 }
@@ -164,13 +166,15 @@ impl CarplayIsland {
         let t = setup.tokens;
         let palette = Palette::family(t, "liquidGlass");
         let display = setup.fonts.role(FontRole::Display);
-        let face = |weight: u16| setup.fonts.find("Inter Tight", weight, false).unwrap_or(display);
+        let own = |weight: u16| setup.fonts.find("Inter Tight", weight, false);
+        let face = |weight: u16| own(weight).unwrap_or(display);
         let faces = Faces {
             gear: face(700),
             speed: face(if size == Size::Compact { 700 } else { 600 }),
             figure: face(600),
             label: face(600),
             wide: setup.fonts.role(FontRole::Wide),
+            own_gear: own(700).is_some(),
             role_display: display,
         };
         let mut show = Tween::new(t.durations.materialize);
@@ -316,6 +320,7 @@ impl Cluster for CarplayIsland {
                 gear: display,
                 speed: display,
                 figure: display,
+                own_gear: false,
                 role_display: display,
                 ..self.faces
             };
