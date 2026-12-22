@@ -26,7 +26,7 @@ use fh6_clusters::review::{
     self, held_sequence_frame, sequence_frame, DriveContext, Driver, HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES,
     HELD_STATES, RACE_PAGE, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
-use fh6_core::{AppConfig, FitView, ScrimFit};
+use fh6_core::{AppConfig, FitView, LimiterStyle, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -186,6 +186,7 @@ pub fn run(
     timing: bool,
     logo: &Logo,
     max_rpm: f32,
+    limiter_style: LimiterStyle,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
         let mut names = String::new();
@@ -202,6 +203,7 @@ pub fn run(
     let cfg = AppConfig {
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
+        limiter_style,
         ..Default::default()
     };
     let palette = Palette::family(tokens, entry.family.key());
@@ -233,7 +235,7 @@ pub fn run(
             fonts,
             logo,
             view,
-            reduced_flash: false,
+            limiter_style: cfg.limiter_style,
         };
         // The four states, the dash's wet states, then the same four in a race for a dash with a
         // race page.
@@ -328,7 +330,7 @@ pub fn run(
         fonts,
         logo,
         view: seq_view,
-        reduced_flash: false,
+        limiter_style: cfg.limiter_style,
     };
     let mut cluster = sh.build(entry, assets);
     let mut driver = Driver::new();

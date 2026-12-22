@@ -9,7 +9,7 @@ use crate::revs::{self, RevsBackend, RevsEdit, RevsMode, RevsView};
 use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
 use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -1192,13 +1192,9 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 PowerUnit::Kw => "kW",
             }),
             // The set (board OSD revs round 1d, Lead · Design C1): 10 Hz strobe (RL13) or the 2 Hz
-            // breath, which is reduced_flash (RL14); never off. Steady joins when the host
-            // carries a limiter style.
-            RowId::LimiterStyle => out.write_str(if cfg.reduced_flash {
-                "2 Hz breath"
-            } else {
-                "10 Hz strobe"
-            }),
+            // breath (RL14); never off. The host carries Steady too (`LimiterStyle`), and a file
+            // that holds it shows it; the row offers it once its board passes (orch-osd).
+            RowId::LimiterStyle => out.write_str(cfg.limiter_style.label()),
             RowId::ColourMode => out.write_str(ColourMode::of(cfg).label()),
             RowId::ColourRole => out.write_str(edit.colour_target.label()),
             RowId::Preset => out.write_str(PRESETS[edit.preset % PRESETS.len()].name),
@@ -1529,7 +1525,11 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             Effect::CHANGED
         }
         RowId::LimiterStyle => {
-            cfg.reduced_flash = !cfg.reduced_flash;
+            // The two the row offers today: the strobe and the breath (Steady steps to the strobe).
+            cfg.limiter_style = match cfg.limiter_style {
+                LimiterStyle::Strobe => LimiterStyle::Breath,
+                LimiterStyle::Breath | LimiterStyle::Steady => LimiterStyle::Strobe,
+            };
             Effect::CHANGED
         }
         RowId::LogoZone => {
@@ -2286,7 +2286,7 @@ mod tests {
         adjust(RowId::PowerUnit, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.power_unit, PowerUnit::Kw);
         adjust(RowId::LimiterStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert!(cfg.reduced_flash);
+        assert_eq!(cfg.limiter_style, LimiterStyle::Breath);
 
         // The Every car shift point starts at Auto (each car's own), its stop below 80%.
         assert_eq!(cfg.shift_point_pct, None);
@@ -2484,7 +2484,7 @@ mod tests {
         let mut line = Line::new();
         format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
         assert_eq!(line.as_str(), "10 Hz strobe");
-        cfg.reduced_flash = true;
+        cfg.limiter_style = LimiterStyle::Breath;
         format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
         assert_eq!(line.as_str(), "2 Hz breath");
         assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));

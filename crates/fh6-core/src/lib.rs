@@ -23,7 +23,7 @@ pub use camera_status::{CameraPatchHandle, CameraPatchState, CameraPatchStatus, 
 pub use capture::{PacketCapture, PacketTap};
 pub use cars::{BrandPalette, CarDatabase, CarDatabaseError, CarEntry};
 pub use config::{
-    AppConfig, CharmId, CharmSwing, ColorMode, LogoZone, ParseSettingError, PowerUnit, SafeZone, SpeedUnit,
+    AppConfig, CharmId, CharmSwing, ColorMode, LimiterStyle, LogoZone, ParseSettingError, PowerUnit, SafeZone, SpeedUnit,
     TelemetryPorts, WeatherMode,
 };
 pub use config_watch::{ConfigHandle, ConfigWatcher};

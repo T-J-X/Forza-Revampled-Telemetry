@@ -8,7 +8,7 @@
 //! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
 use fh6_core::theme::ClusterTheme;
 use fh6_core::{AppConfig, FH6TelemetryData};
-use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, LimiterStyle, Logo, Palette, SignalSmoother, Tokens, View};
 
 /// One review state.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -477,8 +477,8 @@ pub struct DriveContext<'a> {
     pub logo: &'a Logo,
     /// View.
     pub view: View,
-    /// Reduced-flash mode.
-    pub reduced_flash: bool,
+    /// The driver's limiter style (the frame's `limiter_style`, and its `reduced_flash` flag).
+    pub limiter_style: LimiterStyle,
 }
 
 /// Feeds a cluster as the overlay does: smoothed signals and a running clock.
@@ -529,7 +529,8 @@ impl Driver {
             fonts: ctx.fonts,
             logo: ctx.logo,
             view: ctx.view,
-            reduced_flash: ctx.reduced_flash,
+            limiter_style: ctx.limiter_style,
+            reduced_flash: ctx.limiter_style.reduced_flash(),
         });
         self.t += dt;
     }

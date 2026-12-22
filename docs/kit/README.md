@@ -287,7 +287,7 @@ impl Cluster for MyCluster {
 }
 ```
 
-- `update(&mut self, &FrameInput)`: `telemetry` (raw packet), `signals` (decoded and smoothed: speed in the user's unit (`signals.unit`), the user's power unit (`signals.power_unit`: show power in it, never by the speed unit), rpm and its rate, `rpm_fraction`, `shift_fraction`, `Gear`, pedals, smoothed G and slip, yaw rate, position), `dt`, `t`, `config`, `palette`, `tokens`, `fonts` (display / text / wide, with the user's font override), `logo`, `view`, `reduced_flash`.
+- `update(&mut self, &FrameInput)`: `telemetry` (raw packet), `signals` (decoded and smoothed: speed in the user's unit (`signals.unit`), the user's power unit (`signals.power_unit`: show power in it, never by the speed unit), rpm and its rate, `rpm_fraction`, `shift_fraction`, `Gear`, pedals, smoothed G and slip, yaw rate, position), `dt`, `t`, `config`, `palette`, `tokens`, `fonts` (display / text / wide, with the user's font override), `logo`, `view`, `limiter_style` (the driver's `LimiterStyle`: Strobe, Breath or Steady) and `reduced_flash` (the old flag, `limiter_style.reduced_flash()`, kept for the dashes that have not adopted Steady).
 - `draw(&self, &mut Painter, &Layout)`: record only; no state changes, no allocation.
 - Each cluster module exports its constructor, and the registry row (generated once in Phase 7 from `catalog::CATALOG`, never edited by a cluster chat) points at it:
 
@@ -328,7 +328,7 @@ ClusterEntry { theme: ClusterTheme::BoschDdu, name: "Bosch DDU", family: "raceDa
 - Fewer passes = less host CPU in wgpu (each render pass costs about 15–20 µs between recording, `finish` and `submit`): every `glass` layer adds a backdrop copy and three blur passes; bloom is one compute pass for its whole pyramid. Use one glass layer and group bloom draws.
 - A glass draw under a clip with an axis-aligned transform rasterises only the clip (plus one pixel for its anti-aliased edge), and its optics still come from the whole shape, so the picture inside the clip is unchanged. A big lens whose visible effect is in its rim band can be drawn once per band, each band under its own clip snapped to device pixels, and costs only the bands; the middle can be left out, or drawn under its own clip. Adjacent clips must abut exactly, or the seam is drawn twice.
 - Group draws by blend mode and image; a change starts a new draw call.
-- Strobes only on the shift strip (≤ 42 px tall), 10 Hz max; honour `reduced_flash`.
+- Strobes only on the shift strip (≤ 42 px tall), 10 Hz max; honour `limiter_style` (the 2 Hz breath for Breath, steady at the full lamp level for Steady; `Strobe::limiter_light`), or at least `reduced_flash`.
 - Hide is the host's job: never draw "hidden" states yourself.
 
 ## 12. Shared components (`fh6-clusters::common`)

@@ -6,9 +6,10 @@
 //! three steps:
 //!
 //! 1. **Migrate** the raw JSON object: one-time fixes for files written before
-//!    [`CONFIG_VERSION`], the old `ClusterHeightOffsetPx`, one spelling per key (the canonical one
-//!    wins over an alias such as `BonnetFov`), and the removal of the [`RETIRED_KEYS`] that nothing
-//!    reads any more. A file whose version this build cannot read is not migrated.
+//!    [`CONFIG_VERSION`], the old `ClusterHeightOffsetPx` and `ReducedFlash`, one spelling per key
+//!    (the canonical one wins over an alias such as `BonnetFov`), and the removal of the
+//!    [`RETIRED_KEYS`] that nothing reads any more. A file whose version this build cannot read is not
+//!    migrated.
 //! 2. **Type it leniently:** a value that does not fit its setting, such as text where a number
 //!    belongs or a style no cluster has, is dropped with a warning and takes its default. The rest
 //!    of the file still loads.
@@ -138,6 +139,9 @@ pub const RETIRED_KEYS: &[&str] = &[
     "PrimaryPort",
     // Migrated into `DriverSeatHeightM` by the pre-7.0.0 migration.
     "CockpitOffsetY",
+    // Migrated into `LimiterStyle` on every load that still has it (2026-12-16: true is Breath,
+    // false is Strobe).
+    "ReducedFlash",
 ];
 
 /// Why a config file could not be loaded.
@@ -675,6 +679,121 @@ impl fmt::Display for CharmSwing {
 
 serde_by_name!(CharmSwing, "a charm swing (Full, Calm or Still)");
 
+/// How the limiter light shows while the engine sits on its cut (`LimiterStyle`; rev-limiter
+/// spec RL13 and RL14, Lead · Design C1 of 2026-12-16): one global choice for every dash. The
+/// limiter light is never off, and no style flashes beyond RL13.
+///
+/// A setting added on 2026-12-16 in place of the old `ReducedFlash` on/off, which a load migrates
+/// once: `true` reads as [`LimiterStyle::Breath`], `false` as [`LimiterStyle::Strobe`].
+///
+/// A dash reads it as `FrameInput::limiter_style` (in `fh6_kit`). The old
+/// `FrameInput::reduced_flash` stays, set to [`LimiterStyle::reduced_flash`], so a dash that has
+/// not moved to the style yet shows [`LimiterStyle::Breath`] for [`LimiterStyle::Steady`]: never
+/// off and never beyond RL13. Each dash adopts Steady in its own thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LimiterStyle {
+    /// The 10 Hz strobe on the dash's strip or lens set, lit on its first frame (RL13; the
+    /// default, `"Strobe"`).
+    #[default]
+    Strobe,
+    /// A 2 Hz breath at the tokens' 40% depth (RL14, what `ReducedFlash` gave; `"Breath"`).
+    Breath,
+    /// Lit steady at the full shift-lamp level, with no strobe and no breath (`"Steady"`).
+    Steady,
+}
+
+impl LimiterStyle {
+    /// Every style, in the order the OSD steps through them.
+    pub const ALL: [LimiterStyle; 3] = [LimiterStyle::Strobe, LimiterStyle::Breath, LimiterStyle::Steady];
+
+    /// The config name (`"Strobe"`, `"Breath"`, `"Steady"`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            LimiterStyle::Strobe => "Strobe",
+            LimiterStyle::Breath => "Breath",
+            LimiterStyle::Steady => "Steady",
+        }
+    }
+
+    /// The name the OSD shows (`"10 Hz strobe"`, `"2 Hz breath"`, `"Steady"`).
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            LimiterStyle::Strobe => "10 Hz strobe",
+            LimiterStyle::Breath => "2 Hz breath",
+            LimiterStyle::Steady => "Steady",
+        }
+    }
+
+    /// The style the old `ReducedFlash` on/off meant: on is [`LimiterStyle::Breath`], off is
+    /// [`LimiterStyle::Strobe`].
+    #[must_use]
+    pub const fn from_reduced_flash(on: bool) -> Self {
+        if on {
+            LimiterStyle::Breath
+        } else {
+            LimiterStyle::Strobe
+        }
+    }
+
+    /// The old reduced-flash flag for this style: true for every style but
+    /// [`LimiterStyle::Strobe`]. A dash that reads only the flag shows [`LimiterStyle::Breath`]
+    /// for [`LimiterStyle::Steady`], and the calm motion that followed `ReducedFlash` (the OSD's
+    /// stretch and pulse) follows it too.
+    #[must_use]
+    pub const fn reduced_flash(self) -> bool {
+        !matches!(self, LimiterStyle::Strobe)
+    }
+
+    /// The style `steps` along [`LimiterStyle::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> LimiterStyle {
+        let idx: i64 = match self {
+            LimiterStyle::Strobe => 0,
+            LimiterStyle::Breath => 1,
+            LimiterStyle::Steady => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl From<bool> for LimiterStyle {
+    /// The old reduced-flash flag ([`LimiterStyle::from_reduced_flash`]), so a call that still
+    /// passes `FrameInput::reduced_flash` keeps today's behaviour.
+    fn from(reduced_flash: bool) -> Self {
+        LimiterStyle::from_reduced_flash(reduced_flash)
+    }
+}
+
+impl FromStr for LimiterStyle {
+    type Err = ParseSettingError;
+
+    /// A style's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        LimiterStyle::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError {
+                setting: "limiter style",
+            })
+    }
+}
+
+impl fmt::Display for LimiterStyle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(LimiterStyle, "a limiter style (Strobe, Breath or Steady)");
+
 /// Every user setting of the overlay, as stored in `config.json`.
 ///
 /// Load it with [`AppConfig::try_load`], [`AppConfig::load`] or [`AppConfig::from_json_str`].
@@ -801,8 +920,10 @@ pub struct AppConfig {
     /// The OSD's shift point (fraction of the limiter, 0.80–1.00); absent uses the tokens'.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shift_point_pct: Option<f32>,
-    /// Tame the shift-light flash (no full-field strobe).
-    pub reduced_flash: bool,
+    /// How the limiter light shows on the cut: the 10 Hz strobe, the 2 Hz breath or steady
+    /// (`"LimiterStyle": "Strobe"`; [`LimiterStyle`]). It replaced `ReducedFlash`, which a load
+    /// migrates once ([`RETIRED_KEYS`]).
+    pub limiter_style: LimiterStyle,
     /// Bend the captured game frame through glass pieces (screen capture; off by default).
     pub glass_refraction: bool,
     /// The driver's housing choice per dash, by dash name (`"Housing": {"ValkyrieLmp1": false}`):
@@ -962,7 +1083,7 @@ impl Default for AppConfig {
             show_stats: false,
             cluster_font: None,
             shift_point_pct: None,
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
             glass_refraction: false,
             osd_auto_pause_game: true,
             osd_toggle_mask: default_osd_toggle_mask(),
@@ -1289,6 +1410,7 @@ fn migrate_raw(raw: &mut Map<String, Value>) {
     }
     migrate_blank_styles(raw);
     migrate_cluster_height(raw);
+    migrate_reduced_flash(raw);
     migrate_key_spellings(raw);
     // A newer build may use one of these names again, so only files up to this version lose them.
     if major.is_some_and(|major| major <= CONFIG_MAJOR) {
@@ -1397,6 +1519,30 @@ fn migrate_cluster_height(raw: &mut Map<String, Value>) {
         if unset {
             raw.insert(key.to_owned(), Value::from(old));
         }
+    }
+}
+
+/// `LimiterStyle` (2026-12-16) replaced the `ReducedFlash` on/off: a file that still has it takes
+/// [`LimiterStyle::Breath`] for `true` and [`LimiterStyle::Strobe`] for `false`, once, as the old
+/// key is removed and the next save writes only `LimiterStyle`. A file that has both keeps its
+/// `LimiterStyle`; a `ReducedFlash` that is not `true` or `false` is dropped with a warning, so
+/// the style takes its default.
+fn migrate_reduced_flash(raw: &mut Map<String, Value>) {
+    let Some(old) = raw.shift_remove("ReducedFlash") else {
+        return;
+    };
+    if raw.contains_key("LimiterStyle") {
+        tracing::warn!(value = ?old, "config has ReducedFlash and LimiterStyle; LimiterStyle is kept");
+        return;
+    }
+    match old {
+        Value::Bool(on) => {
+            raw.insert(
+                "LimiterStyle".to_owned(),
+                Value::from(LimiterStyle::from_reduced_flash(on).name()),
+            );
+        }
+        other => tracing::warn!(value = ?other, "ReducedFlash is not true or false; dropped, using the default"),
     }
 }
 
@@ -1982,14 +2128,85 @@ mod tests {
             r#"{"ReducedFlash":true,"GlassRefraction":true,"PaletteSeed":4242,"ClusterFont":"Inter",
                 "ShowLogo":false,"ShowStats":true,"ShiftPointPct":0.9,"ColorMode":"random"}"#,
         );
-        assert!(cfg.reduced_flash && cfg.glass_refraction && cfg.show_stats && !cfg.show_logo);
+        assert!(cfg.glass_refraction && cfg.show_stats && !cfg.show_logo);
+        assert_eq!(cfg.limiter_style, LimiterStyle::Breath);
         assert_eq!(cfg.palette_seed, Some(4242));
         assert_eq!(cfg.cluster_font.as_deref(), Some("Inter"));
         assert_eq!(cfg.shift_point_pct, Some(0.9));
         assert_eq!(cfg.color_mode, ColorMode::Random);
         assert!(cfg.extra.is_empty(), "{:?}", cfg.extra);
         let d = AppConfig::default();
-        assert!(d.show_logo && !d.show_stats && !d.reduced_flash && !d.glass_refraction);
+        assert!(d.show_logo && !d.show_stats && !d.glass_refraction);
+        assert_eq!(d.limiter_style, LimiterStyle::Strobe);
+    }
+
+    #[test]
+    fn reduced_flash_migrates_to_the_limiter_style_once_both_ways() {
+        // true -> Breath (what reduced flash showed), false -> Strobe (the default).
+        for (old, style) in [("true", LimiterStyle::Breath), ("false", LimiterStyle::Strobe)] {
+            let cfg = load(&format!(r#"{{"Version":"7.0.0","ReducedFlash":{old}}}"#));
+            assert_eq!(cfg.limiter_style, style, "ReducedFlash {old}");
+            assert!(!cfg.extra.contains_key("ReducedFlash"), "{:?}", cfg.extra);
+            assert_eq!(cfg.limiter_style.reduced_flash(), old == "true");
+            // Once: the save writes only the new key, and loading it again gives the same style.
+            let saved = serde_json::to_string(&cfg).expect("serialises");
+            assert!(!saved.contains("\"ReducedFlash\""), "{saved}");
+            assert!(saved.contains(&format!("\"LimiterStyle\":\"{}\"", style.name())), "{saved}");
+            assert_eq!(load(&saved), cfg);
+        }
+        // Files from before versioning and from before 7.0.0 migrate too.
+        assert_eq!(load(r#"{"ReducedFlash":true}"#).limiter_style, LimiterStyle::Breath);
+        assert_eq!(
+            load(r#"{"Version":"6.0.0","ReducedFlash":true}"#).limiter_style,
+            LimiterStyle::Breath
+        );
+        // A file that already has the style keeps it; the old key goes.
+        let both = load(r#"{"ReducedFlash":true,"LimiterStyle":"Steady"}"#);
+        assert_eq!(both.limiter_style, LimiterStyle::Steady);
+        assert!(both.extra.is_empty(), "{:?}", both.extra);
+        // An old value that is not on or off takes the default.
+        let bad = load(r#"{"ReducedFlash":"sometimes","ShowStats":true}"#);
+        assert_eq!(bad.limiter_style, LimiterStyle::Strobe);
+        assert!(bad.show_stats, "the rest of the file still loads");
+        assert!(bad.extra.is_empty(), "{:?}", bad.extra);
+    }
+
+    #[test]
+    fn an_unknown_limiter_style_is_dropped_and_the_rest_loads() {
+        let cfg = load(r#"{"LimiterStyle":"Disco","ShowStats":true,"SpeedUnit":"KMH"}"#);
+        assert_eq!(cfg.limiter_style, LimiterStyle::Strobe, "dropped with a warning");
+        assert!(cfg.show_stats);
+        assert_eq!(cfg.speed_unit, SpeedUnit::Kmh);
+        assert!(!cfg.extra.contains_key("LimiterStyle"), "{:?}", cfg.extra);
+        // Not a name at all is dropped the same way.
+        assert_eq!(load(r#"{"LimiterStyle":2}"#).limiter_style, LimiterStyle::Strobe);
+        for style in LimiterStyle::ALL {
+            let text = format!(r#"{{"LimiterStyle":" {} "}}"#, style.name().to_uppercase());
+            assert_eq!(load(&text).limiter_style, style);
+        }
+    }
+
+    #[test]
+    fn the_limiter_styles_name_label_and_step() {
+        for style in LimiterStyle::ALL {
+            assert_eq!(style.name().parse(), Ok(style));
+            assert_eq!(style.to_string(), style.name());
+        }
+        assert_eq!(
+            LimiterStyle::ALL.map(LimiterStyle::label),
+            ["10 Hz strobe", "2 Hz breath", "Steady"]
+        );
+        assert_eq!(LimiterStyle::ALL.map(LimiterStyle::reduced_flash), [false, true, true]);
+        assert_eq!(LimiterStyle::from(true), LimiterStyle::Breath);
+        assert_eq!(LimiterStyle::from(false), LimiterStyle::Strobe);
+        assert_eq!(LimiterStyle::Strobe.step(1), LimiterStyle::Breath);
+        assert_eq!(LimiterStyle::Steady.step(1), LimiterStyle::Strobe);
+        assert_eq!(LimiterStyle::Strobe.step(-1), LimiterStyle::Steady);
+        assert_eq!(
+            "off".parse::<LimiterStyle>().map_err(|e| e.setting()),
+            Err("limiter style"),
+            "never off"
+        );
     }
 
     #[test]

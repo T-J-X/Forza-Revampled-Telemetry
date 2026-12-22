@@ -41,7 +41,7 @@ use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SE
 use fh6_core::shift_learn::{CarRevs, LearnedRevs, RevOverrides};
 use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
 use fh6_core::telemetry::{decode, encode, MAX_ABS, PACKET_LEN};
-use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, LimiterStyle, PowerUnit, SpeedUnit};
 use fh6_kit::math::repairs;
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{wgpu, Cluster, ClusterEntry, FontChoice, Kit, Layout, Logo, Palette, Tokens, View};
@@ -816,7 +816,7 @@ struct Drive {
     tokens: Tokens,
     fonts: FontChoice,
     logo: Logo,
-    reduced_flash: bool,
+    limiter_style: LimiterStyle,
 }
 
 impl Drive {
@@ -827,15 +827,16 @@ impl Drive {
             tokens: nk.tokens.clone(),
             fonts: nk.kit.font_choice(None),
             logo: Logo::default(),
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
         }
     }
 
-    /// Speed in km/h, power in kW and reduced flash on, or the defaults (mph, hp, full flash).
-    fn set_kmh_and_reduced_flash(&mut self, on: bool) {
-        self.config.speed_unit = if on { SpeedUnit::Kmh } else { SpeedUnit::Mph };
-        self.config.power_unit = if on { PowerUnit::Kw } else { PowerUnit::Hp };
-        self.reduced_flash = on;
+    /// Speed in km/h and power in kW, or the defaults (mph, hp), with the limiter in `style`.
+    fn set_units_and_limiter(&mut self, kmh: bool, style: LimiterStyle) {
+        self.config.speed_unit = if kmh { SpeedUnit::Kmh } else { SpeedUnit::Mph };
+        self.config.power_unit = if kmh { PowerUnit::Kw } else { PowerUnit::Hp };
+        self.config.limiter_style = style;
+        self.limiter_style = style;
     }
 
     fn ctx(&self, view: View) -> DriveContext<'_> {
@@ -846,7 +847,7 @@ impl Drive {
             fonts: self.fonts,
             logo: &self.logo,
             view,
-            reduced_flash: self.reduced_flash,
+            limiter_style: self.limiter_style,
         }
     }
 }
@@ -1341,14 +1342,16 @@ fn robustness(
     let theme = entry.theme.name();
     let mut drive = Drive::new(nk, entry);
     // Whole packets from a cold start, then after a normal reading at odd frame times, in every
-    // view and with km/h, kW and reduced flash.
-    for (variant, view, kmh) in [
-        ("cockpit", View::Cockpit, false),
-        ("cockpit, km/h, kW, reduced flash", View::Cockpit, true),
-        ("hood", View::Hood, false),
-        ("chase", View::Chase, false),
+    // view, with km/h and kW, and in each limiter style (the breath, which is reduced flash, and
+    // steady, which a dash that has not adopted it shows as the breath).
+    for (variant, view, kmh, style) in [
+        ("cockpit", View::Cockpit, false, LimiterStyle::Strobe),
+        ("cockpit, km/h, kW, breath", View::Cockpit, true, LimiterStyle::Breath),
+        ("cockpit, steady limiter", View::Cockpit, false, LimiterStyle::Steady),
+        ("hood", View::Hood, false, LimiterStyle::Strobe),
+        ("chase", View::Chase, false, LimiterStyle::Strobe),
     ] {
-        drive.set_kmh_and_reduced_flash(kmh);
+        drive.set_units_and_limiter(kmh, style);
         let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
         for (name, packet) in whole {
             let what = format!("{theme}, {name}, {variant}");
@@ -1374,7 +1377,7 @@ fn robustness(
             check_frame(nk, &format!("{what}, after a reading"), since, failures);
         }
     }
-    drive.set_kmh_and_reduced_flash(false);
+    drive.set_units_and_limiter(false, LimiterStyle::Strobe);
     // One field at a time on a warm dash, in each view it is designed for.
     for view in designed_views(entry) {
         let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
@@ -1748,6 +1751,7 @@ fn charm_step(
         fonts: drive.fonts,
         logo,
         view,
+        limiter_style: LimiterStyle::Strobe,
         reduced_flash: false,
     };
     pendant.update(&input);
