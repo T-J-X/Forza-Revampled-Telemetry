@@ -1,78 +1,94 @@
 # F35HelmetHmd: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- On the branch, not on `main`: the research, TJX's two answers and the asset recipe. Head `5766b8a9` (2026-12-22, 10:14 UTC), level with `origin/main` and 11 commits ahead. No dash code; `mod.rs` is the scaffold there and on `main`.
+- New on 2026-12-22: round 4 of the cloud tile (`2f8ea5e2`), the deck band as a cloud volume (`d046f1bc`), one scale of 18 px a degree (`73657c6e`), and the plan of board r4 (`d672eee7`; `RESEARCH.md` 11.11 to 11.13).
+- What holds it up: the 3070. The fault in asset-forge's tile step, which left noise that the 4x upscale turned into shards, is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` before the next tile. One job has waited for the card since about 09:36 UTC, place 22 at 10:32: tiles `_g` to `_j`, four more looks, and a small sweep of the cloud volume.
+- Passed: board r3 (Lead · Design's reviewers, 2026-12-09); the build chat checked the last two points itself on 2026-12-16.
+- Sent back: cloud tile `f`, by Asset check, for its seams on 2026-12-21 and for its form on 2026-12-22.
+- Found on r3 on 2026-12-22, by measuring it against the real page: the marker leaves its ladder, the bank pointer goes the wrong way, and the rung numbers do not fit the gain ([AGENTS.md](AGENTS.md), "Who you are"). All three go on board r4. The plan settles the third; the first two are still to be drawn.
+- Needs: the 3070, then Penpot, then a build slot, then WSL goldens, then a panel seat.
+- These pages were rewritten on 2026-12-21 from `577a91ec`. The old ones are in `D:\FH6\dashes\f35_helmet_hmd\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28.
-- Board: none. Assets: none on `main`, and no pre-build kit; D: holds an unledgered `hmd_stroke_glow_master.png`.
-- Code: scaffold only. Goldens: eight of the scaffold frame (cockpit and hood).
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Answer the open rows in `D:\FH6\orchestrators\mail\F35HelmetHmd.md`; none of them needs a lane. 10:17 UTC: take the tile step out of the job that waits for the 3070, so that only its Blender part runs, and hold the older tiles against their 1024 px bases at 1:1. 09:33 and 11:47 UTC: work Lead · Design's two rulings into the plan of board r4, `RESEARCH.md` 11.13. The rev line runs on round the gear's box, and its last piece, in the middle of the lower edge, at most 42 px with its glow, is the one that flashes, not two carets and not a pair at the box (Lead · Design, 2026-12-22, no. 230; [AGENTS.md](AGENTS.md), "The rev limiter").
 
-No findings recorded for this dash.
+Merge `main` with the seam fix, push, fetch the new exe from the GitHub run and queue tiles `_g` to `_j` again. Put them on one sheet at one scale: each beside its 1024 px base at 1:1 (check A12), 2 x 2, the MODIS day photo for the form, NASA's moonlit deck of 2012-09-27 for the tone. File the best as a new row in the Asset check inbox. The 2 x 2 must show no lattice, and column 0 must differ from column 2048.
 
-Design sign-off issue: not opened yet (2026-12-01)
+## Left, in order
 
-## What is left, in order
-
-### 1. Open the thread
-Post the introduction with `DASH F35HelmetHmd` as its first line, the task, the rule files and what done looks like. Render the scaffold with `preview-export --cluster F35HelmetHmd` and keep its `02_mid_cruise` as the "before". Open a draft pull request with the first push.
-- Done when: the introduction is posted, the before render is kept, and a draft pull request exists.
+### 1. A cloud tile that passes
+Lane: the 3070, a review
+Done when: Asset check says PASS on the tile and its name is set as `PASSED_TILE` in the recipe.
 - Done: no
 
-### 2. Step 1: check and extend the research
-Check every RESEARCH.md point at its source; grab frames from references 3 to 5 and confirm boxes over tapes, the heading scale's place and the flight-path marker's form; find an archive copy of the Avionics article (R6); retry the unreachable sources for MIL-STD-1787 line widths and character heights. Add the five-golden notes, the feature inventory as a recreation (each feature matched or listed as a change), a sibling check against `WindshieldHud` and `TeslaAdas`, and DGM10 sources.
-- Done when: RESEARCH.md says what was checked, corrected and added, with sources, and its LIBRARY GAP lines have gone to the coordinator.
+### 2. The deck band in Blender
+Lane: the 3070, a review
+The small variants of the volume run in the job that waits now. Once the tile has its PASS, one more job renders the full band of the best variant.
+Done when: the 4096 x 1024 band passes Asset check, the runtime file and its row in the folder's `ASSETS.md` are committed, and no repeat shows across 4096 px.
 - Done: no
 
-### 3. Step 1: settle the open questions
-Decide, with reasons in RESEARCH.md: D1 boxes before tapes (boxed speed left, boxed rpm right; any tape optional and shy); D2 heading below the attitude window; D3 the flight-path marker caged at about ±20° with a dashed ghost, never a flash; D5 honest rung labels under ×4; D6 B612 Mono in the `aviation` role; D8 the `config.extra` keys (stroke colour, weight, halo, ladder exaggeration, shy layers); and how the asset rule applies to a stroke display (item 9).
-- Done when: each of RESEARCH.md section 9 items D1 to D8 and 9 has a recorded choice.
+### 3. Board r4, with everything Lead · Design must see
+Lane: Penpot, a review
+One request asks for R0 on the board, the look check on the deck band at 1:1 and the compact board. File it straight with Lead · Design and copy orch-sci-fi. It shows:
+- **Places:** marker, ladder, horizon and bank arc as one group that goes sideways with the slip; the marker on the horizon and the pointer on the raised side; the marker at 20, 14 and 16 px and at 38, 27 and 31; lines cut 9 px clear; six dashes to a half rung; the ends of the bank arc twice as far out as the rungs' (r3: 0.4 times).
+- **Print:** the `5` rungs at 90 px, 18 px a degree for everything; the comma and point close to their digits.
+- **Light:** 3 px lines as bells beside reference 8 at 1:1, not the 6 px halo; the gear, the marker and the shift box a clear step over the rest; horizon and rungs at 0.20 or less while they stand level and still, which is most of the time until item 6 is done (r3: 0.749 and 0.52); the deck under a line at a third of it or less.
+- **Revs:** the four pictures of [AGENTS.md](AGENTS.md); lit and dark limiter frames that differ only in the last piece of the line, in the middle of the box's lower edge, inside 42 px; that piece drawn as a part of its own, so that it does not read as a gap while it is dark; the box's top edge clear of the scale, which it touches on r3.
+- **Views:** cockpit and hood with four states each (the hood has one); black edges round the hood's lines for daylight; the logo zone, which r3 lacks, with the Porsche logo or TJX readable at 1:1.
+- **Compact:** the 1200 x 540 layout over the GT-R at 1:1 and the Subaru.
+
+Done when: Lead · Design says yes to both views, to the deck and the light at 1:1, and to the compact board.
 - Done: no
 
-### 4. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: kit shapes and text, `anim`, `Hysteresis`, `hero_gear`, `speed`, `shift`, `label`, the `horizon_haze` band; check the provenance of the `hmd_stroke_glow` master on D:.
-- Done when: the inventory is in RESEARCH.md.
-- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11 (KPR1 to KPR5))
-
-### 5. Step 2: Penpot board
-On page `07 · F35HelmetHmd`, draw both views at 3840 × 2160 with their guides: the lock line of twelve 52 × 6 px dashes, the gear in four corner brackets, the boxes, the attitude window with ±2 rungs, boresight and flight-path marker, in four states per view, plus the bracket snap and the drift leash as motion notes. Check the hood's 760 × 150 window holds ±1 rung and that five-digit rpm fits its box. Write the page and board IDs into README.md; add the `Geom` tables (cockpit and hood) to `mod.rs`. Export to `D:\FH6\dashes\f35_helmet_hmd\boards\`.
-- Done when: the board has four states per view, the IDs are in README.md, and the exports are on D:.
+### 4. First build and direction check
+Lane: a build slot, the 3070
+Merge `origin/main` again first.
+Done when: the scaffold is gone, `02_mid_cruise` in both views runs on live data, and the direction check is posted.
 - Done: no
 
-### 6. Steps 3 and 4: ComfyUI and Blender
-Make the bespoke assets chosen in item 3 through asset-forge on the cloud lane: RESEARCH.md offers the night cloud-deck band (ComfyUI) and the visor inner-surface reflection plate (Blender), plus the computed stroke glow profile. Vet at 1:1, give each a row in the folder `ASSETS.md`, and put the masters in `D:\FH6\dashes\f35_helmet_hmd\masters\`.
-- Done when: one bespoke ComfyUI and one bespoke Blender asset are in `assets/clusters/f35_helmet_hmd/` with rows and masters.
+### 5. The rest of the dash
+Lane: a build slot, the 3070
+The scale and box from the shared shift and limiter signals, no shift cue in top gear, the group with its hold and dashed line, the G figure, the lap clock.
+Done when: every part of board r4 is live in both views, and the tests of `RESEARCH.md` section 5 and of [SKILLS.md](SKILLS.md) pass.
 - Done: no
 
-### 7. Step 5: first build and direction check
-Replace the scaffold with a first module: the strokes and boxes over the bespoke assets with live data roughed in. Render `02_mid_cruise` in both views, post the first-build update, then run the DC review and post `DIRECTION CHECK F35HelmetHmd` with the decision.
-- Done when: the direction check is posted and its decision and findings are in the handover draft.
+### 6. Signs and angles from the real game
+Lane: TJX
+It can run beside items 1 to 5. First ask Lead · TJX desk whether a recording exists. If not, one drive of two minutes with `--capture-packets` settles it for every dash that reads these fields: a straight, a hill, a left and a right bend, a slide, hard braking.
+Done when: slip, pitch, roll, heading and height are confirmed from a capture, or keep their still fallback and are named in the handover.
 - Done: no
 
-### 8. Step 6: build
-Finish the cluster: per-gear lock-line thresholds, the bracket snap and steady `SHIFT`, the strobe on the lock line and top bar only, the flight-path marker from local velocity with its cage and ghost, the ladder from pitch and roll after check C (fallbacks: level and fixed), the G line with its max-G latch, the replacements of RESEARCH.md section 5 (steering diamond, conformal horizon, car AoA, lap line, `FUEL` and `LIMIT` cues). Keep `update()` and `draw()` allocation-free.
-- Done when: every part of the board is drawn from live telemetry in both views and the sequence shows the shift and gear-change moments.
+### 7. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: the shared budgets hold in both views, active and parked; the gear holds 7:1 on a bright scene in the hood; the limiter's flash audit runs over at least 21 frames; the goldens match twice.
 - Done: no
 
-### 9. Step 7: verify
-Write the mapping tests (RESEARCH.md section 5), run `preview-export`, the goldens on lavapipe in WSL twice, `dash_gates`, clippy and rustfmt, the parked-state GPU measure in both views, the cockpit to hood memory check and the live bench against a scaffold baseline.
-- Done when: every step 7 command passes with its output saved for the handover, GPU under 0.5 ms in both views and CPU share under 0.3 ms.
+### 8. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot
+Done when: every closing line is answered, the panel has run, and `MERGED F35HelmetHmd` is posted.
 - Done: no
 
-### 10. Steps 8 and 9: product page and handover
-Generate `mockups/F35HelmetHmd/index.html`; check the OSD carousel, the car-brand logo and the custom name in `preview-export --osd`. Write `HANDOVER.md` from the template with the before and after pair, perf numbers, assets, masters, departures and the fields that wait for check C.
-- Done when: the product page exists and HANDOVER.md has every section of the template.
+### 9. The compact layout in code
+Lane: a build slot, WSL goldens
+Owed once the dash ships. Its board passes with r4.
+Done when: the code draws the 1200 x 540 board that passed.
 - Done: no
 
-### 11. Step 10: closing review, panel, merge
-Walk the closing checklist (lines 1 to 44), run the review skills once each, run the six-lead panel and its checker, fix what they confirm, then merge by AGENTS.md rule 16 and post the `MERGED F35HelmetHmd` line with the `origin/main` head.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
+## While you wait
 
-## Review loop (2026-12-09)
+- Write `symbology.rs`: the group, its limits and the line cutting, with the tests listed in [SKILLS.md](SKILLS.md). It holds no `Painter`, so it may go on before the plates pass; its tests run on GitHub with the next push.
+- Write the coordinates of the compact 1200 x 540 board; 11.13 has cockpit and hood. The Penpot seat is then held once, and only to draw.
+- Move the measurements of 2026-12-22 from [AGENTS.md](AGENTS.md) into `RESEARCH.md` 11.2 with their pixel places, and correct its count there: six dashes to a half rung, not five.
+- Make the evidence sheets for r4: r3 beside r4 at one scale, reference 8 at 1:1, reference 12 at 64 and 68 s, reference 15 at 18 s. The real page goes in as a link.
+- Step reference 12 frame by frame through the roll-out (17:26:26 to 17:26:46 on its clock) and measure how far the rungs lag the marker. That gives the group's filter a real number.
+- Change "infrared" to "night camera" in the recipe's comments and in `RESEARCH.md` 11.9.
 
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| May the tile and a band made from it go to Asset check in one request? The tile is only ever seen through the band, but no recipe may use a tile before its PASS | Tools · Asset check | 2026-12-22, raised with these pages |

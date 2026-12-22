@@ -1,91 +1,103 @@
 # T50Floodlit: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md).
+The Gordon Murray T.50's rev counter: one deep round dial with no light of its own, lit from its rim by hidden lamps, between two plain screens. The needle throws two computed shadows, and the lamps change colour as the shift point comes.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every cell below, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md) (read "Step 1 completed ahead" first; it replaces the older sections).
 
 | Field | Value |
 |---|---|
-| Dash | `T50Floodlit` (`t50_floodlit`), `ClusterTheme::T50Floodlit` |
-| Build # and catalog row | build #43, catalog row 63 |
-| Category and shelf | Hypercar, shelf 6 (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Classic Analog, spec [classic-analog.md](../../../../../docs/design/families/classic-analog.md); pattern-setter `PorscheAnalog` |
-| Target | `inspired` by the Gordon Murray T.50 (in the game as the 2022 Gordon Murray T.50): keep the named parts of its display, measured from the real car, and list every departure with its reason |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on main, 2026-12-01 | ☐ not started; [mod.rs](mod.rs) is the shared scaffold |
+| Names | `T50Floodlit`, `t50_floodlit`, "T.50 Floodlit" |
+| Build | #43, catalog row 63 |
+| Category, shelf | Hypercar, shelf 6 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md) |
+| Target | `inspired` by the Gordon Murray T.50 |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · T50Floodlit`, `aafb1b1d-d2ca-802d-8009-07f1f044fdf7` (it holds boards v1 and v2; no record that v4.1 or v5 is on it) |
+| Branch and PR | `claude/t50-floodlit`, PR 142 (draft) |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** (classic analog, horology, GT7 and motorsport; [phase 7 AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md)). Root AGENTS.md's 3B mandate for the family's pattern-setter `PorscheAnalog` asks for crisp dial ticks, an illuminated needle hub and a sequential shift ring; this dash takes the same discipline for one floodlit dial.
+You have 39 years of experience as a maker of floodlit rev counters, the deep metal dials that make no light of their own: you turned their faces, stood the thousand blocks on their walls, balanced their milled needles, and moved the lamps under the lip until every figure read the same at night. On this dash you answer for the light: what each lamp reaches, what it leaves dark, and that the needle reads by it at once.
 
-## Rules that bind it
+What those years tell you here:
 
-- **DESIGN_BAR §1** ([DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md)): the five goldens at 1:1, the Drive `t50_floodlit\references\` folder and the reuse gate before Penpot. `PorscheAnalog` is the family's golden for rendered dials, and TJX rejected it on 2026-12-01 (below): measure against its finish, not its layout.
-- **DESIGN_BAR §4**: the ten strip lamps fill outside-in and are the only part that strobes; the flood lamps' colour ramp is steady; static parts (ring, bezel, pane frames, labels) at or under 0.20 luminance.
-- **DESIGN_BAR §5**: KPR8 and KPR9 on the brushing, leather and carbon textures (raw material only, never "dial" or "tachometer"); AHP11 envelope and a 1000+ HP figure in the power pane; AHP12 3× macro crops of the needle tip, the centre cap and a lamp hood; OOP9 parked GPU cost; DGM10 primary sources for every constant; DGM14 gear 10 on the Ø200 cap; DGM13 lavapipe goldens.
-- **Family spec**: horology rendered for a transparent OLED under one moving light; true-black faces; depth from stacked layers and screen-space shadows; static surfaces at or under 20% luminance; dial numerals in Barlow Semi Condensed; no digits under a needle path; no ghost 8s on analog faces; `needle` spring with feed-forward. Here the "one moving light" is the two flood lamps, and the face is black where no light falls.
-- **Target `inspired`**: kept parts (RESEARCH.md §1.3): one central round rev counter, side lighting only, a long machined aluminium needle, exact mirror symmetry, two equal plain panes either side, white on black, under hoods, a single orange lamp inside the dial, a bold scale. Departures: a shift strip, the panes' contents, the orange lamp's meaning, the scale from the driven car.
-- **Hypercar category, "A render must show"**: "A mechanism, movement or structure seen working. Every part looks machined, jewelled or raced."
-- **Maths row** (CATALOG, "Real geometry and maths", other categories): a point P at height h, lit from L at height H, lands at L + (P − L)·H ÷ (H − h). Tests assert that h = 0 leaves the point where it is and that the offset from the lamp grows by H ÷ (H − h). RESEARCH.md §4 adds: 1.111 for H 80, h 8; penumbra 2.67 px; falloff 0.052 at 6 o'clock; lamps at 4,815 and 8,185 rpm on a 0 to 13, 270° scale; end numeral 13 for 12,100 rpm; assert the torque formula, not a quoted figure.
-- **Flash and telemetry** (CATALOG): only the strip strobes, 10 Hz at 50% duty, a 2 Hz breath in gentle mode; models are labelled `MODEL`; the scale follows the driven car's maximum rpm.
-- **Risk line** (brief): the gear, speed and strip are emissive and carry ranks 1 and 2; the ring numerals pass the contrast gate with the lamps at their dimmest; shadows stay soft, never darker than 40% of the ring's lit level, drawn only on the ring; one dial, no tubes, visible lamps, mirror symmetry and a face black where no light falls, so it is not `PorscheAnalog` or `HakosukaS20`; colour from the tokens, never an invented GMA colour; perf about 0.2 ms.
-- **Pre-research corrections** (brief's "Checked by pre-research" line, which wins): GMA's power figures differ by date; low lamps leave the dial bottom at about 5% of the top's light and the needle-tip shadow can leave the dial at 0 rpm; a physical penumbra is about 2.7 px, so "soft" needs a wider lamp; no photo was viewed, so the face, numerals, needle colour and lamp positions are unconfirmed.
+- **Tops dark, flanks bright.** Rim light runs across the dial, so a flat top that faces the driver gets almost none. On photo 01 the hub's top reads 0.035 and its side 0.77; a thousand block's top 0.03 and its end 0.23. A studio key from above gives the reverse. Render the face, wall, blocks, needle and cap under the lamps alone, and check these ratios before you add studio light; the recipe of plate v4 gives blocks and needle studio light only. The R0 answer lists the block tops as print at 0.62, but the board it passed draws them at 0.03 as well: keep them steel. [photo 01 and `crop_02_mid_cruise.png`, linear luminance, measured 2026-12-22]
+- **The needle stops short of the blocks.** The blocks are solid and stand 152 to 172 px from the centre of photo 08; the tip ends at 143 px, on the numerals' outer edge. That is 179 px at our scale. The passed board v5 draws 197, so the tip lies 10 px inside the ring of blocks and crosses one every 1,000 rpm. Ask for 179 (TASK.md, open questions) before the needle is rendered, with nearly parallel sides about 6 px apart: the recipe of plate v4 has 197 and tapers from 10 px to 5; the 0.95 R in RESEARCH.md is wrong. [photo 08; `boards\v5\MEASURED.md`, `gen5.mjs`]
+- **The redline is cut into the wall.** On photo 01 a raised land with chamfered ends stands on the wall behind the rail from 11.5 to 12.5, the 12 block in its middle; the car's redline is 12,100 rpm. Board v5 has a red patch on the rail. Offer Lead · Design the land in its place, from the live shift point to the limiter: it is the car's own part, so the dial gains nothing foreign. [photo 01 unrolled; RESEARCH.md 1.1, R12]
+- **The lamps are blue, the metal is not.** On photo 09, by day, the light that the lamps add to the wall is R 0.04, G 0.07, B 1.00; on photo 01, at night, the wall reads 0, 0.46 and 1.00. The metal beside it is neutral grey. Render neutral metal under white lamps and put all the colour in the live tint. Board v5 has blue in both places: its lamps and its metal base (0.10, 0.12, 0.16). [photo 09, lit wall minus unlit wall; photo 01, wall at mid right; measured 2026-12-22]
+- **Red goes black under blue.** Red paint returns no blue light, yet the tip on photo 01 reads 0.84 in red, as much as the numerals: it is fluorescent or lit (our reading). Draw the tip and the red arc untinted, over the lamp layers, and check them at rest, when the light is bluest. [photo 01]
+- **Spokes, not a pinwheel.** A turned face shows each lamp as one straight streak toward it and one opposite. On photo 01 they bend because the camera stood about 20 degrees off the axis. Board v5 bends them too, for an eye 9 degrees above the axis, and the recipe of plate v4 bends the rendered light to match (`bend`). Our driver looks straight at a dial drawn as a true circle, so straight ones fit it (our reading). Show Lead · Design the dial with `TILT` at 0 before you render. [streaks of photo 01 fitted, 2026-12-22; `gen5.mjs`]
+- **The figures are the light meter.** They are the only matt white on the dial. On photo 01 all fourteen read 0.75 to 0.92, and the face shows twelve streaks where two lamps can draw four: the car has a ring of lamps. With our two main lamps alone 6 o'clock gets 5% of the top. Print the whole scale at one level, and let the four side lamps carry the foot of the wall. [photo 01; RESEARCH.md section 4]
+- **A shadow is as deep as its lamp's share.** It takes away only what its own lamp gives at that place. With board v5's six lamps a shadow of 40% or more exists over 31% of the sweep, near the two main lamps; with those two alone, over 82% (computed). Board v5 holds it at 0.62 times the lamp's weight all the way round. Ask to drive it from that share, keep its edges soft, and let it fall only on lit parts: a black wedge on the dark face is a second needle. [law in RESEARCH.md section 4; lamps in `gen5.mjs`]
+- **The needle stops where the revs stop.** The T.50's revs build at 28,400 to 50,000 rpm a second: 592 to 1,042 degrees a second on the car's 0 to 13 scale. How the car drives its pointer is not documented. Ours follows on the token spring, which alone overshoots a step by 2.8%: an upshift that drops 3,500 rpm would read 100 rpm low (computed). Clamp it to the data on every frame. [RESEARCH.md R12, R15 and "Motion notes"]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself. On its category, family and target:
-- 2026-11-28 (the brief in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md)): "some hypercars and supercars inspiration clusters".
-- 2026-11-28 (CATALOG, "Target"): "each chat though should first web search".
-- 2026-11-28 10:55 (CATALOG, "Retro", used by RESEARCH.md §9 for this dash's customisation table): "Yes and you can change for example needle color etc".
-- 2026-12-01, on the merged `PorscheAnalog`, the Classic Analog pattern-setter (`D:\FH6\audit\2026-12-01\findings.md`): "amater hour".
+- the blade tapers like a wedge or, once Lead · Design has agreed to 179, its tip comes nearer than 5 px to a block;
+- on a lamp layer the cap's top is brighter than its side, or a block's top brighter than its end;
+- a streak points at no lamp, or has no partner on the other side of the cap;
+- the scale's 4 is closed at the top, or the print is darker at 6 o'clock than at 12;
+- at the shift any part of the dial is still blue, or at rest the needle's tip or the red patch reads black instead of red.
 
-## What it must never look like
+## Settled decisions
 
-- **The rejected `PorscheAnalog`** (audit of 2026-12-01): dark glossy plastic bezels with one thin highlight and no machined metal; flat dark grey dial faces with no print or crystal; a black gear lens pasted over the scale and covering it; speed shown twice. This dash's bezel, chapter ring, needle and cap must read as machined aluminium, and the cap sits over the hub, never over the scale.
-- **Family "Is not"**: navy or grey dial faces, knurled grey rings, a flat red blade on a red pivot dot, Forza's stock gauge scaled up.
-- **Procedural-only hardware** (tjx-verdicts, rejected early previews: "force it to use blender and comfyui, we want the best not subpar").
-- **A dead dial**: an instrument lit only by lamps can look dead on an OLED; the lamps' light falloff is the central trade (RESEARCH.md §4).
-- **A second needle**: a hard or dark shadow reads as one.
-- **A sibling**: `BugattiTourbillon` (three dials, skeleton bridges, jewels), `PaganiHorologerie` (two bright-metal dials in a crescent, portholes), `PorscheAnalog` and `HakosukaS20` (tube dials).
-- **Animated panes**: the real screens are plain, white on black, "no fancy dancing graphics" (GMA, quoted in RESEARCH.md R7); only their values move.
-- No findings of its own reviews yet; the audit of 2026-12-01 has no section for this dash.
+- **Board v5 and its compact layout are in force** (R0 by Lead · Design, 2026-12-22 07:12 UTC, all six questions yes; confirmed for the final frames at 07:58). The code still draws v4.1.
+- **The photos win over the brief.** The face is dark gunmetal with circular grain, not matt black. No lamp can be seen on the car. The scale starts at about 4:40 and runs clockwise for 271 degrees, with its gap at 3 o'clock.
+- **Geometry:** dial centre (0, -50); rail 196 to 205 px, wall 207 to 228, tube out to 264; the brows run from x 1176 to 2664, inside the golden crop; the screens have 0.7 of their real width. Compact box: gear 168 and speed 98 units high, without brows, vents, switches and suede.
+- **The scale** ends at the next whole thousand over the live limiter.
+- **The print** (numerals, rail, RPM x1000, TYRE TEMP) copies a photographed print, so it takes the recreation levels: a constant 0.62 at Face light Real, 0.35 at Dim, 0.195 at Dark, never off. Metal stays at 0.35. The floodlight is live light and ignores the setting. The shared setting comes from `KoenigseggGyro`'s branch: do not write your own (Lead · Design, 2026-12-22 07:17 UTC).
+- **Two main lamps** at -34 and 62 degrees, the right one brighter; they throw the needle's two shadows. Four weaker ones stand at 96, 178, 208 and 292 degrees.
+- **The gear on a cap** of 160 px with a digit of 112 px (200 and 137 on v4.1) is this dash's own. The real hub is small and the car shows no gear.
+- **The speed** stays on the left pane, as in the car, with faint leading zeros. The right pane holds G and power in place of climate and clock.
+- **The oil lamp** at 12 o'clock is lit while the tyres are cold and reads TYRE TEMP: the game sends no oil temperature.
+- **The logo** stands at the top of the right screen, where the Porsche wordmark is 164 px wide. In code it still sits in the scale's gap at 3 o'clock, the place of the car's emblem, too small to read.
+- **Leather and suede:** smooth navy leather without stitching on the brows (photo 09), black suede on the hood's underside, the car's blue suede with one stitched seam on the lower dash (Lead · Design, 2026-12-22).
+- **Closing line 32 has no exemption** (orch-hypercar, 2026-12-16): this dash needs one ComfyUI texture that can be seen. It is the suede.
+- **Colour:** its own token palette `t50Floodlit`; no Gordon Murray colour is invented.
 
-## Done means
+## TJX's words on this dash
 
-- The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moment works from telemetry: each lamp throws the needle's shadow on the chapter ring, computed every frame by the maths row; the shadows are long and wide at low revs, shorten as the needle climbs toward the lamps and fold under it as it passes between them; over the last tenth before the shift point the lamps turn from white to `shift`, steadily, so ring and needle change colour by light alone; on the limiter only the strip strobes.
-- The unit tests assert the maths row and the RESEARCH.md §4 values without a GPU.
-- Recognisable: one floodlit dial in exact mirror symmetry, two hooded lamps on the rim, two plain white-on-black panes, a single orange lamp in the dial.
-- Cockpit view only. Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+No verdict on its look is on file. On what the catalog should hold, 2026-11-28, the reason this dash exists: "some hypercars and supercars inspiration clusters". On `PorscheAnalog`, a dial of the same family, 2026-12-01: "amater hour".
+
+## The rev limiter
+
+The dial's own floodlight. The real car has no shift lights, so none are added.
+
+| State | What shows (board v5, passed 2026-12-22) |
+|---|---|
+| Rest | the lamps flood the dial blue-white; a red patch on the rail marks the zone from the shift point to the limiter; the window in the lip's flat at 12 o'clock is dark |
+| Build-up | over the last tenth before the shift point the six lamps turn amber one after another, from 12 o'clock down, and a ring closes round the gear cap |
+| Shift | all six steady amber at their brightest (1.25); the amber lies in the rays and on the rim only, and the ground between them stays black metal (Lead · Design, 07:58); the ring is shut; the window stays dark (Lead · Design, 2026-12-22 07:25 UTC) |
+| Limiter | the wall, the ring and the red patch hold a steady red; only the window strobes, white-hot at 10 Hz, 36 x 10 px; the needle rests on the limiter |
+
+The code still draws v4.1: both lamps turn together, and two lamp crescents strobe. With reduced flash the strobe breathes at 2 Hz. In top gear the shift look stays off. The code drops the limiter's look there too, against the shared rule: TASK item 4.
+
+## What must be recognisable
+
+One round floodlit dial, deep in a knurled tube; rays that show only where the light falls; raised blocks at the thousands and upright squared numerals with an open 4; a long thin needle with a red tip; the single orange lamp over the hub; two plain screens, white on black, mirrored under thick dark leather brows with a slatted vent below each; three knurled switches outside each screen. It must not be taken for `PorscheAnalog` or `BugattiTourbillon`: one dial, no jewels, no gears.
+
+## Never
+
+- A face lit evenly, or lit where no lamp reaches.
+- A figure, rung or ring that glows from behind: the car floods a metal face because its maker did not want plastic dials [lit through the material](https://www.thedrive.com/news/37919/gma-t-50-how-gordon-murray-built-a-2173-pound-supercar-that-sits-three).
+- A row of shift dots on the crown: tried on board v2, removed in v3.
+- Animated or coloured panes. Only their values move.
+- Hardware that reads as a black cut-out. The photo's housing is dark, but it runs from dark to light.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28; no photo viewed |
-| Brief copy | [spec.md](spec.md) | copy of the catalog brief; the catalog wins |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\t50_floodlit\references\` with `SOURCES.md` | 13 references listed in RESEARCH.md §2; no image bytes saved; Drive not mounted on 2026-12-01, contents unverified |
-| Penpot page | `07 · T50Floodlit` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | not created; IDs not recorded |
-| 4K masters | `D:\FH6\dashes\t50_floodlit\masters\` (Drive fallback) | empty |
-| Pre-build kit | [manifest.json](../../../../../assets/clusters/t50_floodlit/prebuild/manifest.json) | `spun_aluminium_chapter`, `carbon_twill_pane_frame`, `dial_ring_480`, `centre_cap_200`, `leather_binnacle_black` |
-| Recipe | [t50_floodlit.rs](../../../../../tools/asset-forge/src/recipes/t50_floodlit.rs) | registered, empty |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | nine rows for the prebuild folder (README, manifest, sheet, six sprites); no per-dash `ASSETS.md` yet |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/T50Floodlit_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame |
-| Handover shots | `docs/handover-shots/cluster-t50_floodlit-*` | none |
-| Renders | `mockups/T50Floodlit/` (git-ignored) | none |
-| FH6 drive | `D:\FH6\dashes\t50_floodlit\` with `research\`, `boards\`, `masters\`, `renders\` | `renders\goldens-main\` holds the four scaffold goldens; the rest is empty |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\t50_floodlit\references\` (01 the dial at night, 08 the driver's view by day, 09 the left brow and switches, 02 and 06 the hood); the crops measured here are in `references\crops\` |
+| Board in force | `D:\FH6\dashes\t50_floodlit\boards\v5\`: the state crops, `P2_board_after_fixes.png` (the newest picture, 08:21 UTC), `materials.png`, `MEASURED.md` (it corrects `PLAN.md`), `gen5.mjs`; its R0 in `D:\FH6\dashes\t50_floodlit\boards\v5_review_orch-reviewers\FINDINGS.md` |
+| Board of the code | `D:\FH6\dashes\t50_floodlit\boards\v4.1\` |
+| Masters | `D:\FH6\dashes\t50_floodlit\masters\` (`hero_t50_plate_cockpit`, `hero_t50_needle`, `hero_t50_gear_cap`) |
+| Newest render | `D:\FH6\dashes\t50_floodlit\renders\2026-12-16_round4c\T50Floodlit\` |
+| Plate review | `D:\FH6\dashes\t50_floodlit\review\plates_v37_stage4\FINDINGS.md` |
+| Review tables, second opinions | `HANDOVER.md` on the branch |
+| Recipe | `tools/asset-forge/src/recipes/t50_floodlit.rs` on the branch |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Hypercar is number 2 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the shadow and scale tests pass; a cold reader names the car or its rev counter; the face, lamps and panes can be named as materials at full frame.
