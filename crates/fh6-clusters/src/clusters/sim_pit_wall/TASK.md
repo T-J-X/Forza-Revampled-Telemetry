@@ -4,14 +4,19 @@
 
 - Stage: plates. Board r5b, the recorder hardware in the full and the compact layout, has the R0 pass (Lead · Design, 2026-12-22, 07:48 UTC; `D:\FH6\dashes\sim_pit_wall\boards\r5b_review_orch-reviewers\FINDINGS.md`). Plates and code are made from r5c, which is r5b with Lead · Design's answers 92 to 95 of the same day.
 - The code draws r5c in full, on the plates of the old design until the new ones pass. Its motion follows the recorder: one value for light, arm and figure, a power pen of one speed, new ink that stays lit for 1.5 s, a learning gate that reads the clutch. Every review picture starts after a practice lap, so its graphs are full.
-- The recipe is written for both layouts, the three keys and every sprite (`50801512`). It puts no figure and no letter into the metal. Nothing of it has been seen yet: the first look test (granite and the full bench lamp by lamp, half size, one key, and the same bench in the light of `Rig::film` from the branch `claude/tools-blender-film`) is in the local lane with merge priority since 21:00 UTC (Lead · Efficiency, 20:41 UTC). The full set follows at normal priority once the look is fixed.
+- The recipe is written for both layouts, the three keys and every sprite (`50801512`). It puts no figure and no letter into the metal. The first look test ran at 22:01 UTC on 2026-12-22 and is not as real as TJX's film (`D:\FH6\dashes\sim_pit_wall\renders\film_look1_2026-12-22.png`): flat bars that mirror an empty room, and a stone that reads as gravel. No balance of its lamps mends that. The metal is built again before the full set is rendered.
 - Pushed to PR 148 (draft). Kept as the fallback: board r4 and the plates of round 3, both passed on 2026-12-16 (`9ce54c96`).
 - SimPitWall is not one of the eight dashes at work: normal priority on every lane, apart from a look test of up to 5 minutes and the work right before the closing review, panel and merge.
 - Needs: the 3070, then Asset check and Lead · Design, then GitHub's goldens, then a panel seat. A build slot here only for the live bench.
 
 ## Next action
 
-When the look test has run, read `target/asset-forge/sim_pit_wall/mix/proof/` in the dash's worktree: is the granite a stone, does each metal read as metal? Balance the lamps on the processor (`SPW_FROM=proof SPW_GAINS="key=1.2 sky=0.5" SPW_TAG=a`, with the look-dev program of `D:\FH6\dashes\sim_pit_wall\recipe-lookdev_2026-12-22\`). Put our crop into the FG1 sheet and lay the whole dash beside TJX's film (`D:\FH6\orchestrators\reviewers\film-bar\beside_film.py`): as real, yes or no? The same pictures in the shared film light lie in `mix/film/`: take that rig if it beats ours. Until then: "While you wait".
+Build the bench's metal again, in the look-dev program first (`D:\FH6\dashes\sim_pit_wall\recipe-lookdev_2026-12-22\`). The level to reach is the frame TJX called "cool as fuck" (2026-12-22, 22:05 UTC, `D:\FH6\dashes\amg_mbux_classic\renders\posts\2026-12-22_2204_film_frame_and_wells.png`):
+1. sections that are round instead of flat: rolled lips round each window, a crown on the rail, the cheeks and the corner block, deeper windows; `Plate`, `EdgeSpec` and `Screen` of `hero/film.rs` (branch `claude/tools-blender-film`) before any shape of our own;
+2. satin metal exposed dark, with a different finish on each neighbour, and the arm and the slide darker than the pen;
+3. light from windows near the bench, as in AmgMbuxClassic's `scene.rs`: it begins somewhere on an edge, is brightest at one place and dies away; `Scene.eye` over the middle, so that flat faces are not one even grey;
+4. a stone of fine, even grain: at our size the rim shows 10 px of it.
+Then a look test of up to 5 minutes with merge priority, and the same question beside the film. The board gets the new metal once it is a yes. Until then: "While you wait".
 
 ## Left, in order
 
