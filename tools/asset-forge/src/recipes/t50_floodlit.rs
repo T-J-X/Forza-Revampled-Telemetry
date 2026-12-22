@@ -132,10 +132,12 @@ const NEAR: [f32; 3] = [205.0, 62.0, 8.0];
 /// The strips' power, for the wall and for the cap, whose edge mirrors them.
 const NEAR_POWER: f32 = 0.45;
 const CAP_POWER: f32 = 0.010;
-/// How bright the wall's lit lip and the cap's side are on the photo, against the brightest streak:
-/// the measure for [`deep`].
-const WALL_LIGHT: f32 = 0.48;
-const CAP_LIGHT: f32 = 1.0;
+/// How bright the dash draws the full scale of each light picture in cruise (its blue, linear): the
+/// measure for [`deep`].
+const FACE_LIGHT: f32 = 0.65;
+const WALL_LIGHT: f32 = 0.80;
+const CAP_LIGHT: f32 = 0.60;
+const BLOCK_LIGHT: f32 = 0.50;
 /// The strobe's box round the lens at twelve: half its width, and its radii. All of its light
 /// stays inside, so it covers less than 42 px on its longest side.
 const STROBE: [f32; 3] = [20.0, 239.0, 254.0];
@@ -152,8 +154,9 @@ const NEEDLE_HALF: [f32; 2] = [3.2, 3.2];
 /// the print, as on the car's photo.
 const NEEDLE_POWER: f32 = 0.7;
 const NEEDLE_LIGHT: f32 = 0.93;
-/// The ring of lamps the blocks stand under: its radius and height (px).
-const LAMP_RING: [f32; 2] = [222.0, 50.0];
+/// The lit wall as the light on the blocks: its radius, its middle's height and how high it stands (px).
+const LIT_WALL: [f32; 3] = [226.0, 30.0, 44.0];
+const BLOCK_POWER: f32 = 0.25;
 
 /// The suede. The prompt names the raw material only, so SDXL paints no instrument into it.
 const SUEDE: Recipe = Recipe {
@@ -361,22 +364,23 @@ fn full_scale(field: &[f32], side: usize, band: [f32; 2]) -> f32 {
     found.get(k).map_or(1.0, |v| 1.0 / v.max(1e-4))
 }
 
-/// How much of its green the lamps' light keeps where it is `v` times as bright as the brightest streak:
-/// weak light is deeper in colour, on the car's photo and to the eye. Green is the second channel of the
-/// drive's blue and of the shift's amber.
-fn deep(v: f32) -> f32 {
-    0.42 + 0.58 * v.clamp(0.0, 1.0).powf(0.8)
+/// How much of its green the lamps' light keeps where its blue is drawn at the level `b`: weak light is
+/// deeper in colour. Measured on the car's photo, where the wall and the face agree: green over blue is
+/// 0.28 at a blue of 0.1, 0.31 at 0.2, 0.36 at 0.3 and the drive's full 0.42 from 0.4 on. Green is the
+/// second channel of the shift's amber too.
+fn deep(b: f32) -> f32 {
+    0.66 + 0.34 * ((b - 0.10) / 0.30).clamp(0.0, 1.0)
 }
 
-/// `field` times `gain` as a picture of white light, cut to the ring `band` with soft edges. `bright` is
-/// what full scale is on the car, against the brightest streak.
-fn light_cell(field: &[f32], side: usize, gain: f32, band: [f32; 2], bright: f32) -> Img {
+/// `field` times `gain` as a picture of white light, cut to the ring `band` with soft edges. The dash draws
+/// its full scale at the level `drawn`.
+fn light_cell(field: &[f32], side: usize, gain: f32, band: [f32; 2], drawn: f32) -> Img {
     Img::from_fn(side, side, 3, |x, y| {
         let i = y * side + x;
         let r = radius(i, side);
         let edge = ease(r - band[0] + 0.5) * ease(band[1] + 0.5 - r);
         let v = (field[i] * gain).clamp(0.0, 1.0) * edge;
-        let (full, green) = (img::srgb_encode(v), img::srgb_encode(v * deep(v * bright)));
+        let (full, green) = (img::srgb_encode(v), img::srgb_encode(v * deep(v * drawn)));
         [full, green, full, 1.0]
     })
 }
@@ -721,7 +725,7 @@ fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
     let band = [plate::CAP - 20.0, plate::FACE - 0.5];
     let cells: Vec<Img> = LAMPS
         .iter()
-        .map(|l| light_cell(&face_light(&disc, bright, l), FACE_CELL, CREST, band, 1.0 / CREST))
+        .map(|l| light_cell(&face_light(&disc, bright, l), FACE_CELL, CREST, band, FACE_LIGHT))
         .collect();
     let [far, height, _] = FAR;
     rows.save(
@@ -790,24 +794,29 @@ fn caps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
 fn blocks(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
     let [w, h] = CELL;
     let mid = 0.5 * (plate::BLOCK[0] + plate::BLOCK[1]);
-    let mats = vec![plate::m::block(), plate::m::block_edge(), plate::m::black()];
+    let mats = vec![
+        plate::m::block(),
+        plate::m::block_edge(),
+        plate::m::block_end(),
+        plate::m::black(),
+    ];
     let part = Part::mesh("block", [0.0, 0.0], 0.0, plate::block(), mats);
     let frame = Frame::rect(-0.5 * w as f32, -mid - 0.5 * h as f32, w as f32, h as f32);
     let sc = scene("t50_block", frame, FINE, vec![part]);
-    let ring = |side: f32| {
+    // A block's edges mirror the lit wall beside it, so the wall is the light: all of it shines inward,
+    // and most of all the patch that the edge on its side mirrors.
+    let wall = |side: f32| {
+        let [r, z, high] = LIT_WALL;
         let strips = (1_u8..=21).map(|k| {
-            let [x, y] = polar(LAMP_RING[0], side * 8.0 * f32::from(k));
-            lamp(
-                &format!("ring_{k}"),
-                [x, y, LAMP_RING[1]],
-                [0.0, -mid, 12.0],
-                [30.0, 5.0],
-                NEAR_POWER / 21.0,
-            )
+            let off = 8.0 * f32::from(k);
+            let [x, y] = polar(r, side * off);
+            let near = 0.25 + 4.0 * (-((off - 28.0) / 14.0).powi(2)).exp();
+            let size = [8_f32.to_radians() * r, high];
+            lamp(&format!("wall_{k}"), [x, y, z], [0.0, 0.0, z], size, BLOCK_POWER * near)
         });
         lit(strips.collect())
     };
-    let sides: Vec<Img> = render(ctx, &sc, vec![ring(-1.0), ring(1.0)])?
+    let sides: Vec<Img> = render(ctx, &sc, vec![wall(-1.0), wall(1.0)])?
         .iter()
         .map(|im| img::box_down(im, FINE))
         .collect();
@@ -819,8 +828,9 @@ fn blocks(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         .iter()
         .map(|im| {
             Img::from_fn(w, h, 3, |x, y| {
-                let v = img::srgb_encode(img::srgb_decode(im.get(x, y, 1)) * im.get(x, y, 3) / peak);
-                [v, v, v, 1.0]
+                let v = img::srgb_decode(im.get(x, y, 1)) * im.get(x, y, 3) / peak;
+                let (full, green) = (img::srgb_encode(v), img::srgb_encode(v * deep(v * BLOCK_LIGHT)));
+                [full, green, full, 1.0]
             })
         })
         .collect();
@@ -829,7 +839,11 @@ fn blocks(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         "block.png",
         "light, added",
         &img::atlas(&cells, 2),
-        &blender_row(&sc, 0, "two cells, lit by the ring's left half and by its right half"),
+        &blender_row(
+            &sc,
+            0,
+            "two cells, lit by the left half of the lit wall and by its right half",
+        ),
         "the raised block at each thousand, turned to its place, tinted and added live",
     )
 }
@@ -937,7 +951,7 @@ mod tests {
 
     fn verts(p: &Part) -> Vec<[f32; 3]> {
         match &p.shape {
-            Shape::Mesh(m) => m.verts.clone(),
+            Shape::Mesh(m) => m.verts.iter().map(|v| [v[0] + p.at[0], v[1] + p.at[1], v[2]]).collect(),
             _ => Vec::new(),
         }
     }
@@ -949,7 +963,11 @@ mod tests {
         for pair in parts.chunks(2) {
             let (r, l) = (verts(&pair[0]), verts(&pair[1]));
             assert_eq!(r.len(), l.len());
-            assert!(r.iter().zip(&l).all(|(a, b)| a[0] == -b[0] && a[1..] == b[1..]));
+            let same = |a: f32, b: f32| (a - b).abs() < 1e-3;
+            assert!(r
+                .iter()
+                .zip(&l)
+                .all(|(a, b)| same(a[0], -b[0]) && same(a[1], b[1]) && a[2] == b[2]));
         }
         for p in &parts {
             let v = verts(p);
@@ -975,6 +993,40 @@ mod tests {
             assert!(px > x && px < x + w && py > y && py < y + h, "{px} {py}");
             assert!(px.hypot(py) > GLASS + 5.0, "the panel stands in the dial at {px} {py}");
         }
+    }
+
+    #[test]
+    fn a_block_has_a_flat_top_between_its_edges_and_a_bevel_at_its_inner_end() {
+        let m = plate::block();
+        assert_eq!(m.faces.len(), m.mats.len());
+        // The area of a slot, seen from above.
+        let area = |slot: u8| -> f32 {
+            let of = |f: &Vec<u32>| {
+                let q: Vec<[f32; 3]> = f.iter().map(|&i| m.verts[i as usize]).collect();
+                let n = q.len();
+                0.5 * (0..n)
+                    .map(|i| q[i][0] * q[(i + 1) % n][1] - q[(i + 1) % n][0] * q[i][1])
+                    .sum::<f32>()
+                    .abs()
+            };
+            m.faces
+                .iter()
+                .zip(&m.mats)
+                .filter(|(_, &s)| s == slot)
+                .map(|(f, _)| of(f))
+                .sum()
+        };
+        let [r0, r1] = plate::BLOCK;
+        let (top, edges, end, sides) = (area(0), area(1), area(2), area(3));
+        assert!((top + edges + end - 9.8 * (r1 - r0)).abs() < 0.1, "{top} {edges} {end}");
+        assert!((end - 9.8 * 3.2).abs() < 0.1 && top > edges && sides < 0.01);
+        assert!(m.verts.iter().all(|v| v[2] >= -1.0 && v[2] < 21.0));
+    }
+
+    #[test]
+    fn weak_light_is_deeper_in_colour_and_full_light_keeps_its_green() {
+        assert!((deep(0.05) - 0.66).abs() < 1e-6 && (deep(0.4) - 1.0).abs() < 1e-6 && deep(2.0) <= 1.0);
+        assert!(deep(0.2) > deep(0.1) && deep(0.3) > deep(0.2));
     }
 
     #[test]

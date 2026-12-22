@@ -68,9 +68,18 @@ const SHOULDER: Curve = Curve(
         L([110.0, -201.0]),
     ],
 );
-/// How the shoulder leans, by px below y = -243: up to the windscreen, which lights it, then under
-/// itself into the dark.
-const SHOULDER_LEAN: [P2; 5] = [[0.0, 35.0], [29.0, 25.0], [34.0, 10.0], [39.0, -14.0], [44.0, -34.0]];
+/// How the shoulder leans, by px below y = -243: up to the windscreen, which lights it right to its top
+/// edge, then rolling under itself into the dark (photo 08: ten times darker 12 px further down).
+const SHOULDER_LEAN: [P2; 8] = [
+    [0.0, 40.0],
+    [9.0, 34.0],
+    [17.0, 30.0],
+    [25.0, 25.0],
+    [31.0, 14.0],
+    [36.0, -2.0],
+    [41.0, -20.0],
+    [44.0, -28.0],
+];
 /// The brow's lower edge, where the suede starts.
 const BROW_LOW: Curve = Curve(
     [150.0, -200.0],
@@ -245,13 +254,17 @@ pub mod m {
     pub fn cap_edge() -> Mat {
         polished("cap_edge", [0.40, 0.405, 0.42], 0.15)
     }
-    /// The scale's raised blocks and their chamfers.
+    /// The scale's raised blocks, their edges and their inner ends.
     pub fn block() -> Mat {
-        blasted("block", [0.10, 0.103, 0.112], 0.34)
+        blasted("block", [0.22, 0.225, 0.24], 0.34)
     }
     /// See [`block`].
     pub fn block_edge() -> Mat {
-        polished("block_edge", [0.62, 0.63, 0.65], 0.22)
+        polished("block_edge", [0.69, 0.70, 0.72], 0.34)
+    }
+    /// See [`block`].
+    pub fn block_end() -> Mat {
+        blasted("block_end", [0.33, 0.34, 0.36], 0.50)
     }
     /// The navy leather of the brow. At this size the car's hide shows no grain (photo 08), only a
     /// lit crest, so it is a smooth skin; its folds are modelled.
@@ -260,10 +273,10 @@ pub mod m {
     }
     /// The same hide drawn tight over the pod's shoulder, where it shines.
     pub fn shoulder() -> Mat {
-        paint("shoulder", [0.012, 0.025, 0.072], 0.30, 1.0)
+        paint("shoulder", [0.012, 0.025, 0.072], 0.34, 1.0)
     }
     /// The suede, tinted: `nap` is the neutral ComfyUI texture, whose mid grey is 0.214 linear.
-    fn suede(name: &str, nap: &Path, tint: [f32; 3]) -> Mat {
+    fn suede(name: &str, nap: &Path, tint: [f32; 3], sheen: f32) -> Mat {
         Mat::new("leather", name)
             .color(tint.map(|v| v * 0.214))
             .rough(0.92)
@@ -271,15 +284,16 @@ pub mod m {
             .set("tile_px", super::NAP_TILE)
             .set("tint", json!(tint))
             .set("grain", 1.0)
-            .set("sheen", 0.45)
+            .set("sheen", sheen)
     }
     /// Black suede on the hood's underside.
     pub fn roof(nap: &Path) -> Mat {
-        suede("roof", nap, [0.146, 0.156, 0.187])
+        suede("roof", nap, [0.146, 0.156, 0.187], 0.45)
     }
-    /// Blue suede on the sill.
+    /// Blue suede on the sill. The car's is a strong blue (photo 02: hue 203, saturation 0.9), so it
+    /// has no sheen, which would lay grey over it.
     pub fn sill(nap: &Path) -> Mat {
-        suede("sill", nap, [0.063, 0.1725, 0.525])
+        suede("sill", nap, [0.011, 0.212, 0.549], 0.0)
     }
     /// The sill's thread.
     pub fn thread() -> Mat {
@@ -692,11 +706,59 @@ pub fn lamp_window(lit: bool) -> Vec<Part> {
 }
 
 /// One raised block of the scale at twelve o'clock: 9.8 px wide and 20 px high, a bar from the wall
-/// across the rail, with a narrow bevel round its dark steel top.
+/// across the rail. As on photo 01 its dark steel top, a little lighter towards its inner end, lies
+/// between thin bright edges, and light reaches its end face: a bevel here, as the view is straight down.
+/// Slots: the top, the edges, the end, the sides.
 pub fn block() -> Mesh {
+    const HALF: f32 = 4.9;
+    const EDGE: f32 = 1.5;
+    const TOP: f32 = 20.0;
+    const STEPS: i32 = 24;
     let [r0, r1] = BLOCK;
-    let o = resample(&rrect(-4.9, -r1, 4.9, -r0, 1.2), 160);
-    plateau(&o, &[(0.0, -1.0, 2, true), (0.0, 18.8, 1, true), (1.2, 20.0, 0, true)])
+    // The top's inner half rises by up to 8 degrees, so that it mirrors the wall behind it.
+    let rise = |y: f32| 0.95 * ((y + 0.5 * (r0 + r1)) / 13.5).clamp(0.0, 1.0).powi(2);
+    let end = -r0 - 3.2;
+    let (from, to) = (-r1 + EDGE, end - EDGE);
+    // One station a row, from the wall inward: y, half the top's width, the height of the top and of the
+    // foot of its edges.
+    let mut rows = vec![[-r1, HALF, TOP - EDGE, TOP - EDGE]];
+    rows.extend((0..=STEPS).map(|i| {
+        let y = lerp(from, to, i as f32 / STEPS as f32);
+        [y, HALF - EDGE, TOP + rise(y), TOP - EDGE + rise(y)]
+    }));
+    let foot = TOP - EDGE + rise(end);
+    rows.push([end, HALF, foot, foot]);
+    rows.push([-r0, HALF, foot - 3.7, foot - 3.7]);
+    let mut m = empty();
+    m.smooth = false;
+    for [y, w, z, rim] in &rows {
+        m.verts.extend([
+            [-HALF, *y, -1.0],
+            [-HALF, *y, *rim],
+            [-w, *y, *z],
+            [*w, *y, *z],
+            [HALF, *y, *rim],
+            [HALF, *y, -1.0],
+        ]);
+    }
+    let last = rows.len() - 2;
+    for i in 0..=last {
+        for j in 0..5 {
+            let side = j == 0 || j == 4;
+            if i == last && (j == 1 || j == 3) {
+                continue; // the edges end where the bevel starts
+            }
+            let a = (6 * i + j) as u32;
+            m.faces.push(vec![a, a + 1, a + 7, a + 6]);
+            m.mats.push(match (side, i == last, j == 2 && i > 0 && i + 1 < last) {
+                (true, ..) => 3,
+                (_, true, _) => 2,
+                (.., true) => 0,
+                _ => 1,
+            });
+        }
+    }
+    m
 }
 
 /// A wing part over `o` that stops at the pod's ring: its height and slot at `(x, y, d)`.
@@ -757,7 +819,7 @@ fn shoulder() -> Mesh {
     let (o, top) = (SHOULDER.outline(3.0), SHOULDER_TOP.points(3.0));
     let lean = Section::new(&SHOULDER_LEAN);
     body(&o, 0.6, 0.0, |x, y, _| {
-        17.0 + lean.at(y + 243.0) + round_over(near(&top, x, y), 3.0)
+        17.0 + lean.at(y + 243.0) + round_over(near(&top, x, y), 1.0)
     })
 }
 
@@ -1220,9 +1282,19 @@ pub fn wings(nap: &Path) -> Vec<Part> {
         ("marks", marks(), vec![m::dot()]),
     ];
     let mut parts = Vec::with_capacity(right.len() * 2);
-    for (name, mesh, mats) in right {
+    for (name, mut mesh, mats) in right {
         let left = flip(mesh.clone());
-        parts.push(Part::mesh(&format!("{name}_r"), [0.0, 0.0], 0.0, mesh, mats.clone()));
+        // A pattern lies in its part's own px, and the wings' suedes are about one tile apart: the right
+        // ones hang from an origin a quarter of a tile lower, or the right sill repeats the left one.
+        let own = if matches!(name, "roof" | "sill") {
+            0.25 * NAP_TILE
+        } else {
+            0.0
+        };
+        for v in &mut mesh.verts {
+            v[1] -= own;
+        }
+        parts.push(Part::mesh(&format!("{name}_r"), [0.0, own], 0.0, mesh, mats.clone()));
         parts.push(Part::mesh(&format!("{name}_l"), [0.0, 0.0], 0.0, left, mats));
     }
     parts
