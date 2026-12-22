@@ -218,11 +218,6 @@ impl View {
         ((self.eye - centre) / self.dist).atan().to_degrees()
     }
 
-    /// The rim's height over the ball's centre at rest, in ball radii.
-    fn rim_height(&self) -> f32 {
-        self.depth() / self.radius() * (1.0 - (-0.5_f32).exp()) - 1.0
-    }
-
     /// The angle the camera sees the floor at the rim's far point from (degrees): how far down it
     /// looks there, plus how far the well's wall leans towards it.
     fn jewel_tilt(&self) -> f32 {
@@ -1164,14 +1159,16 @@ mod tests {
     #[test]
     fn the_views_put_the_rim_where_the_board_draws_it() {
         let near = |a: f32, b: f32, e: f32| assert!((a - b).abs() < e, "{a} is not {b}");
+        // The rim's height over the ball's centre at rest, in ball radii.
+        let rim_height = |v: &View| v.depth() / v.radius() * (1.0 - (-0.5_f32).exp()) - 1.0;
         let [cockpit, hood] = &VIEWS;
         // The ball is 26 px at 0.588 px a unit, so the rim (330 units) is 7.5 radii out, level
         // with the ball's centre; the camera looks 21.6 degrees down at it.
         near(cockpit.sigma / cockpit.radius(), 7.46, 0.02);
-        near(cockpit.rim_height(), -0.06, 0.01);
+        near(rim_height(cockpit), -0.06, 0.01);
         near(cockpit.tilt(), 21.6, 0.1);
         near(hood.sigma / hood.radius(), 11.31, 0.02);
-        near(hood.rim_height(), 0.42, 0.01);
+        near(rim_height(hood), 0.42, 0.01);
         near(hood.tilt(), 11.7, 0.1);
     }
 
