@@ -228,8 +228,12 @@ pub enum RowId {
     ClusterHeight,
     /// Cluster scale.
     ClusterScale,
+    /// What hides the factory dash: off, the dome, or the carbon plate (`OemDashStyle`).
+    BlockerStyle,
     /// A dash-blocker (scrim) row from the cockpit-fit backend.
     Scrim(u8),
+    /// Learn the car's own dials for the carbon plate (when the backend offers it).
+    LearnGauges,
     /// Re-align the camera ring (when the backend offers it).
     Resync,
     /// The OSD toggle button (remapper).
@@ -271,6 +275,12 @@ impl SliderSpec {
         }
     }
 
+    /// Steps from one end to the other, at least one.
+    #[must_use]
+    pub fn steps(&self) -> f32 {
+        ((self.max - self.min) / self.step.max(1e-6)).max(1.0)
+    }
+
     /// `v` as a 0..1 position along the track.
     #[must_use]
     pub fn fraction(&self, v: f32) -> f32 {
@@ -293,7 +303,7 @@ pub enum RowKind {
     Choice,
     /// A choice shown as live thumbnails.
     Carousel,
-    /// Left / right moves along a range (repeats with acceleration).
+    /// Left / right moves along a range; held, at a speed that follows the range.
     Slider(SliderSpec),
     /// Left / right flips it.
     Toggle,
@@ -614,6 +624,10 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             ] {
                 r.push(id);
             }
+            r.push(RowId::BlockerStyle);
+            if ctx.fit.can_learn() {
+                r.push(RowId::LearnGauges);
+            }
             // Keep one slot for the resync action.
             let room = MAX_ROWS.saturating_sub(r.len() + 1);
             for i in 0..ctx.fit.scrim_rows().len().min(room) {
@@ -675,6 +689,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         | RowId::Preset
         | RowId::Font
         | RowId::LogoZone
+        | RowId::BlockerStyle
         | RowId::CharmStyle
         | RowId::CharmSwing => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
@@ -700,7 +715,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
-        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::OsdButton => RowKind::Action,
+        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::LearnGauges | RowId::OsdButton => RowKind::Action,
         RowId::FactorySwatches | RowId::FaceButtons => RowKind::Info,
     }
 }
@@ -749,11 +764,13 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::CameraPatch => "Camera patch",
         RowId::ClusterHeight => "Cluster height",
         RowId::ClusterScale => "Cluster scale",
+        RowId::BlockerStyle => "Blocker style",
         RowId::Scrim(i) => fit
             .scrim_rows()
             .get(usize::from(i))
             .map_or("Blocker strength", |f| f.label),
         RowId::Resync => "Resync camera",
+        RowId::LearnGauges => "Fit factory dash",
         RowId::OsdButton => "OSD button",
         RowId::HoldTime => "Hold time",
         RowId::AutoPause => "Pause game when open",
@@ -777,7 +794,7 @@ pub fn section(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::FovCockpit => "Field of view",
         RowId::SeatHeight => "Driving position",
         RowId::ClusterHeight => "Cluster",
-        RowId::Scrim(0) => "Dash blocker",
+        RowId::BlockerStyle => "Dash blocker",
         RowId::OsdButton => "OSD",
         RowId::Stats => "Overlay",
         RowId::FaceButtons => "Gearbox",
@@ -845,7 +862,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmStyle => "Left and right pick this dash's charm",
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
-        RowId::ShiftPoint => "Auto: each car's own \u{b7} or a % of its rev limit",
+        RowId::ShiftPoint => "Auto: each car's own \u{b7} or a % of redline",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
@@ -1120,6 +1137,27 @@ pub fn slider_value(row: RowId, ctx: Ctx<'_>) -> f32 {
     }
 }
 
+/// The values a slider row starts from in a fresh config, where its track marks the default
+/// (the menu has no reset button: A, B, X and Y stay with the gearbox).
+fn defaults() -> &'static AppConfig {
+    static DEFAULTS: std::sync::OnceLock<AppConfig> = std::sync::OnceLock::new();
+    DEFAULTS.get_or_init(AppConfig::default)
+}
+
+/// Where a slider's track marks its default and a held one rests: the fresh config's value, or for
+/// the current car's Redline and Shift point what Auto would use (learned, else the game's
+/// figure); none for the colour rows.
+#[must_use]
+pub fn slider_default(row: RowId, ctx: Ctx<'_>) -> Option<f32> {
+    match (row, ctx.edit.revs.car()) {
+        // Auto is the Every car shift point's default, and it is no place on the scale.
+        (RowId::Hue | RowId::Saturation | RowId::Brightness | RowId::ShiftPoint, _) => None,
+        (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
+        (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
+        _ => Some(slider_value(row, Ctx { cfg: defaults(), ..ctx })),
+    }
+}
+
 /// Writes the value of a slider row (already snapped).
 fn set_slider(row: RowId, v: f32, cfg: &mut AppConfig, edit: &mut EditState, fit: &dyn CockpitFit) {
     let ti = edit.target_index();
@@ -1198,6 +1236,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
+            RowId::BlockerStyle => out.write_str(cfg.oem_dash_style.label()),
             RowId::FaceLight => out.write_str(cfg.face_light.name()),
             RowId::CharmStyle => {
                 let theme = theme_for_view(cfg, edit.view);
@@ -1238,6 +1277,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             }
             RowId::Reroll => out.write_str("Roll"),
             RowId::Resync => out.write_str("Run"),
+            RowId::LearnGauges => ctx.fit.learn_status().write(out),
             RowId::OsdButton => {
                 crate::remap::mask_label(cfg.osd_toggle_mask, out);
                 Ok(())
@@ -1461,6 +1501,10 @@ pub fn adjust_with(
                 fit.resync(cfg);
                 Effect::default()
             }
+            RowId::LearnGauges => {
+                fit.learn_gauges(cfg);
+                Effect::default()
+            }
             _ => Effect::default(),
         },
         RowKind::Choice | RowKind::Carousel => adjust_choice(row, d, cfg, edit),
@@ -1519,6 +1563,10 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
         RowId::Cluster => {
             let next = theme_step(theme_for_view(cfg, edit.view), d);
             select_theme(cfg, edit, next)
+        }
+        RowId::BlockerStyle => {
+            cfg.oem_dash_style = cfg.oem_dash_style.step(d);
+            Effect::CHANGED
         }
         RowId::Weather => {
             cfg.weather = cfg.weather().step(d);
@@ -1889,7 +1937,7 @@ mod tests {
         // itself: on our dashes the red zone begins at the shift point (Lead · Design, 2026-12-22).
         assert_eq!(
             help(RowId::ShiftPoint, &EditState::default()),
-            Some("Auto: each car's own \u{b7} or a % of its rev limit")
+            Some("Auto: each car's own \u{b7} or a % of redline")
         );
     }
 

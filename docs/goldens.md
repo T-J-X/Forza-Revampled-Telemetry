@@ -17,7 +17,7 @@ How it came to this:
 
 ## On GitHub
 
-From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 7 to 13 minutes so far, most of it building and fetching packages):
+From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 4 to 13 minutes so far, most of it building):
 
 ```
 bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folder>
@@ -25,7 +25,7 @@ bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folde
 
 It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and prints the verdict. The run does three things on one machine:
 
-1. **Twice:** your branch draws every picture two times. The bytes must be the same.
+1. **Twice:** your branch draws every picture two times, the second time with the dashes in another order. The bytes must be the same.
 2. **Check:** where git holds other bytes for a picture, the test compares the two within its own tolerance.
 3. **Main:** `main`'s code is built in the same place and draws them too. A picture whose bytes your branch changes must be in git with exactly the new bytes. So a change in shared code can no longer move another dash's picture unnoticed.
 
@@ -66,8 +66,11 @@ From the worktree root in Git Bash (WSL starts in the same folder), with the bui
 gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake_name>" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images <snake_name> -- --nocapture'
 ```
 
+- **One dash by its name, or the whole set: the bytes are the same.** Every dash's test starts with an empty glyph atlas (`Fonts::forget_glyphs`, since 2026-12-22). Before that all dashes shared one, and what a dash drew depended on the dashes before it: two typefaces added to one dash changed 14 pictures of five others, and the atlas was so full that ValkyrieLmp1 lost letters.
+
 - **Run it as root (`-u root`).** The toolchain is installed for root only (`/root/.cargo/bin`), and since 2026-12-08 WSL's default user is no longer root. Without `-u root`, cargo is not found. A script that then prints SHA-256 lines shows the old PNGs and can still exit 0, so nothing is written or checked (seen on 2026-12-08). `set -eo pipefail` and `command -v cargo` make a missing toolchain fail the job.
 - **Proof that it ran:** the log shows cargo `Compiling` or `Finished` lines and the `image goldens:` line below. A SHA-256 list alone proves nothing.
+- `git status` then shows the pictures that changed. Commit your own dash's by explicit path; for another dash's, see the table above.
 - The first line must read `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, ...)`.
 - Open every new PNG and check it like a render (`fh6-visual-review`).
 - Then run it twice without `FH6_UPDATE_GOLDEN`: `Check on llvmpipe`, every test passes, and no `tests/golden/images/*.actual.png` is left. For byte identity, write them again and compare the SHA-256 of each PNG with the first write.

@@ -15,7 +15,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-Eleven sprite sets, three light angles each, at twice the size (`MASTER_SCALE`, then `img::box_down`). The rows run from the back to the front. R is the radius of the hole in the panel: 240 px on the rev counter, 200 px on the speedometer. Sizes come from the three photos `stock_cluster_*_qest.jpg` and from `mfd_bezel_buttons_s30shiro.jpg`. "Seen" is the render of 2026-12-16 17:55 UTC, looked at on 2026-12-21. "v4.2" waits for Lead · Design's answer on that board.
+The recipe has v4.1's eleven sprite sets, three light angles each, at twice the size (`MASTER_SCALE`, then `img::box_down`). The rows run from the back to the front. R is the radius of the hole in the panel. The px values are v4.1's: 240 px on the rev counter, 200 px on the speedometer. On v4.2 both dials have one size, so work each size out from its share of R. Sizes come from the three photos `stock_cluster_*_qest.jpg` and from `mfd_bezel_buttons_s30shiro.jpg`. "Seen" is the render of 2026-12-16 17:55 UTC, looked at on 2026-12-21. "v4.2" waits for Lead · Design's answer on that board.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -25,8 +25,9 @@ Eleven sprite sets, three light angles each, at twice the size (`MASTER_SCALE`, 
 | Face screws | gloss black pan heads with a cross, two on each face at 3 and 9 o'clock, 0.29 R out (69 and 57 px), radius 9 and 7 px; `Part::dome` | one small glint each | none | new, not in the recipe | the cross reads at 2x |
 | Gear window | a cut in the face with the face's own edge, no frame | dark upper lip, bright lower lip, 2 to 3 px | none | seen: a thin frame laid on the face | an opening, not an outline |
 | Odometer frame | satin black, stands proud, both ends pointed (the car: 1.16 R by 0.36 R); ours 136 x 60, v4.2 | bright upper edge | none | seen: a thin plain outline | the only frame on a face |
+| Lamp bay | the car's black bay between the two dials, from `stock_cluster_straight_on_lit_qest.jpg`; it replaces the V between the two arches of v4.1 | as on the photo | none | new, not in the recipe | beside the photo at one size |
 | Binnacle panel | aluminium in its true colour, `mat::brushed(metal::ALUMINIUM)`, roughness 0.34 to 0.44; the exposure holds it down (-4 stops, then a knee), not the darker colour in the recipe (FG2) | upright grain; a band of light across the panel that frays into the hairlines; rolled outer edge | none | seen: grain on its side, a soft fall and no band, bumps of about 6 px in both flanks near y 0 to +15 (`PANEL_BLEND`) | beside the tach close-up and film still 02 |
-| Bezels | polished black chrome chamfer, as on v4.1; they go if v4.2 takes the plain hole | thin lit line that fades to the far side | none | seen: two short glints only | the bevel has a width |
+| Bezels | none: each dial is a plain hole with a black wall, and the black chrome chamfer of v4.1 goes | none | none | rendered for v4.1; to be taken out | no ring round a dial |
 | Needle caps | flat satin black discs, 0.13 R (31 and 26 px), edge rounded by 2 px; `Part::lathe`, not `Part::dome` | a slow fall of light across the flat top | none | rendered as domes of 28 and 22 px | flat, with the red bar over it |
 | Needles | red light pipe in a black carrier: 0.047 R wide at the tail, 0.033 R half-way, from 0.23 R behind the centre to 0.85 R (55 to 204 px, 46 to 170 px) | the bar's light is its own: `Passes { emission: true, .. }`, rendered white, tinted by the needle key, drawn with `BlendMode::Add` | none | rendered as enamel paint, tail 42 px | the bar crosses the cap unbroken and is crisp over the red zone |
 | MFD housing | matt charcoal moulded plastic, roughness 0.55 | soft top light, a shadow under the hood lip, a ledge for the keys that leans forward | none: drop `pod_plastic_v3`. The seam at mid-height is its tile border and goes with it (F30) | seen: a leathery grain, contrast 5.8 to 7.7 %; the car's skin 2.2 % at our size | plain skin at 4x |
@@ -52,9 +53,9 @@ Constants are in the branch code of 2026-11-29 (`model.rs`, `mod.rs`); the model
 | History | boost | 600 samples, one each 50 ms, 30 s | kit line | in code |
 | F-TORQUE | wheel speeds, throttle, lateral G | model: floor 0.10, ceiling 0.5, slip gain 0.03 past 3 degrees, lag 0.08 s, from 3 m/s; the white hand stays on the peak (RESEARCH 16.2) | kit dial with a peak hand | in code |
 | G dot | lateral and longitudinal G | token spring | kit | in code |
-| Red zone light, gear rim | `shift_rpm` | steps on the exact frame, 120 rpm release | kit | rewrite for v4.1 |
+| Light of the red ticks, gear rim | `shift_rpm` | steps on the exact frame, 120 rpm release | kit | rewrite for v4.2 |
 | REV. LED | shift, then `on_limiter` | steady at the shift; 10 Hz on the limiter; a 2 Hz breath with reduced flash | sprite and kit light | rewrite: the old code strobes a lamp row |
-| Panel and bezel light | lateral G | `VirtualLight`, three keys blended | sprites | in code for the old parts |
+| Panel and wall light | lateral G | `VirtualLight`, three keys blended | sprites | in code for the old parts |
 | Start-up | a car change | logo, then the rows in turn, as on the car (RESEARCH M10); 1.0 s in all, logo 0.5 s (IM10); gear and speed live at once | kit | change: the code has 1.6 s and 0.8 s |
 
 ## Reuse

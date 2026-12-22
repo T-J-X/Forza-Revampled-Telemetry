@@ -24,7 +24,7 @@ Recipe on the branch: Cycles at 128 samples, seed 4801, two light keys (l160, l1
 
 | Part, from the back | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
-| Counter wheels: trip 3 + 1, odometer 5 | `mat::matte` black, figures in `mat::ink`, white, and yellow for the tenths; grey plates 0.6 of a wheel wide between the trip wheels, a thin white line between the odometer's | fade to black at the top and bottom of the well | none | not started | gaps, plates and lines as on `ref_13` at 3x |
+| Counter wheels: trip 3 + 1, odometer 5; in the compact layout also the speed | `mat::matte` black, figures in `mat::ink`, white, and yellow for the tenths; grey plates 0.6 of a wheel wide between the trip wheels, a thin white line between the odometer's | fade to black at the top and bottom of the well | none | not started | gaps, plates and lines as on `ref_13` at 3x |
 | Gear drum, 12 faces | the same; radius 338 px for the board's step of 177 px | tilts only 18 degrees at the window's edge, so shading must show the curve | none | not started | the numeral darkens at top and bottom |
 | Gear bay, 112 x 224 | satin bezel, black sloped throat | light from the slot's top edge | none | rendered | the drum sits behind it, not in it |
 | Dial faces (344, 110) | matt black plastic sheet, `mat::matte`; print in `mat::ink`, a little glossier | wells roll over about 4 px into black, no frame; hood shadow on the top (on `ref_13` 120 to 160 keep a twentieth of the light on 40; ours stays r5's narrow lip shadow, which Lead · Design accepted because the top numerals keep 2.5:1) | a fine even matt grain, no fibres | rendered as one flat grey; the odometer's satin frame goes | sheet and print told apart by their sheen, top darker than bottom |
@@ -34,7 +34,7 @@ Recipe on the branch: Cycles at 128 samples, seed 4801, two light keys (l160, l1
 | Pointers: two of 139 x 5, four small | orange `mat::enamel`, a slight ridge, blunt tip | live shadow on the face; 8 light renders | none | not rendered; vector on the board | a painted hand with thickness, its tail behind the hub |
 | Hub, 34 px | `mat::polished` collar 3 px wide on a black skirt, round a flat matt cap | a glint on the collar, the skirt dark | none | rendered 40 px wide with a glossy dome, hardly visible | collar, skirt and cap told apart |
 | Cone round the face | gloss black, `mat::matte` with `.rough(0.12)` to start | mirrors print and zone | none | missing | numerals upside down in it, faint |
-| Ring, its place open (TASK.md) | polished, .70, roughness .16 | broken where the hood shades it | none | nearly black: the whole cowl peaks at 0.15 | brightest 10 degrees at least 7 times the darkest |
+| Ring, at the cone's outer edge | polished, .70, roughness .16 | broken where the hood shades it | none | nearly black: the whole cowl peaks at 0.15 | brightest 10 degrees at least 7 times the darkest |
 | Large hoods (496 round 344) | black padded PVC, .018; throat glossier, roughness .30 | rolled mouth lit on one side; a long reflection that ends before the cone | PVC grain | curved throat rendered 2026-12-16, not committed: a wide soft grey ring, no grain | beside `ref_13`: near-black wall, one crisp window reflection, pebbles on the roll |
 | Small hoods (160 round 110) | the same | the same | PVC grain | as above | reads as a tube at its real size |
 
@@ -47,7 +47,8 @@ Nothing is in code: every row is a proposal from `instrument-motion`, the design
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Tach needle | `rpm` with `rpm_rate` | token `needle`, 0.070 s, damping 0.75, feed-forward; no lead for 0.15 s after a gear change; rests on the peak at the limiter; never past the data | sprite in 8 light renders, live shadow | proposal |
-| Speed needle | `speed` | the same spring without feed-forward: `Signals` has no speed rate. Lag 16.7 ms (`instrument-motion`, section 3) | the same | proposal |
+| Speed needle | `speed` | the same spring without feed-forward: `Signals` has no speed rate. Lag 16.7 ms (`instrument-motion`, section 3). Past the end of the scale it rests on the last mark | the same | proposal |
+| Speed figures, single or doubled | the car's own stored top speed | change only at a standstill or with the next car | the printed face | proposal |
 | AMP and OIL pointers | `g_long`; torque | AMP: token `needle`, the quick one. OIL: token `default`, 0.237 s, on torque smoothed over 0.10 s and worked out from power, because the packet value is not verified | sprite | proposal |
 | TEMP and FUEL pointers | tyre temperature; fuel | critically damped, 0.6 s (a guess, no source): a heated strip creeps and does not overshoot | sprite | proposal |
 | Gear drum, 12 faces (R, N, 1 to 10) | gear | critically damped, 0.080 s; the new gear starts 0.35 of a face (62 px) out, so it reads on its first frame; a skip rolls one face. RESEARCH.md section 4 has the older 0.102 s | drum mesh, or a strip bent in the kit | proposal |
@@ -55,6 +56,7 @@ Nothing is in code: every row is a proposal from `instrument-motion`, the design
 | Every other counter wheel | the wheel on its right | one figure, only while that wheel passes 9 to 0 | wheel strips | proposal |
 | Zone heat | rpm against the live shift point | rises with rpm, no spring; about 40 ms lamp decay (Our reading), ended on 0 below 1e-4 | kit light under the print | proposal |
 | Colour on cone and wall | the zone's heat | the same value on the same frame, at most a tenth of the zone's level | emission pass, `BlendMode::Add` | new with r6 |
+| BRAKE lens | the handbrake | on the exact frame; BEAM and CHG stay dark | kit light on the lens | proposal |
 | Jewel | `on_limiter` only | 10 Hz, half on, lit on its first frame | off and on sprites | sprites exist |
 | Reflection in the throat | lateral G | the two keys cross-faded; board: 28 degrees for each g from -40 | sprites | sprites exist |
 

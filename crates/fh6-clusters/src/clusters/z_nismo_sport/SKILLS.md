@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Board R5 | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `penpot` MCP on one writer | The measured numbers below, the four limiter pictures, the logo, the open questions |
+| Board R5 | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `penpot` MCP on one writer | The measured numbers below, the four limiter pictures, the logo, the levels of the pods |
 | Plates | `comfyui-hero-textures`, `film-grade-hardware`, `blender-hero-assets` | The table below, beside references 01 and 15 at 1:1, everything in one session |
 | Code | `rust-best-practices`, `instrument-motion` | One geometry table for board, recipe and code. The screen reads instantly, the pods on their springs |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | `unwrap` on the tach for the redline at noon; every colour choice through `glance` |
@@ -17,14 +17,14 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 Recipe `z_nismo_sport.rs` on the branch: Cycles at 128 samples, seed 5701, three light keys (`l110`, `l135`, `l160`), highlights rolled off to 0.33. v5 passed Asset check on 2026-12-16. v5.1 (17:58 UTC) has not been checked; do not send it, its hood hides the print.
 
 **The pod, measured on ref_01 at 5x (2026-12-22).** R is the outer radius of the pod's ring. At R = 78 px the hood's top stands at y 1517, just inside the envelope.
-- Satin ring 1.00 to 0.82 R, black groove to 0.80, step to 0.68, the face inside it. Scale arc 0.585, ticks 0.10 and 0.06 long, numerals 0.10 high, names 0.07. Hub dome 0.22. Needle 0.57, tail 0.21, width 0.05.
+- Satin ring 1.00 to 0.82 R, black groove to 0.80, step to 0.68, the face inside it. Scale arc 0.585, ticks 0.10 and 0.06 long, numerals 0.10 high, names 0.07. Hub dome 0.21, which is 0.31 of the face. Needle 0.57, tail 0.21, width 0.05.
 - Hood: front edge 0.88 R above the centre at noon, crown out to 1.13 R, ends at 9:30 and 2:35. Pod centres 2.62 R apart: 204 px, where R4 has 175 and leaves 3 px between the housings.
 
 **The screen, measured on ref_15 and ref_19.** D is the radius of the dark disc, 160 px on R5.
 - Ring light brightest at the disc's edge, half as bright 0.03 D further out, gone at 1.12 D; closed on the car, weakest at 6 o'clock. About eight grooves from 0.98 to 0.83 D. Long ticks 0.12 by 0.036 D, numerals 0.135 D high. Emblem 0.33 D wide (R4: 0.82). Needle 0.30 to 0.95 D.
 - Row 1.82 D wide, 0.10 D clear of the disc, with three dim mirror rows under it. The car's cells are 0.036 D high; ours may be thicker for the glance, but not R4's 0.13.
 
-Three causes of the flat look are in the recipe: one key light and nothing else bright to mirror; a thin bead of dark plastic for a ring; and `TILT_DEG` 14, which pulls the hood's edge 21 px down (88 x sin 14). On ref_01 the ring is a circle, so its face points at the camera: tilt 0 to 3. Use the hero library: four large soft lights round the pods at 30 degrees, `sc.rig.exposure = -3.0`, then a soft knee from 0.12 to 0.35 with `img::cap_highlights` (commit `2e3b1a14`, not on `main`). All still parts go in one scene, so the hood shades the ring. Proofs at 48 samples beside the photo first, finals at 256.
+Three causes of the flat look are in the recipe: one key light and nothing else bright to mirror; a thin bead of dark plastic for a ring; and `TILT_DEG` 14, which pulls the hood's edge 21 px down (88 x sin 14). On ref_01 the ring is a circle, so its face points at the camera: tilt 0 to 3. Use the hero library: four large soft lights round the pods at 30 degrees, `sc.rig.exposure = -3.0`, then a soft knee with `img::cap_highlights` (commit `2e3b1a14`, not on `main`): from 0.12 to 0.35, for the pods' ring up to 0.75. All still parts go in one scene, so the hood shades the ring. Proofs at 48 samples beside the photo first, finals at 256.
 
 From the back to the front:
 
@@ -33,12 +33,12 @@ From the back to the front:
 | Dash top | moulded soft skin with the pods sunk into it, `Part::mesh` | falls to black at both ends, a dark gap round each pod | leather grain of 3 to 5 px (ref_12): a ComfyUI plate in `mat::leather` | a flat bar under the pods | the pods stand in it, not on a shelf |
 | Pod body | black tube behind the ring, `mat::matte` | a black crescent on each side below the hood's ends | none | not visible on v5.1 | the ring has a body behind it |
 | Pod faces | matt black print base; the kit draws the print | the hood's shade over the upper half | `face_grain.png`, multiplied at 0.88 to 1 | passed Asset check | no pattern, only a matt surface |
-| Hub | matte black dome, `Part::dome`: 20 px as ruled, 34 px as measured | a small soft light at the upper left | none | v5.1 rendered at 20 px | the needle runs over it |
+| Hub | matte black dome, `Part::dome`: 0.31 of the face, 33 px at R = 78 | a small soft light at the upper left | none | v5.1 rendered at 20 px, too small | the needle runs over it |
 | Pod needles | orange painted bar, square ends, a tail, `Part::extrude` with a small bevel | a lit top, a darker side, a dull red reflection on the wall past the tip | none | not made; flat lines on the board | two tones along the bar at 3x |
 | Lenses | flat clear glass, seated in the step | one pale band on the upper face | none | `pod_crystal_170` from the pre-build, to be scaled to the smaller face | a reflection, not a grey veil |
 | Step | dark satin plastic, `Part::lathe` | one thin light on its outer lip | the stipple, seed 5703 | missing | a second ring at 3x, with the black groove outside it |
-| Outer ring | dark satin metal, a funnel that slopes in, `Part::lathe`: proof `mat::machined_alu` at roughness 0.36 in its own colour and in [0.16, 0.165, 0.175], keep the one that matches | brightest opposite the key, black under the hood | its bead grain; the photo shows no turning lines | thin and nearly black; the real ring is the brightest part of the pod | the ring reads as its own part at 960 x 540 |
-| Hoods | moulded black shell with a thick curled lip, to 4 and 8 o'clock as ruled, `Part::mesh` from 1.13 R at the back to 0.88 R at the lip | a broad sheen along the crown, the inner face falls to black, a shadow on the face below | the passed stipple; try the dash top's leather grain beside it, as ref_12 shows | v5.1 rendered. The lip hangs 45 px above the pod's centre, so it covers the ticks printed at 56 px | the whole scale is clear of the hood, as on reference 01 |
+| Outer ring | dark satin metal, a funnel that slopes in, `Part::lathe`: proof `mat::machined_alu` at roughness 0.36 in its own colour and in [0.16, 0.165, 0.175], keep the one that matches | brightest opposite the key, up to 0.75 through the knee; black under the hood | its bead grain; the photo shows no turning lines | thin and nearly black; the real ring is the brightest part of the pod | the ring reads as its own part at 960 x 540 |
+| Hoods | moulded black shell with a thick curled lip, ends near 2:35 and 9:30, `Part::mesh` from 1.13 R at the back to 0.88 R at the lip | a broad sheen along the crown, the inner face falls to black, a shadow on the face below | the passed stipple; try the dash top's leather grain beside it, as ref_12 shows | v5.1 rendered. The lip hangs 45 px above the pod's centre, so it covers the ticks printed at 56 px | the whole scale is clear of the hood, as on reference 01 |
 | Ring and grooves (screen) | one plate, tinted in code: the ring full of light with fine radial hairs, the dark grooved band | brightest at the ring's inner edge | the grooves | flat maroon and a flat pink line on the board | grooves visible at 1:1, no moiré |
 | Flare and floor (screen) | hot white core, pink to dark red; its line runs on past the ring; rendered without the emblem | the floor under it catches the light | none | a dim smear on the board | another car's logo can stand in it |
 | Emblem (screen) | the driven car's logo, drawn live in the chrome of the car's Z: polished black with a bright edge. No badge goes into a plate (Lead · Design, 2026-12-22) | the flare behind it, its shadow on the floor | none | a flat grey Z on the board, 2.5 times too wide | reads as a rendered screen graphic, as on reference 15 |

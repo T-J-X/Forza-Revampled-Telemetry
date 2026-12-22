@@ -7,7 +7,7 @@
 - The recipe for both plates is on the branch: the land grown in Rust, now with a windblown shore and a range of small peaks across the fjord, lit in Blender, and the night sky in ComfyUI. Nothing is rendered yet. The first massif look test and six sky tests wait for the card: place 8 in the queue at 09:53 UTC, still queued at 10:21.
 - On the branch, not on `main`: `80dffad0` (2026-12-22 10:39 UTC, 6 commits ahead) with the recipe, the Penpot IDs, the decisions, the reuse gate and the pre-flight charts. `main` has the scaffold (`Scaffold::new`) and its four goldens. No finished asset, no dash code.
 - Three board checks came since: the rev scale on eight cars (10:31 UTC), three states drawn with 388 rays and nothing else (10:50 UTC), and a motion study with a clip in which only the bead flashes, 30 x 30 px (11:11 UTC). By the chat's own reading all three hold.
-- Needs: the 3070 (queued) and a review for the plates; then `limiter_held` on `main` (PR 183), a build slot, WSL goldens, a panel seat.
+- Needs: the 3070 (queued) and a review for the plates; then the goldens on GitHub and a panel seat. `limiter_held` is on `main` since 2026-12-22.
 - These pages were rewritten on 2026-12-21 from `d4b4d8ae` and brought up to `80dffad0` on 2026-12-22. The old ones are in `D:\FH6\dashes\aurora_veil\archive\pages_2026-12-21\`.
 
 ## Next action
@@ -33,7 +33,7 @@ Done when: the new sections stand in `RESEARCH.md`, no line there names the pods
 ### 3. First build
 Lane: a build slot, the 3070
 
-The files of "While you wait", then the drawing, the compact layout and the top-gear case (`no_shift_cue`). The 60% reads `limiter_held`, so PR 183 has to be on `main` first. Update the telemetry matrix row.
+The files of "While you wait", then the drawing, the compact layout and the top-gear case (`no_shift_cue`). The 60% reads `limiter_held`, on `main` since 2026-12-22. Update the telemetry matrix row.
 Done when: `cargo test -p fh6-clusters aurora_veil` and `dash_gates` pass, and the first 4K render is posted beside board r2.1 (P6).
 - Done: no
 

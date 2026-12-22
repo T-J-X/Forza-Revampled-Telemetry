@@ -8,7 +8,7 @@ You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work r
 - It is driven by Forza's UDP telemetry (324 bytes, little-endian, port 8000).
 
 **Around it:**
-- **The OEM dash blocker:** a domed, OLED-black scrim that hides the game's own gauges so ours sit cleanly in the binnacle.
+- **The OEM dash blocker:** one plate for each car, of dark forged carbon or plain black, that hides the game's own gauges so ours sit cleanly in the binnacle.
 - **The OSD:** a full-screen, controller-first Liquid Glass menu with a live view. It sets the cluster, colours (factory, custom or random), font, FOV, seat height and cluster height.
 - **`index.html`:** a set-and-forget configurator served by the exe. It has a live WebGPU preview (hold Space for throttle, press 1–9 for gears) and the Steam launch option to copy.
 
