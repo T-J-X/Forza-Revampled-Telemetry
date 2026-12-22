@@ -7,13 +7,14 @@
 //! - D-pad up/down moves the focus (wraps on a press, stops at the ends while held); left/right
 //!   adjusts. A held direction repeats at the pace of what it moves ([`crate::hold`]), and a held
 //!   slider rests on its default mark when it comes to it. Choices, switches and actions act once
-//!   for each press.
-//! - LB / RB switch tabs.
+//!   for each press; the typefaces go on while you hold, as the clusters do.
+//! - LB / RB switch tabs. On the keyboard RB types and LB deletes: one letter at once, then ten a
+//!   second while it is held.
 //! - View or Menu goes back (closes the OSD). A button that is part of the OSD toggle acts on
 //!   release when it was held for less than the hold time, so holding it still closes the OSD
 //!   through the hold toggle and never does both.
 use crate::fit::CockpitFit;
-use crate::hold::{Fire, Pace, Repeater, DASH_EVERY, ROW_EVERY};
+use crate::hold::{Fire, Pace, Repeater, BACK_DELAY, DASH_EVERY, ROW_EVERY};
 use crate::keyboard::{KeyOutcome, Keyboard};
 use crate::model::{self, Ctx, EditState, RowId, RowKind, RowList, SliderSpec, Tab};
 use crate::remap::{RemapCapture, RemapOutcome};
@@ -39,7 +40,8 @@ pub const VIEW: u16 = 0x0020;
 pub const LB: u16 = 0x0100;
 /// Right bumper.
 pub const RB: u16 = 0x0200;
-const DPAD: u16 = UP | DOWN | LEFT | RIGHT;
+/// The four D-pad directions.
+pub(crate) const DPAD: u16 = UP | DOWN | LEFT | RIGHT;
 
 /// One frame of controller input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -130,13 +132,15 @@ impl Focus {
 #[derive(Debug, Clone)]
 pub struct OsdController {
     tab: Tab,
-    focus: [Focus; 5],
+    focus: [Focus; Tab::ALL.len()],
     mode: Mode,
     /// Edit state shared with the rows.
     pub edit: EditState,
     keyboard: Keyboard,
     remap: RemapCapture,
     repeater: Repeater,
+    /// The keyboard's Backspace (LB).
+    backspace: Repeater,
     back_down: [Option<Duration>; 2],
     release_guard: bool,
     notice: Option<Notice>,
@@ -149,17 +153,21 @@ impl Default for OsdController {
 }
 
 impl OsdController {
-    /// A controller on the first tab.
+    /// A controller on the Cluster card, what the menu is opened for most: the first opening after
+    /// a start shows it.
     #[must_use]
     pub fn new() -> Self {
+        let mut focus = [Focus::default(); Tab::ALL.len()];
+        focus[Tab::Cluster.index()].row = Some(RowId::Cluster);
         Self {
             tab: Tab::Cluster,
-            focus: [Focus::default(); 5],
+            focus,
             mode: Mode::Browse,
             edit: EditState::default(),
             keyboard: Keyboard::default(),
             remap: RemapCapture::default(),
             repeater: Repeater::default(),
+            backspace: Repeater::new(LB, BACK_DELAY),
             back_down: [None; 2],
             release_guard: false,
             notice: None,
@@ -167,10 +175,11 @@ impl OsdController {
     }
 
     /// Called when the OSD opens: back to browsing, edits the view the camera is in. The tab
-    /// and focus are kept from last time.
+    /// and focus are kept from last time; a palette rolled then is kept too.
     pub fn open(&mut self, cfg: &AppConfig, view: View) {
         self.mode = Mode::Browse;
         self.edit.view = view;
+        self.edit.palette_before = None;
         self.edit.load_colours(cfg);
         self.repeater = Repeater::default();
         self.back_down = [None; 2];
@@ -239,6 +248,7 @@ impl OsdController {
     /// Opens the keyboard on `cfg`'s name (previews, tests).
     pub fn start_keyboard(&mut self, cfg: &AppConfig) {
         self.keyboard.open(&cfg.custom_driver_name);
+        self.backspace = Repeater::new(LB, BACK_DELAY);
         self.mode = Mode::Keyboard;
     }
 
@@ -359,6 +369,7 @@ impl OsdController {
             (LEFT | RIGHT, Some(row)) => match model::kind(row, self.ctx(cfg, &*fit)) {
                 RowKind::Slider(spec) => Pace::Range(spec.steps()),
                 RowKind::Carousel => Pace::Every(DASH_EVERY),
+                RowKind::Choice if row == RowId::Font => Pace::Every(DASH_EVERY),
                 _ => Pace::Once,
             },
             _ => Pace::Every(ROW_EVERY),
@@ -451,10 +462,11 @@ impl OsdController {
         if pressed & RB != 0 && self.keyboard.press() == KeyOutcome::Done {
             done = true;
         }
-        if pressed & LB != 0 {
+        let back = self.backspace.update(held, pressed, now, Pace::Every(ROW_EVERY));
+        for _ in 0..back.count {
             self.keyboard.backspace();
         }
-        out.moved |= pressed & (RB | LB | MENU | VIEW) != 0;
+        out.moved |= back.count > 0 || pressed & (RB | MENU | VIEW) != 0;
         if done {
             let name = self.keyboard.result();
             if cfg.custom_driver_name != name {
@@ -1010,7 +1022,7 @@ mod tests {
             model::kind(RowId::FaceButtons, r.ctl.ctx(&r.cfg, &r.fit)),
             RowKind::Info
         );
-        assert_eq!(model::section(RowId::FaceButtons, &r.ctl.edit), Some("Gearbox"));
+        assert_eq!(model::section(RowId::FaceButtons), Some("Gearbox"));
         // Focused, nothing on the pad changes anything: left and right have nothing to adjust,
         // and A, B, X and Y are stripped before any input is read.
         assert!(r.ctl.focus_row(Tab::Controls, RowId::FaceButtons, &r.cfg, &r.fit));

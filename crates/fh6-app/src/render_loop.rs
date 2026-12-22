@@ -587,9 +587,11 @@ impl Osd {
         tracing::info!(?view, "OSD opened");
     }
 
-    /// The close edge: flush the save, schedule the resume, lift the settings focus.
+    /// The close edge: flush the save, schedule the resume, lift the settings focus. What the
+    /// driver had forgotten is final from here.
     fn closed(&mut self, now: Instant, input: &InputShared) {
         input.set_settings_focused(false);
+        self.host.closed();
         if let Some(saver) = &self.saver {
             saver.flush();
         }

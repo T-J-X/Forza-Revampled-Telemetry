@@ -1,11 +1,11 @@
-//! The seam between the OSD's Fit & camera tab and the cockpit-fit backend (Phase 8).
+//! The seam between the OSD's Fit and Camera tabs and the cockpit-fit backend (Phase 8).
 //!
 //! The OSD owns the rows and the live editing; the [`CockpitFit`] implementation owns what the
 //! values mean outside `config.json`: the game's camera files (written by Phase 8's camera sync
-//! service, never while the game runs) and the camera-ring resync. The dash-blocker rows bind
+//! service, never while the game runs) and the camera-ring resync. The cover's sliders bind
 //! straight to Phase 8's `OemDash*` keys ([`SCRIM_ROWS`]). [`ConfigOnlyFit`] keeps every value in
 //! `config.json` (previews and tests); the app passes its patcher-backed implementation.
-use fh6_core::AppConfig;
+use fh6_core::{AppConfig, ScrimStyle};
 
 /// What a camera change (FOV, seat height, wheel offset) will do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -67,11 +67,37 @@ impl LearnStatus {
     }
 }
 
+/// The covers a slider moves something on: the tab shows it for those and no others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Acts {
+    /// Every cover: the dome and the plates.
+    EveryCover,
+    /// The dome alone.
+    Dome,
+    /// The plates alone ([`ScrimStyle::is_plate`]).
+    Plates,
+}
+
+impl Acts {
+    /// Whether the slider moves something on `cover`.
+    #[must_use]
+    pub fn on(self, cover: ScrimStyle) -> bool {
+        let dome = cover == ScrimStyle::Dome;
+        match self {
+            Self::EveryCover => dome || cover.is_plate(),
+            Self::Dome => dome,
+            Self::Plates => cover.is_plate(),
+        }
+    }
+}
+
 /// One numeric fit setting with its config binding (a scrim parameter, say).
 #[derive(Debug, Clone, Copy)]
 pub struct FitRow {
     /// Row label (sentence case).
     pub label: &'static str,
+    /// The covers it acts on.
+    pub acts: Acts,
     /// Unit suffix shown after the value (`"%"`, `" px"`, `"×"`).
     pub unit: &'static str,
     /// Smallest value.
@@ -88,7 +114,7 @@ pub struct FitRow {
     pub set: fn(&mut AppConfig, f32),
 }
 
-/// The cockpit-fit backend behind the Fit & camera tab.
+/// The cockpit-fit backend behind the Fit and Camera tabs.
 ///
 /// Every method is called from the render thread: implementations must not block or do file
 /// I/O there (the camera sync service does the writing on its own thread).
@@ -97,7 +123,7 @@ pub trait CockpitFit: Send {
     /// saves it to `config.json`). Says what the change will do.
     fn camera_changed(&mut self, cfg: &AppConfig) -> CameraApply;
 
-    /// The rows shown under "Dash blocker".
+    /// The sliders under "Factory dash blocker", each shown for the covers it acts on.
     fn scrim_rows(&self) -> &'static [FitRow] {
         SCRIM_ROWS
     }
@@ -191,11 +217,11 @@ fn set_pool(c: &mut AppConfig, v: f32) {
     c.void_pool_pct = (v.round() as i32).clamp(0, 100);
 }
 
-/// The dash-blocker rows, bound to Phase 8's `OemDash*` keys with `AppConfig::sanitized`'s
-/// ranges.
+/// The cover's sliders, bound to Phase 8's `OemDash*` keys with `AppConfig::sanitized`'s ranges.
 pub static SCRIM_ROWS: &[FitRow] = &[
     FitRow {
         label: "Blocker strength",
+        acts: Acts::EveryCover,
         unit: "%",
         min: 0.0,
         max: 100.0,
@@ -206,6 +232,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Blocker width",
+        acts: Acts::EveryCover,
         unit: "×",
         min: 0.50,
         max: 1.60,
@@ -216,6 +243,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Blocker height",
+        acts: Acts::EveryCover,
         unit: "×",
         min: 0.50,
         max: 1.60,
@@ -226,6 +254,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Crown arch",
+        acts: Acts::Dome,
         unit: "%",
         min: 0.0,
         max: 100.0,
@@ -236,6 +265,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Corner softness",
+        acts: Acts::Dome,
         unit: "%",
         min: 0.0,
         max: 100.0,
@@ -246,6 +276,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Blocker left / right",
+        acts: Acts::EveryCover,
         unit: " px",
         min: -600.0,
         max: 600.0,
@@ -256,6 +287,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Blocker up / down",
+        acts: Acts::EveryCover,
         unit: " px",
         min: -600.0,
         max: 600.0,
@@ -266,6 +298,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Edge feather",
+        acts: Acts::Dome,
         unit: " px",
         min: 8.0,
         max: 240.0,
@@ -276,6 +309,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Steering column gap",
+        acts: Acts::Dome,
         unit: " px",
         min: 0.0,
         max: 600.0,
@@ -286,6 +320,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Plate margin",
+        acts: Acts::Plates,
         unit: " px",
         min: 0.0,
         max: 120.0,
@@ -295,7 +330,8 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         set: set_margin,
     },
     FitRow {
-        label: "Shadow behind dash",
+        label: "Shadow behind cluster",
+        acts: Acts::Plates,
         unit: "%",
         min: 0.0,
         max: 100.0,

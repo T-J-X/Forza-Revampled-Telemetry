@@ -19,8 +19,8 @@ use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, Signa
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
 use fh6_osd::{
-    draw, ConfigOnlyFit, DynoShow, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _,
-    RevsEdit, RevsMode, RevsView,
+    draw, CameraApply, CockpitFit, ConfigOnlyFit, DynoShow, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost,
+    RevsBackend as _, RevsEdit, RevsMode, RevsView,
 };
 use std::fmt::Write as _;
 use std::path::Path;
@@ -131,9 +131,22 @@ impl Motion {
 }
 
 /// Focuses `row` on the tab that lists it.
+/// The config alone, with "Fit factory dash" on offer as in the overlay.
+struct ReviewFit;
+
+impl CockpitFit for ReviewFit {
+    fn camera_changed(&mut self, cfg: &AppConfig) -> CameraApply {
+        ConfigOnlyFit.camera_changed(cfg)
+    }
+
+    fn can_learn(&self) -> bool {
+        true
+    }
+}
+
 /// The OSD as the overlay runs it, for a review state or a motion run.
 fn review_host(tokens: &Tokens) -> OsdHost {
-    OsdHost::new(tokens, Box::new(ConfigOnlyFit))
+    OsdHost::new(tokens, Box::new(ReviewFit))
 }
 
 fn focus(host: &mut OsdHost, cfg: &AppConfig, row: RowId) {
@@ -184,7 +197,7 @@ fn revs_state(host: &mut OsdHost, cfg: &AppConfig, revs: FixedRevs, row: RowId) 
     Duration::ZERO
 }
 
-/// Focuses the dash blocker's style row with `style` picked, so the live view shows it.
+/// Focuses the Blocker style row with `style` picked, so the live view shows the cover.
 fn blocker_state(host: &mut OsdHost, cfg: &mut AppConfig, style: ScrimStyle) -> Duration {
     cfg.oem_dash_style = style;
     focus(host, cfg, RowId::BlockerStyle);
@@ -271,7 +284,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "06_fit_fov",
-        caption: "Fit & camera · cockpit FOV: the echo lifts over the rendered driving position",
+        caption: "Camera tab · cockpit FOV: the echo lifts over the rendered driving position",
         drive: true,
         setup: |h, c| {
             focus(h, c, RowId::FovCockpit);
@@ -280,7 +293,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "07_fit_cluster_height",
-        caption: "Fit & camera · cluster height slider and default-height marker",
+        caption: "Fit tab · cluster height slider and default-height marker",
         drive: false,
         setup: |h, c| {
             c.cockpit_height_offset_px = 64.0;
@@ -290,7 +303,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "08_fit_dash_blocker",
-        caption: "Fit & camera · dash blocker rows (scrolled)",
+        caption: "Fit tab · the sliders of the frosted carbon plate (scrolled)",
         drive: false,
         setup: |h, c| {
             focus(h, c, RowId::Scrim(1));
@@ -332,7 +345,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "12_fit_seat_height",
-        caption: "Fit & camera · seat height raised 20 mm: the seat lit from its rim, the eye off its default ring",
+        caption: "Camera tab · seat height raised 20 mm: the seat lit from its rim, the eye off its default ring",
         drive: true,
         setup: |h, c| {
             c.driver_seat_height_m = 0.020;
@@ -342,7 +355,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "13_fit_wheel_offset",
-        caption: "Fit & camera · wheel offset lowered to -70 mm: the wheel lit from its rim",
+        caption: "Camera tab · wheel offset lowered to -70 mm: the wheel lit from its rim",
         drive: true,
         setup: |h, c| {
             c.steering_wheel_offset_y_m = -0.070;
@@ -370,7 +383,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "17_cluster_housing",
-        caption: "Cluster tab · an AMG MBUX dash: its Housing row, off by default (the dash floats on black)",
+        caption: "Cluster tab · an AMG MBUX dash: its Housing row, off by default (the cluster floats on black)",
         drive: false,
         setup: |h, c| {
             c.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
@@ -589,27 +602,58 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "41_blocker_carbon",
-        caption: "Fit & camera · Blocker style: the frosted carbon plate",
+        caption: "Fit tab · Blocker style: the frosted carbon plate",
         drive: false,
         setup: |h, c| blocker_state(h, c, ScrimStyle::CarbonFrosted),
     },
     OsdState {
         name: "42_blocker_carbon_shadow",
-        caption: "Fit & camera · Blocker style: the carbon plate with a soft shadow round it",
+        caption: "Fit tab · Blocker style: the carbon plate with a soft shadow round it",
         drive: false,
         setup: |h, c| blocker_state(h, c, ScrimStyle::CarbonShadow),
     },
     OsdState {
         name: "43_blocker_black_oled",
-        caption: "Fit & camera · Blocker style: a panel of pure black",
+        caption: "Fit tab · Blocker style: a panel of pure black",
         drive: false,
         setup: |h, c| blocker_state(h, c, ScrimStyle::BlackOled),
     },
     OsdState {
         name: "44_blocker_soft_shadow",
-        caption: "Fit & camera · Blocker style: black with a soft edge",
+        caption: "Fit tab · Blocker style: black with a soft edge",
         drive: false,
         setup: |h, c| blocker_state(h, c, ScrimStyle::SoftShadow),
+    },
+    OsdState {
+        name: "45_controls_units",
+        caption: "Controls tab · the two unit rows under a heading of their own",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, RowId::SpeedUnit);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "46_colour_rolled",
+        caption: "Colour tab · a palette just rolled: Left brings the last one back until the menu closes",
+        drive: false,
+        setup: |h, c| {
+            c.color_mode = ColorMode::Random;
+            c.palette_seed = Some(4242);
+            focus(h, c, RowId::Reroll);
+            press(h, c, 0, RIGHT, RIGHT);
+            Duration::from_millis(400)
+        },
+    },
+    OsdState {
+        name: "47_revs_forgotten",
+        caption: "Cluster tab · the car's revs just forgotten: Left brings them back until the menu closes",
+        drive: false,
+        setup: |h, c| {
+            revs_state(h, c, review_car(true), RowId::Relearn);
+            press(h, c, 0, RIGHT, RIGHT);
+            Duration::from_millis(400)
+        },
     },
 ];
 
@@ -890,8 +934,8 @@ pub fn render_all(
         }
         let layout = host.live_layout(&base, frame);
         let name = live.name;
-        // As in the overlay: the real dash blocker under the live cluster while a blocker row
-        // has focus (Hood and chase resolve to opacity 0, so the soft pool stays).
+        // As in the overlay: the real cover under the live cluster while a blocker row has focus
+        // (Hood and chase resolve to opacity 0, so the soft pool stays).
         let fit = scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base);
         let blocker = Some(placed.scrim(fit))
             .filter(|fit| host.blocker_focused(&cfg) && fit.visible())
@@ -1165,14 +1209,15 @@ pub fn write_page(out: &Path, renders: &[OsdRender], reel: &[String], adapter: &
          <span class=\"crumb\">Settings menu</span><span class=\"pill\">Liquid Glass</span></header><main>\
          <section class=\"hero\"><div><p class=\"eyebrow\">Settings menu · controller first</p>\
          <h1>Liquid Glass OSD</h1><p class=\"lede\">Hold View to open it over the paused game: the live \
-         cluster on the left, five tabs of clear synthetic sapphire on the right, and every change lands on the \
+         cluster on the left, six tabs of clear synthetic sapphire on the right, and every change lands on the \
          live view at once. It reads the D-pad, LB, RB, View and Menu only; A, B, X and Y stay with your \
          gearbox.</p><dl class=\"facts\">\
          <div><dt>GPU at 4K</dt><dd>{worst}</dd><dd class=\"sub\">slowest of {n} states · budget {BUDGET_MS} ms</dd></div>\
-         <div><dt>Tabs</dt><dd>5</dd></div><div><dt>Opens with</dt><dd>View, held</dd></div></dl></div>\
+         <div><dt>Tabs</dt><dd>{tabs}</dd></div><div><dt>Opens with</dt><dd>View, held</dd></div></dl></div>\
          <a class=\"stage\" href=\"{full}\"><img src=\"{thumb}\" alt=\"The OSD over the paused game\"></a></section>",
         worst = ms(worst),
         n = renders.len(),
+        tabs = Tab::ALL.len(),
         full = hero.0,
         thumb = hero.1,
         // Half speed: each reel frame stands for `REEL_STEP` frames of 1/60 s.

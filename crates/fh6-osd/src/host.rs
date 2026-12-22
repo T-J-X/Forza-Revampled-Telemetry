@@ -205,8 +205,8 @@ impl OsdHost {
 
     /// The OSD opened: browse mode, editing `view`; the cluster glides from `anchor_x_4k`.
     pub fn open(&mut self, cfg: &AppConfig, view: View, anchor_x_4k: f32) {
+        self.closed();
         self.ctl.open(cfg, view);
-        self.ctl.edit.revs = self.revs.view();
         // The camera rows say from the start whether the camera patch will write them.
         self.ctl.edit.camera = self.fit.camera_changed(cfg);
         self.anim.reset(anchor_x_4k);
@@ -214,8 +214,12 @@ impl OsdHost {
         self.last_input = None;
     }
 
-    /// The OSD closed: what Left could still bring back is final.
-    pub fn closed(&mut self) {}
+    /// The OSD closed: what Left could still bring back is final. Opening it does the same, for a
+    /// host that never said so.
+    pub fn closed(&mut self) {
+        self.revs.settle();
+        self.ctl.edit.revs = self.revs.view();
+    }
 
     /// The view the live cluster should show (the one being edited).
     #[must_use]
@@ -846,12 +850,9 @@ mod gates {
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
         host.sync_revs(&now);
         let rows = model::rows(Tab::Cluster, host.ctl.ctx(&cfg, host.fit()));
-        let revs_at = rows
-            .as_slice()
-            .iter()
-            .position(|r| *r == RowId::Revs)
-            .expect("a Revs row");
-        let ups = rows.as_slice().len() - revs_at;
+        let at = |id| rows.as_slice().iter().position(|r| *r == id).expect("the row");
+        // The menu opens on the Cluster card; Up past the first row comes round to the last.
+        let ups = at(RowId::Cluster) + rows.as_slice().len() - at(RowId::Revs);
         let mut t = 1000;
         for _ in 0..ups {
             press(&mut host, &mut cfg, t, crate::nav::UP, crate::nav::UP);

@@ -272,6 +272,9 @@ pub struct LiveRevs<S> {
     profile: RevOverrides,
     /// An edit not yet back from the profiles file.
     local: Option<RevOverrides>,
+    /// The driver had the car's learned revs forgotten in the menu. Nothing is lost while Left can
+    /// bring them back: the learner is asked once the menu closes ([`RevsBackend::settle`]).
+    forgetting: bool,
     /// A relearn asked for, until the learned table's revision moves past this one.
     relearn_from: Option<u32>,
     every_car_pct: Option<f32>,
@@ -291,6 +294,7 @@ impl<S: RevsStore> LiveRevs<S> {
             learned: LearnedRevs::default(),
             profile: RevOverrides::default(),
             local: None,
+            forgetting: false,
             relearn_from: None,
             every_car_pct: None,
             enabled: true,
@@ -308,12 +312,13 @@ impl<S: RevsStore> LiveRevs<S> {
         self.local.unwrap_or(self.profile)
     }
 
-    /// This car's learned table; empty while a relearn is on its way to the learner.
+    /// This car's learned table; empty once it is forgotten in the menu, and while a relearn is on
+    /// its way to the learner.
     fn learned(&self) -> LearnedRevs {
         if self.learned.car_ordinal != self.ordinal || self.ordinal <= 0 {
             return LearnedRevs::default();
         }
-        if self.relearn_from.is_some() {
+        if self.forgetting || self.relearn_from.is_some() {
             return LearnedRevs {
                 car_ordinal: self.learned.car_ordinal,
                 build: self.learned.build,
@@ -452,7 +457,7 @@ impl<S: RevsStore> RevsBackend for LiveRevs<S> {
             shift_lights: !o.no_shift_cue,
             // One forward gear: the profile's GearCount, or learned on this car (an EV).
             ev: o.gear_count == Some(1) || learned.top_gear == 1,
-            forgotten: false,
+            forgotten: self.forgetting,
         })
     }
 
@@ -497,19 +502,25 @@ impl<S: RevsStore> RevsBackend for LiveRevs<S> {
             }
             // An EV has no shift lights to turn on.
             RevsEdit::ShiftLights(on) if !car.ev => o.no_shift_cue = !on,
-            RevsEdit::Relearn => {
-                self.store.relearn(self.ordinal);
-                self.relearn_from = Some(self.learned.revision);
+            RevsEdit::Relearn | RevsEdit::BringBack => {
+                self.forgetting = edit == RevsEdit::Relearn;
                 return;
             }
-            RevsEdit::BringBack => return,
             RevsEdit::Mode(_) | RevsEdit::Redline(_) | RevsEdit::Shift(_) | RevsEdit::ShiftLights(_) => return,
         }
         self.edit(o);
     }
 
+    fn settle(&mut self) {
+        if std::mem::take(&mut self.forgetting) {
+            self.store.relearn(self.ordinal);
+            self.relearn_from = Some(self.learned.revision);
+        }
+    }
+
     fn sync(&mut self, now: &RevsNow<'_>) {
         if now.car_ordinal != self.ordinal {
+            self.settle();
             self.ordinal = now.car_ordinal;
             self.local = None;
             self.relearn_from = None;
@@ -574,6 +585,17 @@ pub struct FixedRevs {
     pub view: RevsView,
     /// The car's Auto values: (redline, its source, shift point, its source).
     pub auto: (f32, RedlineFrom, f32, ShiftFrom),
+    /// The learned redline and shift point, and the Auto values with them, that
+    /// [`RevsEdit::Relearn`] took away: Left gives them back until the menu closes.
+    kept: Option<Kept>,
+}
+
+/// What a forgotten car had learned.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Kept {
+    redline_rpm: Option<f32>,
+    shift_rpm: Option<f32>,
+    auto: (f32, RedlineFrom, f32, ShiftFrom),
 }
 
 impl FixedRevs {
@@ -583,6 +605,7 @@ impl FixedRevs {
         Self {
             view: RevsView::NoCar,
             auto: (0.0, RedlineFrom::Game, 0.0, ShiftFrom::Default),
+            kept: None,
         }
     }
 
@@ -614,6 +637,7 @@ impl FixedRevs {
                 forgotten: false,
             }),
             auto,
+            kept: None,
         }
     }
 
@@ -652,10 +676,7 @@ impl RevsBackend for FixedRevs {
                 car.redline_from = RedlineFrom::Yours;
                 car.shift_from = ShiftFrom::Yours;
             }
-            RevsEdit::Mode(RevsMode::Auto) => {
-                car.mode = RevsMode::Auto;
-                (car.redline_rpm, car.redline_from, car.shift_rpm, car.shift_from) = self.auto;
-            }
+            RevsEdit::Mode(RevsMode::Auto) => car.mode = RevsMode::Auto,
             RevsEdit::Redline(v) if car.mode == RevsMode::Manual => {
                 car.redline_rpm = redline_spec(car).snap(v);
                 car.shift_rpm = shift_spec(car).snap(car.shift_rpm);
@@ -667,15 +688,32 @@ impl RevsBackend for FixedRevs {
             RevsEdit::ShiftLights(on) if !car.ev => car.shift_lights = on,
             RevsEdit::ShiftLights(_) => {}
             RevsEdit::Relearn => {
-                car.learned_redline_rpm = None;
-                car.learned_shift_rpm = None;
+                self.kept = Some(Kept {
+                    redline_rpm: car.learned_redline_rpm.take(),
+                    shift_rpm: car.learned_shift_rpm.take(),
+                    auto: self.auto,
+                });
+                car.forgotten = true;
                 self.auto = game_auto(car.game_redline_rpm);
-                if car.mode == RevsMode::Auto {
-                    (car.redline_rpm, car.redline_from, car.shift_rpm, car.shift_from) = self.auto;
-                }
             }
-            RevsEdit::BringBack => {}
+            RevsEdit::BringBack => {
+                let Some(kept) = self.kept.take() else { return };
+                car.learned_redline_rpm = kept.redline_rpm;
+                car.learned_shift_rpm = kept.shift_rpm;
+                car.forgotten = false;
+                self.auto = kept.auto;
+            }
             RevsEdit::Redline(_) | RevsEdit::Shift(_) => {}
+        }
+        if car.mode == RevsMode::Auto {
+            (car.redline_rpm, car.redline_from, car.shift_rpm, car.shift_from) = self.auto;
+        }
+    }
+
+    fn settle(&mut self) {
+        self.kept = None;
+        if let RevsView::Car(car) = &mut self.view {
+            car.forgotten = false;
         }
     }
 }
