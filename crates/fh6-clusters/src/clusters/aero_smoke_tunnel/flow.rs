@@ -966,10 +966,16 @@ mod tests {
             s.advance(air(25.0, -1.0 / 900.0, 0.0), 5.0);
         }
         assert!(!s.wake.is_empty());
+        // The two skin threads start on the car, where the flow lets go.
+        for t in s.skin() {
+            let first = t.parcels().next().unwrap_or_default();
+            assert!(s.body.circle(place(&first)).norm() < 1.25 * s.body.a, "{:?}", first.at);
+        }
         // Smoke in the wake runs back towards the nose somewhere: that is the roll.
         let turns: usize = s
-            .threads
+            .rake()
             .iter()
+            .chain(s.skin())
             .map(|t| {
                 t.parcels()
                     .zip(t.parcels().skip(1))
