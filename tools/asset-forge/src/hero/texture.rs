@@ -216,11 +216,30 @@ const WRAP_PAD: usize = 64;
 /// What [`crate::paths::UPSCALER`] multiplies a picture's size by.
 const UPSCALE: usize = 4;
 
+/// Runs a graph that makes one picture.
+fn run(c: &Comfy, r: &Recipe, graph: &Value) -> Result<Img> {
+    Ok(first_image(c.run_retry(graph, Duration::from_secs(900))?, r.name)?.to_channels(3))
+}
+
+/// `picture` through the 4x upscaler.
+fn enlarge(c: &Comfy, r: &Recipe, picture: &Img) -> Result<Img> {
+    let png = img::encode_png(picture, false, true)?;
+    let up = c.upload_image(&format!("{}_1x.png", r.name), &png)?;
+    run(
+        c,
+        r,
+        &sdxl::upscale(&up, crate::paths::UPSCALER, &format!("hero_{}_4x", r.name)),
+    )
+}
+
+/// Files the picture SDXL drew next to its texture, as `<name>_base.png`: Tools · Asset check
+/// compares the two (check A12).
+fn file_base(base: &Img, dir: &Path, name: &str) -> Result<()> {
+    img::save_png(base, &dir.join(format!("{name}_base.png")), false, true)
+}
+
 /// Runs `job`, joins its picture across the wrap, upscales it to `size`, and tests and files it.
 fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
-    let run = |graph: &Value| -> Result<Img> {
-        Ok(first_image(c.run_retry(graph, Duration::from_secs(900))?, r.name)?.to_channels(3))
-    };
     // `picture` with what is under `mask` painted again.
     let repaint = |picture: &Img, mask: &Img, pass: &str| -> Result<Img> {
         let png = img::encode_png(picture, false, true)?;
@@ -232,9 +251,9 @@ fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out:
         again.init = Some((up, SEAM_DENOISE));
         again.mask = Some(mk);
         again.prefix = format!("hero_{}_{pass}", r.name);
-        Ok(tile::join(picture, &run(&sdxl::build(&again))?, mask, wrap))
+        Ok(tile::join(picture, &run(c, r, &sdxl::build(&again))?, mask, wrap))
     };
-    let base = run(&sdxl::build(job))?;
+    let base = run(c, r, &sdxl::build(job))?;
     let rolled = tile::roll(&base, wrap);
     let (w, h) = (rolled.w, rolled.h);
     let mut joined = repaint(&rolled, &tile::seam_mask(w, h, SEAM_BAND, wrap), "seam")?;
@@ -242,12 +261,7 @@ fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out:
         let ends = repaint(&tile::turn(&joined, 1), &tile::ends_mask(w, h, SEAM_BAND), "ends")?;
         joined = tile::turn(&ends, -1);
     }
-    let padded = c.upload_image(
-        &format!("{}_joined.png", r.name),
-        &img::encode_png(&tile::pad(&joined, WRAP_PAD, wrap), false, true)?,
-    )?;
-    let graph = sdxl::upscale(&padded, crate::paths::UPSCALER, &format!("hero_{}_4x", r.name));
-    let big = run(&graph)?;
+    let big = enlarge(c, r, &tile::pad(&joined, WRAP_PAD, wrap))?;
     c.free();
     let mut t = tile::unpad(&big, (joined.w, joined.h), WRAP_PAD, UPSCALE, wrap).ok_or_else(|| {
         tool_err(
@@ -276,7 +290,7 @@ fn file(t: &Img, base: &Img, wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
     let at = |tail: &str| out.with_file_name(format!("{name}{tail}.png"));
     let sheet = at("_2x2");
     img::save_png(t, &at(""), false, true)?;
-    img::save_png(base, &at("_base"), false, true)?;
+    file_base(base, out.parent().unwrap_or(Path::new("")), &name)?;
     img::save_png(&tile::sheet(t, wrap), &sheet, false, true)?;
     if !faults.is_empty() {
         return Err(tool_err(
@@ -316,14 +330,17 @@ pub fn make_patch(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Result<
     let c = Comfy::connect(paths)?;
     let models = Models::probe(&c);
     job.refiner = models.refiner.clone().map(|m| (m, 0.8));
-    let up = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, r.name)?;
+    // The upscale is a step of its own, so the picture before it can be filed too.
+    job.upscale = None;
+    let base = run(&c, r, &sdxl::build(&job))?;
+    let mut t = enlarge(&c, r, &base)?;
     c.free();
-    let mut t = up.to_channels(3);
     if t.w != size || t.h != size {
         t = t.resize(size, size, true);
     }
     std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     img::save_png(&t, &out, false, true)?;
+    file_base(&base, dir, r.name)?;
     stamp(&out, &fp)?;
     println!("  texture {} (patch, not tiled)", r.name);
     Ok(out)
