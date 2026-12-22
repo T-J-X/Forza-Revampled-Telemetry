@@ -2207,10 +2207,12 @@ The windows' glass keeps its two faint strips on every light, on purpose since A
 
 **A test that measured itself.** GitHub's first run of v26 (51091898153) failed the gear-change test: 4.6% over the brighter settled picture, where 3% was allowed. The test took the metal's mean light every 7 px, against waves of 22 px, and was up to 13% off. Every 3 px it is within 1%, and the metal then stays under the settled pictures in all 19 cases (computed frame by frame on the CPU). The limit went from 3% to 1.5% at the same time.
 
-## Closing review (v26: board r13 and r13b, plate v23, code `f698fe21`)
-Every line is answered on this build. Logs and pictures are in `D:\FH6\dashes\faraday_mandala\review\r13\v26\`: `rm45.log` (all measurements), `sets45.log` and `r45_*.log` (the seven picture sets), `build48.log` and `exe44.txt` (a local build of exactly `f698fe21`, program SHA256 `537dd48319c8e9e9…`), `v26_vs_6da2adaa.log`, `gold49.log` and `bench48.log`. The program was then built and every picture drawn again after `main`'s new letter sheet came in: all are byte for byte those of `b09f8fcd` (`chain48.log`). The commits after `f698fe21` hold this dash's goldens and `.md` only. The plate's own numbers are in `..\v23\final\`.
+## Closing review (v26: board r13 and r13b, plate v23, code `a759b444`)
+Every line is answered on this build. The gate sent `c21703bb` back for one thing: the held shift was not the brightest picture, because the metal fell back on the frame it came on. `ab5fd3ea` raises the metal's light from the shift point on (`metal::SHIFT_LEVEL`, 0.9 to 1.13), two tests hold it, and nothing else of the dash changed. `a759b444` only names a new field in the plate's light rig that came with `main`; the plate's scene is the same. Both sides were drawn with programs of the same tools: of 740 pictures 539 are byte for byte the same. The 201 that differ are the still of the held shift with its two crops and 198 motion frames: 125 in which the shift is held and 73 at the start of the limiter, while the metal lies down. Nothing outside the dish moved (`cmp50.log`). What the change touches is measured again (`rm50.log`). The other numbers were measured on `f698fe21`, which is the same code outside the shift.
 
-**Checks:** GitHub's check is green on `de96c47a`, the code and the goldens of this build: [run 51125111407](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51125111407) (1,991 tests passed, 0 failed; clippy and fmt clean).
+Logs and pictures are in `D:\FH6\dashes\faraday_mandala\review\r13\v26\`. This round: `build50.log` (old program from `c21703bb`, new one from `82e5b5aa`, clean trees, new program SHA256 `b810d450f0f12e5e…`; built again at `a759b444`: the same but for 24 of 11.4 million bytes, the linker's time stamp and id), `render50.log`, `cmp50.log`, `rm50.log`. The round before: `rm45.log` (all measurements), `sets45.log` and `r45_*.log` (the seven picture sets), `build48.log` and `exe44.txt` (program of `f698fe21`), `v26_vs_6da2adaa.log`, `gold49.log`, `chain48.log` and `bench48.log`. The plate's own numbers are in `..\v23\final\`.
+
+**Checks:** GitHub's check is green on `a759b444`: [run 51140772230](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51140772230) (2,010 tests passed, 0 failed; clippy and fmt clean). Its golden run too: [run 51140858858](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51140858858), all 392 pictures in git byte for byte, both times the same.
 
 ### The gate's conditions (R0 of board r13), measured on drawn frames
 | Condition | Answer | Evidence |
@@ -2220,12 +2222,25 @@ Every line is answered on this build. Logs and pictures are in `D:\FH6\dashes\fa
 | P3, the necks | yes | no dark slit on either side (`necks_6x.png`, from the cruise; Asset check 8). On the left the band's glow lies over the joint; on the right the neck meets the unlit black channel |
 | P4, the edge line | yes | pods and necks carry it (Asset check 8) |
 | C1, no flare | yes for its four events | Mean light of the metal, ring 125 to 196 px, frame by frame (`flare.log`, `lift48.log`). Lift from full throttle: it only falls. Throttle-on: it rises and never passes the settled level. Upshift: it dips from 0.056 to 0.041 for three frames and settles at 0.052. Limiter's cut: it only falls |
-| C1, what it does not cover | named here | Where one pattern hands over to the next in a first-gear pull, the light stands higher for a moment: squares to hexagons 0.057 against 0.050 after it, for four frames (frames 38 to 41); hexagons to twelve-fold 0.062 against 0.059 before it, for three (84 to 86). Side by side I see no flash, and the flash audit of the pull passes. At the shift point the light steps down instead, from 0.070 to 0.062, on the frame on which the metal turns orange (held frames 9 and 10) |
-| C2, the first-gear pull | yes | worst 10° field 5,584 of 21,526 px², WCAG count yes, red 0 (`rm45.log`) |
+| C1, what it does not cover | named here | Where one pattern hands over to the next in a first-gear pull, the light stands higher for a moment: squares to hexagons 0.057 against 0.050 after it, for four frames (frames 38 to 41); hexagons to twelve-fold 0.062 against 0.059 before it, for three (84 to 86). Side by side I see no flash, and the flash audit of the pull passes. At the shift point the light steps up with the band, from 0.070 to 0.077 (held frames 9 and 10); until `c21703bb` it fell there |
+| C2, the first-gear pull | yes | worst 10° field 5,591 of 21,526 px², WCAG count yes, red 0 (`rm50.log`; 5,584 before the new level) |
 | C3, the glow over the necks | yes | the same crop |
-| C4, `main` first | yes | `db893f10` is merged in |
+| C4, `main` first | yes | `39031d5a` is merged in |
 
-The pictures at 10 and 100% throttle, those in the hood and the `lift` run come from a one-off program: a scratch copy of `f698fe21` in which only the review states, the views and that run differ. It draws the cruise byte for byte like the branch's own program. They are in `throttles_and_hood\`, the run's 264 frames in its folder `lift\`.
+The pictures at 10 and 100% throttle, those in the hood and the `lift` run come from a one-off program: a scratch copy of `f698fe21` in which only the review states, the views and that run differ. It draws the cruise byte for byte like the branch's own program. They are in `throttles_and_hood\`, the run's 264 frames in its folder `lift\`. The two hood stills of the shift and the limiter were drawn again with the same program at `82e5b5aa` (`hood\`).
+
+**Named for the panel:** on a fast pull the cells trail the revs. At 8,370 rpm in first gear a cell is 17 px wide and 12 px once it settles; in the review's third-gear pull it stood at 49 px (Orchestrator · Abstract's measurement). That is the price of at most 1.6 crests a second, which keeps the pull inside the flash limit.
+
+### Pre-check for a build (`PRE-CHECK.md`), printed by the tools
+| # | Answer | Output |
+|---|---|---|
+| 2, the strobing piece | yes | `check.py board` on held 30, 63 and 60: `1 strobing parts, largest (36, 39) px`. `vr diff` of 63 against 60 at delta 12: `changed area: 2076,1965 36x38` |
+| 3, white-hot lit, dark off | yes | the same run: `yes board` (no red, no halo) |
+| 4, the held shift is the brightest picture | yes | the same run: `light: shift 27.2k, limiter on 26.7k, off 26.2k`, `yes board`. The stills h1 and h2: `shift 27.6k, limiter on 27.1k`; in the hood `shift 12.5k, limiter on 12.3k` (h2 has no dark half, so it is given twice, and the tool says for it: `limiter on and off are the same picture`). Without colour (`vr cvd` of h1 and h2, `line4_without_colour.png`): the shift is a dish full of waves, the limiter an empty black one with the strobe |
+| 6, the blur test | yes | gear 13.9 to 17.9:1, speed 5.7 to 9.1, rpm 5.3 to 7.5, print 2.9 to 3.2 (2.5 asked), in the four states, h1, h2, held 9 and held 10 (`rm45.log`, `rm50.log`). One test zone prints no at 1.9 to 2.0:1 (`band`): it lies inside the lit band, so it measures the band against its own flank. The zone that takes in the black beside it (`bandSide`) reaches 7.1:1 at the last build-up frame, 7.9 at the shift and 13.2 on the limiter |
+| 7, static parts | yes | `relative luminance: static p95 0.194` |
+| 8, the brand zone | yes | the Porsche lettering, 1:1 crops in `brand\` |
+| 14, program, logs, flash, pages | yes | the program is newer than the code (`build50.log`). `vr flash` over held 12 to 71, the held shift and the limiter: `flash audit: yes`, `worst field holds 617 px2 of 21526`; held 12 to 41 alone: 0 px. Over held 0 to 59, the drive sequence and the pull its height line says no (62, 78 and 61 px): the digits and waves of the pull, no strobe, area and count yes. HANDOVER, README and spec are read against board r13b |
 
 ### Rev limiter (RL1–RL22, `REV-LIMITER-SPEC.md` §4)
 - RL1 yes: the band round the dish is the one rev instrument, black acrylic in the dish's own hardware. No row of dots or pods.
@@ -2237,7 +2252,7 @@ The pictures at 10 and 100% throttle, those in the hood and the `lift` run come 
 - RL8 yes: every threshold is `shift_rpm`, `limiter_rpm` or a signal of the kit.
 - RL9 yes: lit on the first limiter frame (test `the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter`).
 - RL10 yes: test `an_upshift_ends_the_limiter_look_on_its_frame`.
-- RL11 yes: test `the_shift_band_is_the_brightest_the_band_shows_before_the_limiter`. At the glance the band top is 3.2:1 in the cruise, 3.4 at the shift and 3.5 on the limiter; the strobe lit is 12.5:1.
+- RL11 yes, on this build: the held shift is the brightest picture the dash shows. Light of the whole picture, in thousands: held shift 27.2 against the limiter's 26.7 lit and 26.2 dark; the stills h1 27.6 against h2 27.1; in the hood 12.5 against 12.3. It holds on an engine that stops at 4,500 rpm (26.8 against 26.4) and at 12,000 (27.1 against 26.4; `othersets50.txt`). Band and metal both step up on the shift's frame. At the glance the band top's bright level goes from 0.327 (held 9, the last build-up frame, 3.6:1) to 0.358 (held 10, 3.9:1), and the metal's mean light from 0.070 to 0.077. The strobe lit is 12.5:1. Tests `the_shift_band_is_the_brightest_the_band_shows_before_the_limiter`, `the_metal_keeps_its_light_at_the_shift_whatever_the_brand` (all 37 brands: 36 step up or stay level; after Lamborghini's green, the brightest brand, it misses by 1.5% or less) and `the_shift_orange_never_clips_on_the_metal`. On `c21703bb` this answer was wrong: I had claimed the level and not run `check.py board` on the build.
 - RL12 yes: the whole 270° band and the metal change, not a hue on a thin strip. Not read blind on this build (rule 2).
 - RL13 yes: over the 27-frame hold (held 45–71) only the strobe flashes: 617 px² at 10 Hz, 3 frames on and 3 off, 27 px tall in a box of 36×39 px, red 0. The second that ends in the hold (held 12–71) passes the WCAG count with the same 617 px². So do bounces of 3, 5 and 8% (`revs_motion/bounce`, frames 12–101). There the dark half lasts 4 to 5 frames instead of 3 (8.6 Hz at most): the kit's strobe starts lit on each hit of the limiter, and the engine of that run leaves the limiter eight times a second.
 - RL14 yes: tests `under_reduced_flash_the_limiter_breathes_and_never_goes_dark`, `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`, `a_deep_bounce_cannot_flash_the_breath_or_the_steady_light`; on frames, over the same three bounces: 0 px² flash in either style.
@@ -2256,8 +2271,8 @@ The pictures at 10 and 100% throttle, those in the hood and the `lift` run come 
 - 7, 8 yes: rpm, speed, gear, band and strobe change on the data's frame; the dash draws only when the host asks.
 - 9–12 yes: Rust only; every commit by `TJX <TJX@Ngage.com>` without a trailer, no name or private path; nothing deployed; no new dependency.
 - 13 yes: GitHub's run ran clippy over every target with `-D warnings` (which is `cargo check` and more), `cargo fmt --check`, every test of the workspace with `dash_gates` (19 passed), and the release builds of the tools and `asset-forge`.
-- 14–18 yes: premultiplied linear light, the band and the strobe added over the acrylic; every sweep clamped to the arc; the set without assets renders (static p95 0.152); MSDF text in the user's font; `stretch` finds 0 px outside the envelope plus 40 px.
-- 19 yes: the four goldens were drawn on lavapipe in WSL from a copy of `f698fe21`, after another dash, which is the order of GitHub's run (`gold49.log`). Drawn alone, 4 to 13 pixels of each come out one step different, and GitHub's run on `5c97cef8` was red for that. On `de96c47a` GitHub drew all 392 twice again: green, [run 51125156493](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51125156493): 392 of 392 are in git byte for byte, both times the same.
+- 14–18 yes: premultiplied linear light, the band and the strobe added over the acrylic; every sweep clamped to the arc; the set without assets renders (static p95 0.152; the lamp the metal mirrors is one of the missing files, so there the held shift stays under the limiter, 23.2k against 27.1k; a shipped version always has the files); MSDF text in the user's font; `stretch` finds 0 px outside the envelope plus 40 px.
+- 19 yes: the four goldens were drawn on lavapipe in WSL from a copy of `f698fe21`, after another dash, which is the order of GitHub's run (`gold49.log`). Drawn alone, 4 to 13 pixels of each come out one step different, and GitHub's run on `5c97cef8` was red for that. No golden shows the held shift, so the new level changes none: on `a759b444` GitHub drew all of them twice again, green ("Checks" above).
 - 20, 21 yes: palette roles and the family's tokens; the metal, the ring and the lamp's map are the kit's (`optics.md` §7).
 - 22 yes: the gear leads at 13.9 to 17.9:1, then the band, the speed (5.7 to 9.1:1) and the rpm (5.3 to 7.5:1).
 - 23 yes: as line 22; units and legend 3.0 to 3.2:1 (2.5 asked). The unlit stretches of the band carry nothing.
@@ -2275,7 +2290,7 @@ The pictures at 10 and 100% throttle, those in the hood and the `lift` run come 
 - 41 no, and it cannot be fixed afterwards: the goldens and the reuse inventory were written late in the first round.
 - 42 AHP1 no (late), as before. AHP2, AHP3 and AHP8 against the experiment: the crests join as on the photograph (largest piece 0.91 of the light, the photograph 0.60). The rest yes.
 - 43 OOP1–OOP11 yes. OOP9: parked and dimmed 0.177 ms.
-- 44 DGM: DGM7: area and WCAG count yes over 0–59 (worst field 6,022 of 21,526 px²), over a whole first-gear pull (5,584) and over the same pull at the largest user scale (3,288 of 10,982); red 0 everywhere. The strip-height line stays no where the waves or the digits move (up to 78 px): live motion, not a strobe (Lead · Design, 2026-12-15). DGM14 no: the OSD's close can replay a gear change (request 9). The rest yes.
+- 44 DGM: DGM7: area and WCAG count yes over 0–59 (worst field 6,556 of 21,526 px²), over a whole first-gear pull (5,591) and over the same pull at the largest user scale (3,294 of 10,982); red 0 everywhere. The strip-height line stays no where the waves or the digits move (up to 78 px): live motion, not a strobe (Lead · Design, 2026-12-15). DGM14 no: the OSD's close can replay a gear change (request 9). The rest yes.
 
 ### Checklist (V1–V26)
 - V1 yes: the reviewers' conditions (P1 to P4, C1 to C4) and the "sent back when" list of `TASK.md` were fixed by 14:21 UTC, before the first v26 render.
@@ -2317,7 +2332,7 @@ Round 10 answered every item and round 11 said what it changed (both above). v26
 - **G1 (the lip's catch line):** plate v23's lip is 0.337 at its brightest and its p95 at most 0.098 (asset check 8). Static p95 over the four states 0.194.
 - **G2 (shift and limiter one picture, RL4):** the shift is an orange net under an orange band; the limiter is a flat black dish under a white-hot band.
 - **G3 and TV4 (the snap at frame 27):** the sequence has no spike. The held sequence has one, frame 10, where the shift comes on.
-- **G4 and DGM7 (flash over 0–59):** the worst 10° field holds 6,022 of 21,526 px², the WCAG count passes and red is 0. The strip-height line stays no at 78 px (115 px at v20d): moving waves and digits, ruled live motion.
+- **G4 and DGM7 (flash over 0–59):** the worst 10° field holds 6,556 of 21,526 px² (6,023 before the new level), the WCAG count passes and red is 0. The strip-height line stays no at 78 px (115 px at v20d): moving waves and digits, ruled live motion.
 - **G11 (`KEY_SHARE`, the metal without its cue):** the constant is gone. The lamp the metal mirrors leans with the g-force on the slosh spring (departure 30).
 - **G12, TV1 and TV2 (hex nuts, not metal):** the waves draw the net of Edwards and Fauve's photograph with joined crests: the largest piece holds 0.91 of the lit area in the cruise, 0.60 in the photograph. Lead · Design's stage 4: PASS.
 - **G15 and G16 (grey or flat windows):** real black glass in plate v23 (asset check 8).
@@ -2332,7 +2347,7 @@ Round 10 answered every item and round 11 said what it changed (both above). v26
 
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
-- After: `mockups/FaradayMandala/02_mid_cruise.png` of v26 (code `f698fe21`).
+- After: `mockups/FaradayMandala/02_mid_cruise.png` of v26 (code `a759b444`; the sheet was made from `f698fe21`, and the cruise is the same since: `c21703bb` and this build draw it byte for byte alike).
 - Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`. The four states of the same render set at 1:1: `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
 - The versions before it: v19c (`eb0fbee2`) in `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v19c\`, v18e in `2026-12-15_v18e\`; `git log` of the handover pictures has both.
 
@@ -2378,7 +2393,7 @@ RESEARCH.md §6, departures 1 to 32, and §11 (superseded lines marked there). I
 14. The host or the OSD: a cockpit-only dash can be picked as the hood style (`bonnet_hud_style` takes any theme), where this dash draws its cockpit plate at 0.68 scale and its unit falls to 16.3 px. The catalog's `views` should limit the hood picker (v16d panel, U10).
 15. The house `ShiftLights` releases a lamp over a short fade, so a lamp whose stage drops shows one dimmed frame (v16d panel, U6); a zero release on a stage drop would match real LEDs.
 16. The kit's CPU mirror of `RingLight` (`radiance_toward`) (`paint.rs`) clamps `soft` only at 0, while the painter clamps it to π/4 before the GPU sees it (`painter.rs`), so a CPU check of a ring with a wide soft edge differs from the GPU (v17g panel, S5).
-17. The golden test (`tests/golden_images.rs`, and line 69 of `docs/goldens.md`): a dash drawn by its name alone does not always give the bytes of the whole set. Likely cause, not tested: the kit's work textures only ever grow (`Renderer::ensure_targets`), and the shaders divide by their size. Bring them to the full target before the first dash. Reported to Project folder organization on 2026-12-22.
+17. The golden test (`tests/golden_images.rs`, and line 69 of `docs/goldens.md`): a dash drawn by its name alone does not always give the bytes of the whole set. The cause: the kit's work textures only ever grow (`Renderer::ensure_targets`), and their size goes into the shaders. Project folder organization confirmed it on 2026-12-22 (33 pictures of nine dashes come out different when drawn alone); PR 251 sets the size back before each test (`Kit::reset_work_size`).
 
 ## What sibling dashes must know
 - A `RingLight` on a metal is scaled by the metal's `env_gain`: divide the ring's radiance by it.
