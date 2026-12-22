@@ -192,7 +192,7 @@ impl Gear {
     }
 }
 
-pub use fh6_core::config::{LogoZone, PowerUnit, SpeedUnit};
+pub use fh6_core::config::{LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
 pub use fh6_core::TripTotals;
 
 /// Telemetry decoded and smoothed for drawing.
@@ -635,7 +635,15 @@ pub struct FrameInput<'a> {
     pub logo: &'a Logo,
     /// The current view.
     pub view: View,
-    /// Reduced-flash accessibility mode (strobes become a 2 Hz breath).
+    /// How the limiter light shows on the cut: the 10 Hz strobe, the 2 Hz breath or steady, never
+    /// off and never beyond RL13 (the driver's `LimiterStyle`, [`LimiterStyle`]). The shared
+    /// components take it (`ShiftLights`, `HeroGear` in `fh6_clusters::common`), and
+    /// [`crate::Strobe::limiter_light`] reads it for a dash's own limiter light.
+    pub limiter_style: LimiterStyle,
+    /// The old reduced-flash flag: always `limiter_style.reduced_flash()` (true for Breath and
+    /// Steady), and a host sets both. It is kept for the dashes that read only the flag, which
+    /// show the 2 Hz breath for Steady until each moves to [`FrameInput::limiter_style`] in its
+    /// own thread.
     pub reduced_flash: bool,
 }
 

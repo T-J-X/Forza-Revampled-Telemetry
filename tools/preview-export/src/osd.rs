@@ -4,11 +4,11 @@
 //! page (`osd/index.html`, no script). The OSD is driven through the same `OsdHost` the overlay
 //! uses, with the live dyno feeding the live cluster and the carousel.
 use crate::cluster::{inline_html, PAGE_CSS};
-use crate::{rel, Result, DT, H, THUMB_FACTOR, W};
+use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::registry;
 use fh6_clusters::review::trip_so_far;
-use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LogoZone, ScrimFit};
+use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::Wash;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -477,7 +477,7 @@ const STATES: &[OsdState] = &[
         caption: "Cluster tab · Limiter light at 2 Hz breath (reduced flash); never off",
         drive: false,
         setup: |h, c| {
-            c.reduced_flash = true;
+            c.limiter_style = LimiterStyle::Breath;
             revs_state(h, c, review_car(true), RowId::LimiterStyle)
         },
     },
@@ -675,7 +675,8 @@ impl Live {
             fonts: self.fonts,
             logo: &self.logo,
             view: self.view,
-            reduced_flash: cfg.reduced_flash,
+            limiter_style: cfg.limiter_style,
+            reduced_flash: cfg.limiter_style.reduced_flash(),
         };
         self.cluster.update(&input);
         self.charm.update(&input);
@@ -767,7 +768,12 @@ pub fn render_all(
         let mut segments = 0;
         // Frame 1 queues missing glyphs; later frames are steady state and timed.
         // Timing: `warm_up` frames back to back (the GPU clocks up), then 20 timed frames.
-        let frames = if timing { warm_up + TIMED_FRAMES } else { 2 };
+        // Without timing: until every glyph is in the atlas, two frames at least.
+        let frames = if timing {
+            warm_up + TIMED_FRAMES
+        } else {
+            MAX_GLYPH_PASSES as u32
+        };
         for f in 0..frames {
             {
                 let mut p = kit.begin_frame(&layout);
@@ -794,7 +800,8 @@ pub fn render_all(
             draws = stats.draw_calls;
             passes = stats.passes;
             segments = kit.scene().segment_count();
-            let last = f + 1 == frames;
+            let complete = !timing && f > 0 && kit.scene().missing_glyph_count() == 0;
+            let last = complete || f + 1 == frames;
             if last {
                 target.copy_out(&mut encoder);
             }
@@ -806,6 +813,9 @@ pub fn render_all(
                 if let Some(d) = kit.gpu_time(&ctx.device) {
                     gpu.push(d.as_secs_f64() * 1000.0);
                 }
+            }
+            if last {
+                break;
             }
         }
         if ctx.has_failed() {

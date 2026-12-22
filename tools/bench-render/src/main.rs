@@ -325,7 +325,8 @@ fn main() -> Result<()> {
                     fonts,
                     logo: &logo,
                     view: View::Cockpit,
-                    reduced_flash: false,
+                    limiter_style: cfg.limiter_style,
+                    reduced_flash: cfg.limiter_style.reduced_flash(),
                 });
             }
             {

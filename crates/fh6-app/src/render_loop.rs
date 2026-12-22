@@ -1307,7 +1307,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 fonts,
                 logo: lp.logo.logo(),
                 view,
-                reduced_flash: cfg.reduced_flash,
+                limiter_style: cfg.limiter_style,
+                reduced_flash: cfg.limiter_style.reduced_flash(),
             };
             active.cluster.update(&input_frame);
             active.charm.update(&input_frame);

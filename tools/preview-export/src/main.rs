@@ -24,9 +24,21 @@
 //! limiter states (`h1_shift_held`, `h2_limiter_held`) and the 96-frame held sequence
 //! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
 //!
+//! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequence
+//! (`fh6_clusters::review::revs_sequence_frame`: a car with a learned limiter, shift point and
+//! top gear) to `<out>/<Name>/revs_motion/`: every frame for a packet whose `EngineMaxRpm` is the
+//! car's real limiter, the middle of each hold for one that says 8% more, and `key.csv` with
+//! each frame's rev signals.
+//!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
 //! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to
 //! `mockups/max-rpm-<RPM>/` unless `--out` says otherwise.
+//!
+//! `--limiter-style strobe|breath|steady` sets the driver's limiter style (the config's
+//! `LimiterStyle`; default Strobe, the golden one) for the dashes of the whole run and of
+//! `--cluster`, so a review can see each style in motion (the sequences and the held sequence);
+//! with another style than Strobe the output goes to `mockups/limiter-<style>/` unless `--out`
+//! says otherwise. The OSD states set their own.
 //!
 //! `--frames N` sets the warm-up length (default 30 frames at 60 Hz).
 //! `--car ORDINAL` picks the car whose brand logo every logo zone shows, loaded from
@@ -49,7 +61,7 @@ mod states;
 
 use fh6_clusters::review::trip_so_far;
 use fh6_clusters::{catalog, registry};
-use fh6_core::{AppConfig, CarDatabase, LogoZone};
+use fh6_core::{AppConfig, CarDatabase, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -66,6 +78,8 @@ const W: u32 = 3840;
 const H: u32 = 2160;
 const THUMB_FACTOR: u32 = 4;
 const DT: f32 = 1.0 / 60.0;
+/// Most frames a render is repeated while glyphs are still being added to the atlas.
+const MAX_GLYPH_PASSES: usize = 16;
 /// The car whose logo the previews show unless `--car` says otherwise: the 2021 Porsche 911 GT3.
 const DEFAULT_CAR: i32 = 3667;
 /// The driver's custom name in every preview config: what a dash's greeting says, and what the
@@ -91,6 +105,10 @@ struct Args {
     fonts: bool,
     /// The review car's `EngineMaxRpm` (`--max-rpm`; default 8,700, the golden review car).
     max_rpm: f32,
+    /// The driver's limiter style (`--limiter-style`; default Strobe, the golden one).
+    limiter_style: LimiterStyle,
+    /// Only the car-aware revs sequence of `--cluster` (`--revs-motion`).
+    revs_motion: bool,
 }
 
 /// `EngineMaxRpm` of the review car every golden state uses.
@@ -100,6 +118,11 @@ impl Args {
     /// True when `--max-rpm` asks for another car than the golden review car.
     fn other_car_rpm(&self) -> bool {
         self.max_rpm != REVIEW_MAX_RPM
+    }
+
+    /// True when `--limiter-style` asks for another style than the golden one (Strobe).
+    fn other_limiter_style(&self) -> bool {
+        self.limiter_style != LimiterStyle::Strobe
     }
 }
 
@@ -119,6 +142,8 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         logo_zone: LogoZone::Brand,
         fonts: false,
         max_rpm: REVIEW_MAX_RPM,
+        limiter_style: LimiterStyle::Strobe,
+        revs_motion: false,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -131,6 +156,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--backdrop" => args.backdrop = Some(PathBuf::from(it.next().ok_or("--backdrop needs a value")?)),
             "--osd" => args.osd = true,
             "--no-timing" => args.no_timing = true,
+            "--revs-motion" => args.revs_motion = true,
             "--osd-state" => {
                 args.osd = true;
                 args.osd_state = Some(it.next().ok_or("--osd-state needs a name")?);
@@ -151,9 +177,13 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
                 }
                 args.max_rpm = rpm;
             }
+            "--limiter-style" => {
+                let value = it.next().ok_or("--limiter-style needs strobe, breath or steady")?;
+                args.limiter_style = value.parse().map_err(|e| format!("--limiter-style {value:?}: {e}"))?;
+            }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -195,17 +225,27 @@ fn run() -> Result<()> {
     let args = parse_args(std::env::args().skip(1))?;
     let root = workspace_root();
     let default_out = if args.no_assets { "mockups/no-assets" } else { "mockups" };
-    // Another car's rpm range writes beside the review car's renders, never over them.
+    // Another car's rpm range, or another limiter style, writes beside the review car's renders,
+    // never over them.
     let out = args.out.clone().unwrap_or_else(|| {
-        let base = root.join(default_out);
+        let mut base = root.join(default_out);
         if args.other_car_rpm() {
-            base.join(format!("max-rpm-{:.0}", args.max_rpm))
-        } else {
-            base
+            base = base.join(format!("max-rpm-{:.0}", args.max_rpm));
         }
+        if args.other_limiter_style() {
+            base = base.join(format!("limiter-{}", args.limiter_style.name().to_ascii_lowercase()));
+        }
+        base
     });
     if args.other_car_rpm() {
         println!("review car: EngineMaxRpm {:.0} (--max-rpm)", args.max_rpm);
+    }
+    if args.other_limiter_style() {
+        println!(
+            "limiter style: {} ({}; --limiter-style)",
+            args.limiter_style,
+            args.limiter_style.label()
+        );
     }
     fs::create_dir_all(&out)?;
 
@@ -243,6 +283,7 @@ fn run() -> Result<()> {
     let cfg = AppConfig {
         current_camera_index: 3,
         custom_driver_name: DRIVER_NAME.to_string(),
+        limiter_style: args.limiter_style,
         ..Default::default()
     };
     // The whole run draws the OSD states, which need the car database; `--cluster` and `--fit`
@@ -262,6 +303,13 @@ fn run() -> Result<()> {
     if args.logo_zone != LogoZone::Brand {
         println!("logo zone: {} (the custom name {DRIVER_NAME:?})", args.logo_zone);
     }
+    if args.revs_motion {
+        let name = args.cluster.as_deref().ok_or("--revs-motion needs --cluster NAME")?;
+        if args.other_limiter_style() {
+            return Err("--revs-motion renders the Strobe limiter only; leave out --limiter-style".into());
+        }
+        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo);
+    }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
             &ctx,
@@ -275,6 +323,7 @@ fn run() -> Result<()> {
             timing,
             &logo,
             args.max_rpm,
+            args.limiter_style,
         );
     }
     if args.fit {
@@ -355,7 +404,8 @@ fn run() -> Result<()> {
                     fonts,
                     logo: &logo,
                     view: View::Cockpit,
-                    reduced_flash: false,
+                    limiter_style: cfg.limiter_style,
+                    reduced_flash: cfg.limiter_style.reduced_flash(),
                 });
                 t += DT;
             }
@@ -368,7 +418,7 @@ fn run() -> Result<()> {
             let mut stats = fh6_kit::FrameStats::default();
             let mut gpu_ms = None;
             let mut missing = 1;
-            for _ in 0..16 {
+            for _ in 0..MAX_GLYPH_PASSES {
                 if missing == 0 {
                     break;
                 }
@@ -644,6 +694,28 @@ mod tests {
         assert_eq!(
             args(&["--max-rpm"]).expect_err("no value").to_string(),
             "--max-rpm needs an rpm"
+        );
+    }
+
+    #[test]
+    fn limiter_style_defaults_to_the_strobe_and_takes_each_style() {
+        let a = args(&[]).expect("no arguments");
+        assert_eq!(a.limiter_style, LimiterStyle::Strobe, "the golden style");
+        assert!(!a.other_limiter_style());
+        for (name, style) in [
+            ("strobe", LimiterStyle::Strobe),
+            ("breath", LimiterStyle::Breath),
+            ("Steady", LimiterStyle::Steady),
+        ] {
+            let a = args(&["--cluster", "LiquidGlass", "--limiter-style", name]).expect("a style");
+            assert_eq!(a.limiter_style, style);
+            assert_eq!(a.other_limiter_style(), style != LimiterStyle::Strobe);
+        }
+        let bad = args(&["--limiter-style", "off"]).expect_err("never off").to_string();
+        assert!(bad.starts_with("--limiter-style \"off\": "), "{bad}");
+        assert_eq!(
+            args(&["--limiter-style"]).expect_err("no value").to_string(),
+            "--limiter-style needs strobe, breath or steady"
         );
     }
 

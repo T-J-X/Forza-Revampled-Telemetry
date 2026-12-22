@@ -6,7 +6,7 @@
 //! weight, uses, tabular fit and reason.
 //!
 //! Each sheet gets a fresh kit, so one sheet's faces never crowd the next sheet's glyph atlas.
-use super::{Result, H, W};
+use super::{Result, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::catalog::Category;
 use fh6_clusters::common::type_sets::{TypeFace, TypeSet, TypeUse};
 use fh6_gpu::GpuContext;
@@ -82,7 +82,7 @@ fn sheet(ctx: &GpuContext, kit: &mut Kit, tokens: &Tokens, target: &Offscreen, s
     let ghost = Color::srgb8(38, 42, 48, 255);
     let rule = Color::srgb8(26, 28, 32, 255);
     let mut img = None;
-    for _ in 0..16 {
+    for _ in 0..MAX_GLYPH_PASSES {
         {
             let mut p = kit.begin_frame(&layout);
             p.fill(
