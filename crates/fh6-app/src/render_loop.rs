@@ -1533,7 +1533,8 @@ mod tests {
     #[test]
     fn the_limiter_light_rounds_start_again_when_the_menu_reopens() {
         let cfg = AppConfig::default();
-        let mut host = OsdHost::new(&Tokens::default(), Box::new(fh6_osd::ConfigOnlyFit));
+        let tokens = fh6_kit::Tokens::default();
+        let mut host = OsdHost::new(&tokens, Box::new(fh6_osd::ConfigOnlyFit));
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
         assert!(host.focus_row(model::Tab::Cluster, model::RowId::LimiterStyle, &cfg));
         let mut dyno = LiveDynoGenerator::new();
