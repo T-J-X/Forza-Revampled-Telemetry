@@ -78,7 +78,15 @@ impl Art {
 
 /// `<name>_0.png` and on, if all of them are there.
 fn load_set<const N: usize>(setup: &mut Setup<'_>, name: &str) -> Option<[ImageId; N]> {
-    let ids: Vec<ImageId> = (0..N).map_while(|i| load(setup, &format!("{name}_{i}.png"))).collect();
+    let ids: Vec<ImageId> = (0..N).filter_map(|i| load(setup, &format!("{name}_{i}.png"))).collect();
+    if (1..N).contains(&ids.len()) {
+        tracing::warn!(
+            set = name,
+            there = ids.len(),
+            of = N,
+            "a KoenigseggGyro set is not whole and is not shown"
+        );
+    }
     ids.try_into().ok()
 }
 

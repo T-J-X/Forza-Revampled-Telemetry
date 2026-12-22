@@ -70,6 +70,8 @@ Done when: `HANDOVER.md` answers every closing line, the panel has run, each con
 
 ## Next round
 
+- BOOST and the gear on a car without a turbo or without gears: hide the fan, show D. First a real packet of such a car, to see what the game sends (rule 1).
+- The G-meter, when it is rendered again: two lamps of its window lie in one plane (`hang` in the recipe); keep them a few px apart.
 - The G-meter, when it is rendered again for another reason: a comb of six teeth, 0.01 to 0.02 deep, where the light ends at ten o'clock. It does not show at 1:1 (Tools · Asset check, 2026-12-22 16:57 UTC).
 - The frame, when it is rendered again for another reason: the stroke in the right corner is 23 px long and fades over its last 9; on photo 03 it is bright for about 30 px and has a faint tail of about 25 more.
 - The airbag's ring, in the same case: with the light at -110 its left pane ends in a step of 15 x 4 px, because the lamp's own reflection sticks out below it (Tools · Asset check, 2026-12-22 19:12 UTC).

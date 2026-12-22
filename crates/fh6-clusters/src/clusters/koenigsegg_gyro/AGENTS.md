@@ -50,7 +50,7 @@ You send it back when:
 - **The crown** carries the driver's own name where the car has JESKO. It is blank when no name is set, and when the panel under the band already shows the name (Lead · Design, 2026-12-22).
 - **Corners** carry throttle, brake, lateral and longitudinal G. The real coolant, oil and fuel gauges have no data in the game (Lead · Design, 2026-12-16).
 - **Both rev rows** fill from the foot up to the gear, lime past the shift point (Lead · Design, 2026-12-16).
-- **The trip pair** is the shared trip computer's distance in this car (`Signals::trip`), and the part of it since the car last stood. The boost fan is hidden on a car with no turbo.
+- **The trip pair** is the shared trip computer's distance in this car (`Signals::trip`), and the part of it since the car last stood. The boost fan stays, empty, on a car with no turbo: what the game sends for one has not been seen yet, and nothing here guesses it (`HANDOVER.md`, "Departures").
 - **The shift colour** is the real screen's lime and never comes from the car's brand (Lead · Design, rule F, 2026-12-22). The dash keeps its own palette unless the driver picks a custom one.
 - **Light:** the three renders glide with the spring-smoothed lateral G (Lead · Design, stage 4). **Colour:** its own token palette `koenigseggGyro`, indigo and lime.
 

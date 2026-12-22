@@ -41,7 +41,6 @@ The code follows **board v5 final (2026-12-22)**, on Penpot page `07 · Koenigse
 - The white is the kit's ink (`#F4F7FB`); the boards were drawn with `#F2EEF8`.
 - The gear is white in every gear, as on the car. The kit's red R and grey N would be hard to read on violet.
 - In km/h the compact layout sets `KM/H` 0.86 wide, so that it stands on the tile's foot as `MPH` does. In hp the full layout reads `(hp)`, spaced on the ring as closely as `(kW)`.
-- Above 9,999 rpm the full layout sets five figures closer together; no full board shows a fifth.
 
 | Board v5 final | ID |
 |---|---|
@@ -62,11 +61,12 @@ The code follows **board v5 final (2026-12-22)**, on Penpot page `07 · Koenigse
 | compact, 07 tenth gear | `22c762b5-3bf7-800c-8009-228d8649dfec` |
 | Notes v5 final | `22c762b5-3bf7-800c-8009-228d8669f336` |
 
-Two later boards change one thing each and stand below it:
+Three later boards change one thing each and stand below it:
 
 | Board | What changes | IDs | Sources in `D:\FH6\dashes\koenigsegg_gyro\boards\` |
 |---|---|---|---|
 | v5d, y 17200 | the mark on the panel: the maker's lettering alone on a Koenigsegg, every other logo as large as the panel allows | full `58f9dcdc-2b37-80ed-8009-2315ba0af05b` (Koenigsegg), `…2315bb9289c5` (Toyota); compact `…2315bcf32c92`, `…2315be2befd3` | `v5d_logo_panel\` |
 | v5e, y 20600 | the picture lies behind glass, the metal is about one stop darker, and no white line stands on a cell's end | full `9010b1f4-e179-80a7-8009-23245fbc1106` (Koenigsegg), `…232462dc3318` (Toyota) | `v5e_glass\`; `glass.py` lays the glass over the drawing in linear light, with the numbers of `glass.rs` |
+| v5f, y 23900 | five rpm figures in the full layout, for cars that rev past 9,999 rpm: 35 px tall and 31.9 px apart, so that no two touch | now and new side by side `ebf64f0d-8470-8031-8009-23472f917203` | `v5f_five_figures\` |
 
 Earlier boards stay on the same page: v1 at y 0 and 2600 (2026-12-01, variants A and B), v3 at y 5200, v4 at y 8400 (2026-12-16). Their files are in `D:\FH6\dashes\koenigsegg_gyro\boards\v1` to `v4`, with Lead · Design's reviews beside them. v2 was never on Penpot.

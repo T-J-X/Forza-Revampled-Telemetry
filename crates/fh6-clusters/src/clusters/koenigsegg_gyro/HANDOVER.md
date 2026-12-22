@@ -29,6 +29,7 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 - Compact layout: R0 PASS, 08:26 UTC (`…\boards\v5c_review_orch-reviewers\FINDINGS.md`), with three small changes, all three on the boards and in the code.
 - Board v5d, the mark on the panel, at y 17200: full on a Koenigsegg `58f9dcdc-2b37-80ed-8009-2315ba0af05b` and on a Toyota `…2315bb9289c5`, compact `…2315bcf32c92` and `…2315be2befd3`, notes `…2315be5d50e4`. Orchestrator · Hypercar's yes 20:10 UTC, Lead · Design's 20:12 UTC.
 - Board v5e, the cover glass and the darker metal, at y 20600: full on a Koenigsegg `9010b1f4-e179-80a7-8009-23245fbc1106` and on a Toyota `…232462dc3318`, notes `…2324631262f8`. It draws the Project Lead's order of 20:10 UTC (after TJX's film) and the metal ruled at 20:11 and 20:13 UTC. The compact layout has neither, so its board stays v5d.
+- Board v5f, five rpm figures in the full layout, at y 23900: now and new side by side `ebf64f0d-8470-8031-8009-23472f917203`, notes `…2347300214e2`. Drawn after the Rust review (its finding 2).
 
 ## Departures
 
@@ -48,9 +49,11 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 
 **From the board:** state 06 (steer 55) shows the frame at 4.0°; the code leans 3.5° there. Deliberate, with Orchestrator · Hypercar's yes (2026-12-22 13:14 UTC), and no new board. The figures' white is the kit's ink, `#F4F7FB` (board `#F2EEF8`), and the glass's ground `#09061F` (board `#08071A`, 5 levels less blue). Details the boards do not show: `README.md`, "Where the code departs from the board".
 
+**From the research plan:** on a car without a turbo BOOST stays and stands empty, and an electric car shows 1 and not D. What the game sends for such cars has not been seen in a real packet (rule 1), so nothing here guesses it.
+
 ## Telemetry
 
-`race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost`; the row in `docs/TELEMETRY_USAGE_MATRIX.md`, held by `g2_g3_dashes_read_exactly_the_inputs_the_matrix_declares`. All of them are among the fields the synthetic packets cover. Derived, and nothing else is: the trip pair (distance since the drive began and since the car last stood, integrated from the speed), and the full scale of POWER and BOOST (the most this car has shown).
+`race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost`; the row in `docs/TELEMETRY_USAGE_MATRIX.md`, held by `g2_g3_dashes_read_exactly_the_inputs_the_matrix_declares`. All of them are among the fields the synthetic packets cover. Derived, and nothing else is: the trip pair (distance since the drive began and since the car last stood, integrated from the speed), and the full scale of POWER and BOOST (the most this car has shown while driving; POWER's is the shared trip's).
 
 ## Direction check (2026-12-22, look 9, 4b10b2d8)
 
@@ -240,7 +243,7 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 - IM7 yes. The light on the pendulum's cap stays on the room's upper side at all five turns (same file), and the frame's room stands still while it leans (`the_room_stands_still_while_the_frame_leans`; its pictures end at 3 degrees of the 4). Between two pictures the light runs along the flanks, the edges and the left lip and turns in the crown and the ring, so it shows in one place and not twice (`mirrored.rs`; `sheets\a_light_drift.png`).
 - IM8 yes for the pendulum: a live shadow away from the key light, none baked in. The frame lies on black glass, where a shadow cannot show.
 - IM9 yes. `the_frame_follows_the_wheel_without_passing_it_and_comes_to_rest_on_it`, `the_pendulum_hangs_at_45_degrees_at_one_g_and_comes_to_rest` (its small swing past is asked for).
-- IM10 yes: there is no start-up show; every part stands on its value on the first frame and after a gap of 0.09 s (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`).
+- IM10 yes: there is no start-up show; every part stands on its value on the first frame and after a gap of 0.09 s, the lamps over the metal too (`every_part_is_in_place_on_the_first_frame_after_a_gap_and_after_loading`, `the_light_is_in_place_on_the_first_frame_and_after_a_gap`).
 - IM11 yes: only the two arrow heads flash (V22).
 - IM12 yes in code: `animating()` ends with the last movement, and there is no flourish to leave out.
 
@@ -267,7 +270,7 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 
 - V5 yes. Seed 28417, one reader: gear, rpm zone and lights right on all eight frames; 75, 86, 92 and 103 mph against 75.4, 85.8, 92.5 and 103.0.
 - V7 yes (`sheets\e_stages_glance_squint.png`). In the squint view too: a violet ring at idle, partly white in cruise and build-up, whole and white with chevrons at the shift, grey on the limiter, and the arrow heads lit or dark.
-- V8 yes. Trip 24 px, rpm 38.8, speed 43, gear 52; compact 50, 88 and 168 (floors 17.7 and 40). The thinnest stroke is 2.9 px.
+- V8 yes. Trip 24 px, rpm 38.8 (35 with five figures), speed 43, gear 52; compact 50, 88 and 168 (floors 17.7 and 40). The thinnest stroke is 2.9 px.
 - V9 yes. The limiter's flash map holds the two arrow heads and no digit.
 - V11 no by the letter, by rulings: `static` joins all still parts into one area, p95 0.439 (cap 0.20). In it are the print at its one constant 0.45 (board v5b, R0 PASS), the lime face at 0.27 (0.28 allowed, a printed dial) and figures that are the same in all four states. The metal alone: p95 0.200, brightest 0.319; what never changes in it 0.095. Static is dimmer than live (p95 0.927). Face light Dim and Dark take the print to 0.30 and 0.195.
 - V12 yes. No red; white 4 to 7 % of the picture (`index.html`); every stage reads without its colour (`checks\cvd_03_redline_strobe`).
@@ -303,7 +306,7 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 - DGM11 yes. Limiters from 4,500 to 20,500 drawn; `hostile_values_leave_every_part_finite`; siblings in `RESEARCH.md` section 9, point 9.
 - DGM12 yes. One view, so no switch between two; the pictures load once in `make`, and `warm_frames_do_not_allocate` passes.
 - DGM13 yes for the pictures (as V26; no `*.actual.png` in the folder); the second, unchanged run on the final head is still to come.
-- DGM14 in part. Nothing replays after a gap (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`), and gear 10 fits (board 07, `every_figure_holds_its_size_and_its_place`). No strobe runs on over the new gear and the arrows are dark on its second frame, but the chevrons are not dark at once: RL10's tail, under 15 % after 50 ms and just visible up to frame 49.
+- DGM14 in part. Nothing replays after a gap (`every_part_is_in_place_on_the_first_frame_after_a_gap_and_after_loading`), and gear 10 fits (board 07, `every_figure_holds_its_size_and_its_place`). No strobe runs on over the new gear and the arrows are dark on its second frame, but the chevrons are not dark at once: RL10's tail, under 15 % after 50 ms and just visible up to frame 49.
 
 ## Second opinions (once each, on look 9)
 
@@ -321,6 +324,29 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 - 1.4.1 yes: every stage reads in the luminance-only view (`checks\cvd_03_redline_strobe`).
 - 2.3.1 yes: the figures are under V22. The driver can also choose a 2 Hz breath or a steady light instead of the strobe.
 - Motion that no data drives: none in the dash. The app's own pixel orbit against burn-in moves every dash alike.
+
+## Rust review (one fresh reader, read only, on eec14cc7, 2026-12-22 23:04 UTC)
+
+The `rust-review` skill with `rust-skills`, over the module and its recipe. Each of the 16 findings was checked in the code before anything changed; every fix in the dash that a test can hold has one that failed before it.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | POWER filled against a peak the dash kept itself: after a change of camera 150 kW filled the row, and the menu's sample engine (450 kW) stayed in it. BOOST kept the sample engine too | fixed: POWER's full scale is the shared trip's peak, and only driving moves either (`a_gauge_is_full_at_the_most_the_car_has_shown_while_driving`). POWER now reads 0.17, 0.69 and 0.17 in states 02 to 04, nearer to the board (0.3, 0.85, 0.2), so those three goldens were drawn again |
+| 2 | Five rpm figures overlapped in the full layout, by up to 3.4 px | fixed, on board v5f first: 35 px tall, 31.9 px apart. The test now holds Russo One's widest digit, 0.886 of the cap |
+| 3 | BOOST is not hidden on a car without a turbo, though three pages said so | the pages say what is built; "Departures" above, and "Next round" in `TASK.md` |
+| 4 | The lamps over the metal swept in for 0.15 s when the dash came on in a bend, and `animating()` did not know them | fixed (`the_light_is_in_place_on_the_first_frame_and_after_a_gap`) |
+| 5 | The recipe wrote its runtime files before the plate gate had decided | fixed: nothing is written before the whole run has passed, and a look test writes to the scratch folder |
+| 6 | A new weave under the old name was taken from the render cache | fixed: the material carries the fingerprint of both textures |
+| 7 | The test that the core stays level drew the core alone, so a core that leaned with the frame would have passed | fixed: it compares the whole screen piece by piece. With the core moved into the frame's turn it fails |
+| 8 | The second trip figure could count from the place where the previous car stood | fixed (`the_stint_never_counts_from_another_cars_place`) |
+| 9 | A `levels.txt` that cannot be read, or holds a word for a number, counted as none | fixed: an error |
+| 10 | A typing error in `--only` built nothing and reported success | fixed: an error |
+| 11 | Two lamps of the G-meter's window lie in one plane | next round, with the next render of the G-meter; its plate has passed as it is |
+| 12 | The rpm hold kept up to 67 rpm on the figures and the ring when the engine stood still | fixed (`an_engine_that_stands_reads_nothing`) |
+| 13 | One missing picture dropped its whole set without a word in the log | fixed: a warning with the set's name |
+| 14 | Four comments and two test names here were out of date | fixed |
+| 15 | Second copies of shared code | fixed: `fh6_kit::math::smoothstep`, `fh6_core::trip::MOVING_MS` and `common::SpeedReadout` in their place |
+| 16 | Three small things in the recipe | two fixed: the procedural weave that only a test used is gone, and the ledger names the models that are installed. The limit on lamps stays where it is, after a room is built and before Blender starts, because every loop that adds a lamp counts in whole numbers |
 
 ## Verification output
 

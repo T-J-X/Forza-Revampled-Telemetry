@@ -63,6 +63,8 @@ use motion::{Motion, Raw};
 
 /// The token family holding this dash's own colours (`data/design_tokens.json`).
 const PALETTE_KEY: &str = "koenigseggGyro";
+/// The light stands still when a frame turns it by less than this (radians).
+const LIGHT_REST: f32 = 1e-4;
 
 /// The faces, resolved once when the dash is built.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -95,6 +97,8 @@ pub struct KoenigseggGyro {
     hyst: f32,
     gear: HeroGear,
     light: VirtualLight,
+    /// The light is still on its way to where the lateral G puts it.
+    light_moves: bool,
 }
 
 impl KoenigseggGyro {
@@ -126,6 +130,7 @@ impl KoenigseggGyro {
             hyst: t.rev_stages.hysteresis_rpm,
             gear: HeroGear::new(t),
             light: VirtualLight::new(t),
+            light_moves: false,
         }
     }
 
@@ -164,9 +169,12 @@ impl Cluster for KoenigseggGyro {
         };
         if self.motion.update(&sig, raw, input.limiter_style, self.hyst, input.dt) {
             self.gear.snap(sig.gear);
+            self.light = settled_light(input.tokens, sig.g_lat);
         }
         self.gear.update(sig.gear, 0.0, dt);
+        let before = self.light.angle();
         self.light.update(sig.g_lat, dt);
+        self.light_moves = (self.light.angle() - before).abs() > LIGHT_REST;
     }
 
     /// The full layout: the car's screen in its frame, with the G-meter. The compact one is the face of
@@ -187,8 +195,18 @@ impl Cluster for KoenigseggGyro {
     }
 
     fn animating(&self) -> bool {
-        self.motion.moving() || self.gear.animating()
+        self.motion.moving() || self.gear.animating() || self.light_moves
     }
+}
+
+/// The light at rest on a lateral G. Its spring takes a quarter of a second a step at most, and two
+/// seconds are thirteen of its periods.
+fn settled_light(tokens: &Tokens, g_lat: f32) -> VirtualLight {
+    let mut light = VirtualLight::new(tokens);
+    for _ in 0..8 {
+        light.update(g_lat, 0.25);
+    }
+    light
 }
 
 /// `v`, or 0 when it is not a number, counted as a repair for the dash gates' G5.

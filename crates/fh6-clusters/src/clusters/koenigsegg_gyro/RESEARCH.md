@@ -118,7 +118,7 @@ Computed (`python3`). Our reading: whether FH6 reduces steer input with speed is
 | Digital rpm on the band | `rpm` | verified | integer, held within 0.8 % of the limiter, 60 rpm at least (first 60 rpm; see HISTORY, 2026-12-22) |
 | Segment ring | `rpm`, `idle_rpm`, `max_rpm`, `shift_rpm` | verified | segments lit = floor(n × rpm / max_rpm), `ribbon` spring |
 | POWER (kW) arc | `power` | verified | power ÷ peak power seen this session (learned), unit `signals.power_unit` |
-| BOOST (bar) arc | `boost` | verified | psi × 0.0689476 bar (12 psi = 0.83 bar, Computed); hidden for NA cars and EVs |
+| BOOST (bar) arc | `boost` | verified | psi × 0.0689476 bar (12 psi = 0.83 bar, Computed). The plan was to hide it for NA cars and EVs; not built (`HANDOVER.md`, "Departures") |
 | Speed | `speed` | verified | tabular, km/h or mph from config |
 | Trip pair under the wordmark | `race_progress.distance_traveled` | decoded, offset confirmed at check C | km or mi; fallback ∫ speed dt from `timestamp` |
 | Fuel edge scale (E to F) | `fuel` | decoded, offset confirmed at check C | 0..1 assumed, **unconfirmed** units; fallback: hide |
@@ -143,7 +143,7 @@ Computed (`python3`). Our reading: whether FH6 reduces steer input with speed is
 
 - **Max rpm 0 or tiny:** `Signals` floors max at 1; draw the segments empty and the digits only. **Idle near max:** segments start from idle, so a car with idle 90% of max shows a short live range, not a full ring.
 - **12,000+ rpm:** the digital rpm needs five digits; size the band for 5. **Diesel 4,500:** fewer segments lit, same geometry. Scale always from the driven car's max (CATALOG, "Rev scales follow the car").
-- **EVs and the Regera:** the Regera has a single-speed direct drive (its own cluster shows R N D, Photo 4); when gear stays 1 and `num_cylinders` is 0 (decoded), show **D**; hide BOOST.
+- **EVs and the Regera:** the Regera has a single-speed direct drive (its own cluster shows R N D, Photo 4); when gear stays 1 and `num_cylinders` is 0 (decoded), show **D**; hide BOOST. Not built, because no real packet of such a car has been seen (`HANDOVER.md`, "Departures").
 - **Reverse:** R in `warning`. **Neutral:** N at 72% ink. **Gear above 10:** two digits, the numeral box sized for "10".
 - **Units:** km/h or mph and kW or hp from `AppConfig`; the real screen prints "km/h" and "kW" (Photo 2), so print the user's unit in the same place.
 - **Limiter bounce (about 50 rpm a frame):** hysteresis of 0.8 % of the limiter (60 rpm at least) on the digits and on the end of the ring's light, so neither a 50 rpm bounce nor a held shift point (60 rpm a frame at 8,700) flickers.

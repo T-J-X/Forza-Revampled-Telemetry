@@ -3,6 +3,7 @@
 //! ring. Local px round the dash's pivot, y down; angles in degrees from 12 o'clock, clockwise, on
 //! the right-hand side (the left mirrors them). Nothing here draws, and nothing keeps a state.
 
+use fh6_kit::math::smoothstep;
 use fh6_kit::{vec2, Layout, Rect, Vec2};
 
 /// The two sides of everything that comes in pairs: left and right.
@@ -87,8 +88,7 @@ pub(super) fn lit(cell: [f32; 2], head: f32) -> Option<[f32; 2]> {
 /// half. At full light its first pixel or two would stand on the cell's end as a white line.
 pub(super) fn rise(cell: [f32; 2], part: [f32; 2]) -> f32 {
     const WHOLE: f32 = 1.5;
-    let t = ((part[1] - part[0]) / WHOLE.min(cell[1] - cell[0])).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    smoothstep(0.0, WHOLE.min(cell[1] - cell[0]), part[1] - part[0])
 }
 
 /// The band across the middle: half height, tip and the length of its pointed ends.
@@ -621,9 +621,9 @@ pub(super) const FULL: Geom = Geom {
             step: 34.4,
         },
         Figures {
-            at: vec2(-12.0, 0.0),
-            cap: 38.8,
-            step: 31.0,
+            at: vec2(-13.0, 0.0),
+            cap: 35.0,
+            step: 31.9,
         },
     ],
     panel: Panel {
@@ -1092,11 +1092,13 @@ mod tests {
             assert!(figures.cap >= floor, "{figures:?} is under {floor}");
         }
         for g in [FULL, COMPACT] {
-            // Four and five rpm figures (Russo One's digits are 0.81 of the cap wide) stay between the arrows.
+            // Four and five rpm figures stay between the arrows, and two of Russo One's widest digit, the
+            // 4 with 0.886 of the cap, do not touch.
+            const WIDEST: f32 = 0.886;
             for (n, f) in [4, 5].into_iter().zip(g.rpm) {
-                let half = 0.5 * ((n - 1) as f32 * f.step + 0.84 * f.cap);
+                let half = 0.5 * ((n - 1) as f32 * f.step + WIDEST * f.cap);
                 assert!(f.at.x.abs() + half < g.arrow.far(), "{n} figures: {half}");
-                assert!(f.step > 0.78 * f.cap, "{n} figures touch");
+                assert!(f.step > WIDEST * f.cap, "{n} figures touch");
                 // `rpm` is 2.02 em wide, at 0.7 of an em to the cap.
                 let word = RPM_WORD.at.x - 0.5 * 2.02 * RPM_WORD.cap / 0.7;
                 assert!(

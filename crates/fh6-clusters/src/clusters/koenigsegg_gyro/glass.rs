@@ -15,7 +15,7 @@ use super::KoenigseggGyro;
 const WINDOW: Range<f32> = 128.0..246.0;
 const LEAN: f32 = -0.6;
 const END: f32 = 80.0;
-/// How soft its edges are (sigma, px), and its light at the brightest: a seventh of what the house allows
+/// How soft its edges are (sigma, px), and its light at the brightest: an eighth of what the house allows
 /// a light that never moves.
 const SOFT: f32 = 14.0;
 const LIGHT: Color = Color {

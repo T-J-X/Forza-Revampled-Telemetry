@@ -95,13 +95,23 @@ impl Bench {
     /// Records the frame `draw` makes at `anchor`, once every glyph in it is in the atlas, and returns
     /// where it drew and its fingerprint.
     fn record(&mut self, anchor: Vec2, draw: impl Fn(&mut Painter<'_>, &Layout)) -> (Rect, u64) {
+        self.read(anchor, draw, |scene| (scene.bounds(), scene.fingerprint()))
+    }
+
+    /// What `of` reads off the frame `draw` makes at `anchor`, once every glyph in it is in the atlas.
+    fn read<T>(
+        &mut self,
+        anchor: Vec2,
+        draw: impl Fn(&mut Painter<'_>, &Layout),
+        of: impl Fn(&fh6_kit::Scene) -> T,
+    ) -> T {
         let layout = Layout::centered(anchor, 1.0, TARGET);
         for _ in 0..64 {
             draw(&mut self.kit.begin_frame(&layout), &layout);
             let scene = self.kit.scene();
             if scene.missing_glyph_count() == 0 {
                 assert_eq!((scene.dropped(), scene.non_finite_count()), (0, 0));
-                return (scene.bounds(), scene.fingerprint());
+                return of(scene);
             }
             let mut encoder = self
                 .device
@@ -204,8 +214,33 @@ fn both_layouts_show_every_live_value() {
     }
 }
 
+/// The lamps stand where the lateral G puts them on the first frame: nothing sweeps over the metal when
+/// the dash comes on in a bend, or comes back after a gap.
+#[test]
+fn the_light_is_in_place_on_the_first_frame_and_after_a_gap() {
+    let mut bench = Bench::new();
+    let config = AppConfig::default();
+    let (bend, straight) = (STATES[3].telemetry(), STATES[0].telemetry());
+    let mut settled = bench.settled(&bend, &config);
+    bench.drive(&mut settled, &mut Driver::new(), &bend, &config, 120);
+    let placed = |dash: &KoenigseggGyro| (dash.light.angle() - settled.light.angle()).abs() < 1e-3;
+    let mut dash = KoenigseggGyro::new(&mut bench.kit.setup(&bench.device, &bench.queue, None));
+    bench.drive(&mut dash, &mut Driver::new(), &bend, &config, 1);
+    assert!(placed(&dash), "on the first frame it stands at {}", dash.light.angle());
+    bench.drive(&mut dash, &mut Driver::new(), &straight, &config, 120);
+    assert!(!placed(&dash) && !dash.animating());
+    // A new driver's first step takes no notice of the last one's time, so the race flag makes the gap.
+    let mut driver = Driver::new();
+    let mut paused = straight.clone();
+    paused.is_race_on = 0;
+    bench.drive(&mut dash, &mut driver, &paused, &config, 1);
+    bench.drive(&mut dash, &mut Driver::new(), &bend, &config, 1);
+    assert!(placed(&dash), "after a gap it stands at {}", dash.light.angle());
+}
+
 /// Level has no lag: on every frame of a sweep from lock to lock, while the frame is still on its way
-/// too, the ring and all that stands in it is drawn just as with the wheel straight.
+/// too, the ring and all that stands in it is drawn just as with the wheel straight, by itself and in
+/// the whole screen, whose own pieces lean.
 #[test]
 fn the_core_stays_level_while_the_wheel_sweeps_from_lock_to_lock() {
     let mut bench = Bench::new();
@@ -219,18 +254,54 @@ fn the_core_stays_level_while_the_wheel_sweeps_from_lock_to_lock() {
     let core = |bench: &mut Bench, dash: &KoenigseggGyro| {
         layouts.map(|g| {
             let c = Colors::new(&dash.palette, dash.face, &g);
-            bench.record(vec2(1920.0, 1080.0), |p, _| dash.draw_core(p, &g, &c)).1
+            bench.read(
+                vec2(1920.0, 1080.0),
+                |p, _| dash.draw_core(p, &g, &c),
+                fh6_kit::Scene::piece_prints,
+            )
         })
+    };
+    let screen = |bench: &mut Bench, dash: &KoenigseggGyro| {
+        layouts.map(|g| {
+            bench.read(
+                vec2(1920.0, 1080.0),
+                |p, _| dash.draw_screen(p, &g),
+                fh6_kit::Scene::piece_prints,
+            )
+        })
+    };
+    // The longest run of pieces that two frames draw alike. The core's follow each other, so in the whole
+    // screen it is never shorter than they are.
+    let alike = |a: &[u64], b: &[u64]| {
+        let count = |(most, run): (usize, usize), (a, b)| {
+            let run = if a == b { run + 1 } else { 0 };
+            (most.max(run), run)
+        };
+        a.iter().zip(b).fold((0, 0), count).0
     };
     // Once round fills the atlas.
     core(&mut bench, &dash);
-    let level = core(&mut bench, &dash);
+    screen(&mut bench, &dash);
+    let (level, straight) = (core(&mut bench, &dash), screen(&mut bench, &dash));
     let (mut least, mut most) = (0.0_f32, 0.0_f32);
     for steer in (-127..=127).step_by(8).chain((-127..=127).rev().step_by(16)) {
         packet.steer = steer;
         bench.drive(&mut dash, &mut driver, &packet, &config, 1);
         assert_eq!(core(&mut bench, &dash), level, "steer {steer}");
         let lean = dash.motion.frame.angle().to_degrees();
+        for ((whole, then), part) in screen(&mut bench, &dash).iter().zip(&straight).zip(&level) {
+            let same = alike(whole, then);
+            assert_eq!(whole.len(), then.len());
+            assert!(
+                same >= part.len(),
+                "at {lean} degrees {same} pieces stay level of {}",
+                part.len()
+            );
+            assert!(
+                lean.abs() < 0.1 || same < whole.len(),
+                "at {lean} degrees nothing leans"
+            );
+        }
         (least, most) = (least.min(lean), most.max(lean));
     }
     assert!(least < -2.0 && most > 2.0, "the frame leaned {least} to {most}");

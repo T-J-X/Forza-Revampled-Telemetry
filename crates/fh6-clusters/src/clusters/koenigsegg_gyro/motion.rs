@@ -1,13 +1,13 @@
 //! What moves on the Koenigsegg Gyro, and how: the motion plan of `SKILLS.md` as code. One value
-//! per part and frame, taken from this frame's telemetry; nothing here draws, keeps a clock of
-//! its own or allocates.
+//! per part and frame, taken from this frame's telemetry; nothing here draws or allocates, and the
+//! only clock is the limiter light's ([`StrobeClock`]).
 //!
 //! | Part | Driven by | Model |
 //! |---|---|---|
 //! | [`Motion::frame`]: frame, screen, corners, pointers | steer | 4° × tanh(steer / 40), critically damped at 12 rad/s (orch-hypercar, 2026-12-22; token `parallax`) |
 //! | [`Motion::pendulum`]: the G-meter's bar, needle and shadow | lateral G | hangs along the felt force, ±70° (RESEARCH 4.3), 0.5 s, ζ 0.6 (a guess, marked so there) |
-//! | [`Revs`]: ring cells, arrows, chevrons, noses' rim | raw rpm, shift point, limiter | none: light has no inertia; the chevrons go out in 25 ms |
-//! | [`Gauge`]: POWER and BOOST | power, boost | `Smoothed`, 0.10 s |
+//! | [`Revs`]: ring cells, arrows, chevrons, noses' rim | raw rpm, shift point, limiter | none: light has no inertia; the chevrons fade out with a time constant of 25 ms and are dark within 0.25 s |
+//! | [`Gauge`]: POWER and BOOST | power, boost, the most the car has shown while driving | `Smoothed`, 0.10 s |
 //! | [`Digits`] | rpm, speed | hysteresis, 0.8 % of the limiter (60 rpm at least) and 0.6: figures tell the truth, also in a bounce |
 //! | [`Trip`] | the shared trip computer, speed | none |
 //!
@@ -26,11 +26,13 @@
 //! Every part snaps to the telemetry on the first frame, when the race starts or stops, after a gap
 //! of [`RESUME_DT`], and on a frame that takes no time, which is what a dash gets while it still loads
 //! (`FrameInput::held`): it was hidden, so nothing sweeps to catch up.
+use fh6_core::trip::MOVING_MS;
 use fh6_kit::{
     Hysteresis, LimiterStyle, Signals, Smoothed, SpeedUnit, Spring, SpringSpec, Strobe, StrobeClock, MIN_LIMITER_RPM,
 };
 
 use super::finite;
+use crate::common::SpeedReadout;
 
 /// The most the frame leans (degrees), and the steer (−127..=127) that sets how it gets there: a tenth
 /// of a degree per unit at first, then easing into its stop, so full lock still leans further than a
@@ -53,18 +55,16 @@ const REST: f32 = 1e-4;
 /// A gap in updates at least this long (s) ends in a snapped frame.
 pub(super) const RESUME_DT: f32 = 0.09;
 /// The rpm digits and the end of the ring's light hold within this share of the limiter; the digits
-/// within 60 rpm at least, and the speed digits within 0.6 of a unit.
+/// within 60 rpm at least. Under [`STANDS_RPM`] the engine stands and nothing is held.
 const REV_HOLD: f32 = 0.008;
 const RPM_HOLD: f32 = 60.0;
-const SPEED_HOLD: f32 = 0.6;
+const STANDS_RPM: f32 = 1.0;
 /// The smallest full scales: 100 kW and 1 bar, so the first frames do not fill a gauge.
 const POWER_FLOOR_W: f32 = 100_000.0;
 const BOOST_FLOOR_BAR: f32 = 1.0;
 const PSI_PER_BAR: f32 = 14.503_77;
 /// G at the end of the corner scales.
 const G_FULL: f32 = 2.0;
-/// Under this speed (m/s) the car stands, and the stint starts again.
-const STANDING: f32 = 0.5;
 
 /// The frame's spring: critically damped at 12 rad/s.
 const FRAME_SPRING: SpringSpec = SpringSpec {
@@ -192,7 +192,8 @@ impl Revs {
 
         self.fill = if known {
             let light = (finite(sig.light_rpm()) / max).clamp(0.0, 1.0);
-            self.fill.clamp(light, (light + REV_HOLD).min(1.0))
+            let hold = if rpm < STANDS_RPM { 0.0 } else { REV_HOLD };
+            self.fill.clamp(light, (light + hold).min(1.0))
         } else {
             0.0
         };
@@ -236,18 +237,16 @@ fn rpm_hold(limiter_rpm: f32) -> f32 {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Digits {
     pub rpm: i64,
-    pub speed: i64,
+    pub speed: SpeedReadout,
     rpm_hold: Hysteresis,
-    speed_hold: Hysteresis,
 }
 
 impl Default for Digits {
     fn default() -> Self {
         Self {
             rpm: 0,
-            speed: 0,
+            speed: SpeedReadout::new(),
             rpm_hold: Hysteresis::new(0.0, RPM_HOLD),
-            speed_hold: Hysteresis::new(0.0, SPEED_HOLD),
         }
     }
 }
@@ -255,18 +254,19 @@ impl Default for Digits {
 impl Digits {
     fn update(&mut self, sig: &Signals, snap: bool) {
         let rpm = finite(sig.rpm).clamp(0.0, 99_999.0);
-        let speed = finite(sig.speed).clamp(0.0, 999.0);
         if snap {
+            self.speed = SpeedReadout::new();
+        }
+        if snap || rpm < STANDS_RPM {
             self.rpm_hold = Hysteresis::new(rpm, RPM_HOLD);
-            self.speed_hold = Hysteresis::new(speed, SPEED_HOLD);
         }
         self.rpm_hold.threshold = rpm_hold(sig.limiter_rpm);
         self.rpm = self.rpm_hold.update(rpm);
-        self.speed = self.speed_hold.update(speed);
+        self.speed.update(finite(sig.speed));
     }
 }
 
-/// A gauge filled to a share of the most this car has shown.
+/// A gauge filled to a share of the most this car has shown while driving.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Gauge {
     floor: f32,
@@ -285,13 +285,19 @@ impl Gauge {
         }
     }
 
-    fn update(&mut self, value: f32, step: Step) {
+    /// `most` is the highest value the shared trip knows, 0 where it keeps none: it goes on counting
+    /// while another dash or none is shown. Only driving moves the full scale. The sample engine of the
+    /// menu's live view may fill the gauge, but it leaves nothing behind.
+    fn update(&mut self, value: f32, most: f32, step: Step) {
         if step.new_car {
             self.peak = self.floor;
         }
         let value = finite(value).max(0.0);
-        self.peak = self.peak.max(value);
-        self.to = (value / self.peak).clamp(0.0, 1.0);
+        let full = self.peak.max(finite(most)).max(value);
+        if step.racing {
+            self.peak = full;
+        }
+        self.to = (value / full).clamp(0.0, 1.0);
         if !step.snap {
             self.shown.update(self.to, step.dt);
         }
@@ -321,10 +327,10 @@ pub(super) struct Trip {
 }
 
 impl Trip {
-    fn update(&mut self, sig: &Signals, first: bool) {
+    /// `new`: the dash has just come on, or the trip is another car's.
+    fn update(&mut self, sig: &Signals, new: bool) {
         self.total = sig.trip.distance_m.max(0.0);
-        // Another car's trip starts again from nothing.
-        if first || finite(sig.speed_ms).abs() < STANDING || self.total < self.from {
+        if new || finite(sig.speed_ms).abs() < MOVING_MS || self.total < self.from {
             self.from = self.total;
         }
     }
@@ -379,6 +385,7 @@ struct Step {
     dt: f32,
     snap: bool,
     new_car: bool,
+    racing: bool,
 }
 
 /// Every moving part of the dash.
@@ -420,17 +427,18 @@ impl Motion {
     pub fn update(&mut self, sig: &Signals, raw: Raw, style: LimiterStyle, hyst: f32, dt: f32) -> bool {
         let dt = finite(dt).max(0.0);
         let now = (sig.race_on, sig.car_ordinal);
-        self.trip.update(sig, self.last.is_none());
+        self.trip.update(sig, self.last.is_none_or(|last| last.1 != now.1));
         let step = Step {
             dt,
             snap: dt <= 0.0 || dt >= RESUME_DT || self.last.is_none_or(|last| last.0 != now.0),
             new_car: self.last.is_some_and(|last| last.1 != now.1),
+            racing: sig.race_on,
         };
         self.last = Some(now);
         self.revs.update(sig, style, hyst, step);
         self.digits.update(sig, step.snap);
-        self.power.update(raw.watts, step);
-        self.boost.update(raw.psi / PSI_PER_BAR, step);
+        self.power.update(raw.watts, sig.trip.peak_power_w, step);
+        self.boost.update(raw.psi / PSI_PER_BAR, 0.0, step);
         self.corners = Corners::read(sig);
         self.frame.update(tilt_target(raw.steer), dt, step.snap);
         self.pendulum.update(swing_target(sig.g_lat), dt, step.snap);
@@ -543,7 +551,7 @@ mod tests {
             assert_eq!(m.frame.angle(), tilt_target(-127));
             assert_eq!(m.pendulum.angle(), swing_target(1.0));
             assert_eq!((m.power.share(), m.boost.share()), (1.0, 1.0));
-            assert_eq!((m.digits.rpm, m.digits.speed), (4_000, 88));
+            assert_eq!((m.digits.rpm, m.digits.speed.value()), (4_000, 88));
             assert!(!m.moving());
         };
         assert!(b.step(4_000.0));
@@ -896,6 +904,24 @@ mod tests {
         }
     }
 
+    /// The full scale is what the car has shown while driving. POWER's comes from the shared trip, so it
+    /// is there when the dash comes on in the middle of a drive, and the sample engine of the menu's
+    /// live view leaves nothing behind in either gauge.
+    #[test]
+    fn a_gauge_is_full_at_the_most_the_car_has_shown_while_driving() {
+        let mut b = Bench::new(60.0);
+        let mut shares = |racing: bool, watts: f32, bar: f32| {
+            b.sig.trip.peak_power_w = 400_000.0;
+            b.sig.race_on = racing;
+            (b.raw.watts, b.raw.psi) = (watts, bar * PSI_PER_BAR);
+            assert!(b.step(5_000.0), "the race flag has changed");
+            (b.motion.power.share(), b.motion.boost.share())
+        };
+        assert_eq!(shares(true, 100_000.0, 0.5), (0.25, 0.5));
+        assert_eq!(shares(false, 800_000.0, 2.0), (1.0, 1.0));
+        assert_eq!(shares(true, 100_000.0, 0.5), (0.25, 0.5));
+    }
+
     #[test]
     fn twelve_psi_is_083_of_the_smallest_boost_scale() {
         let mut b = Bench::new(60.0);
@@ -935,6 +961,34 @@ mod tests {
         assert_eq!(Trip::shown(9e9, SpeedUnit::Mph), 999);
     }
 
+    /// Another car's trip may already be longer than the place where the last car stood.
+    #[test]
+    fn the_stint_never_counts_from_another_cars_place() {
+        let mut b = Bench::new(60.0);
+        b.sig.speed_ms = 50.0;
+        for (car, metres, stint) in [
+            (1, 500.0, 0.0),
+            (1, 900.0, 400.0),
+            (2, 3_000.0, 0.0),
+            (2, 3_100.0, 100.0),
+        ] {
+            (b.sig.car_ordinal, b.sig.trip.distance_m) = (car, metres);
+            b.step(5_000.0);
+            assert_eq!(b.motion.trip.stint(), stint, "car {car} at {metres} m");
+        }
+    }
+
+    /// The holds are for revs that wobble. Under one rpm the engine stands, or it is an electric car at
+    /// rest, and nothing of the last revs stays.
+    #[test]
+    fn an_engine_that_stands_reads_nothing() {
+        let mut b = Bench::new(60.0);
+        b.step(60.0);
+        assert!(b.motion.digits.rpm == 60 && b.motion.revs.fill > 0.0);
+        assert!(!b.step(0.0));
+        assert_eq!((b.motion.digits.rpm, b.motion.revs.fill), (0, 0.0));
+    }
+
     /// The ring and the figures never show an rpm the car did not have: on the review pull, the
     /// limiter bounce, the upshift and the next climb.
     #[test]
@@ -960,7 +1014,7 @@ mod tests {
                 let hold = rpm_hold(sig.limiter_rpm);
                 assert!((rpm as f32 - sig.rpm).abs() < hold, "{n}/{i}: {rpm} at {}", sig.rpm);
                 assert_eq!(r.look, sig.limiter_held, "{n}/{i}");
-                assert!((m.digits.speed as f32 - sig.speed).abs() <= SPEED_HOLD, "{n}/{i}");
+                assert!((m.digits.speed.value() as f32 - sig.speed).abs() <= 0.6, "{n}/{i}");
             }
         }
     }
@@ -1019,7 +1073,7 @@ mod tests {
                     assert!((0.0..=1.0).contains(&v), "{bad}: {m:?}");
                 }
                 assert!(m.frame.angle().is_finite() && m.pendulum.angle().is_finite(), "{bad}");
-                assert!((0..=999).contains(&m.digits.speed) && (0..=99_999).contains(&m.digits.rpm));
+                assert!((0..=999).contains(&m.digits.speed.value()) && (0..=99_999).contains(&m.digits.rpm));
                 for metres in [m.trip.total, m.trip.stint()] {
                     assert!((0..=999).contains(&Trip::shown(metres, SpeedUnit::Kmh)), "{bad}");
                 }

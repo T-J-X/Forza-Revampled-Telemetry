@@ -467,7 +467,12 @@ impl KoenigseggGyro {
                 figures(p, shown, at, &live(TRIP.cap));
             }
         }
-        figures(p, padded(m.digits.speed, 3, &mut buf), g.speed, &live(g.speed.cap));
+        figures(
+            p,
+            padded(m.digits.speed.value(), 3, &mut buf),
+            g.speed,
+            &live(g.speed.cap),
+        );
         // `KM/H` is set narrower, so that it stands on the tile's foot as `MPH` does.
         let (unit, narrow) = match (g.size, self.sig.unit) {
             (Size::Full, SpeedUnit::Mph) => ("mph", 1.0),
