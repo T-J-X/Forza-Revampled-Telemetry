@@ -1783,7 +1783,7 @@ enum Icon {
 /// Draws `icon` in the `size` box whose top left is `at`.
 fn draw_icon(p: &mut Painter<'_>, icon: Icon, at: Vec2, size: f32, ink: Color) {
     let k = size / 20.0;
-    let w = PRINT_STROKE.min(1.8 * k).max(1.2);
+    let w = ICON_STROKE * k;
     let q = |x: f32, y: f32| at + vec2(x, y) * k;
     let polyline = |p: &mut Painter<'_>, pts: &[Vec2], closed: bool| {
         p.fill(
