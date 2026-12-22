@@ -281,6 +281,12 @@ LIBRARY GAP: computed `aurora_line_colours`, a 16-bit linear table of the three 
 
 **It moves as planned** (motion study of 6.6 s at 60 fps, `boards\preflight\aurora_motion.mp4`; script beside it). Drawn with the same sprites from a made-up drive: pull, shift point, 0.8 s on the limiter, upshift, a corner at 1.05 g with slip, braking at 0.95 g. `visual-review flash` over the limiter hold: only the bead flashes, 30 x 30 px, 3 frames on and 3 off, 674 px² in the worst field of view where 21,526 are allowed. `visual-review motion`: no stall; every large change is an event (shift point, limiter, upshift, a digit).
 
+The same check over the upshift, the corner and the braking (frames 216 to 395) stays inside the 10-degree limit: 13,583 of 21,526 px² in the worst field. The tool's last line, "no taller than the shift strip", says no there, and that line is meant for the limiter hold. What it marks:
+
+- **The MPH label jumped with every digit.** The study sets the speed in proportional digits. The build sets them in equal cells (`common::speed`), so the label moves only when a digit is added or dropped.
+- **The speed's last digit** at 0.95 g of braking, which is the car's real speed changing 20 times a second.
+- **The beads and the rays passing by** while the curtain leans. In steady driving the rays never flash: opposing changes of 0.1 or more in luminance lie 20 px apart at the closest, so they pass slower than 3 Hz up to 60 px/s, which at 0.40 px per metre is 150 m/s.
+
 ### 9.4 Colours on real cars (2026-12-22)
 
 The board uses the default palette. In the game the palette comes from the car's brand (`assets/car_brands/car_brands.json`), and there the look Lead · Design passed breaks (`boards\preflight\P2_brand_colours_1118.png`):
@@ -296,7 +302,7 @@ The board uses the default palette. In the game the palette comes from the car's
 **The rule for the build:**
 
 - **Beads:** the first of the brand's primary, accent and secondary colours that has a chroma of 0.06 or more and lies at least 25° of hue from alarm red (24.8°), 35° from the curtain's green (159°) and 20° from the border's violet (286.2°). It is lifted to an OKLCH lightness of 0.74 or more at the same hue. If none fits, ice blue `#2EE6FF`. Of 693 cars, 434 keep a colour of their brand and 259 get the ice blue (Porsche: the crest's gold).
-- **Shift border:** the nitrogen violet `#7C5CFF` on every brand palette. It follows `palette.shift` only when the driver has set a palette of their own, and falls back to the violet if that colour is within 35° of the curtain's green. This departs from "shift lights stay on the palette", so Lead · Design was asked for a yes or no on 2026-12-22 at 11:19 UTC.
+- **Shift border:** the nitrogen violet `#7C5CFF` on every brand palette. It follows `palette.shift` only when the driver has set a palette of their own, and falls back to the violet if that colour is within 35° of the curtain's green. **RL21, a logged departure** from "shift lights stay on the palette": in this dash the colour comes from the model, because the violet is the nitrogen line at 427.8 nm. Lead · Design, 2026-12-22 11:22 UTC: "Yes: the shift border stays nitrogen violet on every brand palette, and follows `palette.shift` only when the driver has set a palette of their own." The beads' rule has the same yes. TJX has said nothing on it.
 - A unit test runs the rule over every brand palette, a red, a green and a black custom palette, and random ones.
 
 ## 10. Sources

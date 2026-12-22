@@ -57,7 +57,7 @@ From the motion study of 2026-12-22 (RESEARCH.md section 9.3), by the rules of t
 | Upshift fold | `gear` going up | One fold and a brighter patch from the centre outward at 1,900 px/s, fading with 0.5 s | place and light of the sprites |
 | Land | the curtain's light by thirds | None: it is lit by the same numbers | three light-group plates |
 | Keogram | `rpm` over the last 60 s | One column per 63 ms, newest at the right | a ring of columns |
-| Gear and speed | `gear`; `speed` with 0.6 of hysteresis | The new figure is whole on its first frame | `common::hero_gear`, `common::speed` |
+| Gear and speed | `gear`; `speed` with 0.6 of hysteresis | The new figure is whole on its first frame; the speed's digits stand in equal cells, so MPH does not jump | `common::hero_gear`, `common::speed` |
 
 ## Penpot
 

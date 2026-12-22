@@ -27,6 +27,8 @@ RetroCyber recreates the Toyota Supra A70 Panoramic Digital Meter: a stepped smo
 ## Type and colour
 Labels Titillium Web; digits are procedural 7-segment SDFs (`type.fonts.segment`), slanted 8°. Roles: `primary` = phosphor cyan, `secondary` = caution yellow, `accent` = magenta (shift and limiter only). Magenta is reserved for the strip, the top tach zone and the gear bay at the limiter.
 
+Exception (RL21): `AuroraVeil` takes its shift colour from its model. The border stays nitrogen violet on every brand palette and follows `palette.shift` only on a palette the driver has set (Lead · Design, 2026-12-22; `clusters/aurora_veil/RESEARCH.md` section 9.4).
+
 ## Motion and signature moments
 - **Signature:** the **sector boot**: the cavity powers up sector by sector (≤ 1 s, skippable), gear and speed live from frame 1.
 - **Gear change:** segments of the new digit light in sequence over 80 ms; the bay rim flashes once.
