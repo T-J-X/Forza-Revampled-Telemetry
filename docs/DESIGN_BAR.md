@@ -8,7 +8,7 @@ Non-negotiable visual, behavioral, and reuse bar for every FH6 WheelDash cluster
 
 Before drawing a single shape in Penpot (Step 2) or running any asset job, every dash thread **must** inspect:
 
-1. **The five shipped golden benchmarks** (`tests/golden/images/<Theme>[_hood]_<state>.png`, 1920×1080 envelope+24 px crops; and `mockups/<Theme>/` if generated locally):
+1. **The five shipped golden benchmarks** (`tests/golden/images/<Theme>[_hood]_<state>.png`, renders at 1920×1080 cropped to the envelope plus 24 px: 768×329 for the cockpit, 928×248 for the hood; and `mockups/<Theme>/` if generated locally):
    - **`LiquidGlass`** (`tests/golden/images/LiquidGlass_01_idle.png` .. `04_drift_braking.png` and `LiquidGlass_hood_01_idle.png` .. `04_drift_braking.png`) — optical glass refraction, dark-field rim lighting, true-black separation.
    - **`PorscheAnalog`** (`tests/golden/images/PorscheAnalog_01_idle.png` .. `04_drift_braking.png`) — Blender-rendered hardware depth, anisotropic metal, dauphine needle, lume, period realism.
    - **`BoschDdu`** (`tests/golden/images/BoschDdu_01_idle.png` .. `04_drift_braking.png`) — motorsport tabular discipline, strict grid, LED lens caps, clean race-tile hierarchy.
@@ -72,7 +72,7 @@ Every failure mode below was hit in real FH6 WheelDash builds and is enforced as
    - Verify edge state transitions: OSD close never replays a gear shift, shift lights stay dark over a newly shifted gear, and double-digit gear `10` fits its window without clipping (`DGM14`).
    - For fluid/generative dashes, require maths/optics pre-flight charts in `RESEARCH.md` (per-car zoom across 4-cyl/V8/V12/EV, emitter aliasing, slope-law + GPU budget) before coding, and post visual progress updates every 20–30 minutes even during research (`DGM15`).
 5. **Lavapipe-Golden Discipline (Verification Gate — `DGM13` & `CLUSTER_PROMPT.md` Step 7):**
-   - Goldens (`tests/golden/images/*.png`) are written and checked on lavapipe (Mesa's software Vulkan driver) in WSL on the PC only (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30, choosing "WSL lavapipe here" when no cloud session could start). Card goldens are no longer the reference: never write or overwrite a golden with a Windows RTX card (DX12) render, which differs from lavapipe by `0.5–0.8%` on near-black steps. On the card `golden_images` renders without comparing and refuses `FH6_UPDATE_GOLDEN` (unless `FH6_GOLDEN_STRICT=1`).
+   - Goldens (`tests/golden/images/*.png`) are written and checked on lavapipe (Mesa's software Vulkan driver) only, on GitHub or in WSL on the PC, which draw the same bytes (`docs/goldens.md`). Card goldens are no longer the reference: never write or overwrite a golden with a Windows RTX card (DX12) render, which differs from lavapipe by `0.5–0.8%` on near-black steps. On the card `golden_images` renders without comparing and refuses `FH6_UPDATE_GOLDEN` (unless `FH6_GOLDEN_STRICT=1`).
    - Always delete `tests/golden/images/*.actual.png` before staging commits.
 
 ---

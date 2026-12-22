@@ -1609,6 +1609,7 @@ dependencies = [
  "fh6-kit",
  "fh6-osd",
  "image",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]
