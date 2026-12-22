@@ -196,7 +196,7 @@ impl Trail {
     /// The car itself: the trail's live end.
     #[must_use]
     pub fn head(&self) -> Option<&Node> {
-        (self.len > 0).then_some(&self.head)
+        (!self.is_empty()).then_some(&self.head)
     }
 
     /// Number of the newest node since the exposure started: the phase of everything that repeats
