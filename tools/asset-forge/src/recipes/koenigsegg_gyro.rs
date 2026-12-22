@@ -27,6 +27,9 @@
 //!   lip's two-tone line, the sparks in its corners, the bright line round the outer edge. Each window
 //!   is a stack of slats on one sphere, each slat as high as the strip of flank that mirrors it
 //!   ([`seen`]), so a pixel of the flank has one slat and its own tone, and no seam shows.
+//! - Along the metal the light runs and dies away (Lead · Design 2026-12-22; photo 01, where no strip is blown
+//!   out): on the frame the slats are cut into short pieces, each at its own level ([`Window::hang_run`]), and
+//!   behind every few px of the outer edge stands a lamp of its own ([`edge_lamps`]).
 //! - No lit area is one even tone (the plate gate refuses that): every window falls off across the
 //!   face that mirrors it.
 //! - One studio for all four sprites ([`studio`]). A light says what a mirror sees of it, and each
@@ -39,14 +42,16 @@
 //! The carbon (ComfyUI, before Blender): a computed 2x2 twill with exact tows, restyled by SDXL
 //! through ControlNet canny so SDXL adds the filaments and resin and never invents the weave, then
 //! stretched; with a computed tow-direction map on the same tile it drives `mat::forged` (one bespoke
-//! ComfyUI asset per dash; orch-hypercar 2026-12-22 06:31: in the recess, tows about 8 px).
+//! ComfyUI asset per dash; orch-hypercar 2026-12-22 06:31: in the recess, tows about 8 px). Every stretch
+//! of a tow takes one of four rolls of the tile ([`deal`]), so no piece of the weave comes twice.
 //!
 //! Not here: the screen, the crown's engraved name (the driver's own, drawn live) and the hood view
 //! (no hood board yet).
 //!
 //! `cargo run --release -p asset-forge -- --masters koenigsegg_gyro build --set koenigsegg_gyro`
 //! (local card, under the local GPU lock; `--only frame|ring|meter|pendulum` renders one of them and
-//! `--only look` each of them once, in the rest light; both leave the ledger alone). The cluster draws its procedural hardware when the files are missing.
+//! `--only look` each of them once, in the rest light; both leave the ledger alone). The cluster draws
+//! its procedural hardware when the files are missing.
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::frame::Frame;
@@ -142,6 +147,11 @@ const TWILL_LEAN: f32 = 0.08;
 const TWILL_TWIST: f32 = 4.0;
 /// One texture tile in local px.
 const TWILL_TILE: f32 = TOW_PX * TWILL_TOWS as f32;
+/// The tows over which nothing comes back in the recess, which is 83 of them wide: four tiles.
+const PANEL_TOWS: usize = 4 * TWILL_TOWS;
+/// How far each of the tile's four rolls lies from its own place (tows across and down). Whole repeats of the
+/// weave, so every stretch of a tow lands on one of its kind.
+const ROLLS: [[usize; 2]; 4] = [[0, 0], [8, 12], [16, 4], [4, 20]];
 /// The ComfyUI master's side (4K).
 const TWILL_SIZE: usize = 4096;
 /// The source the restyle reads (SDXL's 1024²).
@@ -187,7 +197,11 @@ mod m {
     pub fn chrome() -> Mat {
         mat::polished(CHROME).rough(0.06).named("chrome")
     }
-    /// The airbag ring's broad band and the pendulum's bar, a finer polish than their neighbours.
+    /// The airbag ring's broad band: a mirror, in which the windscreen's bars stand crisp (ref_02).
+    pub fn band() -> Mat {
+        mat::polished(CHROME).rough(0.02).named("band_chrome")
+    }
+    /// The pendulum's bar, a finer polish than its neighbours.
     pub fn ring() -> Mat {
         mat::polished(CHROME).rough(0.055).named("ring_chrome")
     }
@@ -220,8 +234,10 @@ mod m {
     }
     /// The recess's gloss twill: the ComfyUI tile and its tow-direction map under a clear coat
     /// (each tow's anisotropic lobe follows its own fibre, narrow enough that a tow either meets the
-    /// lamp or stays dark); without them, the library's procedural twill.
-    pub fn twill(tex: Option<&super::Weave>) -> Mat {
+    /// lamp or stays dark); without them, the library's procedural twill. The tile is laid out from one of
+    /// its [`ROLLS`](super::ROLLS).
+    pub fn twill(tex: Option<&super::Weave>, roll: usize) -> Mat {
+        let start = super::ROLLS[roll].map(|tows| tows as f32 * super::TOW_PX);
         match tex {
             Some(t) => mat::forged(&t.texture.to_string_lossy(), super::TWILL_TILE)
                 .rough(0.24)
@@ -230,7 +246,8 @@ mod m {
                 .set("light", 0.24)
                 .set("coat", 1.0)
                 .set("coat_rough", 0.03)
-                .named("recess_twill"),
+                .set("origin_px", serde_json::json!(start))
+                .named(&format!("recess_twill_{roll}")),
             None => mat::carbon(super::TOW_PX).named("recess_twill_procedural"),
         }
     }
@@ -632,6 +649,9 @@ fn outline(points: Vec<[f32; 2]>) -> Outline {
 mod lie {
     /// The whole panel's lean to the driver, and its slow waves.
     pub const LEAN: f32 = 3.0;
+    /// The hub is round: from this far out (px) the panel falls away to the sides, by this much at the recess's
+    /// edge. So the tows flash beside the ring's shoulders and go dark towards the outer corners (photo 01).
+    pub const BOW: [f32; 2] = [180.0, 6.0];
     /// See [`LEAN`].
     pub const WAVE: f32 = 2.0;
     /// The waves: the way they run, their length (px), phase and share of [`WAVE`].
@@ -652,20 +672,49 @@ mod lie {
     pub const PITCH: f32 = 3.0;
 }
 
-/// The tow on top at `(x, y)` (px), on the texture's own phase: whether it runs across, where the point lies
-/// along the visible float (0 to 2) and across the width (0 to 1), and the stretch's number, which is the
-/// texture's ([`Tow`]).
-fn float_at(x: f32, y: f32) -> (bool, f32, f32, usize) {
-    let (fx, fy) = (x / TOW_PX, y / TOW_PX);
-    let (u, v) = (fx.floor(), fy.floor());
-    let on_tile = |i: f32| i.rem_euclid(TWILL_TOWS as f32) as usize;
-    let (iu, iv) = (on_tile(u), on_tile(v));
-    let part = (iu + iv) % TWILL_TOWS / 4;
-    if (u + v).rem_euclid(4.0) < 2.0 {
-        (true, (fx + v).rem_euclid(4.0), fy - v, iv * TWILL_TOWS + part)
-    } else {
-        let run = (fy + u).rem_euclid(4.0) - 2.0;
-        (false, run, fx - u, (iu + TWILL_TOWS) * TWILL_TOWS + part)
+/// The stretch of tow that shows at one point of the recess, on the texture's own phase.
+struct Float {
+    /// It runs across (x), not down.
+    across: bool,
+    /// Where the point lies along the stretch (0 to 2 tows) and over the tow's width (0 to 1).
+    run: f32,
+    cross: f32,
+    /// Its number in the recess, where every stretch has its own.
+    own: usize,
+    /// Which of the tile's [`ROLLS`] it shows: in each of the panel's four tiles another one.
+    roll: usize,
+}
+
+impl Float {
+    /// The stretch on top at `(x, y)` (px).
+    fn at(x: f32, y: f32) -> Self {
+        let (fx, fy) = (x / TOW_PX, y / TOW_PX);
+        let (u, v) = (fx.floor(), fy.floor());
+        let tow = |i: f32| i.rem_euclid(PANEL_TOWS as f32) as usize;
+        let part = (tow(u) + tow(v)) % PANEL_TOWS / 4;
+        let across = (u + v).rem_euclid(4.0) < 2.0;
+        let (run, cross, line) = if across {
+            ((fx + v).rem_euclid(4.0), fy - v, tow(v))
+        } else {
+            ((fy + u).rem_euclid(4.0) - 2.0, fx - u, tow(u))
+        };
+        // Counted as the texture counts: the tows across first, then the tows down.
+        let own = (line + if across { 0 } else { PANEL_TOWS }) * PANEL_TOWS + part;
+        let first = (chance(Self::on_tile(own) * 29 + 3) * ROLLS.len() as f32) as usize;
+        Self {
+            across,
+            run,
+            cross,
+            own,
+            roll: (first + part / (TWILL_TOWS / 4)) % ROLLS.len(),
+        }
+    }
+
+    /// The number the texture gives the stretch with number `own` ([`Tow`]).
+    fn on_tile(own: usize) -> usize {
+        let (line, part) = (own / PANEL_TOWS, own % PANEL_TOWS);
+        let down = line / PANEL_TOWS;
+        (line % TWILL_TOWS + down * TWILL_TOWS) * TWILL_TOWS + part % (TWILL_TOWS / 4)
     }
 }
 
@@ -674,7 +723,13 @@ fn float_at(x: f32, y: f32) -> (bool, f32, f32, usize) {
 fn tow_height(x: f32, y: f32) -> f32 {
     const ARCH: f32 = 0.3;
     const CRIMP: f32 = 0.2;
-    let (across, run, c, own) = float_at(x, y);
+    let Float {
+        across,
+        run,
+        cross: c,
+        own,
+        ..
+    } = Float::at(x, y);
     let climb = |deg: f32| deg.to_radians().tan() * TOW_PX;
     let (end, side) = (1.0 - (run - 1.0).abs(), c.min(1.0 - c));
     let arch = (4.0 * c * (1.0 - c)).max(0.0).sqrt();
@@ -700,7 +755,19 @@ fn carbon_height(x: f32, y: f32) -> f32 {
             share * slope(lie::WAVE) / k * ((x * c + y * s) * k + phase).sin()
         })
         .sum();
-    tow_height(x, y) + waves - slope(lie::LEAN) * (y - g::RECESS[1])
+    let [round, edge] = lie::BOW;
+    let out = ((x.abs() - round) / (g::RECESS[0] - round)).max(0.0);
+    let bow = slope(edge) * out.powf(2.5) / 2.5 * (g::RECESS[0] - round);
+    tow_height(x, y) + waves - bow - slope(lie::LEAN) * (y - g::RECESS[1])
+}
+
+/// Gives each face of the carbon the roll of the stretch it lies on: none is cut, and no piece of the weave comes
+/// twice in the recess. Slot 1 stays empty, because the library turns its faces up one by one.
+fn deal(mesh: &mut Mesh) {
+    for (face, slot) in mesh.faces.iter().zip(&mut mesh.mats) {
+        let middle = |c: usize| face.iter().map(|&i| mesh.verts[i as usize][c]).sum::<f32>() / face.len() as f32;
+        *slot = [0, 2, 3, 4][Float::at(middle(0), middle(1)).roll];
+    }
 }
 
 /// The turning frame: polished edge, body, lip, recess edge and carbon.
@@ -735,14 +802,22 @@ fn frame_parts(weave: Option<&Weave>) -> Vec<Part> {
         false,
     );
     let (hw, top) = (g::RECESS[0] - 3.0, g::RECESS[1] + 3.0);
-    let panel = field([-hw, top, hw, g::LEG], 0.5, |_, _| true, carbon_height);
+    let mut panel = field([-hw, top, hw, g::LEG], 0.5, |_, _| true, carbon_height);
+    deal(&mut panel);
+    let tile = |roll: usize| m::twill(weave, roll);
     let o = [0.0, 0.0];
     vec![
         Part::mesh("edge", o, 0.0, rail, two(m::edge())),
         Part::mesh("body", o, 0.0, body, vec![m::body()]),
         Part::mesh("lip", o, 0.0, lip, two(m::chrome())),
         Part::mesh("recess_edge", o, 0.0, recess, two(m::chrome())),
-        Part::mesh("carbon", o, -14.0, panel, vec![m::twill(weave)]),
+        Part::mesh(
+            "carbon",
+            o,
+            -14.0,
+            panel,
+            vec![tile(0), m::wall(), tile(1), tile(2), tile(3)],
+        ),
     ]
 }
 
@@ -790,7 +865,7 @@ fn ring_parts() -> Vec<Part> {
         at,
         0.0,
         turned(g::RING_R, [0.0, 90.0], 0.4, &z, slot),
-        vec![m::ring(), m::ring(), m::wall(), m::satin(), m::leather()],
+        vec![m::band(), m::band(), m::wall(), m::satin(), m::leather()],
     )]
 }
 
@@ -1071,7 +1146,7 @@ type Levels = [(&'static str, [f32; 4]); 25];
 /// How bright each light is (linear radiance as a mirror sees it after the exposure, before the grade)
 /// for the frame, the ring, the meter and the pendulum.
 const LEVELS: Levels = [
-    ("edge", [1.65, 0.0, 0.0, 0.0]),
+    ("edge", [1.0, 0.0, 0.0, 0.0]),
     ("window right", [1.90, 0.2, 0.35, 0.0]),
     ("window left", [0.95, 0.5, 0.5, 0.0]),
     ("sun left", [1.60, 0.0, 0.3, 0.0]),
@@ -1081,7 +1156,7 @@ const LEVELS: Levels = [
     ("lip right", [0.40, 0.0, 0.0, 0.0]),
     ("lip top", [1.0, 0.0, 0.0, 0.0]),
     ("spark", [1.15, 0.0, 0.0, 0.0]),
-    ("crescent", [1.35, 0.0, 0.0, 0.0]),
+    ("crescent", [0.80, 0.0, 0.0, 0.0]),
     ("horizon", [0.0, 0.2, 0.45, 0.0]),
     ("horizon side", [0.0, 0.2, 0.45, 0.0]),
     ("pane", [0.0, 1.6, 0.6, 0.3]),
@@ -1171,6 +1246,10 @@ fn wall(name: &'static str, az: f32, el: [f32; 2], reach: f32, x: [f32; 2], radi
     )
 }
 
+/// The most lamps a room may hold. A list that grows past it is a fault in this file: a loop that never ended once took
+/// all of the PC's memory (2026-12-22), so every one here counts in whole numbers.
+const MOST_LAMPS: usize = 3000;
+
 /// The side windows stand on one sphere round the cluster (radius, px), turned a little towards the
 /// driver (degrees), so the slats of a window meet edge to edge; they are laid out for this height on
 /// the flank (px under the cluster's centre).
@@ -1204,6 +1283,37 @@ fn mirrored(d: f32, y: f32, el: f32, dist: f32) -> [f32; 2] {
     let x = x + cos * t;
     [x * sy - y * cy, sin * t * ce - (x * cy + y * sy) * se]
 }
+
+/// How bright a flank's light is along the frame, by px under the cluster's centre, as shares of its brightest
+/// place on the plate (photo 01: one brightest place, less than half of it at both ends).
+type Run = [[f32; 2]];
+/// The right flank's, brightest under the middle.
+const RIGHT_RUN: &Run = &[
+    [-110.0, 0.20],
+    [-63.0, 0.33],
+    [-33.0, 0.49],
+    [27.0, 0.80],
+    [70.0, 0.95],
+    [110.0, 1.0],
+    [145.0, 0.94],
+    [207.0, 0.67],
+    [267.0, 0.42],
+    [400.0, 0.10],
+];
+/// The left flank's, a little higher.
+const LEFT_RUN: &Run = &[
+    [-90.0, 0.25],
+    [-50.0, 0.52],
+    [-20.0, 0.74],
+    [20.0, 0.94],
+    [50.0, 1.0],
+    [85.0, 0.96],
+    [130.0, 0.80],
+    [180.0, 0.58],
+    [225.0, 0.42],
+    [267.0, 0.30],
+    [400.0, 0.11],
+];
 
 /// A side window: which side it stands on, the strip of flank that mirrors it (px inside the outline)
 /// and how many slats share that strip.
@@ -1258,6 +1368,63 @@ impl Window {
             ));
         }
     }
+
+    /// Hangs its slats in short pieces, each as bright as `run` says where the flank shows it. `peak` is what the
+    /// plate shows at the brightest place, `reach` how far away they hang.
+    fn hang_run(
+        &self,
+        out: &mut Vec<Light>,
+        [slide, radiance, peak, reach]: [f32; 4],
+        start: impl Fn(f32) -> f32,
+        look: impl Fn(f32, f32) -> [f32; 3],
+        run: &Run,
+    ) {
+        const PIECE: f32 = 24.0;
+        let [from, to] = self.strip;
+        let each = (to - from) / self.slats as f32;
+        for i in 0..self.slats {
+            let (d, u) = (from + each * i as f32, (i as f32 + 0.5) / self.slats as f32);
+            // Every slat is cut at other heights than its neighbours, so no step runs across the band.
+            let cut = PIECE * (i as f32 * 0.618).fract();
+            // From where the window begins on past the feet, as far as the room turns.
+            let begins = start(u).max(-400.0);
+            let first = ((begins - cut) / PIECE).floor() as i32;
+            for n in first..=((385.0 - cut) / PIECE).floor() as i32 {
+                let y = (n as f32 * PIECE + cut).max(begins);
+                let end = (n + 1) as f32 * PIECE + cut;
+                if end - y < 0.5 {
+                    continue;
+                }
+                let middle = (y + end) * 0.5;
+                let [low, high] = [d, d + each].map(|d| through(d, middle, reach)[1]);
+                let [a, b] = [y, end].map(|y| through(d + each * 0.5, y, reach)[0]);
+                let (el, half) = ((low + high) * 0.5, (high - low).to_radians() * 0.5);
+                let dist = reach * half.cos();
+                let wide = 2.0 * dist * el.to_radians().cos() * ((b - a) * 0.5).to_radians().tan();
+                let az = (a + b) * 0.5;
+                let share = before_the_knee(peak * follow(run, middle)) / before_the_knee(peak);
+                out.push(softbox(
+                    self.name,
+                    [if self.right { az } else { 180.0 - az } + slide, el, dist],
+                    [wide, 2.0 * reach * half.sin()],
+                    radiance * share,
+                    look(u, (to - from) * u),
+                ));
+            }
+        }
+    }
+}
+
+/// The ends of a window that shows on the flank `d` px inside its outline, `y` px under the cluster's centre: where the
+/// mirror ray meets a sphere `reach` px round it, as azimuth from the flank's own side and elevation (degrees).
+fn through(d: f32, y: f32, reach: f32) -> [f32; 2] {
+    let (sin, cos) = (90.0 - 2.0 * tilt(&FLANK, d)).to_radians().sin_cos();
+    let x = g::HW - d;
+    let t = (reach * reach - y * y - (x * sin).powi(2)).max(0.0).sqrt() - x * cos;
+    [
+        y.atan2(x + cos * t).to_degrees(),
+        (sin * t / reach).clamp(-1.0, 1.0).asin().to_degrees(),
+    ]
 }
 
 /// From `a` to `b` by `t`.
@@ -1301,13 +1468,19 @@ fn pink_light(u: f32) -> [f32; 3] {
 
 /// The left window's lower half, in the sun, with an orange border on both sides (photo 03). It hangs
 /// before the upper half, which shows through it: what that one gives there is left out, so its posts
-/// end where the sun begins and the band falls off without a level stretch.
-fn sun_light(u: f32, px: f32) -> [f32; 3] {
+/// end where the sun begins and the band falls off without a level stretch. On the frame it is `warm`: more
+/// orange, and wider, as beside the wheel on photo 03.
+fn sun_light(u: f32, px: f32, warm: bool) -> [f32; 3] {
     // The upper half's level over this one's, in the frame's column of [`LEVELS`].
     const THROUGH: f32 = 0.594;
-    let fall = 1.24 * (-0.25 * (3.4 - px).max(0.0) - 0.105 * (px - 3.4).max(0.0)).exp();
-    let border = ((0.16 - u) / 0.16).max((u - 0.70) / 0.30).max(0.0);
-    let band = blend([1.0, 0.915, 0.845], [1.0, 0.66, 0.48], border);
+    let (away, from, rim, middle, edge) = if warm {
+        (0.074, 0.62, 0.38, [1.0, 0.90, 0.79], [1.0, 0.60, 0.40])
+    } else {
+        (0.105, 0.70, 0.30, [1.0, 0.915, 0.845], [1.0, 0.66, 0.48])
+    };
+    let fall = 1.24 * (-0.25 * (3.4 - px).max(0.0) - away * (px - 3.4).max(0.0)).exp();
+    let border = ((0.16 - u) / 0.16).max((u - from) / rim).max(0.0);
+    let band = blend(middle, edge, border);
     let upper = pink_light(u);
     std::array::from_fn(|c| (fall * band[c] - THROUGH * upper[c]).max(0.0))
 }
@@ -1324,31 +1497,51 @@ const SKY: &[[f32; 2]] = &[
     [40.6, 0.0],
 ];
 
+/// How much nearer the sunlit half of the left window hangs than the rest (px): of lamps in one plane a mirror shows
+/// only the first.
+const BEFORE: f32 = 12.0;
+
 /// The two side windows, and the narrow strips the right flank shows inside and outside its own: the
-/// cool sky beside the screen, and a dark red seam along the edge (photo 03).
-fn windows(out: &mut Vec<Light>, level: impl Fn(&str) -> f32, slide: f32) {
+/// cool sky beside the screen, and a dark red seam along the edge (photo 03). On the frame their light runs along
+/// the flanks and dies away; the other sprites see them as whole panes.
+fn windows(out: &mut Vec<Light>, level: impl Fn(&str) -> f32, slide: f32, runs: bool) {
     let pane = |name, right, strip, slats| Window {
         name,
         right,
         strip,
         slats,
     };
-    pane("window right", true, [13.0, 41.0], 36).hang(
-        out,
-        slide,
-        level("window right"),
-        |u| -38.0 - 64.0 * u.powf(0.45),
-        right_light,
-    );
     let left = [8.8, 28.8];
-    pane("window left", false, left, 28).hang(
-        out,
-        slide,
-        level("window left"),
-        |u| -16.0 - 68.0 * u.sqrt(),
-        |u, _| pink_light(u),
+    let (white, pink, sun) = (
+        pane("window right", true, [13.0, 41.0], 36),
+        pane("window left", false, left, 28),
+        pane("sun left", false, left, 28),
     );
-    pane("sun left", false, left, 28).hang(out, slide, level("sun left"), |u| 44.0 + 86.0 * u.powf(1.5), sun_light);
+    let white_from = |u: f32| -38.0 - 64.0 * u.powf(0.45);
+    let pink_from = |u: f32| -16.0 - 68.0 * u.sqrt();
+    let sun_from = |u: f32| 44.0 + 86.0 * u.powf(1.5);
+    if runs {
+        let glow = [level("window right"), level("window left"), level("sun left")];
+        white.hang_run(out, [slide, glow[0], 0.62, SPHERE], white_from, right_light, RIGHT_RUN);
+        pink.hang_run(
+            out,
+            [slide, glow[1], 0.42, SPHERE],
+            pink_from,
+            |u, _| pink_light(u),
+            LEFT_RUN,
+        );
+        sun.hang_run(
+            out,
+            [slide, glow[2], 0.42, SPHERE - BEFORE],
+            sun_from,
+            |u, px| sun_light(u, px, true),
+            LEFT_RUN,
+        );
+    } else {
+        white.hang(out, slide, level("window right"), white_from, right_light);
+        pink.hang(out, slide, level("window left"), pink_from, |u, _| pink_light(u));
+        sun.hang(out, slide, level("sun left"), sun_from, |u, px| sun_light(u, px, false));
+    }
     // Beside the screen the sky begins where the window does. Its inner part, which only the bar can show,
     // is wide enough for the bar's whole height.
     let sky = |_, px| [0.94, 1.01, 1.06].map(|c| c * follow(SKY, px));
@@ -1548,27 +1741,129 @@ fn lip_top(out: &mut Vec<Light>, glow: f32, az: f32, far: f32) {
     }
 }
 
+/// What the polished outer edge shows on the plate, by the px along it, clockwise from the top of the crown: the
+/// corners lie at 353 to 394, the feet at 877. Photo 01, where no strip is blown out, has one brightest place on each
+/// side: over the crown a little left of the middle, with a third of it left at the corners and one dark break on
+/// the right, and down the right side at mid height. The left side falls softly round its corner to a dim grey.
+const EDGE: &[[f32; 2]] = &[
+    [-970.0, 0.09],
+    [-700.0, 0.13],
+    [-560.0, 0.155],
+    [-440.0, 0.18],
+    [-394.0, 0.19],
+    [-374.0, 0.215],
+    [-353.0, 0.33],
+    [-300.0, 0.41],
+    [-235.0, 0.51],
+    [-170.0, 0.59],
+    [-120.0, 0.61],
+    [-70.0, 0.59],
+    [0.0, 0.51],
+    [65.0, 0.41],
+    [106.0, 0.33],
+    [126.0, 0.16],
+    [138.0, 0.10],
+    [150.0, 0.14],
+    [172.0, 0.28],
+    [240.0, 0.23],
+    [353.0, 0.19],
+    [394.0, 0.15],
+    [495.0, 0.18],
+    [560.0, 0.29],
+    [625.0, 0.43],
+    [690.0, 0.52],
+    [740.0, 0.48],
+    [800.0, 0.36],
+    [877.0, 0.20],
+    [970.0, 0.10],
+];
+
+/// The place `s` px along the middle of the polished edge, clockwise from the top of the crown, and the azimuth it
+/// faces (degrees).
+fn on_the_edge(s: f32) -> ([f32; 2], f32) {
+    let ([cx, ky], a0) = corner();
+    let (crown, bend) = (g::CROWN - g::RAIL * 0.5, g::CORNER - g::RAIL * 0.5);
+    let over = crown * (std::f32::consts::FRAC_PI_2 - a0);
+    let t = s.abs();
+    let (x, y, a) = if t < over {
+        let a = std::f32::consts::FRAC_PI_2 - t / crown;
+        (crown * a.cos(), g::TOP + g::CROWN - crown * a.sin(), a)
+    } else if t < over + bend * a0 {
+        let a = a0 - (t - over) / bend;
+        (cx + bend * a.cos(), ky - bend * a.sin(), a)
+    } else {
+        (cx + bend, ky + t - over - bend * a0, 0.0)
+    };
+    if s < 0.0 {
+        ([-x, y], a.to_degrees() - 180.0)
+    } else {
+        ([x, y], -a.to_degrees())
+    }
+}
+
+/// The azimuth, as the cluster's centre sees it, at which the mirror ray that leaves `from` towards azimuth `az`
+/// meets an upright wall `reach` px round the centre (degrees, -270 to 90).
+fn lands(from: [f32; 2], az: f32, reach: f32) -> f32 {
+    let ([x, y], (s, c)) = (from, az.to_radians().sin_cos());
+    let b = x * c + y * s;
+    let t = (b * b - x * x - y * y + reach * reach).max(0.0).sqrt() - b;
+    let at = (y + t * s).atan2(x + t * c).to_degrees();
+    if at > 90.0 {
+        at - 360.0
+    } else {
+        at
+    }
+}
+
+/// The lamps of [`EDGE`]: one behind every few px of the outline, so the light runs along it and dies away. They
+/// stand near, so that it slides no further with the car than the flanks' light. The edge is steeper than 45
+/// degrees, so they lie below the horizon, out of the lip's sight.
+fn edge_lamps(out: &mut Vec<Light>, level: f32, slide: f32) {
+    const NEAR: f32 = 1650.0;
+    // A corner turns 2 degrees a px, a side not at all.
+    let parts = [
+        (-970.0, -400.0, 9.0),
+        (-400.0, -346.0, 3.0),
+        (-346.0, 346.0, 9.0),
+        (346.0, 400.0, 3.0),
+        (400.0, 970.0, 9.0),
+    ];
+    let steps = parts.map(|(a, b, step)| cuts(a, b, step));
+    for w in steps.iter().flat_map(|c| c.windows(2)) {
+        let (from, to, middle) = (w[0], w[1], (w[0] + w[1]) * 0.5);
+        let at = |s: f32| {
+            let (p, az) = on_the_edge(s);
+            lands(p, az, NEAR)
+        };
+        let (a, b) = (at(from), at(to));
+        let half = NEAR * ((b - a) * 0.5).to_radians().tan();
+        let glow = level * before_the_knee(follow(EDGE, middle)) / mat::metal::CHROME[1];
+        // White over the crown; the low sun warms the right side, and the left one mirrors the field.
+        let tint = if middle < 0.0 {
+            blend([1.0, 0.98, 0.90], WHITE, ((middle + 420.0) / 120.0).clamp(0.0, 1.0))
+        } else {
+            blend(WHITE, [1.0, 0.94, 0.78], ((middle - 300.0) / 120.0).clamp(0.0, 1.0))
+        };
+        for (el, k) in [([-24.6, -18.1], 0.62), ([-18.1, -10.8], 1.0), ([-10.8, -3.6], 0.70)] {
+            out.push(wall(
+                "edge",
+                (a + b) * 0.5 + slide,
+                el,
+                NEAR,
+                [-half, half],
+                glow * k,
+                tint,
+            ));
+        }
+    }
+}
+
 /// What only the frame's steep faces see, low round the room and under its floor: the outer edge's bright
 /// line, the lip's four sides, the sparks in its corners and the curved light in the right corner.
 /// Azimuths and px are read off photo 03.
 fn low_lights(out: &mut Vec<Light>, level: impl Fn(&str) -> f32, slide: f32) {
     let far = 2700.0;
-    // The edge is steeper than 45 degrees, so its lights lie below the horizon, out of the lip's sight.
-    // White over the crown, warm down the right, nearly dark on the left.
-    let half = far * 7.5_f32.to_radians().tan();
-    for (from, to, share, tint) in [
-        (-135, -30, 1.0, WHITE),
-        (-15, 0, 0.72, [1.0, 0.94, 0.78]),
-        (-165, -150, 0.60, WHITE),
-        (-195, -180, 0.10, [0.9, 1.0, 0.85]),
-    ] {
-        for az in (from..=to).step_by(15) {
-            for (el, k) in [([-27.0, -20.0], 0.62), ([-20.0, -12.0], 1.0), ([-12.0, -4.0], 0.70)] {
-                let glow = level("edge") * share * k;
-                out.push(wall("edge", az as f32 + slide, el, far, [-half, half], glow, tint));
-            }
-        }
-    }
+    edge_lamps(out, level("edge"), slide);
     // Each side of the lip looks across the screen. Left: white outside, yellow beside the glass, from a
     // point at y -112 down.
     for (el, start, share, tint) in [
@@ -1608,9 +1903,41 @@ fn low_lights(out: &mut Vec<Light>, level: impl Fn(&str) -> f32, slide: f32) {
             tint,
         ));
     }
-    for (el, share) in [([17.5, 19.5], 0.60), ([19.5, 23.0], 1.0), ([23.0, 26.0], 0.45)] {
-        let glow = level("crescent") * share;
-        out.push(wall("crescent", slide - 44.0, el, far, [-1000.0, 1500.0], glow, WHITE));
+    // The stroke in the right corner starts as a point and fades out inside the corner. By azimuth: the two
+    // elevations it lies between, and its level. The corner's fold shows a broad lamp twice, so it stays narrow at
+    // both ends, and it is out before the fold bends its reflection back towards the screen.
+    const STROKE: [[f32; 4]; 12] = [
+        [-67.0, 20.5, 22.0, 0.0],
+        [-64.5, 19.5, 22.8, 0.45],
+        [-61.0, 18.0, 23.5, 0.85],
+        [-56.0, 15.5, 27.0, 1.0],
+        [-50.0, 15.0, 30.0, 1.0],
+        [-40.0, 15.0, 30.0, 1.0],
+        [-33.0, 15.5, 28.0, 0.92],
+        [-26.0, 16.5, 25.0, 0.74],
+        [-20.0, 17.0, 23.2, 0.50],
+        [-16.0, 17.0, 22.0, 0.24],
+        [-13.0, 17.2, 21.0, 0.08],
+        [-11.0, 17.5, 20.0, 0.0],
+    ];
+    let steps = [(-67.0, -57.0, 1.0), (-57.0, -21.0, 3.0), (-21.0, -11.0, 2.0)].map(|(a, b, step)| cuts(a, b, step));
+    for w in steps.iter().flat_map(|c| c.windows(2)) {
+        let az = (w[0] + w[1]) * 0.5;
+        let half = far * ((w[1] - w[0]) * 0.5).to_radians().tan();
+        let [low, high, share] = [1, 2, 3].map(|c| follow(&STROKE.map(|r| [r[0], r[c]]), az));
+        let up = |t: f32| low + (high - low) * t;
+        for (from, to, k) in [(0.0, 0.25, 0.5), (0.25, 0.75, 1.0), (0.75, 1.0, 0.5)] {
+            let glow = level("crescent") * share * k;
+            out.push(wall(
+                "crescent",
+                az + slide,
+                [up(from), up(to)],
+                far,
+                [-half, half],
+                glow,
+                WHITE,
+            ));
+        }
     }
 }
 
@@ -1657,12 +1984,30 @@ fn studio(levels: &Levels, sprite: &str, key: f32, slide: f32) -> Rig {
         k("rim") * 0.8,
         [1.0, 0.9, 0.8],
     ));
-    windows(&mut b, k, slide);
+    windows(&mut b, k, slide, sprite == "frame");
     low_lights(&mut b, k, slide);
     // The horizon round the front and at both sides, for the ring's and the G-meter's outer edges.
     let far_wall = 2700.0;
+    // The windscreen's two bars stand crisp and dark across the airbag ring's whole bright band (photo 02): one
+    // width from the horizon to the top of the panes, so the lamps are cut into low rows, because a tall one leans
+    // and its ends with it. The G-meter shows them broader, and only in the panes.
+    let ring = sprite == "ring";
+    let bars = if ring { [405.0, 427.0] } else { [387.0, 447.0] };
+    let rows = |el: [f32; 2], step: f32| -> Vec<[f32; 2]> {
+        let step = if ring { step } else { f32::MAX };
+        cuts(el[0], el[1], step).windows(2).map(|w| [w[0], w[1]]).collect()
+    };
+    for el in rows([9.0, 22.0], 2.6) {
+        let whole: &[[f32; 2]] = if ring {
+            &[[-1500.0, -427.0], [-405.0, 405.0], [427.0, 1500.0]]
+        } else {
+            &[[-1500.0, 1500.0]]
+        };
+        for &x in whole {
+            b.push(wall("horizon", slide - 90.0, el, far_wall, x, k("horizon"), COOL));
+        }
+    }
     for (name, az, x) in [
-        ("horizon", -90.0, [-1500.0, 1500.0]),
         ("horizon", -135.0, [-1300.0, 1300.0]),
         ("horizon", -45.0, [-1300.0, 1300.0]),
         ("horizon side", 180.0, [-300.0, 700.0]),
@@ -1698,11 +2043,11 @@ fn studio(levels: &Levels, sprite: &str, key: f32, slide: f32) -> Rig {
     // The window over the windscreen in three panes of two rows, brightest on the left: ref_02 shows
     // its bars in the ring.
     for (x, share) in [
-        ([-1250.0, -447.0], 1.0),
-        ([-387.0, 387.0], 0.62),
-        ([447.0, 1250.0], 0.16),
+        ([-1250.0, -bars[1]], 1.0),
+        ([-bars[0], bars[0]], 0.62),
+        ([bars[1], 1250.0], 0.16),
     ] {
-        for el in [[25.5, 34.0], [35.0, 45.0]] {
+        for el in [[25.5, 34.0], [35.0, 45.0]].into_iter().flat_map(|el| rows(el, 1.7)) {
             b.push(wall("pane", slide - 90.0, el, far_wall, x, k("pane") * share, CREAM));
         }
     }
@@ -1834,7 +2179,7 @@ fn sprites() -> [Sprite; 4] {
         Sprite {
             file: "ring",
             frame: Frame::rect(-256.0, 205.0, 512.0, g::FLOOR - 205.0),
-            what: "the airbag's stepped chrome ring and leather in front of the recess, with the shadow it throws, faded out over the last 27 px above the envelope's floor",
+            what: "the airbag's stepped chrome ring and leather in front of the recess, with the shadow it throws; over the last 27 px above the envelope's floor it goes black, and stays opaque",
         },
     ]
 }
@@ -1855,8 +2200,9 @@ fn scene(sprite: &Sprite, index: usize, parts: Vec<Part>, rig: Rig) -> Scene {
     sc
 }
 
-/// The shadow the ring throws on the carbon and the bar behind it, and the floor's fade. The shadow
-/// is black in the sprite's alpha, offset away from the key.
+/// The shadow the ring throws on the carbon and the bar behind it, and the floor's fade. The shadow is black in
+/// the sprite's alpha, offset away from the key. Towards the floor the metal and the leather go black and stay
+/// opaque: the airbag hides the recess behind it down to its last line.
 fn ring_shadow(im: &mut Img, frame: &Frame) {
     let c = [0.0, g::RING_TOP + g::RING_R];
     for py in 0..im.h {
@@ -1875,11 +2221,38 @@ fn ring_shadow(im: &mut Img, frame: &Frame) {
             if sum > 1e-4 {
                 // Straight alpha: the metal's colour is diluted by the black under it.
                 for ch in 0..3 {
-                    let v = img::srgb_decode(im.get(px, py, ch)) * a / sum;
+                    let v = img::srgb_decode(im.get(px, py, ch)) * fade * a / sum;
                     im.set(px, py, ch, img::srgb_encode(v));
                 }
             }
-            im.set(px, py, 3, sum * fade);
+            im.set(px, py, 3, sum);
+        }
+    }
+}
+
+/// The lime face's grade (Lead · Design, 2026-12-22): fresh lacquer as on photo 02, from 0.27 at its upper left to
+/// 0.10 at its lower right, where the render alone reads as olive. The warm key turns the paint towards yellow; its
+/// hue goes back to the board's (82 to 84, saturation about 0.78).
+fn lime_grade(im: &mut Img, frame: &Frame) {
+    const GAIN: f32 = 1.02;
+    const POWER: f32 = 0.72;
+    const PAINT: [f32; 3] = [0.86, 1.0, 0.82];
+    let luminance = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let [cx, cy] = g::METER;
+    for py in 0..im.h {
+        for px in 0..im.w {
+            let (x, y) = (frame.x + px as f32 + 0.5 - cx, frame.y + py as f32 + 0.5 - cy);
+            let on = (g::FACE_R - x.hypot(y) + 0.5).clamp(0.0, 1.0);
+            let c: [f32; 3] = std::array::from_fn(|ch| img::srgb_decode(im.get(px, py, ch)));
+            let lum = luminance(c);
+            if on <= 0.0 || lum < 1e-4 {
+                continue;
+            }
+            let paint: [f32; 3] = std::array::from_fn(|ch| c[ch] * PAINT[ch]);
+            let k = GAIN * lum.powf(POWER) / luminance(paint);
+            for ch in 0..3 {
+                im.set(px, py, ch, img::srgb_encode(c[ch] + on * (paint[ch] * k - c[ch])));
+            }
         }
     }
 }
@@ -1926,7 +2299,10 @@ fn keep(
     let mut im = img::box_down(&im, SCALE);
     match sprite.file {
         "ring" => ring_shadow(&mut im, &sprite.frame),
-        "meter" => satin_tooth(&mut im, &sprite.frame),
+        "meter" => {
+            lime_grade(&mut im, &sprite.frame);
+            satin_tooth(&mut im, &sprite.frame);
+        }
         _ => {}
     }
     img::dither_8bit(&mut im, index as u32);
@@ -2126,7 +2502,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let cloth = if sprite.file == "frame" {
             let (w, master) = weave(ctx, &scratch.join("textures"))?;
             rows.push(format!(
-                "| (no runtime file: rendered into `frame_*.png`) | seamless 2x2 twill, colour | {TWILL_SIZE}x{TWILL_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0 + refiner, img2img denoise {TWILL_DENOISE} over a computed 2x2 twill of {TWILL_TOWS} tows a side, each stretch of a tow with its own tone, with ControlNet canny 0.55, seam repainted over the rolled tile, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\"; master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\comfyui\\{file}` | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the gloss carbon in the open recess under the screen (ref_02, ref_03): levels stretched (1st to 99th percentile), tiled at {TWILL_TILE} px ({TOW_PX} px tows), with a computed tow-direction map on the same tile |",
+                "| (no runtime file: rendered into `frame_*.png`) | seamless 2x2 twill, colour | {TWILL_SIZE}x{TWILL_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0 + refiner, img2img denoise {TWILL_DENOISE} over a computed 2x2 twill of {TWILL_TOWS} tows a side, each stretch of a tow with its own tone, with ControlNet canny 0.55, seam repainted over the rolled tile, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\"; master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\comfyui\\{file}` | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the gloss carbon in the open recess under the screen (ref_02, ref_03): levels stretched (1st to 99th percentile), tiled at {TWILL_TILE} px ({TOW_PX} px tows), with a computed tow-direction map on the same tile; each stretch of a tow takes one of four rolls of the tile, so no piece of the weave comes twice in the recess |",
                 seed = TWILL.seed,
                 prompt = TWILL.prompt.split_whitespace().collect::<Vec<_>>().join(" "),
                 file = master.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(),
@@ -2148,6 +2524,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let slide = SLIDE * (key - rig::SWING[0]) / 25.0;
             let light = format!("key azimuth {key:.0} degrees, windows turned {slide:.0}");
             let rig = studio(&levels, sprite.file, key, slide);
+            if rig.lights.len() > MOST_LAMPS {
+                let count = rig.lights.len();
+                return Err(tool_err("rig", format!("{count} lamps, over {MOST_LAMPS}")));
+            }
             let (row, against) = keep(ctx, &scratch, &sprite, i, parts, rig, &light)?;
             rows.push(row);
             faults.extend(against);
@@ -2387,6 +2767,21 @@ mod tests {
     }
 
     #[test]
+    fn a_room_holds_no_more_lamps_than_its_limit() {
+        for key in rig::SWING {
+            for sprite in ["frame", "ring", "meter"] {
+                let count = studio(&LEVELS, sprite, key, SLIDE * (key - rig::SWING[0]) / 25.0)
+                    .lights
+                    .len();
+                assert!((50..=MOST_LAMPS).contains(&count), "{sprite}, {key}: {count}");
+            }
+        }
+        for turn in TURNS {
+            assert!(studio_at(&LEVELS, turn).lights.len() <= MOST_LAMPS);
+        }
+    }
+
+    #[test]
     fn one_room_lights_all_four_sprites() {
         // Every light has its row in the table, and every row its light.
         for sprite in ["frame", "ring", "meter", "pendulum"] {
@@ -2544,6 +2939,11 @@ mod tests {
         (met.iter().map(|m| m[3]).sum(), met.len())
     }
 
+    /// The same as a radiance (see [`softbox`]).
+    fn mirrored_by(r: &Rig, from: [f32; 3], ray: [f32; 3]) -> f32 {
+        mirrored(r, from, ray).0 / (0.8 * std::f32::consts::PI)
+    }
+
     #[test]
     fn the_bars_right_end_fades_into_the_dark() {
         let s = FrameSections::new();
@@ -2625,46 +3025,268 @@ mod tests {
     }
 
     #[test]
-    fn each_slat_of_a_window_lights_its_own_strip_of_flank() {
+    fn a_windows_pieces_meet_and_begin_on_its_line() {
         let mut all = Vec::new();
-        windows(&mut all, |_| 1.0, 0.0);
-        for (name, side, [from, to], slats) in [
-            ("window right", 1.0, [13.0, 41.0], 36),
-            ("window left", -1.0, [8.8, 28.8], 28),
+        windows(&mut all, |_| 1.0, 0.0, true);
+        for (name, side, [from, to]) in [
+            ("window right", 1.0, [13.0, 41.0]),
+            ("window left", -1.0, [8.8, 28.8]),
+            ("sun left", -1.0, [8.8, 28.8]),
         ] {
             let hung: Vec<&Light> = all.iter().filter(|l| l.name == name).collect();
-            assert_eq!(hung.len(), slats);
-            // The slats that the flank mirrors at `d` px inside its outline and `y` px under the middle.
-            let shown = |d: f32, y: f32| -> Vec<usize> {
+            // How many pieces the flank mirrors at `d` px inside its outline and `y` px under the middle.
+            let shown = |d: f32, y: f32| {
                 let e = (90.0 - 2.0 * tilt(&FLANK, d)).to_radians();
                 let (at, ray) = ([side * (g::HW - d), y, 0.0], [side * e.cos(), 0.0, e.sin()]);
-                (0..slats).filter(|&i| meets(hung[i], at, ray)).collect()
+                hung.iter().filter(|l| meets(l, at, ray)).count()
             };
-            let each = (to - from) / slats as f32;
-            for i in 0..slats {
-                // One slat and no other, in the middle of its strip and close to both ends of it.
-                for k in [0.1, 0.5, 0.9] {
-                    let d = from + (i as f32 + k) * each;
-                    assert_eq!(shown(d, HEIGHT), [i], "{name}: {d} px");
-                }
-                // Above the line the window begins on the strip is dark, and below it lit, down to where
-                // the foot fades. Towards the crown a strip moves inwards by up to its own width, so the last
-                // two end beyond the window; towards the foot it moves outwards, and the first does.
-                let d = from + (i as f32 + 0.5) * each;
-                let u = (i as f32 + 0.5) / slats as f32;
-                let start = if side > 0.0 {
-                    -38.0 - 64.0 * u.powf(0.45)
-                } else {
-                    -16.0 - 68.0 * u.sqrt()
+            let (mut one, mut all) = (0, 0);
+            for (i, k) in (0..20).flat_map(|i| (0..40).map(move |k| (i, k))) {
+                let u = (i as f32 + 0.37) / 20.0;
+                let d = from + (to - from) * u;
+                let start = match name {
+                    "window right" => -38.0 - 64.0 * u.powf(0.45),
+                    "window left" => -16.0 - 68.0 * u.sqrt(),
+                    _ => 44.0 + 86.0 * u.powf(1.5),
                 };
-                assert!(shown(d, start - 15.0).is_empty(), "{name}: {i} above {start}");
+                assert_eq!(shown(d, start - 8.0), 0, "{name}: {d} px in, above {start}");
+                let y = start + 6.0 + (300.0 - start) * k as f32 / 40.0;
+                all += 1;
+                one += usize::from(shown(d, y) == 1);
+            }
+            // A sample may fall on a joint, which is a hundredth of a px wide.
+            assert!(one * 100 >= all * 98, "{name}: {one} of {all}");
+        }
+    }
+
+    /// The chrome's share of `light`, through the plate's knee.
+    fn on_the_plate(light: f32) -> f32 {
+        let (v, [knee, cap]) = (light * mat::metal::CHROME[1], GRADE);
+        if v <= knee {
+            v
+        } else {
+            cap - (cap - knee) * (-(v - knee) / (cap - knee)).exp()
+        }
+    }
+
+    #[test]
+    fn each_flanks_light_has_one_brightest_place_and_dies_away() {
+        for key in rig::SWING {
+            let r = studio(&LEVELS, "frame", key, SLIDE * (key - rig::SWING[0]) / 25.0);
+            for (side, d) in [(1.0, 16.5), (-1.0, 11.4)] {
+                let e = (90.0 - 2.0 * tilt(&FLANK, d)).to_radians();
+                let at = |y: f32| {
+                    on_the_plate(mirrored_by(
+                        &r,
+                        [side * (g::HW - d), y, 0.0],
+                        [side * e.cos(), 0.0, e.sin()],
+                    ))
+                };
+                // Over 30 px, as the polish and the eye blend the pieces.
+                let run: Vec<f32> = (-20..=27)
+                    .map(|i| (0..15).map(|k| at((i * 10 + k * 2) as f32)).sum::<f32>() / 15.0)
+                    .collect();
+                let shown = |y: i32| run[((y + 200) / 10).clamp(0, 47) as usize];
+                let (top, peak) = run
+                    .iter()
+                    .enumerate()
+                    .fold((0, 0.0_f32), |m, (i, &v)| if v > m.1 { (i, v) } else { m });
+                // The run's middle of these 30 px lies 14 px under its first.
+                let y = top as i32 * 10 - 200;
+                assert!(peak > 0.36 && peak < 0.66, "key {key}, side {side}: {peak}");
                 assert!(
-                    i + 2 >= slats || !shown(d, start + 15.0).is_empty(),
-                    "{name}: {i} below {start}"
+                    (-80..200).contains(&y),
+                    "key {key}, side {side}: brightest at {}",
+                    y + 14
                 );
-                assert!(i == 0 || !shown(d, 258.0).is_empty(), "{name}: {i} at the foot");
+                assert!(
+                    shown(y - 150) < 0.5 * peak,
+                    "key {key}, side {side}: {} above",
+                    shown(y - 150)
+                );
+                if y < 110 {
+                    assert!(
+                        shown(y + 170) < 0.6 * peak,
+                        "key {key}, side {side}: {} below",
+                        shown(y + 170)
+                    );
+                }
+                if key == rig::SWING[0] {
+                    let ends = [shown(-70), shown(256)];
+                    assert!((-20..140).contains(&y), "at rest, side {side}: brightest at {}", y + 14);
+                    assert!(
+                        ends.iter().all(|&v| v < 0.5 * peak),
+                        "at rest, side {side}: {ends:?}, {peak}"
+                    );
+                }
             }
         }
+    }
+
+    #[test]
+    fn the_edges_light_runs_round_the_frame_without_a_cut() {
+        for key in rig::SWING {
+            let r = studio(&LEVELS, "frame", key, SLIDE * (key - rig::SWING[0]) / 25.0);
+            let at = |s: f32| {
+                let (p, az) = on_the_edge(s);
+                let ((sa, ca), (se, ce)) = (az.to_radians().sin_cos(), (-17.5_f32).to_radians().sin_cos());
+                on_the_plate(mirrored_by(&r, [p[0], p[1], 0.0], [ca * ce, sa * ce, se]))
+            };
+            // The middle of five rays in each px: between two lamps lies a gap or a lap of a few hundredths of a px.
+            let at = |s: f32| {
+                let mut five = [-0.4, -0.2, 0.0, 0.2, 0.4].map(|d| at(s + d));
+                five.sort_by(f32::total_cmp);
+                five[2]
+            };
+            let run: Vec<f32> = (-870..=870).map(|s| at(s as f32)).collect();
+            // From one px to the next never more than a twelfth of the brightest place, but at the dark break.
+            for (i, w) in run.windows(2).enumerate() {
+                let s = i as f32 - 870.0;
+                let most = if (30.0..260.0).contains(&s) { 0.20 } else { 0.05 };
+                assert!(
+                    (w[1] - w[0]).abs() < most,
+                    "key {key}, {s} px along: {} to {}",
+                    w[0],
+                    w[1]
+                );
+            }
+            let near = |from: i32, to: i32| {
+                let part = &run[(from + 870) as usize..(to + 870) as usize];
+                part.iter().sum::<f32>() / part.len() as f32
+            };
+            let crown = (-300..300).step_by(20).map(|s| near(s, s + 20)).fold(0.0, f32::max);
+            assert!((0.5..0.66).contains(&crown), "key {key}: {crown}");
+            // Down the left corner it falls softly, and the edge below stays lit.
+            assert!(near(-394, -374) < 0.62 * crown, "key {key}");
+            assert!(
+                (0.10..0.27).contains(&near(-560, -440)),
+                "key {key}: {}",
+                near(-560, -440)
+            );
+            if key == rig::SWING[0] {
+                assert!(near(-353, -333) < 0.62 * crown && near(333, 353) < 0.4 * crown);
+                assert!(near(132, 144) < 0.5 * near(166, 180), "the break: {}", near(132, 144));
+            }
+        }
+    }
+
+    #[test]
+    fn the_stroke_in_the_corner_starts_as_a_point_and_fades() {
+        let mut lights = Vec::new();
+        low_lights(&mut lights, |light| if light == "crescent" { 1.0 } else { 0.0 }, 0.0);
+        lights.retain(|l| l.power > 0.0);
+        let r = Rig {
+            lights,
+            hdri: 0.0,
+            hdri_rot: 0.0,
+            target: [0.0; 3],
+            exposure: 0.0,
+        };
+        let (s, ([cx, ky], a0)) = (FrameSections::new(), corner());
+        let round = g::CORNER * a0;
+        // `t` px along the outline from the corner's lower end up to the crown, `d` px inside it.
+        let at = |t: f32, d: f32| {
+            let (x, y) = if t < 0.0 {
+                (g::HW - d, ky - t)
+            } else if t < round {
+                let (sa, ca) = (t / g::CORNER).sin_cos();
+                (cx + (g::CORNER - d) * ca, ky - (g::CORNER - d) * sa)
+            } else {
+                let (sa, ca) = (a0 + (t - round) / g::CROWN).sin_cos();
+                ((g::CROWN - d) * ca, g::TOP + g::CROWN - (g::CROWN - d) * sa)
+            };
+            let slope = |dx: f32, dy: f32| (s.body_at(x + dx, y + dy) - s.body_at(x - dx, y - dy)) / 0.1;
+            mirrored_by(
+                &r,
+                [x, y, s.body_at(x, y)],
+                mirror_ray(slope(0.05, 0.0), slope(0.0, 0.05)),
+            )
+        };
+        // Its brightest place and its width (px) across the metal.
+        let across = |t: f32| {
+            let line: Vec<f32> = (0..56).map(|i| at(t, 9.0 + 0.25 * i as f32)).collect();
+            let wide = line.iter().filter(|&&v| v > 0.15).count() as f32 * 0.25;
+            (line.into_iter().fold(0.0, f32::max), wide)
+        };
+        let (middle, wide) = across(28.0);
+        assert!(middle > 0.95 && (3.0..6.0).contains(&wide), "{middle} {wide}");
+        // Above, a point; below, light that goes out bit by bit; beyond both ends, nothing.
+        let (point, narrow) = across(40.0);
+        assert!(point < 0.9 && narrow > 0.0 && narrow < 0.6 * wide, "{point} {narrow}");
+        let fall: Vec<f32> = [24.0, 16.0, 8.0, 0.0].map(|t| across(t).0).to_vec();
+        assert!(fall.windows(2).all(|w| w[1] < w[0]), "{fall:?}");
+        assert!(fall[2] < 0.65 && fall[3] < 0.35, "{fall:?}");
+        for t in [90.0, 76.0, 66.0, -16.0, -40.0, -90.0] {
+            assert!(across(t).0 < 0.05, "{t} px along: {}", across(t).0);
+        }
+    }
+
+    #[test]
+    fn the_windscreens_bars_cross_the_airbag_rings_whole_band() {
+        let r = studio(&LEVELS, "ring", rig::SWING[0], 0.0);
+        let at = |x: f32, el: f32| {
+            // The ring round its own middle; a mirror ray at its top goes towards the windscreen.
+            let a = (x / g::RING_R).asin();
+            let p = [x, g::RING_TOP + g::RING_R - g::RING_R * a.cos(), 0.0];
+            let (se, ce) = el.to_radians().sin_cos();
+            let lit: Vec<&Light> = r
+                .lights
+                .iter()
+                .filter(|l| ["pane", "horizon"].contains(&l.name) && meets(l, p, [a.sin() * ce, -a.cos() * ce, se]))
+                .collect();
+            !lit.is_empty()
+        };
+        // Where the bars stand on the ring: dark over the whole band, and nowhere else. Two rays a place, because
+        // one alone may slip between two rows of lamps.
+        let dark = |el: f32| -> Vec<i32> {
+            (-120..=120)
+                .filter(|&x| [-0.1, 0.1].iter().all(|d| !at(x as f32, el + d)))
+                .collect()
+        };
+        // From all of the ring's top the horizon stands 8 to 19 degrees up, and the panes' two rows 24 to 31 and 33
+        // to 41.
+        for el in [10.0, 14.0, 18.0, 25.0, 28.0, 30.0, 34.0, 37.0, 41.0] {
+            let gaps = dark(el);
+            assert!((4..=8).contains(&gaps.len()), "{el} up: {gaps:?}");
+            assert!(
+                gaps.iter().any(|&x| x < 0) && gaps.iter().any(|&x| x > 0),
+                "{el} up: {gaps:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_lime_face_is_graded_from_olive_to_lacquer() {
+        let f = Frame::rect(-608.0, -108.0, 266.0, 216.0);
+        let lime = |k: f32| [0.27 * k, 0.50 * k, 0.035 * k];
+        let lum = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        // From the render's 0.15 at the upper left to its 0.04 at the lower right.
+        let at = |x: usize, y: usize| {
+            let t = ((x + y) as f32 / 480.0).clamp(0.0, 1.0);
+            lime((0.15 + (0.04 - 0.15) * t) / lum(lime(1.0)))
+        };
+        let mut im = Img::from_fn(266, 216, 4, |x, y| {
+            let c = at(x, y).map(img::srgb_encode);
+            [c[0], c[1], c[2], 1.0]
+        });
+        lime_grade(&mut im, &f);
+        let read = |x: usize, y: usize| std::array::from_fn(|ch| img::srgb_decode(im.get(x, y, ch)));
+        let (up, down) = (lum(read(70, 70)), lum(read(146, 146)));
+        assert!(
+            (0.20..0.28).contains(&up) && (0.10..0.18).contains(&down),
+            "{up} {down}"
+        );
+        // The board's paint in the light and in the shade, and nothing beside the face.
+        for (x, y) in [(70, 70), (146, 146)] {
+            let [r, g, b] = read(x, y).map(img::srgb_encode);
+            let (hue, saturation) = (120.0 + 60.0 * (b - r) / (g - b), (g - b) / g);
+            assert!(
+                (82.0..84.0).contains(&hue) && (0.74..0.82).contains(&saturation),
+                "{hue} {saturation}"
+            );
+        }
+        let (c, was): ([f32; 3], [f32; 3]) = (read(5, 5), at(5, 5));
+        assert!((c[1] - was[1]).abs() < 1e-4);
     }
 
     #[test]
@@ -2679,7 +3301,7 @@ mod tests {
         let bands: [Band<'_>; 3] = [
             ("pink", 20, &|px| pink_light(px / 20.0).map(|c| c * pink)),
             ("in the sun", 20, &|px| {
-                pair(sun_light(px / 20.0, px), sun, pink_light(px / 20.0), pink)
+                pair(sun_light(px / 20.0, px, true), sun, pink_light(px / 20.0), pink)
             }),
             ("white", 28, &|px| right_light(px / 28.0, px).map(|c| c * white)),
         ];
@@ -2723,17 +3345,58 @@ mod tests {
         for y in (0..n).step_by(9) {
             for x in (0..n).step_by(11) {
                 let (px, py) = ((x as f32 + 0.5) * k, (y as f32 + 0.5) * k);
-                let (tow, (across, _, c, stretch)) = (Tow::at(x, y, n), float_at(px, py));
-                assert_eq!((across, stretch), (tow.across, tow.stretch), "{x} {y}");
-                assert!((c - tow.cross).abs() < 0.01, "{x} {y}: {c} {}", tow.cross);
+                let (tow, float) = (Tow::at(x, y, n), Float::at(px, py));
+                assert_eq!(
+                    (float.across, Float::on_tile(float.own)),
+                    (tow.across, tow.stretch),
+                    "{x} {y}"
+                );
+                assert!(
+                    (float.cross - tow.cross).abs() < 0.01,
+                    "{x} {y}: {} {}",
+                    float.cross,
+                    tow.cross
+                );
                 let z = tow_height(px, py);
                 (top, low) = (top.max(z), low.min(z));
             }
         }
         assert!(top < 2.5 && low > -2.5, "{top} {low}");
-        // It repeats with the texture, left of the middle too, and dives to nothing at a tow's edge.
-        assert!((tow_height(-61.3, 240.2) - tow_height(-61.3 + tile, 240.2)).abs() < 1e-3);
+        // Left of the middle too, and it dives to nothing at a tow's edge.
+        let (here, there) = (Float::at(-61.3, 240.2), Float::at(-61.3 + tile, 240.2));
+        assert_eq!(
+            (here.across, Float::on_tile(here.own)),
+            (there.across, Float::on_tile(there.own))
+        );
         assert!(tow_height(20.0, 240.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn no_piece_of_the_weave_comes_twice_in_the_recess() {
+        use std::collections::HashMap;
+        // Every stretch of tow in the recess, by its number: what it shows of the tile.
+        let mut seen: HashMap<usize, (usize, usize)> = HashMap::new();
+        for (x, y) in (-331..331).flat_map(|x| (223..332).map(move |y| (x as f32 + 0.5, y as f32 + 0.5))) {
+            let f = Float::at(x, y);
+            let shows = (Float::on_tile(f.own), f.roll);
+            assert_eq!(*seen.entry(f.own).or_insert(shows), shows, "one stretch, one roll");
+            // Its roll lands on a stretch of the same kind, at the same place of it.
+            let [du, dv] = ROLLS[f.roll].map(|t| t as f32 * TOW_PX);
+            let on = Float::at(x - du, y - dv);
+            assert_eq!((on.across, on.cross, on.run), (f.across, f.cross, f.run), "{x} {y}");
+        }
+        let mut shown: Vec<(usize, usize)> = seen.values().copied().collect();
+        let count = shown.len();
+        shown.sort_unstable();
+        shown.dedup();
+        assert!(count > 500 && shown.len() == count, "{} of {count}", shown.len());
+        // And its lie is its own: a tile further on other tows fall out of line.
+        let (mut other, mut all) = (0, 0);
+        for (x, y) in (0..150).flat_map(|i| (0..18).map(move |j| (i as f32 * 3.1 - 330.0, j as f32 * 3.3 + 224.0))) {
+            all += 1;
+            other += usize::from((tow_height(x, y) - tow_height(x + TWILL_TILE, y)).abs() > 0.1);
+        }
+        assert!(other * 3 > all, "{other} of {all}");
     }
 
     #[test]
@@ -2744,6 +3407,8 @@ mod tests {
             let r = studio(&LEVELS, "frame", key, slide);
             let lamp = r.lights.iter().find(|l| l.name == "lamp").expect("the carbon's lamp");
             let (mut lit, mut all) = ([0.0_f32; 2], [0.0_f32; 2]);
+            // The same beside the ring's shoulders and in the outer corners.
+            let (mut near, mut far) = ([0.0_f32; 2], [0.0_f32; 2]);
             for yi in 0..180 {
                 for xi in -1280..1280 {
                     let (x, y) = (xi as f32 * 0.25 + 0.1, 226.0 + yi as f32 * 0.25);
@@ -2752,11 +3417,27 @@ mod tests {
                         (at(0.25, 0.0) - at(-0.25, 0.0)) * 2.0,
                         (at(0.0, 0.25) - at(0.0, -0.25)) * 2.0,
                     );
-                    let down = usize::from(!float_at(x, y).0);
+                    let down = usize::from(!Float::at(x, y).across);
+                    let shows = f32::from(meets(lamp, [x, y, -14.0], ray));
                     all[down] += 1.0;
-                    lit[down] += f32::from(meets(lamp, [x, y, -14.0], ray));
+                    lit[down] += shows;
+                    if x.hypot(y - g::RING_TOP - g::RING_R) < g::RING_R {
+                        continue;
+                    }
+                    let part = match x.abs() {
+                        a if a > 295.0 => &mut far,
+                        a if a < 255.0 => &mut near,
+                        _ => continue,
+                    };
+                    part[0] += shows;
+                    part[1] += 1.0;
                 }
             }
+            let [near, far] = [near, far].map(|p| p[0] / p[1]);
+            assert!(
+                near > 0.08 && far < 0.45 * near,
+                "{key}: {near} beside the ring, {far} outside"
+            );
             let share = [lit[0] / all[0], lit[1] / all[1]];
             assert!((0.15..0.5).contains(&share[0]), "across, {key}: {share:?}");
             assert!((0.01..0.1).contains(&share[1]), "down, {key}: {share:?}");
@@ -2764,7 +3445,7 @@ mod tests {
     }
 
     #[test]
-    fn the_rings_shadow_fades_out_and_leaves_the_metal_alone() {
+    fn the_rings_shadow_fades_out_and_the_metal_stays_whole() {
         let f = Frame::rect(-40.0, 205.0, 80.0, 80.0);
         let c = g::RING_TOP;
         // Grey metal where the ring stands (its top is nearly level here), nothing above it.
@@ -2779,8 +3460,8 @@ mod tests {
         // Dark next to the ring, gone 14 px away from it.
         assert!(im.get(40, at(218.0), 3) > 0.4 && im.get(40, at(218.0), 0) < 0.01);
         assert!(im.get(40, 0, 3) < 0.05, "{}", im.get(40, 0, 3));
-        // And the floor is empty.
-        assert!(im.get(40, 79, 3) < 0.02);
+        // At the floor the metal is black and still hides what lies behind it.
+        assert!(im.get(40, 79, 3) > 0.999 && im.get(40, 79, 0) < 0.02);
     }
 
     #[test]
