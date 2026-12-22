@@ -10,8 +10,21 @@
 //! - Warm frames allocate nothing: after one pass through the review sequence, `update`,
 //!   `animating` and `draw` make no heap allocation (AGENTS.md: no per-frame allocation).
 //!   `Kit::render` is not measured here; the host CPU phase measures the whole frame on a GPU.
+//! - Car-aware revs: every dash is driven through model cars' pulls (`fh6_core::shift_sim`) with a
+//!   learned table or a profile (limiters from 3,400 to 24,000 rpm, a top gear, an EV with no shift
+//!   cue): its frames stay finite with no repairs, and its warm frames allocate nothing.
+//! - Steady limiter: held on the limiter at a standstill with one constant packet, no dash's frame
+//!   changes at all in `LimiterStyle::Steady` over one second (see
+//!   [`the_steady_limiter_style_never_flashes_in_any_dash`] for what that does and does not see).
+//! - Face light: only the dashes listed in `common::face_light::supported` change with it, and a
+//!   listed one that has shipped does (see
+//!   [`the_face_light_changes_the_listed_dashes_and_no_other`]).
 //! - Every dash builds and draws with no asset folder (the fallback path), hostile packets
 //!   included.
+//! - Charm lane: every dash's charm declaration (`common::charm::declaration`) passes CH2 of the
+//!   charm spec (`docs/specs/charm.md`): a declared lane's swept hull at the clamp both ways, plus
+//!   24 px, touches none of the dash's glance zones. The charm pendant's warm frames allocate
+//!   nothing, and a missing or wrong sprite atlas falls back to the 2D charm.
 //!
 //! "Changes its frame" means the scene's fingerprint differs (`Scene::fingerprint`: every visible
 //! instance, paint, clip, point, draw and mesh, bit for bit) at one of the probe's checks. A
@@ -28,10 +41,13 @@
 )]
 
 use fh6_clusters::catalog;
+use fh6_clusters::common::{charm, face_light};
 use fh6_clusters::registry::REGISTRY;
 use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
+use fh6_core::shift_learn::{CarRevs, LearnedRevs, RevOverrides};
+use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
 use fh6_core::telemetry::{decode, encode, MAX_ABS, PACKET_LEN};
-use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, FaceLight, LimiterStyle, PowerUnit, SpeedUnit};
 use fh6_kit::math::repairs;
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{wgpu, Cluster, ClusterEntry, FontChoice, Kit, Layout, Logo, Palette, Tokens, View};
@@ -806,7 +822,7 @@ struct Drive {
     tokens: Tokens,
     fonts: FontChoice,
     logo: Logo,
-    reduced_flash: bool,
+    limiter_style: LimiterStyle,
 }
 
 impl Drive {
@@ -817,15 +833,16 @@ impl Drive {
             tokens: nk.tokens.clone(),
             fonts: nk.kit.font_choice(None),
             logo: Logo::default(),
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
         }
     }
 
-    /// Speed in km/h, power in kW and reduced flash on, or the defaults (mph, hp, full flash).
-    fn set_kmh_and_reduced_flash(&mut self, on: bool) {
-        self.config.speed_unit = if on { SpeedUnit::Kmh } else { SpeedUnit::Mph };
-        self.config.power_unit = if on { PowerUnit::Kw } else { PowerUnit::Hp };
-        self.reduced_flash = on;
+    /// Speed in km/h and power in kW, or the defaults (mph, hp), with the limiter in `style`.
+    fn set_units_and_limiter(&mut self, kmh: bool, style: LimiterStyle) {
+        self.config.speed_unit = if kmh { SpeedUnit::Kmh } else { SpeedUnit::Mph };
+        self.config.power_unit = if kmh { PowerUnit::Kw } else { PowerUnit::Hp };
+        self.config.limiter_style = style;
+        self.limiter_style = style;
     }
 
     fn ctx(&self, view: View) -> DriveContext<'_> {
@@ -836,7 +853,7 @@ impl Drive {
             fonts: self.fonts,
             logo: &self.logo,
             view,
-            reduced_flash: self.reduced_flash,
+            limiter_style: self.limiter_style,
         }
     }
 }
@@ -1331,14 +1348,16 @@ fn robustness(
     let theme = entry.theme.name();
     let mut drive = Drive::new(nk, entry);
     // Whole packets from a cold start, then after a normal reading at odd frame times, in every
-    // view and with km/h, kW and reduced flash.
-    for (variant, view, kmh) in [
-        ("cockpit", View::Cockpit, false),
-        ("cockpit, km/h, kW, reduced flash", View::Cockpit, true),
-        ("hood", View::Hood, false),
-        ("chase", View::Chase, false),
+    // view, with km/h and kW, and in each limiter style (the breath, which is reduced flash, and
+    // steady, which a dash that has not adopted it shows as the breath).
+    for (variant, view, kmh, style) in [
+        ("cockpit", View::Cockpit, false, LimiterStyle::Strobe),
+        ("cockpit, km/h, kW, breath", View::Cockpit, true, LimiterStyle::Breath),
+        ("cockpit, steady limiter", View::Cockpit, false, LimiterStyle::Steady),
+        ("hood", View::Hood, false, LimiterStyle::Strobe),
+        ("chase", View::Chase, false, LimiterStyle::Strobe),
     ] {
-        drive.set_kmh_and_reduced_flash(kmh);
+        drive.set_units_and_limiter(kmh, style);
         let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
         for (name, packet) in whole {
             let what = format!("{theme}, {name}, {variant}");
@@ -1364,7 +1383,7 @@ fn robustness(
             check_frame(nk, &format!("{what}, after a reading"), since, failures);
         }
     }
-    drive.set_kmh_and_reduced_flash(false);
+    drive.set_units_and_limiter(false, LimiterStyle::Strobe);
     // One field at a time on a warm dash, in each view it is designed for.
     for view in designed_views(entry) {
         let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
@@ -1420,6 +1439,165 @@ fn g5_hostile_telemetry_and_odd_targets_stay_finite() {
         failures
     });
     assert!(failures.is_empty(), "G5 failures:\n{}", failures.join("\n"));
+}
+
+// --- The steady limiter style ---------------------------------------------------------------
+
+/// Updates on the limiter before the steady gate looks: the springs, the gear's entry, the limiter
+/// cue's ramp and the gear's 0.5 s pulse delay are all over.
+const STEADY_LEAD: u32 = 600;
+/// Frames the steady gate compares: one second, two whole periods of the 2 Hz breath.
+const STEADY_FRAMES: u32 = 40;
+/// The steady gate's time step: the G ball's trail step (`common::gball`, one dot every 25 ms).
+/// The trail's dots age between two samples, also when they all lie still under the opaque ball
+/// (TeslaAdas), and at 60 Hz that hidden ageing repeats every three frames. At this step every
+/// frame lands on a sample, so the trail holds still. The 10 Hz strobe still gets four frames a
+/// period and the 2 Hz breath twenty.
+const STEADY_DT: f32 = 0.025;
+/// Dashes that have not adopted `FrameInput::limiter_style`, so Steady shows as the 2 Hz breath.
+/// RetroCyber's change is in its rework; the gate fails once it is adopted, so the name goes.
+const STEADY_NOT_ADOPTED: [ClusterTheme; 1] = [ClusterTheme::RetroCyber];
+/// Dashes with a texture that flows with the engine, also at a standstill (LiquidGlass's light
+/// under the rod). The gate builds them without assets, so that texture is not drawn and every
+/// light still is.
+const STEADY_WITHOUT_ASSETS: [ClusterTheme; 1] = [ClusterTheme::LiquidGlass];
+
+/// The frames (of [`STEADY_FRAMES`]) that differ from the first, for `entry` held on the limiter
+/// at a standstill in `style`. Measured again when the glyph atlas grew on the way.
+fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: LimiterStyle) -> Vec<u32> {
+    // Standing still: the surfaces that travel with the car's speed do not move.
+    let packet = FH6TelemetryData {
+        is_race_on: 1,
+        engine_max_rpm: 8_700.0,
+        engine_idle_rpm: 900.0,
+        current_engine_rpm: 8_680.0,
+        gear: 4,
+        accel: 255,
+        ..FH6TelemetryData::default()
+    };
+    let mut drive = Drive::new(nk, entry);
+    drive.set_units_and_limiter(false, style);
+    let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+    for _ in 0..4 {
+        let start = nk.kit.fonts().atlas_generation();
+        let mut cluster = nk.make(entry, !STEADY_WITHOUT_ASSETS.contains(&entry.theme));
+        let ctx = drive.ctx(view);
+        let mut driver = Driver::new();
+        for _ in 0..STEADY_LEAD {
+            driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
+        }
+        let mut first = None;
+        let mut changed = Vec::new();
+        for i in 0..STEADY_FRAMES {
+            driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
+            nk.draw_complete(cluster.as_ref(), &layout);
+            let print = nk.kit.scene().fingerprint();
+            if *first.get_or_insert(print) != print {
+                changed.push(i);
+            }
+        }
+        if nk.kit.fonts().atlas_generation() == start {
+            return changed;
+        }
+    }
+    panic!("the glyph atlas grew on four runs of the same hold");
+}
+
+/// Every registry dash, so one that merges later is covered too. The recorder cannot tell a light
+/// that flashes from a surface that moves with time, so the gate allows neither: with constant
+/// telemetry at a standstill nothing in the frame may change. It does not see what only moves or
+/// flashes while the car is moving, or an animation inside a shader; the flash audit of the held
+/// sequence covers those. The same hold in Strobe must change, so the gate is known to see change
+/// in that dash (for AmgMbuxSupersport that change is its sparks: it has no strobing light).
+#[test]
+fn the_steady_limiter_style_never_flashes_in_any_dash() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme;
+        let mut failures = Vec::new();
+        for view in designed_views(entry) {
+            let steady = limiter_changes(nk, entry, view, LimiterStyle::Steady);
+            if STEADY_NOT_ADOPTED.contains(&theme) {
+                if steady.is_empty() {
+                    failures.push(format!(
+                        "{theme}, {view:?}: steady now, so take it out of STEADY_NOT_ADOPTED"
+                    ));
+                }
+            } else if !steady.is_empty() {
+                failures.push(format!(
+                    "{theme}, {view:?}: {} of {STEADY_FRAMES} frames change on the limiter in Steady (first {:?})",
+                    steady.len(),
+                    &steady[..steady.len().min(6)]
+                ));
+            }
+            if limiter_changes(nk, entry, view, LimiterStyle::Strobe).is_empty() {
+                failures.push(format!(
+                    "{theme}, {view:?}: nothing changes in Strobe, so this gate would miss a flash"
+                ));
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "steady limiter failures:\n{}", failures.join("\n"));
+}
+
+// --- Face light ------------------------------------------------------------------------------
+
+/// Updates on a review state before the Face light gate looks.
+const FACE_LEAD: u32 = 60;
+
+/// `entry`'s frames at idle and at cruise in each Face light, in the order of
+/// [`FaceLight::ALL`]. Recorded again when the glyph atlas grew on the way.
+fn face_light_frames(nk: &mut NoopKit, entry: &ClusterEntry, view: View) -> [[u64; 2]; 3] {
+    let mut drive = Drive::new(nk, entry);
+    for _ in 0..4 {
+        let start = nk.kit.fonts().atlas_generation();
+        let mut prints = [[0; 2]; 3];
+        for (light, print) in FaceLight::ALL.into_iter().zip(&mut prints) {
+            drive.config.face_light = light;
+            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let mut cluster = nk.make(entry, true);
+            let ctx = drive.ctx(view);
+            let mut driver = Driver::new();
+            for (state, slot) in STATES.iter().zip(print) {
+                driver.settle(cluster.as_mut(), state, &ctx, FACE_LEAD, SEQUENCE_DT);
+                nk.draw_complete(cluster.as_ref(), &layout);
+                *slot = nk.kit.scene().fingerprint();
+            }
+        }
+        if nk.kit.fonts().atlas_generation() == start {
+            return prints;
+        }
+    }
+    panic!("the glyph atlas grew on four runs of the same states");
+}
+
+/// The Face light is for the dashes with a still part over the house level
+/// (`common::face_light::supported`), and for no other: every other dash draws the same frame in
+/// all three choices, and a listed one that has shipped draws three different ones, so it cannot
+/// merge on the recreation terms without the way down they ask for. What each choice shows is the
+/// dash's own test: its live light must not change with it.
+#[test]
+fn the_face_light_changes_the_listed_dashes_and_no_other() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme;
+        let mut failures = Vec::new();
+        for view in designed_views(entry) {
+            let [real, dim, dark] = face_light_frames(nk, entry, view);
+            if !face_light::supported(theme) {
+                if dim != real || dark != real {
+                    failures.push(format!(
+                        "{theme}, {view:?}: the frame changes with the Face light, so list it in face_light::supported"
+                    ));
+                }
+            } else if catalog::is_shipped(theme) && (dim == real || dark == real || dim == dark) {
+                failures.push(format!(
+                    "{theme}, {view:?}: two Face light choices draw the same frame; it must read face_light::chosen"
+                ));
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "Face light failures:\n{}", failures.join("\n"));
 }
 
 // --- Warm frames allocate nothing ------------------------------------------------------------
@@ -1528,4 +1706,360 @@ fn dashes_build_and_draw_without_assets() {
         failures
     });
     assert!(failures.is_empty(), "no-asset failures:\n{}", failures.join("\n"));
+}
+
+// --- Charm lane (CH2 of the charm spec, docs/specs/charm.md) --------------------------------
+
+/// Every dash's charm declaration passes the lane gate: a declared lane belongs to a fit-list
+/// "yes", to its view, never to the hood for a 3D dash, comes with the dash's glance zones, and
+/// its swept hull at the clamp both ways, plus 24 px, touches none of them. Every dash declares
+/// no lane today, so this passes for all of them; it is the gate a dash's lane must pass.
+#[test]
+fn charm_lane_every_declared_lane_clears_the_glance_zones() {
+    let failures: Vec<String> = REGISTRY
+        .iter()
+        .filter_map(|entry| {
+            charm::check_lanes(entry.theme, &charm::declaration(entry.theme))
+                .err()
+                .map(|e| format!("{}: {e:?}", entry.theme.name()))
+        })
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "charm lanes that fail CH2:\n{}",
+        failures.join("\n")
+    );
+}
+
+/// The gate catches a lane that reaches a glance zone: a synthetic dash with the cockpit-left
+/// lane and a speed readout just inside its swing fails, the same dash with its zones clear of
+/// the swing passes.
+#[test]
+fn charm_lane_gate_fails_a_synthetic_dash_that_overlaps() {
+    const CLEAR: &[charm::GlanceZone] = &[charm::GlanceZone {
+        name: "gear",
+        xywh: [-150.0, -260.0, 300.0, 360.0],
+    }];
+    const REACHED: &[charm::GlanceZone] = &[charm::GlanceZone {
+        name: "speed",
+        xywh: [-430.0, -150.0, 140.0, 90.0],
+    }];
+    let synthetic = charm::CharmDecl {
+        cockpit: Some(charm::CharmLane::CockpitLeft),
+        cockpit_glance: CLEAR,
+        ..charm::CharmDecl::NONE
+    };
+    assert_eq!(charm::check_lanes(ClusterTheme::LiquidGlass, &synthetic), Ok(()));
+    let overlapping = charm::CharmDecl {
+        cockpit_glance: REACHED,
+        ..synthetic
+    };
+    let err = charm::check_lanes(ClusterTheme::LiquidGlass, &overlapping);
+    assert!(
+        matches!(err, Err(charm::LaneError::Overlap { zone: "speed", .. })),
+        "{err:?}"
+    );
+}
+
+/// A 3D charm with no sprite atlas falls back to 2D: no assets folder, a folder without the
+/// charm's atlas, and an atlas of the wrong size all load nothing.
+#[test]
+fn charm_sprites_fall_back_to_2d_when_missing_or_wrong() {
+    let mut nk = NoopKit::new(false);
+    let charm_id = fh6_core::CharmId::SapphireDrop;
+    {
+        let mut setup = nk.kit.setup(&nk.device, &nk.queue, None);
+        assert_eq!(charm::load_atlas(&mut setup, charm_id), None, "no assets folder");
+    }
+    let dir = std::env::temp_dir().join(format!("fh6-charm-fallback-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    {
+        let mut setup = nk.kit.setup(&nk.device, &nk.queue, Some(dir.as_path()));
+        assert_eq!(charm::load_atlas(&mut setup, charm_id), None, "no atlas file");
+    }
+    let atlas = dir.join("charms").join(charm::asset_dir(charm_id)).join("sprites.png");
+    fh6_kit::testing::RgbaImage {
+        width: 4,
+        height: 4,
+        pixels: vec![255; 4 * 4 * 4],
+    }
+    .save_png(&atlas)
+    .expect("write a wrong-size atlas");
+    {
+        let mut setup = nk.kit.setup(&nk.device, &nk.queue, Some(dir.as_path()));
+        assert_eq!(charm::load_atlas(&mut setup, charm_id), None, "wrong size");
+        // The pendant loads nothing either while sprites are not approved.
+        let mut pendant = charm::Pendant::new(ClusterTheme::LiquidGlass);
+        pendant.load_sprites(&mut setup);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A hanging charm's warm frames allocate nothing, each of the six charms in turn (the brand fob
+/// with the custom name engraved), and with the charm off the pendant records nothing at all.
+#[test]
+fn charm_pendant_warm_frames_do_not_allocate() {
+    let mut nk = NoopKit::new(true);
+    let lane = charm::CharmDecl {
+        cockpit: Some(charm::CharmLane::CockpitLeft),
+        hood: Some(charm::CharmLane::HoodRight),
+        ..charm::CharmDecl::NONE
+    };
+    use fh6_core::CharmId as C;
+    let cases = [
+        (ClusterTheme::LiquidGlass, C::SapphireDrop, View::Cockpit),
+        (ClusterTheme::AmgMbuxSuperscreen, C::BrandFob, View::Cockpit),
+        (ClusterTheme::DriftGlass, C::TsurikawaRing, View::Cockpit),
+        (ClusterTheme::DriftGlass, C::Omamori, View::Cockpit),
+        (ClusterTheme::PaganiHorologerie, C::TitaniumPiston, View::Cockpit),
+        (ClusterTheme::AuroraVeil, C::PrismShard, View::Hood),
+    ];
+    let mut failures = Vec::new();
+    for (theme, style, view) in cases {
+        let entry = fh6_clusters::registry::resolve(theme);
+        let drive = Drive::new(&nk, entry);
+        let mut config = AppConfig {
+            custom_driver_name: "TJX".into(),
+            charm_swing: fh6_core::CharmSwing::Full,
+            ..AppConfig::default()
+        };
+        config.set_charm(theme, true);
+        config.set_charm_style(theme, style);
+        let logo = Logo {
+            custom_name: config.custom_driver_name.clone(),
+            ..Logo::default()
+        };
+        let layout = Layout::from_config(&config, &nk.tokens, view, TARGET);
+        let mut pendant = charm::Pendant::new(theme).with_declaration(lane);
+        let mut packet = base_packet();
+        let frame = |pendant: &mut charm::Pendant, i: u32, packet: &mut FH6TelemetryData, config: &AppConfig| {
+            charm_step(pendant, i, packet, config, &drive, &logo, view);
+        };
+        // Warm: glyphs into the atlas, caches filled.
+        for i in 0..32 {
+            frame(&mut pendant, i, &mut packet, &config);
+            {
+                let mut p = nk.kit.begin_frame(&layout);
+                pendant.draw(&mut p, &logo);
+            }
+            if nk.kit.scene().missing_glyph_count() > 0 {
+                let mut encoder = nk
+                    .device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+                nk.kit.render(
+                    &nk.device,
+                    &nk.queue,
+                    &mut encoder,
+                    nk.target.view(),
+                    OFFSCREEN_FORMAT,
+                    TARGET,
+                    1.0,
+                );
+                nk.queue.submit([encoder.finish()]);
+                nk.kit.frame_submitted();
+            }
+        }
+        assert!(pendant.shown(), "{theme:?} {style:?}: the charm hangs");
+        let mut worst = 0;
+        for i in 32..96 {
+            let info = allocation_counter::measure(|| {
+                frame(&mut pendant, i, &mut packet, &config);
+                std::hint::black_box(pendant.animating());
+                let mut p = nk.kit.begin_frame(&layout);
+                pendant.draw(&mut p, &logo);
+            });
+            worst = worst.max(info.count_total);
+        }
+        if worst > 0 {
+            failures.push(format!("{theme:?} {style:?}: {worst} heap allocations in a warm frame"));
+        }
+        let (lo, hi) = (pendant.pendulum().angle(), pendant.pendulum().fore());
+        assert!(lo.is_finite() && hi.is_finite());
+        // Off: nothing is recorded.
+        config.set_charm(theme, false);
+        frame(&mut pendant, 0, &mut packet, &config);
+        assert!(!pendant.shown());
+        {
+            let _p = nk.kit.begin_frame(&layout);
+        }
+        let before = nk.kit.scene().fingerprint();
+        {
+            let mut p = nk.kit.begin_frame(&layout);
+            pendant.draw(&mut p, &logo);
+        }
+        assert_eq!(nk.kit.scene().fingerprint(), before, "{theme:?}: off records nothing");
+    }
+    assert!(failures.is_empty(), "allocating charms:\n{}", failures.join("\n"));
+}
+
+/// One update of `pendant` at frame `i`, with the packet's lateral and longitudinal G swinging.
+fn charm_step(
+    pendant: &mut charm::Pendant,
+    i: u32,
+    packet: &mut FH6TelemetryData,
+    config: &AppConfig,
+    drive: &Drive,
+    logo: &Logo,
+    view: View,
+) {
+    packet.acceleration_x = 9.0 * (i as f32 * 0.07).sin();
+    packet.acceleration_z = -6.0 * (i as f32 * 0.05).cos();
+    let signals = fh6_kit::Signals::default();
+    let input = fh6_kit::FrameInput {
+        telemetry: packet,
+        signals: &signals,
+        dt: SEQUENCE_DT,
+        t: i as f32 * SEQUENCE_DT,
+        config,
+        palette: &drive.palette,
+        tokens: &drive.tokens,
+        fonts: drive.fonts,
+        logo,
+        view,
+        limiter_style: LimiterStyle::Strobe,
+        reduced_flash: false,
+    };
+    pendant.update(&input);
+}
+
+// --- Car-aware revs (rev-limiter spec 5.5 item 8; G5 and the warm-frame rule) -----------------
+
+/// The car-aware revs cases every dash is driven through: a model car's pull
+/// (`fh6_core::shift_sim`) with what the overlay would know of it (a learned table, a profile's
+/// limiter, gear count or no-cue flag), at limiters from 3,400 to 24,000 rpm.
+fn car_aware_cases() -> Vec<(&'static str, SimCar, CarRevs)> {
+    let learned = |car: SimCar, cut: f32, shift: f32, top: u8| LearnedRevs {
+        car_ordinal: car.ordinal,
+        cut_rpm: cut,
+        shift_rpm: [shift; 10],
+        max_gear_seen: car.gears,
+        top_gear: top,
+        ..LearnedRevs::default()
+    };
+    let profile = |car: SimCar, o: RevOverrides| CarRevs {
+        car_ordinal: car.ordinal,
+        overrides: o,
+        ..CarRevs::default()
+    };
+    let screamer = SimCar::NA_SCREAMER;
+    let gap = SimCar::DISPLAY_GAP;
+    vec![
+        (
+            "learned na_screamer, top gear 7",
+            screamer,
+            CarRevs {
+                car_ordinal: screamer.ordinal,
+                learned: learned(screamer, 9_000.0, 8_600.0, 7),
+                ..CarRevs::default()
+            },
+        ),
+        (
+            "display_gap, profile limiter 7,400 under EngineMaxRpm 8,000",
+            gap,
+            profile(
+                gap,
+                RevOverrides {
+                    limiter_rpm: Some(7_400.0),
+                    gear_count: Some(gap.gears),
+                    ..RevOverrides::default()
+                },
+            ),
+        ),
+        (
+            "diesel_governed, learned cut 3,400",
+            SimCar::DIESEL_GOVERNED,
+            CarRevs {
+                car_ordinal: SimCar::DIESEL_GOVERNED.ordinal,
+                learned: learned(SimCar::DIESEL_GOVERNED, 3_400.0, 2_950.0, 0),
+                ..CarRevs::default()
+            },
+        ),
+        (
+            "ev_single, no shift cue",
+            SimCar::EV_SINGLE,
+            profile(
+                SimCar::EV_SINGLE,
+                RevOverrides {
+                    no_shift_cue: true,
+                    gear_count: Some(1),
+                    ..RevOverrides::default()
+                },
+            ),
+        ),
+        (
+            "hybrid_11k, profile limiter 24,000 and per-gear points",
+            SimCar::HYBRID_11K,
+            profile(
+                SimCar::HYBRID_11K,
+                RevOverrides {
+                    limiter_rpm: Some(24_000.0),
+                    shift_rpm_by_gear: [9_800.0, 9_900.0, 10_000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    ..RevOverrides::default()
+                },
+            ),
+        ),
+    ]
+}
+
+/// Packets of a model car's pull: the first 15 s (several gears, the limiter and upshifts).
+fn pull_packets(car: SimCar) -> Vec<FH6TelemetryData> {
+    let mut d = SimDrive::new(car, SimScript::Pull);
+    std::iter::from_fn(|| d.step(SEQUENCE_DT)).take(900).collect()
+}
+
+#[test]
+fn car_aware_revs_stay_finite_and_warm_frames_do_not_allocate() {
+    let cases: Vec<_> = car_aware_cases()
+        .into_iter()
+        .map(|(name, car, revs)| (name, revs, pull_packets(car)))
+        .collect();
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let mut failures = Vec::new();
+        let drive = Drive::new(nk, entry);
+        let theme = entry.theme.name();
+        for view in designed_views(entry) {
+            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let ctx = drive.ctx(view);
+            for (name, revs, packets) in &cases {
+                let what = format!("{theme}, {view:?}, {name}");
+                let mut cluster = nk.make(entry, true);
+                let mut driver = Driver::with_revs(*revs);
+                let warm = packets.len().saturating_sub(240);
+                for (i, packet) in packets.iter().enumerate() {
+                    let since = repairs();
+                    driver.step(cluster.as_mut(), packet, &ctx, SEQUENCE_DT);
+                    if i >= warm || i % 60 == 0 {
+                        nk.draw_complete(cluster.as_ref(), &layout);
+                        check_frame(nk, &format!("{what}, packet {i}"), since, &mut failures);
+                    }
+                }
+                // The last 4 s again, slightly changed, measured.
+                let mut worst = (0, 0);
+                for (i, packet) in packets.iter().enumerate().skip(warm) {
+                    let packet = FH6TelemetryData {
+                        current_engine_rpm: packet.current_engine_rpm + 7.0,
+                        speed_ms: packet.speed_ms * 1.003,
+                        ..packet.clone()
+                    };
+                    let info = allocation_counter::measure(|| {
+                        driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
+                        std::hint::black_box(cluster.animating());
+                        let mut p = nk.kit.begin_frame(&layout);
+                        cluster.draw(&mut p, &layout);
+                    });
+                    if info.count_total > worst.1 {
+                        worst = (i, info.count_total);
+                    }
+                }
+                if worst.1 > 0 {
+                    failures.push(format!(
+                        "{what}: {} heap allocations in warm packet {}",
+                        worst.1, worst.0
+                    ));
+                }
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "car-aware revs failures:\n{}", failures.join("\n"));
 }

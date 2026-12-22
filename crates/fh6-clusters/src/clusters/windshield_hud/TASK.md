@@ -1,88 +1,92 @@
 # WindshieldHud: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- At work on 2026-12-22. Branch head `1fb98a94` (09:49 UTC, pushed): the rev tape and the road ahead with their tests, nothing drawn yet, and the glass recipe for both views (`f78e9e84`). `main` has the scaffold and four scaffold goldens.
+- In the worktree and nowhere else: the runtime pictures of blade p3, which p4 replaces.
+- Passed: board R4.3, cockpit and bonnet (R0, Lead · Design, 2026-12-22 09:32 UTC). The answer: build from it, and make the glass plates of both views next. Blade p2 came back from Asset check on 2026-12-15 (A4, A7, A11). p3 was never filed.
+- Blade p4: look test 5 is of 2026-12-22, 09:46 UTC: R4.3's readouts on the new cockpit glass, with the two sizes of the verdict. The glass in it is a quarter-size test render. The dark smudge along the bottom is gone; the bottom edge is still too bright, and the chat is turning it down. The last one measured is look test 3: the peaks pass, the 95th percentile is 0.219, 0.206 and 0.218 against a cap of 0.20, and the edge is still one thin line. `THICK` is still 0.013.
+- Shared code: PR 176 (the trail and the keyline text) is inside PR 177 at `c1d2ad30`. The coordinator pushes PR 176, PR 177 and Face light together and runs the goldens (mail, 2026-12-22 08:36 UTC). Pull request 2, the raised placement and mock-udp's position, is built on Face light's head once the coordinator rings.
+- Needs: the 3070 and Penpot side by side, then a review, a build slot, WSL goldens and a panel seat. Tests and clippy run on GitHub.
+- The pages before 2026-12-21 are in `D:\FH6\dashes\windshield_hud\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28.
-- Board: none. Assets: none, and no pre-build kit.
-- Code: scaffold only. Goldens: four of the scaffold frame.
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Set `THICK` to 0.026 in the blade recipe before the next render, in the same step that brings the rim light under its cap. The ground wall then shows 6.3 to 6.9 px instead of 3, so that its front line, land, dark line and rear line can be told apart. Post one key at 3x beside the edge in `D:\FH6\dashes\windshield_hud\references\09_pzl_ts11_iskra_hud_combiner.jpg`. If it reads as cut glass, render the three keys of both panes: the plates of both views are what Lead · Design asked for next.
 
-No findings recorded for this dash.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+Items 1, 3 and 4 run side by side: the 3070, web research, and Penpot.
 
-## What is left, in order
-
-### 1. Open the thread
-Post the introduction with `DASH WindshieldHud` as its first line, the task, the rule files and what done looks like. Render the scaffold with `preview-export --cluster WindshieldHud` and keep its `02_mid_cruise` as the "before". Open a draft pull request with the first push.
-- Done when: the introduction is posted, the before render is kept, and a draft pull request exists.
+### 1. Blade p4: two panes, three keys each
+Lane: the 3070, a review
+Done when: the three keys of the cockpit pane and of the bonnet pane (1640 x 381 px) match target v2 at 1:1, the bottom edge is under its cap, one sheet shows the edge beside the real glass, P4 is posted, Asset check says PASS (A1 to A12), and Lead · Design's look check of the plates is a yes.
 - Done: no
 
-### 2. Step 1: check and extend the research
-Check every RESEARCH.md point at its source, open the leads it could not read, and watch the Mercedes, VW and Audi videos for start-up, stop and approach behaviour. Add the five-golden notes, a sibling check against `F35HelmetHmd`, `ArNavWayfinder`, `Lightpainter` and `TeslaAdas`, and DGM10 sources for the contrast and ghosting figures.
-- Done when: RESEARCH.md says what was checked, corrected and added, with sources, and its LIBRARY GAP and code-gap lines have gone to the coordinator.
+### 2. Pull request 176: the trail and the keyline text
+Lane: none
+Both commits are pushed and are inside PR 177. The coordinator runs the goldens and pushes it together with PR 177 and Face light. Watch for the row in the mailbox, then merge `main` into this branch.
+Done when: it is on `main`, Gt7HoodPro's goldens are byte-identical, and the sha is a row in the dash's mailbox.
 - Done: no
 
-### 3. Step 1: settle the open questions
-Decide, with reasons in RESEARCH.md: the pad contrast (a 150 cap with a tight halo up to about 230 behind gear and speed, or a gate over named backdrops); two planes (near band at 3 m, far plane at 10 m) or the brief's single stack; colours (palette primary for strokes; accent, caution, warning only for the stop bar and kerb edge; red only past 1.0 g); distance units; the dashed lookahead (solid to 1.5 s, dashed and fading to 3 s); window 8 : 3 or 2 : 1; the optional ghost; the AI brake difference only after check C.
-- Done when: each of RESEARCH.md section 9 items 1 to 9 has a recorded choice.
+### 3. Research choices and backdrops
+Lane: research
+Section 10 of RESEARCH.md (facts, reuse inventory, notes on the golden dashes) is on `claude/orch-apple-vision-54779c` only. Proposed answers to section 9, so that one entry settles them: 2 and 3 as R4.3 draws them; 5 one unit system at a time, feet with mph; 6 as in AGENTS.md; 7 keep 8:3; 8 no double on a symbol; 9 not before the real-game check. Three real game frames exist already: Orchestrator · Scrim & dash fit used them.
+Done when: section 10 is on this branch, each answer is in `HISTORY.md`, and five cockpit frames at 3840 x 2160 (noon, overcast, sunset, night street, tunnel exit) are in `references\` with their source.
 - Done: no
 
-### 4. Step 1: name the bespoke assets
-The brief is procedural only and RESEARCH.md proposes no bespoke asset. Name one ComfyUI and one Blender asset that the HUD visibly uses (the review backdrop set is a review aid, not a shipped asset) and record why each serves a stroke display.
-- Done when: RESEARCH.md names both assets and their use in the dash.
+### 4. R4.3 on the Penpot page, with the small points the code needs
+Lane: Penpot
+The picture in force was drawn on the CPU and its copy on the page is still to come. Bring it in with these points on it, so that the code copies one picture:
+- "64 m" and "β +14°" at 20 px, PREDICTED at 24 px and one weight heavier (Lead · Design, 2026-12-22 09:32 UTC; drawn on look test 5);
+- one dimming pad, alpha 150 at most with a 48 px fade, in place of 204, 235 and 242;
+- a rung every 20 m, and the small road level while the car rolls;
+- the engraved marks lit by the violet edge;
+- the braking frame: 118 mph with 64 m to the stop would be 2.2 g, and `ahead.rs` ends at 2. At 1 g it is 142 m, or 465 ft.
+
+Done when: the page holds both views with these points, `glance --over` gives gear 7:1, speed 4.5:1 and PREDICTED 2.5:1 over all five backdrops, and Lead · Design has seen the rungs, the pad and the marks beside the plates of item 1. No new R0: the compact layout is one of its own, later.
 - Done: no
 
-### 5. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `perspective`, `pool`, the scrim feather, `common::adas_road`, `trail`, the blue-noise tile, `hero_gear`, `speed`, `shift`.
-- Done when: the inventory is in RESEARCH.md.
+### 5. Pull request 2: the raised view and mock-udp's position
+Lane: WSL goldens
+It is built on Face light's head once the coordinator rings (mail, 2026-12-22 08:36 UTC). One helper in `fh6-clusters` that every host calls; the scrim keeps the cockpit placement. The dash opts in to SimInputTrace's run-up once that is on `main`.
+Done when: it is on `main`, every existing golden is byte-identical, tests cover the scrim and the driver's height and scale settings, and the sha is a row in the coordinator's mailbox.
 - Done: no
 
-### 6. Step 2: Penpot board
-On page `07 · WindshieldHud`, draw the 3840 × 2160 board with the raised-HUD guide at (1920, 1595): crown of 21 staves on its 16 px sag arc, horizon and rpm core, gear reticle, speed, ribbon with trail, stepped zones, stop bar and ego chevron, the pad, in the four states, plus the crown-closing and drift moments as motion notes. Show the pad over a bright sky and a night street. Check nothing falls below y +230. Write the page and board IDs into README.md; add the `Geom` zone table to `mod.rs`. Export to `D:\FH6\dashes\windshield_hud\boards\`.
-- Done when: the board has four states, the IDs are in README.md, and the exports are on D:.
+### 6. First build and the direction check
+Lane: a build slot, the 3070, a review
+The revs and the prediction are written (`tape.rs`, `ahead.rs`). Left: the hold of the limiter's look, rungs by distance, the level road, the trail, the depth of blade, near and far, the pad, the blade and all of the drawing.
+Done when: `mod.rs` has no scaffold and the dash's row in `docs/TELEMETRY_USAGE_MATRIX.md` names every field; tests assert the tape's line (parallel to the glass's top edge, 38 px under it in the cockpit and 34 on the bonnet), the stop point (141.9 m at 52.75 m/s and 1 g), the look-ahead (158.3 m, 7.94 m to the side), the 3.333 ratio of the two planes and the 20 m rungs; cruise, shift and limiter match R4.3 over the blade; `DIRECTION CHECK WindshieldHud` is posted, and orch-apple-vision has answered on the look.
 - Done: no
 
-### 7. Steps 3 and 4: ComfyUI and Blender
-Make the backdrop set (FH6 capture on the PC, ComfyUI stand-ins otherwise) and the two bespoke assets of item 4 through asset-forge on the cloud lane. Vet at 1:1, give each a row in the folder `ASSETS.md`, and put the masters in `D:\FH6\dashes\windshield_hud\masters\`.
-- Done when: both bespoke assets are in `assets/clusters/windshield_hud/` with rows and masters, and the backdrop set exists for review.
+### 7. Verify
+Lane: the 3070, WSL goldens
+Done when: gear and speed pass over all five backdrops, the lit area is at most 8%, `flash` flags nothing in the held sequence, the live bench is inside the budget active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 8. Shared code request
-Ask the coordinator for the raised view in `Layout` (or confirm the dash offsets itself) and for a brake byte per trail node with an allocation-free read in `fh6_core::trail`.
-- Done when: the coordinator's answer is recorded in the handover draft and the dash uses the result.
+### 8. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Done when: every closing line is answered, the panel has run and each confirmed finding is fixed, and `MERGED WindshieldHud` is posted.
 - Done: no
 
-### 9. Step 5: first build and direction check
-Replace the scaffold with a first module: strokes, pad, ribbon and live data roughed in on top of the bespoke assets. Render `02_mid_cruise`, post the first-build update, then run the DC review over the backdrop set and post `DIRECTION CHECK WindshieldHud` with the decision.
-- Done when: the direction check is posted and its decision and findings are in the handover draft.
+### 9. In the real game
+Lane: TJX
+Done when: the signs of yaw rate, roll and world position are checked on a left and a right bend, the position bytes (244 to 255) are recorded through a rewind, and the road and trail bend the right way.
 - Done: no
 
-### 10. Step 6: build
-Finish the cluster: per-gear stave thresholds with 100 rpm hysteresis, the horizon core, the reticle snap, the ribbon with trail and κ arc, stepped brake zones, the stop bar at v² ÷ 2a, the β arrow above 5 m/s, parallax on the near plane only, the replacements of RESEARCH.md section 5. Keep `update()` and `draw()` allocation-free.
-- Done when: every part of the board is drawn from live telemetry and the sequence shows the crown closing and the gear change.
-- Done: no
+## While you wait
 
-### 11. Step 7: verify
-Write the model tests (RESEARCH.md section 4), run `preview-export`, the goldens on lavapipe in WSL twice, `dash_gates`, clippy and rustfmt, the parked-state GPU measure and the live bench against a scaffold baseline. Check the glance gate over the backdrop set and the 8% lit-area cap.
-- Done when: every step 7 command passes with its output saved for the handover, GPU under 0.5 ms and CPU share under 0.3 ms.
-- Done: no
+- Write the hold into `tape.rs`: the closed tape, the bracket and the half edge read `sig.limiter_held`, against `claude/limiter-hold` until PR 183 is on `main`, with a test on a bouncing limiter.
+- Write, beside `RUNGS_M`, a rung every 20 m that moves with the distance driven, and minus the roll for the whole road. Test both at 60, 120 and 144 Hz. Lead · Design sees them with item 4.
+- Write the depth as a file of its own with tests: one critical spring at 12 rad/s; blade 8, near 4 and far 1.2 px per g; snapped on the first frame.
+- Measure R4.3 on the CPU with `render-svg` and `glance --over`, on flat colours from noon sky to asphalt: the lowest pad alpha at which gear, speed and tape pass.
+- Make the edge sheet: the real glass at 3x beside target v2 and look test 5, with the width of the land and of each line in px.
+- Ask Orchestrator · Scrim & dash fit for the frames behind `D:\FH6\orchestrators\scrim\shots\game_frames_LiquidGlass.png` before anyone makes a backdrop.
 
-### 12. Steps 8 and 9: product page and handover
-Generate `mockups/WindshieldHud/index.html`; check the OSD carousel, the car-brand logo and the custom name in `preview-export --osd`. Write `HANDOVER.md` from the template with the before and after pair, perf numbers, assets, masters, departures and the fields that wait for check C.
-- Done when: the product page exists and HANDOVER.md has every section of the template.
-- Done: no
+## Open questions
 
-### 13. Step 10: closing review, panel, merge
-Walk the closing checklist (lines 1 to 44), run the review skills once each, run the six-lead panel and its checker, fix what they confirm, then merge by AGENTS.md rule 16 and post the `MERGED WindshieldHud` line with the `origin/main` head.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| How wide may the blade's edge be? Target v2 says 2 to 3 px; on the real glass it is a band of 2.7% of the width, 36 px on ours. Proposal: 6.3 to 6.9 px, from a pane 26 mm thick | orch-apple-vision now, Lead · Design with the plates | 2026-12-22 |
+| Does the rev tape keep the faint double of target v2 (0.10, 7 px up)? The wedge engraved in the glass is there to remove it. Proposal: only the glass edge has two lines | Lead · Design, with the plates | 2026-12-22 |

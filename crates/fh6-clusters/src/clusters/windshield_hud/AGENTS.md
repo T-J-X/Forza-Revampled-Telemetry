@@ -1,93 +1,104 @@
 # WindshieldHud: rules for this dash
 
-This file adds to [root AGENTS.md](../../../../../AGENTS.md) and [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then [RESEARCH.md](RESEARCH.md), which holds the facts, the maths and the open questions behind every line here.
+A car's augmented-reality head-up display: thin strokes of light that seem to float 10 m ahead, over a clear combiner blade. A rev tape under a shallow arch, the gear, the speed, and a small predicted road with the way you came.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `WindshieldHud`, `windshield_hud` |
-| Build #, catalog row | 27, row 16 |
-| Category, shelf | Apple Vision, shelf 3 (`catalog.rs`) |
-| Family | ADAS & HUD, spec [adas-hud.md](../../../../../docs/design/families/adas-hud.md) |
-| Target | `concept`: no real car; one named benchmark, the Mercedes-Benz S-Class (W223) AR head-up display (RESEARCH.md section 1), with the two-plane structure of the VW and Audi AR-HUDs recommended |
-| Views | raised HUD only: anchor (1920, 1595), the user's height offset honoured |
-| Pattern-setter | no (the family's is `TeslaAdas`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `WindshieldHud`, `windshield_hud`, "Windshield HUD" |
+| Build | #27, catalog row 16 |
+| Category, shelf | Apple Vision, shelf 3 |
+| Family | [adas-hud](../../../../../docs/design/families/adas-hud.md) |
+| Target | `concept`; benchmark: the Mercedes S-Class AR-HUD (10 by 5 degrees, image at 10 m), and the near and far planes of VW and Audi |
+| Views | raised HUD: anchor (1920, 1595), the cockpit envelope moved up 240 px; the bonnet view has a layout and a pane of its own (board R4.3) |
+| Design hat | 3D, the hat of its family (Lead · Design, 2026-12-22) |
+| Penpot page | `07 · WindshieldHud`, `30cd9ce6-ec0a-8053-8009-07e7e05e65c2`; board R4.1 at y 9600, R4.2 as `R42_*` (cockpit) and `R42H_*` (bonnet), R4.3 still to be copied in, combiner target `45be1632-757a-8051-8009-1ab9a9c02ae9` at y 13400 |
+| Branch and PR | `claude/windshield-hud`, draft PR 172; shared code on `claude/trail-and-keyline`, PR 176 |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it. `spec.md` is a copy of the brief; where the two differ, the catalog wins.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a combiner-glass and symbology engineer for head-up displays: you ground and aligned the glass, measured double images against what the eye can split, and drew symbols that had to stay on the road, from [General Motors' first car HUD in 1988](https://saemobilus.sae.org/papers/first-head-display-introduced-general-motors-890288) to the 10 by 5 degree windows of today. On this dash you answer for the illusion: light that hangs ten metres out, seen through a real piece of glass.
 
-Design Council **3D** leads by the phase 7 mapping (family ADAS & HUD). Root AGENTS.md lists `WindshieldHud` under **3B** ("Overhead AR Road-Map & GT7 Telemetry Director") with this mandate: a floating collimated projection raised 240 px on the sightline; under the speedometer and the gear reticle a live 3D perspective road-map ribbon from world position (bytes 244..255, the 120-point trail) plus forward curvature from velocity and yaw rate; braking zones shift cyan → amber → crimson; a drift slip-vector arrow; a wide sequential rev-limiter bar across the top crown. The catalog brief later set the zone colours to accent, caution and warning; the catalog wins.
+What those years tell you here:
 
-## Rules that bind it
+- **A HUD only adds light.** The dark pad and the keyline are the one thing here that no HUD can do, so nobody may see them as shapes. On R4's sky frame you can: alpha 199 behind the gear, 205 behind the tape and 241 behind PREDICTED, where 150 was agreed, and the last two fade over 18 px instead of 48. R4.3 still has 204 behind the tape, 242 behind PREDICTED and 235 behind the logo. At 150 the gear still has 7.1:1 over that sky. On the board: one pad for everything, 150 at most, with the full fade. [measured on the sky frame and in its SVG; spec.md]
+- **A leaning pane mirrors your lap.** A combiner turns the light of the unit below it into your eyes, so its top leans towards you. At the recipe's 30 degrees the face mirrors what lies 60 degrees under your eye line, the dash top and your lap, not the car windows behind you. The dusk sky in two windows is therefore a liberty, and it must stay a quiet one: under 0.087 behind the gear (7:1) and 0.16 behind the speed. The recipe sets its brightest sky to 0.058. In code: hold it there, and let no cloud band or tree line read as a second horizon. [mirror law and contrast, computed; `WORLD_LIGHT` in the recipe; the lens sits under the glass in the Iskra photo]
+- **A glass edge is a band, not a line.** On the real one the ground top edge takes 35 px of a glass 1290 px wide, 2.7%: a pale matt land, a thin dark line, a second bright line. The recipe builds those parts, but a 13 mm pane at 30 degrees shows 3 px of wall. So in look test 3 they melt into one grey line of 3 to 4 px along the crown, and the blade reads as a drawn outline. On the plate: `THICK` 0.026 shows 6.3 to 6.9 px, enough to hold them apart. [measured on the Iskra photo and on the look test 3 sheet; computed from the recipe]
+- **Glass splits colour across an edge, never along it.** The light unit sits below, so a ground corner and a holographic film both fan the colours up and down. Crown glass fans white by only 0.4 degree there, and a car window is many degrees wide, so a true glint is white with a cool border on one side and a warm one on the other, a few px apart. Look test 2 had a rainbow 78 px along the arc; the recipe has dropped it. On the plate: if a glint comes back, stack its colours across the edge. [computed; measured on `look3_window_plate.png`]
+- **Light inside a pane comes out only where the glass is cut.** At n 1.52 it stays in when it meets the face more than 41 degrees off the perpendicular, and leaves at the edges and at every engraved mark. So when the edge lights violet, the engraved marks light with it and the face stays black. On the board and in code: one level drives both. [41 degrees computed; maker's note on [edge-lit acrylic](https://piedmontplastics.com/resources/literatures/acrylite-led-light-guiding-edge-lit-technical-information), search summary]
+- **A double image is a fault.** HUD glass carries a small wedge, 0.588 mrad on a measured windscreen, so that the reflections of both faces fall together within the 0.2 mrad the eye can split. Our pane has one too, 0.6 mrad in the recipe, and yet target v2 draws the rev tape twice, 7 px or 3.7 mrad apart. In code: the rim may have its second line, because glass has two faces; a symbol or a figure gets none. [RESEARCH.md section 3; [SPIE](https://www.spie.org/news/6610-simultaneous-head-up-display-windshield-wedge-angle-and-layer-thickness-measurements); px to mrad at 0.60 m computed]
+- **Marks on a road stand in metres, and they move.** The board's five rungs lie 12, 28, 52, 90 and 150 m ahead and stay there while you drive, so they read as a ladder on the glass. Put one every 20 m, fixed to the ground, so that they come towards you at the car's speed. That is the pitch of a dashed lane line on Japanese car-only roads built for 80 km/h or more (8 m line, 12 m gap), and the game is set in Japan. [measured in board file R41_C; `RUNGS_M` in the new `ahead.rs`; [marking notice of 1974](https://www.mlit.go.jp/road/sign/kijyun/pdf/19741226kukakusenn.pdf)]
+- **Roll is the part you can register.** The game's field of view is not in the packet, so no size on the glass can match the road. An angle can: it is the same at every field of view. In code: turn the small road by minus the car's roll on the same frame, with no spring, as the horizon bar of an aircraft HUD lies along the real horizon; `ahead.rs` does not do it yet. And keep one horizon: R4.1 had a full-width line at y 93 besides the road's vanishing point at y 428, and R4.2 took the line out. [RESEARCH.md section 4; reference 10; board file R41_C]
+- **The glass is the nearest thing.** When your head moves, near things shift more: the blade at 1.5 m shifts 8 px per g, the near band at 3 m 4 px, the far plane at 10 m 1.2 px. If the blade stands still while the symbols slide, the light looks printed on it. In code: move the blade on the same spring. [RESEARCH.md section 4, two-plane parallax; 8 px computed from it]
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the 38 px stave row strobes (10 Hz, 50% duty); the horizon and reticle hold steady; stepped zones engage on their exact thresholds; static strokes stay at or under 0.20 relative luminance.
-- DESIGN_BAR §5: measure GPU in the parked state too, keep goldens on lavapipe in WSL, check every constant against a primary source.
-- The Apple Vision category line: a render must show "Content at two or more real depths, which parallax proves, or graphics fixed to the world. Spatial, not frosted."
-- The category note: the trait is the virtual image placed 10 m out in the world; the collimated strokes stay; no glass panes. By CATALOG's glass section, an Apple Vision dash whose note says "no glass panes" stays a stroke display.
-- The family's honesty rule: the packet carries no map or route, so the road ahead is predicted from the car's own motion and labelled as such, never drawn as map or sensor data.
-- No row in "Real geometry and maths". Its own models (crown arc, stop point, lookahead, perspective, parallax) are in RESEARCH.md section 4.
-- The brief's Risk line: contrast against sky and road is the failure mode; the gear passes 7:1 and the speed 4.5:1 in the blur gate; lit area at most 8% of the 1280 × 480 window; nothing below y +230; under 0.1 ms. Pre-research: at the pad cap of alpha 150 a white gear reaches 7:1 only over backgrounds of luminance 0.243 or less; 7:1 over white sky needs alpha 230 or more behind the glyph.
-- The asset rule (CLUSTER_PROMPT, "Asset rules"): one bespoke ComfyUI and one bespoke Blender asset, visibly used. The brief says "procedural only", and RESEARCH.md section 8 proposes no bespoke asset yet.
+You send it back when:
 
-## TJX's words
+- You can point at the outline of a dark pad over the noon sky.
+- At 3x the rim is one line, with no dark line between two bright ones.
+- The colours of the glint lie side by side along the arc.
+- A symbol or a figure shows a second copy of itself.
+- The rungs stand still while the car drives, or the small road leans with the car.
 
-TJX has given no verdict on this dash itself (`tjx-verdicts.md` does not name it; no thread has run).
+## Settled decisions
 
-On the Apple Vision category, from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md):
-- On the `VisionSpatialGlass` Penpot boards (2026-11-28): "This is on path to being insane holy! Love this how it's going".
-- On a `VisionSpatialGlass` flat outline sheet (date not given in the source): "This is ass".
+- **Board R4.3 is in force, cockpit and bonnet** (R0 yes, Lead · Design, 2026-12-22 09:32 UTC). It is R4.1 (R0, 2026-12-15) fitted into the glass at screen size: the cockpit at 0.95, the bonnet at full size, the tape parallel to the glass's top edge, no drawn combiner line. It replaces the brief's crown of 21 staves and its 10 Hz strobe. The compact layout is an R0 of its own, later.
+- **Two sizes change in the code, without a new picture** (the same verdict): "64 m" and "β +14°" are live values and become 20 px high, because the floor is 17.7; PREDICTED is set like MPH, 24 px and one weight heavier.
+- **Raised anchor** is final (BRIEFING Update 11, 2026-12-09). Nothing is drawn below y +230, and the user's height offset is honoured.
+- **One piece of glass in each view:** the combiner blade, and on the bonnet a wider one of its own, 1640 x 381 px. The catalog says "no glass panes"; the blade came in as the dash's Blender part, and TJX asked for it to be special on 2026-12-16. No other pane.
+- **The blade's look** is target v2 (accepted by orch-apple-vision, 2026-12-16): top edge on the rev arch, sides tapered by 70 px, no mount, face alpha 0.02 at most over black, a polished edge of 2 to 3 px, a faint second edge from the wedge, one or two soft streaks that move with lateral G. The violet edge light is drawn live, never baked. With board R4.2 Lead · Design settled the rest (2026-12-22): the reflection is drawn live, peak 0.35 and p95 0.20 at most; the edge's own light comes in three rendered keys; the dusk sky is the dash's one ComfyUI asset.
+- **The road ahead is a guess** from the car's own turning, labelled PREDICTED: solid to 1.5 s, dashed and fading to 3 s. The trail behind is where the car really was.
+- **PREDICTED is print,** not a live figure: 0.20 at most and 2.5:1 at least, with a soft dark pad over a bright sky (orch-reviewers, 2026-12-09).
+- **Contrast over the sky:** a wide dimming pad of alpha 150 at most, and a tight black keyline of alpha 230 on the gear and the speed (RESEARCH.md section 10, not on `main` yet).
+- **Light budget:** lit strokes cover at most 8% of the 1280 x 480 window; the cost aim is under 0.1 ms.
 
-On every dash:
-- TJX, 2026-11-28 (CATALOG, "Target"): "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
-- TJX, 2026-11-23, on early procedural-only previews (`tjx-verdicts.md`): "straight factory"; "force it to use blender and comfyui, we want the best not subpar".
-- TJX, 2026-12-01 (`D:\FH6\audit\2026-12-01\findings.md`): "Seriously make sure all threads are correct alot of work looks like shit".
+## TJX's words on this dash
 
-## What it must never look like
+- 2026-12-16, on the first combiner target: "nice but make it unique and special"
+- On all concept dashes, 2026-11-28: "it doesnt need a real car target take inspiration from my catagories"
+- On all threads, 2026-12-01: "Seriously make sure all threads are correct alot of work looks like shit"
 
-- An opaque box behind the symbols: v1 drew an opaque white box (brief, Risk). No plate, no frame, no glass pane.
-- A flat outline sheet of thin wireframe shapes with no depth ("This is ass"): the two planes and the parallax must show.
-- Map or route data it does not have: the road ahead stays a dashed, fading constant-curvature guess, and no ambient traffic appears on the windscreen (RESEARCH.md section 5, item 3b).
-- Its siblings' parts: the pitch ladder and winged flight-path marker belong to `F35HelmetHmd`, gates and a remembered driving-line ribbon to `ArNavWayfinder`, clouds or haze over the sky to `AmgMbuxSupersport`; `Lightpainter` keeps apart by viewpoint and encoding (CATALOG, its Risk line).
-- Procedural-only work ("straight factory").
-- The concept skeleton the 2026-12-01 audit saw across concept dashes: a gear lens in the middle, plain-text speed at the side, a row of beads above, a wordmark below, large empty black.
+## The rev limiter
 
-## Done means
+A hairline tape with rungs under the glass's top edge, closing from both ends towards the gear. Board R4.3 is the rule. One small diamond in the gap between the halves flashes, on the limiter alone.
 
-- The Done rule (CATALOG, "The auto-chain", "Words with one meaning"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its signature moment works in `mockups/WindshieldHud/sequence/`: the staves fill outside-in while the horizon rpm core grows centre-out; at the shift rpm they meet, the crown closes into one arc in the shift colour and the reticle's four ticks snap 8 px inward; on the limiter only the stave row strobes; in a drift the ego chevron yaws to the nose while a 2 px slip arrow follows the velocity with β labelled.
-- It draws round (1920, 1595), stays in the envelope with nothing below y +230, and honours the height offset.
-- Its unit tests assert, without a GPU, RESEARCH.md section 4: crown radius 7208.0 px, 7.637°, 21 staves at 48.0 px pitch, a 38 px row; stop point 141.9 m and 5.38 s at 52.75 m/s and 1.0 g; lookahead 158.3 m and a 7.94 m offset at κ = 6.344e−4 /m; perspective angles 21.80°, 6.84°, 3.43° at 3, 10 and 20 m for h = 1.2 m; near-to-far parallax ratio 3.333.
-- Recognisable parts of the benchmark: thin light symbols with no plate, a wide far window plus a narrow near band, content on the road in perspective, very few colours with red only for an imminent event.
-- Everything else: CLUSTER_PROMPT.md "Exit criteria".
+| State | What shows |
+|---|---|
+| Rest | the dim tape; its three centre rungs violet and dim |
+| Build-up | two thin blue halves grow from the ends towards the centre, at 0.50 in relative luminance (RL18) |
+| Shift | the strongest state, steady: both halves 7 px thick with a near-white core, the gap between them open and dark, four violet corner marks round the gear, the whole glass edge lit |
+| Limiter | the halves and the dashed bracket round the gear close, the glass edge falls to half, the gear stands still. Only the white-hot diamond between the halves flashes: 10 Hz, 32 x 32 px |
+| Reduced flash | the diamond breathes at 2 Hz |
+
+Lead · Design measured the light in the frame: 30.5k at the shift against 26.5k on the limiter, on the bonnet 33.4k against 29.0k. The diamond reads `sig.on_limiter`. The closed tape, the bracket and the half edge read `sig.limiter_held`, which the kit holds for 0.5 s (PR 183, not on `main` yet).
+
+## What must be recognisable
+
+Collimated strokes with no panel behind them; a wide shallow arch; the gear large on the axis with the speed under it; the small road with a chevron; an image that hangs still while the car moves; the edge of a real piece of glass.
+
+## Never
+
+- An opaque box or plate behind the symbols: v1 had a white one.
+- A grey veil over the glass face: plate p2 came back for it.
+- Map, route or traffic claims. The game sends none.
+- Filled pills in a bracket (board R3), or any row of staves.
+- Parts of its siblings: pitch ladder and flight-path marker (F35HelmetHmd), gates and a driving line (ArNavWayfinder), cars and lanes (TeslaAdas).
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written (pre-research, 2026-11-28) |
-| Sources | Drive [`windshield_hud\references\`](https://drive.google.com/drive/folders/10sqCEtvdW1nt2gETAxoqjmy4LmxPXH-q) with `SOURCES.md` | listed in RESEARCH.md section 10; the Drive app was not mounted on 2026-12-01, so the folder's contents are unverified |
-| Reference photos | `D:\FH6\dashes\windshield_hud\references\` | seven images (`01_fa18_hud_gun_symbology.jpg` to `07_lexus_night_vision_hud.jpg`) |
-| Penpot page | `07 · WindshieldHud` in the master file | not created; no page or board ID recorded |
-| Masters | `D:\FH6\dashes\windshield_hud\masters\` | empty |
-| Runtime assets | `assets/clusters/windshield_hud/` | does not exist; no pre-build kit (procedural only by the brief) |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Recipe | [`tools/asset-forge/src/recipes/windshield_hud.rs`](../../../../../tools/asset-forge/src/recipes/windshield_hud.rs) | registered, empty (11 lines) |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/WindshieldHud_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame (lavapipe, 2026-11-30) |
-| Renders | `mockups/WindshieldHud/` (gitignored); `D:\FH6\dashes\windshield_hud\renders\goldens-main\` | no dash render yet; the D: folder holds copies of the four scaffold goldens |
-| FH6 drive | `D:\FH6\dashes\windshield_hud\` with `research\`, `boards\`, `masters\`, `renders\`, `references\` | `research\` holds copies of `RESEARCH.md`, `README.md` and `spec.md`; `boards\` and `masters\` are empty |
+| What | Where |
+|---|---|
+| Board in force | `D:\FH6\dashes\windshield_hud\boards\R4_3\`: `R43_shift_limiter.png`, `R43_other_states.png`, single frames in `frames\`, the source in `svg\`. Measured above: `D:\FH6\dashes\windshield_hud\boards\R4_1\` (`R41_C_shift_point.svg`) and `D:\FH6\dashes\windshield_hud\boards\R4\` (`R4_G_over_sky.png`) |
+| R0 reviews | `D:\FH6\dashes\windshield_hud\boards\R4_3_review_orch-reviewers\FINDINGS.md`; on R4.2 `D:\FH6\dashes\windshield_hud\boards\R4_2_review_orch-reviewers\FINDINGS.md`; on R4 `D:\FH6\dashes\windshield_hud\boards\R4_review_orch-reviewers\FINDINGS.md` |
+| Blade target v2 | `D:\FH6\dashes\windshield_hud\boards\combiner_p3_target_v2\p3_target_v2.png` |
+| Look tests for p4 | `D:\FH6\dashes\windshield_hud\boards\combiner_p4\`: `look5_glass_with_R43_readouts.png` is the newest; `look3_fit_sheet.png` is the one measured here; look test 2 is on `look3_window_plate.png` |
+| The real glass, "the Iskra photo" | `D:\FH6\dashes\windshield_hud\references\09_pzl_ts11_iskra_hud_combiner.jpg`; the others, 01 to 10, and `SOURCES.md` are beside it |
+| Masters | `D:\FH6\dashes\windshield_hud\masters\` |
+| Verdict on p2 | `D:\FH6\orchestrators\tools\asset-checks\windshield_hud.md` |
+| Recipe | `tools/asset-forge/src/recipes/windshield_hud.rs`; the p4 version is in the worktree, not on the branch yet |
+| Code so far | `tape.rs` and `ahead.rs` in the worktree, not on the branch yet |
+| Worktree | `%USERPROFILE%\Documents\FOV and Dash digtal clusters\.claude\worktrees\windshield-hud` |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Apple Vision is number 3 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: gear 7:1 and speed 4.5:1 over all five backdrops, noon sky and night street included; the blade reads as glass at 1:1 and never as a grey band; a blind reader never calls the road ahead a map.

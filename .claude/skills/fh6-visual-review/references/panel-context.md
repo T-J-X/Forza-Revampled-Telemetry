@@ -18,7 +18,7 @@ Every reviewer of the six-lead review panel (`panel.md`) and its checker reads t
 - Light behaves like light: light under glass is bent by the glass, bloom comes from a lit source, static rings and chrome stay at or under 0.20 relative luminance (OLED burn-in).
 - One hierarchy in every state: gear, speed and the shift lights first.
 - Behaviour copies the real hardware: shift strips dark until the alert threshold where the hardware is dark, alerts on the exact frame, hysteresis at the limiter, no blink in transitions, nothing over three flashes a second, free roam with no `---` boxes and no fake numbers (`docs/DESIGN_BAR.md` section 4).
-- The full bar is `docs/DESIGN_BAR.md`, "The bar" in `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`, the family spec and the director's mandate (Agent 3A to 3D in the root `AGENTS.md`).
+- The full bar is `docs/DESIGN_BAR.md`, "The bar" in `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`, the family spec and the director's mandate (Agent 3A to 3D in `docs/roles.md`).
 
 ## What TJX already said about past work
 

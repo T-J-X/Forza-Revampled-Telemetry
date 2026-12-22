@@ -391,6 +391,8 @@ pub struct TeslaAdas {
     logo: Logo,
     scene: Scene,
     shift: ShiftLights,
+    /// The shift line's release under the shift point (tokens `revStages.hysteresisRpm`).
+    hyst: f32,
     cue: LimiterCue,
     gear: HeroGear,
     speed: TabularSpeed,
@@ -442,6 +444,7 @@ impl TeslaAdas {
             logo: Logo::default(),
             scene: Scene::new(sprites),
             shift: ShiftLights::new(SEGMENTS),
+            hyst: t.rev_stages.hysteresis_rpm,
             cue: LimiterCue::new(),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
@@ -480,8 +483,18 @@ impl Cluster for TeslaAdas {
             self.faces.role_display = input.fonts.display;
         }
 
-        self.shift.update(&sig, &self.palette, input.t, dt, input.reduced_flash);
-        self.cue.update(self.shift.over_shift(), 0.25, dt);
+        // A steady shift lamp from the shift point, the strobe only on the limiter, nothing of the
+        // shift in the top gear (car-aware revs; RL5, RL13, RL17).
+        self.shift.update_split(
+            &sig,
+            sig.on_limiter,
+            self.hyst,
+            &self.palette,
+            input.t,
+            dt,
+            input.limiter_style,
+        );
+        self.cue.update_on_limiter(&sig, 0.25, dt);
         self.rev = rev_progress(sig.rpm, sig.idle_rpm, self.palette.stages[0] * sig.shift_rpm);
         let steps = self
             .rpm_shown
@@ -511,7 +524,9 @@ impl Cluster for TeslaAdas {
         self.peaks.record(self.ball.ball());
 
         if self.started {
-            self.gear.update(sig.gear, self.cue.held(), dt);
+            // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
+            self.gear
+                .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
             self.power.update(self.power_target, dt);
         } else {
             // The cluster is rebuilt on every view change: start on the reading, not from zero.
@@ -909,5 +924,14 @@ mod tests {
                 assert!(JP_TEXT.contains(ch), "{ch} is drawn but not preloaded");
             }
         }
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::TeslaAdas,
+            TeslaAdas::new,
+            |dash, pal| (0..SEGMENTS as usize).map(|i| dash.shift.color_of(i, pal)).collect(),
+        );
     }
 }

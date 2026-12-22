@@ -20,6 +20,8 @@ use crate::text::{FontId, Fonts};
 use crate::tokens::Tokens;
 use fh6_core::config::{SafeZone, SHIFT_POINT_MAX, SHIFT_POINT_MIN};
 use fh6_core::fit::{clamp_anchor, FitView, ViewPlacement};
+use fh6_core::shift_learn::LIMITER_ONLY_PCT;
+pub use fh6_core::shift_learn::{CarRevs, ShiftSource};
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
 
 /// Reference height of the authoring space (4K).
@@ -190,7 +192,8 @@ impl Gear {
     }
 }
 
-pub use fh6_core::config::{LogoZone, PowerUnit, SpeedUnit};
+pub use fh6_core::config::{LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
+pub use fh6_core::TripTotals;
 
 /// Telemetry decoded and smoothed for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -226,6 +229,24 @@ pub struct Signals {
     /// the limiter's bounce. The only state a limiter strobe may key on (the shift point is a
     /// steady state; spec RL5, RL7).
     pub on_limiter: bool,
+    /// True while the limiter **look** holds: every [`Signals::on_limiter`] frame, and
+    /// [`LIMITER_HOLD_S`] after the last one ([`LimiterHold`]). An engine that bounces deeper than
+    /// the latch's band leaves the limiter state several times a second, and any large part that
+    /// followed `on_limiter` would flash with it (RL13). So the strobing piece keys on
+    /// `on_limiter`, and everything else that changes on the limiter keys on this. It implies the
+    /// shift look, as the limiter state does.
+    pub limiter_held: bool,
+    /// Where [`Signals::shift_rpm`] comes from this frame: the car's profile, the global OSD
+    /// shift point, the learned table, the known limiter alone, or today's fallback (car-aware revs,
+    /// rev-limiter spec 5.5; [`fh6_core::shift_learn`]).
+    pub shift_source: ShiftSource,
+    /// True in the car's top gear (its profile's `GearCount`, else the learned top gear): there
+    /// is no gear to shift to (RL17).
+    pub top_gear: bool,
+    /// True when no shift cue may show (RL17): the top gear, or a car whose profile says
+    /// `NoShiftCue`. A dash shows neither its shift state nor a shift strobe then; the limiter
+    /// state still shows. There is no EV detection from the packet until the real-game check C.
+    pub no_shift_cue: bool,
     /// `rpm / max_rpm`, 0..=1.
     pub rpm_fraction: f32,
     /// `rpm / shift_rpm` (shift-light stages compare against this).
@@ -252,6 +273,10 @@ pub struct Signals {
     pub position: [f32; 3],
     /// Car ordinal.
     pub car_ordinal: i32,
+    /// The trip in this car so far: distance, driving time and peak power. The receive thread
+    /// counts it, also while no dash shows ([`fh6_core::trip`]); the host copies it here from the
+    /// frame's `trip`, and the smoother leaves it empty.
+    pub trip: TripTotals,
 }
 
 /// The limiter state comes on at this fraction of [`Signals::limiter_rpm`] (the shared fallback
@@ -296,6 +321,43 @@ impl LimiterLatch {
     }
 }
 
+/// How long the limiter look ([`Signals::limiter_held`]) outlasts the last limiter frame, in
+/// seconds (rev-limiter spec, the note under RL13).
+pub const LIMITER_HOLD_S: f32 = 0.5;
+
+/// The hold behind [`Signals::limiter_held`]: on with the limiter state, and for
+/// [`LIMITER_HOLD_S`] after its last frame. A gear change ends it at once, and the revs that are
+/// still up there in the new gear start no new hold: only the next time the engine reaches the
+/// limiter does.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LimiterHold {
+    /// Seconds left after the last limiter frame.
+    left: f32,
+    /// True from a gear change made on the limiter until the limiter state goes off.
+    falling: bool,
+}
+
+impl LimiterHold {
+    /// Advances with this frame's limiter state ([`LimiterLatch`]). `ends` is true on a frame that
+    /// ends the look at once: a gear change, or revs no limiter bounce reaches. Returns whether
+    /// the limiter look holds; it always does while `on_limiter` is set.
+    pub fn update(&mut self, on_limiter: bool, ends: bool, dt: f32) -> bool {
+        if ends {
+            self.left = 0.0;
+            self.falling = on_limiter;
+        }
+        if on_limiter {
+            if !self.falling {
+                self.left = LIMITER_HOLD_S;
+            }
+            return true;
+        }
+        self.falling = false;
+        self.left = (self.left - finite_or(dt, 0.0).max(0.0)).max(0.0);
+        self.left > 0.0
+    }
+}
+
 /// The effective shift rpm for `limiter_rpm` at `shift_pct`: never above the limiter's entry
 /// threshold, so the limiter implies the shift at any OSD shift point (spec S1 and RL6). It
 /// never lifts the limiter to make room (never `max(limiter, shift + 120)`). With no usable
@@ -311,6 +373,26 @@ pub fn effective_shift_rpm(limiter_rpm: f32, shift_pct: f32) -> f32 {
     }
 }
 
+/// Width in rpm of the steady shift state under the limiter's entry for an automatic shift point
+/// (a learned one, or 0.99 x a known limiter): one shift release hysteresis (tokens
+/// `revStages.hysteresisRpm`, 120; [`crate::tokens::RevStages::DEFAULT_HYSTERESIS_RPM`]).
+pub const AUTO_SHIFT_WINDOW_RPM: f32 = crate::tokens::RevStages::DEFAULT_HYSTERESIS_RPM;
+
+/// The highest shift rpm an automatic shift point (learned, or limiter-only) may take for
+/// `limiter_rpm`: [`AUTO_SHIFT_WINDOW_RPM`] under the limiter's entry threshold, so the steady
+/// shift state (RL5) always shows before the limiter state. Without the window, 0.99 x a learned
+/// cut is clamped to the limiter's entry itself, and the shift and limiter states come on the
+/// same frame (adoption audit, risk 1). With no usable limiter there is no cap (`f32::MAX`).
+#[must_use]
+pub fn auto_shift_cap(limiter_rpm: f32) -> f32 {
+    let limiter = finite_or(limiter_rpm, 0.0);
+    if limiter >= MIN_LIMITER_RPM {
+        (LIMITER_IN_PCT * limiter - AUTO_SHIFT_WINDOW_RPM).max(0.5 * limiter)
+    } else {
+        f32::MAX
+    }
+}
+
 /// Turns raw telemetry into [`Signals`], smoothing the noisy channels (G, slip).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SignalSmoother {
@@ -320,6 +402,11 @@ pub struct SignalSmoother {
     rpm_rate: Smoothed<f32>,
     last_rpm: Option<f32>,
     limiter: LimiterLatch,
+    limiter_hold: LimiterHold,
+    /// The car revs in use (taken on a gear or car change, or under the first stage).
+    held_revs: Option<CarRevs>,
+    last_gear: Option<Gear>,
+    last_shift_rpm: f32,
 }
 
 impl Default for SignalSmoother {
@@ -339,11 +426,34 @@ impl SignalSmoother {
             rpm_rate: Smoothed::new(0.0, 0.04),
             last_rpm: None,
             limiter: LimiterLatch::default(),
+            limiter_hold: LimiterHold::default(),
+            held_revs: None,
+            last_gear: None,
+            last_shift_rpm: 0.0,
         }
     }
 
-    /// Advances by `dt` with a new telemetry sample.
+    /// Advances by `dt` with a new telemetry sample, with nothing known about the car's revs
+    /// (`CarRevs::default()`): today's shift and limiter values, bit for bit.
     pub fn update(&mut self, data: &FH6TelemetryData, config: &AppConfig, tokens: &Tokens, dt: f32) -> Signals {
+        self.update_with_revs(data, config, tokens, &CarRevs::default(), dt)
+    }
+
+    /// Advances by `dt` with a new telemetry sample and what is known about the car's revs (its
+    /// profile and learned table; [`fh6_core::shift_learn`]). The shift point comes from the
+    /// first of: the profile's `ShiftRpmByGear` for this gear, its `ShiftRpm`, its
+    /// `ShiftPointPct`; the global OSD `ShiftPointPct`; the learned point for this gear; 0.99 x
+    /// a known limiter; today's tokens fraction x `EngineMaxRpm`. A shift point never sits above
+    /// the limiter's entry threshold. New revs are taken on a gear change, a car change, or
+    /// while the rpm is under the first stage, so a mark never moves under the driver mid-pull.
+    pub fn update_with_revs(
+        &mut self,
+        data: &FH6TelemetryData,
+        config: &AppConfig,
+        tokens: &Tokens,
+        revs: &CarRevs,
+        dt: f32,
+    ) -> Signals {
         let f = |v: f32| finite_or(v, 0.0);
         let unit = config.speed_unit;
         let speed_ms = f(data.speed_ms).max(0.0);
@@ -354,14 +464,25 @@ impl SignalSmoother {
             _ => 0.0,
         };
         self.last_rpm = Some(rpm);
+        let gear = Gear::from_raw(data.gear);
+        let shifted = self.last_gear.is_some_and(|last| last != gear);
+        let revs = self.adopt(revs, gear, rpm, tokens);
         // The OSD's shift point (`ShiftPointPct`, 0.80..1.00) overrides the tokens' value.
-        let shift_pct = config.shift_point_pct.map_or(tokens.rev_stages.shift_pct, |v| {
-            v.clamp(SHIFT_POINT_MIN, SHIFT_POINT_MAX)
-        });
-        // Clamped under the limiter's entry threshold, so the limiter implies the shift (S1).
-        let shift_rpm = effective_shift_rpm(max_rpm, shift_pct);
-        let limiter_rpm = f(data.engine_max_rpm).max(0.0);
+        let osd_pct = config
+            .shift_point_pct
+            .map(|v| v.clamp(SHIFT_POINT_MIN, SHIFT_POINT_MAX));
+        let RevThresholds {
+            limiter_rpm,
+            shift_rpm,
+            source: shift_source,
+            top_gear,
+            no_shift_cue,
+        } = rev_thresholds(&revs, gear, data.engine_max_rpm, osd_pct, tokens.rev_stages.shift_pct);
         let on_limiter = self.limiter.update(rpm, limiter_rpm);
+        // Under the first stage no bounce is left to bridge: a rewind, a restart or a long lift.
+        let below_stages = rpm < finite_or(tokens.rev_stages.stage1, 0.75) * shift_rpm;
+        let limiter_held = self.limiter_hold.update(on_limiter, shifted || below_stages, dt);
+        self.last_shift_rpm = shift_rpm;
         Signals {
             race_on: data.is_race_on == 1,
             speed: match unit {
@@ -379,9 +500,13 @@ impl SignalSmoother {
             shift_rpm,
             limiter_rpm,
             on_limiter,
+            limiter_held,
+            shift_source,
+            top_gear,
+            no_shift_cue,
             rpm_fraction: (rpm / max_rpm).clamp(0.0, 1.0),
             shift_fraction: rpm / shift_rpm.max(1.0),
-            gear: Gear::from_raw(data.gear),
+            gear,
             throttle: data.throttle_pct(),
             brake: data.brake_pct(),
             clutch: data.clutch_pct(),
@@ -392,7 +517,98 @@ impl SignalSmoother {
             yaw_rate: f(data.angular_velocity_y),
             position: [f(data.position_x), f(data.position_y), f(data.position_z)],
             car_ordinal: data.car_ordinal,
+            trip: TripTotals::default(),
         }
+    }
+
+    /// The revs this frame uses: `offered` once it may be taken (spec 5.5 item 4: on a gear or
+    /// car change, or while the rpm is under the first stage), else the ones held.
+    fn adopt(&mut self, offered: &CarRevs, gear: Gear, rpm: f32, tokens: &Tokens) -> CarRevs {
+        let gear_changed = self.last_gear != Some(gear);
+        self.last_gear = Some(gear);
+        let take = match &self.held_revs {
+            None => true,
+            Some(held) if held == offered => false,
+            Some(held) => {
+                held.car_ordinal != offered.car_ordinal
+                    || gear_changed
+                    || rpm < finite_or(tokens.rev_stages.stage1, 0.75) * self.last_shift_rpm
+            }
+        };
+        if take {
+            self.held_revs = Some(*offered);
+        }
+        self.held_revs.unwrap_or(*offered)
+    }
+}
+
+/// The shift and limiter values of one frame (see [`SignalSmoother::update_with_revs`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct RevThresholds {
+    limiter_rpm: f32,
+    shift_rpm: f32,
+    source: ShiftSource,
+    top_gear: bool,
+    no_shift_cue: bool,
+}
+
+/// The fallback chain of car-aware revs. With `CarRevs::default()` it gives exactly today's
+/// values: the limiter is `EngineMaxRpm`, the shift point `effective_shift_rpm(EngineMaxRpm,
+/// pct)`.
+fn rev_thresholds(
+    revs: &CarRevs,
+    gear: Gear,
+    engine_max_rpm: f32,
+    osd_pct: Option<f32>,
+    tokens_pct: f32,
+) -> RevThresholds {
+    let engine_max = finite_or(engine_max_rpm, 0.0);
+    // `max_rpm` of the smoother: the scale top, never under 1.
+    let scale_max = engine_max.max(1.0);
+    let known = revs.known_limiter();
+    let limiter_rpm = known.unwrap_or(engine_max.max(0.0));
+    let pct_base = known.unwrap_or(scale_max);
+    let forward = match gear {
+        Gear::Forward(n) => Some(n),
+        _ => None,
+    };
+    let o = &revs.overrides;
+    let (shift, source) = if let Some(s) = forward.and_then(|g| o.shift_for(g)) {
+        (s, ShiftSource::Profile)
+    } else if let Some(s) = o.shift_rpm {
+        (s, ShiftSource::Profile)
+    } else if let Some(p) = o.shift_point_pct {
+        (effective_shift_rpm(pct_base, p), ShiftSource::Profile)
+    } else if let Some(p) = osd_pct {
+        (effective_shift_rpm(pct_base, p), ShiftSource::Manual)
+    } else if let Some(s) = forward.and_then(|g| revs.learned.shift_for(g)) {
+        (s, ShiftSource::Learned)
+    } else if let Some(l) = known {
+        (LIMITER_ONLY_PCT * l, ShiftSource::LimiterOnly)
+    } else {
+        (effective_shift_rpm(scale_max, tokens_pct), ShiftSource::Fallback)
+    };
+    // Never above the limiter's entry threshold, so the limiter implies the shift (S1, RL6).
+    // For today's values this changes nothing: `effective_shift_rpm` has clamped already.
+    let shift_rpm = if limiter_rpm >= MIN_LIMITER_RPM {
+        shift.min(LIMITER_IN_PCT * limiter_rpm)
+    } else {
+        shift
+    };
+    // An automatic point (learned, or 0.99 x the known limiter) keeps a steady shift window under
+    // the limiter's entry (RL5; adoption audit risk 1). A driver's own point (profile, OSD) and
+    // the fallback are left as they are.
+    let shift_rpm = match source {
+        ShiftSource::Learned | ShiftSource::LimiterOnly => shift_rpm.min(auto_shift_cap(limiter_rpm)),
+        ShiftSource::Profile | ShiftSource::Manual | ShiftSource::Fallback => shift_rpm,
+    };
+    let top_gear = forward.is_some_and(|g| revs.is_top_gear(g));
+    RevThresholds {
+        limiter_rpm,
+        shift_rpm,
+        source,
+        top_gear,
+        no_shift_cue: top_gear || o.no_shift_cue,
     }
 }
 
@@ -470,7 +686,15 @@ pub struct FrameInput<'a> {
     pub logo: &'a Logo,
     /// The current view.
     pub view: View,
-    /// Reduced-flash accessibility mode (strobes become a 2 Hz breath).
+    /// How the limiter light shows on the cut: the 10 Hz strobe, the 2 Hz breath or steady, never
+    /// off and never beyond RL13 (the driver's `LimiterStyle`, [`LimiterStyle`]). The shared
+    /// components take it (`ShiftLights`, `HeroGear` in `fh6_clusters::common`), and
+    /// [`crate::Strobe::limiter_light`] reads it for a dash's own limiter light.
+    pub limiter_style: LimiterStyle,
+    /// The old reduced-flash flag: always `limiter_style.reduced_flash()` (true for Breath and
+    /// Steady), and a host sets both. It is kept for the dashes that read only the flag, which
+    /// show the 2 Hz breath for Steady until each moves to [`FrameInput::limiter_style`] in its
+    /// own thread.
     pub reduced_flash: bool,
 }
 
@@ -712,6 +936,105 @@ mod tests {
         assert!(!on(8560.0), "and needs the entry threshold again");
     }
 
+    /// The limiter state and the limiter look of each frame of `rpms` in `gear`, at `hz`.
+    fn limiter_frames(s: &mut SignalSmoother, gear: u8, rpms: &[f32], hz: f32) -> Vec<(bool, bool)> {
+        let (t, cfg) = (Tokens::default(), AppConfig::default());
+        rpms.iter()
+            .map(|&rpm| {
+                let data = FH6TelemetryData {
+                    gear,
+                    ..packet(rpm, 8700.0)
+                };
+                let sig = s.update(&data, &cfg, &t, 1.0 / hz);
+                (sig.on_limiter, sig.limiter_held)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_limiter_look_holds_through_a_deep_bounce() {
+        // RL13's note: a cut that drops 3% (or more), eight times a second. The limiter state goes
+        // on and off with it, and a part keyed on that would flash; the look must not drop once.
+        for (hz, drop) in [(60.0_f32, 0.03_f32), (60.0, 0.05), (120.0, 0.03), (144.0, 0.08)] {
+            let rpms: Vec<f32> = (0..(2.0 * hz) as usize)
+                .map(|i| {
+                    let cut = (i as f32 / hz * 8.0).fract() >= 0.4;
+                    8690.0 * if cut { 1.0 - drop } else { 1.0 }
+                })
+                .collect();
+            let frames = limiter_frames(&mut SignalSmoother::new(), 4, &rpms, hz);
+            let switches = frames.windows(2).filter(|w| w[0].0 != w[1].0).count();
+            assert!(switches >= 28, "{hz} Hz, {drop}: the state switches {switches} times");
+            assert!(frames.iter().all(|f| f.1), "{hz} Hz, {drop}: the look dropped");
+        }
+    }
+
+    #[test]
+    fn the_limiter_look_ends_half_a_second_after_the_last_limiter_frame() {
+        for hz in [60.0_f32, 120.0, 144.0] {
+            let mut s = SignalSmoother::new();
+            assert_eq!(limiter_frames(&mut s, 4, &[8690.0], hz), [(true, true)]);
+            // A lift that stays over the first stage.
+            let after = limiter_frames(&mut s, 4, &vec![7800.0; hz as usize], hz);
+            assert!(after.iter().all(|f| !f.0));
+            let held = after.iter().take_while(|f| f.1).count() as f32 / hz;
+            assert!((held - LIMITER_HOLD_S).abs() <= 2.0 / hz, "{hz} Hz: held {held} s");
+            assert!(!after[after.len() - 1].1, "{hz} Hz: and it stays off");
+        }
+    }
+
+    #[test]
+    fn a_gear_change_ends_the_limiter_look_at_once() {
+        let mut s = SignalSmoother::new();
+        limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
+        // The revs already dropped: gone on the first frame in the new gear.
+        assert_eq!(limiter_frames(&mut s, 5, &[7600.0], 60.0), [(false, false)]);
+        // The revs still up in the new gear: the state is still on, but it starts no new hold.
+        let mut s = SignalSmoother::new();
+        limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
+        assert_eq!(
+            limiter_frames(&mut s, 5, &[8600.0, 8500.0, 8200.0, 7600.0], 60.0),
+            [(true, true), (true, true), (false, false), (false, false)]
+        );
+        // The next time this gear reaches the limiter, the hold is back.
+        assert_eq!(
+            limiter_frames(&mut s, 5, &[8690.0, 8265.0], 60.0),
+            [(true, true), (false, true)]
+        );
+    }
+
+    #[test]
+    fn the_limiter_look_ends_under_the_first_stage() {
+        // A rewind or a restart from the limiter: no limiter look at 3,000 rpm.
+        let mut s = SignalSmoother::new();
+        limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
+        assert_eq!(limiter_frames(&mut s, 4, &[3000.0], 60.0), [(false, false)]);
+    }
+
+    #[test]
+    fn the_limiter_look_covers_the_limiter_state_with_hostile_steps() {
+        let mut hold = LimiterHold::default();
+        for (i, dt) in [f32::NAN, f32::INFINITY, -1.0, 0.0, 1e9, 0.016]
+            .into_iter()
+            .cycle()
+            .take(600)
+            .enumerate()
+        {
+            let on = i % 7 < 3;
+            let held = hold.update(on, i % 11 == 0, dt);
+            assert!(held || !on, "frame {i}");
+        }
+        // Never on without a limiter.
+        let (t, cfg) = (Tokens::default(), AppConfig::default());
+        let mut s = SignalSmoother::new();
+        for max in [0.0, 1.0, 900.0, f32::NAN] {
+            assert!(
+                !s.update(&packet(5000.0, max), &cfg, &t, 1.0 / 60.0).limiter_held,
+                "max {max}"
+            );
+        }
+    }
+
     #[test]
     fn no_limiter_state_without_a_limiter() {
         let t = Tokens::default();
@@ -771,5 +1094,319 @@ mod tests {
             let sig = s.update(&packet(rpm, 8700.0), &cfg, &t, 1.0 / 60.0);
             assert!(sig.shift_fraction >= 1.0 && !sig.on_limiter, "frame {i}");
         }
+    }
+
+    // --- Car-aware revs (rev-limiter spec 5.5; fh6_core::shift_learn) ---------------------------
+
+    use fh6_core::shift_learn::{LearnedRevs, RevOverrides};
+
+    fn geared(rpm: f32, max: f32, gear: u8, ordinal: i32) -> FH6TelemetryData {
+        FH6TelemetryData {
+            gear,
+            car_ordinal: ordinal,
+            ..packet(rpm, max)
+        }
+    }
+
+    fn learned(ordinal: i32, cut: f32, shifts: &[f32], top: u8) -> LearnedRevs {
+        let mut shift_rpm = [0.0; 10];
+        for (slot, s) in shift_rpm.iter_mut().zip(shifts) {
+            *slot = *s;
+        }
+        LearnedRevs {
+            car_ordinal: ordinal,
+            cut_rpm: cut,
+            shift_rpm,
+            max_gear_seen: top.max(shifts.len() as u8),
+            top_gear: top,
+            ..LearnedRevs::default()
+        }
+    }
+
+    #[test]
+    fn nothing_known_gives_todays_signals_bit_for_bit() {
+        let t = Tokens::default();
+        for pct in [None, Some(0.80), Some(0.97), Some(1.0)] {
+            let cfg = AppConfig {
+                shift_point_pct: pct,
+                ..AppConfig::default()
+            };
+            for max in [0.0, 500.0, 4500.0, 7050.0, 8700.0, 12000.0, 18000.0, 21000.0, f32::NAN] {
+                let (mut a, mut b) = (SignalSmoother::new(), SignalSmoother::new());
+                for i in 0..200u32 {
+                    let rpm = i as f32 * 0.006 * max;
+                    let p = geared(rpm, max, (i / 40 + 1) as u8, 4122);
+                    let x = a.update(&p, &cfg, &t, 1.0 / 60.0);
+                    let y = b.update_with_revs(&p, &cfg, &t, &CarRevs::default(), 1.0 / 60.0);
+                    assert_eq!(x, y, "{pct:?} {max} {i}");
+                    assert_eq!(x.shift_rpm.to_bits(), y.shift_rpm.to_bits());
+                    let want = if pct.is_some() {
+                        ShiftSource::Manual
+                    } else {
+                        ShiftSource::Fallback
+                    };
+                    assert_eq!(x.shift_source, want);
+                    assert!(!x.top_gear && !x.no_shift_cue);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_chain_runs_profile_then_manual_then_learned_then_limiter_then_fallback() {
+        let t = Tokens::default();
+        let auto = AppConfig::default();
+        let manual = AppConfig {
+            shift_point_pct: Some(0.90),
+            ..AppConfig::default()
+        };
+        let car = 3650;
+        let l = learned(car, 10_000.0, &[9_600.0, 9_700.0], 0);
+        let shift = |revs: &CarRevs, cfg: &AppConfig, gear: u8| {
+            let sig =
+                SignalSmoother::new().update_with_revs(&geared(3000.0, 11_000.0, gear, car), cfg, &t, revs, 0.016);
+            (sig.shift_rpm, sig.shift_source, sig.limiter_rpm)
+        };
+        // Learned point for gear 1; limiter-only for gear 3: 0.99 x the learned cut, held one
+        // steady window (120 rpm) under the limiter's "in" point (0.985 x), so the cue is lit
+        // whenever the limiter state is (RL6) and the steady shift state shows first (RL5).
+        let revs = CarRevs {
+            car_ordinal: car,
+            learned: l,
+            ..CarRevs::default()
+        };
+        assert_eq!(shift(&revs, &auto, 1), (9_600.0, ShiftSource::Learned, 10_000.0));
+        assert_eq!(
+            shift(&revs, &auto, 3),
+            (
+                (LIMITER_IN_PCT.min(LIMITER_ONLY_PCT) * 10_000.0 - AUTO_SHIFT_WINDOW_RPM),
+                ShiftSource::LimiterOnly,
+                10_000.0
+            )
+        );
+        // The global OSD point beats the learned one, as a fraction of the learned cut.
+        assert_eq!(
+            shift(&revs, &manual, 1),
+            (effective_shift_rpm(10_000.0, 0.90), ShiftSource::Manual, 10_000.0)
+        );
+        // The profile beats both: by-gear, then one point, then its own fraction.
+        let mut o = RevOverrides {
+            shift_point_pct: Some(0.85),
+            ..RevOverrides::default()
+        };
+        let with = |o: RevOverrides| CarRevs { overrides: o, ..revs };
+        assert_eq!(
+            shift(&with(o), &manual, 1),
+            (effective_shift_rpm(10_000.0, 0.85), ShiftSource::Profile, 10_000.0)
+        );
+        o.shift_rpm = Some(9_200.0);
+        assert_eq!(shift(&with(o), &manual, 1), (9_200.0, ShiftSource::Profile, 10_000.0));
+        o.shift_rpm_by_gear[1] = 9_400.0;
+        assert_eq!(shift(&with(o), &manual, 2), (9_400.0, ShiftSource::Profile, 10_000.0));
+        assert_eq!(shift(&with(o), &manual, 1), (9_200.0, ShiftSource::Profile, 10_000.0));
+        // The profile's limiter beats the learned cut, and no point sits above its entry.
+        o.limiter_rpm = Some(9_000.0);
+        assert_eq!(
+            shift(&with(o), &manual, 2),
+            (LIMITER_IN_PCT * 9_000.0, ShiftSource::Profile, 9_000.0)
+        );
+        // Another car's learned table is not used.
+        let other = CarRevs::resolve(None, &l, 4122);
+        assert_eq!(other.learned, LearnedRevs::default());
+    }
+
+    #[test]
+    fn a_profile_limiter_moves_the_limiter_state() {
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        let revs = CarRevs {
+            car_ordinal: 1001,
+            overrides: RevOverrides {
+                limiter_rpm: Some(7_400.0),
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        let mut s = SignalSmoother::new();
+        let sig = s.update_with_revs(&geared(7_300.0, 8_000.0, 3, 1001), &cfg, &t, &revs, 0.016);
+        assert_eq!(sig.limiter_rpm, 7_400.0);
+        assert!(sig.on_limiter, "7,300 is past 0.985 x 7,400");
+        assert_eq!(sig.max_rpm, 8_000.0, "the scale top stays EngineMaxRpm");
+        assert!(sig.shift_rpm <= LIMITER_IN_PCT * 7_400.0);
+        // Without the profile the same packet is not on the limiter.
+        let plain = SignalSmoother::new().update(&geared(7_300.0, 8_000.0, 3, 1001), &cfg, &t, 0.016);
+        assert!(!plain.on_limiter);
+    }
+
+    #[test]
+    fn rl17_top_gear_and_no_shift_cue() {
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        let flags = |revs: &CarRevs, gear: u8| {
+            let sig = SignalSmoother::new().update_with_revs(&geared(5_000.0, 8_000.0, gear, 7), &cfg, &t, revs, 0.016);
+            (sig.top_gear, sig.no_shift_cue)
+        };
+        let by_count = CarRevs {
+            car_ordinal: 7,
+            overrides: RevOverrides {
+                gear_count: Some(6),
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        assert_eq!(flags(&by_count, 5), (false, false));
+        assert_eq!(flags(&by_count, 6), (true, true));
+        assert_eq!(flags(&by_count, 11), (false, false), "neutral is no gear");
+        let learned_top = CarRevs {
+            car_ordinal: 7,
+            learned: learned(7, 7_800.0, &[], 7),
+            ..CarRevs::default()
+        };
+        assert_eq!(flags(&learned_top, 6), (false, false));
+        assert_eq!(flags(&learned_top, 7), (true, true));
+        let ev = CarRevs {
+            car_ordinal: 7,
+            overrides: RevOverrides {
+                no_shift_cue: true,
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        assert_eq!(flags(&ev, 1), (false, true));
+    }
+
+    #[test]
+    fn new_revs_wait_for_a_gear_change_or_low_rpm() {
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        let car = 3781;
+        let none = CarRevs {
+            car_ordinal: car,
+            ..CarRevs::default()
+        };
+        let learnt = CarRevs {
+            car_ordinal: car,
+            learned: learned(car, 9_000.0, &[8_600.0, 8_600.0, 8_600.0], 0),
+            ..CarRevs::default()
+        };
+        let mut s = SignalSmoother::new();
+        let step = |s: &mut SignalSmoother, rpm: f32, gear: u8, revs: &CarRevs| {
+            s.update_with_revs(&geared(rpm, 9_000.0, gear, car), &cfg, &t, revs, 0.016)
+        };
+        let before = step(&mut s, 8_000.0, 2, &none).shift_rpm;
+        // Mid-pull in the same gear: the learned table arrives but the mark stays.
+        assert_eq!(step(&mut s, 8_100.0, 2, &learnt).shift_rpm, before);
+        assert_eq!(step(&mut s, 8_200.0, 2, &learnt).shift_source, ShiftSource::Fallback);
+        // The upshift takes it.
+        let after = step(&mut s, 6_000.0, 3, &learnt);
+        assert_eq!((after.shift_rpm, after.shift_source), (8_600.0, ShiftSource::Learned));
+        // Or, in the same gear, dropping under the first stage takes it.
+        let mut s = SignalSmoother::new();
+        step(&mut s, 8_000.0, 2, &none);
+        let low = step(&mut s, 3_000.0, 2, &learnt);
+        assert_eq!(low.shift_source, ShiftSource::Learned);
+    }
+
+    #[test]
+    fn rl6_rl15_the_limiter_implies_the_shift_at_every_car_limiter() {
+        let t = Tokens::default();
+        for limiter in [
+            4_500.0, 7_000.0, 7_050.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0, 24_000.0,
+        ] {
+            for o in [
+                RevOverrides {
+                    limiter_rpm: Some(limiter),
+                    ..RevOverrides::default()
+                },
+                RevOverrides {
+                    limiter_rpm: Some(limiter),
+                    shift_rpm: Some(limiter * 1.2),
+                    ..RevOverrides::default()
+                },
+            ] {
+                let revs = CarRevs {
+                    car_ordinal: 9,
+                    overrides: o,
+                    ..CarRevs::default()
+                };
+                let mut s = SignalSmoother::new();
+                let mut shift_seen = false;
+                for i in 0..2_000u32 {
+                    let rpm = limiter * (0.7 + 0.3 * i as f32 / 2_000.0);
+                    let sig = s.update_with_revs(&geared(rpm, 8_000.0, 3, 9), &AppConfig::default(), &t, &revs, 0.016);
+                    assert!(sig.shift_rpm <= LIMITER_IN_PCT * limiter + 1e-3, "{limiter}");
+                    shift_seen |= sig.rpm >= sig.shift_rpm;
+                    if sig.on_limiter {
+                        assert!(shift_seen, "{limiter}: limiter before shift");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rl5_an_automatic_shift_point_keeps_a_steady_window_before_the_limiter() {
+        // Adoption audit risk 1: 0.99 x a learned cut, or a learned gear with no crossing, used to
+        // be clamped onto the limiter's entry itself, so the shift and limiter states came on the
+        // same frame. A learned or limiter-only point now sits one window under that entry.
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        for cut in [4_500.0, 7_200.0, 9_000.0, 18_000.0] {
+            let display_gap = 1.08 * cut;
+            for revs in [
+                CarRevs {
+                    car_ordinal: 5,
+                    learned: learned(5, cut, &[], 0),
+                    ..CarRevs::default()
+                },
+                CarRevs {
+                    car_ordinal: 5,
+                    learned: learned(5, cut, &[0.99 * cut, 0.99 * cut, 0.99 * cut], 0),
+                    ..CarRevs::default()
+                },
+            ] {
+                let mut s = SignalSmoother::new();
+                let (mut shift_frame, mut limiter_frame) = (None, None);
+                for i in 0..3_000u32 {
+                    let rpm = cut * (0.8 + 0.2 * i as f32 / 3_000.0);
+                    let sig = s.update_with_revs(&geared(rpm, display_gap, 2, 5), &cfg, &t, &revs, 0.016);
+                    assert!(
+                        sig.shift_rpm <= LIMITER_IN_PCT * cut - AUTO_SHIFT_WINDOW_RPM + 1e-3,
+                        "{cut}: {} {:?}",
+                        sig.shift_rpm,
+                        sig.shift_source
+                    );
+                    if sig.rpm >= sig.shift_rpm {
+                        shift_frame.get_or_insert(i);
+                    }
+                    if sig.on_limiter {
+                        limiter_frame.get_or_insert(i);
+                    }
+                }
+                let (shift, limiter) = (shift_frame.unwrap_or(u32::MAX), limiter_frame.unwrap_or(0));
+                assert!(
+                    shift < limiter,
+                    "{cut}: a steady shift window exists ({shift} < {limiter})"
+                );
+            }
+        }
+        // A driver's own point and the fallback are unchanged.
+        let profile = CarRevs {
+            car_ordinal: 5,
+            overrides: RevOverrides {
+                limiter_rpm: Some(9_000.0),
+                shift_rpm: Some(8_900.0),
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        let sig = SignalSmoother::new().update_with_revs(&geared(3_000.0, 9_000.0, 2, 5), &cfg, &t, &profile, 0.016);
+        assert_eq!(
+            (sig.shift_rpm, sig.shift_source),
+            (LIMITER_IN_PCT * 9_000.0, ShiftSource::Profile)
+        );
+        let plain = SignalSmoother::new().update(&geared(3_000.0, 8_700.0, 2, 5), &cfg, &t, 0.016);
+        assert_eq!(plain.shift_rpm, effective_shift_rpm(8_700.0, 0.97));
+        assert!(auto_shift_cap(0.0) > 1e30 && auto_shift_cap(f32::NAN) > 1e30);
     }
 }
