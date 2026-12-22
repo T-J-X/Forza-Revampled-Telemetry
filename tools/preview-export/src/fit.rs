@@ -15,6 +15,7 @@ use super::states::STATES;
 use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::binnacle;
 use fh6_clusters::registry;
+use fh6_clusters::review::trip_so_far;
 use fh6_core::{AppConfig, ClusterTheme, FitView, GaugeShape, ScrimFit, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
@@ -123,7 +124,8 @@ impl Ctx<'_> {
             let mut smoother = SignalSmoother::new();
             let mut t = 0.0;
             for _ in 0..=frames {
-                let signals = smoother.update(&data, cfg, self.tokens, DT);
+                let mut signals = smoother.update(&data, cfg, self.tokens, DT);
+                signals.trip = trip_so_far(&data);
                 c.update(&FrameInput {
                     telemetry: &data,
                     signals: &signals,

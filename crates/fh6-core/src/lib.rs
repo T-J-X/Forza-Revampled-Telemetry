@@ -19,6 +19,7 @@ pub mod stencil;
 pub mod telemetry;
 pub mod theme;
 pub mod trail;
+pub mod trip;
 pub mod udp;
 pub mod visibility;
 
@@ -40,5 +41,6 @@ pub use stencil::{GaugeShape, Stencil};
 pub use telemetry::FH6TelemetryData;
 pub use theme::{ClusterTheme, ParseClusterThemeError};
 pub use trail::WorldMapTrailBuffer;
+pub use trip::{TripComputer, TripTotals};
 pub use udp::{TelemetryEngine, TelemetryFrame, TelemetryReader};
 pub use visibility::{HideReason, Visibility, VisibilityController, VisibilityInputs};

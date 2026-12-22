@@ -8,6 +8,7 @@ use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::binnacle;
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::registry;
+use fh6_clusters::review::trip_so_far;
 use fh6_core::{
     AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit, ScrimStyle,
 };
@@ -695,7 +696,8 @@ impl Live {
     /// cluster got (the OSD's own `update` or `settle`).
     fn tick(&mut self, tokens: &Tokens, cfg: &AppConfig, then: impl FnOnce(&FrameInput<'_>)) {
         let data = self.dyno.tick(DT);
-        let signals = self.smoother.update(&data, cfg, tokens, DT);
+        let mut signals = self.smoother.update(&data, cfg, tokens, DT);
+        signals.trip = trip_so_far(&data);
         let input = FrameInput {
             telemetry: &data,
             signals: &signals,

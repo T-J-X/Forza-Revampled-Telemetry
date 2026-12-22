@@ -1829,7 +1829,8 @@ impl Renderer {
                     }
                 }
             }
-            scene_cleared = true;
+            // A blurred layer went into its own target: the scene is cleared when it is put there.
+            scene_cleared |= !into_layer;
             emissive_cleared = true;
             // A blurred layer is blurred and composited only round what it drew (nothing when
             // it drew nothing), not over the whole work rectangle.
@@ -1870,11 +1871,12 @@ impl Renderer {
                     src,
                     V::Scene,
                     (ww, wh),
-                    false,
+                    !scene_cleared,
                     params,
                     offs.post,
                     Some(scissor_at(region, 1, (ww, wh))),
                 );
+                scene_cleared = true;
             }
         }
         if bloom_on {
