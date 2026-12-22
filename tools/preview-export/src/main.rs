@@ -64,20 +64,25 @@
 //! `--out` says otherwise, so the normal renders are not overwritten.
 //! `--fonts` renders only the category type-set specimen sheets into `mockups/fonts/` (see
 //! `fonts.rs` and `docs/design/fonts.md`).
+//!
+//! Worker threads finish and write the pictures while the next frame renders (`save.rs`); every
+//! file is complete before the run ends.
 mod cluster;
 mod fit;
 mod fonts;
 mod gallery;
 mod osd;
+mod save;
 
 use fh6_clusters::review::{DriveContext, Driver, STATES};
-use fh6_clusters::{catalog, registry};
+use fh6_clusters::{catalog, placement, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Kit, Layout, Logo, Palette, Tokens, View};
+use fh6_kit::{Kit, Logo, Palette, Tokens, View};
 use gallery::{Badges, Render};
+use save::Saver;
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -443,14 +448,15 @@ fn run() -> Result<()> {
         return Ok(());
     }
     let target = Offscreen::new(&ctx.device, W, H);
-    let layout = Layout::from_config(&cfg, &tokens, View::Cockpit, (W, H));
     let fonts = kit.font_choice(None);
     let mut renders = Vec::new();
+    let saver = Saver::new()?;
 
     // The one browse order: category in TJX's order, then shelf.
     for cat in catalog::in_browse_order() {
         let entry = registry::resolve(cat.theme);
         let name = entry.theme.to_string();
+        let layout = placement::layout(cat.theme, &cfg, &tokens, View::Cockpit, (W, H));
         let palette = Palette::family(&tokens, entry.family.key());
         for state in &STATES {
             let started = Instant::now();
@@ -509,15 +515,19 @@ fn run() -> Result<()> {
             }
             let full = out.join("kit").join(&name).join(format!("{}.png", state.name));
             let thumb = out.join("_thumbs/kit").join(&name).join(format!("{}.png", state.name));
-            let shown = img.over([0, 0, 0]);
-            shown.save_png(&full)?;
-            shown.downsample(THUMB_FACTOR).save_png(&thumb)?;
-            // A 1:1 crop around the cluster for close review.
-            let (cx, cy) = (layout.anchor.x as u32, layout.anchor.y as u32);
-            let crop = shown.crop(cx.saturating_sub(800), cy.saturating_sub(450), 1600, 760);
-            crop.save_png(&out.join("kit").join(&name).join(format!("{}_crop.png", state.name)))?;
+            let crop_path = full.with_file_name(format!("{}_crop.png", state.name));
+            let (full_rel, thumb_rel) = (rel(&out, &full), rel(&out, &thumb));
             let figure = cluster::figure_pixels(cat, cluster.as_ref(), &layout);
             let badges = Badges::compute(&img, &palette, &tokens, &stats, gpu_ms, figure);
+            // A 1:1 crop around the cluster for close review.
+            let (cx, cy) = (layout.anchor.x as u32, layout.anchor.y as u32);
+            saver.save(move || {
+                let shown = img.over([0, 0, 0]);
+                save::png(&shown, &full)?;
+                save::png(&shown.downsample(THUMB_FACTOR), &thumb)?;
+                let crop = shown.crop(cx.saturating_sub(800), cy.saturating_sub(450), 1600, 760);
+                save::png(&crop, &crop_path)
+            })?;
             println!(
                 "{name:<22} {:<18} {:>6.3} ms GPU  {:>3} draws  {:>4} instances  ({:.1} s)",
                 state.name,
@@ -530,12 +540,13 @@ fn run() -> Result<()> {
                 cluster: name.clone(),
                 display: format!("{} · {} · catalog row {}", cat.display, cat.category.label(), cat.row),
                 state: state.name.to_string(),
-                full: rel(&out, &full),
-                thumb: rel(&out, &thumb),
+                full: full_rel,
+                thumb: thumb_rel,
                 badges,
             });
         }
     }
+    saver.finish()?;
 
     let cars = cars.as_ref().ok_or("the car database was not read")?;
     let osd_renders = osd::render_all(

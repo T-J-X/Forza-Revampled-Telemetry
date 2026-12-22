@@ -18,9 +18,7 @@
 use crate::{Result, H, W};
 use fh6_gpu::GpuContext;
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
-use fh6_kit::{
-    vec2, Color, GpuPassKind, GpuPassTime, Kit, LayerOptions, Layout, Painter, Palette, Rect, Shape, Tokens, View,
-};
+use fh6_kit::{vec2, Color, GpuPassKind, GpuPassTime, Kit, LayerOptions, Painter, Palette, Rect, Shape, Tokens, View};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -203,14 +201,16 @@ pub fn run(frames: usize, out: Option<&Path>, csv: Option<&Path>) -> Result<()> 
     if !kit.set_gpu_timeline(true) {
         return Err("this adapter has no TIMESTAMP_QUERY".into());
     }
-    let family = fh6_clusters::registry::resolve(fh6_core::ClusterTheme::RetroCyber).family;
+    let theme = fh6_core::ClusterTheme::RetroCyber;
+    let family = fh6_clusters::registry::resolve(theme).family;
     let palette = Palette::family(&tokens, family.key());
     kit.set_palette(palette);
     let mut lens = tokens.optical_glass(&palette);
     lens.env_gain = lens.env_gain.map(|e| e * 0.04);
     lens.roughness = lens.roughness.min(0.04);
     let target = Offscreen::new(&ctx.device, W, H);
-    let layout = Layout::from_config(&fh6_core::AppConfig::default(), &tokens, View::Cockpit, (W, H));
+    let cfg = fh6_core::AppConfig::default();
+    let layout = fh6_clusters::placement::layout(theme, &cfg, &tokens, View::Cockpit, (W, H));
 
     let mut runs: BTreeMap<(Variant, Pacing), Vec<Frame>> = BTreeMap::new();
     let mut work: BTreeMap<Variant, u64> = BTreeMap::new();
