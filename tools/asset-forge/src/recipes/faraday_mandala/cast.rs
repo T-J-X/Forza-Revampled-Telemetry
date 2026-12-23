@@ -37,8 +37,17 @@ pub(super) const HOUSING_TOP: f32 = 17.2;
 const GROUND: f32 = -8.0;
 /// The swell towards a housing begins this far outside its outline and ends this far inside.
 const SWELL: (f32, f32) = (-27.0, 8.0);
-/// Width of the rolled shoulder at the casting's outline.
-const SHOULDER: f32 = 12.0;
+/// Width of the casting's round shoulder, in from the outline, and how steep it is there (degrees); it
+/// ends level.
+const SHOULDER: f32 = 14.0;
+const SHOULDER_TILT: f32 = 32.0;
+/// The fine border on the shoulder, as on the housing of TJX's Tourbillon film, in px in from the
+/// outline: the radius the outline is rolled with; a rail (its height, where it begins to fall, where it
+/// has gone); and a groove inside the rail (its middle, half its width, its depth). They give fine lines
+/// of light side by side, where a plain roll gives one soft one and reads as a tube.
+const EDGE_ROLL: f32 = 3.2;
+const RAIL: (f32, f32, f32) = (1.05, 1.05, 2.6);
+const RAIL_GROOVE: (f32, f32, f32) = (3.7, 1.3, 1.15);
 /// The lip round the plate: its width (narrower along the ring), how far it rolls down and how much of
 /// it is polished, as shares of the width.
 const LIP_W: f32 = 4.5;
@@ -203,8 +212,30 @@ fn nearest(line: &[Mark], p: [f32; 2]) -> (f32, usize) {
 
 /// Width of the shoulder at a point of the outline: narrower at the foot, where the channel or the
 /// plate is near.
-fn shoulder(p: [f32; 2]) -> f32 {
+fn shoulder_width(p: [f32; 2]) -> f32 {
     cut(SHOULDER, 0.56 * outside(p).min(-plate(p)), 3.0)
+}
+
+/// Height of the shoulder over the casting's top, `d` px in from the outline where it is `w` px wide: a
+/// round face that ends level, and the border on it, all of it smaller where there is less room.
+fn shoulder(d: f32, w: f32) -> f32 {
+    let scale = w / SHOULDER;
+    let d = d / scale;
+    let steep = SHOULDER_TILT.to_radians().sin();
+    let left = (1.0 - d / SHOULDER).clamp(0.0, 1.0) * steep;
+    let face = SHOULDER / steep * ((1.0 - left * left).sqrt() - 1.0);
+    let edge = EDGE_ROLL * (roll(d / EDGE_ROLL) - 1.0);
+    let (height, from, to) = RAIL;
+    let rail = height * (1.0 - smooth(from, to, d));
+    let (middle, half, depth) = RAIL_GROOVE;
+    let groove = depth * (1.0 - smooth(0.0, half, (d - middle).abs()));
+    scale * (face + edge + rail - groove)
+}
+
+/// Where the shoulder's rings lie, as shares of its width: closer together towards the outline, where the
+/// rail and the groove are.
+fn shoulder_steps() -> impl Iterator<Item = f32> {
+    (0..=54_u8).map(|k| (f32::from(k) / 54.0).powf(1.35))
 }
 
 /// Width of the lip at a point of the plate's edge: narrower along the ring, where the channel is near.
@@ -235,17 +266,16 @@ pub(super) fn cast() -> Mesh {
     let bore = trace(outside, [0.0, -BORE]);
     let mut s = Swept::default();
 
-    // The rolled shoulder, upright at the outline, and a little way on over the swell.
-    let mut rolled: Vec<_> = quarter(16)
-        .map(|u| {
-            ring(
-                &outline,
-                |p| u * shoulder(p),
-                |_, q| GROUND + (top(q) - GROUND) * roll(u),
-            )
-        })
-        .collect();
-    rolled.push(ring(&outline, |p| 1.12 * shoulder(p), |_, q| top(q)));
+    // The upright side, the shoulder with its border, and a little way on over the swell.
+    let mut rolled = vec![ring(&outline, |_| 0.0, |_, _| GROUND)];
+    rolled.extend(shoulder_steps().map(|u| {
+        ring(
+            &outline,
+            |p| u * shoulder_width(p),
+            |p, q| top(q) + shoulder(u * shoulder_width(p), shoulder_width(p)),
+        )
+    }));
+    rolled.push(ring(&outline, |p| 1.12 * shoulder_width(p), |_, q| top(q)));
     s.band(&rolled, slot::BODY);
 
     // The channel's polished edge, upright at the bore.
@@ -367,13 +397,13 @@ fn swell(mesh: &mut Mesh, outline: &[Mark], seat: &[Mark]) {
                 continue;
             }
             let ((from_edge, i), (from_seat, k)) = (nearest(outline, p), nearest(seat, p));
-            let (w, l) = (shoulder(outline[i].0), lip(seat[k].0));
+            let (w, l) = (shoulder_width(outline[i].0), lip(seat[k].0));
             if from_edge < 0.88 * w || from_seat < 0.88 * l {
                 continue;
             }
-            let shy = (top(p) - GROUND) * (1.0 - roll(from_edge / w)) + LIP_DROP * l * (1.0 - roll(from_seat / l));
+            let over = shoulder(from_edge, w) - LIP_DROP * l * (1.0 - roll(from_seat / l));
             index[row * cols + col] = mesh.verts.len() as u32;
-            mesh.verts.push([p[0], p[1], top(p) - shy - UNDER]);
+            mesh.verts.push([p[0], p[1], top(p) + over - UNDER]);
         }
     }
     for row in 1..rows {
@@ -477,8 +507,8 @@ mod tests {
         // Swept px away from its line, every point is still that far from all of it.
         let (outline, seat) = (trace(body, [0.0, -R_OUT]), trace(plate, [0.0, -PLATE_R]));
         for &(p, n) in outline.iter().step_by(7) {
-            assert!(shoulder(p) > 5.0, "no room for the shoulder at {p:?}");
-            let d = 1.12 * shoulder(p);
+            assert!(shoulder_width(p) > 5.0, "no room for the shoulder at {p:?}");
+            let d = 1.12 * shoulder_width(p);
             assert!(
                 nearest(&outline, along(p, n, d)).0 > 0.97 * d,
                 "the shoulder folds at {p:?}"
@@ -494,6 +524,27 @@ mod tests {
             assert!(
                 outside(along(p, n, -lip(p))) > BORE_W,
                 "the lip runs into the channel at {p:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_shoulder_carries_a_rail_and_a_groove_and_ends_level() {
+        // Also where it is narrow, and there as a smaller copy of itself.
+        for w in [6.0, SHOULDER] {
+            let px = w / SHOULDER;
+            let z = |d: f32| shoulder(d * px, w) / px;
+            let (middle, half, _) = RAIL_GROOVE;
+            let rail = (10..=30_u8).map(|k| z(0.1 * f32::from(k))).fold(f32::MIN, f32::max);
+            assert!(rail > z(0.0) + 3.0, "the outline is not rolled at {w} px");
+            assert!(rail > z(middle) + 0.4, "no rail beside the groove at {w} px");
+            assert!(
+                z(middle + half) > z(middle) + 1.0,
+                "no face inside the groove at {w} px"
+            );
+            assert!(
+                z(SHOULDER).abs() < 1e-3 && z(SHOULDER - 0.5).abs() < 0.01,
+                "a step at {w} px"
             );
         }
     }

@@ -15,6 +15,8 @@ pub(super) const BEZEL: (f32, f32) = (199.5, 218.0);
 pub(super) const COLLAR: (f32, f32) = (93.0, 101.0);
 /// How deep the black glass lies in the collar.
 const COLLAR_GLASS: f32 = -7.0;
+/// How much higher that glass is in its middle: a flat pane shows one even tone of what it mirrors.
+const COLLAR_DOME: f32 = 5.0;
 /// Width of a housing's frame, from its outline to its cover glass, and the glass's dome.
 pub(super) const HOUSING_W: f32 = 22.0;
 const GLASS_DOME: f32 = 2.2;
@@ -136,11 +138,16 @@ pub(super) fn collar() -> Profile {
         (94.0, 5.4, slot::LEDGE, true),
     ]);
     rows.extend(roll((a + 0.5, 5.4), (0.5, 0.7), (70.0, 180.0), 5, slot::LIP));
-    rows.extend([
-        (a, 3.0, slot::WALL, true),
-        (a - 0.2, COLLAR_GLASS, slot::WALL, true),
-        (0.0, COLLAR_GLASS, slot::GLASS, true),
-    ]);
+    rows.extend([(a, 3.0, slot::WALL, true), (a - 0.2, COLLAR_GLASS, slot::WALL, true)]);
+    rows.extend((0..16_u8).rev().map(|k| {
+        let u = f32::from(k) / 16.0;
+        (
+            u * (a - 0.2),
+            COLLAR_GLASS + COLLAR_DOME * (1.0 - u * u),
+            slot::GLASS,
+            k == 0,
+        )
+    }));
     profile(rows)
 }
 

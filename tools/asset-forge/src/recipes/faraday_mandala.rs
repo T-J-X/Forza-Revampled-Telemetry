@@ -9,10 +9,11 @@
 //! cluster draws 10 px over the cockpit anchor. All of it is one Blender scene, so that every part
 //! shades and mirrors its neighbours, in the light of TJX's film ([`plate_rig`]):
 //!
-//! - **The cast body** ([`cast`]): one piece of aluminium that holds the turned scale plate and grows
-//!   into both side displays, each a rolled lip, a dark ledge, a fine land and a black wall, with domed
-//!   glass over a black panel. The cluster prints the scale on the plate, lets the amber and red zones
-//!   into its track, and writes the rpm (left) and the speed (right) under the glass.
+//! - **The cast body** ([`cast`]): one piece of aluminium with a fine rail and groove along its outline.
+//!   It holds the turned scale plate and grows into both side displays, each a rolled lip, a dark ledge,
+//!   a fine land and a black wall, with domed glass over a black panel. The cluster prints the scale on
+//!   the plate, lets the amber and red zones into its track, and writes the rpm (left) and the speed
+//!   (right) under the glass.
 //! - **The dish's bezel, the arc's seat and the gear's collar** ([`turned`]), turned round the liquid.
 //! - **Two clear glass tubes** ([`turned::ARC`], [`turned::THIN`]): the rev arc in its seat, and a thin
 //!   one round the gear. In the plate their cores are dark. The light they give, on themselves and on
@@ -166,15 +167,23 @@ const LOW_LIGHT: f32 = 1.27;
 /// at half the film's light (look 2, `beside_film.py`).
 const EXPOSURE: f32 = -3.96;
 /// The film's product table: how much further out every light of [`Rig::hero`] stands, so that it lies
-/// evenly over the whole dash, and the elevation and power of the four big soft lights round it, which
-/// the rims mirror (the Bugatti recipe, `ec65a6fa`, l.978).
+/// evenly over the whole dash (the Bugatti recipe, `ec65a6fa`, l.978).
 const SPREAD: f32 = 2.2;
-const SURROUND: (f32, f32) = (30.0, 0.30);
-/// A broad light over each neck: how far out and how high it stands (local px), its size along and
-/// across the neck, and its power. It stands so near that the metal under it is bright and fades along the
-/// arm: lit from afar alone, a level face shows one value (Project Lead, 2026-12-22: in the film the
-/// housing has about .04 in its middle and .13 to .16 where the light meets a shoulder).
-const ARM_LIGHT: (f32, f32, [f32; 2], f32) = (360.0, 300.0, [320.0, 150.0], 0.2);
+/// The elevation and the power of the one big soft light in front of the dash, which its lower rims
+/// mirror. The film's table has four of them, one on each side; three gave the housing one even grey.
+const FRONT: (f32, f32) = (30.0, 0.24);
+/// The broad lights over the housing, which stay put while the key turns: azimuth, elevation (degrees) and
+/// distance (local px), length and width, power. They stand so near that the metal under them is bright
+/// and fades along the housing: lit from afar alone, a level face shows one value. Weighed one by one
+/// beside TJX's film: there the housing's outer 20 px have .135 on the left and .109 on the right, its
+/// upper edge falls from .18 at the left end to .04, and its faces lie at about .04.
+const HOUSING_LIGHTS: [(&str, [f32; 3], [f32; 2], f32); 5] = [
+    ("pod_l", [-176.0, 25.0, 707.0], [600.0, 500.0], 3.2),
+    ("edge_t", [-125.0, 40.0, 850.0], [700.0, 400.0], 1.15),
+    ("edge_b", [160.0, 20.0, 750.0], [500.0, 300.0], 1.8),
+    ("edge_r", [-4.0, 14.0, 900.0], [500.0, 120.0], 1.0),
+    ("arm_r", [0.0, 39.8, 468.6], [320.0, 150.0], 0.12),
+];
 
 /// The light of the two tubes, for the cluster to add: red holds the arc in its own colour, green what
 /// turns white along its hot top, blue the thin tube round the gear. White is the brightest of a core.
@@ -421,19 +430,26 @@ const PASSES: Passes = Passes {
     ..Passes::BEAUTY
 };
 
-/// The lights of TJX's film over the whole dash: the hero rig, its key hard and its two strips low, and
-/// four big soft lights round it for the rims, all [`SPREAD`] times as far away; and one long pane
-/// straight above, dim, which lies on the flat black glass.
+/// The lights of TJX's film over the whole dash: the hero rig, its key hard and its two strips low, a big
+/// soft light in front of it for the rims, all [`SPREAD`] times as far away; one long pane straight above,
+/// dim, which lies on the black glass; and the [`HOUSING_LIGHTS`].
 fn plate_rig() -> Rig {
     let (span, key) = (FRAME[2] - FRAME[0], SWING[0]);
     let mut rig = Rig::hero(span, key);
-    let (el, power) = SURROUND;
-    rig.lights.extend(
-        [("wall_t", -90.0), ("wall_r", 0.0), ("wall_b", 90.0), ("wall_l", 180.0)]
-            .map(|(name, az)| Light::soft(name, az, el, span * 2.2, span * 1.3, power)),
-    );
+    for light in &mut rig.lights {
+        // Less of the key and the skies, which lift every face alike, and more of the low rim.
+        light.power *= match light.name {
+            "key" => 0.65,
+            "rim" => 1.2,
+            "kick" => 0.6,
+            _ => 0.9,
+        };
+    }
+    let (el, power) = FRONT;
+    rig.lights
+        .push(Light::soft("front", 90.0, el, span * 2.2, span * 1.3, power));
     rig.lights.push(
-        Light::strip("pane", -96.0, 79.5, span * 2.2, span * 1.5, span * 0.15, 0.05)
+        Light::strip("pane", -96.0, 79.5, span * 2.2, span * 1.5, span * 0.15, 0.045)
             .tint([0.93, 0.97, 1.0])
             .fixed(),
     );
@@ -441,10 +457,10 @@ fn plate_rig() -> Rig {
         light.dist *= SPREAD;
         light.size = light.size.map(|px| px * SPREAD);
     }
-    let (out, up, [len, wide], power) = ARM_LIGHT;
-    let (dist, el) = (f32::hypot(out, up), up.atan2(out).to_degrees());
     rig.lights.extend(
-        [("arm_r", 0.0), ("arm_l", 180.0)].map(|(name, az)| Light::strip(name, az, el, dist, len, wide, power).fixed()),
+        HOUSING_LIGHTS.map(|(name, [az, el, dist], [len, wide], power)| {
+            Light::strip(name, az, el, dist, len, wide, power).fixed()
+        }),
     );
     rig.exposure = EXPOSURE;
     rig
@@ -1027,12 +1043,13 @@ mod tests {
             !s.to_json(Path::new("out")).to_string().contains("emit_strength"),
             "a lamp is lit"
         );
-        // The hero rig stands as far out as in the film, with a wall of light on every side.
+        // The hero rig stands as far out as in the film, and the left display has the most light.
         let far = (FRAME[2] - FRAME[0]) * 2.2 * SPREAD;
         assert!((s.rig.lights[0].dist - far).abs() < 1.0);
-        assert_eq!(s.rig.lights.iter().filter(|l| l.name.starts_with("wall_")).count(), 4);
-        // The pane over the glass stays put while the key turns with lateral G.
-        for (light, turns) in [("key", true), ("wall_t", true), ("pane", false)] {
+        let power = |name: &str| s.rig.lights.iter().find(|l| l.name == name).map_or(0.0, |l| l.power);
+        assert!(power("pod_l") > 2.0 * power("edge_r") && power("edge_r") > 0.0);
+        // The pane over the glass and the housing's own lights stay put while the key turns with lateral G.
+        for (light, turns) in [("key", true), ("front", true), ("pane", false), ("pod_l", false)] {
             let rigs = s.rigs();
             let az: Vec<f32> = rigs
                 .iter()
