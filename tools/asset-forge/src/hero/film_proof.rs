@@ -62,6 +62,8 @@ const PRINT: f32 = 2.1;
 /// How bright the lit lamp burns, white being 1. Much more than this burns out its hot middle, and the lens
 /// turns into a flat disc.
 const LAMP: f32 = 1.3;
+/// How far the axles of the four large wheels are from the dial's middle.
+const AXLE: f32 = 57.4;
 /// The stones' colour, and their light: they glow a little by themselves, as in the film.
 const RUBY: [f32; 3] = [0.34, 0.003, 0.018];
 const GLOW: f32 = 0.3;
@@ -176,10 +178,10 @@ fn lamp() -> LensSpec {
     LensSpec::new(Form::Round(8.0), Glass::Smoked)
 }
 
-/// Stone number `k` on the bridge.
+/// Stone number `k`, in the tongue over its wheel's axle.
 fn ruby(m: &Metals, k: usize, light: f32) -> Vec<Part> {
-    let at = polar(DIAL, 54.0, 90.0 * k as f32);
-    m.stone(&format!("ruby_{k}"), at, 14.0, 7.4, RUBY, light)
+    let at = polar(DIAL, AXLE, 45.0 + 90.0 * k as f32);
+    m.stone(&format!("ruby_{k}"), at, 15.6, 6.6, RUBY, light)
 }
 
 /// The same scene with the middle lamp on, for the light pass. The stones' own glow is in the plate
@@ -247,30 +249,55 @@ pub(super) fn scene() -> Result<Scene> {
     }
     s.parts.extend(screen.parts("info", left, &m)?);
 
-    // The dial: wheels deep in the gap, the rings, and a bridge with four stones over the open middle.
-    for (k, (deg, r, size)) in [
-        (24.0, 0.64, 25.0),
-        (78.0, 0.62, 21.0),
-        (122.0, 0.65, 26.0),
-        (233.0, 0.63, 22.0),
-        (290.0, 0.65, 25.0),
-        (338.0, 0.62, 20.0),
-        (45.0, 0.27, 33.0),
-        (135.0, 0.28, 30.0),
-        (225.0, 0.27, 34.0),
-        (315.0, 0.28, 31.0),
+    // The dial: two layers of wheels deep in the gap, the lower one darker, as what lies deep is; springs; the
+    // rings; and a bridge over the open middle, with a tongue and a stone over the axle of each large wheel.
+    let below = Metals {
+        gear: m.gear.clone().color([0.30, 0.304, 0.315]).named("gear_below"),
+        ..m.clone()
+    };
+    for (k, (deg, r, size, high)) in [
+        (24.0, 0.64, 25.0, true),
+        (78.0, 0.62, 21.0, false),
+        (122.0, 0.65, 26.0, true),
+        (233.0, 0.63, 22.0, true),
+        (290.0, 0.65, 25.0, true),
+        (338.0, 0.62, 20.0, false),
+        (0.0, 0.0, 31.5, true),
+        (0.0, 0.36, 21.0, false),
+        (90.0, 0.36, 23.0, false),
+        (180.0, 0.36, 22.0, false),
+        (270.0, 0.36, 20.0, false),
+        (45.0, AXLE / RECESS, 29.5, true),
+        (135.0, AXLE / RECESS, 29.5, true),
+        (225.0, AXLE / RECESS, 29.5, true),
+        (315.0, AXLE / RECESS, 29.5, true),
     ]
     .into_iter()
     .enumerate()
     {
-        let (z, at) = (1.0 + (k % 2) as f32 * 2.0, polar(DIAL, r * RECESS, deg));
-        s.add(m.wheel(&format!("wheel_{k}"), at, z, size, 4 + k % 2, deg)?);
-        s.add(m.axle(&format!("axle_{k}"), at, z + 3.8, 2.4));
+        let (metals, z) = if high { (&m, 5.0) } else { (&below, 0.6) };
+        let at = polar(DIAL, r * RECESS, deg);
+        s.add(metals.wheel(&format!("wheel_{k}"), at, z, size, 4 + k % 2, deg + 9.0 * k as f32)?);
+        s.add(metals.axle(&format!("axle_{k}"), at, z + 3.8, 2.4));
+    }
+    for (k, (deg, half, r)) in [(262.0, 17.0, 0.645), (100.0, 13.0, 0.655), (315.0, 9.0, 0.63)]
+        .into_iter()
+        .enumerate()
+    {
+        let wire = sector(DIAL, [r * RECESS, r * RECESS + 1.7], deg, half, 0.8);
+        s.add(Part::extrude(
+            &format!("spring_{k}"),
+            wire,
+            1.0,
+            1.4,
+            0.3,
+            m.gear.clone(),
+        ));
     }
     s.parts.extend(dial.parts("dial", DIAL, &m));
     let mut bridge = Plate::new(Outline::circle(DIAL, 0.45 * RECESS), 5.0).crowned(0.0, 0.0);
     for k in 0..4 {
-        bridge = bridge.opening(quarter(k, 11.0, 79.0, 5.0), EdgeSpec::rolled(1.6));
+        bridge = bridge.opening(quarter(k, 9.5, 79.0, 5.0), EdgeSpec::rolled(1.6));
     }
     let [_, ledge, _, wall, _] = m.slots();
     s.add(Part::machined(
@@ -280,6 +307,8 @@ pub(super) fn scene() -> Result<Scene> {
         &[m.edge.clone(), ledge, m.edge.clone(), wall, m.bridge.clone()],
     )?);
     for k in 0..4 {
+        let to = |r: f32| polar(DIAL, r, 45.0 + 90.0 * k as f32);
+        s.add(m.cock(&format!("cock_{k}"), to(AXLE), 10.6, to(91.0), 24.0, 11.6)?);
         s.parts.extend(ruby(&m, k, GLOW));
     }
 

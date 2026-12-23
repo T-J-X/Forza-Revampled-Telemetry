@@ -349,6 +349,37 @@ impl Metals {
         Part::machined(name, z, &plate, &[gear.clone(), gear.clone(), gear.clone(), wall, gear])
     }
 
+    /// A tongue of the bridge that holds an axle (a watchmaker's cock), as under each stone of the film: from
+    /// `foot`, where it is `root` px wide, it runs to a round end of radius `r` about `at`, 4 px thick over
+    /// `z`, brushed and with a polished line all round. A [`Self::stone`] sits in its end.
+    pub fn cock(&self, name: &str, at: [f32; 2], r: f32, foot: [f32; 2], root: f32, z: f32) -> Result<Part> {
+        let d = [foot[0] - at[0], foot[1] - at[1]];
+        let l = d[0].hypot(d[1]).max(1e-3);
+        let (u, v) = ([d[0] / l, d[1] / l], [-d[1] / l, d[0] / l]);
+        let to = |along: f32, across: f32| [0, 1].map(|i| at[i] + u[i] * along + v[i] * across);
+        // It narrows to a neck halfway and then spreads towards the foot.
+        let (half, neck) = (0.5 * root, 0.5 * l);
+        let end = (0..=12).map(|k| {
+            let (s, c) = (std::f32::consts::PI * k as f32 / 12.0).sin_cos();
+            to(-r * s, r * c)
+        });
+        let border: Vec<[f32; 2]> = [to(l, half), to(neck, 0.86 * r)]
+            .into_iter()
+            .chain(end)
+            .chain([to(neck, -0.86 * r), to(l, -half)])
+            .collect();
+        let plate = Plate::new(Outline::rounded(&border, 3.0), 4.0)
+            .border(EdgeSpec::rolled(0.9))
+            .crowned(0.0, 0.0);
+        let [_, ledge, _, wall, _] = self.slots();
+        Part::machined(
+            name,
+            z,
+            &plate,
+            &[self.edge.clone(), ledge, self.edge.clone(), wall, self.bridge.clone()],
+        )
+    }
+
     /// The axle of a wheel or a small arbor, `r` px, its end `z` px over the dial plane: a turned pin with a
     /// polished edge.
     #[must_use]

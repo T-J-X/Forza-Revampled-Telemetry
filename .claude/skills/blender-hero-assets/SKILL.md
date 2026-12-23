@@ -262,6 +262,9 @@ s.parts.extend(screen.parts("info", there, &m)?);               // frame, joint,
   lower right) is dark on both.
 - Small parts: `m.hub`, `m.screw`, `m.stone` (flush in the metal, its light on the metal beside it), `m.knob`,
   `m.wheel` (round teeth 4 px tall, 6 px apart; it belongs deep in a gap, under a bridge, on an `m.axle`),
+  `m.cock` (the tongue of the bridge over a wheel's axle; the stone sits in its end, as in a real movement).
+  Lay wheels in two layers, the lower one in half as bright a metal: one layer reads as flat black shapes.
+  And
   `slab` (one thick piece of glass). A red arc lies on a bed of `void()`, 0.6 px wider than itself.
 - Numerals and ticks: `print(name, &words, well.numbers_top(), 2.0, &lacquer())`. They stand 2 px high and
   show the side turned away from the key, 1.2 px of it. Seen straight from above a letter has no side, and
