@@ -215,6 +215,9 @@ const TORQUE_TAU_S: f32 = 0.10;
 /// TEMP and FUEL: a heated strip creeps to its place and never swings past it (our reading; no source gives
 /// the time).
 const CREEP: SpringSpec = SpringSpec::new(0.6, 1.0);
+/// AMP is a short, light pointer, a little heavier to the eye than the rev counter's: each of the six has a
+/// weight of its own (the modern plan, 2026-12-23).
+const AMP: SpringSpec = SpringSpec::new(0.10, 0.75);
 /// A turn under this cannot be seen on a small dial (of its full deflection).
 const SMALL_STILL: f32 = 0.004;
 
@@ -233,7 +236,7 @@ impl SmallHands {
     /// All in the middle, at rest.
     pub fn new(springs: &Springs) -> Self {
         Self {
-            amp: Needle::new(springs.needle, SMALL_STILL),
+            amp: Needle::new(AMP, SMALL_STILL),
             oil: Needle::new(springs.default, SMALL_STILL),
             temp: Needle::new(CREEP, SMALL_STILL),
             fuel: Needle::new(CREEP, SMALL_STILL),

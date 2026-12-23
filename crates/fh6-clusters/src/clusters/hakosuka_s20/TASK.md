@@ -65,6 +65,7 @@ The 1200 x 540 layout with a board and an R0 of its own (shared rules, 2026-12-2
 
 - Done 2026-12-22: the five models without a `Painter`, and the lamps in the scene (`scene.rs`, `lamps`: jewel and slot lamps in red, BRAKE and the line round the gear in green, one 12.5 degree piece of the zone in blue).
 - Done 2026-12-23: the car's 16 outlines as a font of the dash's own; the scene cut into its eight layers; the print, the gear drum, the counters and the lamps drawn with the kit (`print.rs`, `wheels.rs`, `lights.rs`), which no `Cluster` calls yet; and one render of them on black, laid over board r6 (`renders\2026-12-23_live-print\`): each of seven zones in three states lies on the board's to the pixel.
+- The modern plan has a page for this dash, `D:\FH6\orchestrators\reviewers\modern\dashes\hakosuka_s20.md` (orch-retro, 2026-12-23 01:31 UTC): it keeps the traced figures and r6's sizes. Taken from it: AMP at 0.10 s. Still open from it: the tip of a large pointer shows once in the glossy cone, at 0.04, and moves with it.
 - Next in code: the pointers, once their sprites have passed. Their vector fallback has the board's shape (`gen_r6b.js`, `pointer`).
 - The telemetry row changes in the commit that draws the dash, not before: `dash_gates` compares it with what is drawn.
 - Build the FG1 sheet with a free place for our render: `ref_13`, `ref_21` and the film's `07-gear-train-wheels.png` at one scale.
