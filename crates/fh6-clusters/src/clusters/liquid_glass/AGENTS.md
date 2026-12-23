@@ -70,8 +70,8 @@ The middle column is the target of section 6.5 of the spec, with Lead · Design'
 | Rest | the rod is dark, clear glass; idle sits at both ends | the rod fills from the left; 16 dark cabochons stand in a row above it |
 | Build-up | light runs in from both ends to the crown above the gear, at most 0.50 until the shift zone (RL18) | the rod fills; cabochons light green, amber, red, from the outside in |
 | Shift | the two beads meet at the crown, steady, the brightest state; the neck is still dark | all 16 cabochons steady in the shift colour |
-| Limiter | the neck from the crown to the gear lens closes and lights white-hot, at most 42 px. It is the one piece that was dark at the shift. It strobes, breathes or stays lit, as the driver chose | the 16 cabochons fuse and all strobe at 10 Hz; the bead turns white with a red halo |
-| Top gear | the rod fills with no stage colour and no shift cue; the neck alone shows the limiter (RL17) | no shift light; the strobe still runs on the limiter |
+| Limiter | the neck from the crown to the gear lens closes and lights white-hot, at most 42 px. It is the one piece that was dark at the shift. It strobes, breathes or stays lit, as the driver chose | the 16 cabochons fuse; 14 turn the alarm red and hold, the two over the gear go dark, and in each a soft white light of at most 42 px flashes, as the driver chose; the bead turns white with a red halo |
+| Top gear | the rod fills with no stage colour and no shift cue; the neck alone shows the limiter (RL17) | no shift light; the limiter shows as in the other gears |
 
 Lead · Design's spec answers no for `main` on R1, R2, R3, R6 and R10. The row of 16 is the separate row the law forbids.
 

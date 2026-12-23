@@ -45,7 +45,10 @@ A constant marked (guess) has no source: replace it from the owner films (TASK.m
 | Fire walls | rpm with its rate | token `needle` spring with 0.01 s of lead, reset when it crosses the data; dips under 120 rpm inside the gate are held for 0.1 s | kit | built |
 | Ribs, scale line and numbers | the walls' one value | none, because light has no inertia: a rib turns from blue to orange and a number from blue-grey to white as the front reaches it (GT 63, CLE 53), and back 120 rpm lower (token hysteresis). All passed numbers stand at one level, 0 and 1 too ([TASK.md](TASK.md), item 1) | kit: `Shape::arc`, `Painter::number` | numbers built, but passed ones fade inwards; ribs to board, then build |
 | Tail, warm strip and ribs on the floor | the walls' one value (IM2) | none of their own | kit | to board, then build |
-| Red gate | `shift_rpm`, `on_limiter`, `no_shift_cue` | on at once, off 120 rpm lower | kit | built; shift and limiter look the same |
+| Red gate | `shift_rpm`, `on_limiter`, `no_shift_cue` | on at once, off 120 rpm lower | kit | built |
+| White mouths (the ring round the gear, the frame's rim) and the near-white gear | the red gate's state | on and off with the gate; steady | kit | built |
+| Limiter: red mouths and the red band | `limiter_held` | on at once, held 0.5 s through a bounce; steady | kit | built |
+| The limiter's cell, one a side | `limiter_light_on(limiter_style)` with its own `StrobeClock` | 10 Hz strobe, 2 Hz breath or steady; the first frame is lit | kit, outside the bloom layer | built |
 | Ripple along the lines | throttle, revs | phase speed 0.25 + 1.6 x rev share (guess). On the car each press of the pedal makes the flames flare ([evo on the C 63](https://www.evo.co.uk/mercedes/c63/205529/mercedes-amg-c63-s-e-performance-2023-review)); ours bursts from 1 to 0 in 0.4 s when the throttle rises faster than 4 a second (guess) | kit, 28 samples | built, at half the real thickness |
 | Orange glow in the tunnel | throttle | `Smoothed`, 0.15 s. On the car a rev-match blip stays orange-red for about half a second (`RESEARCH.md`, "Driving frames") | kit | built; its fade is shorter than the car's |
 | Sparks | throttle, lateral G | 24 at most, 6 + 40 x throttle a second, life 0.35 to 0.70 s (guess); none with reduced flash | kit | built |
@@ -54,7 +57,6 @@ A constant marked (guess) has no source: replace it from the owner films (TASK.m
 | Joints and dots of the floor | speed | they carry it by distance driven, in place of the lane dashes, which go ([TASK.md](TASK.md), item 1) | kit | to board, then build; the code still has the dashes |
 | Horizon and hills | lateral and long G; throttle x rev share | rolls and lifts; their light eases over 0.4 s | sprites | built |
 | Light on rim, floor and ring | lateral G | `VirtualLight` between the keys -160, -135 and -110 degrees | plate, 3 keys | built |
-| Limiter flare on the red ends | `sig.limiter_held` (PR 183): on with the limiter and for 0.5 s after it | one steady rise in 0.12 s with `LimiterCue`, as `retro_cyber` has it (proposal) | kit | to board, then build |
 
 ## Reuse
 
