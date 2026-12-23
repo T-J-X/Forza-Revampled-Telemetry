@@ -26,9 +26,11 @@ const SAMPLES: [u32; 2] = [256, 96];
 const WIDTH: [usize; 2] = [3840, 1600];
 /// Dark border round a part in its window (screen px).
 const MARGIN: f32 = 8.0;
-/// The board's exposure: real metal under bright lamps, the light taken down afterwards (skill
-/// film-grade-hardware, step 1).
-const EXPOSURE: f32 = 0.48;
+/// Real metal under bright lamps, the light taken down afterwards (skill film-grade-hardware,
+/// step 1). The board stood at 0.48; the turned steel gathers more light than the drawn ring, and
+/// at 0.42 95 % of every part stays under 0.20 in each view, lean and light key (measured on
+/// processor renders).
+const EXPOSURE: f32 = 0.42;
 /// How much of the soft fill stands beside the lamps.
 const FILL: f32 = 0.2;
 /// Clips on their picture: one every ten degrees, the first five degrees from the far point. The
@@ -490,7 +492,8 @@ def facing(nt):
     return math_node(nt, 'ADD', math_node(nt, 'MULTIPLY', cube, None, vb=1.15), None, vb=0.20)
 
 def cup_glow(radius):
-    # The cup burns evenly to 0.92 of its radius, a little less towards its hem.
+    # One hot die under the glass, `0.6 + 2.4 * exp(-(q / 0.48)^2)`, dark from 0.92 of the radius on:
+    # an even cup made the lit lens a flat white shape.
     def build(nt):
         c = node(nt, 'ShaderNodeTexCoord')
         s = node(nt, 'ShaderNodeSeparateXYZ')
@@ -498,7 +501,9 @@ def cup_glow(radius):
         x2 = math_node(nt, 'MULTIPLY', s.outputs['X'], s.outputs['X'])
         y2 = math_node(nt, 'MULTIPLY', s.outputs['Y'], s.outputs['Y'])
         q = math_node(nt, 'MULTIPLY', math_node(nt, 'SQRT', math_node(nt, 'ADD', x2, y2)), None, vb=1.0 / radius)
-        body = math_node(nt, 'SUBTRACT', None, math_node(nt, 'MULTIPLY', q, None, vb=0.4), va=1.15)
+        w = math_node(nt, 'MULTIPLY', q, None, vb=1.0 / 0.48)
+        fall = math_node(nt, 'EXPONENT', math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', w, w), None, vb=-1.0), None)
+        body = math_node(nt, 'ADD', math_node(nt, 'MULTIPLY', fall, None, vb=2.4), None, vb=0.6)
         return math_node(nt, 'MULTIPLY', body, math_node(nt, 'LESS_THAN', q, None, vb=0.92))
     return build
 

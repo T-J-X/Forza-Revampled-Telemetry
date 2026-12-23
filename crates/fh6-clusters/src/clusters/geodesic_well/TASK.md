@@ -3,7 +3,7 @@
 ## Now
 
 - Stage: plates. Board R2.6 has its yes (Lead · Design, 2026-12-22 23:32 UTC: R0 PASS, no new board), and its three changes are drawn and measured on it: 321 contrast readings yes, seven moving runs clean.
-- The recipe is new since 2026-12-23: ring, clips, lens and ball in one Blender scene under the board's own studio (`geodesic_well/scene.rs`). It runs on the processor in small; its first look test on the card waits in the local line. The first small renders of the ring stand in the board's frames in `renders\look0_ring\`, and TJX has seen them.
+- The recipe is new since 2026-12-23: ring, clips, lens and ball in one Blender scene under the board's own studio (`geodesic_well/scene.rs`). It runs on the processor in small; its first look test on the card waits in the local line. Small processor renders of every part stand in the board's frames in `renders\look1_all_parts\`; measured on them, every part stays at or under 0.20 (95 %) and 0.35 (most) in each view, lean and light key.
 - On the branch, not on `main`: the sheet and the ring (`field.rs`), what the ball shows (`mirror.rs`), the movers (`motion.rs`), all with tests, and the recipe for the ball and the jewel. `main` is merged in (2026-12-22 22:52 UTC). `main` has only the scaffold and its eight goldens. Nothing is drawn in code yet.
 - Nothing has gone to Asset check yet.
 - The build chat works in `%USERPROFILE%\Documents\FOV and Dash digtal clusters\.claude\worktrees\frosty-bardeen-df00f1`.
@@ -11,7 +11,7 @@
 
 ## Next action
 
-When the look test is back (12 small pictures of the cockpit and the hood in the forge scratch, folder `look`): put them into the board's frames with `gen_blend.js` (in R2.6's `sources\`), lay the result beside the film with `reviewers\film-bar\beside_film.py`, and judge the ring, the lens, the clips and the ball at 1:1 and 4 times: steel all the way round, light that changes along it, the tube a lamp in glass, the lens a stone in a seat. Then the full run (76 pictures; time it from the look test and tell Lead · Efficiency when it is over 5 minutes), the plate to Lead · Design for its binding film-bar yes, and to Asset check as one row.
+When the look test is back (12 small pictures of the cockpit and the hood in the forge scratch, folder `look`): put them into the board's frames with `gen_look.js` (in `renders\look1_all_parts\sources\`; it takes ring, light, lamp, clips and ball, and needs R2.6's `sources\` beside it), lay the result beside the film with `reviewers\film-bar\beside_film.py`, and judge the ring, the lens, the clips and the ball at 1:1 and 4 times: steel all the way round, light that changes along it, the tube a lamp in glass, the lens a stone in a seat. Then the full run (76 pictures; time it from the look test and tell Lead · Efficiency when it is over 5 minutes), the plate to Lead · Design for its binding film-bar yes, and to Asset check as one row.
 
 ## Left, in order
 
