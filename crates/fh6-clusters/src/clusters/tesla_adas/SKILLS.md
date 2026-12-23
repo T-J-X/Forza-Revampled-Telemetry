@@ -52,8 +52,8 @@ At 102 px wide the driving car has 52 px a metre, so a 10 mm gap is half a pixel
 | Path | driving line, braking cue | smoothed 0.25 s and 0.10 s | kit, blue to amber | built; sign and scale not proven in the game |
 | Power line | power over the highest seen | token fast spring | round-capped line | built |
 | Rev line | raw rpm | light has no inertia: no spring; solid to the shift point, dotted from there; the gate on the exact frame of `shift_rpm` | `Shape::Line` with `Cap::Round`, as in `draw_power` | to build; replaces the pills |
-| Limiter dots | `on_limiter`, `limiter_style` | 10 Hz with a fifth of the light left in the dark half, a 2 Hz breath, or steady; at most 42 px with their glow | the end of the same line | to build, after PR 177 |
-| Glow under the car | shift stages | steady from the shift point on; a tight band along the sills, as the blue one in the v14 photo | sprite, tinted | built; too large and too violet at the limiter (F24) |
+| Limiter dots | `on_limiter`, `limiter_style` | 10 Hz with a fifth of the light left in the dark half, a 2 Hz breath, or steady; at most 42 px with their glow | the end of the same line | to build; until then the two pills nearest the gear carry it (PR 231) |
+| Glow under the car | shift stages | steady from the shift point on; a tight band along the sills, as the blue one in the v14 photo | sprite, tinted | built; too large at the shift (F24); red and smaller on the limiter since PR 231 |
 | G ball, peak trace | G as filtered in `Signals` | the shared G-meter; the peak holds until the engine changes | kit | built |
 | Rpm and power figures | raw values | held to steps of 50 rpm, 1.5 steps; power 4 | text | built; the G figure's last digit still flickers (F34) |
 | Parked view | speed | in under 0.5 m/s, out over 1.5, fade 0.12 s; the parked car goes out first, then the road comes in | sprite | built; both are see-through at once (F33) |

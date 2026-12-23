@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560. The module still holds a hood table at 0.68 |
 | Design hat | 3B |
 | Penpot page | `07 · BoschDdu`, `b568ed3f-64cd-806f-8008-fd94834f5850` |
-| Branch and PR | merged by PR 8, PR 47 (race page) and PR 141 (car-aware revs). The rework will be `claude/rework-bosch-ddu` (start card, below); it did not exist on 2026-12-22. The coordinator's `claude/limiter-style` also edits this dash |
+| Branch and PR | merged by PR 8, PR 47 (race page) and PR 141 (car-aware revs). The rework will be `claude/rework-bosch-ddu` (start card, below); it did not exist on 2026-12-22. The coordinator's `claude/limiter-look-strip` (PR 231, 2026-12-22) gives it the limiter look below |
 
 ## Who you are
 
@@ -72,9 +72,9 @@ The unit's own ten lights and the band of its round gauge.
 | Rest | ten dark slots; the band short behind its needle |
 | Build-up | from 0.75 of the shift point the lights come on left to right in three colours, by their groups of 2, 6 and 2; the band fills in the primary colour |
 | Shift | all ten steady in the shift lamp; the band turns white |
-| Limiter | ruled by Lead · Design on 2026-12-22: two beads replace the middle six. The two lights nearest the gear, here the fifth and sixth, turn white-hot, each at most 42 px wide with its glow, and strobe at 10 Hz, breathe at 2 Hz or hold, as the driver chose. The other eight keep the shift lamp, and the gear does not pulse. Built today: the middle six strobe over 218 px, and the gear pulses at 2 Hz |
+| Limiter | eight lights turn the alarm red and hold. The fifth and sixth, nearest the gear, go dark, and in each a soft white light of at most 42 px strobes at 10 Hz, breathes at 2 Hz or stays lit, as the driver chose. The gear stands still (Lead · Design, 2026-12-22, 14:24 UTC) |
 
-In the top gear there is no build-up and no shift cue; the limiter still shows (RL17, note of 2026-12-22). The new limiter picture lands with `claude/limiter-style`, part 2, after its own R0. Board v3 shows the same picture.
+In the top gear there is no build-up and no shift cue; the limiter still shows (RL17, note of 2026-12-22). Board v3 shows the same limiter picture.
 
 ## What must be recognisable
 
