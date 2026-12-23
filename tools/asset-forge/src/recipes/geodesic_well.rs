@@ -50,7 +50,10 @@ const SPRITE_SCALE: usize = 2;
 const STEEL_KNEE: Knee = Knee { from: 0.12, to: 0.35 };
 /// The lights' own pictures are white and hold this linear luminance at 1.0; what is above rolls off.
 /// The cluster tints them and sets their level.
-const LIGHT_WHITE: f32 = 1.25;
+const TUBE_WHITE: f32 = 1.25;
+/// The same for the limiter's lamp, lower: beside the white-hot ring its edge has to read as light
+/// too, not as grey glass.
+const LAMP_WHITE: f32 = 0.80;
 const LIGHT_KNEE: Knee = Knee { from: 0.80, to: 1.0 };
 
 /// Luminance statistics of a picture's covered pixels (straight linear colour, alpha above 0.5).
@@ -152,13 +155,15 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 }
 
 /// A render as the cluster and the masters hold it: static light under its cap, live light as a white
-/// picture of its own with the level at [`LIGHT_WHITE`] at 1.
+/// picture of its own with the level at [`TUBE_WHITE`] or [`LAMP_WHITE`] at 1.
 fn finish(pass: &Pass, raw: &Img) -> Img {
-    if matches!(pass.light, Light::Key(_)) {
-        return STEEL_KNEE.apply(raw);
-    }
+    let white = match pass.light {
+        Light::Key(_) => return STEEL_KNEE.apply(raw),
+        Light::Tube => TUBE_WHITE,
+        Light::Lamp => LAMP_WHITE,
+    };
     let level = Img::from_fn(raw.w, raw.h, 4, |x, y| {
-        let c = |ch| raw.get(x, y, ch) / LIGHT_WHITE;
+        let c = |ch| raw.get(x, y, ch) / white;
         [c(0), c(1), c(2), raw.get(x, y, 3)]
     });
     LIGHT_KNEE.apply(&level)
@@ -175,7 +180,7 @@ impl Rows {
     /// The cluster's own ledger.
     fn ledger(&self) -> String {
         let mut md = format!(
-            "# GeodesicWell assets\n\nBuilt by `cargo run --release -p asset-forge -- build --set geodesic_well` (recipe `tools/asset-forge/src/recipes/geodesic_well.rs`), on the PC's card under `gpu-lock`. One Blender scene (Cycles, seed {BLENDER_SEED}): a turned steel hoop with satin flanks and polished lips, a glass tube in its groove, steel clips, the limiter's lens in its seat and a polished steel ball (measured F0 {:?}), over a black sheet, under the board's five lamps and soft fill. No texture and no plate from anywhere else. Licence of everything: MIT (asset-forge).\n\nStatic light is held under its cap by a roll-off of the linear luminance from {} to {}. The lights' own pictures are white, with {LIGHT_WHITE} at full.\n\n## Runtime sprites\n\n| File | What it shows | Screen window (left, top, width, height at 3840x2160) | Size | KB | Linear luminance |\n|---|---|---|---|---|---|\n",
+            "# GeodesicWell assets\n\nBuilt by `cargo run --release -p asset-forge -- build --set geodesic_well` (recipe `tools/asset-forge/src/recipes/geodesic_well.rs`), on the PC's card under `gpu-lock`. One Blender scene (Cycles, seed {BLENDER_SEED}): a turned steel hoop with satin flanks and polished lips, a glass tube in its groove, steel clips, the limiter's lens in its seat and a polished steel ball (measured F0 {:?}), over a black sheet, under the board's five lamps and soft fill. No texture and no plate from anywhere else. Licence of everything: MIT (asset-forge).\n\nStatic light is held under its cap by a roll-off of the linear luminance from {} to {}. The lights' own pictures are white: {TUBE_WHITE} is full for the tube, {LAMP_WHITE} for the limiter's lamp.\n\n## Runtime sprites\n\n| File | What it shows | Screen window (left, top, width, height at 3840x2160) | Size | KB | Linear luminance |\n|---|---|---|---|---|---|\n",
             metal::STEEL,
             STEEL_KNEE.from,
             STEEL_KNEE.to,
@@ -335,12 +340,13 @@ mod tests {
 
     #[test]
     fn live_light_is_stored_white_at_its_level_and_static_light_under_its_cap() {
-        let raw = Img::from_fn(1, 1, 4, |_, _| [1.0, 1.0, 1.0, 1.0]);
+        let of = |p: &Pass, v: f32| finish(p, &Img::from_fn(1, 1, 4, |_, _| [v, v, v, 1.0])).get(0, 0, 1);
         for p in scene::passes() {
-            let v = finish(&p, &raw).get(0, 0, 1);
             match p.light {
-                Light::Key(_) => assert!(v <= STEEL_KNEE.to, "{}: {v}", p.name()),
-                Light::Tube | Light::Lamp => assert!((v - 0.8).abs() < 1e-3, "{}: {v}", p.name()),
+                Light::Key(_) => assert!(of(&p, 1.0) <= STEEL_KNEE.to, "{}", p.name()),
+                Light::Tube => assert!((of(&p, 1.0) - 0.8).abs() < 1e-3, "{}", p.name()),
+                // The lamp stands beside the white-hot ring: the same light shows brighter on it.
+                Light::Lamp => assert!((of(&p, 0.64) - 0.8).abs() < 1e-3 && of(&p, 1.0) > 0.95, "{}", p.name()),
             }
         }
     }

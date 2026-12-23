@@ -100,7 +100,7 @@ A square lattice floor that runs off into black; one round, smooth dent in it; a
 | Its review | `review_lead-design\FINDINGS.md` beside it. Older ones: `boards\R2.2_review_orch-reviewers\` and `boards\R2_round2_review_orch-reviewers\` |
 | First renders of the ring | `D:\FH6\dashes\geodesic_well\renders\look0_ring\`: the ring from Blender in the board's own frames. `masters\plates\preview1\` is the old preview of the ball, not used |
 | Recipe | `tools/asset-forge/src/recipes/geodesic_well.rs` and `geodesic_well/scene.rs` on the branch: ring, clips, lens and ball in one scene under one studio. On `main` it is empty |
-| Code | on the branch: `field.rs` (the sheet, the camera, the cells) and `motion.rs` (revs, G, tear, start-up), compiled for their tests; nothing is drawn |
+| Code | on the branch: `field.rs` (the sheet, the camera, the cells), `hoop.rs` (the rendered ring moved onto the live one), `mirror.rs` (what the ball shows), `wire.rs` (the gleam of a wire) and `motion.rs` (revs, G, tear, start-up), compiled for their tests; nothing is drawn |
 | Penpot board ids, posts, mailbox | `README.md` on the branch; `D:\FH6\dashes\geodesic_well\POSTS.md`; `D:\FH6\orchestrators\mail\GeodesicWell.md` |
 
 ## Done means

@@ -301,6 +301,27 @@ pub struct Ring {
 }
 
 impl Ring {
+    /// The rim in its place with no load, leaned `degrees` away from the driver: how Blender has it.
+    #[must_use]
+    pub fn resting(floor: &Floor, degrees: f32) -> Self {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let up = vec3(0.0, cos, sin);
+        let right = vec3(1.0, 0.0, 0.0);
+        Self {
+            centre: vec3(0.0, -floor.sigma * DEPTH_REST * RIM_SHARE, floor.rest_z),
+            radius: floor.sigma,
+            right,
+            ahead: right.cross(up),
+            up,
+        }
+    }
+
+    /// How far the rim leans away from the driver (degrees; negative: toward the driver).
+    #[must_use]
+    pub fn lean_ahead(&self) -> f32 {
+        self.up.z.atan2(self.up.y).to_degrees()
+    }
+
     /// The rim's point at `theta`: 0 is nearest the driver, positive angles run up the right side,
     /// and `PI` is the far point.
     #[must_use]

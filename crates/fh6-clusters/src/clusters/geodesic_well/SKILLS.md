@@ -8,7 +8,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 |---|---|---|
 | Ring, clips, lens and ball | `film-grade-hardware`, `blender-hero-assets` | One scene makes them all, under one studio. FG2, FG9, FG10 and FG11 decide. Compare with film stills 03 and 06. ComfyUI has no part: nothing here is an organic surface |
 | R2.6 on the Penpot page | `penpot` MCP on one writer, `optical-oled-physics-audit` | After Lead · Design has answered: all three views as 1:1 pictures, ids into [README.md](README.md). Drafts are drawn on the CPU first |
-| Code | `rust-best-practices`, `instrument-motion` | `field.rs`, `mirror.rs` and `motion.rs` are written and tested, in files with no `Painter`; the picture moved onto the live ring, the gleam on the wires and the drawing are left |
+| Code | `rust-best-practices`, `instrument-motion` | `field.rs`, `hoop.rs`, `mirror.rs`, `motion.rs` and `wire.rs` are written and tested, in files with no `Painter`; the drawing is left |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Parallax pair, tear against labels, and a flash audit of a moving run: stills hide it when a bright line streams past ([RESEARCH.md](RESEARCH.md) 12.2) |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | Requests go through orch-apple-vision |
 
@@ -34,7 +34,7 @@ The layers from the floor up. Blender renders the ring, its clips, the lens and 
 
 ## Motion plan
 
-The movers live in `field.rs` (the sheet, the ring, the ball), `mirror.rs` (what the ball shows) and `motion.rs` (time), with no painter and no clock of their own; each has one value a frame, and every part that belongs to it reads that value. "Code" means written and tested; nothing is drawn yet. k is the rim radius divided by 150.
+The movers live in `field.rs` (the sheet, the ring, the ball), `hoop.rs` (the rendered ring on the live one), `mirror.rs` (what the ball shows), `wire.rs` (the gleam of the floor's wires) and `motion.rs` (time), with no painter and no clock of their own; each has one value a frame, and every part that belongs to it reads that value. "Code" means written and tested; nothing is drawn yet. k is the rim radius divided by 150.
 
 | What moves | Driven by | Model and constants (source) | Drawn how | Status |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ The movers live in `field.rs` (the sheet, the ring, the ball), `mirror.rs` (what
 | Lean of the ring | the same value | 6 degrees per g at first, easing toward 12 to the side and toward the view's limit ahead and back: 4.7 at 1 g, 6.7 at 1.65 g (Lead · Design, yes). A choice to be read at a glance, more than most cars lean ([RESEARCH.md](RESEARCH.md) 12.3) | a stiff circle in the leaning plane | Code |
 | Depth of the dent | size of the same G | 48k + 16k per g, at most 64k, same spring | with the wires | Code |
 | Ball | the dent's value | It lies at the lowest point of the leaning dent and goes with it (no. 144); it shows no roll | sprite, its foot on the sheet | Code |
-| Light on the ball, the jewel, the hoop and the wires | `g_lat` | The one dash light: up to 25 degrees at 1.5 g, critically damped, 0.150 s (token `light`) | ball, ring and clips: cross-fade of their three keys; wires: brightness per piece | with the plates |
+| Light on the ball, the jewel, the hoop and the wires | `g_lat` | The one dash light: up to 25 degrees at 1.5 g, critically damped, 0.150 s (token `light`) | ball, ring and clips: cross-fade of their three keys; wires: brightness per piece (`wire.rs`, the same lamps) | Code; the drawing is left |
 | Arms of light in the tube | raw `rpm` | None: a lit scale follows the raw revs (`instrument-motion` section 1). Shift and limiter switch on their own frame; both let go in 25 ms | the tube's light in the stage colour, as a stroke along the ring that takes its paint from the lit picture | Code |
 | Loop in the ball | the arms' angle and the dent's value | No spring of its own. A ring point shows where the ball's normal lies halfway between the way to the eye and the way to that point | polyline inside the ball's circle | Code (`mirror.rs`) |
 | Floor flow | speed and drift angle | True ground speed; the cell is (speed + 8 m/s) / 10 metres, so that fewer than 10 wires pass a second. A family of wires keeps its light and its gleam while fewer than 1.5 of its kind pass a second and has lost them at 2.5 (RESEARCH.md 12.2) | pieces of about 60 px; the same wires in the ball | Code; the drawing is left |
