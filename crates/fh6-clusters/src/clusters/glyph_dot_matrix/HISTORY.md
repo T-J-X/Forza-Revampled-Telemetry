@@ -51,3 +51,9 @@ Direction check: go with changes.
 
 ### 2026-12-23 · The three limiter styles
 The nine open files were saved at f828add4. On 76c235bc the steady light changed on 39 frames in the shared gate. The legacy flag treated Steady as Breath. In mod.rs the bar now holds the peak on the shared bounce and the two hot lenses follow the selected style. Tests cover the raw edge, held light, two seconds of breath and the first frame after lift, including a car without a shift cue. The 35 local tests, shared Steady test and Clippy passed. The r8 proofs remain design work, separate from this change.
+
+### 2026-12-23 · R8 submitted for review
+
+The three-mode limiter at c9b2488e passed nine checks. See run 51270949718. The independent look at the HP pair and the unlit 1088AS led to darker bond pads, cooler silicon and a less opaque gear filter. The full label audit exposed weak print even after gear and speed passed. Heavier type and new spacing fixed it. In `boards/r8_codex/proof250` both palettes, six pull frames and two unlit states gave 365 passing readings. The 28 saved boards matched every pixel. The single R0 request covers pitch, lens seating and colour. See the R8 table in HANDOVER.
+
+The original motion flags were reproduced against the first render. Changes at frames 51 and 56 were the paired upper lamps, removed by R7. The newer R7 sequence had three jumps at 10, 12 and 27 and four repeated frames at 29, 46, 47 and 57. See `review/codex-20261223/r7-diagnostics/actual.txt` and `REPORT.md`. The white pair stayed visible in all colour-vision simulations. The red shift bank still needs the separate rim cue. Final motion and the blind run remain open.

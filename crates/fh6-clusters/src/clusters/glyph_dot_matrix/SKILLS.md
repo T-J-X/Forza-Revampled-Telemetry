@@ -47,7 +47,7 @@ From the code on the branch, except where a row says proposal. The part lights a
 | Bar fill | rpm, idle to limiter | `light_rpm`, whole columns; moves on after 1.0 column (0.6 at `558c6e3b`), so a 30 rpm wobble no longer flickers the head | kit | saved at f828add4 |
 | Brake row under the bar | brake | whole columns, left to right, amber at 0.8; raw value | kit | built |
 | Red zone and gear rim | rpm over the live shift point | full on its first frame; 120 rpm hysteresis | kit, bloom on the rim | built |
-| Limiter element | `limiter_light_on` for the current style | 10 Hz with an ember at 0.5, 2 Hz breath, or steady full light | kit | all three covered by tests. The old render gave 608 px in 38 x 20. Check again on r8 |
+| Limiter element | `limiter_light_on` for the current style | 10 Hz with an ember at 0.5, 2 Hz breath, or steady full light | kit | all three covered by tests. R7 gave 608 px in 38 × 20. R8 proposes one 36 × 18 px white-to-dark area. Verify the physical build in all modes |
 | Gear glyph | gear | new glyph whole on its first frame; rows rise from 0.6 to 1.0 top to bottom in 0.05 s (brief). A row-cathode module is lit row by row, so the direction is right (RESEARCH 1.2, E1) | kit | built |
 | Speed digits | speed | hysteresis 0.6; the digit changes whole, as the part redraws within 10 ms | kit | built |
 | Dimmed dots (bar body 0.55, past the peak 0.35) | rpm and the learned peak | linear light at one hue, as an LED dims by its on-time | kit, `Color::intensity` | built |
@@ -67,7 +67,7 @@ From the code on the branch, except where a row says proposal. The part lights a
 
 ## Commands
 
-Run each through its lane (shared rules). Boards: `render.sh` beside the generator, about 40 s a state, CPU only.
+For R7 use the archived render script. R8 uses `boards/r8_codex/board250.mjs` with the 60 packets in `sequence.ndjson`. Keep the artwork at 3840 × 2160. Render the SVG with visual-review, then place the pearl asset with `attach231.ps1` at 49% opacity. Keep each functional group in its existing Penpot layer. The state files, print zones and optics are in `proof250`. The independent exports and `review/summarise.py` are in `penpot215/optics250`. Inspect every label, including each scale numeral on both spans. The 900 weight and the 10 px clearance after POWER belong together.
 
 ```
 cargo test -p fh6-clusters glyph_dot_matrix

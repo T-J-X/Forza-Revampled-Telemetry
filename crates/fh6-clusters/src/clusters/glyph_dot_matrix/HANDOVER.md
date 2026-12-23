@@ -97,3 +97,42 @@ The concept holds: the gear is read first, the blind read is correct, the period
 2. Lamp strip v2 and gear housing v2 in Blender (domed HE-red-dyed lenses, darker body, specular; a deeper bevel and an epoxy face), through Tools · Asset check before use.
 
 design:design-critique and the AHP / OOP / DGM direction-check lines run once on the render after fix 1, so they judge the look that will carry on.
+
+## R8 board, 23 December 2026
+
+R0 requested on the existing page `07 · GlyphDotMatrix`, ID `b568ed3f-64cd-806f-8008-fd9fe6b662c9`. The pitch, flush discs and palette still await a verdict. The physical plate comes next. R7 stays in the branch. The three-mode limiter fix at c9b2488e passed [the branch checks](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51270949718).
+
+The archive under `boards/r8_codex` contains the drawing in `board250.mjs`, 28 originals in `proof250` and saved Penpot exports in `penpot215/optics250`. Each exported frame agreed at every pixel. The 301 layers reuse 88 distinct media items. Six comparison layers sit in `270fe0da-cd70-80ca-8009-23c19d99c710`. See `review/R0.md` there for the printed checks. The two cruise speeds read 6.0 and 5.5. Lowest across 26 lit frames were 7.4 for gear and 4.7 for speed. The weakest legend was POWER at 2.5. The white warning is confined to a single 36 × 18 px region on both palettes. A car with no shift cue keeps the end bank dark.
+
+The independent look led to cooler unlit silicon, darker contacts and separate ink samples. In the earlier blind read, eight of eight gear, speed and unit readings were correct. The braking frame was called mid, so the rev score was seven. Recheck the end zone on the new physical build. The five jumps and single repeat in the first animation and the three jumps and four repeats in R7 are documented in `review/codex-20261223/r7-diagnostics/REPORT.md`. In particular the removed lamp strip caused the jumps at 51 and 56. The steady frames at 29, 46, 47 and 57 in R7 retained the displayed speed, lit columns, gear and plotted cell. Those images predate the limiter fix.
+
+| State | Penpot board | Layers |
+|---|---|---:|
+| `yellow_01_rest` | `270fe0da-cd70-80ca-8009-23b98ab8ce96` | 10 |
+| `yellow_02_mid_cruise` | `270fe0da-cd70-80ca-8009-23b9c49fa100` | 11 |
+| `yellow_03_build_up` | `270fe0da-cd70-80ca-8009-23b9d9fd6587` | 11 |
+| `yellow_03b_last_before` | `270fe0da-cd70-80ca-8009-23b9efd85466` | 11 |
+| `yellow_04_shift` | `270fe0da-cd70-80ca-8009-23ba0477702b` | 11 |
+| `yellow_05_limiter` | `270fe0da-cd70-80ca-8009-23ba193551bd` | 11 |
+| `yellow_05b_limiter_off` | `270fe0da-cd70-80ca-8009-23ba2e27fdc9` | 11 |
+| `yellow_06_drift` | `270fe0da-cd70-80ca-8009-23ba445cb12f` | 10 |
+| `yellow_07_eighth` | `270fe0da-cd70-80ca-8009-23ba5be9afd3` | 11 |
+| `yellow_08_no_cue` | `270fe0da-cd70-80ca-8009-23ba6eb5cb3e` | 11 |
+| `yellow_09_unlit` | `270fe0da-cd70-80ca-8009-23ba8124c433` | 10 |
+| `amber_01_rest` | `270fe0da-cd70-80ca-8009-23ba944d3960` | 10 |
+| `amber_02_mid_cruise` | `270fe0da-cd70-80ca-8009-23baa7f69eb0` | 11 |
+| `amber_03_build_up` | `270fe0da-cd70-80ca-8009-23babab509bf` | 11 |
+| `amber_03b_last_before` | `270fe0da-cd70-80ca-8009-23bacd7c58a6` | 11 |
+| `amber_04_shift` | `270fe0da-cd70-80ca-8009-23bae1e699fe` | 11 |
+| `amber_05_limiter` | `270fe0da-cd70-80ca-8009-23baf6384ec3` | 11 |
+| `amber_05b_limiter_off` | `270fe0da-cd70-80ca-8009-23bb08d548e4` | 11 |
+| `amber_06_drift` | `270fe0da-cd70-80ca-8009-23bb1ab97317` | 10 |
+| `amber_07_eighth` | `270fe0da-cd70-80ca-8009-23bb2df9aff4` | 11 |
+| `amber_08_no_cue` | `270fe0da-cd70-80ca-8009-23bb4100c9a5` | 11 |
+| `amber_09_unlit` | `270fe0da-cd70-80ca-8009-23bb53511407` | 10 |
+| `review_00` | `270fe0da-cd70-80ca-8009-23bb650f039c` | 10 |
+| `review_18` | `270fe0da-cd70-80ca-8009-23bb77930e64` | 11 |
+| `review_22` | `270fe0da-cd70-80ca-8009-23bb8b63a2e7` | 11 |
+| `review_44` | `270fe0da-cd70-80ca-8009-23bb9e628448` | 11 |
+| `review_45` | `270fe0da-cd70-80ca-8009-23bbb14ae250` | 11 |
+| `review_59` | `270fe0da-cd70-80ca-8009-23bbc4081917` | 11 |

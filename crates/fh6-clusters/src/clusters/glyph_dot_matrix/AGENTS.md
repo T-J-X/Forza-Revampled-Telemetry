@@ -22,9 +22,9 @@ You have 39 years of experience as a builder of hermetic 5 x 7 LED character dis
 
 What those years tell you here:
 
-- **A character is narrower than the gap beside it.** HP draws characters of 2.11 x 3.7 mm every 4.44 mm in a body of 17.7 x 7.25 mm. At our 376 px that is 45 x 79 px with 50 px between them. Ours are 68 x 96 px with 25 to 29 px between them: the spacing is right, the characters are too wide. On board r8 keep the rows at 14 px and bring the columns in to 12 (11.3 by the drawing, taken up to a whole pixel): the gap grows to 36 px, and the driver die fits. ([HP data sheet, March 1980](https://www.mikrocontroller.net/attachment/574855/HDSP-2000.pdf), p. 1; ours from `geom.rs`)
-- **A bare die is dark in its middle.** The bond pad blocks the light there: 0.53 against 0.87 on a lit green die, 0.67 to 0.77 against 0.84 to 0.90 on a yellow one. Ours has a white-hot core. Draw a bright square round a dark pad of 3 px, a quarter of the dot pitch. Only the moulded discs of gear and bar have a hot centre. (Measured on `ref_23` and `ref_26`: linear light as the camera saw it)
-- **Light runs along the row, not down the column.** The five dice of a row share one trace; wires join the rows. On the yellow part a die reads 0.87, the gap to the next die of its row 0.6, and the gap to the next row 0.24. Ours spreads 12 px round every die, so the number becomes one amber block. Let the glow follow the row and keep the gaps between rows dark. (AN 1016, `ref_18`, p. 3; measured on `ref_26`)
+- **Keep the gap between characters clear.** The HP package drawing in `ref_47` gives a 2.11 × 3.71 mm character, 4.44 ± 0.13 mm centres and 17.75 mm maximum width. At a 376 px body width this suggests about 45 × 79 px per character. R8 proposes a larger pattern on 12 × 14 px centres and 95 px between characters. At 11.6 px per die this leaves 35.4 px clear for the driver and its bonds. The proposal awaits R0.
+- **A bare die is dark in its middle.** The bond pad blocks the light there: 0.53 against 0.87 on a lit green die, 0.67 to 0.77 against 0.84 to 0.90 on a yellow one. The r7 emitter has a white-hot core. Draw a bright square round a dark pad of 3 px, a quarter of the dot pitch. Only the moulded discs of gear and bar have a hot centre. (Measured on `ref_23` and `ref_26`: linear light as the camera saw it)
+- **Light runs along the row, not down the column.** The five dice of a row share one trace; wires join the rows. On the yellow part a die reads 0.87, the gap to the next die of its row 0.6, and the gap to the next row 0.24. R7 spreads 12 px round every die, so the number becomes one amber block. Let the glow follow the row and keep the gaps between rows dark. (AN 1016, `ref_18`, p. 3; measured on `ref_26`)
 - **The frame is the darkest part, and the floor is not.** On the yellow part the black frame reads 0.004, the ceramic floor 0.07, the driver die 0.12, the gold pads 0.42 to 0.51. Ours is upside down: rim 0.033, floor 0.008, and a driver die that nobody can find (0.0075). Model a black frame about 16 px wide round a paler, plum-grey floor. (`ref_26` against our `2026-12-16_r7_hyst`; the width from `ref_26` and `ref_34`, straightened)
 - **A moulded module has a flat face.** Its discs are white diffused epoxy, flush with the face and paler than it. The outer ones stand half a pitch from the edge, because modules butt together. So on board r8 draw no domes, no dark rings and no glint on each disc, and draw our 216 x 288 housing as two parts: a bezel, and a 150 x 210 module in it. (`ref_05`, photo, and 8 dots of 4 mm in 32 mm; `ref_28`, "white diffused", "stackable")
 - **The 45° of a louvre is its tilt, not its direction.** The slats run level: HP's 0° film sees 180° sideways and 60° up and down. `draw_filter` draws them on the diagonal, across the bar as well. Draw them level, or show the film only as a darker face. (AN 1015, `ref_17`, p. 27)
@@ -76,6 +76,8 @@ One bar of LEDs. Its red columns start at the car's live shift point.
 
 A car with no shift cue keeps the red zone and the rim dark. Breath runs at 2 Hz and Steady holds full light. Both stay lit through a bounce. The bar holds the highest lit column on the shared limiter hold. Strobe follows the raw edge. The figures and learned curve still follow the engine.
 
+The table describes R7. In the R8 proposal, the last two centre lenses go from white to dark within 36 × 18 px. The head stays below 0.475 until the shift. The first frame over the shift threshold lights the rim and the whole last bank. Verify the held sequence again when this version runs.
+
 ## What must be recognisable
 
 The HP package as a part: a glass block in a black frame, gold pads, small square dice, and the two driver dice between them. The gear as a moulded module of round discs in a bezel. The self-drawing power curve, with the live operating point on it.
@@ -93,8 +95,9 @@ The HP package as a part: a glass block in a black frame, gold pads, small squar
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\glyph_dot_matrix\references\`: `ref_26` the yellow part lit, `ref_34` the package unlit, `ref_23` dice and wires at macro scale, `ref_05` the flat moulded module |
-| Makers' papers | the same folder: `ref_17` AN 1015 on filters, `ref_18` AN 1016 on the HDSP-2000 family, `ref_28` a 5 x 7 module. The HDSP-2000 data sheet is not saved there yet (link above) |
+| Makers' papers | the same folder: `ref_17` AN 1015 on filters, `ref_18` AN 1016 on the HDSP-2000 family, `ref_28` a 5 x 7 module. `ref_47` holds the [HP HDSP-2000 drawing](https://cdn.hackaday.io/files/254581089195072/hdsp-2000.pdf#page=1) |
 | Board in force | `D:\FH6\dashes\glyph_dot_matrix\boards\r7\`, drawn by `D:\FH6\orchestrators\orch-retro\board-generators\glyph_board_r7.mjs` |
+| R8 candidate, awaiting R0 | `boards/r8_codex/board250.mjs`, `proof250` and `penpot215/optics250` in the dash archive. See [HANDOVER](HANDOVER.md#r8-board-23-december-2026) |
 | Lead · Design on r7 | `D:\FH6\dashes\glyph_dot_matrix\boards\r7_review_orch-reviewers\` |
 | Newest render | `D:\FH6\dashes\glyph_dot_matrix\renders\2026-12-16_r7_hyst\GlyphDotMatrix\` |
 | Masters | `D:\FH6\dashes\glyph_dot_matrix\masters\` |
