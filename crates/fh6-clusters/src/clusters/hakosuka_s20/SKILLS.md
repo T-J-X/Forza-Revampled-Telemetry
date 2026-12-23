@@ -42,7 +42,7 @@ Glass only as a weak layer of light of its own, on cone and rim: no reflection f
 
 ## Motion plan
 
-"Code, tested" means the model and its tests are in this folder. `print.rs` (ticks, bands, figures, words) and `wheels.rs` (gear drum, counters) draw it with the kit, at board r6's sizes and levels; no `Cluster` calls them yet. The other rows are proposals from `instrument-motion`, the design tokens or RESEARCH.md.
+"Code, tested" means the model and its tests are in this folder. `print.rs` (ticks, bands, figures, words), `wheels.rs` (gear drum, counters) and `lights.rs` (jewel, BRAKE, slot ends, line round the gear) draw it with the kit, at board r6's sizes and levels; no `Cluster` calls them yet. `drawn.rs` checks the place of all of it without the card. The other rows are proposals from `instrument-motion`, the design tokens or RESEARCH.md.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
@@ -56,10 +56,10 @@ Glass only as a weak layer of light of its own, on cone and rim: no reflection f
 | Every other counter wheel | the wheel on its right; the odometer's last one a hidden wheel of tenths, from `distance_traveled` or, where that is smaller, the trip | one figure, only while that wheel passes 9 to 0 | the same | `counter.rs`: code, tested |
 | Zone heat | rpm against the live shift point | rises with rpm, no spring; about 40 ms lamp decay (Our reading), ended on 0 below 1e-4 | kit light under the print | `lamps.rs`: code, tested |
 | Colour on cone and wall | the zone's heat | the same value on the same frame, at most a tenth of the zone's level | emission pass, `BlendMode::Add` | new with r6 |
-| BRAKE lens | the handbrake | on the exact frame; BEAM and CHG stay dark | kit light on the lens | `lamps.rs`: code, tested |
-| Lamps at the ends of the gear slot | rpm past the live shift point, dark on the limiter | on the exact frame, no spring; steady | emission pass, `BlendMode::Add` | `lamps.rs`: code, tested |
-| Line round the gear, and the zone's step to 55 % | `limiter_held` | on the exact frame; ends with the hold of 0.5 s, on an upshift at once | emission pass, `BlendMode::Add` | `lamps.rs`: code, tested |
-| Jewel | `on_limiter` only | 10 Hz, half on, lit on its first frame; the driver's limiter style decides (breath, steady) | off and on sprites | `lamps.rs`: code, tested |
+| BRAKE lens | the handbrake | on the exact frame; BEAM and CHG stay dark | kit light on the lens, `lights.rs` | `lamps.rs`: code, tested |
+| Lamps at the ends of the gear slot | rpm past the live shift point, dark on the limiter | on the exact frame, no spring; steady | kit light in the slot, `lights.rs`; on the metal round it the emission pass, `BlendMode::Add` | `lamps.rs`: code, tested |
+| Line round the gear, and the zone's step to 55 % | `limiter_held` | on the exact frame; ends with the hold of 0.5 s, on an upshift at once | the same | `lamps.rs`: code, tested |
+| Jewel | `on_limiter` only | 10 Hz, half on, lit on its first frame; the driver's limiter style decides (breath, steady) | kit light in the lens, `lights.rs`; the dark lens is in the plate | `lamps.rs`: code, tested |
 | Reflection in the throat | lateral G | the two keys cross-faded; board: 28 degrees for each g from -40 | sprites | sprites exist |
 
 Left out on purpose: a start-up sweep, because the pointers of 1971 had no motor; the idle tremble and the cable flutter of RESEARCH.md section 3. The last two would show values the car never had.
@@ -77,6 +77,7 @@ Run each through its lane (shared rules).
 
 ```
 cargo test -p fh6-clusters hakosuka_s20
+HAKOSUKA_LOOK=<folder> cargo test -p fh6-clusters --lib the_live_parts_on_black -- --ignored   # the live parts alone, five states at 4K; gpu-lock on --lane light
 cargo test -p fh6-clusters --test dash_gates
 cargo run --release -p asset-forge -- --masters hakosuka_s20 build --set hakosuka_s20 --only plate   # one layer for each turn on the card
 cargo run --release -p asset-forge -- --masters hakosuka_s20 build --set hakosuka_s20                # last: draws what is missing, writes ASSETS.md

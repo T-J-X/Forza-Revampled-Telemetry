@@ -14,6 +14,8 @@ mod drum;
 #[cfg_attr(not(test), allow(dead_code))]
 mod lamps;
 #[cfg_attr(not(test), allow(dead_code))]
+mod lights;
+#[cfg_attr(not(test), allow(dead_code))]
 mod needles;
 #[cfg_attr(not(test), allow(dead_code))]
 mod print;

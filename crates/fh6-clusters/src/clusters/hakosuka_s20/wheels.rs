@@ -10,8 +10,8 @@ use fh6_kit::{vec2, Affine, Cap, Color, FontId, FontRole, Gear, Painter, Rect, S
 /// The gear's slot: its middle, its opening and the corners of that; the radius of the drum behind it; and
 /// the figure's height and extra stroke.
 pub(super) const SLOT: Vec2 = vec2(0.0, -40.0);
-const OPENING: Vec2 = vec2(86.0, 206.0);
-const CORNER: f32 = 5.0;
+pub(super) const OPENING: Vec2 = vec2(86.0, 206.0);
+pub(super) const CORNER: f32 = 5.0;
 const DRUM: f32 = 150.0;
 const GEAR: (f32, f32) = (134.0, 3.2);
 /// The 10 is as high as the others and 0.8 as wide, its figures a little closer (em).
