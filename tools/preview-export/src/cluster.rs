@@ -25,13 +25,14 @@ use crate::save::{self, Saver};
 use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::binnacle;
 use fh6_clusters::catalog::{self, CatalogEntry};
+use fh6_clusters::placement;
 use fh6_clusters::registry;
 use fh6_clusters::review::{
     self, held_sequence_frame, revs_bounce_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver, RevsPhase,
     HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES,
     REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
-use fh6_core::{AppConfig, FH6TelemetryData, FaceLight, FitView, LimiterStyle, ScrimFit};
+use fh6_core::{AppConfig, CarDatabase, FH6TelemetryData, FaceLight, LimiterStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -184,6 +185,15 @@ pub fn figure_pixels(cat: &CatalogEntry, cluster: &dyn Cluster, layout: &Layout)
     Some(crate::gallery::zone_pixels(layout, zone, W, H))
 }
 
+/// The colours a dash of `family` wears: those the game gives the car of `colours`
+/// (`--car-colours`), else its family's.
+fn dash_palette(tokens: &Tokens, colours: Option<(&CarDatabase, i32)>, family: &str) -> Palette {
+    colours.map_or_else(
+        || Palette::family(tokens, family),
+        |(cars, car)| Palette::for_car(tokens, cars, car, family),
+    )
+}
+
 /// Runs the per-cluster export for `name`.
 #[allow(clippy::too_many_arguments)]
 pub fn run(
@@ -202,6 +212,7 @@ pub fn run(
     limiter_style: LimiterStyle,
     face_light: FaceLight,
     steer: i8,
+    colours: Option<(&CarDatabase, i32)>,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
         let mut names = String::new();
@@ -223,7 +234,7 @@ pub fn run(
         face_light,
         ..Default::default()
     };
-    let palette = Palette::family(tokens, entry.family.key());
+    let palette = dash_palette(tokens, colours, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
     let photo = background(root, "cockpit_with_wheel.jpg").ok().map(Arc::new);
@@ -244,7 +255,7 @@ pub fn run(
 
     let mut rows = Vec::new();
     for (view, prefix) in views(cat) {
-        let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+        let layout = placement::layout(cat.theme, &cfg, tokens, view, (W, H));
         let crop = envelope_crop(&layout, 48.0);
         let ctx = DriveContext {
             config: &cfg,
@@ -301,7 +312,7 @@ pub fn run(
                 // The driver's view: OEM scrim at 100%, the wash, and what the cluster stands on.
                 let placed = binnacle::place(cat.theme, &cfg, layout);
                 let (layout, seat) = (placed.layout, placed.seat.as_ref());
-                let fit = scrim::pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &layout);
+                let fit = scrim::pinned(placement::scrim(cat.theme, &cfg, tokens, view, (W, H)), &layout);
                 let fit = placed.scrim(fit);
                 let wash = Wash::from_config(&cfg, palette.primary);
                 let over = sh.render(&layout, |p| {
@@ -358,7 +369,7 @@ pub fn run(
 
     // The motion sequence, in the first view the cluster is designed for.
     let (seq_view, _) = views(cat).first().copied().unwrap_or((View::Cockpit, ""));
-    let layout = Layout::from_config(&cfg, tokens, seq_view, (W, H));
+    let layout = placement::layout(cat.theme, &cfg, tokens, seq_view, (W, H));
     let crop = envelope_crop(&layout, 48.0);
     let ctx = DriveContext {
         config: &cfg,
@@ -464,6 +475,7 @@ pub fn run_revs(
     logo: &Logo,
     limiter_style: LimiterStyle,
     steer: i8,
+    colours: Option<(&CarDatabase, i32)>,
 ) -> Result<()> {
     let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
     let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
@@ -479,7 +491,7 @@ pub fn run_revs(
         custom_driver_name: crate::DRIVER_NAME.to_string(),
         ..Default::default()
     };
-    let palette = Palette::family(tokens, entry.family.key());
+    let palette = dash_palette(tokens, colours, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
     let mut views = views(cat);
@@ -497,7 +509,7 @@ pub fn run_revs(
     let mut key =
         String::from("run,frame,phase,gear,rpm,shift_rpm,limiter_rpm,on_limiter,no_shift_cue,source,limiter_held\n");
     for (n, (view, prefix)) in views.into_iter().enumerate() {
-        let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+        let layout = placement::layout(cat.theme, &cfg, tokens, view, (W, H));
         let crop = envelope_crop(&layout, 48.0);
         let ctx = DriveContext {
             config: &cfg,

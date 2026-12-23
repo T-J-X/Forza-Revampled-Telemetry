@@ -61,6 +61,10 @@
 //! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads the same dial on a worker
 //! thread) (default 3667, the 2021 Porsche 911 GT3; 0 for no car,
 //! which shows the custom name).
+//! `--car-colours` with `--cluster NAME` draws the dash in the colours the game gives that car
+//! (`Palette::for_car`, the default colour mode) instead of its family's: many brands' first
+//! colour is close to the alarm red. The output goes to `mockups/car-colours-<ORDINAL>/` unless
+//! `--out` says otherwise.
 //! `--no-assets` renders what a player without the asset folder sees: every dash and the OSD are
 //! built with no assets (`assets: None`, as `fh6-app` does when `assets/` is missing), no pack
 //! fonts are loaded, the OSD gets an empty car database and the logo zone shows only the custom
@@ -79,12 +83,12 @@ mod osd;
 mod save;
 
 use fh6_clusters::review::{DriveContext, Driver, STATES};
-use fh6_clusters::{catalog, registry};
+use fh6_clusters::{catalog, placement, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Kit, Layout, Logo, Palette, Tokens, View};
+use fh6_kit::{Kit, Logo, Palette, Tokens, View};
 use gallery::{Badges, Render};
 use save::Saver;
 use std::error::Error;
@@ -120,6 +124,8 @@ struct Args {
     osd_state: Option<String>,
     no_timing: bool,
     car: i32,
+    /// With `--cluster`: the car's own colours instead of the family's (`--car-colours`).
+    car_colours: bool,
     no_assets: bool,
     /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
     logo_zone: LogoZone,
@@ -171,6 +177,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         osd_state: None,
         no_timing: false,
         car: DEFAULT_CAR,
+        car_colours: false,
         no_assets: false,
         logo_zone: LogoZone::Brand,
         fonts: false,
@@ -197,6 +204,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--no-timing" => args.no_timing = true,
             "--stills" => args.stills = true,
             "--revs-motion" => args.revs_motion = true,
+            "--car-colours" => args.car_colours = true,
             "--osd-state" => {
                 args.osd = true;
                 args.osd_state = Some(it.next().ok_or("--osd-state needs a name")?);
@@ -231,7 +239,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--steer N] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL [--car-colours]] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--steer N] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -243,6 +251,9 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
     }
     if args.steer != 0 && args.cluster.is_none() {
         return Err("--steer needs --cluster NAME".into());
+    }
+    if args.car_colours && (args.cluster.is_none() || args.car == 0 || args.no_assets) {
+        return Err("--car-colours needs --cluster NAME and a car, and the assets".into());
     }
     Ok(args)
 }
@@ -305,6 +316,9 @@ fn run() -> Result<()> {
         }
         if args.steer != 0 {
             base = base.join(format!("steer-{}", args.steer));
+        }
+        if args.car_colours {
+            base = base.join(format!("car-colours-{}", args.car));
         }
         base
     });
@@ -373,7 +387,7 @@ fn run() -> Result<()> {
         // The app's no-asset path: an empty database, so no brand palettes and no car names.
         whole_run.then(CarDatabase::default)
     } else if whole_run || args.car != 0 {
-        load_cars(&asset_dir, whole_run)?
+        load_cars(&asset_dir, whole_run || args.car_colours)?
     } else {
         None
     };
@@ -383,6 +397,8 @@ fn run() -> Result<()> {
     if args.logo_zone != LogoZone::Brand {
         println!("logo zone: {} (the custom name {DRIVER_NAME:?})", args.logo_zone);
     }
+    // Whose colours the dash wears: the car's, as in the game, or the family's.
+    let colours = cars.as_ref().filter(|_| args.car_colours).map(|cars| (cars, car));
     if args.revs_motion {
         let name = args.cluster.as_deref().ok_or("--revs-motion needs --cluster NAME")?;
         if args.other_face_light() {
@@ -398,6 +414,7 @@ fn run() -> Result<()> {
             &logo,
             args.limiter_style,
             args.steer,
+            colours,
         );
     }
     if let Some(name) = args.cluster.as_deref() {
@@ -417,6 +434,7 @@ fn run() -> Result<()> {
             args.limiter_style,
             args.face_light,
             args.steer,
+            colours,
         );
     }
     if let (true, Some(file)) = (args.fit, &args.plate_study) {
@@ -479,7 +497,6 @@ fn run() -> Result<()> {
         return Ok(());
     }
     let target = Offscreen::new(&ctx.device, W, H);
-    let layout = Layout::from_config(&cfg, &tokens, View::Cockpit, (W, H));
     let fonts = kit.font_choice(None);
     let mut renders = Vec::new();
     let saver = Saver::new()?;
@@ -488,6 +505,7 @@ fn run() -> Result<()> {
     for cat in catalog::in_browse_order() {
         let entry = registry::resolve(cat.theme);
         let name = entry.theme.to_string();
+        let layout = placement::layout(cat.theme, &cfg, &tokens, View::Cockpit, (W, H));
         let palette = Palette::family(&tokens, entry.family.key());
         for state in &STATES {
             let started = Instant::now();
@@ -780,6 +798,20 @@ mod tests {
 
     fn args(list: &[&str]) -> Result<Args> {
         parse_args(list.iter().map(|a| (*a).to_string()))
+    }
+
+    #[test]
+    fn a_dash_can_be_drawn_in_its_cars_own_colours() {
+        let a = args(&["--cluster", "AmgMbuxSupersport", "--car-colours"]).expect("--car-colours");
+        assert!(a.car_colours && a.car == DEFAULT_CAR);
+        assert!(!args(&["--cluster", "AmgMbuxSupersport"]).expect("a dash").car_colours);
+        for without in [
+            &["--car-colours"][..],
+            &["--cluster", "BoschDdu", "--car-colours", "--car", "0"][..],
+            &["--cluster", "BoschDdu", "--car-colours", "--no-assets"][..],
+        ] {
+            assert!(args(without).is_err(), "{without:?}");
+        }
     }
 
     #[test]

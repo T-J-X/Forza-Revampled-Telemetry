@@ -45,7 +45,7 @@ The real display is a small screen on a wheel, so by step 1's rule the dash take
 | Carbon F1-style wheel face, screen at its centre | Matched: a forged-carbon wheel face (Blender, on the pre-built ComfyUI forged carbon) with angled shoulders round a true-black window. The weave is not established; forged carbon follows the brief. |
 | "Huge rendered rev counter" numbered to 12 | Matched: a round rev counter that fills the window, numbered in thousands from the car's own limiter (0 to 12 on an 11,100 rpm car), lit arc in `primary`. |
 | Blue tachometer | Matched by the family palette: Race Dash's `primary` is blue (#00B4FF). A user palette changes it. |
-| Ten blue shift lights, 1 + 8 + 1 | Matched: ten LED lens pods above the window, the eight in a centre partition and one on each shoulder. They fill outside-in in `primary` (blue) and take the `shift` role at the shift point (house rule: the shift colour is a palette role). |
+| Ten blue shift lights, 1 + 8 + 1 | Matched: ten LED lens pods above the window, the eight in a centre partition and one on each shoulder. They fill outside-in in the family's blue, as on the real wheel, and take its violet at the shift point, on a car of any brand; a colour the driver chose in the OSD stays. In a red brand's own colour the last lights before the shift would look like the limiter (change panel, 2026-12-22). |
 | Gear and speed on the screen | Matched: the gear inside the dial's centre (rank 1), tabular speed beside the dial (rank 2). |
 | ABS and TC indicators | Kept as derived lamps from body slip, deceleration and the pedals: thresholds of this thread's own (TC 3° of body slip growing at 8°/s under throttle; ABS 0.85 g under braking), not sourced and not hardware behaviour; labelled derived on screen and in the handover until real-game check C confirms the slip-ratio fields. |
 | Rotary dials beside the screen | Matched: knurled anodised encoder rings on the shoulders (the knurl rendered inside the Blender face plate, gold-anodised as on the real wheel; the pre-build's knurl sprite is not used), carrying data arcs. |
@@ -59,7 +59,7 @@ The real display is a small screen on a wheel, so by step 1's rule the dash take
 - **The engineer trace stays** (throttle, brake, steer over the last 4 s, 3 s in the hood view): it is the brief's rank 4 and reads only verified fields.
 
 ### House rules that outrank the real display
-Rank order (gear and shift lights, then speed, then the tach), OLED black outside the hardware, palette roles instead of fixed colours, the swappable font (`race` Saira Condensed by default), the flash rule (at the limiter only the LED strip strobes at 10 Hz; the dial's red-zone rim holds a steady `shift` and never flashes), and telemetry honesty (nothing shown without a decoded or derived source).
+Rank order (gear and shift lights, then speed, then the tach), OLED black outside the hardware, palette roles instead of fixed colours, the swappable font (`race` Saira Condensed by default), the flash rule (at the limiter only the LED strip strobes at 10 Hz; the dial's red-zone rim holds a steady `warning` and never flashes), and telemetry honesty (nothing shown without a decoded or derived source).
 
 ## Second pass, 28 Nov 09:10: reference photos and the texture plan
 
@@ -87,7 +87,7 @@ No board change came out of this pass, so Penpot stays as v2.
 | Limiter | 11,100 rpm (Aston Martin 2019 powertrain release, Wikipedia, Top Gear: "keep looking down to ensure you don't hit the 11,100rpm limiter"); Hagerty UK's 11,200 is the outlier | astonmartin.com 2019-3-1; topgear.com | The scale top is the car's own `max_rpm` rounded up (12 for 11,100), as the sources' "numbers that go up to 12". Keep. |
 | Heat derate | the redline drops "as low as 8,000rpm" when hot (PistonHeads); "cut its redline when the coolant got too hot" (R&T via Yahoo) | hagerty.co.uk; autos.yahoo.com | FH6 sends no temperatures and no live limiter, so nothing to show. Not faked. |
 | Power and torque | engine 1,000 bhp at 10,500 rpm, 740 Nm at 7,000 rpm; system 1,160 bhp at 10,500 rpm, 900 Nm at 6,000 rpm | Aston Martin 2019 | Power peaks just under the limiter, so the right encoder's share arc and the 4-digit readout both peak in the red band. 1,160 hp and 865 kW fit the 4-digit cap. |
-| Shift lights | "blue shift-lights"; "progressive illumination of the change-up lights"; the first light comes "well short of the limiter" | evo; R&T via Yahoo; Autocar; Hagerty UK | Matches the family stages (first light at 75% of the shift point), blue `primary`, outside-in fill. Keep. Whether the real lights change colour or flash at the shift point is *not established*; the house shift colour and the 10 Hz limiter strobe stay. |
+| Shift lights | "blue shift-lights"; "progressive illumination of the change-up lights"; the first light comes "well short of the limiter" | evo; R&T via Yahoo; Autocar; Hagerty UK | Matches the family stages (first light at 75% of the shift point), blue `primary`, outside-in fill. Keep. Whether the real lights change colour or flash at the shift point is *not established*; the house shift colour stays, and the limiter has a look of its own (last section). |
 | Gearbox | Ricardo 7-speed single-clutch AMT: "so slow on the way up … slurs a shift"; "brutal shifts"; "won't upshift automatically"; "can change down through the gears autonomously" | Top Gear; Hagerty US; evo | The gear digit is the rank-1 element and changes the frame the packet does; no animation that could lag a slow real shift. The auto-downshift means gears can drop with no driver input: the digit just follows. |
 | Pull-away and reverse | "pulls away electrically, then bleeds the clutch in automatically around 10mph"; "backing up always done electrically" | Top Gear; Hagerty UK; evo | In FH6 the gear and rpm come from the game, so `R` and `N` show as sent. |
 | ERS boost | 1.8 kWh Rimac pack, "ERS button for a 143bhp e-boost", "you have to choose when to deploy it" | Top Gear; Hagerty UK; Car ("marked KERS") | Not in the telemetry (no battery or deploy field). Not faked. A user who wants it can read boost-like surges in the power share. |
@@ -100,8 +100,8 @@ No board change came out of this pass, so Penpot stays as v2.
 ### Motion notes (what moves, how fast, and why)
 | Element | Motion | Timing |
 |---|---|---|
-| Shift lights | fill outside-in with rpm, all `shift` at the shift point, strobe on the limiter | per frame; 10 Hz, 3 on / 3 off (only flashing element; reduced-flash holds steady) |
-| Rev arc and tunnel | arc head follows rpm; rings light back to front up to the limiter, all `shift` on it | per frame, no smoothing (the packet is already 60 Hz) |
+| Shift lights | fill outside-in with rpm, all `shift` at the shift point; on the limiter eight are red and steady, and a white core flashes in the two over the gear | per frame; 10 Hz, 3 on / 3 off (the only flashing element), a 2 Hz breath or steady, as the driver chose |
+| Rev arc and tunnel | arc head follows rpm; rings light back to front up to the limiter, all in a steady `primary` on it | per frame, no smoothing (the packet is already 60 Hz) |
 | Gear | swaps on the frame the packet changes | instant (a slow real shift must not be made to look slower) |
 | Speed | tabular, no roll | per frame |
 | Power readout | hysteresis step 5 so it stands still on the limiter | per frame |
@@ -135,7 +135,7 @@ Idle with the car still: nothing moves (checked in the direction check).
 6. **Car change mid-session:** power peak resets; the share arc starts from the new car's first sample.
 7. **Reverse and neutral:** `R` and `N` in the gear digit; the TC lamp stays off when not moving forward.
 8. **Packets stop (pause, menu):** the dash holds its last frame and stops animating.
-9. **Reduced flash on:** the limiter strobe holds steady `shift`.
+9. **Reduced flash on:** the limiter's white core breathes at 2 Hz and never goes dark.
 10. **Hood view:** every element above stays over the size floors at 0.7 scale.
 11. **Front-drive and AWD cars:** the TC lamp's drivetrain condition (no power oversteer lamp on front drive).
 
@@ -180,7 +180,11 @@ What this changes, checked against the dash:
 |---|---|---|---|
 | Hardware | forged-carbon wheel face with gold knurled rotaries and smoked lenses, Blender | anodised body with a black glass face, ten brow LEDs (2+6+2) and five down each side | F1-style carbon wheel |
 | Rev display | a 240° counter of r 190 filling the screen, numbered to the limiter, the gear inside it, the rev tunnel behind the gear | a small 270° gauge (R 115) over a horizon line, the gear in a beam of light under it, four quarter panels | per its brief |
-| Signature | 1+8+1 strip with the limiter strobe, the tunnel lighting back to front, the face's light swinging with G | the gear beam, side LED columns for brake and slip, a race page | per its brief |
+| Signature | 1+8+1 strip with the limiter's white core, the tunnel lighting back to front, the face's light swinging with G | the gear beam, side LED columns for brake and slip, a race page | per its brief |
 What separates Valkyrie: the counter is the screen (gear inside it, not in a beam under a small gauge), the 1+8+1 grouping instead of 2+6+2 with side columns, the forged wheel face instead of an anodised glass-faced unit, and the gold rotaries carrying data instead of quarter panels. The tunnel motif is shared with AmgMbuxSuperscreen and VisionSpatialGlass as an idea; here it sits inside the counter as its depth, not as a sky or a background.
 
 **Edge cases now answered.** Scale tops 4 and 5 print every thousand; above 12 the numerals thin to every 2,000 (and 5,000 if needed) so neighbours never touch (`numerals_never_crowd_at_any_scale_top`). The limiter state is latched (enter 98.5%, leave 96%) so a bounce never flickers the dial. A rebuilt cluster (a view switch) and a race edge show the engaged gear at rest instead of replaying an entry.
+
+## The limiter's look, 22 Dec (RL21)
+
+No source shows what the wheel's lights do on the limiter. The look is ours: eight lights turn the alarm red and hold, and a white core flashes in the two over the gear, so that the shift and the limiter are two different pictures in a still (rev-limiter spec RL4; Lead · Design, 2026-12-22 14:24 UTC).
