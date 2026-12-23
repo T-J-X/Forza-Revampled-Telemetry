@@ -735,7 +735,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/tesla_adas/underglow_pool_cockpit.png` | mask | linear / straight | 2880x1080 | 95 KB | blender:tesla_adas::POOL cockpit chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 | `assets/clusters/tesla_adas/underglow_pool_hood.png` | mask | linear / straight | 2880x1080 | 70 KB | blender:tesla_adas::POOL hood chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 
-## Files without a record in this ledger (323 files)
+## Files without a record in this ledger (328 files)
 
 | Path | Size | Origin | Licence |
 |---|---|---|---|
@@ -762,7 +762,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/amg_mbux_superscreen/sky.png` | 911 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_mbux_superscreen/walls_dim.png` | 56 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_mbux_superscreen/walls_lit.png` | 63 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
-| `assets/clusters/amg_mbux_supersport/ASSETS.md` | 4 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/amg_mbux_supersport/ASSETS.md` | 3 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
 | `assets/clusters/amg_mbux_supersport/hills_left.png` | 10 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_mbux_supersport/hills_right.png` | 7 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_mbux_supersport/prebuild/README.md` | 5 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
@@ -774,9 +774,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/amg_mbux_supersport/prebuild/computed/horizon_haze.png` | 425 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_mbux_supersport/prebuild/manifest.json` | 6 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_mbux_supersport/prebuild/sheet.png` | 213 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
-| `assets/clusters/amg_mbux_supersport/tunnel_0.png` | 494 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
-| `assets/clusters/amg_mbux_supersport/tunnel_1.png` | 499 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
-| `assets/clusters/amg_mbux_supersport/tunnel_2.png` | 491 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/amg_mbux_supersport/tunnel.png` | 537 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_one_f1/prebuild/README.md` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_one_f1/prebuild/manifest.json` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_one_f1/prebuild/sheet.png` | 260 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
@@ -1044,15 +1042,22 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/gt7_hood_pro_plate.png` | 171 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/gt7_stadium_glass.png` | 158 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/liquid_glass_caustic_lens.png` | 120 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/osd/ASSETS.md` | 5 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/osd/drive_dash.png` | 22 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/osd/drive_seat.png` | 102 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/osd/drive_seat_rim.png` | 58 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/osd/drive_wheel.png` | 24 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/osd/drive_wheel_rim.png` | 25 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/osd/ASSETS.md` | 5 KB | The folder's own ledger: generator, seed and licence of each file in it | MIT (repo) |
+| `assets/osd/drive_dash.png` | 22 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/osd/drive_seat.png` | 102 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/osd/drive_seat_rim.png` | 58 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/osd/drive_wheel.png` | 24 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/osd/drive_wheel_rim.png` | 25 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/porsche_tach_dial.png` | 937 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/reference/cockpit_with_wheel.jpg` | 86 KB | Reference photo from the initial import; design reference only, never loaded or shipped | Reference use only (not redistributed in builds) |
 | `assets/reference/target_wide_cockpit_fov.jpg` | 52 KB | Reference photo from the initial import; design reference only, never loaded or shipped | Reference use only (not redistributed in builds) |
+| `assets/scrim/plate/ASSETS.md` | 2 KB | The folder's own ledger: generator, seed and licence of each file in it | MIT (repo) |
+| `assets/scrim/plate/dzus.png` | 2 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/scrim/plate/frosted/body.png` | 7.0 MB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/scrim/plate/frosted/frame.png` | 30 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/scrim/plate/gloss/body.png` | 6.8 MB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/scrim/plate/gloss/frame.png` | 33 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/scrim/plate/screw.png` | 1 KB | Built with asset-forge; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/textures/4k/adas_ego_coupe.png` | 53 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/textures/4k/adas_traffic_sedan.png` | 35 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/textures/4k/adas_traffic_suv.png` | 39 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |

@@ -346,6 +346,18 @@ fn other_origin(rel: &str) -> (&'static str, &'static str) {
             "Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md`",
             "As listed in the folder's `ASSETS.md`",
         )
+    } else if rel.starts_with("assets/osd/") || rel.starts_with("assets/scrim/") {
+        if rel.ends_with("/ASSETS.md") {
+            (
+                "The folder's own ledger: generator, seed and licence of each file in it",
+                "MIT (repo)",
+            )
+        } else {
+            (
+                "Built with asset-forge; generator and seed in the folder's `ASSETS.md`",
+                "As listed in the folder's `ASSETS.md`",
+            )
+        }
     } else {
         (
             "v1 project texture from the initial import, superseded by the asset-forge sets",
@@ -417,6 +429,14 @@ mod tests {
         let (origin, licence) = other_origin("assets/clusters/porsche_analog/ASSETS.md");
         assert!(origin.starts_with("The per-cluster ledger"), "{origin}");
         assert_eq!(licence, "MIT (repo)", "a ledger's own row does not point at itself");
+        for file in ["assets/osd/drive_wheel.png", "assets/scrim/plate/gloss/body.png"] {
+            let (origin, licence) = other_origin(file);
+            assert!(origin.starts_with("Built with asset-forge"), "{file}: {origin}");
+            assert!(licence.contains("ASSETS.md"), "{file}: {licence}");
+        }
+        let (origin, licence) = other_origin("assets/scrim/plate/ASSETS.md");
+        assert!(origin.starts_with("The folder's own ledger"), "{origin}");
+        assert_eq!(licence, "MIT (repo)");
         let (origin, _) = other_origin("assets/porsche_tach_dial.png");
         assert!(origin.starts_with("v1 project texture"), "{origin}");
         let (origin, _) = other_origin("assets/reference/cockpit_with_wheel.jpg");
