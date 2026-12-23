@@ -1222,9 +1222,26 @@ const ROLL: [f32; 3] = [9.0, 9.0, 0.15];
 /// Its render's frame: x, y, width, height (local px).
 pub const SCREEN_ALONE: [f32; 4] = [-244.0, -289.0, 488.0, 472.0];
 
+/// The side of a dial's frame without the housing, round the dial's centre (local px).
+pub const DIAL_ALONE: f32 = 400.0;
+
+/// Where the frame of a dial's render without the housing begins: `side` -1 left, 1 right (local px).
+#[must_use]
+pub fn dial_alone_at(side: f32) -> [f32; 2] {
+    [side * -DIAL[0] - DIAL_ALONE / 2.0, DIAL[1] - DIAL_ALONE / 2.0]
+}
+
+/// One dial without the housing, as it stands in the binnacle. It is no cut-out of the plate: there the
+/// brow throws its shape into the collar, and the body's lines end against it (Asset check, 2026-12-23).
+#[must_use]
+pub fn dial_alone(side: f32) -> Vec<Cut> {
+    let mut cuts = Vec::new();
+    dial(side, &mut cuts);
+    seen(cuts)
+}
+
 /// The screen without the housing: its lip, its crossbar and its black ground as they stand in the binnacle,
-/// and a rolled edge of its own outside. The dials need no render: cut out at their collars, the plate's are
-/// the same.
+/// and a rolled edge of its own outside.
 pub fn screen_alone() -> Vec<Cut> {
     let mut cuts = binnacle(&|_, _| 0.0);
     cuts.retain(|c| c.name == "screen_lip" || c.name == "crossbar");
@@ -1676,6 +1693,27 @@ mod tests {
                     (px.abs() + DIAL[0]).hypot(py - DIAL[1]) > COLLAR + 15.0,
                     "{} at {px} {py}",
                     c.name
+                );
+            }
+        }
+    }
+
+    /// Without the housing each dial is the binnacle's own, piece by piece, and fits its render's frame.
+    #[test]
+    fn without_the_housing_each_dial_is_the_binnacles_own() {
+        let whole = binnacle(&no_relief);
+        for (side, tag) in [(-1.0, "rpm_"), (1.0, "speed_")] {
+            let ([x, y], alone) = (dial_alone_at(side), dial_alone(side));
+            let own: Vec<_> = whole.iter().filter(|c| c.name.starts_with(tag)).collect();
+            assert_eq!(own.len(), alone.len(), "{tag}");
+            for (a, b) in own.iter().zip(&alone) {
+                assert_eq!((&a.name, a.at, &a.mesh.verts), (&b.name, b.at, &b.mesh.verts));
+                let [x0, y0, x1, y1] = b.bounds();
+                assert!(x0 > x + 4.0 && y0 > y + 4.0, "{}: {x0} {y0}", b.name);
+                assert!(
+                    x1 < x + DIAL_ALONE - 4.0 && y1 < y + DIAL_ALONE - 4.0,
+                    "{}: {x1} {y1}",
+                    b.name
                 );
             }
         }

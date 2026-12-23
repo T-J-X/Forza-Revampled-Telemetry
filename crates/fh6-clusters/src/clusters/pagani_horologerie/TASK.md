@@ -2,15 +2,15 @@
 
 ## Now
 
-- Stage: board v4.5 with Lead · Design, plate v8 with Asset check; the code is written
-- Plate v8 is as real as TJX's film render at the dash's own size: yes from Lead · Design (22:59 UTC) and the Project Lead (23:09 UTC), 2026-12-22. The last pass has the lower light from the left, a gleam on the right shoulder, room for the glints, and a small render of the screen with its own edge for the dash without its outside frame (`2f653178`). It waits in Asset check's inbox (row of 00:43 UTC, 2026-12-23).
+- Stage: board v4.5 with Lead · Design (request of 01:11 UTC, 2026-12-23); plate v8 and its sprites have Asset check's PASS (00:55)
+- Plate v8 is as real as TJX's film render at the dash's own size: yes from Lead · Design (22:59 UTC) and the Project Lead (23:09 UTC), 2026-12-22. The last pass has the lower light from the left, a gleam on the right shoulder, room for the glints, and a small render of the screen with its own edge for the dash without its outside frame (`2f653178`). Asset check passed all 21 files at 00:55 UTC, 2026-12-23.
 - Plate v7.13 passed Asset check and stage 4 on 2026-12-22 and was taken back the same evening (20:06 UTC): beside TJX's film render its metal is one even light grey sheet, median 0.119 against 0.034 (`D:\FH6\orchestrators\reviewers\film-bar\README.md`). Its shapes, parts, colours, lettering and layout stay passed, and so does board v4.4 with its shift and limiter.
 - Lead · Design's answers stand in [AGENTS.md](AGENTS.md): the band stays red at the limiter, the red figure stays as dark at rest as it is, the gilt wheel stays.
 - Needs: the 3070, a build slot, the goldens on GitHub, a panel seat.
 
 ## Next action
 
-Two answers are out: Asset check on plate v8 with its sprites, and Lead · Design on board v4.5 (both ways, with the outside frame and without it; the dash draws no ground of its own, PR 274 of Orchestrator · Scrim brings the app's black). Until they come: merge `origin/main`, build, and render the review set (section 4) with the frame and without it. Then the goldens on GitHub, and with them this dash's row in `crates/fh6-clusters/src/binnacle.rs`.
+Lead · Design has board v4.5, both ways, with two questions: is it finished with and without the outside frame, and is the ground right (nothing of its own with the frame, the app's black of PR 274 without it). On the card's line since 01:10 UTC, 2026-12-23: the two dials without the frame, `dial_rev_alone` and `dial_speed_alone`, 2 small scenes in 3 keys (`asset-forge build --set pagani_horologerie`; finished scenes are kept). When they are there: a row to Asset check, `draw_unhoused` draws them in place of the plate's cut-outs, and the three frameless boards on Penpot get their final pictures. Until then: the review set with the frame (section 4), then the goldens on GitHub, and with them this dash's row in `crates/fh6-clusters/src/binnacle.rs`.
 
 ## Left, in order
 

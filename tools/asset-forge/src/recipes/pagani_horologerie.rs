@@ -361,7 +361,7 @@ struct Job {
     scene: Scene,
 }
 
-/// The plate, the sprites, then the screen without the housing.
+/// The plate, the sprites, then the screen and the two dials without the housing.
 fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
     let frame = Frame::envelope(&frame::COCKPIT).scaled(MASTER as f32);
     let mut plate = scene("plate_cockpit", frame, shape::binnacle(relief));
@@ -380,20 +380,39 @@ fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
         grade: sp.grade,
         scene: sp.scene(),
     }));
-    let [x, y, w, h] = shape::SCREEN_ALONE;
-    let mut alone = scene(
-        "screen_alone",
-        Frame::rect(x, y, w, h).scaled(MASTER as f32),
-        shape::screen_alone(),
-    );
-    alone.samples = ALONE_SAMPLES;
-    jobs.push(Job {
-        file: "screen_alone",
-        what: "the screen without the housing (the OSD's housing row off): its lip, its crossbar and a rolled edge of its own, black inside; the dials beside it are the plate's, cut out at their collars",
-        down: MASTER,
-        grade: GRADE,
-        scene: alone,
-    });
+    let side = shape::DIAL_ALONE;
+    let [[lx, ly], [rx, ry]] = [-1.0, 1.0].map(shape::dial_alone_at);
+    let alone = [
+        (
+            "screen_alone",
+            "the screen without the housing (the OSD's housing row off): its lip, its crossbar and a rolled edge of its own, black inside",
+            shape::SCREEN_ALONE,
+            shape::screen_alone(),
+        ),
+        (
+            "dial_rev_alone",
+            "the rev counter without the housing: the plate's own dial with nothing round it that its collar could mirror",
+            [lx, ly, side, side],
+            shape::dial_alone(-1.0),
+        ),
+        (
+            "dial_speed_alone",
+            "the speedometer without the housing, the same way",
+            [rx, ry, side, side],
+            shape::dial_alone(1.0),
+        ),
+    ];
+    jobs.extend(alone.into_iter().map(|(file, what, [x, y, w, h], cuts)| {
+        let mut scene = scene(file, Frame::rect(x, y, w, h).scaled(MASTER as f32), cuts);
+        scene.samples = ALONE_SAMPLES;
+        Job {
+            file,
+            what,
+            down: MASTER,
+            grade: GRADE,
+            scene,
+        }
+    }));
     jobs
 }
 

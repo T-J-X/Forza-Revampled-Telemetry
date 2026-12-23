@@ -63,8 +63,9 @@ pub const PORT_DROP: f32 = 122.0;
 /// The porthole's radius.
 pub const PORT_R: f32 = 37.0;
 
-/// The outer edge of a dial's collar. Without the housing each dial is the plate's own, cut out here.
-pub const COLLAR_R: f32 = 194.6;
+/// Where a dial is cut out of the plate when the housing is off: just inside its collar's foot at 194.6,
+/// where the ends of the body's lines would stay as a dashed ring (Asset check, 2026-12-23).
+pub const COLLAR_R: f32 = 193.0;
 /// The frame of the screen's render without the housing: its lip and a rolled edge of its own
 /// (`shape.rs`, `SCREEN_ALONE`).
 pub const SCREEN_ALONE: [f32; 4] = [-244.0, -289.0, 488.0, 472.0];
