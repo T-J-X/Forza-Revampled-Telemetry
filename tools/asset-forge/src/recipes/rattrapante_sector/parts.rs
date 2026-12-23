@@ -8,10 +8,10 @@
 use super::metals as m;
 use super::ply::PlyMap;
 use super::shape::{
-    angle, arched, band, bevelled, bevelled_end, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar,
-    poly_field, ring, roof_bar, section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
+    angle, arched, band, bend, bevelled, bevelled_end, chamfered, crowned, facet_bar, inset, moved, outline, placed,
+    polar, poly_field, ring, roof_bar, section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
 };
-use super::View;
+use super::{View, AIM, EYE, SKY};
 use crate::hero::geom::{Mesh, Outline, Profile};
 use crate::hero::mat::Mat;
 use crate::hero::part::{Part, Shape};
@@ -26,12 +26,14 @@ pub const BUILD: f32 = -6.2;
 const ORIGIN: [f32; 2] = [0.0, 0.0];
 /// How the flats of the applied batons are bent: how high for each px of their length ([`arched`]).
 /// The two bars of the double one are all but flat, as on reference 06.
-const BATON_BOW: f32 = 3.4 / 28.0;
+const BATON_BOW: f32 = 0.9 / 28.0;
 const DOUBLE_BOW: f32 = 1.2 / 28.0;
 /// The small facet at the inner end of a baton: how far it reaches along the ridge (in widths of the
 /// baton), and how steep it is (degrees).
 pub const BATON_END: [f32; 2] = [0.30, 40.0];
-const HAND_BOW: (u32, f32) = (36, 9.0);
+/// How the hands are bent: in how many pieces, and how far their ends stand under their middle (px). The
+/// tip comes down close over the track it reads.
+const HAND_BOW: (u32, f32) = (36, 4.0);
 
 /// The cockpit's movement, relative to the anchor.
 pub mod mech {
@@ -57,10 +59,10 @@ pub mod mech {
     /// Its pins: their radius, and half the angle between the two of a pair.
     pub const PINS: [f32; 2] = [444.0, 2.58];
     /// The bridge along the bottom: top, bottom (the envelope's edge cuts it) and half length.
-    pub const BRIDGE: [f32; 3] = [221.0, 256.0, 392.0];
+    pub const BRIDGE: [f32; 3] = [220.0, 238.0, 392.0];
     /// Its lobes round the screws, both sides alike, and the hump that holds the ruby: centre and
     /// radius.
-    pub const LOBES: [[f32; 3]; 2] = [[374.0, 228.0, 14.0], [212.0, 230.0, 14.0]];
+    pub const LOBES: [[f32; 3]; 2] = [[374.0, 224.0, 14.0], [212.0, 225.0, 14.0]];
     pub const HUMP: [f32; 3] = [0.0, 217.0, 26.0];
 }
 
@@ -78,10 +80,8 @@ pub mod case {
     /// The radius of its upper corners, and how softly its ends run into the lower edge.
     const CORNER: f32 = 12.0;
     const BLEND: f32 = 60.0;
-    /// The chamfer lies outside the black: its width, and its rise for each px of it. It leans 29
-    /// degrees, as every machined edge of the dash does.
+    /// How far the rim's outer chamfer stands outside the black's own border.
     pub const CHAMFER: f32 = 3.0;
-    pub const SLOPE: f32 = 0.55;
 
     /// The distance to the case's outer edge, positive inside.
     pub fn field(v: &View, x: f32, y: f32) -> f32 {
@@ -320,9 +320,6 @@ pub fn lit_hand(v: &View) -> Vec<Part> {
     out
 }
 
-/// The radius of the counter's floor, a hair inside the foot of its rim.
-pub const COUNTER_FLOOR: f32 = 53.8;
-
 /// The counter that keeps the last five shifts, anchor-relative: a turned black floor sunk in a
 /// slim titanium rim, as a chronograph's sub-dial stands.
 pub fn counter(v: &View) -> Part {
@@ -419,25 +416,110 @@ struct Screw {
     h: f32,
     /// The slot's angle.
     slot: f32,
+    /// Where it stands, relative to the anchor.
+    at: [f32; 2],
 }
 
-/// A head polished flat inside a bright chamfer, its slot milled across, in a dark well.
+impl Screw {
+    /// How wide the chamfer round its face is.
+    fn chamfer(self) -> f32 {
+        (0.16 * self.r).max(0.8)
+    }
+
+    /// How its face leans, to the right and down, so that its middle shows the driver the middle of the box
+    /// over the scene: a flat face shows only the dark between the lamps. No two are driven home alike, so
+    /// each is off by a little along its slot.
+    fn facing(self) -> [f32; 2] {
+        const OFF: f32 = 0.03;
+        let steep = (0.5 * (90.0 - SKY[1])).to_radians().tan();
+        let (up, along) = (SKY[0].to_radians().sin_cos(), self.slot.to_radians().sin_cos());
+        let seen = [0, 1].map(|i| 0.5 * (self.at[i] - AIM[i]) / EYE);
+        [
+            steep * up.1 + OFF * along.1 - seen[0],
+            steep * up.0 + OFF * along.0 - seen[1],
+        ]
+    }
+}
+
+/// How steep the dome of a screw's face is at its border.
+const SCREW_DOME: f32 = 0.14;
+
+/// How high the polished face of a screw stands over its border at a point: a low dome that leans by `lean`,
+/// so that a gleam runs across it and ends on it.
+fn screw_dome(r: f32, lean: [f32; 2], x: f32, y: f32) -> f32 {
+    0.5 * SCREW_DOME * (r - (x * x + y * y) / r) - lean[0] * x - lean[1] * y
+}
+
+/// The polished face of a screw's head, `r` wide and `h` high at its border.
+fn screw_face(r: f32, h: f32, lean: [f32; 2]) -> Mesh {
+    const RINGS: u32 = 8;
+    const ROUND: u32 = 64;
+    let mut mesh = Mesh {
+        smooth: true,
+        ..Mesh::default()
+    };
+    let mut put = |x: f32, y: f32| mesh.verts.push([x, y, h + screw_dome(r, lean, x, y)]);
+    put(0.0, 0.0);
+    for i in 1..=RINGS {
+        for k in 0..ROUND {
+            let (s, c) = (std::f32::consts::TAU * k as f32 / ROUND as f32).sin_cos();
+            let q = r * i as f32 / RINGS as f32;
+            put(q * c, q * s);
+        }
+    }
+    for k in 0..ROUND {
+        let next = (k + 1) % ROUND;
+        mesh.faces.push(vec![0, 1 + next, 1 + k]);
+        for i in 0..RINGS - 1 {
+            let (a, b) = (1 + i * ROUND, 1 + (i + 1) * ROUND);
+            mesh.faces.push(vec![a + k, a + next, b + next, b + k]);
+        }
+    }
+    mesh.mats = vec![0; mesh.faces.len()];
+    mesh
+}
+
+/// The slot across a screw's head, `half` wide to each side: a dark strip that lies on the face and, past its
+/// border at `rim`, on the chamfer (`c` wide). It follows both, or it would throw a shadow of its own.
+fn screw_slot(s: Screw, half: f32, lean: [f32; 2]) -> Mesh {
+    const OVER: f32 = 0.05;
+    let c = s.chamfer();
+    let rim = s.r - c;
+    let (sin, cos) = s.slot.to_radians().sin_cos();
+    let mut along = vec![-s.r + 0.2, -rim - 0.01];
+    along.extend((-8..=8).map(|i| (rim - 0.01) * i as f32 / 8.0));
+    along.extend([rim + 0.01, s.r - 0.2]);
+    let mut mesh = Mesh::default();
+    for &u in &along {
+        for v in [-half, half] {
+            let (x, y) = (u * cos - v * sin, u * sin + v * cos);
+            let on = if u.abs() < rim {
+                screw_dome(rim, lean, x, y)
+            } else {
+                -0.6 * (u.abs() - rim)
+            };
+            mesh.verts.push([x, y, s.h + on + OVER]);
+        }
+    }
+    for i in 0..along.len() as u32 - 1 {
+        mesh.faces.push(vec![2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2]);
+    }
+    mesh.mats = vec![0; mesh.faces.len()];
+    mesh
+}
+
+/// A head with a polished face inside a bright chamfer, its slot milled across, in a dark well.
 fn screw(name: &str, z: f32, s: Screw, mat: &Mat) -> Vec<Part> {
-    let Screw { r, h, slot } = s;
-    let c = (0.16 * r).max(0.8);
-    let head = [
-        (r, 0.0, 1, true),
-        (r, h - 0.6 * c, 1, true),
-        (r - c, h, 0, true),
-        (0.5 * r, h + 0.16, 0, false),
-        (0.0, h + 0.22, 0, false),
-    ];
+    let Screw { r, h, .. } = s;
+    let c = s.chamfer();
+    let head = [(r, 0.0, 0, true), (r, h - 0.6 * c, 0, true), (r - c, h, 0, true)];
     let well = [
         (r + 1.3, 0.05, 0, true),
         (r + 1.2, 0.3, 0, true),
         (r - 0.2, 0.3, 0, false),
     ];
-    let cut = Outline::rrect(0.0, 0.0, 2.0 * r - 0.4, (0.22 * r).max(1.2), 0.3, 2);
+    let lean = s.facing();
+    let half = 0.5 * (0.22 * r).max(1.2);
     vec![
         Part::lathe(
             &format!("{name}_well"),
@@ -446,28 +528,30 @@ fn screw(name: &str, z: f32, s: Screw, mat: &Mat) -> Vec<Part> {
             section(&well),
             vec![m::recess()],
         ),
-        Part::lathe(
-            &format!("{name}_head"),
-            ORIGIN,
+        Part::lathe(&format!("{name}_head"), ORIGIN, z, section(&head), vec![mat.clone()]),
+        part(
+            &format!("{name}_face"),
             z,
-            section(&head),
-            vec![mat.clone(), mat.clone()],
+            screw_face(r - c, h, lean),
+            vec![mat.clone()],
         ),
-        Part::extrude(
-            &format!("{name}_slot"),
-            placed(&cut, slot, ORIGIN),
-            z + h + 0.22,
-            0.1,
-            0.0,
-            m::recess(),
-        ),
+        part(&format!("{name}_slot"), z, screw_slot(s, half, lean), vec![m::recess()]),
     ]
 }
+
+/// How far the main plate runs on under the dial, past the opening that shows it (px).
+const UNDER_DIAL: f32 = 12.0;
 
 /// The distance to the main plate's border, anchor-relative: a band round the pivot that swells
 /// round the column wheel, the right arm's pivot and the feet of the blade springs, open in the
 /// middle for the wheel.
 pub fn plate_field(x: f32, y: f32) -> f32 {
+    let r = x.hypot(y - mech::PIVOT);
+    smin(plate_outline(x, y) + UNDER_DIAL, mech::BOTTOM - y, 6.0).min(r - mech::PLATE[1])
+}
+
+/// The distance to the plate's outer border alone.
+pub fn plate_outline(x: f32, y: f32) -> f32 {
     let r = x.hypot(y - mech::PIVOT);
     let [cx, cy, cr] = mech::COLUMN;
     let [ax, ay] = mech::ARMS[1];
@@ -475,14 +559,14 @@ pub fn plate_field(x: f32, y: f32) -> f32 {
     let mut o = smax(mech::PLATE[0] - r, cr + 13.0 - (x - cx).hypot(y - cy), 20.0);
     o = smax(o, 25.0 - (x - ax).hypot(y - ay), 18.0);
     o = smax(o, 11.5 - (x.abs() - fx).hypot(y - fy), 14.0);
-    smin(o, mech::BOTTOM - y, 6.0).min(r - mech::PLATE[1])
+    o
 }
 
 /// The movement's floor and its main plate, anchor-relative: a plain dark floor, seen only in the
 /// gaps of the wheel's teeth, so that each tooth stands out, and over it the thin-ply carbon plate
 /// with a polished titanium chamfer. The floor ends under the edge of the plate's opening.
 pub fn main_plate(map: &PlyMap) -> Vec<Part> {
-    const EXTENT: [f32; 4] = [-374.0, 86.0, 374.0, 241.0];
+    const EXTENT: [f32; 4] = [-388.0, 74.0, 388.0, 241.0];
     const CORNERS: u32 = 48;
     let reach = mech::PLATE[1] + 5.5;
     let half = ((mech::PIVOT - EXTENT[3]) / reach).acos().to_degrees();
@@ -521,14 +605,17 @@ impl Side {
     }
 }
 
+/// The radius of a clamp arm's sprung face, px.
+const ARM_BOW: f32 = 1950.0;
+
 /// A clamp arm closed on the split-seconds wheel, anchor-relative, with its pivot screw: one curved
 /// piece, broadest at its square nose, which stands on the wheel's teeth. The left one ends in the
 /// beak that the column wheel lifts, the right one in a tail that runs under the bridge.
 pub fn arm(side: Side) -> Vec<Part> {
     let (sg, tag) = side.of();
-    let (pivot, hub, slot, bounds) = match side {
-        Side::Left => (mech::ARMS[0], 16.0, 28.0, [-286.0, 126.0, -122.0, 200.0]),
-        Side::Right => (mech::ARMS[1], 17.5, -18.0, [122.0, 126.0, 328.0, 247.0]),
+    let (pivot, hub, slot, bounds, mid) = match side {
+        Side::Left => (mech::ARMS[0], 16.0, 28.0, [-286.0, 126.0, -122.0, 200.0], -190.0),
+        Side::Right => (mech::ARMS[1], 17.5, -18.0, [122.0, 126.0, 328.0, 247.0], 215.0),
     };
     let ([px, py], rim, [jaw, half, top]) = (pivot, mech::WHEEL[0], mech::NOSE);
     let on_rim = |out: f32, turn: f32, half: f32| {
@@ -564,7 +651,7 @@ pub fn arm(side: Side) -> Vec<Part> {
                 [199.0, 148.0, 10.8],
             ]);
             let tail = stroke(&[[px, py, 10.0], [289.0, 212.0, 9.4], [268.0, 236.0, 8.8]]);
-            Box::new(move |x, y| smax(run(x, y), tail(x, y), 6.0).min(246.0 - y))
+            Box::new(move |x, y| smax(run(x, y), tail(x, y), 6.0).min(232.0 - y))
         }
     };
     let field = |x: f32, y: f32| {
@@ -575,12 +662,22 @@ pub fn arm(side: Side) -> Vec<Part> {
     };
     // A flat brushed face up to a sharp corner, then a thin polished bevel of one width, as on photo 12:
     // a cushion reads as clay.
-    let mesh = zoned(bounds, 0.4, -4.0, field, &bevelled(11.5, [1.0, 0.32], [1.2, 0.58]), 2);
+    let mut mesh = zoned(bounds, 0.4, -4.0, field, &bevelled(11.5, [1.0, 0.32], [1.2, 0.58]), 2);
+    // Flat to the eye, but sprung by not two px over its length, or the whole face would mirror one tone.
+    let sprung = |x: f32| (x - mid).powi(2) / (2.0 * ARM_BOW);
+    for [x, _, z] in &mut mesh.verts {
+        *z -= sprung(*x);
+    }
     let mats = vec![m::arm(), m::steel_edge(), m::wall()];
     let mut out = vec![part(&format!("arm_{tag}"), 0.0, mesh, mats)];
-    let head = Screw { r: 9.0, h: 3.0, slot };
+    let head = Screw {
+        r: 9.0,
+        h: 3.0,
+        slot,
+        at: pivot,
+    };
     out.extend(set_down(
-        screw(&format!("arm_screw_{tag}"), 11.6, head, &m::blued()),
+        screw(&format!("arm_screw_{tag}"), 11.6 - sprung(px), head, &m::blued()),
         0.0,
         pivot,
     ));
@@ -617,6 +714,7 @@ pub fn blade(side: Side) -> Vec<Part> {
         r: 4.4,
         h: 1.8,
         slot: if side == Side::Left { -35.0 } else { 50.0 },
+        at: [sg * fx, fy],
     };
     out.extend(screw(&format!("blade_screw_{tag}"), 8.6, head, &m::blued()));
     out
@@ -683,6 +781,7 @@ pub fn column_screw() -> Vec<Part> {
         r: 9.4,
         h: 3.4,
         slot: 24.0,
+        at: [mech::COLUMN[0], mech::COLUMN[1]],
     };
     screw("column_screw", 9.5, head, &m::blued())
 }
@@ -757,8 +856,10 @@ pub fn wheel_pins() -> Vec<Part> {
         (6.4, -4.0, 1, true),
         (6.4, 0.3, 1, true),
         (6.1, 0.6, 0, true),
-        (5.6, 0.8, 0, false),
-        (0.0, 0.82, 0, false),
+        (5.0, 1.3, 0, false),
+        (3.6, 1.9, 0, false),
+        (1.9, 2.3, 0, false),
+        (0.0, 2.45, 0, false),
     ]);
     let mut out = Vec::new();
     for (tag, side) in [("l", -half), ("r", half)] {
@@ -831,37 +932,17 @@ fn ruby(z: f32) -> Vec<Part> {
         Part::lathe("staff", ORIGIN, seat, section(&staff), vec![m::steel_edge()]),
     ];
     for k in 0..3 {
+        let d = polar(17.2, 120.0 * k as f32);
         let head = Screw {
             r: 4.0,
             h: 2.2,
             slot: 40.0 + 70.0 * k as f32,
+            at: [mech::HUMP[0] + d[0], mech::HUMP[1] + d[1]],
         };
         let own = screw(&format!("chaton_screw{k}"), z + 0.2, head, &m::blued());
-        out.extend(set_down(own, 0.0, polar(17.2, 180.0 + 120.0 * k as f32)));
+        out.extend(set_down(own, 0.0, d));
     }
     out
-}
-
-/// The edge of the dash's case: the chamfer, and the first px of the black glass inside it.
-pub fn case_rim(v: &View) -> Part {
-    /// How far in the glass is drawn: its light has died away by there.
-    const GLASS: f32 = 14.0;
-    const POINTS: usize = 3200;
-    const TOP: f32 = 4.0;
-    let outer = case::edge(v, POINTS);
-    let crease = inset(&outer, case::CHAMFER);
-    let mut mesh = Mesh {
-        smooth: true,
-        ..Mesh::default()
-    };
-    // Two rings on the crease: the chamfer's normals and the glass's do not blend.
-    let foot = ring(&mut mesh, &outer, TOP - case::CHAMFER * case::SLOPE);
-    let rise = ring(&mut mesh, &crease, TOP);
-    let sill = ring(&mut mesh, &crease, TOP);
-    let end = ring(&mut mesh, &inset(&outer, GLASS), TOP);
-    band(&mut mesh, foot, rise, POINTS, 1);
-    band(&mut mesh, sill, end, POINTS, 0);
-    part("case_rim", 0.0, mesh, vec![m::case_glass(), m::case_edge()])
 }
 
 /// The distance to the lens sector's border (pivot-relative, positive inside).
@@ -895,6 +976,15 @@ pub fn lens_setting(v: &View) -> Part {
     let [r0, r1, half] = v.lens;
     let f = lens_field(v);
     let field = |x: f32, y: f32| (f(x, y) + 0.5 * WIDTH).min(0.5 * WIDTH - f(x, y));
+    // How far the land leans: steepest at the upper left, flattest at the lower right, by less than a px of
+    // height, so that the light runs down both long sides and the right one lies in shadow. The foot leans
+    // most in its middle.
+    let (mid, reach) = (0.5 * (r0 + r1), 0.46 * (r1 - r0));
+    let lean = |x: f32, y: f32| {
+        let (up, right) = ((-mid - y) / reach, x / (r1 * half.to_radians().sin()));
+        let foot = ((-0.6 - up) / 0.4).clamp(0.0, 1.0) * (1.0 - (1.4 * right).powi(2)).max(0.0);
+        0.26 + 0.09 * up.clamp(-1.0, 1.0) - 0.05 * right.clamp(-1.0, 1.0) + 0.14 * foot
+    };
     let zones = [
         Zone {
             to: LIP,
@@ -910,7 +1000,7 @@ pub fn lens_setting(v: &View) -> Part {
             to: f32::INFINITY,
             height: Box::new(|x, y, _| {
                 let q = 0.5 * WIDTH - f(x, y) - GROOVE;
-                6.8 - 0.34 * q - 0.012 * q * q
+                6.8 - lean(x, y) * q - 0.006 * q * q
             }),
             mat: 0,
         },
@@ -949,14 +1039,14 @@ pub fn crystal(v: &View) -> Part {
 fn bridge_field(x: f32, y: f32) -> f32 {
     const CORNER: f32 = 6.5;
     let [top, bottom, half] = mech::BRIDGE;
-    let (cy, hh) = (0.5 * (top + bottom) + 1.0, 0.5 * (bottom - top) - 1.0);
+    let (cy, hh) = (0.5 * (top + bottom), 0.5 * (bottom - top));
     let (qx, qy) = (x.abs() - (half - CORNER), (y - cy).abs() - (hh - CORNER));
     let bar = CORNER - qx.max(0.0).hypot(qy.max(0.0)) - qx.max(qy).min(0.0);
     let lobed = mech::LOBES
         .iter()
         .fold(bar, |f, &[sx, sy, r]| smax(f, r - (x.abs() - sx).hypot(y - sy), 16.0));
     let [hx, hy, hr] = mech::HUMP;
-    smax(lobed, hr - (x - hx).hypot(y - hy), 40.0)
+    smin(smax(lobed, hr - (x - hx).hypot(y - hy), 40.0), bottom - y, 3.0)
 }
 
 /// The bridge along the bottom, over the wheel's lower half and the roots of the hands, with the
@@ -970,14 +1060,66 @@ pub fn bridge() -> Vec<Part> {
     let slots = [[20.0, 75.0], [-30.0, 50.0]];
     for (i, ([x, y, _], turns)) in mech::LOBES.iter().zip(slots).enumerate() {
         for (tag, sg, slot) in [("l", -1.0, turns[0]), ("r", 1.0, turns[1])] {
-            let head = Screw { r: 6.2, h: 1.6, slot };
+            let at = [sg * x, *y];
+            let head = Screw {
+                r: 6.2,
+                h: 1.6,
+                slot,
+                at,
+            };
             let own = screw(&format!("bridge_screw{i}{tag}"), 23.4, head, &m::blued());
-            out.extend(set_down(own, 0.0, [sg * x, *y]));
+            out.extend(set_down(own, 0.0, at));
         }
     }
     let [hx, hy, _] = mech::HUMP;
     out.extend(set_down(ruby(20.6), 0.0, [hx, hy]));
     out
+}
+
+/// Lume that fills a slot along −y: across, a low roof that rises `rise` for each px from its edge to its
+/// ridge, as the inlay of the hands on reference 06, over an edge as high as `edge` says for half the slot's
+/// width there. `slot` is the outline: its foot's left corner, its left shoulder, its point, its right
+/// shoulder, its foot's right corner.
+fn ridged_fill(slot: &[[f32; 2]; 5], edge: impl Fn(f32) -> f32, rise: f32) -> Mesh {
+    const ACROSS: usize = 16;
+    /// How round the ridge is, px.
+    const SOFT: f32 = 0.6;
+    let [foot, shoulder, point, ..] = *slot;
+    let rows = |from: [f32; 2], to: [f32; 2], n: usize| {
+        (0..n).map(move |i| {
+            let t = i as f32 / n as f32;
+            [0, 1].map(|k| from[k] + (to[k] - from[k]) * t)
+        })
+    };
+    let mut mesh = Mesh {
+        smooth: true,
+        ..Mesh::default()
+    };
+    let near_point = [0.02 * shoulder[0], point[1]];
+    let rows: Vec<[f32; 2]> = rows(foot, shoulder, 60)
+        .chain(rows(shoulder, near_point, 30))
+        .chain([near_point])
+        .collect();
+    for &[left, y] in &rows {
+        let half = left.abs();
+        let soft = SOFT.min(0.25 * half);
+        for k in 0..=ACROSS {
+            // Closer together near the ridge, which is round.
+            let t = 2.0 * k as f32 / ACROSS as f32 - 1.0;
+            let x = half * t.signum() * t.abs().powf(1.6);
+            let z = edge(half) + rise * (half.hypot(soft) - x.hypot(soft));
+            mesh.verts.push([x, y, z]);
+        }
+    }
+    let w = ACROSS as u32 + 1;
+    for i in 0..rows.len() as u32 - 1 {
+        for k in 0..ACROSS as u32 {
+            let a = i * w + k;
+            mesh.faces.push(vec![a, a + 1, a + 1 + w, a + w]);
+            mesh.mats.push(0);
+        }
+    }
+    mesh
 }
 
 /// The main hand, upright round the pivot: a rose-gold lance, polished bevels round a softer land, and
@@ -987,6 +1129,14 @@ pub fn main_hand(v: &View) -> Vec<Part> {
     const BEVEL: f32 = 1.9;
     /// The slot's broken edge.
     const BREAK: f32 = 0.7;
+    /// How far each half of the land falls to its side, for each px: like a roof, one side towards the boxes
+    /// at the left and one towards those at the right.
+    const LEAN: f32 = 0.46;
+    /// How high the roof stands `x` px from its ridge.
+    fn roof(x: f32) -> f32 {
+        TOP + LEAN * (2.4 - x.abs())
+    }
+    let well_end = |lip: u32, n: usize| lip as usize + 2 * n;
     let (b0, b1) = (0.66 * v.tip, 0.9 * v.tip);
     let body = [
         [-5.2, -v.root],
@@ -1007,19 +1157,33 @@ pub fn main_hand(v: &View) -> Vec<Part> {
     // Facets drawn as planes, so a bevel is one unbroken line of light.
     let mut mesh = Mesh::default();
     let foot = ring(&mut mesh, &body, 0.0);
-    let edge = ring(&mut mesh, &body, TOP - 0.6 * BEVEL);
+    let edge = ring(&mut mesh, &body, TOP - 0.16 * BEVEL);
     let rim = ring(&mut mesh, &inset(&body, BEVEL), TOP);
     let lip = ring(&mut mesh, &inset(&slot, -BREAK), TOP);
     let sill = ring(&mut mesh, &slot, TOP - 0.8 * BREAK);
-    let well = ring(&mut mesh, &slot, 4.0);
+    // Its two halves lean to either side, so that one is light while the other is dark.
+    for q in &mut mesh.verts[edge as usize..well_end(lip, slot.len())] {
+        q[2] += roof(q[0]) - TOP;
+    }
+    let well = ring(&mut mesh, &slot, 1.4);
     band(&mut mesh, foot, edge, body.len(), 2);
     band(&mut mesh, edge, rim, body.len(), 1);
     band(&mut mesh, lip, sill, slot.len(), 1);
     band(&mut mesh, sill, well, slot.len(), 2);
-    // The land between them: the stem, then both sides of the lance.
+    // The land between them: both sides of the stem on their ridge, then both sides of the lance.
     let (r, l) = (|k: u32| rim + k, |k: u32| lip + k);
+    let ridge = mesh.verts.len() as u32;
+    for from in [rim, lip] {
+        let y = mesh.verts[from as usize][1];
+        mesh.verts.push([0.0, y, roof(0.0)]);
+    }
+    for end in [[r(6), r(0), ridge], [l(0), l(4), ridge + 1]] {
+        mesh.faces.push(end.to_vec());
+        mesh.mats.push(1);
+    }
     for face in [
-        vec![r(0), r(1), l(0), l(4), r(5), r(6)],
+        vec![r(0), r(1), l(0), ridge + 1, ridge],
+        vec![ridge, ridge + 1, l(4), r(5), r(6)],
         vec![r(1), r(2), l(1), l(0)],
         vec![r(2), r(3), l(2), l(1)],
         vec![r(3), r(4), l(3), l(2)],
@@ -1028,17 +1192,16 @@ pub fn main_hand(v: &View) -> Vec<Part> {
         mesh.faces.push(face);
         mesh.mats.push(0);
     }
-    let lume = Mesh {
-        verts: slot.iter().map(|&[x, y]| [x, y, 4.6]).collect(),
-        faces: vec![(0..slot.len() as u32).collect()],
-        mats: vec![0],
-        smooth: false,
-    };
     let (pieces, rise) = HAND_BOW;
-    let bow = |mesh: &Mesh| arched(mesh, [v.root, v.tip], pieces, rise);
+    let reach = [v.root, v.tip];
+    let gold = vec![m::hand_gold(), m::hand_gold_edge(), m::wall()];
+    let mut lume = ridged_fill(&slot, |half| roof(half + BREAK) - 1.4, 0.75);
+    for [_, y, z] in &mut lume.verts {
+        *z += bend(reach, rise, *y);
+    }
     vec![
-        part("hand", 20.0, bow(&mesh), rose()),
-        part("hand_lume", 20.0, bow(&lume), vec![m::lume()]),
+        part("hand", 20.0, arched(&mesh, reach, pieces, rise), gold),
+        part("hand_lume", 20.0, lume, vec![m::lume()]),
     ]
 }
 

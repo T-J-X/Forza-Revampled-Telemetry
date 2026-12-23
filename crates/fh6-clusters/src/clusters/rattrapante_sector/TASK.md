@@ -14,7 +14,11 @@
 
 ## Next action
 
-Asset check's second yes for the parts made again: the blued screws, the two pins, the column wheel, the counter's floor and the split hand's shadow (Check 2 in `D:\FH6\orchestrators\tools\asset-checks\rattrapante_sector.md`; Lead · Design adds nothing to that list). Then the direction check of `fh6-visual-review`, cold look first, and the orchestrator's look check.
+The metal comes again: light, exposure and depth as in TJX's film (Project Lead's order of 2026-12-22, 20:01 UTC, after TJX's words on the Bugatti; Lead · Design 20:06, Asset check 20:16). Shape, parts, colours, lettering, layout and the board stay as passed.
+
+1. Lead · Design's yes or no on the third look test (row of 2026-12-22, 23:41 UTC): `D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_film_look3\d_beside.png` (cockpit) and `i_beside.png` (hood), developed by `finish5.py`. The hand's gold, the ridge of its inlay and the clearer glass are in the recipe since. The blue hand's short gleam, which runs along its ridge as it turns, is drawn by the program.
+2. After a yes: the recipe (`tools/asset-forge/src/recipes/rattrapante_sector.rs`, `rattrapante_sector/scene.rs`: one scene for every picture, `Rig::film`, no lift afterwards), the dial in the plate, the rim in the case, new tiles, GPU time measured early, the final plates rendered once.
+3. Asset check (its row starts with the sheet of `beside_film.py`), Lead · Design's stage 4, then the direction check of `fh6-visual-review`, cold look first, and the orchestrator's look check.
 
 ## Left, in order
 

@@ -540,16 +540,18 @@ fn cut(face: &[[f32; 3]], at: f32, up: bool) -> Vec<[f32; 3]> {
     out
 }
 
+/// How far a part along −y that bows by `rise` between `r[0]` and `r[1]` lies under its highest place at `y`.
+pub fn bend(r: [f32; 2], rise: f32, y: f32) -> f32 {
+    let u = 2.0 * (-y - r[0]) / (r[1] - r[0]) - 1.0;
+    -rise * u * u
+}
+
 /// A part along −y with its flats bent: between `r[0]` and `r[1]` the whole part bows by `rise` px,
 /// highest in the middle. Each flat is cut into `pieces` and shaded smooth within itself, and keeps
 /// its sharp borders. No flat that was polished by hand is quite flat, and only on such a one does the
 /// light run from bright to dark (reference 06).
 pub fn arched(m: &Mesh, r: [f32; 2], pieces: u32, rise: f32) -> Mesh {
     let at = |i: u32| -(r[0] + (r[1] - r[0]) * i as f32 / pieces as f32);
-    let bend = |y: f32| {
-        let u = 2.0 * (-y - r[0]) / (r[1] - r[0]) - 1.0;
-        -rise * u * u
-    };
     let mut out = Mesh {
         smooth: true,
         ..Mesh::default()
@@ -583,7 +585,8 @@ pub fn arched(m: &Mesh, r: [f32; 2], pieces: u32, rise: f32) -> Mesh {
                 out.mats.push(mat);
             }
         }
-        out.verts.extend(own.iter().map(|p| [p[0], p[1], p[2] + bend(p[1])]));
+        out.verts
+            .extend(own.iter().map(|p| [p[0], p[1], p[2] + bend(r, rise, p[1])]));
     }
     out
 }

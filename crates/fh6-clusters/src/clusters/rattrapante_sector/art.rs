@@ -10,7 +10,9 @@
 use super::geom::{kit_angle, Geom};
 use super::tiles::{whole_row, Area, Tiles};
 use fh6_kit::cluster::Setup;
-use fh6_kit::{deg, vec2, Affine, BlendMode, Cap, Color, ImageId, ImagePaint, Painter, Rect, Shape, Vec2, View};
+use fh6_kit::{
+    deg, vec2, Affine, BlendMode, Cap, Color, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, Vec2, View,
+};
 
 /// Key azimuths of a part that stands still (degrees, screen convention).
 pub const FIXED_DEG: [f32; 3] = [-135.0, -160.0, -110.0];
@@ -33,8 +35,6 @@ pub type Turning = Option<[ImageId; 5]>;
 pub struct ViewArt {
     pub plate: Fixed,
     pub baton: Turning,
-    /// The two bars at 12 o'clock, their blocks of lume dark.
-    pub double: Fixed,
     pub hand: Turning,
     pub split: Turning,
     /// Soft black silhouettes of both hands, for the shadows they throw.
@@ -84,7 +84,7 @@ pub struct MovementArt {
     pub column: Turning,
     pub column_screw: Fixed,
     pub bridge: Fixed,
-    /// The chamfer of the dash's own case, with the black glass along it.
+    /// The rim of the dash's own case.
     pub case: Fixed,
     /// Soft black silhouettes, drawn under the parts that move.
     pub arm_shadows: [Option<ImageId>; 2],
@@ -124,7 +124,6 @@ impl Art {
         let view = |setup: &mut Setup<'_>, v: &str| ViewArt {
             plate: keys(setup, &format!("plate_{v}")),
             baton: keys(setup, &format!("baton_{v}")),
-            double: keys(setup, &format!("double_{v}")),
             hand: keys(setup, &format!("hand_{v}")),
             split: keys(setup, &format!("split_{v}")),
             hand_shadow: load(setup, &format!("hand_{v}_shadow.png")),
@@ -442,14 +441,104 @@ pub fn hand_light(p: &mut Painter<'_>, image: ImageId, pose: Pose, color: Color)
     });
 }
 
-/// Draws a hand's soft shadow, thrown away from the light by `throw` px on the screen. It needs no
-/// fade: under the root there is nothing for it to fall on but the foot of the shift counter.
-pub fn hand_shadow(p: &mut Painter<'_>, image: ImageId, pose: Pose, key: Key, throw: f32) {
-    let at = Turned {
-        pivot: pose.pivot,
-        turn: pose.turn,
-    };
-    shadow(p, image, pose.rect, key, at, throw);
+/// Where the light stands brightest along a hand, in parts of its length from the root: at the two ends of
+/// [`RUN_OVER`], degrees the hand has turned against the light.
+const RUN: [f32; 2] = [0.5, 0.93];
+const RUN_OVER: [f32; 2] = [-60.0, 40.0];
+/// How much light is left on a hand at the light's end towards its root, and towards its tip, which reads.
+const RUN_ENDS: [f32; 2] = [0.45, 0.8];
+/// How far the light reaches to either side of its brightest place, in parts of the hand's length.
+const RUN_HALF: f32 = 0.42;
+
+/// Where along a hand that stands at `turn` the light is brightest, from 0 at its root to 1 at its tip. A
+/// hand is sprung along its length, so the light runs out along it as it turns up the scale, and back as it
+/// falls; when the light itself leans, it moves the same way.
+pub fn run(key: Key, turn: f32) -> f32 {
+    let against = turn - (key.deg - FIXED_DEG[0]);
+    let t = (against - RUN_OVER[0]) / (RUN_OVER[1] - RUN_OVER[0]);
+    RUN[0] + (RUN[1] - RUN[0]) * t.clamp(0.0, 1.0)
+}
+
+/// A ramp along the hand from `from` to `to`: `ends` at its two ends and beyond, `lit` in the middle, and
+/// between them the light falls as a cosine does.
+fn swell(from: Vec2, to: Vec2, ends: [Color; 2], lit: Color) -> Gradient {
+    (0..=6u8).fold(Gradient::linear(from, to), |g, i| {
+        let t = f32::from(i) / 6.0;
+        let k = 0.5 - 0.5 * (std::f32::consts::TAU * t).cos();
+        let end = if i < 3 { ends[0] } else { ends[1] };
+        g.stop(t, end.lerp(lit, k))
+    })
+}
+
+/// Lets the light run along a hand that is drawn already: where it has left, the hand is darker. `outline` is
+/// the hand's own, at 12 o'clock; `reach` where its root and its tip lie from the pivot.
+pub fn light_along(p: &mut Painter<'_>, outline: &[Vec2], reach: [f32; 2], pose: Pose, key: Key) {
+    let length = reach[1] - reach[0];
+    let at = reach[0] + length * run(key, pose.turn);
+    let place = |r: f32| vec2(pose.pivot.x, pose.pivot.y - r);
+    let ends = RUN_ENDS.map(|k| Color::WHITE.intensity(k));
+    let light = swell(
+        place(at - RUN_HALF * length),
+        place(at + RUN_HALF * length),
+        ends,
+        Color::WHITE,
+    );
+    p.scoped(|p| {
+        p.rotate_about(deg(pose.turn), pose.pivot);
+        p.set_blend(BlendMode::Multiply);
+        p.fill(&Shape::Polygon { points: outline }, light);
+    });
+}
+
+/// How long the gleam on a polished ridge is, to either side of its middle (px), and how much light it adds.
+const GLEAM_HALF: f32 = 34.0;
+const GLEAM: f32 = 0.14;
+
+/// The short gleam on the lit flank of a polished hand, where the light stands brightest: `across` is the
+/// flank, from its edge to the ridge (px from the hand's middle).
+pub fn gleam(p: &mut Painter<'_>, across: [f32; 2], reach: [f32; 2], pose: Pose, key: Key) {
+    let at = reach[0] + (reach[1] - reach[0]) * run(key, pose.turn);
+    let place = |x: f32, r: f32| vec2(pose.pivot.x + x, pose.pivot.y - r);
+    let (near, far) = (at - GLEAM_HALF, at + GLEAM_HALF);
+    let dark = Color::WHITE.intensity(0.0);
+    let light = swell(
+        place(0.0, near),
+        place(0.0, far),
+        [dark; 2],
+        Color::WHITE.intensity(GLEAM),
+    );
+    let flank = Rect::from_points(place(across[0], far), place(across[1], near));
+    p.scoped(|p| {
+        p.rotate_about(deg(pose.turn), pose.pivot);
+        p.set_blend(BlendMode::Screen);
+        p.fill(&Shape::rect(flank), light);
+    });
+}
+
+/// Draws a hand's soft shadow, thrown away from the light by `throw` px on the dial, and from
+/// `well[0]` px round the pivot inwards, where the dial is open, by `well[1]` px on what lies deeper. It
+/// needs no fade: a dial this dark shows no end of it.
+pub fn hand_shadow(p: &mut Painter<'_>, image: ImageId, pose: Pose, key: Key, throw: f32, well: Option<[f32; 2]>) {
+    let edge = well.map_or(REACH, |[r, _]| pose.pivot.y - r);
+    p.scoped(|p| {
+        // In the hand's own frame, where its picture stands upright.
+        p.rotate_about(deg(pose.turn), pose.pivot);
+        let own = Affine::rotate(deg(-pose.turn));
+        let mut fall = |throw: f32, [top, foot]: [f32; 2]| {
+            let at = pose.rect.translate(own.apply(key.throw(throw)));
+            let seen = Rect {
+                min: vec2(at.min.x, at.min.y.max(top)),
+                max: vec2(at.max.x, at.max.y.min(foot)),
+            };
+            if !seen.is_empty() {
+                p.fill(&Shape::rect(seen), paint(image, at, Color::WHITE));
+            }
+        };
+        fall(throw, [-REACH, edge]);
+        if let Some([_, deeper]) = well {
+            fall(deeper, [edge, REACH]);
+        }
+    });
 }
 
 /// Draws the shadow a hand throws, `throw` px long, on what lies close under it: only within
@@ -580,9 +669,8 @@ mod tests {
             }
         };
         for (v, g) in [("cockpit", COCKPIT), ("hood", HOOD)] {
-            check(&format!("plate_{v}"), 3, g.env);
+            check(&format!("plate_{v}"), 3, g.plate_frame);
             check(&format!("baton_{v}"), 5, g.baton_frame);
-            check(&format!("double_{v}"), 3, g.double_frame);
             check(&format!("hand_{v}"), 5, g.hand_frame);
             check(&format!("split_{v}"), 5, g.split_frame);
             check(&format!("setting_{v}"), 3, g.lens_frame);
@@ -684,8 +772,6 @@ mod tests {
             ("plate_hood", 3),
             ("baton_cockpit", 5),
             ("baton_hood", 5),
-            ("double_cockpit", 3),
-            ("double_hood", 3),
             ("setting_cockpit", 3),
             ("setting_hood", 3),
             ("wheel_teeth", 3),
@@ -778,32 +864,32 @@ mod tests {
     }
 
     #[test]
-    fn the_case_is_black_out_to_its_chamfer() {
-        let tiles = Tiles::new(&Affine::IDENTITY, case::FRAME, &case::RIM, 30);
-        let kept = painted(case::FRAME, &tiles);
-        // How far inside the black's edge a point lies.
-        let depth = |at: Vec2| {
-            let next = case::BLACK.iter().cycle().skip(1);
-            case::BLACK.iter().zip(next).fold(f32::INFINITY, |least, (a, b)| {
-                let (along, to) = (*b - *a, at - *a);
-                least.min((along.x * to.y - along.y * to.x) / along.length())
-            })
-        };
+    fn the_dial_and_its_rim_leave_no_gap_between_them() {
+        let kept = painted(case::FRAME, &Tiles::new(&Affine::IDENTITY, case::FRAME, &case::RIM, 30));
         let w = case::FRAME.width() as usize;
         for k in 0..3 {
-            let name = format!("case_k{k}.png");
-            let im = RgbaImage::load_png(&file(&name)).expect("a picture");
-            for (y, (row, kept)) in im.pixels.chunks_exact(4 * w).zip(kept.chunks_exact(w)).enumerate() {
-                let whole = |x: &usize| row[4 * x + 3] >= 250;
+            let [rim, dial] = ["case", "plate_cockpit"].map(|stem| {
+                let name = format!("{stem}_k{k}.png");
+                RgbaImage::load_png(&file(&name)).expect("a picture").pixels
+            });
+            let rows = rim
+                .chunks_exact(4 * w)
+                .zip(dial.chunks_exact(4 * w))
+                .zip(kept.chunks_exact(w));
+            for (y, ((rim, dial), kept)) in rows.enumerate() {
+                let cover = |x: usize| {
+                    let [rim, dial] = [rim, dial].map(|row| f32::from(row[4 * x + 3]) / 255.0);
+                    rim + dial * (1.0 - rim)
+                };
+                let whole = |x: &usize| cover(*x) > 0.97;
                 let inside = (0..w).find(whole).zip((0..w).rev().find(whole));
                 for x in 0..w {
-                    let at = case::FRAME.min + vec2(x as f32 + 0.5, y as f32 + 0.5);
-                    assert!(kept[x] || row[4 * x + 3] <= 2, "{name}: {at:?} lies outside the tiles");
-                    // Within the chamfer the glass is whole or the black lies under it; outside there is none.
+                    assert!(
+                        kept[x] || rim[4 * x + 3] <= 2,
+                        "key {k}: the rim at {x}, {y} lies outside its tiles"
+                    );
                     if inside.is_some_and(|(from, to)| (from..=to).contains(&x)) {
-                        assert!(whole(&x) || depth(at) >= 1.0, "{name}: a gap at {at:?}");
-                    } else {
-                        assert!(depth(at) <= 0.0, "{name}: black outside the case at {at:?}");
+                        assert!(cover(x) > 0.97, "key {k}: a gap at {x}, {y}: {}", cover(x));
                     }
                 }
             }
@@ -815,22 +901,7 @@ mod tests {
         for (v, g) in [("cockpit", COCKPIT), ("hood", HOOD)] {
             let lens = g.placed(g.lens_frame);
             let cut = |frame: Rect, areas: &[Area]| Tiles::new(&Affine::IDENTITY, frame, areas, 30);
-            // The setting and the bridge stand in the plate's picture too, for their shadows, but
-            // their own pictures lie over them there.
-            let mut plate = painted(g.env, &cut(g.env, g.plate));
-            let bridge = [Area::Disc {
-                center: mech::BRIDGE.center(),
-                radius: REACH,
-            }];
-            let mut over = vec![cut(lens, &g.setting())];
-            if g.mech {
-                over.push(cut(mech::BRIDGE, &bridge));
-            }
-            for tiles in &over {
-                for (whole, own) in plate.iter_mut().zip(painted(g.env, tiles)) {
-                    *whole |= own;
-                }
-            }
+            let plate = painted(g.plate_frame, &cut(g.plate_frame, g.plate));
             for (stem, kept) in [
                 ("plate", plate),
                 ("setting", painted(lens, &cut(lens, &g.setting()))),
@@ -869,6 +940,42 @@ mod tests {
                     (lit - want).abs()
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_light_runs_out_along_a_hand_as_it_turns_up_and_never_jumps() {
+        for light in [-160.0f32, -135.0, -110.0] {
+            let key = Key { deg: light, level: 1.0 };
+            let at = |turn: i32| run(key, turn as f32);
+            for turn in -55..35 {
+                let step = at(turn + 1) - at(turn);
+                assert!((0.0..=0.005).contains(&step), "{light}, {turn}: {step}");
+                assert!((RUN[0]..=RUN[1]).contains(&at(turn)));
+            }
+        }
+        // A hand that turns with the light keeps its light where it is.
+        let [a, b] = [(-135.0, -20.0), (-120.0, -5.0)].map(|(deg, turn)| run(Key { deg, level: 1.0 }, turn));
+        assert!((a - b).abs() < 1e-6, "{a} {b}");
+    }
+
+    #[test]
+    fn a_hand_is_brightest_where_the_light_stands_and_its_tip_stays_well_lit() {
+        let ends = RUN_ENDS.map(|k| Color::WHITE.intensity(k));
+        let ramp = swell(vec2(0.0, 0.0), vec2(0.0, 1.0), ends, Color::WHITE);
+        let level = |t: f32| ramp.sample(t).luminance();
+        assert!((level(0.0) - RUN_ENDS[0]).abs() < 1e-3);
+        assert!((level(0.5) - 1.0).abs() < 1e-3);
+        assert!((level(1.0) - RUN_ENDS[1]).abs() < 1e-3);
+        // From its root to its brightest place it doubles, as a hand in the film's light does.
+        assert!(level(0.5) / level(0.0) >= 2.0);
+        for turn in -55..=0 {
+            let key = Key {
+                deg: -135.0,
+                level: 1.0,
+            };
+            let past = (1.0 - run(key, turn as f32)) / (2.0 * RUN_HALF) + 0.5;
+            assert!(level(past.min(1.0)) >= 0.78, "{turn}: {}", level(past.min(1.0)));
         }
     }
 

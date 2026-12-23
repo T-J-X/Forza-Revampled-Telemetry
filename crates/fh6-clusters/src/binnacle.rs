@@ -134,8 +134,7 @@ const VALKYRIE_CASE: [Vec2; 42] = [
     vec2(-546.0, -300.0),
 ];
 
-/// Rattrapante Sector's case: the black glass that follows its fan, to the outside of its chamfer,
-/// clockwise from 12 o'clock.
+/// Rattrapante Sector's case: the rim that follows its fan, by its outer edge, clockwise from 12 o'clock.
 const RATTRAPANTE_CASE: [Vec2; 64] = [
     vec2(0.0, -253.1),
     vec2(55.1, -251.5),
@@ -281,8 +280,8 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
                 };
                 cased(rect(-740.0, -256.0, 740.0, 258.0), 0.36, case)
             } else {
-                // With its case off the track, the hands and the readouts stand on glass.
-                pane(rect(-720.0, -238.0, 720.0, 240.0), 0.36)
+                // With its case off, the dial stands on glass, without its rim.
+                pane(rect(-732.0, -247.0, 732.0, 249.0), 0.36)
             }
         }
         ClusterTheme::RetroCyber => cased(

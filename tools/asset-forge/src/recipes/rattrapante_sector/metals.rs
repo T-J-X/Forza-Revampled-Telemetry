@@ -1,5 +1,5 @@
 //! The materials of plate v2: real metal colours, one finish per neighbour (film-grade-hardware,
-//! `D:\FH6\shared\pages_2026-12-21\skills\`), lit three stops down and graded afterwards.
+//! `D:\FH6\shared\pages_2026-12-21\skills\`), lit as TJX's film is and shown as that light leaves them.
 use super::ply::PlyMap;
 use crate::hero::mat::{self, Mat};
 
@@ -14,15 +14,18 @@ const STEEL_EDGE: [f32; 3] = [0.85, 0.87, 0.885];
 /// 5N rose gold, as measured on reference 06: the reflection itself is copper, not grey with a tint.
 const ROSE: [f32; 3] = [0.90, 0.415, 0.205];
 const ROSE_EDGE: [f32; 3] = [0.98, 0.53, 0.285];
-/// The most green and blue rose gold shows under white light, as shares of its red: its polished edge's.
-pub const ROSE_SHARE: [f32; 2] = [ROSE_EDGE[1] / ROSE_EDGE[0], ROSE_EDGE[2] / ROSE_EDGE[0]];
+/// The same gold where the light falls on it, as on the hands of reference 06: paler, its green .66 and its blue
+/// .40 of its red. The rev hand is exposed for its light side, the batons are not.
+const HAND_GOLD: [f32; 3] = [0.90, 0.56, 0.35];
+const HAND_GOLD_EDGE: [f32; 3] = [0.98, 0.65, 0.445];
 
 /// The rail's satin land.
 pub fn rail() -> Mat {
     mat::spun(TITANIUM)
-        .rough(0.28)
+        .rough(0.36)
         .set("aniso", 0.8)
         .set("grain", 0.9)
+        .set("across", true)
         .named("rail_satin")
 }
 /// The rail's inner slope, ground across the rail's own grain.
@@ -31,19 +34,16 @@ pub fn rail_slope() -> Mat {
         .rough(0.30)
         .set("aniso", 0.6)
         .set("grain", 0.8)
+        .set("across", true)
         .named("rail_slope")
 }
 /// Polished titanium: every edge of the rail, the lens setting and the bar.
 pub fn titanium_edge() -> Mat {
     mat::polished(TITANIUM_EDGE).rough(0.12).named("titanium_polished")
 }
-/// The satin top of the lens setting.
+/// The satin top of the lens setting: blasted, so no brushing competes with the gear inside it.
 pub fn setting() -> Mat {
-    mat::brushed(TITANIUM)
-        .rough(0.27)
-        .set("aniso", 0.7)
-        .set("grain", 0.8)
-        .named("setting_satin")
+    mat::machined_alu().color(TITANIUM).rough(0.30).named("setting_satin")
 }
 /// The rail's groove and the setting's rebate.
 pub fn groove() -> Mat {
@@ -96,6 +96,13 @@ pub fn rose() -> Mat {
 pub fn rose_edge() -> Mat {
     mat::polished(ROSE_EDGE).rough(0.13).named("rose_polished")
 }
+/// The rev hand's land and its polished edge.
+pub fn hand_gold() -> Mat {
+    mat::polished(HAND_GOLD).rough(0.19).named("hand_satin")
+}
+pub fn hand_gold_edge() -> Mat {
+    mat::polished(HAND_GOLD_EDGE).rough(0.13).named("hand_polished")
+}
 /// The bowl the ruby sits in: rose gold, polished soft enough that one side of it holds the light.
 pub fn rose_bowl() -> Mat {
     mat::polished(ROSE_EDGE).rough(0.24).named("rose_bowl")
@@ -106,6 +113,7 @@ pub fn steel() -> Mat {
         .rough(0.30)
         .set("aniso", 0.75)
         .set("grain", 0.7)
+        .set("across", true)
         .named("steel_satin")
 }
 /// Steel, turned and left grey: the column wheel's ratchet, which lies in the dark between its tops.
@@ -114,34 +122,41 @@ pub fn ratchet() -> Mat {
         .rough(0.34)
         .set("aniso", 0.85)
         .set("grain", 0.7)
+        .set("across", true)
         .named("ratchet")
 }
 /// Steel, lapped flat: the tops of the seven columns, evenly lit and all alike on reference 14.
 pub fn column_top() -> Mat {
-    mat::polished(STEEL_EDGE).rough(0.26).named("column_top")
+    mat::polished(STEEL_EDGE)
+        .rough(0.20)
+        .set("across", true)
+        .named("column_top")
 }
 /// Steel, turned: the split-seconds wheel's ring.
 pub fn wheel() -> Mat {
     mat::spun(STEEL)
-        .rough(0.30)
+        .rough(0.24)
         .set("aniso", 0.88)
         .set("grain", 0.8)
+        .set("across", true)
         .named("steel_wheel")
 }
 /// Steel, straight-grained, finely, as on reference 12: the clamp's arms.
 pub fn arm() -> Mat {
     mat::brushed(STEEL)
-        .rough(0.40)
+        .rough(0.32)
         .set("aniso", 0.75)
         .set("grain", 0.35)
+        .set("across", true)
         .named("arm_grain")
 }
 /// Titanium, straight-grained: the bridge.
 pub fn bridge() -> Mat {
     mat::brushed(TITANIUM)
-        .rough(0.36)
+        .rough(0.32)
         .set("aniso", 0.8)
         .set("grain", 0.9)
+        .set("across", true)
         .named("bridge_grain")
 }
 /// Steel, polished edges.
@@ -160,7 +175,7 @@ pub fn wheel_edge() -> Mat {
 }
 /// Heat-blued steel, as measured on reference 03: the screws.
 pub fn blued() -> Mat {
-    mat::polished([0.075, 0.20, 0.56]).rough(0.18).named("blued")
+    mat::polished([0.098, 0.26, 0.73]).rough(0.18).named("blued")
 }
 /// Heat-blued steel, finer: the split hand.
 pub fn blued_edge() -> Mat {
@@ -179,6 +194,7 @@ pub fn counter_floor() -> Mat {
         .rough(0.30)
         .set("aniso", 0.92)
         .set("grain", 1.0)
+        .set("across", true)
         .named("counter_floor")
 }
 /// A lamp burning in one colour channel (0 red, 1 green, 2 blue), so that one render holds three.
@@ -210,14 +226,33 @@ pub fn ruby_deep() -> Mat {
         .set("emit", serde_json::json!([0.34, 0.03, 0.12]))
         .named("ruby_deep")
 }
-/// The chamfer of the dash's case: titanium, its edge broken on the stone, so that its light runs round
-/// it softly.
-pub fn case_edge() -> Mat {
-    mat::polished(TITANIUM).rough(0.30).named("case_edge")
+/// The dial: black metal turned round the hands' pivot, so that a fan of light lies on it.
+pub fn dial() -> Mat {
+    mat::spun([0.085, 0.086, 0.092])
+        .rough(0.42)
+        .set("aniso", 0.9)
+        .set("grain", 0.8)
+        .set("across", true)
+        .named("dial_black")
 }
-/// The black glass inside it.
-pub fn case_glass() -> Mat {
-    mat::matte([0.0035, 0.0035, 0.004]).rough(0.10).named("case_glass")
+/// The edge of the dial's opening: black titanium, blasted, and polished at its corner.
+pub fn opening() -> Mat {
+    mat::machined_alu()
+        .color([0.085, 0.086, 0.096])
+        .rough(0.36)
+        .named("opening_satin")
+}
+/// See [`opening`].
+pub fn opening_corner() -> Mat {
+    mat::polished([0.24, 0.24, 0.265]).rough(0.15).named("opening_corner")
+}
+/// The dark ledge a cutter leaves in an edge.
+pub fn ledge() -> Mat {
+    mat::brushed([0.16, 0.165, 0.18]).rough(0.34).named("ledge")
+}
+/// The land of the case's rim.
+pub fn rim_land() -> Mat {
+    mat::brushed(TITANIUM).rough(0.34).named("rim_land")
 }
 /// The sapphire: black, so a render of it holds only what it reflects.
 pub fn crystal() -> Mat {

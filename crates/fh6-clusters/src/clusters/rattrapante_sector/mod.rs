@@ -91,10 +91,16 @@ const WARMTH: f32 = 0.12;
 /// `main_hand`).
 const LANCE: [f32; 2] = [0.66, 0.9];
 /// How far the main hand and the split hand throw their shadows on the dial (px), and the split hand
-/// its own on the main hand close under it: 1.28 px for each px of height.
-const HAND_THROW: [f32; 2] = [9.0, 13.0];
+/// its own on the main hand close under it: 1.28 px for each px of height, as the recipe's `scene` has
+/// them stand where they are widest.
+const HAND_THROW: [f32; 2] = [16.0, 23.0];
 /// See [`HAND_THROW`].
-const NEAR_THROW: f32 = 4.0;
+const NEAR_THROW: f32 = 3.0;
+/// How much further a shadow falls on the movement, 11 px under the dial, and how far from the pivot the
+/// dial's opening begins (px).
+const DEEPER: f32 = 14.0;
+/// See [`DEEPER`].
+const OPENING: f32 = 497.0;
 /// How much wider than the split hand's frame the picture of its long shadow is on each side (px): the
 /// hand is nearly as wide as its frame, and its shadow blurs on past it.
 const SPLIT_SHADOW_PAD: f32 = 4.0;
@@ -360,60 +366,31 @@ impl RattrapanteSector {
         warm.intensity(face_light::print(self.face, PRINT) / warm.luminance().max(0.05))
     }
 
-    /// The dash's own case round the cockpit's fan: black glass in a machined chamfer, under
-    /// everything else.
-    fn draw_case(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let black = Shape::Polygon { points: &case::BLACK };
-        p.fill(&black, pal.roles.oled_black);
-        match &self.art.movement.case {
-            Some(set) => {
-                let tiles = Tiles::new(&p.current_transform(), case::FRAME, &case::RIM, 30);
-                art::fixed_tiled(p, set, case::FRAME, &tiles, self.still_key());
-            }
-            None => p.stroke(&black, pal.roles.ink.intensity(0.10), Stroke::new(3.0)),
-        }
-    }
-
-    /// The hood's dial: black from the rail down, as the watch's own, so that the print, the hands and the
-    /// readouts read over a white bonnet too. It fades out under the envelope: no edge and no box.
-    fn draw_ground(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let Some([solid, gone]) = g.ground else { return };
-        let (r0, r1) = (g.piv - gone, g.rail[0] - 2.0);
-        let fan = Shape::arc(
-            g.pivot(),
-            0.5 * (r0 + r1),
-            r1 - r0,
-            kit_angle(-RAIL_DEG),
-            fh6_kit::deg(2.0 * RAIL_DEG),
-            Cap::Butt,
-        );
-        let black = pal.roles.oled_black;
-        let down = Gradient::linear(vec2(0.0, solid), vec2(0.0, gone))
-            .stop(0.0, black)
-            .stop(0.5, black.with_alpha(0.55))
-            .stop(1.0, black.with_alpha(0.0));
-        p.scoped(|p| {
-            let area = Rect {
-                min: g.env.min,
-                max: vec2(g.env.max.x, gone),
-            };
-            p.clip(area, 0.0);
-            p.fill(&fan, down);
-        });
-    }
-
-    /// The plate: rail, track, double baton, limiter stop, shift counter and, in the cockpit, the
-    /// movement's main plate and the split-seconds wheel's ring.
+    /// The plate: the dial and all that stands still on it and, in the cockpit, in its opening, the
+    /// movement's main plate and the split-seconds wheel's ring. The rim of the dash's own case lies over
+    /// the dial's edge as long as the housing shows.
     fn draw_plate(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let (to, key) = (p.current_transform(), self.still_key());
         match &self.art.of(self.view).plate {
             Some(set) => {
-                let tiles = Tiles::new(&p.current_transform(), g.env, g.plate, 30);
-                art::fixed_tiled(p, set, g.env, &tiles, self.still_key());
+                let tiles = Tiles::new(&to, g.plate_frame, g.plate, 30);
+                art::fixed_tiled(p, set, g.plate_frame, &tiles, key);
             }
             None => self.draw_plate_vectors(p, g, pal),
         }
-        if let Some(set) = &self.art.of(self.view).double {
-            art::fixed(p, set, g.placed(g.double_frame), self.still_key());
+        if !self.housed {
+            return;
+        }
+        match &self.art.movement.case {
+            Some(set) => {
+                let tiles = Tiles::new(&to, case::FRAME, &case::RIM, 30);
+                art::fixed_tiled(p, set, case::FRAME, &tiles, key);
+            }
+            None => p.stroke(
+                &Shape::Polygon { points: &case::BLACK },
+                pal.roles.ink.intensity(0.10),
+                Stroke::new(3.0),
+            ),
         }
     }
 
@@ -484,8 +461,36 @@ impl RattrapanteSector {
         }
     }
 
-    /// The plate as vectors when its render is missing: rail, flange, double baton.
+    /// The hood's dial where its picture is missing: black from the rail down, so that the print, the
+    /// hands and the readouts read over a white bonnet too.
+    fn draw_ground(p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let Some([solid, gone]) = g.ground else { return };
+        let (r0, r1) = (g.piv - gone, g.rail[0] - 2.0);
+        let fan = Shape::arc(
+            g.pivot(),
+            0.5 * (r0 + r1),
+            r1 - r0,
+            kit_angle(-RAIL_DEG),
+            fh6_kit::deg(2.0 * RAIL_DEG),
+            Cap::Butt,
+        );
+        let black = pal.roles.oled_black;
+        let down = Gradient::linear(vec2(0.0, solid), vec2(0.0, gone))
+            .stop(0.0, black)
+            .stop(0.5, black.with_alpha(0.55))
+            .stop(1.0, black.with_alpha(0.0));
+        p.scoped(|p| {
+            p.clip(g.plate_frame, 0.0);
+            p.fill(&fan, down);
+        });
+    }
+
+    /// The plate as vectors when its render is missing: the black dial, rail, flange, double baton.
     fn draw_plate_vectors(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        if self.housed {
+            p.fill(&Shape::Polygon { points: &case::BLACK }, pal.roles.oled_black);
+        }
+        Self::draw_ground(p, g, pal);
         let piv = g.pivot();
         let metal = pal.roles.ink.intensity(0.22);
         let rail_mid = g.rail[0] - 0.5 * g.rail[1];
@@ -800,10 +805,12 @@ impl RattrapanteSector {
                     min: at.rect.min - vec2(wider, 0.0),
                     max: at.rect.max + vec2(wider, 0.0),
                 };
-                art::hand_shadow(p, dark, Pose { rect, ..at }, key, throw);
+                let well = g.mech.then_some([OPENING, throw + DEEPER]);
+                art::hand_shadow(p, dark, Pose { rect, ..at }, key, throw, well);
             }
         }
         art::hand(p, main, gold, key);
+        art::light_along(p, &gold_outline(g, g.root), [g.root, g.tip], gold, key);
         let amber = self.lights.shift();
         match art.glow.lume {
             Some(lume) if amber > 0.0 => art::hand_light(p, lume, gold, lamp(shift_color(pal), amber)),
@@ -822,6 +829,9 @@ impl RattrapanteSector {
             art::shadow_on(p, near, blue, key, NEAR_THROW, (gold_outline(g, foot), self.main_deg));
         }
         art::hand(p, split, blue, key);
+        let reach = [g.root, g.tip - SPLIT_SHORTER];
+        art::light_along(p, &blue_outline(g), reach, blue, key);
+        art::gleam(p, SPLIT_FLANK, reach, blue, key);
     }
 
     /// The light in the main hand's lume, cut as the recipe cuts its slot (`main_hand`); `idle` is
@@ -1035,6 +1045,22 @@ const SHOT_EDGE: f32 = 1.8;
 /// Half the main hand's width: its stem, and its lance at its widest (the recipe's `main_hand`).
 const HAND_HALF: [f32; 2] = [5.2, 11.0];
 
+/// How much shorter the split hand is than the main one (px), half its width at its root, past its middle, near
+/// its tip and at its tip (the recipe's `split_hand`), and its lit flank where the light stands on it.
+const SPLIT_SHORTER: f32 = 11.0;
+const SPLIT_HALF: [f32; 4] = [2.9, 2.3, 1.84, 0.6];
+const SPLIT_FLANK: [f32; 2] = [-1.9, 0.1];
+
+/// The split hand's outline at 12 o'clock (anchor-relative).
+fn blue_outline(g: &Geom) -> [Vec2; 8] {
+    let (r0, r1) = (g.root, g.tip - SPLIT_SHORTER);
+    let r = [r0, r0 + 0.55 * (r1 - r0), r1 - 26.0, r1];
+    std::array::from_fn(|i| {
+        let (k, side) = if i < 4 { (i, -1.0) } else { (7 - i, 1.0) };
+        vec2(side * SPLIT_HALF[k], g.piv - r[k])
+    })
+}
+
 /// The main hand's outline at 12 o'clock from `foot` px off the pivot on (anchor-relative).
 fn gold_outline(g: &Geom, foot: f32) -> [Vec2; 7] {
     let [stem, wide] = HAND_HALF;
@@ -1168,13 +1194,9 @@ impl Cluster for RattrapanteSector {
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
         let pal = *p.palette();
         let g = self.geom();
-        if self.housed {
-            self.draw_case(p, &pal);
-        }
-        self.draw_ground(p, g, &pal);
+        self.draw_plate(p, g, &pal);
         p.save();
         p.clip(g.env, 0.0);
-        self.draw_plate(p, g, &pal);
         if g.mech {
             self.draw_movement(p, g);
         }

@@ -76,9 +76,9 @@ pub struct Geom {
     pub lens: [f32; 4],
     /// Where the hands fade out at the envelope's bottom (top, bottom).
     pub hand_fade: [f32; 2],
-    /// The hood's black dial under the print, which has to read over a white bonnet too: solid down to
-    /// the first, gone at the second (anchor-relative). The cockpit has its case, or the app's black
-    /// glass.
+    /// How the hood's dial fades out under the last of its hardware: solid down to the first, gone at the
+    /// second (anchor-relative), as the recipe's `dial` cuts its picture. The print has to read over a
+    /// white bonnet too. The cockpit's dial ends in its case.
     pub ground: Option<[f32; 2]>,
     /// The movement's bridge covers the hands' roots, so they need no fade there: it comes on
     /// between these angles (degrees), where the bridge ends. Equal where there is no bridge.
@@ -105,7 +105,6 @@ pub struct Geom {
     pub split_frame: Rect,
     /// The 1,000 rpm baton's frame (at 12 o'clock).
     pub baton_frame: Rect,
-    pub double_frame: Rect,
     /// The frame of the sapphire and its setting.
     pub lens_frame: Rect,
     /// The frames of the light that the lamps throw, and of what the track holds back of its own: from
@@ -117,8 +116,10 @@ pub struct Geom {
     pub inlay_light: Rect,
     /// See [`Geom::shift_light`].
     pub shade_frame: Rect,
-    /// What the plate's picture shows, the parts with a picture of their own left out
-    /// (anchor-relative).
+    /// The frame of the plate's picture (anchor-relative): the dial runs on past the envelope, in the
+    /// cockpit under the rim of its case, on the hood into its fade.
+    pub plate_frame: Rect,
+    /// What that picture shows.
     pub plate: &'static [Area],
 }
 
@@ -162,10 +163,6 @@ pub const COCKPIT: Geom = Geom {
         min: Vec2 { x: -11.0, y: -826.0 },
         max: Vec2 { x: 11.0, y: -790.0 },
     },
-    double_frame: Rect {
-        min: Vec2 { x: -18.0, y: -828.0 },
-        max: Vec2 { x: 18.0, y: -790.0 },
-    },
     lens_frame: Rect {
         min: Vec2 { x: -182.0, y: -752.0 },
         max: Vec2 { x: 182.0, y: -472.0 },
@@ -186,17 +183,8 @@ pub const COCKPIT: Geom = Geom {
         min: Vec2 { x: -140.0, y: -856.0 },
         max: Vec2 { x: 320.0, y: -748.0 },
     },
-    plate: &[
-        fan([787.0, 881.0], 640.0),
-        // The movement's plate, its bosses round the column wheel, the right arm's pivot and the feet of
-        // the blade springs, and the shift counter.
-        disc(0.0, 640.0, 551.0),
-        disc(-300.0, 190.0, 56.0),
-        disc(300.0, 196.0, 56.0),
-        disc(-222.0, 135.0, 19.0),
-        disc(222.0, 135.0, 19.0),
-        disc(-455.0, 170.0, 62.0),
-    ],
+    plate_frame: case::FRAME,
+    plate: &[fan([388.0, 888.0], 640.0, 56.5)],
 };
 
 /// The hood view: no mechanism, wider and lower.
@@ -240,10 +228,6 @@ pub const HOOD: Geom = Geom {
         min: Vec2 { x: -10.0, y: -796.0 },
         max: Vec2 { x: 10.0, y: -762.0 },
     },
-    double_frame: Rect {
-        min: Vec2 { x: -16.0, y: -798.0 },
-        max: Vec2 { x: 16.0, y: -762.0 },
-    },
     lens_frame: Rect {
         min: Vec2 { x: -176.0, y: -724.0 },
         max: Vec2 { x: 176.0, y: -488.0 },
@@ -264,59 +248,54 @@ pub const HOOD: Geom = Geom {
         min: Vec2 { x: -140.0, y: -824.0 },
         max: Vec2 { x: 320.0, y: -721.0 },
     },
-    plate: &[fan([759.0, 847.0], 644.0), disc(-369.0, 112.0, 62.0)],
+    plate_frame: Rect {
+        min: Vec2 { x: -720.0, y: -220.0 },
+        max: Vec2 { x: 720.0, y: 220.0 },
+    },
+    plate: &[fan([423.0, 846.0], 644.0, FAN_DEG + 0.4)],
 };
 
-/// A band of the whole fan round a pivot `piv` under the anchor.
-const fn fan(r: [f32; 2], piv: f32) -> Area {
+/// A band round a pivot `piv` under the anchor, from 12 o'clock out to `end` degrees on both sides.
+const fn fan(r: [f32; 2], piv: f32, end: f32) -> Area {
     Area::Fan {
         center: Vec2 { x: 0.0, y: piv },
         r,
-        turn: [0.0, FAN_DEG + 0.4],
+        turn: [0.0, end],
     }
 }
 
-const fn disc(x: f32, y: f32, radius: f32) -> Area {
-    Area::Disc {
-        center: Vec2 { x, y },
-        radius,
-    }
-}
-
-/// The cockpit's own case, as the recipe's `parts::case` cuts it: black glass that follows the fan
-/// 12 px outside the rail, in a chamfer 3 px wide.
+/// The cockpit's own case, as the recipe's `parts::case` cuts it: a machined rim 8.6 px wide, 15 px
+/// outside the rail, over the edge of the dial.
 pub mod case {
     use super::{Area, Rect, Vec2, COCKPIT};
 
-    /// The frame of the picture of the chamfer and of the glass along it (anchor-relative).
+    /// The frame of the rim's picture, and of the dial's in it (anchor-relative).
     pub const FRAME: Rect = Rect {
         min: Vec2 { x: -740.0, y: -256.0 },
         max: Vec2 { x: 740.0, y: 258.0 },
     };
 
-    /// What that picture shows.
-    pub const RIM: [Area; 4] = [
+    /// What the rim's picture shows.
+    pub const RIM: [Area; 5] = [
         Area::Fan {
             center: Vec2 { x: 0.0, y: COCKPIT.piv },
-            r: [877.5, 893.5],
+            r: [882.0, 893.5],
             turn: [0.0, 57.0],
         },
-        Area::Bar {
-            ends: [Vec2 { x: 0.0, y: 247.7 }, Vec2 { x: 575.0, y: 246.5 }],
-            half: 8.6,
-        },
-        Area::Bar {
-            ends: [Vec2 { x: 540.0, y: 248.0 }, Vec2 { x: 640.0, y: 203.0 }],
-            half: 14.0,
-        },
-        Area::Bar {
-            ends: [Vec2 { x: 600.0, y: 231.0 }, Vec2 { x: 743.0, y: 137.0 }],
-            half: 10.5,
-        },
+        bar([0.0, 250.0], [505.0, 250.0], 5.6),
+        bar([470.0, 251.5], [600.0, 232.0], 9.2),
+        bar([570.0, 243.0], [665.0, 196.0], 8.2),
+        bar([640.0, 211.0], [745.0, 137.0], 7.6),
     ];
 
-    /// The black inside it, clockwise from 12 o'clock: its edge lies under the picture's glass, 11 to
-    /// 18 px inside the case's own.
+    const fn bar([x0, y0]: [f32; 2], [x1, y1]: [f32; 2], half: f32) -> Area {
+        Area::Bar {
+            ends: [Vec2 { x: x0, y: y0 }, Vec2 { x: x1, y: y1 }],
+            half,
+        }
+    }
+
+    /// The black inside it where the dial has no picture, clockwise from 12 o'clock.
     pub const BLACK: [Vec2; 22] = [
         Vec2 { x: 0.0, y: -245.5 },
         Vec2 { x: 107.9, y: -238.9 },
@@ -704,7 +683,8 @@ mod tests {
                 panic!("the fan comes first");
             };
             assert_eq!(*center, g.pivot());
-            assert!(r[0] < g.baton[0] - 2.0 && r[1] > g.rail[0] + 2.0);
+            assert!(r[0] < g.baton[0] - 2.0 && r[1] >= g.rail[0] + 2.0);
+            assert!(g.plate_frame.min.y <= g.piv - r[1] + 1.0 && g.plate_frame.max.y >= g.env.max.y);
         }
     }
 

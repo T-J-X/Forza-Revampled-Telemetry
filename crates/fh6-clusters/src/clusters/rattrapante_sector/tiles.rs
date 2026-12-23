@@ -24,8 +24,6 @@ pub enum Area {
         /// The angles from 12 o'clock it starts and ends at (degrees, 0 to 90).
         turn: [f32; 2],
     },
-    /// A disc.
-    Disc { center: Vec2, radius: f32 },
     /// A straight bar between two points right of 12 o'clock, `half` px to either side of the line
     /// between them, and its mirror image. It is never upright.
     Bar { ends: [Vec2; 2], half: f32 },
@@ -35,7 +33,7 @@ impl Area {
     /// The stretch it takes up of the column between `x0` and `x1`: its top and its foot.
     fn stretch(&self, x0: f32, x1: f32) -> Option<[f32; 2]> {
         let center = match *self {
-            Area::Fan { center, .. } | Area::Disc { center, .. } => center,
+            Area::Fan { center, .. } => center,
             Area::Bar { .. } => Vec2::ZERO,
         };
         let (a, b) = (x0 - center.x, x1 - center.x);
@@ -74,10 +72,6 @@ impl Area {
                     circle(inner, dip)
                 };
                 Some([center.y - top, center.y - foot])
-            }
-            Area::Disc { radius, .. } => {
-                let half = circle(radius, near);
-                (near < radius).then_some([center.y - half, center.y + half])
             }
             Area::Bar { ends: [from, to], half } => {
                 let along = to - from;
@@ -224,7 +218,7 @@ mod tests {
     fn pictures(g: &Geom) -> [(Rect, Vec<Area>, usize); 4] {
         let lens = g.placed(g.lens_frame);
         [
-            (g.env, g.plate.to_vec(), 30),
+            (g.plate_frame, g.plate.to_vec(), 30),
             (lens, g.setting().to_vec(), 15),
             (lens, g.sapphire().to_vec(), 15),
             (case::FRAME, case::RIM.to_vec(), 30),
@@ -239,7 +233,6 @@ mod tests {
                 let a = d.x.atan2(-d.y).to_degrees().abs();
                 (r[0]..=r[1]).contains(&d.length()) && (turn[0]..=turn[1]).contains(&a)
             }
-            Area::Disc { center, radius } => (p - center).length() <= radius,
             Area::Bar { ends: [a, b], half } => {
                 let (q, length) = (vec2(p.x.abs(), p.y) - a, (b - a).length());
                 let along = (b - a) * (1.0 / length);
@@ -297,9 +290,9 @@ mod tests {
     }
 
     #[test]
-    fn most_of_an_envelope_is_never_painted() {
+    fn a_picture_is_painted_only_where_it_shows_something() {
         for g in [&COCKPIT, &HOOD] {
-            for ((bounds, areas, columns), most) in pictures(g).into_iter().zip([0.4, 0.65, 0.8, 0.2]) {
+            for ((bounds, areas, columns), most) in pictures(g).into_iter().zip([0.8, 0.65, 0.8, 0.2]) {
                 let tiles = Tiles::new(&place(PLACES[0]), bounds, &areas, columns);
                 let painted: f32 = tiles.iter().map(|t| t.width() * t.height()).sum();
                 let share = painted / (bounds.width() * bounds.height());
@@ -311,8 +304,8 @@ mod tests {
     #[test]
     fn a_turned_painter_gets_the_picture_in_one_piece() {
         let turned = Affine::rotate_about(0.3, vec2(5.0, 5.0));
-        let tiles = Tiles::new(&turned, COCKPIT.env, COCKPIT.plate, 30);
-        assert_eq!(tiles.iter().copied().collect::<Vec<_>>(), [COCKPIT.env]);
+        let tiles = Tiles::new(&turned, COCKPIT.plate_frame, COCKPIT.plate, 30);
+        assert_eq!(tiles.iter().copied().collect::<Vec<_>>(), [COCKPIT.plate_frame]);
     }
 
     #[test]
