@@ -48,3 +48,6 @@ The super-dots, bar and gear form one rev instrument on the shared Signals. 29 u
 Direction check: go with changes.
 - At the limiter the gear in red read 4.0:1 against the 7:1 gate. The gear now stays in the LED colour, and the RL20 cue is its window rim lit red.
 - The cold reviewer read the unlit lamp strip as a flat grey bar with plain sockets. Lamp strip and gear housing v2 were asked of orch-retro.
+
+### 2026-12-23 · The three limiter styles
+The nine open files were saved at f828add4. On 76c235bc the steady light changed on 39 frames in the shared gate. The legacy flag treated Steady as Breath. In mod.rs the bar now holds the peak on the shared bounce and the two hot lenses follow the selected style. Tests cover the raw edge, held light, two seconds of breath and the first frame after lift, including a car without a shift cue. The 35 local tests, shared Steady test and Clippy passed. The r8 proofs remain design work, separate from this change.

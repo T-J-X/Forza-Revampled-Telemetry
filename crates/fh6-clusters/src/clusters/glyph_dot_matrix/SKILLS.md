@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Save the open work | `rust-best-practices` | The 9 uncommitted files first |
+| Save the open work | `rust-best-practices` | Nine files saved at f828add4 |
 | Board r8 | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `driver-glance-and-motion-audit`, `fh6-visual-review` | Every visible change in one round. `ref_26` and `ref_34`, straightened, stand beside it; `glance` on each state |
 | Plates | `film-grade-hardware`, `blender-hero-assets`; `comfyui-hero-textures` only if a grain comes back | The table below, all three parts in one run. `ref_26` is the bar for the lit package, `ref_34` for the unlit one |
 | Code | `rust-best-practices`, `instrument-motion` | `geom.rs` and its tests first, then `die`, `lens` and `draw_filter` |
@@ -26,10 +26,10 @@ Recipe on the branch, with its own Blender code: Cycles at 128 samples, seed 210
 | Speed: 2 driver dice | silicon, mirror-flat with a fine grey metal pattern, 24 x 72 px, between characters 1 and 2, 3 and 4 | mirrors one soft light; 1.6 times the floor | the pattern, made in the recipe | a plain slab of 20 x 98 px, as dark as the floor | found at once on the unlit plate |
 | Speed: frame | black glass seal on the ceramic wall, about 16 px wide, inside corners rounded | the darkest part, with one thin bright line at the lid's edge | none | 5 px wide, paler than the floor | a black frame round a paler floor |
 | Speed: lid | clear flat glass, IOR 1.5, polished edge | one soft window reflection over the blank first character, gone before the digits | none | rendered; no reflection | you can name the light in it |
-| Gear: bezel, 216 x 288 | moulded black plastic, smoother than the module | rolled lip, ledge in shade, dark wall down to the module. The brightest part is 7 times the darkest; today 1.6 | epoxy grain, seed 2103, finer scale | v2 rendered, not committed. A flat grey tile with a thin even edge | it stands up; the light side and the dark side differ |
+| Gear: bezel, 216 x 288 | moulded black plastic, smoother than the module | rolled lip, ledge in shade, dark wall down to the module. The brightest part is 7 times the darkest; today 1.6 | epoxy grain, seed 2103, finer scale | v2 saved at f828add4. A flat grey tile with a thin even edge | it stands up; the light side and the dark side differ |
 | Gear: module, 150 x 210 | black epoxy, matte and flat | a shadow line where it sits in the bezel | epoxy grain | missing: one piece with the housing | two parts, not one |
 | Gear: 35 discs | white diffused epoxy, 24 px, flush, smoother than the face | a hairline joint, no light of their own | none | sunk in 27 px wells, so each has a dark ring | pale flat discs; no ring, no glint |
-| Bar: 8 modules of 8 x 3, and the brake row | as the gear's module and discs, 14 px on 18 px. Joints are hairlines, half-way between two dots | one bezel round all of them | epoxy grain | rendered, not committed; grey tiles with dark joints | one strip built of modules |
+| Bar: 8 modules of 8 x 3, and the brake row | as the gear's module and discs, 14 px on 18 px. Joints are hairlines, half-way between two dots | one bezel round all of them | epoxy grain | saved at f828add4; grey tiles with dark joints | one strip built of modules |
 | Filter sheet | smoked polycarbonate; louvre level, or none | one reflection per window | SDXL, seed 2104 | built; `draw_filter` runs the slats on the diagonal | seen only at a raking key |
 
 Over the plate the kit draws the light:
@@ -44,10 +44,10 @@ From the code on the branch, except where a row says proposal. The part lights a
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Bar fill | rpm, idle to limiter | raw rpm, whole columns; moves on after 1.0 column (0.6 at `558c6e3b`), so a 30 rpm wobble no longer flickers the head | kit | changed, not committed |
+| Bar fill | rpm, idle to limiter | `light_rpm`, whole columns; moves on after 1.0 column (0.6 at `558c6e3b`), so a 30 rpm wobble no longer flickers the head | kit | saved at f828add4 |
 | Brake row under the bar | brake | whole columns, left to right, amber at 0.8; raw value | kit | built |
 | Red zone and gear rim | rpm over the live shift point | full on its first frame; 120 rpm hysteresis | kit, bloom on the rim | built |
-| Limiter element | `on_limiter` only | 10 Hz, lit on its first frame, ember at 0.5 | kit | built. Newest held render: 608 px in 38 x 20, nothing else flashes |
+| Limiter element | `limiter_light_on` for the current style | 10 Hz with an ember at 0.5, 2 Hz breath, or steady full light | kit | all three covered by tests. The old render gave 608 px in 38 x 20. Check again on r8 |
 | Gear glyph | gear | new glyph whole on its first frame; rows rise from 0.6 to 1.0 top to bottom in 0.05 s (brief). A row-cathode module is lit row by row, so the direction is right (RESEARCH 1.2, E1) | kit | built |
 | Speed digits | speed | hysteresis 0.6; the digit changes whole, as the part redraws within 10 ms | kit | built |
 | Dimmed dots (bar body 0.55, past the peak 0.35) | rpm and the learned peak | linear light at one hue, as an LED dims by its on-time | kit, `Color::intensity` | built |

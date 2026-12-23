@@ -74,7 +74,7 @@ One bar of LEDs. Its red columns start at the car's live shift point.
 | Shift | the whole red zone steady in red; the gear window's rim lit in red, 3 px |
 | Limiter | the middle lens of the last two columns strobes white-hot at 10 Hz; its dark half is a warm ember at half the light. All else stays steady |
 
-A car with no shift cue keeps the red zone and the rim dark. Reduced flash turns the strobe into a breath.
+A car with no shift cue keeps the red zone and the rim dark. Breath runs at 2 Hz and Steady holds full light. Both stay lit through a bounce. The bar holds the highest lit column on the shared limiter hold. Strobe follows the raw edge. The figures and learned curve still follow the engine.
 
 ## What must be recognisable
 

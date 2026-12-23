@@ -13,7 +13,7 @@
 //! zone lights steady in the shift colour, and the gear window's rim lights in it too (the
 //! steady cue at the gear, RL20). Only `on_limiter` strobes, one white-hot element at the
 //! bar's end (the middle row of its last columns) at 10 Hz, lit on its first frame, over the
-//! steady red zone.
+//! steady red zone. The alternative breath or steady core follows the limiter hold.
 //!
 //! OSD options (`config.extra`, DESIGN_BAR §3; the first value is the default):
 //! - `GlyphDotMatrixLed`: `yellow` (583 nm), `hered` (635 nm), `red` (655 nm), `green`
@@ -37,8 +37,9 @@ use fh6_core::config::AppConfig;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Align, Cluster, Color, FontId, FrameInput, Gear, Gradient, Hysteresis, LayerOptions, Layout, Logo, Painter,
-    Palette, Rect, Shape, SpeedUnit, Strobe, StrobeClock, Stroke, TextStyle, Tween, VAlign, Vec2,
+    vec2, Align, Cluster, Color, FontId, FrameInput, Gear, Gradient, Hysteresis, LayerOptions, Layout, LimiterStyle,
+    Logo, Painter, Palette, Rect, Shape, Signals, SpeedUnit, Strobe, StrobeClock, Stroke, TextStyle, Tween, VAlign,
+    Vec2,
 };
 use glyphs::{Glyph, COLS, ROWS};
 use hardware::Hardware;
@@ -247,74 +248,50 @@ impl Options {
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Revs {
     over_shift: bool,
-    limiter: bool,
     clock: StrobeClock,
-    on: bool,
-    breath: f32,
+    style: LimiterStyle,
 }
 
 impl Revs {
     fn new() -> Self {
         Self {
             over_shift: false,
-            limiter: false,
             clock: StrobeClock::default(),
-            on: true,
-            breath: 1.0,
+            style: LimiterStyle::Strobe,
         }
     }
 
-    /// Advances with this frame's rpm and the shift and limiter states.
-    #[allow(clippy::too_many_arguments)]
-    fn update(
-        &mut self,
-        rpm: f32,
-        shift_rpm: f32,
-        on_limiter: bool,
-        cue: bool,
-        hysteresis: f32,
-        t: f32,
-        dt: f32,
-        reduced_flash: bool,
-    ) {
-        let rpm = if rpm.is_finite() { rpm } else { 0.0 };
-        let shift = if shift_rpm.is_finite() { shift_rpm } else { 0.0 };
-        self.limiter = on_limiter;
-        self.over_shift = if !cue {
+    /// The red bank and the rim hold through a bounce. Only the 10 Hz light
+    /// follows the raw limiter edge. Breath and Steady stay on during the hold.
+    fn update(&mut self, sig: &Signals, hysteresis: f32, dt: f32, style: LimiterStyle) {
+        let rpm = if sig.rpm.is_finite() { sig.rpm } else { 0.0 };
+        let shift = if sig.shift_rpm.is_finite() { sig.shift_rpm } else { 0.0 };
+        self.over_shift = if sig.no_shift_cue {
             false
-        } else if on_limiter || (shift >= 1.0 && rpm >= shift) {
+        } else if sig.on_limiter || sig.shift_look_holds() || (shift >= 1.0 && rpm >= shift) {
             true
         } else if shift < 1.0 || rpm < shift - hysteresis.max(0.0) {
             false
         } else {
             self.over_shift
         };
-        self.clock.update(on_limiter, dt);
-        if reduced_flash {
-            self.on = true;
-            self.breath = if on_limiter { Strobe::breath(t) } else { 1.0 };
-        } else {
-            self.on = !on_limiter || Strobe::LIMITER.lit(&self.clock);
-            self.breath = 1.0;
-        }
+        self.style = style;
+        self.clock.update(sig.limiter_light_on(style), dt);
     }
 
-    /// True on the limiter's off phase: the strobe lenses show the ember.
+    /// Only the strobe's off phase shows an ember.
     fn ember(&self) -> bool {
-        self.limiter && !self.on
+        self.clock.running() && self.strobe() == 0.0
     }
 
-    /// The limiter element's white-hot share this frame: 0 shows the steady bar under it.
+    /// White-hot share of the last two lenses. Start Breath at full light.
     fn strobe(&self) -> f32 {
-        if !self.limiter || !self.on {
-            0.0
-        } else {
-            self.breath
-        }
+        let t = self.clock.t() + 0.25 / Strobe::REDUCED_FLASH_HZ;
+        Strobe::LIMITER.limiter_light(&self.clock, t, self.style)
     }
 
     fn animating(&self) -> bool {
-        self.limiter
+        self.clock.running() && self.style != LimiterStyle::Steady
     }
 }
 
@@ -460,16 +437,7 @@ impl Cluster for GlyphDotMatrix {
             .sample(self.rpm, self.power, self.throttle, matches!(s.gear, Gear::Forward(_)));
 
         let hysteresis = input.tokens.rev_stages.hysteresis_rpm;
-        self.revs.update(
-            self.rpm,
-            self.shift_rpm,
-            s.on_limiter,
-            !s.no_shift_cue,
-            hysteresis,
-            input.t,
-            dt,
-            input.reduced_flash,
-        );
+        self.revs.update(s, hysteresis, dt, input.limiter_style);
 
         if s.gear != self.gear {
             self.gear = s.gear;
@@ -479,7 +447,7 @@ impl Cluster for GlyphDotMatrix {
 
         self.unit = s.unit;
         self.speed_shown = self.speed.update(fin(s.speed).abs());
-        self.bar_lit = match self.column(self.rpm) {
+        self.bar_lit = match self.column(fin(s.light_rpm())) {
             Some(c) => self.bar.update(c).clamp(0, geom::BAR_COLS as i64),
             None => 0,
         };
