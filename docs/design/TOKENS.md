@@ -94,9 +94,9 @@ Sizes are **cap heights**. Font size = `capPx / capRatio` of the active face, so
 | `segment` | procedural | VFD 7-segment digits drawn as SDF segments, not a font |
 | `fallback` | Noto Sans | missing glyphs, including JP |
 
-Scale (cap px): gearHero 200, gearCompact 150, speedHero 112, speedCompact 84, metricPrimary 44, metricSecondary 30, dialNumeral 34, unit 20, microLabel 16, nano 12 (the floor). Micro-labels are uppercase with +16% tracking at `inkLabel`. Ratios (`type.ratios`): speed is 0.40–0.56 of the gear, labels 0.22–0.30 of their value.
+Scale (cap px): gearHero 200, gearCompact 150, speedHero 112, speedCompact 84, metricPrimary 44, metricSecondary 30, dialNumeral 34, unit 20, microLabel 16, nano 12 (the floor). Words are in mixed case beside their figure, without extra tracking, unless the real display prints capitals. Ratios (`type.ratios`): speed is 0.40–0.56 of the gear, labels 0.22–0.30 of their value.
 
-**Tabular digits:** every number sits in fixed cells of `0.60 em`, centred, whatever the face. Speed is a fixed 3-cell field; unused leading cells draw a ghost `8` in `inkGhost`, so the width never changes from 0 to 999. Phase 6 records which faces ship `tnum`; the kit forces fixed advances either way.
+**Digits** (TJX, 2026-12-22: "Way better font"): figures that run in every place at once (rpm, power) stand in fixed cells as wide as the face's widest digit (`tabular()` with `Fonts::tabular_tight`). A speed is one figure: its digits stand by their ink with the same air between them (`set_figures()`), its last digit and its unit hold still while it counts, and it steps only at 10, 20, 100 and 200. Ghost 8s belong to the segment display (RetroCyber) alone. The cell of `0.60 em` stays the default of `tabular()`.
 
 **User fonts:** a user font replaces `display` (and optionally `text`). Layouts survive because sizes are cap-height based, digits use fixed cells, labels shrink to 85% then elide, and vertical centring uses cap height. Faces with a cap ratio outside 0.60–0.78 are clamped.
 

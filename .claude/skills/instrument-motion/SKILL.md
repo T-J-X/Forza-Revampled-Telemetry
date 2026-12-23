@@ -118,7 +118,7 @@ The fix is done when the flagged area is gone. If it moved to another part, chan
 | Hand, ribbon | follow the rpm | rest on the peak |
 | Wheels, drum, shadows | follow the hand | rest with it |
 | Digits | held | held |
-| Gear | a steady cue | steady, or the 2 Hz pulse after 0.5 s when no strobe sits beside it (RL20) |
+| Gear | a steady cue | steady |
 | Rim, hub, wash | steady | one steady rise (`LimiterCue`) |
 | Sweeps, glints, flourishes | none | none |
 

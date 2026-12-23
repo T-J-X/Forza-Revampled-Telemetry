@@ -249,7 +249,7 @@ Answer every line **yes** or **no**, with the evidence (a command's real output,
 14. Colour is premultiplied linear end to end; alpha is never multiplied twice; transparent is `(0,0,0,0)`. [SKILLS 3.1]
 15. Sizes, radii and stroke widths are clamped to at least 1 px. Packet floats arrive finite and bounded, but the dash's own maths (a division by `max_rpm`, which can be 0) makes no NaN or Inf: the G5 gate in `dash_gates` passes with no repairs. [SKILLS 3.2]
 16. Every textured look has a procedural fallback: each asset lookup in your module has a branch that draws without the asset, and assets load once at startup, never in `update()` or `draw()`. [SKILLS 3.4]
-17. Text is MSDF from the kit, speed and RPM use tabular figures, and the numerals follow `input.fonts.display` when the user picks a font. [SKILLS 3.5]
+17. Text is MSDF from the kit, rpm and power stand in fixed cells, the speed is set by its ink (`set_figures()`), and the numerals follow `input.fonts.display` when the user picks a font. [SKILLS 3.5]
 18. Off pixels are `#000000` (transparent). There is no opaque grey or navy box and no full-canvas fill. [SKILLS 3.6]
 19. The cluster never reads the wall clock and keeps its state in `&mut self`: `cargo test -p fh6-clusters <snake_name>` passes twice in a row without rewriting a golden. [SKILLS 3.7]
 20. Colours and type come from tokens and palette roles; no hex colour is hardcoded where a token exists. [SKILLS 2]
