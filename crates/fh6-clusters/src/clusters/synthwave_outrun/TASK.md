@@ -2,6 +2,9 @@
 
 ## Now
 
+- 23 December, 08:22 UTC. The six sets from d660d3ec passed the complete-plate check and all 36 edge profiles. Corner checks then found a small bright patch at the lower left of the cockpit and hood. Its 32 px sample reached 0.305 at p95. The 100 × 80 check reached 0.098. The recipe keeps the capture and the film knee, with a softer response above it. Verify the new finish before requesting Asset check. The old and new light studies stay separate.
+- In `masters/v42/full228`, the wall proof corrects the ends of 596 reflected lines using the Blender shape. See `returns.png`, `verified244.log`, `static247.txt` and `highlights.json`. All six 15-state groups passed the overall stationary-light check. Inspect isolated strokes against the live series. No plate is connected to the running dash.
+
 - 23 December, 07:41 UTC. Production set 65ea84d4 passed 18 daylight checks and 594 reflection samples. The new measurement follows the true opening and fascia in ten-degree sectors. Two hood positions fell below 7 on the roll and some seats read below 4. With the side strips balanced and a slight reflection on the black seat, the 320-sample s208 studies clear 7 in all 36 edge readings. The lowest ratio is 7.24 on the hood. The single window travels 18.12–23.07 px without reversal in 594 samples. See masters/v42/trial219 and the six s208 folders. All 20 recipe tests and Clippy passed after the shared merge c1d50db8. These are light studies. The next production render also needs the revised wall response to each of the three light groups. No new hardware has been linked into the dash.
 
 - 23 December, 06:53 UTC. The first production run revealed a second reflection on the bare glass. A narrower fill now rakes across the tube. The hood and compact slits keep the cockpit window's radiance within 2%. In the four studies in masters/v42/exact155/stability166.json, the one reflection travelled 19.0 to 23.05 px over 33 positions at each of three thresholds. All 19 recipe tests and Clippy pass. Verify this light on all six production sets at 320 samples before review.
@@ -24,7 +27,7 @@
 
 ## Next action
 
-Check the new GitHub release and preserve the 65ea84d4 set. Build the six views from the recipe at 320 samples. Repeat the lip profiles, day and lamp caps, reflection travel, material comparison and 24 switched proofs. File for review with the verified copy in masters/v42.
+Use the checked GitHub build to verify the new corner response and all 36 edge profiles. Compare the six views, 18 light maps, 594 reflection samples and 90 switched stills with full228. File one hardware request if the new results hold.
 
 ## Left, in order
 

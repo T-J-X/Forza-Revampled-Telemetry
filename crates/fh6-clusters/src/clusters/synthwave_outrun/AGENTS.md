@@ -94,6 +94,8 @@ A sun cut into 14 horizontal slats whose gaps narrow upward; one bright horizon 
 
 ## Where things are
 
+The most recent physical test is under `masters/v42/full228`. The review image `wall/cabinet_shift.png` includes the optical drawing. Each road reflection terminates on the last wall section before the rolled lip. Check the compact corner against `crossings.json` before treating its two nearby contacts as duplicates. The hardware is still awaiting review.
+
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\synthwave_outrun\references\`: 01 is Out Run's lit tube in its black shroud, 06 and 08 the mask, 15 and 19 Out Run's screen; 16 is a recess in black plastic round a liquid crystal, not round a tube |

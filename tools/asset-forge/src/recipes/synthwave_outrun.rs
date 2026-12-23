@@ -16,6 +16,9 @@ use tube::{View, VIEWS};
 // Keep the production master and all three emission returns at capture
 // exposure. Only daylight keys use the same exposure as the tube study.
 const DAYLIGHT: f32 = 1.2;
+// The lower corners reflect a strip in a small area on the smooth ABS.
+// Keep the film knee and leave headroom for dithering that reflection.
+const WALL_LIMIT: f32 = 0.196;
 const DIR: &str = "assets/clusters/synthwave_outrun";
 const GROUPS: [&str; 3] = ["dome", "cheeks", "sill"];
 
@@ -79,7 +82,8 @@ fn ledger(rows: &[String]) -> String {
     The recipe in `materials.rs` uses SDXL Base 1.0 and Refiner 1.0 with 4x-UltraSharp, \
     seeds {} and {} respectively, CreativeML Open RAIL++-M. \
     The two 16-bit relief maps keep local detail from an 8 px radius around each texel. \
-    The three daylight keys get {DAYLIGHT:+.1} stops before the film curve. Lamp returns stay at 0 EV. \
+    The three daylight keys get {DAYLIGHT:+.1} stops before the film knee. \
+    The corners roll off towards {WALL_LIMIT:.3} in linear light. Lamp returns stay at 0 EV. \
     The key moves 1.25 degrees each way, keeping one window on the curved glass. \
     Both slot masks are computed from one staggered triad and the measured scan profile.\n\n\
     | File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n\
@@ -91,7 +95,9 @@ fn ledger(rows: &[String]) -> String {
 }
 
 fn daylight<'a>(stem: &'a str, what: &'a str) -> Ship<'a> {
-    Ship::new(DASH, stem, what).film().gain(DAYLIGHT)
+    let mut spec = Ship::new(DASH, stem, what).film().gain(DAYLIGHT);
+    spec.roll_off = Some((ship::FILM_KNEE.0, WALL_LIMIT));
+    spec
 }
 
 fn stems(view: View) -> [String; 2] {
@@ -194,6 +200,30 @@ mod tests {
     }
 
     #[test]
+    fn the_wall_keeps_its_dark_tones_and_softens_the_strip_reflection() {
+        let (knee, cap) = daylight("visor", "tube").roll_off.unwrap();
+        assert_eq!(knee, ship::FILM_KNEE.0);
+        let levels = [0.02, 0.10, 0.12, 0.18, 0.28, 0.40, 0.60];
+        let mut strip = Img::from_fn(levels.len(), 1, 4, |x, _| {
+            let v = img::srgb_encode(levels[x]);
+            [v, v, v, 0.75]
+        });
+        img::cap_highlights(&mut strip, knee, cap);
+        let mut last = 0.;
+        for (x, source) in levels.into_iter().enumerate() {
+            let y = img::srgb_decode(strip.get(x, 0, 0));
+            assert!(y > last && y < 0.20);
+            if source <= knee {
+                assert!((y - source).abs() < 1e-5);
+            } else {
+                assert!(y < source);
+            }
+            assert_eq!(strip.get(x, 0, 3), 0.75);
+            last = y;
+        }
+    }
+
+    #[test]
     fn a_translucent_return_has_coverage_applied_once_in_linear_light() {
         let rgb = [
             [1., 0., 0., 0.50],
@@ -222,6 +252,7 @@ mod tests {
             "16-bit relief",
             "1.25 degrees",
             "+1.2 stops",
+            "towards 0.196",
             "cabinet_k0.png",
             "small_rim_sill.png",
         ] {
