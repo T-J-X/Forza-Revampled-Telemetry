@@ -8,7 +8,7 @@ use crate::hero::frame::Frame;
 use crate::hero::geom::{self, Mesh, Outline, Profile};
 use crate::hero::mat::{self, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::Rig;
+use crate::hero::rig::{Light, Rig};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, smoothstep, Img};
 use std::f32::consts::{PI, TAU};
@@ -170,19 +170,19 @@ fn fall(lean: &[(f32, f32)], to: f32, n: usize) -> Vec<f32> {
 /// light over most of its width, then a tight round into the dark. Degrees, outwards positive.
 const METAL: [(f32, f32); 8] = [
     (0.0, 76.0),
-    (0.08, 54.0),
-    (0.20, 41.0),
-    (0.74, 19.0),
-    (0.84, 6.0),
-    (0.90, -18.0),
-    (0.96, -52.0),
+    (0.06, 52.0),
+    (0.14, 36.0),
+    (0.80, 20.0),
+    (0.87, 4.0),
+    (0.92, -20.0),
+    (0.97, -54.0),
     (1.0, -80.0),
 ];
 
 /// Width of the metal line where its outward normal is `n`: on ref_02 5 px along the top, 11 to 13 on
 /// the slopes, less at the sides and least below.
 fn metal_width(p: [f32; 2], n: [f32; 2]) -> f32 {
-    let top = 6.2 + 4.3 * smoothstep(250.0, 430.0, p[0].abs());
+    let top = 5.2 + 6.3 * smoothstep(240.0, 540.0, p[0].abs());
     let to = if n[1] < 0.0 { top } else { 5.0 };
     7.0 + (to - 7.0) * smoothstep(0.1, 0.8, n[1].abs())
 }
@@ -207,18 +207,19 @@ fn metal_line() -> Mesh {
 
 /// Where the leather starts beside the metal: a dark gap, then the padded roll.
 const GAP: f32 = 1.6;
-/// Lean of the dash top, by px from the metal line: up out of the gap to a crest, then away into the
-/// dark. Degrees, falling positive.
+/// Lean of the dash top, by px from the metal line: up out of the gap to a crest, over the roll that
+/// carries the one sheen, then steeper than the key reaches (35 degrees) and less than the windscreen
+/// does (50), so that it dies away into the dark. Degrees, falling positive.
 const PAD: [(f32, f32); 9] = [
     (0.0, -72.0),
     (3.0, -44.0),
     (9.0, -10.0),
     (13.0, 6.0),
     (22.0, 24.0),
-    (38.0, 35.0),
-    (80.0, 45.0),
-    (130.0, 53.0),
-    (260.0, 62.0),
+    (36.0, 31.0),
+    (60.0, 37.0),
+    (100.0, 42.0),
+    (260.0, 46.0),
 ];
 
 /// The hood's own border: one arch above, a closed belly below (board R5).
@@ -248,7 +249,7 @@ fn from_seat(x: f32, y: f32) -> f32 {
         .map(|c| {
             let (dx, dy) = (x - c, y - POD_Y);
             let d = dx.hypot(dy).max(1e-3);
-            d - BODY - (1.4 + 7.0 * (dx / d).powi(4))
+            d - BODY - (0.7 + 7.4 * (dx / d).abs().powf(1.6))
         })
         .fold(f32::MAX, f32::min)
 }
@@ -263,9 +264,9 @@ fn dash_top() -> [Mesh; 2] {
         let t = (q / FAR).clamp(0.0, 1.0) * (heights.len() - 1) as f32;
         let i = (t as usize).min(heights.len() - 2);
         let pad = heights[i] + (heights[i + 1] - heights[i]) * (t - i as f32);
-        // It turns over at its far border, and rolls into the gap round every pod.
+        // It turns over at its far border; round every pod it is cut, with a small round (ref_01).
         let over = 22.0 * (1.0 - (k / 26.0).min(1.0)).powi(2);
-        let seat = 10.0 * (1.0 - (from_seat(x, y).max(0.0) / 13.0).min(1.0)).powi(2);
+        let seat = 2.6 * (1.0 - (from_seat(x, y).max(0.0) / 4.0).min(1.0)).powi(2);
         EDGE_Z - 10.0 + pad - over - seat
     };
     let whole = [FRAME[0], FRAME[1], FRAME[0] + FRAME[2], FRAME[1] + FRAME[3]];
@@ -316,15 +317,22 @@ fn wall() -> Mesh {
     )
 }
 
-/// The rim of the lens: one fine ridge, rounded over, that shows a thin line on each flank.
+/// The rim of the lens: a land of 2 px that leans 8 degrees inwards, so that it mirrors the light that comes
+/// in over the driver's shoulder. On ref_02 it is one line of 2.5 px, bright on the left, that fades along the
+/// top and goes out on the right.
 fn lens_rim() -> Mesh {
+    const ACROSS: [(f32, f32); 8] = [
+        (-1.7, -2.6),
+        (-1.55, -1.2),
+        (-1.35, -0.55),
+        (-1.1, -0.02),
+        (-1.0, 0.0),
+        (1.1, -0.3),
+        (1.45, -0.9),
+        (1.6, -2.6),
+    ];
     let line = Line::along(&outline(&LENS, 3.0));
-    let rows: Vec<[f32; 2]> = (0..=14)
-        .map(|k| {
-            let a = PI * k as f32 / 14.0;
-            [-1.5 * a.cos(), LENS_Z - 1.4 + 2.2 * a.sin()]
-        })
-        .collect();
+    let rows: Vec<[f32; 2]> = ACROSS.iter().map(|&(x, z)| [x, LENS_Z + 0.8 + z]).collect();
     line.sweep(|_| rows.clone(), |_| 0)
 }
 
@@ -334,19 +342,26 @@ fn ring() -> Profile {
     let r = |k: f32| k * R;
     Profile::new()
         .sharp(r(0.652), -22.5, 5)
-        .sharp(r(0.668), -14.4, 4)
+        // The step and the funnel lean 28 and 27 degrees: both mirror the key, so the gleam runs over the
+        // two of them (ref_01).
+        .sharp(r(0.668), -12.1, 4)
         .round(r(0.752), -8.6, 3, 0.4)
         .round(r(0.766), -7.6, 3, 0.8)
         .round(r(0.780), -8.8, 3, 0.5)
         .sharp(r(0.792), -13.0, 2)
         .sharp(r(0.797), -20.0, 2)
         .sharp(r(0.808), -20.0, 2)
-        .round(r(0.813), -7.0, 0, 0.5)
+        .round(r(0.813), -5.3, 0, 0.5)
         .round(r(0.922), -1.0, 1, 0.3)
         .round(r(0.937), 0.0, 1, 0.8)
         .round(r(0.952), -0.9, 0, 0.4)
-        .round(r(1.000), -4.6, 0, 1.6)
-        .round(r(1.040), -13.0, 5, 1.6)
+        .round(r(1.000), -4.6, 5, 1.2)
+        // A groove, then the thin second rim that ref_01 shows at both sides of every pod.
+        .sharp(r(1.006), -8.0, 5)
+        .sharp(r(1.013), -8.0, 5)
+        .round(r(1.016), -6.4, 0, 0.3)
+        .round(r(1.029), -7.0, 5, 0.4)
+        .sharp(r(1.046), -14.0, 5)
         .sharp(BODY, -26.0, 5)
         .sharp(BODY, -176.0, 5)
         .build()
@@ -398,9 +413,9 @@ fn hood() -> Mesh {
     for i in 0..=ALONG {
         let t = i as f32 / ALONG as f32;
         let a = end + (PI - 2.0 * end) * t;
-        let (lip, far) = (curve(a, 1.04, 0.935, 2.35), curve(a, 1.12, 1.20, 1.85));
-        // Both ends are round.
-        let end = 1.0 - (t.min(1.0 - t) / 0.03).min(1.0);
+        let (lip, far) = (curve(a, 1.01, 0.935, 2.35), curve(a, 1.12, 1.20, 1.85));
+        // Both ends run out in a round wedge, a tenth of R wide (ref_01).
+        let end = 1.0 - (t.min(1.0 - t) / 0.045).min(1.0);
         let full = (1.0 - end * end).max(0.0).sqrt().max(0.08);
         let far = [0, 1].map(|k| lip[k] + (far[k] - lip[k]) * full);
         let width = (far[0] - lip[0]).hypot(far[1] - lip[1]);
@@ -432,10 +447,18 @@ fn hood() -> Mesh {
     m
 }
 
-/// Black grained leather, computed: rounded pebbles of about `cells` to a side, with creases of uneven
-/// width between them. Linear height, 0 in a crease and 1 on a pebble; it repeats without a seam.
+/// The pebbles in the leather's tile of 512 px, as a lattice: each is 5.5 px long and 3.2 px wide, and its
+/// long side falls 25 degrees to the right (measured on ref_02's hood). Whole numbers, or the tile would
+/// not repeat.
+pub const PEBBLES: [[i32; 2]; 2] = [[84, 39], [-68, 145]];
+
+/// Black grained leather, computed: soft drawn-out pebbles that meet in narrow creases. Linear height, 0 in
+/// a crease and 1 on a pebble; it repeats without a seam.
 #[must_use]
-pub fn leather_tile(size: usize, cells: usize, seed: u32) -> Img {
+pub fn leather_tile(size: usize, pebbles: [[i32; 2]; 2], seed: u32) -> Img {
+    let [[a, b], [c, d]] = pebbles;
+    let area = (a * d - b * c).max(1);
+    let n = (area as f32).sqrt() as usize;
     let hash = |x: usize, y: usize, k: u32| -> f32 {
         let mut h = seed
             .wrapping_mul(0x9E37_79B9)
@@ -459,33 +482,34 @@ pub fn leather_tile(size: usize, cells: usize, seed: u32) -> Img {
         let (c, d) = (at(i, j + 1.0), at(i + 1.0, j + 1.0));
         (a + (b - a) * u) * (1.0 - v) + (c + (d - c) * u) * v
     };
+    // A pebble has the same numbers in every copy of the tile.
+    let own = |i: i32, j: i32, k: u32| -> f32 {
+        let (u, v) = ((d * i - b * j).div_euclid(area), (a * j - c * i).div_euclid(area));
+        let (i, j) = (i - a * u - b * v, j - c * u - d * v);
+        hash((i + 4096) as usize, (j + 4096) as usize, k)
+    };
     Img::from_fn(size, size, 3, |px, py| {
         let (x, y) = ((px as f32 + 0.5) / size as f32, (py as f32 + 0.5) / size as f32);
         // The pebbles are drawn out of shape, or the grain reads as bubbles.
-        let (wx, wy) = (
-            (soft(x, y, cells / 3, 11) - 0.5) * 1.5 + (soft(x, y, cells, 13) - 0.5) * 0.7,
-            (soft(x, y, cells / 3, 12) - 0.5) * 1.5 + (soft(x, y, cells, 14) - 0.5) * 0.7,
-        );
-        let n = cells as f32;
-        let (gx, gy) = (x * n + wx, y * n + wy);
-        let (ci, cj) = (gx.floor(), gy.floor());
-        let (mut f1, mut f2, mut own) = (f32::MAX, f32::MAX, 0.0);
-        for dj in -2..=2 {
-            for di in -2..=2 {
-                let (i, j) = (ci + di as f32, cj + dj as f32);
-                let (hi, hj) = (i.rem_euclid(n) as usize, j.rem_euclid(n) as usize);
-                let (qx, qy) = (i + 0.1 + 0.8 * hash(hi, hj, 1), j + 0.1 + 0.8 * hash(hi, hj, 2));
-                let d = (qx - gx).hypot(qy - gy);
-                if d < f1 {
-                    (f2, f1, own) = (f1, d, hash(hi, hj, 3));
-                } else if d < f2 {
-                    f2 = d;
+        let warp = |k: u32| (soft(x, y, n / 4, k) - 0.5) * 0.9 + (soft(x, y, n, k + 2) - 0.5) * 0.5;
+        let gx = a as f32 * x + b as f32 * y + warp(11);
+        let gy = c as f32 * x + d as f32 * y + warp(12);
+        let (ci, cj) = (gx.floor() as i32, gy.floor() as i32);
+        let (mut f1, mut f2, mut size) = (f32::MAX, f32::MAX, 0.0);
+        for j in cj - 2..=cj + 2 {
+            for i in ci - 2..=ci + 2 {
+                let (qx, qy) = (i as f32 + 0.1 + 0.8 * own(i, j, 1), j as f32 + 0.1 + 0.8 * own(i, j, 2));
+                let far = (qx - gx).hypot(qy - gy);
+                if far < f1 {
+                    (f2, f1, size) = (f1, far, own(i, j, 3));
+                } else if far < f2 {
+                    f2 = far;
                 }
             }
         }
-        let crease = 0.16 + 0.22 * soft(x, y, cells / 4, 21);
-        let pebble = smoothstep(0.0, crease, f2 - f1) * (1.0 - 0.32 * f1.min(1.0));
-        let v = pebble * (0.72 + 0.28 * own) * (0.86 + 0.28 * soft(x, y, cells / 6, 22));
+        let pebble = 1.0 - (f1 / f2.max(1e-6)).powf(1.5);
+        let v = 0.88 * pebble * (0.70 + 0.30 * size) + 0.12 * soft(x, y, 2 * n, 21);
+        let v = v * (0.84 + 0.32 * soft(x, y, n / 7, 22));
         let v = img::srgb_encode(v.clamp(0.0, 1.0));
         [v, v, v, 0.0]
     })
@@ -522,28 +546,79 @@ impl Finish {
         };
         let plastic = |name: &str, c: f32, rough: f32| mat::matte([c, c, c * 1.03]).named(name).rough(rough);
         Self {
-            leather: skin("leather", 0.030, 0.44, 512.0, 3.4),
-            shell: skin("shell", 0.026, 0.40, 236.0, 1.5),
+            leather: skin("leather", 0.050, 0.40, 512.0, 1.6),
+            shell: skin("shell", 0.040, 0.36, 256.0, 0.8),
             metal: mat::machined_alu()
                 .named("metal")
-                .color([0.52, 0.515, 0.51])
+                .color([0.42, 0.416, 0.41])
                 .rough(0.27)
                 .set("grain", 0.8),
-            wall: skin("wall", 0.010, 0.52, 200.0, 0.9),
+            // On ref_02 the walls are under 0.001 down into the corners.
+            wall: plastic("wall", 0.008, 0.55).set("spec", 0.10),
             rim: mat::polished([0.34, 0.34, 0.35]).named("rim").rough(0.14),
-            lens: plastic("lens", 0.002, 0.5).set("spec", 0.0),
+            lens: plastic("lens", 0.0, 0.5).set("spec", 0.0),
             ring: mat::machined_alu()
                 .named("ring")
-                .color([0.26, 0.258, 0.255])
-                .rough(0.34)
+                .color([0.24, 0.242, 0.248])
+                .rough(0.32)
                 .set("grain", 1.0),
-            crest: mat::polished([0.46, 0.455, 0.45]).named("crest").rough(0.15),
-            lip: plastic("step_lip", 0.012, 0.22),
-            step: skin("step", 0.022, 0.42, 110.0, 0.7),
+            crest: mat::polished([0.34, 0.342, 0.35]).named("crest").rough(0.15),
+            lip: mat::polished([0.22, 0.22, 0.225]).named("step_lip").rough(0.18),
+            step: mat::machined_alu()
+                .named("step")
+                .color([0.11, 0.11, 0.113])
+                .rough(0.36)
+                .set("grain", 0.8),
             void: mat::matte([0.004; 3]).named("void").set("spec", 0.0),
-            face: plastic("face", 0.026, 0.62),
-            hub: plastic("hub", 0.014, 0.34),
+            face: plastic("face", 0.040, 0.60),
+            hub: plastic("hub", 0.030, 0.34),
         }
+    }
+}
+
+/// The plate's exposure. It stands one stop over [`Rig::film`]'s: nearly all of this plate is black leather and
+/// plastic, and the knee of `ship::film` holds the thin metal under the caps.
+const STOPS: f32 = -3.5;
+
+/// A pane of light `wide` x `high` degrees across, seen from the dial. `shown` is what a mirror shows of
+/// it on the finished plate.
+fn pane(name: &'static str, [az, el]: [f32; 2], across: [f32; 2], shown: f32) -> Light {
+    let d = 4.84 * FRAME[2];
+    let size = across.map(|a| 2.0 * d * (0.5 * a).to_radians().tan());
+    let power = shown * 2f32.powf(-STOPS) * size[0] * size[1] / (PI * d * d);
+    Light {
+        size,
+        ..Light::soft(name, az, el, d, 0.0, power)
+    }
+}
+
+/// The light of the real cabin (ref_01, ref_02). The windscreen stands behind the dash: it lights the
+/// hoods' crowns, the leather's far side and the top of the metal line. One broad key comes from the upper
+/// left, a paler one from the right, and the cabin below is dark.
+fn cabin() -> Rig {
+    Rig {
+        lights: vec![
+            // Over the left slope of the metal line, so that this is the brightest part of it (ref_02), and
+            // every ring gleams round 5 o'clock. The core gives each gleam a middle.
+            pane("key", [-118.0, 36.0], [50.0, 40.0], 1.05).tint([1.0, 0.98, 0.95]),
+            pane("core", [-118.0, 37.0], [14.0, 12.0], 0.70).tint([1.0, 0.98, 0.95]),
+            // The windscreen and the two side windows, behind the dash.
+            pane("screen", [-95.0, -28.0], [84.0, 22.0], 1.60).tint([0.95, 0.975, 1.0]),
+            pane("window_l", [-165.0, -18.0], [46.0, 20.0], 0.60).tint([0.95, 0.975, 1.0]),
+            pane("window_r", [-20.0, -18.0], [46.0, 20.0], 0.45).tint([0.95, 0.975, 1.0]),
+            pane("right", [-58.0, 32.0], [34.0, 30.0], 1.15),
+            // Only the lens rim mirrors this one: its left side in full, its top and bottom less, its right
+            // side not at all.
+            pane("lens", [10.0, 74.0], [24.0, 20.0], 0.15),
+            // Level faces: the pods' print and the hubs stay black, not empty.
+            pane("roof", [-90.0, 82.0], [60.0, 40.0], 0.06),
+            pane("floor", [90.0, 4.0], [90.0, 14.0], 0.60),
+            pane("left_door", [180.0, 2.0], [40.0, 12.0], 0.05),
+            pane("right_door", [0.0, 2.0], [40.0, 12.0], 0.05),
+        ],
+        exposure: STOPS,
+        hdri: 0.03,
+        ..Rig::film(FRAME[2])
     }
 }
 
@@ -591,7 +666,7 @@ pub fn scene(grain: &Path, scale: f32, samples: u32) -> Scene {
         let hood_mats = vec![f.shell.clone(), f.void.clone()];
         s.add(Part::mesh(&format!("hood_{i}"), at, 0.0, shell.clone(), hood_mats));
     }
-    s.rig = Rig::film(w).at(0.0, -40.0, 60.0);
+    s.rig = cabin().at(0.0, -40.0, 60.0);
     s.eye = Some([0.0, -40.0, 1300.0]);
     s.samples = samples;
     s.passes = Passes {
@@ -655,7 +730,7 @@ mod tests {
 
     #[test]
     fn the_metal_line_is_ref_02s_width_and_crests_at_one_height() {
-        assert!((metal_width([0.0, -135.0], [0.0, -1.0]) - 6.2).abs() < 0.1);
+        assert!((metal_width([0.0, -135.0], [0.0, -1.0]) - 5.2).abs() < 0.1);
         assert!(metal_width([480.0, -84.0], [0.353, -0.935]) > 9.5);
         assert!((metal_width([600.0, 80.0], [1.0, 0.0]) - 7.0).abs() < 0.1);
         let [_, _, z] = bounds(&metal_line());
@@ -676,7 +751,7 @@ mod tests {
 
     #[test]
     fn the_leather_repeats_without_a_seam() {
-        let t = leather_tile(256, 48, 5704);
+        let t = leather_tile(256, [[21, 10], [-17, 36]], 5704);
         assert!(img::tile_seam_score(&t) < 1.3, "{}", img::tile_seam_score(&t));
         let mean = t.data.iter().sum::<f32>() / t.data.len() as f32;
         assert!((0.4..0.9).contains(&mean), "{mean}");
@@ -690,33 +765,42 @@ mod tests {
         let Ok(dir) = std::env::var("ZN_LOOK") else { return };
         let dir = std::path::PathBuf::from(dir);
         let grain = dir.join("leather.png");
-        img::save_png(&leather_tile(1024, 92, 5704), &grain, true, true).unwrap();
+        img::save_png(&leather_tile(1024, PEBBLES, 5704), &grain, true, true).unwrap();
+        // One rig for each light, and the surroundings alone as the last.
+        let apart = |s: &Scene| -> Vec<Rig> {
+            let (mut dark, mut world) = (s.rig.clone(), s.rig.clone());
+            dark.hdri = 0.0;
+            world.lights.clear();
+            let one = |l: &crate::hero::rig::Light| {
+                let mut one = dark.clone();
+                one.lights = vec![l.clone()];
+                one
+            };
+            dark.lights.iter().map(one).chain([world]).collect()
+        };
         let write = |name: &str, s: &Scene, lamps: bool| {
             let mut v = s.to_json(&dir.join(name));
             if lamps {
-                let mut dark = s.rig.clone();
-                dark.hdri = 0.0;
-                let mut rigs: Vec<serde_json::Value> = (0..dark.lights.len())
-                    .map(|i| {
-                        let mut one = dark.clone();
-                        one.lights = vec![dark.lights[i].clone()];
-                        one.to_json()
-                    })
-                    .collect();
-                let mut world = s.rig.clone();
-                world.lights.clear();
-                rigs.push(world.to_json());
-                v["rigs"] = serde_json::Value::Array(rigs);
+                v["rigs"] = apart(s).iter().map(Rig::to_json).collect();
             }
             let text = serde_json::to_string(&v).unwrap();
             std::fs::write(dir.join(format!("look_{name}.json")), &text).unwrap();
             text
         };
         let mut s = scene(&grain, 1.0, 96);
-        s.rig.exposure = -3.5;
         let all = write("a_lamps", &s, true) + &write("b_spill", &spill(&grain, 1.0, 96), false);
         // One script for both, with every option that either of them uses.
         let script = crate::blender::source(&crate::hero::bpy::script_for(&all));
         std::fs::write(dir.join("look.py"), script).unwrap();
+        // The same lights on the processor: their balance is settled there first.
+        let lamps = dir.join("sketch_lamps");
+        std::fs::create_dir_all(&lamps).unwrap();
+        for (i, rig) in apart(&s).into_iter().enumerate() {
+            s.rig = rig;
+            let im = crate::hero::sketch::draw(&s).unwrap();
+            img::save_png(&im, &lamps.join(format!("beauty_{i}.png")), true, true).unwrap();
+        }
+        let names: Vec<_> = cabin().lights.iter().map(|l| l.name).chain(["room"]).collect();
+        std::fs::write(lamps.join("lamps.txt"), names.join("\n")).unwrap();
     }
 }

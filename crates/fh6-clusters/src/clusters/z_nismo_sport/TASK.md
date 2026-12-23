@@ -4,16 +4,21 @@
 
 - Stage: **board R5 passed its R0** (Lead · Design, 2026-12-22 21:55, eight times yes; orch-retro 22:02 and 22:08). Layout, dial, row, pods, print, colours, shift and limiter are fixed. The findings: `D:\FH6\dashes\z_nismo_sport\boards\r5\review_lead-design\FINDINGS.md`.
 - **At work since 2026-12-22 22:12 UTC, on TJX's words in orch-retro's chat: "start ZNismoSport blender round now".** Item 2 goes before item 1; the words cover the Blender round only (no merge, no deploy).
-- The housing stands as one scene in `tools/asset-forge/src/recipes/z_nismo_sport/housing.rs`, on the hero library with the film's parts (branch `claude/tools-blender-film`, PR 268, merged in here). Look test 1 is in line for the card again since 2026-12-23 00:03 UTC (the first run stopped on a bad number, HISTORY.md): `D:\FH6\dashes\z_nismo_sport\renders\2026-12-22_look-housing-1\`, one light to a picture, so that their balance is settled on the CPU afterwards: `mix.py` fits the ten lights to the photos' values, `spill.py` turns the ring's light into a layer, `board.sh <name>` draws the board on it with the sheets beside photo and film. The same scene on the processor: `asset-forge --sketch <folder> build --set z_nismo_sport`.
+- The housing stands as one scene in `tools/asset-forge/src/recipes/z_nismo_sport/housing.rs`, on the hero library with the film's parts (branch `claude/tools-blender-film`, PR 268, merged in here). Look test 1 rendered (`D:\FH6\dashes\z_nismo_sport\renders\2026-12-22_look-housing-1\`): the shapes held, the light did not. The light is now the car's own windows, settled on the processor ([SKILLS.md](SKILLS.md), "The light of the housing"). **Look test 2 is in line for the card since 2026-12-23 00:40 UTC** with these scenes; nobody has seen them out of Blender yet.
 - What passed is `boards\r5\v11\`, and Penpot shows it. Lead · Design said yes to `v13\` too (22:19). The newest picture is `v14\` (item 1).
 - On the branch, not on `main`: the pods v5 (`d719d09a`, 2026-12-16), then v5.1 of the pods and hub on top (rendered 2026-12-16 17:58 UTC, committed 2026-12-22), the plastic grain and their recipe. `mod.rs` on the branch draws the screen (`screen.rs`: row, dial, needle, gear, speed, twin gauges); `main` still has the scaffold. `faces.rs` and `pods.rs` stand ready for the pods, for the tests only.
 - v5.1 is a record, not a plate: its hub is too small, and its hoods cover the upper ticks and the 0.5 of the boost face. R5's numbers replace the recipe's.
+- Still to do on the look: the bright face of the metal line on the right slope is narrower than on the photo (3.5 against 6 px before the last change), and the screen's ring, flare and pods wait for their plates.
 - Light, since 2026-12-22 20:05 UTC: metal p95 at most 0.20 and never over 0.35, the ring's highlight too. The 0.75 is gone. Print stands at one constant 0.50, the screen's too.
 - Needs: its turn on the 3070, then a build slot, goldens, a panel seat.
 
 ## Next action
 
-Item 2. When look test 1 has rendered: settle the light, lay it beside photos 01, 02 and 15 and beside the film (`beside_film.py`), then one row each in `mail\lead-design.md` and `mail\orch-retro.md`. The full plate round follows on Lead · Design's yes. While the card is busy: item 1, the picture v14.
+**Resting since 2026-12-23 01:35 UTC: the week's allowance stands at 95 % (Lead · Efficiency, agreed with the Project Lead). They ring after the reset.** Then item 2 goes on:
+
+1. Look test 2 runs without us. Its pictures land in `D:\FH6\dashes\z_nismo_sport\renders\2026-12-23_look-housing-5\` (`a_lamps\` one picture for each of the 12 lamps, `b_spill\`, `c_film\` the whole housing at 2x, `d_soft|mid|strong|fine\` four leather grains), its logs in `D:\FH6\dashes\z_nismo_sport\renders\2026-12-23_look-housing-2\look_*.log`, each with `FORGE-OK` at its end. No logs: the line lets a job go after 4 hours, so put `look.cmd` of the same folder back in line (the command is in [SKILLS.md](SKILLS.md)).
+2. In look 5's folder: `python mix.py 1 1 1 1 1 1 1 1 1 1 1 1`, then `python spill.py` and `bash board.sh b1`. Look at `c_film` and the grains at 1:1 and 3x, and at `b1_beside_real.png` (photos 01, 02 and 15) and `b1_beside_film.png`. First question: beside the film, is it as real?
+3. Settle weights and grain in `housing.rs`, run its tests and clippy, then `asset-forge gate`, commit, and one row each in `mail\lead-design.md` and `mail\orch-retro.md`. The full plate round follows on Lead · Design's yes, at merge priority.
 
 ## Left, in order
 

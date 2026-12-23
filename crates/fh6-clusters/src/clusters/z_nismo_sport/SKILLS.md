@@ -20,6 +20,15 @@ Recipe `z_nismo_sport/housing.rs` on the branch (2026-12-22): the whole housing 
 - **Output:** `housing_k0` to `_k2.png`, one for each position of the key, and `ring_light.png`: the light that the tach's ring throws on the metal, a layer of its own because it follows the revs.
 - The older pods (v5, v5.1) came from a script of their own. It left the recipe and stays in Git at `7fb10d4f`; their plates go when the new ones have passed.
 
+**The light of the housing (2026-12-23), `cabin()` in the recipe.** The film rig's small hard key burnt the thin metal and left leather, hoods and rings 4 to 19 times too dark, so the housing has its own light: broad panes where the car has its windows.
+- `pane(name, [azimuth, elevation], [degrees across, high], shown)`: `shown` is what a mirror shows of it on the plate. A face tilted by t mirrors elevation 90 - 2t: the metal line's slopes, the rings' funnel and the leather's roll lean 27 degrees, for the key at 36.
+- The windscreen stands behind the dash (elevation -28) and lights the hoods' crowns. In front of it (elevation 2) the pods threw a shadow across the metal line.
+- Exposure -3.5: nearly all of the plate is black leather and plastic, and the knee (0.12 to 0.34) holds the thin metal.
+- **The lens rim** leans 8 degrees inwards and mirrors a lamp of its own over the driver's shoulder. Leaning outwards it stood in the metal line's shadow.
+- **Leather:** drawn-out pebbles of 5.5 x 3.2 px, slanted by 25 degrees, computed in `leather_tile`. Round pebbles read as bubbles, deep creases as cracks. `spec` has no effect on `mat::leather`.
+- **Without the card:** `python D:\FH6\dashes\z_nismo_sport\renders\cpu_look.py <look folder> <name> [S=2] [box=x,y,w,h] [lamp.power=1.2] [material.rough=0.3]` draws `look_a_lamps.json` with grain, gloss and soft shadows in 1 to 4 minutes. On look test 1 it reads 1.07 of Blender in the middle, half of all zones 0.79 to 1.28 (`cpu_vs_blender.py`). It has no light that goes from part to part and reads a deep funnel too dark.
+- **A look on the card:** `gpu-lock run --early D:/FH6/orchestrators/tools/looks.py --lane local --priority merge --thread "ZNismoSport" --job "..." --minutes 15 --wait-minutes 240 -- cmd //c "<look folder>\look.cmd"`. The scenes are read when its turn comes, so newer ones can still be put into the folder.
+
 **The pod, measured on ref_01 with the same steps as the board (`measure_r5.py`, 2026-12-22).** R is the outer radius of the pod's ring: 91 px on the photo, 78 px on R5. The older numbers here had taken 94 and were 3% off or more.
 - Satin ring 1.00 to 0.81 R, its thin bright line at 0.94, black groove, the step's lit lip at 0.76, its inner edge at 0.67, the face inside it. Scale arc 0.64, numerals 0.11 high. Hub dome 0.216, which is 0.31 of the face. Needle 0.556 out and 0.22 back, 0.048 wide.
 - Hood: front edge 0.94 R above the centre at noon, crown out to 1.21 R, ends 0.285 R above the centre, near 9:30 and 2:35. Pod centres 2.73 R apart: 212 px.

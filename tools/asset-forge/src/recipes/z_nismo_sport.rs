@@ -32,7 +32,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
     let scratch = ctx.scratch(SET)?;
     let grain = scratch.join(format!("leather_{LEATHER_SEED}.png"));
-    img::save_png(&housing::leather_tile(1024, 92, LEATHER_SEED), &grain, true, true)?;
+    img::save_png(
+        &housing::leather_tile(1024, housing::PEBBLES, LEATHER_SEED),
+        &grain,
+        true,
+        true,
+    )?;
 
     let plate = housing::scene(&grain, SCALE, SAMPLES);
     let out = plate.render(&ctx.paths, &scratch.join("housing"))?;
