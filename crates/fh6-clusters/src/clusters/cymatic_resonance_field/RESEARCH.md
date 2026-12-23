@@ -441,7 +441,7 @@ Where this part and the parts above differ, this part wins. The findings (F) are
 - **Used:** `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `fh6_kit::logo`, `Signals::{on_limiter, limiter_held, limiter_light_on, shift_look_holds}` and `Strobe::LIMITER` for the limiter.
 - **Planned and not used:**
   - `PathRibbon`, `ShiftLights`: the rev light is the lip's own cells, and their outlines come from the plate's projection.
-  - `dimming_pad`: in the cockpit the dash stands on a pane of black glass of its own (`crates/fh6-clusters/src/binnacle.rs`). In the hood it is still to be shown over a light bonnet without one (Lead · Design's point 10).
+  - `dimming_pad`: in the cockpit the dash stands on a pane of black glass of its own (`crates/fh6-clusters/src/binnacle.rs`). In the hood it draws a like pane itself (`pane.rs`): a pad that fades out looked like a smudge over a white bonnet, and the figures stand far apart.
   - `optics::chladni_square`: a round plate has other figures. While the sheets are missing, the 2,400 grains of `grains.bin` lie on their real lines.
   - `anim::Hysteresis`: the figures hold for 3 % of the revs, not for a fixed number (`plate::step_mode`); the shift point keeps the tokens' 120 rpm.
   - `chrome_matcap.png`: the nut is part of the Blender render.
@@ -452,6 +452,6 @@ Where this part and the parts above differ, this part wins. The findings (F) are
 | View | Ground | Built by |
 |---|---|---|
 | Cockpit | A pane of black glass round everything it lights, 652 px to each side, from 312 px over the anchor to 262 px under it, corners of 44 px. Each edge runs from light to dark, at least two to one, brightest at the upper left corner | `binnacle.rs` (a pane with the `BlackOled` cover). The pane's edge is the shared one of Orchestrator · Scrim & dash fit |
-| Hood | None: the plate stands over the bonnet | This dash |
+| Hood | A pane of black glass of its own, 1,088 x 396 px, corners 40, 94 % black, with the ground edge of the cockpit's pane; its face lets more through at the upper left corner (88 %), so a light bonnet shows as a soft reflection there and a dark road does not | This dash, `pane.rs` (Lead · Design, 2026-12-23) || Hood | None: the plate stands over the bonnet | This dash |
 
 A laboratory plate has no case, so the shared rule for a dash without one applies: black glass. The car's own dials above the pane are covered by the car's cover, not by the pane.

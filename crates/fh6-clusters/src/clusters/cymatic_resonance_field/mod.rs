@@ -27,8 +27,10 @@
 //! | Z3 numerals (Barlow Semi Condensed 800, left arm, outside the lip) | cap 32 | none | 3 |
 //! | Z4 plate and sand | a 560 at (0, 45), tilt 76° | a 500 at (0, 55), tilt 80° | 4 |
 //! | Logo / custom name | 300 × 110 at (−420, −205) | 260 × 80 at (−330, −138) | 5 |
+//! | Pane of smoked glass (`pane.rs`) | the host's own | 1088 × 396 round (0, −21), corners 40 | none |
 mod flight;
 mod lip;
+mod pane;
 mod plate;
 mod sand;
 mod tint;
@@ -76,6 +78,8 @@ struct Geom {
     logo_cap: f32,
     /// Numeral cap height on the lip's left arm (0: no numerals).
     num_cap: f32,
+    /// The pane of smoked glass under it all, where the host draws none.
+    pane: Option<Rect>,
 }
 
 impl Geom {
@@ -115,6 +119,7 @@ const COCKPIT: Geom = Geom {
     },
     logo_cap: 30.0,
     num_cap: 32.0,
+    pane: None,
 };
 
 /// The hood view.
@@ -137,6 +142,10 @@ const HOOD: Geom = Geom {
     },
     logo_cap: 26.0,
     num_cap: 0.0,
+    pane: Some(Rect {
+        min: vec2(-544.0, -219.0),
+        max: vec2(544.0, 177.0),
+    }),
 };
 
 fn geom(view: View) -> &'static Geom {
@@ -426,6 +435,9 @@ impl Cluster for CymaticResonanceField {
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
         let g = geom(self.view);
         let pal = self.palette;
+        if let Some(rect) = g.pane {
+            pane::draw(p, rect, self.light.angle());
+        }
         self.draw_plate(p, g, &pal);
         self.draw_sand(p, g, &pal);
         self.draw_lip(p, g, &pal);
@@ -650,6 +662,35 @@ mod tests {
             let lip_top = ring.foot(-x.clamp(-1.0, 1.0).acos()).y - g.lip_h;
             assert!(foot < lip_top, "the unit's foot {foot} on the lip at {lip_top}");
         }
+    }
+
+    #[test]
+    fn the_hoods_pane_lies_under_everything_the_hood_shows() {
+        assert!(COCKPIT.pane.is_none(), "the host draws the cockpit's");
+        let (g, pane) = (&HOOD, HOOD.pane.unwrap());
+        let ring = g.ring();
+        let speed_top = g.speed - vec2(0.0, g.speed_cap * 0.5);
+        for (mark, what) in [
+            (ring.foot(core::f32::consts::PI), "lip left"),
+            (ring.foot(0.0), "lip right"),
+            (ring.foot(core::f32::consts::FRAC_PI_2), "lip front"),
+            (g.gear - vec2(0.0, g.gear_cap * 0.5), "gear"),
+            (speed_top, "speed"),
+            (g.logo.min, "logo"),
+            (g.logo.max, "logo"),
+        ] {
+            assert!(
+                pane.expand(-20.0).contains(mark),
+                "{what} at {mark:?} nears the edge of {pane:?}"
+            );
+        }
+        // The reflection ends before the gear: three quarters of its cap height is its widest digit.
+        let gear = g.gear - vec2(0.375 * g.gear_cap, 0.5 * g.gear_cap);
+        assert!(
+            pane::reflection(pane, gear) <= 0.0,
+            "the reflection reaches the gear at {gear:?}"
+        );
+        assert!(pane::reflection(pane, pane.min) > 0.9);
     }
 
     #[test]
