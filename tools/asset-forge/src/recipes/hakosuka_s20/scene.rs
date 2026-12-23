@@ -16,12 +16,12 @@ use crate::hero::edge::{EdgeSpec, Plate};
 use crate::hero::film::void;
 use crate::hero::frame::Frame;
 use crate::hero::geom::{Mesh, Outline, Profile};
-use crate::hero::hand::HandSpec;
+use crate::hero::hand::{all_round, HandSpec};
 use crate::hero::lens::channel;
 use crate::hero::lettering::{Face, Mark};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::{Light, Rig};
+use crate::hero::rig::{Light, Rig, SWING};
 use crate::hero::{Passes, Scene};
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::path::Path;
@@ -107,6 +107,16 @@ pub struct Shown {
     pub small: [f32; 4],
 }
 
+/// Nothing: what the layers without live parts are built from.
+const REST: Shown = Shown {
+    rpm: 0.0,
+    mph: 0.0,
+    gear: 'N',
+    trip: ['0'; 4],
+    odo: ['0'; 5],
+    small: [0.0; 4],
+};
+
 /// The names of the parts that are print.
 pub const PRINT: [&str; 7] = [
     "print_white",
@@ -117,6 +127,11 @@ pub const PRINT: [&str; 7] = [
     "counter_yellow",
     "gear_figure",
 ];
+
+/// Whether the cluster draws this part itself: a pointer, or print.
+fn live(p: &Part) -> bool {
+    p.name.contains("_pointer") || PRINT.contains(&p.name.as_str())
+}
 
 /// The rev counter's scale, degrees clockwise from 12: 0 to 10,000.
 fn revs(rpm: f32) -> f32 {
@@ -246,6 +261,10 @@ fn printed(name: &str, face: &Face, marks: &[Mark], ground: impl Fn(f32, f32) ->
     Ok(Part::mesh(name, [0.0, 0.0], 0.0, mesh, vec![mat]))
 }
 
+/// How high the counters' drums and the gear's drum stand at their middle.
+const CREST: f32 = -5.5;
+const DRUM_CREST: f32 = 9.0;
+
 /// Height of a drum's surface at `y`.
 fn over(y: f32, centre: f32, r: f32, top: f32) -> f32 {
     top - r + (r * r - (y - centre).powi(2)).max(0.0).sqrt()
@@ -253,7 +272,6 @@ fn over(y: f32, centre: f32, r: f32, top: f32) -> f32 {
 
 /// The counters in the speedometer's windows, and their figures.
 fn counters(shown: &Shown) -> Result<Vec<Part>> {
-    const CREST: f32 = -5.5;
     let face = Face::new("Barlow Semi Condensed", 700)?;
     let size = |cap: f32| cap / face.capital(1.0).max(0.1);
     let [trip, odo] = windows();
@@ -445,23 +463,29 @@ fn placed(points: &[[f32; 2]], at: [f32; 2], deg: f32) -> Outline {
     Outline::closed(turned.collect())
 }
 
-/// A pointer at `deg`: an orange blade with two flanks and a blunt tip, from `tail` px behind the pivot
-/// to `tip`, its foot `z` px over the sheet.
-fn pointer(name: &str, at: [f32; 2], deg: f32, [tail, tip, wide]: [f32; 3], z: f32) -> Result<Vec<Part>> {
-    let paint = mat::ink([0.86, 0.30, 0.010]).rough(0.34).named("pointer");
-    let blade = HandSpec {
+/// Tail, tip and width of a large pointer and of a small one.
+const POINTERS: [[f32; 3]; 2] = [[0.29 * T, 0.885 * T, 8.0], [4.0, REACH - 1.0, 5.6]];
+
+/// A pointer's blade: two flanks and a blunt tip, from `tail` px behind the pivot to `tip`.
+fn blade([tail, tip, wide]: [f32; 3], rgb: [f32; 3]) -> HandSpec {
+    HandSpec {
         tail,
         point: 0.36 * wide,
         shoulder: 1.25 * wide,
         hub: 0.0,
         ridge: 0.30 * wide,
-        ..HandSpec::new(tip, wide, paint)
-    };
+        ..HandSpec::new(tip, wide, mat::ink(rgb).rough(0.34).named("pointer"))
+    }
+}
+
+/// An orange pointer at `deg`, its foot `z` px over the sheet.
+fn pointer(name: &str, at: [f32; 2], deg: f32, size: [f32; 3], z: f32) -> Result<Vec<Part>> {
     let turned = |mut p: Part| {
         p.at = at;
         p.rotated(deg)
     };
-    Ok(blade.parts(name, z)?.into_iter().map(turned).collect())
+    let parts = blade(size, [0.86, 0.30, 0.010]).parts(name, z)?;
+    Ok(parts.into_iter().map(turned).collect())
 }
 
 /// The hub over a large pointer: a bright collar round a flat grey cap.
@@ -560,7 +584,7 @@ fn small_plate(name: &str, [x, y]: [f32; 2]) -> Part {
 /// The slot of the gear: a padded edge round it, and the drum with its figure.
 fn slot(gear: char, vinyl: &Mat) -> Result<Vec<Part>> {
     let [x, y, w, h] = SLOT;
-    let (r, crest) = (150.0, 9.0);
+    let (r, crest) = (150.0, DRUM_CREST);
     let edge = Plate::new(Outline::rrect(x, y, w, h, 10.0, 12), 34.0)
         .border(EdgeSpec::rolled(3.0))
         .crowned(0.0, 0.0)
@@ -624,8 +648,8 @@ pub fn unit(shown: &Shown, grain: &Path) -> Result<Scene> {
             let name = format!("{name}_screw_{side}");
             s.parts.extend(screw(&name, [at[0] + dx, at[1] - 0.06 * T], turn));
         }
-        let bar = [0.29 * T, 0.885 * T, 8.0];
-        s.parts.extend(pointer(&format!("{name}_pointer"), at, deg, bar, 11.0)?);
+        s.parts
+            .extend(pointer(&format!("{name}_pointer"), at, deg, POINTERS[0], 11.0)?);
         s.parts.extend(hub(&format!("{name}_hub"), at));
     }
     for (i, at) in SMALL.into_iter().enumerate() {
@@ -639,9 +663,8 @@ pub fn unit(shown: &Shown, grain: &Path) -> Result<Scene> {
         ));
         s.parts.extend(cowl(name, at, LITTLE, &skin));
         let pivot = [at[0], at[1] + PIVOT];
-        let bar = [4.0, REACH - 1.0, 5.6];
-        s.parts
-            .extend(pointer(&format!("{name}_pointer"), pivot, shown.small[i], bar, 3.4)?);
+        let own = format!("{name}_pointer");
+        s.parts.extend(pointer(&own, pivot, shown.small[i], POINTERS[1], 3.4)?);
         s.add(small_plate(&format!("{name}_plate"), at));
     }
     let [x, y] = TACH;
@@ -719,9 +742,8 @@ fn slot_lamps() -> Vec<Part> {
 pub fn lamps(shown: &Shown, grain: &Path) -> Result<Scene> {
     let mut s = unit(shown, grain)?;
     s.name = "hakosuka_s20_lamps".to_owned();
-    // Pointers and print are live, and lie over this layer or take its colour themselves.
-    s.parts
-        .retain(|p| !p.name.ends_with("_pointer") && !PRINT.contains(&p.name.as_str()));
+    // What is live lies over this layer or takes its colour itself.
+    s.parts.retain(|p| !live(p));
     for p in &mut s.parts {
         let (group, radius) = match p.name.as_str() {
             "jewel_lens" => (RED, 14.0),
@@ -748,11 +770,6 @@ pub fn lamps(shown: &Shown, grain: &Path) -> Result<Scene> {
 /// How far the cover glasses are rolled down at their rim, degrees: flat in the middle, steeper and
 /// steeper outwards.
 const GLASS_RIM: f32 = 13.4;
-
-/// Tilt of a cover glass of radius `rim`, `r` px from its middle, degrees.
-fn glass_tilt(r: f32, rim: f32) -> f32 {
-    GLASS_RIM * (r / rim).powi(4)
-}
 
 /// The one window that the cover glasses mirror, 13 to 27 degrees off the zenith on the upper left, so far
 /// away that all six see it at the same angle. In upright panels, because daylight is not even: strongest
@@ -810,6 +827,130 @@ pub fn glass(shown: &Shown, grain: &Path) -> Result<Scene> {
     Ok(s)
 }
 
+/// How a layer reaches the cluster.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Lit metal, vinyl and paint, held to the caps of what stays on the screen.
+    Plate,
+    /// A part that moves: its highlights stay as rendered.
+    Moving,
+    /// Light that is added to what lies under it.
+    Light,
+    /// Light too, one lamp group to a colour channel.
+    Lamps,
+    /// Black, with the depth of the shadow as alpha.
+    Shade,
+}
+
+/// One picture set of the finished dash.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Layer {
+    /// Stem of its files.
+    pub stem: &'static str,
+    pub kind: Kind,
+    /// What it is, for the ledger.
+    pub what: &'static str,
+    pub scene: Scene,
+}
+
+/// What lies over the pointers: the hubs, and the raised plates of the small dials.
+const OVER: [&str; 8] = [
+    "tach_hub_collar",
+    "tach_hub_cap",
+    "speedo_hub_collar",
+    "speedo_hub_cap",
+    "amp_plate",
+    "oil_plate",
+    "temp_plate",
+    "fuel_plate",
+];
+
+/// The layers of the dash, from the back to the front, all of them this one scene with the other parts
+/// unseen. No figure, tick or name is in any of them: the cluster prints those.
+pub fn layers(grain: &Path) -> Result<Vec<Layer>> {
+    let mut still = unit(&REST, grain)?;
+    still.parts.retain(|p| !live(p));
+    still.name = "hakosuka_s20_plate".to_owned();
+    still.swing = SWING[1..].to_vec();
+    still.passes.swing = true;
+    // Hubs and raised plates stay in the plate as well, so no edge of the layer over the pointers shows.
+    let mut over = still.clone().print_pass(&OVER, 0.0);
+    over.name = "hakosuka_s20_over".to_owned();
+    // The gear and the counters are live figures on drums: the edge of their windows shades them.
+    let shade = |name: &str, [x, y, w, h]: [f32; 4], z: f32| {
+        let mut s = still.clone();
+        s.frame = Frame::rect(x - 0.5 * w, y - 0.5 * h, w, h).scaled(2.0);
+        s.name = format!("hakosuka_s20_{name}");
+        s.shadow_pass(z)
+    };
+    let [trip, odo] = windows();
+    let (top, foot) = (trip[1] - 0.5 * trip[3], odo[1] + 0.5 * odo[3]);
+    let both = [
+        trip[0],
+        0.5 * (top + foot),
+        trip[2].max(odo[2]) + 4.0,
+        (foot - top).ceil() + 4.0,
+    ];
+    let hand = |name: &str, size: [f32; 3]| -> Result<Scene> {
+        // White, for the cluster gives it the colour that the driver picks.
+        let mut s = blade(size, [0.80; 3]).scene(name, &all_round(8))?;
+        s.rig = light().at(0.0, 0.0, 0.0);
+        Ok(s)
+    };
+    let mut gleam = glass(&REST, grain)?;
+    gleam.name = "hakosuka_s20_glass".to_owned();
+    // The swing turns the first lamp to each angle: here that is the window's lower end, not its middle.
+    let end = gleam.rig.lights.first().map_or(SWING[0], |l| l.az);
+    gleam.swing = SWING[1..].iter().map(|az| end + az - SWING[0]).collect();
+    gleam.passes.swing = true;
+    let layer = |stem, kind, what, scene| Layer {
+        stem,
+        kind,
+        what,
+        scene,
+    };
+    Ok(vec![
+        layer(
+            "plate",
+            Kind::Plate,
+            "every still part, under print and pointers",
+            still.clone(),
+        ),
+        layer(
+            "gear_shade",
+            Kind::Shade,
+            "the slot's shadow on the gear",
+            shade("gear_shade", SLOT, DRUM_CREST),
+        ),
+        layer(
+            "counter_shade",
+            Kind::Shade,
+            "the windows' shadow on the counters",
+            shade("counter_shade", both, CREST),
+        ),
+        layer(
+            "lamps",
+            Kind::Lamps,
+            "what the lamps add to the plate",
+            lamps(&REST, grain)?,
+        ),
+        layer(
+            "pointer_big",
+            Kind::Moving,
+            "pointer of the rev counter and the speedometer, lit from eight sides",
+            hand("hakosuka_s20_pointer_big", POINTERS[0])?,
+        ),
+        layer(
+            "pointer_small",
+            Kind::Moving,
+            "pointer of the four small dials, lit from eight sides",
+            hand("hakosuka_s20_pointer_small", POINTERS[1])?,
+        ),
+        layer("over", Kind::Plate, "hubs and raised plates, over the pointers", over),
+        layer("glass", Kind::Light, "what the cover glasses mirror", gleam),
+    ])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -831,12 +972,61 @@ mod tests {
         small: [1.84, -7.82, -2.76, 8.28],
     };
 
+    /// Tilt of a cover glass of radius `rim`, `r` px from its middle, degrees.
+    fn glass_tilt(r: f32, rim: f32) -> f32 {
+        GLASS_RIM * (r / rim).powi(4)
+    }
+
     #[test]
     fn every_part_has_a_name_of_its_own() {
         let s = unit(&CRUISE, &grain()).unwrap();
         let names: HashSet<&str> = s.parts.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names.len(), s.parts.len());
         assert!(PRINT.iter().all(|n| names.contains(n)), "{names:?}");
+    }
+
+    #[test]
+    fn the_layers_hold_nothing_live_and_the_hubs_lie_over_the_pointers() {
+        let all = layers(&grain()).unwrap();
+        let stems: HashSet<&str> = all.iter().map(|l| l.stem).collect();
+        let scenes: HashSet<&str> = all.iter().map(|l| l.scene.name.as_str()).collect();
+        assert_eq!((stems.len(), scenes.len()), (all.len(), all.len()));
+        for l in &all {
+            // A master is twice its size on the screen, and a moving part has a light on every side.
+            assert_eq!(l.scene.frame.scale, 2.0, "{}", l.stem);
+            let keys = 1 + l.scene.swing.len();
+            assert_eq!(l.scene.passes.swing, keys > 1, "{}", l.stem);
+            assert_eq!(
+                keys,
+                if l.kind == Kind::Moving {
+                    8
+                } else if l.kind == Kind::Lamps {
+                    1
+                } else {
+                    3
+                },
+                "{}",
+                l.stem
+            );
+            if l.kind != Kind::Moving && l.kind != Kind::Light {
+                assert!(!l.scene.parts.iter().any(live), "{}", l.stem);
+            }
+        }
+        // The window in the glasses turns with the key: its middle stands where the key does.
+        let gleam = &all.iter().find(|l| l.stem == "glass").unwrap().scene;
+        for (rig, az) in gleam.rigs().iter().zip(SWING) {
+            let (first, last) = (rig.lights.first().unwrap().az, rig.lights.last().unwrap().az);
+            assert!(
+                (0.5 * (first + last) - az).abs() < 0.1,
+                "{first} to {last}, not round {az}"
+            );
+        }
+        let over = &all.iter().find(|l| l.stem == "over").unwrap().scene;
+        let seen = over.parts.iter().filter(|p| p.seen == crate::hero::part::Seen::Yes);
+        assert_eq!(
+            seen.map(|p| p.name.as_str()).collect::<HashSet<_>>(),
+            HashSet::from(OVER)
+        );
     }
 
     #[test]

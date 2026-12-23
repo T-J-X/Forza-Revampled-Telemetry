@@ -78,7 +78,8 @@ Run each through its lane (shared rules).
 ```
 cargo test -p fh6-clusters hakosuka_s20
 cargo test -p fh6-clusters --test dash_gates
-cargo run --release -p asset-forge -- --masters hakosuka_s20 build --set hakosuka_s20
+cargo run --release -p asset-forge -- --masters hakosuka_s20 build --set hakosuka_s20 --only plate   # one layer for each turn on the card
+cargo run --release -p asset-forge -- --masters hakosuka_s20 build --set hakosuka_s20                # last: draws what is missing, writes ASSETS.md
 cargo run --release -p preview-export -- --cluster HakosukaS20 --out D:\FH6\dashes\hakosuka_s20\renders\<date>_<label>
 cargo run --release -p visual-review -- flash <render folder>\HakosukaS20\held_sequence --frames 45-71
 ```
