@@ -91,7 +91,7 @@ cargo run --release -p visual-review -- flash <render folder>\CymaticResonanceFi
 
 ## Checking the assembled lip
 
-Follow the projected outside radius in one-degree steps. Include the height of the front wall and the curved top. Measure the maximum over those surfaces in linear light, average ten adjacent angles, and compare upper left to lower right on each of the three keys. Keep the face weights fixed across this check. A peak on the near left is a failed light direction even if two sampled points pass.
+Follow the projected outside radius in one-degree steps. Include the height of the front wall and the curved top. Measure the maximum over those surfaces in linear light, average ten adjacent angles, and compare upper left to lower right on each of the three keys. Keep the face weights fixed across this check. A peak on the near left is a failed light direction even if two sampled points pass. For every pixel on the lip, apply the lamp flag on the direct pass and the difference between lapped and black passes. Leave the face balance intact within the lip.
 
 ## Gaps
 

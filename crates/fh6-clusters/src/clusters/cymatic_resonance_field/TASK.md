@@ -17,7 +17,7 @@
 
 ## Next action
 
-Join the second set again with the revised lamp flags and check all six output profiles against the targets. The original front left was brighter than the upper left. The measured input passes predict about 8.4 to one, upper left to lower right. Compare a freshly built cockpit and hood at limits of 8,700, 9,000, 12,100 and 18,000 rpm. Check the speed and unit against the previous first-plate frames and inspect the actual TJX logo. Carry the same type into the twelve board states and the engine panel. Show 4, 8, N and 10 above the same plate for the next design review.
+Check the front glass after treating reflected light on the moving key. The first adjustment at 9b2806d1 put the upper left above the lower right by 8.29 to 8.46 across the brightest and darkest ten-degree sectors. A second reflection on key 1 reached 0.236 in the cockpit and 0.278 on the hood at the front left. Compare a freshly built cockpit and hood at limits of 8,700, 9,000, 12,100 and 18,000 rpm. Check the speed and unit against the previous first-plate frames and inspect the actual TJX logo. Carry the same type into the twelve board states and the engine panel. Show 4, 8, N and 10 above the same plate for the next design review.
 
 ### The items
 

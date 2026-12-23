@@ -421,7 +421,10 @@ impl Groups {
             let s = fallen(sight.share(p));
             let rim = sight.rim(p);
             let share = |flag: &Flag, nut: f32| rim.map_or(nut, |degrees| through(flag, degrees));
-            let hard = share(self.flag, 1.0);
+            // The black pass contains direct reflections. Light returned by the
+            // face can also reach the camera through this same piece of glass.
+            // Both paths see the flag here. On the open face its weight is one.
+            let lamp = share(self.flag, 1.0);
             let mut out = [0.0_f32; 3];
             let mut take = |light: &Linear, weight: f32| {
                 if let Some(px) = light.rgb.get(i) {
@@ -430,11 +433,11 @@ impl Groups {
                     }
                 }
             };
-            take(&self.still.hard, hard);
-            take(&self.still.face, balance.still.at(s));
+            take(&self.still.hard, lamp);
+            take(&self.still.face, lamp * balance.still.at(s));
             if let Some((pair, fall)) = key {
-                take(&pair.hard, hard);
-                take(&pair.face, fall.at(s));
+                take(&pair.hard, lamp);
+                take(&pair.face, lamp * fall.at(s));
             }
             for band in &self.bands {
                 take(&band.light, share(band.flag, band.nut));
@@ -656,6 +659,25 @@ mod tests {
             keys: levels.iter().map(|l| pair(*l)).collect(),
             flag: FLAG,
             bands: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_moving_key_seen_through_the_glass_takes_the_same_flag_as_the_lip() {
+        // Reflections of the lapped face in the front glass survive the
+        // subtraction of the black pass. Check both paths independently.
+        let mut g = groups(&[0.42]);
+        let b = g.balance(&SIGHT);
+        g.flag = &[(0.0, 1.0), (180.0, 1.0)];
+        let clear = g.plate(&SIGHT, &b, 0);
+        g.flag = &[(0.0, 0.2), (180.0, 0.2)];
+        let dim = g.plate(&SIGHT, &b, 0);
+        for (x, y, ratio) in [(100, 109, 0.2), (100, 90, 1.0)] {
+            let point = SIGHT.spot(W, H, x, y);
+            assert_eq!(SIGHT.rim(point).is_some(), ratio < 1.0);
+            let light = |plate: &Img| img::srgb_decode(plate.data[(y * W + x) * 4]);
+            assert!(light(&clear) > 0.0);
+            assert!((light(&dim) / light(&clear) - ratio).abs() < 0.0001);
         }
     }
 

@@ -102,7 +102,7 @@ A tilted black disc with a machined face and a glass lip; pale dry grains, dots 
 
 ## Rim light
 
-On both plates the upper left must carry the brightest clean reflection. Check the joined plates at their actual display size after weighing the face. The lamp settings alone do not show where the reflection falls.
+On both plates the upper left must carry the brightest clean reflection. Check the joined plates at their actual display size after weighing the face. The lamp settings alone do not show where the reflection falls. Count the light reflected off the lapped face and then through the glass as well as the glass reflection itself.
 
 ## Done means
 

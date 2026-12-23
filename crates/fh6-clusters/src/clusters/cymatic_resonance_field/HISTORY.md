@@ -74,3 +74,7 @@ The render had completed after the earlier shift ended. The untracked PNGs and g
 ### 23 December 2026 · Put the key on the upper left
 
 3b38d18a includes the shared type changes. The second set put the strongest light on the near side. Adjusted all three angular profiles from the measured lamp passes in each view. Added a test for a misplaced secondary peak. The 30 recipe tests passed and Clippy finished cleanly. The measured result on the assembled runtime plates is still due. Source passes and the first assembly remain in the intake archive.
+
+### 23 December 2026 · Front glass on the moving key
+
+In the first join, a sharp patch remained on the near wall on key 1. At the strongest hood sample the direct hardware gave 0.140 in linear light. The lapped return contributed a further 2.744 before clipping. See front330.txt and hood-9b2806d1-film.png in the review folder. The balance now screens both contributions at the lip. The face and nut keep their previous light. The new test samples both regions. All 31 recipe tests and Clippy passed locally.
