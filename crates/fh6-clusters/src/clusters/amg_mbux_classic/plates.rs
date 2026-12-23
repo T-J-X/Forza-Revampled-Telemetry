@@ -10,7 +10,7 @@ use super::draw::{band, ramp, thin, turned, upright, STOPS};
 use super::geom::*;
 use super::AmgMbuxClassic;
 use fh6_kit::cluster::Setup;
-use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
+use fh6_kit::color::linear_to_srgb;
 use fh6_kit::{vec2, BlendMode, Color, Glow, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, Vec2};
 
 /// The folder under `assets/`.
@@ -54,6 +54,9 @@ const STAR: [[f32; 2]; 7] = [
     [STAR_R, 0.0],
 ];
 const STAR_R: f32 = 5.6;
+/// The red round it: the disc it comes from, its light, and how far it spreads (dial units), both fitted
+/// to the board's blurred disc.
+const STAR_RED: [f32; 3] = [2.9, 0.456, 2.16];
 const FLARE: f32 = 26.0;
 const FLARE_LIGHT: f32 = 0.55;
 /// The needle stands above its dial, so its shadow falls away from the film's key light: how far (dial
@@ -164,10 +167,9 @@ impl AmgMbuxClassic {
 
     /// What a needle at `deg` does to its dial: the light it throws on the face, on the well's wall and in
     /// the polished lip over its tip, its shadow, and the glow of its blade. All of it lies over the
-    /// hairlines and under everything else that is live. `level` is the hairlines'.
+    /// hairlines and under everything else that is live. `level` is the share of its light that shows.
     pub(super) fn draw_needle_light(&self, p: &mut Painter<'_>, deg: f32, level: f32) {
         let ink = &self.inks;
-        let level = srgb_to_linear(level);
         turned(p, deg, |p| {
             p.scoped(|p| {
                 p.set_blend(BlendMode::Add);
@@ -234,7 +236,8 @@ impl AmgMbuxClassic {
         let ink = &self.inks;
         p.scoped(|p| {
             p.translate(polar(NEEDLE_OUT - 1.0, deg));
-            p.glow(&Shape::circle(Vec2::ZERO, 2.9), ink.lit.fade(0.7), spread(3.2));
+            let [disc, light, sigma] = STAR_RED;
+            p.glow(&Shape::circle(Vec2::ZERO, disc), ink.lit.fade(light), spread(sigma));
             // It fades evenly from the middle to both of its ends.
             let half = vec2(FLARE, 0.0);
             let flare = (0..STOPS).fold(Gradient::radial(Vec2::ZERO, half.x), |g, i| {
