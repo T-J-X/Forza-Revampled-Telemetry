@@ -12,10 +12,10 @@
 //! let plate = Plate::new(outline, HOUSING)
 //!     .domed(3.6, 26.0)                                   // level, and falls to the border
 //!     .border(EdgeSpec::railed())
-//!     .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0))        // the main dial: a crisp lip
-//!     .opening(Outline::circle(pod, bar.r), EdgeSpec::opening(8.0).raised(5.0, 15.0)) // a pod swells
-//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(5.0, 18.0)) // a frame's seat
-//!     .opening(window, EdgeSpec::opening(8.0));           // a milled hole
+//!     .opening(Outline::circle(at, dial.r), EdgeSpec::rolled(3.0))          // the main dial: one crisp line
+//!     .opening(Outline::circle(pod, bar.r), EdgeSpec::opening(6.0).raised(4.0, 9.0)) // a pod swells
+//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(4.0, 12.0)) // a frame's seat
+//!     .opening(window, EdgeSpec::opening(8.0));           // a milled hole: lip, dark ledge, land
 //! s.rig = Rig::film(span);
 //! s.eye = Some([0.0, -40.0, 1300.0]);
 //! s.add(m.shell("housing", &plate)?);
@@ -24,6 +24,9 @@
 //! ```
 //!
 //! The housing's base is the dial plane (z = 0), so every part here knows its own height.
+//!
+//! Keep the metal slim: the film has 12 to 27 px of it between two openings, and on webs of 60 px the same
+//! edges look inflated. [`Outline::pocket`] cuts windows that follow the dials.
 use super::edge::{EdgeSpec, Plate};
 use super::geom::{Outline, Profile};
 use super::lens::Form;
