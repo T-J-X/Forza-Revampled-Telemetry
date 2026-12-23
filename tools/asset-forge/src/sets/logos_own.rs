@@ -13,28 +13,28 @@ use std::path::Path;
 /// The index the logo zone reads.
 const INDEX: &str = "assets/logos/logos.json";
 
-/// Puts TJX's own logo back into the index after the logo set was built, and brings the index's
-/// ledger record up to date. Does nothing when the index has it, as it has after a build that
-/// found every logo fresh.
+/// Puts TJX's own logo back into the index after the logo set was built, unless it is there, as it
+/// is after a build that found every logo fresh. The index's ledger record then says what the file
+/// holds, in both cases.
 pub fn add(ctx: &mut Ctx) -> Result<()> {
     let own = parse(&ctx.paths.forge_dir().join("data").join("logos.json"))?["own"].take();
     let path = ctx.abs(INDEX);
     let mut index = parse(&path)?;
-    if !merge(&mut index, &own) {
-        return Ok(());
-    }
+    let added = merge(&mut index, &own);
     let text = serde_json::to_string_pretty(&index).map_err(|source| ForgeError::Json {
         context: INDEX.into(),
         source,
     })? + "\n";
-    img::write_file(&path, text.as_bytes())?;
+    if added {
+        img::write_file(&path, text.as_bytes())?;
+        println!("  > logos: TJX's own logo is in the index");
+    }
     let record = ctx.ledger.records().find(|r| r.path == INDEX).cloned();
     if let Some(mut record) = record {
         record.bytes = text.len() as u64;
         record.dims = format!("{} brands", index["count"]);
         ctx.ledger.put(record);
     }
-    println!("  > logos: TJX's own logo is in the index");
     Ok(())
 }
 
@@ -65,6 +65,8 @@ fn merge(index: &mut Value, own: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ledger::{AssetRecord, Ledger};
+    use crate::paths::Paths;
     use std::path::PathBuf;
 
     fn repo() -> PathBuf {
@@ -94,6 +96,48 @@ mod tests {
         assert!(merge(&mut index, &own()), "the entry was missing");
         assert_eq!(index, shipped, "the entry, its alias and the count");
         assert!(!merge(&mut index, &own()), "a second time changes nothing");
+    }
+
+    /// The step itself, in a folder of its own: after a build that wrote the index anew, and after
+    /// one that found every logo fresh, the ledger says what the file holds.
+    #[test]
+    fn the_ledger_says_what_the_index_holds_whether_or_not_it_was_written_anew() {
+        let root = std::env::temp_dir().join(format!("forge_logos_own_{}", std::process::id()));
+        let shipped = std::fs::read_to_string(repo().join(INDEX)).expect("the index reads");
+        let shipped = shipped.replace("\r\n", "\n");
+        let source = "tools/asset-forge/data/logos.json";
+        for dir in ["tools/asset-forge/data", "assets/logos"] {
+            std::fs::create_dir_all(root.join(dir)).expect("a folder of its own");
+        }
+        std::fs::copy(repo().join(source), root.join(source)).expect("the source data");
+        // Another brand where ours would be, as the index job leaves it.
+        let without_ours = shipped.replace("\"TJX\"", "\"THEIRS\"");
+        assert_ne!(without_ours, shipped);
+
+        let paths = Paths {
+            root: root.clone(),
+            ..Paths::discover()
+        };
+        let mut ctx = Ctx::new(paths, false, None).expect("a context");
+        let ledger = Ledger::load(&repo().join("assets")).expect("the ledger");
+        let record = ledger.records().find(|r| r.path == INDEX).expect("the index's record");
+        for index in [&without_ours, &shipped] {
+            std::fs::write(root.join(INDEX), index).expect("the index");
+            ctx.ledger.put(AssetRecord {
+                dims: "91 brands".into(),
+                bytes: 43_742,
+                ..record.clone()
+            });
+            add(&mut ctx).expect("the step");
+            let text = std::fs::read_to_string(root.join(INDEX)).expect("the index reads");
+            let brands = text.matches("\"dial\":").count();
+            let now = ctx.ledger.records().next().expect("its record");
+            assert_eq!(
+                (now.dims.clone(), now.bytes),
+                (format!("{brands} brands"), text.len() as u64)
+            );
+        }
+        std::fs::remove_dir_all(&root).expect("the folder goes again");
     }
 
     #[test]
