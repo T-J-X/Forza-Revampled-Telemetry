@@ -13,7 +13,7 @@
 ## Next action
 
 **Stopped here on 2026-12-23, 01:46 UTC: the week's allowance is used up. After the reset, in this order:**
-- Read `renders\2026-12-22_look-film\plates1.log`. The render waits in the card's line until 04:12 UTC at the latest. If the log says that it gave up, put the same job in line again, once; if it ran, go on with step 1.
+- **The render ran (before 02:22 UTC, `renders\2026-12-22_look-film\plates1.log`); the recipe's own gate refused it, so nothing goes to Asset check yet.** Every scene is in the cache, so both points need no card: (1) `bar.png` has its p95 at 0.268 instead of 0.195: set `LAMPS` for the bar to the mix that has the yes; (2) each dial has 0.36 to 0.43 % of its part in one even lit tone. That was the old gate: `main`'s counts such a tone only where it fills over 30 % of its smooth area, so build asset-forge from the merged branch and run it again before changing a light. The pictures lie uncommitted in `assets/clusters/carplay_island/`; do not commit them before they pass.
 - GitHub's check of `2cb3c407` (`main` merged in, clippy clean and 78 tests green on the PC): read its result with `gh-check.sh`.
 - The lettering picture of step 2. The changed prototype, its script and the kit copy's script are in `boards\R8_3\src\letters\` on the dash's folder on D:. Build both viewers with one kit (`kit277.sh`, then `letters_build.sh`), draw cruise and limiter with each, old above new, run the glance gate on both layouts (weight 600 in the compact layout is not measured yet), then one row to Lead · Design.
 
