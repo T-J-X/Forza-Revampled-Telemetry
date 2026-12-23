@@ -30,6 +30,13 @@ const LAMP_OUT: f32 = 1e-4;
 const JEWEL_DARK: f32 = 0.2;
 /// The build-up starts with this share of its light, so it shows on its first frame.
 const GATHER_LEAST: f32 = 0.35;
+/// The clips of the scale stand between these two shares of an arm: clear of the near point, where
+/// both arms meet, and of the lens.
+const MARKS_FROM: f32 = 0.03;
+/// See [`MARKS_FROM`].
+const MARKS_TO: f32 = 0.975;
+/// More clips than any real scale has on one arm; it bounds what a bad packet can do.
+const MARKS_MOST: u16 = 16;
 /// A line of the lattice keeps its light until this many of its kind pass a second, and has none
 /// left at the second figure. A bright line that streams past flashes every pixel it crosses, and
 /// more than three flashes a second are too many (WCAG 2.3.1).
@@ -116,6 +123,28 @@ impl Scale {
     #[must_use]
     pub fn share(&self, rpm: f32) -> f32 {
         ((rpm - self.idle) / (self.limiter - self.idle)).clamp(0.0, 1.0)
+    }
+
+    /// The rpm from one clip of the scale to the next.
+    #[must_use]
+    pub fn step(&self) -> f32 {
+        match self.limiter {
+            limiter if limiter > 12_000.0 => 2000.0,
+            limiter if limiter < 6000.0 => 500.0,
+            _ => 1000.0,
+        }
+    }
+
+    /// Where the clips stand, as shares of the scale. None stands on the first 3 % of an arm or on
+    /// the last 2.5 %, beside the lens.
+    pub fn marks(&self) -> impl Iterator<Item = f32> {
+        let (scale, step) = (*self, self.step());
+        let at = |share: f32| (scale.idle + share * (scale.limiter - scale.idle)) / step;
+        let (first, last) = (at(MARKS_FROM).ceil(), at(MARKS_TO).floor());
+        (0..MARKS_MOST)
+            .map(move |i| first + f32::from(i))
+            .take_while(move |n| *n <= last)
+            .map(move |n| scale.share(n * step))
     }
 }
 
@@ -1189,6 +1218,43 @@ mod tests {
                 );
                 assert!(m.flow.drift.is_none_or(f32::is_finite));
             }
+        }
+    }
+
+    #[test]
+    fn a_clip_stands_at_every_round_figure_between_the_near_point_and_the_lens() {
+        for (idle, limiter, want) in [
+            (900.0, 8000.0, &[2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 7000.0][..]),
+            (
+                700.0,
+                4500.0,
+                &[1000.0, 1500.0, 2000.0, 2500.0, 3000.0, 3500.0, 4000.0][..],
+            ),
+            (
+                4000.0,
+                20000.0,
+                &[6000.0, 8000.0, 10000.0, 12000.0, 14000.0, 16000.0, 18000.0][..],
+            ),
+        ] {
+            let scale = Scale { idle, limiter };
+            let got: Vec<f32> = scale.marks().map(|share| idle + share * (limiter - idle)).collect();
+            assert_eq!(got.len(), want.len(), "{limiter}: {got:?}");
+            for (got, want) in got.iter().zip(want) {
+                assert!((got - want).abs() < 1.0, "{limiter}: {got}, not {want}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_senseless_scale_has_few_marks_and_all_of_them_on_the_ring() {
+        for (idle, limiter) in [
+            (0.0, 1e9),
+            (0.0, MIN_LIMITER_RPM),
+            (0.49 * MIN_LIMITER_RPM, MIN_LIMITER_RPM),
+        ] {
+            let scale = Scale { idle, limiter };
+            assert!(scale.marks().count() <= usize::from(MARKS_MOST), "{limiter}");
+            assert!(scale.marks().all(|share| (0.0..=1.0).contains(&share)), "{limiter}");
         }
     }
 }

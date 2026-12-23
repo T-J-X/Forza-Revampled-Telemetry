@@ -4,7 +4,7 @@
 
 - Stage: plates. Board R2.6 has its yes (Lead · Design, 2026-12-22 23:32 UTC: R0 PASS, no new board), and its three changes are drawn and measured on it: 321 contrast readings yes, seven moving runs clean.
 - The recipe is new since 2026-12-23: ring, clips, lens and ball in one Blender scene under the board's own studio (`geodesic_well/scene.rs`). It runs on the processor in small; its first look test on the card waits in the local line. Small processor renders of every part stand in the board's frames in `renders\look1_all_parts\`; measured on them, every part stays at or under 0.20 (95 %) and 0.35 (most) in each view, lean and light key.
-- On the branch, not on `main`: the sheet and the ring (`field.rs`), the rendered ring on the live one (`hoop.rs`), what the ball shows (`mirror.rs`), the gleam of a wire (`wire.rs`), the movers (`motion.rs`), all with tests, and the recipe for ring, clips, lens and ball. `main` is merged in (2026-12-22 22:52 UTC). `main` has only the scaffold and its eight goldens. Nothing is drawn in code yet.
+- On the branch, not on `main`: the sheet and the ring (`field.rs`), the rendered ring and its clips on the live one (`hoop.rs`), what the ball shows (`mirror.rs`), the gleam of a wire (`wire.rs`), the movers (`motion.rs`), all with tests, and the recipe for ring, clips, lens and ball. `main` is merged in (2026-12-22 22:52 UTC). `main` has only the scaffold and its eight goldens. Nothing is drawn in code yet.
 - Nothing has gone to Asset check yet.
 - The build chat works in `%USERPROFILE%\Documents\FOV and Dash digtal clusters\.claude\worktrees\frosty-bardeen-df00f1`.
 - The pages of before 2026-12-21 are in `D:\FH6\dashes\geodesic_well\archive\pages_2026-12-21\`.
@@ -27,11 +27,17 @@ The board is drawn on the CPU; the page `07 · GeodesicWell` gets the final pict
 Done when: the page holds the views, and Lead · Design has passed the masters at 1:1 (stage 4).
 - Done: no
 
+### 2b. The new lettering
+Lane: none, then a review
+The Project Lead's row of 2026-12-23 01:32 (TJX, 2026-12-22: "Way better font"): gear Albert Sans 600, cap 168; speed Albert Sans 500, cap 88, with `set_figures()`; boost and lap values Albert Sans 600, cap 40; mph, boost psi and lap 3 in Albert Sans 600, cap 30, lower case, no extra spacing. Everything else stays as passed on R2.6. `set_figures()` and `stretched()` come to `main` with pull request 277. The page: `D:\FH6\orchestrators\reviewers\modern\dashes\geodesic_well.md`, with `MODERN.md` beside it.
+Done when: one picture, old above new, has Lead · Design's yes. It is needed before the goldens.
+- Done: no
+
 ### 3. The maths, tested
 Lane: none
-The sheet, the camera, the cells, the arms, the lean, the limit to the side, the loop in the ball, the tear and its shortest time, the start-up and the crash are written with tests, in files with no `Painter`. Since 2026-12-23 also the gleam of a wire (`wire.rs`, checked against the board's own numbers) and the map that moves a picture onto the live ring with the choice of the two nearest leans (`hoop.rs`: under every load up to 3 g within 0.7 px of the line, and the tube within a sixth of its height).
+The sheet, the camera, the cells, the arms, the lean, the limit to the side, the loop in the ball, the tear and its shortest time, the start-up and the crash are written with tests, in files with no `Painter`. Since 2026-12-23 also the gleam of a wire (`wire.rs`, checked against the board's own numbers) and the map that moves a picture onto the live ring with the choice of the two nearest leans (`hoop.rs`: under every load up to 3 g within 0.7 px of the line, and the tube within a sixth of its height). The clips have a map of their own: each mark of the car's scale (`Scale::marks`) takes the nearest of the 36 and moves it to its place, fitted to the part of the arch that the eye sees (`Hoop::clip`: no corner more than a pixel off at 3 g).
 Done when: the tests of `RESEARCH.md` section 4 and the loop's numbers pass, and each mover passes at 60, 120 and 144 Hz.
-- Done: yes, 2026-12-23 (59 tests)
+- Done: yes, 2026-12-23 (63 tests)
 
 ### 4. First build, with the calm floor in it
 Lane: a build slot, the 3070, a review
@@ -52,7 +58,7 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 
 ## While you wait
 
-- **The clips on the live ring**: which of the 36 stands for each mark of the car's scale, and its place, with tests.
+- **The lit stretch of the tube** (`Hoop`): its middle line and its two tips on the picture, with tests. Draw it as strokes that carry the picture and lie over each other, never as added light: where two pieces overlap, added light doubles. So the lit picture needs the glass alone in its alpha, which is one more small pass for each lean in the recipe (`Light::Tube` with the steel held out); the glow on the steel becomes a picture of its own, added in one stroke.
 - **The matrix row** (`docs/TELEMETRY_USAGE_MATRIX.md`), in the change that draws the dash.
 
 ## Open questions

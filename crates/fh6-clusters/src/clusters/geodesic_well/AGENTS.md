@@ -56,7 +56,7 @@ You send it back when:
 - **Lattice and tear stop short of every readout and label.** This was the one condition of the pass; LAP then measured 9.1:1.
 - **Printed labels stay at or under 0.20,** in the hood view at 0.30, so that they read over a light bonnet (Lead · Design). TJX's logo: 0.57 in the middle, 0.75 at most.
 - **No road ahead.** The predicted path of the brief stays out: the dent and the ball are the picture, and WindshieldHud draws such a path (Lead · Design, 2026-12-22 07:40 UTC). Log it as a departure. The geodesics of RESEARCH.md only prove the sheet's derivatives, in the tests. No swirl from yaw.
-- **Type:** Saira Condensed 800 for the gear, Saira 300 for the speed, Titillium Web and Saira Condensed for labels. Boost hides below 0.5 psi, the lap in free roam (Lead · Design, 2026-12-22).
+- **Type** (the Project Lead, 2026-12-23, after TJX's "Way better font"; in place of R2.6's Saira and Titillium Web): Albert Sans 600, cap 168, for the gear; Albert Sans 500, cap 88, with `set_figures()` for the speed; 600, cap 40, for the boost and lap values; 600, cap 30, lower case, for mph, boost psi and lap 3. No extra spacing. Boost hides below 0.5 psi, the lap in free roam (Lead · Design, 2026-12-22).
 
 ## TJX's words on this dash
 
