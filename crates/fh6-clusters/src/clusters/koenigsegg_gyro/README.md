@@ -12,7 +12,7 @@ Status: **built, in verification** (2026-12-22): the Jesko SmartCluster recreati
   - `screen.rs`: the picture on the screen, for both layouts, and the colours at the board's levels
   - `glass.rs`: what lies on the cover glass of the full layout: the frame's shadow and one window's light
   - `mirrored.rs`: the light on the metal: which two of a part's renders it asks for, and the windows that run along the sides and round the rings
-  - `hardware.rs`: the metal round the glass: the frame's lean, the pendulum with its shadow, the driver's name in the crown, the fade at the feet and the screen's light on the airbag's ring
+  - `hardware.rs`: the metal round the glass: the frame's lean, the pendulum with its shadow, the driver's name in the crown, the fade at the feet and the screen's light on the airbag's ring; without the outside frame, the display's own rim alone (`draw_rim`)
   - `tests.rs`: both layouts recorded on wgpu's no-op device
 - `assets/clusters/koenigsegg_gyro/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/koenigsegg_gyro.rs` (four sprites: `frame`, `ring`, `meter`, `pendulum`).
 - `tests/golden/images/KoenigseggGyro_*.png` (its goldens), `docs/handover-shots/cluster-koenigsegg_gyro-*.png`, and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.

@@ -8,7 +8,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 |---|---|---|
 | Twill | `comfyui-hero-textures`, `film-grade-hardware` | The first master of seed 52011 was damaged by our own seam pass. It is made again from a new computed weave, in which every tow has its own tone and fibre; 8 px tows |
 | Recess, frame, lip, ring, glass, G-meter | `film-grade-hardware` (FG1 to FG12), `blender-hero-assets` | The table below; the bar is `03-black-titanium-G04621.png` beside photos 02 and 03 |
-| Compact layout | `automotive-hardware-parity`, `fh6-hmi-design-rules` | Board v5c has R0. In code (`geom::COMPACT`): the display at 1.37 times without its frame, the chevrons beside the gear. `draw` takes it when the host sets `layout.compact`, and the host does so once the dash has its row in `binnacle.rs` |
+| Compact layout | `automotive-hardware-parity`, `fh6-hmi-design-rules` | Board v5c has R0. In code (`geom::COMPACT`): the display at 1.37 times without its frame, the chevrons beside the gear. `draw` takes it when the host sets `layout.compact`; the dash's row in `binnacle.rs` says in which openings |
 | Movers and their tests | `instrument-motion` (IM1 and up), `rust-testing` | One file with no `Painter`, tested at 60, 120 and 144 Hz |
 | Direction check | `fh6-visual-review`, the cold reviewer, `design:design-critique` | Against the freeze list for v5b, in both orders |
 | Verify | `instrument-motion`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | A steering sweep from lock to lock, a held limiter, the live bench |
@@ -16,7 +16,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-Recipe `tools/asset-forge/src/recipes/koenigsegg_gyro.rs`. Four sprites (frame, ring, meter, pendulum), each cropped to its part and rendered at twice its size; one studio for all, each sprite with its own light levels (`LEVELS`); exposure -3 stops, light rolled off from 0.28 to 0.72; `--only look` renders each sprite once in the rest light. A file `levels.txt` in its scratch folder brings other light levels for a look test. What five look tests on 2026-12-22 taught: at a roughness of 0.10 metal smears the window it mirrors, so the metals are mirrors now (0.05 to 0.09); a reflection that starts in a point needs a window of slats that begins beside the cluster; a level crown mirrors straight up, so what hangs there decides how grey it is. And of the second round, the same day: a strip of one even light reads as grey paint, so along every strip the light runs up to one brightest place and dies away, with many short lamps, each at its own level (`hang_run`, `edge_lamps`); of two lamps in one plane a mirror shows only the first, so the sunlit half of the left window hangs 12 px nearer.
+Recipe `tools/asset-forge/src/recipes/koenigsegg_gyro.rs`. Four sprites (frame, ring, meter, pendulum), each cropped to its part and rendered at twice its size; one studio for all, each sprite with its own light levels (`LEVELS`); exposure -3 stops, light rolled off from 0.28 to 0.72, and the metal then developed about one stop darker (`develop`: frame 0.50, airbag's ring 0.415, G-meter 0.40, its bar 0.70, the lime face not at all; Orchestrator · Hypercar 2026-12-22 20:11 UTC); `--only look` renders each sprite once in the rest light. A file `levels.txt` in its scratch folder brings other light levels for a look test. What five look tests on 2026-12-22 taught: at a roughness of 0.10 metal smears the window it mirrors, so the metals are mirrors now (0.05 to 0.09); a reflection that starts in a point needs a window of slats that begins beside the cluster; a level crown mirrors straight up, so what hangs there decides how grey it is. And of the second round, the same day: a strip of one even light reads as grey paint, so along every strip the light runs up to one brightest place and dies away, with many short lamps, each at its own level (`hang_run`, `edge_lamps`); of two lamps in one plane a mirror shows only the first, so the sunlit half of the left window hangs 12 px nearer.
 
 Deepest part first. "Rendered" means: in the final plates of 2026-12-22, measured beside its photo; the verdicts stand in `HANDOVER.md`.
 
@@ -39,7 +39,7 @@ Deepest part first. "Rendered" means: in the final plates of 2026-12-22, measure
 
 ## Motion plan
 
-As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs): one value per part and frame, no clock of its own, no `Painter`; its tests step 60, 120 and 144 Hz. Positions are px round the pivot, the middle of the band. "Built" means built and tested on board v5's geometry.
+As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs): one value per part and frame, no clock but the limiter light's (`StrobeClock`), no `Painter`; its tests step 60, 120 and 144 Hz. Positions are px round the pivot, the middle of the band. "Built" means built and tested on board v5's geometry.
 
 | Part | Fixed to | Driven by | Model and constants | Drawn | Status |
 |---|---|---|---|---|---|
@@ -52,23 +52,24 @@ As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs):
 | Shift arrows | the band | rpm, shift point | fill from the tail over the last 8% before the shift point, whole at it, no attack | live | built |
 | Arrow heads | the arrows | `on_limiter`, limiter style | Strobe 10 Hz, its first frame a change: heads the shift has lit go dark first, dark ones (top gear) light up first; the dark half keeps a fifth; Breath 2 Hz, 40% deep, from its top; Steady. The only parts that strobe | live | built |
 | Rim of the band's noses | the band | `limiter_held` | one steady rise, 0.6 of the lime | live | built |
-| Chevrons | the core | shift point | whole at once, out with a time constant of 25 ms (token `shiftLights`), dark within 0.25 s; dark in top gear when the host says so | live | built |
+| Chevrons | the core | shift point | none: whole at once and out on the frame the revs fall (RL10); dark in top gear when the host says so | live | built |
 | POWER, BOOST | the ring | power, boost | `Smoothed` 0.10 s against the most the car has shown while driving: POWER's peak is the shared trip's, BOOST's the dash's own; both start again when `car_ordinal` changes | live | built |
 | Throttle, brake and G cells | the corner gauges | their raw values | none; between two cells they share one cell's light | live | built |
-| Digits | their cells | rpm, speed | hysteresis 0.8 % of the limiter (60 rpm at least) and 0.6; they tell the truth, also in a bounce | live | built |
+| Digits | their cells | rpm, speed | hysteresis 0.8 % of the limiter (60 rpm at least) and 0.6 (`common::SpeedReadout`). While the engine bounces off its limiter under power the revs rest on their highest value, and a lift, an upshift or the end of the hold lets them go on its frame (`figure_rpm`; RL13, note on rev figures) | live | built |
 | Gear | the ring | gear | `HeroGear`: whole on its first frame, token `fast` | live | built |
 
 Start-up: none. The first frame, a race start and a gap of 0.09 s or more snap every part to the telemetry. Idle: nothing moves, and `Motion::moving` is false.
 
 ## Reuse
 
-- `common::{HeroGear, VirtualLight}` and `common::label::{logo_zone, LogoVariant}`, in use. A mark is at most 220 x 44 px there; ours are 206 px long or 37 px tall, in a zone that is larger by the pictures' own margin (29 px of 1024 a side). A Koenigsegg's lettering is cut out of `koenigsegg_dial.png` by `screen::draw_maker`.
+- `common::{HeroGear, SpeedReadout, VirtualLight}` and `common::label::{logo_zone, LogoVariant}`, in use. A mark is at most 220 x 44 px there; ours are 206 px long or 37 px tall, in a zone that is larger by the pictures' own margin (29 px of 1024 a side). A Koenigsegg's lettering is cut out of `koenigsegg_dial.png` by `screen::draw_maker`.
 - `porsche_analog/hardware.rs` for the fade between renders of a turning part; `valkyrie_lmp1/mod.rs` for `POWER_TAU` and the reset on a new car.
 - The first twill master in `D:\FH6\dashes\koenigsegg_gyro\masters\comfyui\` is damaged (noise from the old seam pass): do not use it.
 - `img::cap_highlights`, then `img::box_down`, for the light's roll-off and the size (`tools/asset-forge/src/img.rs`).
 - **A light that travels must not fade over.** Two renders mixed in place show the same window twice, once faintly where it was. Where the metal is straight or round, `mirrored.rs` moves both renders to one place first; how far the light goes is read off the renders (best match row by row, what is left over under 0.005 of up to 0.08). A new render of the frame or the ring needs these numbers read again. The upper and the right lip and the G-meter still fade: their lights are too soft to show twice, stay put or change shape. Where a light runs off the end of a side, give it the distance that takes it all the way off: one that is too short leaves a step where the second render sets in (look 8, the left lip).
+- **Without the outside frame** (`housing::shown` is false) `draw_rim` shows the frame's own picture through one rounded rectangle, 15 px outside the glass (`RIM`): the lip, the groove and the thin edge beyond it. The kit's clip cannot turn with the wheel, but a shape filled with a picture can. Of the running lights only the left lip's lies inside it.
 - **The fade at the floor** is level also when the frame leans, so it cannot be baked into the frame's sprite: at 4 degrees it would sit 26 px off at the flanks. `draw_frame` sets the upright `Painter::clip` before the rotation and lays a black gradient over the feet from y 258 to 285, level as well.
-- **GPU.** p99 0.190 ms in the full layout, 0.181 in the compact one, 0.196 with the frame at 4 degrees (2026-12-22, budget 0.5). Build 1 took 0.473 with 1.67 million px of sprites for each light; today's four have 0.59 million.
+- **GPU.** p99 0.250 ms in the full layout, 0.185 in the compact one (dc91283a, 2026-12-22, budget 0.5); before the cover glass and the running light 0.190 and 0.181. Build 1 took 0.473 with 1.67 million px of sprites for each light; today's four have 0.59 million.
 
 ## Commands
 
@@ -85,12 +86,12 @@ cargo run -p mock-udp -- --scenario camera_sync --port 8000 --duration 30
 
 ## Penpot
 
-Page `07 · KoenigseggGyro` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); the ids of its 15 boards are in [README.md](README.md).
+Page `07 · KoenigseggGyro` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); the ids of its boards are in [README.md](README.md).
 
 ## Gaps
 
 - The review states never steer (`crates/fh6-clusters/src/review.rs`): ask the coordinator for one that does. Until then the tilt shows only live, with `mock-udp` and `tools/stand-in-game`.
 - The second trip figure, the distance since the last stop, starts again when a camera change builds the dash anew. The first does not.
-- KIT GAP: `Painter::clip` cuts only upright rectangles, so nothing can be clipped inside the turned frame. End the lime arcs at x -176.6 and 176.6 with strips of the ground colour.
+- KIT GAP: `Painter::clip` cuts only upright rectangles, so no group of parts can be clipped inside the turned frame. End the lime arcs at x -176.6 and 176.6 with strips of the ground colour.
 - LIBRARY GAP: `Part::extrude` has one bevel and one material, so the lip and the crown are meshes made by hand; there is no pass for a shadow alone.
 - Roll and pitch are 0 in the golden packets, so nothing on this dash uses them.

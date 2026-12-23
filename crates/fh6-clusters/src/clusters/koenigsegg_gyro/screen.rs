@@ -493,11 +493,10 @@ impl KoenigseggGyro {
 
     /// The upshift tell-tale: like the car's lamps it cannot be seen until it lights.
     fn draw_chevrons(&self, p: &mut Painter<'_>, g: &Geom, c: &Colors) {
-        let (g, level) = (g.chevrons, self.motion.revs.chevrons.level());
-        if level <= 0.0 {
+        if !self.motion.revs.shift {
             return;
         }
-        let light = c.lamp.fade(level);
+        let (g, light) = (g.chevrons, c.lamp);
         for halo in [true, false] {
             if halo && g.glow <= 0.0 {
                 continue;

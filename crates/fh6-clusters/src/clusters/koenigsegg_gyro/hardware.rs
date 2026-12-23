@@ -36,6 +36,10 @@ const FADE: f32 = 258.0;
 const HALF: f32 = 380.0;
 /// How far the frame's picture reaches under the glass, where nothing of it shows.
 const UNDER: f32 = 3.0;
+/// How far the display's own rim reaches out from the glass (px): its polished lip, 12.8 px wide, the dark
+/// groove round that and the bright edge beyond the groove. It is what stays when the driver takes the
+/// outside frame away (board v5g; Lead · Design, 2026-12-22).
+pub(super) const RIM: f32 = 15.0;
 
 /// The hub's ring: its middle, and the line on its polished shoulder that is steep enough (47 to 60
 /// degrees) to look down on the screen, 9.5 to 10.7 px inside the ring's outline.
@@ -166,7 +170,7 @@ impl KoenigseggGyro {
         match &self.art.ring {
             Some(set) => {
                 let at = rect(RING);
-                still.lay(p, set, at, [&[at]; 2], level);
+                still.lay(p, set, at, [&[Shape::rect(at)]; 2], level);
                 p.scoped(|p| {
                     p.clip(Rect::from_points(at.min, vec2(at.max.x, WINDOWS_END)), 0.0);
                     still.round(p, set, at, &WINDOWS, level);
@@ -216,7 +220,7 @@ impl KoenigseggGyro {
     fn draw_meter(&self, p: &mut Painter<'_>, still: Mix, light: f32) {
         let level = face_light::metal(self.face, METER_LIGHT[0], METER_LIGHT[1]);
         match &self.art.meter {
-            Some(set) => still.lay(p, set, rect(METER), [&[rect(METER)]; 2], level),
+            Some(set) => still.lay(p, set, rect(METER), [&[Shape::rect(rect(METER))]; 2], level),
             None => fallback_meter(p, &self.palette),
         }
         let angle = self.motion.pendulum.angle();
@@ -229,7 +233,7 @@ impl KoenigseggGyro {
             p.shadow(&bar, Shadow::new(vec2(-c, -s) * 3.0, 2.5, Color::BLACK.fade(0.5)));
             let all = Rect::from_center_size(Vec2::ZERO, Vec2::splat(PENDULUM));
             match &self.art.pendulum {
-                Some(set) => Mix::turn(angle.to_degrees()).lay(p, set, all, [&[all]; 2], level),
+                Some(set) => Mix::turn(angle.to_degrees()).lay(p, set, all, [&[Shape::rect(all)]; 2], level),
                 None => fallback_pendulum(p, &self.palette),
             }
         });
@@ -247,11 +251,11 @@ impl KoenigseggGyro {
                 p.rotate_about(angle, Vec2::ZERO);
                 match &self.art.frame {
                     Some(set) => {
-                        let parts = round_the_glass(g.glass);
+                        let parts = round_the_glass(g.glass).map(|side| side.map(Shape::rect));
                         let level = face_light::metal(self.face, FRAME_LIGHT[0], FRAME_LIGHT[1]);
                         let mix = Mix::leaning(turned, angle.to_degrees());
                         mix.lay(p, set, rect(FRAME), [&parts[0], &parts[1]], level);
-                        mix.along(p, set, rect(FRAME), level);
+                        mix.along(p, set, rect(FRAME), HALF, level);
                         mix.round(p, set, rect(FRAME), &CROWN, level);
                     }
                     None => fallback_frame(p, &self.palette, g),
@@ -268,6 +272,26 @@ impl KoenigseggGyro {
                     ramp.stop(i as f32 * 0.25, Color::BLACK.fade(*k))
                 });
             p.fill(&Shape::Polygon { points: &feet(angle) }, ramp);
+        });
+    }
+
+    /// All that is left of the metal without the outside frame: the display's own rim, which turns with
+    /// the wheel as it does in the frame. The glass covers what lies inside it.
+    pub(super) fn draw_rim(&self, p: &mut Painter<'_>, g: &Geom) {
+        let turned = self.light.angle().to_degrees() - REST_DEG;
+        let angle = self.motion.frame.angle();
+        p.scoped(|p| {
+            p.rotate_about(angle, Vec2::ZERO);
+            match &self.art.frame {
+                Some(set) => {
+                    let whole = [Shape::round_rect(g.glass.expand(RIM), g.corner_r + RIM)];
+                    let level = face_light::metal(self.face, FRAME_LIGHT[0], FRAME_LIGHT[1]);
+                    let mix = Mix::leaning(turned, angle.to_degrees());
+                    mix.lay(p, set, rect(FRAME), [&whole; 2], level);
+                    mix.along(p, set, rect(FRAME), g.glass.max.x + RIM, level);
+                }
+                None => fallback_rim(p, &self.palette, g),
+            }
         });
     }
 
@@ -319,8 +343,13 @@ fn fallback_frame(p: &mut Painter<'_>, pal: &Palette, g: &Geom) {
     );
     p.fill(&body, ink.intensity(0.006));
     p.stroke(&body, ink.intensity(0.15), Stroke::rim_px(2.0));
+    fallback_rim(p, pal, g);
+}
+
+/// The display's rim without its render.
+fn fallback_rim(p: &mut Painter<'_>, pal: &Palette, g: &Geom) {
     let lip = Shape::round_rect(g.glass.expand(11.0), g.corner_r + 8.0);
-    p.stroke(&lip, ink.intensity(0.10), Stroke::rim_px(1.5));
+    p.stroke(&lip, pal.roles.ink.intensity(0.10), Stroke::rim_px(1.5));
 }
 
 /// The top of the hub's ring without its render.

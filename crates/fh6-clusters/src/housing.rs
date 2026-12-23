@@ -32,8 +32,8 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         | ClusterTheme::AmgMbuxSupersport
         | ClusterTheme::AmgMbuxTrackPace
         | ClusterTheme::AmgMbuxClassic => Some(false),
-        // The carbon wheel face round the screen.
-        ClusterTheme::ValkyrieLmp1 => Some(true),
+        // The carbon wheel face round the screen; the steel frame round the Koenigsegg's.
+        ClusterTheme::ValkyrieLmp1 | ClusterTheme::KoenigseggGyro => Some(true),
         _ => None,
     }
 }

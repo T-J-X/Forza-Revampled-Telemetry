@@ -27,6 +27,10 @@
 //! same frame in `geom::COMPACT` (1200 × 540): 1.37 times larger, no metal, and only what still reads at
 //! that size.
 //!
+//! The outside frame is the driver's choice (the menu's housing row, on by default). Without it the
+//! display stands in its own polished rim, at the same size and place and with the same print: the frame,
+//! the airbag's ring and the G-meter on the frame's arm are gone (board v5g).
+//!
 //! Signature moments: the frame turns while the core holds level (the Jesko's gyroscope); at the
 //! shift point both lime arrows stand solid and the chevrons under the gear light; on the limiter
 //! only the arrows' heads strobe (10 Hz; lit since the shift, they start dark), the band's rim lights
@@ -50,6 +54,7 @@ use fh6_kit::{
 use crate::common::face_light::{self, FaceLight};
 use crate::common::hero_gear::HeroGear;
 use crate::common::VirtualLight;
+use crate::housing;
 
 mod geom;
 mod glass;
@@ -99,6 +104,8 @@ pub struct KoenigseggGyro {
     light: VirtualLight,
     /// The light is still on its way to where the lateral G puts it.
     light_moves: bool,
+    /// The driver shows the outside frame.
+    framed: bool,
 }
 
 impl KoenigseggGyro {
@@ -131,6 +138,7 @@ impl KoenigseggGyro {
             gear: HeroGear::new(t),
             light: VirtualLight::new(t),
             light_moves: false,
+            framed: true,
         }
     }
 
@@ -152,6 +160,7 @@ impl Cluster for KoenigseggGyro {
             PaletteSource::Custom | PaletteSource::Random(_) => *input.palette,
         };
         self.face = face_light::chosen(input.config, ClusterTheme::KoenigseggGyro);
+        self.framed = housing::shown(input.config, ClusterTheme::KoenigseggGyro);
         // The host's display face is the driver's own choice only when it is not the category's.
         let display = input.fonts.display;
         self.faces.digits = if display == self.role_display {
@@ -177,8 +186,8 @@ impl Cluster for KoenigseggGyro {
         self.light_moves = (self.light.angle() - before).abs() > LIGHT_REST;
     }
 
-    /// The full layout: the car's screen in its frame, with the G-meter. The compact one is the face of
-    /// the screen alone, 1200 × 540 px round the anchor.
+    /// The full layout: the car's screen in its frame, with the G-meter, or in its own rim alone. The
+    /// compact one is the face of the screen, 1200 × 540 px round the anchor.
     fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
         if layout.compact {
             self.draw_screen(p, &geom::COMPACT);
@@ -189,7 +198,11 @@ impl Cluster for KoenigseggGyro {
         p.scoped(|p| {
             p.translate(pivot);
             p.scale(scale);
-            self.draw_hardware(p, g);
+            if self.framed {
+                self.draw_hardware(p, g);
+            } else {
+                self.draw_rim(p, g);
+            }
             self.draw_screen(p, g);
         });
     }

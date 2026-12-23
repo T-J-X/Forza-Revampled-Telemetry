@@ -180,6 +180,68 @@ fn both_layouts_draw_every_state_of_every_car_inside_their_box() {
     }
 }
 
+/// The driver can take the outside frame away. The display then stands where it stood, with all it shows,
+/// and of the metal only its own rim is left. The switch works from one frame to the next, both ways.
+#[test]
+fn without_the_outside_frame_the_display_stays_as_it_is() {
+    const ANCHOR: Vec2 = Vec2 { x: 1920.0, y: 1835.0 };
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let mut bench = Bench::new();
+    let (on, mut off) = (AppConfig::default(), AppConfig::default());
+    assert!(housing::shown(&on, THEME), "the frame is on by default");
+    housing::set(&mut off, THEME, false);
+    // Two dashes in the same car, with their renders; only one of them ever loses its frame.
+    let mut pair = [(); 2].map(|()| {
+        let dash = KoenigseggGyro::new(&mut bench.kit.setup(&bench.device, &bench.queue, Some(&assets)));
+        (dash, Driver::new())
+    });
+    for (state, steer) in states().zip([0, 127, -127, 40].into_iter().cycle()) {
+        let packet = FH6TelemetryData {
+            steer,
+            ..state.telemetry()
+        };
+        let what = format!("{}, steer {steer}", state.name);
+        for (frames, config) in [(120, &off), (1, &on), (1, &off)] {
+            for ((dash, driver), config) in pair.iter_mut().zip([config, &on]) {
+                bench.drive(dash, driver, &packet, config, frames);
+            }
+            let [(switched, _), (framed, _)] = &pair;
+            let rim = |p: &mut Painter<'_>| {
+                p.translate(geom::FULL.pivot);
+                framed.draw_rim(p, &geom::FULL);
+            };
+            let shows = |p: &mut Painter<'_>, layout: &Layout| switched.draw(p, layout);
+            let wanted = |p: &mut Painter<'_>, layout: &Layout| {
+                if housing::shown(config, THEME) {
+                    framed.draw(p, layout);
+                } else {
+                    p.scoped(|p| {
+                        rim(p);
+                        framed.draw_screen(p, &geom::FULL);
+                    });
+                }
+            };
+            // Once round fills the atlas, so that the frames compared next were recorded with the same one.
+            bench.record(ANCHOR, shows);
+            bench.record(ANCHOR, wanted);
+            assert_eq!(bench.record(ANCHOR, shows).1, bench.record(ANCHOR, wanted).1, "{what}");
+
+            // The rim ends 15 px outside the glass, turned with the wheel round the middle of the screen.
+            let (drawn, _) = bench.record(ANCHOR, |p, _| p.scoped(rim));
+            let (s, c) = framed.motion.frame.angle().sin_cos();
+            let [x, y] = [320.0 + hardware::RIM, 192.0 + hardware::RIM];
+            let half = vec2(x * c + y * s.abs(), y * c + x * s.abs());
+            for (at, edge) in [
+                (drawn.min, vec2(1920.0, 1790.0) - half),
+                (drawn.max, vec2(1920.0, 1790.0) + half),
+            ] {
+                let off = at - edge;
+                assert!(off.x.abs() <= 2.5 && off.y.abs() <= 2.5, "{what}: {drawn:?}");
+            }
+        }
+    }
+}
+
 /// Every reading this dash carries changes both layouts (the dash gates see only the full one).
 #[test]
 fn both_layouts_show_every_live_value() {

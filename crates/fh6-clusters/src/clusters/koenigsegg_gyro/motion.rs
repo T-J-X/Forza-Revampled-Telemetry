@@ -6,9 +6,9 @@
 //! |---|---|---|
 //! | [`Motion::frame`]: frame, screen, corners, pointers | steer | 4° × tanh(steer / 40), critically damped at 12 rad/s (orch-hypercar, 2026-12-22; token `parallax`) |
 //! | [`Motion::pendulum`]: the G-meter's bar, needle and shadow | lateral G | hangs along the felt force, ±70° (RESEARCH 4.3), 0.5 s, ζ 0.6 (a guess, marked so there) |
-//! | [`Revs`]: ring cells, arrows, chevrons, noses' rim | raw rpm, shift point, limiter | none: light has no inertia; the chevrons fade out with a time constant of 25 ms and are dark within 0.25 s |
+//! | [`Revs`]: ring cells, arrows, chevrons, noses' rim | raw rpm, shift point, limiter | none: light has no inertia; what the shift or the limiter lit goes out on the frame the revs fall (RL10) |
 //! | [`Gauge`]: POWER and BOOST | power, boost, the most the car has shown while driving | `Smoothed`, 0.10 s |
-//! | [`Digits`] | rpm, speed | hysteresis, 0.8 % of the limiter (60 rpm at least) and 0.6: figures tell the truth, also in a bounce |
+//! | [`Digits`] | rpm, speed | hysteresis, 0.8 % of the limiter (60 rpm at least) and 0.6; while the engine bounces off its limiter under power the revs rest on the highest they reached ([`figure_rpm`]) |
 //! | [`Trip`] | the shared trip computer, speed | none |
 //!
 //! **On the limiter only the two arrow heads strobe.** An engine that bounces off its limiter may
@@ -47,8 +47,7 @@ const ARROW_FROM: f32 = 0.92;
 const BREATH_TOP: f32 = 0.125;
 /// The dark half of the strobe keeps a fifth of the light, so a still never looks like idle.
 const STROBE_FLOOR: f32 = 0.2;
-/// Time constant of a lamp going out (s; token `shiftLights`) and of power and boost.
-const LAMP_TAU: f32 = 0.025;
+/// Time constant of power and boost (s).
 const GAUGE_TAU: f32 = 0.10;
 /// A part this close to its target is on it.
 const REST: f32 = 1e-4;
@@ -59,6 +58,8 @@ pub(super) const RESUME_DT: f32 = 0.09;
 const REV_HOLD: f32 = 0.008;
 const RPM_HOLD: f32 = 60.0;
 const STANDS_RPM: f32 = 1.0;
+/// At this share of full throttle or less the driver has lifted.
+const LIFT: f32 = 0.5;
 /// The smallest full scales: 100 kW and 1 bar, so the first frames do not fill a gauge.
 const POWER_FLOOR_W: f32 = 100_000.0;
 const BOOST_FLOOR_BAR: f32 = 1.0;
@@ -121,32 +122,6 @@ impl Turn {
     }
 }
 
-/// A light that comes on whole on its frame and goes out in a few.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(super) struct Lamp(f32);
-
-impl Lamp {
-    fn update(&mut self, lit: bool, dt: f32, snap: bool) {
-        self.0 = if lit {
-            1.0
-        } else if snap {
-            0.0
-        } else {
-            let left = self.0 * (-dt / LAMP_TAU).exp();
-            if left < REST {
-                0.0
-            } else {
-                left
-            }
-        };
-    }
-
-    /// Its light, 0 to 1.
-    pub fn level(self) -> f32 {
-        self.0
-    }
-}
-
 /// The rev device: the screen's own ring cells, indicator arrows, chevrons and band rim. Both
 /// sides show the same (RL2).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -161,9 +136,7 @@ pub(super) struct Revs {
     pub arrows: f32,
     /// The light of the filled arrow heads: 1, and the driver's limiter light on the limiter.
     pub heads: f32,
-    /// The upshift chevrons under the gear.
-    pub chevrons: Lamp,
-    /// At the shift point.
+    /// At the shift point: the chevrons under the gear stand in full light, and go out with it.
     pub shift: bool,
     /// The limiter look: the rim round the band's noses is lit and the ring's cells calm down.
     pub look: bool,
@@ -206,7 +179,6 @@ impl Revs {
         } else {
             0.0
         };
-        self.chevrons.update(self.shift, step.dt, step.snap);
 
         // Off the limiter the heads stand whole with their arrows.
         let on = sig.limiter_light_on(style);
@@ -224,7 +196,7 @@ impl Revs {
     }
 
     fn moving(&self) -> bool {
-        self.look || (self.chevrons.level() > 0.0 && !self.shift)
+        self.look
     }
 }
 
@@ -251,9 +223,17 @@ impl Default for Digits {
     }
 }
 
+/// The revs the figures stand at: the engine's, and while it bounces off its limiter under power the
+/// highest it reached there, as the ring does (rev-limiter spec, the note on rev figures under RL13). A
+/// lift, an upshift and the end of the limiter's hold let go on their own frame.
+fn figure_rpm(sig: &Signals) -> f32 {
+    let rests = sig.limiter_held && sig.throttle > LIFT;
+    finite(if rests { sig.light_rpm() } else { sig.rpm }).clamp(0.0, 99_999.0)
+}
+
 impl Digits {
     fn update(&mut self, sig: &Signals, snap: bool) {
-        let rpm = finite(sig.rpm).clamp(0.0, 99_999.0);
+        let rpm = figure_rpm(sig);
         if snap {
             self.speed = SpeedReadout::new();
         }
@@ -491,6 +471,7 @@ mod tests {
                 gear: Gear::Forward(4),
                 sig: Signals {
                     race_on: true,
+                    throttle: 1.0,
                     shift_rpm: SHIFT,
                     limiter_rpm: MAX,
                     gear: Gear::Forward(4),
@@ -533,9 +514,9 @@ mod tests {
     }
 
     /// What the rev device shows apart from its strobe.
-    fn still(m: &Motion) -> (f32, f32, bool, f32, bool) {
+    fn still(m: &Motion) -> (f32, f32, bool, bool) {
         let r = m.revs;
-        (r.fill, r.arrows, r.shift, r.chevrons.level(), r.look)
+        (r.fill, r.arrows, r.shift, r.look)
     }
 
     #[test]
@@ -670,12 +651,12 @@ mod tests {
             let mut b = Bench::new(hz);
             b.step(8_250.0);
             let shift = still(&b.motion);
-            assert!(b.motion.revs.shift && !shift.4);
+            assert!(b.motion.revs.shift && !shift.3);
             for i in 0..b.frames(2.0) {
                 // The arrows and the chevrons hold; the ring follows the rpm.
                 b.step(if i % 2 == 0 { 8_270.0 } else { 8_230.0 });
                 let r = b.motion.revs;
-                assert_eq!((r.arrows, r.heads, r.chevrons.level()), (1.0, 1.0, 1.0));
+                assert_eq!((r.arrows, r.heads), (1.0, 1.0));
                 assert!(r.shift && !r.look, "time past the shift point is not the limiter");
             }
             let (mut lit, mut dark) = (0_i32, 0_i32);
@@ -687,7 +668,7 @@ mod tests {
                     "{hz} Hz: the first limiter frame changes nothing"
                 );
                 assert!(r.heads == 1.0 || r.heads == STROBE_FLOOR, "{hz} Hz: {}", r.heads);
-                assert_eq!(still(&b.motion), (1.0, 1.0, true, 1.0, true), "{hz} Hz, frame {i}");
+                assert_eq!(still(&b.motion), (1.0, 1.0, true, true), "{hz} Hz, frame {i}");
                 if r.heads == 1.0 {
                     lit += 1;
                 } else {
@@ -716,13 +697,14 @@ mod tests {
     }
 
     #[test]
-    fn a_bounce_off_the_limiter_moves_nothing_but_the_strobe_and_the_figures() {
+    fn a_bounce_off_the_limiter_moves_nothing_but_the_strobe() {
         for hz in RATES {
             for style in LimiterStyle::ALL {
                 for drop in [0.03, 0.05, 0.08] {
                     let mut b = Bench::styled(hz, style);
                     b.step(MAX);
-                    let (first, mut heads, mut off) = (still(&b.motion), 1.0_f32, 0);
+                    let shows = |m: &Motion| (still(m), m.digits.rpm);
+                    let (first, mut heads, mut off) = (shows(&b.motion), 1.0_f32, 0);
                     for i in 0..b.frames(2.0) {
                         // At 8 Hz: the shared limiter state goes off and on with it.
                         let t = i as f32 * b.dt;
@@ -731,12 +713,7 @@ mod tests {
                         b.step(rpm);
                         off += usize::from(!b.sig.on_limiter);
                         let what = format!("{hz} Hz, {style}, {drop}, frame {i}");
-                        assert_eq!(still(&b.motion), first, "{what}");
-                        let figure = b.motion.digits.rpm;
-                        assert!(
-                            (figure as f32 - rpm).abs() <= rpm_hold(MAX),
-                            "{what}: {figure} at {rpm}"
-                        );
+                        assert_eq!(shows(&b.motion), first, "{what}");
                         // Breath stays slow through it, and Steady steady.
                         let step = (b.motion.revs.heads - heads).abs();
                         heads = b.motion.revs.heads;
@@ -788,6 +765,23 @@ mod tests {
         }
     }
 
+    /// The figures rest only under power: off the throttle they are on the revs in the same frame, while
+    /// the limiter look still holds.
+    #[test]
+    fn a_lift_lets_the_figures_go_on_its_frame() {
+        for hz in RATES {
+            let mut b = Bench::new(hz);
+            b.step(MAX);
+            let rpm = MAX * 0.95;
+            b.step(rpm);
+            assert_eq!(b.motion.digits.rpm, MAX as i64, "{hz} Hz: a bounce under power");
+            b.sig.throttle = LIFT;
+            b.step(rpm);
+            assert_eq!(b.motion.digits.rpm, rpm.round() as i64, "{hz} Hz");
+            assert!(b.motion.revs.look, "{hz} Hz");
+        }
+    }
+
     #[test]
     fn an_upshift_ends_the_limiter_look_as_the_revs_fall() {
         let mut b = Bench::new(60.0);
@@ -801,11 +795,7 @@ mod tests {
         assert_eq!((r.heads, r.arrows), (1.0, 0.0));
         assert!(on_the_revs(&r, 6_300.0 / MAX));
         assert_eq!(b.motion.digits.rpm, 6_300);
-        for _ in 0..14 {
-            b.step(6_300.0);
-        }
-        assert_eq!(b.motion.revs.chevrons.level(), 0.0);
-        assert!(!b.motion.moving());
+        assert!(!b.motion.moving(), "nothing of it is left to go out");
     }
 
     #[test]
@@ -815,12 +805,12 @@ mod tests {
         b.step(8_300.0);
         let r = b.motion.revs;
         assert!(!r.shift && !r.look);
-        assert_eq!((r.arrows, r.zone, r.chevrons.level()), (0.0, 1.0, 0.0));
+        assert_eq!((r.arrows, r.zone), (0.0, 1.0));
         let mut dark = false;
         for i in 0..30 {
             b.step(MAX);
             let r = b.motion.revs;
-            assert!(r.look && !r.shift && r.arrows == 1.0 && r.chevrons.level() == 0.0);
+            assert!(r.look && !r.shift && r.arrows == 1.0);
             assert!(
                 i > 0 || r.heads == 1.0,
                 "dark heads light up on the limiter's first frame"
@@ -860,20 +850,24 @@ mod tests {
         assert_eq!(b.motion.digits.rpm, 3_000);
     }
 
+    /// RL9 and RL10: the shift look stands whole on the frame the revs cross its point, and all of it is
+    /// gone on the frame they fall, whether the driver lifts or shifts up.
     #[test]
-    fn a_lamp_is_whole_on_its_first_frame_and_goes_out() {
-        for hz in RATES {
-            let (dt, mut lamp) = (1.0 / hz, Lamp::default());
-            lamp.update(true, dt, false);
-            assert_eq!(lamp.level(), 1.0);
-            let mut frames = 0;
-            while lamp.level() > 0.0 {
-                let last = lamp.level();
-                lamp.update(false, dt, false);
-                assert!(lamp.level() < last);
-                frames += 1;
-            }
-            assert!((frames as f32 * dt) < 0.25, "{hz} Hz: {frames} frames");
+    fn the_shift_look_comes_and_goes_on_its_own_frame() {
+        for (hz, gear) in RATES.into_iter().flat_map(|hz| [(hz, 4), (hz, 5)]) {
+            let mut b = Bench::new(hz);
+            b.step(8_100.0);
+            assert!(!b.motion.revs.shift, "{hz} Hz");
+            b.step(SHIFT);
+            let r = b.motion.revs;
+            assert!(r.shift && (r.arrows, r.heads) == (1.0, 1.0), "{hz} Hz: {r:?}");
+            b.sig.gear = Gear::Forward(gear);
+            b.step(6_300.0);
+            let r = b.motion.revs;
+            assert!(
+                !r.shift && r.arrows == 0.0 && !r.moving(),
+                "{hz} Hz, gear {gear}: {r:?}"
+            );
         }
     }
 
@@ -1062,7 +1056,6 @@ mod tests {
                     m.revs.zone,
                     m.revs.arrows,
                     m.revs.heads,
-                    m.revs.chevrons.level(),
                     m.power.share(),
                     m.boost.share(),
                     m.corners.throttle,

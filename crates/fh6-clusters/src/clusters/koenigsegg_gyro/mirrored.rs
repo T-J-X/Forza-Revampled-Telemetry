@@ -144,7 +144,7 @@ impl Mix {
         p: &mut Painter<'_>,
         set: &[ImageId; N],
         rect: Rect,
-        parts: [&[Rect]; 2],
+        parts: [&[Shape<'_>]; 2],
         level: f32,
     ) {
         for (i, share, covers) in [(0, 1.0 - self.share, true), (1, self.share, false)] {
@@ -155,17 +155,18 @@ impl Mix {
             }
             let paint = ImagePaint::new(*image, rect).tint(tint(light, covers));
             for part in parts[i] {
-                p.fill(&Shape::rect(*part), paint);
+                p.fill(part, paint);
             }
         }
     }
 
-    /// The frame's straight sides once more, over [`Mix::lay`]: `frame` is where its pictures lie.
-    pub(super) fn along(self, p: &mut Painter<'_>, set: &[ImageId; 3], frame: Rect, level: f32) {
+    /// The frame's straight sides once more, over [`Mix::lay`]: `frame` is where its pictures lie, and
+    /// only the sides that stand no further out than `reach` are drawn.
+    pub(super) fn along(self, p: &mut Painter<'_>, set: &[ImageId; 3], frame: Rect, reach: f32, level: f32) {
         if self.share <= 0.0 {
             return;
         }
-        for run in &RUNS {
+        for run in RUNS.iter().filter(|run| run.x.iter().all(|x| x.abs() <= reach)) {
             let moves = run.moves(self);
             for zone in run.zones(self) {
                 if zone.y[1] <= zone.y[0] {
