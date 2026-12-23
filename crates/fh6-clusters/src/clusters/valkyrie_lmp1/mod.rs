@@ -114,9 +114,6 @@ const BAKED_GAIN: f32 = 0.55;
 /// The encoder arcs' share of their role's light, so the rank-4 encoders sit under the rank-3
 /// rev arc in the squint view (panel finding).
 const ENCODER_LIGHT: f32 = 0.55;
-/// A gap in `dt` longer than this (s) means the stream paused (the host caps `dt` at 0.1 s), so
-/// the next frame shows the engaged gear at rest instead of replaying an entry (as BoschDdu).
-const RESUME_DT: f32 = 0.09;
 /// The red band's opacity below the limiter.
 const RED_BAND_ALPHA: f32 = 0.55;
 /// Unlit lenses as seen on screen (the procedural face only; the render carries its own caps).
@@ -569,9 +566,6 @@ pub struct ValkyrieLmp1 {
     /// The wheel face is drawn (the OSD's Housing row); off, the screen and the lights float on
     /// black.
     face: bool,
-    /// True until the first update: a freshly built cluster (a view switch rebuilds it) snaps the
-    /// gear instead of animating an entry for a shift that did not happen.
-    fresh: bool,
     /// The limiter look of the dial and the tunnel (`Signals::limiter_held`: the car's limiter and
     /// half a second after its last frame), so an engine bouncing off the limiter never flickers
     /// them.
@@ -669,7 +663,6 @@ impl ValkyrieLmp1 {
             envelopes: [t.layout.cockpit_envelope, t.layout.hood_envelope],
             tracking: t.type_scale.label_tracking,
             face: true,
-            fresh: true,
             limiter: false,
             light_moving: false,
             power_settling: false,
@@ -714,10 +707,6 @@ impl Cluster for ValkyrieLmp1 {
     fn update(&mut self, input: &FrameInput<'_>) {
         let dt = input.dt.max(0.0);
         let sig = *input.signals;
-        // A fresh build, a race edge (the OSD closing, a menu) or a gap in the stream shows the
-        // engaged gear at rest.
-        let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
-        self.fresh = false;
         self.sig = sig;
         self.limiter = sig.limiter_held;
         self.palette = *input.palette;
@@ -774,12 +763,8 @@ impl Cluster for ValkyrieLmp1 {
             LimiterStyle::Steady,
         );
         self.limiter_lamps.update(&sig, dt, input.limiter_style);
-        if snap {
-            self.gear.snap(sig.gear);
-        } else {
-            // Steady on the limiter in every style: the flash is the strip's (RL20).
-            self.gear.update(sig.gear, 0.0, dt);
-        }
+        // Steady on the limiter in every style: the flash is the strip's (RL20).
+        self.gear.update(sig.gear, 0.0, dt);
         self.speed.update(sig.speed);
 
         // A new car starts a new power peak.

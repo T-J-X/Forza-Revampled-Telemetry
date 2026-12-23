@@ -96,10 +96,6 @@ const RESUME_DT: f32 = 0.09;
 /// A two-character gear ("10") is drawn at this share of the gear cap, so it stays inside the
 /// magnifier's view and clear of the "+".
 const TWO_DIGIT_GEAR: f32 = 0.65;
-/// A cluster built mid-race settles the gear glyph's entry motion in this many steps of this
-/// length (s) before its first draw.
-const GEAR_SETTLE_STEPS: u32 = 30;
-const GEAR_SETTLE_DT: f32 = 1.0 / 60.0;
 /// Below this throttle the driver has lifted, and the power and boost scales may re-range.
 const RANGE_LIFT: f32 = 0.2;
 /// The window rim's flash on a gear change (s, linear fade).
@@ -778,13 +774,11 @@ impl Cluster for PorscheAnalog {
         self.turn.update(self.scale_goal, dt);
 
         // The gear first: a gear change ends any limiter hold and, for a moment, the needle's
-        // feed-forward. Snapped frames show the engaged gear at rest, with no entry motion, no
-        // rim flash and no upshift quiet: the glyph's motion is settled before the first draw.
+        // feed-forward. Snapped frames show the engaged gear with no rim flash and no upshift
+        // quiet.
         let rpm = if sig.rpm.is_finite() { sig.rpm.max(0.0) } else { 0.0 };
         if snap {
-            for _ in 0..GEAR_SETTLE_STEPS {
-                self.gear.update(sig.gear, 0.0, GEAR_SETTLE_DT);
-            }
+            self.gear.snap(sig.gear);
         } else {
             let changed = sig.gear != self.gear.gear();
             // No limiter pulse: on this dash the limiter is the lenses' job.
