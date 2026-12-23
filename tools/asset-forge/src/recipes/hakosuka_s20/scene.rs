@@ -12,14 +12,15 @@
 use super::print::figure;
 use crate::error::Result;
 use crate::hero::edge::{EdgeSpec, Plate};
-use crate::hero::film::{cover_glass, void};
+use crate::hero::film::void;
 use crate::hero::frame::Frame;
 use crate::hero::geom::{Mesh, Outline, Profile};
+use crate::hero::hand::HandSpec;
 use crate::hero::lens::channel;
 use crate::hero::lettering::{Face, Mark};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::Rig;
+use crate::hero::rig::{Light, Rig};
 use crate::hero::{Passes, Scene};
 use std::f32::consts::FRAC_PI_2;
 
@@ -68,10 +69,10 @@ const BIG: Cowl = Cowl {
     sheet: 172.0,
     cone: 206.0,
     ring: 209.0,
-    throat: 236.0,
-    lip: 248.0,
+    throat: 226.0,
+    lip: 249.0,
     foot: 251.0,
-    high: 82.0,
+    high: 86.0,
 };
 const LITTLE: Cowl = Cowl {
     sheet: 55.0,
@@ -133,8 +134,8 @@ fn polar(at: [f32; 2], r: f32, deg: f32) -> [f32; 2] {
 
 /// Black padded vinyl with its pebble.
 fn vinyl() -> Mat {
-    mat::leather([0.018, 0.018, 0.019], 3.0)
-        .rough(0.40)
+    mat::leather([0.012, 0.012, 0.0126], 5.6)
+        .rough(0.36)
         .set("sheen", 0.0)
         .named("vinyl")
 }
@@ -142,11 +143,11 @@ fn vinyl() -> Mat {
 /// The matt printed sheet: a fine even grain and no gleam.
 fn sheet() -> Mat {
     Mat::new("metal", "sheet")
-        .color([0.036, 0.036, 0.037])
-        .rough(0.62)
+        .color([0.042, 0.042, 0.043])
+        .rough(0.52)
         .set("metallic", 0.0)
         .set("finish", "bead")
-        .set("grain", 1.6)
+        .set("grain", 2.0)
 }
 
 fn plastic(name: &str, level: f32, rough: f32) -> Mat {
@@ -164,19 +165,21 @@ fn white() -> Mat {
 fn cowl(name: &str, at: [f32; 2], c: Cowl) -> Vec<Part> {
     let up = c.rise();
     let cone = Profile::new().sharp(c.sheet - 0.4, -0.7, 0).sharp(c.cone + 0.1, up, 0);
+    let half = 0.5 * (c.ring - c.cone) / 1.5;
     let ring = Profile::new()
         .sharp(c.cone, up - 1.0, 0)
-        .round(c.cone, up + 1.8, 0, 0.9)
-        .round(c.ring, up + 1.8, 0, 0.9)
+        .round(c.cone, up + 1.8, 0, 1.4 * half)
+        .round(c.ring, up + 1.8, 0, 1.4 * half)
         .sharp(c.ring, up - 4.0, 0);
-    let (inside, outside) = if c.sheet > 100.0 { (12.0, 8.5) } else { (1.8, 2.1) };
+    // The lip is a padded roll: it takes the lamp on one flank and is dark on the other.
+    let (inside, outside) = if c.sheet > 100.0 { (11.0, 11.0) } else { (1.9, 1.9) };
     let hood = Profile::new()
         .sharp(c.ring - 0.2, up - 1.5, 0)
         .round(c.throat, c.high, 0, inside)
-        .round(c.lip + 2.0, c.high, 0, outside)
+        .round(c.lip, c.high, 0, outside)
         .sharp(c.foot, 0.0, 0);
     let gloss = mat::piano_black().rough(0.05).set("coat", 0.0).named("cone");
-    let bright = mat::polished(metal::STEEL).rough(0.12).named("ring");
+    let bright = mat::polished(metal::STEEL).rough(0.18).named("ring");
     vec![
         Part::lathe(&format!("{name}_cone"), at, 0.0, cone.build(), vec![gloss]),
         Part::lathe(&format!("{name}_ring"), at, 0.0, ring.build(), vec![bright]),
@@ -437,20 +440,23 @@ fn placed(points: &[[f32; 2]], at: [f32; 2], deg: f32) -> Outline {
     Outline::closed(turned.collect())
 }
 
-/// A pointer at `deg`: an orange bar with a rounded tip, from `tail` px behind the pivot to `tip`.
-fn pointer(name: &str, at: [f32; 2], deg: f32, [tail, tip, wide]: [f32; 3], z: f32) -> Part {
-    let h = 0.5 * wide;
-    let mut right = vec![[0.7 * h, tail - 1.0], [h, tail - 2.4], [h, -(tip - 1.5 * wide)]];
-    let (from, to, by) = (-(tip - 1.5 * wide), -tip, -(tip - 0.45 * wide));
-    right.extend((1..8).map(|i| {
-        let t = i as f32 / 8.0;
-        let bend = |a: f32, b: f32, c: f32| (1.0 - t).powi(2) * a + 2.0 * t * (1.0 - t) * b + t * t * c;
-        [bend(h, 0.92 * h, 0.0), bend(from, by, to)]
-    }));
-    let left = right.iter().rev().map(|p| [-p[0], p[1]]);
-    let points: Vec<[f32; 2]> = right.iter().copied().chain([[0.0, -tip]]).chain(left).collect();
+/// A pointer at `deg`: an orange blade with two flanks and a blunt tip, from `tail` px behind the pivot
+/// to `tip`, its foot `z` px over the sheet.
+fn pointer(name: &str, at: [f32; 2], deg: f32, [tail, tip, wide]: [f32; 3], z: f32) -> Result<Vec<Part>> {
     let paint = mat::ink([0.86, 0.30, 0.010]).rough(0.34).named("pointer");
-    Part::extrude(name, placed(&points, at, deg), z, 0.38 * wide, 0.15 * wide, paint)
+    let blade = HandSpec {
+        tail,
+        point: 0.36 * wide,
+        shoulder: 1.25 * wide,
+        hub: 0.0,
+        ridge: 0.30 * wide,
+        ..HandSpec::new(tip, wide, paint)
+    };
+    let turned = |mut p: Part| {
+        p.at = at;
+        p.rotated(deg)
+    };
+    Ok(blade.parts(name, z)?.into_iter().map(turned).collect())
 }
 
 /// The hub over a large pointer: a bright collar round a flat grey cap.
@@ -460,11 +466,11 @@ fn hub(name: &str, at: [f32; 2]) -> Vec<Part> {
         .round(13.6, 21.5, 0, 1.3)
         .round(17.5, 21.5, 0, 1.9)
         .sharp(17.5, 6.0, 0);
-    let bright = mat::polished(metal::STEEL).rough(0.10).named("collar");
-    let cap = plastic("hub_cap", 0.055, 0.36);
+    let bright = mat::polished(metal::STEEL).rough(0.18).named("collar");
+    let cap = [plastic("hub_cap", 0.050, 0.34), plastic("hub_seat", 0.006, 0.5)];
     vec![
         Part::lathe(&format!("{name}_collar"), at, 0.0, collar.build(), vec![bright]),
-        Part::face(&format!("{name}_cap"), at, 19.0, 13.8, cap),
+        Part::dome(&format!("{name}_cap"), at, 17.4, 13.4, 2.6, 0.0, cap),
     ]
 }
 
@@ -515,7 +521,7 @@ fn jewel() -> Vec<Part> {
         .round(14.0, 6.0, 0, 1.0)
         .round(17.5, 6.0, 0, 1.7)
         .sharp(17.5, 0.0, 0);
-    let bright = mat::polished(metal::STEEL).rough(0.10).named("collar");
+    let bright = mat::polished(metal::STEEL).rough(0.18).named("collar");
     let glass = mat::piano_black()
         .color([0.012, 0.011, 0.010])
         .rough(0.05)
@@ -542,7 +548,7 @@ fn small_plate(name: &str, [x, y]: [f32; 2]) -> Part {
         let a = end + (std::f32::consts::PI - 2.0 * end) * i as f32 / 40.0;
         [x + 54.0 * a.cos(), y + 54.0 * a.sin()]
     }));
-    let satin = plastic("small_plate", 0.030, 0.42);
+    let satin = plastic("small_plate", 0.020, 0.42);
     Part::extrude(name, Outline::closed(line), PLATE[0], PLATE[1], 1.0, satin)
 }
 
@@ -566,13 +572,36 @@ fn slot(gear: char) -> Result<Vec<Part>> {
     ])
 }
 
+/// The film's light for a black cabin. A painted sheet and vinyl return a fiftieth of what falls on them,
+/// so the exposure stands three and a half stops over the film's. The metal would clip there: it mirrors the lamps
+/// themselves. So the key is wider at the same power, which lights the sheets as strongly and is less
+/// bright in a mirror, and the big soft lights stand on the key's side only and are faint: a lip or a
+/// ring takes one gleam there, and it dies away on the other side.
+fn light() -> Rig {
+    let mut r = Rig::film(1480.0).at(0.0, -20.0, 0.0);
+    for l in &mut r.lights {
+        match l.name {
+            "key" => l.size = l.size.map(|v| v * 2.2),
+            "cyc_n" | "cyc_w" => l.power *= 0.12,
+            "cyc_e" | "cyc_s" => l.power *= 0.02,
+            "rim" => l.power *= 0.15,
+            "kick" => l.power *= 0.10,
+            "sky" | "sky2" => l.power *= 0.5,
+            _ => {}
+        }
+    }
+    r.hdri *= 0.5;
+    r.exposure = -1.0;
+    r
+}
+
 /// All the instruments, showing `shown`.
 pub fn unit(shown: &Shown) -> Result<Scene> {
     let mut s = Scene::new(
         "hakosuka_s20_unit",
         Frame::rect(-740.0, -290.0, 1480.0, 560.0).scaled(2.0),
     );
-    s.rig = Rig::film(1480.0).at(0.0, -20.0, 0.0);
+    s.rig = light();
     s.eye = Some([0.0, -20.0, 1300.0]);
     s.passes = Passes::BEAUTY;
     s.swing.clear();
@@ -586,7 +615,7 @@ pub fn unit(shown: &Shown) -> Result<Scene> {
             s.parts.extend(screw(&name, [at[0] + dx, at[1] - 0.06 * T], turn));
         }
         let bar = [0.29 * T, 0.885 * T, 8.0];
-        s.add(pointer(&format!("{name}_pointer"), at, deg, bar, 11.0));
+        s.parts.extend(pointer(&format!("{name}_pointer"), at, deg, bar, 11.0)?);
         s.parts.extend(hub(&format!("{name}_hub"), at));
     }
     for (i, at) in SMALL.into_iter().enumerate() {
@@ -600,8 +629,9 @@ pub fn unit(shown: &Shown) -> Result<Scene> {
         ));
         s.parts.extend(cowl(name, at, LITTLE));
         let pivot = [at[0], at[1] + PIVOT];
-        let bar = [-14.0, REACH - 1.0, 5.6];
-        s.add(pointer(&format!("{name}_pointer"), pivot, shown.small[i], bar, 5.0));
+        let bar = [4.0, REACH - 1.0, 5.6];
+        s.parts
+            .extend(pointer(&format!("{name}_pointer"), pivot, shown.small[i], bar, 3.4)?);
         s.add(small_plate(&format!("{name}_plate"), at));
     }
     let [x, y] = TACH;
@@ -705,21 +735,47 @@ pub fn lamps(shown: &Shown) -> Result<Scene> {
     Ok(s.light_pass())
 }
 
-/// What the glass of the six dials mirrors: the same room, with nothing under the glass.
+/// How far the cover glasses are rolled down at their rim, degrees: flat in the middle, steeper and
+/// steeper outwards.
+const GLASS_RIM: f32 = 13.4;
+
+/// Tilt of a cover glass of radius `rim`, `r` px from its middle, degrees.
+fn glass_tilt(r: f32, rim: f32) -> f32 {
+    GLASS_RIM * (r / rim).powi(4)
+}
+
+/// What the cover glasses mirror, alone on black: the cluster lays it over the dials as light. A flat
+/// glass seen from straight above mirrors the ceiling evenly, as a veil. These are rolled down at the
+/// rim, so the one window in front of them stands as a crescent over the upper left of each cone, and
+/// ends before the sheet: nothing falls on the live data. The two faces of a glass return 8 %.
 pub fn glass(shown: &Shown) -> Result<Scene> {
     let mut s = unit(shown)?;
     s.name.push_str("_glass");
     s.parts = s.parts.into_iter().map(Part::unseen).collect();
+    let mirror = mat::polished([0.080, 0.081, 0.083]).rough(0.04).named("glass");
     for (i, at) in [TACH, SPEEDO].into_iter().chain(SMALL).enumerate() {
         let c = if i < 2 { BIG } else { LITTLE };
-        s.add(Part::face(
+        let high = GLASS_RIM.to_radians().tan() * c.cone / 5.0;
+        let mut dome = Profile::new();
+        for k in 0..=64 {
+            let t = k as f32 / 64.0;
+            dome = dome.line(c.cone * t, high * (1.0 - t.powi(5)), 0, false);
+        }
+        s.add(Part::lathe(
             &format!("glass_{i}"),
             at,
             c.rise() + 0.6,
-            c.cone,
-            cover_glass(),
+            dome,
+            vec![mirror.clone()],
         ));
     }
+    // From 13 degrees off the zenith to 27: what the glass shows between the sheet's edge and its rim.
+    // So far away that all six glasses see it at the same angle.
+    let window = Light::strip("window", -135.0, 70.0, 39_000.0, 36_000.0, 9_600.0, 0.15);
+    s.rig.lights = vec![window];
+    s.rig.hdri = 0.0;
+    // Every glass as seen by an eye in front of it, so that the window stands at one place on all six.
+    s.eye = None;
     Ok(s)
 }
 
@@ -767,6 +823,15 @@ mod tests {
         assert!(gap(TACH, SMALL[1], BIG.foot + LITTLE.foot) >= 10.0);
         // The slot stands between the hoods.
         const { assert!(SPEEDO[0] - BIG.foot - 0.5 * SLOT[2] >= 9.9) };
+    }
+
+    /// The window's upper edge, 13 degrees off the zenith, shows outside every sheet.
+    #[test]
+    fn the_glass_mirrors_nothing_over_the_scales() {
+        for c in [BIG, LITTLE] {
+            assert!(2.0 * glass_tilt(c.sheet, c.cone) <= 13.05, "{c:?}");
+            assert!(2.0 * glass_tilt(c.cone, c.cone) > 20.0);
+        }
     }
 
     /// Every lamp burns in one channel, and no print or pointer is left in the light layer.
@@ -819,6 +884,10 @@ mod tests {
             for s in [&whole, &print, &glass, &lamps] {
                 let text = serde_json::to_string(&s.to_json(&dir)).unwrap();
                 std::fs::write(dir.join(format!("hero_{}.json", s.name)), text).unwrap();
+            }
+            for (name, s) in [("sketch", &whole), ("sketch_glass", &glass)] {
+                let plate = crate::hero::sketch::draw(s).unwrap();
+                crate::img::save_png(&plate, &dir.join(format!("{name}.png")), false, true).unwrap();
             }
         }
     }

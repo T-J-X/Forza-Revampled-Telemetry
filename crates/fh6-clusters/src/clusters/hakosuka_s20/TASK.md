@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: Blender round, first look test (in line for the card since 22:25 UTC on 2026-12-22). Board r6 has its R0 PASS (Lead · Design, 2026-12-22 21:55 UTC, six times yes; `boards\r6\review_lead-design\FINDINGS.md`), with three sizes changed at 22:07 UTC (item 1).
+- Stage: Blender round, second look test (in line for the card since 00:10 UTC on 2026-12-23; the first one was a no beside the film, HISTORY.md). Board r6 has its R0 PASS (Lead · Design, 2026-12-22 21:55 UTC, six times yes; `boards\r6\review_lead-design\FINDINGS.md`), with three sizes changed at 22:07 UTC (item 1).
 - TJX, in this dash's chat: "start board r6 now" (2026-12-22, about 20:05 UTC) and "Yeah" to the Blender round as the next step (about 22:00 UTC). So this dash may put one look test of up to 5 minutes in line with merge priority (BRIEFING section 3). After Lead · Design's yes to the look test the full plate round goes at merge priority too, in runs of at most 20 minutes (Lead · Efficiency, 22:29 UTC).
 - On the branch, not on `main`: the whole instrument set as one 3D scene, `tools/asset-forge/src/recipes/hakosuka_s20/scene.rs`, with `print.rs` for the car's figures; and Tools · Blender's film library, merged from `claude/tools-blender-film` (draft PR 268), which has to reach `main` before this dash. The recipe file itself still draws the parts at r5 sizes. The dash's models are written and tested (`scale.rs`, `counter.rs`, `drum.rs`, `needles.rs`, `lamps.rs`); nothing draws them, so `mod.rs` still shows the scaffold, as on `main` (`9cdcf267`).
 - GitHub's check of `d017c5b6` (run 51152872969, 2026-12-22): every test and every build green; `lint` red on the formatting of two inherited recipes, `glyph_dot_matrix.rs` and `synthwave_outrun.rs`. Leave both as they are: they do not come along to the final branch.
@@ -10,7 +10,7 @@
 
 ## Next action
 
-Look at the look test in `D:\FH6\dashes\hakosuka_s20\renders\` beside TJX's film (`beside_film.py`) and answer the film question first. Then change light, heights or finishes with `asset-forge hero-scene` and no build, and put the next look test in line. The scene files are written by `HAKOSUKA_SCENES=<folder> cargo test -p asset-forge hakosuka`, through `work-build.sh`.
+Look at look test 2 in `D:\FH6\dashes\hakosuka_s20\renders\2026-12-23_look-2\` beside TJX's film (`beside_film.py`) and answer the film question first. Then change light, heights or finishes with `asset-forge hero-scene` and no build, and put the next look test in line. The scene files are written by `HAKOSUKA_SCENES=<folder> cargo test -p asset-forge hakosuka`, through `work-build.sh`, with a sketch of the plate and of the glass beside them (half a minute on the processor): settle shape and light there, and only then on the card.
 
 ## Left, in order
 
