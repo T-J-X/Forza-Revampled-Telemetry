@@ -63,8 +63,9 @@ pub fn run(paths: &Paths, cpu_ok: bool) -> Result<()> {
 /// cookbook materials, each on the part it is made for, 4096 × 4096, rest key; and the machined edge,
 /// 512 px of a dash at 4x under all three light keys ([`SWUNG`]); and the lens set, unlit under the
 /// three keys and as a light pass ([`LENSES`]); three hands with the light from three sides
-/// ([`HANDS`]); and a dial with cut and raised lettering ([`LETTERS`]).
-pub const PROOFS: [&str; 9] = [
+/// ([`HANDS`]); a dial with cut and raised lettering ([`LETTERS`]); and the ready parts of the film put
+/// together ([`super::film_proof`]), the picture to lay beside the film.
+pub const PROOFS: [&str; 10] = [
     "polished_bezel",
     "sunray_dial",
     "knurled_crown",
@@ -74,6 +75,7 @@ pub const PROOFS: [&str; 9] = [
     LENSES,
     HANDS,
     LETTERS,
+    super::film_proof::NAME,
 ];
 
 /// The proof that is also rendered at both swing keys: an edge has to be judged as the light moves.
@@ -505,6 +507,9 @@ fn hand_proof() -> Result<super::Scene> {
 /// Renders proof `name` into `<out_dir>/<name>/`, copies the plate to `<out_dir>/<name>.png`
 /// and writes `<out_dir>/<name>.txt` with recipe, seed, device, time and plate stats.
 pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()> {
+    if name == super::film_proof::NAME {
+        return super::film_proof::render(paths, out_dir);
+    }
     let (mut s, recipe) = proof_scene(name).ok_or_else(|| {
         tool_err(
             "hero-proof",
@@ -598,7 +603,7 @@ mod tests {
 
     #[test]
     fn every_proof_builds_its_scene() {
-        for name in PROOFS {
+        for name in PROOFS.iter().filter(|n| **n != super::super::film_proof::NAME) {
             assert!(proof_scene(name).is_some(), "{name}");
         }
         assert!(proof_scene("no_such_proof").is_none());

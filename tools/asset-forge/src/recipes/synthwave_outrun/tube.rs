@@ -6,7 +6,7 @@
 use crate::hero::frame::Frame;
 use crate::hero::geom::Mesh;
 use crate::hero::mat::{self, Mat};
-use crate::hero::part::Part;
+use crate::hero::part::{Part, Seen};
 use crate::hero::rig::Rig;
 use crate::hero::{Passes, Scene};
 use std::path::Path;
@@ -395,7 +395,7 @@ impl Tube {
         // the tube and deposit in the light paths, but never photograph
         // their reflections of the calibration sun, horizon or digit.
         for part in &mut scene.parts {
-            part.unseen = part.name != "moulding";
+            part.seen = if part.name == "moulding" { Seen::Yes } else { Seen::No };
         }
         let mut patch = |name: &str, bounds: [f32; 4], colour: [f32; 3], strength: f32| {
             let source = self.surface(bounds, 0.20, 0.);
@@ -734,13 +734,13 @@ mod tests {
     fn only_the_moulding_can_receive_light_on_camera() {
         for view in VIEWS {
             for original in [view.scene(Path::new("stock")), view.rim(Path::new("stock"))] {
-                assert!(original.parts.iter().all(|p| !p.unseen));
+                assert!(original.parts.iter().all(|p| p.seen == Seen::Yes));
                 let scene = view.light(original);
-                let mut visible = scene.parts.iter().filter(|p| !p.unseen);
+                let mut visible = scene.parts.iter().filter(|p| p.seen == Seen::Yes);
                 assert_eq!(visible.next().unwrap().name, "moulding");
                 assert!(visible.next().is_none());
                 for name in ["picture_tube", "phosphor_bed"] {
-                    assert!(scene.parts.iter().any(|p| p.name == name && p.unseen));
+                    assert!(scene.parts.iter().any(|p| p.name == name && p.seen == Seen::No));
                 }
             }
         }
@@ -783,7 +783,7 @@ mod tests {
             let mut labels = std::collections::BTreeSet::new();
             let mut counts = [0; 3];
             for panel in emitters {
-                assert!(panel.unseen);
+                assert_eq!(panel.seen, Seen::No);
                 assert!(labels.insert(&panel.name));
                 let mat = &panel.mats[0].v;
                 assert_eq!(mat["kind"], "emission");

@@ -27,6 +27,29 @@ pub enum Shape {
     Mesh(Mesh),
 }
 
+/// How a part is in the picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Seen {
+    /// As it is.
+    #[default]
+    Yes,
+    /// Not at all, yet it shades the others and they mirror it.
+    No,
+    /// Only the shadow that falls on it: black, as strong as the shadow is deep.
+    Shadow,
+    /// As a hole: it hides what lies behind it, and shades and is mirrored as ever.
+    Hole,
+}
+
+/// The lip of a round rim: where a plate's edge has to gleam on one side and go dark on the other.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lip {
+    /// Centre (local px).
+    pub at: [f32; 2],
+    /// From the opening to the end of the roll (px).
+    pub r: [f32; 2],
+}
+
 /// One part.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Part {
@@ -42,9 +65,10 @@ pub struct Part {
     pub shape: Shape,
     /// Material per slot.
     pub mats: Vec<Mat>,
-    /// The camera looks through it, yet it shades the others and they mirror it: what stands round a
-    /// moving part in the moving part's own picture.
-    pub unseen: bool,
+    /// How it is in the picture.
+    pub seen: Seen,
+    /// Its round lips, for the gate's rim test.
+    pub lips: Vec<Lip>,
 }
 
 impl Part {
@@ -56,7 +80,8 @@ impl Part {
             rot: 0.0,
             shape,
             mats,
-            unseen: false,
+            seen: Seen::Yes,
+            lips: Vec::new(),
         }
     }
 
@@ -196,13 +221,29 @@ impl Part {
             );
             return Err(crate::error::tool_err("machined plate", why));
         }
-        Ok(Self::mesh(name, [0.0, 0.0], z, plate.mesh()?, mats.to_vec()))
+        let mut part = Self::mesh(name, [0.0, 0.0], z, plate.mesh()?, mats.to_vec());
+        part.lips = plate
+            .openings
+            .iter()
+            .filter_map(|(hole, edge)| {
+                hole.as_circle().map(|(at, r)| Lip {
+                    at,
+                    r: [r, r + edge.width],
+                })
+            })
+            .collect();
+        Ok(part)
     }
 
     /// A round machined rim with the same edge towards the dial. Slots: lip, ledge, land, wall, face.
     #[must_use]
     pub fn rim(name: &str, at: [f32; 2], z: f32, rim: Rim, mats: [Mat; 5]) -> Self {
-        Self::lathe(name, at, z, rim.profile(), mats.to_vec())
+        let mut part = Self::lathe(name, at, z, rim.profile(), mats.to_vec());
+        part.lips.push(Lip {
+            at,
+            r: [rim.r_in, rim.r_in + rim.inner.width],
+        });
+        part
     }
 
     /// A mesh part (needles, stitches).
@@ -222,7 +263,15 @@ impl Part {
     /// dial, bezel and bridge unseen is lit as it is in the car, on a clear ground.
     #[must_use]
     pub fn unseen(mut self) -> Self {
-        self.unseen = true;
+        self.seen = Seen::No;
+        self
+    }
+
+    /// Only the shadow that falls on it, black with the shadow as its alpha: see
+    /// [`super::Scene::shadow_pass`].
+    #[must_use]
+    pub fn shadow_only(mut self) -> Self {
+        self.seen = Seen::Shadow;
         self
     }
 
@@ -269,8 +318,14 @@ impl Part {
             }
         }
         // Only when set, so the parts of finished plates keep their JSON.
-        if let (true, Some(o)) = (self.unseen, out.as_object_mut()) {
-            o.insert("unseen".into(), true.into());
+        let how = match self.seen {
+            Seen::Yes => None,
+            Seen::No => Some("unseen"),
+            Seen::Shadow => Some("catcher"),
+            Seen::Hole => Some("holdout"),
+        };
+        if let (Some(how), Some(o)) = (how, out.as_object_mut()) {
+            o.insert(how.into(), true.into());
         }
         out
     }

@@ -471,6 +471,44 @@ impl Outline {
         Self { points }.dedup()
     }
 
+    /// A circle, with sides of about 4 px (they stand off the true circle by 0.01 px at a radius of 200).
+    #[must_use]
+    pub fn circle(at: [f32; 2], r: f32) -> Self {
+        let n = ((r * PI * 0.5).ceil() as usize).clamp(48, 720);
+        Self::closed(
+            (0..n)
+                .map(|k| {
+                    let a = TAU * k as f32 / n as f32;
+                    [at[0] + r * a.cos(), at[1] + r * a.sin()]
+                })
+                .collect(),
+        )
+    }
+
+    /// Centre and radius when the outline is a circle.
+    #[must_use]
+    pub fn as_circle(&self) -> Option<([f32; 2], f32)> {
+        let n = self.points.len() as f32;
+        if self.points.len() < 24 {
+            return None;
+        }
+        let sum = self.points.iter().fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]);
+        let c = [sum[0] / n, sum[1] / n];
+        let far = |p: &[f32; 2]| (p[0] - c[0]).hypot(p[1] - c[1]);
+        let r = self.points.iter().map(far).sum::<f32>() / n;
+        let round = self.points.iter().all(|p| (far(p) - r).abs() < 0.05 + 0.001 * r);
+        round.then_some((c, r))
+    }
+
+    /// The same outline `by` px further on.
+    #[must_use]
+    pub fn moved(mut self, by: [f32; 2]) -> Self {
+        for p in &mut self.points {
+            *p = [p[0] + by[0], p[1] + by[1]];
+        }
+        self
+    }
+
     /// The smooth union of circles `(cx, cy, r)`, filleted with blend width `k` px, sampled at
     /// `n` angles from `(ox, oy)` (the shape must be star-shaped from there).
     #[must_use]
@@ -488,6 +526,14 @@ impl Outline {
             .map(|&(cx, cy, r)| ((cx - origin.0).powi(2) + (cy - origin.1).powi(2)).sqrt() + r + k)
             .fold(0.0_f32, f32::max)
             * 1.5;
+        Self::traced([origin.0, origin.1], reach, n, sdf)
+    }
+
+    /// The outline of a shape given as a distance (`field`, 0 or less inside it), found at `n` angles
+    /// from `origin` and at most `reach` px away. The shape must be star-shaped from there. Put a
+    /// housing together from circles and boxes with [`smin`], and its fillets come by themselves.
+    #[must_use]
+    pub fn traced(origin: [f32; 2], reach: f32, n: usize, field: impl Fn(f32, f32) -> f32) -> Self {
         let mut points = Vec::with_capacity(n);
         for i in 0..n {
             let a = TAU * i as f32 / n as f32;
@@ -497,7 +543,7 @@ impl Outline {
             let mut lo = 0.0;
             for s in 1..=steps {
                 let t = reach * s as f32 / steps as f32;
-                if sdf(origin.0 + dx * t, origin.1 + dy * t) <= 0.0 {
+                if field(origin[0] + dx * t, origin[1] + dy * t) <= 0.0 {
                     lo = t;
                 }
             }
@@ -505,13 +551,13 @@ impl Outline {
             let mut lo2 = lo;
             for _ in 0..30 {
                 let mid = 0.5 * (lo2 + hi);
-                if sdf(origin.0 + dx * mid, origin.1 + dy * mid) <= 0.0 {
+                if field(origin[0] + dx * mid, origin[1] + dy * mid) <= 0.0 {
                     lo2 = mid;
                 } else {
                     hi = mid;
                 }
             }
-            points.push([origin.0 + dx * lo2, origin.1 + dy * lo2]);
+            points.push([origin[0] + dx * lo2, origin[1] + dy * lo2]);
         }
         Self { points }
     }
@@ -597,6 +643,17 @@ impl Mesh {
                 .map(|f| f.into_iter().map(|i| i + base).collect()),
         );
         self.mats.extend(other.mats);
+    }
+
+    /// Leans the body: what lies `d` px under the height `top` moves by `d * by`. A picture taken straight
+    /// from above shows no sides; of a leaning body it does, as the film's numerals show theirs.
+    #[must_use]
+    pub fn leaning(mut self, top: f32, by: [f32; 2]) -> Self {
+        for v in &mut self.verts {
+            let d = (top - v[2]).max(0.0);
+            (v[0], v[1]) = (v[0] + d * by[0], v[1] + d * by[1]);
+        }
+        self
     }
 
     /// JSON for Blender.

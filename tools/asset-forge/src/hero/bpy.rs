@@ -13,7 +13,15 @@
 /// option's code is an `if` that names its key in quotes, or a function called `<key>_...`: that
 /// code stays out of the fingerprint of every scene that does not use the option
 /// ([`script_for`]).
-const OPTIONS: &[&str] = &["across", "env_picture", "eye", "ortho_tilt", "unseen"];
+const OPTIONS: &[&str] = &[
+    "across",
+    "catcher",
+    "env_picture",
+    "eye",
+    "holdout",
+    "ortho_tilt",
+    "unseen",
+];
 
 /// The part of [`HERO`] that the scene `params` can run: the text without the options it does
 /// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
@@ -615,6 +623,12 @@ def build_part(p):
     if p.get('unseen'):
         # It shades the others and is mirrored in them, but the camera looks through it.
         ob.visible_camera = False
+    if p.get('catcher'):
+        # The film is clear, so all that is left of it is the shadow, as alpha.
+        ob.is_shadow_catcher = True
+    if p.get('holdout'):
+        # A hole in the picture, as deep as the part: what lies behind it is cut off there.
+        ob.is_holdout = True
     return ob
 
 def camera(sc, f):
