@@ -143,10 +143,11 @@ const GAP_LIGHT: f32 = 0.62;
 const GAP_GROUND: f32 = 0.16;
 /// The width of the light on the crescents' inner edges.
 const EDGE_W: f32 = 3.4;
-/// A cell's white-hot core and how softly it ends: gone inside the cell's bed.
+/// A cell's white-hot core and how softly it ends: gone before the round ends of the cell's bed, whose
+/// edge pixels still hold a little of the red dots beside them (no red pixel may flash).
 const CELL: LimiterCore = LimiterCore {
-    hot: Vec2 { x: 9.2, y: 33.0 },
-    sigma: 1.35,
+    hot: Vec2 { x: 9.0, y: 32.0 },
+    sigma: 1.3,
 };
 /// The strip under the gear at the shift point, and on the limiter, where it is the gear's own sign
 /// and its red needs the height to read 3:1 at a glance (RL20).
