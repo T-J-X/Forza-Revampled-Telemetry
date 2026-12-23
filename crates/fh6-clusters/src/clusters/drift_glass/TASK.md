@@ -21,7 +21,13 @@ Look test 2 is rendered (2026-12-23, 01:34 to 01:45 UTC): `D:\FH6\dashes\drift_g
 5. splitter and skirts had a light outline: they turn up less;
 6. the brightness in `develop` was summed from the wrong values, so the soft knee did almost nothing: `luminance` takes linear light, with a test.
 
-**Look test 3 is in the card's line since 01:54 UTC** (`C:\fh6-work\slot-8-drift\look\run_look3.sh`, two or three yaws and the ring, about 2 minutes, result in `look\out3`). When it is back: `judge2.sh` in the scratch folder mixes it, lays it on the road and makes both film sheets; answer the first question; sheet to Lead · Design. After their yes: ComfyUI's asphalt, kerb paint and smoke with the kerb (`--only pictures,kerb`), then the whole set on the night shelf.
+**Resting since 2026-12-23, 02:14 UTC: the week's allowance is used up (Lead · Efficiency). First step after the ring: put look test 3 in the card's line.** It was in line from 01:54 and was taken out for the rest. Program, trial file and `READY3` are ready (`asset-forge-test3.exe` is built from `d5bda059`), so this one command from Git Bash is enough:
+
+```
+L=C:/fh6-work/slot-8-drift/look; "$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe" run --lane local --priority merge --thread "Build DriftGlass dash" --job "look test 3 beside the film: the 3D car, 3 yaws and the ring (one Blender, ~2 min)" --early $L/asset-forge-test3.exe --minutes 8 --wait-minutes 240 -- "C:/Program Files/Git/bin/bash.exe" $L/run_look3.sh
+```
+
+GitHub's check of `d5bda059` (run 51223659532) was still running at 02:13; the recipe's 30 tests and clippy were clean here. Then look for two answers of Lead · Design in the mailbox (new letters; anything else on the car). When test 3 is back (`look\out3`; it renders 0, 322 and 285 degrees and the ring): `judge2.sh` in the scratch folder mixes it, lays it on the road and makes both film sheets; answer the first question; sheet to Lead · Design. After their yes: ComfyUI's asphalt, kerb paint and smoke with the kerb (`--only pictures,kerb`), then the whole set on the night shelf.
 
 **New letters, board v8.9** (2026-12-23, 02:12 UTC): `D:\FH6\dashes\drift_glass\boards\v8\v8.9\P2_letters_old_above_new.png`, at Lead · Design for the one yes that the Project Lead asked for. Sizes are in item 4.
 
