@@ -6,6 +6,8 @@
 
 R0 passed for R4g cockpit and hood and R4i compact. R4K holds the pearl and compact warning correction. R4L pairs the housing views without moving the opening. Message 360 kept the approved fixed inks on Face light. Follow TASK.md for the current next action. The first d081cebe study failed beside the film. The 1 to 1 comparisons are in masters/v42/film-d081cebe. The historical R3 build below records the earlier reference and timings. Its crown does not belong on the R4 screen.
 
+R4Q adds a height sample every 5 m travelled with the trip display independent. In road4q the real samples from 30 to 144 Hz are within 3 mm over the 600 m test. The parked and reset paths keep one car's elevations out of the next. In the current picture the Face light choice scales the unit. The three approved labels in R4 use the same curve. Live numbers do not change with the fixed ink.
+
 The R4M through P proofs are in the board folder. Check the 0.47 badge drive once through the project logo helper after PR 281. In the next design request attach type420/weight-1x.png. The team is adding Saira 800 in PR 277. Keep the gear in the approved Condensed face. When merging, use the shared spacing for speed and place its horizon break from the maximum width of the actual digit count. Keep the dark key, the unit and the upshift streak outside each other's bounds. See type420/spacing-1x.json for the tested positions and shift4p/streak.png for timing.
 
 ## Frozen expectations (fh6-visual-review step 1, written 2026-12-16 before the first render was opened)

@@ -294,6 +294,21 @@ impl Default for ElevationTrail {
 }
 
 impl ElevationTrail {
+    /// Carry only the distance since the last 5 m boundary. The height
+    /// interpolation stays precise even after hours on the road. A new
+    /// car gets its own first height, with no inherited distance.
+    pub fn drive(&mut self, car: i32, elevation: f32, metres: f32) {
+        let step = finite_or(metres, 0.).max(0.);
+        let at = if self.car == car && self.len != 0 {
+            self.packet_at + step
+        } else {
+            0.
+        };
+        self.update(car, elevation, at);
+        self.packet_at -= self.last_at;
+        self.last_at = 0.;
+    }
+
     /// Insert a reading at every 5 m boundary. Carry the remainder
     /// between packets, including when one update spans several readings.
     pub fn update(&mut self, car: i32, elevation: f32, distance: f32) {
@@ -895,6 +910,32 @@ mod tests {
             assert!(r <= 1.0 + 1e-4 && gg <= 1.0 + 1e-4 && b <= 1.0 + 1e-4);
         }
         assert_eq!(Phosphor::P22.show(grey), grey);
+    }
+
+    #[test]
+    fn a_moving_car_samples_each_five_metres_even_with_no_trip_updates() {
+        for hz in [30., 60., 120., 144.] {
+            let mut trail = ElevationTrail::default();
+            let step = 30. / hz;
+            let mut ridge = [0.; RIDGE_SHOWN];
+            // A 10% grade with a stationary packet odometer.
+            for i in 0..=(hz * 24.) as usize + 1 {
+                trail.drive(120, 5. + i as f32 * step * 0.1, step);
+            }
+            assert_eq!(trail.len, RIDGE_POINTS);
+            assert!(close(trail.newest().unwrap(), 77., 0.002), "{hz}");
+            assert!(close(trail.back(119).unwrap(), 17.5, 0.002), "{hz}");
+            assert!(trail.packet_at >= 0. && trail.packet_at < RIDGE_STEP_M);
+            trail.profile(&mut ridge);
+            assert!(ridge[RIDGE_SHOWN - 1] > 0.99 && ridge[0] < 0.05);
+            let parked = trail;
+            for step in [0., -1., f32::NAN, f32::INFINITY] {
+                trail.drive(120, parked.packet_y, step);
+                assert_eq!(trail, parked);
+            }
+            trail.drive(135, 15., 24.);
+            assert_eq!((trail.len, trail.newest(), trail.packet_at), (1, Some(15.), 0.));
+        }
     }
 
     #[test]

@@ -33,7 +33,7 @@
 //! Telemetry: rpm and its thresholds, gear, speed, brake, lateral G and power are decoded and
 //! verified against the golden packets; the forward velocity scrolls the grid. Decoded but not
 //! verified (check C): the yaw rate (the grid's curve), the world position's height (the ridge,
-//! labelled "own elevation"), the distance travelled (the ODO, else the speed integrated) and the
+//! labelled "own elevation"), the distance travelled (the ODO, else the shared trip) and the
 //! current lap time (LAP shows only while it runs, else power).
 //!
 //! Options (`config.extra`, `scene::Options`; the Retro rule): `SynthwaveOutrunPhosphor`
@@ -437,6 +437,16 @@ const RANGE: [f32; RIDGE_SHOWN] = [
 /// How much of a ridge the car's own elevation adds on top of [`RANGE`].
 const TRAIL_SHARE: f32 = 0.5;
 
+/// Face light scales fixed ink in linear light. Leave the live numbers
+/// and any source already under the dark setting exactly as they are.
+fn fixed_ink(face: FaceLight, c: Color) -> Color {
+    let y = c.luminance();
+    if y <= face_light::STILL_DARK {
+        return c;
+    }
+    c.intensity(face_light::print(face, y.min(0.75)) / y)
+}
+
 /// The ODO's warm ink: `secondary` lifted toward white (board R3: `#FFE2AE`).
 fn odo_ink(pal: &Palette) -> Color {
     pal.secondary.lerp(Color::WHITE, 0.55)
@@ -675,8 +685,14 @@ impl SynthwaveOutrun {
         let target = kappa(sig.yaw_rate, sig.speed_ms);
         let k = self.kappa.update(target, dt);
         self.kappa_moving = (k - target).abs() > 1e-5;
-        self.trail
-            .update(sig.car_ordinal, sig.position[1], self.counters.metres as f32);
+        // The race odometer can be absent or hold its last packet in
+        // free roam. Trace the road travelled, independently of the ODO.
+        let metres = if speed >= PARKED_MS && dt < RESUME_DT {
+            speed * dt
+        } else {
+            0.
+        };
+        self.trail.drive(sig.car_ordinal, sig.position[1], metres);
         self.trail.profile(&mut self.ridge);
         self.parked = if speed < PARKED_MS {
             (self.parked + dt).min(STANDBY_AFTER_S + STANDBY_RAMP_S + 1.0)
@@ -1153,7 +1169,7 @@ impl SynthwaveOutrun {
         }
         p.number(g.speed, value, 3, &style.paint(grad), None);
         let mut unit = TextStyle::new(self.faces.unit, g.unit_cap)
-            .paint(self.ph(self.pal.secondary))
+            .paint(fixed_ink(self.face, self.ph(self.pal.secondary)))
             .align(Align::Right, VAlign::Baseline);
         unit.slant = UNIT_SLANT;
         let label = match self.sig.unit {

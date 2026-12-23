@@ -5,7 +5,7 @@
 use super::scene::{Finish, Phosphor};
 use super::tube::Tube;
 use super::{band_stops, SynthwaveOutrun, CHROME_SLIDE, GEAR_SLANT, SPEED_SLANT};
-use crate::common::face_light::{self, FaceLight};
+use crate::common::face_light::FaceLight;
 use fh6_kit::{vec2, Align, Color, Gradient, Painter, SpeedUnit, TextStyle, VAlign, Vec2};
 
 const MPH: u32 = 0xffc478;
@@ -18,12 +18,7 @@ const TIME: u32 = 0xd9dbe7;
 /// odometer replaces SCORE. Scale the measured ink in linear light before
 /// the beam writes it. No second gain on the intensity of the screen.
 pub(super) fn print(face: FaceLight, phosphor: Phosphor, code: u32) -> Color {
-    let c = phosphor.show(Color::rgb_u32(code));
-    let y = c.luminance();
-    if y <= face_light::STILL_DARK {
-        return c;
-    }
-    c.intensity(face_light::print(face, y.min(0.75)) / y)
+    super::fixed_ink(face, phosphor.show(Color::rgb_u32(code)))
 }
 
 /// All positions include the bowed screen's optical offset just once,

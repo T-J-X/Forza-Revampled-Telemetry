@@ -361,6 +361,56 @@ mod tests {
         }
     }
 
+    /// Exercise telemetry through the real smoother, counters and picture.
+    /// Holding the packet odometer fixed must not flatten a hill.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn drive_over_crest(kit: &mut fh6_kit::Kit, device: &wgpu::Device, queue: &wgpu::Queue) {
+        use crate::review::{DriveContext, Driver, SEQUENCE_DT, STATES};
+        use fh6_kit::{Cluster, LimiterStyle, View};
+
+        let config = fh6_core::AppConfig::default();
+        let tokens = kit.tokens().clone();
+        let palette = fh6_kit::Palette::family(&tokens, "sciFi");
+        let fonts = kit.font_choice(None);
+        let logo = fh6_kit::Logo::default();
+        for view in [View::Cockpit, View::Hood] {
+            let layout = crate::placement::layout(
+                fh6_core::ClusterTheme::SynthwaveOutrun,
+                &config,
+                &tokens,
+                view,
+                (3840, 2160),
+            );
+            let ctx = DriveContext {
+                config: &config,
+                palette: &palette,
+                tokens: &tokens,
+                fonts,
+                logo: &logo,
+                view,
+                limiter_style: LimiterStyle::Strobe,
+            };
+            let [flat, hill] = [0., 5.].map(|rise| {
+                let mut dash = super::super::SynthwaveOutrun::new(&mut kit.setup(device, queue, None));
+                let mut driver = Driver::new();
+                for i in 0..38 {
+                    let mut packet = STATES[1].telemetry();
+                    packet.distance_traveled = 9800.;
+                    packet.position_y = if (8..28).contains(&i) { rise } else { 0. };
+                    driver.step(&mut dash, &packet, &ctx, SEQUENCE_DT);
+                }
+                assert_eq!(dash.counters.metres, 9800.);
+                {
+                    let mut painter = kit.begin_frame(&layout);
+                    dash.draw(&mut painter, &layout);
+                }
+                (dash.ridge, kit.scene().fingerprint())
+            });
+            assert_ne!(flat.0, hill.0);
+            assert_ne!(flat.1, hill.1);
+        }
+    }
+
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn the_complete_raster_keeps_the_limiter_clock_in_its_two_warning_bands() -> Result<(), Box<dyn std::error::Error>>
@@ -406,6 +456,7 @@ mod tests {
             fh6_kit::Palette::factory(&tokens, brand, "sciFi")
         });
         let mut kit = Kit::new(&device, &queue, tokens)?;
+        drive_over_crest(&mut kit, &device, &queue);
 
         let mut record = |tube: Tube, drive: f32, body: bool| {
             {
@@ -456,6 +507,22 @@ mod tests {
         for hood in [false, true] {
             for unit in [SpeedUnit::Mph, SpeedUnit::Kmh] {
                 dash.sig.unit = unit;
+                // Check the current speed unit too, before fitting the R4
+                // screen. It has to follow the same dimmer in both views.
+                let geo = if hood {
+                    &super::super::HOOD
+                } else {
+                    &super::super::COCKPIT
+                };
+                let [real, dim, dark] = [FaceLight::Real, FaceLight::Dim, FaceLight::Dark].map(|face| {
+                    dash.face = face;
+                    {
+                        let mut p = kit.begin_frame(&layout);
+                        dash.draw_speed(&mut p, geo);
+                    }
+                    kit.scene().fingerprint()
+                });
+                assert!(real != dim && dim != dark && real != dark);
                 for secs in [0., 102.31, 5999.99] {
                     dash.counters.update(&dash.sig, 13840., secs, 212_500.);
                     let tube = sample(hood, false);

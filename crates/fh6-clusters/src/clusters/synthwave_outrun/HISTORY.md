@@ -90,3 +90,7 @@ R4P follows a two-pixel shift streak for 175 ms, clipped before the speed. The s
 The stock Blender job completed all ten tests of the first glass and wall on d081cebe. None met the film bar. The softest glass softened the rectangle, but the inner wall remained almost black. Inspect the new studio lights before choosing a finish.
 
 The R4 recipe uses three keys on every full and rim-only assembly. The curved deposit and glass now follow four measured boundaries. All 512 sampled points land on the seal in every view. Light from the dome, sides and foot stays separate. The two computed masks keep equal primary area. Twelve recipe tests and Clippy passed. Current runtime assets still belong to the earlier build.
+
+## Terrain and fixed lettering, 23 December 2026
+
+CI 51226550329 exposed a stale trip holding the skyline in place and the current speed unit bypassing Face light. Separate the 5 m samples from the trip display and use the same fixed print function on both generations. The test drives two roads with identical packet distance through the smoother. The hill changes the recorded picture in each view. The device checks also distinguish all three print levels from the same live speed. The earlier amber unit keeps its colour in Real.
