@@ -27,6 +27,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+mod browse;
+
 /// Frames rendered back to back before a state's timed frames, so the GPU is at full clocks.
 const WARM_UP: u32 = 100;
 /// The same for the first timed state, which starts from an idle GPU.
@@ -1016,7 +1018,7 @@ pub fn render_all(
     // The first timed state also brings the GPU up from idle (about a second of frames), so every
     // state is timed at the clocks it runs at while the menu is open.
     let mut warm_up = FIRST_WARM_UP;
-    for state in STATES.iter().filter(|s| only.is_none_or(|o| s.name.contains(o))) {
+    for request in browse::requests(only)? {
         let mut cfg = AppConfig {
             logo_zone: logos.zone,
             ..review_config()
@@ -1024,7 +1026,15 @@ pub fn render_all(
         let mut host = review_host(tokens);
         host.set_fonts(kit.fonts().families());
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
-        let now = (state.setup)(&mut host, &mut cfg);
+        let (id, caption, drive, now) = match request {
+            browse::Request::State(s) => (s.name, s.caption, s.drive, (s.setup)(&mut host, &mut cfg)),
+            browse::Request::Browse(entry) => (
+                entry.snake,
+                entry.display,
+                false,
+                browse::select(&mut host, &mut cfg, entry)?,
+            ),
+        };
         let view = host.edit_view();
         while host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg) {}
         let charm_override = host.ctl.edit.charm_override;
@@ -1129,25 +1139,23 @@ pub fn render_all(
             }
         }
         if ctx.has_failed() {
-            return Err(format!("wgpu reported an error rendering OSD {}", state.name).into());
+            return Err(format!("wgpu reported an error rendering OSD {id}").into());
         }
         warm_up = WARM_UP;
         gpu.sort_by(f64::total_cmp);
         let gpu_ms = gpu.get(gpu.len() / 2).copied();
         let gpu_min_ms = gpu.first().copied();
-        let full = out.join("osd").join(format!("{}.png", state.name));
-        let thumb = out.join("_thumbs/osd").join(format!("{}.png", state.name));
+        let full = out.join("osd").join(format!("{id}.png"));
+        let thumb = out.join("_thumbs/osd").join(format!("{id}.png"));
         let over_game = backdrop.as_ref().map(|bg| {
-            let file = format!("{}_over_game.png", state.name);
+            let file = format!("{id}_over_game.png");
             let (full, thumb) = (out.join("osd").join(&file), out.join("_thumbs/osd").join(&file));
             (Arc::clone(bg), full, thumb)
         });
-        let drive_path = state
-            .drive
-            .then(|| out.join("osd").join(format!("{}_drive.png", state.name)));
+        let drive_path = drive.then(|| out.join("osd").join(format!("{id}_drive.png")));
         let render = OsdRender {
-            name: state.name,
-            caption: state.caption,
+            name: id,
+            caption,
             full: rel(out, &full),
             thumb: rel(out, &thumb),
             over: over_game
@@ -1176,7 +1184,7 @@ pub fn render_all(
         })?;
         println!(
             "OSD {:<24} {:>6.3} ms GPU median  {:>6.3} min  {:>3} draws  {:>2} passes  {:>2} segments",
-            state.name,
+            id,
             gpu_ms.unwrap_or(f64::NAN),
             gpu_min_ms.unwrap_or(f64::NAN),
             draws,
