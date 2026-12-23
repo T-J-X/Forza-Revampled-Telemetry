@@ -20,14 +20,16 @@
 //! Glance ranks:
 //! 1. The gear (`race` Saira Condensed 800, cap 168) at the dial's centre, and the ten shift
 //!    lights: 76 × 30 lenses, filling outside-in (the two shoulder singles first, then the eight's
-//!    pairs onto the centre) in `primary`, all ten in `shift` at the shift point, and at the
-//!    limiter only the strip strobes (10 Hz, `ShiftLights`).
+//!    pairs onto the centre) in the family's blue, all ten in its violet at the shift point, on a
+//!    car of any brand: in a red brand's own colour the last lights before the shift would be the
+//!    limiter's picture (`lamp_palette`). On the limiter eight are red and steady, and a white core
+//!    flashes at 10 Hz in the two over the gear (`LimiterLamps`); nothing else flashes.
 //! 2. Tabular speed (cap 104, ghost 8s at 2%) left of the dial, its unit under it.
 //! 3. The rev counter: a 240° arc of r 190 from 0 to the scale top (the car's limiter rounded up
 //!    to the next thousand: 12 on an 11,100 rpm car), lit in `primary`, numbered every thousand.
 //!    Outside the arc a band runs `caution` from rev stage 2 to the shift point and `warning` from
-//!    there to the scale top, both at 55%; on the limiter the red band takes
-//!    a steady `shift` and the lit arc turns ink, so only the strip flashes.
+//!    there to the scale top, both at 55%; on the limiter the red band stands at full `warning`
+//!    and the arc keeps its colour, so only the strip flashes.
 //! 4. The rev tunnel inside the dial; the friction circle under the speed; power (in
 //!    `signals.power_unit`) and the engineer trace (throttle in `go`, brake in `warning`,
 //!    steer in ink, the last 4 s; 3 s in the hood view); the encoders' arcs.
@@ -72,6 +74,7 @@ use crate::common::bezel::{level_alpha, on_screen};
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone_at, LogoPrint, LogoVariant};
 use crate::common::race::{AlarmColumn, AlarmLamp, AlarmSide};
+use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use fh6_core::theme::ClusterTheme;
@@ -79,12 +82,21 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke, TextStyle,
-    TickRing, Tokens, VAlign, Vec2, View, LIMITER_IN_PCT,
+    ImagePaint, Layout, LimiterStyle, Logo, LogoZone, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals,
+    Smoothed, Stroke, TextStyle, TickRing, Tokens, VAlign, Vec2, View, LIMITER_IN_PCT,
 };
 
 /// Shift lights: one on each shoulder and eight in the centre partition.
 const PODS: u32 = 10;
+/// The strip's red on the limiter, as a share of `warning`'s light (Lead · Design, 2026-12-22).
+const LIMITER_RED: f32 = 0.7;
+/// The two pods over the gear, whose white core is the only light that flashes on the limiter
+/// ([`LimiterLamps`]), and that core.
+const CORE_PODS: [usize; 2] = [4, 5];
+const LIMITER_CORE: LimiterCore = LimiterCore {
+    hot: vec2(18.0, 10.0),
+    sigma: 3.4,
+};
 /// Scale of the layout in the hood view (the recipe renders the hood face at this scale).
 const HOOD_SCALE: f32 = 0.7;
 /// The wheel face's parallax at full lateral G (px). The data on the screen stays.
@@ -512,9 +524,14 @@ pub struct ValkyrieLmp1 {
     own_faces: Faces,
     sig: Signals,
     palette: Palette,
+    /// The family's own colours, and those the ten lamps have this frame ([`lamp_palette`]).
+    family: Palette,
+    lamp_palette: Palette,
     view: View,
     light: VirtualLight,
     shift: ShiftLights,
+    /// The strip on the limiter: red and steady, a white core flashing in the two centre pods.
+    limiter_lamps: LimiterLamps,
     gear: HeroGear,
     speed: TabularSpeed,
     power_w: Smoothed<f32>,
@@ -551,6 +568,17 @@ pub struct ValkyrieLmp1 {
     logo: Logo,
     /// The custom name alone, for the chin's name zone (kept in step with `logo`).
     name: Logo,
+}
+
+/// The colours of the ten lamps: the family's blue and violet on every car, as the real wheel's lamps
+/// keep theirs (Lead · Design, 2026-12-22). In the brand's own colours the last stage was the limiter's
+/// picture on every red brand. A colour the driver chose and a random roll stay
+/// ([`Palette::with_family_shift`] draws the same line).
+fn lamp_palette(family: &Palette, frame: &Palette) -> Palette {
+    match frame.source {
+        PaletteSource::Family | PaletteSource::Factory => *family,
+        PaletteSource::Custom | PaletteSource::Random(_) => *frame,
+    }
 }
 
 impl ValkyrieLmp1 {
@@ -598,9 +626,12 @@ impl ValkyrieLmp1 {
             own_faces: faces,
             sig: Signals::default(),
             palette: Palette::family(t, "raceDash"),
+            family: Palette::family(t, "raceDash"),
+            lamp_palette: Palette::family(t, "raceDash"),
             view: View::Cockpit,
             light: VirtualLight::new(t),
             shift: ShiftLights::new(PODS),
+            limiter_lamps: LimiterLamps::with_red(LIMITER_RED),
             hyst: t.rev_stages.hysteresis_rpm,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
@@ -669,6 +700,7 @@ impl Cluster for ValkyrieLmp1 {
         self.sig = sig;
         self.limiter = sig.limiter_held;
         self.palette = *input.palette;
+        self.lamp_palette = lamp_palette(&self.family, input.palette);
         self.view = input.view;
         self.face = crate::housing::shown(input.config, ClusterTheme::ValkyrieLmp1);
         if input.fonts.display != self.faces.role_display {
@@ -709,23 +741,23 @@ impl Cluster for ValkyrieLmp1 {
         let light_before = self.light.angle();
         self.light.update(sig.g_lat, dt);
         self.light_moving = (self.light.angle() - light_before).abs() > 1e-5;
-        // A steady shift lamp from the shift point, the strobe only on the limiter, nothing of the
-        // shift in the top gear (car-aware revs; RL5, RL13, RL17).
+        // A steady shift lamp from the shift point and nothing of the shift in the top gear (car-aware
+        // revs; RL5, RL17). The limiter's look is `limiter_lamps`'s.
         self.shift.update_split(
             &sig,
             sig.on_limiter,
             self.hyst,
-            &self.palette,
+            &self.lamp_palette,
             input.t,
             dt,
-            input.limiter_style,
+            LimiterStyle::Steady,
         );
+        self.limiter_lamps.update(&sig, dt, input.limiter_style);
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
-            self.gear
-                .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
+            // Steady on the limiter in every style: the flash is the strip's (RL20).
+            self.gear.update(sig.gear, 0.0, dt);
         }
         self.speed.update(sig.speed);
 
@@ -805,6 +837,7 @@ impl Cluster for ValkyrieLmp1 {
 
     fn animating(&self) -> bool {
         self.shift.animating()
+            || self.limiter_lamps.held()
             || self.gear.animating()
             || self.lamps.animating()
             || self.trace.moving()
@@ -895,42 +928,60 @@ impl ValkyrieLmp1 {
         }
     }
 
-    /// The ten lit lenses: `primary` below the shift point, `shift` (strobing on the limiter) at
-    /// and above it, from `ShiftLights`' outside-in state.
+    /// The steady light under lamp `i`: `primary` below the shift point and `shift` at and above it,
+    /// from `ShiftLights`' outside-in state; red on the limiter. `None` for a dark lens, and under the
+    /// two whose core flashes there.
+    fn lamp(&self, i: usize) -> Option<Color> {
+        let pal = &self.lamp_palette;
+        if let Some(red) = self.limiter_lamps.red(pal) {
+            return (!CORE_PODS.contains(&i)).then_some(red);
+        }
+        let stage = self.shift.color_of(i, pal)?;
+        Some(if self.shift.over_shift() { stage } else { pal.primary })
+    }
+
+    /// The ten lenses with the light of [`Self::lamp`]; on the limiter a white core flashes in the two
+    /// pods over the gear ([`LimiterLamps`]).
     fn draw_pods(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
-        let over = self.shift.over_shift();
+        let held = self.limiter_lamps.held();
         for (i, c) in g::pods().into_iter().enumerate() {
             let lens = Rect::from_center_size(c, g::POD);
             let shape = Shape::round_rect(lens, 7.0);
-            let Some(stage) = self.shift.color_of(i, pal) else {
+            let core = held && CORE_PODS.contains(&i);
+            let Some(color) = self.lamp(i) else {
                 // An unlit lens is smoked: over the rendered cap (which the studio light lifts to a
                 // mid grey) a black filter takes it under the face's level, so only the cap's own
-                // rim highlight shows (panel finding: the caps read as grey keycaps).
-                if self.face {
+                // rim highlight shows (panel finding: the caps read as grey keycaps). The white core's
+                // two lenses are dark without the face too: a bonnet leaves it nothing to stand on.
+                if self.face || core {
                     p.fill(&shape, roles.oled_black.with_alpha(SMOKED_LENS));
+                }
+                if core {
+                    self.limiter_lamps.draw_core(p, lens.center(), &LIMITER_CORE, pal);
                 }
                 continue;
             };
-            let color = if over { stage } else { pal.primary };
             // A lit lens with a 6 px light spill and no bloom: a bloom halo spread over the face and
             // into the screen (closing review, `stretch`). The LED's colour fills the lens and falls
             // off to its rim; no painted glint (the rendered cap carries its own highlight).
             p.glow(&shape, color, Glow::new(6.0, 0.25));
-            p.fill(
-                &shape,
+            let light = if held {
+                LimiterLamps::red_lens(color, lens)
+            } else {
                 Gradient::radial(c, lens.width() * 0.5)
                     .stop(0.0, color)
                     .stop(0.55, color)
-                    .stop(1.0, color.fade(0.8)),
-            );
+                    .stop(1.0, color.fade(0.8))
+            };
+            p.fill(&shape, light);
         }
     }
 
     /// The rev tunnel (replaces the brief's predictive lap-delta crown and sector strip, which
     /// need lap data the game does not send): rings recede into the dial behind the gear and
     /// light from the back (the centre) to the front (the arc) as the revs climb to the limiter.
-    /// On the limiter every ring holds a steady `shift`; only the LED strip flashes.
+    /// On the limiter every ring is lit in `primary`, steady; only the strip's core flashes.
     fn draw_tunnel(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let limiter = self.on_limiter();
@@ -1483,11 +1534,90 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        let lights = |dash: &ValkyrieLmp1, pal: &Palette| -> Vec<Option<Color>> {
-            (0..PODS as usize).map(|i| dash.shift.color_of(i, pal)).collect()
-        };
         let theme = fh6_core::ClusterTheme::ValkyrieLmp1;
-        crate::no_gpu::assert_follows_the_limiter_style(theme, ValkyrieLmp1::new, lights);
-        crate::no_gpu::assert_holds_through_a_bounce(theme, ValkyrieLmp1::new, lights);
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            ValkyrieLmp1::new,
+            |dash| dash.limiter_lamps,
+            |dash, _| dash.lamp(0),
+        );
+        assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            ValkyrieLmp1::new,
+            PODS as usize,
+            &CORE_PODS,
+            |dash| dash.limiter_lamps,
+            |dash, _, i| dash.lamp(i),
+        );
+    }
+
+    /// Every brand's palette, by its key in `car_brands.json`.
+    fn brands(t: &Tokens) -> Vec<(String, Palette)> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/car_brands/car_brands.json");
+        let text = std::fs::read_to_string(&path).expect("assets/car_brands/car_brands.json reads");
+        let json: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).expect("valid JSON");
+        let keys = json["BrandPalettes"].as_object().expect("the brands").keys().cloned();
+        let cars = fh6_core::CarDatabase::load(&path).expect("assets/car_brands/car_brands.json loads");
+        keys.map(|key| {
+            let brand = Palette::factory(t, cars.brand_palette(&key).expect("a brand"), "raceDash");
+            (key, brand)
+        })
+        .collect()
+    }
+
+    #[test]
+    fn the_build_up_the_shift_and_the_limiter_are_three_colours_on_every_brand() {
+        // The lamps are hardware and keep the family's blue and violet (Lead · Design, 2026-12-22): in
+        // the brand's own colours the last stage was the limiter's picture on every red brand.
+        let t = Tokens::default();
+        let family = Palette::family(&t, "raceDash");
+        let brands = brands(&t);
+        assert!(brands.len() >= 37, "{} brands", brands.len());
+        let picks = [("the family".to_string(), family)].into_iter().chain(brands);
+        for (key, brand) in picks {
+            let pal = lamp_palette(&family, &brand);
+            let hues = [pal.primary, pal.shift_lamp(), pal.roles.warning].map(|c| c.to_oklch().h);
+            for (a, b) in [(0, 1), (0, 2), (1, 2)] {
+                let apart = (hues[a] - hues[b]).rem_euclid(360.0);
+                assert!(
+                    apart.min(360.0 - apart) >= 25.0,
+                    "{key}: the hues of the last stage, the shift and the limiter are {hues:?}"
+                );
+            }
+        }
+        // A colour the driver chose stays, and so does a random roll.
+        let shift = Color::rgb_u32(0xFF8800);
+        let custom = Palette::custom(&t, Color::rgb_u32(0x38BDF8), Color::WHITE, shift, None);
+        for own in [custom, Palette::random(&t, 7)] {
+            assert_eq!(lamp_palette(&family, &own), own);
+        }
+    }
+
+    #[test]
+    fn a_red_brand_lights_the_lamps_in_the_family_colours() {
+        let t = Tokens::default();
+        let family = Palette::family(&t, "raceDash");
+        let porsche = brands(&t)
+            .into_iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case("porsche"));
+        let (_, porsche) = porsche.expect("Porsche has a palette");
+        assert!(porsche.primary != family.primary && porsche.shift != family.shift);
+        let theme = fh6_core::ClusterTheme::ValkyrieLmp1;
+        let mut seen = [0_u32; 2];
+        crate::no_gpu::drive_bounce_to_its_end(theme, ValkyrieLmp1::new, Some(porsche), |i, dash, pal| {
+            assert_eq!(pal.primary, porsche.primary);
+            if dash.limiter_lamps.held() {
+                return;
+            }
+            for k in 0..PODS as usize {
+                let Some(light) = dash.lamp(k) else { continue };
+                let over = dash.shift.over_shift();
+                let want = if over { family.shift_lamp() } else { family.primary };
+                assert_eq!(light, want, "frame {i}, lamp {k}");
+                seen[usize::from(over)] += 1;
+            }
+        });
+        assert!(seen[0] > 0 && seen[1] > 0, "{seen:?}");
     }
 }

@@ -17,7 +17,7 @@
 //! | Zone | Part | Where | Holds |
 //! |---|---|---|---|
 //! | H | housing | x ±405, y −316..232 (arch crest −316, corners −306), top corners R 120, bottom R 44 | anodised body, black glass face, light sensor (359, 24) R 8 |
-//! | L·T | top LEDs | 10 lenses 28 × 10, centres y −284 on the arch, x ±19, ±57, ±95 (6) and ±161, ±199 (2 + 2) | rank 1: shift lights, left to right from the first rev stage to the shift point (the tenth lights at it), two green, six amber, two red (the palette's stage colours), then all ten in the shift lamp (`shift`, lifted toward ink to at least the amber stage's light, so that state is the brow's brightest for any palette) with a hotter core; the middle six strobe at 10 Hz from the shift point |
+//! | L·T | top LEDs | 10 lenses 28 × 10, centres y −284 on the arch, x ±19, ±57, ±95 (6) and ±161, ±199 (2 + 2) | rank 1: shift lights, left to right from the first rev stage to the shift point (the tenth lights at it), two green, six amber, two red (the palette's stage colours), then all ten in the shift lamp (`shift`, lifted toward ink to at least the amber stage's light, so that state is the brow's brightest for any palette) with a hotter core; on the limiter red and steady, with a white core flashing at 10 Hz in the two over the gear |
 //! | L·S | side LEDs | 5 lenses 28 × 10 per side at x ±359, centres y −70 up to −222 (pitch 38) | left: brake (fifths, `warning`), on the brake bar's side; right: traction control as BMW's M4 GT3 column shows it, from the driven wheels' slip ratio under throttle (one LED at 0.6, one more every 0.2, the third at the grip limit 1.0), or body slip (one per 2.5°) when the game sends no slip ratios; `caution`; a halo, no bloom |
 //! | S | screen | x ±312, y −204..170 | true black |
 //! | Z | horizon | y 9, across both panel columns and the gauge's disc | a tinted line with a soft band of light over it: it splits the rows, cuts the disc flat and carries the beam's apex |
@@ -62,16 +62,15 @@
 //!   from there to the shift point, so nine are lit just under it and the tenth lights at it.
 //!   Each LED has its group's colour as BMW sets the M4 GT3's: two green, six amber, two red
 //!   (the palette's three stage colours). At the shift point all ten turn the shift lamp with a
-//!   hotter core, the brow's brightest state for any palette (lens and halo), and the middle
-//!   six strobe at 10 Hz on their own clock (the strobe's first frame is lit) while the outer
-//!   pairs stay lit, as the shared
-//!   `ShiftLights` strobes from the shift point too (the tokens' text says "at the limiter").
+//!   hotter core, the brow's brightest state for any palette (lens and halo), steady. On the
+//!   limiter they turn red and hold, and a white core flashes at 10 Hz in the two over the gear,
+//!   lit from the limiter's first frame (`common::shift::LimiterLamps`).
 //!   The LEDs go out within 50 ms of the rpm falling. Over the shift point the band cross-fades
 //!   to ink in 0.1 s (held at least 0.35 s, no bloom while ink). Over the shift point, or on a
 //!   limiter bounce just under it, the rpm digits and the band show the highest rpm of the last
 //!   0.3 s, so neither the digits nor the band's head flicker on a bounce; an upshift's drop
-//!   releases them at once. With reduced flash the middle six breathe at 2 Hz between 0.6
-//!   and full, from the peak, instead of strobing.
+//!   releases them at once. With reduced flash the two cores breathe at 2 Hz between 0.6 and
+//!   full, from the peak, instead of flashing.
 //! - **Gear change:** the token glyph motion inside the beam; the beam flares once.
 //! - **Light:** lateral G swings one key light 25° across the housing (three renders,
 //!   cross-faded).
@@ -91,6 +90,7 @@ use crate::common::gball::GBall;
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone_at, LogoPrint, LogoVariant};
 use crate::common::race::{draw_fixed, saturate_to_cells, TC_THROTTLE};
+use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
 use core::f32::consts::{PI, TAU};
@@ -100,7 +100,7 @@ use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     vec2, Align, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
     LayerOptions, Layout, LimiterStyle, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, SpeedUnit,
-    Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View, LIMITER_OUT_PCT,
+    Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View, LIMITER_OUT_PCT,
 };
 use hardware::Sprites;
 use race::{FuelUse, LapTracker, Tyres};
@@ -110,8 +110,7 @@ use race::{FuelUse, LapTracker, Tyres};
 const HOOD_SCALE: f32 = 0.68;
 /// Top LEDs.
 const TOP_LEDS: usize = 10;
-/// The outer LEDs at each end of the brow (the 2 of the 2-6-2 groups) stay steady over the
-/// shift point while the middle six strobe.
+/// The outer LEDs at each end of the brow: the 2 of the 2-6-2 groups.
 const OUTER: usize = 2;
 /// LEDs in each side column.
 const SIDE_LEDS: usize = 5;
@@ -240,10 +239,16 @@ const SHIFT_CORE: f32 = 0.8;
 /// A lit LED's inner rim, 1 device px: alpha of ink (tokens `pod.innerRimAlphaPct` 50). It keeps
 /// neighbouring lit lenses apart.
 const LED_RIM: f32 = 0.5;
-/// Reduced flash: the middle six breathe at this rate (Hz) by this depth under full (tokens
-/// `motion.limiterStrobe.reducedFlash`: 2 Hz, 40 %), starting at the peak.
-const BREATH_HZ: f32 = 2.0;
-const BREATH_DEPTH: f32 = 0.4;
+/// The strip's red on the limiter, as a share of `warning`'s light. The lenses are 26 px wide: with
+/// more of it the white core beside it falls under 3:1 (Lead · Design, 2026-12-22).
+const LIMITER_RED: f32 = 0.6;
+/// The two LEDs over the gear, whose white core is the only light that flashes on the limiter
+/// ([`LimiterLamps`]), and that core.
+const CORE_LEDS: [usize; 2] = [TOP_LEDS / 2 - 1, TOP_LEDS / 2];
+const LIMITER_CORE: LimiterCore = LimiterCore {
+    hot: Vec2 { x: 20.0, y: 5.0 },
+    sigma: 2.0,
+};
 /// The rev gauge's lit band: its strength under the scale ring and at its inner edge, and the
 /// bright edge under the ring: its strength at the band's start (its head is at full strength)
 /// and its width (px).
@@ -739,19 +744,16 @@ struct Faces {
 }
 
 /// The ten brow LEDs: they fill left to right from the palette's first rev stage to the shift
-/// point (0 ms attack, a release of at most 50 ms), turn the steady shift lamp together at the
-/// shift point, and strobe (the middle six) only on the limiter (`Signals::on_limiter`).
+/// point (0 ms attack, a release of at most 50 ms) and turn the steady shift lamp together at the
+/// shift point. On the limiter they are red and steady, and a white core flashes in the two over
+/// the gear ([`LimiterLamps`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct TopLeds {
     /// Share of the strip lit (0..=1): LED `i` (0 at the left) is lit from `(i + 1) / 10`.
     level: f32,
     over: bool,
-    /// On the limiter (`Signals::on_limiter`): the middle six strobe.
-    limiter: bool,
-    /// The strobe's own clock (s): from the frame the limiter is reached.
-    strobe_t: f32,
-    strobe_on: bool,
-    breath: f32,
+    /// The limiter's look: the red that holds and the core that flashes.
+    limiter: LimiterLamps,
     /// True while the level falls toward its target (the release).
     releasing: bool,
 }
@@ -761,27 +763,28 @@ impl TopLeds {
         Self {
             level: 0.0,
             over: false,
-            limiter: false,
-            strobe_t: 0.0,
-            strobe_on: true,
-            breath: 1.0,
+            limiter: LimiterLamps::with_red(LIMITER_RED),
             releasing: false,
         }
     }
 
     /// Feeds the rpm. A car that sends no limiter or shift point leaves the strip dark.
     fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, style: impl Into<LimiterStyle>, snap: bool) {
-        let style = style.into();
         if snap {
-            // A snapped frame starts from the car's state: no latch or strobe phase carries over.
+            // A snapped frame starts from the car's state: no latch or flash carries over.
             self.over = false;
-            self.limiter = false;
-            self.strobe_t = 0.0;
+            self.limiter = LimiterLamps::with_red(LIMITER_RED);
         }
         let known = limiter_known(sig);
+        let own = Signals {
+            on_limiter: known && sig.on_limiter,
+            limiter_held: known && sig.limiter_held,
+            ..*sig
+        };
+        self.limiter.update(&own, dt, style);
         // The limiter implies the shift (RL6); with no gear to shift to (RL17) only the limiter
-        // lights the strip. The breath and the steady light run through a bounce off it.
-        let limiter = known && sig.limiter_light_on(style);
+        // lights the strip. Its look runs through a bounce off it.
+        let limiter = self.limiter.held();
         let cue = !sig.no_shift_cue;
         let rpm = sig.rpm.max(0.0);
         let frac = if known && cue { sig.shift_fraction.max(0.0) } else { 0.0 };
@@ -792,13 +795,7 @@ impl TopLeds {
         };
         // Between two bounces off the limiter the strip keeps its steady shift look.
         let over = limiter || (known && cue && (crossed || sig.shift_look_holds()));
-        self.strobe_t = if limiter && self.limiter {
-            self.strobe_t + dt
-        } else {
-            0.0
-        };
         self.over = over;
-        self.limiter = limiter;
         let start = pal.stages[0];
         let target = if over {
             1.0
@@ -812,42 +809,33 @@ impl TopLeds {
         } else {
             0.0
         };
-        self.level = if target >= self.level || snap {
+        // In the top gear the limiter's look ends dark at once: a release would run back through the
+        // stages (RL17).
+        self.level = if target >= self.level || snap || !cue {
             target
         } else {
             // A linear release: even a full strip is dark within [`RELEASE_S`].
             (self.level - dt.max(0.0) / RELEASE_S).max(target)
         };
         self.releasing = self.level > target;
-        (self.strobe_on, self.breath) = match style {
-            LimiterStyle::Strobe => (Strobe::LIMITER.on(self.strobe_t), 1.0),
-            LimiterStyle::Breath => {
-                // A breath from the peak: full on the frame the limiter is reached.
-                let dip = 0.5 - 0.5 * (self.strobe_t * TAU * BREATH_HZ).cos();
-                (true, 1.0 - BREATH_DEPTH * dip)
-            }
-            LimiterStyle::Steady => (true, 1.0),
-        };
     }
 
-    /// The colour of LED `i` (0 at the left), or `None` when it is dark or strobed off. LED `i`
+    /// The colour of LED `i` (0 at the left), or `None` when it is dark. LED `i`
     /// lights when the rpm reaches `stage 1 + (1 − stage 1) × i / 9` of the shift rpm, so the
     /// first lights as stage 1 is crossed and the tenth at the shift point. A lit LED has its
     /// group's colour (the lenses' 2-6-2 groups, as BMW sets the M4 GT3's): the palette's three
-    /// stage colours in turn; over the shift point all are the shift lamp ([`shift_lamp`]).
+    /// stage colours in turn; over the shift point all are the shift lamp ([`shift_lamp`]); on the
+    /// limiter all are red but the two whose core flashes.
     fn color_of(&self, i: usize, pal: &Palette) -> Option<Color> {
+        if let Some(red) = self.limiter.red(pal) {
+            return (!CORE_LEDS.contains(&i)).then_some(red);
+        }
         let rank = (i + 1) as f32 / TOP_LEDS as f32;
         if self.level < rank - 1e-4 {
             return None;
         }
         if self.over {
-            // The outer pairs stay lit, so the strobe's dark phase never reads as "no shift";
-            // on the limiter the middle six strobe, at the shift point they are steady.
-            let lamp = shift_lamp(pal);
-            if !self.limiter || !(OUTER..TOP_LEDS - OUTER).contains(&i) {
-                return Some(lamp);
-            }
-            return self.strobe_on.then(|| lamp.fade(self.breath));
+            return Some(shift_lamp(pal));
         }
         let stage = if i < OUTER {
             pal.roles.go
@@ -868,10 +856,10 @@ impl TopLeds {
         }
     }
 
-    /// True while the strip changes without new telemetry: the strobe or breath on the limiter,
-    /// or a release under way. A steady staged fill and the steady shift are still.
+    /// True while the strip changes without new telemetry: the core on the limiter, or a release
+    /// under way. A steady staged fill and the steady shift are still.
     fn animating(&self) -> bool {
-        self.limiter || self.releasing
+        self.limiter.held() || self.releasing
     }
 }
 
@@ -1059,8 +1047,9 @@ impl Rev {
         let rpm = sig.rpm.max(0.0);
         // The digits and the band hold a bounce's peak on the limiter itself (car-aware revs),
         // and through a bounce that dips under the limiter latch's release.
-        let limiter = self.leds.limiter;
-        let near = limiter_known(sig) && rpm >= LIMITER_OUT_PCT * sig.limiter_rpm;
+        let known = limiter_known(sig);
+        let limiter = known && sig.on_limiter;
+        let near = known && rpm >= LIMITER_OUT_PCT * sig.limiter_rpm;
         self.digits.update(rpm, limiter, near, dt, snap);
     }
 }
@@ -1342,11 +1331,8 @@ impl Cluster for BoschDdu {
             self.flare = Tween::new(FLARE_S);
         } else {
             let changed = sig.gear != self.gear.gear();
-            // The gear counts its own time on the limiter: a 2 Hz pulse after 0.5 s there (S4),
-            // none in the steady limiter style.
-            let on_limiter = limiter_known(&sig) && sig.on_limiter;
-            self.gear
-                .update_on_limiter_styled(sig.gear, on_limiter, input.limiter_style, dt);
+            // Steady on the limiter in every style: the flash is the brow's (RL20).
+            self.gear.update(sig.gear, 0.0, dt);
             if changed && !self.calm {
                 self.flare.restart();
             }
@@ -1635,12 +1621,33 @@ impl BoschDdu {
         }
     }
 
+    /// A brow LED on the limiter: red light inside the lens, with no white in its middle or its rim
+    /// (the white is the flashing core's alone), and the lit lens's halo.
+    fn red_led(p: &mut Painter<'_>, rect: Rect, red: Color) {
+        let shape = Shape::round_rect(rect, rect.width().min(rect.height()) * 0.5);
+        if let Some(halo) = led_halo(p.tokens()) {
+            p.glow(&shape, red, halo);
+        }
+        p.layer(LayerOptions::bloom(), |p| {
+            p.fill(&shape, LimiterLamps::red_lens(red, rect))
+        });
+    }
+
     /// The brow's shift lights and the two side columns.
     fn draw_leds(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let leds = &self.rev.leds;
         let core = leds.core();
+        let red = leds.limiter.red(pal);
         for i in 0..TOP_LEDS {
-            self.led(p, g.top_led_rect(i), leds.color_of(i, pal), core, true, pal);
+            let rect = g.top_led_rect(i);
+            match (red, leds.color_of(i, pal)) {
+                (Some(_), Some(red)) => Self::red_led(p, rect, red),
+                (Some(_), None) => {
+                    self.led(p, rect, None, core, true, pal);
+                    leds.limiter.draw_core(p, rect.center(), &LIMITER_CORE, pal);
+                }
+                (None, lit) => self.led(p, rect, lit, core, true, pal),
+            }
         }
         for i in 0..SIDE_LEDS {
             // The brake on the left, the side its bar is on. Each column keeps one colour, and
@@ -2645,7 +2652,7 @@ mod tests {
             );
         }
         leds.update(&top(7900.0), &pal, 1.0 / 60.0, false, false);
-        assert!(leds.limiter && leds.over && leds.color_of(4, &pal) == Some(shift_lamp(&pal)));
+        assert!(leds.limiter.held() && leds.over && leds.color_of(0, &pal) == leds.limiter.red(&pal));
     }
 
     #[test]
@@ -2692,29 +2699,25 @@ mod tests {
         for _ in 0..12 {
             leds.update(&signals(7800.0), &pal, 1.0 / 60.0, false, false);
             assert!((0..TOP_LEDS).all(|i| leds.color_of(i, &pal) == Some(lamp)));
-            assert!(leds.over && !leds.limiter && !leds.animating(), "the shift is steady");
+            assert!(
+                leds.over && !leds.limiter.held() && !leds.animating(),
+                "the shift is steady"
+            );
         }
         assert_eq!(leds.core(), SHIFT_CORE, "the shift state has the hotter core");
-        // On the limiter (0.985 x 8,000 = 7,880) all ten are lit on the strobe's first frame and
-        // the second (frames 0 and 1 at 60 Hz), and a middle one is dark on frame 4, in the
-        // second half of the 6-frame cycle.
-        leds.update(&signals(7900.0), &pal, 1.0 / 60.0, false, false);
-        assert!((0..TOP_LEDS).all(|i| leds.color_of(i, &pal) == Some(lamp)));
-        assert!(
-            leds.limiter && leds.animating(),
-            "the strobe runs without new telemetry"
-        );
-        leds.update(&signals(7900.0), &pal, 1.0 / 60.0, false, false);
-        assert_eq!(leds.color_of(4, &pal), Some(lamp), "still lit on the second frame");
-        for _ in 0..3 {
+        // On the limiter (0.985 x 8,000 = 7,880) eight are red and steady; the two over the gear
+        // are dark lenses whose core is lit for the first three frames at 60 Hz and dark for the
+        // next three.
+        for light in [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0] {
             leds.update(&signals(7900.0), &pal, 1.0 / 60.0, false, false);
+            let red = leds.limiter.red(&pal);
+            assert!(red.is_some() && red != Some(lamp));
+            for i in 0..TOP_LEDS {
+                assert_eq!(leds.color_of(i, &pal), if CORE_LEDS.contains(&i) { None } else { red });
+            }
+            assert_eq!(leds.limiter.light(), light);
+            assert!(leds.animating(), "the core runs without new telemetry");
         }
-        assert!(
-            leds.color_of(4, &pal).is_none(),
-            "a middle LED strobed off on the fifth frame, mid-phase (6 frames per cycle)"
-        );
-        assert_eq!(leds.color_of(0, &pal), Some(lamp), "the outer pairs stay lit");
-        assert_eq!(leds.color_of(9, &pal), Some(lamp));
         // A dip inside the hysteresis keeps it over; an upshift's drop clears it at once.
         leds.update(&signals(7700.0), &pal, 1.0 / 60.0, false, false);
         assert!(leds.over);
@@ -2894,8 +2897,6 @@ mod tests {
             assert!(light(lamp) >= light(pal.roles.caution) - 1e-4 || lamp == pal.shift);
             assert!(light(lamp) >= light(pal.shift) - 1e-4);
         }
-        // The outer pairs alone (the strobe's dark phase) do not have to beat the staged fill:
-        // the cue there is the strobe itself.
     }
 
     #[test]
@@ -2908,10 +2909,8 @@ mod tests {
         let mut levels = Vec::new();
         for _ in 0..60 {
             calm.update(&signals(7900.0), &pal, 1.0 / 60.0, true, false);
-            assert!(calm.strobe_on, "reduced flash never strobes");
-            assert_eq!(calm.color_of(4, &pal), Some(lamp.fade(calm.breath)));
-            assert_eq!(calm.color_of(0, &pal), Some(lamp), "the outer pairs stay full");
-            levels.push(calm.breath);
+            assert_eq!(calm.color_of(0, &pal), calm.limiter.red(&pal), "the strip holds still");
+            levels.push(calm.limiter.light());
         }
         assert_eq!(levels[0], 1.0, "the cue starts at its peak");
         let floor = levels.iter().copied().fold(f32::MAX, f32::min);
@@ -3501,11 +3500,21 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        let lights = |dash: &BoschDdu, pal: &Palette| -> Vec<Option<Color>> {
-            (0..TOP_LEDS).map(|i| dash.rev.leds.color_of(i, pal)).collect()
-        };
         let theme = fh6_core::ClusterTheme::BoschDdu;
-        crate::no_gpu::assert_follows_the_limiter_style(theme, BoschDdu::new, lights);
-        crate::no_gpu::assert_holds_through_a_bounce(theme, BoschDdu::new, lights);
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            BoschDdu::new,
+            |dash| dash.rev.leds.limiter,
+            |dash, pal| dash.rev.leds.color_of(0, pal),
+        );
+        assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            BoschDdu::new,
+            TOP_LEDS,
+            &CORE_LEDS,
+            |dash| dash.rev.leds.limiter,
+            |dash, pal, i| dash.rev.leds.color_of(i, pal),
+        );
     }
 }
