@@ -323,7 +323,7 @@ impl AmgMbuxSupersport {
                 .find("Saira Semi Condensed", 600, false)
                 .unwrap_or(role_display),
             light: setup.fonts.find("Saira Condensed", 500, false).unwrap_or(text),
-            label: setup.fonts.find("Saira", 500, false).unwrap_or(text),
+            label: setup.fonts.find("Saira", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display,
         };

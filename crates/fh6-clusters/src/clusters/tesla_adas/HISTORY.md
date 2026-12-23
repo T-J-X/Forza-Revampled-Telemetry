@@ -75,4 +75,4 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead �
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\TeslaAdas\`, Penpot page "08 · Limiter look".
 
 ### 2026-12-22 · Modern lettering
-Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). The speed and the small figures are Noto Sans at 550, the weight measured on the photo. The units keep their capitals, as on the real screen. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit).
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). The speed and the small figures are Noto Sans at 550, the weight measured on the photo. The units keep their capitals, as on the real screen, one step heavier (600) for the glance. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit).

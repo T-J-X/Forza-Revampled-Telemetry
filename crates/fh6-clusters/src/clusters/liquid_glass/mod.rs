@@ -651,7 +651,7 @@ impl LiquidGlass {
             gear: setup.fonts.find("Manrope", 700, false).unwrap_or(display),
             speed: setup.fonts.find("Manrope", 600, false).unwrap_or(display),
             metric: setup.fonts.find("Manrope", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Inter", 500, false).unwrap_or(text),
+            label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };

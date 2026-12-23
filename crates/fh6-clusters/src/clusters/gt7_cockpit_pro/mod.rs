@@ -449,7 +449,7 @@ impl Gt7CockpitPro {
         let wide = setup.fonts.role(FontRole::Wide);
         let faces = Faces {
             figures: Figures::default(),
-            label: setup.fonts.find("Inter", 500, false).unwrap_or(text),
+            label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide: setup.fonts.find("Michroma", 400, false).unwrap_or(wide),
         };
         Self {

@@ -447,7 +447,7 @@ impl TeslaAdas {
         let faces = Faces {
             gear: setup.fonts.find("Noto Sans", 600, false).unwrap_or(display),
             figure: setup.fonts.find("Noto Sans", 550, false).unwrap_or(display),
-            label: setup.fonts.find("Noto Sans", 500, false).unwrap_or(text),
+            label: setup.fonts.find("Noto Sans", 600, false).unwrap_or(text),
             kanji,
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
