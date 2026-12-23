@@ -86,13 +86,18 @@ impl Plates {
         }
     }
 
-    /// The light of the glass under the fine lines, or none where the faces are drawn plainly.
-    pub fn glass(&self) -> f32 {
-        if self.framed.is_some() {
-            GLASS
+    /// The display's still, with the outside frame or without it.
+    fn display(&self, frame: bool) -> Option<ImageId> {
+        if frame {
+            self.framed
         } else {
-            0.0
+            self.open
         }
+    }
+
+    /// The light of the glass under the fine lines, or none where the faces are drawn plainly.
+    pub fn glass(&self, frame: bool) -> f32 {
+        self.display(frame).map_or(0.0, |_| GLASS)
     }
 }
 
@@ -101,12 +106,7 @@ impl AmgMbuxClassic {
     /// one glass in a metal frame, or without that frame. It rests under Face light's lowest caps as it
     /// is, which the recipe measures, so no choice dims it.
     pub(super) fn draw_display(&self, p: &mut Painter<'_>) {
-        let still = if self.housing {
-            self.plates.framed
-        } else {
-            self.plates.open
-        };
-        if let Some(still) = still {
+        if let Some(still) = self.plates.display(self.housing) {
             p.image(DISPLAY, still);
             return;
         }

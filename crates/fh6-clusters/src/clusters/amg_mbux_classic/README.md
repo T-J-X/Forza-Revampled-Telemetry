@@ -14,19 +14,20 @@ Penpot page `07 · AmgMbuxClassic` (`7d82493a-995e-805c-8009-10eb782df0e5`), boa
 
 | Board | ID |
 |---|---|
-| v4.0, thirteen states, 1:1 crops | `3cd18935-b5d6-8016-8009-234b2f6d24bb` |
-| v4.0, the same with the outside frame off | `3cd18935-b5d6-8016-8009-234b3439a3a2` |
+| v4.1, thirteen states, 1:1 crops | `be03668a-ecdc-80bc-8009-235d33d6b642` |
+| v4.1, the same with the outside frame off | `be03668a-ecdc-80bc-8009-235d38c55c12` |
+| v4.1, the gauges' ends beside the real car | `be03668a-ecdc-80bc-8009-235d3b5abafb` |
+| v4.1, 02 cruise, 4K | `be03668a-ecdc-80bc-8009-235d3f75b1fa` |
+| v4.1, 02 cruise, frame off, 4K | `be03668a-ecdc-80bc-8009-235d42d3cdc6` |
+| v4.1, 04 shift point, 4K | `be03668a-ecdc-80bc-8009-235d45c5f8a7` |
+| v4.1, 05 limiter with the block lit, 4K | `be03668a-ecdc-80bc-8009-235d4891f25c` |
 | v4.0, the real car and the board at one scale | `3cd18935-b5d6-8016-8009-234b3768096f` |
 | v4.0, beside TJX's film | `3cd18935-b5d6-8016-8009-234b3aa1df40` |
 | v4.0, over a dimmed display | `3cd18935-b5d6-8016-8009-234b3e0f36ba` |
 | v4.0, over a dimmed display, frame off | `3cd18935-b5d6-8016-8009-234b42debb34` |
-| v4.0, 02 cruise, 4K | `3cd18935-b5d6-8016-8009-234b4617039d` |
-| v4.0, 02 cruise, frame off, 4K | `3cd18935-b5d6-8016-8009-234b48e9d7b7` |
-| v4.0, 04 shift point, 4K | `3cd18935-b5d6-8016-8009-234b4bc5cb53` |
-| v4.0, 05 limiter with the block lit, 4K | `3cd18935-b5d6-8016-8009-234b4ea3b3a7` |
 | v3.7, compact layout | `402b7edb-e1fa-8012-8009-22d32c3b4b2e` |
 
-The same pictures and their generators are in `D:\FH6\dashes\amg_mbux_classic\boards\v4_0\` and `boards\v3_7\`.
+The same pictures and their generators are in `D:\FH6\dashes\amg_mbux_classic\boards\v4_1\`, `boards\v4_0\` and `boards\v3_7\`.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/amg_mbux_classic/`: `mod.rs` (the `Cluster` impl and `make`), `geom.rs`, `lights.rs`, `hands.rs`, `page.rs`, `draw.rs`, `plates.rs` (the rendered display and the needles), `spec.md` (the brief) and this README.

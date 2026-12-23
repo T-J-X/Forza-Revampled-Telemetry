@@ -420,7 +420,7 @@ impl AmgMbuxClassic {
         // The light left along a line, from its outer end to its inner one.
         let fade = |t: f32| (1.021 - t).clamp(0.0, 1.0).powf(1.25);
         // Over the black foot of the face, and over its lit glass.
-        let lines_over = [0.0, self.plates.glass()].map(|ground| {
+        let lines_over = [0.0, self.plates.glass(self.housing)].map(|ground| {
             let unlit = ramp(self.inks.hairline, LINE_OUT, LINE_IN, ground, |t| 0.34 * fade(t));
             let lit = ramp(self.inks.lit, LINE_OUT, LINE_IN, ground, |t| (1.35 * fade(t)).min(1.0));
             (ground, unlit, lit)
@@ -612,9 +612,9 @@ impl AmgMbuxClassic {
         }
         let mark = |color: Color| self.mark_face().at(24.0, if on { color } else { ink.print_off });
         // The 1 is so thin that it needs the numerals' light.
-        let last = if kind == Tank::Fuel { ink.numeral } else { ink.mark };
+        let right_mark = if kind == Tank::Fuel { ink.numeral } else { ink.mark };
         slanted_text(p, polar(185.5, GAUGE_LEFT - 0.6), marks[0], mark(ink.mark));
-        slanted_text(p, polar(185.5, GAUGE_RIGHT + 0.6), marks[1], mark(last));
+        slanted_text(p, polar(185.5, GAUGE_RIGHT + 0.6), marks[1], mark(right_mark));
         let print = if on { ink.print } else { ink.print_off };
         let sign = if warn { ink.amber } else { print };
         // Both symbols stand at one height, as on the car, and show again in the display's floor.

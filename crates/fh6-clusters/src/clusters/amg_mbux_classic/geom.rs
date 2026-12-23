@@ -468,11 +468,13 @@ mod tests {
 
     #[test]
     fn a_gauges_hooks_stand_on_the_wells_wall_clear_of_the_marks() {
-        assert!(HOOK_IN > FACE_R && HOOK_IN < GAUGE_IN && HOOK_OUT < GAUGE_OUT);
-        // The figures of its marks stand 185.5 units out and are 24 high.
-        assert!(HOOK_IN - (185.5 + 12.0) > 3.0);
-        // The slot cuts the lip's whole height and stays off the scale, which starts 135 degrees out.
-        assert!(SLOT_IN * K < 217.4 && SLOT_IN > HOOK_IN && GAUGE_LEFT + SLOT < 225.0 - 6.0);
+        const {
+            assert!(HOOK_IN > FACE_R && HOOK_IN < GAUGE_IN && HOOK_OUT < GAUGE_OUT);
+            // The figures of its marks stand 185.5 units out and are 24 high.
+            assert!(HOOK_IN - (185.5 + 12.0) > 3.0);
+            // The slot cuts the lip's whole height and stays off the scale, which starts 135 degrees out.
+            assert!(SLOT_IN * K < 217.4 && SLOT_IN > HOOK_IN && GAUGE_LEFT + SLOT < 225.0 - 6.0);
+        }
         let ends = [segments(0.0)[0].from, segments(0.0)[3].to];
         assert_eq!(ends, [GAUGE_LEFT, GAUGE_RIGHT]);
         // The end of a full gauge is lit, the end of any other is not.
