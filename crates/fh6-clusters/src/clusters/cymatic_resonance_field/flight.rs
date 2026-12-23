@@ -300,8 +300,10 @@ pub struct Bed {
     tuned: usize,
     /// The gear the sand last lay under.
     gear: Gear,
-    /// Since the sand last set off (s).
+    /// Since the sand last set off (s), up to `PACE_S`.
     since: f32,
+    /// The sand has yet to set off for the figure that the revs ask for.
+    due: bool,
 }
 
 impl Default for Bed {
@@ -311,6 +313,7 @@ impl Default for Bed {
             tuned: 0,
             gear: Gear::Neutral,
             since: PACE_S,
+            due: false,
         }
     }
 }
@@ -330,7 +333,7 @@ impl Bed {
         let figure = if held { LIMITER } else { self.tuned };
         let lean = Lean::nearest(sig.g_lat.clamp(-1.0, 1.0) * THETA_PER_G);
         let (now, kept) = self.flight.figure();
-        self.since += dt;
+        self.since = (self.since + dt).min(PACE_S);
         if back {
             self.flight.snap((figure, lean));
             self.since = PACE_S;
@@ -347,11 +350,18 @@ impl Bed {
             }
         }
         self.flight.advance(dt);
+        self.due = self.flight.figure().0 != figure;
     }
 
     #[must_use]
     pub fn flight(&self) -> &Flight {
         &self.flight
+    }
+
+    /// Whether the sand moves or is about to.
+    #[must_use]
+    pub fn animating(&self) -> bool {
+        self.due || self.flight.moving()
     }
 }
 
@@ -598,6 +608,8 @@ mod tests {
                 starts.push(frame);
                 was = now;
             }
+            // While a figure is due the host keeps the frames coming.
+            assert!(bed.animating() || bed.tuned == now, "{frame}");
         }
         assert!(starts.len() >= 3, "{starts:?}");
         assert!(starts.windows(2).all(|w| w[1] - w[0] >= 41), "{starts:?}");

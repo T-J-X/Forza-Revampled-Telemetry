@@ -466,10 +466,7 @@ impl Cluster for CymaticResonanceField {
     }
 
     fn animating(&self) -> bool {
-        self.bed.flight().moving()
-            || self.lip.animating()
-            || self.gear.animating()
-            || (self.warm > 0.0 && self.warm < 1.0)
+        self.bed.animating() || self.lip.animating() || self.gear.animating() || (self.warm > 0.0 && self.warm < 1.0)
     }
 
     /// The plate: the sand's colour follows its model there (F28 of issue 106).
