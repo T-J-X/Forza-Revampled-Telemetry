@@ -46,6 +46,12 @@ const RESUME_DT: f32 = 0.09;
 /// at the tip.
 const SPEED_STILL: f32 = 0.02;
 
+/// Whether a frame of `dt` seconds carries the motion of the one before on: not after a gap, and not while
+/// the dash waits for its pictures, when its time stands still ([`FrameInput::held`]).
+fn runs_on(dt: f32) -> bool {
+    dt > 0.0 && dt < RESUME_DT
+}
+
 /// Pagani Horologerie.
 #[derive(Debug, Clone)]
 pub struct PaganiHorologerie {
@@ -159,10 +165,10 @@ impl Cluster for PaganiHorologerie {
             self.logo.clone_from(input.logo);
         }
         let (rev_scale, speed_scale) = (Scale::rev(sig.limiter_rpm), Scale::speed(sig.unit));
-        // Everything that moves jumps to its value on the first frame, when a race starts or stops, after
-        // a gap, and when a dial's scale changes under its hand.
+        // Everything that moves jumps to its value on the first frame and on every frame before the dash
+        // shows, when a race starts or stops, after a gap, and when a dial's scale changes under its hand.
         let snap = self.fresh
-            || dt >= RESUME_DT
+            || !runs_on(dt)
             || sig.race_on != self.sig.race_on
             || sig.unit != self.sig.unit
             || rev_scale != self.rev_scale;
@@ -236,4 +242,17 @@ impl Cluster for PaganiHorologerie {
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(PaganiHorologerie::new(setup))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// While its pictures load, every frame arrives with a `dt` of 0: the hands must stand at the engine's
+    /// value of the frame in which the dash shows, not at that of the first one it waited through.
+    #[test]
+    fn a_dash_that_waits_or_comes_back_from_a_gap_jumps_to_its_values() {
+        assert!(runs_on(1.0 / 60.0) && runs_on(1.0 / 144.0) && runs_on(1.0 / 30.0));
+        assert!(!runs_on(0.0) && !runs_on(RESUME_DT) && !runs_on(0.25));
+    }
 }
