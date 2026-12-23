@@ -1,9 +1,9 @@
-//! HeroGear (COMPONENTS.md §1, rank 1): the gear glyph with its state colours and the tokens'
-//! gear-change motion, plus the timing a family needs for its own gear-change flourish.
+//! HeroGear (COMPONENTS.md §1, rank 1): the gear glyph with its state colours, plus the timing a
+//! family needs for its own answer to a gear change round the figure.
 //!
 //! - `1..10` in `ink`, `N` in `ink` at 72%, `R` in `warning`; never hidden.
-//! - Change: the new glyph enters from 1.12 with a 24 px slide (up for an upshift) on the
-//!   `fast` spring, with a 1-frame 60% rim flash ([`HeroGear::flash`]).
+//! - Change: the new gear stands whole and in its place on its first frame, the old one is gone on
+//!   that frame, and the rim round it may flash for 1 frame at 60% ([`HeroGear::flash`]).
 //! - Limiter: an optional 2 Hz pulse after 0.5 s on the limiter ([`HeroGear::pulse`]).
 //!   Updated with [`HeroGear::update_on_limiter`] (rev-limiter spec S4, opt-in), the gear counts
 //!   its own time on [`fh6_kit::Signals::on_limiter`], and [`HeroGear::draw`] and
@@ -110,13 +110,14 @@ impl HeroGear {
         };
     }
 
-    /// The glyph's entry motion now: px below its rest place (negative above) and its scale.
+    /// How far below its place the glyph stands (px) and its scale: always 0 and 1, see
+    /// [`GearGlyph::entry`].
     #[must_use]
     pub fn entry(&self) -> (f32, f32) {
         self.glyph.entry()
     }
 
-    /// Takes `gear` as the gear already on screen: no entry motion, no rim flash and no change
+    /// Takes `gear` as the gear already on screen: no rim flash and no change
     /// to report. The app builds a cluster again on every view change, mid-race, and its first
     /// frame must not play a gear change that did not happen.
     pub fn snap(&mut self, gear: Gear) {
@@ -170,7 +171,7 @@ impl HeroGear {
         }
     }
 
-    /// True while the entry motion or the pulse runs.
+    /// True while the pulse runs.
     #[must_use]
     pub fn animating(&self) -> bool {
         self.glyph.animating() || self.pulse_t > 0.0
@@ -227,7 +228,7 @@ mod tests {
         assert_eq!(g.gear(), Gear::Forward(4));
         assert!(g.since_change() > 0.0, "no change, so no upshift moment starts");
         assert_eq!(g.flash(), 0.0);
-        assert!(!g.animating(), "no entry slide");
+        assert!(!g.animating());
     }
 
     #[test]

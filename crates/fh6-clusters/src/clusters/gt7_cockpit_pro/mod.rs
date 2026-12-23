@@ -14,7 +14,7 @@
 //!
 //! | Zone | Element | Place | Rank |
 //! |---|---|---|---|
-//! | Rev arch | 95 radial LEDs on a circle r 1126 round (720, 1166), the rev scale and the shift lights in one: lit in ink up to the rpm (the whole arch is the car's limiter), red from GT7's warning stage, steady red with hot cores at the shift point, strobing only on the limiter | x 96..1344, y 40..254 | 3 (1 from the shift point) |
+//! | Rev arch | 95 radial LEDs on a circle r 1126 round (720, 1166), the rev scale and the shift lights in one: lit in ink up to the rpm (the whole arch is the car's limiter), red from GT7's warning stage, steady red with hot cores at the shift point; on the limiter GT7's pale red-pink, with the last two LEDs flashing white | x 96..1344, y 40..254 | 3 (1 from the shift point) |
 //! | Rim | the arch's static brushed-steel lip | r 1087, 14 px | 5 |
 //! | Shift marker | a small triangle outside the arch pointing in at the live shift point; the lenses past it are the red zone to the limiter | r 1130..1146 | 5 |
 //! | Steering dot | a dot sliding on the rail over the crest | y 24, ±193 | 4 |
@@ -36,9 +36,10 @@
 //!   stage (93% of the shift point, `MinAlertRPM`) the whole lit run turns the `warning` red at
 //!   once (a departure: GT7's strip is dark until its alert and fills red from the left, `RESEARCH.md`
 //!   §1.3 D7), and its LEDs take a warm core, so the stage reads by brightness as well as hue. At
-//!   the shift point the run holds steady at full red with hotter cores (the brightest it shows) and the red tile pops up naming the next gear. Only on the
-//!   limiter does the full arch strobe at 10 Hz on its own clock (lit first, a fifth of the light
-//!   kept in the dark phase, the halo steady); reduced flash turns it into the 2 Hz breath.
+//!   the shift point the run holds steady at full red with hotter cores (the brightest it shows) and the red tile pops up naming the next gear. On the
+//!   limiter the whole run turns GT7's pale red-pink and holds, also through a bounce, and the last
+//!   two LEDs, dark until then, burn white: they alone flash, at 10 Hz, as the 2 Hz breath or not
+//!   at all, in the driver's limiter style.
 //! - **Gear change, the hand-over:** when the driver takes the suggested gear the tile brightens
 //!   for one frame and slides into the gear, shrinking and fading over 100 ms (6 frames), while
 //!   the new gear rises into place with the tokens' gear motion; the run falls back on the same
@@ -55,25 +56,22 @@ mod geom;
 mod hardware;
 
 use crate::common::gball::GBall;
+use crate::common::gt7::{self, Edge, WideFigures};
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone, Keyline, LogoVariant};
 use crate::common::race::draw_fixed;
+use crate::common::shift::LimiterLamps;
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    vec2, Align, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, LayerOptions, Layout,
-    LimiterStyle, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke,
+    vec2, Align, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Hysteresis, LayerOptions, Layout,
+    LimiterStyle, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Stroke,
     TextStyle, Tokens, VAlign, Vec2, MIN_LIMITER_RPM,
 };
 use geom::{b, br, ARCH};
 use hardware::Sprites;
 
-/// Michroma's digits are 0.95 to 1.0 em wide and the kit's tabular cell is 0.60 em, so the
-/// speed adds this much tracking (em) to hold them (as `Gt7HoodPro`).
-const MICHROMA_TRACKING: f32 = 0.36;
-/// The kit's tabular cell (em).
-const TABULAR_CELL_EM: f32 = 0.6;
 /// The lit run in ink: the share of the ink's light. At 0.21 (board r10's 52% as encoded alpha)
 /// the cruise run read 2.4 to 2.9:1 at the blur gate, under the 3:1 a graphic needs and under
 /// the logo (panel, HMI/UX); at 0.28 it measured 2.8:1 over the cockpit; at 0.32 it clears 3:1
@@ -107,9 +105,23 @@ const RESUME_DT: f32 = 0.09;
 /// The total G readout waits for this change (centi-g), so on the limiter, where the G falls
 /// every frame, its digits step at most every few frames and do not flicker (DGM6).
 const G_HOLD: f32 = 4.0;
-/// The strobe's clock leads by this so the shift frame reads lit; the dark phase keeps a fifth.
-const STROBE_LEAD: f32 = 1e-4;
-const STROBE_FLOOR: f32 = 0.2;
+/// The light of the halo's source under the alert run, a share of the red's: the same in every
+/// alert state, so the halo never moves.
+const HALO_LIGHT: f32 = 0.2;
+/// The last lenses of the arch (94 and 95): dark up to the limiter, also at the shift point, then
+/// white-hot. They are the one piece that flashes (RL13).
+const LIMITER_LENSES: usize = 2;
+/// A white lens inside its cell (radial, tangential inset): 28 x 8 of 30 x 9 px, a little more than
+/// a red one, so the pair stands out 4.5:1 at a glance.
+const HOT_INSET: [f32; 2] = [1.0, 0.5];
+/// The soft edge of a white lens: sigma (px) and strength. It ends early enough that the pair and
+/// its light stay inside 42 px (a test measures it).
+const HOT_EDGE: (f32, f32) = (1.0, 0.5);
+/// A lens's mean light while the limiter holds: 0.66 of its mean light at the shift point, 0.357,
+/// which is 0.61 on the picture (Lead · Design, 2026-12-22). It falls off inside the lens (RL3), and
+/// [`PALE_FALLOFF`] is the mean of that falloff over the lit lens, 26 x 7 px.
+const PALE_LIGHT: f32 = 0.235;
+const PALE_FALLOFF: f32 = 1.036;
 /// The tokens' cap for static parts on black (relative luminance).
 const STATIC_LUMA: f32 = 0.19;
 /// The static rim and the shift marker (board r10: ink at 42% and 47%, about 0.133 and 0.17).
@@ -144,8 +156,7 @@ const FLASH_ALPHA: f32 = 0.4;
 /// Black keylines round the readout (the cockpit is dark, so one hard ring).
 const KEYLINE: f32 = 3.0;
 const KEYLINE_ALPHA: f32 = 0.9;
-const SPEED_WEIGHT: f32 = 0.3;
-const LABEL_TRACKING: f32 = 0.08;
+const LABEL_TRACKING: f32 = 0.0;
 /// Power: watts per horsepower, and the change the readout waits for (display units).
 const W_PER_HP: f32 = 745.699_9;
 const POWER_HOLD: f32 = 3.0;
@@ -164,82 +175,72 @@ const RUN_MAX_RISE_MS2: f32 = 3.0 * 9.806_65;
 /// The faces, resolved once in `new()`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
-    /// Speed digits (Michroma, the hood's).
-    speed: FontId,
-    /// Gear and the tile's digit (Orbitron 600).
-    gear: FontId,
-    /// Units, labels and side readouts (Titillium Web 600).
+    /// Speed, gear and the tile's digit: GT7's own wide digits.
+    figures: WideFigures,
+    /// Units, labels and side readouts (Inter, the nearest of the pack to the game's own).
     label: FontId,
     /// The logo zone's wordmark.
     wide: FontId,
-    /// Extra tabular tracking (em) for the speed face; `None` for a user face.
-    tracking: Option<f32>,
 }
 
 /// The rev arch: GT7's light bar in four states (`REV-LIMITER-SPEC.md` RL4): the ink run to
 /// the rpm (rest), the whole run red from GT7's warning stage (build-up), the run steady red with
-/// its hot cores at the shift point (shift, no strobe), and the 10 Hz strobe only on the limiter.
+/// its hot cores at the shift point (shift, no strobe), and on the limiter the whole run in GT7's
+/// pale red-pink, steady, with two white-hot lenses at its end, the only light that flashes.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct RevArch {
-    /// LEDs lit (fractional while a release runs) and where the run is going.
+    /// LEDs of the run lit this frame.
     lit: f32,
-    target: f32,
     /// From the warning stage the whole run is red.
     alert: bool,
     /// At the shift point the run is steady red with its cores lit, and the tile pops.
     over: bool,
-    /// On the limiter the whole arch strobes.
-    limiter: bool,
+    /// The limiter look: the pale run while it holds, and the light of the white lenses.
+    lamps: LimiterLamps,
     /// The driver's limiter style; set before each update.
     style: LimiterStyle,
     /// Where the shift point sits on the arch (0..1), for the marker; `None` with no limiter.
     mark: Option<f32>,
-    /// Seconds on the limiter (wrapped at 1 s, whole strobe and breath periods).
-    since: Option<f32>,
 }
 
 impl RevArch {
     /// Advances one frame on the shared rev signals (`REV-LIMITER-SPEC.md` S1): the effective
     /// `shift_rpm` (never above the limiter's entry, so the limiter implies the shift), the
-    /// `limiter_rpm` the whole arch spans and the `on_limiter` latch. The build-up and shift
-    /// states land on their crossing frames and release `hyst` rpm (tokens
-    /// `revStages.hysteresisRpm`) under them; the limiter's first frame reads 0 on the strip's
-    /// clock (lit). In the breath and steady styles the limiter state also holds through a bounce
-    /// off the limiter ([`Signals::limiter_light_on`]).
+    /// `limiter_rpm` the whole arch spans and the shared limiter look ([`LimiterLamps`]). The
+    /// build-up and shift states land on their crossing frames and release `hyst` rpm (tokens
+    /// `revStages.hysteresisRpm`) under them. A bounce off the limiter changes nothing in the run.
     fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, ticks: usize, dt: f32, fresh: bool) {
         let max = finite(sig.limiter_rpm);
         let known = max >= MIN_LIMITER_RPM;
         let rpm = finite(sig.rpm);
         let shift = finite(sig.shift_rpm);
         let h = if fresh { 0.0 } else { finite(hyst).max(0.0) };
-        self.limiter = known && sig.limiter_light_on(self.style);
+        if known {
+            self.lamps.update(sig, dt, self.style);
+        } else {
+            self.lamps = LimiterLamps::default();
+        }
+        let held = self.lamps.held();
         // RL17: with no gear to shift to (`no_shift_cue`) neither the warning stage nor the shift
         // state shows; the limiter still does.
         let cue = !sig.no_shift_cue;
-        // Between two bounces off the limiter the shift state stays.
-        self.over = known
-            && (self.limiter || sig.shift_look_holds() || (cue && rpm >= if self.over { shift - h } else { shift }));
+        self.over = known && (held || (cue && rpm >= if self.over { shift - h } else { shift }));
         let stage = palette.stages[2] * shift;
         self.alert = known && (self.over || (cue && rpm >= if self.alert { stage - h } else { stage }));
         self.mark = known.then(|| (shift / max).clamp(0.0, 1.0));
-        self.target = if !known {
+        let run = ticks.saturating_sub(LIMITER_LENSES);
+        // The run follows the data on its frame, up and down (closing line 7: no smoothing of our
+        // own).
+        self.lit = if !known {
             0.0
-        } else if sig.on_limiter {
-            ticks as f32
+        } else if held {
+            run as f32
         } else {
-            lit_count(rpm, max, ticks) as f32
-        };
-        // The run follows the data on its frame, up and down (closing line 7: no smoothing of
-        // our own; a falling run released over 3 frames before).
-        self.lit = self.target;
-        self.since = match (self.limiter, self.since) {
-            (false, _) => None,
-            (true, None) => Some(0.0),
-            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
+            lit_count(rpm, max, ticks).min(run) as f32
         };
     }
 
-    /// LEDs lit this frame.
+    /// LEDs of the run lit this frame (the white lenses are [`LimiterLamps::light`]'s).
     fn count(&self, ticks: usize) -> usize {
         let n = (self.lit + 0.5).floor();
         if n.is_finite() && n > 0.0 {
@@ -249,27 +250,13 @@ impl RevArch {
         }
     }
 
-    /// The strobe's share of the light this frame (1 off the limiter).
-    fn level(&self, style: LimiterStyle) -> f32 {
-        let Some(t) = self.since else {
-            return 1.0;
-        };
-        let t = t + STROBE_LEAD;
-        match style {
-            LimiterStyle::Strobe if Strobe::LIMITER.on(t) => 1.0,
-            LimiterStyle::Strobe => STROBE_FLOOR,
-            LimiterStyle::Breath => Strobe::breath(t).max(STROBE_FLOOR),
-            LimiterStyle::Steady => 1.0,
-        }
-    }
-
     /// The run's body and head colours: ink below the warning stage, then GT7's red, at full
-    /// from the shift point (the brightest the arch shows), times the strobe on the limiter.
-    fn colors(&self, pal: &Palette, style: LimiterStyle) -> (Color, Color) {
+    /// from the shift point (the brightest the arch shows), and its pale red-pink on the limiter.
+    fn colors(&self, pal: &Palette) -> (Color, Color) {
         let red = pal.roles.warning;
-        if self.over {
-            let c = red.intensity(self.level(style));
-            (c, c)
+        if self.lamps.held() {
+            let pale = gt7::red_pink(PALE_LIGHT);
+            (pale, pale)
         } else if self.alert {
             (red.intensity(ALERT_BODY), red)
         } else {
@@ -277,8 +264,15 @@ impl RevArch {
         }
     }
 
+    /// The hot cores of the lit lenses: none in the ink run, and none on the limiter, where the
+    /// lens's own light falls off from its middle and no white is in the run.
+    fn core(&self, pal: &Palette) -> Option<Color> {
+        let lift = if self.over { CORE_HOT } else { CORE_WARM };
+        (self.alert && !self.lamps.held()).then(|| pal.roles.warning.lerp(pal.roles.ink, lift))
+    }
+
     fn animating(&self) -> bool {
-        self.limiter || (self.lit - self.target).abs() > 0.01
+        self.lamps.held()
     }
 }
 
@@ -423,7 +417,6 @@ pub struct Gt7CockpitPro {
     seen_display: FontId,
     sprites: Sprites,
     sig: Signals,
-    limiter_style: LimiterStyle,
     fresh: bool,
     logo: Logo,
     light: VirtualLight,
@@ -454,16 +447,10 @@ impl Gt7CockpitPro {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let wide = setup.fonts.role(FontRole::Wide);
-        let (speed, tracking) = match setup.fonts.find("Michroma", 400, false) {
-            Some(face) => (face, Some(MICHROMA_TRACKING)),
-            None => (wide, None),
-        };
         let faces = Faces {
-            speed,
-            gear: setup.fonts.find("Orbitron", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            figures: WideFigures::default(),
+            label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide: setup.fonts.find("Michroma", 400, false).unwrap_or(wide),
-            tracking,
         };
         Self {
             faces,
@@ -472,7 +459,6 @@ impl Gt7CockpitPro {
             seen_display: display,
             sprites,
             sig: Signals::default(),
-            limiter_style: LimiterStyle::Strobe,
             fresh: true,
             logo: Logo::default(),
             light: VirtualLight::new(t),
@@ -504,7 +490,6 @@ impl Cluster for Gt7CockpitPro {
         };
         let sig = *input.signals;
         self.sig = sig;
-        self.limiter_style = input.limiter_style;
         let display = input.fonts.display;
         if display != self.seen_display {
             self.seen_display = display;
@@ -512,9 +497,7 @@ impl Cluster for Gt7CockpitPro {
                 self.own
             } else {
                 Faces {
-                    speed: display,
-                    gear: display,
-                    tracking: None,
+                    figures: WideFigures(Some(display)),
                     ..self.own
                 }
             };
@@ -530,10 +513,9 @@ impl Cluster for Gt7CockpitPro {
             self.gear.snap(sig.gear);
         }
         let shown = self.gear.gear();
-        // The gear counts its own time on the limiter and pulses at 2 Hz after 0.5 s there (S4),
-        // never in the steady limiter style.
-        self.gear
-            .update_on_limiter_styled(sig.gear, self.rev.limiter, input.limiter_style, dt);
+        // The gear stands still on the limiter: the white lenses are the one light that flashes
+        // (RL20).
+        self.gear.update(sig.gear, 0.0, dt);
         let changed = !fresh && self.gear.gear() != shown;
         // No next gear to name in the top gear (RL17), also on the limiter.
         self.tile
@@ -618,21 +600,6 @@ impl Cluster for Gt7CockpitPro {
 }
 
 impl Gt7CockpitPro {
-    /// The tabular tracking (em) of the speed face at `cap` (`Gt7HoodPro`'s rule).
-    fn tracking(&self, p: &Painter<'_>, cap: f32) -> f32 {
-        if let Some(t) = self.faces.tracking {
-            return t;
-        }
-        let style = TextStyle::new(self.faces.speed, cap);
-        let em = cap / p.fonts().cap_ratio(self.faces.speed).max(0.1);
-        let widest = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
-            .iter()
-            .map(|d| p.measure(d, &style).width)
-            .filter(|w| w.is_finite())
-            .fold(0.0, f32::max);
-        (widest / em.max(1e-3) - TABULAR_CELL_EM).max(0.0)
-    }
-
     /// The static print: the shift marker and the pod's outline, and the arch's rim when the
     /// plate (which carries it as a brushed-steel lip) is missing.
     fn draw_static(&self, p: &mut Painter<'_>, pal: &Palette, rim: bool) {
@@ -659,16 +626,24 @@ impl Gt7CockpitPro {
         // uniform 1 px vector line read as a painted keyline, not glass; panel).
     }
 
-    /// The lit LEDs over the plate's lenses: one ring for the body and one for the head, with
-    /// hot cores from the shift point. The halo comes from a steady source: in the alert the
-    /// bloom layer holds the run at the strobe's floor and only the fills on top strobe (RL13).
+    /// The lit LEDs over the plate's lenses: the run with its cores and its halo, then the white
+    /// lenses at its end, outside the bloom layer so that nothing round them flashes (RL13).
     fn draw_arch(&self, p: &mut Painter<'_>, pal: &Palette) {
+        self.draw_run(p, pal);
+        let Some(white) = self.rev.lamps.white(pal) else { return };
+        for i in ARCH.ticks.saturating_sub(LIMITER_LENSES)..ARCH.ticks {
+            let lens = ARCH.lens(i, HOT_INSET);
+            p.glow(&lens, white, Glow::new(HOT_EDGE.0, HOT_EDGE.1));
+            p.fill(&lens, white);
+        }
+    }
+
+    fn draw_run(&self, p: &mut Painter<'_>, pal: &Palette) {
         let n = self.rev.count(ARCH.ticks);
         if n == 0 {
             return;
         }
-        let (body, head) = self.rev.colors(pal, self.limiter_style);
-        let level = self.rev.level(self.limiter_style);
+        let (body, head) = self.rev.colors(pal);
         let draw = |p: &mut Painter<'_>, body: Color, head: Color, core: Option<Color>| {
             for i in 0..n {
                 p.fill(&ARCH.lens(i, LIT_INSET), if i + 1 == n { head } else { body });
@@ -679,14 +654,6 @@ impl Gt7CockpitPro {
                 }
             }
         };
-        // The core shows in the warning stage and from the shift point; in the strobe's dark
-        // phase it drops, so the dark phase is a dim red lens and not a grey run.
-        let red = pal.roles.warning;
-        let core = if self.rev.over {
-            (level > STROBE_FLOOR).then(|| red.lerp(pal.roles.ink, CORE_HOT).intensity(level))
-        } else {
-            Some(red.lerp(pal.roles.ink, CORE_WARM))
-        };
         if !self.rev.alert {
             draw(p, body, head, None);
             return;
@@ -695,11 +662,19 @@ impl Gt7CockpitPro {
             bloom: Some(ALERT_BLOOM),
             ..LayerOptions::default()
         };
-        // The halo comes from a steady source at the strobe's floor in both alert states, so it
-        // never strobes (RL13) and its tail ends inside the envelope (V20).
-        let source = pal.roles.warning.intensity(STROBE_FLOOR);
+        // The halo has one steady source in every alert state, and its tail ends inside the
+        // envelope (V20).
+        let source = pal.roles.warning.intensity(HALO_LIGHT);
         p.layer(opts, |p| draw(p, source, source, None));
-        draw(p, body, head, core);
+        if self.rev.lamps.held() {
+            let pale = body.intensity(1.0 / PALE_FALLOFF);
+            for i in 0..n {
+                let light = LimiterLamps::red_lens(pale, ARCH.lens_box(i, LIT_INSET));
+                p.fill(&ARCH.lens(i, LIT_INSET), light);
+            }
+        } else {
+            draw(p, body, head, self.rev.core(pal));
+        }
     }
 
     /// The steering dot on its rail, with a black keyline.
@@ -837,20 +812,15 @@ impl Gt7CockpitPro {
     /// The speed, its unit, the divider and the gear, each glyph with a black keyline.
     fn draw_readout(&self, p: &mut Painter<'_>, pal: &Palette) {
         let black = pal.roles.oled_black.with_alpha(KEYLINE_ALPHA);
-        let mut speed = TextStyle::new(self.faces.speed, geom::SPEED_CAP)
-            .paint(pal.roles.ink)
-            .tabular()
-            .tracking(self.tracking(p, geom::SPEED_CAP))
-            .align(Align::Right, VAlign::CapTop);
-        speed.weight = SPEED_WEIGHT;
-        let em = geom::SPEED_CAP / p.fonts().cap_ratio(speed.font).max(0.1);
-        let bias = 0.5 * speed.tracking * em;
-        let pos = b([geom::SPEED_RIGHT, geom::SPEED_TOP]) + vec2(bias, 0.0);
-        let value = self.speed.value().clamp(0, 999);
-        keyline(p, |p, d| {
-            p.number(pos + d, value, geom::SPEED_CELLS, &speed.paint(black), None);
+        let edge = Some(Edge {
+            black: pal.roles.oled_black,
+            width: KEYLINE,
+            rings: Keyline::Hard,
         });
-        p.number(pos, value, geom::SPEED_CELLS, &speed, None);
+        let figures = self.faces.figures;
+        let at = b([geom::SPEED_RIGHT, geom::SPEED_TOP]);
+        let value = self.speed.value().clamp(0, 999);
+        figures.number(p, at, value, geom::SPEED_CELLS, geom::SPEED_CAP, pal.roles.ink, edge);
 
         let ink = static_ink(pal.roles.ink);
         let unit = match self.sig.unit {
@@ -875,28 +845,17 @@ impl Gt7CockpitPro {
             Gear::Neutral => pal.roles.ink,
             _ => self.gear.color(pal),
         };
-        let color = self.gear.pulsed(color);
-        let mut style = TextStyle::new(self.faces.gear, geom::GEAR_CAP)
-            .paint(color)
-            .align(Align::Left, VAlign::CapTop);
-        let width = p.measure(label, &style).width;
-        if width > geom::GEAR_MAX_W && width.is_finite() {
-            style.cap = geom::GEAR_CAP * geom::GEAR_MAX_W / width;
+        let mut cap = geom::GEAR_CAP;
+        let mut width = figures.width(p, label, cap);
+        if width > geom::GEAR_MAX_W {
+            cap *= geom::GEAR_MAX_W / width;
+            width = geom::GEAR_MAX_W;
         }
-        let width = finite(width).min(geom::GEAR_MAX_W);
-        let (dy, scale) = self.gear.entry();
         let center = b([geom::GEAR_LEFT, geom::GEAR_TOP]) + vec2(width * 0.5, geom::GEAR_CAP * 0.5);
-        let at = vec2(-width * 0.5, -style.cap * 0.5);
+        let at = vec2(-width * 0.5, -cap * 0.5);
         p.scoped(|p| {
-            // The new gear rises inside the pod, never onto the black under it (frames 42-43).
-            p.clip(br(geom::POD_BOUNDS), 0.0);
-            p.translate(center + vec2(0.0, dy));
-            p.scale(scale);
-            let key = style.paint(black);
-            keyline(p, |p, d| {
-                p.text(at + d, label, &key);
-            });
-            p.text(at, label, &style);
+            p.translate(center);
+            figures.label(p, at, label, cap, color, edge);
         });
     }
 
@@ -948,22 +907,23 @@ impl Gt7CockpitPro {
                     pal.roles.ink,
                 );
                 let label = Gear::Forward(d).label();
-                let mut style = TextStyle::new(self.faces.gear, geom::TILE_CAP)
-                    .paint(pal.roles.ink)
-                    .align(Align::Center, VAlign::CapMiddle);
-                let width = p.measure(label, &style).width;
+                let figures = self.faces.figures;
+                let mut cap = geom::TILE_CAP;
+                let mut width = figures.width(p, label, cap);
                 let room = geom::TILE_FACE[0] - 2.0 * TILE_MARGIN;
-                if width > room && width.is_finite() {
-                    style.cap = geom::TILE_CAP * room / width;
+                if width > room {
+                    cap *= room / width;
+                    width = room;
                 }
                 // The digit keeps the readout's black keyline over the red face (2.0:1 at the
                 // gate without it; panel, HMI/UX).
-                let at = vec2(c.x, c.y + geom::TILE_DIGIT_DY);
-                let key = style.paint(pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
-                keyline(p, |p, d| {
-                    p.text(at + d, label, &key);
-                });
-                p.text(at, label, &style);
+                let edge = Edge {
+                    black: pal.roles.oled_black,
+                    width: KEYLINE,
+                    rings: Keyline::Hard,
+                };
+                let at = vec2(c.x - width * 0.5, c.y + geom::TILE_DIGIT_DY - cap * 0.5);
+                figures.label(p, at, label, cap, pal.roles.ink, Some(edge));
             });
         });
     }
@@ -1078,6 +1038,7 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::gt7::RunState;
     use crate::review::{LIMITER_RPM, STATES};
     use fh6_kit::{effective_shift_rpm, LimiterLatch, LIMITER_IN_PCT, LIMITER_OUT_PCT};
 
@@ -1148,27 +1109,29 @@ mod tests {
         let (lim_in, lim_out) = (LIMITER_IN_PCT * LIMITER_RPM, LIMITER_OUT_PCT * LIMITER_RPM);
         // Rest: the ink run.
         let r = g.at(5200.0);
-        assert!(!r.alert && !r.over && !r.limiter && r.count(95) == 57);
+        assert!(!r.alert && !r.over && !r.lamps.held() && r.count(95) == 57);
         // Build-up: red on the frame the warning stage is crossed.
         assert!(!g.at(stage - 1.0).alert);
         let r = g.at(stage + 0.5);
         assert!(r.alert && !r.over);
         // Shift: on its frame, steady (RL5, RL9).
+        let red = g.pal.roles.warning;
         let r = g.at(shift + 0.5);
-        assert!(r.over && !r.limiter && (r.level(LimiterStyle::Strobe) - 1.0).abs() < 1e-6);
-        // Two seconds between the shift point and the limiter never give the limiter look (RL7).
+        assert!(r.over && !r.lamps.held() && r.lamps.light() == 0.0);
+        // Two seconds between the shift point and the limiter never give the limiter look (RL7):
+        // the red run stops short of the last two lenses, which stay dark.
         for _ in 0..120 {
             let r = g.at(lim_in - 1.0);
-            assert!(r.over && !r.limiter && (r.level(LimiterStyle::Strobe) - 1.0).abs() < 1e-6);
+            assert!(r.over && !r.lamps.held() && r.lamps.light() == 0.0 && r.count(95) == 93);
         }
-        // Limiter: on its frame the whole arch, lit first (RL9).
+        assert_eq!(g.arch.colors(&g.pal), (red, red));
+        // Limiter: on its frame the whole run and the white lenses, lit first (RL9).
         let r = g.at(lim_in + 0.5);
-        assert!(r.limiter && r.count(95) == 95 && r.since == Some(0.0));
-        assert!((r.level(LimiterStyle::Strobe) - 1.0).abs() < 1e-6);
+        assert!(r.lamps.held() && r.count(95) == 93 && r.lamps.light() == 1.0);
         // The bounce holds the latch; under 97.5% it lets go and the shift stays.
-        assert!(g.at(lim_out + 5.0).limiter);
+        assert!(g.at(lim_out + 5.0).lamps.held());
         let r = g.at(lim_out - 5.0);
-        assert!(!r.limiter && r.over && r.since.is_none());
+        assert!(!r.lamps.held() && r.over && r.lamps.light() == 0.0);
         // 50 rpm under the shift point keeps it; 130 under lets go (RL10).
         assert!(g.at(shift - 50.0).over);
         let r = g.at(shift - 130.0);
@@ -1194,10 +1157,17 @@ mod tests {
         let mut a = RevArch::default();
         for rpm in [0.95 * shift, shift + 0.5, LIMITER_IN_PCT * LIMITER_RPM - 1.0] {
             a.update(&sig(rpm, false), &pal, HYST, 95, DT, false);
-            assert!(!a.alert && !a.over && !a.limiter, "{rpm}");
+            assert!(!a.alert && !a.over && !a.lamps.held(), "{rpm}");
         }
         a.update(&sig(8680.0, true), &pal, HYST, 95, DT, false);
-        assert!(a.limiter && a.over && a.count(95) == 95, "the limiter still shows");
+        assert!(a.lamps.held() && a.lamps.light() == 1.0, "the limiter still shows");
+        // The engine bounces 5% off it: the run holds, although the revs are under the stage.
+        let bounce = Signals {
+            limiter_held: true,
+            ..sig(0.93 * LIMITER_RPM, false)
+        };
+        a.update(&bounce, &pal, HYST, 95, DT, false);
+        assert!(a.lamps.held() && a.count(95) == 93, "the run lets go in a bounce");
     }
 
     #[test]
@@ -1208,7 +1178,7 @@ mod tests {
             for i in (0..=2000).chain((0..=2000).rev()) {
                 let rpm = LIMITER_RPM * i as f32 / 2000.0;
                 let r = g.feed(rpm, LIMITER_RPM, pct);
-                assert!(!r.limiter || r.over, "pct {pct} rpm {rpm}");
+                assert!(!r.lamps.held() || r.over, "pct {pct} rpm {rpm}");
                 assert!(!r.over || r.alert, "pct {pct} rpm {rpm}");
             }
         }
@@ -1237,25 +1207,23 @@ mod tests {
     }
 
     #[test]
-    fn the_strobe_is_10_hz_with_a_fifth_kept_and_breathes_when_calm() {
-        let mut r = RevArch {
-            over: true,
-            limiter: true,
-            since: Some(0.0),
-            ..RevArch::default()
-        };
+    fn on_the_limiter_the_run_is_pale_and_still_and_only_the_white_lenses_flash() {
+        let mut g = Rig::new();
+        let shift = effective_shift_rpm(LIMITER_RPM, 0.97);
+        g.at(shift + 0.5);
+        let red = g.arch.colors(&g.pal).0;
+        assert!(g.arch.core(&g.pal).is_some());
         let mut on = 0;
         for i in 0..60 {
-            r.since = Some(i as f32 / 60.0);
-            if r.level(LimiterStyle::Strobe) > 0.5 {
-                on += 1;
-            } else {
-                assert!((r.level(LimiterStyle::Strobe) - STROBE_FLOOR).abs() < 1e-6);
-            }
+            g.at(LIMITER_RPM);
+            let (body, head) = g.arch.colors(&g.pal);
+            // One pink, darker than the lens at the shift point (RL11), and no white in it.
+            assert_eq!(body, head);
+            assert!((body.luminance() - PALE_LIGHT).abs() < 1e-3 && body != red);
+            assert!(g.arch.core(&g.pal).is_none() && g.arch.count(95) == 93, "frame {i}");
+            on += u32::from(g.arch.lamps.light() == 1.0);
         }
         assert_eq!(on, 30, "50% duty at 60 Hz");
-        r.since = Some(0.1);
-        assert!(r.level(LimiterStyle::Breath) >= STROBE_FLOOR);
     }
 
     #[test]
@@ -1333,13 +1301,74 @@ mod tests {
     }
 
     #[test]
-    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        let lights = |dash: &Gt7CockpitPro, pal: &Palette| -> Vec<Option<Color>> {
-            let (body, head) = dash.rev.colors(pal, dash.limiter_style);
-            vec![Some(body), Some(head)]
-        };
+    fn the_arch_holds_the_limiter_look_and_only_its_last_two_lenses_flash() {
         let theme = fh6_core::ClusterTheme::Gt7CockpitPro;
-        crate::no_gpu::assert_follows_the_limiter_style(theme, Gt7CockpitPro::new, lights);
-        crate::no_gpu::assert_holds_through_a_bounce(theme, Gt7CockpitPro::new, lights);
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            Gt7CockpitPro::new,
+            |dash| dash.rev.lamps,
+            |dash, pal| Some(dash.rev.colors(pal).0),
+        );
+        crate::common::gt7::assert_the_run_rests_on_the_limiter(theme, Gt7CockpitPro::new, |dash, pal| {
+            let rev = &dash.rev;
+            RunState {
+                over: rev.over,
+                held: rev.lamps.held(),
+                lit: rev.count(ARCH.ticks),
+                colors: rev.colors(pal),
+                core: rev.core(pal),
+                tile: dash.tile.shown().then_some(dash.tile.digit).flatten(),
+            }
+        });
+    }
+
+    #[test]
+    fn the_white_lenses_and_their_light_stay_inside_42_px() {
+        // From the lenses' own corners: `Shape::bounds` takes a slanted line as a capsule.
+        let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+        for i in ARCH.ticks - LIMITER_LENSES..ARCH.ticks {
+            let Shape::Line { a, b, width_a, .. } = ARCH.lens(i, HOT_INSET) else {
+                panic!("a lens is a line");
+            };
+            let side = (b - a).normalize_or_zero().perp() * (width_a * 0.5);
+            for corner in [a - side, a + side, b - side, b + side] {
+                (lo, hi) = (lo.min(corner), hi.max(corner));
+            }
+        }
+        let pair = hi - lo + Vec2::splat(2.0 * crate::common::gt7::EDGE_REACH * HOT_EDGE.0);
+        assert!(pair.x <= 42.0 && pair.y <= 42.0, "{pair:?}");
+    }
+
+    #[test]
+    fn rl3_the_pale_lens_is_brightest_at_its_middle_and_has_the_mean_light_it_is_asked_for() {
+        let pale = gt7::red_pink(PALE_LIGHT).intensity(1.0 / PALE_FALLOFF);
+        let mut last = Vec2::ZERO;
+        for i in [0, 47, 92] {
+            let r = ARCH.lens_box(i, LIT_INSET);
+            let Shape::Line { a, b, width_a, .. } = ARCH.lens(i, LIT_INSET) else {
+                panic!("a lens is a line");
+            };
+            assert!(
+                (r.center() - (a + b) * 0.5).length() < 0.01 && r.center() != last,
+                "lens {i}"
+            );
+            assert!((r.width() - (b - a).length()).abs() < 0.01, "lens {i}");
+            last = r.center();
+            let lens = LimiterLamps::red_lens(pale, r);
+            let (mut sum, n) = (0.0, 48);
+            for k in 0..n * n {
+                // The middle of cell k of a 48 by 48 grid over the lens.
+                let at = |c: i32, side: f32| ((c as f32 + 0.5) / n as f32 - 0.5) * side;
+                let at = vec2(at(k % n, width_a), at(k / n, r.height()));
+                sum += lens.sample(at.length() / (0.5 * r.width())).luminance();
+            }
+            let mean = sum / (n * n) as f32;
+            assert!((mean - PALE_LIGHT).abs() < 1e-3, "lens {i}: {mean}");
+            let (middle, rim) = (lens.sample(0.0), lens.sample(1.0));
+            assert!(
+                middle.luminance() > 1.6 * rim.luminance() && middle.r <= 1.0,
+                "lens {i}"
+            );
+        }
     }
 }

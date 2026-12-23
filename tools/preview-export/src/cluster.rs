@@ -206,11 +206,14 @@ pub fn run(
     name: &str,
     frames: u32,
     stills: bool,
+    layers: bool,
+    housing: Option<bool>,
     timing: bool,
     logo: &Logo,
     max_rpm: f32,
     limiter_style: LimiterStyle,
     face_light: FaceLight,
+    steer: i8,
     colours: Option<(&CarDatabase, i32)>,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
@@ -223,8 +226,7 @@ pub fn run(
     let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
     let theme = cat.theme.to_string();
     let dir = out.join(&theme);
-    fs::create_dir_all(dir.join("_thumbs"))?;
-    let cfg = AppConfig {
+    let mut cfg = AppConfig {
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
         // The cockpit photo is the reference car's.
@@ -233,6 +235,13 @@ pub fn run(
         face_light,
         ..Default::default()
     };
+    if let Some(on) = housing {
+        if !fh6_clusters::housing::has_housing(cat.theme) {
+            return Err(format!("{theme} has no housing switch").into());
+        }
+        fh6_clusters::housing::set(&mut cfg, cat.theme, on);
+    }
+    fs::create_dir_all(dir.join("_thumbs"))?;
     let palette = dash_palette(tokens, colours, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
@@ -282,15 +291,16 @@ pub fn run(
         for (i, state, in_race) in runs {
             let started = Instant::now();
             let mut cluster = sh.build(entry, assets);
+            let mut driver = Driver::new().steering(steer);
             if in_race {
-                Driver::new().settle_race(cluster.as_mut(), i, &ctx, frames, DT);
+                driver.settle_race(cluster.as_mut(), i, &ctx, frames, DT);
             } else if wet.contains(state) {
-                Driver::new().settle_wet(cluster.as_mut(), state, &ctx, frames.max(WET_SETTLE_FRAMES), DT);
+                driver.settle_wet(cluster.as_mut(), state, &ctx, frames.max(WET_SETTLE_FRAMES), DT);
             } else if HELD_STATES.contains(state) {
                 let held = frames.max(HELD_SETTLE_FRAMES);
-                Driver::new().settle_for(cluster.as_mut(), state, &ctx, held, DT, max_rpm);
+                driver.settle_for(cluster.as_mut(), state, &ctx, held, DT, max_rpm);
             } else {
-                Driver::new().settle_for(cluster.as_mut(), state, &ctx, frames, DT, max_rpm);
+                driver.settle_for(cluster.as_mut(), state, &ctx, frames, DT, max_rpm);
             }
             let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
             let stem = format!("{prefix}{}{}", if in_race { "race_" } else { "" }, state.name);
@@ -299,7 +309,13 @@ pub fn run(
             let full = dir.join(format!("{stem}.png"));
             let thumb = dir.join("_thumbs").join(format!("{stem}.png"));
             let crop_path = dir.join(format!("{stem}_crop.png"));
+            let layer = layers.then(|| dir.join(format!("{stem}_premul.png")));
             saver.save(move || {
+                // Keep the raw bytes, including additive light. A black pixel in the
+                // dial may be fully opaque even if the surrounding glass is clear.
+                if let Some(path) = layer {
+                    save::png(&shot.img, &path)?;
+                }
                 let shown = shot.img.over([0, 0, 0]);
                 save::png(&shown, &full)?;
                 save::png(&shown.downsample(THUMB_FACTOR), &thumb)?;
@@ -380,13 +396,13 @@ pub fn run(
     };
     fs::create_dir_all(dir.join("sequence"))?;
     let mut cluster = sh.build(entry, assets);
-    let mut driver = Driver::new();
+    let mut driver = Driver::new().steering(steer);
     let mut gpu_times = Vec::with_capacity(SEQUENCE_FRAMES as usize);
     for i in 0..SEQUENCE_FRAMES {
         driver.step(cluster.as_mut(), &sequence_frame(i), &ctx, SEQUENCE_DT);
         let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
         if let Some(ms) = shot.gpu_ms {
-            gpu_times.push(ms);
+            gpu_times.push((ms, i));
         }
         let path = dir.join("sequence").join(format!("frame_{i:02}.png"));
         save_frame(&saver, &shot.img, crop, path)?;
@@ -395,7 +411,7 @@ pub fn run(
     // limiter hold of more than 21 frames. Not part of the GPU percentiles of the main sequence.
     fs::create_dir_all(dir.join("held_sequence"))?;
     let mut cluster = sh.build(entry, assets);
-    let mut driver = Driver::new();
+    let mut driver = Driver::new().steering(steer);
     for i in 0..HELD_SEQUENCE_FRAMES {
         driver.step(cluster.as_mut(), &held_sequence_frame(i, max_rpm), &ctx, SEQUENCE_DT);
         let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
@@ -404,13 +420,21 @@ pub fn run(
     }
     saver.finish()?;
     println!("  held sequence: {HELD_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0})");
-    gpu_times.sort_by(f64::total_cmp);
+    gpu_times.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let slowest: Vec<String> = gpu_times
+        .iter()
+        .rev()
+        .take(3)
+        .map(|(ms, i)| format!("{i:02} {ms:.3}"))
+        .collect();
+    let gpu_times: Vec<f64> = gpu_times.into_iter().map(|(ms, _)| ms).collect();
     let p50 = percentile(&gpu_times, 0.5);
     let p99 = percentile(&gpu_times, 0.99);
     println!(
-        "  sequence: {SEQUENCE_FRAMES} frames, GPU p50 {:.3} ms, p99 {:.3} ms",
+        "  sequence: {SEQUENCE_FRAMES} frames, GPU p50 {:.3} ms, p99 {:.3} ms (slowest frames: {})",
         p50.unwrap_or(f64::NAN),
-        p99.unwrap_or(f64::NAN)
+        p99.unwrap_or(f64::NAN),
+        slowest.join(", ")
     );
     write_page(&dir, cat, &rows, p50, p99, gpu.adapter_summary().to_string().as_str())?;
     println!("Cluster review written to {}", dir.display());
@@ -472,6 +496,7 @@ pub fn run_revs(
     name: &str,
     logo: &Logo,
     limiter_style: LimiterStyle,
+    steer: i8,
     colours: Option<(&CarDatabase, i32)>,
 ) -> Result<()> {
     let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
@@ -521,7 +546,7 @@ pub fn run_revs(
             let folder = format!("{prefix}{}", run.name);
             fs::create_dir_all(dir.join(&folder))?;
             let mut cluster = sh.build(entry, assets);
-            let mut driver = Driver::with_revs(revs);
+            let mut driver = Driver::with_revs(revs).steering(steer);
             let mut smoother = SignalSmoother::new();
             let mut written = 0_u32;
             for i in 0..run.frames {

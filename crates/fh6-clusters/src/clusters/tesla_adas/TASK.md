@@ -5,8 +5,8 @@
 - Stage: merged, rework
 - On `main` since 2026-11-28 (PR 7 and PR 33) and running. The car-aware revs change came with `886350da` (2026-12-16, merged at `08a41d8d`). All eight goldens are lavapipe's.
 - Not accepted: the design sign-off board answered no on 2026-12-01 with 48 confirmed findings (issue 103, open). The audit of the same day called the car an untextured white box.
-- Not reviewed: the revs change merged without its board, Lead · Design's R0 or the panel. Ruling of 2026-12-22, 06:00 UTC: it stays on `main` while it is reviewed. The coordinator draws a before and after board. The R0 comes with that board, when it is drawn (Lead · Design, 2026-12-22, no. 225). Then orch-sci-fi runs a change panel. Lead · Design, 07:40 UTC the same day: it waits for the coordinator's frames and is next in line after BugattiTourbillon.
-- On `main` since 2026-12-22: `claude/limiter-style` (PR 177) gives the strip the driver's limiter setting and stops the gear's pulse in Steady. `claude/limiter-hold` (PR 183) mends the shared strip, whose outer two pills can stay lit after a lift. The limiter's new look comes later, as part 2, with its own board, R0 and change panel. Cut the rework branch from that `main`.
+- The car-aware revs passed Lead · Design's R0 on 2026-12-22. orch-sci-fi's change panel is still owed: one panel for the revs and for the limiter's look below.
+- Shared changes of 2026-12-22: PR 177 gives the strip the driver's limiter setting, PR 183 mends the shared strip, whose outer two pills could stay lit after a lift, and `claude/limiter-look-strip` (PR 231) gives the limiter its own look: 14 pills red and steady, a white light in the two nearest the gear. Cut the rework branch from a `main` that holds all three.
 - No rework branch and no chat of its own yet. It gets one when the rework starts.
 - Needs: research, then Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
 - The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is the new night surround; a damaged tile from before is made again, also if it has passed.
@@ -31,6 +31,9 @@ Lane: Penpot, a review
 The camera, with your car at 102, 130 and 160 px, tinted in a pale and in a dark brand colour. Brightness: your car, the traffic, the path and the paint in R1's order. The rev line with its gate and dots in four states and three limiter settings, a build-up at a low limiter among them. A hood layout of its own, wider and lower. The compact box over the GT-R, 1200 x 540 with gear 168, speed 84 and other text 42. Live labels at 4.5:1, the power line named, the stop bar in state 04. The Porsche logo or TJX, readable at 1:1 in every state. Covers F1, F2, F4, F6 to F12, F14 to F16, F28, F48.
 - The posts carry white reflectors on the left at 120 cm and orange ones on the right at 90 cm, as the Japanese standard has them: the game is in Japan (Lead · Design, 2026-12-22, no. 227).
 - The road is a flat lit ground with no grain (Lead · Design, 2026-12-22, no. 228).
+- The gear carries a steady sign on the limiter, at 3:1 at the glance (RL20 as changed on 2026-12-22), and the end of the rev line may rest in a bounce as a needle may (RL13, the notes on needles) (Lead · Design, 2026-12-22 21:34, on the frames of PR 231).
+- **The last build-up, the shift and the limiter stand on this board once more in the palette of a red brand,** the Porsche one, because the game gives `primary` the car's own colour (Lead · Design, 2026-12-22 22:55). The light under the car keeps the family's blue in the build-up on every car: today a red brand's car stands in red light before the limiter too (the blind reader and the change panel of PR 231, 2026-12-22).
+- The new rev line reads as full on the limiter: today's row closes in the middle while its white lights sit at the right end, so with the flash dark it looks like a bar that is not full yet. The light under the car is not a flat pad, no van floats, and the captions grow (the blind reader and the change panel of PR 231, 2026-12-22).
 - The lit D is blue as in R1, #1B6FFF, because this dash copies that display. The path keeps its own blue (Lead · Design, 2026-12-22, no. 229).
 
 Done when: Lead · Design says yes in one R0 to cockpit, hood and compact, with rest, build-up, shift and limiter side by side.
@@ -44,7 +47,7 @@ Done when: one row in Asset check's inbox covers them all and each passes, and L
 
 ### 4. The board and the renders in code
 Lane: a build slot, the 3070
-The pills leave `mod.rs`, and F3, F5 and F30 to F32 go with them. The rev line reads the live car's shift point, limiter, top gear and limiter setting. The yaw no longer steps (F35), no light leaves the envelope plus 40 px (F23), and the see-through car on pull-away is gone (F33). The family spec says what the dash draws (F18), so it no longer asks for a light that follows G (F22). In F37 the brake dive stands as a no, with no. 226 as its reason. Covers also F24 to F26, F29, F34, F36, F37, F42.
+The pills leave `mod.rs`, and F3, F5 and F30 to F32 go with them. The rev line reads the live car's shift point, limiter, top gear and limiter setting. The yaw no longer steps (F35), no light leaves the envelope plus 40 px (F23), and the see-through car on pull-away is gone (F33). The family spec says what the dash draws (F18), so it no longer asks for a light that follows G (F22). In F37 the brake dive stands as a no, with no. 226 as its reason. Covers also F24 to F26, F29, F34, F36, F37, F42. In a bounce: the power figure changes at 8.6 Hz in a deep bounce: hold it at its highest while `sig.limiter_held` (the blind reader and the change panel of PR 231, 2026-12-22).
 Done when: each of the 48 is ticked in issue 103, or stands there as an open no with its reason.
 - Done: no
 

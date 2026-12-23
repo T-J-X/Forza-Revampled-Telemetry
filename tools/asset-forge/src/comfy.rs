@@ -25,6 +25,7 @@ impl Comfy {
     /// (up to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
     /// forward to the pod's ComfyUI.
     pub fn connect(paths: &Paths) -> Result<Self> {
+        paths.may_start("ComfyUI")?;
         let masters = paths.masters.clone();
         if paths.lane == crate::lane::Lane::Cloud {
             let (base, tag) = crate::cloud::comfy_endpoint(paths)?;

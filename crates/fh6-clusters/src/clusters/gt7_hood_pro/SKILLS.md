@@ -40,12 +40,12 @@ The rig is `band_rig`: the hero rig with its sky at 0.4 and its world at 0.5, on
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Rev strip | raw rpm against 0.86 to 1.00 of `shift_rpm`; the start is the constant all three GT7 dashes share | the first 76 lenses, whole, from the left, lit at once; the release is `TICK_RELEASE_S`, 0.05 s; held until 120 rpm under the shift point (token `hysteresisRpm`) | flat `warning` red in the lenses; a lighter red core only if the glance falls under 4.5:1, never white | built on all 95, from 0.93, with a white core in every lens (`CORE_LIGHT`) |
-| Halo | the lit run | steady, inside the plinth; GT7's strip has none | kit, `ALERT_BLOOM` | built: it reaches the digits and beats with the strobe |
-| Limiter | `on_limiter` only | the last four lenses, dark until then, also at the shift point; then white-hot: 34.5 x 26 px and 3 px of glow, inside the 42 px box. 10 Hz, lit first; a 2 Hz breath with Breath; held lit with Steady. All else steady | kit, `LimiterStyle` (PR 177) | built on the whole bar; the box is item 2 |
+| Halo | the lit run | steady, inside the plinth; GT7's strip has none | kit, `ALERT_BLOOM` | built: it reaches the digits; since PR 240 it no longer beats |
+| Limiter | `on_limiter` for the light, `limiter_held` for the rest | the last four lenses, dark until then, also at the shift point; then white-hot: 34.5 x 26 px and about 3 px of glow, inside the 42 px box. 10 Hz, lit first; a 2 Hz breath with Breath; held lit with Steady. The rest of the bar turns GT7's red-pink, #C84F70, at 60% of the shift's light and stays steady | `common::shift::LimiterLamps`, `common::gt7::red_pink` | built (PR 240) |
 | Tile | shift state | pops 8% on the token snap spring; folds in 0.10 s; fades with 0.01 s when the revs drop | sprite, 3 light keys, outside the bloom layer | built, inside the bloom |
 | Tile to gear on an upshift | gear change | slides 159 px, shrinks by 45%, one white frame at 40%. The digit has to be gone by 0.045 s: from 49 ms, still 26% opaque, it stands within its own width of the gear (computed from `HAND_SLIDE`, `HAND_SHRINK`, `FOLD_S`) | sprite and glyph | built; "^4" beside the new "4" can read "44" (frames 42 to 47) |
-| Gear | `gear` | `HeroGear`, whole on its first frame | text, in the wide face | built in Orbitron 600 |
-| Speed | `speed` | `TabularSpeed` with its hysteresis | text, in the same wide face | built in plain Michroma |
+| Gear | `gear` | `HeroGear`, whole on its first frame | text, in the wide face | built, GT7's own digits |
+| Speed | `speed` | `TabularSpeed` with its hysteresis | text, in the same wide face | built, GT7's own digits |
 | Steering dot | `steer` / 127 | `Smoothed`, 0.03 s; it runs along the bow | kit | built on a straight rail; steer is 0 in every review state |
 | Tyre loads | the smoothed G in `Signals` | 0.5 at rest, 0.35 per g (a display choice, no source); no filter added; light 0.1 to 0.5 | kit fill | built; cruise and braking look alike at the glance: widen `PILL_LIGHT` |
 | Boost fill | boost | `Smoothed`, 0.10 s, as `instrument-motion` section 1 has it: the needle spring (ζ 0.75) overshoots a step by 2.8% (computed) and shows boost the car never had | kit fill from 9 o'clock; below 0 the comb lights back towards 6 | built on the token needle spring |
@@ -54,7 +54,7 @@ The rig is `band_rig`: the hero rig with its sky at 0.4 and its world at 0.5, on
 
 ## Reuse
 
-- `common::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `common::label` for the logo zone; `LogoZone` gives brand, name or both.
+- `common::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `common::label` for the logo zone; `LogoZone` gives brand, name, both or TJX's own logo, which this dash holds to 0.40 of its light (`QUIET_LOGO_LIGHT`): it is the widest logo of any dash.
 - Keylines: PR 176 moves them from this dash to `common/label.rs`, `keyline_text` and `keyline_number` with `Keyline::Hard` or `Keyline::Soft`. They still draw 8 to 12 offset copies. This dash loses its own when the pod comes in (item 4 of [TASK.md](TASK.md)).
 - The wide face for speed and gear: "Reuse" in [gt7_modular_tripod](../gt7_modular_tripod/SKILLS.md) says how to draw it.
 - PR 177 brings the revs sequence, `preview-export --cluster Gt7HoodPro --revs-motion`: 192 frames with a hold under the shift point, at it, on the limiter and in the top gear.

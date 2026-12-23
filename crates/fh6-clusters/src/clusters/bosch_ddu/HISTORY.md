@@ -75,3 +75,17 @@ Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). T
 
 ### 2026-12-22 · The limiter look holds through a bounce
 Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The brow's middle six LEDs: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). New test: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear). No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead · Design, 2026-12-22 14:24 UTC: "PASS for BoschDdu, ValkyrieLmp1, VisionSpatialGlass, LiquidGlass and TeslaAdas, with five terms for the code."). Until now the middle six lights flashed on the limiter, over 218 px, in the colour of the shift.
+- Shift: as before, all ten steady in the shift lamp.
+- Limiter: eight lights turn the alarm red and hold. The fifth and sixth, over the gear, go dark, and in each a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
+- The gear no longer pulses on the limiter, in any style.
+- In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the held red is 0.60 of the alarm red instead of 0.45, and in the top gear the lights go dark on the frame the look ends, where stage lights came on again for two frames.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\BoschDdu\`, Penpot page "08 · Limiter look".
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Regular Saira for every figure, 600 for the gear and 500 for the rest; Share Tech Mono, a little heavier, for the labels, drawn 1.28 times as wide (`TextStyle::stretch`): on the DDU 11's press photo a letter steps on by its whole height. Inside the panels a word takes what its value leaves it, at most 1.24 (`row_stretch`); for that room the boost is written in whole psi from ten, 6 px from its unit. Gear 10 is set at 0.77 so that it fits the beam, and the speed's cap is 56 (was 58) so that three wide digits fit the narrowest panel. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit). A new gear stands whole on its first frame: no slide, no growth.
+### 2026-12-23 · The logo prints at the labels' light
+With TJX's own logo (PR 281, the menu's chat). A logo picture stood at 0.084 of light beside labels at 0.19, because `LOGO_SHARE` came off a label ink that is at 0.47 opacity already. A car's logo now stands at 0.18 and TJX's pearl at 0.41, 0.48 at its brightest (4.5:1 at the glance, before 2.7:1). The names were right and did not change, and neither did a golden: the goldens draw names. `crates/fh6-clusters/tests/component_logo.rs` reads the light back from the drawing. Lead · Design's yes: 23 December 2026, 00:54 UTC.
