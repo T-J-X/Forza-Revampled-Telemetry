@@ -8,22 +8,27 @@
 - **Every plate has passed** (`frame`, `ring`, `meter`, `pendulum`, the carbon tile): Tools · Asset check 15:13, 16:57, 19:12 and, for the light one stop darker, 20:33 UTC; Lead · Design 17:00, 19:15 and 20:13 UTC. No plate is open. Nothing is rendered again for the darker light: the recipe develops the same renders at 0.50 (frame), 0.415 (ring), 0.40 (G-meter) and 0.70 (its bar).
 - **The first look from the code has its yes** (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC), beside TJX's film too ("yes, as real", 20:06 UTC). Lead · Design wants no further picture before the panel.
 - **Face light** came from this chat and is on `main` since 81325db3.
-- **Look 10 (dc91283a)** carries TJX's pearl logo: `D:\FH6\dashes\koenigsegg_gyro\renders\look10_2026-12-22\`. The direction check is done. V4, V10 (full layout) and V13 stay a no, and Orchestrator · Hypercar ruled "go on, no new board" (2026-12-22 23:48 UTC); the panel judges them afresh.
-- **The Rust review is done** (22:26 to 23:04 UTC, on eec14cc7): 16 findings, 14 fixed, one in the pages, one for the next round ([HANDOVER.md](HANDOVER.md), "Rust review"). One of them moves the POWER gauge, so the goldens 02, 03 and 04 are drawn again.
-- **GitHub** was green on every head up to eec14cc7: the check (run 51192771609) and the goldens' second run (51192892185, "4 change with this branch and are in git as they are drawn"). The heads after it carry the review's fixes and `main` c2871f7e.
-- **GPU time and live bench** on dc91283a (2026-12-22 23:39 to 23:44 UTC, the card to itself): p99 0.250 ms full, 0.185 compact (budget 0.5); the dash's own CPU share within 0.03 ms (budget 0.3). Reports in `D:\FH6\dashes\koenigsegg_gyro\renders\bench_2026-12-22\`. The parked half is in line for the card.
+- **Look 11 (4d60f605) is the last one:** `D:\FH6\dashes\koenigsegg_gyro\renders\look11_2026-12-23\`, 14 sets, TJX's pearl logo at 0.60, with and without the outside frame. The direction check is done. V4, V10 (full layout) and V13 stay a no, and Orchestrator · Hypercar ruled "go on, no new board" (2026-12-22 23:48 UTC); the panel judges them afresh.
+- **The Rust review is done** (22:26 to 23:04 UTC, on eec14cc7): 16 findings, 14 fixed, one in the pages, one for the next round ([HANDOVER.md](HANDOVER.md), "Rust review"). One of them moves the POWER gauge; the goldens 02, 03 and 04 were drawn again for it and are in git (run 51197433222).
+- **Orchestrator · Hypercar's three things** (2026-12-22 23:48 and 23:51 UTC) are in, 4d60f605: the chevrons go dark on the frame the revs fall, the rpm figures rest in a bounce, and the outside frame is a choice.
+- **GitHub** was green on every head up to dc91283a (check 51197312992). 4d60f605 was red for one test of the menu, which took this dash as one without a housing; 808527ba mends it. `main` 91fe5b30 is merged in.
+- **GPU time and live bench** on dc91283a (2026-12-22 23:39 to 23:44 UTC, the card to itself): p99 0.250 ms full, 0.185 compact (budget 0.5); the dash's own CPU share within 0.03 ms (budget 0.3). Parked it costs what the placeholder costs. Reports in `D:\FH6\dashes\koenigsegg_gyro\renders\bench_2026-12-22\`. The same once more with the programs of 4d60f605 is in line for the card.
 - **Over the car's own display, only dimmed** (TJX, 21:50 UTC): black, the ground of its row, tested on two cars. The shared code that keeps it below 100 % comes from Orchestrator · Scrim & dash fit.
 
 ## Next action
 
-1. Orchestrator · Hypercar's three things before `R1-READY` (23:48 and 23:51 UTC), all in the working copy, each with its test:
-   - the chevrons go out on the frame the revs fall (RL10, DGM14);
-   - the rpm figures rest on their highest value while the engine bounces off its limiter under power (RL13, the note on rev figures);
-   - the outside frame is a choice (`housing.rs`, on by default). With the frame off the display stands alone in its own polished rim, same size and place (Lead · Design 23:57 UTC, who turned down the compact layout for this: `D:\FH6\dashes\koenigsegg_gyro\boards\v5g_frame_on_off\review_lead-design\`). One golden of it, in cruise (`UNFRAMED` in the shared golden test; the Coordinator's yes 00:23 UTC): drawn by the next golden run.
-2. The goldens 02, 03 and 04 of run 51197433222 (the POWER gauge, nothing else) are in place and go in with that commit; a second run has to find them unchanged.
-3. The parked bench and the GPU time with the frame at its stop are measured (00:17 to 00:21 UTC: parked like the scaffold dash, 0.248 ms p99 at the stop). Open is the proof run of the changed recipe: the first light key of the frame rendered, the other two are in line for the card. Every runtime file has to come out as it is in git.
-4. Pictures of the last code: the held sequence without the chevrons' tail, and the frame off. TJX's logo then stands at 0.60 of its own light (Lead · Design 23:01 UTC); the shared code of PR 281 does that by itself.
-5. `R1-READY` to Orchestrator · Hypercar, with V4, V10, V11 and V13 as they stand. The panel is the orchestrator's.
+1. The golden run 51209128398 on 4d60f605 has to show one new picture, `KoenigseggGyro_unframed_02_mid_cruise.png`, and no other one moved (the Coordinator's terms, 2026-12-23 00:23 UTC). The TJX desk fetches it to `D:\FH6\dashes\koenigsegg_gyro\renders\goldens_4d60f605\`; look at it, commit it, push, then GitHub's check and a second golden run on that head.
+2. The last bench (the dash and the placeholder while driving, the GPU time in four forms): its numbers go into lines 5 and 6 of [HANDOVER.md](HANDOVER.md).
+3. `R1-READY` to Orchestrator · Hypercar, with V4, V10, V11 and V13 as they stand. The panel is the orchestrator's.
+
+### When shared code reaches `main`
+
+None of it holds this dash up: a dash whose panel is clean goes into the next train.
+
+- `TextStyle::set_figures()` (pull request 277): the speed sets its figures by their ink, so that 118 has no gap between its 1s (Project Lead, 2026-12-23 00:01 UTC).
+- TJX's own logo (pull request 281): `logo_zone` then lights it to 0.75 at most whatever the driver's Face light is. Hand over `own_light` = `face_light::print(face, 0.60)` instead. It also edits `housing.rs`: keep both sides.
+- The covers below 100 % (pull request 274) touch `binnacle.rs`: keep both sides.
+- `preview-export --steer N` (pull request 243): the leaning pictures no longer need the scratch switch.
 
 ## Left, in order
 
@@ -55,7 +60,7 @@ Done when: the render matches the board, the leading rev cell fills in part, the
 ### 5. Direction check, with the tilt in the picture
 Lane: the 3070, a review
 Done when: every row of the freeze list for v5b (`D:\FH6\dashes\koenigsegg_gyro\renders\FREEZE_b5.md`, written on 2026-12-22 before the first render) has a yes, no or NOT ASSESSED with a crop; a render or a live capture shows the frame at -4 and at +4 degrees with the zone level; orch-hypercar has said yes to the look.
-- Done: checked, 2026-12-22 22:18 UTC, on look 9; the ruling on V4, V10 and V13 is open (`HANDOVER.md`, "Direction check")
+- Done: checked, 2026-12-22 22:18 UTC, on look 9; the ruling on V4, V10 and V13 came at 23:48 UTC: go on, no new board (`HANDOVER.md`, "Direction check")
 
 ### 6. Verify
 Lane: the 3070, a build slot, GitHub's goldens

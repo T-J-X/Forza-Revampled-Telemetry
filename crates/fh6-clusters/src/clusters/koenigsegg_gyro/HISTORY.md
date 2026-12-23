@@ -89,3 +89,12 @@ One reader who had never seen the dash went over the module and its recipe with 
 - **The lamps over the metal swept in** for a moment when the dash came on in a bend.
 
 One test was no test: it drew the core alone and so could not see it lean with the frame. It looks at the whole screen now, and fails when the core is put into the frame's turn.
+
+### 2026-12-23 · The frame is a choice, and nothing outlives the upshift
+Orchestrator · Hypercar ruled on the direction check ("go on, no new board") and sent three things back first; Lead · Design settled the third.
+
+- **The chevrons faded for five frames over the new gear.** They followed the token's release. They are on or off now, dark on the frame the revs fall.
+- **The rpm figures jumped while the engine bounced off its limiter,** beside a ring that stood still. Under power they rest on the highest value they reached; a lift, an upshift or the end of the hold lets them go.
+- **The outside frame can be switched off** (TJX: "always keep as an option"). I had proposed the compact layout for that. Lead · Design turned it down, and rightly: a driver who takes the frame away wants the same display, not another one. So the display stands alone in its own polished rim, cut out of the frame's own picture. A fifth golden holds it.
+- **Two things this moved elsewhere:** a menu test took this dash as its example of one without a housing, and the shared golden test learned to draw a dash with its housing off.
+- **The recipe was run once more from the start** to prove itself: ring, G-meter and pendulum byte for byte, the frame within one level of 255.

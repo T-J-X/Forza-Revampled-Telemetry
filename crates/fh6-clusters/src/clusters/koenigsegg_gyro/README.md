@@ -2,7 +2,7 @@
 
 Catalog row 11 · `ClusterTheme::KoenigseggGyro` (config value `"KoenigseggGyro"`) · Hypercar category · target `recreation` · Classic Analog family · cockpit.
 
-Status: **built, in verification** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the screen in both layouts, its cover glass, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders, all of them passed. The four goldens are drawn; the live bench, the orchestrator's gate and the six-lead panel are next ([HANDOVER.md](HANDOVER.md)). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **built, in verification** (2026-12-23): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the screen in both layouts, its cover glass, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders, all of them passed. The driver can switch the outside frame off in the menu. The goldens are drawn and the live bench has run; the orchestrator's gate and the six-lead panel are next ([HANDOVER.md](HANDOVER.md)). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/koenigsegg_gyro/`: the code below, `spec.md` (the catalog's brief), this README, and the dash's own rule pages.
@@ -61,12 +61,13 @@ The code follows **board v5 final (2026-12-22)**, on Penpot page `07 · Koenigse
 | compact, 07 tenth gear | `22c762b5-3bf7-800c-8009-228d8649dfec` |
 | Notes v5 final | `22c762b5-3bf7-800c-8009-228d8669f336` |
 
-Three later boards change one thing each and stand below it:
+Four later boards change one thing each:
 
 | Board | What changes | IDs | Sources in `D:\FH6\dashes\koenigsegg_gyro\boards\` |
 |---|---|---|---|
 | v5d, y 17200 | the mark on the panel: the maker's lettering alone on a Koenigsegg, every other logo as large as the panel allows | full `58f9dcdc-2b37-80ed-8009-2315ba0af05b` (Koenigsegg), `…2315bb9289c5` (Toyota); compact `…2315bcf32c92`, `…2315be2befd3` | `v5d_logo_panel\` |
 | v5e, y 20600 | the picture lies behind glass, the metal is about one stop darker, and no white line stands on a cell's end | full `9010b1f4-e179-80a7-8009-23245fbc1106` (Koenigsegg), `…232462dc3318` (Toyota) | `v5e_glass\`; `glass.py` lays the glass over the drawing in linear light, with the numbers of `glass.rs` |
 | v5f, y 23900 | five rpm figures in the full layout, for cars that rev past 9,999 rpm: 35 px tall and 31.9 px apart, so that no two touch | now and new side by side `ebf64f0d-8470-8031-8009-23472f917203` | `v5f_five_figures\` |
+| v5g | the outside frame switched off: the display alone in its own polished rim, same size and place (Lead · Design's R0, 2026-12-22 23:57 UTC) | not on Penpot yet | `v5g_frame_on_off\`; what counts is `code_2026-12-23\`, the pictures beside it are a proposal that was turned down |
 
 Earlier boards stay on the same page: v1 at y 0 and 2600 (2026-12-01, variants A and B), v3 at y 5200, v4 at y 8400 (2026-12-16). Their files are in `D:\FH6\dashes\koenigsegg_gyro\boards\v1` to `v4`, with Lead · Design's reviews beside them. v2 was never on Penpot.
