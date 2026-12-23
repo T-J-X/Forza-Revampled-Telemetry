@@ -89,18 +89,95 @@ struct Exposure {
     stops: f32,
     knee: f32,
     cap: f32,
+    /// What no more than a twentieth of the picture may be brighter than.
+    broad: f32,
+    /// How many stops darker than this its master is rendered: a polished edge that mirrors a lamp is far
+    /// brighter than the white of a file, and would lose the colour of its metal there.
+    room: f32,
+    /// The colour of that metal.
+    tint: [f32; 3],
 }
 impl Exposure {
     const fn new(stops: f32, knee: f32, cap: f32) -> Self {
-        Self { stops, knee, cap }
+        Self {
+            stops,
+            knee,
+            cap,
+            broad: 1.0,
+            room: 0.0,
+            tint: [1.0; 3],
+        }
+    }
+    const fn broad(mut self, level: f32) -> Self {
+        self.broad = level;
+        self
+    }
+    const fn room(mut self, stops: f32, tint: [f32; 3]) -> Self {
+        self.room = stops;
+        self.tint = tint;
+        self
+    }
+
+    /// The light of a master's pixel as the picture shows it, its highlight rolled off as
+    /// [`img::cap_highlights`] does.
+    fn of_master(&self, px: [f32; 3]) -> [f32; 3] {
+        /// Where a channel has reached the white of the file.
+        const FULL: f32 = 0.985;
+        let mut lin = px.map(img::srgb_decode);
+        if lin.iter().any(|&v| v >= FULL) {
+            // The channels that have not tell how strong the lamp is, and the metal gives the others.
+            let lamp = (0..3).map(|c| lin[c] / self.tint[c]).fold(0.0_f32, f32::max);
+            lin = self.tint.map(|t| t * lamp);
+        }
+        let lin = lin.map(|v| v * self.room.exp2());
+        let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+        if y <= self.knee {
+            return lin;
+        }
+        let span = self.cap - self.knee;
+        let rolled = self.knee + span * (1.0 - (-(y - self.knee) / span).exp());
+        lin.map(|v| v * rolled / y)
     }
 }
+/// Rolls `im` off further where more than a twentieth of it is brighter than `broad`, so that this share
+/// lies under it.
+fn hold_broad(im: &mut Img, knee: f32, broad: f32) {
+    let mut lit: Vec<f32> = im
+        .data
+        .chunks_exact(im.c)
+        .filter(|p| p.get(3).is_none_or(|&a| a > 0.5))
+        .map(|p| img::luma(p[0], p[1], p[2]))
+        .collect();
+    lit.sort_by(f32::total_cmp);
+    let Some(&high) = lit.get(lit.len() * 19 / 20) else {
+        return;
+    };
+    if high <= broad {
+        return;
+    }
+    let (mut low, mut top) = (knee + 1e-3, 1.0_f32);
+    for _ in 0..40 {
+        let cap = 0.5 * (low + top);
+        let span = cap - knee;
+        if knee + span * (1.0 - (-(high - knee) / span).exp()) > broad {
+            top = cap;
+        } else {
+            low = cap;
+        }
+    }
+    img::cap_highlights(im, knee, low);
+}
 /// Metal as dark as the film's: at this size its brushed faces stand between 0.02 and 0.055 in both.
-const METAL: Exposure = Exposure::new(-3.5, 0.12, 0.34);
+const METAL: Exposure = Exposure::new(-3.5, 0.12, 0.34).broad(BROAD);
+/// The house level for what stands still.
+const BROAD: f32 = 0.195;
+/// The same for the batons and the gear's frame, whose long facets mirror the lamp itself at times.
+const BATON: Exposure = METAL.room(2.5, metals::ROSE);
+const FRAME: Exposure = METAL.room(3.5, [1.0; 3]);
 /// The hands are what is read, so each stands in the exposure in which a glance finds it. They roll off late,
 /// so that their light side stays twice as bright as their dark one.
-const GOLD: Exposure = Exposure::new(-1.9, 0.42, 0.50);
-const BLUE: Exposure = Exposure::new(-0.4, 0.42, 0.50);
+const GOLD: Exposure = Exposure::new(-1.9, 0.42, 0.50).room(5.0, metals::HAND_GOLD_EDGE);
+const BLUE: Exposure = Exposure::new(-0.4, 0.42, 0.50).room(4.5, metals::BLUED);
 /// What the sapphire reflects lies over the gear, so it stays faint.
 const GLASS: Exposure = Exposure::new(-5.5, 0.03, 0.07);
 
@@ -240,9 +317,10 @@ fn dusk(v: &View, _: f32, y: f32) -> f32 {
         1.0 - shape::ease(120.0, HOOD_FADE[0], y)
     }
 }
-/// The rim of the case alone.
+/// The rim of the case alone: neither the dial in it nor the wheel, which runs on under its foot.
 fn rim(v: &View, x: f32, y: f32) -> f32 {
-    1.0 - shape::ease(scene::RIM, scene::RIM + 1.0, case::field(v, x, y))
+    let d = case::field(v, x, y);
+    shape::ease(-1.3, -0.6, d) * (1.0 - shape::ease(scene::RIM, scene::RIM + 1.0, d))
 }
 /// The wheel's ring lies in the plate's picture. Its own shows the teeth and the narrow band they
 /// stand on, and fades into the ring under it.
@@ -347,14 +425,17 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
     };
     let mut out = vec![
         plate,
-        of(
-            Piece::Baton,
-            &named("baton"),
-            "one applied rose-gold baton at 12 o'clock: a roof, two satin facets on one ridge, polished hips",
-            span(b0 - 4.0, b1 + 4.0, 0.5 * bw + 4.0),
-            pivot,
-            &TURNING,
-        ),
+        Picture {
+            exposure: BATON,
+            ..of(
+                Piece::Baton,
+                &named("baton"),
+                "one applied rose-gold baton at 12 o'clock: a roof, two satin facets on one ridge, polished hips",
+                span(b0 - 4.0, b1 + 4.0, 0.5 * bw + 4.0),
+                pivot,
+                &TURNING,
+            )
+        },
         Picture {
             exposure: GOLD,
             shadows: HAND_SHADOW,
@@ -379,14 +460,17 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
                 &TURNING,
             )
         },
-        of(
-            Piece::Setting,
-            &named("setting"),
-            "the titanium setting of the gear's sapphire, over the hands",
-            lens,
-            pivot,
-            &STILL,
-        ),
+        Picture {
+            exposure: FRAME,
+            ..of(
+                Piece::Setting,
+                &named("setting"),
+                "the titanium setting of the gear's sapphire, over the hands",
+                lens,
+                pivot,
+                &STILL,
+            )
+        },
         Picture {
             exposure: GLASS,
             ..of(
@@ -507,7 +591,7 @@ impl Picture {
         );
         sc.rig = light(self.origin, self.keys.first().copied().unwrap_or(STILL[0]));
         sc.rig.exposure = if self.spills.is_empty() {
-            self.exposure.stops
+            self.exposure.stops - self.exposure.room
         } else {
             STOPS
         };
@@ -529,9 +613,21 @@ impl Picture {
     /// The runtime picture of one of its masters: at 1:1, its highlights rolled off, as solid as `cut`
     /// says, and dithered. Nothing lifts it.
     fn develop(&self, v: &View, master: &Img, cut: Cut, seed: u32) -> Img {
-        let mut im = img::box_down(master, MASTER);
-        let Exposure { knee, cap, .. } = self.exposure;
-        img::cap_highlights(&mut im, knee, cap);
+        let e = self.exposure;
+        let mut im = if e.room > 0.0 {
+            // Rolled off before its pixels are joined: one that mirrors a lamp would whiten the others.
+            let mut lit = master.clone();
+            for px in lit.data.chunks_exact_mut(4) {
+                let [r, g, b] = e.of_master([px[0], px[1], px[2]]).map(img::srgb_encode);
+                px[..3].copy_from_slice(&[r, g, b]);
+            }
+            img::box_down(&lit, MASTER)
+        } else {
+            let mut im = img::box_down(master, MASTER);
+            img::cap_highlights(&mut im, e.knee, e.cap);
+            im
+        };
+        hold_broad(&mut im, e.knee, e.broad);
         let w = im.w.max(1);
         for (n, px) in im.data.chunks_exact_mut(4).enumerate() {
             let x = self.frame.x + self.origin[0] + (n % w) as f32 + 0.5;
@@ -841,15 +937,21 @@ fn keep(ctx: &Ctx, v: &View, mut pic: Picture, scratch: &std::path::Path, rows: 
                 "its teeth when they pass faster than the eye follows",
             )?;
         }
-        let Exposure { knee, cap, .. } = pic.exposure;
+        let Exposure {
+            stops, knee, cap, room, ..
+        } = pic.exposure;
+        let darker = if room > 0.0 {
+            format!(" (its master {room} darker, so that no lamp clips)")
+        } else {
+            String::new()
+        };
         let how = format!(
-            "{}, frame ({:.0}, {:.0}) {:.0}x{:.0} px, `Rig::film`, key {key:.0}°, {:.1} stops; highlights rolled off from {knee} to under {cap}, dithered)",
+            "{}, frame ({:.0}, {:.0}) {:.0}x{:.0} px, `Rig::film`, key {key:.0}°, {stops:.1} stops{darker}; highlights rolled off from {knee} to under {cap}, dithered)",
             master(&format!("beauty_{i}")),
             fr.x,
             fr.y,
             fr.w,
-            fr.h,
-            sc.rig.exposure
+            fr.h
         );
         row(&format!("{}_k{i}.png", pic.file), &im, &how, pic.what)?;
         if let Some((file, what, cut)) = pic.also {
@@ -1140,6 +1242,9 @@ mod tests {
                 assert!(d < scene::RIM + 1.2 || rim < 0.01, "{d} px in the rim shows");
             }
         }
+        // Its outermost px is whole, and nothing shows under its foot.
+        let foot = |out: f32| rim(v, 0.0, case::FLOOR + case::CHAMFER + out);
+        assert!(foot(0.5) > 0.99 && foot(1.5) < 0.01, "{} {}", foot(0.5), foot(1.5));
         // The hood's: as the dash's own black ground was, solid to 182 and gone at 220.
         let cover = |y: f32| dial(&HOOD, 0.0, y);
         assert_eq!((cover(-200.0), cover(182.0), cover(220.0)), (1.0, 1.0, 0.0));
@@ -1253,7 +1358,11 @@ mod tests {
         for v in [COCKPIT, HOOD] {
             for mut pic in all(&v) {
                 let (keys, origin, lit) = (pic.keys, pic.origin, pic.spills.is_empty());
-                let stops = if lit { pic.exposure.stops } else { STOPS };
+                let stops = if lit {
+                    pic.exposure.stops - pic.exposure.room
+                } else {
+                    STOPS
+                };
                 let sc = pic.scene();
                 let rigs = sc.rigs();
                 assert_eq!(rigs.len(), keys.len());
@@ -1283,9 +1392,11 @@ mod tests {
         for mut pic in all(&COCKPIT).into_iter().filter(|p| p.spills.is_empty()) {
             pic.frame = Frame::rect(0.0, 0.0, steps as f32, 1.0);
             let level = |x: usize| x as f32 / (steps - 1) as f32;
-            // Rose gold's share of red, green and blue, near enough.
+            // Rose gold's share of red, green and blue, near enough; up to white in the picture.
+            pic.exposure.tint = [1.0, 0.5, 0.25];
             let master = Img::from_fn(steps * MASTER, MASTER, 4, |x, _| {
-                let [r, g, b] = [1.0, 0.5, 0.25].map(|k| img::srgb_encode(k * level(x / MASTER)));
+                let as_rendered = level(x / MASTER) / pic.exposure.room.exp2();
+                let [r, g, b] = [1.0, 0.5, 0.25].map(|k| img::srgb_encode(k * as_rendered));
                 [r, g, b, 1.0]
             });
             let im = pic.develop(&COCKPIT, &master, whole, 1);
@@ -1304,6 +1415,45 @@ mod tests {
                 assert!(seen(x) < pic.exposure.cap + 4e-3, "{}", pic.file);
             }
         }
+    }
+
+    #[test]
+    fn metal_that_mirrors_a_lamp_keeps_its_colour_and_no_still_part_is_broadly_bright() {
+        // Facets that mirror a lamp 40 times as bright as the white of the picture, over half of a part.
+        for (e, tint) in [
+            (GOLD, metals::HAND_GOLD_EDGE),
+            (BLUE, metals::BLUED),
+            (BATON, metals::ROSE),
+            (FRAME, [1.0; 3]),
+        ] {
+            let file = |lamp: f32| tint.map(|t| img::srgb_encode(t * lamp / e.room.exp2()));
+            for lamp in [0.05, 0.6, 3.0, 12.0, 40.0] {
+                let got = e.of_master(file(lamp));
+                for c in 0..3 {
+                    let hue = (got[c] / got[0]) / (tint[c] / tint[0]);
+                    assert!((hue - 1.0).abs() < 0.02, "{tint:?} {lamp}: {got:?}");
+                }
+                let y = 0.2126 * got[0] + 0.7152 * got[1] + 0.0722 * got[2];
+                assert!(y <= e.cap + 1e-4, "{tint:?} {lamp}: {y}");
+            }
+        }
+        let mut im = Img::from_fn(20, 20, 4, |x, y| {
+            let v = img::srgb_encode(if x < 10 { 0.03 } else { 0.10 + 0.012 * y as f32 });
+            [v, v, v, 1.0]
+        });
+        let before = im.clone();
+        hold_broad(&mut im, METAL.knee, METAL.broad);
+        let lit = |im: &Img, x: usize, y: usize| img::srgb_decode(im.get(x, y, 0));
+        let over = (0..400).filter(|n| lit(&im, n % 20, n / 20) > BROAD + 1e-4).count();
+        assert!(over <= 20, "{over} px of 400 are over the house level");
+        assert_eq!(im.get(3, 3, 0), before.get(3, 3, 0), "the dark side stays");
+        assert!(
+            (1..20).all(|y| lit(&im, 15, y) > lit(&im, 15, y - 1)),
+            "it keeps its order"
+        );
+        let kept = im.clone();
+        hold_broad(&mut im, METAL.knee, 0.30);
+        assert_eq!(im.data, kept.data, "what is dark enough stays as it is");
     }
 
     #[test]

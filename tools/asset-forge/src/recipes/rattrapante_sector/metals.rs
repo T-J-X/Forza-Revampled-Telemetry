@@ -12,12 +12,12 @@ const TITANIUM_EDGE: [f32; 3] = [0.84, 0.825, 0.80];
 const STEEL: [f32; 3] = [0.655, 0.68, 0.70];
 const STEEL_EDGE: [f32; 3] = [0.85, 0.87, 0.885];
 /// 5N rose gold, as measured on reference 06: the reflection itself is copper, not grey with a tint.
-const ROSE: [f32; 3] = [0.90, 0.415, 0.205];
+pub const ROSE: [f32; 3] = [0.90, 0.415, 0.205];
 const ROSE_EDGE: [f32; 3] = [0.98, 0.53, 0.285];
 /// The same gold where the light falls on it, as on the hands of reference 06: paler, its green .66 and its blue
 /// .40 of its red. The rev hand is exposed for its light side, the batons are not.
 const HAND_GOLD: [f32; 3] = [0.90, 0.56, 0.35];
-const HAND_GOLD_EDGE: [f32; 3] = [0.98, 0.65, 0.445];
+pub const HAND_GOLD_EDGE: [f32; 3] = [0.98, 0.65, 0.445];
 
 /// The rail's satin land.
 pub fn rail() -> Mat {
@@ -177,9 +177,11 @@ pub fn wheel_edge() -> Mat {
 pub fn blued() -> Mat {
     mat::polished([0.098, 0.26, 0.73]).rough(0.18).named("blued")
 }
+/// The split hand's blue.
+pub const BLUED: [f32; 3] = [0.065, 0.18, 0.52];
 /// Heat-blued steel, finer: the split hand.
 pub fn blued_edge() -> Mat {
-    mat::polished([0.065, 0.18, 0.52]).rough(0.15).named("blued_edge")
+    mat::polished(BLUED).rough(0.15).named("blued_edge")
 }
 /// The movement's floor, far under the wheel.
 pub fn floor() -> Mat {
