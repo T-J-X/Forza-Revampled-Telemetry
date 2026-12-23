@@ -5,7 +5,7 @@
 //! card; without the variable the test ends at once.
 use super::*;
 use crate::review::{DriveContext, Driver, ReviewState, HELD_STATES, STATES};
-use crate::{housing, registry};
+use crate::{housing, placement, registry};
 use fh6_core::telemetry::FH6TelemetryData;
 use fh6_gpu::GpuContext;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -123,7 +123,7 @@ fn the_options_as_pictures() {
             custom_name: "TJX".into(),
             ..Logo::default()
         };
-        let layout = Layout::from_config(&cfg, &tokens, View::Cockpit, SIZE);
+        let layout = placement::layout(ClusterTheme::SkylineR34Mfd, &cfg, &tokens, View::Cockpit, SIZE);
         let mut dash = (entry.make)(&mut kit.setup(&gpu.device, &gpu.queue, Some(&assets)));
         let ctx = DriveContext {
             config: &cfg,
