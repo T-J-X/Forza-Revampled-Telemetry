@@ -2,6 +2,9 @@
 
 ## Now
 
+- 23 December. The full273 build at a9b6f103 completed both versions of the cockpit and hood. The last compact light had more than 8 percent of its lit surface in long flat strips, so production stopped and no set was filed. See full273/all.log. The before289 snapshot contains a mixture of old and new files. Never use it for a release.
+- The compact moulding has a separate studio. Trials 288 and 290 varied only the strip angles. At 320 samples the wide rig in trial291 returned 2 percent flat area on all three keys and at least 10.19 to 1 on the edges. The south rig reached 11 percent on the second key. Rebuild with the wider arrangement. The major and minor radii, window, reflectivity, power and orbit remain unchanged.
+
 - On 23 December the exposure change alone at 6a26dfe4 failed four daylight checks. Production at full256 used the same 24 raw Blender passes as full228. The highest 32 px p95 dropped to 0.1954, but the inner wall lost shading in the cockpit and compact views. Keep both sets for comparison.
 - Trials 259 to 266 isolated the key light on the smooth ABS wall. Lowering lamp power lost the required rim contrast. Keep the studio unchanged and use the gloss setting in trial266. At 48 samples the lowest measured edge ratio in the three front views was 7.48. The new test covers the daylight and lamp materials in all six sets. All 22 recipe tests and Clippy passed locally. Full resolution and the two extra light directions are pending.
 
@@ -30,7 +33,7 @@
 
 ## Next action
 
-Use the checked GitHub build to verify the new corner response and all 36 edge profiles. Rebuild the 24 raw passes. Compare all six sets, 18 light maps, 594 reflection samples and 90 switched stills against full228 and full256. File one hardware request if the new results hold.
+Complete the new production set on the checked GitHub build. Verify all 36 edge profiles and the single moving window on the compact display. Compare all six sets, 18 light maps, 594 reflection samples and 90 switched stills against full228 and full256. File one hardware request if the new results hold.
 
 ## Left, in order
 

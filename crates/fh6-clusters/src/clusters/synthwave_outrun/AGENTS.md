@@ -43,6 +43,8 @@ You send it back when:
 
 ## Settled decisions
 
+The compact moulding keeps its own near strip arrangement across both variants. Preserve the glass curvature, window position and shared key travel. Measure the long narrow faces under all three keys as well as checking the lip and seat. See the compact trial of 23 December in HISTORY.md.
+
 - **Case and screen.** Message 361 makes the outer housing optional for every view. Keep the same image position, bowed opening and 4.4 px inner seat with it off. Use the shared Housing setting. The existing Bezel choice controls the finish. Check both states over the dimmed car and a bright bonnet at the same scale.
 - **Face light.** Use approval 360 for the R4K fixed units and counter labels. Apply the shared print multiplier exactly once. Gear, speed, lap figures, trip, power, horizon and the two-band cap stay live. Measure labels again behind the glass.
 

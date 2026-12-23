@@ -336,10 +336,12 @@ impl Tube {
                 "kick" => (-45., 18., 1.90, 1.18, 0.18, kick),
                 // The smaller tube has the same radius but less sweep.
                 // Bring the four strips in to carry light across the return.
-                "cyc_n" if compact => (-92., 24., 1.19, 0.58, 0.43, 1.53),
-                "cyc_e" if compact => (6., 14., 1.14, 0.49, 0.46, 0.82),
-                "cyc_s" if compact => (89., 27., 1.08, 0.53, 0.36, 1.85),
-                "cyc_w" if compact => (175., 13., 1.26, 0.57, 0.42, 0.98),
+                // Aim the short case diagonally so its narrow outer walls
+                // keep modelling under both 1.25 degree light swings.
+                "cyc_n" if compact => (-70., 24., 1.19, 0.58, 0.43, 1.53),
+                "cyc_e" if compact => (-8., 14., 1.14, 0.49, 0.46, 0.82),
+                "cyc_s" if compact => (75., 27., 1.08, 0.53, 0.36, 1.85),
+                "cyc_w" if compact => (200., 13., 1.26, 0.57, 0.42, 0.98),
                 "cyc_n" => (-88., 24., 2.41, 1.75, 1.10, 1.95),
                 "cyc_e" => (6., 14., 3.20, 1.55, 0.75, 0.32),
                 "cyc_s" => (94., 27., 2.48, 1.90, 0.94, 1.62),
@@ -684,6 +686,25 @@ mod tests {
         for (compact, full) in close.iter().zip(strips) {
             assert!(compact.1 < full.1);
             assert!(compact.0[0] < full.0[0] && compact.0[1] < full.0[1]);
+        }
+    }
+
+    #[test]
+    fn the_compact_return_has_its_own_strip_directions_but_the_same_key_swing() {
+        for view in VIEWS {
+            let angles = if view == View::Compact {
+                [-70., -8., 75., 200.]
+            } else {
+                [-88., 6., 94., 175.]
+            };
+            for scene in [view.scene(Path::new("stock")), view.rim(Path::new("stock"))] {
+                let light = |name: &str| scene.rig.lights.iter().find(|light| light.name == name).unwrap();
+                for (name, expected) in ["cyc_n", "cyc_e", "cyc_s", "cyc_w"].into_iter().zip(angles) {
+                    assert!((light(name).az - expected).abs() < 1e-5);
+                }
+                let key = light("key").az;
+                assert_eq!(scene.swing, [key - 1.25, key + 1.25]);
+            }
         }
     }
 
