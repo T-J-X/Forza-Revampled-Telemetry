@@ -46,12 +46,13 @@ Sand positions are always the model's, never a texture's.
 | Ring light on the face | the lit cells of the far arm | no motion of its own: the cell's level times .27 (cockpit) or .39 (hood) at the far rim, gone 24 px nearer; at most .03 where sand lies | kit gradient, clipped to the face | proposal, board r1.3 |
 | Shift ring | `shift_rpm`, `no_shift_cue` | steady, released 120 rpm lower | kit, shift token of the family | built 2026-12-22 |
 | Limiter jewel | `on_limiter` | 10 Hz, lit on frame 1; 2 Hz breath with reduced flash | kit, 28 px, no bloom | built 2026-12-22 in all three limiter styles |
-| Sand warmth | `limiter_held` (PR 183) | linear, 0.25 s each way, 80% toward shift at equal luminance | tint | built on the held limiter |
-| Mode change | rpm band, 120 rpm hysteresis; (2,2) while the limiter is held | 0.3 s. Proposal: old figure out over the first 0.12 s, new one in after it, so that two never stand at half light | two images | built as one cross-fade |
-| Throw | `gear` | a grain leaves at the plate's own speed: height 34 px × W², time 0.12 s × \|W\|, W the new mode at its place; a grain on a new nodal line stays | circles, a pool of 2,400 (600 until 2026-12-22: with so few the plate looked empty in the air, F24 of issue 106) | built with one height for all; lands on the old mode, because the rpm has not dropped yet on that frame |
-| Landing | the throw | two hops, 8 px in 0.06 s, then 2 px in 0.03 s, none past rest: restitution 0.5, a guess. 2 mm glass balls on brass give [0.76 to 0.80](https://pmc.ncbi.nlm.nih.gov/articles/PMC7079616/); for sand on aluminium no value was found | the same pool | proposal |
+| Sand warmth | `limiter_held` (PR 183) | linear, 0.25 s each way, 80% toward shift at equal luminance; the ring's light on the outer third of each bar | tint (`tint.rs`) | built on the held limiter |
+| Mode change | rpm band, held 3 % past its border (60 rpm at least); (2,2) the moment the limiter comes, out of a band change too | 0.27 to 0.29 s in four or five hops of 0.055 to 0.075 s under the throw's gravity, the first ones the longest; the old picture is out after 0.115 s, the new one comes in from 0.19 s, so that two never show | 2,400 streaks and two settled pictures | built 2026-12-22 (`flight.rs`); out of a band change since 2026-12-23 |
+| Throw | `gear` | each grain its own height and time under one gravity: 34 px at most, 0.080 to 0.125 s, away within 0.008 s; the figure it lands on may change for 0.06 s, because the revs still fall | 2,400 streaks, each as long as its way in 1/120 s | built 2026-12-22 (`flight.rs`) |
+| Landing | the throw | none: a grain stops where it lands, as on board r1.3. The settled picture comes in from 0.085 to 0.133 s | the settled picture | built |
 | Figure angle | `g_lat`, latched | 20° at 1 g, in steps of 10° | one picture per step, mirrored for the other side | built 2026-12-22 |
-| Light on the plate | `g_lat` | `VirtualLight`: 25° at 1.5 g, 0.150 s, critically damped | cross-fade of three keys | built, waits for the plates |
+| A grain's light in the air | its speed | 0.62 of the sand's light, give or take 40 %, and the less of what is behind it hidden the longer its streak (`streak_cover`); light never adds up where streaks cross, or the throw reads as a flash | source-over streaks, 2.1 px wide | built 2026-12-23 |
+| Light on the plate | `g_lat` | `VirtualLight`: 25° at 1.5 g, 0.150 s, critically damped; the hood's pane follows it by three fifths | cross-fade of three keys; the pane's edge | built, waits for the plates |
 | Gear, speed | `gear`, `speed` | `HeroGear`; hysteresis 0.6 | kit | built |
 
 At idle nothing moves. A rebuilt or re-shown dash snaps: no throw is replayed.

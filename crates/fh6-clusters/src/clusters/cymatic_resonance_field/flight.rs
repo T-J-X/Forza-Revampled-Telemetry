@@ -199,6 +199,11 @@ impl Flight {
         self.kind != Move::Rest
     }
 
+    #[must_use]
+    fn hopping(&self) -> bool {
+        self.kind == Move::Hops
+    }
+
     /// A gear change: the plate throws the sand, wherever it is, and it lands on `to`.
     pub fn throw(&mut self, grains: &Grains, to: Place) {
         self.leave(grains, to, Move::Throw, Way::throw);
@@ -311,7 +316,8 @@ impl Bed {
         } else if thrown {
             self.flight.throw(grains, (figure, lean));
         } else if figure != now {
-            if self.flight.moving() {
+            // The limiter does not wait for a band change to end: the sand turns round at once.
+            if self.flight.moving() && !(held && self.flight.hopping()) {
                 self.flight.aim(grains, (figure, kept));
             } else {
                 self.flight.hop(grains, (figure, lean));
@@ -438,14 +444,13 @@ mod tests {
         up.advance(0.02);
         up.aim(&g, on(5));
         assert_eq!(up.figure(), on(6));
-        // A gear change in the middle of the hops takes the sand from where it is.
+        // A gear change or the limiter in the middle of the hops takes the sand from where it is.
         band.advance(0.1);
-        let before = band.clone();
-        band.throw(&g, on(4));
-        for i in 0..POOL {
-            let ((p, h), (q, k)) = (before.grain(i, 0.0), band.grain(i, 0.0));
-            assert!((p - q).length() < 1e-4 && (h - k).abs() < 1e-3, "{i}");
-        }
+        let (mut thrown, mut held) = (band.clone(), band.clone());
+        thrown.throw(&g, on(4));
+        held.hop(&g, on(LIMITER));
+        same(&band, &thrown);
+        same(&band, &held);
     }
 
     #[test]
@@ -536,6 +541,23 @@ mod tests {
         };
         bed.update(&g, &bad, false, false, 1.0 / 120.0);
         assert!(bed.flight().figure().0 <= LIMITER);
+    }
+
+    #[test]
+    fn the_limiter_does_not_wait_for_a_band_change_to_end() {
+        let g = grains();
+        let mut bed = Bed::default();
+        bed.update(&g, &sig(5200.0, 2), false, true, 0.1);
+        run(&mut bed, &g, (6450.0, 6450.0), 2, 0.05);
+        assert_eq!((bed.flight().figure().0, bed.flight().moving()), (6, true));
+        // The revs flare: the sand is on its way to the limiter's figure in the same frame.
+        let mut frames = 0;
+        while bed.flight().figure().0 != LIMITER || bed.flight().moving() {
+            bed.update(&g, &sig(8700.0, 2), true, false, 1.0 / 120.0);
+            assert_eq!(bed.flight().figure().0, LIMITER);
+            frames += 1;
+        }
+        assert!((30..=37).contains(&frames), "{frames}");
     }
 
     #[test]
