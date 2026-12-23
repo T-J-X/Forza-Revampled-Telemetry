@@ -176,23 +176,26 @@ impl Cluster for PaganiHorologerie {
         (self.sig, self.rev_scale, self.fresh) = (sig, rev_scale, false);
 
         self.rev.update(&sig, &self.stages, input.limiter_style, dt);
-        self.sweep.update(sig.race_on, input.reduced_flash, dt);
+        let was_sweeping = self.sweep.animating();
+        self.sweep
+            .update(sig.race_on, input.reduced_flash, input.telemetry.speed_ms, dt);
         let sweeping = self.sweep.animating();
         let rpm = self.sweep.apply(sig.rpm.max(0.0), rev_scale.full);
         let speed = self.sweep.apply(sig.speed.max(0.0), speed_scale.full);
-        if snap {
+        // Keep the measured sweep linear. On departure, clear all spring history
+        // from the sweep before displaying the first live sample.
+        let stopped = was_sweeping && !sweeping;
+        if snap || sweeping || stopped {
             self.tach.snap(rpm);
             self.speed.snap(speed);
+        } else {
+            let rest = Rest::of(&sig, self.rev.top(), input.telemetry.throttle_pct());
+            self.tach.update(rpm, sig.rpm_rate, rest, shifted, dt);
+            self.speed.update(speed, 0.0, dt);
+        }
+        if snap {
             self.drum.snap(sig.gear);
         } else {
-            let rate = if sweeping { 0.0 } else { sig.rpm_rate };
-            let rest = if sweeping {
-                Rest::Never
-            } else {
-                Rest::of(&sig, self.rev.top(), input.telemetry.throttle_pct())
-            };
-            self.tach.update(rpm, rate, rest, shifted, dt);
-            self.speed.update(speed, 0.0, dt);
             self.drum.update(sig.gear, dt);
         }
         self.tach_angle = rev_scale.angle(self.tach.value());
@@ -212,7 +215,7 @@ impl Cluster for PaganiHorologerie {
             ),
         ] {
             let turned = porthole::wheel_angle(angle - scale::ZERO, ratio);
-            if snap {
+            if snap || stopped {
                 spin.reset();
             } else if dt > 0.0 {
                 spin.update((turned - *wheel).to_degrees() / dt, dt);

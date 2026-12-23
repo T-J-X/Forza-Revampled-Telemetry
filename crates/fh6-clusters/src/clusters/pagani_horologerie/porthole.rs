@@ -4,19 +4,17 @@
 //! the hand angle times its ratio"). The wheel moves only when its hand moves, so idle is still
 //! (AGENTS.md, signature moments).
 //!
-//! No source shows the train between the hand and the wheel. Here a pinion on the hand's arbor
-//! drives the wheel through an idler that stays hidden under the silver centre; two meshes turn the
-//! wheel the same way as its hand. The ratios are this dash's own: the tach wheel turns 36° per
-//! 1,000 rpm on the Utopia's 0–7 face (a 28-tooth pinion for the 30-tooth wheel), the speed wheel
-//! 432° over the whole face (48 for 30).
+//! The Utopia start-up film (RESEARCH.md) shows the rev wheel turning against
+//! the hand, degree for degree. The speed wheel is obscured in that angle.
+//! Its 48:30 ratio remains a design assumption pending a clear measurement.
 
 use fh6_kit::anim::Smoothed;
 use fh6_kit::math::{finite_or, smoothstep};
 
 /// The crown wheel's teeth.
 pub const TEETH: u32 = 30;
-/// Tach train: driving pinion teeth over the wheel's.
-pub const TACH_RATIO: f32 = 28.0 / 30.0;
+/// One opposite turn for each full turn of the tachometer hand.
+pub const TACH_RATIO: f32 = -1.0;
 /// Speed train.
 pub const SPEED_RATIO: f32 = 48.0 / 30.0;
 /// The teeth start to fade at this wheel speed (degrees/s): a quarter of the tooth pitch per
@@ -112,11 +110,12 @@ mod tests {
         for rpm in [0.0, 850.0, 3_600.0, 6_700.0] {
             let travel = tach.angle(rpm) - tach.angle(0.0);
             let w = wheel_angle(travel, TACH_RATIO);
-            assert!((w - travel * 28.0 / 30.0).abs() < 1e-5);
+            assert!((w + travel).abs() < 1e-5);
         }
-        // On the Utopia's face, 270° for 7,000 rpm: 36° per 1,000 rpm.
-        let per_k = wheel_angle(tach.angle(1_000.0) - tach.angle(0.0), TACH_RATIO).to_degrees();
-        assert!((per_k - 36.0).abs() < 1e-3, "{per_k}");
+        // The measured wheel turns from +36° to -234° over the outward stroke.
+        let span = tach.angle(tach.full) - tach.angle(0.0);
+        let end = 36.0 + wheel_angle(span, TACH_RATIO).to_degrees();
+        assert!((end + 234.0).abs() < 1e-3, "{end}");
         for unit in [SpeedUnit::Kmh, SpeedUnit::Mph] {
             let speed = Scale::speed(unit);
             let whole = wheel_angle(speed.angle(speed.full) - speed.angle(0.0), SPEED_RATIO).to_degrees();

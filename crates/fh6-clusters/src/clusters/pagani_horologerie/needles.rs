@@ -7,19 +7,15 @@
 //! 16.7 ms behind on a steady climb.
 //!
 //! The sweep is the family's one start-up move, up to the scale's end and back on the first race start
-//! only (`classic-analog.md`, "Sweep"), at the pace a real gauge motor can turn: 0.47 s each way
-//! (`AGENTS.md`), not the family's 350 ms and 300 ms. It moves the hands and so the porthole wheels; the
-//! rev stages read Signals, never a hand, so it lights nothing (rev-limiter spec RL8).
+//! only. The start-up film in RESEARCH.md shows a second in each direction with no dwell.
+//! The sweep stops as soon as the car moves. The rev stages always read Signals (RL8).
 
 use fh6_kit::anim::{Spring, SpringSpec};
 use fh6_kit::math::finite_or;
 use fh6_kit::Signals;
 
-/// Each way of the sweep (s): a dial's 270° at the 600° a second a common gauge motor (the X27) turns at
-/// most, with a run-up and a stop of [`SWEEP_EASE_S`].
-pub const SWEEP_LEG_S: f32 = 0.47;
-/// The run-up and the stop of each way (s).
-pub const SWEEP_EASE_S: f32 = 0.02;
+/// Seconds per 270° leg, measured from the Utopia start-up film.
+pub const SWEEP_LEG_S: f32 = 1.0;
 /// This close to the limiter the rev hand rests on its peak, and a drop this large ends the rest
 /// (rpm).
 pub const REST_BAND_RPM: f32 = 200.0;
@@ -221,21 +217,6 @@ impl RevHand {
     }
 }
 
-/// How far one way of the sweep has come after `t` seconds, 0 to 1: a run-up, an even speed, a stop.
-fn leg(t: f32) -> f32 {
-    let speed = 1.0 / (SWEEP_LEG_S - SWEEP_EASE_S);
-    let left = SWEEP_LEG_S - t;
-    if t <= 0.0 {
-        0.0
-    } else if t < SWEEP_EASE_S {
-        speed * t * t / (2.0 * SWEEP_EASE_S)
-    } else if left > SWEEP_EASE_S {
-        speed * (t - SWEEP_EASE_S / 2.0)
-    } else {
-        1.0 - speed * left.max(0.0) * left.max(0.0) / (2.0 * SWEEP_EASE_S)
-    }
-}
-
 /// The first-race-start sweep: up and down once on the first observed `race_on` false → true
 /// after launch. A dash built while racing (a rebuild, the OSD, a review still) never saw the
 /// false, so it takes the car as it is and never sweeps (RetroCyber's boot, PorscheAnalog's
@@ -254,16 +235,21 @@ impl Sweep {
         Self::default()
     }
 
-    /// Advances: starts on the first `race_on` rising edge, never again; a first frame that is
-    /// already racing spends the sweep without running it, as `calm` (the reduced-flash mode) does.
-    pub fn update(&mut self, race_on: bool, calm: bool, dt: f32) {
+    /// Start once, only at rest. A moving car or a switch to reduced flash cancels
+    /// the sweep immediately. Returning to rest can never start a second sweep.
+    pub fn update(&mut self, race_on: bool, calm: bool, speed_ms: f32, dt: f32) {
+        let end = 2.0 * SWEEP_LEG_S;
         if self.started {
-            self.t += finite_or(dt, 0.0).max(0.0);
+            self.t = (self.t + finite_or(dt, 0.0).max(0.0)).min(end);
         } else if !race_on {
             self.seen_off = true;
+            return;
         } else {
             self.started = true;
-            self.t = if self.seen_off && !calm { 0.0 } else { 2.0 * SWEEP_LEG_S };
+            self.t = if self.seen_off { 0.0 } else { end };
+        }
+        if !race_on || calm || speed_ms != 0.0 {
+            self.t = end;
         }
     }
 
@@ -274,9 +260,9 @@ impl Sweep {
         if !self.started || self.t >= 2.0 * SWEEP_LEG_S {
             None
         } else if self.t < SWEEP_LEG_S {
-            Some(leg(self.t))
+            Some(self.t / SWEEP_LEG_S)
         } else {
-            Some(1.0 - leg(self.t - SWEEP_LEG_S))
+            Some(2.0 - self.t / SWEEP_LEG_S)
         }
     }
 
@@ -349,63 +335,87 @@ mod tests {
     }
 
     #[test]
-    fn the_sweep_runs_once_at_the_pace_of_a_gauge_motor() {
-        let mut s = Sweep::new();
-        s.update(false, false, DT);
-        assert_eq!(s.apply(800.0, 7_000.0), 800.0, "nothing before the race starts");
-        s.update(true, false, DT);
-        let (mut top, mut was, mut frames) = (0.0f32, 800.0f32, 0);
-        while s.animating() {
-            let shown = s.apply(800.0, 7_000.0);
-            top = top.max(shown);
-            // 270° over the scale: never faster than the motor's 600° a second.
-            let turned = (shown - was).abs() / 7_000.0 * 270.0;
-            assert!(turned <= 600.0 * DT + 0.01, "frame {frames}: {turned} degrees");
-            was = shown;
-            s.update(true, false, DT);
-            frames += 1;
-            assert!(frames < 60, "the sweep ends within a second");
+    fn the_sweep_turns_270_degrees_each_second_and_never_replays() {
+        for fps in [60, 120, 144] {
+            let dt = 1.0 / fps as f32;
+            let mut s = Sweep::new();
+            s.update(false, false, 0.0, dt);
+            assert!(!s.animating());
+            s.update(true, false, 0.0, dt);
+            for frame in 0..=2 * fps {
+                let expected = 270.0 * (1.0 - (1.0 - frame as f32 * dt).abs());
+                let travel = s.apply(0.0, 270.0);
+                assert!(
+                    (travel - expected).abs() < 0.01,
+                    "{fps} Hz frame {frame}: {travel} vs {expected}"
+                );
+                s.update(true, false, 0.0, dt);
+            }
+            assert!(!s.animating());
+            s.update(false, false, 0.0, dt);
+            s.update(true, false, 0.0, dt);
+            assert!(!s.animating());
         }
-        assert!((top - 7_000.0).abs() < 100.0, "it reaches the scale's end: {top}");
-        assert!((56..=58).contains(&frames), "0.94 s at 60 fps: {frames}");
-        assert_eq!(s.apply(800.0, 7_000.0), 800.0, "then the live value");
-        // A second race start (after a menu) never sweeps again.
-        s.update(false, false, DT);
-        s.update(true, false, DT);
-        assert!(!s.animating());
+    }
+
+    #[test]
+    fn the_sweep_gives_the_hands_back_on_the_first_moving_frame() {
+        for (race, calm, speed) in [
+            (true, false, 0.001),
+            (true, false, -0.1),
+            (false, false, 0.0),
+            (true, true, 0.0),
+            (true, false, f32::NAN),
+        ] {
+            for frames in [0, 30, 90] {
+                let mut s = Sweep::new();
+                s.update(false, false, 0.0, DT);
+                for _ in 0..frames {
+                    s.update(true, false, 0.0, DT);
+                }
+                s.update(race, calm, speed, DT);
+                if !race && frames == 0 {
+                    continue;
+                }
+                assert!(!s.animating());
+                assert_eq!(s.apply(890.0, 7000.0), 890.0);
+                s.update(true, false, 0.0, DT);
+                assert!(!s.animating());
+            }
+        }
     }
 
     #[test]
     fn a_dash_built_mid_race_never_sweeps() {
         let mut s = Sweep::new();
-        s.update(true, false, DT);
+        s.update(true, false, 0.0, DT);
         assert!(!s.animating(), "the first frame is already racing");
         assert_eq!(s.apply(800.0, 7_000.0), 800.0);
-        s.update(false, false, DT);
-        s.update(true, false, DT);
+        s.update(false, false, 0.0, DT);
+        s.update(true, false, 0.0, DT);
         assert!(!s.animating(), "and a later race start does not replay it");
     }
 
     #[test]
     fn a_calm_dash_never_sweeps() {
         let mut s = Sweep::new();
-        s.update(false, true, DT);
-        s.update(true, true, DT);
+        s.update(false, true, 0.0, DT);
+        s.update(true, true, 0.0, DT);
         assert!(!s.animating());
-        s.update(false, false, DT);
-        s.update(true, false, DT);
+        s.update(false, false, 0.0, DT);
+        s.update(true, false, 0.0, DT);
         assert!(!s.animating(), "nor later, once the mode is off");
     }
 
     #[test]
     fn the_sweep_never_pulls_a_needle_below_its_live_value() {
         let mut s = Sweep::new();
-        s.update(false, false, DT);
-        s.update(true, false, DT);
+        s.update(false, false, 0.0, DT);
+        s.update(true, false, 0.0, DT);
         assert!(s.animating());
-        for _ in 0..45 {
+        for _ in 0..121 {
             assert!(s.apply(5_000.0, 7_000.0) >= 5_000.0 - 1e-3);
-            s.update(true, false, DT);
+            s.update(true, false, 0.0, DT);
         }
     }
 
