@@ -1508,7 +1508,7 @@ The answers below never edit these lines. A changed tolerance is logged with its
 - (d) flat modern widgets;
 - (e) murky or frosted glass (the windows and lenses are smoked glass: checked on the window and lens crops).
 
-## Closing review (v18e, code `0c406184`, merged with `origin/main` at `b8008173`)
+## History: closing review (v18e, code `0c406184`, merged with `origin/main` at `b8008173`)
 The final build is v18e. Its code is `0c406184`, on top of the merge of `origin/main` (`b8008173`: the Charm pendant, gpu-lock's merge priority and the hero-scrim recipes; nothing in this dash). It was rendered on the RTX 3070 Ti under gpu-lock (local lane, merge priority) on 2026-12-15 at about 15:12 UTC, from a clean tree: `render_head.txt` says `0c406184`, with 0 changed sources. Evidence is in `mockups/FaradayMandala/review/v18e/` (measurements; the v18b to v18d try renders are in `review/v18b/` to `review/v18d/`), `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v18e\` and `D:\FH6\dashes\faraday_mandala\review\close18\`.
 
 **Expectations.** Frozen at 13:08 UTC in `## Frozen expectations (closing review v18 …)`, before any v18 render existed (commit `9cac9a12`). No tolerance was changed.
@@ -1785,7 +1785,7 @@ Orchestrator · Abstract's gate on `9556b168` was GATE NO with six items (`D:\FH
   The dash's own share (p50, the dash minus the scaffold) is 0.039 ms driving, 0.100 ms parked and 0.139 ms on dimmed frames, each under 0.3 ms. The host was quieter than at v18e (scaffold p50 0.613 against 0.864), and every p99 is now under 1 ms. Reports are in `close19\live_bench_*.md`.
 
 
-## Review panel (re-panel on `f58ac408`, 2026-12-15 17:09–17:34 UTC; fixed in round 10)
+## History: review panel (re-panel on `f58ac408`, 2026-12-15 17:09–17:34 UTC; fixed in round 10)
 
 Run by Orchestrator · Abstract on `f58ac408` (code `eb0fbee2`, v19c), six seats in parallel, then the checker. Full answers: `D:\FH6\dashes\faraday_mandala\review\PANEL.md` and `review\panel_r2\` (`seat1_director.md` … `seat6_qa.md`, `checker.md`). Result: **not ready to merge**. Round 10 (plate v19 and v19b, code v20) answers it below. A new look for the dish is a new review point, so a new panel follows the next gate; this panel is not re-run.
 
@@ -1843,7 +1843,7 @@ Run by Orchestrator · Abstract on `f58ac408` (code `eb0fbee2`, v19c), six seats
 - RL17: NOT ASSESSED; `Signals` has no top-gear or EV flag (host).
 - G31: B2's lit share against the frozen 20% has no threshold; measured again in the closing review.
 
-## Closing review (round 11: board r11, plate v22, code v22b `e06a7480`)
+## History: closing review (round 11: board r11, plate v22, code v22b `e06a7480`)
 Orchestrator · Abstract's ROUND 11 GO (2026-12-16 08:20 UTC) carried Lead · Design's lamp-row ruling A (`D:\FH6\dashes\faraday_mandala\review\close21\LEAD-DESIGN-RULINGS.md`). The lamps go. The shift colour goes on the dish's own band, white-hot at the cut. The limiter is the metal's cut (the flat mirror, as built). Any strobe is a band segment of at most 42 px at the limiter end, white-hot on and dark off, with no saturated red. TJX's words in this chat are unchanged: "Isn't the Rev counter the animation ?" He gave no other answer, so the ruling stands.
 
 **Order of work (board first):**
@@ -2273,7 +2273,7 @@ The pictures at 10 and 100% throttle, those in the hood and the `lift` run come 
 ### Checklist (`CLUSTER_PROMPT.md` lines 1–44)
 - 1–4 yes: no button mask; live telemetry only; no `unwrap`, `expect`, `panic!` or `unsafe` outside tests; no allocation in a warm frame (`dash_gates`).
 - 5 yes, on the free card (`bench48.log`): 01 to 04 take 0.143, 0.279, 0.176 and 0.372 ms, the held shift 0.289, the held limiter 0.176, parked and dimmed 0.177; the sequence p50 0.287 and p99 0.293 ms. The limit is 0.5.
-- 6 yes: the dash's own share of the CPU per frame (p50 minus the scaffold's) is 0.098 ms driving on the final build with the processor full of other work, and −0.006 in the calmer run before it; parked 0.011 and dimmed 0.038 ms. The limit is 0.3 ("Live bench", v26).
+- 6 yes: the dash's own share of the CPU per frame (p50 minus the scaffold's) is 0.098 ms driving on `f698fe21` with the processor full of other work, and −0.006 in the calmer run before it; parked 0.011 and dimmed 0.038 ms. The limit is 0.3 ("Live bench", v26).
 - 7, 8 yes: rpm, speed, gear, band and strobe change on the data's frame; the dash draws only when the host asks.
 - 9–12 yes: Rust only; every commit by `TJX <TJX@Ngage.com>` without a trailer, no name or private path; nothing deployed; no new dependency.
 - 13 yes: GitHub's run ran clippy over every target with `-D warnings` (which is `cargo check` and more), `cargo fmt --check`, every test of the workspace with `dash_gates` (19 passed), and the release builds of the tools and `asset-forge`.
@@ -2351,6 +2351,37 @@ Round 10 answered every item and round 11 said what it changed (both above). v26
 - **G30 (boards older than the build):** boards r13 and r13b are v26's own.
 - **G37 (the gear change reads as noise):** the waves slip half a wave and grow again, never brighter than the settled picture before or after (condition C1; test `a_gear_change_slips_half_a_wave_then_regrows_without_a_cut`).
 
+## Review panel (2026-12-22, head b7c9c845)
+
+Run by Orchestrator · Abstract from the prepared packet: six fresh seats, once each, then the checker, once. Pages on the FH6 drive: `D:\FH6\orchestrators\reviewers\FaradayMandala_b7c9c845\` (`seat_*.md`, `CLAIMS.md`, `checker.md`); work list: `D:\FH6\dashes\faraday_mandala\review\panel_r3\FINDINGS.md`. Code under review: `a759b444`.
+
+| Seat | Agent | Lines answered no | Not assessed |
+|---|---|---|---|
+| Design director (hat 3C) | `hmi-design-director` | closing 27, 42; V14 to V18; AHP1, AHP2, AHP4, AHP12; RL4, RL20 | V19, AHP6, OOP4 |
+| HMI/UX lead | `hmi-ux-lead` | closing 44; V5, V6, V12; DGM2, DGM3, DGM8, DGM14; RL16, RL18, RL19, RL20 | V4, OOP6 |
+| Research scout | `research-scout-lead` | closing 42, 44; V13, V14, V15; AHP1, AHP2; DGM10, DGM15; RL15, RL21 | AHP6 |
+| Technical artist | `tech-artist-lead` | closing 27, 32, 41, 43; V17, V18; KPR5, KPR7; AHP4, AHP12; OOP3; RL18; FG1, FG5, FG7, FG8; TV2, TV3 | OOP4 |
+| Rust systems lead | `rust-systems-lead` | closing 7, 41, 44; KPR7; DGM14; RL13, RL16 | parts of OOP9, DGM12, DGM15 |
+| QA and release lead | `qa-release-lead` | closing 35, 39, 41 to 44; OOP9; DGM14, DGM15 | closing 40, DGM12 |
+| Checker | `review-panel-checker` | 49 points: 44 confirmed, 3 in part (4, 11, 49), 1 not confirmed (8), 1 with nothing to open (30) | |
+
+What became of each confirmed point (the build thread fills in the evidence before the change panel):
+
+| Points | What | Now |
+|---|---|---|
+| 1, 24 | the scale loses a thousand and its tick; tests at RL15's eight limiters | done in `99f24094`: a figure or a tick at every thousand on any car (`no_thousand_goes_without_a_mark_on_any_car`) |
+| 2, 3 | scale figures 1.8 to 2.3:1, red 1.8:1, amber 2.2:1 at the glance | figures 2.5 to 3.3:1 with the draft of the new hardware; the strips are a rod of glass now, their 3:1 is shown on the final plate |
+| 4 | band's middle over .50 at rest, darker as the build-up starts | new levels since `99f24094`; the number follows on the final plate |
+| 5, 6 | no limiter sign at the gear; build-up against shift almost by hue alone | the thin tube round the gear is the sign (board r14): dark until the shift, 3.1:1 at the glance in orange and in white with the draft hardware; without colour the shift shows by it too (`review\film-bar_2026-12-22\cvd\`) |
+| 7, 10, 11, 12 | peach limiter; net cut at wall and brim; metal 21% darker than the board; dish not nameable | the limiter runs white in the code; wall, brim and metal are shown on the final plate |
+| 9, 15 | OSD close replays a gear change; a driver's own font (shared code, with the coordinator) | with the coordinator |
+| 13, 14 | rpm digits late in a pull and resting at the limiter's peak | 13 done in `99f24094`. 14: the digits followed the rpm for one build, the flash maps of the 3, 5 and 8% bounces marked three of them at up to 30 changes a second, and Lead · Design let them rest on the peak under power (RL13, note on rev figures, 2026-12-22 23:35 UTC); done in `37a064fe`, maps `review\film-bar_2026-12-22\flash_bounce\resting_digits_*.png` |
+| 16 to 21 | hardware: edge lines, necks, contact shadow, lip, lamp, FG1 photos, speckle | the final plate |
+| 22, 23, 25 to 28 | `animating()`, a test that cannot fail, unused maps, mesh builders, comments, matrix page | done: `99f24094`, and the comments in the commit that adds this section |
+| 29, 31 to 42 | evidence and handover | 31 done with this section; the others with the final build |
+| 43 to 48 | RESEARCH.md | done in `99f24094` |
+| 49 | late and beyond repair: closing 35 and 41, AHP1, V2, DGM15 | reported |
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` of v26 (code `a759b444`; the sheet was made from `f698fe21`, and the cruise is the same since: `c21703bb` and this build draw it byte for byte alike).
@@ -2389,7 +2420,7 @@ RESEARCH.md §6, departures 1 to 32, and §11 (superseded lines marked there). I
 4. Unused since v26, for whoever owns the shared prebuilds; nothing is deleted here (KPR7, panel of 2026-12-22, finding 25): all five maps in `assets/clusters/faraday_mandala/prebuild/computed/` (`chrome_matcap.png`, `liquid_metal_env_band.png`, `liquid_metal_studio_env.png`, `mercury_fresnel.png`, `mercury_matcap.png`), and `texture::make_patch` in `tools/asset-forge/src/hero/texture.rs`, which no recipe calls.
 5. `CLUSTER_PROMPT.md:246` still says RTX card goldens; the catalog brief cites Edwards & Fauve as 1993 (JFM 278 is 1994); and the catalog's maths row gives λ = 17.91 mm at 800 rpm, which the dispersion relation puts at 17.44 mm (RESEARCH §6, departure 1; re-panel G47).
 6. `docs/goldens.md`: the WSL default user changed to a non-root user without cargo, so a golden script exits 0 having written nothing; run as root (`wsl -u root`) or install the toolchain for that user.
-7. `preview-export`: a parked/dimmed state for the OOP9 GPU number.
+7. Done in this branch: `preview-export` draws the parked, dimmed dash too and times it, for every dash (the OOP9 GPU number).
 8. `hero/texture.rs`: the 4096 etch master gains a seam cross at x and y 2048 with a tone step between quadrants, plus cross-hatch and fold striations, none of which the raw SDXL 1024 output has (the seam repaint and the 4x-UltraSharp upscale of a flat grain, amplified by the local spread normalisation; v15 panel finding 7). A plain resize or a softer normalisation for flat grains would let the etch pass KPR8 (fix round 5, finding 42).
 9. The host: a signal when the OSD closes, so a dash can treat it as a resume (the dyno feed runs at a normal `dt`; finding 53).
 10. Request 5's premise: `spec.md:12` says the packet has no cylinder count; it has one since `60c99c9` (unverified offset), with the OSD setting as the fallback.
@@ -2436,13 +2467,13 @@ The parked scaffold run was disturbed by those builds (p99 28.7 ms), so its pair
 | Scaffold, `parked` | 4522 | 2.6 / 18.3 | 1.103 / 1.577 (dimmed 1.070 / 1.443) | 0.084 | 0.374 | 1.149 / 2.927 |
 
 **The dash's own share** (p50, the dash minus the scaffold); the limit is 0.3 ms:
-- driving: 0.098 ms on the final build, −0.006 in the calmer run;
+- driving: 0.098 ms on `f698fe21`, −0.006 in the calmer run (`a759b444`, the last code of v26, differs from it by `SHIFT_LEVEL` and tests);
 - parked: 0.011 ms in the calmer run;
 - dimmed frames: 0.038 ms in the calmer run.
 
 **The app's p99** is over 1 ms in all eight runs, the scaffold's included: a host matter, as before. **Receive → present p99** is under one display frame (8.33 ms) in all but the disturbed run.
 
-**GPU per state** (`preview-export`, final build, in the same hold):
+**GPU per state** (`preview-export` of `f698fe21`, in the same hold):
 - 01, 02, 03 and 04: 0.143, 0.279, 0.176 and 0.372 ms;
 - held shift and limiter: 0.289 and 0.176 ms;
 - parked and dimmed: 0.177 ms;

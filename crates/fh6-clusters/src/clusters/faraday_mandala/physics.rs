@@ -20,8 +20,8 @@ pub(super) const MAX_CYLINDERS: u32 = 16;
 
 /// The finest wavelength the dish shows, in 4K px: the brief's "at most 21 cells across" over the
 /// Ø406 metal (its 36 px was for a Ø760 dish, and gave 11 cells: an annulus of large hooks round
-/// the gear, closing panel v14f), so 18.5 cells at the max rpm. Idea M3 sets the
-/// camera's field of view per car so the car's own max rpm lands exactly on it.
+/// the gear), so 18.5 cells at the max rpm. Idea M3 sets the camera's field of view per car so the
+/// car's own max rpm lands exactly on it.
 pub(super) const CAP_PX: f32 = 22.0;
 
 /// Width of each crossfade between two pattern bands (rpm).
@@ -91,8 +91,8 @@ pub(super) fn wavelength_mm(rpm: f32, cylinders: u32) -> Option<f64> {
 }
 
 /// The cylinder count to use: the OSD setting when it is in `1..=MAX_CYLINDERS`, else the
-/// packet's when it is, else [`DEFAULT_CYLINDERS`]. v20: the user's count wins, because the packet's
-/// (bytes 228..231) is not yet checked against the real game (re-panel on f58ac408, G24).
+/// packet's when it is, else [`DEFAULT_CYLINDERS`]. The user's count wins, because the packet's (bytes
+/// 228..231) is not yet checked against the real game.
 #[must_use]
 pub(super) fn cylinders(packet: i32, setting: Option<u32>) -> u32 {
     let valid = |n: &u32| (1..=MAX_CYLINDERS).contains(n);
@@ -104,9 +104,9 @@ pub(super) fn cylinders(packet: i32, setting: Option<u32>) -> u32 {
 
 /// True when the user set the count (the OSD setting): only then may the dash show the count as a
 /// fact. The packet's count (bytes 228..231) still drives the wavelength, but it is not yet checked
-/// against the real game, so it is never printed (v16d panel, S1).
+/// against the real game, so it is never printed.
 #[must_use]
-pub(super) fn cylinders_known(_packet: i32, setting: Option<u32>) -> bool {
+pub(super) fn cylinders_known(setting: Option<u32>) -> bool {
     setting.is_some_and(|n| (1..=MAX_CYLINDERS).contains(&n))
 }
 
@@ -157,11 +157,10 @@ pub(super) struct Mix {
     pub(super) twelve: f32,
 }
 
-/// v20: the twelve-fold share under the hexagon band, so the lattice is a hexagonal quasi-pattern
+/// The twelve-fold share under the hexagon band, so the lattice is a hexagonal quasi-pattern
 /// with a slow modulation across the dish, its cells varying in size and light, as a real
-/// Faraday hexagon state shows over a wide dish, and not a perfect lattice of identical cells
-/// (re-panel on f58ac408, G12: the dish read as hex-nut cells). It stays under half, so the
-/// hexagons still lead the band (`symmetry`).
+/// Faraday hexagon state shows over a wide dish, and not a perfect lattice of identical cells, which
+/// read as hex nuts. It stays under half, so the hexagons still lead the band (`symmetry`).
 pub(super) const QUASI: f32 = 0.25;
 
 impl Mix {
@@ -352,16 +351,14 @@ mod tests {
 
     #[test]
     fn the_count_is_known_only_from_the_setting() {
-        assert!(!cylinders_known(0, None), "the default is not the engine");
         assert!(
-            !cylinders_known(6, None),
-            "the packet's count is not printed until checked"
+            !cylinders_known(None),
+            "neither the default nor the packet's unchecked count is printed"
         );
-        assert!(cylinders_known(0, Some(8)));
-        assert!(!cylinders_known(-3, Some(40)));
-        assert!(!cylinders_known(17, None));
-        assert!(!cylinders_known(16, None));
-        assert!(cylinders_known(16, Some(16)));
+        assert!(cylinders_known(Some(1)));
+        assert!(cylinders_known(Some(MAX_CYLINDERS)));
+        assert!(!cylinders_known(Some(0)));
+        assert!(!cylinders_known(Some(MAX_CYLINDERS + 1)));
     }
 
     #[test]
@@ -519,7 +516,7 @@ mod tests {
         ] {
             let cyl = cylinders(packet, setting);
             assert_eq!(cyl, want_cyl, "{name}");
-            assert_eq!(cylinders_known(packet, setting), known, "{name}");
+            assert_eq!(cylinders_known(setting), known, "{name}");
             let at_max = core::f32::consts::TAU / screen_wavenumber(max, max, cyl);
             assert!((at_max - CAP_PX).abs() < 0.01, "{name}: {at_max} px at max");
             let k_idle = screen_wavenumber(idle, max, cyl);

@@ -1,4 +1,4 @@
-//! The light on the liquid metal and how the waves come and go (board r14, v27).
+//! The light on the liquid metal and how the waves come and go (board r14b).
 //!
 //! Three lights stand over the dish. The rev arc is the first: the metal sees it as a soft ring
 //! [`RING_DEG`] off the view axis, lit over the revs' arc and faint all the way round. The other two are

@@ -12,8 +12,8 @@
 //! arc's colour, and the steepest slopes hold one crescent of the low light in each cell. The dish stands in
 //! one cast body with both side displays, rendered in the light of TJX's film (`hardware`). The clear tube
 //! round it is the rev counter: it carries the rpm, the shift and the limiter, with the thin tube round the
-//! gear (v22, board r11: Lead · Design's ruling A took the crown of shift lamps off). Research:
-//! `RESEARCH.md`. Board: Penpot page `07 · FaradayMandala`, r14.
+//! gear; no shift lamps stand beside it (the rev-limiter law). Research: `RESEARCH.md`. Board: Penpot page
+//! `07 · FaradayMandala`, r14b.
 //!
 //! Zone table (local 4K px round the dish's middle, which stands 10 px over the cockpit anchor, y down):
 //!
@@ -30,7 +30,7 @@
 //! | Logo | rect | (440, 182) | 320 × 56 | rank 5: the car's logo or the custom name |
 //!
 //! Signature moments:
-//! - **Shift and limiter (v22, v27):** from the shift rpm the rev arc holds the steady `shift` colour, the
+//! - **Shift and limiter:** from the shift rpm the rev arc holds the steady `shift` colour, the
 //!   thin tube round the gear lights up in it, and the lamp over the dish takes it too, so the whole net
 //!   turns with them. On the limiter the cut stops the forcing: the waves decay over a quarter second and
 //!   their light with them, so the metal lies flat and black (RL4: the limiter's still differs from the
@@ -143,7 +143,7 @@ const RESUME_DT: f32 = 0.09;
 const SETTING_FRAMES: u32 = 60;
 
 /// The kit's shift stages the arc's thresholds come from (`common::ShiftLights`: only its
-/// stage level and shift latch are read; no lamp is drawn since v22, board r11).
+/// stage level and shift latch are read; no lamp is drawn).
 const STAGES: u32 = 11;
 /// The colours the dash falls back on (`data/design_tokens.json`, `paletteModes.familyDefaults`).
 const FAMILY: &str = "fluidGenerative";
@@ -210,19 +210,19 @@ const STROBE_LIGHT: f32 = 0.5;
 /// under RL13's 42 px either way.
 const STROBE_DEG: f32 = 8.5;
 /// From the shift point the speed and the rpm digits step down to this share of their light, so the
-/// rev cue (rank 1: the arc) leads them at the glance (v16d panel, D1 and U1). The rpm, a smaller
-/// cap, steps down less, or it falls under 4.5:1 at the glance; the speed (rank 2) still leads it
-/// (v17g panel, D7 and U4: at 0.56 and 0.70 the rpm read brighter than the speed).
+/// rev cue (rank 1: the arc) leads them at the glance. The rpm, a smaller cap, steps down less, or it
+/// falls under 4.5:1 at the glance; the speed (rank 2) still leads it (at 0.56 and 0.70 the rpm read
+/// brighter than the speed).
 const READOUT_UNDER_SHIFT: f32 = 0.62;
 const RPM_UNDER_SHIFT: f32 = 0.68;
-/// v19: the most crest lines that may cross any point of the metal in a second (Hz). A point lights up
+/// The most crest lines that may cross any point of the metal in a second (Hz). A point lights up
 /// as a crest passes and again as the trough behind it does, and WCAG 2.3.1 allows three flashes a
 /// second over a quarter of a 10-degree field, so the wavenumber slews. On a fast pull the pattern
 /// trails the rpm for a moment, as a stroboscope regains lock; the pattern's kind, the digits and the
 /// arc still show the rpm in the frame.
-/// v26: 1.6 at the wall (v20: 4). The net lights up to 2.5 times as much metal as v25's contours did,
-/// and at 4 a first-gear pull flashed over twice the allowed area. At 1.6 it holds 60% of what is
-/// allowed, and 71% at the largest user scale (`visual-review flash`, on the CPU's pictures).
+/// The rate counts at the wall. At 4 a first-gear pull flashed over twice the allowed area; at 1.6 it
+/// holds 60% of what is allowed, and 71% at the largest user scale (`visual-review flash`, on the
+/// CPU's pictures).
 const CREST_RATE_HZ: f32 = 1.6;
 /// The wavenumber's slew limit (rad/px per second): a change dk moves a crest at distance r from the
 /// dish's middle by r·dk/2π lines (`physics::phase` keeps the waves' origin there).
@@ -246,14 +246,13 @@ fn stands(was: bool, throttle: f32) -> bool {
     throttle > if was { ONSET_OFF } else { ONSET_ON }
 }
 /// The gear change: the sign slips over `FLIP_S` (G1), then the new pattern runs inwards from
-/// `REGROW_FROM` of the metal's radius over `REGROW_S` (G2) behind a dark front that clears over `FRONT_W`. The front is shade, not still
-/// metal: still metal mirrors the lamp.
+/// `REGROW_FROM` of the metal's radius over `REGROW_S` (G2) behind a dark front that clears over
+/// `FRONT_W`. The front is shade, not still metal: still metal mirrors the lamp.
 const FLIP_S: f32 = 0.08;
 /// 0.2 s, with the front starting at `REGROW_FROM` of the metal's radius (`GearChange::front`),
 /// so at least 70% of the dish is waved on the regrowth's first frame and the dish never goes dark
-/// through a change (closing panel v15, finding 13. The v16 render: a front starting outside the rim
-/// left frames 43–46 flat. The v16c render: one starting at the rim left frame 44 11% lit beside the
-/// gear, against 37.5% before the change).
+/// through a change: a front from outside the rim left four frames flat, and one from the rim left its
+/// first frame 11% lit beside the gear, against 37.5% before the change.
 const REGROW_S: f32 = 0.2;
 const REGROW_FROM: f32 = 0.55;
 const FRONT_W: f32 = 60.0;
@@ -266,9 +265,8 @@ const G_LIMIT: f32 = 1.5;
 /// The light of the scale's figures (relative luminance), a hair under the cap of 0.20 for parts that never
 /// change: the 3 stands on the plate's lit side, and at 0.19 it read 2.4:1 at the glance.
 const STATIC_LUMA: f32 = 0.198;
-/// v19: the printed units, the scale legend and the logo (MPH, RPM, ×1000) sit just under the static print cap of
-/// Update 11 ruling 1 (at most 0.20 static, at least 2.5:1 at the glance; gate round 1, DGM2: they
-/// read 2.2–2.3:1 at 0.19 and the old caps).
+/// The light of the printed units, the scale's legend and the logo (MPH, RPM, ×1000), just under the cap
+/// for print that never changes: at most 0.20, and at least 2.5:1 at the glance.
 const PRINT_LUMA: f32 = 0.195;
 /// The scale's ticks in the track, for a figure and half way between two: inner radius and width. Both end
 /// at the track's outer edge.
@@ -300,9 +298,9 @@ const FIGURE_WEIGHT: f32 = 1.0;
 /// Condensed at 700 has nearly the stroke they need).
 const NARROW_CAPS: [f32; 2] = [22.6, 20.6];
 const NARROW_WEIGHT: f32 = 0.3;
-/// v19: the printed units' and legend's synthetic weight (the kit's offset, 0 to 1): Exo 2's
+/// The printed units' and legend's synthetic weight (the kit's offset, 0 to 1): Exo 2's
 /// heaviest loaded instance is 600, and the units need more stroke than that to carry 2.5:1 through
-/// the glance blur at the static print cap (DGM2).
+/// the glance blur at the static print cap.
 const PRINT_WEIGHT: f32 = 0.6;
 /// The digits' cap of a car that revs to 10,000 or more: five cells and "RPM" fill the window at the cap of
 /// four.
@@ -461,7 +459,7 @@ impl FaradayMandala {
             lean_goal: 0.0,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
-            // A stage ends on the frame it is left (v17g panel, U3).
+            // A stage ends on the frame it is left.
             lights: ShiftLights::new(STAGES).with_release(0.0),
             strobe: StrobeClock::default(),
             limiter_style: LimiterStyle::Strobe,
@@ -547,7 +545,7 @@ impl FaradayMandala {
 
     /// The shift state: over the shift point, or in the limiter look, which always implies it (RL6).
     /// The tubes, the lamp over the dish and the metal turn on the kit's shift latch, not on the held
-    /// rpm (closing panel, 2026-12-08: the held rpm could turn them a frame late).
+    /// rpm, which could turn them a frame late.
     fn at_shift(&self) -> bool {
         self.lights.over_shift() || self.limiter_look()
     }
@@ -619,7 +617,7 @@ impl FaradayMandala {
     }
 
     /// The arc's lit length (rad): the held rpm's share of the scale. In the limiter look it stops
-    /// short of the scale's end by the strobe's stretch, which has its own light (v22, ruling A).
+    /// short of the scale's end by the strobe's stretch, which has its own light.
     fn lit_sweep(&self, g: &Geom) -> f32 {
         let lit = self.arc_sweep(g);
         if self.limiter_look() {
@@ -666,9 +664,9 @@ impl FaradayMandala {
             arc: (g.arc_start, g.arc_start + self.arc_sweep(g)),
         }
         .shine(&mut metal);
-        // Gate round 11, GF3: a flat, unlit metal is a black mirror, so `draw_liquid` draws it as a
-        // black fill: no glass layer, no backdrop copy and no mirror mip chain on a parked car,
-        // whose idle-dimmed frames cost the dash its CPU share.
+        // A flat, unlit metal is a black mirror, so `draw_liquid` draws it as a black fill: no glass
+        // layer, no backdrop copy and no mirror mip chain on a parked car, whose idle-dimmed frames
+        // cost the dash its CPU share.
         self.metal_dark = self.waves.flat() || self.k <= 0.0;
         self.metal = metal;
     }
@@ -719,13 +717,13 @@ impl Cluster for FaradayMandala {
         self.setting_age = self.setting_age.saturating_add(1);
         let setting = self.setting;
         self.cylinders = physics::cylinders(input.telemetry.num_cylinders, setting);
-        self.cylinders_known = physics::cylinders_known(input.telemetry.num_cylinders, setting);
+        self.cylinders_known = physics::cylinders_known(setting);
 
         // The kit's stages and shift latch set the arc's state; the strobe's clock runs with the
         // limiter light of the driver's style.
         let t = self.strobe.update(sig.limiter_light_on(self.limiter_style), dt);
-        // The shift holds until the rpm falls the tokens' hysteresis under the shift point (v17g
-        // panel, U2); only the limiter strobes, on the dash's own clock (`strobe_light`).
+        // The shift holds until the rpm falls the tokens' hysteresis under the shift point; only the
+        // limiter strobes, on the dash's own clock (`strobe_light`).
         self.lights.update_split(
             &sig,
             sig.on_limiter,
@@ -787,13 +785,11 @@ impl Cluster for FaradayMandala {
             }
             _ => 0.0,
         };
-        // v19: the shown wavenumber slews toward it (`K_SLEW`), so no point of the metal sees
-        // crests pass faster than `CREST_RATE_HZ` (half that under reduced flash). A resume, a
-        // flat surface or a first wave snaps. v20: no snap at the shift point (G3): on the limiter
-        // the surface lies flat (`cut`), so nothing there can flicker.
-        // v22c (gate round 11, GF1, RL5): from the shift point the metal holds still: the shown
-        // wavenumber stops slewing while the shift is held, so no crest sweeps the dish under the
-        // held shift. It slews on once the rpm falls back under the shift point.
+        // The shown wavenumber slews toward it (`K_SLEW`), so no point of the metal sees crests pass
+        // faster than `CREST_RATE_HZ` (half that under reduced flash). A resume, a flat surface or a
+        // first wave snaps. The shift point does not: from there the metal holds still (RL5). The
+        // wavenumber stops slewing while the shift is held, so no crest sweeps the dish under it, and
+        // slews on once the rpm falls back.
         self.k = if resume || k <= 0.0 || self.k.is_nan() || self.k <= 0.0 {
             k
         } else if self.at_shift() {
@@ -1034,7 +1030,7 @@ impl FaradayMandala {
             p.fill(&line, own.tick.lerp(lit.tick, beside(a)));
         }
         // At hood scale the figures fall under the 17.7 px floor (V8): they are left out there, with the
-        // response line (closing panel v15, finding 53).
+        // response line.
         if self.view == View::Hood {
             return;
         }
@@ -1054,7 +1050,7 @@ impl FaradayMandala {
             .align(Align::Center, VAlign::CapMiddle);
             p.text(g.figure(a), figure, &style);
         }
-        // The legend: the figures are thousands of rpm (closing panel v15, finding 15).
+        // The legend: the figures are thousands of rpm.
         let legend = TextStyle {
             weight: LEGEND_WEIGHT,
             ..TextStyle::new(self.faces.label, LEGEND_CAP)
@@ -1068,7 +1064,7 @@ impl FaradayMandala {
     /// pod, the rpm and the response line in the left pod, and the logo.
     fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
-        // The windows are the plate's own black glass; nothing is painted over them (re-panel on f58ac408, G15).
+        // The windows are the plate's own black glass; nothing is painted over them.
         // The shared numeral plays its own entry; here it plays the share that has room inside the thin tube,
         // so no frame of a change puts it over the waves (G23).
         let (slide, size) = self.gear.entry();
@@ -1126,7 +1122,7 @@ impl FaradayMandala {
         );
         // The response line under the rpm: "<Hz> Hz · <n> CYL", the dish's own drive (live data,
         // so live ink), only when the count is the user's (the setting; the packet's count is not
-        // yet checked against the game, v16d panel S1). With the default count the Hz would only
+        // yet checked against the game). With the default count the Hz would only
         // restate the revs (rpm / 60 for four cylinders), so nothing shows. Tabular cells, no
         // allocation.
         let words = TextStyle::new(self.faces.label, g.label_cap)
@@ -1171,13 +1167,13 @@ impl FaradayMandala {
 
 /// The surface's answer to a gear change. A new gear starts the flip (G1): every wave's phase slips
 /// by half a wave over `FLIP_S`, so the old pattern turns into its negative through its quadrature
-/// and keeps its height the whole way (v16c: scaling the height through 0 left the dish a flat black
-/// mirror on frames 43–44 of the review upshift). At the slip's midpoint the new pattern starts to
-/// regrow inwards from `REGROW_FROM` of the radius (G2) over `REGROW_S`; the metal outside it stays waved. A change while the flip runs
-/// lets it run on (the shown phase never jumps) and re-arms the regrowth. Under reduced flash the
-/// phase does not slip; the regrowth alone marks the change. A resume (the first frame, or
-/// a frame after a gap) cancels both, so showing the dash again replays nothing; closing the OSD is
-/// not seen as a gap (request 9), so a change made under the OSD can still play.
+/// and keeps its height the whole way (scaled through 0, the dish was a flat black mirror for two
+/// frames). At the slip's midpoint the new pattern starts to regrow inwards from `REGROW_FROM` of the
+/// radius (G2) over `REGROW_S`; the metal outside it stays waved. A change while the flip runs lets it
+/// run on (the shown phase never jumps) and re-arms the regrowth. Under reduced flash the phase does
+/// not slip; the regrowth alone marks the change. A resume (the first frame, or a frame after a gap)
+/// cancels both, so showing the dash again replays nothing; closing the OSD is not seen as a gap
+/// (request 9), so a change made under the OSD can still play.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct GearChange {
     last: Gear,
@@ -1203,7 +1199,7 @@ impl GearChange {
     /// One frame: `gear` is the packet's, `resume` the first frame or one after a gap.
     fn update(&mut self, gear: Gear, dt: f32, resume: bool, calm: bool) {
         // Reduced flash is read when a flip starts and held through it, so switching it mid-flip
-        // never moves the slip in one frame (v16d panel S14, v17g panel S3).
+        // never moves the slip in one frame.
         if !self.flip.running() {
             self.calm = calm;
         }

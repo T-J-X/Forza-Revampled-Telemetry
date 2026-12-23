@@ -285,7 +285,7 @@ impl Hardware {
 /// The weights of the three renders for the virtual light at `angle` (radians): the rest render
 /// at full strength under the swing render on the light's side, which takes over when the light
 /// passes half its swing, over a short crossfade (a straight crossfade showed both renders'
-/// highlights at once, as two highlights on every v19 lamp cap).
+/// highlights at once).
 pub(super) fn light_weights(angle: f32) -> [f32; AZIMUTHS] {
     let d = ((angle.to_degrees() - REST_DEG) / SWING_DEG).clamp(-1.0, 1.0);
     let d = if d.is_finite() { d } else { 0.0 };
