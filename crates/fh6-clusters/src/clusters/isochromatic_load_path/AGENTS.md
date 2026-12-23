@@ -37,7 +37,7 @@ You send it back when:
 - the car brakes, pulls or corners and the light stops at a tyre, or anything is lit behind the gear or the speed;
 - the middle line of the wing is not black, the shift included, or you cannot count seven dark lines at the shift point;
 - a fringe crosses another, or ends anywhere but at an edge or at the puck: they are contour lines;
-- the outline falls under 2.5:1 at 960x540 anywhere, or reads as a grey tube;
+- the outline falls under 2.5:1 at 960x540 anywhere, or reads as a grey tube (both at once have not worked in three look tests; asked Lead · Design on 2026-12-23 whether the shaded side may go lower);
 - at idle or in cruise the wing's lines are over 0.50, or any other rev part over 0.20 (RL18 with its note of 2026-12-22; r3.1: lines at 0.25 and 0.29), or the shift is not the brightest frame.
 
 ## Settled decisions
@@ -101,7 +101,7 @@ A clear plate with a polished edge that carries light; straight lines along the 
 | The ring photo (dark field, white light) and the beam photo (light field, orange lamp) | `D:\FH6\dashes\isochromatic_load_path\references\photos\Isochromatic.jpg` and `Isochromatics_in_polariscope.JPG` beside it |
 | Look test 1 of the sheet's edge | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet\` |
 | Look test 2, the sheet as a thick solid, and `strip.py`, the edge calculator | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet2\` |
-| Look test 3, rolled rim, satin wall and foot, with the edge preview and the light solver | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\` |
+| Look tests 3 and 4, with the edge preview; `judge\live.py` gives the board's live light without its drawn sheet, `judge\sheet_lights.py` lays it on a render | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\` |
 | Recipe | `tools/asset-forge/src/recipes/isochromatic_load_path.rs` (empty) |
 
 ## Done means

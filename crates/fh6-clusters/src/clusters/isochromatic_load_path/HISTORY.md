@@ -71,3 +71,10 @@ TJX in this chat: "merge main and queue the look test again".
 - The rule behind it: 2.5:1 at the glance needs about 1.1 px of light at every point of the edge, and the p95 cap of 0.20 allows no line brighter than that. A band of 5.6 px at the cap is always even. Light and shade along the edge cost contrast on the shaded sides.
 - Edges were then tried in a preview that lays traced paths round the whole outline (`2026-12-22_look-sheet3`). A small foot under a leaning satin wall gives the second line.
 - Sixteen edges compared; against Blender's look test 2 the preview reads 8 to 13% too bright. The one in look test 3 (28 px thick, wall leaning 14 degrees, rim 4 px, foot 3 px, tilt 6) reads 2.37:1 at its weakest and 2.6:1 in the middle under even light, 1.84:1 and 2.5:1 with light from behind left and shade in front (preview figures, not Blender's). In line since 2026-12-23 00:04 UTC, both lights as pictures of their own.
+
+### 2026-12-23 02:26 UTC · Look test 3 is a no, the light is what counts
+- It ran in 1.5 minutes at 02:12 UTC. The pictures `even`, `shade` and `shade_clear` have a lit background: the panorama wraps at its pole, and straight down it mixed in half of the row overhead. The lookup, worked out by hand, gives 3.196 where the picture has 3.195, and 0 with the row blackened. The lamp pictures are right.
+- The edge band could still be judged with the leaked light cut out: rolled rim, satin wall and foot read as one grey band of 12 px. Dropped.
+- Look test 2's own lamps, mixed again with next to no even light and with the board's live colours laid over it, look like polished plastic. Outline at the glance, weakest and middle: even light 2.35 and 2.72:1, lamps with even light at .10 1.71 and 2.07:1, at .05 1.36 and 1.64:1. The last one is my pick, and Lead · Design has the question.
+- The plan for a modern look of all dashes (2026-12-22) names the same fault, "the same grey double line round every part", and asks for Plex letters and longer tyres: board r3.2, item 1b in `TASK.md`.
+- Look test 4 is in line since 02:16 UTC: the slab with small polished edges, wavy walls, hairlines, a window of two panes, every lamp group apart.

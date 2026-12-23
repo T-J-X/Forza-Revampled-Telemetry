@@ -2,23 +2,25 @@
 
 ## Now
 
-- Stage: the board is passed, the clear sheet in Blender is next. Board r3.1 has **R0 PASS**, full and compact (Lead · Design, 2026-12-22 11:17 UTC, `D:\FH6\dashes\isochromatic_load_path\boards\r31_review_orch-reviewers\FINDINGS.md`): all five points of r3 are yes, and so are the logo and the two thin edge lines.
+- Stage: board r3.1 is passed; look tests settle the light on the clear sheet, then comes board r3.2 with the modern look (item 1b). r3.1 has **R0 PASS**, full and compact (Lead · Design, 2026-12-22 11:17 UTC, `D:\FH6\dashes\isochromatic_load_path\boards\r31_review_orch-reviewers\FINDINGS.md`): all five points of r3 are yes, and so are the logo and the two thin edge lines.
 - **The dash rests.** It is not one of the eight at work (`D:\FH6\orchestrators\BRIEFING.md`, section 1; line 7 of the list in `ETA-ALL-DASHES.md`). Lead · Efficiency rings when a place is free.
 - **Look test 1 ran on 2026-12-22 at 21:44 UTC: no.** With its p95 at 0.20 the 8.7 px edge reads 1.65 to 2.1:1 at the glance, and 2.5:1 is needed. Polished and hand-finished look the same. Beside the ring photo and TJX's film it is a drawn double line: the same gap on every side, no wall, no light that travels. Sheet: `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet\look1_judge.png`.
 - **Look test 2 ran on 2026-12-22 at 23:27 UTC: no.** The sheet as a 33 px solid has thickness and reads 2.3 to 2.5:1 at its weakest, 2.8:1 on most of the outline. But each cut is a flat face that shows one even light, so the edge reads as a grey tube beside the film, and `AGENTS.md` rules that out. Sheet: `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet2\judge\look2_judge.png`.
-- **Look test 3 is in the card line** since 2026-12-23 00:04 UTC with `--priority merge` (one look test of up to 5 minutes at a time, BRIEFING section 3). A solid 28 px thick, tilted 6 degrees: rolled rim of 4 px, satin wall leaning out by 14 degrees with cutter marks, polished foot of 3 px whose outside is the board's outline; hairlines and dust on the faces. It needs no chat while it runs. To take it out: `gpu-lock cancel --thread "IsochromaticLoadPath" --lane local`. If a restart of the app dropped it (not in `gpu-lock status`, no `t3\` folder), queue it again from Git Bash, in the background: `gpu-lock run --lane local --thread "IsochromaticLoadPath" --job "look test 3 beside the film" --priority merge --minutes 12 -- cmd //c "D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\look.cmd"`.
+- **Look test 3 ran on 2026-12-23 at 02:12 UTC: no.** A rolled rim, a satin wall and a small foot make a grey band of 12 px, wider than before. Its two main pictures also had a lit background (a fault of the script, fixed; `SKILLS.md`, body).
+- **What works is the light, not the cut.** Look test 2's slab with its lamps and next to no even light: edges gleam and go dark, one soft window lies over wing and body, and with the board's live colours over it the dash is nearer to TJX's film than anything before. Not as real yet: the cuts are broad and flat. Sheet: `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\look3_three_lights.png`, posted 02:25 UTC.
+- **Asked Lead · Design on 2026-12-23 at 02:24 UTC** (row in `mail\lead-design.md`, request `reviewers\requests\20261223-0224_IsochromaticLoadPath_edge_light.md`): A even light, B or C lamps, my pick C. C drops the outline to 1.36:1 at its weakest, and the ruling on r2 asks for 2.5:1 all round.
+- **Look test 4 is in the card line** since 2026-12-23 02:16 UTC with `--priority merge`; the line still calls it "look test 3 again". The slab, 33 px thick and tilted 12 degrees, with small polished edges (3 px above, 2 px below), slightly wavy walls, hairlines on the faces, a window of two panes, and each group of lamps as a picture of its own. It needs no chat while it runs. To take it out: `gpu-lock cancel --thread "IsochromaticLoadPath" --lane local`. If it was dropped (not in `gpu-lock status`, no `t4\` folder), queue it again from Git Bash, in the background: `gpu-lock run --lane local --thread "IsochromaticLoadPath" --job "look test 4 beside the film" --priority merge --minutes 10 -- cmd //c "D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\look.cmd"`.
 - Branch: `claude/dash-isochromatic-load-path-43781f`, on GitHub, draft PR 198, with `origin/main` of 2026-12-22 (`0da14945`) merged in. It holds pages only: `mod.rs` is the scaffold with its four goldens. No asset, no recipe, no dash code.
 - Needs: the 3070, a build slot, a panel seat.
 - To redraw the board: `boards\src\r31\all.sh` (both layouts, about 3 minutes) or `compact.sh`. `ISO_CACHE` in them points to a folder that is a link to `D:` since 17:52 UTC: slower, and a new round gets a folder of its own. The Penpot ids are in `README.md`.
 
 ## Next action
 
-When `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\t3\` holds the nine pictures (`.npy`, linear, 2 px per 4K px; `look_edge.log` ends with `FORGE-OK`), judge look test 3:
-1. Mix the lights afterwards: `even` for one steady light, or `shade` plus `gleamL`, `gleamR` and `wall` for light from behind left; `sheen` at 0.004 to 0.008. `shade_clear` is `shade` with a polished wall instead of a satin one. `judge\common2.py` and `knee2.py` of look test 2 do the exposure and the glance.
-2. Beside TJX's film (`reviewers\film-bar\beside_film.py`) and the ring photo, at the dash's own size: as real, yes or no. Even light first, then light and shade.
-3. Measure both. By the preview, which reads 8 to 13% too bright against Blender, the even light gives 2.37:1 at its weakest and 2.6:1 in the middle, light and shade 1.84:1 and 2.5:1.
-4. If only light and shade looks real, send that sheet to Lead · Design with one question: may the outline fall under 2.5:1 on its shaded sides, as long as it stays unbroken? The 2.5:1 round the whole outline is their ruling on r2, and the wider edge (about 12 px, the board draws 8.7) is new to them too. Nobody else can answer it.
-A yes settles edge, tilt and light, and item 2 writes them into the recipe.
+When `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\t4\` holds the six pictures (`.npy`, linear, 2 px per 4K px; `look_slab.log` ends with `FORGE-OK` and says `background 0.0` at each):
+1. Mix them: `fill` at 0.05 to 0.10, `window` at 1.0 (a clear face mirrors 5% of it), `backs`, `fronts` and `sides` at 0.5 to 0.7, then the knee from 0.20 to 0.35 of `judge\c3.py`. `even` is only for Lead · Design's answer A.
+2. Lay the live light over it (`judge\live.py`, `judge\sheet_lights.py`: the board's colours without its drawn sheet, TJX's logo) and put the whole dash beside TJX's film at its own size. As real, yes or no.
+3. Read the mailbox for Lead · Design's answer to A, B or C and its lowest contrast on the shaded side. Post the sheet.
+4. A yes settles edge, tilt and light. Then comes board r3.2 (item 1b), and item 2 writes the values into the recipe.
 
 ## Left, in order
 
@@ -31,10 +33,21 @@ Passed on 2026-12-22 at 11:17 UTC. The points this page asked for beside the PAS
 
 - Done: yes, 2026-12-22 11:17 UTC
 
+### 1b. Board r3.2, the modern look
+Lane: Penpot, a review
+Asked for on 2026-12-22 by the plan for all dashes (`D:\FH6\orchestrators\reviewers\modern\MODERN.md`, this dash's page `dashes\isochromatic_load_path.md`). r3.1 keeps its R0 until Lead · Design has said yes to one picture, old above new:
+- Lettering: IBM Plex Sans Condensed, gear 600 at cap 176 px, speed 500 at cap 88, scale figures 600 at cap 32, mph 600 in lower case at cap 28. RPM goes. The page still says Geist; `MODERN.md` dropped that family and gives this dash Plex. Check that the program draws these very weights (TY9).
+- Tyres longer than wide: about 108 x 156 px in front, 132 x 172 px at the rear, round shoulders, one bright line where the road presses; the arms grow by about 30 px. So the contact fields and the sheet's load field are solved again.
+- The slab's light as look test 4 settles it, the window under 0.05 on the faces.
+- TJX's white pearl logo in the brand zone (`D:\FH6\shared\logos\tjx\tjx_dial.png`, 28 px high, light about 0.60 and at most 0.75), no Porsche.
+- The OLED-black ground over a dimmed car display (`reviewers\dimmed\README.md`), and the step to the shift: at least 4,000 px change by 1.5:1 against the last frame before it (RL12, `check.py board --before`).
+Done when: Lead · Design says yes to old above new, and the modern rules TY1 to LA7 are answered.
+- Done: no
+
 ### 2. The clear sheet in Blender, with its wear map
 Lane: the 3070, a review
-The outline is r3.1's; look test 3 settles edge, tilt and light. The foot carries the board's outline: move the tilted sheet up by its depth times the sine of the tilt, or it outgrows the board on the driver's side. ComfyUI tiles are allowed again since the seam fix is on `main`, and A12 wants the 1024 px base beside the master. Take the lane once: first the wear map, then body, wings and rollers in one scene under the three keys, with the emission pass. What must no longer read flat: the cut edges, the milled steps, the tyre blocks, the rollers. One row to Tools · Asset check covers all of it, with the FG answers and the FG1 sheet; then Lead · Design's look check.
-Done when: `VERDICTS.md` has PASS for both, the look check is yes, `measure.py` finds 2.5:1 or better at every point of the plate's outline, and beside the ring photo and the film stills at one size no part reads flatter.
+The outline comes from item 1b; look test 4 settles edge, tilt and light. A tilted slab shows its wall on the driver's side (33 px at 12 degrees: 6.9 px), so set the top outline in by that much there, or it outgrows the board. ComfyUI tiles are allowed again since the seam fix is on `main`, and A12 wants the 1024 px base beside the master. Take the lane once: first the wear map, then body, wings and rollers in one scene under the three keys, with the emission pass. What must no longer read flat: the cut edges, the milled steps, the tyre blocks, the rollers. One row to Tools · Asset check covers all of it, with the FG answers and the FG1 sheet; then Lead · Design's look check.
+Done when: `VERDICTS.md` has PASS for both, the look check is yes, `measure.py` finds 2.5:1 or better at every point of the plate's outline (or the lower limit Lead · Design allows on the shaded side), and beside the ring photo and the film stills at one size no part reads flatter.
 - Done: no
 
 ### 3. The branch on GitHub
