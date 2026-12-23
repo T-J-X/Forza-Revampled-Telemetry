@@ -29,12 +29,11 @@ impl Tube {
     /// The lit image only. Emit the warning after the fixed ink. Neither
     /// the strobe nor reduced flash affects the other picture commands.
     pub fn picture(self, p: &mut Painter<'_>, dash: &super::SynthwaveOutrun) {
-        use super::readings::Pass;
         use super::{boot_slats, standby_level};
         use fh6_kit::Strobe;
 
         let speed = dash.speed.value().clamp(0, 999);
-        let digits = 1 + usize::from(speed >= 10) + usize::from(speed >= 100);
+        let digits = Self::cells(speed);
         let phase = Strobe::LIMITER.limiter_light(&dash.strobe, dash.strobe.t(), dash.limiter_style);
         // A parked tube loses picture drive, never its opaque black
         // background. Keep the live fields, print dimmer and warning
@@ -48,6 +47,13 @@ impl Tube {
             self.horizon(p, digits);
             self.upshift(p, dash, digits);
         });
+        self.indications(p, dash, phase);
+    }
+
+    /// The tube's background can enter standby without changing the
+    /// driver's readings or the two isolated limiter bands.
+    fn indications(self, p: &mut Painter<'_>, dash: &super::SynthwaveOutrun, phase: f32) {
+        use super::readings::Pass;
         p.layer(
             fh6_kit::LayerOptions {
                 bloom: Some(super::BLOOM),
@@ -360,7 +366,7 @@ mod tests {
     fn the_complete_raster_keeps_the_limiter_clock_in_its_two_warning_bands() -> Result<(), Box<dyn std::error::Error>>
     {
         use fh6_core::AppConfig;
-        use fh6_kit::{Kit, Layout, Tokens, View};
+        use fh6_kit::{Kit, Tokens, View};
         use std::{
             future::Future,
             pin::pin,
@@ -385,7 +391,13 @@ mod tests {
         let (device, queue) = ready(adapter.request_device(&wgpu::DeviceDescriptor::default()))?;
         let tokens =
             Tokens::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/design_tokens.json"))?;
-        let layout = Layout::from_config(&AppConfig::default(), &tokens, View::Hood, (3840, 2160));
+        let layout = crate::placement::layout(
+            fh6_core::theme::ClusterTheme::SynthwaveOutrun,
+            &AppConfig::default(),
+            &tokens,
+            View::Hood,
+            (3840, 2160),
+        );
         let db = fh6_core::CarDatabase::load(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/car_brands/car_brands.json"),
         )?;
@@ -567,6 +579,58 @@ mod tests {
         }
         dash.pal = own;
         for hood in [false, true] {
+            // Park for long enough to reach minimum drive. The change
+            // belongs to the picture only, even in the warning state.
+            let mut scan = |parked, readouts| {
+                dash.parked = parked;
+                let tube = Tube::capture(hood, &dash);
+                {
+                    let mut p = kit.begin_frame(&layout);
+                    p.translate(vec2(1920., if hood { 1724. } else { 1795. }));
+                    if readouts {
+                        tube.indications(&mut p, &dash, 1.)
+                    } else {
+                        tube.picture(&mut p, &dash)
+                    }
+                }
+                assert_eq!(kit.scene().dropped(), 0);
+                kit.scene().fingerprint()
+            };
+            assert_eq!(scan(0., true), scan(33., true));
+            let awake = scan(0., false);
+            assert_eq!(awake, scan(30., false));
+            assert_ne!(awake, scan(31., false));
+            assert_eq!(scan(32., false), scan(80., false));
+            dash.parked = 0.;
+            // Advance an actual gear transition. Suppressing the motion
+            // cannot delay the new numeral or leave an old one behind.
+            dash.staging.limiter = false;
+            dash.gear.snap(Gear::Forward(5));
+            dash.sig.gear = Gear::Forward(6);
+            for _ in 0..3 {
+                super::super::advance_gear(&mut dash.gear, &dash.sig, false, 1. / 60.);
+            }
+            assert!(dash.gear.was_upshift());
+            let mut change = |reduced, held, readouts| {
+                dash.reduced_flash = reduced;
+                dash.staging.limiter = held;
+                let tube = Tube::capture(hood, &dash);
+                {
+                    let mut p = kit.begin_frame(&layout);
+                    p.translate(vec2(1920., if hood { 1724. } else { 1795. }));
+                    if readouts {
+                        tube.indications(&mut p, &dash, 1.)
+                    } else {
+                        tube.upshift(&mut p, &dash, 3)
+                    }
+                }
+                (kit.scene().instance_count(), kit.scene().fingerprint())
+            };
+            assert!(change(false, false, false).0 >= 2);
+            assert_eq!(change(true, false, false).0, 0);
+            assert_eq!(change(false, true, false).0, 0);
+            assert_eq!(change(true, false, true), change(false, false, true));
+            dash.gear.snap(dash.sig.gear);
             let mut capture = |held, style, phase, housing, boot| {
                 dash.staging.limiter = held;
                 dash.housing = housing;
