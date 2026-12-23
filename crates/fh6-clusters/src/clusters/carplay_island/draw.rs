@@ -1,28 +1,29 @@
-//! What the dash draws, back to front: the two dials, the pane with the car, the island, then all
-//! the glass in one layer, so it bends everything under it.
+//! What the dash draws, back to front: the two dials, the pane with the car, the island. Each of them
+//! is light, then print and figures, then the rendered glass that lies over them.
 //!
 //! | Depth | Part | Moves with lateral G |
 //! |---|---|---|
 //! | 0 | the dials | not at all |
 //! | 1 | the pane, the car and the figures in it | 2 px per g |
 //! | 2 | the island | 4 px per g |
-use super::edge::{self, LitSide};
 use super::geom::{
-    four, Band, Capsule, CarView, Dial, Foot, Geom, Pane, Scale, Tick, COCKPIT, COMPACT, FUEL_START, FUEL_SWEEP,
+    four, Capsule, CarView, Dial, Foot, Geom, Line, Pane, Scale, Tick, COCKPIT, COMPACT, FUEL_START, FUEL_SWEEP,
     SCALE_START, SCALE_SWEEP, TOP_MARK_HALF,
 };
-use super::hardware::{car, dial_body, drawn_metal, Dials, LIGHT_REACH};
-use super::light::{glow, mark_at, Zone, LIGHT_START, MARK_EDGE};
+use super::hardware::{
+    bar_glass, car, dial_body, dial_cover, drawn_edge, drawn_metal, drawn_rod, pane_glass, rod, DialPlates, Dials,
+    LIGHT_REACH,
+};
+use super::light::{glow, mark_at, Rod, Zone, LIGHT_START, MARK_EDGE};
 use super::motion::{trip_tenths, tyre_loads, Stage};
 use super::tiles::{in_tile, ring_tiles};
-use super::{CarplayIsland, EDGE_LIGHT, G_LIMIT};
+use super::{CarplayIsland, G_LIMIT};
 use crate::common::label::{logo_zone, LogoVariant};
 use core::fmt::Write as _;
 use fh6_kit::math::finite_or;
-use fh6_kit::optics::{normal_reflectance, transmittance};
 use fh6_kit::{
-    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gear, Gradient, ImageId, LayerOptions, Layout,
-    OpticalGlass, Paint, Painter, Piece, Rect, Shadow, Shape, SpeedUnit, StackStr, Stroke, TextStyle, VAlign, Vec2,
+    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gear, Layout, Paint, Painter, Rect, Shadow, Shape,
+    SpeedUnit, StackStr, TextStyle, VAlign, Vec2,
 };
 
 /// Parallax of the two upper depths (px per g of lateral G).
@@ -31,16 +32,14 @@ const ISLAND_PX_PER_G: f32 = 4.0;
 /// Opacity of the black under a piece that holds figures, and how far inside its outline it ends.
 const CORE_ALPHA: f32 = 0.92;
 const CORE_INSET: f32 = 3.0;
-/// How high a glass piece rises for each px of its cut edge, and the glass under its rim.
-const GLASS_RISE: f32 = 0.62;
-const GLASS_BASE: f32 = 6.0;
-/// The light the cut edge of the pane and the island throws on the black under it: its level as a
-/// share of the edge's own, its falloff (px), and how far in it is gone.
-const THROWN: f32 = 1.1;
-const THROWN_SIGMA: f32 = 5.0;
-const THROWN_DEPTH: f32 = 16.0;
-/// The gap between a crystal and its seat.
-const SEAT_GAP: f32 = 1.4;
+/// How far the light of the limiter's own piece reaches past its edge.
+const STROBE_SPILL: f32 = 2.0;
+/// How soft the halo round the full bar is, in heights of its light.
+const GLOW_SOFT: f32 = 0.38;
+/// On the limiter the ring round the gear stands in this many blocks, each lit over this share of its
+/// turn, with gaps at 12, 3, 6 and 9 o'clock.
+const BLOCKS: u32 = 8;
+const BLOCK_SHARE: f32 = 0.66;
 /// A scale lit to its end is lit all the way round. There this much of the circle stays dark
 /// (degrees), about one pixel, so that both ends of the light keep a clean edge.
 const LIGHT_GAP: f32 = 0.3;
@@ -68,11 +67,12 @@ struct Face<'a> {
     side: Side,
     dial: &'a Dial,
     center: Vec2,
-    /// Its rendered body.
-    body: Option<ImageId>,
+    plates: DialPlates,
     scale: Scale,
     /// Where the light in the scale ends (degrees).
     front: f32,
+    /// How far that light has risen from its level in cruise to its full one.
+    power: f32,
     zone: Option<Zone>,
     stage: Stage,
 }
@@ -126,7 +126,6 @@ impl CarplayIsland {
             p.translate(vec2(island_x, 0.0));
             self.draw_island(p, &g.island);
         });
-        self.draw_glass(p, g, pane_x, island_x);
         logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, &self.palette);
     }
 
@@ -136,19 +135,18 @@ impl CarplayIsland {
         let c = g.speed_center();
         let scale = self.speed_scale;
         let front = scale.angle(self.speed_front.value());
-        self.draw_face(
-            p,
-            &Face {
-                side: Side::Speed,
-                dial: &g.dial,
-                center: c,
-                body: dials.speed,
-                scale,
-                front,
-                zone: None,
-                stage: Stage::Rest,
-            },
-        );
+        let face = Face {
+            side: Side::Speed,
+            dial: &g.dial,
+            center: c,
+            plates: dials.speed,
+            scale,
+            front,
+            power: 0.0,
+            zone: None,
+            stage: Stage::Rest,
+        };
+        self.draw_face(p, &face);
         let top = scale.angle(self.top_speed.value(self.sig.unit));
         if let Some((inner, outer)) = g.dial.top_mark.filter(|_| top - front > TOP_MARK_CLEAR) {
             let from = top - TOP_MARK_HALF;
@@ -184,12 +182,12 @@ impl CarplayIsland {
         }
         buf.clear();
         let _ = write!(buf, "{}", self.speed.value().clamp(0, 999));
-        let face = if g.heavy_speed {
+        let font = if g.heavy_speed {
             self.faces.value
         } else {
             self.faces.speed
         };
-        let figure = self.text(face, g.speed.cap, self.inks.figure);
+        let figure = self.text(font, g.speed.cap, self.inks.figure);
         p.text(
             c + vec2(0.0, g.speed.y),
             buf.as_str(),
@@ -197,36 +195,41 @@ impl CarplayIsland {
         );
         let label = self.text(self.faces.label, g.unit.cap, self.inks.label);
         p.text(c + vec2(0.0, g.unit.y), self.sig.unit.label(), &label.tracking(0.03));
+        self.draw_crystal(p, &face);
     }
 
     fn draw_rev_dial(&self, p: &mut Painter<'_>, g: &Geom, dials: &Dials) {
         let c = g.rev_center();
         let scale = self.rev_scale;
-        self.draw_face(
-            p,
-            &Face {
-                side: Side::Rev,
-                dial: &g.dial,
-                center: c,
-                body: dials.rev,
-                scale,
-                front: scale.angle(self.rev_front.value()),
-                zone: self.rev_zone(),
-                stage: if self.cue.calls_shift() {
-                    self.cue.stage()
-                } else {
-                    Stage::Rest
-                },
+        let face = Face {
+            side: Side::Rev,
+            dial: &g.dial,
+            center: c,
+            plates: dials.rev,
+            scale,
+            front: scale.angle(self.rev_front.value()),
+            power: self.cue.power(),
+            zone: self.rev_zone(),
+            stage: if self.cue.calls_shift() {
+                self.cue.stage()
+            } else {
+                Stage::Rest
             },
-        );
+        };
+        self.draw_face(p, &face);
         let mut buf: StackStr<16> = StackStr::new();
         write_grouped(&mut buf, self.rpm_shown);
         self.draw_foot(p, g.foot, c + vec2(-23.0, 0.0), "RPM", (buf.as_str(), ""));
-        self.draw_gear(p, c + vec2(0.0, g.gear.y), g.gear.cap);
+        let Line { cap, y } = match self.gear.gear() {
+            Gear::Forward(n) if n >= 10 => g.gear_two,
+            _ => g.gear,
+        };
+        self.draw_gear(p, c + vec2(0.0, y), cap);
         if let (Some(line), Some(word)) = (g.drive, self.drive) {
             let label = self.text(self.faces.label, line.cap, self.inks.label);
             p.text(c + vec2(0.0, line.y), word, &label.tracking(0.03));
         }
+        self.draw_crystal(p, &face);
     }
 
     /// The gear, with the shared entry motion. A 4 in the dash's own face is drawn from its
@@ -259,7 +262,7 @@ impl CarplayIsland {
     fn draw_face(&self, p: &mut Painter<'_>, f: &Face<'_>) {
         self.draw_light(p, f);
         let (key, shown) = (self.light.angle(), self.shown());
-        match f.body {
+        match f.plates.body {
             Some(body) => dial_body(p, body, f.center, f.dial, key, shown),
             None => drawn_metal(p, f.center, f.dial, &self.palette, key, shown),
         }
@@ -268,13 +271,20 @@ impl CarplayIsland {
         self.draw_ring(p, f);
     }
 
+    /// The crystal over all of a dial, and with it the rim's shadow on the print.
+    fn draw_crystal(&self, p: &mut Painter<'_>, f: &Face<'_>) {
+        if let Some(cover) = f.plates.cover {
+            dial_cover(p, cover, f.center, f.dial, self.light.angle(), self.shown());
+        }
+    }
+
     /// The smoked floor and the scale's light on it. The rendered body goes over both and lets
     /// through what the channel shows of them, on its walls and lips as well; without it they fill
     /// just the floor of a black one.
     fn draw_light(&self, p: &mut Painter<'_>, f: &Face<'_>) {
         let (d, c, inks) = (f.dial, f.center, &self.inks);
-        let (inner, outer) = if f.body.is_some() {
-            (d.core, d.crystal.r + LIGHT_REACH)
+        let (inner, outer) = if f.plates.body.is_some() {
+            (d.core, d.crystal + LIGHT_REACH)
         } else {
             p.fill(&Shape::circle(c, d.body), self.palette.roles.oled_black);
             d.floor
@@ -302,11 +312,11 @@ impl CarplayIsland {
             p.set_blend(BlendMode::Add);
             for tile in tiles {
                 in_tile(p, tile, |p| {
-                    p.fill(&band(LIGHT_START, split), inks.lit(c, front, false))
+                    p.fill(&band(LIGHT_START, split), inks.lit(c, front, f.power, false))
                 });
             }
             if front > split {
-                p.fill(&band(split, front), inks.lit(c, front, true));
+                p.fill(&band(split, front), inks.lit(c, front, f.power, true));
             }
         });
     }
@@ -372,10 +382,28 @@ impl CarplayIsland {
         }
     }
 
-    /// The ring round the figure follows the value. At the shift point it closes round the gear.
+    /// The ring round the figure follows the value. At the shift point it closes round the gear, and
+    /// on the limiter it stands there in deep blocks, as bright in all as the closed ring (RL20).
     fn draw_ring(&self, p: &mut Painter<'_>, f: &Face<'_>) {
         let (d, c, inks) = (f.dial, f.center, &self.inks);
-        if f.stage >= Stage::Shift {
+        if f.stage == Stage::Limiter {
+            let light = inks.blocks(c, d.shift, d.limiter, BLOCK_SHARE);
+            let step = 360.0 / BLOCKS as f32;
+            for i in 0..BLOCKS {
+                let from = step * (i as f32 + 0.5 - 0.5 * BLOCK_SHARE);
+                let block = Shape::arc(
+                    c,
+                    d.limiter.r,
+                    d.limiter.width,
+                    deg(from),
+                    deg(step * BLOCK_SHARE),
+                    Cap::Butt,
+                );
+                p.fill(&block, light);
+            }
+            return;
+        }
+        if f.stage == Stage::Shift {
             p.fill(&Shape::ring(c, d.shift.r, d.shift.width), inks.ring_shift);
             return;
         }
@@ -409,7 +437,7 @@ impl CarplayIsland {
         let ends = word.align(Align::Right, VAlign::Baseline);
         p.text(at(-FOOT_SPLIT), label, &ends);
         let figure = self
-            .text(self.faces.value, cap, self.inks.figure)
+            .text(self.faces.value, cap, self.inks.foot)
             .align(Align::Left, VAlign::Baseline);
         let set = p.text(at(FOOT_SPLIT), value, &figure.tabular());
         if !unit.is_empty() {
@@ -434,11 +462,6 @@ impl CarplayIsland {
                 &Shape::round_rect(pane.rect.inset(CORE_INSET), pane.radius - CORE_INSET),
                 self.palette.roles.oled_black.with_alpha(CORE_ALPHA),
             );
-            self.throw_light(
-                p,
-                &Shape::round_rect(pane.rect, pane.radius),
-                &pane_sides(pane.rect, pane.radius, self.light.angle()),
-            );
         }
         let loads = tyre_loads(self.sig.g_lat, self.sig.g_long);
         for (i, load) in loads.into_iter().enumerate() {
@@ -456,6 +479,11 @@ impl CarplayIsland {
         );
         if let Some(pane) = &g.pane {
             self.draw_pane_figures(p, pane, &g.car);
+            let (key, shown) = (self.light.angle(), self.shown());
+            match self.plates.pane {
+                Some(glass) => pane_glass(p, glass, pane, key, shown),
+                None => drawn_edge(p, pane.rect, pane.radius, &self.palette, key, shown),
+            }
         }
     }
 
@@ -511,314 +539,89 @@ impl CarplayIsland {
 
     // ------------------------------------------------------------------------------- the island
 
-    /// The light in the island: a dim guide at rest, a bar that grows from the middle in the
-    /// build-up, full and brightest at the shift point, and on the limiter the bar at half its
-    /// light with one small piece in the middle that strobes (RL13).
+    /// The island: black under the glass, the light in it, and the glass over both.
     fn draw_island(&self, p: &mut Painter<'_>, i: &Capsule) {
-        let inks = &self.inks.island;
-        let glass = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
-        let outline = Rect::from_center_size(vec2(0.0, i.y), vec2(2.0 * glass, i.height));
+        let half = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
+        let outline = Rect::from_center_size(vec2(0.0, i.y), vec2(2.0 * half, i.height));
         let core = outline.inset(CORE_INSET);
         p.fill(
             &Shape::round_rect(core, 0.5 * core.height()),
             self.palette.roles.oled_black.with_alpha(CORE_ALPHA),
         );
-        self.throw_light(
-            p,
-            &Shape::round_rect(outline, 0.5 * i.height),
-            &edge::capsule(outline, self.light.angle()),
-        );
-
-        let half = i.half.0 + (i.half.1 - i.half.0) * self.cue.light() - i.inset;
-        let h = i.light;
-        // A round-ended bar from `x0` to `x1`, `height` high.
-        let bar = |x0: f32, x1: f32, height: f32| {
-            let rect = Rect::from_points(vec2(x0, i.y - 0.5 * height), vec2(x1, i.y + 0.5 * height));
-            Shape::round_rect(rect, 0.5 * height)
-        };
-        match self.cue.stage() {
-            Stage::Rest => {
-                p.fill(&bar(-half, half, h), inks.rest);
-                let glint = Rect::from_points(
-                    vec2(-half + 0.5 * h, i.y - 0.30 * h),
-                    vec2(half - 0.5 * h, i.y - 0.08 * h),
-                );
-                p.fill(&Shape::round_rect(glint, 0.11 * h), inks.glint);
-            }
-            Stage::Build => {
-                for side in [-1.0, 1.0] {
-                    p.scoped(|p| {
-                        p.translate(vec2(side * (half - 26.0), i.y));
-                        p.transform(&Affine::scale_xy(40.0, 1.25 * h));
-                        p.fill(&Shape::circle(Vec2::ZERO, 1.0), glow(inks.halo, 0.55, 1.0));
-                    });
-                }
-                // Brightest at its two fronts, like the light in the scales.
-                let across = |[end, middle]: [Color; 2]| {
-                    Gradient::linear(vec2(-half, i.y), vec2(half, i.y))
-                        .stop(0.0, end)
-                        .stop(0.5, middle)
-                        .stop(1.0, end)
-                };
-                p.fill(&bar(-half, half, h), across(inks.build));
-                p.fill(&bar(-half + 0.4 * h, half - 0.4 * h, 0.5 * h), across(inks.build_core));
-            }
-            Stage::Shift => {
-                p.fill(
-                    &bar(-half - 4.0, half + 4.0, 2.5 * h),
-                    self.inks.shift_glow(i.y, 1.25 * h),
-                );
-                p.fill(&bar(-half, half, h), inks.shift);
-                p.fill(&bar(-half + 0.35 * h, half - 0.35 * h, 0.62 * h), inks.shift_core);
-            }
-            Stage::Limiter => {
-                let gap = 0.5 * i.strobe.x + i.gap;
-                // Without a shift cue the bar stays at rest and only its middle speaks (RL17).
-                let (side, core) = if self.cue.calls_shift() {
-                    (inks.side, inks.side_core)
-                } else {
-                    (inks.rest, inks.rest)
-                };
-                for (x0, x1) in [(-half, -gap), (gap, half)] {
-                    p.fill(&bar(x0, x1, h), side);
-                    p.fill(&bar(x0 + 0.35 * h, x1 - 0.35 * h, 0.62 * h), core);
-                }
-                // Between two touches of the limiter the piece keeps the bar's own light.
-                let ink = match self.cue.lamp() {
-                    Some(level) => inks.dark.lerp(Color::WHITE, level),
-                    None => core,
-                };
-                p.fill(&bar(-0.5 * i.strobe.x, 0.5 * i.strobe.x, i.strobe.y), ink);
-            }
+        p.scoped(|p| {
+            p.clip(core, 0.5 * core.height());
+            p.set_blend(BlendMode::Add);
+            self.draw_bar_light(p, i);
+        });
+        let (key, shown) = (self.light.angle(), self.shown());
+        match self.plates.bar {
+            Some(glass) => p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                bar_glass(p, glass, outline, key, shown);
+            }),
+            None => drawn_edge(p, outline, 0.5 * i.height, &self.palette, key, shown),
         }
     }
 
-    // -------------------------------------------------------------------------------- the glass
-
-    /// All the sapphire in one layer over the light: the crystals of the dials, the pane and the
-    /// island. Nothing else is glass, and no piece lies over another.
-    ///
-    /// Over the level face of a piece the glass does nothing but dim what lies under it, and costs as
-    /// much per pixel as at its cut edge. So the glass itself is a band along that edge, and black as
-    /// faint as the glass is dark dims the face inside it.
-    fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, pane_x: f32, island_x: f32) {
-        let cut = |piece: Piece, bevel: f32| piece.section(GLASS_RISE * bevel, bevel, GLASS_BASE);
-        let crystal = g.dial.crystal;
-        let level = crystal.r - clear_of(crystal.width);
-        let crystals = [g.speed_center(), g.rev_center()].map(|c| (c, ring_tiles(c, level, crystal.r + 2.0)));
-        let i = &g.island;
-        let half = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
-        let island = Rect::from_center_size(vec2(island_x, i.y), vec2(2.0 * half, i.height));
-        let round = |c: Vec2| cut(Piece::circle(c, crystal.r), crystal.width);
-        let capsule = cut(Piece::pill(island), i.bevel);
-        let pane = g.pane.map(|pane| {
-            let rect = pane.rect.translate(vec2(pane_x, 0.0));
-            (pane, rect, cut(Piece::round_rect(rect, pane.radius), pane.bevel))
-        });
-        // No piece overlaps another, so the glass goes first and the faces follow: two draw calls.
-        p.layer(LayerOptions::glass(0.0), |p| {
-            for (c, tiles) in &crystals {
-                draw_cut(p, &self.glass, round(*c), crystal.width, tiles);
+    /// The light in the island, one round rod that is brightest along its middle: hardly lit at rest,
+    /// a bar that grows from the middle in the build-up and is brightest at its two fronts, full and
+    /// at its brightest at the shift point, and on the limiter at half that light with one small piece
+    /// in the middle that strobes (RL13).
+    fn draw_bar_light(&self, p: &mut Painter<'_>, i: &Capsule) {
+        let inks = &self.inks.island;
+        let (y, thick) = (i.y, i.light);
+        let half = i.half.0 + (i.half.1 - i.half.0) * self.cue.light() - i.inset;
+        let light = |p: &mut Painter<'_>, span: (f32, f32), thick: f32, front: Rod, middle: Option<Rod>| match self
+            .plates
+            .bar_light
+        {
+            Some(picture) => rod(p, picture, y, span, thick, front, middle),
+            None => drawn_rod(p, y, span, thick, front, middle),
+        };
+        match self.cue.stage() {
+            Stage::Rest => light(p, (-half, half), thick, inks.rest, None),
+            Stage::Build => {
+                for side in [-1.0, 1.0] {
+                    p.scoped(|p| {
+                        p.translate(vec2(side * (half - 26.0), y));
+                        p.transform(&Affine::scale_xy(40.0, 1.25 * thick));
+                        p.fill(&Shape::circle(Vec2::ZERO, 1.0), glow(inks.halo, 0.55, 1.0));
+                    });
+                }
+                let [front, middle] = inks.build;
+                light(p, (-half, half), thick, front, Some(middle));
             }
-            if let Some((pane, rect, piece)) = &pane {
-                let face = level_middle(*rect, pane.radius, pane.bevel);
-                draw_cut(
-                    p,
-                    &self.side_lit,
-                    *piece,
-                    pane.bevel,
-                    &round_the(face, rect.inset(-2.0)),
+            Stage::Shift => {
+                // The glass round it takes its colour: a halo that dies out before the glass ends.
+                let round = Rect::from_center_size(vec2(0.0, y), vec2(2.0 * half, thick));
+                p.shadow(
+                    &Shape::round_rect(round, 0.5 * thick),
+                    Shadow::new(Vec2::ZERO, GLOW_SOFT * thick, self.inks.shift_glow()),
                 );
+                light(p, (-half, half), thick, inks.shift, None);
             }
-            draw_cut(p, &self.side_lit, capsule, i.bevel, &[island.inset(-2.0)]);
-            for (c, _) in &crystals {
-                self.dim_face(p, &self.glass, round(*c), &Shape::circle(*c, level));
+            Stage::Limiter => {
+                // Without a shift cue the bar stays at rest and only its middle speaks (RL17).
+                let side = if self.cue.calls_shift() { inks.side } else { inks.rest };
+                let gap = 0.5 * i.strobe.x + i.gap;
+                light(p, (-half, -gap), thick, side, None);
+                light(p, (gap, half), thick, side, None);
+                // Between two touches of the limiter the piece keeps the bar's own light.
+                let piece = self.cue.lamp().map_or(side, |level| inks.dark.lerp(inks.hot, level));
+                p.scoped(|p| {
+                    // Its light ends with it: what flashes stays inside a box of 42 px (RL13).
+                    let own = i.strobe + Vec2::splat(2.0 * STROBE_SPILL);
+                    p.clip(Rect::from_center_size(vec2(0.0, y), own), 0.5 * own.y);
+                    light(p, (-0.5 * i.strobe.x, 0.5 * i.strobe.x), i.strobe.y, piece, None);
+                });
             }
-            if let Some((pane, rect, piece)) = &pane {
-                self.dim_face(p, &self.side_lit, *piece, &level_face(*rect, pane.radius, pane.bevel));
-            }
-            let face = level_face(island, 0.5 * i.height, i.bevel);
-            self.dim_face(p, &self.side_lit, capsule, &face);
-        });
-
-        // The even light round every piece, down to the share of each place. One blend mode for all of
-        // it, and the gaps last: that is one draw call.
-        let azimuth = self.light.angle();
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Multiply);
-            if let Some((pane, rect, _)) = &pane {
-                let outline = Shape::round_rect(*rect, pane.radius);
-                shade_edge(p, &outline, pane.bevel, &pane_sides(*rect, pane.radius, azimuth));
-            }
-            let outline = Shape::round_rect(island, 0.5 * i.height);
-            shade_edge(p, &outline, i.bevel, &edge::capsule(island, azimuth));
-            for (c, tiles) in &crystals {
-                shade_ring(p, *c, crystal, tiles, azimuth);
-            }
-            for (c, tiles) in &crystals {
-                seat_gap(p, *c, crystal, tiles, self.shown());
-            }
-        });
+        }
     }
-
-    /// The light that the cut edge of a straight-sided piece throws on the black under it: as
-    /// strong along the edge as the edge itself, and fading inwards.
-    fn throw_light(&self, p: &mut Painter<'_>, outline: &Shape<'_>, sides: &[LitSide]) {
-        let [r, g, b] = EDGE_LIGHT;
-        let k = THROWN * self.shown();
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Add);
-            for side in sides {
-                // Light alone: the black keeps how much of the game it covers.
-                let ink = |level: f32| Color {
-                    r: r * k * level,
-                    g: g * k * level,
-                    b: b * k * level,
-                    a: 0.0,
-                };
-                let light = side.gradient(ink);
-                in_tile(p, side.strip, |p| p.stroke(outline, light, Stroke::inner(THROWN_DEPTH)));
-            }
-            p.set_blend(BlendMode::Multiply);
-            let fade = Shadow {
-                offset: Vec2::ZERO,
-                sigma: THROWN_SIGMA,
-                spread: 0.0,
-                color: Color::BLACK,
-            };
-            for side in sides {
-                in_tile(p, side.strip, |p| p.shadow(outline, fade));
-            }
-        });
-    }
-
-    /// The level face of a piece of glass, only as dark as the glass makes it.
-    fn dim_face(&self, p: &mut Painter<'_>, glass: &OpticalGlass, piece: Piece, face: &Shape<'_>) {
-        let depth = (piece.thickness + piece.base) * glass.materialize;
-        let dark = 1.0 - level_transmission(glass, depth);
-        p.fill(face, self.palette.roles.oled_black.with_alpha(dark));
-    }
-}
-
-/// The cut edge of a piece of glass, `bevel` wide: the glass itself, in a band that ends where the
-/// piece is level, drawn in the tiles that hold it.
-fn draw_cut(p: &mut Painter<'_>, glass: &OpticalGlass, piece: Piece, bevel: f32, tiles: &[Rect]) {
-    let pieces = [piece];
-    let shape = Shape::Blob {
-        pieces: &pieces,
-        smooth: 0.0,
-    };
-    for tile in tiles {
-        in_tile(p, *tile, |p| p.stroke(&shape, *glass, Stroke::inner(clear_of(bevel))));
-    }
-}
-
-/// The level face of a round-cornered piece with a cut edge `bevel` wide: all of it inside the band
-/// of [`draw_cut`].
-fn level_face(outline: Rect, radius: f32, bevel: f32) -> Shape<'static> {
-    let clear = clear_of(bevel);
-    Shape::round_rect(outline.inset(clear), radius - clear)
-}
-
-/// The four sides of the pane's cut edge, each in a strip as deep as the light it throws.
-fn pane_sides(rect: Rect, radius: f32, azimuth: f32) -> [LitSide; 4] {
-    let middle = level_middle(rect, radius, THROWN_DEPTH);
-    edge::round_rect(rect, radius, round_the(middle, rect.inset(-2.0)), azimuth)
-}
-
-/// Multiplies the even light on a cut edge `bevel` wide by the share of each place along it.
-fn shade_edge(p: &mut Painter<'_>, outline: &Shape<'_>, bevel: f32, sides: &[LitSide]) {
-    for side in sides {
-        let share = side.gradient(edge::share);
-        in_tile(p, side.strip, |p| {
-            p.stroke(outline, share, Stroke::new(2.0 * (bevel + 1.0)))
-        });
-    }
-}
-
-/// The same for the cut edge of a crystal.
-fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, tiles: &[Rect], azimuth: f32) {
-    let cut = Shape::circle(c, crystal.r - 0.5 * crystal.width);
-    let share = edge::round(c, azimuth);
-    for tile in tiles {
-        in_tile(p, *tile, |p| p.stroke(&cut, share, Stroke::new(crystal.width + 2.0)));
-    }
-}
-
-/// The gap between a crystal and its seat, multiplied by black. The edge's outermost half pixel
-/// stands so steep that it mirrors the black under it, which would show as a row of dots; the gap is
-/// as dark all the way round. It reaches one pixel beyond the crystal and no further: the metal lip
-/// begins there. `shown` lets it come and go with the dash.
-fn seat_gap(p: &mut Painter<'_>, c: Vec2, crystal: Band, tiles: &[Rect], shown: f32) {
-    let gap = Shape::circle(c, crystal.r);
-    for tile in tiles {
-        in_tile(p, *tile, |p| {
-            p.stroke(&gap, Color::BLACK.with_alpha(shown), Stroke::new(SEAT_GAP))
-        });
-    }
-}
-
-/// How far in from its outline a piece with a cut edge `bevel` wide is level. The shader looks two
-/// pixels further in than the edge for the surface's slope.
-fn clear_of(bevel: f32) -> f32 {
-    bevel + 3.0
-}
-
-/// The largest rectangle of the level face of a round-cornered piece, clear of its cut edge.
-fn level_middle(outline: Rect, radius: f32, bevel: f32) -> Rect {
-    let clear = clear_of(bevel);
-    let corner = (radius - clear).max(0.0) * (1.0 - core::f32::consts::FRAC_1_SQRT_2);
-    outline.inset(clear + corner)
-}
-
-/// The four strips of `outer` round `inner`.
-fn round_the(inner: Rect, outer: Rect) -> [Rect; 4] {
-    let strip = |x0: f32, y0: f32, x1: f32, y1: f32| Rect::from_points(vec2(x0, y0), vec2(x1, y1));
-    let (i, o) = (inner, outer);
-    [
-        strip(o.min.x, o.min.y, o.max.x, i.min.y),
-        strip(o.min.x, i.max.y, o.max.x, o.max.y),
-        strip(o.min.x, i.min.y, i.min.x, i.max.y),
-        strip(i.max.x, i.min.y, o.max.x, i.max.y),
-    ]
-}
-
-/// The share of the light that passes a level face of `glass`, `depth` thick, straight on: what
-/// the face does not mirror and the glass does not swallow, averaged over the three colours.
-fn level_transmission(glass: &OpticalGlass, depth: f32) -> f32 {
-    let through = |(n, sigma): (&f32, &f32)| (1.0 - normal_reflectance(*n)) * transmittance(*sigma, depth);
-    glass.ior.iter().zip(&glass.absorption).map(through).sum::<f32>() / 3.0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_glass_round_a_level_middle_covers_the_rest_once() {
-        let (radius, bevel) = (58.0, 4.0);
-        let outline = Rect::from_center_size(vec2(0.0, -18.0), vec2(426.0, 396.0));
-        let middle = level_middle(outline, radius, bevel);
-        // Its corners lie on the level face, two pixels clear of the cut edge.
-        let corner = (middle.max - (outline.max - Vec2::splat(radius))).length();
-        assert!(
-            corner <= radius - bevel - 2.0 && corner > radius - bevel - 6.0,
-            "{corner}"
-        );
-        let area = |r: Rect| r.width() * r.height();
-        let covered: f32 = round_the(middle, outline).into_iter().map(area).sum();
-        assert!((covered + area(middle) - area(outline)).abs() < 0.5);
-        assert!(covered < 0.25 * area(outline), "{covered}");
-    }
-
-    #[test]
-    fn a_level_face_of_sapphire_dims_by_its_reflection() {
-        let mut glass = OpticalGlass::new(&fh6_kit::optics::Dispersion::SAPPHIRE);
-        // One face mirrors ((n - 1) / (n + 1))^2 of the light: 7.7 % at 1.768.
-        assert!((level_transmission(&glass, 8.0) - 0.923).abs() < 0.001);
-        glass.absorption = [fh6_kit::optics::absorption_coefficient(0.96, 80.0); 3];
-        assert!((level_transmission(&glass, 80.0) - 0.923 * 0.96).abs() < 0.001);
-    }
 
     #[test]
     fn a_long_trip_drops_its_tenths() {

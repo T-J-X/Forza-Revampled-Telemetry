@@ -151,6 +151,9 @@ pub(super) enum Stage {
     Limiter,
 }
 
+/// How much of the scale's rise to full light the build-up gets.
+pub(super) const BUILD_POWER: f32 = 0.20;
+
 /// What the revs ask of the driver, from the raw rpm and the shared `Signals` thresholds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct RevCue {
@@ -219,6 +222,17 @@ impl RevCue {
     pub fn light(&self) -> f32 {
         match self.stage {
             Stage::Build => self.share,
+            Stage::Shift | Stage::Limiter if self.calls_shift => 1.0,
+            _ => 0.0,
+        }
+    }
+
+    /// How far the light in the scale stands from its level in cruise (0) to its full one (1). The
+    /// build-up lifts it a little; the first frame of the shift brings all the rest, so the brightest
+    /// light is the shift's own (RL12, RL18).
+    pub fn power(&self) -> f32 {
+        match self.stage {
+            Stage::Build => BUILD_POWER * self.share,
             Stage::Shift | Stage::Limiter if self.calls_shift => 1.0,
             _ => 0.0,
         }
@@ -684,6 +698,32 @@ mod tests {
     }
 
     #[test]
+    fn the_scales_light_keeps_its_full_power_for_the_shift_and_holds_it_through_a_bounce() {
+        let dt = 1.0 / 60.0;
+        let mut car = Car::new(8_700.0, 0.97);
+        let mut cue = RevCue::new();
+        let mut power_at = |rpm: f32| {
+            step(&mut cue, &car.at(rpm, dt), LimiterStyle::Strobe, dt);
+            cue.power()
+        };
+        let (from, shift) = (STAGE1 * 0.97 * 8_700.0, 0.97 * 8_700.0);
+        assert_eq!([900.0, 5_200.0, from - 10.0].map(&mut power_at), [0.0; 3], "RL18");
+        let mut last = 0.0;
+        for i in 1..=20 {
+            let power = power_at(from + (shift - from) * 0.05 * i as f32);
+            if i < 20 {
+                assert!(power > last && power <= BUILD_POWER, "step {i}: {last} to {power}");
+            } else {
+                assert_eq!(power, 1.0, "the shift's first frame (RL12)");
+            }
+            last = power;
+        }
+        for rpm in [8_500.0, 8_700.0, 8_004.0, 8_700.0, 8_004.0] {
+            assert_eq!(power_at(rpm), 1.0, "{rpm} rpm");
+        }
+    }
+
+    #[test]
     fn two_seconds_at_the_shift_point_never_show_the_limiter() {
         let mut car = Car::new(8_700.0, 0.97);
         let mut cue = RevCue::new();
@@ -783,6 +823,7 @@ mod tests {
             let want = if sig.on_limiter { Stage::Limiter } else { Stage::Rest };
             assert_eq!(cue.stage(), want, "{rpm} rpm");
             assert_eq!(cue.light(), 0.0, "{rpm} rpm: the island stays closed");
+            assert_eq!(cue.power(), 0.0, "{rpm} rpm: the scale keeps its level in cruise");
             assert!(!cue.calls_shift(), "{rpm} rpm");
         }
         assert_eq!(cue.stage(), Stage::Limiter);

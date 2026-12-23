@@ -40,6 +40,9 @@ pub(super) fn in_tile(p: &mut Painter<'_>, tile: Rect, draw: impl FnOnce(&mut Pa
     });
 }
 
+/// No tile of a ring comes closer to its centre than this share of its inner radius.
+pub(super) const TILE_REACH: f32 = 0.82;
+
 /// The ring from `inner` to `outer` round `c` in twelve tiles that cover it and never overlap.
 pub(super) fn ring_tiles(c: Vec2, inner: f32, outer: f32) -> [Rect; 12] {
     /// The heights at which the rows end, in inner radii: the tiles of a thin ring are smallest there.
@@ -92,6 +95,10 @@ mod tests {
                     let at = c + vec2(cos, sin) * radius;
                     assert_eq!(tiles.iter().filter(|t| holds(t, at)).count(), 1, "{radius} at {i}");
                 }
+            }
+            for t in &tiles {
+                let nearest = vec2(c.x.clamp(t.min.x, t.max.x), c.y.clamp(t.min.y, t.max.y)) - c;
+                assert!(nearest.length() > TILE_REACH * inner, "{nearest:?} of {inner}");
             }
             let area: f32 = tiles.iter().map(|t| t.width() * t.height()).sum();
             assert!(area < share * (2.0 * outer).powi(2), "{area} of {inner} to {outer}");

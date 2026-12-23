@@ -2,7 +2,7 @@
 
 Catalog row 53 · `ClusterTheme::CarplayIsland` (config value `"CarplayIsland"`) · Apple Vision category · target `inspired` · Liquid Glass family · cockpit.
 
-Status: **in build** on `claude/dash-carplay_island` (PR #144). Board R8.2 is in force (R8.1 passed R0 on 2026-12-22) and the code follows it, both layouts with the final plates. The current step is in [TASK.md](TASK.md), the build order in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order).
+Status: **in build** on `claude/dash-carplay_island` (PR #144). Board R8.3 is in force (R0 pass and the film yes, Lead · Design, 2026-12-23) and the code follows it; its rendered plates are in the 3070's line. The current step is in [TASK.md](TASK.md), the build order in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order).
 
 ## What it shows
 
@@ -16,12 +16,11 @@ Two round dials in turned aluminium seats, with a wide band of light in each sca
 | `geom.rs` | every size and place, for the full layout (1440 × 560 px) and the compact one (1200 × 540 px), and the two scales; `Layout::compact` picks the one that is drawn |
 | `light.rs` | every colour and light level, read off the board |
 | `motion.rs` | everything that moves, as plain numbers |
-| `hardware.rs` | the rendered plates and their drawn stand-ins |
-| `edge.rs` | which share of the light stays where along the cut edges of the pane and the island |
+| `hardware.rs` | the rendered metal, glass and car, and their drawn stand-ins |
 | `tiles.rs` | how the ring-shaped pictures are cut into pieces that hug the ring, so that the graphics card computes no empty corners |
 | `draw.rs` | the drawing, back to front |
 
-Also its documents here; `assets/clusters/carplay_island/` with its `ASSETS.md`; `tools/asset-forge/src/recipes/carplay_island.rs` with `carplay_island/dial.rs` and `car.rs`; `tests/golden/images/CarplayIsland_*.png`; and its row in `docs/TELEMETRY_USAGE_MATRIX.md`. Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
+Also its documents here; `assets/clusters/carplay_island/` with its `ASSETS.md`; `tools/asset-forge/src/recipes/carplay_island.rs` with `carplay_island/scene.rs`, `dial.rs`, `glass.rs` and `car.rs`; `tests/golden/images/CarplayIsland_*.png`; and its row in `docs/TELEMETRY_USAGE_MATRIX.md`. Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
 
 ## Commands
 ```
@@ -36,7 +35,23 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster CarplayIsland --sta
 
 Page `07 · CarplayIsland` (`30cd9ce6-ec0a-8053-8009-07e1ce192195`) of the master file. Each cockpit board is the envelope at 1:1 of the 4K frame (x 1200..2640, y 1515..2075); a compact board is the 1200 × 540 box. Sources and PNGs: `D:\FH6\dashes\carplay_island\boards\<round>\`.
 
-**Current: R8.2**, R8.1 with the light through the foot, one baseline for speed and gear and a tick every 2 mph (2026-12-22).
+**Current: R8.3** (R0 pass, Lead · Design, 2026-12-23; `boards\R8_3\review_lead-design\FINDINGS.md`): the layout of R8.2 with the look of TJX's film render. Wells, crystals, pane and bar come out of one Blender scene, the gear has a sign of its own on the limiter, and the car brand's colour is only in the rings and, from the build-up on, in the bar.
+
+| State | Cockpit | Compact |
+|---|---|---|
+| A idle | `0e17e9eb-2093-801b-8009-23602844931b` | |
+| B cruise | `0e17e9eb-2093-801b-8009-2360289f4ba2` | `0e17e9eb-2093-801b-8009-23602b2d1a2a` |
+| C build-up | `0e17e9eb-2093-801b-8009-23602900c5cc` | `0e17e9eb-2093-801b-8009-23602b865f04` |
+| C last frame before the shift | `a2d39610-19b4-80fc-8009-23664a0dfca5` | `a2d39610-19b4-80fc-8009-23664c116f1e` |
+| D shift point | `0e17e9eb-2093-801b-8009-2360296277c4` | `0e17e9eb-2093-801b-8009-23602beb5398` |
+| E limiter, lit | `0e17e9eb-2093-801b-8009-236029b7c945` | `0e17e9eb-2093-801b-8009-23602c4b08fd` |
+| E limiter, dark | `0e17e9eb-2093-801b-8009-23602a15a7fd` | `0e17e9eb-2093-801b-8009-23602ca9373a` |
+| F braking | `0e17e9eb-2093-801b-8009-23602a727c02` | `0e17e9eb-2093-801b-8009-23602d0320de` |
+| G gear 10 | `0e17e9eb-2093-801b-8009-23602ac85d81` | `0e17e9eb-2093-801b-8009-23602d5fd380` |
+| H Porsche: last build-up, shift, limiter, braking, cruise | `0e17e9eb-2093-801b-8009-23602dbe08e4`, `…-23602e1a1a28`, `…-23602e6fcd15`, `…-23602ec9901a`, `a2d39610-19b4-80fc-8009-23664e0f7f62` | |
+| checks: beside the film, over a dimmed display, without colour | `0e17e9eb-2093-801b-8009-2360277d3e3f`, `…-236027e11b58`, `…-23602f248bf3` | |
+
+**R8.2**, R8.1 with the light through the foot, one baseline for speed and gear and a tick every 2 mph (2026-12-22).
 
 | State | Cockpit | Compact |
 |---|---|---|

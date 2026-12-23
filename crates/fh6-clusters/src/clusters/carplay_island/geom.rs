@@ -89,14 +89,19 @@ pub(super) struct Dial {
     pub floor: (f32, f32),
     /// The black disc under the figures.
     pub core: f32,
-    /// The sapphire over the dial: its radius and the width of its cut edge.
-    pub crystal: Band,
+    /// The edge of the crystal, where it sits in the lip.
+    pub crystal: f32,
+    /// How much of the rendered light on the crystal shows.
+    pub gleam: f32,
     pub ticks: Ticks,
     /// The numerals: their radius and cap heights on the speed and the rev dial.
     pub numerals: Option<(f32, [f32; 2])>,
     /// The ring round the figure that follows the value, and the one that closes at the shift.
     pub accent: Band,
     pub shift: Band,
+    /// On the limiter the ring stands in blocks, as deep as this (RL20). They start 10 px or more from
+    /// every gear the car can drive in.
+    pub limiter: Band,
     /// The fuel arc: its track, and the width of the fill.
     pub fuel: (Band, f32),
     /// The mark at the top speed of the session: inner and outer radius.
@@ -116,7 +121,6 @@ impl Dial {
 pub(super) struct Capsule {
     pub y: f32,
     pub height: f32,
-    pub bevel: f32,
     /// Half its width at rest and fully open.
     pub half: (f32, f32),
     /// The light stops this far from each end and is this high.
@@ -168,7 +172,6 @@ impl CarView {
 pub(super) struct Pane {
     pub rect: Rect,
     pub radius: f32,
-    pub bevel: f32,
     /// The tyre temperatures: their distance from the middle, the figure and the unit under it,
     /// each measured from the tyre's own height.
     pub temp_x: f32,
@@ -191,6 +194,8 @@ pub(super) struct Geom {
     pub heavy_speed: bool,
     pub unit: Line,
     pub gear: Line,
+    /// A gear of two figures: small enough to stand clear of the ring, on the same line.
+    pub gear_two: Line,
     pub drive: Option<Line>,
     pub foot: Option<Foot>,
     pub island: Capsule,
@@ -232,7 +237,8 @@ pub(super) const COCKPIT: Geom = Geom {
         body: 244.0,
         floor: (132.4, 203.6),
         core: 124.0,
-        crystal: Band { r: 220.6, width: 3.5 },
+        crystal: 220.6,
+        gleam: 1.0,
         ticks: Ticks {
             long: Tick::new(202.5, 14.0, 3.6),
             short: Tick::faint(202.5, 7.0, 1.9),
@@ -243,6 +249,7 @@ pub(super) const COCKPIT: Geom = Geom {
         numerals: Some((165.0, [18.5, 23.0])),
         accent: Band { r: 117.5, width: 5.0 },
         shift: Band { r: 115.5, width: 9.0 },
+        limiter: Band { r: 112.5, width: 15.0 },
         fuel: (Band { r: 210.3, width: 7.0 }, 5.0),
         top_mark: Some((186.0, 206.5)),
     },
@@ -250,6 +257,7 @@ pub(super) const COCKPIT: Geom = Geom {
     heavy_speed: false,
     unit: Line { cap: 22.0, y: 66.0 },
     gear: Line { cap: 124.0, y: -22.0 },
+    gear_two: Line { cap: 106.0, y: -13.0 },
     drive: Some(Line { cap: 22.0, y: 66.0 }),
     foot: Some(Foot {
         value: 29.0,
@@ -259,7 +267,6 @@ pub(super) const COCKPIT: Geom = Geom {
     island: Capsule {
         y: -290.0,
         height: 40.0,
-        bevel: 4.0,
         half: (92.0, 400.0),
         inset: 16.0,
         light: 12.0,
@@ -269,7 +276,6 @@ pub(super) const COCKPIT: Geom = Geom {
     pane: Some(Pane {
         rect: around(0.0, -18.0, 426.0, 396.0),
         radius: 58.0,
-        bevel: 4.0,
         temp_x: 138.0,
         temp: Line { cap: 27.0, y: -13.0 },
         temp_unit: Line { cap: 22.0, y: 21.0 },
@@ -293,7 +299,9 @@ pub(super) const COMPACT: Geom = Geom {
         body: 229.2,
         floor: (143.5, 188.7),
         core: 136.0,
-        crystal: Band { r: 205.7, width: 3.5 },
+        crystal: 205.7,
+        // Drawn at half its size and less, where a gleam behind the gear costs it contrast.
+        gleam: 0.55,
         ticks: Ticks {
             long: Tick::new(186.0, 26.0, 7.0),
             short: Tick::new(186.0, 13.0, 4.5),
@@ -304,6 +312,7 @@ pub(super) const COMPACT: Geom = Geom {
         numerals: None,
         accent: Band { r: 129.0, width: 8.0 },
         shift: Band { r: 126.5, width: 13.0 },
+        limiter: Band { r: 124.5, width: 17.0 },
         fuel: (Band { r: 194.8, width: 8.2 }, 6.2),
         top_mark: None,
     },
@@ -311,12 +320,12 @@ pub(super) const COMPACT: Geom = Geom {
     heavy_speed: true,
     unit: Line { cap: 42.0, y: 62.0 },
     gear: Line { cap: 172.0, y: 0.0 },
+    gear_two: Line { cap: 138.0, y: 0.0 },
     drive: None,
     foot: None,
     island: Capsule {
         y: -238.0,
         height: 54.0,
-        bevel: 5.0,
         half: (88.0, 414.0),
         inset: 21.0,
         light: 17.0,
@@ -540,10 +549,33 @@ mod tests {
     fn the_strobe_piece_stays_small_and_the_light_inside_the_glass() {
         for g in [COCKPIT, COMPACT] {
             let i = g.island;
-            assert!(i.strobe.x <= 42.0 && i.strobe.y < i.height - 2.0 * i.bevel, "{i:?}");
-            assert!(i.light < i.height - 2.0 * i.bevel, "the light clears the cut edge");
-            assert!(i.inset >= i.bevel, "and the glass's round ends");
+            assert!(i.strobe.x.max(i.strobe.y) <= 42.0 && i.strobe.y >= i.light, "{i:?}");
+            assert!(i.strobe.y < 0.5 * i.height, "the light stands on the flat of the glass");
+            assert!(i.inset >= 0.35 * i.height, "and clear of its round ends");
         }
+    }
+
+    #[test]
+    fn every_gear_stands_clear_of_the_limiters_blocks() {
+        // The corners of Inter Tight Bold's figures that lie farthest from their middle, in cap
+        // heights: those of 2, 5 and 7, and of 10.
+        let one = [vec2(0.360, 0.499), vec2(0.319, -0.499), vec2(0.352, -0.500)];
+        let two = [vec2(-0.683, -0.344), vec2(0.624, 0.293)];
+        for g in [COCKPIT, COMPACT] {
+            let ring = g.dial.limiter;
+            let far = |line: Line, corners: &[Vec2]| {
+                let reach = corners.iter().map(|c| (*c * line.cap + vec2(0.0, line.y)).length());
+                reach.fold(0.0, f32::max)
+            };
+            let reach = far(g.gear, &one).max(far(g.gear_two, &two));
+            assert!(ring.r - 0.5 * ring.width - reach >= 9.9, "{reach} of {ring:?}");
+            // The blocks end where the closed ring does, and both figures share a baseline.
+            let shift = g.dial.shift;
+            assert_eq!(ring.r + 0.5 * ring.width, shift.r + 0.5 * shift.width);
+            assert!(ring.width > shift.width);
+        }
+        let baseline = |l: Line| l.y + 0.5 * l.cap;
+        assert_eq!(baseline(COCKPIT.gear), baseline(COCKPIT.gear_two));
     }
 
     #[test]
@@ -560,13 +592,11 @@ mod tests {
     }
 
     #[test]
-    fn the_cut_edge_of_a_crystal_bends_no_light_into_the_rim() {
-        // A 45 degree facet of sapphire looks 0.39 of the glass's thickness further in: 3.2 px.
+    fn the_fuel_arc_lies_between_the_scale_and_the_crystals_seat() {
         for d in [&COCKPIT.dial, &COMPACT.dial] {
-            let seen_from = d.crystal.r - d.crystal.width - 3.2;
             let (track, fill) = d.fuel;
             assert!(fill <= track.width);
-            assert!(track.r + 0.5 * track.width <= seen_from, "the fuel arc shows twice");
+            assert!(track.r + 0.5 * track.width <= d.crystal - 5.0);
             assert!(track.r - 0.5 * track.width > d.floor.1, "clear of the scale's light");
         }
     }

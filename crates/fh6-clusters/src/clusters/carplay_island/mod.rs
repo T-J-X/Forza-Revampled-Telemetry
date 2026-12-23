@@ -4,16 +4,20 @@
 //! Two round dials whose scales fill with light instead of carrying a needle, after the cluster
 //! Apple drew for Aston Martin (CarPlay Ultra, 2025): the speed on the left, the revs on the right
 //! with the gear in the middle, and between them a pane of clear glass with the car from above.
-//! Over them sits the island, a capsule of glass whose light is the shift light.
-//! Board: Penpot page `07 · CarplayIsland`, round R8.2 (ids in `README.md`). Research:
-//! `RESEARCH.md`.
+//! Over them sits the island, a bar of thick glass whose light is the shift light.
+//! Board: Penpot page `07 · CarplayIsland`, round R8.3 (`README.md`). Research: `RESEARCH.md`.
+//!
+//! It is a screen, but the objects round it are real: wells, rims, crystals, pane and bar are Blender
+//! pictures of one studio, that of TJX's film render, and mirror one light that swings with lateral
+//! G. What tells the driver something is drawn live between them: under the glass, over the metal.
 //!
 //! | Module | Holds |
 //! |---|---|
 //! | `geom` | where everything sits in the two layouts, and what the scales read |
 //! | `motion` | everything that moves, as plain numbers |
 //! | `light` | the colours, and how the light runs through a scale |
-//! | `hardware` | the rendered metal and the rendered car, and what stands in for them |
+//! | `hardware` | the rendered metal, glass and car, and what stands in for them |
+//! | `tiles` | how a ring-shaped picture is cut into pieces that hug the ring |
 //! | `draw` | the drawing, back to front |
 //!
 //! Zones of the full layout (local 4K px round the anchor = board px − (720, 320)):
@@ -32,11 +36,12 @@
 //!
 //! What the revs show (rev-limiter spec section 4), all of it on raw rpm and the shared
 //! [`Signals`] thresholds, so every part changes on the same frame:
-//! - **Rest:** the island is short and dim, the zone on the scale a dark violet.
+//! - **Rest:** the island is short and a dim cool grey, the zone on the scale a dark violet.
 //! - **Build-up:** the light in the island grows from the middle, brightest at its two ends.
 //! - **Shift:** the island is full and at its brightest, and a violet ring closes round the gear.
 //!   Steady.
-//! - **Limiter:** the island falls to about half that light and one small piece in its middle
+//! - **Limiter:** the ring round the gear breaks into eight steady blocks (RL20), the island falls
+//!   to about half its light and one small piece in its middle
 //!   strobes at 10 Hz, breathes or stays lit, as the driver's [`LimiterStyle`](fh6_kit::LimiterStyle) says. The
 //!   piece follows the kit's `limiter_light_on`. The bar and the ring keep the look while
 //!   `limiter_held` does, and the light in the scale and its figure rest on `light_rpm`, so an
@@ -47,11 +52,14 @@
 //! on the limiter (RL17). One colour per meaning: the primary colour for speed and revs, `shift`
 //! for the shift and the limiter, `caution` for a hot tyre.
 //!
+//! The rings and, from the build-up on, the island follow the palette, which in the game is the car
+//! brand's. Scales, print, tyres and the island at rest do not: a red brand would drown the alarms in
+//! its own colour.
+//!
 //! The lit scales and the white print are as bright as on the photographed display, so they follow
 //! the driver's Face light (`common::face_light`). The figures, the rings and the island never do.
 //! The shift colour is the family's own and never the car brand's.
 mod draw;
-mod edge;
 mod geom;
 mod hardware;
 mod light;
@@ -62,7 +70,6 @@ use self::geom::Scale;
 use self::hardware::Plates;
 use self::light::Inks;
 use self::motion::{resumes, BrakeLamps, CalmFigure, Island, RevCue, RevFront, SpeedFront, TopSpeed};
-use crate::clusters::liquid_glass::studio_glass;
 use crate::common::face_light;
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
@@ -70,30 +77,15 @@ use crate::common::VirtualLight;
 use fh6_core::{ClusterTheme, FaceLight};
 use fh6_kit::cluster::Setup;
 use fh6_kit::math::finite_or;
-use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::{
-    deg, vec2, Cluster, FontId, FontRole, FrameInput, Hysteresis, Layout, Logo, OpticalGlass, Painter, Palette,
-    RingLight, Signals, SpeedUnit, Spring, Tween, View,
+    vec2, Cluster, FontId, FontRole, FrameInput, Hysteresis, Layout, Logo, Painter, Palette, Signals, SpeedUnit, Tween,
+    View,
 };
 
 /// The family whose palette and shift colour it takes.
 const FAMILY: &str = "liquidGlass";
-/// G at which the parallax and the light rig stop.
+/// G at which the parallax stops.
 const G_LIMIT: f32 = 1.5;
-/// The crystals mirror the studio at this share of its light, over an even light of this level that
-/// fills the steps between its soft boxes.
-const CRYSTAL_STUDIO: f32 = 0.5;
-const CRYSTAL_FILL: f32 = 0.16;
-/// The even light, for which `edge` says how much of it stays where: a ring seen by every facet of
-/// the cut edge between 5 and 55 degrees of tilt. The pane and the island show nothing else, so
-/// they leave the studio only this share of its light.
-const RING_AXIS: f32 = 60.0;
-const RING_WIDTH: f32 = 100.0;
-const RING_ROOM: f32 = 1e-3;
-/// What sapphire mirrors straight on.
-const SAPPHIRE_MIRRORS: f32 = 0.077;
-/// The hue of the light on the edges: the studio's.
-const EDGE_LIGHT: [f32; 3] = [0.92, 1.01, 1.10];
 /// Hold bands of the figures: a figure changes only once its value has moved this far.
 const RPM_HOLD: f32 = 100.0;
 const G_HOLD: f32 = 2.0;
@@ -160,15 +152,11 @@ pub struct CarplayIsland {
     /// How bright the driver wants the still parts.
     face_light: FaceLight,
     inks: Inks,
-    glass: OpticalGlass,
-    /// The same sapphire with an even light round it, for the pane and the island.
-    side_lit: OpticalGlass,
     logo: Logo,
     view: View,
     sig: Signals,
-    /// The virtual light, the lean of the studio under G, and whether either still swings.
+    /// The virtual light, and whether it still swings.
     light: VirtualLight,
-    lean: [Spring; 2],
     light_moving: bool,
     speed_scale: Scale,
     speed_front: SpeedFront,
@@ -225,13 +213,10 @@ impl CarplayIsland {
             palette,
             face_light: FaceLight::Real,
             inks: Inks::new(&palette, FaceLight::Real),
-            glass: t.optical_glass(&palette),
-            side_lit: t.optical_glass(&palette),
             logo: Logo::default(),
             view: View::Cockpit,
             sig: Signals::default(),
             light: VirtualLight::new(t),
-            lean: [Spring::new(t.springs.light, 0.0); 2],
             light_moving: false,
             speed_scale: Scale::speed(SpeedUnit::Mph),
             speed_front: SpeedFront::new(t.springs.ribbon),
@@ -312,44 +297,12 @@ impl CarplayIsland {
         self.drive = driven_wheels(car.drivetrain_type);
     }
 
-    /// Lateral G turns the studio, and G in any direction leans it, so the light slides along the
-    /// cut edges of the glass and across them.
-    fn light_the_glass(&mut self, input: &FrameInput<'_>, dt: f32) {
-        let op = &input.tokens.optics;
-        let before = (self.light.angle(), self.lean[0].value(), self.lean[1].value());
+    /// Lateral G swings the light, and with it everything that metal and glass mirror.
+    fn swing_the_light(&mut self, dt: f32) {
+        let before = self.light.angle();
         self.light.update(finite_or(self.sig.g_lat, 0.0), dt);
-        for (lean, g) in self.lean.iter_mut().zip([self.sig.g_long, self.sig.g_lat]) {
-            lean.update(finite_or(g, 0.0).clamp(-G_LIMIT, G_LIMIT) * op.tilt_per_g, dt);
-        }
-        let now = (self.light.angle(), self.lean[0].value(), self.lean[1].value());
-        let moved = |a: f32, b: f32| (a - b).abs() > 1e-4;
-        self.light_moving = moved(before.0, now.0) || moved(before.1, now.1) || moved(before.2, now.2);
-
-        let sapphire = input.tokens.optical_glass(&self.palette);
-        // Polished glass mirrors its lamps, and the soft boxes of the studio are all there are:
-        // a point light on top would haze the flat faces, and the black under them must stay off.
-        let mut glass = studio_glass(sapphire, self.plates.studio, self.palette.secondary);
-        glass.light = [0.0; 3];
-        glass.aim(now.0, op.key_elevation, vec2(now.1, now.2));
-        glass.materialize = self.shown();
-        // Clear glass over figures: no lean to the palette's hue.
-        glass.absorption = [absorption_coefficient(op.clarity, op.tint_depth); 3];
-
-        glass.env_gain = glass.env_gain.map(|gain| gain * CRYSTAL_STUDIO);
-        glass.ring = even_light(CRYSTAL_FILL, glass.env_gain);
-        self.glass = glass;
-
-        glass.env_gain = [RING_ROOM; 3];
-        glass.ring = even_light(edge::FULL, glass.env_gain);
-        self.side_lit = glass;
+        self.light_moving = (self.light.angle() - before).abs() > 1e-4;
     }
-}
-
-/// The light that a cut edge mirrors at `level` all the way round, for a glass whose room is dimmed
-/// by `gain`: the kit dims the ring with it.
-fn even_light(level: f32, gain: [f32; 3]) -> RingLight {
-    let [r, g, b] = [0, 1, 2].map(|c| EDGE_LIGHT[c] * level / (SAPPHIRE_MIRRORS * gain[c].max(1e-4)));
-    RingLight::new(deg(RING_AXIS), deg(RING_WIDTH), [r, g, b])
 }
 
 impl Cluster for CarplayIsland {
@@ -394,7 +347,7 @@ impl Cluster for CarplayIsland {
 
         self.advance(input, resume, dt);
         self.read(input);
-        self.light_the_glass(input, if resume { LONG_STEP } else { dt });
+        self.swing_the_light(if resume { LONG_STEP } else { dt });
     }
 
     fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
