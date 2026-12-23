@@ -741,7 +741,7 @@ mod tests {
                         ScrimStyle::ClusterOwn => ScrimStyle::CarbonFrosted,
                         picked => picked,
                     };
-                    // The driver's Housing row changes the dash, not its cover.
+                    // The driver's row Outside frame changes the dash, not its cover.
                     let switches = matches!(theme, ClusterTheme::AmgMbuxSupersport | ClusterTheme::ValkyrieLmp1);
                     for housed in [false, true].into_iter().skip(usize::from(!switches)) {
                         if switches {

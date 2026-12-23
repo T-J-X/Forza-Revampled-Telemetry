@@ -1207,8 +1207,8 @@ fn a_picture_in_its_own_colour_takes_only_the_light_of_the_ink() {
     }
 }
 
-/// A dash can hold TJX's logo to less light than 0.75 (`LogoStyle::own_light`): the four with a
-/// Face light do in Dark, where every still part stays at 0.195 or under. A car's logo has its
+/// A dash can hold TJX's logo to less light than 0.75 (`LogoStyle::own_light`): one with a
+/// Face light does in Dark, where every still part stays at 0.195 or under. A car's logo has its
 /// ink there, whatever that field says. The light is the one on screen: an ink that is dim by its
 /// opacity (the labels') gives the same as an opaque grey that shows as much.
 #[test]

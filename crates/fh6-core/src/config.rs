@@ -1137,7 +1137,7 @@ pub struct AppConfig {
     pub custom_driver_name: String,
     /// Show the brand logo zone.
     pub show_logo: bool,
-    /// What the logo zone shows: the brand, the custom name, or both.
+    /// What the logo zone shows: the brand, the custom name, both, or TJX's own logo.
     pub logo_zone: LogoZone,
     /// Show the frame-time overlay.
     pub show_stats: bool,

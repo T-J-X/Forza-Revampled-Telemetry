@@ -119,7 +119,18 @@ impl Gpu {
     /// Builds `entry`'s cluster, settles it on `state` in `view` and renders it at `W` x `H`,
     /// cropped to the view envelope plus a margin.
     pub fn render_cluster(&mut self, entry: &ClusterEntry, view: View, state: &ReviewState) -> RgbaImage {
-        self.render_settled(entry, view, |driver, cluster, ctx| {
+        self.render_cluster_with(entry, view, state, &name_only())
+    }
+
+    /// [`Self::render_cluster`] with `logo` in the logo zone, where the goldens have the name.
+    pub fn render_cluster_with(
+        &mut self,
+        entry: &ClusterEntry,
+        view: View,
+        state: &ReviewState,
+        logo: &Logo,
+    ) -> RgbaImage {
+        self.render_settled(entry, view, logo, |driver, cluster, ctx| {
             driver.settle(cluster, state, ctx, 30, DT);
         })
     }
@@ -127,7 +138,7 @@ impl Gpu {
     /// [`Self::render_cluster`] on review state `index` in a race (`review::RACE_STATES`,
     /// `Driver::settle_race`).
     pub fn render_cluster_race(&mut self, entry: &ClusterEntry, view: View, index: usize) -> RgbaImage {
-        self.render_settled(entry, view, |driver, cluster, ctx| {
+        self.render_settled(entry, view, &name_only(), |driver, cluster, ctx| {
             driver.settle_race(cluster, index, ctx, 30, DT);
         })
     }
@@ -137,6 +148,7 @@ impl Gpu {
         &mut self,
         entry: &ClusterEntry,
         view: View,
+        logo: &Logo,
         settle: impl FnOnce(&mut Driver, &mut dyn fh6_kit::Cluster, &DriveContext<'_>),
     ) -> RgbaImage {
         // A set driver name, so PorscheAnalog's parked greeting does not follow the default.
@@ -152,17 +164,13 @@ impl Gpu {
             let mut setup = self.kit.setup(&self.ctx.device, &self.ctx.queue, Some(&assets));
             (entry.make)(&mut setup)
         };
-        let logo = Logo {
-            custom_name: "TJX".into(),
-            ..Logo::default()
-        };
         let tokens = self.tokens.clone();
         let ctx = DriveContext {
             config: &cfg,
             palette: &palette,
             tokens: &tokens,
             fonts: self.kit.font_choice(None),
-            logo: &logo,
+            logo,
             view,
             limiter_style: LimiterStyle::Strobe,
         };
@@ -170,6 +178,14 @@ impl Gpu {
         let img = self.render(&layout, |p, l| cluster.draw(p, l));
         let crop = envelope_crop(&layout, 24.0);
         img.crop(crop.0, crop.1, crop.2, crop.3).over([0, 0, 0])
+    }
+}
+
+/// What the goldens have in the logo zone: the driver's name and no picture.
+fn name_only() -> Logo {
+    Logo {
+        custom_name: "TJX".into(),
+        ..Logo::default()
     }
 }
 

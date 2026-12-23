@@ -165,6 +165,10 @@ const SPEED_WEIGHT: f32 = 0.3;
 /// shrink under the label floor to fit is set in the label face at that floor instead.
 const LABEL_TRACKING: f32 = 0.08;
 const LOGO_CAP: f32 = 28.0;
+/// The most light TJX's logo has here, as a share of its file's. At 161 px it is the widest logo of
+/// any dash, and at the usual 0.57 it stood out more at the glance than every reading but the speed
+/// and the gear (Lead · Design, 2026-12-23: at most about 5.5:1 at the glance).
+const OWN_LOGO_LIGHT: f32 = 0.40;
 const LOGO_TRACKING: f32 = 0.3;
 const LOGO_MIN_CAP: f32 = 22.0;
 /// Metres per mile and per kilometre.
@@ -922,6 +926,7 @@ impl Gt7HoodPro {
             text: Paint::Solid(c),
             cap,
             tracking,
+            own_light: OWN_LOGO_LIGHT,
             ..LogoStyle::new(font)
         };
         let key = style(pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));

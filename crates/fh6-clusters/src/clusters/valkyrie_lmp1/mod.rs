@@ -14,7 +14,7 @@
 //! the anodised window bezel, the LED partition and pod housings, the unlit LED caps and the
 //! knurled encoders, one render per key-light azimuth (−135°, −160°, −110°) crossfaded by the
 //! virtual light (lateral G swings it 25°). Without the files it draws a flat procedural face.
-//! The OSD's Housing row (config `"Housing": {"ValkyrieLmp1": false}`) turns the face off: the screen, the lit lights and
+//! The OSD's row Outside frame (config `"Housing": {"ValkyrieLmp1": false}`) turns the face off: the screen, the lit lights and
 //! the encoder arcs then float on black.
 //!
 //! Glance ranks:
@@ -70,7 +70,7 @@
 //! that scale into the hood envelope.
 use crate::common::bezel::{level_alpha, on_screen};
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone_at, LogoVariant};
+use crate::common::label::{logo_zone_at, LogoPrint, LogoVariant};
 use crate::common::race::{AlarmColumn, AlarmLamp, AlarmSide};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
@@ -531,7 +531,7 @@ pub struct ValkyrieLmp1 {
     plates: [Option<[ImageId; 3]>; 2],
     envelopes: [Rect; 2],
     tracking: f32,
-    /// The wheel face is drawn (the OSD's Housing row); off, the screen and the lights float on
+    /// The wheel face is drawn (the OSD's row Outside frame); off, the screen and the lights float on
     /// black.
     face: bool,
     /// True until the first update: a freshly built cluster (a view switch rebuilds it) snaps the
@@ -1221,19 +1221,10 @@ impl ValkyrieLmp1 {
     /// the car's logo loads. The hood view has room for the logo zone only: the car's image, or
     /// the name it falls back to (TJX, 2026-11-29: the custom name must be able to show).
     fn draw_chin(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let light = on_screen(LABEL_ALPHA);
+        let print = LogoPrint::new(on_screen(LABEL_ALPHA), self.face);
         if self.view == View::Hood {
             if !self.logo.loading {
-                logo_zone_at(
-                    p,
-                    g::LOGO,
-                    &self.logo,
-                    self.faces.wide,
-                    LogoVariant::Full,
-                    pal,
-                    light,
-                    self.face,
-                );
+                logo_zone_at(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal, print);
             }
             return;
         }
@@ -1241,26 +1232,15 @@ impl ValkyrieLmp1 {
         // Without a logo image or brand the logo zone shows the custom name itself: never twice.
         let zone_shows_name = !loading && self.logo.image.is_none() && self.logo.brand_name.trim().is_empty();
         if !zone_shows_name {
-            p.scoped(|p| {
-                p.set_opacity(level_alpha(LABEL_ALPHA, self.face));
-                let style = LogoStyle {
-                    text: pal.roles.ink_label.into(),
-                    ..LogoStyle::new(self.faces.wide)
-                };
-                fh6_kit::logo::draw(p, g::NAME, &self.name, &style);
-            });
+            let ink = pal.roles.ink_label.with_alpha(level_alpha(LABEL_ALPHA, self.face));
+            let style = LogoStyle {
+                text: ink.into(),
+                ..LogoStyle::new(self.faces.wide)
+            };
+            fh6_kit::logo::draw(p, g::NAME, &self.name, &style);
         }
         if !loading {
-            logo_zone_at(
-                p,
-                g::LOGO,
-                &self.logo,
-                self.faces.wide,
-                LogoVariant::Full,
-                pal,
-                light,
-                self.face,
-            );
+            logo_zone_at(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal, print);
         }
     }
 
