@@ -5,6 +5,7 @@
     clippy::expect_used,
     reason = "test harness: a setup step that fails should stop the test with its message"
 )]
+use crate::common::shift::LimiterLamps;
 use crate::registry;
 use crate::review::{
     held_sequence_frame, revs_bounce_frame, revs_car, DriveContext, Driver, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES,
@@ -226,6 +227,74 @@ pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
         seen > 30 && shift.iter().any(|c| shown(c) > 0.0),
         "{theme}: the shift light was seen"
     );
+}
+
+/// The limiter look of a lamp strip ([`LimiterLamps`]), through an engine's bounces off the limiter
+/// (3, 5 and 8%; [`revs_bounce_frame`]) in all three styles. `shift` is a lamp of the strip that is
+/// lit at the shift point. Up to the limiter the core is dark; from the limiter's first frame the
+/// strip is red and nothing changes it, and the core is the one light that moves: lit first and
+/// then whole on or off in Strobe, never dark and never jumping in Breath, still in Steady. Once
+/// the driver lifts, both are gone.
+pub(crate) fn assert_strip_on_the_limiter<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl Fn(&mut Setup<'_>) -> C,
+    lamps: impl Fn(&C) -> LimiterLamps,
+    shift: impl Fn(&C, &Palette) -> Option<Color>,
+) {
+    let bounces = REVS_BOUNCE_PHASES[0].start..REVS_BOUNCE_PHASES[2].end;
+    for style in [LimiterStyle::Strobe, LimiterStyle::Breath, LimiterStyle::Steady] {
+        let (mut last, mut seen, mut dark, mut lit_at_shift) = (None::<f32>, 0_u32, 0_u32, false);
+        drive_bounce(theme, &make, style, |i, dash, pal| {
+            let (now, light) = (lamps(dash), lamps(dash).light());
+            if i + 1 == REVS_BOUNCE_PHASES[3].end {
+                assert!(
+                    !now.held() && light == 0.0,
+                    "{theme}: {style}, frame {i}: red after the lift"
+                );
+            }
+            if i >= bounces.end {
+                return;
+            }
+            let Some(before) = last else {
+                // Not on the limiter yet: the shift's own steady lamp, the core dark.
+                if !now.held() {
+                    assert_eq!(light, 0.0, "{theme}: {style}, frame {i}: a core before the limiter");
+                    lit_at_shift = shift(dash, pal).is_some_and(|c| c.luminance() * c.a > 0.0);
+                    return;
+                }
+                assert_eq!(
+                    light, 1.0,
+                    "{theme}: {style}, frame {i}: the first limiter frame is lit"
+                );
+                (last, seen) = (Some(light), 1);
+                return;
+            };
+            assert!(
+                now.held() && now.red(pal).is_some(),
+                "{theme}: {style}, frame {i}: the red lets go in a bounce"
+            );
+            match style {
+                LimiterStyle::Strobe => assert!(light == 0.0 || light == 1.0, "{theme}: frame {i}: {light}"),
+                // 2 Hz at 40% depth moves by at most 5.3% from one frame to the next.
+                LimiterStyle::Breath => assert!(
+                    (0.599..=1.0).contains(&light) && (light - before).abs() <= 0.06,
+                    "{theme}: frame {i}: the breath goes from {before} to {light}"
+                ),
+                LimiterStyle::Steady => assert_eq!(light, 1.0, "{theme}: frame {i}: Steady moves"),
+            }
+            dark += u32::from(light == 0.0);
+            (last, seen) = (Some(light), seen + 1);
+        });
+        assert!(
+            seen > 60 && lit_at_shift,
+            "{theme}: {style}: {seen} frames, lit at the shift {lit_at_shift}"
+        );
+        assert_eq!(
+            dark > 0,
+            style == LimiterStyle::Strobe,
+            "{theme}: {style}: {dark} dark frames"
+        );
+    }
 }
 
 /// A light that shows the revs (a ribbon's head, the outermost lit ring) stays at the peak of an

@@ -163,6 +163,12 @@ pub struct Report {
 }
 
 impl Report {
+    /// Stops of light the part can still take before 95 % of it reaches 0.19.
+    #[must_use]
+    pub fn room(&self) -> f32 {
+        (0.95 * STATIC_P95 / self.p95.max(1e-4)).log2()
+    }
+
     /// Why Asset check would send the plate back; empty when it would not.
     #[must_use]
     pub fn faults(&self) -> Vec<String> {

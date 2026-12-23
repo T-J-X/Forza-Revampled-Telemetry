@@ -645,6 +645,17 @@ impl Mesh {
         self.mats.extend(other.mats);
     }
 
+    /// Leans the body: what lies `d` px under the height `top` moves by `d * by`. A picture taken straight
+    /// from above shows no sides; of a leaning body it does, as the film's numerals show theirs.
+    #[must_use]
+    pub fn leaning(mut self, top: f32, by: [f32; 2]) -> Self {
+        for v in &mut self.verts {
+            let d = (top - v[2]).max(0.0);
+            (v[0], v[1]) = (v[0] + d * by[0], v[1] + d * by[1]);
+        }
+        self
+    }
+
     /// JSON for Blender.
     #[must_use]
     pub fn to_json(&self) -> Value {

@@ -643,6 +643,20 @@ pub fn neutral_luma(src: &Img, window: usize, spread: f32) -> Img {
     })
 }
 
+/// Lights a picture by `stops` (sRGB-encoded, straight alpha): the linear RGB is scaled, alpha is untouched.
+pub fn gain(img: &mut Img, stops: f32) {
+    let c = img.c;
+    if c < 3 || stops == 0.0 {
+        return;
+    }
+    let k = stops.exp2();
+    for px in img.data.chunks_exact_mut(c) {
+        for v in px.iter_mut().take(3) {
+            *v = srgb_encode(srgb_decode(*v) * k);
+        }
+    }
+}
+
 /// Soft-caps the baked highlights of a static OLED plate or sprite (straight alpha, sRGB-encoded):
 /// linear luminance above `knee` rolls off towards `cap` and never reaches it, and the hue is kept
 /// (the linear RGB is scaled). Alpha is untouched. Lead · Design's static-highlight rule (2026-12-15)
@@ -670,6 +684,21 @@ pub fn cap_highlights(img: &mut Img, knee: f32, cap: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gain_is_in_stops_of_light_and_leaves_alpha() {
+        let mut im = Img::from_fn(2, 1, 4, |x, _| {
+            [srgb_encode(0.1), srgb_encode(0.02), 0.0, 0.25 + 0.5 * x as f32]
+        });
+        gain(&mut im, 1.0);
+        for (c, want) in [(0, 0.2), (1, 0.04), (2, 0.0)] {
+            assert!((srgb_decode(im.get(0, 0, c)) - want).abs() < 1e-4, "{c}");
+        }
+        assert_eq!((im.get(0, 0, 3), im.get(1, 0, 3)), (0.25, 0.75));
+        let as_is = im.clone();
+        gain(&mut im, 0.0);
+        assert_eq!(im.data, as_is.data);
+    }
 
     #[test]
     fn three_lamp_groups_come_apart_as_neutral_light() {
