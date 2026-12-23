@@ -115,3 +115,15 @@ What the photos decide stands: shapes, parts, colours, lettering, layout, and bo
 
 ### 2026-12-22 · The rev hand rests on the limiter
 In a bounce of 8% the white hand swung eight times a second over an area 56 px high, more than the limiter's own light may flash (42 px). Lead · Design allowed it to rest (20:12 UTC): only while the limiter look holds and the throttle is over half. It stands still through bounces of 3, 5 and 8% now, the porthole wheel with it, and it lets go on the frame of a lift, a gear change or the end of the hold. Before, a slow lift at the top was held back for up to three frames; that is gone too.
+
+### 2026-12-22 · Plate v8: the light of the film
+Look tests v8a to v8c, each laid beside TJX's film render at the dash's own size, until the answer to "as real?" was yes (Lead · Design 22:59 UTC, the Project Lead 23:09). The shapes are those of v7.13.
+- **The exposure went down and stayed down:** -3 stops and no lift afterwards. The lit part has a median of 0.031 now (film 0.034), and 7% of it lies over 0.20 (film 7%). Every light key stays at p95 0.182 or less.
+- **The light travels over the body.** A flat face under a parallel camera mirrors one spot of the room, so no lamp could do it. Now the whole binnacle leans to the driver's eye as a very shallow dome, and the body falls off to its outline.
+- **The carbon brow** has a crowned face under a softer lacquer. Before, it read as smooth plastic, and its right end looked creased.
+- **The glints were cut off in the master,** before the grade could roll them off: 4,400 px stood at one level. The master is 3 stops darker now, and the grade brings it back.
+- **The lower light comes from the left.** The band under the dials was as light on the right as on the left (0.157 and 0.146), so the light seemed to come from the front. It is 0.128 on the left and 0.067 on the right now, as Lead · Design asked.
+- **Three grades instead of one,** all on the processor from the same masters. The hand and the wheel's bearing are nearly all edge, so their highlights roll off lower (from 0.05 under 0.24), or half of them would light up when a flank meets the key. The porthole's wheel is lit evenly all round, because it turns, and it had come out darker than the plate over it; on C2 and C3 it is lighter, so it is lifted 1.4 stops. The room picture's green, a teal line in the darkest rims, is taken out.
+
+### 2026-12-22 · The hands have two sides
+One flat white from edge to edge read as a strip of paper beside this metal. The white end is lacquer with a ridge now: 0.92 on the side that faces the key, 0.42 on the other, 0.86 along the ridge, 0.68 together. The light changes sides as the hand turns. Lead · Design said yes on the board (22:59) and wrote it into RL18: a painted hand counts as print, 0.70 at most over its whole width, so it is never dimmer than its figures. So it does not dim at idle either.

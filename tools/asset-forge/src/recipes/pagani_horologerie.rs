@@ -92,24 +92,59 @@ const HEADROOM: f32 = 3.0;
 const SPAN: f32 = 1440.0;
 
 /// From the master to the dash: its headroom back, then a knee that rolls the highlights off under a cap it
-/// never reaches. The hue is kept.
+/// never reaches. The hue is kept, but for the green of [`no_green`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Grade {
+    /// Stops over the plate's exposure.
+    lift: f32,
     knee: f32,
     cap: f32,
 }
 
 /// The plate's (film bar, 2026-12-22): the body stays as it was lit, and the glints roll off under 0.35.
-const GRADE: Grade = Grade { knee: 0.08, cap: 0.35 };
+const GRADE: Grade = Grade {
+    lift: 0.0,
+    knee: 0.08,
+    cap: 0.35,
+};
+/// The grade of the hand and of the wheel's bearing. They are so thin that they are nearly all edge, so the
+/// plate's glints would light up half of them: their 95th percentile has to stay under 0.20 as well.
+const THIN: Grade = Grade {
+    lift: 0.0,
+    knee: 0.05,
+    cap: 0.24,
+};
+/// The grade of the porthole's wheel. It turns, so it is lit evenly all round and not by the studio, and its
+/// exposure is set here: its rim and spokes are lighter than the plate they lie under (C2, C3).
+const WHEEL: Grade = Grade { lift: 1.4, ..GRADE };
+
+/// Linear light without the room picture's green. No lamp of the studio is green, but that picture has a
+/// green corner, and where a rim mirrors nothing else, it showed as a teal line. In a cool reflection green
+/// goes down to half-way between red and blue, in a warm one to the red. The luminance stays.
+fn no_green(lin: [f32; 3]) -> [f32; 3] {
+    let [r, g, b] = lin;
+    let most = if b > r { 0.5 * (r + b) } else { r };
+    if g <= most {
+        return lin;
+    }
+    let out = [r, most, b];
+    let k = luminance(lin) / luminance(out).max(1e-6);
+    out.map(|v| v * k)
+}
+
+/// Relative luminance of linear light.
+fn luminance([r, g, b]: [f32; 3]) -> f32 {
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
 
 impl Grade {
     /// Grades a straight-alpha, sRGB-encoded image in linear light.
     fn apply(self, im: &mut Img) {
         let c = im.c;
-        let (gain, span) = (HEADROOM.exp2(), self.cap - self.knee);
+        let (gain, span) = ((HEADROOM + self.lift).exp2(), self.cap - self.knee);
         for px in im.data.chunks_exact_mut(c.max(3)) {
-            let lin = [0, 1, 2].map(|i| img::srgb_decode(px[i]) * gain);
-            let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+            let lin = no_green([0, 1, 2].map(|i| img::srgb_decode(px[i]) * gain));
+            let y = luminance(lin);
             let k = if y > self.knee {
                 let u = (y - self.knee) / span;
                 (self.knee + span * u / (1.0 + u)) / y
@@ -273,6 +308,7 @@ struct Sprite {
     file: &'static str,
     size: f32,
     lit: Lit,
+    grade: Grade,
     what: &'static str,
     cuts: Vec<Cut>,
 }
@@ -284,6 +320,7 @@ fn sprites() -> Vec<Sprite> {
             file: "needle",
             size: 2.0 * (shape::NEEDLE_TIP + 8.0),
             lit: Lit::Hand,
+            grade: THIN,
             what: "the needle: two bars with a slot between them, a slim neck, a white baton and a looped counterweight (photos A3, A8, G1); one render per 45 degrees of light, the cluster turns it and blends the two nearest",
             cuts: shape::needle(),
         },
@@ -291,6 +328,7 @@ fn sprites() -> Vec<Sprite> {
             file: "hub",
             size: 2.0 * (shape::HUB + 3.0),
             lit: Lit::Still,
+            grade: GRADE,
             what: "the needle's hub: a turned steel cap with a rolled edge (A8), drawn unturned over the needle",
             cuts: shape::hub(),
         },
@@ -298,6 +336,7 @@ fn sprites() -> Vec<Sprite> {
             file: "crown_wheel",
             size: 2.0 * (shape::WHEEL_R + 3.0),
             lit: Lit::Wheel,
+            grade: WHEEL,
             what: "the porthole's wheel: thirty teeth, four flared spokes (C2, D1), lit evenly all round so it can turn",
             cuts: shape::wheel(),
         },
@@ -305,18 +344,20 @@ fn sprites() -> Vec<Sprite> {
             file: "port_bearing",
             size: 2.0 * (shape::BEARING_R + 3.0),
             lit: Lit::Still,
+            grade: THIN,
             what: "the wheel's bearing: a turned collar and one polished domed cap on the wheel's own axis (C2, C3, D1)",
             cuts: shape::bearing(),
         },
     ]
 }
 
-/// One render of the set: its scene, the runtime files' stem, the ledger's words and the render px per
-/// runtime px.
+/// One render of the set: its scene, the runtime files' stem, the ledger's words, the render px per
+/// runtime px and the grade.
 struct Job {
     file: &'static str,
     what: &'static str,
     down: usize,
+    grade: Grade,
     scene: Scene,
 }
 
@@ -329,12 +370,14 @@ fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
         file: "plate_cockpit",
         what: "the cockpit binnacle: milled light aluminium with its rolled edge, the screen's and the windows' polished lips, the carbon brow with its dropped ends, crossbar, buttons, screws, LIFTER and SOFT, and two dials (slim polished lip between satin slopes, satin-black printed ring, turned silver centre with its almond plate, bolted porthole)",
         down: MASTER,
+        grade: GRADE,
         scene: plate,
     }];
     jobs.extend(sprites().into_iter().map(|sp| Job {
         file: sp.file,
         what: sp.what,
         down: sp.down(),
+        grade: sp.grade,
         scene: sp.scene(),
     }));
     let [x, y, w, h] = shape::SCREEN_ALONE;
@@ -348,6 +391,7 @@ fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
         file: "screen_alone",
         what: "the screen without the housing (the OSD's housing row off): its lip, its crossbar and a rolled edge of its own, black inside; the dials beside it are the plate's, cut out at their collars",
         down: MASTER,
+        grade: GRADE,
         scene: alone,
     });
     jobs
@@ -445,11 +489,11 @@ fn spline(v: f32) -> (isize, [f32; 4]) {
     )
 }
 
-/// Key `path` of a render, graded and at its runtime size.
-fn graded(path: &Path, down: usize) -> Result<Img> {
+/// Key `path` of the render `job`, graded and at its runtime size.
+fn graded(path: &Path, job: &Job) -> Result<Img> {
     let mut im = img::load(path)?.to_channels(4);
-    GRADE.apply(&mut im);
-    Ok(img::box_down(&im, down))
+    job.grade.apply(&mut im);
+    Ok(img::box_down(&im, job.down))
 }
 
 /// Writes a render's keys to the repo as `<file>_k<i>.png`, with a ledger row each.
@@ -457,12 +501,13 @@ fn keep(ctx: &Ctx, job: &Job, out: &Rendered, rows: &mut Vec<String>) -> Result<
     let Job {
         file,
         what,
-        down,
+        grade,
         scene: sc,
+        ..
     } = job;
     let keys = sc.rigs();
     for (i, path) in out.beauty.iter().enumerate() {
-        let im = graded(path, *down)?;
+        let im = graded(path, job)?;
         let name = format!("{file}_k{i}.png");
         let bytes = img::save_png(&im, &ctx.abs(&format!("{DIR}/{name}")), false, true)?;
         let key = match keys.get(i).and_then(|r| r.lights.first()) {
@@ -470,14 +515,19 @@ fn keep(ctx: &Ctx, job: &Job, out: &Rendered, rows: &mut Vec<String>) -> Result<
             _ => "lit evenly all round".into(),
         };
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles, {} samples, seed 0, {STOPS} stops, 16-bit {MASTER}x master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png` kept {HEADROOM} stops darker; knee {} under {}); {key} | MIT (asset-forge) | {what} |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles, {} samples, seed 0, {STOPS} stops, 16-bit {MASTER}x master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png` kept {HEADROOM} stops darker; {}knee {} under {}); {key} | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,
             sc.samples,
             sc.name,
-            GRADE.knee,
-            GRADE.cap,
+            if grade.lift > 0.0 {
+                format!("lifted {} stops; ", grade.lift)
+            } else {
+                String::new()
+            },
+            grade.knee,
+            grade.cap,
         ));
     }
     Ok(())
@@ -493,7 +543,7 @@ fn look(ctx: &Ctx, scratch: &Path, relief: &dyn Fn(f32, f32) -> f32) -> Result<(
         let out = job.scene.render(&ctx.paths, &to.join(job.file))?;
         for (i, path) in out.beauty.iter().enumerate() {
             let to = to.join(format!("{}_k{i}.png", job.file));
-            img::save_png(&graded(path, job.down)?, &to, false, true)?;
+            img::save_png(&graded(path, &job)?, &to, false, true)?;
             if let Some(m) = &ctx.paths.masters {
                 copy_master(m, "look", &to)?;
             }
@@ -651,21 +701,38 @@ mod tests {
     /// The grade gives the master's headroom back below the knee, and rolls off without a flat top above it.
     #[test]
     fn the_grade_keeps_the_darks_and_rolls_the_highlights_off_under_the_cap() {
-        let (gain, steps) = (HEADROOM.exp2(), (0..=64).map(|k| k as f32 / 64.0).collect::<Vec<f32>>());
-        let mut im = Img::from_fn(steps.len(), 1, 4, |x, _| {
+        let steps: Vec<f32> = (0..=64).map(|k| k as f32 / 64.0).collect();
+        let im = Img::from_fn(steps.len(), 1, 4, |x, _| {
             let v = img::srgb_encode(steps[x]);
             [v, v, v, 0.5]
         });
-        GRADE.apply(&mut im);
-        let out: Vec<f32> = (0..steps.len()).map(|x| img::srgb_decode(im.get(x, 0, 1))).collect();
-        for (i, (a, b)) in steps.iter().zip(&out).enumerate() {
-            assert!(*b < GRADE.cap, "{a} gives {b}");
-            assert!(i == 0 || *b > out[i - 1], "flat at {a}");
-            if a * gain <= GRADE.knee {
-                assert!((b - a * gain).abs() < 1e-3, "{a} gives {b}");
+        for grade in [GRADE, THIN, WHEEL] {
+            let gain = (HEADROOM + grade.lift).exp2();
+            let mut im = im.clone();
+            grade.apply(&mut im);
+            let out: Vec<f32> = (0..steps.len()).map(|x| img::srgb_decode(im.get(x, 0, 1))).collect();
+            for (i, (a, b)) in steps.iter().zip(&out).enumerate() {
+                assert!(*b < grade.cap, "{a} gives {b}");
+                assert!(i == 0 || *b > out[i - 1], "flat at {a}");
+                if a * gain <= grade.knee {
+                    assert!((b - a * gain).abs() < 1e-3, "{a} gives {b}");
+                }
             }
+            assert!((im.get(3, 0, 3) - 0.5).abs() < 1e-6);
         }
-        assert!((im.get(3, 0, 3) - 0.5).abs() < 1e-6);
+    }
+
+    /// The room picture's teal turns into cool steel; every colour the hardware has stays.
+    #[test]
+    fn the_grade_takes_the_green_out_and_leaves_the_metals_alone() {
+        for metal in [[0.2; 3], [0.2, 0.22, 0.26], [0.3, 0.27, 0.22], [0.24, 0.16, 0.05]] {
+            assert_eq!(no_green(metal), metal);
+        }
+        for teal in [[0.022, 0.031, 0.029], [0.02, 0.03, 0.02], [0.03, 0.04, 0.02]] {
+            let [r, g, b] = no_green(teal);
+            assert!(g <= r.max(b) * 1.0001, "{teal:?} stays green");
+            assert!((luminance([r, g, b]) - luminance(teal)).abs() < 1e-5, "{teal:?}");
+        }
     }
 
     /// The macro's own light goes, its grain stays.
