@@ -58,6 +58,8 @@ struct Surface {
     finish: String,
     coat: f32,
     coat_rough: f32,
+    /// Blender's specular level: 0.5 is a plain clear surface, 0 one without gloss.
+    level: f32,
     at: [f32; 2],
     turn: f32,
 }
@@ -87,6 +89,7 @@ impl Surface {
             finish: text("finish").into(),
             coat: num("coat", if text("kind") == "jewel" { 1.0 } else { 0.0 }),
             coat_rough: num("coat_rough", 0.03),
+            level: num("spec", 0.5),
             at: part.at,
             turn: part.rot.to_radians(),
         }
@@ -520,12 +523,24 @@ fn shares() -> [f32; 9] {
     })
 }
 
+/// The share of light a clear surface throws back when it is seen at an angle whose cosine is `c`: 4 % square
+/// on at a specular level of 0.5, twice that at 60 degrees, and nearly all of it at a grazing angle.
+fn fresnel(level: f32, c: f32) -> f32 {
+    let root = (0.08 * level.clamp(0.0, 1.0)).sqrt();
+    let ior = (1.0 + root) / (1.0 - root);
+    let c = c.clamp(1e-3, 1.0);
+    let g = (ior * ior - 1.0 + c * c).sqrt();
+    let (across, along) = ((g - c) / (g + c), (c * (g + c) - 1.0) / (c * (g - c) + 1.0));
+    0.5 * across * across * (1.0 + along * along)
+}
+
 /// The scene as its camera would see it, straight sRGB with alpha at the frame's own resolution, like the
 /// first picture of [`Scene::render`].
 pub fn draw(scene: &Scene) -> Result<Img> {
     if scene.frame.view != View::Ortho {
         return Err(tool_err("sketch", "only for a camera that looks straight down"));
     }
+    super::sound(&scene.name, &scene.to_json(Path::new("")))?;
     let (w, h) = scene.frame.resolution();
     let (w, h) = (w as usize, h as usize);
     let k = scene.frame.scale;
@@ -621,8 +636,9 @@ pub fn draw(scene: &Scene) -> Result<Img> {
             Kind::Metal => [0, 1, 2].map(|i| s.colour[i] * gloss[i]),
             Kind::Paint => {
                 let (on, coat) = (lying.towards(n), seen(s.coat_rough, n));
+                let (own, over) = (fresnel(s.level, dot(n, to_eye)), fresnel(0.5, dot(n, to_eye)));
                 [0, 1, 2].map(|i| {
-                    s.colour[i] * on[i] * (1.0 - 0.5 * shade) + 0.04 * (gloss[i] + s.coat * coat[i]) + s.glow[i]
+                    s.colour[i] * on[i] * (1.0 - 0.5 * shade) + own * gloss[i] + over * s.coat * coat[i] + s.glow[i]
                 })
             }
         };

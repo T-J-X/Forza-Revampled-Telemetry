@@ -68,7 +68,7 @@ const FACE_DARK: f32 = 0.6;
 const FACE_LEAST: f32 = 0.008;
 /// The rim test: this many sectors of a lip, and the ratio the brightest and the darkest should reach.
 const SECTORS: usize = 36;
-const RIM_LEAST: f32 = 7.0;
+const RIM_LEAST: f32 = 4.0;
 /// A channel this high (sRGB) is clipped.
 const CLIP: f32 = 0.98;
 /// A moving part may clip this much of itself before the report says so.
@@ -274,8 +274,8 @@ impl std::fmt::Display for Report {
 }
 
 /// How many times brighter the brightest 10 degrees of a round lip are than its darkest: each sector's
-/// 95th percentile between the radii `r`, round `at`, in px of `key`. The film's main rim has 13.7; under
-/// 7 a rim reads as a drawn line. `None` when the ring is too small or not wholly in the picture.
+/// 95th percentile between the radii `r`, round `at`, in px of `key`. The film's main rim has 13, and 6
+/// once its brightest line is under the cap of 0.35; under 4 a rim reads as a drawn line. `None` when the ring is too small or not wholly in the picture.
 #[must_use]
 pub fn rim(key: &Img, at: [f32; 2], r: [f32; 2]) -> Option<f32> {
     let mut parts: Vec<Vec<f32>> = vec![Vec::new(); SECTORS];
@@ -322,11 +322,11 @@ fn shown(key: &Img, x: usize, y: usize) -> f32 {
 #[must_use]
 pub fn rim_line(name: &str, times: f32) -> String {
     let hint = if times < RIM_LEAST {
-        ": a real edge has at least 7, so give it a lip and Rig::film"
+        ": a real edge has at least 4, so give it a lip and Rig::film"
     } else {
         ""
     };
-    format!("rim {name}: brightest 10 degrees {times:.1} times the darkest (film 13.7){hint}")
+    format!("rim {name}: brightest 10 degrees {times:.1} times the darkest (the film under our cap: 6){hint}")
 }
 
 /// Measures one light key: a straight-alpha, sRGB-encoded image as [`img::load`] returns it.
@@ -814,7 +814,7 @@ mod tests {
         let times = |im: &Img| rim(im, [120.0, 120.0], [90.0, 95.0]).unwrap();
         let (real, flat) = (times(&ring(0.02, 0.24)), times(&ring(0.10, 0.11)));
         assert!((real - 12.0).abs() < 0.8 && (flat - 1.1).abs() < 0.05, "{real} {flat}");
-        assert!(rim_line("dial", flat).contains("at least 7") && !rim_line("dial", real).contains("at least 7"));
+        assert!(rim_line("dial", flat).contains("at least 4") && !rim_line("dial", real).contains("at least 4"));
         assert_eq!(
             rim(&ring(0.1, 0.2), [200.0, 120.0], [90.0, 95.0]),
             None,

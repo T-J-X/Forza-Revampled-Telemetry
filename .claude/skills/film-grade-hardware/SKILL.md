@@ -72,7 +72,8 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
 - **asset-forge:** `Rig::film(span)` starts at -4.5 stops, for the plate and for its sprites; `Ship::film()` (or `ship::film` in a
   recipe that puts layers together) reduces the master and applies the knee. `ship` prints how many stops of light a plate has
   left under the caps: `Ship::gain(stops)` adds them without another render, never past the film's own -3.
-- **See:** round a rim the brightest 10 degrees are at least 7 times the darkest (commands in settings.md section 11), with no
+- **See:** round a rim the brightest 10 degrees are at least 7 times the darkest (commands in settings.md section 11; by
+  `asset-forge gate --rim` at least 4, where the film itself reads 6 once it is under our cap), with no
   flat band at the top. T.50's bezel went back as matte at 2.6 to 3.5 times and passed at 4.6 to 7 on the body with 15 to 25
   on its polished edge (VERDICTS l.16, l.17).
 
@@ -95,7 +96,8 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
   HDRI stands, and just their thin fillets catch a light: roll the edge, or cut it at about 30 degrees with `Part::lathe`.
 - **Flat faces** mirror only what stands straight above them: in `Rig::hero` one even box, so one value, a grey card (Pagani
   v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031): `Plate::domed(3.6, 26.0)`, with a
-  ring that swells 5 px round each pod (`EdgeSpec::raised`) and a flat face up to the main dial's lip. And set `Scene::eye`: each spot of a flat face then mirrors the room as the driver's eye would see
+  ring that swells 4 px round each pod (`EdgeSpec::raised`). And keep them slim: the film has 12 to 27 px of metal between
+  two openings; on webs of 60 px the same edges look inflated (`Outline::pocket` cuts windows that follow the dials). And set `Scene::eye`: each spot of a flat face then mirrors the room as the driver's eye would see
   it. Under a flat clear coat dim the sky boxes and the HDRI, or they leave a veil of .063 (UPDATES l.78).
 - **See:** you can name the light's shape in a polished edge or a stone, and each highlight fades or ends on the part.
 
@@ -104,6 +106,8 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
 - **Value:** opening, 10 px wide: rolls down 6 px over 52 %, dark ledge from 50 to 78 %, land up 1.6 px from 76 to 88 %, then a
   black wall (RECIPE l.1055 to 1085). Lip and land are the body's own satin (.30), the ledge `brushed` [.16, .165, .18] at .34,
   the wall `matte` [.012, .012, .014]. Only bridge, carrier, tick ring and hub have a polished edge (.15).
+- **Main dial:** one line, not two: the face rolls over 2 to 3 px, bright up to the corner, and drops into black
+  (`EdgeSpec::rolled(3.0)`; measured on the still). Lip, ledge and land belong to the windows and the pods.
 - **asset-forge:** `Plate` cuts these edges into any outline and `Rim` turns them on a lathe: `EdgeSpec::opening` for a milled
   hole and for the lip round a dial, `railed` for a housing's outer border, `rolled` for a frame that lies flush, `swell` for a
   rim that rises out of the face. A wide soft roll reads as plastic: the film's bright line is 2 to 3 px at 1:1.
@@ -185,7 +189,7 @@ the merge (the shared rules, section 2); where the real part itself says no, sho
 - **FG4** Does the light change across every large face, near the film's 2.3 to 3.5 times from p5 to p95, not the Koenigsegg's 1.0?
 - **FG5** Were all still parts rendered in one scene, and has every moving part a kit shadow that grows with its height?
 - **FG6** Do all touching parts differ in finish or roughness, so that the grain alone tells them apart?
-- **FG7** Does every rim and opening show a lip, a ledge or land and a wall, and are a rim's brightest 10 degrees 7 times its darkest?
+- **FG7** Does every rim and opening show a lip, a ledge or land and a wall, and are a rim's brightest 10 degrees 7 times its darkest (4 by `asset-forge gate --rim`)?
 - **FG8** Are cut edges and thin rings free of steps, beads and breaks, and does the grain read as the material, not foil or tiles?
 - **FG9** Can you name the light's shape in a polished edge or stone, and does each highlight fade or end on the part?
 - **FG10** Do the highlights roll off without a flat band, and hold the caps on all three keys and on each sprite?
