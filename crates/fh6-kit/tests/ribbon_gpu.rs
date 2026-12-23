@@ -233,6 +233,49 @@ fn its_sides_are_soft_and_its_area_is_right() {
 }
 
 #[test]
+fn a_bend_seen_from_low_down_has_no_hole() {
+    // There the two sides of a piece part by more than a right angle although nothing folds: the
+    // outer one runs to the left while the inner one runs down.
+    let (ctx, mut kit) = setup();
+    let white = image(&mut kit, &ctx, 4, 4, |_, _| [255; 4]);
+    let [from, to] = [vec2(190.0, 60.0), vec2(250.0, 150.0)];
+    let outer = vec2(-80.0, 16.0);
+    let mut apart = 0;
+    for step in 0..48 {
+        let inner = Vec2::from_angle(step as f32 * 7.5_f32.to_radians()) * 24.0;
+        let corners = [from, from + outer, to + inner, to];
+        let turns: [f32; 4] = std::array::from_fn(|i| {
+            let [a, b, c] = [0, 1, 2].map(|k| corners[(i + k) % 4]);
+            (b - a).cross(c - b)
+        });
+        if !turns.iter().all(|t| t * turns[0] > 0.0) {
+            continue;
+        }
+        apart += usize::from(outer.dot(inner) < 0.0);
+        let img = render(&mut kit, &ctx, |p| {
+            p.ribbon(
+                white,
+                [
+                    node(from, to, Color::WHITE),
+                    node(from + outer, to + inner, Color::WHITE),
+                ],
+            );
+        });
+        let area: f32 = (0..H)
+            .flat_map(|y| (0..W).map(move |x| (x, y)))
+            .map(|(x, y)| alpha(&img, x, y))
+            .sum();
+        let want = (0..4)
+            .map(|i| corners[i].cross(corners[(i + 1) % 4]))
+            .sum::<f32>()
+            .abs()
+            * 0.5;
+        assert!((area - want).abs() < 0.02 * want, "{inner:?}: {area} px, want {want}");
+    }
+    assert!(apart > 2, "{apart} of them part by more than a right angle");
+}
+
+#[test]
 fn a_strip_thinner_than_a_pixel_keeps_its_light() {
     let (ctx, mut kit) = setup();
     let white = image(&mut kit, &ctx, 4, 4, |_, _| [255; 4]);

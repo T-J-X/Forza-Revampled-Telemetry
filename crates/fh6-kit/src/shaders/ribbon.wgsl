@@ -97,14 +97,19 @@ fn vs_main(@builtin(vertex_index) vi: u32, here: Node, next: NextNode) -> VsOut 
     out.tint = select(here.tint, next.tint, far);
 
     // The two long sides, both seen in the direction of the strip. Where it turns so tightly that
-    // the inner one runs backwards or stands still, the outer one gives the direction.
+    // the inner one runs backwards or stands still, the outer one gives the direction. Backwards
+    // is across the cross-sections, not against the outer side: seen from low down the two sides
+    // of a sound piece part by more than a right angle.
     var a = e1.xy - e0.xy;
     var b = e1.zw - e0.zw;
+    let s0 = e0.zw - e0.xy;
+    let s1 = e1.zw - e1.xy;
+    let s = s0 + s1;
     if (dot(a, a) < 1e-6) {
         a = b;
     } else if (dot(b, b) < 1e-6) {
         b = a;
-    } else if (dot(a, b) < 0.0) {
+    } else if (dot(s0, s1) > 0.0 && (s.x * a.y - s.y * a.x) * (s.x * b.y - s.y * b.x) < 0.0) {
         if (dot(a, a) < dot(b, b)) {
             a = -a;
         } else {
