@@ -45,7 +45,7 @@ use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::SpeedReadout;
 use crate::housing;
 use art::{Art, Key, Pose, Turned};
-use catchup::{band, Band, CatchUp, CAUTION_RPM, GO_RPM};
+use catchup::{band, Band, CatchUp, ShotRing, CAUTION_RPM, GO_RPM};
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::text::{ATLAS_EM, TABULAR_CELL_EM};
@@ -889,7 +889,10 @@ impl RattrapanteSector {
         p.scoped(|p| {
             p.rotate_about(fh6_kit::deg(self.split_deg), piv);
             let from = at(0.0, root(self.split_deg));
-            p.fill(&Shape::line(from, at(0.0, g.tip - 11.0), 2.2), pal.primary_text);
+            p.fill(
+                &Shape::line(from, at(0.0, g.tip - SPLIT_SHORTER), 2.2),
+                pal.primary_text,
+            );
         });
     }
 
@@ -994,8 +997,8 @@ impl RattrapanteSector {
             .tracking(0.022)
             .align(Align::Center, VAlign::CapMiddle);
         p.text(g.unit, unit, &unit_style);
-        // The shot group: inner ring ±100 rpm, outer ±300; dots by each shift's distance. A minus and a
-        // plus stand on the outer ring, as on a regulator's scale: early to the left, late to the right.
+        // The shot group: inner ring ±100 rpm, outer ±300; a trail bends at each shift's distance. A minus and
+        // a plus stand on the outer ring, as on a regulator's scale: early to the left, late to the right.
         let c = vec2(g.shot[0], g.shot[1]);
         let k = g.shot[2];
         let ring = warm.intensity(0.128);
@@ -1010,22 +1013,7 @@ impl RattrapanteSector {
         }
         p.fill(&Shape::line(c - vec2(50.0, 0.0), c + vec2(50.0, 0.0), 1.2), ring);
         p.fill(&Shape::line(c - vec2(0.0, 50.0), c + vec2(0.0, 50.0), 1.2), ring);
-        let shots = self.catchup.shots();
-        let n = shots.len();
-        for i in 0..n {
-            let Some(d) = shots.get(i) else { continue };
-            let slot = (i + catchup::SHOTS - n) as f32;
-            let x = c.x + (d * k).clamp(-42.0, 42.0);
-            let y = c.y + (slot - 2.0) * 9.0;
-            let col = shot_color(band(d), slot, pal);
-            let newest = i + 1 == n;
-            let (at, r) = (vec2(x, y), if newest { NEW_SHOT } else { OLD_SHOT });
-            p.fill(&Shape::circle(at, r + SHOT_EDGE), pal.roles.oled_black);
-            p.fill(&Shape::circle(at, r), col);
-            if newest {
-                p.stroke(&Shape::circle(at, r), warm, Stroke::new(1.2));
-            }
-        }
+        draw_trail(p, c, k, self.catchup.shots(), pal);
         // The logo zone: the car's emblem or wordmark, or the driver's own name, in one wide zone
         // on the speed's own axis (a 966x70 wordmark reads at 1:1 from 188 px on), printed like the
         // numerals. The dial variant lays its ink on thinner, so it starts from a stronger one.
@@ -1035,12 +1023,14 @@ impl RattrapanteSector {
     }
 }
 
-/// The radius of the shift counter's newest mark, and of the older ones (px).
-const NEW_SHOT: f32 = 7.5;
-const OLD_SHOT: f32 = 5.5;
-/// The black edge round each mark (px): red on the counter's steel is 1.5:1 by brightness alone, on
-/// black it is over 3:1, and marks that overlap can still be counted.
-const SHOT_EDGE: f32 = 1.8;
+/// The shift counter's trail: how far down the next shift lies (px), how wide the trail is, and how strong it is
+/// at the oldest of five shifts and just before the newest.
+const TRAIL_STEP: f32 = 9.0;
+const TRAIL_WIDTH: f32 = 3.6;
+const TRAIL: [f32; 2] = [0.10, 0.80];
+/// Its head, the newest shift: the radius of the lamp and of its hot middle (px), and how far its glow reaches.
+const TRAIL_HEAD: [f32; 2] = [4.6, 2.2];
+const TRAIL_GLOW: f32 = 4.0;
 
 /// Half the main hand's width: its stem, and its lance at its widest (the recipe's `main_hand`).
 const HAND_HALF: [f32; 2] = [5.2, 11.0];
@@ -1078,9 +1068,47 @@ fn gold_outline(g: &Geom, foot: f32) -> [Vec2; 7] {
     ]
 }
 
-/// The colour of a mark on the shift counter: the older it is, the darker (`slot` 4 is the newest).
-fn shot_color(b: Band, slot: f32, pal: &Palette) -> Color {
-    band_color(b, pal).intensity(0.5 + 0.12 * slot)
+/// The last shifts on the counter as one trail, `k` px for each rpm from the shift point: it starts at the oldest,
+/// hardly to be seen, bends at each shift and ends in the newest, which glows. How long it is says how many there are.
+fn draw_trail(p: &mut Painter<'_>, c: Vec2, k: f32, shots: &ShotRing, pal: &Palette) {
+    let last = (catchup::SHOTS - 1) as f32;
+    let reach = vec2(0.0, 0.5 * last * TRAIL_STEP);
+    let mut at = [c; catchup::SHOTS];
+    let mut tail = Gradient::linear(c - reach, c + reach);
+    let mut newest = None;
+    let first = catchup::SHOTS - shots.len();
+    for (i, at) in at.iter_mut().enumerate().take(shots.len()) {
+        let Some(d) = shots.get(i) else { continue };
+        let along = (first + i) as f32 / last;
+        *at = c - reach + vec2((d * k).clamp(-42.0, 42.0), along * 2.0 * reach.y);
+        let color = band_color(band(d), pal);
+        tail = tail.stop(along, color.fade(TRAIL[0] + (TRAIL[1] - TRAIL[0]) * along));
+        newest = Some((*at, band(d)));
+    }
+    let Some((head, verdict)) = newest else { return };
+    let [color, hot] = lamp_colors(verdict, pal);
+    if shots.len() > 1 {
+        let line = Shape::Polyline {
+            points: &at[..shots.len()],
+            width: TRAIL_WIDTH,
+            closed: false,
+        };
+        p.glow(&line, tail, Glow::new(0.5 * TRAIL_GLOW, 0.5));
+        p.fill(&line, tail);
+    }
+    p.glow(
+        &Shape::circle(head, TRAIL_HEAD[0]),
+        color.fade(0.7),
+        Glow::new(TRAIL_GLOW, 1.0),
+    );
+    p.fill(&Shape::circle(head, TRAIL_HEAD[0]), color);
+    p.fill(&Shape::circle(head, TRAIL_HEAD[1]), hot);
+}
+
+/// The lamp of the newest shift, and its hot middle.
+fn lamp_colors(b: Band, pal: &Palette) -> [Color; 2] {
+    let color = band_color(b, pal);
+    [color, color.lerp(warm_ink(pal), 0.75)]
 }
 
 /// The colour of a band.
@@ -1280,11 +1308,15 @@ mod tests {
     }
 
     #[test]
-    fn the_oldest_mark_on_the_counter_still_stands_out_by_brightness_alone() {
+    fn the_newest_shift_stands_out_on_the_counters_steel_by_brightness_alone() {
+        // Half of the disc is darker than the first, hardly any of it lighter than the second.
+        const STEEL: [f32; 2] = [0.005, 0.05];
         let pal = Palette::family(&fh6_kit::Tokens::default(), "classicAnalog");
         for b in [Band::Go, Band::Caution, Band::Warning] {
-            let over_its_edge = (shot_color(b, 0.0, &pal).luminance() + 0.05) / 0.05;
-            assert!(over_its_edge >= 3.0, "{b:?}: {over_its_edge:.2}:1");
+            for (c, steel) in lamp_colors(b, &pal).into_iter().zip(STEEL) {
+                let over = (c.luminance() + 0.05) / (steel + 0.05);
+                assert!(over >= 3.0, "{b:?}: {over:.2}:1");
+            }
         }
     }
 

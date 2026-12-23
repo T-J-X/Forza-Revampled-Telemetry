@@ -426,23 +426,25 @@ impl Screw {
         (0.16 * self.r).max(0.8)
     }
 
-    /// How its face leans, to the right and down, so that its middle shows the driver the middle of the box
-    /// over the scene: a flat face shows only the dark between the lamps. No two are driven home alike, so
-    /// each is off by a little along its slot.
+    /// How its face leans, to the right and down, so that it shows the driver the box over the scene and, at its
+    /// lower right, where that box ends: a face that lies flat shows only the dark between the lamps, and reads
+    /// as a hole. No two are driven home alike, so each is off by a little along its slot.
     fn facing(self) -> [f32; 2] {
-        const OFF: f32 = 0.03;
+        const PAST: f32 = 0.021;
+        const OFF: f32 = 0.02;
         let steep = (0.5 * (90.0 - SKY[1])).to_radians().tan();
         let (up, along) = (SKY[0].to_radians().sin_cos(), self.slot.to_radians().sin_cos());
         let seen = [0, 1].map(|i| 0.5 * (self.at[i] - AIM[i]) / EYE);
         [
-            steep * up.1 + OFF * along.1 - seen[0],
-            steep * up.0 + OFF * along.0 - seen[1],
+            steep * up.1 + PAST + OFF * along.1 - seen[0],
+            steep * up.0 + PAST + OFF * along.0 - seen[1],
         ]
     }
 }
 
-/// How steep the dome of a screw's face is at its border.
-const SCREW_DOME: f32 = 0.14;
+/// How steep the dome of a screw's face is at its border: hardly at all. On photo 03 the faces are flat, and at
+/// more than this they turn into beads.
+const SCREW_DOME: f32 = 0.06;
 
 /// How high the polished face of a screw stands over its border at a point: a low dome that leans by `lean`,
 /// so that a gleam runs across it and ends on it.
@@ -519,7 +521,7 @@ fn screw(name: &str, z: f32, s: Screw, mat: &Mat) -> Vec<Part> {
         (r - 0.2, 0.3, 0, false),
     ];
     let lean = s.facing();
-    let half = 0.5 * (0.22 * r).max(1.2);
+    let half = 0.5 * (0.32 * r).max(1.3);
     vec![
         Part::lathe(
             &format!("{name}_well"),

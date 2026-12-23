@@ -908,7 +908,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hero::part::Shape;
+    use crate::hero::part::{Seen, Shape};
     use std::path::Path;
 
     fn all(v: &View) -> Vec<Picture> {
@@ -938,7 +938,7 @@ mod tests {
     fn every_mesh_is_sound() {
         for v in [COCKPIT, HOOD] {
             for pic in all(&v) {
-                assert!(pic.parts.iter().any(|p| !p.unseen), "{}", pic.file);
+                assert!(pic.parts.iter().any(|p| p.seen == Seen::Yes), "{}", pic.file);
                 for p in &pic.parts {
                     if let Shape::Mesh(m) = &p.shape {
                         shape::tests::check(m);
@@ -956,7 +956,7 @@ mod tests {
             // A picture of lamps is a cut-out of the dial: its parts run on past it.
             for pic in all(&v).into_iter().filter(|p| p.spills.is_empty()) {
                 let f = pic.frame;
-                for p in pic.parts.iter().filter(|p| !p.unseen) {
+                for p in pic.parts.iter().filter(|p| p.seen == Seen::Yes) {
                     let Some([x0, y0, x1, y1]) = bounds(p) else { continue };
                     // The wheel and the hood's dial run out of the bottom of theirs; so do the hands.
                     assert!(x0 >= f.x && x1 <= f.x + f.w, "{} {} {x0} {x1}", pic.file, p.name);
@@ -981,7 +981,7 @@ mod tests {
         ];
         for v in [COCKPIT, HOOD] {
             for pic in all(&v).into_iter().filter(|p| p.spills.is_empty()) {
-                for p in pic.parts.iter().filter(|p| p.unseen) {
+                for p in pic.parts.iter().filter(|p| p.seen == Seen::No) {
                     assert!(
                         !MOVES.iter().any(|m| p.name.starts_with(m)),
                         "{} holds {}",
@@ -991,7 +991,7 @@ mod tests {
                 }
                 // What stands round a part that turns looks the same from every side.
                 if pic.keys == TURNING.as_slice() {
-                    let round = pic.parts.iter().filter(|p| p.unseen);
+                    let round = pic.parts.iter().filter(|p| p.seen == Seen::No);
                     assert!(
                         round.clone().all(|p| p.name == "dial_ring" || p.name == "rail"),
                         "{}",
@@ -1007,7 +1007,7 @@ mod tests {
                 .expect("the picture is there");
             pic.parts
                 .into_iter()
-                .filter(|p| p.unseen == unseen)
+                .filter(|p| (p.seen == Seen::No) == unseen)
                 .map(|p| p.name)
                 .collect()
         };
