@@ -11,7 +11,8 @@
 - **Look 11 (4d60f605) is the last one:** `D:\FH6\dashes\koenigsegg_gyro\renders\look11_2026-12-23\`, 14 sets, TJX's pearl logo at 0.60, with and without the outside frame. The direction check is done. V4, V10 (full layout) and V13 stay a no, and Orchestrator · Hypercar ruled "go on, no new board" (2026-12-22 23:48 UTC); the panel judges them afresh.
 - **The Rust review is done** (22:26 to 23:04 UTC, on eec14cc7): 16 findings, 14 fixed, one in the pages, one for the next round ([HANDOVER.md](HANDOVER.md), "Rust review"). One of them moves the POWER gauge; the goldens 02, 03 and 04 were drawn again for it and are in git (run 51197433222).
 - **Orchestrator · Hypercar's three things** (2026-12-22 23:48 and 23:51 UTC) are in, 4d60f605: the chevrons go dark on the frame the revs fall, the rpm figures rest in a bounce, and the outside frame is a choice.
-- **GitHub is green on 7abf1b2d,** with `main` bacb8453 and all five goldens in it: check 51215723736, goldens 51215836979 (the second, unchanged run).
+- **GitHub is green:** check 51218794733 on 0ef08da4; check 51215723736 and goldens 51215836979 (the second, unchanged run) on 7abf1b2d, with `main` bacb8453 and all five goldens in it.
+- **The gate** (Orchestrator · Hypercar, 2026-12-23 01:42 UTC, on 0ef08da4): R1 to R8, R11 and R12 yes; the panel (R9) runs.
 - **GPU time and live bench** on 4d60f605 (2026-12-23 01:00 to 01:07 UTC, the card to itself): p99 0.251 ms full, 0.186 compact, 0.202 without the outside frame (budget 0.5); the dash's own CPU share within 0.03 ms (budget 0.3). Parked it costs what the placeholder costs (dc91283a). Reports in `D:\FH6\dashes\koenigsegg_gyro\renders\bench_2026-12-23\` and `…\bench_2026-12-22\`.
 - **Over the car's own display, only dimmed** (TJX, 21:50 UTC): black, the ground of its row, tested on two cars. The shared code that keeps it below 100 % comes from Orchestrator · Scrim & dash fit.
 
@@ -84,6 +85,10 @@ Done when: `HANDOVER.md` answers every closing line, the panel has run, each con
 - The G-meter, when it is rendered again for another reason: a comb of six teeth, 0.01 to 0.02 deep, where the light ends at ten o'clock. It does not show at 1:1 (Tools · Asset check, 2026-12-22 16:57 UTC).
 - The frame, when it is rendered again for another reason: the stroke in the right corner is 23 px long and fades over its last 9; on photo 03 it is bright for about 30 px and has a faint tail of about 25 more.
 - The airbag's ring, in the same case: with the light at -110 its left pane ends in a step of 15 x 4 px, because the lamp's own reflection sticks out below it (Tools · Asset check, 2026-12-22 19:12 UTC).
+- The modern look (`D:\FH6\orchestrators\reviewers\modern\dashes\koenigsegg_gyro.md`; Orchestrator · Hypercar, 2026-12-23 01:42 UTC). It leaves board v5 as it is:
+  - the screen lights the metal round it: a violet and lime shimmer on the lower lip, the inner bevels and the hub's ring, which climbs with the rev cells;
+  - a brighter, thicker G-meter: polished ring, lime disc with a side wall, engraved marks at 1 g and 2 g, the bar's shadow on the disc;
+  - two boards side by side for TJX: today's size with 4 degrees, and the smaller screen with up to 25 (variant B below).
 - The G-meter's lime face: a grain under 1 % (it is 3.7 % and shows at 4x), when the face is rendered again anyway (Lead · Design, 2026-12-22 19:15 UTC).
 
 ## Open questions

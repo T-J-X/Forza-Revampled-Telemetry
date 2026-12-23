@@ -109,7 +109,7 @@ Three of my own since: a one pixel line where an arrow's tail meets its head, an
 | F3 | half width 379, crown at -266 | 379, -266 | yes |
 | F4 | edge 6 px, brightest a little left of the middle | 6 px over the crown; 0.276, 0.254, 0.223 from left to right | yes |
 | F5 | crown lighter at its top, 1.9 to 3.6 times | 0.0052 to 0.0021, 2.5 times | yes |
-| F6 | half-peak 20 px left, 26 right | left 19, 17, 15; right 17, 26, 17 at y 40, 100, 160 | in part: the light has one brightest place at mid height by Lead · Design's list, so it is narrower at both ends |
+| F6 | half-peak 20 px left, 26 right | left 19, 17, 15; right 17, 26, 17 at y 40, 100, 160 | no, a logged change: the light has one brightest place at mid height by Lead · Design's list, so it is narrower at both ends |
 | F7 | thin lines that swell and break, one dash right of the middle, bright corners | the same (`audit\joinery_x3.png`) | yes |
 | F8 | twill reads as 2 x 2 at 1:1 | yes; Asset check 15:13 UTC | yes |
 | F9 | ring's top at 221 | 222 | yes |
@@ -139,7 +139,7 @@ Three of my own since: a one pixel line where an arrow's tail meets its head, an
 
 **The audits' DC lines**
 
-- AHP1 in part: the five goldens were looked at and cited (`RESEARCH.md` 12), but after the board, not before it. AHP2 yes for the layout; naming is V13. AHP3 yes (inventory). AHP4 yes (V17, Asset check). AHP5 yes: one figure to a cell, and the driver's own font is honoured. AHP6 and AHP7 NOT ASSESSED (no AMG, no retro dash). AHP11 yes: 0 px outside the envelope; power and boost are bars without figures; the Toyota badge stands 37 px tall and reads at 1:1.
+- AHP1 no: the five goldens were looked at and cited (`RESEARCH.md` 12), but after the board, not before it. That cannot be mended afterwards (as line 41). AHP2 yes for the layout; naming is V13. AHP3 yes (inventory). AHP4 yes (V17, Asset check). AHP5 yes: one figure to a cell, and the driver's own font is honoured. AHP6 and AHP7 NOT ASSESSED (no AMG, no retro dash). AHP11 yes: 0 px outside the envelope; power and boost are bars without figures; the Toyota badge stands 37 px tall and reads at 1:1.
 - OOP1 yes: light is scaled with `intensity`, coverage stays; `fade` is used for black and for a halo's end only. OOP2 yes. OOP3 yes (`audit\joinery_x3.png`). OOP4 and V19 NOT ASSESSED, same reason. OOP11 yes: nothing translucent is drawn over open pixels, and `update` reads `housing::shown` for the outside frame (`without_the_outside_frame_the_display_stays_as_it_is`).
 - DGM1 as V4 and V10. DGM2 yes for figures (trip 24 px tall, rpm 39, speed 43, gear 52; compact 50, 88 and 168; the floors are 17.7 and 40); the print follows the 2.5 of `PRE-CHECK.md` line 6. DGM8 yes (`checks\cvd_03_redline_strobe`: shift and limiter are told by shape, place and light). DGM10 yes (`RESEARCH.md`: the pendulum and the G range; no optics). DGM15: charts NOT ASSESSED (no fluid); posts every 20 minutes, `POSTS.md`.
 
@@ -163,7 +163,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 10. Yes. No name, path or address in the diff against `main`; every commit is by TJX, without a trailer.
 11. Yes. Nothing was copied to the game.
 12. Yes. No new dependency.
-13. Yes. 82 tests of this dash, its row and the housings, clippy with `-D warnings` and rustfmt on this PC; the whole workspace on GitHub, green on 7abf1b2d (run 51215723736). After it come only pages, the handover pictures and one more test of this dash; the head that merges gets its own two runs. "Verification output" has every run.
+13. Yes. 82 tests of this dash, its row and the housings, clippy with `-D warnings` and rustfmt on this PC; the whole workspace on GitHub, green on 0ef08da4 (run 51218794733) and on 7abf1b2d before it (run 51215723736). The head that merges gets its own two runs. "Verification output" has every run.
 
 **B. Rendering laws**
 
@@ -357,6 +357,7 @@ The `rust-review` skill with `rust-skills`, over the module and its recipe. Each
 
 - 2026-12-23: dc91283a, GitHub's check 51197312992 all green; goldens 51197433222 drew 02, 03 and 04 again (the POWER gauge). 4d60f605: check 51209091110, all jobs green but one test of the menu, which took this dash as its example of one without a housing; it takes LfaV10Nurburgring now (808527ba, the Coordinator's yes 00:50 UTC). Goldens 51209128398 on 4d60f605: one new picture, no other one moved.
 - 2026-12-23, 7abf1b2d (all five goldens and `main` bacb8453 in it): GitHub's check 51215723736 all green; goldens 51215836979 "GOLDENS GREEN 7abf1b2d", 393 pictures compared with `main`'s code, "5 change with this branch and are in git as they are drawn".
+- 2026-12-23, 0ef08da4 (pages, handover pictures and one more test of this dash): GitHub's check 51218794733 "ALL GREEN 0ef08da4".
 - On this PC, with the test of the two other forms: "67 passed; 0 failed" for this dash, clippy over `fh6-clusters` exit 0.
 - On this PC, `main` 91fe5b30 merged in (9894f858): "81 passed; 0 failed" for this dash, its row and the housings; clippy over `fh6-clusters` and `fh6-osd` exit 0. That merge changes only the shift pods and limiter lamps of `common/`, which this dash does not draw, so the pictures and the bench of 4d60f605 stand.
 - The recipe proves itself: run once more from the start (2026-12-23 00:37 to 00:46 UTC) it gives the airbag's ring, the G-meter and the pendulum byte for byte, and the frame's three pictures with the same alpha and at most 1 level of 255 apart in 745 to 781 of 201,334 px, the card's rounding. The pictures in git are the ones that passed the asset check.
