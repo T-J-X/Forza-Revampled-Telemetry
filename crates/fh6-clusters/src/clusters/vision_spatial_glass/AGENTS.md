@@ -70,7 +70,7 @@ The tunnel is the rev counter: 16 rings fill from the back to the front. The las
 | Rest | rings dark, four dim nodes each | the same |
 | Build-up | rings light back to front; the wing track shows the shift zone at 0.18 or less | the same rings; 15 blade pods light green, amber and red, from outside in |
 | Shift | ring 15, the nearest, alone takes the shift colour, steady and at least twice as bright as the rest of the tunnel; one piece of it above the gear, at most 42 px, stays dark | the blade's 15 pods steady in the shift colour, and the tunnel dims |
-| Limiter | the tunnel's own cue: ring 15 holds a steady look that is not the shift look, and only the piece that was dark lights, white-hot: 10 Hz, 2 Hz or steady; no saturated red | all 15 pods strobe at 10 Hz |
+| Limiter | the tunnel's own cue: ring 15 holds a steady look that is not the shift look, and only the piece that was dark lights, white-hot: 10 Hz, 2 Hz or steady; no saturated red | 14 pods, the tunnel's lines and the two rev bars turn the alarm red and hold; the middle pod goes dark, and in it a soft white light of at most 42 px flashes, as the driver chose |
 
 ## What must be recognisable
 

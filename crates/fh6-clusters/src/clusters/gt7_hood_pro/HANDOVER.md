@@ -556,3 +556,28 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 ## Limiter style (2026-12-22)
 
 Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). The rev bar takes the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at full level through the whole limiter hold). Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished:** it can only be reached by editing `config.json` (the OSD offers Strobe and Breath), and in Steady the bar looks the same at the shift point and on the limiter (only the small limiter telltale differs). The Project Lead split the work on 2026-12-22 (07:14 UTC): this part is the setting only; the limiter's new look comes in part 2, with its board, Lead · Design's R0 and this dash's change panel. This part goes without an R0 only if every held limiter frame in Strobe and Breath equals `main`'s.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look-gt7` (PR 240), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
+
+- **Shift:** the red run with its bright cores, steady, and the tile for the next gear, as before, but the last four lenses stay dark. The run fills to the lens before them, so in the build-up up to four lenses fewer are lit than before.
+- **Limiter:** the run turns GT7's own pale red-pink and holds, the red rev lamp on the right too, also while the engine bounces. The last four lenses burn white and are the one light that flashes, as the driver chose: strobe, breath or steady. The gear stands still. In the top gear there is no tile.
+- **What flashes:** the four white lenses, 34 x 32 px together, light included. Lit against dark they read 8.8:1 at the glance gate, and 2.7:1 against the pink beside them. The pink has 0.59 of the shift's light (60% was asked for).
+- **Flash audit, 192 frames at 60 Hz:** 912 px flash on the held limiter and in every bounce, none of them red, against 16,570 px (9,551 red) before. In Breath and Steady nothing changes at all, not in a bounce either. The fall from the limiter keeps its old no from the rolling digits (1,745 px, 81 of them red before, none now).
+- **Light of the whole frame:** rest 12.3k, build-up 18.8k, shift 24.3k, limiter 21.6k lit and 21.0k dark. The shift is the brightest.
+- **Glance gate:** gear 15.9:1 at the shift, 16.2:1 on the limiter, 11.5:1 in the top gear; speed 8.4:1 or more.
+- **R0:** the drawing passed on 2026-12-22 at 15:38 UTC, four yes, with two terms for the code, both met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\gt7\review_lead-design\FINDINGS.md`.
+- **Frames:** `D:\FH6\archive\limiter-look\Gt7HoodPro\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), the printed checks in `_audit\print_Gt7HoodPro.txt`.
+- **Goldens:** the ones with a shift or a limiter in them are drawn again after Lead · Design's yes to the frames.
+
+## Change panel: car-aware revs (2026-12-22)
+
+Two changes in one sitting: the car-aware revs (merged 2026-12-16) and the limiter look. Three seats looked at 51f2e195 once, at both GT7 dashes together: hmi-design-director, hmi-ux-lead and rust-systems-lead; no separate checker (Project Lead, 19:30 UTC), orch-motorsport opened the evidence of every row. Their answers and findings are in `D:\FH6\orchestrators\reviewers\limiter-style\panel\gt7\ANSWER.md`. The panel does not run again.
+
+- **Fixed before the merge, in 479a6d99:** rows 1 to 6 (on this dash 1 to 5: the red run goes dark on the frame of the upshift, the law's eight limiters have a test, the two copied values are read where they belong, the run rests through every bounce with the tile on its frame, and the page that told the old look).
+- **Lead · Design on rows 7 to 9** (20:55 UTC): the pink run right over the gear as the steady limiter sign was a yes, and a no since the cold read below; the red run goes out on the frame of the upshift, built here
+- **Cold read on the final frames** (21:50 UTC, `ANSWER.md`, section 3a): one fresh reader, on the frames of 479a6d99, logos masked: gear and speed right on every frame, the gear seen first. **RL12 is a no:** in a still the pink run is not told apart from the shift's red (1.20:1 at the glance); the reader took the limiter's dark phase once for "high". Lead · Design, 21:55 UTC: "**PR 240, the two GT7 dashes: yes, it merges as it is, once goldens and checks are green.** The cold read is right and I was wrong: the pink run is not told apart from the shift's red in a still. The steady sign comes with boards r14 and v4: the gear tile turns white on the limiter and stays white. Until then the flash tells it, and the change makes nothing worse." V13 is a no too: the reader named no maker.
+- **Reported, older than this change:** rows 13 to 22, now in `TASK.md`.
+- **GPU at 3840x2160** (RTX 3070 Ti Laptop, DX12, whole card, `--release`): idle 0.123, cruise 0.185, redline 0.259, drift 0.181, shift held 0.261, limiter held 0.259 ms; 60-frame sequence p50 0.184, p99 0.252 ms. The highest of three runs on 479a6d99, the code of this change; the budget is 0.5 ms.
+- **CPU:** owed; the ten dashes with the new revs are benched together.
