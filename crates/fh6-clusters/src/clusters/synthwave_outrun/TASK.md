@@ -2,11 +2,16 @@
 
 ## Now
 
+- 23 December at 09:39 UTC. One hardware request on the shared board, 738, covers all six R4g sets at 2947587c. Run 51295139536 passed all nine jobs. The 38 runtime pictures and generated ledger remain outside the commit pending clearance. See masters/v42/full294/PLATE-REVIEW-20261223.md.
+- The faintest edge contrast is 7.17 to 1 on the hood and the brightest opaque pixel is 0.191442. The 594 interpolated positions each have one highlight. In 90 staged pictures the brightest steady point outside the readout boxes is 0.18567.
+
+### Earlier rounds
+
 - 23 December. The full273 build at a9b6f103 completed both versions of the cockpit and hood. The last compact light had more than 8 percent of its lit surface in long flat strips, so production stopped and no set was filed. See full273/all.log. The before289 snapshot contains a mixture of old and new files. Never use it for a release.
-- The compact moulding has a separate studio. Trials 288 and 290 varied only the strip angles. At 320 samples the wide rig in trial291 returned 2 percent flat area on all three keys and at least 10.19 to 1 on the edges. The south rig reached 11 percent on the second key. Rebuild with the wider arrangement. The major and minor radii, window, reflectivity, power and orbit remain unchanged.
+- The compact moulding has a separate studio. Trials 288 and 290 varied only the strip angles. At 320 samples the wide rig in trial291 returned 2 percent flat area on all three keys and at least 10.19 to 1 on the edges. The south rig reached 11 percent on the second key. The wider arrangement was used in full294. The major and minor radii, window, reflectivity, power and orbit remain unchanged.
 
 - On 23 December the exposure change alone at 6a26dfe4 failed four daylight checks. Production at full256 used the same 24 raw Blender passes as full228. The highest 32 px p95 dropped to 0.1954, but the inner wall lost shading in the cockpit and compact views. Keep both sets for comparison.
-- Trials 259 to 266 isolated the key light on the smooth ABS wall. Lowering lamp power lost the required rim contrast. Keep the studio unchanged and use the gloss setting in trial266. At 48 samples the lowest measured edge ratio in the three front views was 7.48. The new test covers the daylight and lamp materials in all six sets. All 22 recipe tests and Clippy passed locally. Full resolution and the two extra light directions are pending.
+- Trials 259 to 266 isolated the key light on the smooth ABS wall. Lowering lamp power lost the required rim contrast. Keep the studio unchanged and use the gloss setting in trial266. At 48 samples the lowest measured edge ratio in the three front views was 7.48. The new test covers the daylight and lamp materials in all six sets. All 22 recipe tests and Clippy passed locally. Full273 tested the extra directions.
 
 - 23 December, 08:22 UTC. The six sets from d660d3ec passed the complete-plate check and all 36 edge profiles. Corner checks then found a small bright patch at the lower left of the cockpit and hood. Its 32 px sample reached 0.305 at p95. The 100 × 80 check reached 0.098. The recipe keeps the capture and the film knee, with a softer response above it. Verify the new finish before requesting Asset check. The old and new light studies stay separate.
 - In `masters/v42/full228`, the wall proof corrects the ends of 596 reflected lines using the Blender shape. See `returns.png`, `verified244.log`, `static247.txt` and `highlights.json`. All six 15-state groups passed the overall stationary-light check. Inspect isolated strokes against the live series. No plate is connected to the running dash.
@@ -33,7 +38,7 @@
 
 ## Next action
 
-Complete the new production set on the checked GitHub build. Verify all 36 edge profiles and the single moving window on the compact display. Compare all six sets, 18 light maps, 594 reflection samples and 90 switched stills against full228 and full256. File one hardware request if the new results hold.
+Check the hardware response to 738 and ask for stage 4 on these same files. While the independent decision is open, preserve the masters and verify the 5K capture separately. Use the hardware in code only after both decisions. Keep the eight changed goldens of the old housing out of this branch.
 
 ## Left, in order
 
@@ -45,7 +50,7 @@ Lead Design passed both layouts with the two follow-up points in message 217.
 
 ### 2. All plates from one scene, in one Asset check request
 Lane: the 3070, a review
-The phosphor grain and ABS stipple are in masters/r4f. Continue the Blender scene of [SKILLS.md](SKILLS.md), parts 2 to 7. The cold reviewer called today's recess a generic plastic frame.
+The phosphor grain and ABS stipple are in masters/r4f. The new scene and exposed seats are in the full294 report. The old recess had looked like generic plastic.
 Done when: Asset check has passed every master from one request with FG1 to FG12 answered, and Lead · Design has said yes to the plates at 1:1 beside references 01 and 16 and the film stills in `D:\FH6\shared\references\film-bar_2026-12-21\`.
 - Done: no
 

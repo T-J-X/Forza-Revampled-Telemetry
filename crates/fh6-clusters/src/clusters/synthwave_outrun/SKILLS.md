@@ -71,6 +71,12 @@ Use the shared `Rig::film` centred on the same eye as the camera. The first stud
 
 The sun, grid, ridge and type are light from the tube: they are drawn in code and need no render. Draw the shroud over the picture, so that its bowed edge cuts it: `Painter::clip` takes only a rounded rectangle.
 
+## Production inspection on 23 December
+
+Start at masters/v42/full294/PLATE-REVIEW-20261223.md. Check masters.sha256 against the 30 master records. Check set.sha256 against the 38 pictures and ledger in ready. In profiles200.log follow the roll and seat along the true opening. A circular sweep would miss the roll. Follow the single window across all weights in stability.log.
+
+For brightness use the 15 pictures per cut in wall, motion246 and sweep247. The independent trace in oklab_zones.py groups common strokes by the six readout boxes in the glance test. Keep the 0.002 visibility threshold, OKLab distance below 2 on the scale of 100, and the first state as anchor. Match the static report count before interpreting the peaks. Repeat with the complete motion sequence after integration.
+
 ## Motion plan
 
 From `mod.rs` and `scene.rs` on the branch, unless marked "proposal". A beam has no inertia: light switches on its own frame. Only what the housing reflects moves like a thing.

@@ -43,6 +43,8 @@ You send it back when:
 
 ## Settled decisions
 
+- Keep all three R4g cases and their exposed seats together as in full294. The curved glass and phosphor bed stay registered on both cuts. Only the compact studio turns its four short strips. The independent 5K verification sits outside this candidate.
+
 The compact moulding keeps its own near strip arrangement across both variants. Preserve the glass curvature, window position and shared key travel. Measure the long narrow faces under all three keys as well as checking the lip and seat. See the compact trial of 23 December in HISTORY.md.
 
 - **Case and screen.** Message 361 makes the outer housing optional for every view. Keep the same image position, bowed opening and 4.4 px inner seat with it off. Use the shared Housing setting. The existing Bezel choice controls the finish. Check both states over the dimmed car and a bright bonnet at the same scale.

@@ -120,3 +120,7 @@ The exposure-only change at 6a26dfe4 reduced the peak of the three daylight keys
 ### 2026-12-23 · Compact corner reflections
 
 The full273 run at a9b6f103 stopped on small_k2. The long faces were at the left, top and bottom edges of the compact mould. Original and partial files are separate in before269 and before289. Trial288 moved the shortened strips. Its arc arrangement gave 6.02 to 1 on the outer rim and was rejected. Trial290 compared six more arrangements. Trial291 measured the two strongest at 320 samples over all three illumination directions. Its wide setting held 10.19 to 1 or better on each edge and 2 percent even area on each trial key. The other setting reached 11 percent on its second light. See trial291/small/trial.log, eval.txt and beam.png. Test the compact and wide studios for independent angles with an unchanged key swing. The study does not substitute for the final asset checks.
+
+### 23 December 2026 · All six cases in one review
+
+At 2947587c the wide and hood masters stayed the same. Both compact cuts finished after four strip lights moved. The 23 focused tests and Clippy passed locally. Production ended at 09:24 UTC. See masters/v42/full294/all.log, profiles200.log and PLATE-REVIEW-20261223.md. The 38 new pictures went to hardware review at 09:39 UTC in message 738. The assembly checks use the board graphics over these plates. The 5K diagnostic, the old goldens and live motion are separate.
