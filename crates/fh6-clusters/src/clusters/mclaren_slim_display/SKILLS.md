@@ -2,6 +2,21 @@
 
 What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
+## Adjacent frames and material review, 23 December
+
+The lighting comparison in masters/v42/studio1/film uses the earlier shell. The wider source softened the reflection but the projected car and the lower return still lack relief. Inspect studio2/film at 1:1 before transferring a setup. Preserve the independent fitted seat geometry from ac18fab0, then recheck the red emitter against the folded carbon. Compare both cases under identical lighting.
+
+Use boards/v4_2_codex/adjacent58 for the four matched 96 mph pairs. The same drawn needle, speed and engine scale stand in both pictures, which isolates the gear and strip. Run the board preflight with `--before`, `--shift`, `--on` and `--off`. The accepted before-frame proof excludes any gain from the rising wedge. Recheck in motion on the actual hardware.
+
+| View | Changed 4K pixels at 1.5 to 1 or more | Gear contrast just below shift | Pearl contrast across all four phases |
+|---|---:|---:|---:|
+| Sport | 17,024 | 8.5 | 5.2 |
+| Track | 31,936 | 8.5 | 3.8 to 4.0 |
+| Folded | 15,232 | 10.3 | 4.8 |
+| Compact | 26,016 | 9.0 | 5.0 |
+
+Keep the manufacturer artwork slot completely clear before placing the narrower pearl. Board 406 approves 0.50 for these views. The approved letters stand under FACES.md. Preserve uppercase MPH.
+
 ## Skills by step
 
 | Step | Load | For this dash |

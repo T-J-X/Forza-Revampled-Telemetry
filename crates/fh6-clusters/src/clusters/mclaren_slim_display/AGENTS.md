@@ -70,13 +70,13 @@ All 2026-12-09, in the orch-supercar chat unless it says otherwise.
 
 ## The rev limiter
 
-Track and slim use three equal blocks. Green grows from 0.75 to 0.93 of shift rpm, red from 0.93 to 1.00 (RL21, original hardware). Blue lights in full on the shift frame. These colours stay fixed across brands. The end lamp alone flashes on the limiter, 26 x 22 on Track and 26 x 18 on slim. Read light_rpm() for the lights, limiter_held for the steady reduction and limiter_light_on(limiter_style) for the flash.
+Track and slim use three equal blocks. Green grows from 0.75 to 0.93 of shift rpm, red from 0.93 to 1.00 (RL21, original hardware). Blue lights in full on the shift frame. Use 0.55 linear drive for the active blocks and the rising Sport sector until then, 1.00 at shift and an absolute 0.60 on the held limiter. The permanent orange track remains lit. These colours stay fixed across brands. The end lamp alone flashes on the limiter, 26 x 22 on Track and 26 x 18 on slim. Read light_rpm() for the lights, limiter_held for the steady reduction and limiter_light_on(limiter_style) for the flash.
 
 Both faces use the same red emitter, #FF5445. The 60% drive is linear. Judge it against the empty strip above the block, clear of its green and blue neighbours, as directed in 313. Keep the full-frame audit with the separate measurement.
 
 On Track and slim the bright sector ends exactly at the live cut. The numeral beyond it keeps its printed red. A fixed continuation no brighter than 40% of the red rail reaches that last mark. The small white cut tick uses the scale ink. No sweep, flash or moving accent enters the continuation. See photo 05 and Lead Design ruling 277.
 
-Review stills use TJX's original three-letter pearl mark, with the standard fit and a single linear gain of 0.60 at full face light. Keep driven-car and menu behaviour in the live display.
+Review stills use TJX's original three-letter pearl mark, with the standard fit and a single linear gain of 0.50 at full face light (board 406). Measure the pearl again in the mounted display. The glance ceiling is about 5.5 to 1. Keep driven-car and menu behaviour in the live display.
 
 Historical build v3.3, superseded by v4.2:
 

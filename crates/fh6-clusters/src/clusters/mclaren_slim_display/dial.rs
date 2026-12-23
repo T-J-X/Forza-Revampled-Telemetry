@@ -162,6 +162,9 @@ impl Instruments {
             points[i] = v * (START + 0.12);
             points[33 - i] = v * (START - rise * (START - INNER));
         }
+        // The rising wedge has its own drive. Dimming the entire orange
+        // ring here would erase the permanent wake visible in photo 09.
+        let gain = self.stage.cue_gain();
         let stage3 = 0.93 * shift;
         let hot = Color::linear(1., 0.115, 0.012, 1.).intensity(gain);
         let gradient = Gradient::conic(Vec2::ZERO, angle(0.))
@@ -289,6 +292,25 @@ mod tests {
         assert!(ahead().luminance() <= 0.20);
         assert!(live(1.).luminance() / ahead().luminance() > 2.);
         assert!((live(0.6).luminance() / live(1.).luminance() - 0.6).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_inner_sector_steps_up_without_dimming_the_outer_band() {
+        use super::super::readout::Stage;
+        let sample = |rpm| {
+            Stage::from_signals(&Signals {
+                rpm,
+                shift_rpm: 8439.,
+                limiter_rpm: 8700.,
+                ..Signals::default()
+            })
+        };
+        let last = sample(8438.99);
+        let due = sample(8439.);
+        assert_eq!(last.gain, due.gain);
+        let low = live(last.cue_gain()).luminance();
+        let high = live(due.cue_gain()).luminance();
+        assert!((high + 0.05) / (low + 0.05) > 1.5);
     }
 
     #[test]

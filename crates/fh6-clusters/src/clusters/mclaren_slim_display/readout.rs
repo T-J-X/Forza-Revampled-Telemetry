@@ -470,7 +470,10 @@ mod tests {
                     assert!((got - want).abs() < 0.00001);
                 }
             }
-            assert_eq!(at(0.9999).fill[2], 0.);
+            let last = at(0.9999);
+            assert_eq!(last.fill[2], 0.);
+            assert_eq!(last.cue_gain(), 0.55);
+            assert_eq!(at(1.).cue_gain(), 1.);
             assert_eq!(at(1.).gain, 1.);
         }
     }
@@ -495,6 +498,7 @@ mod tests {
                 tm.boost_psi = if s.on_limiter { 1.09 } else { 1.14 } / PSI_TO_BAR;
                 r.update(&s, &tm, 1. / hz);
                 assert_eq!(r.rpm(), 8665.);
+                assert_eq!(r.stage.cue_gain(), 0.60);
                 assert_eq!(r.power, 700);
                 assert_eq!(r.left, Left::Bar(11));
                 assert_eq!(

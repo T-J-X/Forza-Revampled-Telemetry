@@ -63,6 +63,19 @@ impl Screen {
     }
 }
 
+impl Stage {
+    /// The fixed ring and the needle keep their normal brightness. Only
+    /// the three lamps and the inner sector build towards the shift.
+    /// The limiter drive is absolute, including during ignition cuts.
+    pub(super) fn cue_gain(self) -> f32 {
+        if self.white_gear {
+            self.gain
+        } else {
+            0.55
+        }
+    }
+}
+
 /// Face light applies to the permanent print. Keep a separate path
 /// for the pointer, illuminated ribbon, speed and changing readings.
 pub(super) fn paper(light: FaceLight, code: u32) -> Color {
@@ -106,7 +119,7 @@ impl Instruments {
                 if lit > 0.001 {
                     p.fill(
                         &Shape::rect(panel.block(i, lit)),
-                        panel.light(i, self.stage.gain).fade(opacity),
+                        panel.light(i, self.stage.cue_gain()).fade(opacity),
                     );
                 }
             }
@@ -449,12 +462,27 @@ mod tests {
     }
 
     #[test]
-    fn both_red_emitters_use_the_same_dye_at_both_drives() {
-        for drive in [1., 0.60] {
+    fn both_red_emitters_use_the_same_dye_at_each_drive() {
+        for drive in [0.55, 1., 0.60] {
             let red = rgb(0xff5445).intensity(drive);
             assert_eq!(Screen::Track.light(1, drive), red);
             assert_eq!(Screen::Strip.light(1, drive), red);
             assert!((red.luminance() + 0.05) / 0.05 >= 3.);
+        }
+    }
+
+    #[test]
+    fn the_last_build_frame_has_headroom_even_with_the_red_block_full() {
+        let last = panel(8149.99, false).stage;
+        let due = panel(8150., false).stage;
+        assert!(last.fill[1] > 0.9999);
+        assert_eq!((last.fill[2], due.fill[2]), (0., 1.));
+        for face in [Screen::Track, Screen::Strip] {
+            for i in [0, 1] {
+                let lo = face.light(i, last.cue_gain()).luminance();
+                let hi = face.light(i, due.cue_gain()).luminance();
+                assert!((hi + 0.05) / (lo + 0.05) > 1.5);
+            }
         }
     }
 
@@ -470,8 +498,8 @@ mod tests {
                 let b = screen.block(i, hold.stage.fill[i]);
                 assert!(b.max.x < hot.min.x);
                 assert_eq!(screen.block(i, shift.stage.fill[i]), b);
-                let high = screen.light(i, shift.stage.gain);
-                let low = screen.light(i, hold.stage.gain);
+                let high = screen.light(i, shift.stage.cue_gain());
+                let low = screen.light(i, hold.stage.cue_gain());
                 assert!((low.luminance() / high.luminance() - 0.6).abs() < 1e-5);
                 if i > 0 {
                     assert!((b.min.x - screen.block(i - 1, 1.).max.x - 1.5).abs() < 0.0001)

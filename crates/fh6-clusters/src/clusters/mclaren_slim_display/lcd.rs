@@ -592,7 +592,7 @@ mod tests {
             View::Hood,
             (3840, 2160),
         );
-        let mut kit = Kit::new(&device, &queue, tokens)?;
+        let mut kit = Kit::new(&device, &queue, tokens.clone())?;
         let (letters, mut dash) = {
             let mut setup = kit.setup(&device, &queue, None);
             (Letters::new(&setup), MclarenSlimDisplay::new(&mut setup))
@@ -676,6 +676,69 @@ mod tests {
             assert_ne!(with_best.1, before.1);
         }
         assert_eq!(slim, record(Screen::Strip, true, FaceLight::Real, &dash));
+
+        // A change of brand must never recolour the calibrated shift
+        // blocks or the Sport sector. Exercise the actual update path
+        // with a paused packet so no test consumes the first race start.
+        use fh6_kit::{Cluster, FontChoice, FrameInput, LimiterStyle, Palette};
+        let cars = fh6_core::CarDatabase::load(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/car_brands/car_brands.json"),
+        )?;
+        let factory = ["FERRARI", "PORSCHE"].map(|key| {
+            Palette::factory(
+                &tokens,
+                cars.brand_palette(key).expect("red brand in catalogue"),
+                "modernDigital",
+            )
+        });
+        let control = Palette::family(&tokens, "modernDigital");
+        let config = AppConfig::default();
+        let packet = Signals {
+            race_on: false,
+            ..dash.sig
+        };
+        for screen in [Screen::Cockpit, track, Screen::Strip] {
+            let mut steps = |palette: &Palette| {
+                [(8149.99, false), (8150., false), (8600., true)].map(|(rpm, held)| {
+                    let signals = Signals {
+                        rpm,
+                        on_limiter: held,
+                        limiter_held: held,
+                        ..packet
+                    };
+                    dash.update(&FrameInput {
+                        telemetry: &tm,
+                        signals: &signals,
+                        dt: 0.,
+                        t: 0.,
+                        config: &config,
+                        palette,
+                        tokens: &tokens,
+                        fonts: FontChoice {
+                            display: letters.strong,
+                            text: letters.regular,
+                            wide: letters.wide,
+                        },
+                        logo: &logo,
+                        view: if matches!(screen, Screen::Cockpit) {
+                            View::Cockpit
+                        } else {
+                            View::Hood
+                        },
+                        limiter_style: LimiterStyle::Strobe,
+                        reduced_flash: false,
+                    });
+                    record(screen, true, FaceLight::Real, &dash)
+                })
+            };
+            let expected = steps(&control);
+            assert_ne!(expected[0].1, expected[1].1);
+            assert_ne!(expected[1].1, expected[2].1);
+            for red in &factory {
+                assert_ne!(red.primary, control.primary);
+                assert_eq!(expected, steps(red));
+            }
+        }
         Ok(())
     }
 }

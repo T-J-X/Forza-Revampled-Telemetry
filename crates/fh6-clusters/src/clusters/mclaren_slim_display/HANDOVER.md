@@ -2,6 +2,8 @@
 
 ## Status on 23 December 2026
 
+The corrected seats in ac18fab0 passed all nine GitHub jobs. The first lighting studies use the earlier source geometry. Transfer only the selected material and light values. See SKILLS.md for the controlled board pairs, the 0.50 pearl and the outstanding folded red check.
+
 The first rim pass 254d5b39 is green. Use the later seated_sheets for all renders. They correct the backing visible past the outer edge of the bare bezel. Verify the fitted plate after lighting and before mounting it. The first two design archives are in the private master backup per message 394.
 
 6502db09 passed all GitHub checks. Message 361 approved the Housing row for this dash. The working recipe adds four parallel rim sets. Switch the complete sets in place, including the open and folded faces during the turn. Keep the dial and black lip on the screen. Show both modes at full size with the plate request. The housing study lives under boards/v4_2_codex/seating361C. See TASK.md for progress on light and the folded carbon rail.
@@ -51,7 +53,7 @@ A test is evidence only for the named part. The final pictures, sequence and har
 | RL9 | The first eligible sample sets the stage immediately, including a direct entry at 100%. | Confirm first lit frame and any skipped samples. |
 | RL10 | The test releases the held look on a gear change while the engine falls. | Check the configured hysteresis and frames 42 to 44 live. |
 | RL11 | The v4.2 revision60 samples give 0.602, 0.601 and 0.602 of shift light on the three blocks. | Recheck shift against the last build frame and the lamp against 4.5. Check both red blocks against their black surround. |
-| RL12 | The blind read identified all eight shift states on the storyboard. | Blind read of actual sequence and 960 × 540 images. |
+| RL12 | The blind read identified all eight shift states on the storyboard. The smallest step exceeded 15,000 pixels on the fixed-speed board. Paused packet tests give identical display commands for the family, Ferrari and Porsche palettes. | Blind read of actual sequence and 960 × 540 images. |
 | RL13 | Only the end lamp takes the clock. The intended windows are 26 × 22 on Track and 26 × 18 folded. The ring lens follows the live cut, bounded by 42 × 42 in the geometry test. | Audit the full strobe sequence, dimensions, red pixels and exclusivity. |
 | RL14 | The phase test covers strobe, steady and breath selection through the common kit. | Audit reduced flash, rate and depth from rendered motion. |
 | RL15 | The last complete division lies above the cut. The live sector ends at the limiter, marked in white. The printed red continuation is fixed at 37.5% of the resting rail. The last numeral retains its own print. See ruling 277 and photo 05. | Check each layout at the cut and after a limiter change. |

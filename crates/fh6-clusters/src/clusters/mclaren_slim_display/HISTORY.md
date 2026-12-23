@@ -109,3 +109,9 @@ The layout helper correction passed GitHub run 51207262398. Message 361 confirme
 ## Checking the edge of the back sheet, 23 December 2026
 
 The seat in 254d5b39 matched at every station and all nine GitHub checks passed. The independently scaled polariser still showed outside that seat. Both layers now follow the local land. A new test checks the glass and backing polygons, including the straight spans between vertices. All 15 assembly checks and Clippy passed. The four housing pairs and their earlier sources went to the private Drive backup in message 394.
+
+## Shift brightness and film comparisons, 23 December 2026
+
+GitHub passed the revised seat in ac18fab0. Studio 1 softened the cover reflection but left the car and the lower trim too flat. The next study tests a lower key and two finishes. The approved pearl drive is 0.50 across all layouts.
+
+The growing Sport sector and the first two strip emitters now use 55 percent light before shift. The steady limiter uses 60 percent of peak. The last build frame is held against the shift at 96 mph in adjacent58. All four pairs passed the area check. With the two red factory palettes the recorded commands matched the reference across three phases on Sport, Track and Folded. All 60 local tests and Clippy passed. The folded red contrast needs another check on the final plate.
