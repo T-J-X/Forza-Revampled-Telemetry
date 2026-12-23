@@ -1088,7 +1088,8 @@ fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32,
 /// none) → `plate-study/<car>/<option>_<dash>.png`, plus the overlay alone (premultiplied) as
 /// `ov_<option>.png` and each dash alone at its own size and place as `mask_<dash>.png` for
 /// measuring. `"options"` (a list of option names) renders only those, with no masks; `"style"` is
-/// the plate's style by its config name (`"CarbonFrosted"` when absent), and `"model"` the car's
+/// the plate's style by its config name (`"CarbonFrosted"` when absent), `"strength"` how much it
+/// hides in percent (100 when absent; less dims the car's own dials), and `"model"` the car's
 /// name, which the learned plate's width goes by. A car with the dashes is cropped to
 /// [`STUDY_CROP`], one without to [`plate_crop`]; `crop.txt` says which.
 pub fn plate_study(
@@ -1190,17 +1191,27 @@ pub fn plate_study(
             Some(style) => style.parse().map_err(|e| format!("plate study: {name}: {e}"))?,
             None => ScrimStyle::CarbonFrosted,
         };
+        let strength = match &car["strength"] {
+            serde_json::Value::Null => 100,
+            pct => pct
+                .as_i64()
+                .and_then(|pct| i32::try_from(pct).ok())
+                .filter(|pct| (0..=100).contains(pct))
+                .ok_or_else(|| {
+                    format!("plate study: {name}: \"strength\" is a whole number from 0 to 100, not {pct}")
+                })?,
+        };
         let options = [
             ("stock", empty, 0, shipped),
-            ("nofit", empty, 100, shipped),
-            ("learned", learned, 100, shipped),
-            ("fill100lip", fill, 100, shipped),
-            ("left", fill, 100, shipped.swung(-1.0)),
-            ("right", fill, 100, shipped.swung(1.0)),
-            ("fill100", fill, 100, shipped.with_lip_shadow(0.0)),
+            ("nofit", empty, strength, shipped),
+            ("learned", learned, strength, shipped),
+            ("fill100lip", fill, strength, shipped),
+            ("left", fill, strength, shipped.swung(-1.0)),
+            ("right", fill, strength, shipped.swung(1.0)),
+            ("fill100", fill, strength, shipped.with_lip_shadow(0.0)),
             // The shipped look on the dials' own shapes (circles and rounded rectangles, no arch):
             // the lip shadow falls back to its level band there.
-            ("hug100lip", hug, 100, shipped),
+            ("hug100lip", hug, strength, shipped),
         ];
         if let Some(unknown) = only
             .iter()

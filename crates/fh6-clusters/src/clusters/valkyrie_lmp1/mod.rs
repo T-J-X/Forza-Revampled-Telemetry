@@ -14,11 +14,11 @@
 //! the anodised window bezel, the LED partition and pod housings, the unlit LED caps and the
 //! knurled encoders, one render per key-light azimuth (−135°, −160°, −110°) crossfaded by the
 //! virtual light (lateral G swings it 25°). Without the files it draws a flat procedural face.
-//! The OSD's Housing row (config `"Housing": {"ValkyrieLmp1": false}`) turns the face off: the screen, the lit lights and
+//! The OSD's row Outside frame (config `"Housing": {"ValkyrieLmp1": false}`) turns the face off: the screen, the lit lights and
 //! the encoder arcs then float on black.
 //!
 //! Glance ranks:
-//! 1. The gear (`race` Saira Condensed 800, cap 168) at the dial's centre, and the ten shift
+//! 1. The gear (Barlow Condensed 700, leaning like the car's figures, cap 168) at the dial's centre, and the ten shift
 //!    lights: 76 × 30 lenses, filling outside-in (the two shoulder singles first, then the eight's
 //!    pairs onto the centre) in the family's blue, all ten in its violet at the shift point, on a
 //!    car of any brand: in a red brand's own colour the last lights before the shift would be the
@@ -72,7 +72,7 @@
 //! that scale into the hood envelope.
 use crate::common::bezel::{level_alpha, on_screen};
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone_at, LogoPrint, LogoVariant};
 use crate::common::race::{AlarmColumn, AlarmLamp, AlarmSide};
 use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::common::speed::TabularSpeed;
@@ -81,7 +81,7 @@ use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
-    deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
+    deg, vec2, Affine, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
     ImagePaint, Layout, LimiterStyle, Logo, LogoZone, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals,
     Smoothed, Stroke, TextStyle, TickRing, Tokens, VAlign, Vec2, View, LIMITER_IN_PCT,
 };
@@ -99,6 +99,11 @@ const LIMITER_CORE: LimiterCore = LimiterCore {
 };
 /// Scale of the layout in the hood view (the recipe renders the hood face at this scale).
 const HOOD_SCALE: f32 = 0.7;
+/// How far the big figures lean (the tangent of 8 degrees), as on the car's screen.
+const FIGURE_SLANT: f32 = 0.14;
+/// Spacing of the words on the screen (em). The print on the wheel's face keeps the wide spacing of
+/// engraved capitals.
+const WORD_TRACKING: f32 = 0.02;
 /// The wheel face's parallax at full lateral G (px). The data on the screen stays.
 const PARALLAX_FACE: f32 = 4.0;
 /// The Blender renders' key-light azimuths (degrees), in file order k0, k1, k2.
@@ -109,13 +114,8 @@ const BAKED_GAIN: f32 = 0.55;
 /// The encoder arcs' share of their role's light, so the rank-4 encoders sit under the rank-3
 /// rev arc in the squint view (panel finding).
 const ENCODER_LIGHT: f32 = 0.55;
-/// A gap in `dt` longer than this (s) means the stream paused (the host caps `dt` at 0.1 s), so
-/// the next frame shows the engaged gear at rest instead of replaying an entry (as BoschDdu).
-const RESUME_DT: f32 = 0.09;
 /// The red band's opacity below the limiter.
 const RED_BAND_ALPHA: f32 = 0.55;
-/// The speed's ghost 8s as seen on screen.
-const GHOST_8: f32 = 0.03;
 /// Unlit lenses as seen on screen (the procedural face only; the render carries its own caps).
 const UNLIT_LENS: f32 = 22.0 / 255.0;
 /// Labels (RPM x1000, POWER, PEDALS) as seen on screen.
@@ -265,6 +265,8 @@ mod g {
     pub const NUMERAL_CAP: f32 = 26.0;
     /// The RPM x1000 label (cap middle).
     pub const RPM_LABEL: Vec2 = vec2(0.0, 124.0);
+    /// Half the width of its words, "rpm ×1000".
+    pub const RPM_LABEL_HALF_W: f32 = 50.0;
     /// Small labels.
     pub const LABEL_CAP: f32 = 16.0;
     /// The gear (cap middle).
@@ -284,7 +286,7 @@ mod g {
     /// See [`POWER`].
     pub const POWER_CAP: f32 = 56.0;
     /// See [`POWER`].
-    pub const POWER_UNIT: Vec2 = vec2(414.0, -46.0);
+    pub const POWER_UNIT: Vec2 = vec2(419.0, -46.0);
     /// See [`POWER`].
     pub const POWER_UNIT_CAP: f32 = 20.0;
     /// See [`POWER`].
@@ -344,6 +346,19 @@ mod g {
     pub fn tunnel_r(k: usize) -> f32 {
         let t = (k + 1) as f32 / TUNNEL_RINGS as f32;
         TUNNEL_R[0] + (TUNNEL_R[1] - TUNNEL_R[0]) * t.powf(TUNNEL_POW)
+    }
+
+    /// Half the opening (radians) at the foot of a tunnel ring of radius `r` and `width`: it ends
+    /// 10 px beside the words under the gear, or runs right round where it passes them by.
+    pub fn tunnel_gap(r: f32, width: f32) -> f32 {
+        const AIR: f32 = 10.0;
+        let words = RPM_LABEL - DIAL_C;
+        let above = words.y - LABEL_CAP * 0.5 - AIR - width * 0.5;
+        if r <= above {
+            return 0.0;
+        }
+        let beside = ((RPM_LABEL_HALF_W + AIR) / r).min(1.0).asin();
+        (above / r).acos().min(beside)
     }
 
     /// The wheel face's bounds.
@@ -505,7 +520,7 @@ fn dial_angle(t: f32) -> f32 {
     deg(g::DIAL_START + g::DIAL_SWEEP * t.clamp(0.0, 1.0))
 }
 
-/// The clear distance (px) between neighbouring numeral centres on the dial: a two-digit tabular
+/// The clear distance (px) between neighbouring numeral centres on the dial: a two-digit
 /// numeral (about 1.42 caps wide) and a 6 px gap.
 const NUMERAL_PITCH: f32 = g::NUMERAL_CAP * 1.42 + 6.0;
 
@@ -548,12 +563,9 @@ pub struct ValkyrieLmp1 {
     plates: [Option<[ImageId; 3]>; 2],
     envelopes: [Rect; 2],
     tracking: f32,
-    /// The wheel face is drawn (the OSD's Housing row); off, the screen and the lights float on
+    /// The wheel face is drawn (the OSD's row Outside frame); off, the screen and the lights float on
     /// black.
     face: bool,
-    /// True until the first update: a freshly built cluster (a view switch rebuilds it) snaps the
-    /// gear instead of animating an entry for a shift that did not happen.
-    fresh: bool,
     /// The limiter look of the dial and the tunnel (`Signals::limiter_held`: the car's limiter and
     /// half a second after its last frame), so an engine bouncing off the limiter never flickers
     /// them.
@@ -589,9 +601,12 @@ impl ValkyrieLmp1 {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 800, false).unwrap_or(display),
-            digits: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            // The car's own screen sets narrow, leaning figures (P3: a 0 is 0.45 as wide as high,
+            // an N 0.6); Barlow Condensed is the nearest of the pack to them, its wider sister
+            // sets the words.
+            gear: setup.fonts.find("Barlow Condensed", 700, false).unwrap_or(display),
+            digits: setup.fonts.find("Barlow Condensed", 700, false).unwrap_or(display),
+            label: setup.fonts.find("Barlow Semi Condensed", 600, false).unwrap_or(text),
             role_display: display,
             wide: setup.fonts.role(FontRole::Wide),
         };
@@ -648,7 +663,6 @@ impl ValkyrieLmp1 {
             envelopes: [t.layout.cockpit_envelope, t.layout.hood_envelope],
             tracking: t.type_scale.label_tracking,
             face: true,
-            fresh: true,
             limiter: false,
             light_moving: false,
             power_settling: false,
@@ -693,10 +707,6 @@ impl Cluster for ValkyrieLmp1 {
     fn update(&mut self, input: &FrameInput<'_>) {
         let dt = input.dt.max(0.0);
         let sig = *input.signals;
-        // A fresh build, a race edge (the OSD closing, a menu) or a gap in the stream shows the
-        // engaged gear at rest.
-        let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
-        self.fresh = false;
         self.sig = sig;
         self.limiter = sig.limiter_held;
         self.palette = *input.palette;
@@ -705,7 +715,7 @@ impl Cluster for ValkyrieLmp1 {
         self.face = crate::housing::shown(input.config, ClusterTheme::ValkyrieLmp1);
         if input.fonts.display != self.faces.role_display {
             // A picked font drives the numerals; going back to the default restores the dash's
-            // own Saira Condensed faces.
+            // own faces.
             self.faces = if input.fonts.display == self.own_faces.role_display {
                 self.own_faces
             } else {
@@ -753,12 +763,8 @@ impl Cluster for ValkyrieLmp1 {
             LimiterStyle::Steady,
         );
         self.limiter_lamps.update(&sig, dt, input.limiter_style);
-        if snap {
-            self.gear.snap(sig.gear);
-        } else {
-            // Steady on the limiter in every style: the flash is the strip's (RL20).
-            self.gear.update(sig.gear, 0.0, dt);
-        }
+        // Steady on the limiter in every style: the flash is the strip's (RL20).
+        self.gear.update(sig.gear, 0.0, dt);
         self.speed.update(sig.speed);
 
         // A new car starts a new power peak.
@@ -1004,7 +1010,14 @@ impl ValkyrieLmp1 {
             } else {
                 roles.ink.with_alpha(on_screen(TUNNEL_UNLIT))
             };
-            p.fill(&Shape::ring(g::DIAL_C, g::tunnel_r(k), width), color);
+            let r = g::tunnel_r(k);
+            let gap = g::tunnel_gap(r, width);
+            let ring = if gap > 0.0 {
+                Shape::arc(g::DIAL_C, r, width, deg(90.0) + gap, deg(360.0) - 2.0 * gap, Cap::Butt)
+            } else {
+                Shape::ring(g::DIAL_C, r, width)
+            };
+            p.fill(&ring, color);
         }
     }
 
@@ -1047,11 +1060,12 @@ impl ValkyrieLmp1 {
             );
         }
         p.fill(&Shape::circle(at(self.comet.back(0)), 4.0), roles.ink);
-        let label = TextStyle::new(self.faces.label, 14.0)
+        let mut label = TextStyle::new(self.faces.label, 14.0)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Left, VAlign::Baseline);
-        p.text(c + vec2(r + 14.0, r), "G", &label);
+        label.slant = FIGURE_SLANT;
+        p.text(c + vec2(r + 14.0, r), "g", &label);
     }
 
     /// The round rev counter: track, red band, lit arc, ticks, numerals and the label.
@@ -1123,10 +1137,11 @@ impl ValkyrieLmp1 {
             &Shape::Ticks(TickRing::new(g::DIAL_C, g::TICK_R, start, sweep, top + 1).minor(g::TICK_MAJOR, 4.0)),
             roles.ink.with_alpha(on_screen(TICK_ALPHA)),
         );
-        let numeral = TextStyle::new(self.faces.digits, g::NUMERAL_CAP)
+        // The dial's numerals lean like the figures, as on the car (P3).
+        let mut numeral = TextStyle::new(self.faces.digits, g::NUMERAL_CAP)
             .paint(roles.ink.with_alpha(on_screen(NUMERAL_ALPHA)))
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .align(Align::Center, VAlign::CapMiddle);
+        numeral.slant = FIGURE_SLANT;
         let step = numeral_step(top);
         for (k, s) in NUMERALS.iter().enumerate().take(top as usize + 1).step_by(step) {
             let at = Vec2::polar(g::DIAL_C, g::NUMERAL_R, dial_angle(k as f32 / top as f32));
@@ -1134,9 +1149,9 @@ impl ValkyrieLmp1 {
         }
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Center, VAlign::CapMiddle);
-        p.text(g::RPM_LABEL, "RPM x1000", &label);
+        p.text(g::RPM_LABEL, "rpm ×1000", &label);
     }
 
     /// Gear, speed and power.
@@ -1144,40 +1159,49 @@ impl ValkyrieLmp1 {
         let roles = pal.roles;
         // The gear is plain pixels on the screen, without bloom: an OLED pixel does not bloom
         // (Race Dash: no ornamental glow; the direction check's halo over the RPM label is gone).
-        self.gear.draw(p, g::GEAR, self.faces.gear, g::GEAR_CAP, pal);
-        self.speed.draw(
-            p,
-            g::SPEED,
-            self.faces.digits,
-            g::SPEED_CAP,
-            roles.ink,
-            Some(roles.ink.with_alpha(on_screen(GHOST_8))),
-        );
-        let unit = TextStyle::new(self.faces.label, g::UNIT_CAP)
+        p.scoped(|p| {
+            let lean = Affine::translate(-g::GEAR)
+                .then(&Affine::skew_x(-FIGURE_SLANT))
+                .then(&Affine::translate(g::GEAR));
+            p.transform(&lean);
+            self.gear.draw(p, g::GEAR, self.faces.gear, g::GEAR_CAP, pal);
+        });
+        // One figure (118 keeps together), its last digit always in the same place.
+        let mut speed = TextStyle::new(self.faces.digits, g::SPEED_CAP)
+            .paint(roles.ink)
+            .align(Align::Center, VAlign::CapMiddle)
+            .set_figures();
+        speed.slant = FIGURE_SLANT;
+        p.number(g::SPEED, self.speed.value(), 3, &speed, None);
+        let mut unit = TextStyle::new(self.faces.label, g::UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Center, VAlign::CapTop);
-        p.text(g::UNIT, self.sig.unit.label(), &unit);
+        unit.slant = FIGURE_SLANT;
+        p.text(g::UNIT, self.sig.unit.label_lower(), &unit);
 
-        let value = TextStyle::new(self.faces.digits, g::POWER_CAP)
+        let mut value = TextStyle::new(self.faces.digits, g::POWER_CAP)
             .paint(roles.ink)
             .align(Align::Right, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.digits));
+        value.slant = FIGURE_SLANT;
         p.number(g::POWER, self.power_value, 4, &value, None);
-        let unit = TextStyle::new(self.faces.label, g::POWER_UNIT_CAP)
+        let mut unit = TextStyle::new(self.faces.label, g::POWER_UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Left, VAlign::CapMiddle);
+        unit.slant = FIGURE_SLANT;
         let unit_label = match self.sig.power_unit {
-            PowerUnit::Hp => "HP",
-            PowerUnit::Kw => "KW",
+            PowerUnit::Hp => "hp",
+            PowerUnit::Kw => "kW",
         };
         p.text(g::POWER_UNIT, unit_label, &unit);
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Center, VAlign::CapTop);
-        p.text(g::POWER_LABEL, "POWER", &label);
+        p.text(g::POWER_LABEL, "Power", &label);
     }
 
     /// The engineer trace: the last 4 s (3 s in the hood), newest on the right.
@@ -1230,14 +1254,14 @@ impl ValkyrieLmp1 {
         }
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Right, VAlign::CapTop);
         // Right-aligned on the trace's right edge, so the caption ends inside the window
         // (closing review: centred, it ran past the window's edge).
         let text = if vi == 1 {
-            "THR BRK STR · 3 S"
+            "THR BRK STR · 3 s"
         } else {
-            "THR BRK STR · 4 S"
+            "THR BRK STR · 4 s"
         };
         p.text(g::TRACE_LABEL, text, &label);
     }
@@ -1272,32 +1296,27 @@ impl ValkyrieLmp1 {
     /// the car's logo loads. The hood view has room for the logo zone only: the car's image, or
     /// the name it falls back to (TJX, 2026-11-29: the custom name must be able to show).
     fn draw_chin(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let level = level_alpha(LABEL_ALPHA, self.face);
+        let print = LogoPrint::new(on_screen(LABEL_ALPHA), self.face);
         if self.view == View::Hood {
             if !self.logo.loading {
-                p.scoped(|p| {
-                    p.set_opacity(level);
-                    logo_zone(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal);
-                });
+                logo_zone_at(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal, print);
             }
             return;
         }
         let loading = self.logo.loading;
         // Without a logo image or brand the logo zone shows the custom name itself: never twice.
         let zone_shows_name = !loading && self.logo.image.is_none() && self.logo.brand_name.trim().is_empty();
-        p.scoped(|p| {
-            p.set_opacity(level);
-            if !zone_shows_name {
-                let style = LogoStyle {
-                    text: pal.roles.ink_label.into(),
-                    ..LogoStyle::new(self.faces.wide)
-                };
-                fh6_kit::logo::draw(p, g::NAME, &self.name, &style);
-            }
-            if !loading {
-                logo_zone(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal);
-            }
-        });
+        if !zone_shows_name {
+            let ink = pal.roles.ink_label.with_alpha(level_alpha(LABEL_ALPHA, self.face));
+            let style = LogoStyle {
+                text: ink.into(),
+                ..LogoStyle::new(self.faces.wide)
+            };
+            fh6_kit::logo::draw(p, g::NAME, &self.name, &style);
+        }
+        if !loading {
+            logo_zone_at(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal, print);
+        }
     }
 
     /// The encoders' data arcs and labels: pedals (throttle outer, brake inner) on the left,
@@ -1420,11 +1439,12 @@ mod tests {
                 "{r:?} in the window"
             );
         }
-        // Three tabular Saira Condensed 700 cells are 2.13 caps wide.
-        let speed_right = g::SPEED.x + g::SPEED_CAP * 2.13 * 0.5;
+        // Three of the widest Barlow Condensed 700 digits with their air are 2.24 caps wide, and
+        // they lean 0.14.
+        let speed_right = g::SPEED.x + g::SPEED_CAP * (2.24 + 0.14) * 0.5;
         assert!(speed_right < g::DIAL_C.x - outer, "speed clear of the dial");
         assert!(g::TRACE.min.x > g::DIAL_C.x + outer, "trace clear of the dial");
-        let speed_left = g::SPEED.x - g::SPEED_CAP * 2.13 * 0.5;
+        let speed_left = g::SPEED.x - g::SPEED_CAP * (2.24 + 0.14) * 0.5;
         assert!(speed_left > g::WINDOW.min.x, "speed inside the window");
         // The tunnel stays inside the numerals; the friction circle inside the window, below the
         // speed's unit.
@@ -1504,6 +1524,28 @@ mod tests {
         assert!(!c.moving());
         c.update(vec2(f32::NAN, 0.2), 0.0);
         assert_eq!(c.back(0), vec2(0.0, 0.2), "non-finite G reads as 0");
+    }
+
+    #[test]
+    fn the_rings_end_beside_the_words_under_the_gear() {
+        let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        fonts.load_dir(&dir).expect("assets/fonts");
+        let face = fonts.find("Barlow Semi Condensed", 600, false).expect("label face");
+        fonts.ensure_preloaded(face);
+        let words = TextStyle::new(face, g::LABEL_CAP).tracking(WORD_TRACKING);
+        let half = fonts.measure("rpm ×1000", &words).width * 0.5;
+        assert!(half <= g::RPM_LABEL_HALF_W, "the words are {half} px to each side");
+        let foot = g::RPM_LABEL - g::DIAL_C;
+        for k in 0..g::TUNNEL_RINGS {
+            let width = 2.0 + 2.0 * (k + 1) as f32 / g::TUNNEL_RINGS as f32;
+            let r = g::tunnel_r(k);
+            let gap = g::tunnel_gap(r, width);
+            assert!(gap < 0.6, "ring {k} stays a ring: {gap}");
+            let end = vec2(r * gap.sin(), r * gap.cos());
+            let clear = end.x - half >= 9.9 || foot.y - g::LABEL_CAP * 0.5 - (end.y + width * 0.5) >= 9.9;
+            assert!(clear, "ring {k} ends at {end:?}, too near the words");
+        }
     }
 
     #[test]

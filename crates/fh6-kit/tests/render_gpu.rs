@@ -11,15 +11,19 @@ use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::stencil::{GaugeShape, Stencil};
 use fh6_core::{CarDatabase, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
+use fh6_kit::color::srgb_to_linear;
+use fh6_kit::images::{decode_png_mips, MipChain};
 use fh6_kit::logo::{self, CarLogo, LogoIndex, LogoStyle};
 use fh6_kit::math::{vec3, Mat4};
 use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
+use fh6_kit::optics::Dispersion;
 use fh6_kit::perspective::Camera25;
 use fh6_kit::scrim::{draw_scrim, draw_scrim_with, draw_seat, pools, PlateLook, ScrimPlates, Seat, Stand};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
-    Painter, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
+    deg, vec2, Affine, Align, Cap, Color, Environment, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout,
+    Logo, LogoZone, OpticalGlass, Painter, Piece, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle,
+    TickRing, Tokens, VAlign, Vec2,
 };
 
 const W: u32 = 960;
@@ -225,6 +229,48 @@ fn text_under_the_least_size_is_left_out_but_keeps_its_bounds() {
     assert_eq!(bounds[0], bounds[2], "the bounds stay the same either way");
 }
 
+/// A letter's distance field ends 4 texels outside its strokes, and an added weight takes 2 of them.
+/// Small on the screen, that end lies less than half a pixel out, was still covered, and the letter
+/// stood in a grey box (T50Floodlit's labels, 2026-12-22).
+#[test]
+fn a_small_or_heavy_letter_does_not_light_its_box() {
+    let (ctx, mut kit) = setup();
+    let font = kit.fonts().role(fh6_kit::FontRole::Display);
+    // Caps of 5 to 14 target pixels: ems of about 7 to 20.
+    let caps = [10.0_f32, 14.0, 20.0, 28.0];
+    let mut faults = Vec::new();
+    for weight in [0.0, 1.0] {
+        let mut style = TextStyle::new(font, 10.0)
+            .paint(Color::WHITE)
+            .align(Align::Left, VAlign::CapTop);
+        style.weight = weight;
+        let mut bounds = [Rect::from_xywh(0.0, 0.0, 0.0, 0.0); 4];
+        // Twice: the first frame queues the glyphs.
+        let mut img = None;
+        for _ in 0..2 {
+            img = Some(render(&mut kit, &ctx, |p| {
+                for (i, cap) in caps.into_iter().enumerate() {
+                    style.cap = cap;
+                    bounds[i] = p.text(vec2(-300.0 + 160.0 * i as f32, 0.0), "L", &style);
+                }
+            }));
+        }
+        let img = img.expect("rendered");
+        for (cap, b) in caps.into_iter().zip(bounds) {
+            // Between the L's two arms, well clear of both; and on its stem.
+            let clear = at(&img, vec2(b.min.x + 0.85 * b.width(), b.min.y + 0.2 * cap))[3];
+            let stem = (0..8)
+                .map(|x| at(&img, vec2(b.min.x + x as f32 * 0.1 * b.width(), b.min.y + 0.5 * cap))[3])
+                .max();
+            assert!(stem > Some(60), "cap {cap}, weight {weight}: the stem reads {stem:?}");
+            if clear > 0 {
+                faults.push(format!("cap {cap}, weight {weight}: {clear} of 255 beside the stem"));
+            }
+        }
+    }
+    assert!(faults.is_empty(), "{faults:#?}");
+}
+
 #[test]
 fn glass_bloom_blur_and_effects() {
     let (ctx, mut kit) = setup();
@@ -266,6 +312,44 @@ fn glass_bloom_blur_and_effects() {
     assert!(blurred_edge[3] > 0, "blur spreads the layer: {blurred_edge:?}");
     assert!(at(&img, vec2(-600.0, 250.0 - 50.0))[0] > 0, "outer glow");
     assert!(at(&img, vec2(-690.0, -290.0))[3] > 0, "shadow offset beyond the shape");
+}
+
+/// The OSD draws its thumbnails without backdrops: their glass keeps its tint and its rim, and
+/// what else is drawn into that layer stays as it is.
+#[test]
+fn glass_is_drawn_without_a_backdrop_too() {
+    let (ctx, mut kit) = setup();
+    let plate = Shape::round_rect(Rect::from_xywh(-400.0, -300.0, 800.0, 400.0), 48.0);
+    let lens = [Piece::pill(Rect::from_xywh(-300.0, 150.0, 600.0, 160.0)).section(24.0, 30.0, 10.0)];
+    let mut tinted = OpticalGlass::new(&Dispersion::SAPPHIRE);
+    tinted.environment = Environment::Uniform;
+    tinted.env_gain = [0.5; 3];
+    let img = render_named(&mut kit, &ctx, "glass_without_backdrop", |p| {
+        p.set_backdrops(false);
+        p.layer(LayerOptions::glass(16.0), |p| {
+            p.fill(&plate, Glass::default());
+            p.fill(&Shape::circle(vec2(0.0, -100.0), 30.0), Color::WHITE);
+        });
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(
+                &Shape::Blob {
+                    pieces: &lens,
+                    smooth: 0.0,
+                },
+                tinted,
+            );
+        });
+    });
+    let inside = at(&img, vec2(-200.0, -200.0));
+    assert!(inside[3] > 20, "the plate keeps its tint: {inside:?}");
+    let rim = at(&img, vec2(0.0, -299.0));
+    assert!(rim[0] > inside[0], "and its bright top rim: {rim:?}");
+    assert_eq!(at(&img, vec2(0.0, -100.0)), [255; 4], "a white dot on it");
+    let glass = at(&img, vec2(0.0, 156.0));
+    assert!(
+        glass[0] > 0,
+        "optical glass mirrors its surroundings at the rim: {glass:?}"
+    );
 }
 
 #[test]
@@ -1128,6 +1212,133 @@ fn a_cars_brand_logo_decodes_uploads_and_draws() {
         .filter(|&(x, y)| img.pixel(x, y).is_some_and(|px| px[3] > 128))
         .count();
     assert!(lit > 500, "the logo puts pixels on screen ({lit})");
+}
+
+/// A PNG of 64 x 32 px, its left half `left` and its right half `right` (sRGB, opaque).
+fn two_colours(left: [u8; 3], right: [u8; 3]) -> Vec<u8> {
+    let mut texels = Vec::new();
+    for i in 0..64 * 32 {
+        let [r, g, b] = if i % 64 < 32 { left } else { right };
+        texels.extend([r, g, b, 255]);
+    }
+    let mut bytes = Vec::new();
+    let mut encoder = png::Encoder::new(&mut bytes, 64, 32);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().expect("the header");
+    writer.write_image_data(&texels).expect("the texels");
+    writer.finish().expect("the end");
+    bytes
+}
+
+/// A picture that keeps its own colour (TJX's pearl logo) takes from the ink it stands in for
+/// only its light, never its colour: three times the ink's, at most 0.75 (Lead · Design,
+/// 2026-12-22: any darker the pearl turns to silver, any lighter it beats the figures). So it
+/// goes down with its ink, and a dark ink (the shadow of an engraved logo) stays dark at the
+/// opacity it has. Any other picture is painted with the ink.
+#[test]
+fn a_picture_in_its_own_colour_takes_only_the_light_of_the_ink() {
+    let (ctx, mut kit) = setup();
+    let (pink, blue) = ([250, 200, 222], [198, 220, 250]);
+    let chain = decode_png_mips(&two_colours(pink, blue), u32::MAX).expect("the picture decodes");
+    let mut upload = |chain: &MipChain| {
+        kit.images_mut()
+            .upload_mips(&ctx.device, &ctx.queue, chain, "two colours")
+            .expect("the picture uploads")
+    };
+    let theirs = upload(&chain);
+    let ours = upload(&chain.clone().in_own_colour());
+    assert!(kit.images().keeps_colour(ours) && !kit.images().keeps_colour(theirs));
+    let zone = Rect::from_center_size(Vec2::ZERO, vec2(400.0, 200.0));
+    // The linear light of the two halves and the opacity, for a picture painted with `ink`. The
+    // target holds encoded colour times opacity, so the opacity comes out before the decoding.
+    let mut painted = |image, ink: Color| {
+        let img = render(&mut kit, &ctx, |p| {
+            p.fill(&Shape::rect(zone), ImagePaint::new(image, zone).tint(ink));
+        });
+        [-100.0, 100.0].map(|x| {
+            let [r, g, b, a] = at(&img, vec2(x, 0.0)).map(|v| f32::from(v) / 255.0);
+            ([r, g, b].map(|v| srgb_to_linear((v / a.max(1e-3)).min(1.0))), a)
+        })
+    };
+    let own = [pink, blue].map(|c| c.map(|v| srgb_to_linear(f32::from(v) / 255.0)));
+    let mut check = |ink: Color, light: f32, alpha: f32| {
+        for (half, colour) in painted(ours, ink).iter().zip(own) {
+            assert!((half.1 - alpha).abs() < 0.01, "{ink}: opacity {} for {alpha}", half.1);
+            for (seen, texel) in half.0.iter().zip(colour) {
+                let want = texel * light;
+                assert!((seen - want).abs() < 0.02, "{ink}: {seen} for {want} ({:?})", half.0);
+            }
+        }
+    };
+    check(Color::WHITE, 0.75, 1.0);
+    check(Color::linear(0.19, 0.19, 0.19, 1.0), 0.57, 1.0);
+    check(Color::linear(0.05, 0.05, 0.05, 1.0), 0.15, 1.0);
+    // An orange as light as the 0.19 grey: the same picture.
+    let orange = Color::linear(1.0, 0.25, 0.0, 1.0);
+    check(orange.intensity(0.19 / orange.luminance()), 0.57, 1.0);
+    // An ink that is dim by its opacity (the labels' white at 0.47): what the picture may not
+    // have in light it gets in opacity, so on the overlay's clear pixels, where the desktop blends
+    // the encoded colour, it still shows three times what a maker's logo shows there.
+    check(Color::WHITE.with_alpha(0.5), 0.75, 0.934);
+    check(Color::linear(0.1, 0.1, 0.1, 0.5), 0.3, 0.5);
+    check(Color::BLACK.with_alpha(0.8), 0.0, 0.8);
+    // A maker's logo is painted with the ink: no blue in an orange.
+    for (light, _) in painted(theirs, orange) {
+        assert!(light[0] > 0.5 && light[2] < 0.01, "the ink's colour: {light:?}");
+    }
+}
+
+/// A dash can hold TJX's logo to less light than 0.75 (`LogoStyle::own_light`): one with a
+/// Face light does in Dark, where every still part stays at 0.195 or under. A car's logo has its
+/// ink there, whatever that field says. The light is the one on screen: an ink that is dim by its
+/// opacity (the labels') gives the same as an opaque grey that shows as much.
+#[test]
+fn a_dash_can_hold_a_logo_in_its_own_colour_to_less_light() {
+    let (ctx, mut kit) = setup();
+    let white = decode_png_mips(&two_colours([255; 3], [255; 3]), u32::MAX).expect("the picture decodes");
+    let mut upload = |chain: &MipChain| {
+        kit.images_mut()
+            .upload_mips(&ctx.device, &ctx.queue, chain, "white")
+            .expect("the picture uploads")
+    };
+    let theirs = upload(&white);
+    let ours = upload(&white.clone().in_own_colour());
+    let zone = Rect::from_center_size(Vec2::ZERO, vec2(400.0, 200.0));
+    let base = LogoStyle::new(kit.font_choice(None).wide);
+    let grey = |light: f32| Color::linear(light, light, light, 1.0);
+    let label = Color::WHITE.with_alpha(0.47);
+    let mut light = |image, ink: Color, own_light: f32| {
+        let logo = Logo {
+            image: Some(image),
+            ..Logo::default()
+        };
+        let style = LogoStyle {
+            tint: ink,
+            own_light,
+            ..base
+        };
+        let img = render(&mut kit, &ctx, |p| {
+            logo::draw(p, zone, &logo, &style);
+        });
+        srgb_to_linear(f32::from(at(&img, Vec2::ZERO)[1]) / 255.0)
+    };
+    for (image, ink, own_light, want) in [
+        (ours, grey(0.19), base.own_light, 0.57),
+        (ours, grey(0.19), 0.195, 0.195),
+        (ours, grey(0.02), 0.195, 0.06),
+        (theirs, grey(0.6), 0.195, 0.6),
+        (theirs, label, base.own_light, 0.187),
+        (ours, label, base.own_light, 0.561),
+        (ours, label, 0.195, 0.195),
+    ] {
+        let seen = light(image, ink, own_light);
+        assert!(
+            (seen - want).abs() < 0.012,
+            "ink {ink}, at most {own_light}: {seen} for {want}"
+        );
+    }
+    assert_eq!(base.own_light, 0.75);
 }
 
 /// The logo zone in each `LogoZone`: Brand draws the dial alone; Name draws the custom name and

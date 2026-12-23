@@ -42,7 +42,7 @@ Done when: `VERDICTS.md` has a PASS for all four surrounds and the phosphor, and
 ### 3. The code beside R2.5, GPU under 0.5 ms
 Lane: the 3070, a review
 First the answers of item 1 go into the code, and the limiter in the light style Steady: the last piece lit and steady, white-hot, at the level of the strobe's lit frame, and nothing else blinks. It differs from the shift because that piece is dark until the limiter (Lead · Design, 2026-12-22, no. 178). Today the last red segment lights red with the others at the shift: leave it dark there.
-Render both views in four states once, with the new plates and the default Porsche. `main` measured 0.506 ms p50 and 0.512 ms p99 on 2026-12-01; the rework 0.60 ms on its first render, with 36 bars. The new code draws up to 121, but the glass along the lens's edge only, and it is not measured yet: read the GPU time first. The shared Face light setting takes over the levels of frames and print once it is on `main`. No word of 7 px under a small emblem (R0 of R2.1).
+Render both views in four states once, with the new plates and a Porsche (`--car 3667`). `main` measured 0.506 ms p50 and 0.512 ms p99 on 2026-12-01; the rework 0.60 ms on its first render, with 36 bars. The new code draws up to 121, but the glass along the lens's edge only, and it is not measured yet: read the GPU time first. The shared Face light setting takes over the levels of frames and print once it is on `main`. No word of 7 px under a small emblem (R0 of R2.1).
 Done when: both views in four states stand in `POSTS.md` beside the board in force and `bench_lhd.jpg`, each difference is fixed or listed, Lead · Design has said yes to the render, and every state, parked and dimmed too, is under 0.5 ms p50 and p99.
 - Done: no
 
