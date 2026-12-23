@@ -49,6 +49,13 @@ const CENTRE_KEY: &str = "AmgMbuxSupersportCentre";
 const W_PER_HP: f32 = 745.7;
 /// How far the speed and its unit lean (the tangent of 15.6 degrees), as on the car's display.
 const FIGURE_SLANT: f32 = 0.28;
+/// How far the long marks of the side arcs reach outside the arc's radius (px).
+const LONG_MARK: f32 = 14.0;
+
+/// How far the lean carries a corner of a live side value towards its arc (px).
+fn value_lean(g: &Geom) -> f32 {
+    0.5 * FIGURE_SLANT * g.value_cap
+}
 /// Pound-feet per newton-metre.
 const LBFT_PER_NM: f32 = 0.737_56;
 /// First guesses for the arc tops before the car shows its peaks (`RESEARCH.md`): 400 kW, 700 N·m.
@@ -1961,7 +1968,7 @@ impl AmgMbuxSupersport {
             for i in 0..=10 {
                 let d = g.arc_zero_deg - span * i as f32 / 10.0;
                 let a = g.at(g.r_arc + 5.0, d, sgn);
-                let b = g.at(g.r_arc + if i % 5 == 0 { 18.0 } else { 11.0 }, d, sgn);
+                let b = g.at(g.r_arc + if i % 5 == 0 { LONG_MARK } else { 10.0 }, d, sgn);
                 p.fill(&Shape::line(a, b, 1.6), static_ink);
             }
             let fill = fill.clamp(0.0, 1.0);
@@ -2016,7 +2023,9 @@ impl AmgMbuxSupersport {
             // (the fill follows every flicker of the power on the limiter).
             let held_deg = g.arc_zero_deg - span * (shown as f32 / top.max(1.0)).clamp(0.0, 1.0);
             let value_deg = held_deg.clamp(g.arc_top_deg, low);
-            let value_at = g.at(g.r_arc + g.value_off, value_deg, sgn);
+            // 6 px beside the longest marks. The lean carries a corner of the first or last digit
+            // half its height towards the arc, so the value steps out by as much.
+            let value_at = g.at(g.r_arc + g.value_off, value_deg, sgn) + vec2(sgn * value_lean(g), 0.0);
             // The scale's end value makes room for the live one: gone once less than 2 px would be
             // left between them, all there from 8 px on.
             let end_at = g.at(g.r_arc + 24.0, g.arc_top_deg, sgn);
@@ -2245,6 +2254,28 @@ mod tests {
             pk.update(300.0, 1.0 / 60.0);
         }
         assert!((pk.value - 300.0).abs() < 1e-3, "{}", pk.value);
+    }
+
+    #[test]
+    fn the_side_values_stand_clear_of_the_marks_and_inside_the_envelope() {
+        let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        fonts.load_dir(&dir).expect("assets/fonts");
+        let face = fonts.find("Saira Semi Condensed", 600, false).expect("side face");
+        fonts.ensure_preloaded(face);
+        let g = COCKPIT;
+        assert!(g.value_off - LONG_MARK >= 6.0, "6 px beside the long marks");
+        let style = TextStyle::new(face, g.value_cap).tabular().tracking(fonts.tabular_tight(face));
+        for (deg, text) in [
+            (g.arc_top_deg, "2050"),
+            (VALUE_LOW_DEG, "1050"),
+            (VALUE_LOW_DEG, "8888"),
+            (VALUE_LOW_DEG_3, "888"),
+        ] {
+            let inner = g.at(g.r_arc + g.value_off, deg, 1.0).x + value_lean(&g);
+            let outer = inner + fonts.measure(text, &style).width + value_lean(&g);
+            assert!(outer <= 720.0, "{text} at {deg} deg reaches {outer}");
+        }
     }
 
     #[test]

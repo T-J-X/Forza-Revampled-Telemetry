@@ -15,7 +15,7 @@
 //! |---|---|---|---|---|
 //! | T | rev counter | (0, −40) | bezel R 248, dial R 214, raised scale ring R 150–214, hub cap R 20 | ranks 1 and 3: the shift ring (11 lenses at R 231 in the bezel, from 205° over 130°, so only the approach to the shift point and the red zone carry lenses), the scale (240°, ticks to R 204, numerals tucked 5 px inside the bars, cap 32), the needle (tail 26, tip 200), the logo zone on the hub's vertical (160 × 20, 100 below the hub when that clears the window; else 120 × 18, 104 below; else 160 × 20, 84 above; a logo narrower than the Porsche wordmark keeps the wordmark's area and stands up to 40 tall on its line) and "1/min × 1000" under it |
 //! | T·W | gear window | the middle of the scale's dead zone, 116 from the hub, reaching across the numeral-free part of the scale ring | porthole R 70, rim R 76 | rank 1: the gear (cap 96, "10" at 0.76 of it, magnified about 5 % by the low sapphire cyclops) and, from the shift point, the "+" upshift cue beside it in the same window, as on the Carrera |
-//! | L | left tube | (−396, −8), 36 px behind the rev counter's bezel | bezel R 184, dial R 160, scale ring R 112–160 | rank 2 by default: speed (pointer R 126–156, numerals cap 17 tucked inside the bars, digits cap 66) |
+//! | L | left tube | (−396, −8), 36 px behind the rev counter's bezel | bezel R 184, dial R 160, scale ring R 112–160 | rank 2 by default: speed (pointer R 126–156, numerals cap 17 tucked inside the bars, digits cap 58) |
 //! | R | right tube | (396, −8) | as L | rank 4 by default: G (felt force), throttle and brake; the driver greeting while parked |
 //! | FL / FR | outer tubes | (∓612, 16) | bezel R 108, dial R 92 | power and boost by default, read on the visible outer crescent |
 //!
