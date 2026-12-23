@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: plates (rendered lamp by lamp on 2026-12-22, being balanced; board r1.3 has passed)
+- Stage: plates (the second render waits for the card) and board r1.3 in code
 - On the branch, not on `main`: the ring's four states as on board r1.2 (the jewel at the seam strobes, the ring holds at half its light), the settled sand as files out of the recipe, the sand macro, the plate recipe that renders lamp by lamp. `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
 - Out of git until Asset check passes them: the cockpit's plates, cells and jewel, and the sand sheets (`assets/clusters/cymatic_resonance_field/*.png`, untracked). Without them the cluster draws its procedural plate and 2,400 still grains for each figure.
 - **Board r1.3: R0 PASS from Lead · Design, cockpit and hood, 2026-12-22 23:08 UTC, no new board.** Its ten points for the code: `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\review_lead-design\FINDINGS.md` (sand 1.9 times lighter, the ring lights the bars' outer third, the limiter's sand at the ring's hue, a figure holds until 3 % past its border, the lip brightest at the upper left and at least 5 times its lower right, the pane's edges from light to dark, TJX's logo from the file, the hood once over a light bonnet).
@@ -16,12 +16,11 @@
 
 ## Next action
 
-Get the second plate render into the card's line. The first one (23:13 to 23:21 UTC) reads as a photo at 1:1, but these faults need the recipe:
-
-1. **The lip:** no lamp reaches its upper left in the cockpit view, and in the hood the front wall's lamps show through the back of the glass as an even grey card with a hard end at the middle (1.6 % of the part in one tone, so the gate wrote no hood files). Give the edges an even band of light all round and let the flag of `compose.rs` shape it by angle.
-2. **The nut** is mirror chrome with hard black and white bars. The real one (Commons, `Chladni plate 10.jpg`) is satin steel with a fine diamond knurl.
-
-Done on the processor, in `compose.rs`: `Groups::soften` spreads the still lamps on the face (their mirror image was a hard grey rectangle), and `Flag` weights the rim's light by angle. In the cluster, not in the plate: the glass goes darker under a lit cell, the jewel's streak ends 24 px down the face.
+1. **The second plate render** waits in the card's line since 2026-12-22 23:50 UTC (it gives up about 03:50; then queue it again: "Commands" in SKILLS.md). It carries `f820b4b6`: the lip in two even bands of light that a flag shapes round the rim, and a satin nut with a cut knurl. When it is done:
+   - Run the recipe's `--only sand_figures` once more (no card), because the job writes the sand sheets with the old light.
+   - Fit the three flags of each view (`LAMPS_ON_RIM`, `ABOVE_ON_RIM`, `BELOW_ON_RIM`) to the lip's light by angle: upper left .30, front left .12, lower right .03 to .04. That only joins cached renders again.
+   - Gate, 1:1 and 3x, the six states composed with the board's lights, glance, static, flash; the sheet beside TJX's film; then the row to Asset check with FG1 to FG12.
+2. **The cluster draws r1.3 without a plate:** layout, brand rule, sand in the ring's light, throw and hops. Render the stills, look at the mirrored figure (x-scale -1), and measure the CPU cost of the flying grains (two places for each of 2,400 grains; the dash's share is 0.3 ms). The rev numerals stand 22 px from the lip, on the board 24: there the "1" leaves the envelope by 1 px. Move them in Penpot too when the real plate goes under the board.
 
 ## Left, in order
 
@@ -52,7 +51,7 @@ Done when: a sheet beside photos 01 and 02 shows single dotted bars and a bare c
 
 ### 5. Ring, limiter, throw and small box in code
 Lane: a build slot, the 3070
-Built on 2026-12-22: the jewel at the seam (28 px, no glow), the ring in the family's shift token and at half its light while the limiter is held, no stage colours in the top gear, a ring at rest at any steady rpm. Left: its light on the face, and the throw. The throw picks the landing mode from the rpm at landing, not on the gear's frame, and gives each grain its own height and time; no bloom on the grains. No replay after the OSD or a pause: done on 2026-12-22 (`comes_back`). One `preview-export` run serves items 4 and 5.
+Built on 2026-12-22: the jewel at the seam (28 px, no glow), the ring in the family's shift token and at half its light while the limiter is held, no stage colours in the top gear, a ring at rest at any steady rpm. The throw and the hops since board r1.3 (`flight.rs`): every grain its own height and time under one gravity, 34 px at most, and the figure it lands on may change until 60 ms after the gear. The ring lights the ends of the bars (`tint.rs`). Left: its light on the face. No replay after the OSD or a pause: done on 2026-12-22 (`comes_back`). One `preview-export` run serves items 4 and 5.
 Red on GitHub at `2a6553aa` (run 51159051270, `dash_gates`), fixed in code on 2026-12-22; GitHub's run on the new head has to confirm it:
 - `g2_g3` and `the_face_light_changes_the_listed_dashes_and_no_other`: one cause, the nine sand maps were made at load and got new image ids on every build. They are files now.
 - `the_steady_limiter_style_never_flashes`: the ring breathed in the Steady style. It reads the driver's limiter style now.
