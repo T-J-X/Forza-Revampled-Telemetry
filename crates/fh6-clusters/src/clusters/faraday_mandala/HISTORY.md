@@ -171,3 +171,8 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 - Lesson: audit a bounce over its own frames (12 to 41, 42 to 71, 72 to 101). Windows of 60 frames take in the ramps, and the speed's last digit looked as if it flashed.
 - The comments in `mod.rs` and `physics.rs` had grown into a second history: rounds, findings and seats from v14f to v27. They now say only why the code is as it is. The rounds are in this file, the findings under their panels in `HANDOVER.md`. Numbers that lived only in a comment: the regrowth from outside the rim left frames 43 to 46 flat (v16), from the rim it left frame 44 11% lit (v16c); the crest rate was 4 a second from v20 to v25; the printed units read 2.2 to 2.3:1 at a light of 0.19 (v18).
 - `cylinders_known` took the packet's count and ignored it. It takes the setting alone now.
+
+### 2026-12-23 · The housing's border and its light
+- Beside the film the housing read as a tube: a plain roll gives one soft line of light. The film's housing has a rail 2 px high and a groove inside it along its edge, so three fine lines run round it. `cast.rs` has that border now, 5 px wide, over a round shoulder that starts at 32 degrees. As wide as the film's (9.5 to 11 px) it left no face on housings this slim.
+- The light was weighed instead of tried: each light drawn alone with `asset-forge --sketch`, added up in linear light before the roll-off, and the sum checked against one real sketch (within 6%). Three of the four big soft lights round the dash went: together they gave the housing one even grey.
+- Lesson: when light will not land where the reference has it, look at the shape first. Twelve mixes of light on the plain roll could not do what the rail did at once.
