@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3B |
 | Penpot page | `07 · Gt7CockpitPro`, `89e7ff4a-05a5-8099-8009-07fe88071c93` |
-| Branch and PR | none of its own open. Merged by PR 121 and PR 141 (car-aware revs). The coordinator's PR 177, `claude/limiter-style`, also changes this `mod.rs` |
+| Branch and PR | none of its own open. Merged by PR 121 and PR 141 (car-aware revs). The coordinator's PR 177, `claude/limiter-style`, brought the driver's limiter setting, and PR 240, `claude/limiter-look-gt7` (2026-12-22), brings the limiter look below |
 
 ## Who you are
 
@@ -29,7 +29,7 @@ What those years tell you here (GT7's sizes are 4K px, measured on 2026-12-22 in
 - **Wide figures, loosely set.** GT7's speed digits are 1.26 caps wide on a pitch of 1.70 caps, and its gear is 1.33 caps wide. Ours are 1.04 on 1.19, and 0.98. That air is the "clean" TJX named. Open the speed to 1.4 caps, all that today's pod holds, or to 1.7 in a pod as wide as the arch. [`ref_01`; golden 03]
 - **Red is a dark colour.** `warning`, #FF2D3A, has a luminance of 0.23, and the white cruise run already shows 0.30. A plain red run would get darker as the revs rise. Draw its warm core and its hot core on the board too, and compare the stages in greyscale. [computed; golden 02; `mod.rs`, `CORE_WARM`, `CORE_HOT`]
 - **The unit lacks black, not light.** GT7's `mph` is about as dim as our cap allows (0.23 against 0.92 for the digits), but it stands on near black. Ours, at 0.19, stands on flakes: 3.3:1 on their median and 2.3:1 on the bright ones, against 4.8:1 on black. Give it a smooth dark land in the pod, or set it under the pod. [`ref_01`; golden 02]
-- **Two lenses fit the limiter's box, three do not.** At the arch's right foot two lit cells cover 31 x 33 px and three cover 43 x 40, before any glow. Keep lenses 94 and 95 dark until `on_limiter`, with at most 3 px of glow, which also fits an 11 px lens. [computed from `geom.rs`]
+- **Two lenses fit the limiter's box, three do not.** At the arch's right foot two lit cells cover 31 x 33 px and three cover 43 x 40, before any glow. Lenses 94 and 95 stay dark until `on_limiter`, with about 3 px of glow (`HOT_EDGE` in `mod.rs`), which also fits an 11 px lens. A unit test holds the box. [computed from `geom.rs`]
 
 You send it back when:
 
@@ -47,7 +47,7 @@ You send it back when:
 - **The tile** names the next gear up, inside the pod at the right of the gear.
 - **Dropped from the first brief:** ribbons, diamonds, a gear squircle. They came from the old hood design. Also no round dials and no paged side screen.
 - **Red stays GT7's `warning` red** in build-up and at the shift, not the car's shift colour.
-- **On the limiter the whole arch turns pale and stays steady, and its last two lenses light up, white-hot, in one 42 px box** (Lead · Design, 2026-12-22, rows D and 5; item 1 of [TASK.md](TASK.md)). They are dark until then, also at the shift point. They strobe at 10 Hz, breathe at 2 Hz or stay lit, as the driver chose. The gear does not pulse.
+- **On the limiter the whole arch turns GT7's own pale pink and stays steady, and its last two lenses light up, white-hot, in one 42 px box** (Lead · Design, 2026-12-22, rows D and 5; item 1 of [TASK.md](TASK.md)). They are dark until then, also at the shift point. They strobe at 10 Hz, breathe at 2 Hz or stay lit, as the driver chose. The gear does not pulse.
 - **Below the pod:** a G puck in a black-glass dish, a slide lamp that is dead-front at rest, power, and a run timer to 60 and 100 mph (100 and 200 km/h).
 - **Unlit scale parts are print:** at least 2.5:1, at most 0.20 (Lead · Design, 2026-12-09).
 - **No housing of its own:** a HUD is a frameless pane (shared rules, section 6).
@@ -68,10 +68,9 @@ The arch itself, with the tile in the pod. Nothing is added beside them.
 | Rest and cruise | a dim ink run from 0 rpm up to the revs, with a brighter head; the rest of the lenses dark |
 | Build-up | from 0.86 of the shift point (built: 0.93) the whole run turns red with a warm core |
 | Shift | the run steady red with hot cores; the tile rises with the next gear |
-| Limiter, as ruled | the whole arch pale and steady while the limiter holds, at 60% of the shift frame's level; lenses 94 and 95, at its end, flash white-hot, 4.5:1 or more, with no red in them; no gear pulse |
-| Limiter, as built | the whole arch strobes red at 10 Hz and the gear pulses at 2 Hz after 0.5 s: far over the 42 px box |
+| Limiter | the whole arch GT7's red-pink (#C84F70) and steady while the limiter holds, at 60% of the shift's light; lenses 94 and 95, at its end, flash white-hot, 4.5:1 or more, with no red in them; the gear stands still (built 2026-12-22, PR 240) |
 
-The rev-limiter spec (section 7, 2026-12-09) asked for red and flash only from the shift point to the arch's end; the rulings of 2026-12-22 in the table are newer and win. In the top gear the shift look stays off.
+The rev-limiter spec (section 7, 2026-12-09) asked for red and flash only from the shift point to the arch's end; the rulings of 2026-12-22 in the table are newer and win. In the top gear the shift look stays off: the pink run and the white lenses show the limiter, without the tile.
 
 ## What must be recognisable
 

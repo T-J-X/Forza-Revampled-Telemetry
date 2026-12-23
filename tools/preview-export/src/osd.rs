@@ -593,16 +593,6 @@ const STATES: &[OsdState] = &[
         setup: |h, c| revs_state(h, c, review_car(true), RowId::LimiterStyle),
     },
     OsdState {
-        name: "39_limiter_light_none",
-        caption: "Cluster tab · Limiter light on a dash whose limiter never flashes: its help line says so",
-        drive: false,
-        setup: |h, c| {
-            c.cockpit_hud_style = ClusterTheme::AmgMbuxSupersport;
-            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
-            revs_state(h, c, review_car(true), RowId::LimiterStyle)
-        },
-    },
-    OsdState {
         name: "40_cluster_face_light",
         caption: "Cluster tab · a dash that copies a car's lit dial: its Face light row (Real, Dim or Dark), set to Dark",
         drive: false,
@@ -656,6 +646,8 @@ const STATES: &[OsdState] = &[
             c.palette_seed = Some(4242);
             focus(h, c, RowId::Reroll);
             press(h, c, 0, RIGHT, RIGHT);
+            // The roll is random, and two exports of one build have to be equal.
+            c.palette_seed = Some(2112);
             Duration::from_millis(400)
         },
     },
@@ -728,6 +720,24 @@ const STATES: &[OsdState] = &[
         caption: "Fit tab · Fit factory dash: it could not write the car's file",
         drive: false,
         setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::NotWritten)),
+    },
+    OsdState {
+        name: "58_blocker_own_glass",
+        caption: "Fit tab · Blocker style: Cluster's own, on a screen: one pane of black glass",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::AmgMbuxSupersport;
+            blocker_state(h, c, ScrimStyle::ClusterOwn)
+        },
+    },
+    OsdState {
+        name: "59_blocker_own_carbon",
+        caption: "Fit tab · Blocker style: Cluster's own, on a display with a case: the carbon plate",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::BoschDdu;
+            blocker_state(h, c, ScrimStyle::ClusterOwn)
+        },
     },
 ];
 

@@ -1,21 +1,21 @@
 # OSD: what to do now
 
-State checked on 2026-12-22 at 17:50 UTC, with `origin/main` at `8f974ca6` and #238 ready for the merge train; on `main` this page means that it has merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
+State checked on 2026-12-22 at 21:55 UTC, with `origin/main` at `6acf8631` and #245 ready for the merge train; on `main` this page means that it has merged. Look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
 
 ## Now
 
 | Field | Value |
 |---|---|
-| Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184), the Face light row (#213), holds you can stop (#218) and, with this page, fewer presses and the short words of Fit factory dash (#238) |
-| Branch | `claude/osd-fewer-presses` (#238) ends with its merge. The next item starts a branch of its own from `main` |
+| Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184), the Face light row (#213), holds you can stop (#218), fewer presses and the short words of Fit factory dash (#238) and, with this page, first visits that do not hold the menu (#245) |
+| Branch | `claude/osd-first-visit` (#245) ends with its merge. The next item starts a branch of its own from `main` |
 | Board at work | None. The next one is for item 6, the controls that belong to the menu |
-| Installed in the game folder | `main` at `b9da7e1b`, put there on 2026-12-22 at 16:32 UTC. It has everything above but #238 |
+| Installed in the game folder | `main` at `12c80a33`, put there on 2026-12-22 at 19:13 UTC. It has everything above but #245 |
 
 ## Next action
 
-The first visit of a dash (item 4) on `claude/osd-first-visit`, #245, and the slow start (item 14): Microsoft's newer shader compiler, a file beside the program, takes 1.4 s for what the old one takes 27 s for. The Project Lead said yes to it on 2026-12-22 at 17:14, once the frame times with both are equal, and puts it beside the programs.
+TJX wants "the osd ready" first (2026-12-22, 16:10), and that list is done with #245: fewer presses, Left puts it back, the slow start's shader and first visits. Items 5 to 12 come after the first new dashes (Project Lead, 16:11). Until then: item 13 for every dash that merges, and on a quiet PC the runs that item 4 still owes and the letter spacing of item 14.
 
-**Done when** the lines of both items below are met, GitHub's `check` run is green on the exact head and the coordinator has the `ready` row. A merge goes with the merge train (`D:\FH6\orchestrators\merge-train\README.md`).
+**Done when** the lines of the item at hand are met, GitHub's `check` run is green on the exact head and the coordinator has the `ready` row. A merge goes with the merge train (`D:\FH6\orchestrators\merge-train\README.md`).
 
 ## Left, in order
 
@@ -23,7 +23,7 @@ Every item keeps its number, because other pages and requests name it. Item 1, h
 
 ### 4. Time from thumb to light
 Lane: the 3070, a build slot
-The last run that timed every state (batch 1, 2026-12-09) had three of 21 over 1.5 ms: 13 at 1.83, 14 at 1.59, 06 at 1.51. The CPU was last measured on a quiet PC on 2026-11-28: p50 under 1 ms, p99 up to 1.25. The two card runs of 2026-12-22, beside other builds, read p50 1.38 to 1.79 ms and p99 2.47 to 3.10, so measure it again on a quiet one. The carousel step is timed and answers at once (#218, `docs/perf/osd.md`), but a dash seen for the first time still holds the menu for 0.2 to 1 s while its files are read and decoded, and two taps in one direction inside such a frame count as one, because the pad's presses are kept as bits (`InputShared::take_edges`). Decode on a worker thread, or count the presses. **Done when** `docs/perf/osd.md` has two timed runs of all states and the live bench on one commit, every GPU median is under 1.5 ms, the CPU p50 is under 1 ms, and no tap of eleven is lost.
+The last run that timed every state (batch 1, 2026-12-09) had three of 21 over 1.5 ms: 13 at 1.83, 14 at 1.59, 06 at 1.51. The CPU was last measured on a quiet PC on 2026-11-28: p50 under 1 ms, p99 up to 1.25. The two card runs of 2026-12-22, beside other builds, read p50 1.38 to 1.79 ms and p99 2.47 to 3.10, so measure it again on a quiet one. A dash seen for the first time no longer holds the menu (#245, `docs/perf/osd.md`): threads read its files and make its letters. Two taps in one direction inside one frame would still count as one, because the pad's presses are kept as bits (`InputShared::take_edges`), which only a frame of 100 ms or more can bring about. Two small things are left of it: when the driver has stepped through some 25 faces in the Font row, the letter sheet makes room and hands the card up to 16 MiB in one frame; and on the road the first camera change to each view leaves the driver without a speed for 0.1 to 1.1 s, LiquidGlass the longest. The app knows which dashes stand in the other views: load them one after the other once the first is up, if the card's memory allows it (Lead · Design, 2026-12-22 21:20). **Done when** `docs/perf/osd.md` has two timed runs of all states and the live bench on one commit, every GPU median is under 1.5 ms and the CPU p50 is under 1 ms.
 
 ### 5. Rows for a dash's own options
 Lane: Penpot, a review, a build slot
@@ -59,8 +59,8 @@ TJX, 2026-11-29 (AGENTS.md): the new dash's thumbnail fills the card, its name f
 
 ### 14. The slow start
 Lane: a build slot, the light lane
-From the start of the app, a kit render or a test on the card to its first picture take 17 to 30 s. Measured on the RTX 3070 Ti on 2026-12-22: 16.6 to 26.5 s of that are one shader, the fragment part of `shape.wgsl`, which DX12's old compiler (FXC) builds anew at every start. Every other shader takes 0.1 s or less; the letter spacing of all 175 faces (`kerning_in_parallel` in `crates/fh6-kit/src/text.rs`) takes 0.2 to 1.6 s and the font roles 0.9 to 2.2 s. FXC copies a function in at every call, and `optic_glass` calls `glass_field` five times: with one call in a loop it needed 13 s instead of 24 on the same busy PC, and half of what is left is that one call. Microsoft's newer compiler builds the shader as it is in 2 s, but the app would have to ship it (`dxcompiler.dll` and `dxil.dll`, 16 MB, from the `Redist` folder of the Windows SDK): the Project Lead decides that. Given to the OSD chat by Lead · Efficiency on 2026-12-22, who asked for the letter spacing.
-A second part: the kit makes a new face's letters inside `Kit::render`, before the frame goes out, which most likely is why VisionSpatialGlass and AmgMbuxSupersport show their names 83 to 244 ms late on a first visit (`docs/perf/osd.md`). **Done when** the goldens are the same byte for byte, no dash costs more GPU time than before, `dash_gates` finds no allocation in a warm frame, every step of the Cluster card names its dash in time, and the start time before and after is written down.
+The long part is gone since 2026-12-22 17:52. The fragment part of `shape.wgsl` took DX12's old compiler (FXC) 17 to 27 s at every start, because it copies a function in at every call and `optic_glass` calls `glass_field` five times. Microsoft's newer one takes 1.4 s, and a frame costs 4 % less GPU time on average over 17 scenes (`D:\FH6\osd\slow-start\FRAME-TIMES.md`). wgpu takes it when `dxcompiler.dll` lies beside the program or on the PATH and the old one when it does not. The file is not in git: the Project Lead's scripts put it there. A start that takes half a minute again means that the file is missing.
+Left, asked for by Lead · Efficiency on 2026-12-22: the letter spacing of all 175 faces (`kerning_in_parallel` in `crates/fh6-kit/src/text.rs`) is worked out at every start, 0.2 to 1.6 s, for every kit render and test on the card too. **Done when** a face's spacing is worked out once, in advance or when the face is first used, the goldens are the same byte for byte, `dash_gates` finds no allocation in a warm frame, and the start time before and after is written down.
 
 ## While you wait
 
