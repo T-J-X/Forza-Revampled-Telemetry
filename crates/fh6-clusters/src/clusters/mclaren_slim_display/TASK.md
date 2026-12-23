@@ -2,6 +2,9 @@
 
 ## Now
 
+- 23 December, 10:46 UTC. The 1544b499 archive preserves all twelve 16-bit high resolution images and four editable Blender files. All four reopened with three scenes, a packed centre image and their complete shift board. The Sport relief showed a stepped windscreen and intakes.
+- All 23 recipe tests and Clippy passed for the new cut profiles. The 26,962 faces have consistent winding. All six replacement images passed local preflight with zero flat blocks, peak 0.338 and p95 at most 0.040. The lowest of their 18 ring ratios was 8.07. At display size no alpha sample changed. The greatest difference in linear luminance beyond the car box was under 0.0036. The other 34 keys stay as measured in full127. See review/codex-5k-20261223/optical390 and detail397.png.
+
 - 23 December, 06:39 UTC. GitHub 51257667236 passed all nine checks on 1544b499. All 40 masters are 16-bit at 2x. The three Track keys matched track118 and the other 37 matched full111. The 24 stills passed preflight, with max 0.338 and p95 at most 0.061. Each of 36 ring light ratios was at least 8.07. The 16 moving pointers passed the separate live gate. Asset check has the full127/PLATE-REVIEW-20261223.md packet. The kit shadow still needs checking with the pointer in the live build. Keep the new keys separate from the current ledger and live assets.
 - The final panel heights at half coverage are 398 px on Track and 143 px on the strip, equal to the projection constants. The additional projection check in full127/motion158 ran the current fold and projection sources across 13 refresh rates. All 5,667 samples held the seam. In 39 passes the reading changed faces once each time. At 60 Hz the strip took over on frame 81 of 126. The 0.60 s welcome stopped after 36 intervals.
 
@@ -62,7 +65,7 @@
 
 ## Next action
 
-Read the hardware findings for full127 on the shared board. Follow with the Lead Design Stage 4 check on the same physical sources. Hold the live integration until both reviews pass. The code review must check the pointer shadow and the lower fold clipping at every rate.
+Verify the new Sport keys against the release build on the same commit. Send the six corrected plates with the other 34 originals to Asset check. Follow with the Lead Design Stage 4 check on the same physical sources. Hold the live integration until both reviews pass. The code review must check the pointer shadow and the lower fold clipping at every rate.
 
 ## Left, in order
 

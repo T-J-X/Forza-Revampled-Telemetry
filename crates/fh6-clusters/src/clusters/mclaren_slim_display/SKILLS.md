@@ -2,6 +2,12 @@
 
 What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
+## Sport relief at native resolution, 23 December
+
+The body in `instruments.rs` has 104 by 242 cells before cutting. Use the glass profile for both its height and the canopy seam. Intersect the painted boundaries once on each shared edge. At the lamp tip choose the diagonal from the material at the centre of the face. A single cut through four alternating corners folds the surface.
+
+Run the McLaren tests, then check both `binnacle` and `binnacle_rim` with all three lights. The mesh test checks winding and area, the original 692 perimeter edges, the Euler characteristic of a disc, and the three trim profiles. Check the 5,760 by 2,240 centre render beside the untouched 1544b499 render. Use native pixels for the lip of the glass and the intake openings. Keep the 4K design board as a separate reference in the Blender scene. Live lettering and readings belong to the kit.
+
 ## Adjacent frames and material review, 23 December
 
 The lighting comparison in masters/v42/studio1/film uses the earlier shell. The wider source softened the reflection but the projected car and the lower return still lack relief. Inspect studio2/film at 1:1 before transferring a setup. Preserve the independent fitted seat geometry from ac18fab0, then recheck the red emitter against the folded carbon. Compare both cases under identical lighting.

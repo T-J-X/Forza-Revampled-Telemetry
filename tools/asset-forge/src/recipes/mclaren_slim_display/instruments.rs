@@ -251,9 +251,123 @@ pub(super) fn spear(compact: bool) -> Piece {
     }
 }
 
-/// A 188 px longitudinal loft, using the wheelbase of the ADAS mid-engine
-/// model and the silhouette, cabin and channels measured on the design board.
-fn body() -> Mesh {
+/// Profile used for both the roof height and the edge of its dark glass.
+fn canopy(u: f32, y: f32) -> f32 {
+    ((y + 0.045) / if y < -0.045 { 0.171 } else { 0.279 }).powi(2) + (u / (0.131 - 0.11 * (y - 0.02).max(0.))).powi(2)
+}
+
+/// Negative inside the glass, intakes or vents. The intake is the original
+/// Gaussian at 40 percent, in units comparable to the other two cuts.
+fn dark_trim(u: f32, y: f32) -> f32 {
+    let intake = ((u - 0.15) / 0.016).powi(2) + ((y - 0.135) / 0.045).powi(2) + 0.4_f32.ln();
+    let vent = (0..4)
+        .map(|i| ((y - 0.22) - 0.03 * i as f32 - 0.00465).abs() - 0.00465)
+        .fold(f32::INFINITY, f32::min)
+        .max(u - 0.052);
+    (0.06 * (canopy(u, y) - 0.95)).min(intake * 0.008).min(vent)
+}
+
+fn bright_trim(u: f32, y: f32) -> f32 {
+    let lamp = ((y + 0.415 - (u - 0.128) * 0.9).abs() - 0.007).max((u - 0.129).abs() - 0.028);
+    let hood = ((u - 0.087 + 0.39 * (y + 0.42)).abs() - 0.003).max((y + 0.392).abs() - 0.064);
+    let edge = half_width(y) - 0.011;
+    let bright = (edge + 0.043 * mirror_lift(edge, y) - u).min(0.494 - y.abs());
+    lamp.min(hood).min(bright)
+}
+
+fn rear_lamp(u: f32, y: f32) -> f32 {
+    ((y - 0.470).abs() - 0.008).max((u - 0.116).abs() - 0.056)
+}
+
+/// Split crossing faces in the original winding order. A common edge
+/// has one cut vertex even when its neighbours walk it in opposite
+/// directions. Preserve the height along each edge of the loft.
+fn cut_finish(mesh: &mut Mesh, slot: u8, field: fn(f32, f32) -> f32) {
+    let cuts_at = |p: [f32; 3]| field(p[0].abs() / 188., p[1] / 188.);
+    let mut cuts = std::collections::BTreeMap::new();
+    let level: Vec<_> = mesh
+        .verts
+        .iter()
+        .map(|&p| {
+            let s = cuts_at(p);
+            if s.abs() < 1e-6 {
+                0.
+            } else {
+                s
+            }
+        })
+        .collect();
+    let faces = std::mem::take(&mut mesh.faces);
+    let materials = std::mem::take(&mut mesh.mats);
+    let mut pieces: Vec<_> = faces.into_iter().zip(materials).rev().collect();
+    while let Some((mut face, outside)) = pieces.pop() {
+        if face.iter().all(|&j| level[j as usize] >= 0.) {
+            mesh.faces.push(face);
+            mesh.mats.push(outside);
+            continue;
+        }
+        if face.iter().all(|&j| level[j as usize] <= 0.) {
+            mesh.faces.push(face);
+            mesh.mats.push(slot);
+            continue;
+        }
+        // A narrow gap separates the tip of a headlamp from the bonnet rib.
+        // For alternating corners, choose the diagonal whose material crosses
+        // the centre. Treating those four crossings as one cut folds a face.
+        if face.len() == 4
+            && face
+                .iter()
+                .zip(face.iter().cycle().skip(1))
+                .all(|(&a, &b)| level[a as usize] * level[b as usize] < 0.)
+        {
+            let centre = std::array::from_fn(|i| face.iter().map(|&j| mesh.verts[j as usize][i]).sum::<f32>() * 0.25);
+            if (cuts_at(centre) < 0.) != (level[face[0] as usize] < 0.) {
+                face.rotate_left(1);
+            }
+            pieces.push((vec![face[0], face[2], face[3]], outside));
+            face.pop();
+            pieces.push((face, outside));
+            continue;
+        }
+        let mut inside = Vec::with_capacity(5);
+        let mut trim = Vec::with_capacity(5);
+        for (&a, &b) in face.iter().zip(face.iter().cycle().skip(1)) {
+            let (u, v) = (level[a as usize], level[b as usize]);
+            if u <= 0. {
+                inside.push(a);
+            }
+            if u >= 0. {
+                trim.push(a);
+            }
+            if u * v < 0. {
+                let key = (a.min(b), a.max(b));
+                let cut = *cuts.entry(key).or_insert_with(|| {
+                    let (p, q) = (mesh.verts[a as usize], mesh.verts[b as usize]);
+                    // Bisection also handles a strip turning sharply at a lamp end.
+                    let point = |t: f32| std::array::from_fn(|i| p[i] + (q[i] - p[i]) * t);
+                    let (mut lo, mut hi) = (0., 1.);
+                    for _ in 0..16 {
+                        let t = (lo + hi) * 0.5;
+                        if (cuts_at(point(t)) < 0.) == (u < 0.) {
+                            lo = t;
+                        } else {
+                            hi = t;
+                        }
+                    }
+                    let j = mesh.verts.len() as u32;
+                    mesh.verts.push(point((lo + hi) * 0.5));
+                    j
+                });
+                inside.push(cut);
+                trim.push(cut);
+            }
+        }
+        mesh.faces.extend([inside, trim]);
+        mesh.mats.extend([slot, outside]);
+    }
+}
+
+fn half_width(y: f32) -> f32 {
     let profile = [
         (-0.505, 0.002),
         (-0.5, 0.055),
@@ -274,21 +388,28 @@ fn body() -> Mesh {
         (0.5, 0.110),
         (0.505, 0.002),
     ];
-    let width = |y: f32| {
-        let i = profile
-            .windows(2)
-            .position(|r| r[1].0 >= y)
-            .unwrap_or(profile.len() - 2);
-        let (a, u) = profile[i];
-        let (b, v) = profile[i + 1];
-        let k = ((y - a) / (b - a)).clamp(0., 1.);
-        let slope = |j: usize| {
-            let (a, u) = profile[j.saturating_sub(1)];
-            let (b, v) = profile[(j + 1).min(profile.len() - 1)];
-            (v - u) / (b - a)
-        };
-        u + (v - u) * k * k * (3. - 2. * k) + k * (1. - k) * (b - a) * (slope(i) * (1. - k) - slope(i + 1) * k)
+    let i = profile
+        .windows(2)
+        .position(|r| r[1].0 >= y)
+        .unwrap_or(profile.len() - 2);
+    let (a, u) = profile[i];
+    let (b, v) = profile[i + 1];
+    let k = ((y - a) / (b - a)).clamp(0., 1.);
+    let slope = |j: usize| {
+        let (a, u) = profile[j.saturating_sub(1)];
+        let (b, v) = profile[(j + 1).min(profile.len() - 1)];
+        (v - u) / (b - a)
     };
+    u + (v - u) * k * k * (3. - 2. * k) + k * (1. - k) * (b - a) * (slope(i) * (1. - k) - slope(i + 1) * k)
+}
+
+fn mirror_lift(u: f32, y: f32) -> f32 {
+    (-((y + 0.119) / 0.013).powi(2)).exp() * ((u - 0.156) / 0.03).clamp(0., 1.)
+}
+
+/// A 188 px longitudinal loft, using the wheelbase of the ADAS mid-engine
+/// model and the silhouette, cabin and channels measured on the design board.
+fn body() -> Mesh {
     let mut m = Mesh {
         verts: vec![],
         faces: vec![],
@@ -296,17 +417,11 @@ fn body() -> Mesh {
         smooth: true,
     };
     let gauss = |x: f32, y: f32| (-x * x - y * y).exp();
-    // One curved canopy runs from the top of the windscreen to the deck.
-    // Its section narrows towards the engine cover as on the Sport board.
-    let canopy = |u: f32, y: f32| {
-        ((y + 0.045) / if y < -0.045 { 0.171 } else { 0.279 }).powi(2)
-            + (u / (0.131 - 0.11 * (y - 0.02).max(0.))).powi(2)
-    };
     const NX: usize = 104;
     const NY: usize = 242;
     for iy in 0..=NY {
         let y = (iy as f32 / NY as f32 - 0.5) * 1.01;
-        let half = width(y);
+        let half = half_width(y);
         for ix in 0..=NX {
             let x = (ix as f32 / NX as f32 * 2. - 1.) * half;
             let u = x.abs();
@@ -326,7 +441,7 @@ fn body() -> Mesh {
             let crown = (1. - (1. - (d / 0.075).clamp(0., 1.)).powi(2)).sqrt();
             let glass = canopy(u, y);
             let shoulder = gauss((u - half + 0.023) / 0.012, (y + 0.025) / 0.39);
-            let mirror = gauss((y + 0.119) / 0.013, 0.) * ((u - 0.156) / 0.03).clamp(0., 1.);
+            let mirror = mirror_lift(u, y);
             let z = 0.05 * crown
                 + 0.03 * gauss((y + 0.315) / 0.075, (u - 0.150) / 0.046)
                 + 0.036 * gauss((y - 0.3) / 0.085, (u - 0.158) / 0.046)
@@ -347,28 +462,12 @@ fn body() -> Mesh {
             let q = (iy * (NX + 1) + ix) as u32;
             let p = q - (NX + 1) as u32;
             m.faces.push(vec![q - 1, q, p, p - 1]);
-            // Sample each quad at the centre. A corner sample displaces
-            // the trim half a cell to one side of the silhouette.
-            let y = y - 0.505 / NY as f32;
-            let half = width(y);
-            let u = (2 * ix - 1).abs_diff(NX) as f32 * half / NX as f32;
-            let d = (half - u).min(0.505 - y.abs());
-            let louvre = (0.22..=0.335).contains(&y) && u < 0.052 && ((y - 0.22) / 0.030).fract() < 0.31;
-            let intake = gauss((u - 0.15) / 0.016, (y - 0.135) / 0.045) > 0.4;
-            let lamp = (y + 0.415 - (u - 0.128) * 0.9).abs() < 0.007 && (0.101..=0.157).contains(&u);
-            let hood = (u - 0.087 + 0.39 * (y + 0.42)).abs() < 0.003 && (-0.456..=-0.328).contains(&y);
-            let slot = if d < 0.011 || lamp || hood {
-                1
-            } else if louvre || intake || canopy(u, y) < 0.95 {
-                2
-            } else if (0.462..=0.478).contains(&y) && (0.06..=0.172).contains(&u) {
-                3
-            } else {
-                0
-            };
-            m.mats.push(slot);
+            m.mats.push(0);
         }
     }
+    cut_finish(&mut m, 2, dark_trim);
+    cut_finish(&mut m, 1, bright_trim);
+    cut_finish(&mut m, 3, rear_lamp);
     m
 }
 
@@ -433,6 +532,63 @@ mod tests {
         let reach = short.verts.iter().map(|p| -p[1]).fold(f32::MAX, f32::min);
         assert!((reach - 252. * 0.56).abs() < 0.001);
     }
+    #[test]
+    fn the_trim_shares_edges_and_tracks_each_profile() {
+        let m = body();
+        let mut edges = std::collections::BTreeMap::new();
+        let mut crossings = [0; 4];
+        assert_eq!(m.faces.len(), m.mats.len());
+        for (face, &slot) in m.faces.iter().zip(&m.mats) {
+            assert!(
+                (3..=5).contains(&face.len()),
+                "slot {slot} face {:?}",
+                face.iter().map(|&j| m.verts[j as usize]).collect::<Vec<_>>()
+            );
+            let mut area = 0_f64;
+            for (&a, &b) in face.iter().zip(face.iter().cycle().skip(1)) {
+                assert_ne!(a, b);
+                let p = m.verts[a as usize].map(f64::from);
+                let q = m.verts[b as usize].map(f64::from);
+                area += p[0] * q[1] - q[0] * p[1];
+                assert!(edges.insert((a, b), slot).is_none());
+            }
+            assert!(area < -1e-9, "reversed or degenerate face {face:?}");
+        }
+        let mut boundary = 0;
+        for (&(a, b), &slot) in &edges {
+            let [x, y, _] = m.verts[a as usize];
+            let Some(other) = edges.get(&(b, a)) else {
+                // The loft has an open perimeter. Only the outer chrome touches it.
+                assert_eq!(slot, 1, "open seam at {x} {y}");
+                boundary += 1;
+                continue;
+            };
+            if *other != 0 || slot == 0 {
+                continue;
+            }
+            for i in [a, b] {
+                let [x, y, _] = m.verts[i as usize];
+                let (u, t) = (x.abs() / 188., y / 188.);
+                let distance = match slot {
+                    1 => bright_trim(u, t),
+                    2 => dark_trim(u, t),
+                    3 => rear_lamp(u, t),
+                    _ => panic!("unexpected material {slot}"),
+                };
+                assert!(distance.abs() < 0.00001, "{x} {y} {slot} {distance}");
+                crossings[slot as usize] += 1;
+            }
+        }
+        // The cuts leave the rectangular loft a disc with the original perimeter.
+        assert_eq!(boundary, 2 * (104 + 242));
+        let n_edges = (edges.len() + boundary) / 2;
+        assert_eq!(m.verts.len() + m.faces.len(), n_edges + 1);
+        assert!(
+            crossings[1] > 180 && crossings[2] > 700 && crossings[3] > 120,
+            "{crossings:?}"
+        );
+    }
+
     #[test]
     fn the_canopy_is_continuous_between_the_wheels() {
         let m = body();

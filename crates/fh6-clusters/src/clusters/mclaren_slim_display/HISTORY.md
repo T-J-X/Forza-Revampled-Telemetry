@@ -139,3 +139,9 @@ The test compares the lamps of every dressed and bare pair. It also checks the k
 Nine roughness trials left a hard rectangle in the clear coat. The procedural weave controls the finish of the fibres under that coat. A graded studio window now supplies the reflection itself. Four lights taper into a continuous room with a dark floor and no longitude seam. Both folded seats share the window at every angle. It stays out of the three other openings and both pointers.
 
 The 40 sample checks at the three light positions stayed inside the normal limits on both folded faces. A separate check of the red bed against the glass directly above it at native size found a minimum of 3.89 to 1. It keeps the approved colour. The sixteen live needle checks passed separately.
+
+## 23 December 2026, Sport car at 5K
+
+The original four Blender files and twelve renders from 1544b499 are archived on Drive. At 5,760 px the glass followed whole faces. A first pass cut only the glass. The intake ellipses and lamp ends still stepped. The second pass splits the shell at each material change, including the four vents and the thin bonnet ribs. A test at the lamp tip found one face with four crossings. Its centre now decides the diagonal. The cut keeps the exterior outline, front and rear axle positions and material values.
+
+The controls are review/codex-5k-20261223/edge383.png and detail397.png. The companion logs in optical390/evaluation cover both Sport seats. The six daytime images passed at display size. The archive in masters/blender-5k remains the original geometry. No substitution in the live set.

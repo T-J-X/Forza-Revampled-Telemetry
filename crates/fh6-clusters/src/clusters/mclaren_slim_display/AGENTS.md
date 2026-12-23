@@ -42,6 +42,8 @@ You send it back when:
 
 ## Settled decisions
 
+- The Sport car stays a 188 px relief. The dark glass, intakes, vents, bonnet ribs, lamp ends and chrome follow the shell at shared edges. Inspect the bare seat as well as the upholstered body. Keep the existing wheel positions, tones and heights.
+
 - **Housing, message 361.** The shared switch defaults to on. With it off the screen keeps its dark bevel, glass, dial rim, position and scale. The outer trim and its hinge hardware come off. Use the corresponding seated sets through the fold. The compact board needs the same choice when implemented after merge.
 
 - As of 22 December, board 229, the review badge is the original pearl TJX dial artwork with the car-logo fit. The Sport zone is 282.5 × 75 at (330, −241.25) from the tach centre. Keep its own colour. Only the active face carries the badge. The live brand follows the driven car and driver settings.
