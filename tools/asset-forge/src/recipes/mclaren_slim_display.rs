@@ -167,6 +167,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             }
             scene.name.push_str("_look");
             scene.passes = Passes::BEAUTY;
+            // Preview the daylight at film exposure. Keep the needle's
+            // calibrated lamp and all production masters at -4.5 EV.
+            if level == Level::Normal {
+                scene.rig.exposure += 1.5;
+            }
             scene.samples = 40;
             let mut paths = ctx.paths.clone();
             paths.masters = None;
@@ -228,7 +233,13 @@ mod tests {
                 }
             );
             let [x, y] = f.centre();
-            assert_eq!(sc.rig, Rig::film(f.w.max(f.h)).at(x, y, 0.));
+            let studio = Rig::film(f.w.max(f.h)).at(x, y, 0.);
+            assert_eq!(sc.rig.target, studio.target);
+            assert_eq!(sc.rig.exposure, studio.exposure);
+            if piece.level == Level::Live {
+                assert_eq!(sc.rig, studio);
+                assert_eq!(sc.swing, [-90., -45., 0., 45., 90., 135., 180.]);
+            }
             assert_eq!(sc.eye, Some([x, y - 280., 2_400.]));
             assert_eq!(sc.name, format!("{DASH}_42_{name}"));
             for p in &sc.parts {
@@ -241,6 +252,40 @@ mod tests {
                         assert!((f.y..=f.y + f.h).contains(&(y + p.at[1])));
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn housing_and_bare_seat_share_the_sweep_and_keep_their_own_lamp_sizes() {
+        let file = Path::new("nap.png");
+        for (panel, key, power, width, overhead) in [
+            (Panel::Cockpit, -135., 5.7, 0.97, -49.),
+            (Panel::Compact, -135., 5.7, 0.97, -49.),
+            (Panel::Track, -151., 4.25, 1.33, -139.),
+            (Panel::Strip, -146., 3.76, 2.30, -139.),
+        ] {
+            let scene = housing::housing(panel, file).scene;
+            let room = scene.rigs();
+            assert_eq!(room, housing::rim(panel).scene.rigs());
+            assert_eq!(room.len(), 3);
+            let span = scene.frame.w;
+            let reference = Rig::film(span);
+            for (rig, turn) in room.iter().zip([0., -12., 12.]) {
+                assert_eq!(rig.hdri_rot, reference.hdri_rot + turn);
+                assert_eq!(rig.lights.len(), reference.lights.len());
+                for (light, source) in rig.lights.iter().zip(&reference.lights) {
+                    assert_eq!(light.name, source.name);
+                    assert_eq!(light.color, source.color);
+                    assert!(light.power > 0. && light.dist > span);
+                    assert!(light.size.iter().all(|&value| value > 0.));
+                }
+                assert_eq!(rig.lights[0].name, "key");
+                assert_eq!(rig.lights[0].az, key + turn);
+                assert_eq!(rig.lights[0].power, power);
+                assert_eq!(rig.lights[0].size[0], width * span);
+                let strip = rig.lights.iter().find(|l| l.name == "sky2").unwrap();
+                assert_eq!(strip.az, overhead + turn);
             }
         }
     }
@@ -269,6 +314,7 @@ mod tests {
             assert_eq!(mat[1].v["texture"], "alcantara_black.png");
             assert!(mat[1].v["rough"].as_f64().unwrap_or_default() > 0.9);
             assert_eq!(mat[1].v["sheen"], 1.);
+            assert_eq!(mat[1].v["tile_px"], 1460.);
             assert!(mat[2].v["rough"].as_f64().is_some_and(|r| r < 0.2));
         }
     }

@@ -127,3 +127,9 @@ Sport and compact were placed over both standard 73 percent cockpit photos with 
 The Sport board and photo 09 show an uninterrupted dark canopy. The earlier relief placed an enamel rectangle on top of it. The new mesh samples the finish at each face centre, carries the glass over the whole roof and incorporates the shoulders at the mirrors. The tyre centres are now at x 429.5 and 495.5, y −68.5 and 37.5. The old front pair sat 4.25 px above the live markers. The new tests check the four bounds, canopy coverage and clearance below the glass.
 
 At 1 to 1 the old studio light gave a brightest to dimmest outer lip ratio of 4.84. Cut raised this to 11.94. A broader light on the roof lowered it to 6.55. Leaf reached 11.58 with the revised geometry. Look at studio5/film before choosing the remaining surfaces. Keep the assembled approval separate from these individual studies.
+
+## 23 December 2026, light over the fold
+
+The nose now turns continuously across the original outline. The Track cheek rolls around its long axis while both edges stay on the measured rails. The upper light at −49 degrees picks out the ridge in the nose and both turned lips. Moving every light by twelve degrees each way kept the full and compact dial over seven to one across the measured sectors in all six proofs. Both wide panels use softer light and the same twill. The folded strip gets a longer reflection along its top edge.
+
+The test compares the lamps of every dressed and bare pair. It also checks the key power and distance, the overhead angle, and the travel of all three keys. The two pointers retain their eight original lighting angles. Daylight proofs alone preview a lift of 1.5 stops. These settings still need the final hardware checks.

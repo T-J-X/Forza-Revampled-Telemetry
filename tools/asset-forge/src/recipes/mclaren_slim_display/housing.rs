@@ -155,6 +155,52 @@ pub(super) enum Panel {
 }
 
 impl Panel {
+    fn has_dial(self) -> bool {
+        matches!(self, Self::Cockpit | Self::Compact)
+    }
+
+    /// The high strip picks up the two turned lips and the ridge on
+    /// the nose. A wider source follows the fold on the two low faces.
+    /// Scale the whole room with the opening and keep the target fixed
+    /// even when the upholstery comes off.
+    fn light(self, scene: &mut super::Scene) {
+        let span = scene.frame.w;
+        let rig = &mut scene.rig;
+        rig.hdri = if self.has_dial() { 0.028 } else { 0.082 };
+        for light in &mut rig.lights {
+            // Azimuth, elevation, throw, width, height and power.
+            let (az, el, dist, w, h, power) = match light.name {
+                "key" if self.has_dial() => (-135., 36., 1.86, 0.97, 0.48, 5.7),
+                "key" if self == Self::Strip => (-146., 24., 1.9, 2.3, 0.75, 3.76),
+                "key" => (-151., 20., 1.88, 1.33, 0.44, 4.25),
+                "sky" if self.has_dial() => (-115., 77., 2.1, 3.95, 4.2, 0.065),
+                "sky" => (-102., 79., 2.22, 4.65, 4.34, 0.321),
+                "sky2" if self.has_dial() => (-49., 43., 2.1, 0.72, 0.53, 2.45),
+                "sky2" => (-139., 56., 2.1, 2.25, 1.96, 0.071),
+                "rim" if self.has_dial() => (39., 22., 1.83, 1.54, 0.28, 2.56),
+                "rim" if self == Self::Strip => (31., 19., 2.13, 2.3, 0.39, 3.31),
+                "rim" => (35., 18., 2.18, 1.3, 0.28, 2.79),
+                "kick" if self.has_dial() => (-29., 18., 1.92, 1.3, 0.15, 1.02),
+                "kick" if self == Self::Strip => (-23., 19., 2.1, 1.7, 0.23, 0.88),
+                "kick" => (-28., 26., 2.1, 1.61, 0.31, 1.25),
+                "cyc_n" if self.has_dial() => (-33., 61., 2.35, 1.18, 0.21, 0.36),
+                "cyc_n" => (-85., 27., 2.9, 1.44, 1.1, 0.11),
+                "cyc_e" => (0., 21., 3.4, 1.35, 1.12, 0.13),
+                "cyc_s" => (96., 19., 3.1, 1.42, 1.2, 0.14),
+                "cyc_w" => (173., 18., 2.92, 1.5, 1.28, 0.37),
+                _ => continue,
+            };
+            light.az = az;
+            light.el = el;
+            light.dist = span * dist;
+            light.size = [span * w, span * h];
+            light.power = power;
+        }
+        // Beyond this sweep the outer lip falls into shadow.
+        let key = rig.lights[0].az;
+        scene.swing = vec![key - 12., key + 12.];
+    }
+
     fn floor(self) -> f32 {
         match self {
             Self::Cockpit | Self::Compact => -14.,
@@ -229,41 +275,46 @@ fn display_stack(scene: &mut super::Scene, panel: Panel) {
         0.32,
         mat::matte([0.010, 0.009, 0.012])
             .named("black_polariser")
-            .set("spec", 0.08)
+            .set("spec", 0.035)
             .rough(0.64),
     ));
     let ar = mat::glass([0.986, 0.991, 1.0])
         .named("ar_cover_glass")
-        .rough(0.025)
+        .rough(0.067)
         .set("ior", 1.52)
         .set("film_nm", 107.)
         .set("film_ior", 1.38);
     scene.add(Part::extrude("cover_glass", window, 0.7, 3.5, 0.45, ar));
-    if matches!(panel, Panel::Cockpit | Panel::Compact) {
+    if panel.has_dial() {
         super::instruments::fit(scene, panel.floor(), panel == Panel::Compact);
     }
 }
 
-fn finishes(tex: Option<&Path>) -> Vec<Mat> {
+fn finishes(panel: Panel, tex: Option<&Path>) -> Vec<Mat> {
     let mut materials = Vec::with_capacity(7);
     if let Some(tex) = tex {
+        let (twill, nap, grain) = if panel.has_dial() {
+            (mat::carbon(4.75).rough(0.355), [2.14, 2.17, 2.26], 3.25)
+        } else {
+            let cloth = mat::carbon(4.75).color([0.034, 0.035, 0.039]).rough(0.375);
+            (cloth, [1.62, 1.65, 1.73], if panel == Panel::Strip { 2.2 } else { 3. })
+        };
         materials.extend([
-            mat::carbon(4.75)
-                .named("clear_twilled_brow")
-                .set("floats", 1.)
-                .rough(0.29),
-            mat::leather([0.025, 0.024, 0.024], 1.15)
+            twill.named("clear_twilled_brow").set("floats", 1.),
+            mat::leather([0.025, 0.024, 0.024], grain)
                 .named("black_suede_return")
                 .set("texture", tex.to_string_lossy().into_owned())
-                .set("tile_px", 740.)
-                .set("tint", serde_json::json!([1.06, 1.02, 1.00]))
+                .set("tile_px", 1460.)
+                .set("tint", serde_json::json!(nap))
                 .rough(0.92)
                 .set("sheen", 1.),
         ]);
     }
     materials.extend([
-        mat::polished(metal::CHROME).named("edge_glint").rough(0.17),
-        mat::brushed(metal::GUNMETAL).named("lip_land").rough(0.33),
+        mat::polished(metal::CHROME).named("edge_glint").rough(0.149),
+        mat::brushed(metal::GUNMETAL)
+            .named("lip_land")
+            .rough(if panel.has_dial() { 0.229 } else { 0.35 }),
         mat::machined_alu()
             .color(metal::BLACK_CHROME)
             .named("throat_satin")
@@ -318,6 +369,18 @@ fn shell(panel: Panel, with_outer: bool) -> Mesh {
         let upper = ((if folded { 172. } else { 45. } - p[1]) / if folded { 58. } else { 114. }).clamp(0., 1.);
         let upper = upper * upper * (3. - 2. * upper);
         let crown = if folded { 6.6 } else { 4.5 + 3.1 * upper };
+        // The open Track shell rolls away under the two cheeks. Keep
+        // the upholstery tangent to the carbon at their shared line.
+        // Ease out along the sill before reaching the hinge barrels.
+        let cheek = if panel == Panel::Track {
+            let ramp = |v: f32| {
+                let x = v.clamp(0., 1.);
+                x * x * (3. - 2. * x)
+            };
+            9.5 * ramp((dx - 605.) / 112.) * ramp((p[1] + 140.) / 135.) * ramp((185. - p[1]) / 130.)
+        } else {
+            0.
+        };
         let z = 29. - dip;
         let mut row = Vec::<(f32, f32, u8)>::new();
         // Photo 05 and board 4.2. The folded shell wraps the weave over
@@ -335,7 +398,10 @@ fn shell(panel: Panel, with_outer: bool) -> Mesh {
             let u = i as f32 / 16.;
             let rise = (core::f32::consts::PI * (u * 0.84 + 0.045)).sin();
             let blend = u + (u.powf(0.82) - u) * upper;
-            let h = z - 4. + crown * rise - 1.6 * blend;
+            // A convex arc gives a single moving reflection in the
+            // twill. Its ends meet the same outer wall and inner seat.
+            let roll = cheek * 4. * u * (1. - u);
+            let h = z - 4. + crown * rise - 1.6 * blend + roll;
             let material = if under_rail && i < 2 { 1 } else { face };
             row.push(((0.005 + 0.995 * blend) * flat, h, material));
         }
@@ -458,12 +524,13 @@ fn assembly(panel: Panel, tex: Option<&Path>) -> Piece {
         )
     };
     let mut scene = stage(name, rect);
+    panel.light(&mut scene);
     scene.add(Part::mesh(
         "rolled_bezel",
         [0., 0.],
         0.,
         shell(panel, tex.is_some()),
-        finishes(tex),
+        finishes(panel, tex),
     ));
     display_stack(&mut scene, panel);
     if tex.is_some() && panel == Panel::Track {
@@ -517,6 +584,24 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_track_cheeks_roll_over_between_the_outer_wall_and_the_glass() {
+        let shell = shell(Panel::Track, true);
+        let mut count = [0, 0];
+        for row in shell.verts.chunks_exact(shell.verts.len() / N) {
+            let [x, y, _] = row[0];
+            if x.abs() > 710. && (0.0..50.0).contains(&y) {
+                let z = |i: usize| row[i][2];
+                // Take the section across the suede, skipping the two
+                // upright wall vertices and the rolled metal seat.
+                let high = z(10) - 0.5 * (z(2) + z(18));
+                assert!((11.0..16.0).contains(&high), "{x} {y} {high}");
+                count[usize::from(x > 0.)] += 1;
+            }
+        }
+        assert!(count.into_iter().all(|n| n >= 30));
     }
 
     #[test]

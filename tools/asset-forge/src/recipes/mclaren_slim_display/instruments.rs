@@ -117,13 +117,13 @@ pub(super) fn fit(scene: &mut super::Scene, floor: f32, compact: bool) {
                 .named("black_titanium_wall")
                 .color(metal::BLACK_CHROME)
                 .rough(0.35),
-            mat::polished(metal::ALUMINIUM).named("turned_lip").rough(0.165),
+            mat::polished(metal::ALUMINIUM).named("turned_lip").rough(0.15),
             mat::anodised([0.030, 0.021, 0.015])
                 .named("dormant_channel")
                 .rough(0.45),
             mat::spun(metal::ALUMINIUM)
                 .set("across", true)
-                .rough(0.31)
+                .rough(0.234)
                 .named("turned_land"),
         ],
     ));
@@ -310,7 +310,19 @@ fn body() -> Mesh {
         for ix in 0..=NX {
             let x = (ix as f32 / NX as f32 * 2. - 1.) * half;
             let u = x.abs();
-            let d = (half - u).min(0.505 - y.abs());
+            // Roll the nose around the front wings. The straight run
+            // across a rectangular chamfer used to reflect a flat bar.
+            // Approximate the front outline at x, then ease between
+            // distances to the end and the side in the rounded corner.
+            let sweep = u * u * (0.95 + 18. * u * u);
+            let d = if y < -0.25 {
+                let front = (y + 0.505 - sweep).max(0.);
+                let side = half - u;
+                let den = (front.powi(4) + side.powi(4)).sqrt().sqrt();
+                front * side / den.max(0.00001)
+            } else {
+                (half - u).min(0.505 - y.abs())
+            };
             let crown = (1. - (1. - (d / 0.075).clamp(0., 1.)).powi(2)).sqrt();
             let glass = canopy(u, y);
             let shoulder = gauss((u - half + 0.023) / 0.012, (y + 0.025) / 0.39);
@@ -322,7 +334,8 @@ fn body() -> Mesh {
                 + 0.075 * (1. - glass).max(0.).sqrt()
                 + 0.016 * shoulder
                 + 0.013 * mirror
-                + 0.013 * gauss((y + 0.46) / 0.032, x / 0.15)
+                + 0.014 * gauss((y + 0.46 - sweep) / 0.036, x / 0.15)
+                + 0.007 * gauss((u - 0.087 + 0.39 * (y + 0.42)) / 0.013, (y + 0.39) / 0.067)
                 - 0.014 * gauss((u - 0.085) / 0.022, (y - 0.30) / 0.10)
                 + 0.010 * gauss((y - 0.29) / 0.13, x / 0.018)
                 + 0.012 * gauss((y - 0.465) / 0.022, 0.);
@@ -373,13 +386,13 @@ fn coupe(scene: &mut super::Scene, floor: f32) {
         floor + 1.1,
         shell,
         vec![
-            mat::enamel([0.043, 0.047, 0.052])
-                .rough(0.38)
-                .set("coat_rough", 0.16)
+            mat::enamel([0.092, 0.103, 0.119])
+                .rough(0.31)
+                .set("coat_rough", 0.105)
                 .set("sss", 0.)
                 .named("anthracite"),
-            mat::polished(metal::ALUMINIUM).rough(0.26).named("edge_light"),
-            mat::piano_black().rough(0.16).set("coat_rough", 0.13).named("canopy"),
+            mat::polished(metal::ALUMINIUM).rough(0.18).named("edge_light"),
+            mat::piano_black().rough(0.168).set("coat_rough", 0.20).named("canopy"),
             mat::enamel([0.29, 0.008, 0.003]).named("unlit_tail"),
         ],
     ));
