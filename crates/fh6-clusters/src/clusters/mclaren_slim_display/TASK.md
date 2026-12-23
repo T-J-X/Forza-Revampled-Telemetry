@@ -4,6 +4,7 @@
 
 - 23 December. The d92c29bb cover is on this branch. See fit60 for the two cockpit photo pairs and measured/measure.csv for the separate check of the shared cover. The actual measured cover belongs to the cockpit. Track and the folded screen are hood layouts. The latter leaves dial ends visible when deliberately laid on the older cockpit photos. Keep its black backing with the outer housing off.
 - GitHub runs 51217267231 on ac18fab0 and 51221421159 on ef49fbd6 passed all nine checks. The LCD reserves peak brightness for the shift. All 60 local tests and Clippy passed, including two red factory palettes with three phases on each of the three current screens. The paired design boards pass RL12 in all four views. Check the folded red patch again through the production glass. Keep the approved colour and position. See rail59 for the effect of the two neighbouring surfaces.
+- GitHub run 51240115863 passed all nine checks on fd937967. The eight seats and both pointers are in masters/v42/build81. Both pointers passed every live key in studio15. The first three strong clear coat trials in studio14 failed. A graded studio window now follows the twill, isolated to cowl and cowl_rim. See studio19/film/paired-1x.png and studio19/red.json. All six 40 sample trials passed the normal gate. The lowest local contrast against the row above the red bed was 3.89 to 1 in 24 comparisons. This uses the earlier board light and new unlit glass at matching positions. Repeat the contrast check in the assembled display. Locally 21 hardware tests and Clippy passed.
 - GitHub run 51234542833 on 682c9db1 passed all nine checks. The revised Track shoulder rolls into the sill and the rounded 720S nose keeps its original silhouette. Each face has a calibrated room and the same room with the housing off. See masters/v42/studio12/film/paired-1x.png and studio13/film/fold-1x.png. At a 12 degree swing the worst of 18 ten-degree sector ratios was 7.17 on the full rim and 7.60 on the compact. These are 40 sample studies. All 19 local hardware tests and Clippy passed. Only the daylight proofs use the extra 1.5 stops. The spear and short pointer keep eight keys at the original exposure.
 - GitHub run 51229424825 passed all nine checks on 36d91131. The latest car relief has one uninterrupted canopy, two mirror shoulders and four wheel centres aligned with the LCD. All 17 local hardware tests and Clippy passed. See masters/v42/studio5/film for the 1 to 1 comparison with the board and photos. Leaf restored the outer lip ratio to 11.58 and Silk removed the hard patch on the folded cowl. The Track cheeks and reflected nose light needed another pass. These are lighting studies. No production plate has passed. Message 406 settles the pearl drive at 0.50. Message 420 retains the approved lettering.
 
@@ -53,7 +54,7 @@
 
 ## Next action
 
-Run `--only look` and `--only rim-look` on this head from GitHub. Verify the four daylight pairs, folded red patch through the glass, and both white pointers at native size. Production waits for PR 268 on main. Check headroom before applying gain to daylight only.
+Repeat the folded daytime pair with the matching GitHub binary and compare the scratch lighting map to studio18/scenes/strip-room.png. Production waits for PR 268 on main. Verify headroom before daylight gain. Keep both pointers at live exposure.
 
 ## Left, in order
 

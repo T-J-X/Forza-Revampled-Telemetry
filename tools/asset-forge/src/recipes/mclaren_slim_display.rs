@@ -51,15 +51,54 @@ fn stage(stem: &str, [x, y, w, h]: [f32; 4]) -> Scene {
     sc
 }
 
-fn plan(tile: &Path) -> Vec<Piece> {
+/// The polished coat follows the shape of the light source. Use long,
+/// feathered sources on the folded rail, two above the cheeks and two
+/// weaker ones along the sill. Only the material beneath them is woven.
+/// This is a room reflected by the clear coat, never a screen layer.
+fn folded_room() -> img::Img {
+    img::Img::from_fn(1024, 512, 3, |i, j| {
+        let lon = ((i as f32 + 0.5) / 1024. - 0.5) * std::f32::consts::TAU;
+        let lat = (0.5 - (j as f32 + 0.5) / 512.) * std::f32::consts::PI;
+        let (s, c) = lat.sin_cos();
+        // Project a direction onto each light's tangent plane. There
+        // is no longitude discontinuity at either end of the image.
+        let softbox = |az: f32, el: f32, half_w: f32, half_h: f32, twist: f32| {
+            let (sa, ca) = (lon - az.to_radians()).sin_cos();
+            let (se, ce) = el.to_radians().sin_cos();
+            let z = s * se + c * ce * ca;
+            if z <= 0. {
+                return 0.;
+            }
+            let (st, ct) = twist.to_radians().sin_cos();
+            let (u, v) = (c * sa, s * ce - c * ca * se);
+            let x = (u * ct + v * st) / (z * half_w.to_radians().tan());
+            let y = (v * ct - u * st) / (z * half_h.to_radians().tan());
+            (-(x.powi(4) + y * y)).exp()
+        };
+        let k = 0.0008
+            + 0.74 * softbox(17., 61., 17., 6., -18.)
+            + 0.88 * softbox(-23., 46., 19., 5., -39.)
+            + 0.34 * softbox(-83., 57., 14., 5., -8.)
+            + 0.24 * softbox(38., 36., 15., 3., -6.);
+        [k * 0.98, k * 0.99, k, 1.]
+    })
+}
+
+fn folded(mut piece: Piece, room: &Path) -> Piece {
+    piece.scene.rig = piece.scene.rig.with_env(room);
+    piece.scene.rig.hdri = 74.;
+    piece
+}
+
+fn plan(tile: &Path, room: &Path) -> Vec<Piece> {
     vec![
         housing::housing(Panel::Cockpit, tile),
         housing::housing(Panel::Track, tile),
-        housing::housing(Panel::Strip, tile),
+        folded(housing::housing(Panel::Strip, tile), room),
         housing::housing(Panel::Compact, tile),
         housing::rim(Panel::Cockpit),
         housing::rim(Panel::Track),
-        housing::rim(Panel::Strip),
+        folded(housing::rim(Panel::Strip), room),
         housing::rim(Panel::Compact),
         instruments::spear(false),
         instruments::spear(true),
@@ -80,7 +119,8 @@ fn ledger(rows: &[String]) -> String {
         The nap runs over the cockpit surround, the Track cheeks and sill, and beneath the folded cowl. \
         Cookbook alcantara_black, seed 61419, SDXL Base 1.0 and Refiner 1.0, 4x-UltraSharp. \
         CreativeML Open RAIL++-M. Both seams are repainted with the padded wrap and checked by tile-vet. \
-        The 4.75 px carbon twill is geometric.\n\n\
+        The 4.75 px carbon twill is geometric. The folded cover and its bare seat share a \
+        1024 by 512 procedural studio light, projected on the clear coat.\n\n\
         ## Plates and moving parts\n\n\
         | File | Type | Size | Disk | Method | Licence | Purpose |\n\
         |---|---|---|---|---|---|---|\n\
@@ -142,7 +182,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     if selection == Some("nap") {
         return Ok(());
     }
-    let parts = plan(&tile);
+    let room = scratch.join("strip-room.png");
+    if matches!(selection, None | Some("look" | "rim-look" | "cowl" | "cowl_rim")) {
+        img::save_png(&folded_room(), &room, true, true)?;
+    }
+    let parts = plan(&tile, &room);
     if let Some(one) = selection {
         if !look && !parts.iter().any(|j| j.stem == one) {
             return Err(tool_err("McLaren", format!("unknown piece {one}")));
@@ -201,7 +245,7 @@ mod tests {
 
     #[test]
     fn registration_and_light_keys_match_the_four_windows_and_two_pointers() {
-        let parts = plan(Path::new("nap.png"));
+        let parts = plan(Path::new("nap.png"), Path::new("strip-room.png"));
         let expected = [
             ("binnacle", [-720., -280., 1440., 560.], 10, 3),
             ("track", [-740., -200., 1480., 400.], 9, 3),
@@ -291,8 +335,49 @@ mod tests {
     }
 
     #[test]
+    fn folded_light_has_two_soft_shoulders_and_a_dark_floor() {
+        let room = folded_room();
+        assert_eq!((room.w, room.h, room.c), (1024, 512, 3));
+        assert!(room.data.iter().all(|&v| (0.0..=1.0).contains(&v)));
+        let light = |az: f32, el: f32| {
+            let x = ((0.5 + az / 360.) * room.w as f32) as usize;
+            let y = ((0.5 - el / 180.) * room.h as f32) as usize;
+            room.data[(y * room.w + x) * 3 + 1]
+        };
+        for (az, el) in [(17., 61.), (-23., 46.)] {
+            let peak = light(az, el);
+            let edge = light(az, el + 6.);
+            assert!(peak > 0.7 && edge < peak && edge > 0.05);
+        }
+        assert!(light(0., 0.) < 0.001);
+        for row in room.data.chunks_exact(room.w * 3) {
+            assert!((row[0] - row[row.len() - 3]).abs() < 0.0001);
+        }
+    }
+
+    #[test]
+    fn only_the_two_folded_faces_reflect_the_extra_window() {
+        let room = Path::new("strip-room.png");
+        let pieces = plan(Path::new("nap.png"), room);
+        let mut pair = Vec::new();
+        for piece in &pieces {
+            if matches!(piece.stem, "cowl" | "cowl_rim") {
+                for key in piece.scene.rigs() {
+                    assert_eq!(key.env.as_deref(), Some(room));
+                    assert_eq!(key.hdri, 74.);
+                }
+                pair.push(piece.scene.rigs());
+            } else {
+                assert!(piece.scene.rig.env.is_none());
+            }
+        }
+        assert_eq!(pair.len(), 2);
+        assert_eq!(pair[0], pair[1]);
+    }
+
+    #[test]
     fn static_hardware_has_no_baked_rev_or_limiter_light() {
-        for piece in plan(Path::new("nap.png")) {
+        for piece in plan(Path::new("nap.png"), Path::new("strip-room.png")) {
             if piece.level != Level::Live {
                 for m in piece.scene.materials() {
                     assert!(!matches!(m.v["kind"].as_str(), Some("emissive" | "lume" | "led_cap")));

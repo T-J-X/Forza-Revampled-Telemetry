@@ -297,7 +297,12 @@ fn finishes(panel: Panel, tex: Option<&Path>) -> Vec<Mat> {
             (mat::carbon(4.75).rough(0.355), [2.14, 2.17, 2.26], 3.25)
         } else {
             let cloth = mat::carbon(4.75).color([0.034, 0.035, 0.039]).rough(0.375);
-            (cloth, [1.62, 1.65, 1.73], if panel == Panel::Strip { 2.2 } else { 3. })
+            let (cloth, grain) = if panel == Panel::Strip {
+                (cloth.set("aniso", 0.68), 2.2)
+            } else {
+                (cloth, 3.)
+            };
+            (cloth, [1.62, 1.65, 1.73], grain)
         };
         materials.extend([
             twill.named("clear_twilled_brow").set("floats", 1.),

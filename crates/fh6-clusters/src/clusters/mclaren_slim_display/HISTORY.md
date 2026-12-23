@@ -133,3 +133,9 @@ At 1 to 1 the old studio light gave a brightest to dimmest outer lip ratio of 4.
 The nose now turns continuously across the original outline. The Track cheek rolls around its long axis while both edges stay on the measured rails. The upper light at −49 degrees picks out the ridge in the nose and both turned lips. Moving every light by twelve degrees each way kept the full and compact dial over seven to one across the measured sectors in all six proofs. Both wide panels use softer light and the same twill. The folded strip gets a longer reflection along its top edge.
 
 The test compares the lamps of every dressed and bare pair. It also checks the key power and distance, the overhead angle, and the travel of all three keys. The two pointers retain their eight original lighting angles. Daylight proofs alone preview a lift of 1.5 stops. These settings still need the final hardware checks.
+
+## 23 December 2026, carbon reflection
+
+Nine roughness trials left a hard rectangle in the clear coat. The procedural weave controls the finish of the fibres under that coat. A graded studio window now supplies the reflection itself. Four lights taper into a continuous room with a dark floor and no longitude seam. Both folded seats share the window at every angle. It stays out of the three other openings and both pointers.
+
+The 40 sample checks at the three light positions stayed inside the normal limits on both folded faces. A separate check of the red bed against the glass directly above it at native size found a minimum of 3.89 to 1. It keeps the approved colour. The sixteen live needle checks passed separately.
