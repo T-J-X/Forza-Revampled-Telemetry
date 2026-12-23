@@ -6,6 +6,7 @@
 //!
 //! The recipe settles the sand once and writes it to files, so the cluster loads a figure instead
 //! of computing it, and gets the same picture every time it is built.
+use super::quartz::Quartz;
 use super::{PlateView, CAP, CAP_COLLAR, LIP_DR, LIP_T, NUT, WASHER};
 use crate::img::Img;
 use std::f64::consts::{PI, TAU};
@@ -295,10 +296,9 @@ const LAMPS: [([f32; 2], f32); 4] = [
 const SKY: f32 = 0.6;
 /// A lamp is a soft box this many degrees from its middle to its edge.
 const SOFT: f32 = 12.0;
-/// Quartz grains are broken, not round: the share of a grain's own facet in where it faces, and
-/// how much their brightness differs, 95th over 5th percentile.
+/// Quartz grains are broken, not round: the share of a grain's own facet in where it faces. Its
+/// tone comes from the macro ([`Quartz`]).
 const FACET: f32 = 0.25;
-const SPREAD: f32 = 1.5;
 /// Puts the 95th percentile of the lit px at about 0.76; above `KNEE` the light rolls off towards
 /// 1, the brightest glint, which the cluster shows at 0.50. So the sand is 1.9 times lighter than
 /// on board r1.3, as Lead · Design asked there.
@@ -323,7 +323,7 @@ fn cells() -> impl Iterator<Item = (usize, f32)> {
 }
 
 /// A view's figures at 1:1, as the cluster draws them: white, with the light in the alpha.
-pub fn sheet(v: &PlateView, figures: &[Vec<[f32; 2]>], glass: f32) -> Img {
+pub fn sheet(v: &PlateView, figures: &[Vec<[f32; 2]>], glass: f32, quartz: &Quartz) -> Img {
     let [w, h] = frame(v);
     let cells: Vec<(usize, f32)> = cells().collect();
     let rows = cells.len().div_ceil(COLUMNS);
@@ -332,7 +332,7 @@ pub fn sheet(v: &PlateView, figures: &[Vec<[f32; 2]>], glass: f32) -> Img {
         let Some(grains) = figures.get(k) else {
             continue;
         };
-        let im = picture(v, k, grains, lean, glass);
+        let im = picture(v, k, grains, lean, glass, quartz);
         for y in 0..h {
             for x in 0..w {
                 out.set(i % COLUMNS * w + x, i / COLUMNS * h + y, 3, im.get(x, y, 0));
@@ -451,9 +451,9 @@ impl Heap {
 
 /// One figure as the driver sees it, turned by `lean` degrees on the plate: linear light over
 /// black, 1 being the brightest glint. The sand lies in ridges ([`Heap`]) under the plate's lamps;
-/// every grain is a ball with a facet of its own, seen at the view's tilt. `glass` is what the
-/// front of the lip lets through.
-pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f32) -> Img {
+/// every grain is a ball with a facet of its own and the face of a grain of `quartz`, seen at the
+/// view's tilt. `glass` is what the front of the lip lets through.
+pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f32, quartz: &Quartz) -> Img {
     let (sin_t, cos_t) = v.tilt_deg.to_radians().sin_cos();
     let [w, h] = frame(v);
     let turn = lean.to_radians();
@@ -470,8 +470,8 @@ pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f
             continue;
         };
         let mut rng = Rng::of(100 + k, i);
-        let normal = (-2.0 * (1.0 - rng.unit()).ln()).sqrt() * (TAU * rng.unit()).cos();
-        let own = (SPREAD.ln() / 3.29 * normal as f32).exp() * through * LIGHT;
+        let face = quartz.grain(rng.unit() as f32, rng.unit() as f32);
+        let own = through * LIGHT;
         let facet = {
             let (z, a) = (2.0 * rng.unit() as f32 - 1.0, rng.unit() as f32 * std::f32::consts::TAU);
             let flat = (1.0 - z * z).max(0.0).sqrt();
@@ -510,7 +510,7 @@ pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f
                     .iter()
                     .map(|(to, power)| power * (n.iter().zip(to).map(|(a, b)| a * b).sum::<f32>() / len).max(0.0))
                     .sum();
-                light[y * fw + x] = own * (lit + sky * (0.5 + 0.5 * n[2] / len));
+                light[y * fw + x] = own * face.at(dx, dy) * (lit + sky * (0.5 + 0.5 * n[2] / len));
             }
         }
     }
@@ -554,8 +554,15 @@ pub fn frame(v: &PlateView) -> [usize; 2] {
 
 #[cfg(test)]
 mod tests {
+    use super::super::quartz::tests::stand_in;
     use super::super::VIEWS;
     use super::*;
+
+    /// The grains' faces: a stand-in, or the macro itself with `CRF_MACRO=<png>`.
+    fn quartz() -> Quartz {
+        let macro_of = |p| crate::img::load(std::path::Path::new(&p)).unwrap();
+        Quartz::read(&std::env::var_os("CRF_MACRO").map_or_else(stand_in, macro_of)).unwrap()
+    }
 
     /// The free-edge moment and shear of a mode at the rim, over the size of their terms.
     fn edge(m: u32, lambda: f64, c: f64) -> [f64; 2] {
@@ -687,9 +694,10 @@ mod tests {
 
     #[test]
     fn the_light_of_the_sand_is_the_same_in_every_figure() {
+        let q = quartz();
         for v in &VIEWS {
             for k in 0..MODES.len() {
-                let im = picture(v, k, &figure(k), 0.0, 1.0);
+                let im = picture(v, k, &figure(k), 0.0, 1.0, &q);
                 let mut lit: Vec<f32> = im.data.iter().copied().filter(|l| *l > 0.05).collect();
                 lit.sort_by(f32::total_cmp);
                 let at = |q: f32| lit[(q * (lit.len() - 1) as f32) as usize];
@@ -710,9 +718,10 @@ mod tests {
 
     #[test]
     fn a_grain_is_as_high_as_it_is_wide_and_stays_off_the_nut() {
+        let q = quartz();
         for v in &VIEWS {
             let [w, h] = frame(v);
-            let im = picture(v, 0, &[[0.5, -0.3]], 0.0, 0.44);
+            let im = picture(v, 0, &[[0.5, -0.3]], 0.0, 0.44, &q);
             let lit: Vec<(usize, usize)> = (0..w * h)
                 .map(|i| (i % w, i / w))
                 .filter(|&(x, y)| im.get(x, y, 0) > 0.05)
@@ -729,17 +738,19 @@ mod tests {
         }
     }
 
-    /// The ten figures of both views at 1:1, for the eye: `CRF_SHEET=<folder> cargo test ... sheet`.
+    /// The ten figures of both views at 1:1, for the eye: `CRF_SHEET=<folder> CRF_MACRO=<png>
+    /// cargo test ... sheet`.
     #[test]
     fn a_sheet_of_every_figure_on_request() {
         let Some(dir) = std::env::var_os("CRF_SHEET").map(std::path::PathBuf::from) else {
             return;
         };
+        let q = quartz();
         for v in &VIEWS {
             let [w, h] = frame(v);
             let mut sheet = Img::from_fn(w * 2 + 16, (h + 16) * 5, 1, |_, _| [0.0; 4]);
             for k in 0..MODES.len() {
-                let im = picture(v, k, &figure(k), 0.0, 0.44);
+                let im = picture(v, k, &figure(k), 0.0, 0.44, &q);
                 sheet.paste(&im, (k % 2) * (w + 16), (k / 2) * (h + 16));
             }
             // The cluster shows a grain's 1 at 0.50 linear.

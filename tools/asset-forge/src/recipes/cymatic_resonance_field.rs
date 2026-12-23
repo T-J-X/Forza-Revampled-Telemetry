@@ -4,10 +4,10 @@
 //! strength under the sand.
 //!
 //! - **The sand macro (ComfyUI, first):** dry quartz grains, flat-lit and greyscale, two seeds
-//!   for the 1:1 vet. A study for the eye: it stays with the masters and nothing draws it.
+//!   for the 1:1 vet. Every grain on the plate has the face of one of its grains ([`quartz`]).
 //! - **The sand figures ([`sand`]):** where the grains come to rest on each of the plate's modes,
 //!   as one sheet of pictures for each view and the places of the grains that fly at a gear
-//!   change. The CPU makes them; `--only sand_figures` makes them alone.
+//!   change. The CPU makes them from the macro; `--only sand_figures` makes them alone.
 //! - **The plate (Blender, Cycles):** a black-anodised aluminium disc with a lapped (concentric)
 //!   top, a polished 45° chamfer and a bead-blasted wall, the centre nut that holds it (a washer, a
 //!   body with a cut diamond knurl and a domed cap), and round it the smoked-glass sand lip that carries
@@ -45,12 +45,14 @@ use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
 use compose::{through, Band, Flag, Groups, Linear, Pair, Sight};
+use quartz::Quartz;
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 mod compose;
+mod quartz;
 mod sand;
 
 /// Output folder (repo-relative).
@@ -247,9 +249,10 @@ impl PlateView {
 
 /// The sand macro is SDXL's own 1024² base, kept as it came: the seam pass and the 4x upscale of
 /// `texture::make_texture` were rejected at 1:1 on 2026-12-16 (a blurred cross where the seams
-/// were repainted, hatched stripes the upscaler invented in the grain, blue and pink tints). No
-/// part of the dash is made from it: [`sand`] places, heaps and lights every grain. A listed
-/// departure from "every asset 4K": the master is 1024 px.
+/// were repainted, hatched stripes the upscaler invented in the grain, blue and pink tints).
+/// [`sand`] places, heaps and lights every grain, and the macro gives each its face. A listed
+/// departure from "every asset 4K": the master is 1024 px, and one px of it is a quarter of a px
+/// on the screen.
 const SAND_BASE: u32 = 1024;
 /// The candidate the 1:1 vet chose (b: distinct grains with glints; a has dark specks of dirt).
 const SAND_PICK: usize = 1;
@@ -338,9 +341,24 @@ fn sand_base(ctx: &Ctx, r: &Recipe, dir: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
+/// The grains of the macro that the vet chose, from this run's textures or the masters folder.
+fn quartz(ctx: &Ctx) -> Result<Quartz> {
+    let name = format!("{}_base{SAND_BASE}.png", SAND[SAND_PICK].name);
+    let made = ctx.paths.scratch.join(MASTERS_SUB).join("textures").join(&name);
+    let master = crate::lane::masters_dir(MASTERS_SUB).map(|d| d.join("comfyui").join(&name));
+    let path = [Some(made), master.ok()]
+        .into_iter()
+        .flatten()
+        .find(|p| p.is_file())
+        .ok_or_else(|| tool_err("comfyui", format!("{name} is missing: `--only sand_macro` makes it")))?;
+    Quartz::read(&img::load(&path)?)
+        .ok_or_else(|| tool_err("comfyui", format!("{name} is not a square picture full of sand")))
+}
+
 /// Settles the sand of every figure; writes the flying grains' places and a sheet for each view,
 /// with a copy in the masters folder. Returns the ledger rows. It needs no card.
-fn sand_figures(out_dir: &Path) -> Result<Vec<String>> {
+fn sand_figures(ctx: &Ctx, out_dir: &Path) -> Result<Vec<String>> {
+    let quartz = quartz(ctx)?;
     let figures: Vec<_> = (0..sand::MODES.len()).map(sand::figure).collect();
     let name = "grains.bin";
     let bytes = img::write_file(&out_dir.join(name), &sand::grains_file(&figures))?;
@@ -352,7 +370,7 @@ fn sand_figures(out_dir: &Path) -> Result<Vec<String>> {
     )];
     let masters = crate::lane::masters_dir(MASTERS_SUB).ok();
     for v in &VIEWS {
-        let sheet = sand::sheet(v, &figures, SMOKE[1]);
+        let sheet = sand::sheet(v, &figures, SMOKE[1], &quartz);
         let name = format!("sand_{}.png", v.name);
         let path = out_dir.join(&name);
         let bytes = img::save_png(&sheet, &path, false, true)?;
@@ -362,7 +380,9 @@ fn sand_figures(out_dir: &Path) -> Result<Vec<String>> {
             println!("    master {}", dst.display());
         }
         rows.push(format!(
-            "| `{name}` | the settled sand of every figure at 1:1, white with the light in the alpha | {w}x{h} | {kb} KB | the recipe's own solver: each grain a ball 2 px across, heaped into ridges | own work | the sand on the plate, tinted by the cluster |",
+            "| `{name}` | the settled sand of every figure at 1:1, white with the light in the alpha | {w}x{h} | {kb} KB | ComfyUI and the recipe's own solver: grains 2 px across, heaped into ridges, each with the face of a grain of `{study}` (SDXL base and refiner, seed {seed}) | CreativeML Open RAIL++-M | the sand on the plate, tinted by the cluster |",
+            study = SAND[SAND_PICK].name,
+            seed = SAND[SAND_PICK].seed,
             w = sheet.w,
             h = sheet.h,
             kb = bytes / 1024,
@@ -382,7 +402,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     if ctx.only.as_deref().is_some_and(|o| o.contains("sand_macro")) {
         return Ok(());
     }
-    rows.extend(sand_figures(&out_dir)?);
+    rows.extend(sand_figures(ctx, &out_dir)?);
     if ctx.only.as_deref().is_some_and(|o| o.contains("sand_figures")) {
         return Ok(());
     }
@@ -405,7 +425,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
 
     let mut md = String::from(
-        "# CymaticResonanceField assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters cymatic_resonance_field build --set cymatic_resonance_field` (recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. No picture places a grain: the recipe computes where the sand comes to rest from the plate's modes.\n\nThe plate is machined metal, made by the hero library's procedural lapped and bead finishes; ComfyUI's sand macro is a study that nothing draws.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# CymaticResonanceField assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters cymatic_resonance_field build --set cymatic_resonance_field` (recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. No picture places a grain: the recipe computes where the sand comes to rest from the plate's modes.\n\nThe plate is machined metal, made by the hero library's procedural lapped and bead finishes; the sand's grains have the faces of the quartz in ComfyUI's sand macro.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -414,7 +434,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let study = &SAND[SAND_PICK];
     let _ = writeln!(
         md,
-        "| `comfyui/{}_base{SAND_BASE}.png` | the sand macro, a study (SDXL base and refiner, seed {}, CreativeML Open RAIL++-M) |",
+        "| `comfyui/{}_base{SAND_BASE}.png` | the sand macro, whose grains the sand sheets show (SDXL base and refiner, seed {}, CreativeML Open RAIL++-M) |",
         study.name, study.seed
     );
     for (path, what) in &masters {

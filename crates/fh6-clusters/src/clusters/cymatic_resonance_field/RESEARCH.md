@@ -445,7 +445,7 @@ Where this part and the parts above differ, this part wins. The findings (F) are
   - `optics::chladni_square`: a round plate has other figures. While the sheets are missing, the 2,400 grains of `grains.bin` lie on their real lines.
   - `anim::Hysteresis`: the figures hold for 3 % of the revs, not for a fixed number (`plate::step_mode`); the shift point keeps the tokens' 120 rpm.
   - `chrome_matcap.png`: the nut is part of the Blender render.
-- **ComfyUI:** the sand macro (two seeds) passed Asset check on 2026-12-16 and stays with the masters as a study. Nothing draws it: every grain is placed, heaped and lit by the recipe, and a texture would repeat. The lapped face is the hero library's own procedure, because SDXL cannot draw exact rings.
+- **ComfyUI:** the sand macro b (seed 280202) passed Asset check on 2026-12-16. Since 2026-12-23 every grain on the plate has the face of one of its 6,407 grains, turned its own way (`quartz.rs` of the recipe), so no tile repeats. At 2 px a grain that shows as sparkle, 10 % more contrast from px to px than the plain balls had, with the light of the sand unchanged. Should that be too little for the rule that a ComfyUI asset is seen (shared rules, section 2), the next step is a ComfyUI panorama of a dark laboratory for the glass lip and the nut to mirror, as Lead · Design allows. The lapped face is the hero library's own procedure, because SDXL cannot draw exact rings.
 
 ## 21. Housing: what the dash stands on
 
@@ -464,7 +464,7 @@ The review was of `ef7ace8b`, before the plate, the ring and the sand of today. 
 |---|---|---|
 | 1 | The sand is gone at the glance, 1.2:1 | Done over the first plate: 3.1 to 3.9:1 on cruise. Open: the same over the second plate, both views |
 | 2 | Unit, MODE and numerals too faint | Done: MODE is gone; MPH 3.1:1, numerals 3.2 to 4.1:1 in the cockpit (printed text needs 2.5:1) |
-| 3, 4, 18, 21, 26 | Forks and near-rim ribbon: thin, bunched, a grey fence, spilling glow, 51 px of flashing | Replaced by the ring in the plate's lip. Only the jewel strobes, 29 x 18 px with its light. Open for F21: the ring's glow measured in the new stills (strength 0.3 since 2026-12-23) |
+| 3, 4, 18, 21, 26 | Forks and near-rim ribbon: thin, bunched, a grey fence, spilling glow, 51 px of flashing | Replaced by the ring in the plate's lip. Only the jewel strobes, 29 x 18 px with its light. The ring's glow is the board's to a tenth for the first 16 px, and what an eye can see of it (3 of 255) ends inside the envelope plus 40 px in both views |
 | 5, 8, 12 | Gear wedged in, speed far away, sizes not logged | Done: the layout of the board, logged in section 19 |
 | 6 | The caption "MODE (m,n)" | Gone |
 | 7 | No ground behind the readouts | Done: a pane of black glass in both views (section 21) |

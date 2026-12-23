@@ -17,12 +17,13 @@
 ## Next action
 
 1. **The second plate render** waits in the card's line since 2026-12-22 23:50 UTC (it gives up about 03:50; then queue it again: "Commands" in SKILLS.md). It carries `f820b4b6`: the lip in two even bands of light that a flag shapes round the rim, and a satin nut with a cut knurl. When it is done:
-   - Run the recipe's `--only sand_figures` once more (no card), because the job writes the sand sheets with the old light.
+   - Run the recipe's `--only sand_figures` once more (no card), because the job writes the sand sheets with the old light. Since 2026-12-23 each grain has the face of a grain of ComfyUI's sand macro (`quartz.rs`).
+   - Decide with Lead · Design whether that is enough ComfyUI to be seen. If not, the next render mirrors a ComfyUI panorama of a dark laboratory in the lip and the nut.
    - Fit the three flags of each view (`LAMPS_ON_RIM`, `ABOVE_ON_RIM`, `BELOW_ON_RIM`) to the lip's light by angle: upper left .30, front left .12, lower right .03 to .04. That only joins cached renders again.
    - Gate, 1:1 and 3x, the six states composed with the board's lights, glance, static, flash; the sheet beside TJX's film; then the row to Asset check with FG1 to FG12.
 2. **The cluster draws r1.3 without a plate.** Its stills of 2026-12-23 00:30 UTC (`renders\2026-12-23_r1.3_code_b\`, code of `3c280074`) were looked at 1:1: single grains, no specks, the sand at the sheet's own pixels and light. At the glance on cruise the side bars read 3.1:1, the front bar 3.7:1, the back bar 3.9:1. On the limiter the outer ring reads 2.8:1 in front, 2.0:1 at the side and 1.6:1 at the back, the crossings 3.2:1, the jewel 4.7:1; its hue is 38 to 40 degrees. Tell Lead · Design with the plate look. The flying grains' maths takes 0.03 ms a frame, measured alone; the live bench has to confirm the whole.
    - **The motion was seen for the first time on 2026-12-23** (`renders\2026-12-23_r1.3_code_c\`): sand in the air was two to four times as light as sand at rest, because the light of crossing streaks added up, and the flash audit said no. Since 01:00 UTC a streak hides what is behind it and thins out with its length (`streak_cover`). Left: the flash audit on a new sequence, for each part of it on its own (`visual-review flash <folder> --frames 30-41`); it must say yes on the held limiter.
-   - The ring's glow is as strong as on the board (bloom 0.3; the tokens' 0.8 ran 20 px past the envelope). Left: measure it in the new stills, with the summed light of shift against limiter (RL11) and the jewel's box (RL13).
+   - The ring's glow is the board's (bloom 0.3; the tokens' 0.8 ran 20 px past the envelope): red light 8 px under the ring's foot 0.018 against 0.019, seen to y 2097 of 2115 in the cockpit and to 1980 of 1980 in the hood. Summed light 27.8 thousand on the shift, 25.2 on the limiter (RL11).
    - Left: no picture of the sequence shows a figure that leans to the left.
 3. **The hood's pane of black glass** (`pane.rs`): Lead · Design's yes of 2026-12-23 00:30 UTC (`boards\r1.3\hood_light_bonnet\review_lead-design\FINDINGS.md`), 94 % black, no new board. In code since 00:41 UTC. The cockpit's pane has no reflection on its face, only its ground edge and the glint at the lit corner, so the hood has those, and its face is 88 % black at the upper left corner, back at 94 % before the gear: that shows over a light bonnet and not at night. The kit's own render over a white bonnet reads 18.1:1 at gear and speed and 5.4:1 at MPH, and over a dark road only the edge shows (`renders\2026-12-23_r1.3_code_c\P4_hood_pane_white_and_night.png`; `preview-export` writes no transparency, so the pane's known darkness is put back in). The panel is on the Penpot page. Left: send Lead · Design the picture with the plate look.
 4. **Ready for the plates' pass:** the cockpit's pane comes from the kit through a `pane(..)` row in `binnacle.rs`, with its light-to-dark edge (`docs/design/SCRIM_FIT.md` §2c); that row needs the dash's goldens. The rev numerals stand 22 px from the lip, on the board 24: move them in Penpot when the real plate goes under the board.
@@ -83,14 +84,16 @@ Done when: every closing line is answered, orch-psychedelic has run the panel, e
 
 ## While you wait
 
-Nothing here draws the dash: no visual code before the plates pass (orch-psychedelic, 2026-12-16 09:49). The tests run in the next build slot.
+- Draft `HANDOVER.md` from the closing list of `CLUSTER_PROMPT.md`, with the numbers that hold already.
+- Make the pictures of the six states from the real plate as soon as its files are there (item 1 of "Next action").
 
-- Done 2026-12-22: `flight.rs`, a grain's throw and hops without a `Painter`, tested at 60, 120 and 144 Hz. It is compiled for the tests only until board r1.3 has its R0; then `mod.rs` draws from it (`throw`, `hop`, `aim` with the revs while the sand is in the air, `snap`).
-- Find the three real photos item 3 needs, in the browser, and put their links in `RESEARCH.md` section 2.
-- Lay out the evidence sheet of item 1 with photo 01 and the film still, and answer FG1 to FG12 as far as the old plates allow.
-- Do item 6 line by line.
+## Gaps in shared code (for the handover)
+
+- KIT GAP: `scrim::from_key` and the stops of the pane's chamfer are private, so `pane.rs` holds a copy of both.
+- KIT GAP: an `ImagePaint` chooses its smaller copy from the square root of the area's scale. A round picture that is laid down as a flat ellipse gets one that is far too small and turns soft. The sand is drawn as polygons in unsquashed space for that reason (`draw_figure`).
+- TOOL GAP: `preview-export` lays every still on black, so `visual-review glance --over` cannot show a hood dash over a white bonnet. The hood's pictures get the pane's known darkness put back in by hand.
 
 ## Open questions
 
-- The face's sheen stays faint (p95 0.05) and inside 0.55 R, and the sand's ring is as black as the Toronto plate, 0.004. Board r1.2 shows one flat tone. Lead · Design decides, with item 3.
-- When a grain's height follows W², nine of ten rise under half the peak on an upshift from (6,0). If the throw looks too quiet on the board, the peak may rise with its time (gravity stays 0.50 mm per px). Lead · Design decides, on the frames of r1.3.
+- For Lead · Design, with the plate look: the code prints a red line, 3 px, at the foot of the cells past the shift point (RL15); board r1.3 shows only the mark at the seam.
+- For Lead · Design, with the plate look: the limiter's rings read 2.8:1 in front, 2.0:1 at the side and 1.6:1 at the back, against the 2.9:1 of the call. At 40 degrees of hue more light would turn them pale.
