@@ -1,4 +1,4 @@
-//! The rendered hardware: plate v7 and its sprites from `assets/clusters/pagani_horologerie/` (recipe
+//! The rendered hardware: plate v8 and its sprites from `assets/clusters/pagani_horologerie/` (recipe
 //! `tools/asset-forge/src/recipes/pagani_horologerie.rs`), loaded once at startup. How a part is lit
 //! follows from how it moves:
 //!
@@ -9,8 +9,9 @@
 //! | crown wheel | `crown_wheel_k0` | one, lit evenly from all round, so it can turn freely |
 //!
 //! The plate covers the cockpit envelope at 1:1; each sprite is a square frame with its pivot at the
-//! centre, and the two that turn ship at 2x. Every part has a procedural fallback, so the dash draws
-//! without `assets/`.
+//! centre, and the two that turn ship at 2x. The files hold the light the dash shows: metal at the night
+//! level, so the Face light setting leaves it alone. Every part has a procedural fallback, so the dash
+//! draws without `assets/`.
 
 use super::geom;
 use fh6_kit::cluster::Setup;
@@ -25,15 +26,11 @@ pub const REST_DEG: f32 = -135.0;
 /// The swing: `_k1` at −160°, `_k2` at −110°.
 pub const SWING_DEG: f32 = 25.0;
 
-/// The light on the plate as rendered: its 95th percentile and its brightest highlight, relative
-/// luminance of the part it covers, the highest of its three keys (`asset-forge gate`: p95 and max). The
-/// Face light setting measures its steps from them.
-pub const PLATE_LIGHT: [f32; 2] = [0.44, 0.74];
-
 /// The folder under `assets/clusters/`.
 const DIR: &str = "pagani_horologerie";
 /// File stems; the key's digit and `.png` follow.
 const PLATE: &str = "plate_cockpit_k";
+const SCREEN: &str = "screen_alone_k";
 const NEEDLE: &str = "needle_k";
 const HUB: &str = "hub_k";
 const WHEEL: &str = "crown_wheel_k";
@@ -47,6 +44,8 @@ pub type Keys<const N: usize> = [Option<ImageId>; N];
 pub struct Sprites {
     /// The binnacle: body, openings, brow, crossbar, buttons, screws and both dials.
     pub plate: Keys<KEYS>,
+    /// The screen without the housing: its lip, its crossbar and a rolled edge of its own, black inside.
+    pub screen: Keys<KEYS>,
     /// The needle: two bevelled bars joined into a square baton, and its looped counterweight.
     pub needle: Keys<HAND_KEYS>,
     /// The needle's hub, drawn unturned over the blade, so its highlight stays with the light (R1
@@ -85,6 +84,7 @@ impl Sprites {
     pub fn load(setup: &mut Setup<'_>) -> Self {
         Self {
             plate: load(setup, PLATE),
+            screen: load(setup, SCREEN),
             needle: load(setup, NEEDLE),
             hub: load(setup, HUB),
             wheel: load(setup, WHEEL),
@@ -211,6 +211,7 @@ mod tests {
         let px = |v: f32| v as u32;
         for (stem, keys, w, h) in [
             (PLATE, KEYS, px(geom::BOARD[2]), px(geom::BOARD[3])),
+            (SCREEN, KEYS, px(geom::SCREEN_ALONE[2]), px(geom::SCREEN_ALONE[3])),
             (
                 NEEDLE,
                 HAND_KEYS,

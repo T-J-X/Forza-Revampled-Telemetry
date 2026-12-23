@@ -166,8 +166,6 @@ pub(super) struct Faces {
 /// lit batons, and every light of the rev indication from the build-up on.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Still {
-    /// The rendered hardware.
-    pub metal: f32,
     /// The cream print: the dials' marks, the strip's scales and glyphs, the rows' units.
     pub print: f32,
     /// The yellow-green labels and units.
@@ -176,18 +174,12 @@ pub(super) struct Still {
 
 impl Still {
     /// The board's own levels.
-    pub const REAL: Self = Self {
-        metal: 1.0,
-        print: 1.0,
-        label: 1.0,
-    };
+    pub const REAL: Self = Self { print: 1.0, label: 1.0 };
 
     /// The levels for the driver's choice.
     pub fn of(light: FaceLight) -> Self {
         let share = |real: f32| face_light::print(light, real) / real;
-        let [p95, peak] = hardware::PLATE_LIGHT;
         Self {
-            metal: face_light::metal(light, p95, peak),
             print: share(Color::rgb_u32(PRINT_INK).luminance()),
             label: share(Color::rgb_u32(LABEL_INK).luminance()),
         }
@@ -239,8 +231,13 @@ pub(super) fn fit(envelope: Rect) -> (f32, Vec2) {
 /// The first key drawn covers what lies under it, its colour scaled to its weight and its alpha whole;
 /// the others add only their colour. So the colour is the weighted mean, and a part stays opaque
 /// however the light swings (gate round 2, AHP12). The keys share one outline: one render, several
-/// lights. `level` scales the colour alone ([`Still::metal`]). False when no key with a weight is loaded.
-fn mix(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, level: f32) -> bool {
+/// lights. False when no key with a weight is loaded.
+fn mix(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect) -> bool {
+    mix_in(p, keys, w, rect, &Shape::rect(rect))
+}
+
+/// [`mix`], cut out along `outline`.
+fn mix_in(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, outline: &Shape<'_>) -> bool {
     let total: f32 = keys.iter().zip(w).filter(|(k, _)| k.is_some()).map(|(_, w)| *w).sum();
     if !total.is_finite() || total < 1e-3 {
         return false;
@@ -254,14 +251,13 @@ fn mix(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, lev
                 continue;
             }
             // The tint multiplies the premultiplied texel component by component.
-            let share = k * level;
             let tint = Color {
-                r: share,
-                g: share,
-                b: share,
+                r: k,
+                g: k,
+                b: k,
                 a: if covered { 0.0 } else { 1.0 },
             };
-            p.fill(&Shape::rect(rect), ImagePaint::new(image, rect).tint(tint));
+            p.fill(outline, ImagePaint::new(image, rect).tint(tint));
             if !covered {
                 p.set_blend(BlendMode::Add);
                 covered = true;
@@ -272,10 +268,10 @@ fn mix(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, lev
 }
 
 /// [`mix`] turned by `angle` (radians, clockwise) about the frame's centre.
-fn mix_turned(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, angle: f32, level: f32) -> bool {
+fn mix_turned(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, angle: f32) -> bool {
     p.scoped(|p| {
         p.rotate_about(angle, rect.center());
-        mix(p, keys, w, rect, level)
+        mix(p, keys, w, rect)
     })
 }
 
@@ -303,7 +299,12 @@ impl PaganiHorologerie {
             p.translate(off);
             p.scale(k);
             let w = hardware::light_weights(self.light.angle());
-            if !mix(p, &self.sprites.plate, &w, hardware::plate_rect(), self.still.metal) {
+            let drawn = if self.housed {
+                mix(p, &self.sprites.plate, &w, hardware::plate_rect())
+            } else {
+                self.draw_unhoused(p, &w)
+            };
+            if !drawn {
                 fallback_plate(p, &pal);
             }
             self.draw_strip(p, &pal);
@@ -320,6 +321,17 @@ impl PaganiHorologerie {
             self.draw_rev_counter(p, &pal, &w);
             self.draw_speedometer(p, &pal, &w);
         });
+    }
+
+    /// The instruments without the binnacle round them: each dial as it stands in the plate, cut out at its
+    /// collar, and the screen with a rolled edge of its own. False when no render of them is loaded.
+    fn draw_unhoused(&self, p: &mut Painter<'_>, w: &[f32; KEYS]) -> bool {
+        let dials = [geom::TACH_C, geom::SPEED_C].map(|c| {
+            let collar = Shape::circle(at(c), geom::COLLAR_R);
+            mix_in(p, &self.sprites.plate, w, hardware::plate_rect(), &collar)
+        });
+        let screen = mix(p, &self.sprites.screen, w, geom::rect(geom::SCREEN_ALONE));
+        screen && dials == [true; 2]
     }
 
     /// The rev counter: the rev band on the printed ring, the marks with their red end, the porthole, the
@@ -496,14 +508,7 @@ impl PaganiHorologerie {
             p.shadow(part, cast);
         }
         let keys = hardware::hand_weights(light, turn);
-        if !mix_turned(
-            p,
-            &self.sprites.needle,
-            &keys,
-            frame(c, geom::NEEDLE_SIDE),
-            turn,
-            self.still.metal,
-        ) {
+        if !mix_turned(p, &self.sprites.needle, &keys, frame(c, geom::NEEDLE_SIDE), turn) {
             for part in [&weight, &bars, &baton] {
                 p.fill(part, hw(pal, FALLBACK_SILVER));
             }
@@ -521,7 +526,7 @@ impl PaganiHorologerie {
                 .stop(1.0, right);
             p.fill(&Shape::round_rect(bar, 1.0), across);
         });
-        if !mix(p, &self.sprites.hub, w, frame(c, geom::HUB_SIDE), self.still.metal) {
+        if !mix(p, &self.sprites.hub, w, frame(c, geom::HUB_SIDE)) {
             p.fill(&Shape::circle(c, geom::HUB_R), hw(pal, FALLBACK_SILVER));
             p.stroke(&Shape::circle(c, geom::HUB_R), Color::BLACK, Stroke::rim_px(1.0));
         }
@@ -574,14 +579,7 @@ impl PaganiHorologerie {
             };
             drawn &= p.scoped(|p| {
                 p.set_opacity(1.0 / (k + 1) as f32);
-                mix_turned(
-                    p,
-                    &self.sprites.wheel,
-                    &[1.0],
-                    rect,
-                    wheel + spread * share,
-                    self.still.metal,
-                )
+                mix_turned(p, &self.sprites.wheel, &[1.0], rect, wheel + spread * share)
             });
         }
         if !drawn {
@@ -592,13 +590,7 @@ impl PaganiHorologerie {
                 p.fill(&Shape::line(c, polar(c, r, a), 4.4), hw(pal, 0.10));
             }
         }
-        if !mix(
-            p,
-            &self.sprites.bearing,
-            w,
-            frame(c, geom::BEARING_SIDE),
-            self.still.metal,
-        ) {
+        if !mix(p, &self.sprites.bearing, w, frame(c, geom::BEARING_SIDE)) {
             p.fill(&Shape::circle(c, 9.0), hw(pal, FALLBACK_SILVER));
         }
     }
@@ -925,13 +917,14 @@ mod tests {
         assert_eq!(fit(Rect::from_xywh(0.0, 0.0, f32::NAN, 0.0)).0, 1.0);
     }
 
-    /// The Face light setting: Real is the board's own light bit for bit; Dark brings every still part to
-    /// the house level and leaves none of them off. The gear lines rest under that level already.
+    /// The Face light setting: Real is the board's own light bit for bit; Dark brings the still print to the
+    /// house level and leaves none of it off. The gear lines rest under that level already, and so does the
+    /// metal (plate v8, `asset-forge gate`: p95 at most 0.195, highlights at most 0.35).
     #[test]
-    fn dim_and_dark_turn_down_the_print_and_the_metal() {
+    fn dim_and_dark_turn_down_the_print() {
         assert_eq!(Still::of(FaceLight::Real), Still::REAL);
         let (dim, dark) = (Still::of(FaceLight::Dim), Still::of(FaceLight::Dark));
-        let parts = |s: Still| [s.metal, s.print, s.label];
+        let parts = |s: Still| [s.print, s.label];
         for (dim, dark) in parts(dim).into_iter().zip(parts(dark)) {
             assert!(1.0 > dim && dim > dark && dark > 0.1, "{dim} {dark}");
         }
@@ -945,7 +938,7 @@ mod tests {
     }
 
     /// The board mixes encoded colours, the kit mixes light: every level gives the board's luminance on the
-    /// ground it lies on.
+    /// ground it lies on. The grounds are the light of plate v8 there, median of its keys and both dials.
     #[test]
     fn the_lights_give_the_boards_picture() {
         // The light of `ink` over a grey `ground` that looks like the board's `opacity`.
@@ -955,7 +948,7 @@ mod tests {
             let out = 0.2126 * mix(ink.r) + 0.7152 * mix(ink.g) + 0.0722 * mix(ink.b);
             (out - ground) / (ink.luminance() - ground)
         };
-        let (black, wall, ring, bevel, silver) = (0.0, 0.007, 0.014, 0.115, 0.28);
+        let (black, wall, ring, silver, porthole) = (0.0, 0.004, 0.012, 0.12, 0.05);
         let warm = Hue::Warm.rgb();
         // A glow `d` px from its part's edge, and what is left of the board's after one softness.
         let out = |g: Glow, d: f32| g.intensity * (-0.5 * (d / g.sigma).powi(2)).exp();
@@ -978,11 +971,11 @@ mod tests {
                 seen(warm, 0.28 * fall, ring),
             ),
             ("band, building up", stages::BUILD_LEVEL, seen(PRINT_INK, 0.85, ring)),
-            ("hub glow", HUB_GLOW.intensity, seen(warm, 0.3, bevel)),
+            ("hub glow", HUB_GLOW.intensity, seen(warm, 0.3, silver)),
             (
                 "hub glow, 3.2 px out",
                 out(HUB_GLOW, 3.2),
-                seen(warm, 0.3 * fall, bevel),
+                seen(warm, 0.3 * fall, silver),
             ),
             ("lit rim", LIT_RIM_LEVEL, seen(0x00FF_FFFF, 0.19, wall)),
             ("long tick", TICKS[0][2], seen(PRINT_INK, 0.95, ring)),
@@ -991,7 +984,7 @@ mod tests {
             ("turbine", STRIP_PRINT[1], seen(PRINT_INK, 0.8, black)),
             ("pump", STRIP_PRINT[2], seen(PRINT_INK, 0.85, black)),
             ("cut units", CUT_OPACITY, seen(CUT_INK, 0.9, silver)),
-            ("wheel's shadow", WHEEL_CAST[2], seen(0, 0.55, 0.1)),
+            ("wheel's shadow", WHEEL_CAST[2], seen(0, 0.55, porthole)),
             ("halfway", HALF_WAY, seen(PRINT_INK, 0.5, black)),
         ] {
             let off = (light - board).abs();

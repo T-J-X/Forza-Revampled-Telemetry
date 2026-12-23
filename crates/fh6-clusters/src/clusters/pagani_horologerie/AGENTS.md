@@ -37,7 +37,7 @@ What those years tell you here:
 
 You send it back when:
 
-- the blade over the ring is under 7 px wide at its inner end, or a screen figure beats it at the squint;
+- the blade over the ring is under 7 px wide at its inner end, or a numeral of its own dial beats it at the glance;
 - a bar, a stone or its gold seat shows in a porthole, or the wheel fills more than two thirds of its cover;
 - beside the film render, at its own size, the dash is lighter or more even than the film, or a large face keeps one tone from edge to edge (under 2.3 times from its darkest to its lightest twentieth);
 - the silver is not a step above the body;
@@ -58,10 +58,10 @@ A ruling by Lead · Design goes before any of these.
 - **Between the dials**: the gear on a rolling drum between the two lines (window 150 px wide, numeral 118 px high), four figures, the speed, a boost and a fuel bar, a logo zone of 250 x 44 px. In every picture the zone holds TJX's own pearl logo, about 75 px wide and at 0.60 of its own light; in the game the logo follows the car.
 - **The outside frame is a choice** (TJX, 2026-12-22 22:05). The OSD's Housing row takes the milled body away. Both dials then stand as they are, cut out of the plate at their collars (r 194.6), and the screen has a rolled edge of its own (`screen_alone_k0` to `k2`). With the frame the dash is closed at the back and needs no ground over a dimmed car display; without it, it stands on black. It must look finished both ways, so every board shows both.
 - **Only data the game sends.** Torque took the oil row; there is no drive-mode label. Tyre and trip rows give way to lateral and longitudinal G when they are not sent.
-- **Print** is warm cream, #E8DEC8, at one constant level, 0.75 at most (recreation terms, 2026-12-22). The live figures and the two bars are a step brighter, #F3E9D3: print never outshines them, and they never outshine the hands at the squint.
+- **Print** is warm cream, #E8DEC8, at one constant level, 0.75 at most (recreation terms, 2026-12-22). The live figures and the two bars are a step brighter, #F3E9D3: print never outshines them. The white end of a hand counts as print, 0.68 over its whole width (RL18), so at the squint the hands stand level with these figures and no longer over them (Lead · Design, 2026-12-22 22:59).
 - **The hub lamp stays steady red on the limiter** (Lead · Design, yes). So does the band: at the limiter it is red, the white tip beside it flashes (Lead · Design, 2026-12-22 18:39).
 - **Plate v8 is as real as TJX's film render** at the dash's own size (Lead · Design, 2026-12-22 22:59; Project Lead 23:09).
-- **Board v4.4 passed stage 4** (Lead · Design, 2026-12-22 19:32), and its shapes, parts, colours, lettering, layout, shift and limiter stay passed. Settled with it: the red figure stays at 1.9:1 at rest, as slim as the car's; the gilt wheel behind the crown wheel stays; the torque's unit stands on its label's line in every state, 10 px or more clear of the lit line; every glow fades out softly.
+- **Board v4.4 passed stage 4** (Lead · Design, 2026-12-22 19:32), and its shapes, parts, colours, lettering, layout, shift and limiter stay passed. Settled with it: the red figure stays at its 0.17 at rest, as slim as the car's (1.4:1 at the glance; the 1.9:1 it was passed at had the old silver's light in its box); the gilt wheel behind the crown wheel stays; the torque's unit stands on its label's line in every state, 10 px or more clear of the lit line; every glow fades out softly.
 
 ## TJX's words on this dash
 
@@ -115,4 +115,4 @@ The limiter look holds for half a second after the last limiter frame (`limiter_
 
 ## Done means
 
-The shared Done rule, and: the plate beside A1, B1 and D1 at one size, part by part the same; beside TJX's film render, at its own size, as real, yes or no; the silver centre beside a photo of real polished silver with no part that reads as grey paint; the dash finished with its outside frame and without it; the needles win over the screen figures at the squint in all four states; the wheels never past their aliasing limit.
+The shared Done rule, and: the plate beside A1, B1 and D1 at one size, part by part the same; beside TJX's film render, at its own size, as real, yes or no; the silver centre beside a photo of real polished silver with no part that reads as grey paint; the dash finished with its outside frame and without it; no hand dimmer than its own dial's figures; the wheels never past their aliasing limit.

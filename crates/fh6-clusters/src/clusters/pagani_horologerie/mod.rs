@@ -3,8 +3,9 @@
 //! (`RESEARCH.md`): a light aluminium binnacle with two dials (rev counter left, speedometer right),
 //! each with a satin-black printed ring, a spun silver centre and a porthole at 6 o'clock whose wheel
 //! turns with its hand, and between them the screen: the gear on its drum, the speed in figures, four
-//! rows and two bars, in the car's own type and colours (board v4.4, on v4.0's R0 PASS of 2026-12-22;
-//! plate v7.13).
+//! rows and two bars, in the car's own type and colours (board v4.5; plate v8, in the light of TJX's
+//! film render). The binnacle is the dash's housing ([`crate::housing`]): with it off, both dials
+//! stand cut out at their collars and the screen has a rolled edge of its own.
 //!
 //! The rev indication lives in two parts the car has (TJX's golden rule): the band on the rev
 //! counter's printed ring, which fills from `stage2` × the live shift rpm, and the two bowed light lines
@@ -26,6 +27,7 @@ pub(crate) mod scale;
 pub(crate) mod stages;
 
 use crate::common::{face_light, VirtualLight};
+use crate::housing;
 use draw::{Faces, Still};
 use drum::Drum;
 use fh6_core::theme::ClusterTheme;
@@ -72,6 +74,8 @@ pub struct PaganiHorologerie {
     light: VirtualLight,
     /// How bright the driver wants the parts that never change (the Face light setting).
     still: Still,
+    /// Whether the binnacle stands round the instruments (the Housing setting).
+    housed: bool,
     logo: Logo,
     fresh: bool,
 }
@@ -115,6 +119,7 @@ impl PaganiHorologerie {
             readouts: Readouts::new(),
             light: VirtualLight::new(t),
             still: Still::REAL,
+            housed: true,
             logo: Logo::default(),
             fresh: true,
         }
@@ -149,6 +154,7 @@ impl Cluster for PaganiHorologerie {
         let sig = *input.signals;
         self.choose_faces(input.fonts.display);
         self.still = Still::of(face_light::chosen(input.config, ClusterTheme::PaganiHorologerie));
+        self.housed = housing::shown(input.config, ClusterTheme::PaganiHorologerie);
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }

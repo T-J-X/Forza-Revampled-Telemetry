@@ -127,3 +127,9 @@ Look tests v8a to v8c, each laid beside TJX's film render at the dash's own size
 
 ### 2026-12-22 · The hands have two sides
 One flat white from edge to edge read as a strip of paper beside this metal. The white end is lacquer with a ridge now: 0.92 on the side that faces the key, 0.42 on the other, 0.86 along the ridge, 0.68 together. The light changes sides as the hand turns. Lead · Design said yes on the board (22:59) and wrote it into RL18: a painted hand counts as print, 0.70 at most over its whole width, so it is never dimmer than its figures. So it does not dim at idle either.
+
+### 2026-12-22 · The outside frame is a choice
+TJX, 22:05 UTC, for every dash: "It doesn't always need a frame btw this does look cool as fuck though so always keep as an option". The OSD's Housing row takes the milled body away. The dials are the plate's own pixels, cut out at their collars, so nothing on them changes. The screen would have shown a cut edge of milled metal, so it has a small render of its own with a rolled edge. With the frame the dash is closed at the back; without it, it stands on the app's own black, so it draws no ground of its own.
+
+### 2026-12-23 · Board v4.5
+Plate v8, the two-sided hands, TJX's own logo, and the dash with and without its outside frame, all ten states each. Nothing moved. Two numbers changed their meaning: the red 7 reads 1.4:1 at rest, not 1.9:1, because the brighter silver of the old plate had shone into its box; and at the squint the hands stand level with the screen's figures, because white lacquer in the film's light is 0.68 and not 0.98.
