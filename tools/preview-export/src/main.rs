@@ -25,6 +25,10 @@
 //! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
 //! `--stills` leaves out both sequences and the page, for trying a look: in 27 sets the motion
 //! frames took 88% of the time. The flash audit, the gate and the panel need the full set.
+//! `--layers` also saves each still as `<state>_premul.png` with the GPU's premultiplied sRGB
+//! bytes and original alpha. Composite these over dimmed dashboards with premultiplied over.
+//! `--housing on|off` selects the OSD's frame on a dash that has the switch. Both options need
+//! `--cluster NAME`. The housing choices have their own output folders unless `--out` is set.
 //!
 //! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequences
 //! (`fh6_clusters::review::revs_sequence_frame`: a car with a learned limiter, shift point and
@@ -121,6 +125,8 @@ struct Args {
     cluster: Option<String>,
     /// With `--cluster`: the states only, no motion sequences and no page.
     stills: bool,
+    layers: bool,
+    housing: Option<bool>,
     backdrop: Option<PathBuf>,
     osd: bool,
     osd_state: Option<String>,
@@ -189,6 +195,8 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         out: None,
         cluster: None,
         stills: false,
+        layers: false,
+        housing: None,
         backdrop: None,
         osd: false,
         osd_state: None,
@@ -219,6 +227,14 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--osd" => args.osd = true,
             "--no-timing" => args.no_timing = true,
             "--stills" => args.stills = true,
+            "--layers" => args.layers = true,
+            "--housing" => {
+                args.housing = Some(match it.next().as_deref() {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => return Err("--housing needs on or off".into()),
+                });
+            }
             "--revs-motion" => args.revs_motion = true,
             "--car-colours" => args.car_colours = true,
             "--osd-state" => {
@@ -251,7 +267,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--car-colours] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both|TJX] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills] [--layers] [--housing on|off]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--car-colours] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both|TJX] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -260,6 +276,16 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
     }
     if args.stills && args.cluster.is_none() {
         return Err("--stills needs --cluster NAME".into());
+    }
+    if (args.layers || args.housing.is_some())
+        && (args.cluster.is_none()
+            || args.revs_motion
+            || args.fit
+            || args.fonts
+            || args.osd
+            || args.osd_state.is_some())
+    {
+        return Err("--layers and --housing are for the --cluster NAME review set".into());
     }
     if args.car_colours && (args.cluster.is_none() || args.car == Some(0) || args.no_assets) {
         return Err("--car-colours needs --cluster NAME and a car, and the assets".into());
@@ -322,6 +348,9 @@ fn run() -> Result<()> {
         }
         if args.other_face_light() {
             base = base.join(format!("face-{}", args.face_light.name().to_ascii_lowercase()));
+        }
+        if let Some(on) = args.housing {
+            base = base.join(if on { "housing-on" } else { "housing-off" });
         }
         if args.car_colours {
             base = base.join(format!("car-colours-{}", args.colours_car()));
@@ -433,6 +462,8 @@ fn run() -> Result<()> {
             name,
             args.frames,
             args.stills,
+            args.layers,
+            args.housing,
             timing,
             &logo,
             args.max_rpm,
@@ -1036,6 +1067,29 @@ mod tests {
         assert!(a.no_assets);
         assert_eq!(a.cluster.as_deref(), Some("PorscheAnalog"));
         assert!(args(&["--fit", "--no-assets"]).expect("--fit --no-assets").no_assets);
+    }
+
+    #[test]
+    fn a_layer_review_uses_the_drivers_housing_switch() {
+        let defaults = args(&["--cluster", "ValkyrieLmp1"]).expect("normal set");
+        assert!(!defaults.layers);
+        assert_eq!(defaults.housing, None);
+        for (choice, state) in [("on", true), ("off", false)] {
+            let a = args(&["--cluster", "ValkyrieLmp1", "--stills", "--layers", "--housing", choice])
+                .expect("layer review");
+            assert!(a.stills && a.layers);
+            assert_eq!(a.housing, Some(state));
+        }
+        for invalid in [
+            &["--layers"][..],
+            &["--housing", "on"][..],
+            &["--cluster", "ValkyrieLmp1", "--housing"][..],
+            &["--cluster", "ValkyrieLmp1", "--housing", "yes"][..],
+            &["--cluster", "ValkyrieLmp1", "--revs-motion", "--layers"][..],
+            &["--cluster", "ValkyrieLmp1", "--fit", "--housing", "off"][..],
+        ] {
+            assert!(args(invalid).is_err(), "{invalid:?}");
+        }
     }
 
     #[test]
