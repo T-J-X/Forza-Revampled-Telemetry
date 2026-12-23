@@ -52,7 +52,7 @@ Rows run from the back to the front. All of them are in the recipe; the picks an
 | Strobe | `on_limiter` only | 10 Hz, lit first, `Strobe::LIMITER`; the window at 12 o'clock, 34 x 9 px at radius 242 to 251, dark until the limiter; 36 x 10 px with its glow | kit | built: the one window, lit in top gear too |
 | Red zone | shift point and limiter | moves only when `Signals` gives a new shift point; steady, brighter while `limiter_held` | kit, untinted: the rail's red cells and the step behind them | built (`dial.rs`) |
 | Print level | the Face light setting | 0.62, 0.35 or 0.195, constant: it follows neither the revs nor the floodlight | kit | built with `common::face_light`; Dim and Dark looked at on 2026-12-22 |
-| Gear | gear | `HeroGear`: whole on its first frame, 1.1 times as large there, and it settles in place: the shared slide of 24 px would carry its foot over the cap's edge (`Size::gear_at`) | text | built |
+| Gear | gear | Saira 700 at its normal width, cap height 106, gear 10 at 92 (TJX, 2026-12-22 21:39: "Way better font"; Lead · Design's list `FACES.md`, 2026-12-23): at least 10 px of air to the cap's edge, 6 px for the 10. A new gear stands whole and in its place on its first frame (`HeroGear::snap`), and the light round it falls back on the same frame. The font pack has the weight 700 from PR 277 on; before it the dash falls back to 600 | text | built |
 | Speed | speed | hysteresis 0.6 | text | built |
 | G dot | lateral and longitudinal G | straight from `Signals`, which already smooths it: no filter of its own | kit | built |
 | G figure | the size of that force | steps of 0.8 tenths, and each value stays for 0.2 s (`Paced`): when the limiter cuts in, the force falls through six values in a tenth of a second | text | built |

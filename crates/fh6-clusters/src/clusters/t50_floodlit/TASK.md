@@ -7,15 +7,15 @@
 - The metal is in the code since `4559174f`: `plates.rs` draws the housing and the lamps' light, `dial.rs` the print, `hardware.rs` the shadows and the plain stand-ins.
 - Lead · Design saw the four changes of stage 4 in the code at 18:44 UTC: yes to all six questions, and one change, the step into the shift. orch-hypercar at 18:49: one no, the boxes behind the figures. Both are in; the answers: `D:\FH6\dashes\t50_floodlit\look\code_look\`.
 - TJX's film is the bar since 20:08 UTC ("keep going, make them all look like the blender renders"): the ring, the blocks, the needle, the bezel and the gear cap got their light and depth from photos 01 and 08 for it (`HISTORY.md`). Lead · Design said yes on the sheet of `beside_film.py` at 20:06 and again at 22:16 UTC.
-- Asset check passed the whole plate v4 at 18:27 UTC, and at 22:35 UTC `cap_day.png`, `cap_compact_day.png`, `wall.png`, `wall_all.png` and `wall_grain.png`. The bezel's light at twelve o'clock passed at 23:24 UTC (Check 7). Newer than that: the strip under both screens in `housing_k0` to `_k2.png`, folded at its double seam like the car's (the rest is the passed picture to the byte).
+- Asset check passed the whole plate v4 at 18:27 UTC, and at 22:35 UTC `cap_day.png`, `cap_compact_day.png`, `wall.png`, `wall_all.png` and `wall_grain.png`. The bezel's light at twelve o'clock passed at 23:24 UTC (Check 7). The strip under both screens in `housing_k0` to `_k2.png`, folded at its double seam like the car's, passed at 01:55 UTC on 2026-12-23 (Check 8, `f2cc3a51`): every plate of the dash has passed.
 - The dash has its own hole in the carbon plate (`binnacle.rs`) and its housing switch (`housing.rs`).
-- The captions want Jost 800, which comes with PR 243 (the shared train of 2026-12-23): the last goldens wait for it. Until then a local copy of `assets/fonts/fonts.json` with 800 in Jost's `instances` gives the right letters; never commit that file here.
+- The captions want Jost 800, which comes with PR 243 (the shared train of 2026-12-23), and the gear wants Saira 700, which comes with PR 277: the last goldens wait for both. Until then a local copy of `assets/fonts/fonts.json` with 800 in Jost's `instances` and 300, 400, 450, 500, 600, 700 in Saira's gives the right letters; never commit that file here.
 - The race review states (`race_<state>`) show tyre temperatures, fuel and grip since the coordinator's yes of 18:03: `review::RACE_PAGE`.
 - Colour, limiter and motion: `motion.rs`, with tests. The goldens are stale until the last picture is in.
 
 ## Next action
 
-The strip under both screens is new (Project Lead, 23:09 UTC: the one part that did not hold beside the film). Tools · Asset check looks at it, then Lead · Design or orch-hypercar once. When PR 243 (Jost 800, small words) and PR 277 (figures that keep together) are on `main`: merge it; the speed and the other live figures take `TextStyle::set_figures` in place of `.tabular()`; TJX's logo takes its light through `LogoStyle::own_light` once orch-osd has it on `main`; the line for the two screens in `D:\FH6\orchestrators\reviewers\modern\MODERN.md`. Then the whole review set, the goldens on GitHub, the live bench, the closing review in `D:\FH6\dashes\t50_floodlit\handover\` and orch-hypercar's gate.
+The strip under both screens is new (Project Lead, 23:09 UTC: the one part that did not hold beside the film). It has passed Asset check, and Lead · Design said at 01:57 UTC on 2026-12-23: "yes, as real as the film. The whole dash has its film yes now, go on to the gate." The gear is Saira 700 since then (TJX: "Way better font"); its picture, old above new, is with Lead · Design, before the goldens (`D:\FH6\dashes\t50_floodlit\look\gear\2026-12-23_gear700_old_new.png`). When PR 243 (Jost 800, small words) and PR 277 (figures that keep together) are on `main`: merge it; the speed and the other live figures take `TextStyle::set_figures` in place of `.tabular()`; TJX's logo takes its light through `LogoStyle::own_light` once orch-osd has it on `main`; the line for the two screens in `D:\FH6\orchestrators\reviewers\modern\MODERN.md`. Then the whole review set, the goldens on GitHub, the live bench, the closing review in `D:\FH6\dashes\t50_floodlit\handover\` and orch-hypercar's gate.
 
 ## Left, in order
 
@@ -61,8 +61,10 @@ Done when: the four audit skills and every closing line are answered, orch-hyper
 ## Next round
 
 Ideas and small gaps that wait until after the merge: a PASS stays a PASS (`DASH-PIPELINE.md`).
-- Lead · Design, 2026-12-22 22:16 UTC: the bars round the two screens are lit evenly from end to end (1.1 to 1.3 times). A fall of light along them, laid over the finished plate, brings the housing to the level of the dial. The strip under them has its fall since then.
+- Lead · Design, 2026-12-22 22:16 UTC: the bars round the two screens are lit evenly from end to end (1.1 to 1.3 times). A fall of light along them, laid over the finished plate, brings the housing to the level of the dial. The strip under them has its fall since then; a little less light at its outer ends would be better still (Lead · Design, 2026-12-23 01:57 UTC).
 - The film's light and rims as ready parts are in the hero library since 21:07 UTC (`claude/tools-blender-film`): use them when the housing is rendered again.
+- The dial's figures as wide as the car's (Project Lead, 2026-12-23 01:32 UTC): Orbitron 700 drawn 1.28 times as wide with the letter O as its zero, or ten strokes of our own, as one small change after the merge. The words of the plan: `D:\FH6\orchestrators\reviewers\modern\dashes\t50_floodlit.md`.
+- The compact layout keeps Saira Condensed 800 for its gear: at the 168 px that its box asks for, an R in Saira 700 would reach 111 px on a cap of 106. Ask Lead · Design when that layout is switched on.
 - One rib of each switch carries a painted pointer line on the car (photo 08); ours are all alike.
 - The two pedal bars have no label: the brake at the left screen's left edge, the throttle at the right screen's right edge.
 - The housing's light is the same on the left and on the right; on photo 08 it differs a little. The bar over each screen ends square.

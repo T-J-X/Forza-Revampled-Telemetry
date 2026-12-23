@@ -25,7 +25,7 @@
 //!
 //! | Rank | Element | Place |
 //! |---|---|---|
-//! | 1 | gear | on the cap, r 80: cap height 110 |
+//! | 1 | gear | on the cap, r 80: cap height 106, gear 10 a little smaller |
 //! | 1 | shift light | the wall, r 207 to 230, and the ring round the cap, r 85 |
 //! | 1 | limiter light | the window at 12 o'clock, r 242 to 251, 36 px wide |
 //! | 2 | speed | left screen, centre (-332, 50), cap height 42 |
@@ -74,9 +74,10 @@ const GEAR_TINT: f32 = 0.30;
 /// T.50 Floodlit.
 #[derive(Debug, Clone)]
 pub struct T50Floodlit {
-    /// The gear's face: the dash's own, or the one the driver chose.
-    gear_face: FontId,
-    own_gear_face: FontId,
+    /// The gear's own face: the full layout's and the compact layout's.
+    gear_faces: [FontId; 2],
+    /// The face the driver chose for every numeral, if any.
+    picked: Option<FontId>,
     /// The pack's display face, so that a choice of the driver can be told from it.
     pack_display: FontId,
     logo_face: FontId,
@@ -131,12 +132,14 @@ impl T50Floodlit {
         let find = |family: &str, weight: u16, or: FontRole| {
             setup.fonts.find(family, weight, false).unwrap_or_else(|| role(or))
         };
-        let gear_face = find("Saira Condensed", 800, FontRole::Display);
+        // At its normal width it stands on the full cap; the compact cap has room for a narrow one only.
+        let gear_faces =
+            [("Saira", 700), ("Saira Condensed", 800)].map(|(family, weight)| find(family, weight, FontRole::Display));
         let print = find("Michroma", 400, FontRole::Wide);
         let own_palette = Palette::family(setup.tokens, PALETTE_KEY);
         Self {
-            gear_face,
-            own_gear_face: gear_face,
+            gear_faces,
+            picked: None,
             pack_display: role(FontRole::Display),
             logo_face: role(FontRole::Wide),
             own_palette,
@@ -180,7 +183,7 @@ impl T50Floodlit {
     /// scale. The printed words keep the car's lettering.
     fn take_faces(&mut self, display: FontId) {
         let picked = (display != self.pack_display).then_some(display);
-        self.gear_face = picked.unwrap_or(self.own_gear_face);
+        self.picked = picked;
         self.panels.set_face(picked);
         for dial in &mut self.dials {
             dial.set_face(picked);
@@ -236,11 +239,9 @@ impl Cluster for T50Floodlit {
         let before = self.light.angle();
         self.light.update(sig.g_lat, dt);
         self.light_moves = (self.light.angle() - before).abs() > 1e-5;
-        if snap {
-            self.gear.snap(sig.gear);
-        } else {
-            self.gear.update(sig.gear, 0.0, dt);
-        }
+        // A new gear stands whole and in its place on its first frame: the light round it answers the
+        // change, the figure is only read.
+        self.gear.snap(sig.gear);
         self.screens.update(&sig, input.telemetry, dt, snap);
     }
 
@@ -277,8 +278,8 @@ impl Cluster for T50Floodlit {
             } else {
                 ink
             };
-            let own = self.gear_face == self.own_gear_face;
-            dial.gear(p, &self.gear, self.gear_face, own, ink);
+            let (face, own) = self.picked.map_or((self.gear_faces[size], true), |face| (face, false));
+            dial.gear(p, &self.gear, face, own, ink);
             match hardware.plates() {
                 // The window itself is part of the housing's picture.
                 Some(plates) if self.housing => plates.window(p, flood.beacon),
@@ -295,11 +296,7 @@ impl Cluster for T50Floodlit {
     }
 
     fn animating(&self) -> bool {
-        self.light_moves
-            || self.flood.animating()
-            || self.needle.animating()
-            || self.gear.animating()
-            || self.screens.animating()
+        self.light_moves || self.flood.animating() || self.needle.animating() || self.screens.animating()
     }
 }
 

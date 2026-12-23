@@ -75,10 +75,10 @@ struct Size {
 
 const FULL: Size = Size {
     cap: 80.0,
-    gear: 110.0,
-    gear_y: 1.0,
-    ten: 0.95,
-    ten_x: 4.0,
+    gear: 106.0,
+    gear_y: 0.0,
+    ten: 0.865,
+    ten_x: 2.5,
     lens: 4.0,
     halo: [13.0, 0.35],
 };
@@ -91,16 +91,6 @@ const COMPACT: Size = Size {
     lens: 4.9,
     halo: [9.0, 0.22],
 };
-
-impl Size {
-    /// Where to draw the shared gear, `x` beside the cap's middle. A new gear starts a little larger
-    /// and settles. The shared one also slides in from below or above, which would carry its foot over
-    /// the cap's edge and the ring, so that slide is taken back.
-    fn gear_at(&self, gear: &HeroGear, x: f32) -> Vec2 {
-        let (slide, _) = gear.entry();
-        vec2(x, self.gear_y - slide)
-    }
-}
 
 /// The lamps' light, linear, each led by its strongest channel.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -524,7 +514,7 @@ impl Dial {
                 (((size.cap - 7.0) / corner.max(1.0)).min(1.0), 0.0)
             }
         };
-        let (at, cap) = (size.gear_at(gear, x), size.gear * k);
+        let (at, cap) = (vec2(x, size.gear_y), size.gear * k);
         let edge = 2.0 * size.cap;
         p.scoped(|p| {
             // Nothing of it leaves the cap.
@@ -644,24 +634,26 @@ mod tests {
     }
 
     #[test]
-    fn a_new_gear_never_leaves_its_cap() {
-        // How far the outlines of 10, R, N and 2 reach from the cap's middle at rest (Saira Condensed
-        // 800 at this size): no other figure reaches farther.
-        const REACH: [f32; 4] = [70.7, 67.0, 65.7, 63.8];
+    fn a_new_gear_is_whole_and_in_its_place_on_its_first_frame() {
         let mut gear = HeroGear::new(&Tokens::default());
-        gear.snap(Gear::Forward(3));
-        for next in [4, 3] {
-            for frame in 0..12 {
-                gear.update(Gear::Forward(next), 0.0, 1.0 / 60.0);
-                let (slide, grown) = gear.entry();
-                assert_eq!(
-                    frame == 0,
-                    slide.abs() > 20.0,
-                    "the shared slide starts at once: {slide}"
-                );
-                let shown = FULL.gear_at(&gear, 0.0).y + slide;
-                assert!((shown - FULL.gear_y).abs() < 1e-4, "{shown}");
-                assert!(REACH.iter().all(|r| r * grown < FULL.cap), "{grown}");
+        for next in [Gear::Forward(3), Gear::Forward(4), Gear::Forward(10), Gear::Reverse] {
+            gear.snap(next);
+            assert_eq!((gear.gear(), gear.entry()), (next, (0.0, 1.0)));
+            assert!(!gear.animating());
+        }
+    }
+
+    #[test]
+    fn every_gear_keeps_clear_of_its_caps_edge() {
+        // Half the width and half the height of the ink at a cap height of 1, where it reaches farthest
+        // from the cap's middle: R, the farthest of the single figures, and 10 round its own middle.
+        // Measured in Saira 700 for the full layout, in Saira Condensed 800 for the compact one.
+        let full = (FULL, [[0.432, 0.499], [0.716, 0.367]], [10.0, 6.0]);
+        let compact = (COMPACT, [[0.339, 0.499], [0.547, 0.392]], [3.0, 6.0]);
+        for (size, figures, air) in [full, compact] {
+            for (([x, y], k), air) in figures.into_iter().zip([1.0, size.ten]).zip(air) {
+                let reach = (vec2(x, y) * size.gear * k + vec2(0.0, size.gear_y)).length();
+                assert!(reach <= size.cap - air, "{size:?}: {reach}");
             }
         }
     }
