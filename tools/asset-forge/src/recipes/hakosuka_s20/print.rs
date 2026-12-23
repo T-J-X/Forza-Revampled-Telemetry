@@ -5,7 +5,7 @@ use crate::hero::lettering::Mark;
 use std::fmt::Write as _;
 
 /// Glyph, width, left edge and outline (an SVG path, even-odd). 100 units are the height of a figure.
-const GLYPHS: [(char, f32, f32, &str); 16] = [
+pub const GLYPHS: [(char, f32, f32, &str); 16] = [
     ('0', 43.7, 0.0, "M21.9,0.9C38.4,0.9 43.7,7.8 43.7,22.0L43.7,80.0C43.7,92.4 39.0,100.9 21.9,100.9C6.6,100.9 0.0,94.5 0.0,80.0L0.0,22.0C0.0,7.1 6.2,0.9 21.9,0.9ZM22.0,6.7C24.4,6.7 34.1,5.9 34.1,21.0L34.1,81.0C34.1,88.6 30.7,94.9 22.0,94.9C9.3,94.9 9.8,83.3 9.8,81.0L9.8,21.0C9.8,5.5 20.0,6.7 22.0,6.7Z"),
     ('1', 16.1, 0.0, "M16.1,3.4L16.1,96.6L7.1,96.6L7.1,16.2L0.0,16.2L0.0,12.4C8.4,6.8 7.9,7.8 11.4,3.4L16.1,3.4Z"),
     ('2', 44.4, -0.2, "M3.0,21.0L3.0,17.0C3.0,2.4 9.6,0.1 23.5,0.1C44.5,0.1 44.2,10.4 44.2,20.0L44.2,29.0C44.2,37.5 43.5,45.4 31.8,60.0L9.4,87.6L41.9,87.6L41.9,97.0L-0.2,97.0L-0.2,89.6L21.6,60.0C24.5,56.1 33.9,45.3 33.9,29.0L33.9,18.0C33.9,7.9 29.7,5.5 23.0,5.5C17.8,5.5 11.9,7.4 11.9,17.0L11.9,21.0L3.0,21.0Z"),
@@ -25,7 +25,7 @@ const GLYPHS: [(char, f32, f32, &str); 16] = [
 ];
 
 /// Space after a glyph, in the same units. The 1 stands wider in a pair than in a longer figure.
-fn gap(c: char, letters: usize) -> f32 {
+pub fn gap(c: char, letters: usize) -> f32 {
     match c {
         '1' if letters == 2 => 25.0,
         '1' | '5' => 15.0,

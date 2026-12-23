@@ -9,10 +9,12 @@
 //! - `pointer_big_k<0..7>.png`, `pointer_small_k<n>.png`: the pointers in white, lit from eight sides.
 //! - `over_k<n>.png`: hubs and raised plates, which lie over the pointers.
 //! - `glass_k<n>.png`: what the cover glasses mirror, on black.
+//! - `figures.ttf`: the car's own figures, for the scales and the gear.
 //!
 //! The cluster prints the scales, the figures and the names itself, colours the pointers and the lamps,
-//! and has a drawn fallback for each file. `build --set hakosuka_s20 --only <stem>` draws one layer; the
-//! last build, without `--only`, finds them all up to date and writes the list.
+//! and has a drawn fallback for each file. `build --set hakosuka_s20 --only <stem>` draws one layer
+//! (`figures` writes the font alone, with no card); the last build, without `--only`, finds them all up to
+//! date and writes the list.
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::gate::Level;
@@ -23,12 +25,14 @@ use crate::lane;
 use scene::{Kind, Layer};
 use std::fmt::Write as _;
 
+mod font;
 mod grain;
 mod print;
 mod scene;
 
 const DASH: &str = "hakosuka_s20";
 const DIR: &str = "assets/clusters/hakosuka_s20";
+const FONT: &str = "figures.ttf";
 /// Side of the vinyl's height map in px, and its seed.
 const VINYL: (usize, u64) = (2048, 4812);
 
@@ -36,6 +40,11 @@ const VINYL: (usize, u64) = (2048, 4812);
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
+    let letters = font::figures()?;
+    img::write_file(&ctx.abs(&format!("{DIR}/{FONT}")), &letters)?;
+    if ctx.only.as_deref() == Some("figures") {
+        return Ok(());
+    }
     let scratch = ctx.scratch(DASH)?;
     let skin = scratch.join("vinyl.png");
     img::save_png(&grain::vinyl(VINYL.0, VINYL.1), &skin, false, true)?;
@@ -44,10 +53,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let stems: Vec<&str> = layers.iter().map(|l| l.stem).collect();
         return Err(tool_err(
             DASH,
-            format!("no layer is called {only}: {}", stems.join(", ")),
+            format!("no layer is called {only}: figures, {}", stems.join(", ")),
         ));
     }
-    let mut rows = Vec::new();
+    let mut rows = vec![format!(
+        "| `{FONT}` | font | 16 glyphs | {} KB | traced from the car's own dial, written by `font.rs` | MIT (asset-forge) | the figures of the scales, the gear, RPM, MPH and X100 |",
+        letters.len() / 1024,
+    )];
     for l in layers
         .iter()
         .filter(|l| ctx.only.as_deref().is_none_or(|o| o == l.stem))

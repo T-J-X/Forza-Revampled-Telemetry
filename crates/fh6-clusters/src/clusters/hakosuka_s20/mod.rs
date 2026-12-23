@@ -7,6 +7,8 @@
 // The models of board r6, tested on their own; nothing draws them until the plates have passed.
 #[cfg_attr(not(test), allow(dead_code))]
 mod counter;
+#[cfg(test)]
+mod drawn;
 #[cfg_attr(not(test), allow(dead_code))]
 mod drum;
 #[cfg_attr(not(test), allow(dead_code))]
@@ -14,7 +16,11 @@ mod lamps;
 #[cfg_attr(not(test), allow(dead_code))]
 mod needles;
 #[cfg_attr(not(test), allow(dead_code))]
+mod print;
+#[cfg_attr(not(test), allow(dead_code))]
 mod scale;
+#[cfg_attr(not(test), allow(dead_code))]
+mod wheels;
 
 use crate::common::scaffold::Scaffold;
 use fh6_core::ClusterTheme;

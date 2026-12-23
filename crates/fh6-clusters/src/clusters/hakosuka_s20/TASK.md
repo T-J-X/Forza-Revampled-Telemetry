@@ -64,8 +64,8 @@ The 1200 x 540 layout with a board and an R0 of its own (shared rules, 2026-12-2
 ## While you wait
 
 - Done 2026-12-22: the five models without a `Painter`, and the lamps in the scene (`scene.rs`, `lamps`: jewel and slot lamps in red, BRAKE and the line round the gear in green, one 12.5 degree piece of the zone in blue).
-- Turn the car's 15 outlines (`print.rs`) into a small font of the dash's own, so that the kit draws figures with holes; the distances of the figures are in `scale.rs`.
-- Cut the scene into the layers of the full round: still parts, what lies over the pointers, shade of slot and counter windows, pointers in 8 lights, glass, lamps. The PVC at tile 890 needs the card.
+- Done 2026-12-23: the car's 16 outlines as a font of the dash's own; the scene cut into its eight layers; the print, the gear drum and the counters drawn with the kit (`print.rs`, `wheels.rs`), which no `Cluster` calls yet.
+- Next in code, still without a plate: draw the pointers and lamps from their models, then one kit render of print and wheels on black (`gpu-lock` on `--lane light`), laid over board r6.
 - The telemetry row changes in the commit that draws the dash, not before: `dash_gates` compares it with what is drawn.
 - Build the FG1 sheet with a free place for our render: `ref_13`, `ref_21` and the film's `07-gear-train-wheels.png` at one scale.
 

@@ -42,18 +42,18 @@ Glass only as a weak layer of light of its own, on cone and rim: no reflection f
 
 ## Motion plan
 
-"Code, tested" means the model and its tests are in this folder; nothing is drawn yet. The other rows are proposals from `instrument-motion`, the design tokens or RESEARCH.md.
+"Code, tested" means the model and its tests are in this folder. `print.rs` (ticks, bands, figures, words) and `wheels.rs` (gear drum, counters) draw it with the kit, at board r6's sizes and levels; no `Cluster` calls them yet. The other rows are proposals from `instrument-motion`, the design tokens or RESEARCH.md.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Tach needle | `rpm` with `rpm_rate` | token `needle`, 0.070 s, damping 0.75, feed-forward; no lead for 0.15 s after a gear change; rests on the peak at the limiter; never past the data | sprite in 8 light renders, live shadow | `needles.rs`: code, tested |
 | Speed needle | `speed` | the same spring without feed-forward: `Signals` has no speed rate. Lag 16.7 ms (`instrument-motion`, section 3). Past the end of the scale it rests on the last mark | the same | `needles.rs`, `scale.rs`: code, tested |
-| Figures of both faces, single, doubled or (revs) tripled | the limiter; the fastest speed this car has shown, until its top speed is stored | change only at a standstill or with the next car; another unit shows at once, with the same doubling | the printed face | `scale.rs`: code, tested |
+| Figures of both faces, single, doubled or (revs) tripled | the limiter; the fastest speed this car has shown, until its top speed is stored | change only at a standstill or with the next car; another unit shows at once, with the same doubling | the printed face, `print.rs` | `scale.rs`: code, tested |
 | AMP and OIL pointers | `g_long`; torque | AMP: token `needle`, the quick one. OIL: token `default`, 0.237 s, on torque smoothed over 0.10 s and worked out from power, because the packet value is not verified | sprite | `needles.rs`: code, tested |
 | TEMP and FUEL pointers | tyre temperature; fuel | critically damped, 0.6 s (a guess, no source): a heated strip creeps and does not overshoot | sprite | `needles.rs`: code, tested |
-| Gear drum, 12 faces (R, N, 1 to 10) | gear | critically damped, 0.080 s; the new gear starts 0.35 of a face (62 px) out, so it reads on its first frame; a skip rolls one face. RESEARCH.md section 4 has the older 0.102 s | drum mesh, or a strip bent in the kit | `drum.rs`: code, tested |
-| Trip's yellow wheel | the shared trip counter, `Signals::trip` | turns smoothly, 3.6 s a figure at 100 km/h | wheel strip | `counter.rs`: code, tested |
-| Every other counter wheel | the wheel on its right; the odometer's last one a hidden wheel of tenths, from `distance_traveled` or, where that is smaller, the trip | one figure, only while that wheel passes 9 to 0 | wheel strips | `counter.rs`: code, tested |
+| Gear drum, 12 faces (R, N, 1 to 10) | gear | critically damped, 0.080 s; the new gear starts 0.35 of a face (62 px) out, so it reads on its first frame; a skip rolls one face. RESEARCH.md section 4 has the older 0.102 s | live figure, bent over the drum and cut at the slot, `wheels.rs`; the drum is in the plate | `drum.rs`: code, tested |
+| Trip's yellow wheel | the shared trip counter, `Signals::trip` | turns smoothly, 3.6 s a figure at 100 km/h | live figures, bent over the wheel, `wheels.rs` | `counter.rs`: code, tested |
+| Every other counter wheel | the wheel on its right; the odometer's last one a hidden wheel of tenths, from `distance_traveled` or, where that is smaller, the trip | one figure, only while that wheel passes 9 to 0 | the same | `counter.rs`: code, tested |
 | Zone heat | rpm against the live shift point | rises with rpm, no spring; about 40 ms lamp decay (Our reading), ended on 0 below 1e-4 | kit light under the print | `lamps.rs`: code, tested |
 | Colour on cone and wall | the zone's heat | the same value on the same frame, at most a tenth of the zone's level | emission pass, `BlendMode::Add` | new with r6 |
 | BRAKE lens | the handbrake | on the exact frame; BEAM and CHG stay dark | kit light on the lens | `lamps.rs`: code, tested |
@@ -87,4 +87,4 @@ cargo run --release -p visual-review -- flash <render folder>\HakosukaS20\held_s
 ## Gaps
 
 - The kit has no drum type and no counter with a carry. The hero library has no recessed instrument (hood, ring, cone, face with wells) and no preset for a bright surround.
-- No OFL face with the car's print has been found: digits 0.43 as wide as high, stems 0.09 of the height, a 7 with a curved stem. Barlow Condensed 400 is the closest so far. r6 traced the ten digits off `ref_20` instead (at most 0.5 % of their height off the photo); R, P, M, H, N and X are drawn by hand to match, the other letters are Barlow.
+- No OFL face with the car's print has been found: digits 0.43 as wide as high, stems 0.09 of the height, a 7 with a curved stem. Barlow Condensed 400 is the closest so far. r6 traced the ten digits off `ref_20` instead (at most 0.5 % of their height off the photo); R, P, M, H, N and X are drawn by hand to match, the other letters are Barlow. These 16 are now a font of the dash's own, `figures.ttf`: `recipes/hakosuka_s20/font.rs` writes it, `--only figures` alone and without the card. In the kit a stroke grows by e px with `weight` 11.2 e / cap (`print.rs`, `stroke`).
