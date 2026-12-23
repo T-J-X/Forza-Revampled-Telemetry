@@ -138,3 +138,6 @@ Lead · Design, 01:23 UTC: yes to both, finished with and without the frame, and
 
 ### 2026-12-23 · The hands stand right when the dash shows
 Since the first-visit change in the kit a dash is updated while its pictures still load, with its time standing still. The hands jumped to their value on the first of those frames only, so after a slow load they would have stood at an old value when the dash showed. They jump on each of those frames now.
+
+### 2026-12-23 · A film settles the start-up and the porthole
+"No start-up sweep unless a film of the real car shows it" (the plan for a modern look, MO9). One does: both hands of a real Utopia sweep to the end and back when the ignition comes on, one second each way, half as fast as ours. The same film shows what turns the wheel in the rev counter's porthole: it goes degree for degree against its hand. Our two ratios were our own, and both wheels turned with their hands. To be changed in the code next.

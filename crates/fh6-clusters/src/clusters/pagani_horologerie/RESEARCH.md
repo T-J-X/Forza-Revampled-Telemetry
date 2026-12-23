@@ -36,7 +36,7 @@ Build #34, catalog row 8, category Hypercar, Target `recreation`, family Classic
 - Speedometer end value (20 km/h steps suggest 360 or 400 km/h; **Computed** 217 mph = 349.2 km/h) and the rev counter's red-sector start.
 - What turns inside the portholes, and whether it moves with the needle (a geared train) or is decorative.
 - Needle tail, counterweight and tip; whether the numerals are printed, applied or backlit; the face colour of other cars (photo 2's coupe dial faces read darker and bluer than photo 1's).
-- Start-up behaviour: no source describes a needle sweep or a light-up sequence.
+- Start-up behaviour: settled by the start-up film (section "The start-up film").
 
 ### 1.3 Lineage (Zonda and Huayra, both in the game)
 - **Zonda C12 S and Cinque**: "a simple oval binnacle", large analogue road and engine speed dials, a fuel gauge to the left, water temperature to the right, warning lights at the right, and "a digital screen" at the base of the binnacle; natural aluminium on the C12 S, gloss black on the Cinque. Cited: [Supercar Nostalgia, C12 S](https://supercarnostalgia.com/blog/pagani-zonda-c12-s); [Cinque](https://supercarnostalgia.com/blog/pagani-zonda-cinque).
@@ -64,7 +64,7 @@ Drive `references` folder: https://drive.google.com/drive/folders/1RAwEJtOsIX4bx
 
 | State | What the sources say | Label |
 |---|---|---|
-| Start-up | One press of the red START button. No needle sweep or light-up is reported. | Cited (Motor1 first drive); sweep unconfirmed |
+| Start-up | The red START button. The lamps light and both needles sweep to the end and back, one second each way. | Cited (Motor1 first drive; [film](https://www.youtube.com/watch?v=cdRl8yJBVQY)) |
 | Idle | Physical needles hold; the screen shows mode, trip and tyre data. | Photo 2; Our reading |
 | Cruise | "Your peripheral vision flutters and dances with whirring dials"; "seeing needles and dials and levers flick about". Nothing animates on its own beyond the needles and whatever moves in the portholes. | Cited (Top Gear big read) |
 | Pull to the limiter | V12 to the 6,700 rpm limiter; the rev needle enters the red sector. No shift lights exist. | Cited (Pagani PDF; evo); Photo 1 for the red |
@@ -237,7 +237,7 @@ No photo was missing, so nothing was fetched again.
 11. **Other binnacle details.** Two dark recessed rounded slots sit in the crescent's shoulders above the dials, either side of the screen; unlit in every photo (Our reading: telltale windows). Oval PAGANI wordmark under the screen. Cited: ref_01, ref_02.
 12. **Typeface (R10, section 9.8).** Dial numerals are upright, narrow, with squarish rounded forms; the speed figures' zeros are rounded rectangles. Our reading: Saira Semi Condensed or Saira Condensed is closer than Barlow Semi Condensed; check on the board. The Italian gauge labels are a script face (not needed here).
 13. **Night (R11).** Dial rims glow white with a lavender cast, centres stay dark, the screen glows blue. Cited: ref_03. Colour temperature is Our reading.
-14. **Start-up sweep, shut-down needle return.** Not shown by any photo or found text. Still open (a video would settle it).
+14. **Start-up sweep, shut-down needle return.** The sweep is settled by the start-up film (section "The start-up film"). The return at shut-down is still open.
 
 ### Corrections to the note above
 - R3 and section 9.2: "fluted bright aluminium" becomes "fluted aluminium, dark gunmetal on ref_01, lighter on ref_02"; black anodising is cited.
@@ -287,7 +287,7 @@ Not reused, with the reason:
 
 ### What is still open
 - What turns in the porthole, and whether it moves with the needle. Needs a video; until then it turns only with its needle (section 3).
-- Start-up sweep and shut-down needle return: no source.
+- Start-up sweep: settled by the start-up film (section "The start-up film"). Shut-down needle return: no source.
 - The exact typeface (bespoke); the board compares Saira faces.
 - Whether the needles are truly lit or just reflect the studio light.
 - The two dark slots in the crescent: telltales or trim.
@@ -311,7 +311,7 @@ Board v2 answers a pre-review of v1: a research check, a check against orch-revi
 | Porthole: a fine 30-tooth crown wheel with curved spokes under a bridge with two blued screws and a jewel, each wheel turned by its own needle | The category rule (a mechanism seen working); what turns in the real porthole is still open |
 | Quarter-thousand rev ticks | Our reading: no photo resolves the tick spacing |
 
-Still open after v2: the rib direction on the collars (radial on the board, from photo 01 at low resolution), the slots' purpose, what turns in the porthole, the start-up sweep, the exact typeface.
+Still open after v2: the rib direction on the collars (radial on the board, from photo 01 at low resolution), the slots' purpose, the exact typeface. (What turns in the porthole and the start-up sweep: "The start-up film".)
 
 ### Board v3 and v3.1 and the build's departures (build thread, 2026-12-15)
 Board v3 (orch-hypercar, R0 PASS by Lead · Design on 2026-12-15) and v3.1 (orch-hypercar, 2026-12-15, answering the build thread) are in `D:\FH6\dashes\pagani_horologerie\boards\v3\` and `v3.1\`. The code ports `gen41.mjs` (`geom.rs`). Board v3.2 (2026-12-15, Penpot page `07 · PaganiHorologerie`, `D:\FH6\dashes\pagani_horologerie\boards\v3.2\`) holds the RL13 (c) limiter. The rows after RL17 log the R1 gate's fixes and the recreation differences it found unlogged (`D:\FH6\dashes\pagani_horologerie\review\r1_gate_182a5b4d\GATE-R1-R12.md`, 2026-12-16).
@@ -398,7 +398,7 @@ A plane-to-picture fit (8 parameters) on the inner ends of the ticks, or on the 
 - **Counterweight and tail:** an open loop behind the hub. **Hands:** white batons on slotted metal bars.
 - **Typeface:** the dials' own stencil numerals; no font on the PC has them, so the dash draws them.
 - **Second finish:** the light aluminium (A, B, D) is the default by Lead · Design's R0 (2026-12-22); the dark binnacle (F1, photo 1) is a customer's choice.
-- **Still open:** what turns the porthole's wheel, a start-up sweep, and an mph face. Two US cars were found on 2026-12-22, but no numeral on their dials can be read (`references\SOURCES.md`), so the mph face stays ours.
+- **Still open:** an mph face. (What turns the porthole's wheel, and the start-up sweep: "The start-up film".) Two US cars were found on 2026-12-22, but no numeral on their dials can be read (`references\SOURCES.md`), so the mph face stays ours.
 
 ### Superseded
 - Step 1, items 2 and 3: "about 285° from −150°", "0.75° per km/h", "380". Item 4: "conical centre". Item 5: "no visible tail or counterweight", hub "0.17". Item 12: Saira for the numerals.
@@ -433,3 +433,16 @@ Lead · Design's R0 of v4.0: PASS (2026-12-22, `boards\v4.0_review_orch-reviewer
 - **Keep clear.** Everything between the button lobes and over the brow is outline against black: no panel edge may run within 12 px of it.
 - **Sources.** A1, B1 and D1 for the case and its foot. How it would sit in another car's binnacle is our own design.
 - **Open.** The compact layout for tight binnacles (`COMPACT-BOX.md`) has no board yet; no dash waits for it.
+
+## The start-up film (2026-12-23, measured by the build thread)
+
+A Utopia started by its driver, seen from the driver's seat, both dials in view: [https://www.youtube.com/watch?v=cdRl8yJBVQY](https://www.youtube.com/watch?v=cdRl8yJBVQY), 52.8 to 55.4 s. Read frame by frame; script and values in `D:\FH6\dashes\pagani_horologerie\review\film_start_up\`.
+
+| What | Measured | In the code on 2026-12-23 |
+|---|---|---|
+| The sweep | Both hands leave 0 on the frame on which the warning lamps light (52.93), stand at the end of the scale (7 and 370) one second later and turn back at once; at rest again at 54.9. An even 270 degrees a second, no wait at the top | 0.47 s each way |
+| The wheel in the rev counter's porthole | It turns **with its hand, degree for degree, the other way round**: 270 degrees against the clock while the hand goes 270 degrees with it, and back again. One wheel in mesh with an equal one on the hand's arbor explains it | the same way round, 28/30 |
+| The wheel in the speedometer | Not measured yet: a reflection lies over it in this film | the same way round, 48/30 |
+| The light | Figures, ticks and a ring at the rim light up in blue about 0.15 s after the lamps. Photo 03 has them white: the colour is the driver's choice | cream, as on boards v3 to v4.5 |
+| The screen | Dark through the sweep; the maker's name comes up in its top band after it (55.4) | drawn from the first frame |
+| The engine starts | The rev hand and its wheel rise together from 55.07 | - |
