@@ -1292,7 +1292,7 @@ impl VisionSpatialGlass {
         let unit = TextStyle::new(self.faces.label, LABEL_CAP)
             .paint(static_ink(pal.roles.ink, 1.0))
             .align(Align::Left, VAlign::Baseline);
-        p.text(vec2(right + 12.0, g.speed_baseline), self.sig.unit.label_lower(), &unit);
+        p.text(vec2(right + 16.0, g.speed_baseline), self.sig.unit.label_lower(), &unit);
     }
 
     /// Rank 4 under the puck: a tilted reference ring (felt G tilts the puck as a gimbal), the
@@ -1870,7 +1870,7 @@ mod tests {
         // Two tabular digits of the gear, and the speed's three cells with the unit after them.
         let gear_half = 2.0 * NUMERAL_ADVANCE * G.gear_cap * 0.5;
         assert!(gear_half <= clear.max.x, "\"10\" is {gear_half} px either side");
-        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 12.0 + 4.0 * 0.75 * LABEL_CAP;
+        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 16.0 + 4.0 * 0.75 * LABEL_CAP;
         assert!(speed_right <= clear.max.x, "KM/H ends at {speed_right} px");
     }
 

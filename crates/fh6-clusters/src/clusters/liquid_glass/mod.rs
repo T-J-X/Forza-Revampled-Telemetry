@@ -161,6 +161,8 @@ const STATIC_LUMA: f32 = 0.19;
 /// A two-character gear ("10") is drawn at this share of the gear cap, so that no reflection of
 /// the dome crosses it.
 const TWO_DIGIT_GEAR: f32 = 0.78;
+/// The same for the wide N, which ran into the glint at the upper left of its lens.
+const NEUTRAL_GEAR: f32 = 0.92;
 /// Smallest height of a letter in a label or a readout (px): about 16 arcmin at 1.5 m on the
 /// 55-inch panel (0.317 mm a pixel), above ISO 15008's 20 arcmin at 0.9 m (16.5 px here) and the
 /// 17.7 px floor of the visual review's checklist.
@@ -1143,11 +1145,12 @@ impl LiquidGlass {
             });
         }
         p.scoped(|p| {
-            let cap = if self.gear.gear().label().len() > 1 {
-                g.gear_cap * TWO_DIGIT_GEAR
-            } else {
-                g.gear_cap
-            };
+            let cap = g.gear_cap
+                * match self.gear.gear() {
+                    Gear::Forward(n) if n > 9 => TWO_DIGIT_GEAR,
+                    Gear::Neutral => NEUTRAL_GEAR,
+                    _ => 1.0,
+                };
             self.gear.draw(p, g.gear, self.faces.gear, cap, pal);
             // It blooms only on the limiter, softly.
             if heat > 0.01 {

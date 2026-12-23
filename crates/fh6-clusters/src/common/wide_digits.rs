@@ -6,9 +6,10 @@
 //! `ref_01` and `ref_04`, at eight times their size): a digit is 1.28 times as wide as it is high, its
 //! stroke 0.155 to 0.165 of the height, its outer corners 0.18, and two digits of the speed stand
 //! 0.28 heights apart. The 1 is narrow and keeps to the right of its cell. The game leaves the rest
-//! of that cell empty, so 118 reads 1 18 there; here only the last digit has a whole cell. The
-//! stills show the 1, 2, 4 and 8; the other six are drawn after them, and the 6 and the 9 are more
-//! open than an 8 so that they are told apart at a glance.
+//! of that cell empty, so 118 reads 1 18 there; here only the last digit has a whole cell. The speed
+//! on the stills shows the 1, 2, 4 and 8. The 0, 3, 5, 6 and 9 follow the game's lap clock (`ref_05`,
+//! 2'48.633 and 0:09.500, a lighter cut): its 6 and 9 are open by 0.21 to 0.23 heights, which keeps
+//! them from reading as an 8 at a glance.
 //!
 //! Every length below is in heights of the digit; `x` runs from the left edge of its cell, `y` from
 //! its top.
@@ -193,13 +194,13 @@ fn glyph(p: &mut Painter<'_>, at: Vec2, c: char, style: &WideStyle) {
             ),
             '6' => pen.open(
                 &[
-                    (r, 0.22, 0.0),
+                    (r, 0.24, 0.0),
                     (r, t, k),
                     (l, t, k),
                     (l, b, k),
                     (r, b, k),
-                    (r, 0.44, k),
-                    (l, 0.44, 0.0),
+                    (r, 0.50, k),
+                    (l, 0.50, 0.0),
                 ],
                 true,
                 false,
@@ -220,13 +221,13 @@ fn glyph(p: &mut Painter<'_>, at: Vec2, c: char, style: &WideStyle) {
             }
             '9' => pen.open(
                 &[
-                    (l, 0.78, 0.0),
+                    (l, 0.76, 0.0),
                     (l, b, k),
                     (r, b, k),
                     (r, t, k),
                     (l, t, k),
-                    (l, 0.56, k),
-                    (r, 0.56, 0.0),
+                    (l, 0.50, k),
+                    (r, 0.50, 0.0),
                 ],
                 true,
                 false,

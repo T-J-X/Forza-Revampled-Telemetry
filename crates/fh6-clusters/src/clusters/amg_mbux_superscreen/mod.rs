@@ -82,11 +82,10 @@ const PALETTE_KEY: &str = "amgMbux";
 /// The numeral face: Saira at its normal width, the nearest of the pack (OFL) to the figures on
 /// the W214's display, laid over its photo.
 const NUMERAL_FAMILY: &str = "Saira";
-/// Weights: the gear, the other numerals, the labels.
+/// Weights: the gear, the other numerals (one weight, so that the rpm figure on the dark road does
+/// not outshine the speed on the bright sky), the labels.
 const GEAR_WEIGHT: u16 = 600;
-const NUMERAL_WEIGHT: u16 = 450;
-/// The rpm figure on the glowing road is heavier than the speed, so its strokes hold 4.5:1.
-const RPM_WEIGHT: u16 = 500;
+const NUMERAL_WEIGHT: u16 = 500;
 /// The size of a five-digit rpm figure against one of four.
 const FIVE_DIGITS: f32 = 0.8;
 const LABEL_WEIGHT: u16 = 500;
@@ -216,7 +215,6 @@ const SCALE_LUMA: f32 = 0.15;
 struct Faces {
     gear: FontId,
     numerals: FontId,
-    rpm: FontId,
     labels: FontId,
     wide: FontId,
     /// The host's display role at build time: a different one later means the user chose a
@@ -387,10 +385,6 @@ impl AmgMbuxSuperscreen {
             numerals: setup
                 .fonts
                 .find(NUMERAL_FAMILY, NUMERAL_WEIGHT, false)
-                .unwrap_or(display_role),
-            rpm: setup
-                .fonts
-                .find(NUMERAL_FAMILY, RPM_WEIGHT, false)
                 .unwrap_or(display_role),
             labels: setup.fonts.find(WORD_FAMILY, LABEL_WEIGHT, false).unwrap_or(text_role),
             wide: setup.fonts.role(FontRole::Wide),
@@ -1460,16 +1454,10 @@ impl AmgMbuxSuperscreen {
                 pal.shift,
             );
         }
-        // The heavier rpm face, unless the user chose a font of their own.
-        let face = if numerals == self.faces.numerals {
-            self.faces.rpm
-        } else {
-            numerals
-        };
-        let mut style = TextStyle::new(face, g.rpm_cap)
+        let mut style = TextStyle::new(numerals, g.rpm_cap)
             .paint(pal.roles.ink.intensity(1.0))
             .tabular()
-            .tracking(p.fonts().tabular_tight(face));
+            .tracking(p.fonts().tabular_tight(numerals));
         style.slant = NUMERAL_SLANT;
         let v = (self.readouts.rpm_shown / 100) * 100;
         if v < 10_000 {

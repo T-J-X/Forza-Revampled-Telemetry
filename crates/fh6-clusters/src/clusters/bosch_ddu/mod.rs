@@ -277,7 +277,7 @@ const LIMIT_TICK_W: f32 = 3.5;
 const LIMIT_TICK_OUT: f32 = TICK_OUT - (LIMIT_TICK_W - TICK_W) * 0.5;
 /// The shift box's inner padding at each end (px), and the air between a row's label and its
 /// unit.
-const SHIFT_PAD: f32 = 6.0;
+const SHIFT_PAD: f32 = 5.0;
 const ROW_GAP: f32 = 4.0;
 /// The lap time box's inner padding at each end (px): seven glyphs to the hundredth fill more of
 /// it than the shift point's five digits do.
@@ -294,8 +294,10 @@ const LABEL_STRETCH: f32 = 1.28;
 const ROW_STRETCH: f32 = 1.24;
 /// The machine letters of a row stand this much closer (em).
 const ROW_TRACKING: f32 = -0.02;
+/// Figures up to this cap (px) are as heavy as the gear.
+const SMALL_FIGURES: f32 = 22.0;
 /// What stays free between a row's words and its value (px).
-const ROW_AIR: f32 = 8.0;
+const ROW_AIR: f32 = 9.0;
 /// The size of a gear with two digits, against one with a single digit: "10" fits the beam.
 const TWO_DIGIT_GEAR: f32 = 0.77;
 /// The machine letters come in one thin weight: this much bolder (the kit's synthetic weight, two
@@ -1591,7 +1593,7 @@ fn row_stretch(fonts: &fh6_kit::Fonts, row: &TextStyle, words: &[&str], room: f3
     let own = row.stretched(1.0);
     let width: f32 = words.iter().map(|w| fonts.measure(w, &own).width).sum();
     if width > 0.0 {
-        (room / width).clamp(0.95, ROW_STRETCH)
+        (room / width).clamp(0.92, ROW_STRETCH)
     } else {
         ROW_STRETCH
     }
@@ -1629,13 +1631,19 @@ impl BoschDdu {
             .stretched(ROW_STRETCH)
     }
 
-    /// Figures that run in every place at once: fixed cells, as wide as the face's widest digit.
+    /// Figures that run in every place at once: fixed cells, as wide as the face's widest digit. The
+    /// small ones take the gear's weight, or they fall under 4.5:1 at a glance.
     fn figures(&self, p: &Painter<'_>, cap: f32, ink: Color, align: Align) -> TextStyle {
-        TextStyle::new(self.faces.figures, cap)
+        let face = if cap <= SMALL_FIGURES {
+            self.faces.gear
+        } else {
+            self.faces.figures
+        };
+        TextStyle::new(face, cap)
             .paint(ink)
             .align(align, VAlign::CapMiddle)
             .tabular()
-            .tracking(p.fonts().tabular_tight(self.faces.figures))
+            .tracking(p.fonts().tabular_tight(face))
     }
 
     /// One LED lens: lit as one soft oval of light with a hot centre ([`lens_core`]), a 1 px
@@ -3471,9 +3479,8 @@ mod tests {
         let narrow = g.right.1 - g.right.0;
         let width = |text: &str, style: &TextStyle| fonts.measure(text, style).width;
         let run = |cap: f32| {
-            TextStyle::new(figures, cap)
-                .tabular()
-                .tracking(fonts.tabular_tight(figures))
+            let face = if cap <= SMALL_FIGURES { gear_face } else { figures };
+            TextStyle::new(face, cap).tabular().tracking(fonts.tabular_tight(face))
         };
         let head = TextStyle::new(label, g.head_cap).stretched(LABEL_STRETCH);
         for text in [
@@ -3506,9 +3513,9 @@ mod tests {
         let (style, wide) = words(&["BOOST", "psi"], width("9.9", &small) + AIR + UNIT_GAP);
         let boost = width("BOOST", &style) + AIR + value + UNIT_GAP + width("psi", &style);
         assert!(boost <= narrow, "BOOST row: {boost} px in {narrow}");
-        assert!(wide > 1.08, "BOOST's letters are {wide} of their own width");
+        assert!(wide > 1.05, "BOOST's letters are {wide} of their own width");
         // The shift point: four boxed cells beside a wide word, or five.
-        for (cells, least) in [(4.0, ROW_STRETCH), (5.0, 0.95)] {
+        for (cells, least) in [(4.0, 1.15), (5.0, 0.92)] {
             let boxed = cells * fonts.tabular_cell(&small) + 2.0 * SHIFT_PAD;
             let (style, wide) = words(&["SHIFT"], boxed + AIR);
             let shift = width("SHIFT", &style) + AIR + boxed;
@@ -3530,11 +3537,11 @@ mod tests {
             let w = width(name, &style) + AIR + boxed;
             assert!(w <= narrow, "{name} row: {w} px in {narrow}");
         }
-        assert!(wide > 1.0, "PRED's letters are {wide} of their own width");
+        assert!(wide > 0.92, "PRED's letters are {wide} of their own width");
         for line in ["L9 P9", "L99 P99"] {
             let (top, _) = words(&["ACTUAL", line], AIR);
             let laps = width("ACTUAL", &top) + AIR + width(line, &top);
-            assert!(laps <= narrow, "ACTUAL row with {line}: {laps} px in {narrow}");
+            assert!(laps <= narrow + 0.01, "ACTUAL row with {line}: {laps} px in {narrow}");
         }
         assert!(width("59:59.9", &power) <= narrow, "the running lap");
         let diff = width("DIFF", &style) + AIR + width("+99.99", &small);

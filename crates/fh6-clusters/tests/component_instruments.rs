@@ -22,11 +22,11 @@ use fh6_clusters::common::signed_bar::{AccelTone, SignedBar, SignedSource};
 use fh6_clusters::common::tyre_slip::{TyreFill, TyreSlipQuad};
 use fh6_clusters::common::GearGlyph;
 use fh6_clusters::review::STATES;
-use fh6_core::{AppConfig, Gear};
+use fh6_core::AppConfig;
 use fh6_kit::testing::RgbaImage;
 use fh6_kit::{
-    vec2, Align, FontId, FontRole, Gradient, Layout, Painter, Palette, Rect, Shape, SignalSmoother, TextStyle, Tokens,
-    VAlign, Vec2,
+    vec2, Align, FontId, FontRole, Gear, Gradient, Layout, Painter, Palette, Rect, Shape, SignalSmoother, TextStyle,
+    Tokens, VAlign, Vec2,
 };
 
 /// Frames each state is settled for.
@@ -550,10 +550,10 @@ fn a_new_gear_is_drawn_the_same_on_its_first_frame_as_at_rest() {
             })
         };
         let before = draw(&gear);
-        gear.update(Gear::from_raw(to), 1.0 / 60.0);
+        gear.update(Gear::from_raw(to), 0.0, 1.0 / 60.0);
         let first = draw(&gear);
         for _ in 0..60 {
-            gear.update(Gear::from_raw(to), 1.0 / 60.0);
+            gear.update(Gear::from_raw(to), 0.0, 1.0 / 60.0);
         }
         let rest = draw(&gear);
         assert!(before.pixels != first.pixels, "{from} to {to}: nothing changed");
