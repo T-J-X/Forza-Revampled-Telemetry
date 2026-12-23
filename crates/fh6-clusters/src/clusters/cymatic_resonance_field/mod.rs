@@ -170,13 +170,20 @@ const RESUME_DT: f32 = 0.09;
 /// In the pictures the 95th percentile of the grains has this share of the brightest glint's light.
 const SAND_P95: f32 = 0.76;
 /// A grain in the air is the streak that a shutter open for this long (s) sees, this wide (px);
-/// one that hardly moves has this share of the sand's light, give or take its own.
+/// one that lies still has this share of the sand's light, give or take its own.
 const SHUTTER_S: f32 = 1.0 / 120.0;
 const STREAK_W: f32 = 2.1;
 const GRAIN_LIGHT: f32 = 0.62;
-/// How much of a streak's length (px) thins it out. All of it would be true to a camera and too
-/// faint to follow.
+/// How much of a streak's length (px) takes from its light. All of it would be true to a camera
+/// and too faint to follow.
 const SMEAR: f32 = 0.6;
+/// The eye adds up the four frames of a hop, so a grain that slows down at the top or touches the
+/// plate is as dim as a streak of this length (px). That keeps it under the step of 0.10 in
+/// relative luminance that counts as a flash (WCAG 2.3.1).
+const HAZE: f32 = 9.5;
+/// How far each way a grain's own light lies from the mean, at rest and in the air.
+const SPREAD: f32 = 0.4;
+const AIR_SPREAD: f32 = 0.1;
 /// On the limiter the sand turns to the ring's orange, steadily: it eases in and out over this
 /// long (s), so it never flashes.
 const WARM_S: f32 = 0.25;
@@ -329,10 +336,15 @@ pub struct CymaticResonanceField {
     bed: Bed,
 }
 
-/// How much of what is behind it a grain hides along a streak of `long` px: the longer the way in
-/// one shutter time, the less at each spot.
-fn streak_cover(long: f32) -> f32 {
-    STREAK_W / (STREAK_W + SMEAR * long.max(0.0))
+/// The share of a still grain's light that one in the air has along a streak of `long` px: the
+/// longer the way in one shutter time, the less at each spot.
+fn streak_light(long: f32) -> f32 {
+    STREAK_W / (STREAK_W + SMEAR * long.max(HAZE))
+}
+
+/// Grain `i`'s own light round a mean of 1, `spread` each way.
+fn own_light(i: usize, spread: f32) -> f32 {
+    1.0 + spread * (2.0 * flight::own(i, 31) - 1.0)
 }
 
 /// The dash was hidden before this frame: a race began or ended, or `dt` holds a gap.
@@ -504,11 +516,12 @@ impl CymaticResonanceField {
     /// at once, and between them its grains on their way.
     fn draw_sand(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let tints = self.tints(pal);
-        for (place, weight) in self.bed.flight().pictures() {
-            self.draw_figure(p, g, place, &tints, weight);
-        }
+        // First, for a picture adds its light: so a grain that flies by takes nothing from it.
         if self.bed.flight().moving() {
             self.draw_grains(p, g, &tints);
+        }
+        for (place, weight) in self.bed.flight().pictures() {
+            self.draw_figure(p, g, place, &tints, weight);
         }
     }
 
@@ -549,32 +562,36 @@ impl CymaticResonanceField {
         });
     }
 
-    /// The grains on their way, each the short streak that a shutter sees. No bloom: the settled
-    /// sand has none. A grain that lies still is part of its figure's picture as soon as that shows.
+    /// The grains on their way, each the short streak that a shutter sees, and on top of them those
+    /// that lie still: they are part of their figure's picture as soon as that shows. No bloom: the
+    /// settled sand has none.
     fn draw_grains(&self, p: &mut Painter<'_>, g: &Geom, tints: &Tints) {
         let flight = self.bed.flight();
         if self.grains.of(flight.figure().0).is_empty() {
             return;
         }
-        let [old, new] = flight.pictures();
-        let settled = old.1.max(new.1);
         let up = (1.0 - g.tilt_cos * g.tilt_cos).sqrt();
-        for i in 0..sand::POOL {
-            let [(at, from), (_, to)] = [-0.5, 0.5].map(|later| {
-                let (at, height) = flight.grain(i, later * SHUTTER_S);
-                (at, g.on_plate(at) - vec2(0.0, height * up))
-            });
-            let long = (to - from).length();
-            let mut cover = streak_cover(long);
-            if long <= 0.0 {
-                cover *= 1.0 - settled;
-            }
-            if cover > 0.003 {
-                let own = GRAIN_LIGHT * (0.6 + 0.8 * flight::own(i, 31));
-                // Sand hides the sand behind it: where streaks cross, their light does not add up.
-                let ink = tints.at(at).intensity(own).fade(cover);
-                p.fill(&Shape::line(from, to, STREAK_W), ink);
-            }
+        let seen = |i: usize, later: f32| {
+            let (at, height) = flight.grain(i, later);
+            (at, g.on_plate(at) - vec2(0.0, height * up))
+        };
+        // In the sand's own colour, for in the ring's a grain that flies by would be a red flash.
+        // Solid, so that the light of streaks that cross does not add up.
+        let air = tints.own().intensity(GRAIN_LIGHT);
+        for i in (0..sand::POOL).filter(|&i| !flight.still(i)) {
+            let [from, to] = [-0.5, 0.5].map(|half| seen(i, half * SHUTTER_S).1);
+            let light = streak_light((to - from).length()) * own_light(i, AIR_SPREAD);
+            p.fill(&Shape::line(from, to, STREAK_W), air.intensity(light));
+        }
+        let [old, new] = flight.pictures();
+        let missing = 1.0 - old.1.max(new.1);
+        if missing <= 0.003 {
+            return;
+        }
+        for i in (0..sand::POOL).filter(|&i| flight.still(i)) {
+            let (at, spot) = seen(i, 0.0);
+            let ink = tints.at(at).intensity(GRAIN_LIGHT * own_light(i, SPREAD));
+            p.fill(&Shape::line(spot, spot, STREAK_W), ink.fade(missing));
         }
     }
 
@@ -767,15 +784,20 @@ mod tests {
 
     #[test]
     fn flying_sand_is_dimmer_than_sand_at_rest_and_flashes_nowhere() {
-        // Relative luminance of the lightest grain in the sand's own colour.
-        let sand = tint::cool(&Palette::family(&Tokens::default(), FAMILY));
-        let light = |long: f32| sand.luminance() * GRAIN_LIGHT * 1.4 * streak_cover(long);
-        assert_eq!(streak_cover(0.0), 1.0);
-        // A throw crosses 12 px or more in a shutter time; a step under 0.10 is no flash (WCAG).
-        for long in [12.0, 20.0, 40.0] {
-            assert!(light(long) < 0.10, "{long} px: {}", light(long));
+        let pal = Palette::family(&Tokens::default(), FAMILY);
+        for warm in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let sand = tint::mix(tint::cool(&pal), tint::hot(pal.shift), warm);
+            for long in [0.0, 2.0, 6.0, 12.0, 40.0, f32::NAN] {
+                // The lightest grain. A step under 0.10 is no flash, and a colour with less than
+                // four fifths of its light in red is no saturated red (WCAG 2.3.1).
+                let c = sand.intensity(GRAIN_LIGHT * (1.0 + AIR_SPREAD) * streak_light(long));
+                assert!(c.luminance() < 0.095, "{warm} {long} px: {}", c.luminance());
+                assert!(c.r < 0.79 * (c.r + c.g + c.b), "{warm}: {c:?}");
+            }
         }
-        assert!(streak_cover(6.0) < 0.5 && streak_cover(f32::NAN).is_finite());
+        // A longer streak is dimmer, and nobody is lighter in the air than the darkest at rest.
+        assert!(streak_light(40.0) < 0.5 * streak_light(0.0));
+        assert!((1.0 + AIR_SPREAD) * streak_light(0.0) < 0.6 * (1.0 - SPREAD));
     }
 
     #[test]

@@ -32,6 +32,10 @@ const LIP: f32 = 0.985;
 const THROW_FADE: [(f32, f32); 2] = [(0.0, 0.025), (0.085, 0.133)];
 const HOPS_FADE: [(f32, f32); 2] = [(0.0, 0.115), (0.190, 0.302)];
 
+/// A band change begins at least this long (s) after the last move did, so that no place on the
+/// plate lights up more than three times a second (WCAG 2.3.1), however fast the revs climb.
+const PACE_S: f32 = 0.35;
+
 /// A figure's angle follows the felt lateral force when it forms: ±20° at 1 g.
 const THETA_PER_G: f32 = 20.0;
 
@@ -160,6 +164,12 @@ impl Way {
         self.spots[1] = to;
     }
 
+    /// Whether the grain has not left yet or has landed for good, `t` seconds after the move began.
+    fn still(&self, t: f32) -> bool {
+        let x = (t - self.late) / self.air;
+        x >= self.hops as f32 || (x <= 0.0 && self.lift <= 0.0)
+    }
+
     /// `t` seconds after the move began: its spot on the unit disc and its height over it (px).
     fn at(&self, t: f32) -> (Vec2, f32) {
         let x = ((t - self.late) / self.air).clamp(0.0, self.hops as f32);
@@ -267,6 +277,12 @@ impl Flight {
         [(self.old.0, self.old.1 * (1.0 - gone)), (self.new, come)]
     }
 
+    /// Whether grain `i` lies on the plate, before its first leap or after its last.
+    #[must_use]
+    pub fn still(&self, i: usize) -> bool {
+        self.ways.get(i).is_none_or(|way| way.still(self.t))
+    }
+
     /// Where the grains of a sand that moves are `later` seconds from now (before now when
     /// negative, for the streak that a shutter sees): the spot of each on the unit disc and its
     /// height over it (px).
@@ -284,6 +300,8 @@ pub struct Bed {
     tuned: usize,
     /// The gear the sand last lay under.
     gear: Gear,
+    /// Since the sand last set off (s).
+    since: f32,
 }
 
 impl Default for Bed {
@@ -292,6 +310,7 @@ impl Default for Bed {
             flight: Flight::at_rest((0, Lean::default())),
             tuned: 0,
             gear: Gear::Neutral,
+            since: PACE_S,
         }
     }
 }
@@ -311,16 +330,20 @@ impl Bed {
         let figure = if held { LIMITER } else { self.tuned };
         let lean = Lean::nearest(sig.g_lat.clamp(-1.0, 1.0) * THETA_PER_G);
         let (now, kept) = self.flight.figure();
+        self.since += dt;
         if back {
             self.flight.snap((figure, lean));
+            self.since = PACE_S;
         } else if thrown {
             self.flight.throw(grains, (figure, lean));
+            self.since = 0.0;
         } else if figure != now {
             // The limiter does not wait for a band change to end: the sand turns round at once.
             if self.flight.moving() && !(held && self.flight.hopping()) {
                 self.flight.aim(grains, (figure, kept));
-            } else {
+            } else if held || self.since >= PACE_S {
                 self.flight.hop(grains, (figure, lean));
+                self.since = 0.0;
             }
         }
         self.flight.advance(dt);
@@ -558,6 +581,42 @@ mod tests {
             frames += 1;
         }
         assert!((30..=37).contains(&frames), "{frames}");
+    }
+
+    #[test]
+    fn a_band_change_begins_at_most_three_times_a_second() {
+        let g = grains();
+        // First gear: from idle to the shift point in 0.9 s, past every border on the way.
+        let mut bed = Bed::default();
+        bed.update(&g, &sig(1000.0, 1), false, true, 0.1);
+        let (mut starts, mut was) = (Vec::new(), bed.flight().figure().0);
+        for frame in 1..=180 {
+            let rpm = between((1000.0, 8400.0), (frame as f32 / 108.0).min(1.0));
+            bed.update(&g, &sig(rpm, 1), false, false, 1.0 / 120.0);
+            let now = bed.flight().figure().0;
+            if now != was {
+                starts.push(frame);
+                was = now;
+            }
+        }
+        assert!(starts.len() >= 3, "{starts:?}");
+        assert!(starts.windows(2).all(|w| w[1] - w[0] >= 41), "{starts:?}");
+        assert_eq!((was, bed.flight().moving()), (8, false));
+    }
+
+    #[test]
+    fn a_grain_is_still_before_its_first_leap_and_after_its_last() {
+        let g = grains();
+        for mut f in moves(&g) {
+            assert!((0..POOL).all(|i| f.still(i)));
+            f.advance(0.05);
+            assert!((0..POOL).all(|i| !f.still(i)));
+            // Broken off in mid-air, a grain that has yet to turn round is no grain at rest.
+            let mut held = f.clone();
+            held.hop(&g, on(LIMITER));
+            let up = (0..POOL).filter(|&i| held.grain(i, 0.0).1 > 0.0);
+            assert!(up.clone().count() > POOL / 2 && up.clone().all(|i| !held.still(i)));
+        }
     }
 
     #[test]

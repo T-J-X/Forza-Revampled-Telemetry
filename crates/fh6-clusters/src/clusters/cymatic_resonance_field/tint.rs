@@ -170,6 +170,12 @@ impl Tints {
         Self { own, ring }
     }
 
+    /// The sand's colour away from the ring.
+    #[must_use]
+    pub fn own(&self) -> Color {
+        self.own
+    }
+
     /// The colours from `REACH` outwards in the light of a cell and its two neighbours.
     fn fan(own: Color, near: [Option<Color>; 3]) -> Option<[Color; STEPS + 1]> {
         let (mut share, mut light) = (0.0, [0.0_f32; 3]);
