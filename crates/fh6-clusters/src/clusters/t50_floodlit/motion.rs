@@ -420,9 +420,11 @@ impl Held {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::review::{self, SEQUENCE_DT};
+    use crate::clusters::t50_floodlit::T50Floodlit;
+    use crate::review::{self, RevsPhase, REVS_BOUNCE_PHASES, SEQUENCE_DT};
     use fh6_core::config::AppConfig;
     use fh6_core::telemetry::FH6TelemetryData;
+    use fh6_core::ClusterTheme;
     use fh6_kit::SignalSmoother;
 
     const RATES: [f32; 3] = [60.0, 120.0, 144.0];
@@ -817,5 +819,33 @@ mod tests {
             }
         }
         assert!((n.rpm() - 7500.0).abs() < 40.0, "{}", n.rpm());
+    }
+
+    #[test]
+    fn an_engine_that_bounces_off_its_limiter_flashes_the_lamp_alone() {
+        // RL13: by 3, 5 and 8 %, and in top gear, nothing but the lamp at twelve answers to the bounce.
+        for style in [LimiterStyle::Strobe, LimiterStyle::Steady] {
+            let mut lamp = [false; 2];
+            let mut bounces = 0;
+            crate::no_gpu::drive_bounce(ClusterTheme::T50Floodlit, T50Floodlit::new, style, |i, dash, _| {
+                let on = |p: &&RevsPhase| p.name != "falling" && (p.start..p.end).contains(&i);
+                let Some(phase) = REVS_BOUNCE_PHASES.iter().find(on) else {
+                    return;
+                };
+                let flood = &dash.flood;
+                assert_eq!(dash.stage, Stage::Limiter, "frame {i}");
+                // The last of the shift's light has gone by then: it falls to a third every 25 ms.
+                if i < phase.start + 12 {
+                    return;
+                }
+                let red = [flood.red, flood.level, flood.ring];
+                assert_eq!(red, [1.0, LEVEL_LIMITER, 1.0], "frame {i}");
+                assert!(flood.amber.iter().all(|a| *a == 1.0), "frame {i}: {:?}", flood.amber);
+                lamp[usize::from(flood.beacon == 1.0)] = true;
+                bounces += 1;
+            });
+            assert_eq!(bounces, 4 * 18, "every bounce");
+            assert_eq!(lamp, [style == LimiterStyle::Strobe, true], "{style:?}");
+        }
     }
 }
