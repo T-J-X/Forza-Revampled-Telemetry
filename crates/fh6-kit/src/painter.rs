@@ -427,12 +427,16 @@ impl<'f> Painter<'f> {
         }
         let paint = style.paint;
         let mut xf_saved = None;
-        if style.slant.abs() > 1e-4 {
+        let across = style.across();
+        if style.slant.abs() > 1e-4 || (across - 1.0).abs() > 1e-4 {
             xf_saved = Some(self.state.xf);
-            let skew = Affine::translate(-origin)
+            // It leans about the middle of its capitals, so a centred line stays centred.
+            let pivot = vec2(origin.x, origin.y - style.cap * 0.5);
+            let shape = Affine::translate(-pivot)
+                .then(&Affine::scale_xy(across, 1.0))
                 .then(&Affine::skew_x(-style.slant))
-                .then(&Affine::translate(origin));
-            self.state.xf = skew.then(&self.state.xf);
+                .then(&Affine::translate(pivot));
+            self.state.xf = shape.then(&self.state.xf);
         }
         let font_index = run.font_index();
         fonts.layout(text, style, &run, origin, |g| match g {

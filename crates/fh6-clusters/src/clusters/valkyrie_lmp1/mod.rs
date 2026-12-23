@@ -18,7 +18,7 @@
 //! the encoder arcs then float on black.
 //!
 //! Glance ranks:
-//! 1. The gear (Titillium Web 700, leaning like the car's figures, cap 168) at the dial's centre, and the ten shift
+//! 1. The gear (Barlow Condensed 700, leaning like the car's figures, cap 168) at the dial's centre, and the ten shift
 //!    lights: 76 × 30 lenses, filling outside-in (the two shoulder singles first, then the eight's
 //!    pairs onto the centre) in the family's blue, all ten in its violet at the shift point, on a
 //!    car of any brand: in a red brand's own colour the last lights before the shift would be the
@@ -277,7 +277,7 @@ mod g {
     /// The speed (cap middle) and its unit (cap top).
     pub const SPEED: Vec2 = vec2(-337.0, 12.0);
     /// See [`SPEED`].
-    pub const SPEED_CAP: f32 = 92.0;
+    pub const SPEED_CAP: f32 = 104.0;
     /// See [`SPEED`].
     pub const UNIT: Vec2 = vec2(-337.0, 74.0);
     /// See [`SPEED`].
@@ -592,11 +592,12 @@ impl ValkyrieLmp1 {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            // The car's own screen sets wide, leaning figures; Titillium Web is the nearest of
-            // the pack to them.
-            gear: setup.fonts.find("Titillium Web", 700, false).unwrap_or(display),
-            digits: setup.fonts.find("Titillium Web", 700, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            // The car's own screen sets narrow, leaning figures (P3: a 0 is 0.45 as wide as high,
+            // an N 0.6); Barlow Condensed is the nearest of the pack to them, its wider sister
+            // sets the words.
+            gear: setup.fonts.find("Barlow Condensed", 700, false).unwrap_or(display),
+            digits: setup.fonts.find("Barlow Condensed", 700, false).unwrap_or(display),
+            label: setup.fonts.find("Barlow Semi Condensed", 600, false).unwrap_or(text),
             role_display: display,
             wide: setup.fonts.role(FontRole::Wide),
         };
@@ -1128,9 +1129,11 @@ impl ValkyrieLmp1 {
             &Shape::Ticks(TickRing::new(g::DIAL_C, g::TICK_R, start, sweep, top + 1).minor(g::TICK_MAJOR, 4.0)),
             roles.ink.with_alpha(on_screen(TICK_ALPHA)),
         );
-        let numeral = TextStyle::new(self.faces.digits, g::NUMERAL_CAP)
+        // The dial's numerals lean like the figures, as on the car (P3).
+        let mut numeral = TextStyle::new(self.faces.digits, g::NUMERAL_CAP)
             .paint(roles.ink.with_alpha(on_screen(NUMERAL_ALPHA)))
             .align(Align::Center, VAlign::CapMiddle);
+        numeral.slant = FIGURE_SLANT;
         let step = numeral_step(top);
         for (k, s) in NUMERALS.iter().enumerate().take(top as usize + 1).step_by(step) {
             let at = Vec2::polar(g::DIAL_C, g::NUMERAL_R, dial_angle(k as f32 / top as f32));
@@ -1162,10 +1165,11 @@ impl ValkyrieLmp1 {
             .set_figures();
         speed.slant = FIGURE_SLANT;
         p.number(g::SPEED, self.speed.value(), 3, &speed, None);
-        let unit = TextStyle::new(self.faces.label, g::UNIT_CAP)
+        let mut unit = TextStyle::new(self.faces.label, g::UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
             .tracking(WORD_TRACKING)
             .align(Align::Center, VAlign::CapTop);
+        unit.slant = FIGURE_SLANT;
         p.text(g::UNIT, self.sig.unit.label_lower(), &unit);
 
         let mut value = TextStyle::new(self.faces.digits, g::POWER_CAP)
@@ -1175,10 +1179,11 @@ impl ValkyrieLmp1 {
             .tracking(p.fonts().tabular_tight(self.faces.digits));
         value.slant = FIGURE_SLANT;
         p.number(g::POWER, self.power_value, 4, &value, None);
-        let unit = TextStyle::new(self.faces.label, g::POWER_UNIT_CAP)
+        let mut unit = TextStyle::new(self.faces.label, g::POWER_UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
             .tracking(WORD_TRACKING)
             .align(Align::Left, VAlign::CapMiddle);
+        unit.slant = FIGURE_SLANT;
         let unit_label = match self.sig.power_unit {
             PowerUnit::Hp => "hp",
             PowerUnit::Kw => "kW",
@@ -1431,12 +1436,12 @@ mod tests {
                 "{r:?} in the window"
             );
         }
-        // Three of the widest Titillium Web 700 digits with their air are 2.56 caps wide, and they
-        // lean 0.14.
-        let speed_right = g::SPEED.x + g::SPEED_CAP * (2.56 + 0.14) * 0.5;
+        // Three of the widest Barlow Condensed 700 digits with their air are 2.24 caps wide, and
+        // they lean 0.14.
+        let speed_right = g::SPEED.x + g::SPEED_CAP * (2.24 + 0.14) * 0.5;
         assert!(speed_right < g::DIAL_C.x - outer, "speed clear of the dial");
         assert!(g::TRACE.min.x > g::DIAL_C.x + outer, "trace clear of the dial");
-        let speed_left = g::SPEED.x - g::SPEED_CAP * (2.56 + 0.14) * 0.5;
+        let speed_left = g::SPEED.x - g::SPEED_CAP * (2.24 + 0.14) * 0.5;
         assert!(speed_left > g::WINDOW.min.x, "speed inside the window");
         // The tunnel stays inside the numerals; the friction circle inside the window, below the
         // speed's unit.

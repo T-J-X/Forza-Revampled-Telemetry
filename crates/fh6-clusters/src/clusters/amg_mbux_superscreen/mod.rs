@@ -19,7 +19,7 @@
 //! | Road | trapezoid y −58 .. 200, half widths 44 .. 214 | – | the road out of the tunnel with lane dashes, the car's logo painted on it; near the limiter its light runs from the horizon to the driver |
 //! | Crescents | round (0, −36), r 300 | lunes 76 px wide, ±60° | rank 5: emissive red halftone, their light following the throttle |
 //! | Speed | (0, −192) | cap 62 | rank 2: the speed, its unit under it |
-//! | rpm | (0, 30) on the road | cap 50 | the rpm figure, held by 100 |
+//! | rpm | (0, 36) on the road | cap 46 | the rpm figure, held by 100 |
 //! | Side scales | r 312 .. 392 round the tunnel centre, 150° .. 216° (mirrored right) | 21 ticks | rank 4: torque (left) and power (right), a live fill and a pointer, each value under its scale |
 //! | G-Force | (−500, −52) | r 76 | rank 4: the lit red dish under a smoked lens, the felt force as a hot dot with a short trail |
 //! | Engine data | (500, −52) | r 76 | rank 4: boost on a hairline dial with a needle |
@@ -87,6 +87,8 @@ const GEAR_WEIGHT: u16 = 600;
 const NUMERAL_WEIGHT: u16 = 450;
 /// The rpm figure on the glowing road is heavier than the speed, so its strokes hold 4.5:1.
 const RPM_WEIGHT: u16 = 500;
+/// The size of a five-digit rpm figure against one of four.
+const FIVE_DIGITS: f32 = 0.8;
 const LABEL_WEIGHT: u16 = 500;
 /// The words on the real display are an upright, narrow sans; the figures lean.
 const WORD_FAMILY: &str = "Roboto Condensed";
@@ -1477,6 +1479,8 @@ impl AmgMbuxSuperscreen {
                 .align(Align::Left, VAlign::CapMiddle);
             p.text(g.rpm, "00", &tail);
         } else {
+            // Five digits, smaller: they keep off the road's edge lines too.
+            style.cap *= FIVE_DIGITS;
             p.number(g.rpm, v, 5, &style, None);
         }
         let mut unit = TextStyle::new(self.faces.numerals, g.unit_cap)

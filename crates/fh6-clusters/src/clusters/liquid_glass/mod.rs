@@ -150,6 +150,8 @@ const BOOST_HOLD: f32 = 3.0;
 /// Brightness of the secondary data (power, boost, the rpm readout) as a share of the ink: below
 /// the speed, and bright enough to pass the glance test's 4.5:1 at its size.
 const DATA_LEVEL: f32 = 0.86;
+/// The room of the boost's decimal point, as a share of a digit's cell.
+const DECIMAL_ROOM: f32 = 0.5;
 /// One mechanical horsepower (W).
 const WATTS_PER_HP: f32 = 745.7;
 /// The brightest that a part which never changes may show on black, as relative luminance: the
@@ -1204,7 +1206,9 @@ impl LiquidGlass {
             p.number(vec2(right, rows[0]), self.readouts.hp, 4, &value, None);
             p.text(vec2(unit_x, rows[0]), "hp", &small);
             p.text(vec2(label_x, rows[0]), "Power", &small);
-            // Boost with one decimal: whole cells, a narrow point, then the tenth (no allocation).
+            // Boost with one decimal: whole cells, the point in half a cell of its own, then the
+            // tenth (no allocation). In less room the point touches the digit before it, and 16.0
+            // reads as 160 (Lead · Design, 2026-12-23).
             let cell = p.fonts().set_width(0, &value);
             let tenths = self.readouts.boost_tenths;
             let (whole, tenth) = (tenths.abs() / 10, tenths.abs() % 10);
@@ -1213,16 +1217,16 @@ impl LiquidGlass {
                 align: Align::Center,
                 ..value
             };
-            // The decimal point never moves or changes, so it is a static part: static ink.
-            let fixed_point = TextStyle {
-                align: Align::Center,
-                ..value
-            }
-            .paint(label_ink);
-            p.text(vec2(tenth_r.min.x - cell * 0.15, rows[1]), ".", &fixed_point);
-            let whole_r = p.number(vec2(tenth_r.min.x - cell * 0.3, rows[1]), whole, 2, &value, None);
+            p.text(vec2(tenth_r.min.x - cell * DECIMAL_ROOM * 0.5, rows[1]), ".", &point);
+            let whole_r = p.number(
+                vec2(tenth_r.min.x - cell * DECIMAL_ROOM, rows[1]),
+                whole,
+                2,
+                &value,
+                None,
+            );
             if tenths < 0 {
-                p.text(vec2(whole_r.min.x - cell * 0.3, rows[1]), "-", &point);
+                p.text(vec2(whole_r.min.x - cell * 0.35, rows[1]), "-", &point);
             }
             p.text(vec2(unit_x, rows[1]), "psi", &small);
             p.text(vec2(label_x, rows[1]), "Boost", &small);

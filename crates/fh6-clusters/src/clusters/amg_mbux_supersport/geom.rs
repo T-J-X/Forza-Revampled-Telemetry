@@ -117,7 +117,7 @@ pub const COCKPIT: Geom = Geom {
     gear_cap: 150.0,
     gear_strip: 110.0,
     value_cap: 28.0,
-    value_off: 10.0,
+    value_off: 16.0,
     hills: Rect {
         min: vec2(-596.0, -152.0),
         max: vec2(-224.0, 18.0),
@@ -144,9 +144,9 @@ pub const FIGURE_LIFT: f32 = 10.0;
 pub const RED_SHARE: f32 = 0.875;
 /// The lowest angle the torque and power values ride down to (degrees, − above): below it a
 /// four-digit value would leave the envelope, so it waits there for the fill.
-pub const VALUE_LOW_DEG: f32 = -17.0;
+pub const VALUE_LOW_DEG: f32 = -18.5;
 /// The same for a value of up to three digits, which rides further down with the fill.
-pub const VALUE_LOW_DEG_3: f32 = -7.0;
+pub const VALUE_LOW_DEG_3: f32 = -9.5;
 /// Below this maximum rpm the packet is treated as corrupt and the scale ends at 8.
 pub const MIN_SANE_MAX: f32 = 1500.0;
 

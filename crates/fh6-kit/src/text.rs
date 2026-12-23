@@ -179,8 +179,13 @@ pub struct TextStyle {
     pub figures: Figures,
     /// Synthetic weight offset, -1 (thinner) to 1 (bolder). Prefer a real weight face.
     pub weight: f32,
-    /// Synthetic slant (horizontal shear), 0 = upright, about 0.2 = italic.
+    /// Synthetic slant (horizontal shear about the middle of the capitals), 0 = upright, about
+    /// 0.2 = italic.
     pub slant: f32,
+    /// Letters and spacing this much wider or narrower than the face draws them, 1 = as drawn. A
+    /// real width of the family is better: this is for a machine's own letters, of which the pack
+    /// has one width only.
+    pub stretch: f32,
 }
 
 impl TextStyle {
@@ -197,7 +202,13 @@ impl TextStyle {
             figures: Figures::Proportional,
             weight: 0.0,
             slant: 0.0,
+            stretch: 1.0,
         }
+    }
+
+    /// [`TextStyle::stretch`] as a safe factor: 0.5 to 2, 1 for anything that is not a number.
+    pub(crate) fn across(&self) -> f32 {
+        finite_or(self.stretch, 1.0).clamp(0.5, 2.0)
     }
 
     /// With a paint.
@@ -233,6 +244,13 @@ impl TextStyle {
     #[must_use]
     pub fn tracking(mut self, em: f32) -> Self {
         self.tracking = em;
+        self
+    }
+
+    /// With letters `width` times as wide ([`TextStyle::stretch`]).
+    #[must_use]
+    pub fn stretched(mut self, width: f32) -> Self {
+        self.stretch = width;
         self
     }
 }
@@ -1376,7 +1394,7 @@ impl Fonts {
     #[must_use]
     pub fn tabular_cell(&self, style: &TextStyle) -> f32 {
         let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
-        em * (TABULAR_CELL_EM + style.tracking)
+        em * (TABULAR_CELL_EM + style.tracking) * style.across()
     }
 
     /// One character of a [`Figures::Set`] number: where its ink begins on its advance, and how
@@ -1385,7 +1403,7 @@ impl Fonts {
         let digit = one.bytes().next().filter(u8::is_ascii_digit);
         match (digit, self.faces.get(usize::from(style.font.0))) {
             (Some(d), Some(face)) => {
-                let em = finite_or(style.cap, 0.0).max(0.0) / face.cap_ratio;
+                let em = finite_or(style.cap, 0.0).max(0.0) / face.cap_ratio * style.across();
                 let (left, width) = face.digit_ink[usize::from(d - b'0')];
                 (left * em, width * em)
             }
@@ -1396,7 +1414,7 @@ impl Fonts {
     /// The air between two digits under [`Figures::Set`], in local units.
     pub(crate) fn set_air(&self, style: &TextStyle) -> f32 {
         let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
-        em * (SET_AIR_EM + style.tracking)
+        em * (SET_AIR_EM + style.tracking) * style.across()
     }
 
     /// The width of a whole number `value` under [`Figures::Set`]: the ink of its digits, the air
@@ -1418,7 +1436,7 @@ impl Fonts {
     /// The room any number of `cells` digits needs under [`Figures::Set`].
     #[must_use]
     pub fn set_field(&self, cells: u8, style: &TextStyle) -> f32 {
-        let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
+        let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font) * style.across();
         let cell = em * self.widest_ink(style.font);
         cell + f32::from(cells.max(1) - 1) * (cell + self.set_air(style))
     }
@@ -1513,7 +1531,7 @@ impl Fonts {
         Some(Run {
             face,
             em,
-            width: width.max(0.0),
+            width: width.max(0.0) * style.across(),
             cap,
             align: style.align,
             valign: style.valign,
@@ -2177,6 +2195,34 @@ mod tests {
                 "{family}: digits in tight cells do not touch"
             );
         }
+    }
+
+    #[test]
+    fn stretched_letters_take_that_much_more_room_and_nothing_else() {
+        let f = fonts();
+        let id = f.role(FontRole::Display);
+        let own = TextStyle::new(id, 50.0).tracking(0.02);
+        let wide = own.stretched(1.28);
+        for text in ["PEDALS", "118", "psi"] {
+            let (a, b) = (f.measure(text, &own), f.measure(text, &wide));
+            assert!(
+                (b.width - a.width * 1.28).abs() < 1e-3,
+                "{text}: {} and {}",
+                a.width,
+                b.width
+            );
+            assert_eq!((a.cap, a.em), (b.cap, b.em), "{text}: as tall as before");
+        }
+        for (a, b) in [
+            (f.tabular_cell(&own), f.tabular_cell(&wide)),
+            (f.set_field(3, &own), f.set_field(3, &wide)),
+            (f.set_width(118, &own), f.set_width(118, &wide)),
+        ] {
+            assert!((b - a * 1.28).abs() < 1e-3, "{a} and {b}");
+        }
+        // One is exactly the face's own width, and nonsense is one.
+        assert_eq!(f.measure("118", &own), f.measure("118", &own.stretched(1.0)));
+        assert_eq!(f.measure("118", &own), f.measure("118", &own.stretched(f32::NAN)));
     }
 
     #[test]

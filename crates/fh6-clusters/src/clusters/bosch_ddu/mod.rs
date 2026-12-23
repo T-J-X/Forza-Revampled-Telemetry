@@ -285,9 +285,17 @@ const LAP_PAD: f32 = 3.0;
 /// The gap (px) between the boost value and its unit after it: a thin space at the label cap,
 /// which leaves the value 7.5 px clear of the accent label at the widest value ("60.0").
 const UNIT_GAP: f32 = 2.0;
-/// The machine letters of a row stand this much closer (em), so that BOOST, its value and its unit
-/// share the narrowest panel.
+/// The machine letters' width against the face's own: on the DDU 11's press photo a letter steps
+/// on by its whole height, Share Tech Mono's by three quarters of it.
+const LABEL_STRETCH: f32 = 1.28;
+/// The same inside a panel's rows at most, where a word shares its line with a value: each row takes
+/// what its line leaves it ([`row_stretch`]). The letters keep their height, since smaller ones
+/// would fall under the 14.1 px a word needs.
+const ROW_STRETCH: f32 = 1.24;
+/// The machine letters of a row stand this much closer (em).
 const ROW_TRACKING: f32 = -0.02;
+/// What stays free between a row's words and its value (px).
+const ROW_AIR: f32 = 4.0;
 /// The size of a gear with two digits, against one with a single digit: "10" fits the beam.
 const TWO_DIGIT_GEAR: f32 = 0.77;
 /// The machine letters come in one thin weight: this much bolder (the kit's synthetic weight, two
@@ -1576,6 +1584,28 @@ fn gear_scale(label: &str) -> f32 {
     }
 }
 
+/// How wide a row's machine letters may be when its `words` share `room` px: at most
+/// [`ROW_STRETCH`], never narrower than the face draws them.
+fn row_stretch(fonts: &fh6_kit::Fonts, row: &TextStyle, words: &[&str], room: f32) -> f32 {
+    let own = row.stretched(1.0);
+    let width: f32 = words.iter().map(|w| fonts.measure(w, &own).width).sum();
+    if width > 0.0 {
+        (room / width).clamp(1.0, ROW_STRETCH)
+    } else {
+        ROW_STRETCH
+    }
+}
+
+/// The boost as it is written: tenths under ten psi, whole psi from ten (no driver needs the tenth
+/// there, and the row's words get its room). `tenths` is not negative; the value and its decimals.
+fn boost_figure(tenths: i64) -> (i64, u8) {
+    if tenths >= 100 {
+        ((tenths + 5) / 10, 0)
+    } else {
+        (tenths, 1)
+    }
+}
+
 impl BoschDdu {
     /// True when the fine print is drawn: not in the hood view ([`shows`]).
     fn fine_print(&self) -> bool {
@@ -1585,14 +1615,17 @@ impl BoschDdu {
     fn label(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
         let mut style = TextStyle::new(self.faces.label, cap)
             .paint(ink)
-            .align(align, VAlign::CapMiddle);
+            .align(align, VAlign::CapMiddle)
+            .stretched(LABEL_STRETCH);
         style.weight = LABEL_WEIGHT;
         style
     }
 
-    /// A row label inside a panel, its letters [`ROW_TRACKING`] closer.
+    /// A row label inside a panel, its letters a little closer ([`ROW_STRETCH`]).
     fn row_label(&self, cap: f32, ink: Color) -> TextStyle {
-        self.label(cap, ink, Align::Left).tracking(ROW_TRACKING)
+        self.label(cap, ink, Align::Left)
+            .tracking(ROW_TRACKING)
+            .stretched(ROW_STRETCH)
     }
 
     /// Figures that run in every place at once: fixed cells, as wide as the face's widest digit.
@@ -2056,10 +2089,13 @@ impl BoschDdu {
         }
         let (x, align) = Self::header_aside(s);
         let y = s.head + LABEL_NUDGE;
-        let unit = self
-            .row_label(g.label_cap, print_ink(pal))
-            .align(align, VAlign::CapMiddle);
         let digits = self.figures(p, g.value_cap, pal.roles.ink, align);
+        let head = self.label(g.head_cap, print_ink(pal), align);
+        let taken = p.measure("FUEL", &head).width + p.measure("9.9", &digits).width + 2.0 * ROW_AIR;
+        let row = self.row_label(g.label_cap, print_ink(pal));
+        let unit = row
+            .stretched(row_stretch(p.fonts(), &row, &["laps"], s.x.1 - s.x.0 - taken))
+            .align(align, VAlign::CapMiddle);
         let unit_w = p.measure("laps", &unit).width;
         // Tenths under ten laps, whole laps from ten (a fuel calculation needs no tenth there).
         let (value, decimals) = if tenths >= 100 { (tenths / 10, 0) } else { (tenths, 1) };
@@ -2085,18 +2121,26 @@ impl BoschDdu {
         self.header(p, g, s, "LAP TIMES", pal);
         let f = self.laps.fields();
         let held = self.laps.held();
-        let label = self.row_label(g.label_cap, print);
+        // One width for the panel's words: what the boxed time leaves PRED and BEST.
+        let small = self.figures(p, g.value_cap, ink, Align::Right);
+        let box_w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
+        let row = self.row_label(g.label_cap, print);
+        let words = row_stretch(p.fonts(), &row, &["PRED"], x1 - x0 - box_w - ROW_AIR);
+        let label = row.stretched(words);
         let row_y = s.head + g.row_dy + LABEL_NUDGE;
-        p.text(vec2(x0, row_y), if held.is_some() { "LAST" } else { "ACTUAL" }, &label);
         let mut line = fh6_kit::StackStr::<24>::new();
         let _ = write!(line, "L{}", f.lap_shown());
         if f.position > 0 {
             let _ = write!(line, " P{}", f.position);
         }
+        let name = if held.is_some() { "LAST" } else { "ACTUAL" };
+        // Narrower still from the tenth lap in tenth place on.
+        let top = label.stretched(words.min(row_stretch(p.fonts(), &row, &[name, line.as_str()], x1 - x0 - ROW_AIR)));
+        p.text(vec2(x0, row_y), name, &top);
         p.text(
             vec2(x1, row_y),
             line.as_str(),
-            &label.align(Align::Right, VAlign::CapMiddle),
+            &top.align(Align::Right, VAlign::CapMiddle),
         );
         let big = self.figures(p, g.power_cap, ink, Align::Right);
         let actual = match held {
@@ -2115,7 +2159,7 @@ impl BoschDdu {
             p.text(
                 vec2(x0, diff_y + LABEL_NUDGE),
                 "DIFF",
-                &self.row_label(g.label_cap, accent_print(pal)),
+                &self.row_label(g.label_cap, accent_print(pal)).stretched(words),
             );
             let paint = match centi.signum() {
                 -1 => pal.roles.go,
@@ -2142,9 +2186,7 @@ impl BoschDdu {
             let (y0, y1) = g.shift_row(s);
             let cy = (y0 + y1) * 0.5;
             p.text(vec2(x0, cy + LABEL_NUDGE), name, &label);
-            let small = self.figures(p, g.value_cap, ink, Align::Right);
-            let w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
-            let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
+            let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - box_w, y0), vec2(x1, y1)), 4.0);
             p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
             p.text(vec2(x1 - LAP_PAD, cy), race::lap_text(time, 2).as_str(), &small);
         }
@@ -2217,35 +2259,34 @@ impl BoschDdu {
         // so the value stands clear of the accent label at a glance (board v2).
         let boost_y = s.head + g.boost_dy;
         let label_y = boost_y + LABEL_NUDGE;
+        let small = self.figures(p, g.value_cap, pal.roles.ink, Align::Right);
+        let row = self.row_label(g.label_cap, print_ink(pal));
+        let taken = p.measure("9.9", &small).width + ROW_AIR + UNIT_GAP;
+        let words = row_stretch(p.fonts(), &row, &["BOOST", "psi"], x1 - x0 - taken);
         p.text(
             vec2(x0, label_y),
             "BOOST",
-            &self.row_label(g.label_cap, accent_print(pal)),
+            &self.row_label(g.label_cap, accent_print(pal)).stretched(words),
         );
-        let unit = self
-            .row_label(g.label_cap, print_ink(pal))
-            .align(Align::Right, VAlign::CapMiddle);
+        let unit = row.stretched(words).align(Align::Right, VAlign::CapMiddle);
         let unit_w = p.measure("psi", &unit).width;
         p.text(vec2(x1, label_y), "psi", &unit);
-        let small = self.figures(p, g.value_cap, pal.roles.ink, Align::Right);
-        draw_fixed(
-            p,
-            vec2(x1 - unit_w - UNIT_GAP, boost_y),
-            self.boost_shown.max(0),
-            1,
-            &small,
-        );
+        let (boost, decimals) = boost_figure(self.boost_shown.max(0));
+        draw_fixed(p, vec2(x1 - unit_w - UNIT_GAP, boost_y), boost, decimals, &small);
 
         // The shift point in an outlined box, as the DDU boxes its key value. It never changes
         // while a car is driven, so it is printed at the labels' level, on black.
         let (y0, y1) = g.shift_row(s);
         let cy = (y0 + y1) * 0.5;
         let print = print_ink(pal);
-        p.text(vec2(x0, cy + LABEL_NUDGE), "SHIFT", &self.row_label(g.label_cap, print));
         let shift = saturate_to_cells((self.sig.shift_rpm / 10.0).round() as i64 * 10, RPM_CELLS).max(0);
         let (cells, field) = if shift > 9999 { (5, "00000") } else { (4, "0000") };
         let printed = self.figures(p, g.value_cap, print, Align::Right);
         let w = p.measure(field, &printed).width + 2.0 * SHIFT_PAD;
+        // Its word gives way to a shift point of five digits.
+        let row = self.row_label(g.label_cap, print);
+        let word = row.stretched(row_stretch(p.fonts(), &row, &["SHIFT"], x1 - x0 - w - ROW_AIR));
+        p.text(vec2(x0, cy + LABEL_NUDGE), "SHIFT", &word);
         let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
         p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
         // With no limiter from the car there is no shift point to print: the box stays empty,
@@ -3424,7 +3465,7 @@ mod tests {
                 .tabular()
                 .tracking(fonts.tabular_tight(figures))
         };
-        let head = TextStyle::new(label, g.head_cap);
+        let head = TextStyle::new(label, g.head_cap).stretched(LABEL_STRETCH);
         for text in [
             "PEDALS",
             "G-FORCE",
@@ -3437,17 +3478,33 @@ mod tests {
         ] {
             assert!(width(text, &head) <= narrow, "header {text}");
         }
-        // A value keeps at least this much air from the label and unit before it.
-        const AIR: f32 = 4.0;
-        let row = TextStyle::new(label, g.label_cap).tracking(ROW_TRACKING);
+        // A row's words take what its value leaves them ([`row_stretch`]), and every row fits.
+        const AIR: f32 = ROW_AIR;
+        let row = TextStyle::new(label, g.label_cap)
+            .tracking(ROW_TRACKING)
+            .stretched(ROW_STRETCH);
+        let words = |words: &[&str], taken: f32| {
+            let wide = row_stretch(&fonts, &row, words, narrow - taken);
+            (row.stretched(wide), wide)
+        };
         let small = run(g.value_cap);
-        let boost = width("BOOST", &row) + AIR + width("60.0", &small) + UNIT_GAP + width("psi", &row);
+        // The widest boost is "9.9": whole psi from ten.
+        assert_eq!(boost_figure(99), (99, 1));
+        assert_eq!(boost_figure(100), (10, 0));
+        assert_eq!(boost_figure(156), (16, 0));
+        let value = width("9.9", &small).max(width("60", &small));
+        let (style, wide) = words(&["BOOST", "psi"], width("9.9", &small) + AIR + UNIT_GAP);
+        let boost = width("BOOST", &style) + AIR + value + UNIT_GAP + width("psi", &style);
         assert!(boost <= narrow, "BOOST row: {boost} px in {narrow}");
-        let shift = width("SHIFT", &row) + AIR + SHIFT_PAD + 5.0 * fonts.tabular_cell(&small) + SHIFT_PAD;
-        assert!(
-            shift <= narrow,
-            "SHIFT row with five boxed cells: {shift} px in {narrow}"
-        );
+        assert!(wide > 1.2, "BOOST's letters are {wide} of their own width");
+        // The shift point: four boxed cells beside words at their full width, or five.
+        for (cells, least) in [(4.0, ROW_STRETCH), (5.0, 1.0)] {
+            let boxed = cells * fonts.tabular_cell(&small) + 2.0 * SHIFT_PAD;
+            let (style, wide) = words(&["SHIFT"], boxed + AIR);
+            let shift = width("SHIFT", &style) + AIR + boxed;
+            assert!(shift <= narrow, "SHIFT row, {cells} cells: {shift} px in {narrow}");
+            assert!(wide >= least, "SHIFT row, {cells} cells: letters {wide}");
+        }
         assert!(g.value_cap + 6.0 <= g.shift_h, "the shift point inside its box");
         let power = run(g.power_cap);
         assert!(4.0 * fonts.tabular_cell(&power) <= narrow, "four power cells");
@@ -3457,21 +3514,27 @@ mod tests {
         assert!(widest <= narrow, "three speed digits: {widest} px in {narrow}");
         // LAP TIMES: the lap and position after ACTUAL, a running lap of up to 59:59.9, the
         // widest gap, and a boxed time to the hundredth after PRED or BEST.
-        let laps = width("ACTUAL", &row) + AIR + width("L99 P99", &row);
-        assert!(laps <= narrow, "ACTUAL row: {laps} px in {narrow}");
-        assert!(width("59:59.9", &power) <= narrow, "the running lap");
-        let diff = width("DIFF", &row) + AIR + width("+99.99", &small);
-        assert!(diff <= narrow, "DIFF row: {diff} px in {narrow}");
         let boxed = width("0:00.00", &small) + 2.0 * LAP_PAD;
+        let (style, wide) = words(&["PRED"], boxed + AIR);
         for name in ["PRED", "BEST"] {
-            let w = width(name, &row) + AIR + boxed;
+            let w = width(name, &style) + AIR + boxed;
             assert!(w <= narrow, "{name} row: {w} px in {narrow}");
         }
+        assert!(wide > 1.1, "PRED's letters are {wide} of their own width");
+        for line in ["L9 P9", "L99 P99"] {
+            let (top, _) = words(&["ACTUAL", line], AIR);
+            let laps = width("ACTUAL", &top) + AIR + width(line, &top);
+            assert!(laps <= narrow, "ACTUAL row with {line}: {laps} px in {narrow}");
+        }
+        assert!(width("59:59.9", &power) <= narrow, "the running lap");
+        let diff = width("DIFF", &style) + AIR + width("+99.99", &small);
+        assert!(diff <= narrow, "DIFF row: {diff} px in {narrow}");
         // Times under ten minutes keep to the box (tabular digits all have one width).
         assert!(width("9:59.99", &small) <= width("0:00.00", &small) + 0.01);
         // FUEL: the laps left on the header's line (tenths under ten laps, whole laps to 99).
         let widest = width("9.9", &small).max(width("99", &small));
-        let fuel = width("FUEL", &head) + AIR + widest + ROW_GAP + width("laps", &row);
+        let (style, _) = words(&["laps"], width("FUEL", &head) + AIR + widest + ROW_GAP);
+        let fuel = width("FUEL", &head) + AIR + widest + ROW_GAP + width("laps", &style);
         assert!(fuel <= narrow, "FUEL header line: {fuel} px in {narrow}");
         let pct = run(g.g_value_cap);
         assert!(

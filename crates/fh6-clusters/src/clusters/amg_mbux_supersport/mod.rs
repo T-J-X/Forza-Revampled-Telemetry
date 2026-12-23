@@ -148,6 +148,9 @@ struct Faces {
     numerals: FontId,
     /// The gear: the same family, heavier.
     gear: FontId,
+    /// The live torque and power beside their arcs: the family's narrower width, so that four
+    /// digits stand clear of the arc's marks.
+    side: FontId,
     /// Light labels.
     light: FontId,
     /// Labels.
@@ -315,6 +318,10 @@ impl AmgMbuxSupersport {
         let faces = Faces {
             numerals: setup.fonts.find("Saira", 500, false).unwrap_or(role_display),
             gear: setup.fonts.find("Saira", 600, false).unwrap_or(role_display),
+            side: setup
+                .fonts
+                .find("Saira Semi Condensed", 600, false)
+                .unwrap_or(role_display),
             light: setup.fonts.find("Saira Condensed", 500, false).unwrap_or(text),
             label: setup.fonts.find("Saira", 500, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
@@ -1421,6 +1428,15 @@ impl AmgMbuxSupersport {
         }
     }
 
+    /// The live torque's and power's face, or the user's font when one is picked.
+    fn side_face(&self) -> FontId {
+        if self.display == self.faces.numerals {
+            self.faces.side
+        } else {
+            self.display
+        }
+    }
+
     /// The narrow face for the scale numerals, or the user's font when one is picked.
     fn scale_face(&self) -> FontId {
         if self.display == self.faces.numerals {
@@ -2006,7 +2022,7 @@ impl AmgMbuxSupersport {
             let held_deg = g.arc_zero_deg - span * (shown as f32 / top.max(1.0)).clamp(0.0, 1.0);
             let value_deg = held_deg.clamp(g.arc_top_deg, low);
             // Lifted towards white and a touch heavier, so it holds 4.5:1 at a glance.
-            let face = self.gear_face();
+            let face = self.side_face();
             let mut value = TextStyle::new(face, g.value_cap)
                 .paint(fire.lerp(pal.roles.ink, 0.45))
                 .align(outward, VAlign::CapMiddle)

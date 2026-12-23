@@ -223,14 +223,14 @@ const GEOM: Geom = Geom {
     porthole_rim: 76.0,
     gear_cap: 96.0,
     plus_at: vec2(0.74, -0.30),
-    plus_cap: 24.0,
+    plus_cap: 19.0,
     logo_below: 100.0,
     logo_above: 84.0,
     logo_size: vec2(160.0, 20.0),
     logo_below_narrow: 104.0,
     logo_narrow: vec2(120.0, 18.0),
     logo_emblem_max: 40.0,
-    legend_drop: 24.0,
+    legend_drop: 20.0,
     tubes: [
         vec2(-612.0, 16.0),
         vec2(-396.0, -8.0),
@@ -1079,7 +1079,6 @@ impl PorscheAnalog {
         }
         let legend = TextStyle::new(self.faces.label, self.nano_cap)
             .paint(pal.roles.ink_label)
-            .tracking(self.tracking * 0.5)
             .align(Align::Center, VAlign::CapMiddle);
         p.text(zone.center() + vec2(0.0, g.legend_drop), "1/min × 1000", &legend);
     }
