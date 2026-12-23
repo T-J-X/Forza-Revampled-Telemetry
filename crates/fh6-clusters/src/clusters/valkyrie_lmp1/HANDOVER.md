@@ -465,10 +465,19 @@ Branch `claude/limiter-style` (the coordinator's order; Lead · Design's C1). Th
 Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
 
 - **Shift:** all ten pods in the shift lamp, steady, as before. **Limiter:** eight turn red and hold, and in the two over the gear a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
-- **What flashes:** the two white cores, 38 x 30 px each, light included. Lit against dark they read 10.0:1 at the glance gate, and 4.7:1 against the red beside them.
+- **What flashes:** the two white cores, 38 x 30 px each, light included. Lit against dark they read 10.0:1 at the glance gate, and 3.2:1 against the red beside them. The red is 0.70 of the alarm red and reads 3.1:1 on its ground at the glance (2.7:1 in the glance tool, whose zone also holds the lit frame round the lamps).
 - **Flash audit, 192 frames at 60 Hz:** 1,664 px flash on the held limiter, against 31,211 before. In bounces of 3, 5 and 8% it is 3,675, 4,333 and 5,875 px, against 33,222, 33,880 and 35,422; the no that stays there comes from the dial's hand and the rolling digits, as before. In Breath and Steady only the head of the throttle trace moves on the held limiter (344 px).
-- **Light of the whole frame:** rest 44.7k, build-up 52.3k, shift 58.9k, limiter 47.1k lit and 46.4k dark. The shift is the brightest.
+- **Light of the whole frame:** rest 44.7k, build-up 52.3k, shift 58.9k, limiter 48.4k lit and 47.6k dark. The shift is the brightest.
 - **Glance gate:** gear 16.3:1 at the shift and 15.4:1 on the limiter, speed 17.4:1.
+- **GPU at 3840x2160**, release build, whole card, highest of three runs (on `ad94828e`; the fixes after it change only colours here): idle 0.181, cruise 0.278, redline 0.287, drift 0.284, held shift 0.288, held limiter 0.287 ms; hood at most 0.228; 60-frame sequence p50 0.284, p99 0.288 ms. Limit 0.5 ms.
 - **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.
-- **Frames:** `D:\FH6\archive\limiter-look\ValkyrieLmp1\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), audits beside it in `_audit\`.
-- **Goldens:** the ones with a shift or a limiter in them are drawn again after Lead · Design's yes to the frames.
+- **Frames:** the final code in `D:\FH6\archive\limiter-look\_strips_b\ValkyrieLmp1\` (stills, `revs_motion`), audits beside it in `_audit\`; the reviewed ones, with `_breath`, `_steady` and `_frames.png` as one sheet, in `D:\FH6\archive\limiter-look\ValkyrieLmp1\`.
+- **Goldens:** drawn again on lavapipe from `2649660e`, with Lead · Design's yes (22 December 2026, 22:55 UTC): `ValkyrieLmp1_03_redline_strobe` and `ValkyrieLmp1_hood_03_redline_strobe`, the other pictures unchanged.
+
+## Change panel: limiter look
+
+Change panel for PR 231 (limiter look) on ad94828e, 2026-12-22: three seats once for all five strips (hmi-design-director, hmi-ux-lead, rust-systems-lead), no separate checker (the Project Lead's rule for a change); orch-motorsport opened the evidence of each finding. A blind reader named 25 mixed pictures: on this dash the build-up and the dark half of the limiter were read as the shift (row 9). Answers and findings: `D:\FH6\orchestrators\reviewers\limiter-style\panel\strips\ANSWER.md`.
+
+- **Fixed before the merge:** the ten lamps keep the family's blue and violet on a car of any brand (rows 1 and 8), because on a red brand the last lights before the shift were the limiter's picture; the red is 0.70 of the alarm red instead of 0.45 (row 7); in the top gear no stage lamp comes on for two frames after the limiter (row 2); the tests ask every lamp in every phase and over all brand palettes (row 5); `RESEARCH.md` tells the new look (row 6). Commit 1e5158a1.
+- **Lead · Design on the three questions** (22:55 UTC): yes to a share of the red for each dash; yes to the Valkyrie's lamps in the family's colours on every car; the Valkyrie's weaker build-up and the steady sign at the gear come first on its next board.
+- **Reported, for the next board:** rows 9, 10 and 15 to 17, now in `TASK.md`.

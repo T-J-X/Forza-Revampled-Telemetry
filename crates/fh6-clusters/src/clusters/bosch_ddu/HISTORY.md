@@ -82,6 +82,7 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead �
 - Limiter: eight lights turn the alarm red and hold. The fifth and sixth, over the gear, go dark, and in each a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
 - The gear no longer pulses on the limiter, in any style.
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the held red is 0.60 of the alarm red instead of 0.45, and in the top gear the lights go dark on the frame the look ends, where stage lights came on again for two frames.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\BoschDdu\`, Penpot page "08 · Limiter look".
 
 ### 2026-12-22 · Modern lettering

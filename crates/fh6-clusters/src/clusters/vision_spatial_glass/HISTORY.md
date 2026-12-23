@@ -69,6 +69,7 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead �
 - On the limiter the two rev bars are a third thicker and each is one piece: as thin as before they read 2.8:1 at a glance, and the seam at the shift point showed as a notch.
 - The gear no longer pulses on the limiter, in any style.
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the held red is 0.60 of the alarm red instead of 0.45. In the top gear the tunnel, the rev bars and their numerals keep the rev colours up to the limiter, and the pods go dark on the frame the look ends, where stage lights came on again for two frames.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\VisionSpatialGlass\`, Penpot page "08 · Limiter look".
 
 ### 2026-12-22 · Modern lettering

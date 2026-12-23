@@ -71,6 +71,7 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead �
 - The glow under the car turns the same red and holds. Before, it stayed violet on the limiter.
 - The gear no longer pulses on the limiter, in any style.
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the red of the pills is 0.60 of the alarm red instead of 0.45, the light under the car stays at 0.45. The two white cores stand on black while the limiter holds, so that they show over a bright bonnet in the hood view too. In the top gear the pills go dark on the frame the look ends, where stage lights came on again for two frames.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\TeslaAdas\`, Penpot page "08 · Limiter look".
 
 ### 2026-12-22 · Modern lettering

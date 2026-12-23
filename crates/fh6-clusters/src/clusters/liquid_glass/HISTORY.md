@@ -70,6 +70,7 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead �
 - While the cabochons stand apart each is a draw of its own. As one shape every pixel of the strip paid for all 16, and the dash went over 0.5 ms on the card.
 - The gear no longer pulses on the limiter, in any style.
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the two white cores stand on the figures' black while the limiter holds, so that they show over a bright bonnet in the hood view too. In the top gear the cabochons go dark on the frame the look ends, where stage lights came on again for two frames.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\LiquidGlass\`, Penpot page "08 · Limiter look".
 
 ### 2026-12-22 · Modern lettering
