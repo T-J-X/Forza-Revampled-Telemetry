@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit: anchor (1920, 1835), 1440 x 560; hood: anchor (1920, 1760), 1760 x 400 |
 | Design hat | 3D |
 | Penpot page | `07 · TeslaAdas`, `b568ed3f-64cd-806f-8008-fd974581b17e` |
-| Branch and PR | on `main` (PR 7, PR 33, revs change in PR 141). PR 177 brings the driver's limiter setting and is not merged yet. The rework branch `claude/rework-tesla_adas` does not exist yet |
+| Branch and PR | on `main` (PR 7, PR 33, revs change in PR 141). PR 177 brought the driver's limiter setting, and PR 231 (`claude/limiter-look-strip`, 2026-12-22) brings the limiter look below. The rework branch `claude/rework-tesla_adas` does not exist yet |
 
 ## Who you are
 
@@ -70,9 +70,9 @@ The real display shows no revs, so the cue comes from something it has: the thin
 | Rest | pills almost dark | a dark hairline, dotted from the shift point to the gate |
 | Build-up | pills fill grey from the outside, then turn to the stage colours | one round-capped fill, at least 12 px tall, from left to right towards the gear |
 | Shift | all pills and the glow under the car steady violet | line, gate and glow under the car steady in the shift colour; the dots stay dark |
-| Limiter | all 16 pills flash, 952 px wide; the glow stays steady; the gear pulses after 0.5 s | only the last dots before the gate light, white-hot, inside the shared 42 px box: they strobe, breathe or hold, as the driver has set it; all else stays as at the shift |
+| Limiter | 14 pills and the glow under the car turn the alarm red and hold; the two at the right end, nearest the gear, go dark, and in each a soft white light of at most 42 px flashes, as the driver chose; the gear stands still | only the last dots before the gate light, white-hot, inside the shared 42 px box: they strobe, breathe or hold, as the driver has set it; all else stays as at the shift |
 
-Lead · Design ruled on 2026-12-22 (06:51, `D:\FH6\orchestrators\mail\coordinator.md`): the limiter lights one piece that is dark at the shift point, and in Steady the gear's 2 Hz pulse is off too. The dots are this dash's answer and go to R0. They are the end of the line, at the line's own height, never a row beside it. Until the rework, part 2 of `claude/limiter-style` gives the job to the two pills nearest the gear.
+Lead · Design ruled on 2026-12-22 (06:51, `D:\FH6\orchestrators\mail\coordinator.md`): the limiter lights one piece that is dark at the shift point, and in Steady the gear's 2 Hz pulse is off too. The dots are this dash's answer and go to R0. They are the end of the line, at the line's own height, never a row beside it. Until the rework the two pills nearest the gear do that job (PR 231).
 
 Where the line sits, over the road or under it, is decided on the board: traffic reaches up to about y -200 there.
 
