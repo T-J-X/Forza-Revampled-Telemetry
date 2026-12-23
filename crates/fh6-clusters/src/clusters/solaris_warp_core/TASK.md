@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: first build; before board r6, the look test of one coil column
+- Stage: first build; before board r6, the second look test of one coil column
 - On the branch, not on `main`: the whole dash in code, coil sprites v2 and the plasma striation tile v2 (`e5a7adba`, 2026-12-16 13:38 UTC). `main` has the scaffold and three older coil sprites. `main` of 2026-12-22 is merged in (`87c88ca1`), and so are the film's light and finish of Tools · Blender (`717dd221`).
 - Lead · Design passed board r5 (12:41), the coil sprites and the tile (stage 4) on 2026-12-16. Tools · Asset check let the coil sprites stand on 2026-12-22; it took back the PASS of the tile the same day (A12, damage of the seam step). 23 dash tests pass with the changes of 2026-12-22; `dash_gates` and clippy passed at `e5a7adba`.
 - Measured on 2026-12-22, and all of it goes on one board and into one Blender job: the hoop sprites have no opening (board r5: 12 px); the end winding is closed too and no wider than a hoop; in one column the streaks change the light by 2%; the plasma is brightest in its middle and has no skin; the lit tyre bars (0.452) outshine the plasma (0.193). Sources: [AGENTS.md](AGENTS.md), "Who you are".
@@ -13,7 +13,11 @@
 
 ## Next action
 
-The look test of one coil column in Blender (order of Orchestrator · Sci-Fi, 2026-12-22 22:17): hoops with the 10.8 px opening, a winding of twelve turns in two halves, tie rods behind, the light of `Rig::film`, twelve numbered variants in one launch, set `solaris_warp_core` with `--only column_look`. In the same launch, for line 13 of the list below: the two grounds (a flat ring of dark titanium with bolts, or black with a thin polished edge), the arc with twelve chambers of dark glass and the keystone, and the tyre lamps' blocks under the columns (`viewport.rs`). Change one of those three? Sketch it first, half a minute without the card: `asset-forge --sketch <folder> build --set solaris_warp_core --only ground_ring` (or `ground_edge`, `machine`); the columns are seen at a slant, which the sketch cannot draw. The proof is one sheet at the size on the screen beside TJX's film, with a yes from Lead · Design or the Project Lead to "as real as the film". While it waits for the card: the striation tile again, then board r6 with the fifteen lines of `D:\FH6\dashes\solaris_warp_core\look\film_2026-12-22\ORDER-r6.md`.
+The second look test of one coil column is in the card's line since 2026-12-23 01:48 UTC (set `solaris_warp_core`, `--only column_look`): six columns with round satin hoops and copper windings, and the arc with the windings' shade on its ends. When it is done: pick one, lay the whole dash beside TJX's film (`whole_dash.py` and `column_sheet.py` in `D:\FH6\dashes\solaris_warp_core\look\column_2026-12-22\`), and draw board r6 with the list in item 2 and the fifteen lines of `D:\FH6\dashes\solaris_warp_core\look\film_2026-12-22\ORDER-r6.md`. While it waits: the evidence sheet and "Housing in the wheel delete" ("While you wait").
+
+The first look test ran at 01:10 UTC: twelve columns, `twelve_columns.png` in the same folder. My pick is the hoops of no. 2 with the windings of no. 9. Whether column, ring and arc are as real as the film is asked of Lead · Design (01:56, `reviewers\requests\20261223-0156_SolarisWarpCore_look_test_1_beside_film.md`).
+
+Change the ring, the bead or the arc? Sketch it first, half a minute without the card: `asset-forge --sketch <folder> build --set solaris_warp_core --only ground_ring` (or `ground_edge`, `machine`); the columns are seen at a slant, which the sketch cannot draw. After the look test the striation tile is made again.
 
 ## Left, in order
 
@@ -35,7 +39,10 @@ All states at full size on one R0 request, which goes to Orchestrator · Sci-Fi 
 - the arc starting at the winding's edge (x 241 instead of 260), so that its first segments show whole; tyre bars at most 0.20;
 - the 1200 x 540 layout with the gear at least 72 px and the speed at least 36 px high, the binnacle housing, and the Porsche logo or the name TJX readable at 1:1.
 - the frame on and off, both drawn (the outside frame is always the driver's choice, TJX, 2026-12-22 22:05): on is the bolted flange with a soft shadow on the car, off is the polished bead alone in black that fades out over the flange's place; the layout does not move. First look: `D:\FH6\dashes\solaris_warp_core\look\column_2026-12-22\frame_on_off_sketch.png`;
-- MPH centred under the digits (on r5 11 px too far right), and value and unit together centred under their column (r5: NM 14.5 px, HP 12 px off).
+- the unit centred under the digits (on r5 11 px too far right), and value and unit together centred under their column (r5: 14.5 px and 12 px off); PINCH MODEL ends 24 px or more inside the opening (16 on the sketch); the ratio is ×1.23;
+- the new lettering (TJX, 2026-12-22 21:39, "Way better font"; the plan `D:\FH6\orchestrators\reviewers\modern\MODERN.md`, this dash's page `dashes\solaris_warp_core.md` beside it): Albert Sans, gear 700 at cap 206, speed 600 at cap 96 to 100, centred under it; mph, Nm, hp and pinch model 600 at cap 30, lower case, no extra spacing; `set_figures()` for the speed (PR 277). One picture, old above new, to Lead · Design before the goldens;
+- TJX's pearl logo from `D:\FH6\shared\logos\tjx\tjx_dial.png`, about 0.60 bright on average and 0.75 at most; no typed name and no Porsche;
+- the step to the shift: at least 4,000 px change by 1.5:1 at the glance against the last frame before it, or a new form appears (RL12, 2026-12-23); `check.py board --before` measures it.
 Done when: three blind readers of the crop beside reference 18 do not say "light sabre" or "bar", and Lead · Design passes r6 (R0) with a yes or no on each proposal.
 - Done: no
 
