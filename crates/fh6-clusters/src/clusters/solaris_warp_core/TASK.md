@@ -34,6 +34,8 @@ All states at full size on one R0 request, which goes to Orchestrator · Sci-Fi 
 - the plasma's light on the coils; end cheeks; a rendered keystone body;
 - the arc starting at the winding's edge (x 241 instead of 260), so that its first segments show whole; tyre bars at most 0.20;
 - the 1200 x 540 layout with the gear at least 72 px and the speed at least 36 px high, the binnacle housing, and the Porsche logo or the name TJX readable at 1:1.
+- the frame on and off, both drawn (the outside frame is always the driver's choice, TJX, 2026-12-22 22:05): on is the bolted flange with a soft shadow on the car, off is the polished bead alone in black that fades out over the flange's place; the layout does not move. First look: `D:\FH6\dashes\solaris_warp_core\look\column_2026-12-22\frame_on_off_sketch.png`;
+- MPH centred under the digits (on r5 11 px too far right), and value and unit together centred under their column (r5: NM 14.5 px, HP 12 px off).
 Done when: three blind readers of the crop beside reference 18 do not say "light sabre" or "bar", and Lead · Design passes r6 (R0) with a yes or no on each proposal.
 - Done: no
 
