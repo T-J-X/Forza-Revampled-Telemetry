@@ -2255,7 +2255,7 @@ mod tests {
             e.rows
         };
         assert!(to(ClusterTheme::BoschDdu), "the row goes");
-        assert!(to(ClusterTheme::KoenigseggGyro), "the row comes");
+        assert!(to(ClusterTheme::LfaV10Nurburgring), "the row comes");
         assert!(!to(ClusterTheme::T50Floodlit), "the next dash has it too");
     }
 

@@ -193,7 +193,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 34. Yes. Every card job of this chat ran through `gpu-lock` on the PC's card.
 35. Yes. "Direction check" below.
 36. Yes. `1_porsche_8700\KoenigseggGyro\index.html` in the look's folder.
-37. Yes for driving (`renders\bench_2026-12-22\drive.md`); the parked half is in line for the card. The sequence itself shows no jitter: no stall, and one jump, the limiter's first frame (V21).
+37. Yes, driving (`renders\bench_2026-12-22\drive.md`) and parked (`parked.md`, both on dc91283a). The sequence itself shows no jitter: no stall, and one jump, the limiter's first frame (V21).
 38. Yes.
 39. Yes. "Visual review" below.
 40. Open. Orchestrator · Hypercar runs the panel.
@@ -239,7 +239,7 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 
 - IM1 yes. The motion plan is in `SKILLS.md`, one row a part; the pendulum's spring is marked there as a guess.
 - IM2 yes: frame, screen, corners, pointers and the name in the crown take one tilt.
-- IM3 yes. `a_bounce_off_the_limiter_moves_nothing_but_the_strobe_and_the_figures` (3, 5 and 8 % at 8 Hz), `a_lift_ends_the_limiter_look_at_once_and_a_smaller_drop_with_its_hold`, and the shared `assert_holds_through_a_bounce` and `assert_rev_light_stays_through_a_bounce`.
+- IM3 yes. `a_bounce_off_the_limiter_moves_nothing_but_the_strobe` (3, 5 and 8 % at 8 Hz; the rev figures rest too), `a_lift_ends_the_limiter_look_at_once_and_a_smaller_drop_with_its_hold`, and the shared `assert_holds_through_a_bounce` and `assert_rev_light_stays_through_a_bounce`.
 - IM4 and IM5 not applicable: nothing meshes and nothing turns freely.
 - IM6 yes. The pendulum's shape is centred on its pivot to 0.001 px in all five pictures (`renders\stage4_2026-12-22\10_pendulum_pivot_and_light.txt`); the frame turns about the ring's own middle (`the_glass_turns_over_the_gears_tile_at_one_distance`).
 - IM7 yes. The light on the pendulum's cap stays on the room's upper side at all five turns (same file), and the frame's room stands still while it leans (`the_room_stands_still_while_the_frame_leans`; its pictures end at 3 degrees of the 4). Between two pictures the light runs along the flanks, the edges and the left lip and turns in the crown and the ring, so it shows in one place and not twice (`mirrored.rs`; `sheets\a_light_drift.png`).
@@ -299,7 +299,7 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 
 - OOP5 as V11. OOP6 not assessed: the catalog lists the cockpit view only.
 - OOP7 yes, no dark or pale fringe at x3. OOP8 yes: no bloom; the chevrons' halo (4 px, 0.02 of their light) is the only glow and ends in black.
-- OOP9 open (parked bench). OOP10 yes: no fuel, no race page.
+- OOP9 yes for the parked look: `01_idle` takes 0.172 ms of the card in the full layout, 0.166 in the compact one and 0.209 with the frame at its stop (budget 0.5). The frames the app dims after 30 s take 1.262 ms of CPU at p50, the same as the placeholder's (`renders\bench_2026-12-22\parked.md`, `parked_scaffold.md`). The card's time for a dimmed frame by itself: NOT ASSESSED, no tool times it; the app lays one dark layer over the same picture. OOP10 yes: no fuel, no race page.
 
 **Driver glance and motion.** DGM1, DGM2, DGM8, DGM10 and DGM15: "Direction check".
 
