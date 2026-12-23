@@ -42,6 +42,7 @@
 
 use fh6_clusters::catalog;
 use fh6_clusters::common::{charm, face_light};
+use fh6_clusters::placement;
 use fh6_clusters::registry::REGISTRY;
 use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
 use fh6_core::shift_learn::{CarRevs, LearnedRevs, RevOverrides};
@@ -808,7 +809,7 @@ impl NoopKit {
         for _ in 0..4 {
             let start = self.kit.fonts().atlas_generation();
             let mut cluster = self.make(entry, true);
-            let layout = Layout::from_config(&drive.config, &self.tokens, view, TARGET);
+            let layout = placement::layout(entry.theme, &drive.config, &self.tokens, view, TARGET);
             let ctx = drive.ctx(view);
             let mut driver = Driver::new();
             let mut prints = [0; CHECKS.len()];
@@ -1377,7 +1378,7 @@ fn robustness(
         ("chase", View::Chase, false, LimiterStyle::Strobe),
     ] {
         drive.set_units_and_limiter(kmh, style);
-        let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+        let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
         for (name, packet) in whole {
             let what = format!("{theme}, {name}, {variant}");
             stage.replace(what.clone());
@@ -1405,7 +1406,7 @@ fn robustness(
     drive.set_units_and_limiter(false, LimiterStyle::Strobe);
     // One field at a time on a warm dash, in each view it is designed for.
     for view in designed_views(entry) {
-        let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+        let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
         let ctx = drive.ctx(view);
         let mut cluster = nk.make(entry, true);
         let mut driver = Driver::new();
@@ -1431,7 +1432,7 @@ fn robustness(
             stage.replace(what.clone());
             let since = repairs();
             let mut cluster = nk.make(entry, true);
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, size);
+            let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, size);
             {
                 let ctx = drive.ctx(view);
                 Driver::new().settle(cluster.as_mut(), &STATES[2], &ctx, COLD_FRAMES, SEQUENCE_DT);
@@ -1506,7 +1507,7 @@ fn on_the_limiter<T>(
     };
     let mut drive = Drive::new(nk, entry);
     drive.set_units_and_limiter(false, style);
-    let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+    let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
     for _ in 0..4 {
         let start = nk.kit.fonts().atlas_generation();
         let mut cluster = nk.make(entry, !STEADY_WITHOUT_ASSETS.contains(&entry.theme));
@@ -1548,7 +1549,7 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
 /// telemetry at a standstill nothing in the frame may change. It does not see what only moves or
 /// flashes while the car is moving, or an animation inside a shader; the flash audit of the held
 /// sequence covers those. The same hold in Strobe must change, so the gate is known to see change
-/// in that dash (for AmgMbuxSupersport that change is its sparks: it has no strobing light).
+/// in that dash.
 #[test]
 fn the_steady_limiter_style_never_flashes_in_any_dash() {
     let failures = for_each_dash(true, 2, |nk, entry| {
@@ -1704,7 +1705,7 @@ fn face_light_frames(nk: &mut NoopKit, entry: &ClusterEntry, view: View) -> [[u6
         let mut prints = [[0; 2]; 3];
         for (light, print) in FaceLight::ALL.into_iter().zip(&mut prints) {
             drive.config.face_light = light;
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
             let mut cluster = nk.make(entry, true);
             let ctx = drive.ctx(view);
             let mut driver = Driver::new();
@@ -1777,7 +1778,7 @@ fn warm_frames_do_not_allocate() {
             .collect();
         for view in designed_views(entry) {
             let mut cluster = nk.make(entry, true);
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
             let ctx = drive.ctx(view);
             let mut driver = Driver::new();
             // Pass 1 warms caches and the glyph atlas on every frame.
@@ -1830,7 +1831,7 @@ fn dashes_build_and_draw_without_assets() {
         let theme = entry.theme.name();
         let mut failures = Vec::new();
         let drive = Drive::new(nk, entry);
-        let layout = Layout::from_config(&drive.config, &nk.tokens, View::Cockpit, TARGET);
+        let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, View::Cockpit, TARGET);
         let ctx = drive.ctx(View::Cockpit);
         for state in &STATES {
             let since = repairs();
@@ -1979,7 +1980,7 @@ fn charm_pendant_warm_frames_do_not_allocate() {
             custom_name: config.custom_driver_name.clone(),
             ..Logo::default()
         };
-        let layout = Layout::from_config(&config, &nk.tokens, view, TARGET);
+        let layout = placement::layout(theme, &config, &nk.tokens, view, TARGET);
         let mut pendant = charm::Pendant::new(theme).with_declaration(lane);
         let mut packet = base_packet();
         let frame = |pendant: &mut charm::Pendant, i: u32, packet: &mut FH6TelemetryData, config: &AppConfig| {
@@ -2168,7 +2169,7 @@ fn car_aware_revs_stay_finite_and_warm_frames_do_not_allocate() {
         let drive = Drive::new(nk, entry);
         let theme = entry.theme.name();
         for view in designed_views(entry) {
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
             let ctx = drive.ctx(view);
             for (name, revs, packets) in &cases {
                 let what = format!("{theme}, {view:?}, {name}");

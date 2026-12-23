@@ -20,10 +20,12 @@ pub struct Comfy {
 }
 
 impl Comfy {
-    /// Connects to the run's lane. Locally it waits for this run's turn at the card
-    /// ([`crate::turn`]), then starts the portable server when needed (up to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
+    /// Connects to the run's lane. Locally it refuses a run that holds another lane's lock, waits
+    /// for this run's turn at the card ([`crate::turn`]) and starts the portable server when needed
+    /// (up to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
     /// forward to the pod's ComfyUI.
     pub fn connect(paths: &Paths) -> Result<Self> {
+        paths.may_start("ComfyUI")?;
         let masters = paths.masters.clone();
         if paths.lane == crate::lane::Lane::Cloud {
             let (base, tag) = crate::cloud::comfy_endpoint(paths)?;
@@ -36,6 +38,7 @@ impl Comfy {
                 tag: Some(tag),
             });
         }
+        crate::lane::require_card()?;
         crate::turn::wait()?;
         let agent = loopback_agent(120);
         let base = paths.comfy_url.trim_end_matches('/').to_owned();
@@ -118,7 +121,9 @@ impl Comfy {
                 return Err(tool_err("comfyui", format!("prompt {id} timed out")));
             }
             std::thread::sleep(Duration::from_millis(1500));
-            let hist = net::get_json(&self.agent, &format!("{}/history/{id}", self.base))?;
+            let hist = patient(READS, || {
+                net::get_json(&self.agent, &format!("{}/history/{id}", self.base))
+            })?;
             let Some(entry) = hist.get(&id) else { continue };
             if let Some(status) = entry.get("status") {
                 if status.get("status_str").and_then(Value::as_str) == Some("error") {
@@ -142,7 +147,7 @@ impl Comfy {
                         net::encode(sub),
                         net::encode(kind)
                     );
-                    images.push(net::get_bytes(&self.agent, &url)?);
+                    images.push(patient(READS, || net::get_bytes(&self.agent, &url))?);
                     names.push(filename.to_owned());
                 }
             }
@@ -257,6 +262,23 @@ impl Drop for Comfy {
     }
 }
 
+/// How often one read of a job's state or pictures is tried, and the pause between two tries.
+const READS: (usize, Duration) = (3, Duration::from_secs(10));
+
+/// `read`, tried again when it fails: under load the server stops answering for a minute or two
+/// while its job runs on, and one lost answer must not throw that job away. Never for a submit,
+/// which would run the job twice.
+fn patient<T>((tries, pause): (usize, Duration), mut read: impl FnMut() -> Result<T>) -> Result<T> {
+    for _ in 1..tries {
+        match read() {
+            Err(e) => eprintln!("  {e}; trying again"),
+            done => return done,
+        }
+        std::thread::sleep(pause);
+    }
+    read()
+}
+
 /// True for a `/queue` answer whose two lists are both there and empty.
 fn is_idle(queue: &Value) -> bool {
     ["queue_running", "queue_pending"]
@@ -344,6 +366,27 @@ mod tests {
         let v = super::patch(wf, &p).unwrap_or_default();
         assert_eq!(v["3"]["inputs"]["seed"], serde_json::json!(42));
         assert_eq!(v["3"]["inputs"]["text"], serde_json::json!("a plasma plate"));
+    }
+
+    #[test]
+    fn a_lost_answer_does_not_throw_the_job_away() {
+        let calls = std::cell::Cell::new(0);
+        let answers_at = |n: usize| {
+            calls.set(0);
+            super::patient((3, std::time::Duration::ZERO), || {
+                calls.set(calls.get() + 1);
+                if calls.get() < n {
+                    return Err(super::tool_err("comfyui", format!("no answer {}", calls.get())));
+                }
+                Ok(calls.get())
+            })
+            .map_err(|e| e.to_string())
+        };
+        assert_eq!(answers_at(1), Ok(1));
+        assert_eq!(answers_at(3), Ok(3));
+        // It gives up in the end, with the last error.
+        assert!(answers_at(9).is_err_and(|e| e.contains("no answer 3")));
+        assert_eq!(calls.get(), 3);
     }
 
     #[test]

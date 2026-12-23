@@ -32,12 +32,19 @@ const NOSE: usize = 3;
 /// Slope of a graver's flank: 30 degrees.
 const FLANK: f32 = 0.57735;
 
+/// How far the broken edge of a milled letter runs out into the face (px). It ends at 45 degrees, so
+/// somewhere on it every lamp of the rig is mirrored.
+const EASE: f32 = 1.2;
+
 /// How letters are cut into a face.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Cut {
     /// A flat floor this many px down between upright walls: milled or etched, often filled with
     /// paint.
     Flat(f32),
+    /// As [`Cut::Flat`], with its upper edge broken by the cutter: a fine round edge in the face's own metal
+    /// that gleams on one side of each stroke. The film's engraved words.
+    Milled(f32),
     /// Two flanks that meet in the middle of each stroke, this many px down at the most: a graver's
     /// cut, or a V-bit's of 120 degrees. At that slope a flank mirrors
     /// [`super::rig::Rig::surround`], so the letters are drawn by light; at 45 degrees they go black.
@@ -49,15 +56,23 @@ impl Cut {
     #[must_use]
     pub fn depth(self) -> f32 {
         match self {
-            Cut::Flat(d) | Cut::Vee(d) => d,
+            Cut::Flat(d) | Cut::Milled(d) | Cut::Vee(d) => d,
         }
     }
 
     /// How deep it is `d` px in from the border of a stroke.
     pub(super) fn at(self, d: f32) -> f32 {
         match self {
-            Cut::Flat(depth) => depth,
+            Cut::Flat(depth) | Cut::Milled(depth) => depth,
             Cut::Vee(depth) => (d * FLANK).clamp(0.0, depth.max(0.0)),
+        }
+    }
+
+    /// How far the face falls `d` px outside a stroke: the broken edge.
+    pub(super) fn ease(self, d: f32) -> f32 {
+        match self {
+            Cut::Milled(depth) => (0.5 * depth).min(0.6) * (1.0 - d / EASE).clamp(0.0, 1.0).powi(2),
+            Cut::Flat(_) | Cut::Vee(_) => 0.0,
         }
     }
 }

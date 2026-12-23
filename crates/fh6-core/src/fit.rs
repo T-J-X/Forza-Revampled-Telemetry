@@ -90,7 +90,9 @@ impl FitView {
 pub struct ScrimFit {
     /// Core opacity 0..=1 (`OemDashOpaquePct / 100`); 0 in hood and chase.
     pub opacity: f32,
-    /// What is drawn: the dome, a plate of carbon or black, or nothing (`OemDashStyle`).
+    /// What is drawn: the dome, a plate of carbon or black, or nothing (`OemDashStyle`). Never
+    /// [`ScrimStyle::ClusterOwn`]: `fh6_clusters::binnacle::Placed::scrim` puts the cluster's own in,
+    /// and until then it is [`ScrimStyle::PLAIN`].
     pub style: ScrimStyle,
     /// Dome centre in cluster local units (origin = the drawn cluster origin, i.e. the anchor
     /// raised by the height offset). The cockpit height offset is added back so the dome stays
@@ -162,7 +164,7 @@ impl ScrimFit {
         let stencil = dials.grown(margin).nudged((w, h), nudge);
         Self {
             opacity,
-            style: cfg.oem_dash_style,
+            style: cfg.oem_dash_style.or_own(ScrimStyle::PLAIN),
             center: (nudge.0, DOME_CENTER_DY + nudge.1 + pin),
             semi_axes: (DOME_SEMI_A * w, DOME_SEMI_B * h),
             exponent_top: exponent(cfg.oem_dash_top_arch),
@@ -182,6 +184,20 @@ impl ScrimFit {
                 FitView::Cockpit => (cfg.void_pool_pct.clamp(0, 100) as f32) / 100.0,
                 FitView::Hood | FitView::Chase => 0.0,
             },
+        }
+    }
+
+    /// The same scrim, `dx` and `dy` local units further from the cluster's origin (y down), dome and
+    /// plate alike. The factory binnacle does not move when a dash is drawn higher than the cockpit's
+    /// own place, so a host that raises the dash moves its scrim down by as much.
+    #[must_use]
+    pub fn shifted(self, dx: f32, dy: f32) -> Self {
+        let ((x, y), s) = (self.cluster_origin, self.cluster_scale);
+        Self {
+            center: (self.center.0 + dx, self.center.1 + dy),
+            void_top: self.void_top + dy,
+            cluster_origin: (x - dx * s, y - dy * s),
+            ..self
         }
     }
 
@@ -542,11 +558,24 @@ mod tests {
     }
 
     #[test]
-    fn the_default_is_the_frosted_plate() {
+    fn the_default_is_the_frosted_plate_until_a_cluster_brings_its_own() {
         // TJX, 2026-12-15: "frosted darkest".
         let s = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
-        assert_eq!(s.style, crate::config::ScrimStyle::CarbonFrosted);
+        assert_eq!(s.style, ScrimStyle::CarbonFrosted);
         assert_eq!(s.opacity, 1.0);
+        // The kit draws one of the real covers, whatever the config says.
+        for style in ScrimStyle::ALL {
+            let cfg = AppConfig {
+                oem_dash_style: style,
+                ..AppConfig::default()
+            };
+            let drawn = ScrimFit::from_config(&cfg, FitView::Cockpit).style;
+            assert_ne!(drawn, ScrimStyle::ClusterOwn);
+            assert!(
+                drawn == style || style == ScrimStyle::ClusterOwn,
+                "{style} draws {drawn}"
+            );
+        }
     }
 
     #[test]
@@ -648,6 +677,32 @@ mod tests {
             ..AppConfig::default()
         };
         assert_eq!(ScrimFit::from_config(&wild, FitView::Cockpit).center.1, -75.0 + 240.0);
+    }
+
+    #[test]
+    fn a_shifted_scrim_covers_the_same_shape_further_along() {
+        let (at, moved) = (cockpit(), cockpit().shifted(-30.0, 240.0));
+        for y in (-700..900).step_by(20) {
+            for x in (-900..900).step_by(20) {
+                let (x, y) = (x as f32, y as f32);
+                assert_eq!(moved.coverage(x - 30.0, y + 240.0), at.coverage(x, y), "at ({x}, {y})");
+            }
+        }
+        assert_eq!(moved.opacity, at.opacity);
+        assert_eq!(at.shifted(0.0, 0.0), at);
+        // The plate, whose outline is in screen px, moves by as much at every scale.
+        for scale in [0.85, 1.0, 1.4] {
+            let at = ScrimFit {
+                cluster_scale: scale,
+                ..at
+            };
+            let (own, moved) = (
+                at.to_local((1500.0, 1700.0)),
+                at.shifted(-30.0, 240.0).to_local((1500.0, 1700.0)),
+            );
+            assert!((moved.0 - own.0 + 30.0).abs() < 1e-3, "{own:?} {moved:?}");
+            assert!((moved.1 - own.1 - 240.0).abs() < 1e-3, "{own:?} {moved:?}");
+        }
     }
 
     #[test]
