@@ -66,6 +66,12 @@ pub struct EdgeSpec {
     pub land: f32,
     /// How deep the land drops at the hole before the wall.
     pub wall: f32,
+    /// How far the edge's crest stands over the face: a rim that swells out of the metal (0: level).
+    pub rise: f32,
+    /// How far the swell runs out into the face, on top of [`EdgeSpec::width`].
+    pub flank: f32,
+    /// Height of a fine rail along the edge, with a groove inside it (0: none).
+    pub rail: f32,
     /// Longest step of the mesh across the edge.
     pub step: f32,
 }
@@ -92,6 +98,9 @@ impl EdgeSpec {
             ledge: 0.52,
             land: width * 0.16,
             wall: width * 0.3,
+            rise: 0.0,
+            flank: 0.0,
+            rail: 0.0,
             step: 0.35,
         }
     }
@@ -105,8 +114,60 @@ impl EdgeSpec {
             ledge: 1.0,
             land: 0.0,
             wall: 0.0,
+            rise: 0.0,
+            flank: 0.0,
+            rail: 0.0,
             step: 0.35,
         }
+    }
+
+    /// The rolled rim round a dial: the face swells up by `rise` px, broadly and with no crease, and
+    /// rolls over into the recess. It is the brightest line of the film's housing (8 px there), bright on
+    /// one side of the dial and dark on the other.
+    #[must_use]
+    pub fn swell(rise: f32) -> Self {
+        Self {
+            rise,
+            flank: rise * 3.5,
+            roll: rise * 1.25,
+            ..Self::rolled(rise)
+        }
+    }
+
+    /// This edge on a ring that swells `rise` px out of the face over `flank` px, as round the dials of the
+    /// film's housing: 2.5 px over 16 for the main dial, 5 over 15 for the small ones. It makes a housing
+    /// read as one body that was shaped, not as a plate with holes: light runs round each ring, and the arms
+    /// between them lie lower. Much more than that shines like a chrome tube.
+    #[must_use]
+    pub fn raised(self, rise: f32, flank: f32) -> Self {
+        Self { rise, flank, ..self }
+    }
+
+    /// The outer border of the film's housing: rolled over 7 px, with a rail 2 px high along it and a
+    /// groove inside the rail. Three fine lines of light run round the housing then, not one soft edge.
+    #[must_use]
+    pub fn railed() -> Self {
+        Self {
+            rail: 2.0,
+            ..Self::rolled(7.0)
+        }
+    }
+
+    /// Px from the hole to where the flat face begins.
+    #[must_use]
+    pub fn reach(&self) -> f32 {
+        (self.width + self.flank.max(0.0)).max(4.75 * self.rail)
+    }
+
+    /// Height of the rail and depth of its groove `d` px in from the hole. A rail 2 px high stands on
+    /// the first 2 px, is gone at 5, and the middle of its groove lies at 7.
+    fn railing(&self, d: f32) -> f32 {
+        if self.rail <= 0.0 {
+            return 0.0;
+        }
+        let d = 2.0 * d / self.rail;
+        let groove = 1.0 - smoothstep(0.0, 2.5, (d - 7.0).abs());
+        self.rail * (1.0 - smoothstep(2.0, 5.0, d) - 1.1 * groove)
     }
 
     /// The hairline lip of a thin metal frame round a screen. Give it a metal of roughness 0.20
@@ -126,6 +187,28 @@ impl EdgeSpec {
         let has_ledge = share < 1.0;
         let run = width * share;
         let mut v = Vec::new();
+        // The swell, from the face up to the crest: level at both ends.
+        let (rise, flank) = (self.rise, self.flank.max(0.0));
+        if flank > 0.0 {
+            let n = steps(flank.hypot(rise), 16);
+            v.extend((0..n).map(|k| k as f32 / n as f32).map(|t| Station {
+                d: width + flank * (1.0 - t),
+                z: rise * 0.5 * (1.0 - (PI * t).cos()),
+                slot: LIP,
+                sharp: false,
+            }));
+        }
+        // The flat strip a rail's groove takes beyond the roll.
+        let strip = self.reach() - width - flank;
+        if strip > 1e-3 && flank <= 0.0 {
+            let n = steps(strip, 4);
+            v.extend((0..n).map(|k| Station {
+                d: width + strip * (1.0 - k as f32 / n as f32),
+                z: 0.0,
+                slot: LIP,
+                sharp: false,
+            }));
+        }
         // The roll, a quarter of an ellipse.
         let n = steps(FRAC_PI_2 * ((run * run + self.roll * self.roll) * 0.5).sqrt(), 12);
         let foot = FOOT.to_radians();
@@ -137,7 +220,7 @@ impl EdgeSpec {
         for a in angles {
             v.push(Station {
                 d: width - run * a.sin(),
-                z: -self.roll * (1.0 - a.cos()),
+                z: rise - self.roll * (1.0 - a.cos()),
                 slot: if has_ledge && a >= foot { LEDGE } else { LIP },
                 sharp: a >= FRAC_PI_2,
             });
@@ -145,7 +228,8 @@ impl EdgeSpec {
         if has_ledge {
             let rest = width - run;
             let [up, metal, top, drop] = LAND_AT;
-            let z = |q: f32| -self.roll + self.land * smoothstep(up, top, q) - self.wall * smoothstep(drop, 1.0, q);
+            let z =
+                |q: f32| rise - self.roll + self.land * smoothstep(up, top, q) - self.wall * smoothstep(drop, 1.0, q);
             let rise = steps((rest * (top - up)).hypot(self.land), 6);
             let fall = steps((rest * (1.0 - drop)).hypot(self.wall), 6);
             let mut shares = vec![metal, drop];
@@ -161,13 +245,16 @@ impl EdgeSpec {
                 });
             }
         }
+        for s in &mut v {
+            s.z += self.railing(s.d);
+        }
         v.reverse();
         // Two lines on one spot would leave a facet with no width.
         v.dedup_by(|b, a| b.d - a.d < 1e-3 && (b.z - a.z).abs() < 1e-3);
         v
     }
 
-    /// Height of the edge over the face (px, 0 or less), `d` px in from the hole.
+    /// Height of the edge over the face (px), `d` px in from the hole.
     #[must_use]
     pub fn height(&self, d: f32) -> f32 {
         let v = self.stations();
@@ -267,15 +354,15 @@ fn advance(sides: &[Side], left: &[usize], d: f64, into: f64) -> Option<Front> {
     }
 }
 
-/// Sweeps `edge` along `o` and adds it to `mesh`, its face at height `top` and its wall down to
-/// `floor`. `hole` says on which side of the outline the metal lies. Gives back the line where the face
+/// Sweeps `edge` along `o` and adds it to `mesh`, its face at the height `top` has there and its wall
+/// down to `floor`. `hole` says on which side of the outline the metal lies. Gives back the line where the face
 /// begins, or `None` when the edge is too wide for the outline.
 pub(super) fn sweep(
     mesh: &mut Mesh,
     o: &Outline,
     hole: bool,
     edge: &EdgeSpec,
-    top: f32,
+    top: &dyn Fn(f32, f32) -> f32,
     floor: f32,
 ) -> Option<Outline> {
     let all = sides(o);
@@ -291,12 +378,13 @@ pub(super) fn sweep(
     let crisp = f64::from(MITRE).to_radians().cos();
     // A line's vertices: per corner one for the side that ends there and one for the side that
     // starts there. They are the same one, unless the two sides meet in a mitre.
-    let line = |mesh: &mut Mesh, f: &Front, z: f32| -> Vec<[u32; 2]> {
+    let line = |mesh: &mut Mesh, f: &Front, z: &dyn Fn(f32, f32) -> f32| -> Vec<[u32; 2]> {
         let m = f.sides.len();
         (0..m)
             .map(|k| {
                 let (a, b) = (all[f.sides[(k + m - 1) % m]], all[f.sides[k]]);
-                let v = [f.corners[k][0] as f32, f.corners[k][1] as f32, z];
+                let [x, y] = f.corners[k].map(|c| c as f32);
+                let v = [x, y, z(x, y)];
                 let first = mesh.verts.len() as u32;
                 mesh.verts.push(v);
                 if dot(a.n, b.n) < crisp {
@@ -317,17 +405,18 @@ pub(super) fn sweep(
         mesh.mats.push(slot);
     };
     let (first, front) = stations.first().zip(fronts.first())?;
-    let foot = line(mesh, front, floor.min(top + first.z));
-    let rim = line(mesh, front, top + first.z);
+    let foot = line(mesh, front, &|x, y| floor.min(top(x, y) + first.z));
+    let over = |z: f32| move |x: f32, y: f32| top(x, y) + z;
+    let rim = line(mesh, front, &over(first.z));
     let m = front.sides.len();
     for k in 0..m {
         let next = (k + 1) % m;
         face(mesh, vec![foot[k][1], foot[next][0], rim[next][0], rim[k][1]], WALL);
     }
-    let mut low = line(mesh, front, top + first.z);
+    let mut low = line(mesh, front, &over(first.z));
     for (i, pair) in stations.windows(2).enumerate() {
         let (s, (a, b)) = (pair[1], (&fronts[i], &fronts[i + 1]));
-        let high = line(mesh, b, top + s.z);
+        let high = line(mesh, b, &over(s.z));
         let (ma, mb) = (a.sides.len(), b.sides.len());
         let mut j = 0;
         for k in 0..ma {
@@ -348,13 +437,13 @@ pub(super) fn sweep(
                 face(mesh, vec![from, to, q], s.slot);
             }
         }
-        low = if s.sharp { line(mesh, b, top + s.z) } else { high };
+        low = if s.sharp { line(mesh, b, &over(s.z)) } else { high };
     }
     // Where two borders of the same outline are closer than the edge is wide, the sides cross.
     let points: Vec<[f32; 2]> = fronts.last()?.corners.iter().map(|c| c.map(|v| v as f32)).collect();
     let clear = points.iter().all(|c| {
         let d = o.inner(c[0], c[1]);
-        (if hole { -d } else { d }) > edge.width - 0.05
+        (if hole { -d } else { d }) > edge.reach() - 0.05
     });
     clear.then_some(Outline { points })
 }
@@ -373,7 +462,10 @@ pub struct Plate {
     /// How far the face rises, and over how many px in from its edges. A dead flat face mirrors one
     /// spot of the room, so it renders as a grey card.
     pub crown: [f32; 2],
-    /// Height of the face at its edges.
+    /// The face falls away to the border alone and the openings are cut through it: see
+    /// [`Plate::domed`].
+    pub through: bool,
+    /// Height of the face at its edges; of a domed plate, in its middle.
     pub thick: f32,
     /// Lettering cut into the face.
     pub words: Option<(Lettering, Cut)>,
@@ -389,6 +481,7 @@ impl Plate {
             border: EdgeSpec::rolled((thick * 0.6).min(7.0)),
             openings: Vec::new(),
             crown: [4.0, 30.0],
+            through: false,
             thick,
             words: None,
         }
@@ -415,6 +508,15 @@ impl Plate {
         self
     }
 
+    /// The face lies level and falls away by `fall` px over the last `run` px before the border, and the
+    /// openings are cut straight through it, the way a mill leaves a housing. Under [`Plate::crowned`] it
+    /// sinks towards every opening too: round small holes that reads as soft and blown up.
+    #[must_use]
+    pub fn domed(mut self, fall: f32, run: f32) -> Self {
+        self.through = true;
+        self.crowned(fall, run)
+    }
+
     /// With lettering cut into its face. The plate then has a sixth slot, [`INK`].
     #[must_use]
     pub fn engraved(mut self, words: Lettering, cut: Cut) -> Self {
@@ -426,8 +528,8 @@ impl Plate {
     fn inside(&self, x: f32, y: f32) -> f32 {
         self.openings
             .iter()
-            .map(|(o, e)| -o.inner(x, y) - e.width)
-            .fold(self.outline.inner(x, y) - self.border.width, f32::min)
+            .map(|(o, e)| -o.inner(x, y) - e.reach())
+            .fold(self.outline.inner(x, y) - self.border.reach(), f32::min)
     }
 
     /// Height of the face at `(x, y)` (px over the plate's base).
@@ -437,20 +539,26 @@ impl Plate {
         if rise == 0.0 || run <= 0.0 {
             return self.thick;
         }
-        self.thick + rise * smoothstep(0.0, run, self.room(x, y))
+        let low = if self.through { self.thick - rise } else { self.thick };
+        low + rise * smoothstep(0.0, run, self.room(x, y))
     }
 
     /// Px of face round `(x, y)`, for the crown: as [`Self::inside`], but without its creases half way
     /// between two edges and down the diagonal of a corner.
     fn room(&self, x: f32, y: f32) -> f32 {
-        let near = self.inside(x, y);
+        let near = if self.through {
+            self.outline.inner(x, y) - self.border.reach()
+        } else {
+            self.inside(x, y)
+        };
         // The smooth distance is never under 0.6 of the real one, so the crown is flat from here on.
-        if near <= 0.0 || near > 2.0 * self.crown[1] + self.border.width {
+        if near <= 0.0 || near > 2.0 * self.crown[1] + self.border.reach() {
             return near.max(0.0);
         }
-        let holes = self.openings.iter().map(|(o, e)| (o, e.width));
+        let holes = self.openings.iter().filter(|_| !self.through);
+        let holes = holes.map(|(o, e)| (o, e.reach()));
         let mut pull = 0.0;
-        for (o, width) in std::iter::once((&self.outline, self.border.width)).chain(holes) {
+        for (o, width) in std::iter::once((&self.outline, self.border.reach())).chain(holes) {
             let d = o.feel(x, y) - width;
             if d <= 0.0 {
                 return 0.0;
@@ -477,13 +585,22 @@ impl Plate {
             if o.points.len() < 3 || o.area() <= 0.0 {
                 return fault("its outline is empty or runs the wrong way round (see Outline::closed)");
             }
-            if self.thick < e.roll + e.wall - e.land {
+            let least = if self.through {
+                self.thick - self.crown[0]
+            } else {
+                self.thick
+            };
+            if least < e.roll + e.wall - e.land {
                 return fault("its edge is deeper than the plate is thick");
             }
-            if sweep(&mut mesh, o, hole, e, self.thick, 0.0).is_none() {
+            let level = |x: f32, y: f32| if self.through { self.face(x, y) } else { self.thick };
+            if sweep(&mut mesh, o, hole, e, &level, 0.0).is_none() {
                 return fault("its edge is too wide for the shape: two sides run into each other");
             }
-            if sides(o).iter().any(|s| self.crowds(o, s.p.map(|v| v as f32), e.width)) {
+            if sides(o)
+                .iter()
+                .any(|s| self.crowds(o, s.p.map(|v| v as f32), e.reach()))
+            {
                 return fault("its edge runs into the edge of a neighbour");
             }
         }
@@ -540,7 +657,7 @@ impl Plate {
             return fault("lies off the plate");
         }
         // An upright wall ends just under the floor, and the floor runs on under the wall.
-        let flat = matches!(cut, Cut::Flat(_));
+        let flat = matches!(cut, Cut::Flat(_) | Cut::Milled(_));
         let (wall, on) = if flat {
             (Some((floor - 0.2, INK)), 0.2)
         } else {
@@ -559,7 +676,7 @@ impl Plate {
             grid(),
             wall,
             |x, y| (self.inside(x, y) + UNDER[0]).min(-words.inside(x, y)),
-            |x, y, _| top(x, y),
+            |x, y, _| top(x, y) - cut.ease(-words.inside(x, y)),
             |_, _, _| FACE,
         ));
         mesh.join(cast_cells(
@@ -577,12 +694,12 @@ impl Plate {
     /// True when a point `p` on the outline `o` has less than `width` px of metal to the edge of
     /// another outline.
     fn crowds(&self, o: &Outline, p: [f32; 2], width: f32) -> bool {
-        let border = (!std::ptr::eq(o, &self.outline)).then(|| self.outline.inner(p[0], p[1]) - self.border.width);
+        let border = (!std::ptr::eq(o, &self.outline)).then(|| self.outline.inner(p[0], p[1]) - self.border.reach());
         let holes = self
             .openings
             .iter()
             .filter(|(h, _)| !std::ptr::eq(o, h))
-            .map(|(h, e)| -h.inner(p[0], p[1]) - e.width);
+            .map(|(h, e)| -h.inner(p[0], p[1]) - e.reach());
         border.into_iter().chain(holes).any(|room| room < width - 0.05)
     }
 }
@@ -635,7 +752,7 @@ impl Rim {
             let slot = inner.get(i + 1).map_or(FACE, |n| n.slot);
             p = p.line(self.r_in + s.d, h + s.z, slot, s.sharp);
         }
-        let (a, b) = (self.r_in + self.inner.width, self.r_out - self.outer.width);
+        let (a, b) = (self.r_in + self.inner.reach(), self.r_out - self.outer.reach());
         let n = (((b - a) / 1.5).ceil() as usize).clamp(8, 64);
         for k in 1..n {
             let t = k as f32 / n as f32;
@@ -727,11 +844,75 @@ mod tests {
     }
 
     #[test]
+    fn a_rail_runs_along_the_border_with_a_groove_inside_it() {
+        let (e, plain) = (EdgeSpec::railed(), EdgeSpec::rolled(7.0));
+        assert_eq!((e.reach(), plain.reach()), (9.5, 7.0));
+        for (d, up) in [(0.5, 2.0), (1.8, 2.0), (3.5, 1.0), (7.0, -2.2), (9.5, 0.0)] {
+            assert!((e.height(d) - plain.height(d) - up).abs() < 0.08, "{up} px at {d}");
+        }
+        let plate = Plate::new(Outline::circle([0.0, 0.0], 60.0), 20.0)
+            .border(e)
+            .crowned(0.0, 0.0);
+        let m = plate.mesh().unwrap();
+        for (r, z) in [(53.0, 17.8), (50.0, 20.0), (40.0, 20.0)] {
+            let (got, _) = seen(&m, r, 0.0).unwrap();
+            assert!((got - z).abs() < 0.1, "at {r}: {got}, not {z}");
+        }
+    }
+
+    #[test]
+    fn a_swelling_rim_rises_out_of_the_face_without_a_crease() {
+        let e = EdgeSpec::swell(8.0);
+        assert_eq!((e.reach(), e.width), (36.0, 8.0));
+        assert!((e.height(8.0) - 8.0).abs() < 1e-3, "the crest");
+        assert!(e.height(36.0).abs() < 1e-3 && (e.height(22.0) - 4.0).abs() < 0.05);
+        assert!(
+            (e.height(0.0) + 2.0).abs() < 1e-3,
+            "it rolls over to 2 px under the face"
+        );
+        // From the face to the roll's steep foot the slope never jumps.
+        let slope = |d: f32| (e.height(d + 0.2) - e.height(d - 0.2)) / 0.4;
+        for k in 0..320 {
+            let d = 3.0 + 0.1 * k as f32;
+            assert!(
+                (slope(d + 0.1) - slope(d)).abs() < 0.06,
+                "at {d}: {} to {}",
+                slope(d),
+                slope(d + 0.1)
+            );
+        }
+        let ring = Outline::circle([0.0, 0.0], 60.0);
+        let plate = Plate::new(Outline::circle([0.0, 0.0], 130.0), 20.0).opening(ring, e);
+        let m = plate.mesh().unwrap();
+        for (r, z) in [(68.0, 28.0), (82.0, 24.0), (96.2, 20.0)] {
+            let (got, _) = seen(&m, r, 0.0).unwrap();
+            assert!((got - z).abs() < 0.12, "at {r}: {got}, not {z}");
+        }
+    }
+
+    #[test]
+    fn a_ring_can_swell_out_of_a_domed_face_and_keep_its_milled_lip() {
+        let e = EdgeSpec::opening(10.0).raised(5.0, 18.0);
+        assert_eq!(e.reach(), 28.0);
+        let ring = Outline::circle([0.0, 0.0], 60.0);
+        let plate = Plate::new(Outline::circle([0.0, 0.0], 170.0), 24.0)
+            .domed(6.5, 34.0)
+            .border(EdgeSpec::railed())
+            .opening(ring, e);
+        let m = plate.mesh().unwrap();
+        // The crest stands over the level face, which falls to the border alone.
+        for (r, z) in [(70.0, 29.0), (79.0, 26.5), (88.4, 24.0), (110.0, 24.0), (160.0, 17.5)] {
+            let (got, _) = seen(&m, r, 0.0).unwrap();
+            assert!((got - z).abs() < 0.15, "at {r}: {got}, not {z}");
+        }
+    }
+
+    #[test]
     fn the_swept_edge_is_the_profile_at_every_distance_from_the_hole() {
         let hole = opening();
         let e = EdgeSpec::opening(10.0);
         let mut m = Mesh::default();
-        assert!(sweep(&mut m, &hole, true, &e, 20.0, 0.0).is_some());
+        assert!(sweep(&mut m, &hole, true, &e, &|_, _| 20.0, 0.0).is_some());
         let (mut n, mut slots) = (0, [0; 5]);
         for i in 0..70 {
             for j in 0..70 {
@@ -763,7 +944,7 @@ mod tests {
         let o = Outline::rrect(0.0, 0.0, 120.0, 70.0, 3.0, 8);
         let e = EdgeSpec::rolled(9.0);
         let mut m = Mesh::default();
-        let face = sweep(&mut m, &o, false, &e, 12.0, 0.0).unwrap();
+        let face = sweep(&mut m, &o, false, &e, &|_, _| 12.0, 0.0).unwrap();
         assert!((face.area() - 102.0 * 52.0).abs() < 1.0, "{}", face.area());
         for (f, slot) in m.faces.iter().zip(&m.mats) {
             if *slot == WALL {
@@ -783,7 +964,15 @@ mod tests {
             assert!((z - want).abs() < 0.12, "{d}: {z}, not {want}");
         }
         // An edge wider than half the shape has nowhere to go.
-        assert!(sweep(&mut Mesh::default(), &o, false, &EdgeSpec::rolled(40.0), 60.0, 0.0).is_none());
+        assert!(sweep(
+            &mut Mesh::default(),
+            &o,
+            false,
+            &EdgeSpec::rolled(40.0),
+            &|_, _| 60.0,
+            0.0
+        )
+        .is_none());
     }
 
     #[test]
@@ -831,7 +1020,7 @@ mod tests {
             ])
             .unwrap();
         let blank = Plate::new(Outline::rrect(0.0, 0.0, 130.0, 100.0, 12.0, 8), 10.0);
-        for cut in [Cut::Vee(1.0), Cut::Flat(0.8)] {
+        for cut in [Cut::Vee(1.0), Cut::Flat(0.8), Cut::Milled(0.8)] {
             let p = blank.clone().engraved(words.clone(), cut);
             let m = p.mesh().unwrap();
             assert_eq!(m.faces.len(), m.mats.len());
@@ -845,7 +1034,7 @@ mod tests {
                         assert!(z.is_finite(), "a gap at ({x}, {y})");
                         continue;
                     }
-                    let want = p.face(x, y) - if d > 0.0 { cut.at(d) } else { 0.0 };
+                    let want = p.face(x, y) - if d > 0.0 { cut.at(d) } else { cut.ease(-d) };
                     assert!((z - want).abs() < 0.14, "({x}, {y}), {d} px in: {z}, not {want}");
                     assert_eq!(slot, if d > 0.0 { INK } else { FACE }, "({x}, {y})");
                     ink += usize::from(d > 0.0);
@@ -860,6 +1049,45 @@ mod tests {
         assert!(say(blank.clone().engraved(off, Cut::Vee(1.0))).contains("runs into an edge"));
         let far = face.draw(&[Mark::word("H", [-400.0, 0.0], 24.0)]).unwrap();
         assert!(say(blank.engraved(far, Cut::Vee(1.0))).contains("off the plate"));
+    }
+
+    #[test]
+    fn a_domed_face_does_not_sink_towards_its_openings() {
+        let hole = Outline::circle([0.0, 0.0], 20.0);
+        let plate = |p: Plate| p.opening(hole.clone(), EdgeSpec::opening(8.0));
+        let blank = || Plate::new(Outline::rrect(0.0, 0.0, 240.0, 160.0, 20.0, 12), 20.0);
+        let (domed, sunk) = (plate(blank().domed(4.0, 30.0)), plate(blank().crowned(4.0, 30.0)));
+        // The dome lies level up to the hole's edge and falls to the border alone. The other face is at its
+        // lowest at both, and rises between them.
+        assert!((domed.face(28.5, 0.0) - 20.0).abs() < 0.05, "{}", domed.face(28.5, 0.0));
+        assert!(
+            (domed.face(112.5, 0.0) - 16.0).abs() < 0.05,
+            "{}",
+            domed.face(112.5, 0.0)
+        );
+        assert!((sunk.face(28.5, 0.0) - 20.0).abs() < 0.05, "{}", sunk.face(28.5, 0.0));
+        assert!(sunk.face(70.0, 0.0) > 23.0);
+        // The edge stands at the face's height all round, with no gap between the two.
+        let m = domed.mesh().unwrap();
+        for k in 0..24 {
+            let (s, c) = (15.0 * k as f32).to_radians().sin_cos();
+            let at = |r: f32| seen(&m, r * c, r * s).unwrap();
+            assert!(
+                (at(28.3).0 - 20.0).abs() < 0.06 && (at(27.7).0 - 20.0).abs() < 0.2,
+                "{k}"
+            );
+            assert_eq!((at(29.0).1, at(26.0).1), (FACE, LIP));
+        }
+    }
+
+    #[test]
+    fn a_milled_letter_has_a_broken_edge_and_the_same_floor() {
+        let (flat, milled) = (Cut::Flat(1.4), Cut::Milled(1.4));
+        assert_eq!((flat.depth(), flat.at(0.3)), (milled.depth(), milled.at(0.3)));
+        assert_eq!(flat.ease(0.0), 0.0);
+        // 45 degrees at the stroke, level 1.2 px out.
+        assert!((milled.ease(0.0) - 0.6).abs() < 1e-6 && milled.ease(1.2) == 0.0);
+        assert!(((milled.ease(0.0) - milled.ease(0.05)) / 0.05 - 1.0).abs() < 0.05);
     }
 
     #[test]

@@ -70,6 +70,19 @@ impl Mat {
         self.set("rough", json!(r))
     }
 
+    /// With `by` times its base colour.
+    #[must_use]
+    pub fn dimmed(self, by: f32) -> Self {
+        let rgb = self.v.get("color").and_then(Value::as_array).map(|c| {
+            let at = |i: usize| c.get(i).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            [at(0) * by, at(1) * by, at(2) * by]
+        });
+        match rgb {
+            Some(rgb) => self.color(rgb),
+            None => self,
+        }
+    }
+
     /// Renames (one cookbook material used twice with different parameters).
     #[must_use]
     pub fn named(self, name: &str) -> Self {

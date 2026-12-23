@@ -32,6 +32,8 @@ pub struct Ship<'a> {
     pub level: Level,
     /// The highlight roll-off `(knee, cap)` in linear light, or `None` to leave highlights alone.
     pub roll_off: Option<(f32, f32)>,
+    /// Stops of light added to the master before the roll-off: see [`Ship::gain`].
+    pub gain: f32,
 }
 
 impl<'a> Ship<'a> {
@@ -45,6 +47,7 @@ impl<'a> Ship<'a> {
             what,
             level: Level::Normal,
             roll_off: roll_off(Level::Normal),
+            gain: 0.0,
         }
     }
 
@@ -64,6 +67,14 @@ impl<'a> Ship<'a> {
         self
     }
 
+    /// Lights the finished master by `stops` more, without another render. [`ship`] prints how much room a
+    /// plate has under the caps; give the same number to every part of the dash that stands in one light.
+    #[must_use]
+    pub fn gain(mut self, stops: f32) -> Self {
+        self.gain = stops;
+        self
+    }
+
     /// Names the files `<stem>_0.png` instead of `<stem>_k0.png`.
     #[must_use]
     pub fn plain_names(mut self) -> Self {
@@ -75,6 +86,9 @@ impl<'a> Ship<'a> {
         format!("{}{}{key}.png", self.stem, self.mark)
     }
 }
+
+/// The film's own exposure. A plate is never lit brighter than that.
+const FILM_OWN: f32 = -3.0;
 
 /// The film's roll-off: from 0.12 towards 0.34, just under the cap (0.35 once dithered). At -4.5 stops the
 /// body of real metal lies far below the knee, so only the glints are touched.
@@ -108,13 +122,26 @@ pub fn ship(ctx: &Ctx, scene: &Scene, out: &Rendered, s: &Ship) -> Result<Vec<St
     let factor = scale(scene)?;
     let mut keys: Vec<(Img, Report)> = Vec::with_capacity(out.beauty.len());
     for (i, path) in out.beauty.iter().enumerate() {
-        let im = finish(&img::load(path)?.to_channels(4), factor, s.roll_off, i as u32);
+        let mut master = img::load(path)?.to_channels(4);
+        img::gain(&mut master, s.gain);
+        let im = finish(&master, factor, s.roll_off, i as u32);
         let report = gate::check(&im, s.level);
         println!("  {}: {report}", s.file(i));
         for note in report.notes() {
             println!("    look: {note}");
         }
+        for line in rims(scene, &im) {
+            println!("    {line}");
+        }
         keys.push((im, report));
+    }
+    let room = keys.iter().map(|(_, r)| r.room()).fold(f32::MAX, f32::min);
+    let room = room.min(FILM_OWN - scene.rig.exposure - s.gain);
+    if s.level == Level::Normal && !keys.is_empty() && room >= 0.25 {
+        println!(
+            "    look: room for {room:.1} stops more light under the caps: Ship::gain({:.1})",
+            s.gain + room
+        );
     }
     let faults: Vec<String> = keys
         .iter()
@@ -160,12 +187,30 @@ pub fn ship(ctx: &Ctx, scene: &Scene, out: &Rendered, s: &Ship) -> Result<Vec<St
     Ok(rows)
 }
 
+/// One line for each round rim of `scene`, measured on `im`, its picture at 1:1.
+pub(super) fn rims(scene: &Scene, im: &Img) -> Vec<String> {
+    let (x0, y0) = (scene.frame.x, scene.frame.y);
+    let seen = scene.parts.iter().filter(|p| p.seen == super::part::Seen::Yes);
+    seen.flat_map(|p| p.lips.iter().map(move |l| (p, l)))
+        .filter(|(_, l)| l.r[0] >= 12.0)
+        .filter_map(|(p, l)| {
+            let times = gate::rim(im, [l.at[0] - x0, l.at[1] - y0], l.r)?;
+            Some(gate::rim_line(&format!("{} r {:.0}", p.name, l.r[0]), times))
+        })
+        .collect()
+}
+
 /// One Markdown row: file, kind, size and bytes (`made`), generator, licence, used for.
 fn row(scene: &Scene, s: &Ship, i: usize, factor: usize, made: &str, r: &Report, az: Option<f32>) -> String {
     let rolled = s.roll_off.map_or_else(
         || "highlights as rendered".to_owned(),
         |(knee, cap)| format!("highlights rolled off from {knee} towards {cap}"),
     );
+    let rolled = if s.gain == 0.0 {
+        rolled
+    } else {
+        format!("lit {:+.2} stops, {rolled}", s.gain)
+    };
     format!(
         "| `{}` | colour, straight alpha | {made} | blender:hero (Cycles {} samples, seed 0, master `hero_{}/beauty_{i}.png` at {factor} px per 4K px, box-filtered to 1:1, {rolled}, dithered); key azimuth {:.0}°; gate {}: median {:.3}, p95 {:.3}, max {:.3} | MIT (asset-forge) | {} |",
         s.file(i),
@@ -260,12 +305,14 @@ mod tests {
     use crate::hero::frame::Frame;
     use std::path::PathBuf;
 
-    /// A 2x master of a turned bar, 480x400: a dark body with a bright, narrow crest.
+    /// A 2x master of a turned bar, 480x400: a dark body with a bright, narrow crest, in a light that dies
+    /// away to a half along it.
     fn master(peak: f32) -> Img {
         Img::from_fn(480, 400, 4, |x, y| {
             let d = (y as f32 - 200.0) / 4.0;
             let grain = 1.0 + 0.1 * (img::hash_unit(x as u32, y as u32, 0, 9) - 0.5);
-            let v = img::srgb_encode((0.012 + peak * (-0.5 * d * d).exp()) * grain);
+            let along = 1.0 - 0.5 * x as f32 / 480.0;
+            let v = img::srgb_encode((0.012 + peak * (-0.5 * d * d).exp()) * grain * along);
             [v, v, v, if x < 440 { 1.0 } else { 0.0 }]
         })
     }
@@ -330,6 +377,26 @@ mod tests {
         assert_eq!((kept.w, kept.h), (240, 200));
         let sheet = img::load(&root.join("masters/hero_bar/plate_1to1.png")).unwrap();
         assert_eq!((sheet.w, sheet.h), (240, 3 * 200 + 2 * 16));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_gain_lights_every_key_and_stands_in_the_ledger() {
+        let (ctx, root) = bench("gain");
+        let out = rendered(&root, &[master(0.10)]);
+        let median = |s: &Ship| {
+            ship(&ctx, &scene(2.0), &out, s).unwrap();
+            let kept = img::load(&root.join("assets/clusters/test_dash/plate_k0.png")).unwrap();
+            gate::check(&kept, Level::Normal).median
+        };
+        let plain = Ship::new("test_dash", "plate", "a turned bar").film();
+        let (before, after) = (median(&plain), median(&plain.gain(1.0)));
+        assert!((after / before - 2.0).abs() < 0.15, "{before} {after}");
+        let row = &ship(&ctx, &scene(2.0), &out, &plain.gain(1.0)).unwrap()[0];
+        assert!(
+            row.contains("lit +1.00 stops, highlights rolled off from 0.12"),
+            "{row}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
