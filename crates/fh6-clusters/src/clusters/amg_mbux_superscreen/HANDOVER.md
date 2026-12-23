@@ -544,6 +544,7 @@ Branch `claude/limiter-look-screen` (PR 242), by the coordinator. Until now the 
 - **Flash audit, 192 frames at 60 Hz:** 973 px on the held limiter, none of them red, against 2,000 before. In bounces of 3, 5 and 8% it is 2,592, 2,371 and 2,717 px, against 7,054, 6,830 and 7,216. All but the two cells is the rolling figures and the live arcs, as before; in Breath and Steady 9 px are left on the held limiter. The 3% bounce keeps its old no from the height of an rpm figure (50 px against 42), the fall from the limiter its old no from the figures and the arcs.
 - **Light of the whole frame:** rest 26.8k, build-up 29.4k, shift 35.9k, limiter 32.7k lit and 31.9k dark. The shift is the brightest.
 - **Glance gate:** gear 12.7:1 at the shift and on the limiter (11.4 in the top gear), speed 6.3 to 7.0:1.
+- **GPU at 3840x2160**, release build, whole card, highest of three runs: idle 0.397, cruise 0.432, redline 0.489, drift 0.432, rain 0.432, held shift 0.481, held limiter 0.492 ms; 60-frame sequence p50 0.430, p99 0.492 ms. Limit 0.5 ms.
 - **R0:** the drawing passed on 2026-12-22 at 16:03 UTC with five yes and one term, met here: no red pixel may flash. It is in `D:\FH6\orchestrators\reviewers\limiter-style\board\superscreen\review_lead-design\FINDINGS.md`.
 - **Frames:** `D:\FH6\archive\limiter-look\AmgMbuxSuperscreen\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), audits beside it in `_audit\`.
-- **Goldens:** `03_redline_strobe`, the one with the limiter in it, is drawn again after Lead · Design's yes to the frames.
+- **Goldens:** drawn again on lavapipe with Lead · Design's yes (22 December 2026, 21:55 UTC): `AmgMbuxSuperscreen_03_redline_strobe`, the one with the limiter in it. The other pictures are unchanged.

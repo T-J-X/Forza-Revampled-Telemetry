@@ -15,7 +15,7 @@
 //! | Zone | Where | Size | Holds |
 //! |---|---|---|---|
 //! | Sky | the near ring's circle above the horizon y −58 | r 202 | the SDXL dusk sky, drifting with the distance driven, leaning with lateral G, warming near the shift point; brightest at the far end |
-//! | Tunnel walls | from (0, −60) r 64 out to (0, −36) r 202 | 12 ring bands | rank 3: the rev counter, a red halftone lit far to near; the near three hot near the shift point and pale from it on |
+//! | Tunnel walls | from (0, −60) r 64 out to (0, −36) r 202 | 12 ring bands | rank 3: the rev counter, a red halftone lit far to near; the near three hot near the shift point, pale from it on and the alarm red on the limiter |
 //! | Road | trapezoid y −58 .. 200, half widths 44 .. 214 | – | the road out of the tunnel with lane dashes, the car's logo painted on it; near the limiter its light runs from the horizon to the driver |
 //! | Crescents | round (0, −36), r 300 | lunes 76 px wide, ±60° | rank 5: emissive red halftone, their light following the throttle |
 //! | Speed | (0, −192) | cap 62 | rank 2: the speed, its unit under it |
@@ -63,10 +63,10 @@ mod weather;
 
 use crate::common::bezel;
 use crate::common::hero_gear::HeroGear;
-use crate::common::shift::LimiterLamps;
+use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::housing;
 use fh6_core::theme::ClusterTheme;
-use geom::{Geom, RED_RINGS, RINGS, SCALE_MAJOR_EVERY, SCALE_TICKS, SKY_SAMPLES};
+use geom::{Geom, GAP_SLABS, RED_RINGS, RINGS, SCALE_MAJOR_EVERY, SCALE_TICKS, SKY_SAMPLES};
 use hardware::{CrescentLight, Plates};
 use rain::{Rain, DROPS};
 use weather::{WeatherMode, Wetness};
@@ -117,7 +117,7 @@ const WALLS_HOT: f32 = 0.6;
 const LANE_DASHES: usize = 6;
 const LANE_SPACING_M: f32 = 10.0;
 const LANE_LEN: f32 = 0.42;
-/// The road's light starts at this fill share and reaches the driver at the shift point.
+/// The road's light starts at this fill share and reaches the driver at the limiter.
 const ROAD_GLOW_FROM: f32 = 0.80;
 /// Braking lights the road's edge lines red, at most this strong.
 const BRAKE_EDGE: f32 = 0.9;
@@ -141,17 +141,16 @@ const GAP_PITCH: f32 = 6.0;
 const GAP_DOT: f32 = 4.7;
 const GAP_LIGHT: f32 = 0.62;
 const GAP_GROUND: f32 = 0.16;
-/// Points along each edge of the gap's ground.
-const GAP_SAMPLES: usize = 25;
 /// The width of the light on the crescents' inner edges.
 const EDGE_W: f32 = 3.4;
-/// A cell's own dots: their pitch and the height of a row. They stand in the cell's middle, three and
-/// two in turn, a little closer than the gap's, so both of its sides and both of its ends match.
-const CELL_DOTS: (f32, f32) = (5.6, 4.85);
-/// A cell's heart at full light, and how softly it ends: gone inside the cell's bed. The heart melts
-/// the cell's dots into one light; the outer rows stay single dots.
-const CELL_HEART: Vec2 = Vec2 { x: 10.8, y: 28.0 };
-const CELL_SIGMA: f32 = 1.1;
+/// A cell's white-hot core and how softly it ends: gone inside the cell's bed.
+const CELL: LimiterCore = LimiterCore {
+    hot: Vec2 { x: 9.2, y: 33.0 },
+    sigma: 1.35,
+};
+/// The strip under the gear at the shift point, and on the limiter, where it is the gear's own sign
+/// and its red needs the height to read 3:1 at a glance (RL20).
+const STRIP_H: (f32, f32) = (5.0, 9.0);
 /// The upshift ring: how long it runs down the tunnel (s) and its peak light.
 const PULSE_S: f32 = 0.32;
 const PULSE_LEVEL: f32 = 0.9;
@@ -293,9 +292,6 @@ struct Drive {
     /// edges and the gear's strip are red, the gap round the tunnel fills with red dots, the road's
     /// light reaches the driver and the rpm figure is underlined.
     held: bool,
-    /// Light of the two cells in the gap, the only light that flashes (0 dark, 1 full; the breath,
-    /// or 1 throughout in the steady limiter style).
-    cell: f32,
     /// How far the horizon leans (radians), the brake (0..1), and the sky's scroll (local px)
     /// and the lane dashes' phase (0..1).
     tilt: f32,
@@ -363,6 +359,8 @@ pub struct AmgMbuxSuperscreen {
     readouts: Readouts,
     /// The limiter look: its hold, and the light of the two cells in the driver's style.
     lamps: LimiterLamps,
+    /// The limiter's red dots in the gap, worked out once.
+    gap_rows: Vec<GapRow>,
     /// The shift state's release under the shift point (tokens `revStages.hysteresisRpm`).
     hyst: f32,
     g_x: Spring,
@@ -434,6 +432,7 @@ impl AmgMbuxSuperscreen {
             gear: HeroGear::new(t),
             readouts: Readouts::new(),
             lamps: LimiterLamps::default(),
+            gap_rows: gap_rows(&Geom::COCKPIT),
             hyst: t.rev_stages.hysteresis_rpm,
             g_x: Spring::new(t.springs.g_ball, 0.0),
             g_y: Spring::new(t.springs.g_ball, 0.0),
@@ -455,7 +454,6 @@ impl AmgMbuxSuperscreen {
                 fill: 0.0,
                 shift: false,
                 held: false,
-                cell: 0.0,
                 tilt: 0.0,
                 brake: 0.0,
                 scroll: 0.0,
@@ -593,6 +591,10 @@ impl Cluster for AmgMbuxSuperscreen {
                 } else {
                     shift_rpm
                 };
+        // Back on the limiter after a gap: the cells start lit (RL9), not where the strobe stood.
+        if resume {
+            self.lamps = LimiterLamps::default();
+        }
         self.lamps.update(s, dt, input.limiter_style);
 
         // Gear and the upshift ring.
@@ -666,7 +668,6 @@ impl Cluster for AmgMbuxSuperscreen {
             fill,
             shift,
             held: self.lamps.held(),
-            cell: self.lamps.light(),
             tilt,
             brake: s.brake.clamp(0.0, 1.0),
             scroll: self.scroll,
@@ -714,9 +715,12 @@ impl Cluster for AmgMbuxSuperscreen {
         });
         self.draw_horizon(p, &pal);
         self.draw_rain(p, &pal);
+        // The gap is under the crescents, so nothing of it lies on their tips and their light falls
+        // into it; its cells are over them, on black.
+        self.draw_gap(p, &pal);
         self.plates.draw_crescents(p, g, &pal, self.crescent_light(&pal));
         self.draw_edges(p, &pal);
-        self.draw_gap(p, &pal);
+        self.draw_cells(p, &pal);
         self.draw_scales(p, &pal, numerals);
         self.draw_widgets(p, &pal, numerals);
 
@@ -1082,7 +1086,12 @@ impl AmgMbuxSuperscreen {
 
     /// The colour of the steady cues: white at the shift point, the alarm red on the limiter.
     fn cue(&self, pal: &Palette) -> Color {
-        if self.drive.held { pal.roles.warning } else { pal.shift }.intensity(EDGE_LIGHT)
+        if self.drive.held {
+            pal.roles.warning
+        } else {
+            pal.shift_lamp()
+        }
+        .intensity(EDGE_LIGHT)
     }
 
     /// The crescents' inner edges from the shift point on: a line of light along each, white and
@@ -1109,92 +1118,59 @@ impl AmgMbuxSuperscreen {
             let middle = if side < 0.0 { core::f32::consts::PI } else { 0.0 };
             let center = g.tunnel - vec2(side * d, 0.0);
             let line = Shape::arc(center, r - EDGE_W * 0.25, EDGE_W, middle - half, half * 2.0, Cap::Butt);
-            p.glow(&line, fade(color), Glow::new(3.0, 0.5));
+            p.glow(
+                &line,
+                fade(color),
+                Glow::new(3.0, bezel::level_alpha(0.5, self.housing)),
+            );
             p.fill(&line, fade(color));
         }
     }
 
     /// The limiter: the gap between the tunnel and the crescents, black until then, fills with red
-    /// dots, brightest at 9 and 3 o'clock, and one cell there on each side burns white-hot. The
-    /// dots hold still; the cells alone follow the driver's limiter style. A cell's light ends
-    /// inside the gap, and its bed is black: nothing red is under it (RL13).
+    /// dots, brightest at 9 and 3 o'clock and gone at its ends. They hold still.
     fn draw_gap(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let d = &self.drive;
-        if !d.held {
+        if !self.drive.held {
             return;
         }
         let g = &self.geom;
         let red = pal.roles.warning;
-        let row_h = GAP_PITCH * 0.866;
-        let rows = (g.gap_top() / row_h).floor() as i32;
-        let top = g.gap_top();
-        let mut ground = Gradient::linear(vec2(0.0, g.tunnel.y - top), vec2(0.0, g.tunnel.y + top));
-        for u in [-1.0_f32, -0.66, -0.33, 0.0, 0.33, 0.66, 1.0] {
-            ground = ground.stop(
-                0.5 + 0.5 * u,
-                red.intensity(GAP_LIGHT * GAP_GROUND * g.gap_level(u * top)),
-            );
-        }
-        let edge = |i: usize| {
-            let dy = top * (2.0 * i as f32 / (GAP_SAMPLES - 1) as f32 - 1.0);
-            let (near, far) = g.gap(dy);
-            (dy, near, far.max(near))
-        };
         // Neighbouring slabs overlap by half a pixel each way, so no seam shows.
         let lap = 0.5 * p.device_px();
         for side in [-1.0_f32, 1.0] {
             // The ground, slab by slab: one polygon of the whole outline would cost its 50 points
             // on every pixel of a box that is mostly tube (0.07 ms at 4K).
-            for i in 1..GAP_SAMPLES {
-                let ((y0, n0, f0), (y1, n1, f1)) = (edge(i - 1), edge(i));
-                if f0 <= n0 && f1 <= n1 {
-                    continue;
-                }
-                let at = |x: f32, y: f32| g.tunnel + vec2(side * x, y);
-                let points = [at(n0, y0 - lap), at(f0, y0 - lap), at(f1, y1 + lap), at(n1, y1 + lap)];
+            let ground = g.gap_ground(side, red.intensity(GAP_LIGHT * GAP_GROUND));
+            for i in 0..GAP_SLABS {
+                let points = g.gap_slab(i, lap).map(|q| g.tunnel + vec2(side * q.x, q.y));
                 p.fill(&Shape::Polygon { points: &points }, ground);
             }
-            for k in -rows..=rows {
-                let dy = k as f32 * row_h;
-                let shift = if k.rem_euclid(2) == 1 { 0.5 } else { 0.0 };
-                if let Some((x, count)) = dots(g.gap(dy), shift) {
-                    let level = GAP_LIGHT * (1.05 + GAP_GROUND) * g.gap_level(dy);
-                    if level > 0.004 {
-                        p.fill(&dot_row(g.tunnel, side, x, dy, count, GAP_PITCH), red.intensity(level));
-                    }
+            let lit = red.intensity(GAP_LIGHT * (1.05 + GAP_GROUND));
+            for row in &self.gap_rows {
+                let paint = row.paint(g.tunnel, side, lit);
+                p.fill(&dot_row(g.tunnel, side, row.x, row.dy, row.count, GAP_PITCH), paint);
+                if row.dy > 0.0 {
+                    p.fill(&dot_row(g.tunnel, side, row.x, -row.dy, row.count, GAP_PITCH), paint);
                 }
             }
-            // The cell's bed, then its light: dots that melt into one heart.
+        }
+    }
+
+    /// The limiter's one flashing light, twice: a cell in the gap at 9 and at 3 o'clock, whose
+    /// white-hot core follows the driver's limiter style. Its bed is black, so nothing red is under
+    /// it, and its light ends inside the bed (RL13).
+    fn draw_cells(&self, p: &mut Painter<'_>, pal: &Palette) {
+        if !self.drive.held {
+            return;
+        }
+        let g = &self.geom;
+        for side in [-1.0_f32, 1.0] {
             let at = g.cell(side);
             p.fill(
                 &Shape::round_rect(Rect::from_center_size(at, g.cell_bed), g.cell_bed.x * 0.5),
                 Color::BLACK,
             );
-            if d.cell > 0.0 {
-                let white = pal.roles.ink.intensity(d.cell);
-                let reach = g.cell_bed.y * 0.5 - 2.0;
-                let paint = Gradient::radial(at, reach)
-                    .stop(0.62, white)
-                    .stop(0.80, white.intensity(0.65))
-                    .stop(1.0, Color::TRANSPARENT);
-                let (pitch, row) = CELL_DOTS;
-                let middle = (at.x - g.tunnel.x).abs();
-                let n = (reach / row).ceil() as i32;
-                for k in -n..=n {
-                    let count = if k.rem_euclid(2) == 1 { 2 } else { 3 };
-                    let x = middle - 0.5 * (count - 1) as f32 * pitch;
-                    p.fill(&dot_row(g.tunnel, side, x, k as f32 * row, count, pitch), paint);
-                }
-                let heart = Rect::from_center_size(at, CELL_HEART);
-                p.glow(
-                    &Shape::round_rect(heart, CELL_HEART.x * 0.5),
-                    white,
-                    Glow {
-                        fill_inside: true,
-                        ..Glow::new(CELL_SIGMA, 1.0)
-                    },
-                );
-            }
+            self.lamps.draw_core(p, at, &CELL, pal);
         }
     }
 
@@ -1435,6 +1411,7 @@ impl AmgMbuxSuperscreen {
         let half = g.gear_cap * 0.42;
         let y = g.gear.y + g.gear_cap * 0.5 + 15.0;
         let color = self.cue(pal);
+        let height = if d.held { STRIP_H.1 } else { STRIP_H.0 };
         p.fill(
             &Shape::round_rect(
                 Rect::from_points(
@@ -1450,8 +1427,8 @@ impl AmgMbuxSuperscreen {
         );
         p.fill(
             &Shape::rect(Rect::from_points(
-                vec2(g.gear.x - half, y - 2.5),
-                vec2(g.gear.x + half, y + 2.5),
+                vec2(g.gear.x - half, y - 0.5 * height),
+                vec2(g.gear.x + half, y + 0.5 * height),
             )),
             color,
         );
@@ -1578,6 +1555,59 @@ fn dots((near, far): (f32, f32), shift: f32) -> Option<(f32, u32)> {
     let first = ((near + GAP_DOT * 0.5) / GAP_PITCH - shift).ceil();
     let last = ((far - GAP_DOT * 0.5) / GAP_PITCH - shift).floor();
     (last >= first).then(|| ((first + shift) * GAP_PITCH, (last - first) as u32 + 1))
+}
+
+/// A row of the limiter's red dots in the gap below the tunnel's middle; the same row stands above it.
+#[derive(Debug, Clone, Copy)]
+struct GapRow {
+    /// How far it is from the tunnel's middle.
+    dy: f32,
+    /// The first dot's middle, from the tunnel's axis, and how many dots there are.
+    x: f32,
+    count: u32,
+    /// The light along the row, from its inner end to its outer end: every dot has the light of its own
+    /// angle, so the gap ends without an edge.
+    light: [f32; 8],
+}
+
+impl GapRow {
+    /// Where the row starts and ends, from the tunnel's axis.
+    fn ends(&self) -> (f32, f32) {
+        let last = self.x + (self.count.max(1) - 1) as f32 * GAP_PITCH;
+        (self.x - 0.5 * GAP_DOT, last + 0.5 * GAP_DOT)
+    }
+
+    /// `color` in the row's light, on `side` of the tunnel at `tunnel`.
+    fn paint(&self, tunnel: Vec2, side: f32, color: Color) -> Gradient {
+        let (from, to) = self.ends();
+        let last = (self.light.len() - 1) as f32;
+        let row = Gradient::linear(tunnel + vec2(side * from, 0.0), tunnel + vec2(side * to, 0.0));
+        (0_u8..)
+            .zip(self.light)
+            .fold(row, |row, (i, light)| row.stop(f32::from(i) / last, color.fade(light)))
+    }
+}
+
+/// The rows of dots that fill the gap of `g`, from 9 and 3 o'clock to where their light is gone.
+fn gap_rows(g: &Geom) -> Vec<GapRow> {
+    let row_h = GAP_PITCH * 0.866;
+    let rows = (g.gap_top() / row_h) as u32;
+    let row = |k: u32| {
+        let dy = k as f32 * row_h;
+        let (x, count) = dots(g.gap(dy), 0.5 * (k % 2) as f32)?;
+        let mut row = GapRow {
+            dy,
+            x,
+            count,
+            light: [0.0; 8],
+        };
+        let ((from, to), last) = (row.ends(), (row.light.len() - 1) as f32);
+        for (i, light) in (0_u8..).zip(&mut row.light) {
+            *light = Geom::gap_level(vec2(from + (to - from) * f32::from(i) / last, dy));
+        }
+        row.light.iter().any(|l| *l > 0.005).then_some(row)
+    };
+    (0..=rows).filter_map(row).collect()
 }
 
 /// A row of `count` round dots, `pitch` apart, on `side` of the tunnel's axis, the first one's middle

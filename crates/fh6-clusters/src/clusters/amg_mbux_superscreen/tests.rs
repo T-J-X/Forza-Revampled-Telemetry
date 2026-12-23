@@ -1,7 +1,7 @@
 use super::geom::{Geom, CRESCENT_SAMPLES, RINGS, SKY_SAMPLES};
 use super::hardware::crescent_polygon;
 use super::*;
-use fh6_kit::{LimiterStyle, Tokens};
+use fh6_kit::{GradientKind, LimiterStyle, Tokens};
 use std::path::Path;
 
 /// The repository's tokens (the AMG palette lives only there, not in `Tokens::default`).
@@ -223,9 +223,7 @@ fn static_parts_stay_under_the_static_light_cap() {
 
 #[test]
 fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-    let lights = |dash: &AmgMbuxSuperscreen, pal: &Palette| -> Vec<Option<Color>> {
-        vec![(dash.drive.cell > 0.0).then(|| pal.roles.ink.intensity(dash.drive.cell))]
-    };
+    let lights = |dash: &AmgMbuxSuperscreen, pal: &Palette| -> Vec<Option<Color>> { vec![dash.lamps.white(pal)] };
     let theme = fh6_core::ClusterTheme::AmgMbuxSuperscreen;
     crate::no_gpu::assert_follows_the_limiter_style(theme, AmgMbuxSuperscreen::new, lights);
     // The near rings, the crescents' edges and the strip are on one switch: red for as long as the
@@ -249,7 +247,7 @@ fn bounce_frames() -> Vec<(bool, bool, bool, f32)> {
         LimiterStyle::Strobe,
         |_, dash, _| {
             let d = &dash.drive;
-            frames.push((d.late(), d.cell > 0.0, d.held, dash.hot_from()));
+            frames.push((d.late(), dash.lamps.light() > 0.0, d.held, dash.hot_from()));
         },
     );
     frames
@@ -326,7 +324,7 @@ fn the_shift_is_white_and_the_limiter_is_red_and_holds() {
     let first = looks.iter().position(|l| l.0).expect("the shift point is crossed");
     let (_, held, pale, cue, pal) = looks[first];
     assert!(!held && pale, "the shift point comes first");
-    assert_eq!(cue, pal.shift.intensity(EDGE_LIGHT));
+    assert_eq!(cue, pal.shift_lamp().intensity(EDGE_LIGHT));
     for (i, (_, held, pale, cue, pal)) in looks.iter().enumerate().take(102).skip(12) {
         assert!(*held && !*pale, "frame {i}: the limiter look holds");
         assert_eq!(*cue, pal.roles.warning.intensity(EDGE_LIGHT), "frame {i}");
@@ -336,7 +334,7 @@ fn the_shift_is_white_and_the_limiter_is_red_and_holds() {
 #[test]
 fn a_cell_burns_inside_the_gap_and_its_42_px() {
     let g = Geom::COCKPIT;
-    let heart = CELL_HEART + Vec2::splat(6.4 * CELL_SIGMA);
+    let heart = CELL.reach();
     assert!(g.cell_bed.x <= 42.0 && g.cell_bed.y <= 42.0, "{:?}", g.cell_bed);
     assert!(heart.x <= g.cell_bed.x && heart.y <= g.cell_bed.y, "{heart:?}");
     let (_, r) = g.lune();
@@ -359,25 +357,98 @@ fn a_cell_burns_inside_the_gap_and_its_42_px() {
 }
 
 #[test]
-fn the_red_dots_stay_in_the_gap() {
+fn a_dark_shift_colour_is_lifted_over_the_build_up() {
+    // The driver's own palette may have a shift colour darker than its build-up (RL11).
+    let mut seen = 0;
+    crate::no_gpu::drive_bounce(
+        fh6_core::ClusterTheme::AmgMbuxSuperscreen,
+        AmgMbuxSuperscreen::new,
+        LimiterStyle::Strobe,
+        |_, dash, pal| {
+            if !dash.drive.pale() {
+                return;
+            }
+            let mut dark = *pal;
+            dark.shift = pal.shift.intensity(0.02);
+            assert_eq!(dash.cue(&dark), dark.shift_lamp().intensity(EDGE_LIGHT));
+            assert!(dash.cue(&dark).luminance() > 10.0 * dark.shift.luminance());
+            seen += 1;
+        },
+    );
+    assert!(seen > 0, "no shift frame was seen");
+}
+
+#[test]
+fn the_cells_start_lit_when_the_dash_comes_back_on_the_limiter() {
+    let lights = |gap: Option<u32>| {
+        let mut frames = Vec::new();
+        crate::no_gpu::drive_held_with_a_gap(
+            fh6_core::ClusterTheme::AmgMbuxSuperscreen,
+            AmgMbuxSuperscreen::new,
+            LimiterStyle::Strobe,
+            gap,
+            |_, dash, _| frames.push((dash.drive.held, dash.lamps.light())),
+        );
+        frames
+    };
+    let plain = lights(None);
+    let dark = plain
+        .iter()
+        .position(|f| f.0 && f.1 == 0.0)
+        .expect("the strobe is dark");
+    let back = lights(Some(dark as u32));
+    assert_eq!(plain[..dark], back[..dark]);
+    assert_eq!(back[dark], (true, 1.0), "frame {dark} after a pause");
+}
+
+#[test]
+fn the_red_dots_and_their_ground_stay_in_the_gap() {
     let g = Geom::COCKPIT;
-    assert_eq!(g.gap_level(0.0), 1.0);
-    assert!(g.gap_level(g.gap_top()) < 0.01 && g.gap_level(-g.gap_top()) < 0.01);
-    let row = GAP_PITCH * 0.866;
-    let mut most = 0;
-    let rows = (g.gap_top() / row) as i32;
-    for k in -rows..=rows {
-        let dy = k as f32 * row;
-        let (near, far) = g.gap(dy);
-        for shift in [0.0, 0.5] {
-            let Some((x, count)) = dots((near, far), shift) else {
-                continue;
-            };
-            assert!(x - 0.5 * GAP_DOT >= near - 1e-3, "{dy}: {x} under {near}");
-            let last = x + (count - 1) as f32 * GAP_PITCH;
-            assert!(last + 0.5 * GAP_DOT <= far + 1e-3, "{dy}: {last} past {far}");
-            most = most.max(count);
+    let (d, r) = g.lune();
+    let (_, tube) = g.ring(RINGS - 1);
+    // The ground ends where the gap closes: no corner of it lies on a crescent or on the tube.
+    for i in 0..GAP_SLABS {
+        for q in g.gap_slab(i, 0.5) {
+            let outer = (q + vec2(d, 0.0)).length();
+            assert!(outer <= r - 3.0, "slab {i}: {q:?} is {outer} of {r} on the crescent");
+            assert!(q.length() >= tube + 1.0, "slab {i}: {q:?} is on the tube");
         }
     }
+    let (mut most, mut faint) = (0, 0);
+    let rows = gap_rows(&g);
+    assert_eq!(rows[0].dy, 0.0);
+    assert!(
+        rows.last().is_some_and(|r| r.dy > 0.9 * g.gap_top()),
+        "the rows reach the end"
+    );
+    for row in &rows {
+        let (near, far) = g.gap(row.dy);
+        let (from, to) = row.ends();
+        assert!(
+            from >= near - 1e-3 && to <= far + 1e-3,
+            "{row:?} leaves {near} to {far}"
+        );
+        most = most.max(row.count);
+        // Every dot has the light of its own angle: full at 9 and 3 o'clock, nothing at the end.
+        for side in [-1.0_f32, 1.0] {
+            let paint = row.paint(g.tunnel, side, Color::WHITE);
+            let GradientKind::Linear { start, end } = paint.kind else {
+                panic!("a row fades along its length");
+            };
+            for j in 0..row.count {
+                let x = row.x + j as f32 * GAP_PITCH;
+                let at = g.tunnel.x + side * x;
+                let light = paint.sample((at - start.x) / (end.x - start.x)).a;
+                let from_side = row.dy.atan2(x).to_degrees();
+                let asked = (from_side / 58.0 * 90.0).to_radians().cos().powi(2);
+                assert!((light - asked).abs() < 0.01, "{row:?}, {x}: {light}, asked {asked}");
+                if from_side > 56.0 {
+                    assert!(light < 0.006, "{row:?}, {x}: {light} at the end");
+                    faint += 1;
+                }
+            }
+        }
+    }
+    assert!(faint >= 10, "{faint} dots at the ends");
     assert!((4..=16).contains(&most), "{most} dots in the longest row");
 }
