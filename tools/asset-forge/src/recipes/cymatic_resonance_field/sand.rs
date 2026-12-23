@@ -6,7 +6,7 @@
 //!
 //! The recipe settles the sand once and writes it to files, so the cluster loads a figure instead
 //! of computing it, and gets the same picture every time it is built.
-use super::{PlateView, CAP, CAP_COLLAR, GUIDE_FOOT, GUIDE_T, GUIDE_TOP, LIP_DR, LIP_T, NUT, WASHER};
+use super::{PlateView, CAP, CAP_COLLAR, LIP_DR, LIP_T, NUT, WASHER};
 use crate::img::Img;
 use std::f64::consts::{PI, TAU};
 
@@ -299,30 +299,13 @@ const SOFT: f32 = 12.0;
 /// how much their brightness differs, 95th over 5th percentile.
 const FACET: f32 = 0.25;
 const SPREAD: f32 = 1.5;
-/// Keeps the 95th percentile of the lit px under 0.667 (0.20 of the cluster's 0.30); above
-/// `KNEE` the light rolls off towards 1, the brightest glint.
-const LIGHT: f32 = 0.425;
+/// Puts the 95th percentile of the lit px at about 0.76; above `KNEE` the light rolls off towards
+/// 1, the brightest glint, which the cluster shows at 0.50. So the sand is 1.9 times lighter than
+/// on board r1.3, as Lead · Design asked there.
+const LIGHT: f32 = 0.489;
 const KNEE: f32 = 0.7;
 /// Sub-pixels to a px, each way.
 const FINE: usize = 4;
-
-/// What a picture of the sand is lit by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum By {
-    /// The plate's lamps ([`LAMPS`]).
-    Studio,
-    /// The lit cells of the lip alone, all round.
-    Ring,
-}
-
-/// The directions the ring's light is summed over, and what dry quartz gives back of the light
-/// that falls on it.
-const WAYS: usize = 24;
-const QUARTZ: f32 = 0.55;
-/// The light of a grain, as a share of the cells' own, that the ring's picture holds as 1. A real
-/// lamp is many times brighter than the sand it lights; the screen shows both within its range, so
-/// the sand gets more of the light than its share.
-const RING_FULL: f32 = 0.10;
 
 /// The angles a figure is drawn at, in degrees from rest. The cluster takes the one nearest to
 /// what the lateral force asks for and mirrors it for the other side. A figure of rings alone
@@ -339,26 +322,17 @@ fn cells() -> impl Iterator<Item = (usize, f32)> {
     })
 }
 
-/// The pictures of the sheet that the ring lights: the figure of the shift and the limiter's. All
-/// its cells are lit in those two states only.
-fn flooded() -> impl Iterator<Item = (usize, f32)> {
-    cells().filter(|(k, _)| *k >= MODES.len() - 2)
-}
-
 /// A view's figures at 1:1, as the cluster draws them: white, with the light in the alpha.
-pub fn sheet(v: &PlateView, figures: &[Vec<[f32; 2]>], glass: f32, by: By) -> Img {
+pub fn sheet(v: &PlateView, figures: &[Vec<[f32; 2]>], glass: f32) -> Img {
     let [w, h] = frame(v);
-    let cells: Vec<(usize, f32)> = match by {
-        By::Studio => cells().collect(),
-        By::Ring => flooded().collect(),
-    };
+    let cells: Vec<(usize, f32)> = cells().collect();
     let rows = cells.len().div_ceil(COLUMNS);
     let mut out = Img::from_fn(w * COLUMNS, h * rows, 4, |_, _| [1.0, 1.0, 1.0, 0.0]);
     for (i, (k, lean)) in cells.into_iter().enumerate() {
         let Some(grains) = figures.get(k) else {
             continue;
         };
-        let im = picture(v, k, grains, lean, glass, by);
+        let im = picture(v, k, grains, lean, glass);
         for y in 0..h {
             for x in 0..w {
                 out.set(i % COLUMNS * w + x, i / COLUMNS * h + y, 3, im.get(x, y, 0));
@@ -473,36 +447,13 @@ impl Heap {
         });
         steepest.atan().to_degrees()
     }
-
-    /// The light of the lip's cells on a grain: from every side, as high as the light guides stand
-    /// there over the grain and over the sand before it. Direction (on the heap's own axes) and
-    /// strength, the cells' light being 1.
-    fn ring(&self, v: &PlateView, tops: &[f32], g: [f32; 3]) -> Vec<([f32; 3], f32)> {
-        let r = v.r + LIP_DR - 0.5 * GUIDE_T;
-        let step = std::f32::consts::TAU / WAYS as f32;
-        (0..WAYS)
-            .map(|i| {
-                let az = i as f32 * step;
-                let along = g[0] * az.cos() + g[1] * az.sin();
-                let far = (along * along + r * r - g[0] * g[0] - g[1] * g[1]).max(0.0).sqrt() - along;
-                let up = |z: f32| ((z - g[2]) / far.max(1.0)).atan();
-                let foot = up(GUIDE_FOOT).max(self.horizon(tops, g, az).to_radians());
-                let top = up(v.lip_height() - GUIDE_TOP);
-                let el = 0.5 * (foot + top);
-                (
-                    [az.cos() * el.cos(), az.sin() * el.cos(), el.sin()],
-                    (top - foot).max(0.0) * step * QUARTZ * std::f32::consts::FRAC_1_PI,
-                )
-            })
-            .collect()
-    }
 }
 
 /// One figure as the driver sees it, turned by `lean` degrees on the plate: linear light over
 /// black, 1 being the brightest glint. The sand lies in ridges ([`Heap`]) under the plate's lamps;
 /// every grain is a ball with a facet of its own, seen at the view's tilt. `glass` is what the
 /// front of the lip lets through.
-pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f32, by: By) -> Img {
+pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f32) -> Img {
     let (sin_t, cos_t) = v.tilt_deg.to_radians().sin_cos();
     let [w, h] = frame(v);
     let turn = lean.to_radians();
@@ -520,35 +471,23 @@ pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f
         };
         let mut rng = Rng::of(100 + k, i);
         let normal = (-2.0 * (1.0 - rng.unit()).ln()).sqrt() * (TAU * rng.unit()).cos();
-        let full = match by {
-            By::Studio => LIGHT,
-            By::Ring => 1.0 / RING_FULL,
-        };
-        let own = (SPREAD.ln() / 3.29 * normal as f32).exp() * through * full;
+        let own = (SPREAD.ln() / 3.29 * normal as f32).exp() * through * LIGHT;
         let facet = {
             let (z, a) = (2.0 * rng.unit() as f32 - 1.0, rng.unit() as f32 * std::f32::consts::TAU);
             let flat = (1.0 - z * z).max(0.0).sqrt();
             [flat * a.cos(), flat * a.sin(), z]
         };
-        let (lamps, sky) = match by {
-            By::Studio => {
-                let lamps = LAMPS.map(|([az, el], power)| {
-                    let (az, el) = (az.to_radians(), el.to_radians());
-                    let hidden = heap.horizon(&tops, *g, az - turn);
-                    let open = ((el.to_degrees() + SOFT - hidden) / (2.0 * SOFT)).clamp(0.0, 1.0);
-                    ([az.cos() * el.cos(), az.sin() * el.cos(), el.sin()], power * open)
-                });
-                let open: f32 = (0..8)
-                    .map(|a| a as f32 * std::f32::consts::FRAC_PI_4)
-                    .map(|az| 1.0 - heap.horizon(&tops, *g, az).to_radians().sin())
-                    .sum();
-                (lamps.to_vec(), SKY / 8.0 * open)
-            }
-            By::Ring => {
-                let turned = |([x, y, z], power): ([f32; 3], f32)| ([x * cos - y * sin, x * sin + y * cos, z], power);
-                (heap.ring(v, &tops, *g).into_iter().map(turned).collect(), 0.0)
-            }
-        };
+        let lamps = LAMPS.map(|([az, el], power)| {
+            let (az, el) = (az.to_radians(), el.to_radians());
+            let hidden = heap.horizon(&tops, *g, az - turn);
+            let open = ((el.to_degrees() + SOFT - hidden) / (2.0 * SOFT)).clamp(0.0, 1.0);
+            ([az.cos() * el.cos(), az.sin() * el.cos(), el.sin()], power * open)
+        });
+        let open: f32 = (0..8)
+            .map(|a| a as f32 * std::f32::consts::FRAC_PI_4)
+            .map(|az| 1.0 - heap.horizon(&tops, *g, az).to_radians().sin())
+            .sum();
+        let sky = SKY / 8.0 * open;
         let r = 0.5 * GRAIN * (0.8 + 0.4 * rng.unit() as f32) * FINE as f32;
         let (cx, cy) = (
             (seen[0] + w as f32 * 0.5) * FINE as f32,
@@ -750,7 +689,7 @@ mod tests {
     fn the_light_of_the_sand_is_the_same_in_every_figure() {
         for v in &VIEWS {
             for k in 0..MODES.len() {
-                let im = picture(v, k, &figure(k), 0.0, 1.0, By::Studio);
+                let im = picture(v, k, &figure(k), 0.0, 1.0);
                 let mut lit: Vec<f32> = im.data.iter().copied().filter(|l| *l > 0.05).collect();
                 lit.sort_by(f32::total_cmp);
                 let at = |q: f32| lit[(q * (lit.len() - 1) as f32) as usize];
@@ -763,7 +702,7 @@ mod tests {
                     at(1.0),
                     lit.len()
                 );
-                assert!((0.5..0.667).contains(&at(0.95)), "{} {k}: {}", v.name, at(0.95));
+                assert!((0.6..0.8).contains(&at(0.95)), "{} {k}: {}", v.name, at(0.95));
                 assert!(at(1.0) <= 1.0);
             }
         }
@@ -773,7 +712,7 @@ mod tests {
     fn a_grain_is_as_high_as_it_is_wide_and_stays_off_the_nut() {
         for v in &VIEWS {
             let [w, h] = frame(v);
-            let im = picture(v, 0, &[[0.5, -0.3]], 0.0, 0.44, By::Studio);
+            let im = picture(v, 0, &[[0.5, -0.3]], 0.0, 0.44);
             let lit: Vec<(usize, usize)> = (0..w * h)
                 .map(|i| (i % w, i / w))
                 .filter(|&(x, y)| im.get(x, y, 0) > 0.05)
@@ -790,36 +729,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_ring_lights_the_outer_ends_of_the_bars() {
-        for v in &VIEWS {
-            let [w, h] = frame(v);
-            let cos = v.tilt_deg.to_radians().cos();
-            for k in [8, 9] {
-                let im = picture(v, k, &figure(k), 0.0, 1.0, By::Ring);
-                let mut rings = [(0.0_f32, 0usize); 3];
-                for y in 0..h {
-                    for x in 0..w {
-                        let l = im.get(x, y, 0);
-                        let at = [x as f32 - w as f32 * 0.5, (y as f32 - h as f32 * 0.5) / cos].map(|c| c / v.r);
-                        let r = at[0].hypot(at[1]);
-                        // Left and right of the plate only, where a ridge's height hardly moves it.
-                        if l > 0.004 && at[0].abs() > 0.6 * r {
-                            let zone = [0.7, 0.9].iter().filter(|e| r > **e).count();
-                            rings[zone] = (rings[zone].0 + l, rings[zone].1 + 1);
-                        }
-                    }
-                }
-                let mean = rings.map(|(sum, n)| sum / n.max(1) as f32);
-                let max = im.data.iter().copied().fold(0.0, f32::max);
-                println!("{} figure {k}: {mean:.3?}, max {max:.3}", v.name);
-                assert!(mean[2] > mean[1] && mean[1] > mean[0], "{} {k}: {mean:?}", v.name);
-                assert!(mean[2] > 2.5 * mean[0], "{} {k}: {mean:?}", v.name);
-                assert!((0.7..=1.0).contains(&max), "{} {k}: {max}", v.name);
-            }
-        }
-    }
-
     /// The ten figures of both views at 1:1, for the eye: `CRF_SHEET=<folder> cargo test ... sheet`.
     #[test]
     fn a_sheet_of_every_figure_on_request() {
@@ -830,12 +739,12 @@ mod tests {
             let [w, h] = frame(v);
             let mut sheet = Img::from_fn(w * 2 + 16, (h + 16) * 5, 1, |_, _| [0.0; 4]);
             for k in 0..MODES.len() {
-                let im = picture(v, k, &figure(k), 0.0, 0.44, By::Studio);
+                let im = picture(v, k, &figure(k), 0.0, 0.44);
                 sheet.paste(&im, (k % 2) * (w + 16), (k / 2) * (h + 16));
             }
-            // The cluster shows a grain's 1 at 0.30 linear.
+            // The cluster shows a grain's 1 at 0.50 linear.
             for v in &mut sheet.data {
-                *v = crate::img::srgb_encode(*v * 0.30);
+                *v = crate::img::srgb_encode(*v * 0.50);
             }
             crate::img::save_png(&sheet, &dir.join(format!("sand_{}.png", v.name)), false, true).unwrap();
         }
@@ -847,8 +756,6 @@ mod tests {
         // Eight figures with spokes at three angles, two of rings alone.
         assert_eq!(all.len(), 8 * 3 + 2);
         assert_eq!((all[0], all[3], all[4]), ((0, 0.0), (1, 0.0), (2, 0.0)));
-        let lit: Vec<(usize, f32)> = flooded().collect();
-        assert_eq!(lit, [(8, 0.0), (8, 10.0), (8, 20.0), (9, 0.0), (9, 10.0), (9, 20.0)]);
         for v in &VIEWS {
             let [w, h] = frame(v);
             assert!(
