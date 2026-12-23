@@ -1023,28 +1023,68 @@ mod tests {
         // The bridge covers them in the dash too, and all that lies lower than its back.
         const OVER: [&str; 4] = ["bridge", "ruby", "chaton", "staff"];
         const BACK: f32 = 222.0;
-        let shown = |sc: &Scene, top: f32| -> usize {
-            let im = crate::hero::sketch::draw(sc).expect("the sketch is drawn");
-            let rows = ((BACK - top) * sc.frame.scale) as usize;
-            let above = im.data.chunks_exact(4 * im.w).take(rows);
-            above.flat_map(|r| r.chunks_exact(4)).filter(|p| p[3] > 0.5).count()
+        let place = |p: &Part, q: &[f32; 3]| {
+            let (s, c) = p.rot.to_radians().sin_cos();
+            [q[0] * c - q[1] * s + p.at[0], q[0] * s + q[1] * c + p.at[1], q[2] + p.z]
         };
+        // On a plate stands all that shades it.
+        let of_one = |p: &Picture| p.spills.is_empty() && !p.file.starts_with("plate");
         for v in [COCKPIT, HOOD] {
-            // On a plate stands all that shades it.
-            let of_one = |p: &Picture| p.spills.is_empty() && !p.file.starts_with("plate");
-            for mut pic in all(&v).into_iter().filter(of_one) {
-                let top = pic.frame.y + pic.origin[1];
-                let mut sc = pic.scene();
-                sc.frame.scale = 1.0;
-                let alone = shown(&sc, top);
-                let round = |p: &&mut Part| p.seen == Seen::No && !OVER.iter().any(|o| p.name.contains(o));
-                for p in sc.parts.iter_mut().filter(round) {
-                    p.seen = Seen::Hole;
+            for pic in all(&v).into_iter().filter(of_one) {
+                let f = pic.frame;
+                let (w, h) = (f.w as usize, f.h as usize);
+                // How high the unseen parts reach over each px of the picture.
+                let mut over = vec![f32::MIN; w * h];
+                let round = |p: &&Part| p.seen == Seen::No && !OVER.iter().any(|o| p.name.contains(o));
+                for p in pic.parts.iter().filter(round) {
+                    match &p.shape {
+                        Shape::Mesh(m) => {
+                            for face in &m.faces {
+                                let empty = [f32::MAX, f32::MAX, f32::MIN, f32::MIN, f32::MIN];
+                                let b = face.iter().fold(empty, |b, &i| {
+                                    let [x, y, z] = place(p, &m.verts[i as usize]);
+                                    [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y), b[4].max(z)]
+                                });
+                                let px = |a: f32, b: f32, n: usize| {
+                                    (a.max(0.0) as usize).min(n)..(b.max(0.0).ceil() as usize).min(n)
+                                };
+                                for y in px(b[1] - f.y, b[3] - f.y, h) {
+                                    for x in px(b[0] - f.x, b[2] - f.x, w) {
+                                        over[y * w + x] = over[y * w + x].max(b[4]);
+                                    }
+                                }
+                            }
+                        }
+                        Shape::Lathe(profile) => {
+                            for (n, top) in over.iter_mut().enumerate() {
+                                let x = f.x + (n % w) as f32 + 0.5 - p.at[0];
+                                let y = f.y + (n / w) as f32 + 0.5 - p.at[1];
+                                let r = x.hypot(y);
+                                for e in profile.points.windows(2) {
+                                    let (a, b) = (&e[0], &e[1]);
+                                    if r >= a.r.min(b.r) && r <= a.r.max(b.r) {
+                                        *top = top.max(a.z.max(b.z) + p.z);
+                                    }
+                                }
+                            }
+                        }
+                        Shape::Extrude { .. } => panic!("{} {}", pic.file, p.name),
+                    }
                 }
-                let left = shown(&sc, top);
+                let (mut all, mut hidden) = (0, 0);
+                for p in pic.parts.iter().filter(|p| p.seen == Seen::Yes) {
+                    let Shape::Mesh(m) = &p.shape else { continue };
+                    for [x, y, z] in m.verts.iter().map(|q| place(p, q)) {
+                        let (c, r) = ((x - f.x) as usize, (y - f.y) as usize);
+                        if y + pic.origin[1] < BACK && x >= f.x && y >= f.y && c < w && r < h {
+                            all += 1;
+                            hidden += usize::from(over[r * w + c] > z + 0.5);
+                        }
+                    }
+                }
                 assert!(
-                    left * 100 >= alone * 99,
-                    "{}: {left} of {alone} px are left",
+                    hidden * 50 <= all,
+                    "{}: {hidden} of {all} points lie under what is not seen",
                     pic.file
                 );
             }
