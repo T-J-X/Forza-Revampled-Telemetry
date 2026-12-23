@@ -2,6 +2,9 @@
 
 ## Now
 
+- On 23 December the exposure change alone at 6a26dfe4 failed four daylight checks. Production at full256 used the same 24 raw Blender passes as full228. The highest 32 px p95 dropped to 0.1954, but the inner wall lost shading in the cockpit and compact views. Keep both sets for comparison.
+- Trials 259 to 266 isolated the key light on the smooth ABS wall. Lowering lamp power lost the required rim contrast. Keep the studio unchanged and use the gloss setting in trial266. At 48 samples the lowest measured edge ratio in the three front views was 7.48. The new test covers the daylight and lamp materials in all six sets. All 22 recipe tests and Clippy passed locally. Full resolution and the two extra light directions are pending.
+
 - 23 December, 08:22 UTC. The six sets from d660d3ec passed the complete-plate check and all 36 edge profiles. Corner checks then found a small bright patch at the lower left of the cockpit and hood. Its 32 px sample reached 0.305 at p95. The 100 × 80 check reached 0.098. The recipe keeps the capture and the film knee, with a softer response above it. Verify the new finish before requesting Asset check. The old and new light studies stay separate.
 - In `masters/v42/full228`, the wall proof corrects the ends of 596 reflected lines using the Blender shape. See `returns.png`, `verified244.log`, `static247.txt` and `highlights.json`. All six 15-state groups passed the overall stationary-light check. Inspect isolated strokes against the live series. No plate is connected to the running dash.
 
@@ -27,7 +30,7 @@
 
 ## Next action
 
-Use the checked GitHub build to verify the new corner response and all 36 edge profiles. Compare the six views, 18 light maps, 594 reflection samples and 90 switched stills with full228. File one hardware request if the new results hold.
+Use the checked GitHub build to verify the new corner response and all 36 edge profiles. Rebuild the 24 raw passes. Compare all six sets, 18 light maps, 594 reflection samples and 90 switched stills against full228 and full256. File one hardware request if the new results hold.
 
 ## Left, in order
 

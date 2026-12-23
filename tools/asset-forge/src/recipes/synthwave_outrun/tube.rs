@@ -69,6 +69,10 @@ const COUNT: usize = QUARTER * 4;
 const GLASS: f32 = 5.25;
 const SEAT: f32 = 4.4;
 
+// The wall catches the studio key at both lower corners. Keep its gloss
+// narrow, but return less light than the polished radius above it.
+pub(super) const RETURN_SPEC: f32 = 0.22;
+
 fn empty() -> Mesh {
     Mesh {
         verts: vec![],
@@ -374,7 +378,10 @@ impl Tube {
                 .named("light_trap")
                 .rough(0.27)
                 .set("spec", 0.18),
-            mat::matte([0.019, 0.019, 0.021]).named("abs_return").rough(0.17),
+            mat::matte([0.019, 0.019, 0.021])
+                .named("abs_return")
+                .rough(0.17)
+                .set("spec", RETURN_SPEC),
         ];
         if cabinet {
             shroud.extend([
@@ -691,6 +698,30 @@ mod tests {
                 let spec = seat["spec"].as_f64().unwrap();
                 assert!(spec > 0. && spec < 0.25);
                 assert!(seat["rough"].as_f64().unwrap() > return_wall["rough"].as_f64().unwrap());
+            }
+        }
+    }
+
+    #[test]
+    fn one_glossy_inner_wall_reflects_the_studio_and_the_tube() {
+        for view in VIEWS {
+            let stock = Path::new("stock");
+            for scene in [view.scene(stock), view.rim(stock)] {
+                let wall = &scene.parts[0].mats[1].v;
+                let reflected = wall["spec"].as_f64().unwrap();
+                assert!((reflected - 0.22).abs() < 1e-6);
+                assert!((wall["rough"].as_f64().unwrap() - 0.17).abs() < 1e-6);
+                assert!(reflected > scene.parts[0].mats[0].v["spec"].as_f64().unwrap());
+                let lamp = view.light(scene.clone());
+                let receiver = &lamp.parts[0].mats[1].v;
+                for field in ["kind", "name", "rough", "spec"] {
+                    assert_eq!(receiver[field], wall[field]);
+                }
+                // The lamp groups use neutral reflectance so they can be tinted independently.
+                let grey = 0.019 * (0.2126 + 0.7152) + 0.021 * 0.0722;
+                for c in 0..3 {
+                    assert!((receiver["color"][c].as_f64().unwrap() - grey).abs() < 1e-6);
+                }
             }
         }
     }

@@ -83,6 +83,7 @@ fn ledger(rows: &[String]) -> String {
     seeds {} and {} respectively, CreativeML Open RAIL++-M. \
     The two 16-bit relief maps keep local detail from an 8 px radius around each texel. \
     The three daylight keys get {DAYLIGHT:+.1} stops before the film knee. \
+    The glossy ABS return uses roughness 0.17 and specular level {:.2} in daylight and in all three lamp groups. \
     The corners roll off towards {WALL_LIMIT:.3} in linear light. Lamp returns stay at 0 EV. \
     The key moves 1.25 degrees each way, keeping one window on the curved glass. \
     Both slot masks are computed from one staggered triad and the measured scan profile.\n\n\
@@ -90,6 +91,7 @@ fn ledger(rows: &[String]) -> String {
     |---|---|---|---|---|---|---|\n{}\n",
         materials::P22.seed,
         materials::ABS.seed,
+        tube::RETURN_SPEC,
         rows.join("\n")
     )
 }
@@ -253,6 +255,7 @@ mod tests {
             "1.25 degrees",
             "+1.2 stops",
             "towards 0.196",
+            "specular level 0.22",
             "cabinet_k0.png",
             "small_rim_sill.png",
         ] {
