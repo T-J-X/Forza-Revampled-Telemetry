@@ -654,8 +654,6 @@ fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> 
     }
 }
 
-/// The plate's materials.
-
 /// The dash's metals, each neighbour with a finish of its own.
 mod m {
     use super::{mat, metal, Mat};
