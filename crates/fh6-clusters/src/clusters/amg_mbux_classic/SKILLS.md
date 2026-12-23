@@ -51,7 +51,7 @@ The constants are in the code. The real needle's own timing is unknown (Gaps). O
 | Limiter's block | `sig.limiter_light_on`; fan, zone and bar read `sig.limiter_held` | dark at the shift; warm white at 10 Hz, half on, lit on the first frame; 2 Hz breath with reduced flash; simply lit in the Steady style. No board frame shows the breath or the steady one yet | the kit | in code |
 | Gear | gear change | the shared `GearGlyph` on its tokens: 1.12 times as large at first. It slides a fifth of the tokens' 24 px, or it would cover the word over it or under it | text | in code |
 | Speed digits | speed | hold of 0.6 on the raw value | text, set close and centred as if it ended in a 0, so nothing moves while only the last figure counts | in code |
-| Small gauges | fuel, hottest tyre | 0.25 s smoothing; amber over 0.8 (tyre), under 0.15 (fuel) | kit, four segments a side | in code |
+| Small gauges | fuel, hottest tyre | 0.25 s smoothing; amber over 0.8 (tyre), under 0.15 (fuel) | kit, four segments and two hooks each | in code |
 | Trip figures | `Signals.trip` | counted per packet, also while another dash shows; the average is distance over driving time | text | in code (`page.rs`) |
 | Page change | parked for 2 s | a cut in one frame, as a digit changes | text | in code |
 | Highlights | nothing | the display hangs still in front of the driver and so does its light. The needle is lit alike from all sides, so no glint turns with it | the plate's one light | settled 2026-12-22 |

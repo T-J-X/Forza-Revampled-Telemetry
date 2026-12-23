@@ -1,5 +1,5 @@
-//! AmgMbuxClassic's layout and scales, from board v4.0
-//! (`D:\FH6\dashes\amg_mbux_classic\boards\v4_0\`). No `Painter` in here, so the tests
+//! AmgMbuxClassic's layout and scales, from board v4.1
+//! (`D:\FH6\dashes\amg_mbux_classic\boards\v4_1\`). No `Painter` in here, so the tests
 //! need no GPU.
 //!
 //! Board degrees run clockwise from 12 o'clock; the kit's angles run clockwise from 3 o'clock
@@ -51,6 +51,15 @@ pub(super) const GAUGE_LEFT: f32 = 212.8;
 pub(super) const GAUGE_RIGHT: f32 = 147.2;
 pub(super) const GAUGE_IN: f32 = 204.6;
 pub(super) const GAUGE_OUT: f32 = 209.8;
+/// Each end of the gauge turns in as a hook: how far it reaches over the well's wall, where on the rod
+/// it starts, and its width (degrees), as measured on the car.
+pub(super) const HOOK_IN: f32 = 200.7;
+pub(super) const HOOK_OUT: f32 = GAUGE_IN + 0.38 * (GAUGE_OUT - GAUGE_IN);
+pub(super) const HOOK: f32 = 0.85;
+/// The rim's lip ends short of the gauge: the dark slot between the two, from this radius and this
+/// wide (degrees), as measured on the car.
+pub(super) const SLOT_IN: f32 = 203.6;
+pub(super) const SLOT: f32 = 0.9;
 /// Fuel under this and a tyre over this warn.
 pub(super) const FUEL_LOW: f32 = 0.15;
 pub(super) const TYRE_HOT: f32 = 0.8;
@@ -455,6 +464,19 @@ mod tests {
         for pair in half.windows(2) {
             assert!(pair[0].to > pair[1].from, "the gaps between the segments");
         }
+    }
+
+    #[test]
+    fn a_gauges_hooks_stand_on_the_wells_wall_clear_of_the_marks() {
+        assert!(HOOK_IN > FACE_R && HOOK_IN < GAUGE_IN && HOOK_OUT < GAUGE_OUT);
+        // The figures of its marks stand 185.5 units out and are 24 high.
+        assert!(HOOK_IN - (185.5 + 12.0) > 3.0);
+        // The slot cuts the lip's whole height and stays off the scale, which starts 135 degrees out.
+        assert!(SLOT_IN * K < 217.4 && SLOT_IN > HOOK_IN && GAUGE_LEFT + SLOT < 225.0 - 6.0);
+        let ends = [segments(0.0)[0].from, segments(0.0)[3].to];
+        assert_eq!(ends, [GAUGE_LEFT, GAUGE_RIGHT]);
+        // The end of a full gauge is lit, the end of any other is not.
+        assert!(segments(1.0)[3].lit <= GAUGE_RIGHT && segments(0.99)[3].lit > GAUGE_RIGHT);
     }
 
     #[test]

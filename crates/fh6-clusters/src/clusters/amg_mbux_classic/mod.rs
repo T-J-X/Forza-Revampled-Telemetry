@@ -2,7 +2,7 @@
 //! Modern Digital 2027 family, cockpit.
 //!
 //! The Classic menu of the second-generation MBUX driver display on AMG cars, laid out after TJX's
-//! own twin-gauge picture and built to board v4.0 (`D:\FH6\dashes\amg_mbux_classic\boards\v4_0\`).
+//! own twin-gauge picture and built to board v4.1 (`D:\FH6\dashes\amg_mbux_classic\boards\v4_1\`).
 //! It is a picture behind black glass, and what stands round it is real: a metal frame, and for each
 //! dial a machined rim with a well under it, rendered in one scene. Speed stands in the left dial and
 //! the gear in the right one. A needle of glowing red acrylic runs over a fan of hairlines in each and

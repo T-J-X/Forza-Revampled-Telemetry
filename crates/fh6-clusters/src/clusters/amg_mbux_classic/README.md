@@ -2,7 +2,7 @@
 
 Catalog row 61 · `ClusterTheme::AmgMbuxClassic` (config value `"AmgMbuxClassic"`) · Supercar category · target `recreation` · Modern Digital 2027 family · cockpit.
 
-Status: **in build** (board v4.0, 2026-12-22; see [TASK.md](TASK.md)). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **in build** (board v4.1, 2026-12-23; see [TASK.md](TASK.md)). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## What it shows
 The Classic menu of the AMG driver display, laid out after TJX's own twin-gauge picture. The left dial is the speedometer with the digital speed in it, the right one the rev counter with the gear in it. Each stands in a machined rim with a well under it. A needle of glowing red runs in each, throws its light on the rim and leaves the hairlines behind it lit. A rod of light in the foot of a rim is a gauge: fuel on the left, the hottest tyre on the right. Between the dials, on an open page between two thin lines, stand this car's trip, `P R N D` and the logo of the car being driven, or the driver's own name. One dark landscape runs on behind all of it, under black cover glass in a satin metal frame. The OSD's housing switch takes that frame away; the dials keep their rims.

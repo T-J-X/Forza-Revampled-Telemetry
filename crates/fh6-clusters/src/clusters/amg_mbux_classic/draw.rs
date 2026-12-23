@@ -1,4 +1,4 @@
-//! How AmgMbuxClassic is drawn: the light and the print of board v4.0. Every size, place and level
+//! How AmgMbuxClassic is drawn: the light and the print of board v4.1. Every size, place and level
 //! is the board's; what belongs to a scale is in [`super::geom`].
 //!
 //! The board blends its opacities in sRGB and the kit blends in linear light, so a board opacity
@@ -560,8 +560,8 @@ impl AmgMbuxClassic {
         p.fill(&band(ZONE_OUT - 3.0, ZONE_OUT, from, A0 + SWEEP), line);
     }
 
-    /// The gauge on the glass rod in a rim's foot: four segments that fill from the left, its marks, its
-    /// icon and its name. With no data it stays dim and empty.
+    /// The gauge on the glass rod in a rim's foot: four segments that fill from the left, a hook at each
+    /// end, its marks, its icon and its name. With no data it stays dim and empty.
     fn draw_tank(&self, p: &mut Painter<'_>, kind: Tank) {
         let ink = &self.inks;
         let (gauge, marks, warn): (_, _, fn(f32) -> bool) = match kind {
@@ -589,9 +589,26 @@ impl AmgMbuxClassic {
                 p.fill(&band(GAUGE_IN, GAUGE_OUT, s.lit, s.from), rod(light));
             }
         }
-        if kind == Tank::Tyre {
+        // A hook has the light that reaches it. The hot end is always red.
+        let end = |at: f32| {
+            if last.is_some_and(|s| s.lit <= at) {
+                light
+            } else {
+                edge
+            }
+        };
+        let right = if kind == Tank::Tyre {
             let red = if on { ink.red } else { thin(ink.red, 0.45) };
             p.fill(&band(GAUGE_IN, GAUGE_OUT, GAUGE_RIGHT, GAUGE_RIGHT + 5.6), rod(red));
+            red
+        } else {
+            end(GAUGE_RIGHT)
+        };
+        for (at, color) in [(GAUGE_LEFT - HOOK, end(GAUGE_LEFT)), (GAUGE_RIGHT, right)] {
+            p.fill(&band(HOOK_IN, HOOK_OUT, at, at + HOOK), color);
+        }
+        for at in [GAUGE_LEFT, GAUGE_RIGHT - SLOT] {
+            p.fill(&band(SLOT_IN, GAUGE_OUT, at, at + SLOT), ink.black);
         }
         let mark = |color: Color| self.mark_face().at(24.0, if on { color } else { ink.print_off });
         // The 1 is so thin that it needs the numerals' light.
