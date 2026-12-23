@@ -61,3 +61,14 @@ Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). T
 
 ### 2026-12-22 · The limiter look holds through a bounce
 Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The pills and the shared cue: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). The cue climbs once and stays, where it fell back with every bounce. The bead and the ribbon stay at the peak of the bounce (`Signals::light_rpm`); the rpm figure shows the revs as they are. Everything that holds ends on one frame when the revs fall more than 10% under the limiter (Lead · Design, 12:23 UTC). New tests: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear) and `assert_rev_light_stays_through_a_bounce`. No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead · Design, 2026-12-22 14:24 UTC: "PASS for BoschDdu, ValkyrieLmp1, VisionSpatialGlass, LiquidGlass and TeslaAdas, with five terms for the code."). Until now all 16 cabochons flashed on the limiter, in the colour of the shift.
+- Shift: the cabochons take the paler shift lamp (`Palette::shift_lamp`). The plain colour was darker than the build-up before it (RL11).
+- Limiter: 14 cabochons turn the alarm red and hold. The two over the gear go dark, and in each a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
+- As before, the 16 fuse into one bar of glass on the limiter, and the bead turns white with a red halo.
+- While the cabochons stand apart each is a draw of its own. As one shape every pixel of the strip paid for all 16, and the dash went over 0.5 ms on the card.
+- The gear no longer pulses on the limiter, in any style.
+- In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the two white cores stand on the figures' black while the limiter holds, so that they show over a bright bonnet in the hood view too. In the top gear the cabochons go dark on the frame the look ends, where stage lights came on again for two frames.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\LiquidGlass\`, Penpot page "08 · Limiter look".

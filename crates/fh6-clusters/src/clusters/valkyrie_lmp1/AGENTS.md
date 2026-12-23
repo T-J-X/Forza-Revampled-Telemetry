@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit 1440 x 560 at (1920, 1835); hood 1760 x 400 at (1920, 1760) |
 | Design hat | 3B |
 | Penpot page | `07 · ValkyrieLmp1`, `0642f537-df59-8061-8008-fdd5a2ae4179` (board v3 at y 15600, v3.1 chin at y 18000) |
-| Branch and PR | none of its own; merged as PR 19. The rework starts a new `claude/rework-*` branch. The coordinator's `claude/limiter-style` (PR 177, not merged on 2026-12-22) also changes this dash |
+| Branch and PR | none of its own; merged as PR 19. The rework starts a new `claude/rework-*` branch. The coordinator's `claude/limiter-look-strip` (PR 231, 2026-12-22) gives this dash its limiter look |
 
 ## Who you are
 
@@ -70,9 +70,8 @@ The wheel's own lights and the counter. This is what the code on `main` shows to
 | Rest | ten smoked lenses, unlit; the counter's arc at the rpm; a dim red band from the shift point to the end of the scale |
 | Build-up | from 75% of the shift point the lenses fill from the outside in; the tunnel's seven rings light one after the other, from the gear outwards |
 | Shift | all ten lenses steady in `shift`; they let go 120 rpm lower |
-| Limiter | all ten lenses strobe at 10 Hz; the red band and the tunnel are full and steady; the gear pulses at 2 Hz after 0.5 s |
+| Limiter | eight lenses turn the alarm red and hold; the two over the gear go dark, and in each a white core of at most 42 px flashes at 10 Hz, breathes at 2 Hz or stays lit, as the driver chose; the red band and the tunnel are full and steady; the gear stands still |
 
-- The strobe breaks the 42 px rule: one lens is 76 px wide, and all ten flash.
 - The tunnel's last ring lights at 91.5% of the limiter (`mod.rs`), before the shift point and not with the lights.
 - In top gear the shift look stays off; the limiter still shows.
 
