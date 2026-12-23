@@ -398,13 +398,20 @@ impl Place {
         let stop = self.brake * (1.0 - k) + stop;
         // Two trails share the light of one.
         let apart = if k < Self::PARTED { 1.0 } else { 0.5 * (1.0 + k) };
-        let level = |share: f32| (self.lamp + (apart * share.max(1e-4)).log2()).max(LOW);
+        let level = |share: f32| {
+            if share > 1e-4 {
+                (self.lamp + (apart * share).log2()).max(LOW)
+            } else {
+                LOW
+            }
+        };
+        let hot = level(self.shift * (1.0 - stop));
         Lamps {
             white: level(white * (1.0 - self.shift)),
-            hot: level(self.shift * (1.0 - stop)),
+            hot,
             ember: level((1.0 - white) * (1.0 - stop) * (1.0 - self.shift) * tail),
             stop: level(stop),
-            glow: level(self.shift * (1.0 - stop)),
+            glow: hot,
         }
     }
 

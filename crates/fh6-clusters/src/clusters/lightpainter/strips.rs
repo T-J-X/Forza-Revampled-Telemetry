@@ -80,7 +80,47 @@ fn cross(ends: [At; 2], column: f32, rows: [f32; 2], light: [f32; 3], cover: f32
 /// sees the side of a stone that faces the road.
 fn outside(s: &Spot, side: f32) -> f32 {
     let (left, ahead) = s.lens();
-    (side * left - s.shot.half) / left.hypot(ahead).max(1e-3)
+    (side * left - s.shot.half) / (left * left + ahead * ahead).sqrt().max(1e-3)
+}
+
+/// The light on the side of a stone that faces the road, or on its back.
+fn stone(s: &Spot, edge: usize, near: bool) -> [f32; 3] {
+    if near {
+        s.place.stone_away()
+    } else {
+        s.place.stone(SIDES[edge].0)
+    }
+}
+
+/// What stands beside an edge of the road at one place.
+#[derive(Debug, Clone, Copy, Default)]
+struct Beside {
+    /// See [`outside`].
+    outside: f32,
+    /// The light on the side of a stone that the lens sees, and on the slope.
+    stone: [f32; 3],
+    slope: [f32; 3],
+}
+
+impl Beside {
+    fn of(s: &Spot) -> [Self; 2] {
+        let outside = SIDES.map(|(_, side)| outside(s, side));
+        if s.place.cover <= 0.0 {
+            return outside.map(|outside| Self {
+                outside,
+                ..Self::default()
+            });
+        }
+        let slope = s.place.verge();
+        std::array::from_fn(|e| {
+            let faces = ((outside[e] + 0.45) / 0.45).clamp(0.0, 1.0).powi(2);
+            Self {
+                outside: outside[e],
+                stone: stone(s, e, outside[e] > 0.0),
+                slope: slope.map(|v| v * faces),
+            }
+        })
+    }
 }
 
 /// Light on the road at one place, from edge to edge.
@@ -164,8 +204,9 @@ pub fn paint(ink: &mut impl Ink, road: &Road, view: &View) {
 struct Picture<'a> {
     view: &'a View,
     spots: &'a [Spot],
-    /// The road's edges at each place, the driver's left one first.
+    /// The road's edges at each place, the driver's left one first, and what stands beside them.
     edges: [[At; 2]; Road::MOST],
+    beside: [[Beside; 2]; Road::MOST],
     /// The lines of the front lamps, then of the rear ones, the driver's left one first.
     rails: [[[Rail; Road::MOST]; 2]; 2],
     /// How much light the front and the rear lamps left at each place.
@@ -175,13 +216,16 @@ struct Picture<'a> {
 impl<'a> Picture<'a> {
     fn new(spots: &'a [Spot], view: &'a View) -> Self {
         let mut edges = [[(Vec2::ZERO, 0.0); 2]; Road::MOST];
-        for (e, s) in edges.iter_mut().zip(spots) {
+        let mut beside = [[Beside::default(); 2]; Road::MOST];
+        for ((e, b), s) in edges.iter_mut().zip(&mut beside).zip(spots) {
             *e = SIDES.map(|(_, side)| s.at(view, side * s.shot.half, 0.0));
+            *b = Beside::of(s);
         }
         let mut p = Self {
             view,
             spots,
             edges,
+            beside,
             rails: [[[Rail::default(); Road::MOST]; 2]; 2],
             lamps: [[Lamps::OUT; Road::MOST]; 2],
         };
@@ -323,23 +367,20 @@ impl<'a> Picture<'a> {
         const LEAST: f32 = 0.0017;
         const SMALL: f32 = 1.5;
         for (e, (_, side)) in SIDES.into_iter().enumerate() {
-            let light = |s: &Spot| {
-                let faces = ((outside(s, side) + 0.45) / 0.45).clamp(0.0, 1.0).powi(2);
-                s.place.verge().map(|v| v * faces)
-            };
+            let light = |i: usize| self.beside[i][e].slope;
             self.lay(
                 ink,
                 pieces.clone(),
                 Spot::PERIOD,
                 |i| {
-                    let shows = self.mean(i, |s| s.scale) > SMALL && self.most(i, |s| light(s)[0]) > LEAST;
+                    let shows = self.mean(i, |s| s.scale) > SMALL && light(i)[0].max(light(i + 1)[0]) > LEAST;
                     shows.then(|| atlas::pick(&HILL, self.along(i, e)))
                 },
                 |i, level, metre| {
                     let (s, c) = (&self.spots[i], atlas::VERGE[level]);
                     let foot = s.at(self.view, side * (s.shot.half + TO[0]), TO[1]);
                     let rows = [c.y + 0.5, c.y + c.h - 0.5];
-                    let light = light(s).map(|v| v / SLOPE);
+                    let light = light(i).map(|v| v / SLOPE);
                     cross(
                         [self.edges[i][e], foot],
                         c.x + metre * HILL[level],
@@ -366,9 +407,9 @@ impl<'a> Picture<'a> {
         } else {
             [(0.0, 0.0), (0.05, SHOWN)]
         };
-        for (e, (hand, side)) in SIDES.into_iter().enumerate() {
+        for (e, (_, side)) in SIDES.into_iter().enumerate() {
             let scale = |i: usize| {
-                let out = self.mean(i, |s| outside(s, side));
+                let out = 0.5 * (self.beside[i][e].outside + self.beside[i + 1][e].outside);
                 let scale = self.mean(i, |s| s.scale);
                 let shows = out.abs() > EDGE_ON && (out > 0.0) == near && (!near || scale > SMALL);
                 (shows && self.most(i, |s| s.place.cover) > 0.0).then_some(scale)
@@ -384,21 +425,29 @@ impl<'a> Picture<'a> {
                 Spot::PERIOD,
                 |i| {
                     let level = atlas::pick(&STONE, (0.8 * scale(i)?).max(0.7 * self.along(i, e)));
-                    let strong = || self.mean(i, |s| luminance(s.place.stone(hand))) > STRONG;
-                    Some((if near { 2 } else { usize::from(strong()) }, level))
+                    let light = |i: usize| luminance(self.stone(i, e, near));
+                    let strong = !near && 0.5 * (light(i) + light(i + 1)) > STRONG;
+                    Some((if near { 2 } else { usize::from(strong) }, level))
                 },
                 |i, (picture, level), metre| {
                     let (s, c) = (&self.spots[i], atlas::STONES[picture][level]);
                     let ends = [low, high].map(|(out, up)| s.at(self.view, side * (s.shot.half + out), up));
-                    let light = if near {
-                        s.place.stone_away().map(|v| v / TOP)
-                    } else {
-                        s.place.stone(hand).map(|v| v / FACE)
-                    };
+                    let mean = if near { TOP } else { FACE };
+                    let light = self.stone(i, e, near).map(|v| v / mean);
                     let cover = solid(s.place.cover, near);
                     cross(ends, c.x + metre * STONE[level], [c.y, c.y + c.h], light, cover)
                 },
             );
+        }
+    }
+
+    /// The light on one side of the stones at a place.
+    fn stone(&self, i: usize, edge: usize, near: bool) -> [f32; 3] {
+        let b = &self.beside[i][edge];
+        if (b.outside > 0.0) == near {
+            b.stone
+        } else {
+            stone(&self.spots[i], edge, near)
         }
     }
 
