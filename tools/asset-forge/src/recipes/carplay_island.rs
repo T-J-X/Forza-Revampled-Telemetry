@@ -1,36 +1,35 @@
 //! CarplayIsland bespoke assets (`assets/clusters/carplay_island/`, ledger
-//! `assets/clusters/carplay_island/ASSETS.md`), set `carplay_island`. The glass is maths in the
-//! kit (`fh6_kit::OpticalGlass`, `docs/specs/optics.md`); these assets are what it reflects.
+//! `assets/clusters/carplay_island/ASSETS.md`), set `carplay_island`. Everything solid round the
+//! dash's light and print comes out of one studio, that of TJX's film render ([`scene`]): metal,
+//! wells and glass. The dash draws the rest live, between these pictures.
 //!
 //! Order (ComfyUI first, Blender last):
 //! - **Cabin plate (ComfyUI, SDXL):** a 4096 × 2048 seamless panorama of a dark car cabin at
 //!   night with a few warm practical lights, with the grain that SDXL drew ([`own_grain`]). It
-//!   hangs on the cyclorama of the studio, so the glass shows it only as faint detail between
-//!   the lights.
-//! - **Studio environment (Blender):** six 4096 px cube faces from the cluster's position,
-//!   resampled to one octahedral map: the four soft boxes of board R8.1 (key high on the left,
-//!   kick on the right, two weak fills) and the family's horizon ring with its lobe at the key.
-//! - **Dial bodies (Blender, [`dial`]):** the turned aluminium seat, its dark nickel lip and the
-//!   scale's channel, for the rev dial (with its engraved legend), the speed dial and the compact
-//!   layout's dial, each at the virtual light's rest azimuth and its ±25° swing; and the scale's
-//!   own light on the channel and in the bevel of the lip, which the dash opens up to the value.
-//!   One picture for each dial holds all four ([`body`]): the dash draws it in one fill.
-//! - **Plan-view car (Blender, [`car`]):** a generic grand tourer at the same three lights, two
+//!   hangs behind the driver in the scene, out of focus, and every glass mirrors its own piece of it.
+//! - **Dials (Blender, [`dial`]):** two for each layout, each a well under a crystal, at the virtual
+//!   light's rest azimuth and its ±25° swing. Two pictures come of one dial. Its body holds the metal
+//!   under the three lights and the scale's own light in one ([`body`]): the dash draws it over the
+//!   light it opens up to the value. Its cover holds what the crystal mirrors and the shadow the rim
+//!   throws on the print ([`cover`]): the dash draws it over the figures, so they stand behind glass.
+//! - **Pane and light bar (Blender, [`glass`]):** two thick slabs under the same three lights, as
+//!   the light they mirror ([`mirrored`]), and the light in the bar ([`rod_light`]).
+//! - **Plan-view car (Blender, [`car`]):** a generic grand tourer at three lights of its own, two
 //!   thin strips over its flanks among them, and its brake lamps alone.
 //!
-//! Every picture that never moves is held to the shared plate gate (`hero::gate`), and a build with
-//! a fault ends in an error that names them all.
+//! No figure and no letter is in any picture: the dash prints them all.
 //!
-//! The studio script and the octahedral step are Liquid Glass's (`liquid_glass::STUDIO`, panels as
-//! data, with boxes whose ends fade), so the two studios differ only in their lights and their
-//! plate; the plate is a panorama of the shared texture step (`hero::texture::make_panorama`). The
-//! dash draws a procedural fallback for every file that is missing.
+//! Every picture that never moves is held to the shared plate gate (`hero::gate`), and a build with
+//! a fault ends in an error that names them all. The plate is a panorama of the shared texture step
+//! (`hero::texture::make_panorama`). The dash draws a stand-in for every file that is missing.
 //!
 //! `cargo run --release -p asset-forge -- --masters carplay_island build --set carplay_island`
 //! (hold the local GPU lock while a render is stale). The masters go to the `--masters` folder
 //! (`D:\FH6\dashes\carplay_island\masters\`).
 mod car;
 mod dial;
+mod glass;
+mod scene;
 
 use crate::blender;
 use crate::ctx::Ctx;
@@ -41,7 +40,6 @@ use crate::hero::tile::{self, Wrap};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use crate::procedural::blur;
-use crate::recipes::liquid_glass;
 use serde_json::json;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -66,131 +64,120 @@ const PLATE_WIDTH: usize = 4096;
 /// Half-width of the band round its seam that the cabin plate takes from the shared panorama
 /// step, as a share of the width: all that the step paints again (0.08), under the solid part.
 const SEAM_KEPT: f32 = 0.13;
-/// Radiance of the plate's white on the cyclorama: a second, fainter reflection inside the first
-/// one, which makes the cut edges read as thick glass. Well under the key's.
-const PLATE_RADIANCE: f32 = 1.5;
-/// Blur of the plate (px of its 4096): a cut edge is a few pixels wide, and the lamps and lines of
-/// a sharp cabin would stand in it as specks.
+/// Blur of the plate (px of its 4096): the cabin lies far out of focus, and the lamps and lines of a
+/// sharp one would stand in the glass as specks.
 const PLATE_SOFTEN_PX: f32 = 28.0;
-/// How much of the plate's colour survives on the cyclorama (asset check A4: a warm cabin must not
-/// tint the glass at environment gain 16). The plate is a neutral dark cabin.
+/// How much of the plate's colour survives in the glass (asset check A4: a warm cabin must not tint
+/// it). The plate is a neutral dark cabin.
 const PLATE_KEEP_COLOUR: f32 = 0.12;
 
-/// Cube face size, field of view (wider than 90° so bilinear taps never leave a face), Cycles
-/// samples and seed.
-const FACE_SIZE: usize = 4096;
-const FACE_FOV_DEG: f32 = 94.0;
-const STUDIO_SAMPLES: u32 = 256;
-const BLENDER_SEED: u64 = 18_301;
-
-/// A soft box of the studio in the kit's environment frame (x right, y down the screen, z at the
-/// viewer): the direction of its centre, its long side, its half size in tangent units, how far in
-/// from its two ends its light has risen to full (tangent units), and its radiance.
-struct SoftBox {
-    name: &'static str,
-    centre: [f32; 3],
-    along: [f32; 3],
-    half: [f32; 2],
-    ends: f32,
-    radiance: f32,
-}
-
-/// Board R8.1's studio: the key high on the left, the kick on the right that closes the far rims,
-/// and two weak fills. A straight rim mirrors one direction along its whole length, so a highlight
-/// can only begin and end where the rim turns: each box fades towards its ends, and the light dies
-/// away in the corners instead of being cut off. No box covers another, because the dark border of
-/// one would cut a hard edge into its neighbour's light.
-const PANELS: [SoftBox; 4] = [
-    // From 173 to -73 degrees round the screen (clockwise from 3 o'clock): the left rim, the
-    // corner it is brightest in and the top rim.
-    SoftBox {
-        name: "key",
-        centre: [-0.602, -0.718, 0.45],
-        along: [0.766, -0.643, 0.0],
-        half: [1.38, 0.28],
-        ends: 0.7,
-        radiance: 2.3,
-    },
-    // From -62 to 22 degrees: the right rim.
-    SoftBox {
-        name: "kick",
-        centre: [0.893, -0.325, 0.42],
-        along: [0.342, 0.940, 0.0],
-        half: [0.82, 0.24],
-        ends: 0.5,
-        radiance: 1.3,
-    },
-    // From 118 to 172 degrees: the corner at the bottom left.
-    SoftBox {
-        name: "left",
-        centre: [-0.778, 0.545, 0.42],
-        along: [0.574, 0.819, 0.0],
-        half: [0.46, 0.24],
-        ends: 0.36,
-        radiance: 0.36,
-    },
-    // From 26 to 114 degrees: the bottom rim.
-    SoftBox {
-        name: "low",
-        centre: [0.325, 0.893, 0.42],
-        along: [0.940, -0.342, 0.0],
-        half: [0.88, 0.24],
-        ends: 0.6,
-        radiance: 0.55,
-    },
-];
-/// Softness of every box's two long edges, in tangent units.
-const PANEL_SOFT: f32 = 0.10;
-
-/// The one line of `liquid_glass::STUDIO` this studio changes, and what it becomes: the same soft
-/// border on the long edges, and ends that fade over `ends`.
-const EVEN_BORDER: &str = "    fade = smooth(0.0, 2.0 * float(p['soft']), edge)\n";
-const FADING_ENDS: &str = "    fade = (smooth(0.0, 2.0 * float(p['soft']), np.minimum(V, 1.0 - V) * 2.0 * hy)\n            * smooth(0.0, float(p['ends']), np.minimum(U, 1.0 - U) * 2.0 * hx))\n";
-
-/// Liquid Glass's studio script with boxes whose ends fade.
-fn studio_script() -> String {
-    liquid_glass::STUDIO.replacen(EVEN_BORDER, FADING_ENDS, 1)
-}
-
-/// The horizon ring: a faint outline on the steepest facets, its bright lobe at the key's azimuth
-/// and a cooler one at the kick's.
-const RING_ELEV_DEG: f32 = 9.0;
-const RING_BASE: f32 = 0.36;
-const RING_KEY: [f32; 3] = [2.0, 2.0, 2.0];
-const RING_FAR: [f32; 3] = [0.79, 0.88, 0.98];
-const RING_KEY_AZ_DEG: f32 = -130.0;
-const RING_FAR_AZ_DEG: f32 = -10.0;
-const RING_POWER: f32 = 6.0;
-
-/// The dial pictures cover 500 × 500 4K pixels round the dial's centre and are rendered at 4 times
-/// that; the car's covers 2.30 × 4.90 m, 310 px long, rendered at 8 times.
+/// The dial pictures cover 500 × 500 4K pixels round the dial's centre, the pane's and the bar's a
+/// little more than the glass, all rendered at 4 times that; the car's covers 2.30 × 4.90 m, 310 px
+/// long, rendered at 8 times.
 const DIAL_PX: usize = 500;
-const DIAL_SCALE: usize = 4;
+const SCALE: usize = 4;
 const CAR_PX: [usize; 2] = [146, 310];
 const CAR_SCALE: usize = 8;
 const CAR_VIEW_M: [f32; 2] = [2.308, 4.90];
-const DIAL_SEED: u64 = 18_411;
+const SCENE_SEED: u64 = 18_411;
 const CAR_SEED: u64 = 18_401;
-/// 16 to 64 render pixels make one of the picture's, and each takes this many samples.
-const PART_SAMPLES: u32 = 192;
-/// The virtual light's swing, rest first: degrees for the dials, metres of the key for the car,
+/// 64 render pixels make one of the car's, and each takes this many samples. In the studio 16 make one of
+/// a dial's or the pane's.
+const CAR_SAMPLES: u32 = 192;
+const STUDIO_SAMPLES: u32 = 64;
+/// The virtual light's swing, rest first: degrees for dials and glass, metres of the key for the car,
 /// whose light rests right of the centre line. A wider swing would flatten the car on one side
 /// and lose it on the other.
-const DIAL_SWINGS_DEG: [f32; 3] = [0.0, -25.0, 25.0];
+const SWINGS_DEG: [f32; 3] = [0.0, -25.0, 25.0];
 const CAR_SWINGS_M: [f32; 3] = [0.0, -0.35, 0.35];
-/// The legend engraved on the rev dial's seat, in the dash's face.
-const LEGEND: &str = "RPM \u{d7} 1000";
-const LEGEND_FONT: &str = "assets/fonts/inter-tight/InterTight[wght].ttf";
+/// The film's exposure is −3 stops. Under the caps for parts that never move the metal takes 1.1 stops
+/// less, and the glass, which is darker, as much as the film.
+const DIAL_EXPOSURE: f32 = -4.1;
+const GLASS_EXPOSURE: f32 = -3.0;
 
-/// The three dial bodies: name, the crests of the channel's outer and inner wall (4K px), whether
-/// the legend is engraved, whether this run also renders the scale's light; a dial without its own
-/// takes the one before it. Both dials of the full layout share one light, so it comes from the
-/// one without the legend, which would catch it.
-const DIALS: [(&str, f32, f32, bool, bool); 3] = [
-    ("speed", 207.9, 127.9, false, true),
-    ("rev", 207.9, 127.9, true, false),
-    ("compact", 193.0, 139.0, false, true),
+/// The two dials of one layout, which differ only in where they stand: the light in their scales is
+/// one picture.
+struct Pair {
+    name: &'static str,
+    /// The outer and the inner edge of the scale's glass (4K px).
+    scale: (f32, f32),
+    /// Each dial and its centre: x right, y up from the middle of the dash (4K px).
+    dials: [(&'static str, f32, f32); 2],
+}
+const PAIRS: [Pair; 2] = [
+    Pair {
+        name: "full",
+        scale: (204.4, 131.6),
+        dials: [("speed", -472.0, 30.0), ("rev", 472.0, 30.0)],
+    },
+    Pair {
+        name: "compact",
+        scale: (189.5, 142.7),
+        dials: [("compact_speed", -352.0, -38.0), ("compact_rev", 352.0, -38.0)],
+    },
 ];
+
+/// The two slabs of glass: centre, size and, for the pane, the radius of its corners (4K px, y up).
+const PANE: [f32; 5] = [0.0, 18.0, 426.0, 396.0, 58.0];
+const BAR: [f32; 4] = [0.0, 290.0, 184.0, 40.0];
+/// What their pictures cover, round their centres. The bar's also serves the compact layout, where it
+/// stands a third larger, so it is kept at twice its size.
+const PANE_PX: [usize; 2] = [446, 416];
+const BAR_PX: [usize; 2] = [208, 64];
+const BAR_KEPT: usize = 2;
+/// How wide the edge of the pane rolls, and how far it drops (4K px).
+const PANE_EDGE: [f32; 2] = [15.0, 13.0];
+/// The slabs of glass, and how many pixels of its picture the dash keeps for one of the screen.
+const SLABS: [(&str, usize); 2] = [("pane", 1), ("bar", BAR_KEPT)];
+/// A lamp over the two slabs, which are rendered under each one alone: a new balance needs no new render.
+struct Lamp {
+    /// Its name in the scene.
+    name: &'static str,
+    /// How much of it each of the [`SLABS`] mirrors, as a multiple of what the scene has it at.
+    share: [f32; 2],
+    /// Whether it moves when the light swings.
+    swings: bool,
+}
+/// The long soft boxes over the upper left and the lower right corner of each slab and the thin ones in
+/// the middle of them, the film's key, its skies and walls, the ceiling over the dash and the cabin.
+const LAMPS: [Lamp; 8] = [
+    Lamp::new("soft_w", [1.6, 1.0]),
+    Lamp::new("soft_c", [2.2, 1.4]),
+    Lamp::new("line_w", [0.6, 0.5]),
+    Lamp::new("line_c", [1.0, 0.6]),
+    Lamp::new("key", [1.0, 1.0]),
+    Lamp::new("room", [0.2, 0.2]),
+    Lamp::new("ceiling", [0.25, 0.15]),
+    Lamp {
+        swings: false,
+        ..Lamp::new("cabin", [0.5, 0.3])
+    },
+];
+
+impl Lamp {
+    const fn new(name: &'static str, share: [f32; 2]) -> Self {
+        Self {
+            name,
+            share,
+            swings: true,
+        }
+    }
+
+    /// The picture of `slab` under this lamp alone, with the light at place `k` of [`SWINGS_DEG`].
+    fn file(&self, slab: &str, k: usize) -> String {
+        format!("{slab}_{}_{}.png", self.name, if self.swings { k } else { 0 })
+    }
+}
+/// The light in the bar: how far its end stands inside the glass's, how thick the light guide is,
+/// and what its picture covers: that much beyond the end, the end itself, and a piece of the even
+/// middle for the dash to stretch.
+const BAR_INSET: f32 = 16.0;
+const BAR_LIGHT: f32 = 12.0;
+/// How brightly the light guide shines out of its sides, onto the bed that lights the glass round it.
+const BAR_SIDE: f32 = 1.0;
+const LIGHT_OUT: usize = 28;
+const LIGHT_END: usize = 16;
+const LIGHT_MIDDLE: usize = 40;
 
 /// Exposure and roll-off of the parts that never move, on linear luminance: under `knee` the
 /// render as it is, above it an exponential shoulder that never passes `top`.
@@ -201,10 +188,24 @@ struct Tone {
     top: f32,
 }
 const METAL_TONE: Tone = Tone {
-    gain: 0.95,
+    gain: 1.0,
     knee: 0.12,
     top: 0.35,
 };
+/// The crystals stand a little brighter against their metal than the film's exposure has them.
+const CRYSTAL_TONE: Tone = Tone {
+    gain: 1.5,
+    knee: 0.12,
+    top: 0.35,
+};
+/// The glass mirrors as its [`LAMPS`] are set, and no more than the metal shows.
+const GLASS_TONE: Tone = Tone {
+    gain: 1.0,
+    knee: 0.12,
+    top: 0.35,
+};
+/// How much of the shadow the rim throws on the print is kept: the figures stay readable in it.
+const SHADE: f32 = 0.8;
 /// How far a master is softened before it is reduced, in pixels of the small picture.
 const SOFTEN_PX: f32 = 0.4;
 /// The car's roll-off. Its gain follows from [`CAR_P95`] in [`car_curve`].
@@ -237,28 +238,21 @@ const BRAKE_RED: f32 = 8.0;
 /// bright. It is the dashes' own Dark level (`common::face_light::STILL_DARK`), so the metal and
 /// the car are the same in every Face light.
 const STATIC_P95: f32 = 0.195;
-/// White of a light picture, as a multiple of the lit floor's median: the walls and the caustics
-/// have room above it.
+/// How bright the ground edges of the scale's glass glow, where the light guide's middle is 0.76: its
+/// light comes out there, as in any lit sheet.
+const EDGE_LIGHT: f32 = 1.0;
+/// White of a light picture, as a multiple of the lit floor's median: the glowing edges have room
+/// above it.
 const LIGHT_WHITE: f32 = 1.10;
-/// The roll-off of a light picture round that median, which it leaves where it is: the crests of
-/// the caustics come to rest under white and keep their shape, where a cut would make them flat.
+/// The roll-off of a light picture round that median, which it leaves where it is: the brightest
+/// edges come to rest under white and keep their shape, where a cut would make them flat.
 const LIGHT_TONE: Tone = Tone {
     gain: 1.079,
     knee: 0.85,
     top: LIGHT_WHITE,
 };
 
-/// Cube faces in Blender's frame (x right, y up the screen, z at the viewer): name, forward, up.
-const FACES: [(&str, [f32; 3], [f32; 3]); 6] = [
-    ("px", [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-    ("nx", [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-    ("py", [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]),
-    ("ny", [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
-    ("pz", [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
-    ("nz", [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]),
-];
-
-/// Builds the set: the cabin plate, the Blender studio and the octahedral map.
+/// Builds the set: the cabin plate, then the dials, the glass and the car that stand in its room.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
@@ -285,106 +279,49 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &mut master_rows,
     );
 
-    // 2. Blender: the studio as six cube faces.
+    // 2. Blender: the dials of both layouts.
     let cabin = cabin_light(&plate_path, &scratch)?;
-    let params = json!({
-        "out": scratch.to_string_lossy(),
-        "seed": BLENDER_SEED,
-        "size": FACE_SIZE,
-        "fov": FACE_FOV_DEG,
-        "samples": STUDIO_SAMPLES,
-        "plate": cabin.to_string_lossy(),
-        "plate_radiance": PLATE_RADIANCE,
-        "panels": PANELS.iter().map(SoftBox::json).collect::<Vec<_>>(),
-        "ring": json!({
-            "elev_deg": RING_ELEV_DEG, "base": RING_BASE, "key": RING_KEY, "far": RING_FAR,
-            "key_az": RING_KEY_AZ_DEG, "far_az": RING_FAR_AZ_DEG, "power": RING_POWER,
-        }),
-        "faces": FACES.iter().map(|(n, f, u)| json!([n, f, u])).collect::<Vec<_>>(),
-    });
-    let plate_bytes = crate::ctx::read(&cabin)?;
-    let script = studio_script();
-    let fp = fingerprint(&[script.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
-    let fp_path = scratch.join("studio.fp");
-    let faces_exist = FACES
-        .iter()
-        .all(|(n, _, _)| scratch.join(format!("studio_{n}.exr")).is_file());
-    if faces_exist && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
-        println!("  = blender studio (fresh)");
-    } else {
-        println!("  blender studio ({FACE_SIZE} px x 6 faces, four soft boxes)");
-        blender::run(&ctx.paths, "carplay_island_studio", &script, &params)?;
-        img::write_file(&fp_path, fp.as_bytes())?;
-    }
-
-    // 3. The octahedral environment map and its 16-bit master.
-    let env_out = ctx.abs(&format!("{DIR}/studio_env.png"));
-    let env_master = scratch.join("studio_env_master.png");
-    let env_fp = fingerprint(&[fp.as_bytes(), b"carplay env v2"]);
-    let env_fp_path = scratch.join("studio_env.fp");
-    let env_fresh =
-        env_out.is_file() && env_master.is_file() && std::fs::read_to_string(&env_fp_path).is_ok_and(|s| s == env_fp);
-    let mut faces = Vec::with_capacity(FACES.len());
-    for (name, _, _) in FACES {
-        let file = format!("studio_{name}.exr");
-        let path = scratch.join(&file);
-        if !env_fresh {
-            faces.push(img::load_exr(&path)?.to_channels(3));
-        }
-        copy_master(
-            masters.as_deref(),
-            &path,
-            &file,
-            "one cube face of the Blender studio, 32-bit float EXR, scene-linear radiance",
-            &mut master_rows,
-        );
-    }
-    if env_fresh {
-        println!("  = environment map (fresh)");
-    } else {
-        println!("  environment map (4096 px octahedral)");
-        let env = liquid_glass::environment(&faces);
-        img::save_png(&liquid_glass::encode_env(&env), &env_out, false, true)?;
-        img::save_png(&env, &env_master, true, false)?;
-        img::write_file(&env_fp_path, env_fp.as_bytes())?;
-    }
-    copy_master(
-        masters.as_deref(),
-        &env_master,
-        "studio_env_master.png",
-        "`studio_env.png` as 16-bit linear radiance (white = radiance 16): the same octahedral picture",
-        &mut master_rows,
-    );
-
-    // 4. Blender: the dial bodies, the scale's light and the car.
-    let mut parts = Vec::new();
-    let mut channel = None;
-    for (name, ro, ri, legend, light) in DIALS {
-        let params = json!({
+    let room = fingerprint(&[&crate::ctx::read(&cabin)?]);
+    let studio = |samples: u32| {
+        json!({
             "out": scratch.to_string_lossy(),
-            "seed": DIAL_SEED,
-            "name": name,
-            "size": DIAL_PX * DIAL_SCALE,
-            "span": DIAL_PX,
-            "samples": PART_SAMPLES,
-            "ro": ro,
-            "ri": ri,
-            "swings": DIAL_SWINGS_DEG,
-            "legend": if legend { LEGEND } else { "" },
-            "font": ctx.abs(LEGEND_FONT).to_string_lossy(),
-            "light": light,
-        });
-        let mut files: Vec<String> = (0..DIAL_SWINGS_DEG.len())
-            .map(|k| format!("{name}_metal_{k}.png"))
-            .collect();
-        if light {
-            files.push(format!("{name}_light.png"));
+            "seed": SCENE_SEED,
+            "samples": samples,
+            "scale": SCALE,
+            "swings": SWINGS_DEG,
+            "cabin": cabin.to_string_lossy(),
+            "cabin_picture": room,
+        })
+    };
+    let mut parts = Vec::new();
+    for pair in &PAIRS {
+        let (ro, ri) = pair.scale;
+        let params = with(
+            studio(STUDIO_SAMPLES),
+            json!({
+                "dials": pair.dials.iter().map(|(n, x, y)| json!([n, x, y])).collect::<Vec<_>>(),
+                "ro": ro,
+                "ri": ri,
+                "span": DIAL_PX,
+                "exposure": DIAL_EXPOSURE,
+                "light": pair.name,
+                "edge_light": EDGE_LIGHT,
+            }),
+        );
+        let light = format!("{}_light.png", pair.name);
+        let keys = |name: &str, what: &str| [0, 1, 2].map(|k| format!("{name}_{what}_{k}.png"));
+        let mut files = vec![light.clone()];
+        for (name, _, _) in pair.dials {
+            files.extend(keys(name, "metal"));
+            files.extend(keys(name, "gleam"));
+            files.push(format!("{name}_print.png"));
         }
+        let script = [scene::SCENE, dial::SCRIPT].concat();
         render(
             ctx,
             &scratch,
-            &format!("carplay_island_{name}"),
-            dial::SCRIPT,
+            &format!("carplay_island_dials_{}", pair.name),
+            &script,
             &params,
             &files,
         )?;
@@ -397,29 +334,76 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 &mut master_rows,
             );
         }
-        if light {
-            let master = img::load(&scratch.join(format!("{name}_light.png")))?;
-            channel = Some(light_picture(&master, ro, ri));
+        let light = light_picture(&img::load(&scratch.join(light))?, ro, ri);
+        for (name, _, _) in pair.dials {
+            let metal = lit_by(&scratch, &keys(name, "metal"), METAL_TONE)?;
+            parts.push(Part::save_body(ctx, &format!("dial_{name}.png"), &metal, &light)?);
+            let gleam = lit_by(&scratch, &keys(name, "gleam"), CRYSTAL_TONE)?;
+            let paper = reduced(&img::load(&scratch.join(format!("{name}_print.png")))?, SCALE);
+            parts.push(Part::save_cover(ctx, &format!("cover_{name}.png"), &gleam, &paper, ro)?);
         }
-        let Some(light) = &channel else {
-            return Err(tool_err(
-                "carplay_island",
-                format!("no light is rendered for the {name} dial"),
-            ));
-        };
-        let mut metal = Vec::with_capacity(DIAL_SWINGS_DEG.len());
-        for file in files.iter().take(DIAL_SWINGS_DEG.len()) {
-            let down = reduced(&img::load(&scratch.join(file))?, DIAL_SCALE);
-            metal.push(tone(&down, METAL_TONE));
-        }
-        parts.push(Part::save_body(ctx, &format!("dial_{name}.png"), &metal, light)?);
     }
+
+    // 3. Blender: the pane, the bar and its light.
+    let light_px = [LIGHT_OUT + LIGHT_END + LIGHT_MIDDLE, BAR_PX[1]];
+    let params = with(
+        studio(STUDIO_SAMPLES),
+        json!({
+            "pane": PANE,
+            "bar": BAR,
+            "pane_px": PANE_PX,
+            "bar_px": BAR_PX,
+            "exposure": GLASS_EXPOSURE,
+            "inset": BAR_INSET,
+            "light": BAR_LIGHT,
+            "light_px": light_px,
+            "light_out": LIGHT_OUT,
+            "side": BAR_SIDE,
+            "roll": PANE_EDGE[0],
+            "drop": PANE_EDGE[1],
+            "lights": LAMPS.iter().map(|l| json!([l.name, l.swings])).collect::<Vec<_>>(),
+        }),
+    );
+    let guide = ["bar_body.png", "bar_core.png"].map(str::to_owned);
+    let mut files = guide.to_vec();
+    for lamp in &LAMPS {
+        for k in 0..if lamp.swings { SWINGS_DEG.len() } else { 1 } {
+            files.extend(SLABS.map(|(slab, _)| lamp.file(slab, k)));
+        }
+    }
+    let script = [scene::SCENE, glass::SCRIPT].concat();
+    render(ctx, &scratch, "carplay_island_glass", &script, &params, &files)?;
+    for file in &files {
+        copy_master(
+            masters.as_deref(),
+            &scratch.join(file),
+            file,
+            "the pane or the light bar under one lamp, or the bar's own light, 16-bit",
+            &mut master_rows,
+        );
+    }
+    for (i, (slab, kept)) in SLABS.into_iter().enumerate() {
+        let mut light = Vec::with_capacity(SWINGS_DEG.len());
+        for k in 0..SWINGS_DEG.len() {
+            let mut lit = Vec::with_capacity(LAMPS.len());
+            for lamp in &LAMPS {
+                let master = img::load(&scratch.join(lamp.file(slab, k)))?;
+                lit.push((reduced(&master, SCALE / kept), lamp.share[i]));
+            }
+            light.push(tone(&together(&lit), GLASS_TONE));
+        }
+        parts.push(Part::save_glass(ctx, &format!("{slab}.png"), &light, SCALE / kept)?);
+    }
+    let [body_light, core_light] = guide.map(|file| img::load(&scratch.join(file)));
+    parts.push(Part::save_rod_light(ctx, &body_light?, &core_light?)?);
+
+    // 4. Blender: the car.
     let params = json!({
         "out": scratch.to_string_lossy(),
         "seed": CAR_SEED,
         "size": [CAR_PX[0] * CAR_SCALE, CAR_PX[1] * CAR_SCALE],
         "view": CAR_VIEW_M,
-        "samples": PART_SAMPLES,
+        "samples": CAR_SAMPLES,
         "swings": CAR_SWINGS_M,
     });
     let files = ["car_0.png", "car_1.png", "car_2.png", BRAKE].map(str::to_owned);
@@ -451,14 +435,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
 
     // The cluster's own ledger.
-    let env_kb = std::fs::metadata(&env_out).map_or(0, |m| m.len() / 1024);
     let mut md = String::from(
-        "# CarplayIsland assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters carplay_island build --set carplay_island` (recipe `tools/asset-forge/src/recipes/carplay_island.rs`). The glass is computed by the kit (`docs/specs/optics.md`); this file is what it reflects. The cluster uses the kit's analytic studio when the file is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# CarplayIsland assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters carplay_island build --set carplay_island` (recipe `tools/asset-forge/src/recipes/carplay_island.rs`). Dials, pane and light bar come out of one studio, that of TJX's film render; the dash draws its light, its print and its figures between these pictures, and a stand-in for each one that is missing.\n\n",
     );
     let _ = writeln!(
         md,
-        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): four soft boxes (key high on the left at radiance {}, kick on the right, two fills); horizon ring 0..{RING_ELEV_DEG}°; cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::CABIN through hero::texture::make_panorama: SDXL base 1.0 + refiner when installed, 1408x704, joined across the wrap, {PLATE_WIDTH}x{}, 4x-UltraSharp across the seam and a cubic filter elsewhere, seed={}, prompt=\"{}\") softened by {PLATE_SOFTEN_PX} px, {}% of its colour kept, at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the pane and the dials' sapphire reflect (`OpticalGlass` environment, gain 16) |",
-        PANELS[0].radiance,
+        "Every glass mirrors one ComfyUI plate, the dark cabin behind the driver (comfyui:carplay_island::CABIN through hero::texture::make_panorama: SDXL base 1.0 + refiner when installed, 1408x704, joined across the wrap, {PLATE_WIDTH}x{}, 4x-UltraSharp across the seam and a cubic filter elsewhere, seed={}, prompt=\"{}\"; CreativeML Open RAIL++-M output), softened by {PLATE_SOFTEN_PX} px, {}% of its colour kept.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|",
         PLATE_WIDTH / 2,
         CABIN.seed,
         CABIN.prompt,
@@ -472,42 +454,24 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let _ = writeln!(md, "{r}");
     }
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
-    println!("  wrote {DIR}/ (studio_env.png, {} parts, ASSETS.md)", parts.len());
+    println!("  wrote {DIR}/ ({} pictures, ASSETS.md)", parts.len());
     Ok(())
 }
 
-impl SoftBox {
-    /// Its frame: unit centre, long side at right angles to it, short side.
-    fn frame(&self) -> [[f32; 3]; 3] {
-        let c = unit(self.centre);
-        let k = dot(self.along, c);
-        let tx = unit([0, 1, 2].map(|i| self.along[i] - k * c[i]));
-        let ty = [
-            c[1] * tx[2] - c[2] * tx[1],
-            c[2] * tx[0] - c[0] * tx[2],
-            c[0] * tx[1] - c[1] * tx[0],
-        ];
-        [c, tx, ty]
+/// `base` with the entries of `more`.
+fn with(mut base: serde_json::Value, more: serde_json::Value) -> serde_json::Value {
+    if let (Some(base), serde_json::Value::Object(more)) = (base.as_object_mut(), more) {
+        base.extend(more);
     }
-
-    /// The panel as `liquid_glass::STUDIO` reads it.
-    fn json(&self) -> serde_json::Value {
-        let [c, tx, ty] = self.frame();
-        let radiance = [self.radiance; 3];
-        json!({
-            "name": self.name, "c": c, "tx": tx, "ty": ty, "half": self.half,
-            "radiance": radiance, "soft": PANEL_SOFT, "ends": self.ends, "grid": false,
-        })
-    }
+    base
 }
 
-fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn unit(v: [f32; 3]) -> [f32; 3] {
-    let k = dot(v, v).sqrt().max(1e-6);
-    v.map(|x| x / k)
+/// A part under the three places of the light, at 1:1 and through `t`.
+fn lit_by(scratch: &Path, files: &[String; 3], t: Tone) -> Result<Vec<Img>> {
+    files
+        .iter()
+        .map(|file| Ok(tone(&reduced(&img::load(&scratch.join(file))?, SCALE), t)))
+        .collect()
 }
 
 /// Runs one Blender scene unless every file it writes is already there for the same script and
@@ -609,20 +573,11 @@ fn car_curve(level: f32) -> impl Fn(f32) -> f32 {
 }
 
 /// The scale's light as a neutral picture at 1:1, normalised to the median of the lit floor
-/// between the crests `ro` and `ri` (4K px), white at [`LIGHT_WHITE`] times that and rolled off
-/// by [`LIGHT_TONE`].
+/// between the edges `ro` and `ri` of its glass (4K px), white at [`LIGHT_WHITE`] times that and
+/// rolled off by [`LIGHT_TONE`].
 fn light_picture(master: &Img, ro: f32, ri: f32) -> Img {
-    let down = reduced(master, DIAL_SCALE);
-    let half = DIAL_PX as f32 / 2.0;
-    let mut floor = Vec::new();
-    for y in 0..down.h {
-        for x in 0..down.w {
-            let r = (x as f32 + 0.5 - half).hypot(y as f32 + 0.5 - half);
-            if r > ri + 12.0 && r < ro - 9.0 {
-                floor.push(luminance(&down, x, y));
-            }
-        }
-    }
+    let down = reduced(master, SCALE);
+    let mut floor = ring(&down, ri + 8.0, ro - 6.0);
     let median = percentile(&mut floor, 0.5).max(1e-4);
     Img::from_fn(down.w, down.h, 3, |x, y| {
         let v = img::srgb_encode(shoulder(luminance(&down, x, y) / median, LIGHT_TONE) / LIGHT_WHITE);
@@ -630,39 +585,153 @@ fn light_picture(master: &Img, ro: f32, ri: f32) -> Img {
     })
 }
 
-/// The two hues of a dial's metal at luminance 1: above the middle of the picture under the key at
-/// `rest`, and below it, where the metal mirrors the cooler kick. The dash puts them back (`METAL`
-/// and `METAL_KICK` in its `hardware.rs`), because [`body`] is grey.
-fn metal_hues(rest: &Img) -> [[f32; 3]; 2] {
-    let half = rest.h / 2;
-    [0..half, half..rest.h].map(|rows| {
-        let mut sum = [0.0_f64; 3];
-        let mut weight = 0.0_f64;
-        for (y, x) in rows.flat_map(|y| (0..rest.w).map(move |x| (y, x))) {
-            let l = f64::from(luminance(rest, x, y) * rest.get(x, y, 3));
-            weight += l * l;
-            for (c, sum) in sum.iter_mut().enumerate() {
-                *sum += l * f64::from(img::srgb_decode(rest.get(x, y, c)) * rest.get(x, y, 3));
+/// A pixel of a dial's picture as seen from the dial's axis.
+fn from_axis(x: usize, y: usize) -> (f32, f32) {
+    let half = DIAL_PX as f32 / 2.0;
+    (x as f32 + 0.5 - half, y as f32 + 0.5 - half)
+}
+
+/// The luminance of every pixel of a dial's picture between two radii.
+fn ring(im: &Img, inner: f32, outer: f32) -> Vec<f32> {
+    let mut found = Vec::new();
+    for y in 0..im.h {
+        for x in 0..im.w {
+            let (dx, dy) = from_axis(x, y);
+            if (inner..outer).contains(&dx.hypot(dy)) {
+                found.push(luminance(im, x, y));
             }
         }
-        sum.map(|v| (v / weight.max(1e-12)) as f32)
-    })
+    }
+    found
+}
+
+/// The hue of some rows of a picture at luminance 1, weighted by their light. The dash puts it back,
+/// because the pictures of three lights in one are grey.
+fn hue(im: &Img, rows: std::ops::Range<usize>) -> [f32; 3] {
+    let mut sum = [0.0_f64; 3];
+    let mut weight = 0.0_f64;
+    for (y, x) in rows.flat_map(|y| (0..im.w).map(move |x| (y, x))) {
+        let l = f64::from(luminance(im, x, y) * im.get(x, y, 3));
+        weight += l * l;
+        for (c, sum) in sum.iter_mut().enumerate() {
+            *sum += l * f64::from(img::srgb_decode(im.get(x, y, c)) * im.get(x, y, 3));
+        }
+    }
+    sum.map(|v| (v / weight.max(1e-12)) as f32)
+}
+
+/// The two hues of a dial's metal: above the middle of the picture under the key at `rest`, and below
+/// it, where the metal mirrors the cooler kick (`METAL` and `METAL_KICK` in the dash's `hardware.rs`).
+fn metal_hues(rest: &Img) -> [[f32; 3]; 2] {
+    let half = rest.h / 2;
+    [hue(rest, 0..half), hue(rest, half..rest.h)]
+}
+
+/// A pixel of a part under the light at −25°, 0 and +25° ([`SWINGS_DEG`] holds them rest first), as
+/// light over black.
+fn three_lights(lit: &[Img], x: usize, y: usize) -> [f32; 3] {
+    [1, 0, 2].map(|k: usize| lit.get(k).map_or(0.0, |im| luminance(im, x, y) * im.get(x, y, 3)))
+}
+
+/// `light` as a picture that covers `kept` of what lies under it holds it. `kept` is in steps of the
+/// file's own 8 bits, so the light is divided by just the coverage it is multiplied with.
+fn over(light: [f32; 3], kept: f32) -> [f32; 4] {
+    let [r, g, b] = light.map(|l| img::srgb_encode((l / kept.max(1.0 / 255.0)).min(1.0)));
+    [r, g, b, kept]
 }
 
 /// One picture for a dial's body: red, green and blue are the light of its `metal` under the key at
-/// −25°, 0 and +25° ([`DIAL_SWINGS_DEG`] holds them rest first), and alpha is the share of the
-/// light under the picture that the channel keeps back, 1 less the scale's `light`. The dash lays it
-/// over the light it draws and mixes the three by where the key stands (the kit's `Relight`).
+/// −25°, 0 and +25°, and alpha is the share of the light under the picture that the scale's glass
+/// keeps back, 1 less the scale's `light`. The dash lays it over the light it draws and mixes the
+/// three by where the key stands (the kit's `Relight`).
 fn body(metal: &[Img], light: &Img) -> Img {
     Img::from_fn(light.w, light.h, 4, |x, y| {
         let through = img::srgb_decode(light.get(x, y, 0)).clamp(0.0, 1.0);
-        // The file's own 8 bits: the metal is divided by just the coverage it is multiplied with.
-        let kept = ((1.0 - through) * 255.0).round() / 255.0;
-        let [r, g, b] = [1, 0, 2].map(|k: usize| {
-            let own = metal.get(k).map_or(0.0, |im| luminance(im, x, y) * im.get(x, y, 3));
-            img::srgb_encode((own / kept.max(1.0 / 255.0)).min(1.0))
-        });
-        [r, g, b, kept]
+        over(three_lights(metal, x, y), ((1.0 - through) * 255.0).round() / 255.0)
+    })
+}
+
+/// One picture for what lies over a dial's figures: red, green and blue are what its crystal mirrors
+/// (`gleam`) with the light at −25°, 0 and +25°, and alpha is the shadow the rim throws on the print,
+/// read off white `paper` in its place, or as much as the light needs where that is more. `ro` is the
+/// outer edge of the scale's glass (4K px).
+fn cover(gleam: &[Img], paper: &Img, ro: f32) -> Img {
+    // The paper ends with the print. From there to the crystal's seat its shadow goes on as it is.
+    let (print, seat) = (ro - 1.4, ro + 17.6);
+    let half = DIAL_PX as f32 / 2.0;
+    let full = percentile(&mut ring(paper, 0.0, 90.0), 0.5).max(1e-4);
+    Img::from_fn(paper.w, paper.h, 4, |x, y| {
+        let (dx, dy) = from_axis(x, y);
+        let r = dx.hypot(dy).max(1e-3);
+        let k = (print / r).min(1.0);
+        let [red, green, blue] = [0, 1, 2].map(|c| paper.sample(half + dx * k, half + dy * k, c, false));
+        let shadow = (1.0 - img::luma(red, green, blue) / full).clamp(0.0, 1.0);
+        let shade = SHADE * shadow * ((seat - r) / 2.0).clamp(0.0, 1.0);
+        let light = three_lights(gleam, x, y).map(|l| l * (seat - 0.5 - r).clamp(0.0, 1.0));
+        let most = light.into_iter().fold(0.0, f32::max);
+        over(light, (shade.max(most) * 255.0).ceil().min(255.0) / 255.0)
+    })
+}
+
+/// A part under several lamps at once: the sum of its pictures under each alone, by their shares, as
+/// light over black.
+fn together(lit: &[(Img, f32)]) -> Img {
+    let (w, h) = lit.first().map_or((0, 0), |(im, _)| (im.w, im.h));
+    Img::from_fn(w, h, 4, |x, y| {
+        let sum = |c: usize| -> f32 {
+            lit.iter()
+                .map(|(im, share)| share * img::srgb_decode(im.get(x, y, c)) * im.get(x, y, 3))
+                .sum()
+        };
+        let [r, g, b] = [0, 1, 2].map(|c| img::srgb_encode(sum(c).min(1.0)));
+        [r, g, b, 1.0]
+    })
+}
+
+/// One picture for the light a slab of glass mirrors: red, green and blue are that light with the
+/// lamps at −25°, 0 and +25°. The dash adds it to what lies behind the glass.
+fn mirrored(glass: &[Img]) -> Img {
+    let (w, h) = glass.first().map_or((0, 0), |im| (im.w, im.h));
+    Img::from_fn(w, h, 3, |x, y| {
+        let [r, g, b] = three_lights(glass, x, y).map(|l| img::srgb_encode(l.min(1.0)));
+        [r, g, b, 1.0]
+    })
+}
+
+/// The light in the bar, at [`BAR_KEPT`] times its size: the left end of the light guide as the glass
+/// shows it, over the bright line along its middle alone, each with white where it is brightest. The
+/// dash sets that end where the light ends and stretches the even piece behind it. In green that piece
+/// keeps its light, in blue it falls to nothing and in red it rises from nothing by as much, so that a
+/// light in one colour can turn into one in another.
+fn rod_light(all: &Img, line: &Img) -> Img {
+    let [all, line] = [all, line].map(|master| {
+        let im = reduced(master, SCALE / BAR_KEPT);
+        let end = (LIGHT_OUT + LIGHT_END) * BAR_KEPT;
+        // Along the middle the guide is even: one level for each row, the mean of what was rendered.
+        let light = |x: usize, y: usize| luminance(&im, x, y) * im.get(x, y, 3);
+        let even: Vec<f32> = (0..im.h)
+            .map(|y| (end..im.w).map(|x| light(x, y)).sum::<f32>() / (im.w - end).max(1) as f32)
+            .collect();
+        let white = even.iter().copied().fold(1e-4, f32::max);
+        Img::from_fn(im.w, im.h, 3, |x, y| {
+            let (level, left) = if x < end {
+                (light(x, y), 1.0)
+            } else {
+                (even[y], 1.0 - (x - end) as f32 / (im.w - 1 - end).max(1) as f32)
+            };
+            let level = (level / white).min(1.0);
+            let flat = img::srgb_encode(level);
+            [
+                img::srgb_encode(level * (1.0 - left)),
+                flat,
+                img::srgb_encode(level * left),
+                1.0,
+            ]
+        })
+    });
+    Img::from_fn(all.w, all.h + line.h, 3, |x, y| {
+        let (im, y) = if y < all.h { (&all, y) } else { (&line, y - all.h) };
+        [0, 1, 2, 2].map(|c| im.get(x, y, c))
     })
 }
 
@@ -744,7 +813,7 @@ impl Light {
 
 /// `im` with a noise of one 8-bit step, so that a smooth dark gradient shows no rings.
 fn dithered(mut im: Img) -> Img {
-    img::dither_8bit(&mut im, DIAL_SEED as u32);
+    img::dither_8bit(&mut im, SCENE_SEED as u32);
     im
 }
 
@@ -768,6 +837,8 @@ struct Part {
     /// What was done to the picture after it was reduced.
     grade: String,
     light: Light,
+    /// Whether it is a light the dash moves; the rules for parts that never move leave it alone.
+    live: bool,
     what: String,
 }
 
@@ -775,30 +846,81 @@ impl Part {
     /// Writes the body of a dial: [`body`] of its `metal` and the scale's `light`. Each position of
     /// the key is measured by itself, as the driver sees it.
     fn save_body(ctx: &Ctx, file: &str, metal: &[Img], light: &Img) -> Result<Self> {
-        let seen = metal
-            .iter()
-            .zip(DIAL_SWINGS_DEG)
-            .fold(Light::default(), |worst, (im, deg)| {
-                worst.or(Light::of(
-                    &format!("{file} with the key at {deg} deg"),
-                    &stored(dithered(im.clone())),
-                ))
-            });
         let hues = metal.first().map_or([[1.0; 3]; 2], metal_hues);
         let [key, kick] = hues.map(|[r, g, b]| format!("{r:.3}, {g:.3}, {b:.3}"));
         Self {
-            file: file.to_owned(),
-            size: (light.w, light.h),
-            bytes: 0,
-            kind: "packed, sRGB, straight alpha",
-            scene: ("dial", DIAL_SEED, DIAL_SCALE),
-            grade: String::new(),
-            light: seen,
             what: format!(
-                "dial body: red, green and blue are its metal under the key at -25, 0 and +25 deg, in grey (hue at luminance 1, put back by the dash: {key} towards the key, {kick} away from it), alpha is what the channel keeps back of the light under it (all of it but the scale's own light, white = {LIGHT_WHITE:.2} x the floor's median); one fill over the dash's live light"
+                "body of a dial: red, green and blue are its metal under the key at -25, 0 and +25 deg, in grey (hue at luminance 1, put back by the dash: {key} towards the key, {kick} away from it), alpha is what the scale's glass keeps back of the light under it (all of it but the scale's own light, white = {LIGHT_WHITE:.2} x the floor's median); one fill over the dash's live light"
             ),
+            ..Self::under_three_lights(file, metal, ("dial", SCENE_SEED, SCALE))
         }
         .write(ctx, stored(dithered(body(metal, light))))
+    }
+
+    /// Writes what lies over the figures of a dial: [`cover`] of what its crystal mirrors and of the
+    /// `paper` under it.
+    fn save_cover(ctx: &Ctx, file: &str, gleam: &[Img], paper: &Img, ro: f32) -> Result<Self> {
+        let [r, g, b] = gleam.first().map_or([1.0; 3], |im| hue(im, 0..im.h));
+        Self {
+            what: format!(
+                "crystal of a dial, over its figures: red, green and blue are what it mirrors with the light at -25, 0 and +25 deg, in grey (hue at luminance 1: {r:.3}, {g:.3}, {b:.3}), alpha is {SHADE} of the shadow the rim throws on the print, or as much as that light needs"
+            ),
+            ..Self::under_three_lights(file, gleam, ("dial", SCENE_SEED, SCALE))
+        }
+        .write(ctx, stored(dithered(cover(gleam, paper, ro))))
+    }
+
+    /// Writes the light a slab of glass mirrors, from a master `scale` times as large.
+    fn save_glass(ctx: &Ctx, file: &str, glass: &[Img], scale: usize) -> Result<Self> {
+        let [r, g, b] = glass.first().map_or([1.0; 3], |im| hue(im, 0..im.h));
+        Self {
+            kind: "packed, sRGB",
+            what: format!(
+                "what a slab of glass mirrors, in its face and in its rolled edge: red, green and blue are that light with the lamps at -25, 0 and +25 deg, in grey (hue at luminance 1: {r:.3}, {g:.3}, {b:.3}), added to what lies behind it"
+            ),
+            ..Self::under_three_lights(file, glass, ("glass", SCENE_SEED, scale))
+        }
+        .write(ctx, stored(dithered(mirrored(glass))))
+    }
+
+    /// Writes the light in the bar: [`rod_light`] of all of it and of the bright line in it.
+    fn save_rod_light(ctx: &Ctx, all: &Img, line: &Img) -> Result<Self> {
+        Self {
+            file: "bar_light.png".to_owned(),
+            size: (0, 0),
+            bytes: 0,
+            kind: "light, sRGB, white where it is brightest",
+            scene: ("glass", SCENE_SEED, SCALE / BAR_KEPT),
+            grade: String::new(),
+            light: Light::default(),
+            live: true,
+            what: format!(
+                "left end of the light in the bar as its glass shows it ({LIGHT_OUT} px beyond the end, {LIGHT_END} px of it, {LIGHT_MIDDLE} px to stretch), above all of it, below the line along its middle alone; along the stretch green holds its level, blue falls to nothing and red rises from nothing"
+            ),
+        }
+        .write(ctx, stored(dithered(rod_light(all, line))))
+    }
+
+    /// A part whose picture holds it under the three lights of `lit`, each measured as the driver
+    /// sees it.
+    fn under_three_lights(file: &str, lit: &[Img], scene: (&'static str, u64, usize)) -> Self {
+        let light = lit.iter().zip(SWINGS_DEG).fold(Light::default(), |worst, (im, deg)| {
+            worst.or(Light::of(
+                &format!("{file} with the light at {deg} deg"),
+                &stored(dithered(im.clone())),
+            ))
+        });
+        Self {
+            file: file.to_owned(),
+            size: (0, 0),
+            bytes: 0,
+            kind: "packed, sRGB, straight alpha",
+            scene,
+            grade: String::new(),
+            light,
+            live: false,
+            what: String::new(),
+        }
     }
 
     /// Writes one picture of the car.
@@ -831,18 +953,20 @@ impl Part {
         };
         Self {
             file: file.to_owned(),
-            size: (im.w, im.h),
+            size: (0, 0),
             bytes: 0,
             kind: "sprite, sRGB, straight alpha",
             scene: ("car", CAR_SEED, CAR_SCALE),
             grade,
             light,
+            live: brake,
             what: what.to_owned(),
         }
         .write(ctx, im)
     }
 
     fn write(mut self, ctx: &Ctx, im: Img) -> Result<Self> {
+        self.size = (im.w, im.h);
         self.bytes = img::save_png(&im, &ctx.abs(&format!("{DIR}/{}", self.file)), false, true)?;
         println!(
             "  {}: {}x{}, p95 {:.3}, brightest {:.3}, {} KB",
@@ -865,14 +989,15 @@ impl Part {
     /// The ledger's row.
     fn row(&self) -> String {
         let (script, seed, scale) = self.scene;
-        let light = if self.file == BRAKE {
+        let samples = if script == "car" { CAR_SAMPLES } else { STUDIO_SAMPLES };
+        let light = if self.live {
             String::new()
         } else {
             let Light { p95, max, .. } = self.light;
             format!(" (relative luminance: p95 {p95:.3}, brightest {max:.3})")
         };
         format!(
-            "| `{}` | {} | {}x{} | {} KB | blender:carplay_island::{script} (Cycles, {PART_SAMPLES} samples, seed={seed}), box-filtered from the {scale}x master{} | MIT (asset-forge) | {}{light} |",
+            "| `{}` | {} | {}x{} | {} KB | blender:carplay_island::{script} (Cycles, {samples} samples, seed={seed}), box-filtered from the {scale}x master{} | MIT (asset-forge) | {}{light} |",
             self.file,
             self.kind,
             self.size.0,
@@ -993,63 +1118,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_soft_box_has_a_square_frame_and_stays_clear_of_the_viewer_cone() {
-        for p in &PANELS {
-            let [c, tx, ty] = p.frame();
-            for v in [c, tx, ty] {
-                assert!((dot(v, v) - 1.0).abs() < 1e-5, "{}", p.name);
-            }
-            assert!(dot(c, tx).abs() < 1e-5 && dot(c, ty).abs() < 1e-5 && dot(tx, ty).abs() < 1e-5);
-            // The octahedral map is black within 45° of the viewer: no corner may reach in there.
-            for (a, b) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-                let corner = unit([0, 1, 2].map(|i| c[i] + a * p.half[0] * tx[i] + b * p.half[1] * ty[i]));
-                assert!(corner[2] < 45.0_f32.to_radians().cos(), "{} corner {corner:?}", p.name);
-            }
+    fn no_picture_holds_a_figure_or_a_letter() {
+        for script in [scene::SCENE, dial::SCRIPT, glass::SCRIPT, car::SCRIPT] {
+            assert!(!script.contains("'FONT'") && !script.contains("fonts.load"));
         }
     }
 
     #[test]
-    fn no_soft_box_reaches_into_its_neighbours_light() {
-        // Round the screen from the key's far end: where each box begins and ends, in degrees.
-        let span = |p: &SoftBox| {
-            let [c, tx, _] = p.frame();
-            let azimuth = |a: f32| {
-                let end = [0, 1].map(|i| c[i] + a * p.half[0] * tx[i]);
-                end[1].atan2(end[0]).to_degrees()
-            };
-            let middle = c[1].atan2(c[0]).to_degrees();
-            let turn = |to: f32| (to - middle + 540.0).rem_euclid(360.0) - 180.0;
-            let (a, b) = (turn(azimuth(-1.0)), turn(azimuth(1.0)));
-            (middle, a.min(b), a.max(b))
-        };
-        for (i, p) in PANELS.iter().enumerate() {
-            for q in &PANELS[i + 1..] {
-                let ((mp, _, _), (mq, _, _)) = (span(p), span(q));
-                let gap = (mq - mp + 540.0).rem_euclid(360.0) - 180.0;
-                let (near, far) = if gap > 0.0 { (p, q) } else { (q, p) };
-                let reach = span(near).2 - span(far).1;
-                assert!(
-                    reach < gap.abs(),
-                    "{} and {} overlap: {reach} of {} degrees",
-                    p.name,
-                    q.name,
-                    gap.abs()
-                );
-            }
+    fn every_picture_holds_its_whole_part() {
+        for Pair {
+            scale: (ro, ri), dials, ..
+        } in &PAIRS
+        {
+            // The land round the rim ends 39.8 px beyond the scale's glass.
+            assert!(ri < ro && ro + 39.8 < DIAL_PX as f32 / 2.0);
+            let [(_, x0, y0), (_, x1, y1)] = dials;
+            assert!(x0 + x1 == 0.0 && y0 == y1, "the dials stand level and even");
         }
+        let around = |[w, h]: [usize; 2], size: [f32; 2]| w as f32 >= size[0] + 16.0 && h as f32 >= size[1] + 16.0;
+        assert!(around(PANE_PX, [PANE[2], PANE[3]]) && around(BAR_PX, [BAR[2], BAR[3]]));
+        const { assert!(SCALE.is_multiple_of(BAR_KEPT)) };
     }
 
     #[test]
-    fn the_studio_script_has_its_one_changed_line() {
-        assert_eq!(liquid_glass::STUDIO.matches(EVEN_BORDER).count(), 1);
-        let script = studio_script();
-        assert_eq!(script.matches(FADING_ENDS).count(), 1);
-        assert_eq!(script.matches(EVEN_BORDER).count(), 0);
+    fn the_params_of_a_scene_hold_the_studio_and_their_own() {
+        let both = with(json!({"seed": 1, "out": "a"}), json!({"out": "b", "ro": 2.0}));
+        assert_eq!(both, json!({"seed": 1, "out": "b", "ro": 2.0}));
     }
 
     #[test]
     fn the_shoulder_is_smooth_monotone_and_never_passes_its_top() {
-        for t in [METAL_TONE, CAR_TONE] {
+        for t in [METAL_TONE, CRYSTAL_TONE, GLASS_TONE, CAR_TONE] {
             let mut last = -1.0;
             for i in 0..=400 {
                 let y = shoulder(i as f32 * 0.01, t);
@@ -1062,13 +1161,6 @@ mod tests {
             );
             assert!((b - a - 2e-3).abs() < 1.1e-3, "a step at the knee: {a} to {b}");
         }
-    }
-
-    #[test]
-    fn the_scales_light_never_carries_a_legend() {
-        assert!(DIALS.iter().all(|&(_, _, _, legend, light)| !(legend && light)));
-        assert_eq!(DIALS.iter().filter(|d| d.4).count(), 2);
-        assert!(DIALS[0].4, "the first dial has no light before it to take");
     }
 
     #[test]
@@ -1150,11 +1242,12 @@ mod tests {
     }
 
     #[test]
-    fn the_light_picture_keeps_its_floor_and_the_shape_of_its_crests() {
+    fn the_light_picture_keeps_its_floor_and_the_shape_of_its_edges() {
         // A flat grey master: every floor pixel is the median, so it lands at 1 / LIGHT_WHITE.
-        let side = DIAL_PX * DIAL_SCALE;
+        let side = DIAL_PX * SCALE;
         let master = Img::from_fn(side, side, 3, |_, _| [0.5, 0.5, 0.5, 1.0]);
-        let im = light_picture(&master, 207.9, 127.9);
+        let (ro, ri) = PAIRS[0].scale;
+        let im = light_picture(&master, ro, ri);
         let v = img::srgb_decode(im.get(DIAL_PX / 2, 80, 0));
         assert!((v - 1.0 / LIGHT_WHITE).abs() < 0.01, "{v}");
         let mut last = 0.0;
@@ -1162,6 +1255,79 @@ mod tests {
             let v = shoulder(0.1 * k as f32, LIGHT_TONE);
             assert!(v < LIGHT_WHITE && (k == 0 || v > last + 0.001), "{k}: {v}");
             last = v;
+        }
+    }
+
+    #[test]
+    fn a_cover_gives_back_what_the_crystal_mirrors_and_the_rims_shadow() {
+        let (ro, _) = PAIRS[0].scale;
+        let grey = |v: f32| [v, v, v, 1.0].map(img::srgb_encode);
+        let gleam = [0.02, 0.01, 0.05].map(|l| Img::from_fn(DIAL_PX, DIAL_PX, 4, |_, _| grey(l)));
+        // The left half of the paper lies in half shade, but for the middle.
+        let paper = Img::from_fn(DIAL_PX, DIAL_PX, 3, |x, y| {
+            let (dx, dy) = from_axis(x, y);
+            grey(if dx < -120.0 && dx.hypot(dy) > 100.0 { 0.2 } else { 0.4 })
+        });
+        let packed = cover(&gleam, &paper, ro);
+        let half = DIAL_PX / 2;
+        for (x, dark) in [(half + 150, 0.0), (half - 150, 0.5 * SHADE)] {
+            let kept = packed.get(x, half, 3);
+            assert!((kept - f32::max(dark, 0.05)).abs() < 1.5 / 255.0, "{x}: {kept}");
+            for (channel, want) in [0.01, 0.02, 0.05].into_iter().enumerate() {
+                let light = img::srgb_decode(packed.get(x, half, channel)) * kept;
+                assert!((light - want).abs() < 3e-4, "{x}, {channel}: {light} not {want}");
+            }
+        }
+        // Beyond the crystal's seat there is nothing.
+        assert_eq!(packed.get(half + 230, half, 3), 0.0);
+    }
+
+    #[test]
+    fn a_part_under_all_lamps_is_the_sum_of_its_pictures() {
+        let at = |level: f32, alpha: f32| {
+            let v = img::srgb_encode(level);
+            Img::from_fn(3, 2, 4, |_, _| [v, v, v, alpha])
+        };
+        let sum = together(&[(at(0.10, 1.0), 2.0), (at(0.30, 0.5), 1.0), (at(0.90, 1.0), 0.0)]);
+        assert!((luminance(&sum, 1, 1) - 0.35).abs() < 1e-3 && sum.get(1, 1, 3) == 1.0);
+        assert!((luminance(&together(&[(at(0.9, 1.0), 3.0)]), 0, 0) - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_scene_knows_every_lamp_of_the_glass_and_each_picture_has_one_name() {
+        let mut names = Vec::new();
+        for lamp in &LAMPS {
+            assert!(glass::SCRIPT.contains(&format!("'{}': [", lamp.name)), "{}", lamp.name);
+            assert!(lamp.share.iter().all(|share| *share >= 0.0));
+            names.extend(SLABS.map(|(slab, _)| lamp.file(slab, 0)));
+            assert_eq!(lamp.swings, lamp.file("pane", 1) != lamp.file("pane", 0));
+        }
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), 2 * LAMPS.len());
+    }
+
+    #[test]
+    fn the_light_in_the_bar_is_even_in_green_and_blue_hands_it_over_to_red() {
+        let [w, h] = [LIGHT_OUT + LIGHT_END + LIGHT_MIDDLE, BAR_PX[1]].map(|n| n * SCALE);
+        // A bright line with a little noise along it, dark before the light's end.
+        let master = Img::from_fn(w, h, 4, |x, y| {
+            let on = x >= LIGHT_OUT * SCALE && y.abs_diff(h / 2) < 3 * SCALE;
+            let v = img::srgb_encode(if on { 0.6 + 0.02 * ((x / 7) % 2) as f32 } else { 0.0 });
+            [v, v, v, 1.0]
+        });
+        let im = rod_light(&master, &master);
+        assert_eq!((im.w, im.h), (w * BAR_KEPT / SCALE, 2 * h * BAR_KEPT / SCALE));
+        let end = (LIGHT_OUT + LIGHT_END) * BAR_KEPT;
+        for row in [im.h / 4, 3 * im.h / 4] {
+            let level = |x: usize, c: usize| img::srgb_decode(im.get(x, row, c));
+            assert!((level(end, 1) - 1.0).abs() < 1e-3 && level(4, 1) < 1e-3);
+            for x in end..im.w {
+                assert_eq!(im.get(x, row, 1), im.get(end, row, 1), "uneven at {x}");
+                assert!(level(x, 2) <= level(x - 1, 2) + 0.05);
+                assert!((level(x, 0) + level(x, 2) - level(x, 1)).abs() < 0.02, "a step at {x}");
+            }
+            assert!(level(im.w - 1, 2) < 1e-3 && (level(end, 2) - 1.0).abs() < 1e-3);
         }
     }
 
