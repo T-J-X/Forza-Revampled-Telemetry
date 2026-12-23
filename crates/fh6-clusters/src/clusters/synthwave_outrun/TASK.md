@@ -2,6 +2,7 @@
 
 ## Now
 
+- 23 December, 05:53 UTC. The clean branch passed all nine checks at b29b2517. At 320 samples the visor cleared all three positions but the cabinet and compact return had long even faces. In the new scene the lip has a 12-section roll. A smaller studio window stays inside the cap. Four strips sit closer to the compact tube, which covers less of the same sphere. The master stays at capture exposure. The daylight keys receive +1.2 EV before the film curve. The three separate lamp maps stay at 0 EV. All 19 recipe tests and Clippy passed. Local checks in masters/v42/exact130 recorded 7% on each compact position after 13%, 14% and 13%. The cockpit centre study gave 3%. The production check still needs all six sets at 320 samples. Keep the legacy runtime assets until an independent review.
 - 23 December, 04:41 UTC. PR 268 is on main at b8fcd1c7. The previous branch passed GitHub run 51244818284 at c135c7ae. See masters/v42/studio10/film for the three daylight keys on each of the six cabinets and rims. Across 594 checks at three thresholds the reflection stayed single and travelled in one direction, from 19.35 to 23.19 pixels. This remains a study until the full production set passes.
 - 23 December 2026. R0 passed for R4g cockpit and hood and R4i compact. See the board messages 217, 276, 295 and 298. Full layouts keep their 8 px limiter horizon. Compact alone uses 14 px at 0.85. Compact code follows the merge. One return per road crossing and two fixed warning bands remain required.
 - The first Blender study of d081cebe and all nine corners failed the film comparison. The full cabinet median was 0.003 and p95 was 0.009. The left inner wall was at 0.0009. Reflections hid the shape. Keep those originals in masters/v42/film-d081cebe. All lighting trials in studio1 use the old cabinet for comparison. No hardware has passed. The current recipe keeps both closed caps inside the rolled seat, exports full and bare versions at the same framing, and separates the three sources of spill. Both 4096 px stock materials and their vet records remain in masters/r4f.
@@ -19,7 +20,7 @@
 
 ## Next action
 
-Repeat the lamp and bare rim checks with the builder from the clean branch. Check the return on both sides of the speed key. Then measure the available daylight gain on the production plates, keeping the three lamp maps independent.
+Use this head’s GitHub asset-forge to build the cockpit cabinet, then compact, visor and all three bare rims. Check every daylight key, the three lamp maps and the return on both sides of the speed key. Repeat the reflection travel checks on the six sets and compare them at runtime size to the film and the original photographs before requesting review.
 
 ## Left, in order
 

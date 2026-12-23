@@ -13,6 +13,9 @@ use materials::DASH;
 use std::path::Path;
 use tube::{View, VIEWS};
 
+// Keep the production master and all three emission returns at capture
+// exposure. Only daylight keys use the same exposure as the tube study.
+const DAYLIGHT: f32 = 1.2;
 const DIR: &str = "assets/clusters/synthwave_outrun";
 const GROUPS: [&str; 3] = ["dome", "cheeks", "sill"];
 
@@ -76,6 +79,7 @@ fn ledger(rows: &[String]) -> String {
     The recipe in `materials.rs` uses SDXL Base 1.0 and Refiner 1.0 with 4x-UltraSharp, \
     seeds {} and {} respectively, CreativeML Open RAIL++-M. \
     The two 16-bit relief maps keep local detail from an 8 px radius around each texel. \
+    The three daylight keys get {DAYLIGHT:+.1} stops before the film curve. Lamp returns stay at 0 EV. \
     The key moves 1.25 degrees each way, keeping one window on the curved glass. \
     Both slot masks are computed from one staggered triad and the measured scan profile.\n\n\
     | File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n\
@@ -84,6 +88,10 @@ fn ledger(rows: &[String]) -> String {
         materials::ABS.seed,
         rows.join("\n")
     )
+}
+
+fn daylight<'a>(stem: &'a str, what: &'a str) -> Ship<'a> {
+    Ship::new(DASH, stem, what).film().gain(DAYLIGHT)
 }
 
 fn stems(view: View) -> [String; 2] {
@@ -123,7 +131,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             };
             let dir = scratch.join(&stem);
             let beauty = scene.render(&ctx.paths, &dir.join("plate"))?;
-            let spec = Ship::new(DASH, &stem, what).film();
+            let spec = daylight(&stem, what);
             rows.extend(ship::ship(ctx, &scene, &beauty, &spec)?);
             rows.extend(lamps(ctx, view, &view.light(scene), &stem, &dir.join("light"))?);
         }
@@ -162,6 +170,9 @@ mod tests {
                 assert_eq!(scene.samples, 320);
                 assert_eq!(scene.rigs().len(), 3);
                 assert!(scene.passes.beauty && scene.passes.swing && !scene.passes.emission);
+                let capture = scene.rig.exposure;
+                let spec = daylight(&stem, "tube");
+                assert_eq!(capture + spec.gain, -3.3);
                 let frame = scene.frame;
                 let eye = scene.eye;
                 assert!(jobs.insert(scene.name.clone()));
@@ -169,6 +180,8 @@ mod tests {
                 assert!(!light.passes.beauty && light.passes.emission);
                 assert_eq!(light.frame, frame);
                 assert_eq!(light.eye, eye);
+                // light_pass uses a neutral rig for the self-lit returns.
+                assert_eq!(light.rig.exposure, 0.0);
                 assert_eq!(light.samples, 320);
                 assert!(jobs.insert(light.name));
                 for group in ["k0", "k1", "k2"].into_iter().chain(GROUPS) {
@@ -208,6 +221,7 @@ mod tests {
             "224037",
             "16-bit relief",
             "1.25 degrees",
+            "+1.2 stops",
             "cabinet_k0.png",
             "small_rim_sill.png",
         ] {

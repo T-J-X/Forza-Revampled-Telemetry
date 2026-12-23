@@ -29,7 +29,7 @@ struct Tube {
     bottom: f32,
     corner: f32,
     radius: f32,
-    hood: bool,
+    view: View,
 }
 
 impl View {
@@ -55,7 +55,7 @@ impl View {
             bottom,
             corner,
             radius,
-            hood: self == Self::Hood,
+            view: self,
         }
     }
 }
@@ -100,10 +100,10 @@ impl Tube {
         let sx = if quadrant >= 2 { -1. } else { 1. };
         let lower = matches!(quadrant, 1 | 2);
         let [w, h] = self.half;
-        let gap = if self.hood { 28. } else { 36. };
+        let gap = if self.view == View::Hood { 28. } else { 36. };
         let c = self.corner;
         let edge = self.edge;
-        let bow = if self.hood { 16. } else { 24. };
+        let bow = if self.view == View::Hood { 16. } else { 24. };
         let curve = 4.;
         let half = (self.bottom - self.top) * 0.5;
         let (ax, ay, bx, by) = if k < ROOF {
@@ -150,11 +150,14 @@ impl Tube {
             let (dx, dy) = (xx - x, yy - y);
             let width = dx.hypot(dy);
             let z = self.cap(x, y);
-            let front = if self.hood { 24. } else { 60. };
+            // A moulded fascia falls away along the brow and down each
+            // cheek. Only depth changes. Both projected rails stay fixed.
+            let fall = 0.088 * xx.powi(2) / self.half[0] + 0.064 * (yy - self.centre).powi(2) / self.half[1];
+            let front = if self.view == View::Hood { 24. } else { 60. } - fall;
             let land = width - 20.;
             let k = (land / 13.).clamp(0.52, 1.);
             let rim = self.seat(i, SEAT);
-            let mut row = Vec::with_capacity(if cabinet { 36 } else { 8 });
+            let mut row = Vec::with_capacity(if cabinet { 52 } else { 8 });
             let mut station = |at: Point, depth: f32, mat: u8| {
                 row.push(([at[0], at[1], depth], mat));
             };
@@ -172,15 +175,25 @@ impl Tube {
                 let hi = front - 4. * k;
                 let lo = z + 2.8 * k;
                 let end = at(land - 4. * k);
-                for t in [0.035, 0.2, 0.45, 0.7, 0.955, 1.] {
-                    station(blend(rim, end, t), lo + (hi - lo) * t, if t == 1. { 2 } else { 1 });
+                // The deep ABS reveal turns gently toward the driver. Leave
+                // its seat, outer radius and the clear aperture on their rails.
+                for j in 1..=12 {
+                    let t = j as f32 / 12.;
+                    let rise = t + 0.81 * t * (1. - t);
+                    station(blend(rim, end, t), lo + (hi - lo) * rise, if j == 12 { 2 } else { 1 });
                 }
                 for j in 1..=12 {
                     let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_2 / 12.).sin_cos();
                     station(at(land - 4. * k * c), hi + 4. * k * s, if j == 12 { 3 } else { 2 });
                 }
-                station(at(land + 0.7 * k), front, 3);
-                station(at(width - 3. * k), front, 3);
+                // A shallow crown carries the reflection over the brow and
+                // sill. The rounded edges still finish at the original depth.
+                let span = width - 3. * k - land;
+                for j in 1..=12 {
+                    let u = j as f32 / 12.;
+                    let crown = 10.4 * u * (1. - u);
+                    station(at(land + span * u), front + crown, 3);
+                }
                 for j in 1..=8 {
                     let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_2 / 8.).sin_cos();
                     station(at(width - 3. * k * (1. - s)), front - 3. * k * (1. - c), 3);
@@ -287,22 +300,31 @@ impl Tube {
         m
     }
 
-    /// Retain the film surround, strip orientations and colour temperatures.
+    /// Retain the film colour temperatures and curved studio surround.
     /// Distances and the two softbox dimensions scale with the outer mould.
     /// The shallower visor needs its window lower in the reflection.
     fn studio(&self) -> Rig {
         let span = 2. * self.half[0];
         let mut rig = Rig::film(span).at(0., self.centre, 0.);
         rig.hdri = 0.033;
-        let window = if self.hood { -179. } else { -169. };
+        // The glass reflects a finite window. Keep its centre off the
+        // readout and its ends on the glass through both light swings.
+        let compact = self.view == View::Compact;
         for light in &mut rig.lights {
             // Azimuth, elevation, throw, width, height and calibrated power.
             let (az, el, dist, w, h, power) = match light.name {
                 "key" => (-117., 35., 1.93, 1.15, 0.43, 5.05),
                 "sky" => (-156., 62., 2.63, 3.28, 2.96, 0.021),
-                "sky2" => (window, 56., 3.30, 0.115, 0.675, 0.0032),
+                "sky2" if self.view == View::Hood => (-179., 56., 3.30, 0.115, 0.675, 0.0032),
+                "sky2" => (-169., 56., 3.30, 0.095, 0.505, 0.00198),
                 "rim" => (39., 20., 2., 1.66, 0.28, 2.20),
                 "kick" => (-45., 18., 1.90, 1.18, 0.18, 1.20),
+                // The smaller tube has the same radius but less sweep.
+                // Bring the four strips in to carry light across the return.
+                "cyc_n" if compact => (-92., 24., 1.19, 0.58, 0.43, 1.53),
+                "cyc_e" if compact => (6., 14., 1.14, 0.49, 0.46, 0.82),
+                "cyc_s" if compact => (89., 27., 1.08, 0.53, 0.36, 1.85),
+                "cyc_w" if compact => (175., 13., 1.26, 0.57, 0.42, 0.98),
                 "cyc_n" => (-88., 24., 2.41, 1.75, 1.10, 1.95),
                 "cyc_e" => (6., 14., 3.20, 1.55, 0.75, 0.74),
                 "cyc_s" => (94., 27., 2.48, 1.90, 0.94, 2.73),
@@ -410,10 +432,10 @@ impl Tube {
                 .unseen(),
             );
         };
-        let r: f32 = if self.hood { 116. } else { 168. };
+        let r: f32 = if self.view == View::Hood { 116. } else { 168. };
         for i in 0..14 {
-            let y = -12. - i as f32 * if self.hood { 8. } else { 12. };
-            let b = y + if self.hood || i < 7 { 4. } else { 8. };
+            let y = -12. - i as f32 * if self.view == View::Hood { 8. } else { 12. };
+            let b = y + if self.view == View::Hood || i < 7 { 4. } else { 8. };
             let half = (r * r - b * b).sqrt().round();
             patch(&format!("slat_{i}"), [-half, y, half, b], [1., 0., 0.], 1.);
         }
@@ -422,7 +444,7 @@ impl Tube {
         // Leave 3 px under the seal. The short end beyond the speed
         // key resumes at the same x and 40% drive as the live picture.
         let end = self.edge - 3.;
-        let resume = if self.hood {
+        let resume = if self.view == View::Hood {
             636.
         } else if self.half[0] < 640. {
             488.
@@ -431,7 +453,7 @@ impl Tube {
         };
         patch("left_line", [-end, 0., -end + 192., 4.], [0., 1., 0.], 1.);
         patch("right_line", [resume, 0., end, 4.], [0., 1., 0.], 0.4);
-        let h = if self.hood {
+        let h = if self.view == View::Hood {
             136.
         } else if self.half[0] < 640. {
             176.
@@ -553,9 +575,9 @@ pub(super) fn study(ctx: &crate::ctx::Ctx, job: &str) -> crate::error::Result<()
             }
             continue;
         }
-        // Preview the daylight at the film's own exposure. Keep the
+        // Preview the daylight at its final exposure. Keep the
         // lamp pass and full masters at their original levels.
-        sc.rig.exposure += 1.5;
+        sc.rig.exposure += super::DAYLIGHT;
         let draw = |scene: &Scene, dir: &Path| -> crate::error::Result<()> {
             let out = scene.render(&paths, dir)?;
             let film = ship::film(&img::load(&out.beauty[0])?, 0);
@@ -615,6 +637,32 @@ mod tests {
     }
 
     #[test]
+    fn the_smaller_tube_keeps_the_window_and_brings_the_strips_in() {
+        let rig = |view: View| {
+            let tube = view.tube();
+            let span = 2. * tube.half[0];
+            let studio = tube.studio();
+            let lamp = |name: &str| {
+                let l = studio.lights.iter().find(|light| light.name == name).unwrap();
+                (l.size.map(|s| s / span), l.dist / span, l.power)
+            };
+            (lamp("sky2"), ["cyc_n", "cyc_e", "cyc_s", "cyc_w"].map(lamp))
+        };
+        let (window, strips) = rig(View::Cockpit);
+        let (small, close) = rig(View::Compact);
+        let (visor, _) = rig(View::Hood);
+        for i in 0..2 {
+            assert!((window.0[i] - small.0[i]).abs() < 1e-5);
+            assert!(small.0[i] < visor.0[i]);
+        }
+        assert!(small.2 < visor.2);
+        for (compact, full) in close.iter().zip(strips) {
+            assert!(compact.1 < full.1);
+            assert!(compact.0[0] < full.0[0] && compact.0[1] < full.0[1]);
+        }
+    }
+
+    #[test]
     fn window_moves_in_overlapping_steps_clear_of_the_lip() {
         for view in VIEWS {
             let t = view.tube();
@@ -666,13 +714,19 @@ mod tests {
             assert_eq!(brow[1], t.centre - t.half[1]);
             assert_eq!(cheek[0], t.half[0]);
             assert_eq!(sill[1], t.centre + t.half[1]);
-            if t.hood {
+            if t.view == View::Hood {
                 assert_eq!(t.rails(ROOF).0, [t.edge - 28., t.top + 16.]);
             } else {
                 assert_eq!(t.rails(ROOF).0, [t.edge - 36., t.top + 24.]);
             }
             let m = t.mould(true);
             let stride = m.verts.len() / COUNT;
+            for cross in m.verts.chunks_exact(stride) {
+                let [inner, mid, outer] = [cross[30], cross[36], cross[42]];
+                assert!((inner[2] - outer[2]).abs() < 1e-4);
+                assert!((mid[2] - inner[2] - 2.6).abs() < 1e-4);
+                assert!(cross[18][2] > cross[6][2], "{v:?} reveal hits the glass");
+            }
             for (i, face) in m.faces.iter().enumerate() {
                 let band = i % stride;
                 if band == 0 || band + 2 >= stride {
@@ -863,9 +917,9 @@ mod tests {
             assert!(case.mats[..3].iter().all(|m| m.v.get("texture").is_none()));
             for section in m.mats.chunks_exact(m.verts.len() / COUNT) {
                 let name = |i: usize| case.mats[usize::from(section[i])].name();
-                assert!((6..12).all(|i| name(i) == "abs_return"));
-                assert_eq!(name(12), "rolled_lip");
-                assert_eq!(name(24), "abs_stipple");
+                assert!((6..18).all(|i| name(i) == "abs_return"));
+                assert!((18..30).all(|i| name(i) == "rolled_lip"));
+                assert!((30..section.len()).all(|i| name(i) == "abs_stipple"));
             }
         }
     }
