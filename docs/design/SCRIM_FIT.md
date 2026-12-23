@@ -126,7 +126,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 
 | Dash | Least scale | Alpine | Subaru | Skyline | 992 | GT-R |
 |---|---|---|---|---|---|---|
-| AMG MBUX Classic | 0.82 (0.92 without its frame) | - (0.81) | - (0.78) | - (0.80) | - (0.72) | - (0.39) |
+| AMG MBUX Classic | 0.82 | - (0.81) | - (0.78) | - (0.80) | - (0.72) | - (0.39) |
 | AMG MBUX Superscreen | 0.76 | 0.92 | 0.89 | 0.83 | 0.83 | - (0.44) |
 | AMG MBUX Supersport | 0.78 | 0.80 | - (0.77) | 0.84 | - (0.71) | - (0.38) |
 | Bosch DDU | 0.60 | 0.97 | 0.99 | 0.81 | 1.00 | 0.70 |

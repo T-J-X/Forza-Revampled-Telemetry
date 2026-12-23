@@ -72,9 +72,8 @@ const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
 /// size: a smaller one needs a layout with fewer, larger figures.
 const OWN_SIZE: f32 = 1.0;
 
-/// AMG MBUX Classic reads down to this size in its metal frame, and without it, where its page is a
-/// little brighter.
-const CLASSIC_LEAST: [f32; 2] = [0.82, 0.92];
+/// AMG MBUX Classic reads down to this size, with its metal frame and without.
+const CLASSIC_LEAST: f32 = 0.82;
 
 /// The panel the other AMG MBUX dashes draw behind themselves when the driver turns their housing on.
 const SLAB: Rect = rect(-718.0, -318.0, 718.0, 238.0);
@@ -258,11 +257,11 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
     Some(match theme {
         ClusterTheme::AmgMbuxClassic if housed => cased(
             rect(-719.0, -319.0, 719.0, 240.0),
-            CLASSIC_LEAST[0],
+            CLASSIC_LEAST,
             Shape::Polygon { points: &CLASSIC_FRAME },
         ),
         // Without its frame the rims stand on glass, with the open page between them.
-        ClusterTheme::AmgMbuxClassic => pane(rect(-668.0, -279.0, 668.0, 221.0), CLASSIC_LEAST[1]),
+        ClusterTheme::AmgMbuxClassic => pane(rect(-668.0, -279.0, 668.0, 221.0), CLASSIC_LEAST),
         ClusterTheme::AmgMbuxSuperscreen => or_slab(pane(rect(-576.0, -297.0, 658.0, 226.0), 0.76)),
         ClusterTheme::AmgMbuxSupersport => or_slab(pane(rect(-714.0, -302.0, 716.0, 212.0), 0.78)),
         ClusterTheme::BoschDdu => cased(
