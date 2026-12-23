@@ -100,6 +100,10 @@ A tilted black disc with a machined face and a glass lip; pale dry grains, dots 
 | Design sign-off, 34 findings | `D:\FH6\dashes\cymatic_resonance_field\review\board\pr_comment.md` (issue 106) |
 | Uncommitted work | `%USERPROFILE%\Documents\fh6-worktrees\cymatic_resonance_field`, 18 files on 2026-12-22 |
 
+## Rim light
+
+On both plates the upper left must carry the brightest clean reflection. Check the joined plates at their actual display size after weighing the face. The lamp settings alone do not show where the reflection falls.
+
 ## Done means
 
 The shared Done rule, and: the λ² values and the free-edge conditions asserted in tests; an upshift changes the gear on frame 1 and the sand lands on the new, lower mode with never two figures at once; the sand figure reads at 3:1 against the plate at the 960x540 glance in both views; idle is still; beside `FaradayMandala`, `KineticLiquidMetal` and `ChronoMultiverse` on one sheet it is taken for none of them.

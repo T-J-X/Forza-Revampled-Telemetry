@@ -89,6 +89,10 @@ cargo run --release -p visual-review -- probe <plate.png> --straight --region X,
 cargo run --release -p visual-review -- flash <render folder>\CymaticResonanceField\held_sequence --frames 45-71
 ```
 
+## Checking the assembled lip
+
+Follow the projected outside radius in one-degree steps. Include the height of the front wall and the curved top. Measure the maximum over those surfaces in linear light, average ten adjacent angles, and compare upper left to lower right on each of the three keys. Keep the face weights fixed across this check. A peak on the near left is a failed light direction even if two sampled points pass.
+
 ## Gaps
 
 - Shared hero library: no light groups (this recipe renders them as scenes of their own), and no lamp that stands still while the key swings. `Rig::hero` is made for a camera straight above: its `rim` (14° up) and `kick` (18°) stand where a plate tilted 76° to 80° mirrors.

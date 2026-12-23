@@ -100,37 +100,63 @@ pub const VIEWS: [PlateView; 2] = [
     },
 ];
 
-/// The rim's light by angle (Lead · Design, board r1.3): brightest at the upper left, at least
-/// five times its lower right. Set on the first render of the bands.
+/// The lip reflects the long band most strongly at the lower left.
+/// Limit the moving key there, and give the upper band its strongest
+/// return at -135 degrees. These are gains on linear lamp passes.
+/// The centre nut and the sand-bearing face have their own balances.
 const LAMPS_ON_RIM: &Flag = &[
-    (-180.0, 0.6),
-    (-135.0, 1.0),
-    (-90.0, 0.7),
-    (-45.0, 0.35),
-    (0.0, 0.10),
-    (45.0, 0.08),
-    (90.0, 0.45),
-    (135.0, 0.6),
+    (-180.0, 0.06),
+    (-157.5, 0.14),
+    (-135.0, 0.19),
+    (-112.5, 0.09),
+    (-90.0, 0.04),
+    (-67.5, 0.02),
+    (-45.0, 0.018),
+    (-22.5, 0.018),
+    (0.0, 0.021),
+    (22.5, 0.014),
+    (45.0, 0.011),
+    (67.5, 0.01),
+    (90.0, 0.009),
+    (112.5, 0.006),
+    (135.0, 0.004),
+    (157.5, 0.018),
 ];
 const ABOVE_ON_RIM: &Flag = &[
-    (-180.0, 0.5),
-    (-135.0, 1.2),
-    (-90.0, 0.6),
-    (-45.0, 0.2),
-    (0.0, 0.10),
-    (45.0, 0.08),
-    (90.0, 0.15),
-    (135.0, 0.3),
+    (-180.0, 0.45),
+    (-157.5, 1.02),
+    (-135.0, 5.15),
+    (-112.5, 2.38),
+    (-90.0, 1.76),
+    (-67.5, 1.1),
+    (-45.0, 0.67),
+    (-22.5, 0.34),
+    (0.0, 0.17),
+    (22.5, 0.09),
+    (45.0, 0.065),
+    (67.5, 0.095),
+    (90.0, 0.19),
+    (112.5, 0.24),
+    (135.0, 0.247),
+    (157.5, 0.36),
 ];
 const BELOW_ON_RIM: &Flag = &[
-    (-180.0, 0.3),
-    (-135.0, 0.25),
-    (-90.0, 0.12),
-    (-45.0, 0.03),
-    (0.0, 0.08),
-    (45.0, 0.2),
-    (90.0, 0.5),
-    (135.0, 0.8),
+    (-180.0, 0.093),
+    (-157.5, 0.11),
+    (-135.0, 0.15),
+    (-112.5, 0.09),
+    (-90.0, 0.06),
+    (-67.5, 0.037),
+    (-45.0, 0.028),
+    (-22.5, 0.026),
+    (0.0, 0.028),
+    (22.5, 0.055),
+    (45.0, 0.15),
+    (67.5, 0.22),
+    (90.0, 0.28),
+    (112.5, 0.32),
+    (135.0, 0.33),
+    (157.5, 0.18),
 ];
 
 /// Plate thickness and the polished chamfer's run (px).
@@ -1103,6 +1129,24 @@ mod tests {
         for v in &VIEWS {
             for flag in v.rim.iter().take(2) {
                 assert!(through(flag, -135.0) >= 5.0 * through(flag, 45.0));
+            }
+        }
+    }
+
+    // Peaks of each unflagged group in the three diagnostic regions
+    // of the first 192-sample render. The front-left glass catches a
+    // strong, moving key. Testing flag ratios alone missed that reversal.
+    #[test]
+    fn the_key_cannot_move_the_main_highlight_to_the_front() {
+        for v in &VIEWS {
+            let rim = |angle, lamps: [f32; 3]| v.rim.iter().zip(lamps).map(|(f, y)| through(f, angle) * y).sum::<f32>();
+            let upper_left = rim(-135., [0.0248, 0.1224, 0.0062]);
+            let lower_right = rim(45., [0.0048, 0.3683, 0.0798]);
+            assert!((0.03..=0.04).contains(&lower_right));
+            for key in [0.0949, 0.2389, 0.2307] {
+                let front_left = rim(135., [8. * (0.0097 + key), 0.3677, 0.0792]);
+                assert!((0.10..=0.14).contains(&front_left));
+                assert!(upper_left > front_left && upper_left > 7. * lower_right);
             }
         }
     }

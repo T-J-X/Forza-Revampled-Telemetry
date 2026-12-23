@@ -70,3 +70,7 @@ Found on the way: nothing drew the ComfyUI sand macro, against the shared rule t
 ### 23 December 2026 · Second plate recovered and shared speed spacing applied
 
 The render had completed after the earlier shift ended. The untracked PNGs and generated ledger stayed out of Git and the intake copy was checked byte for byte. The earlier engine stills have a Porsche badge and the old flat hood disc. They are the baseline for the letters alone. The current branch includes the shared lettering and logo work after 36669969. The speed uses the kit's final cell and the unit comes from the speed setting. Local checks at unit314.log, dash314.log and lint314.log passed. Board r1.3 remains the approved reference. The lit hardware has no clearance yet.
+
+### 23 December 2026 · Put the key on the upper left
+
+3b38d18a includes the shared type changes. The second set put the strongest light on the near side. Adjusted all three angular profiles from the measured lamp passes in each view. Added a test for a misplaced secondary peak. The 30 recipe tests passed and Clippy finished cleanly. The measured result on the assembled runtime plates is still due. Source passes and the first assembly remain in the intake archive.
