@@ -77,3 +77,6 @@ Branch `claude/limiter-look-gt7` (PR 240). The panel (orch-motorsport, 20:48 UTC
 - The bar reads the release hysteresis from the tokens and the lowest limiter from the kit. Both were copies.
 - New tests: the bar follows the limiters RL15 names, from 4,500 to 21,000 rpm; through bounces of 3, 5 and 8% and in the top gear nothing of the run changes while the limiter look holds, and the tile lights on the same frame as the run (`common::gt7::assert_the_run_rests_on_the_limiter`).
 - What was older than the look stands in TASK.md.
+
+### 2026-12-23 · TJX's own logo is held to 0.40 of its light
+With TJX's own logo (PR 281, the menu's chat). At 161 px it is the widest logo of any dash; at the usual 0.57 it read 7.8:1 at the glance, more than every reading but the speed and the gear, and more than the speed's 0 at a standstill. `OWN_LOGO_LIGHT` holds it to 0.40, 5.8:1. A car's logo did not change. Lead · Design's yes: 23 December 2026, 00:54 UTC.

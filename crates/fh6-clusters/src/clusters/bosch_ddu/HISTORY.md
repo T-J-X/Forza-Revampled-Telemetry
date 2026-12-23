@@ -84,3 +84,6 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead �
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
 - After the change panel (22 December 2026): the held red is 0.60 of the alarm red instead of 0.45, and in the top gear the lights go dark on the frame the look ends, where stage lights came on again for two frames.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\BoschDdu\`, Penpot page "08 · Limiter look".
+
+### 2026-12-23 · The logo prints at the labels' light
+With TJX's own logo (PR 281, the menu's chat). A logo picture stood at 0.084 of light beside labels at 0.19, because `LOGO_SHARE` came off a label ink that is at 0.47 opacity already. A car's logo now stands at 0.18 and TJX's pearl at 0.41, 0.48 at its brightest (4.5:1 at the glance, before 2.7:1). The names were right and did not change, and neither did a golden: the goldens draw names. `crates/fh6-clusters/tests/component_logo.rs` reads the light back from the drawing. Lead · Design's yes: 23 December 2026, 00:54 UTC.
