@@ -10,8 +10,8 @@ use fh6_kit::perspective::{Camera25, RoadCurve};
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Cap, Cluster, Color, FrameInput, Glass, Glow, Gradient, Hysteresis, ImagePaint, Kit,
-    LayerOptions, Layout, Painter, Piece, Radii, Rect, SegmentedBar, Shadow, Shape, Smoothed, Spring, Stroke,
-    TextStyle, TickRing, Tokens, VAlign, Vec2,
+    LayerOptions, Layout, Painter, Piece, Radii, Rect, RibbonNode, SegmentedBar, Shadow, Shape, Smoothed, Spring,
+    Stroke, TextStyle, TickRing, Tokens, VAlign, Vec2,
 };
 
 // 2. Shapes ------------------------------------------------------------------------------------
@@ -120,6 +120,20 @@ fn paints(p: &mut Painter<'_>, image: fh6_kit::ImageId) {
         p.set_blend(BlendMode::Add);
         p.fill(&Shape::circle(vec2(150.0, 0.0), 60.0), pal.accent.with_alpha(0.3));
     });
+    // A strip of an image along a path: one node for each cross-section.
+    p.ribbon(
+        image,
+        (0..=12).map(|i| {
+            let t = i as f32 / 12.0;
+            let (sin, cos) = deg(200.0 + 140.0 * t).sin_cos();
+            RibbonNode {
+                ends: [230.0, 260.0].map(|r| vec2(r * cos, r * sin)),
+                depth: [1.0; 2],
+                uv: [vec2(t, 0.0), vec2(t, 1.0)],
+                tint: pal.accent.with_alpha(t),
+            }
+        }),
+    );
 }
 
 // 4. Light and material ------------------------------------------------------------------------

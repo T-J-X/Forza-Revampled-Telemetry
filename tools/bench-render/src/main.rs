@@ -1,17 +1,19 @@
 //! Offscreen benchmark of the render kit at 3840x2160.
 //!
 //! Scenarios: the two showcase clusters (bloom on and off), glass with and without a
-//! refraction source, a liquid-metal disc flat and with six standing waves, the fluid solver on,
-//! and an empty frame. For each it reports, over N
-//! frames after warm-up:
+//! refraction source, a liquid-metal disc flat and with six standing waves, the fluid solver on, a
+//! road drawn as polygons and as ribbons, and an empty frame. For each it reports, over N frames
+//! after warm-up:
 //! - CPU `update` + `draw` (recording into the arena);
 //! - CPU `Kit::render` (packing, the single upload, pass recording);
 //! - GPU time from timestamp queries around the whole frame.
 //!
 //! `--frames N` (default 600), `--out FILE` writes the Markdown report
-//! (e.g. `docs/perf/render-kit.md`). `--glass-spikes` runs the glass layer's frame-by-frame bench
+//! (e.g. `docs/perf/render-kit.md`). `--only TEXT` runs the scenarios whose name holds the text.
+//! `--glass-spikes` runs the glass layer's frame-by-frame bench
 //! instead (`spikes.rs`; `--csv FILE` also writes every frame).
 
+mod road;
 mod spikes;
 
 use fh6_clusters::placement;
@@ -96,6 +98,10 @@ enum Extra {
     SetIn,
     /// The cluster in a car with no fit, on the one plate over every binnacle, in this style.
     Unfitted(ScrimStyle),
+    /// A road in perspective, every quad a polygon with its own paint.
+    RoadPolygons,
+    /// The same road as ribbons.
+    RoadRibbons,
     /// The cluster in a car with no fit whose own display is only dimmed: soft black under the black
     /// glass it stands on.
     Dimmed,
@@ -132,12 +138,14 @@ fn main() -> Result<()> {
     let mut frames = 600usize;
     let mut out: Option<PathBuf> = None;
     let mut csv: Option<PathBuf> = None;
+    let mut only = String::new();
     let mut glass_spikes = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--frames" => frames = args.next().ok_or("--frames needs a value")?.parse()?,
             "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a value")?)),
+            "--only" => only = args.next().ok_or("--only needs a value")?,
             "--csv" => csv = Some(PathBuf::from(args.next().ok_or("--csv needs a value")?)),
             "--glass-spikes" => glass_spikes = true,
             other => return Err(format!("unknown argument {other:?}").into()),
@@ -299,6 +307,18 @@ fn main() -> Result<()> {
             extra: Extra::Unfitted(ScrimStyle::SoftShadow),
         },
         Scenario {
+            name: "Road of 1,600 quads as polygons",
+            theme: None,
+            bloom: false,
+            extra: Extra::RoadPolygons,
+        },
+        Scenario {
+            name: "Road of 1,600 quads as ribbons",
+            theme: None,
+            bloom: false,
+            extra: Extra::RoadRibbons,
+        },
+        Scenario {
             name: "Liquid Glass (pilot) in a car with no fit, its display only dimmed: soft black, black glass",
             theme: Some(ClusterTheme::LiquidGlass),
             bloom: true,
@@ -330,9 +350,19 @@ fn main() -> Result<()> {
         )]),
         ..scrim_cfg.clone()
     };
+    let road = road::Road::new();
+    let asphalt: Vec<u8> = (0..512 * 512_u32)
+        .flat_map(|i| {
+            let grain = 60 + (i.wrapping_mul(2_654_435_761) >> 25) as u8;
+            [grain, grain, grain, 255]
+        })
+        .collect();
+    let asphalt = kit
+        .images_mut()
+        .upload_rgba8(&ctx.device, &ctx.queue, 512, 512, &asphalt, "bench asphalt");
     let mut rows = Vec::new();
     let mut fluid_note: Option<Stats> = None;
-    for sc in &scenarios {
+    for sc in scenarios.iter().filter(|sc| sc.name.contains(only.as_str())) {
         let theme = sc.theme.unwrap_or(cfg.cockpit_hud_style);
         let own_layout = placement::layout(theme, &cfg, &tokens, View::Cockpit, (W, H));
         let scrim_cfg = match sc.extra {
@@ -502,6 +532,9 @@ fn main() -> Result<()> {
                     Extra::Fluid => {
                         let fr = Rect::from_xywh(-500.0, -240.0, 1000.0, 460.0);
                         p.fill(&Shape::round_rect(fr, 48.0), ImagePaint::new(dye, fr));
+                    }
+                    Extra::RoadPolygons | Extra::RoadRibbons => {
+                        road.draw(&mut p, asphalt, sc.extra == Extra::RoadRibbons, f);
                     }
                     Extra::None
                     | Extra::Empty

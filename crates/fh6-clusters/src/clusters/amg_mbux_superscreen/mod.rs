@@ -15,7 +15,7 @@
 //! | Zone | Where | Size | Holds |
 //! |---|---|---|---|
 //! | Sky | the near ring's circle above the horizon y −58 | r 202 | the SDXL dusk sky, drifting with the distance driven, leaning with lateral G, warming near the shift point; brightest at the far end |
-//! | Tunnel walls | from (0, −60) r 64 out to (0, −36) r 202 | 12 ring bands | rank 3: the rev counter, a red halftone lit far to near; the near three hot near the shift point and pale from it on |
+//! | Tunnel walls | from (0, −60) r 64 out to (0, −36) r 202 | 12 ring bands | rank 3: the rev counter, a red halftone lit far to near; the near three hot near the shift point, pale from it on and the alarm red on the limiter |
 //! | Road | trapezoid y −58 .. 200, half widths 44 .. 214 | – | the road out of the tunnel with lane dashes, the car's logo painted on it; near the limiter its light runs from the horizon to the driver |
 //! | Crescents | round (0, −36), r 300 | lunes 76 px wide, ±60° | rank 5: emissive red halftone, their light following the throttle |
 //! | Speed | (0, −186) | cap 58 | rank 2: the speed, its unit under it |
@@ -23,19 +23,21 @@
 //! | Side scales | r 312 .. 392 round the tunnel centre, 150° .. 216° (mirrored right) | 21 ticks | rank 4: torque (left) and power (right), a live fill and a pointer, each value under its scale |
 //! | G-Force | (−500, −52) | r 76 | rank 4: the lit red dish under a smoked lens, the felt force as a hot dot with a short trail |
 //! | Engine data | (500, −52) | r 76 | rank 4: boost on a hairline dial with a needle |
-//! | Gear | (604, 121) | cap 112 | rank 1: the engaged gear with the selector's `M`; a strip under it lights in the shift window and strobes on the limiter |
+//! | Gear | (604, 121) | cap 112 | rank 1: the engaged gear with the selector's `M`; a strip under it lights white at the shift point and red on the limiter |
+//! | Gap | round the tunnel, r 202 to the crescents' inner edges, ±58° | up to 22 px wide | black until the limiter: then red dots, and a cell of 18 x 42 px at 9 and 3 o'clock that burns white |
 //!
 //! Brightness follows the rank. Everything that never changes (labels, ticks, numerals, units,
 //! the speed line, the road logo) stays at the tokens' cap for static parts (`STATIC_LUMA`),
 //! dimmed by its light and never by its alpha.
 //!
 //! Signature moments:
-//! - **Shift point:** the tube's near rings turn pale, the crescents' inner edges light white and
-//!   the strip under the gear lights, all steady, on the frame the car's shift point is reached.
-//! - **Limiter:** that look stays, the road glows from the horizon to the driver, and only the
-//!   horizon line and the strip under the gear strobe (10 Hz on their own clock, starting lit; the
-//!   tokens' 2 Hz breath in reduced flash). An engine that bounces off its limiter flickers nothing
-//!   else: the rest keeps the look for half a second after the last limiter frame.
+//! - **Shift point:** the tube's near rings turn pale, the crescents' inner edges and the strip
+//!   under the gear light white, all steady, on the frame the car's shift point is reached.
+//! - **Limiter** (Lead Design, 2026-12-22): all of that turns red, the gap round the tunnel fills
+//!   with red dots, the road glows from the horizon to the driver, and one cell in the gap on each
+//!   side burns white-hot: at 10 Hz, starting lit, as a 2 Hz breath or steady, as the driver chose
+//!   (`common::shift::LimiterLamps`). Only the cells flash. The rest holds while the engine bounces
+//!   off its limiter, half a second after the last limiter frame. The gear stands still.
 //! - **Upshift:** the new gear stands whole on its first frame (`common::HeroGear`) and a ring of
 //!   light runs once down the tunnel towards the driver, in 320 ms.
 //! - **Braking:** the road's edge lines light red from the driver's end and the horizon turns
@@ -61,9 +63,10 @@ mod weather;
 
 use crate::common::bezel;
 use crate::common::hero_gear::HeroGear;
+use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::housing;
 use fh6_core::theme::ClusterTheme;
-use geom::{Geom, RED_RINGS, RINGS, SCALE_MAJOR_EVERY, SCALE_TICKS, SKY_SAMPLES};
+use geom::{Geom, GAP_SLABS, RED_RINGS, RINGS, SCALE_MAJOR_EVERY, SCALE_TICKS, SKY_SAMPLES};
 use hardware::{CrescentLight, Plates};
 use rain::{Rain, DROPS};
 use weather::{WeatherMode, Wetness};
@@ -72,9 +75,9 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::math::smoothstep;
 use fh6_kit::{
-    vec2, Affine, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis, LayerOptions,
-    Layout, LimiterStyle, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, SpeedUnit, Spring, Strobe,
-    TextStyle, TickRing, VAlign, Vec2,
+    vec2, Affine, Align, Axis, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
+    LayerOptions, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, SegmentedBar, Shape, SpeedUnit,
+    Spring, TextStyle, TickRing, VAlign, Vec2,
 };
 
 /// The tokens' family key of the AMG MBUX default palette.
@@ -118,7 +121,7 @@ const WALLS_HOT: f32 = 0.6;
 const LANE_DASHES: usize = 6;
 const LANE_SPACING_M: f32 = 10.0;
 const LANE_LEN: f32 = 0.42;
-/// The road's light starts at this fill share and reaches the driver at the shift point.
+/// The road's light starts at this fill share and reaches the driver at the limiter.
 const ROAD_GLOW_FROM: f32 = 0.80;
 /// Braking lights the road's edge lines red, at most this strong.
 const BRAKE_EDGE: f32 = 0.9;
@@ -129,13 +132,30 @@ const CRESCENT_FULL: f32 = 1.0;
 const CRESCENT_TAU: f32 = 0.25;
 /// The crescents' hot highlights (outer rim and core) at full light.
 const CRESCENT_HOT: f32 = 0.80;
-/// The horizon line at rest (its light) and on the limiter (its height, local px).
+/// The horizon line's light.
 const HORIZON_REST: f32 = 0.22;
-const LIMITER_HORIZON: f32 = 3.0;
-/// Share of the shift colour's light the strobing lines keep in the strobe's dark phase.
-const STROBE_FLOOR: f32 = 0.2;
-/// Added to the strobe's clock (s), so a phase edge that falls on a frame lands the same way.
-const STROBE_LEAD: f32 = 1e-4;
+/// The light of the crescents' inner edges, the gear's strip and the rpm figure's underline: white
+/// at the shift point, the alarm red on the limiter.
+const EDGE_LIGHT: f32 = 0.95;
+/// The near walls on the limiter, as a share of the alarm red's light.
+const WALLS_ALARM: f32 = 0.80;
+/// The dots that fill the gap between the tunnel and the crescents on the limiter: their pitch
+/// and size (local px), the light at 9 and 3 o'clock, and the ground's share of it.
+const GAP_PITCH: f32 = 6.0;
+const GAP_DOT: f32 = 4.7;
+const GAP_LIGHT: f32 = 0.62;
+const GAP_GROUND: f32 = 0.16;
+/// The width of the light on the crescents' inner edges.
+const EDGE_W: f32 = 3.4;
+/// A cell's white-hot core and how softly it ends: gone before the round ends of the cell's bed, whose
+/// edge pixels still hold a little of the red dots beside them (no red pixel may flash).
+const CELL: LimiterCore = LimiterCore {
+    hot: Vec2 { x: 9.0, y: 32.0 },
+    sigma: 1.3,
+};
+/// The strip under the gear at the shift point, and on the limiter, where it is the gear's own sign
+/// and its red needs the height to read 3:1 at a glance (RL20).
+const STRIP_H: (f32, f32) = (5.0, 9.0);
 /// The upshift ring: how long it runs down the tunnel (s) and its peak light.
 const PULSE_S: f32 = 0.32;
 const PULSE_LEVEL: f32 = 0.9;
@@ -270,16 +290,12 @@ struct Drive {
     /// Fill of the rings (0 = empty, 1 = the limiter).
     fill: f32,
     /// From the car's shift point (`Signals::shift_rpm`, released 120 rpm under it), never in the
-    /// top gear (RL17); and on the limiter.
+    /// top gear (RL17).
     shift: bool,
-    /// The limiter light runs (`Signals::limiter_light_on`): the strobing lines.
-    limiter: bool,
-    /// The limiter look holds (`Signals::limiter_held`): the road's light reaches the driver and
-    /// the rpm figure is underlined.
+    /// The limiter look holds (`Signals::limiter_held`): the near walls, the crescents' inner
+    /// edges and the gear's strip are red, the gap round the tunnel fills with red dots, the road's
+    /// light reaches the driver and the rpm figure is underlined.
     held: bool,
-    /// Light of the limiter lines (1 on, the floor off; the breath, or 1 throughout in the steady
-    /// limiter style).
-    strobe_light: f32,
     /// How far the horizon leans (radians), the brake (0..1), and the sky's scroll (local px)
     /// and the lane dashes' phase (0..1).
     tilt: f32,
@@ -301,9 +317,14 @@ struct Drive {
 }
 
 impl Drive {
-    /// The shift look: from the shift point on, and while the limiter look holds. The near rings
-    /// are pale, the crescents' inner edges white and the gear's strip lit, all steady (RL5).
+    /// The shift look: from the shift point up to the limiter. The near rings are pale, the
+    /// crescents' inner edges and the gear's strip white, all steady (RL5).
     fn pale(&self) -> bool {
+        self.shift && !self.held
+    }
+
+    /// The near rings are at full strength: the shift look or the limiter look.
+    fn late(&self) -> bool {
         self.shift || self.held
     }
 
@@ -311,7 +332,7 @@ impl Drive {
     /// the rev range, and is full with the shift look, whatever share of the limiter the car's
     /// shift point is.
     fn heat(&self) -> f32 {
-        if self.pale() {
+        if self.late() {
             1.0
         } else {
             smoothstep(0.80, 0.97, self.fill)
@@ -340,8 +361,10 @@ pub struct AmgMbuxSuperscreen {
     bounced: bool,
     gear: HeroGear,
     readouts: Readouts,
-    /// Seconds on the limiter (the strobe's own clock), while on it.
-    strobe_t: f32,
+    /// The limiter look: its hold, and the light of the two cells in the driver's style.
+    lamps: LimiterLamps,
+    /// The limiter's red dots in the gap, worked out once.
+    gap_rows: Vec<GapRow>,
     /// The shift state's release under the shift point (tokens `revStages.hysteresisRpm`).
     hyst: f32,
     g_x: Spring,
@@ -405,7 +428,8 @@ impl AmgMbuxSuperscreen {
             bounced: false,
             gear: HeroGear::new(t),
             readouts: Readouts::new(),
-            strobe_t: 0.0,
+            lamps: LimiterLamps::default(),
+            gap_rows: gap_rows(&Geom::COCKPIT),
             hyst: t.rev_stages.hysteresis_rpm,
             g_x: Spring::new(t.springs.g_ball, 0.0),
             g_y: Spring::new(t.springs.g_ball, 0.0),
@@ -426,9 +450,7 @@ impl AmgMbuxSuperscreen {
                 gear: Gear::Neutral,
                 fill: 0.0,
                 shift: false,
-                limiter: false,
                 held: false,
-                strobe_light: 1.0,
                 tilt: 0.0,
                 brake: 0.0,
                 scroll: 0.0,
@@ -554,36 +576,31 @@ impl Cluster for AmgMbuxSuperscreen {
         let fill = self.fill.update_tracking(target, rate / max_rpm, dt).clamp(0.0, 1.0);
 
         // The shift point: the rings turn pale, the crescents' inner edges and the gear's strip
-        // light, steady (RL5), released 120 rpm under it (RL10); never in the top gear (RL17). The
-        // limiter (`Signals::on_limiter`, which implies the shift): the horizon line and the gear's
-        // strip strobe on their own clock (RL13); everything else holds through a bounce off it.
-        let limiter = s.limiter_light_on(input.limiter_style);
+        // light, steady (RL5), released 120 rpm under it (RL10); never in the top gear (RL17). On
+        // the limiter all of it turns red and holds through a bounce; only the two cells in the gap
+        // flash, on their own clock (RL13).
         let shift_rpm = s.shift_rpm;
-        let shift = limiter
-            || (!s.no_shift_cue
-                && shift_rpm >= 1.0
-                && s.rpm
-                    >= if self.drive.shift {
-                        shift_rpm - self.hyst
-                    } else {
-                        shift_rpm
-                    });
-        self.strobe_t = if limiter { self.strobe_t + dt } else { 0.0 };
-        let strobe_light = match input.limiter_style {
-            LimiterStyle::Strobe if Strobe::LIMITER.on(self.strobe_t + STROBE_LEAD) => 1.0,
-            LimiterStyle::Strobe => STROBE_FLOOR,
-            LimiterStyle::Breath => Strobe::breath(self.strobe_t),
-            LimiterStyle::Steady => 1.0,
-        };
+        let shift = !s.no_shift_cue
+            && shift_rpm >= 1.0
+            && s.rpm
+                >= if self.drive.shift {
+                    shift_rpm - self.hyst
+                } else {
+                    shift_rpm
+                };
+        // Back on the limiter after a gap: the cells start lit (RL9), not where the strobe stood.
+        if resume {
+            self.lamps = LimiterLamps::default();
+        }
+        self.lamps.update(s, dt, input.limiter_style);
 
         // Gear and the upshift ring.
         if resume {
             self.gear.snap(s.gear);
         }
         let before = self.gear.gear();
-        // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
-        self.gear
-            .update_on_limiter_styled(s.gear, limiter, input.limiter_style, dt);
+        // The gear stands still on the limiter: the cells are the one signal that flashes (RL20).
+        self.gear.update(s.gear, 0.0, dt);
         self.strip_hold = (self.strip_hold - dt).max(0.0);
         if s.gear != before && self.gear.was_upshift() && !resume {
             self.since_upshift = 0.0;
@@ -647,9 +664,7 @@ impl Cluster for AmgMbuxSuperscreen {
             gear: s.gear,
             fill,
             shift,
-            limiter,
-            held: s.on_limiter || s.limiter_held,
-            strobe_light,
+            held: self.lamps.held(),
             tilt,
             brake: s.brake.clamp(0.0, 1.0),
             scroll: self.scroll,
@@ -697,18 +712,19 @@ impl Cluster for AmgMbuxSuperscreen {
         });
         self.draw_horizon(p, &pal);
         self.draw_rain(p, &pal);
-        self.plates.draw_crescents(p, g, &pal, self.crescent_light());
+        // The gap is under the crescents, so nothing of it lies on their tips and their light falls
+        // into it; its cells are over them, on black.
+        self.draw_gap(p, &pal);
+        self.plates.draw_crescents(p, g, &pal, self.crescent_light(&pal));
+        self.draw_edges(p, &pal);
+        self.draw_cells(p, &pal);
         self.draw_scales(p, &pal, numerals);
         self.draw_widgets(p, &pal, numerals);
 
-        // Rank 1 to 4 light, in one bloom layer: the scales' live fills, the G dot, the gear's
-        // strip and the limiter's horizon line.
+        // Rank 1 to 4 light, in one bloom layer: the scales' live fills and the G dot.
         p.layer(LayerOptions::bloom(), |p| {
             self.draw_scale_fills(p, &pal);
             self.draw_g_dot(p, &pal);
-            if self.drive.limiter {
-                self.draw_strobe_line(p, &pal);
-            }
         });
         // The gear strip is outside the bloom: its halo would light pixels past the envelope's
         // bottom on the limiter. It carries its own short halo.
@@ -730,7 +746,6 @@ impl Cluster for AmgMbuxSuperscreen {
     fn animating(&self) -> bool {
         !self.fill.settled(self.fill.value(), 1e-4)
             || self.gear.animating()
-            || self.drive.limiter
             || self.drive.held
             || self.drive.pulse.is_some()
             || self.drive.moving
@@ -756,8 +771,9 @@ impl AmgMbuxSuperscreen {
     }
 
     /// The crescents' light this frame: the body follows the throttle, the light pipe heats over
-    /// the top of the rev range and turns white from the shift point on, the glow follows the body.
-    fn crescent_light(&self) -> CrescentLight {
+    /// the top of the rev range and turns white at the shift point and red on the limiter, the glow
+    /// follows the body.
+    fn crescent_light(&self, pal: &Palette) -> CrescentLight {
         let d = &self.drive;
         let heat = d.heat();
         // Each level through `level_alpha`, so the crescents keep their light over the slab.
@@ -765,7 +781,13 @@ impl AmgMbuxSuperscreen {
         CrescentLight {
             body: level(d.crescent),
             pipe: level(0.30 + 0.70 * heat),
-            pipe_white: if d.pale() { 0.85 } else { 0.0 },
+            pipe_color: if d.held {
+                pal.roles.warning
+            } else if d.pale() {
+                pal.primary_text.lerp(pal.shift, 0.85)
+            } else {
+                pal.primary_text
+            },
             hot: level(CRESCENT_HOT * d.crescent),
             glow: level((0.10 + 0.22 * heat) * d.crescent),
         }
@@ -819,7 +841,7 @@ impl AmgMbuxSuperscreen {
     /// limiter shows the pale rings too.
     fn hot_from(&self) -> f32 {
         let red = (RINGS - RED_RINGS) as f32;
-        if self.drive.pale() {
+        if self.drive.late() {
             red.min((self.drive.fill * RINGS as f32 - 2.0).max(0.0))
         } else {
             red
@@ -827,7 +849,7 @@ impl AmgMbuxSuperscreen {
     }
 
     /// The rev counter: the lit walls revealed from the far end out to the fill; the shift zone
-    /// hot near the shift point and pale from it on; or the procedural rings.
+    /// hot near the shift point, pale from it on and red on the limiter; or the procedural rings.
     fn draw_walls_lit(&self, p: &mut Painter<'_>, pal: &Palette) {
         let d = &self.drive;
         let g = &self.geom;
@@ -838,7 +860,9 @@ impl AmgMbuxSuperscreen {
         let hot = (heat > 1e-3).then(|| {
             let r0 = self.ring_at(self.hot_from() - 1.0).1;
             let r1 = reveal.1.min(g.ring(RINGS - 1).1);
-            let color = if d.pale() {
+            let color = if d.held {
+                pal.roles.warning.intensity(WALLS_ALARM / WALLS_HOT)
+            } else if d.pale() {
                 pal.primary_text.lerp(pal.shift, 0.55)
             } else {
                 pal.primary_text
@@ -866,7 +890,10 @@ impl AmgMbuxSuperscreen {
                 continue;
             }
             let u = (k as f32 + 1.0) / RINGS as f32;
-            let color = if d.pale() && k as f32 + 0.5 >= hot_from {
+            let near = k as f32 + 0.5 >= hot_from;
+            let color = if d.held && near {
+                pal.roles.warning
+            } else if d.pale() && near {
                 pal.shift
             } else {
                 pal.primary.intensity(share * (0.45 + 0.5 * u))
@@ -1018,14 +1045,11 @@ impl AmgMbuxSuperscreen {
         }
     }
 
-    /// The horizon line, leaned with lateral G: dim at rest, red under braking (the limiter's
-    /// strobe is drawn in the bloom layer).
+    /// The horizon line, leaned with lateral G: dim at rest, red under braking. It says nothing
+    /// about the revs.
     fn draw_horizon(&self, p: &mut Painter<'_>, pal: &Palette) {
         let g = &self.geom;
         let d = &self.drive;
-        if d.limiter {
-            return;
-        }
         // Wider than the tube, so a tilted band never ends square inside it.
         let half = g.ring(RINGS - 1).1 + 60.0;
         // A soft haze along the horizon (no hard cut between the sky and the road), held low:
@@ -1063,27 +1087,94 @@ impl AmgMbuxSuperscreen {
         });
     }
 
-    /// The limiter's strobing horizon line (3 px, tapered), in the bloom layer.
-    fn draw_strobe_line(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The colour of the steady cues: white at the shift point, the alarm red on the limiter.
+    fn cue(&self, pal: &Palette) -> Color {
+        if self.drive.held {
+            pal.roles.warning
+        } else {
+            pal.shift_lamp()
+        }
+        .intensity(EDGE_LIGHT)
+    }
+
+    /// The crescents' inner edges from the shift point on: a line of light along each, white and
+    /// then red on the limiter, with a short glow. It fades towards the tips, like the plate's own
+    /// light pipe under it.
+    fn draw_edges(&self, p: &mut Painter<'_>, pal: &Palette) {
+        if !self.drive.late() {
+            return;
+        }
         let g = &self.geom;
-        let d = &self.drive;
-        let half = g.ring(RINGS - 1).1 + 60.0;
-        let color = pal.shift.intensity(d.strobe_light);
-        let h = LIMITER_HORIZON;
-        p.scoped(|p| {
-            self.clip_tube(p);
-            p.rotate_about(d.tilt, g.horizon_pivot());
-            p.fill(
-                &Shape::rect(Rect::from_points(
-                    vec2(-half, g.horizon - h * 0.5),
-                    vec2(half, g.horizon + h * 0.5),
-                )),
-                Gradient::linear(vec2(-half, 0.0), vec2(half, 0.0))
-                    .stop(0.0, Color::TRANSPARENT)
-                    .stop(0.5, color)
-                    .stop(1.0, Color::TRANSPARENT),
+        let color = self.cue(pal);
+        let (d, r) = g.lune();
+        let tip = g.crescent_half.sin() * g.crescent_r;
+        let half = (tip / r).asin();
+        let (y0, y1) = (g.tunnel.y - tip, g.tunnel.y + tip);
+        let fade = |c: Color| {
+            Gradient::linear(vec2(0.0, y0), vec2(0.0, y1))
+                .stop(0.03, Color::TRANSPARENT)
+                .stop(0.12, c)
+                .stop(0.88, c)
+                .stop(0.97, Color::TRANSPARENT)
+        };
+        for side in [-1.0_f32, 1.0] {
+            let middle = if side < 0.0 { core::f32::consts::PI } else { 0.0 };
+            let center = g.tunnel - vec2(side * d, 0.0);
+            let line = Shape::arc(center, r - EDGE_W * 0.25, EDGE_W, middle - half, half * 2.0, Cap::Butt);
+            p.glow(
+                &line,
+                fade(color),
+                Glow::new(3.0, bezel::level_alpha(0.5, self.housing)),
             );
-        });
+            p.fill(&line, fade(color));
+        }
+    }
+
+    /// The limiter: the gap between the tunnel and the crescents, black until then, fills with red
+    /// dots, brightest at 9 and 3 o'clock and gone at its ends. They hold still.
+    fn draw_gap(&self, p: &mut Painter<'_>, pal: &Palette) {
+        if !self.drive.held {
+            return;
+        }
+        let g = &self.geom;
+        let red = pal.roles.warning;
+        // Neighbouring slabs overlap by half a pixel each way, so no seam shows.
+        let lap = 0.5 * p.device_px();
+        for side in [-1.0_f32, 1.0] {
+            // The ground, slab by slab: one polygon of the whole outline would cost its 50 points
+            // on every pixel of a box that is mostly tube (0.07 ms at 4K).
+            let ground = g.gap_ground(side, red.intensity(GAP_LIGHT * GAP_GROUND));
+            for i in 0..GAP_SLABS {
+                let points = g.gap_slab(i, lap).map(|q| g.tunnel + vec2(side * q.x, q.y));
+                p.fill(&Shape::Polygon { points: &points }, ground);
+            }
+            let lit = red.intensity(GAP_LIGHT * (1.05 + GAP_GROUND));
+            for row in &self.gap_rows {
+                let paint = row.paint(g.tunnel, side, lit);
+                p.fill(&dot_row(g.tunnel, side, row.x, row.dy, row.count, GAP_PITCH), paint);
+                if row.dy > 0.0 {
+                    p.fill(&dot_row(g.tunnel, side, row.x, -row.dy, row.count, GAP_PITCH), paint);
+                }
+            }
+        }
+    }
+
+    /// The limiter's one flashing light, twice: a cell in the gap at 9 and at 3 o'clock, whose
+    /// white-hot core follows the driver's limiter style. Its bed is black, so nothing red is under
+    /// it, and its light ends inside the bed (RL13).
+    fn draw_cells(&self, p: &mut Painter<'_>, pal: &Palette) {
+        if !self.drive.held {
+            return;
+        }
+        let g = &self.geom;
+        for side in [-1.0_f32, 1.0] {
+            let at = g.cell(side);
+            p.fill(
+                &Shape::round_rect(Rect::from_center_size(at, g.cell_bed), g.cell_bed.x * 0.5),
+                Color::BLACK,
+            );
+            self.lamps.draw_core(p, at, &CELL, pal);
+        }
     }
 
     /// Rain on the tube's glass: streaks from the physical rain source, and beads; both keep
@@ -1327,21 +1418,17 @@ impl AmgMbuxSuperscreen {
         p.fill(&Shape::circle(dot, 6.5), pal.roles.ink.lerp(pal.primary_text, 0.25));
     }
 
-    /// The strip under the gear: steady in the shift window, strobing on the limiter (in the
-    /// bloom layer).
+    /// The strip under the gear: white at the shift point, red on the limiter, always steady.
     fn draw_gear_strip(&self, p: &mut Painter<'_>, pal: &Palette) {
         let g = &self.geom;
         let d = &self.drive;
-        if !d.pale() || self.strip_hold > 0.0 {
+        if !d.late() || self.strip_hold > 0.0 {
             return;
         }
         let half = g.gear_cap * 0.42;
         let y = g.gear.y + g.gear_cap * 0.5 + 15.0;
-        let color = if d.limiter {
-            pal.shift.lerp(pal.primary_text, 0.4).intensity(d.strobe_light)
-        } else {
-            pal.primary_text.intensity(0.9)
-        };
+        let color = self.cue(pal);
+        let height = if d.held { STRIP_H.1 } else { STRIP_H.0 };
         p.fill(
             &Shape::round_rect(
                 Rect::from_points(
@@ -1357,8 +1444,8 @@ impl AmgMbuxSuperscreen {
         );
         p.fill(
             &Shape::rect(Rect::from_points(
-                vec2(g.gear.x - half, y - 2.5),
-                vec2(g.gear.x + half, y + 2.5),
+                vec2(g.gear.x - half, y - 0.5 * height),
+                vec2(g.gear.x + half, y + 0.5 * height),
             )),
             color,
         );
@@ -1441,7 +1528,7 @@ impl AmgMbuxSuperscreen {
             );
         });
         // The live digits stay in full white light, also on the glowing road; on the limiter a
-        // steady hot underline under the unit says so (a thin strip, no flash).
+        // steady red underline under the unit says so (a thin strip, no flash).
         if self.drive.held {
             let w = g.rpm_cap * 1.6;
             // Clear of the tail of the p.
@@ -1451,7 +1538,7 @@ impl AmgMbuxSuperscreen {
                     Rect::from_points(vec2(g.rpm.x - w * 0.5, y), vec2(g.rpm.x + w * 0.5, y + 3.0)),
                     1.5,
                 ),
-                pal.shift,
+                self.cue(pal),
             );
         }
         let mut style = TextStyle::new(numerals, g.rpm_cap)
@@ -1479,6 +1566,84 @@ impl AmgMbuxSuperscreen {
         unit.slant = NUMERAL_SLANT;
         p.text(g.rpm_unit, "rpm", &unit);
     }
+}
+
+/// The dots of one row in the gap's grid between the distances `near` and `far` from the tunnel's
+/// axis, the grid moved by `shift` pitches: the first dot's middle and how many there are.
+fn dots((near, far): (f32, f32), shift: f32) -> Option<(f32, u32)> {
+    let first = ((near + GAP_DOT * 0.5) / GAP_PITCH - shift).ceil();
+    let last = ((far - GAP_DOT * 0.5) / GAP_PITCH - shift).floor();
+    (last >= first).then(|| ((first + shift) * GAP_PITCH, (last - first) as u32 + 1))
+}
+
+/// A row of the limiter's red dots in the gap below the tunnel's middle; the same row stands above it.
+#[derive(Debug, Clone, Copy)]
+struct GapRow {
+    /// How far it is from the tunnel's middle.
+    dy: f32,
+    /// The first dot's middle, from the tunnel's axis, and how many dots there are.
+    x: f32,
+    count: u32,
+    /// The light along the row, from its inner end to its outer end: every dot has the light of its own
+    /// angle, so the gap ends without an edge.
+    light: [f32; 8],
+}
+
+impl GapRow {
+    /// Where the row starts and ends, from the tunnel's axis.
+    fn ends(&self) -> (f32, f32) {
+        let last = self.x + (self.count.max(1) - 1) as f32 * GAP_PITCH;
+        (self.x - 0.5 * GAP_DOT, last + 0.5 * GAP_DOT)
+    }
+
+    /// `color` in the row's light, on `side` of the tunnel at `tunnel`.
+    fn paint(&self, tunnel: Vec2, side: f32, color: Color) -> Gradient {
+        let (from, to) = self.ends();
+        let last = (self.light.len() - 1) as f32;
+        let row = Gradient::linear(tunnel + vec2(side * from, 0.0), tunnel + vec2(side * to, 0.0));
+        (0_u8..)
+            .zip(self.light)
+            .fold(row, |row, (i, light)| row.stop(f32::from(i) / last, color.fade(light)))
+    }
+}
+
+/// The rows of dots that fill the gap of `g`, from 9 and 3 o'clock to where their light is gone.
+fn gap_rows(g: &Geom) -> Vec<GapRow> {
+    let row_h = GAP_PITCH * 0.866;
+    let rows = (g.gap_top() / row_h) as u32;
+    let row = |k: u32| {
+        let dy = k as f32 * row_h;
+        let (x, count) = dots(g.gap(dy), 0.5 * (k % 2) as f32)?;
+        let mut row = GapRow {
+            dy,
+            x,
+            count,
+            light: [0.0; 8],
+        };
+        let ((from, to), last) = (row.ends(), (row.light.len() - 1) as f32);
+        for (i, light) in (0_u8..).zip(&mut row.light) {
+            *light = Geom::gap_level(vec2(from + (to - from) * f32::from(i) / last, dy));
+        }
+        row.light.iter().any(|l| *l > 0.005).then_some(row)
+    };
+    (0..=rows).filter_map(row).collect()
+}
+
+/// A row of `count` round dots, `pitch` apart, on `side` of the tunnel's axis, the first one's middle
+/// `x` from it.
+fn dot_row(tunnel: Vec2, side: f32, x: f32, dy: f32, count: u32, pitch: f32) -> Shape<'static> {
+    let far = x + (count.max(1) - 1) as f32 * pitch;
+    let half = GAP_DOT * 0.5;
+    let (x0, x1) = if side < 0.0 { (-far, -x) } else { (x, far) };
+    Shape::Bar(SegmentedBar {
+        rect: Rect::from_points(tunnel + vec2(x0 - half, dy - half), tunnel + vec2(x1 + half, dy + half)),
+        count,
+        gap: pitch - GAP_DOT,
+        lit: count as f32,
+        radius: half,
+        unlit: Color::TRANSPARENT,
+        axis: Axis::Horizontal,
+    })
 }
 
 /// How many digit cells `value` needs (1 to 5; a minus sign is not counted).

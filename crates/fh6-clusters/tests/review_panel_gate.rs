@@ -8,7 +8,7 @@
 //! `references/panel.md` and the checker (TJS, 2026-11-28: "where is the 6 review panel gone
 //! for every dash so I don't need to babysit").
 //!
-//! Only the closing panel counts: a "Review panel" heading after the "Closing review" heading,
+//! Only the closing panel counts: a "Review panel" heading after the last "Closing review" heading,
 //! titled "Review panel" alone or with a note in brackets or after a colon, comma or dash. A
 //! panel of an earlier step, such as "Review panel at the direction check", or one written
 //! before the closing review, does not pass the gate.
@@ -112,16 +112,24 @@ fn finished_dashes() -> Vec<String> {
 }
 
 /// The text of the closing panel's section: the first "Review panel" section at heading level 2
-/// or 3 after the "Closing review" heading whose title is the closing panel's (see
-/// [`is_closing_panel_title`]), up to the next heading of the same or a higher level.
+/// or 3 after the last "Closing review" heading whose title is the closing panel's (see
+/// [`is_closing_panel_title`]), up to the next heading of the same or a higher level. After the
+/// last one, because a dash that was reworked closes again, and its older panel saw another build.
 fn panel_section(handover: &str) -> Option<String> {
-    let mut seen_close = false;
+    let closes = |title: &str| title.starts_with("closing review");
+    let mut to_come = 0_usize;
     section(handover, |title| {
-        if title.starts_with("closing review") {
-            seen_close = true;
+        to_come += usize::from(closes(title));
+        false
+    });
+    let mut closed = false;
+    section(handover, |title| {
+        if closes(title) {
+            to_come -= 1;
+            closed = to_come == 0;
             return false;
         }
-        seen_close && is_closing_panel_title(title)
+        closed && is_closing_panel_title(title)
     })
 }
 
@@ -280,6 +288,20 @@ fn a_handover_before_its_close_is_not_checked_and_one_at_its_close_is() {
 
     let nested = "## Verification\n### Closing review (step 10)\n";
     assert!(closed(nested));
+}
+
+#[test]
+fn a_dash_that_closes_again_needs_a_new_panel() {
+    let roster = "Design director, HMI, scout, TA, Rust, QA; the checker.\n";
+    let once = format!("## Closing review\n1. yes\n## Review panel\nfirst\n{roster}");
+    assert!(panel_section(&once).is_some_and(|s| s.contains("first")));
+
+    let again = format!("{once}## Closing review (rework)\n1. yes\n");
+    assert!(closed(&again));
+    assert!(panel_section(&again).is_none(), "the panel saw the older build");
+
+    let both = format!("{again}## Review panel (rework)\nsecond\n{roster}");
+    assert!(panel_section(&both).is_some_and(|s| s.contains("second")));
 }
 
 #[test]

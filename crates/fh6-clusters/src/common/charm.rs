@@ -5,9 +5,10 @@
 //!
 //! One shared feature, off by default everywhere:
 //!
-//! - [`FIT_LIST`]: the 73 dashes of the fit list, keyed by catalog display name: 28 may offer a
+//! - [`FIT_LIST`]: the 74 dashes of the fit list, keyed by catalog display name: 29 may offer a
 //!   charm (its render style, 2D or 3D, and the charms it offers), 45 never do.
-//! - [`CharmLane`]: the four lanes (cockpit left and right, hood left and right), and
+//! - [`CharmLane`]: the four corner lanes (cockpit left and right, hood left and right) and the
+//!   notch between two pods, which a dash that has one brings itself, and
 //!   [`declaration`]: the lane each dash declares for the cockpit and the hood. Every dash
 //!   declares none today; a dash adds its lane (with its glance zones) only once its next board
 //!   shows the charm passing CH2 in that lane. The OSD rows show only for a dash that is a fit
@@ -56,6 +57,8 @@ pub const ACCEL_Z_CABIN_SIGN: f32 = 1.0;
 pub const SWING_HZ: f32 = 1.1;
 /// The widest clamp (degrees): the Full preset's, and the one the CH2 hull is taken at.
 pub const CLAMP_FULL_DEG: f32 = 28.0;
+/// The clamp (degrees) of a [`CharmLane::CentreNotch`] whose full swing would touch a glance zone.
+pub const CLAMP_NARROW_DEG: f32 = 18.0;
 /// How far a 2D charm rocks about its own ring (degrees, either way).
 pub const ROCK_MAX_DEG: f32 = 6.0;
 /// How much smaller a charm reads swung fully forward (braking, at [`CLAMP_FULL_DEG`]).
@@ -125,6 +128,8 @@ pub struct Pendulum {
     swing: Spring,
     fore: Spring,
     rock: f32,
+    /// The lane's own clamp (radians): the preset's holds where it is narrower.
+    limit: f32,
 }
 
 impl Default for Pendulum {
@@ -142,7 +147,14 @@ impl Pendulum {
             swing: Spring::new(spec, 0.0),
             fore: Spring::new(spec, 0.0),
             rock: 0.0,
+            limit: CLAMP_FULL_DEG.to_radians(),
         }
+    }
+
+    /// Keeps the swing within `degrees` either way, whatever the preset allows
+    /// ([`CharmLane::clamp_deg`]).
+    pub fn hold_within(&mut self, degrees: f32) {
+        self.limit = degrees.to_radians();
     }
 
     /// Back to rest (θ = 0, still): after the dash was hidden, paused or stale, and in
@@ -160,7 +172,7 @@ impl Pendulum {
             self.rest();
             return;
         };
-        let clamp = params.clamp;
+        let clamp = params.clamp.min(self.limit);
         let a_lat = finite_or(lateral_g, 0.0) * ACCEL_X_CABIN_SIGN;
         let a_long = finite_or(longitudinal_g, 0.0) * ACCEL_Z_CABIN_SIGN;
         // theta* = atan(-a_lat / 1 g): accelerating to the right swings it to the left.
@@ -258,13 +270,28 @@ pub enum CharmLane {
     CockpitRight,
     /// Hood left (2D dashes only): hook (1160, 1540), lane 240 x 300.
     HoodLeft,
-    /// Hood right (2D dashes only): hook (2720, 1540), lane 240 x 300.
+    /// Hood right (2D dashes only): hook (2680, 1540), lane 240 x 300.
     HoodRight,
+    /// Cockpit: the notch between two pods, for a dash whose form has one (Lead · Design,
+    /// 2026-12-15; Twin Dial Charm first). The dash brings the measures, in 4K px.
+    CentreNotch {
+        /// The hook (x, y) with the view's default anchor.
+        hook: (i16, i16),
+        /// The lane box (width, height), its top edge centred on the hook.
+        size: (i16, i16),
+        /// The cord's length.
+        cord: i16,
+        /// The tallest charm (CH6: 64 to 110).
+        charm_max: i16,
+        /// The full swing would touch a glance zone, so the charm keeps to
+        /// [`CLAMP_NARROW_DEG`].
+        narrow: bool,
+    },
 }
 
 impl CharmLane {
-    /// Every lane.
-    pub const ALL: [CharmLane; 4] = [
+    /// The four corner lanes, which any dash can take.
+    pub const CORNERS: [CharmLane; 4] = [
         CharmLane::CockpitLeft,
         CharmLane::CockpitRight,
         CharmLane::HoodLeft,
@@ -275,7 +302,7 @@ impl CharmLane {
     #[must_use]
     pub const fn view(self) -> View {
         match self {
-            CharmLane::CockpitLeft | CharmLane::CockpitRight => View::Cockpit,
+            CharmLane::CockpitLeft | CharmLane::CockpitRight | CharmLane::CentreNotch { .. } => View::Cockpit,
             CharmLane::HoodLeft | CharmLane::HoodRight => View::Hood,
         }
     }
@@ -294,7 +321,8 @@ impl CharmLane {
             CharmLane::CockpitLeft => vec2(1370.0, 1515.0),
             CharmLane::CockpitRight => vec2(2470.0, 1515.0),
             CharmLane::HoodLeft => vec2(1160.0, 1540.0),
-            CharmLane::HoodRight => vec2(2720.0, 1540.0),
+            CharmLane::HoodRight => vec2(2680.0, 1540.0),
+            CharmLane::CentreNotch { hook: (x, y), .. } => vec2(f32::from(x), f32::from(y)),
         }
     }
 
@@ -306,6 +334,14 @@ impl CharmLane {
             CharmLane::CockpitRight => Rect::from_xywh(2300.0, 1515.0, 340.0, 420.0),
             CharmLane::HoodLeft => Rect::from_xywh(1040.0, 1540.0, 240.0, 300.0),
             CharmLane::HoodRight => Rect::from_xywh(2560.0, 1540.0, 240.0, 300.0),
+            CharmLane::CentreNotch {
+                hook: (x, y),
+                size: (w, h),
+                ..
+            } => {
+                let (x, y, w, h) = (f32::from(x), f32::from(y), f32::from(w), f32::from(h));
+                Rect::from_xywh(x - 0.5 * w, y, w, h)
+            }
         }
     }
 
@@ -321,21 +357,33 @@ impl CharmLane {
         self.box_4k().translate(-self.anchor())
     }
 
-    /// The cord's length (local px): 150 in the cockpit, 90 in the hood.
+    /// The cord's length (local px): 150 in the cockpit's corners, 90 in the hood's, a notch's own.
     #[must_use]
-    pub const fn cord(self) -> f32 {
-        match self.view() {
-            View::Hood => 90.0,
-            View::Cockpit | View::Chase => 150.0,
+    pub fn cord(self) -> f32 {
+        match self {
+            CharmLane::CockpitLeft | CharmLane::CockpitRight => 150.0,
+            CharmLane::HoodLeft | CharmLane::HoodRight => 90.0,
+            CharmLane::CentreNotch { cord, .. } => f32::from(cord),
         }
     }
 
-    /// The charm body's height (local px): 110 in the cockpit, 80 in the hood (CH6: 64 to 110).
+    /// The charm body's height (local px): 110 in the cockpit's corners, 80 in the hood's, a
+    /// notch's own (CH6: 64 to 110).
     #[must_use]
-    pub const fn charm_height(self) -> f32 {
-        match self.view() {
-            View::Hood => 80.0,
-            View::Cockpit | View::Chase => 110.0,
+    pub fn charm_height(self) -> f32 {
+        match self {
+            CharmLane::CockpitLeft | CharmLane::CockpitRight => 110.0,
+            CharmLane::HoodLeft | CharmLane::HoodRight => 80.0,
+            CharmLane::CentreNotch { charm_max, .. } => f32::from(charm_max),
+        }
+    }
+
+    /// How far the charm may swing here, either way (degrees).
+    #[must_use]
+    pub const fn clamp_deg(self) -> f32 {
+        match self {
+            CharmLane::CentreNotch { narrow: true, .. } => CLAMP_NARROW_DEG,
+            _ => CLAMP_FULL_DEG,
         }
     }
 }
@@ -468,11 +516,10 @@ use CharmId::{BrandFob as C5, Omamori as C1, PrismShard as C6, SapphireDrop as C
 use CharmRender::{Flat2d as D2, Sprite3d as D3};
 
 /// Rows in the fit list.
-pub const FIT_ROWS: usize = 73;
+pub const FIT_ROWS: usize = 74;
 
-/// Lead · Design's fit list (`FIT-LIST.md`, 2026-12-09): 28 yes, 45 no, in its order. Catalog
-/// row 74, Twin Dial Charm (Retro, added on 2026-12-09 after the list), is not on it, so it
-/// offers no charm until Lead · Design adds it.
+/// Lead · Design's fit list (`FIT-LIST.md`, 2026-12-09, and Twin Dial Charm's row of
+/// 2026-12-15): 29 yes, 45 no, in its order.
 pub static FIT_LIST: [FitRow; FIT_ROWS] = [
     // Supercar: 2 yes.
     yes("AMG MBUX Classic", D3, &[C5, C4]),
@@ -501,7 +548,7 @@ pub static FIT_LIST: [FitRow; FIT_ROWS] = [
     no("Sim Pit Wall"),
     no("Bosch DDU"),
     no("GT7 Modular Tripod"),
-    // Retro: 6 yes.
+    // Retro: 7 yes.
     yes("Hakosuka S20", D3, &[C1, C2]),
     yes("Skyline R34 MFD", D3, &[C1, C2]),
     yes("GT-R Nismo MFD", D3, &[C1, C4]),
@@ -510,6 +557,7 @@ pub static FIT_LIST: [FitRow; FIT_ROWS] = [
     yes("Synthwave Outrun", D2, &[C6, C2]),
     no("Retro Cyber"),
     no("Porsche Analog"),
+    yes("Twin Dial Charm", D3, &[C5, C4]),
     // Liquid Glass: 4 yes.
     yes("Liquid Glass", D3, &[C3]),
     yes("Sapphire Mystery", D3, &[C3, C4]),
@@ -559,7 +607,7 @@ pub static FIT_LIST: [FitRow; FIT_ROWS] = [
 ];
 
 /// The fit list's row for `theme`, by its catalog display name; `None` for a dash the list does
-/// not cover (Twin Dial Charm).
+/// not cover (none today).
 #[must_use]
 pub fn fit_row(theme: ClusterTheme) -> Option<&'static FitRow> {
     let display = crate::catalog::entry(theme)?.display;
@@ -626,7 +674,7 @@ pub fn body_size(charm: CharmId, height: f32) -> Vec2 {
 }
 
 /// The swept hull of a charm of `size` hung in `lane` (local units): the box that holds the cord
-/// and the body at every angle up to the full clamp ([`CLAMP_FULL_DEG`]) either way, with the
+/// and the body at every angle up to the lane's clamp ([`CharmLane::clamp_deg`]) either way, with the
 /// body rocked up to ±[`ROCK_MAX_DEG`] and read up to `1 + AFT_GROW` larger. CH2 adds
 /// [`HULL_MARGIN`] to it.
 #[must_use]
@@ -636,11 +684,11 @@ pub fn swept_hull(lane: CharmLane, size: Vec2) -> Rect {
     let s = 1.0 + AFT_GROW;
     let (hw, h) = (size.x * 0.5 * s, size.y * s);
     let corners = [vec2(-hw, 0.0), vec2(hw, 0.0), vec2(-hw, h), vec2(hw, h)];
-    let clamp = CLAMP_FULL_DEG.to_radians();
+    let clamp = lane.clamp_deg().to_radians();
     let rock = ROCK_MAX_DEG.to_radians();
     let mut hull = Rect::from_points(hook, hook);
     // Half-degree steps: a corner's extreme between two samples is off by under 0.01 px here.
-    let steps = (CLAMP_FULL_DEG * 4.0) as i32;
+    let steps = (lane.clamp_deg() * 4.0) as i32;
     for i in -steps..=steps {
         let theta = clamp * i as f32 / steps as f32;
         let ring = hook + vec2(theta.sin(), theta.cos()) * cord;
@@ -1026,6 +1074,7 @@ impl Pendant {
                     // Shown again (or in a new lane): it appears at rest.
                     self.pendulum.rest();
                 }
+                self.pendulum.hold_within(h.lane.clamp_deg());
                 self.pendulum.update(
                     input.telemetry.lateral_g(),
                     input.telemetry.longitudinal_g(),
@@ -1303,12 +1352,12 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn the_fit_list_has_28_yes_and_45_no_over_73_catalog_dashes() {
-        assert_eq!(FIT_LIST.len(), 73);
+    fn the_fit_list_has_29_yes_and_45_no_and_covers_the_catalog() {
+        assert_eq!(FIT_LIST.len(), CATALOG.len());
         let yes = FIT_LIST.iter().filter(|r| r.fit.is_some()).count();
-        assert_eq!((yes, FIT_LIST.len() - yes), (28, 45));
+        assert_eq!((yes, FIT_LIST.len() - yes), (29, 45));
         let names: BTreeSet<&str> = FIT_LIST.iter().map(|r| r.display).collect();
-        assert_eq!(names.len(), 73, "no dash is listed twice");
+        assert_eq!(names.len(), FIT_LIST.len(), "no dash is listed twice");
         for row in &FIT_LIST {
             let n = CATALOG.iter().filter(|e| e.display == row.display).count();
             assert_eq!(n, 1, "{:?} names exactly one catalog dash", row.display);
@@ -1316,18 +1365,63 @@ mod tests {
                 assert!((1..=2).contains(&f.charms.len()), "{}: one or two charms", row.display);
             }
         }
-        let missing: Vec<&str> = CATALOG
-            .iter()
-            .filter(|e| !names.contains(e.display))
-            .map(|e| e.display)
-            .collect();
+        assert!(CATALOG.iter().all(|e| names.contains(e.display)));
         assert_eq!(
-            missing,
-            ["Twin Dial Charm"],
-            "only the dash added after the list is missing"
+            fit(ClusterTheme::TwinDialCharm).map(|f| (f.render, f.charms)),
+            Some((CharmRender::Sprite3d, &[CharmId::BrandFob, CharmId::TitaniumPiston][..]))
         );
-        assert_eq!(fit_row(ClusterTheme::TwinDialCharm), None);
-        assert_eq!(fit(ClusterTheme::TwinDialCharm), None);
+    }
+
+    /// Twin Dial Charm's lane as Lead · Design ruled it on 2026-12-15 (`FIT-LIST.md`).
+    const NOTCH: CharmLane = CharmLane::CentreNotch {
+        hook: (1920, 1527),
+        size: (308, 282),
+        cord: 130,
+        charm_max: 110,
+        narrow: false,
+    };
+
+    #[test]
+    fn a_centre_notch_hangs_the_charm_on_the_dash_s_own_measures() {
+        assert_eq!((NOTCH.view(), NOTCH.hook()), (View::Cockpit, vec2(0.0, -308.0)));
+        assert_eq!((NOTCH.cord(), NOTCH.charm_height()), (130.0, 110.0));
+        let (hook, b) = (NOTCH.hook(), NOTCH.lane_box());
+        assert_eq!((b.width(), b.height()), (308.0, 282.0));
+        assert_eq!((b.center().x, b.min.y), (hook.x, hook.y));
+        // The full swing of both of its charms stays inside the lane.
+        for c in fit(ClusterTheme::TwinDialCharm).expect("a yes").charms {
+            let hull = swept_hull(NOTCH, body_size(*c, NOTCH.charm_height()));
+            assert!(hull.min.x >= b.min.x && hull.max.x <= b.max.x, "{c:?}: {hull:?}");
+            assert!(hull.max.y <= b.max.y, "{c:?}: {hull:?}");
+        }
+        // A dash whose full swing would touch a glance zone keeps to 18 degrees in every preset.
+        let CharmLane::CentreNotch {
+            hook,
+            size,
+            cord,
+            charm_max,
+            ..
+        } = NOTCH
+        else {
+            unreachable!("a notch");
+        };
+        let tight = CharmLane::CentreNotch {
+            hook,
+            size,
+            cord,
+            charm_max,
+            narrow: true,
+        };
+        let body = body_size(CharmId::BrandFob, 110.0);
+        assert!(swept_hull(tight, body).width() < 0.8 * swept_hull(NOTCH, body).width());
+        for (lane, widest) in [(NOTCH, 28.0f32), (tight, 18.0)] {
+            let mut p = Pendulum::new();
+            p.hold_within(lane.clamp_deg());
+            for _ in 0..600 {
+                p.update(-3.0, 0.0, CharmSwing::Full, 1.0 / 120.0);
+            }
+            assert!((p.angle().to_degrees() - widest).abs() < 0.01, "{lane:?}");
+        }
     }
 
     #[test]
@@ -1336,7 +1430,7 @@ mod tests {
             (Category::Supercar, 2),
             (Category::Hypercar, 4),
             (Category::Motorsport, 1),
-            (Category::Retro, 6),
+            (Category::Retro, 7),
             (Category::LiquidGlass, 4),
             (Category::AppleVision, 3),
             (Category::Psychedelic, 4),
@@ -1381,24 +1475,22 @@ mod tests {
         assert_eq!(CharmLane::CockpitLeft.hook(), vec2(-550.0, -320.0));
         assert_eq!(CharmLane::CockpitRight.hook(), vec2(550.0, -320.0));
         assert_eq!(CharmLane::HoodLeft.hook(), vec2(-760.0, -220.0));
-        assert_eq!(CharmLane::HoodRight.hook(), vec2(800.0, -220.0));
+        assert_eq!(CharmLane::HoodRight.hook(), vec2(760.0, -220.0));
         // Cockpit envelope x -720..720, y -320..240; hood -880..880, -220..180 (tokens).
         let cockpit = Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0);
         let hood = Rect::from_xywh(-880.0, -220.0, 1760.0, 400.0);
-        for lane in CharmLane::ALL {
+        for lane in CharmLane::CORNERS {
             let b = lane.lane_box();
             let env = if lane.view() == View::Hood { hood } else { cockpit };
             assert!(
                 env.contains(b.min) && env.contains(b.max),
                 "{lane:?} inside its envelope"
             );
-            // The spec's table puts the hood-right hook 40 px right of its lane's middle (2720 in
-            // 2560..2800, where the mirror of the hood-left hook would be 2680): kept as written.
-            assert!(
-                b.min.x < lane.hook().x && lane.hook().x < b.max.x,
-                "{lane:?}: hook over its lane"
+            assert_eq!(
+                (b.center().x, b.min.y),
+                (lane.hook().x, lane.hook().y),
+                "{lane:?}: the hook on the middle of the top edge"
             );
-            assert_eq!(b.min.y, lane.hook().y, "{lane:?}: hook on the top edge");
             // CH6: cord 90..160, body 64..110, under 25% of the lane.
             assert!((90.0..=160.0).contains(&lane.cord()));
             assert!((64.0..=110.0).contains(&lane.charm_height()));
