@@ -13,7 +13,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Target | `inspired`: the R34 GT-R's own parts, with the changes listed below |
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3B |
-| Penpot page | `07 · SkylineR34Mfd`, `3e0af569-b4a5-8015-8009-03d1b1794066` (still holds the old board v3) |
+| Penpot page | `07 · SkylineR34Mfd`, `3e0af569-b4a5-8015-8009-03d1b1794066` (holds the 12 boards of v4.2 since 2026-12-23) |
 | Branch and PR | `claude/project-thread-tenxez`, PR 22 |
 
 ## Who you are

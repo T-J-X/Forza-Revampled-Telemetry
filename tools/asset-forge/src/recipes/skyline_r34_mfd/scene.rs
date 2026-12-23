@@ -328,7 +328,7 @@ fn shroud(name: &str, [outer, hole]: [&[[f32; 2]]; 2], x: f32, low: f32, rise: f
         let i = nearest(hole, o);
         let w = dist(o, i).max(0.1);
         let top = low + (0.85 * w).min(rise);
-        let roll = (0.3 * w).min(6.0);
+        let roll = (0.38 * w).min(10.0);
         let at = |d: f32, z: f32| {
             let p = mix(o, i, d / w);
             [p[0], p[1], z]
@@ -387,12 +387,12 @@ fn upright(o: &Outline) -> Outline {
 /// The brushed aluminium, with a hole for each dial.
 fn panel() -> Result<Part> {
     let mut plate = Plate::new(upright(&panel_outline()), PANEL)
-        .border(EdgeSpec::rolled(2.2))
+        .border(EdgeSpec::rolled(3.0))
         .crowned(2.6, 64.0);
     for at in [TACH, SPEEDO] {
         plate = plate.opening(upright(&Outline::circle(at, R)), EdgeSpec::rolled(0.8));
     }
-    let edge = mat::polished([0.62, 0.63, 0.64]).rough(0.36).named("panel_edge");
+    let edge = mat::polished([0.80, 0.81, 0.82]).rough(0.24).named("panel_edge");
     let wall = mat::matte([0.02, 0.02, 0.022]).named("panel_wall");
     // Less stretched than the library's stock, so the light also falls off along the panel. The part is
     // turned, but the shine is not: it already lies across the lines, as on a real brushed sheet.
@@ -612,12 +612,12 @@ fn display(rev: bool) -> Result<Vec<Part>> {
     let hole = recess(SLOPE, 11.0);
     // A stone's red under the lens, so the unlit lamp shows what it is.
     let lamp = LensSpec::new(Form::Round(11.0), Glass::Stone([0.11, 0.004, 0.005]));
-    let grain = moulded("fascia", 0.046, 0.42);
-    let smooth = plastic("fascia_edge", 0.046, 0.34);
+    let grain = moulded("fascia", 0.065, 0.40);
+    let smooth = plastic("fascia_edge", 0.065, 0.30);
     let trap = mat::matte([0.004, 0.004, 0.0045]).named("housing_gap");
     let plate = Plate::new(front.clone(), FASCIA)
         .border(EdgeSpec::rolled(0.8))
-        .crowned(0.6, 40.0)
+        .domed(1.8, 60.0)
         .opening(hole.clone(), EdgeSpec::rolled(1.4))
         .opening(Outline::circle(TV, 10.8), EdgeSpec::rolled(0.8))
         .opening(Outline::circle(STICK, 38.2), EdgeSpec::rolled(1.6))
@@ -629,7 +629,7 @@ fn display(rev: bool) -> Result<Vec<Part>> {
             COWL[0] + 0.5 * COWL[2],
             FASCIA + 1.0,
             13.0,
-            moulded("cowl", 0.042, 0.38),
+            moulded("cowl", 0.060, 0.33),
         ),
         Part::machined(
             "fascia",
@@ -654,7 +654,7 @@ fn display(rev: bool) -> Result<Vec<Part>> {
         .zip(&foot.points)
         .map(|(a, b)| vec![[a[0], a[1], FASCIA - 1.4], [b[0], b[1], PICTURE]])
         .collect();
-    let slope = plastic("recess", 0.036, 0.32);
+    let slope = plastic("recess", 0.050, 0.30);
     parts.push(Part::mesh("recess", [0.0, 0.0], 0.0, skin(&rows, true), vec![slope]));
     parts.push(Part::extrude(
         "screen_glass",
@@ -662,7 +662,10 @@ fn display(rev: bool) -> Result<Vec<Part>> {
         PICTURE - 3.0,
         3.0,
         0.0,
-        cover_glass(),
+        cover_glass()
+            .color([0.001, 0.001, 0.0012])
+            .rough(0.12)
+            .named("screen_film"),
     ));
 
     // The ledge, with a pocket for the keys, the keys and the light sensor between the pairs.
@@ -687,7 +690,7 @@ fn display(rev: bool) -> Result<Vec<Part>> {
             [x0, y0, x1, y1],
             3.4,
             1.5,
-            plastic("key", 0.042, 0.34),
+            plastic("key", 0.060, 0.30),
         ));
     }
     let gap = kx + 2.0 * kw + 1.0 + 0.5 * (PAIRS + 1.0);
@@ -760,22 +763,42 @@ fn stick() -> Vec<Part> {
     parts
 }
 
-/// What a flat instrument panel needs beside the film's light, which was made for round bodies. A sheet of
-/// light over the panel's upper left, whose mirror image fades down and across the brushed metal, and a
-/// long bar above and below, which draw a soft line along every rolled edge of the black plastic.
-fn own_lights() -> [Light; 3] {
+/// What a flat instrument panel needs beside the film's light, which was made for round bodies: a sheet of
+/// light over the panel's upper left, whose mirror image fades down and across the brushed metal, and long
+/// bars. The one above lies to the left, so the gleam on the hood's front edge runs out towards the right.
+/// The one below stands low: it draws a soft line along the hood's hollow and leaves the panel, which lies
+/// flat, dark at its foot. The one on the left shows the flat black plastic. The small one hangs where the
+/// display's upper left corner mirrors it, a soft patch on the film over its glass.
+fn own_lights() -> [Light; 5] {
     let far = 6000.0;
+    let (warm, cool) = ([1.0, 0.985, 0.96], [0.92, 0.96, 1.0]);
     [
-        Light::soft("sheet", -83.7, 81.0, 6277.0, 1800.0, 0.31).tint([1.0, 0.985, 0.96]),
-        Light::strip("bar_n", -90.0, 42.0, far, 6000.0, 900.0, 2.6).tint([0.93, 0.97, 1.0]),
-        Light::strip("bar_s", 96.0, 20.0, far, 5000.0, 800.0, 1.6).tint([0.90, 0.95, 1.0]),
+        Light::soft("sheet", -83.7, 81.0, 6277.0, 1800.0, 0.40).tint(warm),
+        Light::strip("bar_n", -104.0, 42.0, far, 6000.0, 800.0, 9.0).tint(cool),
+        Light::strip("bar_s", 96.0, 9.0, far, 5000.0, 700.0, 7.0).tint(cool),
+        Light::strip("bar_w", 180.0, 44.0, far, 4000.0, 700.0, 4.0).tint(warm),
+        Light::soft("pane", -174.6, 59.8, far, 700.0, 0.016).tint(cool),
     ]
+}
+
+/// The film's own lights as this unit takes them: less from all sides, so its flanks fall into the dark,
+/// and more from the strip across from the key, which draws the edges of the far side.
+fn own_share(light: &str) -> f32 {
+    match light {
+        "sky" => 0.6,
+        "sky2" | "cyc_n" | "cyc_e" | "cyc_s" | "cyc_w" => 0.5,
+        "rim" => 2.5,
+        _ => 1.0,
+    }
 }
 
 /// An empty scene in the unit's light, seen from the driver's seat, at the rest angle of the light.
 fn stage(name: &str, frame: [f32; 4]) -> Scene {
     let mut s = Scene::new(name, framed(frame));
     s.rig = Rig::film(UNIT[2]).at(0.0, -60.0, 0.0);
+    for l in &mut s.rig.lights {
+        l.power *= own_share(l.name);
+    }
     s.rig.lights.extend(own_lights());
     s.eye = Some([0.0, -60.0, 1400.0]);
     s.passes = Passes::BEAUTY;
@@ -793,7 +816,7 @@ pub fn unit(turn: [f32; 2], lit: Lit) -> Result<Scene> {
         MID,
         PANEL + 1.5,
         31.0,
-        moulded("shroud", 0.036, 0.38),
+        moulded("shroud", 0.055, 0.33),
     ));
     s.add(panel()?);
     let bay = Mat::new("dielectric", "lamp_bay")
@@ -1105,7 +1128,12 @@ mod tests {
         for (name, set) in change["lights"].as_object().into_iter().flatten() {
             let light = s.rig.lights.iter_mut().find(|l| l.name == name).unwrap();
             for (key, v) in set.as_object().unwrap() {
+                let times = light.power * v.as_f64().unwrap() as f32;
                 let to = match key.as_str() {
+                    "times" => {
+                        light.power = times;
+                        continue;
+                    }
                     "az" => &mut light.az,
                     "el" => &mut light.el,
                     "dist" => &mut light.dist,
@@ -1127,12 +1155,16 @@ mod tests {
             }
             assert!(worn > 0, "no part wears {name}");
         }
+        if let Some(f) = change["frame"].as_array() {
+            let f: Vec<f32> = f.iter().map(|v| v.as_f64().unwrap() as f32).collect();
+            s.frame = framed([f[0], f[1], f[2], f[3]]);
+        }
         s
     }
 
     /// The whole unit sketched on the processor and finished as a plate is, to settle its light before a
     /// render: `R34_SKETCH=<folder> cargo test -p asset-forge the_unit_sketched`. A `looks.json` in the
-    /// folder draws several at half the sharpness instead:
+    /// folder draws several at half the sharpness instead, each with its scene for `asset-forge hero-scene`:
     /// `{"b": {"lights": {"bar_n": {"power": 4}}, "mats": {"shroud": {"rough": 0.3}}}}`.
     #[test]
     fn the_unit_sketched() {
@@ -1152,6 +1184,8 @@ mod tests {
         let looks: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&looks).unwrap();
         for (name, change) in &looks {
             let mut s = changed(change);
+            let scene = serde_json::to_string(&s.to_json(&dir)).unwrap();
+            std::fs::write(dir.join(format!("hero_{name}.json")), scene).unwrap();
             s.frame.scale = 1.0;
             let mut plate = sketch::draw(&s).unwrap();
             img::cap_highlights(&mut plate, ship::FILM_KNEE.0, ship::FILM_KNEE.1);

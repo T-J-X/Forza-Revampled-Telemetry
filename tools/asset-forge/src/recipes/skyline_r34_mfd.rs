@@ -9,7 +9,8 @@
 //! | `dials_sheen` | the two faces in black, with the shadow of their rims | as it is |
 //! | `dials_paint` | what light paint on the faces shows more than black | added, in the colour of the driver's face |
 //! | `unit_fittings` | rings, screws, caps, the windows' glass, the REV. lens | as it is |
-//! | the display's live picture, then `screen_shadow` and `screen_sheen` | what its frame throws on it, and what its glass mirrors | laid over, then added |
+//! | `screen_ground` | the display's blue-black ground with what its glass mirrors | under the display's live picture |
+//! | `screen_shadow` | what the display's frame throws on its picture | laid over the live picture |
 //! | `unit_housing` | hood, panel, lamp bay and the display's housing | as it is; the driver's housing switch leaves it out |
 //! | `rev_light` | the light of the REV. lamp on its lens and round it | added while the lamp is lit |
 //! | `needle`, `needle_light` | a needle's body in eight lights, and the light in its bar | turned over the print; the light added in the needle's colour |
@@ -37,7 +38,7 @@ const DASH: &str = "skyline_r34_mfd";
 pub const PAINT: f32 = 0.8;
 
 /// The plates that go out as they come from the scene.
-const PLATES: [(Layer, &str, &str); 4] = [
+const PLATES: [(Layer, &str, &str); 3] = [
     (
         Layer::Housing,
         "unit_housing",
@@ -53,12 +54,12 @@ const PLATES: [(Layer, &str, &str); 4] = [
         "dials_sheen",
         "the two faces in black: their sheen and nothing else, under the print",
     ),
-    (
-        Layer::Screen,
-        "screen_sheen",
-        "what the display's glass mirrors; added over the live picture",
-    ),
 ];
+
+/// The display with nothing on it: its light at the top left and at the foot (sRGB, 8 bit), and the way
+/// from one to the other (px), as on the board.
+const GROUND: [[f32; 3]; 2] = [[9.0, 10.0, 20.0], [4.0, 5.0, 10.0]];
+const GROUND_RUN: [f32; 2] = [60.0, 180.0];
 
 /// Renders the pictures, writes them and the dash's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
@@ -85,8 +86,20 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     let s = scene::screen_shadow(&still);
     let out = s.render(&ctx.paths, &scratch.join("screen_shadow"))?;
-    let what = "the shadow of the display's frame on its live picture";
-    rows.extend(shadows(ctx, &s, &out, "screen_shadow", what)?);
+    let what = (
+        "screen_shadow",
+        "shadow, black with alpha",
+        "the shadow of the display's frame on its live picture",
+    );
+    rows.extend(faint(ctx, &s, &out, what, film)?);
+    let s = scene::plate(&still, Layer::Screen);
+    let out = s.render(&ctx.paths, &scratch.join("screen_glass"))?;
+    let what = (
+        "screen_ground",
+        "ground, dithered",
+        "the display's ground with what its glass mirrors, under its live picture",
+    );
+    rows.extend(faint(ctx, &s, &out, what, ground)?);
 
     let s = scene::needle_body();
     let out = s.render(&ctx.paths, &scratch.join("needle"))?;
@@ -184,18 +197,44 @@ fn as_render(pictures: impl Iterator<Item = Result<Img>>, of: &Rendered, dir: &P
     })
 }
 
-/// Writes a shadow for each angle of the light: black, with the shadow as alpha. It has no light in it that
-/// a brightness limit could measure, so it goes out beside [`ship`].
-fn shadows(ctx: &Ctx, s: &Scene, out: &Rendered, stem: &str, what: &str) -> Result<Vec<String>> {
+/// The display's ground at 1:1: its own faint light and what `glass` mirrors. In whole 8-bit steps it would
+/// show as bands, so it is dithered.
+fn ground(glass: &Img, seed: u32) -> Img {
+    let mirrored = img::box_down(&glass.to_channels(4), 2);
+    let [dx, dy] = GROUND_RUN;
+    let mut im = Img::from_fn(mirrored.w, mirrored.h, 3, |x, y| {
+        let t = ((x as f32 + 0.5) * dx + (y as f32 + 0.5) * dy) / (dx * dx + dy * dy);
+        let own = |c: usize| {
+            let [top, foot] = GROUND.map(|stop| img::srgb_decode(stop[c.min(2)] / 255.0));
+            top + (foot - top) * t.clamp(0.0, 1.0)
+        };
+        std::array::from_fn(|c| {
+            let more = img::srgb_decode(mirrored.get(x, y, c.min(2))) * mirrored.get(x, y, 3);
+            img::srgb_encode(own(c) + more)
+        })
+    });
+    img::dither_8bit(&mut im, seed);
+    im
+}
+
+/// Writes a picture for each angle of the light that has too little light in it for [`ship`], whose gate
+/// takes it for a black one: `make` finishes it from the render and the angle's number.
+fn faint(
+    ctx: &Ctx,
+    s: &Scene,
+    out: &Rendered,
+    (stem, kind, what): (&str, &str, &str),
+    make: impl Fn(&Img, u32) -> Img,
+) -> Result<Vec<String>> {
     if ctx.paths.masters.is_none() {
         lane::sink_dir(&lane::masters_dir(DASH)?, &format!("hero_{}", s.name), &out.dir)?;
     }
     let mut rows = Vec::new();
     for (i, path) in out.beauty.iter().enumerate() {
-        let (im, name) = (film(&img::load(path)?, i as u32), format!("{stem}_k{i}.png"));
+        let (im, name) = (make(&img::load(path)?, i as u32), format!("{stem}_k{i}.png"));
         let bytes = img::save_png(&im, &ctx.abs(&format!("assets/clusters/{DASH}/{name}")), false, true)?;
         rows.push(format!(
-            "| `{name}` | shadow, black with alpha | {}x{} | {} KB | blender:hero (Cycles {} samples, seed 0, master `hero_{}/beauty_{i}.png` at 2 px per 4K px, box-filtered to 1:1) | MIT (asset-forge) | {what} |",
+            "| `{name}` | {kind} | {}x{} | {} KB | blender:hero (Cycles {} samples, seed 0, master `hero_{}/beauty_{i}.png` at 2 px per 4K px, box-filtered to 1:1) | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,
@@ -227,6 +266,29 @@ mod tests {
         }
         // Noise that makes the black face the lighter one leaves nothing, never a hole.
         assert!(paint_alone(&black, &grey).data.chunks(4).all(|p| p[..3] == [0.0; 3]));
+    }
+
+    #[test]
+    fn the_displays_ground_has_no_bands_and_shows_what_its_glass_mirrors() {
+        // A display that mirrors something in its left half alone.
+        let more = 0.004;
+        let glass = Img::from_fn(616, 360, 4, |x, _| {
+            let v = img::srgb_encode(if x < 308 { more } else { 0.0 });
+            [v, v, v, 1.0]
+        });
+        let im = ground(&glass, 1);
+        assert_eq!((im.w, im.h, im.c), (308, 180, 3));
+        let mean = |x0: usize, y0: usize| {
+            let light = (0..400).map(|k| img::srgb_decode(im.get(x0 + k % 20, y0 + k / 20, 1)));
+            light.sum::<f32>() / 400.0
+        };
+        let at = |level: f32| img::srgb_decode(level / 255.0);
+        assert!((mean(0, 0) - at(9.7) - more).abs() < 2e-4, "{}", mean(0, 0));
+        assert!((mean(288, 160) - at(5.0)).abs() < 2e-4, "{}", mean(288, 160));
+        // Along one row of the plain half the level is nearly even; stored in 8 bits it is still mixed.
+        let row: std::collections::BTreeSet<i32> =
+            (160..200).map(|x| (im.get(x, 60, 1) * 255.0).round() as i32).collect();
+        assert!(row.len() > 1, "{row:?}");
     }
 
     #[test]
