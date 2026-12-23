@@ -52,8 +52,20 @@ const QUIET_LUMINANCE: f32 = 0.18;
 const UNLIT_LUMINANCE: f32 = 0.006;
 const PRINTED_RED_LUMINANCE: f32 = 0.07;
 const TICK_LUMINANCE: f32 = 0.14;
-/// From the lip to the near side of the numerals (px).
-pub const NUMERAL_GAP: f32 = 22.0;
+/// From the lip to the nearest ink of every numeral (px): 11 px beyond the end of a tick, a third
+/// of a numeral's height.
+pub const NUMERAL_GAP: f32 = 20.0;
+/// Two numerals stand at least this many cap heights apart up the ring's side. Where every
+/// thousand would stand closer, on an engine that revs past about 11,000, every other one goes.
+const NUMERAL_PITCH: f32 = 1.3;
+/// How wide the ink of each numeral is in Inter Tight 600 (cap heights).
+const NUMERAL_W: [f32; 21] = [
+    0.77, 0.42, 0.69, 0.73, 0.78, 0.70, 0.74, 0.68, 0.74, 0.74, 1.31, 0.95, 1.24, 1.28, 1.32, 1.26, 1.28, 1.20, 1.28,
+    1.28, 1.56,
+];
+const LABELS: [&str; 21] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+];
 /// Below this the packet carries no usable limiter (as [`fh6_kit::cluster::MIN_LIMITER_RPM`]).
 const MIN_LIMITER_RPM: f32 = 1000.0;
 
@@ -324,32 +336,65 @@ impl Lip {
         });
     }
 
-    /// The thousands on the left arm, outside the lip (none when `cap` is 0).
-    pub fn draw_numerals(&self, p: &mut Painter<'_>, g: &RingGeom, style: &TextStyle, lit: Color, unlit: Color) {
-        const LABELS: [&str; 21] = [
-            "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
-            "19", "20",
-        ];
-        let span = self.limiter - self.idle;
-        if span < 1.0 || style.cap <= 0.0 {
-            return;
-        }
-        let gap = NUMERAL_GAP + style.cap * 0.6;
-        let level_rpm = self.idle + self.level * span;
-        for (n, label) in LABELS.iter().enumerate() {
+    /// The thousands that have a numeral, and its box, `cap` high: on the left arm, outside the lip.
+    /// One that would touch `gear` is left out, for its tick stays.
+    pub fn numerals(&self, g: &RingGeom, cap: f32, gear: Rect) -> impl Iterator<Item = (usize, Rect)> {
+        let (g, idle, limiter) = (*g, self.idle, self.limiter);
+        let span = limiter - idle;
+        // They are closest at the ring's side, where the arm runs straight up the screen.
+        let pitch = g.r * g.tilt_cos * core::f32::consts::PI * 1000.0 / span.max(1.0);
+        let step = if pitch < NUMERAL_PITCH * cap { 2 } else { 1 };
+        let shown = if span < 1.0 || cap <= 0.0 { 0 } else { LABELS.len() };
+        (0..shown).step_by(step).filter_map(move |n| {
             let rpm = n as f32 * 1000.0;
-            if rpm < self.idle || rpm > self.limiter {
-                continue;
+            if rpm < idle || rpm > limiter {
+                return None;
             }
-            let phi = RingGeom::phi((rpm - self.idle) / span, 1.0);
-            let mut at = g.foot(phi) + g.normal(phi) * gap;
-            if phi.sin() < 0.0 {
-                at.y -= g.h;
-            }
-            let ink = if rpm <= level_rpm + 0.5 { lit } else { unlit };
-            p.text(at, label, &style.paint(ink));
+            let phi = RingGeom::phi((rpm - idle) / span, 1.0);
+            let edge = g.foot(phi) - vec2(0.0, if phi.sin() < 0.0 { g.h } else { 0.0 });
+            let (out, size) = (g.normal(phi), vec2(NUMERAL_W[n], 1.0) * cap);
+            let area = Rect::from_center_size(edge + out * way_out(out, size * 0.5, NUMERAL_GAP), size);
+            (!touch(&area, &gear)).then_some((n, area))
+        })
+    }
+
+    /// Draws the numerals clear of `gear`: those the revs have passed in `lit`.
+    pub fn draw_numerals(&self, p: &mut Painter<'_>, g: &RingGeom, style: &TextStyle, gear: Rect, ink: [Color; 2]) {
+        let [lit, unlit] = ink;
+        let level_rpm = self.idle + self.level * (self.limiter - self.idle);
+        for (n, area) in self.numerals(g, style.cap, gear) {
+            let ink = if n as f32 * 1000.0 <= level_rpm + 0.5 {
+                lit
+            } else {
+                unlit
+            };
+            p.text(area.center(), LABELS[n], &style.paint(ink));
         }
     }
+}
+
+/// How far along `out` (a unit vector) the middle of a box with these half sides lies when the box
+/// is `gap` from where it set out.
+fn way_out(out: Vec2, half: Vec2, gap: f32) -> f32 {
+    let (x, y) = (out.x.abs().max(1e-4), out.y.abs().max(1e-4));
+    let (side, end) = ((gap + half.x) / x, (gap + half.y) / y);
+    if side * y <= half.y {
+        return side;
+    }
+    if end * x <= half.x {
+        return end;
+    }
+    // Nearest with a corner.
+    let to = x * half.x + y * half.y;
+    to + (to * to - half.x * half.x - half.y * half.y + gap * gap)
+        .max(0.0)
+        .sqrt()
+}
+
+/// Whether two boxes share any area.
+fn touch(a: &Rect, b: &Rect) -> bool {
+    let both = a.intersect(b);
+    both.max.x > both.min.x && both.max.y > both.min.y
 }
 
 /// `c` scaled in linear light to relative luminance `l` (alpha 1).

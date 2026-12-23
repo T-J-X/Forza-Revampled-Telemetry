@@ -20,11 +20,11 @@
 //!
 //! | Zone | Cockpit | Hood | Rank |
 //! |---|---|---|---|
-//! | Z1 gear (Exo 2 800) | cap 150 at (0, −205) | cap 110 at (0, −140) | 1 |
+//! | Z1 gear (Inter Tight 700) | cap 150 at (0, −205) | cap 110 at (0, −140) | 1 |
 //! | Z1 lip ring (2 × 24 cells, meeting under the gear) | R a + 8, face 16 | R a + 8, face 13 | 1 |
-//! | Z2 speed (Exo 2 300, tabular, right edge) | cap 112 at (570, −205) | cap 88 at (452, −138) | 2 |
-//! | Z2 unit (Titillium Web 700, 14 px under the speed) | cap 28 | cap 26 | 3 |
-//! | Z3 numerals (Barlow Semi Condensed 800, left arm, outside the lip) | cap 32 | none | 3 |
+//! | Z2 speed (Inter Tight 600, tabular, right edge) | cap 112 at (460, −205) | cap 88 at (350, −138) | 2 |
+//! | Z2 unit (Inter Tight 600, on the speed's line, 20 px beside it) | cap 28 | cap 28 | 3 |
+//! | Z3 numerals (Inter Tight 600, left arm, outside the lip) | cap 32 | none | 3 |
 //! | Z4 plate and sand | a 560 at (0, 45), tilt 76° | a 500 at (0, 55), tilt 80° | 4 |
 //! | Logo / custom name | 300 × 110 at (−420, −205) | 260 × 80 at (−330, −138) | 5 |
 //! | Pane of smoked glass (`pane.rs`) | the host's own | 1088 × 396 round (0, −21), corners 40 | none |
@@ -42,8 +42,8 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::color::Oklch;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, ImageId, ImagePaint, Layout, Logo,
-    Painter, Palette, PaletteSource, Rect, Shape, Signals, TextStyle, Tokens, VAlign, Vec2, View,
+    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Gear, ImageId, ImagePaint, Layout,
+    Logo, Painter, Palette, PaletteSource, Rect, Shape, Signals, SpeedUnit, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use flight::{Bed, Place};
 use lip::{at_luminance, Lip, RingGeom};
@@ -97,6 +97,22 @@ impl Geom {
     fn on_plate(&self, p: Vec2) -> Vec2 {
         self.plate_c + vec2(p.x, p.y * self.tilt_cos) * self.a
     }
+
+    /// What the gear covers, with 10 px of air: "N", its widest letter, is 0.84 of the cap height
+    /// wide and "10" is 1.37.
+    fn gear_box(&self, gear: Gear) -> Rect {
+        let wide = if matches!(gear, Gear::Forward(10..)) {
+            1.37
+        } else {
+            0.84
+        };
+        Rect::from_center_size(self.gear, vec2(wide, 1.0) * self.gear_cap).expand(10.0)
+    }
+
+    /// Where the speed's unit starts, on the line the speed stands on.
+    fn unit(&self) -> Vec2 {
+        self.speed + vec2(UNIT_GAP, self.speed_cap * 0.5)
+    }
 }
 
 /// The cockpit view.
@@ -110,7 +126,7 @@ const COCKPIT: Geom = Geom {
     lip_h: 16.0,
     gear: vec2(0.0, -205.0),
     gear_cap: 150.0,
-    speed: vec2(570.0, -205.0),
+    speed: vec2(460.0, -205.0),
     speed_cap: 112.0,
     unit_cap: 28.0,
     logo: Rect {
@@ -133,9 +149,9 @@ const HOOD: Geom = Geom {
     lip_h: 13.0,
     gear: vec2(0.0, -140.0),
     gear_cap: 110.0,
-    speed: vec2(452.0, -138.0),
+    speed: vec2(350.0, -138.0),
     speed_cap: 88.0,
-    unit_cap: 26.0,
+    unit_cap: 28.0,
     logo: Rect {
         min: vec2(-460.0, -178.0),
         max: vec2(-200.0, -98.0),
@@ -193,20 +209,18 @@ const NUMERAL_LIT: f32 = 0.34;
 const NUMERAL_UNLIT: f32 = 0.19;
 const UNIT: f32 = 0.195;
 const LOGO: f32 = 0.15;
-/// From the foot of the speed to its unit (px).
-const UNIT_GAP: f32 = 14.0;
+/// From the speed's last cell to its unit, on the same line (px): 20 to 30 from ink to ink.
+const UNIT_GAP: f32 = 20.0;
 /// A car brand's colour nearer to the ring's orange than this (OKLCH degrees) would make the
 /// build-up look like the shift.
 const APART: f32 = 60.0;
 
-/// The faces.
+/// The faces: one family, Inter Tight. `text` prints the unit, the numerals and a typed name.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
     gear: FontId,
     speed: FontId,
-    label: FontId,
-    numeral: FontId,
-    wide: FontId,
+    text: FontId,
     role_display: FontId,
 }
 
@@ -370,14 +384,9 @@ impl CymaticResonanceField {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Exo 2", 800, false).unwrap_or(display),
-            speed: setup.fonts.find("Exo 2", 300, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 700, false).unwrap_or(text),
-            numeral: setup
-                .fonts
-                .find("Barlow Semi Condensed", 800, false)
-                .unwrap_or_else(|| setup.fonts.role(FontRole::Dial)),
-            wide: setup.fonts.role(FontRole::Wide),
+            gear: setup.fonts.find("Inter Tight", 700, false).unwrap_or(display),
+            speed: setup.fonts.find("Inter Tight", 600, false).unwrap_or(display),
+            text: setup.fonts.find("Inter Tight", 600, false).unwrap_or(text),
             role_display: display,
         };
         let palette = Palette::family(t, FAMILY);
@@ -599,10 +608,11 @@ impl CymaticResonanceField {
         self.lip.draw_body(p, &ring, pal, self.plate_set(g)[0].is_none());
         self.lip.draw_light(p, &ring, pal);
         if g.num_cap > 0.0 {
-            let style = TextStyle::new(self.faces.numeral, g.num_cap).align(Align::Center, VAlign::CapMiddle);
+            let style = TextStyle::new(self.faces.text, g.num_cap).align(Align::Center, VAlign::CapMiddle);
             let ink = |light: f32| at_luminance(pal.roles.ink, light);
+            let gear = g.gear_box(self.gear.gear());
             self.lip
-                .draw_numerals(p, &ring, &style, ink(NUMERAL_LIT), ink(NUMERAL_UNLIT));
+                .draw_numerals(p, &ring, &style, gear, [NUMERAL_LIT, NUMERAL_UNLIT].map(ink));
         }
     }
 
@@ -613,22 +623,22 @@ impl CymaticResonanceField {
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(roles.ink)
             .align(Align::Right, VAlign::CapMiddle)
+            .tracking(p.fonts().tabular_fit_tracking(self.faces.speed, 0.0))
             .tabular();
         p.number(g.speed, self.speed.value(), 3, &digits, None);
-        let unit = TextStyle::new(self.faces.label, g.unit_cap)
+        let unit = TextStyle::new(self.faces.text, g.unit_cap)
             .paint(at_luminance(roles.ink, UNIT))
-            .tracking(0.07)
-            .align(Align::Right, VAlign::CapTop);
-        p.text(
-            vec2(g.speed.x, g.speed.y + g.speed_cap * 0.5 + UNIT_GAP),
-            self.sig.unit.label(),
-            &unit,
-        );
+            .align(Align::Left, VAlign::Baseline);
+        let word = match self.sig.unit {
+            SpeedUnit::Mph => "mph",
+            SpeedUnit::Kmh => "km/h",
+        };
+        p.text(g.unit(), word, &unit);
         let style = LogoStyle {
             tint: at_luminance(roles.ink, LOGO),
             text: at_luminance(roles.ink, LOGO).into(),
             cap: g.logo_cap,
-            ..LogoStyle::new(self.faces.wide)
+            ..LogoStyle::new(self.faces.text)
         };
         logo::draw(p, g.logo, &self.logo, &style);
     }
@@ -642,6 +652,7 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_kit::LimiterStyle;
 
     #[test]
     fn every_zone_stays_in_its_envelope() {
@@ -659,12 +670,20 @@ mod tests {
             inside(ring.foot(core::f32::consts::FRAC_PI_2), "lip front");
             let back_top = ring.foot(-core::f32::consts::FRAC_PI_2) - vec2(0.0, g.lip_h + 12.0);
             inside(back_top, "lip back top");
-            // The numerals outside the left arm.
+            // The numerals outside the left arm: under its front and beside its left end.
             if g.num_cap > 0.0 {
-                let gap = lip::NUMERAL_GAP + g.num_cap * 0.6 + g.num_cap * 0.5;
-                for phi in [core::f32::consts::FRAC_PI_2, core::f32::consts::PI] {
-                    inside(ring.foot(phi) + ring.normal(phi) * gap, "numeral");
-                }
+                let (front, left) = (
+                    ring.foot(core::f32::consts::FRAC_PI_2),
+                    ring.foot(core::f32::consts::PI),
+                );
+                inside(
+                    front + vec2(0.0, lip::NUMERAL_GAP + g.num_cap),
+                    "numeral under the front",
+                );
+                inside(
+                    left - vec2(lip::NUMERAL_GAP + 1.4 * g.num_cap, 0.0),
+                    "numeral at the left",
+                );
             }
             // The gear clears the lip's back, with air.
             assert!(
@@ -674,14 +693,69 @@ mod tests {
             inside(g.gear - vec2(0.0, g.gear_cap * 0.5), "gear top");
             inside(g.logo.min, "logo");
             inside(g.logo.max, "logo");
-            // The speed (three digits at most 0.75 cap wide) and its unit clear the gear and the lip.
-            let speed_left = g.speed.x - 3.0 * 0.75 * g.speed_cap;
-            assert!(speed_left > g.gear.x + g.gear_cap * 0.5, "speed over the gear");
-            assert!(g.logo.max.x < g.gear.x - g.gear_cap * 0.5, "logo under the gear");
-            let foot = g.speed.y + g.speed_cap * 0.5 + UNIT_GAP + g.unit_cap;
-            let x = (speed_left - g.plate_c.x) / ring.r;
-            let lip_top = ring.foot(-x.clamp(-1.0, 1.0).acos()).y - g.lip_h;
-            assert!(foot < lip_top, "the unit's foot {foot} on the lip at {lip_top}");
+            // The speed (three cells of 0.87 cap) stands clear of a gear of two digits and of the lip.
+            let gear = g.gear_box(Gear::Forward(10));
+            let speed_left = g.speed.x - 3.0 * 0.87 * g.speed_cap;
+            assert!(speed_left > gear.max.x, "speed over the gear");
+            assert!(g.logo.max.x < gear.min.x, "logo under the gear");
+            let lip_top = |x: f32| {
+                let x = (x - g.plate_c.x) / ring.r;
+                ring.foot(-x.clamp(-1.0, 1.0).acos()).y - g.lip_h
+            };
+            assert!(
+                g.speed.y + g.speed_cap * 0.5 + 10.0 < lip_top(speed_left),
+                "speed on the lip"
+            );
+            // Its unit ("km/h" is 3.05 caps wide, and its p and slash hang 0.27 below the line).
+            let unit = g.unit() + vec2(3.05, 0.27) * g.unit_cap;
+            assert!(unit.x <= -g.logo.min.x + 0.5, "the unit ends at {}", unit.x);
+            assert!(unit.y + 10.0 < lip_top(g.unit().x), "unit on the lip");
+        }
+    }
+
+    /// From the lip's edge beside numeral `n` to its box.
+    fn ring_gap(g: &Geom, limiter: f32, n: usize, area: &Rect) -> f32 {
+        let phi = RingGeom::phi((n as f32 * 1000.0 - 800.0) / (limiter - 800.0), 1.0);
+        let edge = g.ring().foot(phi) - vec2(0.0, if phi.sin() < 0.0 { g.lip_h } else { 0.0 });
+        (edge - edge.max(area.min).min(area.max)).length()
+    }
+
+    #[test]
+    fn the_numerals_of_any_engine_stay_clear_of_the_gear_and_of_each_other() {
+        let g = &COCKPIT;
+        for limiter in [
+            4500.0, 7000.0, 8000.0, 8250.0, 8700.0, 9000.0, 11_200.0, 12_100.0, 18_000.0, 20_000.0,
+        ] {
+            let sig = Signals {
+                rpm: 800.0,
+                idle_rpm: 800.0,
+                limiter_rpm: limiter,
+                shift_rpm: limiter * 0.97,
+                ..Signals::default()
+            };
+            let mut ring = Lip::default();
+            ring.update(&sig, 120.0, 0.0, 1.0 / 60.0, LimiterStyle::Strobe);
+            for gear in [Gear::Neutral, Gear::Forward(7), Gear::Forward(10)] {
+                let shown: Vec<_> = ring.numerals(&g.ring(), g.num_cap, g.gear_box(gear)).collect();
+                let free = |a: &Rect, b: &Rect| {
+                    let both = a.intersect(b);
+                    both.width() <= 0.0 || both.height() <= 0.0
+                };
+                assert!(
+                    shown.iter().all(|(_, n)| free(n, &g.gear_box(gear))),
+                    "{limiter} {gear:?}"
+                );
+                assert!(shown.windows(2).all(|w| free(&w[0].1, &w[1].1)), "{limiter} {shown:?}");
+                // Enough of them to read the scale by, evenly counted.
+                assert!(shown.len() >= 4 && shown.len() <= 10, "{limiter} {}", shown.len());
+                let steps: Vec<_> = shown.windows(2).map(|w| w[1].0 - w[0].0).collect();
+                assert!(steps.iter().all(|&s| s == steps[0]), "{limiter} {steps:?}");
+                // Every numeral stands as far from the lip as the others.
+                for (n, area) in &shown {
+                    let gap = ring_gap(g, limiter, *n, area);
+                    assert!((gap - lip::NUMERAL_GAP).abs() < 0.6, "{limiter} {n}: {gap}");
+                }
+            }
         }
     }
 
@@ -697,6 +771,7 @@ mod tests {
             (ring.foot(core::f32::consts::FRAC_PI_2), "lip front"),
             (g.gear - vec2(0.0, g.gear_cap * 0.5), "gear"),
             (speed_top, "speed"),
+            (g.unit() + vec2(3.05 * g.unit_cap, 0.0), "unit"),
             (g.logo.min, "logo"),
             (g.logo.max, "logo"),
         ] {
@@ -705,12 +780,9 @@ mod tests {
                 "{what} at {mark:?} nears the edge of {pane:?}"
             );
         }
-        // The reflection ends before the gear: three quarters of its cap height is its widest digit.
-        let gear = g.gear - vec2(0.375 * g.gear_cap, 0.5 * g.gear_cap);
-        assert!(
-            pane::reflection(pane, gear) <= 0.0,
-            "the reflection reaches the gear at {gear:?}"
-        );
+        // The reflection ends before the gear; only the corner of a "10" has a trace of it.
+        let left = |gear| pane::reflection(pane, g.gear_box(gear).min);
+        assert!(left(Gear::Neutral) <= 0.0 && left(Gear::Forward(10)) < 0.05);
         assert!(pane::reflection(pane, pane.min) > 0.9);
     }
 
