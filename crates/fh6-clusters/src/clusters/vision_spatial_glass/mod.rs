@@ -1266,10 +1266,8 @@ impl VisionSpatialGlass {
                 );
             });
         }
-        // The gear stays inside the pane's core: an upshift's entry (`HeroGear::entry`) starts
-        // below the rest place, and the foot would otherwise run out past the rim and under the
-        // puck, whose lens magnified it; clipped above the puck (which overlaps the core's lower
-        // edge), the new gear rises into the window from below.
+        // The gear stays inside the pane's core and above the puck, which overlaps the core's lower
+        // edge and whose lens would magnify whatever reached under it.
         let mut core = self.pane(g).inset(g.core_inset);
         core.max.y = core.max.y.min(g.puck.y - g.puck_r - GEAR_CLIP_GAP);
         p.scoped(|p| {

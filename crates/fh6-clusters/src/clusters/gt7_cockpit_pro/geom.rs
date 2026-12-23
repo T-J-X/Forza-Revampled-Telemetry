@@ -134,8 +134,6 @@ pub const POD: [[f32; 2]; 8] = [
     [330.0, 260.0],
     [330.0, 200.0],
 ];
-/// The pod's bounds (x, y, w, h), the gear's clip.
-pub const POD_BOUNDS: [f32; 4] = [330.0, 150.0, 780.0, 150.0];
 
 /// The readout: speed right-aligned to the divider's left, its unit under it, the gear right of
 /// the divider, as far from it as on GT7's cockpit still. The gear is 1.71 times as high as the

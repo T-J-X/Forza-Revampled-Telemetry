@@ -791,12 +791,10 @@ impl Gt7HoodPro {
             cap *= g.gear_max_w / width;
             width = g.gear_max_w;
         }
-        let (dy, scale) = self.gear.entry();
         let center = vec2(g.gear_left + width * 0.5, g.gear_top + g.gear_cap * 0.5);
         let at = vec2(-width * 0.5, -cap * 0.5);
         p.scoped(|p| {
-            p.translate(center + vec2(0.0, dy));
-            p.scale(scale);
+            p.translate(center);
             figures.label(p, at, label, cap, color, edge(cap));
         });
     }

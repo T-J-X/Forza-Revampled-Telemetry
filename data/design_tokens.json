@@ -1045,15 +1045,13 @@
     },
     "gearChange": {
       "outgoing": {
-        "ms": 50,
-        "scaleTo": 0.92,
-        "fade": true
+        "ms": 0
       },
       "incoming": {
-        "spring": "fast",
-        "scaleFrom": 1.12,
-        "slidePx": 24,
-        "direction": "up for upshift, down for downshift"
+        "ms": 0,
+        "scaleFrom": 1.0,
+        "slidePx": 0,
+        "rule": "the new gear stands whole and in its place on its first frame; the old one is gone on that same frame"
       },
       "rimFlash": {
         "frames": 1,
@@ -1063,7 +1061,7 @@
         "speedPxPerS": 4000,
         "doc": "Liquid Glass: glow leaves the gear glyph and runs round the rims"
       },
-      "note": "signature moment in every family; families add one flourish on top"
+      "note": "the figure is only read; the shift light going out and one answer of the dash's own round the figure show the change"
     },
     "ignitionSweep": {
       "upMs": 350,

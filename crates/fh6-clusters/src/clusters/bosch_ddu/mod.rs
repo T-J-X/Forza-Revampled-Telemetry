@@ -2459,7 +2459,7 @@ mod tests {
             beam[2].x < g.right.0 && beam[3].x > g.left.1,
             "beam clear of the panels"
         );
-        // The gear (at its 1.12 entry) stays on the screen and under the horizon (its width
+        // The gear, with 12 % to spare, stays on the screen and under the horizon (its width
         // against the beam's is measured in `panel_rows_fit_the_narrowest_slot`).
         assert!(g.gear_at.y + g.gear_cap * 0.56 <= s.max.y, "gear on the screen");
         assert!(g.gear_at.y - g.gear_cap * 0.56 >= g.horizon, "gear under the horizon");
@@ -3555,18 +3555,17 @@ mod tests {
             2.0 * (r * r - up * up).sqrt()
         };
         assert!(width("9.99", &g_value) + 4.0 <= chord, "the G value inside its ring");
-        // Every gear's label fits inside the beam at the gear's middle line: a single glyph even
-        // at its 1.12 entry, the two-digit "10" at rest (its entry passes the beam's edges there
-        // for the moment of the change).
+        // Every gear's label fits inside the beam at the gear's middle line, a single glyph with
+        // 12 % to spare.
         let beam = g.beam();
         let along = (g.gear_at.y - g.horizon) / (beam[3].y - g.horizon);
         let beam_w = 2.0 * (beam[1].x + (beam[2].x - beam[1].x) * along);
         for raw in 0..=11u8 {
             let label = Gear::from_raw(raw).label();
-            let entry = if label.len() > 1 { 1.0 } else { 1.12 };
+            let spare = if label.len() > 1 { 1.0 } else { 1.12 };
             let w = width(
                 label,
-                &TextStyle::new(gear_face, g.gear_cap * gear_scale(label) * entry),
+                &TextStyle::new(gear_face, g.gear_cap * gear_scale(label) * spare),
             );
             assert!(w <= beam_w, "gear {label} ({w} px) in the beam ({beam_w} px)");
         }

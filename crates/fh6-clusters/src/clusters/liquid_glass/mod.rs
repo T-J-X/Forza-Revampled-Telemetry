@@ -99,9 +99,8 @@ const BRIDGE_G: (f32, f32) = (0.2, 0.75);
 const FLEX: f32 = 0.15;
 const FLEX_S: f32 = 0.42;
 /// The upshift ripple on the gear lens: peak height and crest-to-crest distance (px, at the
-/// cockpit size). It waits `RIPPLE_DELAY` of the flex (about 100 ms) while the new gear's entry
-/// (`HeroGear`: the `fast` spring, from 24 px below at 1.12 times the size) settles, then starts
-/// at `RIPPLE_FROM` of the radius and runs out past the rim. No sight line it bends by more than
+/// cockpit size). It waits `RIPPLE_DELAY` of the flex (about 100 ms), so that the first look at the
+/// new gear meets still glass, then starts at `RIPPLE_FROM` of the radius and runs out past the rim. No sight line it bends by more than
 /// half a pixel lands on a glyph that an upshift brings in (N, 1 to 9), so the glance that
 /// confirms the shift lands on a sharp gear. "10" reaches further out, so a two-character gear
 /// gets no ripple. The steepest slope is 2π × height / wavelength, about 8°.
@@ -377,13 +376,12 @@ fn geom(view: View) -> &'static Geom {
     }
 }
 
-/// The upshift ripple at flex progress `k` under `gear`, whose glyph sits `entry_dy` px below
-/// its rest place. None for the first `RIPPLE_DELAY` of the flex, under a two-character gear, or
-/// while a glyph comes in from above (a downshift during the flex); otherwise a ring wave from
-/// `RIPPLE_FROM` of the radius that grows in, runs out past the rim and dies away.
-fn upshift_ripple(g: &Geom, k: f32, gear: Gear, entry_dy: f32) -> Option<Ripple> {
+/// The upshift ripple at flex progress `k` under `gear`. None for the first `RIPPLE_DELAY` of the
+/// flex or under a two-character gear; otherwise a ring wave from `RIPPLE_FROM` of the radius that
+/// grows in, runs out past the rim and dies away.
+fn upshift_ripple(g: &Geom, k: f32, gear: Gear) -> Option<Ripple> {
     let q = (k - RIPPLE_DELAY) / (1.0 - RIPPLE_DELAY);
-    if q <= 0.0 || q >= 1.0 || gear.label().len() > 1 || entry_dy < -1.0 {
+    if q <= 0.0 || q >= 1.0 || gear.label().len() > 1 {
         return None;
     }
     let scale = g.gear_r / COCKPIT.gear_r;
@@ -1328,12 +1326,11 @@ impl LiquidGlass {
             Piece::pill(g.side_rect(-1.0)).dome(g.side_rise(-1.0), g.side_base),
             Piece::pill(g.side_rect(1.0)).dome(g.side_rise(1.0), g.side_base),
         ];
-        // The upshift ripple: once the new gear has settled, a ring wave starts in the outer part
+        // The upshift ripple: after the first look at the new gear, a ring wave starts in the outer part
         // of the gear lens and runs out past its rim, so it wobbles the rim and not the numeral.
         let mut puck_glass = self.clear;
         if self.flex.running() {
-            let (entry_dy, _) = self.gear.entry();
-            if let Some(ripple) = upshift_ripple(g, self.flex.progress(), self.gear.gear(), entry_dy) {
+            if let Some(ripple) = upshift_ripple(g, self.flex.progress(), self.gear.gear()) {
                 puck_glass.ripple = ripple;
             }
         }
@@ -1695,7 +1692,7 @@ mod tests {
             Tokens::load(&file).expect("data/design_tokens.json loads"),
         ] {
             for g in VIEWS {
-                // 3 -> 4: the gear's entry and the flex start on the same frame, as in `update`.
+                // 3 -> 4: the new gear and the flex start on the same frame, as in `update`.
                 let mut gear = HeroGear::new(&t);
                 gear.update(Gear::Forward(3), 0.0, dt);
                 gear.update(Gear::Forward(4), 0.0, dt);
@@ -1705,10 +1702,9 @@ mod tests {
                 let (mut strongest, mut wobbling) = (0.0_f32, 0.0_f32);
                 while flex.running() {
                     let k = flex.progress();
-                    let (dy, scale) = gear.entry();
-                    let reach = dy.abs() + REACH * g.gear_cap * scale;
+                    let reach = REACH * g.gear_cap;
                     let rise = g.gear_rise * (1.0 + FLEX * (PI * k).sin());
-                    if let Some(wave) = upshift_ripple(g, k, gear.gear(), dy) {
+                    if let Some(wave) = upshift_ripple(g, k, gear.gear()) {
                         let mut rim = 0.0_f32;
                         for i in 0..(g.gear_r * 4.0) as i32 {
                             let r = i as f32 * 0.25;
@@ -1741,8 +1737,7 @@ mod tests {
                 assert!(strongest > deg(5.0), "{}", strongest.to_degrees());
                 assert!(wobbling >= 0.12, "the rim wobbles for {wobbling} s");
                 // A two-character gear and a glyph coming in from above get no ripple.
-                assert!(upshift_ripple(g, 0.5, Gear::Forward(10), 0.0).is_none());
-                assert!(upshift_ripple(g, 0.5, Gear::Forward(4), -12.0).is_none());
+                assert!(upshift_ripple(g, 0.5, Gear::Forward(10)).is_none());
             }
         }
     }

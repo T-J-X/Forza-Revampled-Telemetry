@@ -36,7 +36,7 @@
 //!   horizon line and the strip under the gear strobe (10 Hz on their own clock, starting lit; the
 //!   tokens' 2 Hz breath in reduced flash). An engine that bounces off its limiter flickers nothing
 //!   else: the rest keeps the look for half a second after the last limiter frame.
-//! - **Upshift:** the new gear enters on the tokens' motion (`common::HeroGear`) and a ring of
+//! - **Upshift:** the new gear stands whole on its first frame (`common::HeroGear`) and a ring of
 //!   light runs once down the tunnel towards the driver, in 320 ms.
 //! - **Braking:** the road's edge lines light red from the driver's end and the horizon turns
 //!   red: a different shape and place from the limiter's glow.

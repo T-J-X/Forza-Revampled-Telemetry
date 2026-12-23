@@ -2093,7 +2093,7 @@ mod tests {
         let loaded = f.load_dir(&dir).unwrap();
         // 46 families (2026-11-29): the static files, plus each variable font at the `wght`
         // instances its `fonts.json` entry lists (300 / 400 / 500 / 600 when it lists none).
-        assert_eq!(loaded.len(), 180, "loaded {}", loaded.len());
+        assert_eq!(loaded.len(), 182, "loaded {}", loaded.len());
         assert!(loaded.len() < MAX_FACES);
         assert_eq!(f.atlas.dirty.len(), uploads_before, "no glyph is rasterised at load");
         assert_eq!(f.families().len(), 46, "{:?}", f.families());

@@ -13,7 +13,7 @@ Conventions for every component:
 - **Anatomy:** the gear glyph; optional holder (hub lens, prism, pod, octagon bay, pill, well) defined by the family.
 - **Type:** `type.scale.gearHero` (cap 200) or `gearCompact` (cap 150, the minimum); Race Dash uses `race` 800 at 228–250 cap (45–55% of the panel).
 - **States:** `1..10` in `ink`; `N` in `ink` at 72%; `R` in `warning`. Never hidden.
-- **Motion:** `motion.gearChange` (out 50 ms to 0.92; in from 1.12 with a 24 px slide on the `fast` spring; 1-frame 60% rim flash) plus one family flourish. 2 Hz pulse allowed after 0.5 s on the limiter.
+- **Motion:** `motion.gearChange`: the new gear stands whole and in its place on its first frame, the old one is gone on that frame; one answer of the dash's own round the figure (a 1-frame 60% rim flash, or the family's flourish). No pulse on the limiter (RL20).
 - **Emissive:** yes (rank 1), soft glow only while the limiter is active.
 - **Families:** all. **Penpot:** `HeroGear` set (size × value).
 

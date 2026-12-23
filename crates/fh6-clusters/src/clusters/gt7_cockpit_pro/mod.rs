@@ -851,14 +851,10 @@ impl Gt7CockpitPro {
             cap *= geom::GEAR_MAX_W / width;
             width = geom::GEAR_MAX_W;
         }
-        let (dy, scale) = self.gear.entry();
         let center = b([geom::GEAR_LEFT, geom::GEAR_TOP]) + vec2(width * 0.5, geom::GEAR_CAP * 0.5);
         let at = vec2(-width * 0.5, -cap * 0.5);
         p.scoped(|p| {
-            // The new gear rises inside the pod, never onto the black under it (frames 42-43).
-            p.clip(br(geom::POD_BOUNDS), 0.0);
-            p.translate(center + vec2(0.0, dy));
-            p.scale(scale);
+            p.translate(center);
             figures.label(p, at, label, cap, color, edge);
         });
     }

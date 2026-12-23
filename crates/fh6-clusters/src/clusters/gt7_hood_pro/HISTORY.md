@@ -79,4 +79,4 @@ Branch `claude/limiter-look-gt7` (PR 240). The panel (orch-motorsport, 20:48 UTC
 - What was older than the look stands in TASK.md.
 
 ### 2026-12-22 · Modern lettering
-Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Speed, gear and the tile's digit are GT7's own wide digits, drawn as strokes on measures taken from its stills (`common/wide_digits.rs`), instead of Michroma and Orbitron; the trip and its unit are Inter 600. The dark edge is two wider strokes under the digit instead of twenty copies of it.
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Speed, gear and the tile's digit are GT7's own wide digits, drawn as strokes on measures taken from its stills (`common/wide_digits.rs`), instead of Michroma and Orbitron; the trip and its unit are Inter 600. The dark edge is two wider strokes under the digit instead of twenty copies of it. A new gear stands whole on its first frame: no slide, no growth.

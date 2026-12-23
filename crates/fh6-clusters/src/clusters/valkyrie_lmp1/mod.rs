@@ -268,6 +268,8 @@ mod g {
     pub const NUMERAL_CAP: f32 = 26.0;
     /// The RPM x1000 label (cap middle).
     pub const RPM_LABEL: Vec2 = vec2(0.0, 124.0);
+    /// Half the width of its words, "rpm ×1000".
+    pub const RPM_LABEL_HALF_W: f32 = 50.0;
     /// Small labels.
     pub const LABEL_CAP: f32 = 16.0;
     /// The gear (cap middle).
@@ -347,6 +349,19 @@ mod g {
     pub fn tunnel_r(k: usize) -> f32 {
         let t = (k + 1) as f32 / TUNNEL_RINGS as f32;
         TUNNEL_R[0] + (TUNNEL_R[1] - TUNNEL_R[0]) * t.powf(TUNNEL_POW)
+    }
+
+    /// Half the opening (radians) at the foot of a tunnel ring of radius `r` and `width`: it ends
+    /// 10 px beside the words under the gear, or runs right round where it passes them by.
+    pub fn tunnel_gap(r: f32, width: f32) -> f32 {
+        const AIR: f32 = 10.0;
+        let words = RPM_LABEL - DIAL_C;
+        let above = words.y - LABEL_CAP * 0.5 - AIR - width * 0.5;
+        if r <= above {
+            return 0.0;
+        }
+        let beside = ((RPM_LABEL_HALF_W + AIR) / r).min(1.0).asin();
+        (above / r).acos().min(beside)
     }
 
     /// The wheel face's bounds.
@@ -1010,7 +1025,14 @@ impl ValkyrieLmp1 {
             } else {
                 roles.ink.with_alpha(on_screen(TUNNEL_UNLIT))
             };
-            p.fill(&Shape::ring(g::DIAL_C, g::tunnel_r(k), width), color);
+            let r = g::tunnel_r(k);
+            let gap = g::tunnel_gap(r, width);
+            let ring = if gap > 0.0 {
+                Shape::arc(g::DIAL_C, r, width, deg(90.0) + gap, deg(360.0) - 2.0 * gap, Cap::Butt)
+            } else {
+                Shape::ring(g::DIAL_C, r, width)
+            };
+            p.fill(&ring, color);
         }
     }
 
@@ -1521,6 +1543,28 @@ mod tests {
         assert!(!c.moving());
         c.update(vec2(f32::NAN, 0.2), 0.0);
         assert_eq!(c.back(0), vec2(0.0, 0.2), "non-finite G reads as 0");
+    }
+
+    #[test]
+    fn the_rings_end_beside_the_words_under_the_gear() {
+        let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        fonts.load_dir(&dir).expect("assets/fonts");
+        let face = fonts.find("Barlow Semi Condensed", 600, false).expect("label face");
+        fonts.ensure_preloaded(face);
+        let words = TextStyle::new(face, g::LABEL_CAP).tracking(WORD_TRACKING);
+        let half = fonts.measure("rpm ×1000", &words).width * 0.5;
+        assert!(half <= g::RPM_LABEL_HALF_W, "the words are {half} px to each side");
+        let foot = g::RPM_LABEL - g::DIAL_C;
+        for k in 0..g::TUNNEL_RINGS {
+            let width = 2.0 + 2.0 * (k + 1) as f32 / g::TUNNEL_RINGS as f32;
+            let r = g::tunnel_r(k);
+            let gap = g::tunnel_gap(r, width);
+            assert!(gap < 0.6, "ring {k} stays a ring: {gap}");
+            let end = vec2(r * gap.sin(), r * gap.cos());
+            let clear = end.x - half >= 9.9 || foot.y - g::LABEL_CAP * 0.5 - (end.y + width * 0.5) >= 9.9;
+            assert!(clear, "ring {k} ends at {end:?}, too near the words");
+        }
     }
 
     #[test]
