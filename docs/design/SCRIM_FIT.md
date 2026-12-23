@@ -58,11 +58,11 @@ A blanking plate, as a race car closes its dash with, fills the binnacle under t
 
 A plate that would end within 60 px of the screen's bottom edge runs off it with straight sides, so no strip of the cabin shows below or beside a corner.
 
-**Five finishes, one outline.** The driver picks one in the OSD (Fit & camera, Blocker style; `OemDashStyle` in the config). The dash and the plate stay where they are when the driver switches, and every finish hides the same dials.
+**Five finishes, one outline.** The dash and the plate stay where they are when the finish changes, and every finish hides the same dials. "ClusterOwn" (the default) leaves the finish to the cluster, black glass for a screen and frosted carbon round a case (§2c, "Its own cover"). The driver can pick one finish for all clusters instead, in the OSD (Fit, Blocker style; `OemDashStyle` in the config).
 
 | Finish | What it looks like |
 |---|---|
-| "CarbonFrosted" (the default), "CarbonGloss" | the lit carbon plate below |
+| "CarbonFrosted", "CarbonGloss" | the lit carbon plate below |
 | "CarbonShadow" | the frosted plate, with a soft shadow round it on the cabin: 10 px down, sigma 20, black at 0.62. It lifts the plate off the cabin without a dark halo (TJX, 2026-12-22: "Do one also with shadow that's tamw") |
 | "BlackOled" | the outline in plain `#000000`, a screen that is off: no carbon, no edge light |
 | "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 90 px of it (sigma 16), at the same distance all round, the arched lip included. It goes to the kit as one pool (`Pool::Arched`) |
@@ -104,6 +104,18 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 - Only at 100% opacity with a plate finish. Through a thinner plate or the dome the driver wants to see the car's own dials, so the dash stands on nothing there, as before.
 - WindshieldHud, a raised head-up dash, floats over the plate and never stands on it.
 
+**Its own cover** (`Row::cover`, `own_cover`), drawn while Blocker style is "ClusterOwn". The finish follows the object (Lead · Design, 2026-12-15 to 12-22; TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make"):
+
+| Cover | Dashes | Why |
+|---|---|---|
+| "BlackOled": one pane of black glass over the whole binnacle, with no frame, carbon or fasteners | AMG MBUX Superscreen and Supersport (with their slab on too), Tesla ADAS, Vision Spatial Glass, Liquid Glass, GT7 Cockpit Pro, and a dash without a row yet | a screen, or glass that floats: no edge or lighter rectangle shows where the dash ends |
+| "BlackOled" | Valkyrie LMP1 | its wheel face is carbon itself, and two carbons side by side fight each other |
+| "CarbonFrosted": the bolted plate | Bosch DDU, Retro Cyber, Porsche Analog | a case or five bezels, set into the plate |
+
+- Windshield HUD brings "BlackOled" too: its glass floats in front of the cover, and carbon's flakes would shine through it behind the small print.
+- It counts at any strength, so nothing changes from black to carbon at 99%.
+- The row's help line names what the cluster on screen brings ("This cluster's own: Black OLED").
+
 **What it stands on** (`Stand`), on a carbon finish. The black finishes need nothing: the dash's light stands on `#000000` as on its own glass.
 - **A pane of black glass** (off pixels) for a dash without a case: 12 px past its outermost mark, corners of 48 px at its own size (at least 26 on the screen).
 - **A pane that follows its dials** for Porsche Analog: 12 px outside each of the five tubes. Round instruments on a tablet look wrong.
@@ -126,7 +138,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 | Valkyrie LMP1 | 0.42 | 0.83 | 0.80 | 0.83 | 0.74 | - (0.40) |
 | Vision Spatial Glass | 0.42 | 0.81 | 0.78 | 0.78 | 0.72 | - (0.39) |
 
-**A new dash** adds its row to `fh6_clusters::binnacle::row` once it has goldens: its bounds, its least scale and its stand, and those of its compact layout once that is drawn. Its tests hold the row against the goldens. A dash without a row keeps its own placement, on a pane as large as the view's whole envelope.
+**A new dash** adds its row to `fh6_clusters::binnacle::row` once it has goldens: its bounds, its least scale and its stand, and those of its compact layout once that is drawn. `pane` brings black glass and `cased` carbon; another cover goes in `Row::cover`. Its tests hold the row against the goldens. A dash without a row keeps its own placement, on a pane as large as the view's whole envelope.
 
 ## 3. Layering
 1. The game frame.

@@ -8,6 +8,10 @@
 //! plate grows round it. Nothing it lights ever stands on bare carbon. On a black plate, which is the
 //! dash's own ground already, it needs neither glass nor a gap round its case.
 //!
+//! What the plate is made of is the dash's own too, until the driver picks a cover for all of them
+//! ([`own_cover`]): black glass for a dash that is a pane of glass itself, carbon for one with a case
+//! or bezels, unless they are carbon themselves.
+//!
 //! A dash that ships in the cockpit view adds its row to [`row`]:
 //!
 //! 1. `marks`: the bounds of everything it lights in all four review states (its race page too)
@@ -15,7 +19,8 @@
 //! 2. `least_scale`: the smallest size at which the glance gate still reads its gear (7:1) and
 //!    every live figure (4.5:1), measured on its review renders scaled into a 4K frame;
 //! 3. its [`Stand`]: a pane of black glass, a pane that follows its round dials, or the outline of
-//!    the case it draws itself;
+//!    the case it draws itself. A pane brings black glass over the whole binnacle and the other two
+//!    carbon, unless its [`Row::cover`] says otherwise;
 //! 4. if it has one, its compact layout ([`Row::or_compact`]) for the openings its full layout is too
 //!    small to read in: a second drawing with fewer, larger figures, which the dash draws when
 //!    [`Layout::compact`] is set.
@@ -25,7 +30,7 @@
 
 use crate::{catalog, housing};
 use fh6_core::binnacle::{dials_covered, DashFace, CARBON_PX, CARBON_ROUND_PX};
-use fh6_core::config::AppConfig;
+use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::theme::ClusterTheme;
 use fh6_core::ScrimFit;
 use fh6_kit::scrim::{Seat, Stand};
@@ -39,7 +44,9 @@ pub struct Row {
     pub face: DashFace,
     /// What it meets the carbon with.
     pub stand: Stand,
-    /// The same two for its compact layout.
+    /// The cover it brings: see [`own_cover`].
+    pub cover: ScrimStyle,
+    /// The face and the stand of its compact layout.
     pub compact: Option<(DashFace, Stand)>,
 }
 
@@ -143,20 +150,22 @@ const PORSCHE_DIALS: [(Vec2, f32); 5] = [
     (vec2(612.0, 16.0), 108.0),
 ];
 
-/// A dash on a pane of black glass.
+/// A dash that is a pane of black glass, under which the glass fills the binnacle.
 fn pane(marks: Rect, least_scale: f32) -> Row {
     Row {
         face: face(marks, least_scale, false),
         stand: Stand::Pane(marks),
+        cover: ScrimStyle::BlackOled,
         compact: None,
     }
 }
 
-/// A dash in its own case.
+/// A dash in its own case, set into the carbon.
 fn cased(marks: Rect, least_scale: f32, case: Shape<'static>) -> Row {
     Row {
         face: face(marks, least_scale, true),
         stand: Stand::Case(case),
+        cover: ScrimStyle::PLAIN,
         compact: None,
     }
 }
@@ -173,10 +182,12 @@ fn face(marks: Rect, least_scale: f32, own_case: bool) -> DashFace {
 #[must_use]
 pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
     let housed = housing::shown(cfg, theme);
-    // An AMG MBUX dash with its slab on brings its own panel, as large as the envelope.
+    // An AMG MBUX dash with its slab on brings its own panel, as large as the envelope. It is a
+    // screen all the same: no carbon round it.
     let or_slab = |bare: Row| {
         if housed {
             Row {
+                cover: bare.cover,
                 compact: bare.compact,
                 ..cased(SLAB, bare.face.least_scale, Shape::round_rect(SLAB, SLAB_R))
             }
@@ -205,6 +216,7 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
             Row {
                 face: face(marks, OWN_SIZE, false),
                 stand: Stand::Dials(&PORSCHE_DIALS),
+                cover: ScrimStyle::PLAIN,
                 compact: None,
             }
         }
@@ -220,7 +232,11 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
         ClusterTheme::ValkyrieLmp1 => {
             let marks = rect(-704.0, -300.0, 704.0, 240.0);
             if housed {
-                cased(marks, 0.42, Shape::Polygon { points: &VALKYRIE_CASE })
+                // Its own carbon only (Lead · Design, 2026-12-16): none of the plate's beside it.
+                Row {
+                    cover: ScrimStyle::BlackOled,
+                    ..cased(marks, 0.42, Shape::Polygon { points: &VALKYRIE_CASE })
+                }
             } else {
                 // With its carbon face off the lights stand on glass.
                 pane(marks, 0.42)
@@ -229,6 +245,22 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
         ClusterTheme::VisionSpatialGlass => pane(rect(-704.0, -318.0, 704.0, 238.0), 0.42),
         _ => return None,
     })
+}
+
+/// True for a head-up dash: it floats above the binnacle and stands on nothing.
+fn floats(theme: ClusterTheme) -> bool {
+    catalog::entry(theme).is_some_and(|dash| dash.views.raised_hud)
+}
+
+/// The cover `theme` brings to the cockpit itself, drawn while the driver leaves the choice to it
+/// ([`ScrimStyle::ClusterOwn`]). A screen gets one pane of black glass over the whole binnacle, with
+/// no frame, carbon or fasteners, a dash with a case or bezels is set into the carbon plate, and one
+/// that is carbon itself stands on black (Lead · Design, 2026-12-15 to 12-22; the list is in
+/// `docs/design/SCRIM_FIT.md` §2c). So does one without a row, such as a head-up dash: carbon's flakes
+/// would shine through its glass behind the small print.
+#[must_use]
+pub fn own_cover(theme: ClusterTheme, cfg: &AppConfig) -> ScrimStyle {
+    row(theme, cfg).map_or(ScrimStyle::BlackOled, |row| row.cover)
 }
 
 /// What the scrim draws behind a dash.
@@ -252,6 +284,9 @@ pub struct Placed {
     pub seat: Option<Seat>,
     /// What the scrim draws behind it.
     pub behind: Behind,
+    /// What the scrim is made of there: the driver's pick or the dash's own ([`own_cover`]). `None`
+    /// leaves the scrim's own.
+    pub cover: Option<ScrimStyle>,
 }
 
 impl Placed {
@@ -262,6 +297,7 @@ impl Placed {
             layout: own,
             seat: None,
             behind: Behind::Scrim,
+            cover: None,
         }
     }
 
@@ -271,9 +307,13 @@ impl Placed {
         matches!(self.behind, Behind::Plate(_))
     }
 
-    /// `fit` (`ScrimFit::from_config`) as this dash needs it.
+    /// `fit` (`placement::scrim`) as this dash needs it.
     #[must_use]
     pub fn scrim(&self, fit: ScrimFit) -> ScrimFit {
+        let fit = ScrimFit {
+            style: self.cover.unwrap_or(fit.style),
+            ..fit
+        };
         match self.behind {
             Behind::Scrim => fit,
             Behind::Plate(around) => fit.holding(around),
@@ -297,13 +337,15 @@ impl Placed {
 
 /// Where `theme` is drawn under `cfg`, and on what. In the cockpit, with the factory's dials covered,
 /// it is set into the car's own binnacle if the car has a fit and room for the dash's figures (its
-/// full layout, or else its compact one). Otherwise it keeps `own` (`Layout::from_config`), and the
+/// full layout, or else its compact one). Otherwise it keeps `own` (`placement::layout`), and the
 /// plate grows round it. A head-up dash floats above the binnacle and is left alone.
 #[must_use]
 pub fn place(theme: ClusterTheme, cfg: &AppConfig, own: Layout) -> Placed {
-    let floats = || catalog::entry(theme).is_some_and(|dash| dash.views.raised_hud);
-    if own.view != View::Cockpit || !dials_covered(cfg) || floats() {
-        return Placed::at(own);
+    if own.view != View::Cockpit || !dials_covered(cfg) || floats(theme) {
+        return Placed {
+            cover: Some(cfg.oem_dash_style.or_own(own_cover(theme, cfg))),
+            ..Placed::at(own)
+        };
     }
     // A dash with no row could light any part of its envelope.
     let row = row(theme, cfg).unwrap_or_else(|| pane(own.envelope, OWN_SIZE));
@@ -312,10 +354,12 @@ pub fn place(theme: ClusterTheme, cfg: &AppConfig, own: Layout) -> Placed {
 
 /// [`place`] for a dash that stands on the plate, in the cockpit with the factory dials covered.
 fn place_row(row: &Row, cfg: &AppConfig, own: Layout) -> Placed {
+    let cover = cfg.oem_dash_style.or_own(row.cover);
     let on = |layout: Layout, face: &DashFace, stand: Stand, carbon: f32| Placed {
         layout,
-        seat: cfg.oem_dash_style.is_carbon().then(|| Seat::new(stand, &layout)),
+        seat: cover.is_carbon().then(|| Seat::new(stand, &layout)),
         behind: Behind::Plate(layout.plate_box(face, carbon)),
+        cover: Some(cover),
     };
     let set_in = |face: &DashFace, stand: Stand, compact: bool| {
         let layout = own.in_binnacle(cfg, face)?;
@@ -331,7 +375,7 @@ mod tests {
     use super::*;
     use fh6_core::binnacle::GLASS_CLEAR_PX;
     use fh6_core::stencil::{fill_half, MEASURED_CARS};
-    use fh6_core::{FitView, GaugeShape, ScrimStyle, Stencil};
+    use fh6_core::{FitView, GaugeShape, Stencil};
     use fh6_kit::scrim::{fastener_centres, plate_fuse, plate_pieces, FASTENER, FASTENER_CLEAR};
     use fh6_kit::shape::blob_distance;
     use fh6_kit::Tokens;
@@ -455,13 +499,19 @@ mod tests {
         placed.scrim(fh6_kit::scrim::pinned(fit, &placed.layout)).stencil
     }
 
+    /// A car with these dials under carbon, whichever dash is on. An empty stencil is no fit.
+    fn on_carbon(oem_gauge_shapes: Stencil) -> AppConfig {
+        AppConfig {
+            oem_gauge_shapes,
+            oem_dash_style: ScrimStyle::PLAIN,
+            ..AppConfig::default()
+        }
+    }
+
     /// A car with a wide opening high in the frame: room for every dash at its own size.
     fn fitted() -> AppConfig {
         let body = GaugeShape::round_rect(1078.0, 1345.0, 2762.0, 1800.0, 4.0);
-        AppConfig {
-            oem_gauge_shapes: Stencil::from_shapes(&[body]),
-            ..AppConfig::default()
-        }
+        on_carbon(Stencil::from_shapes(&[body]))
     }
 
     #[test]
@@ -493,9 +543,10 @@ mod tests {
                 };
                 let other = place(theme, &cfg, own);
                 assert_eq!((other.layout, other.behind), (placed.layout, placed.behind), "{theme}");
+                let drawn = style.or_own(own_cover(theme, &cfg));
                 assert_eq!(
                     other.seat,
-                    placed.seat.filter(|_| style.is_carbon()),
+                    placed.seat.filter(|_| drawn.is_carbon()),
                     "{theme} on {style}"
                 );
             }
@@ -505,20 +556,14 @@ mod tests {
     /// An Alpine A110's plate, as the app learned it: too small for most dashes at a size that reads.
     fn alpine() -> AppConfig {
         let body = GaugeShape::round_rect(1339.0, 1700.0, 2501.0, 2091.0, 16.0);
-        AppConfig {
-            oem_gauge_shapes: Stencil::from_shapes(&[body]),
-            ..AppConfig::default()
-        }
+        on_carbon(Stencil::from_shapes(&[body]))
     }
 
     /// A measured car ([`MEASURED_CARS`]) as the calibration fits it: the plate its rev counter gives.
     fn calibrated(car: usize) -> AppConfig {
         let (name, dials, recess) = MEASURED_CARS[car];
         let plate = Stencil::from_shapes(&dials[..1]).binnacle_fill(fill_half(name), recess);
-        AppConfig {
-            oem_gauge_shapes: plate.expect("a round dial"),
-            ..AppConfig::default()
-        }
+        on_carbon(plate.expect("a round dial"))
     }
 
     #[test]
@@ -586,7 +631,7 @@ mod tests {
     #[test]
     fn nothing_a_dash_lights_ever_stands_on_bare_carbon() {
         let tokens = Tokens::default();
-        for cfg in [fitted(), alpine(), calibrated(3), AppConfig::default()] {
+        for cfg in [fitted(), alpine(), calibrated(3), on_carbon(Stencil::EMPTY)] {
             for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
                 let own = Layout::from_config(&cfg, &tokens, View::Cockpit, target);
                 let to_4k = |p: Vec2| {
@@ -632,10 +677,7 @@ mod tests {
         let tokens = Tokens::default();
         let learned = (0..MEASURED_CARS.len()).map(|car| (MEASURED_CARS[car].0, calibrated(car).oem_gauge_shapes));
         for (car, stencil) in learned.chain([("a car with no fit", Stencil::EMPTY)]) {
-            let cfg = AppConfig {
-                oem_gauge_shapes: stencil,
-                ..AppConfig::default()
-            };
+            let cfg = on_carbon(stencil);
             let own = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
             for theme in ROWS {
                 let placed = place(theme, &cfg, own);
@@ -671,7 +713,64 @@ mod tests {
         assert_eq!(placed.layout, own);
         assert_eq!(placed.seat.map(|seat| seat.stand), Some(Stand::Pane(own.envelope)));
         // It floats on the driver's sightline, over a plate that covers the dials as ever.
-        assert_eq!(place(ClusterTheme::WindshieldHud, &alpine(), own), Placed::at(own));
+        let floating = place(ClusterTheme::WindshieldHud, &alpine(), own);
+        assert_eq!(
+            Placed {
+                cover: None,
+                ..floating
+            },
+            Placed::at(own)
+        );
+    }
+
+    #[test]
+    fn a_dash_brings_its_own_cover_until_the_driver_picks_one() {
+        // The list of docs/design/SCRIM_FIT.md, 2c.
+        const BLACK: [ClusterTheme; 8] = [
+            ClusterTheme::AmgMbuxSuperscreen,
+            ClusterTheme::AmgMbuxSupersport,
+            ClusterTheme::Gt7CockpitPro,
+            ClusterTheme::LiquidGlass,
+            ClusterTheme::TeslaAdas,
+            ClusterTheme::ValkyrieLmp1,
+            ClusterTheme::VisionSpatialGlass,
+            ClusterTheme::WindshieldHud,
+        ];
+        let tokens = Tokens::default();
+        let cars = [fitted(), alpine(), calibrated(0), on_carbon(Stencil::EMPTY)];
+        let head_up = ClusterTheme::WindshieldHud;
+        for theme in ROWS.into_iter().chain([head_up]) {
+            for (car, strength) in cars.iter().flat_map(|car| [100, 60].map(|s| (car, s))) {
+                for style in ScrimStyle::ALL {
+                    let mut cfg = AppConfig {
+                        oem_dash_style: style,
+                        oem_dash_opaque_pct: strength,
+                        ..car.clone()
+                    };
+                    let want = match style {
+                        ScrimStyle::ClusterOwn if BLACK.contains(&theme) => ScrimStyle::BlackOled,
+                        ScrimStyle::ClusterOwn => ScrimStyle::CarbonFrosted,
+                        picked => picked,
+                    };
+                    // The driver's Housing row changes the dash, not its cover.
+                    let switches = matches!(theme, ClusterTheme::AmgMbuxSupersport | ClusterTheme::ValkyrieLmp1);
+                    for housed in [false, true].into_iter().skip(usize::from(!switches)) {
+                        if switches {
+                            housing::set(&mut cfg, theme, housed);
+                        }
+                        let own = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
+                        let placed = place(theme, &cfg, own);
+                        let fit = placed.scrim(ScrimFit::from_config(&cfg, FitView::Cockpit));
+                        assert_eq!(fit.style, want, "{theme}, {style} at {strength}%");
+                        let stands = want.is_carbon() && strength == 100 && theme != head_up;
+                        assert_eq!(placed.seat.is_some(), stands, "{theme}, {style} at {strength}%");
+                    }
+                }
+            }
+        }
+        // A dash nobody has given a row yet is glass as large as its envelope.
+        let no_row = ClusterTheme::Gt7HoodPro;
+        assert_eq!(own_cover(no_row, &AppConfig::default()), ScrimStyle::BlackOled);
     }
 
     #[test]
@@ -682,10 +781,7 @@ mod tests {
         let row = pane(rect(-696.0, -364.0, 697.0, 226.0), OWN_SIZE).or_compact(compact);
         let narrow = |width: f32| {
             let body = GaugeShape::round_rect(1920.0 - 0.5 * width, 1400.0, 1920.0 + 0.5 * width, 1600.0, 16.0);
-            AppConfig {
-                oem_gauge_shapes: Stencil::from_shapes(&[body]),
-                ..AppConfig::default()
-            }
+            on_carbon(Stencil::from_shapes(&[body]))
         };
         for (cfg, set_in, is_compact) in [
             (fitted(), true, false),
@@ -730,7 +826,7 @@ mod tests {
         ] {
             let own = Layout::from_config(&cfg, &tokens, view, (3840, 2160));
             let placed = place(ClusterTheme::LiquidGlass, &cfg, own);
-            assert_eq!(placed, Placed::at(own), "{view:?}");
+            assert_eq!(Placed { cover: None, ..placed }, Placed::at(own), "{view:?}");
             let fit = ScrimFit::from_config(&cfg, FitView::Cockpit);
             assert_eq!(placed.scrim(fit), fit);
             assert!(!placed.on_plate());

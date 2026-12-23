@@ -224,6 +224,51 @@ fn sim_script_of(script: &str) -> SimScript {
     }
 }
 
+/// Where the car starts (x, y, z in metres), away from the world's origin as the game's cars are.
+/// The road is flat.
+const START: [f64; 3] = [-1200.0, 150.0, 3400.0];
+/// The bend of full lock (1/m: an 8 m radius) and the lateral acceleration the tyres hold (m/s²).
+const FULL_LOCK: f64 = 0.125;
+const GRIP: f64 = 10.8;
+
+/// The car's place in the world, driven along by each packet's own speed and steering. It is the
+/// only thing the packets carry of the path: their heading and yaw rate stay zero.
+struct Path {
+    x: f64,
+    z: f64,
+    /// Radians, positive to the right; straight ahead is +z.
+    heading: f64,
+}
+
+impl Path {
+    fn new() -> Self {
+        Self {
+            x: START[0],
+            z: START[2],
+            heading: 0.0,
+        }
+    }
+
+    /// Moves the car on by `dt` seconds of `pkt` and writes where it is into the packet (bytes
+    /// 244 to 255). A paused game stands still.
+    fn drive(&mut self, pkt: &mut [u8; PACKET_SIZE], dt: f32) {
+        let float = |at: usize| f64::from(f32::from_le_bytes([pkt[at], pkt[at + 1], pkt[at + 2], pkt[at + 3]]));
+        if pkt[0..4] != [0; 4] {
+            let speed = float(256).max(0.0);
+            // The bend the wheel asks for, or as much of it as the tyres hold.
+            let asked = FULL_LOCK * f64::from(i8::from_le_bytes([pkt[320]])) / 127.0 * speed * speed;
+            let sideways = GRIP * (asked / GRIP).tanh();
+            let step = f64::from(dt);
+            self.heading += sideways / speed.max(1.0) * step;
+            self.x += speed * self.heading.sin() * step;
+            self.z += speed * self.heading.cos() * step;
+        }
+        for (at, metres) in [(244, self.x), (248, START[1]), (252, self.z)] {
+            pkt[at..at + 4].copy_from_slice(&(metres as f32).to_le_bytes());
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut scenario = "bmw_m4_cs";
@@ -297,7 +342,9 @@ fn main() {
     };
     let interval = Duration::from_secs_f32(1.0 / rate_hz.max(1.0));
     let mut sim = sim_drive(scenario, &sim_script);
+    let mut path = Path::new();
     let start = Instant::now();
+    let mut last_t = 0.0;
     let mut sent = 0usize;
 
     println!(
@@ -341,6 +388,16 @@ fn main() {
         if let Some(flag) = race_on {
             pkt_mut[0..4].copy_from_slice(&flag.to_le_bytes());
         }
+        // The path follows the clock the packet's speed follows.
+        path.drive(
+            &mut pkt_mut,
+            if sim.is_some() {
+                interval.as_secs_f32()
+            } else {
+                t - last_t
+            },
+        );
+        last_t = t;
         let _ = send_packet(&sock, &pkt_mut, ip, port);
         if fallback_port != port {
             let _ = send_packet(&sock, &pkt_mut, ip, fallback_port);
@@ -355,4 +412,59 @@ fn main() {
         std::thread::sleep(interval);
     }
     println!("[FH6 Mock UDP] Completed. Sent {} packets.", sent);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fh6_core::telemetry::decode;
+
+    const DT: f32 = 1.0 / 60.0;
+
+    /// The places (x, z) of `scenario` over `seconds`, as the overlay decodes them.
+    fn driven(scenario: fn(f32, i32) -> [u8; PACKET_SIZE], seconds: f32) -> Vec<(f32, f32)> {
+        let mut path = Path::new();
+        (0..=(seconds / DT) as u32)
+            .map(|i| {
+                let mut pkt = scenario(i as f32 * DT, 4122);
+                path.drive(&mut pkt, if i == 0 { 0.0 } else { DT });
+                let data = decode(&pkt).expect("a whole packet");
+                assert_eq!(data.position_y, 150.0);
+                (data.position_x, data.position_z)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_car_goes_as_far_as_its_speed_says() {
+        let way = driven(scenario_bmw_m4_cs, 8.0);
+        assert_eq!(way[0], (-1200.0, 3400.0));
+        for (i, step) in way.windows(2).enumerate() {
+            let speed = decode(&scenario_bmw_m4_cs((i + 1) as f32 * DT, 4122))
+                .expect("a whole packet")
+                .speed_ms;
+            let gone = (step[1].0 - step[0].0).hypot(step[1].1 - step[0].1);
+            assert!((gone - speed * DT).abs() < 2.0e-3, "step {i}: {gone} m at {speed} m/s");
+        }
+    }
+
+    #[test]
+    fn the_wheel_bends_the_path_and_straight_ahead_is_z() {
+        // This scenario steers to the right for its first two seconds, then to the left.
+        let way = driven(scenario_bmw_m4_cs, 3.0);
+        assert!(way[120].0 > -1200.0 + 2.0, "right is +x: {:?}", way[120]);
+        assert!(way[120].1 > 3400.0 + 20.0, "ahead is +z: {:?}", way[120]);
+        // These cars drive straight on.
+        for (x, _) in driven(scenario_ferrari_sf90, 3.0) {
+            assert_eq!(x, -1200.0);
+        }
+    }
+
+    #[test]
+    fn a_car_that_stands_or_is_paused_stays_where_it_is() {
+        assert!(driven(scenario_parked, 2.0).iter().all(|p| *p == (-1200.0, 3400.0)));
+        let paused = driven(scenario_menu_pause, 7.0);
+        assert_ne!(paused[0], paused[239]);
+        assert!(paused[240..].iter().all(|p| *p == paused[239]), "from the pause on");
+    }
 }
