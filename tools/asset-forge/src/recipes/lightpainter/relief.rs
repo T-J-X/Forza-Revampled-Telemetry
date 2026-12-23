@@ -77,7 +77,7 @@ pub const FINDERS: [Finder; 3] = [
     Finder {
         name: "cockpit",
         size: [1440.0, 560.0],
-        round: 0.0,
+        round: 44.0,
         rail: [58.0, 1092.0, 46.0, 28.0],
         low: 82.0,
         shift: 1012.0,
@@ -89,7 +89,7 @@ pub const FINDERS: [Finder; 3] = [
     Finder {
         name: "hood",
         size: [1760.0, 400.0],
-        round: 0.0,
+        round: 44.0,
         rail: [58.0, 1286.0, 38.0, 26.0],
         low: 82.0,
         shift: 1206.0,
@@ -301,19 +301,14 @@ impl Finder {
     pub fn bracket_spot(&self, k: usize, x: f32, y: f32) -> Spot {
         let [cx, cy, sx, sy] = self.corners()[k];
         let (u, v, arm, t) = ((x - cx) * sx, (y - cy) * sy, self.arm, self.thick);
-        let depth = if self.round > 0.0 {
-            // It follows the round corner of the box.
-            let r = self.round - self.inset;
-            let out = if u < r && v < r {
-                (r - u).hypot(r - v) - r
-            } else {
-                -u.min(v)
-            };
-            (t / 2.0 - (out + t / 2.0).abs()).min(arm - u.max(v))
+        // It follows the round corner of the box, and of the black glass behind it.
+        let r = self.round - self.inset;
+        let out = if u < r && v < r {
+            (r - u).hypot(r - v) - r
         } else {
-            let along = |a: f32, b: f32| -round_rect(a, b, [arm / 2.0, t / 2.0], [arm / 2.0, t / 2.0], 1.5);
-            along(u, v).max(along(v, u))
+            -u.min(v)
         };
+        let depth = (t / 2.0 - (out + t / 2.0).abs()).min(arm - u.max(v));
         let crown = CROWN * (depth / (t / 2.0)).clamp(0.0, 1.0);
         Spot {
             depth,
@@ -561,8 +556,14 @@ mod tests {
                 );
                 assert!(at(arm, f.thick + 3.0) < 0.0, "{} {k}", f.name);
                 assert!((0.0..=w).contains(&cx) && (0.0..=h).contains(&cy));
-                // A round box has no metal in the corner it does not have.
-                assert_eq!(at(2.0, 2.0) > 0.0, f.round == 0.0, "{} {k}", f.name);
+                // The box is round: no metal in the corner it does not have, and the bracket keeps
+                // its distance from the glass all the way round.
+                assert!(at(2.0, 2.0) < 0.0, "{} {k}", f.name);
+                let r = f.round - f.inset;
+                let slant = |d: f32| r - (r - d) * std::f32::consts::FRAC_1_SQRT_2;
+                let on = |d: f32| at(slant(d), slant(d));
+                assert!(on(-0.5) < 0.0 && on(0.5) > 0.0, "{} {k}", f.name);
+                assert!(on(f.thick - 0.5) > 0.0 && on(f.thick + 0.5) < 0.0, "{} {k}", f.name);
             }
         }
     }

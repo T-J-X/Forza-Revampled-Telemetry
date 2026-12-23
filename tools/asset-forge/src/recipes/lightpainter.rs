@@ -5,8 +5,8 @@
 //! What the dash lights live is made here once, neutral and unlit by any colour:
 //! - **The night asphalt and the verge** (ComfyUI, then [`ground`]): pictures of old asphalt and
 //!   of rubble laid over 80 metres and raked by the car's low lamps.
-//! - **The guard stones** (ComfyUI, [`masonry`], [`stones`], then Blender): eight blocks of rubble
-//!   masonry with their relief, their shadows and the iron bars between them.
+//! - **The guard stones** ([`masonry`], [`stones`], then Blender): eight blocks of split stones
+//!   in deep mortar, with their shadows and the iron bars between them.
 //! - **The light itself** (computed, [`cells`]): how a lamp pool, a stop lamp and a lamp line look
 //!   at each exposure.
 //! - All of them lie in one texture ([`atlas`]), so that the dash draws the whole road at once.
@@ -15,7 +15,7 @@
 //! - **The lens star** (computed, [`star`]).
 //!
 //! The ComfyUI pictures are plain 1024 px pictures. They are never repainted or enlarged to make
-//! a tile: [`ground`] and [`masonry`] lay them so that no joint shows.
+//! a tile: [`ground`] lays them so that no joint shows.
 //!
 //! `cargo run --release -p asset-forge -- --masters lightpainter build --set lightpainter`, on the
 //! PC's card through `gpu-lock run`.
@@ -95,7 +95,7 @@ const WEAR: Picture = Picture {
         stones, cracked mud, dry lake bed, moss, water, leaves, frame",
     seeds: &[75_101, 75_107, 75_119],
 };
-/// The guard stones' masonry, and the loose stones beside the road.
+/// The loose stones beside the road.
 const RUBBLE: Picture = Picture {
     name: "rubble",
     prompt: "orthographic front photograph of an old alpine road guard wall, rough rubble masonry of \
@@ -142,18 +142,17 @@ fn material(paths: &[PathBuf], reach: usize, spread: f32) -> Result<Vec<Img>> {
 }
 
 /// The stones as the camera sees them from the road and from behind, 80 metres each.
-fn walls(ctx: &Ctx, scratch: &Path, rubble: &[Img]) -> Result<Vec<(&'static str, Img)>> {
+fn walls(ctx: &Ctx, scratch: &Path, grain: &Img) -> Result<Vec<(&'static str, Img)>> {
     let (skins, out) = (scratch.join("skins"), scratch.join("stones"));
     for d in [&skins, &out] {
         std::fs::create_dir_all(d).map_err(|e| io_err(d, e))?;
     }
-    let texels = rubble[0].h as f32 / stones::over();
-    let (mut files, mut grid, mut parts) = (Vec::new(), [0, 0], vec![stones::BODY.as_bytes().to_vec()]);
+    let grid = stones::Block::grid(STEP);
+    let (mut files, mut parts) = (Vec::new(), vec![stones::BODY.as_bytes().to_vec()]);
     for k in 0..8u32 {
-        let skin = masonry::course(rubble, (stones::long() * texels) as usize, 900 + k);
-        let block = stones::Block::new(&skin, &masonry::stands(&skin, (0.17 * texels) as usize), STEP);
+        let (heights, greys) = masonry::wall(grain, grid, STEP, 900 + k);
+        let block = stones::Block::new(&heights, &greys, STEP);
         let path = skins.join(format!("stone_{k}.f32"));
-        grid = block.grid;
         parts.push(block.bytes());
         img::write_file(&path, &block.bytes())?;
         files.push(path);
@@ -369,7 +368,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         };
         roads.push(ground::road(class, &large, &small, [96, 6]));
     }
-    // Loose stones a hand to a foot long, half as large again as those in the masonry.
+    // Loose stones a hand to a foot long.
     let loose = material(&sets[2], 160, 0.45)?;
     let verge = ground::verge(
         &Quilt {
@@ -383,7 +382,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
 
     // 3. The stones.
-    let walls = walls(ctx, &scratch, &material(&sets[2], 170, 0.32)?)?;
+    let walls = walls(ctx, &scratch, &grain[0])?;
 
     // 4. One texture for the road.
     let packed = texture(&roads, &verge, &walls)?;

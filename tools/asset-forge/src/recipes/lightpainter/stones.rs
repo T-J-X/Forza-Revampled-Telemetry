@@ -1,9 +1,9 @@
-//! The guard stones along the road: eight blocks of rubble masonry, eight and a half metres long,
-//! with two iron bars across every gap, as in the benchmark photo.
+//! The guard stones along the road: eight blocks of split-stone masonry, eight and a half metres
+//! long, with two iron bars across every gap, as in the benchmark photo.
 //!
-//! ComfyUI draws the masonry (see `masonry`), this module lays it round a block, and Blender
-//! renders the blocks in the light of a car that drives past: the dash cannot work out their
-//! relief and their shadows live. The colour of the light stays with the dash.
+//! `masonry` builds the walls, this module lays them round a block, and Blender renders the
+//! blocks in the light of a car that drives past: the dash cannot work out their relief and
+//! their shadows live. The colour of the light stays with the dash.
 use crate::img::Img;
 use serde_json::{json, Value};
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -20,9 +20,11 @@ pub const HIGH: f32 = 0.95;
 pub const THICK: f32 = 0.614;
 /// Metres the top adds to the wall that the dash draws, as the lens sees it from above.
 pub const LIT: f32 = 0.14;
-/// How round the edges are, and how deep the mortar lies.
+/// How round the edges are.
 const ARRIS: f32 = 0.07;
-const RELIEF: f32 = 0.035;
+/// The outline runs through the stones that stand so high over the mortar's bed; the highest
+/// ones stand out a little.
+const PROUD: f32 = 0.08;
 /// Texel densities of the cells, a metre along, and the rows from the foot to the far edge.
 pub const DENSITY: [f32; 4] = [24.0, 12.0, 6.0, 3.0];
 /// Rows of each cell.
@@ -92,24 +94,20 @@ fn outline(s: f32) -> ([f32; 2], [f32; 2]) {
 /// The surface of one stone as a grid of vertices: along, across, up and brightness.
 #[derive(Debug, Clone)]
 pub struct Block {
-    /// Vertices along and over the stone.
-    pub grid: [usize; 2],
     /// Four numbers for each vertex, row by row.
-    pub data: Vec<f32>,
+    data: Vec<f32>,
 }
 
 impl Block {
-    /// Lays a skin (brightness, mean 1) round a stone; `stands` is how far each place stands out
-    /// of the mortar, 0 to 1. `step`: metres between two vertices.
-    pub fn new(skin: &Img, stands: &Img, step: f32) -> Self {
-        let grid = [
-            (long() / step).round() as usize + 1,
-            (over() / step).round() as usize + 1,
-        ];
-        let (skin, stands) = (
-            skin.resize(grid[0], grid[1], false),
-            stands.resize(grid[0], grid[1], false),
-        );
+    /// Vertices along and over a stone, about `step` metres apart.
+    pub fn grid(step: f32) -> [usize; 2] {
+        [long(), over()].map(|m| (m / step).round() as usize + 1)
+    }
+
+    /// Lays a wall of masonry round a stone: how far each vertex stands over the mortar's bed (m)
+    /// and how bright it is (mean 1), as pictures with one texel for every vertex of the grid.
+    pub fn new(heights: &Img, greys: &Img, step: f32) -> Self {
+        let grid = Self::grid(step);
         let mut data = Vec::with_capacity(4 * grid[0] * grid[1]);
         for j in 0..grid[1] {
             let (at, out) = outline(over() * j as f32 / (grid[1] - 1) as f32);
@@ -118,11 +116,12 @@ impl Block {
                 // The ends run back in a quarter circle too.
                 let left = (ARRIS - (long() / 2.0 - u.abs())).max(0.0);
                 let back = ARRIS - (ARRIS * ARRIS - left * left).max(0.0).sqrt();
-                let d = RELIEF * (stands.get(i, j, 0) - 1.0) - back;
-                data.extend([u, at[0] + out[0] * d, at[1] + out[1] * d, skin.get(i, j, 0)]);
+                // A joint ends before it passes the middle of a round edge.
+                let d = (heights.get(i, j, 0) - PROUD).max(-0.9 * ARRIS) - back;
+                data.extend([u, at[0] + out[0] * d, at[1] + out[1] * d, greys.get(i, j, 0)]);
             }
         }
-        Self { grid, data }
+        Self { data }
     }
 
     /// The vertices as Blender reads them.
@@ -191,7 +190,7 @@ pub fn request(out: &Path, stones: &[PathBuf], grid: [usize; 2], samples: u32) -
             "out": View { behind: true }.request(),
         },
         "suns": {
-            "key": { "way": [0.93, 0.36, -0.02], "wide": 16.0 },
+            "key": { "way": [0.95, 0.31, -0.02], "wide": 16.0 },
             "skim": { "way": [0.62, 0.70, -0.36], "wide": 12.0 },
         },
         "shots": [["in", "key"], ["in", "sky"], ["out", "sky"], ["out", "skim"]],
@@ -439,26 +438,29 @@ for strip in range(ARGS['strips']):
         save(sc, os.path.join(OUT, f'{name}_{light}_{strip}.exr'), exr=True)
     for ob in row:
         bpy.data.objects.remove(ob)
+
+done()
 "#;
 
 #[cfg(test)]
 mod tests {
+    use super::super::masonry::DEEP;
     use super::*;
 
-    fn even(v: f32) -> Img {
-        Img::from_fn(64, 32, 1, |_, _| [v, 0.0, 0.0, 1.0])
-    }
-
-    /// Along, across (0 at the road's side) and up, for each vertex.
-    fn points(b: &Block) -> Vec<[f32; 3]> {
-        b.data.chunks(4).map(|p| [p[0], p[1], p[2]]).collect()
+    /// A stone that stands `high` metres over the mortar's bed all round: its vertices along and
+    /// over, and each one's place (along, across from the road's side, up).
+    fn level(high: f32, step: f32) -> ([usize; 2], Vec<[f32; 3]>) {
+        let grid = Block::grid(step);
+        let even = |v: f32| Img::from_fn(grid[0], grid[1], 1, |_, _| [v, 0.0, 0.0, 1.0]);
+        let block = Block::new(&even(high), &even(1.0), step);
+        let places = block.data.chunks(4).map(|v| [v[0], v[1], v[2]]).collect();
+        (grid, places)
     }
 
     #[test]
     fn a_stone_measures_what_the_dash_draws() {
-        let b = Block::new(&even(1.0), &even(1.0), 0.02);
-        let p = points(&b);
-        assert_eq!(p.len(), b.grid[0] * b.grid[1]);
+        let (grid, p) = level(PROUD, 0.02);
+        assert_eq!(p.len(), grid[0] * grid[1]);
         let range = |k: usize| {
             p.iter()
                 .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v[k]), hi.max(v[k])))
@@ -470,30 +472,48 @@ mod tests {
     }
 
     #[test]
-    fn the_mortar_lies_deeper_than_the_stones() {
-        let (proud, sunk) = (
-            Block::new(&even(1.0), &even(1.0), 0.02),
-            Block::new(&even(1.0), &even(0.0), 0.02),
-        );
+    fn stones_and_mortar_lie_as_deep_as_the_masonry_says() {
         // In the middle of the road's face and of the top.
-        let at = |b: &Block, share: f32| {
-            let j = (b.grid[1] as f32 * share) as usize;
-            points(b)[j * b.grid[0] + b.grid[0] / 2]
+        let at = |high: f32, share: f32| {
+            let ([along, over], p) = level(high, 0.02);
+            p[(over as f32 * share) as usize * along + along / 2]
         };
-        let (a, b) = (at(&proud, 0.2), at(&sunk, 0.2));
-        assert!((b[1] - a[1] - RELIEF).abs() < 1e-4, "{a:?} {b:?}");
-        let (a, b) = (at(&proud, 0.5), at(&sunk, 0.5));
-        assert!((a[2] - b[2] - RELIEF).abs() < 1e-4, "{a:?} {b:?}");
+        for high in [0.03, 0.06, DEEP] {
+            let out = high - PROUD;
+            assert!((at(PROUD, 0.2)[1] - at(high, 0.2)[1] - out).abs() < 1e-4, "{high}");
+            assert!((at(high, 0.5)[2] - at(PROUD, 0.5)[2] - out).abs() < 1e-4, "{high}");
+        }
+    }
+
+    #[test]
+    fn the_deepest_joint_does_not_fold_the_round_edges() {
+        let ([along, rows], p) = level(0.0, 0.01);
+        for j in 0..rows - 1 {
+            let (_, out) = outline(over() * (j as f32 + 0.5) / (rows - 1) as f32);
+            let [a, c] = [j, j + 1].map(|j| p[j * along + along / 2]);
+            let on = (c[1] - a[1]) * out[1] - (c[2] - a[2]) * out[0];
+            assert!(on > 0.0, "row {j} runs back by {on}");
+        }
+    }
+
+    #[test]
+    fn the_highest_stones_still_fit_into_the_picture() {
+        let (_, places) = level(DEEP, 0.02);
+        for behind in [false, true] {
+            for p in &places {
+                let row = View { behind }.row(p[1], p[2]);
+                assert!(row < PICTURE[1] as f32, "{p:?} lies in row {row}");
+            }
+        }
     }
 
     #[test]
     fn every_edge_is_round() {
-        let b = Block::new(&even(1.0), &even(1.0), 0.01);
-        let p = points(&b);
+        let ([along, rows], p) = level(PROUD, 0.01);
         // The road's face runs back at both ends.
-        let row = &p[b.grid[0] * (b.grid[1] / 6)..][..b.grid[0]];
-        assert!((row[0][1] - ARRIS).abs() < 1e-3 && (row[b.grid[0] - 1][1] - ARRIS).abs() < 1e-3);
-        assert!(row[b.grid[0] / 2][1].abs() < 1e-4);
+        let row = &p[along * (rows / 6)..][..along];
+        assert!((row[0][1] - ARRIS).abs() < 1e-3 && (row[along - 1][1] - ARRIS).abs() < 1e-3);
+        assert!(row[along / 2][1].abs() < 1e-4);
         // The top edge follows a quarter circle.
         let corner = p
             .iter()
@@ -502,6 +522,11 @@ mod tests {
             let r = (v[1] - ARRIS).hypot(v[2] - (HIGH - ARRIS));
             assert!((r - ARRIS).abs() < 1e-3, "{v:?}");
         }
+    }
+
+    #[test]
+    fn the_script_says_when_it_is_done() {
+        assert!(BODY.ends_with("\ndone()\n"));
     }
 
     #[test]
