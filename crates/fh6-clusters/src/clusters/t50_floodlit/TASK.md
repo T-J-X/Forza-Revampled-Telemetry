@@ -15,7 +15,18 @@
 
 ## Next action
 
-The strip under both screens is new (Project Lead, 23:09 UTC: the one part that did not hold beside the film). It has passed Asset check, and Lead · Design said at 01:57 UTC on 2026-12-23: "yes, as real as the film. The whole dash has its film yes now, go on to the gate." The gear is Saira 700 since then (TJX: "Way better font"); its picture, old above new, is with Lead · Design, before the goldens (`D:\FH6\dashes\t50_floodlit\look\gear\2026-12-23_gear700_old_new.png`). When PR 243 (Jost 800, small words) and PR 277 (figures that keep together) are on `main`: merge it; the speed and the other live figures take `TextStyle::set_figures` in place of `.tabular()`; TJX's logo takes its light through `LogoStyle::own_light` once orch-osd has it on `main`; the line for the two screens in `D:\FH6\orchestrators\reviewers\modern\MODERN.md`. Then the whole review set, the goldens on GitHub, the live bench, the closing review in `D:\FH6\dashes\t50_floodlit\handover\` and orch-hypercar's gate.
+At rest since 2026-12-23 02:40 UTC: the week's allowance is used up. Orchestrator · Hypercar rings after the reset; T50Floodlit is first on that list. Every plate has passed and the whole dash has its yes beside the film (Lead · Design, 01:57 UTC). In this order:
+
+1. **The bars round the screens, on the processor, no card.** On photo 08 the lower bar and the struts are round and sink into the dark; ours stay lit to a sharp edge.
+   - Lower bar, from its upper to its lower edge: the car .10, .06, .06, .04, .02, .007; ours .115, .08, .05, .045, .035 and then black at once. Along it, from the outer end to the strut: the car .067, .089, .101, .083; ours .115, .112, .102, .111.
+   - Strut, from the screen's side: the car .25, .11, .07, .05, .03, .02, .006; ours .19, .10, .06, .05, .04, .03 and then .005 at once.
+   - Upper bar: like the car's across; along it the car falls from .08 beside the dial to .04 at the outer end, ours stays at .12.
+   - Do: one step in `grade.rs` after `dark_foot`. The last 6 to 8 px before the lower edge fall to about .15 of their light, with the distances of `plate::rail` (lower edge at y 266, strut 15 px from its centre line) joined by a round corner of about 40 px, so that the strut runs into the bar in one bend; the outer ends fade over about 60 px. The scene stays as it is, so nothing is rendered again: `t50_strip_house.sh`, then `strip_finish.sh` (`D:\FH6\dashes\t50_floodlit\look\draft_code\`). The pair to beat: `look\seat_check\bars_photo08_over_ours.png`.
+   - Then a row in `asset-check\INBOX.md` and Lead · Design's look; show the speed as one number there too (`look\figures\2026-12-23_old_new.png`).
+2. **Look for what both hardware seats found on KoenigseggGyro,** each part beside the photo at one scale (orch-hypercar, 02:31 UTC; `D:\FH6\dashes\koenigsegg_gyro\review\hardware_look_2026-12-23\FIXES.md`): count every ring's blocks and ticks under one ruler; follow each rim once all the way round, with no black gap and no loose bright piece; light that changes along every polished face and ends softly; no even black outline round the needle or the bars; lamps that are off look as in the car; no sign touches its circle; the smallest layout and the one without the outside frame have a real rim and glass; no lit metal under 0.002 after the last grading step.
+3. **When PR 243, PR 277 and TJX's logo (`claude/osd-own-logo`, PR 281) are on `main`:** `git checkout -- assets/fonts/fonts.json`, merge, `python -I figures_logo.py <worktree>` (the speed as one number over its unit, TJX's logo by Face light), `pages92.py`, `rustfmt`, drop `clean_weight` if the kit's fix is in, test all three crates, push once. All of it is written, tested and drawn in a preview: `renders\2026-12-23_preview`, every line yes.
+4. One row to orch-hypercar with the head, the new folder and what step 2 found. The request is ready: `D:\FH6\dashes\t50_floodlit\review\R1-READY.md` and `PANEL-FACTS.md`. V5 and V13 stay reported noes.
+5. After Lead · Design's look at the gear (asked 02:00 UTC): the goldens on GitHub, the live bench with `--alone`, the final set, the closing review from `handover\`, the panel.
 
 ## Left, in order
 
@@ -61,13 +72,16 @@ Done when: the four audit skills and every closing line are answered, orch-hyper
 ## Next round
 
 Ideas and small gaps that wait until after the merge: a PASS stays a PASS (`DASH-PIPELINE.md`).
-- Lead · Design, 2026-12-22 22:16 UTC: the bars round the two screens are lit evenly from end to end (1.1 to 1.3 times). A fall of light along them, laid over the finished plate, brings the housing to the level of the dial. The strip under them has its fall since then; a little less light at its outer ends would be better still (Lead · Design, 2026-12-23 01:57 UTC).
+- A little less light at the outer ends of the strip under the screens (Lead · Design, 2026-12-23 01:57 UTC).
+- After an upshift off the limiter the dial's light passes through mauve for two frames (sequence frames 43 and 44).
+- An overheating tyre is amber on the drawing of the car and red in the last cell of the heat column: one colour would say it once.
+- With its longest numbers the speed keeps 6 px (408 km/h) and 8 px (000) to the tyre box, 23 px at 118.
 - The film's light and rims as ready parts are in the hero library since 21:07 UTC (`claude/tools-blender-film`): use them when the housing is rendered again.
 - The dial's figures as wide as the car's (Project Lead, 2026-12-23 01:32 UTC): Orbitron 700 drawn 1.28 times as wide with the letter O as its zero, or ten strokes of our own, as one small change after the merge. The words of the plan: `D:\FH6\orchestrators\reviewers\modern\dashes\t50_floodlit.md`.
 - The compact layout keeps Saira Condensed 800 for its gear: at the 168 px that its box asks for, an R in Saira 700 would reach 111 px on a cap of 106. Ask Lead · Design when that layout is switched on.
 - One rib of each switch carries a painted pointer line on the car (photo 08); ours are all alike.
 - The two pedal bars have no label: the brake at the left screen's left edge, the throttle at the right screen's right edge.
-- The housing's light is the same on the left and on the right; on photo 08 it differs a little. The bar over each screen ends square.
+- The housing's light is the same on the left and on the right; on photo 08 it differs a little.
 - The figures of HP and MAX do not stand in one column, and the left screen is packed.
 - The two strips of blue suede do not meet in the middle.
 
