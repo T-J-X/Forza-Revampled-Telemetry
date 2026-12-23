@@ -15,6 +15,9 @@ use fh6_kit::{vec2, Easing, LimiterStyle, Signals, Spring, SpringSpec, Strobe, S
 const SNAP_DT: f32 = 0.09;
 /// The raw force changing by more than this between two packets (g) is an impact, not a corner.
 const IMPACT_G: f32 = 3.0;
+/// The well follows the force without ever passing it, and has gone 95% of the way in 0.15 s: a kerb
+/// may not shake the rim (Lead · Design on board R2.6, 2026-12-22).
+const LOAD_SPRING: SpringSpec = SpringSpec::critical(0.2);
 /// After an impact the well keeps its place this long (s).
 const IMPACT_HOLD_S: f32 = 0.2;
 /// A lamp that goes out keeps a share of its light that falls with this time constant (s), as
@@ -202,7 +205,8 @@ fn lamp(level: f32, on: bool, dt: f32) -> f32 {
     }
 }
 
-/// The force the driver feels, on the tokens' G spring. It carries the well.
+/// The force the driver feels, eased ([`LOAD_SPRING`]). It carries the whole well: its place, its
+/// depth and its lean.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Load {
     x: Spring,
@@ -213,10 +217,10 @@ struct Load {
 }
 
 impl Load {
-    fn new(spec: SpringSpec) -> Self {
+    fn new() -> Self {
         Self {
-            x: Spring::new(spec, 0.0),
-            z: Spring::new(spec, 0.0),
+            x: Spring::new(LOAD_SPRING, 0.0),
+            z: Spring::new(LOAD_SPRING, 0.0),
             target: Vec2::ZERO,
             raw: Vec2::ZERO,
             hold: 0.0,
@@ -467,7 +471,7 @@ impl Motion {
             flow: Flow::default(),
             tear: Tear::new(s.snap, s.fast),
             boot: Boot::new(tokens.easing.emphasized_decelerate.clone()),
-            load: Load::new(s.g_ball),
+            load: Load::new(),
             race_on: None,
         }
     }
@@ -870,6 +874,47 @@ mod tests {
         let end = run(60.0, 2.0);
         let want = Well::under(&floor, vec2(-1.0, 0.0)).centre;
         assert!((end - want).length() < 1.0 && end.x < -0.25 * floor.sigma, "{end:?}");
+    }
+
+    #[test]
+    fn the_well_eases_to_a_load_and_a_kerb_does_not_shake_it() {
+        // How far the lean lifts the rim's side on screen (px).
+        let lift = |m: &Motion| {
+            let floor = Floor::COCKPIT;
+            let rim = m.well(&floor).rim();
+            let side = std::f32::consts::FRAC_PI_2;
+            0.5 * (rim.at(side).y - rim.at(-side).y) * floor.px_per_unit(floor.rest_z)
+        };
+        // The force itself steps to 1 g: 95% of the way in 0.15 s, and never past it.
+        let sig = Signals {
+            g_lat: 1.0,
+            ..Signals::default()
+        };
+        let corner = |g: f32| FH6TelemetryData {
+            acceleration_x: g * 9.80665,
+            ..car(vec2(0.0, 30.0))
+        };
+        let mut load = Load::new();
+        load.update(&Signals::default(), &corner(0.0), DT, true);
+        let mut last = 0.0;
+        for i in 1..=60 {
+            load.update(&sig, &corner(1.0), DT, false);
+            let went = -load.value().x;
+            assert!(went >= last && went <= 1.0 + 1e-6, "frame {i}: {went} after {last}");
+            assert!((i >= 9) == (went > 0.94), "frame {i}: {went}");
+            last = went;
+        }
+        // A kerb under a car that corners at 1 g: another 1 g, ten times a second.
+        let mut rig = Rig::new();
+        rig.hold(&corner(1.0), 1.0);
+        let calm = lift(&rig.motion);
+        assert!(calm > 15.0, "the corner itself shows: {calm} px");
+        for i in 0..60 {
+            let shake = (std::f32::consts::TAU * 10.0 * i as f32 * DT).sin();
+            let now = lift(rig.step(&corner(1.0 + shake), DT));
+            // Less than a wire is wide.
+            assert!((now - calm).abs() < 2.0, "frame {i}: {now} px from {calm}");
+        }
     }
 
     #[test]

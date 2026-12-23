@@ -29,6 +29,7 @@
 //! `GEODESIC_WELL_PREVIEW=1` for a 512 px, 64-sample tuning run into the scratch only, and
 //! `GEODESIC_WELL_STAGE=render` to stop after the GPU steps: the second run, without the lock,
 //! finds the renders fresh and does the CPU work (knees, masters, sprites, ledger).
+//! `GEODESIC_WELL_STAGE=ring` renders the ring ([`ring`]) and nothing else: its look test.
 use crate::blender;
 use crate::comfy::Comfy;
 use crate::ctx::Ctx;
@@ -43,6 +44,8 @@ use serde_json::{json, Value};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+mod ring;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/geodesic_well";
@@ -607,8 +610,13 @@ fn passes() -> Vec<Value> {
 /// masters to the FH6 drive and writes the cluster's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let preview = std::env::var_os("GEODESIC_WELL_PREVIEW").is_some();
-    let render_only = std::env::var("GEODESIC_WELL_STAGE").is_ok_and(|s| s == "render");
+    let stage = std::env::var("GEODESIC_WELL_STAGE").unwrap_or_default();
+    let render_only = stage == "render";
     let scratch = ctx.scratch("geodesic_well")?;
+    let ring_dir = scratch.join(if preview { "ring_preview" } else { "ring" });
+    if stage == "ring" {
+        return ring::render(ctx, &ring_dir, preview);
+    }
     let render_dir = scratch.join(if preview { "ball_preview" } else { "ball" });
 
     // 1. ComfyUI: the studio plate, and the world shaped from it.
@@ -617,6 +625,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 2. Blender: the ball's passes.
     let size = render_ball(ctx, &render_dir, &world_path, world_p99, preview)?;
+    ring::render(ctx, &ring_dir, preview)?;
     if render_only {
         println!("  renders done; run again without GEODESIC_WELL_STAGE for the CPU steps");
         return Ok(());
