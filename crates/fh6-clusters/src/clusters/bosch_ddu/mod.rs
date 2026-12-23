@@ -88,7 +88,7 @@ mod race;
 
 use crate::common::gball::GBall;
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone_at, LogoPrint, LogoVariant};
 use crate::common::race::{draw_fixed, saturate_to_cells, TC_THROTTLE};
 use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::common::speed::TabularSpeed;
@@ -316,8 +316,8 @@ const PRINT_SHARE: f32 = 0.44;
 /// print: this share of the `hairline` role (0.11 relative luminance, 3.2:1 over black),
 /// drawn opaque so crossing strokes show no brighter joints.
 const HAIRLINE_SHARE: f32 = 0.6;
-/// A logo image carries no label alpha of its own, so it draws at this opacity: a white logo
-/// then stays under the static cap (0.2).
+/// A car's logo shows this share of its ink's light, about that of the print beside it, so a white
+/// logo stays under the static cap (0.2) too.
 const LOGO_SHARE: f32 = 0.19;
 /// The outline of the box round the shift point (alpha of `primary`; a static part, held under
 /// [`STATIC_CAP`]). The box has no fill: the printed digits stand on black.
@@ -2351,10 +2351,15 @@ impl BoschDdu {
                     image: Some(image),
                     ..Logo::default()
                 };
-                p.scoped(|p| {
-                    p.set_opacity(LOGO_SHARE);
-                    logo_zone(p, g.logo, &only, self.faces.wide, LogoVariant::Full, pal);
-                });
+                logo_zone_at(
+                    p,
+                    g.logo,
+                    &only,
+                    self.faces.wide,
+                    LogoVariant::Full,
+                    pal,
+                    LogoPrint::new(LOGO_SHARE, true),
+                );
             }
             return;
         }
@@ -2376,14 +2381,20 @@ impl BoschDdu {
         if loading {
             return;
         }
-        p.scoped(|p| {
-            p.set_opacity(if self.logo.image.is_some() {
-                LOGO_SHARE
-            } else {
-                PRINT_SHARE
-            });
-            logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal);
-        });
+        let light = if self.logo.image.is_some() {
+            LOGO_SHARE
+        } else {
+            print_ink(pal).a
+        };
+        logo_zone_at(
+            p,
+            g.logo,
+            &self.logo,
+            self.faces.wide,
+            LogoVariant::Full,
+            pal,
+            LogoPrint::new(light, true),
+        );
     }
 }
 

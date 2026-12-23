@@ -11,7 +11,10 @@
 //! Keyline: a black ring round the strokes of a glyph, never a box, so that a readout floating
 //! over the road holds its edge against a bright bonnet or sky (tokens `type.keyline`).
 use core::f32::consts::TAU;
+use fh6_kit::color::linear_to_srgb;
+use fh6_kit::images::OWN_COLOUR_MOST;
 use fh6_kit::logo::{self, LogoStyle};
+use fh6_kit::math::finite_or;
 use fh6_kit::{Align, Color, FontId, Logo, Painter, Palette, Rect, TextStyle, Tokens, VAlign, Vec2};
 
 /// The micro-label size (tokens `type.scale`).
@@ -69,20 +72,117 @@ pub enum LogoVariant {
 /// logo, else the brand name, else the custom name in the `wide` face.
 pub fn logo_zone(p: &mut Painter<'_>, zone: Rect, logo: &Logo, wide: FontId, variant: LogoVariant, palette: &Palette) {
     let (shadow, style) = logo_styles(wide, variant, palette);
+    draw_logo(p, zone, logo, shadow, &style);
+}
+
+/// [`logo_zone`] with the dash's own limit for the light of TJX's logo ([`LogoStyle::own_light`]).
+pub fn logo_zone_within(
+    p: &mut Painter<'_>,
+    zone: Rect,
+    logo: &Logo,
+    wide: FontId,
+    variant: LogoVariant,
+    palette: &Palette,
+    own_light: f32,
+) {
+    let (shadow, style) = logo_styles(wide, variant, palette);
+    draw_logo(p, zone, logo, shadow, &LogoStyle { own_light, ..style });
+}
+
+/// How a dash prints its logo zone, for [`logo_zone_at`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LogoPrint {
+    /// The share (0..=1) of its ink's light that a car's logo or a name shows on screen: that of
+    /// the labels beside it. The opacity of the label ink is not taken off again.
+    pub light: f32,
+    /// Whether it stands on a body of the dash's own or on the overlay's clear pixels (as for
+    /// [`super::bezel::level_alpha`]).
+    pub over_body: bool,
+    /// The most light a picture in its own colour (TJX's logo) has ([`LogoStyle::own_light`]): less
+    /// than the kit's 0.75 where the logo is wide or the dash has a Face light.
+    pub own_light: f32,
+}
+
+impl LogoPrint {
+    /// A print at `light`, with the kit's limit for a picture in its own colour.
+    #[must_use]
+    pub const fn new(light: f32, over_body: bool) -> Self {
+        Self {
+            light,
+            over_body,
+            own_light: OWN_COLOUR_MOST,
+        }
+    }
+}
+
+/// [`logo_zone`] for a dash that prints it dimmer than the label ink, or that holds TJX's logo to
+/// less light. A mark in the ink goes through the painter's opacity. A picture that keeps its own
+/// colour takes the light in the ink it is painted with: the kit makes three times that of it
+/// (`fh6_kit::images::OWN_COLOUR_LIGHT`), and a low opacity would grey its pearl.
+pub fn logo_zone_at(
+    p: &mut Painter<'_>,
+    zone: Rect,
+    logo: &Logo,
+    wide: FontId,
+    variant: LogoVariant,
+    palette: &Palette,
+    print: LogoPrint,
+) {
+    let own_colour = logo.image.is_some_and(|image| p.images().keeps_colour(image));
+    let (shadow, style) = logo_styles(wide, variant, palette);
+    let (style, opacity) = at_light(style, print, own_colour);
+    p.scoped(|p| {
+        p.set_opacity(opacity);
+        draw_logo(p, zone, logo, shadow, &style);
+    });
+}
+
+fn draw_logo(p: &mut Painter<'_>, zone: Rect, logo: &Logo, shadow: Option<LogoStyle>, style: &LogoStyle) {
     if let Some(shadow) = shadow {
         // Engraved: a 1 px dark copy below-right first.
         let off = Rect::from_points(zone.min + Vec2::new(1.0, 1.0), zone.max + Vec2::new(1.0, 1.0));
         logo::draw(p, off, logo, &shadow);
     }
-    logo::draw(p, zone, logo, &style);
+    logo::draw(p, zone, logo, style);
 }
+
+/// How a logo zone printed as `print` says is painted: its style and the painter's opacity.
+fn at_light(style: LogoStyle, print: LogoPrint, own_colour: bool) -> (LogoStyle, f32) {
+    let ink = style.tint.with_alpha(1.0);
+    let light = finite_or(print.light, 0.0).clamp(0.0, 1.0);
+    if own_colour {
+        let (tint, own_light) = (ink.intensity(light), print.own_light);
+        return (
+            LogoStyle {
+                tint,
+                own_light,
+                ..style
+            },
+            1.0,
+        );
+    }
+    let (tint, text) = (ink, ink.into());
+    let opacity = if print.over_body { light } else { linear_to_srgb(light) };
+    (LogoStyle { tint, text, ..style }, opacity)
+}
+
+/// The most light TJX's own logo has on a dash whose logo zone lies on the overlay's clear pixels, as
+/// a share of its file's. The label ink is dim by its opacity, and at the kit's 0.75 the logo keeps a
+/// part of that: over the black of a dash blocker it then shows a fifth more light than over clear
+/// pixels, 6.6:1 at the glance. At this light it is opaque and the same on both, 5.5:1 at most
+/// (Lead · Design, 2026-12-23).
+pub const OWN_LOGO_LIGHT: f32 = 0.50;
+
+/// [`OWN_LOGO_LIGHT`] where the logo is wide or small live figures stand beside it: it never reads
+/// stronger than a live reading.
+pub const QUIET_LOGO_LIGHT: f32 = 0.40;
 
 /// The logo zone's engraved shadow (the dial variant only) and its logo style. A logo image
 /// takes the same ink as the wordmark, so the car's logo and its name look alike.
 fn logo_styles(wide: FontId, variant: LogoVariant, palette: &Palette) -> (Option<LogoStyle>, LogoStyle) {
-    let ink = match variant {
-        LogoVariant::Full => palette.roles.ink_label,
-        LogoVariant::Dial => palette.roles.ink.with_alpha(215.0 / 255.0),
+    let (ink, own_light) = match variant {
+        LogoVariant::Full => (palette.roles.ink_label, OWN_LOGO_LIGHT),
+        LogoVariant::Dial => (palette.roles.ink.with_alpha(215.0 / 255.0), OWN_COLOUR_MOST),
     };
     let shadow = (variant == LogoVariant::Dial).then(|| {
         let dark = palette.roles.oled_black.with_alpha(0.8);
@@ -95,6 +195,7 @@ fn logo_styles(wide: FontId, variant: LogoVariant, palette: &Palette) -> (Option
     let style = LogoStyle {
         tint: ink,
         text: ink.into(),
+        own_light,
         ..LogoStyle::new(wide)
     };
     (shadow, style)
@@ -181,6 +282,34 @@ pub fn keyline_text(p: &mut Painter<'_>, pos: Vec2, text: &str, style: &TextStyl
 mod tests {
     use super::*;
     use fh6_kit::{Palette, Tokens};
+
+    #[test]
+    fn a_logo_print_is_the_light_on_screen_whatever_opacity_the_label_ink_has() {
+        let pal = Palette::family(&Tokens::default(), "raceDash");
+        let (_, full) = logo_styles(FontId::FALLBACK, LogoVariant::Full, &pal);
+        assert!(full.tint.a < 0.5, "the label ink is dim by its opacity");
+        let ink = full.tint.with_alpha(1.0);
+        // A maker's logo and a name go through the opacity, as every label. Over the dash's own
+        // body the opacity is the light; over clear pixels the desktop blends encoded colour.
+        for (over_body, want) in [(true, 0.19), (false, 0.4735)] {
+            let print = LogoPrint {
+                own_light: 0.4,
+                ..LogoPrint::new(0.19, over_body)
+            };
+            let (style, opacity) = at_light(full, print, false);
+            assert_eq!((style.tint, style.text), (ink, ink.into()));
+            assert!((opacity - want).abs() < 1e-3, "{opacity}");
+            // TJX's logo: an opaque ink at that light in both places, from which the kit makes its
+            // own, and the most light the dash allows it.
+            let (own, opacity) = at_light(full, print, true);
+            assert_eq!((own.tint.a, own.own_light, opacity), (1.0, 0.4, 1.0));
+            let light = own.tint.luminance() / ink.luminance();
+            assert!((light - 0.19).abs() < 1e-3, "{light}");
+        }
+        assert_eq!(LogoPrint::new(0.19, true).own_light, OWN_COLOUR_MOST);
+        let (_, opacity) = at_light(full, LogoPrint::new(f32::NAN, true), false);
+        assert_eq!(opacity, 0.0, "a light that is no number draws nothing");
+    }
 
     #[test]
     fn shy_labels_are_quiet_until_active() {

@@ -4,7 +4,7 @@
 //! share a blend mode and texture are merged into one instanced GPU draw; a typical cluster is a
 //! handful of draw calls whatever its shape count.
 use crate::color::Color;
-use crate::images::Images;
+use crate::images::{light_of, Images, OWN_COLOUR_MOST};
 use crate::math::{finite_or, note_repair, vec2, Affine, Rect, Vec2};
 use crate::mesh::{MeshCmd, MeshDraw};
 use crate::paint::{
@@ -927,7 +927,12 @@ fn gpu_paint(paint: &Paint, images: &Images) -> GpuPaint {
             g.g1 = [img.uv.min.x, img.uv.min.y, img.uv.width(), img.uv.height()];
             let straight = if images.is_straight(img.image) { 1.0 } else { 0.0 };
             g.g2 = [w as f32, h as f32, images.mip_count(img.image) as f32, straight];
-            g.colors[0] = img.tint.to_array();
+            let tint = if images.keeps_colour(img.image) {
+                light_of(img.tint, OWN_COLOUR_MOST)
+            } else {
+                img.tint
+            };
+            g.colors[0] = tint.to_array();
             if let Some(light) = img.relight {
                 let share = |v: f32| finite_or(v, 0.0).max(0.0);
                 let per = |half: f32| 1.0 / finite_or(half, 1.0).abs().max(1e-3);

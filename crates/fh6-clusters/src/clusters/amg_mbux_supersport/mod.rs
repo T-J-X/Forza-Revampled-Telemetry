@@ -849,7 +849,7 @@ impl Cluster for AmgMbuxSupersport {
 }
 
 impl AmgMbuxSupersport {
-    /// The optional 12.3-inch screen slab (OSD `Housing`, off by default for AMG MBUX).
+    /// The optional 12.3-inch screen slab (the OSD's row Outside frame, off by default for AMG MBUX).
     fn draw_housing(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let r = g.plate.expand(-8.0);
         p.fill(&Shape::round_rect(r, 36.0), pal.roles.oled_black.with_alpha(0.92));

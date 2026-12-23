@@ -64,7 +64,9 @@ mod hardware;
 use crate::common::gball::felt_force;
 use crate::common::gt7::{self, Edge, WideFigures};
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{keyline_offset, keyline_text, keyline_width, Keyline, KEYLINE_ALPHA, KEYLINE_MIN};
+use crate::common::label::{
+    keyline_offset, keyline_text, keyline_width, Keyline, KEYLINE_ALPHA, KEYLINE_MIN, QUIET_LOGO_LIGHT,
+};
 use crate::common::shift::LimiterLamps;
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
@@ -880,9 +882,12 @@ impl Gt7HoodPro {
         let style = |c: Color| LogoStyle {
             tint: c,
             text: Paint::Solid(c),
-            font,
             cap,
             tracking,
+            // At 161 px it is the widest logo of any dash: at 0.57 TJX's stood out more at the
+            // glance than every reading but the speed and the gear.
+            own_light: QUIET_LOGO_LIGHT,
+            ..LogoStyle::new(font)
         };
         let key = style(pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
         let r = keyline_width(cap);
