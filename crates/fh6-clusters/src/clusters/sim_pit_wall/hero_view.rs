@@ -56,9 +56,9 @@ pub(super) fn draw(p: &mut Painter<'_>, f: &Frame<'_>, name: &Logo) {
     let style = logo::LogoStyle {
         tint: inks.print,
         text: inks.print.into(),
-        font: faces.print.font,
         cap: faces.print.cap(hero::LOGO_CAP),
         tracking: 0.0,
+        ..logo::LogoStyle::new(faces.print.font)
     };
     logo::draw(p, super::geom::rect(hero::LOGO), name, &style);
 }
