@@ -71,6 +71,15 @@ impl Spot {
         (to(self.left), to(self.ahead))
     }
 
+    /// How tightly the road turns to the left from the place `older` to this one (1/m).
+    #[must_use]
+    pub fn turn(&self, older: &Self) -> f32 {
+        let off = |a: [f32; 3], b: [f32; 3]| -> [f32; 3] { std::array::from_fn(|i| a[i] - b[i]) };
+        let (way, left) = (off(self.centre, older.centre), off(self.left, older.left));
+        let dot = |a: [f32; 3], b: [f32; 3]| (0..3).map(|i| a[i] * b[i]).sum::<f32>();
+        -dot(left, way) / dot(way, way).max(1e-6)
+    }
+
     /// The road between this place and `other`, with the light of this one.
     #[must_use]
     pub fn towards(&self, other: &Self, share: f32) -> Self {

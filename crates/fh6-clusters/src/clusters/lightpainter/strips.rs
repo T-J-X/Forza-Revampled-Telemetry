@@ -250,20 +250,30 @@ impl<'a> Picture<'a> {
     /// The oldest place that there is room for: a list that runs full would lose the newest road.
     fn affordable(&self) -> usize {
         let mut left = NODES as f32;
-        let pieces = self.spots.windows(2).take_while(|w| {
-            // Every layer there can be on such a piece, new strips included.
-            let most = |f: fn(&Spot) -> f32| f(&w[0]).max(f(&w[1]));
-            let mut nodes = 15.0;
-            if most(|s| s.place.shift) > 0.0 {
-                nodes += 6.0;
-            }
-            if most(|s| s.place.slide) > 0.0 {
-                nodes += 8.0;
-            }
-            left -= nodes;
+        let pieces = (0..self.spots.len() - 1).take_while(|i| {
+            left -= self.cost(*i);
             left > 0.0
         });
         pieces.count()
+    }
+
+    /// About how many cross-sections a piece takes, and rather too many than too few. Fitted to
+    /// what 42 roads took, from a quiet pass to two kilometres of chicanes.
+    fn cost(&self, i: usize) -> f32 {
+        let s = &self.spots[i];
+        if !s.goes_on {
+            return 0.0;
+        }
+        let large = |scale: f32, nodes: f32| if s.scale > scale { nodes } else { 0.0 };
+        let on = |share: f32, nodes: f32| if share > 0.0 { nodes } else { 0.0 };
+        // The surfaces and one line for the lamps; the slope and the second line; the stones near
+        // the lens, with the ends that the lamps meet; the light that burns through.
+        5.1 + large(PAIR, 3.2)
+            + large(2.6, 1.7 + 1.1 * self.long(i) / PITCH)
+            + large(4.0, 1.6)
+            + on(s.place.shift, 7.4)
+            + on(s.place.slide, 3.9)
+            + on(s.place.red - 0.02, 5.0)
     }
 
     /// The mean of a value over a piece.
@@ -366,7 +376,22 @@ impl<'a> Picture<'a> {
         /// Less light than this does not show, nor does it on smaller road (px a metre).
         const LEAST: f32 = 0.0017;
         const SMALL: f32 = 1.5;
+        /// So much of the way to where the feet of neighbouring places would meet.
+        const ROOM: f32 = 0.85;
         for (e, (_, side)) in SIDES.into_iter().enumerate() {
+            // Inside a tight bend the slope is shorter, or it would fold over itself.
+            let bend = |i: usize| {
+                let goes = self.spots[i].goes_on;
+                if goes {
+                    side * self.spots[i].turn(&self.spots[i + 1])
+                } else {
+                    0.0
+                }
+            };
+            let reach = |i: usize| {
+                let bend = bend(i).max(i.checked_sub(1).map_or(0.0, bend));
+                ((ROOM / bend.max(1e-3) - self.spots[i].shot.half) / TO[0]).clamp(0.05, 1.0)
+            };
             let light = |i: usize| self.beside[i][e].slope;
             self.lay(
                 ink,
@@ -378,7 +403,8 @@ impl<'a> Picture<'a> {
                 },
                 |i, level, metre| {
                     let (s, c) = (&self.spots[i], atlas::VERGE[level]);
-                    let foot = s.at(self.view, side * (s.shot.half + TO[0]), TO[1]);
+                    let far = reach(i);
+                    let foot = s.at(self.view, side * (s.shot.half + TO[0] * far), TO[1] * far);
                     let rows = [c.y + 0.5, c.y + c.h - 0.5];
                     let light = light(i).map(|v| v / SLOPE);
                     cross(
@@ -743,9 +769,10 @@ impl<'a> Picture<'a> {
             let light = std::array::from_fn(|n| WARM[n] * (1.0 - s.place.shift) + colour[n] * s.place.shift);
             let cover = s.place.lasts() * thin * s.place.open_light();
             let c = atlas::MARK;
-            for (sign, column) in [(-1.0, c.x + 1.0), (1.0, c.x + c.w - 1.0)] {
-                let ends = [a, b].map(|p| (p + step * sign, 1.0));
-                ink.to(cross(ends, column, [c.y, c.y + c.h], light, cover));
+            // Its rows lie along the road: the line is soft before and behind.
+            for (p, column) in [(a, c.x + 1.0), (b, c.x + c.w - 1.0)] {
+                let ends = [(p - step, 1.0), (p + step, 1.0)];
+                ink.to(cross(ends, column, [c.y + 0.5, c.y + c.h - 0.5], light, cover));
             }
             ink.lift();
         }
@@ -1223,6 +1250,41 @@ mod tests {
         }
     }
 
+    /// A car that turns round and round on the spot, three metres from the middle.
+    fn doughnuts() -> Scene {
+        let spec = VIEWS[0];
+        let d = Drive::new().drive(&[(90.0, 0.0, 14.0, 0.0), (60.0, 1.0 / 3.0, 6.0, 0.0)], &spec);
+        scene(d, &spec, &CRUISE)
+    }
+
+    #[test]
+    fn no_strip_folds_over_itself() {
+        // The ribbon draws nothing where two neighbouring cross-sections meet: a hole in the road.
+        let folds = |a: &RibbonNode, b: &RibbonNode| {
+            let off = |of: &RibbonNode, p: Vec2| (of.ends[1] - of.ends[0]).normalize_or_zero().cross(p - of.ends[0]);
+            let meet = |of: &RibbonNode, by: &RibbonNode| {
+                let [u, v] = by.ends.map(|p| off(of, p));
+                u * v < 0.0 && u.abs().min(v.abs()) > 0.3
+            };
+            meet(a, b) && meet(b, a)
+        };
+        let mut found = Vec::new();
+        for (at, scene) in scenes().into_iter().chain([doughnuts()]).enumerate() {
+            for strip in &scene.list.strips {
+                let count = strip.nodes.windows(2).filter(|w| folds(&w[0], &w[1])).count();
+                if count > 0 {
+                    found.push((at, count, strip.one_of(&VERGE, 3.0), strip.texels(0)));
+                }
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "{} strips, the first {:?}",
+            found.len(),
+            &found[..found.len().min(12)]
+        );
+    }
+
     #[test]
     fn a_lamp_line_does_not_fold_over_itself() {
         let mut bent = 0;
@@ -1365,6 +1427,21 @@ mod tests {
             .filter(|s| s.upshift && s.place.seen > 0.1)
             .count();
         assert!(shifts > 2 && lines >= shifts, "{lines} for {shifts}");
+        // From edge to edge, and soft before and behind: its rows lie along the road.
+        for line in scene.list.strips.iter().filter(|s| s.lies_in(&atlas::MARK, 0.0)) {
+            let (from, to) = (&line.nodes[0], &line.nodes[line.nodes.len() - 1]);
+            let middle = |n: &RibbonNode| (n.ends[0] + n.ends[1]) * 0.5;
+            let place = scene.road.spots().iter().filter(|s| s.upshift).min_by(|a, b| {
+                let off = |s: &Spot| (s.at(&scene.view, 0.0, 0.0).0 - (middle(from) + middle(to)) * 0.5).length();
+                off(a).total_cmp(&off(b))
+            });
+            let edges = edges(place.unwrap(), &scene.view);
+            let wide = (middle(to) - middle(from))
+                .dot((edges[1] - edges[0]).normalize_or_zero())
+                .abs();
+            let road = (edges[1] - edges[0]).length();
+            assert!((0.85..1.0).contains(&(wide / road)), "{wide} px of {road}");
+        }
     }
 
     #[test]
@@ -1431,6 +1508,18 @@ mod tests {
                 assert!(scene.list.strips.iter().any(at_the_car), "the light at the car");
                 assert!(scene.list.strips.last().unwrap().twice, "the lamps come last");
             }
+        }
+    }
+
+    #[test]
+    fn no_road_is_left_out_that_there_is_room_for() {
+        for scene in scenes() {
+            let nodes: usize = scene.list.strips.iter().map(|s| s.nodes.len()).sum();
+            let picture = Picture::new(scene.road.spots(), &scene.view);
+            let pieces = 0..scene.road.spots().len() - 1;
+            let guess: f32 = pieces.map(|i| picture.cost(i)).sum();
+            let off = guess / nodes as f32;
+            assert!((1.0..1.2).contains(&off), "{guess} for {nodes}: {off}");
         }
     }
 

@@ -5,10 +5,9 @@ use super::road::Road;
 use super::shots::Film;
 use super::trail::{Node, Trail};
 
-/// No shift cue and no limiter.
+/// No shift cue.
 pub const CRUISE: Look = Look {
     shift: 0.0,
-    limiter: false,
     colour: [0.31, 0.27, 0.99],
 };
 /// The moment to shift.

@@ -17,8 +17,6 @@ const LAMP_PEAK: [f32; 2] = [0.72, 0.95];
 const SHIFT_RUN: f32 = 120.0;
 const SHIFT_PEAK: f32 = 0.92;
 const SHIFT_STOPS: f32 = 0.8;
-/// What the limiter leaves of the lit road.
-const LIMITER: f32 = 0.60;
 /// Share of the light that falls on a stone's lit face, on its end, and on its top edge.
 const FACE: f32 = 0.60;
 const END: f32 = 2.4 * FACE;
@@ -146,8 +144,6 @@ fn behind(back: f32) -> Behind {
 pub struct Look {
     /// How much of the shift look is on, 0..=1.
     pub shift: f32,
-    /// On the limiter the lit road falls to 60 %.
-    pub limiter: bool,
     /// The shift colour as light, any strength.
     pub colour: [f32; 3],
 }
@@ -232,8 +228,6 @@ pub struct Place {
     left: f32,
     /// The shift colour at its brightest.
     colour: [f32; 3],
-    /// What the limiter leaves of it.
-    dim: f32,
 }
 
 impl Place {
@@ -260,7 +254,6 @@ impl Place {
         brake: 0.0,
         left: 0.0,
         colour: [0.0; 3],
-        dim: 1.0,
     };
 
     /// The light at `shot`, `behind` the car. `facing` is the cosine between the way the car drove
@@ -269,7 +262,6 @@ impl Place {
     pub fn new(shot: &Shot, behind: &Behind, facing: f32, shows: f32, look: &Look) -> Self {
         let share = |v: f32| finite_or(v, 0.0).clamp(0.0, 1.0);
         let stops = finite_or(shot.stops, 0.0).clamp(-4.0, 4.0) + behind.stops;
-        let stops = stops + if look.limiter { LIMITER.log2() } else { 0.0 };
         let toward = 1.0 / (1.0 + (-9.0 * (finite_or(facing, 0.0).clamp(-1.0, 1.0) + 0.30)).exp());
         let way = AWAY + (1.0 - AWAY) * toward;
         let way = way + (1.0 - way) * behind.lift;
@@ -305,7 +297,6 @@ impl Place {
             colour: look
                 .colour
                 .map(|v| finite_or(v, 0.0).clamp(0.0, 1.0) * SHIFT_PEAK / bright),
-            dim: if look.limiter { LIMITER } else { 1.0 },
         }
     }
 
@@ -338,10 +329,10 @@ impl Place {
     fn on_film(&self, share: f32, red: f32, shift: f32) -> [f32; 3] {
         let y = self.peak * (1.0 - (-(share * self.open).powf(1.3)).exp());
         let (lit, stop) = (lamplight(y), stop_light(red * self.glow));
-        let dim = shift * self.shift * self.dim;
+        let hot = shift * self.shift;
         std::array::from_fn(|i| {
             let c = lit[i] + stop[i] * (1.0 - lit[i].min(1.0));
-            (c * (1.0 - self.shift) + self.colour[i] * dim) * self.left
+            (c * (1.0 - self.shift) + self.colour[i] * hot) * self.left
         })
     }
 
@@ -431,7 +422,6 @@ mod tests {
         facing: f32,
         shows: f32,
         shift: f32,
-        limiter: bool,
         light: [f32; 10],
         faces: [[f32; 3]; 2],
         away: [f32; 3],
@@ -459,15 +449,14 @@ mod tests {
     const CASES: [Case; 8] = [
         Case {
             back: 6.0,
-            shot: [0.92206, 5.5021, -0.059845, 0.0, 0.0, 0.0],
+            shot: [0.18509, 5.5021, -0.059845, 0.0, 0.0, 0.0],
             facing: 0.69814,
             shows: 1.0,
             shift: 1.0,
-            limiter: true,
             light: [-0.4782, 0.63178, 1.0, 0.27136, 0.99987, 0.0, 0.96473, 0.0, 0.0, 0.79819],
-            faces: [[0.085693, 0.074031, 0.25231], [0.082298, 0.070201, 0.24996]],
-            away: [0.08501, 0.072366, 0.25103],
-            end: [0.10135, 0.087585, 0.30208],
+            faces: [[0.13795, 0.11955, 0.41853], [0.13456, 0.11572, 0.41618]],
+            away: [0.13727, 0.11788, 0.41725],
+            end: [0.16406, 0.1422, 0.50154],
             verge: [0.10898, 0.043693, 0.0090848],
             front: [-4.1939, 0.57998, -9.0, -9.0, 0.57998],
             rear: [-4.1939, 0.57998, -9.0, -9.0, 0.57998],
@@ -478,7 +467,6 @@ mod tests {
             facing: 0.24361,
             shows: 1.0,
             shift: 0.0,
-            limiter: false,
             light: [0.3185, 0.32316, 1.0, 1.0, 0.99255, 0.0, 0.0, 0.0, 0.0, 0.78887],
             faces: [[0.49516, 0.24071, 0.077692], [0.95857, 0.65472, 0.29046]],
             away: [0.56197, 0.27902, 0.093573],
@@ -493,7 +481,6 @@ mod tests {
             facing: 0.18836,
             shows: 1.0,
             shift: 1.0,
-            limiter: false,
             light: [
                 1.3167, 0.89543, 1.0, 1.0, 0.98781, 0.0, 0.54182, 1.4355, 1.8602, 0.76278,
             ],
@@ -506,17 +493,16 @@ mod tests {
         },
         Case {
             back: 110.0,
-            shot: [0.95865, 6.1898, -0.070643, 0.4, 0.3624, 5.2],
+            shot: [0.22168, 6.1898, -0.070643, 0.4, 0.3624, 5.2],
             facing: -0.68491,
             shows: 0.8,
             shift: 1.0,
-            limiter: true,
             light: [
                 -1.8015, 0.15144, 1.0, 0.8, 0.030349, 1.0, 0.17562, 0.40251, 0.44427, 0.74152,
             ],
-            faces: [[0.60595, 0.33657, 0.27909], [0.32411, 0.085307, 0.17763]],
-            away: [0.14, 0.08394, 0.17472],
-            end: [0.55997, 0.20047, 0.24163],
+            faces: [[0.64077, 0.36689, 0.38983], [0.35893, 0.11563, 0.28837]],
+            away: [0.17482, 0.11426, 0.28546],
+            end: [0.60175, 0.23686, 0.37451],
             verge: [0.014414, 0.0057123, 0.0012597],
             front: [-0.12718, -2.358, -9.0, -9.0, -2.358],
             rear: [-9.0, -3.095, -2.1157, -1.1705, -3.095],
@@ -527,7 +513,6 @@ mod tests {
             facing: 0.85337,
             shows: 1.0,
             shift: 0.0,
-            limiter: false,
             light: [-0.21505, -0.21501, 1.0, 1.0, 0.99997, 1.0, 0.0, 0.0, 0.0, 0.70805],
             faces: [[0.16166, 0.07057, 0.015606], [0.95148, 0.63507, 0.27439]],
             away: [0.37087, 0.16311, 0.044281],
@@ -542,7 +527,6 @@ mod tests {
             facing: -0.67266,
             shows: 1.0,
             shift: 0.0,
-            limiter: false,
             light: [
                 -2.5808, -0.4106, 1.0, 1.0, 0.033768, 0.55, 0.0, 0.41598, 0.60185, 0.68265,
             ],
@@ -559,7 +543,6 @@ mod tests {
             facing: -0.83693,
             shows: 0.5,
             shift: 0.0,
-            limiter: false,
             light: [-3.2273, -0.91516, 1.0, 0.5, 0.0079044, 0.0, 0.0, 0.0, 0.0, 0.68],
             faces: [[0.018419, 0.0079891, 0.0019572], [0.28509, 0.14463, 0.050554]],
             away: [0.029111, 0.01269, 0.0030296],
@@ -574,7 +557,6 @@ mod tests {
             facing: -0.35579,
             shows: 1.0,
             shift: 0.0,
-            limiter: false,
             light: [
                 -2.8399, -1.8357, 1.0, 0.69057, 0.37705, 0.0, 0.0, 0.059166, 0.056032, 0.68,
             ],
@@ -615,7 +597,6 @@ mod tests {
 
     const CRUISE: Look = Look {
         shift: 0.0,
-        limiter: false,
         colour: VIOLET,
     };
 
@@ -666,7 +647,6 @@ mod tests {
         for c in &CASES {
             let look = Look {
                 shift: c.shift,
-                limiter: c.limiter,
                 colour: VIOLET,
             };
             let p = Place::new(&shot(c.shot), &Fall::new().at(c.back), c.facing, c.shows, &look);
@@ -705,7 +685,6 @@ mod tests {
         for (c, want) in CASES.iter().zip(LINES) {
             let look = Look {
                 shift: c.shift,
-                limiter: c.limiter,
                 colour: VIOLET,
             };
             let p = Place::new(&shot(c.shot), &Fall::new().at(c.back), c.facing, c.shows, &look);
@@ -790,23 +769,12 @@ mod tests {
     }
 
     #[test]
-    fn the_limiter_takes_the_road_to_sixty_percent() {
-        let on = Look {
-            limiter: true,
-            ..CRUISE
-        };
-        let (a, b) = (place(PLAIN, 100.0, 0.5, &CRUISE), place(PLAIN, 100.0, 0.5, &on));
-        assert!(near(b.tone - a.tone, 0.6_f32.log2()) && near(b.lamp - a.lamp, 0.6_f32.log2()));
-    }
-
-    #[test]
     fn hostile_values_give_colours_that_can_be_drawn() {
         let bad = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 1e30, -1e30, 0.0];
         for v in bad {
             for w in bad {
                 let look = Look {
                     shift: v,
-                    limiter: true,
                     colour: [w, 0.0, 0.0],
                 };
                 let p = Place::new(&shot([v, w, v, w, v, w]), &Fall::new().at(w), v, w, &look);
