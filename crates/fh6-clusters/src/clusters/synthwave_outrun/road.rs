@@ -143,6 +143,38 @@ pub fn lane(k: i32, y: f32, bend: f32) -> Vec2 {
     vec2(k as f32 * 0.5 * y + shift, y)
 }
 
+/// The pixel grid should not blink between a moving road and its average
+/// when a slow frame is followed by a quick one. Remember the longest
+/// recent interval. Lose contrast immediately before the lines can move
+/// backwards, then let the detail return as the frame rate settles.
+/// This changes brightness alone. Travel still uses each actual interval.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Cadence {
+    interval: f32,
+    hold: f32,
+}
+
+impl Cadence {
+    pub fn contrast(&mut self, velocity: f32, dt: f32) -> f32 {
+        const FRAME: f32 = 1. / 60.;
+        let dt = finite_or(dt, 0.);
+        if dt <= 0. {
+            // A snap on a new car, race or stream starts a new history.
+            *self = Self::default();
+        } else if dt >= self.interval {
+            self.interval = dt;
+            self.hold = 0.10;
+        } else {
+            // Only the portion after the hold contributes to recovery.
+            // Drop one 60 Hz frame of history per eighth of a second.
+            let tail = (dt - self.hold).max(0.);
+            self.hold = (self.hold - dt).max(0.);
+            self.interval = (self.interval - tail * FRAME / 0.125).max(dt);
+        }
+        moving_contrast(velocity, self.interval)
+    }
+}
+
 /// The road crosses a quarter of a grid space per frame at 60 m/s
 /// on a 60 Hz tube. Fade the periodic part into the mean by half a
 /// period per displayed frame, before sampling could reverse its motion.
@@ -380,6 +412,59 @@ mod tests {
             // No stationary glow in front of the first possible scan.
             let field = road_scans(0., 0., bottom);
             assert_eq!(field[..2], [0., 0.]);
+        }
+    }
+
+    #[test]
+    fn alternating_frame_lengths_do_not_blink_the_road_at_twenty_hertz() {
+        for v in [60., -60., 72.] {
+            let mut clock = Cadence::default();
+            let mut position = 0.;
+            let mut field = None;
+            for dt in [1. / 30., 1. / 60.].into_iter().cycle().take(40) {
+                position += dt * v;
+                let contrast = clock.contrast(v, dt);
+                assert_eq!(contrast, 0.);
+                let scan = road_scans(position, contrast, 244.);
+                assert_eq!(*field.get_or_insert(scan), scan);
+            }
+        }
+    }
+
+    #[test]
+    fn slow_frame_damps_immediately_then_releases_in_time_and_resets_on_a_snap() {
+        for hz in [60., 90., 120., 240.] {
+            let dt = 1. / hz;
+            let mut clock = Cadence::default();
+            assert_eq!(clock.contrast(60., dt), 1.);
+            assert_eq!(clock.contrast(60., 1. / 30.), 0.);
+            let mut last = 0.;
+            for i in 1..=(hz as usize / 4) {
+                let current = clock.contrast(60., dt);
+                if (i as f32) * dt <= 0.099 {
+                    assert_eq!(current, 0.);
+                }
+                assert!(current >= last && current - last <= 13. * dt);
+                last = current;
+            }
+            assert_eq!(last, 1.);
+            assert_eq!(clock.contrast(60., 1. / 30.), 0.);
+            assert_eq!(clock.contrast(60., 0.), 1.);
+            assert_eq!(clock.contrast(60., dt), 1.);
+        }
+    }
+
+    #[test]
+    fn cadence_never_restores_an_aliased_line_or_dims_stopped_traffic() {
+        let mut clock = Cadence::default();
+        for dt in [1. / 144., 1. / 30., 0.023, 0.051, 1. / 60., 1. / 20., 0.011] {
+            for speed in [0., 25., 45., 70., 111., -84., 125.] {
+                let actual = clock.contrast(speed, dt);
+                assert!((0.0..=moving_contrast(speed, dt)).contains(&actual));
+                if speed == 0. {
+                    assert_eq!(actual, 1.);
+                }
+            }
         }
     }
 

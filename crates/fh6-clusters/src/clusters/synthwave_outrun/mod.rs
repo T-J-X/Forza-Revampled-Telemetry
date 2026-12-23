@@ -517,6 +517,8 @@ pub struct SynthwaveOutrun {
     distance: f32,
     #[cfg(test)]
     road_contrast: f32,
+    #[cfg(test)]
+    cadence: scene::road::Cadence,
     counters: counters::Counters,
     kappa: Smoothed<f32>,
     kappa_moving: bool,
@@ -594,6 +596,8 @@ impl SynthwaveOutrun {
             distance: 0.0,
             #[cfg(test)]
             road_contrast: 1.,
+            #[cfg(test)]
+            cadence: scene::road::Cadence::default(),
             counters: counters::Counters::default(),
             kappa: Smoothed::new(0.0, KAPPA_TAU),
             kappa_moving: false,
@@ -679,7 +683,7 @@ impl SynthwaveOutrun {
         }
         #[cfg(test)]
         {
-            self.road_contrast = scene::road::moving_contrast(if speed >= PARKED_MS { v } else { 0. }, dt);
+            self.road_contrast = self.cadence.contrast(if speed >= PARKED_MS { v } else { 0. }, dt);
         }
         if speed >= PARKED_MS {
             self.distance = (self.distance + v * dt).rem_euclid(DISTANCE_WRAP_M);
@@ -727,6 +731,7 @@ impl Cluster for SynthwaveOutrun {
             #[cfg(test)]
             {
                 self.road_contrast = 1.;
+                self.cadence = scene::road::Cadence::default();
             }
             self.parked = 0.;
             self.staging = RevStaging::default();

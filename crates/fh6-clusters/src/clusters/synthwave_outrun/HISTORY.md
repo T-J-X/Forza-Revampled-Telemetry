@@ -94,3 +94,9 @@ The R4 recipe uses three keys on every full and rim-only assembly. The curved de
 ## Terrain and fixed lettering, 23 December 2026
 
 CI 51226550329 exposed a stale trip holding the skyline in place and the current speed unit bypassing Face light. Separate the 5 m samples from the trip display and use the same fixed print function on both generations. The test drives two roads with identical packet distance through the smoother. The hill changes the recorded picture in each view. The device checks also distinguish all three print levels from the same live speed. The earlier amber unit keeps its colour in Real.
+
+## 23 December 2026, road timing and horizon light
+
+The new tube draws cross lines at regular distances. At speed the time between frames decides how much detail can move before the line looks as if it is travelling backwards. At 60 m/s, alternating 33.3 and 16.7 ms frames produced a 20 Hz contrast change. Keep the longest recent interval for 0.10 s and ease it back down. Travel still uses the actual interval. A snap resets the history. This is covered in the R4 tests before the tube is mounted.
+
+The lamp study on a032a072 gives one return at each horizon end. The grid stays out of the static lamp pass. The 18 maps leave the aperture clear. The three bare seats have very little surface left to catch the light. Keep the original 16-bit returns for the final comparison.
