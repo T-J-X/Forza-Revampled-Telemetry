@@ -64,4 +64,5 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead Â
 - Limiter: eight lights turn the alarm red and hold. The two over the gear go dark, and in each a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
 - The gear no longer pulses on the limiter, in any style.
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the ten lamps keep the family's blue and violet on a car of any brand, because in a red brand's own colour the last lights before the shift were the limiter's picture; a colour the driver chose in the OSD stays. The held red is 0.70 of the alarm red instead of 0.45. In the top gear the lamps go dark on the frame the look ends, where stage lamps came on again for two frames.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\ValkyrieLmp1\`, Penpot page "08 Â· Limiter look".

@@ -391,10 +391,19 @@ Branch `claude/limiter-style` (the coordinator's order; Lead · Design's C1). Th
 Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
 
 - **Shift:** all 16 lamps and the light under the car in the shift lamp, steady, as before. **Limiter:** 14 lamps and that light turn red on the same frame and hold; in the last two, over the gear, a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
-- **What flashes:** the two white cores, 36 x 20 px each, light included, 1,248 px together. Lit against dark they read 10.9:1 at the glance gate, and 4.3:1 against the red beside them.
-- **Flash audit, 192 frames at 60 Hz:** 3,313 px on the held limiter, against 18,956 before. In bounces of 3, 5 and 8% it is 3,010, 3,092 and 3,271 px, against 18,655, 18,735 and 18,915. All but the two cores is the traffic, the lane marks and the rolling figures, as before; Breath and Steady show only those (2,537 px). The 5% bounce and the fall from the limiter keep their old no from them.
-- **Light of the whole frame:** rest 34.7k, build-up 38.4k, shift 42.6k, limiter 33.3k lit and 32.8k dark. The shift is the brightest.
+- **What flashes:** the two white cores, 38 x 20 px each, light included, 1,296 px together. Lit against dark they read 8.1:1 at the glance gate, and 3.7:1 against the red beside them. The red is 0.60 of the alarm red and reads 3.2:1 on its ground at the glance.
+- **Flash audit, 192 frames at 60 Hz:** 3,394 px on the held limiter, against 18,956 before. In bounces of 3, 5 and 8% it is 3,090, 3,173 and 3,350 px, against 18,655, 18,735 and 18,915. All but the two cores is the traffic, the lane marks and the rolling figures, as before; Breath and Steady show only those (2,537 px). The 5% bounce and the fall from the limiter keep their old no from them.
+- **Light of the whole frame:** rest 34.7k, build-up 38.4k, shift 42.6k, limiter 33.8k lit and 33.2k dark. The shift is the brightest.
 - **Glance gate:** gear 18.8:1 at the shift and on the limiter, speed 13.9:1.
+- **GPU at 3840x2160**, release build, whole card, highest of three runs: idle 0.087, cruise 0.232, redline 0.322, drift 0.357, held shift 0.325, held limiter 0.323 ms; hood at most 0.437; 60-frame sequence p50 0.319, p99 0.328 ms. Limit 0.5 ms.
 - **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.
-- **Frames:** `D:\FH6\archive\limiter-look\TeslaAdas\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), audits beside it in `_audit\`.
-- **Goldens:** the ones with a shift or a limiter in them are drawn again after Lead · Design's yes to the frames.
+- **Frames:** the final code in `D:\FH6\archive\limiter-look\_strips_b\TeslaAdas\` (stills, `revs_motion`), audits beside it in `_audit\`; the reviewed ones, with `_breath`, `_steady` and `_frames.png` as one sheet, in `D:\FH6\archive\limiter-look\TeslaAdas\`.
+- **Goldens:** drawn again on lavapipe from `2649660e`, with Lead · Design's yes (22 December 2026, 22:55 UTC): `TeslaAdas_03_redline_strobe` and `TeslaAdas_hood_03_redline_strobe`, the other pictures unchanged.
+
+## Change panel: limiter look
+
+Change panel for PR 231 (limiter look) on ad94828e, 2026-12-22: three seats once for all five strips (hmi-design-director, hmi-ux-lead, rust-systems-lead), no separate checker (the Project Lead's rule for a change); orch-motorsport opened the evidence of each finding. A blind reader named 25 mixed pictures: every state of this dash named right. Answers and findings: `D:\FH6\orchestrators\reviewers\limiter-style\panel\strips\ANSWER.md`.
+
+- **Fixed before the merge:** the red of the pills is 0.60 of the alarm red instead of 0.45, the light under the car stays at 0.45 (row 7); the two white cores stand on black (0.92) while the limiter holds, so that they show over a bright bonnet in the hood view too (row 4); in the top gear no stage light comes on for two frames after the limiter (row 2); the test asks every pill in every phase (row 5); the pages say that the cores are the two pills nearest the gear (row 6). Commit 1e5158a1.
+- **Lead · Design on the three questions** (22:55 UTC): yes to a share of the red for each dash; yes to the Valkyrie's lamps in the family's colours on every car; the Valkyrie's weaker build-up and the steady sign at the gear come first on its next board.
+- **Reported, for the next board:** rows 12, 13 and 15 to 17, now in `TASK.md`.
