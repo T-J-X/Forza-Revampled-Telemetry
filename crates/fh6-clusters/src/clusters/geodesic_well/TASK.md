@@ -11,7 +11,9 @@
 
 ## Next action
 
-When the look test is back (12 small pictures of the cockpit and the hood in the forge scratch, folder `look`): put them into the board's frames with `gen_look.js` (in `renders\look1_all_parts\sources\`; it takes ring, light, lamp, clips and ball, and needs R2.6's `sources\` beside it), lay the result beside the film with `reviewers\film-bar\beside_film.py`, and judge the ring, the lens, the clips and the ball at 1:1 and 4 times: steel all the way round, light that changes along it, the tube a lamp in glass, the lens a stone in a seat. Then the full run (76 pictures; time it from the look test and tell Lead · Efficiency when it is over 5 minutes), the plate to Lead · Design for its binding film-bar yes, and to Asset check as one row.
+Resting since 2026-12-23 01:55 UTC for the weekly allowance; Lead · Efficiency rings when it is back. The look test waits in the card's line and runs without the chat. Then, in this order: (1) the look test, below; (2) the lettering picture, step 2b, which needs no card.
+
+When the look test is back (14 small pictures of the cockpit and the hood in the forge scratch, folder `look`; first restore the shared ledgers that `asset-forge` rewrote): put them into the board's frames with `gen_look.js` (in `renders\look1_all_parts\sources\`; `after_look.sh` there runs all of it; start it with `TIP=ball`; it takes ring, light, glow, lamp, clips and ball, and needs R2.6's `sources\` beside it), lay the result beside the film with `reviewers\film-bar\beside_film.py`, and judge the ring, the lens, the clips and the ball at 1:1 and 4 times: steel all the way round, light that changes along it, the tube a lamp in glass, the lens a stone in a seat. Then the full run (87 pictures; time it from the look test and tell Lead · Efficiency when it is over 5 minutes), the plate to Lead · Design for its binding film-bar yes, and to Asset check as one row.
 
 ## Left, in order
 
@@ -37,7 +39,7 @@ Done when: one picture, old above new, has Lead · Design's yes. It is needed be
 Lane: none
 The sheet, the camera, the cells, the arms, the lean, the limit to the side, the loop in the ball, the tear and its shortest time, the start-up and the crash are written with tests, in files with no `Painter`. Since 2026-12-23 also the gleam of a wire (`wire.rs`, checked against the board's own numbers) and the map that moves a picture onto the live ring with the choice of the two nearest leans (`hoop.rs`: under every load up to 3 g within 0.7 px of the line, and the tube within a sixth of its height). The clips have a map of their own: each mark of the car's scale (`Scale::marks`) takes the nearest of the 36 and moves it to its place, fitted to the part of the arch that the eye sees (`Hoop::clip`: no corner more than a pixel off at 3 g).
 Done when: the tests of `RESEARCH.md` section 4 and the loop's numbers pass, and each mover passes at 60, 120 and 144 Hz.
-- Done: yes, 2026-12-23 (63 tests)
+- Done: yes, 2026-12-23 (65 tests)
 
 ### 4. First build, with the calm floor in it
 Lane: a build slot, the 3070, a review
@@ -58,7 +60,7 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 
 ## While you wait
 
-- **The lit stretch of the tube** (`Hoop`): its middle line and its two tips on the picture, with tests. Draw it as strokes that carry the picture and lie over each other, never as added light: where two pieces overlap, added light doubles. So the lit picture needs the glass alone in its alpha, which is one more small pass for each lean in the recipe (`Light::Tube` with the steel held out); the glow on the steel becomes a picture of its own, added in one stroke.
+- **The lit stretch of the tube** is written (`Hoop::lit`: a body and two round tips on the picture, 65 tests). Draw its strokes over each other with the picture of the lit glass, never as added light: where two pieces overlap, added light doubles. So the recipe gives the lit glass alone (`ring_*_lit`, the steel cut out) and what it throws on the steel as a second picture (`ring_*_glow`), which is added in one stroke.
 - **The matrix row** (`docs/TELEMETRY_USAGE_MATRIX.md`), in the change that draws the dash.
 
 ## Open questions

@@ -258,8 +258,11 @@ pub(super) enum Part {
 pub(super) enum Light {
     /// The studio, with one of [`KEYS`].
     Key(usize),
-    /// The tube, all the way round and white.
+    /// The tube, all the way round and white. Of the ring it shows the glass alone: the cluster lays
+    /// this picture over the ring in pieces, and the steel around the glass has to stay.
     Tube,
+    /// What the lit tube throws on the steel, without the glass: the cluster adds it in one stroke.
+    Glow,
     /// The lens's lamp.
     Lamp,
 }
@@ -279,6 +282,7 @@ impl Pass {
         match self.light {
             Light::Key(i) => KEYS[i].0,
             Light::Tube => "lit",
+            Light::Glow => "glow",
             Light::Lamp => "lamp",
         }
     }
@@ -311,8 +315,13 @@ impl Pass {
     fn to_json(self, preview: bool) -> Value {
         let (light, turn) = match self.light {
             Light::Key(i) => ("lamps", KEYS[i].1 - SWING[0]),
-            Light::Tube => ("tube", 0.0),
+            Light::Tube | Light::Glow => ("tube", 0.0),
             Light::Lamp => ("lamp", 0.0),
+        };
+        let only = match (self.part, self.light) {
+            (Part::Ring, Light::Tube) => "glass",
+            (Part::Ring, Light::Glow) => "steel",
+            _ => "",
         };
         let show = match self.part {
             Part::Ring => "ring",
@@ -321,7 +330,7 @@ impl Pass {
         };
         json!({
             "name": self.name(), "view": self.view.name, "show": show, "lean": self.view.leans[self.pose],
-            "light": light, "turn": turn, "win": self.window(), "zoom": self.zoom(preview),
+            "light": light, "only": only, "turn": turn, "win": self.window(), "zoom": self.zoom(preview),
         })
     }
 }
@@ -331,8 +340,8 @@ pub(super) fn level(view: &View) -> usize {
     view.leans.iter().position(|l| *l == 0.0).unwrap_or(0)
 }
 
-/// Every render of the set: at each lean the ring under the three keys, with its tube alight and with its
-/// lamp alight; the clips and the ball under the three keys; and the ball beside the lit ring, the
+/// Every render of the set: at each lean the ring under the three keys, its tube alight, the tube's light
+/// on the steel and its lamp alight; the clips and the ball under the three keys; and the ball beside the lit ring, the
 /// reference for the reflection the cluster draws live.
 pub(super) fn passes() -> Vec<Pass> {
     let mut out = Vec::new();
@@ -350,6 +359,7 @@ pub(super) fn passes() -> Vec<Pass> {
                 push(Part::Ring, pose, Light::Key(key));
             }
             push(Part::Ring, pose, Light::Tube);
+            push(Part::Ring, pose, Light::Glow);
             push(Part::Ring, pose, Light::Lamp);
         }
         for part in [Part::Clips, Part::Ball] {
@@ -369,7 +379,7 @@ pub(super) fn preview_passes() -> Vec<Pass> {
     all.retain(|p| {
         p.view.name != "compact"
             && p.pose == level(p.view)
-            && matches!(p.light, Light::Key(0) | Light::Tube | Light::Lamp)
+            && matches!(p.light, Light::Key(0) | Light::Tube | Light::Glow | Light::Lamp)
     });
     all
 }
@@ -723,7 +733,9 @@ for q in P['passes']:
             alone = q['show'] if q['show'] != 'ring' else ''
             ob.hide_render = name != q['view'] or (part in ('clips', 'ball') and part != alone)
             # What is not shown cuts its shape out of what is, and still stands in the reflections.
-            ob.is_holdout = part == 'sheet' or (alone != '' and part != alone)
+            in_tube = part in ('tube', 'core')
+            unwanted = {'glass': not in_tube, 'steel': in_tube}.get(q['only'], False)
+            ob.is_holdout = unwanted or part == 'sheet' or (alone != '' and part != alone)
     here['root'].rotation_euler = (-math.radians(q['lean']), 0.0, 0.0)
     sc.camera = here['cam']
     aim(here['cam'], v, q['win'])
@@ -880,7 +892,8 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), all.len());
-        assert_eq!(all.len(), (4 + 3 + 4) * 5 + 3 * 7);
-        assert_eq!(preview_passes().len(), 2 * 6);
+        // At each lean three keys, the lit glass, its glow on the steel and the lamp.
+        assert_eq!(all.len(), (4 + 3 + 4) * 6 + 3 * 7);
+        assert_eq!(preview_passes().len(), 2 * 7);
     }
 }

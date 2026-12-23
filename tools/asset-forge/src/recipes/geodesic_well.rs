@@ -161,7 +161,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 fn finish(pass: &Pass, raw: &Img) -> Img {
     let white = match pass.light {
         Light::Key(_) => return STEEL_KNEE.apply(raw),
-        Light::Tube => TUBE_WHITE,
+        Light::Tube | Light::Glow => TUBE_WHITE,
         Light::Lamp => LAMP_WHITE,
     };
     let level = Img::from_fn(raw.w, raw.h, 4, |x, y| {
@@ -211,6 +211,7 @@ fn sprite_row(pass: &Pass, (w, h): (usize, usize), bytes: u64, stats: &Lum) -> S
     let light = match pass.light {
         Light::Key(i) => format!("key at {} degrees", KEYS[i].1),
         Light::Tube => "only its tube alight".to_string(),
+        Light::Glow => "what the lit tube throws on the steel".to_string(),
         Light::Lamp => "only the limiter's lamp alight".to_string(),
     };
     let [x, y, ww, wh] = pass.window();
@@ -346,7 +347,7 @@ mod tests {
         for p in scene::passes() {
             match p.light {
                 Light::Key(_) => assert!(of(&p, 1.0) <= STEEL_KNEE.to, "{}", p.name()),
-                Light::Tube => assert!((of(&p, 0.8) - 0.8).abs() < 1e-3, "{}", p.name()),
+                Light::Tube | Light::Glow => assert!((of(&p, 0.8) - 0.8).abs() < 1e-3, "{}", p.name()),
                 // The lamp stands beside the white-hot ring: the same light shows brighter on it.
                 Light::Lamp => assert!((of(&p, 0.64) - 0.8).abs() < 1e-3, "{}", p.name()),
             }

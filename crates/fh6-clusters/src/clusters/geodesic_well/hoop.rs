@@ -10,6 +10,10 @@
 //! alone. A car's scale puts its marks anywhere, so each mark takes the nearest clip, at most five
 //! degrees away, and moves it to its place on the live ring ([`Hoop::clip`]).
 //!
+//! The light in the glass is a picture too. Of it the cluster shows the stretch from the near point up
+//! both arms to the engine's speed, as strokes that carry the picture ([`Hoop::lit`]). It ends in half
+//! a ball on the tube's axis, as light in a glass tube does.
+//!
 //! Pure maths: no painter, no clock, and no allocation once a [`Hoop`] is built.
 use super::field::{Floor, Ring};
 use fh6_kit::math::vec3;
@@ -37,6 +41,19 @@ const ARCH_HALF: f32 = 1.9 / 7.4;
 /// Points on each side of a clip that its map is fitted to, spread over what the eye sees of it.
 const ARCH_POINTS: usize = 5;
 
+/// Points on the middle line of the lit stretch, and on the last piece of each arm.
+const BODY_POINTS: usize = 37;
+/// See [`BODY_POINTS`].
+const TIP_POINTS: usize = 5;
+/// Half the width of the strokes that carry the light, in radii of the tube: at the tip the glass with
+/// its soft edge, behind it more, because the stroke is straight from point to point and the picture
+/// itself ends at the glass.
+const TIP_REACH: f32 = 1.12;
+/// See [`TIP_REACH`].
+const BODY_REACH: f32 = 1.4;
+/// The step (rad) in which the end of the body is looked for behind the tip.
+const BACK_STEP: f32 = PI / 180.0;
+
 /// One of the ring's pictures, moved onto the live ring.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placed {
@@ -46,6 +63,21 @@ pub struct Placed {
     pub share: f32,
     /// Takes the picture's local px to the live ring's.
     pub map: Affine,
+}
+
+/// The lit stretch of the glass on one of the pictures, in the picture's own px. Its strokes carry the
+/// picture of the lit glass and lie over each other: added light would double where they meet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lit {
+    /// The middle of the glass from the left arm to the right one through the near point. Not there
+    /// while the light is so short that the tips are all of it.
+    pub body: Option<[Vec2; BODY_POINTS]>,
+    /// The body's width (px).
+    pub body_width: f32,
+    /// The last piece of the right arm's light and of the left one's, each with a round end.
+    pub tips: [[Vec2; TIP_POINTS]; 2],
+    /// The tips' width (px).
+    pub tip_width: f32,
 }
 
 /// One clip of the picture, moved onto its mark.
@@ -248,6 +280,38 @@ impl Hoop {
         })
     }
 
+    /// The glass on the picture `pose`, lit from the near point up both arms to `end` (0 to `PI`, the
+    /// far point). `None` when nothing is lit.
+    #[must_use]
+    pub fn lit(&self, pose: usize, end: f32) -> Option<Lit> {
+        let ring = Ring::resting(&self.floor, self.poses.get(pose)?.lean);
+        if end.is_nan() || end <= 0.0 {
+            return None;
+        }
+        let axis = |theta: f32| seen(&self.floor, &ring, theta, 0.0, ARCH_CENTRE * self.tube);
+        let size = |theta: f32| self.tube * self.floor.px_per_unit(ring.beside(theta, 0.0, 0.0).z);
+        // The tip is a ball that touches the reading with its front.
+        let tip = (end.min(PI) - TIP_REACH * self.tube / self.floor.sigma).max(0.0);
+        let half = BODY_REACH * size(0.0);
+        // The body's own round end is wider than the tip: it has to stay behind the tip's middle.
+        let to = axis(tip);
+        let mut back = tip;
+        while back > 0.0 && (axis(back) - to).length() < half {
+            back -= BACK_STEP;
+        }
+        let from = back.max(0.0);
+        let arm = |side: f32| {
+            std::array::from_fn(|i| axis(side * (from + (tip - from) * i as f32 / (TIP_POINTS - 1) as f32)))
+        };
+        Some(Lit {
+            body: (back > 0.0)
+                .then(|| std::array::from_fn(|i| axis(from * (2.0 * i as f32 / (BODY_POINTS - 1) as f32 - 1.0)))),
+            body_width: 2.0 * half,
+            tips: [arm(1.0), arm(-1.0)],
+            tip_width: 2.0 * TIP_REACH * size(tip),
+        })
+    }
+
     /// The clip for the mark at `theta` (-`PI` to `PI`, 0 nearest the driver), on the live ring.
     #[must_use]
     pub fn clip(&self, ring: &Ring, theta: f32) -> Option<Clip<'_>> {
@@ -440,6 +504,83 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// How far `q` is from the line through `points` (px).
+    fn off(points: &[Vec2], q: Vec2) -> f32 {
+        points
+            .windows(2)
+            .map(|w| {
+                let (way, to) = (w[1] - w[0], q - w[0]);
+                let along = (to.dot(way) / way.dot(way).max(1e-9)).clamp(0.0, 1.0);
+                (to - way * along).length()
+            })
+            .fold(f32::INFINITY, f32::min)
+    }
+
+    /// How far `q` is outside the light (px; negative: inside).
+    fn outside(lit: &Lit, q: Vec2) -> f32 {
+        let tips = lit.tips.iter().map(|t| off(t, q) - 0.5 * lit.tip_width);
+        let body = lit.body.iter().map(|b| off(b, q) - 0.5 * lit.body_width);
+        tips.chain(body).fold(f32::INFINITY, f32::min)
+    }
+
+    #[test]
+    fn the_light_fills_the_glass_up_to_the_reading_and_ends_in_a_round_tip() {
+        for (name, floor, tube, leans) in views() {
+            let hoop = Hoop::new(floor, tube, leans);
+            for (pose, lean) in leans.iter().enumerate() {
+                let ring = Ring::resting(&floor, *lean);
+                let axis = |theta: f32| seen(&floor, &ring, theta, 0.0, ARCH_CENTRE * tube);
+                for end in (1..=72).map(|i| (2.5 * i as f32).to_radians()) {
+                    let lit = hoop.lit(pose, end).unwrap_or_else(|| panic!("{name}: dark at {end}"));
+                    let tip = (end - TIP_REACH * tube / floor.sigma).max(0.0);
+                    for side in [1.0, -1.0] {
+                        for degree in 0..=180 {
+                            let theta = (degree as f32).to_radians();
+                            let (p, next) = (axis(side * theta), axis(side * (theta + 0.002)));
+                            let way = (next - p) * (1.0 / (next - p).length());
+                            let glass =
+                                vec2(-way.y, way.x) * (tube * floor.px_per_unit(ring.beside(theta, 0.0, 0.0).z));
+                            if theta <= tip {
+                                let gap = [-1.0, 0.0, 1.0].map(|k| outside(&lit, p + glass * k));
+                                let gap = gap.into_iter().fold(f32::MIN, f32::max);
+                                assert!(gap < 0.0, "{name} {lean}: dark glass at {degree} of {end}: {gap} px");
+                            } else if outside(&lit, p) < -0.3 {
+                                // Past the tip only its own round front is lit.
+                                let front = (p - axis(side * tip)).length();
+                                assert!(
+                                    front < 0.5 * lit.tip_width,
+                                    "{name} {lean}: light at {degree}, {front} px past {end}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn both_arms_are_lit_alike_and_a_dark_ring_has_no_light() {
+        for (name, floor, tube, leans) in views() {
+            let hoop = Hoop::new(floor, tube, leans);
+            for pose in 0..leans.len() {
+                for end in [0.05, 0.6, 1.57, 2.4, PI] {
+                    let lit = hoop.lit(pose, end).unwrap_or_else(|| panic!("{name}: dark at {end}"));
+                    for (right, left) in lit.tips[0].iter().zip(&lit.tips[1]) {
+                        assert!(
+                            (right.x + left.x).abs() < 0.01 && (right.y - left.y).abs() < 0.01,
+                            "{name}"
+                        );
+                    }
+                }
+                for end in [0.0, -1.0, f32::NAN] {
+                    assert_eq!(hoop.lit(pose, end), None, "{name}: {end}");
+                }
+            }
+            assert_eq!(hoop.lit(leans.len(), 1.0), None, "{name}: a picture that is not there");
         }
     }
 }
