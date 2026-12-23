@@ -12,14 +12,13 @@
 - **The Rust review is done** (22:26 to 23:04 UTC, on eec14cc7): 16 findings, 14 fixed, one in the pages, one for the next round ([HANDOVER.md](HANDOVER.md), "Rust review"). One of them moves the POWER gauge; the goldens 02, 03 and 04 were drawn again for it and are in git (run 51197433222).
 - **Orchestrator · Hypercar's three things** (2026-12-22 23:48 and 23:51 UTC) are in, 4d60f605: the chevrons go dark on the frame the revs fall, the rpm figures rest in a bounce, and the outside frame is a choice.
 - **GitHub** was green on every head up to dc91283a (check 51197312992). 4d60f605 was red for one test of the menu, which took this dash as one without a housing; 808527ba mends it. `main` 91fe5b30 is merged in.
-- **GPU time and live bench** on dc91283a (2026-12-22 23:39 to 23:44 UTC, the card to itself): p99 0.250 ms full, 0.185 compact (budget 0.5); the dash's own CPU share within 0.03 ms (budget 0.3). Parked it costs what the placeholder costs. Reports in `D:\FH6\dashes\koenigsegg_gyro\renders\bench_2026-12-22\`. The same once more with the programs of 4d60f605 is in line for the card.
+- **GPU time and live bench** on 4d60f605 (2026-12-23 01:00 to 01:07 UTC, the card to itself): p99 0.251 ms full, 0.186 compact, 0.202 without the outside frame (budget 0.5); the dash's own CPU share within 0.03 ms (budget 0.3). Parked it costs what the placeholder costs (dc91283a). Reports in `D:\FH6\dashes\koenigsegg_gyro\renders\bench_2026-12-23\` and `…\bench_2026-12-22\`.
 - **Over the car's own display, only dimmed** (TJX, 21:50 UTC): black, the ground of its row, tested on two cars. The shared code that keeps it below 100 % comes from Orchestrator · Scrim & dash fit.
 
 ## Next action
 
-1. The golden run 51209128398 on 4d60f605 has to show one new picture, `KoenigseggGyro_unframed_02_mid_cruise.png`, and no other one moved (the Coordinator's terms, 2026-12-23 00:23 UTC). The TJX desk fetches it to `D:\FH6\dashes\koenigsegg_gyro\renders\goldens_4d60f605\`; look at it, commit it, push, then GitHub's check and a second golden run on that head.
-2. The last bench (the dash and the placeholder while driving, the GPU time in four forms): its numbers go into lines 5 and 6 of [HANDOVER.md](HANDOVER.md).
-3. `R1-READY` to Orchestrator · Hypercar, with V4, V10, V11 and V13 as they stand. The panel is the orchestrator's.
+1. All five goldens are in git, the fifth from run 51209128398. GitHub's check and a second golden run have to be green on the pushed head; their numbers go into [HANDOVER.md](HANDOVER.md) (the table's goldens line, lines 13 and 19, DGM13, "Verification output").
+2. `R1-READY` to Orchestrator · Hypercar, with V4, V10, V11 and V13 as they stand. The panel is the orchestrator's.
 
 ### When shared code reaches `main`
 
@@ -65,7 +64,7 @@ Done when: every row of the freeze list for v5b (`D:\FH6\dashes\koenigsegg_gyro\
 ### 6. Verify
 Lane: the 3070, a build slot, GitHub's goldens
 Done when: GitHub's golden run is green on the head; the held limiter passes the flash audit over 21 frames or more, one arrow head measured alone at no more than 42 px with the rim held still; the live bench is inside the budget active, parked and dimmed.
-- Done: no
+- Done: but for the second golden run. The flash audit, the bench and the parked bench are in `HANDOVER.md`
 
 ### 7. Handover, closing review, panel, merge
 Lane: a build slot, a panel seat, a review
