@@ -87,6 +87,7 @@ Our overlay is not an app over wallpaper. It is light on an OLED over a game, an
 - Apple's glass adapts tint and switches light or dark by sampling content. Ours sits over black or over a scrimmed cockpit, so it stays in its dark-field state.
 - Apple's glass lights from a touch. Ours energises from telemetry: the gear change and the limiter.
 - Apple blurs content under Regular glass. On OLED a frosted fill reads as a grey panel, so frost stays off by default.
+- **The limiter has a look of its own (RL21).** No source above shows what a cluster does on the rev limiter: Apple's captions name bars in one accent colour and multi-coloured ones. Here the shift is steady, all 16 cabochons in the paler shift lamp. On the limiter 14 turn the alarm red and hold, and a white core flashes at 10 Hz in the two over the gear, so that a still tells the shift from the limiter (Lead · Design, 2026-12-22). Reduced flash breathes instead of flashing.
 
 ## 6. Sources
 
