@@ -55,6 +55,15 @@ const BENCH_WARMUP: Duration = Duration::from_secs(2);
 /// Longest `dt` a cluster sees (after a hide, a stall or a debugger pause). The live dyno takes
 /// no longer steps, so both count the same time on the limiter.
 const MAX_DT: f32 = fh6_osd::dyno::MAX_STEP;
+
+/// The last update, set back by the longest step. The next one is then as long as after a hide, and
+/// a dash shows the car as it is instead of playing a gear change that came while the OSD was open.
+fn after_a_gap(last_update: Instant) -> Instant {
+    last_update
+        .checked_sub(Duration::from_secs_f32(MAX_DT))
+        .unwrap_or(last_update)
+}
+
 /// After the OSD closes, keep drawing its working config until the saved file has been
 /// reloaded (so nothing flickers back), for at most this long.
 const FOLLOW_SAVE: Duration = Duration::from_secs(2);
@@ -1461,6 +1470,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             osd.opened(&live_cfg, camera_view, &input, pause_inputs);
         } else if !osd_open && osd.was_open {
             osd.closed(wake, &input);
+            lp.last_update = after_a_gap(lp.last_update);
         }
         osd.was_open = osd_open;
         if osd.pause.poll(&mut *osd.injector, wake - osd.epoch, pause_inputs) {
@@ -2352,6 +2362,13 @@ mod tests {
         };
         assert_eq!(layout(&hud, View::Cockpit, (3840, 2160)).anchor, vec2(1920.0, 1595.0));
         assert_eq!(layout(&hud, View::Hood, (1920, 1080)).anchor, vec2(960.0, 880.0));
+    }
+
+    #[test]
+    fn a_dash_starts_fresh_when_the_osd_closes() {
+        let now = Instant::now();
+        let step = (now - after_a_gap(now)).as_secs_f32().min(MAX_DT);
+        assert!(step >= 0.09, "a dash starts fresh from 0.09 s, got {step}");
     }
 
     #[test]

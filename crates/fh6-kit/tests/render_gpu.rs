@@ -16,12 +16,14 @@ use fh6_kit::images::{decode_png_mips, MipChain};
 use fh6_kit::logo::{self, CarLogo, LogoIndex, LogoStyle};
 use fh6_kit::math::{vec3, Mat4};
 use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
+use fh6_kit::optics::Dispersion;
 use fh6_kit::perspective::Camera25;
 use fh6_kit::scrim::{draw_scrim, draw_scrim_with, draw_seat, pools, PlateLook, ScrimPlates, Seat, Stand};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
-    Painter, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
+    deg, vec2, Affine, Align, Cap, Color, Environment, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout,
+    Logo, LogoZone, OpticalGlass, Painter, Piece, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle,
+    TickRing, Tokens, VAlign, Vec2,
 };
 
 const W: u32 = 960;
@@ -227,6 +229,48 @@ fn text_under_the_least_size_is_left_out_but_keeps_its_bounds() {
     assert_eq!(bounds[0], bounds[2], "the bounds stay the same either way");
 }
 
+/// A letter's distance field ends 4 texels outside its strokes, and an added weight takes 2 of them.
+/// Small on the screen, that end lies less than half a pixel out, was still covered, and the letter
+/// stood in a grey box (T50Floodlit's labels, 2026-12-22).
+#[test]
+fn a_small_or_heavy_letter_does_not_light_its_box() {
+    let (ctx, mut kit) = setup();
+    let font = kit.fonts().role(fh6_kit::FontRole::Display);
+    // Caps of 5 to 14 target pixels: ems of about 7 to 20.
+    let caps = [10.0_f32, 14.0, 20.0, 28.0];
+    let mut faults = Vec::new();
+    for weight in [0.0, 1.0] {
+        let mut style = TextStyle::new(font, 10.0)
+            .paint(Color::WHITE)
+            .align(Align::Left, VAlign::CapTop);
+        style.weight = weight;
+        let mut bounds = [Rect::from_xywh(0.0, 0.0, 0.0, 0.0); 4];
+        // Twice: the first frame queues the glyphs.
+        let mut img = None;
+        for _ in 0..2 {
+            img = Some(render(&mut kit, &ctx, |p| {
+                for (i, cap) in caps.into_iter().enumerate() {
+                    style.cap = cap;
+                    bounds[i] = p.text(vec2(-300.0 + 160.0 * i as f32, 0.0), "L", &style);
+                }
+            }));
+        }
+        let img = img.expect("rendered");
+        for (cap, b) in caps.into_iter().zip(bounds) {
+            // Between the L's two arms, well clear of both; and on its stem.
+            let clear = at(&img, vec2(b.min.x + 0.85 * b.width(), b.min.y + 0.2 * cap))[3];
+            let stem = (0..8)
+                .map(|x| at(&img, vec2(b.min.x + x as f32 * 0.1 * b.width(), b.min.y + 0.5 * cap))[3])
+                .max();
+            assert!(stem > Some(60), "cap {cap}, weight {weight}: the stem reads {stem:?}");
+            if clear > 0 {
+                faults.push(format!("cap {cap}, weight {weight}: {clear} of 255 beside the stem"));
+            }
+        }
+    }
+    assert!(faults.is_empty(), "{faults:#?}");
+}
+
 #[test]
 fn glass_bloom_blur_and_effects() {
     let (ctx, mut kit) = setup();
@@ -268,6 +312,44 @@ fn glass_bloom_blur_and_effects() {
     assert!(blurred_edge[3] > 0, "blur spreads the layer: {blurred_edge:?}");
     assert!(at(&img, vec2(-600.0, 250.0 - 50.0))[0] > 0, "outer glow");
     assert!(at(&img, vec2(-690.0, -290.0))[3] > 0, "shadow offset beyond the shape");
+}
+
+/// The OSD draws its thumbnails without backdrops: their glass keeps its tint and its rim, and
+/// what else is drawn into that layer stays as it is.
+#[test]
+fn glass_is_drawn_without_a_backdrop_too() {
+    let (ctx, mut kit) = setup();
+    let plate = Shape::round_rect(Rect::from_xywh(-400.0, -300.0, 800.0, 400.0), 48.0);
+    let lens = [Piece::pill(Rect::from_xywh(-300.0, 150.0, 600.0, 160.0)).section(24.0, 30.0, 10.0)];
+    let mut tinted = OpticalGlass::new(&Dispersion::SAPPHIRE);
+    tinted.environment = Environment::Uniform;
+    tinted.env_gain = [0.5; 3];
+    let img = render_named(&mut kit, &ctx, "glass_without_backdrop", |p| {
+        p.set_backdrops(false);
+        p.layer(LayerOptions::glass(16.0), |p| {
+            p.fill(&plate, Glass::default());
+            p.fill(&Shape::circle(vec2(0.0, -100.0), 30.0), Color::WHITE);
+        });
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(
+                &Shape::Blob {
+                    pieces: &lens,
+                    smooth: 0.0,
+                },
+                tinted,
+            );
+        });
+    });
+    let inside = at(&img, vec2(-200.0, -200.0));
+    assert!(inside[3] > 20, "the plate keeps its tint: {inside:?}");
+    let rim = at(&img, vec2(0.0, -299.0));
+    assert!(rim[0] > inside[0], "and its bright top rim: {rim:?}");
+    assert_eq!(at(&img, vec2(0.0, -100.0)), [255; 4], "a white dot on it");
+    let glass = at(&img, vec2(0.0, 156.0));
+    assert!(
+        glass[0] > 0,
+        "optical glass mirrors its surroundings at the rim: {glass:?}"
+    );
 }
 
 #[test]

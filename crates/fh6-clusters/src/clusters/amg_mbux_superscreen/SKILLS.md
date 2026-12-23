@@ -56,7 +56,7 @@ Tokens are in `data/design_tokens.json`, the other built values are constants in
 | Highlights on ribs and dome | lateral G | proposal: three light keys cross-faded by `VirtualLight`, on the token light spring | plates | one key only (F17) |
 | Rain | wheel-in-puddle flags or the OSD | 140 drops, fall 6.5 m/s; on over 0.35, off under 0.15; road dries in 90 s | kit | built |
 | Digits | speed, rpm, torque, power, boost | hold on the raw value: 0.6, 100, 4, 3 and 0.3 psi; the tall thousands digit changes whole, on its frame | text | built |
-| Limiter | `on_limiter` and the driver's style | one piece of 42 px or less, dark at the shift point: 10 Hz strobe, lit on its first frame, 2 Hz breath, or steady; the gear stays steady (general rule D of 2026-12-22). What else changes reads `sig.limiter_held` (PR 183) | `Strobe::LIMITER`, `Strobe::breath`; `FrameInput::limiter_style` comes with `claude/limiter-style` | the wrong parts strobe: item 3 |
+| Limiter | `on_limiter` and the driver's style | two cells of 18 x 42 px in the gap round the tube, dark at the shift point: 10 Hz strobe, lit on its first frame, 2 Hz breath, or steady; the gear stays steady (general rule D of 2026-12-22). What else changes reads `held()` | `common::shift::LimiterLamps` | built (PR 242) |
 | Return from a pause | a gap over 0.09 s | every spring jumps to its value | code | built |
 
 ## Reuse
