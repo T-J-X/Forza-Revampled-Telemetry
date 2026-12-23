@@ -459,3 +459,16 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 ## Limiter style (2026-12-22)
 
 Branch `claude/limiter-style` (the coordinator's order; Lead · Design's C1). The shift pods take the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at the full shift-lamp level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished:** it can only be reached by editing `config.json` (the OSD offers Strobe and Breath), and in Steady the pods look the same at the shift point and on the limiter (only the tunnel and the dial bands change a little). The Project Lead split the work on 2026-12-22 (07:14 UTC): this part is the setting only; the limiter's new look comes in part 2, with its board, Lead · Design's R0 and this dash's change panel. This part goes without an R0 only if every held limiter frame in Strobe and Breath equals `main`'s.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
+
+- **Shift:** all ten pods in the shift lamp, steady, as before. **Limiter:** eight turn red and hold, and in the two over the gear a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
+- **What flashes:** the two white cores, 38 x 30 px each, light included. Lit against dark they read 10.0:1 at the glance gate, and 4.7:1 against the red beside them.
+- **Flash audit, 192 frames at 60 Hz:** 1,664 px flash on the held limiter, against 31,211 before. In bounces of 3, 5 and 8% it is 3,675, 4,333 and 5,875 px, against 33,222, 33,880 and 35,422; the no that stays there comes from the dial's hand and the rolling digits, as before. In Breath and Steady only the head of the throttle trace moves on the held limiter (344 px).
+- **Light of the whole frame:** rest 44.7k, build-up 52.3k, shift 58.9k, limiter 47.1k lit and 46.4k dark. The shift is the brightest.
+- **Glance gate:** gear 16.3:1 at the shift and 15.4:1 on the limiter, speed 17.4:1.
+- **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.
+- **Frames:** `D:\FH6\archive\limiter-look\ValkyrieLmp1\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), audits beside it in `_audit\`.
+- **Goldens:** the ones with a shift or a limiter in them are drawn again after Lead · Design's yes to the frames.

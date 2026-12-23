@@ -397,3 +397,16 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 ## Limiter style (2026-12-22)
 
 Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). The brow's middle six LEDs take the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at full level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished:** it can only be reached by editing `config.json` (the OSD offers Strobe and Breath), and in Steady it looks the same at the shift point and on the limiter. The Project Lead split the work on 2026-12-22 (07:14 UTC): this part is the setting only; the limiter's new look comes in part 2, with its board, Lead · Design's R0 and this dash's change panel. This part goes without an R0 only if every held limiter frame in Strobe and Breath equals `main`'s.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
+
+- **Shift:** all ten LEDs in the shift lamp, steady, as before. **Limiter:** eight turn red and hold, and in the fifth and sixth, over the gear, a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
+- **What flashes:** the two white cores, 33 x 18 px each, light included, 38 px apart. Lit against dark they read 6.7:1 at the glance gate, and 3.9:1 against the red beside them.
+- **Flash audit, 192 frames at 60 Hz:** 770 px flash on the held limiter, against 5,658 before. In bounces of 3, 5 and 8% it is 1,720, 1,464 and 3,193 px, against 6,608, 6,352 and 8,081. The 8% bounce and the fall from the limiter keep their old no from the rolling digits. In Breath and Steady at most 70 px change on the held limiter.
+- **Light of the whole frame:** rest 21.6k, build-up 24.2k, shift 27.7k, limiter 24.3k lit and 23.9k dark. The shift is the brightest.
+- **Glance gate:** gear 16.9:1, 15.3:1 in the top gear, speed 11.7:1.
+- **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.
+- **Frames:** `D:\FH6\archive\limiter-look\BoschDdu\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), audits beside it in `_audit\`.
+- **Goldens:** the ones with a shift or a limiter in them are drawn again after Lead · Design's yes to the frames.

@@ -382,3 +382,17 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 ## Limiter style (2026-12-22)
 
 Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). The 16 cabochons take the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at full level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished:** it can only be reached by editing `config.json` (the OSD offers Strobe and Breath), and in Steady the cabochons keep their colour and fuse into one bar. The Project Lead split the work on 2026-12-22 (07:14 UTC): this part is the setting only; the limiter's new look comes in part 2, with its board, Lead · Design's R0 and this dash's change panel. This part goes without an R0 only if every held limiter frame in Strobe and Breath equals `main`'s.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
+
+- **Shift:** all 16 cabochons in the paler shift lamp, steady. **Limiter:** 14 turn red and hold, and in the two over the gear a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
+- **What flashes:** the two white cores, 36 x 26 px each, light included. Lit against dark they read 10.4:1 at the glance gate, and 3.5:1 against the red beside them.
+- **Flash audit, 192 frames at 60 Hz:** 1,456 px flash on the held limiter, against 20,550 before. In bounces of 3, 5 and 8% it is 4,373, 2,823 and 3,134 px, against 23,649, 21,728 and 22,039. In Breath and Steady 588 px remain: the glass fuses during the first quarter second, and its blue reflections slide on slowly, both as before. The fall from the limiter keeps its old no from the rolling digits.
+- **Light of the whole frame:** rest 34.3k, build-up 43.5k, shift 47.2k, limiter 39.2k lit and 38.6k dark. The shift is the brightest (before: 41.8k, darker than the build-up).
+- **Glance gate:** gear 17.0:1 at the shift and 17.8:1 on the limiter, speed 13.9:1.
+- **GPU:** the lamps are drawn one by one unless two of them fuse, instead of all sixteen as one blob: at most 0.482 ms on the whole card, hood 0.466 (22 December 2026, 19:34 UTC, everyday build; the final times come from the release build before the merge). Of 828 pictures 456 are the same bytes as with the one blob; the other 372 differ at the edges of the lamps, by at most 28 of 255 on at most 1,648 px.
+- **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.
+- **Frames:** `D:\FH6\archive\limiter-look\LiquidGlass\` (stills, `revs_motion`, `_breath`, `_steady`, and `_frames.png` as one sheet), audits beside it in `_audit\`.
+- **Goldens:** the ones with a shift or a limiter in them are drawn again after Lead · Design's yes to the frames.
