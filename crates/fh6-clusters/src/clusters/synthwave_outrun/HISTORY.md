@@ -52,3 +52,41 @@ The linear model was right, but the 8a8d148b PNGs read back at 0.910 and 0.178. 
 ### 2026-12-22 · The two masks and the tube
 
 GitHub 51165876267 built the corrected exporter at 60564120. Linear light after sRGB read-back was 0.95963 and 0.44920. The first test caught the earlier unencoded samples. Both 12 px patterns repeat 96 times exactly, with equal primary area. The tube now uses a sphere of radius 3092 px and a separate backing. Its sag across 1400 × 520 is 80.28 px at each side and 10.95 px at the top. The three returns follow the dimensions in the board submission. The housing on the hood has a shallower top section to fit the 8 px margin. Proof of the actual reflection and exposure is due after the material checks.
+
+### 2026-12-22 · R4g, second R0 submission at 21:31 UTC
+
+Lead Design held R4f in 196 and cleared a cockpit trial with 20 px of front face. The six changes are in the 32 R4g boards on page 07. The measured peak before shift is 0.49509 and at idle 0.19416. Across the sun and horizon the increase at shift is 2.009 for the cockpit, 1.939 for the hood. The top cap alone flashes. The gear is identical in all three lit states. The hood now has a rolled face, a 16 px bow and the same reflection treatment. The slat ends follow the order of the cells on reference 19, including red before shift. See RL21. The cabin light remains to be judged against the film after Blender.
+
+The 32 exports were pixel exact. The six glance zones passed on 40 states and 21 more readings. The latter kept all eight frames per view and varied every number, as three leading zeros made compact look too bright on the static check. Results and pictures are in boards/r4_codex/proof4g/request.md. Sent through message 208. Code d081cebe adds the three groups of reflected light to the trial with eight local tests green.
+
+### 2026-12-22 · R4g cockpit and hood pass, R4i compact submitted at 23:02 UTC
+
+Message 217 approved the full views at 21:42. The warning became two 38 × 10 warm white bars, separated by 4 px, with no reflected copy. The grid gives one return per crossing. The R4i study measures 1,192 crossings in 24 drawings and a maximum gap of 0.019 px. Compact needs another 16 px of space between the warning and the disc. At 526 px the warning reads 5.7 against its surroundings and 6.233 between lit and dark at the same pixels.
+
+R4h exposed a weak cruise signal. R4i gives the seven white tips two scan lines in the cockpit and compact. The disc, lit area and tips meet the graphic threshold at all six tested compact widths. The original pearl replaced the earlier lettering. Cockpit and compact both passed the coverage check on the dimmed cars. The cabinet still needs a moving highlight, shadow and the depth of the film.
+
+The 32 Penpot exports match their sources exactly. The five sets of eight states passed 240 glance checks. The first supplementary sweep reused old counter text. The corrected sweep4iB verifies each new distance and lap and passed 126 more checks. Across all fifteen readings per view the static p95 values are 0.021, 0.025 and 0.125. See boards/r4_codex/proof4i/request.md. Sent in 259 and acknowledged in 263. Message 258 moved the pearl gain to 0.60. The earlier boards keep their original record.
+
+### 2026-12-22 · R4i compact passed at 23:12 UTC and the material trials began
+
+Lead Design approved the last layout and both earlier corrections in message 276. The pearl gain is 0.60. The steady compact limiter line is now 14 px thick with ten clear pixels below it. Full and 90 percent drive were too bright for the 526 px shift comparison. At the accepted 0.85 the dark-cap reading is 2.66 times the shift at the same spot. The 8 px lines stay in both full layouts.
+
+The 4096 px P22 and ABS masters were generated with d081cebe. The seam tests in masters/r4f report comparable differences at and away from the joins. The ABS source has large shapes in isolation. Check its scale on the actual lip and reduce the tile span if the front looks like pebbles. The case needs its own film comparison before production.
+
+### 2026-12-23 · R4L housing pairs and fixed type
+
+A full-width unit below the speed and the compact counter labels lost contrast in tests at 0.195. Trials also covered wider strokes, 0.25 and 0.30. Message 360 keeps the original board levels and the shared Face light multiplier. The headless kit recorded identical live values at Real, Dim and Dark. The R4L drawings switch only the outside housing. Forty pictures retained all 240 readout rectangles. Six Penpot exports with three layers each matched the source RGB values exactly. The archive under masters/design was read back against 887 file hashes. The road test checks 33 rays at 71 bends in two windows, including crossings that return to the picture. No mounted review or production approval yet.
+
+### 2026-12-23 · R4M to R4P, light on the tube
+
+The drafted glass seat in lens4M follows the aperture on both housing settings. R4N checks the last slat at a fixed 133 mph in fifth. Cockpit, hood, compact and the narrow GT-R fit changed 34,080, 23,840, 53,360 and 9,040 pixels respectively, all above 4,000. All 96 readout checks passed. Message 406 sets the pearl drive to 0.47 once. Message 440 puts it on LogoPrint when the shared change lands.
+
+R4O compares the old speed to the approved Saira 800, with the same Saira Condensed 800 gear in both. Use type420/weight-1x.png with the next design request. The ink spacing proof covered 0 to 999 and both units in all three layouts. The smallest measured clearances were 15.18 px to the speed break before the dark key and 19.41 px to a unit. Apply the shared reader only after PR 277 is on main.
+
+R4P follows a two-pixel shift streak for 175 ms, clipped before the speed. The steady limiter suppresses it. The parked raster now dims independently of the opaque field and live readings. Sixty local dash tests and Clippy passed before the shared reader change. These light commands stay under test until the hardware passes.
+
+### 2026-12-23 · Cabinet and closed seats
+
+The stock Blender job completed all ten tests of the first glass and wall on d081cebe. None met the film bar. The softest glass softened the rectangle, but the inner wall remained almost black. Inspect the new studio lights before choosing a finish.
+
+The R4 recipe uses three keys on every full and rim-only assembly. The curved deposit and glass now follow four measured boundaries. All 512 sampled points land on the seal in every view. Light from the dome, sides and foot stays separate. The two computed masks keep equal primary area. Twelve recipe tests and Clippy passed. Current runtime assets still belong to the earlier build.

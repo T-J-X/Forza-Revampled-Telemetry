@@ -9,6 +9,10 @@
 #[path = "raster.rs"]
 pub(super) mod raster;
 
+#[cfg(test)]
+#[path = "road.rs"]
+pub(super) mod road;
+
 use fh6_core::config::AppConfig;
 use fh6_kit::math::finite_or;
 use fh6_kit::{Color, Signals};
@@ -181,6 +185,8 @@ pub struct RevStaging {
     pub shift: bool,
     /// Hold the disc through limiter dips. Only the lamp follows the selected flash style.
     pub limiter: bool,
+    /// The tachometer is still useful when the car cannot suggest an upshift.
+    pub reading_only: bool,
     /// 0 below the first rev stage, 1 at the shift point: the beam current of the lit slats.
     pub build: f32,
 }
@@ -194,7 +200,13 @@ impl RevStaging {
         let idle = finite_or(sig.idle_rpm, 0.0).clamp(0.0, shift);
         let hyst = finite_or(hysteresis, 0.0).max(0.0);
         let stage1 = finite_or(stage1, 0.75).clamp(0.0, 0.99);
+        let was_reading_only = self.reading_only;
         self.limiter = sig.on_limiter || sig.limiter_held;
+        self.reading_only = sig.no_shift_cue && !self.limiter;
+        if was_reading_only != self.reading_only {
+            // Do not carry hysteresis between the two scales.
+            self.slats.fill(false);
+        }
         if shift < 1.0 {
             // No usable shift point (a menu, an unknown car): only the limiter shows.
             self.shift = self.limiter;
@@ -203,20 +215,29 @@ impl RevStaging {
             self.build = f32::from(u8::from(self.limiter));
             return;
         }
-        // RL17: with no shift cue (the top gear, a car with `NoShiftCue`) the shift state never
-        // shows and the last slat, the full disc, waits for the limiter.
-        let cue = !sig.no_shift_cue;
-        self.shift = self.limiter || (cue && latch(self.shift, rpm, shift, hyst));
-        let top_ok = |k: usize| cue || k < SLATS - 1;
+        // RL17. A tach still counts raw revs in top gear. Ignore the driver's
+        // shift setting on this scale and reserve closure for the real hold.
+        if self.reading_only {
+            let cut = finite_or(sig.limiter_rpm, 0.);
+            let end = if cut > idle { cut } else { shift };
+            self.shift = false;
+            self.cells.fill(false);
+            self.build = 0.;
+            for (k, lit) in self.slats.iter_mut().enumerate() {
+                *lit = k < SLATS - 1 && latch(*lit, rpm, slat_threshold(k, idle, end), hyst);
+            }
+            return;
+        }
+        self.shift = self.limiter || latch(self.shift, rpm, shift, hyst);
         if shift - idle < MIN_SUN_RANGE_RPM {
             // A tiny rev range: one slat at idle, the rest by the shift fraction.
             let lit = ((rpm / shift).clamp(0.0, 1.0) * (SLATS - 1) as f32).floor() as usize;
             for (k, s) in self.slats.iter_mut().enumerate() {
-                *s = self.shift || (k <= lit && top_ok(k));
+                *s = self.shift || k <= lit;
             }
         } else {
             for (k, s) in self.slats.iter_mut().enumerate() {
-                *s = self.shift || (top_ok(k) && latch(*s, rpm, slat_threshold(k, idle, shift), hyst));
+                *s = self.shift || latch(*s, rpm, slat_threshold(k, idle, shift), hyst);
             }
         }
         for (i, c) in self.cells.iter_mut().enumerate() {
@@ -253,6 +274,8 @@ pub struct ElevationTrail {
     len: usize,
     /// Distance at the last sample, metres.
     last_at: f32,
+    packet_at: f32,
+    packet_y: f32,
     car: i32,
 }
 
@@ -263,27 +286,50 @@ impl Default for ElevationTrail {
             head: 0,
             len: 0,
             last_at: 0.0,
+            packet_at: 0.,
+            packet_y: 0.,
             car: i32::MIN,
         }
     }
 }
 
 impl ElevationTrail {
-    /// Takes this frame's elevation at `distance` metres driven; a new car clears the trail.
+    /// Insert a reading at every 5 m boundary. Carry the remainder
+    /// between packets, including when one update spans several readings.
     pub fn update(&mut self, car: i32, elevation: f32, distance: f32) {
-        if car != self.car {
-            *self = Self {
-                car,
-                last_at: distance,
-                ..Self::default()
-            };
+        if self.car != car {
+            *self = Self { car, ..Self::default() };
         }
         if !elevation.is_finite() || !distance.is_finite() {
             return;
         }
-        if self.len > 0 && (distance - self.last_at).abs() < RIDGE_STEP_M {
+        let travel = distance - self.packet_at;
+        let period = RIDGE_POINTS as f32 * RIDGE_STEP_M;
+        if self.len == 0 || travel <= -RIDGE_STEP_M || travel >= period {
+            // Do not join a different lap source or a gap longer than
+            // the whole history to the skyline we have just left.
+            self.len = 0;
+            self.head = 0;
+            self.last_at = distance;
+            self.push(elevation);
+        } else if travel < 0. {
+            // A small backwards correction is not forward distance.
             return;
+        } else if travel > 0. {
+            let count = (((distance - self.last_at) / RIDGE_STEP_M) as usize).min(RIDGE_POINTS);
+            let origin = self.last_at;
+            for i in 1..=count {
+                let at = origin + i as f32 * RIDGE_STEP_M;
+                let t = ((at - self.packet_at) / travel).clamp(0., 1.);
+                self.push(self.packet_y * (1. - t) + elevation * t);
+                self.last_at = at;
+            }
         }
+        self.packet_at = distance;
+        self.packet_y = elevation;
+    }
+
+    fn push(&mut self, elevation: f32) {
         let y = match self.newest() {
             Some(prev) => prev + (elevation - prev).clamp(-RIDGE_MAX_STEP_M, RIDGE_MAX_STEP_M),
             None => elevation,
@@ -291,7 +337,6 @@ impl ElevationTrail {
         self.samples[self.head] = y;
         self.head = (self.head + 1) % RIDGE_POINTS;
         self.len = (self.len + 1).min(RIDGE_POINTS);
-        self.last_at = distance;
     }
 
     /// The newest sample.
@@ -306,24 +351,24 @@ impl ElevationTrail {
         (k < self.len).then(|| self.samples[(self.head + RIDGE_POINTS - 1 - k) % RIDGE_POINTS])
     }
 
-    /// The ridge heights (0..1) of the [`RIDGE_SHOWN`] newest samples, oldest first, into `out`.
-    /// With fewer than two samples, or a flat road, the ridge lies low (0).
-    pub fn profile(&self, out: &mut [f32; RIDGE_SHOWN]) {
-        let n = self.len.min(RIDGE_SHOWN);
+    /// Normalize the entire 120-sample trail, with newest at the right.
+    /// Narrower views keep the highest point of each column. Missing
+    /// history stays low rather than stretching a short drive across it.
+    pub fn profile<const N: usize>(&self, out: &mut [f32; N]) {
+        out.fill(0.);
+        if self.len < 2 || N == 0 {
+            return;
+        }
         let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
-        for k in 0..n {
-            let y = self.back(k).unwrap_or(0.0);
+        for &y in &self.samples[..self.len] {
             lo = lo.min(y);
             hi = hi.max(y);
         }
         let range = (hi - lo).max(RIDGE_MIN_RANGE_M);
-        for (i, o) in out.iter_mut().enumerate() {
-            // Oldest first: index RIDGE_SHOWN - 1 is the newest sample.
-            let back = RIDGE_SHOWN - 1 - i;
-            *o = match (n >= 2, self.back(back)) {
-                (true, Some(y)) => ((y - lo) / range).clamp(0.0, 1.0),
-                _ => 0.0,
-            };
+        for k in 0..self.len {
+            let column = (RIDGE_POINTS - 1 - k) * N / RIDGE_POINTS;
+            let y = self.back(k).unwrap_or(lo);
+            out[column] = out[column].max(((y - lo) / range).clamp(0., 1.));
         }
     }
 }
@@ -850,5 +895,63 @@ mod tests {
             assert!(r <= 1.0 + 1e-4 && gg <= 1.0 + 1e-4 && b <= 1.0 + 1e-4);
         }
         assert_eq!(Phosphor::P22.show(grey), grey);
+    }
+
+    #[test]
+    fn sparse_and_frequent_elevation_packets_describe_the_same_road() {
+        fn sample(step: usize) -> ElevationTrail {
+            let mut t = ElevationTrail::default();
+            for d in (0..=714).step_by(step) {
+                t.update(14, 13. + d as f32 * 0.125, d as f32);
+            }
+            t
+        }
+        let dense = sample(1);
+        assert_eq!(dense.last_at, 710.);
+        for step in [2, 3, 6, 7, 14, 17, 21, 34, 51, 102] {
+            let sparse = sample(step);
+            assert_eq!(sparse.last_at, dense.last_at);
+            for k in 0..RIDGE_POINTS {
+                assert!(
+                    close(sparse.back(k).unwrap(), dense.back(k).unwrap(), 0.0001),
+                    "{step} m / {k}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_old_crest_reaches_the_left_edge_before_it_is_discarded() {
+        let mut t = ElevationTrail::default();
+        for i in 0..RIDGE_POINTS {
+            t.update(3, if i == 0 { 3. } else { 0. }, i as f32 * RIDGE_STEP_M);
+        }
+        let mut short = [0.; RIDGE_SHOWN];
+        t.profile(&mut short);
+        assert_eq!(short[0], 3. / RIDGE_MIN_RANGE_M);
+        assert!(short[1..].iter().all(|x| *x == 0.));
+        t.update(3, 0., 600.);
+        t.profile(&mut short);
+        assert_eq!(short, [0.; RIDGE_SHOWN]);
+    }
+
+    #[test]
+    fn distance_resets_and_invalid_samples_cannot_join_unrelated_roads() {
+        let mut t = ElevationTrail::default();
+        t.update(9, 4., 100.);
+        t.update(9, 6., 106.);
+        t.update(9, f32::NAN, 110.);
+        t.update(9, 42., f32::INFINITY);
+        t.update(9, 3., 105.);
+        assert_eq!(t.last_at, 105.);
+        assert_eq!(t.len, 2);
+        t.update(9, 100., 0.);
+        assert_eq!(t.back(1), None);
+        assert_eq!(t.newest(), Some(100.));
+        t.update(9, 8., 601.);
+        assert_eq!(t.back(1), None);
+        assert_eq!(t.newest(), Some(8.));
+        t.update(5, 8., 604.);
+        assert_eq!(t.back(1), None);
     }
 }

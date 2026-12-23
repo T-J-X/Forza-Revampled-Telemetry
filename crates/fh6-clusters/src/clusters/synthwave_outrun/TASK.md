@@ -2,31 +2,27 @@
 
 ## Now
 
-- 2026-12-22. The inherited slat drive and reflection work was saved together at ecaa047c. The old GPU result in HANDOVER.md still needs a fresh bench on this version.
-- PR 157 (draft), claude/dash-synthwave-outrun-0958a3. R4f is preserved on page 07. The reviewer held it at R0 in message 196. Its cockpit housing can proceed with a 20 px face. Source, photos, logs and proof are in D:\FH6\dashes\synthwave_outrun\boards\r4_codex, with privately archived work under archive\R4f. Keep the older branch intact and transfer only this dash to a new branch off main before ready, as agreed with the coordinator. Check that 10b28616 is absent from that branch.
-- Lead Design answered 188 and 189. The bowed 1328 x 493 picture and its reflecting shroud are allowed. Magenta belongs to the sunset. The slat ends carry the stages in white, green and red independently of the brand. Count lit slats for a colour-free reading. The shift must stay brighter than the steady limiter disc. Final visual acceptance is still due.
-
-- 8f8a041c passed GitHub, including the scan spacing, tip clearance and moving lines. The stock recipe has two unique material samples and two calculated masks. Keep the earlier build path intact while testing the new cabinet on the film rig. All glass and screens need the film comparison and explicit approval on the sheet (message 171).
-
-- The 60564120 PNGs pass after loading as sRGB. Measured ratios are 0.95963 on the bright scans and 0.44920 on the dim scans. All three primaries have equal mean and all 96 repeats agree in each field. The comparison with photo 06 is masters/r4f/mask-proof.png. The prior files are preserved under archive/mask-first-8a8d148b.
-- R4g closes the disc, steps the rev light up at shift, and places the flash above it. The limiter has a steady white gear and a double white horizon. The hood has the same 20 px face, bow and reflections as the cabinet. All studies use mph and miles. See boards/r4_codex/proof4g.
-- tube.rs uses the shared film rig, the two material scans and three groups of invisible sources for the physical reflections. Eight local tests passed. Keep both the hood and compact as studies until their design rulings. The live build still uses the previous assets. No plate has passed.
+- 23 December 2026. R0 passed for R4g cockpit and hood and R4i compact. See the board messages 217, 276, 295 and 298. Full layouts keep their 8 px limiter horizon. Compact alone uses 14 px at 0.85. Compact code follows the merge. One return per road crossing and two fixed warning bands remain required.
+- The first Blender study of d081cebe and all nine corners failed the film comparison. The full cabinet median was 0.003 and p95 was 0.009. The left inner wall was at 0.0009. Reflections hid the shape. Keep those originals in masters/v42/film-d081cebe. All lighting trials in studio1 use the old cabinet for comparison. No hardware has passed. The current recipe keeps both closed caps inside the rolled seat, exports full and bare versions at the same framing, and separates the three sources of spill. Twelve forge tests and Clippy passed. Both 4096 px stock materials and their vet records remain in masters/r4f.
+- Sixty local dash tests and Clippy passed. The R4 picture is still under test. The last step before shift and the shift itself are at the same speed and gear in check4n. The narrowest fit changed 9,040 pixels with 4,000 required. All 96 readout checks passed. The lens4M studies cover the moving road and the edge of the cover. R4L records six Penpot exports of the housing pairs and R4K has the 240 readout boxes. The historical timings in HANDOVER.md need a new bench.
+- The approved shift is brighter than the held disc. Keep the slat ends readable in white, green and red independently of the brand. Face light on source 15 lettering is settled in messages 332 and 360. Keep the original pearl with one 0.47 factor, per messages 406 and 440. Once PR 281 lands, apply it only in this dash. PR 277 owns Saira 800 and the common reader. Use type420/weight-1x.png with the next design request.
+- Draft PR 157 remains on claude/dash-synthwave-outrun-0958a3. The reference and boards are under boards/r4_codex, with the earlier rejected work under archive/R4f. Before ready, transfer only the dash files and approved common rows to a fresh branch off main as agreed in message 143. Verify 10b28616 is absent. Do not bring the earlier unrelated changes across.
 
 ## Next action
 
-Finish the R4g R0 packet and run the 4096 px P22 and ABS sources through the local lane with `--only stock`. Check both against the bases. After the tiles pass, `--only case-look` makes a cabinet proof with nine finish samples. `--only case-light` makes separate dome, cheek and sill passes. Compare first at 1:1 beside the film. Production waits for PR 268 to land and the design ruling.
+Judge port, wash, rim and shade in masters/v42/studio1/film against the film and photos 01 and 16. Transfer the light only if the rim is distinct and a soft reflection leaves the readings clear. Then test the three returns with `--only case-light` and the corrected seats with `--only case-views` and `--only case-rims`. Production waits for PR 268 on main. Send every plate together for the film, Asset check and Lead Design review under message 171.
 
 ## Left, in order
 
-### 1. Board R4g
-Lane for corrections is Penpot. See proof4g, ref4g and penpot4g. The proof includes the simulated white bonnet and the compact study at 526 × 237. A single 38 px cut flashes. The earlier blind read got gear and speed in 8 of 8. The dark limiter needed a clearer difference from shift. Look again in motion in the working build.
+### 1. R4g cockpit and hood
+See proof4g, ref4g and penpot4g. The earlier cold read got gear and speed on eight of eight. Repeat on motion with the lit and dark warning. The R4i warning and mirror studies accompany the compact packet.
 
-Done when Lead Design passes R0.
-- Done: no
+Lead Design passed both layouts with the two follow-up points in message 217.
+- Done: yes
 
 ### 2. All plates from one scene, in one Asset check request
 Lane: the 3070, a review
-ComfyUI first, in one session: phosphor grain and ABS stipple (this dash has no ComfyUI asset yet). Then the Blender scene of [SKILLS.md](SKILLS.md), parts 2 to 7. The cold reviewer called today's recess a generic plastic frame.
+The phosphor grain and ABS stipple are in masters/r4f. Continue the Blender scene of [SKILLS.md](SKILLS.md), parts 2 to 7. The cold reviewer called today's recess a generic plastic frame.
 Done when: Asset check has passed every master from one request with FG1 to FG12 answered, and Lead · Design has said yes to the plates at 1:1 beside references 01 and 16 and the film stills in `D:\FH6\shared\references\film-bar_2026-12-21\`.
 - Done: no
 
@@ -48,11 +44,11 @@ Done when: every closing line is answered, the family page describes the picture
 - Done: no
 
 ### 6. Compact layout after merge
-Use the separate compact study and its results at GT-R size. Check for an explicit R0 for that layout before implementing it.
+The compact group passed in message 276 after the GT-R and Subaru checks. Implement the approved line width and light after the merge. Repeat both cars with the final glass.
 
 ## While you wait
 
-- The tests for the two scan weights and each slat run in scene::raster. Wire that geometry to the renderer once the drawing is approved.
+- The tests for the two scan weights and each slat run in scene::raster. Carry the geometry into the pre-integration paint tests. Wire the case only after stage 4.
 - Two masks beside photo 06 passed the PNG check. Confirm the beam profile on the actual text when integrated.
 - The geometry tests cover the cap, both closed layers, the three frames and the three channels of spill. Inspect the rendered returns against 01.
 - Lay out the FG1 sheet: reference 01's tube, reference 16's recess, a film still, and a free place for our crop.

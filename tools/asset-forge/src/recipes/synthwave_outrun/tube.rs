@@ -67,6 +67,7 @@ const SIDE: usize = 112;
 const QUARTER: usize = ROOF + CORNER + SIDE;
 const COUNT: usize = QUARTER * 4;
 const GLASS: f32 = 5.25;
+const SEAT: f32 = 4.4;
 
 fn empty() -> Mesh {
     Mesh {
@@ -126,11 +127,22 @@ impl Tube {
         ([sx * ax, a], [sx * bx, b])
     }
 
+    /// Outward normal to the opening in screen pixels. The cabinet wall
+    /// slopes towards its own corner. Following that slope also for the
+    /// rim would pinch the 4.4 px seat at the top of the shallow visor.
+    fn seat(&self, i: usize, width: f32) -> Point {
+        let [x, y] = self.rails(i).0;
+        let [a, b] = self.rails((i + COUNT - 1) % COUNT).0;
+        let [c, d] = self.rails((i + 1) % COUNT).0;
+        let s = width / (c - a).hypot(d - b);
+        [x + (d - b) * s, y - (c - a) * s]
+    }
+
     /// A ray from the picture to the outer mould crosses the shadow
     /// gap, the glossy return, a rounded highlight and satin stipple.
     /// The front land of the deep tube stays 60 px ahead of the crown.
     /// All three have 20 px of face. Scale only the inner roll where the roof narrows.
-    fn mould(&self) -> Mesh {
+    fn mould(&self, cabinet: bool) -> Mesh {
         let mut m = empty();
         let mut stride = 0;
         for i in 0..COUNT {
@@ -141,37 +153,44 @@ impl Tube {
             let front = if self.hood { 24. } else { 60. };
             let land = width - 20.;
             let k = (land / 13.).clamp(0.52, 1.);
-            let mut row = Vec::with_capacity(36);
-            let mut station = |s: f32, depth: f32, mat: u8| {
-                row.push(([x + dx * (s / width), y + dy * (s / width), depth], mat));
+            let rim = self.seat(i, SEAT);
+            let mut row = Vec::with_capacity(if cabinet { 36 } else { 8 });
+            let mut station = |at: Point, depth: f32, mat: u8| {
+                row.push(([at[0], at[1], depth], mat));
             };
-            station(0., z - GLASS - 2., 0);
-            station(0., z + 0.55 * k, 0);
-            station(0.3 * k, z + 1.1 * k, 0);
-            station(1.2 * k, z + 1.45 * k, 0);
-            station(3.4 * k, z + 1.45 * k, 0);
-            station(4. * k, z + 1.8 * k, 1);
-            station(4.4 * k, z + 2.8 * k, 1);
-            let hi = front - 4. * k;
-            let lo = z + 2.8 * k;
-            for t in [0.035, 0.2, 0.45, 0.7, 0.955, 1.] {
-                station(
-                    4.4 * k + t * (land - 8.4 * k),
-                    lo + (hi - lo) * t,
-                    if t == 1. { 2 } else { 1 },
-                );
+            let at = |s: f32| [x + dx * (s / width), y + dy * (s / width)];
+            let blend = |a: Point, b: Point, t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            let start = [x, y];
+            station(start, z - GLASS - 2., 0);
+            station(start, z + 0.55 * k, 0);
+            station(blend(start, rim, 0.3 / SEAT), z + 1.1 * k, 0);
+            station(blend(start, rim, 1.2 / SEAT), z + 1.45 * k, 0);
+            station(blend(start, rim, 3.4 / SEAT), z + 1.45 * k, 0);
+            station(blend(start, rim, 4. / SEAT), z + 1.8 * k, 1);
+            station(rim, z + 2.8 * k, 1);
+            if cabinet {
+                let hi = front - 4. * k;
+                let lo = z + 2.8 * k;
+                let end = at(land - 4. * k);
+                for t in [0.035, 0.2, 0.45, 0.7, 0.955, 1.] {
+                    station(blend(rim, end, t), lo + (hi - lo) * t, if t == 1. { 2 } else { 1 });
+                }
+                for j in 1..=12 {
+                    let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_2 / 12.).sin_cos();
+                    station(at(land - 4. * k * c), hi + 4. * k * s, if j == 12 { 3 } else { 2 });
+                }
+                station(at(land + 0.7 * k), front, 3);
+                station(at(width - 3. * k), front, 3);
+                for j in 1..=8 {
+                    let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_2 / 8.).sin_cos();
+                    station(at(width - 3. * k * (1. - s)), front - 3. * k * (1. - c), 3);
+                }
+                station(at(width), -122., 3);
+            } else {
+                // Close the return behind the powder. Nothing remains
+                // outside this lip when the cabinet is off.
+                station(rim, z - GLASS - 2., 0);
             }
-            for j in 1..=12 {
-                let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_2 / 12.).sin_cos();
-                station(land - 4. * k * c, hi + 4. * k * s, if j == 12 { 3 } else { 2 });
-            }
-            station(land + 0.7 * k, front, 3);
-            station(width - 3. * k, front, 3);
-            for j in 1..=8 {
-                let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_2 / 8.).sin_cos();
-                station(width - 3. * k * (1. - s), front - 3. * k * (1. - c), 3);
-            }
-            station(width, -122., 3);
             stride = row.len();
             for (j, (v, material)) in row.into_iter().enumerate() {
                 m.verts.push(v);
@@ -192,19 +211,56 @@ impl Tube {
     /// A parallel section of the same sphere, in board coordinates. The
     /// closed shell has a narrow return beyond the visible picture. A
     /// single sheet is also used for the reflection sources in a separate
-    /// pass. Cells are at most 8 px wide in the actual cabinet.
+    /// pass. The rectangular light sources are sampled every 8 px or less.
     fn surface(&self, bounds: [f32; 4], offset: f32, thickness: f32) -> Mesh {
         let [x0, y0, x1, y1] = bounds;
         let (nx, ny) = (((x1 - x0) / 8.).ceil() as usize, ((y1 - y0) / 8.).ceil() as usize);
+        self.sheet(nx, ny, offset, thickness, |i, j| {
+            [
+                x0 + (x1 - x0) * i as f32 / nx as f32,
+                y0 + (y1 - y0) * j as f32 / ny as f32,
+            ]
+        })
+    }
+
+    /// Use the four sides of the rolled opening as the boundary curves
+    /// of a Coons patch. Both layers end inside the seal. A rectangular
+    /// sheet would protrude at all four corners with the cabinet off.
+    fn face(&self, offset: f32, thickness: f32) -> Mesh {
+        const STEP: usize = 4;
+        const CUT: usize = ROOF + CORNER / 2;
+        const NX: usize = CUT * 2 / STEP;
+        const NY: usize = (QUARTER - CUT) * 2 / STEP;
+        let rim: Vec<_> = (0..COUNT).step_by(STEP).map(|i| self.seat(i, 1.35)).collect();
+        let n = rim.len();
+        let a = rim[n - CUT / STEP];
+        let b = rim[CUT / STEP];
+        let d = rim[(2 * QUARTER - CUT) / STEP];
+        self.sheet(NX, NY, offset, thickness, |i, j| {
+            let top = rim[(n - CUT / STEP + i) % n];
+            let base = rim[(2 * QUARTER + CUT) / STEP - i];
+            let left = rim[n - CUT / STEP - j];
+            let right = rim[CUT / STEP + j];
+            let u = i as f32 / NX as f32;
+            let v = j as f32 / NY as f32;
+            // Opposite sides are mirrors in x and have the same
+            // y profile. Subtract the corners counted by both sweeps.
+            [
+                top[0] + (1. - u) * (left[0] - a[0]) + u * (right[0] - b[0]),
+                top[1] + v * (base[1] - top[1]) + right[1] - (b[1] + v * (d[1] - b[1])),
+            ]
+        })
+    }
+
+    fn sheet(&self, nx: usize, ny: usize, offset: f32, thickness: f32, at: impl Fn(usize, usize) -> Point) -> Mesh {
         let mut m = empty();
         let sheet = |x: usize, y: usize| (y * (nx + 1) + x) as u32;
         let count = ((nx + 1) * (ny + 1)) as u32;
         let closed = thickness > 0.;
         for layer in 0..=usize::from(closed) {
             for j in 0..=ny {
-                let y = y0 + (y1 - y0) * j as f32 / ny as f32;
                 for i in 0..=nx {
-                    let x = x0 + (x1 - x0) * i as f32 / nx as f32;
+                    let [x, y] = at(i, j);
                     m.verts.push([x, y, self.cap(x, y) + offset - layer as f32 * thickness]);
                     if i > 0 && j > 0 {
                         let a = layer as u32 * count;
@@ -231,7 +287,7 @@ impl Tube {
         m
     }
 
-    fn film(&self, label: &str, stock: &Path) -> Scene {
+    fn film(&self, label: &str, stock: &Path, cabinet: bool) -> Scene {
         let [w, h] = self.half;
         let frame = Frame::rect(-w, self.centre - h, w * 2., h * 2.).scaled(2.);
         let mut scene = Scene::new(&format!("synthwave_outrun_r4g_{label}"), frame);
@@ -242,16 +298,18 @@ impl Tube {
             swing: true,
             ..Passes::BEAUTY
         };
-        let shroud = vec![
+        let mut shroud = vec![
             mat::matte([0.002, 0.002, 0.002]).named("light_trap").set("spec", 0.),
             mat::matte([0.012, 0.012, 0.014]).named("abs_return").rough(0.22),
-            mat::matte([0.016, 0.017, 0.020]).named("rolled_lip").rough(0.15),
-            stock_material(stock, "abs_stipple", 0.50, 1.20, [0.23, 0.24, 0.26]),
         ];
-        scene.add(Part::mesh("moulding", [0., 0.], 0., self.mould(), shroud));
-        let e = self.edge + 2.;
-        let bounds = [-e, self.top - 2., e, self.bottom + 2.];
-        let panel = self.surface(bounds, -GLASS - 0.45, 0.7);
+        if cabinet {
+            shroud.extend([
+                mat::matte([0.016, 0.017, 0.020]).named("rolled_lip").rough(0.15),
+                stock_material(stock, "abs_stipple", 0.50, 1.20, [0.23, 0.24, 0.26]),
+            ]);
+        }
+        scene.add(Part::mesh("moulding", [0., 0.], 0., self.mould(cabinet), shroud));
+        let panel = self.face(-GLASS - 0.45, 0.7);
         scene.add(Part::mesh(
             "phosphor_bed",
             [0., 0.],
@@ -267,7 +325,7 @@ impl Tube {
             "picture_tube",
             [0., 0.],
             0.,
-            self.surface(bounds, 0., GLASS),
+            self.face(0., GLASS),
             vec![window],
         ));
         scene
@@ -352,7 +410,11 @@ fn stock_material(root: &Path, label: &str, rough: f32, grain: f32, tint: [f32; 
 
 impl View {
     pub(super) fn scene(self, stock: &Path) -> Scene {
-        self.tube().film(self.label(), stock)
+        self.tube().film(self.label(), stock, true)
+    }
+
+    pub(super) fn rim(self, stock: &Path) -> Scene {
+        self.tube().film(&format!("{}_rim", self.label()), stock, false)
     }
     pub(super) fn light(self, source: Scene) -> Scene {
         self.tube().spill(source)
@@ -365,25 +427,23 @@ pub(super) fn study(ctx: &crate::ctx::Ctx, job: &str) -> crate::error::Result<()
     use crate::error::tool_err;
     use crate::hero::ship;
     use crate::img;
-    let tiles = super::materials::masters(ctx)?;
-    for key in ["abs_stipple", "p22_powder"] {
-        for ext in [".png", "_base.png", ".vet"] {
-            if !tiles.join(format!("{key}{ext}")).is_file() {
-                return Err(tool_err("Synthwave", "finish and vet --only stock first"));
-            }
-        }
-    }
+    let tiles = super::materials::checked(ctx)?;
     let mut paths = ctx.paths.clone();
     paths.masters = None;
     let folder = ctx.scratch(super::materials::DASH)?.join("look4g");
     for view in VIEWS {
-        if job != "case-views" && view != View::Cockpit {
+        let rim = job == "case-rims";
+        if job != "case-views" && !rim && view != View::Cockpit {
             continue;
         }
-        let mut sc = view.scene(&tiles);
+        let mut sc = if rim { view.rim(&tiles) } else { view.scene(&tiles) };
         sc.samples = 40;
         sc.passes = Passes::BEAUTY;
-        let slot = folder.join(view.label());
+        let slot = if rim {
+            folder.join(format!("{}_rim", view.label()))
+        } else {
+            folder.join(view.label())
+        };
         if job == "case-light" {
             let out = view.light(sc).render(&paths, &slot.join("light"))?;
             let raw = img::load(
@@ -473,7 +533,7 @@ mod tests {
             } else {
                 assert_eq!(t.rails(ROOF).0, [t.edge - 36., t.top + 24.]);
             }
-            let m = t.mould();
+            let m = t.mould(true);
             let stride = m.verts.len() / COUNT;
             for (i, face) in m.faces.iter().enumerate() {
                 let band = i % stride;
@@ -559,6 +619,81 @@ mod tests {
             let roof = if v == View::Hood { -116. } else { -168. };
             assert_eq!(m.verts[0][1], roof);
             assert_eq!(m.verts[0][0], if v == View::Hood { -30. } else { -51. });
+        }
+    }
+
+    #[test]
+    fn the_shroud_leaves_the_rolled_seat_and_both_full_caps_in_place() {
+        for v in VIEWS {
+            let t = v.tube();
+            let full = v.scene(Path::new("stock"));
+            let bare = v.rim(Path::new("stock"));
+            assert_eq!(full.eye, bare.eye);
+            assert_eq!(full.rig, bare.rig);
+            assert_eq!(bare.parts.len(), 3);
+            assert_eq!(bare.parts[0].mats.len(), 2);
+            assert!(bare.parts[0].mats.iter().all(|m| m.v.get("texture").is_none()));
+            fn mesh(scene: &Scene, i: usize) -> &Mesh {
+                match &scene.parts[i].shape {
+                    Shape::Mesh(m) => m,
+                    _ => panic!("missing tube mesh"),
+                }
+            }
+            let complete = mesh(&full, 0);
+            let rim = mesh(&bare, 0);
+            let long = complete.verts.len() / COUNT;
+            assert_eq!(rim.verts.len(), 8 * COUNT);
+            for i in 0..COUNT {
+                let full_section = &complete.verts[i * long..(i + 1) * long];
+                let section = &rim.verts[i * 8..(i + 1) * 8];
+                assert_eq!(section[..7], full_section[..7]);
+                assert_eq!(section[6][..2], section[7][..2]);
+                let x = section[6][0] - section[0][0];
+                let y = section[6][1] - section[0][1];
+                assert!((x.hypot(y) - SEAT).abs() < 0.0002);
+                assert_eq!(section[7][2], section[0][2]);
+            }
+            for n in [1, 2] {
+                let layer = mesh(&bare, n);
+                let reference = mesh(&full, n);
+                assert_eq!(layer.verts, reference.verts);
+                assert_eq!(layer.faces, reference.faces);
+                let front = layer.verts.len() / 2;
+                // The two broad surfaces use opposite winding. The
+                // perimeter quads bridge them without a gap.
+                let mut count = 0;
+                for face in &layer.faces {
+                    if !face.iter().all(|&j| (j as usize) < front) {
+                        continue;
+                    }
+                    count += 1;
+                    for i in 0..4 {
+                        let point = |k: usize| layer.verts[face[(i + k) % 4] as usize];
+                        let ([x, y, _], [a, b, _], [c, d, _]) = (point(0), point(3), point(1));
+                        let area = (a - x) * (d - y) - (c - x) * (b - y);
+                        assert!(area > 0.25, "{v:?} inverted or collapsed cap near {x}, {y}");
+                    }
+                }
+                assert_eq!(count, 180 * 76);
+                // Start at the crown, follow each edge and recover all
+                // 512 measured points under the seal.
+                for i in (0..COUNT).step_by(4) {
+                    let [x, y] = t.seat(i, 1.35);
+                    let point = if i <= 360 {
+                        90 + i / 4
+                    } else if i <= 664 {
+                        (i - 360) / 4 * 181 + 180
+                    } else if i <= 1384 {
+                        76 * 181 + (1384 - i) / 4
+                    } else if i <= 1688 {
+                        (1688 - i) / 4 * 181
+                    } else {
+                        (i - 1688) / 4
+                    };
+                    let [a, b, _] = layer.verts[point];
+                    assert!((a - x).hypot(b - y) < 0.0003, "{v:?} {i}: {a},{b} vs {x},{y}");
+                }
+            }
         }
     }
 }

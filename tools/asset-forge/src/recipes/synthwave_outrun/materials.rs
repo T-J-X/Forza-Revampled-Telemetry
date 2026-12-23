@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 
 pub(super) const DASH: &str = "synthwave_outrun";
 
-const P22: Recipe = Recipe {
+pub(super) const FIELDS: [(&str, f32); 2] = [("bright", 0.88), ("dim", 0.25)];
+
+pub(super) const P22: Recipe = Recipe {
     name: "p22_powder",
     prompt: "material scan, very fine settled mineral phosphor powder, a uniform matte deposit of \
              tiny pale grey crystals, dense dry granular surface, delicate stochastic speckle, \
@@ -18,7 +20,7 @@ const P22: Recipe = Recipe {
     seed: 224_031,
 };
 
-const ABS: Recipe = Recipe {
+pub(super) const ABS: Recipe = Recipe {
     name: "abs_stipple",
     prompt: "macro material scan of graphite black injection moulded ABS plastic, fine shallow \
              evenly distributed mould stipple, small rounded random dimples in satin charcoal, \
@@ -51,6 +53,24 @@ pub(super) fn masters(ctx: &Ctx) -> Result<PathBuf> {
     Ok(folder)
 }
 
+/// A Blender pass may only use the same two masters that were reviewed.
+/// Keep the Comfy queue separate even if a tile has gone missing.
+pub(super) fn checked(ctx: &Ctx) -> Result<PathBuf> {
+    let folder = masters(ctx)?;
+    for item in [&ABS, &P22] {
+        for ext in [".png", "_base.png", ".vet"] {
+            let path = folder.join(format!("{}{ext}", item.name));
+            if !path.is_file() {
+                return Err(tool_err(
+                    "Synthwave",
+                    format!("missing {}. Finish and vet --only stock first", path.display()),
+                ));
+            }
+        }
+    }
+    Ok(folder)
+}
+
 pub(super) fn prepare(ctx: &Ctx, what: &str) -> Result<()> {
     let folder = masters(ctx)?;
     if matches!(what, "stock" | "powder") {
@@ -60,7 +80,7 @@ pub(super) fn prepare(ctx: &Ctx, what: &str) -> Result<()> {
         stock(ctx, &ABS, &folder)?;
     }
     if matches!(what, "stock" | "mask-proof") {
-        for (name, drive) in [("bright", 0.88), ("dim", 0.25)] {
+        for (name, drive) in FIELDS {
             let mask = display_mask(drive);
             let path = folder.join(format!("slot_{name}.png"));
             img::save_png(&mask, &path, false, true)?;
@@ -122,7 +142,7 @@ fn mask_tile(drive: f32) -> Img {
 
 /// The sampler reads an sRGB image. The PNG writer only attaches a
 /// colour-space tag. Convert the linear coefficients exactly once here.
-fn display_mask(drive: f32) -> Img {
+pub(super) fn display_mask(drive: f32) -> Img {
     let mut im = mask_tile(drive);
     for c in &mut im.data {
         *c = img::srgb_encode(*c);

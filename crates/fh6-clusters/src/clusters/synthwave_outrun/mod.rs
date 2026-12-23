@@ -58,11 +58,21 @@
 //! | Z4 | ODO, LAP | baseline 187, cap 32, x −680 and 680 | baseline 148, cap 35, x ±830 on black plates |
 //! | Z4 | ridge | x ±(200..700), up to 40 px | x ±(200..850), up to 34 px |
 //! | Z5 | logo | (−684, −293) 220 × 36 | (−834, −207) 200 × 30 |
+mod counters;
 mod scene;
+
+// Record R4 tube light in the kit before fitting the signed housings.
+#[cfg(test)]
+mod landscape;
+#[cfg(test)]
+mod readings;
+#[cfg(test)]
+mod tube;
 
 use std::fmt::Write as _;
 
 use crate::common::bezel::on_screen;
+use crate::common::face_light::{self, FaceLight};
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::speed::TabularSpeed;
@@ -71,10 +81,9 @@ use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis,
-    ImageId, ImagePaint, LayerOptions, Layout, LimiterStyle, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect,
-    Shape, Signals, Smoothed, SpeedUnit, Spread, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign,
-    Vec2, View,
+    vec2, Affine, Align, BlendMode, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, ImageId,
+    ImagePaint, LayerOptions, Layout, LimiterStyle, Logo, Painter, Palette, PaletteSource, Rect, Shape, Signals,
+    Smoothed, SpeedUnit, Spread, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use scene::{
     cross_lines, curve_shift, halo_diameter, kappa, line_offset, spot_width, Bezel, ElevationTrail, FaceGlass, Finish,
@@ -165,10 +174,6 @@ const PARKED_MS: f32 = 0.3;
 const KAPPA_TAU: f32 = 0.15;
 /// A gap in `dt` longer than this (s) means the stream paused: the gear snaps.
 const RESUME_DT: f32 = 0.09;
-/// The power readout's hysteresis (display units) and watts per horsepower.
-const POWER_STEP: f32 = 5.0;
-/// See [`POWER_STEP`].
-const W_PER_HP: f32 = 745.7;
 /// Samples along each lane line, from the screen's bottom edge to the far ground.
 const RADIAL_SAMPLES: usize = 8;
 /// See [`RADIAL_SAMPLES`].
@@ -485,6 +490,7 @@ pub struct SynthwaveOutrun {
     view: View,
     opts: Options,
     housing: bool,
+    face: FaceLight,
     staging: RevStaging,
     strobe: StrobeClock,
     limiter_style: LimiterStyle,
@@ -497,18 +503,13 @@ pub struct SynthwaveOutrun {
     light_moving: bool,
     /// The grid's scroll (m), wrapped at [`DISTANCE_WRAP_M`].
     distance: f32,
-    /// The speed integrated since the dash was built (m).
-    trip: f64,
-    /// The ODO's distance (m): the packet's distance travelled when it runs, else the trip.
-    odo_m: f64,
+    #[cfg(test)]
+    road_contrast: f32,
+    counters: counters::Counters,
     kappa: Smoothed<f32>,
     kappa_moving: bool,
     trail: ElevationTrail,
     ridge: [f32; RIDGE_SHOWN],
-    power: Hysteresis,
-    power_value: i64,
-    /// The current lap time (s), 0 when no lap runs.
-    lap_s: f32,
     /// Time since the boot started (s), [`BOOT_S`] once done.
     boot: f32,
     /// Time parked (s).
@@ -568,6 +569,7 @@ impl SynthwaveOutrun {
             view: View::Cockpit,
             opts: Options::default(),
             housing: true,
+            face: FaceLight::Real,
             staging: RevStaging::default(),
             strobe: StrobeClock::default(),
             limiter_style: LimiterStyle::default(),
@@ -578,15 +580,13 @@ impl SynthwaveOutrun {
             light: VirtualLight::new(t),
             light_moving: false,
             distance: 0.0,
-            trip: 0.0,
-            odo_m: 0.0,
+            #[cfg(test)]
+            road_contrast: 1.,
+            counters: counters::Counters::default(),
             kappa: Smoothed::new(0.0, KAPPA_TAU),
             kappa_moving: false,
             trail: ElevationTrail::default(),
             ridge: [0.0; RIDGE_SHOWN],
-            power: Hysteresis::new(0.0, POWER_STEP),
-            power_value: 0,
-            lap_s: 0.0,
             boot: BOOT_S,
             parked: 0.0,
             fresh: true,
@@ -660,13 +660,23 @@ impl SynthwaveOutrun {
     fn update_motion(&mut self, input: &FrameInput<'_>, dt: f32) {
         let sig = &self.sig;
         let v = finite_or(input.telemetry.velocity_z, 0.0);
-        self.distance = (self.distance + v * dt).rem_euclid(DISTANCE_WRAP_M);
         let speed = finite_or(sig.speed_ms, 0.0).abs();
-        self.trip += f64::from(speed * dt);
+        if !sig.race_on {
+            self.kappa_moving = false;
+            return;
+        }
+        #[cfg(test)]
+        {
+            self.road_contrast = scene::road::moving_contrast(if speed >= PARKED_MS { v } else { 0. }, dt);
+        }
+        if speed >= PARKED_MS {
+            self.distance = (self.distance + v * dt).rem_euclid(DISTANCE_WRAP_M);
+        }
         let target = kappa(sig.yaw_rate, sig.speed_ms);
         let k = self.kappa.update(target, dt);
         self.kappa_moving = (k - target).abs() > 1e-5;
-        self.trail.update(sig.car_ordinal, sig.position[1], self.trip as f32);
+        self.trail
+            .update(sig.car_ordinal, sig.position[1], self.counters.metres as f32);
         self.trail.profile(&mut self.ridge);
         self.parked = if speed < PARKED_MS {
             (self.parked + dt).min(STANDBY_AFTER_S + STANDBY_RAMP_S + 1.0)
@@ -674,29 +684,37 @@ impl SynthwaveOutrun {
             0.0
         };
     }
+}
 
-    /// Power, the lap time and the ODO's distance.
-    fn update_readouts(&mut self, input: &FrameInput<'_>) {
-        let watts = finite_or(input.telemetry.power_watts, 0.0).max(0.0);
-        let shown = match self.sig.power_unit {
-            PowerUnit::Hp => watts / W_PER_HP,
-            PowerUnit::Kw => watts / 1000.0,
-        };
-        self.power_value = self.power.update(shown).clamp(0, 9999);
-        let lap = finite_or(input.telemetry.current_lap, 0.0);
-        self.lap_s = if lap > 0.0 { lap.min(5999.99) } else { 0.0 };
-        let d = finite_or(input.telemetry.distance_traveled, 0.0);
-        self.odo_m = if d > 0.0 { f64::from(d) } else { self.trip };
+/// Enter the selected gear immediately when an upshift cue would be
+/// misleading. Snapping clears an earlier shift's streak on this frame.
+fn advance_gear(gear: &mut HeroGear, sig: &Signals, discontinuity: bool, dt: f32) {
+    if discontinuity || sig.no_shift_cue {
+        gear.snap(sig.gear);
+    } else {
+        gear.update(sig.gear, 0., dt);
     }
 }
 
 impl Cluster for SynthwaveOutrun {
     fn update(&mut self, input: &FrameInput<'_>) {
-        let dt = input.dt.max(0.0);
+        let dt = finite_or(input.dt, 0.).max(0.0);
         let sig = *input.signals;
         // A fresh build (a view switch rebuilds the dash), a race edge or a gap in the stream
         // shows the engaged gear at rest.
-        let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
+        let car_changed = sig.car_ordinal != self.sig.car_ordinal;
+        let snap = self.fresh || car_changed || sig.race_on != self.sig.race_on || dt >= RESUME_DT;
+        if car_changed {
+            self.distance = 0.;
+            #[cfg(test)]
+            {
+                self.road_contrast = 1.;
+            }
+            self.parked = 0.;
+            self.staging = RevStaging::default();
+            self.kappa = Smoothed::new(0., KAPPA_TAU);
+            self.kappa_moving = false;
+        }
         // The boot plays when the race starts again (the menu closes), never on a fresh build.
         self.boot = if self.fresh {
             BOOT_S
@@ -711,6 +729,7 @@ impl Cluster for SynthwaveOutrun {
         self.reduced_flash = input.reduced_flash;
         self.view = input.view;
         self.opts = Options::from_config(input.config);
+        self.face = face_light::chosen(input.config, ClusterTheme::SynthwaveOutrun);
         self.housing = crate::housing::shown(input.config, ClusterTheme::SynthwaveOutrun);
         self.pal = match input.palette.source {
             PaletteSource::Factory | PaletteSource::Family => self.own_pal,
@@ -725,15 +744,12 @@ impl Cluster for SynthwaveOutrun {
             .update(&sig, self.pal.stages[0], input.tokens.rev_stages.hysteresis_rpm);
         self.limiter_style = input.limiter_style;
         self.strobe.update(sig.limiter_light_on(input.limiter_style), dt);
-        if snap {
-            self.gear.snap(sig.gear);
-        } else {
-            // Only the lamp modulates. Keep gear entry motion without the independent glyph pulse.
-            self.gear.update(sig.gear, 0.0, dt);
-        }
+        advance_gear(&mut self.gear, &sig, snap, dt);
         self.speed.update(sig.speed);
-        self.update_motion(input, dt);
-        self.update_readouts(input);
+        let data = input.telemetry;
+        self.counters
+            .update(&sig, data.distance_traveled, data.current_lap, data.power_watts);
+        self.update_motion(input, if snap { 0. } else { dt });
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
@@ -919,7 +935,11 @@ impl SynthwaveOutrun {
     /// shift point.
     fn draw_sun_lit(&self, p: &mut Painter<'_>, g: &Geo) {
         let build = self.staging.build;
-        let level = slat_level(self.staging.slats.iter().filter(|&&lit| lit).count());
+        let level = if self.staging.reading_only {
+            slat_level(1)
+        } else {
+            slat_level(self.staging.slats.iter().filter(|&&lit| lit).count())
+        };
         for k in 0..boot_slats(self.boot) {
             if !self.staging.slats[k] {
                 continue;
@@ -1078,29 +1098,15 @@ impl SynthwaveOutrun {
                 .tracking(HUD_TRACKING)
         };
         let mut s = StackStr::<32>::new();
-        let (div, unit) = match self.sig.unit {
-            SpeedUnit::Kmh => (1000.0, "km"),
-            SpeedUnit::Mph => (1609.344, "mi"),
-        };
-        let odo = (self.odo_m / div).clamp(0.0, 9999.9);
-        // A formatting error only shortens the readout; it never stops the frame.
-        let _ = write!(s, "ODO {odo:06.1} {unit}");
+        let _ = write!(s, "ODO {}", self.counters.distance(self.sig.unit).as_str());
         p.text(
             vec2(g.odo_x, g.hud_y),
             s.as_str(),
             &style(Align::Left, odo_ink(&self.pal)),
         );
         s.clear();
-        if self.lap_s > 0.0 {
-            let cs = (self.lap_s * 100.0).floor() as u32;
-            let _ = write!(s, "LAP {}'{:02}\"{:02}", cs / 6000, (cs / 100) % 60, cs % 100);
-        } else {
-            let unit = match self.sig.power_unit {
-                PowerUnit::Hp => "hp",
-                PowerUnit::Kw => "kW",
-            };
-            let _ = write!(s, "PWR {} {unit}", self.power_value);
-        }
+        let (label, value) = self.counters.right();
+        let _ = write!(s, "{label} {}", value.as_str());
         p.text(
             vec2(g.lap_x, g.hud_y),
             s.as_str(),
@@ -1441,6 +1447,31 @@ mod tests {
         assert!((p.x + 700.0).abs() < 1e-3 && (p.y - 80.0).abs() < 1e-3, "{p:?}");
         assert_eq!(q, b);
         assert!(clip_x(vec2(800.0, 0.0), vec2(900.0, 50.0), -700.0, 700.0).is_none());
+    }
+
+    #[test]
+    fn the_gear_and_horizon_have_no_entry_pulse_with_the_shared_cue_disabled() {
+        use fh6_kit::Gear;
+        let mut gear = HeroGear::new(&Tokens::default());
+        let mut sig = Signals {
+            gear: Gear::Forward(4),
+            ..Signals::default()
+        };
+        advance_gear(&mut gear, &sig, true, 0.);
+        sig.gear = Gear::Forward(5);
+        advance_gear(&mut gear, &sig, false, 1. / 60.);
+        assert!(gear.was_upshift());
+        sig.gear = Gear::Forward(6);
+        sig.no_shift_cue = true;
+        for i in 0..180 {
+            sig.on_limiter = i >= 60;
+            sig.limiter_held = i >= 60;
+            advance_gear(&mut gear, &sig, false, 1. / 60.);
+            assert_eq!(gear.gear(), sig.gear);
+            assert!(!gear.was_upshift());
+            assert_eq!((gear.flash(), gear.pulse()), (0., 0.));
+            assert!(gear.since_change() > PULSE_S);
+        }
     }
 
     #[test]
