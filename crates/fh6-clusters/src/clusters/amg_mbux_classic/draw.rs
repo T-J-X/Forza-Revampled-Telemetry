@@ -60,9 +60,10 @@ const UNIT_OVER_Y: f32 = -92.0;
 const UNIT_UNDER_Y: f32 = 76.0;
 /// The light of the sky under the page's upper line. The lower one stands on black.
 const SKY: f32 = 0.0205;
-/// What a lit gauge throws on the rim round it: how much of its light, and how far (dial units).
-const ROD_SPILL: f32 = 0.045;
-const ROD_SPREAD: f32 = 3.6;
+/// What a lit gauge throws on the rim round it: how much of its light, and how far (dial units), both
+/// fitted to the board's blurred copy of the rod.
+const ROD_SPILL: f32 = 0.021;
+const ROD_SPREAD: f32 = 2.8;
 /// The page's title stands over its upper line.
 const TITLE_Y: f32 = -198.0;
 /// The menu's rows; the Trip page is the one the driver is on.
