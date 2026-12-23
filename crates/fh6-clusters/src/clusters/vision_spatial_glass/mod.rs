@@ -161,8 +161,8 @@ const NUMERAL_CAP: f32 = 28.0;
 const WING_THICK: f32 = 20.0;
 /// See `WING_THICK`.
 const PUCK_THICK: f32 = 16.0;
-/// A tabular digit's advance, as a fraction of the cap height (the display face's figures).
-const NUMERAL_ADVANCE: f32 = 0.62;
+/// The widest digit's ink, as a fraction of the cap height (Outfit's 0).
+const NUMERAL_ADVANCE: f32 = 0.82;
 /// The least clear space between two wing numerals (px).
 const NUMERAL_GAP: f32 = 12.0;
 /// The wings' rpm ribbons (board v5): light under the glass, filling outward from the pane. The
@@ -640,7 +640,6 @@ pub struct VisionSpatialGlass {
     fresh: bool,
     logo: Logo,
     environment: Option<ImageId>,
-    label_cap: f32,
     calm: bool,
 }
 
@@ -702,7 +701,6 @@ impl VisionSpatialGlass {
             fresh: true,
             logo: Logo::default(),
             environment,
-            label_cap: LABEL_CAP,
             calm: false,
         }
     }
@@ -796,7 +794,7 @@ impl Cluster for VisionSpatialGlass {
         let sig = *input.signals;
         // Back after a gap (the host skips `update` while the dash is hidden for a menu, a pause
         // or the OSD), or across a race edge: take the car as it is, as on the first frame, so a
-        // gear changed while hidden does not replay the upshift hop, warp and gear entry.
+        // gear changed while hidden does not replay the upshift hop and warp.
         let resume = resumes(self.fresh, self.sig.race_on, sig.race_on, input.dt);
         if sig.race_on && !self.sig.race_on && !self.show.running() {
             self.show.restart();
@@ -1283,21 +1281,18 @@ impl VisionSpatialGlass {
         let speed_at = vec2(dx, g.speed_baseline - g.speed_cap * 0.5);
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(pal.roles.ink)
-            .align(Align::Center, VAlign::CapMiddle)
+            .align(Align::Right, VAlign::CapMiddle)
             .set_figures();
         // One figure on the gear's axis, and its unit on the same baseline just right of it, in
-        // the static ink. Both move only when the speed gains or loses a digit, and at 200.
+        // the static ink. The last digit and the unit move only when the speed gains or loses a
+        // digit.
         let speed = self.speed.value();
-        p.number(speed_at, speed, 3, &digits, None);
-        let width = p.fonts().set_width(speed, &digits);
-        let unit = TextStyle::new(self.faces.label, self.label_cap)
+        let right = speed_at.x + p.fonts().set_room(speed, &digits) * 0.5;
+        p.number(vec2(right, speed_at.y), speed, 3, &digits, None);
+        let unit = TextStyle::new(self.faces.label, LABEL_CAP)
             .paint(static_ink(pal.roles.ink, 1.0))
             .align(Align::Left, VAlign::Baseline);
-        p.text(
-            vec2(speed_at.x + width * 0.5 + 12.0, g.speed_baseline),
-            self.sig.unit.label_lower(),
-            &unit,
-        );
+        p.text(vec2(right + 12.0, g.speed_baseline), self.sig.unit.label_lower(), &unit);
     }
 
     /// Rank 4 under the puck: a tilted reference ring (felt G tilts the puck as a gimbal), the
@@ -1560,21 +1555,22 @@ impl VisionSpatialGlass {
             } else {
                 ink
             };
-            let style = numeral.paint(paint).set_figures();
+            // Set digits bring air of their own: without the cells' tracking.
+            let style = numeral.paint(paint).tracking(0.0).set_figures();
             // Both digits of a car that revs past 10 000 ("12", not "2").
             let cells = if n < 10 { 1 } else { 2 };
             for sign in [-1.0, 1.0] {
                 p.number(vec2(x * -sign + dx, g.numeral_y), n, cells, &style, None);
             }
         }
-        let label = TextStyle::new(self.faces.label, self.label_cap)
+        let label = TextStyle::new(self.faces.label, LABEL_CAP)
             .paint(ink)
             .align(Align::Center, VAlign::CapMiddle);
         p.text(vec2(g.label_x + dx, g.label_y), "rpm \u{d7}1000", &label);
         let style = LogoStyle {
             tint: ink,
             text: ink.into(),
-            cap: self.label_cap,
+            cap: LABEL_CAP,
             ..LogoStyle::new(self.faces.wide)
         };
         logo::draw(

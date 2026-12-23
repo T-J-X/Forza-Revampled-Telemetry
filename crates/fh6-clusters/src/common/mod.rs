@@ -332,7 +332,15 @@ impl GearGlyph {
             let style = TextStyle::new(font, cap)
                 .paint(color)
                 .align(Align::Center, VAlign::CapMiddle);
-            p.text(vec2(0.0, 0.0), self.gear.label(), &style);
+            match self.gear {
+                // Its two digits stand as close as those of the speed.
+                Gear::Forward(n) if n > 9 => {
+                    p.number(vec2(0.0, 0.0), i64::from(n), 2, &style.set_figures(), None);
+                }
+                gear => {
+                    p.text(vec2(0.0, 0.0), gear.label(), &style);
+                }
+            }
         });
     }
 }

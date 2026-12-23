@@ -177,25 +177,6 @@ pub fn keyline_text(p: &mut Painter<'_>, pos: Vec2, text: &str, style: &TextStyl
     }
 }
 
-/// [`keyline_text`] for a tabular number of `cells` cells.
-pub fn keyline_number(
-    p: &mut Painter<'_>,
-    pos: Vec2,
-    value: i64,
-    cells: u8,
-    style: &TextStyle,
-    black: Color,
-    keyline: Keyline,
-) {
-    let width = keyline_width(style.cap);
-    for &(n, k, alpha) in keyline.rings() {
-        let key = style.paint(black.with_alpha(alpha));
-        for i in 0..n {
-            p.number(pos + keyline_offset(i, n, width * k), value, cells, &key, None);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

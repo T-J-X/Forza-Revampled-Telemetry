@@ -18,7 +18,7 @@
 //! | Tunnel walls | from (0, −60) r 64 out to (0, −36) r 202 | 12 ring bands | rank 3: the rev counter, a red halftone lit far to near; the near three hot near the shift point and pale from it on |
 //! | Road | trapezoid y −58 .. 200, half widths 44 .. 214 | – | the road out of the tunnel with lane dashes, the car's logo painted on it; near the limiter its light runs from the horizon to the driver |
 //! | Crescents | round (0, −36), r 300 | lunes 76 px wide, ±60° | rank 5: emissive red halftone, their light following the throttle |
-//! | Speed | (0, −192) | cap 62 | rank 2: the speed, its unit under it |
+//! | Speed | (0, −186) | cap 58 | rank 2: the speed, its unit under it |
 //! | rpm | (0, 36) on the road | cap 46 | the rpm figure, held by 100 |
 //! | Side scales | r 312 .. 392 round the tunnel centre, 150° .. 216° (mirrored right) | 21 ticks | rank 4: torque (left) and power (right), a live fill and a pointer, each value under its scale |
 //! | G-Force | (−500, −52) | r 76 | rank 4: the lit red dish under a smoked lens, the felt force as a hot dot with a short trail |
@@ -527,7 +527,7 @@ impl Cluster for AmgMbuxSuperscreen {
         }
         self.display = input.fonts.display;
         // Back after a gap (the host skips `update` while the dash is hidden), or the first
-        // frame: take the car as it is, so nothing replays (no ring sweep, gear entry or ring).
+        // frame: take the car as it is, so nothing replays (no ring sweep or upshift ring).
         let resume = self.fresh || dt >= RESUME_DT;
         self.fresh = false;
         self.reduced_flash = input.reduced_flash;
@@ -1384,7 +1384,7 @@ impl AmgMbuxSuperscreen {
         style.slant = NUMERAL_SLANT;
         // Half the gear's width at its foot, which leans away to the left: one digit, or two for
         // the 10th gear.
-        let half = g.gear_cap * (if n >= 10 { 0.74 } else { 0.42 } + NUMERAL_SLANT * 0.5);
+        let half = g.gear_cap * (if n >= 10 { 0.67 } else { 0.42 } + NUMERAL_SLANT * 0.5);
         let x = g.gear.x - half - g.m_gap;
         let y = g.gear.y + (g.gear_cap - g.m_cap) * 0.5;
         p.text(vec2(x, y), "M", &style);
@@ -1423,7 +1423,8 @@ impl AmgMbuxSuperscreen {
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
-        let mut unit = TextStyle::new(self.faces.numerals, g.speed_unit_cap)
+        // As heavy as the gear: in the speed's thinner weight it was lost at a glance.
+        let mut unit = TextStyle::new(self.faces.gear, g.speed_unit_cap)
             .paint(static_ink(pal.roles.ink, STATIC_LUMA))
             .align(Align::Center, VAlign::CapMiddle);
         unit.slant = NUMERAL_SLANT;
@@ -1449,7 +1450,8 @@ impl AmgMbuxSuperscreen {
         // steady hot underline under the unit says so (a thin strip, no flash).
         if self.drive.held {
             let w = g.rpm_cap * 1.6;
-            let y = g.rpm_unit.y + g.unit_cap * 0.5 + 5.0;
+            // Clear of the tail of the p.
+            let y = g.rpm_unit.y + g.unit_cap * 0.5 + 11.0;
             p.fill(
                 &Shape::round_rect(
                     Rect::from_points(vec2(g.rpm.x - w * 0.5, y), vec2(g.rpm.x + w * 0.5, y + 3.0)),

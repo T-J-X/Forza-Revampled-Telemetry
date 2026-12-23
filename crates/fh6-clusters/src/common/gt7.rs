@@ -30,12 +30,15 @@ pub struct Edge {
 /// The speed and the gear of a GT7 dash: the game's own wide digits ([`wide_digits`]), or the
 /// driver's display font when one is picked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Figures(pub Option<FontId>);
+pub struct WideFigures(pub Option<FontId>);
 
-impl Figures {
+impl WideFigures {
     /// Draws the whole number `value` with at most `cells` digits, its top right corner at `at`. A
     /// driver's font wider than the game's digits is set smaller, so it keeps their room.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the arguments of `Painter::number` and an edge"
+    )]
     pub fn number(
         self,
         p: &mut Painter<'_>,

@@ -480,9 +480,10 @@ impl<'f> Painter<'f> {
     /// `pos` is the field's anchor per `style.align`. Allocation-free.
     ///
     /// With [`Figures::Set`](crate::text::Figures::Set) the digits stand by their ink with the same
-    /// air between them, only the last one in a cell of the widest digit: `pos` anchors the figure
-    /// itself, there is no ghost, and the rectangle returned is
-    /// [`Fonts::set_width`](crate::Fonts::set_width) wide. Right-aligned, the last digit never moves.
+    /// air between them, the last one at the left of a cell of the widest digit: `pos` anchors the
+    /// figure itself, there is no ghost, and the rectangle returned is
+    /// [`Fonts::set_width`](crate::Fonts::set_width) wide. Right-aligned, the last digit never moves;
+    /// centred, it steps only where [`Fonts::set_room`](crate::Fonts::set_room) does.
     pub fn number(&mut self, pos: Vec2, value: i64, cells: u8, style: &TextStyle, ghost: Option<Paint>) -> Rect {
         let mut buf = [0u8; 24];
         let text = format_int(value, &mut buf);
@@ -524,7 +525,7 @@ impl<'f> Painter<'f> {
         let width = self.fonts.set_width(value, style);
         let right = match style.align {
             crate::text::Align::Left => pos.x + width,
-            crate::text::Align::Center => pos.x + width * 0.5,
+            crate::text::Align::Center => pos.x + self.fonts.set_room(value, style) * 0.5,
             crate::text::Align::Right => pos.x,
         };
         let mut own = *style;
@@ -532,19 +533,17 @@ impl<'f> Painter<'f> {
         own.align = crate::text::Align::Left;
         let air = self.fonts.set_air(style);
         let cell = self.fonts.set_field(1, style);
-        // From the last digit, centred in a cell of the widest one, back to the first.
+        // From the last digit, at the left of a cell of the widest one, back to the first: every gap
+        // is the same, before a last 1 too (centred there, 121 read as 12 1).
         let mut x = right - cell;
         let mut field = Rect::from_points(vec2(right - width, pos.y), vec2(right, pos.y));
         for i in (0..digits.len()).rev() {
             let one = digits.get(i..i + 1).unwrap_or_default();
             let (bearing, ink) = self.fonts.set_ink(one, style);
-            let at = if i + 1 == digits.len() {
-                x + (cell - ink) * 0.5
-            } else {
+            if i + 1 < digits.len() {
                 x -= ink + air;
-                x
-            };
-            let r = self.text(vec2(at - bearing, pos.y), one, &own);
+            }
+            let r = self.text(vec2(x - bearing, pos.y), one, &own);
             field.min.y = field.min.y.min(r.min.y);
             field.max.y = field.max.y.max(r.max.y);
         }

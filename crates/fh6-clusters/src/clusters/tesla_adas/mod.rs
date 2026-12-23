@@ -400,6 +400,8 @@ impl LapTimer {
 #[derive(Debug, Clone)]
 pub struct TeslaAdas {
     faces: Faces,
+    /// The faces of the design, for the way back from a picked font.
+    own_faces: Faces,
     palette: Palette,
     view: View,
     logo: Logo,
@@ -455,6 +457,7 @@ impl TeslaAdas {
         let sprites = scene::load_sprites(setup);
         Self {
             faces,
+            own_faces: faces,
             palette: Palette::family(t, "adasHud"),
             view: View::Cockpit,
             logo: Logo::default(),
@@ -494,10 +497,19 @@ impl Cluster for TeslaAdas {
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        if input.fonts.display != self.faces.role_display {
-            self.faces.gear = input.fonts.display;
-            self.faces.figure = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+        // A picked font drives the numerals; going back to the default restores the dash's own.
+        let picked = input.fonts.display;
+        if picked != self.faces.role_display {
+            self.faces = if picked == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: picked,
+                    figure: picked,
+                    role_display: picked,
+                    ..self.own_faces
+                }
+            };
         }
 
         // A steady shift lamp from the shift point and nothing of the shift in the top gear (car-aware

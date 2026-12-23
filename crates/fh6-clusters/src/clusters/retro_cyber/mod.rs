@@ -943,6 +943,8 @@ const MAKER: &str = "Toyota";
 #[derive(Debug, Clone)]
 pub struct RetroCyber {
     faces: Faces,
+    /// The faces of the design, for the way back from a picked font.
+    own_faces: Faces,
     sig: Signals,
     palette: Palette,
     view: View,
@@ -1038,6 +1040,7 @@ impl RetroCyber {
         let scale = Scale::new(8000.0, 7760.0, palette.stages[0]);
         Self {
             faces,
+            own_faces: faces,
             sig: Signals::default(),
             palette,
             view: View::Cockpit,
@@ -1119,9 +1122,18 @@ impl Cluster for RetroCyber {
         self.sig = sig;
         self.palette = *input.palette;
         self.view = input.view;
-        if input.fonts.display != self.faces.role_display {
-            self.faces.label = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+        // A picked font drives the print; going back to the default restores the dash's own.
+        let picked = input.fonts.display;
+        if picked != self.faces.role_display {
+            self.faces = if picked == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    label: picked,
+                    role_display: picked,
+                    ..self.own_faces
+                }
+            };
         }
         self.faces.wide = input.fonts.wide;
         if self.logo != *input.logo {
@@ -1639,7 +1651,6 @@ impl RetroCyber {
 
         let small = TextStyle::new(self.faces.label, g.figure_cap)
             .paint(ink)
-            .tracking(0.08)
             .align(Align::Left, VAlign::CapTop);
         let legend_y = g.centre.min.y + g.figure_cap * 1.4;
         p.text(vec2(g.tach_x.0, legend_y), "TACH \u{d7}1000r/min", &small);
@@ -1650,7 +1661,6 @@ impl RetroCyber {
         let sg = Seg7Geometry::new(g.speed_cap);
         let unit = TextStyle::new(self.faces.label, g.figure_cap * 1.3)
             .paint(ink)
-            .tracking(0.06)
             .align(Align::Left, VAlign::Baseline);
         let speed_right = g.speed.x + sg.advance() * 1.5 + 6.0;
         p.text(
@@ -1706,12 +1716,10 @@ impl RetroCyber {
         // Labels along the lens's lower band.
         let label = TextStyle::new(self.faces.label, g.label_cap)
             .paint(ink)
-            .tracking(0.08)
             .align(Align::Center, VAlign::CapTop);
         let y = g.label_y;
         let tight = TextStyle::new(self.faces.label, g.label_cap - 2.0)
             .paint(ink)
-            .tracking(0.04)
             .align(Align::Center, VAlign::CapTop);
         for col in 0..2 {
             let x = g.pedal_cell(col, 0).center().x;

@@ -62,7 +62,7 @@ mod geom;
 mod hardware;
 
 use crate::common::gball::felt_force;
-use crate::common::gt7::{self, Edge, Figures};
+use crate::common::gt7::{self, Edge, WideFigures};
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{keyline_offset, keyline_text, keyline_width, Keyline, KEYLINE_ALPHA, KEYLINE_MIN};
 use crate::common::shift::LimiterLamps;
@@ -169,7 +169,7 @@ const TRIP_POINT: f32 = 5.0;
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
     /// Speed, gear and the tile's digit: GT7's own wide digits.
-    figures: Figures,
+    figures: WideFigures,
     /// Units and labels (Inter, the nearest of the pack to the game's own).
     label: FontId,
     /// The logo zone's wordmark.
@@ -401,7 +401,7 @@ impl Gt7HoodPro {
         let text = setup.fonts.role(FontRole::Text);
         let wide = setup.fonts.role(FontRole::Wide);
         let faces = Faces {
-            figures: Figures::default(),
+            figures: WideFigures::default(),
             label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide,
         };
@@ -450,7 +450,7 @@ impl Cluster for Gt7HoodPro {
                 self.own
             } else {
                 Faces {
-                    figures: Figures(Some(display)),
+                    figures: WideFigures(Some(display)),
                     ..self.own
                 }
             };

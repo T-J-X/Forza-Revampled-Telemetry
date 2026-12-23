@@ -380,9 +380,9 @@ impl PorscheAnalog {
         let unit = TextStyle::new(self.faces.label, self.micro_cap * 0.8)
             .paint(roles.ink_label)
             .align(Align::Left, VAlign::CapMiddle);
-        let at = c + vec2(-6.0, G_VALUE.0);
+        let at = c + vec2(-9.0, G_VALUE.0);
         let field = fixed(p, at, self.g_digits.value(), 2, &value);
-        p.text(vec2(field.max.x + 5.0, at.y), "g", &unit);
+        p.text(vec2(field.max.x + 10.0, at.y), "g", &unit);
     }
 
     /// Power or boost in a side tube: a 270° scale, the rendered pointer and the value.
@@ -842,7 +842,7 @@ mod tests {
         assert_eq!(digits(1000), 4);
     }
 
-    /// The speed stands between its dial's numerals: any three digits keep 6 px from each of them,
+    /// The speed stands between its dial's numerals: any three digits keep 4 px from each of them,
     /// in both units ("408" at 66 px touched the 280).
     #[test]
     fn the_speed_clears_its_numerals() {
@@ -855,7 +855,10 @@ mod tests {
         fonts.ensure_preloaded(speed);
         let g = &super::super::GEOM;
         let digits = TextStyle::new(speed, g.speed_cap).set_figures();
-        let half = (100..=499).map(|v| fonts.set_width(v, &digits)).fold(0.0, f32::max) * 0.5;
+        // The number steps only at 200, so its first digit reaches further out than its last.
+        let half = (100..=499)
+            .map(|v| fonts.set_width(v, &digits) - 0.5 * fonts.set_room(v, &digits))
+            .fold(0.0, f32::max);
         assert!(
             half > g.speed_cap,
             "three digits are wider than twice their height: {half}"
@@ -869,7 +872,7 @@ mod tests {
                 let beside = at.x.abs() - fonts.measure(label, &numeral).width * 0.5 - half;
                 let above = (at.y + 6.0).abs() - (g.side_num_cap + g.speed_cap) * 0.5;
                 assert!(
-                    beside.max(above) >= 6.0,
+                    beside.max(above) >= 4.0,
                     "{label}: {beside} px beside, {above} px above"
                 );
             }

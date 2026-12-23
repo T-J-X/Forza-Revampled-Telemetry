@@ -56,7 +56,7 @@ mod geom;
 mod hardware;
 
 use crate::common::gball::GBall;
-use crate::common::gt7::{self, Edge, Figures};
+use crate::common::gt7::{self, Edge, WideFigures};
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, Keyline, LogoVariant};
 use crate::common::race::draw_fixed;
@@ -176,7 +176,7 @@ const RUN_MAX_RISE_MS2: f32 = 3.0 * 9.806_65;
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
     /// Speed, gear and the tile's digit: GT7's own wide digits.
-    figures: Figures,
+    figures: WideFigures,
     /// Units, labels and side readouts (Inter, the nearest of the pack to the game's own).
     label: FontId,
     /// The logo zone's wordmark.
@@ -448,7 +448,7 @@ impl Gt7CockpitPro {
         let text = setup.fonts.role(FontRole::Text);
         let wide = setup.fonts.role(FontRole::Wide);
         let faces = Faces {
-            figures: Figures::default(),
+            figures: WideFigures::default(),
             label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide: setup.fonts.find("Michroma", 400, false).unwrap_or(wide),
         };
@@ -497,7 +497,7 @@ impl Cluster for Gt7CockpitPro {
                 self.own
             } else {
                 Faces {
-                    figures: Figures(Some(display)),
+                    figures: WideFigures(Some(display)),
                     ..self.own
                 }
             };

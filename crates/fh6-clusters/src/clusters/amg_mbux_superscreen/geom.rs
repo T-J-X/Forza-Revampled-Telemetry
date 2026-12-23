@@ -171,7 +171,7 @@ impl Geom {
         speed_unit_cap: 15.0,
         rpm: Vec2 { x: 0.0, y: 36.0 },
         rpm_cap: 46.0,
-        rpm_unit: Vec2 { x: 0.0, y: 76.0 },
+        rpm_unit: Vec2 { x: 0.0, y: 72.0 },
         band_in: 312.0,
         band_out: 392.0,
         scale_from: 2.617_994, // 150°

@@ -521,3 +521,23 @@ fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
         |dash, pal| (0..LEDS).map(|i| dash.lens_color(&GEOM, i, pal)).collect(),
     );
 }
+
+/// The lens's inner ring runs 65 px from its middle: the gears that fill the corners of their box,
+/// drawn as large as the lens shows them, keep 5 px from it (the N at a digit's full size stood on
+/// it).
+#[test]
+fn the_letters_and_the_tenth_gear_stand_clear_of_the_lens_ring() {
+    const MAGNIFIED: f32 = 1.08;
+    let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    fonts.load_dir(&dir).expect("assets/fonts");
+    let face = fonts.find("Albert Sans", 800, false).expect("the gear's face");
+    fonts.ensure_preloaded(face);
+    for gear in [Gear::Neutral, Gear::Reverse, Gear::Forward(10)] {
+        let cap = GEOM.gear_cap * gear_scale(gear) * MAGNIFIED;
+        let width = fonts.measure(gear.label(), &TextStyle::new(face, cap)).width;
+        // The letters' own air at both sides, about 0.06 em each.
+        let reach = (width * 0.5 - cap * 0.08).hypot(cap * 0.5);
+        assert!(reach <= 60.0, "gear {} reaches {reach} px", gear.label());
+    }
+}

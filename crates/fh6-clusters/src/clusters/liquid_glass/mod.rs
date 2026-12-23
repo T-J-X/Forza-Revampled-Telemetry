@@ -101,7 +101,7 @@ const FLEX_S: f32 = 0.42;
 /// The upshift ripple on the gear lens: peak height and crest-to-crest distance (px, at the
 /// cockpit size). It waits `RIPPLE_DELAY` of the flex (about 100 ms), so that the first look at the
 /// new gear meets still glass, then starts at `RIPPLE_FROM` of the radius and runs out past the rim. No sight line it bends by more than
-/// half a pixel lands on a glyph that an upshift brings in (N, 1 to 9), so the glance that
+/// half a pixel lands on a gear that an upshift brings in (1 to 9), so the glance that
 /// confirms the shift lands on a sharp gear. "10" reaches further out, so a two-character gear
 /// gets no ripple. The steepest slope is 2π × height / wavelength, about 8°.
 const RIPPLE_HEIGHT: f32 = 0.6;
@@ -412,6 +412,8 @@ struct Faces {
 #[derive(Debug, Clone)]
 pub struct LiquidGlass {
     faces: Faces,
+    /// The faces of the design, for the way back from a picked font.
+    own_faces: Faces,
     sig: Signals,
     palette: Palette,
     view: View,
@@ -657,6 +659,7 @@ impl LiquidGlass {
         show.restart();
         Self {
             faces,
+            own_faces: faces,
             sig: Signals::default(),
             palette,
             view: View::Cockpit,
@@ -756,12 +759,20 @@ impl Cluster for LiquidGlass {
             self.view = input.view;
             self.rev.reset(self.rev_target);
         }
-        // A user display font (FontChoice.display differs from the role) replaces the numerals.
-        if input.fonts.display != self.faces.role_display {
-            self.faces.gear = input.fonts.display;
-            self.faces.speed = input.fonts.display;
-            self.faces.metric = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+        // A picked font drives the numerals; going back to the default restores the dash's own.
+        let picked = input.fonts.display;
+        if picked != self.faces.role_display {
+            self.faces = if picked == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: picked,
+                    speed: picked,
+                    metric: picked,
+                    role_display: picked,
+                    ..self.own_faces
+                }
+            };
         }
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
@@ -780,8 +791,8 @@ impl Cluster for LiquidGlass {
         // The limiter heat warms on the limiter itself, never on time past the shift (RL7).
         self.cue.update_on_limiter(&sig, 0.25, dt);
         if self.fresh {
-            // Built mid-race: the gear and the ribbon are shown as they are, with no entry
-            // slide, no upshift ripple and no sweep from idle.
+            // Built mid-race: the gear and the ribbon are shown as they are, with no upshift
+            // ripple and no sweep from idle.
             self.gear.snap(sig.gear);
             self.rev.reset(self.rev_target);
             self.fresh = false;
@@ -1159,21 +1170,22 @@ impl LiquidGlass {
         // `motion.boot`); only the glass over it grows in.
         p.scoped(|p| {
             // Speed: floating light digits (no ghost 8s in this family), the unit on their
-            // baseline. The group is centred in the pill.
+            // baseline. The group is centred in the pill for speeds of this many digits, so that
+            // the unit and the last digit hold still while the speed counts.
             let sc = g.side_rect(-1.0).center();
             let unit = TextStyle::new(self.faces.label, LABEL_CAP)
                 .paint(label_ink)
                 .align(Align::Left, VAlign::Baseline);
             let unit_label = self.sig.unit.label_lower();
             let unit_w = p.measure(unit_label, &unit).width;
-            let gap = g.speed_cap * 0.12;
+            let gap = g.speed_cap * 0.2;
             // One figure, not three cells: 118 keeps together, and counting moves nothing.
             let digits = TextStyle::new(self.faces.speed, g.speed_cap)
                 .paint(roles.ink)
                 .align(Align::Right, VAlign::CapMiddle)
                 .set_figures();
             let speed = self.speed.value();
-            let right = sc.x + (p.fonts().set_width(speed, &digits) - gap - unit_w) * 0.5;
+            let right = sc.x + (p.fonts().set_room(speed, &digits) - gap - unit_w) * 0.5;
             p.number(vec2(right, sc.y), speed, 3, &digits, None);
             p.text(vec2(right + gap, sc.y + g.speed_cap * 0.5), unit_label, &unit);
 
@@ -1224,7 +1236,7 @@ impl LiquidGlass {
                 None,
             );
             if tenths < 0 {
-                p.text(vec2(whole_r.min.x - cell * 0.35, rows[1]), "-", &point);
+                p.text(vec2(whole_r.min.x - cell * 0.5, rows[1]), "-", &point);
             }
             p.text(vec2(unit_x, rows[1]), "psi", &small);
             p.text(vec2(label_x, rows[1]), "Boost", &small);

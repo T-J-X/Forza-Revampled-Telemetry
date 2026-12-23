@@ -71,7 +71,7 @@
 //!   0.3 s, so neither the digits nor the band's head flicker on a bounce; an upshift's drop
 //!   releases them at once. With reduced flash the two cores breathe at 2 Hz between 0.6 and
 //!   full, from the peak, instead of flashing.
-//! - **Gear change:** the token glyph motion inside the beam; the beam flares once.
+//! - **Gear change:** the new gear stands in the beam at once; the beam flares once.
 //! - **Light:** lateral G swings one key light 25° across the housing (three renders,
 //!   cross-faded).
 //!
@@ -284,7 +284,7 @@ const ROW_GAP: f32 = 4.0;
 const LAP_PAD: f32 = 3.0;
 /// The gap (px) between the boost value and its unit after it, so that "5.6 psi" reads as two
 /// words; the row's letters give way for it ([`row_stretch`]).
-const UNIT_GAP: f32 = 6.0;
+const UNIT_GAP: f32 = 8.0;
 /// The machine letters' width against the face's own: on the DDU 11's press photo a letter steps
 /// on by its whole height, Share Tech Mono's by three quarters of it.
 const LABEL_STRETCH: f32 = 1.28;
@@ -295,7 +295,7 @@ const ROW_STRETCH: f32 = 1.24;
 /// The machine letters of a row stand this much closer (em).
 const ROW_TRACKING: f32 = -0.02;
 /// What stays free between a row's words and its value (px).
-const ROW_AIR: f32 = 4.0;
+const ROW_AIR: f32 = 8.0;
 /// The size of a gear with two digits, against one with a single digit: "10" fits the beam.
 const TWO_DIGIT_GEAR: f32 = 0.77;
 /// The machine letters come in one thin weight: this much bolder (the kit's synthetic weight, two
@@ -1585,12 +1585,13 @@ fn gear_scale(label: &str) -> f32 {
 }
 
 /// How wide a row's machine letters may be when its `words` share `room` px: at most
-/// [`ROW_STRETCH`], never narrower than the face draws them.
+/// [`ROW_STRETCH`], and a hair narrower than the face draws them only beside a shift point of five
+/// digits.
 fn row_stretch(fonts: &fh6_kit::Fonts, row: &TextStyle, words: &[&str], room: f32) -> f32 {
     let own = row.stretched(1.0);
     let width: f32 = words.iter().map(|w| fonts.measure(w, &own).width).sum();
     if width > 0.0 {
-        (room / width).clamp(1.0, ROW_STRETCH)
+        (room / width).clamp(0.95, ROW_STRETCH)
     } else {
         ROW_STRETCH
     }
@@ -1847,10 +1848,18 @@ impl BoschDdu {
                 p.text(Vec2::polar(c, g.num_r, a), label, &style);
             }
         }
-        // The rpm digits and their unit in the disc, centred on the gauge's axis.
+        // The rpm digits and their unit in the disc, centred on the gauge's axis: five of them 3 px
+        // to its left, for they start with a narrow 1 and would near the ring on the right.
         let digits = self.figures(p, g.rpm_cap, ink, Align::Center);
         let rpm_digits = &self.rev.digits;
-        p.number(g.rpm_at, rpm_digits.shown, rpm_digits.cells, &digits, None);
+        let nudge = if rpm_digits.cells > 4 { 3.0 } else { 0.0 };
+        p.number(
+            g.rpm_at - vec2(nudge, 0.0),
+            rpm_digits.shown,
+            rpm_digits.cells,
+            &digits,
+            None,
+        );
         if fine {
             let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
             p.text(vec2(g.rpm_at.x, g.rpm_at.y + g.rpm_cap * 0.5 + 15.0), "rpm", &unit);
@@ -2306,7 +2315,8 @@ impl BoschDdu {
             vec2(s.x.1, s.head + g.speed_dy),
             self.speed.value(),
             3,
-            &digits.set_figures(),
+            // Set digits bring air of their own: without the cells' tracking.
+            &digits.tracking(0.0).set_figures(),
             None,
         );
         if !self.fine_print() {
@@ -3496,9 +3506,9 @@ mod tests {
         let (style, wide) = words(&["BOOST", "psi"], width("9.9", &small) + AIR + UNIT_GAP);
         let boost = width("BOOST", &style) + AIR + value + UNIT_GAP + width("psi", &style);
         assert!(boost <= narrow, "BOOST row: {boost} px in {narrow}");
-        assert!(wide > 1.18, "BOOST's letters are {wide} of their own width");
-        // The shift point: four boxed cells beside words at their full width, or five.
-        for (cells, least) in [(4.0, ROW_STRETCH), (5.0, 1.0)] {
+        assert!(wide > 1.08, "BOOST's letters are {wide} of their own width");
+        // The shift point: four boxed cells beside a wide word, or five.
+        for (cells, least) in [(4.0, ROW_STRETCH), (5.0, 0.95)] {
             let boxed = cells * fonts.tabular_cell(&small) + 2.0 * SHIFT_PAD;
             let (style, wide) = words(&["SHIFT"], boxed + AIR);
             let shift = width("SHIFT", &style) + AIR + boxed;
@@ -3520,7 +3530,7 @@ mod tests {
             let w = width(name, &style) + AIR + boxed;
             assert!(w <= narrow, "{name} row: {w} px in {narrow}");
         }
-        assert!(wide > 1.1, "PRED's letters are {wide} of their own width");
+        assert!(wide > 1.0, "PRED's letters are {wide} of their own width");
         for line in ["L9 P9", "L99 P99"] {
             let (top, _) = words(&["ACTUAL", line], AIR);
             let laps = width("ACTUAL", &top) + AIR + width(line, &top);
@@ -3541,10 +3551,10 @@ mod tests {
             3.0 * fonts.tabular_cell(&pct) + 4.0 <= (g.g_r - G_BAND * 0.5) * 2.0,
             "100 in the ring"
         );
-        // TYRES: three digits and the grip pip in a cell.
+        // TYRES: three digits and the grip pip, 4 px apart, in a cell.
         let tyre = run(g.tyre_cap);
         let cell = (narrow - TYRE_GAP) * 0.5;
-        let w = width("888", &tyre) + AIR + 2.0 * GRIP_PIP;
+        let w = width("888", &tyre) + 4.0 + 2.0 * GRIP_PIP;
         assert!(w <= cell, "a tyre cell: {w} px in {cell}");
         // The G ring stays in the panel, and its value (0.00 to 9.99, bounded by `G_CELLS`)
         // inside the ring.

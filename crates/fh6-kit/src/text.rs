@@ -1418,8 +1418,7 @@ impl Fonts {
     }
 
     /// The width of a whole number `value` under [`Figures::Set`]: the ink of its digits, the air
-    /// between them and a full cell for the last one. So the number, and a unit placed beside it,
-    /// move only when another digit than the last changes.
+    /// between them and a full cell for the last one. A minus is not counted.
     #[must_use]
     pub fn set_width(&self, value: i64, style: &TextStyle) -> f32 {
         const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -1431,6 +1430,24 @@ impl Fonts {
             rest /= 10;
         }
         width
+    }
+
+    /// The width a centred number is laid out for under [`Figures::Set`]: one for all values with
+    /// as many digits, and a narrower one while the first of them is a 1. Its digits, and a unit
+    /// set against its right edge, so hold still while the value counts: they step at 10, 20, 100
+    /// and 200, not at every ten.
+    #[must_use]
+    pub fn set_room(&self, value: i64, style: &TextStyle) -> f32 {
+        let typical = match value.unsigned_abs() {
+            0..=9 => 0,
+            10..=19 => 10,
+            20..=99 => 40,
+            100..=199 => 100,
+            200..=999 => 400,
+            1000..=1999 => 1000,
+            _ => 4000,
+        };
+        self.set_width(typical, style)
     }
 
     /// The room any number of `cells` digits needs under [`Figures::Set`].
@@ -2185,6 +2202,14 @@ mod tests {
             assert!(width(118) < 3.0 * f.tabular_cell(&cells), "{family}: {}", width(118));
             assert!(width(118) < width(128), "{family}: a 1 takes no more room than a 1");
             assert_eq!(width(110), width(119), "{family}: counting moves nothing");
+            // Centred, the last digit holds still over a ten, and the figure stays near its centre.
+            let room = |v: i64| f.set_room(v, &set);
+            assert_eq!(room(109), room(110), "{family}: 109 to 110");
+            assert_eq!(room(29), room(30), "{family}: 29 to 30");
+            for v in 0..=420 {
+                let off = (room(v) - width(v)) * 0.5;
+                assert!(off.abs() < 30.0, "{family}: {v} stands {off} off its centre");
+            }
             for v in [0, 8, 10, 88, 100, 288, 400, 888] {
                 let cells = v.to_string().len() as u8;
                 assert!(width(v) <= f.set_field(cells, &set) + 1e-3, "{family}: {v}");

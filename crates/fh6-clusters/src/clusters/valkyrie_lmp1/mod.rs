@@ -286,7 +286,7 @@ mod g {
     /// See [`POWER`].
     pub const POWER_CAP: f32 = 56.0;
     /// See [`POWER`].
-    pub const POWER_UNIT: Vec2 = vec2(414.0, -46.0);
+    pub const POWER_UNIT: Vec2 = vec2(419.0, -46.0);
     /// See [`POWER`].
     pub const POWER_UNIT_CAP: f32 = 20.0;
     /// See [`POWER`].
@@ -520,7 +520,7 @@ fn dial_angle(t: f32) -> f32 {
     deg(g::DIAL_START + g::DIAL_SWEEP * t.clamp(0.0, 1.0))
 }
 
-/// The clear distance (px) between neighbouring numeral centres on the dial: a two-digit tabular
+/// The clear distance (px) between neighbouring numeral centres on the dial: a two-digit
 /// numeral (about 1.42 caps wide) and a 6 px gap.
 const NUMERAL_PITCH: f32 = g::NUMERAL_CAP * 1.42 + 6.0;
 
@@ -1060,10 +1060,11 @@ impl ValkyrieLmp1 {
             );
         }
         p.fill(&Shape::circle(at(self.comet.back(0)), 4.0), roles.ink);
-        let label = TextStyle::new(self.faces.label, 14.0)
+        let mut label = TextStyle::new(self.faces.label, 14.0)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
             .tracking(WORD_TRACKING)
             .align(Align::Left, VAlign::Baseline);
+        label.slant = FIGURE_SLANT;
         p.text(c + vec2(r + 14.0, r), "g", &label);
     }
 
@@ -1253,7 +1254,7 @@ impl ValkyrieLmp1 {
         }
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(0.06)
+            .tracking(WORD_TRACKING)
             .align(Align::Right, VAlign::CapTop);
         // Right-aligned on the trace's right edge, so the caption ends inside the window
         // (closing review: centred, it ran past the window's edge).
