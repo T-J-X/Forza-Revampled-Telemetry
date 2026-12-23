@@ -8,8 +8,8 @@
     reason = "test harness: a GPU setup, readback or golden that fails should stop the test with its message"
 )]
 
-use fh6_clusters::placement;
 use fh6_clusters::review::{DriveContext, Driver, ReviewState};
+use fh6_clusters::{housing, placement};
 use fh6_core::{AppConfig, LimiterStyle};
 use fh6_gpu::{AdapterSummary, GpuContext};
 use fh6_kit::cluster::ClusterEntry;
@@ -119,7 +119,16 @@ impl Gpu {
     /// Builds `entry`'s cluster, settles it on `state` in `view` and renders it at `W` x `H`,
     /// cropped to the view envelope plus a margin.
     pub fn render_cluster(&mut self, entry: &ClusterEntry, view: View, state: &ReviewState) -> RgbaImage {
-        self.render_settled(entry, view, |driver, cluster, ctx| {
+        self.render_settled(entry, view, &settings(), |driver, cluster, ctx| {
+            driver.settle(cluster, state, ctx, 30, DT);
+        })
+    }
+
+    /// [`Self::render_cluster`] with the dash's housing switched off, by the setting the OSD writes.
+    pub fn render_cluster_unframed(&mut self, entry: &ClusterEntry, view: View, state: &ReviewState) -> RgbaImage {
+        let mut cfg = settings();
+        housing::set(&mut cfg, entry.theme, false);
+        self.render_settled(entry, view, &cfg, |driver, cluster, ctx| {
             driver.settle(cluster, state, ctx, 30, DT);
         })
     }
@@ -127,24 +136,20 @@ impl Gpu {
     /// [`Self::render_cluster`] on review state `index` in a race (`review::RACE_STATES`,
     /// `Driver::settle_race`).
     pub fn render_cluster_race(&mut self, entry: &ClusterEntry, view: View, index: usize) -> RgbaImage {
-        self.render_settled(entry, view, |driver, cluster, ctx| {
+        self.render_settled(entry, view, &settings(), |driver, cluster, ctx| {
             driver.settle_race(cluster, index, ctx, 30, DT);
         })
     }
 
-    /// Builds `entry`, lets `settle` drive it, and renders it cropped to the view's envelope.
+    /// Builds `entry`, lets `settle` drive it under `cfg`, and renders it cropped to the view's envelope.
     fn render_settled(
         &mut self,
         entry: &ClusterEntry,
         view: View,
+        cfg: &AppConfig,
         settle: impl FnOnce(&mut Driver, &mut dyn fh6_kit::Cluster, &DriveContext<'_>),
     ) -> RgbaImage {
-        // A set driver name, so PorscheAnalog's parked greeting does not follow the default.
-        let cfg = AppConfig {
-            custom_driver_name: "TJX".into(),
-            ..AppConfig::default()
-        };
-        let layout = placement::layout(entry.theme, &cfg, &self.tokens, view, (W, H));
+        let layout = placement::layout(entry.theme, cfg, &self.tokens, view, (W, H));
         let palette = Palette::family(&self.tokens, entry.family.key());
         self.kit.set_palette(palette);
         let assets = self.assets.clone();
@@ -158,7 +163,7 @@ impl Gpu {
         };
         let tokens = self.tokens.clone();
         let ctx = DriveContext {
-            config: &cfg,
+            config: cfg,
             palette: &palette,
             tokens: &tokens,
             fonts: self.kit.font_choice(None),
@@ -170,6 +175,15 @@ impl Gpu {
         let img = self.render(&layout, |p, l| cluster.draw(p, l));
         let crop = envelope_crop(&layout, 24.0);
         img.crop(crop.0, crop.1, crop.2, crop.3).over([0, 0, 0])
+    }
+}
+
+/// The settings every dash is drawn with: the defaults and a set driver name, so PorscheAnalog's
+/// parked greeting does not follow the default.
+fn settings() -> AppConfig {
+    AppConfig {
+        custom_driver_name: "TJX".into(),
+        ..AppConfig::default()
     }
 }
 
