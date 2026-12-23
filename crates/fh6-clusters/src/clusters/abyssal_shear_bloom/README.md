@@ -20,6 +20,20 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AbyssalShearBloom -
 ```
 `preview-export --cluster` writes `mockups/AbyssalShearBloom/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
+## Penpot (board r3, waiting for its R0)
+
+On the same page as r2.1, under it from y 3200. Each board holds the 1:1 picture, the logo and live Exo 2 text, every one on its own layer. The pictures and what draws them: `D:\FH6\dashes\abyssal_shear_bloom\boards\r3\`.
+
+| Board | ID |
+|---|---|
+| r3 · 01 idle | `047845d8-4132-80d8-8009-2353271ed0d0` |
+| r3 · 02 mid cruise | `047845d8-4132-80d8-8009-235329b95387` |
+| r3 · 03a build-up | `047845d8-4132-80d8-8009-23532d1cab2d` |
+| r3 · 03b shift | `047845d8-4132-80d8-8009-235330e28b2a` |
+| r3 · 03c limiter, lamp lit | `047845d8-4132-80d8-8009-23533566bf42` |
+| r3 · 03d limiter, lamp dark | `047845d8-4132-80d8-8009-23533a83aa02` |
+| r3 · 04 drift and brake | `047845d8-4132-80d8-8009-2353402b5001` |
+
 ## Penpot (board r2.1, R0 PASS 2026-12-16)
 
 Page `07 · AbyssalShearBloom`: `2b9b2896-7e0f-8074-8009-1ae864f63d4d`. Image fills of the 1:1 envelope crops (1440 × 560) and the P1 sheet from `D:\FH6\dashes\abyssal_shear_bloom\boards\r2\`.
