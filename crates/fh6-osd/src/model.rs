@@ -969,6 +969,11 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     if row == RowId::LearnGauges {
         return out.write_str(ctx.fit.learn_status().help()).is_ok();
     }
+    if let (RowId::Scrim(i), false) = (row, ctx.edit.profile_override) {
+        let slider = ctx.fit.scrim_rows().get(usize::from(i));
+        let says = slider.and_then(|slider| (slider.help)(ctx.cfg));
+        return says.is_some_and(|h| out.write_str(h).is_ok());
+    }
     if !is_revs_row(row) {
         return help(row, ctx.edit).is_some_and(|h| out.write_str(h).is_ok());
     }
@@ -1954,6 +1959,68 @@ mod tests {
         }
         for cover in ScrimStyle::ALL.into_iter().filter(|cover| *cover != own) {
             assert_eq!(says(amg, cover, View::Cockpit), "One choice for all clusters");
+        }
+    }
+
+    #[test]
+    fn the_strength_row_says_what_it_does_at_its_value() {
+        let mut line = Line::new();
+        let edit = EditState::default();
+        let mut says = |theme, cover, pct| {
+            let cfg = AppConfig {
+                cockpit_hud_style: theme,
+                oem_dash_style: cover,
+                oem_dash_opaque_pct: pct,
+                ..AppConfig::default()
+            };
+            let c = ctx(&cfg, &edit);
+            let row = rows(Tab::Fit, c)
+                .as_slice()
+                .iter()
+                .copied()
+                .find(|row| label(*row, c.fit) == "Blocker strength");
+            assert!(help_line(row.expect("the row"), c, &mut line));
+            line.as_str().to_string()
+        };
+        let (glass, head_up) = (ClusterTheme::LiquidGlass, ClusterTheme::WindshieldHud);
+        for (dash, carbon) in [
+            (ClusterTheme::BoschDdu, ScrimStyle::ClusterOwn),
+            (glass, ScrimStyle::CarbonGloss),
+        ] {
+            assert_eq!(
+                says(dash, carbon, 100),
+                "Below 100% the factory dash goes black, without the plate"
+            );
+            for pct in [5, 95] {
+                assert_eq!(
+                    says(dash, carbon, pct),
+                    "The factory dash goes black, without the plate; 0% is off"
+                );
+            }
+        }
+        // These are black already, the glass dash's own cover too.
+        for cover in [
+            ScrimStyle::ClusterOwn,
+            ScrimStyle::BlackOled,
+            ScrimStyle::Dome,
+            ScrimStyle::SoftShadow,
+        ] {
+            for pct in [5, 100] {
+                assert_eq!(
+                    says(glass, cover, pct),
+                    "The factory dash goes black at any strength; 0% is off"
+                );
+            }
+        }
+        // Under a head-up dash the strength is the driver's own.
+        for pct in [5, 100] {
+            assert_eq!(
+                says(head_up, ScrimStyle::ClusterOwn, pct),
+                "How dark the factory dash gets; 0% is off"
+            );
+        }
+        for theme in [glass, head_up] {
+            assert_eq!(says(theme, ScrimStyle::ClusterOwn, 0), "Off: the factory dash shows");
         }
     }
 
