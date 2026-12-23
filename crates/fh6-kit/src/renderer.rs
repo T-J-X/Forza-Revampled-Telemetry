@@ -948,11 +948,22 @@ impl Renderer {
         }
         let old = self.targets.as_ref().map_or((0, 0), |t| t.cap);
         let cap = (grow(need.0.max(old.0), max.0), grow(need.1.max(old.1), max.1));
+        self.allocate_targets(device, cap);
+    }
+
+    /// Allocates the work targets with `cap` pixels, whatever size they had.
+    pub(crate) fn allocate_targets(&mut self, device: &wgpu::Device, cap: (u32, u32)) {
         tracing::debug!(?cap, "fh6-kit work targets (re)allocated");
         self.targets = Some(Targets::new(device, cap));
         self.shape_group = None;
         self.post_groups.clear();
         self.bloom_groups.clear();
+    }
+
+    /// The size of the work targets, once there are any.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn targets_size(&self) -> Option<(u32, u32)> {
+        self.targets.as_ref().map(|t| t.cap)
     }
 
     /// The height of the glyph atlas texture the last frame sampled.
@@ -975,11 +986,12 @@ impl Renderer {
             self.atlas_generation = atlas.generation;
             self.shape_group = None;
             atlas.dirty.clear();
+            // The rest of the new texture is as clear as the rest of the atlas.
             atlas.dirty.push(crate::text::DirtyRect {
                 x: 0,
                 y: 0,
                 w: ATLAS_WIDTH,
-                h: atlas.height,
+                h: atlas.rows_in_use(),
             });
         }
         for r in atlas.dirty.drain(..) {

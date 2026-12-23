@@ -21,7 +21,9 @@
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
 //! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
+//! - [`carbon`]: forged carbon, computed.
 pub mod bpy;
+pub mod carbon;
 pub mod demo;
 pub mod frame;
 pub mod gate;

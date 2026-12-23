@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod anim;
+mod arrivals;
 mod clock;
 pub mod cluster;
 pub mod color;
@@ -60,7 +61,7 @@ pub use cluster::{
 pub use color::Color;
 pub use family::Family;
 pub use images::Images;
-pub use kit::{Kit, KitError};
+pub use kit::{Awaited, Kit, KitError};
 pub use math::{deg, vec2, Affine, Rect, Vec2};
 pub use paint::{
     BlendMode, Brushed, Environment, Glass, Gradient, GradientKind, Grooves, ImageId, ImagePaint, ImageWrap,
