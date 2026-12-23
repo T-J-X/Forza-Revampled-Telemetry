@@ -314,9 +314,13 @@ impl Tube {
             // Azimuth, elevation, throw, width, height and calibrated power.
             let (az, el, dist, w, h, power) = match light.name {
                 "key" => (-117., 35., 1.93, 1.15, 0.43, 5.05),
-                "sky" => (-156., 62., 2.63, 3.28, 2.96, 0.021),
-                "sky2" if self.view == View::Hood => (-179., 56., 3.30, 0.115, 0.675, 0.0032),
-                "sky2" => (-169., 56., 3.30, 0.095, 0.505, 0.00198),
+                // A raking fill keeps the dark tube graded without a second window.
+                "sky" => (-132., 62., 1.38, 0.51, 0.64, 0.015),
+                // The two shallower views need a thinner streak. Keep the
+                // window's luminance and its travel as the aperture changes.
+                "sky2" if self.view == View::Cockpit => (-169., 56., 3.30, 0.095, 0.505, 0.00198),
+                "sky2" if self.view == View::Hood => (-179., 56., 3.30, 0.078, 0.54, 0.00172),
+                "sky2" => (-169., 56., 3.30, 0.078, 0.54, 0.00172),
                 "rim" => (39., 20., 2., 1.66, 0.28, 2.20),
                 "kick" => (-45., 18., 1.90, 1.18, 0.18, 1.20),
                 // The smaller tube has the same radius but less sweep.
@@ -637,7 +641,7 @@ mod tests {
     }
 
     #[test]
-    fn the_smaller_tube_keeps_the_window_and_brings_the_strips_in() {
+    fn small_views_keep_window_radiance_and_the_compact_strips_come_in() {
         let rig = |view: View| {
             let tube = view.tube();
             let span = 2. * tube.half[0];
@@ -651,11 +655,13 @@ mod tests {
         let (window, strips) = rig(View::Cockpit);
         let (small, close) = rig(View::Compact);
         let (visor, _) = rig(View::Hood);
-        for i in 0..2 {
-            assert!((window.0[i] - small.0[i]).abs() < 1e-5);
-            assert!(small.0[i] < visor.0[i]);
+        for slit in [small, visor] {
+            assert!(slit.0[0] < window.0[0] && slit.0[1] > window.0[1]);
+            assert!((slit.1 - window.1).abs() < 1e-5);
+            let area = |size: [f32; 2]| size[0] * size[1];
+            let relative = (slit.2 / area(slit.0)) / (window.2 / area(window.0));
+            assert!((relative - 1.).abs() < 0.02);
         }
-        assert!(small.2 < visor.2);
         for (compact, full) in close.iter().zip(strips) {
             assert!(compact.1 < full.1);
             assert!(compact.0[0] < full.0[0] && compact.0[1] < full.0[1]);
