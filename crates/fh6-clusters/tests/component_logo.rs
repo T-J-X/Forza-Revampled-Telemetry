@@ -101,7 +101,7 @@ fn a_logo_has_the_light_of_the_dash_s_print_and_tjx_s_the_same_over_a_dash_block
         (ClusterTheme::LiquidGlass, View::Cockpit, 0.40, 0.19),
         (ClusterTheme::LiquidGlass, View::Hood, 0.40, 0.19),
         (ClusterTheme::TeslaAdas, View::Cockpit, 0.50, 0.174),
-        (ClusterTheme::TeslaAdas, View::Hood, 0.50, 0.291),
+        (ClusterTheme::TeslaAdas, View::Hood, 0.571, 0.291),
         (ClusterTheme::Gt7HoodPro, View::Hood, 0.40, 0.19),
     ] {
         let entry = registry::entry(theme).expect("registered");

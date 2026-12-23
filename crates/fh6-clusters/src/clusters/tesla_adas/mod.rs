@@ -45,11 +45,12 @@ mod scene;
 use crate::common::gball::{GBall, RINGS_G};
 use crate::common::glass_plate::legibility_halo;
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone_within, LogoVariant, OWN_LOGO_LIGHT};
 use crate::common::shift::{draw_pod, LimiterCore, LimiterCue, LimiterLamps, PodStyle};
 use crate::common::speed::TabularSpeed;
 use crate::common::ShiftLights;
 use fh6_kit::cluster::Setup;
+use fh6_kit::images::OWN_COLOUR_MOST;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::StackStr;
 use fh6_kit::{
@@ -124,6 +125,8 @@ struct Geom {
     prnd_pitch: f32,
     prnd_cap: f32,
     logo: Rect,
+    /// The most light TJX's logo has: less in the cockpit, where the game's dash blocker lies behind.
+    own_logo: f32,
     /// The Track Mode label's Japanese line, and the drop to its Latin line.
     card: Vec2,
     card_stack: f32,
@@ -181,6 +184,7 @@ const COCKPIT: Geom = Geom {
         min: vec2(-600.0, -254.0),
         max: vec2(-380.0, -210.0),
     },
+    own_logo: OWN_LOGO_LIGHT,
     card: vec2(-490.0, -174.0),
     card_stack: 24.0,
     lap_y: [-178.0, -147.0],
@@ -227,6 +231,7 @@ const HOOD: Geom = Geom {
         min: vec2(-570.0, -192.0),
         max: vec2(-370.0, -152.0),
     },
+    own_logo: OWN_COLOUR_MOST,
     card: vec2(-470.0, -136.0),
     card_stack: 21.0,
     lap_y: [-139.0, -117.5],
@@ -711,7 +716,8 @@ impl TeslaAdas {
 
     /// The left card: the logo zone, the Track Mode label and the G-meter over its peak history.
     fn draw_card(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal);
+        let wide = self.faces.wide;
+        logo_zone_within(p, g.logo, &self.logo, wide, LogoVariant::Full, pal, g.own_logo);
         match &self.lap {
             Some(lap) => self.draw_lap(p, g, lap, pal),
             None => self.sign(p, g.card, "トラックモード", "TRACK MODE", g.card_stack, pal),

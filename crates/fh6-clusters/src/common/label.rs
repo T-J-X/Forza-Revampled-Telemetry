@@ -75,6 +75,20 @@ pub fn logo_zone(p: &mut Painter<'_>, zone: Rect, logo: &Logo, wide: FontId, var
     draw_logo(p, zone, logo, shadow, &style);
 }
 
+/// [`logo_zone`] with the dash's own limit for the light of TJX's logo ([`LogoStyle::own_light`]).
+pub fn logo_zone_within(
+    p: &mut Painter<'_>,
+    zone: Rect,
+    logo: &Logo,
+    wide: FontId,
+    variant: LogoVariant,
+    palette: &Palette,
+    own_light: f32,
+) {
+    let (shadow, style) = logo_styles(wide, variant, palette);
+    draw_logo(p, zone, logo, shadow, &LogoStyle { own_light, ..style });
+}
+
 /// How a dash prints its logo zone, for [`logo_zone_at`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LogoPrint {
@@ -157,7 +171,7 @@ fn at_light(style: LogoStyle, print: LogoPrint, own_colour: bool) -> (LogoStyle,
 /// part of that: over the black of a dash blocker it then shows a fifth more light than over clear
 /// pixels, 6.6:1 at the glance. At this light it is opaque and the same on both, 5.5:1 at most
 /// (Lead · Design, 2026-12-23).
-const OWN_LOGO_LIGHT: f32 = 0.50;
+pub const OWN_LOGO_LIGHT: f32 = 0.50;
 
 /// [`OWN_LOGO_LIGHT`] where the logo is wide or small live figures stand beside it: it never reads
 /// stronger than a live reading.
