@@ -112,7 +112,29 @@ pub struct Panel {
 
 type Field = Box<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 type Height = Box<dyn Fn(f64, f64, f64) -> f64 + Send + Sync>;
-type Slot = Box<dyn Fn(f64, f64, f64) -> u8 + Send + Sync>;
+// The width of a light guide is smaller than two car pixels. Colouring whole cells
+// leaves four-pixel steps in a 5K render. Clip the finish to its own curve instead.
+type Inset = Box<dyn Fn(f64, f64, f64) -> f64 + Send + Sync>;
+
+enum Slot {
+    Plain,
+    Cell(Box<dyn Fn(f64, f64, f64) -> u8 + Send + Sync>),
+    // Positive inside. In order of precedence, starting with material 1.
+    Insets(Vec<Inset>),
+}
+
+impl Slot {
+    fn at(&self, x: f64, y: f64, d: f64) -> u8 {
+        match self {
+            Self::Plain => 0,
+            Self::Cell(f) => f(x, y, d),
+            Self::Insets(fields) => fields
+                .iter()
+                .position(|f| f(x, y, d) > 0.0)
+                .map_or(0, |i| (i + 1) as u8),
+        }
+    }
+}
 
 /// A triangle-and-quad mesh in car px: the shape `hero::geom::Mesh` takes.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -144,7 +166,7 @@ impl Panel {
 
     /// The finish at a point `d` px in from the border.
     fn finish_at(&self, x: f64, y: f64, d: f64) -> Finish {
-        let i = usize::from((self.slot)(x, y, d));
+        let i = usize::from(self.slot.at(x, y, d));
         self.finish.get(i).copied().unwrap_or(Finish::Void)
     }
 }
@@ -225,13 +247,96 @@ impl Panel {
                     }
                 }
                 let [mx, my] = [x0 + (i as f64 + 0.5) * step, y0 + (j as f64 + 0.5) * step];
-                let m = (self.slot)(mx, my, (self.field)(mx, my).max(0.0));
+                let m = if matches!(self.slot, Slot::Cell(_)) {
+                    self.slot.at(mx, my, (self.field)(mx, my).max(0.0))
+                } else {
+                    0
+                };
                 // Blender's y points up, so the order turns round.
                 out.faces.push(poly.iter().rev().map(|v| v.0).collect());
                 out.mats.push(m);
             }
         }
+        if let Slot::Insets(fields) = &self.slot {
+            for (i, field) in fields.iter().enumerate() {
+                out.inset((i + 1) as u8, &self.field, field);
+            }
+        }
         out
+    }
+}
+
+impl Cast {
+    /// Cut only the remaining glass. Both sides of each cut and the neighbouring cell
+    /// share a vertex, so the curved surface keeps a continuous normal across the seam.
+    fn inset(&mut self, slot: u8, lens: &Field, field: &Inset) {
+        let distance: Vec<_> = self
+            .verts
+            .iter()
+            .map(|&[x, y, _]| {
+                let (x, y) = (f64::from(x), f64::from(y));
+                field(x, y, lens(x, y))
+            })
+            .collect();
+        let mut cuts = HashMap::new();
+        for i in 0..self.faces.len() {
+            if self.mats[i] != 0 {
+                continue;
+            }
+            let face = &self.faces[i];
+            let lit = |v: u32| distance[v as usize] > 0.0;
+            if !face.iter().copied().any(lit) {
+                continue;
+            }
+            if face.iter().copied().all(lit) {
+                self.mats[i] = slot;
+                continue;
+            }
+            let (mut glass, mut light) = (Vec::new(), Vec::new());
+            for (a, b) in face.iter().copied().zip(face.iter().copied().cycle().skip(1)) {
+                if lit(a) {
+                    light.push(a);
+                } else {
+                    glass.push(a);
+                }
+                if lit(a) == lit(b) {
+                    continue;
+                }
+                let cross = *cuts.entry((a.min(b), a.max(b))).or_insert_with(|| {
+                    let (da, db) = (distance[a as usize], distance[b as usize]);
+                    let t = (da / (da - db)) as f32;
+                    let (p, q) = (self.verts[a as usize], self.verts[b as usize]);
+                    let at = std::array::from_fn(|j| p[j] + t * (q[j] - p[j]));
+                    if at == p {
+                        return a;
+                    }
+                    if at == q {
+                        return b;
+                    }
+                    let v = self.verts.len() as u32;
+                    self.verts.push(at);
+                    v
+                });
+                glass.push(cross);
+                light.push(cross);
+            }
+            for f in [&mut glass, &mut light] {
+                f.dedup();
+                if f.len() > 1 && f.first() == f.last() {
+                    f.pop();
+                }
+            }
+            if glass.len() < 3 {
+                self.faces[i] = light;
+                self.mats[i] = slot;
+            } else {
+                self.faces[i] = glass;
+                if light.len() >= 3 {
+                    self.faces.push(light);
+                    self.mats.push(slot);
+                }
+            }
+        }
     }
 }
 
@@ -880,7 +985,7 @@ impl Car {
                 let well = c2.vent.depth(x.abs(), y).max(Self::slots(x, y) - 0.4);
                 c2.skin(x, y) - 3.0 - 5.0 * ease(-1.5, 1.0, well)
             }),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         };
         let paint = Panel {
             name: "body",
@@ -890,7 +995,7 @@ impl Car {
             finish: vec![Finish::Paint, Finish::Void],
             field: Box::new(move |x, y| c3.outline.depth(x, y).min(-c3.openings(x, y))),
             height: self.flush(),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         };
         let c = Arc::clone(self);
         let bonnet = Panel {
@@ -901,7 +1006,7 @@ impl Car {
             finish: vec![Finish::Forged, Finish::Void],
             field: Box::new(move |x, y| c.bonnet.depth(x, y).min(-(c.vent.depth(x.abs(), y) + GAP))),
             height: self.flush(),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         };
         let mut out = vec![under, paint, bonnet, self.wiper()];
         for (name, side) in [("bolts_right", 1.0), ("bolts_left", -1.0)] {
@@ -917,7 +1022,7 @@ impl Car {
                 finish: vec![top, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
                 height: self.flush(),
-                slot: Box::new(|_, _, _| 0),
+                slot: Slot::Plain,
             });
         }
         for (name, side) in [("vent_right", 1.0), ("vent_left", -1.0)] {
@@ -933,7 +1038,7 @@ impl Car {
                 finish: vec![Finish::Alloy, Finish::Alloy],
                 field: Box::new(move |px, py| 2.0 - (px - x).hypot(py + 155.0)),
                 height: Box::new(move |px, py, d| c.skin(px, py) + 1.0 - edge(d, 0.8)),
-                slot: Box::new(|_, _, _| 0),
+                slot: Slot::Plain,
             });
         }
         out
@@ -955,7 +1060,7 @@ impl Car {
                 arm.max(blade).max(hub)
             }),
             height: Box::new(move |x, y, d| c.skin(x, y) + 1.6 - edge(d, 0.5)),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -986,7 +1091,7 @@ impl Car {
                     .fold(f64::MAX, f64::min)
             }),
             height: Box::new(move |x, y, d| c.skin(x, y) + 0.7 - edge(d, 0.6)),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -1006,21 +1111,23 @@ impl Car {
         let c = Arc::clone(self);
         // Distance down the vent, along the car but square to its front edge.
         let along = move |x: f64, y: f64| (y + 140.0) + 0.32 * (x * side - 30.0);
+        const PITCH: f64 = 7.4;
+        const HALF: f64 = 0.36 * PITCH;
+        // Leave an actual opening behind each blade. Put the wrap in the middle
+        // of the gap so the height never jumps across one of the blade faces.
+        let across = move |x: f64, y: f64| (along(x, y) - HALF + 0.5 * PITCH).rem_euclid(PITCH) - 0.5 * PITCH;
         Panel {
             name,
             bounds: l.bounds(1.0),
-            step: 0.35,
+            step: 0.18,
             floor: 45.0,
             finish: vec![Finish::Satin, Finish::Void],
-            field: Box::new(move |x, y| l.depth(x, y)),
+            field: Box::new(move |x, y| l.depth(x, y).min(HALF - across(x, y).abs())),
             height: Box::new(move |x, y, d| {
-                let f = (along(x, y) / 7.4).rem_euclid(1.0);
-                c.skin(x, y) - 0.7 - 5.6 * f - edge(d, 0.5)
+                let f = (across(x, y) + HALF) / PITCH;
+                c.skin(x, y) - 0.7 - 5.6 * f - edge(d, 0.36)
             }),
-            slot: Box::new(move |x, y, _| {
-                let f = (along(x, y) / 7.4).rem_euclid(1.0);
-                u8::from(f > 0.72)
-            }),
+            slot: Slot::Plain,
         }
     }
 
@@ -1048,7 +1155,7 @@ impl Car {
                 finish: vec![Finish::Glass, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
                 height: Box::new(move |x, y, _| c.skin(x, y) - 0.35),
-                slot: Box::new(|_, _, _| 0),
+                slot: Slot::Plain,
             }
         };
         let behind = |name: &'static str, l: Loop, cage: &'static [[[f64; 2]; 2]], dash: bool| -> Panel {
@@ -1069,7 +1176,7 @@ impl Car {
                     tubes.max(top).min(l.depth(x, y) - 2.6)
                 }),
                 height: Box::new(move |x, y, _| c.skin(x, y) - 0.33),
-                slot: Box::new(|_, _, _| 0),
+                slot: Slot::Plain,
             }
         };
         vec![
@@ -1087,6 +1194,12 @@ impl Car {
     /// Headlamps and tail lamps: lenses flush with the skin over their works.
     fn lamps(self: &Arc<Self>) -> Vec<Panel> {
         let mut out = Vec::new();
+        let projector = |x: f64, y: f64| {
+            [[48.4, -158.2], [57.0, -151.8]]
+                .iter()
+                .map(|p| (x.abs() - p[0]).hypot(y - p[1]))
+                .fold(f64::MAX, f64::min)
+        };
         for (name, mirror) in [("headlamp_right", false), ("headlamp_left", true)] {
             let l = if mirror {
                 self.headlamp.mirrored()
@@ -1104,26 +1217,23 @@ impl Car {
             out.push(Panel {
                 name,
                 bounds: l.bounds(1.0),
-                step: 0.25,
+                step: 0.16,
                 floor: 20.0,
                 finish: vec![Finish::Glass, Finish::Daylight, Finish::Reflector, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
-                height: Box::new(move |x, y, _| c.skin(x, y) - 0.2),
-                slot: Box::new(move |x, y, d| {
-                    let ax = x.abs();
-                    let line = polyline(ax, y, &strip);
-                    let bowl = [[48.4, -158.2], [57.0, -151.8]]
-                        .iter()
-                        .map(|p| (ax - p[0]).hypot(y - p[1]))
-                        .fold(f64::MAX, f64::min);
-                    if d > 0.8 && line < 0.75 {
-                        1
-                    } else if d > 0.4 && bowl < 2.7 && bowl > 1.3 {
-                        2
-                    } else {
-                        0
-                    }
+                height: Box::new(move |x, y, d| {
+                    // A shallow turned cup, its rounded chrome lip and the projector lens.
+                    let r = projector(x, y);
+                    let cup = 0.15 * bump(2.15, 0.98, r) - 0.30 * bump(0.0, 2.65, r) + 0.32 * bump(0.0, 1.35, r);
+                    c.skin(x, y) - 0.2 + cup * ease(0.4, 1.0, d)
                 }),
+                slot: Slot::Insets(vec![
+                    Box::new(move |x, y, d| (d - 0.8).min(0.75 - polyline(x.abs(), y, &strip))),
+                    Box::new(move |x, y, d| {
+                        let bowl = projector(x, y);
+                        (d - 0.4).min(2.7 - bowl).min(bowl - 1.3)
+                    }),
+                ]),
             });
         }
         for (name, mirror) in [("tail_lamp_right", false), ("tail_lamp_left", true)] {
@@ -1144,10 +1254,10 @@ impl Car {
                 finish: vec![Finish::TailLens, Finish::TailLight, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
                 height: Box::new(move |x, y, _| c.skin(x, y) - 0.2),
-                slot: Box::new(move |x, y, d| {
+                slot: Slot::Insets(vec![Box::new(move |x, y, d| {
                     let near = polyline(x.abs(), y, &long).min(polyline(x.abs(), y, &short) + 0.2);
-                    u8::from(d > 0.6 && near < 0.85)
-                }),
+                    (d - 0.6).min(0.85 - near)
+                })]),
             });
         }
         out
@@ -1180,7 +1290,7 @@ impl Car {
                 finish: vec![Finish::Titanium, Finish::Void],
                 field: Box::new(move |px, py| (3.9 - (px - x).abs()).min(py - 165.0).min(180.6 - py)),
                 height: Box::new(move |px, _, _| 16.0 + (3.9f64 * 3.9 - (px - x).powi(2)).max(0.0).sqrt()),
-                slot: Box::new(|_, _, _| 0),
+                slot: Slot::Plain,
             });
         }
         out
@@ -1202,7 +1312,7 @@ impl Car {
             // The lip turns up a little at its edge: enough for a line of light on the flanks, too flat
             // for one round the whole nose.
             height: Box::new(|_, _, d| 9.0 + 0.8 * (1.0 - ease(0.8, 4.0, d)) - edge(d, 0.4)),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -1224,7 +1334,7 @@ impl Car {
                 l.depth(x, y).min(slot - 0.5)
             }),
             height: Box::new(|_, _, d| 12.0 - edge(d, 0.8)),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -1247,7 +1357,7 @@ impl Car {
             finish: vec![Finish::Forged, Finish::Void],
             field: Box::new(move |x, y| l.depth(x, y)),
             height: Box::new(|_, _, d| 11.0 + 1.0 * (1.0 - ease(0.8, 4.6, d)) - edge(d, 0.4)),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -1280,7 +1390,7 @@ impl Car {
                 let r = 2.0 + 3.6 * ease(64.0, 76.0, x.abs());
                 79.0 + r - shoulder(d, r + 0.6)
             }),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -1311,7 +1421,7 @@ impl Car {
                 let [a, _] = Self::wing_edges(x.abs());
                 Self::wing_top(x, y) - shoulder((y - a).max(0.0), 3.4) - edge(d, 0.5)
             }),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -1327,7 +1437,7 @@ impl Car {
                 (y - (b - 0.9)).min(b + 0.7 - y).min(79.8 - x.abs())
             }),
             height: Box::new(|_, _, d| 117.6 - edge(d, 0.6)),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -1343,7 +1453,7 @@ impl Car {
                 (half - (x - side * 81.2).abs()).min(y - 140.0).min(182.0 - y)
             }),
             height: Box::new(|_, y, d| 113.0 + 9.0 * ease(140.0, 168.0, y) - edge(d, 1.1)),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 
@@ -1363,7 +1473,7 @@ impl Car {
             height: Box::new(|_, y, d| {
                 84.0 + 34.0 * ease(127.0, 148.0, y) - 1.2 * ease(150.0, 163.0, y) - edge(d, 0.7)
             }),
-            slot: Box::new(|_, _, _| 0),
+            slot: Slot::Plain,
         }
     }
 }
@@ -1560,7 +1670,9 @@ pub fn kerb() -> Panel {
             let amount = 1.9 * ease(0.05, 0.3, t) * (1.0 - 0.75 * ease(0.8, 0.98, t));
             1.6 + 6.0 * ease(0.0, 1.0, t) + amount * rib.powf(0.7) - edge(d, 0.8)
         }),
-        slot: Box::new(move |_, y, _| u8::from((y / block).floor().rem_euclid(2.0) > 0.5)),
+        slot: Slot::Cell(Box::new(move |_, y, _| {
+            u8::from((y / block).floor().rem_euclid(2.0) > 0.5)
+        })),
     }
 }
 
@@ -1631,6 +1743,68 @@ mod tests {
         assert!(m.faces.iter().flatten().all(|&i| (i as usize) < m.verts.len()));
         assert!((0..3).all(|s| m.mats.contains(&s)));
         assert!(m.verts.iter().flatten().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn the_bonnet_vents_are_open_between_blades_on_both_sides() {
+        let car = Arc::new(Car::new());
+        for side in [-1.0, 1.0] {
+            let p = car.louvres("vent", side);
+            let x = side * 35.0;
+            for i in 0..4 {
+                let y = -140.0 - 0.32 * 5.0 + f64::from(i) * 7.4;
+                assert!(p.inside(x, y + 2.5) > 0.0);
+                assert!(p.inside(x, y + 6.4) < 0.0);
+            }
+            let mesh = p.cast();
+            for (f, m) in mesh.faces.iter().zip(&mesh.mats) {
+                if *m != 0 {
+                    continue;
+                }
+                let heights = f.iter().map(|i| mesh.verts[*i as usize][2]);
+                let span = heights.clone().fold(f32::MIN, f32::max) - heights.fold(f32::MAX, f32::min);
+                assert!(span < 1.1, "a face bridges the opening ({span})");
+            }
+        }
+    }
+
+    #[test]
+    fn the_lens_inlays_follow_their_curves_without_separating_the_glass() {
+        for p in Arc::new(Car::new()).lamps() {
+            let mesh = p.cast();
+            let mut edges = HashMap::new();
+            let mut seam = 0;
+            let mut diagonal = 0;
+            let wall = (p.finish.len() - 1) as u8;
+            for (face, &m) in mesh.faces.iter().zip(&mesh.mats) {
+                if m == wall {
+                    continue;
+                }
+                assert!(face.len() >= 3);
+                for (&a, &b) in face.iter().zip(face.iter().cycle().skip(1)) {
+                    assert_ne!(a, b);
+                    if let Some((other, from)) = edges.remove(&(a.min(b), a.max(b))) {
+                        assert_eq!(from, b);
+                        if m == other {
+                            continue;
+                        }
+                        seam += 1;
+                        let ([x, y, _], [u, v, _]) = (mesh.verts[a as usize], mesh.verts[b as usize]);
+                        if x != u && y != v {
+                            diagonal += 1;
+                        }
+                    } else {
+                        edges.insert((a.min(b), a.max(b)), (m, a));
+                    }
+                }
+            }
+            // All the unpaired edges must lie on the outer lens, never inside a guide.
+            assert!(edges.values().all(|&(m, _)| m == 0), "{}: split seam", p.name);
+            assert!(seam > 100 && diagonal * 10 > seam * 9, "{}: {diagonal}/{seam}", p.name);
+            for slot in 0..=wall {
+                assert!(mesh.mats.contains(&slot));
+            }
+        }
     }
 
     #[test]
