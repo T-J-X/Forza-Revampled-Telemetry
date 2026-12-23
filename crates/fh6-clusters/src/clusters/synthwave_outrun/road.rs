@@ -2,7 +2,7 @@
 //! pair share the same spherical screen boundary. No coordinates for the
 //! dashboard mount belong here.
 use super::raster::{scan_pair, PITCH};
-use super::{curve_shift, depth_at, line_offset, CURVE_DEPTH_M, GRID_SPACING_M, KAPPA_MAX};
+use super::{cross_lines, curve_shift, depth_at, line_offset, CURVE_DEPTH_M, GRID_FAR_M, GRID_SPACING_M, KAPPA_MAX};
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::{vec2, Vec2};
 
@@ -155,28 +155,39 @@ pub fn moving_contrast(velocity: f32, dt: f32) -> f32 {
 /// line. Combine far lines first to avoid overdrawing one bright stripe
 /// where several depths project to the same row.
 pub const ROWS: usize = 62;
-pub fn scans(depths: &[f32], contrast: f32, bottom: f32) -> [f32; ROWS] {
+/// The paint starts on an edge of the raster. Keep the nearest line
+/// until its last half scan has left the visible opening.
+pub fn road_scans(distance: f32, contrast: f32, bottom: f32) -> [f32; ROWS] {
+    let mut depths = [0.; super::super::MAX_CROSS];
+    let n = cross_lines(distance, bottom + PITCH * 0.5, &mut depths);
+    scans(&depths[..n], contrast, bottom)
+}
+
+fn scans(depths: &[f32], contrast: f32, bottom: f32) -> [f32; ROWS] {
     let mut pixels = [0_f32; ROWS];
     for &z in depths {
         let mid = line_offset(z);
-        if !(0.0..bottom).contains(&mid) {
+        if !(0.0..bottom + PITCH * 0.5).contains(&mid) {
             continue;
         }
-        for (y, share) in scan_pair(mid) {
+        // Each rectangle covers [y, y + PITCH]. Put its centre at
+        // the projected point on the road.
+        for (y, share) in scan_pair(mid - PITCH * 0.5) {
             let n = (y / PITCH) as usize;
-            if n < ROWS && y < bottom {
+            if n < ROWS && (0.0..bottom).contains(&y) {
                 pixels[n] += share;
             }
         }
     }
     let contrast = finite_or(contrast, 0.).clamp(0., 1.);
     for (i, power) in pixels.iter_mut().enumerate() {
-        let y = i as f32 * PITCH;
-        if y >= bottom {
+        let top = i as f32 * PITCH;
+        if top >= bottom {
             break;
         }
-        let near = smoothstep(0., 0.35, y / bottom);
-        let density = ((depth_at(y - PITCH * 0.5) - depth_at(y + PITCH * 0.5)) / GRID_SPACING_M).min(1.);
+        let near = smoothstep(0., 0.35, (top + 0.5 * PITCH) / bottom);
+        let edge = |y| depth_at(y).min(GRID_FAR_M);
+        let density = ((edge(top) - edge(top + PITCH)) / GRID_SPACING_M).min(1.);
         *power = near * (density * (1. - contrast) + power.min(1.) * contrast);
     }
     pixels
@@ -256,7 +267,6 @@ pub fn chords<'a>(points: &[Vec2], out: &'a mut [Vec2; ROWS + 2]) -> &'a [Vec2] 
 
 #[cfg(test)]
 mod tests {
-    use super::super::cross_lines;
     use super::*;
 
     #[test]
@@ -348,9 +358,28 @@ mod tests {
             let y = 100. + i as f32 / 100.;
             let rows = scans(&[depth_at(y)], 1., 244.);
             let sum: f32 = rows.iter().sum();
-            let centre: f32 = rows.iter().enumerate().map(|(k, v)| k as f32 * PITCH * v).sum();
+            let centre: f32 = rows.iter().enumerate().map(|(k, v)| (k as f32 + 0.5) * PITCH * v).sum();
             assert!((sum - 1.).abs() < 1e-4);
             assert!((centre - y).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn the_last_scan_loses_light_continuously_at_the_lower_edge() {
+        for hood in [false, true] {
+            let bottom = Window::new(hood).bottom;
+            let last = (bottom / PITCH) as usize - 1;
+            for i in 0..=400 {
+                let share = i as f32 / 400.;
+                let mid = bottom + (share - 0.5) * PITCH;
+                let distance = 2. * GRID_SPACING_M - depth_at(mid);
+                let rows = road_scans(distance, 1., bottom);
+                assert!((rows[last] - (1. - share)).abs() < 0.0001, "{hood} {i}");
+                assert!(rows[last + 1..].iter().all(|v| *v == 0.));
+            }
+            // No stationary glow in front of the first possible scan.
+            let field = road_scans(0., 0., bottom);
+            assert_eq!(field[..2], [0., 0.]);
         }
     }
 

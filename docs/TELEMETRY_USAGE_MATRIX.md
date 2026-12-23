@@ -152,7 +152,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `ArNavWayfinder` | AR Nav Wayfinder | `rpm`, `max_rpm`, `gear`, `speed` |
 | `F35HelmetHmd` | F-35 Helmet HMD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RetroCyber` | Retro Cyber | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `car_ordinal`, `power`, `boost` |
-| `SynthwaveOutrun` | Synthwave Outrun | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `velocity`, `yaw_rate`, `position`, `power`, `race_progress` |
+| `SynthwaveOutrun` | Synthwave Outrun | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `velocity`, `yaw_rate`, `car_ordinal`, `position`, `power`, `race_progress` |
 | `EvaBioSync` | EVA Bio-Sync | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ChronoEventHorizon` | Chrono Event Horizon | `rpm`, `max_rpm`, `gear`, `speed` |
 | `NeuralCyberSynapse` | Neural Cyber Synapse | `rpm`, `max_rpm`, `gear`, `speed` |

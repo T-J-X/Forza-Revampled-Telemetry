@@ -190,8 +190,8 @@ impl Tube {
     /// Only the moving picture goes here. A return in the physical rim
     /// follows the same contacts after the hardware has been reviewed.
     pub fn road(self, p: &mut Painter<'_>, dash: &super::SynthwaveOutrun) {
-        use super::scene::road::{chords, scans, trace, ROWS};
-        use super::{boot_grid, cross_lines, finite_or, MAX_CROSS};
+        use super::scene::road::{chords, road_scans, trace, ROWS};
+        use super::{boot_grid, finite_or};
         use crate::common::bezel::on_screen;
         use fh6_kit::Vec2;
 
@@ -228,11 +228,9 @@ impl Tube {
                     |_| {},
                 );
             }
-            let mut depths = [0.; MAX_CROSS];
-            let n = cross_lines(dash.distance, w.bottom, &mut depths);
             // Distribute the scan in linear light after conversion from
             // the board. The two halves must sum to a single beam.
-            let rows = scans(&depths[..n], dash.road_contrast, w.bottom);
+            let rows = road_scans(dash.distance, dash.road_contrast, w.bottom);
             for (i, power) in rows.into_iter().enumerate() {
                 if power <= 0. {
                     continue;

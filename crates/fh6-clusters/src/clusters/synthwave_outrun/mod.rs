@@ -34,7 +34,9 @@
 //! verified against the golden packets; the forward velocity scrolls the grid. Decoded but not
 //! verified (check C): the yaw rate (the grid's curve), the world position's height (the ridge,
 //! labelled "own elevation"), the distance travelled (the ODO, else the shared trip) and the
-//! current lap time (LAP shows only while it runs, else power).
+//! current lap time (LAP shows only while it runs, else power). A new car ordinal starts a
+//! new road, elevation history and gear state. The terrain is sampled every 5 m on
+//! the road even when the odometer packet is unchanged.
 //!
 //! Options (`config.extra`, `scene::Options`; the Retro rule): `SynthwaveOutrunPhosphor`
 //! (P22 colour, P31, P1 or P3 mono), `SynthwaveOutrunChrome` (chrome, gold, flat),
