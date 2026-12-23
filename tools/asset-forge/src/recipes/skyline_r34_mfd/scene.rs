@@ -1099,6 +1099,66 @@ mod tests {
         }
     }
 
+    /// The unit with other numbers in its lights and materials, as `looks.json` has them.
+    fn changed(change: &serde_json::Value) -> Scene {
+        let mut s = scene().clone();
+        for (name, set) in change["lights"].as_object().into_iter().flatten() {
+            let light = s.rig.lights.iter_mut().find(|l| l.name == name).unwrap();
+            for (key, v) in set.as_object().unwrap() {
+                let to = match key.as_str() {
+                    "az" => &mut light.az,
+                    "el" => &mut light.el,
+                    "dist" => &mut light.dist,
+                    "w" => &mut light.size[0],
+                    "h" => &mut light.size[1],
+                    "power" => &mut light.power,
+                    _ => panic!("a light has no {key}"),
+                };
+                *to = v.as_f64().unwrap() as f32;
+            }
+        }
+        for (name, set) in change["mats"].as_object().into_iter().flatten() {
+            let mut worn = 0;
+            for m in s.parts.iter_mut().flat_map(|p| &mut p.mats) {
+                if m.v.get("name").and_then(serde_json::Value::as_str) == Some(name) {
+                    m.v.extend(set.as_object().unwrap().clone());
+                    worn += 1;
+                }
+            }
+            assert!(worn > 0, "no part wears {name}");
+        }
+        s
+    }
+
+    /// The whole unit sketched on the processor and finished as a plate is, to settle its light before a
+    /// render: `R34_SKETCH=<folder> cargo test -p asset-forge the_unit_sketched`. A `looks.json` in the
+    /// folder draws several at half the sharpness instead:
+    /// `{"b": {"lights": {"bar_n": {"power": 4}}, "mats": {"shroud": {"rough": 0.3}}}}`.
+    #[test]
+    fn the_unit_sketched() {
+        use crate::hero::{gate, ship, sketch};
+        use crate::img;
+        let Some(dir) = std::env::var_os("R34_SKETCH").map(std::path::PathBuf::from) else {
+            return;
+        };
+        let keep = |name: &str, plate: &img::Img| {
+            img::save_png(plate, &dir.join(format!("{name}.png")), false, true).unwrap();
+            println!("{name}: {}", gate::check(plate, gate::Level::Normal));
+        };
+        let Ok(looks) = std::fs::read_to_string(dir.join("looks.json")) else {
+            keep("unit", &ship::film(&sketch::draw(scene()).unwrap(), 1));
+            return;
+        };
+        let looks: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&looks).unwrap();
+        for (name, change) in &looks {
+            let mut s = changed(change);
+            s.frame.scale = 1.0;
+            let mut plate = sketch::draw(&s).unwrap();
+            img::cap_highlights(&mut plate, ship::FILM_KNEE.0, ship::FILM_KNEE.1);
+            keep(name, &plate);
+        }
+    }
+
     /// The plates laid over one another are the whole unit: each part but the needles is in one of them.
     #[test]
     fn every_part_is_in_one_plate_and_the_others_still_shade_it() {
