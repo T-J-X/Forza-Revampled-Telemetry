@@ -19,8 +19,8 @@
 //! With [`Signals::no_shift_cue`] (the top gear) there is no stage colour and no shift look: the
 //! arms fill in the quiet primary, and on the limiter the jewel shows alone (RL17).
 use fh6_kit::{
-    vec2, Color, LayerOptions, LimiterStyle, Painter, Palette, Rect, Shape, Signals, Strobe, StrobeClock, TextStyle,
-    Vec2,
+    vec2, Bloom, Color, LayerOptions, LimiterStyle, Painter, Palette, Rect, Shape, Signals, Strobe, StrobeClock,
+    TextStyle, Vec2,
 };
 
 /// Cells per arm.
@@ -32,6 +32,12 @@ const JEWEL_CORNER: f32 = 3.0;
 /// The ring's light on the limiter, as a share of the shift's: with a full ring the limiter was
 /// the brighter of the two (Orchestrator · Psychedelic, 2026-12-22, RL11).
 const HELD_LIGHT: f32 = 0.5;
+/// The glow of the lit cells, as wide as on board r1.3. With the tokens' strength of 0.8 it was
+/// three times as bright, and its tail ran on past the envelope.
+const GLOW: Bloom = Bloom {
+    threshold: 0.7,
+    intensity: 0.3,
+};
 /// The gap between cells, as a share of a cell's arc.
 const GAP: f32 = 0.16;
 /// Base-edge samples per cell.
@@ -293,7 +299,11 @@ impl Lip {
 
     fn draw_cells(&self, p: &mut Painter<'_>, g: &RingGeom, palette: &Palette) {
         let mut pts = [Vec2::ZERO; 2 * (SEG + 1)];
-        p.layer(LayerOptions::bloom(), |p| {
+        let glow = LayerOptions {
+            bloom: Some(GLOW),
+            ..LayerOptions::default()
+        };
+        p.layer(glow, |p| {
             for side in [1.0_f32, -1.0] {
                 for k in 0..CELLS {
                     let Some(color) = self.color(k, palette) else {
