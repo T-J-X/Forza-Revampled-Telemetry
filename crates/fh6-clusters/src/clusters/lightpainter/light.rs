@@ -176,6 +176,17 @@ pub struct Lamps {
     pub glow: f32,
 }
 
+impl Lamps {
+    /// Every lamp is out.
+    pub const OUT: Self = Self {
+        white: LOW,
+        hot: LOW,
+        ember: LOW,
+        stop: LOW,
+        glow: LOW,
+    };
+}
+
 /// One place of the road in this frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Place {
@@ -332,6 +343,31 @@ impl Place {
             let c = lit[i] + stop[i] * (1.0 - lit[i].min(1.0));
             (c * (1.0 - self.shift) + self.colour[i] * dim) * self.left
         })
+    }
+
+    /// What is left of a surface's colour here: it runs out before the surface does.
+    #[must_use]
+    pub fn lasts(&self) -> f32 {
+        self.left
+    }
+
+    /// The lamps' light by itself, 1 at most.
+    #[must_use]
+    pub fn open_light(&self) -> f32 {
+        self.light.min(1.0)
+    }
+
+    /// The shift colour as light on the road, and as the glow of a lamp line.
+    #[must_use]
+    pub fn shift_colour(&self) -> [f32; 3] {
+        self.colour
+    }
+
+    /// See [`Place::shift_colour`]: its strongest channel is 1.
+    #[must_use]
+    pub fn shift_hue(&self) -> [f32; 3] {
+        let most = self.colour.iter().fold(1e-6_f32, |a, b| a.max(*b));
+        self.colour.map(|v| v / most)
     }
 
     /// Cover of the hatching between the two trails of a slide.

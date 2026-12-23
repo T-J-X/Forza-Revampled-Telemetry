@@ -26,9 +26,10 @@ pub struct Spot {
     pub upshift: bool,
     /// The road goes on to the next older spot.
     pub goes_on: bool,
-    /// The centre line and a metre to the driver's left, in the lens' own space.
+    /// The centre line, a metre to the driver's left and a metre ahead, in the lens' own space.
     centre: [f32; 3],
     left: [f32; 3],
+    ahead: [f32; 3],
 }
 
 impl Spot {
@@ -49,6 +50,7 @@ impl Spot {
         goes_on: false,
         centre: [0.0; 3],
         left: [0.0; 3],
+        ahead: [0.0; 3],
     };
 
     /// Metres of road after which its textures repeat.
@@ -60,6 +62,31 @@ impl Spot {
     pub fn at(&self, view: &View, across: f32, above: f32) -> (Vec2, f32) {
         let up = view.turn([0.0, above, 0.0]);
         view.picture(std::array::from_fn(|i| self.centre[i] + self.left[i] * across + up[i]))
+    }
+
+    /// How far the lens stands to the driver's left of the centre line here, and how far ahead (m).
+    #[must_use]
+    pub fn lens(&self) -> (f32, f32) {
+        let to = |way: [f32; 3]| -(0..3).map(|i| self.centre[i] * way[i]).sum::<f32>();
+        (to(self.left), to(self.ahead))
+    }
+
+    /// The road between this place and `other`, with the light of this one.
+    #[must_use]
+    pub fn towards(&self, other: &Self, share: f32) -> Self {
+        let mix = |a: f32, b: f32| a + (b - a) * share;
+        let mix3 = |a: [f32; 3], b: [f32; 3]| std::array::from_fn(|i| mix(a[i], b[i]));
+        Self {
+            shot: Shot {
+                half: mix(self.shot.half, other.shot.half),
+                ..self.shot
+            },
+            scale: mix(self.scale, other.scale),
+            centre: mix3(self.centre, other.centre),
+            left: mix3(self.left, other.left),
+            ahead: mix3(self.ahead, other.ahead),
+            ..*self
+        }
     }
 }
 
@@ -259,110 +286,22 @@ impl<'a> Nodes<'a> {
             goes_on: false,
             centre: view.space(self.pos(k)),
             left: view.turn([-z, 0.0, x]),
+            ahead: view.turn([x, 0.0, z]),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::drive::{Drive, CRUISE, PASS, VIEWS};
     use super::super::lens::{Lens, Spec};
-    use super::super::trail::Node;
     use super::*;
-
-    const CRUISE: Look = Look {
-        shift: 0.0,
-        limiter: false,
-        colour: [0.31, 0.27, 0.99],
-    };
-
-    /// A car that drives `(metres, bend to the left in 1/m, speed, brake)` one after another.
-    struct Drive {
-        trail: Trail,
-        film: Film,
-        lens: Lens,
-        pos: [f32; 3],
-        way: f32,
-    }
-
-    impl Drive {
-        fn new() -> Self {
-            Self {
-                trail: Trail::new(),
-                film: Film::new(),
-                lens: Lens::waiting(0.0),
-                pos: [40.0, 3.0, -20.0],
-                way: 0.7,
-            }
-        }
-
-        fn drive(mut self, legs: &[(f32, f32, f32, f32)], spec: &Spec) -> Self {
-            let dt = 1.0 / 120.0;
-            for &(metres, bend, speed, brake) in legs {
-                let mut gone = 0.0;
-                while gone < metres {
-                    let step = speed * dt;
-                    // Bends to the left lower the angle from +x towards +z.
-                    self.way += bend * step;
-                    self.pos[0] += self.way.cos() * step;
-                    self.pos[2] += self.way.sin() * step;
-                    self.pos[1] += 0.03 * step;
-                    gone += step;
-                    self.trail.update(
-                        &Node {
-                            pos: self.pos,
-                            speed,
-                            brake,
-                            throttle: 1.0 - brake,
-                            ..Node::default()
-                        },
-                        dt,
-                    );
-                    self.film.update(&self.trail);
-                    self.lens.update(&self.trail, spec, speed, dt);
-                }
-            }
-            self
-        }
-
-        fn view(&self, spec: &Spec) -> View {
-            self.lens.view(spec, self.pos)
-        }
-
-        fn road(&self, spec: &Spec) -> Road {
-            Road::lay(&self.trail, &self.film, &Fall::new(), &self.view(spec), &CRUISE)
-        }
-    }
-
-    /// Two kilometres of a pass: straights, hairpins of 11 to 15 m, and faster bends.
-    const PASS: [(f32, f32, f32, f32); 19] = [
-        (260.0, 0.0, 30.0, 0.0),
-        (60.0, 0.0, 22.0, 1.0),
-        (38.0, 1.0 / 12.0, 11.0, 0.0),
-        (150.0, 0.0, 24.0, 0.0),
-        (70.0, -1.0 / 90.0, 25.0, 0.0),
-        (30.0, 0.0, 18.0, 1.0),
-        (45.0, -1.0 / 14.0, 12.0, 0.0),
-        (190.0, 0.0, 26.0, 0.0),
-        (80.0, 1.0 / 110.0, 28.0, 0.0),
-        (35.0, 0.0, 20.0, 1.0),
-        (40.0, 1.0 / 13.0, 12.0, 0.0),
-        (160.0, 0.0, 25.0, 0.0),
-        (36.0, -1.0 / 11.5, 11.0, 0.3),
-        (210.0, 0.0, 27.0, 0.0),
-        (90.0, 1.0 / 120.0, 30.0, 0.0),
-        (40.0, 0.0, 20.0, 1.0),
-        (44.0, 1.0 / 14.0, 12.0, 0.0),
-        (140.0, 0.0, 24.0, 0.0),
-        (61.0, -1.0 / 60.0, 24.0, 0.0),
-    ];
-
-    const VIEWS: [Spec; 3] = [Spec::COCKPIT, Spec::HOOD, Spec::COMPACT];
 
     #[test]
     fn the_car_comes_first_at_its_place_in_the_frame() {
         for spec in VIEWS {
             let d = Drive::new().drive(&PASS[..4], &spec);
-            let (road, view) = (d.road(&spec), d.view(&spec));
+            let (road, view) = (d.road(&spec, &CRUISE), d.view(&spec));
             let car = road.spots()[0];
             let (p, depth) = car.at(&view, 0.0, 0.0);
             assert!((p - spec.head).length() < 0.02, "{p:?}");
@@ -377,7 +316,7 @@ mod tests {
     fn a_spot_stands_where_the_car_was() {
         let spec = Spec::COCKPIT;
         let d = Drive::new().drive(&PASS[..5], &spec);
-        let (road, view) = (d.road(&spec), d.view(&spec));
+        let (road, view) = (d.road(&spec, &CRUISE), d.view(&spec));
         assert!(road.spots().len() > 40, "{}", road.spots().len());
         for s in road.spots() {
             let here = d.trail.back(s.back).unwrap();
@@ -398,7 +337,7 @@ mod tests {
         let mut d = Drive::new();
         d.way = std::f32::consts::FRAC_PI_2;
         let d = d.drive(&[(200.0, 0.0, 25.0, 0.0)], &spec);
-        let (road, view) = (d.road(&spec), d.view(&spec));
+        let (road, view) = (d.road(&spec, &CRUISE), d.view(&spec));
         for s in &road.spots()[..road.spots().len() - 1] {
             let here = d.trail.back(s.back).unwrap();
             let (p, _) = s.at(&view, 3.0, 0.0);
@@ -411,7 +350,7 @@ mod tests {
     fn the_places_draw_the_road_to_a_third_of_a_pixel() {
         for spec in VIEWS {
             let d = Drive::new().drive(&PASS, &spec);
-            let (road, view) = (d.road(&spec), d.view(&spec));
+            let (road, view) = (d.road(&spec, &CRUISE), d.view(&spec));
             assert!(road.spots().len() > 60);
             let mut worst = 0.0_f32;
             for w in road.spots().windows(2).filter(|w| w[0].goes_on) {
@@ -434,7 +373,7 @@ mod tests {
         for spec in VIEWS {
             for legs in [6, 11, 15, PASS.len()] {
                 let d = Drive::new().drive(&PASS[..legs], &spec);
-                let n = d.road(&spec).spots().len();
+                let n = d.road(&spec, &CRUISE).spots().len();
                 assert!((30..Road::MOST * 3 / 4).contains(&n), "{legs} legs: {n}");
             }
         }
@@ -444,7 +383,7 @@ mod tests {
     fn places_are_nodes_and_stay_where_they_are() {
         let spec = Spec::COCKPIT;
         let d = Drive::new().drive(&PASS[..8], &spec);
-        let road = d.road(&spec);
+        let road = d.road(&spec, &CRUISE);
         let lead = d.trail.lead();
         for s in &road.spots()[1..] {
             let nodes = (s.back - lead) / STEP;
@@ -465,7 +404,7 @@ mod tests {
     fn a_long_straight_in_even_light_needs_few_places() {
         let spec = Spec::COCKPIT;
         let d = Drive::new().drive(&[(900.0, 0.0, 30.0, 0.0)], &spec);
-        let n = d.road(&spec).spots().len();
+        let n = d.road(&spec, &CRUISE).spots().len();
         assert!((40..90).contains(&n), "{n}");
     }
 
@@ -473,7 +412,7 @@ mod tests {
     fn the_light_between_two_places_is_even() {
         let spec = Spec::COCKPIT;
         let d = Drive::new().drive(&PASS, &spec);
-        let road = d.road(&spec);
+        let road = d.road(&spec, &CRUISE);
         assert!(road.spots().len() > 60);
         for w in road.spots().windows(2).filter(|w| w[0].goes_on) {
             let (a, b) = (w[0], w[1]);
@@ -496,7 +435,7 @@ mod tests {
     fn what_the_frame_does_not_show_is_left_out() {
         let spec = Spec::COCKPIT;
         let d = Drive::new().drive(&PASS, &spec);
-        let (road, view) = (d.road(&spec), d.view(&spec));
+        let (road, view) = (d.road(&spec, &CRUISE), d.view(&spec));
         let shown = road
             .spots()
             .iter()
@@ -518,7 +457,7 @@ mod tests {
     fn the_leg_towards_the_lens_is_the_bright_one() {
         let spec = Spec::COCKPIT;
         let d = Drive::new().drive(&PASS, &spec);
-        let (road, view) = (d.road(&spec), d.view(&spec));
+        let (road, view) = (d.road(&spec, &CRUISE), d.view(&spec));
         let spots = road.spots();
         let (mut to, mut from) = (0, 0);
         for w in spots.windows(2).filter(|w| w[0].goes_on) {

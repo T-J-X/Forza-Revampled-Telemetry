@@ -9,6 +9,10 @@
 //! drawing: the road on film (`trail`, `odometer`, `shots`), the camera (`lens`, `film`), the road in
 //! its picture (`road`, lit by `light`) and the rail's scale (`stops`).
 #[cfg(test)]
+mod atlas;
+#[cfg(test)]
+mod drive;
+#[cfg(test)]
 mod film;
 #[cfg(test)]
 mod lens;
@@ -22,6 +26,8 @@ mod road;
 mod shots;
 #[cfg(test)]
 mod stops;
+#[cfg(test)]
+mod strips;
 #[cfg(test)]
 mod trail;
 
