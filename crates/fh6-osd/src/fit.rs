@@ -5,6 +5,7 @@
 //! service, never while the game runs) and the camera-ring resync. The cover's sliders bind
 //! straight to Phase 8's `OemDash*` keys ([`SCRIM_ROWS`]). [`ConfigOnlyFit`] keeps every value in
 //! `config.json` (previews and tests); the app passes its patcher-backed implementation.
+use fh6_clusters::binnacle::own_cover;
 use fh6_clusters::catalog;
 use fh6_core::{binnacle, AppConfig, FitView, ScrimStyle};
 
@@ -169,6 +170,34 @@ pub struct FitRow {
     pub get: fn(&AppConfig) -> f32,
     /// Writes the (clamped, stepped) value to config.
     pub set: fn(&mut AppConfig, f32),
+    /// The row's help line at the value it has; `None` when the label says it all.
+    pub help: fn(&AppConfig) -> Option<&'static str>,
+}
+
+fn no_help(_: &AppConfig) -> Option<&'static str> {
+    None
+}
+
+/// What Blocker strength does at its value (Lead · Design, 2026-12-23): below 100% the car's own
+/// display goes black, without the plate (`binnacle::dimmed`). A head-up dash floats above it, and
+/// there the strength is how dark it gets.
+#[must_use]
+pub fn strength_help(cfg: &AppConfig) -> Option<&'static str> {
+    let dash = cfg.theme(FitView::Cockpit);
+    let floats = catalog::entry(dash).is_some_and(|dash| dash.views.raised_hud);
+    let cover = cfg.oem_dash_style.or_own(own_cover(dash, cfg));
+    let plate = cover.is_carbon() || cover == ScrimStyle::BlackOled;
+    Some(if cfg.oem_dash_opaque_pct <= 0 {
+        "Off: the factory dash shows"
+    } else if floats {
+        "How dark the factory dash gets; 0% is off"
+    } else if !plate {
+        "The factory dash goes black at any strength; 0% is off"
+    } else if binnacle::dials_covered(cfg) {
+        "Below 100% the factory dash goes black, without the plate"
+    } else {
+        "The factory dash goes black, without the plate; 0% is off"
+    })
 }
 
 /// The cockpit-fit backend behind the Fit and Camera tabs.
@@ -286,6 +315,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_opacity,
         set: set_opacity,
+        help: strength_help,
     },
     FitRow {
         label: "Blocker width",
@@ -297,6 +327,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 2,
         get: get_width,
         set: set_width,
+        help: no_help,
     },
     FitRow {
         label: "Blocker height",
@@ -308,6 +339,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 2,
         get: get_height,
         set: set_height,
+        help: no_help,
     },
     FitRow {
         label: "Crown arch",
@@ -319,6 +351,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_arch,
         set: set_arch,
+        help: no_help,
     },
     FitRow {
         label: "Corner softness",
@@ -330,6 +363,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_softness,
         set: set_softness,
+        help: no_help,
     },
     FitRow {
         label: "Blocker left / right",
@@ -341,6 +375,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_offset_x,
         set: set_offset_x,
+        help: no_help,
     },
     FitRow {
         label: "Blocker up / down",
@@ -352,6 +387,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_offset_y,
         set: set_offset_y,
+        help: no_help,
     },
     FitRow {
         label: "Edge feather",
@@ -363,6 +399,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_feather,
         set: set_feather,
+        help: no_help,
     },
     FitRow {
         label: "Steering column gap",
@@ -374,6 +411,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_void,
         set: set_void,
+        help: no_help,
     },
     FitRow {
         label: "Plate margin",
@@ -385,6 +423,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_margin,
         set: set_margin,
+        help: no_help,
     },
     FitRow {
         label: "Shadow behind cluster",
@@ -396,6 +435,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_pool,
         set: set_pool,
+        help: no_help,
     },
 ];
 

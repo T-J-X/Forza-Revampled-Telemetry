@@ -210,6 +210,14 @@ fn blocker_state(host: &mut OsdHost, cfg: &mut AppConfig, style: ScrimStyle) -> 
     Duration::ZERO
 }
 
+/// Focuses the Blocker strength row at `percent`, on a dash with a case of its own.
+fn strength_state(host: &mut OsdHost, cfg: &mut AppConfig, percent: i32) -> Duration {
+    cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
+    cfg.oem_dash_opaque_pct = percent;
+    focus(host, cfg, RowId::Scrim(0));
+    Duration::ZERO
+}
+
 /// "Fit factory dash" in the state `status`, with the menu opened on it.
 fn fit_row_state(host: &mut OsdHost, cfg: &AppConfig, status: LearnStatus) -> Duration {
     *host = OsdHost::new(&Tokens::default(), Box::new(ReviewFit(status)));
@@ -738,6 +746,18 @@ const STATES: &[OsdState] = &[
             c.cockpit_hud_style = ClusterTheme::BoschDdu;
             blocker_state(h, c, ScrimStyle::ClusterOwn)
         },
+    },
+    OsdState {
+        name: "60_blocker_strength",
+        caption: "Fit tab · Blocker strength at 100%: the cluster stands on the plate",
+        drive: false,
+        setup: |h, c| strength_state(h, c, 100),
+    },
+    OsdState {
+        name: "61_blocker_strength_dimmed",
+        caption: "Fit tab · Blocker strength at 70%: plain black over the factory dash, without the plate",
+        drive: false,
+        setup: |h, c| strength_state(h, c, 70),
     },
 ];
 

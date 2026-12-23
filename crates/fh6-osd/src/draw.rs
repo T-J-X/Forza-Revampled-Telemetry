@@ -3038,6 +3038,21 @@ mod tests {
             let line = model::limiter_help(false, style);
             assert!(fonts.measure(line, &help).width <= VX - TX, "\"{line}\" is too wide");
         }
+        // The cover's strength: a help line for each value, cover and kind of dash.
+        for cockpit_hud_style in [ClusterTheme::LiquidGlass, ClusterTheme::WindshieldHud] {
+            for (oem_dash_style, oem_dash_opaque_pct) in
+                ScrimStyle::ALL.into_iter().flat_map(|s| [0, 50, 100].map(|p| (s, p)))
+            {
+                let cfg = AppConfig {
+                    cockpit_hud_style,
+                    oem_dash_style,
+                    oem_dash_opaque_pct,
+                    ..AppConfig::default()
+                };
+                let line = crate::fit::strength_help(&cfg).unwrap_or_default();
+                assert!(fonts.measure(line, &help).width <= VX - TX, "\"{line}\" is too wide");
+            }
+        }
         let mut configs = fh6_core::LimiterStyle::ALL
             .map(|limiter_style| AppConfig {
                 limiter_style,
