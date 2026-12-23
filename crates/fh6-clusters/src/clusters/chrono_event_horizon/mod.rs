@@ -76,6 +76,13 @@ const CHUNKS_PER_RS: f32 = 1.6;
 
 /// Points per filament (a polyline of at most 8 segments stays cheap).
 const CHUNK_POINTS: usize = 7;
+/// The longest filament segment on screen, px.
+const SEGMENT_PX: f32 = 7.0;
+/// The soft body under the lit runs (board §12.6): width and share of the run's light, more
+/// on the approaching side.
+const BODY_W: f32 = 14.0;
+const BODY_BASE: f32 = 0.16;
+const BODY_APPROACH: f32 = 0.22;
 
 /// Disk light: the lit floor and the flux curve; the hot inner edge; the rest light under the
 /// 0.20 static cap; the exposure that brings the lit peak to about 1 (the plate's values).
@@ -84,7 +91,7 @@ const FLUX_GAMMA: f32 = 0.85;
 const HOT_GAIN: f32 = 0.9;
 const REST_BASE: f32 = 0.10;
 const REST_FLUX: f32 = 0.06;
-const REST_GAIN: f32 = 1.4;
+const REST_GAIN: f32 = 0.95;
 const EXPOSURE: f32 = 0.95;
 const APPROACH_WHITE: f32 = 0.8;
 
@@ -136,6 +143,9 @@ struct Chunk {
     span: f32,
     /// Its share of the light (the procedural grain).
     grain: f32,
+    /// Polylines it is drawn as, so no segment is longer than about 7 px at the largest m
+    /// (the underside image sweeps fast where it wraps under the shadow).
+    pieces: u8,
 }
 
 /// A small seeded hash (no state; the same disk every run).
@@ -155,6 +165,13 @@ fn build_chunks(disk: &Disk) -> Vec<Chunk> {
     for (ri, ring) in rings.enumerate() {
         let n = CHUNKS_BASE + (ring.r * CHUNKS_PER_RS) as usize;
         let step = TAU / n as f32;
+        // The ring's fastest screen sweep, in r_s per radian of orbit angle.
+        let dphi = TAU / ring.pos.len().max(1) as f32;
+        let sweep = ring
+            .pos
+            .windows(2)
+            .fold(0.0_f32, |m, w| m.max((w[1] - w[0]).length() / dphi));
+        let rs_max = RS_PX * (M_IDLE + M_SPAN);
         for k in 0..n {
             let seed = (ri as u32) * 1009 + k as u32 * 31 + 7;
             let jitter = (hash01(seed) - 0.5) * 0.5 * step;
@@ -162,11 +179,14 @@ fn build_chunks(disk: &Disk) -> Vec<Chunk> {
             // Lanes: a few bright runs among dimmer ones (the plate's lane contrast).
             let g = hash01(seed ^ 0x51ed);
             let grain = 0.25 + 0.75 * g * g;
+            let seg = SEGMENT_PX * (CHUNK_POINTS - 1) as f32;
+            let pieces = (sweep * span * rs_max / seg).ceil().clamp(1.0, 8.0) as u8;
             out.push(Chunk {
                 ring: ri as u16,
                 phi0: k as f32 * step + jitter,
                 span,
                 grain,
+                pieces,
             });
         }
     }
@@ -264,7 +284,8 @@ impl ChronoEventHorizon {
         let display = setup.fonts.role(fh6_kit::FontRole::Display);
         let faces = Faces {
             gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(set.hero),
-            figures: set.figures,
+            // The board's speed: Saira Light at cap 96.
+            figures: setup.fonts.find("Saira", 300, false).unwrap_or(set.figures),
             numeral: setup.fonts.find("Chakra Petch", 600, false).unwrap_or(set.label),
             label: set.label,
             wordmark: set.wordmark,
@@ -345,7 +366,7 @@ impl ChronoEventHorizon {
             let s = ring.s.get(mid).copied().unwrap_or(-1.0);
             let on_tach = s >= 0.0;
             let lit = on_tach && s <= lit_share;
-            if lit != matches!(pass, Pass::Lit) {
+            if lit != matches!(pass, Pass::Lit | Pass::Body) {
                 continue;
             }
             if ring.r > r_cut {
@@ -358,19 +379,34 @@ impl ChronoEventHorizon {
             if level < 0.004 {
                 continue;
             }
-            for (k, pt) in pts.iter_mut().enumerate() {
-                let a = phi + c.span * k as f32 / (CHUNK_POINTS - 1) as f32;
-                *pt = HOLE + ring.at(a).0 * rs;
-            }
+            let (width, level, white) = if matches!(pass, Pass::Body) {
+                let appr = ring.approach.get(mid).copied().unwrap_or(0.0);
+                (
+                    BODY_W,
+                    level * (BODY_BASE + BODY_APPROACH * appr),
+                    (white + 0.6).min(1.0),
+                )
+            } else {
+                (FILAMENT_W, level, white)
+            };
             let colour = pal.primary.lerp(pal.roles.ink, white.min(1.0)).intensity(level);
-            p.fill(
-                &Shape::Polyline {
-                    points: &pts,
-                    width: FILAMENT_W,
-                    closed: false,
-                },
-                colour,
-            );
+            let pieces = usize::from(c.pieces.max(1));
+            let piece = c.span / pieces as f32;
+            for q in 0..pieces {
+                let a0 = phi + piece * q as f32;
+                for (k, pt) in pts.iter_mut().enumerate() {
+                    let a = a0 + piece * k as f32 / (CHUNK_POINTS - 1) as f32;
+                    *pt = HOLE + ring.at(a).0 * rs;
+                }
+                p.fill(
+                    &Shape::Polyline {
+                        points: &pts,
+                        width,
+                        closed: false,
+                    },
+                    colour,
+                );
+            }
         }
     }
 
@@ -391,7 +427,7 @@ impl ChronoEventHorizon {
         best.map(|(_, j)| HOLE + outer.pos[j] * self.rs())
     }
 
-    fn draw_numerals(&self, p: &mut Painter<'_>, pal: &Palette) {
+    fn draw_numerals(&self, p: &mut Painter<'_>, pal: &Palette, part: Numerals) {
         if self.max_rpm < 1000.0 {
             return;
         }
@@ -401,6 +437,21 @@ impl ChronoEventHorizon {
         while (k as f32) * step <= self.max_rpm + 1.0 && k < 20 {
             let s = k as f32 * step / self.max_rpm;
             if let Some(at) = self.rim_at(s) {
+                if part == Numerals::Ink {
+                    let ink = if s <= lit_share { 1.0 } else { 0.5 };
+                    let mut label = fh6_kit::StackStr::<4>::new();
+                    let _ =
+                        std::fmt::Write::write_fmt(&mut label, format_args!("{}", (k as f32 * step / 1000.0) as u32));
+                    p.text(
+                        at,
+                        label.as_str(),
+                        &TextStyle::new(self.faces.numeral, NUMERAL_CAP)
+                            .paint(pal.roles.ink.intensity(ink))
+                            .align(Align::Center, VAlign::CapMiddle),
+                    );
+                    k += 1;
+                    continue;
+                }
                 p.fill(
                     &Shape::circle(at, NUMERAL_KNOCKOUT),
                     Gradient::radial(at, NUMERAL_KNOCKOUT)
@@ -408,21 +459,11 @@ impl ChronoEventHorizon {
                         .stop(0.6, pal.roles.oled_black.with_alpha(0.85))
                         .stop(1.0, pal.roles.oled_black.with_alpha(0.0)),
                 );
-                let ink = if s <= lit_share { 1.0 } else { 0.5 };
-                let mut label = fh6_kit::StackStr::<4>::new();
-                let _ = std::fmt::Write::write_fmt(&mut label, format_args!("{}", (k as f32 * step / 1000.0) as u32));
-                p.text(
-                    at,
-                    label.as_str(),
-                    &TextStyle::new(self.faces.numeral, NUMERAL_CAP)
-                        .paint(pal.roles.ink.intensity(ink))
-                        .align(Align::Center, VAlign::CapMiddle),
-                );
             }
             k += 1;
         }
         // The lit edge's bead on the outer rim.
-        if lit_share > 0.0 && lit_share < 1.0 {
+        if part == Numerals::Ink && lit_share > 0.0 && lit_share < 1.0 {
             if let Some(at) = self.rim_at(lit_share) {
                 p.fill(&Shape::circle(at, 5.5), pal.roles.ink);
             }
@@ -430,10 +471,19 @@ impl ChronoEventHorizon {
     }
 }
 
-/// The disk's two passes.
+/// Which part of the numerals to draw: the knockouts go under the pods, the ink over them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Numerals {
+    Knockouts,
+    Ink,
+}
+
+/// The disk's passes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Pass {
     Rest,
+    /// The soft body under the lit runs.
+    Body,
     Lit,
 }
 
@@ -484,6 +534,7 @@ impl Cluster for ChronoEventHorizon {
         });
         p.layer(LayerOptions::bloom(), |p| {
             p.set_blend(BlendMode::Add);
+            self.draw_disk(p, &pal, Pass::Body);
             self.draw_disk(p, &pal, Pass::Lit);
         });
         // The photon ring, 1.5 px.
@@ -492,7 +543,7 @@ impl Cluster for ChronoEventHorizon {
             pal.primary.lerp(pal.roles.ink, 0.5).intensity(0.30),
             Stroke::new(1.5),
         );
-        self.draw_numerals(p, &pal);
+        self.draw_numerals(p, &pal, Numerals::Knockouts);
         // The gear in the shadow, cut out of the near band by a black copy behind it.
         self.gear
             .draw_with(p, HOLE, self.faces.gear, GEAR_CAP * 1.09, pal.roles.oled_black);
@@ -508,6 +559,7 @@ impl Cluster for ChronoEventHorizon {
         .with_shape(PodShape::RoundRect);
         self.shift
             .draw_at(p, &self.pods, vec2(POD_PX, POD_PX * POD_ASPECT), &pal, &style);
+        self.draw_numerals(p, &pal, Numerals::Ink);
         // Speed, unit and the logo zone float on black.
         self.speed
             .draw(p, SPEED_AT, self.faces.figures, SPEED_CAP, pal.roles.ink, None);
