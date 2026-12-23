@@ -10,8 +10,8 @@
 //! - **The light itself** (computed, [`cells`]): how a lamp pool, a stop lamp and a lamp line look
 //!   at each exposure.
 //! - All of them lie in one texture ([`atlas`]), so that the dash draws the whole road at once.
-//! - **The viewfinder** (Blender, [`relief`]): the exposure rail and the brackets in black
-//!   titanium, for three layouts and three light keys.
+//! - **The viewfinder** (Blender, [`relief`]): the exposure scale as the focus ring of a lens with
+//!   its steel index, and the brackets in black titanium, for three layouts and three light keys.
 //! - **The lens star** (computed, [`star`]).
 //!
 //! The ComfyUI pictures are plain 1024 px pictures. They are never repainted or enlarged to make
@@ -283,15 +283,46 @@ fn viewfinder(f: &Finder) -> Scene {
         swing: true,
         ..Passes::BEAUTY
     };
+    let wall = mat::matte([0.012, 0.012, 0.014]).named("lightpainter_wall");
     let mats = [
         mat::machined_alu()
             .color([0.085, 0.086, 0.096])
             .rough(0.36)
             .named("lightpainter_titanium"),
-        mat::matte([0.012, 0.012, 0.014]).named("lightpainter_wall"),
+        wall.clone(),
         mat::polished([0.24, 0.24, 0.265]).rough(0.15).named("lightpainter_cut"),
     ];
-    let mut add = |name: &str, r: Relief| {
+    // The band with the figures is black lacquer, so that they read; the metal round it is not.
+    let lacquer = [
+        mat::matte([0.016, 0.016, 0.018])
+            .rough(0.42)
+            .named("lightpainter_lacquer"),
+        wall.clone(),
+        mats[2].clone(),
+    ];
+    let steel = [
+        mat::machined_alu()
+            .color([0.21, 0.21, 0.22])
+            .rough(0.30)
+            .named("lightpainter_steel"),
+        wall.clone(),
+        mat::polished([0.42, 0.42, 0.44])
+            .rough(0.12)
+            .named("lightpainter_steel_cut"),
+    ];
+    // The lens lamp is dark glass until the limiter lights it.
+    let [x, y, r] = f.lens;
+    let glass = mat::piano_black().named("lightpainter_glass");
+    sc.add(Part::dome(
+        "lens",
+        [x, y],
+        f.front(x).0 - 7.0,
+        r - 3.0,
+        6.0,
+        1.0,
+        [glass, wall],
+    ));
+    let mut add = |name: &str, r: Relief, mats: &[mat::Mat; 3]| {
         let mesh = Mesh {
             verts: r.verts,
             faces: r.faces,
@@ -300,9 +331,11 @@ fn viewfinder(f: &Finder) -> Scene {
         };
         sc.add(Part::mesh(name, [0.0, 0.0], 0.0, mesh, mats.to_vec()));
     };
-    add("rail", f.rail_relief());
+    add("grip", f.grip_relief(), &mats);
+    add("scale", f.scale_relief(), &lacquer);
+    add("index", f.index_relief(), &steel);
     for k in 0..4 {
-        add(&format!("bracket{k}"), f.bracket_relief(k));
+        add(&format!("bracket{k}"), f.bracket_relief(k), &mats);
     }
     sc
 }
@@ -465,7 +498,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     });
     img::write_file(&out_dir.join("viewfinder.json"), pretty(&table).as_bytes())?;
     rows.push(format!(
-        "| `viewfinder.ktx2`, places in `viewfinder.json` | exposure rail and four corner brackets in black titanium, three layouts, three light keys (sRGB, premultiplied) | {w}x{h} | {kb} KB | blender:hero (lightpainter::viewfinder, Cycles {HARDWARE_SAMPLES} samples, {FINE} px per 4K px, {EXPOSURE} stops, knee .12 to .35) seed=0; {notes} | MIT (asset-forge) | the still metal round the live light |",
+        "| `viewfinder.ktx2`, places in `viewfinder.json` | exposure scale as the focus ring of a lens with its steel index, and four corner brackets in black titanium, three layouts, three light keys (sRGB, premultiplied) | {w}x{h} | {kb} KB | blender:hero (lightpainter::viewfinder, Cycles {HARDWARE_SAMPLES} samples, {FINE} px per 4K px, {EXPOSURE} stops, knee .12 to .35) seed=0; {notes} | MIT (asset-forge) | the still metal round the live light |",
         w = packed.image.w,
         h = packed.image.h,
         kb = size / 1024,
@@ -589,11 +622,12 @@ mod tests {
         for f in &FINDERS {
             let sc = viewfinder(f);
             assert_eq!(sc.rigs().len(), SWING.len());
-            assert_eq!(sc.parts.len(), 5);
+            // The lens lamp, the ring's two bands, the index and four brackets.
+            assert_eq!(sc.parts.len(), 8);
             let (w, h) = sc.frame.resolution();
             assert_eq!([w as f32, h as f32], [2.0 * f.size[0], 2.0 * f.size[1]]);
-            // Three materials, one for each kind of surface.
-            assert_eq!(sc.materials().len(), 3);
+            // Titanium, lacquer, steel, two polished cuts, the dark walls and the lamp's glass.
+            assert_eq!(sc.materials().len(), 7);
         }
     }
 

@@ -1,5 +1,6 @@
-//! The viewfinder's hardware as reliefs for Blender: the exposure rail, cut open where light and
-//! the chevrons show, and the four corner brackets.
+//! The dash's hardware as reliefs for Blender: the exposure scale as the focus ring of a lens, a
+//! ribbed grip over a smooth band that is cut open where light and the lens lamp show, the steel
+//! index that rides on it, and the four corner brackets.
 //!
 //! A relief is a height over a fine grid whose outline is cut exactly where the metal ends. Its
 //! edges are cut at thirty degrees, because such an edge mirrors the lamps that stand thirty
@@ -22,6 +23,22 @@ const INNER: f32 = 1.3;
 /// Height of the metal and how much its face is crowned, so that it does not mirror one value.
 pub const HEIGHT: f32 = 6.0;
 const CROWN: f32 = 0.6;
+/// The focus ring: height of its front, how far its ends roll away, and the radius of the front.
+const TALL: f32 = 140.0;
+const ROLL: f32 = 44.0;
+const FRONT: f32 = 2600.0;
+/// A rib of the grip: pitch, height, width of its flat top and of each side. The sides lean by
+/// thirty degrees, as every polished cut does.
+const RIB: [f32; 4] = [6.2, 1.15, 1.4, 2.0];
+/// The groove between the grip and the scale.
+const GROOVE: f32 = 3.0;
+/// Half the height of the slot the light runs in, and of the window from the shift point on.
+const SLOT: f32 = 5.6;
+const WINDOW: f32 = 9.0;
+/// The polished collar of the lens lamp: how far it stands out of the ring, and its width.
+const COLLAR: [f32; 2] = [1.2, 3.4];
+/// The index: half its width, half the width of its foot, half its slot, and its foot's height.
+const INDEX: [f32; 4] = [8.0, 4.0, 2.2, 9.0];
 /// The cap for still parts: 95 % of the metal stays under this luminance.
 pub const P95: f32 = 0.195;
 
@@ -56,8 +73,14 @@ pub struct Finder {
     pub size: [f32; 2],
     /// Radius of the box's corners.
     pub round: f32,
-    /// The rail: left, right, middle and height.
-    pub rail: [f32; 4],
+    /// The focus ring: left, top, right and bottom.
+    pub ring: [f32; 4],
+    /// Height of its ribbed grip.
+    pub grip: f32,
+    /// The line the light runs on.
+    pub slot: f32,
+    /// The lens lamp: middle and radius with its collar.
+    pub lens: [f32; 3],
     /// Three stops under the shift point.
     pub low: f32,
     /// The shift point.
@@ -72,14 +95,17 @@ pub struct Finder {
     pub inset: f32,
 }
 
-/// The three layouts of board R3.
+/// The three layouts of board R3.4.
 pub const FINDERS: [Finder; 3] = [
     Finder {
         name: "cockpit",
         size: [1440.0, 560.0],
         round: 44.0,
-        rail: [58.0, 1092.0, 46.0, 28.0],
-        low: 82.0,
+        ring: [68.0, 12.0, 1140.0, 92.0],
+        grip: 15.0,
+        slot: 37.0,
+        lens: [1070.0, 61.0, 17.0],
+        low: 132.0,
         shift: 1012.0,
         limiter: 1028.0,
         arm: 46.0,
@@ -90,8 +116,11 @@ pub const FINDERS: [Finder; 3] = [
         name: "hood",
         size: [1760.0, 400.0],
         round: 44.0,
-        rail: [58.0, 1286.0, 38.0, 26.0],
-        low: 82.0,
+        ring: [62.0, 10.0, 1334.0, 90.0],
+        grip: 14.0,
+        slot: 34.0,
+        lens: [1267.0, 58.0, 17.0],
+        low: 126.0,
         shift: 1206.0,
         limiter: 1222.0,
         arm: 40.0,
@@ -102,8 +131,11 @@ pub const FINDERS: [Finder; 3] = [
         name: "compact",
         size: [1200.0, 540.0],
         round: 80.0,
-        rail: [92.0, 806.0, 66.0, 42.0],
-        low: 122.0,
+        ring: [76.0, 34.0, 862.0, 96.0],
+        grip: 16.0,
+        slot: 72.0,
+        lens: [787.0, 74.5, 18.0],
+        low: 140.0,
         shift: 730.0,
         limiter: 742.0,
         arm: 92.0,
@@ -230,58 +262,93 @@ pub fn relief(xs: &[f32], ys: &[f32], spot: &dyn Fn(f32, f32) -> Spot) -> Relief
 }
 
 impl Finder {
-    /// Half the height of the slot the light runs in.
-    pub fn slot(&self) -> f32 {
-        self.rail[3] * 0.2
+    /// The ring's front at `x`: its height, how upright it stands (1 on the front, 0 where it turns
+    /// away) and the way over the metal from its middle.
+    pub fn front(&self, x: f32) -> (f32, f32, f32) {
+        let [x0, _, x1, _] = self.ring;
+        let (way, flat) = ((x - (x0 + x1) / 2.0).abs(), (x1 - x0) / 2.0 - ROLL);
+        let near = way.min(flat);
+        let gone = ((way - flat) / ROLL).clamp(0.0, 1.0);
+        let upright = (1.0 - gone * gone).sqrt();
+        let z = TALL - near * near / (2.0 * FRONT) - (way - near) * flat / FRONT - ROLL * (1.0 - upright);
+        (z, upright, near + ROLL * gone.asin())
     }
 
-    /// Half the height of the window from the shift point to the limiter.
-    pub fn window(&self) -> f32 {
-        self.slot() * 1.75
+    /// The ribbed grip at a place in the box.
+    pub fn grip_spot(&self, x: f32, y: f32) -> Spot {
+        let [x0, y0, x1, _] = self.ring;
+        let [pitch, high, top, side] = RIB;
+        let (z, upright, way) = self.front(x);
+        let across = (y - y0).min(y0 + self.grip - y);
+        let off = ((way / pitch).rem_euclid(1.0) - 0.5).abs() * pitch;
+        let rib = high * (1.0 - ((off - top / 2.0) / side).clamp(0.0, 1.0)) * upright;
+        Spot {
+            depth: across.min(x - x0).min(x1 - x),
+            z: z + rib - cut(across, OUTER),
+            edge: across < OUTER,
+        }
     }
 
-    /// The two chevrons behind the limiter, clockwise from their upper left corner.
-    pub fn chevrons(&self) -> [[[f32; 2]; 6]; 2] {
-        let (y, g) = (self.rail[2], self.rail[3] * 0.72 * 0.55);
-        [self.limiter + 13.0, self.limiter + 26.0].map(|x| {
-            [
-                [x, y - g],
-                [x + 7.0, y - g],
-                [x + 7.0 + g, y],
-                [x + 7.0, y + g],
-                [x, y + g],
-                [x + g, y],
-            ]
-        })
-    }
-
-    /// The rail at a place in the box.
-    pub fn rail_spot(&self, x: f32, y: f32) -> Spot {
-        let [x0, x1, mid, high] = self.rail;
-        let body = -round_rect(x, y, [(x0 + x1) / 2.0, mid], [(x1 - x0) / 2.0, high / 2.0], 5.0);
-        let s = self.slot();
+    /// The smooth band under the grip at a place in the box: the slot, the window from the shift
+    /// point to the limiter, and the collar of the lens lamp.
+    pub fn scale_spot(&self, x: f32, y: f32) -> Spot {
+        let ([x0, y0, x1, y1], [lx, ly, r]) = (self.ring, self.lens);
+        let across = (y - y0 - self.grip - GROOVE).min(y1 - y);
         let slot = round_rect(
             x,
             y,
-            [(self.low + self.shift) / 2.0, mid],
-            [(self.shift - self.low) / 2.0 + s, s],
-            s,
+            [(self.low + self.shift) / 2.0, self.slot],
+            [(self.shift - self.low) / 2.0 + SLOT, SLOT],
+            SLOT,
         );
         let window = round_rect(
             x,
             y,
-            [(self.shift + self.limiter) / 2.0 + 1.0, mid],
-            [(self.limiter - self.shift) / 2.0 + 4.0, self.window()],
-            2.0,
+            [(self.shift + self.limiter) / 2.0 + 1.0, self.slot],
+            [(self.limiter - self.shift) / 2.0 + 4.0, WINDOW],
+            3.0,
         );
-        let open = self
-            .chevrons()
-            .iter()
-            .fold(slot.min(window), |near, c| near.min(polygon(x, y, c)));
-        let crown = CROWN * (1.0 - ((y - mid) / (high / 2.0)).powi(2)).max(0.0);
+        let rim = r - (x - lx).hypot(y - ly);
+        let open = slot.min(window).min(COLLAR[1] - rim);
+        let out = if rim > 0.0 { COLLAR[0] - cut(rim, INNER) } else { 0.0 };
+        Spot {
+            depth: across.min(open).min(x - x0).min(x1 - x),
+            z: self.front(x).0 + out - cut(across, OUTER).max(cut(open, INNER)),
+            edge: across < OUTER || open < INNER || rim > 0.0,
+        }
+    }
+
+    /// The index stands alone in the picture, because it moves in the dash: its middle, its top
+    /// and its height. It reaches from over the ring to the lower edge of the slot.
+    pub fn index(&self) -> [f32; 3] {
+        let [_, y0, _, _] = self.ring;
+        [
+            self.size[0] / 2.0,
+            (self.size[1] * 0.55).round(),
+            self.slot + SLOT + 2.0 - (y0 - 4.0),
+        ]
+    }
+
+    /// The index at a place in the box.
+    pub fn index_spot(&self, x: f32, y: f32) -> Spot {
+        let ([cx, top, high], [half, foot, line, tip]) = (self.index(), INDEX);
+        let body = -polygon(
+            x,
+            y,
+            &[
+                [cx - half, top],
+                [cx + half, top],
+                [cx + half, top + high - tip],
+                [cx + foot, top + high],
+                [cx - foot, top + high],
+                [cx - half, top + high - tip],
+            ],
+        );
+        // The line of light runs down its middle and out at its foot.
+        let open = round_rect(x, y, [cx, top + 3.5 + high], [line, high], 0.0);
         Spot {
             depth: body.min(open),
-            z: HEIGHT + crown - cut(body, OUTER).max(cut(open, INNER)),
+            z: 2.0 * HEIGHT - cut(body, OUTER).max(cut(open, INNER)),
             edge: body < OUTER || open < INNER,
         }
     }
@@ -317,20 +384,51 @@ impl Finder {
         }
     }
 
-    /// The rail's mesh.
-    pub fn rail_relief(&self) -> Relief {
-        let ([x0, x1, mid, high], s) = (self.rail, self.slot());
+    /// The grip's mesh: fine all along, because of its ribs.
+    pub fn grip_relief(&self) -> Relief {
+        let [x0, y0, x1, _] = self.ring;
+        let along = (x0 - 1.0, x1 + 1.0);
+        let (top, end) = (y0 - 1.0, y0 + self.grip + 1.0);
+        relief(
+            &grid(along.0, along.1, &[along]),
+            &grid(top, end, &[(top, top + 3.5), (end - 3.5, end)]),
+            &|x, y| self.grip_spot(x, y),
+        )
+    }
+
+    /// The mesh of the smooth band.
+    pub fn scale_relief(&self) -> Relief {
+        let ([x0, y0, x1, y1], [lx, ly, r]) = (self.ring, self.lens);
         let xs = grid(
             x0 - 1.0,
             x1 + 1.0,
             &[
-                (x0 - 1.0, x0 + 8.0),
-                (self.low - s - 2.0, self.low + 2.0),
-                (self.shift - 6.0, x1 + 1.0),
+                (x0 - 1.0, x0 + ROLL),
+                (self.low - SLOT - 2.0, self.low + 2.0),
+                (self.shift - 6.0, self.limiter + 8.0),
+                (lx - r - 1.0, lx + r + 1.0),
+                (x1 - ROLL, x1 + 1.0),
             ],
         );
-        let edge = (mid - high / 2.0 - 1.0, mid + high / 2.0 + 1.0);
-        relief(&xs, &grid(edge.0, edge.1, &[edge]), &|x, y| self.rail_spot(x, y))
+        let top = y0 + self.grip + GROOVE - 1.0;
+        let low = (ly + r).max(self.slot + WINDOW) + 1.0;
+        relief(
+            &xs,
+            &grid(top, y1 + 1.0, &[(top, low), (low.max(y1 - 3.0), y1 + 1.0)]),
+            &|x, y| self.scale_spot(x, y),
+        )
+    }
+
+    /// The mesh of the index.
+    pub fn index_relief(&self) -> Relief {
+        let [cx, top, high] = self.index();
+        let (a, b) = (
+            (cx - INDEX[0] - 1.0, cx + INDEX[0] + 1.0),
+            (top - 1.0, top + high + 1.0),
+        );
+        relief(&grid(a.0, a.1, &[a]), &grid(b.0, b.1, &[b]), &|x, y| {
+            self.index_spot(x, y)
+        })
     }
 
     /// The mesh of bracket `k`.
@@ -343,19 +441,26 @@ impl Finder {
         relief(&lines(cx, sx), &lines(cy, sy), &|x, y| self.bracket_spot(k, x, y))
     }
 
-    /// What the dash draws of the render: the rail, then the brackets, each as left, top, width
-    /// and height in the box, two clear pixels round the metal.
+    /// What the dash draws of the render: the ring, the index and the brackets, each as left, top,
+    /// width and height in the box, two clear pixels round the metal.
     pub fn pieces(&self) -> Vec<(String, [usize; 4])> {
-        let [x0, x1, mid, high] = self.rail;
-        let mut v = vec![(
-            format!("{}_rail", self.name),
+        let ([x0, y0, x1, y1], [cx, top, high]) = (self.ring, self.index());
+        let boxed = |a: [f32; 2], b: [f32; 2]| {
+            let from = a.map(|v| v.floor() as usize - 2);
             [
-                x0 as usize - 2,
-                (mid - high / 2.0) as usize - 2,
-                (x1 - x0) as usize + 4,
-                high as usize + 4,
-            ],
-        )];
+                from[0],
+                from[1],
+                b[0].ceil() as usize + 2 - from[0],
+                b[1].ceil() as usize + 2 - from[1],
+            ]
+        };
+        let mut v = vec![
+            (format!("{}_ring", self.name), boxed([x0, y0], [x1, y1])),
+            (
+                format!("{}_index", self.name),
+                boxed([cx - INDEX[0], top], [cx + INDEX[0], top + high]),
+            ),
+        ];
         for (k, [cx, cy, sx, sy]) in self.corners().into_iter().enumerate() {
             let from = |c: f32, s: f32| (if s > 0.0 { c } else { c - self.arm }) as usize - 2;
             let side = self.arm as usize + 4;
@@ -506,37 +611,111 @@ mod tests {
     }
 
     #[test]
-    fn the_rail_is_open_where_light_and_the_chevrons_show() {
+    fn the_scale_is_open_where_light_and_the_lens_show() {
         for f in &FINDERS {
-            let mid = f.rail[2];
-            let solid = |x: f32, y: f32| f.rail_spot(x, y).depth > 0.0;
-            let edge = f.rail[3] / 2.0 - 1.0;
-            assert!(solid(f.rail[0] + 5.0, mid), "{}: the left end", f.name);
-            assert!(!solid((f.low + f.shift) / 2.0, mid), "{}: the slot", f.name);
+            let ([x0, y0, x1, y1], [lx, ly, r]) = (f.ring, f.lens);
+            let solid = |x: f32, y: f32| f.scale_spot(x, y).depth > 0.0;
+            assert!(solid(x0 + 5.0, f.slot), "{}: the left end", f.name);
+            assert!(!solid((f.low + f.shift) / 2.0, f.slot), "{}: the slot", f.name);
             assert!(
-                solid((f.low + f.shift) / 2.0, mid + edge),
+                solid((f.low + f.shift) / 2.0, y1 - 3.0),
                 "{}: the land under it",
                 f.name
             );
-            assert!(!solid(f.shift + 6.0, mid + f.window() - 1.0), "{}: the window", f.name);
-            assert!(solid(f.limiter + 9.0, mid), "{}: the bar beside it", f.name);
-            for chevron in f.chevrons() {
-                assert!(
-                    !solid((chevron[2][0] + chevron[5][0]) / 2.0, mid),
-                    "{}: a chevron",
-                    f.name
-                );
-                assert!(chevron[2][0] < f.rail[1] - 8.0, "{}: it stays on the rail", f.name);
-            }
+            assert!(!solid(f.shift + 6.0, f.slot + WINDOW - 1.0), "{}: the window", f.name);
+            assert!(!solid(lx, ly) && !solid(lx + r - 4.0, ly), "{}: the lens", f.name);
+            assert!(solid(lx + r - 2.0, ly), "{}: its collar", f.name);
+            // Metal stays between the window and the collar, round the collar, and before the end.
+            assert!(
+                solid((f.limiter + 5.0 + lx - r) / 2.0, f.slot),
+                "{}: the bar beside it",
+                f.name
+            );
+            assert!(
+                lx + r + 3.0 < x1 && ly + r + 3.0 < y1,
+                "{}: the collar stays on it",
+                f.name
+            );
+            assert!(ly - r - 3.0 > y0 + f.grip + GROOVE, "{}: clear of the groove", f.name);
+            // The groove parts it from the grip.
+            let groove = y0 + f.grip + 1.0;
+            assert!(
+                !solid(300.0, groove) && f.grip_spot(300.0, groove).depth < 0.0,
+                "{}",
+                f.name
+            );
+            assert!(f.grip_spot(300.0, y0 + f.grip / 2.0).depth > 0.0, "{}", f.name);
         }
     }
 
     #[test]
-    fn the_chevrons_and_their_glow_fit_the_box_that_may_flash() {
+    fn the_ring_rolls_away_at_both_ends() {
         for f in &FINDERS {
-            let [a, b] = f.chevrons();
-            let (w, h) = (b[2][0] - a[0][0], a[3][1] - a[1][1]);
-            assert!(w.max(h) <= 38.0, "{}: {w} by {h}", f.name);
+            let [x0, _, x1, _] = f.ring;
+            let mid = (x0 + x1) / 2.0;
+            let z = |x: f32| f.front(x).0;
+            let mut before = z(mid);
+            for k in 1..=100 {
+                let d = (x1 - mid) * k as f32 / 100.0;
+                assert!(z(mid + d) < before && z(mid + d) > 0.0, "{} at {d}", f.name);
+                assert!((z(mid + d) - z(mid - d)).abs() < 1e-2, "{} at {d}", f.name);
+                before = z(mid + d);
+            }
+            // The front leans a little, the ends turn away for good.
+            let lean = |x: f32| ((z(x - 0.5) - z(x + 0.5)).atan()).to_degrees();
+            assert!(
+                (6.0..14.0).contains(&lean(x1 - 60.0)),
+                "{}: {}",
+                f.name,
+                lean(x1 - 60.0)
+            );
+            assert!(lean(x1 - 1.0) > 70.0, "{}: {}", f.name, lean(x1 - 1.0));
+        }
+    }
+
+    #[test]
+    fn the_ribs_close_up_where_the_ring_turns_away() {
+        let f = &FINDERS[0];
+        let [x0, y0, x1, _] = f.ring;
+        let y = y0 + f.grip / 2.0;
+        // Ribs between two places: how often the height crosses its middle upwards.
+        let ribs = |a: f32, b: f32| {
+            let n = ((b - a) / 0.05) as usize;
+            let up = |i: usize| {
+                let x = a + i as f32 * 0.05;
+                f.grip_spot(x, y).z - f.front(x).0 > RIB[1] * 0.12
+            };
+            (1..n).filter(|i| up(*i) && !up(i - 1)).count()
+        };
+        let mid = (x0 + x1) / 2.0;
+        let front = ribs(mid - 31.0, mid + 31.0);
+        assert!((9..=11).contains(&front), "{front} ribs over 62 px of the front");
+        let end = ribs(x1 - 30.0, x1 - 8.0);
+        assert!(end >= 5, "{end} ribs over the last 22 px");
+    }
+
+    #[test]
+    fn the_lens_fits_the_box_that_may_flash() {
+        for f in &FINDERS {
+            assert!(2.0 * f.lens[2] <= 42.0, "{}: {}", f.name, f.lens[2]);
+        }
+    }
+
+    #[test]
+    fn the_index_holds_a_line_of_light_and_stands_alone() {
+        for f in &FINDERS {
+            let [cx, top, high] = f.index();
+            let at = |x: f32, y: f32| f.index_spot(cx + x, top + y).depth;
+            assert!(at(-5.0, 10.0) > 0.0 && at(5.0, 10.0) > 0.0, "{}: both cheeks", f.name);
+            assert!(at(0.0, 10.0) < 0.0 && at(0.0, high - 0.5) < 0.0, "{}: the line", f.name);
+            assert!(at(0.0, 1.5) > 0.0, "{}: its head", f.name);
+            assert!(at(7.0, high - 1.0) < 0.0, "{}: its foot is narrower", f.name);
+            // It is cut out of the same picture, so nothing else may stand there.
+            assert!(
+                top > f.ring[3] + 10.0 && top + high < f.size[1] - f.arm - f.inset,
+                "{}",
+                f.name
+            );
         }
     }
 
@@ -572,11 +751,14 @@ mod tests {
     fn the_pieces_hold_all_the_metal() {
         let f = &FINDERS[0];
         let pieces = f.pieces();
-        assert_eq!(pieces.len(), 5);
+        assert_eq!(pieces.len(), 6);
         let [x, y, w, h] = pieces[0].1;
-        assert!(x as f32 <= f.rail[0] - 2.0 && (x + w) as f32 >= f.rail[1] + 2.0);
-        assert!(y as f32 <= f.rail[2] - f.rail[3] / 2.0 - 2.0 && (y + h) as f32 >= f.rail[2] + f.rail[3] / 2.0 + 2.0);
-        for (_, [_, _, w, h]) in &pieces[1..] {
+        assert!(x as f32 <= f.ring[0] - 2.0 && (x + w) as f32 >= f.ring[2] + 2.0);
+        assert!(y as f32 <= f.ring[1] - 2.0 && (y + h) as f32 >= f.ring[3] + 2.0);
+        let ([x, y, w, h], [cx, top, high]) = (pieces[1].1, f.index());
+        assert!(x as f32 <= cx - 10.0 && (x + w) as f32 >= cx + 10.0);
+        assert!(y as f32 <= top - 2.0 && (y + h) as f32 >= top + high + 2.0);
+        for (_, [_, _, w, h]) in &pieces[2..] {
             assert_eq!((*w, *h), (50, 50));
         }
     }
