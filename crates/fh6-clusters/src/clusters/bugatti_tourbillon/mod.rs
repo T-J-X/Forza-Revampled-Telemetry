@@ -1,18 +1,20 @@
 //! Bugatti Tourbillon (`ClusterTheme::BugattiTourbillon`), catalog row 9: Hypercar, Classic
-//! Analog family, cockpit only. A recreation of the Tourbillon's three-dial cluster (board v2.9d,
-//! Penpot page `07 · BugattiTourbillon`; RESEARCH.md §11; the measurements in MEASURED.md).
+//! Analog family, cockpit only. A recreation of the Tourbillon's three-dial cluster in the hardware of
+//! my film of it (Penpot page `07 · BugattiTourbillon`; RESEARCH.md §11 and §12; MEASURED.md).
 //!
-//! The Blender plate (`art.rs`, recipe `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`) is the
-//! real car's aluminium housing and open movement, with the maker's lettering cut into it. It is
-//! cross-faded across its three key lights by lateral G; the printed scales, the turning wheels, the
-//! two swinging arms, the heat-coloured rev ring, the rubies and the live hands are drawn on top.
+//! All metal is one Blender set, the film's own, taken in layers (`art.rs`, recipe
+//! `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`): the plate with the aluminium housing or, when
+//! the driver takes that away, with a rim round each dial; the wheels; the cross and rings over them; the
+//! hands and their cap. The light on the still parts swings with lateral G, and a part that turns keeps its
+//! light where the lamps are. The printed scales, the ring's heat, the rubies' light and the window are
+//! drawn over it.
 //!
 //! Zone table (local 4K px round the cockpit anchor (1920, 1835); the envelope is 1440 × 560
 //! from (−720, −320)):
 //!
 //! | Zone | Part | Centre | Size | Holds |
 //! |---|---|---|---|---|
-//! | C | centre dial | (0, −76) | R 210 | ranks 1–3: speed on the black outer ring (ticks 0.705–0.762 R, raised numerals outside 0.786 R), revs on the raised ring (0.474–0.572 R), which heats up to the rev hand, a white line on its inner bezel from 0 to the hand with only the passed figures bright, the red line at 0.478 R from the live shift rpm to the end of the scale, two long arms, two pairs of wheels in mesh and four rubies round the hub, a small magenta ruby above the ring, and the window at 6 o'clock (gear, speed, unit, the car's logo) |
+//! | C | centre dial | (0, −76) | R 210 | ranks 1–3: speed on the black outer ring (ticks 0.705–0.762 R, raised numerals outside 0.786 R), revs on the raised ring (0.474–0.572 R), which heats up to the rev hand, its polished inner lip lit from 0 to the hand with only the passed figures bright, the red line at 0.478 R from the live shift rpm to the end of the scale, five wheels and four rubies round the hub, a small ruby above the ring, and the window at 6 o'clock (gear, speed, unit, the car's logo) |
 //! | L | left dial | (−350, 64) | R 140 | rank 4: tyre temperatures (front and rear hands), boost, fuel on three sub-dials (R 57) |
 //! | RT | right dial | (350, 64) | R 135 | rank 4: power (outer, 0.815–0.855 R) and torque (inner, 0.52–0.56 R), a wheel under each of its four rubies |
 //!
@@ -22,10 +24,10 @@
 //!   shift. The red line brightens in three steps and lights full at the shift (`zone.rs`); the gear in
 //!   the window stays white and steady, as on the car. On the limiter the whole ring holds one steady red, and
 //!   only the line's last 28 px flash white (10 Hz on the shared strobe; rev-limiter spec RL4, RL13).
-//! - **The retrograde drop:** on an upshift the rev hand falls back on its spring, and the wheel it
-//!   drives at 12 o'clock runs back the other way at the car's 32 to 30, its teeth a blur while it is
-//!   fast, and the right arm swings back with it, 1 degree for 6.3 of the hand (`train.rs`). The window
-//!   shows the new gear. At a steady speed and at idle the movement stands still.
+//! - **The retrograde drop:** on an upshift the rev hand falls back on its spring, and the wheel on its
+//!   arbor runs back with it and drives the two at 12 and 6 o'clock the other way, 40 teeth to 30, their
+//!   teeth a blur while they are fast (`train.rs`). The window shows the new gear. At a steady speed and at
+//!   idle the movement stands still.
 //!
 //! Telemetry: rpm, the shift and limiter rpm, `on_limiter`, gear, speed and lateral G from
 //! `Signals`; power and boost from the packet (verified fields); torque derived from power and
@@ -258,6 +260,8 @@ pub struct BugattiTourbillon {
     view: View,
     /// How bright the still parts stand (the shared setting; hands, digits and lights never change).
     face: FaceLight,
+    /// The three dials stand in their outside frame, not each in a rim of its own (the driver's choice).
+    framed: bool,
     logo: Logo,
     /// The same logo set to show the brand only: the window places the driver's name itself.
     logo_brand: Logo,
@@ -307,9 +311,10 @@ impl BugattiTourbillon {
                 .fonts
                 .find("Barlow Semi Condensed", 600, false)
                 .unwrap_or(dial_role),
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            // Bold, as the gear (board v2.8: the idle speed reads at 4.5:1 or more in the blur gate).
-            speed: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
+            // The window's figures have the car's round ends (references 01, 02 and 09; the lettering plan of
+            // 2026-12-23), in the condensed cut of the dials' own family.
+            gear: setup.fonts.find("Barlow Condensed", 600, false).unwrap_or(display),
+            speed: setup.fonts.find("Barlow Condensed", 600, false).unwrap_or(display),
             label: setup.fonts.find("Barlow Semi Condensed", 600, false).unwrap_or(text),
             legend: setup.fonts.find("Barlow Condensed", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
@@ -325,6 +330,7 @@ impl BugattiTourbillon {
             palette,
             view: View::Cockpit,
             face: FaceLight::Real,
+            framed: true,
             logo: Logo::default(),
             logo_brand: Logo::default(),
             scale: RevScale::for_limiter(0.0),
@@ -489,6 +495,7 @@ impl Cluster for BugattiTourbillon {
         self.palette = *input.palette;
         self.view = input.view;
         self.face = face_light::chosen(input.config, ClusterTheme::BugattiTourbillon);
+        self.framed = crate::housing::shown(input.config, ClusterTheme::BugattiTourbillon);
         self.follow_fonts(input.fonts.display);
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
@@ -713,6 +720,34 @@ mod tests {
             (d.light_deg() - REV_START_DEG) / 270.0
         });
         crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, make, |d| d.trains[0].hand_deg / 270.0);
+    }
+
+    /// The dash of a driver who took its outside frame away.
+    struct Frameless(BugattiTourbillon);
+
+    impl Cluster for Frameless {
+        fn update(&mut self, input: &FrameInput<'_>) {
+            let mut config = input.config.clone();
+            crate::housing::set(&mut config, ClusterTheme::BugattiTourbillon, false);
+            self.0.update(&FrameInput {
+                config: &config,
+                ..*input
+            });
+        }
+
+        fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
+            self.0.draw(p, layout);
+        }
+    }
+
+    #[test]
+    fn the_outside_frame_stays_until_the_driver_takes_it_away() {
+        let (theme, style) = (ClusterTheme::BugattiTourbillon, LimiterStyle::Strobe);
+        crate::no_gpu::drive_held(theme, BugattiTourbillon::new, style, |i, d, _| {
+            assert!(d.framed, "frame {i}");
+        });
+        let bare = |setup: &mut Setup<'_>| Frameless(BugattiTourbillon::new(setup));
+        crate::no_gpu::drive_held(theme, bare, style, |i, d, _| assert!(!d.0.framed, "frame {i}"));
     }
 
     #[test]

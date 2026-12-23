@@ -73,7 +73,6 @@ const RED_FIGURE: u32 = 0xFF3A30;
 
 /// Cap height of the two faces as a share of the em (the board sets sizes in em).
 const BARLOW_CAP: f32 = 0.70;
-const SAIRA_CAP: f32 = 0.688;
 /// The smallest type size: under 8 px the letter shader leaves a film over every glyph's square (its distance range is
 /// then less than half a pixel wide on each side).
 const MIN_TYPE: f32 = 8.2;
@@ -189,12 +188,15 @@ const SPEED_END_IN_DEG: f32 = 3.5;
 /// The window's readout as the real car sets it (reference 02): the speed centred in three cells
 /// with its leading zeros dimmed, the gear small at the left, the unit at the right, and the car's
 /// logo on the row under the speed (board v2.9c).
-const GEAR_CAP: f32 = 27.0 * SAIRA_CAP;
+const GEAR_CAP: f32 = 26.5 * BARLOW_CAP;
 const GEAR_AT: Vec2 = Vec2 { x: -76.0, y: 60.7 };
-const SPEED_CAP: f32 = 45.0 * SAIRA_CAP;
+const SPEED_CAP: f32 = 44.2 * BARLOW_CAP;
 const SPEED_AT: Vec2 = Vec2 { x: -2.5, y: 63.5 };
-/// Brings the kit's digit cell (0.60 em) to the face's own widest digit, so the three stand as close as on the car.
-const SPEED_TRACKING: f32 = -0.11;
+/// Brings the kit's digit cell (0.60 em) to the car's: one figure every 0.64 of its height (reference 02, straight on).
+/// At the 0.58 that photos 01 and 09 show from the side, two 4s would touch.
+const SPEED_TRACKING: f32 = -0.14;
+/// The same for a display font the driver picks, whose figures may be wider.
+const OTHER_TRACKING: f32 = -0.11;
 const UNIT_CAP: f32 = 15.0 * BARLOW_CAP;
 const UNIT_AT: Vec2 = Vec2 { x: 76.0, y: 60.7 };
 /// The dimmed leading zeros, as a share of the speed's ink (board v2.9c: white at half opacity).
@@ -239,9 +241,9 @@ const UNIT_UNDER_CAP: f32 = 13.0 * BARLOW_CAP;
 /// The driver's name (or a brand with no picture) on the row: its middle, its cap, its widest, its
 /// smallest cap.
 const ROW_AT: Vec2 = Vec2 { x: 0.0, y: 89.5 };
-const NAME_CAP: f32 = 14.0 * SAIRA_CAP;
+const NAME_CAP: f32 = 13.8 * BARLOW_CAP;
 const NAME_W: f32 = 94.0;
-const NAME_MIN_CAP: f32 = MIN_TYPE * SAIRA_CAP;
+const NAME_MIN_CAP: f32 = MIN_TYPE * BARLOW_CAP;
 /// Both, a wordmark and the name: two lines inside the lens (centres, and their own sizes).
 const PAIR_LOGO: Slot = (Vec2 { x: 0.0, y: 86.5 }, Vec2 { x: 88.0, y: 11.0 });
 const PAIR_NAME_AT: Vec2 = Vec2 { x: 0.0, y: 97.0 };
@@ -449,7 +451,8 @@ impl BugattiTourbillon {
     /// The movement plate, or the procedural housing when its files are missing.
     fn draw_plate(&self, p: &mut Painter<'_>, pal: &Palette, light: Light) {
         let k = self.metal();
-        if self.art.has_plate() && art::plate(p, &self.art.plate, Color::WHITE.intensity(k), light) {
+        if let Some(keys) = self.art.plate(self.framed) {
+            art::plate(p, keys, Color::WHITE.intensity(k), light);
             return;
         }
         let rim = pal.roles.ink.intensity(0.12 * k);
@@ -758,9 +761,10 @@ impl BugattiTourbillon {
         // took this one over the lens's polished rim (code render of 2026-12-22, the first frames of an upshift).
         let (slide, _) = self.gear.entry();
         self.gear.draw(p, GEAR_AT - vec2(0.0, slide), self.faces.gear, cap, pal);
+        let own = self.faces.speed == self.own_faces.speed;
         let style = centred(self.faces.speed, SPEED_CAP, pal.roles.ink)
             .tabular()
-            .tracking(SPEED_TRACKING);
+            .tracking(if own { SPEED_TRACKING } else { OTHER_TRACKING });
         let v = self.speed.value().clamp(0, 999);
         let field = p.number(SPEED_AT, v, 3, &style, None);
         let digits = if v >= 100 {
@@ -1097,6 +1101,34 @@ mod tests {
         assert!(is_wordmark((1024, 128)));
         assert!(!is_wordmark((1024, 758)));
         assert!(is_wordmark((8, 0)), "no division by a zero height");
+    }
+
+    #[test]
+    fn the_windows_figures_are_the_cars() {
+        // The car's window (reference 02, straight on, at 7x): zeros with round ends, one every 155 px, 242 px high.
+        // Barlow Condensed SemiBold: figures 0.722 em high, the widest (the 4) 0.426 em of ink.
+        const HEIGHT_EM: f32 = 0.722;
+        const WIDEST_EM: f32 = 0.426;
+        let step = fh6_kit::text::TABULAR_CELL_EM + SPEED_TRACKING;
+        let share = step / HEIGHT_EM;
+        assert!(
+            (share - 155.0 / 242.0).abs() < 0.02,
+            "one figure every {share:.3} of its height"
+        );
+        let air = (step - WIDEST_EM) * SPEED_CAP / BARLOW_CAP;
+        assert!(air >= 1.0, "two 4s stand {air:.2} px apart");
+        let mut seen = 0;
+        crate::no_gpu::drive_held(
+            ClusterTheme::BugattiTourbillon,
+            BugattiTourbillon::new,
+            LimiterStyle::Strobe,
+            |_, dash, _| {
+                let one_face = dash.faces.speed == dash.faces.legend && dash.faces.gear == dash.faces.legend;
+                assert!(one_face, "the window speaks in the dial's own family");
+                seen += 1;
+            },
+        );
+        assert!(seen > 0);
     }
 
     #[test]

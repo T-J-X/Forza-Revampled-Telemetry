@@ -21,6 +21,9 @@ pub const PLATE: Rect = Rect {
 /// The part of the plate's frame that holds the housing: 62% of it, and all that is drawn.
 const PLATE_PART: Rect = part([-505.0, -309.0], [505.0, 222.0]);
 
+/// The plate of the dash in its outside frame, and of the dash without it.
+const PLATES: [&str; 2] = ["plate_cockpit", "plate_open"];
+
 const fn part([x0, y0]: [f32; 2], [x1, y1]: [f32; 2]) -> Rect {
     Rect {
         min: Vec2 { x: x0, y: y0 },
@@ -172,7 +175,8 @@ pub struct Hand {
 /// Every part this cluster loads.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Art {
-    pub plate: Set,
+    /// Every still part under the wheels and hands, for each of [`PLATES`].
+    plates: [Set; PLATES.len()],
     /// The 40-tooth wheel on the centre hands' arbor, the four 30-tooth ones round it and the 18-tooth ones of the
     /// right dial. The picture after a wheel's turns is its mean over a whole one: its teeth in a blur.
     pub wheel_hub: Strip,
@@ -282,7 +286,7 @@ impl Art {
         // How far each hand's two shadows fall, measured in the film's scene with the hands and without them.
         let v = |x: f32, y: f32| Vec2 { x, y };
         Self {
-            plate: set(setup, "plate_cockpit"),
+            plates: PLATES.map(|stem| set(setup, stem)),
             wheel_hub: strip(setup, 0),
             wheel_side: strip(setup, 1),
             wheel_right: strip(setup, 2),
@@ -298,10 +302,12 @@ impl Art {
         }
     }
 
-    /// True when every key of the plate loaded.
+    /// The plate with the outside frame or without it, once every key of it has loaded.
     #[must_use]
-    pub fn has_plate(&self) -> bool {
-        self.plate.iter().all(Option::is_some)
+    pub fn plate(&self, framed: bool) -> Option<&Set> {
+        self.plates
+            .get(usize::from(!framed))
+            .filter(|keys| keys.iter().all(Option::is_some))
     }
 }
 
@@ -332,7 +338,9 @@ pub fn blend_in(p: &mut Painter<'_>, set: &Set, shape: &Shape<'_>, rect: Rect, t
 
 #[cfg(test)]
 mod tests {
+    use super::super::{C, L, LR, R, RT, RTR};
     use super::*;
+    use fh6_kit::vec2;
 
     #[test]
     fn the_rest_key_is_always_full_and_the_swing_adds_one_side() {
@@ -425,11 +433,15 @@ mod tests {
         (w as usize, h as usize, rgba)
     }
 
-    /// What is drawn of the plate's frame holds all of its picture, with one px of room for the filter.
+    /// What is drawn of the plate's frame holds all of its picture, with one px of room for the filter: of the dash in its
+    /// outside frame and of the dash without it.
     #[test]
     fn nothing_lies_outside_the_drawn_part_of_the_plate() {
-        for key in 0..KEYS {
-            let (w, h, rgba) = picture(&format!("plate_cockpit_k{key}.png"));
+        for name in PLATES
+            .iter()
+            .flat_map(|stem| (0..KEYS).map(move |k| format!("{stem}_k{k}.png")))
+        {
+            let (w, h, rgba) = picture(&name);
             let (kx, ky) = (PLATE.width() / w as f32, PLATE.height() / h as f32);
             for (i, _) in rgba.chunks_exact(4).enumerate().filter(|(_, c)| c[3] > 0) {
                 let (x, y) = (PLATE.min.x + (i % w) as f32 * kx, PLATE.min.y + (i / w) as f32 * ky);
@@ -438,7 +450,7 @@ mod tests {
                         && y >= PLATE_PART.min.y + 1.0
                         && x + kx <= PLATE_PART.max.x - 1.0
                         && y + ky <= PLATE_PART.max.y - 1.0,
-                    "k{key}: ({x}, {y}) lies outside {PLATE_PART:?}"
+                    "{name}: ({x}, {y}) lies outside {PLATE_PART:?}"
                 );
             }
         }
@@ -465,6 +477,33 @@ mod tests {
                 let (x, y) = ((i % w) % wide, i / w);
                 let edge = x.min(wide - 1 - x).min(y).min(h - 1 - y);
                 assert!(edge >= 4 || c[3] == 0, "{stem}: something {edge} texels from an edge");
+            }
+        }
+    }
+
+    /// Without the outside frame the car's own dash shows between the dials, and never through one.
+    #[test]
+    fn the_dials_stand_apart_without_their_frame_and_nothing_shows_through_them() {
+        let [framed, open] = PLATES.map(|stem| picture(&format!("{stem}_k0.png")));
+        let cover = |(w, _, rgba): &(usize, usize, Vec<u8>), x: f32, y: f32| {
+            let at = |v: f32, from: f32| ((v - from) * 2.0) as usize;
+            rgba[(at(y, PLATE.min.y) * w + at(x, PLATE.min.x)) * 4 + 3]
+        };
+        for (c, r) in [(C, R), (L, LR), (RT, RTR)] {
+            for deg in (0..360).step_by(3) {
+                let (s, k) = (deg as f32).to_radians().sin_cos();
+                for r in [0.3 * r, 0.6 * r, 0.9 * r, r + 1.0, r + 5.0] {
+                    let (x, y) = (c.x + r * s, c.y - r * k);
+                    assert_eq!((cover(&framed, x, y), cover(&open, x, y)), (255, 255), "({x}, {y})");
+                }
+                let (x, y) = (c.x + (r + 13.0) * s, c.y - (r + 13.0) * k);
+                let near = [(C, R), (L, LR), (RT, RTR)]
+                    .iter()
+                    .any(|(o, r)| (vec2(x, y) - *o).length() < r + 13.0 - 0.1);
+                assert!(
+                    near || cover(&open, x, y) == 0,
+                    "({x}, {y}) is covered without the frame"
+                );
             }
         }
     }

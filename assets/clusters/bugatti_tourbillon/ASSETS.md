@@ -4,15 +4,18 @@ The set of my film of this dash, rendered in layers by `cargo run --release -p a
 
 | File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |
 |---|---|---|---|---|---|---|
-| `plate_cockpit_k0.png` | colour, straight alpha | 2880x1120 | 1675 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -25° | MIT (asset-forge) | every still part under the wheels and hands |
+| `plate_cockpit_k0.png` | colour, straight alpha | 2880x1120 | 1606 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -25° | MIT (asset-forge) | every still part under the wheels and hands |
+| `plate_open_k0.png` | colour, straight alpha | 2880x1120 | 1204 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -25° | MIT (asset-forge) | the same without the outside frame: the three dials in their own rims |
 | `bridge_k0.png` | colour, straight alpha | 600x600 | 259 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -25° | MIT (asset-forge) | the centre dial's cross, cocks, stones, rev ring and tabs, with their shade on the wheels |
 | `bridge_right_k0.png` | colour, straight alpha | 440x440 | 158 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -25° | MIT (asset-forge) | the right dial's cross, stones, ring and tabs, with their shade on the wheels |
 | `hub_cap_k0.png` | colour, straight alpha | 136x136 | 10 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -25° | MIT (asset-forge) | the turned cap over the centre hands |
-| `plate_cockpit_k1.png` | colour, straight alpha | 2880x1120 | 1656 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -50° | MIT (asset-forge) | every still part under the wheels and hands |
+| `plate_cockpit_k1.png` | colour, straight alpha | 2880x1120 | 1589 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -50° | MIT (asset-forge) | every still part under the wheels and hands |
+| `plate_open_k1.png` | colour, straight alpha | 2880x1120 | 1194 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -50° | MIT (asset-forge) | the same without the outside frame: the three dials in their own rims |
 | `bridge_k1.png` | colour, straight alpha | 600x600 | 258 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -50° | MIT (asset-forge) | the centre dial's cross, cocks, stones, rev ring and tabs, with their shade on the wheels |
 | `bridge_right_k1.png` | colour, straight alpha | 440x440 | 158 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -50° | MIT (asset-forge) | the right dial's cross, stones, ring and tabs, with their shade on the wheels |
 | `hub_cap_k1.png` | colour, straight alpha | 136x136 | 11 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned -50° | MIT (asset-forge) | the turned cap over the centre hands |
-| `plate_cockpit_k2.png` | colour, straight alpha | 2880x1120 | 1712 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned 0° | MIT (asset-forge) | every still part under the wheels and hands |
+| `plate_cockpit_k2.png` | colour, straight alpha | 2880x1120 | 1647 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned 0° | MIT (asset-forge) | every still part under the wheels and hands |
+| `plate_open_k2.png` | colour, straight alpha | 2880x1120 | 1233 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned 0° | MIT (asset-forge) | the same without the outside frame: the three dials in their own rims |
 | `bridge_k2.png` | colour, straight alpha | 600x600 | 264 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned 0° | MIT (asset-forge) | the centre dial's cross, cocks, stones, rev ring and tabs, with their shade on the wheels |
 | `bridge_right_k2.png` | colour, straight alpha | 440x440 | 162 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned 0° | MIT (asset-forge) | the right dial's cross, stones, ring and tabs, with their shade on the wheels |
 | `hub_cap_k2.png` | colour, straight alpha | 136x136 | 10 KB | blender:bugatti_set (Cycles, seed 0) 128 samples, lamps turned 0° | MIT (asset-forge) | the turned cap over the centre hands |

@@ -110,7 +110,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 |---|---|---|
 | "BlackOled": one pane of black glass over the whole binnacle, with no frame, carbon or fasteners | AMG MBUX Superscreen and Supersport (with their slab on too), Tesla ADAS, Vision Spatial Glass, Liquid Glass, GT7 Cockpit Pro, and a dash without a row yet | a screen, or glass that floats: no edge or lighter rectangle shows where the dash ends |
 | "BlackOled" | Valkyrie LMP1 | its wheel face is carbon itself, and two carbons side by side fight each other |
-| "CarbonFrosted": the bolted plate | Bosch DDU, Retro Cyber, Porsche Analog | a case or five bezels, set into the plate |
+| "CarbonFrosted": the bolted plate | Bosch DDU, Bugatti Tourbillon, Retro Cyber, Porsche Analog | a case, or dials in their own bezels, set into the plate |
 
 - Windshield HUD brings "BlackOled" too: its glass floats in front of the cover, and carbon's flakes would shine through it behind the small print.
 - It counts at any strength, so nothing changes from black to carbon at 99%.
@@ -118,8 +118,8 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 
 **What it stands on** (`Stand`), on a carbon finish. The black finishes need nothing: the dash's light stands on `#000000` as on its own glass.
 - **A pane of black glass** (off pixels) for a dash without a case: 12 px past its outermost mark, corners of 48 px at its own size (at least 26 on the screen).
-- **A pane that follows its dials** for Porsche Analog: 12 px outside each of the five tubes. Round instruments on a tablet look wrong.
-- **Its own case** for Bosch DDU, Valkyrie LMP1 and Retro Cyber (and an AMG MBUX dash with its slab on): a dark gap of 2 px round the outline and a soft shadow below it, on the carbon.
+- **A pane that follows its dials** for Porsche Analog, and for the Bugatti Tourbillon with its outside frame off: 12 px outside each tube or rim. Round instruments on a tablet look wrong.
+- **Its own case** for Bosch DDU, the Bugatti Tourbillon, Valkyrie LMP1 and Retro Cyber (and an AMG MBUX dash with its slab on): a dark gap of 2 px round the outline and a soft shadow below it, on the carbon.
 - The pane's ground chamfer is 3 px wide, bright at the top left (0.19 linear) and dark at the bottom right (0.006), with a glint of at most 0.33 on the short stretch that faces the key. It swings with the plate's light.
 
 **Who goes in where.** Scales on the five measured cars, from the plate the calibration gives them (computed, 2026-12-22; the test `who_goes_in_where_is_what_the_spec_says` holds the table). It goes by the rev counter, which in the Subaru and the Skyline is the smaller of the two large dials. A dash marked `-` needs its compact layout there; until it has one, it stands at its own size and the plate grows round it.
@@ -129,6 +129,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 | AMG MBUX Superscreen | 0.76 | 0.92 | 0.89 | 0.83 | 0.83 | - (0.44) |
 | AMG MBUX Supersport | 0.78 | 0.80 | - (0.77) | 0.84 | - (0.71) | - (0.38) |
 | Bosch DDU | 0.60 | 0.97 | 0.99 | 0.81 | 1.00 | 0.70 |
+| Bugatti Tourbillon | 1.00 | 1.00 | 1.00 | - (0.84) | 1.00 | - (0.56) |
 | GT7 Cockpit Pro | 0.98 | - (0.87) | - (0.84) | - (0.87) | - (0.78) | - (0.41) |
 | Liquid Glass | 1.00 | - (0.82) | - (0.79) | - (0.74) | - (0.73) | - (0.39) |
 | Porsche Analog | 1.00 | - (0.79) | - (0.76) | - (0.87) | - (0.71) | - (0.38) |
