@@ -10,7 +10,7 @@
 
 ## Next action
 
-The last pass of plate v8 waits for the card (`asset-forge build --set pagani_horologerie`, about 11 minutes). When it is there: the gate, `check.py plate`, the film sheet and a look at 1:1, a row to Asset check, then the runtime files. After that board v4.5 on it, with and without the outside frame, each over the two dimmed cars, for Lead · Design; then the frame's switch in the code (written, not committed before the board) and the review set (section 4).
+The last pass of plate v8 is on the card since 00:05 UTC, 2026-12-23 (`asset-forge build --set pagani_horologerie`, about 11 minutes; finished scenes are kept, so a cut run goes on where it stopped). When it is there: the gate, `check.py plate`, the film sheet and a look at 1:1, a row to Asset check, then the runtime files. After that board v4.5 on it, with and without the outside frame, each over the two dimmed cars, for Lead · Design (with the frame it is a closed body and needs nothing under it; without the frame it stands on the app's own black, which is 95% or more wherever the car's display is only dimmed: PR 274 of Orchestrator · Scrim); then the frame's switch in the code (written, not committed before the board) and the review set (section 4).
 
 ## Left, in order
 
