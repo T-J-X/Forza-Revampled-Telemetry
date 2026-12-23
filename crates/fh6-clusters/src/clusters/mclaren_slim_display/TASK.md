@@ -2,6 +2,9 @@
 
 ## Now
 
+- 23 December, 06:39 UTC. GitHub 51257667236 passed all nine checks on 1544b499. All 40 masters are 16-bit at 2x. The three Track keys matched track118 and the other 37 matched full111. The 24 stills passed preflight, with max 0.338 and p95 at most 0.061. Each of 36 ring light ratios was at least 8.07. The 16 moving pointers passed the separate live gate. Asset check has the full127/PLATE-REVIEW-20261223.md packet. The kit shadow still needs checking with the pointer in the live build. Keep the new keys separate from the current ledger and live assets.
+- The final panel heights at half coverage are 398 px on Track and 143 px on the strip, equal to the projection constants. The additional projection check in full127/motion158 ran the current fold and projection sources across 13 refresh rates. All 5,667 samples held the seam. In 39 passes the reading changed faces once each time. At 60 Hz the strip took over on frame 81 of 126. The 0.60 s welcome stopped after 36 intervals.
+
 - 23 December, 05:35 UTC. All nine checks passed on 6f72675a, GitHub 51253562780. The release produced 24 daylight keys and 16 unchanged pointer files. Its 40 masters matched baseline104. The live gate passed all pointers and the minimum red reading across 48 checks was 3.90 to 1. Preflight flagged only the lower Track cheeks, 12, 11 and 15 flat blocks. The original fabric remained after the texture scale trials. The roll now continues down the lower sides, tapering out before the hinges. All 22 recipe tests and Clippy passed. A local 320 sample rerender of Track passed the static checks on all three keys, 3, 0 and 3 flat blocks. See masters/v42/full111, return116 and track118. The 19 legacy assets and the original ledger stay in place until hardware review.
 
 - 23 December, 05:08 UTC. All nine GitHub checks passed on a49566f4 (run 51249183751). The production recipe at 320 samples made 40 unboosted 16-bit keys. All eight static hardware sets cleared the film limits and reported room for +1.5 EV across each set of three keys. Both moving needles passed at their native light. Keep all 16 pointer keys unchanged. See masters/v42/baseline104 for the results and checksums. Apply the measured gain at export only. No live integration until review.
@@ -59,7 +62,7 @@
 
 ## Next action
 
-Regenerate the cached 40 keys with the new release. Verify the three Track files, the 37 unaffected files and the 48 red readings. Compare the film, photo 05 and plate in a single sheet and request Asset check, then Lead Design Stage 4. No live integration until those reviews pass.
+Read the hardware findings for full127 on the shared board. Follow with the Lead Design Stage 4 check on the same physical sources. Hold the live integration until both reviews pass. The code review must check the pointer shadow and the lower fold clipping at every rate.
 
 ## Left, in order
 
