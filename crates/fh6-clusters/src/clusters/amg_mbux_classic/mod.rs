@@ -179,9 +179,6 @@ pub struct AmgMbuxClassic {
     zone: [f32; 2],
     speed_hand: Hand,
     rev_hand: RevHand,
-    /// How far the rev counter's hairlines stay lit past the needle while the engine bounces off its
-    /// limiter (board angle).
-    rev_light: f32,
     stage: Stage,
     handover: Handover,
     lamps: Lamps,
@@ -230,7 +227,6 @@ impl AmgMbuxClassic {
             zone: [A0 + SWEEP; 2],
             speed_hand: Hand::new(t.springs.needle),
             rev_hand: RevHand::new(t.springs.needle),
-            rev_light: A0,
             stage: Stage::Rest,
             handover: Handover::default(),
             lamps: Lamps::default(),
@@ -277,24 +273,8 @@ impl Cluster for AmgMbuxClassic {
             self.rev_hand.snap(s.rpm);
         } else {
             self.speed_hand.follow(s.speed, 0.0, dt);
-            self.rev_hand.update(
-                Revs {
-                    rpm: s.rpm,
-                    rate: s.rpm_rate,
-                    shift: s.shift_rpm,
-                    limiter,
-                    new_gear: s.gear != self.sig.gear,
-                },
-                dt,
-            );
+            self.rev_hand.update(Revs::of(&s, limiter, s.gear != self.sig.gear), dt);
         }
-
-        // The needle may bounce with the engine; the light behind it does not.
-        self.rev_light = if s.limiter_held {
-            self.rev_scale.degrees(s.light_rpm())
-        } else {
-            A0
-        };
 
         // The rev lights: one state sets them all, and only the limiter's own block strobes. An
         // upshift puts them out, while the revs still stand where the last gear left them.

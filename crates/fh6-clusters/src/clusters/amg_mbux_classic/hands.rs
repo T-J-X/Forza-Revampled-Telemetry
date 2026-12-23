@@ -2,8 +2,12 @@
 //!
 //! A needle follows its value on the tokens' needle spring (0.070 s, ζ 0.75) and keeps three rules:
 //!
-//! 1. In the red zone the rev needle rests on the peak of a bounce, as a damped hand does, instead
-//!    of buzzing with it. It rests once: when the revs go on falling it goes with them.
+//! 1. While the driver is on the throttle the rev needle rests on a peak, as a damped hand does,
+//!    instead of shaking with the engine. On the limiter it waits at the top of the bounce, however
+//!    deep that goes: swinging with it, its light would flash over a taller field than the limiter's
+//!    own block (rev-limiter spec, the note on needles under RL13). In the red zone before the
+//!    limiter it rests through a small shake, once a climb. A lift, an upshift or the end of the
+//!    limiter's hold lets go on its own frame.
 //! 2. For [`SHIFT_LEAD_OFF_S`] after a gear change it runs without feed-forward: the rate still
 //!    belongs to the old gear.
 //! 3. What it shows stays between its last place and the data, on every frame, so it never reads a
@@ -13,16 +17,18 @@
 //! never changes while it moves ([`LongScale`]).
 
 use fh6_kit::math::finite_or;
-use fh6_kit::{Spring, SpringSpec};
+use fh6_kit::{Signals, Spring, SpringSpec};
 
-/// A drop of less than this in the red zone is a bounce (rpm); a bigger one ends the rest. The zone
-/// counts as at least this wide.
-const BOUNCE: f32 = 200.0;
-/// How long a peak is held still when no new one comes (s). The limiter's bounce brings one every
-/// frame or two.
+/// Before the limiter a drop of less than this share of it is a shake of the engine; a bigger one
+/// ends the rest. The red zone counts as at least this wide.
+const SHAKE: f32 = 0.012;
+/// How long a peak is held still there when no new one comes (s). A shake brings one every frame or
+/// two.
 const PEAK_HOLD_S: f32 = 0.1;
 /// After that the held peak sinks towards the revs this fast (rpm/s).
 const PEAK_SINK: f32 = 400.0;
+/// From this much throttle on the driver is on it (0 to 1).
+const UNDER_POWER: f32 = 0.5;
 /// No feed-forward for this long after a gear change (s).
 const SHIFT_LEAD_OFF_S: f32 = 0.15;
 /// Under this speed (mph or km/h) the car stands, and the speed needle lies on its 0.
@@ -106,8 +112,29 @@ pub(super) struct Revs {
     /// car has none.
     pub shift: f32,
     pub limiter: f32,
+    /// True while the driver is on the throttle: without power nothing holds the needle up.
+    pub under_power: bool,
+    /// True while the limiter look holds in this gear ([`Signals::limiter_held`]).
+    pub on_the_limiter: bool,
     /// True on the frame a new gear comes in.
     pub new_gear: bool,
+}
+
+impl Revs {
+    /// One frame's revs, for a car whose red zone ends at `limiter`.
+    #[must_use]
+    pub fn of(s: &Signals, limiter: f32, new_gear: bool) -> Self {
+        Self {
+            rpm: s.rpm,
+            rate: s.rpm_rate,
+            shift: s.shift_rpm,
+            limiter,
+            under_power: s.throttle > UNDER_POWER,
+            // The kit keeps no peak once the gear has changed on the limiter.
+            on_the_limiter: s.limiter_peak_rpm > 0.0,
+            new_gear,
+        }
+    }
 }
 
 /// The rev counter's needle, in rpm.
@@ -119,7 +146,7 @@ pub(super) struct RevHand {
     since_peak: f32,
     /// True from a peak until the rest on it ends; the next climb makes a new one.
     may_rest: bool,
-    /// How long the feed-forward still stays off (s): a bounce, or a gear change.
+    /// How long the feed-forward still stays off (s): a rest, or a gear change.
     lead_off: f32,
 }
 
@@ -156,15 +183,21 @@ impl RevHand {
         let dt = finite_or(dt, 0.0).max(0.0);
         let rpm = finite_or(revs.rpm, self.hand.value());
         let shift = if revs.shift > 0.0 { revs.shift } else { f32::MAX };
-        let in_zone = revs.limiter > BOUNCE && self.peak >= shift.min(revs.limiter - BOUNCE);
+        let shake = SHAKE * revs.limiter;
+        let in_zone = revs.limiter > 0.0 && self.peak >= shift.min(revs.limiter - shake);
         let drop = self.peak - rpm;
+        let held_up = revs.under_power && !revs.new_gear;
         self.lead_off = (self.lead_off - dt).max(0.0);
         if drop <= 0.0 {
             // A new peak.
             self.peak = rpm;
             self.since_peak = 0.0;
             self.may_rest = true;
-        } else if in_zone && self.may_rest && drop < BOUNCE && !revs.new_gear {
+        } else if held_up && revs.on_the_limiter {
+            // The bounce off the limiter. It was this climb's rest.
+            self.may_rest = false;
+            self.lead_off = self.lead_off.max(PEAK_HOLD_S);
+        } else if held_up && in_zone && self.may_rest && drop < shake {
             self.since_peak += dt;
             if self.since_peak > PEAK_HOLD_S {
                 self.peak = (self.peak - PEAK_SINK * dt).max(rpm);
@@ -194,10 +227,11 @@ impl RevHand {
 mod tests {
     use super::*;
     use crate::review::{
-        held_sequence_frame, sequence_frame, HELD_LIMITER_FRAMES, HELD_SHIFT_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES,
+        held_sequence_frame, revs_bounce_frame, sequence_frame, HELD_LIMITER_FRAMES, HELD_SHIFT_FRAMES,
+        REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES, SEQUENCE_DT, SEQUENCE_FRAMES,
     };
     use fh6_core::{AppConfig, FH6TelemetryData};
-    use fh6_kit::{Gear, SignalSmoother, Signals, Tokens};
+    use fh6_kit::{Gear, SignalSmoother, Tokens};
 
     /// The display rates of the motion rules.
     const RATES: [f32; 3] = [60.0, 120.0, 144.0];
@@ -208,12 +242,15 @@ mod tests {
         Tokens::default().springs.needle
     }
 
+    /// Revs on the throttle, off the limiter.
     fn revs(rpm: f32, rate: f32) -> Revs {
         Revs {
             rpm,
             rate,
             shift: SHIFT,
             limiter: LIMITER,
+            under_power: true,
+            on_the_limiter: false,
             new_gear: false,
         }
     }
@@ -231,16 +268,7 @@ mod tests {
             if i == 0 {
                 hand.snap(s.rpm);
             } else {
-                hand.update(
-                    Revs {
-                        rpm: s.rpm,
-                        rate: s.rpm_rate,
-                        shift: s.shift_rpm,
-                        limiter: s.limiter_rpm,
-                        new_gear: s.gear != gear,
-                    },
-                    SEQUENCE_DT,
-                );
+                hand.update(Revs::of(&s, s.limiter_rpm, s.gear != gear), SEQUENCE_DT);
             }
             gear = s.gear;
             out.push((s, hand.value()));
@@ -288,6 +316,67 @@ mod tests {
             "{:?}",
             hold.iter().map(|f| f.1).collect::<Vec<_>>()
         );
+    }
+
+    /// RL13, the note on needles: an engine that bounces 3, 5 or 8 % deep would swing the needle and
+    /// its light over more than the limiter's 42 px, eight times a second.
+    #[test]
+    fn the_needle_waits_at_the_top_of_a_bounce_off_the_limiter() {
+        let run = drive((0..REVS_BOUNCE_FRAMES).map(revs_bounce_frame));
+        let shown = |from: u32, to: u32| -> Vec<f32> { run[from as usize..to as usize].iter().map(|f| f.1).collect() };
+        let [three, _, eight, lift, top_gear] = REVS_BOUNCE_PHASES;
+        let peak = run.iter().map(|f| f.0.rpm).fold(0.0, f32::max);
+        // It comes up on the first bounces, and stands on their top through all three depths.
+        let still = shown(three.start + 12, eight.end);
+        assert!(still.iter().all(|&v| v == peak), "{still:?} is not {peak}");
+        // The lift lets go on its first frame, and nothing holds the needle up on the way down.
+        let falling = shown(lift.start - 1, lift.end);
+        assert!(falling.windows(2).all(|w| w[1] < w[0]), "{falling:?}");
+        // The top gear has no upshift to end it: the same rest.
+        let still = shown(top_gear.start + 10, top_gear.end);
+        assert!(still.iter().all(|&v| v == peak), "{still:?} is not {peak}");
+    }
+
+    #[test]
+    fn a_lift_an_upshift_or_the_end_of_the_hold_ends_the_rest_on_its_own_frame() {
+        for hz in RATES {
+            let dt = 1.0 / hz;
+            let bounce = Revs {
+                on_the_limiter: true,
+                ..revs(8_300.0, 0.0)
+            };
+            let mut rested = RevHand::new(needle());
+            rested.snap(8_690.0);
+            for _ in 0..(0.3 * hz) as u32 {
+                assert_eq!(rested.update(bounce, dt), 8_690.0, "{hz} Hz: it moved on the limiter");
+            }
+            let ends = [
+                // The engine has lost 20 rpm so far; the limiter look still holds.
+                (
+                    "a lift",
+                    Revs {
+                        rpm: 8_670.0,
+                        under_power: false,
+                        ..bounce
+                    },
+                ),
+                (
+                    "an upshift",
+                    Revs {
+                        new_gear: true,
+                        ..bounce
+                    },
+                ),
+                ("the end of the hold", revs(8_670.0, 0.0)),
+            ];
+            for (name, frame) in ends {
+                let shown = rested.clone().update(frame, dt);
+                assert!(
+                    (frame.rpm..8_690.0).contains(&shown),
+                    "{hz} Hz: {name} left it on {shown}"
+                );
+            }
+        }
     }
 
     /// The revs shake by 60 on alternate frames there: the red zone beside the needle must not.
@@ -396,6 +485,13 @@ mod tests {
                 hand.update(revs(8_400.0, -9_000.0), dt) < 8_690.0,
                 "{hz} Hz: the hold outlived the lift"
             );
+            // And one inside it, off the throttle: no rest at all.
+            hand.snap(8_690.0);
+            let coast = Revs {
+                under_power: false,
+                ..revs(8_670.0, 0.0)
+            };
+            assert!(hand.update(coast, dt) < 8_690.0, "{hz} Hz: it rests without power");
         }
     }
 

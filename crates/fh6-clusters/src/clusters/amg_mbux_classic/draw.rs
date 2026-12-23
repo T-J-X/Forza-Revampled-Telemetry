@@ -383,7 +383,7 @@ impl AmgMbuxClassic {
         let ink = &self.inks;
         let deg = self.rev_scale.degrees(self.rev_hand.value());
         let lights = self.lamps.now();
-        self.draw_lines(p, self.rev_scale.lines(), deg.max(self.rev_light), lights.lines);
+        self.draw_lines(p, self.rev_scale.lines(), deg, lights.lines);
         self.draw_needle_light(p, deg, lights.lines);
         self.draw_zone(p);
         self.draw_ticks(p, Some(self.zone));

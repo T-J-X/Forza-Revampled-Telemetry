@@ -83,7 +83,7 @@ The rev counter's own red zone, from the live shift point to the live limiter, a
 | Shift | the zone steady and hot, the brightest moment of the dash, the needle over it; a warm bar under the gear; the block still dark |
 | Limiter | the block alone flashes at 10 Hz, warm white; the zone drops to 38%, the fan and the bar to 60% |
 
-The flash changes a box of 34 x 32 px, 35 x 32 in the compact layout. The block is warm white, about (255, 244, 236), and reads `sig.limiter_light_on`; fan, zone and bar read `sig.limiter_held`, so they never bounce with the engine. The steps are one table in `lights.rs`. An upshift puts bar, heat and block out on its own frame, though the revs are still up there, and nothing comes on while they fall (`Handover`); every light is dark 50 ms after its cause ends. The star at the needle's tip keeps still.
+The flash changes a box of 34 x 32 px, 35 x 32 in the compact layout. The block is warm white, about (255, 244, 236), and reads `sig.limiter_light_on`; fan, zone and bar read `sig.limiter_held`, so they never bounce with the engine. The rev needle does not either: while the driver is on the throttle it waits at the top of the bounce, and its star, its red on the rim and the lit lines with it. The steps are one table in `lights.rs`. An upshift puts bar, heat and block out on its own frame, though the revs are still up there, and nothing comes on while they fall (`Handover`); every light is dark 50 ms after its cause ends. The star at the needle's tip keeps still.
 
 ## What must be recognisable
 

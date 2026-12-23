@@ -10,7 +10,7 @@
 
 ## Next action
 
-GitHub checks the code of board v4.2 and draws the eight goldens: look at each at 1:1, commit them, then a second golden run on that head. Then the closing set on it, with the flash audit over the 3, 5 and 8 % bounces (Lead · Design, 01:56).
+GitHub drew the eight goldens of board v4.2 on `c637fdaf`: look at each at 1:1, commit them, then the check and a second golden run on that head. Then the closing set on it. The flash audit over the 3, 5 and 8 % bounces (Lead · Design, 01:56) is a yes since the needle waits on the limiter; it runs once more with GitHub's program.
 
 ## Left, in order
 
