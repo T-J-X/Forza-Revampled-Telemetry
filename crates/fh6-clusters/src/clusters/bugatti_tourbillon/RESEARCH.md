@@ -464,3 +464,50 @@ had 2.2 times, so the casting's steel has its share by place (`DIAL_SHARE` in th
 the rim. It is the dash's own ComfyUI picture (`bugatti_tourbillon_brushing`): a straight brushed sheet, bent round the hub in
 Blender, its join at 12 o'clock. At 1:1 its lines are as fine as the px allow (about 3 px from one to the next) and 10 to 15 %
 lighter and darker than the metal between them.
+
+## 12. The film's hardware (2026-12-22)
+
+TJX holds the dash to the Blender film of it ("it looks insane realistic compared to what you did", 2026-12-21; "not the insane realistic like the bolenmder redners", 2026-12-22). The film's scene is `E:\SimDash-r05-Finish\r05F\pipeline\source\edit\hero_bugatti_*.json` (read only). The still to stand beside is `D:\SimDash-Tourbillon-v004-Q01\PM\material-pairs\cc15r\arch-r98\al-0900.png` (read only), and the seven stills in `D:\FH6\shared\references\film-bar_2026-12-21\` show the finish; how it was taken is in `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\HOW-AL0900-WAS-RENDERED.md`. All values below were read out of that scene, not estimated; `parity.py` beside that page compares our recipe with it part by part: 103 still parts, the wheels, the brackets, the hub, the hands and all nine lamps are the same.
+
+### 12.1 Where the film's set differs from the car
+
+| Part | The car (references 01 to 04) | The film, and so the dash | Reason |
+|---|---|---|---|
+| Wheels of the centre dial | pairs of 32 and 30, 39 and 52 teeth with long toothed arms | one of 40 on the hands' arbor, one of 30 under each ruby, no arms | the film's movement |
+| Which wheel is driven by what | cannot be seen on a still | the arbor's wheel and those at 12 and 6 o'clock turn with the revs, those at 3 and 9 with the speed | the film turns all five by one hand; those at 3 and 9 are not in mesh with the arbor's wheel, so ours follow the second hand (our own) |
+| Hands | speed to 0.84 of the dial, power to 0.92 | 0.80, 0.80; the rev hand 0.575, torque 0.56 | the film |
+| EB monogram and the levers in the cross | cut into the skeleton at 9 o'clock | not there | the film |
+| Lettering in the metal | none | 1/250, CRAFTED BY TJX and 99 – ∞ | the film |
+| Finish of the small dials | black, brushed in a sunray | matt black paint | the film |
+| Light on the turned rings | 0.03 to 0.85 round the ring | the film's lamps, 0.35 at most | the film, and the house cap on the plate |
+
+### 12.2 Where the dash differs from the film
+
+| What | The film | The dash | Reason |
+|---|---|---|---|
+| Exposure of the hands | the same as the metal | three times it, 0.75 at most | 4.5:1 over the cross at a glance |
+| Brightest metal | no ceiling | a knee from 0.12, 0.345 at most | the panel's cap: 95% at 0.20 or less, nothing over 0.35 |
+| Light at rest | the shot of `al-0900` | the same | |
+| Side light | none | the whole rig 25 degrees further, either way | lateral G |
+| The gaps in the casting and round the dials | the film's dark room | black | the car's own display would shine through them |
+| Without the outside frame | does not exist | a half-round rim round each dial, of the casting's metal and polished edge | TJX: the outside frame is always an option |
+| Glow of the rubies | always on, at one level | dark at rest, one by one towards the shift at the film's level | the rev limiter's build-up |
+
+### 12.3 Metals
+
+Linear reflectance and roughness, as they stand in `mod m` of the recipe and in the film's scene. The exposure is three stops down (0.125), and that, not a dark metal, makes the picture dark.
+
+| Part | Finish | Reflectance | Roughness |
+|---|---|---|---|
+| Housing, free rims | milled aluminium, satin | 0.84, 0.88, 0.95 | 0.30 |
+| Their edge, all polished chamfers | polished aluminium | aluminium | 0.15 |
+| Cross, hub plate | grained steel | 0.38 | 0.38 |
+| Rev ring, right inner ring | turned steel | 0.50 | 0.24 |
+| Tabs | satin steel | 0.50 | 0.34 |
+| Left dial's carrier | spun steel | 0.42 | 0.40 |
+| Tick rings | turned, grey | 0.16 | 0.36 |
+| Number rings | turned, black lacquer | 0.085 | 0.42 |
+| Right dial's cross | brushed dark titanium | 0.17, 0.20, 0.225 | 0.36 |
+| Floors | gunmetal | 0.022 | 0.30 |
+| Small dials | matt black paint | 0.03 | 0.60 |
+| Hands | satin steel, white lacquer inlay | 0.88 | 0.34 |

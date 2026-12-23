@@ -76,6 +76,14 @@ Known departure from the family's gear-first rule, frozen here so it is not disc
   - F8, all key frames: the centre dial's side wheels cast their shade on the long arms behind them (orch-hypercar, 17:42 UTC; on all seven boards since 18:14).
   - Key frames: the top gear has no build-up and no shift, but shows the limiter (RL17 as changed on 2026-12-22); while the engine bounces off its limiter only the tip changes (RL13's note).
 
+- 2026-12-22 and 23, the film's hardware (TJX, 19:52 UTC, and the Project Lead's order of 20:01; the values are in RESEARCH.md §12):
+  - F2: the film's hands: speed 0.80 R, revs 0.575 R, power 0.80 and torque 0.56 of their dial. The speed hand still lies on top and ends beyond the rev ring.
+  - F5: the light from 0 to the hand is the ring's own polished lip at four times its metal's light, not a drawn line. At the shift it is still the full white ring of 8 px.
+  - F8: the film's movement: 40 teeth on the hands' arbor, 30 under each ruby, no arms, no levers, no EB monogram. The wheels at 12 and 6 o'clock turn with the revs, those at 3 and 9 with the speed. The right dial has four wheels of 18 teeth.
+  - F9: the small dials are matt black paint again, as in the film.
+  - F11: the outside frame is on by default and can be switched off in the OSD (TJX, 22:05 UTC). Each dial then stands in its own rim, at the same size and place. The gaps in the casting are black.
+  - The realism is measured against the film at the dash's own size, no longer against photo 02: metal at 0.20 or less for 95% of it, 0.35 at most.
+
 ## Direction check
 
 The first build's render was posted in this chat on 2026-12-16 (board v2.7, plate v3). TJX answered it there, so TJX's words decided, and the direction changed twice. Each answer and what was done:
@@ -101,8 +109,8 @@ The full list with the reason for each is the table in `RESEARCH.md` §11.w. The
 - The left dial's first small dial shows tyre temperatures, its second the boost. The car shows oil and coolant temperature and the battery's charge there, which Forza does not send. The right dial shows power and torque where the car shows the power of its engine and of its motors.
 - The window's bottom row carries the current car's logo or the driver's name; the real window has none.
 - CRAFTED and BY TJX stand on the left dial.
-- The cross's arms are darker than the car's (about 0.10 linear against 0.29), so that the white hands stand out from them.
-- The two lower openings have no pin and no small block.
+- The hardware is the one of TJX's film of this dash, not the car's part by part: its wheels, its hands, its lamps, its dark exposure. RESEARCH.md §12 lists each difference from the car and from the film.
+- The outside frame can be switched off.
 - Against the brief: the gear is small, white and steady, as on the car, and not the family's 40 px red cue; a new gear stands in its place at once instead of sliding in.
 
 ## Shared places touched
@@ -113,6 +121,7 @@ The full list with the reason for each is the table in `RESEARCH.md` §11.w. The
   - `rays` with `rays_at`: a straight-brushed picture bent round the part's middle, so its lines run from the hub outwards.
   - `Scene::eye`: leans each flat face's shading to where the driver's eye would see it, under a parallel camera.
   Each is an option in `OPTIONS`: its code reaches the Blender script only for a scene that names it, so no other dash's plate renders again.
+- `crates/fh6-clusters/src/housing.rs`: this dash in the list of those that have their outside frame on by default. `crates/fh6-clusters/src/binnacle.rs` with its table in `docs/design/SCRIM_FIT.md`: this dash's row (its own case, or its three rims with the frame off).
 - `docs/TELEMETRY_USAGE_MATRIX.md`: this dash's row. `docs/design/families/classic-analog.md`: this dash's line on its rev device (RL21).
 - **Files of other Hypercar dashes come along.** This chat started on 2026-12-15 from orch-hypercar's preparation branch (`claude/orch-hypercar-aefcbe`), so the branch also carries its research pages, first recipes and first plates for KoenigseggGyro, PaganiHorologerie, T50Floodlit, RattrapanteSector and BionicSpaceframe, and the category's `AGENTS.md` and `SKILLS.md`. This chat changed none of them. Taking them out would delete them from the branches that share that history, so they stay.
 
@@ -123,6 +132,11 @@ The full list with the reason for each is the table in `RESEARCH.md` §11.w. The
 
 - An emblem-only dial picture for Toyota in the logo library: the 4 px "TOYOTA" line of the present one cannot be read in a small zone (Lead · Design, 2026-12-16).
 - The seam repaint of `texture::make_tile` left hatching in every tile since 2026-11-27. This dash no longer uses one: its ComfyUI picture is made with `texture::make_patch`, which has no seam step.
+
+## Known limits, for the reader of this handover
+
+- **At the OSD's 70% size the four smallest labels are hard to read:** BOOST BAR, CARBURANT, NM X100 and HP stand 5 to 6 px high there. No reading is lost: each stands beside a scale whose figures stay readable.
+- **Two plates are loaded, with the frame and without,** so the switch shows at once: about 51 MB of video memory for the second one, with its reduction steps. Cut to the drawn part (2020 x 1062 of 2880 x 1120) both would take about a third less.
 
 ## TJX does not accept the hardware of `388a01f1` (2026-12-22)
 
