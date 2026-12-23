@@ -637,6 +637,18 @@ const STATES: &[OsdState] = &[
         setup: |h, c| blocker_state(h, c, ScrimStyle::SoftShadow),
     },
     OsdState {
+        name: "62_blocker_strength",
+        caption: "Fit tab · Blocker strength at 100%: the cluster stands on the plate",
+        drive: false,
+        setup: |h, c| strength_state(h, c, 100),
+    },
+    OsdState {
+        name: "63_blocker_strength_dimmed",
+        caption: "Fit tab · Blocker strength at 70%: plain black over the factory dash, without the plate",
+        drive: false,
+        setup: |h, c| strength_state(h, c, 70),
+    },
+    OsdState {
         name: "45_controls_units",
         caption: "Controls tab · the two unit rows under a heading of their own",
         drive: false,
@@ -746,18 +758,6 @@ const STATES: &[OsdState] = &[
             c.cockpit_hud_style = ClusterTheme::BoschDdu;
             blocker_state(h, c, ScrimStyle::ClusterOwn)
         },
-    },
-    OsdState {
-        name: "60_blocker_strength",
-        caption: "Fit tab · Blocker strength at 100%: the cluster stands on the plate",
-        drive: false,
-        setup: |h, c| strength_state(h, c, 100),
-    },
-    OsdState {
-        name: "61_blocker_strength_dimmed",
-        caption: "Fit tab · Blocker strength at 70%: plain black over the factory dash, without the plate",
-        drive: false,
-        setup: |h, c| strength_state(h, c, 70),
     },
 ];
 
