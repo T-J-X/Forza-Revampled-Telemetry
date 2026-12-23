@@ -132,8 +132,8 @@ Three of my own since: a one pixel line where an arrow's tail meets its head, an
 - V6 yes (above).
 - **V10 no for the full layout, yes for the compact one.** In both, labels and metal fade first, and the arrows and chevrons stay to the end. In the compact layout the gear stays to the end too; in the full one it fades with the rpm figures, before the ring's lit cells. Same cause as V4.
 - **V13 no.** "Don't know." With the photos beside it, it called the layouts the same in both orders. The dash cannot mend that line.
-- V14 yes, with F6 and F17 as logged. V15 yes (`audit\ref_coarse.png`). V16 yes (`sheets\1_board_and_code.png`; the logo reads at 1:1 on all three cars; the metal is richer than the board's).
-- V17 yes: the film first (above), then every part's material has a name without zooming: brushed steel, gloss carbon, chrome ring, satin lime.
+- V14 yes, with F6 and F17 as logged. V15 yes (`audit\ref_coarse.png`). V16 yes (`sheets\1_board_and_code.png`; the logo reads at 1:1 on all three cars; the metal is richer than the board's). TJX's own logo stands in the car's place on board v5g and in every picture of look 11; the finished boards before TJX's order (v5b to v5f) keep the mark they had, since none is redone for it alone (BRIEFING, section 6).
+- V17 yes: the film first (above), then every part's material has a name without zooming: brushed steel, gloss carbon, chrome ring, satin lime. It looks finished with the outside frame and without it (`boards\v5g_frame_on_off\code_2026-12-23\off_all_states.png`), and both stand clean over a car display that is only dimmed, on their own black ground ("Over the car's own display" below).
 - V19 NOT ASSESSED: no glass that bends what lies behind it. The cover glass is a flat pane: a shadow and one soft reflection.
 - V20 yes.
 
@@ -375,6 +375,8 @@ TJX, 2026-12-22 21:50 UTC: "sometimes we just dim the original display or dash c
 | 2. The glance values hold | yes; the case and the screen are solid | yes |
 | 3. The ground has a finished edge | the case brings its own bevel | the shared pane's edge (Orchestrator · Scrim & dash fit) |
 | 4. The dash stays the hero, the ground at most 0.20 | yes | yes, the ground is off |
+
+**Without the outside frame** the answer is the same (2026-12-23 01:20 UTC, `renders\dimmed_2026-12-23\off_on_its_row_73.png`): on nothing the Subaru's temperature and fuel gauges stand beside the display; on the row's black both cars are clean, and the display's polished rim ends it.
 
 My first answer, 22:00 UTC, was "nothing more", from a look at the dash alone; the Subaru says otherwise. The ground is as wide on the right as on the left, where the G-meter hangs, and so covers that gauge. Below 100 % the shared code does not draw it yet: Orchestrator · Scrim & dash fit is at work on that (`claude/scrim-dimmed-stand`). In this dash nothing changes. Since `main` 4dcb523b the same row also brings black glass over the whole binnacle at full cover (`own_cover`).
 
