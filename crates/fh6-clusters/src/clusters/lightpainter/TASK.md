@@ -2,16 +2,18 @@
 
 ## Now
 
-- Stage: plates, with the code that touches no plate beside them.
-- Board R3 passed R0 on 2026-12-22 at 07:58 UTC. R3.2 has its corrections and rulings 142 and 143, and orch-apple-vision asked for no new R0 (22:09 UTC). R3.3 adds stones measured on the benchmark photo, TJX's own logo, the black glass under the dash and the viewfinder's corners as a choice: `D:\FH6\dashes\lightpainter\boards\R3\out33\`.
-- The recipe (`tools/asset-forge/src/recipes/lightpainter/`) is finished and its seven ComfyUI pictures are chosen. The first look test (stones and viewfinder) waits for the card. The stones' first render was thrown out on 2026-12-23: mirrored boulders, too flat. `masonry.rs` now builds split stones after the photo's grain.
-- The kit's ribbon, a strip with a width, a texture place and a tint for each point, is PR 278 from `claude/kit-ribbon`. The coordinator read it on 2026-12-23 (00:19 UTC) without a finding and takes it into the shared train (PR 243): push nothing more to that branch. Still owed: its times with `--alone` in the text of PR 278, by 12:00 UTC.
-- Code with its tests: `trail.rs`, `odometer.rs`, `stops.rs`, `film.rs`, `lens.rs`, `shots.rs`, `light.rs`, `road.rs`. `mod.rs` still draws the scaffold.
-- No figure or letter goes into a plate and no new font is chosen until `D:\FH6\orchestrators\reviewers\modern\MODERN.md` is there (BRIEFING.md, section 6).
+- Stage: board R3.4 finished, not yet sent; plates, with the code that touches no plate beside them. Resting since 2026-12-23, 02:00 UTC, until the weekly allowance is back (Lead · Efficiency).
+- Board R3.4 (`D:\FH6\dashes\lightpainter\boards\R3\out34\`, tools `r3_board.py`, `r3_ring.py`, `r3_old_new.py` in `src\`) takes the modern look of `reviewers\modern\dashes\lightpainter.md`: gear, speed and words in Manrope, "mph" in lower case, and the exposure scale as the focus ring of a lens with a steel index and a lens lamp for the limiter instead of the arrows. The whole slot burns violet at the shift. Glance 177 of 177 yes; step to the shift 34,080, 38,512 and 7,840 px (cockpit, hood, compact in the GT-R) of the 4,000 the rule asks. The viewfinder's corners stay as the outside frame that can be switched off.
+- The recipe (`tools/asset-forge/src/recipes/lightpainter/`) holds that ring, the index and the split masonry. The look test (stones, ring, index, corners) waits in the card's line and runs by itself; `C:\fh6-targets\lightpainter\work\asset-forge.exe` already has the ring.
+- The kit's ribbon, a strip with a width, a texture place and a tint for each point, is PR 278 from `claude/kit-ribbon`; it goes to `main` with the shared train (PR 243): push nothing more to that branch. A fix for a hole in tight bends seen from low down is PR 284 (`claude/kit-ribbon-turn`), green, for the next train. Still owed: the ribbon's times with `--alone` in the text of PR 278.
+- Code with its tests: `trail.rs`, `odometer.rs`, `stops.rs`, `film.rs`, `lens.rs`, `shots.rs`, `light.rs`, `road.rs`, `atlas.rs`, `strips.rs`. `mod.rs` still draws the scaffold. `strips.rs` draws nine of the board's roads almost as the board does (correlation .96 to .99).
 
 ## Next action
 
-When the look test has run: look at the stones beside the photo and at the viewfinder beside TJX's film at 1:1, then send the film sheet to Lead · Design and the plates to Asset check. While the card is busy: draw the road from `road.rs` as ribbons (`strips.rs`), with a table of the places in `road_atlas.json` that a test holds against the file. The lamp lines take the Screen blend, everything else Normal: nine states of the drawing model come closer to the board that way (`D:\FH6\dashes\lightpainter\boards\R3\kit33s\`), and stop light with Screen under the asphalt turns the road mint green.
+1. Board R3.4, two small things: raise the TJX logo's mean light from 0.49 to about 0.60 with its peak at 0.75, and make compact's star at the shift 140 px instead of 150, so that its ray clears the speed. Draw and measure again (`round34.sh` in the scratchpad: `r3_board.py` for eight states and three views, `vr glance`, `check.py board --before`).
+2. Send Lead · Design one request: `OLD_NEW_cockpit.png`, `_hood`, `_compact`, `ON_DIMMED_cockpit.png`, `BESIDE_FILM.png`, the printed numbers, black glass as the ground, and the ring as a drawing whose render follows. One row to orch-apple-vision.
+3. When the look test has run: stones beside the photo, ring and index beside a named photo of a lens and beside TJX's film at 1:1; then the film sheet to Lead · Design and the plates to Asset check. The ring has no named photo yet.
+4. Code: the painter's pen for `strips.rs`, the limiter's veil (a Multiply rectangle of 0.60 over the finished road) and `draw()`; then make `Road::lay` and `strips::paint` faster: together 0.23 to 0.60 ms on the busy PC, and the whole dash has 0.3 ms.
 
 ## Left, in order
 
@@ -62,7 +64,7 @@ Done when: every closing line is answered, orch-apple-vision has run the panel, 
 ## While you wait
 
 - **Port the review path** into a Rust fixture: `road()` of `r3_live.py` (9 km of pass, B-road and highway) and `drive()` of `r3_scene.py`.
-- **Time `Road::lay`:** 40 to 140 µs on the busy PC (2026-12-22, 23:39 UTC) of the 300 µs the dash has. Facing and place of each node are worked out more than once.
+- **Make `Road::lay` faster:** 103 to 216 µs on the busy PC (2026-12-23), and `strips::paint` 128 to 382 µs, of the 300 µs the dash has. Facing and place of each node are worked out more than once.
 - **Send the coordinator one row** with the catalog's wording: the scale is in stops, "−3 stops to the limiter".
 
 ## Open questions
