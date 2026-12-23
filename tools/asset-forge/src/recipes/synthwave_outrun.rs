@@ -75,6 +75,8 @@ fn ledger(rows: &[String]) -> String {
     The 4096 px P22 deposit and ABS finish are in `masters/r4f` with their original 1024 px bases and vet records. \
     The recipe in `materials.rs` uses SDXL Base 1.0 and Refiner 1.0 with 4x-UltraSharp, \
     seeds {} and {} respectively, CreativeML Open RAIL++-M. \
+    The two 16-bit relief maps keep local detail from an 8 px radius around each texel. \
+    The key moves 1.25 degrees each way, keeping one window on the curved glass. \
     Both slot masks are computed from one staggered triad and the measured scan profile.\n\n\
     | File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n\
     |---|---|---|---|---|---|---|\n{}\n",
@@ -96,7 +98,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let selection = ctx.only.as_deref();
     match selection {
         Some(job @ ("stock" | "powder" | "plastic" | "mask-proof")) => return materials::prepare(ctx, job),
-        Some(job @ ("case-look" | "case-views" | "case-rims" | "case-light")) => return tube::study(ctx, job),
+        Some(job @ ("case-look" | "case-views" | "case-rims" | "case-light" | "case-rim-light")) => {
+            return tube::study(ctx, job)
+        }
         Some(job) if !VIEWS.into_iter().flat_map(stems).any(|s| s == job) => {
             return Err(tool_err("Synthwave", format!("unknown set {job}")))
         }
@@ -202,6 +206,8 @@ mod tests {
             "masters/r4f",
             "224031",
             "224037",
+            "16-bit relief",
+            "1.25 degrees",
             "cabinet_k0.png",
             "small_rim_sill.png",
         ] {

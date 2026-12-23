@@ -287,12 +287,48 @@ impl Tube {
         m
     }
 
+    /// Retain the film surround, strip orientations and colour temperatures.
+    /// Distances and the two softbox dimensions scale with the outer mould.
+    /// The shallower visor needs its window lower in the reflection.
+    fn studio(&self) -> Rig {
+        let span = 2. * self.half[0];
+        let mut rig = Rig::film(span).at(0., self.centre, 0.);
+        rig.hdri = 0.033;
+        let window = if self.hood { -179. } else { -169. };
+        for light in &mut rig.lights {
+            // Azimuth, elevation, throw, width, height and calibrated power.
+            let (az, el, dist, w, h, power) = match light.name {
+                "key" => (-117., 35., 1.93, 1.15, 0.43, 5.05),
+                "sky" => (-156., 62., 2.63, 3.28, 2.96, 0.021),
+                "sky2" => (window, 56., 3.30, 0.115, 0.675, 0.0032),
+                "rim" => (39., 20., 2., 1.66, 0.28, 2.20),
+                "kick" => (-45., 18., 1.90, 1.18, 0.18, 1.20),
+                "cyc_n" => (-88., 24., 2.41, 1.75, 1.10, 1.95),
+                "cyc_e" => (6., 14., 3.20, 1.55, 0.75, 0.74),
+                "cyc_s" => (94., 27., 2.48, 1.90, 0.94, 2.73),
+                "cyc_w" => (175., 13., 3.65, 1.25, 0.85, 0.92),
+                _ => continue,
+            };
+            light.az = az;
+            light.el = el;
+            light.dist = span * dist;
+            light.size = [span * w, span * h];
+            light.power = power;
+        }
+        rig
+    }
+
     fn film(&self, label: &str, stock: &Path, cabinet: bool) -> Scene {
         let [w, h] = self.half;
         let frame = Frame::rect(-w, self.centre - h, w * 2., h * 2.).scaled(2.);
         let mut scene = Scene::new(&format!("synthwave_outrun_r4g_{label}"), frame);
         scene.samples = 320;
-        scene.rig = Rig::film(w * 2.).at(0., self.centre, 0.);
+        scene.rig = self.studio();
+        // A full 25 degree turn sends the window behind the visor.
+        // A short turn moves it by about 10 px per key. Adjacent
+        // reflections then overlap even on the compact glass.
+        let key = scene.rig.lights[0].az;
+        scene.swing = vec![key - 1.25, key + 1.25];
         scene.eye = Some([0., self.centre - 246., 2250.]);
         scene.passes = Passes {
             swing: true,
@@ -300,12 +336,12 @@ impl Tube {
         };
         let mut shroud = vec![
             mat::matte([0.002, 0.002, 0.002]).named("light_trap").set("spec", 0.),
-            mat::matte([0.012, 0.012, 0.014]).named("abs_return").rough(0.22),
+            mat::matte([0.019, 0.019, 0.021]).named("abs_return").rough(0.22),
         ];
         if cabinet {
             shroud.extend([
-                mat::matte([0.016, 0.017, 0.020]).named("rolled_lip").rough(0.15),
-                stock_material(stock, "abs_stipple", 0.50, 1.20, [0.23, 0.24, 0.26]),
+                mat::matte([0.025, 0.026, 0.031]).named("rolled_lip").rough(0.167),
+                stock_material(stock, "abs_stipple", 0.45, 1.14, [0.117, 0.119, 0.127], 2360.),
             ]);
         }
         scene.add(Part::mesh("moulding", [0., 0.], 0., self.mould(cabinet), shroud));
@@ -315,18 +351,36 @@ impl Tube {
             [0., 0.],
             0.,
             panel,
-            vec![stock_material(stock, "p22_powder", 0.84, 0.44, [0.027, 0.027, 0.032])],
+            vec![stock_material(
+                stock,
+                "p22_powder",
+                0.84,
+                0.44,
+                [0.019, 0.019, 0.024],
+                1090.,
+            )],
         ));
         let window = mat::glass([0.947, 0.965, 0.970])
             .named("smoked_faceplate")
-            .rough(0.03)
+            .rough(0.035)
             .set("ior", 1.52);
+        // The front reflects the room. The powder-facing surface of the
+        // same glass scatters the return instead of forming a second image.
+        // Preserve the polished perimeter where the two layers join.
+        let deposit_side = window.clone().named("inner_glass").rough(0.32);
+        let mut cap = self.face(0., GLASS);
+        let back = cap.verts.len() as u32 / 2;
+        for (face, slot) in cap.faces.iter().zip(&mut cap.mats) {
+            if face.iter().all(|&i| i >= back) {
+                *slot = 1;
+            }
+        }
         scene.add(Part::mesh(
             "picture_tube",
             [0., 0.],
             0.,
-            self.face(0., GLASS),
-            vec![window],
+            cap,
+            vec![window, deposit_side],
         ));
         scene
     }
@@ -395,14 +449,14 @@ impl Tube {
 
 /// The library's textured dielectric uses the supplied scan for both
 /// colour and relief. Disable its fabric sheen on the mould and powder.
-fn stock_material(root: &Path, label: &str, rough: f32, grain: f32, tint: [f32; 3]) -> Mat {
+fn stock_material(root: &Path, label: &str, rough: f32, grain: f32, tint: [f32; 3], tile_px: f32) -> Mat {
     mat::leather([0.016, 0.017, 0.020], grain)
         .named(label)
         .set(
             "texture",
             root.join(format!("{label}.png")).to_string_lossy().into_owned(),
         )
-        .set("tile_px", 1500.)
+        .set("tile_px", tile_px)
         .set("tint", serde_json::json!(tint))
         .rough(rough)
         .set("sheen", 0.)
@@ -432,8 +486,8 @@ pub(super) fn study(ctx: &crate::ctx::Ctx, job: &str) -> crate::error::Result<()
     paths.masters = None;
     let folder = ctx.scratch(super::materials::DASH)?.join("look4g");
     for view in VIEWS {
-        let rim = job == "case-rims";
-        if job != "case-views" && !rim && view != View::Cockpit {
+        let rim = matches!(job, "case-rims" | "case-rim-light");
+        if job == "case-look" && view != View::Cockpit {
             continue;
         }
         let mut sc = if rim { view.rim(&tiles) } else { view.scene(&tiles) };
@@ -444,23 +498,23 @@ pub(super) fn study(ctx: &crate::ctx::Ctx, job: &str) -> crate::error::Result<()
         } else {
             folder.join(view.label())
         };
-        if job == "case-light" {
+        if matches!(job, "case-light" | "case-rim-light") {
+            let size = sc.frame.resolution();
             let out = view.light(sc).render(&paths, &slot.join("light"))?;
             let raw = img::load(
                 out.emission
                     .as_deref()
                     .ok_or_else(|| tool_err("Synthwave", "no emission pass"))?,
             )?;
-            for (group, field) in ["dome", "cheeks", "sill"].into_iter().zip(img::split_groups(&raw)) {
-                img::save_png(
-                    &img::box_down(&field, 2),
-                    &slot.join(format!("{group}.png")),
-                    true,
-                    true,
-                )?;
+            let fields = super::returns(&raw, size)?;
+            for (group, field) in super::GROUPS.into_iter().zip(fields) {
+                img::save_png(&field, &slot.join(format!("{group}.png")), true, true)?;
             }
             continue;
         }
+        // Preview the daylight at the film's own exposure. Keep the
+        // lamp pass and full masters at their original levels.
+        sc.rig.exposure += 1.5;
         let draw = |scene: &Scene, dir: &Path| -> crate::error::Result<()> {
             let out = scene.render(&paths, dir)?;
             let film = ship::film(&img::load(&out.beauty[0])?, 0);
@@ -495,6 +549,49 @@ mod tests {
     use super::*;
     use crate::hero::part::Shape;
     use std::collections::BTreeMap;
+
+    // On the sphere the normal bisects the directions to the eye and
+    // the softbox. Solve for that point on the cap in local screen px.
+    fn window_centre(t: Tube, rig: &Rig, mut eye: [f32; 3]) -> Point {
+        use crate::hero::frame::PX;
+        let window = rig.lights.iter().find(|l| l.name == "sky2").unwrap();
+        let ([x, y, z], _) = window.place();
+        let src = [x / PX, -y / PX, z / PX];
+        eye[1] -= t.centre;
+        let unit = |v: [f32; 3]| {
+            let len = v[0].hypot(v[1]).hypot(v[2]);
+            v.map(|x| x / len)
+        };
+        let mut p = [0.; 3];
+        for _ in 0..16 {
+            let a = unit(std::array::from_fn(|i| src[i] - p[i]));
+            let b = unit(std::array::from_fn(|i| eye[i] - p[i]));
+            let n = unit(std::array::from_fn(|i| a[i] + b[i]));
+            let cap = [n[0] * t.radius, n[1] * t.radius, (n[2] - 1.) * t.radius];
+            p = std::array::from_fn(|i| (p[i] + cap[i]) * 0.5);
+        }
+        [p[0], p[1] + t.centre]
+    }
+
+    #[test]
+    fn window_moves_in_overlapping_steps_clear_of_the_lip() {
+        for view in VIEWS {
+            let t = view.tube();
+            let scene = view.scene(Path::new("stock"));
+            let rigs = scene.rigs();
+            let [rest, left, right] = [0, 1, 2].map(|i| {
+                let [x, y] = window_centre(t, &rigs[i], scene.eye.unwrap());
+                // Allow the window its half width and half height, plus
+                // the bow in the top return and the softness of the edge.
+                assert!(x > -t.edge + 90. && x < -300., "{view:?} {x}");
+                assert!(y > t.top + 32. && y < t.centre - 65., "{view:?} {y}");
+                y
+            });
+            for step in [left - rest, rest - right] {
+                assert!((8.0..13.0).contains(&step), "{view:?} {step}");
+            }
+        }
+    }
 
     #[test]
     fn the_full_tube_falls_eighty_pixels_sideways_but_only_eleven_vertically() {
@@ -619,6 +716,52 @@ mod tests {
             let roof = if v == View::Hood { -116. } else { -168. };
             assert_eq!(m.verts[0][1], roof);
             assert_eq!(m.verts[0][0], if v == View::Hood { -30. } else { -51. });
+        }
+    }
+
+    #[test]
+    fn only_the_inside_glass_scatters_the_window() {
+        for v in VIEWS {
+            for scene in [v.scene(Path::new("stock")), v.rim(Path::new("stock"))] {
+                let glass = &scene.parts[2];
+                let Shape::Mesh(m) = &glass.shape else {
+                    panic!("missing glass")
+                };
+                let outer = &glass.mats[0].v;
+                let inner = &glass.mats[1].v;
+                assert_eq!(outer["ior"], inner["ior"]);
+                assert!(outer["rough"].as_f64().is_some_and(|r| r < 0.08));
+                assert!(inner["rough"].as_f64().is_some_and(|r| r > 0.2));
+                let mut counts = [0, 0];
+                for (face, &material) in m.faces.iter().zip(&m.mats) {
+                    let n = face.iter().filter(|&&i| (i as usize) < m.verts.len() / 2).count();
+                    assert_eq!(material, u8::from(n == 0));
+                    if n == 0 || n == face.len() {
+                        counts[usize::from(material)] += 1;
+                    }
+                }
+                assert!(counts[0] > 0 && counts[0] == counts[1]);
+            }
+        }
+    }
+
+    #[test]
+    fn the_abs_grain_stops_at_the_rolled_edge() {
+        for view in VIEWS {
+            let s = view.scene(Path::new("stock"));
+            let case = &s.parts[0];
+            let Shape::Mesh(m) = &case.shape else {
+                panic!("missing moulding")
+            };
+            assert_eq!(case.mats[3].name(), "abs_stipple");
+            assert!(case.mats[3].v["texture"].is_string());
+            assert!(case.mats[..3].iter().all(|m| m.v.get("texture").is_none()));
+            for section in m.mats.chunks_exact(m.verts.len() / COUNT) {
+                let name = |i: usize| case.mats[usize::from(section[i])].name();
+                assert!((6..12).all(|i| name(i) == "abs_return"));
+                assert_eq!(name(12), "rolled_lip");
+                assert_eq!(name(24), "abs_stipple");
+            }
         }
     }
 

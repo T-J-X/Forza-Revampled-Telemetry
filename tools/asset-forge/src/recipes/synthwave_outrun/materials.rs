@@ -68,7 +68,60 @@ pub(super) fn checked(ctx: &Ctx) -> Result<PathBuf> {
             }
         }
     }
-    Ok(folder)
+    relief(&folder)
+}
+
+// The source ABS varies eighteenfold between broad patches. A real lamp
+// should light the whole face, including those patches. Keep the fine
+// mould and powder relief with the same gain on both sides of a join.
+// Version the directory by both inputs and the normalization. Blender
+// records texture paths in the scene stamp, so a stock change must move it.
+const WINDOW: usize = 8;
+const PLASTIC: f32 = 0.065;
+const POWDER: f32 = 0.022;
+
+fn surface(src: &Img, spread: f32) -> Img {
+    img::neutral_luma(src, WINDOW, spread).to_channels(1)
+}
+
+pub(super) fn relief(root: &Path) -> Result<PathBuf> {
+    let load = |name: &str| -> Result<_> {
+        let file = root.join(format!("{name}.png"));
+        let hash = crate::ledger::fingerprint(&[&std::fs::read(&file).map_err(|e| io_err(&file, e))?]);
+        Ok((file, hash))
+    };
+    let (plastic, a) = load(ABS.name)?;
+    let (powder, p) = load(P22.name)?;
+    let key = crate::ledger::fingerprint(&[
+        b"relief-v1",
+        a.as_bytes(),
+        p.as_bytes(),
+        &WINDOW.to_le_bytes(),
+        &PLASTIC.to_le_bytes(),
+        &POWDER.to_le_bytes(),
+    ]);
+    let dir = root.join(format!("relief-{key}"));
+    for (src, name, spread) in [(plastic, ABS.name, PLASTIC), (powder, P22.name, POWDER)] {
+        let file = dir.join(format!("{name}.png"));
+        let stamp = file.with_extension("fp");
+        if let (Ok(bytes), Ok(saved)) = (std::fs::read(&file), std::fs::read_to_string(&stamp)) {
+            if crate::ledger::fingerprint(&[&bytes]) == saved {
+                continue;
+            }
+        }
+        let stock = img::load(&src)?;
+        if (stock.w, stock.h) != (4096, 4096) {
+            return Err(tool_err(
+                "Synthwave",
+                format!("expected a 4K source at {}", src.display()),
+            ));
+        }
+        let grey = surface(&stock, spread);
+        let bytes = img::encode_png(&grey, true, true)?;
+        img::write_file(&file, &bytes)?;
+        img::write_file(&stamp, crate::ledger::fingerprint(&[&bytes]).as_bytes())?;
+    }
+    Ok(dir)
 }
 
 pub(super) fn prepare(ctx: &Ctx, what: &str) -> Result<()> {
@@ -153,6 +206,32 @@ pub(super) fn display_mask(drive: f32) -> Img {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mould_grain_follows_the_fine_detail_through_a_light_gradient() {
+        let patch = |shift: usize| {
+            Img::from_fn(256, 128, 3, |x, y| {
+                let u = (x + shift) % 256;
+                let wave = (std::f32::consts::TAU * u as f32 / 256.).cos();
+                let v = 0.35 + 0.09 * wave + if (u + y).is_multiple_of(2) { 0.05 } else { -0.05 };
+                [v, v, v, 1.]
+            })
+        };
+        for spread in [PLASTIC, POWDER] {
+            let s = surface(&patch(0), spread);
+            let moved = surface(&patch(113), spread);
+            assert_eq!(s.c, 1);
+            for y in 0..s.h {
+                for x in 0..s.w {
+                    let u = s.get(x, y, 0);
+                    let v = s.get((x + 113) % 256, y, 0);
+                    assert!((moved.get(x, y, 0) - v).abs() < 0.0001);
+                    assert!((u - 0.5).abs() < 1.4 * spread);
+                    assert_eq!(u > 0.5, (x + y).is_multiple_of(2));
+                }
+            }
+        }
+    }
 
     #[test]
     fn drive_closes_the_dark_rows_by_the_measured_amount() {
