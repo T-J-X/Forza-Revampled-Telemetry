@@ -10,7 +10,7 @@
 
 ## Next action
 
-Item 11 below, points 2 and 4. The recipe is written and its scene is the film's, part for part; it waits for the card (`gpu-lock`, thread BugattiTourbillon, about 12 minutes) and then writes the 26 pictures and `ASSETS.md`. Meanwhile: merge `origin/main`, add this dash's `cased` row, bring the pages in line. After the pictures: rows to Asset check, board v3.0a, then item 8. The order of the Project Lead is `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`; where it and `film-grade-hardware` differ, the order holds.
+Item 11 below, from point 3 on. The recipe's own run is done and its 26 pictures are the dash's (`ea797a1b`); `origin/main` of 01:05 UTC is merged in. In the card's line since 01:25 UTC: the plate without its outside frame, 3 pictures of the same set (thread BugattiTourbillon, about 3 minutes; the recipe skips what it has already taken). It writes `plate_open_k0..k2.png` and closes the gaps of `plate_cockpit_k0..k2.png` with black. The code of the switch is written; two of its tests wait for those pictures. Then: the pictures beside the film and over the dimmed cars, rows to Asset check, board v3.0a, the binnacle row with the new goldens, item 8. The order of the Project Lead is `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`; where it and `film-grade-hardware` differ, the order holds.
 
 ## Left, in order
 
@@ -63,9 +63,10 @@ The still plate rendered once from the film's own scene (its parts, metal, light
 State, 2026-12-22, 22:10 UTC: the Project Lead's yes for the metal came at 20:58 (hands three times as bright, rims held at 0.35, stones at rest as dark as the film's, the line inside the rev ring becomes the ring's own polished lip or goes). Both renders are done and stand on the film's picture (median 1.6 of 255 at the screen's size). The code is written; the pictures come from `post.py` on the drive.
 Left of this item, in order:
 1. Done (22:16 UTC): the stills beside the film at 1:1, every state; `renders\P5_code_beside_film.png`, `P5_code_shift_limiter.png`.
-2. The recipe writes the same files. Written; its 103 still parts, wheels, cocks, hands and nine lamps are the film's own (`scripts\parity.py`). Left: its render, and its pictures against the ones in the dash. One wanted difference: a wheel at speed keeps its light where the lamps are.
+2. Done (2026-12-23, 01:09 UTC): the recipe writes the same files; its 103 still parts, wheels, cocks, hands and nine lamps are the film's own (`scripts\parity.py`). Its pictures against the ones before: mean difference 0.4 to 2.1 of 255 (noise), the same light. Wanted differences: a wheel at speed keeps its light where the lamps are; the small hands' pins are clean discs.
+   The outside frame is the driver's choice (TJX, 2026-12-22, 22:05 UTC: "It doesn't always need a frame btw this does look cool as fuck though so always keep as an option"): the menu's housing row, `housing.rs`. Off takes the casting away and nothing else; each dial then stands in a rim of its metal, 9 or 10 px wide (`rims` in the recipe).
 3. Rows to Asset check, board v3.0a in Penpot.
-4. This dash's row in `binnacle.rs` (its own case, `cased`), after `origin/main` is merged in: what it stands on when the car's display is only dimmed (TJX, 2026-12-22, 21:50 UTC). Letters stay print that the code draws, but for the three engravings in the metal (1/250, CRAFTED BY TJX, 99 to infinity).
+4. This dash's row in `binnacle.rs`, with the new goldens: its own case (`cased`) with the outside frame, three dials (`Stand::Dials`) without it. That is what it stands on when the car's display is only dimmed (TJX, 2026-12-22, 21:50 UTC); looked at over the two cars of `reviewers\dimmed`, nothing of the car's display reads through a dial. Letters stay print that the code draws, but for the three engravings in the metal (1/250, CRAFTED BY TJX, 99 to infinity).
 5. The pages that still tell the old hardware: `AGENTS.md`, `SKILLS.md`, `spec.md`, `RESEARCH.md`, `HANDOVER.md`.
 
 How (worked out on 2026-12-22; the proof's scripts and layers: `look/tjx_2026-12-22/`):
@@ -90,6 +91,7 @@ Done when: every closing line is answered, orch-hypercar has run the six-lead pa
 - Done: no
 
 ### 10. Skins in the OSD, after the merge
+The recipe code of the other skins is in git: `4f8b03ad` and `ec65a6fa` of `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`.
 Lane: the 3070, a review, a build slot.
 Done when: each skin has its Asset check pass and the OSD's Skin row switches them live (with Orchestrator · OSD).
 - Done: no
