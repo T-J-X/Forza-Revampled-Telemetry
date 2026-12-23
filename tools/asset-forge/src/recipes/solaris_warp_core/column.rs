@@ -59,6 +59,9 @@ const SIDES: usize = 24;
 const BODY: u8 = 0;
 const LIP: u8 = 2;
 
+/// A polished edge, cool as the film's.
+pub(super) const EDGE: [f32; 3] = [0.72, 0.74, 0.78];
+
 /// The two halves of a coil.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Half {
@@ -145,9 +148,10 @@ impl Look {
     /// The twelve of the look test.
     fn twelve() -> Vec<Self> {
         use Hoop::{Band, Bar, Former};
-        let ti = metal::TITANIUM;
-        let edge = || mat::polished([0.68, 0.63, 0.57]).rough(0.15);
-        let (dark_ti, blue) = ([0.085, 0.086, 0.096], [0.17, 0.20, 0.40]);
+        // Titanium with the film's cool grey: the book's value is brown beside it.
+        let ti = [0.50, 0.515, 0.545];
+        let edge = || mat::polished(EDGE).rough(0.15);
+        let (dark_ti, blue) = ([0.240, 0.246, 0.262], [0.17, 0.20, 0.40]);
         let (straw, alu) = ([0.52, 0.36, 0.21], [0.84, 0.88, 0.95]);
         let copper = mat::polished(metal::COPPER)
             .rough(0.24)
@@ -190,7 +194,7 @@ impl Look {
             ),
             Self::new(
                 7,
-                "black titanium, bright edge",
+                "dark titanium, bright edge",
                 Band,
                 true,
                 turned(dark_ti, 0.34),
@@ -249,12 +253,18 @@ fn is_winding(k: usize) -> bool {
     k == 0 || k == COILS - 1
 }
 
+/// Stops over [`Rig::film`]'s own exposure, which is for a broad plate: the film itself stands here. The
+/// parts of this dash are thin and dark, and at the plate's exposure a sketch of the ring had half the
+/// film's light. What goes over the caps comes down again in the finish.
+pub(super) const LIFT: f32 = 1.5;
+
 /// The light of the film as the camera of [`TILT_DEG`] sees it. A rig is given against the ground the
 /// parts lie on; here they stand up, so every light turns with the camera and keeps its place on the
 /// screen.
 fn film_light(span: f32) -> Rig {
     let (st, ct) = TILT_DEG.to_radians().sin_cos();
     let mut rig = Rig::film(span);
+    rig.exposure += LIFT;
     for l in &mut rig.lights {
         let ((sa, ca), (se, ce)) = (l.az.to_radians().sin_cos(), l.el.to_radians().sin_cos());
         let (right, up) = (ca * ce, -sa * ce);
@@ -628,7 +638,7 @@ mod tests {
             [ca * ce, sa * ce, se]
         };
         let (film, ours) = (Rig::film(480.0), film_light(480.0));
-        assert_eq!(film.exposure, ours.exposure);
+        assert!((film.exposure + LIFT - ours.exposure).abs() < 1e-6);
         assert_eq!(film.lights.len(), ours.lights.len());
         for (f, o) in film.lights.iter().zip(&ours.lights) {
             assert_eq!((f.name, f.dist, f.size, f.power), (o.name, o.dist, o.size, o.power));

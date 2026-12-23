@@ -250,9 +250,14 @@ fn jobs() -> [(&'static str, Scene, &'static str); 3] {
 
 /// Renders the coil sprites, writes the runtime files, their previews and the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
-    if ctx.only.as_deref() == Some(column::LOOK) {
-        column::look(ctx)?;
-        return viewport::look(ctx);
+    if let Some(only) = ctx.only.as_deref() {
+        if only == column::LOOK {
+            column::look(ctx)?;
+            return viewport::look(ctx, &viewport::SCENES);
+        }
+        if let Some(scene) = viewport::SCENES.into_iter().find(|s| *s == only) {
+            return viewport::look(ctx, &[scene]);
+        }
     }
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;

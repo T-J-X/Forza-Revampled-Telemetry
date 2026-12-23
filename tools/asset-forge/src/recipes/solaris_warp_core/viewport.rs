@@ -22,11 +22,14 @@ use std::f32::consts::{PI, TAU};
 /// Px of the picture to one px of the screen: what [`ship::film`] takes.
 const SCALE: f32 = 2.0;
 /// Middle of the ring, half its width and height over all.
-const RING: [f32; 4] = [0.0, -28.0, 690.0, 306.0];
+const RING: [f32; 4] = [0.0, -28.0, 694.0, 310.0];
 /// Width of the ring's metal, and how far its face stands up.
-const RIM: [f32; 2] = [36.0, 16.0];
-/// Width and height of the thin edge that stands in for the ring on the second ground.
-const EDGE: [f32; 2] = [5.0, 5.0];
+const RIM: [f32; 2] = [40.0, 16.0];
+/// The polished bead round the opening: its width, how far it stands over the flange, and the dark groove
+/// between the two. It is the display's own rim, so it stays when the driver switches the frame off.
+const BEAD: [f32; 3] = [9.0, 4.0, 1.0];
+/// Radius of the flange's edge at that groove.
+const FLANGE_EDGE: f32 = 1.0;
 /// Bolts round the ring, and the radius of a head.
 const BOLTS: (usize, f32) = (14, 6.0);
 
@@ -105,7 +108,8 @@ fn along_ring(s: f32, inward: f32) -> [f32; 2] {
 
 /// Where the bolts sit: evenly spaced, none at the crown.
 fn bolts() -> Vec<[f32; 2]> {
-    let inward = RIM[0] * 0.5;
+    // The middle of the flat between the border and the groove.
+    let inward = 0.5 * (EdgeSpec::railed().reach() + RIM[0] - BEAD[0] - BEAD[2] - FLANGE_EDGE);
     let [_, _, w, h] = RING;
     let round = 4.0 * (w - h) + TAU * (h - inward);
     let step = round / BOLTS.0 as f32;
@@ -191,15 +195,27 @@ fn upright(name: &str, x: f32, [from, to]: [f32; 2], z: f32, r: f32, mat: &Mat) 
     Part::mesh(name, [0.0, 0.0], 0.0, m, vec![mat.clone()])
 }
 
-/// Where the tie rods begin, under the metal of either ground, and where they end, inside the block.
+/// Where the tie rods begin, under the bead, and where they end, inside the block.
 fn rods_reach() -> [f32; 2] {
-    [RING[1] - RING[3] + 0.5 * EDGE[0], BLOCK[0]]
+    [RING[1] - RING[3] + RIM[0] - 0.5 * BEAD[0], BLOCK[0]]
+}
+
+/// Dark titanium, cool as the film's own housing. The film's light stands low, so that a real metal comes
+/// out dark with gleaming edges; black titanium under it is black, and bare titanium is brown beside the
+/// film (sketches of 2026-12-22).
+fn titanium() -> Metals {
+    let mut m = Metals::aluminium();
+    m.body = m.body.color([0.40, 0.42, 0.455]).rough(0.32).named("ti_body");
+    m.rim = m.body.clone();
+    m.edge = m.edge.color(super::column::EDGE).named("ti_edge");
+    m
 }
 
 /// An empty scene over the part of the dash from `(x, y)`, `w` by `h` px.
 fn stage(name: &str, [x, y, w, h]: [f32; 4]) -> Scene {
     let mut s = Scene::new(name, Frame::rect(x, y, w, h).scaled(SCALE));
     s.rig = Rig::film(1240.0);
+    s.rig.exposure += super::column::LIFT;
     s.eye = Some([0.0, -40.0, 1300.0]);
     s.swing.clear();
     s.samples = 160;
@@ -212,14 +228,37 @@ const ALL: [f32; 4] = [-728.0, -344.0, 1456.0, 632.0];
 /// The arc, the rods and the lamps, without the ring.
 const INSIDE: [f32; 4] = [-384.0, -336.0, 768.0, 536.0];
 
-/// The first ground: a flat ring of dark titanium, rolled outside, milled inside, with its bolts.
+/// The bead: half round and polished, as the rim of the film's dials. It gleams where it faces the key and
+/// goes dark round the other side.
+fn bead(m: &Metals) -> Result<Part> {
+    let [wide, over, _] = BEAD;
+    let round = EdgeSpec::rolled(0.48 * wide);
+    let plate = Plate::new(ring(RIM[0] - wide), RIM[1] + over)
+        .border(round)
+        .opening(ring(RIM[0]), round)
+        .crowned(0.0, 0.0);
+    // Softer than the other edges, since a mirror this narrow shows two hairlines and a dark middle, and
+    // darker, so that the bead alone keeps under the cap of a part that never moves (p95 0.20).
+    let polished = m.edge.clone().color([0.57, 0.59, 0.63]).rough(0.30).named("bead");
+    let mats = [
+        polished.clone(),
+        polished.clone(),
+        polished.clone(),
+        m.wall.clone(),
+        polished,
+    ];
+    Part::machined("bead", 0.0, &plate, &mats)
+}
+
+/// The first ground: the bead in a flange of dark titanium, whose border has the three fine lines of light
+/// of the film's housing, with its bolts.
 fn titanium_ring() -> Result<Scene> {
-    let m = Metals::black_titanium();
+    let m = titanium();
     let mut s = stage("solaris_ground_ring", ALL);
     let plate = Plate::new(ring(0.0), RIM[1])
-        .border(EdgeSpec::rolled(5.0))
-        .opening(ring(RIM[0]), EdgeSpec::opening(8.0))
-        .crowned(1.2, 11.0);
+        .border(EdgeSpec::railed())
+        .opening(ring(RIM[0] - BEAD[0] - BEAD[2]), EdgeSpec::rolled(FLANGE_EDGE))
+        .crowned(1.4, 11.0);
     for (k, at) in bolts().into_iter().enumerate() {
         let z = plate.face(at[0], at[1]);
         // Heads stand as they were tightened: no two alike.
@@ -227,30 +266,24 @@ fn titanium_ring() -> Result<Scene> {
             .extend(m.screw(&format!("bolt_{k}"), at, z, BOLTS.1, 37.0 * k as f32));
     }
     s.add(m.shell("ring", &plate)?);
+    s.add(bead(&m)?);
     Ok(s)
 }
 
-/// The second ground: nothing but a thin polished edge round the black.
-fn thin_edge() -> Result<Scene> {
-    let m = Metals::black_titanium();
+/// The second ground, the frame switched off: the bead alone, at the same place.
+fn bead_alone() -> Result<Scene> {
     let mut s = stage("solaris_ground_edge", ALL);
-    let plate = Plate::new(ring(0.0), EDGE[1])
-        .border(EdgeSpec::rolled(2.3))
-        .opening(ring(EDGE[0]), EdgeSpec::rolled(2.3))
-        .crowned(0.0, 0.0);
-    let edge = mat::polished([0.42, 0.42, 0.45]).rough(0.16).named("thin_edge");
-    let mats = [edge.clone(), edge.clone(), edge.clone(), m.wall, edge];
-    s.add(Part::machined("edge", 0.0, &plate, &mats)?);
+    s.add(bead(&titanium())?);
     Ok(s)
 }
 
 /// The arc with its chambers and the keystone, the rods, and the tyre lamps. `on` lights them all, each
 /// group in a channel of its own.
 fn machine(on: bool) -> Result<Scene> {
-    let m = Metals::black_titanium();
+    let m = titanium();
     let mut s = stage("solaris_machine", INSIDE);
     let [wall, _, _, dark, _] = m.slots();
-    let bright = mat::polished([0.68, 0.63, 0.57]).rough(0.15).named("key_edge");
+    let bright = mat::polished(super::column::EDGE).rough(0.15).named("key_edge");
 
     // The arc, let into the windings at both ends.
     let [reach, half, foot, thick] = BODY;
@@ -327,31 +360,34 @@ fn machine(on: bool) -> Result<Scene> {
     Ok(s)
 }
 
-/// Renders both grounds and what stands on them, and writes the layers at the size on the screen beside
-/// the columns' own. In `machine_light.png` red is the chambers' light, green the keystone's, blue the
-/// tyre lamps'.
-pub fn look(ctx: &Ctx) -> Result<()> {
+/// The scenes of this file, by the name of the layer they give. Each is a job for `--only` as well, since
+/// `asset-forge --sketch` draws one scene a run. In `machine_light` red is the chambers' light, green the
+/// keystone's, blue the tyre lamps'.
+pub const SCENES: [&str; 4] = ["ground_ring", "ground_edge", "machine", "machine_light"];
+
+/// Renders `scenes` and writes their layers at the size on the screen beside the columns' own.
+pub fn look(ctx: &Ctx, scenes: &[&str]) -> Result<()> {
     let dir = ctx.scratch(&format!("{MASTERS_SUB}_{}", super::column::LOOK))?;
     let out = dir.join("layers");
     std::fs::create_dir_all(&out).map_err(|e| io_err(&out, e))?;
-    for (stem, scene) in [
-        ("ground_ring", titanium_ring()?),
-        ("ground_edge", thin_edge()?),
-        ("machine", machine(false)?),
-    ] {
-        for (i, key) in scene.render(&ctx.paths, &dir.join(stem))?.beauty.iter().enumerate() {
-            let small = ship::film(&img::load(key)?, i as u32);
-            img::save_png(&small, &out.join(format!("{stem}.png")), false, true)?;
+    for stem in scenes {
+        let scene = match *stem {
+            "ground_ring" => titanium_ring()?,
+            "ground_edge" => bead_alone()?,
+            "machine" => machine(false)?,
+            _ => machine(true)?.light_pass(),
+        };
+        let done = scene.render(&ctx.paths, &dir.join(stem))?;
+        let layer = out.join(format!("{stem}.png"));
+        for (i, key) in done.beauty.iter().enumerate() {
+            img::save_png(&ship::film(&img::load(key)?, i as u32), &layer, false, true)?;
         }
+        if let Some(light) = &done.emission {
+            let small = img::box_down(&img::load(light)?.to_channels(4), SCALE as usize);
+            img::save_png(&small, &layer, true, true)?;
+        }
+        println!("  {stem}");
     }
-    let lit = machine(true)?
-        .light_pass()
-        .render(&ctx.paths, &dir.join("machine_light"))?;
-    if let Some(light) = &lit.emission {
-        let small = img::box_down(&img::load(light)?.to_channels(4), SCALE as usize);
-        img::save_png(&small, &out.join("machine_light.png"), true, true)?;
-    }
-    println!("  the ground, two ways, the arc and the lamps");
     Ok(())
 }
 
@@ -383,14 +419,14 @@ mod tests {
     fn the_ring_stays_in_the_cockpit_envelope_and_its_bolts_on_its_metal() {
         let (x0, y0, x1, y1) = ring(0.0).bounds();
         assert!(x0 >= -768.0 && x1 <= 768.0 && y0 >= -368.0 && y1 <= 288.0);
-        let (outer, inner) = (ring(0.0), ring(RIM[0]));
+        let (outer, inner) = (ring(0.0), ring(RIM[0] - BEAD[0] - BEAD[2]));
         let all = bolts();
         assert_eq!(all.len(), BOLTS.0);
         for [x, y] in &all {
-            // A seat is 1.62 radii wide; the border takes 5 px and the milled edge 8.
+            // A seat is 1.62 radii wide and stands on the flat between the border and the groove.
             let seat = 1.62 * BOLTS.1;
-            assert!(outer.inner(*x, *y) - 5.0 > seat, "{x} {y}");
-            assert!(-inner.inner(*x, *y) - 8.0 > seat - 0.1, "{x} {y}");
+            assert!(outer.inner(*x, *y) - EdgeSpec::railed().reach() > seat - 0.1, "{x} {y}");
+            assert!(-inner.inner(*x, *y) - FLANGE_EDGE > seat - 0.1, "{x} {y}");
             // Each has its mirror image.
             assert!(all.iter().any(|q| (q[0] + x).abs() < 0.1 && (q[1] - y).abs() < 0.1));
         }
@@ -403,12 +439,8 @@ mod tests {
         assert!(to > y - h * 0.5 + 3.0 && to < y + h * 0.5 - 3.0);
         assert!(COLUMN[1] < w * 0.5 - 3.0);
         for x in [-COLUMN[1], COLUMN[1]].map(|rod| COLUMN[0] + rod) {
-            for metal in [RIM[0], EDGE[0]] {
-                assert!(
-                    ring(0.0).inner(x, from) > 0.0 && ring(metal).inner(x, from) < 0.0,
-                    "{metal}"
-                );
-            }
+            // Under the bead, which is there with the frame and without it.
+            assert!(ring(RIM[0] - BEAD[0]).inner(x, from) > 2.0 && ring(RIM[0]).inner(x, from) < -2.0);
         }
         assert!(INSIDE[1] < from && INSIDE[1] + INSIDE[3] > y + h * 0.5);
     }
@@ -435,7 +467,7 @@ mod tests {
 
     #[test]
     fn every_scene_builds_and_a_lit_lamp_has_its_own_channel() -> Result<()> {
-        for s in [titanium_ring()?, thin_edge()?, machine(false)?, machine(true)?] {
+        for s in [titanium_ring()?, bead_alone()?, machine(false)?, machine(true)?] {
             let mut names: Vec<&str> = s.parts.iter().map(|p| p.name.as_str()).collect();
             let all = names.len();
             names.sort_unstable();
