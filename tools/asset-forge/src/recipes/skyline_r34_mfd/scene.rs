@@ -572,11 +572,13 @@ fn needle(name: &str, at: [f32; 2], deg: f32, light: f32) -> Vec<Part> {
     vec![carrier, Part::mesh(name, at, 0.0, bar, mats).rotated(deg)]
 }
 
-/// The odometer's frame on the speedometer's face and the glass in it.
+/// The odometer's frame on the speedometer's face and the glass in it. A bead runs along its outline,
+/// and the field inside lies lower. On the real one the bead is 7 px wide; the speed's window is taller than the
+/// real one and leaves less than 5 px at its lower corners.
 fn odometer() -> Result<Vec<Part>> {
-    let plate = Plate::new(odometer_outline(), 5.0)
-        .border(EdgeSpec::rolled(1.0))
-        .opening(speed_window(0.0), EdgeSpec::rolled(1.5))
+    let plate = Plate::new(odometer_outline(), 4.0)
+        .border(EdgeSpec::rolled(1.1).raised(2.2, 2.1))
+        .opening(speed_window(0.0), EdgeSpec::rolled(1.0))
         .crowned(0.0, 0.0);
     let black = plastic("odometer_frame", 0.026, 0.33);
     Ok(vec![
@@ -629,7 +631,7 @@ fn display(rev: bool) -> Result<Vec<Part>> {
         .domed(1.8, 60.0)
         .opening(hole.clone(), EdgeSpec::rolled(1.4))
         .opening(Outline::circle(TV, 10.8), EdgeSpec::rolled(0.8))
-        .opening(Outline::circle(STICK, 38.2), EdgeSpec::rolled(1.6))
+        .opening(Outline::circle(STICK, 37.9), EdgeSpec::rolled(1.0).raised(1.7, 5.4))
         .opening(lamp.hole(LAMP), lamp.seat);
     let mut parts = vec![
         shroud(
@@ -735,22 +737,27 @@ fn button(name: &str, at: [f32; 2], r: f32, top: f32, round: f32) -> Part {
     Part::lathe(name, at, 0.0, p, vec![plastic("button", 0.036, 0.32)])
 }
 
-/// The stick: a satin ring with four black marks, a black dish and a button in it.
+/// The stick: a satin ring with four black marks, which rolls over at its rim and falls inwards as a wide
+/// cone, and in it a black dome with a button. Measured ring by ring on the photo by s30shiro.
 fn stick() -> Vec<Part> {
     let ring = Profile::new()
-        .sharp(36.0, 1.5, 0)
-        .round(36.0, 23.4, 0, 1.7)
-        .line(31.5, 24.3, 0, false)
-        .line(26.0, 23.6, 0, false)
-        .round(22.4, 21.4, 0, 1.0)
-        .sharp(20.8, 16.5, 0)
-        .sharp(20.8, 9.0, 0)
+        .sharp(37.4, 1.5, 0)
+        .round(37.4, 23.2, 0, 3.0)
+        .line(33.8, 24.3, 0, false)
+        .line(31.0, 23.7, 0, false)
+        .line(28.5, 22.6, 0, false)
+        .line(26.4, 21.3, 0, false)
+        .round(24.0, 19.2, 0, 0.6)
+        .sharp(23.2, 16.5, 0)
+        .sharp(23.2, 7.0, 0)
         .build();
-    let dish = Profile::new()
-        .line(0.0, 9.6, 0, false)
-        .line(12.5, 10.0, 0, false)
-        .line(17.5, 12.6, 0, false)
-        .line(20.7, 17.0, 0, false)
+    let dome = Profile::new()
+        .line(0.0, 16.4, 0, false)
+        .line(11.0, 16.2, 0, false)
+        .line(14.0, 15.6, 0, false)
+        .line(17.0, 14.2, 0, false)
+        .line(20.0, 11.8, 0, false)
+        .line(23.0, 7.6, 0, false)
         .build();
     let satin = mat::machined_alu()
         .color([0.60, 0.605, 0.61])
@@ -758,15 +765,15 @@ fn stick() -> Vec<Part> {
         .named("stick_ring");
     let mut parts = vec![
         Part::lathe("stick_ring", STICK, 0.0, ring, vec![satin]),
-        Part::lathe("stick_dish", STICK, 0.0, dish, vec![plastic("stick_dish", 0.014, 0.42)]),
-        button("stick_button", STICK, 11.5, 18.6, 2.2),
+        Part::lathe("stick_dome", STICK, 0.0, dome, vec![plastic("stick_dome", 0.036, 0.50)]),
+        button("stick_button", STICK, 12.0, 20.0, 3.0),
     ];
     for (k, [dx, dy]) in [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]]
         .into_iter()
         .enumerate()
     {
-        let (w, h) = if dx == 0.0 { (2.6, 6.0) } else { (6.0, 2.6) };
-        let mark = Outline::rrect(STICK[0] + 31.6 * dx, STICK[1] + 31.6 * dy, w, h, 0.8, 4);
+        let (w, h) = if dx == 0.0 { (2.6, 6.6) } else { (6.6, 2.6) };
+        let mark = Outline::rrect(STICK[0] + 32.2 * dx, STICK[1] + 32.2 * dy, w, h, 0.8, 4);
         parts.push(Part::extrude(&format!("stick_mark_{k}"), mark, 20.0, 4.5, 0.0, void()));
     }
     parts
@@ -1191,7 +1198,8 @@ mod tests {
     /// The whole unit sketched on the processor and finished as a plate is, to settle its light before a
     /// render: `R34_SKETCH=<folder> cargo test -p asset-forge the_unit_sketched`. A `looks.json` in the
     /// folder draws several at half the sharpness instead, each with its scene for `asset-forge hero-scene`:
-    /// `{"b": {"lights": {"bar_n": {"power": 4}}, "mats": {"shroud": {"rough": 0.3}}}}`.
+    /// `{"b": {"lights": {"bar_n": {"power": 4}}, "mats": {"shroud": {"rough": 0.3}}}}`. A look at one detail
+    /// has its own `"frame": [x, y, w, h]` and `"scale": 3`.
     #[test]
     fn the_unit_sketched() {
         use crate::hero::{gate, ship, sketch};
@@ -1212,7 +1220,7 @@ mod tests {
             let mut s = changed(change);
             let scene = serde_json::to_string(&s.to_json(&dir)).unwrap();
             std::fs::write(dir.join(format!("hero_{name}.json")), scene).unwrap();
-            s.frame.scale = 1.0;
+            s.frame.scale = change["scale"].as_f64().map_or(1.0, |v| v as f32);
             let mut plate = sketch::draw(&s).unwrap();
             img::cap_highlights(&mut plate, ship::FILM_KNEE.0, ship::FILM_KNEE.1);
             keep(name, &plate);
