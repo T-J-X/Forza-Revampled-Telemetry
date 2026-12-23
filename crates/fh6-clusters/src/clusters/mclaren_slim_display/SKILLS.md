@@ -69,7 +69,7 @@ From the code at `a9ff648f` and the direction check. Rows marked "proposal" are 
 
 ## Current build, 2026-12-22
 
-The 720S uses one piece of hardware in each view. Each rolls over the same stack of glass, air and black backing. The cockpit uses Alcantara from the 4096 px master on the upper and lower return. The two hood faces use it below the carbon. The cockpit centre lies 40 px above the mount. Keep the top of the opening at -315 and the sill at +222 from that mount. The fitted boards place the nearest lit pixel 14 px in from this opening.
+The 720S uses one piece of hardware in each view. Each rolls over the same stack of glass, air and black backing. The cockpit uses Alcantara from the 4096 px master on the upper and lower return. The two hood faces use it below the carbon. The folded face retains carbon across the lower rail, with 2.5 to 3.8 px of the upholstery visible under it through the central 1000 px. The 19 px repeat must fit in the remaining carbon before the satin land. The cockpit centre lies 40 px above the mount. Keep the top of the opening at -315 and the sill at +222 from that mount. The fitted boards place the nearest lit pixel 14 px in from this opening.
 
 The build accepts `--only nap` for the source and `--only look` for the six proofs, including the nine shoulder crops. Each group of renders uses the shared Blender process. The masters go through the same light and finish as the proofs. A material test does not approve a plate.
 

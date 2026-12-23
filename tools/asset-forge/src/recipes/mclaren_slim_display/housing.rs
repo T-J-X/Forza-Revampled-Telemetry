@@ -295,21 +295,24 @@ fn shell(panel: Panel) -> Mesh {
         let crown = if folded { 6.6 } else { 4.5 + 3.1 * upper };
         let z = 29. - dip;
         let mut row = Vec::<(f32, f32, u8)>::new();
-        let cloth =
-            if matches!(panel, Panel::Cockpit | Panel::Compact) || (folded && !top && p[1] > 182.) || (!folded && !top)
-            {
-                1
-            } else {
-                0
-            };
+        // Photo 05 and board 4.2. The folded shell wraps the weave over
+        // the lower rail. Only the underside meets the upholstery. The
+        // open Track face and the cockpit retain their full suede sill.
+        let face = match panel {
+            Panel::Cockpit | Panel::Compact => 1,
+            Panel::Track if !top => 1,
+            _ => 0,
+        };
+        let under_rail = folded && p[1] > 182.;
         row.push((0., panel.floor() - 2., 5));
-        row.push((0., z - 6., cloth));
+        row.push((0., z - 6., if under_rail { 1 } else { face }));
         for i in 0..=16 {
             let u = i as f32 / 16.;
             let rise = (core::f32::consts::PI * (u * 0.84 + 0.045)).sin();
             let blend = u + (u.powf(0.82) - u) * upper;
             let h = z - 4. + crown * rise - 1.6 * blend;
-            row.push(((0.005 + 0.995 * blend) * flat, h, cloth));
+            let material = if under_rail && i < 2 { 1 } else { face };
+            row.push(((0.005 + 0.995 * blend) * flat, h, material));
         }
         // Distance from the opening, height, material of the outgoing band.
         let base = row.last().map_or(z, |x| x.1);
@@ -449,6 +452,37 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn folded_rail_carries_at_least_one_full_twill_repeat_above_the_suede() {
+        let mesh = shell(Panel::Strip);
+        let stride = mesh.verts.len() / N;
+        let mut samples = 0;
+        for (section, bands) in mesh.verts.chunks_exact(stride).zip(mesh.mats.chunks_exact(stride - 1)) {
+            if section[0][1] < 198. || section[0][0].abs() > 500. {
+                continue;
+            }
+            let mut carbon = 0.;
+            let mut nap = 0.;
+            for (ends, &material) in section.windows(2).zip(bands) {
+                let span = (ends[1][1] - ends[0][1]).abs();
+                match material {
+                    0 => carbon += span,
+                    1 => nap += span,
+                    _ => {}
+                }
+            }
+            // 4.75 px per tow and four tows to the repeat.
+            assert!(
+                carbon >= 19.,
+                "rail at x={} has only {carbon} px of twill",
+                section[0][0]
+            );
+            assert!((2.5..3.8).contains(&nap), "suede return {nap}");
+            samples += 1;
+        }
+        assert!(samples > 1000);
     }
 
     #[test]

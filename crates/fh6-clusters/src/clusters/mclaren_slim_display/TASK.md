@@ -2,6 +2,9 @@
 
 ## Now
 
+- 23 December, 00:01 UTC. All 58 LCD tests passed, then all nine GitHub jobs on 4976623b (run 51200205929). Main has moved since then. The first shell lost carbon under the opening, where the entire lower rail had been assigned suede. Photo 05 and the approved v4.2 drawing show a woven face. Now the rail carries a complete four-tow repeat with the suede tucked under the roll. All twelve assembly tests pass. See masters/v42/film-5eaaab9a/fold-material-focus.png.
+- Studio 1 uses the first shell to isolate the light. Recheck the newly woven sill on the corrected geometry. Nothing from the studio study is runtime art.
+
 - 23:32 UTC. The first 40 sample run on 5eaaab9a produced six parts and nine finish tests. The housings fail the film comparison at 1:1. The lid's lower right reflects a sharp corner and the metal and model car are too dark. All 15 first sheets and their release fingerprint are under masters/v42/film-5eaaab9a. The white lacquer and edge are separate from the unlit housings.
 - See HANDOVER.md for the RL1 to RL22 evidence, the earlier folded drafts at 1.00, the four layout checks at 0.74 and the original wide red probe and the ruling on its placement. The approval in message 277 is implemented in the LCD tests. The scale beyond the cut uses stationary print and the cut is marked in white. All 57 tests passed on this revision. The subsequent small type changes are in the same test path under messages 306 and 313. Keep Track red on the folded strip.
 - Materials and kit work remain separate. A look test cannot go into the live kit. Pass the actual plates with the film, the real-car photos, asset review and Lead Design first.

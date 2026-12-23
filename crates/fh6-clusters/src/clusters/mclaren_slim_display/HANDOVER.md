@@ -1,6 +1,8 @@
 # McLaren 720S folding display
 
-## Status on 22 December 2026
+## Status on 23 December 2026
+
+4976623b passed GitHub run 51200205929 with 58 local LCD tests. The later change to the shell restores the lower folded rail to woven carbon under the clear coat. It passed 12 local assembly tests. Keep the studio drawings of the old shell only for comparing light. Check a second render of the new face against photo 05 and the film.
 
 Design has signed off Sport and Compact (v4.1) and Track and the narrow face (v4.2). The early Blender test on 5eaaab9a is too dark. The 3D car almost disappears behind the glass and the cowl loses its weave. Do not issue these plates. Look in masters/v42/film-5eaaab9a for the comparison to the film and in masters/v42/studio1 for the lighting trials. Paths here are relative to this dash's folder on the FH6 drive.
 
