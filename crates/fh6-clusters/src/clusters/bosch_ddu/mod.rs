@@ -282,9 +282,9 @@ const ROW_GAP: f32 = 4.0;
 /// The lap time box's inner padding at each end (px): seven glyphs to the hundredth fill more of
 /// it than the shift point's five digits do.
 const LAP_PAD: f32 = 3.0;
-/// The gap (px) between the boost value and its unit after it: a thin space at the label cap,
-/// which leaves the value 7.5 px clear of the accent label at the widest value ("60.0").
-const UNIT_GAP: f32 = 2.0;
+/// The gap (px) between the boost value and its unit after it, so that "5.6 psi" reads as two
+/// words; the row's letters give way for it ([`row_stretch`]).
+const UNIT_GAP: f32 = 6.0;
 /// The machine letters' width against the face's own: on the DDU 11's press photo a letter steps
 /// on by its whole height, Share Tech Mono's by three quarters of it.
 const LABEL_STRETCH: f32 = 1.28;
@@ -3496,7 +3496,7 @@ mod tests {
         let (style, wide) = words(&["BOOST", "psi"], width("9.9", &small) + AIR + UNIT_GAP);
         let boost = width("BOOST", &style) + AIR + value + UNIT_GAP + width("psi", &style);
         assert!(boost <= narrow, "BOOST row: {boost} px in {narrow}");
-        assert!(wide > 1.2, "BOOST's letters are {wide} of their own width");
+        assert!(wide > 1.18, "BOOST's letters are {wide} of their own width");
         // The shift point: four boxed cells beside words at their full width, or five.
         for (cells, least) in [(4.0, ROW_STRETCH), (5.0, 1.0)] {
             let boxed = cells * fonts.tabular_cell(&small) + 2.0 * SHIFT_PAD;

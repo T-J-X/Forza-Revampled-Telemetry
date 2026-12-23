@@ -187,6 +187,7 @@ struct Geom {
     side_tick_out: f32,
     side_num_cap: f32,
     speed_cap: f32,
+    side_value_cap: f32,
     pointer: (f32, f32),
     far_open: f32,
     far_outer: f32,
@@ -242,7 +243,8 @@ const GEOM: Geom = Geom {
     side_scale_in: 112.0,
     side_tick_out: 152.0,
     side_num_cap: 17.0,
-    speed_cap: 66.0,
+    speed_cap: 58.0,
+    side_value_cap: 46.0,
     pointer: (126.0, 156.0),
     far_open: 92.0,
     far_outer: 108.0,
@@ -348,7 +350,12 @@ fn distance_to_rect(p: Vec2, r: Rect) -> f32 {
 /// round `c`. Its width is measured in tabular cells (no shaping; a little wide for a "1", so
 /// the gap only grows), its height is the style's cap.
 fn tucked(p: &Painter<'_>, c: Vec2, inner: f32, angle: f32, label: &str, style: &TextStyle) -> Vec2 {
-    let width = p.fonts().tabular_cell(style) * label.len() as f32;
+    tucked_with(p.fonts(), c, inner, angle, label, style)
+}
+
+/// [`tucked`] from the fonts alone.
+fn tucked_with(fonts: &fh6_kit::Fonts, c: Vec2, inner: f32, angle: f32, label: &str, style: &TextStyle) -> Vec2 {
+    let width = fonts.tabular_cell(style) * label.len() as f32;
     let reach = angle.cos().abs() * width * 0.5 + angle.sin().abs() * style.cap * 0.5;
     Vec2::polar(c, inner - NUM_GAP - reach, angle)
 }

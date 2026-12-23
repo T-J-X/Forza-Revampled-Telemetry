@@ -1562,9 +1562,11 @@ impl VisionSpatialGlass {
             } else {
                 ink
             };
-            let style = numeral.paint(paint);
+            let style = numeral.paint(paint).set_figures();
+            // Both digits of a car that revs past 10 000 ("12", not "2").
+            let cells = if n < 10 { 1 } else { 2 };
             for sign in [-1.0, 1.0] {
-                p.number(vec2(x * -sign + dx, g.numeral_y), n, 1, &style, None);
+                p.number(vec2(x * -sign + dx, g.numeral_y), n, cells, &style, None);
             }
         }
         let label = TextStyle::new(self.faces.label, self.label_cap)

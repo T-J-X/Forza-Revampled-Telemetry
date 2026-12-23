@@ -1294,7 +1294,8 @@ impl AmgMbuxSupersport {
                         let r = g.radius(self.scale.fraction(rpm));
                         let style = TextStyle::new(face, 22.0 + 10.0 * (r / g.r_end))
                             .paint(lit)
-                            .align(Align::Center, VAlign::Baseline);
+                            .align(Align::Center, VAlign::Baseline)
+                            .set_figures();
                         let q = g.at(r, g.scale_deg, sgn) - vec2(0.0, FIGURE_LIFT);
                         if self.limiter {
                             // A thin shade of its own, so it reads on the red band and on the
@@ -1342,7 +1343,8 @@ impl AmgMbuxSupersport {
                 let c = if r <= rw { hot.intensity(passed(r)) } else { static_ink };
                 let style = TextStyle::new(face, cap)
                     .paint(c)
-                    .align(Align::Center, VAlign::Baseline);
+                    .align(Align::Center, VAlign::Baseline)
+                    .set_figures();
                 p.number(
                     q - vec2(0.0, FIGURE_LIFT),
                     i64::from(v),
@@ -1990,13 +1992,6 @@ impl AmgMbuxSupersport {
                 .paint(static_ink)
                 .align(outward, VAlign::CapMiddle);
             small.slant = FIGURE_SLANT;
-            p.number(
-                g.at(g.r_arc + 24.0, g.arc_top_deg, sgn),
-                top as i64,
-                digits(top as i64),
-                &small,
-                None,
-            );
             p.text(g.at(g.r_arc + 38.0, g.arc_zero_deg, sgn), "0", &small);
             // Big enough to hold at a glance at the static ink level (OLED care).
             let unit_style = TextStyle::new(self.faces.label, 24.0)
@@ -2021,6 +2016,16 @@ impl AmgMbuxSupersport {
             // (the fill follows every flicker of the power on the limiter).
             let held_deg = g.arc_zero_deg - span * (shown as f32 / top.max(1.0)).clamp(0.0, 1.0);
             let value_deg = held_deg.clamp(g.arc_top_deg, low);
+            let value_at = g.at(g.r_arc + g.value_off, value_deg, sgn);
+            // The scale's end value makes room for the live one: gone once less than 2 px would be
+            // left between them, all there from 8 px on.
+            let end_at = g.at(g.r_arc + 24.0, g.arc_top_deg, sgn);
+            let room = (value_at.y - end_at.y).abs() - (g.value_cap + small.cap) * 0.5;
+            let there = fh6_kit::math::smoothstep(2.0, 8.0, room);
+            if there > 0.0 {
+                let end = small.paint(static_ink.intensity(there));
+                p.number(end_at, top as i64, digits(top as i64), &end, None);
+            }
             // Lifted towards white and a touch heavier, so it holds 4.5:1 at a glance.
             let face = self.side_face();
             let mut value = TextStyle::new(face, g.value_cap)
@@ -2029,13 +2034,7 @@ impl AmgMbuxSupersport {
                 .tabular()
                 .tracking(p.fonts().tabular_tight(face));
             value.slant = FIGURE_SLANT;
-            p.number(
-                g.at(g.r_arc + g.value_off, value_deg, sgn),
-                shown,
-                digits(shown),
-                &value,
-                None,
-            );
+            p.number(value_at, shown, digits(shown), &value, None);
         }
     }
 

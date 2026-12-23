@@ -416,7 +416,7 @@ impl PorscheAnalog {
             );
         }
         self.draw_pointer(p, c, angle(frac), g.pointer, pal);
-        let style = TextStyle::new(self.faces.speed, g.speed_cap * 0.7)
+        let style = TextStyle::new(self.faces.speed, g.side_value_cap)
             .paint(pal.roles.ink.with_alpha(0.94))
             .align(Align::Center, VAlign::CapMiddle)
             .tabular()
@@ -426,7 +426,7 @@ impl PorscheAnalog {
             .paint(pal.roles.ink_label)
             .tracking(UNIT_TRACKING)
             .align(Align::Center, VAlign::CapTop);
-        p.text(c + vec2(0.0, g.speed_cap * 0.35 + 18.0), unit, &label);
+        p.text(c + vec2(0.0, g.side_value_cap * 0.5 + 18.0), unit, &label);
     }
 
     /// An outer tube's gauge on its visible crescent: the arc, five ticks, the scale's end values
@@ -840,6 +840,40 @@ mod tests {
         assert_eq!(digits(9), 1);
         assert_eq!(digits(118), 3);
         assert_eq!(digits(1000), 4);
+    }
+
+    /// The speed stands between its dial's numerals: any three digits keep 6 px from each of them,
+    /// in both units ("408" at 66 px touched the 280).
+    #[test]
+    fn the_speed_clears_its_numerals() {
+        let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        fonts.load_dir(&dir).expect("assets/fonts");
+        let dial = fonts.find("Albert Sans", 700, false).expect("dial face");
+        let speed = fonts.find("Albert Sans", 600, false).expect("speed face");
+        fonts.ensure_preloaded(dial);
+        fonts.ensure_preloaded(speed);
+        let g = &super::super::GEOM;
+        let digits = TextStyle::new(speed, g.speed_cap).set_figures();
+        let half = (100..=499).map(|v| fonts.set_width(v, &digits)).fold(0.0, f32::max) * 0.5;
+        assert!(
+            half > g.speed_cap,
+            "three digits are wider than twice their height: {half}"
+        );
+        let numeral = TextStyle::new(dial, g.side_num_cap);
+        let inner = g.side_tick_out - SPEED_MAJOR.0;
+        for ((top, step), labels) in [(MPH_SCALE, &MPH_NUMERALS[..]), (KMH_SCALE, &KMH_NUMERALS[..])] {
+            for (i, label) in labels.iter().enumerate() {
+                let a = (DIAL_START_DEG + DIAL_SWEEP_DEG * i as f32 * step / top).to_radians();
+                let at = super::super::tucked_with(&fonts, vec2(0.0, 0.0), inner, a, label, &numeral);
+                let beside = at.x.abs() - fonts.measure(label, &numeral).width * 0.5 - half;
+                let above = (at.y + 6.0).abs() - (g.side_num_cap + g.speed_cap) * 0.5;
+                assert!(
+                    beside.max(above) >= 6.0,
+                    "{label}: {beside} px beside, {above} px above"
+                );
+            }
+        }
     }
 
     #[test]
