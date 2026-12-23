@@ -868,6 +868,9 @@ pub const DIM_SIGMA: f32 = 5.0;
 /// How far inside the outline the dimming is half gone there. The outline keeps a margin of 24 px
 /// round the dials (`OemGaugeMarginPx`), where it is at its full strength again.
 pub const DIM_INSET: f32 = 10.0;
+/// How much further down than the outline it goes there: the lower frame of the car's display can
+/// shine under a dash (the Alpine's, whose light rim lies up to 40 px below the plate).
+pub const DIM_BELOW: f32 = 72.0;
 
 /// The whole of [`ScrimStyle::SoftShadow`]: the plate in black with a soft edge, its arched lip
 /// included, opaque at the fit's opacity over every factory dial. Below full strength it ends at the
@@ -896,13 +899,13 @@ pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Option<Pool> {
         let (x, y) = fit.to_local((x, y));
         layout.to_target(vec2(x, y))
     };
-    let (sigma, g) = if fit.opacity < 1.0 && fit.learned {
-        (DIM_SIGMA, -DIM_INSET)
+    let (sigma, g, below) = if fit.opacity < 1.0 && fit.learned {
+        (DIM_SIGMA, -DIM_INSET, DIM_BELOW)
     } else {
-        (SOFT_SIGMA, SOFT_REACH)
+        (SOFT_SIGMA, SOFT_REACH, 0.0)
     };
     Some(Pool::Arched {
-        rect: Rect::from_points(at(x0 - g, y0 - g), at(x1 + g, y1 + g)),
+        rect: Rect::from_points(at(x0 - g, y0 - g), at(x1 + g, y1 + g + below)),
         radius: (corner + g).max(0.0) * k,
         rise: rise * k,
         sigma: sigma * k,
@@ -1481,10 +1484,11 @@ mod tests {
 
     #[test]
     fn the_dimming_is_whole_over_every_dial_and_ends_at_a_known_outline() {
-        // Gone just past the outline the scrim has learned; soft round the board of a car with no fit.
-        for (shapes, end) in [
-            (Stencil::reference_plate(), 8.0),
-            (Stencil::EMPTY, SOFT_REACH + 3.0 * SOFT_SIGMA),
+        // Gone just past the outline the scrim has learned, the foot apart; soft round the board of
+        // a car with no fit.
+        for (shapes, end, below) in [
+            (Stencil::reference_plate(), 8.0, DIM_BELOW),
+            (Stencil::EMPTY, SOFT_REACH + 3.0 * SOFT_SIGMA, 0.0),
         ] {
             let cfg = AppConfig {
                 oem_dash_style: ScrimStyle::SoftShadow,
@@ -1495,13 +1499,24 @@ mod tests {
             let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
             let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base);
             let black = soft_plate(&fit, &base).expect("a pool");
+            let (x0, _, x1, foot) = fit.stencil.bounds().expect("a plate");
             for i in 0..90 {
                 let ray = Vec2::from_angle(deg(4.0 * i as f32));
                 let dial = black.alpha_at(off_the_outline(&fit, ray, -cfg.oem_gauge_margin_px));
                 assert!(dial > 0.99 * fit.opacity, "{} degrees: {dial}", 4 * i);
-                let past = black.alpha_at(off_the_outline(&fit, ray, end));
-                assert!(past < 0.01, "{} degrees: {past}", 4 * i);
+                // Beside its lower corners the black goes on down to a foot of its own.
+                let past = off_the_outline(&fit, ray, end);
+                if past.y < foot - 100.0 {
+                    let past = black.alpha_at(past);
+                    assert!(past < 0.01, "{} degrees: {past}", 4 * i);
+                }
             }
+            let under = |y: f32| black.alpha_at(vec2(0.5 * (x0 + x1), y));
+            assert!(
+                under(foot + 0.5 * below - DIM_INSET) > 0.99 * fit.opacity,
+                "the lower frame"
+            );
+            assert!(under(foot + below + end) < 0.01, "{}", under(foot + below + end));
         }
     }
 
