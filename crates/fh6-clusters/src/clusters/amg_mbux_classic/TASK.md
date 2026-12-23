@@ -5,12 +5,16 @@
 - Stage: the film's look, on its way to the merge. TJX asked for it on 2026-12-22 (HISTORY.md, The film's look, and the frame as a choice): a metal frame that the driver can switch off, machined rims over real wells, a needle with a body.
 - Beside TJX's film: yes for both versions (Project Lead, 22:27 UTC). Board v4.0: R0 PASS for both (Lead · Design, 23:38 UTC). Plates v5 are in the code; Asset check passed all four files (2026-12-23, 01:02 UTC) and Lead · Design has said yes to them (01:23). Board v4.2, with the gear in the dials' letters and the needle's star and red back on the rim, has Lead · Design's yes (01:56) and is in the code.
 - Not on `main`: `main` has the scaffold. `fdf80f83` is the last head of the old look, with a green check and two green golden runs. Everything drawn or measured on it is the "before" now.
-- The branch holds the commits of `claude/tools-blender-film` (PR 268), which the plates need: that one merges first, or comes with this branch.
+- `8b14eb4f` brought in main `61c273fc`, including PR 268, the shared face weights, frame choice and logo handling. The pending linear adjustment to the red on the rim was preserved in `4dcb254f`.
 - Needs, on one head: the check, the goldens twice, the closing set and the live bench; then Orchestrator · Supercar's gate and a panel seat.
 
 ## Next action
 
-GitHub drew the eight goldens of board v4.2 on `c637fdaf`: look at each at 1:1, commit them, then the check and a second golden run on that head. Then the closing set on it. The flash audit over the 3, 5 and 8 % bounces (Lead · Design, 01:56) is a yes since the needle waits on the limiter; it runs once more with GitHub's program.
+Run GitHub's check and the full golden comparison once more on the commit containing these eight reference images. Take the closing set and isolated bench on the verified version. Carry the mixed-motion warning and the original reported limitations to the handover.
+
+On 23 December the nine checks passed on `8b14eb4f` (run 51322248968). Images run 51322259799 compared 396 pictures and identified exactly the eight Classic pictures. All eight were inspected at native size. The four normal states use dim placeholders for absent data. The race states show the live fuel and tyre gauges. Gear, needles, labels and page stayed aligned. The GitHub reference uses the name TJX. The release previews include the pearl logo and both frame options.
+
+The 3%, 5% and 8% limiter holds passed separately and together, as did the top-gear hold. In frames 12–101 only the limiter window pulses, 549 pixels inside 30 × 28, measured height 25. The full 180-frame run reports an 84 px height including moving needles and changing speed. Frames 102–137 report 65 px, with zero pixels crossing the repeated-flash count. Retain the full warning for the motion review. Evidence in `D:\FH6\dashes\amg_mbux_classic\review\codex-20261223\run-8b14eb4f\`. The two 5760 × 2240 hardware masters and the four native light passes live separately in `masters\blender-5k\AmgMbuxClassic-5K\8b14eb4f\`. The runtime plates remain the approved v5 originals.
 
 ## Left, in order
 
