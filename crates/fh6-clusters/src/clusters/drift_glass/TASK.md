@@ -13,14 +13,17 @@
 
 ## Next action
 
-Look test 1 is rendered (2026-12-22, 22:32 UTC): `D:\FH6\dashes\drift_glass\looks\test1\`, beside TJX's film in `beside_film_cockpit.png` and `beside_film_chase.png`. This chat's own answer to the film bar's first question is no. Lead · Design has the sheets. What test 2 changes, all of it in the recipe:
-1. the studio is painted, no lamps any more (`look::Tent`): two long panels on the ceiling with a crisp outer border and a soft inner one, a thin band 20 degrees high all round for the line along the shoulders;
-2. paint: darker graphite under a hard lacquer; carbon at its true scale (a flake is 3.5 car px) with a tenth of the library's relief: larger chips read as camouflage from the driver's seat, pressed ones as scratches;
-3. panel gaps of 0.9 car px, cage and dash top as parts of their own;
-4. a plate for the ring's light on the car (`car_ring.png`, job `ring`).
+Look test 2 is rendered (2026-12-23, 01:34 to 01:45 UTC): `D:\FH6\dashes\drift_glass\looks\test2\`, beside TJX's film in `beside_film_cockpit.png` and `beside_film_chase.png`. The painted studio came out of Blender as the preview had shown it: median .037, top 5 % .211, 6 % over .20. This chat's own answer to the film bar's first question is still no, for six reasons, all changed in the recipe since (`d5bda059`):
+1. a thin light rim ran round every panel, because the rounded lips mirrored the whole studio, and stood in steps along glass and bonnet: panels, glass and lenses now end sharp;
+2. cage, dash top and wiper lay behind the glass like tape: the cage has no shine of its own, the dash top no bump;
+3. a flat patch stood on the windscreen at -38 degrees: both panels are longer and fade out along their length;
+4. carbon looked olive and pale: darker flakes, a hair cooler light;
+5. splitter and skirts had a light outline: they turn up less;
+6. the brightness in `develop` was summed from the wrong values, so the soft knee did almost nothing: `luminance` takes linear light, with a test.
 
-Look test 2 is in line for the card since 23:35 UTC (`C:\fh6-work\slot-8-drift\look\run_look2.sh`, results in `look\out2`; the studio whole and part by part, so its mix can still change without the card; `out2\light` has a lighter paint). When it is back: mix, put the car on the road, lay it beside the film with `beside_film.py`, answer the first question, sheet to Lead · Design. Then ComfyUI's asphalt, kerb paint and smoke with the kerb (`--only pictures,kerb`).
-A quick preview without the card: the scratch tool `lab\ibl.py` shades the recipe's own shape under the same painted studio; it matched the card's patches in test 1.
+**Look test 3 is in the card's line since 01:54 UTC** (`C:\fh6-work\slot-8-drift\look\run_look3.sh`, two or three yaws and the ring, about 2 minutes, result in `look\out3`). When it is back: `judge2.sh` in the scratch folder mixes it, lays it on the road and makes both film sheets; answer the first question; sheet to Lead · Design. After their yes: ComfyUI's asphalt, kerb paint and smoke with the kerb (`--only pictures,kerb`), then the whole set on the night shelf.
+
+**New letters, board v8.9** (2026-12-23, 02:12 UTC): `D:\FH6\dashes\drift_glass\boards\v8\v8.9\P2_letters_old_above_new.png`, at Lead · Design for the one yes that the Project Lead asked for. Sizes are in item 4.
 
 ## Left, in order
 
@@ -57,6 +60,12 @@ From the R0 of v8.5 (Lead · Design and Orchestrator · Motorsport, 2026-12-22):
 - hood: no lens of shade across the whole dash. One round patch of road under the car (half-axes 375 × 207 px round (0, -20), exponent 2.2, soft over 140 px, 0.92), and each figure, the logo and the arc in their own soft shade: 12 px wider, blur 14, 0.93, only as much as the patch does not already give, fading out over the last 18 px before the envelope's edge. All shades lie under all figures. Boards `88_02` and `88_04`;
 - the gap figure stops at least 40 px before the angle in every view, with a test at 2.0 m: unstopped it stands 11 px from the angle in the hood and under PEAK in the cockpit;
 - `primary_text` (7:1 on black) is darker than the cyan, so the lift to luminance 0.64 is a step of its own;
+- **letters** (the Project Lead, 2026-12-23 01:32, from `D:\FH6\orchestrators\reviewers\modern\dashes\drift_glass.md`; TJX: "Way better font", "Just fucking modern"), as drawn on board v8.9. Inter Tight: gear and angle 700, speed and gap 600 with `set_figures()` (comes with PR 277), units in lower case. Caps in cockpit, chase and hood: gear 150, 129, 97; angle 172, 140, 146; speed 76, 72, 64; gap 50, 47, 46; mph 28 at 600, then 34 and 34 at 700; m 36 at 700; "peak 41°" 30. The degree sign is a drawn ring, 0.22 of the figure's height wide, stroke 9 of 172. In the hood the angle's right edge moves 40 px outward, to 2600. This replaces weight 900 for MPH;
+- **shade**: chase gets the hood's soft shade under speed, unit, logo, angle and gap, no hard outline except the gear's; its darkness is 0.97, and the gap figure gets the whole of it, whatever the road patch gives;
+- **logo**: TJX's own in every picture, 0.60 at its brightest; in the game the logo follows the car. The style literal already ends with `..LogoStyle::new(..)`, for PR 281's new field;
+- **the step to the shift** (RL12, Lead · Design, 2026-12-23): build-up at about 0.55, full light from the shift's first frame on, and at least 4,000 px change by 1.5:1 at the glance against the frame before. `check.py board --before` measures it;
+- **motion**: no spring on the angle; car, arc, figure and gap read one value and turn round one point; front wheels steer in 0.10 s; the figure holds 2 degrees; the arc goes after 0.3 s under 4 degrees; body leans up to 3 px outward and 2 px forward on the brakes, wheels fixed; smoke stays where it was made and fades over 0.9 s;
+- **the ground over a dimmed car display**: a row in `crates/fh6-clusters/src/binnacle.rs`; look first with `reviewers\dimmed\on_dimmed.py`;
 - the limiter's ring 10 to 15 % brighter on the hood and in the compact layout, so that its weakest place reaches 3:1; the shift stays the brightest;
 - the kerb's blocks stay sharp up to 3.9 m/s (9 mph), then change softly to one streak from 8.9 m/s (20 mph) on;
 - hood: the gap figure gets the same soft shade as the angle and the speed; without it "0.4 m" falls to 4.3:1 over the light bonnet, 4.5 is needed (Lead · Design, 22:55 UTC, with the yes to the softer shade);

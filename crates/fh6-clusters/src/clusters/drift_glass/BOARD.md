@@ -46,6 +46,8 @@ Hood over a light bonnet `#B9BDC2`: 02 `231c5544dbdc`, 04 `231c6915f603`. Compac
 
 **The hood's smaller shade (2026-12-22, 22:01 UTC; it replaces the shade of every hood board above).** Over a light bonnet: `DriftGlass_88_02_cruise_over_light_bonnet` `23353c3d0698` and `DriftGlass_88_04_drift_braking_over_light_bonnet` `23354e0db265`; on black: `DriftGlass_88_02_cruise` and `DriftGlass_88_04_drift_braking`; all at y 55800, x 75000 to 87600. One round patch of road under the car (gone at 375 px), and each figure, the logo and the arc in their own soft shade. Darker than half of the bonnet: 206,000 px instead of 432,000. At the glance (this file's own measure) MPH 3.5, logo 2.4, speed 13.7, angle 6.1 at rest and 9.5 in the slide, within 0.2 of v8.5 or better. Exports: `boards\v8\v8.5\hood_shade\`, with before and now in one picture.
 
+**The new letters and TJX's logo, v8.9 (2026-12-23, 02:12 UTC; the letters of every board above change with it, nothing else).** State 04 on page `07 · DriftGlass` at y 62000: cockpit x 12000 (`236e82c45992`), chase x 16200 (`236e9054dc6f`), hood x 20400 (`236e9b7261b3`), hood over a light bonnet x 24600 (`236ebce3da45`). Family, weights, caps and shade: `TASK.md` item 4. At the glance: gear 14.9, 12.2 and 9.0 to 1; angle 13.6, 9.9, 6.6; speed 13.6, 10.3, 6.7; gap 10.0, 8.3, 7.5; mph 2.6, 2.3, 2.0; m 2.3, 2.5, 2.3 (the old boards: mph 2.4 in chase and 2.0 in the hood, m 2.5 and 2.4). Exports `v8_89_<view>_04.png`; sheet `D:\FH6\dashes\drift_glass\boards\v8\v8.9\P2_letters_old_above_new.png`.
+
 Exports: `mockups/DriftGlass/board/v8_86_<view>_<state>.png`, with copies and one sheet a view in `D:\FH6\dashes\drift_glass\boards\v8\v8.5\`.
 
 ### Parts (v8.5)
