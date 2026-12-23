@@ -9,6 +9,7 @@
 //! Places and sizes are board r6's, with the pointers and counter figures that Lead · Design allowed
 //! after it (2026-12-22 22:07 UTC). Local px round the cockpit anchor, y down; the sheets lie at z = 0.
 //! No figure is baked into a plate: the print is a layer of its own ([`PRINT`]).
+use super::grain::TILE;
 use super::print::figure;
 use crate::error::Result;
 use crate::hero::edge::{EdgeSpec, Plate};
@@ -22,7 +23,8 @@ use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::rig::{Light, Rig};
 use crate::hero::{Passes, Scene};
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
+use std::path::Path;
 
 /// The rev counter, the speedometer, and the small dials (AMP over OIL, TEMP over FUEL).
 pub const TACH: [f32; 2] = [-310.0, -20.0];
@@ -132,19 +134,22 @@ fn polar(at: [f32; 2], r: f32, deg: f32) -> [f32; 2] {
     [at[0] + r * s, at[1] - r * c]
 }
 
-/// Black padded vinyl with its pebble.
-fn vinyl() -> Mat {
-    mat::leather([0.012, 0.012, 0.0126], 5.6)
-        .rough(0.36)
+/// Black padded vinyl, satin, with the pebble of [`super::grain::vinyl`] (the picture at `grain`).
+fn vinyl(grain: &Path) -> Mat {
+    mat::leather([0.012, 0.012, 0.0126], 0.8)
+        .rough(0.42)
         .set("sheen", 0.0)
+        .set("texture", grain.to_string_lossy().to_string())
+        .set("tile_px", TILE)
+        .set("tint", serde_json::json!([0.018, 0.018, 0.0189]))
         .named("vinyl")
 }
 
 /// The matt printed sheet: a fine even grain and no gleam.
 fn sheet() -> Mat {
     Mat::new("metal", "sheet")
-        .color([0.042, 0.042, 0.043])
-        .rough(0.52)
+        .color([0.024, 0.024, 0.0245])
+        .rough(0.75)
         .set("metallic", 0.0)
         .set("finish", "bead")
         .set("grain", 2.0)
@@ -162,7 +167,7 @@ fn white() -> Mat {
 }
 
 /// The cone, the bright ring and the hood of the dial at `at`.
-fn cowl(name: &str, at: [f32; 2], c: Cowl) -> Vec<Part> {
+fn cowl(name: &str, at: [f32; 2], c: Cowl, vinyl: &Mat) -> Vec<Part> {
     let up = c.rise();
     let cone = Profile::new().sharp(c.sheet - 0.4, -0.7, 0).sharp(c.cone + 0.1, up, 0);
     let half = 0.5 * (c.ring - c.cone) / 1.5;
@@ -183,7 +188,7 @@ fn cowl(name: &str, at: [f32; 2], c: Cowl) -> Vec<Part> {
     vec![
         Part::lathe(&format!("{name}_cone"), at, 0.0, cone.build(), vec![gloss]),
         Part::lathe(&format!("{name}_ring"), at, 0.0, ring.build(), vec![bright]),
-        Part::lathe(&format!("{name}_hood"), at, 0.0, hood.build(), vec![vinyl()]),
+        Part::lathe(&format!("{name}_hood"), at, 0.0, hood.build(), vec![vinyl.clone()]),
     ]
 }
 
@@ -545,7 +550,7 @@ fn small_plate(name: &str, [x, y]: [f32; 2]) -> Part {
     // Back along the sheet's edge, 1 px inside it.
     let end = (3.0_f32 / 50.0).atan();
     line.extend((0..=40).map(|i| {
-        let a = end + (std::f32::consts::PI - 2.0 * end) * i as f32 / 40.0;
+        let a = end + (PI - 2.0 * end) * i as f32 / 40.0;
         [x + 54.0 * a.cos(), y + 54.0 * a.sin()]
     }));
     let satin = plastic("small_plate", 0.020, 0.42);
@@ -553,7 +558,7 @@ fn small_plate(name: &str, [x, y]: [f32; 2]) -> Part {
 }
 
 /// The slot of the gear: a padded edge round it, and the drum with its figure.
-fn slot(gear: char) -> Result<Vec<Part>> {
+fn slot(gear: char, vinyl: &Mat) -> Result<Vec<Part>> {
     let [x, y, w, h] = SLOT;
     let (r, crest) = (150.0, 9.0);
     let edge = Plate::new(Outline::rrect(x, y, w, h, 10.0, 12), 34.0)
@@ -566,27 +571,31 @@ fn slot(gear: char) -> Result<Vec<Part>> {
     let black = plastic("gear_drum", 0.012, 0.46);
     let ground = |_: f32, py: f32| over(py, y, r, crest);
     Ok(vec![
-        Part::machined("slot_edge", 0.0, &edge, &[0; 5].map(|_| vinyl()))?,
+        Part::machined("slot_edge", 0.0, &edge, &[0; 5].map(|_| vinyl.clone()))?,
         drum("gear_drum", [x, y], [w - 10.0, r, 0.5 * h - 4.0], crest, black),
         printed("gear_figure", &face, &mark, ground, paint)?,
     ])
 }
 
 /// The film's light for a black cabin. A painted sheet and vinyl return a fiftieth of what falls on them,
-/// so the exposure stands three and a half stops over the film's. The metal would clip there: it mirrors the lamps
-/// themselves. So the key is wider at the same power, which lights the sheets as strongly and is less
-/// bright in a mirror, and the big soft lights stand on the key's side only and are faint: a lip or a
-/// ring takes one gleam there, and it dies away on the other side.
+/// so the exposure stands three and a half stops over the film's, and the metal, which mirrors the lamps
+/// themselves, would clip. So the key is a tall window, 20 to 60 degrees up: fainter, wide enough for one
+/// broad gleam on a lip, and low enough for the hood to shade a quarter of its face. The skies would
+/// only lift that shade. The big lights round the plate are faint, and nearly gone on the far side,
+/// where a lip and a ring go dark.
 fn light() -> Rig {
     let mut r = Rig::film(1480.0).at(0.0, -20.0, 0.0);
     for l in &mut r.lights {
         match l.name {
-            "key" => l.size = l.size.map(|v| v * 2.2),
+            "key" => {
+                l.el = 40.0;
+                l.size = [l.size[0] * 2.2, l.size[1] * 4.0];
+            }
+            "sky" | "sky2" => l.power *= 0.3,
             "cyc_n" | "cyc_w" => l.power *= 0.12,
             "cyc_e" | "cyc_s" => l.power *= 0.02,
             "rim" => l.power *= 0.15,
             "kick" => l.power *= 0.10,
-            "sky" | "sky2" => l.power *= 0.5,
             _ => {}
         }
     }
@@ -595,8 +604,9 @@ fn light() -> Rig {
     r
 }
 
-/// All the instruments, showing `shown`.
-pub fn unit(shown: &Shown) -> Result<Scene> {
+/// All the instruments, showing `shown`, in vinyl with the picture at `grain`.
+pub fn unit(shown: &Shown, grain: &Path) -> Result<Scene> {
+    let skin = vinyl(grain);
     let mut s = Scene::new(
         "hakosuka_s20_unit",
         Frame::rect(-740.0, -290.0, 1480.0, 560.0).scaled(2.0),
@@ -609,7 +619,7 @@ pub fn unit(shown: &Shown) -> Result<Scene> {
     s.add(Part::face("tach_sheet", TACH, 0.0, BIG.sheet + 0.6, sheet()));
     s.add(speedo_sheet()?);
     for (name, at, deg) in [("tach", TACH, revs(shown.rpm)), ("speedo", SPEEDO, speed(shown.mph))] {
-        s.parts.extend(cowl(name, at, BIG));
+        s.parts.extend(cowl(name, at, BIG, &skin));
         for (side, dx, turn) in [("w", -0.51 * T, 28.0), ("e", 0.51 * T, 64.0)] {
             let name = format!("{name}_screw_{side}");
             s.parts.extend(screw(&name, [at[0] + dx, at[1] - 0.06 * T], turn));
@@ -627,7 +637,7 @@ pub fn unit(shown: &Shown) -> Result<Scene> {
             LITTLE.sheet + 0.6,
             sheet(),
         ));
-        s.parts.extend(cowl(name, at, LITTLE));
+        s.parts.extend(cowl(name, at, LITTLE, &skin));
         let pivot = [at[0], at[1] + PIVOT];
         let bar = [4.0, REACH - 1.0, 5.6];
         s.parts
@@ -645,7 +655,7 @@ pub fn unit(shown: &Shown) -> Result<Scene> {
     ));
     s.add(lens("charge_lens", [SPEEDO[0], y + 1.24 * T], 8.3, red));
     s.parts.extend(jewel());
-    s.parts.extend(slot(shown.gear)?);
+    s.parts.extend(slot(shown.gear, &skin)?);
     s.parts.extend(counters(shown)?);
     s.parts.extend(print()?);
     Ok(s)
@@ -706,8 +716,8 @@ fn slot_lamps() -> Vec<Part> {
 /// two lamps of the gear's slot in red, the BRAKE lens and the line round the gear in green, and in blue
 /// what [`ZONE_PIECE`] degrees of the band throw on the sheet, the cone, the ring and the hood. The band
 /// itself is not in it: the cluster prints it.
-pub fn lamps(shown: &Shown) -> Result<Scene> {
-    let mut s = unit(shown)?;
+pub fn lamps(shown: &Shown, grain: &Path) -> Result<Scene> {
+    let mut s = unit(shown, grain)?;
     s.name = "hakosuka_s20_lamps".to_owned();
     // Pointers and print are live, and lie over this layer or take its colour themselves.
     s.parts
@@ -744,12 +754,36 @@ fn glass_tilt(r: f32, rim: f32) -> f32 {
     GLASS_RIM * (r / rim).powi(4)
 }
 
+/// The one window that the cover glasses mirror, 13 to 27 degrees off the zenith on the upper left, so far
+/// away that all six see it at the same angle. In upright panels, because daylight is not even: strongest
+/// right of the middle, nearly gone at the lower end.
+fn window() -> Vec<Light> {
+    const PANELS: usize = 24;
+    const FAR: f32 = 39_000.0;
+    const HALF: f32 = 18_000.0;
+    const HIGH: f32 = 9_600.0;
+    let (up, out) = (70.0_f32.to_radians().sin() * FAR, 70.0_f32.to_radians().cos() * FAR);
+    let panel = 2.0 * HALF / PANELS as f32;
+    (0..PANELS)
+        .map(|i| {
+            let t = 2.0 * (i as f32 + 0.5) / PANELS as f32 - 1.0;
+            let flat = out.hypot(t * HALF);
+            let dist = flat.hypot(up);
+            let bright = 1.6 * (1.0 - ((t - 0.2) / 1.25).powi(2)).max(0.0);
+            // A lamp of power p sends 10 p d² W: that is its brightness times pi times its area.
+            let power = bright * PI * panel * HIGH / (10.0 * dist * dist);
+            let az = -135.0 + (t * HALF).atan2(out).to_degrees();
+            Light::strip("window", az, up.atan2(flat).to_degrees(), dist, panel, HIGH, power)
+        })
+        .collect()
+}
+
 /// What the cover glasses mirror, alone on black: the cluster lays it over the dials as light. A flat
 /// glass seen from straight above mirrors the ceiling evenly, as a veil. These are rolled down at the
 /// rim, so the one window in front of them stands as a crescent over the upper left of each cone, and
 /// ends before the sheet: nothing falls on the live data. The two faces of a glass return 8 %.
-pub fn glass(shown: &Shown) -> Result<Scene> {
-    let mut s = unit(shown)?;
+pub fn glass(shown: &Shown, grain: &Path) -> Result<Scene> {
+    let mut s = unit(shown, grain)?;
     s.name.push_str("_glass");
     s.parts = s.parts.into_iter().map(Part::unseen).collect();
     let mirror = mat::polished([0.080, 0.081, 0.083]).rough(0.04).named("glass");
@@ -769,10 +803,7 @@ pub fn glass(shown: &Shown) -> Result<Scene> {
             vec![mirror.clone()],
         ));
     }
-    // From 13 degrees off the zenith to 27: what the glass shows between the sheet's edge and its rim.
-    // So far away that all six glasses see it at the same angle.
-    let window = Light::strip("window", -135.0, 70.0, 39_000.0, 36_000.0, 9_600.0, 0.15);
-    s.rig.lights = vec![window];
+    s.rig.lights = window();
     s.rig.hdri = 0.0;
     // Every glass as seen by an eye in front of it, so that the window stands at one place on all six.
     s.eye = None;
@@ -783,6 +814,12 @@ pub fn glass(shown: &Shown) -> Result<Scene> {
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    /// Where the vinyl's picture is: beside the scene files when they are written.
+    fn grain() -> std::path::PathBuf {
+        let dir = std::env::var_os("HAKOSUKA_SCENES").map(std::path::PathBuf::from);
+        dir.unwrap_or_default().join("vinyl.png")
+    }
 
     /// `02_cruise` of board r6: 5,200 rpm in 4th at 118 mph.
     const CRUISE: Shown = Shown {
@@ -796,7 +833,7 @@ mod tests {
 
     #[test]
     fn every_part_has_a_name_of_its_own() {
-        let s = unit(&CRUISE).unwrap();
+        let s = unit(&CRUISE, &grain()).unwrap();
         let names: HashSet<&str> = s.parts.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names.len(), s.parts.len());
         assert!(PRINT.iter().all(|n| names.contains(n)), "{names:?}");
@@ -837,7 +874,7 @@ mod tests {
     /// Every lamp burns in one channel, and no print or pointer is left in the light layer.
     #[test]
     fn each_lamp_has_a_group_of_its_own() {
-        let s = lamps(&CRUISE).unwrap();
+        let s = lamps(&CRUISE, &grain()).unwrap();
         let names: HashSet<&str> = s.parts.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names.len(), s.parts.len());
         assert!(!names.iter().any(|n| PRINT.contains(n) || n.ends_with("_pointer")));
@@ -869,9 +906,9 @@ mod tests {
     /// hakosuka` and then `asset-forge hero-scene`.
     #[test]
     fn the_layers_are_complete() {
-        let whole = unit(&CRUISE).unwrap();
+        let whole = unit(&CRUISE, &grain()).unwrap();
         let print = whole.clone().print_pass(&PRINT, 0.0);
-        let glass = glass(&CRUISE).unwrap();
+        let glass = glass(&CRUISE, &grain()).unwrap();
         let seen = |s: &Scene| {
             s.parts
                 .iter()
@@ -880,7 +917,9 @@ mod tests {
         };
         assert_eq!((seen(&whole), seen(&print), seen(&glass)), (whole.parts.len(), 7, 6));
         if let Some(dir) = std::env::var_os("HAKOSUKA_SCENES").map(std::path::PathBuf::from) {
-            let lamps = lamps(&CRUISE).unwrap();
+            let skin = crate::recipes::hakosuka_s20::grain::vinyl(2048, 4812);
+            crate::img::save_png(&skin, &grain(), false, true).unwrap();
+            let lamps = lamps(&CRUISE, &grain()).unwrap();
             for s in [&whole, &print, &glass, &lamps] {
                 let text = serde_json::to_string(&s.to_json(&dir)).unwrap();
                 std::fs::write(dir.join(format!("hero_{}.json", s.name)), text).unwrap();

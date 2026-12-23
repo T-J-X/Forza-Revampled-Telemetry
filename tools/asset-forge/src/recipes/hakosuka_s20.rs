@@ -32,6 +32,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
 
+#[cfg_attr(not(test), allow(dead_code))]
+mod grain;
 mod print;
 #[cfg_attr(not(test), allow(dead_code))]
 mod scene;
