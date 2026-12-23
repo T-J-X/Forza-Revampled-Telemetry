@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: code, verify (step 5 of the pipeline)
+- Stage: the orchestrator's gate (step 6 of the pipeline)
 - **Boards.** v5 final is the board of record, both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC), v5c for tight binnacles (08:26 UTC). Three later boards change one thing each: v5d the mark on the panel, v5e the cover glass and the darker metal, v5f five rpm figures. IDs and sources: [README.md](README.md); answers and conditions: `FINDINGS.md` in `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\` and `…\v5c_review_orch-reviewers\`.
 - **Everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry), `screen.rs` (the picture), `glass.rs` (what lies on the cover glass) and `hardware.rs` (the metal). The compact layout, without glass and metal, is drawn when the host sets `layout.compact`; the dash's row in `binnacle.rs` is in.
 - **Every plate has passed** (`frame`, `ring`, `meter`, `pendulum`, the carbon tile): Tools · Asset check 15:13, 16:57, 19:12 and, for the light one stop darker, 20:33 UTC; Lead · Design 17:00, 19:15 and 20:13 UTC. No plate is open. Nothing is rendered again for the darker light: the recipe develops the same renders at 0.50 (frame), 0.415 (ring), 0.40 (G-meter) and 0.70 (its bar).
@@ -11,14 +11,15 @@
 - **Look 11 (4d60f605) is the last one:** `D:\FH6\dashes\koenigsegg_gyro\renders\look11_2026-12-23\`, 14 sets, TJX's pearl logo at 0.60, with and without the outside frame. The direction check is done. V4, V10 (full layout) and V13 stay a no, and Orchestrator · Hypercar ruled "go on, no new board" (2026-12-22 23:48 UTC); the panel judges them afresh.
 - **The Rust review is done** (22:26 to 23:04 UTC, on eec14cc7): 16 findings, 14 fixed, one in the pages, one for the next round ([HANDOVER.md](HANDOVER.md), "Rust review"). One of them moves the POWER gauge; the goldens 02, 03 and 04 were drawn again for it and are in git (run 51197433222).
 - **Orchestrator · Hypercar's three things** (2026-12-22 23:48 and 23:51 UTC) are in, 4d60f605: the chevrons go dark on the frame the revs fall, the rpm figures rest in a bounce, and the outside frame is a choice.
-- **GitHub** was green on every head up to dc91283a (check 51197312992). 4d60f605 was red for one test of the menu, which took this dash as one without a housing; 808527ba mends it. `main` 91fe5b30 is merged in.
+- **GitHub is green on 7abf1b2d,** with `main` bacb8453 and all five goldens in it: check 51215723736, goldens 51215836979 (the second, unchanged run).
 - **GPU time and live bench** on 4d60f605 (2026-12-23 01:00 to 01:07 UTC, the card to itself): p99 0.251 ms full, 0.186 compact, 0.202 without the outside frame (budget 0.5); the dash's own CPU share within 0.03 ms (budget 0.3). Parked it costs what the placeholder costs (dc91283a). Reports in `D:\FH6\dashes\koenigsegg_gyro\renders\bench_2026-12-23\` and `…\bench_2026-12-22\`.
 - **Over the car's own display, only dimmed** (TJX, 21:50 UTC): black, the ground of its row, tested on two cars. The shared code that keeps it below 100 % comes from Orchestrator · Scrim & dash fit.
 
 ## Next action
 
-1. All five goldens are in git, the fifth from run 51209128398. GitHub's check and a second golden run have to be green on the pushed head; their numbers go into [HANDOVER.md](HANDOVER.md) (the table's goldens line, lines 13 and 19, DGM13, "Verification output").
-2. `R1-READY` to Orchestrator · Hypercar, with V4, V10, V11 and V13 as they stand. The panel is the orchestrator's.
+1. `R1-READY` went to Orchestrator · Hypercar on 2026-12-23 (`D:\FH6\dashes\koenigsegg_gyro\review\R1-READY.md`), with V4, V10, V11 and V13 as they stand. The gate R1 to R12 and the panel are the orchestrator's; facts for the panel: `PANEL-FACTS.md` beside it.
+2. Fix or report each finding the panel's checker confirms, fill in "Review panel" in [HANDOVER.md](HANDOVER.md), merge `main` in, push once, then a green check and a green golden run on that head.
+3. `ready, <sha>` to the coordinator (`mail\coordinator.md`).
 
 ### When shared code reaches `main`
 
@@ -64,7 +65,7 @@ Done when: every row of the freeze list for v5b (`D:\FH6\dashes\koenigsegg_gyro\
 ### 6. Verify
 Lane: the 3070, a build slot, GitHub's goldens
 Done when: GitHub's golden run is green on the head; the held limiter passes the flash audit over 21 frames or more, one arrow head measured alone at no more than 42 px with the rim held still; the live bench is inside the budget active, parked and dimmed.
-- Done: but for the second golden run. The flash audit, the bench and the parked bench are in `HANDOVER.md`
+- Done: yes. The flash audit, the bench and the parked bench are in `HANDOVER.md`
 
 ### 7. Handover, closing review, panel, merge
 Lane: a build slot, a panel seat, a review

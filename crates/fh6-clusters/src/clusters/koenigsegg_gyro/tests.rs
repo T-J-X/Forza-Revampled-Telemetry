@@ -1,6 +1,8 @@
 use super::screen::{padded, Colors, CALM};
 use super::*;
-use crate::review::{DriveContext, Driver, ReviewState, HELD_STATES, SEQUENCE_DT, STATES};
+use crate::review::{
+    sequence_frame, DriveContext, Driver, ReviewState, HELD_STATES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES,
+};
 use fh6_core::{AppConfig, FH6TelemetryData};
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{vec2, Color, Kit, LimiterStyle, LogoZone, Rect, TextStyle, Vec2, View};
@@ -237,6 +239,67 @@ fn without_the_outside_frame_the_display_stays_as_it_is() {
             ] {
                 let off = at - edge;
                 assert!(off.x.abs() <= 2.5 && off.y.abs() <= 2.5, "{what}: {drawn:?}");
+            }
+        }
+    }
+}
+
+/// A warm frame allocates nothing in the two forms the shared gate does not draw: the full layout without
+/// its outside frame, and the compact one.
+#[test]
+fn warm_frames_of_the_other_two_forms_allocate_nothing() {
+    let seen = allocation_counter::measure(|| drop(std::hint::black_box(vec![0_u8; 64])));
+    assert!(seen.count_total > 0, "the counter is not this program's allocator");
+
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let mut bench = Bench::new();
+    let palette = Palette::family(&bench.tokens, crate::registry::entry(THEME).unwrap().family.key());
+    let logo = Logo {
+        custom_name: "TJX".to_owned(),
+        zone: LogoZone::Name,
+        ..Logo::default()
+    };
+    let mut off = AppConfig::default();
+    housing::set(&mut off, THEME, false);
+    for (config, compact, middle) in [(off, false, 1835.0), (AppConfig::default(), true, 1080.0)] {
+        let anchor = vec2(1920.0, middle);
+        let layout = Layout {
+            compact,
+            ..Layout::centered(anchor, 1.0, TARGET)
+        };
+        let mut dash = KoenigseggGyro::new(&mut bench.kit.setup(&bench.device, &bench.queue, Some(&assets)));
+        let mut driver = Driver::new();
+        // The first round warms the glyph atlas; the second reads slightly other values, so that a cache
+        // keyed by value would miss.
+        for round in [0.0, 1.0] {
+            let frames = (0..SEQUENCE_FRAMES).map(sequence_frame);
+            for (i, packet) in frames.chain(states().map(ReviewState::telemetry)).enumerate() {
+                let packet = FH6TelemetryData {
+                    current_engine_rpm: packet.current_engine_rpm + 7.0 * round,
+                    speed_ms: packet.speed_ms * (1.0 + 0.003 * round),
+                    steer: 40,
+                    ..packet
+                };
+                let ctx = DriveContext {
+                    config: &config,
+                    palette: &palette,
+                    tokens: &bench.tokens,
+                    fonts: bench.kit.font_choice(None),
+                    logo: &logo,
+                    view: View::Cockpit,
+                    limiter_style: LimiterStyle::Strobe,
+                };
+                let kit = &mut bench.kit;
+                let info = allocation_counter::measure(|| {
+                    driver.step(&mut dash, &packet, &ctx, SEQUENCE_DT);
+                    std::hint::black_box(dash.animating());
+                    dash.draw(&mut kit.begin_frame(&layout), &layout);
+                });
+                if round > 0.0 {
+                    assert_eq!(info.count_total, 0, "compact {compact}, frame {i}");
+                } else {
+                    bench.record(anchor, |p, l| dash.draw(p, &Layout { compact, ..*l }));
+                }
             }
         }
     }

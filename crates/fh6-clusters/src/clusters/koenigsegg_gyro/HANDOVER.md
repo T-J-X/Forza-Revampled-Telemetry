@@ -12,12 +12,12 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | `RESEARCH.md` with sources, five-golden notes, reuse inventory | yes | sections 1 to 12; section 12 (benchmarks, KPR1 to KPR5) was written after the board, not before it |
 | Penpot page with its states, IDs in README and here | yes | "Penpot" below |
 | A bespoke ComfyUI and a bespoke Blender asset in use | yes | the carbon tile (seed 52011, ComfyUI) and four Blender sprites (`frame`, `ring`, `meter`, `pendulum`). All PASS at Tools · Asset check (2026-12-22, 15:13, 16:57, 19:12 and 20:33 UTC) and at Lead · Design (stage 4, 17:00 and 19:15 UTC, `…\renders\stage4b_2026-12-22\review_lead-design\FINDINGS.md`) |
-| Module complete, goldens pass | half | the module is complete and five goldens are in git (the four states, and cruise without the outside frame), each drawn by GitHub and opened first (V26); a second run with all five in git has to come out unchanged |
+| Module complete, goldens pass | yes | the module is complete and five goldens are in git (the four states, and cruise without the outside frame), each drawn by GitHub and opened first (V26); the second run found all five unchanged (run 51215836979 on 7abf1b2d, "GOLDENS GREEN", 393 pictures) |
 | 4K renders, 60-frame sequence, product page | yes | `renders\look11_2026-12-23\`: 14 sets of the four states (three marks; limiters 4,500, 8,500, 8,700, 18,000 and 20,500; both leans; the compact layout; Face light Dark; the display alone, straight and at both leans; the palette of a red brand), each with the sequence, the held shift and limiter; `1_porsche_8700\KoenigseggGyro\index.html` |
 | Live bench, GPU under 0.5 ms | yes | on the programmes of 4d60f605, with the card to itself (2026-12-23 01:00 to 01:07 UTC): p99 over the sequence 0.251 ms full, 0.186 compact, 0.202 without the outside frame, 0.248 with the frame at its stop; the dash's own CPU share under 0.03 ms (lines 5 and 6; `renders\bench_2026-12-23\`) |
 | Handover pictures | yes | `docs/handover-shots/cluster-koenigsegg_gyro-*.png`, from look 11: the four states at 1:1, cruise without the outside frame, and the placeholder they replace |
 | Direction check | done | V4 and V13 no; V10 no for the full layout, yes for the compact one; the other lines yes. Orchestrator · Hypercar's ruling: go on, no new board (2026-12-22 23:48 UTC) |
-| Closing review, V1 to V26, the three audits | answered, but for the second golden run | below |
+| Closing review, V1 to V26, the three audits | answered | below |
 | Six-lead review panel | open | run by Orchestrator · Hypercar |
 | Draft PR since the first push | yes | PR #147 |
 
@@ -154,7 +154,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 1. Yes. No button is read anywhere in the module.
 2. Yes (see "Telemetry"); the metal reads the lateral G, the steering and what the gauges show.
 3. Yes. No `unwrap`, `expect`, `panic!` or `unsafe` outside tests; clippy denies them (`lint`).
-4. Yes. `format!`, `Box::new` and `tracing::warn!` stand only in `Art::load` and `make`; `warm_frames_do_not_allocate` passes.
+4. Yes. `format!`, `Box::new` and `tracing::warn!` stand only in `Art::load` and `make`; `warm_frames_do_not_allocate` passes. That gate draws the dash with its outside frame; without it, and in the compact layout, this dash's own test asks the same (`warm_frames_of_the_other_two_forms_allocate_nothing`).
 5. Yes, on 4d60f605, 2026-12-23 01:07 UTC on the RTX 3070 Ti with the card to itself, p50 and p99 over the sequence: 0.237 and 0.251 ms in the full layout, 0.168 and 0.186 in the compact one, 0.188 and 0.202 without the outside frame, 0.232 and 0.248 with the frame at 4 degrees. The cover glass and the running light cost 0.06 ms of it (`renders\bench_2026-12-23\job_4d60f605.txt`).
 6. Yes. Live at 3840 x 2160 on 4d60f605, `bmw_m4_cs`, 60 s: CPU per frame p50 1.147 ms with this dash and 1.223 with the placeholder ChronoEventHorizon, a difference of -0.076 ms (budget 0.3; the placeholder makes one render pass more). Of the parts, `draw` takes 0.024 ms more than the placeholder's and `update` 0.002. No drawn frame waits for another: packet to `present` p50 1.196 ms, p99 2.384. The app's own p99 is over 1 ms with either dash (1.687 and 1.775 ms), on a PC that was building for other chats: a matter of the host (`renders\bench_2026-12-23\drive.md`, `drive_scaffold.md`).
 7. Yes. Gear, shift and limiter take their raw signal on the frame itself, the ring climbs with the raw rpm on its frame and lets go 0.8 % of the limiter under it, the digits only hold (the same 0.8 %, 60 rpm at least; 0.6 of a speed unit). `the_review_sequences_never_read_past_the_data`, `a_held_shift_point_moves_nothing`.
@@ -163,7 +163,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 10. Yes. No name, path or address in the diff against `main`; every commit is by TJX, without a trailer.
 11. Yes. Nothing was copied to the game.
 12. Yes. No new dependency.
-13. Yes, but for the last head, which GitHub still has to check. 81 tests of this dash, its row and the housings, clippy with `-D warnings` and rustfmt on this PC; the whole workspace on GitHub, last green on dc91283a (run 51197312992). "Verification output" has every run.
+13. Yes. 82 tests of this dash, its row and the housings, clippy with `-D warnings` and rustfmt on this PC; the whole workspace on GitHub, green on 7abf1b2d (run 51215723736). After it come only pages, the handover pictures and one more test of this dash; the head that merges gets its own two runs. "Verification output" has every run.
 
 **B. Rendering laws**
 
@@ -172,7 +172,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 16. Yes (`dashes_build_and_draw_without_assets`): each part has its plain shape for a missing set.
 17. Yes. `a_wider_display_face_is_set_smaller`, `every_figure_holds_its_size_and_its_place`: the live figures take the driver's face, in cells that do not move.
 18. Yes for the compact layout (true black ground). The full layout's glass has the car's dark violet ground, `#09061F`, inside the frame only; nothing fills the canvas.
-19. Half. The module reads no clock (`dt` comes with each frame) and keeps its state in `&mut self`. The goldens were drawn on lavapipe by GitHub and opened one by one (V26); the unchanged second run with all five in git is still to come.
+19. Yes. The module reads no clock (`dt` comes with each frame) and keeps its state in `&mut self`. The goldens were drawn on lavapipe by GitHub and opened one by one (V26); the second run, with all five in git, found them byte for byte the same (run 51215836979 on 7abf1b2d, "GOLDENS GREEN", 393 pictures).
 20. Yes. Every colour comes from this dash's family in `data/design_tokens.json`; the module holds no colour literal.
 21. Not applicable: the cover glass is flat, so it only reflects and shades; nothing refracts.
 
@@ -209,7 +209,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
     - KPR5 yes. The cover glass is this dash's own (`glass.rs`, 80 lines): neither the kit nor `common/` has a reflection for a flat screen (`Glass` is a slab that bends what lies under it). It is made of kit parts only: two gradients, one soft-edged polygon, added light.
     - KPR8 yes. Every picture was looked at 1:1 and at x3 to x5 beside its photo (`renders\stage4b_2026-12-22\`). Two came back and were made again: the first carbon tile (our own seam pass had damaged it) and a weave whose repeat showed every 192 px.
     - KPR9 yes. The one ComfyUI prompt names only the material (2x2 twill, 3K tows, clear epoxy), and the raw 4096 px tile was read at 1:1 by Tools · Asset check: no glyphs, no fibre pattern twice.
-42 to 44. Answered below, but for the second golden run.
+42 to 44. Answered below.
 45. Yes. Tools · Asset check, all 2026-12-22: the carbon tile, seed 52011, PASS 15:13 UTC; the G-meter and the pendulum, PASS 16:57 UTC; the frame, the airbag's ring and the lime face, PASS 19:12 UTC on 04356810; the darker light of all metal, PASS 20:33 UTC on ebc55985 (`D:\FH6\orchestrators\tools\asset-checks\koenigsegg_gyro.md`, Checks 3 to 6).
 
 **F. Rev-limiter law**
@@ -310,7 +310,7 @@ On look 11 (4d60f605), but for V5, whose one reader had look 9. V1 to V4, V6, V1
 - DGM7 yes. `only_the_arrows_heads_follow_the_limiter_style`, `breath_never_goes_dark_and_steady_never_changes`; nothing else alternates.
 - DGM11 yes. Limiters from 4,500 to 20,500 drawn; `hostile_values_leave_every_part_finite`; siblings in `RESEARCH.md` section 9, point 9.
 - DGM12 yes. One view, so no switch between two; the pictures load once in `make`, and `warm_frames_do_not_allocate` passes.
-- DGM13 yes for the pictures (as V26; no `*.actual.png` in the folder); the second, unchanged run on the final head is still to come.
+- DGM13 yes. All five written on lavapipe by GitHub, opened (V26) and found unchanged by the second run (run 51215836979 on 7abf1b2d, "GOLDENS GREEN", 393 pictures); no `*.actual.png` in the folder, none ever written by the card.
 - DGM14 yes. Nothing replays after a gap (`every_part_is_in_place_on_the_first_frame_after_a_gap_and_after_loading`), and gear 10 fits (board 07, `every_figure_holds_its_size_and_its_place`). Over the new gear nothing of the shift or limiter look is left once the revs have fallen: no strobe, no arrow, no chevron (RL10).
 
 ## Second opinions (once each, on look 9)
@@ -356,6 +356,8 @@ The `rust-review` skill with `rust-skills`, over the module and its recipe. Each
 ## Verification output
 
 - 2026-12-23: dc91283a, GitHub's check 51197312992 all green; goldens 51197433222 drew 02, 03 and 04 again (the POWER gauge). 4d60f605: check 51209091110, all jobs green but one test of the menu, which took this dash as its example of one without a housing; it takes LfaV10Nurburgring now (808527ba, the Coordinator's yes 00:50 UTC). Goldens 51209128398 on 4d60f605: one new picture, no other one moved.
+- 2026-12-23, 7abf1b2d (all five goldens and `main` bacb8453 in it): GitHub's check 51215723736 all green; goldens 51215836979 "GOLDENS GREEN 7abf1b2d", 393 pictures compared with `main`'s code, "5 change with this branch and are in git as they are drawn".
+- On this PC, with the test of the two other forms: "67 passed; 0 failed" for this dash, clippy over `fh6-clusters` exit 0.
 - On this PC, `main` 91fe5b30 merged in (9894f858): "81 passed; 0 failed" for this dash, its row and the housings; clippy over `fh6-clusters` and `fh6-osd` exit 0. That merge changes only the shift pods and limiter lamps of `common/`, which this dash does not draw, so the pictures and the bench of 4d60f605 stand.
 - The recipe proves itself: run once more from the start (2026-12-23 00:37 to 00:46 UTC) it gives the airbag's ring, the G-meter and the pendulum byte for byte, and the frame's three pictures with the same alpha and at most 1 level of 255 apart in 745 to 781 of 201,334 px, the card's rounding. The pictures in git are the ones that passed the asset check.
 - GitHub, 2d5cad5d, run 51091873040: `forge`, `test-rest`, `test-dashes`, `lint`, `tools` all success. This dash's 42 tests in `test-dashes` and 18 in `test-rest` (the recipe's among them) are all `ok`; `dash_gates`: "19 passed; 0 failed".
