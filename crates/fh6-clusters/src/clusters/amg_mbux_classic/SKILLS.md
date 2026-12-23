@@ -6,44 +6,47 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Board v3.7, passed | `automotive-hardware-parity`, the `penpot` MCP on one writer | Nothing changes it now but a photo. Photo beside board at the same size, as in the sheets of `boards\v3_7\` |
+| Board v4.0, passed | `film-grade-hardware`, `automotive-hardware-parity`, the `penpot` MCP on one writer | `boards\v4_0\full.sh PLATES OUT` draws all states with and without the frame over any set of plates and checks them |
 | Landscape | `comfyui-hero-textures` | One 4096 px picture of dark dusk dunes over the recipe's own sketch, p95 at most 0.20. One picture, no tile, no seam repaint. No clouds: those are `AmgMbuxSuperscreen`'s. No road |
-| Plates v4, built | `film-grade-hardware` (steps 1 and 3), `blender-hero-assets` | Render again only for a named gap against photos 01 and 02. Step 4 of the film method (lip, ledge, wall) is for turned parts and would bring back the three lines of plates v3 |
-| Code | `rust-best-practices`, `instrument-motion` (sections 1, 3 and 5) | `mod.rs`, `geom.rs` (scales), `lights.rs` (the rev states), `hands.rs` (needles, the long speed scale), `page.rs` (trip figures), `draw.rs` |
+| Plates v5 | `film-grade-hardware`, `blender-hero-assets` ("The film's build") | One scene for every still part. Try light on a half-size render with every lamp in a picture of its own and mix them beside the film (`renders\2026-12-22_look-film2\src\tune.py`), then put the shares into `scene.rs` |
+| Code | `rust-best-practices`, `instrument-motion` (sections 1, 3 and 5) | `mod.rs`, `geom.rs` (scales), `lights.rs` (the rev states), `hands.rs` (needles, the long speed scale), `page.rs` (trip figures), `draw.rs`, `plates.rs` (the display, the needles) |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held shift and limiter of 60 frames; blind read; low and high rpm cars |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-supercar |
 
 ## Blender plan
 
-Recipe `tools/asset-forge/src/recipes/amg_mbux_classic.rs`, for board v3.7 since `c813f7bf`: one ring for both dials from Blender, the landscape from ComfyUI over the recipe's own sketch, and from it the two dial faces and the page's picture. The build refuses a file over its level: 0.20 for the still parts, 0.75 for the ring's highlights. This is a screen's drawing of a gauge: add no screws, hub, or brushed bezel. The car shows it on a screen, so its light stands still and one render of the ring is enough. Radii are in the car's units. From the back to the front:
+Recipe `tools/asset-forge/src/recipes/amg_mbux_classic.rs` with `scene.rs` (materials, light, the pictures taken) and `shape.rs` (the forms), for board v4.0. All still parts are one Cycles scene with real heights, seen from the driver's eye 1,300 px over the display. The build lays its renders and the landscape together into two files, `plate.png` in the frame and `plate_open.png` without it, and refuses a file over its level: p95 0.20, peak 0.35. The light stands still, so one key is enough. No figure, letter, tick or lamp is in a file. Sizes in px; z over the display's picture.
 
-| Part | Material and finish | Light and edge | Made with | Status | Check at 1:1 |
-|---|---|---|---|---|---|
-| Landscape behind page and dials | a picture, not a part | still; darkened behind the digits; soft and black at its ends | ComfyUI over the recipe's sketch, seed in the ledger | built | the page's figures keep 4.5:1; no edge of the picture shows |
-| Faces (two) | navy, nearly black in the middle, clear at the rim | the landscape behind it, a soft lift towards the light | one plate per dial, composed by the recipe (`face_plate`) | built | no step or gap between face and ring but the car's own black one |
-| Glass wall (two) | clear acrylic tube, R 197.6 to 203.1, upper half only, with a bright outer line at R 203.65 | ends round at nine and three o'clock, and from there one clear edge, hung a little to the middle, closes the reflection right across (photos 01, 02); a thin line at R 197.2 runs on down the rim | the wall in the face plates (`face_plate`), the line in the ring's file (`glass_line`), because it is as bright as the ring and dims with it | built | reads as a wall, not as a second ring |
-| Ring (two) | polished chrome in one swept piece, R 206.2 to 211, open at the bottom where the small gauge sits (`RING_END`) | a land 1.35 wide lit at every angle, a chamfer lit across the top and black from 85 degrees on; a jeweller's tent of small panels gives each part the light the photo has there (`tent`), so no lamp edge shows | Blender: one swept `Mesh`, roughness 0.10 on both faces. `plates.rs` holds its measured 95th percentile and peak for the Face light setting: read both off a new file again | built; v3 was sent back on 2026-12-22: three lines and a satin band over 19 px | 5 px at the top, one crisp line at the sides, beside photos 01 and 02; the brightest 10 degrees at least 7 times the darkest |
-| Fine lines | light on the screen, 1 px | ten to a numbered step, R 192 to 95, fading inwards | the kit | in code | every tenth line on a number; no moiré at 960x540 |
-| Marks | flat light, one level | two strokes at a number, R 198 to 182; one shorter stroke between, to R 190 | the kit | in code | a pair stays a pair at 960x540 |
-| Small gauges (two) | flat light in the ring's foot: four segments a side, end ticks, R 204.6 to 209.8 | one level; the unlit ones dark | the kit | in code | width, segments and ends as on photo 01 |
-| Needle | a red light with a white core, R 206 to 80 | core 3.2 px at the ring, 1.1 inside, fading out inwards | the kit, a linear `Gradient` along the stroke | in code | at 3x no end is cut square |
-| Star | a white core of 6 px, a red glow, a streak of 68 x 1.6 px | sits on the ring at the needle's end | the kit, live, never baked | in code (`plates.rs`) | the brightest point of the dial |
-| Page lines (two) | flat light, 2 px, 0.18 | one over the page, one under it, bent away towards the dials | the kit | in code | nothing closes round the page; the landscape runs on behind it |
+| Part | Material and finish | Form | Check at 1:1 |
+|---|---|---|---|
+| Outside frame | satin aluminium, roughness 0.30, bead grain | 16 to 30 wide, widest in the lower corners; its outer side rolls down 13 over 44 % of the width, its face leans 19 degrees towards the glass; top at z 38 | light runs along it and dies away, nowhere one even tone; grain at 3x |
+| Its inner edge | polished, 2.3 wide | then a dark joint and a soft black wall down to the glass at z 10, which has its own ground edge | four tones from metal to glass |
+| Cover glass | black, with three soft panes mirrored in it | flat, a hole of 233.4 for each dial | the panes are faint and end on the glass; nothing over 0.08 behind figures |
+| Rims (two) | turned metal between polished edges: lip 217.4 to 222.3, land to 230.4, chamfer to 233.4 | a dark ledge inside the lip, open to a rod in the foot | rim beside rim the finish differs; the brightest stretch is at the upper left |
+| Wells (two) | turned dark metal, 2.6 px wide towards the light and 5.3 on the far side | 12 deep, to the face | it reads as depth, and the rim's shadow lies on the face |
+| Faces (two) | dark satin with fine rays, [.03, .039, .057] | disc of 218 at z -12, under the navy picture | rays only where the light is, black under the figures |
+| Gauge rods (two) | piano black glass, half width 2.75 at 221 | in the rim's open foot, 32.8 degrees to each side, three marks | the kit's light fits it |
+| Landscape | a picture, not a part | ComfyUI over the recipe's sketch, seed in the ledger; behind page and dials; the metal's shadow falls on it | the page's figures keep 4.5:1; no edge of the picture shows |
+| Needle | clear acrylic that glows, in white | a blade 8 px over the face, two texels per px; its file is tinted by the palette | no flank brighter than the other, no end cut square |
+| Its light on the dial | what a glowing tip and a glowing line throw on face, well and lip | a sprite that turns with it and is added | the lip over the tip lights up red |
 
-- Look at one test crop of the ring before the full set. A part of the ring that falls outwards by `s` degrees mirrors what stands `90 - 2 s` degrees high: the land (11.5 degrees) the tent's upper rows, the chamfer (20 to 34 degrees) the lower ones.
+Live, from the kit: hairlines, marks, numerals, red zone and block, the gauges' light, the needle's core, halo, shadow and star, the page and its two lines.
+
+- **One long lamp far away gives a grey line.** The film's lights at a tenth to a third of their strength, and five small windows near the display (`WINDOWS`), give each edge a light that begins, peaks and dies.
+- **Put what lies behind the glass under the metal's own shadow** (`Scene::shadow_pass` at the page's and at the faces' height), or the picture floats in front of the frame.
 
 ## Motion plan
 
-The constants are in the code. The real needle's own timing is unknown (Gaps). One rule holds the plan together: needle, star, fine lines and ring light all read the one shown value of their needle.
+The constants are in the code. The real needle's own timing is unknown (Gaps). One rule holds the plan together: the needle, its star, its light, its shadow and the fine lines all read the one shown value of that needle.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Rev needle | rpm with its rate | token needle spring, 0.07 s, damping 0.75, with feed-forward | stroke, later the star | in code (`hands.rs`) |
+| Rev needle | rpm with its rate | token needle spring, 0.07 s, damping 0.75, with feed-forward | sprite, core and star | in code (`hands.rs`) |
 | Rev needle's manners | rpm, gear change | in the red zone it rests 0.1 s on the peak of a bounce under 200 rpm, then sinks 400 rpm/s, once per climb; no feed-forward for 0.15 s after a gear change; never outside its last place and the data | the same | in code |
 | Speed needle | speed | the same spring, no feed-forward, never past the data | the same | in code |
 | Speed scale | the fastest speed of this car | the car's own scale, or the long one once it has gone faster. The change waits for a standstill or the next car; until then the needle rests on the last mark | numbers and marks | in code (`LongScale`) |
 | Fine lines, lit | the shown needles | light has no mass: a line is on once the needle has passed it. Behind the needle 0.30 + 0.70 exp(-angle / 26 degrees). The whole fan at 60% while `sig.limiter_held`; in a bounce it reaches to `light_rpm()`, so it stands still | the kit | in code |
-| Ring light | the shown needles | red on the face along the ring's inner edge, 25 degrees either side of the star, 7 px wide at the star and 1.6 at the ends, and weaker on the ring itself | a crescent and an arc with a conic `Gradient` | in code (`plates.rs`) |
+| The needle's light and shadow | the shown needles | turn with the needle; the shadow always falls 14 px right and 14 px down, whichever way the needle points, and its end stays on the face | the sprite `glow.png` added, a halo and a soft shadow from the kit | in code (`plates.rs`) |
 | Rev sector | rpm over the shift point | steps at 0.75, 0.85, 0.93 with 0.42, 0.70 and 1.00 of the light, hot at the shift point; the tokens' hysteresis on the way down; full on the first frame, dark after 50 ms. On an upshift the shift's lights and the block go out on its own frame, and none comes up while the revs fall: until they climb 1 %, or 0.25 s | the kit | in code (`lights.rs`) |
 | Limiter's block | `sig.limiter_light_on`; fan, zone and bar read `sig.limiter_held` | dark at the shift; warm white at 10 Hz, half on, lit on the first frame; 2 Hz breath with reduced flash; simply lit in the Steady style. No board frame shows the breath or the steady one yet | the kit | in code |
 | Gear | gear change | the shared `GearGlyph` on its tokens: 1.12 times as large at first. It slides a fifth of the tokens' 24 px, or it would cover the word over it or under it | text | in code |
@@ -51,13 +54,13 @@ The constants are in the code. The real needle's own timing is unknown (Gaps). O
 | Small gauges | fuel, hottest tyre | 0.25 s smoothing; amber over 0.8 (tyre), under 0.15 (fuel) | kit, four segments a side | in code |
 | Trip figures | `Signals.trip` | counted per packet, also while another dash shows; the average is distance over driving time | text | in code (`page.rs`) |
 | Page change | parked for 2 s | a cut in one frame, as a digit changes | text | in code |
-| Highlights | nothing | the ring is a picture on a screen, so its light stands still | the ring's one file | settled 2026-12-22 |
+| Highlights | nothing | the display hangs still in front of the driver and so does its light. The needle is lit alike from all sides, so no glint turns with it | the plate's one light | settled 2026-12-22 |
 | Start-up | the first race start the dash sees | once, under 1 s: the needles rise from 0 to the live value on their own spring. No full sweep, since no picture of the car shows one. Gear and speed are live from the first frame | code | proposal for the board's motion notes |
 | Return from a pause | a gap over 0.09 s | needles and gear jump to their values | code | in code |
 
 ## Reuse
 
-- `common::GearGlyph`, `common::face_light`, `common::label` (`logo_zone`) and `housing.rs` are in use. `common::VirtualLight` is not: the ring's light stands still.
+- `common::GearGlyph`, `common::face_light`, `common::label` (`logo_zone`) and `housing.rs` are in use. `common::VirtualLight` is not: the light on the metal stands still.
 - `Shape::Ticks(TickRing)` draws a whole ring of lines as one instance; pattern in `valkyrie_lmp1/mod.rs`. It knows one width per ring and no pairs. `Gradient::conic` takes up to 8 stops. `TextStyle.slant` leans a text style.
 - `titanium_ring_480` and `dial_ring_480` are other dashes' hardware: not here.
 

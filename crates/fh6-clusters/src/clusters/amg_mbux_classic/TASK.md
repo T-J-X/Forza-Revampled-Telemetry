@@ -2,58 +2,47 @@
 
 ## Now
 
-- Stage: verify. The direction check ended 2026-12-22 at 17:05 UTC with go: its three changes are in the code since `896b99e2` (board v3.8) and were seen on its render.
-- The closing look at that render found three more small ones, in the code since `fba3d102` (board v3.9): the mirror floor under the two symbols and the logo, TYRE at FUEL's height, and the short red rules in the plain brand red. `122e311e` adds a tenth gear that keeps clear of the needle (state 10 of the same board).
-- After that, the light between the dials: a fix of 18:05 (`342eab45`) was right on the plain pictures and too bright over the plate the game has under the dash. It is right on both now (HISTORY.md, Light over the game's cover plate); of the four plates only `page_land.png` changed.
-- Stage 4 is complete: Lead · Design passed all four plates at 15:38 UTC, Asset check ring and landscape at 15:13, the two faces at 15:52. The landscape's last file (`1e306f68`) passed Asset check at 19:41, over the game's cover plate and over nothing.
-- Not on `main`: `main` has the scaffold. Build 1 and build 2 (board v3.3) are gone from the branch.
-- The closing render set of `fba3d102` was drawn, measured and looked at. It is drawn again on the head that has the new goldens; the answers are drafted in `D:\FH6\dashes\amg_mbux_classic\review\` (`CLOSING_draft.md`, `AUDITS_draft.md`, `HANDOVER_draft.md`), the evidence is in `review\closing\`.
-- The eight goldens were drawn again on GitHub after the last fix, for `00c76e01` (run 51150231011), looked at one by one at 1:1 and committed; no other dash's golden changed.
-- Needs: on the head that has them, the goldens a second time, the closing set and the live bench, all on that one head; then Orchestrator · Supercar's gate and a panel seat. The dash's code is that of `1e306f68`. A short bench of `122e311e` gave 0.24 ms GPU in every state and 0.10 ms CPU for the dash itself.
+- Stage: the film's look, on its way to the merge. TJX asked for it on 2026-12-22 (HISTORY.md, The film's look, and the frame as a choice): a metal frame that the driver can switch off, machined rims over real wells, a needle with a body.
+- Beside TJX's film: yes for both versions (Project Lead, 22:27 UTC). Board v4.0: R0 PASS for both (Lead · Design, 23:38 UTC). Plates v5 were rendered at 23:53 UTC and are in the code.
+- Not on `main`: `main` has the scaffold. `fdf80f83` is the last head of the old look, with a green check and two green golden runs. Everything drawn or measured on it is the "before" now.
+- The branch holds the commits of `claude/tools-blender-film` (PR 268), which the plates need: that one merges first, or comes with this branch.
+- Needs: Asset check on plates v5, Lead · Design's look at them, then on one head the check, the goldens twice, the closing set and the live bench; then Orchestrator · Supercar's gate and a panel seat.
 
 ## Next action
 
-Draw and measure the closing set with the program GitHub builds for the pushed head, and look again at what the last fix touches. Run the full live bench with the whole card, put its numbers into the handover and ask Orchestrator · Supercar for the gate.
+Send plates v5 to Asset check with the sheet beside the film, then push the code with them and let GitHub check it and draw the goldens.
 
 ## Left, in order
 
-### 1. Plates v4 through their reviews
+### 1. Plates v5 through their reviews
 Lane: a review
-Built on 2026-12-22 at 15:03 UTC and passed by Asset check at 15:13. The two faces were composed again at 15:34, on the processor: the glass ends in the car's clear edge. Lead · Design passed all four at 15:38 and does not need to see them again.
-Done when: Asset check passes every plate, the ring with photos 01 and 02 beside it, and Lead · Design passes them at 1:1.
-- Done: yes, 2026-12-22 15:52 UTC
-
-### 2. The plates in the code
-Lane: a GitHub check
-`ac0285ee` has the code (`plates.rs`); its `dash_gates` passed on GitHub (run 51099202428).
-Done when: the dash draws its four plates, still draws plainly without them, `dash_gates` passes, and `02_mid_cruise` beside board v3.7 differs only in logged points.
-- Done: yes, 2026-12-22 16:56 UTC: run 51110730387 on `f0a2ff3f`; the drawing without files is `review\direction_check_v3_7\noassets.png`
-
-### 3. Direction check with a cold reviewer
-Lane: a review, then one render on the light lane
-The reviewer ran once, 16:34 UTC. The answers are in `D:\FH6\dashes\amg_mbux_classic\review\direction_check_v3_7\`.
-Done when: the three changes are seen on a render of the new head and the check is posted.
-- Done: yes, 2026-12-22 17:05 UTC: go
-
-### 4. Verify
-Lane: the light lane, GitHub goldens, the live bench alone on the card
-Done when: the flash count over one full second passes on a 60-frame limiter hold and on a bounce, the breath and the steady style look right, the blind read tells build-up, shift and limiter apart, a low and a high rpm car and a Porsche are looked at, the live bench is inside the budget, and the eight goldens pass on GitHub.
+Done when: Asset check passes both plates and both sprites, and Lead · Design has seen them (metal at p95 0.195 or less).
 - Done: no
 
-### 5. Handover, closing review, panel, merge
+### 2. The new look in the code
+Lane: GitHub's check and goldens
+Done when: the render of both versions beside board v4.0 differs only in logged points, `dash_gates` and the whole check are green, and the eight goldens are looked at, committed and drawn the same a second time.
+- Done: no
+
+### 3. Verify again
+Lane: the light lane, then the card alone for the live bench
+Done when: the closing set of the head with the goldens is measured, every answer in the drafts under `D:\FH6\dashes\amg_mbux_classic\review\` is true for the new look, the dash is seen in the OSD with the frame on and off, and the live bench is inside the budget.
+- Done: no
+
+### 4. Handover, gate, panel, merge
 Lane: a review, a panel seat
-Done when: every closing line is answered, the panel has run once, each confirmed finding is fixed or reported, `README.md` no longer calls the dash a scaffold, and `MERGED AmgMbuxClassic` is posted.
+Done when: every closing line is answered, the gate has passed, the panel has run once, each confirmed finding is fixed or reported, and `MERGED AmgMbuxClassic` is posted.
 - Done: no
 
-### 6. The compact layout, after the merge
+### 5. The compact layout, after the merge
 Lane: a GitHub check
-Done when: the compact frames of board v3.7 are drawn in code, the digital speed 10 px further right than on v3.5, and its unit in the scale's letters as on v3.8.
+Done when: the compact frames of board v3.7 are drawn in code with v4.0's rims, wells and needle, the digital speed 10 px further right than on v3.5, and its unit in the scale's letters as on v3.8.
 - Done: no
 
 ## Done so far
 
-- Board v3.9 is on the Penpot page; `README.md` lists its boards.
-- Look test 2 chose the ring's finish and plates v4 are built, both on the local lane through the queue.
+- Board v4.0 is on the Penpot page; `README.md` lists its boards.
+- The old look, all of it on `fdf80f83`: direction check with one cold reviewer (go, 17:05 UTC), plates v4 passed, goldens green twice, closing set measured. A short bench of `122e311e` gave 0.24 ms GPU in every state and 0.10 ms CPU for the dash itself.
 - The shared trip computer (PR 178) and the limiter hold (PR 183) are on `main` since 2026-12-22 12:52 UTC.
 - The three questions v3.5 left open are answered (Lead · Design, no. 166 to 168 and 272): the unit over the gear, the open page, the speed scale that waits for a standstill.
 
