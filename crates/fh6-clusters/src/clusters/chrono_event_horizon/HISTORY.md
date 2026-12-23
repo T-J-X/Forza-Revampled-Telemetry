@@ -55,3 +55,7 @@ Use distinct physical radii for the thin emission peaks and their dim surrounds.
 ### 23 December 2026 · Inverted light behind the foreground
 
 The comparison at 4b7d9787 showed a thin ghost on the foreground band. Painting a dark cover after the lower image hid the line itself but left the offscreen light source. For each lane the new tables find both crossings of the polygon, then bisect each entry and exit. A test samples five positions across every gap, including both edges, to keep visible parts of the image. The lit core was also above the plate, so the gain changes from 1.16 to 0.94. The lower image now resolves three thin filaments. See gas315.log, dash315.log and clippy315.log in the private review folder. The visual comparison is still open.
+
+### 23 December 2026 · Envelope, glare and the tenth gear
+
+The third live exposure at c6dfddd4 cleared all nine checks. The contour study uses the full, offset cockpit envelope from tokens.rs. The first typography pass missed 30 of 179 zones and the second missed eight. Study356 resolved the scale. Tenth at idle was still within 2.96 px of the photon ring. Study360 kept cap 160 with a narrower double digit and a small reduction in the widths of N and R. The minimum measured gap became 12.38 px across 26 frames. See fit360.txt, study360/read/glance.csv and fit362.png. Pending design and motion work is listed in TASK.md.

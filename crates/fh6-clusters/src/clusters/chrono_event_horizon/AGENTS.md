@@ -77,6 +77,10 @@ The disk is the rev instrument, and since the ruling of 2026-12-22 the only one.
 | Shift | the second image closes into one full steady loop round the gear, in the shift colour: the thin ring over the shadow and the bowl of light under it. At 960x540 the ring alone is half a pixel wide; the bowl is 44 px thick on the 4K screen |
 | Limiter | one white-hot piece on the scale, at the limiter mark right of the arch: 10 Hz, at most 42 px with its glow, dark in every other state, also at the shift. Loop and gear stay steady (rule D of 2026-12-22) |
 
+## R10 layout under test
+
+Keep the hole at 1920, 1855. Print the scale outside the mass 1.15 curve. The kit envelope is 1200 to 2640 horizontally and 1515 to 2075 vertically. The draft keeps the 160 px cap and uses one fixed width for each gear, including 74% for tenth and 93% for neutral and reverse. The drawing has no gear pulse. These choices await the design decision.
+
 ## What must be recognisable
 
 A thin disk that crosses in front of a black shadow; the far side bent up into a broad arch; the lit underside; a hairline photon ring; the left side brighter; white heat at the inner edge. Without the arch it reads as Saturn. F1 to F15 with tolerances are in `HANDOVER.md` on the branch; F12, the pods, is void since 2026-12-22.

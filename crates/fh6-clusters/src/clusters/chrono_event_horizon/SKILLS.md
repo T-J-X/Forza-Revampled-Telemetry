@@ -86,3 +86,7 @@ cargo run --release -p visual-review -- flash <render folder>\ChronoEventHorizon
 - `visual-review unwrap` follows circles only. Use `probe_arch.py` under review/codex-20261223. It independently integrates the rays at 64 nodes and reads the untouched full-size frames in linear light. The 30° to 150° sweep has 1,201 rays.
 - Two constants are guesses: 0.25 orbit units per metre and 0.4 s for the falling knot. Judge both on the film.
 - No capture from the real game proves the sign of the yaw rate or the rear slip angle.
+
+## Checking R10
+
+Rebuild the contours from the same 39 upper and 11 lower boundaries as the live gas. Keep the black foreground ahead of the secondary image. Test the cut, the cap widths and the outline of every printed number on a 3840 by 2160 frame. Use the full kit envelope for spill. Measure the gap radially from the actual gear pixels, including at zero rpm. Compare an otherwise identical pair of held limiter frames. The current board shade on the G funnel is a material proposal.

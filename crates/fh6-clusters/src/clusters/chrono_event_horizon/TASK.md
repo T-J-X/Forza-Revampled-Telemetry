@@ -2,6 +2,9 @@
 
 ## Now
 
+- R10 preflight on 23 December. All nine jobs passed for c6dfddd4 on 51302139446. Median light at the inner arch is 0.58931 versus the Blender plate at 0.61927 on 1,201 rays. The prior reading was 0.767. The old overlay remains in code.
+- See boards/r10_codex/study360 and review/codex-20261223/fit362.png. The 26 private study frames passed 335 contrast zones. Minimum gear contrast 7.7, speed 9.7, printed index 2.6, unit 2.8 and G 4.6. All 26 stay in the envelope. The single white cue changed a 37 by 37 area at threshold 0.001. Fixed widths for N, R and 10 cleared 12 px at zero rpm. These are design measurements only. R0 is open.
+
 - 23 December, third optical study. The second set at 4b7d9787 passed all nine checks in run 51295723958. The inner median rose to 0.767 against the plate at 0.619. The band test also found a narrow light from the inverted image in front of the disk. See arch-4b7d9787.png and band-4b7d9787.txt in review/codex-20261223.
 - The third profile lowers the white core and resolves the underside into unequal strips. Omit the occluded parts from the bloom source before the cover is painted. Twelve focused tests, 19 dash gates and strict Clippy passed locally. Keep the overlay for comparison until the R10 layout decision.
 
@@ -25,7 +28,7 @@
 
 ## Next action
 
-Run the new code at idle, cruise, redline, braking and both holds. Repeat the foreground and arch measurements against 4b7d9787 and the Blender plate. Build the R10 sheet from this projected geometry, including the lower loop, gear and unit at maximal mass and the six open design questions.
+Complete the six start-up and gear-change frames. Keep the idle contrast checks and the fixed zero-rpm gear widths from study360. Prepare the native Penpot layers and the six design comparisons for R0, with the sky still a proposal.
 
 ## Left, in order
 
