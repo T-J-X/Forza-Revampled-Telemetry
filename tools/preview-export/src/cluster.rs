@@ -206,6 +206,8 @@ pub fn run(
     name: &str,
     frames: u32,
     stills: bool,
+    layers: bool,
+    housing: Option<bool>,
     timing: bool,
     logo: &Logo,
     max_rpm: f32,
@@ -223,8 +225,7 @@ pub fn run(
     let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
     let theme = cat.theme.to_string();
     let dir = out.join(&theme);
-    fs::create_dir_all(dir.join("_thumbs"))?;
-    let cfg = AppConfig {
+    let mut cfg = AppConfig {
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
         // The cockpit photo is the reference car's.
@@ -233,6 +234,13 @@ pub fn run(
         face_light,
         ..Default::default()
     };
+    if let Some(on) = housing {
+        if !fh6_clusters::housing::has_housing(cat.theme) {
+            return Err(format!("{theme} has no housing switch").into());
+        }
+        fh6_clusters::housing::set(&mut cfg, cat.theme, on);
+    }
+    fs::create_dir_all(dir.join("_thumbs"))?;
     let palette = dash_palette(tokens, colours, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
@@ -299,7 +307,13 @@ pub fn run(
             let full = dir.join(format!("{stem}.png"));
             let thumb = dir.join("_thumbs").join(format!("{stem}.png"));
             let crop_path = dir.join(format!("{stem}_crop.png"));
+            let layer = layers.then(|| dir.join(format!("{stem}_premul.png")));
             saver.save(move || {
+                // Keep the raw bytes, including additive light. A black pixel in the
+                // dial may be fully opaque even if the surrounding glass is clear.
+                if let Some(path) = layer {
+                    save::png(&shot.img, &path)?;
+                }
                 let shown = shot.img.over([0, 0, 0]);
                 save::png(&shown, &full)?;
                 save::png(&shown.downsample(THUMB_FACTOR), &thumb)?;
