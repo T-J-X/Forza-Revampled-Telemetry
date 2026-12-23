@@ -174,6 +174,9 @@ const SAND_P95: f32 = 0.76;
 const SHUTTER_S: f32 = 1.0 / 120.0;
 const STREAK_W: f32 = 2.1;
 const GRAIN_LIGHT: f32 = 0.62;
+/// How much of a streak's length (px) thins it out. All of it would be true to a camera and too
+/// faint to follow.
+const SMEAR: f32 = 0.6;
 /// On the limiter the sand turns to the ring's orange, steadily: it eases in and out over this
 /// long (s), so it never flashes.
 const WARM_S: f32 = 0.25;
@@ -324,6 +327,12 @@ pub struct CymaticResonanceField {
     grains: Grains,
     /// The figure on the plate and the sand's way to it.
     bed: Bed,
+}
+
+/// How much of what is behind it a grain hides along a streak of `long` px: the longer the way in
+/// one shutter time, the less at each spot.
+fn streak_cover(long: f32) -> f32 {
+    STREAK_W / (STREAK_W + SMEAR * long.max(0.0))
 }
 
 /// The dash was hidden before this frame: a race began or ended, or `dt` holds a gap.
@@ -550,25 +559,23 @@ impl CymaticResonanceField {
         let [old, new] = flight.pictures();
         let settled = old.1.max(new.1);
         let up = (1.0 - g.tilt_cos * g.tilt_cos).sqrt();
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Add);
-            for i in 0..sand::POOL {
-                let [(at, from), (_, to)] = [-0.5, 0.5].map(|later| {
-                    let (at, height) = flight.grain(i, later * SHUTTER_S);
-                    (at, g.on_plate(at) - vec2(0.0, height * up))
-                });
-                let long = (to - from).length();
-                // The same light over a longer way.
-                let spread = 2.2 * STREAK_W / (0.55 * long + 1.65 * STREAK_W);
-                let mut light = (GRAIN_LIGHT * (0.6 + 0.8 * flight::own(i, 31)) * spread).min(1.0);
-                if long <= 0.0 {
-                    light *= 1.0 - settled;
-                }
-                if light > 0.003 {
-                    p.fill(&Shape::line(from, to, STREAK_W), tints.at(at).fade(light));
-                }
+        for i in 0..sand::POOL {
+            let [(at, from), (_, to)] = [-0.5, 0.5].map(|later| {
+                let (at, height) = flight.grain(i, later * SHUTTER_S);
+                (at, g.on_plate(at) - vec2(0.0, height * up))
+            });
+            let long = (to - from).length();
+            let mut cover = streak_cover(long);
+            if long <= 0.0 {
+                cover *= 1.0 - settled;
             }
-        });
+            if cover > 0.003 {
+                let own = GRAIN_LIGHT * (0.6 + 0.8 * flight::own(i, 31));
+                // Sand hides the sand behind it: where streaks cross, their light does not add up.
+                let ink = tints.at(at).intensity(own).fade(cover);
+                p.fill(&Shape::line(from, to, STREAK_W), ink);
+            }
+        }
     }
 
     /// Ranks 1 and 3: the lip ring (glass, printed red, ticks, then its light) and the numerals
@@ -756,6 +763,19 @@ mod tests {
         crate::no_gpu::assert_holds_through_a_bounce(theme, CymaticResonanceField::new, past_shift);
         assert!(limiter_figure.get() > 60, "the limiter shows (2,2): {limiter_figure:?}");
         crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, CymaticResonanceField::new, |d| d.lip.level());
+    }
+
+    #[test]
+    fn flying_sand_is_dimmer_than_sand_at_rest_and_flashes_nowhere() {
+        // Relative luminance of the lightest grain in the sand's own colour.
+        let sand = tint::cool(&Palette::family(&Tokens::default(), FAMILY));
+        let light = |long: f32| sand.luminance() * GRAIN_LIGHT * 1.4 * streak_cover(long);
+        assert_eq!(streak_cover(0.0), 1.0);
+        // A throw crosses 12 px or more in a shutter time; a step under 0.10 is no flash (WCAG).
+        for long in [12.0, 20.0, 40.0] {
+            assert!(light(long) < 0.10, "{long} px: {}", light(long));
+        }
+        assert!(streak_cover(6.0) < 0.5 && streak_cover(f32::NAN).is_finite());
     }
 
     #[test]
