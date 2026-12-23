@@ -133,3 +133,8 @@ TJX, 22:05 UTC, for every dash: "It doesn't always need a frame btw this does lo
 
 ### 2026-12-23 · Board v4.5
 Plate v8, the two-sided hands, TJX's own logo, and the dash with and without its outside frame, all ten states each. Nothing moved. Two numbers changed their meaning: the red 7 reads 1.4:1 at rest, not 1.9:1, because the brighter silver of the old plate had shone into its box; and at the squint the hands stand level with the screen's figures, because white lacquer in the film's light is 0.68 and not 0.98.
+
+Lead · Design, 01:23 UTC: yes to both, finished with and without the frame, and no ground of its own. Two small things to do in the code: the speed stands by its ink, because 119 and 214 fall apart into single digits, and one picture of the two dials without the frame beside the film.
+
+### 2026-12-23 · The hands stand right when the dash shows
+Since the first-visit change in the kit a dash is updated while its pictures still load, with its time standing still. The hands jumped to their value on the first of those frames only, so after a slow load they would have stood at an old value when the dash showed. They jump on each of those frames now.
