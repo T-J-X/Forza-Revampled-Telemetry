@@ -8,7 +8,7 @@ TJX, 2026-11-29: "a lot of fonts suck ass, we should have multiple that fit each
 - **Figures:** every face draws all ten digits, so the kit's tabular cells work with any face. Every face picked for figures has native tabular figures (the `tnum` feature) or monospaced digits, except Tomorrow and Lexend, where the kit's fixed cell does the job. `fonts.json` records both facts per family (`tnum.feature`, `tnum.digits_monospaced`).
 - **Glance:** the hero and figure faces are judged at the tokens' 4K sizes on true black (gear cap 200, speed cap 112, metrics cap 44 and 30, labels cap 16). Faces with hairlines or decoration are limited to the uses where they still read: Bodoni Moda only for hero digits at cap 84 and up, and Monoton only for wordmarks.
 - **Clean outlines:** many variable fonts keep overlapping contours (Exo 2's and Unbounded's "4" draw the stem across the bar). The kit's MTSDF generator (`fdsm`) has no overlap support, so those glyphs showed hairline cracks along the hidden edges. Since 2026-11-29 the kit finds overlapping contours in every glyph it generates and rewrites the texels whose reading, at the texel or between texels as the GPU interpolates it, is more than half a texel from the true outline (`crates/fh6-kit/src/glyph_overlap.rs`); glyphs without overlaps, and texels that read right, are not touched. It costs about 4 to 7 ms per overlapping glyph (one thread, release): for the 100-glyph preload set, 431 ms on 63 glyphs of Unbounded, 165 ms on 41 of Exo 2, 180 ms on 37 of Jost and 23 ms on 4 of Saira, about a third of the generation time on the faces with the most overlaps. Each glyph is generated once, and the preload runs at build time on up to 8 threads.
-- **Weights:** a variable family ships only the `wght` instances its category uses (`instances` in `fonts.json`); a static family ships only those weight files. The pack is 46 families and 182 faces (`fh6_kit::text::MAX_FACES` is 256).
+- **Weights** for each variable family come from its `instances` list in `fonts.json`. A static family ships only the weight files its category uses. The pack has 46 families and 183 faces. The limit in `fh6_kit::text::MAX_FACES` is 256.
 
 ## The sets
 
@@ -134,7 +134,7 @@ let rpm = TextStyle::new(faces.figures, 44.0).tabular().tracking(fit);
 - **Digits:** a speed is set by its ink (`TextStyle::set_figures`), rpm and power stand in cells as wide as the face's widest digit (`Fonts::tabular_tight`); see `docs/kit/README.md`.
 - **Tabular fit:** the kit's plain tabular cell is 0.60 em for every face. `Fonts::tabular_fit_tracking(font, air)` returns the extra tracking that fits the face's widest digit (0 for most faces; 0.32 em for Unbounded 600, 0.33 for Audiowide, 0.24 for Monoton, 0.56 for Syne 800, measured from the font tables). The sheets print it per face.
 - **Atlas budget:** each face a dash resolves rasterises its preload set (about 100 glyphs, roughly 0.35 Mtexel) into the shared 2048 x 4096 atlas. Keep a dash at six faces or fewer, counting the token roles it also uses.
-- **Load cost:** the pack loads in about 2 s (release, 175 faces, kerning measured on up to 8 threads), the same as the 85-face pack took on one thread before. Glyphs are rasterised only for faces a dash uses.
+- **Load cost** was about 2 s in the earlier release tests with 175 to 176 faces and up to 8 kerning threads. The 85-face pack took about as long on one thread. Glyphs are rasterised only for faces a dash uses.
 
 ## Review
 

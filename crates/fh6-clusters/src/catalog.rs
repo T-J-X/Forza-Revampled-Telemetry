@@ -1019,7 +1019,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         shelf: 2,
         family: Family::ClassicAnalog,
         kind: Kind::New,
-        target: Target::Inspired,
+        target: Target::Recreation,
         views: Views::COCKPIT,
         build_order: 20,
         pattern_setter: false,
