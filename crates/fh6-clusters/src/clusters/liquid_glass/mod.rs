@@ -59,6 +59,7 @@
 //! Telemetry is native: rpm (current, idle, limiter), the tokens' shift point, gear, speed,
 //! acceleration, body slip (from velocity), power and boost. Nothing is synthesised.
 use crate::common::hero_gear::HeroGear;
+use crate::common::label::QUIET_LOGO_LIGHT;
 use crate::common::shift::{LimiterCore, LimiterCue, LimiterLamps};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
@@ -99,10 +100,9 @@ const BRIDGE_G: (f32, f32) = (0.2, 0.75);
 const FLEX: f32 = 0.15;
 const FLEX_S: f32 = 0.42;
 /// The upshift ripple on the gear lens: peak height and crest-to-crest distance (px, at the
-/// cockpit size). It waits `RIPPLE_DELAY` of the flex (about 100 ms) while the new gear's entry
-/// (`HeroGear`: the `fast` spring, from 24 px below at 1.12 times the size) settles, then starts
-/// at `RIPPLE_FROM` of the radius and runs out past the rim. No sight line it bends by more than
-/// half a pixel lands on a glyph that an upshift brings in (N, 1 to 9), so the glance that
+/// cockpit size). It waits `RIPPLE_DELAY` of the flex (about 100 ms), so that the first look at the
+/// new gear meets still glass, then starts at `RIPPLE_FROM` of the radius and runs out past the rim. No sight line it bends by more than
+/// half a pixel lands on a gear that an upshift brings in (1 to 9), so the glance that
 /// confirms the shift lands on a sharp gear. "10" reaches further out, so a two-character gear
 /// gets no ripple. The steepest slope is 2π × height / wavelength, about 8°.
 const RIPPLE_HEIGHT: f32 = 0.6;
@@ -150,6 +150,8 @@ const BOOST_HOLD: f32 = 3.0;
 /// Brightness of the secondary data (power, boost, the rpm readout) as a share of the ink: below
 /// the speed, and bright enough to pass the glance test's 4.5:1 at its size.
 const DATA_LEVEL: f32 = 0.86;
+/// The room of the boost's decimal point, as a share of a digit's cell.
+const DECIMAL_ROOM: f32 = 0.5;
 /// One mechanical horsepower (W).
 const WATTS_PER_HP: f32 = 745.7;
 /// The brightest that a part which never changes may show on black, as relative luminance: the
@@ -157,10 +159,21 @@ const WATTS_PER_HP: f32 = 745.7;
 /// (`motion.idle.staticLumaMaxPct`) against glare and image retention on the OLED; at 0.19 a
 /// label still stands at 4.8:1 on black.
 const STATIC_LUMA: f32 = 0.19;
-/// Smallest cap height of a label or a readout (px): about 16 arcmin at 1.5 m on the 55-inch
-/// panel (0.317 mm a pixel), above ISO 15008's 20 arcmin at 0.9 m (16.5 px here) and the
+/// A two-character gear ("10") is drawn at this share of the gear cap, so that no reflection of
+/// the dome crosses it.
+const TWO_DIGIT_GEAR: f32 = 0.78;
+/// The same for the wide N, which ran into the glint at the upper left of its lens.
+const NEUTRAL_GEAR: f32 = 0.92;
+/// Smallest height of a letter in a label or a readout (px): about 16 arcmin at 1.5 m on the
+/// 55-inch panel (0.317 mm a pixel), above ISO 15008's 20 arcmin at 0.9 m (16.5 px here) and the
 /// 17.7 px floor of the visual review's checklist.
-const MIN_CAP: f32 = 22.0;
+const MIN_LETTER: f32 = 22.0;
+/// Cap height of the words and units: Inter's small letters, three quarters of the capitals, then
+/// stand 22.5 px high.
+const LABEL_CAP: f32 = 30.0;
+const _: () = assert!(LABEL_CAP * 0.75 >= MIN_LETTER);
+/// Cap height of a wordmark in the logo zone.
+const WORDMARK_CAP: f32 = 24.0;
 /// Smallest cap height of the rpm readout (px). It sits in the open, where no lens magnifies it,
 /// and at the tokens' 30 px the thin strokes of 1 and 7 measured 4.4:1 at the glance gate
 /// (960 x 540, sigma 1.5), under its 4.5:1.
@@ -234,7 +247,7 @@ const COCKPIT: Geom = Geom {
     bead_r: 20.0,
     gear: vec2(0.0, -50.0),
     gear_r: 160.0,
-    gear_cap: 156.0,
+    gear_cap: 150.0,
     gear_rise: 72.0,
     gear_base: 24.0,
     speed: vec2(-466.0, -50.0),
@@ -265,7 +278,7 @@ const HOOD: Geom = Geom {
     bead_r: 17.0,
     gear: vec2(0.0, -12.0),
     gear_r: 140.0,
-    gear_cap: 136.0,
+    gear_cap: 131.0,
     gear_rise: 63.0,
     gear_base: 21.0,
     speed: vec2(-480.0, -12.0),
@@ -366,13 +379,12 @@ fn geom(view: View) -> &'static Geom {
     }
 }
 
-/// The upshift ripple at flex progress `k` under `gear`, whose glyph sits `entry_dy` px below
-/// its rest place. None for the first `RIPPLE_DELAY` of the flex, under a two-character gear, or
-/// while a glyph comes in from above (a downshift during the flex); otherwise a ring wave from
-/// `RIPPLE_FROM` of the radius that grows in, runs out past the rim and dies away.
-fn upshift_ripple(g: &Geom, k: f32, gear: Gear, entry_dy: f32) -> Option<Ripple> {
+/// The upshift ripple at flex progress `k` under `gear`. None for the first `RIPPLE_DELAY` of the
+/// flex or under a two-character gear; otherwise a ring wave from `RIPPLE_FROM` of the radius that
+/// grows in, runs out past the rim and dies away.
+fn upshift_ripple(g: &Geom, k: f32, gear: Gear) -> Option<Ripple> {
     let q = (k - RIPPLE_DELAY) / (1.0 - RIPPLE_DELAY);
-    if q <= 0.0 || q >= 1.0 || gear.label().len() > 1 || entry_dy < -1.0 {
+    if q <= 0.0 || q >= 1.0 || gear.label().len() > 1 {
         return None;
     }
     let scale = g.gear_r / COCKPIT.gear_r;
@@ -403,6 +415,8 @@ struct Faces {
 #[derive(Debug, Clone)]
 pub struct LiquidGlass {
     faces: Faces,
+    /// The faces of the design, for the way back from a picked font.
+    own_faces: Faces,
     sig: Signals,
     palette: Palette,
     view: View,
@@ -446,11 +460,8 @@ pub struct LiquidGlass {
     logo: Logo,
     light_tile: Option<ImageId>,
     environment: Option<ImageId>,
-    /// Cap height of labels and units (tokens `type.unit`, at least `MIN_CAP`: about 16
-    /// arcminutes at 1.5 m), and of the rpm readout (`type.metricSecondary`, at least `RPM_CAP`).
-    label_cap: f32,
+    /// Cap height of the rpm readout (`type.metricSecondary`, at least `RPM_CAP`).
     rpm_cap: f32,
-    tracking: f32,
     /// Reduced-flash mode: the core's flash becomes a breath, and the ripple, the swell and the lap
     /// of light are left out.
     calm: bool,
@@ -638,11 +649,12 @@ impl LiquidGlass {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            // Medium: about 10 px strokes at cap 100, firm enough to read at a glance.
-            speed: setup.fonts.find("Saira", 500, false).unwrap_or(display),
-            metric: setup.fonts.find("Saira", 400, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            // TJX, 2026-12-22: "Way better font". One round, open family for every figure, and
+            // the words small and in lower case beside it.
+            gear: setup.fonts.find("Manrope", 700, false).unwrap_or(display),
+            speed: setup.fonts.find("Manrope", 600, false).unwrap_or(display),
+            metric: setup.fonts.find("Manrope", 600, false).unwrap_or(display),
+            label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -650,6 +662,7 @@ impl LiquidGlass {
         show.restart();
         Self {
             faces,
+            own_faces: faces,
             sig: Signals::default(),
             palette,
             view: View::Cockpit,
@@ -679,9 +692,7 @@ impl LiquidGlass {
             logo: Logo::default(),
             light_tile,
             environment,
-            label_cap: (t.type_scale.unit * 1.2).max(MIN_CAP),
             rpm_cap: t.type_scale.metric_secondary.max(RPM_CAP),
-            tracking: t.type_scale.label_tracking,
             calm: false,
         }
     }
@@ -751,12 +762,20 @@ impl Cluster for LiquidGlass {
             self.view = input.view;
             self.rev.reset(self.rev_target);
         }
-        // A user display font (FontChoice.display differs from the role) replaces the numerals.
-        if input.fonts.display != self.faces.role_display {
-            self.faces.gear = input.fonts.display;
-            self.faces.speed = input.fonts.display;
-            self.faces.metric = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+        // A picked font drives the numerals; going back to the default restores the dash's own.
+        let picked = input.fonts.display;
+        if picked != self.faces.role_display {
+            self.faces = if picked == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: picked,
+                    speed: picked,
+                    metric: picked,
+                    role_display: picked,
+                    ..self.own_faces
+                }
+            };
         }
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
@@ -775,8 +794,8 @@ impl Cluster for LiquidGlass {
         // The limiter heat warms on the limiter itself, never on time past the shift (RL7).
         self.cue.update_on_limiter(&sig, 0.25, dt);
         if self.fresh {
-            // Built mid-race: the gear and the ribbon are shown as they are, with no entry
-            // slide, no upshift ripple and no sweep from idle.
+            // Built mid-race: the gear and the ribbon are shown as they are, with no upshift
+            // ripple and no sweep from idle.
             self.gear.snap(sig.gear);
             self.rev.reset(self.rev_target);
             self.fresh = false;
@@ -1127,12 +1146,18 @@ impl LiquidGlass {
             });
         }
         p.scoped(|p| {
-            self.gear.draw(p, g.gear, self.faces.gear, g.gear_cap, pal);
+            let cap = g.gear_cap
+                * match self.gear.gear() {
+                    Gear::Forward(n) if n > 9 => TWO_DIGIT_GEAR,
+                    Gear::Neutral => NEUTRAL_GEAR,
+                    _ => 1.0,
+                };
+            self.gear.draw(p, g.gear, self.faces.gear, cap, pal);
             // It blooms only on the limiter, softly.
             if heat > 0.01 {
                 p.layer(LayerOptions::bloom(), |p| {
                     let c = self.gear.color(pal).fade(0.35 * heat);
-                    self.gear.draw_with(p, g.gear, self.faces.gear, g.gear_cap, c);
+                    self.gear.draw_with(p, g.gear, self.faces.gear, cap, c);
                 });
             }
         });
@@ -1149,30 +1174,24 @@ impl LiquidGlass {
         // `motion.boot`); only the glass over it grows in.
         p.scoped(|p| {
             // Speed: floating light digits (no ghost 8s in this family), the unit on their
-            // baseline. The group is centred in the pill.
+            // baseline. The group is centred in the pill for speeds of this many digits, so that
+            // the unit and the last digit hold still while the speed counts.
             let sc = g.side_rect(-1.0).center();
-            let unit = TextStyle::new(self.faces.label, self.label_cap)
+            let unit = TextStyle::new(self.faces.label, LABEL_CAP)
                 .paint(label_ink)
-                .tracking(self.tracking)
                 .align(Align::Left, VAlign::Baseline);
-            let unit_w = p.measure(self.sig.unit.label(), &unit).width;
-            let gap = g.speed_cap * 0.09;
+            let unit_label = self.sig.unit.label_lower();
+            let unit_w = p.measure(unit_label, &unit).width;
+            let gap = g.speed_cap * 0.2;
+            // One figure, not three cells: 118 keeps together, and counting moves nothing.
             let digits = TextStyle::new(self.faces.speed, g.speed_cap)
                 .paint(roles.ink)
-                .align(Align::Center, VAlign::CapMiddle)
-                .tabular();
-            let field = p.number(
-                sc - vec2((unit_w + gap) * 0.5 + g.speed_cap * 0.12, 0.0),
-                self.speed.value(),
-                3,
-                &digits,
-                None,
-            );
-            p.text(
-                vec2(field.max.x + gap, sc.y + g.speed_cap * 0.5),
-                self.sig.unit.label(),
-                &unit,
-            );
+                .align(Align::Right, VAlign::CapMiddle)
+                .set_figures();
+            let speed = self.speed.value();
+            let right = sc.x + (p.fonts().set_room(speed, &digits) - gap - unit_w) * 0.5;
+            p.number(vec2(right, sc.y), speed, 3, &digits, None);
+            p.text(vec2(right + gap, sc.y + g.speed_cap * 0.5), unit_label, &unit);
 
             // Power and boost: the label at the left, the value and its unit at the right, one
             // baseline per row, all inside the capsule's clear middle.
@@ -1185,12 +1204,11 @@ impl LiquidGlass {
             let value = TextStyle::new(self.faces.metric, g.info_cap)
                 .paint(data_ink)
                 .align(Align::Right, VAlign::Baseline)
-                .tabular();
-            let small = TextStyle::new(self.faces.label, self.label_cap)
+                .set_figures();
+            let small = TextStyle::new(self.faces.label, LABEL_CAP)
                 .paint(label_ink)
-                .tracking(self.tracking)
                 .align(Align::Left, VAlign::Baseline);
-            let units_w = p.measure("PSI", &small).width.max(p.measure("HP", &small).width);
+            let units_w = p.measure("psi", &small).width.max(p.measure("hp", &small).width);
             let inset = info.height() * 0.4;
             let label_x = info.min.x + inset;
             let unit_x = info.max.x - inset - units_w;
@@ -1200,10 +1218,12 @@ impl LiquidGlass {
                 ic.y + g.info_row + g.info_cap * 0.5,
             ];
             p.number(vec2(right, rows[0]), self.readouts.hp, 4, &value, None);
-            p.text(vec2(unit_x, rows[0]), "HP", &small);
-            p.text(vec2(label_x, rows[0]), "POWER", &small);
-            // Boost with one decimal: whole cells, a narrow point, then the tenth (no allocation).
-            let cell = p.fonts().tabular_cell(&value);
+            p.text(vec2(unit_x, rows[0]), "hp", &small);
+            p.text(vec2(label_x, rows[0]), "Power", &small);
+            // Boost with one decimal: whole cells, the point in half a cell of its own, then the
+            // tenth (no allocation). In less room the point touches the digit before it, and 16.0
+            // reads as 160 (Lead · Design, 2026-12-23).
+            let cell = p.fonts().set_width(0, &value);
             let tenths = self.readouts.boost_tenths;
             let (whole, tenth) = (tenths.abs() / 10, tenths.abs() % 10);
             let tenth_r = p.number(vec2(right, rows[1]), tenth, 1, &value, None);
@@ -1211,20 +1231,19 @@ impl LiquidGlass {
                 align: Align::Center,
                 ..value
             };
-            // The decimal point never moves or changes, so it is a static part: static ink.
-            let fixed_point = TextStyle {
-                align: Align::Center,
-                ..value
-            }
-            .paint(label_ink);
-            p.text(vec2(tenth_r.min.x - cell * 0.15, rows[1]), ".", &fixed_point);
-            let whole_r = p.number(vec2(tenth_r.min.x - cell * 0.3, rows[1]), whole, 2, &value, None);
+            p.text(vec2(tenth_r.min.x - cell * DECIMAL_ROOM * 0.5, rows[1]), ".", &point);
+            let whole_r = p.number(
+                vec2(tenth_r.min.x - cell * DECIMAL_ROOM, rows[1]),
+                whole,
+                2,
+                &value,
+                None,
+            );
             if tenths < 0 {
-                let digits = if whole >= 10 { 2.0 } else { 1.0 };
-                p.text(vec2(whole_r.max.x - cell * (digits + 0.3), rows[1]), "-", &point);
+                p.text(vec2(whole_r.min.x - cell * 0.5, rows[1]), "-", &point);
             }
-            p.text(vec2(unit_x, rows[1]), "PSI", &small);
-            p.text(vec2(label_x, rows[1]), "BOOST", &small);
+            p.text(vec2(unit_x, rows[1]), "psi", &small);
+            p.text(vec2(label_x, rows[1]), "Boost", &small);
         });
     }
 
@@ -1242,30 +1261,32 @@ impl LiquidGlass {
             let rpm_style = TextStyle::new(self.faces.metric, rpm_cap)
                 .paint(data_ink)
                 .align(Align::Right, VAlign::CapMiddle)
-                .tabular();
+                .tabular()
+                .tracking(p.fonts().tabular_tight(self.faces.metric));
             let rpm = self.readouts.rpm;
-            let rpm_label = TextStyle::new(self.faces.label, self.label_cap)
+            let rpm_label = TextStyle::new(self.faces.label, LABEL_CAP)
                 .paint(open_ink)
-                .tracking(self.tracking)
                 .align(Align::Left, VAlign::Baseline);
-            let label_w = p.measure("RPM", &rpm_label).width;
+            let label_w = p.measure("rpm", &rpm_label).width;
             let foot = vec2(g.speed.x, g.foot_y);
             // To the nearest 10, the last digit is always 0: a static part, so that cell is drawn
             // in the static ink and only the digits that change are bright.
             let rpm_cell = p.fonts().tabular_cell(&rpm_style);
-            let right = foot.x + (5.0 * rpm_cell - label_w - 10.0) * 0.5;
+            let right = foot.x + (4.0 * rpm_cell - label_w - 10.0) * 0.5;
             let zero_style = TextStyle { ..rpm_style }.paint(open_ink);
             let zero = p.number(vec2(right, g.foot_y), 0, 1, &zero_style, None);
             let tens = rpm / 10;
             if tens > 0 {
                 p.number(vec2(right - rpm_cell, g.foot_y), tens, 4, &rpm_style, None);
             }
-            p.text(vec2(zero.max.x + 10.0, g.foot_y + rpm_cap * 0.5), "RPM", &rpm_label);
+            p.text(vec2(zero.max.x + 10.0, g.foot_y + rpm_cap * 0.5), "rpm", &rpm_label);
             // The logo zone, with the wordmark at the label size so its strokes hold on OLED.
             let style = LogoStyle {
                 tint: open_ink,
                 text: open_ink.into(),
-                cap: self.label_cap,
+                cap: WORDMARK_CAP,
+                // TJX's logo stays under BOOST, the small live figure beside it.
+                own_light: QUIET_LOGO_LIGHT,
                 ..LogoStyle::new(self.faces.wide)
             };
             logo::draw(p, logo_zone(g), &self.logo, &style);
@@ -1323,12 +1344,11 @@ impl LiquidGlass {
             Piece::pill(g.side_rect(-1.0)).dome(g.side_rise(-1.0), g.side_base),
             Piece::pill(g.side_rect(1.0)).dome(g.side_rise(1.0), g.side_base),
         ];
-        // The upshift ripple: once the new gear has settled, a ring wave starts in the outer part
+        // The upshift ripple: after the first look at the new gear, a ring wave starts in the outer part
         // of the gear lens and runs out past its rim, so it wobbles the rim and not the numeral.
         let mut puck_glass = self.clear;
         if self.flex.running() {
-            let (entry_dy, _) = self.gear.entry();
-            if let Some(ripple) = upshift_ripple(g, self.flex.progress(), self.gear.gear(), entry_dy) {
+            if let Some(ripple) = upshift_ripple(g, self.flex.progress(), self.gear.gear()) {
                 puck_glass.ripple = ripple;
             }
         }
@@ -1575,13 +1595,15 @@ mod tests {
         for g in VIEWS {
             // The gear sits under the clear middle of its dome. Where the dome tilts less than
             // 22° it mirrors only the dark cone round the viewer (optics.md §7), so no
-            // reflection crosses the glyph (Saira Condensed 700 is about 0.56 cap wide).
+            // reflection crosses the glyph. In Manrope 700 the "2" is the digit that reaches
+            // furthest from its centre, 0.605 cap; "10" reaches 0.782 cap.
             let (clear, seen) = clear_zone(g.gear_rise, g.gear_r, g.gear_base);
-            let half_diag = ((g.gear_cap * 0.28).powi(2) + (g.gear_cap * 0.5).powi(2)).sqrt();
-            assert!(
-                half_diag <= seen,
-                "gear glyph {half_diag} under a clear zone that shows {seen} (radius {clear})"
-            );
+            for reach in [g.gear_cap * 0.605, g.gear_cap * TWO_DIGIT_GEAR * 0.782] {
+                assert!(
+                    reach <= seen,
+                    "gear glyph {reach} under a clear zone that shows {seen} (radius {clear})"
+                );
+            }
             // The dome magnifies: the glyph is seen 10% to 20% larger than it is drawn.
             let dome = Profile {
                 thickness: g.gear_rise,
@@ -1648,9 +1670,9 @@ mod tests {
             shown_on_black(data) >= 0.95 * DATA_LEVEL * shown_on_black(speed),
             "the data shows at its level"
         );
-        // Labels and readouts are at least `MIN_CAP` tall whatever the tokens say, and the rpm
+        // Labels and readouts are at least `MIN_LETTER` tall whatever the tokens say, and the rpm
         // readout, which sits in the open, at least `RPM_CAP`.
-        const { assert!(MIN_CAP >= 17.7 && RPM_CAP >= MIN_CAP) };
+        const { assert!(MIN_LETTER >= 17.7 && RPM_CAP >= MIN_LETTER) };
     }
 
     /// Where the sight line through the gear dome at surface radius `r` meets the plane under it,
@@ -1677,10 +1699,9 @@ mod tests {
 
     #[test]
     fn the_upshift_ripple_leaves_the_numeral_still() {
-        // Every glyph an upshift brings in (N, 1 to 9) fits this ink box in Saira Condensed 700,
-        // in caps from the cap middle: the widest is '4' (ink 21..451 of a 469 advance, cap 688),
-        // the tallest are the round digits (8 units past the cap and the baseline).
-        const INK: (f32, f32) = (0.315, 0.512);
+        // How far the glyphs an upshift brings in reach from the cap middle in Manrope 700, in
+        // caps: the "2" furthest of the digits. (N reaches 0.641, but only a standstill shows it.)
+        const REACH: f32 = 0.605;
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/design_tokens.json");
         let etas = Dispersion::SAPPHIRE.primaries();
         let dt = 1.0 / 240.0;
@@ -1689,7 +1710,7 @@ mod tests {
             Tokens::load(&file).expect("data/design_tokens.json loads"),
         ] {
             for g in VIEWS {
-                // 3 -> 4: the gear's entry and the flex start on the same frame, as in `update`.
+                // 3 -> 4: the new gear and the flex start on the same frame, as in `update`.
                 let mut gear = HeroGear::new(&t);
                 gear.update(Gear::Forward(3), 0.0, dt);
                 gear.update(Gear::Forward(4), 0.0, dt);
@@ -1699,11 +1720,9 @@ mod tests {
                 let (mut strongest, mut wobbling) = (0.0_f32, 0.0_f32);
                 while flex.running() {
                     let k = flex.progress();
-                    let (dy, scale) = gear.entry();
-                    let reach =
-                        ((INK.0 * g.gear_cap * scale).powi(2) + (dy.abs() + INK.1 * g.gear_cap * scale).powi(2)).sqrt();
+                    let reach = REACH * g.gear_cap;
                     let rise = g.gear_rise * (1.0 + FLEX * (PI * k).sin());
-                    if let Some(wave) = upshift_ripple(g, k, gear.gear(), dy) {
+                    if let Some(wave) = upshift_ripple(g, k, gear.gear()) {
                         let mut rim = 0.0_f32;
                         for i in 0..(g.gear_r * 4.0) as i32 {
                             let r = i as f32 * 0.25;
@@ -1736,8 +1755,7 @@ mod tests {
                 assert!(strongest > deg(5.0), "{}", strongest.to_degrees());
                 assert!(wobbling >= 0.12, "the rim wobbles for {wobbling} s");
                 // A two-character gear and a glyph coming in from above get no ripple.
-                assert!(upshift_ripple(g, 0.5, Gear::Forward(10), 0.0).is_none());
-                assert!(upshift_ripple(g, 0.5, Gear::Forward(4), -12.0).is_none());
+                assert!(upshift_ripple(g, 0.5, Gear::Forward(10)).is_none());
             }
         }
     }

@@ -1,13 +1,14 @@
 //! A dash's housing: the slab, bezel or wheel face round its display, which the driver can turn
 //! on or off per dash from the OSD (TJX, 2026-11-28: "have an option to turn the slab on and off
-//! in the osd").
+//! in the osd"; 2026-12-22, of a dash with its outside frame: "It doesn't always need a frame btw
+//! this does look cool as fuck though so always keep as an option").
 //!
 //! The choice is stored in the config key `Housing`, a JSON object from dash name to on or off
 //! (`"Housing": {"ValkyrieLmp1": false}`); a dash with no entry uses its default below. A dash
 //! that draws a housing:
 //!
 //! 1. adds its default to [`default_for`], one match arm (`Some(true)` for on, `Some(false)` for
-//!    off); the OSD shows its "Housing" row only for dashes listed there;
+//!    off); the OSD shows its "Outside frame" row only for dashes listed there;
 //! 2. reads [`shown`] in its `update` (`housing::shown(input.config, ClusterTheme::Mine)`), so a
 //!    change applies on the next frame, and draws the housing only when it is true; with the
 //!    housing off, everything else floats on OLED black;

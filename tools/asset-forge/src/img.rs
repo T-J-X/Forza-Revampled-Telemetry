@@ -211,6 +211,19 @@ pub fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Takes a light pass with three lamp groups in its red, green and blue apart: one neutral white
+/// picture per group, on black, to add over the plate in the lamp's colour (`hero::lens::channel`
+/// puts the groups in).
+pub fn split_groups(light: &Img) -> [Img; 3] {
+    [0, 1, 2].map(|group| {
+        Img::from_fn(light.w, light.h, 4, |x, y| {
+            let a = if light.c >= 4 { light.get(x, y, 3) } else { 1.0 };
+            let v = srgb_encode(srgb_decode(light.get(x, y, group)) * a);
+            [v, v, v, 1.0]
+        })
+    })
+}
+
 // ---------------------------------------------------------------- IO
 
 /// Loads any PNG or EXR into 0..1 floats (PNG values stay encoded; EXR is linear float).
@@ -630,6 +643,20 @@ pub fn neutral_luma(src: &Img, window: usize, spread: f32) -> Img {
     })
 }
 
+/// Lights a picture by `stops` (sRGB-encoded, straight alpha): the linear RGB is scaled, alpha is untouched.
+pub fn gain(img: &mut Img, stops: f32) {
+    let c = img.c;
+    if c < 3 || stops == 0.0 {
+        return;
+    }
+    let k = stops.exp2();
+    for px in img.data.chunks_exact_mut(c) {
+        for v in px.iter_mut().take(3) {
+            *v = srgb_encode(srgb_decode(*v) * k);
+        }
+    }
+}
+
 /// Soft-caps the baked highlights of a static OLED plate or sprite (straight alpha, sRGB-encoded):
 /// linear luminance above `knee` rolls off towards `cap` and never reaches it, and the hue is kept
 /// (the linear RGB is scaled). Alpha is untouched. Lead · Design's static-highlight rule (2026-12-15)
@@ -657,6 +684,42 @@ pub fn cap_highlights(img: &mut Img, knee: f32, cap: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gain_is_in_stops_of_light_and_leaves_alpha() {
+        let mut im = Img::from_fn(2, 1, 4, |x, _| {
+            [srgb_encode(0.1), srgb_encode(0.02), 0.0, 0.25 + 0.5 * x as f32]
+        });
+        gain(&mut im, 1.0);
+        for (c, want) in [(0, 0.2), (1, 0.04), (2, 0.0)] {
+            assert!((srgb_decode(im.get(0, 0, c)) - want).abs() < 1e-4, "{c}");
+        }
+        assert_eq!((im.get(0, 0, 3), im.get(1, 0, 3)), (0.25, 0.75));
+        let as_is = im.clone();
+        gain(&mut im, 0.0);
+        assert_eq!(im.data, as_is.data);
+    }
+
+    #[test]
+    fn three_lamp_groups_come_apart_as_neutral_light() {
+        // Red at half cover, green full, nothing in blue.
+        let light = Img::from_fn(2, 1, 4, |x, _| {
+            if x == 0 {
+                [srgb_encode(0.8), 0.0, 0.0, 0.5]
+            } else {
+                [srgb_encode(0.1), srgb_encode(0.6), 0.0, 1.0]
+            }
+        });
+        let [r, g, b] = split_groups(&light);
+        let at = |i: &Img, x: usize| {
+            assert_eq!(i.get(x, 0, 0), i.get(x, 0, 2));
+            assert_eq!(i.get(x, 0, 3), 1.0);
+            srgb_decode(i.get(x, 0, 1))
+        };
+        assert!((at(&r, 0) - 0.4).abs() < 1e-4 && (at(&r, 1) - 0.1).abs() < 1e-4);
+        assert!(at(&g, 0) == 0.0 && (at(&g, 1) - 0.6).abs() < 1e-4);
+        assert!(b.data.chunks(4).all(|p| p[..3] == [0.0; 3]));
+    }
 
     #[test]
     fn the_wrapping_box_blur_keeps_the_total_and_wraps_round_the_edges() {

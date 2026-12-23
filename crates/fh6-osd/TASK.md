@@ -1,19 +1,19 @@
 # OSD: what to do now
 
-State checked on 2026-12-22 at 21:55 UTC, with `origin/main` at `6acf8631` and #245 ready for the merge train; on `main` this page means that it has merged. Look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
+State checked on 2026-12-23 at 00:16 UTC, with `origin/main` at `a1e9726f` and #281 on its way to the merge train; on `main` this page means that it has merged. Look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
 
 ## Now
 
 | Field | Value |
 |---|---|
-| Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184), the Face light row (#213), holds you can stop (#218), fewer presses and the short words of Fit factory dash (#238) and, with this page, first visits that do not hold the menu (#245) |
-| Branch | `claude/osd-first-visit` (#245) ends with its merge. The next item starts a branch of its own from `main` |
+| Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184), the Face light row (#213), holds you can stop (#218), fewer presses and the short words of Fit factory dash (#238), first visits that do not hold the menu (#245) and, with this page, TJX's own logo in Logo shows and the row Outside frame (#281) |
+| Branch | `claude/osd-own-logo` (#281) ends with its merge. Next is `claude/osd-letter-spacing` (item 14): its code and tests are done, and it owes its start times, its pages and its pull request |
 | Board at work | None. The next one is for item 6, the controls that belong to the menu |
-| Installed in the game folder | `main` at `12c80a33`, put there on 2026-12-22 at 19:13 UTC. It has everything above but #245 |
+| Installed in the game folder | `main` at `4dcb523b`, put there on 2026-12-22 at 23:57 UTC. It has everything above but #281; the merge train makes the next version by itself |
 
 ## Next action
 
-TJX wants "the osd ready" first (2026-12-22, 16:10), and that list is done with #245: fewer presses, Left puts it back, the slow start's shader and first visits. Items 5 to 12 come after the first new dashes (Project Lead, 16:11). Until then: item 13 for every dash that merges, and on a quiet PC the runs that item 4 still owes and the letter spacing of item 14.
+TJX wants "the osd ready" first (2026-12-22, 16:10), and that list is done with #245: fewer presses, Left puts it back, the slow start's shader and first visits. TJX's logo and the row Outside frame came on top of it (Project Lead, 22:16 and 22:28; #281). Items 5 to 12 come after the first new dashes (Project Lead, 16:11). Until then: item 13 for every dash that merges, and on a quiet PC the runs that item 4 still owes and the letter spacing of item 14.
 
 **Done when** the lines of the item at hand are met, GitHub's `check` run is green on the exact head and the coordinator has the `ready` row. A merge goes with the merge train (`D:\FH6\orchestrators\merge-train\README.md`).
 
@@ -51,7 +51,7 @@ Round 1's spec: 100, 115 or 130 % on the Controls tab (WCAG 1.4.4). 100 % is for
 
 ### 12. Defects and old records
 Lane: a build slot
-`docs/PROGRESS.md`: 14 (ESC on open is judged on a packet up to 250 ms old, and a face counts as loaded even when the glyph atlas was full), 19 (Power units changes nothing on LiquidGlass and PorscheAnalog), 20 (an OSD edit in a `--cluster` run saves the forced dash); 22 is fixed in the code but not struck. `docs/design/OSD.md` still measures its contrast for 2.2 m, not for the 1 m TJX sits at. The 18 pictures in `docs/design/osd/` are from 2026-11-28; `docs/design/PENPOT.md` does not list `09 · OSD next`. **Done when** each defect is fixed with a test or struck with the reason, and each record matches `main`. Three more from #238: a calibration that failed after the menu was closed shows only when the menu is opened again; with a `car_profiles.json` that cannot be read (an edit by hand) Fit factory dash says "press Right again", which cannot help, so it needs a sentence of its own from Lead · Design; and Relearn is lost when the app is quit while the menu is still open, because the learned revs are forgotten when it closes (`OsdHost::closed`, then the `fh6-shift-save` thread, which looks every 2 s).
+`docs/PROGRESS.md`: 14 (ESC on open is judged on a packet up to 250 ms old, and a face counts as loaded even when the glyph atlas was full), 19 (Power units changes nothing on LiquidGlass and PorscheAnalog), 20 (an OSD edit in a `--cluster` run saves the forced dash); 22 is fixed in the code but not struck. `docs/design/OSD.md` still measures its contrast for 2.2 m, not for the 1 m TJX sits at. The 18 pictures in `docs/design/osd/` are from 2026-11-28; `docs/design/PENPOT.md` does not list `09 · OSD next`. **Done when** each defect is fixed with a test or struck with the reason, and each record matches `main`. Three more from #238: a calibration that failed after the menu was closed shows only when the menu is opened again; with a `car_profiles.json` that cannot be read (an edit by hand) Fit factory dash says "press Right again", which cannot help, so it needs a sentence of its own from Lead · Design; and Relearn is lost when the app is quit while the menu is still open, because the learned revs are forgotten when it closes (`OsdHost::closed`, then the `fh6-shift-save` thread, which looks every 2 s). Two more from the change panel of #281: "Custom name" stays at full light under "TJX logo", although no dash shows the name beside the logo then, so draw it as a quiet row; and the menu's small card of the Bonnet Line shows its gear and its logo but no speed. From its HMI seat, words that need Lead · Design's yes: with no custom name, Name and Brand + name show the car's brand, and the help line does not say so ("No custom name yet: the car's brand shows"); under "TJX logo" nothing says why the name is gone ("Right opens the keyboard. Name and Brand + name show it"); and "Off: the cluster floats on black" is not true in Valkyrie LMP1's hood view ("floats over the road"). And a gate: the Face light check of `dash_gates` drawn once more with TJX's logo.
 
 ### 13. Every newly merged dash, and Steady
 Lane: the 3070
@@ -60,7 +60,7 @@ TJX, 2026-11-29 (AGENTS.md): the new dash's thumbnail fills the card, its name f
 ### 14. The slow start
 Lane: a build slot, the light lane
 The long part is gone since 2026-12-22 17:52. The fragment part of `shape.wgsl` took DX12's old compiler (FXC) 17 to 27 s at every start, because it copies a function in at every call and `optic_glass` calls `glass_field` five times. Microsoft's newer one takes 1.4 s, and a frame costs 4 % less GPU time on average over 17 scenes (`D:\FH6\osd\slow-start\FRAME-TIMES.md`). wgpu takes it when `dxcompiler.dll` lies beside the program or on the PATH and the old one when it does not. The file is not in git: the Project Lead's scripts put it there. A start that takes half a minute again means that the file is missing.
-Left, asked for by Lead · Efficiency on 2026-12-22: the letter spacing of all 175 faces (`kerning_in_parallel` in `crates/fh6-kit/src/text.rs`) is worked out at every start, 0.2 to 1.6 s, for every kit render and test on the card too. **Done when** a face's spacing is worked out once, in advance or when the face is first used, the goldens are the same byte for byte, `dash_gates` finds no allocation in a warm frame, and the start time before and after is written down.
+Left, asked for by Lead · Efficiency on 2026-12-22: the letter spacing of all 175 faces (`kerning_in_parallel` in `crates/fh6-kit/src/text.rs`) is worked out at every start, 0.2 to 1.6 s, for every kit render and test on the card too. The code is on `claude/osd-letter-spacing` since 2026-12-22: a face's spacing is worked out when the face is first used. **Done when** a face's spacing is worked out once, in advance or when the face is first used, the goldens are the same byte for byte, `dash_gates` finds no allocation in a warm frame, and the start time before and after is written down.
 
 ## While you wait
 
