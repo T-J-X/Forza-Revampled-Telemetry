@@ -84,7 +84,7 @@ Done when: every closing line is answered, orch-psychedelic has run the panel, e
 
 ## While you wait
 
-- Draft `HANDOVER.md` from the closing list of `CLUSTER_PROMPT.md`, with the numbers that hold already.
+- `HANDOVER.md` is a draft since 2026-12-23: every line that says "open" needs its evidence.
 - Make the pictures of the six states from the real plate as soon as its files are there (item 1 of "Next action").
 
 ## Gaps in shared code (for the handover)

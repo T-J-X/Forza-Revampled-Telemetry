@@ -59,3 +59,10 @@ Drafts for board r1.3. The throw now has 2,400 grains instead of 600: F24 of iss
 
 ### 2026-12-22 · Board r1.3
 22:05 to 22:56 UTC. The sand got a fourth lamp, a soft box over the driver, and more grains, because the bars from left to right read only 1.6:1 at the glance; they read 1.9 now, and the cap of 0.20 does not allow more. Board r1.3 went into Penpot with that sand: limiter over shift 0.71 and 0.70 of the ring's light (r1.2: 1.16 and 1.11), marker 30 x 19 px. The unlit "1" read 2.1:1 at idle, so the rev numerals grew from 28 px Bold to 32 px ExtraBold, 2.5:1. R0 asked at 22:55. Then `flight.rs`: all flights fall under one gravity, so a hop of 9 px lasts about 0.065 s and a band change takes four or five of them in the board's 0.3 s, where the board drew three slow ones. The dash no longer replays a throw after a pause or the OSD (F27).
+
+### 2026-12-23 · Board r1.3 in code, the motion seen, the sand out of ComfyUI
+00:00 to 01:30 UTC. `bfe816d1` to `19d1660e`. Lead · Design passed board r1.3 on 2026-12-22 at 23:08 and the hood's pane of black glass on 2026-12-23 at 00:30; both are in code. The second plate render waits in the card's line since 23:50.
+
+The first look at the motion showed flying sand two to four times as bright as sand at rest, and the flash audit said no. A streak now hides what is behind it and thins out with its length. The limiter breaks off a band change. The ring's bloom fell from 0.8 to 0.3, which is the board's glow. Each of the 34 findings of issue 106 has its line in `RESEARCH.md` section 22.
+
+Found on the way: nothing drew the ComfyUI sand macro, against the shared rule that each dash shows one ComfyUI asset. Every grain on the plate now has the face of one of its grains (`quartz.rs`). GitHub on `e8cade3d`: all green (run 51214905179).
