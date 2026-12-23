@@ -327,7 +327,7 @@ R0 said yes on 2026-12-22 to the print at one constant 0.45 and to the strobe on
 - The MFD: its charcoal housing at the left, 452 x 265 px, x -720 to -269 and y -179 to 85. There are 14 px of black between the two.
 - Both stay inside the cockpit envelope of 1440 x 560.
 
-**What it stands on.** The scrim's plate covers the factory dials on every car. On a carbon finish the case gets a dark gap of 2 px round its outline and a soft shadow below it, as Bosch DDU, Valkyrie LMP1 and Retro Cyber do ([SCRIM_FIT.md](../../../../../docs/design/SCRIM_FIT.md), section 2c). This dash has two outlines, so the scrim needs both.
+**What it stands on.** The scrim's plate covers the factory dials on every car. On a carbon finish the case gets a dark gap of 2 px round its outline and a soft shadow below it, as Bosch DDU, Valkyrie LMP1 and Retro Cyber do ([SCRIM_FIT.md](../../../../../docs/design/SCRIM_FIT.md), section 2c). This dash has two outlines, so the scrim needs both; since 2026-12-23 it stands on black in one outline round the two (`spec.md`).
 
 **On and off.** The driver can turn a housing off in the OSD. With it off, panel, shroud, hood and the MFD's housing with its keys and joystick go; the dials, the screen, the REV. LED and the logo stay and float on black. On is the default.
 
