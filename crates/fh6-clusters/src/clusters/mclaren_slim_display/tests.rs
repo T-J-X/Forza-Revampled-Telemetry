@@ -88,6 +88,36 @@ fn the_welcome_unfold_plays_once_on_the_first_race_start_and_never_on_unpause() 
 }
 
 #[test]
+fn preview_shows_the_selected_face_without_spending_the_first_race_welcome() {
+    let dt = 1.0 / 60.0;
+    let welcomed = AtomicBool::new(false);
+    let mut f = Folder::new();
+    for _ in 0..45 {
+        f.update(false, Mode::Full, &welcomed, dt);
+        let preview = f.displayed(true);
+        assert!(!preview.moving() && (preview.position() - 1.0).abs() < 1e-6);
+        assert!(f.displayed(false).position() < 1e-6);
+    }
+    assert!(!welcomed.load(Ordering::Relaxed));
+    f.update(true, Mode::Full, &welcomed, dt);
+    assert!(f.displayed(false).opening());
+    assert!(welcomed.load(Ordering::Relaxed));
+}
+
+#[test]
+fn preview_respects_slim_mode_and_leaves_the_live_fold_alone() {
+    let welcomed = AtomicBool::new(true);
+    let mut f = Folder::new();
+    f.update(true, Mode::Full, &welcomed, 0.016);
+    f.update(false, Mode::Slim, &welcomed, 0.016);
+    let live = f.fold;
+    assert!(live.moving());
+    assert!(f.displayed(true).position() < 1e-6);
+    assert!(!f.displayed(true).moving());
+    assert_eq!(f.displayed(false), live);
+}
+
+#[test]
 fn the_driver_setting_folds_and_unfolds_and_reverses_mid_move() {
     let welcomed = AtomicBool::new(true);
     let dt = 1.0 / 60.0;

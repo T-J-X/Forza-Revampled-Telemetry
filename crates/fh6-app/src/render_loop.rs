@@ -1638,6 +1638,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             .update_with_revs(data, &cfg, &lp.resources.tokens, &car_revs, update_dt);
         // The trip of the last real packet: under the OSD's dyno the live view keeps its figures.
         signals.trip = frame.trip;
+        signals.dyno = synthetic;
         let now = Now {
             data,
             signals: &signals,

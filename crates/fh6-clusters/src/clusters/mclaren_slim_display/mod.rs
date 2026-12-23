@@ -264,7 +264,7 @@ impl MclarenSlimDisplay {
     /// The fold's state, for tests and the review sequence.
     #[must_use]
     pub fn fold_position(&self) -> f32 {
-        self.folder.fold.position()
+        self.folder.displayed(self.sig.dyno).position()
     }
 
     fn phase(&self) -> Phase {
@@ -312,6 +312,16 @@ impl Folder {
             mode: Mode::Full,
             fresh: true,
             race_on: false,
+        }
+    }
+
+    /// The menu's dyno shows the selected face even before the first race.
+    /// Keep the motor and its one-time welcome independent of the preview.
+    fn displayed(&self, dyno: bool) -> Fold {
+        if dyno {
+            Fold::at(self.mode.target())
+        } else {
+            self.fold
         }
     }
 
@@ -391,7 +401,8 @@ impl Cluster for MclarenSlimDisplay {
     }
 
     fn animating(&self) -> bool {
-        self.folder.fold.moving() || (self.strobe.running() && self.limiter_style != LimiterStyle::Steady)
+        self.folder.displayed(self.sig.dyno).moving()
+            || (self.strobe.running() && self.limiter_style != LimiterStyle::Steady)
     }
 }
 
@@ -570,7 +581,7 @@ impl MclarenSlimDisplay {
         let xr = self.x_of(rpm);
         key_line(p, vec2(xr, y - 8.0), vec2(xr, y + 26.0), 3.0, Color::WHITE);
         // The hinge glows while the body moves.
-        if self.folder.fold.moving() {
+        if self.folder.displayed(self.sig.dyno).moving() {
             let ky = self.body_scale();
             let a = (0.9 - 0.7 * ky).clamp(0.0, 1.0);
             p.fill(
@@ -582,14 +593,15 @@ impl MclarenSlimDisplay {
 
     /// The body's projected height share at this motor angle.
     fn body_scale(&self) -> f32 {
-        let (y, _) = fold::project(BODY_H, BODY_H, self.folder.fold.theta());
+        let (y, _) = fold::project(BODY_H, BODY_H, self.folder.displayed(self.sig.dyno).theta());
         (y / BODY_H).max(0.0)
     }
 
     /// The body below the hinge, under the fold's projection.
     fn draw_body_folded(&self, p: &mut Painter<'_>, w: [f32; 3]) {
-        let theta = self.folder.fold.theta();
-        if !self.folder.fold.moving() && theta >= 89.9 {
+        let motor = self.folder.displayed(self.sig.dyno);
+        let theta = motor.theta();
+        if !motor.moving() && theta >= 89.9 {
             return;
         }
         let sy = self.body_scale();
@@ -601,7 +613,7 @@ impl MclarenSlimDisplay {
         if alpha <= 0.003 {
             return;
         }
-        let still = !self.folder.fold.moving() && theta <= 0.01;
+        let still = !motor.moving() && theta <= 0.01;
         p.scoped(|p| {
             if !still {
                 p.translate(vec2(0.0, FOLD_Y));
@@ -609,16 +621,16 @@ impl MclarenSlimDisplay {
                 p.translate(vec2(0.0, -FOLD_Y));
                 p.set_opacity(alpha);
             }
-            if self.folder.fold.moving() {
+            if motor.moving() {
                 // The fold-only face (Lead · Design, 2026-12-15): faded to 0 by the unfold's end.
-                let u = self.folder.fold.unfold_progress();
+                let u = motor.unfold_progress();
                 let fade = 1.0 - smoothstep(0.75, 1.0, u);
                 self.sprites.draw_face(p, FOLD_Y, 1.0, fade);
             }
             self.draw_body(p, w);
-            if self.folder.fold.opening() {
+            if motor.opening() {
                 // The ghost sweep: the needle's trail runs 0 → top and back while it opens.
-                let u = self.folder.fold.unfold_progress();
+                let u = motor.unfold_progress();
                 let lit = (core::f32::consts::PI * (1.3 * u).min(1.0)).sin();
                 if lit > 0.01 {
                     p.fill(

@@ -960,6 +960,7 @@ impl Live {
         let data = self.dyno.tick(DT);
         let mut signals = self.smoother.update(&data, cfg, tokens, DT);
         signals.trip = trip_so_far(&data);
+        signals.dyno = true;
         let input = FrameInput {
             telemetry: &data,
             signals: &signals,

@@ -2,6 +2,9 @@
 
 ## Now
 
+- 23 December. The menu dyno now shows the selected Full or Slim position even before the first drive. The app and preview host label simulated data separately. The packet's race flag and the first-drive welcome stay independent of the menu. The Full preview and thumbnail show the body and speed. In a 3840 × 2160 comparison the explicitly selected Slim preview had no pixels over ΔE 3 against the previous strip.
+- All 62 McLaren tests, 19 shared dash gates and cluster Clippy passed locally. The two new tests cover a preview before the first race, the welcome after it and Slim while the real hinge is in motion. This change does not adopt the new hardware renders or settle their pending asset review.
+
 - 23 December, 10:46 UTC. The 1544b499 archive preserves all twelve 16-bit high resolution images and four editable Blender files. All four reopened with three scenes, a packed centre image and their complete shift board. The Sport relief showed a stepped windscreen and intakes.
 - All 23 recipe tests and Clippy passed for the new cut profiles. The 26,962 faces have consistent winding. All six replacement images passed local preflight with zero flat blocks, peak 0.338 and p95 at most 0.040. The lowest of their 18 ring ratios was 8.07. At display size no alpha sample changed. The greatest difference in linear luminance beyond the car box was under 0.0036. The other 34 keys stay as measured in full127. See review/codex-5k-20261223/optical390 and detail397.png.
 
