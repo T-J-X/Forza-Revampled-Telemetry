@@ -1,4 +1,4 @@
-//! How AmgMbuxClassic is drawn: the light and the print of board v4.1. Every size, place and level
+//! How AmgMbuxClassic is drawn: the light and the print of board v4.2. Every size, place and level
 //! is the board's; what belongs to a scale is in [`super::geom`].
 //!
 //! The board blends its opacities in sRGB and the kit blends in linear light, so a board opacity
@@ -19,8 +19,8 @@ use fh6_core::{FaceLight, LogoZone};
 use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Affine, Align, Cap, Color, Gear, Gradient, ImageId, ImagePaint, Paint, Painter, Palette, Rect, Shadow, Shape,
-    SpeedUnit, StackStr, Stroke, TextStyle, Vec2,
+    vec2, Affine, Align, Cap, Color, Gear, Gradient, ImageId, ImagePaint, Logo, Paint, Painter, Palette, Rect, Shadow,
+    Shape, SpeedUnit, StackStr, Stroke, TextStyle, Vec2,
 };
 use std::fmt::Write as _;
 
@@ -42,16 +42,16 @@ const LOGO_TOP: f32 = 0.34;
 const LOGO_DEPTH: u8 = 8;
 const LOGO_GAP: f32 = 5.0;
 const LOGO_BORDER: f32 = 29.0 / 1024.0;
+/// TJX's own logo, by the name it has in the index.
+const OWN_LOGO: &str = "TJX";
 /// The kit's gradients hold this many stops.
 pub(super) const STOPS: usize = 8;
-/// The gear's middle in its dial, and its font size. A 10 is set smaller: at the size of one figure
-/// its corners would reach the needle.
+/// The gear's middle in its dial, and its font size: capitals of 121 px. A 10 is set smaller and its
+/// two figures closer (em), or its corners would stand in the needle.
 const GEAR_Y: f32 = -10.0;
-const GEAR_SIZE: f32 = 170.0;
-const GEAR_SIZE_OF_TWO: f32 = 150.0;
-/// A new gear slides in over this share of the tokens' 24 px. Over all of it, it would cover the word
-/// under it, or the one over it on the way down.
-const GEAR_SLIDE: f32 = 0.2;
+const GEAR_SIZE: f32 = 165.0;
+const GEAR_SIZE_OF_TWO: f32 = 146.0;
+const GEAR_TRACKING_OF_TWO: f32 = -0.04;
 /// The words in the dials: their font size, and where the speed's unit stands, "x1000/min" over the
 /// gear and "gear" under it.
 const UNIT_SIZE: f32 = 22.0;
@@ -263,15 +263,20 @@ pub(super) fn turned(p: &mut Painter<'_>, deg: f32, f: impl FnOnce(&mut Painter<
     });
 }
 
-/// `style` slanted, and where its middle goes so that the slant leaves it at `at`.
-fn slanted(at: Vec2, style: TextStyle) -> (Vec2, TextStyle) {
-    let style = TextStyle { slant: SLANT, ..style };
-    (vec2(at.x - SLANT * style.cap * 0.5, at.y), style)
+/// What `f` draws round its origin, at `at` and leaning about that height: a line centred there stays
+/// centred.
+fn leaning(p: &mut Painter<'_>, at: Vec2, f: impl FnOnce(&mut Painter<'_>)) {
+    p.scoped(|p| {
+        p.translate(at);
+        p.transform(&Affine::skew_x(-SLANT));
+        f(p);
+    });
 }
 
 fn slanted_text(p: &mut Painter<'_>, at: Vec2, text: &str, style: TextStyle) {
-    let (at, style) = slanted(at, style);
-    p.text(at, text, &style);
+    leaning(p, at, |p| {
+        p.text(Vec2::ZERO, text, &style);
+    });
 }
 
 /// A rule 2 px high on black that fades evenly from `x` towards `end`.
@@ -308,17 +313,18 @@ fn centred_as(v: i64) -> i64 {
 /// The digital speed as the board sets it, its figures close together. Equal cells would leave holes
 /// round every 1 in a face this wide.
 fn draw_speed(p: &mut Painter<'_>, at: Vec2, v: i64, style: TextStyle) {
-    let (at, style) = slanted(at, style);
     let mut text = StackStr::<24>::new();
     let _ = write!(text, "{}", centred_as(v));
-    let left = at.x - p.fonts().measure(text.as_str(), &style).width * 0.5;
+    let left = p.fonts().measure(text.as_str(), &style).width * -0.5;
     text.clear();
     let _ = write!(text, "{v}");
     let style = TextStyle {
         align: Align::Left,
         ..style
     };
-    p.text(vec2(left, at.y), text.as_str(), &style);
+    leaning(p, at, |p| {
+        p.text(vec2(left, 0.0), text.as_str(), &style);
+    });
 }
 
 /// The two layers of a scale's numerals: the needle lies between them.
@@ -400,18 +406,16 @@ impl AmgMbuxClassic {
         }
     }
 
-    /// The gear, with the tokens' gear-change motion between the two words round it.
+    /// The gear, in the leaning letters of its dial. A new one stands whole and in its place on its
+    /// first frame.
     fn draw_gear(&self, p: &mut Painter<'_>) {
-        let (slide, grow) = self.gear.entry();
         let label = self.sig.gear.label();
+        let (size, tracking) = gear_setting(label);
         let style = self
             .own_or_users(p, self.faces.gear)
-            .at(gear_size(label), self.inks.live);
-        p.scoped(|p| {
-            p.translate(vec2(0.0, GEAR_Y + GEAR_SLIDE * slide));
-            p.scale(grow);
-            p.text(Vec2::ZERO, label, &style);
-        });
+            .at(size, self.inks.live)
+            .tracking(tracking);
+        slanted_text(p, vec2(0.0, GEAR_Y), label, style);
     }
 
     /// The hairlines behind a scale: grey ones ahead of the needle, and red ones up to it that glow
@@ -718,7 +722,7 @@ impl AmgMbuxClassic {
         };
         for (i, letter) in STRIP.iter().enumerate() {
             let style = if i == now {
-                self.faces.gear.at(42.0, ink.live)
+                self.faces.print[1].at(42.0, ink.live)
             } else {
                 self.bold_face().at(33.0, ink.print)
             };
@@ -734,16 +738,10 @@ impl AmgMbuxClassic {
         let at = logo::draw(p, LOGO, &self.logo, &style);
         // Without the picture's texture its name stands there instead, and names have no mirror image.
         let loaded = |image: &ImageId| p.images().source_size(*image).is_some();
-        if let Some(image) = self.logo_alone().filter(loaded) {
+        let logo = &self.logo;
+        if let Some(image) = logo.image.filter(|_| shows_in_the_floor(logo)).filter(loaded) {
             mirror_logo(p, image, at, ink.logo);
         }
-    }
-
-    /// The car's logo when it stands in its zone as a picture, without a driver's name.
-    fn logo_alone(&self) -> Option<ImageId> {
-        let logo = &self.logo;
-        let named = logo.zone != LogoZone::Brand && !logo.custom_name.trim().is_empty();
-        logo.image.filter(|_| !logo.loading && !named)
     }
 
     /// The driver's own font at `face`'s size, or `face` itself.
@@ -814,12 +812,12 @@ fn tread(p: &mut Painter<'_>, light: Paint, dark: Paint) {
     }
 }
 
-/// The font size of a gear's label.
-fn gear_size(label: &str) -> f32 {
+/// The font size of a gear's label, and its tracking.
+fn gear_setting(label: &str) -> (f32, f32) {
     if label.len() > 1 {
-        GEAR_SIZE_OF_TWO
+        (GEAR_SIZE_OF_TWO, GEAR_TRACKING_OF_TWO)
     } else {
-        GEAR_SIZE
+        (GEAR_SIZE, 0.0)
     }
 }
 
@@ -838,6 +836,14 @@ fn floor_light(foot: f32, light: Color, dark: Color) -> (Gradient, Gradient) {
         .fold(fall(), |g, &t| g.stop(t, thin(light, FLOOR_TOP * (1.0 - t))));
     let dark = fall().stop(0.0, dark).stop(0.6, dark).stop(1.0, Color::TRANSPARENT);
     (light, dark)
+}
+
+/// Whether a logo's picture shows again in the display's floor: a car's own does, where it stands in its
+/// zone alone. A driver's name has no mirror image, and TJX's logo has none: its foot is the tip of one
+/// letter, which would lie there like dirt.
+fn shows_in_the_floor(logo: &Logo) -> bool {
+    let named = logo.zone != LogoZone::Brand && !logo.custom_name.trim().is_empty();
+    !logo.loading && !named && logo.brand_name != OWN_LOGO
 }
 
 /// The foot of the logo `image`, drawn at `at`, in the display's floor: the car shows its AMG
@@ -867,7 +873,6 @@ fn logo_foot(at: Rect) -> f32 {
 mod tests {
     use super::super::PALETTE_KEY;
     use super::*;
-    use crate::common::GearGlyph;
     use fh6_kit::Tokens;
     use std::path::Path;
 
@@ -886,41 +891,37 @@ mod tests {
             .all(|(a, b)| (i32::from(*a) - i32::from(b)).abs() <= within)
     }
 
-    /// On its first frame a new gear stands 1.12 times as large and off its place, and still clear of
-    /// the word over it and the word under it.
+    /// The gear stands 10 px clear of the word over it and of the word under it at least.
     #[test]
-    fn a_new_gear_never_covers_the_words_round_it() {
-        // Saira's capitals are 0.70 of its size, in every width.
+    fn the_gear_stands_clear_of_the_words_round_it() {
+        // Saira's capitals are 0.70 of its size at most.
         let half = |size: f32| 0.35 * size;
-        let (over, under) = (UNIT_OVER_Y + half(UNIT_SIZE), UNIT_UNDER_Y - half(UNIT_SIZE));
-        for (from, to) in [(3, 4), (4, 3)] {
-            let mut gear = GearGlyph::new(&Tokens::default());
-            gear.snap(Gear::Forward(from));
-            gear.update(Gear::Forward(to), 0.0);
-            let (slide, grow) = gear.entry();
-            assert!(slide.abs() > 23.9 && grow > 1.119);
-            let (middle, half) = (GEAR_Y + GEAR_SLIDE * slide, half(GEAR_SIZE) * grow);
-            assert!(middle - half > over + 0.5, "{from} to {to}: over the word above");
-            assert!(middle + half < under - 0.5, "{from} to {to}: over the word below");
-        }
+        let over = GEAR_Y - half(GEAR_SIZE) - (UNIT_OVER_Y + half(UNIT_SIZE));
+        let under = UNIT_UNDER_Y - half(UNIT_SIZE) - (GEAR_Y + half(GEAR_SIZE));
+        assert!(over.min(under) * K > 10.0, "{over} over it, {under} under it");
     }
 
-    /// The needle starts at [`NEEDLE_IN`] and turns round the gear.
+    /// The needle turns round the gear. Its sprite begins at [`NEEDLE_IN`] and comes up slowly, so where
+    /// a gear's corner stands there is an eighth of its light at most.
     #[test]
-    fn no_gear_reaches_the_needle() {
-        // The corner of its ink that is farthest from the dial's middle, measured on Saira
-        // Condensed 800 round the label's own middle, in font sizes.
+    fn no_gear_stands_in_the_needle() {
+        // The corner of its ink that is farthest from the dial's middle, measured on Saira 600 at its
+        // slant and tracking, round the label's own middle, in font sizes.
         for (label, corner) in [
-            ("7", vec2(0.198, 0.338)),
-            ("N", vec2(0.216, 0.338)),
-            ("10", vec2(0.387, 0.264)),
+            ("5", vec2(0.293, 0.345)),
+            ("6", vec2(0.324, 0.332)),
+            ("7", vec2(0.336, 0.344)),
+            ("N", vec2(0.371, 0.344)),
+            ("10", vec2(0.467, 0.308)),
         ] {
-            let size = gear_size(label);
+            let (size, _) = gear_setting(label);
             let reach = vec2(corner.x * size, GEAR_Y.abs() + corner.y * size).length();
-            assert!(reach < NEEDLE_IN - 2.5, "{label}: {reach}");
+            let needle = ((reach - NEEDLE_IN) / 56.0).max(0.0).powf(1.3);
+            assert!(needle < 0.125, "{label}: {reach}, {needle}");
         }
-        assert_eq!(gear_size(Gear::Forward(10).label()), GEAR_SIZE_OF_TWO);
-        assert_eq!(gear_size(Gear::Forward(9).label()), GEAR_SIZE);
+        let two = (GEAR_SIZE_OF_TWO, GEAR_TRACKING_OF_TWO);
+        assert_eq!(gear_setting(Gear::Forward(10).label()), two);
+        assert_eq!(gear_setting(Gear::Forward(9).label()), (GEAR_SIZE, 0.0));
     }
 
     /// The board's own colours come out of the AMG palette.
@@ -1003,6 +1004,27 @@ mod tests {
             assert!(LOGO.center().y < foot && foot < at.max.y, "{size:?}");
             assert!(foot + LOGO_GAP + f32::from(LOGO_DEPTH) < bottom, "{size:?}");
         }
+    }
+
+    #[test]
+    fn only_a_cars_logo_shows_again_in_the_floor() {
+        let car = Logo {
+            brand_name: "Mercedes-AMG".into(),
+            ..Logo::default()
+        };
+        assert!(shows_in_the_floor(&car));
+        let own = Logo {
+            brand_name: OWN_LOGO.into(),
+            ..car.clone()
+        };
+        assert!(!shows_in_the_floor(&own));
+        let named = Logo {
+            custom_name: "Night Shift".into(),
+            zone: LogoZone::Both,
+            ..car.clone()
+        };
+        assert!(!shows_in_the_floor(&named));
+        assert!(!shows_in_the_floor(&Logo { loading: true, ..car }));
     }
 
     #[test]

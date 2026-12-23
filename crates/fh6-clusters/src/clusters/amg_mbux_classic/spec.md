@@ -2,7 +2,7 @@
 
 Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 61) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
-## As built (board v4.1, 2026-12-23)
+## As built (board v4.2, 2026-12-23)
 
 The brief below is where this dash started. The approved board replaced its starting layout with what the photos of the car show and with what must read first at a glance. Every departure has its reason in [RESEARCH.md](RESEARCH.md), "Deliberate changes" and section 9. What changed against the brief:
 
@@ -10,10 +10,10 @@ The brief below is where this dash started. The approved board replaced its star
 - There is no upshift bar. The rev counter's own red zone carries the revs: three steps, one hot block at the shift point with a warm bar under the gear, and a small block just past the limiter that flashes.
 - The centre page is the Trip page, or the Classic menu until the car first moves. It is open: two thin lines and a dusk landscape that runs on behind both dials, no frame.
 - What stands round the picture is metal: a satin frame with black cover glass, and for each dial a machined rim over a well. All of it is one Blender scene in the light of TJX's film. The driver can switch the outside frame off; the dials keep their rims.
-- The needle is a blade of glowing acrylic that lights the face, the well and the rim's lip round its tip. Over the upper half of each dial lies a clear pane that mirrors the landscape (ComfyUI).
+- The needle is a blade of glowing acrylic that lights the face and the well. Its point is a star on the rim's lip, and the lip is red to both sides of it. Over the upper half of each dial lies a clear pane that mirrors the landscape (ComfyUI).
 - The small gauges hold fuel and tyre temperature, both decoded from the packet, not boost and throttle.
-- What stands on the display's floor shows again under itself, as on the car: the two symbols and the logo, a third of their own light at the top and gone after 8 px.
-- The type is Saira (numerals, units, the gauges' marks), Saira Condensed (gear, labels) and Saira Semi Condensed (trip figures).
+- What stands on the display's floor shows again under itself, as on the car: the two symbols and a car's logo, a third of their own light at the top and gone after 8 px. TJX's own logo and a driver's name stand alone.
+- The type is Saira (numerals, speed, gear, units, the gauges' marks; all of it leans 15 degrees), Saira Condensed (labels, P R N D) and Saira Semi Condensed (trip figures).
 
 ## The brief
 

@@ -27,10 +27,10 @@ Recipe `tools/asset-forge/src/recipes/amg_mbux_classic.rs` with `scene.rs` (mate
 | Faces (two) | dark satin with fine rays, [.03, .039, .057] | disc of 218 at z -12, under the navy picture | rays only where the light is, black under the figures |
 | Gauge rods (two) | piano black glass, half width 2.75 at 221 | in the rim's open foot, 32.8 degrees to each side, three marks | the kit's light fits it |
 | Landscape | a picture, not a part | ComfyUI over the recipe's sketch, seed in the ledger; behind page and dials; the metal's shadow falls on it | the page's figures keep 4.5:1; no edge of the picture shows |
-| Needle | clear acrylic that glows, in white | a blade 8 px over the face, two texels per px; its file is tinted by the palette | no flank brighter than the other, no end cut square |
+| Needle | clear acrylic that glows, in white | a blade 8 px over the face, two texels per px; its file is tinted by the palette and drawn a tenth longer, so that its point stands on the lip | no flank brighter than the other, no end cut square |
 | Its light on the dial | what a glowing tip and a glowing line throw on face, well and lip | a sprite that turns with it and is added | the lip over the tip lights up red |
 
-Live, from the kit: hairlines, marks, numerals, red zone and block, the gauges' light, the needle's core, halo, shadow and star, the page and its two lines.
+Live, from the kit: hairlines, marks, numerals, red zone and block, the gauges' light, the needle's core, halo, shadow and star, its red on the lip, the page and its two lines.
 
 - **One long lamp far away gives a grey line.** The film's lights at a tenth to a third of their strength, and five small windows near the display (`WINDOWS`), give each edge a light that begins, peaks and dies.
 - **Put what lies behind the glass under the metal's own shadow** (`Scene::shadow_pass` at the page's and at the faces' height), or the picture floats in front of the frame.
@@ -49,7 +49,7 @@ The constants are in the code. The real needle's own timing is unknown (Gaps). O
 | The needle's light and shadow | the shown needles | turn with the needle; the shadow always falls 14 px right and 14 px down, whichever way the needle points, and its end stays on the face | the sprite `glow.png` added, a halo and a soft shadow from the kit | in code (`plates.rs`) |
 | Rev sector | rpm over the shift point | steps at 0.75, 0.85, 0.93 with 0.42, 0.70 and 1.00 of the light, hot at the shift point; the tokens' hysteresis on the way down; full on the first frame, dark after 50 ms. On an upshift the shift's lights and the block go out on its own frame, and none comes up while the revs fall: until they climb 1 %, or 0.25 s | the kit | in code (`lights.rs`) |
 | Limiter's block | `sig.limiter_light_on`; fan, zone and bar read `sig.limiter_held` | dark at the shift; warm white at 10 Hz, half on, lit on the first frame; 2 Hz breath with reduced flash; simply lit in the Steady style. No board frame shows the breath or the steady one yet | the kit | in code |
-| Gear | gear change | the shared `GearGlyph` on its tokens: 1.12 times as large at first. It slides a fifth of the tokens' 24 px, or it would cover the word over it or under it | text | in code |
+| Gear | gear change | none: a new gear stands whole and in its place on its first frame, and the old one is gone on that frame. The rule of all dashes since 2026-12-23 | text | in code |
 | Speed digits | speed | hold of 0.6 on the raw value | text, set close and centred as if it ended in a 0, so nothing moves while only the last figure counts | in code |
 | Small gauges | fuel, hottest tyre | 0.25 s smoothing; amber over 0.8 (tyre), under 0.15 (fuel) | kit, four segments and two hooks each | in code |
 | Trip figures | `Signals.trip` | counted per packet, also while another dash shows; the average is distance over driving time | text | in code (`page.rs`) |

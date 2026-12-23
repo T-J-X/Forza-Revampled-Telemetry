@@ -3,25 +3,25 @@
 ## Now
 
 - Stage: the film's look, on its way to the merge. TJX asked for it on 2026-12-22 (HISTORY.md, The film's look, and the frame as a choice): a metal frame that the driver can switch off, machined rims over real wells, a needle with a body.
-- Beside TJX's film: yes for both versions (Project Lead, 22:27 UTC). Board v4.0: R0 PASS for both (Lead · Design, 23:38 UTC). Plates v5 were rendered at 23:53 UTC and are in the code.
+- Beside TJX's film: yes for both versions (Project Lead, 22:27 UTC). Board v4.0: R0 PASS for both (Lead · Design, 23:38 UTC). Plates v5 are in the code; Asset check passed all four files (2026-12-23, 01:02 UTC) and Lead · Design has said yes to them (01:23). Board v4.2, with the gear in the dials' letters and the needle's star and red back on the rim, has Lead · Design's yes (01:56) and is in the code.
 - Not on `main`: `main` has the scaffold. `fdf80f83` is the last head of the old look, with a green check and two green golden runs. Everything drawn or measured on it is the "before" now.
 - The branch holds the commits of `claude/tools-blender-film` (PR 268), which the plates need: that one merges first, or comes with this branch.
-- Needs: Asset check on plates v5, Lead · Design's look at them, then on one head the check, the goldens twice, the closing set and the live bench; then Orchestrator · Supercar's gate and a panel seat.
+- Needs, on one head: the check, the goldens twice, the closing set and the live bench; then Orchestrator · Supercar's gate and a panel seat.
 
 ## Next action
 
-Plates v5 are with Asset check, the sheet beside the film first. GitHub checks the code and draws the eight goldens: look at each at 1:1, commit them, then a second golden run on that head.
+GitHub checks the code of board v4.2 and draws the eight goldens: look at each at 1:1, commit them, then a second golden run on that head. Then the closing set on it, with the flash audit over the 3, 5 and 8 % bounces (Lead · Design, 01:56).
 
 ## Left, in order
 
 ### 1. Plates v5 through their reviews
 Lane: a review
 Done when: Asset check passes both plates and both sprites, and Lead · Design has seen them (metal at p95 0.195 or less).
-- Done: no
+- Done: yes, 2026-12-23 01:02 and 01:23 UTC
 
 ### 2. The new look in the code
 Lane: GitHub's check and goldens
-Done when: the render of both versions beside board v4.0 differs only in logged points, `dash_gates` and the whole check are green, and the eight goldens are looked at, committed and drawn the same a second time.
+Done when: the render of both versions beside board v4.2 differs only in logged points, `dash_gates` and the whole check are green, and the eight goldens are looked at, committed and drawn the same a second time.
 - Done: no
 
 ### 3. Verify again
@@ -41,7 +41,7 @@ Done when: the compact frames of board v3.7 are drawn in code with v4.0's rims, 
 
 ## Done so far
 
-- Board v4.0 is on the Penpot page; `README.md` lists its boards.
+- Board v4.2 is on the Penpot page; `README.md` lists its boards.
 - The old look, all of it on `fdf80f83`: direction check with one cold reviewer (go, 17:05 UTC), plates v4 passed, goldens green twice, closing set measured. A short bench of `122e311e` gave 0.24 ms GPU in every state and 0.10 ms CPU for the dash itself.
 - The shared trip computer (PR 178) and the limiter hold (PR 183) are on `main` since 2026-12-22 12:52 UTC.
 - The three questions v3.5 left open are answered (Lead · Design, no. 166 to 168 and 272): the unit over the gear, the open page, the speed scale that waits for a standstill.

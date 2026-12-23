@@ -2,7 +2,7 @@
 //! Modern Digital 2027 family, cockpit.
 //!
 //! The Classic menu of the second-generation MBUX driver display on AMG cars, laid out after TJX's
-//! own twin-gauge picture and built to board v4.1 (`D:\FH6\dashes\amg_mbux_classic\boards\v4_1\`).
+//! own twin-gauge picture and built to board v4.2 (`D:\FH6\dashes\amg_mbux_classic\boards\v4_2\`).
 //! It is a picture behind black glass, and what stands round it is real: a metal frame, and for each
 //! dial a machined rim with a well under it, rendered in one scene. Speed stands in the left dial and
 //! the gear in the right one. A needle of glowing red acrylic runs over a fan of hairlines in each and
@@ -35,7 +35,7 @@ mod lights;
 mod page;
 mod plates;
 
-use crate::common::{face_light, GearGlyph};
+use crate::common::face_light;
 use crate::housing;
 use draw::Inks;
 use fh6_core::{ClusterTheme, FaceLight};
@@ -116,6 +116,7 @@ struct Faces {
     /// The units and the gauges' marks, in the letters of the scales as the car has them: at Face
     /// light Real, and at Dim and Dark.
     mark: [Face; 2],
+    /// The gear, a heavier cut of the scales' letters.
     gear: Face,
     /// The trip's figures.
     figure: Face,
@@ -189,7 +190,6 @@ pub struct AmgMbuxClassic {
     block: f32,
     speed_figure: Hysteresis,
     speed_shown: i64,
-    gear: GearGlyph,
     fuel: Gauge,
     tyre: Gauge,
     page: Page,
@@ -207,7 +207,7 @@ impl AmgMbuxClassic {
         let faces = Faces {
             numeral: Face::find(setup, "Saira", 400),
             mark: [500, 600].map(|w| Face::find(setup, "Saira", w)),
-            gear: Face::find(setup, "Saira Condensed", 800),
+            gear: Face::find(setup, "Saira", 600),
             figure: Face::find(setup, "Saira Semi Condensed", 600),
             print: [600, 800].map(|w| Face::find(setup, "Saira Condensed", w)),
             bold: [700, 900].map(|w| Face::find(setup, "Saira Condensed", w)),
@@ -238,7 +238,6 @@ impl AmgMbuxClassic {
             block: 0.0,
             speed_figure: Hysteresis::new(0.0, SPEED_HYSTERESIS),
             speed_shown: 0,
-            gear: GearGlyph::new(t),
             fuel: Gauge::new(),
             tyre: Gauge::new(),
             page: Page::default(),
@@ -324,10 +323,8 @@ impl Cluster for AmgMbuxClassic {
         let speed = finite_or(s.speed, 0.0).clamp(0.0, 999.0);
         if snap {
             self.speed_figure = Hysteresis::new(speed, SPEED_HYSTERESIS);
-            self.gear.snap(s.gear);
         }
         self.speed_shown = self.speed_figure.update(speed);
-        self.gear.update(s.gear, dt);
         self.page = Page::of(&s.trip);
         self.trip.update(&s.trip, s.unit, s.power_unit);
 
@@ -378,7 +375,6 @@ impl Cluster for AmgMbuxClassic {
     fn animating(&self) -> bool {
         // The strobe's clock also runs while a breath holds through the engine's bounce.
         self.strobe.running()
-            || self.gear.animating()
             || !self.speed_hand.stands_on(self.sig.speed, 0.05)
             || self.rev_hand.moving(self.sig.rpm, 2.0)
             || self.lamps.now() != self.stage.lights(self.sig.no_shift_cue)

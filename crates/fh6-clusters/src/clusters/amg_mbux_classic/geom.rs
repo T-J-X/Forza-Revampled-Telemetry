@@ -1,5 +1,5 @@
-//! AmgMbuxClassic's layout and scales, from board v4.1
-//! (`D:\FH6\dashes\amg_mbux_classic\boards\v4_1\`). No `Painter` in here, so the tests
+//! AmgMbuxClassic's layout and scales, from board v4.2
+//! (`D:\FH6\dashes\amg_mbux_classic\boards\v4_2\`). No `Painter` in here, so the tests
 //! need no GPU.
 //!
 //! Board degrees run clockwise from 12 o'clock; the kit's angles run clockwise from 3 o'clock
@@ -26,9 +26,10 @@ pub(super) const LINE_OUT: f32 = 192.0;
 pub(super) const LINE_IN: f32 = 95.0;
 /// The circle the numerals stand on ([`rev_numeral`] has the exceptions).
 pub(super) const NUMERAL_R: f32 = 153.0;
-/// The needle, from where it begins to show to its tip.
+/// The needle, from where it begins to show to its point. That stands on the rim's lip, as the car's
+/// stands on its ring: at 221 to 222.5 px on all four dials of photos 01 and 02.
 pub(super) const NEEDLE_IN: f32 = 80.0;
-pub(super) const NEEDLE_OUT: f32 = 196.5;
+pub(super) const NEEDLE_OUT: f32 = 209.0;
 /// The red zone, from the live shift point to the live limiter.
 pub(super) const ZONE_IN: f32 = 167.0;
 pub(super) const ZONE_OUT: f32 = 198.0;
