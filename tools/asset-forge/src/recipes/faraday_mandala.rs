@@ -178,7 +178,7 @@ const FRONT: (f32, f32) = (30.0, 0.24);
 /// beside TJX's film: there the housing's outer 20 px have .135 on the left and .109 on the right, its
 /// upper edge falls from .18 at the left end to .04, and its faces lie at about .04.
 const HOUSING_LIGHTS: [(&str, [f32; 3], [f32; 2], f32); 5] = [
-    ("pod_l", [-176.0, 25.0, 707.0], [600.0, 500.0], 3.2),
+    ("pod_l", [-176.0, 13.0, 920.0], [600.0, 400.0], 5.0),
     ("edge_t", [-125.0, 40.0, 850.0], [700.0, 400.0], 1.15),
     ("edge_b", [160.0, 20.0, 750.0], [500.0, 300.0], 1.8),
     ("edge_r", [-4.0, 14.0, 900.0], [500.0, 120.0], 1.0),
@@ -407,10 +407,12 @@ fn materials() -> Vec<Mat> {
             0.34,
             "fm_ledge",
         ),
-        grained(mat::spun([0.10, 0.102, 0.108]), 0.36, "fm_plate"),
+        // Dark and finely turned: a rougher plate shone like a fan towards every low light and took the
+        // figures printed on it under 2.5:1 at the glance.
+        grained(mat::spun([0.07, 0.0714, 0.0756]), 0.26, "fm_plate"),
         mat::matte([0.012, 0.012, 0.014]).named("fm_wall"),
         grained(mat::spun(ALUMINIUM), 0.30, "fm_land"),
-        grained(mat::spun([0.05, 0.051, 0.055]), 0.42, "fm_track"),
+        grained(mat::spun([0.028, 0.0286, 0.031]), 0.30, "fm_track"),
         grained(mat::spun(metal::GUNMETAL), 0.26, "fm_seat"),
         black_glass(),
     ]
