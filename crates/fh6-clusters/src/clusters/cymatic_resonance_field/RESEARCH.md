@@ -432,9 +432,9 @@ Where this part and the parts above differ, this part wins. The findings (F) are
 | Grains sown again | A grain that stops outside its bar is sown again, 16 times at most | A real plate is swept clean by a longer drive. 400 hops leave more stray grains than photo 1 shows. | F1, F11 |
 | The re-form | 0.30 s of hops, each a free fall under one gravity | About ten times faster than real sand (section 11, R3); a figure has to be there before the next gear. | |
 | The throw | Every grain has its own time in the air, 80 to 125 ms, and rises 34 px at most. It lands on the figure of the revs up to 60 ms after the gear | Free fall under one gravity as well. On the packet of the gear change the revs are still the old gear's. | F23, F24 |
-| Flying grains | Streaks as long as the way in 1/120 s, no bloom | The settled sand has none (the brief). | F22 |
+| Flying grains | Streaks as long as the way in 1/120 s, no bloom, dimmer than sand at rest; where they cross, their light does not add up | The settled sand has none (the brief). Added up, a throw was two to four times as light as the figure and read as a flash. | F22 |
 | Post under the plate | Not drawn | It would stand below the plate's front edge, outside the envelope. | |
-| The limiter's figure | (2,2), which no revs tune | The limiter needs a picture of its own besides its light. | F13 |
+| The limiter's figure | (2,2), which no revs tune; the sand sets off for it the moment the limiter comes, out of a band change too | The limiter needs a picture of its own besides its light. | F13 |
 
 ## 20. The reuse plan as it was carried out (it replaces the lists in section 17)
 
@@ -452,6 +452,34 @@ Where this part and the parts above differ, this part wins. The findings (F) are
 | View | Ground | Built by |
 |---|---|---|
 | Cockpit | A pane of black glass round everything it lights, 652 px to each side, from 312 px over the anchor to 262 px under it, corners of 44 px. Each edge runs from light to dark, at least two to one, brightest at the upper left corner | `binnacle.rs` (a pane with the `BlackOled` cover). The pane's edge is the shared one of Orchestrator · Scrim & dash fit |
-| Hood | A pane of black glass of its own, 1,088 x 396 px, corners 40, 94 % black, with the ground edge of the cockpit's pane; its face lets more through at the upper left corner (88 %), so a light bonnet shows as a soft reflection there and a dark road does not | This dash, `pane.rs` (Lead · Design, 2026-12-23) || Hood | None: the plate stands over the bonnet | This dash |
+| Hood | A pane of black glass of its own, 1,088 x 396 px, corners 40, 94 % black, with the ground edge of the cockpit's pane; its face lets more through at the upper left corner (88 %), so a light bonnet shows as a soft reflection there and a dark road does not | This dash, `pane.rs` (Lead · Design, 2026-12-23) |
 
 A laboratory plate has no case, so the shared rule for a dash without one applies: black glass. The car's own dials above the pane are covered by the car's cover, not by the pane.
+
+## 22. The 34 findings of issue 106 against the new code (2026-12-23)
+
+The review was of `ef7ace8b`, before the plate, the ring and the sand of today. "Board" means board r1.3, which Lead · Design passed on 2026-12-22.
+
+| F | Finding, in short | Now |
+|---|---|---|
+| 1 | The sand is gone at the glance, 1.2:1 | Done over the first plate: 3.1 to 3.9:1 on cruise. Open: the same over the second plate, both views |
+| 2 | Unit, MODE and numerals too faint | Done: MODE is gone; MPH 3.1:1, numerals 3.2 to 4.1:1 in the cockpit (printed text needs 2.5:1) |
+| 3, 4, 18, 21, 26 | Forks and near-rim ribbon: thin, bunched, a grey fence, spilling glow, 51 px of flashing | Replaced by the ring in the plate's lip. Only the jewel strobes, 29 x 18 px with its light. Open for F21: the ring's glow measured in the new stills (strength 0.3 since 2026-12-23) |
+| 5, 8, 12 | Gear wedged in, speed far away, sizes not logged | Done: the layout of the board, logged in section 19 |
+| 6 | The caption "MODE (m,n)" | Gone |
+| 7 | No ground behind the readouts | Done: a pane of black glass in both views (section 21) |
+| 9, 34 | Heavy gear beside a thin speed; no telltales | Kept: the brief asks for both |
+| 10, 16, 17 | No rendered plate, grey disc, flat nut | Open: the first plate render is in the pictures, the second one waits for the card, then Asset check |
+| 11, 29 | Double lines, speckled centre, 14,000 grains | Done: single bars of upright grains with a bare centre, 20,000 grains (section 19) |
+| 13 | No warm sand on the limiter | Done: 38 to 40 degrees of hue, and a figure of its own |
+| 14, 15 | No bow mark, creep, throttle sharpness or road hop | Not built, with the reasons in section 19 |
+| 19 | The "0" is always lit | Gone: the numerals are print, at most 0.18 |
+| 20 | Plain alpha over clear pixels | Gone with the arcs; the ring stands on black glass |
+| 22 | Flying grains bloom | Done: no bloom |
+| 23, 24 | The throw lands on the old figure; empty plate in the air | Done: it lands on the figure of the falling revs, with 2,400 grains |
+| 25 | The rev tip flashes at 30 Hz on the limiter | Done: the ring holds still while the limiter is held. Open: the flash audit on the new sequence |
+| 27 | A throw is replayed after the OSD | Done, with a test (`comes_back`) |
+| 28 | No figure zone; base hue under 80 % | The zone is named. Outside it base hue is 0 to 1 % and white 39 to 44 %, because gear and speed are white on the passed board: the handover says so |
+| 30 | The rev bands tested for one engine | Done: a petrol V12, an F1 V10, a diesel, a rotary and an EV as well |
+| 31 | The goldens are the scaffold's | Open: written on GitHub when the plates have passed |
+| 32, 33 | Dropped texture and reuse plan not logged | Done: section 20 |

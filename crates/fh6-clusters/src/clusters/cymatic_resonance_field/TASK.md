@@ -67,7 +67,7 @@ Done when: the on/off box measures at most 42 px on its longest side in both vie
 Lane: none
 Go through the 34 findings of issue 106: fix, or mark as replaced by r1.2 or r1.3. Log in `RESEARCH.md`: tilt, sizes, 14,000 grains, the grains sown again, no bow mark, no throttle sharpness, no road hop, no post under the plate, 1024 px sand master. Add the housing section.
 Done when: each finding has its line, and sections 11 and 18 match the code.
-- Written on 2026-12-23: `RESEARCH.md` sections 19 (departures), 20 (the reuse plan as carried out) and 21 (housing). Left: F7, F20 and the other code findings read once more against the new code; F31 is the goldens.
+- Written on 2026-12-23: `RESEARCH.md` sections 19 (departures), 20 (the reuse plan as carried out) and 21 (housing). Section 22 has a line for each finding. Left: F1, F10, F16 and F17 (the second plate), F21 and F25 (the new render), F31 (the goldens).
 - Done: no
 
 ### 7. Verify
