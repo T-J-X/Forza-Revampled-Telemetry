@@ -43,7 +43,7 @@ You send it back when:
 ## Settled decisions
 
 - **Blue colourway, electric blue by default** (TJX, 2026-11-28 08:56). This is the one AMG dash whose default accent is not red.
-- **No upshift strip, and nothing strobes** (TJX, 2026-11-28 09:52). The fire walls are the only rev device.
+- **No upshift strip** (TJX, 2026-11-28 09:52). The fire walls are the only rev device. One small cell of the red band on each side is the only light that flashes, on the limiter alone (Lead · Design, 2026-12-22).
 - **The photos win over the brief.** The brief asks for one round rev counter. The real page has two scales on the tunnel's walls, numbered from the inside out.
 - **Middle of the page:** the gear, the G-force or the engine page, set by `config.extra["AmgMbuxSupersportCentre"]`. The gear is the default.
 - **Torque is worked out from power and revs** and carries the word MODEL, because the packet's torque field is not verified.
@@ -73,10 +73,10 @@ The fire walls themselves, in the tunnel. Left is what is built, right is what t
 
 | State | Built on `main` | Owed |
 |---|---|---|
-| Rest | the red gate stands at the shift point at 0.8 of its light; the wall tips are red even at idle | one dim red area from the shift point to the last tick; no red in the wall tips below it |
+| Rest | the red gate stands at the shift point at 0.8 of its light; the wall tips burn deep orange, never red | one dim red area from the shift point to the last tick |
 | Build-up | the walls travel from the far mesh to the viewer with the revs | keep |
-| Shift | the gate burns steady with a wide red glow; lets go 120 rpm lower | the ring round the gear and the frame's rim light, and the gear moves about 0.85 towards ink (0.4 today) |
-| Limiter | the same picture as the shift; only this lights the gate in top gear | the wall fronts fuse with the red ends, which flare; steady, no strobe |
+| Shift | the red end burns steady, close round its lines; the ring round the gear (11 px, inwards) and the frame's rim light white, and the gear moves 0.85 towards ink; lets go 120 rpm lower | keep |
+| Limiter | ring and rim turn red, the slot between the walls and the rim fills with red dots, and one cell of it a side, in the same dots, flashes white-hot at the limiter mark (27 x 34 px); the walls rest where the engine's bounce peaks while the driver is on the throttle; in top gear only this lights up | keep |
 
 How the real display behaves on its limiter was never seen in a source.
 
@@ -86,7 +86,7 @@ The blue tunnel with ribs that fade to black; the two mirrored scales; the fire 
 
 ## Never
 
-- A row of shift lights, a round rev dial or a strobe.
+- A row of shift lights, a round rev dial, or a second flashing light beside the limiter's two cells.
 - The red sky and round rings of AmgMbuxSuperscreen, the tube dials of AmgMbuxClassic, or the G-force side panels of AmgMbuxTrackPace.
 - A torque figure without MODEL, or a Mercedes star or AMG badge drawn into the dash.
 - A hard rectangle, or gauges and labels that float over the car's vents and buttons.

@@ -497,6 +497,33 @@ pub fn detail_pass(
 mod tests {
     use super::*;
 
+    /// A recipe with a seam step of its own misses what [`make`] does: the level before the repaint, the
+    /// upscale across the wrap and the test that stops a damaged picture.
+    #[test]
+    fn no_recipe_repaints_a_seam_by_itself() {
+        let mut dirs = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src/recipes")];
+        let (mut read, mut own) = (0, Vec::new());
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let entry = entry.unwrap();
+                let path = entry.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                read += 1;
+                if std::fs::read_to_string(&path).unwrap().contains(".mask = Some") {
+                    own.push(entry.file_name());
+                }
+            }
+        }
+        assert!(read > 10, "only {read} recipes read");
+        assert!(
+            own.is_empty(),
+            "call `make_panorama` or `make_texture` instead: {own:?}"
+        );
+    }
+
     #[test]
     fn half_offset_moves_the_corner_to_the_centre() {
         let src = Img::from_fn(4, 4, 1, |x, y| {

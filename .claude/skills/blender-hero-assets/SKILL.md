@@ -223,13 +223,15 @@ The metals and parts of TJX's Tourbillon film, each at its own height over the d
 
 ```rust
 let m = Metals::black_titanium(); // aluminium, burnt_titanium, rose_gold, white_ceramic, forged_carbon(..)
-let (dial, screen) = (Well::open(205.0), Screen::new(Form::Rect { w: 310.0, h: 200.0, corner: 22.0 }));
+let (dial, bar) = (Well::open(205.0), Well::closed(124.0));
+let screen = Screen::new(Form::Rect { w: 310.0, h: 200.0, corner: 22.0 });
 let plate = Plate::new(outline, HOUSING)
-    .domed(4.0, 30.0)                                              // level, and falls 4 px to the border
-    .border(EdgeSpec::railed())                                    // the fine rail along the outer edge
-    .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0)) // the crisp bright lip round a dial
-    .opening(screen.hole(there), EdgeSpec::rolled(1.4))            // the seat of the screen's frame
-    .opening(window, EdgeSpec::opening(10.0));                     // a milled hole
+    .domed(3.6, 26.0)                                   // level, and falls 3.6 px to the border
+    .border(EdgeSpec::railed())                         // the fine rail along the outer edge
+    .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0))        // the main dial: a crisp lip
+    .opening(Outline::circle(pod, bar.r), EdgeSpec::opening(8.0).raised(5.0, 15.0))  // a pod swells
+    .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(5.0, 18.0)) // a frame's seat
+    .opening(window, EdgeSpec::opening(8.0));           // a milled hole
 s.rig = Rig::film(span);
 s.eye = Some([0.0, -40.0, 1300.0]);
 s.add(m.shell("housing", &plate)?);
@@ -237,20 +239,36 @@ s.parts.extend(dial.parts("tach", at, &m));                     // rings, gap, r
 s.parts.extend(screen.parts("info", there, &m)?);               // frame, joint, cover glass
 ```
 
-- **Thin crisp lips on a calm face** make it read as machined. Take `domed`: under `crowned` the face also
-  sinks towards every opening, and round small holes that looks soft and blown up.
+- **Look before you queue:** `asset-forge --sketch <folder> <the usual command>` draws the first scene that
+  would render, in half a minute and without the card, at 1:1 and with the gate's reading. On the example it
+  foretold the render with a correlation of .98 and 0.2 stops. Settle outline, heights, layout, the angle of a
+  hand and the balance of the lamps there; grain, bounced light and clear glass only show in the render.
+- **The housing is a shaped body, not a plate with holes.** `raised` lets a ring swell 5 px round each pod and
+  `domed` lets the face fall to the border, so light runs round the pods and along the arms. Round the main
+  dial the film's face stays flat up to a crisp lip. Without all that it reads as cut out of sheet; at
+  `domed(6.5, 34.0)` an arm shines like a chrome tube. Curve the outline too: an arch over each arm, a hollow
+  under it. Small holes stay plain: a thin crisp lip in a calm face (under `crowned` the face sinks towards
+  every hole, which looks soft and blown up).
 - **Light without another render:** `ship` prints "room for 0.9 stops more light" when a plate lies under
   the caps; add `Ship::gain(0.9)` and export again. Same number for every part that stands in one light.
 - `Outline::traced(origin, reach, n, field)` makes a housing out of circles and boxes joined with `smin`.
-- Small parts: `m.hub`, `m.screw`, `m.stone` (in its setting, its light on the metal beside it), `m.knob`,
-  `slab` (one thick piece of glass), `HandSpec::parts` with `m.steel` and an inlay of `lacquer()`.
+- **Hands are broad steel**, not sticks: `HandSpec { from, shoulder, slot, .. }` with `m.steel`, 11 to 15 px wide
+  on a 205 px dial. One flank has to face the key: at rest a hand that points along the light (upper left or
+  lower right) is dark on both.
+- Small parts: `m.hub`, `m.screw`, `m.stone` (flush in the metal, its light on the metal beside it), `m.knob`,
+  `m.wheel` (fine square teeth, slim rim, thin arms; it belongs deep in a gap, under a bridge),
+  `slab` (one thick piece of glass). A red arc lies on a bed of `void()`, 0.6 px wider than itself.
+- Numerals and ticks: `print(name, &words, well.numbers_top(), 2.0, &lacquer())`. They stand 2 px high and
+  show the side turned away from the key, 1.2 px of it. Seen straight from above a letter has no side, and
+  without one it reads as a sticker.
 - Three layers come out of the same scene, so they fit: `print_pass(names, stops)` is the numerals alone,
   white and with real sides, cut where a hand lies over them; `shadow_pass(z)` is the frame's shadow on a
   live picture; `light_pass()` is what the lamps throw.
 - `Well::open` is the film's main dial, `Well::closed` a plain one. `numbers_top()`, `ticks_top()` and
   `inner_top()` are the heights for raised lettering.
-- Proof and example: `hero/film_proof.rs`, `asset-forge hero-proof film <dir>`; `film.png` there is the
-  picture to lay beside the film (`D:\FH6\orchestrators\reviewers\film-bar\beside_film.py`).
+- Proof and example: `hero/film_proof.rs`, `asset-forge hero-proof film <dir>`: a housing with an open dial, a
+  screen, a plain dial, stones, hands and lamps, out of these calls alone. `film.png` there is the picture to lay
+  beside the film (`D:\FH6\orchestrators\reviewers\film-bar\beside_film.py`).
 
 ### Lettering and scales in the metal (`hero/lettering.rs`)
 
