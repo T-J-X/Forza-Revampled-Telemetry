@@ -65,7 +65,10 @@ Penpot page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578
 ## Direction check
 The self-review of the first build is issue 106: six reviewers and a checker on `ef7ace8b`, 34 findings confirmed. Their answers are in `D:\FH6\dashes\cymatic_resonance_field\review\`. `RESEARCH.md` section 22 has a line for each finding; still open are F1, F10, F16 and F17 (the second plate), F31 (the goldens). Lead · Design passed board r1.3 on 2026-12-22 with ten points for the code; `TASK.md` has them.
 
-## Closing review
+## The closing lines so far
+
+This is not the closing review yet. That one is written on the final build together with its review panel, and only then does this section take its name (`review_panel_gate.rs`).
+
 | Line | Answer | Evidence |
 |---|---|---|
 | 1 | yes | nothing in the folder names a button, a mask or XInput |
