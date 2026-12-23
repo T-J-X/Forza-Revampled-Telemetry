@@ -393,6 +393,69 @@ impl Outline {
         Self::closed(points)
     }
 
+    /// The window between round neighbours, with corners of `fillet` px: what a mill opens in the arm between
+    /// two dials. Each wall is a circle, its middle and its radius: the window lies outside it, or inside it
+    /// where the radius is negative (a housing's arched border). `near` is a point in or by the window; it
+    /// tells which of the places where two walls meet are meant. `None` where two walls do not meet, or leave no
+    /// room for a corner.
+    #[must_use]
+    pub fn pocket(walls: &[([f32; 2], f32)], fillet: f32, near: [f32; 2]) -> Option<Self> {
+        let far = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let n = walls.len();
+        // The middle of each corner: `fillet` px off two neighbouring walls.
+        let mut middles = Vec::with_capacity(n);
+        for i in 0..n {
+            let ((p, rp), (q, rq)) = (walls[i], walls[(i + 1) % n]);
+            let (a, b, d) = ((rp + fillet).abs(), (rq + fillet).abs(), far(p, q));
+            let t = (d * d + a * a - b * b) / (2.0 * d.max(1e-6));
+            if t.abs() > a {
+                return None;
+            }
+            let s = (a * a - t * t).sqrt();
+            let u = [(q[0] - p[0]) / d.max(1e-6), (q[1] - p[1]) / d.max(1e-6)];
+            let at = |s: f32| [p[0] + t * u[0] - s * u[1], p[1] + t * u[1] + s * u[0]];
+            let m = if far(at(s), near) < far(at(-s), near) {
+                at(s)
+            } else {
+                at(-s)
+            };
+            // Room for the corner itself, and no other wall in it.
+            if walls.iter().any(|&(c, r)| far(m, c) * r.signum() < r + fillet - 0.05) {
+                return None;
+            }
+            middles.push(m);
+        }
+        let mut points = Vec::new();
+        let mut arc = |c: [f32; 2], r: f32, from: [f32; 2], to: [f32; 2]| {
+            let a = (from[1] - c[1]).atan2(from[0] - c[0]);
+            let turn = ((to[1] - c[1]).atan2(to[0] - c[0]) - a + 3.0 * PI).rem_euclid(TAU) - PI;
+            let steps = (turn.abs() * r / 3.0)
+                .max(turn.abs().to_degrees() / 6.0)
+                .ceil()
+                .max(1.0) as usize;
+            points.extend((0..steps).map(|k| {
+                let (s, c1) = (a + turn * k as f32 / steps as f32).sin_cos();
+                [c[0] + r * c1, c[1] + r * s]
+            }));
+        };
+        let foot = |wall: usize, m: [f32; 2]| {
+            let (c, r) = walls[wall];
+            let d = far(m, c).max(1e-6);
+            [0, 1].map(|k| c[k] + (m[k] - c[k]) / d * r.abs())
+        };
+        for i in 0..n {
+            let next = (i + 1) % n;
+            arc(
+                walls[i].0,
+                walls[i].1.abs(),
+                foot(i, middles[(i + n - 1) % n]),
+                foot(i, middles[i]),
+            );
+            arc(middles[i], fillet, foot(i, middles[i]), foot(next, middles[i]));
+        }
+        Some(Self::closed(points))
+    }
+
     /// Px from `(x, y)` to the border: positive inside, negative outside.
     #[must_use]
     pub fn inner(&self, x: f32, y: f32) -> f32 {
@@ -849,6 +912,34 @@ pub fn blade(base: f32, tip: f32, half_w: f32, widest: f32, ridge: f32, lume_w: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pocket_keeps_its_distance_from_the_walls_round_it() {
+        // Between two dials 365 px apart, inside a housing's arch over both.
+        let walls = [([0.0, 0.0], 220.0), ([365.0, 0.0], 150.0), ([140.0, 640.0], -840.0)];
+        let far = |p: [f32; 2], c: [f32; 2]| (p[0] - c[0]).hypot(p[1] - c[1]);
+        let o = Outline::pocket(&walls, 10.0, [240.0, -130.0]).unwrap();
+        assert!(o.area() > 3000.0, "{}", o.area());
+        for (c, r) in walls {
+            let off: Vec<f32> = o.points.iter().map(|p| (far(*p, c) - r.abs()) * r.signum()).collect();
+            let nearest = off.iter().copied().fold(f32::MAX, f32::min);
+            assert!(nearest.abs() < 0.05, "it follows the wall at {c:?}: {nearest}");
+            let along = off.iter().filter(|d| d.abs() < 0.05).count();
+            assert!(along > 8, "a side of it lies on the wall at {c:?}: {along}");
+        }
+        // The corners are round: no two sides turn by more than one step of a fillet.
+        let n = o.points.len();
+        let side = |i: usize| {
+            let (a, b) = (o.points[i % n], o.points[(i + 1) % n]);
+            (b[1] - a[1]).atan2(b[0] - a[0])
+        };
+        let turn = |i: usize| (side(i + 1) - side(i) + 3.0 * PI).rem_euclid(TAU) - PI;
+        assert!((0..n).all(|i| turn(i).abs() < 0.13), "a crisp corner");
+        // A corner that does not fit, or a wall the others do not reach, leaves none.
+        assert!(Outline::pocket(&walls, 60.0, [240.0, -130.0]).is_none());
+        let wide = [walls[0], walls[1], (walls[2].0, -900.0)];
+        assert!(Outline::pocket(&wide, 10.0, [240.0, -130.0]).is_none());
+    }
 
     #[test]
     fn bezel_profile_spans_the_ring_and_rises_to_its_height() {

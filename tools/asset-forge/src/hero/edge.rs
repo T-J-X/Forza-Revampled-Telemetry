@@ -135,9 +135,9 @@ impl EdgeSpec {
     }
 
     /// This edge on a ring that swells `rise` px out of the face over `flank` px, as round the dials of the
-    /// film's housing: 2.5 px over 16 for the main dial, 5 over 15 for the small ones. It makes a housing
-    /// read as one body that was shaped, not as a plate with holes: light runs round each ring, and the arms
-    /// between them lie lower. Much more than that shines like a chrome tube.
+    /// film's housing: 4 px over 9 round a small one, and none round the main dial. It makes a housing read as
+    /// one body that was shaped, not as a plate with holes: light runs round each ring, and the arms between
+    /// them lie lower. Much more than that shines like a chrome tube.
     #[must_use]
     pub fn raised(self, rise: f32, flank: f32) -> Self {
         Self { rise, flank, ..self }

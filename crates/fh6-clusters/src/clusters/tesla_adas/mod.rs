@@ -14,7 +14,7 @@
 //! |---|---|---|---|
 //! | 1 | shift line: 16 pills, outside-in onto the centre pair | 52 × 12, pitch 60, y −300 | 62 × 10, pitch 70, y −204 |
 //! | 1 | gear (Noto Sans 600) | cap 160 at (490, −170) | cap 150 at (470, −110) |
-//! | 2 | speed (Noto Sans 500), unit under it | cap 96 at (490, 14) | cap 84 at (470, 46) |
+//! | 2 | speed (Noto Sans 550), unit under it | cap 96 at (490, 14) | cap 84 at (470, 46) |
 //! | 3 | power line: centre-zero, power to the right, negative power to the left in green | ±216 at y 226 | ±200 at y 170 |
 //! | 3 | rpm and power figures under their two-language labels | x −560 and −420, y 164 to 214 | x −530 and −410, y 114 to 158 |
 //! | 4 | road scene ([`scene`]) | 720 × 492 from (−360, −252) | 660 × 362 from (−330, −182) |
@@ -45,11 +45,12 @@ mod scene;
 use crate::common::gball::{GBall, RINGS_G};
 use crate::common::glass_plate::legibility_halo;
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone_within, LogoVariant, OWN_LOGO_LIGHT};
 use crate::common::shift::{draw_pod, LimiterCore, LimiterCue, LimiterLamps, PodStyle};
 use crate::common::speed::TabularSpeed;
 use crate::common::ShiftLights;
 use fh6_kit::cluster::Setup;
+use fh6_kit::images::OWN_COLOUR_MOST;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::StackStr;
 use fh6_kit::{
@@ -124,6 +125,8 @@ struct Geom {
     prnd_pitch: f32,
     prnd_cap: f32,
     logo: Rect,
+    /// The most light TJX's logo has: less in the cockpit, where the game's dash blocker lies behind.
+    own_logo: f32,
     /// The Track Mode label's Japanese line, and the drop to its Latin line.
     card: Vec2,
     card_stack: f32,
@@ -181,6 +184,7 @@ const COCKPIT: Geom = Geom {
         min: vec2(-600.0, -254.0),
         max: vec2(-380.0, -210.0),
     },
+    own_logo: OWN_LOGO_LIGHT,
     card: vec2(-490.0, -174.0),
     card_stack: 24.0,
     lap_y: [-178.0, -147.0],
@@ -227,6 +231,7 @@ const HOOD: Geom = Geom {
         min: vec2(-570.0, -192.0),
         max: vec2(-370.0, -152.0),
     },
+    own_logo: OWN_COLOUR_MOST,
     card: vec2(-470.0, -136.0),
     card_stack: 21.0,
     lap_y: [-139.0, -117.5],
@@ -400,6 +405,8 @@ impl LapTimer {
 #[derive(Debug, Clone)]
 pub struct TeslaAdas {
     faces: Faces,
+    /// The faces of the design, for the way back from a picked font.
+    own_faces: Faces,
     palette: Palette,
     view: View,
     logo: Logo,
@@ -446,8 +453,8 @@ impl TeslaAdas {
         let kanji = japanese_face(setup);
         let faces = Faces {
             gear: setup.fonts.find("Noto Sans", 600, false).unwrap_or(display),
-            figure: setup.fonts.find("Noto Sans", 500, false).unwrap_or(display),
-            label: setup.fonts.find("Noto Sans", 500, false).unwrap_or(text),
+            figure: setup.fonts.find("Noto Sans", 550, false).unwrap_or(display),
+            label: setup.fonts.find("Noto Sans", 600, false).unwrap_or(text),
             kanji,
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
@@ -455,6 +462,7 @@ impl TeslaAdas {
         let sprites = scene::load_sprites(setup);
         Self {
             faces,
+            own_faces: faces,
             palette: Palette::family(t, "adasHud"),
             view: View::Cockpit,
             logo: Logo::default(),
@@ -494,10 +502,19 @@ impl Cluster for TeslaAdas {
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        if input.fonts.display != self.faces.role_display {
-            self.faces.gear = input.fonts.display;
-            self.faces.figure = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+        // A picked font drives the numerals; going back to the default restores the dash's own.
+        let picked = input.fonts.display;
+        if picked != self.faces.role_display {
+            self.faces = if picked == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: picked,
+                    figure: picked,
+                    role_display: picked,
+                    ..self.own_faces
+                }
+            };
         }
 
         // A steady shift lamp from the shift point and nothing of the shift in the top gear (car-aware
@@ -711,7 +728,8 @@ impl TeslaAdas {
 
     /// The left card: the logo zone, the Track Mode label and the G-meter over its peak history.
     fn draw_card(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal);
+        let wide = self.faces.wide;
+        logo_zone_within(p, g.logo, &self.logo, wide, LogoVariant::Full, pal, g.own_logo);
         match &self.lap {
             Some(lap) => self.draw_lap(p, g, lap, pal),
             None => self.sign(p, g.card, "トラックモード", "TRACK MODE", g.card_stack, pal),
@@ -737,7 +755,8 @@ impl TeslaAdas {
         let time = TextStyle::new(self.faces.figure, g.lap_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.figure));
         p.text(vec2(g.card.x, g.lap_y[0]), lap.time.as_str(), &time);
         let line = TextStyle::new(self.faces.label, LAP_LINE_CAP)
             .paint(pal.roles.ink)
@@ -751,7 +770,8 @@ impl TeslaAdas {
         let value = TextStyle::new(self.faces.figure, g.status_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.figure));
         let [y_label, y_latin, y_value] = g.status_y;
         let cells = [("回転数", "RPM", self.rpm), ("出力", self.power_unit, self.power_value)];
         for ((japanese, latin, number), x) in cells.into_iter().zip(g.status_x) {
@@ -775,7 +795,7 @@ impl TeslaAdas {
         let digits = TextStyle::new(self.faces.figure, g.speed_cap)
             .paint(roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .set_figures();
         let shown = self.speed.value();
         p.number(g.speed, shown, cells_of(shown), &digits, None);
         let unit = TextStyle::new(self.faces.label, g.unit_cap)

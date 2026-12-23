@@ -273,8 +273,8 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
         ),
         // Without its frame the rims stand on glass, with the open page between them.
         ClusterTheme::AmgMbuxClassic => pane(rect(-668.0, -279.0, 668.0, 221.0), CLASSIC_LEAST),
-        ClusterTheme::AmgMbuxSuperscreen => or_slab(pane(rect(-576.0, -297.0, 658.0, 226.0), 0.76)),
-        ClusterTheme::AmgMbuxSupersport => or_slab(pane(rect(-714.0, -302.0, 716.0, 212.0), 0.78)),
+        ClusterTheme::AmgMbuxSuperscreen => or_slab(pane(rect(-576.0, -297.0, 688.0, 226.0), 0.76)),
+        ClusterTheme::AmgMbuxSupersport => or_slab(pane(rect(-716.0, -302.0, 716.0, 212.0), 0.78)),
         ClusterTheme::BoschDdu => cased(
             rect(-406.0, -319.0, 406.0, 234.0),
             0.60,
@@ -283,7 +283,7 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
                 smooth: 0.0,
             },
         ),
-        ClusterTheme::Gt7CockpitPro => pane(rect(-654.0, -303.0, 659.0, 194.0), 0.98),
+        ClusterTheme::Gt7CockpitPro => pane(rect(-654.0, -303.0, 662.0, 194.0), 0.98),
         ClusterTheme::LiquidGlass => pane(rect(-696.0, -364.0, 697.0, 226.0), OWN_SIZE),
         ClusterTheme::PorscheAnalog => {
             let marks = rect(-720.0, -290.0, 720.0, 208.0);
@@ -853,8 +853,8 @@ mod tests {
                         ScrimStyle::ClusterOwn => ScrimStyle::CarbonFrosted,
                         picked => picked,
                     };
-                    // The driver's Housing row changes the dash, not its cover (AMG MBUX Classic's
-                    // metal frame does: `a_housing_the_driver_turns_on_or_off_changes_the_row`).
+                    // Outside frame also changes the cover for AMG MBUX Classic (its
+                    // metal frame has its own fit, see `a_housing_the_driver_turns_on_or_off_changes_the_row`).
                     let switches = matches!(theme, ClusterTheme::AmgMbuxSupersport | ClusterTheme::ValkyrieLmp1);
                     for housed in [false, true].into_iter().skip(usize::from(!switches)) {
                         if switches {

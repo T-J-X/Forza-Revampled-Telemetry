@@ -52,7 +52,7 @@ pub mod smoke;
 pub mod texture;
 pub mod tile;
 
-use crate::error::{io_err, Result};
+use crate::error::{io_err, tool_err, Result};
 use crate::img::{self, Img};
 use crate::paths::Paths;
 use frame::Frame;
@@ -304,6 +304,7 @@ impl Scene {
     /// scene as [`sketch`] does instead, and stops.
     pub fn render(&self, paths: &Paths, out: &Path) -> Result<Rendered> {
         let mut params = self.to_json(out);
+        sound(&self.name, &params)?;
         if let Some(picture) = &self.rig.env {
             // Without the picture Blender would light the plate with an even grey and not say so. A
             // new picture under the old name is a new scene, so its contents count for the stamp.
@@ -483,10 +484,34 @@ fn convert_passes(out: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Refuses a scene with a number that is none, such as 0 / 0 or the root of a negative one. JSON has `null`
+/// for it, and Blender would stop there: seconds after the start, but an hour or more into the card's line.
+fn sound(scene: &str, params: &Value) -> Result<()> {
+    fn broken(v: &Value) -> bool {
+        match v {
+            Value::Null => true,
+            Value::Array(a) => a.iter().any(broken),
+            Value::Object(o) => o.values().any(broken),
+            _ => false,
+        }
+    }
+    for (key, v) in params.as_object().into_iter().flatten() {
+        let named = v.as_array().and_then(|a| a.iter().find(|e| broken(e)));
+        let what = match named.and_then(|e| e.get("name")).and_then(Value::as_str) {
+            Some(name) => format!("{key} \"{name}\""),
+            None if broken(v) => key.clone(),
+            None => continue,
+        };
+        let why = "has a number that is none (0 / 0, or the root or the power of a negative one)";
+        return Err(tool_err("scene", format!("{scene}: {what} {why}")));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hero::geom::BezelSpec;
+    use crate::hero::geom::{BezelSpec, Profile};
 
     #[test]
     fn scene_json_dedupes_materials_and_turns_every_light_for_the_swing() {
@@ -540,5 +565,29 @@ mod tests {
         assert_eq!(st.fault(), None);
         assert!((st.coverage - 0.5).abs() < 1e-6);
         assert!(st.peak_luma > 0.5);
+    }
+
+    #[test]
+    fn a_number_that_is_none_is_named_before_the_wait_for_the_card() {
+        let mut s = Scene::new("odd", Frame::rect(0.0, 0.0, 10.0, 10.0));
+        let disc = || Profile::new().sharp(0.0, 1.0, 0).sharp(2.0, 1.0, 0).sharp(2.0, 0.0, 0);
+        s.add(Part::lathe(
+            "sound",
+            [5.0, 5.0],
+            0.0,
+            disc(),
+            vec![mat::matte([0.1; 3])],
+        ));
+        assert!(sound(&s.name, &s.to_json(Path::new("out"))).is_ok());
+        s.add(Part::lathe(
+            "bent",
+            [5.0, 5.0],
+            (-1.0f32).sqrt(),
+            disc(),
+            vec![mat::matte([0.1; 3])],
+        ));
+        let why = sound(&s.name, &s.to_json(Path::new("out"))).unwrap_err().to_string();
+        assert!(why.contains("odd: parts \"bent\" has a number that is none"), "{why}");
+        assert!(sketch::draw(&s).unwrap_err().to_string().contains("bent"));
     }
 }

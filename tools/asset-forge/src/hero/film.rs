@@ -12,10 +12,10 @@
 //! let plate = Plate::new(outline, HOUSING)
 //!     .domed(3.6, 26.0)                                   // level, and falls to the border
 //!     .border(EdgeSpec::railed())
-//!     .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0))        // the main dial: a crisp lip
-//!     .opening(Outline::circle(pod, bar.r), EdgeSpec::opening(8.0).raised(5.0, 15.0)) // a pod swells
-//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(5.0, 18.0)) // a frame's seat
-//!     .opening(window, EdgeSpec::opening(8.0));           // a milled hole
+//!     .opening(Outline::circle(at, dial.r), EdgeSpec::rolled(3.0))          // the main dial: one crisp line
+//!     .opening(Outline::circle(pod, bar.r), EdgeSpec::opening(6.0).raised(4.0, 9.0)) // a pod swells
+//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(4.0, 12.0)) // a frame's seat
+//!     .opening(window, EdgeSpec::opening(8.0));           // a milled hole: lip, dark ledge, land
 //! s.rig = Rig::film(span);
 //! s.eye = Some([0.0, -40.0, 1300.0]);
 //! s.add(m.shell("housing", &plate)?);
@@ -24,6 +24,9 @@
 //! ```
 //!
 //! The housing's base is the dial plane (z = 0), so every part here knows its own height.
+//!
+//! Keep the metal slim: the film has 12 to 27 px of it between two openings, and on webs of 60 px the same
+//! edges look inflated. [`Outline::pocket`] cuts windows that follow the dials.
 use super::edge::{EdgeSpec, Plate};
 use super::geom::{Outline, Profile};
 use super::lens::Form;
@@ -112,7 +115,7 @@ impl Metals {
             hub: named(turned(tone(metal::STEEL.map(|v| v * HUB)), 0.28), "hub"),
             steel: named(satin([0.83, 0.89, 0.97], 0.34), "steel"),
             screw: named(satin([0.50, 0.508, 0.525], 0.34), "screw"),
-            gear: named(satin([0.46, 0.468, 0.49], 0.32), "gear"),
+            gear: named(satin([0.62, 0.628, 0.65], 0.44), "gear"),
         }
     }
 
@@ -247,18 +250,15 @@ impl Metals {
         )]
     }
 
-    /// A screw level with the metal it holds, whose face is at `z`: a countersunk seat, a dark joint and
-    /// a slightly domed head with a star recess turned to `deg`.
+    /// A screw level with the metal it holds, whose face is at `z`: a black joint and a slightly domed head
+    /// with a star recess turned to `deg`. No bright ring lies round the joint: three rings of light in
+    /// 14 px read as drawn circles.
     #[must_use]
     pub fn screw(&self, name: &str, at: [f32; 2], z: f32, r: f32, deg: f32) -> Vec<Part> {
-        let seat = Profile::new()
-            .sharp(1.05 * r, 0.02, 2)
-            .sharp(1.24 * r, 0.02, 1)
-            .sharp(1.24 * r, 0.10, 1)
-            .line(1.38 * r, 0.42, 0, false)
-            .line(1.50 * r, 0.40, 0, false)
-            .sharp(1.62 * r, 0.02, 2)
-            .sharp(1.62 * r, -0.6, 2);
+        let joint = Profile::new()
+            .sharp(0.96 * r, 0.03, 0)
+            .sharp(1.28 * r, 0.03, 0)
+            .sharp(1.28 * r, -0.6, 0);
         let mut head = Profile::new();
         for i in 0..=10 {
             let t = i as f32 / 10.0;
@@ -273,19 +273,13 @@ impl Metals {
         let star: Vec<[f32; 2]> = (0..48)
             .map(|k| {
                 let a = TAU * k as f32 / 48.0;
-                let q = r * (0.40 + 0.10 * (6.0 * a).cos());
+                let q = r * (0.36 + 0.13 * (6.0 * a).cos());
                 let (s, c) = (a + deg.to_radians()).sin_cos();
                 [at[0] + q * s, at[1] - q * c]
             })
             .collect();
         vec![
-            Part::lathe(
-                &format!("{name}_seat"),
-                at,
-                z,
-                seat,
-                vec![self.screw.clone(), void(), self.wall.clone()],
-            ),
+            Part::lathe(&format!("{name}_joint"), at, z, joint, vec![void()]),
             Part::lathe(
                 name,
                 at,
@@ -322,23 +316,25 @@ impl Metals {
         ]
     }
 
-    /// A wheel of a gear train, `r` px to the tips of its teeth, its foot at `z` and turned by `deg`: fine
-    /// square teeth, a slim rim and `spokes` thin arms. It lies deep in a gap, and the shadow of what is over
-    /// it does the rest.
+    /// A wheel of a gear train, `r` px to the tips of its teeth, its foot at `z` and turned by `deg`: round
+    /// teeth 4 px tall with open gaps between them (finer ones smear into a ragged rim at 1:1), a slim rim
+    /// and `spokes` thin arms. It lies deep in a gap, and the shadow of what is over it does the rest; an
+    /// [`Self::axle`] holds it.
     pub fn wheel(&self, name: &str, at: [f32; 2], z: f32, r: f32, spokes: usize, deg: f32) -> Result<Part> {
         let polar = |q: f32, a: f32| [at[0] + q * a.sin(), at[1] - q * a.cos()];
         let turn = deg.to_radians();
-        let (teeth, tall) = ((TAU * r / 4.8).round().max(6.0) as usize, 3.0);
+        let (teeth, tall) = ((TAU * r / 6.0).round().max(6.0) as usize, 4.0);
         let pitch = TAU / teeth as f32;
         let border = (0..teeth).flat_map(|k| {
             let a = turn + pitch * k as f32;
-            [(0.0, r - tall), (0.09, r), (0.45, r), (0.54, r - tall)].map(|(t, q)| polar(q, a + pitch * t))
+            [(0.0, r - tall), (0.13, r), (0.42, r), (0.55, r - tall)].map(|(t, q)| polar(q, a + pitch * t))
         });
-        let mut plate = Plate::new(Outline::closed(border.collect()), 2.6)
+        let border: Vec<[f32; 2]> = border.collect();
+        let mut plate = Plate::new(Outline::rounded(&border, 0.8), 2.6)
             .border(EdgeSpec::rolled(0.35))
             .crowned(0.0, 0.0);
         // The windows between the arms, whose sides are parallel.
-        let (near, far) = ((0.17 * r).max(3.0), r - tall - 3.4);
+        let (near, far) = ((0.17 * r).max(3.0), r - tall - 3.6);
         let step = TAU / spokes.max(1) as f32;
         for k in 0..spokes {
             let side = |q: f32, t: f32| {
@@ -351,6 +347,50 @@ impl Metals {
         }
         let [gear, wall] = [&self.gear, &self.wall].map(Clone::clone);
         Part::machined(name, z, &plate, &[gear.clone(), gear.clone(), gear.clone(), wall, gear])
+    }
+
+    /// A tongue of the bridge that holds an axle (a watchmaker's cock), as under each stone of the film: from
+    /// `foot`, where it is `root` px wide, it runs to a round end of radius `r` about `at`, 4 px thick over
+    /// `z`, brushed and with a polished line all round. A [`Self::stone`] sits in its end.
+    pub fn cock(&self, name: &str, at: [f32; 2], r: f32, foot: [f32; 2], root: f32, z: f32) -> Result<Part> {
+        let d = [foot[0] - at[0], foot[1] - at[1]];
+        let l = d[0].hypot(d[1]).max(1e-3);
+        let (u, v) = ([d[0] / l, d[1] / l], [-d[1] / l, d[0] / l]);
+        let to = |along: f32, across: f32| [0, 1].map(|i| at[i] + u[i] * along + v[i] * across);
+        // It narrows to a neck halfway and then spreads towards the foot.
+        let (half, neck) = (0.5 * root, 0.5 * l);
+        let end = (0..=12).map(|k| {
+            let (s, c) = (std::f32::consts::PI * k as f32 / 12.0).sin_cos();
+            to(-r * s, r * c)
+        });
+        let border: Vec<[f32; 2]> = [to(l, half), to(neck, 0.86 * r)]
+            .into_iter()
+            .chain(end)
+            .chain([to(neck, -0.86 * r), to(l, -half)])
+            .collect();
+        let plate = Plate::new(Outline::rounded(&border, 3.0), 4.0)
+            .border(EdgeSpec::rolled(0.9))
+            .crowned(0.0, 0.0);
+        let [_, ledge, _, wall, _] = self.slots();
+        Part::machined(
+            name,
+            z,
+            &plate,
+            &[self.edge.clone(), ledge, self.edge.clone(), wall, self.bridge.clone()],
+        )
+    }
+
+    /// The axle of a wheel or a small arbor, `r` px, its end `z` px over the dial plane: a turned pin with a
+    /// polished edge.
+    #[must_use]
+    pub fn axle(&self, name: &str, at: [f32; 2], z: f32, r: f32) -> Part {
+        let pin = Profile::new()
+            .sharp(0.0, 0.0, 0)
+            .line(0.30 * r, -0.02 * r, 0, false)
+            .line(0.62 * r, -0.05 * r, 1, false)
+            .round(r, -0.40 * r, 1, 0.8)
+            .sharp(r, -4.0, 1);
+        Part::lathe(name, at, z, pin, vec![self.hub.clone(), self.edge.clone()])
     }
 
     /// A turning knob of radius `r` that stands `h` px over the housing's face at `z`: a dark joint, a
