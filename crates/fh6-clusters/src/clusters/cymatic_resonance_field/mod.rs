@@ -47,7 +47,7 @@ use flight::{Bed, Place};
 use lip::{at_luminance, Lip, RingGeom};
 use sand::Grains;
 use std::path::PathBuf;
-use tint::Tints;
+use tint::{Edge, Tints};
 
 /// The layout of one view (local 4K px round the anchor, y down).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -506,18 +506,23 @@ impl CymaticResonanceField {
             return;
         };
         p.scoped(|p| {
-            // In the plate's own plane, where the ring is a circle.
-            p.transform(&Affine::scale_xy(lean.side(), g.tilt_cos).then(&Affine::translate(g.plate_c)));
+            p.transform(&Affine::scale_xy(lean.side(), 1.0).then(&Affine::translate(g.plate_c)));
             p.set_blend(BlendMode::Add);
             p.set_opacity(weight.min(1.0));
-            let size = sand::picture_size(g.a, g.tilt_cos);
-            let rect = Rect::from_center_size(Vec2::ZERO, vec2(size.x, size.y / g.tilt_cos));
+            let rect = Rect::from_center_size(Vec2::ZERO, sand::picture_size(g.a, g.tilt_cos));
             let mut paint = ImagePaint::new(sheet, rect);
             paint.uv = sand::uv(k, lean);
+            // Past the picture's edge the sheet goes on with the next one.
+            p.clip(rect, 0.0);
+            let edge = Edge::new(g.a, g.tilt_cos);
             tints.pieces(|piece| {
                 paint.tint = piece.tint;
-                for shape in piece.shapes(g.a).iter().flatten() {
-                    p.fill(shape, paint);
+                if piece.whole() {
+                    return p.fill(&Shape::rect(rect), paint);
+                }
+                for side in [1.0, -1.0] {
+                    let (corners, n) = edge.outline(&piece, side);
+                    p.fill(&Shape::Polygon { points: &corners[..n] }, paint);
                 }
             });
         });
@@ -537,7 +542,7 @@ impl CymaticResonanceField {
             p.set_blend(BlendMode::Add);
             for i in 0..sand::POOL {
                 let [(at, from), (_, to)] = [-0.5, 0.5].map(|later| {
-                    let (at, height) = flight.grain(&self.grains, i, later * SHUTTER_S);
+                    let (at, height) = flight.grain(i, later * SHUTTER_S);
                     (at, g.on_plate(at) - vec2(0.0, height * up))
                 });
                 let long = (to - from).length();

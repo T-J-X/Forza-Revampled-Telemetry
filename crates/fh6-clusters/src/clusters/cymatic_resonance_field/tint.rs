@@ -5,7 +5,7 @@
 use super::lip::{at_luminance, RingGeom, CELLS};
 use core::f32::consts::PI;
 use fh6_kit::color::{Oklab, Oklch};
-use fh6_kit::{Cap, Color, Palette, Shape, Vec2};
+use fh6_kit::{vec2, Color, Palette, Vec2};
 
 /// Relative luminance of the sand's brightest glint. The figure tells the revs, so it is a live
 /// reading and may go to 0.50 (rev-limiter spec RL18).
@@ -26,6 +26,12 @@ const FULL: f32 = 0.92;
 const STEPS: usize = 6;
 /// Past the edge of every picture of the sand (share of the plate's radius).
 const RIM: f32 = 1.06;
+/// The most cells beside one piece. Every pixel of a polygon's box costs its whole outline, so
+/// many short ones are cheaper than a few long ones.
+const SPAN: usize = 4;
+/// The corners of a piece: two to a cell along both its arcs, so that they miss the curve by a
+/// third of a pixel at most.
+const CORNERS: usize = 2 * (2 * SPAN + 1);
 
 /// The sand's own colour, off the limiter.
 #[must_use]
@@ -95,30 +101,45 @@ pub struct Piece {
 }
 
 impl Piece {
-    /// Its outlines for a plate of radius `a` round the origin, seen from straight above: one on
-    /// each arm, or one alone when it goes all the way round.
+    /// Whether it is the whole plate.
     #[must_use]
-    pub fn shapes(&self, a: f32) -> [Option<Shape<'static>>; 2] {
-        let [from, to] = self.radii.map(|r| r * a);
-        let (middle, width) = ((from + to) * 0.5, to - from);
-        if from <= 0.0 {
-            return [Some(Shape::circle(Vec2::ZERO, to)), None];
+    pub fn whole(&self) -> bool {
+        self.cells == [0, CELLS]
+    }
+}
+
+/// The plate's edge round the origin as the driver sees it, at every half cell of the left arm
+/// from the front to the back. The pieces are cut in the picture's own pixels and not in the
+/// plate's plane: under a squash the kit takes a picture's half-size copy.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Edge([Vec2; 2 * CELLS + 1]);
+
+impl Edge {
+    /// The edge of a plate of radius `a` tilted to `tilt_cos`.
+    #[must_use]
+    pub fn new(a: f32, tilt_cos: f32) -> Self {
+        Self(core::array::from_fn(|i| {
+            let (sin, cos) = RingGeom::phi(i as f32 / (2 * CELLS) as f32, 1.0).sin_cos();
+            vec2(cos * a, sin * a * tilt_cos)
+        }))
+    }
+
+    /// The outline of a piece that is not the whole plate on arm `side` (+1 the driver's left, -1
+    /// the right): its corners, and how many of them count.
+    #[must_use]
+    pub fn outline(&self, piece: &Piece, side: f32) -> ([Vec2; CORNERS], usize) {
+        let mut corners = [Vec2::ZERO; CORNERS];
+        let [from, to] = piece.cells.map(|k| 2 * k);
+        let [inner, outer] = piece.radii;
+        let along = &self.0[from..=to.min(from + 2 * SPAN)];
+        let n = along.len();
+        for (i, p) in along.iter().enumerate() {
+            let p = vec2(p.x * side, p.y);
+            corners[i] = p * outer;
+            corners[2 * n - 1 - i] = p * inner;
         }
-        if self.cells == [0, CELLS] {
-            return [Some(Shape::ring(Vec2::ZERO, middle, width)), None];
-        }
-        let [u0, u1] = self.cells.map(|k| k as f32 / CELLS as f32);
-        [1.0, -1.0].map(|side| {
-            let start = RingGeom::phi(u0, side);
-            Some(Shape::arc(
-                Vec2::ZERO,
-                middle,
-                width,
-                start,
-                side * PI * (u1 - u0),
-                Cap::Butt,
-            ))
-        })
+        // A piece that begins in the middle of the plate has one corner there.
+        (corners, if inner > 0.0 { 2 * n } else { n + 1 })
     }
 }
 
@@ -186,12 +207,17 @@ impl Tints {
     /// Hands `each` the parts of the plate that have one colour. They meet without a gap or an
     /// overlap, so a picture of the sand drawn part by part in added light has no seams.
     pub fn pieces(&self, mut each: impl FnMut(Piece)) {
-        let all = [0, CELLS];
-        let mut piece = |radii, cells, tint| each(Piece { radii, cells, tint });
         if self.ring.iter().all(Option::is_none) {
-            return piece([0.0, RIM], all, self.own);
+            let (radii, cells, tint) = ([0.0, RIM], [0, CELLS], self.own);
+            return each(Piece { radii, cells, tint });
         }
-        piece([0.0, REACH], all, self.own);
+        let mut piece = |radii, [from, to]: [usize; 2], tint| {
+            for start in (from..to).step_by(SPAN) {
+                let cells = [start, (start + SPAN).min(to)];
+                each(Piece { radii, cells, tint });
+            }
+        };
+        piece([0.0, REACH], [0, CELLS], self.own);
         let radius = |i: usize| REACH + (FULL - REACH) * i as f32 / STEPS as f32;
         let mut from = 0;
         for to in 1..=CELLS {
@@ -215,7 +241,8 @@ impl Tints {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::{vec2, Tokens};
+    use fh6_kit::shape::polygon_distance;
+    use fh6_kit::Tokens;
 
     fn palette() -> Palette {
         Palette::family(&Tokens::default(), "fluidGenerative")
@@ -306,7 +333,7 @@ mod tests {
         ] {
             let mut pieces = Vec::new();
             tints.pieces(|piece| pieces.push(piece));
-            assert!(pieces.len() < 80, "{}", pieces.len());
+            assert!(pieces.len() < 100, "{}", pieces.len());
             // Every spot lies in one piece, and a grain in flight has the colour of the sand there.
             for i in 0..4_000 {
                 let (r, a) = (((i * 7919) % 4_000) as f32 / 4_000.0, i as f32 * 0.618_034 * 2.0 * PI);
@@ -324,6 +351,42 @@ mod tests {
                     .any(|q| q.radii.iter().any(|e| (e - r).abs() < 1e-4) || (u - u.round()).abs() < 1e-3);
                 assert!(edge || here.len() == 1, "{p:?}: {here:?}");
                 assert!(edge || here[0].tint == tints.at(p), "{p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_outlines_add_up_to_the_whole_picture() {
+        let pal = palette();
+        for (a, tilt) in [(564.0, 0.241_922), (504.0, 0.173_648)] {
+            let edge = Edge::new(a, tilt);
+            for tints in [
+                Tints::new(cool(&pal), build_up(&pal)),
+                Tints::new(cool(&pal), |_| Some(pal.shift)),
+            ] {
+                let (mut outlines, mut corners) = (Vec::new(), Vec::new());
+                tints.pieces(|piece| {
+                    assert!(!piece.whole());
+                    for side in [1.0, -1.0] {
+                        let (points, n) = edge.outline(&piece, side);
+                        corners.extend_from_slice(&points[..n]);
+                        outlines.push(points[..n].to_vec());
+                    }
+                });
+                let mut looked = 0;
+                for i in 0..1_500 {
+                    let (r, phi) = ((i as f32 / 1_500.0).sqrt() * a, i as f32 * 2.399_963);
+                    let p = vec2(phi.cos() * r, phi.sin() * r * tilt);
+                    // Where three pieces or more meet, a pixel takes a little from each.
+                    if corners.iter().any(|&c| (c - p).length() < 1.5) {
+                        continue;
+                    }
+                    looked += 1;
+                    let cover = |o: &Vec<Vec2>| (0.5 - polygon_distance(o, p)).clamp(0.0, 1.0);
+                    let sum: f32 = outlines.iter().map(cover).sum();
+                    assert!((sum - 1.0).abs() < 2e-3, "{p:?}: {sum}");
+                }
+                assert!(looked > 1_000, "{looked}");
             }
         }
     }

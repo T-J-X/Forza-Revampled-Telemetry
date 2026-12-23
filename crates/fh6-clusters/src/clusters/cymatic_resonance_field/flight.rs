@@ -21,6 +21,8 @@ const AIM_S: f32 = 0.060;
 const HOPS_S: (f32, f32) = (0.270, 0.290);
 const HOP_S: (f32, f32) = (0.055, 0.075);
 const HOPS_LATE_S: f32 = 0.012;
+/// The most hops that makes.
+const MOST: usize = 5;
 /// The first hops go further than the last, and stray to the side by this share of what is left.
 const EAGER: f32 = 1.7;
 const STRAY: f32 = 0.09;
@@ -52,11 +54,21 @@ pub struct Flight {
     /// The picture that lay on the plate and its weight when the move began, and the next one.
     old: (Place, f32),
     new: Place,
-    /// Where each grain was, on the unit disc, when it got its aim, and that time (s).
-    from: Vec<Vec2>,
-    aimed: f32,
-    /// How high each grain was when the move began (px).
-    lift: Vec<f32>,
+    /// Every grain's way.
+    ways: Vec<Way>,
+}
+
+/// A grain's way, worked out once when the move begins: that leaves a frame next to nothing to do.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Way {
+    /// Where it touches the plate, on the unit disc: when it leaves, then after each hop.
+    spots: [Vec2; MOST + 1],
+    hops: usize,
+    /// When it leaves, and how long each hop takes (s).
+    late: f32,
+    air: f32,
+    /// How high it was when the move began (px).
+    lift: f32,
 }
 
 /// Grain `i`'s own number `j`, 0..1, the same in every run.
@@ -78,10 +90,84 @@ fn height(air: f32, s: f32, up: f32) -> f32 {
     up * (1.0 - s) + PEAK_PX * r * r * 4.0 * s * (1.0 - s)
 }
 
-/// How far grain `i` is through its throw at `t` (0..1), and its time in the air (s).
-fn thrown(i: usize, t: f32) -> (f32, f32) {
-    let air = between((SHORT_S, AIR_S), own(i, 0));
-    (((t - LATE_S * own(i, 1)) / air).clamp(0.0, 1.0), air)
+/// Where grain `i` lies in a figure.
+fn lying(grains: &Grains, (k, lean): Place, i: usize) -> Vec2 {
+    grains.of(k).get(i).map_or(Vec2::ZERO, |&p| lean.place(p))
+}
+
+impl Way {
+    const NONE: Self = Self {
+        spots: [Vec2::ZERO; MOST + 1],
+        hops: 1,
+        late: 0.0,
+        air: AIR_S,
+        lift: 0.0,
+    };
+
+    /// Grain `i`'s throw.
+    fn throw(i: usize, from: Vec2, to: Vec2, lift: f32) -> Self {
+        let mut way = Self {
+            late: LATE_S * own(i, 1),
+            air: between((SHORT_S, AIR_S), own(i, 0)),
+            lift,
+            ..Self::NONE
+        };
+        (way.spots[0], way.spots[1]) = (from, to);
+        way
+    }
+
+    /// Grain `i`'s hops, given the share of the way that is left after each ([`Self::left`]).
+    fn hop(i: usize, from: Vec2, to: Vec2, lift: f32, left: &[[f32; MOST + 1]; MOST + 1]) -> Self {
+        let whole = between(HOPS_S, own(i, 0));
+        let hops = ((whole / between(HOP_S, own(i, 1))).round() as usize).clamp(1, MOST);
+        let mut way = Self {
+            hops,
+            late: HOPS_LATE_S * own(i, 2),
+            air: whole / hops as f32,
+            lift,
+            ..Self::NONE
+        };
+        way.spots[0] = from;
+        for k in 1..=hops {
+            let left = left[hops][k];
+            let j = 3 + 2 * k;
+            let side = vec2(own(i, j) - 0.5, own(i, j + 1) - 0.5) * (2.0 * STRAY * left);
+            let p = to + (from - to) * left + side;
+            way.spots[k] = p * (LIP / p.length().max(LIP));
+        }
+        way
+    }
+
+    /// For each number of hops, the share of the way that is left after hop k.
+    fn left() -> [[f32; MOST + 1]; MOST + 1] {
+        core::array::from_fn(|hops| {
+            core::array::from_fn(|k| {
+                if k < hops {
+                    (1.0 - k as f32 / hops as f32).powf(EAGER)
+                } else {
+                    0.0
+                }
+            })
+        })
+    }
+
+    /// The same throw, `t` seconds after it began, from there on to another landing place.
+    fn aim(&mut self, t: f32, to: Vec2) {
+        let s = ((t - self.late) / self.air).clamp(0.0, 1.0);
+        let here = self.spots[0] + (self.spots[1] - self.spots[0]) * s;
+        // Where a grain on this new line would have begun.
+        self.spots[0] = here - (to - here) * (s / (1.0 - s).max(0.1));
+        self.spots[1] = to;
+    }
+
+    /// `t` seconds after the move began: its spot on the unit disc and its height over it (px).
+    fn at(&self, t: f32) -> (Vec2, f32) {
+        let x = ((t - self.late) / self.air).clamp(0.0, self.hops as f32);
+        let k = (x as usize).min(self.hops - 1);
+        let (a, b, s) = (self.spots[k], self.spots[k + 1], x - k as f32);
+        let up = if k > 0 { 0.0 } else { self.lift };
+        (a + (b - a) * s, height(self.air, s, up))
+    }
 }
 
 impl Flight {
@@ -93,9 +179,7 @@ impl Flight {
             t: 0.0,
             old: (on, 0.0),
             new: on,
-            from: vec![Vec2::ZERO; POOL],
-            aimed: 0.0,
-            lift: vec![0.0; POOL],
+            ways: vec![Way::NONE; POOL],
         }
     }
 
@@ -117,22 +201,29 @@ impl Flight {
 
     /// A gear change: the plate throws the sand, wherever it is, and it lands on `to`.
     pub fn throw(&mut self, grains: &Grains, to: Place) {
-        self.leave(grains, to, Move::Throw);
+        self.leave(grains, to, Move::Throw, Way::throw);
     }
 
     /// A band change: the sand hops to `to`.
     pub fn hop(&mut self, grains: &Grains, to: Place) {
-        self.leave(grains, to, Move::Hops);
+        let left = Way::left();
+        self.leave(grains, to, Move::Hops, |i, from, to, lift| {
+            Way::hop(i, from, to, lift, &left)
+        });
     }
 
-    fn leave(&mut self, grains: &Grains, to: Place, kind: Move) {
-        for i in 0..POOL {
-            (self.from[i], self.lift[i]) = self.grain(grains, i, 0.0);
+    /// Every grain sets off from where it is, on the `way` for its number, its start, its landing
+    /// place and its height.
+    fn leave(&mut self, grains: &Grains, to: Place, kind: Move, way: impl Fn(usize, Vec2, Vec2, f32) -> Way) {
+        let (moving, on, t) = (self.moving(), self.new, self.t);
+        for (i, own) in self.ways.iter_mut().enumerate() {
+            let (from, lift) = if moving { own.at(t) } else { (lying(grains, on, i), 0.0) };
+            *own = way(i, from, lying(grains, to, i), lift);
         }
         // Only one of the two pictures shows at a time.
         let [old, new] = self.pictures();
         self.old = if new.1 > 0.0 { new } else { old };
-        (self.kind, self.t, self.aimed, self.new) = (kind, 0.0, 0.0, to);
+        (self.kind, self.t, self.new) = (kind, 0.0, to);
     }
 
     /// The revs fell on while the sand was in the air: it lands on `to` instead. Too late, and it
@@ -141,10 +232,10 @@ impl Flight {
         if self.kind != Move::Throw || self.t > AIM_S || to == self.new {
             return;
         }
-        for i in 0..POOL {
-            self.from[i] = self.grain(grains, i, 0.0).0;
+        for (i, way) in self.ways.iter_mut().enumerate() {
+            way.aim(self.t, lying(grains, to, i));
         }
-        (self.aimed, self.new) = (self.t, to);
+        self.new = to;
     }
 
     pub fn advance(&mut self, dt: f32) {
@@ -171,42 +262,12 @@ impl Flight {
         [(self.old.0, self.old.1 * (1.0 - gone)), (self.new, come)]
     }
 
-    /// Where grain `i` is `later` seconds from now (before now when negative, for the streak that
-    /// a shutter sees): its spot on the unit disc and its height over it (px).
+    /// Where the grains of a sand that moves are `later` seconds from now (before now when
+    /// negative, for the streak that a shutter sees): the spot of each on the unit disc and its
+    /// height over it (px).
     #[must_use]
-    pub fn grain(&self, grains: &Grains, i: usize, later: f32) -> (Vec2, f32) {
-        let to = grains
-            .of(self.new.0)
-            .get(i)
-            .map_or(Vec2::ZERO, |&p| self.new.1.place(p));
-        let (from, up) = (self.from[i], self.lift[i]);
-        let t = (self.t + later).max(0.0);
-        match self.kind {
-            Move::Rest => (to, 0.0),
-            Move::Throw => {
-                let (s, air) = thrown(i, t);
-                let s0 = thrown(i, self.aimed).0;
-                let way = ((s - s0) / (1.0 - s0)).clamp(0.0, 1.0);
-                (from + (to - from) * way, height(air, s, up))
-            }
-            Move::Hops => {
-                let whole = between(HOPS_S, own(i, 0));
-                let hops = (whole / between(HOP_S, own(i, 1))).round().max(1.0);
-                let air = whole / hops;
-                let x = ((t - HOPS_LATE_S * own(i, 2)) / air).clamp(0.0, hops);
-                let k = x.floor().min(hops - 1.0);
-                let spot = |k: f32| {
-                    let left = (1.0 - k / hops).powf(EAGER);
-                    let j = 3 + 2 * k as usize;
-                    let side = vec2(own(i, j) - 0.5, own(i, j + 1) - 0.5) * (2.0 * STRAY * left);
-                    let p = to + (from - to) * left + if k > 0.0 { side } else { Vec2::ZERO };
-                    p * (LIP / p.length().max(LIP))
-                };
-                let (a, b) = (spot(k), spot(k + 1.0));
-                let first = if k > 0.0 { 0.0 } else { up };
-                (a + (b - a) * (x - k), height(air, x - k, first))
-            }
-        }
+    pub fn grain(&self, i: usize, later: f32) -> (Vec2, f32) {
+        self.ways.get(i).map_or((Vec2::ZERO, 0.0), |way| way.at(self.t + later))
     }
 }
 
@@ -298,7 +359,7 @@ mod tests {
             for i in (0..POOL).step_by(7) {
                 for ms in (10..290).step_by(3) {
                     let (t, d) = (ms as f32 / 1000.0, 0.002);
-                    let h = [-d, 0.0, d].map(|e| f.grain(&g, i, t + e).1);
+                    let h = [-d, 0.0, d].map(|e| f.grain(i, t + e).1);
                     // So high that no landing lies within `d`: there the plate throws the grain.
                     if h[1] > gravity * AIR_S / 2.0 * d {
                         looked += 1;
@@ -323,9 +384,9 @@ mod tests {
             for seconds in [0.05, 0.1, 0.25] {
                 let at = [60.0, 120.0, 144.0, 240.0].map(|hz| after(hz, seconds));
                 for i in (0..POOL).step_by(11) {
-                    let (a, up) = at[1].grain(&g, i, 0.0);
+                    let (a, up) = at[1].grain(i, 0.0);
                     for f in [&at[0], &at[3]] {
-                        let (b, h) = f.grain(&g, i, 0.0);
+                        let (b, h) = f.grain(i, 0.0);
                         assert!((a - b).length() < 2e-3 && (up - h).abs() < 0.3, "{i} {seconds}");
                     }
                 }
@@ -342,13 +403,13 @@ mod tests {
     fn a_throw_peaks_at_34_px_and_lands_between_80_and_133_ms() {
         let g = grains();
         let [f, _] = moves(&g);
-        let peak = |t: f32| (0..POOL).map(|i| f.grain(&g, i, t).1).fold(0.0, f32::max);
+        let peak = |t: f32| (0..POOL).map(|i| f.grain(i, t).1).fold(0.0, f32::max);
         let top = (0..140).map(|ms| peak(ms as f32 / 1000.0)).fold(0.0, f32::max);
         assert!((33.0..=34.01).contains(&top), "{top}");
-        let landed = |t: f32| (0..POOL).filter(|&i| f.grain(&g, i, t).1 <= 0.0).count();
+        let landed = |t: f32| (0..POOL).filter(|&i| f.grain(i, t).1 <= 0.0).count();
         assert!(landed(0.079) == 0 && landed(0.105) > POOL / 5 && landed(0.1331) == POOL);
         // Nobody rises alone: half the sand is over 18 px at the top of the throw.
-        let mut h: Vec<f32> = (0..POOL).map(|i| f.grain(&g, i, 0.05).1).collect();
+        let mut h: Vec<f32> = (0..POOL).map(|i| f.grain(i, 0.05).1).collect();
         h.sort_by(f32::total_cmp);
         assert!(h[POOL / 2] > 18.0, "{}", h[POOL / 2]);
     }
@@ -358,7 +419,7 @@ mod tests {
         let g = grains();
         let same = |a: &Flight, b: &Flight| {
             for i in 0..POOL {
-                let ((p, h), (q, k)) = (a.grain(&g, i, 0.0), b.grain(&g, i, 0.0));
+                let ((p, h), (q, k)) = (a.grain(i, 0.0), b.grain(i, 0.0));
                 assert!(
                     (p - q).length() < 1e-4 && (h - k).abs() < 1e-3,
                     "{i}: {p:?} {h} {q:?} {k}"
@@ -382,7 +443,7 @@ mod tests {
         let before = band.clone();
         band.throw(&g, on(4));
         for i in 0..POOL {
-            let ((p, h), (q, k)) = (before.grain(&g, i, 0.0), band.grain(&g, i, 0.0));
+            let ((p, h), (q, k)) = (before.grain(i, 0.0), band.grain(i, 0.0));
             assert!((p - q).length() < 1e-4 && (h - k).abs() < 1e-3, "{i}");
         }
     }
@@ -395,7 +456,7 @@ mod tests {
                 let [old, new] = f.pictures();
                 assert!(old.1 * new.1 <= 0.0, "{old:?} {new:?}");
                 for i in 0..POOL {
-                    let (p, h) = f.grain(&g, i, 0.0);
+                    let (p, h) = f.grain(i, 0.0);
                     assert!(
                         p.length() <= LIP + 1e-3 && (0.0..=PEAK_PX + 13.0).contains(&h),
                         "{i} {p:?} {h}"
@@ -404,7 +465,8 @@ mod tests {
                 f.advance(1.0 / 144.0);
             }
             for i in 0..POOL {
-                assert_eq!(f.grain(&g, i, 0.0), (vec2(g.of(to)[i][0], g.of(to)[i][1]), 0.0));
+                let (p, h) = f.grain(i, 0.0);
+                assert!((p - lying(&g, on(to), i)).length() < 1e-6 && h <= 0.0, "{i}: {p:?} {h}");
             }
         }
     }
