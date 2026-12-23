@@ -42,6 +42,8 @@ You send it back when:
 
 ## Settled decisions
 
+- **Housing, message 361.** The shared switch defaults to on. With it off the screen keeps its dark bevel, glass, dial rim, position and scale. The outer trim and its hinge hardware come off. Use the corresponding seated sets through the fold. The compact board needs the same choice when implemented after merge.
+
 - As of 22 December, board 229, the review badge is the original pearl TJX dial artwork with the car-logo fit. The Sport zone is 282.5 × 75 at (330, −241.25) from the tach centre. Keep its own colour. Only the active face carries the badge. The live brand follows the driven car and driver settings.
 - When the car display is dimmed, keep the black backing and the bevel of the measured 720S case. Check the upper and lower edges on both test cars in every new fit.
 

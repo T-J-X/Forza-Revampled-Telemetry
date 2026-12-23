@@ -2,6 +2,11 @@
 
 ## Now
 
+- 23 December, 00:57 UTC. All 14 assembly tests and the asset-forge Clippy check passed. The dressed and bare mesh share 229,376 identical seat positions. The 176-file housing archive under masters/design passed readback. Message 361 covers the shared switch when the mounted code is wired.
+
+- 23 December, 00:49 UTC. GitHub run 51207262398 passed on 6502db09. This recipe adds four rim-only sets on the same glass and backing. Keep the 5eaaab9a studio pictures for lighting only. Compare the new shell, both switch positions and the changed folded sill on the same rig. No final render before the shared film work reaches main.
+- See boards/v4_2_codex/seating361C for the switch study. All 1,890,556 interior pixels agreed across the four pairs. The separate Penpot exports matched the source RGB exactly. The narrow red test is still marginal on the carbon brow. See carbon/sweep.csv and message 370 before deciding on roughness.
+
 - 23 December, 00:20 UTC. The test host now asks the shared placement helper for its layout. This was the only failing target on 07aed903. Message 361 confirms the outer frame switch. Keep the screen at its original position and scale in both modes, including during the fold. Keep the dark bevel, the glass and the dial rim. Compare both modes at full size with the next material proof.
 
 - 23 December, 00:01 UTC. All 58 LCD tests passed, then all nine GitHub jobs on 4976623b (run 51200205929). Main has moved since then. The first shell lost carbon under the opening, where the entire lower rail had been assigned suede. Photo 05 and the approved v4.2 drawing show a woven face. Now the rail carries a complete four-tow repeat with the suede tucked under the roll. All twelve assembly tests pass. See masters/v42/film-5eaaab9a/fold-material-focus.png.

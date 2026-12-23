@@ -17,6 +17,12 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 Use the film alongside photo 05. The ring plate belongs to the cockpit. Use the film arc for Track, three fixed-colour blocks and one separate end lamp on each hood face. Match the carbon to the window height at one tow per sixteenth. Use a single projected body and switch the readings exactly at 60 degrees. The code still needs the live coverage test in both directions.
 
+## Housing comparison, 23 December
+
+The dressed sets are binnacle, track, cowl and compact. The seated versions carry the same stem with _rim appended. They use the same 4096 sections and the last 14 vertices per section. The reveal rises vertically from the back to the satin land. No alpha cut is needed. Use the normal look study for the dressed pieces, rim-look for the seats. Each writes to scratch only. The set without a selection produces both families and the two needles.
+
+The verified drawing is seating361C. Inspect the four *-one.png files, edge.png, readme.md and carbon/sweep.csv. On the folded strip the area above the red light measured 2.9 with carbon and 3.6 with the seat alone. The larger area including both edges gave 2.6 and 2.9. Keep the emitter fixed. Compare that area in both actual keys and check the dimmed car behind each housing choice. Include both sizes of evidence with the request to Lead Design.
+
 ## Blender plan
 
 Plates v3.2 (`33e18007`) passed Asset check and stage 4 on 2026-12-16. The direction check of 2026-12-22 found their hardware too dark and too thin to see, and three shapes differ from the real display. This is the plan for v4, from the back to the front; R and h as in [AGENTS.md](AGENTS.md). Put all still parts into one `Scene`, each at its own `z`, so that they shade and mirror each other. The speed box plate goes: the real speed has no box.

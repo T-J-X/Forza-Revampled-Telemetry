@@ -101,3 +101,7 @@ Messages 306 and 313 approve the more legible small values at the original posit
 ### 2026-12-23 · Carbon across the folded lower rail
 
 Run 51200205929 passed on 4976623b, including the new red match. Photo 05 and the approved study both show the same woven finish above and below the slim display. The first shell had extended the upholstery over the lower face. It now stops at the underside. With the aperture and surface positions fixed, an independent check over 1,399 central sections found 20.81 to 23.27 px of visible twill and 3.09 to 3.46 px of suede below. The Rust test checks for at least one complete 19 px repeat. All twelve assembly tests passed locally. The nine initial roughness samples and the studio trial still refer to the old material assignment.
+
+## Housing switch study, 23 December 2026
+
+The layout helper correction passed GitHub run 51207262398. Message 361 confirmed the outer housing switch on every panel and through the fold. The four paired boards share 1,890,556 identical interior pixels. All eight Penpot exports matched the source colours. The folded brow study gave 2.9 above the red emitter with carbon and 3.6 with only the seat. Message 370 records this risk for the material check. The seat takes 14 stations from the original cross section and adds a vertical side at its outer land. The physical comparison remains open.

@@ -4,7 +4,8 @@
 //! belongs to the live display. Nothing on the hardware assumes a particular engine.
 //!
 //! Run the set with --masters mclaren_slim_display. The optional --only look makes
-//! rest-key proofs in scratch. It cannot replace any hardware master or kit sprite.
+//! rest-key proofs in scratch. Use --only rim-look for the four seats alone.
+//! Neither proof replaces a hardware master or a kit sprite.
 
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
@@ -56,6 +57,10 @@ fn plan(tile: &Path) -> Vec<Piece> {
         housing::housing(Panel::Track, tile),
         housing::housing(Panel::Strip, tile),
         housing::housing(Panel::Compact, tile),
+        housing::rim(Panel::Cockpit),
+        housing::rim(Panel::Track),
+        housing::rim(Panel::Strip),
+        housing::rim(Panel::Compact),
         instruments::spear(false),
         instruments::spear(true),
     ]
@@ -68,6 +73,8 @@ fn ledger(rows: &[String]) -> String {
         The file names below use the dash's own folder under assets/clusters. \
         The straight-alpha, 16-bit originals are in masters/hero_mclaren_slim_display_42_<stem>/beauty_<key>.png. \
         The kit loads premultiplied runtime keys. Static hardware uses the standard film limits, with a 0.12 knee and 0.34 ceiling.\n\n\
+        The four _rim sets retain the glass, black backing and bezel in register with the dressed sets. \
+        Only the upholstered sets carry the moulded outer trim and the Track hinges.\n\n\
         ## Upholstery\n\n\
         The 4096 px file masters/v42/alcantara_black.png and its 1024 px base are kept together. \
         The nap runs over the cockpit surround, the Track cheeks and sill, and beneath the folded cowl. \
@@ -119,7 +126,8 @@ fn shoulder(scene: &mut Scene, paths: &crate::paths::Paths, folder: &Path) -> Re
 /// Render the two cockpit sizes, the two folding faces and the two needles.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let selection = ctx.only.as_deref();
-    let look = selection == Some("look");
+    let rim_look = selection == Some("rim-look");
+    let look = rim_look || selection == Some("look");
     let scratch = ctx.scratch(DASH)?;
     let base = match &ctx.paths.masters {
         Some(dir) => dir.clone(),
@@ -154,6 +162,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             continue;
         }
         if look {
+            if stem.ends_with("_rim") != rim_look {
+                continue;
+            }
             scene.name.push_str("_look");
             scene.passes = Passes::BEAUTY;
             scene.samples = 40;
@@ -191,6 +202,10 @@ mod tests {
             ("track", [-740., -200., 1480., 400.], 9, 3),
             ("cowl", [-740., 52., 1480., 148.], 3, 3),
             ("compact", [-600., -270., 1200., 540.], 5, 3),
+            ("binnacle_rim", [-720., -280., 1440., 560.], 10, 3),
+            ("track_rim", [-740., -200., 1480., 400.], 3, 3),
+            ("cowl_rim", [-740., 52., 1480., 148.], 3, 3),
+            ("compact_rim", [-600., -270., 1200., 540.], 5, 3),
             ("spear", [-14., -249., 28., 146.], 1, 8),
             ("short", [-14., -251., 28., 113.], 1, 8),
         ];

@@ -225,19 +225,24 @@ fn display_stack(scene: &mut super::Scene, panel: Panel) {
     }
 }
 
-fn finishes(tex: &Path) -> Vec<Mat> {
-    vec![
-        mat::carbon(4.75)
-            .named("clear_twilled_brow")
-            .set("floats", 1.)
-            .rough(0.29),
-        mat::leather([0.025, 0.024, 0.024], 1.15)
-            .named("black_suede_return")
-            .set("texture", tex.to_string_lossy().into_owned())
-            .set("tile_px", 740.)
-            .set("tint", serde_json::json!([1.06, 1.02, 1.00]))
-            .rough(0.92)
-            .set("sheen", 1.),
+fn finishes(tex: Option<&Path>) -> Vec<Mat> {
+    let mut materials = Vec::with_capacity(7);
+    if let Some(tex) = tex {
+        materials.extend([
+            mat::carbon(4.75)
+                .named("clear_twilled_brow")
+                .set("floats", 1.)
+                .rough(0.29),
+            mat::leather([0.025, 0.024, 0.024], 1.15)
+                .named("black_suede_return")
+                .set("texture", tex.to_string_lossy().into_owned())
+                .set("tile_px", 740.)
+                .set("tint", serde_json::json!([1.06, 1.02, 1.00]))
+                .rough(0.92)
+                .set("sheen", 1.),
+        ]);
+    }
+    materials.extend([
         mat::polished(metal::CHROME).named("edge_glint").rough(0.17),
         mat::brushed(metal::GUNMETAL).named("lip_land").rough(0.33),
         mat::machined_alu()
@@ -246,7 +251,8 @@ fn finishes(tex: &Path) -> Vec<Mat> {
             .rough(0.43),
         mat::matte([0.012, 0.013, 0.016]).named("inside_wall"),
         mat::piano_black().named("ledge").rough(0.26),
-    ]
+    ]);
+    materials
 }
 
 const N: usize = 4096;
@@ -269,7 +275,7 @@ fn inside(window: &[Point], j: usize, folded: bool) -> Point {
 /// Sweep a moulded return from the outer silhouette to the wall of the OLED.
 /// The first rows turn the outer edge over. At the screen a 3.4 px satin land
 /// breaks the twill, followed by polished aluminium and the dark recess.
-fn shell(panel: Panel) -> Mesh {
+fn shell(panel: Panel, with_outer: bool) -> Mesh {
     let folded = panel == Panel::Strip;
     let out = boundary(&panel.edge(false), N);
     let window = boundary(&panel.edge(true), N);
@@ -319,6 +325,15 @@ fn shell(panel: Panel) -> Mesh {
         if let Some(r) = row.last_mut() {
             r.2 = 3;
         }
+        // The switch reveals the outside of the very same seat. Start
+        // at the backing and rise vertically to the land. The last
+        // fourteen stations have identical positions with either trim.
+        if !with_outer {
+            let land = row[row.len() - 1];
+            row.clear();
+            row.push((land.0, panel.floor() - 2., 5));
+            row.push(land);
+        }
         for (frac, h, m) in [
             (0.93, -0.08, 3),
             (0.84, -0.22, 4),
@@ -348,7 +363,8 @@ fn shell(panel: Panel) -> Mesh {
             let a = (j * m + i) as u32;
             let b = (((j + 1) % N) * m + i) as u32;
             mesh.faces.push(vec![a, a + 1, b + 1, b]);
-            mesh.mats.push(material);
+            // The bare seat has neither a twill nor a nap material slot.
+            mesh.mats.push(if with_outer { material } else { material - 2 });
         }
     }
     mesh
@@ -378,6 +394,14 @@ fn knuckle(x0: f32, x1: f32, cy: f32, zc: f32, r: f32, segs: usize) -> Mesh {
 /// The fixed barrels live only on the lower rail when the Track face is up.
 /// The folded silhouette presents the soft rolled return instead.
 pub(super) fn housing(panel: Panel, tex: &Path) -> Piece {
+    assembly(panel, Some(tex))
+}
+
+pub(super) fn rim(panel: Panel) -> Piece {
+    assembly(panel, None)
+}
+
+fn assembly(panel: Panel, tex: Option<&Path>) -> Piece {
     let (name, rect, caption) = match panel {
         Panel::Strip => (
             "cowl",
@@ -400,10 +424,30 @@ pub(super) fn housing(panel: Panel, tex: &Path) -> Piece {
             "720S dial and car behind coated glass, black polariser and Alcantara return",
         ),
     };
+    let (name, caption) = if tex.is_some() {
+        (name, caption)
+    } else {
+        let rim = match panel {
+            Panel::Cockpit => "binnacle_rim",
+            Panel::Track => "track_rim",
+            Panel::Strip => "cowl_rim",
+            Panel::Compact => "compact_rim",
+        };
+        (
+            rim,
+            "glass, recessed polariser and finished black bezel with the outer housing removed",
+        )
+    };
     let mut scene = stage(name, rect);
-    scene.add(Part::mesh("rolled_bezel", [0., 0.], 0., shell(panel), finishes(tex)));
+    scene.add(Part::mesh(
+        "rolled_bezel",
+        [0., 0.],
+        0.,
+        shell(panel, tex.is_some()),
+        finishes(tex),
+    ));
     display_stack(&mut scene, panel);
-    if panel == Panel::Track {
+    if tex.is_some() && panel == Panel::Track {
         let metal = mat::brushed(metal::GUNMETAL).rough(0.50).named("satin_barrels");
         for side in [-1., 1.] {
             for i in 0..3 {
@@ -435,19 +479,21 @@ mod tests {
         // Test all four corners of every section, not just the diagonals.
         // In screen space positive z faces have clockwise-negative area.
         for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
-            let mesh = shell(panel);
-            let stride = mesh.verts.len() / N;
-            for (i, face) in mesh.faces.iter().enumerate() {
-                let band = i % (stride - 1);
-                let rim = band == 0 || band + 2 == stride;
-                for k in 0..4 {
-                    let at = |j: usize| mesh.verts[face[(k + j) % 4] as usize];
-                    let (a, b, c) = (at(0), at(1), at(3));
-                    let area = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
-                    if rim {
-                        assert!(area.abs() < 0.0001, "wall {panel:?}/{i}/{k} is tilted");
-                    } else {
-                        assert!(area > 0., "backwards {panel:?}/{i}/{k} area={area}");
+            for with_outer in [true, false] {
+                let mesh = shell(panel, with_outer);
+                let stride = mesh.verts.len() / N;
+                for (i, face) in mesh.faces.iter().enumerate() {
+                    let band = i % (stride - 1);
+                    let rim = band == 0 || band + 2 == stride;
+                    for k in 0..4 {
+                        let at = |j: usize| mesh.verts[face[(k + j) % 4] as usize];
+                        let (a, b, c) = (at(0), at(1), at(3));
+                        let area = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
+                        if rim {
+                            assert!(area.abs() < 0.0001, "wall {panel:?}/{i}/{k} is tilted");
+                        } else {
+                            assert!(area > 0., "backwards {panel:?}/{i}/{k} area={area}");
+                        }
                     }
                 }
             }
@@ -456,7 +502,7 @@ mod tests {
 
     #[test]
     fn folded_rail_carries_at_least_one_full_twill_repeat_above_the_suede() {
-        let mesh = shell(Panel::Strip);
+        let mesh = shell(Panel::Strip, true);
         let stride = mesh.verts.len() / N;
         let mut samples = 0;
         for (section, bands) in mesh.verts.chunks_exact(stride).zip(mesh.mats.chunks_exact(stride - 1)) {
@@ -488,7 +534,7 @@ mod tests {
     #[test]
     fn return_has_no_step_in_height_at_the_material_change() {
         for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
-            let mesh = shell(panel);
+            let mesh = shell(panel, true);
             let m = mesh.verts.len() / N;
             for (i, p) in mesh.verts.iter().enumerate() {
                 let next = mesh.verts[(i + m) % mesh.verts.len()];
@@ -510,7 +556,7 @@ mod tests {
         for mark in [[695., -118.], [694., -121.], [697., -112.]] {
             assert!(pts.iter().all(|&p| distance(p, mark) >= 12.));
         }
-        let frame = shell(Panel::Cockpit);
+        let frame = shell(Panel::Cockpit, true);
         assert!(frame.verts.iter().all(|[x, y, _]| x.abs() < 720. && y.abs() < 280.));
     }
 
@@ -551,7 +597,7 @@ mod tests {
             let pts = boundary(&outline(folded, true), N);
             assert!(pts[0][0].abs() < 0.05 && (pts[0][1] - top).abs() < 0.05);
             assert!((pts[N / 2][1] - bottom).abs() < 0.1);
-            let hw = shell(if folded { Panel::Strip } else { Panel::Track });
+            let hw = shell(if folded { Panel::Strip } else { Panel::Track }, true);
             assert!(hw
                 .verts
                 .iter()
@@ -559,6 +605,64 @@ mod tests {
             assert!(hw.mats.contains(&1) && hw.mats.contains(&2));
             assert_eq!(hw.mats.len(), hw.faces.len());
             assert!(hw.faces.iter().flatten().all(|&v| (v as usize) < hw.verts.len()));
+        }
+    }
+
+    #[test]
+    fn removing_the_outer_frame_leaves_the_whole_seat_in_register() {
+        for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
+            let full = shell(panel, true);
+            let bare = shell(panel, false);
+            let stride = full.verts.len() / N;
+            let slim = bare.verts.len() / N;
+            assert_eq!(slim, 15);
+            assert_eq!(bare.faces.len(), N * (slim - 1));
+            assert_eq!(bare.mats.len(), bare.faces.len());
+            assert!(bare.faces.iter().flatten().all(|&i| (i as usize) < bare.verts.len()));
+            for station in 0..N {
+                let end = (station + 1) * stride;
+                let base = station * slim;
+                let wall = &bare.verts[base..base + slim];
+                assert_eq!(wall[1..], full.verts[end - slim + 1..end]);
+                assert_eq!(wall[0][..2], wall[1][..2]);
+                assert!(wall[0][2] < panel.floor() && wall[1][2] > 4.2);
+                let start = station * (slim - 1);
+                let finish = (station + 1) * (stride - 1);
+                assert_eq!(bare.mats[start], 3);
+                for j in 1..slim - 1 {
+                    let slot = bare.mats[start + j];
+                    assert!(slot < 5);
+                    assert_eq!(slot + 2, full.mats[finish - (slim - 1) + j]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bare_glass_keeps_the_dial_and_has_no_hinges_or_trim_materials() {
+        for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
+            let full = housing(panel, Path::new("nap.png")).scene;
+            let bare = rim(panel).scene;
+            assert_eq!(bare.eye, full.eye);
+            assert_eq!(bare.rig, full.rig);
+            let parts = &bare.parts;
+            assert_eq!(parts[0].mats.len(), 5);
+            assert_eq!(
+                parts.len() + if panel == Panel::Track { 6 } else { 0 },
+                full.parts.len()
+            );
+            // Removing the crown lowers the moulding's highest point.
+            // Compare its seat station by station in the test above.
+            assert_eq!(parts[0].name, full.parts[0].name);
+            assert_eq!(parts[0].z, full.parts[0].z);
+            assert!(parts[0].top() < full.parts[0].top());
+            for (p, t) in parts.iter().zip(&full.parts).skip(1) {
+                assert_eq!((&p.name, p.z, p.top()), (&t.name, t.z, t.top()));
+                assert!(!p.name.starts_with("hinge_"));
+            }
+            for m in &parts[0].mats {
+                assert!(!matches!(m.v["kind"].as_str(), Some("carbon" | "leather")));
+            }
         }
     }
 }
