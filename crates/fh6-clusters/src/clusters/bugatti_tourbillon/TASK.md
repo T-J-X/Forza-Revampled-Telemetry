@@ -2,6 +2,8 @@
 
 ## Now
 
+- 23 December, 06:02 UTC. The shared lettering and TJX mark landed together on main at c76330f9. The same 29 film PNGs now run on that base. The frame switch retains the three dial seats when the housing is off. A local combined preview confirmed that the four 97b89c32 reference candidates fixed the old placeholder extent in the fit test, with 17 cases passing. Redraw against this head for the TJX mark.
+- The original eight PNGs and seven packed scenes were checked on Drive. See review/codex/film-native129 for the matched photo and film sheets, rims at 3×, plain readout comparison and blur results. The old and new speed and gear samples agree. In the v3.0a proof the shift changes 8,112 pixels and the limiter changes a single 15 by 25 patch in both layouts. Speed passes at 5.5 to 7.1. The small gear reads 3.5 to 4.2 against the general target of 7. Some unit readings fall below 2.5. Keep the master art and evaluate the live type separately. Flag the initial left rim measurement and bridge highlight for Asset check.
 - TJX, 23 December. Keep the original 5K Blender renders, every finish and Digital Obsidian. The eight 5760 × 2240 masters and the packed scenes are in the dash archive (see SKILLS.md). The lighting trials in study2 are excluded. The aluminium casting stays on by default.
 - The active work is on `claude/dash-bugatti-tourbillon-film` from `b8fcd1c7`. Its recipe, live code and 29 PNGs match `71d5306c`. The five shared files carry the Tourbillon entries only. PR 135 is the historical branch and includes work on other dashes. Do not merge it or reuse the old goldens.
 
@@ -13,7 +15,7 @@
 
 ## Next action
 
-Use the verified GitHub tools from this branch to compare the framed and open dials at 1:1 against the film and over both dimmed cars. Put the old figures over the new ones on a single sheet for Lead · Design.
+Regenerate the four stills from the merged lettering and Tourbillon branch with the GitHub golden job. Compare the typed window, gear, unit, current TJX mark and all hardware to the v3.0a packet. The Penpot proof is in boards/v3.0a. Inspect and record any changes before adopting reference images.
 
 The four previous stills are under `renders/2026-12-23_frame_on_off`. See `review/codex/code-71d5306c` for the same-size comparisons. Continue item 11 with Asset check and board v3.0a. Then regenerate and inspect the four goldens, finish item 8 and run the panel once. Follow `look/tjx_2026-12-22/ORDER.md` before the generic film guidance.
 

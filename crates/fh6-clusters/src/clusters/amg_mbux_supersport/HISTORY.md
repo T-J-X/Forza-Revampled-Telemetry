@@ -56,3 +56,6 @@ Branch `claude/limiter-look`. Six reviewers and a checker looked once at the car
 - The walls rest where the engine's bounce peaks while the driver is on the throttle: a bouncing engine no longer flashes a wide field.
 - The gear strip shows no gear the car does not have.
 - Tests at the law's eight limiters, and four that step the dash through the shift point, the limiter, a bounce and a lift.
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Saira instead of Barlow Semi Condensed: 600 for the gear and the words, 500 for speed and figures; Saira Condensed 500 for the scale numerals, Saira Semi Condensed 600 for the live torque and power, which stand 6 px off their arcs' longest marks (their lean counted in; the marks are 9 px long instead of 13). The end value of an arc makes room for the live one, and the 10 to 13 of a high-revving car read as one number. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit).

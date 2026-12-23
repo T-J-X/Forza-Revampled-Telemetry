@@ -54,7 +54,7 @@ Toggles, paddles and rotaries do not move: the game sends no switch position.
 
 ## Reuse
 
-- `common::{ShiftLights, HeroGear, TabularSpeed, VirtualLight}` and `common::label::logo_zone`, all in use.
+- `common::{ShiftLights, HeroGear, TabularSpeed, VirtualLight}` and `common::label::logo_zone_at`, all in use.
 - `common::race::AlarmColumn` draws the TC and ABS lamps. `TC_REAR_SLIP` and `ABS_FRONT_SLIP` beside it, both 1.0, are the family's limits.
 - `D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png` and `forged_carbon_v3b_direction.png`: the film's carbon was made with these two maps. Try them on this face before a new ComfyUI job.
 - `D:\FH6\dashes\valkyrie_lmp1\masters\google-drive\comfyui\valkyrie_forged_carbon_restyled.png`: the texture of today, seed 90002. Keep it as the "before".
@@ -75,7 +75,7 @@ cargo run --release -p visual-review -- flash <render folder>\ValkyrieLmp1\seque
 
 ## Gaps
 
-- Shared code to ask the coordinator for: a `GBall` whose full scale can be set, a per-dash entry distance for `HeroGear`, a chin label helper, and `preview-export` switches for a tenth gear, over 1,000 hp and the Housing row (`--car`, `--max-rpm` and `--logo-zone` exist).
+- Shared code to ask the coordinator for: a `GBall` whose full scale can be set, a per-dash entry distance for `HeroGear`, a chin label helper, and `preview-export` switches for a tenth gear, over 1,000 hp and the row Outside frame (`--car`, `--max-rpm` and `--logo-zone` exist).
 - `asset-forge` has no knee for highlights on `main`: `img::cap_highlights` is in commit `2e3b1a14`.
 - Not found in any source: the shape and count of the lights on the road car itself, how fast its red zone moves, and what its thin red line from 5,000 to 7,000 rpm means (P1 and R2 have it).
 - Tyre pressure and temperature "pips" wait for the real-game check of those fields.

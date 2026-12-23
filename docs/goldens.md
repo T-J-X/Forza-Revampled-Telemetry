@@ -67,7 +67,7 @@ The download holds at most 42 of the frames that differ, spread over the dashes,
 bash ~/Documents/Dash_Tools/bin/gh-check.sh --render <Name> <an empty folder>
 ```
 
-GitHub draws the dash from your pushed head, as `preview-export --cluster <Name>` does, and the folder comes back to you. `--flags "<list>"` adds any of `--stills`, `--revs-motion`, `--no-assets`, `--limiter-style breath|steady`, `--face-light dim|dark`, `--logo-zone Name|Both`, `--max-rpm <N>` and `--car <N>`. The page in it shows no GPU times: those are measured on the card.
+GitHub draws the dash from your pushed head, as `preview-export --cluster <Name>` does, and the folder comes back to you. `--flags "<list>"` adds any of `--stills`, `--revs-motion`, `--no-assets`, `--car-colours`, `--limiter-style breath|steady`, `--face-light dim|dark`, `--logo-zone Brand|Name|Both|TJX` (TJX's own logo without it, the car's with `--car`), `--max-rpm <N>` and `--car <N>`. The page in it shows no GPU times: those are measured on the card.
 
 ## In WSL: one-time setup (Ubuntu, as root)
 

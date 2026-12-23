@@ -64,7 +64,7 @@ cargo run --release -p preview-export -- --cluster RetroCyber --out D:\FH6\dashe
 cargo run --release -p visual-review -- flash <render folder>\RetroCyber\held_sequence --frames 45-71
 ```
 
-Render once with the default Porsche, and once with `--car 460` (the 1992 Supra) for finding F34.
+Render once with a Porsche (`--car 3667`), and once with `--car 460` (the 1992 Supra) for finding F34.
 
 ## Gaps
 

@@ -11,6 +11,8 @@ use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::stencil::{GaugeShape, Stencil};
 use fh6_core::{CarDatabase, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
+use fh6_kit::color::srgb_to_linear;
+use fh6_kit::images::{decode_png_mips, MipChain};
 use fh6_kit::logo::{self, CarLogo, LogoIndex, LogoStyle};
 use fh6_kit::math::{vec3, Mat4};
 use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
@@ -1128,6 +1130,133 @@ fn a_cars_brand_logo_decodes_uploads_and_draws() {
         .filter(|&(x, y)| img.pixel(x, y).is_some_and(|px| px[3] > 128))
         .count();
     assert!(lit > 500, "the logo puts pixels on screen ({lit})");
+}
+
+/// A PNG of 64 x 32 px, its left half `left` and its right half `right` (sRGB, opaque).
+fn two_colours(left: [u8; 3], right: [u8; 3]) -> Vec<u8> {
+    let mut texels = Vec::new();
+    for i in 0..64 * 32 {
+        let [r, g, b] = if i % 64 < 32 { left } else { right };
+        texels.extend([r, g, b, 255]);
+    }
+    let mut bytes = Vec::new();
+    let mut encoder = png::Encoder::new(&mut bytes, 64, 32);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().expect("the header");
+    writer.write_image_data(&texels).expect("the texels");
+    writer.finish().expect("the end");
+    bytes
+}
+
+/// A picture that keeps its own colour (TJX's pearl logo) takes from the ink it stands in for
+/// only its light, never its colour: three times the ink's, at most 0.75 (Lead · Design,
+/// 2026-12-22: any darker the pearl turns to silver, any lighter it beats the figures). So it
+/// goes down with its ink, and a dark ink (the shadow of an engraved logo) stays dark at the
+/// opacity it has. Any other picture is painted with the ink.
+#[test]
+fn a_picture_in_its_own_colour_takes_only_the_light_of_the_ink() {
+    let (ctx, mut kit) = setup();
+    let (pink, blue) = ([250, 200, 222], [198, 220, 250]);
+    let chain = decode_png_mips(&two_colours(pink, blue), u32::MAX).expect("the picture decodes");
+    let mut upload = |chain: &MipChain| {
+        kit.images_mut()
+            .upload_mips(&ctx.device, &ctx.queue, chain, "two colours")
+            .expect("the picture uploads")
+    };
+    let theirs = upload(&chain);
+    let ours = upload(&chain.clone().in_own_colour());
+    assert!(kit.images().keeps_colour(ours) && !kit.images().keeps_colour(theirs));
+    let zone = Rect::from_center_size(Vec2::ZERO, vec2(400.0, 200.0));
+    // The linear light of the two halves and the opacity, for a picture painted with `ink`. The
+    // target holds encoded colour times opacity, so the opacity comes out before the decoding.
+    let mut painted = |image, ink: Color| {
+        let img = render(&mut kit, &ctx, |p| {
+            p.fill(&Shape::rect(zone), ImagePaint::new(image, zone).tint(ink));
+        });
+        [-100.0, 100.0].map(|x| {
+            let [r, g, b, a] = at(&img, vec2(x, 0.0)).map(|v| f32::from(v) / 255.0);
+            ([r, g, b].map(|v| srgb_to_linear((v / a.max(1e-3)).min(1.0))), a)
+        })
+    };
+    let own = [pink, blue].map(|c| c.map(|v| srgb_to_linear(f32::from(v) / 255.0)));
+    let mut check = |ink: Color, light: f32, alpha: f32| {
+        for (half, colour) in painted(ours, ink).iter().zip(own) {
+            assert!((half.1 - alpha).abs() < 0.01, "{ink}: opacity {} for {alpha}", half.1);
+            for (seen, texel) in half.0.iter().zip(colour) {
+                let want = texel * light;
+                assert!((seen - want).abs() < 0.02, "{ink}: {seen} for {want} ({:?})", half.0);
+            }
+        }
+    };
+    check(Color::WHITE, 0.75, 1.0);
+    check(Color::linear(0.19, 0.19, 0.19, 1.0), 0.57, 1.0);
+    check(Color::linear(0.05, 0.05, 0.05, 1.0), 0.15, 1.0);
+    // An orange as light as the 0.19 grey: the same picture.
+    let orange = Color::linear(1.0, 0.25, 0.0, 1.0);
+    check(orange.intensity(0.19 / orange.luminance()), 0.57, 1.0);
+    // An ink that is dim by its opacity (the labels' white at 0.47): what the picture may not
+    // have in light it gets in opacity, so on the overlay's clear pixels, where the desktop blends
+    // the encoded colour, it still shows three times what a maker's logo shows there.
+    check(Color::WHITE.with_alpha(0.5), 0.75, 0.934);
+    check(Color::linear(0.1, 0.1, 0.1, 0.5), 0.3, 0.5);
+    check(Color::BLACK.with_alpha(0.8), 0.0, 0.8);
+    // A maker's logo is painted with the ink: no blue in an orange.
+    for (light, _) in painted(theirs, orange) {
+        assert!(light[0] > 0.5 && light[2] < 0.01, "the ink's colour: {light:?}");
+    }
+}
+
+/// A dash can hold TJX's logo to less light than 0.75 (`LogoStyle::own_light`): one with a
+/// Face light does in Dark, where every still part stays at 0.195 or under. A car's logo has its
+/// ink there, whatever that field says. The light is the one on screen: an ink that is dim by its
+/// opacity (the labels') gives the same as an opaque grey that shows as much.
+#[test]
+fn a_dash_can_hold_a_logo_in_its_own_colour_to_less_light() {
+    let (ctx, mut kit) = setup();
+    let white = decode_png_mips(&two_colours([255; 3], [255; 3]), u32::MAX).expect("the picture decodes");
+    let mut upload = |chain: &MipChain| {
+        kit.images_mut()
+            .upload_mips(&ctx.device, &ctx.queue, chain, "white")
+            .expect("the picture uploads")
+    };
+    let theirs = upload(&white);
+    let ours = upload(&white.clone().in_own_colour());
+    let zone = Rect::from_center_size(Vec2::ZERO, vec2(400.0, 200.0));
+    let base = LogoStyle::new(kit.font_choice(None).wide);
+    let grey = |light: f32| Color::linear(light, light, light, 1.0);
+    let label = Color::WHITE.with_alpha(0.47);
+    let mut light = |image, ink: Color, own_light: f32| {
+        let logo = Logo {
+            image: Some(image),
+            ..Logo::default()
+        };
+        let style = LogoStyle {
+            tint: ink,
+            own_light,
+            ..base
+        };
+        let img = render(&mut kit, &ctx, |p| {
+            logo::draw(p, zone, &logo, &style);
+        });
+        srgb_to_linear(f32::from(at(&img, Vec2::ZERO)[1]) / 255.0)
+    };
+    for (image, ink, own_light, want) in [
+        (ours, grey(0.19), base.own_light, 0.57),
+        (ours, grey(0.19), 0.195, 0.195),
+        (ours, grey(0.02), 0.195, 0.06),
+        (theirs, grey(0.6), 0.195, 0.6),
+        (theirs, label, base.own_light, 0.187),
+        (ours, label, base.own_light, 0.561),
+        (ours, label, 0.195, 0.195),
+    ] {
+        let seen = light(image, ink, own_light);
+        assert!(
+            (seen - want).abs() < 0.012,
+            "ink {ink}, at most {own_light}: {seen} for {want}"
+        );
+    }
+    assert_eq!(base.own_light, 0.75);
 }
 
 /// The logo zone in each `LogoZone`: Brand draws the dial alone; Name draws the custom name and
