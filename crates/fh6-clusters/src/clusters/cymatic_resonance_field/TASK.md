@@ -16,8 +16,20 @@
 
 ## Next action
 
+**Paused on 2026-12-23 01:55 UTC until the weekly allowance is back** (Lead · Efficiency). Two jobs run without it and need only be read:
+- the second plate render, in the card's line, for item 1 below;
+- stills with the new letters at limiters of 8,700, 9,000, 12,100 and 18,000 rpm, in the light lane: `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-23_r1.3_letters\`.
+
+Then, in this order:
+1. Look at those stills 1:1 and at the glance: mph and the numerals at 2.5:1 at least, the gear at 7:1, the speed at 4.5:1. Nobody has seen the new letters on a picture yet.
+2. The same letters in the twelve boards of r1.3 (a Penpot seat): text layers in `Inter Tight`, size = cap / 0.728, so gear 206.0 (hood 151.1), speed 153.8 (hood 120.9), unit 38.5, numerals 44.0; the places are those of `mod.rs` and of `Lip::numerals`. In place of the typed TJX the file `D:\FH6\shared\logos\tjx\tjx_dial.png`, 34 px high round (1502, 1626) in the cockpit. A small panel for the numerals of other engines. No picture under the boards changes until the real plate is there.
+3. The picture for Lead · Design, old above new, with a 4, an 8, N and 10.
+4. The plate, item 1 below. Then GitHub's check on the head: the last one that was read is `19d1660e`, green; `45aa80cb` and later are not.
+
+### The items
+
 1. **The second plate render** waits in the card's line since 2026-12-22 23:50 UTC (it gives up about 03:50; then queue it again: "Commands" in SKILLS.md). It carries `f820b4b6`: the lip in two even bands of light that a flag shapes round the rim, and a satin nut with a cut knurl. When it is done:
-   - Run the recipe's `--only sand_figures` once more (no card), because the job writes the sand sheets with the old light. Since 2026-12-23 each grain has the face of a grain of ComfyUI's sand macro (`quartz.rs`).
+   - The job writes the sand sheets with the new grain faces (`quartz.rs`): since 01:28 UTC it runs the builder of `19d1660e`. Afterwards put the four shared ledgers back to git's version (`assets/ASSETS.md`, `assets.json`, `contact-sheet.html`, `forge.lock.json`).
    - Lead · Design, 2026-12-23 01:43 UTC: that is enough ComfyUI, no panorama in the lip and the nut; the dimmer sand in the air is right too.
    - Fit the three flags of each view (`LAMPS_ON_RIM`, `ABOVE_ON_RIM`, `BELOW_ON_RIM`) to the lip's light by angle: upper left .30, front left .12, lower right .03 to .04. That only joins cached renders again.
    - Gate, 1:1 and 3x, the six states composed with the board's lights, glance, static, flash; the sheet beside TJX's film; then the row to Asset check with FG1 to FG12.
