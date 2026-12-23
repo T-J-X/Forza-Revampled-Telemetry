@@ -14,9 +14,10 @@
 use super::save::{self, Saver};
 use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::binnacle;
+use fh6_clusters::placement;
 use fh6_clusters::registry;
 use fh6_clusters::review::{DriveContext, Driver, ReviewState, STATES};
-use fh6_core::{AppConfig, ClusterTheme, FitView, GaugeShape, ScrimFit, ScrimStyle};
+use fh6_core::{AppConfig, ClusterTheme, GaugeShape, ScrimFit, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -91,7 +92,8 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     /// One kit frame: scrim + wash, then (optionally) a kit cluster warmed up on `state`.
     fn frame(&mut self, cfg: &AppConfig, cluster: Option<ClusterTheme>, frames: u32) -> Result<RgbaImage> {
-        let own = Layout::from_config(cfg, self.tokens, View::Cockpit, (W, H));
+        let theme = cluster.unwrap_or(cfg.cockpit_hud_style);
+        let own = placement::layout(theme, cfg, self.tokens, View::Cockpit, (W, H));
         // Set into the car's binnacle where the app would; housing r2 has its own places.
         let placed = match cluster {
             Some(theme) if self.r2.is_none() => binnacle::place(theme, cfg, own),
@@ -102,7 +104,8 @@ impl Ctx<'_> {
             Some(r) if !r.column => Layout::centered(r.placed.anchor, r.placed.scale, (W, H)),
             _ => base,
         };
-        let mut fit = placed.scrim(scrim::pinned(ScrimFit::from_config(cfg, FitView::Cockpit), &base));
+        let cover = placement::scrim(theme, cfg, self.tokens, View::Cockpit, (W, H));
+        let mut fit = placed.scrim(scrim::pinned(cover, &base));
         if let Some(r) = self.r2.filter(|r| !r.column) {
             // Reference px map 1:1 to the target through the dash's own layout.
             fit.cluster_origin = (r.placed.anchor.x, r.placed.anchor.y);
@@ -268,7 +271,7 @@ fn shoot(
     cards: &mut String,
 ) -> Result<()> {
     let overlay = ctx.frame(cfg, Some(theme), frames)?;
-    let layout = Layout::from_config(cfg, ctx.tokens, View::Cockpit, (W, H));
+    let layout = placement::layout(theme, cfg, ctx.tokens, View::Cockpit, (W, H));
     let origin = layout.to_target(fh6_kit::vec2(0.0, -75.0));
     let (cx, cy) = (origin.x.max(0.0) as u32, origin.y.max(0.0) as u32);
     let bg = Arc::clone(bg);
@@ -965,7 +968,8 @@ pub fn plates_over(
     // Placement A drawn by the kit: every shipped dash scaled into the binnacle under the hood;
     // placement B: today's size and place, the panel and the plate one part. Gt7HoodPro is a
     // hood-view dash with no plate (Lead · Design, 2026-12-15).
-    let fit0 = ScrimFit::from_config(&frosted(0.0), FitView::Cockpit);
+    let bare = frosted(0.0);
+    let fit0 = placement::scrim(bare.cockpit_hud_style, &bare, ctx.tokens, View::Cockpit, (W, H));
     if let Some(bin) = Binnacle::of(&fit0) {
         let kit_a = r2.join("kitA");
         let kit_b = r2.join("kitB");
@@ -982,7 +986,7 @@ pub fn plates_over(
                 oem_dash_opaque_pct: 0,
                 ..cfg.clone()
             };
-            let layout = Layout::from_config(&lone, ctx.tokens, View::Cockpit, (W, H));
+            let layout = placement::layout(*theme, &lone, ctx.tokens, View::Cockpit, (W, H));
             // What the dash draws in cruise, at the redline and drifting: the window holds all.
             let (mut content, mut unit) = (None, None);
             ctx.r2 = None;

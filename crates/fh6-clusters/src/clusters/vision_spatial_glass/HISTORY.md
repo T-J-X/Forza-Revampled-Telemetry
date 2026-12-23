@@ -60,3 +60,14 @@ Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). T
 
 ### 2026-12-22 · The limiter look holds through a bounce
 Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The blade's pods and the violet glow: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). The glow climbs once and stays, where it fell back with every bounce. The tunnel, its light round the gear and the lit numerals stay at the peak of the bounce (`Signals::light_rpm`, the new `RevLight`); the wings' ribbons and their two balls show the revs as they are. Everything that holds ends on one frame when the revs fall more than 10% under the limiter (Lead · Design, 12:23 UTC). New tests: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear), `assert_rev_light_stays_through_a_bounce` and `the_balls_on_the_wings_follow_the_revs_through_a_bounce`. No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead · Design, 2026-12-22 14:24 UTC: "PASS for BoschDdu, ValkyrieLmp1, VisionSpatialGlass, LiquidGlass and TeslaAdas, with five terms for the code."). Until now all 15 pods flashed on the limiter, in the colour of the shift.
+- Shift: the pods take the paler shift lamp (`Palette::shift_lamp`). The plain colour was darker than the build-up before it (RL11).
+- Limiter: 14 pods turn the alarm red and hold. The pod over the gear goes dark, and in it a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
+- The tunnel's lines, the light round the gear and the rev bars turn the same red on the same frame and hold. Before, they faded to violet in a quarter of a second. The wings' edges are lit on the limiter alone: they come up in that red within a quarter of a second.
+- On the limiter the two rev bars are a third thicker and each is one piece: as thin as before they read 2.8:1 at a glance, and the seam at the shift point showed as a notch.
+- The gear no longer pulses on the limiter, in any style.
+- In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the held red is 0.60 of the alarm red instead of 0.45. In the top gear the tunnel, the rev bars and their numerals keep the rev colours up to the limiter, and the pods go dark on the frame the look ends, where stage lights came on again for two frames.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\VisionSpatialGlass\`, Penpot page "08 · Limiter look".
