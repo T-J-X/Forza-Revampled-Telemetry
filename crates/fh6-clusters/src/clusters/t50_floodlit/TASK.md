@@ -7,7 +7,7 @@
 - The metal is in the code since `4559174f`: `plates.rs` draws the housing and the lamps' light, `dial.rs` the print, `hardware.rs` the shadows and the plain stand-ins.
 - Lead · Design saw the four changes of stage 4 in the code at 18:44 UTC: yes to all six questions, and one change, the step into the shift. orch-hypercar at 18:49: one no, the boxes behind the figures. Both are in; the answers: `D:\FH6\dashes\t50_floodlit\look\code_look\`.
 - TJX's film is the bar since 20:08 UTC ("keep going, make them all look like the blender renders"): the ring, the blocks, the needle, the bezel and the gear cap got their light and depth from photos 01 and 08 for it (`HISTORY.md`). Lead · Design said yes on the sheet of `beside_film.py` at 20:06 and again at 22:16 UTC.
-- Asset check passed the whole plate v4 at 18:27 UTC, and at 22:35 UTC `cap_day.png`, `cap_compact_day.png`, `wall.png`, `wall_all.png` and `wall_grain.png`. Newer than that: the bezel's light at twelve o'clock in `housing_k0` to `_k2.png` (the rest is the passed picture to the byte).
+- Asset check passed the whole plate v4 at 18:27 UTC, and at 22:35 UTC `cap_day.png`, `cap_compact_day.png`, `wall.png`, `wall_all.png` and `wall_grain.png`. The bezel's light at twelve o'clock passed at 23:24 UTC (Check 7). Newer than that: the strip under both screens in `housing_k0` to `_k2.png`, folded at its double seam like the car's (the rest is the passed picture to the byte).
 - The dash has its own hole in the carbon plate (`binnacle.rs`) and its housing switch (`housing.rs`).
 - The captions want Jost 800, which comes with PR 243 (the shared train of 2026-12-23): the last goldens wait for it. Until then a local copy of `assets/fonts/fonts.json` with 800 in Jost's `instances` gives the right letters; never commit that file here.
 - The race review states (`race_<state>`) show tyre temperatures, fuel and grip since the coordinator's yes of 18:03: `review::RACE_PAGE`.
@@ -15,7 +15,7 @@
 
 ## Next action
 
-The direction check is posted (22:15 UTC, go with changes, all of them in). Now the whole review set from the pushed head, the closing review in `D:\FH6\dashes\t50_floodlit\handover\`, and orch-hypercar's gate. Asset check passed the ring and the gear cap's daylight pictures at 22:35 UTC (Check 6) and looks once more at the bezel at twelve o'clock. When PR 243 is on `main`: merge it, then the goldens.
+The strip under both screens is new (Project Lead, 23:09 UTC: the one part that did not hold beside the film). Tools · Asset check looks at it, then Lead · Design or orch-hypercar once. When PR 243 (Jost 800, small words) and PR 277 (figures that keep together) are on `main`: merge it; the speed and the other live figures take `TextStyle::set_figures` in place of `.tabular()`; TJX's logo takes its light through `LogoStyle::own_light` once orch-osd has it on `main`; the line for the two screens in `D:\FH6\orchestrators\reviewers\modern\MODERN.md`. Then the whole review set, the goldens on GitHub, the live bench, the closing review in `D:\FH6\dashes\t50_floodlit\handover\` and orch-hypercar's gate.
 
 ## Left, in order
 
@@ -61,7 +61,7 @@ Done when: the four audit skills and every closing line are answered, orch-hyper
 ## Next round
 
 Ideas and small gaps that wait until after the merge: a PASS stays a PASS (`DASH-PIPELINE.md`).
-- Lead · Design, 2026-12-22 22:16 UTC: the bars round the two screens and the lower leather band are lit evenly from end to end (1.1 to 1.3 times). A fall of light along them, laid over the finished plate, brings the housing to the level of the dial.
+- Lead · Design, 2026-12-22 22:16 UTC: the bars round the two screens are lit evenly from end to end (1.1 to 1.3 times). A fall of light along them, laid over the finished plate, brings the housing to the level of the dial. The strip under them has its fall since then.
 - The film's light and rims as ready parts are in the hero library since 21:07 UTC (`claude/tools-blender-film`): use them when the housing is rendered again.
 - One rib of each switch carries a painted pointer line on the car (photo 08); ours are all alike.
 - The two pedal bars have no label: the brake at the left screen's left edge, the throttle at the right screen's right edge.

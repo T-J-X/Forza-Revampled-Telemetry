@@ -31,6 +31,7 @@ mod nap;
 mod plate;
 mod print;
 mod sculpt;
+mod strip;
 mod whole;
 
 use crate::ctx::Ctx;
@@ -182,6 +183,8 @@ const SUEDE_SIZE: usize = 4096;
 /// The neutral copy: its window (px) and the spread of one deviation. The window is wide, so the long
 /// strokes stay.
 const NAP: (usize, f32) = (1400, 0.05);
+/// The same for the strip under the screens: the car's shows no broad strokes there (photo 08).
+const FINE_NAP: (usize, f32) = (70, 0.05);
 
 /// The housing's light. Look test 7 rendered every light alone, and their powers were solved so that
 /// the pod's rim is as bright all the way round as on photo 08, together with the frame's metal and
@@ -295,6 +298,19 @@ fn studio(sc: &Scene) -> Vec<Value> {
 
 /// Renders `sc` once per rig in one Blender launch. The pictures of an unchanged scene are reused.
 fn render(ctx: &Ctx, sc: &Scene, rigs: Vec<Value>) -> Result<Vec<Img>> {
+    render_apart(ctx, sc, rigs, 1)
+}
+
+/// Why the pictures of one key are of no use, if they are. Each may hold a part of the lamps only, and one
+/// part alone may be all but dark.
+fn fault(key: &[Img]) -> Option<&'static str> {
+    let faults: Option<Vec<_>> = key.iter().map(|im| plate_stats(im).fault()).collect();
+    faults.and_then(|all| all.first().copied())
+}
+
+/// [`render`], with the light of each key in `groups` pictures.
+fn render_apart(ctx: &Ctx, sc: &Scene, rigs: Vec<Value>, groups: usize) -> Result<Vec<Img>> {
+    let groups = groups.max(1);
     let out = ctx.scratch("t50_floodlit")?.join(&sc.name);
     std::fs::create_dir_all(&out).map_err(|e| io_err(&out, e))?;
     let files: Vec<PathBuf> = (0..rigs.len()).map(|i| out.join(format!("beauty_{i}.png"))).collect();
@@ -313,13 +329,11 @@ fn render(ctx: &Ctx, sc: &Scene, rigs: Vec<Value>) -> Result<Vec<Img>> {
     if !fresh {
         crate::blender::run(&ctx.paths, &format!("hero_{}", sc.name), HERO, &params)?;
     }
-    let mut images = Vec::with_capacity(files.len());
-    for f in &files {
-        let im = img::load(f)?;
-        if let Some(why) = plate_stats(&im).fault() {
-            return Err(tool_err("blender", format!("{}: {why}", f.display())));
+    let images = files.iter().map(|f| img::load(f)).collect::<Result<Vec<_>>>()?;
+    for (key, first) in images.chunks(groups).zip(files.iter().step_by(groups)) {
+        if let Some(why) = fault(key) {
+            return Err(tool_err("blender", format!("{}: {why}", first.display())));
         }
-        images.push(im);
     }
     std::fs::write(&mark, &fp).map_err(|e| io_err(&mark, e))?;
     Ok(images)
@@ -650,8 +664,8 @@ fn blender_row(sc: &Scene, pass: usize, note: &str) -> String {
     )
 }
 
-/// Makes the suede, its neutral copy and its row, and returns the neutral copy.
-fn suede(ctx: &Ctx, rows: &mut Rows) -> Result<PathBuf> {
+/// Makes the suede, its two neutral copies ([`NAP`], [`FINE_NAP`]) and its row, and returns the copies.
+fn suede(ctx: &Ctx, rows: &mut Rows) -> Result<[PathBuf; 2]> {
     let dir = ctx.scratch("t50_floodlit")?.join("comfyui");
     std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
     let start = nap::start(1024);
@@ -660,21 +674,20 @@ fn suede(ctx: &Ctx, rows: &mut Rows) -> Result<PathBuf> {
     let master = texture::restyle_texture(&ctx.paths, &start, &SUEDE, RESTYLE, SUEDE_SIZE, &dir)?;
     let base = dir.join(format!("{}_base.png", SUEDE.name));
     let bytes = std::fs::read(&master).map_err(|e| io_err(&master, e))?;
-    let (window, spread) = NAP;
-    let fp = fingerprint(&[&bytes, &window.to_le_bytes(), &spread.to_le_bytes()]);
-    let neutral = dir.join(format!("{}_neutral_{}.png", SUEDE.name, &fp[..12]));
-    if !neutral.is_file() {
-        img::save_png(
-            &img::neutral_luma(&img::load(&master)?, window, spread),
-            &neutral,
-            false,
-            true,
-        )?;
-    }
+    let even = |(window, spread): (usize, f32)| -> Result<PathBuf> {
+        let fp = fingerprint(&[&bytes, &window.to_le_bytes(), &spread.to_le_bytes()]);
+        let neutral = dir.join(format!("{}_neutral_{}.png", SUEDE.name, &fp[..12]));
+        if !neutral.is_file() {
+            let im = img::neutral_luma(&img::load(&master)?, window, spread);
+            img::save_png(&im, &neutral, false, true)?;
+        }
+        Ok(neutral)
+    };
+    let naps = [even(NAP)?, even(FINE_NAP)?];
     if let Some(masters) = &ctx.paths.masters {
         let to = masters.join("comfyui");
         std::fs::create_dir_all(&to).map_err(|e| io_err(&to, e))?;
-        for file in [&begun, &base, &master, &neutral] {
+        for file in [&begun, &base, &master, &naps[0], &naps[1]] {
             if let Some(name) = file.file_name() {
                 let copy = to.join(name);
                 std::fs::copy(file, &copy).map_err(|e| io_err(&copy, e))?;
@@ -682,18 +695,40 @@ fn suede(ctx: &Ctx, rows: &mut Rows) -> Result<PathBuf> {
         }
     }
     rows.0.push(format!(
-        "| (no runtime file: rendered into the plate) | seamless suede texture | {SUEDE_SIZE}x{SUEDE_SIZE} | master | comfyui:t50_floodlit::SUEDE (a computed start picture, seed {}, restyled by SDXL base and refiner 1.0 at denoise {RESTYLE} with the canny ControlNet at 0.55, 1024 px, dpmpp_2m karras, joined across its edges, 4x-UltraSharp; master `comfyui\\{}.png`, its start picture, 1024 px base and neutral copy beside it) seed={} prompt=\"{}\" | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler | the hood's underside (black) and the sill (blue), one repeat per {} px |",
+        "| (no runtime file: rendered into the plate) | seamless suede texture | {SUEDE_SIZE}x{SUEDE_SIZE} | master | comfyui:t50_floodlit::SUEDE (a computed start picture, seed {}, restyled by SDXL base and refiner 1.0 at denoise {RESTYLE} with the canny ControlNet at 0.55, 1024 px, dpmpp_2m karras, joined across its edges, 4x-UltraSharp; master `comfyui\\{}.png`, its start picture, 1024 px base and two neutral copies beside it) seed={} prompt=\"{}\" | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler | the hood's underside (black), one repeat per {} px, and the strip under the screens (navy), per {} px |",
         nap::SEED,
         SUEDE.name,
         SUEDE.seed,
         SUEDE.prompt,
-        plate::NAP_TILE
+        plate::NAP_TILE,
+        strip::LOOK.tile
     ));
-    Ok(neutral)
+    Ok(naps)
+}
+
+/// The suede strip under the screens at the three keys, box-filtered to 1:1.
+fn strips(ctx: &Ctx, nap: &Path) -> Result<(Scene, Vec<Img>)> {
+    let [x, y, w, h] = strip::FRAME;
+    let parts = strip::parts(nap, [&strip::LOOK; 2]);
+    let mut sc = scene("t50_strip", Frame::rect(x, y, w, h), FINE, parts);
+    // Each px on screen is the middle of sixteen, and of four groups of lights.
+    sc.samples = SAMPLES / 4;
+    let rigs: Vec<Value> = strip::passes(&sc.rigs()).iter().map(Rig::to_json).collect();
+    let groups = rigs.len() / SWING.len();
+    let keys = render_apart(ctx, &sc, rigs, groups)?
+        .chunks(groups)
+        .map(|key| {
+            let mut lit = strip::mixed(key, FINE);
+            strip::calm(&mut lit, FINE);
+            strip::dye(&mut lit, FINE);
+            img::box_down(&lit, FINE)
+        })
+        .collect();
+    Ok((sc, keys))
 }
 
 /// Everything round the dial, under the studio at the three keys.
-fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
+fn housing(ctx: &Ctx, rows: &mut Rows, [nap, fine_nap]: &[PathBuf; 2]) -> Result<()> {
     let [x, y, w, h] = COCKPIT;
     let mut parts = plate::pod();
     parts.extend(plate::lamp_window(false));
@@ -702,7 +737,9 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     let sc = scene("t50_housing", Frame::rect(x, y, w, h), MASTER, parts);
     let [knee, cap] = METAL;
     let mut keys = Vec::new();
-    for (i, im) in render(ctx, &sc, studio(&sc))?.iter().enumerate() {
+    let (strip_scene, strips) = strips(ctx, fine_nap)?;
+    let groups = strip::GROUPS.len();
+    for (i, (im, strip)) in render(ctx, &sc, studio(&sc))?.iter().zip(&strips).enumerate() {
         let mut im = img::box_down(im, MASTER);
         without_dial(&mut im, [-x, -y]);
         let dial = [-x, -y];
@@ -712,6 +749,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
         grade::gleam(&mut im, dial, SWING[i] - SWING[0]);
         grade::dark_knobs(&mut im, dial);
         grade::blast(&mut im, dial);
+        strip::lay(&mut im, strip, dial);
         img::cap_highlights(&mut im, knee, cap);
         print::lay(ctx, &mut im, COCKPIT)?;
         let name = format!("housing_k{i}.png");
@@ -721,8 +759,11 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     }
     for (i, (name, im, read)) in keys.iter().enumerate() {
         let note = format!(
-            "at the key {:.0} degrees, box-filtered to 1:1, the leather turned to 210 degrees, the vanes, the rim's foot and the knobs' faces shaded, the rim's light gathered where the car's gleams, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
-            SWING[i]
+            "at the key {:.0} degrees, box-filtered to 1:1, the strip under the screens from its own scene at {FINE} px a px (master `hero_{}`, pictures {} to {}, a picture for each group of lights), its light turned round the fold as on photo 02 and falling off outwards as on photo 08, half of the nap's relief taken out, the leather turned to 210 degrees, the vanes, the rim's foot and the knobs' faces shaded, the rim's light laid as on photo 08, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
+            SWING[i],
+            strip_scene.name,
+            groups * i,
+            groups * (i + 1) - 1
         );
         rows.save(
             ctx,
@@ -1028,6 +1069,14 @@ mod tests {
             Shape::Mesh(m) => m.verts.iter().map(|v| [v[0] + p.at[0], v[1] + p.at[1], v[2]]).collect(),
             _ => Vec::new(),
         }
+    }
+
+    #[test]
+    fn one_dark_group_of_lights_is_fine_and_a_dark_key_is_not() {
+        let plain = |v: f32| Img::from_fn(4, 4, 4, |_, _| [v, v, v, 1.0]);
+        assert_eq!(fault(&[plain(0.5), plain(0.0)]), None);
+        assert!(fault(&[plain(0.0), plain(0.05)]).is_some());
+        assert!(fault(&[plain(0.0)]).is_some());
     }
 
     #[test]

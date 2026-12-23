@@ -54,7 +54,7 @@ You send it back when:
 - **The speed** stays on the left pane, as in the car, with faint leading zeros. The right pane holds G and power in place of climate and clock.
 - **The oil lamp** at 12 o'clock is lit while the tyres are cold and reads TYRE TEMP: the game sends no oil temperature.
 - **The logo** stands at the top of the right screen, where the Porsche wordmark is 164 px wide, not at 3 o'clock, the place of the car's emblem: too small to read there.
-- **Leather and suede:** smooth navy leather without stitching on the brows (photo 09), black suede on the hood's underside, the car's blue suede with one stitched seam on the lower dash (Lead · Design, 2026-12-22).
+- **Leather and suede:** smooth navy leather without stitching on the brows (photo 09), black suede on the hood's underside, and under the screens the car's blue suede, folded at a double seam: it looks up into the light above the seam and stays about seven times darker below it (photos 02 and 08; Tools · Asset check and the Project Lead, 2026-12-22).
 - **Closing line 32 has no exemption** (orch-hypercar, 2026-12-16): this dash needs one ComfyUI texture that can be seen. It is the suede.
 - **Colour:** its own token palette `t50Floodlit`; no Gordon Murray colour is invented.
 

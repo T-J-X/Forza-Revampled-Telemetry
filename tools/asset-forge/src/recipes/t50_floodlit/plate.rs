@@ -138,7 +138,7 @@ const VENT: Curve = Curve(
         Q([251.0, -155.0], [280.0, -154.6]),
     ],
 );
-/// The suede sill under the rail.
+/// The suede strip under the rail.
 const SILL: Curve = Curve(
     [222.0, 270.0],
     &[
@@ -772,7 +772,7 @@ fn body(o: &[P2], step: f32, floor: f32, height: impl Fn(f32, f32, f32) -> f32) 
 }
 
 /// A number in 0 to 1 that looks random, the same for the same `k`.
-fn chance(k: f32) -> f32 {
+pub fn chance(k: f32) -> f32 {
     ((k * 12.9898 + 4.1414).sin() * 43_758.547).rem_euclid(1.0)
 }
 
@@ -1049,7 +1049,13 @@ fn tray() -> Mesh {
     )
 }
 
-/// The padded sill with a seam sunk between its two rows of thread.
+/// The outline of the strip under the rail, a point every `step` px.
+pub fn strip_outline(step: f32) -> Vec<P2> {
+    SILL.outline(step)
+}
+
+/// The strip's stand-in: it keeps the strip's place and gives the rail its shade. The strip that is seen
+/// has a scene of its own ([`super::strip`]).
 fn sill() -> Mesh {
     let o = SILL.outline(2.0);
     let pad = Pad::new(&o, 2.0, 700);
