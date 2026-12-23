@@ -1020,7 +1020,8 @@
         300,
         400,
         500,
-        600
+        600,
+        800
       ],
       "licence": "OFL-1.1",
       "licence_file": "fonts/jost/OFL.txt",
