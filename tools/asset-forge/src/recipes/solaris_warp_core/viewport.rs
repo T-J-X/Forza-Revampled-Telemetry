@@ -50,6 +50,9 @@ const KEY_WINDOW: [f32; 4] = [30.0, 16.0, 3.0, 2.0];
 
 /// Centre line of a column (`g::COL_X`), and of its tie rods to either side of that.
 const COLUMN: [f32; 2] = [305.0, 43.0];
+/// An upper winding as the arc sees it: how high its axis stands over the ground, its radius, and from where
+/// to where it reaches.
+const WINDING: (f32, f32, [f32; 2]) = (59.0, 64.0, [-272.4, -239.6]);
 /// The tyre lamps' block: height of its middle on the screen, width, height, corner, foot, thickness.
 const BLOCK: [f32; 6] = [173.0, 108.0, 32.0, 7.0, 2.0, 14.0];
 /// A tyre lamp: width, height, corner; then the steps from one to the next, across and down.
@@ -327,6 +330,14 @@ fn machine(on: bool) -> Result<Scene> {
         seat,
         Lamps::Keystone.light(on),
     ));
+
+    // The upper windings are not in this picture, but the arc's ends lie in their shade.
+    let copper = mat::polished(metal::COPPER).rough(0.3).named("winding");
+    let (z, r, reach) = WINDING;
+    for side in [-1.0, 1.0_f32] {
+        let name = format!("winding_{side}");
+        s.add(upright(&name, side * COLUMN[0], reach, z, r, &copper).unseen());
+    }
 
     let steel = mat::polished(metal::GUNMETAL).rough(0.18).named("rod");
     let [y, w, h, corner, foot, thick] = BLOCK;

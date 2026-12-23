@@ -33,22 +33,20 @@ const SCALE: f32 = 2.0;
 
 /// Centre line and bar of a round hoop: 116 px over all, and an opening of 10.8 px.
 const HOOP: [f32; 2] = [54.0, 4.0];
-/// Inner radius, outer radius and half the height of a machined hoop, and its rolled edge.
-const BAND: [f32; 4] = [50.0, 58.0, 3.5, 1.6];
-/// The same of a hoop that is a former with its turns in a groove, then the groove's floor.
-const FORMER: [f32; 5] = [52.0, 58.0, 4.5, 0.8, 53.6];
-/// Centre lines of a bare winding's three layers and the radius of its bar: 128 px over all.
-const BARE: ([f32; 3], f32) = ([47.0, 54.0, 61.0], 3.0);
-/// The same between cheeks, which stand over the turns.
-const CHEEKED: ([f32; 3], f32) = ([47.4, 52.9, 58.4], 2.9);
+/// Centre lines of a winding's three layers and the radius of its wire. The cheeks stand over the turns.
+const TURNS: ([f32; 3], f32) = ([47.4, 52.9, 58.4], 2.9);
 /// From one row of turns to the next; a winding has four rows.
 const ROW: f32 = 7.0;
-/// Bore, outer radius, thickness and rolled edge of a cheek.
+/// Bore, outer radius, thickness and rolled edge of a cheek: 128 px over all.
 const CHEEK: [f32; 4] = [42.0, 64.0, 3.0, 1.1];
 /// Where the two tie rods stand, behind the coils, and their radius.
 const ROD: ([f32; 2], f32) = ([43.0, -52.0], 1.6);
-/// Where the two short studs of a winding stand, in front and to the sides, clear of the plasma.
-const STUD: ([f32; 2], f32) = ([55.0, 40.0], 1.5);
+/// Where the two short studs of a winding stand, in front, clear of the plasma. Further out they cut the
+/// ends of the turns into a row of bright dots.
+const STUD: ([f32; 2], f32) = ([34.0, 58.9], 1.5);
+/// The dash's middle, seen from the middle of the left column (right, down), and how wide the light of
+/// the whole dash is.
+const DASH: ([f32; 2], f32) = ([305.0, 38.0], 1240.0);
 /// Half the plasma's width at rest.
 const PLASMA_R: f32 = 20.0;
 /// Steps of a half turn, and round a bar.
@@ -59,6 +57,8 @@ const SIDES: usize = 24;
 const BODY: u8 = 0;
 const LIP: u8 = 2;
 
+/// Titanium with the film's cool grey: the book's value is brown beside it.
+const TITANIUM: [f32; 3] = [0.50, 0.515, 0.545];
 /// A polished edge, cool as the film's.
 pub(super) const EDGE: [f32; 3] = [0.72, 0.74, 0.78];
 
@@ -87,30 +87,23 @@ impl Half {
     }
 }
 
-/// What a hoop is turned from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Hoop {
-    /// A round bar.
-    Bar,
-    /// A machined ring with rolled edges.
-    Band,
-    /// A former: two lips, and two turns in the groove between them.
-    Former,
-}
-
-/// How a column is made. The look test tries twelve of these.
+/// How a column is made. Round one tried twelve; this is what it chose, round satin hoops (its no. 2) and
+/// copper windings between cheeks (its no. 9), six ways.
 #[derive(Debug, Clone)]
 struct Look {
     /// Number on the sheet.
     number: usize,
     /// In a few words, for the sheet.
     what: &'static str,
-    hoop: Hoop,
-    /// Cheeks on the windings, with ears, studs and nuts, and lugs that hold the hoops to the rods.
-    held: bool,
-    /// Hoops and cheeks.
+    /// Two studs in front of each winding.
+    studs: bool,
+    /// Lit from the middle of the dash: -1 is the left column, 1 the right. 0 has the light to itself.
+    side: f32,
+    /// The hoops.
+    hoop: Mat,
+    /// Cheeks, lugs and ears.
     body: Mat,
-    /// Their rolled edges.
+    /// The cheeks' rolled edges.
     lip: Mat,
     /// The turns of a winding.
     wire: Mat,
@@ -126,119 +119,47 @@ fn satin(c: [f32; 3], rough: f32) -> Mat {
     mat::machined_alu().color(c).rough(rough).set("grain", 0.9)
 }
 
-/// Wire under black enamel: dark, with a fine glint on each turn.
-fn enamelled() -> Mat {
-    mat::enamel([0.012, 0.010, 0.011])
-}
-
 impl Look {
-    fn new(number: usize, what: &'static str, hoop: Hoop, held: bool, body: Mat, lip: Mat, wire: Mat) -> Self {
+    fn new(number: usize, what: &'static str, studs: bool, side: f32, [body, lip]: [Mat; 2]) -> Self {
         let own = |m: Mat, part: &str| m.named(&format!("v{number:02}_{part}"));
-        Self {
-            number,
-            what,
-            hoop,
-            held,
-            body: own(body, "body"),
-            lip: own(lip, "lip"),
-            wire: own(wire, "wire"),
-        }
-    }
-
-    /// The twelve of the look test.
-    fn twelve() -> Vec<Self> {
-        use Hoop::{Band, Bar, Former};
-        // Titanium with the film's cool grey: the book's value is brown beside it.
-        let ti = [0.50, 0.515, 0.545];
-        let edge = || mat::polished(EDGE).rough(0.15);
-        let (dark_ti, blue) = ([0.240, 0.246, 0.262], [0.17, 0.20, 0.40]);
-        let (straw, alu) = ([0.52, 0.36, 0.21], [0.84, 0.88, 0.95]);
         let copper = mat::polished(metal::COPPER)
             .rough(0.24)
             .set("coat", 1.0)
             .set("coat_rough", 0.05);
-        let all = |m: &Mat| (m.clone(), m.clone(), m.clone());
-        let (b1, l1, w1) = all(&turned(ti, 0.26));
-        let (b2, l2, w2) = all(&satin(ti, 0.30));
-        let (b3, l3, w3) = all(&mat::polished(ti).rough(0.12));
+        Self {
+            number,
+            what,
+            studs,
+            side,
+            hoop: own(satin(TITANIUM, 0.30), "hoop"),
+            body: own(body, "body"),
+            lip: own(lip, "lip"),
+            wire: own(copper, "wire"),
+        }
+    }
+
+    /// The six of the second look test.
+    fn six() -> Vec<Self> {
+        let edge = || mat::polished(EDGE).rough(0.15);
+        let blasted = || [satin(TITANIUM, 0.30), edge()];
+        let spun = || [turned(TITANIUM, 0.28), edge()];
         vec![
-            Self::new(1, "round bar, turned titanium", Bar, false, b1, l1, w1),
-            Self::new(2, "round bar, satin", Bar, false, b2, l2, w2),
-            Self::new(3, "round bar, polished", Bar, false, b3, l3, w3),
-            Self::new(
-                4,
-                "machined ring, polished edge",
-                Band,
-                false,
-                turned(ti, 0.28),
-                edge(),
-                turned(ti, 0.26),
-            ),
-            Self::new(
-                5,
-                "satin, with cheeks and studs",
-                Band,
-                true,
-                satin(ti, 0.30),
-                satin(ti, 0.18),
-                satin(ti, 0.30),
-            ),
-            Self::new(
-                6,
-                "turned, polished edge, cheeks",
-                Band,
-                true,
-                turned(ti, 0.28),
-                edge(),
-                turned(ti, 0.26),
-            ),
-            Self::new(
-                7,
-                "dark titanium, bright edge",
-                Band,
-                true,
-                turned(dark_ti, 0.34),
-                mat::polished([0.62, 0.62, 0.65]).rough(0.15),
-                turned([0.16, 0.165, 0.175], 0.30),
-            ),
-            Self::new(
-                8,
-                "as 6, enamelled wire",
-                Band,
-                true,
-                turned(ti, 0.28),
-                edge(),
-                enamelled(),
-            ),
-            Self::new(9, "as 6, copper wire", Band, true, turned(ti, 0.28), edge(), copper),
-            Self::new(
-                10,
-                "flamed titanium, blue edge",
-                Band,
-                true,
-                turned(straw, 0.28),
-                mat::polished(blue).rough(0.20),
-                turned([0.30, 0.21, 0.13], 0.28),
-            ),
-            Self::new(
-                11,
-                "aluminium",
-                Band,
-                true,
-                turned(alu, 0.28),
-                mat::polished(metal::ALUMINIUM).rough(0.12),
-                turned(alu, 0.26),
-            ),
-            Self::new(
-                12,
-                "grooved formers, enamelled wire",
-                Former,
-                true,
-                turned(ti, 0.28),
-                edge(),
-                enamelled(),
-            ),
+            Self::new(1, "satin cheeks", false, 0.0, blasted()),
+            Self::new(2, "satin cheeks, two studs", true, 0.0, blasted()),
+            Self::new(3, "turned cheeks", false, 0.0, spun()),
+            Self::new(4, "turned cheeks, two studs", true, 0.0, spun()),
+            Self::new(5, "as 1, the left one in the dash's light", false, -1.0, blasted()),
+            Self::new(6, "as 1, the right one in the dash's light", false, 1.0, blasted()),
         ]
+    }
+
+    /// The light this column stands in.
+    fn rig(&self) -> Rig {
+        if self.side == 0.0 {
+            return film_light(PICTURE[1]);
+        }
+        let ([right, down], span) = DASH;
+        film_light(span).at(-self.side * right, 0.0, -down)
     }
 }
 
@@ -379,7 +300,7 @@ fn half_parts(look: &Look, half: Half) -> Vec<Part> {
     let mut out = Vec::new();
     let steel = rod_metal(look.number);
     let rows = [-1.5, -0.5, 0.5, 1.5_f32].map(|q| q * ROW);
-    let (layers, wire) = if look.held { CHEEKED } else { BARE };
+    let (layers, wire) = TURNS;
     let inside = 1.5 * ROW + wire;
     for k in 0..COILS {
         if is_winding(k) {
@@ -392,49 +313,19 @@ fn half_parts(look: &Look, half: Half) -> Vec<Part> {
             }
             let name = format!("turns_{k}_{}", half.name());
             out.push(Part::mesh(&name, [0.0, 0.0], coil_z(k), turns, vec![look.wire.clone()]));
-            if look.held {
-                let [bore, rim, thick, edge] = CHEEK;
-                for (side, [low, high]) in [("top", [inside, inside + thick]), ("foot", [-inside - thick, -inside])] {
-                    let p = band([bore, rim], [low, high], edge);
-                    out.push(part(&format!("cheek_{side}"), k, half, &p, &look.body, &look.lip));
-                }
-                // The tube the turns are wound on, let into both cheeks.
-                let tube = band([bore + 0.6, bore + 2.0], [-inside - 0.5, inside + 0.5], 0.3);
-                out.push(part("tube", k, half, &tube, &look.body, &look.body));
-                out.extend(ears(look, k, half, inside, &steel));
+            let [bore, rim, thick, edge] = CHEEK;
+            for (side, [low, high]) in [("top", [inside, inside + thick]), ("foot", [-inside - thick, -inside])] {
+                let p = band([bore, rim], [low, high], edge);
+                out.push(part(&format!("cheek_{side}"), k, half, &p, &look.body, &look.lip));
             }
+            // The tube the turns are wound on, let into both cheeks.
+            let tube = band([bore + 0.6, bore + 2.0], [-inside - 0.5, inside + 0.5], 0.3);
+            out.push(part("tube", k, half, &tube, &look.body, &look.body));
+            out.extend(ears(look, k, half, inside, &steel));
         } else {
-            match look.hoop {
-                Hoop::Bar => out.push(part(
-                    "hoop",
-                    k,
-                    half,
-                    &bar(HOOP[0], 0.0, HOOP[1]),
-                    &look.body,
-                    &look.lip,
-                )),
-                Hoop::Band => {
-                    let [inner, outer, high, edge] = BAND;
-                    let p = band([inner, outer], [-high, high], edge);
-                    out.push(part("hoop", k, half, &p, &look.body, &look.lip));
-                }
-                Hoop::Former => {
-                    let [inner, outer, high, edge, floor] = FORMER;
-                    let lip = high - 1.8;
-                    for (side, at) in [("top", [lip, high]), ("foot", [-high, -lip])] {
-                        let p = band([inner, outer], at, edge);
-                        out.push(part(&format!("lip_{side}"), k, half, &p, &look.body, &look.lip));
-                    }
-                    // It reaches into both lips, so that no two faces lie in one plane.
-                    let core = band([inner + 0.3, floor], [-lip - 0.3, lip + 0.3], 0.2);
-                    out.push(part("core", k, half, &core, &look.body, &look.body));
-                    for (side, z) in [("top", 1.35), ("foot", -1.35)] {
-                        let p = bar(floor + 1.8, z, 1.3);
-                        out.push(part(&format!("wire_{side}"), k, half, &p, &look.wire, &look.wire));
-                    }
-                }
-            }
-            if look.held && half == Half::Back {
+            let round = bar(HOOP[0], 0.0, HOOP[1]);
+            out.push(part("hoop", k, half, &round, &look.hoop, &look.hoop));
+            if half == Half::Back {
                 for side in [-1.0, 1.0_f32] {
                     let at = [side * ROD.0[0], ROD.0[1]];
                     let z = [coil_z(k) - 2.6, coil_z(k) + 2.6];
@@ -458,7 +349,8 @@ fn half_parts(look: &Look, half: Half) -> Vec<Part> {
 fn ears(look: &Look, k: usize, half: Half, inside: f32, steel: &Mat) -> Vec<Part> {
     let (at, r) = match half {
         Half::Back => ROD,
-        Half::Front => STUD,
+        Half::Front if look.studs => STUD,
+        Half::Front => return Vec::new(),
     };
     let (z, thick) = (coil_z(k), CHEEK[2]);
     let mut out = Vec::new();
@@ -493,7 +385,7 @@ fn scene(look: &Look, half: Half) -> Scene {
     let name = format!("solaris_v{:02}_{}", look.number, half.name());
     let frame = Frame::rect(-w * 0.5, -h * 0.5, w, h).scaled(SCALE).ortho_tilt(TILT_DEG);
     let mut s = Scene::new(&name, frame);
-    s.rig = film_light(h);
+    s.rig = look.rig();
     s.swing.clear();
     s.samples = 160;
     s.passes = Passes::BEAUTY;
@@ -505,27 +397,25 @@ fn scene(look: &Look, half: Half) -> Scene {
     s
 }
 
-/// The same with only the plasma's light on it, `share` of the column high.
-fn plasma_light(look: &Look, half: Half, share: f32) -> Scene {
+/// The same with only the plasma's light on it. It stands to the top: the dash gives each coil its share
+/// of this light by how high the plasma is.
+fn plasma_light(look: &Look, half: Half) -> Scene {
     let mut s = scene(look, half);
     let (low, high) = (coil_z(COILS - 1), coil_z(0));
     let glow = Mat::new("emission", "plasma").color([1.0; 3]).set("emit_strength", 1.0);
-    let column = rod("plasma", [0.0, 0.0], PLASMA_R, [low, low + (high - low) * share], &glow);
+    let column = rod("plasma", [0.0, 0.0], PLASMA_R, [low, high], &glow);
     s.add(column.unseen());
     s.samples = 96;
     s.light_pass()
 }
 
-/// How high the plasma stands in the look test: mid-cruise.
-const CRUISE: f32 = 0.55;
-
-/// Renders the twelve columns and writes their four layers each at the size on the screen: the metal's
+/// Renders the six columns and writes their four layers each at the size on the screen: the metal's
 /// two halves, finished as the film's, and the plasma's light on them.
 pub fn look(ctx: &Ctx) -> Result<()> {
     let dir = ctx.scratch(&format!("{MASTERS_SUB}_{LOOK}"))?;
     let out = dir.join("layers");
     std::fs::create_dir_all(&out).map_err(|e| io_err(&out, e))?;
-    for look in &Look::twelve() {
+    for look in &Look::six() {
         for half in Half::BOTH {
             let stem = format!("v{:02}_{}", look.number, half.name());
             let metal = scene(look, half).render(&ctx.paths, &dir.join(&stem))?;
@@ -533,7 +423,7 @@ pub fn look(ctx: &Ctx) -> Result<()> {
                 let small = ship::film(&img::load(key)?, i as u32);
                 img::save_png(&small, &out.join(format!("{stem}.png")), false, true)?;
             }
-            let lit = plasma_light(look, half, CRUISE).render(&ctx.paths, &dir.join(format!("{stem}_light")))?;
+            let lit = plasma_light(look, half).render(&ctx.paths, &dir.join(format!("{stem}_light")))?;
             if let Some(light) = &lit.emission {
                 let small = img::box_down(&img::load(light)?.to_channels(4), SCALE as usize);
                 img::save_png(&small, &out.join(format!("{stem}_light.png")), true, true)?;
@@ -583,34 +473,24 @@ mod tests {
 
     #[test]
     fn one_looks_through_every_hoop() {
-        let bar_open = opening(&bar(HOOP[0], 0.0, HOOP[1]));
-        assert!((bar_open - 10.75).abs() < 0.1, "{bar_open}");
-        let [inner, outer, high, edge] = BAND;
-        let band_open = opening(&band([inner, outer], [-high, high], edge));
-        assert!((10.4..=11.4).contains(&band_open), "{band_open}");
-        let [inner, outer, high, edge, _] = FORMER;
-        let former = opening(&band([inner, outer], [-high, high], edge));
-        assert!(former >= 9.0, "{former}");
+        let open = opening(&bar(HOOP[0], 0.0, HOOP[1]));
+        assert!((open - 10.75).abs() < 0.1, "{open}");
     }
 
     #[test]
     fn a_winding_is_wider_than_a_hoop_and_the_plasma_rises_out_of_its_bore() {
         assert_eq!((HOOP[0] + HOOP[1]) * 2.0, 116.0);
-        assert_eq!(BAND[1] * 2.0, 116.0);
-        assert_eq!((BARE.0[2] + BARE.1) * 2.0, 128.0);
         assert_eq!(CHEEK[1] * 2.0, 128.0);
         // The cheeks stand over the turns, and no two turns run into each other.
-        assert!(CHEEKED.0[2] + CHEEKED.1 < CHEEK[1] - 2.0);
-        for (layers, wire) in [BARE, CHEEKED] {
-            assert!(layers.windows(2).all(|w| w[1] - w[0] > wire * 1.8) && ROW > wire * 2.0);
-        }
-        assert!(CHEEK[0] > PLASMA_R * 2.0 && BARE.0[0] - BARE.1 > PLASMA_R * 2.0);
+        let (layers, wire) = TURNS;
+        assert!(layers[2] + wire < CHEEK[1] - 2.0);
+        assert!(layers.windows(2).all(|w| w[1] - w[0] > wire * 1.8) && ROW > wire * 2.0);
+        const { assert!(CHEEK[0] > PLASMA_R * 2.0) };
     }
 
     #[test]
     fn neighbours_leave_a_gap_on_the_screen() {
-        let looks = Look::twelve();
-        for look in &looks {
+        for look in &Look::six() {
             let z = |k: usize| {
                 let mut e = [f32::MAX, f32::MIN];
                 for p in Half::BOTH.iter().flat_map(|h| half_parts(look, *h)) {
@@ -653,8 +533,8 @@ mod tests {
 
     #[test]
     fn a_half_turn_is_a_closed_body_and_stands_on_its_own_side() {
-        let [inner, outer, high, edge] = BAND;
-        for p in [bar(HOOP[0], 0.0, HOOP[1]), band([inner, outer], [-high, high], edge)] {
+        let [bore, rim, thick, edge] = CHEEK;
+        for p in [bar(HOOP[0], 0.0, HOOP[1]), band([bore, rim], [0.0, thick], edge)] {
             for half in Half::BOTH {
                 let m = turn(&p, half.turn());
                 let mut edges: HashMap<(u32, u32), i32> = HashMap::new();
@@ -684,9 +564,9 @@ mod tests {
     }
 
     #[test]
-    fn twelve_columns_no_two_with_a_material_of_the_same_name() {
-        let looks = Look::twelve();
-        assert_eq!(looks.len(), 12);
+    fn six_columns_no_two_with_a_material_of_the_same_name() {
+        let looks = Look::six();
+        assert_eq!(looks.len(), 6);
         for (i, look) in looks.iter().enumerate() {
             assert_eq!(look.number, i + 1);
             let s = scene(look, Half::Front);
@@ -717,10 +597,23 @@ mod tests {
 
     #[test]
     fn the_plasma_lights_the_coils_but_is_not_in_the_picture() {
-        let looks = Look::twelve();
-        let s = plasma_light(&looks[0], Half::Back, CRUISE);
+        let looks = Look::six();
+        let s = plasma_light(&looks[0], Half::Back);
         assert!(s.passes.emission && !s.passes.beauty && s.rig.exposure == 0.0);
         let plasma = s.parts.iter().find(|p| p.name == "plasma").expect("the plasma");
         assert_eq!(plasma.seen, Seen::No);
+    }
+
+    #[test]
+    fn both_columns_stand_in_one_light() {
+        let looks = Look::six();
+        let own = looks[0].rig();
+        assert_eq!(own.target, [0.0; 3]);
+        let [left, right] = [&looks[4], &looks[5]].map(Look::rig);
+        // The dash's middle is to the right of the left column and to the left of the right one.
+        assert_eq!((left.target[0], right.target[0]), (305.0, -305.0));
+        assert_eq!(left.target[2], right.target[2]);
+        assert_eq!(left.lights.len(), right.lights.len());
+        assert_eq!(left.exposure, own.exposure);
     }
 }

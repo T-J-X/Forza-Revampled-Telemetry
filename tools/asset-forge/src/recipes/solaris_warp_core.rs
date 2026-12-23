@@ -253,7 +253,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     if let Some(only) = ctx.only.as_deref() {
         if only == column::LOOK {
             column::look(ctx)?;
-            return viewport::look(ctx, &viewport::SCENES);
+            return viewport::look(ctx, &["machine", "machine_light"]);
         }
         if let Some(scene) = viewport::SCENES.into_iter().find(|s| *s == only) {
             return viewport::look(ctx, &[scene]);
