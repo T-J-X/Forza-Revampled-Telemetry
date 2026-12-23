@@ -18,10 +18,10 @@ const HOT_GLINT: f32 = 0.38;
 const HOT_TURN: f32 = 2.3;
 /// Under this OKLCH chroma a colour has no hue.
 pub const NEUTRAL: f32 = 0.04;
-/// The ring's light on the sand begins here and is full there (shares of the plate's radius; the
-/// bars end at 0.97).
-const REACH: f32 = 0.80;
-const FULL: f32 = 0.92;
+/// Full colour arrives just before the sand stops at 0.97 R. Keep the
+/// six intervals at 0.02 R so adjacent edges remain distinct at 80 degrees.
+const REACH: f32 = 0.83;
+const FULL: f32 = 0.95;
 /// Steps between the two.
 const STEPS: usize = 6;
 /// Past the edge of every picture of the sand (share of the plate's radius).

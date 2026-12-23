@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage on 23 December. Inspect the second hardware render and verify the lettering on r1.3. All six keys, both light pairs, both sand sheets, the grain table and the generated ledger were preserved at intake. The old previews use a temporary hood plate and an obsolete logo. See review/codex-20261223/engines312.png.
+- Stage on 23 December. The joined glass on 3c006dea clears the upper-left light check in both views. The four engine ranges were rendered from the release tools. The new settled figures passed all twenty median checks in a private preview and await release verification. All original plates, lamp passes, sheets, flight table and ledger remain in the intake archive.
 - Merged 61c273fc at 36669969 without conflicts in the dash. Applied the kit's final-digit spacing and lowercase unit. All 47 focused tests, the 19 dashboard gates and Clippy passed locally. No runtime image is staged.
 - On the branch, not on `main`: the ring's four states as on board r1.2 (the jewel at the seam strobes, the ring holds at half its light), the settled sand as files out of the recipe, the sand macro, the plate recipe that renders lamp by lamp. `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
 - Out of git until Asset check passes them: the cockpit's plates, cells and jewel, and the sand sheets (`assets/clusters/cymatic_resonance_field/*.png`, untracked). Without them the cluster draws its procedural plate and 2,400 still grains for each figure.
@@ -17,7 +17,7 @@
 
 ## Next action
 
-Check the front glass after treating reflected light on the moving key. The first adjustment at 9b2806d1 put the upper left above the lower right by 8.29 to 8.46 across the brightest and darkest ten-degree sectors. A second reflection on key 1 reached 0.236 in the cockpit and 0.278 on the hood at the front left. Compare a freshly built cockpit and hood at limits of 8,700, 9,000, 12,100 and 18,000 rpm. Check the speed and unit against the previous first-plate frames and inspect the actual TJX logo. Carry the same type into the twelve board states and the engine panel. Show 4, 8, N and 10 above the same plate for the next design review.
+Rebuild the two sand sheets with the release recipe. Compare the sheets and grain table to the tested files and repeat the glance check. Check the assembled dashboard with limits of 8,700, 9,000, 12,100 and 18,000 rpm. Keep the revised type in the board and engine comparisons. Use neutral 11 for N and zero for reverse when showing 4, 8, N, R and 10. Prepare the photo and film comparisons for Asset check before staging runtime images.
 
 ### The items
 
@@ -58,7 +58,7 @@ Done when: `VERDICTS.md` has PASS for both plates, and Lead · Design has said y
 
 ### 4. The sand in code
 Lane: a build slot, the 3070
-Built on 2026-12-22 by the five steps in SKILLS.md, "How a figure settles", with (2,2) as the tenth figure: the recipe settles the sand (`--only sand_figures`, no card), the cluster loads it. The bars are lit ridges with the spindle form of photo 02. Left: a real photo of dry sand in a ridge, seen low, for Asset check; the two sheets through Asset check; the glance on the real plate; the ridges' reflection in the black face, if the real plate shows that it is missed.
+The recipe settles each figure offline and writes the two sheets and flight table. The reflection now follows each grain on the black face. In the 8,700 rpm preview the lowest medians were 3.585 in the cockpit and 3.040 on the hood, both at shift. Keep the low-angle photo of dry sand, views beside photos 01 and 02, release measurements and independent Asset check open.
 Done when: a sheet beside photos 01 and 02 shows single dotted bars and a bare centre, and each of the ten figures reads 3:1 at the glance in both views, as a median along its lines.
 - Done: no
 

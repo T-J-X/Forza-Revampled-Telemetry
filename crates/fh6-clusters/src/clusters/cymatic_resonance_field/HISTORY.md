@@ -78,3 +78,9 @@ The render had completed after the earlier shift ended. The untracked PNGs and g
 ### 23 December 2026 · Front glass on the moving key
 
 In the first join, a sharp patch remained on the near wall on key 1. At the strongest hood sample the direct hardware gave 0.140 in linear light. The lapped return contributed a further 2.744 before clipping. See front330.txt and hood-9b2806d1-film.png in the review folder. The balance now screens both contributions at the lip. The face and nut keep their previous light. The new test samples both regions. All 31 recipe tests and Clippy passed locally.
+
+### 23 December 2026 · Reading the sand through the hood
+
+The original sheets cleared six of the twenty median checks at the glance. Resolved the depth of the visible grains and their reflections separately. Gave the last two modes more settled grains and room at the ends of their bars. The first 2,400 positions per mode and the flight table are unchanged. A narrower tint transition overlapped at the hood angle. Six intervals of 0.02 R now keep the edges apart.
+
+The local recipe reproduced both test sheets byte for byte. At 8,700 rpm the private preview cleared twenty of twenty with its lowest median at 8,439 rpm. The margin of 0.040 on the hood needs checking on release. The old diagnostic labelled neutral supplied gear zero, which shows reverse. The measurements use fourth gear. The revised diagnostic separates neutral and reverse. All 34 recipe tests, 47 dash tests and 19 dashboard gates passed locally with clean Clippy on both crates. No runtime assets submitted.

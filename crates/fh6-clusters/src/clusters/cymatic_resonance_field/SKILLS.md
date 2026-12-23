@@ -61,13 +61,16 @@ Sand positions are always the model's, never a texture's.
 
 At idle nothing moves. A rebuilt or re-shown dash snaps: no throw is replayed.
 
-**How a figure settles** (the recipe's `sand.rs`, 20,000 grains, 34,000 for (2,2), built and measured 2026-12-22):
+**How a figure settles** (the recipe's `sand.rs`, 20,000 grains by default, 26,000 on (6,0) and 49,000 on (2,2), measured 23 December):
 
 1. **Drive.** A line of width w needs Γ = 2 ÷ (w × the slope of W across it), and Γ doubles while the figure forms, as a demonstrator turns it up: at a fixed drive a spoke is as dense at its two edges as on its line. Spokes alone end 0.010 R wide at the rim: (2,0) 50, (3,0) 34, (4,0) 25, (5,0) 20, (6,0) 17. The others: (0,1) 31, (0,2) 26, (1,1) 73, (2,1) 36, (2,2) 46.
 2. **Sow** only where the plate throws. A grain that reaches the lip bounces off it; held there, the grains made a blob at the end of every bar.
 3. **A bar is a spindle** (`Shape::reach`), measured on photo 02 (14 spokes): it runs from 0.67 to 0.97 R, is widest, 0.028 R, at 0.8 R, and 0.011 R wide at 0.94 R. In the model that is where the still strip has grown to 0.028 R, and the bar has run out where the strip is half as wide again. A grain that stops outside its bar is sown again, up to 16 times; none is left over. The middle is bare to 0.19 R in (2,0) and to 0.61 R in (6,0).
 4. **Heap** (`Heap`): each grain is a ball 2 px across that rolls off those before it until it lies in a hollow. The ridges are 4 to 7 grains high. At this tilt a ridge from left to right shows more height than width, so a flat stripe looks painted on.
 5. **Light** (`LAMPS`): the plate's own key, the strip across from it, the one on the right, and a soft box over the driver, with the sand's own shadow, and a facet of its own on each grain. Without the soft box a ridge from left to right turns its dark side to the driver (1.6:1 at the glance; 1.9 with it); the black plate mirrors that box away from the eye. `LIGHT` 0.425 keeps the p95 of the lit px under 0.667 of the cluster's 0.30, which is the cap of 0.20 linear; a test holds it.
+
+6. **Settled grains and flight.** Keep the seeded first 2,400 positions of every figure in order. On (6,0) and (2,2), compare four independent descents for each additional grain. Favour the less crowded valid contact. This keeps the fine tips of the bars from disappearing at a low viewing angle. The moving grains still use the original binary table.
+7. **Reflection.** Project each sphere and its image in the plate with independent depth tests. Attenuate the lower hemisphere at the contact, weight by the viewing angle and soften the reflected image alone. Check the edge of the nut in both views. On a full ring the tint reaches its maximum at 0.95 R. The six intervals start at 0.83 R and span 0.02 R apiece, leaving room at the hood camera's grazing angle.
 
 ## Reuse
 
@@ -92,6 +95,10 @@ cargo run --release -p visual-review -- flash <render folder>\CymaticResonanceFi
 ## Checking the assembled lip
 
 Follow the projected outside radius in one-degree steps. Include the height of the front wall and the curved top. Measure the maximum over those surfaces in linear light, average ten adjacent angles, and compare upper left to lower right on each of the three keys. Keep the face weights fixed across this check. A peak on the near left is a failed light direction even if two sampled points pass. For every pixel on the lip, apply the lamp flag on the direct pass and the difference between lapped and black passes. Leave the face balance intact within the lip.
+
+## Measuring the settled figures
+
+Use the assembled 4K output in both views. Locate crests from the matching sheet's alpha, independent of the light on the finished plate. At 960 × 540 with the glance blur, pair each crest with nearby bare plate and take the median contrast ratio for that figure and view. Record each of the twenty results separately and also inspect left and right lean. Compare the flight table byte for byte before moving on to the throw. Test neutral with the shared review constant, and reverse with zero.
 
 ## Gaps
 

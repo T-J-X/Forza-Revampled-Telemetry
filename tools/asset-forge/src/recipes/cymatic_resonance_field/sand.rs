@@ -54,8 +54,8 @@ pub const MODES: [Mode; 10] = [
     mode(5, 0, 5.787_480_590_680_92, 0.021_070_850_017_767_3, 20.0, 20_000),
     mode(2, 1, 5.938_022_256_220_78, -0.005_578_786_307_971_25, 36.0, 20_000),
     mode(0, 2, 6.200_257_917_599_26, 0.003_150_789_764_362_51, 26.0, 20_000),
-    mode(6, 0, 6.883_169_843_509_54, 0.010_681_516_634_551_3, 17.0, 20_000),
-    mode(2, 2, 9.185_105_556_069_46, 0.000_190_513_551_456_306, 46.0, 34_000),
+    mode(6, 0, 6.883_169_843_509_54, 0.010_681_516_634_551_3, 17.0, 26_000),
+    mode(2, 2, 9.185_105_556_069_46, 0.000_190_513_551_456_306, 46.0, 49_000),
 ];
 
 /// Hop length at one g over the threshold (share of the radius), and the hops a grain may make.
@@ -237,15 +237,84 @@ impl Shape {
     }
 }
 
+/// Neighbour counts on the plate, only for the two densest figures.
+/// One bin spans more than the 0.018 R contact radius, so the nine
+/// adjacent bins contain every grain that can affect the next drop.
+struct Bed {
+    cells: Vec<Vec<[f64; 2]>>,
+}
+
+impl Bed {
+    const SIDE: usize = 96;
+
+    fn new() -> Self {
+        Self {
+            cells: vec![Vec::new(); Self::SIDE * Self::SIDE],
+        }
+    }
+
+    fn cell(x: f64) -> usize {
+        (((x + 1.) * Self::SIDE as f64 * 0.5) as usize).min(Self::SIDE - 1)
+    }
+
+    fn pressure(&self, shape: &Shape, p: [f64; 2]) -> f64 {
+        let [x, y] = p.map(Self::cell);
+        let mut sum = 0.;
+        for yy in y.saturating_sub(1)..=(y + 1).min(Self::SIDE - 1) {
+            for xx in x.saturating_sub(1)..=(x + 1).min(Self::SIDE - 1) {
+                for q in &self.cells[yy * Self::SIDE + xx] {
+                    let d2 = (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2);
+                    sum += (1. - d2 / 0.018_f64.powi(2)).max(0.);
+                }
+            }
+        }
+        if (shape.mode.m, shape.mode.n) == (6, 0) {
+            // Bias the pour towards the spindle's belly. Its ends taper and
+            // the centreline must stay denser than either edge of the bar.
+            let offset = (p[0].hypot(p[1]) - 0.768) / 0.128;
+            sum * (1. + offset.powi(4)) * (1. + 0.60 * (shape.off_line(p) / 0.010).powi(2))
+        } else {
+            sum
+        }
+    }
+
+    fn add(&mut self, p: [f64; 2]) {
+        let [x, y] = p.map(Self::cell);
+        self.cells[y * Self::SIDE + x].push(p);
+    }
+}
+
 /// Where every grain of figure `k` ([`MODES`]) lies on the unit disc.
+/// Keep the original landing sites for the grains that fly. On the two
+/// busiest figures, give later grains four throws and keep the least
+/// crowded valid landing. All four follow the same free-plate motion.
 pub fn figure(k: usize) -> Vec<[f32; 2]> {
     let Some(&mode) = MODES.get(k) else {
         return Vec::new();
     };
     let shape = Shape::new(mode);
-    (0..mode.grains)
-        .map(|i| shape.settle(&mut Rng::of(k, i)).map(|v| v as f32))
-        .collect()
+    let mut grains = Vec::with_capacity(mode.grains);
+    let mut bed = matches!((mode.m, mode.n), (6, 0) | (2, 2)).then(Bed::new);
+    for i in 0..mode.grains {
+        let mut rng = Rng::of(k, i);
+        let mut spot = shape.settle(&mut rng);
+        if let Some(bed) = &mut bed {
+            if i >= POOL {
+                let mut best = bed.pressure(&shape, spot);
+                for _ in 0..3 {
+                    let sample = shape.settle(&mut rng);
+                    let score = bed.pressure(&shape, sample);
+                    if score < best && shape.holds(sample) {
+                        best = score;
+                        spot = sample;
+                    }
+                }
+            }
+            bed.add(spot);
+        }
+        grains.push(spot.map(|v| v as f32));
+    }
+    grains
 }
 
 /// The grains of a figure that fly, in an order all figures share (see [`POOL`]).
@@ -303,7 +372,7 @@ const FACET: f32 = 0.25;
 /// 1, the brightest glint, which the cluster shows at 0.50. So the sand is 1.9 times lighter than
 /// on board r1.3, as Lead · Design asked there.
 const LIGHT: f32 = 0.489;
-const KNEE: f32 = 0.7;
+const KNEE: f32 = 0.726;
 /// Sub-pixels to a px, each way.
 const FINE: usize = 4;
 
@@ -449,6 +518,78 @@ impl Heap {
     }
 }
 
+/// Per-sample depth and linear light. The direct and reflected paths
+/// need separate depth tests because their nearest grains differ.
+struct GrainImage {
+    stride: usize,
+    rows: usize,
+    light: Vec<f32>,
+    depth: Vec<f32>,
+}
+
+impl GrainImage {
+    fn new(width: usize, height: usize) -> Self {
+        let (stride, rows) = (width * FINE, height * FINE);
+        Self {
+            stride,
+            rows,
+            light: vec![0.; stride * rows],
+            depth: vec![f32::MIN; stride * rows],
+        }
+    }
+
+    fn draw(&mut self, [cx, cy, z]: [f32; 3], r: f32, face: impl Fn(f32, f32, f32) -> f32) {
+        for y in (cy - r).max(0.) as usize..((cy + r).max(0.) as usize + 1).min(self.rows) {
+            for x in (cx - r).max(0.) as usize..((cx + r).max(0.) as usize + 1).min(self.stride) {
+                let (u, v) = ((x as f32 + 0.5 - cx) / r, (y as f32 + 0.5 - cy) / r);
+                let chord = 1. - u * u - v * v;
+                if chord <= 0. {
+                    continue;
+                }
+                let normal = chord.sqrt();
+                let front = z + r * normal;
+                let i = y * self.stride + x;
+                if front > self.depth[i] {
+                    self.depth[i] = front;
+                    self.light[i] = face(u, v, normal);
+                }
+            }
+        }
+    }
+
+    fn pixel(&self, x: usize, y: usize) -> f32 {
+        let sum: f32 = (0..FINE * FINE)
+            .map(|i| self.light[(y * FINE + i / FINE) * self.stride + x * FINE + i % FINE])
+            .sum();
+        sum / (FINE * FINE) as f32
+    }
+
+    /// The lapped surface spreads the reflected path one pixel each way.
+    fn reflected(&self, w: usize, h: usize) -> Vec<f32> {
+        let mut lens: Vec<_> = (0..w * h).map(|i| self.pixel(i % w, i / w)).collect();
+        let mut pass = vec![0.; w * h];
+        for step in [1, w] {
+            for y in 1..h - 1 {
+                for x in 1..w - 1 {
+                    let i = y * w + x;
+                    pass[i] = (lens[i - step] + lens[i] + lens[i + step]) / 3.;
+                }
+            }
+            std::mem::swap(&mut pass, &mut lens);
+        }
+        lens
+    }
+}
+
+/// Resolve the grain midtones before the brightest glints roll off.
+/// Use only the remaining headroom for the plate reflection.
+fn sand_light(light: f32, reflected: f32) -> f32 {
+    let direct = 0.774 * light / (light + 0.046) + 0.082 * light;
+    let value = direct + (1. - direct).max(0.) * reflected;
+    let hot = (value - KNEE).max(0.) / (1. - KNEE);
+    value.min(KNEE) + (1. - KNEE) * (1. - (-hot).exp())
+}
+
 /// One figure as the driver sees it, turned by `lean` degrees on the plate: linear light over
 /// black, 1 being the brightest glint. The sand lies in ridges ([`Heap`]) under the plate's lamps;
 /// every grain is a ball with a facet of its own and the face of a grain of `quartz`, seen at the
@@ -460,9 +601,11 @@ pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f
     let (sin, cos) = turn.sin_cos();
     let heap = Heap::new(v, k, grains);
     let tops = heap.tops();
-    let (fw, fh) = (w * FINE, h * FINE);
-    let mut light = vec![0.0_f32; fw * fh];
-    let mut near = vec![f32::MIN; fw * fh];
+    let mut light = GrainImage::new(w, h);
+    let mut mirror = GrainImage::new(w, h);
+    // Schlick approximation for a coated surface at this view's inclination.
+    let fresnel = 0.035 + (1.0 - 0.035) * (1.0 - cos_t).powi(5);
+
     for (i, g) in heap.grains.iter().enumerate() {
         let at = [g[0] * cos - g[1] * sin, g[0] * sin + g[1] * cos];
         let seen = [at[0], at[1] * cos_t - g[2] * sin_t];
@@ -494,34 +637,40 @@ pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f
             (seen[1] + h as f32 * 0.5) * FINE as f32,
         );
         let depth = (at[1] * sin_t + g[2] * cos_t) * FINE as f32;
-        for y in (cy - r).max(0.0) as usize..((cy + r).max(0.0) as usize + 1).min(fh) {
-            for x in (cx - r).max(0.0) as usize..((cx + r).max(0.0) as usize + 1).min(fw) {
-                let (dx, dy) = ((x as f32 + 0.5 - cx) / r, (y as f32 + 0.5 - cy) / r);
-                let up = 1.0 - dx * dx - dy * dy;
-                if up <= 0.0 || depth + up.sqrt() * r <= near[y * fw + x] {
-                    continue;
-                }
-                near[y * fw + x] = depth + up.sqrt() * r;
-                // The ball's normal on the plate's axes, bent towards the grain's own facet.
-                let ball = [dx, dy * cos_t + up.sqrt() * sin_t, up.sqrt() * cos_t - dy * sin_t];
-                let n: [f32; 3] = std::array::from_fn(|c| ball[c] * (1.0 - FACET) + facet[c] * FACET);
-                let len = n.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-3);
-                let lit: f32 = lamps
-                    .iter()
-                    .map(|(to, power)| power * (n.iter().zip(to).map(|(a, b)| a * b).sum::<f32>() / len).max(0.0))
-                    .sum();
-                light[y * fw + x] = own * face.at(dx, dy) * (lit + sky * (0.5 + 0.5 * n[2] / len));
+        // The virtual grain lies the same distance below the face. Only
+        // rays that hit lapped metal can carry this image.
+        let my = at[1] * cos_t + g[2] * sin_t;
+        let hit = [at[0], my / cos_t];
+        let mr = hit[0].hypot(hit[1]);
+        if mr < v.r - 2.0 && mr > WASHER[1] + 2.0 {
+            if let Some(transmit) = before(v, hit, my, glass) {
+                let fy = (my + h as f32 * 0.5) * FINE as f32;
+                // Fraction of the lower hemisphere outside the contact cone.
+                // A resting grain sits against its shadow.
+                let clearance = (1. - (0.5 * GRAIN / g[2]).powi(2)).max(0.).sqrt();
+                // The part at contact still sees the grazing band of sky.
+                let clearance = cos_t + (1. - cos_t) * clearance;
+                let behind = (at[1] * sin_t - g[2] * cos_t) * FINE as f32;
+                mirror.draw([cx, fy, behind], r, |u, v, _| {
+                    clearance * fresnel * transmit * face.at(u, -v)
+                });
             }
         }
+        light.draw([cx, cy, depth], r, |dx, dy, nz| {
+            // The ball's normal on the plate's axes, bent towards the grain's own facet.
+            let ball = [dx, dy * cos_t + nz * sin_t, nz * cos_t - dy * sin_t];
+            let n: [f32; 3] = std::array::from_fn(|c| ball[c] * (1.0 - FACET) + facet[c] * FACET);
+            let len = n.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-3);
+            let lit: f32 = lamps
+                .iter()
+                .map(|(to, power)| power * (n.iter().zip(to).map(|(a, b)| a * b).sum::<f32>() / len).max(0.0))
+                .sum();
+            own * face.at(dx, dy) * (lit + sky * (0.5 + 0.5 * n[2] / len))
+        });
     }
-    let share = 1.0 / (FINE * FINE) as f32;
+    let soft = mirror.reflected(w, h);
     Img::from_fn(w, h, 1, |x, y| {
-        let sum: f32 = (0..FINE * FINE)
-            .map(|i| light[(y * FINE + i / FINE) * fw + x * FINE + i % FINE])
-            .sum();
-        let l = sum * share;
-        let over = (l - KNEE).max(0.0) / (1.0 - KNEE);
-        [l.min(KNEE) + (1.0 - KNEE) * (1.0 - (-over).exp()), 0.0, 0.0, 0.0]
+        [sand_light(light.pixel(x, y), soft[y * w + x]), 0., 0., 0.]
     })
 }
 
@@ -669,6 +818,45 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn extra_grains_leave_the_pool_and_its_order_unchanged() {
+        for k in [8, 9] {
+            let shape = Shape::new(MODES[k]);
+            let initial: Vec<_> = (0..POOL)
+                .map(|i| shape.settle(&mut Rng::of(k, i)).map(|u| u as f32))
+                .collect();
+            assert_eq!(pool(&figure(k)), pool(&initial));
+        }
+    }
+
+    #[test]
+    fn a_nearer_grain_hides_the_other_in_either_draw_order() {
+        let draw = |heights: [f32; 2]| {
+            let mut image = GrainImage::new(7, 7);
+            for z in heights {
+                let centre = 3.5 * FINE as f32;
+                image.draw([centre, centre, z], FINE as f32, |_, _, _| z * 0.25);
+            }
+            assert_eq!(image.pixel(3, 3), 0.75);
+            assert_eq!(image.pixel(1, 1), 0.);
+            image.reflected(7, 7)
+        };
+        assert_eq!(draw([1., 3.]), draw([3., 1.]));
+    }
+
+    #[test]
+    fn a_glint_never_darkens_as_a_lamp_rises() {
+        for reflection in [0., 0.1, 0.5, 1.] {
+            let mut last = 0.;
+            for j in 0..=512 {
+                let value = sand_light(j as f32 / 128., reflection);
+                assert!((last - 1e-6..=1.).contains(&value));
+                last = value;
+            }
+        }
+        assert_eq!(sand_light(0., 0.), 0.);
     }
 
     #[test]
