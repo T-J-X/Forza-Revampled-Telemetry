@@ -38,8 +38,14 @@ No better real target turned up. Hans Jenny's *Cymatics* (1967), named in the br
 | 9 | Square plate, 3139.7 Hz: a dense figure, for the moiré risk | https://www.physics.utoronto.ca/nonlinear/chladni/square_3139.7.jpg | no |
 | 10 | A real sand photograph on a Chladni plate (COMSOL blog) | https://cdn.comsol.com/wordpress/2018/08/chladni-pattern-2.png | no |
 | 11 | Leissa, *Vibration of Plates* (NASA SP-160, 1969), ch. 2, Tables 2.5 and 2.7: free circular plate eigenvalues and nodal-circle radii | https://apps.dtic.mil/sti/tr/pdf/ADA307623.pdf | no (a PDF table, linked) |
+| 12 | **Sand seen low on black plates, the plates themselves at a low angle, and the satin centre nut with a fine diamond knurl** (Matemateca IME-USP, made by Estes Objethos Atelier, photo Rodrigo Tetsuo Argenton, CC BY-SA 4.0, 5509 x 2885) | https://commons.wikimedia.org/wiki/File:Chladni_plate_10.jpg | no, read in the browser on 2026-12-22 |
+| 13 | The same exhibit from the front (CC BY-SA 4.0, 5080 x 3386) | https://commons.wikimedia.org/wiki/File:Chladni_plate_01.jpg | no, read in the browser |
+| 14 | A cut diamond knurl close up (CC BY-SA 2.5, 850 x 1352) | https://commons.wikimedia.org/wiki/File:Knurling_closeup.jpg | no, read in the browser |
+| 15 | Knurled nuts (John Phelan, CC BY-SA 4.0, 3264 x 2448) | https://commons.wikimedia.org/wiki/File:Knurled_nuts,_Lexington_MA.jpg | no, read in the browser |
 
-Drive `references` folder: https://drive.google.com/drive/folders/1ME-yh7PTN2vhE5R4Hnf6RaG57sQy_OIS (`SOURCES.md` is there with the same list). No image file could be saved: the Toronto and Public Domain Review images returned a server error, and the shared web-fetch budget was exhausted for the UNSW ones. Step 1 saves rows 1, 2, 4, 5 and 6 first; they are the benchmark.
+Still missing: a photo of the edge of a smoked or tinted glass pane (the lip).
+
+Drive `references` folder: https://drive.google.com/drive/folders/1ME-yh7PTN2vhE5R4Hnf6RaG57sQy_OIS (`SOURCES.md` is there with the same list). Rows 1, 2 and 4 to 10 were saved in step 1 (section 11); they lie in `D:\FH6\dashes\cymatic_resonance_field\research\references\`.
 
 ## 3. How the real thing behaves, with motion notes
 
@@ -403,3 +409,48 @@ At thumbnail size, a tilted black disc with pale spokes and rings is unique in t
 | Z4 plate | a 600 (1200 wide) at (0, +50), tilt 72° (1200 × 371) | a 700 (1400 wide) at (0, +30), tilt 78° (1400 × 291) |
 | Z3 tach | 6 px lit ribbon on the near rim, 180° from 9 to 3 o'clock; Barlow Semi Condensed numerals inside the rim, upright | the same, 5 px |
 | Z5 micro-label | the live mode "(m, n)" at (+470, +200) | at (+620, +150) |
+
+---
+
+# Board r1.3 and the code (2026-12-22)
+
+Where this part and the parts above differ, this part wins. The findings (F) are those of issue 106.
+
+## 19. Departures from the brief and from sections 1 to 18
+
+| Point | Now | Why | F |
+|---|---|---|---|
+| Layout (§18) | The zone table at the head of `mod.rs`: cockpit plate R 560 at 76°, hood R 500 at 80°, gear caps 150 and 110, the speed beside the gear in both views | The rev ring sits on the plate's edge, so its back must clear the gear's foot; at 72° and R 600 it would run through the gear. | F5, F8, F12 |
+| Tuning forks, near-rim ribbon | Gone. The plate's own glass lip carries 2 x 24 light cells and the jewel at the seam | TJX's rev-limiter law: the limiter is built into the dash's own form. | F3, F4, F18, F21, F26 |
+| Micro-label "(m, n)" (§5, §18) | Gone | It read as a lab label and told the driver nothing (Lead · Design passed r1.3 without it). | F6 |
+| Bow mark, θ0 from the steering (§12.3) | No mark. θ0 follows the lateral force alone and is taken when a figure forms, in steps of 10° up to 20° | One more mark on the rim to learn, for something the next figure shows anyway. | F14 |
+| Creep along the tilt under braking | None | A grain creeps only while it hops, and with no throttle nothing hops (§3). | F14 |
+| Throttle sharpens the lines (§12) | One sharpness for each figure | The figures are pictures now (§13). A second set would double them for a difference of 2 to 3 px in a bar 15 px wide, which no glance shows. | F15 |
+| Road hops from `acceleration_y` (§12.2) | None: only a gear change throws the sand | The throw means "new gear". Sand that also jumps at every kerb would take that meaning away. | F15 |
+| 14,000 grains at Γ 12 | 20,000 grains (34,000 for (2,2)). Γ is a design constant of each figure, 17 to 73, set so that a bar comes out as wide as on the Toronto plate (0.011 R at 0.94 R) | `MODES` in the recipe's `sand.rs`, with a test for each bar. | F11, F29 |
+| Grains sown again | A grain that stops outside its bar is sown again, 16 times at most | A real plate is swept clean by a longer drive. 400 hops leave more stray grains than photo 1 shows. | F1, F11 |
+| The re-form | 0.30 s of hops, each a free fall under one gravity | About ten times faster than real sand (section 11, R3); a figure has to be there before the next gear. | |
+| The throw | Every grain has its own time in the air, 80 to 125 ms, and rises 34 px at most. It lands on the figure of the revs up to 60 ms after the gear | Free fall under one gravity as well. On the packet of the gear change the revs are still the old gear's. | F23, F24 |
+| Flying grains | Streaks as long as the way in 1/120 s, no bloom | The settled sand has none (the brief). | F22 |
+| Post under the plate | Not drawn | It would stand below the plate's front edge, outside the envelope. | |
+| The limiter's figure | (2,2), which no revs tune | The limiter needs a picture of its own besides its light. | F13 |
+
+## 20. The reuse plan as it was carried out (it replaces the lists in section 17)
+
+- **Used:** `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `fh6_kit::logo`, `Signals::{on_limiter, limiter_held, limiter_light_on, shift_look_holds}` and `Strobe::LIMITER` for the limiter.
+- **Planned and not used:**
+  - `PathRibbon`, `ShiftLights`: the rev light is the lip's own cells, and their outlines come from the plate's projection.
+  - `dimming_pad`: in the cockpit the dash stands on a pane of black glass of its own (`crates/fh6-clusters/src/binnacle.rs`). In the hood it is still to be shown over a light bonnet without one (Lead · Design's point 10).
+  - `optics::chladni_square`: a round plate has other figures. While the sheets are missing, the 2,400 grains of `grains.bin` lie on their real lines.
+  - `anim::Hysteresis`: the figures hold for 3 % of the revs, not for a fixed number (`plate::step_mode`); the shift point keeps the tokens' 120 rpm.
+  - `chrome_matcap.png`: the nut is part of the Blender render.
+- **ComfyUI:** the sand macro (two seeds) passed Asset check on 2026-12-16 and stays with the masters as a study. Nothing draws it: every grain is placed, heaped and lit by the recipe, and a texture would repeat. The lapped face is the hero library's own procedure, because SDXL cannot draw exact rings.
+
+## 21. Housing: what the dash stands on
+
+| View | Ground | Built by |
+|---|---|---|
+| Cockpit | A pane of black glass round everything it lights, 652 px to each side, from 312 px over the anchor to 262 px under it, corners of 44 px. Each edge runs from light to dark, at least two to one, brightest at the upper left corner | `binnacle.rs` (a pane with the `BlackOled` cover). The pane's edge is the shared one of Orchestrator · Scrim & dash fit |
+| Hood | None: the plate stands over the bonnet | This dash |
+
+A laboratory plate has no case, so the shared rule for a dash without one applies: black glass. The car's own dials above the pane are covered by the car's cover, not by the pane.

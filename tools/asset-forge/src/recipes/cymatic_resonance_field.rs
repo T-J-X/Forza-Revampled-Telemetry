@@ -4,7 +4,7 @@
 //! strength under the sand.
 //!
 //! - **The sand macro (ComfyUI, first):** dry quartz grains, flat-lit and greyscale, two seeds
-//!   for the 1:1 vet. It gives the grains their spread of brightness and never places one.
+//!   for the 1:1 vet. A study for the eye: it stays with the masters and nothing draws it.
 //! - **The sand figures ([`sand`]):** where the grains come to rest on each of the plate's modes,
 //!   as one sheet of pictures for each view and the places of the grains that fly at a gear
 //!   change. The CPU makes them; `--only sand_figures` makes them alone.
@@ -247,18 +247,15 @@ impl PlateView {
 
 /// The sand macro is SDXL's own 1024² base, kept as it came: the seam pass and the 4x upscale of
 /// `texture::make_texture` were rejected at 1:1 on 2026-12-16 (a blurred cross where the seams
-/// were repainted, hatched stripes the upscaler invented in the grain, blue and pink tints), and
-/// the cluster needs no tiling and no more than its sand map's 896 px. A listed departure from
-/// "every asset 4K": the master is 1024 px.
+/// were repainted, hatched stripes the upscaler invented in the grain, blue and pink tints). No
+/// part of the dash is made from it: [`sand`] places, heaps and lights every grain. A listed
+/// departure from "every asset 4K": the master is 1024 px.
 const SAND_BASE: u32 = 1024;
-/// The runtime file's side: the cluster's sand map (`sand::SIDE`), so one texel per map texel.
-pub const SAND_RUNTIME: usize = 896;
 /// The candidate the 1:1 vet chose (b: distinct grains with glints; a has dark specks of dirt).
 const SAND_PICK: usize = 1;
 
-/// The sand macro (ComfyUI step, before Blender): dry quartz grains, flat-lit and greyscale, so
-/// the cluster can give each computed grain its own brightness and glint. It never places a
-/// grain: the figure stays the plate's modes. Greyscale only (the category's colour law).
+/// The sand macro (ComfyUI step, before Blender): dry quartz grains, flat-lit, and greyscale only
+/// (the category's colour law).
 const SAND_PROMPT: &str = "macro photograph of dry fine quartz sand, a single even layer of \
     small rounded and angular translucent grains of slightly different brightness with tiny \
     specular glints, filling the whole frame, flat top-down orthographic view, even diffuse \
@@ -285,11 +282,10 @@ const SAND: [Recipe; 2] = [
     },
 ];
 
-/// Makes the sand-macro candidates (SDXL base, refiner when installed, nothing after), copies
-/// them to the masters folder's `comfyui\`, and writes the chosen one as the runtime file:
-/// greyscale luminance at `SAND_RUNTIME` px. Returns the ledger row of the runtime file. Each
-/// candidate is cached by a fingerprint of its prompt, seed and models.
-fn sand_macros(ctx: &Ctx, out_dir: &Path) -> Result<Option<String>> {
+/// Makes the sand-macro candidates (SDXL base, refiner when installed, nothing after) and copies
+/// them to the masters folder's `comfyui\`. Each is cached by a fingerprint of its prompt, seed
+/// and models.
+fn sand_macros(ctx: &Ctx) -> Result<()> {
     let scratch = ctx.paths.scratch.join(MASTERS_SUB);
     let tex_dir = scratch.join("textures");
     std::fs::create_dir_all(&tex_dir).map_err(|e| io_err(&tex_dir, e))?;
@@ -297,8 +293,7 @@ fn sand_macros(ctx: &Ctx, out_dir: &Path) -> Result<Option<String>> {
     if let Some(d) = &masters {
         std::fs::create_dir_all(d).map_err(|e| io_err(d, e))?;
     }
-    let mut row = None;
-    for (i, r) in SAND.iter().enumerate() {
+    for r in &SAND {
         if ctx.only.as_deref().is_some_and(|o| !r.name.contains(o)) {
             continue;
         }
@@ -308,29 +303,8 @@ fn sand_macros(ctx: &Ctx, out_dir: &Path) -> Result<Option<String>> {
             std::fs::copy(&path, &dst).map_err(|e| io_err(&dst, e))?;
             println!("    master {}", dst.display());
         }
-        if i == SAND_PICK {
-            let im = img::load(&path)?;
-            let n = SAND_RUNTIME;
-            let small = im.resize(n, n, false);
-            let grey = Img::from_fn(n, n, 3, |x, y| {
-                let l = 0.2126 * img::srgb_decode(small.get(x, y, 0))
-                    + 0.7152 * img::srgb_decode(small.get(x, y, 1))
-                    + 0.0722 * img::srgb_decode(small.get(x, y, 2));
-                let v = img::srgb_encode(l);
-                [v, v, v, 1.0]
-            });
-            let name = "sand_macro.png";
-            let bytes = img::save_png(&grey, &out_dir.join(name), false, true)?;
-            row = Some(format!(
-                "| `{name}` | dry quartz sand, flat-lit macro, greyscale luminance (sRGB) | {n}x{n} | {kb} KB | comfyui:sdxl (recipe `{rn}`, seed {seed}, `sd_xl_base_1.0` + `sd_xl_refiner_1.0` at 0.8, dpmpp_2m karras 30 steps, CFG 6, {SAND_BASE}² base with no seam pass and no upscale; box-resized to {n} and reduced to luminance) | CreativeML Open RAIL++-M (SDXL output) | each computed sand grain's brightness and glint; it places no grain. Master `comfyui/{master}` |",
-                kb = bytes / 1024,
-                rn = r.name,
-                seed = r.seed,
-                master = file_name(&path),
-            ));
-        }
     }
-    Ok(row)
+    Ok(())
 }
 
 /// One candidate: the SDXL base (with the refiner when installed), cached by its fingerprint.
@@ -404,7 +378,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let mut rows: Vec<String> = Vec::new();
-    rows.extend(sand_macros(ctx, &out_dir)?);
+    sand_macros(ctx)?;
     if ctx.only.as_deref().is_some_and(|o| o.contains("sand_macro")) {
         return Ok(());
     }
@@ -431,12 +405,18 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
 
     let mut md = String::from(
-        "# CymaticResonanceField assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters cymatic_resonance_field build --set cymatic_resonance_field` (recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. No picture places a grain: the recipe computes where the sand comes to rest from the plate's modes.\n\nThe plate is machined metal, made by the hero library's procedural lapped and bead finishes; ComfyUI makes the sand macro (an organic surface).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# CymaticResonanceField assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters cymatic_resonance_field build --set cymatic_resonance_field` (recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. No picture places a grain: the recipe computes where the sand comes to rest from the plate's modes.\n\nThe plate is machined metal, made by the hero library's procedural lapped and bead finishes; ComfyUI's sand macro is a study that nothing draws.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
     md.push_str("\n## 4K masters (FH6 drive, `dashes/cymatic_resonance_field/masters/`)\n\nThe joined plates at 2 px per 4K px, 16 bit, with a `*_preview.png` and a 1:1 sheet; `--masters cymatic_resonance_field` copies the render of each lamp group beside them, one sub-folder per job.\n\n| Master | What it is |\n|---|---|\n");
+    let study = &SAND[SAND_PICK];
+    let _ = writeln!(
+        md,
+        "| `comfyui/{}_base{SAND_BASE}.png` | the sand macro, a study (SDXL base and refiner, seed {}, CreativeML Open RAIL++-M) |",
+        study.name, study.seed
+    );
     for (path, what) in &masters {
         let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
@@ -1022,8 +1002,6 @@ mod tests {
         assert_ne!(SAND[0].seed, SAND[1].seed);
         assert_ne!(SAND[0].name, SAND[1].name);
         assert!(SAND_PICK < SAND.len());
-        // One runtime texel per sand-map texel (the cluster's sand::SIDE).
-        assert_eq!(SAND_RUNTIME, 896);
         for r in &SAND {
             assert!(r.name.starts_with("cymatic_resonance_field_sand_macro_"));
         }
