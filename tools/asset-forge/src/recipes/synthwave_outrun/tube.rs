@@ -393,7 +393,7 @@ impl Tube {
         let mut scene = scene.light_pass();
         // The panels below are already the transmitted picture. Keep
         // the tube and deposit in the light paths, but never photograph
-        // their reflections of the calibration sun, rails or digit.
+        // their reflections of the calibration sun, horizon or digit.
         for part in &mut scene.parts {
             part.unseen = part.name != "moulding";
         }
@@ -417,21 +417,20 @@ impl Tube {
             let half = (r * r - b * b).sqrt().round();
             patch(&format!("slat_{i}"), [-half, y, half, b], [1., 0., 0.], 1.);
         }
-        for (side, sign) in [("left", -1.), ("right", 1.)] {
-            let x = self.edge - 3.;
-            let start = if sign < 0. { -x } else { x - 192. };
-            let end = start + 192.;
-            patch(&format!("{side}_line"), [start, 0., end, 4.], [0., 1., 0.], 1.);
-            for (i, y) in [28., 40., 56., 80., 108., 136., 160., 188., 216.]
-                .into_iter()
-                .enumerate()
-            {
-                if y + 4. > self.bottom - 62. {
-                    break;
-                }
-                patch(&format!("{side}_rail_{i}"), [start, y, end, y + 4.], [0., 1., 0.], 0.28);
-            }
-        }
+        // Only the horizon is stationary. Road paint meets the wall at
+        // moving contacts and must never leave a permanent ladder here.
+        // Leave 3 px under the seal. The short end beyond the speed
+        // key resumes at the same x and 40% drive as the live picture.
+        let end = self.edge - 3.;
+        let resume = if self.hood {
+            636.
+        } else if self.half[0] < 640. {
+            488.
+        } else {
+            630.
+        };
+        patch("left_line", [-end, 0., -end + 192., 4.], [0., 1., 0.], 1.);
+        patch("right_line", [resume, 0., end, 4.], [0., 1., 0.], 0.4);
         let h = if self.hood {
             136.
         } else if self.half[0] < 640. {
@@ -793,9 +792,29 @@ mod tests {
                 let i = colour.iter().position(|c| c.as_f64() == Some(1.)).unwrap();
                 counts[i] += 1;
             }
-            assert_eq!(counts[0], 14);
-            assert_eq!(counts[2], 2);
-            assert_eq!(counts[1], if v == View::Hood { 12 } else { 16 });
+            assert_eq!(counts, [14, 2, 2]);
+            let (left, right, resume) = match v {
+                View::Cockpit => (-661., 661., 630.),
+                View::Hood => (-813., 813., 636.),
+                View::Compact => (-543., 543., 488.),
+            };
+            for (name, x0, x1, power) in [
+                ("left_line", left, left + 192., 1.0_f32),
+                ("right_line", resume, right, 0.4),
+            ] {
+                let panel = emitters.iter().find(|p| p.name == name).unwrap();
+                let Shape::Mesh(ref strip) = panel.shape else {
+                    panic!("horizon")
+                };
+                assert_eq!(panel.mats[0].v["color"], serde_json::json!([0., 1., 0.]));
+                assert_eq!(panel.mats[0].v["emit_strength"], serde_json::json!(power));
+                for [x, y, _] in &strip.verts {
+                    assert!((x0..=x1).contains(x) && (0.0..=4.0).contains(y), "{v:?} {name}");
+                }
+                for corner in [[x0, 0.], [x1, 0.], [x1, 4.], [x0, 4.]] {
+                    assert!(strip.verts.iter().any(|p| p[..2] == corner), "{v:?} {name}");
+                }
+            }
             let Shape::Mesh(ref m) = emitters[13].shape else {
                 panic!("slat")
             };
