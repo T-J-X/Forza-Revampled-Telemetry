@@ -1,7 +1,7 @@
 //! The rev counter and the speedometer: two dials of one size, copied from the V-Spec's own
 //! (`RESEARCH.md` 21; board v4.2). Here stands what is printed on them and what is lit: scales,
 //! figures, the gear, the speed, the rev limiter's parts and the needles.
-use super::model::{self, SpeedScale};
+use super::model::{self, SpeedScale, TachScale};
 use super::{print, SkylineR34Mfd, SLANT};
 use fh6_kit::{vec2, Align, Cap, Color, Gradient, Painter, Rect, Shape, SpeedUnit, Stroke, TextStyle, VAlign, Vec2};
 
@@ -54,9 +54,10 @@ const CLOSE: f32 = -0.126;
 /// A needle's lit bar: three places along it (tail, waist, tip) and half its width there.
 const BAR: [[f32; 2]; 3] = [[-0.23, 0.0235], [0.42, 0.0165], [0.85, 0.0085]];
 
-/// The figures 0 to 20, so that drawing never formats a string.
-const FIGURES: [&str; 21] = [
+/// The figures 0 to 30, so that drawing never formats a string.
+pub(super) const FIGURES: [&str; 31] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+    "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
 ];
 
 /// The glass of the speed window.
@@ -68,6 +69,33 @@ pub(super) fn speed_glass() -> Rect {
 /// How far out a figure of `w` by `h` stands at `angle`, so that its box just clears the tick.
 fn seat(angle: f32, w: f32, h: f32) -> f32 {
     LONG[0] - 0.014 - 0.5 * (angle.cos().abs() * w + angle.sin().abs() * h)
+}
+
+/// Where the rev counter's figure for the thousand `k` stands, and its height (px).
+pub(super) fn rev_figure(s: &TachScale, k: u32, label: &str, paper: bool) -> (Vec2, f32) {
+    let angle = s.angle(k as f32 * 1000.0);
+    let small = k as f32 * 1000.0 < s.bend();
+    // On a scale longer than the car's own, the small figures have no room to grow.
+    let grown = paper && !(small && s.thousands() > 10);
+    let high = if small { SMALL } else { BIG } * if grown { ON_PAPER } else { 1.0 };
+    let own = if s.thousands() == 10 {
+        OWN_SEATS.get(k as usize)
+    } else {
+        None
+    };
+    let r = match own {
+        Some(r) if paper => r - 0.012,
+        Some(r) => *r,
+        None => {
+            let wide = match label.as_bytes() {
+                [_] => 0.86,
+                [b'1', _] => 1.3,
+                _ => 1.54,
+            };
+            seat(angle, high * wide, high) + 0.005
+        }
+    };
+    (Vec2::polar(TACH, r * R, angle), high * R)
 }
 
 fn tick(p: &mut Painter<'_>, c: Vec2, angle: f32, [from, width]: [f32; 2], ink: Color) {
@@ -82,11 +110,10 @@ fn tick(p: &mut Painter<'_>, c: Vec2, angle: f32, [from, width]: [f32; 2], ink: 
 }
 
 impl SkylineR34Mfd {
-    /// The red ticks run from here to the limiter: from the shift point, or from the car's own red
-    /// line where that is lower, so that a late shift point never leaves a single tick.
+    /// The red ticks run from here to the limiter: from the live shift point and never before it (RL15).
     pub(super) fn red_from(&self) -> Option<f32> {
         let known = self.sig.shift_rpm > 500.0 && self.sig.limiter_rpm > 500.0;
-        known.then(|| self.scale.red.min(self.sig.shift_rpm))
+        known.then_some(self.sig.shift_rpm)
     }
 
     /// The colour of the red ticks: dark print, lit from the first rev stage, full at the shift.
@@ -113,33 +140,14 @@ impl SkylineR34Mfd {
         for k in 0..=end {
             let rpm = k as f32 * 1000.0;
             tick(p, c, s.angle(rpm), LONG, ink(rpm));
-            let between: &[f32] = match k {
-                _ if k == end => &[],
-                _ if rpm < s.bend() => &[500.0],
-                _ => &[200.0, 400.0, 600.0, 800.0],
-            };
-            for more in between {
+            for more in s.between(rpm) {
                 tick(p, c, s.angle(rpm + more), SHORT, ink(rpm + more));
             }
         }
         // Every figure is white, also over the red ticks, as on the car.
-        for (k, label) in (0..=end).zip(FIGURES) {
-            let angle = s.angle(k as f32 * 1000.0);
-            let h = if k as f32 * 1000.0 < s.bend() { SMALL } else { BIG } * if look.paper { ON_PAPER } else { 1.0 };
-            let own = if end == 10 { OWN_SEATS.get(k as usize) } else { None };
-            let r = match own {
-                Some(r) if look.paper => r - 0.012,
-                Some(r) => *r,
-                None => seat(angle, h * if label.len() > 1 { 1.3 } else { 0.86 }, h) + 0.005,
-            };
-            print(
-                p,
-                Vec2::polar(c, r * R, angle),
-                label,
-                (self.figure_face(), h * R),
-                look.print,
-                Align::Center,
-            );
+        for (k, label) in (0..=end).zip(FIGURES).step_by(s.every()) {
+            let (at, high) = rev_figure(&s, k, label, look.paper);
+            print(p, at, label, (self.figure_face(), high), look.print, Align::Center);
         }
         let legend = (self.faces.legend, 0.083 * R);
         print(

@@ -13,41 +13,44 @@ pub const SWEEP_DEG: f32 = 250.0;
 const ZERO_DEG: f32 = 145.0 - 360.0;
 /// The numerals stand close together up to this share of the scale: 3,000 of the R34's 10,000.
 const BEND_SHARE: f32 = 0.3;
-/// The red ticks start at this share of the car's maximum rpm at the latest, on the nearest tick:
-/// 8,000 on the review car's 8,700, as on the R34's own face.
-pub const RED_SHARE: f32 = 0.92;
-/// The ticks above the bend stand this far apart (r/min).
-const TICK_RPM: f32 = 200.0;
+
+/// From one figure to the next on a scale that ends at `last`, all in thousands. Up to 14 every thousand
+/// has its figure (the board's own 12,500 r/min car ends there); past it two-digit figures would touch.
+fn figure_step(last: f32) -> f32 {
+    if last <= 14.0 {
+        1.0
+    } else if last <= 24.0 {
+        2.0
+    } else {
+        5.0
+    }
+}
 
 /// The tachometer's printed scale for one car (r/min).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TachScale {
     /// The last numeral (a whole thousand).
     pub end: f32,
-    /// Where the car's red line stands.
-    pub red: f32,
     /// Where the close numerals end and the whole steps begin (a whole thousand, at least one).
     bend: f32,
 }
 
 impl TachScale {
     /// The scale for a car whose limiter is `max_rpm`: a thousand past the limiter's thousand
-    /// (8,700 → 10, the R34's own face), at least 4 and at most 20; red from [`RED_SHARE`].
+    /// (8,700 → 10, the R34's own face), at least 4 and at most 30. It always
+    /// ends on a thousand that has a figure.
     #[must_use]
     pub fn for_max(max_rpm: f32) -> Self {
         let max = if max_rpm.is_finite() && max_rpm > 1000.0 {
-            max_rpm.min(19_000.0)
+            max_rpm.min(29_000.0)
         } else {
             8000.0
         };
-        let end = ((max / 1000.0).ceil() + 1.0).clamp(4.0, 20.0) * 1000.0;
-        let red = (max * RED_SHARE / TICK_RPM).round() * TICK_RPM;
+        let thousands = ((max / 1000.0).ceil() + 1.0).clamp(4.0, 30.0);
+        let step = figure_step(thousands);
+        let end = (thousands / step).ceil() * step * 1000.0;
         let bend = (end / 1000.0 * BEND_SHARE).round().max(1.0) * 1000.0;
-        Self {
-            end,
-            red: red.min(end),
-            bend,
-        }
+        Self { end, bend }
     }
 
     /// Screen angle (radians, clockwise from 3 o'clock) of `rpm`, clamped to the scale. It bends as
@@ -72,10 +75,29 @@ impl TachScale {
         self.bend
     }
 
-    /// The number of numerals (0 to the end).
+    /// The scale's last thousand.
     #[must_use]
     pub fn thousands(&self) -> u32 {
         (self.end / 1000.0).round() as u32
+    }
+
+    /// From one figure to the next, in thousands.
+    #[must_use]
+    pub fn every(&self) -> usize {
+        figure_step(self.end / 1000.0) as usize
+    }
+
+    /// The short ticks past the thousand `rpm`: one at the half on the close part of the scale and
+    /// on a scale past 20,000, where four would run into each other.
+    #[must_use]
+    pub fn between(&self, rpm: f32) -> &'static [f32] {
+        if rpm >= self.end {
+            &[]
+        } else if rpm < self.bend || self.end > 20_000.0 {
+            &[500.0]
+        } else {
+            &[200.0, 400.0, 600.0, 800.0]
+        }
     }
 }
 

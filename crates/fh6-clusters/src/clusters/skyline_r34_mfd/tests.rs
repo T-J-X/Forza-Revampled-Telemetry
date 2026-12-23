@@ -52,21 +52,58 @@ fn the_figures_in_the_windows_fit() {
 
 #[test]
 fn the_tach_scale_follows_the_car() {
-    // The review car's 8,700 r/min limiter gets the R34's own 0 to 10 with red from 8.
+    // The review car's 8,700 r/min limiter gets the R34's own 0 to 10.
     let s = TachScale::for_max(8700.0);
     assert_eq!(s.end, 10_000.0);
-    assert_eq!(s.red, 8000.0);
     // A diesel, a race engine and nonsense.
     assert_eq!(TachScale::for_max(4500.0).end, 6000.0);
     assert_eq!(TachScale::for_max(12_000.0).end, 13_000.0);
     let bad = TachScale::for_max(f32::NAN);
     assert!(bad.end > 0.0 && bad.angle(f32::INFINITY).is_finite());
-    // The red line stands on a tick, under the limiter, and the figures fit the table.
+    // The figures fit the table.
     for max in [3000.0, 6500.0, 8700.0, 9500.0, 11_000.0, 18_500.0] {
         let s = TachScale::for_max(max);
-        assert!(s.red <= max - 200.0 && s.red >= 0.88 * max, "{max}: red from {}", s.red);
-        assert!((s.red / 200.0).fract() < 1e-3, "{max}: {} is no tick", s.red);
         assert!(s.thousands() as usize <= 20);
+    }
+}
+
+#[test]
+fn the_limiter_stands_on_the_scale_of_every_car_and_its_figures_stay_apart() {
+    use super::dials::{rev_figure, FIGURES};
+    // The review cars of the rev-limiter spec (RL15, RL16), and one far past the table.
+    for limiter in [
+        4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 12_500.0, 14_200.0, 18_000.0, 21_000.0, 26_500.0,
+    ] {
+        let s = TachScale::for_max(limiter);
+        assert!(
+            s.angle(limiter) < s.angle(s.end),
+            "{limiter}: the mark is pushed to the end"
+        );
+        let last = s.thousands();
+        assert_eq!(last as usize % s.every(), 0, "{limiter}: the scale ends on a figure");
+        for paper in [false, true] {
+            let figures: Vec<_> = (0..=last)
+                .zip(FIGURES)
+                .step_by(s.every())
+                .map(|(k, label)| {
+                    let (at, high) = rev_figure(&s, k, label, paper);
+                    let wide: f32 = label.chars().map(|c| if c == '1' { 0.5 } else { 0.74 }).sum();
+                    (label, at, high, wide * high)
+                })
+                .collect();
+            assert_eq!(figures.last().map(|f| f.0), Some(FIGURES[last as usize]));
+            for pair in figures.windows(2) {
+                let ((a, at_a, high_a, wide_a), (b, at_b, high_b, wide_b)) = (pair[0], pair[1]);
+                // The figures lean, so they are measured along their own slant.
+                let off = at_b - at_a;
+                let aside = (off.x + SLANT * off.y).abs() - 0.5 * (wide_a + wide_b);
+                let above = off.y.abs() - 0.5 * (high_a + high_b);
+                assert!(
+                    aside.max(above) > 1.0,
+                    "{limiter}, paper {paper}: {a} and {b} are {aside:.1} and {above:.1} px apart"
+                );
+            }
+        }
     }
 }
 
@@ -400,6 +437,64 @@ fn the_shift_is_steady_and_only_the_mark_flashes_on_the_limiter() {
     assert!(!after.shift && !after.limiter && !mark && after.band < 1.0, "{after:?}");
 }
 
+/// The rev look of a car whose limiter is at 8,700 r/min and whose shift point the driver set to
+/// `share` of it, after each frame of `revs`.
+fn rev_looks(share: f32, revs: impl Iterator<Item = f32>) -> Vec<RevLook> {
+    use fh6_kit::cluster::{LIMITER_IN_PCT, LIMITER_OUT_PCT};
+    let limiter_rpm = 8700.0;
+    let mut seen = Vec::new();
+    let make = |setup: &mut Setup<'_>| {
+        let mut dash = SkylineR34Mfd::new(setup);
+        let mut on = false;
+        for (i, rpm) in revs.enumerate() {
+            on = rpm >= limiter_rpm * if on { LIMITER_OUT_PCT } else { LIMITER_IN_PCT };
+            let sig = Signals {
+                rpm,
+                limiter_rpm,
+                // The host never lets the shift point stand past the limiter's own threshold.
+                shift_rpm: limiter_rpm * share.min(LIMITER_IN_PCT),
+                on_limiter: on,
+                limiter_held: on,
+                ..Signals::default()
+            };
+            dash.update_rev(&sig, rpm, LimiterStyle::Strobe, 1.0 / 60.0, i as f32 / 60.0);
+            seen.push(dash.rev);
+        }
+        dash
+    };
+    let theme = fh6_core::ClusterTheme::SkylineR34Mfd;
+    crate::no_gpu::drive_held(theme, make, LimiterStyle::Strobe, |_, _, _| {});
+    seen
+}
+
+#[test]
+fn the_shift_comes_first_at_every_shift_point_and_never_turns_into_the_limiter() {
+    for share in [0.80, 0.97, 1.0] {
+        let climb = rev_looks(share, (0..=74).map(|i| 5000.0 + 50.0 * i as f32));
+        let shift = climb.iter().position(|r| r.shift);
+        let limiter = climb.iter().position(|r| r.limiter);
+        assert!(shift.is_some() && limiter.is_some(), "{share}: {shift:?}, {limiter:?}");
+        assert!(
+            shift <= limiter,
+            "{share}: the shift at {shift:?}, the limiter at {limiter:?}"
+        );
+        assert!(
+            climb.iter().all(|r| r.shift || !r.limiter),
+            "{share}: a limiter without a shift"
+        );
+        if share < 0.98 {
+            // Two seconds half-way between the shift point and the limiter.
+            let hold = rev_looks(share, std::iter::repeat_n(8700.0 * 0.5 * (share + 0.985), 120));
+            for (i, r) in hold.iter().enumerate() {
+                assert!(
+                    r.shift && !r.limiter && r.mark == 0.0 && r.band == 1.0,
+                    "{share}, frame {i}: {r:?}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn the_bow_and_the_lamp_stay_through_a_bounce_and_top_gear_shows_no_shift() {
     use crate::review::REVS_BOUNCE_PHASES;
@@ -434,16 +529,11 @@ fn the_red_ticks_come_up_with_the_revs() {
         (
             d.sig.rpm / d.sig.shift_rpm.max(1.0),
             d.rev.band,
-            d.red_from(),
-            d.scale.red,
+            (d.red_from(), d.sig.shift_rpm),
         )
     });
-    for (share, band, from, red) in seen {
-        assert_eq!(
-            from,
-            Some(red),
-            "a shift point near the limiter leaves the car's own red line"
-        );
+    for (share, band, (from, shift)) in seen {
+        assert_eq!(from, Some(shift), "red before the shift point");
         if share < 0.75 {
             assert_eq!(band, 0.0, "at {share}");
         }
