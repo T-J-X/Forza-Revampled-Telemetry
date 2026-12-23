@@ -291,6 +291,7 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
                     face: face(marks, OWN_SIZE, false),
                     stand: Stand::Dials(&BUGATTI_DIALS),
                     cover: ScrimStyle::PLAIN,
+                    bare: false,
                     compact: None,
                 }
             }
@@ -1086,6 +1087,17 @@ mod tests {
             .is_some());
         let solid = covered(ScrimStyle::CarbonFrosted, 100, fitted());
         assert!(place_row(&bare, &solid, own).seat.is_some(), "never on bare carbon");
+    }
+
+    #[test]
+    fn tourbillon_without_its_frame_keeps_three_opaque_seats_over_a_dimmed_car() {
+        let theme = ClusterTheme::BugattiTourbillon;
+        let mut cfg = covered(ScrimStyle::CarbonFrosted, 73, fitted());
+        housing::set(&mut cfg, theme, false);
+        let own = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
+        let placed = place(theme, &cfg, own);
+        assert_eq!(placed.layout, own);
+        assert_eq!(placed.seat, Some(Seat::new(Stand::Dials(&BUGATTI_DIALS), &own)));
     }
 
     #[test]
