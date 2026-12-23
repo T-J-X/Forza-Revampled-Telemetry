@@ -2,7 +2,9 @@
 
 ## Now
 
-- 23 December, 04:41 UTC. PR 268 is on main at b8fcd1c7 and included here. On 19f67d5d GitHub 51244305824 passed. In masters/v42/build89 all 17 normal and two live study images passed the updated gates. The folded lighting map matches the approved study. In studio19 the minimum contrast of the sixteen red patch comparisons was 3.91 to 1. The full quality run remains open.
+- 23 December, 05:08 UTC. All nine GitHub checks passed on a49566f4 (run 51249183751). The production recipe at 320 samples made 40 unboosted 16-bit keys. All eight static hardware sets cleared the film limits and reported room for +1.5 EV across each set of three keys. Both moving needles passed at their native light. Keep all 16 pointer keys unchanged. See masters/v42/baseline104 for the results and checksums. Apply the measured gain at export only. No live integration until review.
+
+- 23 December, 04:41 UTC. PR 268 is on main at b8fcd1c7 and included here. On 19f67d5d GitHub 51244305824 passed. In masters/v42/build89 all 17 normal and two live study images passed the updated gates. The folded lighting map matches the approved study. The sixteen red patch comparisons in build89 were at least 3.91 to 1. The earlier studio19 minimum was 3.89 across 24 comparisons.
 - 23 December. The d92c29bb cover is on this branch. See fit60 for the two cockpit photo pairs and measured/measure.csv for the separate check of the shared cover. The actual measured cover belongs to the cockpit. Track and the folded screen are hood layouts. The latter leaves dial ends visible when deliberately laid on the older cockpit photos. Keep its black backing with the outer housing off.
 - GitHub runs 51217267231 on ac18fab0 and 51221421159 on ef49fbd6 passed all nine checks. The LCD reserves peak brightness for the shift. All 60 local tests and Clippy passed, including two red factory palettes with three phases on each of the three current screens. The paired design boards pass RL12 in all four views. Check the folded red patch again through the production glass. Keep the approved colour and position. See rail59 for the effect of the two neighbouring surfaces.
 - GitHub run 51240115863 passed all nine checks on fd937967. The eight seats and both pointers are in masters/v42/build81. Both pointers passed every live key in studio15. The first three strong clear coat trials in studio14 failed. A graded studio window now follows the twill, isolated to cowl and cowl_rim. See studio19/film/paired-1x.png and studio19/red.json. All six 40 sample trials passed the normal gate. The lowest local contrast against the row above the red bed was 3.89 to 1 in 24 comparisons. This uses the earlier board light and new unlit glass at matching positions. Repeat the contrast check in the assembled display. Locally 21 hardware tests and Clippy passed.
@@ -55,7 +57,7 @@
 
 ## Next action
 
-Run bounded production checks on the released asset builder. Measure headroom from the unboosted masters on every daylight key before applying the 1.5 stops from the light study. Keep the spear and short pointer at their live setting. Recheck the folded red patch under its actual glass and send the full group for Stage 4.
+Build all 40 keys with the new GitHub release of the recipe. Verify all 16 pointer files against the previous checksums. Check the glass and red patch at 1:1 on the full set, then send it to Asset check and Lead · Design for Stage 4.
 
 ## Left, in order
 

@@ -28,6 +28,19 @@ use housing::Panel;
 const DASH: &str = "mclaren_slim_display";
 const DIR: &str = "assets/clusters/mclaren_slim_display";
 
+// Each of the 24 static production keys has room for 1.5 EV at the film limits.
+// Match the study in linear light and leave the eight views of each live pointer alone.
+const DAYLIGHT: f32 = 1.5;
+
+fn output(stem: &'static str, what: &'static str, level: Level) -> Ship<'static> {
+    let spec = Ship::new(DASH, stem, what).level(level);
+    if level == Level::Normal {
+        spec.film().gain(DAYLIGHT)
+    } else {
+        spec
+    }
+}
+
 struct Piece {
     stem: &'static str,
     what: &'static str,
@@ -111,7 +124,8 @@ fn ledger(rows: &[String]) -> String {
         Render with `asset-forge --masters mclaren_slim_display build --set mclaren_slim_display`. \
         The file names below use the dash's own folder under assets/clusters. \
         The straight-alpha, 16-bit originals are in masters/hero_mclaren_slim_display_42_<stem>/beauty_<key>.png. \
-        The kit loads premultiplied runtime keys. Static hardware uses the standard film limits, with a 0.12 knee and 0.34 ceiling.\n\n\
+        The kit loads premultiplied runtime keys. The daylight keys add 1.5 stops to the master in linear light, \
+        with a 0.12 knee and 0.34 ceiling. The two pointers keep their rendered exposure.\n\n\
         The four _rim sets retain the glass, black backing and bezel in register with the dressed sets. \
         Only the upholstered sets carry the moulded outer trim and the Track hinges.\n\n\
         ## Upholstery\n\n\
@@ -214,7 +228,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             // Preview the daylight at film exposure. Keep the needle's
             // calibrated lamp and all production masters at -4.5 EV.
             if level == Level::Normal {
-                scene.rig.exposure += 1.5;
+                scene.rig.exposure += DAYLIGHT;
             }
             scene.samples = 40;
             let mut paths = ctx.paths.clone();
@@ -226,10 +240,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             }
         } else {
             let out = scene.render(&ctx.paths, &scratch.join("42").join(stem))?;
-            let mut s = Ship::new(DASH, stem, what).level(level);
-            if level == Level::Normal {
-                s = s.film();
-            }
+            let s = output(stem, what, level);
             rows.extend(ship::ship(ctx, &scene, &out, &s)?);
         }
     }
@@ -276,6 +287,11 @@ mod tests {
                     Level::Normal
                 }
             );
+            let settings = output(piece.stem, piece.what, piece.level);
+            assert_eq!(settings.gain, if piece.level == Level::Normal { 1.5 } else { 0.0 });
+            if piece.level == Level::Normal {
+                assert_eq!(settings.roll_off, Some(ship::FILM_KNEE));
+            }
             let [x, y] = f.centre();
             let studio = Rig::film(f.w.max(f.h)).at(x, y, 0.);
             assert_eq!(sc.rig.target, studio.target);
