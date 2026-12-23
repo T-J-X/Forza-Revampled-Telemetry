@@ -111,7 +111,7 @@ Left puts it back (board `fewer-presses` r1): two actions take something away, a
 
 Words (the same board): "cluster" is ours and "factory dash" is the car's own, in every label, heading and help line. A dash's name keeps its own word.
 
-Blocker strength (2026-12-23, Lead · Design): its help line says what the value does to the factory dash (`fit::strength_help`). At 100% on a plate, "Below 100% the factory dash goes black, without the plate"; below it, "The factory dash goes black, without the plate; 0% is off". The dome and the soft shadow are black at any strength, and a head-up dash keeps the driver's own (`SCRIM_FIT.md` §2c).
+Blocker strength (2026-12-23, Lead · Design): its help line says what the value does to the factory dash (`fit::strength_help`). At 100% on a carbon plate, "Below 100% the factory dash goes black, without the plate"; below it, "The factory dash goes black, without the plate; 0% is off". The black covers (Black OLED, soft shadow and the dome) say "The factory dash goes black at any strength; 0% is off", and a head-up dash keeps the driver's own (`SCRIM_FIT.md` §2c).
 
 ## Input
 

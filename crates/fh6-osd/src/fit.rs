@@ -186,12 +186,11 @@ pub fn strength_help(cfg: &AppConfig) -> Option<&'static str> {
     let dash = cfg.theme(FitView::Cockpit);
     let floats = catalog::entry(dash).is_some_and(|dash| dash.views.raised_hud);
     let cover = cfg.oem_dash_style.or_own(own_cover(dash, cfg));
-    let plate = cover.is_carbon() || cover == ScrimStyle::BlackOled;
     Some(if cfg.oem_dash_opaque_pct <= 0 {
         "Off: the factory dash shows"
     } else if floats {
         "How dark the factory dash gets; 0% is off"
-    } else if !plate {
+    } else if !cover.is_carbon() {
         "The factory dash goes black at any strength; 0% is off"
     } else if binnacle::dials_covered(cfg) {
         "Below 100% the factory dash goes black, without the plate"

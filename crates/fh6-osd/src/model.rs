@@ -1983,20 +1983,28 @@ mod tests {
             line.as_str().to_string()
         };
         let (glass, head_up) = (ClusterTheme::LiquidGlass, ClusterTheme::WindshieldHud);
-        for plate in [ScrimStyle::ClusterOwn, ScrimStyle::CarbonGloss, ScrimStyle::BlackOled] {
+        for (dash, carbon) in [
+            (ClusterTheme::BoschDdu, ScrimStyle::ClusterOwn),
+            (glass, ScrimStyle::CarbonGloss),
+        ] {
             assert_eq!(
-                says(glass, plate, 100),
+                says(dash, carbon, 100),
                 "Below 100% the factory dash goes black, without the plate"
             );
             for pct in [5, 95] {
                 assert_eq!(
-                    says(glass, plate, pct),
+                    says(dash, carbon, pct),
                     "The factory dash goes black, without the plate; 0% is off"
                 );
             }
         }
-        // These have no plate to lose.
-        for cover in [ScrimStyle::Dome, ScrimStyle::SoftShadow] {
+        // These are black already, the glass dash's own cover too.
+        for cover in [
+            ScrimStyle::ClusterOwn,
+            ScrimStyle::BlackOled,
+            ScrimStyle::Dome,
+            ScrimStyle::SoftShadow,
+        ] {
             for pct in [5, 100] {
                 assert_eq!(
                     says(glass, cover, pct),

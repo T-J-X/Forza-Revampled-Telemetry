@@ -865,9 +865,12 @@ pub const SOFT_REACH: f32 = 2.5 * SOFT_SIGMA;
 /// ([`ScrimFit::learned`]): it ends at that outline, so that no smudge lies on a light cowl
 /// (Lead · Design, 2026-12-22).
 pub const DIM_SIGMA: f32 = 5.0;
-/// How far inside the outline the dimming is half gone there. The outline keeps a margin of 24 px
-/// round the dials (`OemGaugeMarginPx`), where it is at its full strength again.
+/// How far inside the outline the dimming is half gone there, where the outline keeps its margin of
+/// 24 px round the dials ([`ScrimFit::margin`]).
 pub const DIM_INSET: f32 = 10.0;
+/// How far past the dials it is half gone at the least, whatever that margin is: it is whole again
+/// over them.
+pub const DIM_ROUND: f32 = 14.0;
 /// How much further down than the outline it goes there: the lower frame of the car's display can
 /// shine under a dash (the Alpine's, whose light rim lies up to 40 px below the plate).
 pub const DIM_BELOW: f32 = 72.0;
@@ -906,7 +909,7 @@ pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Option<Pool> {
     let (sigma, g, below, least) = if fit.opacity < 1.0 && fit.learned {
         (
             DIM_SIGMA,
-            -DIM_INSET,
+            -DIM_INSET.min(fit.margin - DIM_ROUND),
             DIM_BELOW,
             // Round the dials alone a corner can be a display's own.
             if lip.is_some() { DIM_CORNER } else { 0.0 },
@@ -1418,22 +1421,42 @@ mod tests {
     fn no_dial_of_a_measured_car_shows_beside_the_dimming() {
         for (car, dials, recess) in MEASURED_CARS {
             let learned = Stencil::from_shapes(&dials[..1]).binnacle_fill(fill_half(car), recess);
-            let cfg = AppConfig {
-                oem_dash_style: ScrimStyle::SoftShadow,
-                oem_dash_opaque_pct: 70,
-                oem_gauge_shapes: learned.expect("a round rev counter"),
-                ..AppConfig::default()
-            };
-            let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
-            let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base);
-            let black = soft_plate(&fit, &base).expect("a pool");
-            // The box measured round the Skyline's warning lamps has an empty corner: their panel
-            // ends on a slant there.
-            let empty = |x: f32, y: f32| car.contains("Skyline") && x > 2637.0 + 0.45 * (y - 1675.0);
-            for (x, y) in dial_points(dials, 1.0).into_iter().filter(|p| !empty(p.0, p.1)) {
-                let whole = black.alpha_at(vec2(x, y)) / fit.opacity;
-                // Less than all of it only at the rim of a box, which is measured to 6 px.
-                assert!(whole > 0.9, "{car}: ({x}, {y}) is {whole} covered");
+            let learned = learned.expect("a round rev counter");
+            for margin in [0.0, 12.0, 24.0, 60.0] {
+                let cfg = AppConfig {
+                    oem_dash_style: ScrimStyle::SoftShadow,
+                    oem_dash_opaque_pct: 70,
+                    oem_gauge_shapes: learned,
+                    oem_gauge_margin_px: margin,
+                    ..AppConfig::default()
+                };
+                for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
+                    let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, target);
+                    let (px, dx) = ref_to_target(target);
+                    for mph in [0.0, 60.0, 130.0, 261.0] {
+                        let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base).at_speed(mph, &cfg);
+                        let black = soft_plate(&fit, &base).expect("a pool");
+                        let zoom = speed_zoom(mph, cfg.wheel_less_cockpit_fov);
+                        // The box measured round the Skyline's warning lamps has an empty corner:
+                        // their panel ends on a slant there.
+                        let empty = |(x, y): (f32, f32), z: f32| {
+                            let (cx, cy) = SCREEN_CENTRE;
+                            let (x, y) = (cx + (x - cx) / z, cy + (y - cy) / z);
+                            car.contains("Skyline") && x > 2637.0 + 0.45 * (y - 1675.0)
+                        };
+                        for at in dial_points(dials, zoom) {
+                            if empty(at, 1.0) || empty(at, zoom) {
+                                continue;
+                            }
+                            let whole = black.alpha_at(vec2(at.0 * px + dx, at.1 * px)) / fit.opacity;
+                            // Less than all of it only at the rim of a box, which is measured to 6 px.
+                            assert!(
+                                whole > 0.9,
+                                "{car}, margin {margin}, {mph} mph, {target:?}: {at:?} is {whole} covered"
+                            );
+                        }
+                    }
+                }
             }
         }
     }
@@ -1538,7 +1561,7 @@ mod tests {
                 let ray = Vec2::from_angle(deg(4.0 * i as f32));
                 let dial = off_the_outline(&fit, ray, -cfg.oem_gauge_margin_px);
                 // Its corners are rounder than the outline's, and its arc starts further in: the
-                // dials there are the next test's.
+                // test before this one looks at the dials there.
                 let round = foot - dial.y < corner && (dial.x - x0).min(x1 - dial.x) < corner;
                 if !(round || corner > 0.0 && dial.y < top + LIP_RISE + corner) {
                     let dial = black.alpha_at(dial);

@@ -99,6 +99,8 @@ enum Extra {
     /// The cluster in a car with no fit whose own display is only dimmed: soft black under the black
     /// glass it stands on.
     Dimmed,
+    /// The same in a car with a fit: the black ends at the outline of its binnacle.
+    DimmedFitted,
     /// Nothing at all.
     Empty,
 }
@@ -303,6 +305,12 @@ fn main() -> Result<()> {
             extra: Extra::Dimmed,
         },
         Scenario {
+            name: "Liquid Glass (pilot) in a car with a fit, its display only dimmed: black, black glass",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::DimmedFitted,
+        },
+        Scenario {
             name: "Empty frame (hidden)",
             theme: None,
             bloom: true,
@@ -339,11 +347,15 @@ fn main() -> Result<()> {
                 oem_gauge_shapes: fh6_core::Stencil::EMPTY,
                 ..scrim_cfg.clone()
             },
+            Extra::DimmedFitted => AppConfig {
+                oem_dash_opaque_pct: 70,
+                ..scrim_cfg.clone()
+            },
             _ => scrim_cfg.clone(),
         };
         let scrim_cfg = &scrim_cfg;
         let placed = match (sc.theme, sc.extra) {
-            (Some(theme), Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed) => {
+            (Some(theme), Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed | Extra::DimmedFitted) => {
                 fh6_clusters::binnacle::place(theme, scrim_cfg, own_layout)
             }
             _ => fh6_clusters::binnacle::Placed::at(own_layout),
@@ -352,7 +364,7 @@ fn main() -> Result<()> {
         // As the overlay draws the dash blocker, where the scene has one.
         let covered = matches!(
             sc.extra,
-            Extra::Scrim | Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed
+            Extra::Scrim | Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed | Extra::DimmedFitted
         );
         let blocker = covered.then(|| {
             let fit = placement::scrim(theme, scrim_cfg, &tokens, View::Cockpit, (W, H));
@@ -491,7 +503,13 @@ fn main() -> Result<()> {
                         let fr = Rect::from_xywh(-500.0, -240.0, 1000.0, 460.0);
                         p.fill(&Shape::round_rect(fr, 48.0), ImagePaint::new(dye, fr));
                     }
-                    Extra::None | Extra::Empty | Extra::Scrim | Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed => {}
+                    Extra::None
+                    | Extra::Empty
+                    | Extra::Scrim
+                    | Extra::SetIn
+                    | Extra::Unfitted(_)
+                    | Extra::Dimmed
+                    | Extra::DimmedFitted => {}
                 }
             }
             let t_recorded = Instant::now();

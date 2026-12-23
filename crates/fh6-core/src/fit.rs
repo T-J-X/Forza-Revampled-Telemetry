@@ -120,6 +120,8 @@ pub struct ScrimFit {
     /// The outline is this car's own, learned from its dials; false on the board for a car with no
     /// fit.
     pub learned: bool,
+    /// How far the outline keeps from the dials (`OemGaugeMarginPx`).
+    pub margin: f32,
     /// The cowl's luminance next to the dials (linear; 0 = not sampled).
     pub cowl_luma: f32,
     /// Core alpha of the wheel-void pool behind the cluster (0..=1; 0 in hood and chase).
@@ -178,6 +180,7 @@ impl ScrimFit {
             void_feather: COLUMN_VOID_FEATHER,
             stencil,
             learned: !cfg.oem_gauge_shapes.is_empty(),
+            margin,
             cluster_origin: (
                 cockpit.anchor.0,
                 cockpit.anchor.1 - cockpit.height_offset_px * cockpit.scale,

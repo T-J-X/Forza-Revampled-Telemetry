@@ -275,7 +275,7 @@ pub fn own_cover(theme: ClusterTheme, cfg: &AppConfig) -> ScrimStyle {
 /// What the scrim draws behind a dash.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Behind {
-    /// Whatever the driver's settings and the view ask for, unchanged.
+    /// What the driver's settings and the view ask for; a plate that is not whole is soft black.
     Scrim,
     /// The car's own display, only dimmed, with the dash over it on its own ground: plain black with
     /// a soft edge, dark enough that nothing on the display can be read ([`dimmed`]).
