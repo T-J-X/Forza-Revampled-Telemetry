@@ -16,7 +16,7 @@
 When `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\t3\` holds the nine pictures (`.npy`, linear, 2 px per 4K px; `look_edge.log` ends with `FORGE-OK`), judge look test 3:
 1. Mix the lights afterwards: `even` for one steady light, or `shade` plus `gleamL`, `gleamR` and `wall` for light from behind left; `sheen` at 0.004 to 0.008. `shade_clear` is `shade` with a polished wall instead of a satin one. `judge\common2.py` and `knee2.py` of look test 2 do the exposure and the glance.
 2. Beside TJX's film (`reviewers\film-bar\beside_film.py`) and the ring photo, at the dash's own size: as real, yes or no. Even light first, then light and shade.
-3. Measure both. By the preview the even light reads 2.37:1 at its weakest and 2.6:1 in the middle, light and shade 1.84:1 and 2.5:1.
+3. Measure both. By the preview, which reads 8 to 13% too bright against Blender, the even light gives 2.37:1 at its weakest and 2.6:1 in the middle, light and shade 1.84:1 and 2.5:1.
 4. If only light and shade looks real, send that sheet to Lead · Design with one question: may the outline fall under 2.5:1 on its shaded sides, as long as it stays unbroken? The 2.5:1 round the whole outline is their ruling on r2, and the wider edge (about 12 px, the board draws 8.7) is new to them too. Nobody else can answer it.
 A yes settles edge, tilt and light, and item 2 writes them into the recipe.
 
