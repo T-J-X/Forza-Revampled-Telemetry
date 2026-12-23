@@ -2264,7 +2264,16 @@ impl BoschDdu {
                     image: Some(image),
                     ..Logo::default()
                 };
-                logo_zone_at(p, g.logo, &only, self.faces.wide, LogoVariant::Full, pal, LOGO_SHARE);
+                logo_zone_at(
+                    p,
+                    g.logo,
+                    &only,
+                    self.faces.wide,
+                    LogoVariant::Full,
+                    pal,
+                    LOGO_SHARE,
+                    true,
+                );
             }
             return;
         }
@@ -2291,7 +2300,16 @@ impl BoschDdu {
         } else {
             PRINT_SHARE
         };
-        logo_zone_at(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal, share);
+        logo_zone_at(
+            p,
+            g.logo,
+            &self.logo,
+            self.faces.wide,
+            LogoVariant::Full,
+            pal,
+            share,
+            true,
+        );
     }
 }
 

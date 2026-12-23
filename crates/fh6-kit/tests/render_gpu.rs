@@ -1152,8 +1152,8 @@ fn two_colours(left: [u8; 3], right: [u8; 3]) -> Vec<u8> {
 /// A picture that keeps its own colour (TJX's pearl logo) takes from the ink it stands in for
 /// only its light, never its colour: three times the ink's, at most 0.75 (Lead · Design,
 /// 2026-12-22: any darker the pearl turns to silver, any lighter it beats the figures). So it
-/// goes down with its ink, a dark ink (the shadow of an engraved logo) stays dark, and the ink's
-/// opacity counts as ever. Any other picture is painted with the ink.
+/// goes down with its ink, and a dark ink (the shadow of an engraved logo) stays dark at the
+/// opacity it has. Any other picture is painted with the ink.
 #[test]
 fn a_picture_in_its_own_colour_takes_only_the_light_of_the_ink() {
     let (ctx, mut kit) = setup();
@@ -1195,7 +1195,11 @@ fn a_picture_in_its_own_colour_takes_only_the_light_of_the_ink() {
     // An orange as light as the 0.19 grey: the same picture.
     let orange = Color::linear(1.0, 0.25, 0.0, 1.0);
     check(orange.intensity(0.19 / orange.luminance()), 0.57, 1.0);
-    check(Color::WHITE.with_alpha(0.5), 0.75, 0.5);
+    // An ink that is dim by its opacity (the labels' white at 0.47): what the picture may not
+    // have in light it gets in opacity, so on the overlay's clear pixels, where the desktop blends
+    // the encoded colour, it still shows three times what a maker's logo shows there.
+    check(Color::WHITE.with_alpha(0.5), 0.75, 0.934);
+    check(Color::linear(0.1, 0.1, 0.1, 0.5), 0.3, 0.5);
     check(Color::BLACK.with_alpha(0.8), 0.0, 0.8);
     // A maker's logo is painted with the ink: no blue in an orange.
     for (light, _) in painted(theirs, orange) {
@@ -1205,7 +1209,8 @@ fn a_picture_in_its_own_colour_takes_only_the_light_of_the_ink() {
 
 /// A dash can hold TJX's logo to less light than 0.75 (`LogoStyle::own_light`): the four with a
 /// Face light do in Dark, where every still part stays at 0.195 or under. A car's logo has its
-/// ink there, whatever that field says.
+/// ink there, whatever that field says. The light is the one on screen: an ink that is dim by its
+/// opacity (the labels') gives the same as an opaque grey that shows as much.
 #[test]
 fn a_dash_can_hold_a_logo_in_its_own_colour_to_less_light() {
     let (ctx, mut kit) = setup();
@@ -1219,13 +1224,15 @@ fn a_dash_can_hold_a_logo_in_its_own_colour_to_less_light() {
     let ours = upload(&white.clone().in_own_colour());
     let zone = Rect::from_center_size(Vec2::ZERO, vec2(400.0, 200.0));
     let base = LogoStyle::new(kit.font_choice(None).wide);
-    let mut light = |image, ink: f32, own_light: f32| {
+    let grey = |light: f32| Color::linear(light, light, light, 1.0);
+    let label = Color::WHITE.with_alpha(0.47);
+    let mut light = |image, ink: Color, own_light: f32| {
         let logo = Logo {
             image: Some(image),
             ..Logo::default()
         };
         let style = LogoStyle {
-            tint: Color::linear(ink, ink, ink, 1.0),
+            tint: ink,
             own_light,
             ..base
         };
@@ -1235,10 +1242,13 @@ fn a_dash_can_hold_a_logo_in_its_own_colour_to_less_light() {
         srgb_to_linear(f32::from(at(&img, Vec2::ZERO)[1]) / 255.0)
     };
     for (image, ink, own_light, want) in [
-        (ours, 0.19, base.own_light, 0.57),
-        (ours, 0.19, 0.195, 0.195),
-        (ours, 0.02, 0.195, 0.06),
-        (theirs, 0.6, 0.195, 0.6),
+        (ours, grey(0.19), base.own_light, 0.57),
+        (ours, grey(0.19), 0.195, 0.195),
+        (ours, grey(0.02), 0.195, 0.06),
+        (theirs, grey(0.6), 0.195, 0.6),
+        (theirs, label, base.own_light, 0.187),
+        (ours, label, base.own_light, 0.561),
+        (ours, label, 0.195, 0.195),
     ] {
         let seen = light(image, ink, own_light);
         assert!(

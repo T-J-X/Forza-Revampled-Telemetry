@@ -1221,10 +1221,19 @@ impl ValkyrieLmp1 {
     /// the car's logo loads. The hood view has room for the logo zone only: the car's image, or
     /// the name it falls back to (TJX, 2026-11-29: the custom name must be able to show).
     fn draw_chin(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let level = level_alpha(LABEL_ALPHA, self.face);
+        let light = on_screen(LABEL_ALPHA);
         if self.view == View::Hood {
             if !self.logo.loading {
-                logo_zone_at(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal, level);
+                logo_zone_at(
+                    p,
+                    g::LOGO,
+                    &self.logo,
+                    self.faces.wide,
+                    LogoVariant::Full,
+                    pal,
+                    light,
+                    self.face,
+                );
             }
             return;
         }
@@ -1233,7 +1242,7 @@ impl ValkyrieLmp1 {
         let zone_shows_name = !loading && self.logo.image.is_none() && self.logo.brand_name.trim().is_empty();
         if !zone_shows_name {
             p.scoped(|p| {
-                p.set_opacity(level);
+                p.set_opacity(level_alpha(LABEL_ALPHA, self.face));
                 let style = LogoStyle {
                     text: pal.roles.ink_label.into(),
                     ..LogoStyle::new(self.faces.wide)
@@ -1242,7 +1251,16 @@ impl ValkyrieLmp1 {
             });
         }
         if !loading {
-            logo_zone_at(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal, level);
+            logo_zone_at(
+                p,
+                g::LOGO,
+                &self.logo,
+                self.faces.wide,
+                LogoVariant::Full,
+                pal,
+                light,
+                self.face,
+            );
         }
     }
 

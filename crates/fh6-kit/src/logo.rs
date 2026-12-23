@@ -1089,14 +1089,13 @@ fn draw_parts(p: &mut Painter<'_>, zone: Rect, image: Option<ImageId>, logo: &Lo
     }
 }
 
-/// The ink `image` is painted with: the style's tint, taken down for a picture in its own colour
-/// that would come out lighter than [`LogoStyle::own_light`] (the painter draws it at
-/// [`images::OWN_COLOUR_LIGHT`] times the ink's light).
+/// The ink `image` is painted with: the style's tint. For a picture in its own colour it is the
+/// one that the painter turns into the light the picture has here, [`LogoStyle::own_light`] at
+/// most ([`images::OWN_COLOUR_LIGHT`] times the light of its ink).
 fn image_ink(p: &Painter<'_>, image: ImageId, style: &LogoStyle) -> Color {
-    let most = style.own_light.max(0.0) / images::OWN_COLOUR_LIGHT;
-    let light = style.tint.luminance();
-    if light > most && p.images().keeps_colour(image) {
-        style.tint.intensity(most / light)
+    if p.images().keeps_colour(image) {
+        let own = images::light_of(style.tint, style.own_light.max(0.0));
+        own.intensity(1.0 / images::OWN_COLOUR_LIGHT)
     } else {
         style.tint
     }

@@ -1001,12 +1001,21 @@ pub const OWN_COLOUR_LIGHT: f32 = 3.0;
 /// The most light a picture in its own colour is drawn with, as a share of the light in its file.
 pub const OWN_COLOUR_MOST: f32 = 0.75;
 
-/// The tint that draws a picture in its own colour where `ink` would paint another: no hue, the
-/// ink's opacity, and [`OWN_COLOUR_LIGHT`] times its light, at most [`OWN_COLOUR_MOST`]. The dark
-/// copies behind a logo (an engraved shadow, a keyline) stay dark.
-pub(crate) fn light_of(ink: Color) -> Color {
-    let light = (ink.luminance() * OWN_COLOUR_LIGHT).min(OWN_COLOUR_MOST);
-    Color::linear(light, light, light, ink.a)
+/// The tint that draws a picture in its own colour where `ink` would paint another: no hue, and
+/// [`OWN_COLOUR_LIGHT`] times the light `ink` shows, at most `most`. An ink can be dim by its
+/// opacity (the labels' white at 0.47): what the picture may not have in light it then gets in
+/// opacity, counted as the overlay's clear pixels show it (`E(ink) * a`, blended encoded by the
+/// desktop, ADR 0001). The dark copies behind a logo (an engraved shadow, a keyline) stay dark, at
+/// the opacity they have.
+pub(crate) fn light_of(ink: Color, most: f32) -> Color {
+    let wanted = ink.luminance() * OWN_COLOUR_LIGHT;
+    let light = wanted.min(most);
+    let alpha = if light > 0.0 && light < wanted {
+        linear_to_srgb((srgb_to_linear(ink.a) * wanted / light).min(1.0))
+    } else {
+        ink.a
+    };
+    Color::linear(light, light, light, alpha)
 }
 
 /// Premultiplied sRGB RGBA8 texels and their mip chain, built without a device and uploaded by
@@ -1054,7 +1063,7 @@ impl MipChain {
     /// The same picture, to be drawn in its own colour: a logo whose colour is part of it (TJX's
     /// pearl), where a maker's white logo takes the dash's ink. A paint's tint keeps two things
     /// to say about it: its opacity, and how light the ink is that it stands in for. The picture
-    /// gets [`OWN_COLOUR_LIGHT`] times that light, at most [`OWN_COLOUR_MOST`].
+    /// shows [`OWN_COLOUR_LIGHT`] times the light of that ink, at most [`OWN_COLOUR_MOST`].
     #[must_use]
     pub fn in_own_colour(mut self) -> Self {
         self.own_colour = true;

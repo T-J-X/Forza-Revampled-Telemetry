@@ -11,6 +11,7 @@
 //! Keyline: a black ring round the strokes of a glyph, never a box, so that a readout floating
 //! over the road holds its edge against a bright bonnet or sky (tokens `type.keyline`).
 use core::f32::consts::TAU;
+use fh6_kit::color::linear_to_srgb;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{Align, Color, FontId, Logo, Painter, Palette, Rect, TextStyle, Tokens, VAlign, Vec2};
 
@@ -72,10 +73,12 @@ pub fn logo_zone(p: &mut Painter<'_>, zone: Rect, logo: &Logo, wide: FontId, var
     draw_logo(p, zone, logo, shadow, &style);
 }
 
-/// [`logo_zone`] printed at `level` of its ink's light, as a dash prints its labels. A mark in
-/// the ink goes through the painter's opacity. A picture that keeps its own colour (TJX's logo)
-/// takes the level in the light it is painted with: the kit makes that light from the ink's
-/// (`fh6_kit::images::OWN_COLOUR_LIGHT`), which here is the ink's at `level`.
+/// [`logo_zone`] printed at `light` (0..=1) of its ink's light on screen, as a dash prints its
+/// labels, over a body of the dash's own or over the overlay's clear pixels (`over_body`, as for
+/// [`super::bezel::level_alpha`]). A mark in the ink goes through the painter's opacity. A picture
+/// that keeps its own colour (TJX's logo) takes the light in the ink it is painted with: the kit
+/// makes three times that of it (`fh6_kit::images::OWN_COLOUR_LIGHT`), and a low opacity would
+/// grey its pearl.
 #[allow(clippy::too_many_arguments)]
 pub fn logo_zone_at(
     p: &mut Painter<'_>,
@@ -84,11 +87,12 @@ pub fn logo_zone_at(
     wide: FontId,
     variant: LogoVariant,
     palette: &Palette,
-    level: f32,
+    light: f32,
+    over_body: bool,
 ) {
     let own_colour = logo.image.is_some_and(|image| p.images().keeps_colour(image));
     let (shadow, style) = logo_styles(wide, variant, palette);
-    let (style, opacity) = at_level(style, level, own_colour);
+    let (style, opacity) = at_light(style, light, over_body, own_colour);
     p.scoped(|p| {
         p.set_opacity(opacity);
         draw_logo(p, zone, logo, shadow, &style);
@@ -104,14 +108,16 @@ fn draw_logo(p: &mut Painter<'_>, zone: Rect, logo: &Logo, shadow: Option<LogoSt
     logo::draw(p, zone, logo, style);
 }
 
-/// How a logo printed at `level` of its ink's light is painted: its style and the painter's
+/// How a logo printed at `light` of its ink's light is painted: its style and the painter's
 /// opacity.
-fn at_level(style: LogoStyle, level: f32, own_colour: bool) -> (LogoStyle, f32) {
+fn at_light(style: LogoStyle, light: f32, over_body: bool, own_colour: bool) -> (LogoStyle, f32) {
     if own_colour {
-        let tint = style.tint.intensity(level);
+        let tint = style.tint.intensity(light);
         (LogoStyle { tint, ..style }, 1.0)
+    } else if over_body {
+        (style, light)
     } else {
-        (style, level)
+        (style, linear_to_srgb(light))
     }
 }
 
@@ -243,13 +249,19 @@ mod tests {
     fn a_dim_print_dims_the_light_of_a_logo_in_its_own_colour_and_not_its_opacity() {
         let pal = Palette::family(&Tokens::default(), "raceDash");
         let (_, full) = logo_styles(FontId::FALLBACK, LogoVariant::Full, &pal);
-        // A maker's logo and a name: the ink through the opacity, as every label.
-        assert_eq!(at_level(full, 0.19, false), (full, 0.19));
-        // TJX's logo: opaque, with the ink at that level, from which the kit makes its light.
-        let (own, opacity) = at_level(full, 0.19, true);
-        assert_eq!(opacity, 1.0);
-        let light = own.tint.luminance() / full.tint.luminance();
-        assert!((light - 0.19).abs() < 1e-3 && own.tint.a == full.tint.a, "{light}");
+        // A maker's logo and a name: the ink through the opacity, as every label. Over the dash's
+        // own body the opacity is the light; over clear pixels the desktop blends encoded colour.
+        assert_eq!(at_light(full, 0.19, true, false), (full, 0.19));
+        let (same, opacity) = at_light(full, 0.19, false, false);
+        assert_eq!(same, full);
+        assert!((opacity - 0.4735).abs() < 1e-3, "{opacity}");
+        // TJX's logo: the ink at that light in both places, from which the kit makes its own.
+        for over_body in [true, false] {
+            let (own, opacity) = at_light(full, 0.19, over_body, true);
+            assert_eq!(opacity, 1.0);
+            let light = own.tint.luminance() / full.tint.luminance();
+            assert!((light - 0.19).abs() < 1e-3 && own.tint.a == full.tint.a, "{light}");
+        }
     }
 
     #[test]
