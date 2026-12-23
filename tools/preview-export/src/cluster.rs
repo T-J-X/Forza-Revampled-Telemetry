@@ -388,7 +388,7 @@ pub fn run(
         driver.step(cluster.as_mut(), &sequence_frame(i), &ctx, SEQUENCE_DT);
         let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
         if let Some(ms) = shot.gpu_ms {
-            gpu_times.push(ms);
+            gpu_times.push((ms, i));
         }
         let path = dir.join("sequence").join(format!("frame_{i:02}.png"));
         save_frame(&saver, &shot.img, crop, path)?;
@@ -406,13 +406,21 @@ pub fn run(
     }
     saver.finish()?;
     println!("  held sequence: {HELD_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0})");
-    gpu_times.sort_by(f64::total_cmp);
+    gpu_times.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let slowest: Vec<String> = gpu_times
+        .iter()
+        .rev()
+        .take(3)
+        .map(|(ms, i)| format!("{i:02} {ms:.3}"))
+        .collect();
+    let gpu_times: Vec<f64> = gpu_times.into_iter().map(|(ms, _)| ms).collect();
     let p50 = percentile(&gpu_times, 0.5);
     let p99 = percentile(&gpu_times, 0.99);
     println!(
-        "  sequence: {SEQUENCE_FRAMES} frames, GPU p50 {:.3} ms, p99 {:.3} ms",
+        "  sequence: {SEQUENCE_FRAMES} frames, GPU p50 {:.3} ms, p99 {:.3} ms (slowest frames: {})",
         p50.unwrap_or(f64::NAN),
-        p99.unwrap_or(f64::NAN)
+        p99.unwrap_or(f64::NAN),
+        slowest.join(", ")
     );
     write_page(&dir, cat, &rows, p50, p99, gpu.adapter_summary().to_string().as_str())?;
     println!("Cluster review written to {}", dir.display());
