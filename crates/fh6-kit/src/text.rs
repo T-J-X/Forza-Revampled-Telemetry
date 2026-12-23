@@ -38,6 +38,12 @@ pub const ATLAS_MAX_HEIGHT: u32 = 4096;
 const ATLAS_FIRST_HEIGHT: u32 = 1024;
 /// Tabular digit cell, in em (tokens `type.tabular`: 0.60 em).
 pub const TABULAR_CELL_EM: f32 = 0.60;
+/// Air between the ink of two digits under [`Figures::Set`], in em: 0.14 of the digits' height, as
+/// on real instruments and in TJX's Tourbillon film.
+const SET_AIR_EM: f32 = 0.10;
+/// Air beside the widest digit in a tight tabular cell ([`Fonts::tabular_tight`]), in em. Less than
+/// [`SET_AIR_EM`], for nearly every digit is narrower than its cell and brings air of its own.
+const CELL_AIR_EM: f32 = 0.065;
 /// Characters generated when a font loads.
 pub const PRELOAD: &str =
     " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°·–—±×";
@@ -147,6 +153,11 @@ pub enum Figures {
     Proportional,
     /// Fixed 0.60 em cells for `0-9`, so values never shift as they change.
     Tabular,
+    /// For [`crate::Painter::number`]: the digits stand by their ink with the same air between
+    /// them, so 118 stays one figure in every font, and the last one is centred in a cell of the
+    /// widest digit, so counting moves nothing. In any other run it is the same as
+    /// [`Figures::Proportional`].
+    Set,
 }
 
 /// How to set a run of text.
@@ -168,8 +179,13 @@ pub struct TextStyle {
     pub figures: Figures,
     /// Synthetic weight offset, -1 (thinner) to 1 (bolder). Prefer a real weight face.
     pub weight: f32,
-    /// Synthetic slant (horizontal shear), 0 = upright, about 0.2 = italic.
+    /// Synthetic slant (horizontal shear about the middle of the capitals), 0 = upright, about
+    /// 0.2 = italic.
     pub slant: f32,
+    /// Letters and spacing this much wider or narrower than the face draws them, 1 = as drawn. A
+    /// real width of the family is better: this is for a machine's own letters, of which the pack
+    /// has one width only.
+    pub stretch: f32,
 }
 
 impl TextStyle {
@@ -186,7 +202,13 @@ impl TextStyle {
             figures: Figures::Proportional,
             weight: 0.0,
             slant: 0.0,
+            stretch: 1.0,
         }
+    }
+
+    /// [`TextStyle::stretch`] as a safe factor: 0.5 to 2, 1 for anything that is not a number.
+    pub(crate) fn across(&self) -> f32 {
+        finite_or(self.stretch, 1.0).clamp(0.5, 2.0)
     }
 
     /// With a paint.
@@ -211,10 +233,24 @@ impl TextStyle {
         self
     }
 
+    /// With digits that stand by their ink, the last one in a fixed cell ([`Figures::Set`]).
+    #[must_use]
+    pub fn set_figures(mut self) -> Self {
+        self.figures = Figures::Set;
+        self
+    }
+
     /// With tracking in em.
     #[must_use]
     pub fn tracking(mut self, em: f32) -> Self {
         self.tracking = em;
+        self
+    }
+
+    /// With letters `width` times as wide ([`TextStyle::stretch`]).
+    #[must_use]
+    pub fn stretched(mut self, width: f32) -> Self {
+        self.stretch = width;
         self
     }
 }
@@ -303,6 +339,8 @@ struct Face {
     cap_ratio: f32,
     /// Advance of the widest digit `0-9`, in em (0 when the face has no digits).
     digit_em: f32,
+    /// Where the ink of each digit begins on its advance and how wide it is, in em.
+    digit_ink: [(f32, f32); 10],
     glyphs: HashMap<char, Glyph>,
     kerning: HashMap<(u16, u16), f32>,
     /// Whether [`PRELOAD`] has been rasterised (folder loads defer it until the face is used).
@@ -1177,6 +1215,17 @@ impl Fonts {
             .map(f32::from)
             .fold(0.0_f32, f32::max)
             / upm;
+        let digit_ink = std::array::from_fn(|i| {
+            let digit = char::from(b'0' + i as u8);
+            face.glyph_index(digit)
+                .and_then(|g| face.glyph_bounding_box(g))
+                .map_or((0.0, 0.0), |b| {
+                    (
+                        f32::from(b.x_min) / upm,
+                        f32::from(b.x_max.saturating_sub(b.x_min)) / upm,
+                    )
+                })
+        });
         let measured_later = kerning.is_none() && self.background.is_some();
         let kerning = kerning.unwrap_or_else(|| {
             if measured_later {
@@ -1195,6 +1244,7 @@ impl Fonts {
             units_per_em: upm,
             cap_ratio,
             digit_em,
+            digit_ink,
             glyphs: HashMap::with_capacity(if preload { 160 } else { 0 }),
             kerning,
             preloaded: false,
@@ -1319,11 +1369,93 @@ impl Fonts {
         (widest - TABULAR_CELL_EM).max(0.0) + air.max(0.0)
     }
 
+    /// The tracking (em) that brings a tabular cell down to the widest digit of `font` and
+    /// [`CELL_AIR_EM`] beside it, never wider than the face's own spacing: figures that change in
+    /// every place at once (rpm, power) then stand as close as those of [`Figures::Set`].
+    #[must_use]
+    pub fn tabular_tight(&self, font: FontId) -> f32 {
+        let own = self.faces.get(usize::from(font.0)).map_or(0.0, |f| f.digit_em);
+        let ink = self.widest_ink(font);
+        if own > 0.0 && ink > 0.0 {
+            own.min(ink + CELL_AIR_EM) - TABULAR_CELL_EM
+        } else {
+            0.0
+        }
+    }
+
+    /// The ink width of the widest digit of `font`, in em.
+    fn widest_ink(&self, font: FontId) -> f32 {
+        self.faces
+            .get(usize::from(font.0))
+            .map_or(0.0, |f| f.digit_ink.iter().fold(0.0_f32, |w, ink| w.max(ink.1)))
+    }
+
     /// Width of one tabular digit cell for `style`, in local units.
     #[must_use]
     pub fn tabular_cell(&self, style: &TextStyle) -> f32 {
         let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
-        em * (TABULAR_CELL_EM + style.tracking)
+        em * (TABULAR_CELL_EM + style.tracking) * style.across()
+    }
+
+    /// One character of a [`Figures::Set`] number: where its ink begins on its advance, and how
+    /// wide the ink is, in local units (its whole advance for anything but a digit).
+    pub(crate) fn set_ink(&self, one: &str, style: &TextStyle) -> (f32, f32) {
+        let digit = one.bytes().next().filter(u8::is_ascii_digit);
+        match (digit, self.faces.get(usize::from(style.font.0))) {
+            (Some(d), Some(face)) => {
+                let em = finite_or(style.cap, 0.0).max(0.0) / face.cap_ratio * style.across();
+                let (left, width) = face.digit_ink[usize::from(d - b'0')];
+                (left * em, width * em)
+            }
+            _ => (0.0, self.measure(one, style).width),
+        }
+    }
+
+    /// The air between two digits under [`Figures::Set`], in local units.
+    pub(crate) fn set_air(&self, style: &TextStyle) -> f32 {
+        let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
+        em * (SET_AIR_EM + style.tracking) * style.across()
+    }
+
+    /// The width of a whole number `value` under [`Figures::Set`]: the ink of its digits, the air
+    /// between them and a full cell for the last one. A minus is not counted.
+    #[must_use]
+    pub fn set_width(&self, value: i64, style: &TextStyle) -> f32 {
+        const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+        let air = self.set_air(style);
+        let mut width = self.set_field(1, style);
+        let mut rest = value.unsigned_abs() / 10;
+        while rest > 0 {
+            width += self.set_ink(DIGITS[(rest % 10) as usize], style).1 + air;
+            rest /= 10;
+        }
+        width
+    }
+
+    /// The width a centred number is laid out for under [`Figures::Set`]: one for all values with
+    /// as many digits, and a narrower one while the first of them is a 1. Its digits, and a unit
+    /// set against its right edge, so hold still while the value counts: they step at 10, 20, 100
+    /// and 200, not at every ten.
+    #[must_use]
+    pub fn set_room(&self, value: i64, style: &TextStyle) -> f32 {
+        let typical = match value.unsigned_abs() {
+            0..=9 => 0,
+            10..=19 => 10,
+            20..=99 => 40,
+            100..=199 => 100,
+            200..=999 => 400,
+            1000..=1999 => 1000,
+            _ => 4000,
+        };
+        self.set_width(typical, style)
+    }
+
+    /// The room any number of `cells` digits needs under [`Figures::Set`].
+    #[must_use]
+    pub fn set_field(&self, cells: u8, style: &TextStyle) -> f32 {
+        let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font) * style.across();
+        let cell = em * self.widest_ink(style.font);
+        cell + f32::from(cells.max(1) - 1) * (cell + self.set_air(style))
     }
 
     /// Measures `text` in `style`.
@@ -1416,7 +1548,7 @@ impl Fonts {
         Some(Run {
             face,
             em,
-            width: width.max(0.0),
+            width: width.max(0.0) * style.across(),
             cap,
             align: style.align,
             valign: style.valign,
@@ -1978,7 +2110,7 @@ mod tests {
         let loaded = f.load_dir(&dir).unwrap();
         // 46 families (2026-11-29): the static files, plus each variable font at the `wght`
         // instances its `fonts.json` entry lists (300 / 400 / 500 / 600 when it lists none).
-        assert_eq!(loaded.len(), 175, "loaded {}", loaded.len());
+        assert_eq!(loaded.len(), 182, "loaded {}", loaded.len());
         assert!(loaded.len() < MAX_FACES);
         assert_eq!(f.atlas.dirty.len(), uploads_before, "no glyph is rasterised at load");
         assert_eq!(f.families().len(), 46, "{:?}", f.families());
@@ -2040,6 +2172,82 @@ mod tests {
         f.ensure_preloaded(semibold);
         assert_eq!(f.faces[usize::from(semibold.0)].glyphs.len(), glyphs);
         assert!(!f.faces[usize::from(light.0)].preloaded, "other faces stay deferred");
+    }
+
+    #[test]
+    fn set_figures_keep_a_number_together_and_every_digit_fits_the_last_cell() {
+        let mut f = fonts();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        f.load_dir(&dir).unwrap();
+        for (family, weight) in [
+            ("Inter Tight", 700),
+            ("Outfit", 500),
+            ("Titillium Web", 700),
+            ("Saira", 500),
+        ] {
+            let id = f.find(family, weight, false).unwrap();
+            f.ensure_preloaded(id);
+            let set = TextStyle::new(id, 100.0).set_figures();
+            let cells = TextStyle::new(id, 100.0).tabular();
+            let widest = f.set_field(1, &set);
+            for digit in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
+                let (_, ink) = f.set_ink(digit, &set);
+                assert!(
+                    ink > 10.0 && ink <= widest,
+                    "{family}: {digit} is {ink} wide, the widest {widest}"
+                );
+            }
+            // As wide as its digits and the air between them: narrower than three fixed cells.
+            let width = |v: i64| f.set_width(v, &set);
+            assert!(width(118) < 3.0 * f.tabular_cell(&cells), "{family}: {}", width(118));
+            assert!(width(118) < width(128), "{family}: a 1 takes no more room than a 1");
+            assert_eq!(width(110), width(119), "{family}: counting moves nothing");
+            // Centred, the last digit holds still over a ten, and the figure stays near its centre.
+            let room = |v: i64| f.set_room(v, &set);
+            assert_eq!(room(109), room(110), "{family}: 109 to 110");
+            assert_eq!(room(29), room(30), "{family}: 29 to 30");
+            for v in 0..=420 {
+                let off = (room(v) - width(v)) * 0.5;
+                assert!(off.abs() < 30.0, "{family}: {v} stands {off} off its centre");
+            }
+            for v in [0, 8, 10, 88, 100, 288, 400, 888] {
+                let cells = v.to_string().len() as u8;
+                assert!(width(v) <= f.set_field(cells, &set) + 1e-3, "{family}: {v}");
+            }
+            let tight = cells.tracking(f.tabular_tight(id));
+            assert!(
+                f.tabular_cell(&tight) >= widest,
+                "{family}: digits in tight cells do not touch"
+            );
+        }
+    }
+
+    #[test]
+    fn stretched_letters_take_that_much_more_room_and_nothing_else() {
+        let f = fonts();
+        let id = f.role(FontRole::Display);
+        let own = TextStyle::new(id, 50.0).tracking(0.02);
+        let wide = own.stretched(1.28);
+        for text in ["PEDALS", "118", "psi"] {
+            let (a, b) = (f.measure(text, &own), f.measure(text, &wide));
+            assert!(
+                (b.width - a.width * 1.28).abs() < 1e-3,
+                "{text}: {} and {}",
+                a.width,
+                b.width
+            );
+            assert_eq!((a.cap, a.em), (b.cap, b.em), "{text}: as tall as before");
+        }
+        for (a, b) in [
+            (f.tabular_cell(&own), f.tabular_cell(&wide)),
+            (f.set_field(3, &own), f.set_field(3, &wide)),
+            (f.set_width(118, &own), f.set_width(118, &wide)),
+        ] {
+            assert!((b - a * 1.28).abs() < 1e-3, "{a} and {b}");
+        }
+        // One is exactly the face's own width, and nonsense is one.
+        assert_eq!(f.measure("118", &own), f.measure("118", &own.stretched(1.0)));
+        assert_eq!(f.measure("118", &own), f.measure("118", &own.stretched(f32::NAN)));
     }
 
     #[test]

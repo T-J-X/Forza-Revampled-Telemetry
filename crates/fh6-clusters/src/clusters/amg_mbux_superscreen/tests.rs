@@ -70,7 +70,7 @@ fn every_part_floats_inside_the_cockpit_envelope() {
 #[test]
 fn the_tunnel_bands_and_widgets_never_collide() {
     let g = Geom::COCKPIT;
-    // The scale numerals (three digits at cap 25 are about 50 px wide, but the band runs nearly
+    // The scale numerals (three digits at cap 22 are about 60 px wide, but the band runs nearly
     // upright, so a numeral spans about its cap height across the band) sit on the band, inside
     // the ticks (14 px majors, inward from the rim), as on the real display.
     assert!(g.scale_numeral_r - g.scale_cap > g.band_in);
@@ -103,6 +103,23 @@ fn the_tunnel_bands_and_widgets_never_collide() {
     assert!(g.rpm.y - g.rpm_cap * 0.5 > g.horizon + 40.0);
     let (c, r) = g.ring(RINGS - 1);
     assert!((g.speed - c).length() + g.speed_cap < r + 20.0);
+    // Three leaning digits end inside the rings with their upper corner, at 420 km/h too.
+    let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    fonts.load_dir(&dir).expect("assets/fonts");
+    let face = fonts
+        .find(NUMERAL_FAMILY, NUMERAL_WEIGHT, false)
+        .expect("the speed's face");
+    fonts.ensure_preloaded(face);
+    let digits = TextStyle::new(face, g.speed_cap).set_figures();
+    let half = (0..=420)
+        .map(|v| fonts.set_width(v, &digits) - 0.5 * fonts.set_room(v, &digits))
+        .fold(0.0, f32::max);
+    let corner = vec2(
+        half + g.speed_cap * 0.5 * NUMERAL_SLANT,
+        g.speed.y - g.speed_cap * 0.5 - c.y,
+    );
+    assert!(corner.length() < r - 3.0, "the speed's corner at {}", corner.length());
     // The road logo lies on the road below the rpm unit.
     assert!(g.logo_far > g.rpm_unit.y + 10.0 && g.logo_near < g.floor_bottom && g.logo_lat < 1.0);
 }

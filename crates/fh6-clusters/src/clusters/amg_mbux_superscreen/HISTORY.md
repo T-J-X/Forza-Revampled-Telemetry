@@ -78,3 +78,6 @@ Branch `claude/limiter-look-screen` (PR 242), part 2 of the limiter light. Lead 
 - The gear no longer pulses on the limiter, in any style.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\superscreen\`.
 - After its change panel (2026-12-23): the gap's ground and dots are drawn under the crescents and end where the gap closes, each dot in the light of its own angle (`gap_rows`, worked out once); the cells burn through the shared lamp core, 9 x 32 px in the same bed; the strip under the gear is 9 px high on the limiter; the cells start lit when the dash comes back on the limiter.
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Saira, leaning 0.28 like the real digits, for every figure, its unit and the `M`, which stands clear of the gear; the scale figures are 22 px high (were 25) and clear of the crescents. The rev figure is 46 px at y 36 (was 50 at 30), 5 px clear of the road's edge lines, and five digits are set at 0.8 of that. The speed is 58 px, 6 px lower (was 62), so that three wide digits end inside the round display. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit). A new gear stands whole on its first frame: no slide, no growth.

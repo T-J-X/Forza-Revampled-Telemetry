@@ -44,7 +44,7 @@ You send it back when:
 
 - **The counter** follows R2: blue, round, numbered from 0 to the next whole thousand over the car's maximum rpm, open at the foot. The gear sits at its centre, as on R1. `main` draws 240 degrees; the measured 270 goes on board v4.
 - **The lights** are the wheel's own: one single at each side and eight over the screen.
-- **The face** is forged carbon and the controls are gold anodised. The face is on by default; the OSD's Housing row turns it off, and everything else stays legible (TJX, 2026-11-29).
+- **The face** is forged carbon and the controls are gold anodised. The face is on by default; the OSD's row Outside frame turns it off, and everything else stays legible (TJX, 2026-11-29).
 - **The knurled rotaries** of `main` came from a misreading of R1. They stay until Lead · Design answers question 1 in `TASK.md`.
 - **The brief's lap delta and sector strip are dropped:** the game's lap data is not verified. In their place: a tunnel of rev rings, a 2.5 g friction circle, power, and a trace of throttle, brake and steering.
 - **TC and ABS lamps are derived** from throttle, brake, slip and deceleration, and are labelled as derived until the real-game check.
@@ -101,4 +101,4 @@ The blue counter with the gear in it; the ten lights over it; the forged carbon 
 
 ## Done means
 
-The shared Done rule, and: issue 95 closed with an answer for each finding; the light panel, the carbon and the gold controls beside P1 and P2 at the same size with no part that reads flatter; both views laid out for themselves; every value legible with the Housing row off.
+The shared Done rule, and: issue 95 closed with an answer for each finding; the light panel, the carbon and the gold controls beside P1 and P2 at the same size with no part that reads flatter; both views laid out for themselves; every value legible with the row Outside frame off.

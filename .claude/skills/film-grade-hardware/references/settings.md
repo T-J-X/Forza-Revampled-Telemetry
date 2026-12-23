@@ -281,6 +281,10 @@ grade 3.1 (same centre and radii), and the live Bugatti 2.6 (centre 1920,1759, r
 
 ## 12. LIBRARY GAPS (for the owner of `tools/asset-forge/src/hero/`)
 
+Closed on 2026-12-22: 1 (`img::cap_highlights`, `Ship::film`), 2 (`Scene::eye`), 3 (`across`), 4 and 5 (`hero/edge.rs`,
+`geom::cast`, `hero/lettering.rs`), 6 (`Rig::film`), 8 (`Scene::shadow_pass`, `channel` with `img::split_groups`) and 12 (the
+gate). The list stays for the reasons in it.
+
 1. No knee on `main`. `img::cap_highlights(&mut im, knee, cap)` is in commit 2e3b1a14, among others on
    `claude/orch-hypercar-aefcbe`. It uses only `srgb_decode` and `srgb_encode`, both public on `main`, so it can be copied into
    a recipe. `balance_plate` is in RECIPE only.
