@@ -2,6 +2,8 @@
 
 ## Now
 
+- 23 December, 05:35 UTC. All nine checks passed on 6f72675a, GitHub 51253562780. The release produced 24 daylight keys and 16 unchanged pointer files. Its 40 masters matched baseline104. The live gate passed all pointers and the minimum red reading across 48 checks was 3.90 to 1. Preflight flagged only the lower Track cheeks, 12, 11 and 15 flat blocks. The original fabric remained after the texture scale trials. The roll now continues down the lower sides, tapering out before the hinges. All 22 recipe tests and Clippy passed. A local 320 sample rerender of Track passed the static checks on all three keys, 3, 0 and 3 flat blocks. See masters/v42/full111, return116 and track118. The 19 legacy assets and the original ledger stay in place until hardware review.
+
 - 23 December, 05:08 UTC. All nine GitHub checks passed on a49566f4 (run 51249183751). The production recipe at 320 samples made 40 unboosted 16-bit keys. All eight static hardware sets cleared the film limits and reported room for +1.5 EV across each set of three keys. Both moving needles passed at their native light. Keep all 16 pointer keys unchanged. See masters/v42/baseline104 for the results and checksums. Apply the measured gain at export only. No live integration until review.
 
 - 23 December, 04:41 UTC. PR 268 is on main at b8fcd1c7 and included here. On 19f67d5d GitHub 51244305824 passed. In masters/v42/build89 all 17 normal and two live study images passed the updated gates. The folded lighting map matches the approved study. The sixteen red patch comparisons in build89 were at least 3.91 to 1. The earlier studio19 minimum was 3.89 across 24 comparisons.
@@ -57,7 +59,7 @@
 
 ## Next action
 
-Build all 40 keys with the new GitHub release of the recipe. Verify all 16 pointer files against the previous checksums. Check the glass and red patch at 1:1 on the full set, then send it to Asset check and Lead · Design for Stage 4.
+Regenerate the cached 40 keys with the new release. Verify the three Track files, the 37 unaffected files and the 48 red readings. Compare the film, photo 05 and plate in a single sheet and request Asset check, then Lead Design Stage 4. No live integration until those reviews pass.
 
 ## Left, in order
 

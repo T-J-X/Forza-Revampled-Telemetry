@@ -377,14 +377,18 @@ fn shell(panel: Panel, with_outer: bool) -> Mesh {
         // The open Track shell rolls away under the two cheeks. Keep
         // the upholstery tangent to the carbon at their shared line.
         // Ease out along the sill before reaching the hinge barrels.
-        let cheek = if panel == Panel::Track {
+        let (cheek, lower) = if panel == Panel::Track {
             let ramp = |v: f32| {
                 let x = v.clamp(0., 1.);
                 x * x * (3. - 2. * x)
             };
-            9.5 * ramp((dx - 605.) / 112.) * ramp((p[1] + 140.) / 135.) * ramp((185. - p[1]) / 130.)
+            let upper_roll = 9.5 * ramp((dx - 605.) / 112.) * ramp((p[1] + 140.) / 135.) * ramp((185. - p[1]) / 130.);
+            // Carry the roll down the suede as it turns under the display.
+            // The lower return fades out before the first hinge at either end.
+            let lower_roll = 13.0 * ramp((p[1] - 32.) / 81.) * ramp((dx - 587.) / 72.);
+            (upper_roll, lower_roll)
         } else {
-            0.
+            (0., 0.)
         };
         let z = 29. - dip;
         let mut row = Vec::<(f32, f32, u8)>::new();
@@ -405,7 +409,8 @@ fn shell(panel: Panel, with_outer: bool) -> Mesh {
             let blend = u + (u.powf(0.82) - u) * upper;
             // A convex arc gives a single moving reflection in the
             // twill. Its ends meet the same outer wall and inner seat.
-            let roll = cheek * 4. * u * (1. - u);
+            // Bias the crest to the outside, retaining both attachment points.
+            let roll = (cheek + lower * (1. + 0.43 * (1. - 2. * u))) * 4. * u * (1. - u);
             let h = z - 4. + crown * rise - 1.6 * blend + roll;
             let material = if under_rail && i < 2 { 1 } else { face };
             row.push(((0.005 + 0.995 * blend) * flat, h, material));
@@ -607,6 +612,27 @@ mod tests {
             }
         }
         assert!(count.into_iter().all(|n| n >= 30));
+    }
+
+    #[test]
+    fn lower_track_roll_reaches_both_corners_and_leaves_the_inner_seat_alone() {
+        let full = shell(Panel::Track, true);
+        let rim = shell(Panel::Track, false);
+        let paired = full
+            .verts
+            .chunks_exact(full.verts.len() / N)
+            .zip(rim.verts.chunks_exact(rim.verts.len() / N));
+        let mut sides = [0; 2];
+        for (row, bare) in paired {
+            assert_eq!(&row[18..], &bare[1..]);
+            let [x, y, _] = row[0];
+            if x.abs() > 652. && (120.0..160.0).contains(&y) {
+                let rise = row[10][2] - 0.5 * (row[2][2] + row[18][2]);
+                assert!((15.0..24.0).contains(&rise), "{x} {y} {rise}");
+                sides[usize::from(x > 0.)] += 1;
+            }
+        }
+        assert!(sides.into_iter().all(|count| count >= 10));
     }
 
     #[test]
