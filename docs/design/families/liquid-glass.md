@@ -19,7 +19,7 @@ On OLED black, clear glass shows only where its edges mirror a light; studio pho
 - One piece per instrument, each its own zone in the `Geom` table, with its rise and base. No backing panel.
 - Numerals sit where their lens tilts less than 22°. The studio leaves a 44° cone round the viewer dark (a face tilted θ mirrors the direction 2θ off the view axis), so faces tilted under 22° mirror black and no reflection crosses a numeral. The pilot unit-tests this from the profile, and its recipe from the studio's lights.
 - Pieces at rest stand at least 3 blend lengths apart, so drawing them separately does not show. A smooth union bulges by k ln(1 + e^(−gap/k)), and two pieces touch at k = gap / (2 ln 2).
-- The strobing shift strip is at most 42 px tall.
+- What flashes on the limiter is at most 42 px on its longest side, its glow included (RL13).
 - See the pilot's zone table (the top of its `mod.rs`) for a worked cockpit and hood layout.
 
 ## Materials and light
@@ -32,14 +32,14 @@ On OLED black, clear glass shows only where its edges mirror a light; studio pho
 ## Type and colour
 - Gear `display` 700 (Saira Condensed); speed Saira 500 with tabular figures; values Saira 400; labels and units Titillium Web 600 caps, at least 22 px.
 - Brightness follows the rank: the gear is the brightest thing on the dash, the lit shift lights bloom, the rev ribbon burns at half strength with a full-strength head, secondary data (power, boost, rpm) is at 86% of the ink, and the parts that never change (labels, units, the logo) stay at or under the tokens' 20% luminance cap for static parts (`motion.idle.staticLumaMaxPct`), which still leaves a label 4.8:1 on black. Dim them by their light (`Color::intensity`), not their alpha: the overlay blends coverage in encoded space, so a label at 22% alpha on nothing shows at about 3%.
-- Palette roles: `primary` is the ribbon and the light rig's lean, `shift` is the limiter strobe (default violet `#978DFC`), `warning` is the redline and the hot bead. A numeral's colour never changes on the limiter.
+- Palette roles: `primary` is the ribbon and the light rig's lean, `shift` is the light at the shift point, never the limiter's (default violet `#978DFC`), `warning` is the redline, the hot bead and a strip on the limiter. A numeral's colour never changes on the limiter.
 
 ## Motion and signature moments
-- **Shift and limiter are two states** (tokens `revStages.doc`, rev-limiter spec RL4–RL7): at the shift point the shift strip takes a steady shift light, with no strobe and no breath, released 120 rpm under the shift point; only on the limiter (`Signals::on_limiter`) does it strobe (10 Hz), on a clock that starts on the limiter so its first 50 ms are lit, and there its pieces fuse into one bar of glass. The shipped LiquidGlass still strobes from the shift point until it moves to the split in its own thread (`ShiftLights::update_split`). The steady cue is the bead: its light turns white with a warning halo. Every readout holds its digits by hysteresis (`fh6_kit::Hysteresis`, as the speed does), because the engine bounces about 50 rpm a frame on the limiter and a plain rounded readout flickers.
+- **Shift and limiter are two states** (tokens `revStages.doc`, rev-limiter spec RL4–RL7): at the shift point the shift strip takes a steady shift light, with no strobe and no breath, released 120 rpm under the shift point; only on the limiter does it turn red, steady, and there its pieces fuse into one bar of glass, while a white core flashes in the one or two lamps nearest the gear (10 Hz, on a clock that starts on the limiter, so its first 50 ms are lit; a breath or steady by the driver's choice; `common::shift::LimiterLamps`). The steady cue is the bead: its light turns white with a warning halo. Every readout holds its digits by hysteresis (`fh6_kit::Hysteresis`, as the speed does), because the engine bounces about 50 rpm a frame on the limiter and a plain rounded readout flickers.
 - **Upshift:** a ripple runs out through the rim of the gear lens and wobbles its reflections; the numeral stays still for the glance that confirms the shift.
 - **Braking:** the side pieces reach for the centre piece and fuse with it, on the tokens' slosh spring.
 - **Show:** materialise over 200 ms by growing the thickness, never the opacity. **Hide:** 1 frame (the host).
-- **Reduced flash:** the strobe becomes a breath, and the ripple and other transient light are left out.
+- **Reduced flash:** the flash becomes a breath, and the ripple and other transient light are left out.
 
 ## Views
 Cockpit and hood. On the hood the scrim is off, so the black cores do the work of keeping numerals readable over a bright bonnet.
@@ -47,7 +47,7 @@ Cockpit and hood. On the hood the scrim is off, so the black cores do the work o
 ## Do / Don't
 - Do draw every light first and all the glass in one `LayerOptions::glass(0.0)` layer: it bends the scene as it was when the layer began, and one layer keeps the pass count low.
 - Do use `Color::intensity` for segmented light (opaque, so joints do not double up) and radial gradients for halos on black (`p.glow` stops at 3 sigma, which shows as a square edge).
-- Don't let the ribbon or the bead outshine the gear; don't strobe anything but the shift strip.
+- Don't let the ribbon or the bead outshine the gear; don't flash anything but the limiter's one piece.
 
 ## Assets
 The family's ComfyUI and Blender assets are environment, caustic and normal maps only (CLUSTER_PROMPT asset rules): no texture inside the glass. The pilot's are the Blender studio map with a ComfyUI panorama on its cyclorama, and a caustic ray traced in its recipe (SDXL could not draw one that tiles).

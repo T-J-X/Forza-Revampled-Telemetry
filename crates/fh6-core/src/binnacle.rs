@@ -29,11 +29,29 @@ pub struct DashFace {
     pub own_case: bool,
 }
 
-/// Whether `cfg` hides the factory dials in full, under a plate of carbon or black: only then does
-/// the dash stand on the plate. Through a thinner scrim the driver wants to see the car's.
+/// Whether `cfg` hides the factory dials in full, under a plate of carbon or black: only then is the
+/// dash set into the plate. Over a display that is only dimmed it keeps its own place.
 #[must_use]
 pub fn dials_covered(cfg: &AppConfig) -> bool {
     cfg.oem_dash_style.is_plate() && cfg.oem_dash_opaque_pct >= 100
+}
+
+/// How dark a dimmed display is at the least while a dash stands over it: black, but for a rest that
+/// 8 bits round away. At 70% black the car's speed still stands between ours, and at 95% the
+/// Subaru's numerals stood at 5 of 255 levels between a Porsche's bezels. With the screen in HDR
+/// mode Windows blends in linear light, where 95% black leaves 63 of 255 of white and 99% still 25
+/// (change panel, 2026-12-23).
+pub const DIM_LEAST: f32 = 0.999;
+
+/// The black over the car's display under a dash, for a cover of `strength` (0 to 1): from
+/// [`DIM_LEAST`] just above 0 to all of it at 1. 0 stays 0: no cover.
+#[must_use]
+pub fn dimmed(strength: f32) -> f32 {
+    if strength > 0.0 {
+        DIM_LEAST + (1.0 - DIM_LEAST) * strength.min(1.0)
+    } else {
+        0.0
+    }
 }
 
 /// Where a dash sits in a binnacle.
@@ -118,6 +136,20 @@ mod tests {
     };
     /// The bottom of the default safe zone on a 4K screen.
     const LOWEST: f32 = 2120.0;
+
+    #[test]
+    fn a_dimmed_display_is_never_lighter_than_nothing_can_be_read_on() {
+        assert_eq!((dimmed(0.0), dimmed(-1.0), dimmed(f32::NAN)), (0.0, 0.0, 0.0));
+        assert_eq!((dimmed(1.0), dimmed(7.0)), (1.0, 1.0));
+        // White under it stays below 4 of 255, blended in linear light too.
+        assert!((1.0 - dimmed(0.01)) * 12.92 * 255.0 < 4.0);
+        let steps = (1..=100).map(|pct| dimmed(pct as f32 / 100.0));
+        let mut before = DIM_LEAST;
+        for black in steps {
+            assert!(black > before && black <= 1.0, "{black} after {before}");
+            before = black;
+        }
+    }
 
     /// The dash's glass (or case) on the screen.
     fn glass(face: &DashFace, at: Inset) -> (f32, f32, f32, f32) {
