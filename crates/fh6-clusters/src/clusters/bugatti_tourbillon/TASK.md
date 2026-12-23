@@ -2,6 +2,8 @@
 
 ## Now
 
+- 23 December, 06:22 UTC. GitHub 51261905590 compared 392 stills against c76330f9 and returned only the four Tourbillon references. I inspected idle, cruise, redline and braking. Each 768 x 329 result is identical to the 97b89c32 film sample in every channel, including all visible lettering. The instrument occupies 504 x 265 px at this size. These four replace the stale placeholders that failed the fit check in 51261886441. The isolated board exports separately verify the selected TJX mark, both frame choices and eight states. All sixteen match their sources exactly.
+
 - 23 December, 06:02 UTC. The shared lettering and TJX mark landed together on main at c76330f9. The same 29 film PNGs now run on that base. The frame switch retains the three dial seats when the housing is off. A local combined preview confirmed that the four 97b89c32 reference candidates fixed the old placeholder extent in the fit test, with 17 cases passing. Redraw against this head for the TJX mark.
 - The original eight PNGs and seven packed scenes were checked on Drive. See review/codex/film-native129 for the matched photo and film sheets, rims at 3×, plain readout comparison and blur results. The old and new speed and gear samples agree. In the v3.0a proof the shift changes 8,112 pixels and the limiter changes a single 15 by 25 patch in both layouts. Speed passes at 5.5 to 7.1. The small gear reads 3.5 to 4.2 against the general target of 7. Some unit readings fall below 2.5. Keep the master art and evaluate the live type separately. Flag the initial left rim measurement and bridge highlight for Asset check.
 - TJX, 23 December. Keep the original 5K Blender renders, every finish and Digital Obsidian. The eight 5760 × 2240 masters and the packed scenes are in the dash archive (see SKILLS.md). The lighting trials in study2 are excluded. The aluminium casting stays on by default.
@@ -15,7 +17,7 @@
 
 ## Next action
 
-Regenerate the four stills from the merged lettering and Tourbillon branch with the GitHub golden job. Compare the typed window, gear, unit, current TJX mark and all hardware to the v3.0a packet. The Penpot proof is in boards/v3.0a. Inspect and record any changes before adopting reference images.
+Verify the new fit test and the 392 reference stills on the same head. Ask for Asset check on the original materials and take the gear and unit readings through a separate readability study before any change to the live type. Keep the 5K sources and existing print intact.
 
 The four previous stills are under `renders/2026-12-23_frame_on_off`. See `review/codex/code-71d5306c` for the same-size comparisons. Continue item 11 with Asset check and board v3.0a. Then regenerate and inspect the four goldens, finish item 8 and run the panel once. Follow `look/tjx_2026-12-22/ORDER.md` before the generic film guidance.
 
