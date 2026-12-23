@@ -186,25 +186,44 @@ impl Panel {
     }
 }
 
-/// A cover above a separate dark panel. Seat both pieces a little way
-/// under the wall. The lip is opaque and casts its shadow through the
-/// front glass. The pigments of the back sheet stay below specular light.
-/// The two solids have a small air gap rather than coincident faces.
+/// The narrowest cheeks reserve at least 63 percent of the moulding for trim.
+fn seat_width(folded: bool, span: f32) -> f32 {
+    (if folded { 4.1 } else { 4.8_f32 }).min(span * 0.37)
+}
+
+/// Follow each local edge of the opening.
+/// A 1.6 px allowance scaled to the cockpit roof showed 0.62 px beyond
+/// the bare rim. Limit each overlap by the local land. At the oblique
+/// shoulders, measure the width perpendicular to the lip.
+fn seated_sheets(panel: Panel) -> [super::Outline; 2] {
+    let folded = panel == Panel::Strip;
+    let out = boundary(&panel.edge(false), N);
+    let window = boundary(&panel.edge(true), N);
+    let step = if folded { 2 } else { 4 };
+    let mut backing = Vec::with_capacity(N / step);
+    let mut glass = Vec::with_capacity(N / step);
+    for j in (0..N).step_by(step) {
+        let start = inside(&window, j, folded);
+        let [ax, ay] = inside(&window, (j + N - 1) % N, folded);
+        let [bx, by] = inside(&window, (j + 1) % N, folded);
+        let span = distance(start, out[j]).max(1.);
+        let land = mix(start, out[j], seat_width(folded, span) / span);
+        let (dx, dy) = (bx - ax, by - ay);
+        let cross = (land[0] - start[0]) * dy - (land[1] - start[1]) * dx;
+        let width = cross.abs() / dx.hypot(dy).max(1e-6);
+        backing.push(mix(start, land, (1.6 / width.max(1e-6)).min(0.69)));
+        glass.push(mix(start, land, (0.9 / width.max(1e-6)).min(0.56)));
+    }
+    [super::Outline { points: backing }, super::Outline { points: glass }]
+}
+
+/// The dark back sheet sits below a separate cover. The opaque lip
+/// casts a shadow through the glass. Leave a small air gap.
 fn display_stack(scene: &mut super::Scene, panel: Panel) {
-    let outline = boundary(&panel.edge(true), 1024);
-    let mid = if panel == Panel::Strip { 124. } else { 0. };
-    let sheet = |extra: f32| super::Outline {
-        points: outline
-            .iter()
-            .map(|&[x, y]| {
-                let h = if panel == Panel::Strip { 50. } else { 210. };
-                [x * (1. + extra / 650.), mid + (y - mid) * (1. + extra / h)]
-            })
-            .collect(),
-    };
+    let [backing, window] = seated_sheets(panel);
     scene.add(Part::extrude(
         "lcd_black_matrix",
-        sheet(1.6),
+        backing,
         panel.floor() - 1.6,
         1.6,
         0.32,
@@ -219,7 +238,7 @@ fn display_stack(scene: &mut super::Scene, panel: Panel) {
         .set("ior", 1.52)
         .set("film_nm", 107.)
         .set("film_ior", 1.38);
-    scene.add(Part::extrude("cover_glass", sheet(0.9), 0.7, 3.5, 0.45, ar));
+    scene.add(Part::extrude("cover_glass", window, 0.7, 3.5, 0.45, ar));
     if matches!(panel, Panel::Cockpit | Panel::Compact) {
         super::instruments::fit(scene, panel.floor(), panel == Panel::Compact);
     }
@@ -292,7 +311,7 @@ fn shell(panel: Panel, with_outer: bool) -> Mesh {
         let top = if folded { p[1] < 145. } else { p[1] < -12. };
         let dip = side.powi(2) * if folded { 11. } else { 16. };
         let length = distance(p, e).max(1.);
-        let trim = (if folded { 4.1 } else { 4.8_f32 }).min(length * 0.37);
+        let trim = seat_width(folded, length);
         let flat = (length - trim) / length;
         // The material seam can be sharp. The surface and its tangents
         // continue through it, otherwise a key light cuts a stripe in the cheek.
@@ -662,6 +681,57 @@ mod tests {
             }
             for m in &parts[0].mats {
                 assert!(!matches!(m.v["kind"].as_str(), Some("carbon" | "leather")));
+            }
+        }
+    }
+
+    #[test]
+    fn the_backing_and_glass_end_inside_the_bare_lip_even_between_vertices() {
+        // Signed clearance to the nearest point of the actual wall.
+        // Sample both the wall and the interpolated sheet at all stations.
+        fn clearance(p: Point, ring: &[Point], i: usize) -> f32 {
+            let mut best = f32::INFINITY;
+            for j in i + N - 24..=i + N + 24 {
+                let a = ring[j % N];
+                let b = ring[(j + 1) % N];
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let (x, y) = (p[0] - a[0], p[1] - a[1]);
+                let t = ((x * dx + y * dy) / (dx * dx + dy * dy).max(1e-8)).clamp(0., 1.);
+                let d = distance(p, mix(a, b, t));
+                if d < best.abs() {
+                    best = if x * dy > y * dx { -d } else { d };
+                }
+            }
+            best
+        }
+        for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
+            let mesh = shell(panel, false);
+            let stride = mesh.verts.len() / N;
+            let wall = |j: usize| {
+                mesh.verts
+                    .chunks_exact(stride)
+                    .map(|s| [s[j][0], s[j][1]])
+                    .collect::<Vec<_>>()
+            };
+            let outer = wall(0);
+            let opening = wall(stride - 1);
+            for (sheet, (min_in, min_out)) in seated_sheets(panel).into_iter().zip([(0.58, 0.30), (0.47, 0.42)]) {
+                let points = sheet.points;
+                let n = points.len();
+                let step = N / n;
+                for i in 0..N {
+                    let v = mix(
+                        points[i / step],
+                        points[(i / step + 1) % n],
+                        (i % step) as f32 / step as f32,
+                    );
+                    let margin = clearance(v, &outer, i);
+                    let overlap = -clearance(v, &opening, i);
+                    assert!(
+                        margin >= min_out && overlap >= min_in,
+                        "{panel:?} station {i} overlap {overlap}, margin {margin}"
+                    );
+                }
             }
         }
     }

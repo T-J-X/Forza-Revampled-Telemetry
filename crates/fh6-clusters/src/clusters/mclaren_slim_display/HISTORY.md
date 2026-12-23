@@ -105,3 +105,7 @@ Run 51200205929 passed on 4976623b, including the new red match. Photo 05 and th
 ## Housing switch study, 23 December 2026
 
 The layout helper correction passed GitHub run 51207262398. Message 361 confirmed the outer housing switch on every panel and through the fold. The four paired boards share 1,890,556 identical interior pixels. All eight Penpot exports matched the source colours. The folded brow study gave 2.9 above the red emitter with carbon and 3.6 with only the seat. Message 370 records this risk for the material check. The seat takes 14 stations from the original cross section and adds a vertical side at its outer land. The physical comparison remains open.
+
+## Checking the edge of the back sheet, 23 December 2026
+
+The seat in 254d5b39 matched at every station and all nine GitHub checks passed. The independently scaled polariser still showed outside that seat. Both layers now follow the local land. A new test checks the glass and backing polygons, including the straight spans between vertices. All 15 assembly checks and Clippy passed. The four housing pairs and their earlier sources went to the private Drive backup in message 394.

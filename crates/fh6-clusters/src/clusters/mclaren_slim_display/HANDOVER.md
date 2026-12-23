@@ -2,6 +2,8 @@
 
 ## Status on 23 December 2026
 
+The first rim pass 254d5b39 is green. Use the later seated_sheets for all renders. They correct the backing visible past the outer edge of the bare bezel. Verify the fitted plate after lighting and before mounting it. The first two design archives are in the private master backup per message 394.
+
 6502db09 passed all GitHub checks. Message 361 approved the Housing row for this dash. The working recipe adds four parallel rim sets. Switch the complete sets in place, including the open and folded faces during the turn. Keep the dial and black lip on the screen. Show both modes at full size with the plate request. The housing study lives under boards/v4_2_codex/seating361C. See TASK.md for progress on light and the folded carbon rail.
 
 4976623b passed GitHub run 51200205929 with 58 local LCD tests. The later change to the shell restores the lower folded rail to woven carbon under the clear coat. It passed 12 local assembly tests. Keep the studio drawings of the old shell only for comparing light. Check a second render of the new face against photo 05 and the film.

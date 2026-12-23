@@ -2,6 +2,8 @@
 
 ## Now
 
+- 23 December, 01:16 UTC. The 254d5b39 housing set passed all nine jobs in GitHub run 51213585061. A subsequent outline check found a backing overhang on all four bare seats. Each layer now follows the lip. The exact geometry test passed at 4,096 sections per panel with the other 14 assembly checks and Clippy. See masters/v42/seat_check/fit.png and seat-clearance.json. Use this new outline on the first studio rerender.
+
 - 23 December, 00:57 UTC. All 14 assembly tests and the asset-forge Clippy check passed. The dressed and bare mesh share 229,376 identical seat positions. The 176-file housing archive under masters/design passed readback. Message 361 covers the shared switch when the mounted code is wired.
 
 - 23 December, 00:49 UTC. GitHub run 51207262398 passed on 6502db09. This recipe adds four rim-only sets on the same glass and backing. Keep the 5eaaab9a studio pictures for lighting only. Compare the new shell, both switch positions and the changed folded sill on the same rig. No final render before the shared film work reaches main.

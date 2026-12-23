@@ -19,6 +19,8 @@ Use the film alongside photo 05. The ring plate belongs to the cockpit. Use the 
 
 ## Housing comparison, 23 December
 
+Check the assembled polariser and glass against the outside edge of every bare bezel. A centred scale of the black sheet left 0.62 px above Sport, 0.11 px at Track, 0.14 px on the strip and 0.41 px around Compact. Limit the overlap to 69 percent of each local land for the backing and 56 percent for the glass. Sample every second station on the fold and every fourth elsewhere. Read seat-clearance.json in masters/v42. The tightest black margin is 0.316 px on the fold, the glass has 0.442 px. Retain the interpolation test as well as the vertex checks.
+
 The dressed sets are binnacle, track, cowl and compact. The seated versions carry the same stem with _rim appended. They use the same 4096 sections and the last 14 vertices per section. The reveal rises vertically from the back to the satin land. No alpha cut is needed. Use the normal look study for the dressed pieces, rim-look for the seats. Each writes to scratch only. The set without a selection produces both families and the two needles.
 
 The verified drawing is seating361C. Inspect the four *-one.png files, edge.png, readme.md and carbon/sweep.csv. On the folded strip the area above the red light measured 2.9 with carbon and 3.6 with the seat alone. The larger area including both edges gave 2.6 and 2.9. Keep the emitter fixed. Compare that area in both actual keys and check the dimmed car behind each housing choice. Include both sizes of evidence with the request to Lead Design.
