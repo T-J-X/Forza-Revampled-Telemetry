@@ -14,6 +14,10 @@ const SLIDE: (f32, f32) = (4.0, 10.0);
 /// The same for the speed (m/s): the slip angle means nothing at walking pace.
 const ROLLING: (f32, f32) = (5.0, 8.0);
 
+/// The widest the axles part (m), at forty degrees: past it a car spins, and the trails would
+/// leave the road that is drawn for them.
+const WIDEST: f32 = 10.4;
+
 /// Metres between the lamps of the front and of the rear axle across the road, on the drawing:
 /// `6 x L x sin(slip)`, signed as `slip` (rad).
 #[must_use]
@@ -21,7 +25,7 @@ pub fn axle_split(slip: f32, speed: f32) -> f32 {
     let (slip, speed) = (finite_or(slip, 0.0), finite_or(speed, 0.0));
     let slides = smoothstep(SLIDE.0, SLIDE.1, slip.abs().to_degrees());
     let rolls = smoothstep(ROLLING.0, ROLLING.1, speed);
-    EXAGGERATION * WHEELBASE * slip.sin() * slides * rolls
+    (EXAGGERATION * WHEELBASE * slip.sin()).clamp(-WIDEST, WIDEST) * slides * rolls
 }
 
 /// Half the road's width (m): a pass at walking pace, a motorway at 46 m/s, and in a slide both
@@ -125,14 +129,8 @@ mod tests {
 
     #[test]
     fn a_slide_parts_the_axles_by_six_times_the_wheelbase_times_its_sine() {
-        // 2.7 m of wheelbase: the real offsets are 0.469, 0.923, 1.350, 1.909 and 2.700 m.
-        for (deg, metres) in [
-            (10.0f32, 0.469),
-            (20.0, 0.923),
-            (30.0, 1.350),
-            (45.0, 1.909),
-            (90.0, 2.700),
-        ] {
+        // 2.7 m of wheelbase: the real offsets are 0.469, 0.923 and 1.350 m.
+        for (deg, metres) in [(10.0f32, 0.469), (20.0, 0.923), (30.0, 1.350)] {
             let split = axle_split(deg.to_radians(), 20.0);
             assert!(
                 (split - 6.0 * metres).abs() < 0.006,
@@ -144,6 +142,11 @@ mod tests {
 
     #[test]
     fn no_slide_shows_at_walking_pace_or_in_a_normal_bend() {
+        // Past some forty degrees the picture says no more: the trails stay on the drawn road.
+        let most = axle_split(1.5, 20.0);
+        assert!((10.0..=10.5).contains(&most), "{most}");
+        assert!(half_width(20.0, most) + 0.5 * most <= 12.9);
+        assert_eq!(axle_split(-1.5, 20.0), -most);
         assert_eq!(axle_split(0.6, 4.9), 0.0);
         assert_eq!(axle_split(3.0f32.to_radians(), 30.0), 0.0);
         assert_eq!(axle_split(f32::NAN, 30.0), 0.0);

@@ -199,12 +199,18 @@ pub struct Place {
     pub rear: f32,
     /// Display luminance of the brightest lit road here.
     pub peak: f32,
+    /// Cover of the lamp lines, which stay when the surfaces are gone, 0..=1.
+    pub film: f32,
+    /// Display luminance of the brightest lamp line here.
+    pub line: f32,
     /// Light on a surface that faces the lamps, as the film takes it, shift and direction in.
     open: f32,
     /// The same without the shift, straight at the lens: what falls on the hillside.
     plain: f32,
     /// A narrow road's stones stand closer to the lamps.
     close: f32,
+    /// The lamps' light by itself.
+    light: f32,
     /// How far ahead of the beam the road bends, + to the left.
     turn: f32,
     /// Stop light on what stands beside the road.
@@ -232,6 +238,9 @@ impl Place {
         red: 0.0,
         rear: 0.0,
         peak: 0.0,
+        film: 0.0,
+        line: 0.0,
+        light: 0.0,
         open: 0.0,
         plain: 0.0,
         close: 1.0,
@@ -272,6 +281,9 @@ impl Place {
             red: glow * dark * light.max(0.45),
             rear: brake * dark * light,
             peak: behind.peak,
+            film: (film / 0.06).min(1.0),
+            line: behind.lamp,
+            light,
             open: light * gain * way,
             plain: light * way,
             close: (4.0 / finite_or(shot.half, 4.0).clamp(2.2, 20.0)).powf(0.7),
@@ -320,6 +332,12 @@ impl Place {
             let c = lit[i] + stop[i] * (1.0 - lit[i].min(1.0));
             (c * (1.0 - self.shift) + self.colour[i] * dim) * self.left
         })
+    }
+
+    /// Cover of the hatching between the two trails of a slide.
+    #[must_use]
+    pub fn hatch(&self) -> f32 {
+        self.seen * self.slide * (1.044 * self.light.max(0.55)).min(1.0)
     }
 
     /// The hillside beside the road, facing the lens.
@@ -624,6 +642,36 @@ mod tests {
                 all_near(&[l.white, l.hot, l.ember, l.stop, l.glow], &want, &at("lamps"));
             }
         }
+    }
+
+    /// For each of [`CASES`]: cover and brightest line of the lamps, and the cover of the slip's
+    /// hatching.
+    const LINES: [[f32; 3]; 8] = [
+        [1.0, 0.94752, 0.0],
+        [1.0, 0.93656, 0.0],
+        [1.0, 0.90698, 0.0],
+        [1.0, 0.88108, 0.8],
+        [1.0, 0.83085, 0.89945],
+        [1.0, 0.75886, 0.43198],
+        [1.0, 0.72272, 0.0],
+        [1.0, 0.72001, 0.0],
+    ];
+
+    #[test]
+    fn the_lamps_and_the_hatching_cover_as_much_as_on_the_board() {
+        for (c, want) in CASES.iter().zip(LINES) {
+            let look = Look {
+                shift: c.shift,
+                limiter: c.limiter,
+                colour: VIOLET,
+            };
+            let p = Place::new(&shot(c.shot), &Fall::new().at(c.back), c.facing, c.shows, &look);
+            all_near(&[p.film, p.line, p.hatch()], &want, &format!("{} m back", c.back));
+        }
+        // The film runs out and the frame ends: the lamps go last of all.
+        let end = Fall::new().at(CAP as f32 * STEP - 5.0);
+        let p = Place::new(&shot(PLAIN), &end, 0.5, 1.0, &CRUISE);
+        assert!(p.film < 1.0 && p.film > 0.0 && p.film >= p.seen, "{p:?}");
     }
 
     #[test]
