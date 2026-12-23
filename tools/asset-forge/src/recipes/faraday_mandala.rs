@@ -165,7 +165,7 @@ const LOW_LIGHT: f32 = 1.27;
 /// Exposure of the plates (stops). Every metal has its measured reflectance and the lights are those of
 /// TJX's film; this is what brings the plates down to the 20% a static part may show. At -4.5 the body lay
 /// at half the film's light (look 2, `beside_film.py`).
-const EXPOSURE: f32 = -3.96;
+const EXPOSURE: f32 = -4.14;
 /// The film's product table: how much further out every light of [`Rig::hero`] stands, so that it lies
 /// evenly over the whole dash (the Bugatti recipe, `ec65a6fa`, l.978).
 const SPREAD: f32 = 2.2;
@@ -176,11 +176,12 @@ const FRONT: (f32, f32) = (30.0, 0.24);
 /// distance (local px), length and width, power. They stand so near that the metal under them is bright
 /// and fades along the housing: lit from afar alone, a level face shows one value. Weighed one by one
 /// beside TJX's film: there the housing's outer 20 px have .135 on the left and .109 on the right, its
-/// upper edge falls from .18 at the left end to .04, and its faces lie at about .04.
+/// upper edge falls from .18 at the left end to .04, and its faces lie at about .04. Weigh them on a
+/// Blender render: `--sketch` shows the metal beside so near a lamp up to three times too dark.
 const HOUSING_LIGHTS: [(&str, [f32; 3], [f32; 2], f32); 5] = [
-    ("pod_l", [-176.0, 13.0, 920.0], [600.0, 400.0], 5.0),
-    ("edge_t", [-125.0, 40.0, 850.0], [700.0, 400.0], 1.15),
-    ("edge_b", [160.0, 20.0, 750.0], [500.0, 300.0], 1.8),
+    ("pod_l", [-176.0, 13.0, 920.0], [600.0, 400.0], 1.2),
+    ("edge_t", [-125.0, 40.0, 850.0], [700.0, 400.0], 1.04),
+    ("edge_b", [160.0, 20.0, 750.0], [500.0, 300.0], 0.72),
     ("edge_r", [-4.0, 14.0, 900.0], [500.0, 120.0], 1.0),
     ("arm_r", [0.0, 39.8, 468.6], [320.0, 150.0], 0.12),
 ];
@@ -1049,7 +1050,7 @@ mod tests {
         let far = (FRAME[2] - FRAME[0]) * 2.2 * SPREAD;
         assert!((s.rig.lights[0].dist - far).abs() < 1.0);
         let power = |name: &str| s.rig.lights.iter().find(|l| l.name == name).map_or(0.0, |l| l.power);
-        assert!(power("pod_l") > 2.0 * power("edge_r") && power("edge_r") > 0.0);
+        assert!(power("pod_l") > power("edge_r") && power("edge_r") > 0.0);
         // The pane over the glass and the housing's own lights stay put while the key turns with lateral G.
         for (light, turns) in [("key", true), ("front", true), ("pane", false), ("pod_l", false)] {
             let rigs = s.rigs();
