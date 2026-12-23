@@ -78,7 +78,7 @@ Run as `fh6-visual-review` steps 1 to 6 with the six-lead panel (TJX, 2026-11-29
 ## Changes from the real display and from the brief
 - No bottom band (fuel, range, time, temperatures, telltales, the R N D P stack) and no assistance icons: no telemetry. The space goes to the logo zone.
 - No maker's mark: the logo zone shows the car's brand or the driver's custom name.
-- No upshift strip (TJS 09:52); the shift cue is the walls in the red gate, which burns steady. Nothing strobes.
+- No upshift strip (TJS 09:52); the shift cue is the walls in the red gate, which burns steady. Nothing strobes. (Until 2026-12-22; see "Limiter look" below.)
 - Speed bolder and larger than the real thin numeral (TJS 09:12).
 - `M` tag in the palette's primary, not literal yellow.
 - The catalog brief's round rev counter with wings is the first-generation display; the second generation (the target) is the tunnel, so the tunnel wins (CATALOG: "where the frames and this brief disagree, the frames win").
@@ -224,3 +224,124 @@ Six fresh project agents and the checker, once, with the fixed brief of `referen
 - `cargo test --workspace`: 50 `test result: ok` lines, 0 `FAILED`, 0 panics (includes `dash_gates` 10 passed, `review_panel_gate`, and the dash's 11 unit tests).
 - `cargo clippy --workspace --all-targets -- -D warnings`: `Finished dev profile`, no warning.
 - `cargo fmt --all -- --check`: exit 0.
+
+## Car-aware revs adoption (2026-12-15)
+
+Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shipped dashes adopt car-aware revs, merged at 8cf4f0a3). The dash's marks now follow `Signals::shift_rpm`, `limiter_rpm`, `on_limiter`, `top_gear` and `no_shift_cue` (the rev-limiter spec, `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`); the form is unchanged (the golden rule: no device the reference lacks).
+
+- The red gate starts at the car's shift point (`sig.shift_rpm`, RL15; the scale's measured share only when no shift point is known) and releases 120 rpm under it (tokens' hysteresis, was 100); under `no_shift_cue` only the limiter lights it.
+- Form unchanged. Goldens rewritten on lavapipe: all four (`AmgMbuxSupersport_01`..`04`: the red gate's start mark moves to 8,439 rpm). Crop pairs: `D:\FH6\dashes\amg_mbux_supersport\review\revs-adopt\`.
+- Owed (spec 6.x form items, not done): the cap flare and grey past the limiter. The gear's shift cue came with the limiter look.
+- Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
+- Order: the code came first. No Penpot board was drawn before it; Lead · Design's R0 passed on finished frames on 2026-12-22 at 11:03 UTC, and the six-lead panel is the change panel below. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
+- The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look` (PR 222), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. The numbers are those of the build after the change panel (next section).
+
+- **Shift:** the ring round the gear (11 px, its outer edge where the board has it), the frame's rim and the gear burn white, steady. The white is the AMG family's shift colour, never the car brand's. In the top gear nothing turns white at the shift point; on the limiter the gear does, as in the other gears.
+- **Limiter:** ring and rim turn red, the slot between the walls and the rim fills with red dots, and one cell a side, in the same dots, flashes white-hot at the limiter mark, as the driver chose: strobe, breath or steady. While the throttle is above half the walls rest where the engine's bounce peaks. All else holds for 0.5 s after the last limiter frame.
+- **Red end of the scale:** as on the GT 63, a thin line with a tick at both ends, from the car's live shift point to the last tick. Where the two stand closer than 12 px the shift point has no tick of its own and the line runs into the last one, so the red zone shows on every car (RL15; Lead · Design, 20:06 UTC); under 5 px, a shift point set almost at the limiter, only the last tick is left.
+- **Everywhere:** the tips of the fire burn deep orange, never red, and fade out.
+- **R0:** the board passed at 13:58 UTC ("five times yes"), the frames from the code at 14:34 UTC ("Three times yes"). Both are in `D:\FH6\orchestrators\reviewers\limiter-style\board\supersport_review_lead-design\FINDINGS.md`.
+- **Flash audit, 60 Hz:** the held limiter is a yes at the OSD's sizes 1.0, 1.1 and 1.4: 4,524 px flash, none of them red, and the worst 10-degree field holds 1,623 px² of 21,526 at 1.0, 1,452 of 17,790 at 1.1 and 1,131 of 10,982 at 1.4. That is the two cells, 29 x 35 px each with their glow, and the lane dashes, which run with the road speed (four areas of 681, 680, 458 and 457 px). Lit against dark the cells read 4.7:1 and 4.8:1 at the glance gate. Bounces of 3, 5 and 8 percent: 6,082, 5,317 and 5,719 px; the worst field at 1.4 holds 1,537 of 10,982 px². The tool's overall no in the 8 percent bounce is the power figure's height, 46 px against 42: figures go on telling the truth. The fall after it moves 17,165 px once; the tool says no there too, 100 px high against 42, as before the look, and the worst field holds 7,217 of 21,526 px². In Breath and Steady nothing of the look flashes; the lane dashes do, 2,293 px, the worst field 1,140 px². Flashes within one second: NOT ASSESSED, no run is long enough. The frames were drawn from the fixes' code (845a2d5f); the commits after it change the red end only.
+- **Light of the whole frame:** rest 48.2k, build-up 52.1k, shift 68.9k, limiter 64.0k lit and 62.8k dark. The shift is the brightest.
+- **Glance gate:** gear 17.9:1 (14.3 in the top gear, 13.5 in the cruise), speed 12.4 to 12.9:1, torque 5.1 to 6.0:1, power 5.0 to 5.4:1, in the cruise 6.1 to 6.4:1; the ring round the gear 10.2:1 and 11.1:1 at the shift and 3.5:1 and 3.6:1 on the limiter, where a graphic needs 3:1.
+- **Parts that stand still** (`static`): in six pictures of a3b8f08a 11 areas are over 0.20, all of them live arcs and figures that stood still; in nine states of 65874b0a (the panel's checker) three areas of 30 px together, strokes that several digits share.
+- **`limiter_rpm`** is the packet's `EngineMaxRpm` until the real-game check shows where the game cuts in.
+- **Frames:** `D:\FH6\archive\limiter-look\_panel_f\` (stills and `revs_motion`; `_breath`, `_steady`; `_red` in the Porsche's colours; `_low`, `_seven` and `_high` for cars of 4,500, 7,000 and 18,000 rpm), audits in `_audit\`. The final stills are in `D:\FH6\archive\limiter-look\_final_d8d17f39\`.
+- **Goldens:** all four are drawn again, with Lead · Design's yes.
+- **Left for board v6:** the last figure's place on the lit cell, the jets' tips, the fire's foot at rest, the upshift rings in the shift colour, the scale past the limiter, a label close under the shift point, the red band's tip, which does not fade with the fire, the top 50 px of the edge light, pale grey-pink on the limiter, and the 18 on an 18,000 rpm car, half on the yellow wall at the shift.
+
+## Change panel: car-aware revs (2026-12-22)
+
+Two changes in one sitting: the car-aware revs (merged 2026-12-16) and the limiter look. The six seats (design director, HMI/UX, research scout, technical artist, Rust systems, QA) looked at 65874b0a at the same time, then the checker, once each; orch-supercar ran it. The proof of every row is in `D:\FH6\orchestrators\reviewers\limiter-style\panel\AmgMbuxSupersport\checker.md`, Lead · Design's answers to its six questions in `LEAD-DESIGN.md` beside it. The panel does not run again. After the fixes the seats looked once more at their own points (`ANSWER.md`, sections 7 and 8): A, D, H and R on 04a7607c, S, Q, H and R on d8d17f39. All points are settled; S's last two, a test of the bounce and five comments, came after d8d17f39.
+
+**The fixed build:** code `d8d17f39`, `check` run 51163322189 (all nine jobs green), goldens 51163533966 (392 pictures, the four of this dash changed and in git as drawn). In that `check` the library's 509 tests passed, `dash_gates` 19, `review_panel_gate` 5 and asset-forge 321, none failed. After d8d17f39 came one test, comments, pages and `main`; the runs on the head that merges stand in PR 222.
+
+| What | Value |
+|---|---|
+| GPU at 3840x2160 (RTX 3070 Ti Laptop, DX12, whole card, `--release`, median of 5 drawings) | idle 0.301, cruise 0.335, redline 0.418, drift 0.351, held shift 0.419, held limiter 0.419 ms; the 60-frame sequence p50 0.356, p99 0.422 ms |
+| The dimmed frame | not timed on the card: no tool does. The parked look is the idle state, 0.301 ms |
+| CPU per frame, live bench | the only number is 0.156 ms, on 1c48c7d; the ten dashes with the new revs are benched together, owed |
+| Sizes and flashes | the "Limiter look" section above |
+| Tests | the dash has 23 of its own; they pass, among them the law's eight limiters (RL15) and four that step the dash through the shift point, the limiter in its three styles, the bounces and a lift |
+
+**The 44 rows.** Fixed means fixed in this build.
+
+| # | Found | What became of it |
+|---|---|---|
+| 1 | The limiter takes 0.516 to 0.538 ms on the GPU, over 0.5 | Fixed: the tunnel's three light plates and the dark overlay are one picture in one fill (`tunnel.png`, `Relight`). Asset check: PASS, 19:14 UTC. 98% of the tunnel's pixels stay within 1 of 255 of the old frames; the rest, hairlines on the polished ribs, within 8 |
+| 2 | An 8% bounce flashes over more than the WCAG field from scale 1.1 on, a 5% bounce at 1.4 | Fixed: the walls rest at the bounce's peak while the limiter look holds and the throttle is above half (Lead · Design, 19:15 UTC, answer 1). At 1.40 the worst field of the three bounces holds 1,537 of 10,982 px² |
+| 3 | The power figure flips 8.6 times a second in a bounce | Stays: figures go on telling the truth (note under RL13) |
+| 4 | The lit cell is a flat white tile without the board's dots | Fixed: it stands in the band's own dots |
+| 5 | The dark cell is empty | Fixed: its dots stay, unlit |
+| 6 | The last figure stands on the cell with a hard brown shade | The shade is fixed (one soft one); its place on the cell waits for board v6 |
+| 7 | Hairlines cross the red band when the limiter stands inside the scale | Fixed: neighbours overlap by half a pixel each way |
+| 8 | The ring round the gear reads 2.4 to 1 on the limiter, under 3 | Fixed: 11 px wide, inwards, 3.5:1 and 3.6:1 on the limiter and 10.2:1 and 11.1:1 at the shift |
+| 9 | The rim's light ends in a cut | Fixed: it dies out over about 130 px, as on the GT 63 |
+| 10 | Blue and grey-green lines stay beside the lit rim | Fixed: the light sits in the middle of the frame's line, as on the board; the line gives way under it and the metal edge outside takes its light |
+| 11 | The white of ring and rim is one flat white | Stays: the arc named as its pattern is the rev front, and no photo shows one |
+| 12 | Near and far mouth have the same 5 px stroke | Idea; the ring is 11 px now, for row 8 |
+| 13 | The rim's glow passes the envelope + 40 px at 1 of 255 | Fixed: 0 px outside it at the shift and on the limiter (`stretch`) |
+| 14 | In the plain frame the glow breaks at soft black | Shared kit code, on the shared list (`bloom-over-thin-cover`); in the cockpit with the default cover it is clean |
+| 15 | The red mark is a stub where the GT 63 has a thin line with two ticks | Fixed: that form, from the live shift point to the last tick, with no minimum length (Lead · Design, answer 3). Closer than 12 px, as on a limiter that is a full thousand, only the shift point's own tick is left out, so the red zone shows on every car (20:06 UTC, RL15) |
+| 16 | Its glow in the gate reads as a pill | Fixed: a soft edge of a few pixels round the lines |
+| 17 | `RED_SHARE` 0.85 misreads the photo's 7 tick | Fixed: 0.875, with its test |
+| 18 | The fire's tips are orange but do not die out | Fixed in part: the walls' tips fade into the tunnel; the jets' (F1) are on board v6's list |
+| 19 | At rest the fire's foot reads 0.93 to 0.97, over 0.50 | Board v6 (F22) |
+| 20 | Scale figures overlap on very high limiters | Fixed: above an end of 20 the 1 goes, and a figure too close to the last one gives way |
+| 21 | In top gear the gear turns white on the limiter, against this page's sentence | The sentence is corrected; it belongs to the limiter's look |
+| 22 | The new gear stands in the full limiter look for one frame | Stays: live data, one frame at most (Lead · Design, answer 4; now a note under RL10) |
+| 23 | In top gear the strip shows a gear the car does not have | Fixed, with a test |
+| 24 | The photo cited for the white does not show it | `RESEARCH.md` corrected: the white is our own cue, no photo shows the moment of a shift |
+| 25 | Change 15 has no words of TJX's, and the family page is not updated | Both done, with TJX's golden rule |
+| 26 | RL20 has no written exception for this dash | It is in the law now, for every dash whose flashing piece stands at the limiter mark |
+| 27 | No picture shows the look on a red brand's tunnel | Drawn in the Porsche's red: stills, held limiter and bounces. `preview-export --car-colours` is new for it |
+| 28 | No low-revving and no high-revving car in the review set | Drawn at 4,500, 7,000 and 18,000 rpm |
+| 29 | The tests miss limiters of the law's list and never place the red start or the limiter mark | Fixed: `rl15_the_red_end_and_the_limiter_mark_stand_at_the_cars_own_revs` |
+| 30 | No test steps the dash through the crossing, a bounce, a fall or an upshift | Fixed: four tests, three of them on `no_gpu.rs` |
+| 31 | Lines that contradict the code | Corrected, line by line |
+| 32 | No SHA, times, runs or answers for this build in this page | This section |
+| 33 | The flash sentence says more than its logs | Corrected above |
+| 34 | "No part that stands still is over 0.20" is wider than its log | Corrected above |
+| 35 | The sibling rows of `RESEARCH.md` are older than the look | Corrected |
+| 36 | No ID for the Penpot page, KPR2 lacks the new kit parts | Both added |
+| 37 | Two Mercedes links answer 404, 257.3 is not the AMG GT 4-Door | Marked in `RESEARCH.md`, with the quote's missing qualifier |
+| 38 | The revs were coded before their board | True, said above |
+| 39 | The revs also moved the fire's heat step and the gear's paler colour: 6 to 7% less light in the build-up | True, said here. Lead · Design's R0 of 11:03 UTC looked at frames that have it |
+| 40 | The branch's changes to shared code are not named in this page | Named below |
+| 41 | `limiter_rpm` is `EngineMaxRpm` until the real-game check | Said above |
+| 42 | The cockpit pictures show a carbon plate, the dash's page says "no frame, carbon or fasteners" | orch-scrim makes the black glass this dash's default (Lead · Design, answer 6) |
+| 43 | The automatic shift window is 120 rpm, not a time | Idea for the kit |
+| 44 | Smaller ideas of S, R, A and Q | One is in: the walls' own hold asks for the throttle now. The rest is in `checker.md` |
+
+**Shared code on this branch:** `fh6-osd` (`draw.rs`, `host.rs`, `model.rs`) and `docs/design/OSD.md` (the limiter light's line says what a dash without a light of its own does; `preview-export`'s state 39 went with it), a comment in `tests/dash_gates.rs`, this dash's row in `catalog.rs`, `docs/design/families/modern-digital.md`, and `preview-export --car-colours` (`cluster.rs`, `main.rs`, `osd.rs`), which draws a dash in its car's brand colours as the game does.
+
+**Lines of the checklists that were no, now:**
+
+| Line | Now | |
+|---|---|---|
+| V6, DGM2, RL20 (glance) | yes | row 8 |
+| V16, OOP3, RL3 (the cell) | yes | rows 4, 5, 9 and 10; the seats A and D said yes on the new frames |
+| TV1, TV3, TV6 | no | the cell, their reason, is mended, but no seat was asked these lines again; the display's frame, its cover glass and rims with depth are owed (film bar, place 6) |
+| V18, AHP12, DGM10 | yes | rows 4, 5, 7, 9, 10, 13, 15 and 16; for DGM10 rows 17 and 24 |
+| AHP1, AHP8 | no | no photo shows the moment of a shift, or the limiter in blue; the white and the limiter's picture are our own and logged so (`RESEARCH.md`, change 15) |
+| V9, DGM6 | yes | row 3 |
+| V14, AHP3 | no | no frozen inventory exists for this dash (`TASK.md`); the red end's length is logged in `RESEARCH.md`, change 10 |
+| RL10, RL13, DGM14 | yes | by the note under RL10 (row 22); gear 10: NOT ASSESSED, no picture |
+| RL15, RL16, DGM11, KPR3 | yes | rows 15, 29 and 30 |
+| RL21, TV5 | yes | rows 15, 24 and 25 |
+| RL22 | yes | rows 27 and 28 |
+| OOP1, OOP7, OOP8 (plain frame) | no | row 14, in the kit |
+| OOP9 | yes for the parked look | the dimmed frame: NOT ASSESSED, no tool times it |
+| Closing 5 | yes | row 1 |
+| Closing 6, 37 | no | not measured on this build; the last share is 0.156 of 0.3 ms, on 1c48c7d; 60 seconds of dash and scaffold are owed |
+| Closing 13, 25, 39, 41 | yes | this section, rows 31 and 36 |
+| Closing 30 | yes for the look, no for the revs | their board came after their code (row 38) |
+| AHP2 | no | the blind reader named no maker; older |
+| Closing 21, 27, V17 | NOT ASSESSED | no glass, part or material touched |
+| V15 at the shift and on the limiter | NOT ASSESSED | no photo shows them |
+
+All other lines are a yes in the seats' pages (`seat_*.md` beside `ANSWER.md`).

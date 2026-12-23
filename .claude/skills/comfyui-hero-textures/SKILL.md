@@ -20,10 +20,24 @@ it on a dash.
 ## What SDXL is for (and what it is not)
 
 - **Yes:** organic surfaces Blender can't fake convincingly — leather grain, alcantara nap,
-  grand-feu enamel depth, forged carbon — and environment plates.
+  grand-feu enamel depth — and environment plates.
 - **No:** metals, guilloché, carbon twill, anything that must be exact, symmetric or relit.
   Those are procedural in Blender (`blender-hero-assets`). SDXL never draws a whole cluster: it
   invents numerals and breaks geometry.
+- **No:** forged carbon. Asked for chopped flakes it draws brush strokes or stones; compute the
+  chips (below, "A regular or flaked surface").
+- **No:** fine relief, such as crinkled film, foil or brushed micro-texture. It draws large folds
+  with baked shadows. Use noise or Voronoi ridges in Rust, or a displacement bake in Blender.
+
+Environment plates, three lessons:
+
+- A dark studio can't be prompted; three tries gave a grey lit room each time. The key strips are
+  Blender geometry (`liquid_glass::STUDIO` panels), and the SDXL plate stands behind them on the
+  cyclorama, softened, at a radiance of 0.08 to 0.30.
+- A cabin behind glass needs the negatives "tan, brown, cognac leather, beige, badge, emblem,
+  steering wheel, spokes". Soften it and keep about 12% of its chroma, or the glass reflects a tan
+  interior.
+- A plate that goes round the scene comes from `texture::make_panorama`, never from a mask of your own.
 
 ## Models
 
@@ -61,17 +75,53 @@ One builder covers every combination, so graphs are always valid:
 3. Compare against the plain beauty at 100 % zoom: keep the pass only if it adds real micro-detail
    without moving an edge. Above 0.35 denoise SDXL starts redrawing geometry — don't.
 
-## Seamless tiling (`texture::make_texture`)
+## Seamless textures (`hero/texture.rs`, tested by `hero/tile.rs`)
 
-1. txt2img 1024² (refiner if present).
-2. `half_offset` in Rust (no core ComfyUI roll node) → seams move to the centre cross.
-3. Masked img2img (denoise 0.55) with `seam_mask(w, h, 0.08)` repaints only the cross.
-4. 4x upscale (4096²), resize to the target, `img::make_seamless` band 0.04 as a final guard,
-   `img::tile_seam_score` printed — reject anything above the existing comfy set's QA line.
-   (That number is a seam measurement in pixel values, not a review score.)
-5. All assets are 4K: keep the 4096² image as the master and write it to the dash's folder in
-   `D:\FH6\dashes\<snake_name>\masters\` on the FH6 drive (the Google Drive folder `FH6 WheelDash v2 - 4K Masters` when the disk is absent). Git gets
-   the compressed runtime file.
+| Call | For |
+|---|---|
+| `make_texture` | a tile that repeats both ways |
+| `restyle_texture` | the same, with a picture of yours as the source |
+| `make_panorama` | a 2:1 plate that wraps left to right |
+| `make_patch` | a surface no larger than the picture; it has no seam step |
+
+1. txt2img near 1 MP, with the refiner. The picture is kept as `<name>_base.png`.
+2. Rolled by half, so its old borders cross in the middle. Their two sides are evened out in tone and
+   repainted (denoise 0.55, band 0.08), and SDXL's own pixels go back outside the band.
+3. 4x upscale with the far side as padding, then resized.
+4. The build stops if the borders do not meet or are a copy of the centre, if a stamp repeats inside
+   the tile, if a line is left through the middle, or if the texture is no longer the picture SDXL
+   drew. `asset-forge tile-vet <png>` runs all but the last test on any tile.
+5. Look at it yourself at 1:1: the whole, the middle, the corner of a 2x2 sheet, and the texture beside
+   its `_base` picture. Asset check does the same (A12).
+
+Every tile and panorama with a seam step from 2026-11-27 until PR 194 (`main` c8eb8d7b, 2026-12-22) is
+damaged, also one that has passed. The list: `D:\FH6\orchestrators\tools\seam-noise-2026-12-22\LIST.md`.
+Delete its `.fp` file and build it again. Never call `img::make_seamless` on a finished tile: it copies
+the centre over the borders.
+
+All assets are 4K: keep the 4096² image as the master and write it to the dash's folder in
+`D:\FH6\dashes\<snake_name>\masters\` on the FH6 drive (the Google Drive folder `FH6 WheelDash v2 - 4K Masters` when the disk is absent). Git gets
+the compressed runtime file.
+
+### A regular or flaked surface
+
+SDXL can't invent a structure that repeats (weave, knit, ribs, perforation, flakes). Compute it on the
+CPU, with every repeat dividing the tile's size, and use SDXL at most to add life to it:
+
+- **The detail pass:** img2img over overlapping 1024² pieces that wrap round the tile, with cosine
+  feathers, denoise 0.16 to 0.32, canny 0.3 to 0.75.
+- **After it, look at 1:1 and 4x for the structure the source had** (the ends of the floats, the steps
+  of the stitches). If the pass smoothed it away, deepen it in the source and lower the denoise.
+  Blotches go by dividing by a wide blur of the luminance, in linear light.
+- **A regular weave can pass every number and still jump in phase.** Look at the corner where four tiles
+  meet, at 1:1.
+- **Forged carbon** is computed whole, by `hero/carbon.rs`: `asset-forge texture carbon_forged <dir>
+  4096 <seed>`, in seconds and without the card. Take a seed of your own. In a recipe:
+  `carbon::file(dir, 4096, SEED)`, then `mat::forged(&layout, tile_px).set("direction", direction)` with
+  `dark` 0.003 and `light` 0.32, the scrim plate's numbers. A middling flake comes out `tile_px` / 58
+  long. The `_gloss` and `_frosted` pictures have the light baked in: for boards, not for Blender.
+  Compare a finished plate with the photo by the share of area brighter than half of the picture's own
+  99th percentile (15% on the real part), never by multiples of the median.
 
 Use the tile in Blender with `mat::leather(..).set("texture", path).set("tile_px", 520.0)`.
 
@@ -86,7 +136,6 @@ objects, seams, blur, cartoon. Per material:
 | `leather_cognac` | cognac aniline, natural grain, tan variation | stitching, plastic | 61311 |
 | `alcantara_black` | black alcantara microfibre, soft nap, directional sheen | leather pores | 61419 |
 | `enamel_grand_feu` | deep blue grand-feu enamel, glassy depth, suspended bubbles | numerals, hands | 61523 |
-| `carbon_forged` | forged carbon, marbled chopped flakes under resin | woven, twill | 61631 |
 
 Prompt rules: always "macro photograph … flat top-down … even diffuse light … seamless tileable
 texture"; lighting comes from Blender, so the texture must be flat-lit. Never put a brand or
@@ -108,14 +157,17 @@ text in a prompt.
 - One GPU job at a time on this card, across Blender and ComfyUI and across every thread. Hold
   `%USERPROFILE%\Documents\Dash_Tools\gpu.lock` for the job through `gpu-lock` (root `SKILLS.md`, section 5). Never
   start ComfyUI work while a Cycles render is running from the same recipe.
-- ComfyUI jobs run on the rented 24 GB pod by default (TJX, 2026-11-27: cloud first):
-  `--lane cloud` before the asset-forge command runs the same graphs there, under
-  one of the ten cloud lock files, queued with `gpu-lock run --lane cloud` (root `SKILLS.md`, section 5;
-  `docs/cloud-gpu.md`).
-  Measured there on 2026-11-27: the same 4096² texture in 9 to 12 s once the checkpoint is
-  loaded, against 27 s here. The 8 GB rules in this section apply when a job runs on this PC.
+- Every ComfyUI job runs on this PC's card, one at a time, through `gpu-lock run` on the local lane
+  (root `SKILLS.md`, section 5). The rented cloud lane closed on 2026-12-08 (root `AGENTS.md`
+  rule 15), so never put `--lane cloud` before an asset-forge command.
+  Measured on 2026-11-27: a 4096² texture takes 27 s here once the checkpoint is loaded. The 8 GB
+  rules in this section apply to every job.
 - Measured on this card (2026-11-27): 1024² at 32 steps plus the 4x upscale to 4096² takes 58 s
   and peaks at 7.5 GB.
+- `Comfy` refuses a run that `gpu-lock` started on `light` or `build`, and so does Blender: one job of
+  theirs fills the card. Under load the server can stop answering for a minute or two while its job
+  runs on, so reads are tried three times. In a script of your own do the same, and never repeat a
+  submit.
 - `Comfy::run_retry` frees VRAM (`POST /free`) and retries once on an out-of-memory error;
   `texture.rs` calls `free()` after each job so Blender gets the card back.
 - Tiled VAE always; keep generation near 1 MP and upscale with the 4x model, never generate at

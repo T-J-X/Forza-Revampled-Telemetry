@@ -8,6 +8,59 @@
 //! - `data.exr`: world normal XY (×0.5+0.5) and height (from the height range) as emission.
 //! - `ao.exr`, `rmh.exr` (roughness, metallic, height) and `emission.png` (lights off: only
 //!   lume, LEDs and emitters, for an Add layer).
+
+/// Options of [`HERO`] that came after dashes had rendered their plates, by JSON key. An
+/// option's code is an `if` that names its key in quotes, or a function called `<key>_...`: that
+/// code stays out of the fingerprint of every scene that does not use the option
+/// ([`script_for`]).
+const OPTIONS: &[&str] = &[
+    "across",
+    "catcher",
+    "env_picture",
+    "eye",
+    "holdout",
+    "ortho_tilt",
+    "unseen",
+];
+
+/// The part of [`HERO`] that the scene `params` can run: the text without the options it does
+/// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
+/// and a change to an option renders only the plates that use it.
+#[must_use]
+pub fn script_for(params: &str) -> String {
+    let unused: Vec<&str> = OPTIONS
+        .iter()
+        .copied()
+        .filter(|key| !params.contains(&format!("\"{key}\"")))
+        .collect();
+    without(HERO, &unused)
+}
+
+/// `script` without the code of `options`, each block with everything indented under it.
+fn without(script: &str, options: &[&str]) -> String {
+    let opens = |code: &str| {
+        options.iter().any(|key| {
+            (code.starts_with("if ") && code.contains(&format!("'{key}'"))) || code.starts_with(&format!("def {key}_"))
+        })
+    };
+    let mut kept = String::with_capacity(script.len());
+    // The indent of the block being left out.
+    let mut block: Option<usize> = None;
+    for line in script.split_inclusive('\n') {
+        let code = line.trim_start_matches(' ');
+        let indent = line.len() - code.len();
+        if block.is_some_and(|at| indent > at || code.trim().is_empty()) {
+            continue;
+        }
+        block = opens(code).then_some(indent);
+        if block.is_none() {
+            kept.push_str(line);
+        }
+    }
+    kept
+}
+
+/// The script.
 pub const HERO: &str = r#"
 P = ARGS
 MATS = {}
@@ -138,6 +191,10 @@ def mat_metal(d):
         h = noise(nt, vec3(nt, x, y, z), 1.0 / grain, 6.0)
     if tang is not None and aniso > 0:
         setin(bs, 'Anisotropic', aniso)
+        if d.get('across', False):
+            # Grooves scatter light across themselves, so real turned metal shines towards the light
+            # and away from it. Off by default: the older sets are lit for the other direction.
+            setin(bs, 'Anisotropic Rotation', 0.25)
         nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
         lk(nt, tang, nm.inputs[0])
         lk(nt, nm.outputs[0], bs.inputs['Tangent'])
@@ -449,8 +506,38 @@ BUILDERS = {
     'leather': mat_leather, 'alcantara': mat_alcantara, 'emission': mat_emission,
 }
 
+def eye_lean(m, eye):
+    # The camera is parallel, so a flat face mirrors one spot of the room and reads as flat paint. A
+    # driver's eye sees each part under its own angle: lean the shading normal by half that angle.
+    nt = m.node_tree
+    bs = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bs is None:
+        return
+    geo = node(nt, 'ShaderNodeNewGeometry')
+    off = node(nt, 'ShaderNodeVectorMath', operation='SUBTRACT')
+    lk(nt, geo.outputs['Position'], off.inputs[0])
+    off.inputs[1].default_value = (eye['x'], eye['y'], 0.0)
+    flat = node(nt, 'ShaderNodeVectorMath', operation='MULTIPLY')
+    lk(nt, off.outputs[0], flat.inputs[0])
+    k = 0.5 / eye['distance']
+    flat.inputs[1].default_value = (k, k, 0.0)
+    add = node(nt, 'ShaderNodeVectorMath', operation='ADD')
+    lk(nt, geo.outputs['Normal'], add.inputs[0])
+    lk(nt, flat.outputs[0], add.inputs[1])
+    nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
+    lk(nt, add.outputs[0], nm.inputs[0])
+    # The clear coat has a normal of its own, which otherwise keeps mirroring one spot. A bump that is linked
+    # to either one stays, on the leaning normal.
+    for name in ('Normal', 'Coat Normal'):
+        to = bs.inputs[name]
+        if to.is_linked:
+            to = to.links[0].from_node.inputs['Normal']
+        lk(nt, nm.outputs[0], to)
+
 def make_mat(d):
     m = BUILDERS.get(d.get('kind'), mat_dielectric)(d)
+    if P.get('eye'):
+        eye_lean(m, P['eye'])
     m['forge_rough'] = float(d.get('rough', 0.5))
     m['forge_metal'] = 1.0 if d.get('kind') in ('metal', 'guilloche') else (0.6 if d.get('kind') == 'carbon' else 0.0)
     return m
@@ -533,12 +620,28 @@ def build_part(p):
     ob.location = (ob.location.x + p['loc'][0], ob.location.y + p['loc'][1], ob.location.z + p['loc'][2])
     ob.rotation_euler = (0.0, 0.0, p.get('rot', 0.0))
     assign(ob, p['mats'])
+    if p.get('unseen'):
+        # It shades the others and is mirrored in them, but the camera looks through it.
+        ob.visible_camera = False
+    if p.get('catcher'):
+        # The film is clear, so all that is left of it is the shadow, as alpha.
+        ob.is_shadow_catcher = True
+    if p.get('holdout'):
+        # A hole in the picture, as deep as the part: what lies behind it is cut off there.
+        ob.is_holdout = True
     return ob
 
 def camera(sc, f):
     resolution(sc, f['res'][0], f['res'][1])
     c = f['centre']
     if f['type'] == 'ORTHO':
+        if 'ortho_tilt' in f:
+            # Aimed like the tilted lens below, from 40 BU away, without its perspective.
+            t = math.radians(f['ortho_tilt'])
+            cam = ortho_cam(sc, f['ortho_scale'], center=(c[0], c[1]), z=40.0, clip_end=100.0)
+            cam.location = (c[0], c[1] - math.sin(t) * 40.0, math.cos(t) * 40.0)
+            cam.rotation_euler = (t, 0.0, 0.0)
+            return cam
         return ortho_cam(sc, f['ortho_scale'], center=(c[0], c[1]), z=40.0, clip_end=100.0)
     t = math.radians(f.get('tilt', 0.0))
     d = f['distance']
@@ -561,6 +664,8 @@ def rig(sc, r):
     # environment, or a polished ball renders black between the lights.
     boost = max([float(d.get('world', 0.0)) for d in P['materials']] + [0.0])
     studio_world(sc, max(r.get('hdri', 0.0), boost), 'studio.exr', r.get('hdri_rot', 0.0), visible=False)
+    if r.get('env_picture'):
+        studio_world(sc, max(r.get('hdri', 0.0), boost), r['env_picture'], r.get('hdri_rot', 0.0), visible=False)
     sc.view_settings.exposure = r.get('exposure', 0.0)
 
 def swap_rmh(objs, hmin, hmax):
@@ -636,3 +741,35 @@ if passes.get('rmh'):
     restore(saved)
 done()
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every dash's plates carry a fingerprint of this text. A change to it renders all of them
+    /// again, each on its next recipe run, on the one card every dash shares.
+    #[test]
+    fn the_shared_script_is_the_one_the_plates_were_rendered_with() {
+        let shared = crate::ledger::fingerprint(&[script_for("{}").as_bytes(), crate::recipes::PRELUDE.as_bytes()]);
+        assert_eq!(
+            shared, "f56a9099db9e3f45",
+            "HERO or PRELUDE changed for every scene, so every plate of every dash would render again. \
+             For a new option, add its key to OPTIONS and keep its code in an `if` that names the key. \
+             If every plate must change, put the new value here"
+        );
+    }
+
+    #[test]
+    fn only_a_scene_that_uses_an_option_counts_its_code() {
+        let with = "def metal(d):\n    if aniso > 0:\n        a()\n        if d.get('across', False):\n            \
+                    # why\n\n            b()\n        c()\n    return m\n\ndef eye_lean(m):\n    x()\n\n    y()\n\n\
+                    def make(d):\n    m = metal(d)\n    if P.get('eye'):\n        eye_lean(m)\n    return m\n";
+        let plain = "def metal(d):\n    if aniso > 0:\n        a()\n        c()\n    return m\n\n\
+                     def make(d):\n    m = metal(d)\n    return m\n";
+        assert_eq!(without(with, &["across", "eye"]), plain);
+        assert_eq!(without(with, &[]), with);
+        let turned = "setin(bs, 'Anisotropic Rotation', 0.25)";
+        assert!(script_for(r#"{"across":true}"#).contains(turned));
+        assert!(!script_for(r#"{"finish":"spun"}"#).contains(turned));
+    }
+}

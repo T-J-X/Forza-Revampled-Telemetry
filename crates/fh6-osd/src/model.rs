@@ -5,11 +5,14 @@
 //! [`Line`], so nothing here allocates per frame.
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
-use crate::revs::{self, RevsBackend, RevsEdit, RevsMode, RevsView};
+use crate::revs::{self, CarRevsView, RevsBackend, RevsEdit, RevsMode, RevsView};
+use fh6_clusters::binnacle;
 use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
 use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{
+    AppConfig, CharmId, ClusterTheme, ColorMode, FaceLight, LimiterStyle, LogoZone, PowerUnit, ScrimStyle, SpeedUnit,
+};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -98,34 +101,44 @@ impl fmt::Write for Line {
 
 // ----- tabs and rows -----------------------------------------------------------------------
 
-/// The five tabs (LB / RB).
+/// The six tabs (LB / RB).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Tab {
-    /// Cluster per view, units, shift point, limiter.
+    /// Cluster per view, the current car's revs, the limiter light.
     #[default]
     Cluster,
+    /// Cluster height and scale, and the cover over the factory dash. All of it acts at once.
+    Fit,
     /// Factory, custom or random palette.
     Colour,
     /// Font, logo, custom name.
     Type,
-    /// FOV, seat, wheel, cluster height and scale, dash blocker.
-    Fit,
-    /// OSD button, hold time, auto-pause, stats.
+    /// FOV, seat, wheel: the game reads them at its next start.
+    Camera,
+    /// OSD button, hold time, auto-pause, stats, units.
     Controls,
 }
 
 impl Tab {
     /// Tabs in order.
-    pub const ALL: [Tab; 5] = [Tab::Cluster, Tab::Colour, Tab::Type, Tab::Fit, Tab::Controls];
+    pub const ALL: [Tab; 6] = [
+        Tab::Cluster,
+        Tab::Fit,
+        Tab::Colour,
+        Tab::Type,
+        Tab::Camera,
+        Tab::Controls,
+    ];
 
     /// The tab label.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             Tab::Cluster => "Cluster",
+            Tab::Fit => "Fit",
             Tab::Colour => "Colour",
             Tab::Type => "Type & logo",
-            Tab::Fit => "Fit & camera",
+            Tab::Camera => "Camera",
             Tab::Controls => "Controls",
         }
     }
@@ -164,6 +177,8 @@ pub enum RowId {
     CharmSwing,
     /// Auto, Clear or Rain, for every dash that draws weather (shown only for such a dash).
     Weather,
+    /// Real, Dim or Dark, for every dash that copies a car's lit dial (shown only for such a dash).
+    FaceLight,
     /// mph / km/h.
     SpeedUnit,
     /// kW / hp.
@@ -176,11 +191,12 @@ pub enum RowId {
     CarShift,
     /// The current car's shift lights.
     ShiftLights,
-    /// Forget what was learned on the current car (shown in Auto once learned).
+    /// Forget what was learned on the current car (shown in Auto once learned), or bring it back
+    /// until the menu closes.
     Relearn,
     /// The Every car shift point: Auto, or a share of each car's redline.
     ShiftPoint,
-    /// 10 Hz strobe or gentle pulse.
+    /// Every dash's limiter light: 10 Hz strobe or 2 Hz breath (Steady only from a file today).
     LimiterStyle,
     /// Factory, custom, random.
     ColourMode,
@@ -226,8 +242,14 @@ pub enum RowId {
     ClusterHeight,
     /// Cluster scale.
     ClusterScale,
-    /// A dash-blocker (scrim) row from the cockpit-fit backend.
+    /// What hides the factory dash: off, the dome, each cluster's own cover, or one for all of them
+    /// (`OemDashStyle`).
+    BlockerStyle,
+    /// A slider of the cover (scrim), from the cockpit-fit backend: shown while the chosen cover
+    /// follows it.
     Scrim(u8),
+    /// Learn the car's own dials for the plates (when the backend offers it).
+    LearnGauges,
     /// Re-align the camera ring (when the backend offers it).
     Resync,
     /// The OSD toggle button (remapper).
@@ -269,6 +291,12 @@ impl SliderSpec {
         }
     }
 
+    /// Steps from one end to the other, at least one.
+    #[must_use]
+    pub fn steps(&self) -> f32 {
+        ((self.max - self.min) / self.step.max(1e-6)).max(1.0)
+    }
+
     /// `v` as a 0..1 position along the track.
     #[must_use]
     pub fn fraction(&self, v: f32) -> f32 {
@@ -291,7 +319,7 @@ pub enum RowKind {
     Choice,
     /// A choice shown as live thumbnails.
     Carousel,
-    /// Left / right moves along a range (repeats with acceleration).
+    /// Left / right moves along a range; held, at a speed that follows the range.
     Slider(SliderSpec),
     /// Left / right flips it.
     Toggle,
@@ -429,11 +457,17 @@ pub struct EditState {
     /// The anchor height the live view really uses for the edited view (a car profile may move
     /// it); `None` = the config's own anchor.
     pub live_anchor_y: Option<f32>,
+    /// The dash the live view really shows for the edited view (a car profile can have its own);
+    /// `None` = the config's own.
+    pub live_dash: Option<ClusterTheme>,
     /// A charm declaration that replaces one dash's own ([`charm::declaration`]) for previews and
     /// tests only (`preview-export`'s charm review states): the overlay never sets it.
     pub charm_override: Option<(ClusterTheme, CharmDecl)>,
     /// The current car's revs (the host reads its [`RevsBackend`] every frame).
     pub revs: RevsView,
+    /// The config's `palette_seed` before the last re-roll, which Left brings back until the menu
+    /// opens again.
+    pub palette_before: Option<Option<u64>>,
 }
 
 impl Default for EditState {
@@ -447,8 +481,10 @@ impl Default for EditState {
             camera: CameraApply::NextLaunch,
             profile_override: false,
             live_anchor_y: None,
+            live_dash: None,
             charm_override: None,
             revs: RevsView::Hidden,
+            palette_before: None,
         }
     }
 }
@@ -541,25 +577,35 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             if fh6_clusters::weather::supported(theme) {
                 r.push(RowId::Weather);
             }
-            r.push(RowId::SpeedUnit);
-            r.push(RowId::PowerUnit);
+            if fh6_clusters::common::face_light::supported(theme) {
+                r.push(RowId::FaceLight);
+            }
             if ctx.edit.revs.shown() {
                 for id in [RowId::Revs, RowId::Redline, RowId::CarShift, RowId::ShiftLights] {
                     r.push(id);
                 }
-                if ctx
-                    .edit
-                    .revs
-                    .car()
-                    .is_some_and(|c| c.mode == RevsMode::Auto && c.learned())
-                {
+                // Forgotten, the row stays: Left brings the car's revs back.
+                let offers = |c: &CarRevsView| c.mode == RevsMode::Auto && (c.learned() || c.forgotten);
+                if ctx.edit.revs.car().is_some_and(offers) {
                     r.push(RowId::Relearn);
                 }
-                r.push(RowId::LimiterStyle);
-                r.push(RowId::ShiftPoint);
-            } else {
-                r.push(RowId::ShiftPoint);
-                r.push(RowId::LimiterStyle);
+            }
+            r.push(RowId::LimiterStyle);
+            r.push(RowId::ShiftPoint);
+        }
+        Tab::Fit => {
+            r.push(RowId::ClusterHeight);
+            r.push(RowId::ClusterScale);
+            r.push(RowId::BlockerStyle);
+            // The rows that act on the chosen cover, and no others. The calibration writes the car's
+            // profile, so it is offered only while profiles apply.
+            if ctx.cfg.oem_dash_style.is_plate() && ctx.cfg.per_car_profile_enabled && ctx.fit.can_learn() {
+                r.push(RowId::LearnGauges);
+            }
+            for (i, slider) in ctx.fit.scrim_rows().iter().enumerate() {
+                if slider.acts.on(ctx.cfg) {
+                    r.push(RowId::Scrim(i as u8));
+                }
             }
         }
         Tab::Colour => {
@@ -592,7 +638,7 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             }
             r.push(RowId::CustomName);
         }
-        Tab::Fit => {
+        Tab::Camera => {
             for id in [
                 RowId::FovCockpit,
                 RowId::FovHood,
@@ -600,15 +646,8 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
                 RowId::SeatHeight,
                 RowId::WheelOffset,
                 RowId::CameraPatch,
-                RowId::ClusterHeight,
-                RowId::ClusterScale,
             ] {
                 r.push(id);
-            }
-            // Keep one slot for the resync action.
-            let room = MAX_ROWS.saturating_sub(r.len() + 1);
-            for i in 0..ctx.fit.scrim_rows().len().min(room) {
-                r.push(RowId::Scrim(i as u8));
             }
             if ctx.fit.can_resync() {
                 r.push(RowId::Resync);
@@ -621,6 +660,8 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
                 RowId::AutoPause,
                 RowId::Stats,
                 RowId::FaceButtons,
+                RowId::SpeedUnit,
+                RowId::PowerUnit,
             ] {
                 r.push(id);
             }
@@ -657,6 +698,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         RowId::EditView
         | RowId::Category
         | RowId::Weather
+        | RowId::FaceLight
         | RowId::SpeedUnit
         | RowId::PowerUnit
         | RowId::LimiterStyle
@@ -665,6 +707,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         | RowId::Preset
         | RowId::Font
         | RowId::LogoZone
+        | RowId::BlockerStyle
         | RowId::CharmStyle
         | RowId::CharmSwing => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
@@ -690,8 +733,25 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
-        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::OsdButton => RowKind::Action,
+        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::LearnGauges | RowId::OsdButton => RowKind::Action,
         RowId::FactorySwatches | RowId::FaceButtons => RowKind::Info,
+    }
+}
+
+/// Which of the arrows beside its value a row shows, left and right: what a press does there. A
+/// slider's knob and a switch's pill say it themselves.
+#[must_use]
+pub fn arrows(row: RowId, ctx: Ctx<'_>) -> (bool, bool) {
+    match kind(row, ctx) {
+        RowKind::Choice | RowKind::Carousel => (true, true),
+        RowKind::Action if row == RowId::Relearn => {
+            let forgotten = ctx.edit.revs.car().is_some_and(|c| c.forgotten);
+            (forgotten, !forgotten)
+        }
+        RowKind::Action => (row == RowId::Reroll && ctx.edit.palette_before.is_some(), true),
+        // At Auto it has no knob, and Right starts its scale.
+        RowKind::Slider(_) => (false, row == RowId::ShiftPoint && ctx.cfg.shift_point_pct.is_none()),
+        RowKind::Toggle | RowKind::Info => (false, false),
     }
 }
 
@@ -702,16 +762,19 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::EditView => "Edit view",
         RowId::Category => "Category",
         RowId::Cluster => "Cluster",
-        RowId::Housing => "Housing",
+        // TJX's words for it (2026-12-22): "It doesn't always need a frame btw".
+        RowId::Housing => "Outside frame",
         RowId::Charm => "Charm",
         RowId::CharmStyle => "Charm style",
         RowId::CharmSwing => "Charm swing",
         RowId::Weather => "Weather",
+        RowId::FaceLight => "Face light",
         RowId::SpeedUnit => "Speed units",
         RowId::PowerUnit => "Power units",
         RowId::Revs => "Revs",
         RowId::Redline => "Redline",
-        RowId::CarShift | RowId::ShiftPoint => "Shift point",
+        RowId::CarShift => "Shift point",
+        RowId::ShiftPoint => "Shift point, every car",
         RowId::ShiftLights => "Shift lights",
         RowId::Relearn => "Relearn this car",
         RowId::LimiterStyle => "Limiter light",
@@ -737,11 +800,13 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::CameraPatch => "Camera patch",
         RowId::ClusterHeight => "Cluster height",
         RowId::ClusterScale => "Cluster scale",
+        RowId::BlockerStyle => "Blocker style",
         RowId::Scrim(i) => fit
             .scrim_rows()
             .get(usize::from(i))
             .map_or("Blocker strength", |f| f.label),
         RowId::Resync => "Resync camera",
+        RowId::LearnGauges => "Fit factory dash",
         RowId::OsdButton => "OSD button",
         RowId::HoldTime => "Hold time",
         RowId::AutoPause => "Pause game when open",
@@ -751,24 +816,22 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
 }
 
 /// The section heading a row starts, if any (drawn above it, in sentence case as shown). The
-/// current car's rows start "This car", which [`section_text`] completes with the car's name;
-/// the limiter light then starts "Every car".
+/// current car's rows start "This car", which [`section_text`] completes with the car's name.
 #[must_use]
-pub fn section(row: RowId, edit: &EditState) -> Option<&'static str> {
+pub fn section(row: RowId) -> Option<&'static str> {
     Some(match row {
-        RowId::SpeedUnit => "Readouts",
         RowId::Revs => "This car",
-        RowId::LimiterStyle if edit.revs.shown() => "Every car",
+        RowId::LimiterStyle => "Every car",
         RowId::ColourMode => "Palette",
         RowId::GlassRefraction => "Material",
         RowId::Font => "Type",
         RowId::FovCockpit => "Field of view",
         RowId::SeatHeight => "Driving position",
-        RowId::ClusterHeight => "Cluster",
-        RowId::Scrim(0) => "Dash blocker",
+        RowId::BlockerStyle => "Factory dash blocker",
         RowId::OsdButton => "OSD",
         RowId::Stats => "Overlay",
         RowId::FaceButtons => "Gearbox",
+        RowId::SpeedUnit => "Units",
         _ => return None,
     })
 }
@@ -777,7 +840,7 @@ pub fn section(row: RowId, edit: &EditState) -> Option<&'static str> {
 /// 2023 Porsche 911 GT3 RS" for the current car's rows, "This car · none yet" before a car.
 pub fn section_text(row: RowId, edit: &EditState, out: &mut Line) {
     out.clear();
-    let Some(sec) = section(row, edit) else {
+    let Some(sec) = section(row) else {
         return;
     };
     let _ = out.write_str(sec);
@@ -828,18 +891,18 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::EditView => "The live view follows the view you edit",
         RowId::Category => "Left and right pick a category",
         RowId::Cluster => "Left and right browse every cluster",
-        RowId::Housing => "Off: the dash floats on black",
-        RowId::Charm => "A pendant that swings with the car, for this dash",
-        RowId::CharmStyle => "Left and right pick this dash's charm",
+        RowId::Housing => "Off: the cluster floats on black",
+        RowId::Charm => "A pendant that swings with the car, for this cluster",
+        RowId::CharmStyle => "Left and right pick this cluster's charm",
         RowId::CharmSwing => "One choice for every charm; Still parks it",
-        RowId::Weather => "Auto follows the game; one choice for all dashes",
-        RowId::ShiftPoint => "Auto: each car's own \u{b7} a % here replaces learned ones",
-        RowId::LimiterStyle => "Breathes at 2 Hz instead of the 10 Hz strobe; never off",
+        RowId::Weather => "Auto follows the game; one choice for all clusters",
+        RowId::ShiftPoint => "Auto: each car's own \u{b7} or a % of redline",
         RowId::FactorySwatches => "From the car's brand colours",
+        RowId::Reroll if edit.palette_before.is_some() => "New palette \u{b7} Left brings the last one back",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
         RowId::GlassRefraction => "Lets the game show through glass clusters",
-        RowId::LogoZone => "Name and Brand + name show your custom name",
+        RowId::LogoZone => "The car's brand, your name, both, or TJX's own logo",
         RowId::CustomName => "Right opens the keyboard",
         RowId::CameraPatch => "Writes FOV and seat to the game's camera files",
         RowId::ClusterHeight => "Applies now, to the view you edit",
@@ -851,10 +914,67 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
     })
 }
 
+/// The dash in the live view: the car's own from its profile, or the one of the view's row.
+pub fn shown_dash(ctx: Ctx<'_>) -> ClusterTheme {
+    ctx.edit
+        .live_dash
+        .unwrap_or_else(|| theme_for_view(ctx.cfg, ctx.edit.view))
+}
+
+/// What the Limiter light row's help line says of a dash with a light that flashes on the limiter
+/// (`CatalogEntry::limiter_light`), or without one: it has to be true on the dash on screen.
+#[must_use]
+pub fn limiter_help(flashes: bool, style: LimiterStyle) -> &'static str {
+    match style {
+        _ if !flashes => "For your other clusters; this one stays lit on the limiter",
+        LimiterStyle::Strobe => "Flashes ten times a second on the limiter",
+        LimiterStyle::Breath => "Swells twice a second on the limiter, never dark",
+        LimiterStyle::Steady => "Stays fully lit on the limiter; nothing flashes",
+    }
+}
+
 /// Writes the help line under the focused `row` into `out`; false when it has none. The
 /// current car's rows say where their values come from and how to change them.
 pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     out.clear();
+    if row == RowId::BlockerStyle && !ctx.edit.profile_override {
+        let says = match ctx.cfg.oem_dash_style {
+            // Only the cockpit has a cover.
+            ScrimStyle::ClusterOwn if ctx.edit.view != View::Cockpit => {
+                out.write_str("In the cockpit each cluster brings its own")
+            }
+            ScrimStyle::ClusterOwn => {
+                write!(
+                    out,
+                    "This cluster's own: {}",
+                    binnacle::own_cover(shown_dash(ctx), ctx.cfg).label()
+                )
+            }
+            _ => out.write_str("One choice for all clusters"),
+        };
+        return says.is_ok();
+    }
+    if row == RowId::LimiterStyle && !ctx.edit.profile_override {
+        // What the chosen light does on the dash in the live view, which is on its limiter now.
+        let flashes = catalog::entry(shown_dash(ctx)).is_none_or(|d| d.limiter_light);
+        return out.write_str(limiter_help(flashes, ctx.cfg.limiter_style)).is_ok();
+    }
+    if row == RowId::FaceLight && !ctx.edit.profile_override {
+        let light = match ctx.cfg.face_light {
+            FaceLight::Real => "Dial and metal as bright as on the real car",
+            FaceLight::Dim => "Dial and metal half as bright; live figures stay bright",
+            FaceLight::Dark => "Dial and metal low for the night; live figures stay bright",
+        };
+        return out.write_str(light).is_ok();
+    }
+    if row == RowId::LearnGauges {
+        return out.write_str(ctx.fit.learn_status().help()).is_ok();
+    }
+    if let (RowId::Scrim(i), false) = (row, ctx.edit.profile_override) {
+        let slider = ctx.fit.scrim_rows().get(usize::from(i));
+        let says = slider.and_then(|slider| (slider.help)(ctx.cfg));
+        return says.is_some_and(|h| out.write_str(h).is_ok());
+    }
     if !is_revs_row(row) {
         return help(row, ctx.edit).is_some_and(|h| out.write_str(h).is_ok());
     }
@@ -913,6 +1033,7 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
             _ => "Default: 97% of the redline until this car is learned",
         }),
         RowId::ShiftLights => out.write_str("Off: no shift lights on this car; the limiter still shows"),
+        RowId::Relearn if car.forgotten => out.write_str("Left brings this car's revs back"),
         RowId::Relearn => out.write_str("Right forgets this car's revs; it learns them again"),
         _ => Ok(()),
     };
@@ -1089,6 +1210,27 @@ pub fn slider_value(row: RowId, ctx: Ctx<'_>) -> f32 {
     }
 }
 
+/// The values a slider row starts from in a fresh config, where its track marks the default
+/// (the menu has no reset button: A, B, X and Y stay with the gearbox).
+fn defaults() -> &'static AppConfig {
+    static DEFAULTS: std::sync::OnceLock<AppConfig> = std::sync::OnceLock::new();
+    DEFAULTS.get_or_init(AppConfig::default)
+}
+
+/// Where a slider's track marks its default and a held one rests: the fresh config's value, or for
+/// the current car's Redline and Shift point what Auto would use (learned, else the game's
+/// figure); none for the colour rows.
+#[must_use]
+pub fn slider_default(row: RowId, ctx: Ctx<'_>) -> Option<f32> {
+    match (row, ctx.edit.revs.car()) {
+        // Auto is the Every car shift point's default, and it is no place on the scale.
+        (RowId::Hue | RowId::Saturation | RowId::Brightness | RowId::ShiftPoint, _) => None,
+        (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
+        (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
+        _ => Some(slider_value(row, Ctx { cfg: defaults(), ..ctx })),
+    }
+}
+
 /// Writes the value of a slider row (already snapped).
 fn set_slider(row: RowId, v: f32, cfg: &mut AppConfig, edit: &mut EditState, fit: &dyn CockpitFit) {
     let ti = edit.target_index();
@@ -1167,6 +1309,8 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
+            RowId::BlockerStyle => out.write_str(cfg.oem_dash_style.label()),
+            RowId::FaceLight => out.write_str(cfg.face_light.name()),
             RowId::CharmStyle => {
                 let theme = theme_for_view(cfg, edit.view);
                 let charm = charm_offer(cfg, edit).and_then(|(_, f)| charm::chosen(cfg, theme, f));
@@ -1192,13 +1336,9 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 PowerUnit::Kw => "kW",
             }),
             // The set (board OSD revs round 1d, Lead · Design C1): 10 Hz strobe (RL13) or the 2 Hz
-            // breath, which is reduced_flash (RL14); never off. Steady joins when the host
-            // carries a limiter style.
-            RowId::LimiterStyle => out.write_str(if cfg.reduced_flash {
-                "2 Hz breath"
-            } else {
-                "10 Hz strobe"
-            }),
+            // breath (RL14); never off. The host carries Steady too (`LimiterStyle`), and a file
+            // that holds it shows it; the row offers it once its board passes (orch-osd).
+            RowId::LimiterStyle => out.write_str(cfg.limiter_style.label()),
             RowId::ColourMode => out.write_str(ColourMode::of(cfg).label()),
             RowId::ColourRole => out.write_str(edit.colour_target.label()),
             RowId::Preset => out.write_str(PRESETS[edit.preset % PRESETS.len()].name),
@@ -1210,6 +1350,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             }
             RowId::Reroll => out.write_str("Roll"),
             RowId::Resync => out.write_str("Run"),
+            RowId::LearnGauges => out.write_str(ctx.fit.learn_status().value()),
             RowId::OsdButton => {
                 crate::remap::mask_label(cfg.osd_toggle_mask, out);
                 Ok(())
@@ -1233,7 +1374,8 @@ pub fn write_share(share: f32, out: &mut Line) {
 }
 
 /// Writes the current car's revs row value into `out`: "Auto", "9,000 rpm", "8,900 rpm · 98.9% of
-/// redline" (`share` false drops the share, for the echo), "On", or "No car" before a car.
+/// redline" (`share` false drops the share, for the echo), "On", "Forgotten" while Left can still
+/// bring the car's revs back, or "No car" before a car.
 pub fn revs_value(row: RowId, edit: &EditState, out: &mut Line, share: bool) {
     out.clear();
     let car = edit.revs.car();
@@ -1259,6 +1401,7 @@ pub fn revs_value(row: RowId, edit: &EditState, out: &mut Line, share: bool) {
             Ok(())
         }
         (RowId::ShiftLights, Some(c)) => out.write_str(if c.shift_lights { "On" } else { "Off" }),
+        (RowId::Relearn, Some(c)) if c.forgotten => out.write_str("Forgotten"),
         (RowId::ShiftLights, None) => out.write_str("No car"),
         // Words, not a dash: a thin "–" in the quiet ink blurs away at the glance gate (3.5:1).
         (RowId::Redline | RowId::CarShift, None) => out.write_str("No car"),
@@ -1282,6 +1425,7 @@ pub fn logo_zone_label(zone: LogoZone) -> &'static str {
         LogoZone::Brand => "Brand",
         LogoZone::Name => "Name",
         LogoZone::Both => "Brand + name",
+        LogoZone::Tjx => "TJX logo",
     }
 }
 
@@ -1396,7 +1540,11 @@ pub fn adjust_with(
             match row {
                 RowId::Housing => fh6_clusters::housing::set(cfg, theme_for_view(cfg, edit.view), on),
                 RowId::Charm => cfg.set_charm(theme_for_view(cfg, edit.view), on),
-                RowId::PaletteLock => cfg.palette_seed = on.then(|| new_seed(0)),
+                RowId::PaletteLock => {
+                    cfg.palette_seed = on.then(|| new_seed(0));
+                    // A palette of its own: there is no last one to go back to.
+                    edit.palette_before = None;
+                }
                 RowId::GlassRefraction => cfg.glass_refraction = on,
                 RowId::ShowLogo => cfg.show_logo = on,
                 RowId::CameraPatch => {
@@ -1416,6 +1564,13 @@ pub fn adjust_with(
             }
         }
         RowKind::Action => match row {
+            RowId::Reroll if d < 0 => match edit.palette_before.take() {
+                Some(seed) => {
+                    cfg.palette_seed = seed;
+                    Effect::CHANGED
+                }
+                None => Effect::default(),
+            },
             _ if d < 0 => Effect::default(),
             RowId::CustomName => Effect {
                 keyboard: true,
@@ -1426,11 +1581,16 @@ pub fn adjust_with(
                 ..Effect::default()
             },
             RowId::Reroll => {
+                edit.palette_before = Some(cfg.palette_seed);
                 cfg.palette_seed = Some(new_seed(cfg.palette_seed.unwrap_or(1)));
                 Effect::CHANGED
             }
             RowId::Resync => {
                 fit.resync(cfg);
+                Effect::default()
+            }
+            RowId::LearnGauges => {
+                fit.learn_gauges(cfg);
                 Effect::default()
             }
             _ => Effect::default(),
@@ -1462,13 +1622,14 @@ fn adjust_revs(row: RowId, d: i32, mult: i32, ctx: Ctx<'_>, revs: &mut dyn RevsB
             }
         }
         (RowId::ShiftLights, _) => RevsEdit::ShiftLights(!car.shift_lights),
-        (RowId::Relearn, _) if d > 0 => RevsEdit::Relearn,
+        (RowId::Relearn, _) if d > 0 && !car.forgotten => RevsEdit::Relearn,
+        (RowId::Relearn, _) if d < 0 && car.forgotten => RevsEdit::BringBack,
         _ => return None,
     };
     revs.apply(edit);
     // Auto and Manual swap information rows for sliders, and Relearn comes and goes.
     Some(Effect {
-        rows: matches!(edit, RevsEdit::Mode(_) | RevsEdit::Relearn),
+        rows: matches!(edit, RevsEdit::Mode(_) | RevsEdit::Relearn | RevsEdit::BringBack),
         revs: true,
         ..Effect::default()
     })
@@ -1492,8 +1653,20 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             let next = theme_step(theme_for_view(cfg, edit.view), d);
             select_theme(cfg, edit, next)
         }
+        RowId::BlockerStyle => {
+            cfg.oem_dash_style = cfg.oem_dash_style.step(d);
+            // Each cover shows the sliders that act on it.
+            Effect {
+                rows: true,
+                ..Effect::CHANGED
+            }
+        }
         RowId::Weather => {
             cfg.weather = cfg.weather().step(d);
+            Effect::CHANGED
+        }
+        RowId::FaceLight => {
+            cfg.face_light = cfg.face_light.step(d);
             Effect::CHANGED
         }
         RowId::CharmStyle => {
@@ -1529,7 +1702,11 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             Effect::CHANGED
         }
         RowId::LimiterStyle => {
-            cfg.reduced_flash = !cfg.reduced_flash;
+            // The two the row offers today: the strobe and the breath (Steady steps to the strobe).
+            cfg.limiter_style = match cfg.limiter_style {
+                LimiterStyle::Strobe => LimiterStyle::Breath,
+                LimiterStyle::Breath | LimiterStyle::Steady => LimiterStyle::Strobe,
+            };
             Effect::CHANGED
         }
         RowId::LogoZone => {
@@ -1595,9 +1772,10 @@ fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Ef
     let charm_next = offered_next && cfg.charm(next);
     Effect {
         changed: true,
-        // The Housing, Charm and Weather rows come and go with the dash.
+        // The Housing, Charm, Weather and Face light rows come and go with the dash.
         rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next)
             || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next)
+            || fh6_clusters::common::face_light::supported(before) != fh6_clusters::common::face_light::supported(next)
             || offered_before != offered_next
             || charm_before != charm_next,
         ..Effect::default()
@@ -1607,7 +1785,7 @@ fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Ef
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fit::ConfigOnlyFit;
+    use crate::fit::{ConfigOnlyFit, EveryRowFit};
     use fh6_core::WeatherMode;
 
     fn ctx<'a>(cfg: &'a AppConfig, edit: &'a EditState) -> Ctx<'a> {
@@ -1632,6 +1810,327 @@ mod tests {
             }
         }
         assert_eq!(Tab::Cluster.step(-1), Tab::Controls);
+    }
+
+    /// The labels of the tab called `name`, with everything the overlay's backend offers.
+    fn labels(name: &str, cfg: &AppConfig, edit: &EditState) -> Vec<&'static str> {
+        let tab = Tab::ALL.into_iter().find(|t| t.label() == name);
+        let tab = tab.unwrap_or_else(|| panic!("no tab is called {name}"));
+        let fit = &EveryRowFit;
+        let rows = rows(tab, Ctx { cfg, edit, fit });
+        rows.as_slice().iter().map(|r| label(*r, fit)).collect()
+    }
+
+    #[test]
+    fn what_acts_at_once_stands_beside_cluster_and_the_camera_has_its_own_tab() {
+        // Board Fewer presses r1: Fit acts now, Camera is read by the game at its next start.
+        let names: Vec<&str> = Tab::ALL.into_iter().map(Tab::label).collect();
+        assert_eq!(names, ["Cluster", "Fit", "Colour", "Type & logo", "Camera", "Controls"]);
+        let (cfg, edit) = (AppConfig::default(), EditState::default());
+        assert_eq!(
+            labels("Camera", &cfg, &edit),
+            [
+                "Cockpit FOV",
+                "Hood FOV",
+                "Chase FOV",
+                "Seat height",
+                "Wheel offset",
+                "Camera patch",
+                "Resync camera"
+            ]
+        );
+        assert_eq!(section(RowId::FovCockpit), Some("Field of view"));
+        assert_eq!(section(RowId::SeatHeight), Some("Driving position"));
+    }
+
+    #[test]
+    fn a_cover_shows_only_the_sliders_that_act_on_it() {
+        // Which act was read in the covers' code and confirmed by orch-scrim, 2026-12-22.
+        let (mut cfg, edit) = (AppConfig::default(), EditState::default());
+        let box_of = ["Blocker strength", "Blocker width", "Blocker height"];
+        let place = ["Blocker left / right", "Blocker up / down"];
+        let strengths = [100, 95];
+        for (cover, strength) in ScrimStyle::ALL.into_iter().flat_map(|c| strengths.map(|s| (c, s))) {
+            cfg.oem_dash_style = cover;
+            cfg.oem_dash_opaque_pct = strength;
+            let mut want = vec!["Cluster height", "Cluster scale", "Blocker style"];
+            match cover {
+                ScrimStyle::Off => {}
+                ScrimStyle::Dome => {
+                    want.extend(box_of);
+                    want.extend(["Crown arch", "Corner softness"]);
+                    want.extend(place);
+                    want.extend(["Edge feather", "Steering column gap"]);
+                }
+                _ => {
+                    want.push("Fit factory dash");
+                    want.extend(box_of);
+                    want.extend(place);
+                    want.push("Plate margin");
+                    // At full strength the dash stands on the plate, which needs no shadow.
+                    if strength < 100 {
+                        want.push("Shadow behind cluster");
+                    }
+                }
+            }
+            assert_eq!(labels("Fit", &cfg, &edit), want, "{cover:?} at {strength}%");
+        }
+        assert_eq!(section(RowId::BlockerStyle), Some("Factory dash blocker"));
+        // The tab starts with the row itself, as on the board: its label says "Cluster" already.
+        assert_eq!(section(RowId::ClusterHeight), None);
+        // The rows change with the cover, at once.
+        let (mut edit, mut fit) = (edit, EveryRowFit);
+        assert!(adjust(RowId::BlockerStyle, 1, 1, &mut cfg, &mut edit, &mut fit).rows);
+    }
+
+    #[test]
+    fn the_shadow_slider_shows_where_the_overlay_draws_a_shadow() {
+        use fh6_clusters::placement;
+        use fh6_kit::scrim;
+        let (edit, tokens) = (EditState::default(), fh6_kit::Tokens::default());
+        let head_up = catalog::CATALOG.iter().find(|dash| dash.views.raised_hud);
+        let dashes = [
+            theme_for_view(&AppConfig::default(), View::Cockpit),
+            head_up.expect("a head-up dash").theme,
+        ];
+        let strengths = [100, 99, 50];
+        for (cover, strength) in ScrimStyle::ALL.into_iter().flat_map(|c| strengths.map(|s| (c, s))) {
+            for theme in dashes {
+                let mut cfg = AppConfig {
+                    oem_dash_style: cover,
+                    oem_dash_opaque_pct: strength,
+                    ..AppConfig::default()
+                };
+                set_theme_for_view(&mut cfg, View::Cockpit, theme);
+                let own = placement::layout(theme, &cfg, &tokens, View::Cockpit, (3840, 2160));
+                let placed = fh6_clusters::binnacle::place(theme, &cfg, own);
+                let fit = placed.scrim(placement::scrim(theme, &cfg, &tokens, View::Cockpit, (3840, 2160)));
+                let shadow = scrim::void_pool(&fit, &placed.layout, placed.void_cap(theme));
+                let row = labels("Fit", &cfg, &edit).contains(&"Shadow behind cluster");
+                assert_eq!(row, shadow.is_some(), "{cover:?} at {strength}%, {theme:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn fit_factory_dash_is_offered_only_where_its_result_is_used() {
+        // It writes the car's profile, and with the profiles off the overlay uses none.
+        let (mut cfg, edit) = (AppConfig::default(), EditState::default());
+        assert!(labels("Fit", &cfg, &edit).contains(&"Fit factory dash"));
+        cfg.per_car_profile_enabled = false;
+        assert!(!labels("Fit", &cfg, &edit).contains(&"Fit factory dash"));
+    }
+
+    #[test]
+    fn the_units_have_a_heading_of_their_own_on_controls() {
+        // Lead · Design's term to the board: the rows above them are about buttons.
+        let (cfg, edit) = (AppConfig::default(), EditState::default());
+        let controls = labels("Controls", &cfg, &edit);
+        assert_eq!(controls[controls.len() - 2..], ["Speed units", "Power units"]);
+        assert_eq!(section(RowId::SpeedUnit), Some("Units"));
+        assert_eq!(section(RowId::PowerUnit), None);
+        assert!(!labels("Cluster", &cfg, &edit).contains(&"Speed units"));
+    }
+
+    #[test]
+    fn the_blocker_row_says_which_cover_the_cluster_on_screen_brings() {
+        let mut line = Line::new();
+        let mut says = |theme, cover, view| {
+            let cfg = AppConfig {
+                cockpit_hud_style: theme,
+                oem_dash_style: cover,
+                ..AppConfig::default()
+            };
+            let edit = EditState {
+                view,
+                ..EditState::default()
+            };
+            assert!(help_line(RowId::BlockerStyle, ctx(&cfg, &edit), &mut line));
+            line.as_str().to_string()
+        };
+        let (amg, bosch) = (ClusterTheme::AmgMbuxSupersport, ClusterTheme::BoschDdu);
+        let own = ScrimStyle::ClusterOwn;
+        assert_eq!(says(amg, own, View::Cockpit), "This cluster's own: Black OLED");
+        assert_eq!(
+            says(bosch, own, View::Cockpit),
+            "This cluster's own: Carbon plate frosted"
+        );
+        // The other views have no cover of their own to name.
+        for view in [View::Hood, View::Chase] {
+            assert_eq!(says(amg, own, view), "In the cockpit each cluster brings its own");
+        }
+        for cover in ScrimStyle::ALL.into_iter().filter(|cover| *cover != own) {
+            assert_eq!(says(amg, cover, View::Cockpit), "One choice for all clusters");
+        }
+    }
+
+    #[test]
+    fn the_strength_row_says_what_it_does_at_its_value() {
+        let mut line = Line::new();
+        let edit = EditState::default();
+        let mut says = |theme, cover, pct| {
+            let cfg = AppConfig {
+                cockpit_hud_style: theme,
+                oem_dash_style: cover,
+                oem_dash_opaque_pct: pct,
+                ..AppConfig::default()
+            };
+            let c = ctx(&cfg, &edit);
+            let row = rows(Tab::Fit, c)
+                .as_slice()
+                .iter()
+                .copied()
+                .find(|row| label(*row, c.fit) == "Blocker strength");
+            assert!(help_line(row.expect("the row"), c, &mut line));
+            line.as_str().to_string()
+        };
+        let (glass, head_up) = (ClusterTheme::LiquidGlass, ClusterTheme::WindshieldHud);
+        for (dash, carbon) in [
+            (ClusterTheme::BoschDdu, ScrimStyle::ClusterOwn),
+            (glass, ScrimStyle::CarbonGloss),
+        ] {
+            assert_eq!(
+                says(dash, carbon, 100),
+                "Below 100% the factory dash goes black, without the plate"
+            );
+            for pct in [5, 95] {
+                assert_eq!(
+                    says(dash, carbon, pct),
+                    "The factory dash goes black, without the plate; 0% is off"
+                );
+            }
+        }
+        // These are black already, the glass dash's own cover too.
+        for cover in [
+            ScrimStyle::ClusterOwn,
+            ScrimStyle::BlackOled,
+            ScrimStyle::Dome,
+            ScrimStyle::SoftShadow,
+        ] {
+            for pct in [5, 100] {
+                assert_eq!(
+                    says(glass, cover, pct),
+                    "The factory dash goes black at any strength; 0% is off"
+                );
+            }
+        }
+        // Under a head-up dash the strength is the driver's own.
+        for pct in [5, 100] {
+            assert_eq!(
+                says(head_up, ScrimStyle::ClusterOwn, pct),
+                "How dark the factory dash gets; 0% is off"
+            );
+        }
+        for theme in [glass, head_up] {
+            assert_eq!(says(theme, ScrimStyle::ClusterOwn, 0), "Off: the factory dash shows");
+        }
+    }
+
+    #[test]
+    fn cluster_is_ours_and_the_factory_dash_is_the_cars() {
+        // Board Fewer presses r1, 4f: one word for each of the two.
+        let mut line = Line::new();
+        let check = |words: &str, row: RowId| {
+            let ours = words.to_lowercase().replace("factory dash", "");
+            assert!(!ours.contains("dash"), "{row:?} says \"{words}\"");
+        };
+        let gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        for entry in &fh6_clusters::catalog::CATALOG {
+            for cover in ScrimStyle::ALL {
+                let cfg = AppConfig {
+                    cockpit_hud_style: entry.theme,
+                    oem_dash_style: cover,
+                    ..AppConfig::default()
+                };
+                for edit in [EditState::default(), revs_edit(&gt3)] {
+                    let fit = &EveryRowFit;
+                    let c = Ctx {
+                        cfg: &cfg,
+                        edit: &edit,
+                        fit,
+                    };
+                    for tab in Tab::ALL {
+                        for row in rows(tab, c).as_slice() {
+                            check(label(*row, fit), *row);
+                            section_text(*row, &edit, &mut line);
+                            check(line.as_str(), *row);
+                            help_line(*row, c, &mut line);
+                            check(line.as_str(), *row);
+                        }
+                    }
+                }
+            }
+        }
+        // The charm rows show on no dash yet.
+        for row in [RowId::Charm, RowId::CharmStyle, RowId::CharmSwing] {
+            check(help(row, &EditState::default()).unwrap_or(""), row);
+        }
+    }
+
+    #[test]
+    fn left_brings_the_last_palette_back() {
+        // Board Fewer presses r1, 5.
+        const FRESH: &str = "Right rolls a new palette and keeps it";
+        let mut cfg = AppConfig {
+            color_mode: ColorMode::Random,
+            ..AppConfig::default()
+        };
+        let (mut edit, mut fit) = (EditState::default(), ConfigOnlyFit);
+        let says = |edit: &EditState| help(RowId::Reroll, edit).unwrap_or("").to_string();
+        // A palette kept on every car, and a new one for every car: both come back as they were.
+        for kept in [Some(7), None] {
+            cfg.palette_seed = kept;
+            assert_eq!(says(&edit), FRESH);
+            assert_eq!(arrows(RowId::Reroll, ctx(&cfg, &edit)), (false, true));
+            assert!(!adjust(RowId::Reroll, -1, 1, &mut cfg, &mut edit, &mut fit).changed);
+            assert!(adjust(RowId::Reroll, 1, 1, &mut cfg, &mut edit, &mut fit).changed);
+            assert_ne!(cfg.palette_seed, kept);
+            assert_eq!(says(&edit), "New palette \u{b7} Left brings the last one back");
+            assert_eq!(arrows(RowId::Reroll, ctx(&cfg, &edit)), (true, true));
+            assert!(adjust(RowId::Reroll, -1, 1, &mut cfg, &mut edit, &mut fit).changed);
+            assert_eq!(cfg.palette_seed, kept);
+        }
+        assert_eq!(says(&edit), FRESH);
+        // The switch under it makes a palette of its own: nothing to go back to.
+        adjust(RowId::Reroll, 1, 1, &mut cfg, &mut edit, &mut fit);
+        adjust(RowId::PaletteLock, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(says(&edit), FRESH);
+    }
+
+    #[test]
+    fn the_arrows_beside_a_value_say_what_a_press_does() {
+        let mut cfg = AppConfig::default();
+        let gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        let edit = revs_edit(&gt3);
+        assert_eq!(arrows(RowId::BlockerStyle, ctx(&cfg, &edit)), (true, true));
+        assert_eq!(arrows(RowId::Relearn, ctx(&cfg, &edit)), (false, true));
+        assert_eq!(arrows(RowId::Redline, ctx(&cfg, &edit)), (false, false));
+        assert_eq!(
+            arrows(RowId::ClusterScale, ctx(&cfg, &edit)),
+            (false, false),
+            "its knob says it"
+        );
+        // At Auto the Every car shift point has no knob, and Right starts its scale.
+        assert_eq!(arrows(RowId::ShiftPoint, ctx(&cfg, &edit)), (false, true));
+        cfg.shift_point_pct = Some(0.9);
+        assert_eq!(arrows(RowId::ShiftPoint, ctx(&cfg, &edit)), (false, false));
+    }
+
+    #[test]
+    fn no_two_rows_of_a_tab_share_a_name() {
+        // The list scrolls, so a label says what it is without the heading of its section.
+        let cfg = AppConfig::default();
+        let gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        for edit in [EditState::default(), revs_edit(&gt3)] {
+            for tab in Tab::ALL {
+                let rows = rows(tab, ctx(&cfg, &edit));
+                let names: Vec<&str> = rows.as_slice().iter().map(|r| label(*r, &ConfigOnlyFit)).collect();
+                for (i, name) in names.iter().enumerate() {
+                    assert!(!names[..i].contains(name), "{tab:?}: two rows are called \"{name}\"");
+                }
+            }
+        }
+        assert_eq!(label(RowId::ShiftPoint, &ConfigOnlyFit), "Shift point, every car");
     }
 
     #[test]
@@ -1742,6 +2241,101 @@ mod tests {
         assert!(e.rows, "switching to Hood view updates rows");
         assert!(!has_row(&cfg, &edit), "Hood dash lacks weather, row hidden");
         assert_eq!(cfg.weather(), WeatherMode::Rain, "global choice remains unchanged");
+    }
+
+    #[test]
+    fn the_face_light_row_shows_for_exactly_the_dashes_that_have_one() {
+        let mut shown = 0;
+        for view in [View::Cockpit, View::Hood, View::Chase] {
+            for e in &catalog::CATALOG {
+                let mut cfg = AppConfig::default();
+                set_theme_for_view(&mut cfg, view, e.theme);
+                let edit = EditState {
+                    view,
+                    ..EditState::default()
+                };
+                let list = rows(Tab::Cluster, ctx(&cfg, &edit));
+                let at = |id| list.as_slice().iter().position(|r| *r == id);
+                let row = at(RowId::FaceLight);
+                let has_one = fh6_clusters::common::face_light::supported(e.theme);
+                assert_eq!(row.is_some(), has_one, "{} {view:?}", e.display);
+                if row.is_some() {
+                    shown += 1;
+                    // The last of the dash's own rows, over the ones that every dash has.
+                    assert_eq!(row.map(|i| i + 1), at(RowId::LimiterStyle), "{} {view:?}", e.display);
+                }
+            }
+        }
+        assert!(shown > 0, "no dash has a Face light");
+    }
+
+    #[test]
+    fn the_face_light_row_steps_its_three_choices_and_says_what_each_does() {
+        const REAL: (&str, &str) = ("Real", "Dial and metal as bright as on the real car");
+        const DIM: (&str, &str) = ("Dim", "Dial and metal half as bright; live figures stay bright");
+        const DARK: (&str, &str) = ("Dark", "Dial and metal low for the night; live figures stay bright");
+        let mut cfg = AppConfig {
+            cockpit_hud_style: ClusterTheme::T50Floodlit,
+            ..AppConfig::default()
+        };
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        assert_eq!(label(RowId::FaceLight, &fit), "Face light");
+        assert_eq!(kind(RowId::FaceLight, ctx(&cfg, &edit)), RowKind::Choice);
+
+        let mut line = Line::new();
+        let mut reads = |cfg: &AppConfig, edit: &EditState, (value, help): (&str, &str)| {
+            format_value(RowId::FaceLight, ctx(cfg, edit), &mut line);
+            assert_eq!(line.as_str(), value);
+            assert!(
+                help_line(RowId::FaceLight, ctx(cfg, edit), &mut line),
+                "{value}: no help"
+            );
+            assert_eq!(line.as_str(), help);
+        };
+        reads(&cfg, &edit, REAL);
+        for (dir, light, words) in [
+            (1, FaceLight::Dim, DIM),
+            (1, FaceLight::Dark, DARK),
+            (1, FaceLight::Real, REAL),
+            (-1, FaceLight::Dark, DARK),
+        ] {
+            let e = adjust(RowId::FaceLight, dir, 1, &mut cfg, &mut edit, &mut fit);
+            assert_eq!(e, Effect::CHANGED);
+            assert_eq!(cfg.face_light, light);
+            reads(&cfg, &edit, words);
+        }
+        edit.profile_override = true;
+        reads(&cfg, &edit, ("Dark", PROFILE_OVERRIDE_NOTE));
+    }
+
+    #[test]
+    fn the_face_light_row_comes_and_goes_with_the_dash() {
+        // None of its dashes has shipped yet, so the carousel only steps away from one. The three
+        // dashes here have no housing, charm or weather: this row is all that can differ.
+        let edit = EditState::default();
+        let mut cfg = AppConfig {
+            cockpit_hud_style: ClusterTheme::T50Floodlit,
+            ..AppConfig::default()
+        };
+        let mut to = |theme| {
+            let e = select_theme(&mut cfg, &edit, theme);
+            assert!(e.changed, "{theme}");
+            e.rows
+        };
+        assert!(to(ClusterTheme::BoschDdu), "the row goes");
+        assert!(to(ClusterTheme::KoenigseggGyro), "the row comes");
+        assert!(!to(ClusterTheme::T50Floodlit), "the next dash has it too");
+    }
+
+    #[test]
+    fn the_every_car_shift_point_says_what_its_percentage_is_of() {
+        // `fh6_kit::cluster` takes it of the car's limiter. "Of redline" would explain the point by
+        // itself: on our dashes the red zone begins at the shift point (Lead · Design, 2026-12-22).
+        assert_eq!(
+            help(RowId::ShiftPoint, &EditState::default()),
+            Some("Auto: each car's own \u{b7} or a % of redline")
+        );
     }
 
     #[test]
@@ -1900,7 +2494,7 @@ mod tests {
         adjust(RowId::Housing, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.housing(ClusterTheme::ValkyrieLmp1), Some(false));
         assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true), "per dash");
-        assert_eq!(label(RowId::Housing, &fit), "Housing");
+        assert_eq!(label(RowId::Housing, &fit), "Outside frame", "TJX's own words for it");
         assert_eq!(
             kind(RowId::Housing, ctx(&AppConfig::default(), &EditState::default())),
             RowKind::Toggle
@@ -2149,18 +2743,6 @@ mod tests {
         assert!(cfg.camera_patch_auto);
         assert_eq!(help(RowId::SeatHeight, &edit), Some(CameraApply::NextLaunch.notice()));
 
-        // Every dash-blocker row and the resync action fit on the tab.
-        let r = rows(
-            Tab::Fit,
-            Ctx {
-                cfg: &cfg,
-                edit: &edit,
-                fit: &fit,
-            },
-        );
-        let scrim = r.as_slice().iter().filter(|r| matches!(r, RowId::Scrim(_))).count();
-        assert_eq!(scrim, crate::fit::SCRIM_ROWS.len());
-        assert_eq!(r.as_slice().last(), Some(&RowId::Resync));
         cfg.resync_camera_index = 4;
         adjust(RowId::Resync, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(fit.0, Some(4));
@@ -2228,7 +2810,7 @@ mod tests {
     }
 
     #[test]
-    fn the_logo_shows_row_steps_brand_name_both_and_goes_with_the_logo() {
+    fn the_logo_shows_row_steps_brand_name_both_tjx_and_goes_with_the_logo() {
         let mut cfg = AppConfig::default();
         let mut edit = EditState::default();
         let mut fit = ConfigOnlyFit;
@@ -2244,12 +2826,17 @@ mod tests {
             RowKind::Choice
         );
         assert_eq!(label(RowId::LogoZone, &fit), "Logo shows");
-        assert!(help(RowId::LogoZone, &edit).is_some());
+        assert_eq!(
+            help(RowId::LogoZone, &edit),
+            Some("The car's brand, your name, both, or TJX's own logo")
+        );
         for (dir, zone, shown) in [
             (1, LogoZone::Name, "Name"),
             (1, LogoZone::Both, "Brand + name"),
+            // Not "TJX": that would read like the custom name in the row under it.
+            (1, LogoZone::Tjx, "TJX logo"),
             (1, LogoZone::Brand, "Brand"),
-            (-1, LogoZone::Both, "Brand + name"),
+            (-1, LogoZone::Tjx, "TJX logo"),
         ] {
             let e = adjust(RowId::LogoZone, dir, 1, &mut cfg, &mut edit, &mut fit);
             assert!(
@@ -2267,7 +2854,7 @@ mod tests {
             type_rows(&cfg, &edit),
             [RowId::Font, RowId::ShowLogo, RowId::CustomName]
         );
-        assert_eq!(cfg.logo_zone, LogoZone::Both, "the choice is kept");
+        assert_eq!(cfg.logo_zone, LogoZone::Tjx, "the choice is kept");
         assert!(adjust(RowId::ShowLogo, 1, 1, &mut cfg, &mut edit, &mut fit).rows);
         assert!(type_rows(&cfg, &edit).contains(&RowId::LogoZone));
     }
@@ -2286,7 +2873,7 @@ mod tests {
         adjust(RowId::PowerUnit, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.power_unit, PowerUnit::Kw);
         adjust(RowId::LimiterStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert!(cfg.reduced_flash);
+        assert_eq!(cfg.limiter_style, LimiterStyle::Breath);
 
         // The Every car shift point starts at Auto (each car's own), its stop below 80%.
         assert_eq!(cfg.shift_point_pct, None);
@@ -2340,17 +2927,8 @@ mod tests {
     #[test]
     fn without_a_revs_backend_the_cluster_tab_keeps_its_rows() {
         let rows = car_rows(&EditState::default());
-        let tail = &rows[rows.len() - 4..];
-        assert_eq!(
-            tail,
-            [
-                RowId::SpeedUnit,
-                RowId::PowerUnit,
-                RowId::ShiftPoint,
-                RowId::LimiterStyle
-            ]
-        );
-        assert_eq!(section(RowId::LimiterStyle, &EditState::default()), None);
+        assert_eq!(rows[rows.len() - 2..], [RowId::LimiterStyle, RowId::ShiftPoint]);
+        assert_eq!(section(RowId::LimiterStyle), Some("Every car"));
     }
 
     #[test]
@@ -2375,7 +2953,7 @@ mod tests {
         let mut line = Line::new();
         section_text(RowId::Revs, &edit, &mut line);
         assert_eq!(line.as_str(), "This car \u{b7} 2021 Porsche 911 GT3");
-        assert_eq!(section(RowId::LimiterStyle, &edit), Some("Every car"));
+        assert_eq!(section(RowId::LimiterStyle), Some("Every car"));
         let c = ctx(&base, &edit);
         assert_eq!(kind(RowId::Redline, c), RowKind::Info, "Auto: information");
         assert_eq!(tag(RowId::Redline, c), Some("Learned"));
@@ -2477,18 +3055,66 @@ mod tests {
     }
 
     #[test]
-    fn the_limiter_light_set_is_named_and_never_off() {
-        // Lead · Design C1: 10 Hz strobe (RL13) or the 2 Hz breath, which is reduced_flash (RL14).
+    fn the_limiter_light_set_is_named_and_says_what_each_choice_looks_like() {
+        // Lead · Design C1: 10 Hz strobe (RL13) or the 2 Hz breath (RL14); Steady only from a
+        // file today. The help lines are board Limiter light r1b.
         let mut cfg = AppConfig::default();
-        let edit = EditState::default();
+        let mut edit = EditState::default();
+        for (style, value, help) in [
+            (
+                LimiterStyle::Strobe,
+                "10 Hz strobe",
+                "Flashes ten times a second on the limiter",
+            ),
+            (
+                LimiterStyle::Breath,
+                "2 Hz breath",
+                "Swells twice a second on the limiter, never dark",
+            ),
+            (
+                LimiterStyle::Steady,
+                "Steady",
+                "Stays fully lit on the limiter; nothing flashes",
+            ),
+        ] {
+            cfg.limiter_style = style;
+            let mut line = Line::new();
+            format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
+            assert_eq!(line.as_str(), value);
+            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+            assert_eq!(line.as_str(), help);
+        }
+        edit.profile_override = true;
         let mut line = Line::new();
-        format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
-        assert_eq!(line.as_str(), "10 Hz strobe");
-        cfg.reduced_flash = true;
-        format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
-        assert_eq!(line.as_str(), "2 Hz breath");
         assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
-        assert!(line.as_str().contains("never off"), "{}", line.as_str());
+        assert_eq!(line.as_str(), PROFILE_OVERRIDE_NOTE, "the car's profile still says so");
+    }
+
+    #[test]
+    fn the_limiter_light_help_line_is_true_on_the_dash_on_screen() {
+        // Lead · Design, 2026-12-22: a help line must be true on the dash that is on screen. The
+        // catalogue says of each dash whether a light of it flashes (`dash_gates` holds it to
+        // that), and each view has its own dash.
+        const NONE: &str = "For your other clusters; this one stays lit on the limiter";
+        let mut edit = EditState::default();
+        let mut line = Line::new();
+        for style in LimiterStyle::ALL {
+            assert_eq!(limiter_help(false, style), NONE);
+            assert_ne!(limiter_help(true, style), NONE);
+            for e in &catalog::CATALOG {
+                let cfg = AppConfig {
+                    cockpit_hud_style: e.theme,
+                    limiter_style: style,
+                    ..AppConfig::default()
+                };
+                edit.view = View::Cockpit;
+                assert_eq!(shown_dash(ctx(&cfg, &edit)), e.theme);
+                assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+                assert_eq!(line.as_str(), limiter_help(e.limiter_light, style), "{}", e.theme);
+                edit.view = View::Hood;
+                assert_eq!(shown_dash(ctx(&cfg, &edit)), theme_for_view(&cfg, View::Hood));
+            }
+        }
     }
 
     #[test]
@@ -2534,6 +3160,18 @@ mod tests {
         assert!(!adjust_with(RowId::Relearn, -1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3).revs);
         adjust_with(RowId::Relearn, 1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3);
         assert_eq!(edit.revs.car().map(|c| c.learned()), Some(false));
+        // The row stays, and Left brings the car's revs back (board Fewer presses r1, 5).
+        assert!(car_rows(&edit).contains(&RowId::Relearn));
+        format_value(RowId::Relearn, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Forgotten");
+        assert!(help_line(RowId::Relearn, ctx(&cfg, &edit), &mut line));
+        assert_eq!(line.as_str(), "Left brings this car's revs back");
+        assert_eq!(arrows(RowId::Relearn, ctx(&cfg, &edit)), (true, false));
+        assert!(!adjust_with(RowId::Relearn, 1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3).revs);
+        assert!(adjust_with(RowId::Relearn, -1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3).revs);
+        assert_eq!(edit.revs.car().map(|c| c.learned()), Some(true));
+        format_value(RowId::Relearn, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "");
         assert_eq!(cfg, before, "the car's revs never land in config.json");
     }
 }

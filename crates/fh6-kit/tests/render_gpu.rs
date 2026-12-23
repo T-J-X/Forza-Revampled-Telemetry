@@ -7,16 +7,21 @@
     reason = "test helpers: a GPU setup or readback that fails should stop the test with its message"
 )]
 
-use fh6_core::CarDatabase;
+use fh6_core::config::{AppConfig, ScrimStyle};
+use fh6_core::stencil::{GaugeShape, Stencil};
+use fh6_core::{CarDatabase, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
+use fh6_kit::color::srgb_to_linear;
+use fh6_kit::images::{decode_png_mips, MipChain};
 use fh6_kit::logo::{self, CarLogo, LogoIndex, LogoStyle};
 use fh6_kit::math::{vec3, Mat4};
 use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
 use fh6_kit::perspective::Camera25;
+use fh6_kit::scrim::{draw_scrim, draw_scrim_with, draw_seat, pools, PlateLook, ScrimPlates, Seat, Stand};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, Kit, LayerOptions, Layout, Logo, LogoZone, Painter, Pool,
-    Rect, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
+    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
+    Painter, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
 };
 
 const W: u32 = 960;
@@ -266,6 +271,40 @@ fn glass_bloom_blur_and_effects() {
 }
 
 #[test]
+fn a_frame_that_starts_in_a_blurred_layer_shows_nothing_of_the_frame_before() {
+    // A blurred layer is drawn into its own target. When it is the frame's first layer, putting it
+    // on the scene is the first thing that touches the scene, so that pass has to clear it. It did
+    // not, and the frame before stayed visible round the layer.
+    let (ctx, mut kit) = setup();
+    let layer = |p: &mut Painter<'_>| {
+        p.layer(LayerOptions::blurred(20.0), |p| {
+            p.fill(&Shape::rect(Rect::from_xywh(-50.0, -50.0, 100.0, 100.0)), Color::WHITE);
+        });
+    };
+    let first = render_named(&mut kit, &ctx, "blur_first", layer);
+    let _ = render_named(&mut kit, &ctx, "blur_red_frame", |p| {
+        p.fill(
+            &Shape::rect(Rect::from_xywh(-960.0, -540.0, 1920.0, 1080.0)),
+            Color::rgb_u32(0xFF2D3A),
+        );
+    });
+    let after = render_named(&mut kit, &ctx, "blur_after_red", layer);
+    // The full frame also grew the kit's targets, so the same layer is filtered at other texture
+    // coordinates and its soft edge may round to the next level. The red frame would be 255 off.
+    let mut worst = 0u8;
+    for y in 0..H {
+        for x in 0..W {
+            let (a, b) = (first.pixel(x, y).unwrap_or([0; 4]), after.pixel(x, y).unwrap_or([0; 4]));
+            for (ca, cb) in a.iter().zip(b.iter()) {
+                worst = worst.max(ca.abs_diff(*cb));
+            }
+        }
+    }
+    assert!(worst <= 2, "the frame before still shows: {worst} levels");
+    assert!(at(&after, vec2(0.0, 0.0))[3] > 200, "the layer is drawn");
+}
+
+#[test]
 fn a_blurred_layer_looks_the_same_when_far_draws_widen_the_work_rectangle() {
     // A blurred layer is blurred and composited only round what it drew, so a dot in the far
     // corner, which stretches the work rectangle over most of the target, changes nothing.
@@ -352,6 +391,18 @@ const POOLS: [Pool; 2] = [
         alpha: 0.78,
     },
 ];
+
+/// A pool under an arched lip (target pixels).
+const ARCHED: Pool = Pool::Arched {
+    rect: Rect {
+        min: Vec2 { x: 250.0, y: 230.0 },
+        max: Vec2 { x: 710.0, y: 430.0 },
+    },
+    radius: 40.0,
+    rise: 70.0,
+    sigma: 14.0,
+    alpha: 0.9,
+};
 
 /// The same two pools drawn with the painter, in the test layout's local units (half scale
 /// round the centre): a radial gradient on an ellipse and a shadow.
@@ -514,24 +565,29 @@ fn a_faint_halo_does_not_show_where_a_pool_ends() {
 #[test]
 fn pools_show_under_an_empty_frame_and_match_their_formula() {
     let (ctx, mut kit) = setup();
-    kit.set_pools(&POOLS);
-    let img = render_named(&mut kit, &ctx, "pools_alone", |_| {});
-    let mut worst = 0u8;
-    for y in (0..H).step_by(3) {
-        for x in (0..W).step_by(3) {
-            let centre = vec2(x as f32 + 0.5, y as f32 + 0.5);
-            let inside = POOLS.iter().any(|pool| pool.bounds().contains(centre));
-            let want = if inside {
-                (Pool::combined_alpha(&POOLS, centre) * 255.0).round() as u8
-            } else {
-                0
-            };
-            let got = img.pixel(x, y).unwrap_or([0; 4]);
-            assert_eq!(&got[..3], &[0, 0, 0], "pools are black at ({x}, {y})");
-            worst = worst.max(got[3].abs_diff(want));
+    let mut check = |pools: &[Pool], name: &str| {
+        kit.set_pools(pools);
+        let img = render_named(&mut kit, &ctx, name, |_| {});
+        let mut worst = 0u8;
+        for y in (0..H).step_by(3) {
+            for x in (0..W).step_by(3) {
+                let centre = vec2(x as f32 + 0.5, y as f32 + 0.5);
+                let inside = pools.iter().any(|pool| pool.bounds().contains(centre));
+                let want = if inside {
+                    (Pool::combined_alpha(pools, centre) * 255.0).round() as u8
+                } else {
+                    0
+                };
+                let got = img.pixel(x, y).unwrap_or([0; 4]);
+                assert_eq!(&got[..3], &[0, 0, 0], "{name}: pools are black at ({x}, {y})");
+                worst = worst.max(got[3].abs_diff(want));
+            }
         }
-    }
-    assert!(worst <= 1, "the pool pass is off its formula by {worst}");
+        assert!(worst <= 1, "{name}: the pool pass is off its formula by {worst}");
+        img
+    };
+    check(&[ARCHED], "pool_arched");
+    let img = check(&POOLS, "pools_alone");
     // Both pools reach this pixel: together they are darker than either alone.
     let both = vec2(520.5, 220.5);
     let (a, b) = (POOLS[0].alpha_at(both), POOLS[1].alpha_at(both));
@@ -675,6 +731,358 @@ fn a_file_loads_once_until_it_changes() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A relit image (the dash blocker's carbon) is one grey surface: each end of the key's swing and
+/// the rest position show their own render, brightest in the middle of the pool of light.
+#[test]
+fn a_relit_image_follows_the_key_and_its_pool() {
+    let (ctx, mut kit) = setup();
+    let image = kit.images_mut().upload_rgba8(
+        &ctx.device,
+        &ctx.queue,
+        4,
+        4,
+        &[200, 100, 50, 255].repeat(16),
+        "three keys",
+    );
+    let plate = Rect::from_center_size(Vec2::ZERO, vec2(800.0, 400.0));
+    let mut shown = |swing: f32, ambient: f32, pool: f32| {
+        let light = Relight {
+            swing,
+            center: Vec2::ZERO,
+            half: vec2(200.0, 100.0),
+            ambient,
+            pool,
+            veil: 0.0,
+        };
+        render(&mut kit, &ctx, |p| {
+            p.fill(&Shape::rect(plate), ImagePaint::new(image, plate).relight(light));
+        })
+    };
+    for (swing, level) in [(-1.0, 200_u8), (0.0, 100), (1.0, 50)] {
+        let px = at(&shown(swing, 1.0, 0.0), vec2(300.0, 100.0));
+        assert!(px[..3].iter().all(|v| v.abs_diff(level) <= 1), "key at {swing}: {px:?}");
+        assert_eq!(px[3], 255);
+    }
+    // A quarter of the light away from the pool: 100 of 255 falls to 50 (sRGB).
+    let lit = shown(0.0, 0.25, 0.75);
+    let (middle, corner) = (at(&lit, Vec2::ZERO)[1], at(&lit, vec2(390.0, 190.0))[1]);
+    assert!(middle.abs_diff(100) <= 1, "the middle of the pool: {middle}");
+    assert!(corner.abs_diff(50) <= 1, "away from it: {corner}");
+}
+
+/// What a dash stands on in the car's binnacle: black glass (off pixels) whose ground edge is
+/// bright towards the key and dark away from it, and, round a dash's own case, a dark gap.
+#[test]
+fn a_dash_stands_on_black_glass_or_in_the_shadow_of_its_case() {
+    let (ctx, mut kit) = setup();
+    let carbon = Rect::from_center_size(Vec2::ZERO, vec2(1900.0, 1060.0));
+    let mut shown = |name: &str, stand: Stand, swing: f32| {
+        // Two local units per 4K px, so the 3 px edge covers 3 px of this small target.
+        let seat = Seat { stand, px: 2.0 };
+        render_named(&mut kit, &ctx, name, |p| {
+            p.fill(&Shape::rect(carbon), Color::linear(0.2, 0.2, 0.2, 1.0));
+            draw_seat(p, &seat, PlateLook::DEFAULT.swung(swing));
+        })
+    };
+    let marks = Rect::from_points(vec2(-400.0, -150.0), vec2(400.0, 150.0));
+    let pane = shown("seat_pane", Stand::Pane(marks), 0.0);
+    assert_eq!(at(&pane, Vec2::ZERO), [0, 0, 0, 255], "an off pixel");
+    // The middle of the edge on each side: 24 units outside the marks, 6 wide.
+    let edge = |img: &RgbaImage, x: f32, y: f32| at(img, vec2(x, y))[1];
+    let (top, foot) = (edge(&pane, -200.0, -171.0), edge(&pane, 200.0, 171.0));
+    let (left, right) = (edge(&pane, -421.0, -60.0), edge(&pane, 421.0, 60.0));
+    assert!(top > 2 * foot && left > 2 * right, "{top} {foot}, {left} {right}");
+    assert!((60..=125).contains(&top) && foot <= 60, "{top} {foot}");
+    let grey = at(&pane, vec2(-800.0, -400.0))[1];
+    let shade = edge(&pane, 0.0, 178.0);
+    assert!(shade + 30 < grey, "its shadow on the carbon: {shade} of {grey}");
+    // The key's swing moves the light along the edge.
+    let (l, r) = (
+        shown("seat_left", Stand::Pane(marks), -1.0),
+        shown("seat_right", Stand::Pane(marks), 1.0),
+    );
+    assert!(edge(&l, -421.0, 60.0) > edge(&r, -421.0, 60.0), "from the left");
+    assert!(edge(&r, 200.0, -171.0) > edge(&l, 200.0, -171.0), "from the top");
+
+    const DIALS: [(Vec2, f32); 2] = [(vec2(-250.0, 0.0), 200.0), (vec2(250.0, 0.0), 200.0)];
+    let dials = shown("seat_dials", Stand::Dials(&DIALS), 0.0);
+    for (centre, _) in DIALS {
+        assert_eq!(at(&dials, centre), [0, 0, 0, 255], "each dial on glass");
+    }
+    assert_eq!(at(&dials, vec2(-460.0, -210.0))[1], grey, "none in the corners");
+
+    let case = shown("seat_case", Stand::Case(Shape::round_rect(marks, 40.0)), 0.0);
+    let (gap, near) = (edge(&case, 0.0, 152.0), edge(&case, 0.0, 170.0));
+    assert!(gap < 40 && gap < near && near < grey, "{gap} {near} {grey}");
+}
+
+/// The plate, the glass and the edges are drawn only where they show: what a dash's glass or case
+/// hides is left out, and the picture is the one that drawing all of it gives.
+#[test]
+fn the_carbon_a_dash_hides_is_left_out_without_a_trace() {
+    let (ctx, mut kit) = setup();
+    // Another value in every texel, so a seam between two strips or a shifted tile would show.
+    let grain: Vec<u8> = (0..64 * 64_u32)
+        .flat_map(|i| {
+            let v = (i.wrapping_mul(2_654_435_761) >> 24) as u8;
+            [v, v / 2, v / 3, 255]
+        })
+        .collect();
+    let images = kit.images_mut();
+    let frosted = Some(images.upload_rgba8(&ctx.device, &ctx.queue, 64, 64, &grain, "grain"));
+    images.set_scrim_plates(ScrimPlates {
+        frosted,
+        ..ScrimPlates::default()
+    });
+    // A wide plate under an arched lip, in the pixels of this small target.
+    let cfg = AppConfig {
+        oem_dash_style: ScrimStyle::CarbonFrosted,
+        oem_dash_opaque_pct: 100,
+        ..AppConfig::default()
+    };
+    let (half, rise, w) = (364.0_f32, 30.0, 16.0);
+    let r = (half * half + rise * rise) / (2.0 * rise);
+    let fit = ScrimFit {
+        stencil: Stencil::from_shapes(&[
+            GaugeShape::round_rect(480.0 - half - w, 80.0, 480.0 + half + w, 470.0, w),
+            GaugeShape::Arch {
+                cx: 480.0,
+                cy: 80.0 + w - rise + r,
+                r,
+                w,
+                a: (half / r).asin(),
+            },
+        ]),
+        cluster_origin: (480.0, 270.0),
+        cluster_scale: 0.5,
+        ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+    };
+    const DIALS: [(Vec2, f32); 3] = [
+        (vec2(-420.0, 20.0), 130.0),
+        (vec2(0.0, 0.0), 220.0),
+        (vec2(420.0, 20.0), 130.0),
+    ];
+    const FACE: [Vec2; 6] = [
+        vec2(-420.0, -200.0),
+        vec2(420.0, -200.0),
+        vec2(560.0, -80.0),
+        vec2(500.0, 230.0),
+        vec2(-500.0, 230.0),
+        vec2(-560.0, -80.0),
+    ];
+    let marks = Rect::from_points(vec2(-560.3, -200.7), vec2(560.9, 230.1));
+    let stands = [
+        ("pane", Stand::Pane(marks)),
+        ("dials", Stand::Dials(&DIALS)),
+        ("case", Stand::Case(Shape::round_rect(marks, 60.0))),
+        ("face", Stand::Case(Shape::Polygon { points: &FACE })),
+    ];
+    let look = PlateLook::DEFAULT.swung(0.4);
+    let styles = [ScrimStyle::CarbonFrosted, ScrimStyle::CarbonShadow];
+    for ((name, stand), style) in stands.into_iter().flat_map(|s| styles.map(|style| (s, style))) {
+        let seat = Seat { stand, px: 2.0 };
+        let fit = ScrimFit { style, ..fit };
+        let mut shown = |whole: bool| {
+            render_named(&mut kit, &ctx, &format!("hidden_{name}_{style}_{whole}"), |p| {
+                if whole {
+                    // Under the slightest turn nothing is cut into strips.
+                    p.transform(&Affine::rotate(1e-9));
+                }
+                draw_scrim_with(p, &fit, look, (!whole).then_some(&seat));
+                draw_seat(p, &seat, look);
+                if let Stand::Case(case) = &seat.stand {
+                    p.fill(case, Color::linear(0.05, 0.05, 0.05, 1.0));
+                }
+            })
+        };
+        let (strips, whole) = (shown(false), shown(true));
+        let off = strips.pixels.iter().zip(&whole.pixels).map(|(a, b)| a.abs_diff(*b));
+        assert!(off.max() <= Some(1), "{name} on {style}: a pixel changed");
+        assert!(at(&strips, vec2(-700.0, 150.0))[1] > 0, "{name}: carbon beside it");
+    }
+}
+
+/// One outline in five materials: every plate style hides all of it, only carbon gives light, and
+/// only a shadow reaches past it.
+#[test]
+fn each_plate_style_hides_its_outline_and_only_a_shadow_reaches_past_it() {
+    let (ctx, mut kit) = setup();
+    // 600 x 300 target pixels round the middle of this small target.
+    let outline = Stencil::from_shapes(&[GaugeShape::round_rect(180.0, 120.0, 780.0, 420.0, 16.0)]);
+    let layout = Layout::centered(vec2(480.0, 270.0), 0.5, (W, H));
+    // How much of the cabin is hidden 8, 30 and 60 px below the foot (of 255).
+    let none = [0..=0, 0..=0, 0..=0];
+    let styles = [
+        (ScrimStyle::CarbonGloss, none.clone()),
+        (ScrimStyle::CarbonFrosted, none.clone()),
+        (ScrimStyle::CarbonShadow, [60..=110, 10..=40, 0..=3]),
+        (ScrimStyle::BlackOled, none),
+        (ScrimStyle::SoftShadow, [240..=254, 170..=205, 15..=40]),
+    ];
+    for (style, below) in styles {
+        let cfg = AppConfig {
+            oem_dash_style: style,
+            oem_dash_opaque_pct: 100,
+            ..AppConfig::default()
+        };
+        let fit = ScrimFit {
+            stencil: outline,
+            cluster_origin: (480.0, 270.0),
+            cluster_scale: 0.5,
+            ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+        };
+        kit.set_pools(pools(&fit, &layout, 0.0).as_slice());
+        let img = render_named(&mut kit, &ctx, &format!("style_{style}"), |p| draw_scrim(p, &fit));
+        for (x, y) in [
+            (-290.0, -130.0),
+            (0.0, -145.0),
+            (290.0, 130.0),
+            (0.0, 145.0),
+            (0.0, 0.0),
+        ] {
+            let [r, g, b, a] = at(&img, vec2(x, y) * 2.0);
+            assert!(a >= 252, "{style}: ({x}, {y}) is {a} covered");
+            if !style.is_carbon() {
+                assert_eq!([r, g, b], [0; 3], "{style}: an off pixel");
+            }
+        }
+        assert_eq!(at(&img, Vec2::ZERO)[1] > 0, style.is_carbon(), "{style}'s own light");
+        for (past, hidden) in [8.0, 30.0, 60.0].into_iter().zip(below) {
+            let [r, g, b, a] = at(&img, vec2(0.0, 2.0 * (150.0 + past)));
+            assert!(hidden.contains(&a), "{style}, {past} px below: {a}, not {hidden:?}");
+            assert_eq!([r, g, b], [0; 3], "{style}: only shade {past} px below");
+        }
+    }
+    kit.set_pools(&[]);
+}
+
+/// A solid plate is a board seen from above: its top wall shows over the face and nowhere else, and
+/// no light of the cabin comes through where two parts of its edge meet.
+#[test]
+fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
+    let (ctx, mut kit) = setup();
+    // An arched top, so its edge crosses the pixels at every height.
+    let (half, rise, w) = (284.0_f32, 30.0, 16.0);
+    let r = (half * half + rise * rise) / (2.0 * rise);
+    let stencil = Stencil::from_shapes(&[
+        GaugeShape::round_rect(480.0 - half - w, 120.0, 480.0 + half + w, 420.0, w),
+        GaugeShape::Arch {
+            cx: 480.0,
+            cy: 120.0 + w - rise + r,
+            r,
+            w,
+            a: (half / r).asin(),
+        },
+    ]);
+    for style in ScrimStyle::ALL.into_iter().filter(|style| style.is_carbon()) {
+        for pct in [100, 80] {
+            let cfg = AppConfig {
+                oem_dash_style: style,
+                oem_dash_opaque_pct: pct,
+                ..AppConfig::default()
+            };
+            let fit = ScrimFit {
+                stencil,
+                cluster_origin: (480.0, 270.0),
+                cluster_scale: 0.5,
+                ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+            };
+            // The flat face: every part of it has the same light.
+            let look = PlateLook::DEFAULT.with_lip_shadow(0.0);
+            let img = render_named(&mut kit, &ctx, &format!("edge_{style}_{pct}"), |p| {
+                draw_scrim_with(p, &fit, look, None);
+            });
+            let px = |x: u32, y: u32| {
+                let i = ((y * W + x) * 4) as usize;
+                [img.pixels[i], img.pixels[i + 3]]
+            };
+            // The top of the face in the middle column is at y 90, its foot at 420.
+            let [face, _] = px(480, 270);
+            let ([wall, over], [_, clear]) = (px(480, 87), px(480, 78));
+            // Over the outline there is nothing, or the soft shadow of the style that has one.
+            let most = if style == ScrimStyle::CarbonShadow { 60 } else { 0 };
+            assert!(clear <= most, "{style} at {pct}%: {clear} over the outline");
+            assert_eq!(
+                wall > face + 10,
+                pct == 100,
+                "{style} at {pct}%: wall {wall}, face {face}"
+            );
+            assert_eq!(over == 255, pct == 100, "{style} at {pct}%: {over} of the cabin hidden");
+            // The dark gap, not a wall, beside it and below it.
+            for (x, y) in [(177, 270), (782, 270), (480, 422)] {
+                let [light, hidden] = px(x, y);
+                assert!(
+                    light == 0 && hidden > 150,
+                    "{style} at {pct}%: {light}, {hidden} at ({x}, {y})"
+                );
+            }
+            if pct == 100 {
+                // From outside to the middle on all four sides, past the end of the wall too.
+                let least = |line: &mut dyn Iterator<Item = u8>| line.skip_while(|a| *a < 225).min();
+                for x in 200..760 {
+                    let (down, up) = (
+                        least(&mut (60..270).map(|y| px(x, y)[1])),
+                        least(&mut (270..440).rev().map(|y| px(x, y)[1])),
+                    );
+                    assert!(
+                        down.min(up) >= Some(225),
+                        "{style}: light comes through in column {x}: {down:?}, {up:?}"
+                    );
+                }
+                // The gap beside the plate shows no spot where the wall ends.
+                let step = (136..400).map(|y| px(177, y)[1].abs_diff(px(177, y + 1)[1])).max();
+                assert!(step <= Some(1), "{style}: a step of {step:?} in the gap");
+                for y in 110..400 {
+                    let (left, right) = (
+                        least(&mut (160..480).map(|x| px(x, y)[1])),
+                        least(&mut (480..800).rev().map(|x| px(x, y)[1])),
+                    );
+                    assert!(
+                        left.min(right) >= Some(225),
+                        "{style}: light comes through in row {y}: {left:?}, {right:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// A dark cabin takes all of the plate down with it: its edge and its top wall, not the face alone.
+#[test]
+fn a_dark_cabin_dims_the_edge_with_the_face() {
+    let (ctx, mut kit) = setup();
+    let cfg = AppConfig {
+        oem_dash_style: ScrimStyle::CarbonFrosted,
+        oem_dash_opaque_pct: 100,
+        ..AppConfig::default()
+    };
+    let fit = ScrimFit {
+        stencil: Stencil::from_shapes(&[GaugeShape::round_rect(180.0, 120.0, 780.0, 420.0, 16.0)]),
+        cluster_origin: (480.0, 270.0),
+        cluster_scale: 0.5,
+        ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+    };
+    // The brightest pixel of each part in a column left of the middle: the wall, the edge, the face.
+    let mut parts = |cowl_luma: f32| {
+        let img = render_named(&mut kit, &ctx, &format!("cabin_{cowl_luma}"), |p| {
+            draw_scrim_with(
+                p,
+                &ScrimFit { cowl_luma, ..fit },
+                PlateLook::DEFAULT.with_lip_shadow(0.0),
+                None,
+            );
+        });
+        [115..119, 120..124, 260..280].map(|rows| rows.map(|y| img.pixels[((y * W + 300) * 4) as usize]).max())
+    };
+    let (day, night) = (parts(0.0), parts(0.002));
+    for (name, (day, night)) in ["wall", "edge", "face"].into_iter().zip(day.into_iter().zip(night)) {
+        assert!(
+            night > Some(0) && night < day,
+            "{name}: {night:?} by night, {day:?} by day"
+        );
+    }
+}
+
 /// The brand logo path the app takes on a car change: the index names the car's brand, its dial
 /// is decoded without a device (the app does that on its worker thread) and uploaded from 512 px
 /// down, and the logo zone draws that image instead of the wordmark.
@@ -722,6 +1130,133 @@ fn a_cars_brand_logo_decodes_uploads_and_draws() {
         .filter(|&(x, y)| img.pixel(x, y).is_some_and(|px| px[3] > 128))
         .count();
     assert!(lit > 500, "the logo puts pixels on screen ({lit})");
+}
+
+/// A PNG of 64 x 32 px, its left half `left` and its right half `right` (sRGB, opaque).
+fn two_colours(left: [u8; 3], right: [u8; 3]) -> Vec<u8> {
+    let mut texels = Vec::new();
+    for i in 0..64 * 32 {
+        let [r, g, b] = if i % 64 < 32 { left } else { right };
+        texels.extend([r, g, b, 255]);
+    }
+    let mut bytes = Vec::new();
+    let mut encoder = png::Encoder::new(&mut bytes, 64, 32);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().expect("the header");
+    writer.write_image_data(&texels).expect("the texels");
+    writer.finish().expect("the end");
+    bytes
+}
+
+/// A picture that keeps its own colour (TJX's pearl logo) takes from the ink it stands in for
+/// only its light, never its colour: three times the ink's, at most 0.75 (Lead · Design,
+/// 2026-12-22: any darker the pearl turns to silver, any lighter it beats the figures). So it
+/// goes down with its ink, and a dark ink (the shadow of an engraved logo) stays dark at the
+/// opacity it has. Any other picture is painted with the ink.
+#[test]
+fn a_picture_in_its_own_colour_takes_only_the_light_of_the_ink() {
+    let (ctx, mut kit) = setup();
+    let (pink, blue) = ([250, 200, 222], [198, 220, 250]);
+    let chain = decode_png_mips(&two_colours(pink, blue), u32::MAX).expect("the picture decodes");
+    let mut upload = |chain: &MipChain| {
+        kit.images_mut()
+            .upload_mips(&ctx.device, &ctx.queue, chain, "two colours")
+            .expect("the picture uploads")
+    };
+    let theirs = upload(&chain);
+    let ours = upload(&chain.clone().in_own_colour());
+    assert!(kit.images().keeps_colour(ours) && !kit.images().keeps_colour(theirs));
+    let zone = Rect::from_center_size(Vec2::ZERO, vec2(400.0, 200.0));
+    // The linear light of the two halves and the opacity, for a picture painted with `ink`. The
+    // target holds encoded colour times opacity, so the opacity comes out before the decoding.
+    let mut painted = |image, ink: Color| {
+        let img = render(&mut kit, &ctx, |p| {
+            p.fill(&Shape::rect(zone), ImagePaint::new(image, zone).tint(ink));
+        });
+        [-100.0, 100.0].map(|x| {
+            let [r, g, b, a] = at(&img, vec2(x, 0.0)).map(|v| f32::from(v) / 255.0);
+            ([r, g, b].map(|v| srgb_to_linear((v / a.max(1e-3)).min(1.0))), a)
+        })
+    };
+    let own = [pink, blue].map(|c| c.map(|v| srgb_to_linear(f32::from(v) / 255.0)));
+    let mut check = |ink: Color, light: f32, alpha: f32| {
+        for (half, colour) in painted(ours, ink).iter().zip(own) {
+            assert!((half.1 - alpha).abs() < 0.01, "{ink}: opacity {} for {alpha}", half.1);
+            for (seen, texel) in half.0.iter().zip(colour) {
+                let want = texel * light;
+                assert!((seen - want).abs() < 0.02, "{ink}: {seen} for {want} ({:?})", half.0);
+            }
+        }
+    };
+    check(Color::WHITE, 0.75, 1.0);
+    check(Color::linear(0.19, 0.19, 0.19, 1.0), 0.57, 1.0);
+    check(Color::linear(0.05, 0.05, 0.05, 1.0), 0.15, 1.0);
+    // An orange as light as the 0.19 grey: the same picture.
+    let orange = Color::linear(1.0, 0.25, 0.0, 1.0);
+    check(orange.intensity(0.19 / orange.luminance()), 0.57, 1.0);
+    // An ink that is dim by its opacity (the labels' white at 0.47): what the picture may not
+    // have in light it gets in opacity, so on the overlay's clear pixels, where the desktop blends
+    // the encoded colour, it still shows three times what a maker's logo shows there.
+    check(Color::WHITE.with_alpha(0.5), 0.75, 0.934);
+    check(Color::linear(0.1, 0.1, 0.1, 0.5), 0.3, 0.5);
+    check(Color::BLACK.with_alpha(0.8), 0.0, 0.8);
+    // A maker's logo is painted with the ink: no blue in an orange.
+    for (light, _) in painted(theirs, orange) {
+        assert!(light[0] > 0.5 && light[2] < 0.01, "the ink's colour: {light:?}");
+    }
+}
+
+/// A dash can hold TJX's logo to less light than 0.75 (`LogoStyle::own_light`): one with a
+/// Face light does in Dark, where every still part stays at 0.195 or under. A car's logo has its
+/// ink there, whatever that field says. The light is the one on screen: an ink that is dim by its
+/// opacity (the labels') gives the same as an opaque grey that shows as much.
+#[test]
+fn a_dash_can_hold_a_logo_in_its_own_colour_to_less_light() {
+    let (ctx, mut kit) = setup();
+    let white = decode_png_mips(&two_colours([255; 3], [255; 3]), u32::MAX).expect("the picture decodes");
+    let mut upload = |chain: &MipChain| {
+        kit.images_mut()
+            .upload_mips(&ctx.device, &ctx.queue, chain, "white")
+            .expect("the picture uploads")
+    };
+    let theirs = upload(&white);
+    let ours = upload(&white.clone().in_own_colour());
+    let zone = Rect::from_center_size(Vec2::ZERO, vec2(400.0, 200.0));
+    let base = LogoStyle::new(kit.font_choice(None).wide);
+    let grey = |light: f32| Color::linear(light, light, light, 1.0);
+    let label = Color::WHITE.with_alpha(0.47);
+    let mut light = |image, ink: Color, own_light: f32| {
+        let logo = Logo {
+            image: Some(image),
+            ..Logo::default()
+        };
+        let style = LogoStyle {
+            tint: ink,
+            own_light,
+            ..base
+        };
+        let img = render(&mut kit, &ctx, |p| {
+            logo::draw(p, zone, &logo, &style);
+        });
+        srgb_to_linear(f32::from(at(&img, Vec2::ZERO)[1]) / 255.0)
+    };
+    for (image, ink, own_light, want) in [
+        (ours, grey(0.19), base.own_light, 0.57),
+        (ours, grey(0.19), 0.195, 0.195),
+        (ours, grey(0.02), 0.195, 0.06),
+        (theirs, grey(0.6), 0.195, 0.6),
+        (theirs, label, base.own_light, 0.187),
+        (ours, label, base.own_light, 0.561),
+        (ours, label, 0.195, 0.195),
+    ] {
+        let seen = light(image, ink, own_light);
+        assert!(
+            (seen - want).abs() < 0.012,
+            "ink {ink}, at most {own_light}: {seen} for {want}"
+        );
+    }
+    assert_eq!(base.own_light, 0.75);
 }
 
 /// The logo zone in each `LogoZone`: Brand draws the dial alone; Name draws the custom name and

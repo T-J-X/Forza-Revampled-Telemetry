@@ -197,6 +197,11 @@ pub struct CatalogEntry {
     pub build_order: u8,
     /// The family's pattern-setter (★), built before its siblings.
     pub pattern_setter: bool,
+    /// Whether a light on the dash flashes ten times a second on the limiter in Strobe and swells
+    /// in Breath, as the OSD's Limiter light row says. False where the limiter burns steady
+    /// whatever the row says, and the row's help line then says so. `dash_gates` measures both and
+    /// holds every dash to this.
+    pub limiter_light: bool,
 }
 
 impl CatalogEntry {
@@ -222,6 +227,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 1,
         pattern_setter: true,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 2,
@@ -236,6 +242,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 10,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 3,
@@ -250,6 +257,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::HOOD,
         build_order: 3,
         pattern_setter: true,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 4,
@@ -264,6 +272,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 8,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 5,
@@ -278,6 +287,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 13,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 6,
@@ -292,6 +302,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 21,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 7,
@@ -306,6 +317,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 2,
         pattern_setter: true,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 8,
@@ -320,6 +332,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 34,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 9,
@@ -334,6 +347,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 25,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 10,
@@ -348,6 +362,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 47,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 11,
@@ -362,6 +377,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 52,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 12,
@@ -376,6 +392,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 4,
         pattern_setter: true,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 13,
@@ -390,6 +407,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 9,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 14,
@@ -404,6 +422,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 40,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 15,
@@ -418,6 +437,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 5,
         pattern_setter: true,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 16,
@@ -432,6 +452,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::RAISED,
         build_order: 27,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 17,
@@ -446,6 +467,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 36,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 18,
@@ -460,6 +482,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 28,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 19,
@@ -474,6 +497,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 6,
         pattern_setter: true,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 20,
@@ -488,6 +512,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 39,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 21,
@@ -502,6 +527,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 64,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 22,
@@ -516,6 +542,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 19,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 23,
@@ -530,6 +557,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 37,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 24,
@@ -544,6 +572,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 46,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 25,
@@ -558,6 +587,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::HOOD,
         build_order: 55,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 26,
@@ -572,6 +602,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 26,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 27,
@@ -586,6 +617,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 7,
         pattern_setter: true,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 28,
@@ -600,6 +632,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 14,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 29,
@@ -614,6 +647,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 23,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 30,
@@ -628,6 +662,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 62,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 31,
@@ -642,6 +677,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 17,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 32,
@@ -656,6 +692,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 44,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 33,
@@ -670,6 +707,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 69,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 34,
@@ -684,6 +722,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 53,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 35,
@@ -698,6 +737,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 59,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 36,
@@ -712,6 +752,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 61,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 37,
@@ -726,6 +767,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 35,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 38,
@@ -740,6 +782,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 58,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 39,
@@ -754,6 +797,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 68,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 40,
@@ -768,6 +812,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 45,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 41,
@@ -782,6 +827,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 54,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 42,
@@ -796,6 +842,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 63,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 43,
@@ -810,6 +857,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 70,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 44,
@@ -824,6 +872,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 71,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 45,
@@ -838,6 +887,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 32,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 46,
@@ -852,6 +902,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 50,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 47,
@@ -866,6 +917,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 66,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 48,
@@ -880,6 +932,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 41,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 49,
@@ -894,6 +947,8 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 11,
         pattern_setter: false,
+        // One cell a side flashes at the limiter mark; the red gate burns steady (TJS, 2026-11-28).
+        limiter_light: true,
     },
     CatalogEntry {
         row: 50,
@@ -908,6 +963,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 12,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 51,
@@ -922,6 +978,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 15,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 52,
@@ -936,6 +993,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 16,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 53,
@@ -950,6 +1008,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 18,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 54,
@@ -964,6 +1023,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 20,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 55,
@@ -978,6 +1038,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 22,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 56,
@@ -992,6 +1053,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 24,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 57,
@@ -1006,6 +1068,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 29,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 58,
@@ -1020,6 +1083,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 30,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 59,
@@ -1034,6 +1098,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 31,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 60,
@@ -1048,6 +1113,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 33,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 61,
@@ -1062,6 +1128,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 38,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 62,
@@ -1076,6 +1143,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 42,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 63,
@@ -1090,6 +1158,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 43,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 64,
@@ -1104,6 +1173,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 48,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 65,
@@ -1118,6 +1188,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 49,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 66,
@@ -1132,6 +1203,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 51,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 67,
@@ -1146,6 +1218,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 56,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 68,
@@ -1160,6 +1233,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 57,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 69,
@@ -1174,6 +1248,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 60,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 70,
@@ -1188,6 +1263,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 65,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 71,
@@ -1202,6 +1278,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 67,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 72,
@@ -1216,6 +1293,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 72,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 73,
@@ -1230,6 +1308,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 73,
         pattern_setter: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 74,
@@ -1244,6 +1323,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::BOTH,
         build_order: 74,
         pattern_setter: false,
+        limiter_light: true,
     },
 ];
 

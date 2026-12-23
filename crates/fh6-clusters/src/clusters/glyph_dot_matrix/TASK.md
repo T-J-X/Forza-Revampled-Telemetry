@@ -1,67 +1,65 @@
 # GlyphDotMatrix: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: first build
+- On the branch, not on `main`: the dash with board r7 in code (`558c6e3b`, 2026-12-16 12:13 UTC). Its commit reports 32 unit tests and `dash_gates` 15 of 15. `main` has the scaffold.
+- The nine pending files were saved at f828add4 on 23 December. This includes the second gear housing, rerendered bar strip and speed package, the steadier bar head and the column-edge test. The earlier r6 board and first plate set came from orch-retro on 16 December. R7 carried the new rim cue and removed the separate lamp strip. The first direction review is in HANDOVER.md.
+- Lead · Design passed board r7 (R0, 2026-12-16 11:01, its condition met at 11:03). The direction check says go with changes. No Asset check row exists for any part of this dash.
+- Measured on 2026-12-22 against HP's data sheet and the photos: the characters of the speed package are too wide, its lit dice are bright where the real ones are dark, its frame and floor have their tones the wrong way round, and the louvre runs the wrong way. These are visible changes, so they start on one board, r8.
+- GPU 0.262 ms p99 on the first build, before r7. The newest render, `2026-12-16_r7_hyst`, already shows the open files.
+- One row in the mailbox is open: orch-retro's RAM limit of 2026-12-16, one subagent at a time. The panel is exempt.
+- Needs: nothing for the next action; then Penpot and one review, then the 3070, then WSL goldens and a panel seat.
+- These pages were rewritten on 2026-12-21 from `558c6e3b`. The old ones are in `D:\FH6\dashes\glyph_dot_matrix\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
-- Exists: `RESEARCH.md` (pre-research of 2026-11-28), `spec.md`, `README.md`, four scaffold goldens, an empty recipe, the removed v1 code in git history, filter and halo masters on D: from a pre-build worktree (not on `main`).
-- Does not exist: a Penpot board (none recorded), bespoke assets, `assets/clusters/glyph_dot_matrix/`, `HANDOVER.md`.
-- No thread, branch or pull request.
+## Next action
 
-## Audit 2026-12-01
+Run the GitHub checks on the combined branch. Confirm that the_bar_head_holds_through_a_wobble_at_a_column_edge runs and the worktree is clean. In parallel, prepare the r8 board with the two physical references before changing any visible code.
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. Its "Seen across the concept dashes" line on grey unlit shift beads applies as a pattern to avoid (AGENTS.md).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Check and extend the research (step 1)
-Read the HP 1986 catalogue for the HDSP-2000 dot size and pitch, the Kingbright TA07 datasheet and the ghosting sources; find the Glyph Matrix's physical diameter and pitch (B11); convert 635 nm and 583 nm to sRGB with the CIE 1931 tables; fetch refs 6 to 17 to `D:\FH6\dashes\glyph_dot_matrix\references\`; read the v1 code at `21e8a06`; look for a Penpot page `07 · GlyphDotMatrix` from before 2026-11-27; record the five-golden notes and the sibling check against `RetroCyber` and `SynthwaveOutrun`. The open item in `docs/PROGRESS.md` on a torque field is answered by the decoded `torque` (offset 264) once check C confirms it.
-- Done when: every "unconfirmed" in RESEARCH.md is settled or carried with a reason.
+### 1. Board r8, with every visible change in it
+Lane: Penpot, a review
+Copy `glyph_board_r7.mjs` to r8 and put in: the speed package by HP's drawing (12 px columns, 14 px rows, black frame, driver dice, pads, wires); lit dice with a dark pad and the glow along the row; the gear as a module in a bezel, with flush discs; the louvre level or gone; one reflection per window; today's yellow beside amber. Add the compact layout of the shared rules, which this dash does not have. In its units the gear (204 px) and the speed (94 px) clear the floors of 168 and 84; the 22 px labels do not clear 42. Show r8, r7, `ref_26` and `ref_34` at one size.
+Done when: orch-retro and Lead · Design answer R0 once, with the three design questions below in the same request; `glance` gives the gear 7:1 and the speed 4.5:1 in every state; and a cold reader names N, 3 and 8 on the board.
 - Done: no
 
-### 2. Run the reuse gate (step 1b)
-KPR1 to KPR5 in RESEARCH.md: no kit on `main`; `shift_led_32_*` and `antiglare_matte_grain` from the SimPitWall kit; the D: `prebuild-worktree` contrast filter, LED halo and smoked substrate masters (accept or reject each against RESEARCH.md §1.3 and §8).
-- Done when: the KPR answers are in RESEARCH.md.
+### 2. One plate set, one filing
+Lane: the 3070, a review
+Render package, gear and bar in one `build --set` run from the table in SKILLS.md. File all six masters at once: the three renders, and the ceramic, epoxy and filter sheets, with the FG answers and one sheet against `ref_26`, `ref_34` and `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`. Then ask Lead · Design for stage 4 once, on the plates with the board's light over them.
+Done when: each master has a PASS in `D:\FH6\orchestrators\asset-check\VERDICTS.md` and stage 4 passes. On the plates the frame is darker than the floor, both driver dice are found, and static highlights stay at 0.35 or less.
 - Done: no
 
-### 3. Draw the Penpot board (step 2)
-Page `07 · GlyphDotMatrix`: the 11 super-dots, the gear cell (5 × 7 on 30 px, 150 × 210 px, at X 1920), speed in three cells on 16 px (272 px wide) 280 px right, the 64 × 3 bar (1,152 px), the dyno under gear and speed at ≤ 30% luminance, wells only inside cells and tracks, the tilted filter; the four states, the self-drawing dyno and the re-raster; answers to RESEARCH.md §9 items 1 to 10.
-- Done when: the page exists with four states and the signature moment, and its IDs are in README.md.
-- Done: yes (orch-retro, board r6; the gear rim cue goes into r7, 2026-12-16)
-
-### 4. Make the bespoke assets (steps 3 and 4)
-ComfyUI: the filter's micro-scratch layer, raw material only, vetted at 1:1. Blender: the domed LED lens in a black well (30 px, and 16 / 18 px; off and on), the black module face with recessed wells, the 45° louvre, and one lit lens reduced to a radial halo table per filter tint. Computed: exact filter transmission per tint.
-- Done when: each asset is in `assets/clusters/glyph_dot_matrix/` with an ASSETS.md row and its master on D:, and at least one ComfyUI and one Blender asset are visibly used.
-- Done: yes for the first set (orch-retro, 3070, `assets/clusters/glyph_dot_matrix/`); lamp strip and gear housing v2 asked for on 2026-12-16
-
-### 5. First build and direction check (step 5)
-Replace the scaffold with the dot fields over the wells and filter; render `02_mid_cruise` in the cockpit composite; check moiré at 1:1 and the gear's rank; real-vs-render against a lit LED module; post `DIRECTION CHECK GlyphDotMatrix`.
-- Done when: the decision and findings are in HANDOVER.md and the post is made.
-- Done: yes (2026-12-16: go with changes, HANDOVER.md "Direction check")
-
-### 6. Build the dash (step 6)
-Original 5 × 7 bitmaps for R, N and 1 to 10 (two cells at 22 px pitch for 11 and above, or the clamp of RESEARCH.md §6); the dyno with bin filling between samples, a power spike cap at 1.5 × the running 95th percentile and the airborne check; torque from `torque` with the power derivation as fallback; the operating point and crown; the 60% shift hint; the super-dot strobe with lit rims on off frames; the replacements of RESEARCH.md §5 (pull counter, throttle column, race clock only in races); the Retro `config.extra` keys (`GlyphDotMatrixFilter`, `GlyphDotMatrixLouvre`, `GlyphDotMatrixGhost`, `GlyphDotMatrixDot`) in `spec.md` and `mod.rs`; logo zone, custom name, OSD carousel entry.
-- Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
-- Done: no (in progress: `mod.rs` has no `Scaffold::new` since 0cd7caef; the gear rim fix and the v2 sprites are pending)
-
-### 7. Test the maths (step 7)
-The values of AGENTS.md "Done means", asserted without a GPU, plus power and decoded torque agreeing within the tolerance check C sets.
-- Done when: `cargo test -p fh6-clusters glyph_dot_matrix` passes with them.
-- Done: yes (29 tests, 2026-12-16; the speed width follows board r6: HDSP dice at 14 px pitch in a 376 px package, not the brief's 272 px on 16 px)
-
-### 8. Verify (step 7)
-`preview-export` under 0.5 ms GPU p99 (est. 0.05 ms); goldens on WSL lavapipe twice; `dash_gates` with the matrix row updated; live bench with a scaffold baseline and `parked`; tiles, glance, flash, static and cvd; the sibling sheet; every filter and colour choice still reads.
-- Done when: every number is in HANDOVER.md with its output.
+### 3. The light and the layout in code
+Lane: a build slot, the 3070, a review
+Bring `geom.rs` to r8. In `die` and `lens` paint all glows first, then all dots; draw the dark pad; run the slats of `draw_filter` level; add the compact layout. Then one `preview-export` and one P6 post, on which orch-retro gives its look and Lead · Design the 1:1 look at discs and dice that was the condition for drawing them in the kit.
+Done when: the tests written below pass with the 33; every lit die of a row has the same mean light (today 0.50, and 0.63 for the last one); single dice can be counted in the 8 at 1:1; no glow reaches the frame; and both looks say yes.
 - Done: no
 
-### 9. Product page, handover, closing review and panel (steps 8 to 10)
-`mockups/GlyphDotMatrix/index.html`; HANDOVER.md with the Retro keys and the departures of RESEARCH.md §9; the closing checklist; the six-lead panel and checker; merge by root AGENTS.md rule 16 and post `MERGED GlyphDotMatrix · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
+### 4. Verify, all on that render
+Lane: a build slot, the 3070, WSL goldens
+Done when: the shift hold shows no flash and the limiter hold only the bar's last two lenses (so on `2026-12-16_r7_hyst`: 0 px and 608 px); gear, speed and rev zone read in 8 of 8 blind frames, 3 and N among them (first build: 8, 8 and 7); the bar's end reads in the colour-vision views; a car with no shift cue stays dark; the motion report's spikes and stalls are explained; the live bench is in budget active, parked and dimmed; and the goldens match twice on WSL lavapipe.
 - Done: no
 
-## Review loop (2026-12-09)
+### 5. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: every closing line in `HANDOVER.md` is answered, orch-retro's gate and the six-lead panel have run on the build of item 4, each confirmed finding is fixed or reported, and `MERGED GlyphDotMatrix` is posted.
+- Done: no
 
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+## While you wait
+
+- Correct section 11.2 of `RESEARCH.md` on the branch. C3 has no pitch: HP gives body 17.7 x 7.25 mm, character 2.11 x 3.7 mm and spacing 4.44 mm, so the rows stand 1.24 times as far apart as the columns. C1 gives a lit die a white core: on `ref_20`, `ref_23` and `ref_26` its middle is darker than its edge. Save the data sheet in `references\` with its row in `SOURCES.md`.
+- Straighten `ref_26` and `ref_34` (four corners to 376 x 160 px) and lay them beside a crop of `02_mid_cruise.png` and the film still. The same sheet serves R0, FG1 and the panel.
+- Write the tests before the drawing: columns 12 and rows 14 px; each gap at least 35 px; the field centred and inside the frame; no glow painted after a die; slats level.
+- Write the package, the bezel with its module and the bar into the recipe from the table in SKILLS.md. It is built and run only after R0.
+- Explain the 5 spikes and the 1 stall (frame 57) with `visual-review motion`, and run `cvd` on the bar's end of `h1` and `h2`, both on `2026-12-16_r7_hyst`. The tool is ready built and uses the CPU only.
+- Add the section "Housing in the wheel delete" to the same file. The shared rules ask for it, and this dash has none.
+
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| Speed package: columns at 12 px with rows at 14, in place of the settled 14 px both ways? The real part is not square | Lead · Design, with R0 of r8 | 2026-12-22 |
+| Unlit discs flat and flush, as on the real module, in place of the domed lens named in the r7 review? | Lead · Design, with R0 of r8 | 2026-12-22 |
+| LED yellow: amber (255, 170, 0), which is 583 nm, or the settled (250, 197, 36)? | Lead · Design, with R0 of r8 | 2026-12-22 |
+| Is the packet's torque in N·m and at the offset we read? | check C in the real game | not recorded |

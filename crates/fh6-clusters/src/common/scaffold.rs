@@ -7,7 +7,7 @@
 //! traces it, and the catalog name, family, catalog row and category are set in the label inks.
 //! It names no build number: the build order lives in CATALOG.md and changes there.
 use crate::catalog::{self, CatalogEntry, Kind};
-use crate::common::{GearGlyph, ShiftLights, SpeedReadout};
+use crate::common::{ShiftLights, SpeedReadout};
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
@@ -20,6 +20,21 @@ const BRACKET: f32 = 56.0;
 /// Bracket stroke width (local px).
 const BRACKET_W: f32 = 2.0;
 
+// The new lettering and stationary gear were reviewed for the eleven finished dashes.
+// Preserve the existing construction screen until each dashboard replaces it.
+fn update_entry(entry: &mut Spring, old: fh6_kit::Gear, new: fh6_kit::Gear, dt: f32) {
+    use fh6_kit::Gear;
+    let rank = |gear| match gear {
+        Gear::Reverse => -1,
+        Gear::Neutral => 0,
+        Gear::Forward(n) => i32::from(n),
+    };
+    if old != new {
+        entry.reset(if rank(new) > rank(old) { 1.0 } else { -1.0 });
+    }
+    entry.update(0.0, dt);
+}
+
 /// The scaffold cluster state.
 #[derive(Debug, Clone)]
 pub struct Scaffold {
@@ -31,7 +46,7 @@ pub struct Scaffold {
     palette: Palette,
     fonts: FontChoice,
     rpm: Spring,
-    gear: GearGlyph,
+    entry: Spring,
     speed: SpeedReadout,
     shift: ShiftLights,
     micro_cap: f32,
@@ -81,7 +96,7 @@ impl Scaffold {
                 wide: setup.fonts.role(FontRole::Wide),
             },
             rpm: Spring::new(t.springs.ribbon, 0.0),
-            gear: GearGlyph::new(t),
+            entry: Spring::new(t.springs.fast, 0.0),
             speed: SpeedReadout::new(),
             shift: ShiftLights::new(15),
             micro_cap: t.type_scale.micro_label,
@@ -98,21 +113,21 @@ impl Scaffold {
     /// Advances the live parts.
     pub fn update(&mut self, input: &FrameInput<'_>) {
         let dt = input.dt;
+        update_entry(&mut self.entry, self.sig.gear, input.signals.gear, dt);
         self.sig = *input.signals;
         self.palette = *input.palette;
         self.fonts = input.fonts;
         let rate = self.sig.rpm_rate / self.sig.max_rpm.max(1.0);
         self.rpm.update_tracking(self.sig.rpm_fraction, rate, dt);
-        self.gear.update(self.sig.gear, dt);
         self.speed.update(self.sig.speed);
         self.shift
-            .update(&self.sig, &self.palette, input.t, dt, input.reduced_flash);
+            .update(&self.sig, &self.palette, input.t, dt, input.limiter_style);
     }
 
     /// True while a spring or the limiter strobe is still moving.
     #[must_use]
     pub fn animating(&self) -> bool {
-        self.shift.animating() || self.gear.animating() || !self.rpm.settled(self.sig.rpm_fraction, 1e-4)
+        self.shift.animating() || !self.entry.settled(0.0, 1e-3) || !self.rpm.settled(self.sig.rpm_fraction, 1e-4)
     }
 
     /// Draws the scaffold inside the view envelope.
@@ -179,8 +194,15 @@ impl Scaffold {
                 fh6_kit::Gear::Neutral => roles.ink.fade(0.72),
                 fh6_kit::Gear::Forward(_) => roles.ink,
             };
-            self.gear
-                .draw(p, vec2(mid.x, core_y), self.fonts.display, gear_cap, gear_color);
+            let slide = self.entry.value();
+            p.scoped(|p| {
+                p.translate(vec2(mid.x, core_y + 24.0 * slide));
+                p.scale(1.0 + 0.12 * slide.abs());
+                let style = TextStyle::new(self.fonts.display, gear_cap)
+                    .paint(gear_color)
+                    .align(Align::Center, VAlign::CapMiddle);
+                p.text(Vec2::ZERO, self.sig.gear.label(), &style);
+            });
         });
         let speed_cap = gear_cap * 0.56;
         let speed_x = mid.x - (w * 0.22).min(300.0);
@@ -246,6 +268,27 @@ impl Scaffold {
 #[cfg(test)]
 mod tests {
     use crate::catalog::CATALOG;
+
+    #[test]
+    fn construction_screen_entry_follows_the_shift_and_settles() {
+        use fh6_kit::{Gear, Spring, Tokens};
+        let mut entry = Spring::new(Tokens::default().springs.fast, 0.0);
+        let dt = 1.0 / 60.0;
+        for (from, to, up) in [
+            (Gear::Reverse, Gear::Neutral, true),
+            (Gear::Neutral, Gear::Forward(1), true),
+            (Gear::Forward(10), Gear::Forward(9), false),
+            (Gear::Neutral, Gear::Reverse, false),
+        ] {
+            super::update_entry(&mut entry, from, to, dt);
+            assert_eq!(entry.value() > 0.0, up);
+            assert!(entry.value().abs() > 0.1);
+            for _ in 0..120 {
+                super::update_entry(&mut entry, to, to, dt);
+            }
+            assert!(entry.settled(0.0, 1e-3));
+        }
+    }
 
     #[test]
     fn every_catalog_row_has_a_family_palette_key() {

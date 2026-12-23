@@ -1,15 +1,27 @@
-//! ComfyUI texture work for hero parts: the per-material prompt cookbook, seamless tiling
-//! textures (txt2img → half-offset → masked seam repaint → 4x upscale) and the detail pass over
-//! a Blender beauty (img2img at low denoise, ControlNet depth when the model is installed).
+//! ComfyUI texture work for hero parts: the per-material prompt cookbook, textures in three modes
+//! and the detail pass over a Blender beauty (img2img at low denoise, ControlNet depth when the
+//! model is installed).
+//!
+//! - [`make_texture`] and [`restyle_texture`]: a tile that repeats both ways.
+//! - [`make_panorama`]: a 2:1 environment that repeats left to right.
+//! - [`make_patch`]: a texture that is used once and never repeats.
+//!
+//! A repeating texture is made as txt2img → rolled by half → its old borders, now a cross through
+//! the centre, evened out in tone, repainted, and given the picture's own grain and tone → the
+//! picture's pixels put back everywhere else → the same for the two ends of the cross, where they
+//! do not meet across the wrap → 4x upscale with the far side as padding → [`tile::vet`] and
+//! [`tile::drift`]. A texture that fails a test stops the build.
 //!
 //! Every job is cached next to its output with a `.fp` fingerprint of the graph, so reruns are
 //! free and a changed prompt or seed regenerates. Jobs run one at a time and VRAM is freed
 //! afterwards so Blender can have the card back.
 use super::sdxl::{self, Control, Job};
+use super::tile::{self, Wrap};
 use crate::comfy::Comfy;
 use crate::error::{io_err, tool_err, Result};
 use crate::img::{self, Img};
 use crate::paths::Paths;
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -71,19 +83,30 @@ pub const COOKBOOK: &[Recipe] = &[
         negative: "numerals, hands, indices",
         seed: 61_523,
     },
-    Recipe {
-        name: "carbon_forged",
-        prompt: "macro photograph of forged carbon fibre composite, marbled chopped fibre flakes \
-                 under clear resin, flat top-down, seamless tileable texture, even light",
-        negative: "woven pattern, twill",
-        seed: 61_631,
-    },
 ];
 
 /// Finds a cookbook entry.
 #[must_use]
 pub fn recipe(name: &str) -> Option<Recipe> {
     COOKBOOK.iter().copied().find(|r| r.name == name)
+}
+
+/// Environments for [`make_panorama`]. Their negative prompt is the whole one: [`NEGATIVE`] is for
+/// flat surfaces and rejects the light an environment is made of.
+pub const PLATES: &[Recipe] = &[Recipe {
+    name: "vision_studio_plate",
+    prompt: "wide photograph of a minimal white architectural studio cyclorama, soft diffuse skylight \
+             from above, gentle warm-to-cool light gradient across seamless curved walls, calm, \
+             high dynamic range environment, photoreal",
+    negative: "text, watermark, logo, people, furniture, objects, windows, harsh shadows, clutter, frame, \
+               border, seam, blurry, cartoon, illustration",
+    seed: 61_961,
+}];
+
+/// Finds an environment.
+#[must_use]
+pub fn plate(name: &str) -> Option<Recipe> {
+    PLATES.iter().copied().find(|r| r.name == name)
 }
 
 /// Optional models found on this ComfyUI (refiner, ControlNet depth / canny).
@@ -132,6 +155,26 @@ fn stamp(out: &Path, fp: &str) -> Result<()> {
     std::fs::write(&p, fp).map_err(|e| io_err(&p, e))
 }
 
+/// Whether [`file`] filed the texture at `out`: it writes the numbers to `<name>.vet`.
+fn vetted(out: &Path, fp: &str) -> bool {
+    std::fs::read_to_string(out.with_extension("vet")).is_ok_and(|s| s.lines().next() == Some(fp))
+}
+
+/// A cached texture is used as it is, one from the old seam pass too: it may have passed its
+/// check, so making it again is its dash's choice. That pass (2026-11-27 to 2026-12-22) left
+/// SDXL's noise in everything outside the cross, which the upscaler drew as shards, and covered
+/// the borders with a copy of the cross.
+fn reuse(out: PathBuf, fp: &str) -> PathBuf {
+    if !vetted(&out, fp) {
+        println!(
+            "  ! {} is from the old seam pass: noise and shards outside its centre cross, borders copied \
+             from it. Delete its .fp file to make it again",
+            out.display()
+        );
+    }
+    out
+}
+
 fn first_image(bytes: Vec<Vec<u8>>, what: &str) -> Result<Img> {
     let b = bytes
         .into_iter()
@@ -147,34 +190,134 @@ fn first_image(bytes: Vec<Vec<u8>>, what: &str) -> Result<Img> {
 /// Rolls an image by half its size both ways (the seams move to the centre cross).
 #[must_use]
 pub fn half_offset(src: &Img) -> Img {
-    let (hw, hh) = (src.w / 2, src.h / 2);
-    let mut out = Img::new(src.w, src.h, src.c);
-    for y in 0..src.h {
-        for x in 0..src.w {
-            for ch in 0..src.c {
-                out.set(x, y, ch, src.get((x + hw) % src.w, (y + hh) % src.h, ch));
-            }
-        }
-    }
-    out
+    tile::roll(src, Wrap::Tile)
 }
 
 /// The repaint mask for the seam pass: white in a soft band round the centre cross.
 #[must_use]
 pub fn seam_mask(w: usize, h: usize, band: f32) -> Img {
-    Img::from_fn(w, h, 3, |x, y| {
-        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * band);
-        let dy = (y as f32 + 0.5 - h as f32 * 0.5).abs() / (h as f32 * band);
-        let v = 1.0 - img::smoothstep(0.6, 1.0, dx.min(dy));
-        [v, v, v, 1.0]
-    })
+    tile::seam_mask(w, h, band, Wrap::Tile)
+}
+
+/// Half-width of the band repainted over the old borders, as a share of the size.
+const SEAM_BAND: f32 = 0.08;
+/// How hard that band is repainted.
+const SEAM_DENOISE: f32 = 0.55;
+/// Far side added round a repeating picture for the upscaler, in px: twice the overlap of its own
+/// 512 px tiles.
+const WRAP_PAD: usize = 64;
+/// What [`crate::paths::UPSCALER`] multiplies a picture's size by.
+const UPSCALE: usize = 4;
+
+/// Runs a graph that makes one picture.
+fn run(c: &Comfy, r: &Recipe, graph: &Value) -> Result<Img> {
+    Ok(first_image(c.run_retry(graph, Duration::from_secs(900))?, r.name)?.to_channels(3))
+}
+
+/// `picture` through the 4x upscaler.
+fn enlarge(c: &Comfy, r: &Recipe, picture: &Img) -> Result<Img> {
+    let png = img::encode_png(picture, false, true)?;
+    let up = c.upload_image(&format!("{}_1x.png", r.name), &png)?;
+    run(
+        c,
+        r,
+        &sdxl::upscale(&up, crate::paths::UPSCALER, &format!("hero_{}_4x", r.name)),
+    )
+}
+
+/// Files the picture SDXL drew next to its texture, as `<name>_base.png`: Tools · Asset check
+/// compares the two (check A12).
+fn file_base(base: &Img, dir: &Path, name: &str) -> Result<()> {
+    img::save_png(base, &dir.join(format!("{name}_base.png")), false, true)?;
+    Ok(())
+}
+
+/// Runs `job`, joins its picture across the wrap, upscales it to `size`, and tests and files it.
+fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
+    // `picture` with what is under `mask` painted again.
+    let repaint = |picture: &Img, mask: &Img, pass: &str| -> Result<Img> {
+        let png = img::encode_png(picture, false, true)?;
+        let up = c.upload_image(&format!("{}_{pass}.png", r.name), &png)?;
+        let png = img::encode_png(mask, false, false)?;
+        let mk = c.upload_image(&format!("{}_{pass}_mask.png", r.name), &png)?;
+        let mut again = job.clone();
+        again.control = None;
+        again.init = Some((up, SEAM_DENOISE));
+        again.mask = Some(mk);
+        again.prefix = format!("hero_{}_{pass}", r.name);
+        Ok(tile::join(picture, &run(c, r, &sdxl::build(&again))?, mask, wrap))
+    };
+    let base = run(c, r, &sdxl::build(job))?;
+    let rolled = tile::level(&tile::roll(&base, wrap), SEAM_BAND, wrap);
+    let (w, h) = (rolled.w, rolled.h);
+    let mut joined = repaint(&rolled, &tile::seam_mask(w, h, SEAM_BAND, wrap), "seam")?;
+    if wrap == Wrap::Tile && !tile::ends_meet(&joined, SEAM_BAND) {
+        let ends = repaint(&tile::turn(&joined, 1), &tile::ends_mask(w, h, SEAM_BAND), "ends")?;
+        joined = tile::turn(&ends, -1);
+    }
+    let big = enlarge(c, r, &tile::pad(&joined, WRAP_PAD, wrap))?;
+    c.free();
+    let mut t = tile::unpad(&big, (joined.w, joined.h), WRAP_PAD, UPSCALE, wrap).ok_or_else(|| {
+        tool_err(
+            "comfyui",
+            format!("{}: {}x{} is not a {UPSCALE}x upscale", r.name, big.w, big.h),
+        )
+    })?;
+    drop(big);
+    if (t.w, t.h) != size {
+        t = t.resize(size.0, size.1, wrap == Wrap::Tile);
+    }
+    file(&t, &base, wrap, out, fp)
+}
+
+/// Tests a repeating texture and files it with the picture SDXL drew (`<name>_base.png`, not
+/// rolled), its 2x2 sheet, its numbers and its stamp. One that fails stops the build: it is kept
+/// as `<name>_refused.png` to look at, without a stamp.
+fn file(t: &Img, base: &Img, wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
+    let mut report = tile::vet(t, wrap);
+    report.drift = Some(tile::drift(base, t, SEAM_BAND, wrap));
+    let faults = report.faults();
+    let mut name = out.file_stem().and_then(|s| s.to_str()).unwrap_or("texture").to_owned();
+    println!("  texture {name}: {report}");
+    if !faults.is_empty() {
+        name.push_str("_refused");
+    }
+    let at = |tail: &str| out.with_file_name(format!("{name}{tail}.png"));
+    let sheet = at("_2x2");
+    img::save_png(t, &at(""), false, true)?;
+    file_base(base, out.parent().unwrap_or(Path::new("")), &name)?;
+    img::save_png(&tile::sheet(t, wrap), &sheet, false, true)?;
+    if !faults.is_empty() {
+        return Err(tool_err(
+            "tile",
+            format!(
+                "{}. Look at {}, then change the seed or the prompt",
+                faults.join("; "),
+                sheet.display()
+            ),
+        ));
+    }
+    let numbers = out.with_extension("vet");
+    std::fs::write(&numbers, format!("{fp}\n{report}\n")).map_err(|e| io_err(&numbers, e))?;
+    stamp(out, fp)
 }
 
 /// Generates the cookbook texture `r` as a seamless tile of `size` px (sRGB PNG in `dir`).
 pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Result<PathBuf> {
+    let job = Job::new(r.prompt, &format!("{NEGATIVE}, {}", r.negative), r.seed);
+    generate(paths, r, job, (size, size), Wrap::Tile, dir)
+}
+
+/// Generates the cookbook texture `r` as a patch of `size` px that is not made seamless: the SDXL
+/// base image straight through the 4x upscaler, with no seam repaint, for a part that maps one
+/// region of the patch clear of its edges and never repeats it. The seam pass of
+/// [`make_texture`] repaints a cross through the tile's centre, and on a uniform grain that cross
+/// shows as a tone step (FaradayMandala closing panel v15, finding 7).
+pub fn make_patch(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Result<PathBuf> {
     let out = dir.join(format!("{}.png", r.name));
     let mut job = Job::new(r.prompt, &format!("{NEGATIVE}, {}", r.negative), r.seed);
     job.prefix = format!("hero_{}", r.name);
+    job.upscale = Some(crate::paths::UPSCALER.into());
     let (fresh, fp) = cached(&out, &job);
     if fresh {
         return Ok(out);
@@ -182,40 +325,48 @@ pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Resul
     let c = Comfy::connect(paths)?;
     let models = Models::probe(&c);
     job.refiner = models.refiner.clone().map(|m| (m, 0.8));
-    let base = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, r.name)?;
-    // Seam pass: roll by half, repaint the centre cross, keep everything else.
-    let rolled = half_offset(&base.to_channels(3));
-    let up = c.upload_image(
-        &format!("{}_rolled.png", r.name),
-        &img::encode_png(&rolled, false, true)?,
-    )?;
-    let mk = c.upload_image(
-        &format!("{}_seam.png", r.name),
-        &img::encode_png(&seam_mask(rolled.w, rolled.h, 0.08), false, false)?,
-    )?;
-    let mut seam = job.clone();
-    seam.init = Some((up, 0.55));
-    seam.mask = Some(mk);
-    seam.upscale = Some(crate::paths::UPSCALER.into());
-    seam.prefix = format!("hero_{}_seam", r.name);
-    let tiled = first_image(c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?, r.name)?;
+    // The upscale is a step of its own, so the picture before it can be filed too.
+    job.upscale = None;
+    let base = run(&c, r, &sdxl::build(&job))?;
+    let mut t = enlarge(&c, r, &base)?;
     c.free();
-    let mut t = tiled.to_channels(3);
     if t.w != size || t.h != size {
         t = t.resize(size, size, true);
     }
-    let t = img::make_seamless(&t, 0.04);
     std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     img::save_png(&t, &out, false, true)?;
+    file_base(&base, dir, r.name)?;
     stamp(&out, &fp)?;
-    println!("  texture {} (seam score {:.4})", r.name, img::tile_seam_score(&t));
+    println!("  texture {} (patch, not tiled)", r.name);
+    Ok(out)
+}
+
+/// Generates the environment `r` as a 2:1 panorama of `width` px that repeats left to right (sRGB
+/// PNG in `dir`), for the cyclorama of a Blender studio.
+pub fn make_panorama(paths: &Paths, r: &Recipe, width: usize, dir: &Path) -> Result<PathBuf> {
+    let mut job = Job::new(r.prompt, r.negative, r.seed);
+    job.size = (1408, 704);
+    generate(paths, r, job, (width, width / 2), Wrap::Panorama, dir)
+}
+
+/// [`make`] from text alone, cached by the graph.
+fn generate(paths: &Paths, r: &Recipe, mut job: Job, size: (usize, usize), wrap: Wrap, dir: &Path) -> Result<PathBuf> {
+    let out = dir.join(format!("{}.png", r.name));
+    job.prefix = format!("hero_{}", r.name);
+    let (fresh, fp) = cached(&out, &job);
+    if fresh {
+        return Ok(reuse(out, &fp));
+    }
+    let c = Comfy::connect(paths)?;
+    job.refiner = Models::probe(&c).refiner.map(|m| (m, 0.8));
+    make(&c, r, &job, size, wrap, &out, &fp)?;
     Ok(out)
 }
 
 /// Restyles a seamless, computed source tile with SDXL so it reads as a photographed material
 /// while every feature stays where the source put it: img2img at `denoise` over the source
 /// (downsized to SDXL's 1024²), guided by ControlNet canny on the same source when a canny model
-/// is installed, then the seam pass of [`make_texture`] and the 4x upscale, resized to `size`.
+/// is installed, then joined, upscaled to `size` and tested like [`make_texture`].
 /// A computed layout keeps SDXL from inventing the structure (the failure of a free txt2img on
 /// chopped carbon: coal chunks, liquid folds); SDXL adds the sheen, filaments and resin depth.
 /// Cached by the graph and the source pixels (sRGB PNG in `dir`).
@@ -242,7 +393,7 @@ pub fn restyle_texture(paths: &Paths, src: &Img, r: &Recipe, denoise: f32, size:
     }
     let (fresh, fp) = cached(&out, &job);
     if fresh {
-        return Ok(out);
+        return Ok(reuse(out, &fp));
     }
     let name = c.upload_image(&src_name, &src_png)?;
     job.init = Some((name.clone(), denoise));
@@ -255,34 +406,7 @@ pub fn restyle_texture(paths: &Paths, src: &Img, r: &Recipe, denoise: f32, size:
         job.refiner.is_some(),
         job.control.is_some()
     );
-    let base = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, r.name)?;
-    // Seam pass: roll by half, repaint the centre cross, keep everything else.
-    let rolled = half_offset(&base.to_channels(3));
-    let up = c.upload_image(
-        &format!("{}_rolled.png", r.name),
-        &img::encode_png(&rolled, false, true)?,
-    )?;
-    let mk = c.upload_image(
-        &format!("{}_seam.png", r.name),
-        &img::encode_png(&seam_mask(rolled.w, rolled.h, 0.08), false, false)?,
-    )?;
-    let mut seam = job.clone();
-    seam.control = None;
-    seam.init = Some((up, 0.55));
-    seam.mask = Some(mk);
-    seam.upscale = Some(crate::paths::UPSCALER.into());
-    seam.prefix = format!("hero_{}_seam", r.name);
-    let tiled = first_image(c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?, r.name)?;
-    c.free();
-    let mut t = tiled.to_channels(3);
-    if t.w != size || t.h != size {
-        t = t.resize(size, size, true);
-    }
-    let t = img::make_seamless(&t, 0.04);
-    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
-    img::save_png(&t, &out, false, true)?;
-    stamp(&out, &fp)?;
-    println!("  texture {} (seam score {:.4})", r.name, img::tile_seam_score(&t));
+    make(&c, r, &job, (size, size), Wrap::Tile, &out, &fp)?;
     Ok(out)
 }
 
@@ -373,6 +497,33 @@ pub fn detail_pass(
 mod tests {
     use super::*;
 
+    /// A recipe with a seam step of its own misses what [`make`] does: the level before the repaint, the
+    /// upscale across the wrap and the test that stops a damaged picture.
+    #[test]
+    fn no_recipe_repaints_a_seam_by_itself() {
+        let mut dirs = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src/recipes")];
+        let (mut read, mut own) = (0, Vec::new());
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let entry = entry.unwrap();
+                let path = entry.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                read += 1;
+                if std::fs::read_to_string(&path).unwrap().contains(".mask = Some") {
+                    own.push(entry.file_name());
+                }
+            }
+        }
+        assert!(read > 10, "only {read} recipes read");
+        assert!(
+            own.is_empty(),
+            "call `make_panorama` or `make_texture` instead: {own:?}"
+        );
+    }
+
     #[test]
     fn half_offset_moves_the_corner_to_the_centre() {
         let src = Img::from_fn(4, 4, 1, |x, y| {
@@ -395,7 +546,80 @@ mod tests {
     fn cookbook_is_unique_and_findable() {
         for r in COOKBOOK {
             assert_eq!(recipe(r.name), Some(*r));
-            assert!(COOKBOOK.iter().filter(|o| o.seed == r.seed).count() == 1);
         }
+        for r in PLATES {
+            assert_eq!((plate(r.name), recipe(r.name)), (Some(*r), None));
+        }
+        for r in COOKBOOK.iter().chain(PLATES) {
+            assert!(COOKBOOK.iter().chain(PLATES).filter(|o| o.seed == r.seed).count() == 1);
+        }
+    }
+
+    /// An empty folder for one test.
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("forge_texture_{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_tile_that_fails_stops_the_build_and_gets_no_stamp() {
+        let dir = folder("refused");
+        let out = dir.join("carbon.png");
+        // A ramp: its left and right edges cannot meet.
+        let ramp = Img::from_fn(64, 64, 3, |x, _| {
+            let v = x as f32 / 63.0;
+            [v, v, v, 1.0]
+        });
+        let said = file(&ramp, &ramp, Wrap::Tile, &out, "abc").unwrap_err().to_string();
+        assert!(said.contains("left and right edges do not meet"), "{said}");
+        assert!(dir.join("carbon_refused.png").is_file() && dir.join("carbon_refused_2x2.png").is_file());
+        assert!(!out.exists() && !out.with_extension("fp").exists() && !vetted(&out, "abc"));
+    }
+
+    #[test]
+    fn a_tile_that_is_not_the_picture_sdxl_drew_stops_the_build() {
+        let dir = folder("drift");
+        let out = dir.join("leather.png");
+        let wave = |x: usize, turns: f32| (x as f32 * turns * std::f32::consts::TAU / 128.0).sin();
+        let drawn = Img::from_fn(128, 128, 3, |x, y| [0.5 + 0.2 * wave(x, 2.0) * wave(y, 2.0); 4]);
+        // Whole waves of noise: the edges still meet, and nothing else is wrong with it.
+        let noisy = Img::from_fn(128, 128, 3, |x, y| {
+            [drawn.get(x, y, 0) + 0.05 * wave(x, 6.0) * wave(y, 6.0); 4]
+        });
+        file(&drawn, &drawn, Wrap::Panorama, &out, "abc").unwrap();
+        let said = file(&noisy, &drawn, Wrap::Panorama, &out, "abc")
+            .unwrap_err()
+            .to_string();
+        assert!(said.contains("not the picture SDXL drew"), "{said}");
+        assert!(dir.join("leather_refused.png").is_file() && dir.join("leather_refused_base.png").is_file());
+    }
+
+    #[test]
+    fn a_sound_tile_is_filed_with_its_sheet_and_its_numbers() {
+        let dir = folder("filed");
+        let out = dir.join("leather.png");
+        let job = Job::new("leather", "plastic", 1);
+        let (fresh, fp) = cached(&out, &job);
+        assert!(!fresh);
+        let flat = Img::from_fn(64, 64, 3, |_, _| [0.3, 0.3, 0.3, 1.0]);
+        let drawn = Img::from_fn(16, 16, 3, |_, _| [0.3, 0.3, 0.3, 1.0]);
+        file(&flat, &drawn, Wrap::Tile, &out, &fp).unwrap();
+        assert!(dir.join("leather_2x2.png").is_file());
+        assert_eq!(img::load(&dir.join("leather_base.png")).unwrap().w, 16);
+        assert!(cached(&out, &job).0 && vetted(&out, &fp));
+    }
+
+    #[test]
+    fn a_tile_of_the_old_seam_pass_stays_cached_but_is_known() {
+        let dir = folder("old");
+        let out = dir.join("leather.png");
+        let job = Job::new("leather", "plastic", 1);
+        let fp = cached(&out, &job).1;
+        std::fs::write(&out, b"a tile that passed its check").unwrap();
+        stamp(&out, &fp).unwrap();
+        assert!(cached(&out, &job).0, "nothing is made again unasked");
+        assert!(!vetted(&out, &fp));
     }
 }

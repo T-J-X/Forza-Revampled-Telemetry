@@ -14,7 +14,7 @@
 //! |---|---|---|---|
 //! | 1 | shift line: 16 pills, outside-in onto the centre pair | 52 × 12, pitch 60, y −300 | 62 × 10, pitch 70, y −204 |
 //! | 1 | gear (Noto Sans 600) | cap 160 at (490, −170) | cap 150 at (470, −110) |
-//! | 2 | speed (Noto Sans 500), unit under it | cap 96 at (490, 14) | cap 84 at (470, 46) |
+//! | 2 | speed (Noto Sans 550), unit under it | cap 96 at (490, 14) | cap 84 at (470, 46) |
 //! | 3 | power line: centre-zero, power to the right, negative power to the left in green | ±216 at y 226 | ±200 at y 170 |
 //! | 3 | rpm and power figures under their two-language labels | x −560 and −420, y 164 to 214 | x −530 and −410, y 114 to 158 |
 //! | 4 | road scene ([`scene`]) | 720 × 492 from (−360, −252) | 660 × 362 from (−330, −182) |
@@ -22,10 +22,11 @@
 //! | 5 | logo zone, card label, R · N · D row | left column top; right column foot | the same |
 //! | 5 | lap timer in a race, in the card label's place: time, then lap and position | caps 20 and 18 at y −178 and −147 | caps 18 and 18 at y −139 and −117.5 |
 //!
-//! The shift line is the only part that strobes (10 Hz at the shift point, 12 px tall). Below
+//! The shift line is steady at the shift point. On the limiter it is red and steady, and a white
+//! core flashes at 10 Hz in its last two pills (`LimiterLamps`), the only light that flashes. Below
 //! the first shift stage its pills fill dimly with the revs; the stage colours then replace them
-//! from the outside in. The glow under the ego car follows the same stages and holds the shift
-//! colour, steady, at the shift point.
+//! from the outside in. The glow under the ego car follows the same stages, steady: the shift
+//! colour at the shift point, the line's red on the limiter.
 //!
 //! Telemetry: rpm, idle and limiter → shift line, rev fill, rpm figure; gear → gear and the
 //! R · N · D row; speed → figure, road scroll, parked view; brake and longitudinal acceleration →
@@ -44,16 +45,17 @@ mod scene;
 use crate::common::gball::{GBall, RINGS_G};
 use crate::common::glass_plate::legibility_halo;
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
-use crate::common::shift::{draw_pod, LimiterCue, PodStyle};
+use crate::common::label::{logo_zone_within, LogoVariant, OWN_LOGO_LIGHT};
+use crate::common::shift::{draw_pod, LimiterCore, LimiterCue, LimiterLamps, PodStyle};
 use crate::common::speed::TabularSpeed;
 use crate::common::ShiftLights;
 use fh6_kit::cluster::Setup;
+use fh6_kit::images::OWN_COLOUR_MOST;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::StackStr;
 use fh6_kit::{
-    vec2, Align, Cap, Cluster, FontId, FontRole, FrameInput, Gear, Hysteresis, Layout, Logo, Painter, Palette,
-    PowerUnit, Rect, Shape, Spring, TextStyle, Tokens, VAlign, Vec2, View,
+    vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Hysteresis, Layout, LimiterStyle, Logo,
+    Painter, Palette, PowerUnit, Rect, Shape, Spring, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use scene::{Scene, SceneGeom, SceneInput};
 use std::f32::consts::TAU;
@@ -63,6 +65,19 @@ use std::fmt::Write as _;
 const G: f32 = 9.80665;
 /// Pills in the shift line.
 const SEGMENTS: u32 = 16;
+/// The strip's red on the limiter, and the red light it throws under the ego car, as shares of
+/// `warning`'s light (Lead · Design, 2026-12-22).
+const LIMITER_RED: f32 = 0.6;
+const FLOOR_RED: f32 = 0.45;
+/// The last pills on the right, the nearest to the gear, whose white core is the only light that
+/// flashes on the limiter ([`LimiterLamps`]), that core, and the black behind it: the hood view has
+/// no scrim, and a bonnet in the sun leaves the core nothing to stand on.
+const CORE_PILLS: u32 = 2;
+const LIMITER_CORE: LimiterCore = LimiterCore {
+    hot: vec2(22.0, 6.0),
+    sigma: 2.8,
+};
+const CORE_BLACK: f32 = 0.92;
 /// How bright a pill is while it only shows the revs (below the first shift stage): an opaque
 /// grey of this share of the ink's light, so it reads the same over the scrim and on the hood
 /// and stays 3:1 against black.
@@ -110,6 +125,8 @@ struct Geom {
     prnd_pitch: f32,
     prnd_cap: f32,
     logo: Rect,
+    /// The most light TJX's logo has: less in the cockpit, where the game's dash blocker lies behind.
+    own_logo: f32,
     /// The Track Mode label's Japanese line, and the drop to its Latin line.
     card: Vec2,
     card_stack: f32,
@@ -167,6 +184,7 @@ const COCKPIT: Geom = Geom {
         min: vec2(-600.0, -254.0),
         max: vec2(-380.0, -210.0),
     },
+    own_logo: OWN_LOGO_LIGHT,
     card: vec2(-490.0, -174.0),
     card_stack: 24.0,
     lap_y: [-178.0, -147.0],
@@ -213,6 +231,7 @@ const HOOD: Geom = Geom {
         min: vec2(-570.0, -192.0),
         max: vec2(-370.0, -152.0),
     },
+    own_logo: OWN_COLOUR_MOST,
     card: vec2(-470.0, -136.0),
     card_stack: 21.0,
     lap_y: [-139.0, -117.5],
@@ -386,11 +405,17 @@ impl LapTimer {
 #[derive(Debug, Clone)]
 pub struct TeslaAdas {
     faces: Faces,
+    /// The faces of the design, for the way back from a picked font.
+    own_faces: Faces,
     palette: Palette,
     view: View,
     logo: Logo,
     scene: Scene,
     shift: ShiftLights,
+    /// The line on the limiter: red and steady, a white core flashing in the last two pills.
+    limiter: LimiterLamps,
+    /// The shift line's release under the shift point (tokens `revStages.hysteresisRpm`).
+    hyst: f32,
     cue: LimiterCue,
     gear: HeroGear,
     speed: TabularSpeed,
@@ -428,8 +453,8 @@ impl TeslaAdas {
         let kanji = japanese_face(setup);
         let faces = Faces {
             gear: setup.fonts.find("Noto Sans", 600, false).unwrap_or(display),
-            figure: setup.fonts.find("Noto Sans", 500, false).unwrap_or(display),
-            label: setup.fonts.find("Noto Sans", 500, false).unwrap_or(text),
+            figure: setup.fonts.find("Noto Sans", 550, false).unwrap_or(display),
+            label: setup.fonts.find("Noto Sans", 600, false).unwrap_or(text),
             kanji,
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
@@ -437,11 +462,14 @@ impl TeslaAdas {
         let sprites = scene::load_sprites(setup);
         Self {
             faces,
+            own_faces: faces,
             palette: Palette::family(t, "adasHud"),
             view: View::Cockpit,
             logo: Logo::default(),
             scene: Scene::new(sprites),
             shift: ShiftLights::new(SEGMENTS),
+            limiter: LimiterLamps::with_red(LIMITER_RED),
+            hyst: t.rev_stages.hysteresis_rpm,
             cue: LimiterCue::new(),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
@@ -474,14 +502,34 @@ impl Cluster for TeslaAdas {
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        if input.fonts.display != self.faces.role_display {
-            self.faces.gear = input.fonts.display;
-            self.faces.figure = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+        // A picked font drives the numerals; going back to the default restores the dash's own.
+        let picked = input.fonts.display;
+        if picked != self.faces.role_display {
+            self.faces = if picked == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: picked,
+                    figure: picked,
+                    role_display: picked,
+                    ..self.own_faces
+                }
+            };
         }
 
-        self.shift.update(&sig, &self.palette, input.t, dt, input.reduced_flash);
-        self.cue.update(self.shift.over_shift(), 0.25, dt);
+        // A steady shift lamp from the shift point and nothing of the shift in the top gear (car-aware
+        // revs; RL5, RL17). The limiter's look is `limiter`'s.
+        self.shift.update_split(
+            &sig,
+            sig.on_limiter,
+            self.hyst,
+            &self.palette,
+            input.t,
+            dt,
+            LimiterStyle::Steady,
+        );
+        self.limiter.update(&sig, dt, input.limiter_style);
+        self.cue.update_on_limiter(&sig, 0.25, dt);
         self.rev = rev_progress(sig.rpm, sig.idle_rpm, self.palette.stages[0] * sig.shift_rpm);
         let steps = self
             .rpm_shown
@@ -511,7 +559,8 @@ impl Cluster for TeslaAdas {
         self.peaks.record(self.ball.ball());
 
         if self.started {
-            self.gear.update(sig.gear, self.cue.held(), dt);
+            // Steady on the limiter in every style: the flash is the shift line's (RL20).
+            self.gear.update(sig.gear, 0.0, dt);
             self.power.update(self.power_target, dt);
         } else {
             // The cluster is rebuilt on every view change: start on the reading, not from zero.
@@ -531,6 +580,10 @@ impl Cluster for TeslaAdas {
                 brake: sig.brake,
                 shift_level: self.shift.level(),
                 over_shift: self.shift.over_shift(),
+                limiter: self
+                    .limiter
+                    .held()
+                    .then(|| self.palette.roles.warning.intensity(FLOOR_RED)),
                 line_m: scene::driving_line_offset(tm.normalized_driving_line),
                 brake_cue: scene::brake_cue(tm.normalized_ai_brake_difference),
                 rumble: [
@@ -571,6 +624,7 @@ impl Cluster for TeslaAdas {
 
     fn animating(&self) -> bool {
         self.shift.animating()
+            || self.limiter.held()
             || self.cue.animating()
             || self.gear.animating()
             || self.ball.animating()
@@ -580,8 +634,18 @@ impl Cluster for TeslaAdas {
 }
 
 impl TeslaAdas {
-    /// The shift line. Unlit pills carry the rev fill; the shared `ShiftLights` decides the
-    /// stage colours and the strobe, and while it strobes the dark phase is dark.
+    /// The steady light in pill `i`: the stage colours and the shift lamp of the shared `ShiftLights`,
+    /// red on the limiter. `None` for a dark pill, and for the two whose core flashes there.
+    fn pill(&self, i: u32, pal: &Palette) -> Option<Color> {
+        match self.limiter.red(pal) {
+            Some(_) if i + CORE_PILLS >= SEGMENTS => None,
+            Some(red) => Some(red),
+            None => self.shift.color_of(i as usize, pal),
+        }
+    }
+
+    /// The shift line, pill by pill ([`Self::pill`]). Unlit pills carry the rev fill. On the limiter a
+    /// white core flashes in the last two, the nearest to the gear ([`LimiterLamps`]).
     fn draw_shift(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let style = PodStyle {
             glow_sigma: 5.0,
@@ -592,7 +656,19 @@ impl TeslaAdas {
         };
         for i in 0..SEGMENTS {
             let rect = g.pill_rect(i);
-            let color = self.shift.color_of(i as usize, pal);
+            let color = self.pill(i, pal);
+            if self.limiter.held() {
+                let shape = Shape::round_rect(rect, rect.height() * 0.5);
+                if let Some(red) = color {
+                    p.glow(&shape, red, Glow::new(style.glow_sigma, style.glow));
+                    p.fill(&shape, LimiterLamps::red_lens(red, rect));
+                } else {
+                    p.fill(&shape, pal.roles.oled_black.with_alpha(CORE_BLACK));
+                    draw_pod(p, rect, None, &style, pal);
+                    self.limiter.draw_core(p, rect.center(), &LIMITER_CORE, pal);
+                }
+                continue;
+            }
             draw_pod(p, rect, color, &style, pal);
             if color.is_none() && !self.shift.over_shift() {
                 let fill = rev_fill(i, self.rev);
@@ -652,7 +728,8 @@ impl TeslaAdas {
 
     /// The left card: the logo zone, the Track Mode label and the G-meter over its peak history.
     fn draw_card(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal);
+        let wide = self.faces.wide;
+        logo_zone_within(p, g.logo, &self.logo, wide, LogoVariant::Full, pal, g.own_logo);
         match &self.lap {
             Some(lap) => self.draw_lap(p, g, lap, pal),
             None => self.sign(p, g.card, "トラックモード", "TRACK MODE", g.card_stack, pal),
@@ -678,7 +755,8 @@ impl TeslaAdas {
         let time = TextStyle::new(self.faces.figure, g.lap_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.figure));
         p.text(vec2(g.card.x, g.lap_y[0]), lap.time.as_str(), &time);
         let line = TextStyle::new(self.faces.label, LAP_LINE_CAP)
             .paint(pal.roles.ink)
@@ -692,7 +770,8 @@ impl TeslaAdas {
         let value = TextStyle::new(self.faces.figure, g.status_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.figure));
         let [y_label, y_latin, y_value] = g.status_y;
         let cells = [("回転数", "RPM", self.rpm), ("出力", self.power_unit, self.power_value)];
         for ((japanese, latin, number), x) in cells.into_iter().zip(g.status_x) {
@@ -716,7 +795,7 @@ impl TeslaAdas {
         let digits = TextStyle::new(self.faces.figure, g.speed_cap)
             .paint(roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .set_figures();
         let shown = self.speed.value();
         p.number(g.speed, shown, cells_of(shown), &digits, None);
         let unit = TextStyle::new(self.faces.label, g.unit_cap)
@@ -909,5 +988,25 @@ mod tests {
                 assert!(JP_TEXT.contains(ch), "{ch} is drawn but not preloaded");
             }
         }
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        let theme = fh6_core::ClusterTheme::TeslaAdas;
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            TeslaAdas::new,
+            |dash| dash.limiter,
+            |dash, pal| dash.shift.color_of(0, pal),
+        );
+        assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            TeslaAdas::new,
+            SEGMENTS as usize,
+            &[14, 15],
+            |dash| dash.limiter,
+            |dash, pal, i| dash.pill(i as u32, pal),
+        );
     }
 }

@@ -5,6 +5,11 @@
 //!
 //! Colours are **linear** RGB. Metals use measured F0 reflectance (the `metal` module) rather
 //! than eyeballed greys; everything else is albedo.
+//!
+//! **Brushed, sunray and spun metal on a new plate: `.set("across", true)`.** Grooves scatter
+//! light across themselves, so a turned ring shines in line with the light, and a sunray dial at
+//! right angles to it. The kit lights them that way too (`docs/specs/optics.md` §7). Without
+//! `across` the shine is a quarter turn off: the default stays because older plates were lit for it.
 use serde_json::{json, Map, Value};
 
 /// Measured metal reflectance at normal incidence (linear RGB, from published n/k data).
@@ -65,6 +70,19 @@ impl Mat {
         self.set("rough", json!(r))
     }
 
+    /// With `by` times its base colour.
+    #[must_use]
+    pub fn dimmed(self, by: f32) -> Self {
+        let rgb = self.v.get("color").and_then(Value::as_array).map(|c| {
+            let at = |i: usize| c.get(i).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            [at(0) * by, at(1) * by, at(2) * by]
+        });
+        match rgb {
+            Some(rgb) => self.color(rgb),
+            None => self,
+        }
+    }
+
     /// Renames (one cookbook material used twice with different parameters).
     #[must_use]
     pub fn named(self, name: &str) -> Self {
@@ -75,6 +93,21 @@ impl Mat {
     #[must_use]
     pub fn name(&self) -> &str {
         self.v.get("name").and_then(Value::as_str).unwrap_or("mat")
+    }
+
+    /// Takes the tint out of an unlit material (grey of the same luminance). One that glows keeps
+    /// its colour.
+    pub fn neutral(&mut self) {
+        let glows = self.v.get("kind").and_then(Value::as_str) == Some("emission")
+            || self.v.get("emit_strength").and_then(Value::as_f64) > Some(0.0);
+        let rgb = self.v.get("color").and_then(Value::as_array).map(|c| {
+            let at = |i: usize| c.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+            0.2126 * at(0) + 0.7152 * at(1) + 0.0722 * at(2)
+        });
+        if let (false, Some(y)) = (glows, rgb) {
+            let grey = [y as f32; 3];
+            self.v.insert("color".into(), json!(grey));
+        }
     }
 
     /// JSON for Blender.
@@ -125,7 +158,7 @@ pub fn jewel(color: [f32; 3], glow: f32, radius: f32) -> Mat {
         .set("radius", radius)
 }
 
-/// Linear brushed metal (grain along x).
+/// Linear brushed metal (grain along x). New plates add `across` (see the module's top).
 #[must_use]
 pub fn brushed(base: [f32; 3]) -> Mat {
     Mat::new("metal", "brushed")
@@ -137,7 +170,8 @@ pub fn brushed(base: [f32; 3]) -> Mat {
 }
 
 /// Sunray (sunburst) dial: grain runs radially from the centre, so a bright wedge pair turns
-/// with the light. Full strength: this is the dial, not an overlay.
+/// with the light. Full strength: this is the dial, not an overlay. New plates add `across` (see
+/// the module's top).
 #[must_use]
 pub fn sunray(base: [f32; 3]) -> Mat {
     Mat::new("metal", "sunray")
@@ -148,7 +182,8 @@ pub fn sunray(base: [f32; 3]) -> Mat {
         .set("grain", 0.7)
 }
 
-/// Spun / turned (concentric grain, like a lathe-turned bezel top or a CD).
+/// Spun / turned (concentric grain, like a lathe-turned bezel top or a CD). New plates add `across`
+/// (see the module's top).
 #[must_use]
 pub fn spun(base: [f32; 3]) -> Mat {
     Mat::new("metal", "spun")
@@ -203,8 +238,8 @@ pub fn carbon(tow: f32) -> Mat {
         .set("tow", tow)
 }
 
-/// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture (the ComfyUI
-/// macro of resin-cast chips): its luminance drives the colour between two dark levels, the
+/// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture
+/// ([`super::carbon`] draws it, with its direction map): its luminance drives the colour between two dark levels, the
 /// fibre sparkle and the bump. `tile_px` is one texture tile in local px. Optional keys: `coat` (clear-coat
 /// weight, default 1.0), `sparkle` (the brightest chip's metallic, default 0.85), `dark` and `light`
 /// (the base-colour range, default 0.006 to 0.06), `direction` (a fibre-direction map on the same

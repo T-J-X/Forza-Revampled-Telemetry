@@ -1,108 +1,108 @@
 # AmgMbuxSuperscreen: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that works on this dash reads, in this order: this `AGENTS.md`, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md) and [HANDOVER.md](HANDOVER.md).
+The driver display of the Mercedes W214 E-Class in its Sporty style, rebuilt and made better: speed in the middle, two red crescents, and a sky tunnel whose walls are the rev counter.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits that table.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md), [HANDOVER.md](HANDOVER.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `AmgMbuxSuperscreen`, `amg_mbux_superscreen` (nickname "wide glass panel") |
-| Build #, catalog row | build #8, catalog row 4 |
-| Category, shelf | Supercar, shelf 3 (`catalog.rs`) |
-| Family | Modern Digital 2027, spec [modern-digital.md](../../../../../docs/design/families/modern-digital.md) |
-| Target | `recreation`: the dash rebuilds one named real display as closely as the sources allow; step 1 produces a feature inventory of the real display and lists every deliberate change |
-| The real display | the driver display of the E-Class generation that carries the MBUX Superscreen (W214, shown in 2023) in its Sporty style: red, with a central rev counter ("The five AMG dashes" table) |
-| Views | cockpit only |
-| Pattern-setter | no (the family's is `Gt7HoodPro`) |
-| Status on `main`, 2026-12-01 | ✅ done: merged at `421334e3` on 2026-12-01 (PR #17). Merged is not accepted: TJX has not signed it off, and the "Design sign-off board" thread plans a rework of every built dash on a `claude/rework-*` branch |
+| Names | `AmgMbuxSuperscreen`, `amg_mbux_superscreen`, "AMG MBUX Superscreen" (nickname wide glass panel) |
+| Build | #8, catalog row 4 |
+| Category, shelf | Supercar, shelf 3 |
+| Family | [modern-digital](../../../../../docs/design/families/modern-digital.md) |
+| Target | `recreation` |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · AmgMbuxSuperscreen`; page id not recorded. Board v6: `01_idle` `05a6efaa-c835-805e-8009-04d738c9b393`, the rest in [README.md](README.md) |
+| Branch and PR | none open. Merged with PR 17 at `421334e3` (2026-12-01); the car-aware revs came with PR 141 at `08a41d8d` (2026-12-16). Rework branch: `claude/rework-amg_mbux_superscreen`, not made yet |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** (the phase 7 mapping puts Modern Digital 2027 under 3B; the six-lead panel ran the design director with hat 3B). Root AGENTS.md gives 3B the GT7 and motorsport telemetry dashes (`WindshieldHud`, `Gt7HoodPro`, `BoschDdu`, `PorscheAnalog`); this dash is not named there, so the family mapping decides. The director owns the Penpot page, the signature moments and the design part of the closing review.
+You have 39 years of experience as the light and theme artist of Mercedes-Benz instrument clusters: from printed, backlit dials to the red tunnel of the 12.3-inch Sporty driver display, you drew them, lit them and measured them on the glass, parked and with the engine running. On this dash you answer for one thing: beside a photo of the real display it reads as the same tube of light, and its revs read sooner.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens, the dash's own references and the reuse inventory before any board change. This dash skipped it before its boards (AHP1, KPR1 to KPR3 no); a rework does it first.
-- DESIGN_BAR §2, the AMG MBUX rule: no housing slab by default (`housing::default_for` is `Some(false)`), red default accent through the `amgMbux` palette, keep the subtle dusk clouds and horizon on OLED black, and replace every slot Forza does not send with an original telemetry-driven idea ("MBUX but better").
-- DESIGN_BAR §4: the limiter cue switches on the exact threshold frame, readouts hold by `fh6_kit::Hysteresis`, and no static part goes over 0.20 relative luminance (`visual-review static`).
-- DESIGN_BAR §5: asset vetting at 1:1 (KPR8, KPR9), envelope and 1000+ hp and square-emblem checks (AHP11), the 3x macro crop (AHP12), parked/dimmed GPU cost (OOP9), `bezel::level_alpha` over clear pixels (OOP11), edge transitions and gear 10 (DGM14), goldens on WSL lavapipe only (DGM13).
-- [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "The five AMG dashes": this dash recreates exactly one display (the W214 Sporty style) and never another AMG dash's. Only this dash has the wide glass panel. The logo zone shows the driven car's logo; no AMG or Mercedes mark is drawn. Red is a steady ramp and only the shift strip strobes. Where the older brief invents (the convex gear lens, the 3D trail map) the real display wins, and the driven-line map belongs to `AmgMbuxTrackPace` alone. This dash's `RESEARCH.md` holds the `Shared AMG MBUX notes` that the four later AMG threads read first.
-- Target `recreation`: "the real display leads" (CLUSTER_PROMPT.md, "The bar"); every departure is listed in the handover.
-- Supercar category, "A render must show": "A named car whose recognisable display parts are there. A production screen or dial, not a race logger."
-- Family spec: one compact meter, the gear the largest glyph, frameless edges, the scale mapped to the car's shift rpm. Red as structure is allowed here only through the AMG exception (CATALOG "The five AMG dashes"; `modern-digital.md` "Do / Don't" now names it).
-- "Real geometry and maths": this dash has no row there; its row is in the AMG table above. Its own physics (rain fall speed, water n 1.333 for the wet-road Fresnel, from `docs/specs/optics.md` [S23]) is cited in `RESEARCH.md`.
-- The brief's Risk line (from CATALOG): the brief's 3D map could out-shout gear and speed. The map is not built; the same risk now applies to the crescents and the tunnel, which the reviews found leading the gear and speed (V4, V10).
-- Flash and telemetry ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Flash and telemetry"): decoded and verified fields only; the puddle flags this dash reads in rain are not verified against the real game (HANDOVER "Real-game check C").
+- **The crescent is a band.** It keeps one width, 0.19 R (57 px; R is the crescents' outer radius, 300 px on ours), from 10 degrees above its middle to 30 below. Light ends it at the top, the floor cuts it below, and it never tapers. Ours is a 76 px lune with points at 60 degrees. Draw two concentric arcs and put the fade in the light. [W214 measured, outer edge a circle within 0.7 px; GLC 0.18 to 0.19 R: the two photos under "Where things are"]
+- **The lit wall has a front.** At 1,400 rpm a thin hot ring leads the red, 2.4 to 2.9 times as bright as the wall behind it, at 0.55 R. Parked, the red ring stands at 0.39 R. Give our fill that ring and let the wall fall off behind it: even walls fail the glance (F4). In cruise the ring may reach 0.50 at most (rev-limiter spec, RL18, note of 2026-12-22), which puts the wall behind it at 0.17 to 0.21. [GLC and W214 measured: two cars, not one run]
+- **Dots lie on the walls only.** Their rows run down the tube to its far end. Ours take a new column step in every row (`wall_screen`), so nothing leads the eye in: use one angle step for all rows. The stripes on the photographed disc are camera moiré, 9 px apart, strong in red and blue and flat in green: never copy them. [GLC; W214 measured]
+- **Haze stops at one hard line, red walls cross it.** At the height of the tube's centre the disc falls from 0.55 to 0.02 within 10 px, and the violet behind the scales from 0.40 to 0.005. Keep that edge under the sky, put black under it, and carry the red across. Ours does the reverse: the walls stop there and a brown band shows. [W214 measured; F14]
+- **Nothing closes the tube.** The crescents are its nearest ring, with five thin rings inside at 0.17, 0.28, 0.39, 0.51 and 0.65 R. Ours ends at 202 px in a round window with a black gap round it. Carry the dark wall out to the crescents' inner edge at 243 px. [W214 measured; `ring_inset` in geom.rs]
+- **The scales are short and have no ticks.** They sweep 48 degrees on the W214 and about 32 on the GLC, where 0 stands at the bottom as on ours: a plain 8 px band with one mark at 0. Ours uses 55 degrees and 21 ticks. The "about 100°" in RESEARCH.md is wrong and finding F8 rests on it: answer F8 with these numbers, and do not widen the scales. [both measured]
+- **The figures lean 15 degrees.** A real digit leans by 0.28 of its height and is 0.75 as wide as it is high. Saira 450 slanted 0.28 has that form, with a stroke of 0.14: it is the type from board v7 on ([TASK.md](TASK.md), item 1), and on `main` since 2026-12-22. [W214 and the font files measured]
+- **The thousands digit leads the rpm.** The real 1400 has its 1 about 1.4 times as high as the 400. Our last `00` never changes, so the 0.20 cap keeps it dim, and at full height 5200 reads as 52 (F5). Set a tall 5 and a small 200: it reads as five thousand even when the zeros are lost. [GLC measured: 14 and 10 px; mod.rs, rpm text]
+- **The real depth needs two eyes.** The optional 3D screen gives each eye its own picture, for a head 500 to 900 mm away. Ours can't, so depth comes from movement: rings that slide against each other with lateral G, the near ones most. [[Display Daily](https://displaydaily.com/?p=74216); motion plan in SKILLS.md]
 
-## TJX's words
+You send it back when:
 
-TJX's words on this dash, oldest first. Some sources write "TJS"; the source's spelling is kept.
+- a crescent's width changes by more than 3 px between 10 degrees above its middle and 30 below;
+- a crescent's face passes 0.16 anywhere but on its edge line (the real face is even, 0.11 to 0.16; ours has a stripe at 0.205 over a body near 0.05);
+- the ring at the front of the lit wall is less than twice as bright as the wall 20 px behind it;
+- the red stops at the horizon line, or something other than black lies under it beside the road;
+- a black gap shows between the tube and the crescents.
 
-- 2026-11-28 07:07, on the first build (HANDOVER "History"): "i feel this doesnt lock it in properly id can be outside of a slab btw it needs to be what mbux is but better this applies to all mbux"
-- 2026-11-28 07:08 (HANDOVER "History"): "never ever dont we always make in penpot first then code ?"
-- 2026-11-28 07:41, on board v2 (HANDOVER "History"): "It looks nothing like how it should"
-- 2026-11-28 08:17 to 08:19, on board v3 (HANDOVER "History"): "Okay so its still not 100% the same is it", "You just drop them and fill with something else like imagine subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter", "So many ideas you had when researching why am I doing this"
-- 2026-11-28, a decision card on the palette (`docs/PROGRESS.md` decision log): "Red, like the real display"
-- 2026-11-28 08:55, on the first v4 render (HANDOVER "History"; tjx-verdicts.md "Loved"): "It's so close to perfect"
-- 2026-11-28 09:07 (HANDOVER "History"): "The animated clouds should match the ingame weather so also rain would be cool as fuck or that I can turn on" and "And have the logo on the road"
-- 2026-11-28 09:16 (HANDOVER "History"; tjx-verdicts.md "Loved"): "Just don't lose the clouds they look sick and will animate nice"; withdrawing the crescent-mesh limiter idea: "Actually no the portal is fine for that"
-- 2026-11-29, on the v4/v5 render and boards (HANDOVER "History"; RESEARCH.md "Round v6"): "this looks like the temu version", "speak to your orchestrator design review over and over until even beter than mercedes", "the tunnel could be the rev limiter like the road starting to glow etc and justvery clean beating mbux", "just looks so shit mbus 1 to 1 but beter man", "just olock in in penpot"
-- 2026-11-29 to 30, decision cards in the v6 design rounds (HANDOVER "Direction check"): "Keep refining" (after round 6), "Crescent depth pass" (after round 7), "Keep refining" (after round 8), "Go to merge" (after round 11)
-- 2026-11-30, on the tunnel it shares with VisionSpatialGlass (HANDOVER DGM11): "Keep both tunnels"
+## Settled decisions
 
-On the AMG family (CATALOG.md, "The five AMG dashes", 2026-11-28): "multi versions of AMG MBUX i love this", "each version i want as close as possible". On the rejected v2 and v3 boards and the 2026-11-23 MBUX cluster, tjx-verdicts.md also records "looks nothing like MBUX". On every dash (tjx-verdicts.md, 2026-11-27): "2027 future not anything less".
+- **No slab.** The parts float on black; the housing is off by default (TJX, 2026-11-28).
+- **In the wheel delete, one black glass pane.** Under the scrim plate the dash sits in a frameless dead-front pane that fills the binnacle, made by Orchestrator · Scrim & dash fit. No seam or lighter rectangle may show where the dash ends (Lead · Design, 2026-12-15; TJX on the scrim's decision sheet, 2026-12-16: "these look good").
+- **Red by default,** the `amgMbux` palette, "like the real display" (TJX). Dusk clouds stay on OLED black (TJX).
+- **The tunnel is the rev counter:** its walls light from the far end towards the driver (TJX). No separate rev bar.
+- **The crescents do not fill.** They follow the throttle, softly; the revs belong to the tunnel.
+- **The logo lies on the road** (TJX). No AMG or Mercedes mark is drawn: the zone shows the driven car's logo.
+- **The gear stays at the bottom right,** as on the real display, cap 112 px today. Only the compact layout moves it, to reach 168. Its small `M` goes with this rework, because the game sends no gearbox mode (Lead · Design, 2026-12-22).
+- **Type:** Saira, slanted 0.28, for every figure and its unit and for the `M` beside the gear ([TASK.md](TASK.md), item 1).
+- **Weather follows the game,** and rain can be switched on in the OSD (TJX).
+- **Dropped, with no telemetry:** fuel, clock, telltales. Boost stands where the real car shows oil.
+- **The driven-line map** belongs to `AmgMbuxTrackPace`; "Keep both tunnels" (TJX, 2026-11-30) lets a sibling keep its own tunnel.
 
-## What it must never look like
+## TJX's words on this dash
 
-- The rejected AMG work in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md): boards v2 and v3 (part-for-part copies of the W214 display) and the 2026-11-23 MBUX cluster (a display that loosely cited the car). Neither a trace of the real screen nor a loose citation of it.
-- "The temu version" (2026-11-29): cheap halftone, equal white ring strokes ("a slinky"), a coarse dot grid ("a speaker grille"), grey plastic scale slabs, a hard pasted horizon, a flat grey road with a hard edge (RESEARCH.md "Round v6", design review round 1).
-- A housing slab, a backing panel or an opaque grey wash (AMG rule); flat clouds or no clouds (rejection pattern (g) in the handover).
-- A sibling's look: `AmgMbuxSupersport` (electric blue, one round rev counter between torque and power wings), `AmgMbuxClassic` (two tube dials), `AmgMbuxTrackPace` (G-meter, timing column, the driven-line map), `AmgOneF1` (floating screen under wheel-rim shift lights), and `VisionSpatialGlass` (a glass rev tunnel framing a clear pane, no road). TJX kept both tunnels; this one stays the sky-and-road tunnel with weather and the road logo.
-- Open findings to remove, not repeat: the road reading as a flat grey wedge with black wedges at the vanishing point, the Engine data dial as a flat vector disc, the red rings over the sky as an overlay, the crescents (rank 5) leading the gear and speed, a shift cue too small to see (a 94 x 5 px strip), the logo on the road under "rpm" (HANDOVER "Review panel"; audit 2026-12-01).
+- 2026-11-28, on the slab: "i feel this doesnt lock it in properly id can be outside of a slab btw it needs to be what mbux is but better this applies to all mbux"
+- 2026-11-28: "imagine subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter"; "Red, like the real display"
+- 2026-11-28, on boards v2 and v3: "It looks nothing like how it should", "Okay so its still not 100% the same is it"; on the v4 render: "It's so close to perfect"
+- 2026-11-28: "The animated clouds should match the ingame weather so also rain would be cool as fuck or that I can turn on"; "And have the logo on the road"; "Just don't lose the clouds they look sick and will animate nice"; "Actually no the portal is fine for that"
+- 2026-11-28, on the order of work: "never ever dont we always make in penpot first then code ?"
+- 2026-11-29: "this looks like the temu version"; "just olock in in penpot"; "just looks so shit mbus 1 to 1 but beter man"; "the tunnel could be the rev limiter like the road starting to glow etc and justvery clean beating mbux"
+- 2026-11-29: "speak to your orchestrator design review over and over until even beter than mercedes"
+- 2026-12-15, on this dash and `AmgMbuxSupersport` over the scrim plate: "the mbux fit in so badly they should be seamless and nice maybe gradient off not just like that"; on the first mock, a soft black seat with faded edges: "this looks terrible and the design team probs laughing rn"
+- On the AMG family, 2026-11-28: "multi versions of AMG MBUX i love this"; "each version i want as close as possible"
 
-## Done means
+## The rev limiter
 
-The Done rule (CATALOG.md, "The auto-chain"): on a freshly fetched `origin/main`, this folder holds `RESEARCH.md` and `HANDOVER.md` and `mod.rs` does not contain `Scaffold::new`. That holds today (merge `421334e3`). Done is not TJX's acceptance: the rework by the design sign-off board is still to come.
+The light on the tunnel's walls, in twelve steps (the walls 0 to 11 below), and the road between them; nothing beside them. The tube itself has five rings ([TASK.md](TASK.md), item 1). The code today, and the change the rev-limiter spec asks for (`D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, section 6.4):
 
-This dash's own bar on top of that:
-- The signature moment, as shipped: the tunnel walls light far to near as the rev counter, the road glows from the horizon toward the driver near the limiter and holds steady on it, and only the 3 px horizon line and the strip under the gear strobe at 10 Hz. A driver must see the shift cue at a glance (the blind reader saw none: V5, V8).
-- The cockpit view only, inside the 1440 x 560 envelope round the anchor (1920, 1835).
-- The recognisable W214 Sporty parts: three zones (G-Force left, tunnel middle, Engine data right), two mirrored red crescents with pointed tips, torque and power scales outside them, the slanted light speed at the top, the selector place bottom right; the dusk clouds in every weather; the car's logo painted on the road.
-- Tests that pin the zone table, the lunes, the weather maths and the static cap pass (`cargo test -p fh6-clusters amg_mbux_superscreen`), and gear 10 and `update()` get tests (TASK.md).
-- Every other exit criterion: CLUSTER_PROMPT.md "Exit criteria".
+| State | On `main` today | To change |
+|---|---|---|
+| Rest | walls dark, a dim `00` | keep; the `00` also at 10,000 rpm and over |
+| Build-up | walls light far to near, full at the limiter; the road glows from 0.80 | walls 0 to 10 run to the shift point, wall 11 from shift to limiter; a hot ring leads the fill |
+| Shift | a steady strip under the gear | shift light on the near wall's side arcs, inside the crescents' 60 degrees; a steady mark beside the gear |
+| Limiter | the horizon line (about 404 px) and the gear strip (94 px) strobe at 10 Hz; the walls white-hot | one piece of 42 px or less, dark at the shift point, strobes at 10 Hz, breathes at 2 Hz or stays lit, as the driver chose (Lead · Design, 2026-12-22); the line, the strip and the gear hold steady (general rule D) |
+
+## What must be recognisable
+
+Two broad flat red bands left and right, bright at their thin edges, fading out at the top; speed at the top in the middle, slanted, a thin white line at each side; a few thin rings running back to a smooth bright disc; a hard horizon line; a near-black floor with converging edges; G-Force at the left and the round engine dial at the right; scales outside the bands. The numbered list is in [RESEARCH.md](RESEARCH.md); where its sizes differ from "Who you are", the measured ones here hold.
+
+## Never
+
+- A housing slab, a soft black seat with faded edges, or a visible edge inside the glass pane.
+- A dash that "looks nothing like MBUX", or a copy with no idea of its own.
+- A flat grey road wedge, or crescents that look like inflated plastic: both are on `main` today.
+- A row of shift dots, cells or pods beside the tunnel.
+- A Mercedes star, an AMG mark or a brand name written in `draw()`.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) (with `Shared AMG MBUX notes`) | exists |
-| Handover | [HANDOVER.md](HANDOVER.md) | exists |
-| Sources | RESEARCH.md, every point linked | exists; no Drive `references\SOURCES.md` (AHP1 no) |
-| Reference photos | `mockups/references/AmgMbuxSuperscreen/` (`w214_sport_full.jpg`, `w214_sport_tunnel.jpg`; git-ignored, local only) | not in git; not found in `D:\FH6\dashes\amg_mbux_superscreen\research\` |
-| Penpot page | master file "FH6 WheelDash v2 — Design System", page `07 · AmgMbuxSuperscreen`, board v6 ids in [README.md](README.md) | exists; page id not recorded |
-| 4K masters | Google Drive `FH6 WheelDash v2 - 4K Masters\amg_mbux_superscreen\` (list in HANDOVER "Assets and masters") | the v6 Blender masters are not on Drive; Drive was not mounted on 2026-12-01, so its contents are unverified |
-| Runtime assets | [assets/clusters/amg_mbux_superscreen/](../../../../../assets/clusters/amg_mbux_superscreen/) and its [ASSETS.md](../../../../../assets/clusters/amg_mbux_superscreen/ASSETS.md) | twelve files plus `prebuild/`; no master-name column |
-| Recipe | [recipes/amg_mbux_superscreen.rs](../../../../../tools/asset-forge/src/recipes/amg_mbux_superscreen.rs) with `amg_mbux_superscreen/plates.rs` | exists |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) (rows naming `amg_mbux_superscreen`) | exists |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md): `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `power`, `boost` | exists; leaves out `idle_rpm`, `velocity` and the puddle flags read in rain |
-| Goldens | `tests/golden/images/AmgMbuxSuperscreen_0[1-4]_*.png` | written on WSL lavapipe at `4b77a70` (commit `40fb1fb4`) |
-| Handover shots | `docs/handover-shots/cluster-amg_mbux_superscreen-*.png` | six files |
-| Renders | `mockups/AmgMbuxSuperscreen/` (git-ignored); the thread's at `D:\FH6\shared\scratch\from-e_2026-12-08\fh6-scratch\amg-assets\mockups\` (moved from `E:\fh6-scratch` on 2026-12-08); the audit's at `D:\FH6\audit\2026-12-01\renders\AmgMbuxSuperscreen\` | exist outside git |
-| `D:\FH6\dashes\amg_mbux_superscreen\research\` | copies of RESEARCH, HANDOVER, README, spec and the branch worktree's module folder | exists |
-| `D:\FH6\dashes\amg_mbux_superscreen\boards\` | empty: no board export copied yet | empty |
-| `D:\FH6\dashes\amg_mbux_superscreen\masters\` | asset-forge outputs and the branch runtime set; a `google-drive` folder holding board v2 SVGs and the v4-era Blender render folders | exists |
-| `D:\FH6\dashes\amg_mbux_superscreen\renders\` | mockups, goldens from `main`, handover shots, the thread's scratch | exists |
-| `D:\FH6\dashes\amg_mbux_superscreen\review\` | review images (cvd, flash, motion, mirror, panel seat crops) | exists |
+| What | Where |
+|---|---|
+| W214: the real photo, engine off (the only one stored) | `D:\FH6\dashes\amg_mbux_superscreen\review\seat_scout\ref\w214_sport_full.jpg` |
+| GLC: the same style at 1,400 rpm, 280 px wide | the Sport picture in [AutoGuide's tour](https://www.autoguide.com/auto/manufacturers/mercedes-benz/2023-mercedes-benz-glc-300-exploring-the-mbux-driver-displays-44607835) (2023); not stored yet (F10) |
+| Boards v2 to v6 | `D:\FH6\dashes\amg_mbux_superscreen\masters\google-drive\` (`boards\` on D: is empty) |
+| Newest full render | `D:\FH6\dashes\amg_mbux_superscreen\renders\AmgMbuxSuperscreen\` (2026-12-01, before the car-aware revs) |
+| Audit | [issue 99](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/99), 33 findings, open; copy in `D:\FH6\dashes\amg_mbux_superscreen\review\board\issue.md` |
+| Compact layout and pane; rulings of 2026-12-22 | `D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`, `D:\FH6\osd\dash-in-wheel-delete\LEAD-DESIGN-RULINGS.md`; `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md` |
+| Code | [mod.rs](mod.rs), [geom.rs](geom.rs), [hardware.rs](hardware.rs), [weather.rs](weather.rs), [rain.rs](rain.rs), [tests.rs](tests.rs) |
+| Recipe | [amg_mbux_superscreen.rs](../../../../../tools/asset-forge/src/recipes/amg_mbux_superscreen.rs) and its `plates.rs` |
+| Runtime assets | [assets/clusters/amg_mbux_superscreen/](../../../../../assets/clusters/amg_mbux_superscreen/) |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Supercar is number 4 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: a sheet with the real photo, the board and the render at one size on which the crescents, tunnel and road are not told apart by their finish; every one of the 33 audit findings fixed or answered; the compact layout ships and no edge shows inside the glass pane.
