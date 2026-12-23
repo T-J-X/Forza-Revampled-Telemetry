@@ -163,6 +163,8 @@ const WING_THICK: f32 = 20.0;
 const PUCK_THICK: f32 = 16.0;
 /// The widest digit's ink, as a fraction of the cap height (Outfit's 0).
 const NUMERAL_ADVANCE: f32 = 0.82;
+/// Half the width (px) of the dark behind the logo on the right wing.
+const LOGO_POOL: f32 = 60.0;
 /// The least clear space between two wing numerals (px).
 const NUMERAL_GAP: f32 = 12.0;
 /// The wings' rpm ribbons (board v5): light under the glass, filling outward from the pane. The
@@ -1566,6 +1568,21 @@ impl VisionSpatialGlass {
         let label = TextStyle::new(self.faces.label, LABEL_CAP)
             .paint(ink)
             .align(Align::Center, VAlign::CapMiddle);
+        // The tunnel's lines go dark behind the words and the logo: they ran through both.
+        let half = p.measure("rpm \u{d7}1000", &label).width * 0.5;
+        for (at, half) in [(vec2(g.label_x, g.label_y), half), (g.logo, LOGO_POOL)] {
+            p.scoped(|p| {
+                p.translate(at + vec2(dx, 0.0));
+                p.transform(&Affine::scale_xy(half * 1.3, LABEL_CAP * 1.6));
+                p.fill(
+                    &Shape::circle(Vec2::ZERO, 1.0),
+                    Gradient::radial(Vec2::ZERO, 1.0)
+                        .stop(0.0, Color::BLACK.with_alpha(0.9))
+                        .stop(0.72, Color::BLACK.with_alpha(0.8))
+                        .stop(1.0, Color::TRANSPARENT),
+                );
+            });
+        }
         p.text(vec2(g.label_x + dx, g.label_y), "rpm \u{d7}1000", &label);
         let style = LogoStyle {
             tint: ink,
