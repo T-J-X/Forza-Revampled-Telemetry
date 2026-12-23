@@ -2,6 +2,8 @@
 
 ## Now
 
+- 23 December, 07:41 UTC. Production set 65ea84d4 passed 18 daylight checks and 594 reflection samples. The new measurement follows the true opening and fascia in ten-degree sectors. Two hood positions fell below 7 on the roll and some seats read below 4. With the side strips balanced and a slight reflection on the black seat, the 320-sample s208 studies clear 7 in all 36 edge readings. The lowest ratio is 7.24 on the hood. The single window travels 18.12–23.07 px without reversal in 594 samples. See masters/v42/trial219 and the six s208 folders. All 20 recipe tests and Clippy passed after the shared merge c1d50db8. These are light studies. The next production render also needs the revised wall response to each of the three light groups. No new hardware has been linked into the dash.
+
 - 23 December, 06:53 UTC. The first production run revealed a second reflection on the bare glass. A narrower fill now rakes across the tube. The hood and compact slits keep the cockpit window's radiance within 2%. In the four studies in masters/v42/exact155/stability166.json, the one reflection travelled 19.0 to 23.05 px over 33 positions at each of three thresholds. All 19 recipe tests and Clippy pass. Verify this light on all six production sets at 320 samples before review.
 
 - 23 December, 05:53 UTC. The clean branch passed all nine checks at b29b2517. At 320 samples the visor cleared all three positions but the cabinet and compact return had long even faces. In the new scene the lip has a 12-section roll. A smaller studio window stays inside the cap. Four strips sit closer to the compact tube, which covers less of the same sphere. The master stays at capture exposure. The daylight keys receive +1.2 EV before the film curve. The three separate lamp maps stay at 0 EV. All 19 recipe tests and Clippy passed. Local checks in masters/v42/exact130 recorded 7% on each compact position after 13%, 14% and 13%. The cockpit centre study gave 3%. The production check still needs all six sets at 320 samples. Keep the legacy runtime assets until an independent review.
@@ -22,7 +24,7 @@
 
 ## Next action
 
-Use this head’s GitHub asset-forge to build the cockpit cabinet, then compact, visor and all three bare rims. Check every daylight key, the three lamp maps and the return on both sides of the speed key. Repeat the reflection travel checks on the six sets and compare them at runtime size to the film and the original photographs before requesting review.
+Check the new GitHub release and preserve the 65ea84d4 set. Build the six views from the recipe at 320 samples. Repeat the lip profiles, day and lamp caps, reflection travel, material comparison and 24 switched proofs. File for review with the verified copy in masters/v42.
 
 ## Left, in order
 

@@ -100,3 +100,9 @@ CI 51226550329 exposed a stale trip holding the skyline in place and the current
 The new tube draws cross lines at regular distances. At speed the time between frames decides how much detail can move before the line looks as if it is travelling backwards. At 60 m/s, alternating 33.3 and 16.7 ms frames produced a 20 Hz contrast change. Keep the longest recent interval for 0.10 s and ease it back down. Travel still uses the actual interval. A snap resets the history. This is covered in the R4 tests before the tube is mounted.
 
 The lamp study on a032a072 gives one return at each horizon end. The grid stays out of the static lamp pass. The 18 maps leave the aperture clear. The three bare seats have very little surface left to catch the light. Keep the original 16-bit returns for the final comparison.
+
+## 23 December 2026, 07:42 UTC
+
+Production run 51270332959 at 65ea84d4 provided the six full-size tubes. Eighteen plates, 594 motion samples, all 18 unexposed lamp conversions and the 24 housing and warning studies cleared their initial checks. See masters/v42/full171. In profiles200 the narrower seat and the outer satin edge stayed even on some views. The hood roll gave 6.81 and 6.30 on two keys.
+
+Merged the shared release into this branch at c1d50db8. After the s201 and s203 light studies, the s208 series at 320 samples gave at least 7.24 on every seat and rolled edge. The unchanged aperture carries a single studio reflection through 594 blends. Evidence is in masters/v42/trial219, with the unlit comparison in lip.png and 20 tests plus Clippy in test.log and clippy.log. Regenerate the production daylight and lamp sets before independent review.

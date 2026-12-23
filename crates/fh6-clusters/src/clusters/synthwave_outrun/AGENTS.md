@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | Cockpit 1328 × 492 inside 1440 × 560. Hood 1632 × 344 inside 1760 × 400. Dimensions through the centre of the bowed face. |
 | Design hat | 3C |
 | Penpot page | `07 · SynthwaveOutrun`, `30cd9ce6-ec0a-8053-8009-07f2fc103565`; R4g approved for cockpit and hood. R4i approved for compact. IDs in `boards/r4_codex/penpot4i/verified.json` |
-| Branch and PR | `claude/dash-synthwave-outrun-0958a3`, PR 157 (draft) |
+| Branch and PR | `claude/dash-synthwave-outrun-r4`, PR 285 (draft) |
 
 ## Who you are
 

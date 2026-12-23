@@ -310,10 +310,17 @@ impl Tube {
         // The glass reflects a finite window. Keep its centre off the
         // readout and its ends on the glass through both light swings.
         let compact = self.view == View::Compact;
+        // Separate the key from the return on the two wide tubes. The
+        // compact mould already has a strong edge from its closer strips.
+        let (key, rim, kick) = if compact {
+            (5.05, 2.20, 1.20)
+        } else {
+            (6.35, 1.85, 0.72)
+        };
         for light in &mut rig.lights {
             // Azimuth, elevation, throw, width, height and calibrated power.
             let (az, el, dist, w, h, power) = match light.name {
-                "key" => (-117., 35., 1.93, 1.15, 0.43, 5.05),
+                "key" => (-117., 35., 1.93, 1.15, 0.43, key),
                 // A raking fill keeps the dark tube graded without a second window.
                 "sky" => (-132., 62., 1.38, 0.51, 0.64, 0.015),
                 // The two shallower views need a thinner streak. Keep the
@@ -321,8 +328,8 @@ impl Tube {
                 "sky2" if self.view == View::Cockpit => (-169., 56., 3.30, 0.095, 0.505, 0.00198),
                 "sky2" if self.view == View::Hood => (-179., 56., 3.30, 0.078, 0.54, 0.00172),
                 "sky2" => (-169., 56., 3.30, 0.078, 0.54, 0.00172),
-                "rim" => (39., 20., 2., 1.66, 0.28, 2.20),
-                "kick" => (-45., 18., 1.90, 1.18, 0.18, 1.20),
+                "rim" => (39., 20., 2., 1.66, 0.28, rim),
+                "kick" => (-45., 18., 1.90, 1.18, 0.18, kick),
                 // The smaller tube has the same radius but less sweep.
                 // Bring the four strips in to carry light across the return.
                 "cyc_n" if compact => (-92., 24., 1.19, 0.58, 0.43, 1.53),
@@ -330,9 +337,9 @@ impl Tube {
                 "cyc_s" if compact => (89., 27., 1.08, 0.53, 0.36, 1.85),
                 "cyc_w" if compact => (175., 13., 1.26, 0.57, 0.42, 0.98),
                 "cyc_n" => (-88., 24., 2.41, 1.75, 1.10, 1.95),
-                "cyc_e" => (6., 14., 3.20, 1.55, 0.75, 0.74),
-                "cyc_s" => (94., 27., 2.48, 1.90, 0.94, 2.73),
-                "cyc_w" => (175., 13., 3.65, 1.25, 0.85, 0.92),
+                "cyc_e" => (6., 14., 3.20, 1.55, 0.75, 0.32),
+                "cyc_s" => (94., 27., 2.48, 1.90, 0.94, 1.62),
+                "cyc_w" => (175., 13., 3.65, 1.25, 0.85, 0.35),
                 _ => continue,
             };
             light.az = az;
@@ -361,8 +368,13 @@ impl Tube {
             ..Passes::BEAUTY
         };
         let mut shroud = vec![
-            mat::matte([0.002, 0.002, 0.002]).named("light_trap").set("spec", 0.),
-            mat::matte([0.019, 0.019, 0.021]).named("abs_return").rough(0.22),
+            // The black seat absorbs most of the light. The moulded
+            // radius still catches a thin strip even without the fascia.
+            mat::matte([0.002, 0.002, 0.002])
+                .named("light_trap")
+                .rough(0.27)
+                .set("spec", 0.18),
+            mat::matte([0.019, 0.019, 0.021]).named("abs_return").rough(0.17),
         ];
         if cabinet {
             shroud.extend([
@@ -665,6 +677,21 @@ mod tests {
         for (compact, full) in close.iter().zip(strips) {
             assert!(compact.1 < full.1);
             assert!(compact.0[0] < full.0[0] && compact.0[1] < full.0[1]);
+        }
+    }
+
+    #[test]
+    fn the_seat_keeps_its_weak_reflection_with_and_without_the_fascia() {
+        for view in VIEWS {
+            let stock = Path::new("stock");
+            for scene in [view.scene(stock), view.rim(stock)] {
+                let materials = &scene.parts[0].mats;
+                let seat = &materials[0].v;
+                let return_wall = &materials[1].v;
+                let spec = seat["spec"].as_f64().unwrap();
+                assert!(spec > 0. && spec < 0.25);
+                assert!(seat["rough"].as_f64().unwrap() > return_wall["rough"].as_f64().unwrap());
+            }
         }
     }
 
