@@ -69,7 +69,8 @@ writes nothing and gives the numbers. Don't write your own roll-off or export.
 - **The film's numbers are on every line:** the lit part's median (film 0.034 at 1.5 stops more than the
   caps allow), its share over 0.20 (film 7 %) and "even faces", the share of the lit part in long faces
   whose light does not travel (film 1 %, a pod that reads as drawn 14 %; over 8 % is refused). `ship`
-  also prints each round rim: its brightest 10 degrees against its darkest (film 13.7, at least 7).
+  also prints each round rim: its brightest 10 degrees against its darkest (the film under
+  our cap 6, at least 4).
 
 ### Try a look without a build
 
@@ -228,10 +229,10 @@ let screen = Screen::new(Form::Rect { w: 310.0, h: 200.0, corner: 22.0 });
 let plate = Plate::new(outline, HOUSING)
     .domed(3.6, 26.0)                                   // level, and falls 3.6 px to the border
     .border(EdgeSpec::railed())                         // the fine rail along the outer edge
-    .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0))        // the main dial: a crisp lip
-    .opening(Outline::circle(pod, bar.r), EdgeSpec::opening(8.0).raised(5.0, 15.0))  // a pod swells
-    .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(5.0, 18.0)) // a frame's seat
-    .opening(window, EdgeSpec::opening(8.0));           // a milled hole
+    .opening(Outline::circle(at, dial.r), EdgeSpec::rolled(3.0))          // the main dial: one crisp line
+    .opening(Outline::circle(pod, bar.r), EdgeSpec::opening(6.0).raised(4.0, 9.0))   // a pod swells
+    .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(4.0, 12.0)) // a frame's seat
+    .opening(window, EdgeSpec::opening(8.0));           // a milled hole: lip, dark ledge, land
 s.rig = Rig::film(span);
 s.eye = Some([0.0, -40.0, 1300.0]);
 s.add(m.shell("housing", &plate)?);
@@ -243,12 +244,16 @@ s.parts.extend(screen.parts("info", there, &m)?);               // frame, joint,
   would render, in half a minute and without the card, at 1:1 and with the gate's reading. On the example it
   foretold the render with a correlation of .98 and 0.2 stops. Settle outline, heights, layout, the angle of a
   hand and the balance of the lamps there; grain, bounced light and clear glass only show in the render.
-- **The housing is a shaped body, not a plate with holes.** `raised` lets a ring swell 5 px round each pod and
+- **Slim metal.** The film has 12 to 27 px of metal between two openings, and that decides more than any light.
+  With the same edges on webs of 60 px a cold reviewer called the housing inflated and its face a grey card.
+  Hug the dials, and open the arms with windows that follow their neighbours: `Outline::pocket(&[(dial, 221.0),
+  (pod, 150.0), (arch, 31.0 - arch_r)], 10.0, near)` keeps 16, 26 and 31 px of metal on its three sides.
+- **The housing is a shaped body, not a plate with holes.** `raised` lets a ring swell 4 px round each pod and
   `domed` lets the face fall to the border, so light runs round the pods and along the arms. Round the main
-  dial the film's face stays flat up to a crisp lip. Without all that it reads as cut out of sheet; at
-  `domed(6.5, 34.0)` an arm shines like a chrome tube. Curve the outline too: an arch over each arm, a hollow
-  under it. Small holes stay plain: a thin crisp lip in a calm face (under `crowned` the face sinks towards
-  every hole, which looks soft and blown up).
+  dial the film has one crisp line: the face rolls over 3 px, bright up to the corner, and drops into the dark.
+  A lip, a ledge and a land there are two soft lines instead. At `domed(6.5, 34.0)` an arm shines like a chrome
+  tube. Curve the outline too: an arch over each arm, a hollow under it. Small holes stay plain: a thin crisp
+  lip in a calm face (under `crowned` the face sinks towards every hole, which looks soft and blown up).
 - **Light without another render:** `ship` prints "room for 0.9 stops more light" when a plate lies under
   the caps; add `Ship::gain(0.9)` and export again. Same number for every part that stands in one light.
 - `Outline::traced(origin, reach, n, field)` makes a housing out of circles and boxes joined with `smin`.
@@ -256,7 +261,7 @@ s.parts.extend(screen.parts("info", there, &m)?);               // frame, joint,
   on a 205 px dial. One flank has to face the key: at rest a hand that points along the light (upper left or
   lower right) is dark on both.
 - Small parts: `m.hub`, `m.screw`, `m.stone` (flush in the metal, its light on the metal beside it), `m.knob`,
-  `m.wheel` (fine square teeth, slim rim, thin arms; it belongs deep in a gap, under a bridge),
+  `m.wheel` (round teeth 4 px tall, 6 px apart; it belongs deep in a gap, under a bridge, on an `m.axle`),
   `slab` (one thick piece of glass). A red arc lies on a bed of `void()`, 0.6 px wider than itself.
 - Numerals and ticks: `print(name, &words, well.numbers_top(), 2.0, &lacquer())`. They stand 2 px high and
   show the side turned away from the key, 1.2 px of it. Seen straight from above a letter has no side, and
