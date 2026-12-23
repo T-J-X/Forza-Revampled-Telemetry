@@ -2,23 +2,23 @@
 
 ## Now
 
-- Stage: board R2.6 is with Lead · Design (request `GeodesicWell_board_R2.6`, 2026-12-22 23:24 UTC); orch-apple-vision said yes to it at 22:09 and to the steel wires at 22:27. The plates come after the answer.
-- R2.6 draws the ring as an object (a dark steel hoop with a glass light tube in its groove), the floor as steel wires, the ball at the lowest point, the hood's eye at 296 units, at most 60 px to the side, and the ring's lean. `NOTE.md` in `D:\FH6\dashes\geodesic_well\boards\R2_round2\R2.6\` lists every change since R2.2, the measured table and the sizes for the plates; `sources\` has the programs that draw it.
+- Stage: plates. Board R2.6 has its yes (Lead · Design, 2026-12-22 23:32 UTC: R0 PASS, no new board), and its three changes are drawn and measured on it: 321 contrast readings yes, seven moving runs clean.
+- The recipe is new since 2026-12-23: ring, clips, lens and ball in one Blender scene under the board's own studio (`geodesic_well/scene.rs`). It runs on the processor in small; its first look test on the card waits in the local line. The first small renders of the ring stand in the board's frames in `renders\look0_ring\`, and TJX has seen them.
 - On the branch, not on `main`: the sheet and the ring (`field.rs`), what the ball shows (`mirror.rs`), the movers (`motion.rs`), all with tests, and the recipe for the ball and the jewel. `main` is merged in (2026-12-22 22:52 UTC). `main` has only the scaffold and its eight goldens. Nothing is drawn in code yet.
-- The recipe is not rendered since preview 1 (2026-12-16), which was not used: its studio plate was a bright room, so the ball mirrored a grey ceiling. Nothing has gone to Asset check.
+- Nothing has gone to Asset check yet.
 - The build chat works in `%USERPROFILE%\Documents\FOV and Dash digtal clusters\.claude\worktrees\frosty-bardeen-df00f1`.
 - The pages of before 2026-12-21 are in `D:\FH6\dashes\geodesic_well\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Read the answer in `D:\FH6\orchestrators\mail\GeodesicWell.md` and change what it says no to, on the board first. Then bring the recipe up to the board: the hood's view with its eye at 296 units (its tests that name 11.7 and 20.2 degrees then read 13.7 and 21.8), the hoop with its tube, clips and red glass as strips unrolled along the ring, the board's lamps and fill, `texture::make_panorama` for the studio plate, and the floor's wires in the first look test. Read `film-grade-hardware` first and look at Tools · Blender's branch for `Rig::film`. Then one preview (`GEODESIC_WELL_PREVIEW=1`) in the local lane, with `--early`, held beside the film with `reviewers\film-bar\beside_film.py`.
+When the look test is back (12 small pictures of the cockpit and the hood in the forge scratch, folder `look`): put them into the board's frames with `gen_blend.js` (in R2.6's `sources\`), lay the result beside the film with `reviewers\film-bar\beside_film.py`, and judge the ring, the lens, the clips and the ball at 1:1 and 4 times: steel all the way round, light that changes along it, the tube a lamp in glass, the lens a stone in a seat. Then the full run (76 pictures; time it from the look test and tell Lead · Efficiency when it is over 5 minutes), the plate to Lead · Design for its binding film-bar yes, and to Asset check as one row.
 
 ## Left, in order
 
-### 1. The ball, the jewel and the hoop, in one run
-Lane: a build slot, the 3070, a review
-The preview is right when the plate shows no room; the ball has a dark lower half, a key you can name and a thin lit edge; the ring's near point in `well_cockpit.exr` lies 0.20 of the radius under the centre; the dark jewel reads as a stone in a seat; and the hoop reads as steel all the way round beside the film. Then the 4096 px masters in one run. Send plate, ball, jewel and hoop to Asset check as one row. If the ball goes black, give it light shapes to mirror; do not make the metal grey.
-Done when: Asset check passes all three, with every highlight at or under 0.35 on all three light keys.
+### 1. The plates, in one run
+Lane: the 3070, a review
+Ring (at four leans, three in the hood), its light, the lamp's light, the clips and the ball, for three views and three light keys. Right when the ball has a dark lower half, a key you can name and a thin lit edge; the ring's near point in `ball_cockpit_lit.exr` lies 0.20 of the radius under the centre; the dark lens reads as a stone in a seat; and the hoop reads as steel all the way round beside the film. If a part goes black, give it light shapes to mirror; do not make the metal grey.
+Done when: Asset check passes them, with every highlight at or under 0.35 on all three light keys, and Lead · Design has said yes beside the film.
 - Done: no
 
 ### 2. R2.6 on the Penpot page
@@ -29,7 +29,7 @@ Done when: the page holds the views, and Lead · Design has passed the masters a
 
 ### 3. The maths, tested
 Lane: none
-The sheet, the camera, the cells, the arms, the lean, the limit to the side, the loop in the ball, the tear and its shortest time, the start-up and the crash are written with tests, in files with no `Painter`. Left: the gleam of a wire (its formula is in [RESEARCH.md](RESEARCH.md) 12.7) and the hoop's strip (angle by cross-section) as a tested table of segments.
+The sheet, the camera, the cells, the arms, the lean, the limit to the side, the loop in the ball, the tear and its shortest time, the start-up and the crash are written with tests, in files with no `Painter`. Left: the gleam of a wire (its formula is in [RESEARCH.md](RESEARCH.md) 12.7) and the affine map that moves a picture onto the live ring, with the choice of the two nearest leans.
 Done when: the tests of `RESEARCH.md` section 4 and the loop's numbers pass, and each mover passes at 60, 120 and 144 Hz.
 - Done: no
 
@@ -52,14 +52,11 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 
 ## While you wait
 
-- **The gleam of a wire** and **the hoop's strip** of item 3, with tests.
-- **The recipe's new passes** (Next action), compiled on GitHub; the look test itself waits for the card.
+- **The gleam of a wire** and **the map onto the live ring** of item 3, with tests.
 - **The matrix row** (`docs/TELEMETRY_USAGE_MATRIX.md`), in the change that draws the dash.
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
-| How far does the ring lean per g? The board proposes 6 degrees per g, easing toward 12: 4.7 at 1 g, 6.7 at 1.65 g | Lead · Design, question 3 of the request | 2026-12-22 |
-| Steel wires or flat lines for the floor? The board has the wires, with the flat lines beside them | Lead · Design, question 4 of the request | 2026-12-22 |
 | Combined slip: what does 1.0 mean, and which sign does the slip angle have? Until a log from the real game shows it, the tear uses beta over 6 degrees | a packet log from the real game, through the coordinator | 2026-11-28 |
