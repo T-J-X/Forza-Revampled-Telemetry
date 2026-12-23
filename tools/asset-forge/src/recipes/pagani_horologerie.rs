@@ -107,6 +107,9 @@ const GRADE: Grade = Grade {
     knee: 0.08,
     cap: 0.35,
 };
+/// The open rev dial has no brow to shade the turned centre. Its brightest key
+/// reaches 0.247 at p95 with the plate grade. Keep the same knee and darks.
+const OPEN_REV: Grade = Grade { cap: 0.24, ..GRADE };
 /// The grade of the hand and of the wheel's bearing. They are so thin that they are nearly all edge, so the
 /// plate's glints would light up half of them: their 95th percentile has to stay under 0.20 as well.
 const THIN: Grade = Grade {
@@ -409,7 +412,7 @@ fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
             file,
             what,
             down: MASTER,
-            grade: GRADE,
+            grade: if file == "dial_rev_alone" { OPEN_REV } else { GRADE },
             scene,
         }
     }));
@@ -717,6 +720,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_the_open_rev_dial_uses_the_tighter_highlights() {
+        let set = jobs(&|_, _| 0.0);
+        let grade = |name: &str| set.iter().find(|j| j.file == name).unwrap().grade;
+        assert_eq!(grade("dial_rev_alone"), Grade { cap: 0.24, ..GRADE });
+        for name in ["plate_cockpit", "screen_alone", "dial_speed_alone"] {
+            assert_eq!(grade(name), GRADE, "{name}");
+        }
+    }
+
     /// The grade gives the master's headroom back below the knee, and rolls off without a flat top above it.
     #[test]
     fn the_grade_keeps_the_darks_and_rolls_the_highlights_off_under_the_cap() {
@@ -725,7 +738,7 @@ mod tests {
             let v = img::srgb_encode(steps[x]);
             [v, v, v, 0.5]
         });
-        for grade in [GRADE, THIN, WHEEL] {
+        for grade in [GRADE, OPEN_REV, THIN, WHEEL] {
             let gain = (HEADROOM + grade.lift).exp2();
             let mut im = im.clone();
             grade.apply(&mut im);
