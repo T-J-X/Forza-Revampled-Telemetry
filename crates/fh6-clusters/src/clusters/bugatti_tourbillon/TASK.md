@@ -10,6 +10,8 @@
 
 ## Next action
 
+**Resting since 2026-12-23, 01:56 UTC: the week's allowance is at 95% (Lead · Efficiency).** Saved and pushed. The last job (stills with the outside frame on and off, the car's own scale and the film's 0 to 10) writes to `D:\FH6\dashes\bugatti_tourbillon\renders\2026-12-23_frame_on_off\` (`on`, `on_10000`, `off`, `off_10000`). First thing after the reset: look at those at 1:1, then read the GitHub check of this branch's head.
+
 Item 11 below, from point 3 on. All 29 pictures of the recipe are the dash's, with the outside frame and without it; the switch, the dash's row in `binnacle.rs` and the window's new figures are in the code, and the dash's 67 tests are green (2026-12-23, 01:52 UTC). Next, in this order: stills with the frame on and off, beside the film and over the two dimmed cars; one picture of the figures, old above new, to Lead · Design (the lettering plan's one gate); rows to Asset check; board v3.0a; goldens; item 8. The order of the Project Lead is `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`; where it and `film-grade-hardware` differ, the order holds.
 
 ## Left, in order
