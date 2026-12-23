@@ -37,8 +37,8 @@ const SLOT: f32 = 5.6;
 const WINDOW: f32 = 9.0;
 /// The polished collar of the lens lamp: how far it stands out of the ring, and its width.
 const COLLAR: [f32; 2] = [1.2, 3.4];
-/// The index: half its width, half the width of its foot, half its slot, and its foot's height.
-const INDEX: [f32; 4] = [8.0, 4.0, 2.2, 9.0];
+/// Height of the index's foot, where it narrows.
+const FOOT: f32 = 9.0;
 /// The cap for still parts: 95 % of the metal stays under this luminance.
 pub const P95: f32 = 0.195;
 
@@ -81,6 +81,8 @@ pub struct Finder {
     pub slot: f32,
     /// The lens lamp: middle and radius with its collar.
     pub lens: [f32; 3],
+    /// The index: half its width, half the width of its foot, and half the line of light in it.
+    pub index: [f32; 3],
     /// Three stops under the shift point.
     pub low: f32,
     /// The shift point.
@@ -101,11 +103,12 @@ pub const FINDERS: [Finder; 3] = [
         name: "cockpit",
         size: [1440.0, 560.0],
         round: 44.0,
-        ring: [68.0, 12.0, 1140.0, 92.0],
+        ring: [68.0, 12.0, 1140.0, 98.0],
         grip: 15.0,
         slot: 37.0,
-        lens: [1070.0, 61.0, 17.0],
-        low: 132.0,
+        lens: [1070.0, 64.0, 17.0],
+        index: [8.0, 4.4, 2.8],
+        low: 142.0,
         shift: 1012.0,
         limiter: 1028.0,
         arm: 46.0,
@@ -116,10 +119,11 @@ pub const FINDERS: [Finder; 3] = [
         name: "hood",
         size: [1760.0, 400.0],
         round: 44.0,
-        ring: [62.0, 10.0, 1334.0, 90.0],
+        ring: [62.0, 10.0, 1334.0, 96.0],
         grip: 14.0,
         slot: 34.0,
-        lens: [1267.0, 58.0, 17.0],
+        lens: [1267.0, 61.0, 17.0],
+        index: [8.0, 4.4, 2.8],
         low: 126.0,
         shift: 1206.0,
         limiter: 1222.0,
@@ -135,6 +139,7 @@ pub const FINDERS: [Finder; 3] = [
         grip: 16.0,
         slot: 72.0,
         lens: [787.0, 74.5, 18.0],
+        index: [18.0, 10.8, 7.4],
         low: 140.0,
         shift: 730.0,
         limiter: 742.0,
@@ -320,7 +325,7 @@ impl Finder {
 
     /// The index stands alone in the picture, because it moves in the dash: its middle, its top
     /// and its height. It reaches from over the ring to the lower edge of the slot.
-    pub fn index(&self) -> [f32; 3] {
+    pub fn index_place(&self) -> [f32; 3] {
         let [_, y0, _, _] = self.ring;
         [
             self.size[0] / 2.0,
@@ -331,7 +336,7 @@ impl Finder {
 
     /// The index at a place in the box.
     pub fn index_spot(&self, x: f32, y: f32) -> Spot {
-        let ([cx, top, high], [half, foot, line, tip]) = (self.index(), INDEX);
+        let ([cx, top, high], [half, foot, line], tip) = (self.index_place(), self.index, FOOT);
         let body = -polygon(
             x,
             y,
@@ -421,11 +426,8 @@ impl Finder {
 
     /// The mesh of the index.
     pub fn index_relief(&self) -> Relief {
-        let [cx, top, high] = self.index();
-        let (a, b) = (
-            (cx - INDEX[0] - 1.0, cx + INDEX[0] + 1.0),
-            (top - 1.0, top + high + 1.0),
-        );
+        let ([cx, top, high], half) = (self.index_place(), self.index[0] + 1.0);
+        let (a, b) = ((cx - half, cx + half), (top - 1.0, top + high + 1.0));
         relief(&grid(a.0, a.1, &[a]), &grid(b.0, b.1, &[b]), &|x, y| {
             self.index_spot(x, y)
         })
@@ -444,7 +446,7 @@ impl Finder {
     /// What the dash draws of the render: the ring, the index and the brackets, each as left, top,
     /// width and height in the box, two clear pixels round the metal.
     pub fn pieces(&self) -> Vec<(String, [usize; 4])> {
-        let ([x0, y0, x1, y1], [cx, top, high]) = (self.ring, self.index());
+        let ([x0, y0, x1, y1], [cx, top, high]) = (self.ring, self.index_place());
         let boxed = |a: [f32; 2], b: [f32; 2]| {
             let from = a.map(|v| v.floor() as usize - 2);
             [
@@ -458,7 +460,7 @@ impl Finder {
             (format!("{}_ring", self.name), boxed([x0, y0], [x1, y1])),
             (
                 format!("{}_index", self.name),
-                boxed([cx - INDEX[0], top], [cx + INDEX[0], top + high]),
+                boxed([cx - self.index[0], top], [cx + self.index[0], top + high]),
             ),
         ];
         for (k, [cx, cy, sx, sy]) in self.corners().into_iter().enumerate() {
@@ -704,12 +706,18 @@ mod tests {
     #[test]
     fn the_index_holds_a_line_of_light_and_stands_alone() {
         for f in &FINDERS {
-            let [cx, top, high] = f.index();
+            let ([cx, top, high], [half, foot, line]) = (f.index_place(), f.index);
             let at = |x: f32, y: f32| f.index_spot(cx + x, top + y).depth;
-            assert!(at(-5.0, 10.0) > 0.0 && at(5.0, 10.0) > 0.0, "{}: both cheeks", f.name);
+            let cheek = (half + line) / 2.0;
+            assert!(
+                at(-cheek, 10.0) > 1.0 && at(cheek, 10.0) > 1.0,
+                "{}: both cheeks",
+                f.name
+            );
             assert!(at(0.0, 10.0) < 0.0 && at(0.0, high - 0.5) < 0.0, "{}: the line", f.name);
             assert!(at(0.0, 1.5) > 0.0, "{}: its head", f.name);
-            assert!(at(7.0, high - 1.0) < 0.0, "{}: its foot is narrower", f.name);
+            assert!(at(half - 1.0, high - 1.0) < 0.0, "{}: its foot is narrower", f.name);
+            assert!(at((foot + line) / 2.0, high - 1.0) > 0.0, "{}: and still metal", f.name);
             // It is cut out of the same picture, so nothing else may stand there.
             assert!(
                 top > f.ring[3] + 10.0 && top + high < f.size[1] - f.arm - f.inset,
@@ -755,8 +763,9 @@ mod tests {
         let [x, y, w, h] = pieces[0].1;
         assert!(x as f32 <= f.ring[0] - 2.0 && (x + w) as f32 >= f.ring[2] + 2.0);
         assert!(y as f32 <= f.ring[1] - 2.0 && (y + h) as f32 >= f.ring[3] + 2.0);
-        let ([x, y, w, h], [cx, top, high]) = (pieces[1].1, f.index());
-        assert!(x as f32 <= cx - 10.0 && (x + w) as f32 >= cx + 10.0);
+        let ([x, y, w, h], [cx, top, high]) = (pieces[1].1, f.index_place());
+        let half = f.index[0] + 2.0;
+        assert!(x as f32 <= cx - half && (x + w) as f32 >= cx + half);
         assert!(y as f32 <= top - 2.0 && (y + h) as f32 >= top + high + 2.0);
         for (_, [_, _, w, h]) in &pieces[2..] {
             assert_eq!((*w, *h), (50, 50));
