@@ -785,14 +785,24 @@ impl Logo {
     /// The logo as a host hands it to the clusters for `zone`. For [`LogoZone::Name`] with a
     /// custom name, the brand's image and name are emptied (no allocation) and nothing is
     /// awaited, so every dash's fallback (image, else brand name, else custom name) reaches the
-    /// custom name. Without a custom name, or for the other options, only [`Logo::zone`] is set.
+    /// custom name. For [`LogoZone::Tjx`] the logo is a brand like any other to the clusters
+    /// ([`LogoZone::Brand`]), and the custom name is emptied: a dash that prints the driver's
+    /// name in a second place leaves that place empty beside TJX's own logo. Without a custom
+    /// name, or for the other options, only [`Logo::zone`] is set.
     #[must_use]
     pub fn with_zone(mut self, zone: LogoZone) -> Self {
         self.zone = zone;
-        if zone == LogoZone::Name && !self.custom_name.trim().is_empty() {
-            self.image = None;
-            self.brand_name.clear();
-            self.loading = false;
+        match zone {
+            LogoZone::Name if !self.custom_name.trim().is_empty() => {
+                self.image = None;
+                self.brand_name.clear();
+                self.loading = false;
+            }
+            LogoZone::Tjx => {
+                self.zone = LogoZone::Brand;
+                self.custom_name.clear();
+            }
+            LogoZone::Brand | LogoZone::Name | LogoZone::Both => {}
         }
         self
     }

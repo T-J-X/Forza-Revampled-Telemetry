@@ -193,6 +193,7 @@
     "Sierra": "SIERRA_CARS",
     "Sierra Cars": "SIERRA_CARS",
     "Subaru": "SUBARU",
+    "TJX": "TJX",
     "TOYOTA": "TOYOTA",
     "TOYOTA_GR": "TOYOTA_GR",
     "TVR": "TVR",
@@ -214,7 +215,7 @@
     "ZENVO": "ZENVO",
     "Zenvo": "ZENVO"
   },
-  "count": 91,
+  "count": 92,
   "doc": "Brand logos for FH6 WheelDash, keyed like assets/car_brands/car_brands.json (BrandPalettes keys plus makes from Cars). Paths are relative to assets/logos/. full = official colours, mono = white with alpha, dial = 1024 px white tuned for small sizes on dark dials. Resolve a car by BrandKey, or for DEFAULT cars by Manufacturer through `aliases`. Trademarks belong to their owners; see NOTICE.md.",
   "logos": {
     "ABARTH": {
@@ -1282,6 +1283,20 @@
       "remade": false,
       "source": "https://commons.wikimedia.org/wiki/File:Subaru_logo.svg",
       "svg": "svg/subaru.svg"
+    },
+    "TJX": {
+      "aspect": 2.424,
+      "dial": "own/tjx_dial.png",
+      "full": "own/tjx_full.png",
+      "kind": "wordmark",
+      "licence": "TJX's own",
+      "mono": "own/tjx_mono.png",
+      "mono_mode": "silhouette",
+      "name": "TJX",
+      "own_colour": true,
+      "remade": false,
+      "source": "TJX's film",
+      "svg": "own/tjx.svg"
     },
     "TOYOTA": {
       "aspect": 1.383999943733215,

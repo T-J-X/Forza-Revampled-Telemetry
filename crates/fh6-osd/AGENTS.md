@@ -49,7 +49,7 @@ You send it back when:
 9. **Legible type.** No text under a 34 px cap; the driving position's 26 px legend is the one exception left ([TASK.md](TASK.md), item 9). Text reads at 4.5:1 and marks at 3:1 through the blur gate, in every state.
 10. **Budget.** The whole frame, live cluster included, stays under 1.5 ms of GPU at 4K, and the app under 1 ms of CPU. A warm frame allocates nothing (a test in `host.rs`).
 11. **What it writes.** `data/config.json`, 350 ms after the last edit, on a thread of its own; `data/car_profiles.json` for the This car rows. The camera files are the patcher's, and it writes them only while the game is closed.
-12. **Board first.** Every visible change is a board on Penpot page `09 · OSD next` with a PASS from Lead · Design before code. Each stage posts a PNG and a row in `D:\FH6\osd\POSTS.md`. Every board and render shows the Porsche logo or the name TJX, readable at 1:1.
+12. **Board first.** Every visible change is a board on Penpot page `09 · OSD next` with a PASS from Lead · Design before code. Each stage posts a PNG and a row in `D:\FH6\osd\POSTS.md`. Every board and render shows TJX's own logo in the brand zone, readable at 1:1.
 
 ## Settled decisions
 
@@ -64,7 +64,7 @@ You send it back when:
 | 2026-12-16 | Lead · Design | Batch 3: SemiBold help line; with the Cluster card open only the header names the dash (overruled 2026-12-22, last row); one slider per value; one lit marker for the default height, right of the dash |
 | 2026-12-16 | Project Lead | The scrim plate, the housing, the per-car stencil and PR #130 belong to Orchestrator · Scrim & dash fit |
 | 2026-12-22 | Lead · Design, Project Lead | Limiter light, board r1b: a help line for each choice, and the live dash holds its limiter while that row has focus. A press shows on the next frame and restarts the 1.6 s; three rounds without a press bring the sweep back; no other row does it. The row keeps two choices until all eleven shipped dashes have Steady, which holds lit one piece that is dark at the shift point |
-| 2026-12-22 | Lead · Design | A help line is true on the dash that is on screen. Where nothing flashes on its limiter (only AmgMbuxSupersport, `CatalogEntry::limiter_light`), the Limiter light row says so. The row keeps the menu's cyan while it holds the dash on its limiter: red under a menu row for that long reads as a warning |
+| 2026-12-22 | Lead · Design | A help line is true on the dash that is on screen. Where nothing flashes on its limiter (`CatalogEntry::limiter_light`; no dash since AmgMbuxSupersport got its limiter cells), the Limiter light row says so. The row keeps the menu's cyan while it holds the dash on its limiter: red under a menu row for that long reads as a warning |
 | 2026-12-22 | Lead · Design | The lower of the two Shift point rows is called "Shift point, every car": the list scrolls, so the label has to say it without the heading |
 | 2026-12-22 | Lead · Design | Face light, board r1b: one row for every dash in `common::face_light::supported`, where Weather stands, with a help line for each choice. Two older help lines got clearer words with it. The share in "Shift point, every car" is "of redline", the name the same list gives that number two rows higher; for a few hours it read "of its rev limit". A dash whose limiter light burns steady says so, read from its catalogue row, never from its name |
 | 2026-12-22 | Lead · Design | Holds, board r1, three times yes. A held slider goes 45% of its range a second after a gentle start, slow again when it turns round. It rests 0.3 s on its default mark, only when the knob arrives there. Lists and the keyboard go a step every 0.1 s, the Cluster card a dash every 0.3 s, and that dash is drawn before its time is over |
@@ -72,6 +72,7 @@ You send it back when:
 | 2026-12-22 | Lead · Design | Driving position: the larger legend now, a 34 px cap at 4.5:1. A new render later: at 1:1 the dash is a bare block and the seat's quilting hardly shows, which misses TJX's film. It waits until the first eight dashes have their plates, and starts with one look test beside a named photo of a real bucket seat and wheel |
 | 2026-12-22 | Lead · Design, Orchestrator · Scrim & dash fit | Fewer presses, board r1, five times yes (#238). Six tabs; a cover shows only the sliders that act on it, and Fit factory dash only with a plate; the menu opens on the Cluster card. Lead · Design's two terms: the unit rows have a heading of their own, Units, and LB on the keyboard repeats only after 0.4 s, because a usual press is over by then. "Cluster" is ours, "factory dash" is the car's |
 | 2026-12-22 | Lead · Design | Fit factory dash, board r1 (#238): the value is one or two words (Run, Ready, Running, Saved, Not saved), and the help line says what to do next, after a failure too. How sure the calibration was, in per cent, stays out of the menu, because a driver cannot use it; the log and the car's profile have it |
+| 2026-12-22 | TJX, Lead · Design | Board `frame-and-logo` r1 (#281). The row Housing is called Outside frame, in TJX's own words; the config key stays `Housing`, so nobody loses a choice. Logo shows has TJX's own logo as its fourth choice, called TJX logo: "Logo shows: TJX" over "Custom name: TJX" would say two things with one word. Brand stays the choice on a drive. The logo keeps its pearl colours and gets three times the light of a car's logo in the same place, at most 0.75 and at most about 5.5:1 at the glance, so a wide logo gets less, and it goes down with the dash (Face light, idle dim) |
 
 ## TJX's words
 
@@ -87,6 +88,8 @@ You send it back when:
 - 2026-12-16: "can we please make revs normal on all cars with the option to customise"
 - 2026-12-16 05:58, on who gets the usage first: "this order: the OSD; the scrim orchestrator; the revs work in the coordinator". They lifted that order at 07:47: "thats fine we might aswell spank alot out"
 - 2026-12-21 (`docs/storage.md`): "organise this project now. one folder for each cluster and the osd seperate folder"
+- 2026-12-22, about AmgMbuxClassic's frame: "It doesn't always need a frame btw this does look cool as fuck though so always keep as an option", then "Yes by that I meant the outside frame"
+- 2026-12-22, for every dash: "For all dashes instead of using Porsche use my logo in the film color the white pearlescent version but to fit like a normal car logo brand or name", "Only the words the extracted in this font and color", "At the same size a car logo or name would be shown"
 - No word from TJX on batch 2, the revs rows or batch 3 is on file.
 
 ## Never
@@ -107,7 +110,7 @@ You send it back when:
 | Direction, research, speed | [OSD_DIRECTION.md](../../docs/design/OSD_DIRECTION.md), [OSD_RESEARCH.md](../../docs/design/OSD_RESEARCH.md), [docs/perf/osd.md](../../docs/perf/osd.md) |
 | App side (`crates/fh6-app/src/`) | `render_loop.rs` (`struct Osd`), `osd_fit.rs` (the camera patch notice and the camera-ring resync), `osd_revs.rs` (car profiles), `refraction.rs` (screen capture for the glass) |
 | Core and input | `fh6-core`: `visibility.rs`, `oled_care.rs`, `shift_learn.rs`. `fh6-input`: `hold_state.rs` (the opening hold), `poller.rs` (the pad, 125 times a second) |
-| Review states | `tools/preview-export/src/osd.rs`: 60 states, a 180-frame sequence and a run of LB held on the keyboard |
+| Review states | `tools/preview-export/src/osd.rs`: 61 states, a 180-frame sequence and a run of LB held on the keyboard |
 | Art and fallback font | `assets/osd/` with its ledger, recipe `tools/asset-forge/src/recipes/osd.rs`. `assets/fonts/NotoSans-Regular.ttf` in this crate is built in by `fh6-kit` (`crates/fh6-kit/src/text.rs`), so do not move it |
 | Boards | Penpot page `09 · OSD next`; `09 · OSD` holds the states of 2026-11-28 |
 | Disk | `D:\FH6\osd\`: `POSTS.md`, `boards\`, `audit\`, `references\`, `batch1\` to `batch3\`, `revs\`, `atlas\`, `renders\`, `masters\`, `standin\`. `plate-study\` and `dash-in-wheel-delete\` are the scrim orchestrator's research |
