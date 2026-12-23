@@ -223,10 +223,10 @@ impl Geom {
         Rect::from_xywh(x - width * 0.5, self.slot_label_top, width, self.slot_label_cap)
     }
 
-    /// The speed field: `cells` digit cells `cell` wide, right-aligned on the divider side.
+    /// The speed field: `speed_cells` of GT7's wide digits, right-aligned on the divider side.
     #[cfg(test)]
-    pub fn speed_field(&self, cell: f32) -> Rect {
-        let w = cell * f32::from(self.speed_cells);
+    pub fn speed_field(&self) -> Rect {
+        let w = crate::common::wide_digits::number_width(self.speed_cells) * self.speed_cap;
         Rect::from_xywh(self.speed_right - w, self.speed_top, w, self.speed_cap)
     }
 
@@ -336,7 +336,7 @@ mod tests {
     fn zones(g: &Geom) -> Vec<(&'static str, Rect)> {
         let mut z = vec![
             ("plinth", g.plinth_rect()),
-            ("speed", g.speed_field(0.96 * g.speed_cap / 0.75)),
+            ("speed", g.speed_field()),
             ("unit", Rect::from_xywh(-200.0, g.unit_top, 120.0, g.unit_cap)),
             ("divider", rect(g.divider)),
             (

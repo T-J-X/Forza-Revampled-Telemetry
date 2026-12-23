@@ -347,8 +347,8 @@ jobs:
           set -- "${words[@]}"
           while [ $# -gt 0 ]; do
             case "$1 ${2:-}" in
-              "--stills "* | "--revs-motion "* | "--no-assets "*) args+=("$1"); shift ;;
-              "--limiter-style breath" | "--limiter-style steady" | "--face-light dim" | "--face-light dark" | "--logo-zone Name" | "--logo-zone Both") args+=("$1" "$2"); shift 2 ;;
+              "--stills "* | "--revs-motion "* | "--no-assets "* | "--car-colours "*) args+=("$1"); shift ;;
+              "--limiter-style breath" | "--limiter-style steady" | "--face-light dim" | "--face-light dark" | "--logo-zone Brand" | "--logo-zone Name" | "--logo-zone Both" | "--logo-zone TJX") args+=("$1" "$2"); shift 2 ;;
               "--max-rpm "[0-9]* | "--car "[0-9]*) args+=("$1" "$2"); shift 2 ;;
               *) echo "not a flag of the list: $1 ${2:-}"; exit 1 ;;
             esac
