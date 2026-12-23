@@ -1,83 +1,79 @@
-# LorenzButterfly: skills, tools and reuse
+# LorenzButterfly: skills, Blender plan and motion plan
 
-[Root SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps them to the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the benchmark plot (RESEARCH.md section 1, features 1 to 4) before opening any render. |
-| 1. R&D | web search, built-in browser | Check RESEARCH.md at its sources (Lorenz 1963, Doedel, Krauskopf and Osinga, Cantisán et al., Sprott, Tucker); confirm the "to confirm" image URLs of section 2 and fetch them to `D:\FH6\dashes\lorenz_butterfly\references\`; optionally confirm 13.926 and 24.06 in Sparrow (1982). Re-run the integrations, then write the DGM15 pre-flight charts. Inspect the five goldens. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory the kit (`pad_rim_powder_coat`), `hakosuka_s20`'s `jewel_lamp_28_off/on`, `common::ribbon`, `shift`, `hero_gear`, `speed`, `label`, `fh6_kit::anim` (the `ribbon` spring), `math`, `pool`, and the Exo 2 and Barlow Semi Condensed fonts. |
-| 2. Penpot | `penpot` MCP (`gpu-lock --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · LorenzButterfly`: the board at ρ = 0.5, 10, 20 and 28 (brief), with ρ = 10 and 20 judged first; both views with the scale fix; the parabola, its numeral column, the eyes, the trails, the gear and speed pads, the ten lamps. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | A 4096² seamless soft-grain plate for the pads' faces at 2% modulation (RESEARCH.md section 8, LIBRARY GAP), raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The gear pad's rim bevel at Ø200 (216 px sprite, rest key and two G-swing keys) in powder coat over true black (LIBRARY GAP). |
-| 5. First build, direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Benchmark plot against the ρ = 28 render; `visual-review sheet` beside every finished Abstract dash and `HarmonographDrive`. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Fixed-step RK4 (h = 0.005) with a remainder accumulator, at most 64 steps a frame; one point integrated and the other mirrored; trails as fixed rings with cubic Hermite segments. |
-| 7. Verify | `rust-testing`, `visual-review` | The maths-row tests and RESEARCH.md sections 4.1 to 4.3; goldens on lavapipe in WSL for both views ([goldens.md](../../../../../docs/goldens.md)). |
-| 8. Product page | `preview-export` | `mockups/LorenzButterfly/index.html`; the colour-budget badge flags an Abstract dash until `preview-export` measures outside the figure. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The clock and release choice, the scale fix, the maths row's amendments. |
-| 10. Closing review | all four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, the six-lead panel ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | The 3C seat of `hmi-design-director`; the Rust seat checks determinism and the step cap. |
+| Board round 2 | `fh6-hmi-design-rules`, `instrument-motion`, `driver-glance-and-motion-audit`, `kit-and-prebuild-reuse-gate`; then the `penpot` MCP on one writer | In the generator of round 1b first: shape, light, rings, corners. On the Penpot page once the sheet beside the benchmark holds |
+| Model, clock, trail | `rust-best-practices`, `rust-testing`, `instrument-motion` | Files without a `Painter`, tests before any drawing; may start before R0 |
+| Room for the rim to mirror | `comfyui-hero-textures` | One dark panorama with a window and a strip lamp; no machines, no letters |
+| Pad | `film-grade-hardware`, `blender-hero-assets` | The plan below, both sizes in one render run, FG1 to FG12 with the request |
+| First build, direction check | `fh6-visual-review`, `optical-oled-physics-audit` | Crops at 1:1 of a wing beside reference 01 |
+| Verify, closing review | `driver-glance-and-motion-audit`, the other three audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Flash audit with the butterfly open, and on limiter bounces |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::ribbon::PathRibbon`, or line chunks of at most 8 segments sorted far to near: the trails (the brief estimates 250 chunks).
-- `fh6_kit::anim`: the `ribbon` spring for the view turn (12° per g, clamped to ±1 g).
-- `fh6_kit::pool`: the true-black gear and speed pads drawn over the trail.
-- `common::shift`: the ten lamps on a straight line and the strobe on the strip's own clock.
-- `common::hero_gear`, `common::speed`: the Exo 2 800 gear (cap 150) and the Exo 2 300 speed (cap 84).
-- `common::label`: the logo zone; Barlow Semi Condensed numerals in a fixed column.
-- `assets/clusters/hakosuka_s20/prebuild/` `jewel_lamp_28_off` and `_on`: 28 px jewel lenses that fit the ten lamps (only the pitch differs).
-- LIBRARY GAP lines from RESEARCH.md section 8: a soft glow sprite for the eyes (computed Gaussian-plus-halo, 512 px master), the gear pad's rim bevel (Blender), a soft-grain plate for the pads' faces (ComfyUI).
+The only solid thing on this dash is the pad that carries the gear. The figure, the curve and the eyes are computed live, and no render may stand in for them.
 
-## Assets
+The ring is one `Part::lathe` with a material slot for each band, listed from the outside in. The radii are for the cockpit, and they follow the type: in Jost 600 at a cap of 150 px the digits 1 to 9 reach up to 97 px from the centre, N 107 and 10 126 (measured on the font). So the black is 104 px, and N is set at a cap of 135 px and 10 at 115, because `HeroGear::draw` takes a cap and fits nothing. In the hood: cap 112, black 78 px, N at 100, 10 at 86, and bands of the same width: it is not a scaled copy. An eye never comes nearer than 155 px to the centre in either view, so its light stays off the ring.
 
-- Pre-build kit ([manifest](../../../../../assets/clusters/lorenz_butterfly/prebuild/manifest.json), [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md)): computed `pad_rim_powder_coat` (seed 330001 per RESEARCH.md section 8), labelled grain on the rims of the gear and speed pads; the attractor is the dash's RK4.
-- Recipe: [`recipes/lorenz_butterfly.rs`](../../../../../tools/asset-forge/src/recipes/lorenz_butterfly.rs), registered and empty.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters lorenz_butterfly build --set lorenz_butterfly`, and for the kit `cargo run --release -p asset-forge -- --lane cloud prebuild lorenz_butterfly`. Queue each through `gpu-lock run --lane cloud`; run `asset-forge cloud down` after the batch ([cloud-gpu.md](../../../../../docs/cloud-gpu.md)).
-- ComfyUI: the soft-grain plate for the pads' faces (the brief also names a glow sprite for the eyes; RESEARCH.md finds a computed sprite exact and cheaper). Blender: the gear pad's rim bevel.
-- Masters go to `D:\FH6\dashes\lorenz_butterfly\masters\`; the Google Drive folder is the fallback.
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Outer roll, 116 to 113 px | black powder coat that runs over the edge | rolls down 3 px to the back; mirrors the side lights and goes dark below | `pad_rim_powder_coat` (computed, seed 330001), made for this | grain exists; the render is missing | no even outline: the brightest 10 degrees are 7 times the darkest |
+| Coated face, 113 to 108 px | the same coat, fine soft orange peel | crowned by 1 px, so that the light changes across it | the same | the same | the grain alone tells it from the land |
+| Bare land, 108 to 105.5 px | the ring's own aluminium, cut after the coat: `mat::machined_alu`, satin | a crisp edge against the coat. The one part that gleams: at most 0.35, p95 at most 0.20 | none | missing | you can name the window in it, and the glint ends on the ring |
+| Inner wall, 105.5 to 104 px | `mat::matte`, black | 8 px deep, so that the gear stands in a well | none | missing | a wall you can see, not a 1 px circle |
+| Pad face | no render: `#000000`, drawn live under the numeral | none | none | code | the numeral sits on pure black, and every gear from R to 10 clears the wall by 5 px or more |
+| Wing light, left and right | the same ring, lit by a sheet of light where each wing stands, one pass for each | rendered in white and tinted live with the wing's colour, because the palette can change it; faded in with the figure | none | missing, proposal | the rim picks up the wing nearest to it |
+| Room | a dark laboratory with one tall window and one narrow strip lamp | what the land mirrors | ComfyUI panorama, 4096 px | missing; it takes the place of the brief's grain plate at 2% (TASK.md, item 3) | the window keeps its straight edges in the land |
 
-## Penpot
+Exposure -4.5 with a knee from 0.12 to 0.35, four `Light::soft` round the ring (`film-grade-hardware`, steps 1 and 3), one key at rest and two for the G-swing, `.scaled(2.0)`. The wings are light, so the ring hides them and never throws a shadow on them. The eyes need no sprite: `Painter::glow` draws them, with a sigma that keeps the glow inside 42 px.
 
-- Page `07 · LorenzButterfly` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Page and board IDs: not recorded (no board yet).
-- Export boards at 3840 × 2160 to `D:\FH6\dashes\lorenz_butterfly\boards\`.
+## Motion plan
 
-## Review commands
+Nothing is in code. The values come from `RESEARCH.md` sections 4 and 7, its check on the orchestrator's branch, the design tokens, and the model run again on 2026-12-22 ("computed").
 
-Run from the repo root. `VR="cargo run --release -p visual-review --"`; the commands are in [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md). Every view: cockpit and hood.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Eyes on the curve | rpm against the shift point | closed form from rho; `ribbon` spring, 0.070 s, damping 0.9, with feed-forward and its three rules (`instrument-motion`, section 3). Above the shift point rho stays 28, so a limiter bounce does not move them | a ring of light, 24 px across, 3 px stroke, dark core | proposal |
+| The two trails | rho | Runge-Kutta, step 0.005, remainder carried over; 20 units of trail, about 21,500 px long; cut into straight pieces where the chord error reaches 0.3 px: about 1,030 a trail (computed) | `Shape::Line` with `Cap::Butt` in `BlendMode::Add`, core 2 px, one solid colour each, light = model time ÷ length | proposal; measure its CPU time first |
+| Head and tail | age along the trail | the newest 0.15 unit is white, or the whole path of this frame if that is longer; behind it the wing's colour at 1 ÷ (1 + age ÷ 2 units) (tried on a small plot only) | the same pieces | proposal |
+| Clock | speed; in the shift window the revs | one unit for each 50 m, at least 0.5 unit a second. From rho 24.74 to 28 every rise of 1.94% of the shift rpm owes one unit, 6 in all, paid at up to 128 steps a frame with the rest carried over: 10 frames at most. While the revs hold or creep there: one unit for each 50 engine turns, at most 3 a second. The larger count wins | none | proposal, needs R0; checked against the cars of `shift_sim.rs` (computed) |
+| Release | rho rising through 24.74 | each point is set 10 units from its eye in the plane it leaves by. By the shift point each wing then holds 7 loops or more and at least one strand has changed wings, at all 360 angles tried; from 6 units out 59% never change (computed) | a new trail starts; no line joins it to the old one | proposal; needs R0 |
+| Catch | a gear change, or rho falling through 24: once each, or it catches its own spiral again | set 7 units from its eye up to rho 14, falling evenly to 3 at rho 20 and above, in the plane in which the eye unwinds, not on the line to the old point. The first loop is 145 to 170 px wide up to rho 14 and about 75 px at rho 20, and settles in a median of 4 to 11 units up to rho 20 (computed); the old trail fades in 300 ms | the same pieces | proposal; the catalog's 0.5 unit shows almost nothing |
+| Turn of the figure | lateral G | across = x cos a + y sin a, with a = 12 degrees times the size of the g, held at 1 g; 8 degrees at most in the hood. The reach grows from 412 to 498 px in either corner; the outer wing keeps full light, the other falls to 0.6; `ribbon` spring | projection and light | proposal; the game's sign of the g is not checked on a lap |
+| Brightness of the lines | throttle | 0.55 to 1.0 of the cap; the cap is 30% of the gear | kit | on the board only |
+| Shift and limiter | `Signals` | on the exact frame. The two cores read `on_limiter`: 10 Hz, or a 2 Hz breath with reduced flash. The dark curve and the stretch beside each eye read `limiter_held`, which the kit holds for 0.5 s: no timer in this dash | `Strobe::LIMITER` with a `StrobeClock` | proposal |
+| Light on the ring | lateral G; the figure | the three keys cross-faded by `common::VirtualLight`; the two wing passes follow the figure's brightness | `ImagePaint::tint`, `BlendMode::Add` | proposal |
+| After a pause | a gap of 0.09 s or more | springs jump to their target; the missing time is not integrated, and nothing stays owed | none | proposal |
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster LorenzButterfly` (cockpit and hood) | build it under `--lane build`, run it under `gpu.lock` |
-| `$VR tiles` on `02_mid_cruise_cockpit.png` and `hood_02_mid_cruise.png` | none |
-| `$VR glance` on each state, `--anchor cockpit` and `--anchor hood` (the figure at 30% of the gear or less) | none |
-| `$VR flash mockups/LorenzButterfly/sequence --frames 30-41` (only the lamps may flash) | none |
-| `$VR motion mockups/LorenzButterfly/sequence` (a still idle and cruise) | none |
-| `$VR cvd mockups/LorenzButterfly/03_redline_strobe.png` (revs read by the eyes' height, not hue) | none |
-| `$VR stretch mockups/LorenzButterfly/02_mid_cruise.png` (stray light outside the envelope at the widest excursions) | none |
-| `$VR static` over the four states and `sequence`, then over the four hood states | none |
-| `cargo test -p fh6-clusters lorenz_butterfly` (twice, no golden rewrite) | build lane, then `gpu.lock` (it renders) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters lorenz_butterfly` | lavapipe in WSL only |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster LorenzButterfly --stats --bench-seconds 60 --bench-out mockups/LorenzButterfly/live_bench.md` with `mock-udp` streaming | `gpu.lock`; tell TJX first |
+At a steady cruise both points rest and the trail shrinks into the eye: that is right. After a gear change at 100 km/h and rho 10 the spiral lives for about 8 s (4.5 units), so the dash goes quiet only when the driving does.
 
-## Who to ask, and the asset gate (2026-12-09)
+In the review `sequence` the revs cross the shift window in three frames, 24 to 26. The wings then fill up to frame 33, under the limiter strobe: say so beside the frames.
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Reuse
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+- Kit: `Shape::Line`, `Painter::glow`, `Spring`, `Strobe`, bloom, `Oklch` for the wing colours. A frame holds 16,384 shapes, and a solid colour takes none of its 2,048 paints.
+- `common::HeroGear`, `TabularSpeed`, `ShiftLights::update_split` for the states only, `label` for the logo zone.
+- Type: `TypeSet::of(Category::Abstract)` in `common/type_sets.rs`. It lists Jost at 400, so ask `resolve_weight` for 500 or more: 600 for the gear (proposal), 500 for the speed.
+- The generator of round 1b already holds the model, the release and a catch at 3 units: port it, do not write it again.
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters lorenz_butterfly
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters lorenz_butterfly build --set lorenz_butterfly
+cargo run --release -p preview-export -- --cluster LorenzButterfly --out D:\FH6\dashes\lorenz_butterfly\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\LorenzButterfly\sequence --frames 0-59
+```
+
+## Gaps
+
+- KIT GAP: no beam stroke. `Shape::Polyline` has one width and round ends, so its pieces show a bead at each joint when they are added; `Shape::Line` does not, but takes one shape a piece, about 2,060 a frame. A stroke with its own light at each point, drawn as the line integral of a round spot, adds up exactly at the joints ([formula](https://m1el.github.io/woscope-how/)). HarmonographDrive's ink curve could use it too.
+- LIBRARY GAP: `hero/mat.rs` has no powder coat, and `Rig` knows no room but Blender's `studio.exr`. Write both in the recipe and name them in the handover.
+- The dates and page details of the 1963 paper were not read again: the scan has no text layer.

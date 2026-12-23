@@ -174,3 +174,30 @@ The Project Lead: "Do the fix, don't report it as a gap", since no dash merges w
   - **The pod's top corners.** Moved in to x 420 / 1020, so they clear the arch rim by about 40 px. Before, they came within 3 to 9 px.
 - **Provenance, set straight.** The pod's carbon is the scrim's v3b: CPU procedural, `fc3.py`, seed 93001, by Tools · ComfyUI, with no SDXL. It is reused on the Project Lead's direction, because four SDXL/ComfyUI rounds failed A4/A11. Closing lines 30 and 32 now say no, with that reason. Copies are in `masters\forged_carbon_scrim_v3b\`.
 - **Board r13.** It shows all of this: the forged-carbon pod, the red cores, the 0.28 run, the dead-front SLIDE and the moved corners (`boards\r13_*.png`).
+
+### 2026-12-15 · Car-aware revs adopted
+Branch `claude/revs-adopt-11`. The rev arch's shift warning and alert follow `sig.shift_rpm` and are off under `sig.no_shift_cue` (top gear: no next-gear cue); the limiter still sets the over state. The shift tile hides under `no_shift_cue`. The hero gear pulses at 2 Hz after 0.5 s on the limiter itself (`HeroGear::update_on_limiter`, S4), not on time past the shift point. Form unchanged. Goldens: none rewritten (lavapipe check passes; the changes are under one grey level). Penpot before/after board, Lead · Design's R0 and the six-lead panel are owed. Details: `HANDOVER.md`, "Car-aware revs adoption (2026-12-15)".
+
+### 2026-12-22 · Limiter style: Strobe, Breath or Steady
+Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). The rev arch takes the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at full level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished** and can only be reached by editing `config.json`. The limiter's new look, with its board, R0 and this dash's change panel, is part 2 (Project Lead, 2026-12-22 07:14 UTC).
+
+### 2026-12-22 · The limiter look holds through a bounce
+Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The arch: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). Its length still follows the limiter state in every style. New test: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear). No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look-gt7` (PR 240), part 2 of the limiter light. Lead · Design passed the drawing on 2026-12-22 at 15:38 UTC, with two terms: the hood dash's red rev lamp holds through a bounce, and the top gear shows the limiter without the tile for the next gear. Until now the whole arch flashed on the limiter, in the red of the shift.
+- Shift: as before, steady red with bright cores. The last two lenses, 94 and 95, stay dark up to the limiter.
+- Limiter: the run turns GT7's own pale red-pink (`#C84F70`) at 60% of its light at the shift, and holds while the engine bounces. The last two lenses burn white-hot, and only they flash. They follow the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
+- The gear no longer pulses on the limiter, in any style.
+- In the top gear the limiter shows the same picture without the tile.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\gt7\Gt7CockpitPro\`, Penpot page "08 · Limiter look".
+
+### 2026-12-22 · After the change panel of the limiter look
+Branch `claude/limiter-look-gt7` (PR 240). The panel (orch-motorsport, 20:48 UTC, `D:\FH6\orchestrators\reviewers\limiter-style\panel\gt7\ANSWER.md`) found that the look holds and named six points for the two GT7 dashes; Lead · Design answered its questions at 20:55 UTC.
+- The pale lens is light inside a lens now (RL3): brightest at its middle, 0.235 on the mean of the lens instead of one flat 0.214, as Lead · Design asked for.
+- New test: through bounces of 3, 5 and 8% and in the top gear nothing of the run changes while the limiter look holds (count, colours, cores), and the tile lights on the same frame as the run (`common::gt7::assert_the_run_rests_on_the_limiter`).
+- RESEARCH.md no longer says that GT7's own run turns pale near the top, and no longer describes a strobe at the shift point.
+- What was older than the look stands in TASK.md.
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Speed, gear and the tile's digit are GT7's own wide digits, drawn as strokes on measures taken from its stills (`common/wide_digits.rs`), instead of Michroma and Orbitron. The speed's cap is 70 (was 79) and the gear's 120: 1.71 times, as in the game; both stand 36 px from the divider. The dark edge is one wider stroke under the digit instead of eight copies of it. A new gear stands whole on its first frame: no slide, no growth.

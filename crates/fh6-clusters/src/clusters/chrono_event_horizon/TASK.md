@@ -1,67 +1,83 @@
 # ChronoEventHorizon: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: first build
+- On the branch, not on `main`: the first build `9e6f25d2` (2026-12-16 11:03 UTC). Its post records 7 dash tests, clippy, fmt and `dash_gates` 15 of 15 passed, and 0.20 ms GPU at p50. It is the last post, P6 at 13:05 UTC.
+- Saved the unfinished filament changes in `59350f7b` on 23 December. The earlier stage 4 clearance covers only the Blender disk reference. It does not cover the proposed panorama or funnel.
+- The 16 December render of that change exhausted the 16,384 point budget after 2,340 strands. It misses whole sections and contains bright joins. Its performance readings are invalid. Reproduce the failure with the gate, then replace the strands and retest before drawing a new proof.
+- Passed: board r9 (Lead · Design, 2026-12-09); the lit-disk reference plate (Asset check and Lead · Design, 2026-12-16). The direction check has not run.
+- Ruled on 2026-12-22 (Lead · Design): the fifteen pods go; one ComfyUI asset for every cluster, no exception; where the limiter strobes and in what colour; the limiter hold comes from the kit (available in `fh6-kit`).
+- The build remains on the dash branch. The merge from 61c273fc brings the current top-gear rule, limiter hold, tile validation and CI.
+- Needs: the 3070 (items 1, 3, 4, 5), Penpot and a review (item 2), then WSL goldens and a panel seat. Builds and tests run on GitHub, so no local build slot.
+- The seam fix c8eb8d7b is present. Keep the earlier rejected grain studies as references. The panorama and funnel wait for the R10 decision.
+- These pages were rewritten on 2026-12-21 from `9e6f25d2`, and on 2026-12-22 with new measurements. The old ones are in `D:\FH6\dashes\chrono_event_horizon\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
-- Exists: `RESEARCH.md` (pre-research of 2026-11-28), `spec.md`, `README.md`, the pre-build kit (`accretion_shear_filaments`), four scaffold goldens, an empty recipe.
-- Does not exist: reference photos on D:, a Penpot board, bespoke assets, `HANDOVER.md`.
-- No thread, branch or pull request.
+## Next action
 
-## Audit 2026-12-01
+Check the exact merge head with gh-check. Fix the dropped points with curvature-sensitive lanes and a continuous fill. Test the real outer edge at 10.81 / m within 2 px. Retain the 300 weight speed for the R9 comparison.
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. Its "Seen across the concept dashes" section still applies as a pattern to avoid (AGENTS.md).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+Items 1 and 2 run side by side. Each gate is asked once, with everything in it.
 
-## What is left, in order
-
-### 1. Check and extend the research (step 1)
-Fetch the 12 references of RESEARCH.md §2 to `D:\FH6\dashes\chrono_event_horizon\references\`; read the James et al. §4 figures and confirm that a/M = 0.6 barely changes the silhouette at this inclination; check the redshift form against Luminet 1979, the ISCO efficiency 0.0572, the Page-Thorne flux profile and D = 16.8 Mpc against primary sources; cite a review before using any ringdown constant; record the five-golden notes and the `GeodesicWell` sibling check.
-- Done when: every "unconfirmed" in RESEARCH.md is settled or carried with a reason.
-- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
-
-### 2. Run the reuse gate (step 1b)
-KPR1 to KPR5 in RESEARCH.md: the kit texture, the D: `prebuild-worktree` maps (lensing LUT, Keplerian shear flow, black chrome ring swatch) and whether they match the LIBRARY GAP lines, the kit and `common/` parts of SKILLS.md.
-- Done when: the KPR answers are in RESEARCH.md and each D: map is accepted or rejected with a reason.
-- Done: yes (2026-12-09, orch-sci-fi: KPR answers in RESEARCH.md 11.5; texture and LUT rejected, flow map kept as reference)
-
-### 3. Draw the Penpot board (step 2)
-Page `07 · ChronoEventHorizon`: settle RESEARCH.md §9 items 1 to 5 (78° at 1100 × 220 or 80° at 1100 × 190; the broad arch plus the n = 1 ring; the hole's centre or the arch cap so the strip stays inside the 320 px above the anchor; the lensing pass height; the gear against the near-side band), the four states, m = 0.8 / 1.0 / 1.15, the Einstein-ring closure, the plunge, the funnel at rank 4.
-- Done when: the page exists with four states and both signature moments, and its IDs are in README.md.
-- Done: yes (2026-12-09, orch-sci-fi: round 6 page 07 · ChronoEventHorizon r6; board drawn, IDs in README.md, exports on D:; orch-reviewers review pending)
-
-### 4. ComfyUI and Blender assets (steps 3 and 4)
-Vet `accretion_shear_filaments` at 1:1 (KPR8); add its Keplerian flow map or advect per annulus in code; make the bespoke Blender asset the board calls for. Nothing baked draws the figure.
-- Done when: each asset is in `assets/clusters/chrono_event_horizon/` with an ASSETS.md row and its master on D:. (2026-12-16: no runtime asset is needed. The grain is procedural (§12.7), and the Blender step is the lit-disk reference plate, masters on D:, waiting for stage 4 at Asset check and Lead · Design.) Stage 4 passed on 2026-12-16 (Asset check Check 1; Lead · Design with (a), applied and re-rendered, P5).
-- Done: yes (2026-12-16: the plate is the code's reference; the dash draws the disk procedurally)
-
-### 5. First build and direction check (step 5)
-Replace the scaffold with the shadow, disk and arch roughed in; render `02_mid_cruise` in the cockpit composite; check the shadow at 0% scrim; post `DIRECTION CHECK ChronoEventHorizon`.
-- Done when: the decision and findings are in HANDOVER.md and the post is made.
+### 1. The disk as glowing gas
+Lane: the 3070
+In the render of 2026-12-16 the disk is a field of short sticks with black between them; the left tip shows stacked chevrons, the inner arch is a thin broken line and the underside is a polygon. Rebuild `Disk::build` and `draw_disk` by the five steps in SKILLS.md, "Reuse". It needs no board: shape and colours are those of the passed plate. The lane is needed for one still at the end.
+Done when: the tests hold that no chord is more than 0.1 px off the curve at m = 1.15, that the light ends at the rpm share within 0.5 % on every lane, and that no state sends more than 12,000 points; and the still, at 1:1 beside the plate and NASA's still, shows no lane end and no facet between 30 and 150 degrees, one white inner edge without a break, and over 90 % of the left half of the lit arch above 0.02.
 - Done: no
 
-### 6. Build the dash (step 6)
-α(b) and b(r, ψ) tables at load; mass scale m = 0.8 + 0.35 f on a critical spring; lit arc clockwise from 7 o'clock; Einstein-ring closure with hysteresis; intensity-only beaming with the side picked by `angular_velocity_y` (fallback `g_lat`) and a 400 ms crossfade; disk advection from `distance_traveled` (fallback ∫speed dt), frozen when parked; the funnel particle from felt G (labelled MODEL); photon ring 1 to 2 px with boost; the sector boot; logo zone, custom name, OSD carousel entry.
-- Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
+### 2. Board r10, everything open in one R0
+Lane: Penpot, a review
+- The four rev states without pods, with the closed loop at the shift and the strobe at the limiter mark.
+- The numerals printed once on the outline of m = 1.15, outside the gas; 62 px are free over the arch there. The passed 8 measured 1.4:1 on the redline board; the rule is 2.5:1 at 960x540.
+- The near band opaque; the logo and the driver's name readable at 1:1.
+- In pairs, for the open questions below: the white, the underside, the strobe, the gear change in six frames.
+- The start-up in six frames, and the G funnel with its sky.
+- Schedule the separate 1200 × 540 compact layout after merge under the shared fit rules.
+Done when: Lead · Design has answered every line of the R0, and the answers stand in a new section 13 of `RESEARCH.md`.
 - Done: no
 
-### 7. Test the maths (step 7)
-The values of AGENTS.md "Done means", asserted without a GPU.
-- Done when: `cargo test -p fh6-clusters chrono_event_horizon` passes with them.
+### 3. The funnel's two assets
+Lane: the 3070, a review
+After the R0, in one hold of the lane: the sky panorama in ComfyUI, then the funnel in Blender with three light keys. Masters go to `D:\FH6\dashes\chrono_event_horizon\masters\`.
+Done when: Tools · Asset check writes PASS for both and Lead · Design has seen them.
 - Done: no
 
-### 8. Verify (step 7)
-`preview-export` under 0.5 ms GPU p99 (the brief estimates 0.15 ms for the lensing pass); goldens on WSL lavapipe twice; `dash_gates` with the matrix row updated; live bench with a scaffold baseline and `parked`; visual-review glance, flash, motion, stretch, cvd, static and the sibling sheet.
-- Done when: every number is in HANDOVER.md with its output.
+### 4. The rest of the code, the first full render, the direction check
+Lane: the 3070, a review
+All that r10 settles, and what the first build left out, before anything is rendered: numerals, loop, strobe, gear change, funnel, boost on the photon ring, start-up, dimming pad, compact box. The pods, their path and the disk's dimming go; the gear no longer pulses on the limiter; loop and strobe follow the top-gear rule.
+Done when: each is in the code with its test, or dropped with its reason in `RESEARCH.md`; F1 to F15 in `HANDOVER.md` are answered on the new render, F12 as void; GPU stays under 0.5 ms; the check is posted.
 - Done: no
 
-### 9. Product page, handover, closing review and panel (steps 8 to 10)
-`mockups/ChronoEventHorizon/index.html`; HANDOVER.md with the departures of RESEARCH.md §9; the closing checklist; the six-lead panel and checker; merge by root AGENTS.md rule 16 and post `MERGED ChronoEventHorizon · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
+### 5. Verify
+Lane: the 3070, WSL goldens
+Done when: the live bench is in budget active, parked and dimmed; the blind read passes; the flash audit passes on the held limiter and on a sequence above 103 mph; the gear holds 7:1 with the scrim at 0%; the matrix row is updated; the goldens match twice on WSL lavapipe.
 - Done: no
 
-## Review loop (2026-12-09)
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat
+Done when: every closing line is answered, the panel has run, each confirmed finding is fixed, the GitHub check is green on the head that merges, and `MERGED ChronoEventHorizon` is posted.
+- Done: no
 
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+## While you wait
+
+- Write the tests of item 1 before its code: chords, end of the light, number of points, numerals on the same pixel at idle and on the limiter.
+- Write `motion.rs` from the motion plan without a `Painter`, with tests at 60, 120 and 144 Hz: the hold on the limiter, the loop that opens 120 rpm lower, the falling knot, the six sectors.
+- Put the figures of 2026-12-22 from AGENTS.md into `RESEARCH.md`, and list there where we leave the physics: the underside at 0.55 and only to 6 r_s, the beaming exponent 0.512, no red or blue shift, a disk of fixed size.
+- Make the evidence sheet: NASA's still, the plate, board r9 and the newest still at 44.26 px per r_s, cut at the arch top, the left tip and the bowl.
+- Write the recipe for the panorama and the funnel, without a render: prompt, seed, profile, three light keys.
+- Draft the handover lines for F12 and the two assets, and the row for `docs/TELEMETRY_USAGE_MATRIX.md`.
+
+## Open questions
+
+All six go into the R0 of board r10.
+
+| Question | Who answers | Since |
+|---|---|---|
+| May the strobe be two mirrored hot spots beside the gear, in the black gap where the loop ends (44 px wide at full revs)? Rule D puts one piece at the limiter mark, up to 488 px right of the gear | Lead · Design | 2026-12-22 |
+| Does the white run out to the left tip (F9, board r9), or stay within 6 r_s of the hole, as on NASA's still? | Lead · Design | 2026-12-22 |
+| May the underside have the disk's full brightness? Lensing does not dim light: 0.32 against 0.32 on NASA's still, 0.16 against 0.62 on the passed plate | Lead · Design | 2026-12-22 |
+| Gear change: a knot that falls into the hole, or the brief's step back by one sector? | Lead · Design | 2026-12-22 |
+| May the G funnel be the part that mirrors the ComfyUI panorama (rule B)? The disk itself takes no texture | Lead · Design | 2026-12-22 |
+| Is the flip of the bright side with the yaw rate dropped for good? It would have to reverse the orbit | Lead · Design | 2026-12-22 |

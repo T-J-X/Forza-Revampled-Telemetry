@@ -1,92 +1,103 @@
 # SuminagashiMarble: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md).
+Japanese floating ink on a tray of black water: one ring of ink for each gear, a drop that grows with the revs from the stone under the gear, and the car's force combing the rings.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every cell below, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash | `SuminagashiMarble` (`suminagashi_marble`), `ClusterTheme::SuminagashiMarble` |
-| Build # and catalog row | build #42, catalog row 62 |
-| Category and shelf | Abstract, shelf 4 (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Fluid / Generative, spec [fluid-generative.md](../../../../../docs/design/families/fluid-generative.md); the family's pattern-setter is `KineticLiquidMetal` |
-| Target | `concept`: no real car. The idea comes from the brief and the Abstract category, and one real object is named as the benchmark. [RESEARCH.md](RESEARCH.md) §1 names a real Echizen suminagashi sheet (the Hiroba workshop sheet, R1), with the 12th-century Nishi Honganji pages as the historical anchor |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on main, 2026-12-01 | ☐ not started; [mod.rs](mod.rs) is the shared scaffold |
+| Names | `SuminagashiMarble`, `suminagashi_marble`, "Suminagashi Marble" |
+| Build | #42, catalog row 62 |
+| Category, shelf | Abstract, shelf 4 |
+| Family | [fluid-generative](../../../../../docs/design/families/fluid-generative.md) |
+| Target | `concept`; its benchmark is suminagashi of the Hiroba family of Echizen: photo 01, the master at the tray, not a finished sheet |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3C |
+| Penpot page | `07 · SuminagashiMarble`, not created yet |
+| Branch and PR | none yet; the start brief names the branch slug `dash-suminagashi-marble` |
 
-## Who leads
+## Who you are
 
-Design Council hat **3C** (the phase 7 mapping puts sci-fi, retro, synthwave and abstract under 3C; [phase 7 AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md)). Root AGENTS.md's Agent 3C mandate is written for `RetroCyber` and `SynthwaveOutrun` (chamfered VFD bezel, chevron rev arc); this dash takes the hat and its ownership of the Penpot page, the signature moments and the design section of the closing review, not those VFD details.
+You have 39 years of experience as a suminagashi master who also writes the maps for it: you floated sumi and clear drops on plain water, bent them with a breath, lifted the sheets, and redrew finished sheets line by line from the list of touches that made them. On this dash you answer for every line on the water: still water, one touch and one breath could have left it there.
 
-## Rules that bind it
+What those years tell you here:
 
-- **DESIGN_BAR §1** ([DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md)): inspect the five shipped goldens, the Drive `suminagashi_marble\references\` folder and the reuse gate before the first Penpot shape.
-- **DESIGN_BAR §4**: the ten lamps fill outside-in and are the only part that strobes; the lacquered rim, the three stones and every unlit part stay at or under 0.20 relative luminance in `visual-review static`.
-- **DESIGN_BAR §5**: raw-material-only SDXL prompts for the lacquer, water and washi (KPR9); the 1240 × 330 tray inside the 1440 × 560 cockpit envelope (AHP11); parked and dimmed GPU cost (OOP9); Jaffer and Lu et al. as primary sources for the maps (DGM10); the figure tested across 4-cylinder, V8, V12, EV and diesel rev ranges and a sibling check (DGM11); the maths pre-flight charts in RESEARCH.md before code (DGM15); goldens on lavapipe in WSL only (DGM13).
-- **Family spec**: the physics sits under the readouts, comes to rest when the input stops, and never crosses the gear glyph; numerals in Exo 2; `shift` is the family default `#FF5A1F`; near-white stays under 15% of lit pixels. RESEARCH.md §3 finds the family's `fluidSlosh` spring wrong for ink rings (real rings do not overshoot): use `snap` (critically damped).
-- **Target `concept`**: one benchmark, named in RESEARCH.md; every web search comes first (CATALOG, "Target").
-- **Abstract category, "A render must show"**: "One abstract figure that is an exact formula of what the car is doing: calm at steady input, alive when driven, clean on black. No texture draws it." Category note: each figure follows its row in "Real geometry and maths", and the colour law applies.
-- **Maths row** (CATALOG, "Real geometry and maths"): the ink-drop map C + (P − C)·√(1 + r² ÷ ‖P − C‖²) and Jaffer's tine line z·u^s with u = 2^(−1 ÷ c). Tests assert ring k's edge at √(100² + k·90²) (134.5 px for k = 1, 301.7 px for k = 10), ring area π·90², Jacobian 1, each map with its inverse returning the point. Pre-research correction (wins over the row): the 12 px spacing holds only at rest; combing brings rings 9 and 10 under 12 px from 1.213 g, so cap the comb (RESEARCH.md §4.4 proposes z = 72·tanh(60g ÷ 72)).
-- **Psychedelic and Abstract rules** (CATALOG): the figure is the named model, still at idle; the colour law lets ring hue change by ring age only, from a ramp baked from `primary`, `secondary` and `accent`; gear, speed and lamps stay on their roles and red stays reserved. Baked assets dress the surface (lacquer, water sheen, washi) and never draw the ink: each ring edge is a closed line of 192 points put through the maps on the CPU.
-- **Flash and telemetry** (CATALOG): only the lamp strip strobes, 10 Hz at 50% duty, a 2 Hz breath in gentle mode; the shift point is `Signals.shift_rpm`; per-gear entry rpm is learned live.
-- **Risk line** (brief): no two ring edges closer than 12 px at rest, soft bands rather than hairlines; the stones are black and still so the rings never read as a target; the gear passes the blur gate with ten rings on the water; the figure is rebuilt every frame from ring areas, revs and force, never from a stored picture; perf about 0.15 ms.
+- **A wall turns ink, it never cuts it.** No water passes through a wall, so a line beside it runs along it: on photo 01 within 10° of the back wall and 5° of the right one. The plain drop map knows no wall, and our tray cuts every ring from the second or third on. Draw the tray map beside it on round 2 (SKILLS.md, "The tray map"). [photo 01, measured 2026-12-22; RESEARCH.md 4.2]
+- **Every second touch is clear water.** One brush carries ink, the other a clear drop. Between two broad bands of photo 02, 115 to 121 px apart, ink fills only 26 to 28% of the width. Rings filled edge to edge make a dartboard: split each gear's area into ink and clear, and start with a third of ink. [RESEARCH.md 1, B1; photo 02, measured]
+- **Broad and hair-fine lie side by side.** On photo 02 a band of 44 to 48 px stands beside lines of 4 to 5 px, about ten to one. Ours run from 28 to 13 px, two to one. Ask for four to one or more at gear 8. [photo 02, measured; the newer RESEARCH.md, "Layout"]
+- **The fresh drop is one solid mass, the strongest tone in the tray.** On photo 01 its luminance is 0.02, against about 0.5 for the older ink and water beside it. Fill the growing drop from the stone to its front, never as an outline. It is the live reading, so it may go to 0.50; every older ring stays at 0.17 or less. [photo 01, measured; shared rules, section 4]
+- **The stone's outline is the first ring.** The drop map keeps the shape it starts from, so a compass circle gives ten compass circles. The edge of the fresh drop on photo 01 wanders by 5% of its radius. Start from a pebble 7 px off round: every ring wanders with it, still by 2 px at the tenth, its area stays exact and nothing moves. [photo 01, measured; RESEARCH.md 4.1, M1, computed]
+- **A breath bends round, a comb cuts a point.** Suminagashi is bent by breath, a fan or a hair. The stroke formula has a corner on its axis, so every ring of round 1 at 0.9 g ends in a spearhead, the mark of a comb in ebru. A stroke keeps area whatever its profile, so draw it also with √(s² + 30²) − 30 in place of s and let R0 choose. [RESEARCH.md 1, B4, and 4.3; `crop_04_g4_lateral.png` of round 1]
+- **Ink has no thickness.** A sumi film grown on alum water measures about 100 nm, two or three grains of soot. It gets no bevel, no highlight and no shadow. The lamp's reflection belongs to the water and crosses older ink and clear alike, so it is drawn after the ink; it stays off the growing drop and the figures. [[arXiv 2512.24830, 3.3](https://arxiv.org/html/2512.24830v1)]
+- **Water does not unwind a stir.** Only a creeping flow, far below a Reynolds number of 1, runs back when the hand does. A 2 mm stylus at 5 cm/s makes about 0.1 in a bath as thick as oil and about 100 in water. So a twist of 6° that returns to rest is a thing no tray of ink has done: let the upshift be the next touch. [RESEARCH.md 4.1, M7; [Stokes flow](https://en.wikipedia.org/wiki/Stokes_flow)]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself. On its category and target (each recorded in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md)):
-- 2026-11-28, on adding the Abstract category: "eight brand-new dashes on top of these".
-- 2026-11-28 (section "Psychedelic and Abstract"): "the fluid ones i want real geomatry and maths going on"; the psychedelic and abstract ones "will be insane"; "very complex geomatry on some".
-- 2026-11-28 (section "Target"): "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
-- 2026-11-28 10:55 (section "Retro", applied to this dash in spirit by RESEARCH.md §9): "Yes and you can change for example needle color etc".
+- a line of ink meets the tray's wall at more than 10°, or ends at it;
+- the broadest and the finest band at gear 8 are less than four to one;
+- a ring has a point on the line of the breath;
+- the lamp's reflection breaks where it crosses an older band, or a band has a light or a shadow of its own;
+- the blurred thumbnail of gear 1 or gear 8 is named as a target, a dartboard or ripples.
 
-On the Fluid / Generative family, [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md) records no verdict.
+## Settled decisions
 
-## What it must never look like
+- **The ink is computed, never a picture** (catalog brief, 2026-11-28). A drop of radius r at C moves a point P to C + (P − C)·√(1 + r² / ‖P − C‖²). A stroke moves a point by z·u^s along it, u = 2^(−1/c), c = 90 px. Every ring holds the same area, π·90² px².
+- **The stone stands at most 150 px off the middle of the column gap, and always inside it** (Lead · Design, 2026-12-22). Round 1 and the newer RESEARCH.md have it at −300.
+- **Ring count is the gear.** The growing drop is f = (rpm − entry) / (shift − entry), clamped, r = 90·√f. At most ten rings.
+- **The comb is capped,** z = cap·tanh(60·g / cap), so that no two ring edges come nearer than 12 px. The pre-research's 72 px, and round 1's 57 px at a stone lip of 130, hold for one stroke only: cornering and braking at once, the gap falls to 11.7 and 11.9 px. The caps for both strokes are 65 px with the lip at 100 px and 54 px at 130 (computed 2026-12-22).
+- **Order of the maps:** drops from the oldest to the newest, then the lateral stroke, then the longitudinal one. The two strokes do not commute (7.8 px apart), so the order never changes.
+- **Each ring is a flat, filled band** with a soft edge and no dark rim, as on photo 02 (TASK.md, item 1), over water with a faint gradient. Stroked lines were refused (orch-reviewers, 2026-12-09).
+- **Colour:** sumi black to indigo, older rings dimmer. Safflower red (beni) belongs to the shift and is a narrow band, not a 700 px loop (orch-reviewers, 2026-12-09).
+- **Static light:** rings and rim at 0.17 at most; the start of the rev bar is no longer lit in every state (it measured 0.627 at p95).
+- **Washi paper is pale cream.** It is an emboss on black or it is dropped, never a lit surface.
+- **Speed follows the OSD unit.** Boards show mph, as TJX drives; round 1 showed km/h.
 
-- **Procedural-only parts** (tjx-verdicts, rejected early previews of 2026-11-23: "force it to use blender and comfyui, we want the best not subpar"). The ink is geometry by rule, so the tray rim, the three stones and the water sheen must be rendered hardware and ComfyUI surfaces, kept dim, with the live ink on top.
-- **The concept-dash skeleton** the 2026-12-01 audit found across concept dashes: a gear lens in the middle, speed as plain text on the right, a row of small beads above, a wordmark below, speed and G as bare type on black, grey unlit beads with no form. This brief's starting layout (gear stone centre, speed stone right, lamps above) sits close to it; the stones must be real objects and the lamps must carry form when unlit.
-- **A target**: concentric rings round a numeral read as a target. The stones stay black and still and the ring spacing follows the equal-area law, thinning outward.
-- **A sibling**: `CymaticResonanceField` (grains on Bessel nodal lines on a tilted chrome plate), `HopfFibration` (linked circles on a torus), `GoldenAngle` (seeds), `VisionPetals` (overlapping glass circles), `KineticLiquidMetal` (a still liquid surface). This dash's tells: a wide horizontal tray that cuts the rings top and bottom, equal-area rings that thin outward, and the V cusps of the comb.
-- **Ebru**: thick size, many colours and combs are a different craft; combing here is a breath of force that relaxes with it, never a cumulative comb pattern.
-- **Shimmer**: hairline ring edges on the OLED; edges are soft bands.
-- No findings of its own reviews yet; the audit of 2026-12-01 has no section for this dash.
+## TJX's words on this dash
 
-## Done means
+None on file for this dash. On its category, 2026-11-28:
 
-- The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moment works from telemetry: one ring per gear; a drop grows at the stone with its area linear in the revs from the gear's entry rpm to the shift point; every ring on the water is pushed outward by the exact drop map; in sixth gear five full rings and one growing ring lie on the water; a downshift drains the newest ring on `snap`; lateral and longitudinal force comb the rings into a feather (lateral stroke first, then longitudinal), relaxing as the force does; steady revs and no force move nothing; on the limiter only the lamps strobe and the newest ring holds a steady `shift` colour.
-- The unit tests assert, without a GPU, the values of RESEARCH.md §4.5: edges 134.54 and 301.66 px, gap 13.74 px, ring area π·90², Jacobians 1 within 10⁻⁶, round trips within 10⁻⁹ px, 30.0 px per g at s = 90, first tray-cut ring k = 3, minimum combed gap at least 12 px with the capped comb at 0, 1, 2 and 5 g, and the fixed stroke order.
-- Recognisable at thumbnail size: the black water tray in its lacquered rim, three black stones, light ink rings on black.
-- Cockpit view only. Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+- "eight brand-new dashes on top of these"
+- "the fluid ones i want real geomatry and maths going on", that they "will be insane", with "very complex geomatry on some"
+- "it doesnt need a real car target take inspiration from my catagories"
+
+## The rev limiter
+
+The ink itself is the rev instrument. The ten lamps on the stone's collar (brief and round 1) are out: no photo of a tray shows a row of lamps, and Lead · Design took FaradayMandala's row out on 2026-12-15. On 2026-12-22 Lead · Design said yes to the ink ring as the only rev instrument, with a 42 px strobe on the stone's lip. The four states below are the proposal for round 2.
+
+| State | What shows |
+|---|---|
+| Rest | full rings only, the stone's lip dark, nothing above 0.20 but the lamp's reflection (TASK.md, item 3) |
+| Build-up | a drop spreads from under the stone and wraps the gear; its area is linear in the revs, and every older ring moves outward |
+| Shift | the drop is a full ring: its inner edge takes the shift colour, steady and at its brightest, and the lip under the gear lights with it |
+| Limiter | the lit edge breaks open: about a quarter of it at the lip goes dark, the rest stays steady; in that gap one piece of the lip, 42 px at most with its glow, flashes white-hot at 10 Hz |
+
+The drop's front travels only 34.5 px from the gear's entry to the shift point (28 px with the lip at 130, 26 px in the tray map), 9 px at the 960x540 glance. So its light climbs with its area, or build-up reads as rest.
+
+The rev bar on the tray's lower edge carries the numerals and changes on the same frame. It never flashes.
+
+## What must be recognisable
+
+Long bent tongues of ink on still black water that reflects one soft light; a brush's touch off to one side, as on photo 01; a shallow lacquered tray that holds the water; one smooth river stone with the gear on it. At thumbnail size it reads as ink, not as a target.
+
+## Never
+
+- Stroked outlines in place of filled ink.
+- A ring that moves at constant revs and force, or ink that stays from an earlier moment: the figure is rebuilt every frame.
+- Ink over the gear, the speed or their black margins.
+- A lamp row, domed beads, a plain brown outline as the tray.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 (pre-research); step 1 checks and extends it |
-| Brief copy | [spec.md](spec.md) | copy of the catalog brief; the catalog wins |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\suminagashi_marble\references\` with `SOURCES.md` (link in the CATALOG "Pre-research" table) | listed in RESEARCH.md §2 (R1 to R15); the Drive copy was not mounted on 2026-12-01, so its contents are unverified |
-| Penpot page | `07 · SuminagashiMarble` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | not created; page and board IDs not recorded |
-| 4K masters | `D:\FH6\dashes\suminagashi_marble\masters\` (Drive fallback) | empty |
-| Pre-build kit | [assets/clusters/suminagashi_marble/prebuild/manifest.json](../../../../../assets/clusters/suminagashi_marble/prebuild/manifest.json) | `urushi_lacquer`, `still_water_sheen`, `washi_paper_fibre` (computed, 4096² masters) |
-| Recipe | [suminagashi_marble.rs](../../../../../tools/asset-forge/src/recipes/suminagashi_marble.rs) | registered, empty |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | three rows, the prebuild README, manifest and sheet; no per-dash `ASSETS.md` yet |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/SuminagashiMarble_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame |
-| Handover shots | `docs/handover-shots/cluster-suminagashi_marble-*` | none |
-| Renders | `mockups/SuminagashiMarble/` (git-ignored) | none |
-| FH6 drive | `D:\FH6\dashes\suminagashi_marble\` with `research\`, `boards\`, `masters\`, `renders\` | `renders\goldens-main\` holds copies of the four scaffold goldens; the other three folders are empty |
+| What | Where |
+|---|---|
+| Photos 01 to 11, with sources | `D:\FH6\dashes\suminagashi_marble\research\references\` (01 is the benchmark, 02 the 1112 pages with filled bands, 05 inks floating in a deep tray) |
+| Newest research and layout | RESEARCH.md on `origin/claude/orch-abstract-685073` (`f4e0b9d6`), not on `main` |
+| Board round 1 and its generator | `D:\FH6\dashes\suminagashi_marble\boards\2026-12-08_round1\` (`sm_sheet.png`, `sm_board.mjs`) |
+| Its review | `D:\FH6\dashes\suminagashi_marble\boards\2026-12-08_round1_review_orch-reviewers\FINDINGS.md` |
+| Masters | `D:\FH6\dashes\suminagashi_marble\masters\google-drive\` |
+| Start brief | `D:\FH6\orchestrators\orch-abstract\START-SuminagashiMarble.md` |
+| Lamp-row ruling | `D:\FH6\dashes\faraday_mandala\review\close21\LEAD-DESIGN-RULINGS.md` |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Abstract follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: tests prove equal ring areas, both inverses, and 12 px between edges at rest and with both strokes at their cap; in a blind read of the thumbnail it is named as ink or marbling, not a target; the tray, stone and water stand beside the film stills at the same size with no part that reads flatter.

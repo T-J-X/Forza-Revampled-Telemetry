@@ -1,7 +1,7 @@
 //! The GPU side of the kit: pipelines, work targets and the frame graph.
 //!
-//! A frame is: one upload (every instance, paint, clip, point and uniform packed into a single
-//! buffer write), the pool pass when the frame has pools (`Kit::set_pools`: soft black written
+//! A frame is: one upload (every instance, paint, clip, point, ribbon node and uniform packed into a
+//! single buffer write), the pool pass when the frame has pools (`Kit::set_pools`: soft black written
 //! into the scene before anything is drawn over it), then per layer segment an optional backdrop
 //! snapshot and blur, the instanced shape pass (scene + emissive targets, depth for meshes), an
 //! optional layer blur and composite, then bloom (dual-filter Kawase, one compute pass) and the
@@ -14,9 +14,11 @@ use crate::images::Images;
 use crate::math::Rect;
 use crate::mesh::Meshes;
 use crate::paint::BlendMode;
-use crate::pool::{Pool, PoolBlock, MAX_POOLS};
+use crate::pool::{Pool, PoolBlock, MAX_POOLS, NO_POOL};
+use crate::ribbon::GpuNode;
 use crate::scene::{
-    DrawCmd, GpuClip, GpuPaint, Instance, Scene, MAX_CLIPS, MAX_INSTANCES, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
+    DrawCmd, GpuClip, GpuPaint, Instance, Scene, MAX_CLIPS, MAX_INSTANCES, MAX_NODES, MAX_PAINTS, MAX_POINTS,
+    MAX_SEGMENTS,
 };
 use crate::text::{Fonts, ATLAS_WIDTH};
 use bytemuck::{Pod, Zeroable};
@@ -127,6 +129,7 @@ struct Offsets {
     paints: u64,
     clips: u64,
     points: u64,
+    nodes: u64,
     pools: u64,
 }
 
@@ -140,11 +143,12 @@ const INSTANCES_CAP: u64 = (size_of::<Instance>() * MAX_INSTANCES) as u64;
 const PAINTS_CAP: u64 = (size_of::<GpuPaint>() * MAX_PAINTS) as u64;
 const CLIPS_CAP: u64 = (size_of::<GpuClip>() * MAX_CLIPS) as u64;
 const POINTS_CAP: u64 = (8 * MAX_POINTS) as u64;
+const NODES_CAP: u64 = (size_of::<GpuNode>() * MAX_NODES) as u64;
 /// The pool pass's uniform block takes one slot.
 const POOLS_CAP: u64 = SLOT;
 /// Upload buffer size: every region at capacity, aligned (the worst-case offsets plus sizes).
 const UPLOAD_SIZE: u64 =
-    GLOBALS_CAP + POST_CAP + INSTANCES_CAP + PAINTS_CAP + CLIPS_CAP + POINTS_CAP + POOLS_CAP + 8 * SLOT;
+    GLOBALS_CAP + POST_CAP + INSTANCES_CAP + PAINTS_CAP + CLIPS_CAP + POINTS_CAP + NODES_CAP + POOLS_CAP + 9 * SLOT;
 
 /// Host-visible staging buffers for the frame upload, reused frame after frame. `Queue::write_buffer`
 /// creates (and later frees) a staging buffer on every call and submits it in a command list of its
@@ -443,7 +447,12 @@ struct World {
 #[derive(Debug)]
 pub(crate) struct Renderer {
     shape_bgl: wgpu::BindGroupLayout,
+    /// One pipeline per blend mode, without the glass code.
     shape_pipelines: [wgpu::RenderPipeline; 4],
+    /// Ribbons, one for each blend mode.
+    ribbon_pipelines: [wgpu::RenderPipeline; 4],
+    /// The additive one with the glass code: every glass draw is additive (`Painter::push`).
+    glass_pipeline: wgpu::RenderPipeline,
     post_bgl: wgpu::BindGroupLayout,
     post_layout: wgpu::PipelineLayout,
     post_module: wgpu::ShaderModule,
@@ -630,7 +639,8 @@ impl Renderer {
                 shader_location: 8,
             },
         ];
-        let make_shape = |mode: BlendMode| {
+        let make_shape = |mode: BlendMode, glass: bool| {
+            let constants = [("GLASS", f64::from(u8::from(glass)))];
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("fh6-kit shape pipeline"),
                 layout: Some(&shape_layout),
@@ -648,36 +658,24 @@ impl Renderer {
                     topology: wgpu::PrimitiveTopology::TriangleStrip,
                     ..Default::default()
                 },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::Always),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
+                depth_stencil: Some(shape_depth()),
                 multisample: wgpu::MultisampleState::default(),
                 fragment: Some(wgpu::FragmentState {
                     module: &shape_module,
                     entry_point: Some("fs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    targets: &[
-                        Some(wgpu::ColorTargetState {
-                            format: SCENE_FORMAT,
-                            blend: Some(blend_state(mode)),
-                            write_mask: wgpu::ColorWrites::ALL,
-                        }),
-                        Some(wgpu::ColorTargetState {
-                            format: SCENE_FORMAT,
-                            blend: Some(ADD_BLEND),
-                            write_mask: wgpu::ColorWrites::ALL,
-                        }),
-                    ],
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &constants,
+                        ..Default::default()
+                    },
+                    targets: &shape_targets(mode),
                 }),
                 multiview_mask: None,
                 cache: None,
             })
         };
-        let shape_pipelines = BlendMode::ALL.map(make_shape);
+        let shape_pipelines = BlendMode::ALL.map(|mode| make_shape(mode, false));
+        let glass_pipeline = make_shape(BlendMode::Add, true);
+        let ribbon_pipelines = make_ribbons(device, &shape_layout);
 
         let post_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("fh6-kit post layout"),
@@ -809,6 +807,8 @@ impl Renderer {
         Self {
             shape_bgl,
             shape_pipelines,
+            ribbon_pipelines,
+            glass_pipeline,
             post_bgl,
             post_layout,
             post_module,
@@ -948,11 +948,28 @@ impl Renderer {
         }
         let old = self.targets.as_ref().map_or((0, 0), |t| t.cap);
         let cap = (grow(need.0.max(old.0), max.0), grow(need.1.max(old.1), max.1));
+        self.allocate_targets(device, cap);
+    }
+
+    /// Allocates the work targets with `cap` pixels, whatever size they had.
+    pub(crate) fn allocate_targets(&mut self, device: &wgpu::Device, cap: (u32, u32)) {
         tracing::debug!(?cap, "fh6-kit work targets (re)allocated");
         self.targets = Some(Targets::new(device, cap));
         self.shape_group = None;
         self.post_groups.clear();
         self.bloom_groups.clear();
+    }
+
+    /// The size of the work targets, once there are any.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn targets_size(&self) -> Option<(u32, u32)> {
+        self.targets.as_ref().map(|t| t.cap)
+    }
+
+    /// The height of the glyph atlas texture the last frame sampled.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn atlas_texture_height(&self) -> u32 {
+        self.atlas.size.1
     }
 
     fn upload_atlas(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, fonts: &mut Fonts) {
@@ -969,11 +986,12 @@ impl Renderer {
             self.atlas_generation = atlas.generation;
             self.shape_group = None;
             atlas.dirty.clear();
+            // The rest of the new texture is as clear as the rest of the atlas.
             atlas.dirty.push(crate::text::DirtyRect {
                 x: 0,
                 y: 0,
                 w: ATLAS_WIDTH,
-                h: atlas.height,
+                h: atlas.rows_in_use(),
             });
         }
         for r in atlas.dirty.drain(..) {
@@ -1575,6 +1593,7 @@ impl Renderer {
             // The point list binding needs at least one element.
             self.staging.extend_from_slice(&[0u8; 8]);
         }
+        offs.nodes = push_region(&mut self.staging, bytemuck::cast_slice(&scene.nodes));
         if self.pool_count > 0 {
             let mut block = PoolBlock {
                 origin: [wx as f32, wy as f32],
@@ -1785,7 +1804,11 @@ impl Renderer {
                                 if bound_blend.is_none() {
                                     pass.set_bind_group(0, &group, &dyn_offsets);
                                 }
-                                pass.set_pipeline(&self.shape_pipelines[blend.index()]);
+                                pass.set_pipeline(if seg.glass && *blend == BlendMode::Add {
+                                    &self.glass_pipeline
+                                } else {
+                                    &self.shape_pipelines[blend.index()]
+                                });
                                 bound_blend = Some(*blend);
                             }
                             if bound_image != Some(*image) {
@@ -1796,6 +1819,23 @@ impl Renderer {
                             }
                             pass.draw(0..4, instances.clone());
                             stats.draw_calls += 1;
+                        }
+                        DrawCmd::Ribbon { nodes, blend, image } => {
+                            pass.set_pipeline(&self.ribbon_pipelines[blend.index()]);
+                            pass.set_bind_group(0, &group, &dyn_offsets);
+                            if let Some(img) = images.bind_group(Some(*image)) {
+                                pass.set_bind_group(1, img, &[]);
+                            }
+                            // Every instance reads its node and the one after it.
+                            let next = offs.nodes + size_of::<GpuNode>() as u64;
+                            pass.set_vertex_buffer(0, self.upload.slice(offs.nodes..));
+                            pass.set_vertex_buffer(1, self.upload.slice(next..));
+                            pass.draw(0..4, nodes.start..nodes.end.saturating_sub(1));
+                            stats.draw_calls += 1;
+                            // The next shape sets its own pipeline, image and instances again.
+                            pass.set_vertex_buffer(0, self.upload.slice(offs.instances..));
+                            bound_blend = None;
+                            bound_image = None;
                         }
                         DrawCmd::Mesh(i) => {
                             let Some(m) = scene.meshes.get(*i as usize) else {
@@ -1823,7 +1863,8 @@ impl Renderer {
                     }
                 }
             }
-            scene_cleared = true;
+            // A blurred layer went into its own target: the scene is cleared when it is put there.
+            scene_cleared |= !into_layer;
             emissive_cleared = true;
             // A blurred layer is blurred and composited only round what it drew (nothing when
             // it drew nothing), not over the whole work rectangle.
@@ -1864,11 +1905,12 @@ impl Renderer {
                     src,
                     V::Scene,
                     (ww, wh),
-                    false,
+                    !scene_cleared,
                     params,
                     offs.post,
                     Some(scissor_at(region, 1, (ww, wh))),
                 );
+                scene_cleared = true;
             }
         }
         if bloom_on {
@@ -2144,6 +2186,75 @@ fn pool_scissor(bounds: Rect, origin: (u32, u32), work: (u32, u32)) -> Option<[u
     (x1 > x0 && y1 > y0).then_some([x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32])
 }
 
+/// How a pipeline of the shape pass writes its two targets, the scene and the light that blooms.
+fn shape_targets(mode: BlendMode) -> [Option<wgpu::ColorTargetState>; 2] {
+    [blend_state(mode), ADD_BLEND].map(|blend| {
+        Some(wgpu::ColorTargetState {
+            format: SCENE_FORMAT,
+            blend: Some(blend),
+            write_mask: wgpu::ColorWrites::ALL,
+        })
+    })
+}
+
+/// The shape pass has a depth target for its meshes. Everything flat ignores it.
+fn shape_depth() -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        format: DEPTH_FORMAT,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(wgpu::CompareFunction::Always),
+        stencil: wgpu::StencilState::default(),
+        bias: wgpu::DepthBiasState::default(),
+    }
+}
+
+/// The pipelines that draw ribbons (`shaders/ribbon.wgsl`), one for each blend mode. An instance
+/// is a node and the one after it: two vertex buffers over the same list, one node apart. They
+/// share the shapes' layout, so no bind group is made for them.
+fn make_ribbons(device: &wgpu::Device, layout: &wgpu::PipelineLayout) -> [wgpu::RenderPipeline; 4] {
+    const HERE: [wgpu::VertexAttribute; 5] =
+        wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x2, 4 => Uint32x2];
+    const NEXT: [wgpu::VertexAttribute; 4] =
+        wgpu::vertex_attr_array![5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x2];
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("fh6-kit ribbon"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("shaders/ribbon.wgsl").into()),
+    });
+    let nodes = |attributes| {
+        Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<GpuNode>() as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes,
+        })
+    };
+    BlendMode::ALL.map(|mode| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("fh6-kit ribbon pipeline"),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[nodes(&HERE), nodes(&NEXT)],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleStrip,
+                ..Default::default()
+            },
+            depth_stencil: Some(shape_depth()),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &shape_targets(mode),
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    })
+}
+
 /// The pool pass: its pipeline (no blending, the scene format) and its bind group, the pool
 /// block in `upload` at a dynamic offset (`shaders/pool.wgsl`).
 fn make_pools(device: &wgpu::Device, upload: &wgpu::Buffer) -> (wgpu::RenderPipeline, wgpu::BindGroup) {
@@ -2185,13 +2296,6 @@ fn make_pools(device: &wgpu::Device, upload: &wgpu::Buffer) -> (wgpu::RenderPipe
     });
     (pipeline, group)
 }
-
-/// A pool slot that holds nothing.
-const NO_POOL: Pool = Pool::Ellipse {
-    center: crate::math::Vec2::ZERO,
-    radii: crate::math::Vec2::ZERO,
-    alpha: 0.0,
-};
 
 /// The caller's target, cleared to the premultiplied black underlay (`alpha` 0 = transparent).
 fn output_attachment(view: &wgpu::TextureView, alpha: f32) -> wgpu::RenderPassColorAttachment<'_> {
@@ -2393,7 +2497,15 @@ mod tests {
 
     #[test]
     fn upload_holds_worst_case() {
-        let worst = GLOBALS_CAP + INSTANCES_CAP + PAINTS_CAP + CLIPS_CAP + POINTS_CAP + 5 * SLOT + POST_CAP;
+        let worst = GLOBALS_CAP
+            + INSTANCES_CAP
+            + PAINTS_CAP
+            + CLIPS_CAP
+            + POINTS_CAP
+            + NODES_CAP
+            + POOLS_CAP
+            + 7 * SLOT
+            + POST_CAP;
         assert!(worst <= UPLOAD_SIZE);
     }
 }

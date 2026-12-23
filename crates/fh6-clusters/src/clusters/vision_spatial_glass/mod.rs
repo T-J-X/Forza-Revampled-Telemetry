@@ -25,9 +25,9 @@
 //! numerals and the rims' glints over the glass, crisp, where no rim bends them.
 //!
 //! Signature moments:
-//! - **Limiter:** the blade strobes at 10 Hz on its own clock (`common::ShiftLights`), lit at the
-//!   moment the shift point is reached, and the whole lit tunnel holds a steady shift colour, as
-//!   do the wings' outer slab edges.
+//! - **Limiter:** the blade turns red and holds, and a white core flashes at 10 Hz in the pod over
+//!   the gear, lit from the limiter's first frame (`common::shift::LimiterLamps`). The lit tunnel,
+//!   the gear's glow, the rev bars and the wings' outer slab edges are the same red, steady.
 //! - **Z-hop upshift:** a glint lights the wings' rims, then the pane's 40 ms later, then the
 //!   blade's 40 ms after that; the pane recedes 6 px and the new gear enters from 1.12.
 //! - **Depth:** felt lateral G shears the stack by 0/6/12/18 px per g (wings, pane, puck,
@@ -41,7 +41,7 @@
 //! read (`RESEARCH.md`).
 use crate::clusters::liquid_glass::{self, aim_studio, studio_glass};
 use crate::common::hero_gear::HeroGear;
-use crate::common::shift::LimiterCue;
+use crate::common::shift::{LimiterCore, LimiterCue, LimiterLamps};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use core::f32::consts::{FRAC_PI_2, PI};
@@ -52,8 +52,8 @@ use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::shape::Outline;
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, ImageId,
-    LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals, Smoothed, Spring,
-    SpringSpec, Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2,
+    LayerOptions, Layout, LimiterStyle, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals, Smoothed,
+    Spring, SpringSpec, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2,
 };
 
 /// Rings in the rev tunnel.
@@ -151,9 +151,9 @@ const SOFT_EPS: f32 = 1e-4;
 /// A frame step this long (s) means the dash was hidden and the host skipped its updates
 /// (PorscheAnalog's rule): it resumes as on its first frame.
 const RESUME_DT: f32 = 0.09;
-/// Smallest cap height of a label (px): 7 mm on the 55-inch panel (0.317 mm per px), about 27
-/// arcmin at 0.9 m and 40 at 0.6 m.
-const MIN_CAP: f32 = 22.0;
+/// Cap height of the words and units (px): 9 mm on the 55-inch panel (0.317 mm per px). They are
+/// in lower case, and Outfit's small letters are 19 px high: 23 arcmin at 0.9 m, 35 at 0.6 m.
+const LABEL_CAP: f32 = 28.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
 const NUMERAL_CAP: f32 = 28.0;
 /// Glass thickness by size (WWDC25 "Meet Liquid Glass": larger shapes lens more): the pane
@@ -161,8 +161,10 @@ const NUMERAL_CAP: f32 = 28.0;
 const WING_THICK: f32 = 20.0;
 /// See `WING_THICK`.
 const PUCK_THICK: f32 = 16.0;
-/// A tabular digit's advance, as a fraction of the cap height (the display face's figures).
-const NUMERAL_ADVANCE: f32 = 0.62;
+/// The widest digit's ink, as a fraction of the cap height (Outfit's 0).
+const NUMERAL_ADVANCE: f32 = 0.82;
+/// Half the width (px) of the dark behind the logo on the right wing.
+const LOGO_POOL: f32 = 60.0;
 /// The least clear space between two wing numerals (px).
 const NUMERAL_GAP: f32 = 12.0;
 /// The wings' rpm ribbons (board v5): light under the glass, filling outward from the pane. The
@@ -170,14 +172,25 @@ const NUMERAL_GAP: f32 = 12.0;
 /// ribbon runs too near the envelope's ends to bloom), and the radius of the white bead at its head.
 const TRACK_LEVEL: f32 = 0.07;
 const RIBBON_LEVEL: f32 = 0.9;
+/// How much thicker the rev bars are on the limiter.
+const RIBBON_LIMITER: f32 = 1.3;
 const RIBBON_HALO: (f32, f32) = (0.22, 14.0);
 const BEAD_R: f32 = 8.0;
 /// Width of the rpm backlash (as the Liquid Glass pilot): wider than the engine's bounce on the
 /// limiter, so the tunnel holds still there.
 const REV_BAND: f32 = 60.0;
-/// Strip clock lead and dark-phase floor (as the pilot).
-const STROBE_LEAD: f32 = 1e-4;
-const STROBE_FLOOR: f32 = 0.2;
+/// The strip's red on the limiter, as a share of `warning`'s light (Lead · Design, 2026-12-22).
+const LIMITER_RED: f32 = 0.6;
+/// The pod over the gear, whose white core is the only light that flashes on the limiter
+/// ([`LimiterLamps`]), and that core.
+const CORE_POD: usize = PODS / 2;
+const LIMITER_CORE: LimiterCore = LimiterCore {
+    hot: vec2(20.0, 10.0),
+    sigma: 3.2,
+};
+/// The tunnel and the wings' edges on the limiter: the strip's red (`warning`), at this share of
+/// its light. The rev bars take all of it (`draw_ribbons`).
+const LIMITER_LINES: f32 = 0.8;
 /// Brightness of the floor glow, the horizon and the clouds: ambient, far under the static cap.
 const SKY_LEVEL: f32 = 0.05;
 /// The stratus streaks over the horizon: x, height above the horizon (negative is up), half
@@ -214,9 +227,6 @@ const RAIL_IDLE: f32 = 0.035;
 const RAIL_QUADS: [(f32, f32); 4] = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
 /// Light of an unlit pod: a near-black slit (board v5's #151515), dimmed by light, not coverage.
 const POD_UNLIT: f32 = 0.012;
-/// How far the ribbon past the shift point leans to white on the limiter, so the thin band keeps
-/// 3:1 against the dark wing in the blur gate.
-const RIBBON_HOT_INK: f32 = 0.45;
 /// The ribbon bead's warning halo on the limiter (light, radius as a multiple of `BEAD_R`).
 const BEAD_WARN: (f32, f32) = (0.45, 2.2);
 /// Speed under which the streaks stop (m/s).
@@ -285,9 +295,9 @@ const COCKPIT: Geom = Geom {
     pane_radius: 72.0,
     core_inset: 22.0,
     gear_baseline: 108.0,
-    gear_cap: 236.0,
-    speed_baseline: -144.0,
-    speed_cap: 64.0,
+    gear_cap: 200.0,
+    speed_baseline: -118.0,
+    speed_cap: 92.0,
     puck: vec2(0.0, 170.0),
     puck_r: 54.0,
     blade: Rect {
@@ -417,61 +427,42 @@ struct Faces {
     role_display: FontId,
 }
 
-/// The blade's 15 pod lights: `common::ShiftLights` on a clock that starts at the shift point
-/// (as the Liquid Glass pilot's strip), so the strobe starts lit.
+/// The blade's 15 pod lights: `common::ShiftLights` split (car-aware revs), a steady shift lamp
+/// from the shift point; on the limiter red and steady, with a white core flashing in the pod over
+/// the gear ([`LimiterLamps`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Strip {
     lights: ShiftLights,
-    since: Option<f32>,
-    calm: bool,
+    limiter: LimiterLamps,
 }
 
 impl Strip {
     fn new() -> Self {
         Self {
             lights: ShiftLights::new(PODS as u32),
-            since: None,
-            calm: false,
+            limiter: LimiterLamps::with_red(LIMITER_RED),
         }
     }
 
-    fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, reduced_flash: bool) {
-        let over = sig.shift_fraction >= 1.0;
+    fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, dt: f32, style: impl Into<LimiterStyle>) {
         let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
-        self.since = match (over, self.since) {
-            (false, _) => None,
-            (true, None) => Some(0.0),
-            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
-        };
-        self.calm = reduced_flash;
-        self.lights.update(sig, palette, self.clock(), dt, reduced_flash);
-    }
-
-    fn clock(&self) -> f32 {
-        self.since.map_or(0.0, |t| t + STROBE_LEAD)
-    }
-
-    fn over_shift(&self) -> bool {
-        self.lights.over_shift()
+        self.lights
+            .update_split(sig, sig.on_limiter, hyst, palette, 0.0, dt, LimiterStyle::Steady);
+        self.limiter.update(sig, dt, style);
     }
 
     fn animating(&self) -> bool {
-        self.lights.animating()
+        self.lights.animating() || self.limiter.held()
     }
 
-    /// The light under pod `i`; past the shift point the dark phase keeps `STROBE_FLOOR`.
+    /// The steady light under pod `i`: the build-up's stages, the shift lamp from the shift point,
+    /// red on the limiter; `None` under the pod whose core flashes there.
     fn light(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if !self.lights.over_shift() {
-            return self.lights.color_of(i, pal);
+        match self.limiter.red(pal) {
+            Some(_) if i == CORE_POD => None,
+            Some(red) => Some(red),
+            None => self.lights.color_of(i, pal),
         }
-        let level = if self.calm {
-            Strobe::breath(self.clock()).max(STROBE_FLOOR)
-        } else if self.lights.color_of(i, pal).is_some() {
-            1.0
-        } else {
-            STROBE_FLOOR
-        };
-        Some(pal.shift.intensity(level))
     }
 }
 
@@ -513,9 +504,19 @@ fn derived_yaw(g_lat: f32, speed_ms: f32) -> f32 {
     g_lat * G0 / speed_ms
 }
 
+/// The top of the rev scale: the car's own limiter (`Signals::limiter_rpm`, car-aware revs), or
+/// `EngineMaxRpm` when none is known.
+fn rev_top(sig: &Signals) -> f32 {
+    if sig.limiter_rpm >= 1.0 {
+        sig.limiter_rpm
+    } else {
+        sig.max_rpm
+    }
+}
+
 /// Where `rpm` sits between idle (0) and the limiter (1).
 fn rev_fraction(sig: &Signals, rpm: f32) -> f32 {
-    let span = (sig.max_rpm - sig.idle_rpm).max(1.0);
+    let span = (rev_top(sig) - sig.idle_rpm).max(1.0);
     let f = (rpm - sig.idle_rpm) / span;
     if f.is_finite() {
         f.clamp(0.0, 1.0)
@@ -548,6 +549,47 @@ fn tapered(a: Vec2, b: Vec2, radius_a: f32, radius_b: f32) -> Piece {
     })
 }
 
+/// A light that shows the revs: an rpm through a [`REV_BAND`] backlash, then its share of the rev
+/// scale on the tokens' ribbon spring.
+#[derive(Debug, Clone, Copy)]
+struct RevLight {
+    rpm: f32,
+    target: f32,
+    spring: Spring,
+}
+
+impl RevLight {
+    fn new(spring: Spring) -> Self {
+        Self {
+            rpm: 0.0,
+            target: 0.0,
+            spring,
+        }
+    }
+
+    /// Follows `rpm` on the scale of `sig`; `resume` takes it as it is.
+    fn update(&mut self, sig: &Signals, rpm: f32, resume: bool, dt: f32) {
+        let was = self.rpm;
+        self.rpm = if resume && rpm.is_finite() {
+            rpm
+        } else {
+            backlash(self.rpm, rpm, REV_BAND)
+        };
+        self.target = rev_fraction(sig, self.rpm);
+        let span = (rev_top(sig) - sig.idle_rpm).max(1.0);
+        let rate = if self.rpm == was { 0.0 } else { sig.rpm_rate };
+        self.spring.update_tracking(self.target, rate / span, dt);
+        if resume {
+            self.spring.reset(self.target);
+        }
+    }
+
+    /// The lit share: idle (0) to the limiter (1).
+    fn fill(&self) -> f32 {
+        self.spring.value().clamp(0.0, 1.0)
+    }
+}
+
 /// The Vision Spatial Glass cluster.
 #[derive(Debug, Clone)]
 pub struct VisionSpatialGlass {
@@ -575,13 +617,16 @@ pub struct VisionSpatialGlass {
     /// Throttle and brake on the floor glow, smoothed so a stab never pops it.
     floor_throttle: Smoothed<f32>,
     floor_brake: Smoothed<f32>,
-    /// Tunnel fill: rpm from idle (0) to the limiter (1).
-    rev: Spring,
-    rev_target: f32,
-    rev_rpm: f32,
+    /// The wings' ribbons and their balls: the revs as they are.
+    rev: RevLight,
+    /// The tunnel, its light round the gear and the lit numerals: they stay at the peak of an
+    /// engine's bounce off its limiter (`Signals::light_rpm`).
+    tunnel: RevLight,
     gear: HeroGear,
     speed: TabularSpeed,
     strip: Strip,
+    /// The shift light's release under the shift point (tokens `revStages.hysteresisRpm`).
+    hyst: f32,
     cue: LimiterCue,
     hop: Tween,
     /// The gear-change warp down the tunnel.
@@ -597,8 +642,6 @@ pub struct VisionSpatialGlass {
     fresh: bool,
     logo: Logo,
     environment: Option<ImageId>,
-    label_cap: f32,
-    tracking: f32,
     calm: bool,
 }
 
@@ -613,10 +656,11 @@ impl VisionSpatialGlass {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            speed: setup.fonts.find("Saira", 400, false).unwrap_or(display),
-            numeral: setup.fonts.find("Saira", 500, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            // TJX, 2026-12-22: "Way better font". One round family for the whole dash.
+            gear: setup.fonts.find("Outfit", 600, false).unwrap_or(display),
+            speed: setup.fonts.find("Outfit", 500, false).unwrap_or(display),
+            numeral: setup.fonts.find("Outfit", 500, false).unwrap_or(display),
+            label: setup.fonts.find("Outfit", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -642,12 +686,12 @@ impl VisionSpatialGlass {
             cloud_px: 0.0,
             floor_throttle: Smoothed::new(0.0, 0.15),
             floor_brake: Smoothed::new(0.0, 0.08),
-            rev: Spring::new(t.springs.ribbon, 0.0),
-            rev_target: 0.0,
-            rev_rpm: 0.0,
+            rev: RevLight::new(Spring::new(t.springs.ribbon, 0.0)),
+            tunnel: RevLight::new(Spring::new(t.springs.ribbon, 0.0)),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
             strip: Strip::new(),
+            hyst: t.rev_stages.hysteresis_rpm,
             cue: LimiterCue::new(),
             hop: Tween::new(HOP_S),
             warp: Tween::new(WARP_S),
@@ -659,8 +703,6 @@ impl VisionSpatialGlass {
             fresh: true,
             logo: Logo::default(),
             environment,
-            label_cap: (t.type_scale.unit * 1.2).max(MIN_CAP),
-            tracking: t.type_scale.label_tracking,
             calm: false,
         }
     }
@@ -754,7 +796,7 @@ impl Cluster for VisionSpatialGlass {
         let sig = *input.signals;
         // Back after a gap (the host skips `update` while the dash is hidden for a menu, a pause
         // or the OSD), or across a race edge: take the car as it is, as on the first frame, so a
-        // gear changed while hidden does not replay the upshift hop, warp and gear entry.
+        // gear changed while hidden does not replay the upshift hop and warp.
         let resume = resumes(self.fresh, self.sig.race_on, sig.race_on, input.dt);
         if sig.race_on && !self.sig.race_on && !self.show.running() {
             self.show.restart();
@@ -762,13 +804,8 @@ impl Cluster for VisionSpatialGlass {
         self.sig = sig;
         self.palette = *input.palette;
         self.calm = input.reduced_flash;
-        let was_rpm = self.rev_rpm;
-        self.rev_rpm = if resume && sig.rpm.is_finite() {
-            sig.rpm
-        } else {
-            backlash(self.rev_rpm, sig.rpm, REV_BAND)
-        };
-        self.rev_target = rev_fraction(&sig, self.rev_rpm);
+        self.rev.update(&sig, sig.rpm, resume, dt);
+        self.tunnel.update(&sig, sig.light_rpm(), resume, dt);
         // A user font replaces the numerals; going back to the default brings back this dash's
         // own faces, not the role's display font.
         let display = input.fonts.display;
@@ -788,17 +825,17 @@ impl Cluster for VisionSpatialGlass {
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        let span = (sig.max_rpm - sig.idle_rpm).max(1.0);
-        let rate = if self.rev_rpm == was_rpm { 0.0 } else { sig.rpm_rate };
-        self.rev.update_tracking(self.rev_target, rate / span, dt);
-        self.strip.update(&sig, &self.palette, dt, input.reduced_flash);
-        self.cue.update(self.strip.over_shift(), 0.25, dt);
+        self.strip
+            .update(&sig, &self.palette, self.hyst, dt, input.limiter_style);
+        // The limiter heat warms on the limiter itself, never on time past the shift (RL7). The
+        // colours do not wait for it: they turn with the strip, on the same frame (RL2).
+        self.cue.update_on_limiter(&sig, 0.25, dt);
         if resume {
             self.gear.snap(sig.gear);
-            self.rev.reset(self.rev_target);
             self.fresh = false;
         }
-        self.gear.update(sig.gear, self.cue.held(), dt);
+        // Steady on the limiter in every style: the flash is the strip's (RL20).
+        self.gear.update(sig.gear, 0.0, dt);
         let hop_starts = self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm;
         if hop_starts {
             self.hop.restart();
@@ -895,6 +932,7 @@ impl Cluster for VisionSpatialGlass {
         self.draw_ribbons(p, g, &pal, heat);
         self.draw_pods(p, g, &pal);
         self.draw_glass(p, g);
+        self.draw_limiter_core(p, g, &pal);
         self.draw_wing_text(p, g, &pal);
         self.draw_rims(p, g, &pal, heat);
     }
@@ -908,7 +946,9 @@ impl Cluster for VisionSpatialGlass {
             || self.strip.animating()
             || self.gear.animating()
             || self.cue.animating()
-            || !self.rev.settled(self.rev_target, 0.001)
+            || [&self.rev, &self.tunnel]
+                .iter()
+                .any(|l| !l.spring.settled(l.target, 0.001))
             || !self.shear.settled(self.shear_target, 0.002)
             || !self.lean[0].settled(self.lean_target[0], 0.001)
             || !self.lean[1].settled(self.lean_target[1], 0.001)
@@ -1014,15 +1054,25 @@ impl VisionSpatialGlass {
         });
     }
 
+    /// Where the shift colour starts on the rev scale (0..=1); past its end with no gear to shift to,
+    /// where nothing says shift (RL17).
+    fn shift_share(&self) -> f32 {
+        if self.sig.no_shift_cue {
+            f32::INFINITY
+        } else {
+            rev_fraction(&self.sig, self.sig.shift_rpm)
+        }
+    }
+
     /// Rank 3: the rev tunnel. Ring `i` lights once the rpm passes `(i + 1) / RINGS` of the span,
     /// back to front; the ring being reached fades in. Lit rings lean from the primary colour to
     /// a pale sky blue towards the driver, rings past the shift point take the shift colour, and
-    /// on the limiter the whole lit tunnel holds the shift colour.
+    /// on the limiter the whole lit tunnel holds the strip's red.
     fn draw_tunnel(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, heat: f32) {
         let roles = pal.roles;
         let v = g.vanish + vec2(self.shear_px(None), 0.0);
-        let fill = self.rev.value().clamp(0.0, 1.0) * RINGS as f32;
-        let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm) * RINGS as f32;
+        let fill = self.tunnel.fill() * RINGS as f32;
+        let shift_at = self.shift_share() * RINGS as f32;
         let near = pal.secondary;
         let mut lit: [Option<Color>; RINGS] = [None; RINGS];
         for (i, slot) in lit.iter_mut().enumerate() {
@@ -1037,7 +1087,7 @@ impl VisionSpatialGlass {
                 pal.primary.lerp(near, depth)
             };
             *slot = Some(
-                hue.lerp(pal.shift, heat)
+                self.limiter_hue(hue, pal)
                     .intensity(TUNNEL_LEVEL * on * fog(i) * (1.0 - LIMITER_TUNNEL_DIM * heat)),
             );
         }
@@ -1083,7 +1133,7 @@ impl VisionSpatialGlass {
                     let on = (fill - u).clamp(0.0, 1.0);
                     let full = c.intensity(HEAD_LEVEL / (TUNNEL_LEVEL * on * fog(i)).max(1e-3));
                     // On the limiter the head holds the tunnel's steady colour, neither whiter
-                    // nor wider, so the strobing pods stay the brightest thing (rank 1).
+                    // nor wider, so the blade's white core stays the brightest thing (rank 1).
                     let white = HEAD_WHITE * (1.0 - heat);
                     let widen = HEAD_WIDEN * (1.0 - heat);
                     ring(p, g, v, u, full.lerp(roles.ink, white).fade(on), widen);
@@ -1201,10 +1251,10 @@ impl VisionSpatialGlass {
         let gear_at = vec2(dx, g.gear_baseline - g.gear_cap * 0.5);
         // The gear sits in the tunnel's light (board v3): a wide faint glow in the colour of the
         // lit tunnel, under the white numeral.
-        let fill = self.rev.value().clamp(0.0, 1.0);
+        let fill = self.tunnel.fill();
         if fill > 0.01 {
             let near = pal.secondary;
-            let tint = pal.primary.lerp(near, fill).lerp(pal.shift, heat);
+            let tint = self.limiter_hue(pal.primary.lerp(near, fill), pal);
             let r = g.gear_cap * GEAR_GLOW_R;
             p.scoped(|p| {
                 p.set_blend(BlendMode::Add);
@@ -1216,10 +1266,8 @@ impl VisionSpatialGlass {
                 );
             });
         }
-        // The gear stays inside the pane's core: an upshift's entry (`HeroGear::entry`) starts
-        // below the rest place, and the foot would otherwise run out past the rim and under the
-        // puck, whose lens magnified it; clipped above the puck (which overlaps the core's lower
-        // edge), the new gear rises into the window from below.
+        // The gear stays inside the pane's core and above the puck, which overlaps the core's lower
+        // edge and whose lens would magnify whatever reached under it.
         let mut core = self.pane(g).inset(g.core_inset);
         core.max.y = core.max.y.min(g.puck.y - g.puck_r - GEAR_CLIP_GAP);
         p.scoped(|p| {
@@ -1235,15 +1283,18 @@ impl VisionSpatialGlass {
         let speed_at = vec2(dx, g.speed_baseline - g.speed_cap * 0.5);
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(pal.roles.ink)
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
-        let field = p.number(speed_at, self.speed.value(), 3, &digits, None);
-        // The unit sits on the speed's baseline, just right of its three cells, in the static ink.
-        let unit = TextStyle::new(self.faces.label, self.label_cap)
+            .align(Align::Right, VAlign::CapMiddle)
+            .set_figures();
+        // One figure on the gear's axis, and its unit on the same baseline just right of it, in
+        // the static ink. The last digit and the unit move only when the speed gains or loses a
+        // digit.
+        let speed = self.speed.value();
+        let right = speed_at.x + p.fonts().set_room(speed, &digits) * 0.5;
+        p.number(vec2(right, speed_at.y), speed, 3, &digits, None);
+        let unit = TextStyle::new(self.faces.label, LABEL_CAP)
             .paint(static_ink(pal.roles.ink, 1.0))
-            .tracking(self.tracking)
             .align(Align::Left, VAlign::Baseline);
-        p.text(vec2(field.max.x + 12.0, g.speed_baseline), self.sig.unit.label(), &unit);
+        p.text(vec2(right + 16.0, g.speed_baseline), self.sig.unit.label_lower(), &unit);
     }
 
     /// Rank 4 under the puck: a tilted reference ring (felt G tilts the puck as a gimbal), the
@@ -1332,11 +1383,32 @@ impl VisionSpatialGlass {
                 pal.roles.ink.intensity(POD_UNLIT),
             );
         }
+        let limiter = &self.strip.limiter;
         for (i, c) in g.pod_centers().iter().enumerate() {
-            if let Some(color) = self.strip.light(i, pal) {
-                let r = Rect::from_center_size(*c + vec2(dx, 0.0), lit);
-                p.fill(&Shape::round_rect(r, r.height() * 0.5), color);
+            let r = Rect::from_center_size(*c + vec2(dx, 0.0), lit);
+            let shape = Shape::round_rect(r, r.height() * 0.5);
+            match self.strip.light(i, pal) {
+                Some(red) if limiter.held() => p.fill(&shape, LimiterLamps::red_lens(red, r)),
+                Some(color) => p.fill(&shape, color),
+                None => {}
             }
+        }
+    }
+
+    /// The white core in the middle pod, on the limiter. It is drawn over the glass: under it the
+    /// blade stretches the light into a hard white block.
+    fn draw_limiter_core(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let at = g.pod_centers()[CORE_POD] + vec2(self.shear_px(Some(3)), 0.0);
+        self.strip.limiter.draw_core(p, at, &LIMITER_CORE, pal);
+    }
+
+    /// `hue`, or the strip's red while the limiter look holds: the tunnel, the gear's glow and the
+    /// rev bars turn with the strip, on the same frame, and hold through a bounce.
+    fn limiter_hue(&self, hue: Color, pal: &Palette) -> Color {
+        if self.strip.limiter.held() {
+            pal.roles.warning.intensity(LIMITER_LINES)
+        } else {
+            hue
         }
     }
 
@@ -1394,10 +1466,17 @@ impl VisionSpatialGlass {
         let roles = pal.roles;
         let dx = self.shear_px(Some(0));
         let near = pal.secondary;
-        let fill = self.rev.value().clamp(0.0, 1.0);
-        let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm);
-        let h = g.ribbon_h;
-        let lit = pal.primary.lerp(near, fill).lerp(pal.shift, heat);
+        let fill = self.rev.fill();
+        let shift_at = self.shift_share();
+        let shift = self.limiter_hue(pal.shift, pal);
+        // On the limiter the bars burn the whole alarm red and grow by a third: red gives little
+        // light, and as thin as before they read 2.8:1 at a glance where a graphic needs 3:1.
+        let held = self.strip.limiter.held();
+        let (lit, late, level, h) = if held {
+            (roles.warning, roles.warning, 1.0, RIBBON_LIMITER * g.ribbon_h)
+        } else {
+            (pal.primary.lerp(near, fill), pal.shift, RIBBON_LEVEL, g.ribbon_h)
+        };
         // Left wing span from a to b (a nearer the pane); the right wing mirrors it.
         let bar = |a: f32, b: f32, sign: f32, extra: f32| {
             let (x0, x1) = (a * -sign + dx, b * -sign + dx);
@@ -1414,7 +1493,8 @@ impl VisionSpatialGlass {
                 continue;
             }
             let head = g.ribbon_x(fill);
-            let split = g.ribbon_x(shift_at.min(fill));
+            // One colour on the limiter, so one bar: two would show a notch at the shift point.
+            let split = if held { head } else { g.ribbon_x(shift_at.min(fill)) };
             let mut segment = |a: f32, b: f32, color: Color| {
                 if (b - a).abs() < 0.5 {
                     return;
@@ -1422,20 +1502,20 @@ impl VisionSpatialGlass {
                 let (halo, hr) = bar(a, b, sign, RIBBON_HALO.1);
                 p.fill(&Shape::round_rect(halo, hr), color.intensity(RIBBON_HALO.0).fade(0.6));
                 let (core, cr) = bar(a, b, sign, 0.0);
-                p.fill(&Shape::round_rect(core, cr), color.intensity(RIBBON_LEVEL));
+                p.fill(&Shape::round_rect(core, cr), color.intensity(level));
             };
             segment(g.ribbon_in, split, lit);
-            segment(split, head, pal.shift.lerp(roles.ink, RIBBON_HOT_INK * heat));
+            segment(split, head, late);
             let bead = vec2(head * -sign + dx, g.ribbon_y);
-            if heat > 0.01 {
-                // The bead's warning halo on the limiter (family spec): a soft disc of the shift
-                // colour round the white bead.
+            if heat > 0.01 && held {
+                // The bead's warning halo on the limiter (family spec): a soft disc of the strip's
+                // red round the white bead.
                 let r = BEAD_R * BEAD_WARN.1;
                 p.fill(
                     &Shape::circle(bead, r),
                     Gradient::radial(bead, r)
-                        .stop(0.0, pal.shift.fade(BEAD_WARN.0 * heat))
-                        .stop(1.0, pal.shift.with_alpha(0.0)),
+                        .stop(0.0, shift.fade(BEAD_WARN.0 * heat))
+                        .stop(1.0, shift.with_alpha(0.0)),
                 );
             }
             p.fill(&Shape::circle(bead, BEAD_R), roles.ink.intensity(0.95));
@@ -1455,19 +1535,21 @@ impl VisionSpatialGlass {
         let dx = self.shear_px(Some(0));
         let numeral = TextStyle::new(self.faces.numeral, NUMERAL_CAP)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
-        let (idle, max) = (self.sig.idle_rpm, self.sig.max_rpm);
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.numeral));
+        let (idle, max) = (self.sig.idle_rpm, rev_top(&self.sig));
         let (first, last) = numeral_range(idle, max);
         let step = g.numeral_step(idle, max);
         for n in (first..=last).filter(|n| n % step == 0) {
             let rpm = n as f32 * 1000.0;
             let Some(x) = g.numeral_at(n, idle, max) else { continue };
             let over_shift = rpm >= self.sig.shift_rpm;
-            let paint = if self.rev_rpm >= rpm {
-                let hue = if over_shift {
-                    pal.shift
-                } else {
-                    pal.primary.lerp(near, rev_fraction(&self.sig, rpm))
+            let paint = if self.tunnel.rpm >= rpm {
+                let revs = pal.primary.lerp(near, rev_fraction(&self.sig, rpm));
+                let hue = match (over_shift, self.sig.no_shift_cue) {
+                    (true, false) => self.limiter_hue(pal.shift, pal),
+                    (true, true) => self.limiter_hue(revs, pal),
+                    (false, _) => revs,
                 };
                 hue.lerp(roles.ink, 0.5).intensity(NUMERAL_LIT)
             } else if over_shift {
@@ -1475,20 +1557,37 @@ impl VisionSpatialGlass {
             } else {
                 ink
             };
-            let style = numeral.paint(paint);
+            // Set digits bring air of their own: without the cells' tracking.
+            let style = numeral.paint(paint).tracking(0.0).set_figures();
+            // Both digits of a car that revs past 10 000 ("12", not "2").
+            let cells = if n < 10 { 1 } else { 2 };
             for sign in [-1.0, 1.0] {
-                p.number(vec2(x * -sign + dx, g.numeral_y), n, 1, &style, None);
+                p.number(vec2(x * -sign + dx, g.numeral_y), n, cells, &style, None);
             }
         }
-        let label = TextStyle::new(self.faces.label, self.label_cap)
+        let label = TextStyle::new(self.faces.label, LABEL_CAP)
             .paint(ink)
-            .tracking(self.tracking)
             .align(Align::Center, VAlign::CapMiddle);
-        p.text(vec2(g.label_x + dx, g.label_y), "RPM \u{d7}1000", &label);
+        // The tunnel's lines go dark behind the words and the logo: they ran through both.
+        let half = p.measure("rpm \u{d7}1000", &label).width * 0.5;
+        for (at, half) in [(vec2(g.label_x, g.label_y), half), (g.logo, LOGO_POOL)] {
+            p.scoped(|p| {
+                p.translate(at + vec2(dx, 0.0));
+                p.transform(&Affine::scale_xy(half * 1.3, LABEL_CAP * 1.6));
+                p.fill(
+                    &Shape::circle(Vec2::ZERO, 1.0),
+                    Gradient::radial(Vec2::ZERO, 1.0)
+                        .stop(0.0, Color::BLACK.with_alpha(0.9))
+                        .stop(0.72, Color::BLACK.with_alpha(0.8))
+                        .stop(1.0, Color::TRANSPARENT),
+                );
+            });
+        }
+        p.text(vec2(g.label_x + dx, g.label_y), "rpm \u{d7}1000", &label);
         let style = LogoStyle {
             tint: ink,
             text: ink.into(),
-            cap: self.label_cap,
+            cap: LABEL_CAP,
             ..LogoStyle::new(self.faces.wide)
         };
         logo::draw(
@@ -1499,8 +1598,8 @@ impl VisionSpatialGlass {
         );
     }
 
-    /// The rims' moments over the glass: the wings' outer slab edges (a steady shift-colour line
-    /// on the limiter only; at rest the glass's own rim is the edge) and the Z-hop glints, wing to
+    /// The rims' moments over the glass: the wings' outer slab edges (a steady line in the strip's
+    /// red on the limiter only; at rest the glass's own rim is the edge) and the Z-hop glints, wing to
     /// pane to blade.
     fn draw_rims(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, heat: f32) {
         let roles = pal.roles;
@@ -1513,14 +1612,15 @@ impl VisionSpatialGlass {
         };
         // The rims sit at the envelope's edge, where a bloom would spread light past it, so their
         // heat and glints get a drawn halo instead: a wide faint stroke under the bright one.
-        if heat > 0.01 {
+        if heat > 0.01 && self.strip.limiter.held() {
+            let red = self.limiter_hue(pal.shift, pal);
             for w in &wings {
                 if let Outline::Capsule { b, radius_b, .. } = w.outline {
                     let start = if b.x < 0.0 { PI - 0.6 } else { -0.6 };
-                    let halo = pal.shift.intensity(heat * 0.35).fade(0.5);
+                    let halo = red.intensity(heat * 0.35).fade(0.5);
                     p.fill(&Shape::arc(b, radius_b - 8.0, 12.0, start, 1.2, Cap::Round), halo);
                 }
-                sliver(p, w, pal.shift.intensity(heat));
+                sliver(p, w, red.intensity(heat));
             }
         }
         let glints = [self.glint(0), self.glint(1), self.glint(2)];
@@ -1630,6 +1730,50 @@ mod tests {
     use super::*;
 
     const G: &Geom = &COCKPIT;
+
+    fn revs(rpm: f32, on_limiter: bool, no_shift_cue: bool) -> Signals {
+        Signals {
+            rpm,
+            max_rpm: 8700.0,
+            limiter_rpm: 8700.0,
+            on_limiter,
+            shift_rpm: 8439.0,
+            shift_fraction: rpm / 8439.0,
+            idle_rpm: 900.0,
+            no_shift_cue,
+            ..Signals::default()
+        }
+    }
+
+    #[test]
+    fn the_blade_is_steady_at_the_shift_strobes_on_the_limiter_and_shows_no_shift_in_top_gear() {
+        let pal = Palette::family(&Tokens::default(), "liquidGlass");
+        let lit = |s: &Strip| {
+            (0..PODS)
+                .filter(|i| s.light(*i, &pal) == Some(pal.shift_lamp()))
+                .count()
+        };
+        let red = |s: &Strip| (0..PODS).filter(|i| s.light(*i, &pal) == s.limiter.red(&pal)).count();
+        // RL5: two seconds between the shift point and the limiter: all lit, steady.
+        let mut s = Strip::new();
+        for _ in 0..120 {
+            s.update(&revs(8500.0, false, false), &pal, 120.0, 1.0 / 60.0, false);
+            assert_eq!((lit(&s), s.limiter.light()), (PODS, 0.0));
+        }
+        // RL9, RL13: on the limiter 14 pods are red and steady; the core of the pod over the gear
+        // is lit on the first frame and dark three frames later.
+        for light in [1.0, 1.0, 1.0, 0.0] {
+            s.update(&revs(8680.0, true, false), &pal, 120.0, 1.0 / 60.0, false);
+            assert_eq!((red(&s), s.limiter.light()), (PODS - 1, light));
+            assert!(s.light(CORE_POD, &pal).is_none());
+        }
+        // RL17: no shift light in the top gear; the limiter still strobes.
+        let mut s = Strip::new();
+        s.update(&revs(8500.0, false, true), &pal, 120.0, 1.0 / 60.0, false);
+        assert!((0..PODS).all(|i| s.light(i, &pal).is_none()));
+        s.update(&revs(8680.0, true, true), &pal, 120.0, 1.0 / 60.0, false);
+        assert_eq!((red(&s), s.limiter.light()), (PODS - 1, 1.0));
+    }
 
     #[test]
     fn every_piece_stays_inside_the_envelope() {
@@ -1743,7 +1887,7 @@ mod tests {
         // Two tabular digits of the gear, and the speed's three cells with the unit after them.
         let gear_half = 2.0 * NUMERAL_ADVANCE * G.gear_cap * 0.5;
         assert!(gear_half <= clear.max.x, "\"10\" is {gear_half} px either side");
-        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 12.0 + 4.0 * 0.75 * MIN_CAP * 1.2;
+        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 16.0 + 4.0 * 0.75 * LABEL_CAP;
         assert!(speed_right <= clear.max.x, "KM/H ends at {speed_right} px");
     }
 
@@ -1823,5 +1967,53 @@ mod tests {
         assert!(static_ink(white, 1.0).luminance() <= STATIC_LUMA + 1e-4);
         let dim = white.intensity(0.05);
         assert_eq!(static_ink(dim, 1.0), dim);
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        let theme = fh6_core::ClusterTheme::VisionSpatialGlass;
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            VisionSpatialGlass::new,
+            |dash| dash.strip.limiter,
+            |dash, pal| dash.strip.lights.color_of(0, pal),
+        );
+        assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            VisionSpatialGlass::new,
+            PODS,
+            &[CORE_POD],
+            |dash| dash.strip.limiter,
+            |dash, pal, i| dash.strip.light(i, pal),
+        );
+        crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, VisionSpatialGlass::new, |d| d.tunnel.fill());
+    }
+
+    #[test]
+    fn nothing_says_shift_in_the_top_gear() {
+        // RL17: the tunnel, the rev bars and their numerals take the shift colour past this share.
+        let theme = fh6_core::ClusterTheme::VisionSpatialGlass;
+        let mut seen = [0_u32; 2];
+        crate::no_gpu::drive_bounce_to_its_end(theme, VisionSpatialGlass::new, None, |i, dash, _| {
+            let top = i >= crate::review::REVS_BOUNCE_PHASES[3].end;
+            assert_eq!(dash.shift_share() > 1.0, top, "frame {i}: {}", dash.shift_share());
+            seen[usize::from(top)] += 1;
+        });
+        assert!(seen.iter().all(|&n| n > 40), "{seen:?}");
+    }
+
+    #[test]
+    fn the_balls_on_the_wings_follow_the_revs_through_a_bounce() {
+        let theme = fh6_core::ClusterTheme::VisionSpatialGlass;
+        let style = fh6_kit::LimiterStyle::Strobe;
+        let mut fills = Vec::new();
+        crate::no_gpu::drive_bounce(theme, VisionSpatialGlass::new, style, |i, dash, _| {
+            if (72..102).contains(&i) {
+                fills.push(dash.rev.fill());
+            }
+        });
+        let (low, high) = fills.iter().fold((1.0_f32, 0.0_f32), |(l, h), &f| (l.min(f), h.max(f)));
+        assert!(high - low > 0.03, "8% bounce: {low} to {high}");
     }
 }

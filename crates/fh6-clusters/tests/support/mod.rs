@@ -8,12 +8,13 @@
     reason = "test harness: a GPU setup, readback or golden that fails should stop the test with its message"
 )]
 
+use fh6_clusters::placement;
 use fh6_clusters::review::{DriveContext, Driver, ReviewState};
-use fh6_core::AppConfig;
+use fh6_core::{AppConfig, LimiterStyle};
 use fh6_gpu::{AdapterSummary, GpuContext};
 use fh6_kit::cluster::ClusterEntry;
 use fh6_kit::testing::{compare, Offscreen, RgbaImage, Tolerance, OFFSCREEN_FORMAT};
-use fh6_kit::{Kit, Layout, Logo, Painter, Palette, Rect, Tokens, View};
+use fh6_kit::{Kit, Layout, Logo, Painter, Palette, Rect, Shape, Tokens, View};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -21,6 +22,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 pub const W: u32 = 1920;
 /// See [`W`].
 pub const H: u32 = 1080;
+/// Size of the kit's work textures at the start of every dash's goldens: room for both views at this
+/// resolution (the hood is cropped to 928 x 248, the cockpit to 768 x 329), in the kit's steps of 256.
+const WORK: (u32, u32) = (1024, 512);
 /// Frame time used to settle clusters.
 pub const DT: f32 = 1.0 / 60.0;
 
@@ -73,6 +77,14 @@ pub fn gpu() -> MutexGuard<'static, Gpu> {
 }
 
 impl Gpu {
+    /// Forgets what earlier drawings left in the shared kit and later pictures would show: the
+    /// letters in the glyph atlas, and the size of the work textures. The next pictures are then the
+    /// same drawn alone, in any order, and after another dash brings new faces.
+    pub fn forget_earlier_drawings(&mut self) {
+        self.kit.fonts_mut().forget_glyphs();
+        self.kit.reset_work_size(&self.ctx.device, WORK);
+    }
+
     /// Renders whatever `draw` records under `layout` into a `W` x `H` image (repeating the frame
     /// until every glyph is in the atlas).
     pub fn render(&mut self, layout: &Layout, mut draw: impl FnMut(&mut Painter<'_>, &Layout)) -> RgbaImage {
@@ -107,7 +119,20 @@ impl Gpu {
     /// Builds `entry`'s cluster, settles it on `state` in `view` and renders it at `W` x `H`,
     /// cropped to the view envelope plus a margin.
     pub fn render_cluster(&mut self, entry: &ClusterEntry, view: View, state: &ReviewState) -> RgbaImage {
-        self.render_settled(entry, view, |driver, cluster, ctx| {
+        self.render_cluster_with(entry, view, state, &name_only(), false)
+    }
+
+    /// [`Self::render_cluster`] with `logo` in the logo zone, where the goldens have the name, and with
+    /// the black of a dash blocker behind the dash when `blocker` is set, as in the game's cockpit.
+    pub fn render_cluster_with(
+        &mut self,
+        entry: &ClusterEntry,
+        view: View,
+        state: &ReviewState,
+        logo: &Logo,
+        blocker: bool,
+    ) -> RgbaImage {
+        self.render_settled(entry, view, logo, blocker, |driver, cluster, ctx| {
             driver.settle(cluster, state, ctx, 30, DT);
         })
     }
@@ -115,7 +140,7 @@ impl Gpu {
     /// [`Self::render_cluster`] on review state `index` in a race (`review::RACE_STATES`,
     /// `Driver::settle_race`).
     pub fn render_cluster_race(&mut self, entry: &ClusterEntry, view: View, index: usize) -> RgbaImage {
-        self.render_settled(entry, view, |driver, cluster, ctx| {
+        self.render_settled(entry, view, &name_only(), false, |driver, cluster, ctx| {
             driver.settle_race(cluster, index, ctx, 30, DT);
         })
     }
@@ -125,6 +150,8 @@ impl Gpu {
         &mut self,
         entry: &ClusterEntry,
         view: View,
+        logo: &Logo,
+        blocker: bool,
         settle: impl FnOnce(&mut Driver, &mut dyn fh6_kit::Cluster, &DriveContext<'_>),
     ) -> RgbaImage {
         // A set driver name, so PorscheAnalog's parked greeting does not follow the default.
@@ -132,7 +159,7 @@ impl Gpu {
             custom_driver_name: "TJX".into(),
             ..AppConfig::default()
         };
-        let layout = Layout::from_config(&cfg, &self.tokens, view, (W, H));
+        let layout = placement::layout(entry.theme, &cfg, &self.tokens, view, (W, H));
         let palette = Palette::family(&self.tokens, entry.family.key());
         self.kit.set_palette(palette);
         let assets = self.assets.clone();
@@ -140,24 +167,33 @@ impl Gpu {
             let mut setup = self.kit.setup(&self.ctx.device, &self.ctx.queue, Some(&assets));
             (entry.make)(&mut setup)
         };
-        let logo = Logo {
-            custom_name: "TJX".into(),
-            ..Logo::default()
-        };
         let tokens = self.tokens.clone();
         let ctx = DriveContext {
             config: &cfg,
             palette: &palette,
             tokens: &tokens,
             fonts: self.kit.font_choice(None),
-            logo: &logo,
+            logo,
             view,
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
         };
         settle(&mut Driver::new(), cluster.as_mut(), &ctx);
-        let img = self.render(&layout, |p, l| cluster.draw(p, l));
+        let img = self.render(&layout, |p, l| {
+            if blocker {
+                p.fill(&Shape::rect(l.envelope), palette.roles.oled_black);
+            }
+            cluster.draw(p, l);
+        });
         let crop = envelope_crop(&layout, 24.0);
         img.crop(crop.0, crop.1, crop.2, crop.3).over([0, 0, 0])
+    }
+}
+
+/// What the goldens have in the logo zone: the driver's name and no picture.
+fn name_only() -> Logo {
+    Logo {
+        custom_name: "TJX".into(),
+        ..Logo::default()
     }
 }
 

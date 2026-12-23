@@ -202,9 +202,7 @@ impl Palette {
     /// (and its goldens change there). [`crate::Signals`]-split components use it.
     #[must_use]
     pub fn shift_lamp(&self) -> Color {
-        // Luminance of 7:1 on black: (L + 0.05) / 0.05 = 7.
-        const SEVEN_TO_ONE: f32 = 0.30;
-        let target = self.brightest_stage_luminance().max(SEVEN_TO_ONE);
+        let target = self.lamp_luminance();
         let ink = self.roles.ink.with_alpha(1.0);
         let (ls, li) = (self.shift.luminance(), ink.luminance());
         if ls >= target || li <= ls {
@@ -214,6 +212,57 @@ impl Palette {
         // so rounding never lands under it.
         let k = ((target - ls) / (li - ls) + 1e-4).clamp(0.0, 1.0);
         self.shift.lerp(ink, k)
+    }
+
+    /// [`Palette::shift_lamp`] along the shift colour's own hue (rule G, Lead · Design,
+    /// 2026-12-22): just as bright, but lifted in OKLCH lightness, and paler only where the screen
+    /// has no stronger colour left. Mixed with the ink an orange shift turns pink and passes the
+    /// alarm red on the way; here `#FF5A1F` becomes a light orange, `#FFB59F`.
+    ///
+    /// Opt-in, for a warm shift colour; the shipped dashes keep the lamp they have. It searches, so
+    /// take it once a frame and not once a lamp.
+    #[must_use]
+    pub fn shift_lamp_in_hue(&self) -> Color {
+        let target = self.lamp_luminance();
+        if self.shift.luminance() >= target {
+            return self.shift;
+        }
+        let own = self.shift.to_oklch();
+        let lifted = |l: f32| Color::from_oklch(Oklch { l, ..own });
+        // The luminance grows with the lightness: twelve halvings end a hair over the target.
+        let (mut lo, mut hi) = (own.l, 1.0_f32);
+        for _ in 0..12 {
+            let mid = 0.5 * (lo + hi);
+            if lifted(mid).luminance() < target {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        lifted(hi)
+    }
+
+    /// The least luminance of a lit shift lamp: the brightest build-up stage, or 7:1 on black.
+    fn lamp_luminance(&self) -> f32 {
+        // (L + 0.05) / 0.05 = 7.
+        const SEVEN_TO_ONE: f32 = 0.30;
+        self.brightest_stage_luminance().max(SEVEN_TO_ONE)
+    }
+
+    /// The palette with the shift colour of `family` in place of the car brand's: 18 of the 37
+    /// brands of `car_brands.json` flash white, which reads as the limiter's own light, or red,
+    /// which reads as an alarm. The brand keeps its primary, secondary and accent. A colour the
+    /// driver chose ([`PaletteSource::Custom`]) and a random roll stay as they are.
+    ///
+    /// Opt-in: a dash calls it on its frame's palette, and one that copies real hardware keeps the
+    /// colour in its photo. [`Palette::with_distinct_shift`] is no way to it: that one may pick
+    /// white.
+    #[must_use]
+    pub fn with_family_shift(mut self, tokens: &Tokens, family: &str) -> Self {
+        if self.source == PaletteSource::Factory {
+            self.shift = Self::family(tokens, family).shift;
+        }
+        self
     }
 
     /// The palette with a shift colour at least 60° of hue from `primary` (tokens
@@ -436,6 +485,30 @@ mod tests {
     }
 
     #[test]
+    fn the_shift_lamp_in_its_own_hue_is_as_bright_and_never_leans_to_another_colour() {
+        // Rule G (Lead · Design, 2026-12-22): an orange shift stays orange when it is lifted.
+        for (name, p) in every_palette() {
+            let (lamp, own) = (p.shift_lamp_in_hue(), p.shift.to_oklch());
+            assert!(
+                lamp.luminance() >= p.brightest_stage_luminance() - 1e-5,
+                "{name}: {} under the build-up {}",
+                lamp.luminance(),
+                p.brightest_stage_luminance()
+            );
+            assert!(lamp.contrast_on_black() >= 7.0 - 1e-3, "{name}");
+            // A grey has no hue to keep.
+            let turn = Oklch::hue_distance(lamp.to_oklch().h, own.h);
+            assert!(own.c < 0.03 || turn < 1.0, "{name}: the hue turns by {turn}");
+        }
+        let mut p = every_palette().remove(0).1;
+        p.shift = Color::from_hex("#FF5A1F").expect("valid");
+        let red = p.roles.warning.to_oklch().h;
+        let off = |c: Color| Oklch::hue_distance(c.to_oklch().h, red);
+        assert!(off(p.shift_lamp()) < 3.0, "mixed with the ink it reaches the alarm red");
+        assert!(off(p.shift_lamp_in_hue()) > 10.0, "in its own hue it stays orange");
+    }
+
+    #[test]
     fn known_gap_plain_shift_roles_darker_than_the_build_up() {
         // KNOWN GAP (rev-limiter spec S5), documented, not fixed here: on these family defaults
         // the plain `shift` role is dimmer than the go / caution build-up, so a dash that lights
@@ -483,6 +556,35 @@ mod tests {
                 "{name}"
             );
             assert_eq!(fixed.primary, p.primary, "{name}: only the shift changes");
+        }
+    }
+
+    #[test]
+    fn the_family_shift_replaces_every_brands_flash_and_nothing_else() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/car_brands/car_brands.json");
+        let text = std::fs::read_to_string(&path).expect("assets/car_brands/car_brands.json reads");
+        let json: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).expect("valid JSON");
+        let brands: Vec<&String> = json["BrandPalettes"].as_object().expect("the brands").keys().collect();
+        assert!(brands.len() >= 37, "{} brands", brands.len());
+        let cars = CarDatabase::load(&path).expect("assets/car_brands/car_brands.json loads");
+        let t = repo_tokens();
+        for fam in &t.family_defaults {
+            let family = Palette::family(&t, &fam.family);
+            for brand in &brands {
+                let own = Palette::factory(&t, cars.brand_palette(brand).expect("a brand"), &fam.family);
+                let want = Palette {
+                    shift: family.shift,
+                    ..own
+                };
+                let got = own.with_family_shift(&t, &fam.family);
+                assert_eq!(got, want, "{brand} on {}", fam.family);
+            }
+        }
+        // The driver's own colour and a random roll are nobody's brand.
+        let shift = Color::rgb_u32(0xFF8800);
+        let custom = Palette::custom(&t, Color::rgb_u32(0x38BDF8), Color::WHITE, shift, None);
+        for p in [custom, Palette::random(&t, 7), Palette::family(&t, "raceDash")] {
+            assert_eq!(p.with_family_shift(&t, "liquidGlass"), p);
         }
     }
 

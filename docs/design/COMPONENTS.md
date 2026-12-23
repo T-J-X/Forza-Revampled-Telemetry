@@ -13,13 +13,13 @@ Conventions for every component:
 - **Anatomy:** the gear glyph; optional holder (hub lens, prism, pod, octagon bay, pill, well) defined by the family.
 - **Type:** `type.scale.gearHero` (cap 200) or `gearCompact` (cap 150, the minimum); Race Dash uses `race` 800 at 228–250 cap (45–55% of the panel).
 - **States:** `1..10` in `ink`; `N` in `ink` at 72%; `R` in `warning`. Never hidden.
-- **Motion:** `motion.gearChange` (out 50 ms to 0.92; in from 1.12 with a 24 px slide on the `fast` spring; 1-frame 60% rim flash) plus one family flourish. 2 Hz pulse allowed after 0.5 s on the limiter.
+- **Motion:** `motion.gearChange`: the new gear stands whole and in its place on its first frame, the old one is gone on that frame; one answer of the dash's own round the figure (a 1-frame 60% rim flash, or the family's flourish). No pulse on the limiter (RL20).
 - **Emissive:** yes (rank 1), soft glow only while the limiter is active.
 - **Families:** all. **Penpot:** `HeroGear` set (size × value).
 
 ## 2. TabularSpeed (rank 2)
-- **Anatomy:** 3 fixed digit cells (`type.tabular.advanceEm` 0.60), ghost `8` in unused leading cells only (`inkGhost`), unit label (`type.scale.unit`, uppercase, `inkMuted`).
-- **Rules:** width never changes from 0 to 999; within 420 px of the gear; displayed value changes with 0.6-unit hysteresis; mph or km/h from config.
+- **Anatomy:** up to 3 digits set by their ink (`set_figures()`), no ghost 8s, unit label (`type.scale.unit`, `inkMuted`) at least 10 px from them. `TabularSpeed` itself keeps its fixed cells for a segment display.
+- **Rules:** the last digit and the unit hold still while the speed counts, and step only at 10, 20, 100 and 200; within 420 px of the gear; displayed value changes with 0.6-unit hysteresis; mph or km/h from config.
 - **Variants:** `speedHero` (cap 112, `display` 600), `speedCompact` (84), `light` (Saira 200 for glass and ADAS), `segment` (VFD 7-seg, all segments ghosted), `race` (700).
 - **Emissive:** no glow by default; may glow in VFD (phosphor).
 
@@ -42,7 +42,7 @@ Conventions for every component:
 - **Size rule:** the row that strobes is ≤ 42 px tall at scale 1.0. Span ≥ 720 px.
 
 ## 5. RevLimiterStrobe (rank 1, a behaviour)
-- 10 Hz, 50% duty (3/3 frames at 60 Hz, 6/6 at 120 Hz), on the shift row only. Optional 2 Hz gear pulse after 0.5 s. Each family adds **one steady** limiter cue (a red wash ramp, a lit rim, a hot meniscus, a magenta octagon) that never flashes.
+- 10 Hz, 50% duty (3/3 frames at 60 Hz, 6/6 at 120 Hz), on the shift row only. The gear itself stands still. Each family adds **one steady** limiter cue (a red wash ramp, a lit rim, a hot meniscus, a magenta octagon) that never flashes.
 - Reduced flash: 2 Hz sine breath at 40% depth everywhere.
 - Mockups show the **on** phase in `03_redline_strobe`.
 

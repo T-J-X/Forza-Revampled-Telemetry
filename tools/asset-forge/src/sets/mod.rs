@@ -10,6 +10,7 @@ pub mod fluid;
 pub mod fonts;
 pub mod glass;
 pub mod logos;
+pub mod logos_own;
 pub mod scifi;
 
 /// Builds one named set.
@@ -20,7 +21,7 @@ pub fn build(ctx: &mut Ctx, set: &str) -> Result<()> {
         "scifi" => scifi::build(ctx),
         "classic" => classic::build(ctx),
         "adas" => adas::build(ctx),
-        "logos" => logos::build(ctx),
+        "logos" => logos::build(ctx).and_then(|()| logos_own::add(ctx)),
         "fonts" => fonts::build(ctx),
         "comfy" => comfyset::build(ctx),
         "tesla_adas" => crate::recipes::tesla_adas::build(ctx),

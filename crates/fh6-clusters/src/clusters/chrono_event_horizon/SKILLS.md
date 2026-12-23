@@ -1,82 +1,88 @@
-# ChronoEventHorizon: skills, tools and reuse
+# ChronoEventHorizon: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase table is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md). "The plate" is the passed lit-disk reference. One r_s is 44.26 px at m = 1, and px are at m = 1 unless it says otherwise.
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for ChronoEventHorizon |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the Sci-Fi family spec (FUI dialect), the Sci-Fi "A render must show" line and the `RetroCyber` goldens |
-| 1. R&D | web search, built-in browser, `research-scout-lead` (optional) | Fetch the 12 references of RESEARCH.md §2 to `D:\FH6\dashes\chrono_event_horizon\references\`; read the James et al. §4 figures the reader could not reach; check the redshift form against Luminet 1979, the ISCO efficiency and the Page-Thorne profile against a textbook, D = 16.8 Mpc, and Beloborodov's paper itself (DGM10); keep the `GeodesicWell` sibling check (DGM11) |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory the kit item `accretion_shear_filaments`, the `prebuild-worktree` maps on D:, and the kit and `common/` parts below |
-| 2. Penpot | `penpot` MCP (one copy via `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `automotive-hardware-parity` (AHP11) | Board the answers to RESEARCH.md §9 items 1 to 5 (inclination, the arch, envelope height, the pass size, gear vs the front band); the four states; m = 0.8, 1.0 and 1.15; the Einstein-ring closure and the plunge |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Vet `accretion_shear_filaments` at 1:1 for tiling; any new texture describes raw material only and never draws the figure |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The brief's optional Blender render with a matching flow map; a bespoke Blender asset is required by the asset rules (none is named yet: the board decides, for example the hardware rim round the figure) |
-| 5. First build and direction check | `rust-best-practices`, `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Check the shadow reads at 0% scrim through the dimming pad (7:1 on the gear) |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | α(b) and b(r, ψ) tables built once in `new()`; the disk drawn in chunks of at most 8 segments |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | The maths tests of AGENTS.md "Done means"; goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)) |
-| 8. Product page | none | `mockups/ChronoEventHorizon/index.html` |
-| 9. Handover | none | Departures of RESEARCH.md §9 and every MODEL label |
-| 10. Closing review and panel | `fh6-visual-review` (V1 to V26), the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; panel agents `hmi-design-director` (hat 3C), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker` | [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md) |
+| Code, the disk | `rust-best-practices`, `rust-skills` | `lens.rs` and `draw_disk`, by the five steps under "Reuse". No board needed: shape and colours are those of the plate |
+| Board r10 | `penpot` MCP on one writer, `instrument-motion`, `driver-glance-and-motion-audit` | Everything that is open on one board, for one R0 |
+| The funnel's assets | `comfyui-hero-textures`, then `blender-hero-assets` and `film-grade-hardware` | After the R0: first the sky panorama, then the funnel that mirrors it |
+| Code, the motion | `instrument-motion` | One `motion.rs` without a `Painter`, so that each row of the motion plan is tested without a frame |
+| Direction check | `fh6-visual-review`, `driver-glance-and-motion-audit` | The frozen list F1 to F15 is in `HANDOVER.md`, F12 is void; compare at 1:1 with the plate and with NASA's still, not only with the board |
+| Verify | `fh6-visual-review`, `optical-oled-physics-audit` | Gear at 7:1 with the scrim at 0%; rest disk under 0.20 in seven states |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Run by orch-sci-fi |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- [optics.md](../../../../../docs/specs/optics.md) §12.1 and its tested beaming law: intensity-only Doppler (MODEL exponent p = 0.512 for the brief's 60%).
-- `fh6_kit::anim`: a critically damped spring for the mass scale (a shadow that bounces reads as a bug); the `fast` spring for the gear moment; the light spring for the azimuth.
-- `fh6_kit::Hysteresis`: speed digits and the ring closure (close at shift, open at shift − 150 rpm).
-- `fh6_kit::noise`: allowed only as a labelled input (grain, dither), never to draw the figure.
-- `common::glass_plate::dimming_pad`: the feathered pad that lets the shadow read on a transparent overlay.
-- `common::ShiftLights` and `common::shift` pods: the curved 15-pod strip, outside-in, 10 Hz on its own clock.
-- `common::speed::TabularSpeed`, `common::hero_gear::HeroGear`, `common::gball::felt_force` (felt G for the test particle), `common::VirtualLight`, `common::label::logo_zone`.
-- `common::ribbon::PathRibbon`: the lit disk arc and the photon ring as paths, chunked.
-- LIBRARY GAP (RESEARCH.md §8): `schwarzschild_image_table`, a 16-bit look-up of b/r_s over disk radius 3 to 16 r_s and ψ 0 to 2π (the closed form is 8% off on the far-side arch); a Keplerian shear flow map for `accretion_shear_filaments`. Files with matching names (`schwarzschild_lensing_lut_master.png`, `keplerian_shear_flow_master.png`) are on D: under `masters\prebuild-worktree\computed\` but not on `main`: test them against RESEARCH.md §4 before use.
+The code draws the black hole; no picture of it ships. Blender's first job, the reference the live disk is measured against, is done: `LIT_DISK` in `tools/asset-forge/src/recipes/chrono_event_horizon.rs` on the branch. Its second job is the G funnel, the one part with a surface. The rows stand in paint order, back to front.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Shadow | nothing, `#000000` | edge at 2.598 r_s, 115 px; no glow inside it | none | built | mean luminance inside under 0.002, as on the plate |
+| Second image: a line over the shadow, a bowl under it | the disk's own light | the line is 1 px thick, 116 px out; the bowl 38 px, 141 to 180 px out; at the disk's plane the loop runs out to 2.74 to 2.86 r_s, its feet | the disk's lanes | the code's underside has flat facets | one closed loop, no straight piece |
+| Photon ring, lower half | white light | the third image: 1.3 px thick, at 2.62 to 2.65 r_s | none | the code strokes a full circle over the near band | it ends where the near band starts |
+| Near band as a cover | opaque, `#000000` | from 14 to 50 px under the hole's centre | none | to write | nothing shines through it |
+| Disk body | gas: the Page-Thorne flux, peak at 4.776 r_s, times the beaming; deep primary to `#00F5D4` to white | fades out towards the rim | none | plate passed by Asset check and Lead · Design, 2026-12-16; broken strokes in the code | over 90 % of the left half of the lit arch is above 0.02 |
+| Lanes | the same light, 43 to 50 % stronger or weaker from lane to lane; none where the gas is white | soft over 0.05 to 0.1 r_s; true width from the tables | uneven: NASA's still has 12 lanes between 3.4 and 8.4 r_s, the plate 19 to 24 | plate passed; loose sticks in the code | the light changes by 30 % at most along a lane over the arch; no even grooves |
+| Inner edge | white and smooth, with a soft bloom | hard at 3 r_s, then black up to the ring: 31 px over the top, 38 px beside the hole | none | plate passed; a thin broken line in the code | one unbroken line |
+| Rest disk | the same gas, unlit | highest point 0.171 | the same lanes | plate passed | the whole figure still shows |
+| G funnel | Flamm's paraboloid, w = 2√(r_s(r − r_s)), as an open bowl (`lathe` in `hero/part.rs`): black lacquer, `mat::piano_black` | a 3 px rim; three light keys, for G to the left, none and to the right | a ComfyUI panorama of a deep sky, 4096 x 2048, seamless left to right, on the cyclorama as in `recipes/liquid_glass.rs`; the lacquer mirrors it | proposal for r10; board r9 has a flat shaded shell | the sky shows in the wall; it stays rank 4 and smaller than GeodesicWell's |
 
-- Pre-build kit (PREBUILD.md): texture `accretion_shear_filaments` (ComfyUI, seed 190001, 4096², seamless, greyscale), wrapped polar onto the disk and tinted by the dash; the lensing itself is the dash's deflection table, never this texture.
-- Recipe: [chrono_event_horizon.rs](../../../../../tools/asset-forge/src/recipes/chrono_event_horizon.rs): the two SDXL grain candidates (both rejected at 1:1, RESEARCH.md §12.7) and the Blender lit-disk reference plate (`LIT_DISK`: exact Schwarzschild image meshes, Keplerian-sheared procedural grain, Page-Thorne flux, intensity-only beaming; three 4K frames: a 3x hero, and the cockpit frame at m = 1 lit and at rest).
-- Build (local 3070 only, root AGENTS.md rule 15): `gpu-lock run --lane local --thread ChronoEventHorizon --job <what> -- cargo run --release -p asset-forge -- --masters chrono_event_horizon build --set chrono_event_horizon --only lit_disk` (the plate alone, no ComfyUI; `--only disk_grain` for the grain). The plate's masters go to `D:\FH6\dashes\chrono_event_horizon\masters\chrono_event_horizon_lit_disk\`.
-- ComfyUI: none shipped (grain rejected, procedural instead). Blender: the lit-disk reference plate, the look the code's disk is checked against; it is not a runtime asset and never draws the figure in the dash.
-- Never use `assets/scifi/plate_accretion_disk.png` (RESEARCH.md §8).
-- Masters go to `D:\FH6\dashes\chrono_event_horizon\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\chrono_event_horizon\` is the fallback.
+## Motion plan
 
-## Penpot
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Lit share of the disk | rpm share of the frame | no spring: light has no mass. A bounce of 50 rpm on the limiter shakes the end by 8.5 px, so while `sig.limiter_held` it rests on the peak of that hold; more than 200 rpm below the peak it follows at once, or it would hide a lift. No timer of its own (Lead · Design, 2026-12-22) | every lane cut at s | the code runs it on the needle spring: change it |
+| Edge bead | the same number | no second filter, or bead and light part | 5.5 px disc on the rim | built |
+| The hole and its lensing | rpm share | m on the token ribbon spring, 0.07 s, damping 0.9: it overshoots by 0.15 %, 0.04 px on the shadow. Keep it; critical damping gains nothing you can see | a zoom of one table | built |
+| Disk turning | speed x time | each radius at its own orbit speed, √(0.5 ÷ r³); 0.25 orbit units per metre, a guess. That is one turn in 185 m at 3 r_s, 371 m at 4.776 and 1.2 km at the rim; still below 0.5 m/s | the lanes' swell travels, the outlines stand still | built with strands: above 103 mph the 12 at 3 r_s pass one point more than 3 times a second, so long swells only |
+| Bright side | nothing | fixed on the left. The bright side comes towards the viewer, so it and the sense of turning are one thing: a flip would have to reverse the orbit | in the beaming | settled; the flip is an open question |
+| Loop at the shift | `shift_rpm` | on the exact frame, open again 120 rpm lower, no spring; not in the last gear | line, feet and bowl of the second image in the shift colour, steady | planned; r9 drew only the ring |
+| Limiter | `sig.on_limiter` only | 10 Hz, lit on the first frame, 42 px with its glow; simply lit in Steady | one white-hot piece on the scale, at the limiter mark | to be drawn on r10; the code flashes 15 pods |
+| Gear | gear | `common::HeroGear`, steady on the limiter | text in the shadow | built; the code still pulses it (`update_on_limiter`): use `update` |
+| Gear change | gear | proposal: a bright knot leaves the inner edge and falls in, r = 3 ÷ (1 + 12 ÷ φ²) with φ from 7.3 down to 3.5 rad: 0.6 turn, from 2.45 to 1.5 r_s. On that way it dims about ten times by itself, so it needs no fade. 0.4 s is a guess. The brief's step back by one sector of 60 degrees would run the gas against its orbit and sweep the whole arch, which is 21 degrees | one small polygon; the tables need rows from 1.5 to 3 r_s | Lead · Design picks on r10 |
+| Photon ring width | boost | 1 to 2 px, `Smoothed` over 0.10 s | stroke | planned; the code draws 1.5 px |
+| Funnel particle | `gball::felt_force` | up the wall by G, stopped at the rim at 2.5 g; a 500 ms trail | a dot on the funnel | planned, left out of the first build |
+| Start-up | first race start seen | six sectors in turn, within 1 s; gear and speed live at once. Cut the sectors on the rpm scale: on the orbit one of them would hold the whole arch | every lane cut at s | planned |
 
-Page `07 · ChronoEventHorizon` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\chrono_event_horizon\boards\`.
+The falling knot: worked out from the last stable orbit (E² = 8/9, L² = 3 r_s²); [arXiv:2209.03579](https://arxiv.org/abs/2209.03579) treats these plunges exactly.
 
-## Review commands
+## Reuse
 
-All from the repo root. Cargo commands go through `gpu-lock run --lane build`; renders also need `gpu.lock`.
+The disk in five steps. The counts were computed on 2026-12-22 for m = 1.15.
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster ChronoEventHorizon` (cockpit only) | build lane, then `gpu.lock` |
-| `cargo test -p fh6-clusters chrono_event_horizon` | build lane; `gpu.lock` on the card; goldens written only on WSL lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane only |
-| `cargo run --release -p visual-review -- glance mockups/ChronoEventHorizon/02_mid_cruise_cockpit.png --anchor cockpit` (gear 7:1 over the shadow) | build lane (CPU only) |
-| `cargo run --release -p visual-review -- flash mockups/ChronoEventHorizon/sequence --frames 30-41` (strip only) | build lane |
-| `cargo run --release -p visual-review -- motion mockups/ChronoEventHorizon/sequence` (no shadow bounce, still at idle) | build lane |
-| `cargo run --release -p visual-review -- stretch mockups/ChronoEventHorizon/02_mid_cruise.png` (stray light outside the envelope from the arch) | build lane |
-| `cargo run --release -p visual-review -- cvd mockups/ChronoEventHorizon/03_redline_strobe.png` (beaming survives as luminance) | build lane |
-| `visual-review static` over `mockups/ChronoEventHorizon/0[1-4]_*.png` and `mockups/ChronoEventHorizon/sequence` | build lane |
-| `visual-review sheet` of `02_mid_cruise` beside the finished Sci-Fi dashes and `GeodesicWell` | build lane |
-| Live bench with `mock-udp --scenario bmw_m4_cs`, a scaffold baseline and the `parked` scenario (`--bench-out mockups/ChronoEventHorizon/live_bench.md`) | `gpu.lock`; tell TJX first |
+1. `Disk::build`: on each radius place the points so that no chord is more than 0.1 px off the curve. That takes 64 to 131 points per outline, not 360, and no facet shows. A screen angle a gives the orbit angle by tan φ = tan a ÷ cos i.
+2. A lane is the area between two outlines. Cut it into `Shape::Polygon` pieces of 8 chords, 18 points: the shader walks all points of a polygon for each pixel of its box. The 28 lanes and the 8 of the second image make about 470 pieces and 8,400 points.
+3. Light each piece with one horizontal `Gradient::linear`. The beaming and the lane's swell both go into its stops, since inside one piece x runs with the orbit angle.
+4. `BlendMode::Add` between neighbours, so that a shared edge leaves no dark seam. The near band's black cover goes under them in normal blend.
+5. Cut every piece at s = the rpm share: lit on one side, rest on the other.
 
-## Who to ask, and the asset gate (2026-12-09)
+The kit holds 16,384 points and 2,048 paints in a frame (`crates/fh6-kit/src/scene.rs`) and drops the rest; `dash_gates` fails on one dropped item. The open `mod.rs` sends 26,000 to 36,000 points in one pass, by count.
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+- `lens.rs` holds the solver: the disk images, the flux and the outline.
+- `common::HeroGear`, `TabularSpeed`, `label::logo_zone`, `gball::felt_force`; `common::glass_plate::dimming_pad` so that the shadow reads with the scrim at 0%. `ShiftLights` goes out with the pods.
+- `Strobe::LIMITER` with `StrobeClock` for the limiter, `Hysteresis` for the loop, `Smoothed` for boost, `fh6_kit` bloom layers for the glow.
+- Use the shared `Signals::light_rpm()` for the peak hold and the kit's style-aware limiter signal. Both are present at 61c273fc.
+- The 16 December recipe `tools/asset-forge/src/recipes/chrono_event_horizon.rs` retains the two rejected `disk_grain` experiments and the independent `lit_disk` plate in `masters/chrono_event_horizon_lit_disk`. No runtime picture of the disk came from that approval. The new panorama belongs in the G funnel.
+- A whole 7-point stroke can exhaust the kit after 2,340 such strokes in one pass. Separate rounded caps produce double light at the join even when a stroke fits. Count every point on the complete frame, including bloom and labels. Test the outer radius directly at masses 1 and 1.15, with arch heights near 260 and 279 px. A sampled ring inside the edge cannot prove this.
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Commands
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+The first line needs no lane: GitHub runs check, clippy, fmt and all tests, `dash_gates` among them, and `--exes <folder>` fetches the tools ready built (`D:\FH6\orchestrators\BUILDS-ON-GITHUB.md`). Run the others through their lane (shared rules).
+
+```
+git push && bash ~/Documents/Dash_Tools/bin/gh-check.sh
+cargo test -p fh6-clusters chrono_event_horizon
+cargo run --release -p preview-export -- --cluster ChronoEventHorizon --out D:\FH6\dashes\chrono_event_horizon\renders\<date>_<label>
+cargo run --release -p asset-forge -- --masters chrono_event_horizon build --set chrono_event_horizon --only lit_disk
+cargo run --release -p visual-review -- flash <render folder>\ChronoEventHorizon\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- The kit has no long strip with a width and a light per point, and a mesh has one colour. The five steps go round that; the seams and the GPU cost of so many polygons are not tried yet.
+- `visual-review unwrap` follows circles only. To measure a lane along the arch you need a script that unrolls the picture with the tables of `lens.rs`.
+- Two constants are guesses: 0.25 orbit units per metre and 0.4 s for the falling knot. Judge both on the film.
+- No capture from the real game proves the sign of the yaw rate or the rear slip angle.

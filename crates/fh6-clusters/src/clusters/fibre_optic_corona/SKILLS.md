@@ -1,85 +1,84 @@
-# FibreOpticCorona: skills, tools and reuse
+# FibreOpticCorona: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); the phase list is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step (CLUSTER_PROMPT.md) | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: one bright collar, a fan of dark strands, a crown of bright points; clear sapphire, no painted rim. |
-| 1. R&D | web search, built-in browser | Start from [RESEARCH.md](RESEARCH.md). View the photos of entries 1 and 3 to 6 (not viewed by the pre-research); tie §4.1 to §4.5 to Hecht's *Optics* and Senior's *Optical Fiber Communications*; read the SCHOTT faceplate page and the two patents. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | No kit (PREBUILD.md "procedural only"); confirm with `prebuild --plan`; the `liquid_glass` studio plate (seed 77203), `chrome_matcap` and `chrome_fresnel` (KineticLiquidMetal) for a metal ferrule. |
-| 2. Penpot | `penpot` MCP; `driver-glance-and-motion-audit` | Page `07 · FibreOpticCorona`: the fan with 600×260 as semi-axes, the ferrule with its 240 px face, the 15-pod strip (40 px; family maximum 42 px), speed, the 37-cell faceplate. AHP11. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The fused-faceplate micro texture (LIBRARY GAP 4), raw material only (a faceplate macro under a microscope); computed in asset-forge if SDXL draws the hexagons badly. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The Cycles reference render of the fan (LIBRARY GAP 3), 3840×1600 master: 96 PMMA end-glow fibres from a polished ferrule, bead tips, a bend leak on a few, black studio. It calibrates the side glow, bead glow and bend glints. |
-| 5. First build and direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real versus render against the Fantasia and Commons lamp photos; `visual-review sheet` against every finished Liquid Glass dash. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Fibres baked at load into a distance and arc-length texture (RG16F over the clip), one fetch per pixel; glass in one `LayerOptions::glass(0.0)` layer. |
-| 7. Verify | `rust-testing` | Unit tests of RESEARCH.md §4.7; GPU about 0.16 ms. |
-| 8. Product page | `preview-export` | Label the packet and the side glow as stylised and `MODEL`. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures of RESEARCH.md §9: semi-axes, equal arrival, side glow, index pair, bead model. |
-| 10. Closing review and panel | all review skills above, `kit-and-prebuild-reuse-gate` (KPR1 to KPR9), `design:accessibility-review`, `rust-review`; six panel agents and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Hat 3A for `hmi-design-director`. |
+| Draft of the fan | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate` | An SVG drawn with `visual-review.exe render-svg --guide` (CPU, no lane). Lit threads use `mix-blend-mode: screen`; check on one overlap that the light adds |
+| Board v1r4 | `fh6-hmi-design-rules`, `design:design-critique`, `penpot` MCP on one writer | Everything on one sheet: item 2 of TASK.md |
+| Glass study for R0 | `rust-best-practices`, `optical-oled-physics-audit` | The gear under its dome, in `OpticalGlass` |
+| ComfyUI panorama | `comfyui-hero-textures`, `kit-and-prebuild-reuse-gate` | What the chrome and the dome mirror: item 5 of TASK.md. The faceplate prompt in `kits.rs` on the branch, seed 690001, is not used |
+| Mouth, collar and fan | `film-grade-hardware`, `blender-hero-assets` | The table below, in one job |
+| Code | `rust-best-practices`, `instrument-motion` | `fan.rs` (curves, polygons, glints) and `revs.rs` without a `Painter`, tests first |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Shimmer in the threads; the wave in the flash audit |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3A) | Run by orch-liquid-glass |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::OpticalGlass` and `fh6_kit::optics` ([optics.md](../../../../../docs/specs/optics.md)) for the sapphire disc: lensing of the glyph (§4), Fresnel rim (§2, §3), the G-driven light (§7). Kit gaps (RESEARCH.md §8): no fibre-optic section in `optics.md` and `optics.rs` (NA, guided angle, bend criterion, bend-loss model, modal ratio, side-glow law), and no fibre materials in `Dispersion` (the 1.48/1.46 pair and PMMA 1.49/1.40). `optics.md` says an effect is added there before a cluster uses it: ask the coordinator.
-- `fh6_kit::images` for the baked fibre texture; `assets/glass/blue_noise_128.png` to dither the long fibre gradients.
-- `common::VirtualLight` for the ferrule rim azimuth; `fh6_kit::Hysteresis` on the lit-fibre count and the speed.
-- `common::shift` (`ShiftLights`) for the 15 pods; `common::speed` (ghost 8s), `common::hero_gear`, `common::label`, `common::type_sets`.
-- The pilot's reference build `crates/fh6-clusters/src/clusters/liquid_glass/` for the dome lens, the black core and the glass layer.
+Nothing is rendered yet and the recipe is empty. All rows are proposals. On board v1r3 the collar is a ring with a painted grey gradient, its 37 cells are flat dots, and the fan is flat line art. The rows run from the back to the front; z is in px and 0 is the plane of the front tips and of the collar's face.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| 48 back threads, z -104 | clear PMMA, round, 2 px, with a skin of n 1.40 that reflects 2.8%: `mat::glass([1.0; 3]).set("ior", 1.40)` on `geom::tube` | even light from all round (12 soft lights); one thin line each; ends on the back curve, 8 px above the front one | none | to do | no steps at 5x; no thread crosses its neighbour outside the mouth |
+| 48 front threads, z -96 | the same | the same; they shade the back layer; ends on the front curve | none | to do | threads in front of threads |
+| Potted root, 28 px wide | black resin between the threads: `mat::matte([0.012, 0.012, 0.014])` | the knot, an emitter of its own | none | to do | the brightest point of the fan after the tips |
+| Mouth (ferrule) at (0, +104) | short drawn tube, satin chrome as on the lamp, not a mirror: `mat::brushed(metal::CHROME)`, wall 3 px | lip rolled 1.5 px so that it cannot nick a thread, darker band at the foot; its inner edge carries the knot | none | to do | reads as the ferrule crop of reference 05 |
+| Collar, r 64 | `Part::lathe` in chrome: polished lip .15, dark ledge .34, bright land, matt wall | mirrors a named light and the knot's colour; peak at most 0.20 (0.332 on v1r3) | the ComfyUI panorama, mirrored | to do | reads as chrome beside reference 05's stand |
+| Collar face, 37 cells | fused fibre ends: six-sided `Part::extrude`, 14 px across the flats, one polished plane, dark seams of 1 px | the light sits on the face itself, with no step below the window | none | to do | hexagons that touch, as in reference 12 |
+| One tip, seen end-on, 256 px | polished end, slightly rounded, 2 px core inside a hair-thin skin | the core lit, soft edge; no halo baked in | none | to do | a point, not a disc, beside the crown crop |
+| Gear dome | live `OpticalGlass`, clear sapphire | the studio only | the ComfyUI panorama, mirrored | kit | the numeral is magnified |
 
-- Pre-build kit: none ([PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md): "procedural only by their briefs").
-- Recipe: [recipes/fibre_optic_corona.rs](../../../../../tools/asset-forge/src/recipes/fibre_optic_corona.rs), an empty stub.
-- Build command: `cargo run --release -p asset-forge -- --lane cloud --masters fibre_optic_corona build --set fibre_optic_corona` (under `gpu-lock run --lane cloud`).
-- The brief says "Procedural only", which fails the bespoke-asset rule; RESEARCH.md §8 proposes the assets that meet it.
-- ComfyUI: the fused-faceplate micro texture, 4096² seamless greyscale, used at no more than 4% inside the 37 cells.
-- Blender: the fan reference render, 3840×1600 master.
-- Computed: the tip far-field look-up table, 256×1, for both index pairs.
-- Glass assets stay environment, caustic and normal maps only; nothing is painted inside the sapphire.
-- Masters go to `D:\FH6\dashes\fibre_optic_corona\masters\`; the Google Drive folder is the fallback.
+- **One job, both layouts.** Render the cockpit fan and the compact fan (28 threads a side at 20 px, cores 2.5 px) together, at twice their size (`Frame::envelope(&frame::COCKPIT).scaled(2.0)`, then `img::box_down`), exposure -4 stops with a knee.
+- **It writes** `fan_back` and `fan_front` (unlit, with alpha), `collar` with the mouth in three light keys, the tip, and one emission pass. In that pass the threads glow red, the root green and the cells blue, so that one render splits into three layers (`film-grade-hardware`, step 6).
+- **No data passes.** The kit has no paint that reads a map of fibre numbers, so the older plan of one lookup map would need new kit code. It is not needed: threads that do not cross are switched by a polygon whose edge runs between the last lit thread and the next, filled with the lit image. `draw_sky` in `amg_mbux_superscreen/hardware.rs` fills a window that way.
 
-## Penpot
+## Motion plan
 
-- Page `07 · FibreOpticCorona` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet).
-- Board exports go to `D:\FH6\dashes\fibre_optic_corona\boards\`.
+No code exists. Constants come from RESEARCH.md sections 0, 4.8 and 7, the design tokens, the motion skill or the link in the row; every row is a proposal. "Lit image" is the red layer above, drawn with `BlendMode::Add`.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Lit threads | rpm between idle and `shift_rpm` | 48 per side from the ends inward, on or off, `Hysteresis` of one tip on the count, no spring | per side one `Shape::Polygon` filled with the lit image (`ImagePaint`) | proposal |
+| Tips | the same count | own fixed level, 2.5 to 1 across the row; at most 0.50 with a 5 px halo before the shift | 96 tinted copies of the tip, `Add` | proposal |
+| Light level | `throttle` | 60 to 100% | tint of threads, tips and knot | proposal |
+| Knot | share of lit threads times the light level | half the level of the lit tips | the green layer, `Add`, under `fan_front` | proposal |
+| Shift | `shift_rpm`, `no_shift_cue` | all tips steady, full level, halo 12 px, in the shift colour on their own frame; the dome's lower edge takes the colour | tint and halo size | proposal |
+| Limiter | `on_limiter` | the middle pair at 10 Hz, lit first, the dark half at a fifth; 2 Hz breath with reduced flash | the two tips at x -7 and +7 | proposal |
+| Leak at the turns | `limiter_held` | steady, on its frame, no ramp; the kit keeps it 0.5 s after the last limiter frame and ends it on an upshift (on `main` since 2026-12-22) | a 60 px band of the lit image under the tips, `Add` | proposal |
+| Upshift wave | `gear` up | only lit threads carry it, so the innermost lit tip flashes first; front at 4,000 px/s (token `upshiftGlow`), 49 to 184 ms from the mouth; each tip up 60% for 16.7 ms, then the 25 ms lamp decay; a tail of 6.4% of its travel. The front passes at least 5 tips a side per frame at 60 Hz and 2 at 144 Hz: never write "one frame" | a polygon between two lines of equal length, filled with the lit image | proposal |
+| Downshift wave | `gear` down | the same in reverse; the mouth's lip glints for 16.7 ms when it lands | the same | proposal |
+| Gear numeral | `gear` | whole on its first frame; it never waits for the wave | `HeroGear` | proposal |
+| G cell | `g_lat`, `g_long` | 0.5 g per ring, three rings, hysteresis at the cell's edge; a cell switches whole; six neighbours at 30% | hexagon polygons filled with the blue layer | proposal |
+| Brake cue | `brake` above 0.6 | the window's rim in the caution colour, and thicker | kit stroke | proposal |
+| Light over chrome and glass | `g_lat` | `VirtualLight`: -135 degrees, up to 25 more at 1.5 g, 0.150 s | 3 light keys for collar and mouth, kit glass | proposal |
+| Glint on the threads | the same light angle | where the thread is square to the half-way line of lamp and eye (AGENTS.md); a table of 51 angles built at load | six nested bands filled with `fan_back` and `fan_front`, `Add`, for soft ends | proposal |
+| Show | first `race_on` | a filament: dark for about 50 ms, 90% of its light at about 250 ms ([UMTRI 93-37](https://deepblue.lib.umich.edu/items/49ea61fa-9475-4e01-8873-fc194e135088/full), a brake lamp, read as a search extract); threads, tips and knot together; gear and speed readable from the first frame | level | proposal |
 
-Thread name: `Build FibreOpticCorona dash`. `GL` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`.
+The wave and its flashes are left out with reduced flash.
 
-| Command | Lock |
-|---|---|
-| `$GL run --lane build --thread "Build FibreOpticCorona dash" --job "build preview-export" -- cargo build --release -p preview-export` | build lane |
-| `$GL run --thread "Build FibreOpticCorona dash" --job "renders" -- cargo run --release -p preview-export -- --cluster FibreOpticCorona` | `gpu.lock` |
-| `cargo run --release -p visual-review -- tiles mockups/FibreOpticCorona/02_mid_cruise_cockpit.png` and a `--zoom 3` region on the ferrule rim (fibre pitch, moiré, the Fresnel rim) | none (CPU) |
-| `cargo run --release -p visual-review -- glance` on each state's `_cockpit.png` with `--anchor cockpit` and `--zone` boxes round the gear and the speed from the `Geom` table | none |
-| `cargo run --release -p visual-review -- flash mockups/FibreOpticCorona/sequence --frames 30-41` and `motion mockups/FibreOpticCorona/sequence` (the one-frame tip flash on the upshift) | none |
-| `cargo run --release -p visual-review -- static` over the four states and `sequence` (unlit fibres and faceplate grid) | none |
-| `cargo run --release -p visual-review -- stretch mockups/FibreOpticCorona/02_mid_cruise.png --view cockpit` | none |
-| `cargo run --release -p visual-review -- cvd mockups/FibreOpticCorona/03_redline_strobe.png` (the tip colour is not the only limiter cue) | none |
-| `$GL run --lane build --thread "Build FibreOpticCorona dash" --job "tests" -- cargo test -p fh6-clusters fibre_optic_corona --no-run`, then the same `cargo test` under `$GL run` | build lane, then `gpu.lock` |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters fibre_optic_corona` on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)), then twice without a rewrite | WSL lavapipe only |
-| `$GL run --lane build --thread "Build FibreOpticCorona dash" --job "dash gates" -- cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| Live bench with `mock-udp --scenario bmw_m4_cs` and `--bench-out mockups/FibreOpticCorona/live_bench.md`; scaffold baseline; parked scenario | `gpu.lock`; tell TJX first |
+## Reuse
 
-View: cockpit only.
+- `fh6_kit::optics`: `numerical_aperture`, `bend_loss`, `bend_leak_free_ratio`, `modal_spread`, `side_glow_attenuation`, `Dispersion::PMMA`, all with tests.
+- `HeroGear`, `TabularSpeed`, `VirtualLight`, `gball::felt_force`, `glass_plate::dimming_pad`, `label` for the logo zone; `ShiftLights::update_split` for its timing only.
+- The studio map of the pilot, `assets/clusters/liquid_glass/studio_env.png`, until this dash has its own, and `assets/glass/blue_noise_128.png` for long dark gradients.
+- `Part::lathe`, `Part::extrude`, `Part::mesh`, `mat::polished`, `mat::brushed`, `mat::glass` in the hero library.
 
-## Who to ask, and the asset gate (2026-12-09)
+## Commands
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+Run each through its lane (shared rules).
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+```
+cargo test -p fh6-clusters fibre_optic_corona
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters fibre_optic_corona build --set fibre_optic_corona
+cargo run --release -p preview-export -- --cluster FibreOpticCorona --out D:\FH6\dashes\fibre_optic_corona\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\FibreOpticCorona\sequence --frames 39-50
+```
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Gaps
+
+- The hero library has no swept tube. Add `geom::tube(path, radius, segs)` on this dash's branch, with a test: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) lets a dash add a missing part to `tools/asset-forge/src/hero/`. Name it in `HANDOVER.md`; no request is needed.
+- It has no rig that lights evenly from all round either; write the 12 soft lights in the recipe.
+- The kit cannot fade an image through a soft mask; the nested bands stand in for it.

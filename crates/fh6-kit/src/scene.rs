@@ -4,7 +4,9 @@
 use crate::math::{finite_or, Rect};
 use crate::mesh::MeshCmd;
 use crate::paint::{BlendMode, ImageId};
+use crate::ribbon::{node_flag, GpuNode};
 use bytemuck::{Pod, Zeroable};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 
 /// Most shape instances one frame can hold; more are dropped and counted.
@@ -15,6 +17,8 @@ pub const MAX_PAINTS: usize = 2_048;
 pub const MAX_CLIPS: usize = 256;
 /// Most polyline / polygon points per frame.
 pub const MAX_POINTS: usize = 16_384;
+/// Most ribbon cross-sections per frame ([`crate::Painter::ribbon`]).
+pub const MAX_NODES: usize = 4_096;
 /// Most mesh draws per frame.
 pub const MAX_MESHES: usize = 64;
 /// Most layer segments per frame.
@@ -170,6 +174,12 @@ pub(crate) enum DrawCmd {
         blend: BlendMode,
         image: Option<ImageId>,
     },
+    /// Ribbons: a quad from each node to the next, but for the last of every strip.
+    Ribbon {
+        nodes: Range<u32>,
+        blend: BlendMode,
+        image: ImageId,
+    },
     /// One mesh draw (index into `Scene::meshes`).
     Mesh(u32),
 }
@@ -191,6 +201,9 @@ pub(crate) struct Segment {
     /// blurred layer is blurred and composited only inside it, so a small blurred layer stays
     /// cheap when something else (the OSD) makes the work rectangle the whole screen.
     pub bounds: Rect,
+    /// Whether any of its draws is glass. Not the same as having a backdrop: the OSD's thumbnails
+    /// draw their glass without one (`Painter::set_backdrops`).
+    pub glass: bool,
 }
 
 /// Packs bloom (intensity, threshold) into one `u32` as two f16 halves.
@@ -237,6 +250,7 @@ pub struct Scene {
     pub(crate) paints: Vec<GpuPaint>,
     pub(crate) clips: Vec<GpuClip>,
     pub(crate) points: Vec<[f32; 2]>,
+    pub(crate) nodes: Vec<GpuNode>,
     pub(crate) draws: Vec<DrawCmd>,
     pub(crate) segments: Vec<Segment>,
     pub(crate) meshes: Vec<MeshCmd>,
@@ -249,6 +263,30 @@ pub struct Scene {
     pub(crate) missing_glyphs: Vec<(u16, char)>,
     /// Largest bloom radius used, in device pixels (sizes the work rectangle margin).
     pub(crate) bloom_used: bool,
+}
+
+/// Whether `i` draws anything: not at zero opacity.
+fn instance_shown(i: &Instance) -> bool {
+    i.xlate[3] != 0.0
+}
+
+/// Whether `m` draws anything: not at zero opacity.
+fn mesh_shown(m: &MeshCmd) -> bool {
+    m.opacity != 0.0
+}
+
+/// Hashes floats bit for bit, with `-0.0` as `0.0`.
+fn hash_floats(h: &mut DefaultHasher, vs: &[f32]) {
+    for v in vs {
+        h.write_u32((v + 0.0).to_bits());
+    }
+}
+
+/// The hash of what `write` puts in.
+fn hash_one(write: impl FnOnce(&mut DefaultHasher)) -> u64 {
+    let mut h = DefaultHasher::new();
+    write(&mut h);
+    h.finish()
 }
 
 /// Most missing glyphs remembered per frame.
@@ -269,6 +307,7 @@ impl Scene {
             paints: Vec::with_capacity(MAX_PAINTS),
             clips: Vec::with_capacity(MAX_CLIPS),
             points: Vec::with_capacity(MAX_POINTS),
+            nodes: Vec::with_capacity(MAX_NODES),
             draws: Vec::with_capacity(MAX_INSTANCES.min(4096)),
             segments: Vec::with_capacity(MAX_SEGMENTS),
             meshes: Vec::with_capacity(MAX_MESHES),
@@ -292,6 +331,7 @@ impl Scene {
             params: [0.0; 4],
         });
         self.points.clear();
+        self.nodes.clear();
         self.draws.clear();
         self.segments.clear();
         self.meshes.clear();
@@ -351,28 +391,22 @@ impl Scene {
             self.segments.capacity(),
             self.meshes.capacity(),
             self.missing_glyphs.capacity(),
-            0,
+            self.nodes.capacity(),
         ]
     }
 
     /// A hash of what this frame draws, so a test can tell whether an input reached the frame
     /// without a GPU readback. It covers every visible instance with the paint and clip it uses,
-    /// the point lists, the draw runs, the layer segments and the mesh draws, bit for bit, with
-    /// three normalisations: instances and meshes at zero opacity are left out (they draw
-    /// nothing), mesh handles count by first use (a rebuilt cluster uploads its meshes again
-    /// under new handles), and `-0.0` hashes as `0.0`. Images and meshes hash by handle, so a
-    /// texture whose pixels change under the same handle (`Kit::register_view`) does not show;
-    /// glyph UVs depend on the atlas size, so compare frames recorded at the same
+    /// the point lists, the ribbons with the clips they use, the draw runs, the layer segments and
+    /// the mesh draws, bit for bit, with three normalisations: instances and meshes at zero opacity
+    /// are left out (they draw nothing), mesh handles count by first use (a rebuilt cluster uploads
+    /// its meshes again under new handles), and `-0.0` hashes as `0.0`. Images and meshes hash by
+    /// handle, so a texture whose pixels change under the same handle (`Kit::register_view`) does
+    /// not show; glyph UVs depend on the atlas size, so compare frames recorded at the same
     /// [`crate::Fonts::atlas_generation`]. Stable within one build, not across builds. Test
     /// tooling: it allocates.
     #[must_use]
     pub fn fingerprint(&self) -> u64 {
-        use std::hash::{DefaultHasher, Hash, Hasher};
-        fn floats(h: &mut DefaultHasher, vs: &[f32]) {
-            for v in vs {
-                h.write_u32((v + 0.0).to_bits());
-            }
-        }
         /// Running counts of `shown` items: `ranks[i]` is how many items before `i` are shown.
         fn ranks(shown: impl Iterator<Item = bool>) -> Vec<u32> {
             let mut out = vec![0];
@@ -386,65 +420,15 @@ impl Scene {
         fn at(ranks: &[u32], i: u32) -> u32 {
             ranks.get(i as usize).copied().unwrap_or(u32::MAX)
         }
-        let item_hash = |write: &dyn Fn(&mut DefaultHasher)| {
-            let mut h = DefaultHasher::new();
-            write(&mut h);
-            h.finish()
-        };
-        let paints: Vec<u64> = self
-            .paints
-            .iter()
-            .map(|p| {
-                item_hash(&|h| {
-                    h.write(bytemuck::bytes_of(&p.head));
-                    for v in [p.g0, p.g1, p.g2, p.g3] {
-                        floats(h, &v);
-                    }
-                    floats(h, bytemuck::cast_slice(&p.colors));
-                    floats(h, bytemuck::cast_slice(&p.offsets));
-                })
-            })
-            .collect();
-        let clips: Vec<u64> = self
-            .clips
-            .iter()
-            .map(|c| {
-                item_hash(&|h| {
-                    floats(h, &c.rect);
-                    floats(h, &c.params);
-                })
-            })
-            .collect();
-        let shown = |i: &Instance| i.xlate[3] != 0.0;
-        let instance_ranks = ranks(self.instances.iter().map(shown));
-        let mesh_ranks = ranks(self.meshes.iter().map(|m| m.opacity != 0.0));
+        let instance_ranks = ranks(self.instances.iter().map(instance_shown));
+        let mesh_ranks = ranks(self.meshes.iter().map(mesh_shown));
 
         let mut h = DefaultHasher::new();
-        h.write_u32(instance_ranks.last().copied().unwrap_or(0));
-        for i in self.instances.iter().filter(|i| shown(i)) {
-            for v in [i.xform, i.xlate, i.bbox, i.p0, i.p1, i.p2, i.style, i.color] {
-                floats(&mut h, &v);
-            }
-            h.write_u32(i.ids[0]);
-            h.write_u32(i.ids[3]);
-            let pi = i.ids[1] as usize;
-            h.write_u64(paints.get(pi).copied().unwrap_or(u64::MAX));
-            // Optical glass with standing waves, a ring light or a brushed finish keeps them in
-            // the record after its own.
-            let extra = crate::painter::optic_flag::STANDING
-                | crate::painter::optic_flag::RING
-                | crate::painter::optic_flag::BRUSHED;
-            let waved = self
-                .paints
-                .get(pi)
-                .is_some_and(|p| p.head[0] == crate::painter::paint_kind::OPTIC && p.head[1] & extra != 0);
-            if waved {
-                h.write_u64(paints.get(pi + 1).copied().unwrap_or(u64::MAX));
-            }
-            h.write_u64(clips.get(i.ids[2] as usize).copied().unwrap_or(u64::MAX));
-        }
+        self.instance_prints().hash(&mut h);
         h.write_usize(self.points.len());
-        floats(&mut h, bytemuck::cast_slice(&self.points));
+        hash_floats(&mut h, bytemuck::cast_slice(&self.points));
+        h.write_usize(self.nodes.len());
+        self.strip_prints().hash(&mut h);
         h.write_usize(self.draws.len());
         for d in &self.draws {
             match d {
@@ -459,6 +443,13 @@ impl Scene {
                     blend.hash(&mut h);
                     image.hash(&mut h);
                 }
+                DrawCmd::Ribbon { nodes, blend, image } => {
+                    h.write_u8(2);
+                    h.write_u32(nodes.start);
+                    h.write_u32(nodes.end);
+                    blend.hash(&mut h);
+                    image.hash(&mut h);
+                }
                 DrawCmd::Mesh(index) => {
                     h.write_u8(1);
                     h.write_u32(at(&mesh_ranks, *index));
@@ -469,40 +460,141 @@ impl Scene {
         for s in &self.segments {
             h.write_u32(s.draws.start);
             h.write_u32(s.draws.end);
-            floats(&mut h, &[s.blur_px]);
+            hash_floats(&mut h, &[s.blur_px]);
             match s.backdrop_px {
                 Some(px) => {
                     h.write_u8(1);
-                    floats(&mut h, &[px]);
+                    hash_floats(&mut h, &[px]);
                 }
                 None => h.write_u8(0),
             }
-            floats(&mut h, &s.mirror.to_array());
+            hash_floats(&mut h, &s.mirror.to_array());
         }
-        let mut handles: Vec<u32> = Vec::new();
-        h.write_u32(mesh_ranks.last().copied().unwrap_or(0));
-        for m in self.meshes.iter().filter(|m| m.opacity != 0.0) {
-            let d = &m.draw;
-            let first_use = handles.iter().position(|&id| id == d.mesh.0).unwrap_or_else(|| {
-                handles.push(d.mesh.0);
-                handles.len() - 1
-            });
-            h.write_usize(first_use);
-            h.write_u8(d.shading as u8);
-            h.write_u32(m.bloom);
-            floats(&mut h, bytemuck::cast_slice(&d.model.cols));
-            floats(&mut h, bytemuck::cast_slice(&d.view_proj.cols));
-            floats(&mut h, &[d.eye.x, d.eye.y, d.eye.z, d.light.x, d.light.y, d.light.z]);
-            for r in [d.viewport, m.viewport] {
-                floats(&mut h, &[r.min.x, r.min.y, r.max.x, r.max.y]);
-            }
-            for c in [d.color, d.rim] {
-                floats(&mut h, &[c.r, c.g, c.b, c.a]);
-            }
-            floats(&mut h, &[m.opacity]);
-        }
+        self.mesh_prints().hash(&mut h);
         h.write_u32(self.dropped);
         h.finish()
+    }
+
+    /// One hash per piece of this frame: every visible instance with its paint and clip, then every
+    /// ribbon strip with its clip, then every visible mesh, each in drawing order and normalised as
+    /// in [`Scene::fingerprint`]. It tells a test which pieces of a frame come and go. Test
+    /// tooling: it allocates.
+    #[must_use]
+    pub fn piece_prints(&self) -> Vec<u64> {
+        let mut prints = self.instance_prints();
+        prints.extend(self.strip_prints());
+        prints.extend(self.mesh_prints());
+        prints
+    }
+
+    /// The hash of each visible instance with the paint and clip it uses.
+    fn instance_prints(&self) -> Vec<u64> {
+        let paints: Vec<u64> = self
+            .paints
+            .iter()
+            .map(|p| {
+                hash_one(|h| {
+                    h.write(bytemuck::bytes_of(&p.head));
+                    for v in [p.g0, p.g1, p.g2, p.g3] {
+                        hash_floats(h, &v);
+                    }
+                    hash_floats(h, bytemuck::cast_slice(&p.colors));
+                    hash_floats(h, bytemuck::cast_slice(&p.offsets));
+                })
+            })
+            .collect();
+        let clips: Vec<u64> = self
+            .clips
+            .iter()
+            .map(|c| {
+                hash_one(|h| {
+                    hash_floats(h, &c.rect);
+                    hash_floats(h, &c.params);
+                })
+            })
+            .collect();
+        self.instances
+            .iter()
+            .filter(|i| instance_shown(i))
+            .map(|i| {
+                hash_one(|h| {
+                    for v in [i.xform, i.xlate, i.bbox, i.p0, i.p1, i.p2, i.style, i.color] {
+                        hash_floats(h, &v);
+                    }
+                    h.write_u32(i.ids[0]);
+                    h.write_u32(i.ids[3]);
+                    let pi = i.ids[1] as usize;
+                    h.write_u64(paints.get(pi).copied().unwrap_or(u64::MAX));
+                    // Optical glass with standing waves, a ring light or a brushed finish keeps
+                    // them in the record after its own.
+                    let extra = crate::painter::optic_flag::STANDING
+                        | crate::painter::optic_flag::RING
+                        | crate::painter::optic_flag::BRUSHED;
+                    let waved = self
+                        .paints
+                        .get(pi)
+                        .is_some_and(|p| p.head[0] == crate::painter::paint_kind::OPTIC && p.head[1] & extra != 0);
+                    if waved {
+                        h.write_u64(paints.get(pi + 1).copied().unwrap_or(u64::MAX));
+                    }
+                    h.write_u64(clips.get(i.ids[2] as usize).copied().unwrap_or(u64::MAX));
+                })
+            })
+            .collect()
+    }
+
+    /// The hash of each ribbon strip with the clip it uses.
+    fn strip_prints(&self) -> Vec<u64> {
+        self.nodes
+            .split_inclusive(|n| (n.ids[0] >> 16) & node_flag::LAST != 0)
+            .map(|strip| {
+                hash_one(|h| {
+                    for n in strip {
+                        for v in [n.ends, n.uv, n.tint] {
+                            hash_floats(h, &v);
+                        }
+                        hash_floats(h, &n.depth);
+                        h.write_u32(n.ids[0] >> 16);
+                        h.write_u32(n.ids[1]);
+                        if let Some(c) = self.clips.get((n.ids[0] & 0xFFFF) as usize) {
+                            hash_floats(h, &c.rect);
+                            hash_floats(h, &c.params);
+                        }
+                    }
+                })
+            })
+            .collect()
+    }
+
+    /// The hash of each visible mesh draw.
+    fn mesh_prints(&self) -> Vec<u64> {
+        let mut handles: Vec<u32> = Vec::new();
+        self.meshes
+            .iter()
+            .filter(|m| mesh_shown(m))
+            .map(|m| {
+                let d = &m.draw;
+                let first_use = handles.iter().position(|&id| id == d.mesh.0).unwrap_or_else(|| {
+                    handles.push(d.mesh.0);
+                    handles.len() - 1
+                });
+                hash_one(|h| {
+                    h.write_usize(first_use);
+                    h.write_u8(d.shading as u8);
+                    h.write_u32(m.bloom);
+                    hash_floats(h, bytemuck::cast_slice(&d.model.cols));
+                    hash_floats(h, bytemuck::cast_slice(&d.view_proj.cols));
+                    hash_floats(h, &[d.eye.x, d.eye.y, d.eye.z, d.light.x, d.light.y, d.light.z]);
+                    for r in [d.viewport, m.viewport] {
+                        hash_floats(h, &[r.min.x, r.min.y, r.max.x, r.max.y]);
+                    }
+                    for c in [d.color, d.rim] {
+                        hash_floats(h, &[c.r, c.g, c.b, c.a]);
+                    }
+                    hash_floats(h, &[m.opacity]);
+                })
+            })
+            .collect()
     }
 
     /// How many values the GPU would read this frame are NaN or infinite (0 in a healthy frame):
@@ -517,10 +609,11 @@ impl Scene {
         self.for_each_float(|v| n += usize::from(!v.is_finite()));
         n + self.instances.iter().map(|i| halves(i.ids[3])).sum::<usize>()
             + self.meshes.iter().map(|m| halves(m.bloom)).sum::<usize>()
+            + self.nodes.iter().map(|n| halves(n.ids[1])).sum::<usize>()
     }
 
-    /// Calls `f` with every float the GPU reads: instance, paint, clip and point data, layer
-    /// blur and frost sigmas, and the mesh draws.
+    /// Calls `f` with every float the GPU reads: instance, paint, clip, point and ribbon data,
+    /// layer blur and frost sigmas, and the mesh draws.
     fn for_each_float(&self, mut f: impl FnMut(f32)) {
         let mut all = |vs: &[f32]| vs.iter().copied().for_each(&mut f);
         for i in &self.instances {
@@ -540,6 +633,12 @@ impl Scene {
             all(&c.params);
         }
         all(bytemuck::cast_slice(&self.points));
+        for n in &self.nodes {
+            for v in [n.ends, n.uv, n.tint] {
+                all(&v);
+            }
+            all(&n.depth);
+        }
         for s in &self.segments {
             all(&[s.blur_px, s.backdrop_px.unwrap_or(0.0)]);
         }
@@ -571,6 +670,16 @@ mod tests {
         assert_eq!(size_of::<GpuClip>(), 32);
     }
 
+    #[test]
+    fn a_node_that_is_no_number_is_counted() {
+        assert_eq!(filled().non_finite_count(), 0);
+        let mut s = filled();
+        s.nodes[0].depth[0] = f32::NAN;
+        s.nodes[1].uv[3] = f32::INFINITY;
+        s.nodes[1].ids[1] = 0x7C00;
+        assert_eq!(s.non_finite_count(), 3, "two floats and half a bloom");
+    }
+
     fn instance(x: f32) -> Instance {
         Instance {
             xform: [1.0, 0.0, 0.0, 1.0],
@@ -600,6 +709,14 @@ mod tests {
         }
     }
 
+    /// A cross-section under the second clip.
+    fn node(flags: u32) -> GpuNode {
+        GpuNode {
+            ids: [1 | flags << 16, 0],
+            ..GpuNode::zeroed()
+        }
+    }
+
     /// A scene with one of each list filled, for the fingerprint tests.
     fn filled() -> Scene {
         let mut s = Scene::new();
@@ -617,12 +734,19 @@ mod tests {
             image: None,
         });
         s.draws.push(DrawCmd::Mesh(0));
+        s.nodes.extend([node(0), node(node_flag::LAST)]);
+        s.draws.push(DrawCmd::Ribbon {
+            nodes: 0..2,
+            blend: BlendMode::Normal,
+            image: ImageId(0),
+        });
         s.segments.push(Segment {
-            draws: 0..2,
+            draws: 0..3,
             blur_px: 0.0,
             backdrop_px: None,
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            glass: false,
         });
         s.meshes.push(mesh(7));
         s
@@ -633,7 +757,7 @@ mod tests {
         let base = filled().fingerprint();
         assert_eq!(filled().fingerprint(), base, "the same frame twice");
         type Edit = fn(&mut Scene);
-        let changes: [(&str, Edit); 14] = [
+        let changes: [(&str, Edit); 21] = [
             ("a moved instance", |s| s.instances[0].xlate[0] = 10.5),
             ("another shape kind", |s| s.instances[0].ids[0] = 2),
             ("another bloom", |s| s.instances[0].ids[3] = 0x3C00),
@@ -655,6 +779,19 @@ mod tests {
             ("a mesh moved", |s| s.meshes[0].draw.eye.x = 1.0),
             ("a mesh's opacity", |s| s.meshes[0].opacity = 0.5),
             ("a dropped item", |s| s.dropped = 1),
+            ("a cross-section moved", |s| s.nodes[1].ends[0] = 3.0),
+            ("its depth", |s| s.nodes[0].depth[1] = 2.0),
+            ("what it reads", |s| s.nodes[0].uv[2] = 0.5),
+            ("its tint", |s| s.nodes[1].tint[3] = 1.0),
+            ("its bloom", |s| s.nodes[0].ids[1] = 0x3C00),
+            ("its clip", |s| s.nodes[0].ids[0] = 0),
+            ("a ribbon's image", |s| {
+                s.draws[2] = DrawCmd::Ribbon {
+                    nodes: 0..2,
+                    blend: BlendMode::Normal,
+                    image: ImageId(1),
+                };
+            }),
         ];
         for (what, change) in changes {
             let mut s = filled();
@@ -664,6 +801,28 @@ mod tests {
         let mut s = filled();
         s.clear();
         assert_eq!(s.fingerprint(), Scene::new().fingerprint(), "clear resets everything");
+    }
+
+    #[test]
+    fn piece_prints_name_the_pieces_of_a_frame() {
+        let base = filled().piece_prints();
+        assert_eq!(base.len(), 3, "the instance, the strip and the mesh");
+        assert_eq!(filled().piece_prints(), base, "the same frame twice");
+        let mut s = filled();
+        s.paints[1].colors[0][3] = 0.5;
+        s.instances.push(instance(20.0));
+        let prints = s.piece_prints();
+        assert_eq!(prints.len(), 4, "one more instance");
+        assert_ne!(prints[0], base[0], "its paint has another colour");
+        assert_eq!(prints[2..], base[1..], "the strip and the mesh are as they were");
+        s.instances[1].xlate[3] = 0.0;
+        assert_eq!(s.piece_prints().len(), 3, "at zero opacity it draws nothing");
+        // A second strip in the same draw is a piece of its own.
+        s.nodes.extend([node(0), node(node_flag::LAST)]);
+        s.nodes[3].tint = [1.0; 4];
+        let prints = s.piece_prints();
+        assert_eq!((prints.len(), prints[1]), (4, base[1]));
+        assert_ne!(prints[2], base[1], "it is lit");
     }
 
     #[test]
@@ -758,6 +917,7 @@ mod tests {
             backdrop_px: Some(f32::INFINITY),
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            glass: false,
         });
         assert_eq!(s.non_finite_count(), 8);
         let mut m = mesh(0);
