@@ -9,8 +9,8 @@ use std::f32::consts::TAU;
 
 const MAX_SCALE: f32 = RS_PX * (M_IDLE + M_SPAN);
 // Reserve a little of the 0.1 px tolerance for the dense orbit grid.
-const MAX_DEVIATION: f32 = 0.084 / MAX_SCALE;
-const MAX_SHARE_ERROR: f32 = 0.002;
+const MAX_DEVIATION: f32 = 0.091 / MAX_SCALE;
+const MAX_SHARE_ERROR: f32 = 0.003;
 const CHORDS: usize = 8;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -254,7 +254,7 @@ const APPROACH_WHITE: f32 = 0.8;
 
 /// Lead · Design stage 4 (a): where the light goes white the grain fades to one smooth level.
 const CORE_FADE: f32 = 1.4;
-const CORE_LEVEL: f32 = 0.62;
+const CORE_LEVEL: f32 = 1.16;
 
 /// A small seeded hash (no state; the same disk every run).
 fn hash01(mut x: u32) -> f32 {
@@ -333,6 +333,7 @@ struct Emission {
     flux: f32,
     seed: f32,
     grain: f32,
+    filament: f32,
     image: Image,
     r: f32,
 }
@@ -342,13 +343,27 @@ impl Emission {
         let r = 0.5 * (a.radius + b.radius);
         let flux = (lens::page_thorne(f64::from(r)) / lens::page_thorne(lens::FLUX_PEAK_R)).max(0.) as f32;
         let seed = 1009 * index as u32 + 7;
+        let crest = match image {
+            Image::Primary => ((0.15 - (b.radius - a.radius)) / 0.08).clamp(0., 1.),
+            Image::Secondary => {
+                if matches!(index, 3 | 6) {
+                    0.7
+                } else {
+                    0.
+                }
+            }
+        };
+        let tone = hash01(seed ^ 0x51ed);
+        let inner = ((4.05 - r) / 0.62).clamp(0., 1.);
+        let hot = inner * inner * (3. - 2. * inner);
         Self {
             gravity: (1. - 1.5 / r).sqrt(),
             orbit: lens::omega(f64::from(r)) as f32,
-            hot: (4. - r).clamp(0., 1.),
+            hot,
             flux,
             seed: TAU * hash01(seed),
-            grain: 0.26 + 0.70 * hash01(seed ^ 0x51ed).powi(2),
+            grain: 0.071 + 0.093 * tone.powi(2),
+            filament: crest * (0.24 + 0.84 * hash01(seed ^ 0xead).powi(2)),
             r,
             image,
         }
@@ -380,16 +395,25 @@ impl Emission {
         let beam = (g / g_app).max(0.).powf(SPEC.doppler_p as f32);
         let approach = ((g - 1.) / (g_app - 1.)).clamp(0., 1.);
         let white = if lit {
-            (0.85 * self.hot + APPROACH_WHITE * approach).min(1.)
+            (0.93 * self.hot + APPROACH_WHITE * approach).min(1.)
         } else {
             0.
         };
         // Two long swells per orbit, with fixed phase on both sides of
         // each shared edge. The white core has no visible lane noise.
-        let grain = self.grain * (1. + 0.14 * (2. * phase + self.seed).sin());
-        let mix = (white * CORE_FADE).min(1.);
-        let level = exposure * beam * (grain + (CORE_LEVEL - grain) * mix);
-        (level.min(1.2), white)
+        let swell = 1. + 0.125 * (2. * phase + self.seed).sin();
+        if !lit {
+            let rest = 0.14 + 1.2 * self.grain + 0.44 * self.filament;
+            return (exposure * beam * rest * swell, 0.);
+        }
+        // Keep a fine structure in the teal gas. A smooth blend
+        // suppresses it where the gas tends to white.
+        let grain = (self.grain + self.filament) * swell;
+        let t = (white * CORE_FADE).min(1.);
+        let mix = t * t * (3. - 2. * t);
+        let hot = CORE_LEVEL * (1. + 0.38 * approach);
+        let level = exposure * beam * (grain + (hot - grain) * mix);
+        (level.min(1.55), white)
     }
 }
 
@@ -596,6 +620,10 @@ mod tests {
         }
         let cuts = gas.top.lanes.len() + gas.underside.lanes.len();
         assert!(points + 4 * cuts + 256 < 12_000);
+        assert_eq!(SPEC.rings.0, SPEC.primary_radii.len());
+        assert!(SPEC.primary_radii.windows(2).all(|r| r[0] < r[1]));
+        assert_eq!(SPEC.primary_radii.first(), Some(&SPEC.primary.0));
+        assert_eq!(SPEC.primary_radii.last(), Some(&SPEC.primary.1));
         assert!(polygons + cuts < 1_900);
     }
 

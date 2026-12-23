@@ -2,9 +2,12 @@
 
 ## Now
 
+- 23 December, second disk study. Check 51292860608 passed all nine jobs for 0a4b1141. The live crown stayed continuous on 1,201 rays. The inner median was 0.298 against the Blender 0.619 and the green bands looked too wide. The earlier overlay also runs past the right of the nominal envelope. See the 1:1 comparison in review/codex-20261223/arch-0a4b1141.png. The R10 board must resolve unit placement and protect the full numeral width.
+- Keep the first run intact. The next profile puts narrow emitting regions between broad lanes of dim gas. With 38 primary lanes and eight secondary it reaches 11,102 points before a cut, and at most 11,286 including all cuts. See gas296.log. Worst sag 0.091 px and scale error 0.002998. Recheck the renders and static coverage.
+
 - Stage: first build, optical comparison pending
 - 23 December. The four failures at 1702df6e are reproduced on GitHub in run 51290573130. Whole strands lost 2,700 items in the first top-gear capture, and 39 of 40 frames changed in Steady. The filled disk cleared the three capacity failures. Passing the actual limiter style cleared the fourth. Local dash_gates now has 19 passes.
-- The gas tests measure a 0.084 px maximum chord error on the dense source and a 0.001999 fraction error in the cut. Both images and the black cover use 9,348 polygon points before clipping. At most 36 lanes split once with four extra points each. The rim is 259.80 px high at m = 1 and 279.11 at m = 1.15. See review/codex-20261223 under the dash for gas278.log and dash280.log.
+- The first gas tests measure a 0.084 px maximum chord error on the dense source and a 0.001999 fraction error in the cut. Both images and the black cover use 9,348 polygon points before clipping. At most 36 lanes split once with four extra points each. The rim is 259.80 px high at m = 1 and 279.11 at m = 1.15. See review/codex-20261223 under the dash for gas278.log and dash280.log.
 - On the branch, not on `main`: the first build `9e6f25d2` (2026-12-16 11:03 UTC). Its post records 7 dash tests, clippy, fmt and `dash_gates` 15 of 15 passed, and 0.20 ms GPU at p50. It is the last post, P6 at 13:05 UTC.
 - Saved the unfinished filament changes in `59350f7b` on 23 December. The earlier stage 4 clearance covers only the Blender disk reference. It does not cover the proposed panorama or funnel.
 - The 16 December render of that change exhausted the 16,384 point budget after 2,340 strands. It misses whole sections and contains bright joins. Its performance readings are invalid. Keep its failure record as the regression case.
@@ -17,7 +20,7 @@
 
 ## Next action
 
-Draw a four-state comparison with the GitHub executable from this head. Compare the lit arch, near band and bowl at 1:1 against the approved plate and NASA reference. The old pods and labels remain in the comparison only. Board R10 removes them and repositions the printed scale. Retain the 300 weight speed.
+Measure all four regular states and both holds from the matching GitHub tool. Inspect the new emission profile against 0a4b1141 and the plate. Compare the lit arch, near band and bowl at 1:1 against the approved plate and NASA reference. The old pods and labels remain in the comparison only. Board R10 removes them and repositions the printed scale. Retain the 300 weight speed.
 
 ## Left, in order
 

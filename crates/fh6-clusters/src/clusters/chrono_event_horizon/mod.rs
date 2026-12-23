@@ -59,12 +59,59 @@ const M_POD_PATH: f32 = 1.15;
 /// so the hole grows into a disk of fixed size.
 const R_OUT_M1: f32 = 10.81;
 
+// Broad faint lanes alternate with thin emission peaks. Outside the hot
+// inner radii, a typical 0.06 r_s crest projects to about one pixel at
+// the crown. The Page-Thorne flux and the orbit use the physical radius.
+// Keep the R9 overlay's physical contour at 3 + 19 * 9.02 / 28.
+const RADII: &[f64] = &[
+    3.0,
+    3.105,
+    3.38,
+    3.59,
+    3.785,
+    3.92,
+    4.04,
+    4.115,
+    4.39,
+    4.425,
+    4.7,
+    4.79,
+    5.23,
+    5.29,
+    5.43,
+    5.49,
+    5.97,
+    6.04,
+    6.33,
+    6.49,
+    6.525,
+    7.07,
+    7.18,
+    7.44,
+    7.495,
+    7.97,
+    8.02,
+    8.25,
+    8.75,
+    8.81,
+    9.120_714_285_714_286,
+    9.34,
+    9.665,
+    10.29,
+    10.385,
+    10.77,
+    11.465,
+    11.52,
+    12.02,
+];
+
 /// The disk tables' inputs (§12 #1, #7): the primary annuli reach r_out at the smallest m.
 const SPEC: DiskSpec = DiskSpec {
     inclination_deg: 84.0,
     primary: (3.0, 12.02),
     secondary: (3.0, 6.0),
-    rings: (29, 9),
+    rings: (RADII.len(), 9),
+    primary_radii: RADII,
     phis: 8192,
     doppler_p: 0.512,
 };

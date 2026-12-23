@@ -45,3 +45,9 @@ Preserved the unfinished subdivision and soft light changes as 59350f7b and sync
 ### 2026-12-23 · Continuous lensed disk
 
 GitHub check 51290573130 at 1702df6e failed four dashboard gates. The first high-rev top-gear frame dropped 2,700 items. Three of those gates passed after replacing the strands in mod.rs with the shared contours in gas.rs. The fourth revealed a separate issue. Steady was reaching the old lamps as the Breath setting. Send the full limiter style instead. All 19 local gates then passed. The 11 tests of this instrument include the measured sag, the rev cut, the static light level and the true outer edge at two masses. See gas278.log, dash279.log, dash280.log and 1702df6e-exes.log under review/codex-20261223. The visual comparison and R10 decision remain open.
+
+### 2026-12-23 · Emission profile
+
+The first complete geometry at 0a4b1141 passed all nine jobs on GitHub. At the reference inclination, probe_arch.py measured 99.934 percent of the live left arch over 0.02 but the white core had a median of 0.298. The nominal Blender disk measured 83.086 percent and 0.619. The two masses differ. See 0a4b1141-arch.json and arch-0a4b1141.png. The proof had four normal states and both holds. No timing result is claimed from the light lane.
+
+Use distinct physical radii for the thin emission peaks and their dim surrounds. On the first try the fixed R9 lights moved to a closer contour and the span was 726.71 px, below the 730 px minimum. Restored their exact reference radius. The 11 tests pass with 684 panels, 11,102 points before clipping and a maximum of 11,286 with cuts. See gas295.log and gas296.log. The final light layout is still a design question for R10.

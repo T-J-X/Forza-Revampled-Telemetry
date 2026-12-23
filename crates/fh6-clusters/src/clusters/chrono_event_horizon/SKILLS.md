@@ -51,7 +51,7 @@ The falling knot: worked out from the last stable orbit (E² = 8/9, L² = 3 r_s�
 
 ## Reuse
 
-The disk in five steps. The counts were computed on 2026-12-22 for m = 1.15.
+The disk in five steps. The 22 December estimates below describe the original plan. For the second optical study, the 38 primary lanes have a mix of faint and bright widths. The 8 secondary lanes retain their old spacing. At most 684 polygons before the rev cut, 11,102 points including the cover. The maximum with the cuts is 11,286.
 
 1. `Disk::build`: on each radius place the points so that no chord is more than 0.1 px off the curve. That takes 64 to 131 points per outline, not 360, and no facet shows. A screen angle a gives the orbit angle by tan φ = tan a ÷ cos i.
 2. A lane is the area between two outlines. Cut it into `Shape::Polygon` pieces of 8 chords, 18 points: the shader walks all points of a polygon for each pixel of its box. The 28 lanes and the 8 of the second image make about 470 pieces and 8,400 points.
@@ -59,7 +59,7 @@ The disk in five steps. The counts were computed on 2026-12-22 for m = 1.15.
 4. `BlendMode::Add` between neighbours, so that a shared edge leaves no dark seam. The near band's black cover goes under them in normal blend.
 5. Cut every piece at s = the rpm share: lit on one side, rest on the other.
 
-The kit holds 16,384 points and 2,048 paints in a frame (`crates/fh6-kit/src/scene.rs`) and drops the rest; `dash_gates` fails on one dropped item. At 1702df6e the incomplete strand version exhausted the point buffer. With filled polygons, gas.rs takes 8,192 samples per orbit during setup and releases those dense tables when the 571 pieces are ready. The upper bound with all 36 cuts and the near band cover is 9,492 points for the gas. An individual piece uses no more than 18 and a horizontal gradient of eight stops. The limiter style comes from FrameInput so Steady stays constant at rest.
+The kit holds 16,384 points and 2,048 paints in a frame (`crates/fh6-kit/src/scene.rs`) and drops the rest; `dash_gates` fails on one dropped item. At 1702df6e the incomplete strand version exhausted the point buffer. With filled polygons, gas.rs takes 8,192 samples per orbit during setup and releases those dense tables when the contours are ready. The first study used 571 pieces and its upper bound was 9,492 points. An individual piece uses no more than 18 and a horizontal gradient of eight stops. The limiter style comes from FrameInput so Steady stays constant at rest.
 
 - `lens.rs` holds the solver: the disk images, the flux and the outline.
 - `common::HeroGear`, `TabularSpeed`, `label::logo_zone`, `gball::felt_force`; `common::glass_plate::dimming_pad` so that the shadow reads with the scrim at 0%. `ShiftLights` goes out with the pods.
@@ -83,6 +83,6 @@ cargo run --release -p visual-review -- flash <render folder>\ChronoEventHorizon
 ## Gaps
 
 - The kit has no long strip with a width and a light per point, and a mesh has one colour. The five steps go round that; the seams and the GPU cost of so many polygons are not tried yet.
-- `visual-review unwrap` follows circles only. To measure a lane along the arch you need a script that unrolls the picture with the tables of `lens.rs`.
+- `visual-review unwrap` follows circles only. Use `probe_arch.py` under review/codex-20261223. It independently integrates the rays at 64 nodes and reads the untouched full-size frames in linear light. The 30° to 150° sweep has 1,201 rays.
 - Two constants are guesses: 0.25 orbit units per metre and 0.4 s for the falling knot. Judge both on the film.
 - No capture from the real game proves the sign of the yaw rate or the rear slip angle.
