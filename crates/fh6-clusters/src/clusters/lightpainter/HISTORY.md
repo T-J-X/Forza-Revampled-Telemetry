@@ -36,3 +36,6 @@ The SDXL asphalt with a repainted seam was rejected for shards and repeats. Seve
 
 ### 2026-12-22 · The camera, the light and the road in Rust; the kit's ribbon
 `lens.rs` looks round for the most unbroken road (never under 88 m, never faster than 60 degrees a second), `shots.rs` keeps the light of every node, `light.rs` holds the board's sums against its own numbers, `road.rs` lays the places of the road out in the picture. Drawn as polygons the road cost about three times as much as strips do, so the kit gets `Painter::ribbon` (draft PR 278, with the coordinator's yes of 22:09 UTC).
+
+### 2026-12-23 · Guard stones as split masonry
+The first Blender render of the guard stones was thrown out: the walls cut from the rubble pictures lay beside their own mirror image, and the relief (35 mm) was too flat for the photo's low light. On the benchmark photo a stone is about 0.35 m long and turns one bright and one dark side to the lamps (contrast 0.41). `masonry.rs` now builds every wall from split stones with a lean, a break and joints up to 0.1 m deep, chosen from 72 tries lit on the processor; the eight walls come to 0.36 to 0.38. The viewfinder's corners follow the round corners of the black glass in all three layouts. Evidence: `D:\FH6\dashes\lightpainter\lookdev\rubble\`, `lookdev\post_guard_stones.png`.

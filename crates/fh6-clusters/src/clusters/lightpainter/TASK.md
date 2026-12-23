@@ -4,14 +4,14 @@
 
 - Stage: plates, with the code that touches no plate beside them.
 - Board R3 passed R0 on 2026-12-22 at 07:58 UTC. R3.2 has its corrections and rulings 142 and 143, and orch-apple-vision asked for no new R0 (22:09 UTC). R3.3 adds stones measured on the benchmark photo, TJX's own logo, the black glass under the dash and the viewfinder's corners as a choice: `D:\FH6\dashes\lightpainter\boards\R3\out33\`.
-- The recipe (`tools/asset-forge/src/recipes/lightpainter/`) is finished and its seven ComfyUI pictures are chosen. The first look test (stones and viewfinder) waits for the card.
-- The kit's ribbon, a strip with a width, a texture place and a tint for each point, is draft PR 278 from `claude/kit-ribbon`. This dash is built on it and merges after it.
+- The recipe (`tools/asset-forge/src/recipes/lightpainter/`) is finished and its seven ComfyUI pictures are chosen. The first look test (stones and viewfinder) waits for the card. The stones' first render was thrown out on 2026-12-23: mirrored boulders, too flat. `masonry.rs` now builds split stones after the photo's grain.
+- The kit's ribbon, a strip with a width, a texture place and a tint for each point, is PR 278 from `claude/kit-ribbon`. The coordinator read it on 2026-12-23 (00:19 UTC) without a finding and takes it into the shared train (PR 243): push nothing more to that branch. Still owed: its times with `--alone` in the text of PR 278, by 12:00 UTC.
 - Code with its tests: `trail.rs`, `odometer.rs`, `stops.rs`, `film.rs`, `lens.rs`, `shots.rs`, `light.rs`, `road.rs`. `mod.rs` still draws the scaffold.
 - No figure or letter goes into a plate and no new font is chosen until `D:\FH6\orchestrators\reviewers\modern\MODERN.md` is there (BRIEFING.md, section 6).
 
 ## Next action
 
-When the look test has run: look at the stones beside the photo and at the viewfinder beside TJX's film at 1:1, give the corners a rounded outer edge of 36 px that follows the black glass, then send the film sheet to Lead · Design and the plates to Asset check. While the card is busy: draw the road from `road.rs` as ribbons. The lamp lines take the Screen blend, everything else Normal: nine states of the drawing model come closer to the board that way (`D:\FH6\dashes\lightpainter\boards\R3\kit33s\`), and stop light with Screen under the asphalt turns the road mint green.
+When the look test has run: look at the stones beside the photo and at the viewfinder beside TJX's film at 1:1, then send the film sheet to Lead · Design and the plates to Asset check. While the card is busy: draw the road from `road.rs` as ribbons (`strips.rs`), with a table of the places in `road_atlas.json` that a test holds against the file. The lamp lines take the Screen blend, everything else Normal: nine states of the drawing model come closer to the board that way (`D:\FH6\dashes\lightpainter\boards\R3\kit33s\`), and stop light with Screen under the asphalt turns the road mint green.
 
 ## Left, in order
 
