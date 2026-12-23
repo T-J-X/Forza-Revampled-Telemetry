@@ -5,7 +5,8 @@
 //! The proportions are measured on Polyphony's own stills (`gt7_cockpit_pro/research/references`,
 //! `ref_01` and `ref_04`, at eight times their size): a digit is 1.28 times as wide as it is high, its
 //! stroke 0.155 to 0.165 of the height, its outer corners 0.18, and two digits of the speed stand
-//! 1.56 heights apart. The 1 keeps to the right of its cell.
+//! 0.28 heights apart. The 1 is narrow and keeps to the right of its cell. The game leaves the rest
+//! of that cell empty, so 118 reads 1 18 there; here only the last digit has a whole cell.
 //!
 //! Every length below is in heights of the digit; `x` runs from the left edge of its cell, `y` from
 //! its top.
@@ -14,8 +15,8 @@ use fh6_kit::{vec2, Cap, Color, Painter, Rect, Shape, Vec2};
 
 /// Width of a digit.
 pub const WIDTH: f32 = 1.28;
-/// From one digit of a number to the next.
-pub const PITCH: f32 = 1.56;
+/// The air between two digits of a number.
+const AIR: f32 = 0.28;
 /// Stroke of the speed, and of the gear, which GT7 draws a little heavier.
 pub const SPEED_STROKE: f32 = 0.155;
 /// See [`SPEED_STROKE`].
@@ -30,8 +31,9 @@ const CORNER: f32 = 0.18;
 const OVER: f32 = 0.3;
 /// Points of a rounded corner.
 const ARC: usize = 7;
-/// Points of the longest stroke: the 2 with its four corners.
-const MAX: usize = 36;
+/// Corners of the longest stroke, its two ends included, and the points they become at most.
+const CORNERS: usize = 8;
+const MAX: usize = CORNERS * ARC;
 
 /// A corner of a stroke's centre line: where it lies and how round it is.
 type Corner = (f32, f32, f32);
@@ -49,10 +51,10 @@ pub struct WideStyle {
     pub color: Color,
 }
 
-/// The width of a number of `cells` digits in heights.
+/// The room any number of `cells` digits needs, in heights.
 #[must_use]
 pub fn number_width(cells: u8) -> f32 {
-    f32::from(cells.max(1) - 1) * PITCH + WIDTH
+    f32::from(cells.max(1) - 1) * (WIDTH + AIR) + WIDTH
 }
 
 /// The width of `label` (a gear: `R`, `N`, `1` to `10`) in heights, `None` for any other text.
@@ -77,13 +79,20 @@ pub fn label(p: &mut Painter<'_>, at: Vec2, label: &str, style: &WideStyle) {
     }
 }
 
-/// Draws the whole number `value` with at most `cells` digits, its top right corner at `at`.
+/// Draws the whole number `value` with at most `cells` digits, its top right corner at `at`. The
+/// last digit has a whole cell, so counting moves nothing; a 1 before it takes only its own width.
 pub fn number(p: &mut Painter<'_>, at: Vec2, value: i64, cells: u8, style: &WideStyle) {
     let mut left = value.unsigned_abs();
+    let mut right = 0.0;
     for i in 0..cells.max(1) {
-        let digit = char::from(b'0' + (left % 10) as u8);
-        let x = (f32::from(i) * PITCH + WIDTH) * style.cap;
-        glyph(p, at - vec2(x, 0.0), digit, style);
+        let digit = (left % 10) as u8;
+        glyph(
+            p,
+            at - vec2((right + WIDTH) * style.cap, 0.0),
+            char::from(b'0' + digit),
+            style,
+        );
+        right += AIR + if digit == 1 && i > 0 { ONE_WIDTH } else { WIDTH };
         left /= 10;
         if left == 0 {
             break;
@@ -220,11 +229,13 @@ fn glyph(p: &mut Painter<'_>, at: Vec2, c: char, style: &WideStyle) {
                 true,
                 false,
             ),
-            'N' => pen.open(
-                &[(l, 1.0 + o, 0.0), (l, t, 0.0), (r, b, 0.0), (r, -o, 0.0)],
-                false,
-                false,
-            ),
+            'N' => {
+                pen.open(&[(l, -o, 0.0), (l, 1.0 + o, 0.0)], false, false);
+                pen.open(&[(r, -o, 0.0), (r, 1.0 + o, 0.0)], false, false);
+                // From corner to corner, past both ends.
+                let (x, y) = ((r - l) * o, o);
+                pen.open(&[(l - x, -y, 0.0), (r + x, 1.0 + y, 0.0)], false, false);
+            }
             'R' => {
                 pen.open(
                     &[(l, 1.0 + o, 0.0), (l, t, k), (r, t, k), (r, 0.60, k), (l, 0.60, 0.0)],
@@ -260,7 +271,7 @@ impl Pen<'_, '_> {
         // same width covers it.
         let half = (self.width * 0.5 - self.grow) / self.cap;
         let n = corners.len();
-        let mut line = [(0.0, 0.0, 0.0); 8];
+        let mut line = [(0.0, 0.0, 0.0); CORNERS];
         if n < 2 || n > line.len() {
             return;
         }
@@ -388,8 +399,8 @@ mod tests {
 
     #[test]
     fn neighbours_in_a_number_never_touch() {
-        let air = PITCH - WIDTH;
-        assert!(air > SPEED_STROKE, "digits stand {air} apart");
-        assert!(ONE_WIDTH < WIDTH && CORNER * 2.0 < 1.0);
+        const { assert!(AIR > SPEED_STROKE) };
+        const { assert!(ONE_WIDTH < WIDTH && CORNER * 2.0 < 1.0) };
+        assert!((number_width(3) - 4.4).abs() < 1e-3, "{}", number_width(3));
     }
 }
