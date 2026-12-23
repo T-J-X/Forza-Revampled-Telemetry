@@ -28,9 +28,7 @@ const STEP: f32 = 2.0;
 
 /// The width of the metal and of the wall inside it, by the degrees round the nearer dial from
 /// 12 o'clock towards the display's end: both swell into the corners, so the light runs along them.
-const WIDTHS: [(f32, [f32; 2]); 12] = [
-    (-60.0, [16.0, 5.0]),
-    (-20.0, [17.0, 5.0]),
+const WIDTHS: [(f32, [f32; 2]); 10] = [
     (0.0, [17.5, 5.0]),
     (45.0, [23.5, 19.0]),
     (90.0, [27.0, 8.0]),
@@ -94,8 +92,8 @@ const FAR: f32 = 135.0;
 const LIP_AT: [f32; 2] = [217.4, 222.3];
 const LAND_END: f32 = 230.4;
 pub(super) const HOLE: f32 = 233.4;
-/// The small gauge in the rim's open foot: where it ends (degrees either side of 6 o'clock), its three
-/// inner marks, and the rod its light stands on: its middle and its half width.
+/// The small gauge in the rim's open foot: where it ends (degrees either side of 6 o'clock), its marks,
+/// each with its half width in degrees, and the rod its light stands on: its middle and its half width.
 const GAUGE: f32 = 32.8;
 const MARKS: [(f32, f32); 5] = [(-GAUGE, 0.50), (-16.4, 0.30), (0.0, 0.42), (16.4, 0.30), (GAUGE, 0.50)];
 const ROD_AT: [f32; 2] = [221.0, 2.75];
