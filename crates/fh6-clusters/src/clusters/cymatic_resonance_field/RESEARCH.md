@@ -328,7 +328,7 @@ The dash therefore uses route (b), plus a small route (a):
 | Rotary | 1000 / 9000 | (2,0) | 1280, 1950, 2941, 3896, 4983, 6332, 6784, 7864 | 452 | 9 |
 | EV | 0 / 16000 | (2,0) | 2275, 3467, 5228, 6926, 8859, 11258, 12061, 13980 | 803 | 9 |
 
-Every inner band is wider than the 120 rpm hysteresis plus the roughly 50 rpm limiter bounce; the diesel's 226 rpm is the tightest. The cylinder count never enters the mapping, so V12 freeze limits, EV pole pairs and rotaries need no special case. The optional Hz label is the only thing that would read `num_cylinders`, and it is not used (§11, the 97% rule).
+Since board r1.3 a figure holds until the revs are 3 % past its border, 60 rpm at least, so no border flickers on the roughly 50 rpm of a limiter bounce: up and down lie 120 rpm apart or more. No figure is skipped either: the diesel's narrowest band, 226 rpm, still shows for 233 rpm while the revs rise and for 219 while they fall. The cylinder count never enters the mapping, so V12 freeze limits, EV pole pairs and rotaries need no special case. The optional Hz label is the only thing that would read `num_cylinders`, and it is not used (§11, the 97% rule).
 
 **Emitter aliasing (spoke spacing on screen).** Neighbouring nodal diameters come closer than 6 px only inside r/a < 0.044 for m = 6 in the cockpit (72°), and r/a < 0.057 in the hood (78°). That lies inside the quiet centre, where the sand is a uniform pile (resting fraction 0.35 at Γ 20 for (6,0)), and the centre nut covers r/a < 0.06. So no spoke moiré reaches the screen. Each grain is at least 2 px across before the tilt, and the tilt only shortens the vertical axis.
 

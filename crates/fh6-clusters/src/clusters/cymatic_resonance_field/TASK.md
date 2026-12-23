@@ -20,7 +20,9 @@
    - Run the recipe's `--only sand_figures` once more (no card), because the job writes the sand sheets with the old light.
    - Fit the three flags of each view (`LAMPS_ON_RIM`, `ABOVE_ON_RIM`, `BELOW_ON_RIM`) to the lip's light by angle: upper left .30, front left .12, lower right .03 to .04. That only joins cached renders again.
    - Gate, 1:1 and 3x, the six states composed with the board's lights, glance, static, flash; the sheet beside TJX's film; then the row to Asset check with FG1 to FG12.
-2. **The cluster draws r1.3 without a plate:** layout, brand rule, sand in the ring's light, throw and hops. Render the stills, look at the mirrored figure (x-scale -1), and measure the CPU cost of the flying grains (two places for each of 2,400 grains; the dash's share is 0.3 ms). The rev numerals stand 22 px from the lip, on the board 24: there the "1" leaves the envelope by 1 px. Move them in Penpot too when the real plate goes under the board.
+2. **The cluster draws r1.3 without a plate**, and its stills of 2026-12-23 00:07 UTC were looked at 1:1 (`renders\2026-12-23_r1.3_code\`): layout, colours, the ring on the bars and the mirrored figure are right. They showed two faults, both fixed in `3c280074`: specks of the neighbouring picture beside the plate (the picture is clipped now), and soft sand a third too dark (the kit takes the half-size copy of a picture drawn under a squash; the tinted parts are polygons in the picture's own pixels now). The flying grains' maths takes 0.03 ms a frame, measured alone; the live bench has to confirm the whole. Next: the stills again, and the limiter's and the bars' contrast at the glance.
+3. **The hood over a light bonnet** (Lead · Design's point 10): bare, the gear reads 1.3:1 there. Asked on 2026-12-23 00:22 UTC (`mail\lead-design.md`): the cockpit's pane of smoked glass in the hood too, 1,088 x 396 px at 88 % black, where gear and speed read 16.2:1 and MPH 4.8:1. After a yes: a panel on the Penpot page, then the code.
+4. **Ready for the plates' pass:** the cockpit's pane comes from the kit through a `pane(..)` row in `binnacle.rs`, with its light-to-dark edge (`docs/design/SCRIM_FIT.md` §2c); that row needs the dash's goldens. The rev numerals stand 22 px from the lip, on the board 24: move them in Penpot when the real plate goes under the board.
 
 ## Left, in order
 
@@ -62,6 +64,7 @@ Done when: the on/off box measures at most 42 px on its longest side in both vie
 Lane: none
 Go through the 34 findings of issue 106: fix, or mark as replaced by r1.2 or r1.3. Log in `RESEARCH.md`: tilt, sizes, 14,000 grains, the grains sown again, no bow mark, no throttle sharpness, no road hop, no post under the plate, 1024 px sand master. Add the housing section.
 Done when: each finding has its line, and sections 11 and 18 match the code.
+- Written on 2026-12-23: `RESEARCH.md` sections 19 (departures), 20 (the reuse plan as carried out) and 21 (housing). Left: F7, F20 and the other code findings read once more against the new code; F31 is the goldens.
 - Done: no
 
 ### 7. Verify
