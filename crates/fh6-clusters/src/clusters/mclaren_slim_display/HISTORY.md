@@ -115,3 +115,9 @@ The seat in 254d5b39 matched at every station and all nine GitHub checks passed.
 GitHub passed the revised seat in ac18fab0. Studio 1 softened the cover reflection but left the car and the lower trim too flat. The next study tests a lower key and two finishes. The approved pearl drive is 0.50 across all layouts.
 
 The growing Sport sector and the first two strip emitters now use 55 percent light before shift. The steady limiter uses 60 percent of peak. The last build frame is held against the shift at 96 mph in adjacent58. All four pairs passed the area check. With the two red factory palettes the recorded commands matched the reference across three phases on Sport, Track and Folded. All 60 local tests and Clippy passed. The folded red contrast needs another check on the final plate.
+
+## 23 December 2026, controls for the glass and the dimmed cockpit
+
+The dark gap in the folded strip depends on both adjacent surfaces. In the test before the cue, the wide red zone read 1.9. Omitting the upper return gives 2.7 and omitting the white sweep gives 3.2. Lowering the emitter makes the measurement count the brighter white. The lamp stays in its approved position and uses the Track dye. Check the red against the black above and report the wider box separately in the first complete render.
+
+Sport and compact were placed over both standard 73 percent cockpit photos with and without the surround. On those boards the gear and speed read 8.7 and 12.7 in Sport, 9.9 and 16.5 in compact. The current d92c29bb cover was checked independently in the McLaren cockpit. All 720 configurations preserved its layout, seat and over 90 percent geometric coverage at the measured dial edges. The far right edge of the Skyline warning box reaches 93.06 percent. Message 457 identifies the exact coordinates for Scrim. No change to shared code.
