@@ -498,9 +498,9 @@ impl DriftGlass {
         let style = LogoStyle {
             tint: color,
             text: Paint::Solid(color),
-            font: self.faces.label,
             cap: cap_of(p, self.faces.label, g.logo_size),
             tracking: LOGO_TRACKING,
+            ..LogoStyle::new(self.faces.label)
         };
         // The width logo::draw will use, so the mark ends on the zone's right edge.
         let image = if name_mode { None } else { shown.image };

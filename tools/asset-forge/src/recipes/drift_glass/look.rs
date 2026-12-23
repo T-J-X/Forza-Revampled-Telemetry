@@ -140,7 +140,7 @@ pub struct Develop {
 impl Default for Develop {
     fn default() -> Self {
         Self {
-            expose: 0.5,
+            expose: 1.0,
             knee: 0.12,
             cap: 0.34,
             sharpen: 0.35,
@@ -212,16 +212,16 @@ impl Default for Look {
                     // The key: a crisp outer border, the inner one fades towards the roof's middle.
                     Pane {
                         x: [-0.62, -0.30],
-                        y: [-2.2, 2.2],
-                        soft: [0.03, 0.30, 0.5],
-                        light: 3.6,
-                        tint: [1.0, 0.992, 0.98],
+                        y: [-3.0, 3.0],
+                        soft: [0.03, 0.30, 2.2],
+                        light: 3.8,
+                        tint: [0.985, 0.993, 1.0],
                     },
                     // A narrower, cooler one on the other side.
                     Pane {
                         x: [0.36, 0.54],
-                        y: [-2.2, 2.2],
-                        soft: [0.12, 0.03, 0.5],
+                        y: [-3.0, 3.0],
+                        soft: [0.12, 0.03, 2.2],
                         light: 1.7,
                         tint: [0.86, 0.93, 1.0],
                     },
@@ -233,7 +233,7 @@ impl Default for Look {
                     lead: -135.0,
                     back: 0.4,
                     light: 12.0,
-                    tint: [1.0, 0.992, 0.98],
+                    tint: [0.985, 0.993, 1.0],
                 }],
                 air: 0.05,
             },

@@ -371,13 +371,13 @@ fn material(look: &Look, finish: Finish, lamps: Lamps) -> Mat {
         // Two lobes: graphite flake under a hard lacquer. The base stays dark, so the lines of light
         // in the lacquer carry the shape.
         Finish::Paint => Mat::new("metal", "dg_paint")
-            .color([0.13, 0.137, 0.157])
+            .color([0.11, 0.116, 0.134])
             .rough(0.28)
             .set("metallic", 0.8)
             .set("coat", 1.0)
             .set("coat_rough", 0.02),
-        Finish::Forged => forged(0.12, "dg_forged"),
-        Finish::Roof => forged(0.08, "dg_roof"),
+        Finish::Forged => forged(0.065, "dg_forged"),
+        Finish::Roof => forged(0.05, "dg_roof"),
         Finish::Satin => mat::matte([0.014, 0.014, 0.016]).rough(0.46).named("dg_satin"),
         // The cage and the pillars stand before the light, so they keep their shapes.
         Finish::Glass if lamps == Lamps::Cabin => mat::emissive([1.0; 3], 1.0).named("dg_glass"),
@@ -385,10 +385,12 @@ fn material(look: &Look, finish: Finish, lamps: Lamps) -> Mat {
             .color([0.004, 0.005, 0.007])
             .rough(0.04)
             .named("dg_glass"),
-        // Behind the glass, so it carries the glass's own reflection too.
+        // Behind the glass, so it carries the glass's own reflection too, and none of its own: with
+        // one the tubes read as strips of tape.
         Finish::Cage => Mat::new("dielectric", "dg_cage")
             .color([0.016, 0.016, 0.018])
             .rough(0.5)
+            .set("spec", 0.0)
             .set("coat", 1.0)
             .set("coat_rough", 0.0),
         Finish::Void => mat::matte([0.002, 0.002, 0.002])
@@ -601,7 +603,7 @@ fn on_the_car(src: &Img, car: &Img, look: &Look) -> Img {
     let lit = develop(&lit, look.ring, look.scale);
     Img::from_fn(lit.w, lit.h, 1, |x, y| {
         let c = |ch: usize| img::srgb_decode(lit.get(x, y, ch));
-        [img::srgb_encode(img::luma(c(0), c(1), c(2))), 0.0, 0.0, 1.0]
+        [img::srgb_encode(luminance([c(0), c(1), c(2)])), 0.0, 0.0, 1.0]
     })
 }
 
@@ -960,11 +962,10 @@ fn kerb_streak(plate: &Img) -> Img {
         for x in 0..w {
             let (rgb, a) = columns[x];
             let near = &columns[x.saturating_sub(SPREAD)..(x + SPREAD + 1).min(w)];
-            let light = |c: [f32; 3]| img::luma(c[0], c[1], c[2]);
             let (sum, weight) = near
                 .iter()
-                .fold((0.0, 1e-4), |(s, n), (c, a)| (s + light(*c) * a, n + a));
-            let k = (1.0 + STRETCH * (light(rgb) / (sum / weight).max(1e-4) - 1.0)).clamp(0.6, 1.5);
+                .fold((0.0, 1e-4), |(s, n), (c, a)| (s + luminance(*c) * a, n + a));
+            let k = (1.0 + STRETCH * (luminance(rgb) / (sum / weight).max(1e-4) - 1.0)).clamp(0.6, 1.5);
             for (ch, v) in rgb.into_iter().enumerate() {
                 out.set(x, row, ch, img::srgb_encode(v * k));
             }
@@ -982,7 +983,7 @@ fn roads(src: &Img) -> (Img, Img) {
     let small = img::box_down(src, 4);
     let lum = |x: usize, y: usize| {
         let c = |ch: usize| img::srgb_decode(small.get(x, y, ch));
-        img::luma(c(0), c(1), c(2))
+        luminance([c(0), c(1), c(2)])
     };
     let (w, h) = (small.w, small.h);
     let mut sum = 0.0_f64;
@@ -1045,6 +1046,11 @@ fn roll_off(y: f32, knee: f32, cap: f32) -> f32 {
     knee + span * (1.0 - (-(y - knee) / span).exp())
 }
 
+/// Rec. 709 luminance of linear light ([`img::luma`] takes encoded values).
+fn luminance([r, g, b]: [f32; 3]) -> f32 {
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
 /// Turns a 16-bit render into its runtime plate: exposure and highlight roll-off on the master,
 /// the reduction to 1 px per 4K px in linear light, and an unsharp pass on the colour (the
 /// outline's coverage is left as it is).
@@ -1056,7 +1062,7 @@ fn develop(src: &Img, d: Develop, scale: f32) -> Img {
     }
     for px in lit.data.chunks_exact_mut(4) {
         let lin = [px[0], px[1], px[2]].map(|v| img::srgb_decode(v) * gain);
-        let y = img::luma(lin[0], lin[1], lin[2]);
+        let y = luminance(lin);
         let k = if y > d.knee {
             roll_off(y, d.knee, d.cap) / y
         } else {
@@ -1116,7 +1122,7 @@ fn cabin(src: &Img, scale: f32) -> Img {
         .map(|i| {
             let c = |ch: usize| img::srgb_decode(small.get(i % w, i / w, ch.min(small.c - 1)));
             let cover = if small.c == 4 { small.get(i % w, i / w, 3) } else { 1.0 };
-            img::luma(c(0), c(1), c(2)) * cover
+            luminance([c(0), c(1), c(2)]) * cover
         })
         .collect();
     let deep = (0..3).fold(v.clone(), |f, _| img::box_blur_wrap(&f, w, h, 7));
@@ -1165,7 +1171,7 @@ impl Levels {
             .filter(|px| px.len() < 4 || px[3] > 0.5)
             .map(|px| {
                 let c = |i: usize| img::srgb_decode(px[i.min(px.len() - 1)]);
-                img::luma(c(0), c(1), c(2))
+                luminance([c(0), c(1), c(2)])
             })
             .collect();
         l.sort_by(f32::total_cmp);
@@ -1267,7 +1273,7 @@ mod tests {
         let at = |k: &str| m[k].as_f64().unwrap();
         // The brightest flake: white in the layout, a tenth of that in the picture Blender gets.
         let white = at("dark") + (at("light") - at("dark")) * f64::from(RELIEF);
-        assert!((white - 0.12).abs() < 1e-3, "{white}");
+        assert!((white - 0.065).abs() < 1e-3, "{white}");
         let dir = std::env::temp_dir().join(format!("drift_glass_flakes_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let src = dir.join("layout.png");
@@ -1372,7 +1378,7 @@ mod tests {
         assert_eq!(fast.w, plate.w);
         let level = |x: usize, y: usize| {
             let c = |ch: usize| img::srgb_decode(fast.get(x, y, ch));
-            img::luma(c(0), c(1), c(2))
+            luminance([c(0), c(1), c(2)])
         };
         for x in 4..56 {
             let column: Vec<f32> = (0..fast.h).map(|y| level(x, y)).collect();
@@ -1465,6 +1471,15 @@ mod tests {
         let level = |x, y| img::srgb_decode(out.get(x, y, 0));
         assert!((0..64).all(|i| level(i % 8, i / 8) <= d.cap + 1e-3));
         assert!(level(0, 0) < 1e-3);
+        // A highlight rolls off by its light, not by its encoded value.
+        let bright = img::srgb_encode(0.2 * STOPS.exp2());
+        let plate = develop(
+            &Img::from_fn(4, 4, 4, |_, _| [bright, bright, bright, 1.0]),
+            Develop { sharpen: 0.0, ..d },
+            1.0,
+        );
+        let want = roll_off(0.2, d.knee, d.cap);
+        assert!(want < 0.19 && (img::srgb_decode(plate.get(1, 1, 0)) - want).abs() < 1e-3);
         assert!((roll_off(0.1, d.knee, d.cap) - 0.1).abs() < 1e-6);
         assert!(roll_off(50.0, d.knee, d.cap) <= d.cap);
     }

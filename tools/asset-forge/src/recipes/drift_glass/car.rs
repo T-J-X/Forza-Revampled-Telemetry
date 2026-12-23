@@ -493,10 +493,10 @@ fn edge(d: f64, r: f64) -> f64 {
 // ---------------------------------------------------------------------------------------------
 
 /// Half the gap between two panels. Thin on purpose: one car px is 13 mm, a real gap is 4 mm, and a
-/// line of 2 px reads as ink at the dash's own size (look test 1).
+/// line of 2 px reads as ink at the dash's own size (look test 1). A panel ends sharp at it: a real
+/// edge is 2 mm round, and any rounding the mesh can hold mirrors the whole studio, so that a light
+/// line runs round every panel and the car looks drawn (look test 2).
 const GAP: f64 = 0.14;
-/// The rounded edge of a pressed panel.
-const LIP: f64 = 0.35;
 /// Half the width of a line pressed through the paint: door cuts, flap, bumper joints, flare joint.
 const CUT: f64 = 0.2;
 
@@ -889,7 +889,7 @@ impl Car {
             floor: 2.0,
             finish: vec![Finish::Paint, Finish::Void],
             field: Box::new(move |x, y| c3.outline.depth(x, y).min(-c3.openings(x, y))),
-            height: self.pressed(LIP),
+            height: self.flush(),
             slot: Box::new(|_, _, _| 0),
         };
         let c = Arc::clone(self);
@@ -900,7 +900,7 @@ impl Car {
             floor: 40.0,
             finish: vec![Finish::Forged, Finish::Void],
             field: Box::new(move |x, y| c.bonnet.depth(x, y).min(-(c.vent.depth(x.abs(), y) + GAP))),
-            height: self.pressed(LIP),
+            height: self.flush(),
             slot: Box::new(|_, _, _| 0),
         };
         let mut out = vec![under, paint, bonnet, self.wiper()];
@@ -916,7 +916,7 @@ impl Car {
                 floor: 60.0,
                 finish: vec![top, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
-                height: self.pressed(LIP),
+                height: self.flush(),
                 slot: Box::new(|_, _, _| 0),
             });
         }
@@ -947,7 +947,7 @@ impl Car {
             bounds: [-4.0, -68.0, 8.0, -20.0],
             step: 0.2,
             floor: 60.0,
-            finish: vec![Finish::Satin, Finish::Void],
+            finish: vec![Finish::Cage, Finish::Void],
             field: Box::new(|x, y| {
                 let arm = 0.75 - segment(x, y, [4.4, -63.0], [2.6, -40.0]);
                 let blade = 0.55 - segment(x, y, [1.0, -57.0], [1.6, -23.0]);
@@ -990,10 +990,10 @@ impl Car {
         }
     }
 
-    /// The outer surface with its border rounded over `r` px.
-    fn pressed(self: &Arc<Self>, r: f64) -> Height {
+    /// The outer surface itself, up to the border.
+    fn flush(self: &Arc<Self>) -> Height {
         let c = Arc::clone(self);
-        Box::new(move |x, y, d| c.skin(x, y) - edge(d, r))
+        Box::new(move |x, y, _| c.skin(x, y))
     }
 
     /// Four slanted blades in a bonnet vent, each diving under the next.
@@ -1047,7 +1047,7 @@ impl Car {
                 floor: 55.0,
                 finish: vec![Finish::Glass, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
-                height: Box::new(move |x, y, d| c.skin(x, y) - 0.35 - edge(d, 0.4)),
+                height: Box::new(move |x, y, _| c.skin(x, y) - 0.35),
                 slot: Box::new(|_, _, _| 0),
             }
         };
@@ -1064,13 +1064,7 @@ impl Car {
                         .iter()
                         .map(|s| 1.35 - segment(x, y, s[0], s[1]))
                         .fold(f64::MIN, f64::max);
-                    // The dash top, with the binnacle's hood on the driver's side.
-                    let hood = 4.5 * (-((x + 21.0) / 10.0).powi(4)).exp();
-                    let top = if dash {
-                        cowl(x.abs()) + 12.0 + hood - y
-                    } else {
-                        f64::MIN
-                    };
+                    let top = if dash { cowl(x.abs()) + 12.0 - y } else { f64::MIN };
                     // The printed black border hides what lies behind the glass's edge.
                     tubes.max(top).min(l.depth(x, y) - 2.6)
                 }),
@@ -1114,7 +1108,7 @@ impl Car {
                 floor: 20.0,
                 finish: vec![Finish::Glass, Finish::Daylight, Finish::Reflector, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
-                height: Box::new(move |x, y, d| c.skin(x, y) - 0.2 - edge(d, 0.6)),
+                height: Box::new(move |x, y, _| c.skin(x, y) - 0.2),
                 slot: Box::new(move |x, y, d| {
                     let ax = x.abs();
                     let line = polyline(ax, y, &strip);
@@ -1149,7 +1143,7 @@ impl Car {
                 floor: 20.0,
                 finish: vec![Finish::TailLens, Finish::TailLight, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
-                height: Box::new(move |x, y, d| c.skin(x, y) - 0.2 - edge(d, 0.6)),
+                height: Box::new(move |x, y, _| c.skin(x, y) - 0.2),
                 slot: Box::new(move |x, y, d| {
                     let near = polyline(x.abs(), y, &long).min(polyline(x.abs(), y, &short) + 0.2);
                     u8::from(d > 0.6 && near < 0.85)
@@ -1205,8 +1199,9 @@ impl Car {
                 let out = 6.4 - 1.6 * ease(-160.0, -128.0, y);
                 (c.outline.depth(x, y) + out).min(-124.5 - y)
             }),
-            // The lip turns up a little at its edge, so it takes a line of light.
-            height: Box::new(|_, _, d| 9.0 + 1.6 * (1.0 - ease(0.8, 4.0, d)) - edge(d, 1.0)),
+            // The lip turns up a little at its edge: enough for a line of light on the flanks, too flat
+            // for one round the whole nose.
+            height: Box::new(|_, _, d| 9.0 + 0.8 * (1.0 - ease(0.8, 4.0, d)) - edge(d, 0.4)),
             slot: Box::new(|_, _, _| 0),
         }
     }
@@ -1251,7 +1246,7 @@ impl Car {
             floor: 5.0,
             finish: vec![Finish::Forged, Finish::Void],
             field: Box::new(move |x, y| l.depth(x, y)),
-            height: Box::new(|_, _, d| 11.0 + 2.4 * (1.0 - ease(0.8, 4.6, d)) - edge(d, 1.0)),
+            height: Box::new(|_, _, d| 11.0 + 1.0 * (1.0 - ease(0.8, 4.6, d)) - edge(d, 0.4)),
             slot: Box::new(|_, _, _| 0),
         }
     }
