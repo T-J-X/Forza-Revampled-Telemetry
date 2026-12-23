@@ -4,7 +4,7 @@
 
 - 23 December. The d92c29bb cover is on this branch. See fit60 for the two cockpit photo pairs and measured/measure.csv for the separate check of the shared cover. The actual measured cover belongs to the cockpit. Track and the folded screen are hood layouts. The latter leaves dial ends visible when deliberately laid on the older cockpit photos. Keep its black backing with the outer housing off.
 - GitHub runs 51217267231 on ac18fab0 and 51221421159 on ef49fbd6 passed all nine checks. The LCD reserves peak brightness for the shift. All 60 local tests and Clippy passed, including two red factory palettes with three phases on each of the three current screens. The paired design boards pass RL12 in all four views. Check the folded red patch again through the production glass. Keep the approved colour and position. See rail59 for the effect of the two neighbouring surfaces.
-- The first studio pass still lacks depth on the car and lower trim. Keep the original film comparison in masters/v42/studio1/film and compare the next set in studio2/film at the same size. Message 406 settles the pearl drive at 0.50. Message 420 retains the approved lettering.
+- GitHub run 51229424825 passed all nine checks on 36d91131. The latest car relief has one uninterrupted canopy, two mirror shoulders and four wheel centres aligned with the LCD. All 17 local hardware tests and Clippy passed. See masters/v42/studio5/film for the 1 to 1 comparison with the board and photos. Leaf restored the outer lip ratio to 11.58 and Silk removed the hard patch on the folded cowl. The Track cheeks and reflected nose light need another pass. These are lighting studies. No production plate has passed. Message 406 settles the pearl drive at 0.50. Message 420 retains the approved lettering.
 
 - 23 December, 01:16 UTC. The 254d5b39 housing set passed all nine jobs in GitHub run 51213585061. A subsequent outline check found a backing overhang on all four bare seats. Each layer now follows the lip. The exact geometry test passed at 4,096 sections per panel with the other 14 assembly checks and Clippy. See masters/v42/seat_check/fit.png and seat-clearance.json. Use this new outline on the first studio rerender.
 
@@ -52,7 +52,7 @@
 
 ## Next action
 
-Compare masters/v42/studio2/film at 1:1 against the film and photos 05 and 09. Choose the trim light and car finish before using the revised seat geometry on all keys.
+Use the Leaf cockpit and Silk hood values in masters/v42/studio5/settings.json as the starting points for checking the lit edges of the car and the relief of the Track cheeks. Verify each light angle and both pointer lengths at runtime scale. Production waits for PR 268 on main.
 
 ## Left, in order
 

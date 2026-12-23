@@ -121,3 +121,9 @@ The growing Sport sector and the first two strip emitters now use 55 percent lig
 The dark gap in the folded strip depends on both adjacent surfaces. In the test before the cue, the wide red zone read 1.9. Omitting the upper return gives 2.7 and omitting the white sweep gives 3.2. Lowering the emitter makes the measurement count the brighter white. The lamp stays in its approved position and uses the Track dye. Check the red against the black above and report the wider box separately in the first complete render.
 
 Sport and compact were placed over both standard 73 percent cockpit photos with and without the surround. On those boards the gear and speed read 8.7 and 12.7 in Sport, 9.9 and 16.5 in compact. The current d92c29bb cover was checked independently in the McLaren cockpit. All 720 configurations preserved its layout, seat and over 90 percent geometric coverage at the measured dial edges. The far right edge of the Skyline warning box reaches 93.06 percent. Message 457 identifies the exact coordinates for Scrim. No change to shared code.
+
+## 23 December 2026, car relief and dial light
+
+The Sport board and photo 09 show an uninterrupted dark canopy. The earlier relief placed an enamel rectangle on top of it. The new mesh samples the finish at each face centre, carries the glass over the whole roof and incorporates the shoulders at the mirrors. The tyre centres are now at x 429.5 and 495.5, y −68.5 and 37.5. The old front pair sat 4.25 px above the live markers. The new tests check the four bounds, canopy coverage and clearance below the glass.
+
+At 1 to 1 the old studio light gave a brightest to dimmest outer lip ratio of 4.84. Cut raised this to 11.94. A broader light on the roof lowered it to 6.55. Leaf reached 11.58 with the revised geometry. Look at studio5/film before choosing the remaining surfaces. Keep the assembled approval separate from these individual studies.

@@ -296,6 +296,12 @@ fn body() -> Mesh {
         smooth: true,
     };
     let gauss = |x: f32, y: f32| (-x * x - y * y).exp();
+    // One curved canopy runs from the top of the windscreen to the deck.
+    // Its section narrows towards the engine cover as on the Sport board.
+    let canopy = |u: f32, y: f32| {
+        ((y + 0.045) / if y < -0.045 { 0.171 } else { 0.279 }).powi(2)
+            + (u / (0.131 - 0.11 * (y - 0.02).max(0.))).powi(2)
+    };
     const NX: usize = 104;
     const NY: usize = 242;
     for iy in 0..=NY {
@@ -306,31 +312,41 @@ fn body() -> Mesh {
             let u = x.abs();
             let d = (half - u).min(0.505 - y.abs());
             let crown = (1. - (1. - (d / 0.075).clamp(0., 1.)).powi(2)).sqrt();
-            let glass = ((y + 0.045) / if y < -0.045 { 0.165 } else { 0.275 }).powi(2)
-                + (x / (0.128 - 0.05 * (y - 0.02).max(0.))).powi(2);
-            let roof = u < 0.070 - 0.02 * (y * 5.).clamp(0., 1.) && (-0.075..=0.095).contains(&y);
-            let pillar = (u - (0.09 - 0.1 * (y - 0.02).max(0.))).abs() < 0.0045;
+            let glass = canopy(u, y);
+            let shoulder = gauss((u - half + 0.023) / 0.012, (y + 0.025) / 0.39);
+            let mirror = gauss((y + 0.119) / 0.013, 0.) * ((u - 0.156) / 0.03).clamp(0., 1.);
             let z = 0.05 * crown
                 + 0.03 * gauss((y + 0.315) / 0.075, (u - 0.150) / 0.046)
                 + 0.036 * gauss((y - 0.3) / 0.085, (u - 0.158) / 0.046)
                 - 0.016 * gauss((y + 0.33) / 0.09, x / 0.075)
-                + 0.06 * (1. - glass.powf(1.1)).max(0.).sqrt()
+                + 0.075 * (1. - glass).max(0.).sqrt()
+                + 0.016 * shoulder
+                + 0.013 * mirror
+                + 0.013 * gauss((y + 0.46) / 0.032, x / 0.15)
                 - 0.014 * gauss((u - 0.085) / 0.022, (y - 0.30) / 0.10)
                 + 0.010 * gauss((y - 0.29) / 0.13, x / 0.018)
                 + 0.012 * gauss((y - 0.465) / 0.022, 0.);
-            m.verts.push([x * 188., y * 188., z * 188.]);
+            let edge = x + x.signum() * 0.043 * mirror;
+            m.verts.push([edge * 188., y * 188., z * 188.]);
             if ix == 0 || iy == 0 {
                 continue;
             }
             let q = (iy * (NX + 1) + ix) as u32;
             let p = q - (NX + 1) as u32;
             m.faces.push(vec![q - 1, q, p, p - 1]);
-            let louvre = (0.20..=0.315).contains(&y) && u < 0.052 && ((y - 0.20) / 0.030).fract() < 0.31;
+            // Sample each quad at the centre. A corner sample displaces
+            // the trim half a cell to one side of the silhouette.
+            let y = y - 0.505 / NY as f32;
+            let half = width(y);
+            let u = (2 * ix - 1).abs_diff(NX) as f32 * half / NX as f32;
+            let d = (half - u).min(0.505 - y.abs());
+            let louvre = (0.22..=0.335).contains(&y) && u < 0.052 && ((y - 0.22) / 0.030).fract() < 0.31;
             let intake = gauss((u - 0.15) / 0.016, (y - 0.135) / 0.045) > 0.4;
             let lamp = (y + 0.415 - (u - 0.128) * 0.9).abs() < 0.007 && (0.101..=0.157).contains(&u);
-            let slot = if d < 0.009 || lamp {
+            let hood = (u - 0.087 + 0.39 * (y + 0.42)).abs() < 0.003 && (-0.456..=-0.328).contains(&y);
+            let slot = if d < 0.011 || lamp || hood {
                 1
-            } else if louvre || intake || (glass < 0.88 && !roof && !pillar) {
+            } else if louvre || intake || canopy(u, y) < 0.95 {
                 2
             } else if (0.462..=0.478).contains(&y) && (0.06..=0.172).contains(&u) {
                 3
@@ -363,15 +379,16 @@ fn coupe(scene: &mut super::Scene, floor: f32) {
                 .set("sss", 0.)
                 .named("anthracite"),
             mat::polished(metal::ALUMINIUM).rough(0.26).named("edge_light"),
-            mat::piano_black().rough(0.10).named("canopy"),
+            mat::piano_black().rough(0.16).set("coat_rough", 0.13).named("canopy"),
             mat::enamel([0.29, 0.008, 0.003]).named("unlit_tail"),
         ],
     ));
-    for (i, y) in [-54., 55.].into_iter().enumerate() {
+    // Wheel centres coincide with the four independent LCD markers.
+    for (i, y) in [-68.5, 37.5].into_iter().enumerate() {
         for side in [-1., 1.] {
             scene.add(Part::extrude(
                 &format!("tyre_{i}_{side}"),
-                Outline::rrect(at[0] + 36. * side, at[1] + y, 9., 28., 3.4, 9),
+                Outline::rrect(at[0] + 33. * side, y, 9., 28., 3.4, 9),
                 floor + 0.05,
                 4.,
                 0.9,
@@ -404,6 +421,50 @@ mod tests {
         assert!((reach - 252. * 0.56).abs() < 0.001);
     }
     #[test]
+    fn the_canopy_is_continuous_between_the_wheels() {
+        let m = body();
+        let mut tested = 0;
+        for (face, &slot) in m.faces.iter().zip(&m.mats) {
+            if face.iter().all(|&i| {
+                let [x, y, _] = m.verts[i as usize];
+                x.abs() < 13. && (-26. ..=26.).contains(&y)
+            }) {
+                assert_eq!(slot, 2);
+                tested += 1;
+            }
+        }
+        assert!(tested > 1500);
+        let edge = m.verts.iter().map(|v| v[0].abs()).fold(0_f32, f32::max);
+        assert!((42. ..=45.).contains(&edge));
+        let mut s = stage("check", [-720., -280., 1440., 560.]);
+        coupe(&mut s, -14.);
+        assert!(s.parts.iter().all(|p| p.top() < 0.7));
+    }
+
+    #[test]
+    fn the_tyre_centres_match_the_sport_lcd() {
+        use crate::hero::part::Shape;
+        let mut s = stage("check", [-720., -280., 1440., 560.]);
+        coupe(&mut s, -14.);
+        let tyres = &s.parts[1..];
+        assert_eq!(tyres.len(), 4);
+        for (tyre, [cx, cy]) in tyres
+            .iter()
+            .zip([[429.5, -68.5], [495.5, -68.5], [429.5, 37.5], [495.5, 37.5]])
+        {
+            let Shape::Extrude { outline, .. } = &tyre.shape else {
+                panic!("missing tyre")
+            };
+            for (axis, centre) in [cx, cy].into_iter().enumerate() {
+                let values = outline.points.iter().map(|p| p[axis]);
+                let min = values.clone().fold(f32::INFINITY, f32::min);
+                let max = values.fold(f32::NEG_INFINITY, f32::max);
+                assert!(((min + max) / 2. - centre).abs() < 0.001);
+            }
+        }
+    }
+
+    #[test]
     fn all_coupe_skins_are_present() {
         let m = body();
         assert_eq!(m.mats.len(), m.faces.len());
@@ -411,6 +472,6 @@ mod tests {
         assert!(m
             .verts
             .iter()
-            .all(|[x, y, z]| x.abs() < 43. && y.abs() < 96. && z.is_finite()));
+            .all(|[x, y, z]| x.abs() < 45. && y.abs() < 96. && z.is_finite()));
     }
 }
