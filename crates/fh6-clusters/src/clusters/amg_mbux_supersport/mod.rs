@@ -2265,7 +2265,9 @@ mod tests {
         fonts.ensure_preloaded(face);
         let g = COCKPIT;
         assert!(g.value_off - LONG_MARK >= 6.0, "6 px beside the long marks");
-        let style = TextStyle::new(face, g.value_cap).tabular().tracking(fonts.tabular_tight(face));
+        let style = TextStyle::new(face, g.value_cap)
+            .tabular()
+            .tracking(fonts.tabular_tight(face));
         for (deg, text) in [
             (g.arc_top_deg, "2050"),
             (VALUE_LOW_DEG, "1050"),
