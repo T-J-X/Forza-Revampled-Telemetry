@@ -590,6 +590,21 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
+    // AmgMbuxClassic's rev needle waits at the top of a bounce off the limiter only while the
+    // driver is on the throttle; a race that starts or stops puts it on the revs at once.
+    (
+        ClusterTheme::AmgMbuxClassic,
+        Scenario {
+            name: "bouncing off the limiter, power on",
+            packet: |i| {
+                let mut t = with_extras(STATES[2].telemetry());
+                if i % 8 < 4 {
+                    t.current_engine_rpm *= 0.95;
+                }
+                t
+            },
+        },
+    ),
 ];
 
 // --- Field coverage --------------------------------------------------------------------------

@@ -116,6 +116,7 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
+| AMG MBUX Classic | bouncing off the limiter, power on | `race_on` and `throttle` (the rev needle waits at the top of the bounce while the driver is on the throttle; a race that starts or stops puts it on the revs at once) |
 
 Every other dash's inputs are reachable in the common scenarios.
 
@@ -197,7 +198,7 @@ and peak power. The receive thread counts them (`fh6_core::trip`), so they reach
 | `GtrNismoMfd` | GT-R Nismo MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SimInputTrace` | Sim Input Trace | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LorenzButterfly` | Lorenz Butterfly | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgMbuxClassic` | AMG MBUX Classic | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `tyre_temp`, `fuel` |
+| `AmgMbuxClassic` | AMG MBUX Classic | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `tyre_temp`, `fuel` |
 | `SuminagashiMarble` | Suminagashi Marble | `rpm`, `max_rpm`, `gear`, `speed` |
 | `T50Floodlit` | T.50 Floodlit | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HakosukaS20` | Hakosuka S20 | `rpm`, `max_rpm`, `gear`, `speed` |
