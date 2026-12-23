@@ -92,6 +92,16 @@ const COMPACT: Size = Size {
     halo: [9.0, 0.22],
 };
 
+impl Size {
+    /// Where to draw the shared gear, `x` beside the cap's middle. A new gear starts a little larger
+    /// and settles. The shared one also slides in from below or above, which would carry its foot over
+    /// the cap's edge and the ring, so that slide is taken back.
+    fn gear_at(&self, gear: &HeroGear, x: f32) -> Vec2 {
+        let (slide, _) = gear.entry();
+        vec2(x, self.gear_y - slide)
+    }
+}
+
 /// The lamps' light, linear, each led by its strongest channel.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Lamps {
@@ -514,10 +524,10 @@ impl Dial {
                 (((size.cap - 7.0) / corner.max(1.0)).min(1.0), 0.0)
             }
         };
-        let (at, cap) = (vec2(x, size.gear_y), size.gear * k);
+        let (at, cap) = (size.gear_at(gear, x), size.gear * k);
         let edge = 2.0 * size.cap;
         p.scoped(|p| {
-            // A new gear rolls in; it never leaves the cap.
+            // Nothing of it leaves the cap.
             p.clip(Rect::from_center_size(Vec2::ZERO, vec2(edge, edge)), size.cap);
             for i in 1..=3 {
                 let d = vec2(1.0, 2.0) * i as f32;
@@ -560,7 +570,7 @@ impl Dial {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::{FontRole, Fonts, Tokens};
+    use fh6_kit::{FontRole, Fonts, Gear, Tokens};
 
     #[test]
     fn printed_light_keeps_one_level_whatever_the_revs() {
@@ -628,6 +638,32 @@ mod tests {
         let mine = Lamps::of(&Palette::custom(&tokens, green, Color::WHITE, Color::WHITE, None));
         assert_eq!(mine.shift[1], 1.0, "led by its strongest channel");
         assert_eq!(mine.limiter, Lamps::OWN.limiter);
+        // A red brand is the car's choice, not the driver's: its shift would look like the limiter.
+        let red = Palette::new(&tokens, [Color::rgb_u32(0xD5_001C); 4], PaletteSource::Factory);
+        assert_eq!(Lamps::of(&red), Lamps::OWN);
+    }
+
+    #[test]
+    fn a_new_gear_never_leaves_its_cap() {
+        // How far the outlines of 10, R, N and 2 reach from the cap's middle at rest (Saira Condensed
+        // 800 at this size): no other figure reaches farther.
+        const REACH: [f32; 4] = [70.7, 67.0, 65.7, 63.8];
+        let mut gear = HeroGear::new(&Tokens::default());
+        gear.snap(Gear::Forward(3));
+        for next in [4, 3] {
+            for frame in 0..12 {
+                gear.update(Gear::Forward(next), 0.0, 1.0 / 60.0);
+                let (slide, grown) = gear.entry();
+                assert_eq!(
+                    frame == 0,
+                    slide.abs() > 20.0,
+                    "the shared slide starts at once: {slide}"
+                );
+                let shown = FULL.gear_at(&gear, 0.0).y + slide;
+                assert!((shown - FULL.gear_y).abs() < 1e-4, "{shown}");
+                assert!(REACH.iter().all(|r| r * grown < FULL.cap), "{grown}");
+            }
+        }
     }
 
     #[test]
