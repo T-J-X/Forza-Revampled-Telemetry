@@ -391,6 +391,12 @@ impl Tube {
     /// already transmitted by the glass, exactly where the picture sits.
     fn spill(&self, scene: Scene) -> Scene {
         let mut scene = scene.light_pass();
+        // The panels below are already the transmitted picture. Keep
+        // the tube and deposit in the light paths, but never photograph
+        // their reflections of the calibration sun, rails or digit.
+        for part in &mut scene.parts {
+            part.unseen = part.name != "moulding";
+        }
         let mut patch = |name: &str, bounds: [f32; 4], colour: [f32; 3], strength: f32| {
             let source = self.surface(bounds, 0.20, 0.);
             scene.add(
@@ -473,6 +479,43 @@ impl View {
     pub(super) fn light(self, source: Scene) -> Scene {
         self.tube().spill(source)
     }
+
+    /// The last two pixels can contain filtered light across the seat.
+    /// Walk the actual bowed aperture one column at a time, with an
+    /// inset on both axes. Reject a baked picture inside that opening.
+    fn check_aperture(self, fields: &[crate::img::Img; 3]) -> crate::error::Result<()> {
+        let t = self.tube();
+        let [w, h] = t.half;
+        let origin = t.centre - h;
+        let mut station = 0;
+        for col in 0..(t.edge as usize - 2) {
+            let x = col as f32 + 0.5 + 2.;
+            while station < QUARTER && t.rails(station).0[0] < x {
+                station += 1;
+            }
+            let y = t.rails(station).0[1];
+            let first = (y - origin + 2.).ceil() as usize;
+            let last = (t.bottom - (y - t.top) - origin - 2.).floor() as usize;
+            for ix in [w as usize + col, w as usize - 1 - col] {
+                for (group, field) in super::GROUPS.into_iter().zip(fields) {
+                    if let Some(iy) = (first..last).find(|&iy| field.get(ix, iy, 0) >= 0.5 / 65535.) {
+                        return Err(crate::error::tool_err(
+                            "Synthwave",
+                            format!("{} {group} lights the picture at {ix},{iy}", self.label()),
+                        ));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn wall_returns(self, raw: &crate::img::Img) -> crate::error::Result<[crate::img::Img; 3]> {
+        let [w, h] = self.tube().half;
+        let fields = super::returns(raw, ((4. * w) as u32, (4. * h) as u32))?;
+        self.check_aperture(&fields)?;
+        Ok(fields)
+    }
 }
 
 /// Single-key cabinet studies. Keep these away from the shipping tree
@@ -499,14 +542,13 @@ pub(super) fn study(ctx: &crate::ctx::Ctx, job: &str) -> crate::error::Result<()
             folder.join(view.label())
         };
         if matches!(job, "case-light" | "case-rim-light") {
-            let size = sc.frame.resolution();
             let out = view.light(sc).render(&paths, &slot.join("light"))?;
             let raw = img::load(
                 out.emission
                     .as_deref()
                     .ok_or_else(|| tool_err("Synthwave", "no emission pass"))?,
             )?;
-            let fields = super::returns(&raw, size)?;
+            let fields = view.wall_returns(&raw)?;
             for (group, field) in super::GROUPS.into_iter().zip(fields) {
                 img::save_png(&field, &slot.join(format!("{group}.png")), true, true)?;
             }
@@ -685,6 +727,50 @@ mod tests {
                     }
                 }
                 assert!(edges.values().all(|&n| n == 2), "{v:?} open edge");
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_moulding_can_receive_light_on_camera() {
+        for view in VIEWS {
+            for original in [view.scene(Path::new("stock")), view.rim(Path::new("stock"))] {
+                assert!(original.parts.iter().all(|p| !p.unseen));
+                let scene = view.light(original);
+                let mut visible = scene.parts.iter().filter(|p| !p.unseen);
+                assert_eq!(visible.next().unwrap().name, "moulding");
+                assert!(visible.next().is_none());
+                for name in ["picture_tube", "phosphor_bed"] {
+                    assert!(scene.parts.iter().any(|p| p.name == name && p.unseen));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_light_map_can_bake_the_calibration_image_into_the_picture() {
+        for view in VIEWS {
+            let t = view.tube();
+            let [w, h] = t.half.map(|v| v as usize * 2);
+            let mut fields = std::array::from_fn(|_| crate::img::Img::new(w, h, 1));
+            let y = h / 2;
+            let edge = t.edge as usize;
+            for side in [w / 2 - edge - 1, w / 2 + edge] {
+                fields[1].data[y * w + side] = 0.2;
+            }
+            // A real return at the crown lies outside the aperture.
+            let roof = (t.top - t.centre + t.half[1]) as usize;
+            fields[0].data[(roof - 1) * w + w / 2] = 0.1;
+            view.check_aperture(&fields).unwrap();
+            for (group, x, row) in [
+                (0, w / 2, roof + 6),
+                (1, w / 2 - edge + 6, y),
+                (1, w / 2 + edge - 6, y),
+                (2, w / 2, y + 100),
+            ] {
+                fields[group].data[row * w + x] = 1. / 65535.;
+                assert!(view.check_aperture(&fields).is_err());
+                fields[group].data[row * w + x] = 0.;
             }
         }
     }

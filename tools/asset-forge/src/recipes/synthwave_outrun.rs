@@ -35,13 +35,13 @@ fn returns(raw: &Img, size: (u32, u32)) -> Result<[Img; 3]> {
     Ok(lights)
 }
 
-fn lamps(ctx: &Ctx, scene: &Scene, stem: &str, dir: &Path) -> Result<Vec<String>> {
+fn lamps(ctx: &Ctx, view: View, scene: &Scene, stem: &str, dir: &Path) -> Result<Vec<String>> {
     let out = scene.render(&ctx.paths, dir)?;
     let path = out
         .emission
         .as_deref()
         .ok_or_else(|| tool_err("Synthwave", "expected emission.png"))?;
-    let lights = returns(&img::load(path)?, scene.frame.resolution())?;
+    let lights = view.wall_returns(&img::load(path)?)?;
     let job = format!("hero_{}", scene.name);
     let store = match &ctx.paths.masters {
         Some(dir) => dir.clone(),
@@ -71,7 +71,7 @@ fn ledger(rows: &[String]) -> String {
     The glass and phosphor stay in the same place when the outer moulding is hidden. \
     Keys 0, 1 and 2 are the centre, left and right studio views. \
     The dome, cheeks and sill maps are separate returns from the sun, horizon and gear. \
-    The lamp sources themselves are hidden from the camera.\n\n\
+    Only the moulding is visible to the camera in these three maps.\n\n\
     The 4096 px P22 deposit and ABS finish are in `masters/r4f` with their original 1024 px bases and vet records. \
     The recipe in `materials.rs` uses SDXL Base 1.0 and Refiner 1.0 with 4x-UltraSharp, \
     seeds {} and {} respectively, CreativeML Open RAIL++-M. \
@@ -125,7 +125,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let beauty = scene.render(&ctx.paths, &dir.join("plate"))?;
             let spec = Ship::new(DASH, &stem, what).film();
             rows.extend(ship::ship(ctx, &scene, &beauty, &spec)?);
-            rows.extend(lamps(ctx, &view.light(scene), &stem, &dir.join("light"))?);
+            rows.extend(lamps(ctx, view, &view.light(scene), &stem, &dir.join("light"))?);
         }
     }
     if selection.is_none() {
