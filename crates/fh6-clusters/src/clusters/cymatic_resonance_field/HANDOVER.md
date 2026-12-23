@@ -54,7 +54,7 @@ Penpot page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578
 
 ## My calls
 - The sand is settled in the recipe, not in the cluster: the images made at load got new ids on every build and three gates failed.
-- A streak of flying sand hides what is behind it. Added light made it two to four times as bright as sand at rest, and the flash audit said no.
+- A flying grain stays under a luminance of 0.095, in the sand's own colour, and its light never adds up with another's. A new figure begins at most every 0.35 s. Before that the plate flickered at up to 30 Hz, and the flash audit said no twice.
 - On the limiter the sand leaves a band change at once and takes the limiter's figure. Otherwise a fast pull reached the limiter under the figure of 4,900 rpm.
 - The ring's glow has strength 0.3 instead of the tokens' 0.8. That is the board's glow, and it ends inside the envelope.
 - Each grain has the face of a ComfyUI grain. The macro had passed Asset check and nothing drew it.
@@ -63,7 +63,7 @@ Penpot page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578
 `RESEARCH.md` section 19 has all of them with their reasons. The four that show most: 20,000 grains instead of 14,000, no bow mark, no change with the throttle, and white gear and speed on a page whose base colour is blue (F28).
 
 ## Direction check
-The self-review of the first build is issue 106: six reviewers and a checker on `ef7ace8b`, 34 findings confirmed. Their answers are in `D:\FH6\dashes\cymatic_resonance_field\review\`. `RESEARCH.md` section 22 has a line for each finding; still open are F1, F10, F16 and F17 (the second plate), F25 (the flash audit of the new motion) and F31 (the goldens). Lead · Design passed board r1.3 on 2026-12-22 with ten points for the code; `TASK.md` has them.
+The self-review of the first build is issue 106: six reviewers and a checker on `ef7ace8b`, 34 findings confirmed. Their answers are in `D:\FH6\dashes\cymatic_resonance_field\review\`. `RESEARCH.md` section 22 has a line for each finding; still open are F1, F10, F16 and F17 (the second plate), F31 (the goldens). Lead · Design passed board r1.3 on 2026-12-22 with ten points for the code; `TASK.md` has them.
 
 ## Closing review
 | Line | Answer | Evidence |
@@ -100,14 +100,14 @@ Rev-limiter law. The ring is the plate's own glass lip, so the golden rule holds
 | 47 RL2 | yes | one ring; the sand's tint reads the same stage |
 | 48 RL3 | open | the lit cells of the second plate render |
 | 49 RL4 | yes | `the_four_states_are_four_pictures` |
-| 50 RL5 | open | `the_shift_is_steady_and_only_the_jewel_strobes`; the flash audit on the held shift |
+| 50 RL5 | yes | `the_shift_is_steady_and_only_the_jewel_strobes`; flash audit on the held shift, frames 12-41: worst field 205 of 21,526 px², tallest area 8 px |
 | 51 RL6 | yes | `the_limiter_implies_the_shift_at_every_osd_shift_point` |
 | 52, 53 RL7, RL8 | yes | the ring reads `Signals` only |
 | 54 RL9 | open | the first frames past each threshold in the new sequence |
 | 55 RL10 | yes | `the_shift_releases_under_its_hysteresis_and_never_shows_without_a_cue` |
 | 56 RL11 | yes | `the_shift_is_the_brightest_ring`; summed light in the cockpit 27.8 thousand on the shift, 25.2 on the limiter |
 | 57 RL12 | open | glance and blind read |
-| 58 RL13 | open | the jewel is 29 x 18 px in the cockpit and 29 x 15 in the hood, light included; the flash audit on the held limiter |
+| 58 RL13 | yes | flash audit on the held limiter, frames 45-71: worst field 647 of 21,526 px²; the jewel alone, 28 x 18 px in the cockpit, 10 Hz, white; on the quick limiter, 30-41, 820 px². To be run again on the final build and on the hood |
 | 59 RL14 | open | a `reduced_flash` render |
 | 60, 61 RL15, RL16 | yes | `the_zone_follows_the_car_at_any_limiter`, `every_engine_climbs_the_ladder_one_figure_at_a_time` |
 | 62 RL17 | yes | `…_never_shows_without_a_cue`; the limiter still shows in the jewel |
@@ -136,7 +136,7 @@ Masters: `D:\FH6\dashes\cymatic_resonance_field\masters\`.
 - `preview-export` lays every still on black, so no glance test of a hood dash over a white bonnet is possible with the tools.
 
 ## What sibling dashes must know
-- Light of crossing streaks adds up. Draw flying particles over each other, not added, and run the flash audit on the motion before the look check.
+- Flying particles flash. Light of crossing streaks adds up, and a grain that slows down at the top of its hop blinks. Keep each under a step of 0.10 in luminance, draw them solid under what is settled, and run the flash audit on the motion before the look check.
 - Upright glass seen at a low angle mirrors what lies under the plate. A lamp above it lights only its round top.
 
 ## Known issues

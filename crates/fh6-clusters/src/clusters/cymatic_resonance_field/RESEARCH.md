@@ -477,7 +477,7 @@ The review was of `ef7ace8b`, before the plate, the ring and the sand of today. 
 | 20 | Plain alpha over clear pixels | Gone with the arcs; the ring stands on black glass |
 | 22 | Flying grains bloom | Done: no bloom |
 | 23, 24 | The throw lands on the old figure; empty plate in the air | Done: it lands on the figure of the falling revs, with 2,400 grains |
-| 25 | The rev tip flashes at 30 Hz on the limiter | Done: the ring holds still while the limiter is held. Open: the flash audit on the new sequence |
+| 25 | The rev tip flashes at 30 Hz on the limiter | Done: the ring holds still while the limiter is held. The flash audit of the motion of 2026-12-23 says yes on the held shift and on the held limiter; it runs once more on the final build |
 | 27 | A throw is replayed after the OSD | Done, with a test (`comes_back`) |
 | 28 | No figure zone; base hue under 80 % | The zone is named. Outside it base hue is 0 to 1 % and white 39 to 44 %, because gear and speed are white on the passed board: the handover says so |
 | 30 | The rev bands tested for one engine | Done: a petrol V12, an F1 V10, a diesel, a rotary and an EV as well |
