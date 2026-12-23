@@ -198,7 +198,7 @@ impl Ledger {
         for dir in dirs {
             for file in walk(&dir) {
                 let rel = self.repo_rel(&file);
-                if !known.contains(rel.as_str()) {
+                if !known.contains(rel.as_str()) && !rel.starts_with(OWN_LOGOS) {
                     std::fs::remove_file(&file).map_err(|e| io_err(&file, e))?;
                 }
             }
@@ -233,11 +233,8 @@ impl Ledger {
                 .unwrap_or_default()
                 .to_owned();
             let generated = ["assets.json", "ASSETS.md", "contact-sheet.html", "forge.lock.json"];
-            if FORGE_DIRS.contains(&top.as_str())
-                || top == "_thumbs"
-                || top == "_masters"
-                || generated.contains(&top.as_str())
-            {
+            let swept = FORGE_DIRS.contains(&top.as_str()) && !rel.starts_with(OWN_LOGOS);
+            if swept || top == "_thumbs" || top == "_masters" || generated.contains(&top.as_str()) {
                 continue;
             }
             let bytes = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
@@ -324,12 +321,19 @@ impl Ledger {
     }
 }
 
-/// Folders under `assets/` that asset-forge owns completely (swept of unknown files on save).
+/// Folders under `assets/` that asset-forge owns completely (swept of unknown files on save), but
+/// for [`OWN_LOGOS`].
 const FORGE_DIRS: [&str; 7] = ["glass", "fluid", "scifi", "classic", "adas", "fonts", "logos"];
+
+/// TJX's own logo, supplied by hand: no job writes or records it, so the sweep leaves the folder
+/// alone and the ledger lists it among the files without a record ([`crate::sets::logos_own`]).
+const OWN_LOGOS: &str = "assets/logos/own/";
 
 /// Origin and licence of a file that has no record in this ledger.
 fn other_origin(rel: &str) -> (&'static str, &'static str) {
-    if rel.starts_with("assets/reference/") {
+    if rel.starts_with(OWN_LOGOS) {
+        ("TJX's own logo, taken from TJX's film", "TJX's own")
+    } else if rel.starts_with("assets/reference/") {
         (
             "Reference photo from the initial import; design reference only, never loaded or shipped",
             "Reference use only (not redistributed in builds)",
@@ -423,6 +427,34 @@ mod tests {
         assert!(origin.starts_with("Reference photo"), "{origin}");
         let (_, licence) = other_origin("assets/car_brands/car_brands.json");
         assert_eq!(licence, "MIT (repo)");
+    }
+
+    /// `asset-forge sheet` sweeps the logo folder of every file no job wrote. TJX's own logo was
+    /// supplied by hand, so it stays, and the ledger names where it comes from.
+    #[test]
+    fn tjx_s_own_logo_is_never_swept_and_is_listed_with_its_origin() {
+        let dir = std::env::temp_dir().join(format!("forge_ledger_own_logo_{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(dir.join("logos/own")).expect("create the test folder");
+        for name in ["logos/own/tjx_dial.png", "logos/left_behind.png"] {
+            std::fs::write(dir.join(name), b"x").expect("write a test file");
+        }
+        let ledger = Ledger {
+            assets_dir: dir.clone(),
+            ..Ledger::default()
+        };
+        let swept = ledger.sweep();
+        let left: Vec<bool> = ["logos/own/tjx_dial.png", "logos/left_behind.png"]
+            .map(|name| dir.join(name).is_file())
+            .to_vec();
+        let others: Vec<String> = ledger.other_files().into_iter().map(|(rel, _)| rel).collect();
+        std::fs::remove_dir_all(&dir).ok();
+        swept.expect("the sweep runs");
+        assert_eq!(left, [true, false], "only the file a job left behind goes");
+        assert_eq!(others, ["assets/logos/own/tjx_dial.png"]);
+        let (origin, licence) = other_origin("assets/logos/own/tjx_dial.png");
+        assert!(origin.contains("TJX's film"), "{origin}");
+        assert_eq!(licence, "TJX's own");
     }
 
     #[test]

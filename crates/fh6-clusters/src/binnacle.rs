@@ -207,8 +207,8 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
         }
     };
     Some(match theme {
-        ClusterTheme::AmgMbuxSuperscreen => or_slab(pane(rect(-576.0, -297.0, 658.0, 226.0), 0.76)),
-        ClusterTheme::AmgMbuxSupersport => or_slab(pane(rect(-714.0, -302.0, 716.0, 212.0), 0.78)),
+        ClusterTheme::AmgMbuxSuperscreen => or_slab(pane(rect(-576.0, -297.0, 688.0, 226.0), 0.76)),
+        ClusterTheme::AmgMbuxSupersport => or_slab(pane(rect(-716.0, -302.0, 716.0, 212.0), 0.78)),
         ClusterTheme::BoschDdu => cased(
             rect(-406.0, -319.0, 406.0, 234.0),
             0.60,
@@ -217,7 +217,7 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
                 smooth: 0.0,
             },
         ),
-        ClusterTheme::Gt7CockpitPro => pane(rect(-654.0, -303.0, 659.0, 194.0), 0.98),
+        ClusterTheme::Gt7CockpitPro => pane(rect(-654.0, -303.0, 662.0, 194.0), 0.98),
         ClusterTheme::LiquidGlass => pane(rect(-696.0, -364.0, 697.0, 226.0), OWN_SIZE),
         ClusterTheme::PorscheAnalog => {
             let marks = rect(-720.0, -290.0, 720.0, 208.0);
@@ -785,7 +785,7 @@ mod tests {
                         ScrimStyle::ClusterOwn => ScrimStyle::CarbonFrosted,
                         picked => picked,
                     };
-                    // The driver's Housing row changes the dash, not its cover.
+                    // The driver's row Outside frame changes the dash, not its cover.
                     let switches = matches!(theme, ClusterTheme::AmgMbuxSupersport | ClusterTheme::ValkyrieLmp1);
                     for housed in [false, true].into_iter().skip(usize::from(!switches)) {
                         if switches {
