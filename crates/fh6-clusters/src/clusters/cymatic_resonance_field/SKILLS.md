@@ -15,7 +15,11 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-Recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`; the version that made the plates is only in the worktree. Cycles, 192 samples, tilted orthographic camera (`Frame::ortho_tilt`) at 2 px per 4K px, 16-bit masters. The parts stand in the order of their layers, the lowest first; 1 px is 0.50 mm.
+The second set finished on 23 December at 02:12 UTC. Its 14 runtime files including the grain table and ledger, 36 master files and 72 scene files and logs were copied with SHA-256 verification under review/codex-20261223/intake. The grouped lamp passes for both views are present. Check the joined plate on all three keys before commissioning another Blender run. The older single-scene plates under hero_cymatic_resonance_field_plate are historical.
+
+After the shared lettering merge test the right-hand cell at 0, 74, 118 and 152. Keep the midpoint of the final digit fixed when the other digits change. The unit uses the driver's speed setting. For the logo on the preview use the kit's own TJX image and verify the hood actually loads its current metal plate.
+
+Recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`; the current recipe is on the branch. Cycles, 192 samples, tilted orthographic camera (`Frame::ortho_tilt`) at 2 px per 4K px, 16-bit masters. The parts stand in the order of their layers, the lowest first; 1 px is 0.50 mm.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|

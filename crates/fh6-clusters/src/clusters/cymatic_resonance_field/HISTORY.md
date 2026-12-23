@@ -66,3 +66,7 @@ Drafts for board r1.3. The throw now has 2,400 grains instead of 600: F24 of iss
 The first look at the motion showed flying sand two to four times as bright as sand at rest, and the flash audit said no. A streak now hides what is behind it and thins out with its length. The limiter breaks off a band change. The ring's bloom fell from 0.8 to 0.3, which is the board's glow. Each of the 34 findings of issue 106 has its line in `RESEARCH.md` section 22.
 
 Found on the way: nothing drew the ComfyUI sand macro, against the shared rule that each dash shows one ComfyUI asset. Every grain on the plate now has the face of one of its grains (`quartz.rs`). GitHub on `e8cade3d`: all green (run 51214905179).
+
+### 23 December 2026 · Second plate recovered and shared speed spacing applied
+
+The render had completed after the earlier shift ended. The untracked PNGs and generated ledger stayed out of Git and the intake copy was checked byte for byte. The earlier engine stills have a Porsche badge and the old flat hood disc. They are the baseline for the letters alone. The current branch includes the shared lettering and logo work after 36669969. The speed uses the kit's final cell and the unit comes from the speed setting. Local checks at unit314.log, dash314.log and lint314.log passed. Board r1.3 remains the approved reference. The lit hardware has no clearance yet.

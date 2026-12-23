@@ -42,14 +42,15 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board r1.2 is in force** (Lead · Design, R0 PASS, 2026-12-16 11:40). Geometry, in local px round the anchor: cockpit plate R 560 at (0, 45), tilt 76°; hood plate R 500 at (0, 55), tilt 80°. The 72° and 78° of `RESEARCH.md` sections 11 and 18 are out of date.
+- **Board r1.3 is in force** for both layouts since the 22 December 23:08 UTC approval. The black hood pane followed at 00:30 UTC on 23 December. Geometry, in local px round the anchor: cockpit plate R 560 at (0, 45), tilt 76°; hood plate R 500 at (0, 55), tilt 80°. The 72° and 78° of `RESEARCH.md` sections 11 and 18 are out of date.
 - **The figure is the equation:** modes of a thin free plate (Kirchhoff-Love), not a drumhead. Nine modes from idle to shift, (6,0) at `shift_rpm`, 120 rpm hysteresis. The maths table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) gives the values the tests assert.
 - **The centre nut is a departure to log:** a plate held at its centre has other ring modes (`RESEARCH.md` section 11).
 - **The figure's angle is latched when it forms,** from lateral G (20° at 1 g). A settled figure never turns.
 - **Sand moves only for a cause:** a new mode or a gear change. It rests at idle. Only confirmed packet fields may drive it.
 - **The logo zone stands upright, left of the gear,** never on the tilted plate.
 - **Hood:** the lip carries ticks and no numerals (orch-psychedelic, 2026-12-16 09:49).
-- **Plates before code** (orch-psychedelic, 2026-12-16 09:49): no visual code until the plates pass Asset check and Lead · Design's look check.
+- The lead cleared the r1.3 light and type work. Keep the hardware on the branch for inspection. No generated plate enters a commit until both the independent plate check and design review have passed.
+- Use Inter Tight 700 for the gear and 600 for the speed, unit and numerals. The final digit keeps its cell and the unit is lowercase. The shared gear appears whole on its first frame.
 
 ## TJX's words on this dash
 
@@ -91,8 +92,8 @@ A tilted black disc with a machined face and a glass lip; pale dry grains, dots 
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\cymatic_resonance_field\research\references\` (01 and 02 are the Toronto plate) |
-| Board in force | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.2\` |
-| R0 verdict | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.1_review_orch-reviewers\FINDINGS.md` |
+| Board in force | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\` |
+| R0 verdict | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\review_lead-design\FINDINGS.md` |
 | Plate masters, not yet checked | `D:\FH6\dashes\cymatic_resonance_field\masters\hero_cymatic_resonance_field_plate_cockpit\` and `D:\FH6\dashes\cymatic_resonance_field\masters\hero_cymatic_resonance_field_plate_hood\` |
 | Sand macro | `D:\FH6\dashes\cymatic_resonance_field\masters\comfyui\`, candidate b |
 | Newest code render | `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_lip-a90aa5e4\` |

@@ -2,7 +2,8 @@
 
 ## Now
 
-- Stage: plates (the second render waits for the card) and board r1.3 in code
+- Stage on 23 December. Inspect the second hardware render and verify the lettering on r1.3. All six keys, both light pairs, both sand sheets, the grain table and the generated ledger were preserved at intake. The old previews use a temporary hood plate and an obsolete logo. See review/codex-20261223/engines312.png.
+- Merged 61c273fc at 36669969 without conflicts in the dash. Applied the kit's final-digit spacing and lowercase unit. All 47 focused tests, the 19 dashboard gates and Clippy passed locally. No runtime image is staged.
 - On the branch, not on `main`: the ring's four states as on board r1.2 (the jewel at the seam strobes, the ring holds at half its light), the settled sand as files out of the recipe, the sand macro, the plate recipe that renders lamp by lamp. `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
 - Out of git until Asset check passes them: the cockpit's plates, cells and jewel, and the sand sheets (`assets/clusters/cymatic_resonance_field/*.png`, untracked). Without them the cluster draws its procedural plate and 2,400 still grains for each figure.
 - **Board r1.3: R0 PASS from Lead · Design, cockpit and hood, 2026-12-22 23:08 UTC, no new board.** Its ten points for the code: `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\review_lead-design\FINDINGS.md` (sand 1.9 times lighter, the ring lights the bars' outer third, the limiter's sand at the ring's hue, a figure holds until 3 % past its border, the lip brightest at the upper left and at least 5 times its lower right, the pane's edges from light to dark, TJX's logo from the file, the hood once over a light bonnet).
@@ -16,20 +17,11 @@
 
 ## Next action
 
-**Paused on 2026-12-23 01:55 UTC until the weekly allowance is back** (Lead · Efficiency). Two jobs run without it and need only be read:
-- the second plate render, in the card's line, for item 1 below;
-- stills with the new letters at limiters of 8,700, 9,000, 12,100 and 18,000 rpm, in the light lane: `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-23_r1.3_letters\`.
-
-Then, in this order:
-1. Look at those stills 1:1 and at the glance: mph and the numerals at 2.5:1 at least, the gear at 7:1, the speed at 4.5:1. Nobody has seen the new letters on a picture yet.
-2. The same letters in the twelve boards of r1.3 (a Penpot seat): text layers in `Inter Tight`, size = cap / 0.728, so gear 206.0 (hood 151.1), speed 153.8 (hood 120.9), unit 38.5, numerals 44.0; the places are those of `mod.rs` and of `Lip::numerals`. In place of the typed TJX the file `D:\FH6\shared\logos\tjx\tjx_dial.png`, 34 px high round (1502, 1626) in the cockpit. A small panel for the numerals of other engines. No picture under the boards changes until the real plate is there.
-3. The picture for Lead · Design, old above new, with a 4, an 8, N and 10.
-4. The plate, item 1 below. Then GitHub's check on the head: the last one that was read is `19d1660e`, green; `45aa80cb` and later are not.
+Measure the second set's rim in both views and adjust the three lamp flags from the cached 16-bit passes. Compare a freshly built cockpit and hood at limits of 8,700, 9,000, 12,100 and 18,000 rpm. Check the speed and unit against the previous first-plate frames and inspect the actual TJX logo. Carry the same type into the twelve board states and the engine panel. Show 4, 8, N and 10 above the same plate for the next design review.
 
 ### The items
 
-1. **The second plate render** waits in the card's line since 2026-12-22 23:50 UTC (it gives up about 03:50; then queue it again: "Commands" in SKILLS.md). It carries `f820b4b6`: the lip in two even bands of light that a flag shapes round the rim, and a satin nut with a cut knurl. When it is done:
-   - The job writes the sand sheets with the new grain faces (`quartz.rs`): since 01:28 UTC it runs the builder of `19d1660e`. Afterwards put the four shared ledgers back to git's version (`assets/ASSETS.md`, `assets.json`, `contact-sheet.html`, `forge.lock.json`).
+1. **The second plate render** finished at 02:12 UTC. It includes the two separate lamp bands, the knurled satin nut and the new grain faces. Its files and hashes are in review/codex-20261223/intake. All four shared ledgers were clean on takeover.
    - Lead · Design, 2026-12-23 01:43 UTC: that is enough ComfyUI, no panorama in the lip and the nut; the dimmer sand in the air is right too.
    - Fit the three flags of each view (`LAMPS_ON_RIM`, `ABOVE_ON_RIM`, `BELOW_ON_RIM`) to the lip's light by angle: upper left .30, front left .12, lower right .03 to .04. That only joins cached renders again.
    - Gate, 1:1 and 3x, the six states composed with the board's lights, glance, static, flash; the sheet beside TJX's film; then the row to Asset check with FG1 to FG12.
@@ -41,7 +33,7 @@ Then, in this order:
 4. **Ready for the plates' pass:** the cockpit's pane comes from the kit through a `pane(..)` row in `binnacle.rs`, with its light-to-dark edge (`docs/design/SCRIM_FIT.md` §2c); that row needs the dash's goldens.
 5. **One family of letters** (TJX, 2026-12-22 21:39, "Way better font"; Project Lead 01:32 and Lead · Design 01:43 UTC, 2026-12-23; `D:\FH6\orchestrators\reviewers\modern\FACES.md`): Inter Tight, gear 700 at cap 150, speed 600 at cap 112, `mph` in lower case on the speed's line at cap 28, 1 to 8 at cap 32. In code since 01:50 UTC; the speed moved left to 460 (hood 350), so that its unit ends where the speed ended. Every numeral stands 20 px from the lip, one that would touch the gear is left out (a 9 at 9,000 rpm), and past about 11,000 rpm only every other thousand has one.
    - Left: the same letters in the twelve Penpot boards of r1.3 and a small panel for the numerals of other engines; one picture, old above new, at 1:1 with a 4, an 8, N and 10, in the same request as the plate look, before the goldens.
-   - When PR 277 is on `main`: merge it in, `set_figures()` for the speed in place of `.tabular()`, `label_lower()` for the unit. It also takes the slide out of `HeroGear`: a new gear stands whole on its first frame.
+   - The shared kit now supplies set_figures and label_lower. The new gear stands still on its first frame.
 
 ## Left, in order
 

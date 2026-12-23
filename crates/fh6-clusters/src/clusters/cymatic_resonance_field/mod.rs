@@ -22,7 +22,7 @@
 //! |---|---|---|---|
 //! | Z1 gear (Inter Tight 700) | cap 150 at (0, −205) | cap 110 at (0, −140) | 1 |
 //! | Z1 lip ring (2 × 24 cells, meeting under the gear) | R a + 8, face 16 | R a + 8, face 13 | 1 |
-//! | Z2 speed (Inter Tight 600, tabular, right edge) | cap 112 at (460, −205) | cap 88 at (350, −138) | 2 |
+//! | Z2 speed (Inter Tight 600, fixed last digit, right edge) | cap 112 at (460, −205) | cap 88 at (350, −138) | 2 |
 //! | Z2 unit (Inter Tight 600, on the speed's line, 20 px beside it) | cap 28 | cap 28 | 3 |
 //! | Z3 numerals (Inter Tight 600, left arm, outside the lip) | cap 32 | none | 3 |
 //! | Z4 plate and sand | a 560 at (0, 45), tilt 76° | a 500 at (0, 55), tilt 80° | 4 |
@@ -43,7 +43,7 @@ use fh6_kit::color::Oklch;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
     vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Gear, ImageId, ImagePaint, Layout,
-    Logo, Painter, Palette, PaletteSource, Rect, Shape, Signals, SpeedUnit, TextStyle, Tokens, VAlign, Vec2, View,
+    Logo, Painter, Palette, PaletteSource, Rect, Shape, Signals, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use flight::{Bed, Place};
 use lip::{at_luminance, Lip, RingGeom};
@@ -623,17 +623,12 @@ impl CymaticResonanceField {
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(roles.ink)
             .align(Align::Right, VAlign::CapMiddle)
-            .tracking(p.fonts().tabular_fit_tracking(self.faces.speed, 0.0))
-            .tabular();
+            .set_figures();
         p.number(g.speed, self.speed.value(), 3, &digits, None);
         let unit = TextStyle::new(self.faces.text, g.unit_cap)
             .paint(at_luminance(roles.ink, UNIT))
             .align(Align::Left, VAlign::Baseline);
-        let word = match self.sig.unit {
-            SpeedUnit::Mph => "mph",
-            SpeedUnit::Kmh => "km/h",
-        };
-        p.text(g.unit(), word, &unit);
+        p.text(g.unit(), self.sig.unit.label_lower(), &unit);
         let style = LogoStyle {
             tint: at_luminance(roles.ink, LOGO),
             text: at_luminance(roles.ink, LOGO).into(),
