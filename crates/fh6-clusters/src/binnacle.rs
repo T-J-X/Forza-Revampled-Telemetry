@@ -65,7 +65,11 @@ const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
 /// size: a smaller one needs a layout with fewer, larger figures.
 const OWN_SIZE: f32 = 1.0;
 
-/// The panel an AMG MBUX dash draws behind itself when the driver turns its housing on.
+/// AMG MBUX Classic reads down to this size in its metal frame, and without it, where its page is a
+/// little brighter.
+const CLASSIC_LEAST: [f32; 2] = [0.82, 0.92];
+
+/// The panel the other AMG MBUX dashes draw behind themselves when the driver turns their housing on.
 const SLAB: Rect = rect(-718.0, -318.0, 718.0, 238.0);
 /// The slab's corner radius.
 const SLAB_R: f32 = 18.0;
@@ -134,6 +138,62 @@ const VALKYRIE_CASE: [Vec2; 42] = [
     vec2(-546.0, -300.0),
 ];
 
+/// AMG MBUX Classic's metal frame, clockwise from the top right: one hood over each dial.
+const CLASSIC_FRAME: [Vec2; 52] = [
+    vec2(162.0, -277.6),
+    vec2(189.8, -279.0),
+    vec2(216.0, -284.8),
+    vec2(302.4, -313.3),
+    vec2(335.1, -318.2),
+    vec2(482.2, -317.0),
+    vec2(524.9, -311.7),
+    vec2(563.7, -301.8),
+    vec2(600.6, -286.2),
+    vec2(632.6, -265.5),
+    vec2(660.2, -239.4),
+    vec2(682.5, -208.5),
+    vec2(699.0, -174.2),
+    vec2(710.5, -134.8),
+    vec2(716.6, -92.2),
+    vec2(718.5, -40.2),
+    vec2(716.6, 9.8),
+    vec2(710.8, 51.5),
+    vec2(700.1, 90.0),
+    vec2(684.9, 123.8),
+    vec2(664.2, 154.6),
+    vec2(639.2, 180.6),
+    vec2(609.1, 202.3),
+    vec2(574.9, 219.0),
+    vec2(523.9, 233.3),
+    vec2(463.2, 239.6),
+    vec2(-463.2, 239.6),
+    vec2(-523.9, 233.3),
+    vec2(-574.9, 219.0),
+    vec2(-609.1, 202.3),
+    vec2(-639.2, 180.6),
+    vec2(-664.2, 154.6),
+    vec2(-684.9, 123.8),
+    vec2(-700.1, 90.0),
+    vec2(-710.8, 51.5),
+    vec2(-716.6, 9.8),
+    vec2(-718.5, -40.2),
+    vec2(-716.6, -92.2),
+    vec2(-710.5, -134.8),
+    vec2(-699.0, -174.2),
+    vec2(-682.5, -208.5),
+    vec2(-660.2, -239.4),
+    vec2(-632.6, -265.5),
+    vec2(-600.6, -286.2),
+    vec2(-563.7, -301.8),
+    vec2(-524.9, -311.7),
+    vec2(-482.2, -317.0),
+    vec2(-335.1, -318.2),
+    vec2(-302.4, -313.3),
+    vec2(-216.0, -284.8),
+    vec2(-189.8, -279.0),
+    vec2(-162.0, -277.6),
+];
+
 /// Porsche Analog's five tubes, to the outside of their bezels.
 const PORSCHE_DIALS: [(Vec2, f32); 5] = [
     (vec2(-612.0, 16.0), 108.0),
@@ -173,7 +233,7 @@ fn face(marks: Rect, least_scale: f32, own_case: bool) -> DashFace {
 #[must_use]
 pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
     let housed = housing::shown(cfg, theme);
-    // An AMG MBUX dash with its slab on brings its own panel, as large as the envelope.
+    // The other AMG MBUX dashes bring a plain panel, as large as the envelope.
     let or_slab = |bare: Row| {
         if housed {
             Row {
@@ -185,6 +245,13 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
         }
     };
     Some(match theme {
+        ClusterTheme::AmgMbuxClassic if housed => cased(
+            rect(-719.0, -319.0, 719.0, 240.0),
+            CLASSIC_LEAST[0],
+            Shape::Polygon { points: &CLASSIC_FRAME },
+        ),
+        // Without its frame the rims stand on glass, with the open page between them.
+        ClusterTheme::AmgMbuxClassic => pane(rect(-668.0, -279.0, 668.0, 221.0), CLASSIC_LEAST[1]),
         ClusterTheme::AmgMbuxSuperscreen => or_slab(pane(rect(-576.0, -297.0, 658.0, 226.0), 0.76)),
         ClusterTheme::AmgMbuxSupersport => or_slab(pane(rect(-714.0, -302.0, 716.0, 212.0), 0.78)),
         ClusterTheme::BoschDdu => cased(
@@ -334,7 +401,8 @@ mod tests {
     use fh6_kit::Tokens;
     use std::path::Path;
 
-    const ROWS: [ClusterTheme; 10] = [
+    const ROWS: [ClusterTheme; 11] = [
+        ClusterTheme::AmgMbuxClassic,
         ClusterTheme::AmgMbuxSuperscreen,
         ClusterTheme::AmgMbuxSupersport,
         ClusterTheme::BoschDdu,
@@ -521,7 +589,8 @@ mod tests {
     #[test]
     fn who_goes_in_where_is_what_the_spec_says() {
         // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
-        const SPEC: [(ClusterTheme, [bool; 5]); 10] = [
+        const SPEC: [(ClusterTheme, [bool; 5]); 11] = [
+            (ClusterTheme::AmgMbuxClassic, [false; 5]),
             (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
             (ClusterTheme::AmgMbuxSupersport, [true, false, true, false, false]),
             (ClusterTheme::BoschDdu, [true; 5]),

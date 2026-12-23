@@ -1,84 +1,65 @@
-//! AmgMbuxClassic's plates, and the red light that falls on them.
+//! AmgMbuxClassic's display, and the two needles that stand over it.
 //!
-//! The dial faces, the ring and the centre page's picture are stills made by `tools/asset-forge`
-//! (`recipes/amg_mbux_classic.rs`), one texel per 4K px, round a dial's centre or the cockpit
-//! anchor. The car shows them on a screen, so their light stands still. A file that is missing is
-//! drawn plainly.
+//! The display is a still made by `tools/asset-forge` (`recipes/amg_mbux_classic.rs`), one texel per
+//! 4K px: a metal frame, the black glass with the landscape behind it, and for each dial a machined rim
+//! with a well under it. A second still holds the same without the frame. A needle and the light it
+//! throws on its dial are two more, at twice the size because they turn, and in white because their
+//! colour is the palette's. A file that is missing is drawn plainly.
 
-use super::draw::{band, dyed, soft, thin, turned, upright, STOPS};
+use super::draw::{band, ramp, thin, turned, upright, STOPS};
 use super::geom::*;
 use super::AmgMbuxClassic;
-use crate::common::face_light;
 use fh6_kit::cluster::Setup;
-use fh6_kit::color::srgb_to_linear;
-use fh6_kit::{vec2, Color, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, Vec2};
+use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
+use fh6_kit::{vec2, BlendMode, Color, Glow, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, Vec2};
 
 /// The folder under `assets/`.
 const DIR: &str = "clusters/amg_mbux_classic";
 
-/// Where each plate lies, in 4K px: a face and a ring round a dial's centre, the page's picture
-/// round the cockpit anchor.
-const FACE: Rect = square(226.0);
-const RING: Rect = square(233.0);
-const PAGE_LAND: Rect = Rect {
-    min: Vec2::new(-340.0, -265.0),
-    max: Vec2::new(340.0, 90.0),
+/// Where the display lies round the cockpit anchor (4K px).
+const DISPLAY: Rect = Rect {
+    min: Vec2::new(-720.0, -320.0),
+    max: Vec2::new(720.0, 240.0),
 };
-/// The ring's 95th percentile and its brightest highlight, measured on `ring.png` (its own light,
-/// without its coverage).
-const RING_P95: f32 = 0.624;
-const RING_PEAK: f32 = 0.701;
+/// Where the needle and its light lie round a dial's centre while the needle points up.
+const NEEDLE: Rect = px(-8.0, -216.0, 16.0, 136.0);
+const LIGHT: Rect = px(-110.0, -236.0, 220.0, 176.0);
+/// How bright the two are drawn, over the light in their files.
+const NEEDLE_LEVEL: f32 = 1.35;
+const LIGHT_LEVEL: f32 = 1.0;
 
-/// The light of what lies under the needle's red light, by the degrees from twelve o'clock, alike on
-/// both sides: the ring's two bands and the wall of the glass inside them. Measured on the plates;
-/// the plain ring takes its light from here too.
-const LAND: ByAngle = [(60.0, 0.60), (85.0, 0.255), (128.0, 0.23), (RING_END, 0.09)];
-const CHAMFER: ByAngle = [(8.0, 0.52), (57.0, 0.45), (76.0, 0.10), (86.0, 0.008)];
-const WALL: ByAngle = [(0.0, 0.068), (60.0, 0.045), (88.0, 0.016), (93.0, 0.002)];
-type ByAngle = [(f32, f32); 4];
-/// The glass lights the upper half of a face, this many degrees to each side; its light where the
+/// The clear pane lights the upper half of a face, this many degrees to each side; its light where the
 /// fine lines run (the median, measured on both faces).
 pub(super) const GLASS_END: f32 = 88.0;
 const GLASS: f32 = 0.012;
 
-/// The needle's red light: how far it reaches along the ring (degrees each way), and the pool on
-/// the face round the needle's tip (its centre and its radius).
-const HALO: f32 = 25.0;
-const POOL_AT: f32 = 204.0;
-const POOL_R: f32 = 62.0;
-/// Half the angle the pool covers seen from the dial's centre, with a little to spare (degrees).
-const POOL_SPAN: f32 = 18.0;
-/// The star on the ring at the needle's tip.
-const STAR_AT: f32 = 207.0;
-/// Its wide red glow and its white core: the disc's radius, then blur, spread and opacity. They are
-/// the board's two blurs (4 at 0.6, 2 at 0.9) as the kit shows them over black.
-const STAR_GLOWS: [(f32, [f32; 3]); 2] = [(11.0, [4.07, -5.0, 0.61]), (5.0, [2.12, -1.89, 1.0])];
-/// The black patch under it, in 4K px: solid as far as its light reaches, then soft.
-const STAR_PATCH: [f32; 2] = [38.0, 50.0];
-/// Points along each side of the red crescent.
-const CRESCENT: usize = 13;
+/// The glow of the blade on what is round it: how far it spreads (dial units) and its light at the
+/// blade. Its white core makes it paler than the blade itself.
+const HALO: [[f32; 2]; 2] = [[5.9, 0.105], [15.0, 0.026]];
+/// The width of the white core where the needle begins to show and at its tip (dial units).
+const CORE_WIDTH: [f32; 2] = [1.0, 1.75];
+/// The needle stands above its dial, so its shadow falls away from the film's key light: how far (dial
+/// units) and which way (board degrees), how soft and how dark it is.
+const SHADOW: f32 = 19.2;
+const SHADOW_TO: f32 = 135.0;
+const SHADOW_SOFT: f32 = 3.1;
+const SHADOW_DARK: f32 = 0.33;
 
-const fn square(half: f32) -> Rect {
+/// `x`, `y`, width and height in 4K px round a dial's centre, in the dial's units.
+const fn px(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect {
-        min: Vec2::new(-half, -half),
-        max: Vec2::new(half, half),
+        min: Vec2::new(x / K, y / K),
+        max: Vec2::new((x + w) / K, (y + h) / K),
     }
 }
 
-/// Which dial.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Dial {
-    Speed,
-    Revs,
-}
-
-/// The plates whose files are there.
+/// The stills whose files are there.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Plates {
-    face_speed: Option<ImageId>,
-    face_revs: Option<ImageId>,
-    ring: Option<ImageId>,
-    land: Option<ImageId>,
+    framed: Option<ImageId>,
+    open: Option<ImageId>,
+    needle: Option<ImageId>,
+    light: Option<ImageId>,
 }
 
 impl Plates {
@@ -98,18 +79,16 @@ impl Plates {
             }
         };
         Self {
-            face_speed: load("face_speedo.png"),
-            face_revs: load("face_tach.png"),
-            ring: load("ring.png"),
-            land: load("page_land.png"),
+            framed: load("plate.png"),
+            open: load("plate_open.png"),
+            needle: load("needle.png"),
+            light: load("glow.png"),
         }
     }
-}
 
-impl Plates {
-    /// The light of the glass under the fine lines, or none where the face is drawn plainly.
+    /// The light of the glass under the fine lines, or none where the faces are drawn plainly.
     pub fn glass(&self) -> f32 {
-        if self.face_speed.is_some() {
+        if self.framed.is_some() {
             GLASS
         } else {
             0.0
@@ -118,262 +97,161 @@ impl Plates {
 }
 
 impl AmgMbuxClassic {
-    /// A dial's face with its glass, and the ring round it. In px round the dial's centre.
-    pub(super) fn draw_dial(&self, p: &mut Painter<'_>, dial: Dial) {
-        let ink = &self.inks;
-        let face = match dial {
-            Dial::Speed => self.plates.face_speed,
-            Dial::Revs => self.plates.face_revs,
+    /// The display: the dials' faces in their wells and the page's picture between them, all of it behind
+    /// one glass in a metal frame, or without that frame. It rests under Face light's lowest caps as it
+    /// is, which the recipe measures, so no choice dims it.
+    pub(super) fn draw_display(&self, p: &mut Painter<'_>) {
+        let still = if self.housing {
+            self.plates.framed
+        } else {
+            self.plates.open
         };
-        match face {
-            Some(face) => p.image(FACE, face),
-            None => p.fill(
-                &Shape::circle(Vec2::ZERO, FACE_R * K),
-                Gradient::radial(Vec2::ZERO, FACE_R * K)
-                    .stop(0.55, ink.black)
-                    .stop(1.0, ink.hairline.intensity(0.006)),
-            ),
+        if let Some(still) = still {
+            p.image(DISPLAY, still);
+            return;
         }
-        let level = face_light::metal(self.face_light, RING_P95, RING_PEAK);
-        match self.plates.ring {
-            Some(ring) => {
-                let paint = ImagePaint::new(ring, RING).tint(Color::WHITE.intensity(level));
-                p.fill(&Shape::rect(RING), paint);
-            }
-            None => p.scoped(|p| {
-                // Its two bands and how bright each is, by the degrees from 12 o'clock.
+        let ink = &self.inks;
+        if self.housing {
+            let slab = Rect::from_xywh(-712.0, -312.0, 1424.0, 544.0);
+            p.fill(&Shape::round_rect(slab, 36.0), ink.black.with_alpha(0.92));
+        }
+        for centre in [SPEEDO, TACH] {
+            p.scoped(|p| {
+                p.translate(centre);
                 p.scale(K);
-                let lit = |stops: ByAngle| {
-                    let stops = stops.map(|(a, l)| (a, ink.live.intensity(l * level)));
-                    let (left, right) = (stops.iter().rev(), stops.iter());
-                    left.map(|&(a, c)| (-a, c))
-                        .chain(right.copied())
-                        .fold(Gradient::conic(Vec2::ZERO, kit_angle(-RING_END)), |g, (a, c)| {
-                            g.stop((a + RING_END) / 360.0, c)
-                        })
-                };
-                p.fill(&band(RING_IN, RING_LAND, -RING_END, RING_END), lit(LAND));
-                p.fill(&band(RING_LAND, RING_R, -RING_END, RING_END), lit(CHAMFER));
-            }),
+                let face = Gradient::radial(Vec2::ZERO, FACE_R)
+                    .stop(0.55, ink.black)
+                    .stop(1.0, ink.hairline.intensity(0.006));
+                p.fill(&Shape::circle(Vec2::ZERO, FACE_R), face);
+                p.fill(&band(RIM_R - 7.0, RIM_R, -180.0, 180.0), ink.live.intensity(0.05));
+            });
         }
     }
 
-    /// The centre page's picture. The dials are drawn over its ends.
-    ///
-    /// Under it goes a black patch for each star, whose glow runs on past the ring. In the game that is
-    /// black on the black plate. Without the plate the glow would change at the ring's edge: a
-    /// half-clear light shows darker over a clear frame.
-    pub(super) fn draw_page_ground(&self, p: &mut Painter<'_>) {
-        if !self.housing {
-            let [solid, end] = STAR_PATCH;
-            for (dial, centre) in [(Dial::Speed, SPEEDO), (Dial::Revs, TACH)] {
-                let at = centre + polar(STAR_AT * K, self.points_at(dial));
-                let black = Gradient::radial(at, end)
-                    .stop(solid / end, Color::BLACK)
-                    .stop(1.0, Color::TRANSPARENT);
-                p.fill(&Shape::circle(at, end), black);
-            }
-        }
-        if let Some(land) = self.plates.land {
-            p.image(PAGE_LAND, land);
-        }
+    /// What a needle at `deg` does to its dial: the light it throws on the face, on the well's wall and in
+    /// the polished lip over its tip, its shadow, and the glow of its blade. All of it lies over the
+    /// hairlines and under everything else that is live. `level` is the hairlines'.
+    pub(super) fn draw_needle_light(&self, p: &mut Painter<'_>, deg: f32, level: f32) {
+        let ink = &self.inks;
+        let level = srgb_to_linear(level);
+        turned(p, deg, |p| {
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                if let Some(light) = self.plates.light {
+                    let paint = ImagePaint::new(light, LIGHT).tint(ink.lit.fade(LIGHT_LEVEL * level));
+                    p.fill(&Shape::rect(LIGHT), paint);
+                }
+                for [sigma, light] in HALO {
+                    let blade = upright(0.0, NEEDLE_IN, NEEDLE_OUT, 1.0, 1.0);
+                    p.glow(&blade, along_the_blade(ink.haze.fade(light * level)), spread(sigma));
+                }
+            });
+            p.translate(polar(SHADOW, SHADOW_TO - deg));
+            let blade = upright(0.0, NEEDLE_IN, shadow_end(deg), 0.5, 0.5);
+            let shade = along_the_blade(ink.black.with_alpha(SHADOW_DARK));
+            p.glow(&blade, shade, spread(SHADOW_SOFT));
+        });
     }
 
-    /// The needle's red light: a pool on the face round its tip, the blade's own glow, and a
-    /// crescent along the ring. It lies over the hairlines and under everything else that is live.
-    /// `level` is the hairlines'.
-    pub(super) fn draw_halo(&self, p: &mut Painter<'_>, deg: f32, level: f32) {
+    /// The needle: a blade of glowing acrylic with a white core, and a small star at its tip. Over a lit
+    /// block it stands in a black key line.
+    pub(super) fn draw_needle(&self, p: &mut Painter<'_>, deg: f32, keyed: bool) {
         let ink = &self.inks;
         turned(p, deg, |p| {
-            let pool = Gradient::radial(vec2(0.0, -POOL_AT), POOL_R)
-                .stop(0.0, thin(ink.lit, 0.34))
-                .stop(0.45, thin(ink.red, 0.13))
-                .stop(1.0, Color::TRANSPARENT);
-            p.scoped(|p| {
-                p.set_opacity(srgb_to_linear(level));
-                p.fill(&band(POOL_AT - POOL_R, FACE_R, -POOL_SPAN, POOL_SPAN), pool);
-            });
-            let blade = upright(0.0, NEEDLE_OUT - 1.0, NEEDLE_IN + 24.0, 8.0, 8.0);
-            soft(p, &blade, 2.72, -0.4, ink.red.fade(0.108));
-            // The crescent: red on the glass's wall, against the ring's inner edge, and weaker on the
-            // ring, where it dyes the metal.
-            let glow = |color: Color, opacity: f32, power: f32, under: &ByAngle, light: f32| {
-                (0..=6).fold(Gradient::conic(Vec2::ZERO, kit_angle(-HALO)), |g, i| {
-                    let t = i as f32 / 6.0;
-                    let near = 1.0 - (2.0 * t - 1.0).abs();
-                    let under = light * at(under, deg + (2.0 * t - 1.0) * HALO);
-                    g.stop(t * 2.0 * HALO / 360.0, dyed(color, opacity * near.powf(power), under))
-                })
-            };
-            let [from, to] = reach(deg);
-            if to > from {
-                let points = &crescent([from, to]);
-                p.fill(&Shape::Polygon { points }, glow(ink.red, 0.95, 0.75, &WALL, 1.0));
-                let metal = face_light::metal(self.face_light, RING_P95, RING_PEAK);
-                let land = glow(ink.lit, 0.45, 1.0, &LAND, metal);
-                p.fill(&band(CRESCENT_OUT, RING_LAND, from, to), land);
-                let chamfer = glow(ink.lit, 0.45, 1.0, &CHAMFER, metal);
-                p.fill(&band(RING_LAND, RING_R, from, to), chamfer);
+            if keyed {
+                p.fill(&upright(0.0, ZONE_IN - 1.0, ZONE_OUT + 1.0, 10.0, 10.0), ink.black);
             }
+            match self.plates.needle {
+                Some(needle) => {
+                    let body = ImagePaint::new(needle, NEEDLE).tint(ink.lit.intensity(NEEDLE_LEVEL));
+                    p.fill(&Shape::rect(NEEDLE), body);
+                }
+                None => p.fill(
+                    &upright(0.0, NEEDLE_IN, NEEDLE_OUT, 6.6, 3.8),
+                    along_the_blade(ink.lit.intensity(0.4)),
+                ),
+            }
+            // The core pales inwards more slowly than the blade shows, over the whole of its length.
+            let hot = ramp(ink.core, NEEDLE_IN, NEEDLE_OUT, 0.0, |t| {
+                linear_to_srgb(t * t * (3.0 - 2.0 * t))
+            });
+            p.fill(
+                &upright(0.0, NEEDLE_IN, NEEDLE_OUT - 1.2, CORE_WIDTH[0], CORE_WIDTH[1]),
+                hot,
+            );
         });
+        self.draw_star(p, deg);
     }
 
-    /// The white star where the needle meets the ring. Its two flares keep level and upright.
-    pub(super) fn draw_star(&self, p: &mut Painter<'_>, deg: f32) {
+    /// The star at a needle's tip. Its flare keeps level, as the camera sees it on the car.
+    fn draw_star(&self, p: &mut Painter<'_>, deg: f32) {
         let ink = &self.inks;
         p.scoped(|p| {
-            p.translate(polar(STAR_AT, deg));
-            for ((radius, [sigma, spread, opacity]), color) in STAR_GLOWS.into_iter().zip([ink.lit, ink.star]) {
-                soft(
-                    p,
-                    &Shape::circle(Vec2::ZERO, radius),
-                    sigma,
-                    spread,
-                    color.fade(opacity),
-                );
-            }
-            for (half, thick, opacity) in [(vec2(34.0, 0.0), 1.6, 0.8), (vec2(0.0, 15.0), 1.4, 0.7)] {
-                // It fades evenly from the middle to both of its ends.
-                let paint = (0..STOPS).fold(Gradient::radial(Vec2::ZERO, half.length()), |g, i| {
-                    let t = i as f32 / (STOPS - 1) as f32;
-                    g.stop(t, thin(ink.star, opacity * (1.0 - t)))
-                });
-                p.fill(&Shape::line(-half, half, thick), paint);
-            }
-            p.fill(&Shape::circle(Vec2::ZERO, 3.2), ink.star);
+            p.translate(polar(NEEDLE_OUT - 1.0, deg));
+            p.glow(&Shape::circle(Vec2::ZERO, 1.6), ink.lit.fade(0.7), spread(3.2));
+            // It fades evenly from the middle to both of its ends.
+            let half = vec2(14.0, 0.0);
+            let flare = (0..STOPS).fold(Gradient::radial(Vec2::ZERO, half.x), |g, i| {
+                let t = i as f32 / (STOPS - 1) as f32;
+                g.stop(t, thin(ink.star, 0.7 * (1.0 - t)))
+            });
+            p.fill(&Shape::line(-half, half, 1.2), flare);
+            p.fill(&Shape::circle(Vec2::ZERO, 1.7), ink.star);
         });
     }
 }
 
-/// The crescent's outer edge lies just under the ring's inner one.
-const CRESCENT_OUT: f32 = RING_IN + 0.3;
-
-/// The light in a table at `deg` from twelve o'clock.
-fn at(lights: &ByAngle, deg: f32) -> f32 {
-    let deg = deg.abs();
-    let mut last = lights[0];
-    for &next in lights {
-        if deg < next.0 {
-            let t = (deg - last.0) / (next.0 - last.0).max(1e-3);
-            return last.1 + (next.1 - last.1) * t.max(0.0);
-        }
-        last = next;
-    }
-    last.1
+/// `color` along a needle that points up, as its sprite shows: nothing where it begins, all of it 56
+/// units on.
+fn along_the_blade(color: Color) -> Gradient {
+    ramp(color, NEEDLE_IN, NEEDLE_IN + 56.0, 0.0, |t| linear_to_srgb(t.powf(1.3)))
 }
 
-/// The degrees either side of a needle at `deg` that its red light reaches along the ring. It ends
-/// where the ring does.
-fn reach(deg: f32) -> [f32; 2] {
-    [(-RING_END - deg).max(-HALO), (RING_END - deg).min(HALO)]
+/// A soft light (or dark) round a shape and over it.
+pub(super) fn spread(sigma: f32) -> Glow {
+    Glow {
+        sigma,
+        intensity: 1.0,
+        fill_inside: true,
+    }
 }
 
-/// The outline of the red crescent on the face, for a needle that points straight up: widest at the
-/// needle.
-fn crescent([from, to]: [f32; 2]) -> [Vec2; 2 * CRESCENT] {
-    let mut outline = [Vec2::ZERO; 2 * CRESCENT];
-    for i in 0..CRESCENT {
-        let d = from + (to - from) * i as f32 / (CRESCENT - 1) as f32;
-        let near = (1.0 - d.abs() / HALO).max(0.0);
-        outline[i] = polar(CRESCENT_OUT, d);
-        outline[2 * CRESCENT - 1 - i] = polar(CRESCENT_OUT - 1.6 - 5.4 * near.powf(0.8), d);
-    }
-    outline
+/// How far out along a needle at `deg` its shadow may run, so that the shadow of its tip still falls on
+/// the face, which ends at the foot of the well.
+fn shadow_end(deg: f32) -> f32 {
+    let last = FACE_R - SHADOW_SOFT;
+    let along = SHADOW * (SHADOW_TO - deg).to_radians().cos();
+    let end = (along * along + last * last - SHADOW * SHADOW).max(0.0).sqrt() - along;
+    end.min(NEEDLE_OUT)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::color::linear_to_srgb;
 
-    /// The red light follows the ring: it touches the ring's inner edge, is widest at the needle,
-    /// and stops where the ring ends.
+    /// The needle's shadow falls down and to the right, and its end stays on the face.
     #[test]
-    fn the_crescent_hugs_the_ring() {
-        for deg in [A0, -60.0, 0.0, 44.0, A0 + SWEEP] {
-            let [from, to] = reach(deg);
-            assert!(
-                deg + from >= -RING_END - 1e-3 && deg + to <= RING_END + 1e-3 && to > from,
-                "{deg}"
-            );
-            let outline = crescent([from, to]);
-            for i in 0..CRESCENT {
-                let (outer, inner) = (outline[i].length(), outline[2 * CRESCENT - 1 - i].length());
-                assert!((outer - CRESCENT_OUT).abs() < 1e-2);
-                assert!((1.5..=7.1).contains(&(outer - inner)), "{} px", outer - inner);
-            }
-        }
-        let at_top = crescent(reach(0.0));
-        let wide = |i: usize| at_top[i].length() - at_top[2 * CRESCENT - 1 - i].length();
-        assert!(wide(CRESCENT / 2) > 6.9 && wide(0) < 1.7 && wide(CRESCENT - 1) < 1.7);
-    }
-
-    /// Over black the star's glow is the board's: a red disc of 11 blurred by 4 at 0.6, and a white one
-    /// of 5 blurred by 2 at 0.9 over it. It ends inside its patch.
-    #[test]
-    fn the_star_glows_as_on_the_board() {
-        // What is left of the two blurred discs at a distance from the star's middle.
-        const BOARD: [(f32, [f32; 2]); 6] = [
-            (4.0, [0.928, 0.623]),
-            (6.0, [0.846, 0.261]),
-            (8.0, [0.710, 0.053]),
-            (11.0, [0.435, 0.001]),
-            (14.0, [0.186, 0.0]),
-            (18.0, [0.031, 0.0]),
-        ];
-        // The kit's shadow at `x` blurs from an edge (Abramowitz and Stegun 7.1.25).
-        let left = |x: f32| {
-            let t = 1.0 / (1.0 + 0.47047 * x.abs());
-            let tail = 0.5 * (((0.747_855_6 * t - 0.095_879_8) * t + 0.348_024_2) * t) * (-x * x).exp();
-            if x < 0.0 {
-                1.0 - tail
-            } else {
-                tail
-            }
-        };
-        let ink = |x: f32, (radius, [sigma, spread, opacity]): (f32, [f32; 3])| {
-            opacity * left((x - radius - spread) / (sigma * std::f32::consts::SQRT_2))
-        };
-        let inks = [Color::rgb_u32(0xFF_2A_4D), Color::WHITE].map(|c| <[f32; 3]>::from(c.straight_rgb()));
-        for (x, discs) in BOARD {
-            let (mut light, mut board) = ([0.0; 3], [0.0; 3]);
-            for (i, glow) in STAR_GLOWS.into_iter().enumerate() {
-                let (ink, drawn) = (ink(x, glow), discs[i] * [0.6, 0.9][i]);
-                for c in 0..3 {
-                    light[c] = light[c] * (1.0 - ink) + inks[i][c] * ink;
-                    board[c] = board[c] * (1.0 - drawn) + linear_to_srgb(inks[i][c]) * drawn;
-                }
-            }
-            for (light, board) in light.map(linear_to_srgb).into_iter().zip(board) {
-                assert!((light - board).abs() < 0.045, "{x}: {light} {board}");
-            }
-        }
-        let [solid, end] = STAR_PATCH;
-        assert!(STAR_GLOWS.into_iter().all(|glow| ink(solid / K, glow) < 1e-6) && solid > 34.0 * K && end > solid);
-    }
-
-    /// A table of lights holds its first value up to its first angle and its last one from there on.
-    #[test]
-    fn the_lights_run_from_one_angle_to_the_next() {
-        for table in [LAND, CHAMFER, WALL] {
-            assert!(table.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 > w[1].1));
-            for (deg, light) in table {
-                assert!((at(&table, deg) - light).abs() < 1e-6 && (at(&table, -deg) - light).abs() < 1e-6);
-            }
-            assert!((at(&table, 0.0) - table[0].1).abs() < 1e-6);
-            assert!((at(&table, 170.0) - table[3].1).abs() < 1e-6);
-            let half = (table[1].0 + table[2].0) / 2.0;
-            assert!((at(&table, half) - (table[1].1 + table[2].1) / 2.0).abs() < 1e-5);
+    fn a_needles_shadow_stays_on_its_face() {
+        let away = polar(SHADOW, SHADOW_TO);
+        assert!(away.x > 13.0 && away.y > 13.0);
+        let mut deg = A0;
+        while deg <= A0 + SWEEP {
+            let end = polar(shadow_end(deg), deg) + away;
+            assert!(end.length() <= FACE_R - SHADOW_SOFT + 1e-2, "{deg}: {}", end.length());
+            assert!(shadow_end(deg) > 170.0, "{deg}: {}", shadow_end(deg));
+            deg += 1.0;
         }
     }
 
-    /// Every plate covers what it is meant to, and the page's picture runs on under both dials.
+    /// The stills cover what they are meant to: the whole envelope, the whole needle, and its light as
+    /// far as the rim.
     #[test]
-    fn the_plates_cover_their_parts() {
-        assert!(FACE.width() * 0.5 > FACE_R * K && RING.width() * 0.5 > RING_R * K);
+    fn the_stills_cover_their_parts() {
         const {
-            assert!(PAGE_LAND.min.x < SPEEDO.x + RING_R * K && PAGE_LAND.max.x > TACH.x - RING_R * K);
-            assert!(FACE_R < RING_IN && RING_IN < RING_LAND && RING_LAND < RING_R);
+            assert!(DISPLAY.min.x <= SPEEDO.x - RIM_R * K && DISPLAY.max.x >= TACH.x + RIM_R * K);
+            assert!(NEEDLE.min.y < -NEEDLE_OUT && NEEDLE.max.y > -NEEDLE_IN);
+            assert!(LIGHT.min.y < -RIM_R && LIGHT.max.y > -NEEDLE_IN);
+            assert!(NEEDLE_OUT < FACE_R && FACE_R < GAUGE_IN && GAUGE_OUT < RIM_R);
         }
     }
 }

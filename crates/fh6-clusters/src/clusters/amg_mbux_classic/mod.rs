@@ -2,12 +2,13 @@
 //! Modern Digital 2027 family, cockpit.
 //!
 //! The Classic menu of the second-generation MBUX driver display on AMG cars, laid out after TJX's
-//! own twin-gauge picture and built to board v3.9 (`D:\FH6\dashes\amg_mbux_classic\boards\v3_9\`).
-//! It is a screen, so everything on it is light or print. Speed stands in the left dial and the gear
-//! in the right one. A needle of red light runs over a fan of hairlines in each and leaves the lines
-//! behind it glowing. The open bottom of a ring holds a gauge, fuel on the left and the hottest tyre
-//! on the right. Between the dials are this car's trip (the menu until it first moves), open between
-//! two thin lines, P R N D and the car's logo.
+//! own twin-gauge picture and built to board v4.0 (`D:\FH6\dashes\amg_mbux_classic\boards\v4_0\`).
+//! It is a picture behind black glass, and what stands round it is real: a metal frame, and for each
+//! dial a machined rim with a well under it, rendered in one scene. Speed stands in the left dial and
+//! the gear in the right one. A needle of glowing red acrylic runs over a fan of hairlines in each and
+//! leaves the lines behind it lit. The foot of a rim holds a gauge, fuel on the left and the hottest
+//! tyre on the right. Between the dials are this car's trip (the menu until it first moves), open
+//! between two thin lines, P R N D and the car's logo.
 //!
 //! The rev limiter is part of the rev counter's scale (rev-limiter law). The red zone runs from the
 //! live shift point to the live limiter. It brightens in three steps, turns into one hot block at
@@ -21,10 +22,12 @@
 //! | `hands.rs` | how the needles move |
 //! | `page.rs` | the centre page and the trip's figures |
 //! | `draw.rs` | the drawing |
-//! | `plates.rs` | the ring, the faces and the page's picture, and the red light on them |
+//! | `plates.rs` | the rendered display, and the needles over it |
 //!
-//! No housing and AMG red by default: the `amgMbux` palette, which the car's brand never changes
-//! ([`palette`]), so the shift light has the same red in every car, as on the real display.
+//! The frame is the dash's housing: on by default, and the driver's to switch off
+//! ([`crate::housing`]), which leaves the dials in their rims and the page open. The palette is AMG red
+//! by default, `amgMbux`, which the car's brand never changes ([`palette`]), so the shift light has the
+//! same red in every car, as on the real display.
 mod draw;
 mod geom;
 mod hands;
@@ -40,13 +43,13 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::math::finite_or;
 use fh6_kit::{
     Align, Cluster, Color, FontId, FontRole, FrameInput, Hysteresis, Layout, Logo, Painter, Palette, PaletteSource,
-    Rect, Shape, Signals, Smoothed, SpeedUnit, Strobe, StrobeClock, TextStyle, VAlign, View,
+    Rect, Signals, Smoothed, SpeedUnit, Strobe, StrobeClock, TextStyle, VAlign, View,
 };
 use geom::{fuel_fraction, tyre_fraction, Scale, A0, K, SPEEDO, SWEEP, TACH};
 use hands::{Hand, LongScale, RevHand, Revs};
 use lights::{Handover, Lamps, Stage};
 use page::{Page, TripText};
-use plates::{Dial, Plates};
+use plates::Plates;
 
 /// The AMG MBUX dashes' own default palette (tokens `palettes.amgMbux`: AMG red).
 const PALETTE_KEY: &str = "amgMbux";
@@ -241,7 +244,7 @@ impl AmgMbuxClassic {
             page: Page::default(),
             trip: TripText::default(),
             logo: Logo::default(),
-            housing: false,
+            housing: true,
             housing_in: 0.0,
         }
     }
@@ -356,20 +359,15 @@ impl Cluster for AmgMbuxClassic {
                 p.scale(k);
                 p.translate(-cockpit.center());
             }
-            if self.housing {
-                let plate = Rect::from_xywh(-712.0, -312.0, 1424.0, 544.0);
-                p.fill(&Shape::round_rect(plate, 36.0), self.inks.housing());
-            }
+            self.draw_display(p);
             self.draw_page(p);
             p.scoped(|p| {
                 p.translate(SPEEDO);
-                self.draw_dial(p, Dial::Speed);
                 p.scale(K);
                 self.draw_speedometer(p);
             });
             p.scoped(|p| {
                 p.translate(TACH);
-                self.draw_dial(p, Dial::Revs);
                 p.scale(K);
                 self.draw_rev_counter(p);
             });

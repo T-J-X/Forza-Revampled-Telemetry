@@ -1,15 +1,14 @@
-//! AmgMbuxClassic's layout and scales, from board v3.9
-//! (`D:\FH6\dashes\amg_mbux_classic\boards\v3_9\`). No `Painter` in here, so the tests
+//! AmgMbuxClassic's layout and scales, from board v4.0
+//! (`D:\FH6\dashes\amg_mbux_classic\boards\v4_0\`). No `Painter` in here, so the tests
 //! need no GPU.
 //!
 //! Board degrees run clockwise from 12 o'clock; the kit's angles run clockwise from 3 o'clock
-//! ([`kit_angle`]). Radii are in dial units, with 211 from a dial's centre to its ring's outer
-//! edge, and a dial is drawn at [`K`] px per unit. Everything else is in local 4K px round the
-//! cockpit anchor (1920, 1835).
+//! ([`kit_angle`]). A dial's radii are in its own units and it is drawn at [`K`] px per unit.
+//! Everything else is in local 4K px round the cockpit anchor (1920, 1835).
 
 use fh6_kit::{vec2, Rect, Vec2};
 
-/// Local px per dial unit: a ring is 450 px across.
+/// Local px per dial unit.
 pub(super) const K: f32 = 225.0 / 211.0;
 /// The dials' centres (board (1486, 1790) and (2354, 1790)).
 pub(super) const SPEEDO: Vec2 = Vec2::new(-434.0, -45.0);
@@ -27,10 +26,9 @@ pub(super) const LINE_OUT: f32 = 192.0;
 pub(super) const LINE_IN: f32 = 95.0;
 /// The circle the numerals stand on ([`rev_numeral`] has the exceptions).
 pub(super) const NUMERAL_R: f32 = 153.0;
-/// The needle, and its white core.
+/// The needle, from where it begins to show to its tip.
 pub(super) const NEEDLE_IN: f32 = 80.0;
-pub(super) const NEEDLE_OUT: f32 = 206.0;
-pub(super) const CORE_IN: f32 = 114.0;
+pub(super) const NEEDLE_OUT: f32 = 196.5;
 /// The red zone, from the live shift point to the live limiter.
 pub(super) const ZONE_IN: f32 = 167.0;
 pub(super) const ZONE_OUT: f32 = 198.0;
@@ -43,30 +41,27 @@ pub(super) const BLOCK_OUT: f32 = 194.0;
 pub(super) const BLOCK_GAP: f32 = 0.9;
 pub(super) const BLOCK_SWEEP: f32 = 6.6;
 
-/// The ring round a dial: its inner edge, where its narrow land meets its chamfer, its outer edge,
-/// and how far either side of 12 o'clock it runs. The face lies inside it.
-pub(super) const RING_IN: f32 = 206.2;
-pub(super) const RING_LAND: f32 = 207.55;
-pub(super) const RING_R: f32 = 211.0;
-pub(super) const RING_END: f32 = 146.4;
-pub(super) const FACE_R: f32 = 205.5;
+/// A dial's face ends at the foot of its well, and the well in a machined rim of this radius.
+pub(super) const FACE_R: f32 = 198.0;
+pub(super) const RIM_R: f32 = 233.4 / K;
 
-/// The gauge in a ring's open bottom: its left end (empty, cold), its right end (full, hot), its
-/// radii and how far the hooks at its ends reach in, as measured on the car.
+/// The gauge, a rod of dark glass in the foot of a rim: its left end (empty, cold), its right end
+/// (full, hot) and its radii, as measured on the car.
 pub(super) const GAUGE_LEFT: f32 = 212.8;
 pub(super) const GAUGE_RIGHT: f32 = 147.2;
 pub(super) const GAUGE_IN: f32 = 204.6;
 pub(super) const GAUGE_OUT: f32 = 209.8;
-pub(super) const HOOK_IN: f32 = 200.7;
 /// Fuel under this and a tyre over this warn.
 pub(super) const FUEL_LOW: f32 = 0.15;
 pub(super) const TYRE_HOT: f32 = 0.8;
 
 /// The two lines round the open centre page: the height of each, and how far its ends bend away.
 pub(super) const PAGE_LINES: [[f32; 2]; 2] = [[-173.0, -30.0], [60.0, 32.0]];
-/// How far a page line reaches to each side, and where it starts to bend.
-pub(super) const PAGE_LINE_END: f32 = 252.0;
+/// How far a page line reaches to each side, to the rims, and where it starts to bend.
+pub(super) const PAGE_LINE_END: f32 = 238.0;
 const PAGE_LINE_BEND: f32 = 150.0;
+/// The bend is full this far on.
+const PAGE_LINE_FULL: f32 = 102.0;
 /// The points a page line is drawn through.
 pub(super) const PAGE_LINE_POINTS: usize = 18;
 
@@ -75,8 +70,8 @@ pub(super) const STRIP_AT: Vec2 = Vec2::new(-99.0, 124.0);
 pub(super) const STRIP_PITCH: f32 = 66.0;
 /// The logo zone. A 233 px wordmark fills it to its brand-safe padding.
 pub(super) const LOGO: Rect = Rect {
-    min: Vec2::new(-122.0, 169.0),
-    max: Vec2::new(122.0, 213.0),
+    min: Vec2::new(-122.0, 163.0),
+    max: Vec2::new(122.0, 207.0),
 };
 
 /// The kit angle (radians) of a board angle (degrees).
@@ -95,10 +90,10 @@ pub(super) fn page_line([y, bend]: [f32; 2]) -> [Vec2; PAGE_LINE_POINTS] {
         } else {
             (1.0, i - HALF)
         };
-        let t = step as f32 / (HALF - 1) as f32;
-        let x = PAGE_LINE_BEND + (PAGE_LINE_END - PAGE_LINE_BEND) * t;
+        let on = (PAGE_LINE_END - PAGE_LINE_BEND) * step as f32 / (HALF - 1) as f32;
+        let t = on / PAGE_LINE_FULL;
         // The board's curve, to 0.4 px.
-        vec2(side * x, y + bend * t * t * t.sqrt())
+        vec2(side * (PAGE_LINE_BEND + on), y + bend * t * t * t.sqrt())
     })
 }
 
@@ -431,11 +426,12 @@ mod tests {
                 assert!(near(a.x, -b.x, 1e-4) && near(a.y, b.y, 1e-4), "{a:?} {b:?}");
             }
             assert!(line.windows(2).all(|w| w[1].x > w[0].x));
-            assert_eq!(line[0], vec2(-PAGE_LINE_END, shape[0] + shape[1]));
+            assert_eq!(line[0].x, -PAGE_LINE_END);
+            assert!((line[0].y - shape[0]).abs() < shape[1].abs());
             assert_eq!(line[PAGE_LINE_POINTS / 2].y, shape[0]);
             for dial in [SPEEDO, TACH] {
                 for at in line {
-                    assert!((at - dial).length() > 211.0 * K, "{at:?} is on a dial");
+                    assert!((at - dial).length() > RIM_R * K, "{at:?} is on a rim");
                 }
             }
         }
@@ -477,7 +473,7 @@ mod tests {
     fn the_layout_stays_inside_the_cockpit_envelope() {
         let env = Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0);
         for c in [SPEEDO, TACH] {
-            for v in [Vec2::splat(-GAUGE_OUT * K), Vec2::splat(GAUGE_OUT * K)] {
+            for v in [Vec2::splat(-RIM_R * K), Vec2::splat(RIM_R * K)] {
                 assert!(env.contains(c + v), "{c:?}");
             }
         }

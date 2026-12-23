@@ -1,4 +1,4 @@
-//! How AmgMbuxClassic is drawn: the light and the print of board v3.9. Every size, place and level
+//! How AmgMbuxClassic is drawn: the light and the print of board v4.0. Every size, place and level
 //! is the board's; what belongs to a scale is in [`super::geom`].
 //!
 //! The board blends its opacities in sRGB and the kit blends in linear light, so a board opacity
@@ -12,7 +12,7 @@
 use super::geom::*;
 use super::lights::Stage;
 use super::page::{self, Page};
-use super::plates::{Dial, GLASS_END};
+use super::plates::{spread, GLASS_END};
 use super::{AmgMbuxClassic, Face};
 use crate::common::face_light;
 use fh6_core::{FaceLight, LogoZone};
@@ -60,6 +60,9 @@ const UNIT_OVER_Y: f32 = -92.0;
 const UNIT_UNDER_Y: f32 = 76.0;
 /// The light of the sky under the page's upper line. The lower one stands on black.
 const SKY: f32 = 0.0205;
+/// What a lit gauge throws on the rim round it: how much of its light, and how far (dial units).
+const ROD_SPILL: f32 = 0.045;
+const ROD_SPREAD: f32 = 3.6;
 /// The page's title stands over its upper line.
 const TITLE_Y: f32 = -198.0;
 /// The menu's rows; the Trip page is the one the driver is on.
@@ -74,8 +77,10 @@ pub(super) struct Inks {
     pub red: Color,
     pub lit: Color,
     hot: [Color; 2],
-    /// The needle's core, the warm bar under the gear, the limiter's block, a gauge that warns.
-    core: Color,
+    /// The needle's core and its glow, the warm bar under the gear, the limiter's block, a gauge that
+    /// warns.
+    pub core: Color,
+    pub haze: Color,
     bar: Color,
     block: Color,
     amber: Color,
@@ -114,6 +119,7 @@ impl Inks {
             lit: tint(pal.primary, 0.108),
             hot: [tint(pal.primary, 0.38), tint(pal.primary, 0.625)],
             core: tint(pal.primary, 0.94),
+            haze: tint(pal.primary, 0.42),
             bar: tint(pal.roles.caution, 0.81),
             block: tint(pal.roles.caution, 0.89),
             amber: pal.roles.caution,
@@ -126,7 +132,7 @@ impl Inks {
             star: Color::WHITE,
             line: print(0.18),
             hairline: Color::linear(ink.r * 0.474, ink.g * 0.587, ink.b * 0.726, 1.0),
-            tank: grey(0.62),
+            tank: grey(0.75),
             body: grey(0.055),
             edge: grey(0.15),
             body_off: grey(0.028),
@@ -134,11 +140,6 @@ impl Inks {
             print_off: grey(0.075),
             black: pal.roles.oled_black,
         }
-    }
-
-    /// The housing behind the dash, when the driver wants one.
-    pub fn housing(&self) -> Color {
-        self.black.with_alpha(0.92)
     }
 }
 
@@ -217,7 +218,7 @@ pub(super) fn soft(p: &mut Painter<'_>, shape: &Shape<'_>, sigma: f32, spread: f
 
 /// A ramp straight up from a dial's middle, from radius `from` to radius `to`; `opacity` gives the
 /// board's opacity along it (0 to 1), over a ground of the light `ground`.
-fn ramp(color: Color, from: f32, to: f32, ground: f32, opacity: impl Fn(f32) -> f32) -> Gradient {
+pub(super) fn ramp(color: Color, from: f32, to: f32, ground: f32, opacity: impl Fn(f32) -> f32) -> Gradient {
     (0..STOPS).fold(Gradient::linear(vec2(0.0, -from), vec2(0.0, -to)), |g, i| {
         let t = i as f32 / (STOPS - 1) as f32;
         g.stop(t, color.fade(cover(opacity(t), ground)))
@@ -282,6 +283,18 @@ fn fading_rule(p: &mut Painter<'_>, x: f32, end: f32, y: f32, color: Color) {
     p.fill(&Shape::rect(Rect::from_points(vec2(x, y), vec2(end, y + 2.0))), paint);
 }
 
+/// The light of a gauge's rod, which is lit from within: it is round, so it falls off to both edges.
+fn rod(color: Color) -> Gradient {
+    [(0.0, 0.50), (0.16, 0.86), (0.38, 1.0), (0.62, 0.90), (1.0, 0.42)]
+        .into_iter()
+        .fold(Gradient::radial(Vec2::ZERO, GAUGE_OUT), |g, (t, light)| {
+            g.stop(
+                (GAUGE_IN + (GAUGE_OUT - GAUGE_IN) * t) / GAUGE_OUT,
+                color.intensity(light),
+            )
+        })
+}
+
 /// The number whose width the digital speed is centred by: its own below ten, else the same with a
 /// 0 for its last figure. So nothing moves while only that figure counts.
 fn centred_as(v: i64) -> i64 {
@@ -308,7 +321,20 @@ fn draw_speed(p: &mut Painter<'_>, at: Vec2, v: i64, style: TextStyle) {
     p.text(vec2(left, at.y), text.as_str(), &style);
 }
 
-/// Which gauge a ring carries.
+/// The two layers of a scale's numerals: the needle lies between them.
+#[derive(Debug, Clone, Copy)]
+enum Layer {
+    /// What keeps the figures clear of the light under them; darker beside the needle, `needle` degrees
+    /// round the dial.
+    Beds {
+        needle: f32,
+    },
+    Figures,
+}
+/// From how far off the needle darkens a numeral's bed (degrees).
+const BED_NEAR: f32 = 20.0;
+
+/// Which gauge a rim carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Tank {
     Fuel,
@@ -316,24 +342,22 @@ pub(super) enum Tank {
 }
 
 impl AmgMbuxClassic {
-    /// The board angle a dial's needle stands at.
-    pub(super) fn points_at(&self, dial: Dial) -> f32 {
-        match dial {
-            Dial::Speed => self.speed_scale.degrees(self.speed_hand.value()),
-            Dial::Revs => self.rev_scale.degrees(self.rev_hand.value()),
-        }
-    }
-
     /// The left dial: speed.
     pub(super) fn draw_speedometer(&self, p: &mut Painter<'_>) {
         let ink = &self.inks;
-        let deg = self.points_at(Dial::Speed);
+        let deg = self.speed_scale.degrees(self.speed_hand.value());
         self.draw_lines(p, self.speed_scale.lines(), deg, 1.0);
-        self.draw_halo(p, deg, 1.0);
+        self.draw_needle_light(p, deg, 1.0);
         self.draw_ticks(p, None);
         self.draw_tank(p, Tank::Fuel);
+        let numerals = |p: &mut Painter<'_>, layer| {
+            self.draw_numerals(p, layer, self.speed_scale.ticks(), 27.5, |deg, _, _| {
+                polar(NUMERAL_R, deg)
+            });
+        };
+        numerals(p, Layer::Beds { needle: deg });
         self.draw_needle(p, deg, false);
-        self.draw_numerals(p, self.speed_scale.ticks(), 27.5, |deg, _, _| polar(NUMERAL_R, deg));
+        numerals(p, Layer::Figures);
         let style = self.own_or_users(p, self.faces.numeral).at(92.0, ink.live);
         draw_speed(p, vec2(0.0, -6.0), self.speed_shown, style);
         let unit = match self.sig.unit {
@@ -351,17 +375,21 @@ impl AmgMbuxClassic {
     /// The right dial: revs, with the rev limiter built into its scale.
     pub(super) fn draw_rev_counter(&self, p: &mut Painter<'_>) {
         let ink = &self.inks;
-        let deg = self.points_at(Dial::Revs);
+        let deg = self.rev_scale.degrees(self.rev_hand.value());
         let lights = self.lamps.now();
         self.draw_lines(p, self.rev_scale.lines(), deg.max(self.rev_light), lights.lines);
-        self.draw_halo(p, deg, lights.lines);
+        self.draw_needle_light(p, deg, lights.lines);
         self.draw_zone(p);
         self.draw_ticks(p, Some(self.zone));
         self.draw_tank(p, Tank::Tyre);
+        let numerals = |p: &mut Painter<'_>, layer| {
+            self.draw_numerals(p, layer, self.rev_scale.ticks(), 30.5, |deg, n, half| {
+                rev_numeral(deg, n >= 10, half)
+            });
+        };
+        numerals(p, Layer::Beds { needle: deg });
         self.draw_needle(p, deg, self.stage.past_shift());
-        self.draw_numerals(p, self.rev_scale.ticks(), 30.5, |deg, n, half| {
-            rev_numeral(deg, n >= 10, half)
-        });
+        numerals(p, Layer::Figures);
         self.draw_gear(p);
         let word = self.mark_face().at(UNIT_SIZE, ink.mark);
         slanted_text(p, vec2(0.0, UNIT_OVER_Y), "x1000/min", word);
@@ -453,10 +481,11 @@ impl AmgMbuxClassic {
         }
     }
 
-    /// A scale's numerals; `at` places one by its board angle, its number and half its size.
+    /// One layer of a scale's numerals; `at` places one by its board angle, its number and half its size.
     fn draw_numerals(
         &self,
         p: &mut Painter<'_>,
+        layer: Layer,
         ticks: impl Iterator<Item = (f32, Option<u32>)>,
         size: f32,
         at: impl Fn(f32, u32, Vec2) -> Vec2,
@@ -470,10 +499,14 @@ impl AmgMbuxClassic {
                 let width = p.fonts().measure(text.as_str(), &style).width + SLANT * style.cap;
                 let half = vec2(width, style.cap) * 0.5;
                 let at = at(deg, n, half);
-                // The board's soft dark edge keeps the figure clear of the lines and the landscape: a
-                // faint patch, and two dark copies of the figure set a little apart.
-                let patch = Shape::round_rect(Rect::from_points(at - half, at + half), 6.0);
-                soft(p, &patch, 3.5, 0.0, self.inks.black.with_alpha(0.30));
+                // The board's soft dark edge keeps the figure clear of the lines, the landscape and the
+                // needle's light: a faint bed, and two dark copies of the figure set a little apart.
+                if let Layer::Beds { needle } = layer {
+                    let near = (1.0 - (deg - needle).abs() / BED_NEAR).max(0.0);
+                    let bed = Shape::round_rect(Rect::from_points(at - half, at + half), 6.0);
+                    soft(p, &bed, 3.5, 0.0, self.inks.black.with_alpha(0.30 + 0.30 * near));
+                    continue;
+                }
                 let mut dark = style.paint(self.inks.black.with_alpha(0.50));
                 dark.weight = 1.0;
                 for apart in [vec2(-1.5, -1.3), vec2(1.5, 1.3)] {
@@ -527,28 +560,8 @@ impl AmgMbuxClassic {
         p.fill(&band(ZONE_OUT - 3.0, ZONE_OUT, from, A0 + SWEEP), line);
     }
 
-    /// The needle: a blade of red light with a white core. Over a lit block it stands in a black
-    /// key line.
-    fn draw_needle(&self, p: &mut Painter<'_>, deg: f32, keyed: bool) {
-        let ink = &self.inks;
-        turned(p, deg, |p| {
-            if keyed {
-                p.fill(&upright(0.0, ZONE_IN - 1.0, ZONE_OUT + 1.0, 10.0, 10.0), ink.black);
-            }
-            p.fill(
-                &upright(0.0, NEEDLE_IN, NEEDLE_OUT, 3.0, 6.4),
-                ramp(ink.lit, NEEDLE_IN, NEEDLE_OUT, 0.0, |t| 1.1 * (t + 0.06).powf(0.8)),
-            );
-            p.fill(
-                &upright(0.0, CORE_IN, NEEDLE_OUT, 1.1, 3.2),
-                ramp(ink.core, CORE_IN, NEEDLE_OUT, 0.0, |t| (t + 0.04).powf(0.6)),
-            );
-        });
-        self.draw_star(p, deg);
-    }
-
-    /// The gauge in a ring's open bottom: four segments that fill from the left, a hook at each end,
-    /// its marks, its icon and its name. With no data it stays dim and empty.
+    /// The gauge on the glass rod in a rim's foot: four segments that fill from the left, its marks, its
+    /// icon and its name. With no data it stays dim and empty.
     fn draw_tank(&self, p: &mut Painter<'_>, kind: Tank) {
         let ink = &self.inks;
         let (gauge, marks, warn): (_, _, fn(f32) -> bool) = match kind {
@@ -563,21 +576,22 @@ impl AmgMbuxClassic {
         } else {
             (ink.body_off, ink.edge_off)
         };
+        // The lit rod throws one light on the rim round it, whatever its joints.
+        let last = segments(gauge.fill.value()).into_iter().rfind(|s| on && s.lit < s.from);
+        if let Some(end) = last {
+            let rod = band(GAUGE_IN, GAUGE_OUT, end.lit, GAUGE_LEFT);
+            p.glow(&rod, light.fade(ROD_SPILL), spread(ROD_SPREAD));
+        }
         for s in segments(gauge.fill.value()) {
             p.fill(&band(GAUGE_IN, GAUGE_OUT, s.to, s.from), body);
             p.fill(&band(GAUGE_IN, GAUGE_IN + 1.6, s.to, s.from), edge);
             if on && s.lit < s.from {
-                p.fill(&band(GAUGE_IN, GAUGE_OUT, s.lit, s.from), light);
+                p.fill(&band(GAUGE_IN, GAUGE_OUT, s.lit, s.from), rod(light));
             }
         }
-        let hook = |from: f32| band(HOOK_IN, GAUGE_IN + 0.2, from, from + 0.85);
-        p.fill(&hook(GAUGE_LEFT - 0.85), if on { light } else { edge });
         if kind == Tank::Tyre {
             let red = if on { ink.red } else { thin(ink.red, 0.45) };
-            p.fill(&band(GAUGE_IN, GAUGE_OUT, GAUGE_RIGHT, GAUGE_RIGHT + 5.6), red);
-            p.fill(&hook(GAUGE_RIGHT), red);
-        } else {
-            p.fill(&hook(GAUGE_RIGHT), edge);
+            p.fill(&band(GAUGE_IN, GAUGE_OUT, GAUGE_RIGHT, GAUGE_RIGHT + 5.6), rod(red));
         }
         let mark = |color: Color| self.mark_face().at(24.0, if on { color } else { ink.print_off });
         // The 1 is so thin that it needs the numerals' light.
@@ -610,7 +624,6 @@ impl AmgMbuxClassic {
     /// The centre page, open between two thin lines: this car's trip, or the menu until the car
     /// first moves.
     pub(super) fn draw_page(&self, p: &mut Painter<'_>) {
-        self.draw_page_ground(p);
         let ink = &self.inks;
         let small = self.print_face();
         let on_sky = |color, opacity| dyed(color, opacity, SKY);
@@ -916,7 +929,7 @@ mod tests {
             (ink.mark, 0.58),
             (ink.print, 0.36),
             (ink.logo, 0.18),
-            (ink.tank, 0.62),
+            (ink.tank, 0.75),
         ] {
             assert!((color.luminance() - level).abs() < 2e-3, "{level}");
         }

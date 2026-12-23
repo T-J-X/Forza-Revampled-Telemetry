@@ -26,12 +26,14 @@ use fh6_core::theme::ClusterTheme;
 #[must_use]
 pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
     match theme {
-        // Every AMG MBUX dash floats on black by default (TJX, 2026-11-28: "it can be outside of
-        // a slab ... this applies to all mbux"); the slab is the driver's option.
-        ClusterTheme::AmgMbuxSuperscreen
-        | ClusterTheme::AmgMbuxSupersport
-        | ClusterTheme::AmgMbuxTrackPace
-        | ClusterTheme::AmgMbuxClassic => Some(false),
+        // An AMG MBUX dash floats on black by default (TJX, 2026-11-28: "it can be outside of a
+        // slab ... this applies to all mbux"); the slab is the driver's option.
+        ClusterTheme::AmgMbuxSuperscreen | ClusterTheme::AmgMbuxSupersport | ClusterTheme::AmgMbuxTrackPace => {
+            Some(false)
+        }
+        // Its rendered metal frame (TJX, 2026-12-22: "it doesn't always need a frame btw this does look
+        // cool as fuck though so always keep as an option"). Without it the dials keep their rims.
+        ClusterTheme::AmgMbuxClassic => Some(true),
         // The carbon wheel face round the screen.
         ClusterTheme::ValkyrieLmp1 => Some(true),
         _ => None,
@@ -69,22 +71,23 @@ mod tests {
             ClusterTheme::AmgMbuxSuperscreen,
             ClusterTheme::AmgMbuxSupersport,
             ClusterTheme::AmgMbuxTrackPace,
-            ClusterTheme::AmgMbuxClassic,
         ] {
             assert!(has_housing(t));
             assert!(!shown(&cfg, t), "{t:?} floats on black by default");
         }
         set(&mut cfg, ClusterTheme::AmgMbuxSuperscreen, true);
         assert!(shown(&cfg, ClusterTheme::AmgMbuxSuperscreen));
-        assert!(!shown(&cfg, ClusterTheme::AmgMbuxClassic), "the choice is per dash");
+        assert!(!shown(&cfg, ClusterTheme::AmgMbuxSupersport), "the choice is per dash");
     }
 
     #[test]
     fn a_default_on_housing_turns_off_and_a_dash_without_one_never_shows() {
         let mut cfg = AppConfig::default();
-        assert!(shown(&cfg, ClusterTheme::ValkyrieLmp1));
-        set(&mut cfg, ClusterTheme::ValkyrieLmp1, false);
-        assert!(!shown(&cfg, ClusterTheme::ValkyrieLmp1));
+        for t in [ClusterTheme::ValkyrieLmp1, ClusterTheme::AmgMbuxClassic] {
+            assert!(shown(&cfg, t), "{t:?}");
+            set(&mut cfg, t, false);
+            assert!(!shown(&cfg, t), "{t:?}");
+        }
 
         assert!(!has_housing(ClusterTheme::BoschDdu));
         set(&mut cfg, ClusterTheme::BoschDdu, true);

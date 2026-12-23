@@ -6,7 +6,7 @@
 //! | rest | 0.24 | | 1 | |
 //! | build-up, steps 1 to 3 | 0.42, 0.70, 1 | | 1 | |
 //! | shift point | 1 | 1 | 1 | 1 |
-//! | limiter | 0.38 | | 0.6 | 0.7 |
+//! | limiter | 0.38 | | 0.6 | 0.6 |
 //!
 //! The shift point is the brightest state, and it stands still. On the limiter all of these step
 //! back, and one block just past the limiter, dark until then, is the only light that strobes. The
@@ -102,7 +102,7 @@ impl Stage {
             Self::Build(2) => (0.70, 0.0, 1.0, 0.0),
             Self::Build(_) => (1.0, 0.0, 1.0, 0.0),
             Self::Shift => (1.0, 1.0, 1.0, 1.0),
-            Self::Limiter => (0.38, 0.0, 0.6, 0.7),
+            Self::Limiter => (0.38, 0.0, 0.6, 0.6),
         };
         Lights {
             zone,
