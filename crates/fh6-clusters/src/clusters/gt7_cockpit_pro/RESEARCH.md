@@ -65,7 +65,7 @@ The pictures are copyrighted: they stay out of git (`mockups/references/` is ign
 | Idle | A few ticks lit from the left end; the readout steady | Cited (pictures) | lit ticks from the left foot of the arch |
 | Cruise | White run grows with rpm; the speed changes, the gear holds | Cited (pictures) | the arch fills on the `ribbon` spring (T 0.07 s, ζ 0.9, feed-forward) |
 | Pull to the limiter | "Lights up as the engine revolution gets close to the red zone"; in the Bonnet picture the **whole lit run** turns red-pink at once | Cited (item 13); hood note point 10 | whole lit run takes `shift` from the warning stage, as the hood dash |
-| Limiter | The packet has `RevLimiterBlinkAlertActive` ("Rev Limiting is active"), between `MinAlertRPM` and `MaxAlertRPM` | Cited ([PDTools `SimulatorPacket.cs`](https://github.com/Nenkai/PDTools/blob/master/PDTools.SimulatorInterface/SimulatorPacket.cs)) | blink rate undocumented: use the house strobe on the shift strip only |
+| Limiter | The packet has `RevLimiterBlinkAlertActive` ("Rev Limiting is active"), between `MinAlertRPM` and `MaxAlertRPM` | Cited ([PDTools `SimulatorPacket.cs`](https://github.com/Nenkai/PDTools/blob/master/PDTools.SimulatorInterface/SimulatorPacket.cs)) | blink rate undocumented. Since 2026-12-22 only the last two lenses strobe and the strip turns pale and holds, in the colour of GT7's lit run in `ref_03` (there it is about 60% lit; no source shows GT7 on its limiter). GT7 may blink its whole bar; the 42 px box of the rev-limiter law is a deliberate departure |
 | Gear change | The suggested-gear box (a downshift suggestion, 15 = none) disappears when no gear is suggested; `AT`/`MT` tag under it | Cited (packet; pictures) | as the hood dash: the tile shows gear + 1 at the shift point and folds into the gear when taken |
 | Braking | **"Red text will blink and the meter panel will turn red"** before a corner; the brake bar shows ABS reduction in red | Cited (item 11, Brake Pressure) | panel tint driven by `normalized_ai_brake_difference`, steady, never blinking (section 5) |
 | Drift / lateral G | Countersteer assist and stability telltales turn red when engaged | Cited (assist items) | slide lamp from body slip β, as the hood dash; light on rims follows lateral G |
@@ -88,7 +88,7 @@ No row in "Real geometry and maths". The modelled figure is the arch; these valu
 ## 5. Telemetry mapping
 | Visual part | Input | Status | Transform |
 |---|---|---|---|
-| Arch tick run, alert colour, strobe | `rpm`, `max_rpm`, Signals `shift_rpm` | verified | n = round(N x rpm/max_rpm); whole run `shift` from 93% of the shift point; strobe from the shift point |
+| Arch tick run, alert colour, strobe | `rpm`, `max_rpm`, Signals `shift_rpm` | verified | n = round(N x rpm/max_rpm); whole run `shift` from 93% of the shift point; steady at the shift point; on the limiter the run turns pale and only the last two lenses strobe (2026-12-22) |
 | Speed with unit | `speed` | verified | m/s → mph or km/h, tabular, display hysteresis |
 | Gear, suggestion tile | `gear`, rpm | verified, derived | tile = gear + 1 at the shift point (gears 1 to 9), as the hood dash |
 | Steering dot | `steer` | verified | −127..127 → rail travel, τ 30 ms |
@@ -126,12 +126,12 @@ No row in "Real geometry and maths". The modelled figure is the arch; these valu
 - **Palette extremes:** all colours from roles; the alert run must stay distinct from the white run by brightness as well as hue (hood finding 11: hot core).
 - **Font swap:** numerals take the user's display font; the divider and tile size from the cell, not the glyph.
 - **Cockpit only:** this dash's view is cockpit; the hood view stays `Gt7HoodPro`. The scrim hides the game's dash, so no dimming pad.
-- **Reduced flash:** the 2 Hz breath on the strip only; the panel tint never flashes in any mode (GT7 blinks its braking text; this dash does not).
-- **Colour-only cues:** the alert also has the tile and the strobe; kerb half-moons are left/right by position; grip lamps carry letters.
+- **Limiter style:** the driver chooses strobe, a 2 Hz breath or steady for the last two lenses, and nothing else flashes on the limiter; the panel tint never flashes in any mode (GT7 blinks its braking text; this dash does not).
+- **Colour-only cues:** the shift also has the tile, the limiter its two white lenses; kerb half-moons are left/right by position; grip lamps carry letters.
 
 ## 7. Signature moments
-**Limiter / shift strobe** (only the shift strip strobes, 10 Hz at 50%, 2 Hz breath in gentle mode):
-1. ★ **Crest strobe:** the whole lit arch takes `shift` at the warning stage (GT7's all-at-once colour), and from the shift point the strobing run is the tick strip itself, as in the hood dash, so the two views strobe the same part. Grounded in K4 and hood point 10.
+**Shift and limiter** (nothing flashes at the shift point; on the limiter only the last two lenses, 10 Hz at 50%, a 2 Hz breath or steady):
+1. ★ **Crest:** the whole lit arch turns red at the warning stage (GT7's all-at-once colour) and is steady at the shift point. On the limiter the run turns pale at 60% of that light and holds, and the last two lenses, dark until then, flash white inside 42 px (Lead · Design, 2026-12-22), as the hood dash's last four do, so both views flash the same part. Until then the whole strip flashed. Grounded in K4 and hood point 10.
 2. **Crest-only strobe:** the arch holds steady `shift` and only the top 11 ticks over the gear strobe, like the F1 wheel's 15 LEDs above its display (Cited, F1 Chronicle). Smaller flash area, less like GT7.
 3. **Porsche crest:** the shift point is pinned at 12 o'clock of the arch, as Porsche rotates its rev counter so the needle is at 12 o'clock at shift speed (Cited, Porsche newsroom); the run meets the crest exactly at the shift point and the strobe starts there.
 
