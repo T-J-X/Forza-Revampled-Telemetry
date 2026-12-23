@@ -52,7 +52,7 @@ const SPEED: f32 = 45.0;
 const CLOSE: f32 = -0.126;
 
 /// A needle's lit bar: three places along it (tail, waist, tip) and half its width there.
-const BAR: [[f32; 2]; 3] = [[-0.23, 0.0235], [0.42, 0.0165], [0.85, 0.0085]];
+const BAR: [[f32; 2]; 3] = [[-0.23, 0.0237], [0.30, 0.0219], [0.85, 0.0105]];
 
 /// The figures 0 to 30, so that drawing never formats a string.
 pub(super) const FIGURES: [&str; 31] = [
@@ -322,29 +322,18 @@ impl SkylineR34Mfd {
         }
     }
 
-    /// A needle at `angle`: the flat cap, a black carrier and the red bar on it, which is brightest
-    /// at the tail and falls to the tip.
+    /// A needle at `angle`: the flat cap, the red bar, which is brightest at the tail and falls to the
+    /// tip, and the end of its black carrier round the tail.
     fn draw_needle(&self, p: &mut Painter<'_>, c: Vec2, angle: f32) {
         self.bodies.draw_cap(p, c, &self.tone);
         let along = Vec2::polar(Vec2::ZERO, 1.0, angle);
         let across = vec2(-along.y, along.x);
         let at = |r: f32, w: f32| c + along * r + across * w;
-        let bar = |tail: f32, tip: f32, grow: f32| {
-            let [[r0, w0], [r1, w1], [r2, w2]] = BAR.map(|[r, w]| [r * R, w * R]);
-            let (w0, w1, w2) = (w0 + grow, w1 + grow, w2 + 0.7 * grow);
-            let (r0, r2) = (r0 - tail, r2 + tip);
-            [
-                at(r0, w0),
-                at(r1, w1),
-                at(r2, w2),
-                at(r2, -w2),
-                at(r1, -w1),
-                at(r0, -w0),
-            ]
-        };
+        let [[r0, w0], [r1, w1], [r2, w2]] = BAR.map(|[r, w]| [r * R, w * R]);
+        let (from, to, half) = (r0 - 4.5, r0 + 11.0, w0 + 1.6);
         p.fill(
             &Shape::Polygon {
-                points: &bar(4.5, 1.5, 1.7),
+                points: &[at(from, half), at(to, half), at(to, -half), at(from, -half)],
             },
             self.look.carrier,
         );
@@ -357,7 +346,14 @@ impl SkylineR34Mfd {
             .stop(1.0, red.intensity(0.6));
         p.fill(
             &Shape::Polygon {
-                points: &bar(0.0, 0.0, 0.0),
+                points: &[
+                    at(r0, w0),
+                    at(r1, w1),
+                    at(r2, w2),
+                    at(r2, -w2),
+                    at(r1, -w1),
+                    at(r0, -w0),
+                ],
             },
             light,
         );

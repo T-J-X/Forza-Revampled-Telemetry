@@ -43,7 +43,7 @@ const FACE: f32 = 0.97 * R;
 const CAP: [f32; 2] = [0.13 * R, 8.0];
 /// The needle's red bar: how far it reaches behind the pivot, where it narrows, its tip, and its
 /// half width at the three.
-const BAR: [[f32; 2]; 3] = [[-0.23 * R, 0.0235 * R], [0.42 * R, 0.0165 * R], [0.85 * R, 0.0085 * R]];
+const BAR: [[f32; 2]; 3] = [[-0.23 * R, 0.0237 * R], [0.30 * R, 0.0219 * R], [0.85 * R, 0.0105 * R]];
 /// Where the face's screws stand (from the pivot, at 3 and 9 o'clock) and their radius.
 const SCREW: [f32; 2] = [0.29 * R, 0.0375 * R];
 
@@ -499,10 +499,17 @@ const ALONG: usize = 8;
 
 /// A needle at `deg` (clockwise from 12): a round red light pipe in a black carrier, over the cap.
 fn needle(name: &str, at: [f32; 2], deg: f32, light: f32) -> Vec<Part> {
-    let ([tail, _], [knee, _], [tip, _]) = (BAR[0], BAR[1], BAR[2]);
+    let ([tail, _], [tip, _]) = (BAR[0], BAR[2]);
     let z = CAP[1] + 1.2;
-    // The carrier shows as a dark line on either side and stands out behind the bar.
-    let right = [(tail - 4.5, 1.7), (knee, 1.7), (tip + 1.5, 1.2)].map(|(r, more)| [bar_half(r) + more, -r]);
+    // The carrier shows as a black block round the bar's tail. Further out it lies hidden under the bar: on the
+    // real one the red meets the cap and the face without a dark line.
+    let right = [
+        (tail - 4.5, 1.6),
+        (tail + 10.0, 1.6),
+        (tail + 12.0, -0.6),
+        (tip - 2.0, -0.6),
+    ]
+    .map(|(r, more)| [bar_half(r) + more, -r]);
     let corners: Vec<[f32; 2]> = right
         .iter()
         .copied()
