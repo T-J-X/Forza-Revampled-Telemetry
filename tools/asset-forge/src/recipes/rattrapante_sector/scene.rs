@@ -101,7 +101,12 @@ impl Piece {
             Piece::Pins | Piece::Column | Piece::ColumnScrew => Vec::new(),
             Piece::Teeth | Piece::Arm(_) | Piece::Blade(_) | Piece::Bridge => {
                 let mut all = opening_edge();
-                all.push(dial_ring(v));
+                // The arms and their springs reach out under the dial's plain ring: over them it is the
+                // dial with its opening.
+                all.push(match self {
+                    Piece::Arm(_) | Piece::Blade(_) => dial_round_the_opening(v),
+                    _ => dial_ring(v),
+                });
                 if self != Piece::Bridge {
                     all.extend(over(Piece::Bridge));
                 }
@@ -189,6 +194,22 @@ fn dial_ring(v: &View) -> Part {
         (inner, -14.0, 1, true),
     ]);
     Part::lathe("dial_ring", [0.0, v.piv], 0.0, ring, vec![m::dial(), m::wall()])
+}
+
+/// The dial round the movement's opening, for the parts that reach out under the plain ring.
+fn dial_round_the_opening(v: &View) -> Part {
+    let pivot = [0.0, v.piv];
+    let flat = [Zone {
+        to: f32::INFINITY,
+        height: Box::new(|_, _, _| 0.0),
+        mat: 0,
+    }];
+    let body = |x: f32, y: f32| -opening(x, y) - EDGE[3];
+    let mesh = moved(
+        zoned([-420.0, 40.0, 420.0, 254.0], 2.0, -14.0, body, &flat, 1),
+        pivot.map(|d| -d),
+    );
+    Part::mesh("dial_round_the_opening", pivot, 0.0, mesh, vec![m::dial(), m::wall()])
 }
 
 /// A strip of the opening's edge between `from` and `to` px outside it, its top at `height(t)`.

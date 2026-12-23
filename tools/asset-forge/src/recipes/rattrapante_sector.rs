@@ -1019,6 +1019,39 @@ mod tests {
     }
 
     #[test]
+    fn nothing_unseen_lies_over_what_shows() {
+        // The bridge covers them in the dash too, and all that lies lower than its back.
+        const OVER: [&str; 4] = ["bridge", "ruby", "chaton", "staff"];
+        const BACK: f32 = 222.0;
+        let shown = |sc: &Scene, top: f32| -> usize {
+            let im = crate::hero::sketch::draw(sc).expect("the sketch is drawn");
+            let rows = ((BACK - top) * sc.frame.scale) as usize;
+            let above = im.data.chunks_exact(4 * im.w).take(rows);
+            above.flat_map(|r| r.chunks_exact(4)).filter(|p| p[3] > 0.5).count()
+        };
+        for v in [COCKPIT, HOOD] {
+            // On a plate stands all that shades it.
+            let of_one = |p: &Picture| p.spills.is_empty() && !p.file.starts_with("plate");
+            for mut pic in all(&v).into_iter().filter(of_one) {
+                let top = pic.frame.y + pic.origin[1];
+                let mut sc = pic.scene();
+                sc.frame.scale = 1.0;
+                let alone = shown(&sc, top);
+                let round = |p: &&mut Part| p.seen == Seen::No && !OVER.iter().any(|o| p.name.contains(o));
+                for p in sc.parts.iter_mut().filter(round) {
+                    p.seen = Seen::Hole;
+                }
+                let left = shown(&sc, top);
+                assert!(
+                    left * 100 >= alone * 99,
+                    "{}: {left} of {alone} px are left",
+                    pic.file
+                );
+            }
+        }
+    }
+
+    #[test]
     fn the_rim_of_the_case_is_even_and_clear_of_the_rail() {
         let edge = parts::case::edge(&COCKPIT, 3200);
         // The size that the scrim's fit was worked out with.
