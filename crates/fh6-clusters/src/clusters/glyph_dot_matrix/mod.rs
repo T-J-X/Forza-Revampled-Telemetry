@@ -10,8 +10,8 @@
 //!
 //! Rev indication (rev-limiter law; board r7 after Lead · Design's RL1 ruling): one instrument,
 //! the bar, on the shared `Signals`. Its fill is the build-up. From `shift_rpm` the whole red
-//! zone lights steady with a white-hot head, and the gear window's rim lights in the shift colour
-//! (the steady cue at the gear, RL20). Only `on_limiter` strobes, one white-hot element at the
+//! zone lights steady in the shift colour, and the gear window's rim lights in it too (the
+//! steady cue at the gear, RL20). Only `on_limiter` strobes, one white-hot element at the
 //! bar's end (the middle row of its last columns) at 10 Hz, lit on its first frame, over the
 //! steady red zone.
 //!
@@ -74,8 +74,11 @@ const SHY_BRIGHT_S: f32 = 3.0;
 const BOOST_SEEN_PSI: f32 = 0.5;
 /// The speed digit changes when the value moves by 0.6 (tokens), so the last digit never flickers.
 const SPEED_HYSTERESIS: f32 = 0.6;
-/// The bar moves by whole columns once the value moves by this many columns.
-const BAR_HYSTERESIS: f32 = 0.6;
+/// The bar moves by whole columns once the value moves a full column from the shown one
+/// (about 120 rpm on an 8,700 rpm car, the tokens' rev hysteresis). `Hysteresis` rounds what it
+/// shows, so 0.6 left a band of only 0.2 of a column and a 30 rpm wobble at a column edge flipped
+/// the head every frame (held-sequence flash audit, frames 12-41).
+const BAR_HYSTERESIS: f32 = 1.0;
 /// The gear window's lit rim (the RL20 shift cue): its offset from the window (inside the
 /// module's 8 px border), its line width and its soft spill.
 const GEAR_RIM_INSET: f32 = 4.0;
@@ -629,7 +632,7 @@ impl GlyphDotMatrix {
         let lit = usize::try_from(self.bar_lit).unwrap_or(0);
         let red_from = self.shift_col();
         let peak = self.peak_col();
-        // Shift and limiter: the whole red zone lit steady, the head white-hot (RL4, RL5).
+        // Shift and limiter: the whole red zone lit steady in the shift colour (RL4, RL5).
         let over = self.revs.over_shift;
         let white_hot = Color::WHITE.lerp(led, WHITE_HOT_TINT);
         // Limiter: one element, the middle row of the last columns, strobes white-hot (RL13).
@@ -647,11 +650,7 @@ impl GlyphDotMatrix {
                 } else {
                     BAR_BODY
                 };
-                let color = match (head && over, red) {
-                    (true, _) => white_hot,
-                    (false, true) => shift,
-                    (false, false) => led,
-                };
+                let color = if red { shift } else { led };
                 for y in geom::BAR_ROWS {
                     lens(p, vec2(x, y), geom::BAR_D, color, body, false);
                 }

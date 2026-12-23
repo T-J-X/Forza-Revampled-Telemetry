@@ -197,3 +197,25 @@ fn the_ember_is_a_luminance_step_not_only_a_hue() {
         );
     }
 }
+
+#[test]
+fn the_bar_head_holds_through_a_wobble_at_a_column_edge() {
+    // The held sequence wobbles 30 rpm either side of the shift point (RL22); the bar's head
+    // must not flicker (V9, RL13: only the limiter element flashes).
+    let (idle, limiter) = (800.0, 8700.0);
+    let col = |rpm: f32| (rpm - idle) / (limiter - idle) * geom::BAR_COLS as f32;
+    // A centre on a column edge, the worst case.
+    let edge = idle + 61.5 / geom::BAR_COLS as f32 * (limiter - idle);
+    // Pull up to the wobble's top, as the sequence does, then wobble.
+    let mut h = Hysteresis::new(0.0, BAR_HYSTERESIS);
+    let mut rpm = idle;
+    while rpm < edge + 30.0 {
+        h.update(col(rpm));
+        rpm += 40.0;
+    }
+    let first = h.update(col(edge + 30.0));
+    for i in 0..120 {
+        let rpm = edge + if i % 2 == 0 { 30.0 } else { -30.0 };
+        assert_eq!(h.update(col(rpm)), first, "frame {i}");
+    }
+}
