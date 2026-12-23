@@ -955,21 +955,33 @@ fn vanes() -> Mesh {
 }
 
 /// The greater of two distances, with the corner between them rounded over some `k` px.
-fn round_max(a: f32, b: f32, k: f32) -> f32 {
+pub(super) fn round_max(a: f32, b: f32, k: f32) -> f32 {
     let h = (k - (a - b).abs()).max(0.0) / k;
     a.max(b) + h * h * k / 4.0
+}
+
+/// Distance towards the screen from the strut's centre line, in dial pixels.
+fn strut_offset(x: f32, y: f32) -> f32 {
+    let [a, b] = STRUT;
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    ((x - a[0]) * dy - (y - a[1]) * dx) / dx.hypot(dy)
+}
+
+/// Distances inside the light edge and the two edges that roll into shade.
+/// The mesh and the lighting use the same section, including the curved join.
+pub(super) fn rail_edges(x: f32, y: f32) -> [f32; 3] {
+    let off = strut_offset(x, y);
+    [round_max(15.0 - off, y - 251.0, 16.0), off + 15.0, 266.0 - y]
 }
 
 /// The strut that carries the pod and the rail under the screen, joined by a round corner and cut
 /// off level with the rail's foot.
 fn rail() -> Mesh {
-    let [a, b] = STRUT;
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let l = dx.hypot(dy);
-    // How far a point lies from the strut's centre line, towards the screen.
-    let off = |x: f32, y: f32| ((x - a[0]) * dy - (y - a[1]) * dx) / l;
-    let lit = |x: f32, y: f32| round_max(15.0 - off(x, y), y - 251.0, 16.0);
-    let foot = |x: f32, y: f32| (off(x, y) + 15.0).min(266.0 - y).min(640.0 - x);
+    let lit = |x: f32, y: f32| rail_edges(x, y)[0];
+    let foot = |x: f32, y: f32| {
+        let [_, side, bottom] = rail_edges(x, y);
+        side.min(bottom).min(640.0 - x)
+    };
     let (bar, round) = (Section::new(&BAR_LEAN), Section::new(&STRUT_LEAN));
     cast(
         [90.0, 170.0, 642.0, 268.0],
@@ -977,7 +989,7 @@ fn rail() -> Mesh {
         0.0,
         |x, y| lit(x, y).min(foot(x, y)).min(x.hypot(y) - CLEAR),
         |x, y, _| {
-            let strut = ease((15.0 - off(x, y) - (y - 251.0)) / 24.0 + 0.5);
+            let strut = ease((15.0 - strut_offset(x, y) - (y - 251.0)) / 24.0 + 0.5);
             let d = lit(x, y);
             14.0 + lerp(bar.at(d), round.at(d), strut) + foot_edge(foot(x, y))
         },

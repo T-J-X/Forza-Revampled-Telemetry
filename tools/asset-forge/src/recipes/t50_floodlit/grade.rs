@@ -284,6 +284,50 @@ pub(super) fn blast(im: &mut Img, centre: [f32; 2]) {
     }
 }
 
+/// Light along the two bars on photo 08. The lower rail rolls into shadow over its last
+/// seven pixels. The same roll follows the strut around the inside of the bend.
+fn bar_light(u: f32, v: f32) -> f32 {
+    if u.hypot(v) < 267.0 {
+        return 1.0;
+    }
+    if (-65.0..-36.0).contains(&v) && u < 642.0 {
+        let along = ease((u - 274.0) / 362.0);
+        let soft = ease((v + 65.0) / 3.0) * ease((-36.0 - v) / 2.0);
+        return lerp(1.0, lerp(1.0, 0.44, along), soft);
+    }
+    if !(170.0..266.0).contains(&v) || u > 640.0 {
+        return 1.0;
+    }
+    let [lit, side, bottom] = plate::rail_edges(u, v);
+    if lit < 0.0 || side < 0.0 {
+        return 1.0;
+    }
+    let inside = -plate::round_max(-side, -bottom, 40.0);
+    let roll = lerp(0.15, 1.0, ease(inside / 7.5));
+    let middle = 0.80 + 0.12 * ease((u - 264.0) / 150.0);
+    let along = middle - 0.28 * ease((u - 475.0) / 165.0);
+    roll * lerp(1.0, along, ease((u - 223.0) / 50.0))
+}
+
+/// Only the metal around the screens. Preserve the darkest tones and do not shade lit metal below 0.002.
+pub(super) fn screen_bars(im: &mut Img, centre: [f32; 2]) {
+    for y in 0..im.h {
+        let v = y as f32 + 0.5 - centre[1];
+        if !(-65.0..-36.0).contains(&v) && !(170.0..266.0).contains(&v) {
+            continue;
+        }
+        for x in 0..im.w {
+            let gain = bar_light((x as f32 + 0.5 - centre[0]).abs(), v);
+            if gain < 1.0 {
+                let now = level(lit(im, x, y));
+                if now > 0.002 {
+                    dim(im, x, y, [gain.max(0.002 / now); 3]);
+                }
+            }
+        }
+    }
+}
+
 /// Takes the light off the rim's outer edge low on the pod, where the car's is dark.
 pub(super) fn dark_foot(im: &mut Img, centre: [f32; 2]) {
     for y in 0..im.h {
@@ -627,6 +671,51 @@ mod tests {
         );
         let [left, _, beside] = shone(0.10);
         assert!((left - beside).abs() < 1e-6, "a dark face is left alone");
+    }
+
+    #[test]
+    fn the_light_follows_the_bars_without_touching_the_screens_or_the_pod() {
+        for (u, v) in [
+            (0.0, 0.0),
+            (264.0, -25.0),
+            (440.0, -73.0),
+            (442.0, 250.0),
+            (410.0, 267.0),
+            (600.0, 270.0),
+            (645.0, -50.0),
+            (500.0, 0.0),
+        ] {
+            assert_eq!(bar_light(u, v), 1.0);
+        }
+        assert!(bar_light(430.0, 253.0) > bar_light(270.0, 253.0));
+        assert!(bar_light(430.0, 253.0) > bar_light(628.0, 253.0));
+        assert!(bar_light(290.0, -55.0) > bar_light(575.0, -55.0));
+        for u in [300.0, 420.0, 600.0] {
+            let mut prior = bar_light(u, 258.0);
+            for y in 259..266 {
+                let here = bar_light(u, y as f32);
+                assert!(here < prior && here > 0.0);
+                prior = here;
+            }
+            assert!(prior < 0.2);
+        }
+    }
+
+    #[test]
+    fn the_strut_rolls_into_the_rail_without_a_dark_line() {
+        assert!(bar_light(183.0, 225.0) < bar_light(198.0, 225.0));
+        for y in 242..264 {
+            let v = y as f32 + 0.5;
+            for u in 210..260 {
+                let x = u as f32 + 0.5;
+                let [lit, side, _] = plate::rail_edges(x, v);
+                if lit > 1.5 && side > 1.5 {
+                    let a = bar_light(x, v);
+                    let b = bar_light(x + 1.0, v);
+                    assert!((a - b).abs() < 0.19, "{x} {v}: {a} to {b}");
+                }
+            }
+        }
     }
 
     #[test]

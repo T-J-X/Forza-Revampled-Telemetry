@@ -52,8 +52,6 @@ pub(super) const LOGO_COMPACT: Rect = Rect {
     max: Vec2::new(572.0, -130.0),
 };
 
-const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
-
 /// How a caption is set: its size, and the air between its letters in em.
 #[derive(Debug, Clone, Copy)]
 struct Caption {
@@ -83,8 +81,8 @@ impl Caption {
     }
 }
 
-/// How much smaller a face is set whose digit cell is `cell` px where ours is `own` px, so that no
-/// figure outgrows its place.
+/// How much smaller a face is set whose figure is `cell` px wide where ours is `own` px, so that none
+/// outgrows its place.
 fn shrink(own: f32, cell: f32) -> f32 {
     if cell > own {
         own / cell
@@ -93,7 +91,7 @@ fn shrink(own: f32, cell: f32) -> f32 {
     }
 }
 
-/// How many of the speed's three cells hold a leading zero.
+/// How many of the speed's three places hold a leading zero.
 fn leading_zeros(speed: i64) -> usize {
     match speed {
         ..=9 => 2,
@@ -522,6 +520,23 @@ impl Panels {
         }
     }
 
+    /// The speed's figure: one number, its digits set by their ink and not in cells.
+    fn number(&self, p: &Painter<'_>, em: f32, ink: Color, align: Align) -> TextStyle {
+        let own = TextStyle::new(self.font, em * CAP)
+            .paint(ink)
+            .align(align, VAlign::Baseline)
+            .set_figures();
+        let Some(font) = self.picked else {
+            return own;
+        };
+        let style = TextStyle { font, ..own };
+        let [ours, its] = [own, style].map(|style| p.fonts().set_field(3, &style));
+        TextStyle {
+            cap: style.cap * shrink(ours, its),
+            ..style
+        }
+    }
+
     /// The left screen: the lamps, the tyres, the speed, fuel and tyre heat, and the brake.
     pub(super) fn left(&self, p: &mut Painter<'_>, now: &Screens, sig: &Signals, pal: &Palette) {
         // A lamp is there only while it is lit, as on a real screen.
@@ -577,19 +592,24 @@ impl Panels {
         p.text(vec2(CAR.x, 239.0), "TYRE STATUS", &style);
     }
 
-    /// Three cells: the leading zeros stay, dim, as on the real screen.
+    /// Three places in the middle over the unit: the leading zeros stay, dim, as on the real screen.
     fn speed(&self, p: &mut Painter<'_>, speed: i64, unit: SpeedUnit) {
         let inks = &self.inks;
-        let lit = self.figure(p, 60.0, inks.figure, Align::Center);
+        let lit = self.number(p, 60.0, inks.figure, Align::Left);
         let dim = lit.paint(inks.zero);
-        let cell = p.fonts().tabular_cell(&lit);
         let speed = speed.clamp(0, 999);
         let zeros = leading_zeros(speed);
-        for (i, digit) in [speed / 100, speed / 10 % 10, speed % 10].into_iter().enumerate() {
-            let x = SPEED_X + (i as f32 - 1.0) * cell;
-            let text = usize::try_from(digit).ok().and_then(|d| DIGITS.get(d)).unwrap_or(&"0");
-            p.text(vec2(x, 72.0), text, if i < zeros { &dim } else { &lit });
+        let fonts = p.fonts();
+        let [one, two] = [1, 2].map(|places| fonts.set_field(places, &lit));
+        // What a zero takes before another digit, and what a cell has beside its ink.
+        let zero = fonts.set_width(100, &lit) - fonts.set_width(10, &lit);
+        let beside = (two - one - zero) * 0.5;
+        let mut x = SPEED_X - (zeros as f32 * zero + fonts.set_width(speed, &lit)) * 0.5;
+        for _ in 0..zeros {
+            p.number(vec2(x - beside, 72.0), 0, 1, &dim, None);
+            x += zero;
         }
+        p.number(vec2(x, 72.0), speed, 3, &lit, None);
         let style = SPEED_UNIT.style(self.words, inks.caption, Align::Center);
         p.text(vec2(SPEED_X, 105.0), unit.label(), &style);
     }
@@ -700,13 +720,12 @@ impl Panels {
     pub(super) fn compact(&self, p: &mut Painter<'_>, now: &Screens, sig: &Signals) {
         let inks = &self.inks;
         let power_em = if now.power.four_digits { 100.0 } else { 110.0 };
-        for (x, em, value, unit) in [
-            (-432.0, 137.0, now.speed(), sig.unit.label()),
-            (432.0, power_em, now.power.figure(), sig.power_unit.label()),
-        ] {
-            let style = self.figure(p, em, inks.figure, Align::Center);
-            draw_fixed(p, vec2(x, 40.0), value, 0, &style);
-            let style = COMPACT_UNIT.style(self.words, inks.caption, Align::Center);
+        let speed = self.number(p, 137.0, inks.figure, Align::Center);
+        p.number(vec2(-432.0, 40.0), now.speed().clamp(0, 999), 3, &speed, None);
+        let power = self.figure(p, power_em, inks.figure, Align::Center);
+        draw_fixed(p, vec2(432.0, 40.0), now.power.figure(), 0, &power);
+        let style = COMPACT_UNIT.style(self.words, inks.caption, Align::Center);
+        for (x, unit) in [(-432.0, sig.unit.label()), (432.0, sig.power_unit.label())] {
             p.text(vec2(x, 112.0), unit, &style);
         }
     }
@@ -743,7 +762,7 @@ mod tests {
     }
 
     #[test]
-    fn the_speed_always_fills_three_cells() {
+    fn the_speed_always_fills_three_places() {
         for (speed, zeros) in [(0, 2), (9, 2), (10, 1), (99, 1), (100, 0), (999, 0)] {
             assert_eq!(leading_zeros(speed), zeros, "{speed}");
         }

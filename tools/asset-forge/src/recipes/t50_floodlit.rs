@@ -746,6 +746,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, [nap, fine_nap]: &[PathBuf; 2]) -> Result
         grade::navy(&mut im, dial);
         grade::shade_vanes(&mut im, dial);
         grade::dark_foot(&mut im, dial);
+        grade::screen_bars(&mut im, dial);
         grade::gleam(&mut im, dial, SWING[i] - SWING[0]);
         grade::dark_knobs(&mut im, dial);
         grade::blast(&mut im, dial);
@@ -759,7 +760,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, [nap, fine_nap]: &[PathBuf; 2]) -> Result
     }
     for (i, (name, im, read)) in keys.iter().enumerate() {
         let note = format!(
-            "at the key {:.0} degrees, box-filtered to 1:1, the strip under the screens from its own scene at {FINE} px a px (master `hero_{}`, pictures {} to {}, a picture for each group of lights), its light turned round the fold as on photo 02 and falling off outwards as on photo 08, half of the nap's relief taken out, the leather turned to 210 degrees, the vanes, the rim's foot and the knobs' faces shaded, the rim's light laid as on photo 08, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
+            "at the key {:.0} degrees, box-filtered to 1:1, the strip under the screens from its own scene at {FINE} px a px (master `hero_{}`, pictures {} to {}, a picture for each group of lights), its light turned round the fold as on photo 02 and falling off outwards as on photo 08, half of the nap's relief taken out, the leather turned to 210 degrees, the vanes, the rim's foot, the screen bars and the knobs' faces shaded, the rim's light laid as on photo 08, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
             SWING[i],
             strip_scene.name,
             groups * i,

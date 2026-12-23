@@ -51,6 +51,7 @@ use crate::common::VirtualLight;
 use dial::{Dial, Lamps};
 use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
+use fh6_kit::images::OWN_COLOUR_MOST;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
     Cluster, Color, FontId, FontRole, FrameInput, Layout, Logo, Painter, Palette, PaletteSource, Signals, Vec2,
@@ -101,6 +102,8 @@ pub struct T50Floodlit {
     gear: HeroGear,
     screens: Screens,
     logo: Logo,
+    /// The most light a logo in its own colour has: TJX's pearl goes down with the Face light.
+    logo_light: f32,
     /// The pod's shell, the hoods and the glass: the driver can turn them off.
     housing: bool,
     /// The compact layout is up.
@@ -159,6 +162,7 @@ impl T50Floodlit {
             gear: HeroGear::new(setup.tokens),
             screens: Screens::new(),
             logo: Logo::default(),
+            logo_light: OWN_COLOUR_MOST,
             housing: true,
             compact: false,
             fresh: true,
@@ -177,6 +181,7 @@ impl T50Floodlit {
         for dial in &mut self.dials {
             dial.set_light(light);
         }
+        self.logo_light = face_light::print(light, OWN_COLOUR_MOST);
     }
 
     /// The driver's display face replaces every numeral: the gear, the live figures and the
@@ -207,6 +212,7 @@ impl T50Floodlit {
         let style = LogoStyle {
             tint: ink,
             text: ink.into(),
+            own_light: self.logo_light,
             ..LogoStyle::new(self.logo_face)
         };
         let zone = if self.compact {

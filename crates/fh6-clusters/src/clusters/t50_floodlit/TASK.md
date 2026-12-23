@@ -2,31 +2,25 @@
 
 ## Now
 
-- Stage: the code is done and the direction check posted (2026-12-22 22:15 UTC, go with changes, all in); the closing review runs on the final set
+- The first direction check passed with changes on 2026-12-22. On 23 December the revised bars around the screens and the grouped speed await a fresh look.
 - The board is final (R0 at 07:12 UTC, five photo answers at 13:07, stage 4's changes, last patch 42 at 17:36) and stands on Penpot page 07.
 - The metal is in the code since `4559174f`: `plates.rs` draws the housing and the lamps' light, `dial.rs` the print, `hardware.rs` the shadows and the plain stand-ins.
 - Lead · Design saw the four changes of stage 4 in the code at 18:44 UTC: yes to all six questions, and one change, the step into the shift. orch-hypercar at 18:49: one no, the boxes behind the figures. Both are in; the answers: `D:\FH6\dashes\t50_floodlit\look\code_look\`.
 - TJX's film is the bar since 20:08 UTC ("keep going, make them all look like the blender renders"): the ring, the blocks, the needle, the bezel and the gear cap got their light and depth from photos 01 and 08 for it (`HISTORY.md`). Lead · Design said yes on the sheet of `beside_film.py` at 20:06 and again at 22:16 UTC.
-- Asset check passed the whole plate v4 at 18:27 UTC, and at 22:35 UTC `cap_day.png`, `cap_compact_day.png`, `wall.png`, `wall_all.png` and `wall_grain.png`. The bezel's light at twelve o'clock passed at 23:24 UTC (Check 7). The strip under both screens in `housing_k0` to `_k2.png`, folded at its double seam like the car's, passed at 01:55 UTC on 2026-12-23 (Check 8, `f2cc3a51`): every plate of the dash has passed.
+- Asset check passed the whole plate v4 at 18:27 UTC, and at 22:35 UTC `cap_day.png`, `cap_compact_day.png`, `wall.png`, `wall_all.png` and `wall_grain.png`. The bezel's light at twelve o'clock passed at 23:24 UTC (Check 7). The strip under both screens in `housing_k0` to `_k2.png`, folded at its double seam like the car's, passed at 01:55 UTC on 2026-12-23 (Check 8, `f2cc3a51`): the previous plate set passed. Its verdict predates the change to the bars.
 - The dash has its own hole in the carbon plate (`binnacle.rs`) and its housing switch (`housing.rs`).
-- The captions want Jost 800, which comes with PR 243 (the shared train of 2026-12-23), and the gear wants Saira 700, which comes with PR 277: the last goldens wait for both. Until then a local copy of `assets/fonts/fonts.json` with 800 in Jost's `instances` and 300, 400, 450, 500, 600, 700 in Saira's gives the right letters; never commit that file here.
+- Jost 800 (PR 243), Saira 700 with `set_figures` (PR 277) and TJX's own logo with its light are on `main` and in the dash: the speed is one number, and the logo goes down with the Face light.
 - The race review states (`race_<state>`) show tyre temperatures, fuel and grip since the coordinator's yes of 18:03: `review::RACE_PAGE`.
 - Colour, limiter and motion: `motion.rs`, with tests. The goldens are stale until the last picture is in.
 
 ## Next action
 
-At rest since 2026-12-23 02:40 UTC: the week's allowance is used up. Orchestrator · Hypercar rings after the reset; T50Floodlit is first on that list. Every plate has passed and the whole dash has its yes beside the film (Lead · Design, 01:57 UTC). In this order:
+Review the three revised housing images beside photo 08 and the film. Send them to Asset check and Lead · Design with the new preview, the single speed readout and the light on the gear. The blue strip stays unchanged. The evidence is in `D:\FH6\dashes\t50_floodlit\review\codex-20261223\`.
 
-1. **The bars round the screens, on the processor, no card.** On photo 08 the lower bar and the struts are round and sink into the dark; ours stay lit to a sharp edge.
-   - Lower bar, from its upper to its lower edge: the car .10, .06, .06, .04, .02, .007; ours .115, .08, .05, .045, .035 and then black at once. Along it, from the outer end to the strut: the car .067, .089, .101, .083; ours .115, .112, .102, .111.
-   - Strut, from the screen's side: the car .25, .11, .07, .05, .03, .02, .006; ours .19, .10, .06, .05, .04, .03 and then .005 at once.
-   - Upper bar: like the car's across; along it the car falls from .08 beside the dial to .04 at the outer end, ours stays at .12.
-   - Do: one step in `grade.rs` after `dark_foot`. The last 6 to 8 px before the lower edge fall to about .15 of their light, with the distances of `plate::rail` (lower edge at y 266, strut 15 px from its centre line) joined by a round corner of about 40 px, so that the strut runs into the bar in one bend; the outer ends fade over about 60 px. The scene stays as it is, so nothing is rendered again: `t50_strip_house.sh`, then `strip_finish.sh` (`D:\FH6\dashes\t50_floodlit\look\draft_code\`). The pair to beat: `look\seat_check\bars_photo08_over_ours.png`.
-   - Then a row in `asset-check\INBOX.md` and Lead · Design's look; show the speed as one number there too (`look\figures\2026-12-23_old_new.png`).
-2. **Look for what both hardware seats found on KoenigseggGyro,** each part beside the photo at one scale (orch-hypercar, 02:31 UTC; `D:\FH6\dashes\koenigsegg_gyro\review\hardware_look_2026-12-23\FIXES.md`): count every ring's blocks and ticks under one ruler; follow each rim once all the way round, with no black gap and no loose bright piece; light that changes along every polished face and ends softly; no even black outline round the needle or the bars; lamps that are off look as in the car; no sign touches its circle; the smallest layout and the one without the outside frame have a real rim and glass; no lit metal under 0.002 after the last grading step.
-3. **When PR 243, PR 277 and TJX's logo (`claude/osd-own-logo`, PR 281) are on `main`:** `git checkout -- assets/fonts/fonts.json`, merge, `python -I figures_logo.py <worktree>` (the speed as one number over its unit, TJX's logo by Face light), `pages92.py`, `rustfmt`, drop `clean_weight` if the kit's fix is in, test all three crates, push once. All of it is written, tested and drawn in a preview: `renders\2026-12-23_preview`, every line yes.
-4. One row to orch-hypercar with the head, the new folder and what step 2 found. The request is ready: `D:\FH6\dashes\t50_floodlit\review\R1-READY.md` and `PANEL-FACTS.md`. V5 and V13 stay reported noes.
-5. After Lead · Design's look at the gear (asked 02:00 UTC): the goldens on GitHub, the live bench with `--alone`, the final set, the closing review from `handover\`, the panel.
+- On the branch as of 23 December, `e2600b8f` brought in main `61c273fc`. It includes the font weights, figure spacing, logo and the glyph fix in `0246ffcf`. The local font override was backed up and its entries were all present. Only the shared font file is in use. The gear stands whole at a change. The speed is centred over its unit and the pearl follows Face light.
+- The approved housing and strip masters reproduce all three original PNGs byte for byte. The one new step in `grade.rs` follows the rail geometry. The bar and strut now lose light together at the bend. In the centre of the left lower bar the reading near the lower edge fell from 0.034 to 0.007, the level seen on photo 08. See `bars490`, `master490.log` and `meter490.log`. No pixel outside the bars and no alpha changed on any key. The 80 dash tests, 53 recipe tests, 19 shared gates and strict Clippy passed locally.
+- Check the ring, seams, lettering, lamps, shadows, highlights and switch clearance at one scale, including the compact view. Report to orch-hypercar with the current build and update the evidence in `review\R1-READY.md` and `review\PANEL-FACTS.md`. V5 and V13 remain reported.
+- After design review, inspect and commit the exact GitHub goldens, verify them on that head, run the isolated live bench and complete the closing and panel checks. No merge before these checks.
 
 ## Left, in order
 

@@ -203,14 +203,6 @@ fn band([inner, outer]: [f32; 2], start: f32, sweep: f32) -> Shape<'static> {
     )
 }
 
-/// The heaviest weight to ask the kit for in letters of `em` px, where a device pixel is
-/// `device_px` wide. Beyond it the whole box a letter stands in lights up: the letter's field ends
-/// 4 texels from its strokes (64 to the em), full weight takes 2 of them, and an edge is a pixel
-/// wide.
-fn clean_weight(em: f32, device_px: f32) -> f32 {
-    (2.0 - 16.5 * device_px / em).clamp(-1.0, 1.0)
-}
-
 /// Text in Michroma, a thin face, with a stroke of `stroke` px laid round its outline.
 #[derive(Debug, Clone, Copy)]
 struct Heavy {
@@ -241,14 +233,14 @@ impl Heavy {
     }
 
     /// The weight to ask the kit for, and what it leaves over (px a side).
-    fn split(&self, device_px: f32) -> (f32, f32) {
+    fn split(&self) -> (f32, f32) {
         let reach = self.em * Self::REACH;
-        let weight = (self.side / reach).min(clean_weight(self.em, device_px));
+        let weight = (self.side / reach).min(1.0);
         (weight, self.side - weight * reach)
     }
 
     fn draw(&self, p: &mut Painter<'_>, pen: Vec2, text: &str) {
-        let (weight, rest) = self.split(p.device_px());
+        let (weight, rest) = self.split();
         let style = TextStyle { weight, ..self.style };
         // Under a tenth of a px a side nobody sees.
         if rest < 0.1 {
@@ -659,17 +651,14 @@ mod tests {
     }
 
     #[test]
-    fn small_words_never_light_the_box_they_stand_in() {
-        // Outside its strokes a letter's field ends 4 texels away, and the atlas holds 64 to the em.
-        for (em, stroke) in [(15.5, 1.1), (16.5, 1.1), (26.0, 2.0), (34.0, 3.0)] {
-            let word = Heavy::new(FontId::FALLBACK, em, stroke, Color::WHITE);
-            for scale in [0.5_f32, 0.75, 1.0, 1.4] {
-                let (weight, rest) = word.split(1.0 / scale);
-                let edge = (4.0 - 2.0 * weight) * em / 64.0 * scale;
-                assert!(edge >= 0.5, "{em} px at {scale}: {edge}");
-                assert!((weight * em * Heavy::REACH + rest - stroke * 0.5).abs() < 1e-4);
-                assert!(rest >= 0.0);
-            }
+    fn small_words_keep_their_stroke_without_exceeding_the_kits_weight_range() {
+        // The kit's glyph shader removes the coverage at the edge of the distance field.
+        // Only the stroke left over at maximum weight needs extra strikes.
+        for (em, stroke) in [(15.5, 1.1), (16.5, 1.1), (26.0, 2.0), (34.0, 3.0), (34.0, 1.0)] {
+            let (weight, rest) = Heavy::new(FontId::FALLBACK, em, stroke, Color::WHITE).split();
+            assert!((0.0..=1.0).contains(&weight));
+            assert!((weight * em * Heavy::REACH + rest - stroke * 0.5).abs() < 1e-4);
+            assert!(rest.abs() < 1e-4 || (rest > 0.0 && weight == 1.0));
         }
     }
 
@@ -717,7 +706,7 @@ mod tests {
         let font = Fonts::new().unwrap().role(FontRole::Wide);
         // The three sizes of the scale: em and stroke, and what is left for the extra strikes.
         for (em, stroke, extra) in [(34.72, 1.9, 0.0), (28.47, 3.1, 0.66), (60.0, 7.2, 1.725)] {
-            let (weight, rest) = Heavy::new(font, em, stroke, Color::WHITE).split(1.0);
+            let (weight, rest) = Heavy::new(font, em, stroke, Color::WHITE).split();
             let side = weight * em / 32.0 + rest;
             assert!((side - stroke * 0.5).abs() < 1e-3, "{em}: {side}");
             assert!((rest - extra).abs() < 0.01, "{em}: {rest}");
