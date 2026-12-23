@@ -72,3 +72,8 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead �
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
 - After the change panel (22 December 2026): the two white cores stand on the figures' black while the limiter holds, so that they show over a bright bonnet in the hood view too. In the top gear the cabochons go dark on the frame the look ends, where stage lights came on again for two frames.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\LiquidGlass\`, Penpot page "08 · Limiter look".
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). The gear is Manrope 700, speed, rpm and the side figures Manrope 600, the words Inter 600 in mixed case (500 read only 2.3 to 2.5:1 at the glance) (Power, Boost, mph, rpm), instead of Saira Condensed, Titillium Web and wide-set capitals. The speed stands with its unit in the middle of its lens. The boost's decimal point has half a digit of room and the figures' own white, so 16.0 no longer reads as 160. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit). A new gear stands whole on its first frame: no slide, no growth.
+### 2026-12-23 · TJX's own logo is held to 0.40 of its light
+With TJX's own logo (PR 281, the menu's chat). At the usual light it read stronger at the glance over the game's cockpit than BOOST, the small live figure beside it (5.6 against 4.4:1). `common::label::QUIET_LOGO_LIGHT` holds it to 0.40. A car's logo did not change. The rule is Lead · Design's of 23 December 2026, 00:54 UTC.

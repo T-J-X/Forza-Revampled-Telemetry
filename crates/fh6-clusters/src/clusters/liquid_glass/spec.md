@@ -9,8 +9,8 @@ The brief of the rebuild (thread 1 of the v2 rebuild plan, 2026-11-27). It repla
 | Rank | Piece | What it shows |
 |---|---|---|
 | 1 | 16 cabochons on an arc above the rod | the shift lights: one light under each, filling from the outside in |
-| 1 | Gear lens, centre | the gear (Saira Condensed 700) under a dome that magnifies it about 1.15 times |
-| 2 | Speed capsule, left | three tabular digits and the unit, under a shallow dome |
+| 1 | Gear lens, centre | the gear (Manrope 700) under a dome that magnifies it about 1.15 times |
+| 2 | Speed capsule, left | the speed as one figure (Manrope 600) and the unit, under a shallow dome |
 | 3 | Rev rod with a bead | a ribbon of liquid light from idle to the limiter, with a graduation every 1000 rpm; the bead rides its head and magnifies the mark under it |
 | 4 | G lens, under the gear lens | the G light: a point when the tyres grip, a ring when the car slides |
 | 4 | Info capsule, right; the foot row's left | power, boost and the rpm readout: secondary data at 86% of the ink, below the speed |

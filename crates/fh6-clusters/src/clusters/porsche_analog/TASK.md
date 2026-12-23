@@ -23,7 +23,7 @@ Draw the centre dial of rework board R1, cruise state, on the Penpot page: rings
 Lane: Penpot, a review
 One R0 request carries all that Lead · Design has to see, so that nothing comes back for a second round:
 - the four states, a held shift, a held limiter, and both scale modes;
-- the dial figures in three faces beside photo R2, all at one size: Russo One, Tomorrow Bold and a Saira Bold widened to 0.88 as wide as high. Lead · Design chooses there. No new font (Lead · Design, 2026-12-22, no. 172);
+- the dial figures in three faces beside photo R2, all at one size: Albert Sans 700 as built since 2026-12-22, the same widened to 0.88 as wide as high, and Tomorrow Bold. Lead · Design chooses there. No new font (Lead · Design, 2026-12-22, no. 172);
 - the upshift strip, frames 41 to 44. The afterimage of the family spec, above 180°/s, is a fan of light: one frame, at most a tenth of the needle's light, never across gear or speed (Lead · Design, 2026-12-22, no. 174);
 - one sheet with the three colour keys, by `DIRECTION.md` section 6;
 - the compact layout over the GT-R first, 1200 x 540, by `D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`. The needle is the hero there. A 58 px gear was accepted for the merged dash in the wheel-delete study of 2026-12-15;

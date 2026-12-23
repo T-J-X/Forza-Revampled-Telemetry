@@ -391,7 +391,7 @@
     }
   },
   "type": {
-    "doc": "Sizes are cap heights in 4K px at scale 1.0. Font size = capPx / capRatio of the active face, so user fonts keep the same optical size. Digits always use a fixed advance (tabular), whatever the face.",
+    "doc": "Sizes are cap heights in 4K px at scale 1.0. Font size = capPx / capRatio of the active face, so user fonts keep the same optical size. Rpm and power use a fixed advance; a speed is set by its ink (docs/design/TOKENS.md, Digits).",
     "fonts": {
       "display": {
         "family": "Saira Condensed",
@@ -576,7 +576,7 @@
     },
     "tabular": {
       "advanceEm": 0.6,
-      "doc": "Fixed digit cell = advanceEm x font size, digit centred in its cell. Speed is a fixed 3-cell field; unused leading cells draw the ghost glyph in inkGhost.",
+      "doc": "Fixed digit cell = advanceEm x font size, digit centred in its cell: for figures that run in every place at once, and for the segment display. A speed is set by its ink instead (TextStyle::set_figures) and draws no ghost.",
       "speedCells": 3,
       "rpmCells": 5,
       "ghostGlyph": "8",
@@ -1045,15 +1045,13 @@
     },
     "gearChange": {
       "outgoing": {
-        "ms": 50,
-        "scaleTo": 0.92,
-        "fade": true
+        "ms": 0
       },
       "incoming": {
-        "spring": "fast",
-        "scaleFrom": 1.12,
-        "slidePx": 24,
-        "direction": "up for upshift, down for downshift"
+        "ms": 0,
+        "scaleFrom": 1.0,
+        "slidePx": 0,
+        "rule": "the new gear stands whole and in its place on its first frame; the old one is gone on that same frame"
       },
       "rimFlash": {
         "frames": 1,
@@ -1063,7 +1061,7 @@
         "speedPxPerS": 4000,
         "doc": "Liquid Glass: glow leaves the gear glyph and runs round the rims"
       },
-      "note": "signature moment in every family; families add one flourish on top"
+      "note": "the figure is only read; the shift light going out and one answer of the dash's own round the figure show the change"
     },
     "ignitionSweep": {
       "upMs": 350,

@@ -71,3 +71,6 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead �
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
 - After the change panel (22 December 2026): the held red is 0.60 of the alarm red instead of 0.45. In the top gear the tunnel, the rev bars and their numerals keep the rev colours up to the limiter, and the pods go dark on the frame the look ends, where stage lights came on again for two frames.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\VisionSpatialGlass\`, Penpot page "08 · Limiter look".
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). One family, Outfit: the gear at 600 with cap 200, the speed at 500 with cap 92, the scale at 500 and the words at 600, in lower case (mph, rpm ×1000). The scale of a car that revs past 10,000 shows both digits (it said 2 for 12). Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit). A new gear stands whole on its first frame: no slide, no growth.
