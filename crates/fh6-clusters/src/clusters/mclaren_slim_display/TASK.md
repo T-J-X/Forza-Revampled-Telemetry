@@ -2,6 +2,8 @@
 
 ## Now
 
+- 23 December, 00:20 UTC. The test host now asks the shared placement helper for its layout. This was the only failing target on 07aed903. Message 361 confirms the outer frame switch. Keep the screen at its original position and scale in both modes, including during the fold. Keep the dark bevel, the glass and the dial rim. Compare both modes at full size with the next material proof.
+
 - 23 December, 00:01 UTC. All 58 LCD tests passed, then all nine GitHub jobs on 4976623b (run 51200205929). Main has moved since then. The first shell lost carbon under the opening, where the entire lower rail had been assigned suede. Photo 05 and the approved v4.2 drawing show a woven face. Now the rail carries a complete four-tow repeat with the suede tucked under the roll. All twelve assembly tests pass. See masters/v42/film-5eaaab9a/fold-material-focus.png.
 - Studio 1 uses the first shell to isolate the light. Recheck the newly woven sill on the corrected geometry. Nothing from the studio study is runtime art.
 

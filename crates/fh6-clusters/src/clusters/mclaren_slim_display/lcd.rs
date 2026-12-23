@@ -560,7 +560,7 @@ mod tests {
     fn moving_the_readings_between_faces_changes_exactly_one_page_at_a_time() -> Result<(), Box<dyn std::error::Error>>
     {
         use fh6_core::AppConfig;
-        use fh6_kit::{Gear, Kit, Layout, Signals, Tokens, View};
+        use fh6_kit::{Gear, Kit, Signals, Tokens, View};
         use std::{
             future::Future,
             pin::pin,
@@ -585,7 +585,13 @@ mod tests {
         let (device, queue) = ready(adapter.request_device(&wgpu::DeviceDescriptor::default()))?;
         let tokens =
             Tokens::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/design_tokens.json"))?;
-        let layout = Layout::from_config(&AppConfig::default(), &tokens, View::Hood, (3840, 2160));
+        let layout = crate::placement::layout(
+            fh6_core::theme::ClusterTheme::MclarenSlimDisplay,
+            &AppConfig::default(),
+            &tokens,
+            View::Hood,
+            (3840, 2160),
+        );
         let mut kit = Kit::new(&device, &queue, tokens)?;
         let (letters, mut dash) = {
             let mut setup = kit.setup(&device, &queue, None);
