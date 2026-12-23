@@ -8,17 +8,10 @@ use fh6_kit::{vec2, Rect, Vec2};
 
 /// The limiter's figure, (2,2): it comes after the modes the rpm tunes, and no rpm reaches it.
 pub const LIMITER: usize = MODES.len();
-/// Its micro-label.
-const LIMITER_LABEL: &str = "MODE (2,2)";
 /// Figures in the files.
 const FIGURES: usize = MODES.len() + 1;
 /// Grains of each figure that fly.
 pub const POOL: usize = 2_400;
-
-/// The micro-label of figure `k`.
-pub fn label(k: usize) -> &'static str {
-    MODES.get(k).map_or(LIMITER_LABEL, |md| md.label)
-}
 
 /// The angle a figure lies at: one of the recipe's three, and to which side. The pictures lean to
 /// the right; the other side is their mirror image, which is the same figure leaning the other way.
@@ -137,7 +130,7 @@ mod tests {
             assert_eq!(w.len(), POOL);
             w.sort_by(f64::total_cmp);
             // Where a grain rests the plate beats less than gravity: 0.12 of its peak at most.
-            assert!(w[POOL - 1] < 0.12, "{}: {}", md.label, w[POOL - 1]);
+            assert!(w[POOL - 1] < 0.12, "{md:?}: {}", w[POOL - 1]);
         }
         assert_eq!(grains.of(LIMITER).len(), POOL);
         assert!(grains.of(LIMITER + 1).is_empty());

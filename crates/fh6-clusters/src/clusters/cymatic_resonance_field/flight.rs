@@ -4,8 +4,9 @@
 //! Every flight is a free fall under one gravity: a grain that stays up twice as long rises four
 //! times as high. Sideways it goes to its own place in the next figure (grain i of one figure lies
 //! near grain i of any other), which real sand does in many more hops.
-use super::sand::{Grains, Lean, POOL};
-use fh6_kit::{vec2, Vec2};
+use super::plate::{mode_for, step_mode};
+use super::sand::{Grains, Lean, LIMITER, POOL};
+use fh6_kit::{vec2, Gear, Signals, Vec2};
 
 /// The longest throw (s) and how high it goes (px along the plate's normal).
 const AIR_S: f32 = 0.125;
@@ -28,6 +29,9 @@ const LIP: f32 = 0.985;
 /// When the settled pictures go and come (s): the old one, then the new one.
 const THROW_FADE: [(f32, f32); 2] = [(0.0, 0.025), (0.085, 0.133)];
 const HOPS_FADE: [(f32, f32); 2] = [(0.0, 0.115), (0.190, 0.302)];
+
+/// A figure's angle follows the felt lateral force when it forms: ±20° at 1 g.
+const THETA_PER_G: f32 = 20.0;
 
 /// A figure and the angle it lies at.
 pub type Place = (usize, Lean);
@@ -56,7 +60,8 @@ pub struct Flight {
 }
 
 /// Grain `i`'s own number `j`, 0..1, the same in every run.
-fn own(i: usize, j: usize) -> f32 {
+#[must_use]
+pub fn own(i: usize, j: usize) -> f32 {
     let mut x = (i as u32).wrapping_mul(0x9E37_79B9) ^ (j as u32 + 1).wrapping_mul(0x85EB_CA6B);
     x = (x ^ (x >> 15)).wrapping_mul(0x2C1B_3C6D);
     x = (x ^ (x >> 12)).wrapping_mul(0x297A_2D39);
@@ -205,6 +210,61 @@ impl Flight {
     }
 }
 
+/// The sand on the plate: the figure that the revs and the gear ask for, and its way there.
+#[derive(Debug, Clone)]
+pub struct Bed {
+    flight: Flight,
+    /// The mode the revs tune, held past its borders.
+    tuned: usize,
+    /// The gear the sand last lay under.
+    gear: Gear,
+}
+
+impl Default for Bed {
+    fn default() -> Self {
+        Self {
+            flight: Flight::at_rest((0, Lean::default())),
+            tuned: 0,
+            gear: Gear::Neutral,
+        }
+    }
+}
+
+impl Bed {
+    /// Advances with this frame's signals. `held`: on the limiter, which has a figure of its own
+    /// that no rpm tunes. `back`: the dash was hidden until now, so the sand already lies on its
+    /// figure and no throw is replayed.
+    pub fn update(&mut self, grains: &Grains, sig: &Signals, held: bool, back: bool, dt: f32) {
+        let thrown = sig.gear != self.gear && !back;
+        self.gear = sig.gear;
+        self.tuned = if back || thrown {
+            mode_for(sig.rpm, sig.shift_rpm)
+        } else {
+            step_mode(self.tuned, sig.rpm, sig.shift_rpm)
+        };
+        let figure = if held { LIMITER } else { self.tuned };
+        let lean = Lean::nearest(sig.g_lat.clamp(-1.0, 1.0) * THETA_PER_G);
+        let (now, kept) = self.flight.figure();
+        if back {
+            self.flight.snap((figure, lean));
+        } else if thrown {
+            self.flight.throw(grains, (figure, lean));
+        } else if figure != now {
+            if self.flight.moving() {
+                self.flight.aim(grains, (figure, kept));
+            } else {
+                self.flight.hop(grains, (figure, lean));
+            }
+        }
+        self.flight.advance(dt);
+    }
+
+    #[must_use]
+    pub fn flight(&self) -> &Flight {
+        &self.flight
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,6 +407,73 @@ mod tests {
                 assert_eq!(f.grain(&g, i, 0.0), (vec2(g.of(to)[i][0], g.of(to)[i][1]), 0.0));
             }
         }
+    }
+
+    /// The review car at `rpm` in `gear`.
+    fn sig(rpm: f32, gear: u8) -> Signals {
+        Signals {
+            rpm,
+            shift_rpm: 8439.0,
+            gear: Gear::Forward(gear),
+            ..Signals::default()
+        }
+    }
+
+    /// The bed after `seconds` at 120 Hz, the revs running from `rpm.0` to `rpm.1`.
+    fn run(bed: &mut Bed, g: &Grains, rpm: (f32, f32), gear: u8, seconds: f32) {
+        let frames = (seconds * 120.0).round() as usize;
+        for i in 1..=frames {
+            let now = between(rpm, i as f32 / frames as f32);
+            bed.update(g, &sig(now, gear), false, false, 1.0 / 120.0);
+        }
+    }
+
+    #[test]
+    fn an_upshift_throws_the_sand_onto_the_figure_the_revs_fall_to() {
+        let g = grains();
+        let mut bed = Bed::default();
+        bed.update(&g, &sig(8500.0, 4), false, true, 0.1);
+        assert_eq!(bed.flight().figure().0, 8);
+        // The revs reach 7,000 in 50 ms: the throw still gets that figure to land on.
+        run(&mut bed, &g, (8500.0, 7000.0), 5, 0.05);
+        assert!(bed.flight().moving());
+        assert_eq!(bed.flight().figure().0, 7);
+        // Later they fall on to 5,900, under the hold of (5,0): the sand lands first, then hops.
+        run(&mut bed, &g, (7000.0, 5900.0), 5, 0.05);
+        assert_eq!(bed.flight().figure().0, 7);
+        run(&mut bed, &g, (5900.0, 5900.0), 5, 0.6);
+        assert_eq!((bed.flight().figure().0, bed.flight().moving()), (5, false));
+    }
+
+    #[test]
+    fn a_pause_replays_no_throw_and_the_limiter_has_its_own_figure() {
+        let g = grains();
+        let mut bed = Bed::default();
+        bed.update(&g, &sig(5200.0, 4), false, true, 0.1);
+        // Two gears and 2,000 rpm later, after a menu.
+        bed.update(&g, &sig(7200.0, 6), false, true, 0.1);
+        assert_eq!((bed.flight().figure().0, bed.flight().moving()), (7, false));
+        // The same frame without the gap throws the sand.
+        let mut seen = bed.clone();
+        seen.update(&g, &sig(7200.0, 5), false, false, 1.0 / 120.0);
+        assert!(seen.flight().moving());
+        // On the limiter no rpm tunes the figure, and its end brings the revs' own back.
+        for held in [true, false] {
+            for _ in 0..60 {
+                bed.update(&g, &sig(8680.0, 6), held, false, 1.0 / 120.0);
+            }
+            let figure = if held { LIMITER } else { 8 };
+            assert_eq!((bed.flight().figure().0, bed.flight().moving()), (figure, false));
+        }
+        // No telemetry: the plate keeps its figure or falls to the lowest, and nothing breaks.
+        let bad = Signals {
+            rpm: f32::NAN,
+            shift_rpm: f32::NAN,
+            g_lat: f32::NAN,
+            ..Signals::default()
+        };
+        bed.update(&g, &bad, false, false, 1.0 / 120.0);
+        assert!(bed.flight().figure().0 <= LIMITER);
     }
 
     #[test]

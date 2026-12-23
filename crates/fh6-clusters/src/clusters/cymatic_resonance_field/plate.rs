@@ -19,8 +19,6 @@ pub struct Mode {
     pub lambda: f64,
     /// Weight of the modified Bessel function I_m.
     pub c: f64,
-    /// The micro-label for the mode.
-    pub label: &'static str,
 }
 
 /// The nine lowest elastic modes of the free plate at ν 0.30, in rising frequency. Computed by
@@ -32,68 +30,61 @@ pub const MODES: [Mode; 9] = [
         n: 0,
         lambda: 2.314_806_641_6,
         c: 0.213_424_380_6,
-        label: "MODE (2,0)",
     },
     Mode {
         m: 0,
         n: 1,
         lambda: 3.000_522_846_2,
         c: -0.085_674_807_9,
-        label: "MODE (0,1)",
     },
     Mode {
         m: 3,
         n: 0,
         lambda: 3.526_894_975_1,
         c: 0.091_141_734_5,
-        label: "MODE (3,0)",
     },
     Mode {
         m: 1,
         n: 1,
         lambda: 4.524_881_226_5,
         c: -0.019_217_263_2,
-        label: "MODE (1,1)",
     },
     Mode {
         m: 4,
         n: 0,
         lambda: 4.672_811_006_7,
         c: 0.042_800_848_5,
-        label: "MODE (4,0)",
     },
     Mode {
         m: 5,
         n: 0,
         lambda: 5.787_480_590_7,
         c: 0.021_070_850_0,
-        label: "MODE (5,0)",
     },
     Mode {
         m: 2,
         n: 1,
         lambda: 5.938_022_256_2,
         c: -0.005_578_786_3,
-        label: "MODE (2,1)",
     },
     Mode {
         m: 0,
         n: 2,
         lambda: 6.200_257_917_6,
         c: 0.003_150_789_8,
-        label: "MODE (0,2)",
     },
     Mode {
         m: 6,
         n: 0,
         lambda: 6.883_169_843_5,
         c: 0.010_681_516_6,
-        label: "MODE (6,0)",
     },
 ];
 
-/// The rpm hysteresis round each band edge (rpm, total width).
-pub const HYSTERESIS_RPM: f32 = 120.0;
+/// A figure holds until the revs are this share of its border past it (Lead · Design on board
+/// r1.3), and this many rpm at least.
+const HOLD: f32 = 0.03;
+const HOLD_RPM: f32 = 60.0;
 
 /// Bessel series: J_m(x) for `sign` −1, I_m(x) for `sign` +1. Exact to f64 for |x| < 12.
 #[cfg(test)]
@@ -167,18 +158,21 @@ pub fn mode_for(rpm: f32, shift_rpm: f32) -> usize {
     edges.iter().take_while(|&&e| rpm >= e).count()
 }
 
-/// The next mode index from `current` for `rpm`, holding `current` inside the hysteresis band
-/// round each edge.
+/// How far past the band edge at `edge` rpm the revs go before the figure gives way.
+fn hold(edge: f32) -> f32 {
+    (HOLD * edge).max(HOLD_RPM)
+}
+
+/// The next mode index from `current` for `rpm`, holding `current` on both sides of each edge.
 #[must_use]
 pub fn step_mode(current: usize, rpm: f32, shift_rpm: f32) -> usize {
     let edges = band_edges(shift_rpm);
     let rpm = if rpm.is_finite() { rpm } else { 0.0 };
-    let h = HYSTERESIS_RPM * 0.5;
     let mut k = current.min(MODES.len() - 1);
-    while k < edges.len() && rpm > edges[k] + h {
+    while k < edges.len() && rpm > edges[k] + hold(edges[k]) {
         k += 1;
     }
-    while k > 0 && rpm < edges[k - 1] - h {
+    while k > 0 && rpm < edges[k - 1] - hold(edges[k - 1]) {
         k -= 1;
     }
     k
@@ -253,14 +247,17 @@ mod tests {
         assert_eq!(mode_for(5200.0, shift), 5, "(5,0) at the review cruise");
         let e = band_edges(shift);
         assert!(
-            e.windows(2).all(|w| w[1] - w[0] > HYSTERESIS_RPM),
-            "every band wider than the hysteresis"
+            e.windows(2).all(|w| w[1] - hold(w[1]) > w[0] + hold(w[0])),
+            "every figure has revs at which nothing holds it back"
         );
-        // Inside the hysteresis the mode holds; past it, it steps.
-        assert_eq!(step_mode(2, e[2] + 30.0, shift), 2);
-        assert_eq!(step_mode(2, e[2] + 70.0, shift), 3);
-        assert_eq!(step_mode(3, e[2] - 30.0, shift), 3);
-        assert_eq!(step_mode(3, e[2] - 70.0, shift), 2);
+        // Up to 3 % past a border the figure holds; past that it gives way. Near idle, where 3 % is
+        // less than an engine's own unrest, it holds for 60 rpm.
+        for (k, off) in [(2, 0.03 * e[2]), (0, 60.0)] {
+            assert_eq!(step_mode(k, e[k] + off - 1.0, shift), k);
+            assert_eq!(step_mode(k, e[k] + off + 1.0, shift), k + 1);
+            assert_eq!(step_mode(k + 1, e[k] - off + 1.0, shift), k + 1);
+            assert_eq!(step_mode(k + 1, e[k] - off - 1.0, shift), k);
+        }
         // Hostile input.
         // No rpm and no shift point: the plate holds the figure it has (nothing moves).
         assert_eq!(step_mode(4, f32::NAN, 0.0), 4);
@@ -333,7 +330,10 @@ mod tests {
                 "{name}: {edges:?}"
             );
             // No band is so narrow that an engine bouncing off its limiter by 50 rpm flickers.
-            assert!(edges.windows(2).all(|w| w[1] - w[0] > HYSTERESIS_RPM + 50.0), "{name}");
+            assert!(
+                edges.windows(2).all(|w| w[1] - hold(w[1]) > w[0] + hold(w[0]) + 20.0),
+                "{name}"
+            );
             let mut k = mode_for(idle, shift);
             assert_eq!(k, first, "{name}: the figure at idle");
             let steps = ((max - idle) / 5.0) as usize;

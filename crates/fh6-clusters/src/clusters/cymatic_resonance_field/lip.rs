@@ -44,8 +44,10 @@ const SNAP: f32 = 1e-4;
 /// the ticks: all under the static cap of 0.20 (RL18).
 const QUIET_LUMINANCE: f32 = 0.18;
 const UNLIT_LUMINANCE: f32 = 0.006;
-const PRINTED_RED_LUMINANCE: f32 = 0.05;
-const TICK_LUMINANCE: f32 = 0.12;
+const PRINTED_RED_LUMINANCE: f32 = 0.07;
+const TICK_LUMINANCE: f32 = 0.14;
+/// From the lip to the near side of the numerals (px).
+pub const NUMERAL_GAP: f32 = 22.0;
 /// Below this the packet carries no usable limiter (as [`fh6_kit::cluster::MIN_LIMITER_RPM`]).
 const MIN_LIMITER_RPM: f32 = 1000.0;
 
@@ -226,8 +228,8 @@ impl Lip {
         }
     }
 
-    /// The glass (only when `glass`: the rendered plate carries its own), the printed red zone,
-    /// the 1000 rpm ticks and the limiter mark (all static).
+    /// The glass and its edge (only when `glass`: the rendered plate carries its own), the printed
+    /// red zone, the 1000 rpm ticks and the limiter mark (all static).
     pub fn draw_body(&self, p: &mut Painter<'_>, g: &RingGeom, palette: &Palette, glass: bool) {
         let ink = palette.roles.ink.with_alpha(1.0);
         let smoke = at_luminance(ink, UNLIT_LUMINANCE);
@@ -239,15 +241,15 @@ impl Lip {
                 Self::cell(g, k, side, &mut pts);
                 if glass {
                     p.fill(&Shape::Polygon { points: &pts }, smoke);
+                    p.fill(
+                        &Shape::Polyline {
+                            points: &pts[SEG + 1..],
+                            width: 1.0,
+                            closed: false,
+                        },
+                        edge.fade(0.6),
+                    );
                 }
-                p.fill(
-                    &Shape::Polyline {
-                        points: &pts[SEG + 1..],
-                        width: 1.0,
-                        closed: false,
-                    },
-                    edge.fade(0.6),
-                );
                 if self.shift_rpm >= 1.0 && self.cell_rpm(k) >= self.shift_rpm {
                     p.fill(
                         &Shape::Polyline {
@@ -267,15 +269,15 @@ impl Lip {
             while rpm <= self.limiter && rpm < 30_000.0 {
                 let u = (rpm - self.idle) / span;
                 for side in [1.0_f32, -1.0] {
-                    let f = g.foot(RingGeom::phi(u, side)) - vec2(0.0, g.h + 1.0);
-                    p.fill(&Shape::line(f, f - vec2(0.0, 6.0), 2.0), edge);
+                    let f = g.foot(RingGeom::phi(u, side)) - vec2(0.0, g.h + 2.0);
+                    p.fill(&Shape::line(f, f - vec2(0.0, 7.0), 2.0), edge);
                 }
                 rpm += 1000.0;
             }
         }
         // The limiter mark: where the arms meet, under the gear.
-        let back = g.foot(RingGeom::phi(1.0, 1.0)) - vec2(0.0, g.h + 2.0);
-        p.fill(&Shape::line(back, back - vec2(0.0, 10.0), 3.0), red);
+        let back = g.foot(RingGeom::phi(1.0, 1.0)) - vec2(0.0, g.h + 3.0);
+        p.fill(&Shape::line(back, back - vec2(0.0, 8.0), 3.0), red);
     }
 
     /// The lit cells: a soft cell of light with a brighter core inside the glass, spilling as
@@ -322,7 +324,7 @@ impl Lip {
         if span < 1.0 || style.cap <= 0.0 {
             return;
         }
-        let gap = 22.0 + style.cap * 0.6;
+        let gap = NUMERAL_GAP + style.cap * 0.6;
         let level_rpm = self.idle + self.level * span;
         for (n, label) in LABELS.iter().enumerate() {
             let rpm = n as f32 * 1000.0;

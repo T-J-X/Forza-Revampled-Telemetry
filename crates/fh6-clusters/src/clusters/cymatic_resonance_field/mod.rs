@@ -9,11 +9,12 @@
 //!
 //! The rev indication is built into the plate (rev-limiter spec RL1): the plate's smoked-glass
 //! sand lip carries 2 × 24 light cells that fill from the front up both sides and meet at the
-//! back rim under the gear; steady in the shift colour from the shift point; on the limiter the
-//! ring drops to half its light, the sand warms, and only the jewel at the seam strobes (`lip.rs`).
+//! back rim under the gear, and light the ends of the sand's bars (`tint.rs`); steady in the shift
+//! colour from the shift point; on the limiter the ring drops to half its light, the sand turns
+//! to its orange, and only the jewel at the seam strobes (`lip.rs`).
 //!
 //! Penpot: page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578`), board
-//! round r1.2 (rows y 14400 cockpit and 16800 hood).
+//! round r1.3 (rows y 19200 cockpit and 21600 hood).
 //!
 //! Zones (local 4K px round the view's anchor, y down):
 //!
@@ -21,29 +22,32 @@
 //! |---|---|---|---|
 //! | Z1 gear (Exo 2 800) | cap 150 at (0, −205) | cap 110 at (0, −140) | 1 |
 //! | Z1 lip ring (2 × 24 cells, meeting under the gear) | R a + 8, face 16 | R a + 8, face 13 | 1 |
-//! | Z2 speed (Exo 2 300, tabular, right edge) | cap 112 at (570, −205) | cap 96 at (840, −10) | 2 |
-//! | Z3 numerals (left arm, outside the lip) | cap 22 | none | 3 |
+//! | Z2 speed (Exo 2 300, tabular, right edge) | cap 112 at (570, −205) | cap 88 at (452, −138) | 2 |
+//! | Z2 unit (Titillium Web 700, 14 px under the speed) | cap 28 | cap 26 | 3 |
+//! | Z3 numerals (Barlow Semi Condensed 800, left arm, outside the lip) | cap 32 | none | 3 |
 //! | Z4 plate and sand | a 560 at (0, 45), tilt 76° | a 500 at (0, 55), tilt 80° | 4 |
-//! | Logo / custom name | 300 × 110 at (−420, −205) | 260 × 80 at (−700, −10) | 5 |
-//! | Z5 micro-label (live mode, right edge) | (700, 215) | (860, 150) | 5 |
-#[cfg(test)]
+//! | Logo / custom name | 300 × 110 at (−420, −205) | 260 × 80 at (−330, −138) | 5 |
 mod flight;
 mod lip;
 mod plate;
 mod sand;
+mod tint;
 
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
+use fh6_kit::color::Oklch;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Gear, ImageId, ImagePaint,
-    LayerOptions, Layout, Logo, Painter, Palette, Rect, Shape, Signals, TextStyle, Tokens, VAlign, Vec2, View,
+    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, ImageId, ImagePaint, Layout, Logo,
+    Painter, Palette, PaletteSource, Rect, Shape, Signals, TextStyle, Tokens, VAlign, Vec2, View,
 };
-use lip::{Lip, RingGeom};
-use sand::{Grains, Lean};
+use flight::{Bed, Place};
+use lip::{at_luminance, Lip, RingGeom};
+use sand::Grains;
 use std::path::PathBuf;
+use tint::Tints;
 
 /// The layout of one view (local 4K px round the anchor, y down).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -67,10 +71,9 @@ struct Geom {
     speed: Vec2,
     speed_cap: f32,
     unit_cap: f32,
-    /// Logo zone.
+    /// Logo zone, and the cap height of a name in it.
     logo: Rect,
-    /// Micro-label: right edge and cap-middle y.
-    micro: Vec2,
+    logo_cap: f32,
     /// Numeral cap height on the lip's left arm (0: no numerals).
     num_cap: f32,
 }
@@ -84,6 +87,11 @@ impl Geom {
             tilt_cos: self.tilt_cos,
             h: self.lip_h,
         }
+    }
+
+    /// Where a spot of the plate (on the unit disc) lies on the screen.
+    fn on_plate(&self, p: Vec2) -> Vec2 {
+        self.plate_c + vec2(p.x, p.y * self.tilt_cos) * self.a
     }
 }
 
@@ -100,13 +108,13 @@ const COCKPIT: Geom = Geom {
     gear_cap: 150.0,
     speed: vec2(570.0, -205.0),
     speed_cap: 112.0,
-    unit_cap: 22.0,
+    unit_cap: 28.0,
     logo: Rect {
         min: vec2(-570.0, -260.0),
         max: vec2(-270.0, -150.0),
     },
-    micro: vec2(700.0, 215.0),
-    num_cap: 22.0,
+    logo_cap: 30.0,
+    num_cap: 32.0,
 };
 
 /// The hood view.
@@ -120,14 +128,14 @@ const HOOD: Geom = Geom {
     lip_h: 13.0,
     gear: vec2(0.0, -140.0),
     gear_cap: 110.0,
-    speed: vec2(840.0, -10.0),
-    speed_cap: 96.0,
-    unit_cap: 20.0,
+    speed: vec2(452.0, -138.0),
+    speed_cap: 88.0,
+    unit_cap: 26.0,
     logo: Rect {
-        min: vec2(-830.0, -50.0),
-        max: vec2(-570.0, 30.0),
+        min: vec2(-460.0, -178.0),
+        max: vec2(-200.0, -98.0),
     },
-    micro: vec2(860.0, 150.0),
+    logo_cap: 26.0,
     num_cap: 0.0,
 };
 
@@ -146,29 +154,31 @@ const AZIMUTHS: usize = 3;
 const REST_DEG: f32 = -135.0;
 const SWING_DEG: f32 = 25.0;
 
-/// A band change re-forms the sand over this long (s): a design time, about ten times faster
-/// than real sand (RESEARCH.md §11, R3).
-const REFORM_S: f32 = 0.3;
-/// A gear change throws the sand for this long (s): take-off to landing.
-const THROW_S: f32 = 0.12;
-/// The throw's peak height (px of plate-normal travel).
-const THROW_H: f32 = 34.0;
 /// A frame at least this long (s) follows a gap: the host caps `dt` at 0.1 s and skips updates
 /// while the dash is hidden for a menu or a pause. The sand then lies on its figure at once, as
 /// on the first frame, and no throw is replayed.
 const RESUME_DT: f32 = 0.09;
-/// The figure's angle follows the felt lateral force when it forms: ±20° at 1 g.
-const THETA_PER_G: f32 = 20.0;
-/// The sand's colour: the ink leaning this far to the palette's primary. Its brightest glint has
-/// this luminance; the pictures put the 95th percentile of the grains at two thirds of it, which
-/// is the static cap of 0.20.
-const SAND_HUE: f32 = 0.18;
-const SAND_GLINT: f32 = 0.30;
-const SAND_P95: f32 = 0.667;
-/// On the limiter the sand warms toward the shift colour (same luminance), steadily: it eases
-/// in and out over this long (s), so it never flashes.
+/// In the pictures the 95th percentile of the grains has this share of the brightest glint's light.
+const SAND_P95: f32 = 0.76;
+/// A grain in the air is the streak that a shutter open for this long (s) sees, this wide (px);
+/// one that hardly moves has this share of the sand's light, give or take its own.
+const SHUTTER_S: f32 = 1.0 / 120.0;
+const STREAK_W: f32 = 2.1;
+const GRAIN_LIGHT: f32 = 0.62;
+/// On the limiter the sand turns to the ring's orange, steadily: it eases in and out over this
+/// long (s), so it never flashes.
 const WARM_S: f32 = 0.25;
-const WARM_HUE: f32 = 0.8;
+/// Relative luminance of the printed parts: a numeral the revs have passed (a live reading), one
+/// they have not, the speed's unit, and a car's logo or a name.
+const NUMERAL_LIT: f32 = 0.34;
+const NUMERAL_UNLIT: f32 = 0.19;
+const UNIT: f32 = 0.195;
+const LOGO: f32 = 0.15;
+/// From the foot of the speed to its unit (px).
+const UNIT_GAP: f32 = 14.0;
+/// A car brand's colour nearer to the ring's orange than this (OKLCH degrees) would make the
+/// build-up look like the shift.
+const APART: f32 = 60.0;
 
 /// The faces.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -221,6 +231,21 @@ fn load_grains(setup: &Setup<'_>) -> Grains {
         tracing::warn!("CymaticResonanceField's grains.bin did not load: no sand flies at a gear change");
     }
     grains.unwrap_or_default()
+}
+
+/// The frame's palette for this dash. The shift colour is the family's own, never the car brand's
+/// (limiter line 2), and a brand whose colour lies too near to it gives the build-up and the
+/// sand the family's own blue. A colour the driver chose stays.
+fn apart(palette: Palette, tokens: &Tokens) -> Palette {
+    let mut palette = palette.with_family_shift(tokens, FAMILY);
+    let (brand, shift) = (palette.primary.to_oklch(), palette.shift.to_oklch());
+    if palette.source == PaletteSource::Factory
+        && brand.c >= tint::NEUTRAL
+        && Oklch::hue_distance(brand.h, shift.h) < APART
+    {
+        palette.primary = Palette::family(tokens, FAMILY).primary;
+    }
+    palette
 }
 
 /// Weights of the renders (rest, −25°, +25°) for the virtual light's `angle` (radians).
@@ -280,26 +305,16 @@ pub struct CymaticResonanceField {
     lip: Lip,
     /// The tokens' shift release hysteresis (rpm).
     hysteresis_rpm: f32,
-    /// The sand's warmth on the limiter, 0..=1.
+    /// The sand's warmth on the limiter, 0..=1, and its colour there with the shift colour that
+    /// one belongs to.
     warm: f32,
+    hot: [Color; 2],
     logo: Logo,
     sprites: Sprites,
     /// The grains of every figure that fly at a gear change.
     grains: Grains,
-    /// The hysteresis-held mode the rpm asks for.
-    tuned: usize,
-    /// The figure on the plate ([`plate::MODES`], then [`sand::LIMITER`]) and the one it re-forms
-    /// or was thrown from.
-    figure: usize,
-    prev: usize,
-    /// Re-form and throw progress (0..=1; 1 = done).
-    reform: f32,
-    throw: f32,
-    /// The figure's angle, latched when it forms, and the previous figure's.
-    lean: Lean,
-    lean_prev: Lean,
-    /// The gear the sand last formed under.
-    last_gear: Gear,
+    /// The figure on the plate and the sand's way to it.
+    bed: Bed,
 }
 
 /// The dash was hidden before this frame: a race began or ended, or `dt` holds a gap.
@@ -327,18 +342,19 @@ impl CymaticResonanceField {
         let faces = Faces {
             gear: setup.fonts.find("Exo 2", 800, false).unwrap_or(display),
             speed: setup.fonts.find("Exo 2", 300, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            label: setup.fonts.find("Titillium Web", 700, false).unwrap_or(text),
             numeral: setup
                 .fonts
-                .find("Barlow Semi Condensed", 600, false)
+                .find("Barlow Semi Condensed", 800, false)
                 .unwrap_or_else(|| setup.fonts.role(FontRole::Dial)),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
+        let palette = Palette::family(t, FAMILY);
         Self {
             faces,
             sig: Signals::default(),
-            palette: Palette::family(t, FAMILY),
+            palette,
             view: View::Cockpit,
             fresh: true,
             light: VirtualLight::new(t),
@@ -347,36 +363,18 @@ impl CymaticResonanceField {
             lip: Lip::default(),
             hysteresis_rpm: t.rev_stages.hysteresis_rpm,
             warm: 0.0,
+            hot: [palette.shift, tint::hot(palette.shift)],
             logo: Logo::default(),
             sprites,
             grains,
-            tuned: 0,
-            figure: 0,
-            prev: 0,
-            reform: 1.0,
-            throw: 1.0,
-            lean: Lean::default(),
-            lean_prev: Lean::default(),
-            last_gear: Gear::Neutral,
+            bed: Bed::default(),
         }
     }
 
-    /// The colour of the sand's brightest glint, warmed toward the shift colour on the limiter.
-    fn sand_color(&self) -> Color {
-        let cool = self
-            .palette
-            .roles
-            .ink
-            .lerp(self.palette.primary, SAND_HUE)
-            .with_alpha(1.0);
-        let c = cool.lerp(self.palette.shift.with_alpha(1.0), self.warm.clamp(0.0, 1.0) * WARM_HUE);
-        lip::at_luminance(c, SAND_GLINT)
-    }
-
-    /// The screen spot of a grain that lies at `p` on the unit disc of a figure at `lean`.
-    fn spot(g: &Geom, lean: Lean, p: [f32; 2]) -> Vec2 {
-        let q = lean.place(p) * g.a;
-        g.plate_c + vec2(q.x, q.y * g.tilt_cos)
+    /// The sand's colours: its own, and the ring's on the ends of the bars.
+    fn tints(&self, pal: &Palette) -> Tints {
+        let own = tint::mix(tint::cool(pal), self.hot[1], self.warm.clamp(0.0, 1.0));
+        Tints::new(own, |k| self.lip.color(k, pal))
     }
 }
 
@@ -390,8 +388,10 @@ impl Cluster for CymaticResonanceField {
         let sig = *input.signals;
         let back = self.fresh || comes_back(self.sig.race_on, sig.race_on, input.dt);
         self.sig = sig;
-        // The shift colour is the family's own, never the car brand's (limiter line 2).
-        self.palette = input.palette.with_family_shift(input.tokens, FAMILY);
+        self.palette = apart(*input.palette, input.tokens);
+        if self.hot[0] != self.palette.shift {
+            self.hot = [self.palette.shift, tint::hot(self.palette.shift)];
+        }
         self.view = input.view;
         if input.fonts.display != self.faces.role_display {
             self.faces.gear = input.fonts.display;
@@ -413,60 +413,27 @@ impl Cluster for CymaticResonanceField {
         };
         self.light.update(sig.g_lat, dt);
         self.speed.update(sig.speed);
-
-        // The angle a figure takes if it forms now.
-        let lean = Lean::nearest(sig.g_lat.clamp(-1.0, 1.0) * THETA_PER_G);
-        // The limiter has a figure of its own, which no rpm tunes.
-        let held = self.lip.held();
-        let figure = |tuned: usize| if held { sand::LIMITER } else { tuned };
-
-        self.tuned = plate::step_mode(self.tuned, sig.rpm, sig.shift_rpm);
         if back {
-            // Built mid-race, or back from a pause: the sand already lies on the figure the rpm
-            // asks for.
+            // Built mid-race, or back from a pause: everything is where it belongs at once.
             self.gear.snap(sig.gear);
-            self.tuned = plate::mode_for(sig.rpm, sig.shift_rpm);
-            self.figure = figure(self.tuned);
-            self.prev = self.figure;
-            self.lean = lean;
-            self.lean_prev = lean;
-            self.last_gear = sig.gear;
             self.warm = warm_to;
-            (self.throw, self.reform) = (1.0, 1.0);
             self.fresh = false;
         }
         self.gear.update(sig.gear, 0.0, dt);
-        let thrown = sig.gear != self.last_gear;
-        if thrown {
-            self.last_gear = sig.gear;
-            self.tuned = plate::mode_for(sig.rpm, sig.shift_rpm);
-        }
-        let next = figure(self.tuned);
-        // A gear change throws the sand: it takes off from the old figure and lands on the figure
-        // the new rpm asks for. A band change re-forms it, once it lies still.
-        if thrown || (next != self.figure && self.throw >= 1.0 && self.reform >= 1.0) {
-            self.prev = self.figure;
-            self.lean_prev = self.lean;
-            self.figure = next;
-            self.lean = lean;
-            (self.throw, self.reform) = if thrown { (0.0, 1.0) } else { (1.0, 0.0) };
-        }
-        self.reform = (self.reform + dt / REFORM_S).min(1.0);
-        self.throw = (self.throw + dt / THROW_S).min(1.0);
+        self.bed.update(&self.grains, &sig, self.lip.held(), back, dt);
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
         let g = geom(self.view);
         let pal = self.palette;
         self.draw_plate(p, g, &pal);
-        self.draw_sand(p, g);
+        self.draw_sand(p, g, &pal);
         self.draw_lip(p, g, &pal);
         self.draw_readouts(p, g, &pal);
     }
 
     fn animating(&self) -> bool {
-        self.reform < 1.0
-            || self.throw < 1.0
+        self.bed.flight().moving()
             || self.lip.animating()
             || self.gear.animating()
             || (self.warm > 0.0 && self.warm < 1.0)
@@ -512,59 +479,77 @@ impl CymaticResonanceField {
         });
     }
 
-    /// Rank 4: the sand. A re-form fades the old figure into the new one (light added, so a
-    /// grain both share keeps its light); a throw lifts every grain off the old figure and sets
-    /// it down on the new one.
-    fn draw_sand(&self, p: &mut Painter<'_>, g: &Geom) {
-        let sand = self.sand_color();
-        if self.throw < 1.0 {
-            let t = self.throw;
-            self.draw_figure(p, g, self.prev, self.lean_prev, sand, 1.0 - (t / 0.15).min(1.0));
-            self.draw_figure(p, g, self.figure, self.lean, sand, ((t - 0.6) / 0.4).clamp(0.0, 1.0));
-            self.draw_spray(p, g, sand, t);
-        } else if self.reform < 1.0 {
-            let k = self.reform;
-            self.draw_figure(p, g, self.prev, self.lean_prev, sand, 1.0 - k);
-            self.draw_figure(p, g, self.figure, self.lean, sand, k);
-        } else {
-            self.draw_figure(p, g, self.figure, self.lean, sand, 1.0);
+    /// Rank 4: the sand in the ring's light: the figure it left and the one it goes to, never both
+    /// at once, and between them its grains on their way.
+    fn draw_sand(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let tints = self.tints(pal);
+        for (place, weight) in self.bed.flight().pictures() {
+            self.draw_figure(p, g, place, &tints, weight);
+        }
+        if self.bed.flight().moving() {
+            self.draw_grains(p, g, &tints);
         }
     }
 
     /// One settled figure at `weight`: its picture, or, while the sheets are missing, the grains
     /// that fly at a gear change lying still.
-    fn draw_figure(&self, p: &mut Painter<'_>, g: &Geom, k: usize, lean: Lean, sand: Color, weight: f32) {
+    fn draw_figure(&self, p: &mut Painter<'_>, g: &Geom, (k, lean): Place, tints: &Tints, weight: f32) {
         if weight <= 0.003 {
             return;
         }
         let Some(sheet) = self.sprites.sand[g.slot] else {
-            let ink = sand.intensity(SAND_P95).fade(weight);
             for &grain in self.grains.of(k) {
-                p.fill(&Shape::circle(Self::spot(g, lean, grain), 1.2), ink);
+                let at = lean.place(grain);
+                let ink = tints.at(at).intensity(SAND_P95).fade(weight);
+                p.fill(&Shape::circle(g.on_plate(at), 1.2), ink);
             }
             return;
         };
         p.scoped(|p| {
-            p.transform(&Affine::scale_xy(lean.side(), 1.0).then(&Affine::translate(g.plate_c)));
+            // In the plate's own plane, where the ring is a circle.
+            p.transform(&Affine::scale_xy(lean.side(), g.tilt_cos).then(&Affine::translate(g.plate_c)));
             p.set_blend(BlendMode::Add);
             p.set_opacity(weight.min(1.0));
-            let rect = Rect::from_center_size(Vec2::ZERO, sand::picture_size(g.a, g.tilt_cos));
+            let size = sand::picture_size(g.a, g.tilt_cos);
+            let rect = Rect::from_center_size(Vec2::ZERO, vec2(size.x, size.y / g.tilt_cos));
             let mut paint = ImagePaint::new(sheet, rect);
             paint.uv = sand::uv(k, lean);
-            paint.tint = sand;
-            p.fill(&Shape::rect(rect), paint);
+            tints.pieces(|piece| {
+                paint.tint = piece.tint;
+                for shape in piece.shapes(g.a).iter().flatten() {
+                    p.fill(shape, paint);
+                }
+            });
         });
     }
 
-    /// The thrown grains in flight: each leaves its place on the old figure and lands on the new
-    /// one, on a ballistic arc normal to the plate.
-    fn draw_spray(&self, p: &mut Painter<'_>, g: &Geom, sand: Color, t: f32) {
-        let lift = 4.0 * THROW_H * t * (1.0 - t) * (1.0 - g.tilt_cos * g.tilt_cos).sqrt();
-        p.layer(LayerOptions::bloom(), |p| {
-            for (&from, &to) in self.grains.of(self.prev).iter().zip(self.grains.of(self.figure)) {
-                let (s0, s1) = (Self::spot(g, self.lean_prev, from), Self::spot(g, self.lean, to));
-                let at = s0 + (s1 - s0) * t - vec2(0.0, lift);
-                p.fill(&Shape::circle(at, 1.4), sand);
+    /// The grains on their way, each the short streak that a shutter sees. No bloom: the settled
+    /// sand has none. A grain that lies still is part of its figure's picture as soon as that shows.
+    fn draw_grains(&self, p: &mut Painter<'_>, g: &Geom, tints: &Tints) {
+        let flight = self.bed.flight();
+        if self.grains.of(flight.figure().0).is_empty() {
+            return;
+        }
+        let [old, new] = flight.pictures();
+        let settled = old.1.max(new.1);
+        let up = (1.0 - g.tilt_cos * g.tilt_cos).sqrt();
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            for i in 0..sand::POOL {
+                let [(at, from), (_, to)] = [-0.5, 0.5].map(|later| {
+                    let (at, height) = flight.grain(&self.grains, i, later * SHUTTER_S);
+                    (at, g.on_plate(at) - vec2(0.0, height * up))
+                });
+                let long = (to - from).length();
+                // The same light over a longer way.
+                let spread = 2.2 * STREAK_W / (0.55 * long + 1.65 * STREAK_W);
+                let mut light = (GRAIN_LIGHT * (0.6 + 0.8 * flight::own(i, 31)) * spread).min(1.0);
+                if long <= 0.0 {
+                    light *= 1.0 - settled;
+                }
+                if light > 0.003 {
+                    p.fill(&Shape::line(from, to, STREAK_W), tints.at(at).fade(light));
+                }
             }
         });
     }
@@ -577,12 +562,13 @@ impl CymaticResonanceField {
         self.lip.draw_light(p, &ring, pal);
         if g.num_cap > 0.0 {
             let style = TextStyle::new(self.faces.numeral, g.num_cap).align(Align::Center, VAlign::CapMiddle);
+            let ink = |light: f32| at_luminance(pal.roles.ink, light);
             self.lip
-                .draw_numerals(p, &ring, &style, pal.roles.ink_muted, pal.roles.ink_label);
+                .draw_numerals(p, &ring, &style, ink(NUMERAL_LIT), ink(NUMERAL_UNLIT));
         }
     }
 
-    /// Ranks 1, 2 and 5: the gear, the speed and its unit, the logo zone and the live mode.
+    /// Ranks 1, 2, 3 and 5: the gear, the speed and its unit, and the logo zone.
     fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         self.gear.draw(p, g.gear, self.faces.gear, g.gear_cap, pal);
@@ -592,26 +578,21 @@ impl CymaticResonanceField {
             .tabular();
         p.number(g.speed, self.speed.value(), 3, &digits, None);
         let unit = TextStyle::new(self.faces.label, g.unit_cap)
-            .paint(roles.ink_label)
-            .tracking(0.12)
+            .paint(at_luminance(roles.ink, UNIT))
+            .tracking(0.07)
             .align(Align::Right, VAlign::CapTop);
         p.text(
-            vec2(g.speed.x, g.speed.y + g.speed_cap * 0.5 + 22.0),
+            vec2(g.speed.x, g.speed.y + g.speed_cap * 0.5 + UNIT_GAP),
             self.sig.unit.label(),
             &unit,
         );
         let style = LogoStyle {
-            tint: roles.ink_label,
-            text: roles.ink_label.into(),
-            cap: g.unit_cap * 1.3,
+            tint: at_luminance(roles.ink, LOGO),
+            text: at_luminance(roles.ink, LOGO).into(),
+            cap: g.logo_cap,
             ..LogoStyle::new(self.faces.wide)
         };
         logo::draw(p, g.logo, &self.logo, &style);
-        let micro = TextStyle::new(self.faces.label, 18.0)
-            .paint(roles.ink_label)
-            .tracking(0.12)
-            .align(Align::Right, VAlign::CapMiddle);
-        p.text(g.micro, sand::label(self.figure), &micro);
     }
 }
 
@@ -642,7 +623,7 @@ mod tests {
             inside(back_top, "lip back top");
             // The numerals outside the left arm.
             if g.num_cap > 0.0 {
-                let gap = 22.0 + g.num_cap * 0.6 + g.num_cap * 0.5;
+                let gap = lip::NUMERAL_GAP + g.num_cap * 0.6 + g.num_cap * 0.5;
                 for phi in [core::f32::consts::FRAC_PI_2, core::f32::consts::PI] {
                     inside(ring.foot(phi) + ring.normal(phi) * gap, "numeral");
                 }
@@ -655,8 +636,45 @@ mod tests {
             inside(g.gear - vec2(0.0, g.gear_cap * 0.5), "gear top");
             inside(g.logo.min, "logo");
             inside(g.logo.max, "logo");
-            inside(g.micro, "micro-label");
+            // The speed (three digits at most 0.75 cap wide) and its unit clear the gear and the lip.
+            let speed_left = g.speed.x - 3.0 * 0.75 * g.speed_cap;
+            assert!(speed_left > g.gear.x + g.gear_cap * 0.5, "speed over the gear");
+            assert!(g.logo.max.x < g.gear.x - g.gear_cap * 0.5, "logo under the gear");
+            let foot = g.speed.y + g.speed_cap * 0.5 + UNIT_GAP + g.unit_cap;
+            let x = (speed_left - g.plate_c.x) / ring.r;
+            let lip_top = ring.foot(-x.clamp(-1.0, 1.0).acos()).y - g.lip_h;
+            assert!(foot < lip_top, "the unit's foot {foot} on the lip at {lip_top}");
         }
+    }
+
+    #[test]
+    fn a_brand_near_the_rings_orange_gives_way_to_the_familys_blue() {
+        let tokens = Tokens::default();
+        let own = Palette::family(&tokens, FAMILY);
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/car_brands/car_brands.json");
+        let cars = fh6_core::CarDatabase::load(std::path::Path::new(path)).unwrap();
+        let (mut kept, mut gave_way) = (0, 0);
+        for (ordinal, _) in cars.cars() {
+            let brand = Palette::for_car(&tokens, &cars, ordinal, FAMILY);
+            let pal = apart(brand, &tokens);
+            assert_eq!(
+                pal.shift, own.shift,
+                "car {ordinal}: the ring's shift colour is the family's"
+            );
+            let c = pal.primary.to_oklch();
+            let far = Oklch::hue_distance(c.h, pal.shift.to_oklch().h) >= APART;
+            assert!(far || c.c < tint::NEUTRAL, "car {ordinal}: {c:?}");
+            if pal.primary == brand.primary {
+                kept += 1;
+            } else {
+                assert_eq!(pal.primary, own.primary, "car {ordinal}");
+                gave_way += 1;
+            }
+        }
+        assert!(kept > 0 && gave_way > 0, "{kept} kept, {gave_way} gave way");
+        // The driver's own colours stay, whatever they are.
+        let red = Palette::custom(&tokens, Color::rgb_u32(0xD5001C), Color::WHITE, own.shift, None);
+        assert_eq!(apart(red, &tokens).primary, red.primary);
     }
 
     #[test]
@@ -682,10 +700,11 @@ mod tests {
         let limiter_figure = std::cell::Cell::new(0_u32);
         let past_shift = |d: &CymaticResonanceField, pal: &Palette| {
             let look = d.lip.shifting() || d.lip.held();
-            if d.lip.held() && d.figure == sand::LIMITER {
+            let on_it = d.bed.flight().figure().0 == sand::LIMITER;
+            if d.lip.held() && on_it {
                 limiter_figure.set(limiter_figure.get() + 1);
             }
-            assert!(d.lip.held() || d.figure != sand::LIMITER || d.reform < 1.0);
+            assert!(d.lip.held() || !on_it || d.bed.flight().moving());
             vec![d.lip.jewel(pal), look.then_some(pal.shift)]
         };
         crate::no_gpu::assert_holds_through_a_bounce(theme, CymaticResonanceField::new, past_shift);
