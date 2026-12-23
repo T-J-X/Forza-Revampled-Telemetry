@@ -227,8 +227,8 @@ pub fn carbon(tow: f32) -> Mat {
         .set("tow", tow)
 }
 
-/// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture (the ComfyUI
-/// macro of resin-cast chips): its luminance drives the colour between two dark levels, the
+/// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture
+/// ([`super::carbon`] draws it, with its direction map): its luminance drives the colour between two dark levels, the
 /// fibre sparkle and the bump. `tile_px` is one texture tile in local px. Optional keys: `coat` (clear-coat
 /// weight, default 1.0), `sparkle` (the brightest chip's metallic, default 0.85), `dark` and `light`
 /// (the base-colour range, default 0.006 to 0.06), `direction` (a fibre-direction map on the same
