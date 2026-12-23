@@ -11,9 +11,9 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Category, shelf | Retro, shelf 7 |
 | Family | [sci-fi](../../../../../docs/design/families/sci-fi.md), drawn as a raster CRT, not as the family's VFD |
 | Target | `concept`; benchmark Out Run (Sega, 1986), hardware Toyota Electro Multivision (1985) |
-| Views | cockpit: screen 1400 x 520 in a 1440 x 560 housing. Hood: screen 1700 x 384 in a 1760 x 400 bezel |
+| Views | Cockpit 1328 × 492 inside 1440 × 560. Hood 1632 × 344 inside 1760 × 400. Dimensions through the centre of the bowed face. |
 | Design hat | 3C |
-| Penpot page | `07 · SynthwaveOutrun`, `30cd9ce6-ec0a-8053-8009-07f2fc103565`; the board IDs of round 3 are not recorded |
+| Penpot page | `07 · SynthwaveOutrun`, `30cd9ce6-ec0a-8053-8009-07f2fc103565`; R4g approved for cockpit and hood. R4i approved for compact. IDs in `boards/r4_codex/penpot4i/verified.json` |
 | Branch and PR | `claude/dash-synthwave-outrun-0958a3`, PR 157 (draft) |
 
 ## Who you are
@@ -26,7 +26,7 @@ What those years tell you here:
 - **The black shroud is a mirror.** On reference 01 its top wall carries the title "BEST OUTRUNNERS" upside down. A smooth black wall that leans in 20 degrees hands back 17% of the picture, so the white foot of the gear would show at up to 0.15 in the bottom wall. Ours takes its light from a studio lamp alone: top and left 0.030, bottom 0.018, right 0.010. Render the picture's light on the walls and tint it live. (photo at 3x; Fresnel at 70 degrees, n 1.5; `2026-12-16_fix2`, measured)
 - **The lit picture bows.** The walls meet a sphere, so the picture is lower at its ends: on reference 01 the top edge arches by 2.8% of its length. Ours is a ruled rectangle. Walls at 20 degrees bow the edge by 25 px without any trick. Draw the shroud over the picture, and keep the logo, ODO and LAP inside the bow. (measured on the photo; computed with the radius below)
 - **The glass is round and polished, seen through a slot.** Tubes of the time were 4:3 and our screen is 2.7 to 1, so take a 4:3 tube 1400 px wide behind the opening. The usual radius, 1R, is 1.767 screen diagonals, here 3092 px: the glass falls back 80 px at the sides and 11 px at top and bottom. The recipe drops 76 px on all four sides at roughness 0.24. That frosted pillow is the grey smear under the logo. ([US 5,155,410](https://patents.google.com/patent/US5155410A/en), [US 6,459,196](https://patents.google.com/patent/US6459196B1/en); `synthwave_outrun.rs`)
-- **Nothing is thinner than a line.** The beam writes 130 lines, 4 px apart. Our slats stand 12.14 px apart in the cockpit and 9 px on the hood, so the lines cut them unevenly: on the hood 1.5, 1.75, 1, 1, 1.25, 1 and 1 lines from the top down. Put every edge, cap and slat on the 4 px lines: a sun of 42 lines, 14 slats of 3. (`COCKPIT` and `HOOD` in `mod.rs`; hood cruise render, measured)
+- **Four pixels between scans.** The cockpit sun spans 42 scans, one pitch of three per slat. On the hood use one pitch of three and thirteen pitches of two. One scan lights on each lower slat, two on each upper cockpit slat. The separate warning uses the two bands agreed in message 217.
 - **A moving line hops, it never fades.** Out Run's road chip draws one scan line at a time. Our cross lines, 1 to 2 px thick at any height, lose 74% of their light in a dark row: at cruise the nearest reads 0.008 and the two behind it 0.029. Share each cross line between its two nearest scan lines, the two shares adding up to 1. ([MAME, `segaic16_road.cpp`](https://raw.githubusercontent.com/mamedev/mame/master/src/mame/sega/segaic16_road.cpp); `draw_grid`)
 - **Bright lines swell, dim ones thin out.** Our dark rows hold 42% of the light in the gear, 34% in the sun and 26% in the small type: one fixed stencil. The dash's own beam model gives 96% in the gear, 71% in a slat at half drive, 45% in the small type and 8% in the grid, and only the horizon's width uses it. Give the bright layer and the dim layer a mask each. (`spot_width` and `beam_profile` in `scene.rs`; RESEARCH.md 1.3, C7)
 - **One line has no halo.** The glass throws light back as an even disc, 63 px across, with 9% of the light in it at most: 0.5% beside a single scan line, about 4% beside the gear or the sun. On the limiter ours holds 38% of the horizon's light 10 px away from it, a band of fog 73 px high across the speed. Take the halo off the horizon. (RESEARCH.md 1.3, C8 and C9; Fresnel, computed; `h2_limiter_held`)
@@ -35,23 +35,30 @@ What those years tell you here:
 You send it back when:
 
 - the shroud looks the same with the picture on and off;
-- a slat, cap or line starts off the 4 px lines, or two slats of one kind differ in height;
+- a sun slat leaves the scan raster, or the outside edges of the six-scan warning miss the raster. The warning alone has two 10 px bands with a full scan dark between them,
 - the gear's dark rows keep less than twice the share of light that the small type's keep;
 - the window in the glass has no edge you could trace, or stands still while the light swings;
 - the horizon lights anything but its own line.
 
 ## Settled decisions
 
-- **Board R3 is the board in force** (Lead · Design, 2026-12-09, spec `490420ef`). The gear stands below the horizon, so that the whole sun shows the revs.
+- **Case and screen.** Message 361 makes the outer housing optional for every view. Keep the same image position, bowed opening and 4.4 px inner seat with it off. Use the shared Housing setting. The existing Bezel choice controls the finish. Check both states over the dimmed car and a bright bonnet at the same scale.
+- **Face light.** Use approval 360 for the R4K fixed units and counter labels. Apply the shared print multiplier exactly once. Gear, speed, lap figures, trip, power, horizon and the two-band cap stay live. Measure labels again behind the glass.
+
+- **R4g passed for cockpit and hood.** Lead Design, 22 December, message 217. Use the 32 boards on page 07 with the two corrections below. Both views have a 20 px rounded face. The bows are 24 and 16 px. The grid meets the curved glass once per crossing. Reflect each line from that point to the rim. Do not squeeze a second road into either corner.
+
+- **R4i compact passed.** Lead Design, 22 December at 23:12 UTC, message 276. Use the 526 px GT-R and 809 px Legacy sheets on page 07. The cabinet has a closed ground with its own bevel. Keep 20 px clear between the warning and the top of the compact disc. The other views keep 4 px. The body of each of the seven lower lit slats is one scan high. The R4i cockpit and compact studies extend just their white tips across two scans for legibility. The hood keeps one scan.
+- **Review lettering.** Message 406 confirms one linear drive of 0.47 for the supplied pearl TJX dial art in the normal car-logo box. At its brightest keep it below 0.75 and about 5.5 to 1 at a glance. Measure again behind the finished glass. Preserve its colour and proportions. The shared code handles the extra light relative to a car logo. Never multiply it twice. Leave letters off the hardware.
+- **The gear stands below the horizon.** Its white does not pulse during the shift or limiter. Keep the full sun visible. The hood and cockpit have the same stages. The cockpit and hood keep the 8 px steady white line. After merge, compact gets the approved 14 px line at 0.85 linear drive (#edeadd), from −5 to +9, leaving ten clear pixels before the gear. See messages 276, 295 and 298.
 - **The sun alone shows the revs** (Lead · Design, 2026-12-22 07:40 UTC). Out Run shows them once, in its cells; here the sun does it. So the row of cells along the top, the crown, folds into the sun.
-- **A picture tube, not a VFD:** scanlines every 4 px, a slot mask, bloom on bright parts, a dark tinted faceplate. Lit content sits on black.
+- **Picture tube.** Scanlines every 4 px, a slot mask, bloom on bright parts and a dark tinted faceplate. Lit content sits on black.
 - **The ground is geometry:** eye 1.2 m, f 900 px. Lines at 5, 10, 20 and 40 m sit 216, 108, 54 and 27 px under the horizon. The curve is clamped at 0.035 per metre.
 - **Thresholds** are the shared `Signals`, released 120 rpm under (the tokens), not the 75 rpm of the brief.
 - **Six options** in `config.extra`, all starting with `SynthwaveOutrun`: `Phosphor` (P22, P31, P1, P3), `Chrome`, `Mask`, `Scanlines` (0.6), `Glass`, `Bezel`. They are the Retro rule's "change the needle colour" for a dash without a needle.
-- **ODO, LAP and power** are held at 0.25 linear, so they stay under the static cap and still reach 4.94:1. LAP shows only while a lap runs, else power.
+- **ODO, LAP and power** use the approved board levels with the shared face light for the labels. Show LAP during a timed lap and power otherwise. Read the static test over varied counters as well as the prescribed frames.
 - **The ridge** is the board's far range, lifted by the car's own height over the last 120 samples of 5 m.
 - **No shut-down collapse:** the host hides the dash within a frame, so nobody would see it.
-- **Merge path:** the branch carries 32 commits of orch-retro's own branch on purpose; they go in with the first Retro dash that merges (orch-retro, 2026-12-16).
+- **Merge path:** the draft inherited other work. Keep it intact. As agreed in message 143, transfer this dash alone to a fresh branch from main before ready. Verify that 10b28616 is absent and that the diff contains only this dash and its agreed row.
 
 ## TJX's words on this dash
 
@@ -62,16 +69,16 @@ No quote about this dash is on file. These two on the Retro category bind it (20
 
 ## The rev limiter
 
-The sun is the rev counter. Out Run's row of cells along the top, the crown, goes with board R4, and its stages move into the sun.
+The sun is the rev counter. Its ends carry seven white, three green and four red stages. Keep the red ends before the shift under RL21, following reference 19. The sunset keeps its magenta base across brands.
 
 | State | What shows |
 |---|---|
 | Rest | one slat of the sun lit, at most 0.20 |
-| Build-up | 14 slats light from the base up, idle to shift point. The crown's stages, white, green and red, move into them; board R4 shows how |
-| Shift | the full disc, steady; a faint amber halo behind the gear |
-| Limiter | the disc holds steady and one part of it strobes, white-hot, 42 px at most with its glow. The horizon thickens, steady; the gear pulses at 2 Hz |
+| Build-up | Up to thirteen slats rise from the base. Keep the fourteenth dark until the shift. |
+| Shift | The disc closes and the top three flares turn white gold. Keep the gear white and the horizon steady. This frame must be brightest. |
+| Limiter | The disc holds at reduced drive with a white double horizon under it and steady white gear. Only the two 38 × 10 px warm white bands flash. Keep the 4 px break unlit. No bloom or reflections from the bands. |
 
-The code on the branch still has the crown and strobes all 16 cells, 738 x 34 px. Board R4 (item 1 of [TASK.md](TASK.md)) and the code after it take it out.
+The code in the working build still has the previous crown. The new staged beam and cap are under test in `raster.rs`. The full layouts place the bottom edge of the warning one scan above the disc.
 
 ## What must be recognisable
 
@@ -90,6 +97,7 @@ A sun cut into 14 horizontal slats whose gaps narrow upward; one bright horizon 
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\synthwave_outrun\references\`: 01 is Out Run's lit tube in its black shroud, 06 and 08 the mask, 15 and 19 Out Run's screen; 16 is a recess in black plastic round a liquid crystal, not round a tube |
+| R4g decision | `D:\FH6\dashes\synthwave_outrun\boards\r4_codex\review_lead-design\FINDINGS_R4g.md` and the R4i follow-up in `boards/r4_codex/proof4i/request.md` |
 | Board in force | `D:\FH6\dashes\synthwave_outrun\boards\r3\`, hood in `hood\` |
 | Lead · Design's findings | `D:\FH6\dashes\synthwave_outrun\boards\r3_review_orch-reviewers\FINDINGS.md` |
 | Masters | `D:\FH6\dashes\synthwave_outrun\masters\` |

@@ -34,6 +34,8 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         | ClusterTheme::AmgMbuxClassic => Some(false),
         // The carbon wheel face round the screen.
         ClusterTheme::ValkyrieLmp1 => Some(true),
+        // The moulded dash recess round the CRT (or the flat cabinet bezel).
+        ClusterTheme::SynthwaveOutrun => Some(true),
         _ => None,
     }
 }
