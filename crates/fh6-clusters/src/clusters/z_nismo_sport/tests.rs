@@ -63,7 +63,7 @@ fn drive(packets: impl IntoIterator<Item = FH6TelemetryData>, kmh: bool) -> Vec<
         view: View::Cockpit,
         limiter_style: LimiterStyle::Strobe,
     };
-    let layout = Layout::from_config(&config, &tokens, View::Cockpit, (3840, 2160));
+    let layout = crate::placement::layout(THEME, &config, &tokens, View::Cockpit, (3840, 2160));
     let mut driver = Driver::new();
     packets
         .into_iter()
@@ -126,6 +126,33 @@ fn every_part_stays_on_the_black_glass() {
                 "frame {i}: a part is missing in {b:?}"
             );
         }
+    }
+}
+
+#[test]
+fn a_change_of_car_on_the_move_is_drawn_whole() {
+    // The most revs a packet names, from one frame to the next, with no break in the race.
+    let most = [
+        9_000.0,
+        15_000.0,
+        4_000.0,
+        0.0,
+        20_000.0,
+        -f32::MAX,
+        7_500.0,
+        f32::MAX,
+        2_100.0,
+    ];
+    let packets = most.into_iter().flat_map(|max| {
+        (0..12).map(move |_| FH6TelemetryData {
+            engine_max_rpm: max,
+            ..sequence_frame(20)
+        })
+    });
+    let glass = glass();
+    for (i, frame) in drive(packets, false).iter().enumerate() {
+        let b = frame.bounds;
+        assert!(glass.contains(b.min) && glass.contains(b.max), "frame {i}: {b:?}");
     }
 }
 

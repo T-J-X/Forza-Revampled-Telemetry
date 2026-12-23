@@ -180,7 +180,7 @@ pub(super) fn dial(
     levels: &Levels,
 ) {
     let end = scale.end();
-    let limiter = scale.angle(limiter_rpm).clamp(NOON, end);
+    let limiter = scale.angle(limiter_rpm).max(NOON).min(end);
     let lit_to = scale.angle(revs).min(NOON);
     let zones = [(NOON, limiter, levels.red), (limiter, end, PAST_LIMITER * levels.red)];
     let mut arc = |r: f32, width: f32, from: f32, to: f32, ink: Color| {

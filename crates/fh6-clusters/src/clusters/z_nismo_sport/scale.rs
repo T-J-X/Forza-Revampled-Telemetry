@@ -78,8 +78,9 @@ impl RevScale {
         }
         .clamp(SHIFT_MIN, SHIFT_MAX);
         let step = if shift <= EVERY_THOUSAND_TO { 500.0 } else { 1_000.0 };
-        // The Z's own end, 54° past noon, on a whole tick; further where the limiter is further.
-        let limiter = limiter.min(2.0 * SHIFT_MAX);
+        // The Z's own end, 54° past noon, on a whole tick; further where the limiter is further. No
+        // engine turns twice its shift: past that it is a broken packet, or a car on its way in.
+        let limiter = limiter.min(2.0 * shift);
         let own = (shift * TOP_SHARE / step + 1e-3).floor() * step;
         let top = own.max((limiter / step - 1e-3).ceil() * step);
         // A red zone is never a sliver.
@@ -149,11 +150,12 @@ impl GlidingScale {
         let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
         let left = (-dt / GLIDE_TAU).exp();
         let shift = self.to.shift + (self.now.shift - self.to.shift) * left;
-        // The last half rpm is not seen; ending there lets the dash come to rest.
+        // The last half rpm is not seen; ending there lets the dash come to rest. On the way it is a
+        // whole scale of its own: the new car's last tick can lie under the old car's shift.
         self.now = if (shift - self.to.shift).abs() < 0.5 {
             self.to
         } else {
-            RevScale { shift, ..self.to }
+            RevScale::new(limiter_rpm, shift)
         };
     }
 
@@ -340,6 +342,36 @@ mod tests {
             }
             assert!(rested.is_some_and(|t| t < 0.5), "{hz} Hz: rests at {rested:?}");
             assert_eq!(*g.scale(), RevScale::new(8_700.0, 8_139.0));
+        }
+    }
+
+    #[test]
+    fn every_frame_between_two_cars_is_a_whole_scale() {
+        let cars = [
+            (0.0, 0.0),
+            (2_300.0, 2_000.0),
+            (7_500.0, 7_000.0),
+            (9_500.0, 9_215.0),
+            (15_000.0, 14_400.0),
+            (40_000.0, 38_000.0),
+            (f32::MAX, f32::MAX),
+        ];
+        for from in cars {
+            for to in cars {
+                let mut g = GlidingScale::new(from.0, from.1);
+                for frame in 0..90 {
+                    g.update(to.0, to.1, 1.0 / 60.0);
+                    let s = g.scale();
+                    assert!(
+                        s.top > s.shift && s.end() > NOON,
+                        "{from:?} to {to:?}, frame {frame}: {s:?}"
+                    );
+                    let marks: Vec<f32> = s.ticks().map(|t| t.angle).collect();
+                    assert!(marks.windows(2).all(|w| w[0] < w[1]), "{from:?} to {to:?}: {marks:?}");
+                    assert!(marks.len() < 60, "{from:?} to {to:?}: {} marks", marks.len());
+                }
+                assert!(!g.animating(), "{from:?} to {to:?}");
+            }
         }
     }
 

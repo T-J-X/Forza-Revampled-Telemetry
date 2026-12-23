@@ -404,7 +404,8 @@ fn hood() -> Mesh {
         let full = (1.0 - end * end).max(0.0).sqrt().max(0.08);
         let far = [0, 1].map(|k| lip[k] + (far[k] - lip[k]) * full);
         let width = (far[0] - lip[0]).hypot(far[1] - lip[1]);
-        let high = POD_Z + 2.0 + 44.0 * (PI * t).sin().powf(1.15);
+        // The sine of pi is a hair under 0, and a power of that is no number.
+        let high = POD_Z + 2.0 + 44.0 * (PI * t).sin().max(0.0).powf(1.15);
         let l = lip[0].hypot(lip[1]).max(1e-6);
         // From behind the ring up to the lip, out of sight.
         for k in 0..UNDER {
@@ -639,6 +640,17 @@ mod tests {
         }
         let [x, y, _] = bounds(&hood());
         assert!(x[0] + PODS[0] >= -720.0 && y[0] + POD_Y >= -320.0, "hood {x:?} {y:?}");
+    }
+
+    /// A number that is none goes into the scene's file as `null`, and Blender stops there.
+    #[test]
+    fn every_number_of_the_scenes_is_one() {
+        let grain = Path::new("leather.png");
+        for s in [scene(grain, 1.0, 1), spill(grain, 1.0, 1)] {
+            let text = s.to_json(Path::new("out")).to_string();
+            let at = text.find("null").map(|i| &text[i.saturating_sub(80)..i + 4]);
+            assert!(at.is_none(), "{at:?}");
+        }
     }
 
     #[test]
