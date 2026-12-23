@@ -51,7 +51,7 @@ You send it back when:
 - **What the game cannot drive is replaced:** boost, -1 to 2 x100 kPa, stands in the fuel gauge's place, with the trip in the box under it. No tyre heat, wear, fuel or assists.
 - **Two lamps only:** the slide lamp (on at 8 degrees of slip above 8 m/s, off under 5) and the limiter lamp.
 - **The steering dot** takes the palette's primary colour. GT7's is red; red here means the revs.
-- **Faces:** speed and gear in one wide face, a widened Michroma (item 2 of [TASK.md](TASK.md)); plain Michroma for the trip, Orbitron 600 for the tile, Titillium Web 600 for labels.
+- **Faces:** speed, gear and the tile's digit are GT7's own wide digits, drawn as strokes on the measures of its stills (`common/wide_digits.rs`); Inter 600 for the trip, the units and the labels. A driver's own display font replaces the figures.
 - **The logo** sits at the right end, in the place of GT7's second screen.
 - **Spacing** of the speed and of the tile follows TJX's two pins below (`b3f3039b`).
 - **Out of the compact-box work:** a hood dash gets no plate and no binnacle layout (orch-scrim, 2026-12-16).

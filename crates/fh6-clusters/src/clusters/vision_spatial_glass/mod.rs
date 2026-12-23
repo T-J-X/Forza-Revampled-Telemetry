@@ -151,9 +151,9 @@ const SOFT_EPS: f32 = 1e-4;
 /// A frame step this long (s) means the dash was hidden and the host skipped its updates
 /// (PorscheAnalog's rule): it resumes as on its first frame.
 const RESUME_DT: f32 = 0.09;
-/// Smallest cap height of a label (px): 7 mm on the 55-inch panel (0.317 mm per px), about 27
-/// arcmin at 0.9 m and 40 at 0.6 m.
-const MIN_CAP: f32 = 22.0;
+/// Cap height of the words and units (px): 9 mm on the 55-inch panel (0.317 mm per px). They are
+/// in lower case, and Outfit's small letters are 19 px high: 23 arcmin at 0.9 m, 35 at 0.6 m.
+const LABEL_CAP: f32 = 28.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
 const NUMERAL_CAP: f32 = 28.0;
 /// Glass thickness by size (WWDC25 "Meet Liquid Glass": larger shapes lens more): the pane
@@ -161,8 +161,10 @@ const NUMERAL_CAP: f32 = 28.0;
 const WING_THICK: f32 = 20.0;
 /// See `WING_THICK`.
 const PUCK_THICK: f32 = 16.0;
-/// A tabular digit's advance, as a fraction of the cap height (the display face's figures).
-const NUMERAL_ADVANCE: f32 = 0.62;
+/// The widest digit's ink, as a fraction of the cap height (Outfit's 0).
+const NUMERAL_ADVANCE: f32 = 0.82;
+/// Half the width (px) of the dark behind the logo on the right wing.
+const LOGO_POOL: f32 = 60.0;
 /// The least clear space between two wing numerals (px).
 const NUMERAL_GAP: f32 = 12.0;
 /// The wings' rpm ribbons (board v5): light under the glass, filling outward from the pane. The
@@ -293,9 +295,9 @@ const COCKPIT: Geom = Geom {
     pane_radius: 72.0,
     core_inset: 22.0,
     gear_baseline: 108.0,
-    gear_cap: 236.0,
-    speed_baseline: -144.0,
-    speed_cap: 64.0,
+    gear_cap: 200.0,
+    speed_baseline: -118.0,
+    speed_cap: 92.0,
     puck: vec2(0.0, 170.0),
     puck_r: 54.0,
     blade: Rect {
@@ -640,8 +642,6 @@ pub struct VisionSpatialGlass {
     fresh: bool,
     logo: Logo,
     environment: Option<ImageId>,
-    label_cap: f32,
-    tracking: f32,
     calm: bool,
 }
 
@@ -656,10 +656,11 @@ impl VisionSpatialGlass {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            speed: setup.fonts.find("Saira", 400, false).unwrap_or(display),
-            numeral: setup.fonts.find("Saira", 500, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            // TJX, 2026-12-22: "Way better font". One round family for the whole dash.
+            gear: setup.fonts.find("Outfit", 600, false).unwrap_or(display),
+            speed: setup.fonts.find("Outfit", 500, false).unwrap_or(display),
+            numeral: setup.fonts.find("Outfit", 500, false).unwrap_or(display),
+            label: setup.fonts.find("Outfit", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -702,8 +703,6 @@ impl VisionSpatialGlass {
             fresh: true,
             logo: Logo::default(),
             environment,
-            label_cap: (t.type_scale.unit * 1.2).max(MIN_CAP),
-            tracking: t.type_scale.label_tracking,
             calm: false,
         }
     }
@@ -797,7 +796,7 @@ impl Cluster for VisionSpatialGlass {
         let sig = *input.signals;
         // Back after a gap (the host skips `update` while the dash is hidden for a menu, a pause
         // or the OSD), or across a race edge: take the car as it is, as on the first frame, so a
-        // gear changed while hidden does not replay the upshift hop, warp and gear entry.
+        // gear changed while hidden does not replay the upshift hop and warp.
         let resume = resumes(self.fresh, self.sig.race_on, sig.race_on, input.dt);
         if sig.race_on && !self.sig.race_on && !self.show.running() {
             self.show.restart();
@@ -1267,10 +1266,8 @@ impl VisionSpatialGlass {
                 );
             });
         }
-        // The gear stays inside the pane's core: an upshift's entry (`HeroGear::entry`) starts
-        // below the rest place, and the foot would otherwise run out past the rim and under the
-        // puck, whose lens magnified it; clipped above the puck (which overlaps the core's lower
-        // edge), the new gear rises into the window from below.
+        // The gear stays inside the pane's core and above the puck, which overlaps the core's lower
+        // edge and whose lens would magnify whatever reached under it.
         let mut core = self.pane(g).inset(g.core_inset);
         core.max.y = core.max.y.min(g.puck.y - g.puck_r - GEAR_CLIP_GAP);
         p.scoped(|p| {
@@ -1286,15 +1283,18 @@ impl VisionSpatialGlass {
         let speed_at = vec2(dx, g.speed_baseline - g.speed_cap * 0.5);
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(pal.roles.ink)
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
-        let field = p.number(speed_at, self.speed.value(), 3, &digits, None);
-        // The unit sits on the speed's baseline, just right of its three cells, in the static ink.
-        let unit = TextStyle::new(self.faces.label, self.label_cap)
+            .align(Align::Right, VAlign::CapMiddle)
+            .set_figures();
+        // One figure on the gear's axis, and its unit on the same baseline just right of it, in
+        // the static ink. The last digit and the unit move only when the speed gains or loses a
+        // digit.
+        let speed = self.speed.value();
+        let right = speed_at.x + p.fonts().set_room(speed, &digits) * 0.5;
+        p.number(vec2(right, speed_at.y), speed, 3, &digits, None);
+        let unit = TextStyle::new(self.faces.label, LABEL_CAP)
             .paint(static_ink(pal.roles.ink, 1.0))
-            .tracking(self.tracking)
             .align(Align::Left, VAlign::Baseline);
-        p.text(vec2(field.max.x + 12.0, g.speed_baseline), self.sig.unit.label(), &unit);
+        p.text(vec2(right + 16.0, g.speed_baseline), self.sig.unit.label_lower(), &unit);
     }
 
     /// Rank 4 under the puck: a tilted reference ring (felt G tilts the puck as a gimbal), the
@@ -1535,7 +1535,8 @@ impl VisionSpatialGlass {
         let dx = self.shear_px(Some(0));
         let numeral = TextStyle::new(self.faces.numeral, NUMERAL_CAP)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.numeral));
         let (idle, max) = (self.sig.idle_rpm, rev_top(&self.sig));
         let (first, last) = numeral_range(idle, max);
         let step = g.numeral_step(idle, max);
@@ -1556,20 +1557,37 @@ impl VisionSpatialGlass {
             } else {
                 ink
             };
-            let style = numeral.paint(paint);
+            // Set digits bring air of their own: without the cells' tracking.
+            let style = numeral.paint(paint).tracking(0.0).set_figures();
+            // Both digits of a car that revs past 10 000 ("12", not "2").
+            let cells = if n < 10 { 1 } else { 2 };
             for sign in [-1.0, 1.0] {
-                p.number(vec2(x * -sign + dx, g.numeral_y), n, 1, &style, None);
+                p.number(vec2(x * -sign + dx, g.numeral_y), n, cells, &style, None);
             }
         }
-        let label = TextStyle::new(self.faces.label, self.label_cap)
+        let label = TextStyle::new(self.faces.label, LABEL_CAP)
             .paint(ink)
-            .tracking(self.tracking)
             .align(Align::Center, VAlign::CapMiddle);
-        p.text(vec2(g.label_x + dx, g.label_y), "RPM \u{d7}1000", &label);
+        // The tunnel's lines go dark behind the words and the logo: they ran through both.
+        let half = p.measure("rpm \u{d7}1000", &label).width * 0.5;
+        for (at, half) in [(vec2(g.label_x, g.label_y), half), (g.logo, LOGO_POOL)] {
+            p.scoped(|p| {
+                p.translate(at + vec2(dx, 0.0));
+                p.transform(&Affine::scale_xy(half * 1.3, LABEL_CAP * 1.6));
+                p.fill(
+                    &Shape::circle(Vec2::ZERO, 1.0),
+                    Gradient::radial(Vec2::ZERO, 1.0)
+                        .stop(0.0, Color::BLACK.with_alpha(0.9))
+                        .stop(0.72, Color::BLACK.with_alpha(0.8))
+                        .stop(1.0, Color::TRANSPARENT),
+                );
+            });
+        }
+        p.text(vec2(g.label_x + dx, g.label_y), "rpm \u{d7}1000", &label);
         let style = LogoStyle {
             tint: ink,
             text: ink.into(),
-            cap: self.label_cap,
+            cap: LABEL_CAP,
             ..LogoStyle::new(self.faces.wide)
         };
         logo::draw(
@@ -1869,7 +1887,7 @@ mod tests {
         // Two tabular digits of the gear, and the speed's three cells with the unit after them.
         let gear_half = 2.0 * NUMERAL_ADVANCE * G.gear_cap * 0.5;
         assert!(gear_half <= clear.max.x, "\"10\" is {gear_half} px either side");
-        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 12.0 + 4.0 * 0.75 * MIN_CAP * 1.2;
+        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 16.0 + 4.0 * 0.75 * LABEL_CAP;
         assert!(speed_right <= clear.max.x, "KM/H ends at {speed_right} px");
     }
 

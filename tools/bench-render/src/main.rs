@@ -102,6 +102,11 @@ enum Extra {
     RoadPolygons,
     /// The same road as ribbons.
     RoadRibbons,
+    /// The cluster in a car with no fit whose own display is only dimmed: soft black under the black
+    /// glass it stands on.
+    Dimmed,
+    /// The same in a car with a fit: the black ends at the outline of its binnacle.
+    DimmedFitted,
     /// Nothing at all.
     Empty,
 }
@@ -314,6 +319,18 @@ fn main() -> Result<()> {
             extra: Extra::RoadRibbons,
         },
         Scenario {
+            name: "Liquid Glass (pilot) in a car with no fit, its display only dimmed: soft black, black glass",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::Dimmed,
+        },
+        Scenario {
+            name: "Liquid Glass (pilot) in a car with a fit, its display only dimmed: black, black glass",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::DimmedFitted,
+        },
+        Scenario {
             name: "Empty frame (hidden)",
             theme: None,
             bloom: true,
@@ -355,18 +372,31 @@ fn main() -> Result<()> {
                 oem_gauge_shapes: fh6_core::Stencil::EMPTY,
                 ..scrim_cfg.clone()
             },
+            Extra::Dimmed => AppConfig {
+                oem_dash_opaque_pct: 70,
+                oem_gauge_shapes: fh6_core::Stencil::EMPTY,
+                ..scrim_cfg.clone()
+            },
+            Extra::DimmedFitted => AppConfig {
+                oem_dash_opaque_pct: 70,
+                ..scrim_cfg.clone()
+            },
             _ => scrim_cfg.clone(),
         };
         let scrim_cfg = &scrim_cfg;
         let placed = match (sc.theme, sc.extra) {
-            (Some(theme), Extra::SetIn | Extra::Unfitted(_)) => {
+            (Some(theme), Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed | Extra::DimmedFitted) => {
                 fh6_clusters::binnacle::place(theme, scrim_cfg, own_layout)
             }
             _ => fh6_clusters::binnacle::Placed::at(own_layout),
         };
         let layout = placed.layout;
         // As the overlay draws the dash blocker, where the scene has one.
-        let blocker = matches!(sc.extra, Extra::Scrim | Extra::SetIn | Extra::Unfitted(_)).then(|| {
+        let covered = matches!(
+            sc.extra,
+            Extra::Scrim | Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed | Extra::DimmedFitted
+        );
+        let blocker = covered.then(|| {
             let fit = placement::scrim(theme, scrim_cfg, &tokens, View::Cockpit, (W, H));
             placed.scrim(fh6_kit::scrim::pinned(fit, &layout))
         });
@@ -506,7 +536,13 @@ fn main() -> Result<()> {
                     Extra::RoadPolygons | Extra::RoadRibbons => {
                         road.draw(&mut p, asphalt, sc.extra == Extra::RoadRibbons, f);
                     }
-                    Extra::None | Extra::Empty | Extra::Scrim | Extra::SetIn | Extra::Unfitted(_) => {}
+                    Extra::None
+                    | Extra::Empty
+                    | Extra::Scrim
+                    | Extra::SetIn
+                    | Extra::Unfitted(_)
+                    | Extra::Dimmed
+                    | Extra::DimmedFitted => {}
                 }
             }
             let t_recorded = Instant::now();

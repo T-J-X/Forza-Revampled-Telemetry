@@ -71,7 +71,7 @@
 //!   0.3 s, so neither the digits nor the band's head flicker on a bounce; an upshift's drop
 //!   releases them at once. With reduced flash the two cores breathe at 2 Hz between 0.6 and
 //!   full, from the peak, instead of flashing.
-//! - **Gear change:** the token glyph motion inside the beam; the beam flares once.
+//! - **Gear change:** the new gear stands in the beam at once; the beam flares once.
 //! - **Light:** lateral G swings one key light 25° across the housing (three renders,
 //!   cross-faded).
 //!
@@ -88,7 +88,7 @@ mod race;
 
 use crate::common::gball::GBall;
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone_at, LogoPrint, LogoVariant};
 use crate::common::race::{draw_fixed, saturate_to_cells, TC_THROTTLE};
 use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::common::speed::TabularSpeed;
@@ -277,14 +277,32 @@ const LIMIT_TICK_W: f32 = 3.5;
 const LIMIT_TICK_OUT: f32 = TICK_OUT - (LIMIT_TICK_W - TICK_W) * 0.5;
 /// The shift box's inner padding at each end (px), and the air between a row's label and its
 /// unit.
-const SHIFT_PAD: f32 = 6.0;
+const SHIFT_PAD: f32 = 5.0;
 const ROW_GAP: f32 = 4.0;
 /// The lap time box's inner padding at each end (px): seven glyphs to the hundredth fill more of
 /// it than the shift point's five digits do.
 const LAP_PAD: f32 = 3.0;
-/// The gap (px) between the boost value and its unit after it: a thin space at the label cap,
-/// which leaves the value 7.5 px clear of the accent label at the widest value ("60.0").
-const UNIT_GAP: f32 = 2.0;
+/// The gap (px) between the boost value and its unit after it, so that "5.6 psi" reads as two
+/// words; the row's letters give way for it ([`row_stretch`]).
+const UNIT_GAP: f32 = 8.0;
+/// The machine letters' width against the face's own: on the DDU 11's press photo a letter steps
+/// on by its whole height, Share Tech Mono's by three quarters of it.
+const LABEL_STRETCH: f32 = 1.28;
+/// The same inside a panel's rows at most, where a word shares its line with a value: each row takes
+/// what its line leaves it ([`row_stretch`]). The letters keep their height, since smaller ones
+/// would fall under the 14.1 px a word needs.
+const ROW_STRETCH: f32 = 1.24;
+/// The machine letters of a row stand this much closer (em).
+const ROW_TRACKING: f32 = -0.02;
+/// Figures up to this cap (px) are as heavy as the gear.
+const SMALL_FIGURES: f32 = 22.0;
+/// What stays free between a row's words and its value (px).
+const ROW_AIR: f32 = 9.0;
+/// The size of a gear with two digits, against one with a single digit: "10" fits the beam.
+const TWO_DIGIT_GEAR: f32 = 0.77;
+/// The machine letters come in one thin weight: this much bolder (the kit's synthetic weight, two
+/// thirds of a pixel on a stroke at the label's size), their strokes hold at a glance.
+const LABEL_WEIGHT: f32 = 0.5;
 /// The red zone on the scale ring (px wide), and its strength (alpha of `warning`; a static part,
 /// held under [`STATIC_CAP`]).
 const RED_BAND: f32 = 5.0;
@@ -298,8 +316,8 @@ const PRINT_SHARE: f32 = 0.44;
 /// print: this share of the `hairline` role (0.11 relative luminance, 3.2:1 over black),
 /// drawn opaque so crossing strokes show no brighter joints.
 const HAIRLINE_SHARE: f32 = 0.6;
-/// A logo image carries no label alpha of its own, so it draws at this opacity: a white logo
-/// then stays under the static cap (0.2).
+/// A car's logo shows this share of its ink's light, about that of the print beside it, so a white
+/// logo stays under the static cap (0.2) too.
 const LOGO_SHARE: f32 = 0.19;
 /// The outline of the box round the shift point (alpha of `primary`; a static part, held under
 /// [`STATIC_CAP`]). The box has no fill: the printed digits stand on black.
@@ -459,7 +477,7 @@ const GEOM: Geom = Geom {
     shift_dy: 128.0,
     shift_h: 26.0,
     speed_dy: 81.0,
-    speed_cap: 58.0,
+    speed_cap: 56.0,
     unit_dy: 128.0,
     tyre_front_dy: 44.0,
     tyre_rear_dy: 98.0,
@@ -1118,7 +1136,6 @@ pub struct BoschDdu {
     light: VirtualLight,
     /// True while the virtual light moved on the last update (its spring still settling).
     light_moving: bool,
-    tracking: f32,
 }
 
 impl BoschDdu {
@@ -1129,15 +1146,12 @@ impl BoschDdu {
         let t: &Tokens = setup.tokens;
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
-        let figures = setup
-            .fonts
-            .find("Saira Semi Condensed", 600, false)
-            .or_else(|| setup.fonts.find("Saira Condensed", 600, false))
-            .unwrap_or(display);
+        // As wide as on the real screen (its 3 is 0.73 as wide as high, Saira's 0.70), and its
+        // own machine letters for the words: footed I and r, one width.
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            figures,
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            gear: setup.fonts.find("Saira", 600, false).unwrap_or(display),
+            figures: setup.fonts.find("Saira", 500, false).unwrap_or(display),
+            label: setup.fonts.find("Share Tech Mono", 400, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -1175,7 +1189,6 @@ impl BoschDdu {
             name: Logo::default(),
             light: VirtualLight::new(t),
             light_moving: false,
-            tracking: t.type_scale.label_tracking,
         }
     }
 
@@ -1564,6 +1577,38 @@ fn solid(color: Color) -> Color {
     Color { a: 1.0, ..color }
 }
 
+/// The gear's size against that of a single digit.
+fn gear_scale(label: &str) -> f32 {
+    if label.len() > 1 {
+        TWO_DIGIT_GEAR
+    } else {
+        1.0
+    }
+}
+
+/// How wide a row's machine letters may be when its `words` share `room` px: at most
+/// [`ROW_STRETCH`], and a hair narrower than the face draws them only beside a shift point of five
+/// digits.
+fn row_stretch(fonts: &fh6_kit::Fonts, row: &TextStyle, words: &[&str], room: f32) -> f32 {
+    let own = row.stretched(1.0);
+    let width: f32 = words.iter().map(|w| fonts.measure(w, &own).width).sum();
+    if width > 0.0 {
+        (room / width).clamp(0.92, ROW_STRETCH)
+    } else {
+        ROW_STRETCH
+    }
+}
+
+/// The boost as it is written: tenths under ten psi, whole psi from ten (no driver needs the tenth
+/// there, and the row's words get its room). `tenths` is not negative; the value and its decimals.
+fn boost_figure(tenths: i64) -> (i64, u8) {
+    if tenths >= 100 {
+        ((tenths + 5) / 10, 0)
+    } else {
+        (tenths, 1)
+    }
+}
+
 impl BoschDdu {
     /// True when the fine print is drawn: not in the hood view ([`shows`]).
     fn fine_print(&self) -> bool {
@@ -1571,24 +1616,34 @@ impl BoschDdu {
     }
 
     fn label(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
-        TextStyle::new(self.faces.label, cap)
+        let mut style = TextStyle::new(self.faces.label, cap)
             .paint(ink)
-            .tracking(self.tracking)
             .align(align, VAlign::CapMiddle)
+            .stretched(LABEL_STRETCH);
+        style.weight = LABEL_WEIGHT;
+        style
     }
 
-    /// A row label inside a panel: no tracking, so label and value share the narrow panel.
+    /// A row label inside a panel, its letters a little closer ([`ROW_STRETCH`]).
     fn row_label(&self, cap: f32, ink: Color) -> TextStyle {
-        TextStyle::new(self.faces.label, cap)
-            .paint(ink)
-            .align(Align::Left, VAlign::CapMiddle)
+        self.label(cap, ink, Align::Left)
+            .tracking(ROW_TRACKING)
+            .stretched(ROW_STRETCH)
     }
 
-    fn figures(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
-        TextStyle::new(self.faces.figures, cap)
+    /// Figures that run in every place at once: fixed cells, as wide as the face's widest digit. The
+    /// small ones take the gear's weight, or they fall under 4.5:1 at a glance.
+    fn figures(&self, p: &Painter<'_>, cap: f32, ink: Color, align: Align) -> TextStyle {
+        let face = if cap <= SMALL_FIGURES {
+            self.faces.gear
+        } else {
+            self.faces.figures
+        };
+        TextStyle::new(face, cap)
             .paint(ink)
             .align(align, VAlign::CapMiddle)
             .tabular()
+            .tracking(p.fonts().tabular_tight(face))
     }
 
     /// One LED lens: lit as one soft oval of light with a hot centre ([`lens_core`]), a 1 px
@@ -1770,7 +1825,7 @@ impl BoschDdu {
         // wider and reaches further in; outside the ring it ends where the others do.
         let thousands = (top / 1000.0).round() as usize;
         let (step, parts) = if thousands > 10 { (2, 2) } else { (1, 4) };
-        let style = self.figures(g.num_cap, print_ink(pal), Align::Center);
+        let style = self.figures(p, g.num_cap, print_ink(pal), Align::Center);
         for k in 0..=thousands {
             let at = k as f32 * 1000.0;
             let a = self.rev_angle(g, at);
@@ -1801,10 +1856,18 @@ impl BoschDdu {
                 p.text(Vec2::polar(c, g.num_r, a), label, &style);
             }
         }
-        // The rpm digits and their unit in the disc, centred on the gauge's axis.
-        let digits = self.figures(g.rpm_cap, ink, Align::Center);
+        // The rpm digits and their unit in the disc, centred on the gauge's axis: five of them 3 px
+        // to its left, for they start with a narrow 1 and would near the ring on the right.
+        let digits = self.figures(p, g.rpm_cap, ink, Align::Center);
         let rpm_digits = &self.rev.digits;
-        p.number(g.rpm_at, rpm_digits.shown, rpm_digits.cells, &digits, None);
+        let nudge = if rpm_digits.cells > 4 { 3.0 } else { 0.0 };
+        p.number(
+            g.rpm_at - vec2(nudge, 0.0),
+            rpm_digits.shown,
+            rpm_digits.cells,
+            &digits,
+            None,
+        );
         if fine {
             let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
             p.text(vec2(g.rpm_at.x, g.rpm_at.y + g.rpm_cap * 0.5 + 15.0), "rpm", &unit);
@@ -1868,7 +1931,8 @@ impl BoschDdu {
         p.scoped(|p| {
             p.clip(g.screen, 0.0);
             p.layer(glow, |p| {
-                self.gear.draw_with(p, g.gear_at, self.faces.gear, g.gear_cap, ink);
+                let cap = g.gear_cap * gear_scale(self.gear.gear().label());
+                self.gear.draw_with(p, g.gear_at, self.faces.gear, cap, ink);
             });
         });
     }
@@ -1994,7 +2058,7 @@ impl BoschDdu {
             } else {
                 (cell.1, Align::Right, cell.0)
             };
-            let style = self.figures(g.tyre_cap, pal.roles.ink, align);
+            let style = self.figures(p, g.tyre_cap, pal.roles.ink, align);
             draw_fixed(p, vec2(at, y), shown, 0, &style);
             if sliding {
                 let side = if left { -1.0 } else { 1.0 };
@@ -2025,7 +2089,7 @@ impl BoschDdu {
             };
             p.fill(&Shape::arc(c, g.g_r, G_BAND, G_START, TAU * share, Cap::Butt), lit);
         }
-        let value = self.figures(g.g_value_cap, pal.roles.ink, Align::Center);
+        let value = self.figures(p, g.g_value_cap, pal.roles.ink, Align::Center);
         let cells = match self.fuel_shown {
             ..=9 => 1,
             10..=99 => 2,
@@ -2042,10 +2106,13 @@ impl BoschDdu {
         }
         let (x, align) = Self::header_aside(s);
         let y = s.head + LABEL_NUDGE;
-        let unit = self
-            .row_label(g.label_cap, print_ink(pal))
+        let digits = self.figures(p, g.value_cap, pal.roles.ink, align);
+        let head = self.label(g.head_cap, print_ink(pal), align);
+        let taken = p.measure("FUEL", &head).width + p.measure("9.9", &digits).width + 2.0 * ROW_AIR;
+        let row = self.row_label(g.label_cap, print_ink(pal));
+        let unit = row
+            .stretched(row_stretch(p.fonts(), &row, &["laps"], s.x.1 - s.x.0 - taken))
             .align(align, VAlign::CapMiddle);
-        let digits = self.figures(g.value_cap, pal.roles.ink, align);
         let unit_w = p.measure("laps", &unit).width;
         // Tenths under ten laps, whole laps from ten (a fuel calculation needs no tenth there).
         let (value, decimals) = if tenths >= 100 { (tenths / 10, 0) } else { (tenths, 1) };
@@ -2071,20 +2138,28 @@ impl BoschDdu {
         self.header(p, g, s, "LAP TIMES", pal);
         let f = self.laps.fields();
         let held = self.laps.held();
-        let label = self.row_label(g.label_cap, print);
+        // One width for the panel's words: what the boxed time leaves PRED and BEST.
+        let small = self.figures(p, g.value_cap, ink, Align::Right);
+        let box_w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
+        let row = self.row_label(g.label_cap, print);
+        let words = row_stretch(p.fonts(), &row, &["PRED"], x1 - x0 - box_w - ROW_AIR);
+        let label = row.stretched(words);
         let row_y = s.head + g.row_dy + LABEL_NUDGE;
-        p.text(vec2(x0, row_y), if held.is_some() { "LAST" } else { "ACTUAL" }, &label);
         let mut line = fh6_kit::StackStr::<24>::new();
         let _ = write!(line, "L{}", f.lap_shown());
         if f.position > 0 {
             let _ = write!(line, " P{}", f.position);
         }
+        let name = if held.is_some() { "LAST" } else { "ACTUAL" };
+        // Narrower still from the tenth lap in tenth place on.
+        let top = label.stretched(words.min(row_stretch(p.fonts(), &row, &[name, line.as_str()], x1 - x0 - ROW_AIR)));
+        p.text(vec2(x0, row_y), name, &top);
         p.text(
             vec2(x1, row_y),
             line.as_str(),
-            &label.align(Align::Right, VAlign::CapMiddle),
+            &top.align(Align::Right, VAlign::CapMiddle),
         );
-        let big = self.figures(g.power_cap, ink, Align::Right);
+        let big = self.figures(p, g.power_cap, ink, Align::Right);
         let actual = match held {
             Some((time, _)) => race::lap_text(time, 2),
             None => race::lap_text(f.current_lap, 1),
@@ -2101,7 +2176,7 @@ impl BoschDdu {
             p.text(
                 vec2(x0, diff_y + LABEL_NUDGE),
                 "DIFF",
-                &self.row_label(g.label_cap, accent_print(pal)),
+                &self.row_label(g.label_cap, accent_print(pal)).stretched(words),
             );
             let paint = match centi.signum() {
                 -1 => pal.roles.go,
@@ -2112,7 +2187,7 @@ impl BoschDdu {
             p.text(
                 vec2(x1, diff_y),
                 text.as_str(),
-                &self.figures(g.value_cap, paint, Align::Right),
+                &self.figures(p, g.value_cap, paint, Align::Right),
             );
         }
 
@@ -2128,9 +2203,7 @@ impl BoschDdu {
             let (y0, y1) = g.shift_row(s);
             let cy = (y0 + y1) * 0.5;
             p.text(vec2(x0, cy + LABEL_NUDGE), name, &label);
-            let small = self.figures(g.value_cap, ink, Align::Right);
-            let w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
-            let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
+            let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - box_w, y0), vec2(x1, y1)), 4.0);
             p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
             p.text(vec2(x1 - LAP_PAD, cy), race::lap_text(time, 2).as_str(), &small);
         }
@@ -2168,7 +2241,7 @@ impl BoschDdu {
             let at = c + ball.normalize_or_zero() * g.g_r;
             p.fill(&Shape::circle(at, G_BEAD), pal.roles.ink.fade(bead));
         }
-        let value = self.figures(g.g_value_cap, pal.roles.ink, Align::Center);
+        let value = self.figures(p, g.g_value_cap, pal.roles.ink, Align::Center);
         draw_fixed(p, vec2(c.x, c.y - 4.0), self.g_shown, 2, &value);
         let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
         p.text(vec2(c.x, c.y + g.g_value_cap * 0.5 + 11.0), "g", &unit);
@@ -2195,7 +2268,7 @@ impl BoschDdu {
             PowerUnit::Kw => "kW",
         };
         self.row(p, g, vec2(x0, s.head + g.row_dy), "POWER", power_unit, print_ink(pal));
-        let big = self.figures(g.power_cap, pal.roles.ink, Align::Right);
+        let big = self.figures(p, g.power_cap, pal.roles.ink, Align::Right);
         p.number(vec2(x1, s.head + g.power_dy), self.power_shown, POWER_CELLS, &big, None);
 
         // Boost: the label alone on the left in the text-safe accent at the printed parts'
@@ -2203,35 +2276,34 @@ impl BoschDdu {
         // so the value stands clear of the accent label at a glance (board v2).
         let boost_y = s.head + g.boost_dy;
         let label_y = boost_y + LABEL_NUDGE;
+        let small = self.figures(p, g.value_cap, pal.roles.ink, Align::Right);
+        let row = self.row_label(g.label_cap, print_ink(pal));
+        let taken = p.measure("9.9", &small).width + ROW_AIR + UNIT_GAP;
+        let words = row_stretch(p.fonts(), &row, &["BOOST", "psi"], x1 - x0 - taken);
         p.text(
             vec2(x0, label_y),
             "BOOST",
-            &self.row_label(g.label_cap, accent_print(pal)),
+            &self.row_label(g.label_cap, accent_print(pal)).stretched(words),
         );
-        let unit = self
-            .row_label(g.label_cap, print_ink(pal))
-            .align(Align::Right, VAlign::CapMiddle);
+        let unit = row.stretched(words).align(Align::Right, VAlign::CapMiddle);
         let unit_w = p.measure("psi", &unit).width;
         p.text(vec2(x1, label_y), "psi", &unit);
-        let small = self.figures(g.value_cap, pal.roles.ink, Align::Right);
-        draw_fixed(
-            p,
-            vec2(x1 - unit_w - UNIT_GAP, boost_y),
-            self.boost_shown.max(0),
-            1,
-            &small,
-        );
+        let (boost, decimals) = boost_figure(self.boost_shown.max(0));
+        draw_fixed(p, vec2(x1 - unit_w - UNIT_GAP, boost_y), boost, decimals, &small);
 
         // The shift point in an outlined box, as the DDU boxes its key value. It never changes
         // while a car is driven, so it is printed at the labels' level, on black.
         let (y0, y1) = g.shift_row(s);
         let cy = (y0 + y1) * 0.5;
         let print = print_ink(pal);
-        p.text(vec2(x0, cy + LABEL_NUDGE), "SHIFT", &self.row_label(g.label_cap, print));
         let shift = saturate_to_cells((self.sig.shift_rpm / 10.0).round() as i64 * 10, RPM_CELLS).max(0);
         let (cells, field) = if shift > 9999 { (5, "00000") } else { (4, "0000") };
-        let printed = self.figures(g.value_cap, print, Align::Right);
+        let printed = self.figures(p, g.value_cap, print, Align::Right);
         let w = p.measure(field, &printed).width + 2.0 * SHIFT_PAD;
+        // Its word gives way to a shift point of five digits.
+        let row = self.row_label(g.label_cap, print);
+        let word = row.stretched(row_stretch(p.fonts(), &row, &["SHIFT"], x1 - x0 - w - ROW_AIR));
+        p.text(vec2(x0, cy + LABEL_NUDGE), "SHIFT", &word);
         let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
         p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
         // With no limiter from the car there is no shift point to print: the box stays empty,
@@ -2245,8 +2317,16 @@ impl BoschDdu {
     /// a ghost read as a digit), and the unit in lower case under their last digit.
     fn draw_speed(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
         self.header(p, g, s, "SPEED", pal);
-        let digits = self.figures(g.speed_cap, pal.roles.ink, Align::Right);
-        p.number(vec2(s.x.1, s.head + g.speed_dy), self.speed.value(), 3, &digits, None);
+        // One figure: 118 keeps together, and its last digit stays where it is.
+        let digits = self.figures(p, g.speed_cap, pal.roles.ink, Align::Right);
+        p.number(
+            vec2(s.x.1, s.head + g.speed_dy),
+            self.speed.value(),
+            3,
+            // Set digits bring air of their own: without the cells' tracking.
+            &digits.tracking(0.0).set_figures(),
+            None,
+        );
         if !self.fine_print() {
             return;
         }
@@ -2271,10 +2351,15 @@ impl BoschDdu {
                     image: Some(image),
                     ..Logo::default()
                 };
-                p.scoped(|p| {
-                    p.set_opacity(LOGO_SHARE);
-                    logo_zone(p, g.logo, &only, self.faces.wide, LogoVariant::Full, pal);
-                });
+                logo_zone_at(
+                    p,
+                    g.logo,
+                    &only,
+                    self.faces.wide,
+                    LogoVariant::Full,
+                    pal,
+                    LogoPrint::new(LOGO_SHARE, true),
+                );
             }
             return;
         }
@@ -2296,14 +2381,20 @@ impl BoschDdu {
         if loading {
             return;
         }
-        p.scoped(|p| {
-            p.set_opacity(if self.logo.image.is_some() {
-                LOGO_SHARE
-            } else {
-                PRINT_SHARE
-            });
-            logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal);
-        });
+        let light = if self.logo.image.is_some() {
+            LOGO_SHARE
+        } else {
+            print_ink(pal).a
+        };
+        logo_zone_at(
+            p,
+            g.logo,
+            &self.logo,
+            self.faces.wide,
+            LogoVariant::Full,
+            pal,
+            LogoPrint::new(light, true),
+        );
     }
 }
 
@@ -2397,7 +2488,7 @@ mod tests {
             beam[2].x < g.right.0 && beam[3].x > g.left.1,
             "beam clear of the panels"
         );
-        // The gear (at its 1.12 entry) stays on the screen and under the horizon (its width
+        // The gear, with 12 % to spare, stays on the screen and under the horizon (its width
         // against the beam's is measured in `panel_rows_fit_the_narrowest_slot`).
         assert!(g.gear_at.y + g.gear_cap * 0.56 <= s.max.y, "gear on the screen");
         assert!(g.gear_at.y - g.gear_cap * 0.56 >= g.horizon, "gear under the horizon");
@@ -2461,7 +2552,7 @@ mod tests {
         // The recorded exception to the family's zone minimums (150, 84, 720; the module doc):
         // the real DDU 10's proportions lead, and these three sizes are held where they are.
         assert_eq!(g.gear_cap, 132.0);
-        assert_eq!(g.speed_cap, 58.0);
+        assert_eq!(g.speed_cap, 56.0);
         assert_eq!(g.top_led_x[TOP_LEDS - 1] - g.top_led_x[0] + g.top_led.x, 426.0);
         // Labels and units: 16 arcminutes at 0.9 m is 14.1 px (the review's standards table);
         // the tokens' smallest size is 12. The sizes that are the tokens' own stay bound to them.
@@ -3381,25 +3472,28 @@ mod tests {
         let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
         fonts.load_dir(&dir).expect("assets/fonts");
-        let label = fonts.find("Titillium Web", 600, false).expect("label face");
-        let figures = fonts.find("Saira Semi Condensed", 600, false).expect("figures face");
-        assert_eq!(
-            fonts.desc(figures).map(|d| d.weight),
-            Some(600),
-            "the SemiBold face is in the pack"
-        );
+        let label = fonts.find("Share Tech Mono", 400, false).expect("label face");
+        let figures = fonts.find("Saira", 500, false).expect("figures face");
         // Pack faces load their glyphs lazily; measure the real advances.
-        let gear_face = fonts.find("Saira Condensed", 700, false).expect("gear face");
+        let gear_face = fonts.find("Saira", 600, false).expect("gear face");
+        assert_eq!(
+            fonts.desc(gear_face).map(|d| d.weight),
+            Some(600),
+            "the face at its weight"
+        );
         fonts.ensure_preloaded(label);
         fonts.ensure_preloaded(figures);
         fonts.ensure_preloaded(gear_face);
-        let t = Tokens::default();
         let g = &GEOM;
         assert_eq!(g.left.1 - g.left.0, g.right.1 - g.right.0, "the slots mirror");
         assert_eq!(g.left.1, -g.right.0, "about the gauge");
         let narrow = g.right.1 - g.right.0;
         let width = |text: &str, style: &TextStyle| fonts.measure(text, style).width;
-        let head = TextStyle::new(label, g.head_cap).tracking(t.type_scale.label_tracking);
+        let run = |cap: f32| {
+            let face = if cap <= SMALL_FIGURES { gear_face } else { figures };
+            TextStyle::new(face, cap).tabular().tracking(fonts.tabular_tight(face))
+        };
+        let head = TextStyle::new(label, g.head_cap).stretched(LABEL_STRETCH);
         for text in [
             "PEDALS",
             "G-FORCE",
@@ -3412,74 +3506,99 @@ mod tests {
         ] {
             assert!(width(text, &head) <= narrow, "header {text}");
         }
-        // A value keeps at least this much air from the label and unit before it.
-        const AIR: f32 = 4.0;
-        let row = TextStyle::new(label, g.label_cap);
-        let small = TextStyle::new(figures, g.value_cap).tabular();
-        let boost = width("BOOST", &row) + AIR + width("60.0", &small) + UNIT_GAP + width("psi", &row);
+        // A row's words take what its value leaves them ([`row_stretch`]), and every row fits.
+        const AIR: f32 = ROW_AIR;
+        let row = TextStyle::new(label, g.label_cap)
+            .tracking(ROW_TRACKING)
+            .stretched(ROW_STRETCH);
+        let words = |words: &[&str], taken: f32| {
+            let wide = row_stretch(&fonts, &row, words, narrow - taken);
+            (row.stretched(wide), wide)
+        };
+        let small = run(g.value_cap);
+        // The widest boost is "9.9": whole psi from ten.
+        assert_eq!(boost_figure(99), (99, 1));
+        assert_eq!(boost_figure(100), (10, 0));
+        assert_eq!(boost_figure(156), (16, 0));
+        let value = width("9.9", &small).max(width("60", &small));
+        let (style, wide) = words(&["BOOST", "psi"], width("9.9", &small) + AIR + UNIT_GAP);
+        let boost = width("BOOST", &style) + AIR + value + UNIT_GAP + width("psi", &style);
         assert!(boost <= narrow, "BOOST row: {boost} px in {narrow}");
-        let shift = width("SHIFT", &row) + AIR + SHIFT_PAD + 5.0 * fonts.tabular_cell(&small) + SHIFT_PAD;
-        assert!(
-            shift <= narrow,
-            "SHIFT row with five boxed cells: {shift} px in {narrow}"
-        );
+        assert!(wide > 1.05, "BOOST's letters are {wide} of their own width");
+        // The shift point: four boxed cells beside a wide word, or five.
+        for (cells, least) in [(4.0, 1.15), (5.0, 0.92)] {
+            let boxed = cells * fonts.tabular_cell(&small) + 2.0 * SHIFT_PAD;
+            let (style, wide) = words(&["SHIFT"], boxed + AIR);
+            let shift = width("SHIFT", &style) + AIR + boxed;
+            assert!(shift <= narrow, "SHIFT row, {cells} cells: {shift} px in {narrow}");
+            assert!(wide >= least, "SHIFT row, {cells} cells: letters {wide}");
+        }
         assert!(g.value_cap + 6.0 <= g.shift_h, "the shift point inside its box");
-        let power = TextStyle::new(figures, g.power_cap).tabular();
+        let power = run(g.power_cap);
         assert!(4.0 * fonts.tabular_cell(&power) <= narrow, "four power cells");
         assert!(width("POWER", &row) + ROW_GAP + width("kW", &row) <= narrow);
-        let speed = TextStyle::new(figures, g.speed_cap).tabular();
-        assert!(3.0 * fonts.tabular_cell(&speed) <= narrow, "three speed cells");
+        let speed = TextStyle::new(figures, g.speed_cap).set_figures();
+        let widest = fonts.set_field(3, &speed);
+        assert!(widest <= narrow, "three speed digits: {widest} px in {narrow}");
         // LAP TIMES: the lap and position after ACTUAL, a running lap of up to 59:59.9, the
         // widest gap, and a boxed time to the hundredth after PRED or BEST.
-        let laps = width("ACTUAL", &row) + AIR + width("L99 P99", &row);
-        assert!(laps <= narrow, "ACTUAL row: {laps} px in {narrow}");
-        assert!(width("59:59.9", &power) <= narrow, "the running lap");
-        let diff = width("DIFF", &row) + AIR + width("+99.99", &small);
-        assert!(diff <= narrow, "DIFF row: {diff} px in {narrow}");
         let boxed = width("0:00.00", &small) + 2.0 * LAP_PAD;
+        let (style, wide) = words(&["PRED"], boxed + AIR);
         for name in ["PRED", "BEST"] {
-            let w = width(name, &row) + AIR + boxed;
+            let w = width(name, &style) + AIR + boxed;
             assert!(w <= narrow, "{name} row: {w} px in {narrow}");
         }
+        assert!(wide > 0.92, "PRED's letters are {wide} of their own width");
+        for line in ["L9 P9", "L99 P99"] {
+            let (top, _) = words(&["ACTUAL", line], AIR);
+            let laps = width("ACTUAL", &top) + AIR + width(line, &top);
+            assert!(laps <= narrow + 0.01, "ACTUAL row with {line}: {laps} px in {narrow}");
+        }
+        assert!(width("59:59.9", &power) <= narrow, "the running lap");
+        let diff = width("DIFF", &style) + AIR + width("+99.99", &small);
+        assert!(diff <= narrow, "DIFF row: {diff} px in {narrow}");
         // Times under ten minutes keep to the box (tabular digits all have one width).
         assert!(width("9:59.99", &small) <= width("0:00.00", &small) + 0.01);
         // FUEL: the laps left on the header's line (tenths under ten laps, whole laps to 99).
         let widest = width("9.9", &small).max(width("99", &small));
-        let fuel = width("FUEL", &head) + AIR + widest + ROW_GAP + width("laps", &row);
+        let (style, _) = words(&["laps"], width("FUEL", &head) + AIR + widest + ROW_GAP);
+        let fuel = width("FUEL", &head) + AIR + widest + ROW_GAP + width("laps", &style);
         assert!(fuel <= narrow, "FUEL header line: {fuel} px in {narrow}");
-        let pct = TextStyle::new(figures, g.g_value_cap).tabular();
+        let pct = run(g.g_value_cap);
         assert!(
             3.0 * fonts.tabular_cell(&pct) + 4.0 <= (g.g_r - G_BAND * 0.5) * 2.0,
             "100 in the ring"
         );
-        // TYRES: three digits and the grip pip in a cell.
-        let tyre = TextStyle::new(figures, g.tyre_cap).tabular();
+        // TYRES: three digits and the grip pip, 4 px apart, in a cell.
+        let tyre = run(g.tyre_cap);
         let cell = (narrow - TYRE_GAP) * 0.5;
-        let w = width("888", &tyre) + AIR + 2.0 * GRIP_PIP;
+        let w = width("888", &tyre) + 4.0 + 2.0 * GRIP_PIP;
         assert!(w <= cell, "a tyre cell: {w} px in {cell}");
         // The G ring stays in the panel, and its value (0.00 to 9.99, bounded by `G_CELLS`)
         // inside the ring.
         assert!((g.g_r + G_BAND * 0.5) * 2.0 <= narrow);
-        let g_value = TextStyle::new(figures, g.g_value_cap).tabular();
+        let g_value = run(g.g_value_cap);
         let chord = {
             let (r, up) = (g.g_r - G_BAND * 0.5, 4.0 + g.g_value_cap * 0.5);
             2.0 * (r * r - up * up).sqrt()
         };
         assert!(width("9.99", &g_value) + 4.0 <= chord, "the G value inside its ring");
-        // Every gear's label fits inside the beam at the gear's middle line: a single glyph even
-        // at its 1.12 entry, the two-digit "10" at rest (its entry passes the beam's edges there
-        // for the moment of the change).
+        // Every gear's label fits inside the beam at the gear's middle line, a single glyph with
+        // 12 % to spare.
         let beam = g.beam();
         let along = (g.gear_at.y - g.horizon) / (beam[3].y - g.horizon);
         let beam_w = 2.0 * (beam[1].x + (beam[2].x - beam[1].x) * along);
         for raw in 0..=11u8 {
             let label = Gear::from_raw(raw).label();
-            let entry = if label.len() > 1 { 1.0 } else { 1.12 };
-            let w = width(label, &TextStyle::new(gear_face, g.gear_cap * entry));
+            let spare = if label.len() > 1 { 1.0 } else { 1.12 };
+            let w = width(
+                label,
+                &TextStyle::new(gear_face, g.gear_cap * gear_scale(label) * spare),
+            );
             assert!(w <= beam_w, "gear {label} ({w} px) in the beam ({beam_w} px)");
         }
         // The rpm digits (five cells at most) stay inside the disc.
-        let rpm = TextStyle::new(figures, g.rpm_cap).tabular();
+        let rpm = run(g.rpm_cap);
         let inner = g.disc_r();
         assert!(
             5.0 * fonts.tabular_cell(&rpm) <= 2.0 * inner - 8.0,

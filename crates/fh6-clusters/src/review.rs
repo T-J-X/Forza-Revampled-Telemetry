@@ -528,7 +528,8 @@ pub const REVS_CUT_RPM: f32 = 9000.0;
 pub const REVS_SHIFT_RPM: f32 = 8500.0;
 /// The review car's learned top gear.
 pub const REVS_TOP_GEAR: u8 = 6;
-/// The review car's ordinal: `preview-export`'s default car, whose logo the renders show.
+/// The review car's ordinal, the car the revs rows of the menu name in the review pictures. The
+/// logo zone does not follow it: it shows TJX's own logo (`preview-export`'s default).
 pub const REVS_CAR_ORDINAL: i32 = 3667;
 
 /// The car of the revs sequence. Its limiter and its six gears are learned; its shift point is

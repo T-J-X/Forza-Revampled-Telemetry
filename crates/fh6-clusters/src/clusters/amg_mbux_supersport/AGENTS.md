@@ -52,7 +52,7 @@ You send it back when:
 - **No maker's mark of its own.** The logo zone shows the driven car's logo or the driver's name.
 - **Housing** (Lead · Design, 2026-12-15 and 12-16): over the wheel delete it is one pane of dead-front black glass, with no frame, carbon or fasteners. The pane may take the binnacle's shape. No lighter rectangle or seam may show where the dash ends inside it.
 - **Dropped:** the bottom band, the temperatures and the trip figures.
-- **Type:** Barlow Semi Condensed, which the OSD can swap.
+- **Type:** Saira, 600 for the gear and 500 for speed, figures and words; Saira Condensed 500 for the scale numerals. The OSD can swap the figures.
 
 ## TJX's words on this dash
 

@@ -57,7 +57,7 @@ A race display has no mass to move: a light is on or off, and the band stands wh
 
 ## Reuse
 
-- `common::HeroGear`, `common::gball::GBall`, `common::speed::TabularSpeed`, `common::lap::LapTracker`, `common::race`, `common::VirtualLight`, `common::label::logo_zone`.
+- `common::HeroGear`, `common::gball::GBall`, `common::speed::TabularSpeed`, `common::lap::LapTracker`, `common::race`, `common::VirtualLight`, `common::label::logo_zone_at`.
 - Bosch housing v4 of orch-scrim holds this dash's case inside its own: `D:\FH6\orchestrators\scrim\shots\bosch_v4_full.png`. The new outline breaks that fit: change the case here first, then tell orch-scrim. On the carbon the case needs a contact shadow, a dark gap of 2 px all round and a soft shadow below (Lead · Design, 2026-12-22): orch-scrim builds it, board v3's picture in the car shows it.
 - Forged carbon for the plate round the case is orch-scrim's; this dash renders none.
 

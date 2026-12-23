@@ -26,7 +26,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-const USAGE: &str = "asset-forge hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--only <part>,<part>] [--samples <n>] [--scale <s>] [--crop <x>,<y>,<w>,<h>] [--level normal|recreation|live] [--try <name> [--set <path>=<value>]...]...
+const USAGE: &str = "asset-forge hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--only <part>,<part>] [--samples <n>] [--scale <s>] [--crop <x>,<y>,<w>,<h>] [--level normal|print|live] [--try <name> [--set <path>=<value>]...]...
   rigs.<light>.power|az|el|dist|size|color   rigs.hdri|hdri_rot|exposure
   materials.<name>.<setting>                 parts.<name>.at|z|rot|bevel|thick
   passes.swing=false                         (a name may end in *; px, degrees and power as in the recipe)";

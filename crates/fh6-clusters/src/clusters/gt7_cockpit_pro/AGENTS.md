@@ -42,7 +42,7 @@ You send it back when:
 ## Settled decisions
 
 - **One arch is the rev scale and the shift lights:** 95 LEDs, 9 x 30 px since board r6. The full arch is the car's limiter, and a small triangle outside it marks the live shift point.
-- **The readout** stands on the centre line: speed, a thin divider, then the gear. Speed and gear share one wide face, a widened Michroma, on all three GT7 dashes (item 1 of [TASK.md](TASK.md); built in Michroma and Orbitron 600), with caps of 79 and 120 (1.36 times the hood's).
+- **The readout** stands on the centre line: speed, a thin divider, then the gear. Speed, gear and the tile's digit are GT7's own wide digits, drawn as strokes on the measures of its stills (`common/wide_digits.rs`), with caps of 70 and 120: 1.71 times, as in the game. A driver's own display font replaces them.
 - **The pod is TJX's:** an octagon of 780 x 150, a thin frosted Liquid Glass slab over forged carbon v3b, made for the scrim (seed 93001). The slab gives the gloss; the recipe gives the carbon no coat. The Project Lead approved that reuse, so the carbon is not a ComfyUI texture of this dash. Lead · Design allows no dash without a ComfyUI asset of its own (2026-12-22, row B), so this one still owes it: the panorama that its chrome and glass mirror.
 - **The tile** names the next gear up, inside the pod at the right of the gear.
 - **Dropped from the first brief:** ribbons, diamonds, a gear squircle. They came from the old hood design. Also no round dials and no paged side screen.

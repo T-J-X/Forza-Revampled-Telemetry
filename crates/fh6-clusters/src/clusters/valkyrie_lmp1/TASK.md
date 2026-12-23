@@ -60,7 +60,7 @@ Done when: every layout matches board v4; the counter lights from the idle rpm; 
 ### 6. One visit to the card for every case
 Lane: the 3070
 Render both views once with the finished build, then run the live bench in the same visit (tell TJX first).
-Done when: the review set also holds the Valkyrie's own car (`--car 2968 --max-rpm 11100`, a 0 to 12 counter), a car at `--max-rpm 4500`, a car over 1,000 hp, a square badge, a tenth gear, the logo zone set to Name and to Both, and the Housing row off; and the bench is inside the budget.
+Done when: the review set also holds the Valkyrie's own car (`--car 2968 --max-rpm 11100`, a 0 to 12 counter), a car at `--max-rpm 4500`, a car over 1,000 hp, a square badge, a tenth gear, the logo zone set to Name and to Both, and the row Outside frame off; and the bench is inside the budget.
 - Done: no
 
 ### 7. Close, panel, merge
