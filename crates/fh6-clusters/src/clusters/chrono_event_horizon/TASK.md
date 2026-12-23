@@ -2,10 +2,12 @@
 
 ## Now
 
-- Stage: first build
+- Stage: first build, optical comparison pending
+- 23 December. The four failures at 1702df6e are reproduced on GitHub in run 51290573130. Whole strands lost 2,700 items in the first top-gear capture, and 39 of 40 frames changed in Steady. The filled disk cleared the three capacity failures. Passing the actual limiter style cleared the fourth. Local dash_gates now has 19 passes.
+- The gas tests measure a 0.084 px maximum chord error on the dense source and a 0.001999 fraction error in the cut. Both images and the black cover use 9,348 polygon points before clipping. At most 36 lanes split once with four extra points each. The rim is 259.80 px high at m = 1 and 279.11 at m = 1.15. See review/codex-20261223 under the dash for gas278.log and dash280.log.
 - On the branch, not on `main`: the first build `9e6f25d2` (2026-12-16 11:03 UTC). Its post records 7 dash tests, clippy, fmt and `dash_gates` 15 of 15 passed, and 0.20 ms GPU at p50. It is the last post, P6 at 13:05 UTC.
 - Saved the unfinished filament changes in `59350f7b` on 23 December. The earlier stage 4 clearance covers only the Blender disk reference. It does not cover the proposed panorama or funnel.
-- The 16 December render of that change exhausted the 16,384 point budget after 2,340 strands. It misses whole sections and contains bright joins. Its performance readings are invalid. Reproduce the failure with the gate, then replace the strands and retest before drawing a new proof.
+- The 16 December render of that change exhausted the 16,384 point budget after 2,340 strands. It misses whole sections and contains bright joins. Its performance readings are invalid. Keep its failure record as the regression case.
 - Passed: board r9 (Lead · Design, 2026-12-09); the lit-disk reference plate (Asset check and Lead · Design, 2026-12-16). The direction check has not run.
 - Ruled on 2026-12-22 (Lead · Design): the fifteen pods go; one ComfyUI asset for every cluster, no exception; where the limiter strobes and in what colour; the limiter hold comes from the kit (available in `fh6-kit`).
 - The build remains on the dash branch. The merge from 61c273fc brings the current top-gear rule, limiter hold, tile validation and CI.
@@ -15,7 +17,7 @@
 
 ## Next action
 
-Check the exact merge head with gh-check. Fix the dropped points with curvature-sensitive lanes and a continuous fill. Test the real outer edge at 10.81 / m within 2 px. Retain the 300 weight speed for the R9 comparison.
+Draw a four-state comparison with the GitHub executable from this head. Compare the lit arch, near band and bowl at 1:1 against the approved plate and NASA reference. The old pods and labels remain in the comparison only. Board R10 removes them and repositions the printed scale. Retain the 300 weight speed.
 
 ## Left, in order
 

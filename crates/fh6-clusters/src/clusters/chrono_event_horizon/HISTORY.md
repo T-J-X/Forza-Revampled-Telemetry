@@ -41,3 +41,7 @@ Asset check passed the plate (Check 1, `tools\asset-checks\chrono_event_horizon.
 ### 2026-12-23 · Saved the pending pass and reconciled the handover
 
 Preserved the unfinished subdivision and soft light changes as 59350f7b and synced the branch with 61c273fc. The December 16 note that this pass was green is superseded. Its render ran out of points and the rounded joins added bright beads. The original stage 4 approval covers the disk reference, while the current rules require the separate panorama and funnel. Keep the R9 reference and the 300 weight speed for comparison. The next work is the point budget and true outer edge, alongside the R10 board. No new render of the partial pass.
+
+### 2026-12-23 · Continuous lensed disk
+
+GitHub check 51290573130 at 1702df6e failed four dashboard gates. The first high-rev top-gear frame dropped 2,700 items. Three of those gates passed after replacing the strands in mod.rs with the shared contours in gas.rs. The fourth revealed a separate issue. Steady was reaching the old lamps as the Breath setting. Send the full limiter style instead. All 19 local gates then passed. The 11 tests of this instrument include the measured sag, the rev cut, the static light level and the true outer edge at two masses. See gas278.log, dash279.log, dash280.log and 1702df6e-exes.log under review/codex-20261223. The visual comparison and R10 decision remain open.
