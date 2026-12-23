@@ -242,12 +242,12 @@ const GROUND: Level = Level {
     cap: LAND_CAP,
     gate: gate::Level::Normal,
 };
-/// The plate: a still part's own limits. The metal's highlights roll off as the film's do on an OLED
-/// (`hero::ship::FILM_KNEE`).
+/// The plate: a still part's own limits. The metal rolls off on its own first ([`METAL_KNEE`]), so here
+/// only what the glass mirrors on top of it can.
 const PLATE: Level = Level {
     p95: 0.20,
     peak: 0.35,
-    knee: 0.12,
+    knee: METAL_CAP,
     cap: 0.34,
     gate: gate::Level::Normal,
 };
@@ -259,6 +259,14 @@ const MOVING: Level = Level {
     cap: 0.98,
     gate: gate::Level::Live,
 };
+/// The metal's highlights roll off from here towards there, as the film's do on an OLED, and its body
+/// keeps the light Cycles gave it. So the frame's lit metal stays at [`METAL_P95`] by itself (Lead ·
+/// Design with board v4.0), not only as a small part of a mostly black plate.
+const METAL_KNEE: f32 = 0.05;
+const METAL_CAP: f32 = 0.235;
+const METAL_P95: f32 = 0.195;
+/// Metal counts as lit from this luminance on.
+const LIT: f32 = 0.002;
 /// How much of the picture's light the metal's full shadow takes.
 const SHADE: f32 = 0.75;
 /// Seed of the ±0.5 LSB dither every runtime file gets before its 8-bit quantise.
@@ -269,6 +277,7 @@ const _: () = {
     assert!(SPEEDO_AT[0] + shape::HOLE < 0.0 && TACH_AT[0] - shape::HOLE > 0.0);
     assert!(PAGE[0] < SPEEDO_AT[0] + shape::HOLE && PAGE[0] + PAGE[2] > TACH_AT[0] - shape::HOLE);
     assert!(GROUND.cap < GROUND.peak && PLATE.cap < PLATE.peak && SHADE <= 1.0);
+    assert!(METAL_KNEE < METAL_CAP && METAL_CAP < PLATE.cap);
 };
 
 /// An sRGB colour from its hex number (encoded, 0 to 1).
@@ -345,12 +354,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         Ok(img::box_down(&im, down.round() as usize))
     };
     let metal = scene::metal();
+    let mut lit = take(
+        &metal,
+        MASTER_SCALE,
+        "the metal, the wells and the satin faces as Cycles rendered them",
+    )?;
+    img::cap_highlights(&mut lit, METAL_KNEE, METAL_CAP);
     let renders = Renders {
-        metal: take(
-            &metal,
-            MASTER_SCALE,
-            "the metal, the wells and the satin faces as Cycles rendered them",
-        )?,
+        metal: lit,
         mirror: take(&scene::mirror(), MASTER_SCALE, "what the cover glass mirrors")?,
         on_page: take(
             &scene::shadow(shape::GLASS_TOP, "on_page"),
@@ -363,6 +374,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             "the metal's shadow in the wells",
         )?,
     };
+    let frame = frame_p95(&renders);
+    if frame > METAL_P95 {
+        let what = format!("the frame's metal is too bright (luminance p95 {frame:.3}, limit {METAL_P95})");
+        return Err(tool_err("amg_mbux_classic", what));
+    }
     let (needle, glow) = (scene::needle(), scene::glow());
     let turning = [
         (
@@ -388,7 +404,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let im = plate(&behind, &renders, framed);
         let m = write_runtime(&out_dir, name, im, &PLATE, DITHER_SEED + i as u32, dither_faded)?;
         rows.push(format!(
-            "| `{name}` | the still picture of the display over the cockpit envelope (sRGB, straight alpha) | {size} | {kb} KB | blender:hero (amg_mbux_classic::scene, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, the film's light and five windows) seed=0 (Cycles seed fixed, not animated), laid together with the pictures behind the glass by asset-forge:amg_mbux_classic::plate and box-filtered to 1:1; {light} | MIT (asset-forge), the landscape as above | {use_}. Masters `hero_{scene}/` and its three neighbours |",
+            "| `{name}` | the still picture of the display over the cockpit envelope (sRGB, straight alpha) | {size} | {kb} KB | blender:hero (amg_mbux_classic::scene, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, the film's light and five windows) seed=0 (Cycles seed fixed, not animated), laid together with the pictures behind the glass by asset-forge:amg_mbux_classic::plate and box-filtered to 1:1; the metal's highlights roll off from {METAL_KNEE} towards {METAL_CAP}, so the frame's lit metal on its own is at p95 {frame:.3} (limit {METAL_P95}); {light} | MIT (asset-forge), the landscape as above | {use_}. Masters `hero_{scene}/` and its three neighbours |",
             size = m.size(),
             kb = m.bytes / 1024,
             samples = metal.samples,
@@ -801,6 +817,24 @@ fn page_colour(land: [f32; 3], x: f32, y: f32) -> [f32; 4] {
     let cover = 1.0 - (1.0 - shown).powi(4);
     let [r, g, b] = land.map(|v| img::srgb_encode(img::srgb_decode(v * shown) / cover.max(1e-6)));
     [r, g, b, cover]
+}
+
+/// How bright the frame's metal is on its own: the 95th percentile of its lit pixels, outside the dials
+/// and the open glass.
+fn frame_p95(r: &Renders) -> f32 {
+    let [x0, y0, ..] = ENVELOPE;
+    let mut lit = Vec::new();
+    for j in 0..r.metal.h {
+        for i in 0..r.metal.w {
+            let [dx, dy] = dial_at(x0 + i as f32 + 0.5, y0 + j as f32 + 0.5);
+            let metal = r.metal.get(i, j, 3) >= 0.5 && r.mirror.get(i, j, 3) < 0.5;
+            let light = luminance(&r.metal, i, j);
+            if metal && dx.hypot(dy) > shape::HOLE && light > LIT {
+                lit.push(light);
+            }
+        }
+    }
+    quantile(&mut lit, 0.95)
 }
 
 /// Which dial's well `(x, y)` (local px) may lie in, and where it lies round that dial's centre.
@@ -1261,6 +1295,33 @@ mod tests {
         let grey = Img::from_fn(200, 60, 4, |_, _| [0.35, 0.35, 0.35, 1.0]);
         assert!(write("d.png", grey, &PLATE).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_frames_metal_is_measured_without_the_dials_the_glass_and_the_dark() {
+        let [x0, y0, w, h] = ENVELOPE;
+        let (w, h) = (w as usize, h as usize);
+        // White over both dials and the open glass (the envelope's lower half), nothing in its first
+        // rows, and the frame's own light everywhere else.
+        let own = 0.45;
+        let open = |j: usize| j >= h / 2;
+        let metal = Img::from_fn(w, h, 4, |i, j| {
+            let [dx, dy] = dial_at(x0 + i as f32 + 0.5, y0 + j as f32 + 0.5);
+            let v = match j {
+                _ if open(j) || dx.hypot(dy) <= shape::HOLE => 1.0,
+                0..=4 => 0.0,
+                _ => own,
+            };
+            [v, v, v, 1.0]
+        });
+        let none = || Img::from_fn(1, 1, 4, |_, _| [0.0; 4]);
+        let renders = Renders {
+            metal,
+            mirror: Img::from_fn(w, h, 4, |_, j| [0.0, 0.0, 0.0, f32::from(u8::from(open(j)))]),
+            on_page: none(),
+            in_wells: none(),
+        };
+        assert!((frame_p95(&renders) - img::srgb_decode(own)).abs() < 1e-3);
     }
 
     #[test]

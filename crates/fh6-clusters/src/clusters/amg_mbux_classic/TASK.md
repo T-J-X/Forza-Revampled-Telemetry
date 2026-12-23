@@ -10,7 +10,7 @@
 
 ## Next action
 
-Send plates v5 to Asset check with the sheet beside the film, then push the code with them and let GitHub check it and draw the goldens.
+Plates v5 are with Asset check, the sheet beside the film first. GitHub checks the code and draws the eight goldens: look at each at 1:1, commit them, then a second golden run on that head.
 
 ## Left, in order
 
