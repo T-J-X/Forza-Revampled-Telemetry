@@ -152,12 +152,23 @@ fn at_light(style: LogoStyle, print: LogoPrint, own_colour: bool) -> (LogoStyle,
     (LogoStyle { tint, text, ..style }, opacity)
 }
 
+/// The most light TJX's own logo has on a dash whose logo zone lies on the overlay's clear pixels, as
+/// a share of its file's. The label ink is dim by its opacity, and at the kit's 0.75 the logo keeps a
+/// part of that: over the black of a dash blocker it then shows a fifth more light than over clear
+/// pixels, 6.6:1 at the glance. At this light it is opaque and the same on both, 5.5:1 at most
+/// (Lead · Design, 2026-12-23).
+const OWN_LOGO_LIGHT: f32 = 0.50;
+
+/// [`OWN_LOGO_LIGHT`] where the logo is wide or small live figures stand beside it: it never reads
+/// stronger than a live reading.
+pub const QUIET_LOGO_LIGHT: f32 = 0.40;
+
 /// The logo zone's engraved shadow (the dial variant only) and its logo style. A logo image
 /// takes the same ink as the wordmark, so the car's logo and its name look alike.
 fn logo_styles(wide: FontId, variant: LogoVariant, palette: &Palette) -> (Option<LogoStyle>, LogoStyle) {
-    let ink = match variant {
-        LogoVariant::Full => palette.roles.ink_label,
-        LogoVariant::Dial => palette.roles.ink.with_alpha(215.0 / 255.0),
+    let (ink, own_light) = match variant {
+        LogoVariant::Full => (palette.roles.ink_label, OWN_LOGO_LIGHT),
+        LogoVariant::Dial => (palette.roles.ink.with_alpha(215.0 / 255.0), OWN_COLOUR_MOST),
     };
     let shadow = (variant == LogoVariant::Dial).then(|| {
         let dark = palette.roles.oled_black.with_alpha(0.8);
@@ -170,6 +181,7 @@ fn logo_styles(wide: FontId, variant: LogoVariant, palette: &Palette) -> (Option
     let style = LogoStyle {
         tint: ink,
         text: ink.into(),
+        own_light,
         ..LogoStyle::new(wide)
     };
     (shadow, style)

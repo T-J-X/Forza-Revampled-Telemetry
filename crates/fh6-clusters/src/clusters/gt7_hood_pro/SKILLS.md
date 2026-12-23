@@ -54,7 +54,7 @@ The rig is `band_rig`: the hero rig with its sky at 0.4 and its world at 0.5, on
 
 ## Reuse
 
-- `common::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `common::label` for the logo zone; `LogoZone` gives brand, name, both or TJX's own logo, which this dash holds to 0.40 of its light (`OWN_LOGO_LIGHT`): it is the widest logo of any dash.
+- `common::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `common::label` for the logo zone; `LogoZone` gives brand, name, both or TJX's own logo, which this dash holds to 0.40 of its light (`QUIET_LOGO_LIGHT`): it is the widest logo of any dash.
 - Keylines: PR 176 moves them from this dash to `common/label.rs`, `keyline_text` and `keyline_number` with `Keyline::Hard` or `Keyline::Soft`. They still draw 8 to 12 offset copies. This dash loses its own when the pod comes in (item 4 of [TASK.md](TASK.md)).
 - The wide face for speed and gear: "Reuse" in [gt7_modular_tripod](../gt7_modular_tripod/SKILLS.md) says how to draw it.
 - PR 177 brings the revs sequence, `preview-export --cluster Gt7HoodPro --revs-motion`: 192 frames with a hold under the shift point, at it, on the limiter and in the top gear.

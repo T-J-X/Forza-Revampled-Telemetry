@@ -79,4 +79,4 @@ Branch `claude/limiter-look-gt7` (PR 240). The panel (orch-motorsport, 20:48 UTC
 - What was older than the look stands in TASK.md.
 
 ### 2026-12-23 · TJX's own logo is held to 0.40 of its light
-With TJX's own logo (PR 281, the menu's chat). At 161 px it is the widest logo of any dash; at the usual 0.57 it read 7.8:1 at the glance, more than every reading but the speed and the gear, and more than the speed's 0 at a standstill. `OWN_LOGO_LIGHT` holds it to 0.40, 5.8:1. A car's logo did not change. Lead · Design's yes: 23 December 2026, 00:54 UTC.
+With TJX's own logo (PR 281, the menu's chat). At 161 px it is the widest logo of any dash; at the usual 0.57 it read 7.8:1 at the glance, more than every reading but the speed and the gear, and more than the speed's 0 at a standstill. `common::label::QUIET_LOGO_LIGHT` holds it to 0.40, 5.8:1. A car's logo did not change. Lead · Design's yes: 23 December 2026, 00:54 UTC.

@@ -59,6 +59,7 @@
 //! Telemetry is native: rpm (current, idle, limiter), the tokens' shift point, gear, speed,
 //! acceleration, body slip (from velocity), power and boost. Nothing is synthesised.
 use crate::common::hero_gear::HeroGear;
+use crate::common::label::QUIET_LOGO_LIGHT;
 use crate::common::shift::{LimiterCore, LimiterCue, LimiterLamps};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
@@ -1266,6 +1267,8 @@ impl LiquidGlass {
                 tint: open_ink,
                 text: open_ink.into(),
                 cap: self.label_cap,
+                // TJX's logo stays under BOOST, the small live figure beside it.
+                own_light: QUIET_LOGO_LIGHT,
                 ..LogoStyle::new(self.faces.wide)
             };
             logo::draw(p, logo_zone(g), &self.logo, &style);

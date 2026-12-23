@@ -1,7 +1,7 @@
 //! How light a picture stands in a dash's logo zone, read back from the drawing. A maker's logo is
 //! print: as light as the labels beside it. TJX's logo keeps its own colour and shows three times
-//! that light, at most 0.75, less where it is wide (Lead · Design, 2026-12-22 and 23). The goldens
-//! draw names there and no picture, so nothing else sees it.
+//! that light, less where it would read stronger than a live figure (Lead · Design, 2026-12-22 and
+//! 23). The goldens draw names there and no picture, so nothing else sees it.
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(
     clippy::expect_used,
@@ -84,22 +84,37 @@ fn a_logo_print_shows_its_light_over_a_body_and_over_clear_pixels() {
     }
 }
 
-/// The dashes that hand their print's light over themselves, and the one whose logo is wide.
+/// Over the overlay's clear pixels, and TJX's logo in the cockpit over a dash blocker too. There an
+/// ink that is dim by its opacity shows more light (a car's logo and the labels, 0.43 for 0.17), so
+/// TJX's logo is opaque.
 #[test]
-fn a_logo_has_the_light_of_the_dash_s_print_and_tjx_s_three_times_that() {
+fn a_logo_has_the_light_of_the_dash_s_print_and_tjx_s_the_same_over_a_dash_blocker() {
     let mut gpu = support::gpu();
     let [theirs, ours] = white(&mut gpu);
     let mut wrong = Vec::new();
     for (theme, view, own, car) in [
         (ClusterTheme::BoschDdu, View::Cockpit, 0.527, 0.176),
+        (ClusterTheme::Gt7CockpitPro, View::Cockpit, 0.50, 0.174),
         (ClusterTheme::ValkyrieLmp1, View::Cockpit, 0.546, 0.204),
         (ClusterTheme::ValkyrieLmp1, View::Hood, 0.546, 0.204),
+        (ClusterTheme::AmgMbuxSupersport, View::Cockpit, 0.50, 0.174),
+        (ClusterTheme::LiquidGlass, View::Cockpit, 0.40, 0.19),
+        (ClusterTheme::LiquidGlass, View::Hood, 0.40, 0.19),
+        (ClusterTheme::TeslaAdas, View::Cockpit, 0.50, 0.174),
+        (ClusterTheme::TeslaAdas, View::Hood, 0.50, 0.291),
         (ClusterTheme::Gt7HoodPro, View::Hood, 0.40, 0.19),
     ] {
         let entry = registry::entry(theme).expect("registered");
-        let bare = gpu.render_cluster_with(entry, view, &STATES[1], &Logo::default());
-        for (image, want) in [(ours, own), (theirs, car)] {
-            let img = gpu.render_cluster_with(entry, view, &STATES[1], &zone_with(image));
+        for (who, image, blocker, want) in [
+            ("a car's logo", theirs, false, car),
+            ("TJX's logo", ours, false, own),
+            ("TJX's logo over a blocker", ours, true, own),
+        ] {
+            if blocker && view != View::Cockpit {
+                continue;
+            }
+            let [bare, img] = [Logo::default(), zone_with(image)]
+                .map(|logo| gpu.render_cluster_with(entry, view, &STATES[1], &logo, blocker));
             let pixels = |img: &RgbaImage| {
                 img.pixels
                     .chunks_exact(4)
@@ -115,7 +130,7 @@ fn a_logo_has_the_light_of_the_dash_s_print_and_tjx_s_three_times_that() {
             lit.sort_by(f32::total_cmp);
             let seen = lit.get(lit.len() / 2).copied().unwrap_or(0.0);
             if (seen - want).abs() > 0.03 {
-                wrong.push(format!("{theme} {view:?}: {seen:.3} for {want}"));
+                wrong.push(format!("{theme} {view:?}, {who}: {seen:.3} for {want}"));
             }
         }
     }
