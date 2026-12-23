@@ -19,7 +19,7 @@ use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::bpy;
 use crate::hero::frame::{self, Frame, PX};
-use crate::hero::geom::{self, Mesh, Outline};
+use crate::hero::geom::{self, Mesh, Outline, Profile, ProfilePoint};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::rig::Light;
@@ -813,7 +813,7 @@ fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, deg: f32) {
     ));
 }
 /// The housing with its four milled openings, lit by the plate's rig; the dials go in it.
-fn housing_scene(name: &str) -> Scene {
+fn stage(name: &str) -> Scene {
     let fr = Frame::envelope(&frame::COCKPIT);
     let mut sc = Scene::new(name, fr);
     // A soft surround (reference 02 stands in a bright cabin): without it every rounded border
@@ -824,6 +824,11 @@ fn housing_scene(name: &str) -> Scene {
             .lights
             .push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, 0.30));
     }
+    sc
+}
+
+/// The outside frame: the sculpted casting that holds the three dials, and its four openings.
+fn housing(sc: &mut Scene) {
     // Board v2.9b: one sculpted casting traced on reference 02. Its edges are rounded, a polished
     // rim swells round each dial, and the four openings are real holes. The dials sit below it.
     let dials = [g::C, g::L, g::RT];
@@ -915,8 +920,38 @@ fn housing_scene(name: &str) -> Scene {
             vec![m::housing(), m::anglage(), m::wall(), m::bevel()],
         ));
     }
-    sc
 }
+
+/// How wide the rims are that the dials keep without the outside frame (px): the centre dial's, the left and the right
+/// one's.
+const RIMS: [f32; 3] = [9.0, 10.0, 10.0];
+
+/// The dash without its outside frame, which is the driver's choice: each dial in a rim of the housing's own metal, as
+/// high as the swell the housing has round the pods and as round, with its polished edge.
+fn rims(sc: &mut Scene) {
+    for (i, ([x, y, r], wide)) in [g::C, g::L, g::RT].into_iter().zip(RIMS).enumerate() {
+        let (inner, outer) = (r + 2.0, r + 2.0 + wide);
+        // Half an ellipse from the top of the polished edge, 150 degrees round, to the outer wall.
+        let half = (wide - 1.2) / (1.0 + 30.0_f32.to_radians().cos());
+        let mut section = Profile::new()
+            .sharp(inner, -30.0, 2)
+            .sharp(inner, 7.4, 1)
+            .sharp(inner + 1.2, 9.0, 0);
+        section.points.extend((1..=24).map(|k| {
+            let (s, c) = (150.0 * (1.0 - k as f32 / 24.0)).to_radians().sin_cos();
+            ProfilePoint {
+                r: outer - half + half * c,
+                z: 4.0 + 10.0 * s,
+                mat: 0,
+                sharp: false,
+            }
+        }));
+        let section = section.sharp(outer, -30.0, 2);
+        let mats = vec![m::housing(), m::anglage(), m::wall()];
+        sc.add(Part::lathe(&format!("free_rim_{i}"), [x, y], HOUSING_Z, section, mats));
+    }
+}
+
 /// Lettering as a mask over one pod, so it is cut into the metal or raised from it in the model, not
 /// printed on top (TJX, 2026-12-16: "embossed or woven ... or imprinted instead of ... white text").
 struct Lettering {
@@ -1040,9 +1075,14 @@ fn rim_edge(c: f32, p: f32) -> f32 {
     (c - STRIP).min(p - 17.0)
 }
 
-/// Every still part of the dash.
-fn still_parts() -> Scene {
-    let mut sc = housing_scene("bugatti_set");
+/// Every still part of the dash, in its outside frame or with the dials' own rims in its place.
+fn still_parts(framed: bool) -> Scene {
+    let mut sc = stage("bugatti_set");
+    if framed {
+        housing(&mut sc);
+    } else {
+        rims(&mut sc);
+    }
     // Centre dial, back to front (radii measured on reference 02): the black movement floor, the
     // sunk black number ring, the grey tick ring, the skeleton in the open gap, the X and the hub,
     // the raised bright rev ring with its polished inner bezel, the screwed tabs, the window.
@@ -1655,6 +1695,7 @@ fn over_the_wheels(name: &str) -> bool {
     let under = [
         "housing",
         "opening",
+        "free_rim",
         "movement_floor",
         "left_",
         "right_floor",
@@ -1792,24 +1833,33 @@ const CLEAR: [([f32; 2], f32, f32); 2] = [([g::C[0], g::C[1]], 200.0, 96.0), ([g
 /// The cap's frame (px).
 const CAP: f32 = 34.0;
 
-/// Every picture that Blender takes. A shot may hide groups, keep them as shadow and reflection only (`ghost`), or show
+/// One picture: its name, the turn of the lamps, what it frames, and what else it asks for.
+fn shot_of(name: String, turn: f32, view: Value, what: Value) -> Value {
+    let mut s = json!({ "name": name, "turn": turn, "view": view, "samples": SAMPLES[0], "ruby": 0.0 });
+    if let (Some(s), Some(what)) = (s.as_object_mut(), what.as_object()) {
+        s.extend(what.clone());
+    }
+    s
+}
+
+/// Everything under the wheels and hands at key `k`, in the light and shade of all the rest.
+fn under(k: usize) -> Value {
+    let what = json!({ "hide": ["hands"], "ghost": ["wheels", "bridge"] });
+    shot_of(format!("under_{k}"), KEYS[k], envelope(RENDER), what)
+}
+
+/// The pictures of the dash without its outside frame: only its plate is another.
+fn open_shots() -> Vec<Value> {
+    (0..KEYS.len()).map(under).collect()
+}
+
+/// Every picture of the dash in its frame. A shot may hide groups, keep them as shadow and reflection only (`ghost`), or show
 /// nothing but one of them (`only`).
 fn shots() -> Vec<Value> {
-    let shot = |name: String, turn: f32, view: Value, what: Value| {
-        let mut s = json!({ "name": name, "turn": turn, "view": view, "samples": SAMPLES[0], "ruby": 0.0 });
-        if let (Some(s), Some(what)) = (s.as_object_mut(), what.as_object()) {
-            s.extend(what.clone());
-        }
-        s
-    };
+    let shot = shot_of;
     let mut all = Vec::new();
     for (k, turn) in KEYS.into_iter().enumerate() {
-        all.push(shot(
-            format!("under_{k}"),
-            turn,
-            envelope(RENDER),
-            json!({ "hide": ["hands"], "ghost": ["wheels", "bridge"] }),
-        ));
+        all.push(under(k));
         for (i, (at, wide, _)) in CLEAR.into_iter().enumerate() {
             all.push(shot(
                 format!("clear{i}_{k}"),
@@ -2006,8 +2056,8 @@ fn script() -> String {
 }
 
 /// What the script is given.
-fn params(out: &Path) -> Value {
-    let still = still_parts();
+fn params(out: &Path, framed: bool) -> Value {
+    let still = still_parts(framed);
     let rig = still.rig.to_json();
     let [cx, cy, _] = g::C;
     let [rx, ry, _] = g::RT;
@@ -2027,14 +2077,15 @@ fn params(out: &Path) -> Value {
         "sets": sets.iter().map(Set::to_json).collect::<Vec<_>>(),
         "stones": stones(),
         "discs": [disc(cx, cy, 6.0, 98.0), disc(rx, ry, 5.5, 58.0)],
-        "shots": shots(),
+        "shots": if framed { shots() } else { open_shots() },
     })
 }
 
-/// Takes every shot into `out`, unless the same script already took the same shots there.
-fn render(ctx: &Ctx, out: &Path) -> Result<()> {
+/// Takes every shot of the dash, in its frame or without it, into `out`, unless the same script already took the same
+/// shots there.
+fn render(ctx: &Ctx, out: &Path, framed: bool) -> Result<()> {
     std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
-    let (script, params) = (script(), params(out));
+    let (script, params) = (script(), params(out, framed));
     let stamp = crate::ledger::fingerprint(&[script.as_bytes(), params.to_string().as_bytes()]);
     let stamp_path = out.join(".fp");
     let all_there = || {
@@ -2046,7 +2097,8 @@ fn render(ctx: &Ctx, out: &Path) -> Result<()> {
     if std::fs::read_to_string(&stamp_path).is_ok_and(|s| s == stamp) && all_there() {
         return Ok(());
     }
-    crate::blender::run(&ctx.paths, "bugatti_set", &script, &params)?;
+    let job = if framed { "bugatti_set" } else { "bugatti_set_open" };
+    crate::blender::run(&ctx.paths, job, &script, &params)?;
     std::fs::write(&stamp_path, stamp).map_err(|e| io_err(&stamp_path, e))
 }
 
@@ -2159,10 +2211,11 @@ fn round(im: &Img, c: [usize; 2], half: usize) -> Img {
     im.crop(c[0] - half, c[1] - half, 2 * half, 2 * half)
 }
 
-/// Key `k` of the plate. Behind the bridge's openings it is the plate without the bridge's shade, because that shade
-/// lies on the wheels too and so comes with the bridge.
-fn plate(dir: &Path, k: usize) -> Result<Img> {
-    let mut im = shot(dir, &format!("under_{k}"))?;
+/// Key `k` of the plate, with its still parts from `still` (the set in its frame or without it). Behind the bridge's
+/// openings it is the plate without the bridge's shade, because that shade lies on the wheels too and so comes with the
+/// bridge.
+fn plate(still: &Path, dir: &Path, k: usize) -> Result<Img> {
+    let mut im = shot(still, &format!("under_{k}"))?;
     for (i, (at, _, r)) in CLEAR.into_iter().enumerate() {
         let open = shot(dir, &format!("clear{i}_{k}"))?;
         let half = open.w / 2;
@@ -2178,6 +2231,33 @@ fn plate(dir: &Path, k: usize) -> Result<Img> {
         }
     }
     Ok(held(im, 1.0, METAL).half())
+}
+
+/// Black behind every gap of the dash, `k` px to one: the housing's openings and the fine gap round each dial. Else the
+/// car's own display would shine through them where the driver only dims it.
+fn closed(mut im: Img, k: usize, framed: bool) -> Img {
+    let [x0, y0, _, _] = frame::COCKPIT.envelope;
+    // `deep` says how far inside a gap a point lies; the black reaches 2 px on, under the metal round the gap.
+    let mut fill = |(left, top, right, bottom): (f32, f32, f32, f32), deep: &dyn Fn(f32, f32) -> f32| {
+        let ([l, t], [r, b]) = (px([left - 2.0, top - 2.0], k), px([right + 2.0, bottom + 2.0], k));
+        for v in t..b.min(im.h) {
+            for u in l..r.min(im.w) {
+                let (x, y) = (x0 + (u as f32 + 0.5) / k as f32, y0 + (v as f32 + 0.5) / k as f32);
+                let a = im.get(u, v, 3);
+                im.set(u, v, 3, a + (1.0 - a) * (deep(x, y) + 2.0).clamp(0.0, 1.0));
+            }
+        }
+    };
+    for [x, y, r] in [g::C, g::L, g::RT] {
+        let r = r + 2.0;
+        fill((x - r, y - r, x + r, y + r), &|u, v| r - (u - x).hypot(v - y));
+    }
+    if framed {
+        for o in opening_holes() {
+            fill(o.bounds(), &|x, y| inner_distance(&o, x, y));
+        }
+    }
+    im
 }
 
 /// The share of the light that the bridge keeps from the wheels, at the runtime size.
@@ -2324,16 +2404,28 @@ impl Files<'_> {
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let dir = ctx.scratch("bugatti_tourbillon")?.join("set");
     println!("  blender the film's set ({} shots)", shots().len());
-    render(ctx, &dir)?;
+    render(ctx, &dir, true)?;
+    let open = ctx.scratch("bugatti_tourbillon")?.join("set_open");
+    println!(
+        "  blender the same without the outside frame ({} shots)",
+        open_shots().len()
+    );
+    render(ctx, &open, false)?;
     let mut files = Files { ctx, rows: Vec::new() };
     let shade = shade(&dir)?;
     for (k, turn) in KEYS.into_iter().enumerate() {
         let how = format!("{} samples, lamps turned {turn:.0}°", SAMPLES[0]);
         files.write(
             &format!("plate_cockpit_k{k}"),
-            &plate(&dir, k)?,
+            &closed(plate(&dir, &dir, k)?, SHOWN, true),
             &how,
             "every still part under the wheels and hands",
+        )?;
+        files.write(
+            &format!("plate_open_k{k}"),
+            &closed(plate(&open, &dir, k)?, SHOWN, false),
+            &how,
+            "the same without the outside frame: the three dials in their own rims",
         )?;
         let metal = held(shot(&dir, &format!("bridge_{k}"))?, 1.0, METAL);
         for (name, at, half, r, what) in [
@@ -2480,7 +2572,7 @@ mod tests {
 
     #[test]
     fn every_shot_calls_for_groups_that_stand_in_the_set() {
-        let sets = sets(still_parts());
+        let sets = sets(still_parts(true));
         let known: Vec<&str> = sets.iter().flat_map(|s| s.groups.clone()).chain(["discs"]).collect();
         let shots = shots();
         let mut names: Vec<&str> = shots.iter().filter_map(|s| s["name"].as_str()).collect();
@@ -2493,6 +2585,76 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), shots.len(), "two shots under one name");
+    }
+
+    #[test]
+    fn without_its_frame_every_dial_stands_in_a_rim_of_its_own() {
+        let names = |framed: bool| -> Vec<String> { still_parts(framed).parts.into_iter().map(|p| p.name).collect() };
+        let (framed, open) = (names(true), names(false));
+        let kept: Vec<&String> = framed
+            .iter()
+            .filter(|n| !n.starts_with("housing") && !n.starts_with("opening"))
+            .collect();
+        assert_eq!(framed.len() - kept.len(), 5, "the casting and its four openings go");
+        assert!(kept.iter().all(|n| open.contains(n)), "a part of the dials is gone too");
+        assert_eq!(open.len(), kept.len() + 3, "{open:?}");
+
+        // Each rim starts where the housing's recess did, clear of its neighbours and inside the plate.
+        let dials = [g::C, g::L, g::RT];
+        let [ex, ey, ew, eh] = frame::COCKPIT.envelope;
+        for (i, [x, y, r]) in dials.into_iter().enumerate() {
+            let out = r + 2.0 + RIMS[i];
+            assert!(
+                x - out > ex && x + out < ex + ew && y - out > ey && y + out < ey + eh,
+                "dial {i}"
+            );
+            for (j, [u, v, s]) in dials.into_iter().enumerate().skip(i + 1) {
+                let gap = (x - u).hypot(y - v) - out - (s + 2.0 + RIMS[j]);
+                assert!(gap > 3.0, "the rims of {i} and {j} are {gap} px apart");
+            }
+        }
+        // It is the same dash for the rest: the same pictures of the same plate, one for each light.
+        let (open, all) = (open_shots(), shots());
+        assert_eq!(open.len(), KEYS.len());
+        assert!(open.iter().all(|s| all.contains(s)));
+    }
+
+    #[test]
+    fn black_closes_every_gap_and_nothing_outside_the_dash() {
+        let [x0, y0, w, h] = frame::COCKPIT.envelope;
+        // A picture with nothing on it: all that is left is the black.
+        let (framed, open) = ([true, false])
+            .map(|on| closed(Img::new(w as usize, h as usize, 4), 1, on))
+            .into();
+        let cover = |im: &Img, [x, y]: [f32; 2]| im.get((x - x0) as usize, (y - y0) as usize, 3);
+        for o in opening_holes() {
+            for p in &o.points {
+                assert_eq!((cover(&framed, *p), cover(&open, *p)), (1.0, 0.0), "{p:?}");
+            }
+        }
+        for [x, y, r] in [g::C, g::L, g::RT] {
+            for deg in 0..360 {
+                let at = polar(x, y, r + 1.0, deg as f32);
+                assert_eq!((cover(&framed, at), cover(&open, at)), (1.0, 1.0), "{at:?}");
+            }
+        }
+        // It never reaches past the housing or the rims.
+        let shell = hull();
+        for y in 0..h as usize {
+            for x in 0..w as usize {
+                let at = [x0 + x as f32 + 0.5, y0 + y as f32 + 0.5];
+                if framed.get(x, y, 3) > 0.0 {
+                    let dial = [g::C, g::L, g::RT]
+                        .iter()
+                        .any(|c| (at[0] - c[0]).hypot(at[1] - c[1]) < c[2] + 4.0);
+                    assert!(dial || inside(&shell, at), "{at:?}");
+                }
+            }
+        }
+        assert!(
+            framed.data.chunks_exact(4).all(|px| px[..3] == [0.0; 3]),
+            "black, and no other colour"
+        );
     }
 
     #[test]
