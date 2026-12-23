@@ -20,6 +20,7 @@ const OPTIONS: &[&str] = &[
     "eye",
     "holdout",
     "ortho_tilt",
+    "streak",
     "unseen",
 ];
 
@@ -180,6 +181,10 @@ def mat_metal(d):
         h1 = noise(nt, grain_vec(fine, fine * 160.0, 0.0), 1.0, 2.0)
         h2 = noise(nt, grain_vec(fine * 8.0, fine * 400.0, 3.7), 1.0, 2.0)
         h = M(nt, 'MULTIPLY_ADD', h1, 0.55, M(nt, 'MULTIPLY', h2, 0.45))
+        if 'streak' in d:
+            # How far the lines differ from one another; 1 is the quiet stock of the older plates.
+            h = M(nt, 'MULTIPLY_ADD', M(nt, 'SUBTRACT', h, 0.5), d['streak'], 0.5)
+            h = M(nt, 'MINIMUM', M(nt, 'MAXIMUM', h, 0.0), 1.0)
         # Streaks show as a little albedo and roughness variation, as on real brushed stock.
         base = d.get('color', (0.9, 0.9, 0.9))
         mx = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
@@ -771,5 +776,8 @@ mod tests {
         let turned = "setin(bs, 'Anisotropic Rotation', 0.25)";
         assert!(script_for(r#"{"across":true}"#).contains(turned));
         assert!(!script_for(r#"{"finish":"spun"}"#).contains(turned));
+        let wider = "d['streak'], 0.5)";
+        assert!(script_for(r#"{"streak":2.0}"#).contains(wider));
+        assert!(!script_for(r#"{"finish":"linear"}"#).contains(wider));
     }
 }

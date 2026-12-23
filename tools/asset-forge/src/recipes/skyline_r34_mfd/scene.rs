@@ -395,10 +395,12 @@ fn panel() -> Result<Part> {
     let edge = mat::polished([0.80, 0.81, 0.82]).rough(0.24).named("panel_edge");
     let wall = mat::matte([0.02, 0.02, 0.022]).named("panel_wall");
     // Less stretched than the library's stock, so the light also falls off along the panel. The part is
-    // turned, but the shine is not: it already lies across the lines, as on a real brushed sheet.
+    // turned, but the shine is not: it already lies across the lines, as on a real brushed sheet. Its
+    // lines are to differ by 8 to 12 % at our size, as between the real dials; with a `streak` of 1 it was 5 %.
     let face = mat::brushed([0.78, 0.785, 0.79])
         .rough(0.30)
         .set("aniso", 0.72)
+        .set("streak", 2.0)
         .named("panel");
     let mats = [edge.clone(), edge.clone(), edge, wall, face];
     Ok(Part::machined("panel", 0.0, &plate, &mats)?.rotated(90.0))
