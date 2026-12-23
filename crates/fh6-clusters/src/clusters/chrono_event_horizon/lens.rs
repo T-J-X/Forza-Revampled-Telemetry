@@ -261,6 +261,8 @@ pub struct DiskSpec {
     /// Exact primary boundaries in r_s for a resolved radial profile.
     /// An empty slice asks for regular spacing across `primary`.
     pub primary_radii: &'static [f64],
+    /// Optional resolved boundaries for the inverted image, in the same units.
+    pub secondary_radii: &'static [f64],
     /// Samples round each annulus.
     pub phis: usize,
     /// Doppler beaming exponent (intensity only, a MODEL).
@@ -330,10 +332,14 @@ impl Disk {
             .into_iter()
             .map(|r| ring(r, Image::Primary))
             .collect(),
-            secondary: radii(spec.secondary, spec.rings.1)
-                .into_iter()
-                .map(|r| ring(r, Image::Secondary))
-                .collect(),
+            secondary: if spec.secondary_radii.is_empty() {
+                radii(spec.secondary, spec.rings.1)
+            } else {
+                spec.secondary_radii.to_vec()
+            }
+            .into_iter()
+            .map(|r| ring(r, Image::Secondary))
+            .collect(),
         }
     }
 
@@ -432,6 +438,7 @@ mod tests {
             secondary: (3.0, 6.0),
             rings: (4, 2),
             primary_radii: &[],
+            secondary_radii: &[],
             phis: 360,
             doppler_p: 0.512,
         });

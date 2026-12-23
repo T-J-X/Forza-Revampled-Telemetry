@@ -9,8 +9,8 @@ use std::f32::consts::TAU;
 
 const MAX_SCALE: f32 = RS_PX * (M_IDLE + M_SPAN);
 // Reserve a little of the 0.1 px tolerance for the dense orbit grid.
-const MAX_DEVIATION: f32 = 0.091 / MAX_SCALE;
-const MAX_SHARE_ERROR: f32 = 0.003;
+const MAX_DEVIATION: f32 = 0.093 / MAX_SCALE;
+const MAX_SHARE_ERROR: f32 = 0.0035;
 const CHORDS: usize = 8;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -177,6 +177,53 @@ impl Lane {
     }
 }
 
+// Bloom is accumulated before the dark cover is drawn. Drop the fully
+// occluded parts of both crossings from the light source as well. Use the
+// same projected polygon as the occluder so the cut scales with the disk.
+fn inside_cover(p: Vec2, cover: &[Vec2]) -> bool {
+    let mut inside = false;
+    let mut a = cover[cover.len() - 1];
+    for &b in cover {
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * ((p.y - a.y) / (b.y - a.y)) {
+            inside = !inside;
+        }
+        a = b;
+    }
+    inside
+}
+
+impl Lane {
+    fn cut_behind(&mut self, a: &Edge, b: &Edge, cover: &[Vec2]) {
+        let hidden = |s| inside_cover(a.sample(s).point, cover) && inside_cover(b.sample(s).point, cover);
+        // The lower image crosses the near band once on either side
+        // of the pole. Find a covered point, then refine both boundaries.
+        for start in [0., 0.5] {
+            let Some(middle) = (1..64).map(|i| start + i as f32 / 128.).find(|&s| hidden(s)) else {
+                continue;
+            };
+            let crossing = |mut outside: f32| {
+                let mut inside = middle;
+                for _ in 0..18 {
+                    let s = 0.5 * (inside + outside);
+                    if hidden(s) {
+                        inside = s;
+                    } else {
+                        outside = s;
+                    }
+                }
+                inside
+            };
+            let lo = crossing(start);
+            let hi = crossing(start + 0.5);
+            self.sections = self
+                .sections
+                .iter()
+                .flat_map(|section| [section.split(lo)[0], section.split(hi)[1]].into_iter().flatten())
+                .collect();
+        }
+    }
+}
+
 #[derive(Debug)]
 struct Surface {
     edges: Vec<Edge>,
@@ -228,11 +275,11 @@ impl Gas {
         cover.push(outer.sample(2.).point);
         cover.extend(outer.bends(near).iter().rev().map(|x| x.point));
         cover.push(outer.sample(1.).point);
-        Self {
-            top,
-            underside: Surface::new(&disk.secondary),
-            cover,
+        let mut underside = Surface::new(&disk.secondary);
+        for (lane, pair) in underside.lanes.iter_mut().zip(underside.edges.windows(2)) {
+            lane.cut_behind(&pair[0], &pair[1], &cover);
         }
+        Self { top, underside, cover }
     }
 
     pub(super) fn rim(&self, mass: f32, s: f32) -> Vec2 {
@@ -254,7 +301,7 @@ const APPROACH_WHITE: f32 = 0.8;
 
 /// Lead · Design stage 4 (a): where the light goes white the grain fades to one smooth level.
 const CORE_FADE: f32 = 1.4;
-const CORE_LEVEL: f32 = 1.16;
+const CORE_LEVEL: f32 = 0.94;
 
 /// A small seeded hash (no state; the same disk every run).
 fn hash01(mut x: u32) -> f32 {
@@ -345,13 +392,7 @@ impl Emission {
         let seed = 1009 * index as u32 + 7;
         let crest = match image {
             Image::Primary => ((0.15 - (b.radius - a.radius)) / 0.08).clamp(0., 1.),
-            Image::Secondary => {
-                if matches!(index, 3 | 6) {
-                    0.7
-                } else {
-                    0.
-                }
-            }
+            Image::Secondary => ((0.18 - (b.radius - a.radius)) / 0.1).clamp(0., 1.),
         };
         let tone = hash01(seed ^ 0x51ed);
         let inner = ((4.05 - r) / 0.62).clamp(0., 1.);
@@ -362,7 +403,7 @@ impl Emission {
             hot,
             flux,
             seed: TAU * hash01(seed),
-            grain: 0.071 + 0.093 * tone.powi(2),
+            grain: 0.058 + 0.060 * tone.powi(2),
             filament: crest * (0.24 + 0.84 * hash01(seed ^ 0xead).powi(2)),
             r,
             image,
@@ -600,6 +641,34 @@ mod tests {
         }
         println!("maximum sag {peak:.5} px, maximum cut error {peak_s:.6} of the scale");
         assert!(peak < 0.1 && peak_s < 0.005);
+    }
+
+    #[test]
+    fn only_occulted_light_leaves_the_lower_image() {
+        let gas = Gas::build(Disk::shared(&SPEC));
+        let surface = &gas.underside;
+        for (lane, pair) in surface.lanes.iter().zip(surface.edges.windows(2)) {
+            let gaps: Vec<_> = lane.sections.windows(2).filter(|p| p[0].hi < p[1].lo).collect();
+            assert_eq!(gaps.len(), 2);
+            assert_eq!(lane.sections.first().unwrap().lo, 0.);
+            assert_eq!(lane.sections.last().unwrap().hi, 2.);
+            for gap in gaps {
+                let lo = gap[0].hi;
+                let hi = gap[1].lo;
+                for i in 1..128 {
+                    let s = lo + (hi - lo) * (i as f32 / 128.);
+                    let a = pair[0].sample(s).point;
+                    let b = pair[1].sample(s).point;
+                    for t in [0., 0.25, 0.5, 0.75, 1.] {
+                        assert!(inside_cover(a + (b - a) * t, &gas.cover), "s {s}, t {t}");
+                    }
+                }
+            }
+        }
+        assert!(SPEC.secondary_radii.windows(2).all(|rs| rs[0] < rs[1]));
+        assert_eq!(SPEC.secondary_radii.first(), Some(&SPEC.secondary.0));
+        assert_eq!(SPEC.secondary_radii.last(), Some(&SPEC.secondary.1));
+        assert_eq!(SPEC.rings.1, SPEC.secondary_radii.len());
     }
 
     #[test]

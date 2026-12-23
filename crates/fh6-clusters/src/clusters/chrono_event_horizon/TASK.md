@@ -2,6 +2,11 @@
 
 ## Now
 
+- 23 December, third optical study. The second set at 4b7d9787 passed all nine checks in run 51295723958. The inner median rose to 0.767 against the plate at 0.619. The band test also found a narrow light from the inverted image in front of the disk. See arch-4b7d9787.png and band-4b7d9787.txt in review/codex-20261223.
+- The third profile lowers the white core and resolves the underside into unequal strips. Omit the occluded parts from the bloom source before the cover is painted. Twelve focused tests, 19 dash gates and strict Clippy passed locally. Keep the overlay for comparison until the R10 layout decision.
+
+### Earlier studies
+
 - 23 December, second disk study. Check 51292860608 passed all nine jobs for 0a4b1141. The live crown stayed continuous on 1,201 rays. The inner median was 0.298 against the Blender 0.619 and the green bands looked too wide. The earlier overlay also runs past the right of the nominal envelope. See the 1:1 comparison in review/codex-20261223/arch-0a4b1141.png. The R10 board must resolve unit placement and protect the full numeral width.
 - Keep the first run intact. The next profile puts narrow emitting regions between broad lanes of dim gas. With 38 primary lanes and eight secondary it reaches 11,102 points before a cut, and at most 11,286 including all cuts. See gas296.log. Worst sag 0.091 px and scale error 0.002998. Recheck the renders and static coverage.
 
@@ -20,7 +25,7 @@
 
 ## Next action
 
-Measure all four regular states and both holds from the matching GitHub tool. Inspect the new emission profile against 0a4b1141 and the plate. Compare the lit arch, near band and bowl at 1:1 against the approved plate and NASA reference. The old pods and labels remain in the comparison only. Board R10 removes them and repositions the printed scale. Retain the 300 weight speed.
+Run the new code at idle, cruise, redline, braking and both holds. Repeat the foreground and arch measurements against 4b7d9787 and the Blender plate. Build the R10 sheet from this projected geometry, including the lower loop, gear and unit at maximal mass and the six open design questions.
 
 ## Left, in order
 

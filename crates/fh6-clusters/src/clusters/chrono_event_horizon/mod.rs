@@ -105,13 +105,17 @@ const RADII: &[f64] = &[
     12.02,
 ];
 
+// The narrow paired boundaries resolve bright strands in the inverted image.
+const LOWER_RADII: &[f64] = &[3., 3.24, 3.42, 3.79, 4.18, 4.28, 4.68, 4.76, 5.28, 5.38, 6.];
+
 /// The disk tables' inputs (§12 #1, #7): the primary annuli reach r_out at the smallest m.
 const SPEC: DiskSpec = DiskSpec {
     inclination_deg: 84.0,
     primary: (3.0, 12.02),
     secondary: (3.0, 6.0),
-    rings: (RADII.len(), 9),
+    rings: (RADII.len(), LOWER_RADII.len()),
     primary_radii: RADII,
+    secondary_radii: LOWER_RADII,
     phis: 8192,
     doppler_p: 0.512,
 };

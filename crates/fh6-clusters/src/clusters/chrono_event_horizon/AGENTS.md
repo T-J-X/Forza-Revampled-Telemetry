@@ -45,6 +45,8 @@ You send it back when:
 
 ## Settled decisions
 
+- The near band hides both the inverted disk and its light. The occluding contour comes from the same projected curves as the visible foreground. A covered portion cannot create a second arch through the band.
+
 The numbers are those of board r9 and `RESEARCH.md` section 12; where they differ from the brief, they win.
 
 - **View of the hole:** 84 degrees, not the brief's 78. The disk is 1000 px wide unlensed and its outer edge stays there; the hole's centre is 20 px under the anchor, 4K (1920, 1855).

@@ -51,7 +51,7 @@ The falling knot: worked out from the last stable orbit (E² = 8/9, L² = 3 r_s�
 
 ## Reuse
 
-The disk in five steps. The 22 December estimates below describe the original plan. For the second optical study, the 38 primary lanes have a mix of faint and bright widths. The 8 secondary lanes retain their old spacing. At most 684 polygons before the rev cut, 11,102 points including the cover. The maximum with the cuts is 11,286.
+The disk in five steps. The 22 December estimates below describe the original plan. The third optical study uses 38 primary lanes and 10 inverted lanes. The two sides of the lower image each cross the foreground once. Remove their hidden intervals while building the static tables. Check both edges and three interior fibres of each interval against the actual projected cover. The batch holds 710 polygons and 11,303 points before clipping at the revs. A maximum of 48 cuts gives 11,495 points. The worst measured sag was 0.093 px and the maximum error in the cut was 0.0035 of the active scale.
 
 1. `Disk::build`: on each radius place the points so that no chord is more than 0.1 px off the curve. That takes 64 to 131 points per outline, not 360, and no facet shows. A screen angle a gives the orbit angle by tan φ = tan a ÷ cos i.
 2. A lane is the area between two outlines. Cut it into `Shape::Polygon` pieces of 8 chords, 18 points: the shader walks all points of a polygon for each pixel of its box. The 28 lanes and the 8 of the second image make about 470 pieces and 8,400 points.
