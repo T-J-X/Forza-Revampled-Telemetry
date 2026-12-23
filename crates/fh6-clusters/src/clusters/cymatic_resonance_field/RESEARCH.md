@@ -42,8 +42,9 @@ No better real target turned up. Hans Jenny's *Cymatics* (1967), named in the br
 | 13 | The same exhibit from the front (CC BY-SA 4.0, 5080 x 3386) | https://commons.wikimedia.org/wiki/File:Chladni_plate_01.jpg | no, read in the browser |
 | 14 | A cut diamond knurl close up (CC BY-SA 2.5, 850 x 1352) | https://commons.wikimedia.org/wiki/File:Knurling_closeup.jpg | no, read in the browser |
 | 15 | Knurled nuts (John Phelan, CC BY-SA 4.0, 3264 x 2448) | https://commons.wikimedia.org/wiki/File:Knurled_nuts,_Lexington_MA.jpg | no, read in the browser |
+| 16 | "Fumi" bowl of smoked crystal, W. J. Rozendaal for Kristalunie, 1931 (Nationaal Glasmuseum, CC BY-SA 3.0, 1154 x 1060) | https://commons.wikimedia.org/wiki/File:Bolvaas_Fumi_(W_J_Rozendaal,_1931),_Kristalunie_Maastricht.jpg | a crop of the screen, `ref_16_smoked_glass_bowl_fumi_1931_nationaal_glasmuseum.jpg` |
 
-Still missing: a photo of the edge of a smoked or tinted glass pane (the lip).
+Row 16 is the lip's photo: a round wall of smoked glass, seen low. The wall is lightest where the eye looks straight through it, nearly black where it looks along the glass (both sides, the far rim), and its fire-polished rim carries one thin line of light in front.
 
 Drive `references` folder: https://drive.google.com/drive/folders/1ME-yh7PTN2vhE5R4Hnf6RaG57sQy_OIS (`SOURCES.md` is there with the same list). Rows 1, 2 and 4 to 10 were saved in step 1 (section 11); they lie in `D:\FH6\dashes\cymatic_resonance_field\research\references\`.
 
