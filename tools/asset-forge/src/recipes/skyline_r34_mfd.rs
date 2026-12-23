@@ -63,29 +63,44 @@ const GROUND_RUN: [f32; 2] = [60.0, 180.0];
 
 /// Renders the pictures, writes them and the dash's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
+    let ctx = &*ctx;
+    make(ctx, |scene, dir| scene.render(&ctx.paths, dir))
+}
+
+/// [`build`] with a way to render of its own: the tests send sketches through it.
+fn make(ctx: &Ctx, render: impl Fn(&Scene, &Path) -> Result<Rendered>) -> Result<()> {
     let scratch = ctx.scratch(DASH)?;
     let mut rows: Vec<String> = Vec::new();
     let mut black = None;
     let still = scene::still(false)?;
     for (layer, stem, what) in PLATES {
         let s = scene::plate(&still, layer);
-        let out = s.render(&ctx.paths, &scratch.join(stem))?;
-        rows.extend(ship(ctx, &s, &out, &Ship::new(DASH, stem, what).film())?);
+        let out = render(&s, &scratch.join(stem))?;
+        let mut plate = Ship::new(DASH, stem, what).film();
         if matches!(layer, Layer::Faces(_)) {
-            black = Some(out);
+            plate = plate.gain(-scene::FAINT);
+            black = Some(out.clone());
         }
+        rows.extend(ship(ctx, &s, &out, &plate)?);
     }
 
     // The faces once more in a light grey, and what that shows more than the black ones.
     let black = black.ok_or_else(|| tool_err("skyline_r34_mfd", "no picture of the black faces"))?;
     let s = scene::plate(&still, Layer::Faces(PAINT));
-    let grey = s.render(&ctx.paths, &scratch.join("dials_grey"))?;
+    let grey = render(&s, &scratch.join("dials_grey"))?;
     let paint = without(&grey, &black, &scratch.join("dials_paint"))?;
+    // How bright it gets is up to the face's colour, so it goes out as it is: rolled off, a white face would
+    // lose its light.
     let what = "the paint of the two faces at an albedo of 0.8, without the sheen; added in the face's colour";
-    rows.extend(ship(ctx, &s, &paint, &Ship::new(DASH, "dials_paint", what).film())?);
+    rows.extend(ship(
+        ctx,
+        &s,
+        &paint,
+        &Ship::new(DASH, "dials_paint", what).level(Level::Live),
+    )?);
 
     let s = scene::screen_shadow(&still);
-    let out = s.render(&ctx.paths, &scratch.join("screen_shadow"))?;
+    let out = render(&s, &scratch.join("screen_shadow"))?;
     let what = (
         "screen_shadow",
         "shadow, black with alpha",
@@ -93,7 +108,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     rows.extend(faint(ctx, &s, &out, what, film)?);
     let s = scene::plate(&still, Layer::Screen);
-    let out = s.render(&ctx.paths, &scratch.join("screen_glass"))?;
+    let out = render(&s, &scratch.join("screen_glass"))?;
     let what = (
         "screen_ground",
         "ground, dithered",
@@ -102,7 +117,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     rows.extend(faint(ctx, &s, &out, what, ground)?);
 
     let s = scene::needle_body();
-    let out = s.render(&ctx.paths, &scratch.join("needle"))?;
+    let out = render(&s, &scratch.join("needle"))?;
     let what =
         "a needle upright on its pivot, its bar dark; the light stands an eighth of a turn on from picture to picture";
     rows.extend(ship(ctx, &s, &out, &Ship::new(DASH, "needle", what).film())?);
@@ -119,7 +134,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             "the light of the REV. lamp on its lens and on the housing round it, white; added in the lamp's colour",
         ),
     ] {
-        let out = s.render(&ctx.paths, &scratch.join(stem))?;
+        let out = render(&s, &scratch.join(stem))?;
         let lamp = first_lamp(&out, &scratch.join(format!("{stem}_white")))?;
         rows.extend(ship(ctx, &s, &lamp, &Ship::new(DASH, stem, what).level(Level::Live))?);
     }
@@ -158,7 +173,13 @@ fn paint_alone(lit: &Img, dark: &Img) -> Img {
     })
 }
 
-/// [`paint_alone`] for every angle of the light, as a render of its own in `dir`.
+/// A picture that was rendered [`scene::FAINT`] stops brighter, in its own light again.
+fn dimmed(mut im: Img) -> Img {
+    img::gain(&mut im, -scene::FAINT);
+    im
+}
+
+/// [`paint_alone`] for every angle of the light, as a render of its own in `dir`. `dark` is a faint one.
 fn without(lit: &Rendered, dark: &Rendered, dir: &Path) -> Result<Rendered> {
     if lit.beauty.len() != dark.beauty.len() {
         return Err(tool_err(
@@ -167,7 +188,7 @@ fn without(lit: &Rendered, dark: &Rendered, dir: &Path) -> Result<Rendered> {
         ));
     }
     let pictures = lit.beauty.iter().zip(&dark.beauty);
-    let made = pictures.map(|(a, b)| Ok(paint_alone(&img::load(a)?, &img::load(b)?)));
+    let made = pictures.map(|(a, b)| Ok(paint_alone(&img::load(a)?, &dimmed(img::load(b)?))));
     as_render(made, lit, dir)
 }
 
@@ -197,10 +218,10 @@ fn as_render(pictures: impl Iterator<Item = Result<Img>>, of: &Rendered, dir: &P
     })
 }
 
-/// The display's ground at 1:1: its own faint light and what `glass` mirrors. In whole 8-bit steps it would
-/// show as bands, so it is dithered.
+/// The display's ground at 1:1: its own light and what `glass` mirrors, which is a faint render. In whole
+/// 8-bit steps it would show as bands, so it is dithered.
 fn ground(glass: &Img, seed: u32) -> Img {
-    let mirrored = img::box_down(&glass.to_channels(4), 2);
+    let mirrored = dimmed(img::box_down(&glass.to_channels(4), 2));
     let [dx, dy] = GROUND_RUN;
     let mut im = Img::from_fn(mirrored.w, mirrored.h, 3, |x, y| {
         let t = ((x as f32 + 0.5) * dx + (y as f32 + 0.5) * dy) / (dx * dx + dy * dy);
@@ -273,7 +294,7 @@ mod tests {
         // A display that mirrors something in its left half alone.
         let more = 0.004;
         let glass = Img::from_fn(616, 360, 4, |x, _| {
-            let v = img::srgb_encode(if x < 308 { more } else { 0.0 });
+            let v = img::srgb_encode(if x < 308 { more * scene::FAINT.exp2() } else { 0.0 });
             [v, v, v, 1.0]
         });
         let im = ground(&glass, 1);
@@ -318,6 +339,66 @@ mod tests {
         out.emission = None;
         assert!(first_lamp(&out, &dir).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A sketch in place of a render, with the render's own check for a black or an empty picture. Coarse and
+    /// blown up to the size a master has, and one for all angles of the light: a sketch takes its time for
+    /// the lamps, not for the pixels.
+    fn sketched(s: &Scene, dir: &Path) -> Result<Rendered> {
+        use crate::hero::part::Seen;
+        use crate::hero::{plate_stats, sketch};
+        std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+        let mut quick = s.clone();
+        let times = if s.frame.w > 400.0 { 8 } else { 2 };
+        quick.frame.scale /= times as f32;
+        if s.passes.emission {
+            quick.rig.hdri = 0.0;
+            quick.rig.lights.truncate(1);
+            quick.rig.lights[0].power = 0.0;
+        }
+        let im = sketch::draw(&quick)?;
+        let stats = plate_stats(&im);
+        println!("  {}: {stats}", s.name);
+        let shadow = s.parts.iter().any(|p| p.seen == Seen::Shadow);
+        if let Some(why) = stats.fault().filter(|_| !shadow) {
+            return Err(tool_err("trial", format!("{}: {why} ({stats})", s.name)));
+        }
+        let im = im.resize(im.w * times, im.h * times, false);
+        let keep = |name: String| {
+            let path = dir.join(name);
+            img::save_png(&im, &path, true, false)?;
+            Ok(path)
+        };
+        let lamp = s.passes.emission.then(|| keep("emission.png".into())).transpose()?;
+        let keys = if lamp.is_some() { 0 } else { s.rigs().len() };
+        Ok(Rendered {
+            dir: dir.into(),
+            beauty: (0..keys)
+                .map(|i| keep(format!("beauty_{i}.png")))
+                .collect::<Result<_>>()?,
+            normal: None,
+            height: None,
+            depth: None,
+            ao: None,
+            rmh: None,
+            emission: lamp,
+        })
+    }
+
+    /// The whole build on the processor, with sketches in place of the renders: it finds the picture that the
+    /// render's check or the gate would send back, before the job has waited for the card. Nothing it writes
+    /// is for use. `R34_TRIAL=<folder> cargo test -p asset-forge the_build_on_trial -- --nocapture`
+    #[test]
+    fn the_build_on_trial() {
+        let Some(root) = std::env::var_os("R34_TRIAL").map(std::path::PathBuf::from) else {
+            return;
+        };
+        let mut paths = crate::paths::Paths::discover();
+        paths.scratch = root.join("renders");
+        paths.masters = Some(root.join("masters"));
+        paths.root = root;
+        let ctx = Ctx::new(paths, false, None).unwrap();
+        make(&ctx, sketched).unwrap();
     }
 
     #[test]

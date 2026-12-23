@@ -18,7 +18,7 @@ use crate::hero::frame::Frame;
 use crate::hero::geom::{self, Mesh, Outline, Profile};
 use crate::hero::lens::{Form, Glass, LensSpec};
 use crate::hero::mat::{self, Mat};
-use crate::hero::part::Part;
+use crate::hero::part::{Part, Seen};
 use crate::hero::rig::{Light, Rig, SWING};
 use crate::hero::{Passes, Scene};
 use serde_json::json;
@@ -875,6 +875,17 @@ impl Layer {
         }
     }
 
+    /// Whether the part of this name, one that this picture does not show, cuts a hole into it. What lies
+    /// under a picture is seen through its holes: the dials and the display through the housing, the tach's
+    /// face through the glass of the gear window, which reaches far under it. What lies over it cuts nothing.
+    fn is_cut_by(self, part: &str) -> bool {
+        match self {
+            Layer::Housing => true,
+            Layer::Fittings => Layer::Faces(0.0).shows(part),
+            Layer::Faces(_) | Layer::Screen => false,
+        }
+    }
+
     fn frame(self) -> [f32; 4] {
         match self {
             Layer::Housing => UNIT,
@@ -895,6 +906,11 @@ impl Layer {
     }
 }
 
+/// How much brighter (stops) the pictures of nearly black things are rendered: the faces in black and the
+/// display's glass. As dark as they are, they would leave most steps of the file unused, and the render
+/// would be refused as a black one. The recipe takes the light off again.
+pub const FAINT: f32 = 3.0;
+
 /// The unit without its needles, which move and so are sprites of their own. The REV. lamp is on or off.
 pub fn still(rev: bool) -> Result<Scene> {
     let mut s = unit([0.0; 2], Lit { needles: 0.0, rev })?;
@@ -909,6 +925,9 @@ pub fn plate(still: &Scene, layer: Layer) -> Scene {
     s.frame = framed(layer.frame());
     s.swing = SWING[1..].to_vec();
     s.passes.swing = true;
+    if matches!(layer, Layer::Screen) || layer == Layer::Faces(0.0) {
+        s.rig.exposure += FAINT;
+    }
     s.parts = std::mem::take(&mut s.parts)
         .into_iter()
         .map(|mut p| {
@@ -917,11 +936,10 @@ pub fn plate(still: &Scene, layer: Layer) -> Scene {
                     *m = m.clone().color([grey; 3]);
                 }
             }
-            if layer.shows(&p.name) {
-                p
-            } else {
-                p.unseen()
+            if !layer.shows(&p.name) {
+                p.seen = if layer.is_cut_by(&p.name) { Seen::Hole } else { Seen::No };
             }
+            p
         })
         .collect();
     s
@@ -974,7 +992,6 @@ pub fn needle_light() -> Scene {
 mod tests {
     use super::*;
     use crate::hero::mat::metal;
-    use crate::hero::part::Seen;
     use std::sync::LazyLock;
 
     /// The whole unit, dark, its needles where they stand at 5200 rpm and 118 mph (`02_mid_cruise`).
@@ -1225,6 +1242,40 @@ mod tests {
         }
     }
 
+    /// The housing lies over the dials and the display, and the gear window's glass over the tach's face, so
+    /// each picture has to be empty where another one is seen through it.
+    #[test]
+    fn a_picture_is_empty_where_one_below_it_is_seen() {
+        // Only the outlines count, so one lamp is enough.
+        let drawn = |layer: Layer| {
+            let mut s = plate(&STILL, layer);
+            s.frame.scale = 0.125;
+            s.rig.lights.truncate(1);
+            (crate::hero::sketch::draw(&s).unwrap(), s.frame)
+        };
+        let alpha = |(im, f): &(crate::img::Img, Frame), at: [f32; 2]| {
+            let [x, y] = [at[0] - f.x, at[1] - f.y].map(|v| (v * f.scale) as usize);
+            im.get(x, y, 3)
+        };
+        let middle = [SCREEN[0] + 0.5 * SCREEN[2], SCREEN[1] + 0.5 * SCREEN[3]];
+        let (left, window) = ([TACH[0] - 0.5 * R, AXIS - 40.0], [TACH[0], AXIS + 0.65 * R]);
+        let housing = drawn(Layer::Housing);
+        for at in [left, window, TACH, [SPEEDO[0], AXIS + 60.0], middle, LAMP] {
+            assert_eq!(alpha(&housing, at), 0.0, "the housing at {at:?}");
+        }
+        for at in [[MID, AXIS + 60.0], [-400.0, -152.0], [-560.0, 70.0], [MID, -240.0]] {
+            assert_eq!(alpha(&housing, at), 1.0, "the housing at {at:?}");
+        }
+        let fittings = drawn(Layer::Fittings);
+        assert_eq!(alpha(&fittings, left), 0.0);
+        for at in [window, TACH, SPEEDO] {
+            assert_eq!(alpha(&fittings, at), 1.0, "{at:?}");
+        }
+        let faces = drawn(Layer::Faces(0.0));
+        assert_eq!((alpha(&faces, window), alpha(&faces, TACH)), (0.0, 1.0));
+        assert_eq!(alpha(&drawn(Layer::Screen), middle), 1.0);
+    }
+
     /// A smaller picture is a window on the same scene: the light and the eye stay where they are.
     #[test]
     fn every_picture_holds_its_parts_and_keeps_the_units_light() {
@@ -1240,11 +1291,19 @@ mod tests {
             assert!(frame.iter().all(|v| v.fract() == 0.0), "{frame:?}: whole pixels");
         }
         assert!(inside(BESIDE, LAMP, 16.0) && inside(GLOW, LAMP, 40.0));
-        let mut pictures: Vec<Scene> = [Layer::Housing, Layer::Fittings, Layer::Faces(0.8), Layer::Screen]
-            .map(|l| plate(&STILL, l))
-            .to_vec();
-        pictures.extend([screen_shadow(&STILL), needle_body()]);
-        for s in pictures {
+        // The nearly black ones are rendered brighter, and that is all.
+        let mut pictures: Vec<(Scene, f32)> = [
+            (Layer::Housing, 0.0),
+            (Layer::Fittings, 0.0),
+            (Layer::Faces(0.8), 0.0),
+            (Layer::Faces(0.0), FAINT),
+            (Layer::Screen, FAINT),
+        ]
+        .map(|(l, more)| (plate(&STILL, l), more))
+        .to_vec();
+        pictures.extend([(screen_shadow(&STILL), FAINT), (needle_body(), 0.0)]);
+        for (mut s, more) in pictures {
+            s.rig.exposure -= more;
             assert_eq!((&s.rig, s.eye), (&whole.rig, whole.eye), "{}", s.name);
             assert!((s.frame.scale - 2.0).abs() < 1e-6, "{}", s.name);
         }
