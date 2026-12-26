@@ -36,3 +36,26 @@ The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in
 
 ### 2026-12-15 · Car-aware revs adopted
 Branch `claude/revs-adopt-11`. The red gate starts at the car's shift point (`sig.shift_rpm`, RL15; the scale's measured share only when no shift point is known) and releases 120 rpm under it (tokens' hysteresis, was 100); under `no_shift_cue` only the limiter lights it. Form unchanged. Goldens rewritten on lavapipe: all four (`AmgMbuxSupersport_01`..`04`: the red gate's start mark moves to 8,439 rpm). Crop pairs: `D:\FH6\dashes\amg_mbux_supersport\review\revs-adopt\`. Owed (spec 6.x form items, not done): the cap flare and grey past the limiter, the gear's shift cue. Penpot before/after board, Lead · Design's R0 and the six-lead panel are owed. Details: `HANDOVER.md`, "Car-aware revs adoption (2026-12-15)".
+
+### 2026-12-22 · The limiter look holds through a bounce
+Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The red gate reads `Signals::limiter_held`, so in the top gear, where only the limiter lights it, it no longer goes out and on with the bounce. The limiter still looks like the shift point here; its own look comes with part 2 of the limiter style. No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look`, part 2 of the limiter light (rev-limiter spec 6.4, points 4 to 7; Lead · Design, 2026-12-22 13:58 UTC: "R0 PASS, five times yes. No new board, code it."). Until now the shift and the limiter looked the same.
+- Shift: the ring round the gear, the frame's rim and the gear burn white, steady. The white is the AMG family's own shift colour, never the car brand's.
+- Limiter: both turn red, the slot between the walls and the rim fills with red dots, and one cell a side (27 x 34 px) flashes white-hot at the limiter mark. It follows the driver's limiter light: strobe, breath or steady. The gate's bar and ticks go out, its figures stay, in ink.
+- The tips of the walls burn deep orange, never red.
+- In the top gear nothing turns white, because there is no gear to shift to; the limiter shows as in the other gears.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\supersport\`, Penpot page "08 · Limiter look" (`0fb0b58c-a947-8078-8009-22c579893d43`).
+
+### 2026-12-22 · What the change panel found, fixed
+Branch `claude/limiter-look`. Six reviewers and a checker looked once at the car-aware revs and the limiter look; the 44 rows and what became of each are in `HANDOVER.md`, "Change panel: car-aware revs".
+- The tunnel is one picture (`tunnel.png`) instead of three plates and a dark overlay: a quarter less time on the card in every state. 98% of its pixels stay within 1 of 255 of the old frames; the rest, hairlines on the polished ribs, within 8.
+- The cell has the band's dots, lit and dark. The ring round the gear is 11 px wide. The rim's light sits in the middle of the frame's line, dies out over 130 px and lights the metal edge. The red band has no seams.
+- The red end of the scale has the GT 63's form, and the red zone shows on every car: where the shift point stands close to the last tick only its own tick is left out.
+- The walls rest where the engine's bounce peaks while the driver is on the throttle: a bouncing engine no longer flashes a wide field.
+- The gear strip shows no gear the car does not have.
+- Tests at the law's eight limiters, and four that step the dash through the shift point, the limiter, a bounce and a lift.
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Saira instead of Barlow Semi Condensed: 600 for the gear and the words, 500 for speed and figures; Saira Condensed 500 for the scale numerals, Saira Semi Condensed 600 for the live torque and power, which stand 6 px off their arcs' longest marks (their lean counted in; the marks are 9 px long instead of 13). The end value of an arc makes room for the live one, and the 10 to 13 of a high-revving car read as one number. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit).

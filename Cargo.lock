@@ -437,6 +437,7 @@ dependencies = [
  "thiserror",
  "tracing",
  "tracing-subscriber",
+ "wgpu",
 ]
 
 [[package]]
@@ -811,6 +812,9 @@ dependencies = [
 [[package]]
 name = "gpu-lock"
 version = "0.1.0"
+dependencies = [
+ "fh6-win",
+]
 
 [[package]]
 name = "half"
@@ -1609,6 +1613,7 @@ dependencies = [
  "fh6-kit",
  "fh6-osd",
  "image",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]

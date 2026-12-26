@@ -18,10 +18,12 @@ use crate::painter::Painter;
 use crate::palette::Palette;
 use crate::text::{FontId, Fonts};
 use crate::tokens::Tokens;
+use fh6_core::binnacle::DashFace;
 use fh6_core::config::{SafeZone, SHIFT_POINT_MAX, SHIFT_POINT_MIN};
-use fh6_core::fit::{clamp_anchor, FitView, ViewPlacement};
+use fh6_core::fit::{clamp_anchor, FitView, ViewPlacement, COCKPIT_ANCHOR};
 use fh6_core::shift_learn::LIMITER_ONLY_PCT;
 pub use fh6_core::shift_learn::{CarRevs, ShiftSource};
+use fh6_core::stencil::ref_to_target;
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
 
 /// Reference height of the authoring space (4K).
@@ -80,14 +82,34 @@ pub struct Layout {
     pub safe: Rect,
     /// Target size in pixels.
     pub target: (u32, u32),
+    /// The dash draws its compact layout: the car's opening is too small to read its full one in
+    /// (`docs/design/SCRIM_FIT.md` §2c). Only ever set for a dash whose binnacle row names one.
+    pub compact: bool,
 }
 
 impl Layout {
     /// The layout for `view` from the config: the view's anchor (authored at 4K), user scale
     /// (`ClusterScale` x the view's scale, 0.70–1.40), height offset (±240, local units) and
     /// safe zone, with the anchor clamped so the view's envelope never leaves the screen.
+    ///
+    /// This is the view's own place. A host that shows a catalog dash asks
+    /// `fh6_clusters::placement::layout` instead, which also knows the dashes that sit elsewhere.
     #[must_use]
     pub fn from_config(config: &AppConfig, tokens: &Tokens, view: View, target: (u32, u32)) -> Self {
+        Self::from_config_offset(config, tokens, view, target, Vec2::ZERO)
+    }
+
+    /// [`Layout::from_config`] with the view's anchor moved by `offset` (px at 4K, y down). The
+    /// move goes on top of the driver's own anchor and under their height offset and scale, and
+    /// the anchor is clamped after it, so the envelope still never leaves the screen.
+    #[must_use]
+    pub fn from_config_offset(
+        config: &AppConfig,
+        tokens: &Tokens,
+        view: View,
+        target: (u32, u32),
+        offset: Vec2,
+    ) -> Self {
         let (w, h) = (target.0.max(1) as f32, target.1.max(1) as f32);
         // v2 sizes are authored at user scale 1.0 (tokens); `CockpitScale` and `BonnetScale` are
         // v1 authoring multipliers and do not apply to kit clusters.
@@ -104,7 +126,10 @@ impl Layout {
             bottom_px: place.safe.bottom_px * k,
         };
         let (ax, ay) = clamp_anchor(
-            (place.anchor.0 * w / REF_WIDTH, place.anchor.1 * k),
+            (
+                (place.anchor.0 + offset.x) * w / REF_WIDTH,
+                (place.anchor.1 + offset.y) * k,
+            ),
             (envelope.min.x, envelope.min.y, envelope.max.x, envelope.max.y),
             scale,
             place.height_offset_px,
@@ -122,7 +147,66 @@ impl Layout {
                 vec2(w - safe.side_px, h - safe.bottom_px),
             ),
             target,
+            compact: false,
         }
+    }
+
+    /// This cockpit layout with the dash set into the car's own binnacle
+    /// ([`DashFace::in_binnacle`]). `None` where it keeps its own placement: another view, a car
+    /// with no fit, or a binnacle too small for the dash's figures.
+    ///
+    /// The driver's anchor, height and scale still move and size it from there (the scale about
+    /// the middle of the dash). What has to stay in the safe zone is what the dash lights, which
+    /// is smaller than the view's envelope.
+    #[must_use]
+    pub fn in_binnacle(&self, config: &AppConfig, face: &DashFace) -> Option<Self> {
+        if self.view != View::Cockpit {
+            return None;
+        }
+        let (k, dx) = ref_to_target(self.target);
+        let at = face.in_binnacle(config, self.safe.max.y / k)?;
+        let place = ViewPlacement::from_config(config, FitView::Cockpit);
+        let scale = at.scale * place.scale;
+        let (x0, y0, x1, y1) = face.marks;
+        let shrink = at.scale - scale;
+        let anchor = (
+            at.anchor.0 + 0.5 * (x0 + x1) * shrink + place.anchor.0 - COCKPIT_ANCHOR.0,
+            at.anchor.1 + 0.5 * (y0 + y1) * shrink + place.anchor.1 - COCKPIT_ANCHOR.1,
+        );
+        let (w, h) = (self.target.0.max(1) as f32, self.target.1.max(1) as f32);
+        let (ax, ay) = clamp_anchor(
+            (anchor.0 * k + dx, anchor.1 * k),
+            face.marks,
+            scale * k,
+            self.height_offset,
+            (w, h),
+            SafeZone {
+                side_px: self.safe.min.x,
+                top_px: self.safe.min.y,
+                bottom_px: h - self.safe.max.y,
+            },
+        );
+        Some(Self {
+            anchor: vec2(ax, ay),
+            scale: scale * k,
+            ..*self
+        })
+    }
+
+    /// The least plate that holds `face` drawn through this layout, with `carbon` px of it
+    /// showing all round: `(x0, y0, x1, y1)` in 4K reference px, for `ScrimFit::holding`.
+    #[must_use]
+    pub fn plate_box(&self, face: &DashFace, carbon: f32) -> (f32, f32, f32, f32) {
+        let (k, dx) = ref_to_target(self.target);
+        let (x0, y0, x1, y1) = face.marks;
+        let (lo, hi) = (self.to_target(vec2(x0, y0)), self.to_target(vec2(x1, y1)));
+        let edge = face.clear_px() + carbon;
+        (
+            (lo.x - dx) / k - edge,
+            lo.y / k - edge,
+            (hi.x - dx) / k + edge,
+            hi.y / k + edge,
+        )
     }
 
     /// A layout centred at `anchor` (target px) with `scale` px per local unit (tests, tools).
@@ -138,6 +222,7 @@ impl Layout {
             envelope: Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0),
             safe: Rect::from_points(vec2(160.0 * k, 0.0), vec2(target.0 as f32 - 160.0 * k, h - 40.0 * k)),
             target,
+            compact: false,
         }
     }
 
@@ -193,6 +278,7 @@ impl Gear {
 }
 
 pub use fh6_core::config::{LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
+pub use fh6_core::TripTotals;
 
 /// Telemetry decoded and smoothed for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -233,8 +319,12 @@ pub struct Signals {
     /// the latch's band leaves the limiter state several times a second, and any large part that
     /// followed `on_limiter` would flash with it (RL13). So the strobing piece keys on
     /// `on_limiter`, and everything else that changes on the limiter keys on this. It implies the
-    /// shift look, as the limiter state does.
+    /// shift look, as the limiter state does. Revs more than a bounce under the limiter
+    /// ([`BOUNCE_DEPTH`]) end it at once.
     pub limiter_held: bool,
+    /// The highest rpm since the limiter look began, in this gear; 0 while it does not hold. Read
+    /// it through [`Signals::light_rpm`].
+    pub limiter_peak_rpm: f32,
     /// Where [`Signals::shift_rpm`] comes from this frame: the car's profile, the global OSD
     /// shift point, the learned table, the known limiter alone, or today's fallback (car-aware revs,
     /// rev-limiter spec 5.5; [`fh6_core::shift_learn`]).
@@ -272,7 +362,55 @@ pub struct Signals {
     pub position: [f32; 3],
     /// Car ordinal.
     pub car_ordinal: i32,
+    /// The trip in this car so far: distance, driving time and peak power. The receive thread
+    /// counts it, also while no dash shows ([`fh6_core::trip`]); the host copies it here from the
+    /// frame's `trip`, and the smoother leaves it empty.
+    pub trip: TripTotals,
 }
+
+impl Signals {
+    /// Whether the dash's limiter light runs this frame in the driver's `style`
+    /// (`FrameInput::limiter_style`; the note under RL13). The strobe runs on
+    /// [`Signals::on_limiter`] itself, so it is lit on the limiter's first frame and gone with its
+    /// last. The breath and the steady light run on [`Signals::limiter_held`]: an engine that
+    /// bounces off its limiter neither starts the breath again nor switches the light off and on.
+    /// Feed a [`crate::StrobeClock`] or the dash's own clock with it. Everything on the dash that is
+    /// not the limiter light reads [`Signals::limiter_held`] in every style.
+    #[must_use]
+    pub fn limiter_light_on(&self, style: LimiterStyle) -> bool {
+        match style {
+            LimiterStyle::Strobe => self.on_limiter,
+            LimiterStyle::Breath | LimiterStyle::Steady => self.on_limiter || self.limiter_held,
+        }
+    }
+
+    /// Whether the shift look stays on although the revs dipped under the shift point: the engine
+    /// bounces off its limiter ([`Signals::limiter_held`]). Without this a shift strip would drop
+    /// to its build-up colours and back several times a second. Never with
+    /// [`Signals::no_shift_cue`].
+    #[must_use]
+    pub fn shift_look_holds(&self) -> bool {
+        self.limiter_held && !self.no_shift_cue
+    }
+
+    /// The revs as **light** shows them: the head of a ribbon, the outermost lit ring. They are
+    /// [`Signals::rpm`], and while the limiter look holds the highest point the engine reached
+    /// there, so the light does not jump back and forth with the bounce. Figures and hard
+    /// pointers show [`Signals::rpm`] itself.
+    #[must_use]
+    pub fn light_rpm(&self) -> f32 {
+        if self.limiter_held {
+            self.rpm.max(self.limiter_peak_rpm)
+        } else {
+            self.rpm
+        }
+    }
+}
+
+/// How far under its limiter a bouncing engine's revs still count as the bounce, as a share of the
+/// limiter: the deepest bounce the review runs is 8% (`fh6_clusters::review::REVS_BOUNCE_PHASES`).
+/// Lower revs are a lift, and everything [`Signals::limiter_held`] holds ends on that frame.
+pub const BOUNCE_DEPTH: f32 = 0.10;
 
 /// The limiter state comes on at this fraction of [`Signals::limiter_rpm`] (the shared fallback
 /// of the rev-limiter spec, S1 and risk 5: the 03 review state, 8,680 of 8,700, still strobes).
@@ -398,7 +536,9 @@ pub struct SignalSmoother {
     last_rpm: Option<f32>,
     limiter: LimiterLatch,
     limiter_hold: LimiterHold,
-    /// The car revs in use (taken on a gear or car change, or under the first stage).
+    limiter_peak: f32,
+    /// The car revs in use (taken on a gear or car change, under the first stage, or with the
+    /// race off).
     held_revs: Option<CarRevs>,
     last_gear: Option<Gear>,
     last_shift_rpm: f32,
@@ -422,6 +562,7 @@ impl SignalSmoother {
             last_rpm: None,
             limiter: LimiterLatch::default(),
             limiter_hold: LimiterHold::default(),
+            limiter_peak: 0.0,
             held_revs: None,
             last_gear: None,
             last_shift_rpm: 0.0,
@@ -440,7 +581,8 @@ impl SignalSmoother {
     /// `ShiftPointPct`; the global OSD `ShiftPointPct`; the learned point for this gear; 0.99 x
     /// a known limiter; today's tokens fraction x `EngineMaxRpm`. A shift point never sits above
     /// the limiter's entry threshold. New revs are taken on a gear change, a car change, or
-    /// while the rpm is under the first stage, so a mark never moves under the driver mid-pull.
+    /// while the rpm is under the first stage, so a mark never moves under the driver mid-pull;
+    /// with the race off (the OSD's live view) nobody is driving, and they are taken at once.
     pub fn update_with_revs(
         &mut self,
         data: &FH6TelemetryData,
@@ -461,7 +603,7 @@ impl SignalSmoother {
         self.last_rpm = Some(rpm);
         let gear = Gear::from_raw(data.gear);
         let shifted = self.last_gear.is_some_and(|last| last != gear);
-        let revs = self.adopt(revs, gear, rpm, tokens);
+        let revs = self.adopt(revs, gear, rpm, data.is_race_on == 1, tokens);
         // The OSD's shift point (`ShiftPointPct`, 0.80..1.00) overrides the tokens' value.
         let osd_pct = config
             .shift_point_pct
@@ -474,9 +616,15 @@ impl SignalSmoother {
             no_shift_cue,
         } = rev_thresholds(&revs, gear, data.engine_max_rpm, osd_pct, tokens.rev_stages.shift_pct);
         let on_limiter = self.limiter.update(rpm, limiter_rpm);
-        // Under the first stage no bounce is left to bridge: a rewind, a restart or a long lift.
-        let below_stages = rpm < finite_or(tokens.rev_stages.stage1, 0.75) * shift_rpm;
-        let limiter_held = self.limiter_hold.update(on_limiter, shifted || below_stages, dt);
+        // Deeper than a bounce there is none left to bridge: the driver lifts, a rewind, a restart.
+        let lifted = rpm < (1.0 - BOUNCE_DEPTH) * limiter_rpm;
+        let limiter_held = self.limiter_hold.update(on_limiter, shifted || lifted, dt);
+        // After a gear change made on the limiter the revs fall: no peak to keep.
+        self.limiter_peak = if limiter_held && !self.limiter_hold.falling {
+            self.limiter_peak.max(rpm)
+        } else {
+            0.0
+        };
         self.last_shift_rpm = shift_rpm;
         Signals {
             race_on: data.is_race_on == 1,
@@ -496,6 +644,7 @@ impl SignalSmoother {
             limiter_rpm,
             on_limiter,
             limiter_held,
+            limiter_peak_rpm: self.limiter_peak,
             shift_source,
             top_gear,
             no_shift_cue,
@@ -512,19 +661,22 @@ impl SignalSmoother {
             yaw_rate: f(data.angular_velocity_y),
             position: [f(data.position_x), f(data.position_y), f(data.position_z)],
             car_ordinal: data.car_ordinal,
+            trip: TripTotals::default(),
         }
     }
 
     /// The revs this frame uses: `offered` once it may be taken (spec 5.5 item 4: on a gear or
-    /// car change, or while the rpm is under the first stage), else the ones held.
-    fn adopt(&mut self, offered: &CarRevs, gear: Gear, rpm: f32, tokens: &Tokens) -> CarRevs {
+    /// car change, or while the rpm is under the first stage; at once when nobody is `driving`),
+    /// else the ones held.
+    fn adopt(&mut self, offered: &CarRevs, gear: Gear, rpm: f32, driving: bool, tokens: &Tokens) -> CarRevs {
         let gear_changed = self.last_gear != Some(gear);
         self.last_gear = Some(gear);
         let take = match &self.held_revs {
             None => true,
             Some(held) if held == offered => false,
             Some(held) => {
-                held.car_ordinal != offered.car_ordinal
+                !driving
+                    || held.car_ordinal != offered.car_ordinal
                     || gear_changed
                     || rpm < finite_or(tokens.rev_stages.stage1, 0.75) * self.last_shift_rpm
             }
@@ -633,14 +785,24 @@ impl Logo {
     /// The logo as a host hands it to the clusters for `zone`. For [`LogoZone::Name`] with a
     /// custom name, the brand's image and name are emptied (no allocation) and nothing is
     /// awaited, so every dash's fallback (image, else brand name, else custom name) reaches the
-    /// custom name. Without a custom name, or for the other options, only [`Logo::zone`] is set.
+    /// custom name. For [`LogoZone::Tjx`] the logo is a brand like any other to the clusters
+    /// ([`LogoZone::Brand`]), and the custom name is emptied: a dash that prints the driver's
+    /// name in a second place leaves that place empty beside TJX's own logo. Without a custom
+    /// name, or for the other options, only [`Logo::zone`] is set.
     #[must_use]
     pub fn with_zone(mut self, zone: LogoZone) -> Self {
         self.zone = zone;
-        if zone == LogoZone::Name && !self.custom_name.trim().is_empty() {
-            self.image = None;
-            self.brand_name.clear();
-            self.loading = false;
+        match zone {
+            LogoZone::Name if !self.custom_name.trim().is_empty() => {
+                self.image = None;
+                self.brand_name.clear();
+                self.loading = false;
+            }
+            LogoZone::Tjx => {
+                self.zone = LogoZone::Brand;
+                self.custom_name.clear();
+            }
+            LogoZone::Brand | LogoZone::Name | LogoZone::Both => {}
         }
         self
     }
@@ -666,7 +828,7 @@ pub struct FrameInput<'a> {
     pub signals: &'a Signals,
     /// Seconds since the previous frame.
     pub dt: f32,
-    /// Seconds since the cluster was created.
+    /// Seconds since the cluster went live: 0 while it waits for its pictures and letters.
     pub t: f32,
     /// Live config.
     pub config: &'a AppConfig,
@@ -690,6 +852,20 @@ pub struct FrameInput<'a> {
     /// show the 2 Hz breath for Steady until each moves to [`FrameInput::limiter_style`] in its
     /// own thread.
     pub reduced_flash: bool,
+}
+
+impl FrameInput<'_> {
+    /// This input for a dash that does not show yet ([`crate::Kit::awaiting`]): its time stands
+    /// still, so that what it does on its first frames, such as glass that grows in, begins when it
+    /// shows.
+    #[must_use]
+    pub fn held(self) -> Self {
+        Self {
+            dt: 0.0,
+            t: 0.0,
+            ..self
+        }
+    }
 }
 
 /// Resources a cluster may load when it is created.
@@ -787,6 +963,7 @@ pub fn find_entry(table: &'static [ClusterEntry], theme: ClusterTheme) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_core::binnacle::CARBON_PX;
 
     #[test]
     fn layout_from_config_scales_from_4k() {
@@ -799,6 +976,112 @@ mod tests {
         assert!((l1.scale * 2.0 - l4.scale).abs() < 1e-5);
         let p = l4.to_target(Vec2::ZERO);
         assert!((p - l4.anchor).length() < 1e-3);
+    }
+
+    /// Liquid Glass's bounds.
+    const FACE: DashFace = DashFace {
+        marks: (-696.0, -364.0, 697.0, 226.0),
+        least_scale: 0.52,
+        own_case: false,
+    };
+
+    /// A car whose fit has a 1265 x 388 opening (a Subaru Legacy's).
+    fn fitted() -> AppConfig {
+        let body = fh6_core::GaugeShape::round_rect(1290.0, 1577.0, 2550.0, 1965.0, 4.0);
+        AppConfig {
+            oem_gauge_shapes: fh6_core::Stencil::from_shapes(&[body]),
+            ..AppConfig::default()
+        }
+    }
+
+    /// The dash's marks on a 4K screen, in px, from a layout on any 16:9 target.
+    fn marks_4k(l: &Layout) -> Rect {
+        let up = 2160.0 / l.target.1 as f32;
+        let (x0, y0, x1, y1) = FACE.marks;
+        let r = l.transform().apply_rect(&Rect::from_points(vec2(x0, y0), vec2(x1, y1)));
+        Rect::from_points(r.min * up, r.max * up)
+    }
+
+    #[test]
+    fn a_fitted_car_takes_the_dash_into_its_binnacle_on_any_screen() {
+        let t = Tokens::default();
+        let cfg = fitted();
+        for target in [(3840, 2160), (1920, 1080), (2560, 1440)] {
+            let own = Layout::from_config(&cfg, &t, View::Cockpit, target);
+            let l = own.in_binnacle(&cfg, &FACE).expect("room for the dash");
+            let m = marks_4k(&l);
+            // The opening's 1260 px less 12 of glass and 20 of carbon a side, on the screen's
+            // centre line, with the same carbon over it.
+            assert!((m.width() - 1196.0).abs() < 0.1, "{target:?}: {m:?}");
+            assert!((m.center().x - 1920.0).abs() < 0.1, "{target:?}: {m:?}");
+            assert!((m.min.y - (1577.0 + 32.0)).abs() < 0.1, "{target:?}: {m:?}");
+            let (x0, y0, x1, y1) = l.plate_box(&FACE, CARBON_PX);
+            for (got, want) in [(x0, 1290.0), (y0, 1577.0), (x1, 2550.0), (y1, m.max.y + 32.0)] {
+                assert!((got - want).abs() < 0.1, "{target:?}: {got}, not {want}");
+            }
+            assert_eq!(l.envelope, own.envelope, "the dash's own space does not change");
+        }
+        // An ultrawide keeps the binnacle on its centre line, as the plate does.
+        let wide = Layout::from_config(&cfg, &t, View::Cockpit, (5120, 2160));
+        let wide = wide.in_binnacle(&cfg, &FACE).expect("room for the dash");
+        let m = marks_4k(&wide);
+        assert!((m.center().x - 2560.0).abs() < 0.1, "{m:?}");
+        let (x0, _, x1, _) = wide.plate_box(&FACE, CARBON_PX);
+        assert!((0.5 * (x0 + x1) - 1920.0).abs() < 0.1, "{x0} to {x1}");
+    }
+
+    #[test]
+    fn the_drivers_own_rows_still_move_and_size_a_dash_in_the_binnacle() {
+        let t = Tokens::default();
+        let at = |cfg: &AppConfig| {
+            let own = Layout::from_config(cfg, &t, View::Cockpit, (3840, 2160));
+            marks_4k(&own.in_binnacle(cfg, &FACE).expect("room for the dash"))
+        };
+        let rest = at(&fitted());
+        let moved = at(&AppConfig {
+            cockpit_anchor_x: 1950,
+            cockpit_anchor_y: 1825,
+            ..fitted()
+        });
+        assert!((moved.center() - rest.center() - vec2(30.0, -10.0)).length() < 0.1);
+        let smaller = at(&AppConfig {
+            cluster_scale: 0.8,
+            ..fitted()
+        });
+        assert!((smaller.width() / rest.width() - 0.8).abs() < 1e-3);
+        assert!(
+            (smaller.center() - rest.center()).length() < 0.1,
+            "it shrinks about its middle"
+        );
+        let raised = at(&AppConfig {
+            cockpit_height_offset_px: 100.0,
+            ..fitted()
+        });
+        assert!(raised.center().y < rest.center().y - 50.0);
+        // It never leaves the screen.
+        let low = at(&AppConfig {
+            cockpit_anchor_y: 2160,
+            ..fitted()
+        });
+        assert!(low.max.y <= 2160.0 - 40.0, "{low:?}");
+    }
+
+    #[test]
+    fn only_a_cockpit_with_a_fit_and_room_takes_the_dash_in() {
+        let t = Tokens::default();
+        let cfg = fitted();
+        for view in [View::Hood, View::Chase] {
+            let own = Layout::from_config(&cfg, &t, view, (3840, 2160));
+            assert_eq!(own.in_binnacle(&cfg, &FACE), None, "{view:?}");
+        }
+        let own = |cfg: &AppConfig| Layout::from_config(cfg, &t, View::Cockpit, (3840, 2160));
+        let bare = AppConfig::default();
+        assert_eq!(own(&bare).in_binnacle(&bare, &FACE), None, "no fit");
+        let small = AppConfig {
+            oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
+            ..AppConfig::default()
+        };
+        assert_eq!(own(&small).in_binnacle(&small, &FACE), None, "a GT-R's is too small");
     }
 
     #[test]
@@ -822,6 +1105,39 @@ mod tests {
         let ch = Layout::from_config(&cfg, &t, View::Chase, (3840, 2160));
         assert_eq!(ch.anchor, vec2(1700.0, 1900.0));
         assert!((ch.scale - 0.8).abs() < 1e-5, "chase HUD defaults to 0.8");
+    }
+
+    #[test]
+    fn an_offset_moves_the_anchor_under_the_drivers_own_settings() {
+        let t = Tokens::default();
+        let cfg = AppConfig {
+            cockpit_anchor_x: 1900,
+            cockpit_anchor_y: 1800,
+            cockpit_height_offset_px: 30.0,
+            cluster_scale: 0.9,
+            ..AppConfig::default()
+        };
+        for (target, k) in [((3840u32, 2160u32), 1.0), ((1920, 1080), 0.5)] {
+            let at = Layout::from_config(&cfg, &t, View::Cockpit, target);
+            assert_eq!(
+                Layout::from_config_offset(&cfg, &t, View::Cockpit, target, Vec2::ZERO),
+                at
+            );
+            let moved = Layout::from_config_offset(&cfg, &t, View::Cockpit, target, vec2(40.0, -240.0));
+            assert_eq!(moved.anchor, vec2(1940.0 * k, 1560.0 * k));
+            assert_eq!(
+                Layout {
+                    anchor: at.anchor,
+                    ..moved
+                },
+                at,
+                "only the anchor moves"
+            );
+        }
+        // A move that would leave the screen stops at its edge.
+        let gone = Layout::from_config_offset(&cfg, &t, View::Cockpit, (3840, 2160), vec2(9000.0, -9000.0));
+        assert!(gone.to_target(gone.envelope.min).y >= gone.safe.min.y - 0.01);
+        assert!(gone.to_target(gone.envelope.max).x <= gone.safe.max.x + 0.01);
     }
 
     #[test]
@@ -998,13 +1314,88 @@ mod tests {
         for hz in [60.0_f32, 120.0, 144.0] {
             let mut s = SignalSmoother::new();
             assert_eq!(limiter_frames(&mut s, 4, &[8690.0], hz), [(true, true)]);
-            // A lift that stays over the first stage.
-            let after = limiter_frames(&mut s, 4, &vec![7800.0; hz as usize], hz);
+            // A lift that stays within a bounce of the limiter.
+            let after = limiter_frames(&mut s, 4, &vec![7900.0; hz as usize], hz);
             assert!(after.iter().all(|f| !f.0));
             let held = after.iter().take_while(|f| f.1).count() as f32 / hz;
             assert!((held - LIMITER_HOLD_S).abs() <= 2.0 / hz, "{hz} Hz: held {held} s");
             assert!(!after[after.len() - 1].1, "{hz} Hz: and it stays off");
         }
+    }
+
+    #[test]
+    fn only_the_strobe_leaves_the_limiter_with_a_bounce() {
+        // A 5% bounce, eight times a second: the strobe's light goes with the limiter state, the
+        // breath and the steady light run through it.
+        let (t, cfg) = (Tokens::default(), AppConfig::default());
+        let mut s = SignalSmoother::new();
+        for i in 0..120 {
+            let cut = (i as f32 / 60.0 * 8.0).fract() >= 0.4;
+            let rpm = 8690.0 * if cut { 0.95 } else { 1.0 };
+            let data = FH6TelemetryData {
+                gear: 4,
+                ..packet(rpm, 8700.0)
+            };
+            let sig = s.update(&data, &cfg, &t, 1.0 / 60.0);
+            assert_eq!(sig.limiter_light_on(LimiterStyle::Strobe), sig.on_limiter, "frame {i}");
+            assert_eq!(sig.on_limiter, !cut, "frame {i}");
+            assert!(sig.limiter_light_on(LimiterStyle::Breath), "frame {i}");
+            assert!(sig.limiter_light_on(LimiterStyle::Steady), "frame {i}");
+        }
+        assert!(!Signals::default().limiter_light_on(LimiterStyle::Steady));
+    }
+
+    /// One 60 Hz frame at `rpm` in `gear`, on a car with its limiter at 8,700.
+    fn at(s: &mut SignalSmoother, gear: u8, rpm: f32) -> Signals {
+        let data = FH6TelemetryData {
+            gear,
+            ..packet(rpm, 8700.0)
+        };
+        s.update(&data, &AppConfig::default(), &Tokens::default(), 1.0 / 60.0)
+    }
+
+    #[test]
+    fn light_that_shows_the_revs_stays_at_the_peak_of_a_bounce() {
+        let mut s = SignalSmoother::new();
+        // Under the limiter the light shows the revs as they are.
+        assert_eq!(at(&mut s, 4, 8000.0).light_rpm(), 8000.0);
+        let mut peak = 0.0_f32;
+        for i in 0..60 {
+            let cut = (i as f32 / 60.0 * 8.0).fract() >= 0.4;
+            let rpm = if cut { 8000.0 } else { 8600.0 + i as f32 };
+            let sig = at(&mut s, 4, rpm);
+            peak = peak.max(rpm);
+            assert_eq!((sig.rpm, sig.light_rpm()), (rpm, peak), "frame {i}");
+        }
+        // Lifting: the light goes with the revs on the frame that ends the look.
+        let sig = at(&mut s, 4, 7700.0);
+        assert_eq!((sig.limiter_held, sig.light_rpm()), (false, 7700.0));
+        // A gear change made on the limiter: the light falls with the revs, although the limiter
+        // state is still on for a moment.
+        at(&mut s, 4, 8690.0);
+        let sig = at(&mut s, 5, 8600.0);
+        assert_eq!((sig.limiter_held, sig.light_rpm()), (true, 8600.0));
+    }
+
+    #[test]
+    fn the_shift_look_stays_through_a_bounce_and_goes_when_the_driver_lifts() {
+        let mut s = SignalSmoother::new();
+        // Under the limiter nothing holds, past the shift point or not.
+        assert!(!at(&mut s, 4, 8000.0).shift_look_holds());
+        for i in 0..60 {
+            let cut = (i as f32 / 60.0 * 8.0).fract() >= 0.4;
+            let sig = at(&mut s, 4, 8690.0 * if cut { 0.92 } else { 1.0 });
+            assert!(sig.shift_look_holds(), "frame {i}");
+        }
+        // Lifting: the revs fall through the bounce's depth, long before the half second is over.
+        let sig = at(&mut s, 4, 0.89 * 8700.0);
+        assert!(!sig.limiter_held && !sig.shift_look_holds());
+        // No gear left to shift to: the limiter look holds, the shift look never shows.
+        let top = Signals {
+            no_shift_cue: true,
+            ..at(&mut s, 4, 8690.0)
+        };
+        assert!(top.limiter_held && !top.shift_look_holds());
     }
 
     #[test]
@@ -1028,11 +1419,14 @@ mod tests {
     }
 
     #[test]
-    fn the_limiter_look_ends_under_the_first_stage() {
-        // A rewind or a restart from the limiter: no limiter look at 3,000 rpm.
-        let mut s = SignalSmoother::new();
-        limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
-        assert_eq!(limiter_frames(&mut s, 4, &[3000.0], 60.0), [(false, false)]);
+    fn the_limiter_look_ends_on_the_frame_the_revs_leave_the_bounce() {
+        // 9.5% under the limiter is still a bounce; 10.5% is a lift, and 3,000 rpm a rewind or a
+        // restart from the limiter.
+        for (rpm, held) in [(0.905 * 8700.0, true), (0.895 * 8700.0, false), (3000.0, false)] {
+            let mut s = SignalSmoother::new();
+            limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
+            assert_eq!(limiter_frames(&mut s, 4, &[rpm], 60.0), [(false, held)], "{rpm}");
+        }
     }
 
     #[test]
@@ -1329,6 +1723,33 @@ mod tests {
         step(&mut s, 8_000.0, 2, &none);
         let low = step(&mut s, 3_000.0, 2, &learnt);
         assert_eq!(low.shift_source, ShiftSource::Learned);
+    }
+
+    #[test]
+    fn new_revs_show_at_once_when_nobody_is_driving() {
+        // The OSD's live view (race off): a change in the Revs rows shows on the next frame.
+        let (t, cfg, car) = (Tokens::default(), AppConfig::default(), 3667);
+        let revs = |limiter: f32| CarRevs {
+            car_ordinal: car,
+            overrides: RevOverrides {
+                limiter_rpm: Some(limiter),
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        let frame = |race_on: i32| FH6TelemetryData {
+            is_race_on: race_on,
+            ..geared(8_000.0, 9_000.0, 3, car)
+        };
+        for (race_on, limiter_rpm) in [(0, 7_800.0), (1, 9_000.0)] {
+            let mut s = SignalSmoother::new();
+            s.update_with_revs(&frame(race_on), &cfg, &t, &revs(9_000.0), 0.016);
+            let next = s.update_with_revs(&frame(race_on), &cfg, &t, &revs(7_800.0), 0.016);
+            assert_eq!(
+                next.limiter_rpm, limiter_rpm,
+                "race flag {race_on}, same gear, high revs"
+            );
+        }
     }
 
     #[test]

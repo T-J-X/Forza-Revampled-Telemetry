@@ -22,11 +22,9 @@
 //! Every step is cached in the forge scratch by fingerprint. The 4K masters are copied to the
 //! Drive masters folder when it is mounted.
 use crate::blender;
-use crate::comfy::Comfy;
 use crate::ctx::Ctx;
-use crate::error::{io_err, tool_err, Result};
-use crate::hero::sdxl::{self, Job};
-use crate::hero::texture::Models;
+use crate::error::{io_err, Result};
+use crate::hero::texture::{self, Recipe};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use crate::procedural::Rng;
@@ -34,7 +32,6 @@ use serde_json::json;
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/liquid_glass";
@@ -71,6 +68,13 @@ const PLATE_PROMPT: &str = "360 degree panorama of the inside of a large dark au
 const PLATE_NEGATIVE: &str = "people, car, text, logo, watermark, bright window, daylight, frame, border, \
     vignette, cartoon, illustration, blurry, jpeg artifacts";
 const PLATE_SEED: u64 = 77_203;
+/// The panorama for [`texture::make_panorama`].
+const PLATE: Recipe = Recipe {
+    name: "studio_plate",
+    prompt: PLATE_PROMPT,
+    negative: PLATE_NEGATIVE,
+    seed: PLATE_SEED,
+};
 /// Plate size (2:1).
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama: its ceiling lights show in the rounded edges as
@@ -337,10 +341,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut master_rows = Vec::new();
 
     // 1. ComfyUI: the studio plate (the picture on Blender's cyclorama).
-    let plate_path = studio_plate(ctx, &scratch)?;
+    let plate_path = texture::make_panorama(&ctx.paths, &PLATE, PLATE_SIZE.0, &scratch)?;
     let plate_kb = std::fs::metadata(&plate_path).map_or(0, |m| m.len() / 1024);
     rows.push(format!(
-        "| (no runtime file: baked into `studio_env.png`) | studio panorama, seamless left to right | {}x{} | {plate_kb} KB (master) | comfyui:liquid_glass::studio_plate (SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam column repainted at denoise 0.55, 4x-UltraSharp) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the picture on the cyclorama of the Blender studio: the ceiling lights, walls and floor that the glass rims mirror. Master `studio_plate_master.png` |",
+        "| (no runtime file: baked into `studio_env.png`) | studio panorama, seamless left to right | {}x{} | {plate_kb} KB (master) | comfyui:liquid_glass::studio_plate (SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 30 steps cfg 6, seam column repainted at denoise 0.55, 4x-UltraSharp) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the picture on the cyclorama of the Blender studio: the ceiling lights, walls and floor that the glass rims mirror. Master `studio_plate_master.png` |",
         PLATE_SIZE.0, PLATE_SIZE.1,
     ));
     copy_master(
@@ -717,78 +721,6 @@ fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
-/// Generates the studio panorama: txt2img near 1 MP, roll by half the width, repaint the seam
-/// column, 4x upscale, resize to [`PLATE_SIZE`].
-fn studio_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
-    let out = scratch.join("studio_plate.png");
-    let mut job = Job::new(PLATE_PROMPT, PLATE_NEGATIVE, PLATE_SEED);
-    job.size = (1408, 704);
-    job.steps = 32;
-    job.prefix = "fh6_liquid_glass_plate".into();
-    let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
-    let fp = fingerprint(&[graph.as_bytes(), b"x-seam v1"]);
-    let fp_path = out.with_extension("fp");
-    if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
-        println!("  = comfyui studio plate (fresh)");
-        return Ok(out);
-    }
-    println!("  comfyui studio plate (SDXL, {}x{})", PLATE_SIZE.0, PLATE_SIZE.1);
-    let c = Comfy::connect(&ctx.paths)?;
-    let models = Models::probe(&c);
-    job.refiner = models.refiner.clone().map(|m| (m, 0.8));
-    let decode = |bytes: Vec<Vec<u8>>, what: &str| -> Result<Img> {
-        let b = bytes
-            .into_iter()
-            .next()
-            .ok_or_else(|| tool_err("comfyui", format!("{what}: no image")))?;
-        let tmp = scratch.join(format!("{what}.png"));
-        img::write_file(&tmp, &b)?;
-        img::load(&tmp)
-    };
-    let base = decode(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, "plate_base")?.to_channels(3);
-    // Move the left/right seam to the middle column and repaint a band round it.
-    let (w, h) = (base.w, base.h);
-    let rolled = Img::from_fn(w, h, 3, |x, y| {
-        let sx = (x + w / 2) % w;
-        [base.get(sx, y, 0), base.get(sx, y, 1), base.get(sx, y, 2), 1.0]
-    });
-    let mask = Img::from_fn(w, h, 3, |x, _| {
-        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * 0.06);
-        let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
-        [v, v, v, 1.0]
-    });
-    let up = c.upload_image("fh6_lg_plate_rolled.png", &img::encode_png(&rolled, false, true)?)?;
-    let mk = c.upload_image("fh6_lg_plate_seam.png", &img::encode_png(&mask, false, false)?)?;
-    let mut seam = job.clone();
-    seam.init = Some((up, 0.55));
-    seam.mask = Some(mk);
-    seam.upscale = Some(crate::paths::UPSCALER.into());
-    seam.prefix = "fh6_liquid_glass_plate_seam".into();
-    let big = decode(
-        c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?,
-        "plate_seam",
-    )?
-    .to_channels(3);
-    c.free();
-    let plate = big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false);
-    // A last guard on the outer seam: cross-fade the edge columns with the half-shifted copy.
-    let (pw, ph) = (plate.w, plate.h);
-    let band = pw as f32 * 0.02;
-    let guarded = Img::from_fn(pw, ph, 3, |x, y| {
-        let d = (x as f32 + 0.5).min(pw as f32 - x as f32 - 0.5);
-        let k = img::smoothstep(0.0, band, d);
-        let sx = (x + pw / 2) % pw;
-        let mut px = [0.0_f32; 4];
-        for (ch, v) in px.iter_mut().enumerate().take(3) {
-            *v = plate.get(x, y, ch) * k + plate.get(sx, y, ch) * (1.0 - k);
-        }
-        px
-    });
-    img::save_png(&guarded, &out, false, true)?;
-    img::write_file(&fp_path, fp.as_bytes())?;
-    Ok(out)
-}
-
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
@@ -856,6 +788,85 @@ fn sample_cube(faces: &[Img], d: [f32; 3]) -> [f32; 3] {
     ]
 }
 
+/// Outputs of [`render_studio_env`]: the 16-bit linear octahedral master, the sRGB 8-bit
+/// runtime copy, and the six rendered cube face EXR paths.
+pub(crate) struct StudioEnvOutputs {
+    pub env_master: Img,
+    pub env_runtime: Img,
+    pub face_paths: Vec<(&'static str, PathBuf)>,
+    pub generator: String,
+}
+
+/// Renders a bespoke six-face Blender studio environment around a 2:1 `plate_path` panorama
+/// using [`STUDIO`], resampled into an octahedral map (`master_size`² 16-bit linear master +
+/// `runtime_size`² sRGB runtime) cleared within 44° of the viewer.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_studio_env(
+    paths: &crate::paths::Paths,
+    tag: &str,
+    plate_path: &Path,
+    plate_radiance: f32,
+    seed: u64,
+    face_size: usize,
+    samples: u32,
+    master_size: usize,
+    runtime_size: usize,
+    scratch: &Path,
+) -> Result<StudioEnvOutputs> {
+    std::fs::create_dir_all(scratch).map_err(|e| io_err(scratch, e))?;
+    let soft_plate = soften_plate(plate_path, scratch)?;
+    let params = json!({
+        "out": scratch.to_string_lossy(),
+        "seed": seed,
+        "size": face_size,
+        "fov": FACE_FOV_DEG,
+        "samples": samples,
+        "plate": soft_plate.to_string_lossy(),
+        "plate_radiance": plate_radiance,
+        "panels": PANELS.iter().map(|p| json!({
+            "name": p.name, "c": p.c, "tx": p.tx, "ty": p.ty, "half": p.half,
+            "radiance": p.radiance, "soft": p.soft, "grid": p.grid,
+        })).collect::<Vec<_>>(),
+        "ring": json!({
+            "elev_deg": RING_ELEV_DEG, "base": RING_BASE, "key": RING_KEY, "far": RING_FAR,
+            "key_az": RING_KEY_AZ_DEG, "far_az": RING_FAR_AZ_DEG, "power": RING_POWER,
+        }),
+        "faces": FACES.iter().map(|(n, f, u)| json!([n, f, u])).collect::<Vec<_>>(),
+    });
+    let plate_bytes = crate::ctx::read(&soft_plate)?;
+    let fp = fingerprint(&[STUDIO.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
+    let fp_path = scratch.join("studio.fp");
+    let faces_exist = FACES
+        .iter()
+        .all(|(n, _, _)| scratch.join(format!("studio_{n}.exr")).is_file());
+    if !(faces_exist && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp)) {
+        blender::run(paths, tag, STUDIO, &params)?;
+        img::write_file(&fp_path, fp.as_bytes())?;
+    }
+    let mut face_paths = Vec::with_capacity(FACES.len());
+    let mut faces = Vec::with_capacity(FACES.len());
+    for (name, _, _) in FACES {
+        let path = scratch.join(format!("studio_{name}.exr"));
+        faces.push(img::load_exr(&path)?.to_channels(3));
+        face_paths.push((name, path));
+    }
+    let env_master = environment_sized(&faces, master_size);
+    let env_runtime = encode_env(&env_master.resize(runtime_size, runtime_size, false));
+    let generator = format!(
+        "blender:liquid_glass::STUDIO (Cycles, 6 faces {face_size} px, fov {FACE_FOV_DEG}°, {samples} samples, seed={seed}): \
+         horizon ring 0..{RING_ELEV_DEG}°, key strip 74x9° radiance 8, strip 105x7° radiance 4.7, \
+         cyclorama with softened ComfyUI plate (sigma {PLATE_SOFTEN_PX} px) at radiance {plate_radiance}; \
+         resampled to octahedral ({master_size}² master / {runtime_size}² runtime), cleared within {}° of viewer",
+        VIEWER_CLEAR.0
+    );
+    Ok(StudioEnvOutputs {
+        env_master,
+        env_runtime,
+        face_paths,
+        generator,
+    })
+}
+
 /// The runtime environment map: [`environment`]'s linear values sRGB-encoded for 8 bits.
 fn encode_env(env: &Img) -> Img {
     let mut out = env.clone();
@@ -868,7 +879,10 @@ fn encode_env(env: &Img) -> Img {
 /// Resamples the cube faces into the octahedral map (2x2 supersampled), clears the cone round
 /// the viewer and stores linear radiance / [`ENV_RANGE`], clamped to 0..1.
 fn environment(faces: &[Img]) -> Img {
-    let n = ENV_SIZE;
+    environment_sized(faces, ENV_SIZE)
+}
+
+fn environment_sized(faces: &[Img], n: usize) -> Img {
     let (clear0, clear1) = (VIEWER_CLEAR.0.to_radians().cos(), VIEWER_CLEAR.1.to_radians().cos());
     Img::from_fn(n, n, 3, |x, y| {
         let mut acc = [0.0_f32; 3];

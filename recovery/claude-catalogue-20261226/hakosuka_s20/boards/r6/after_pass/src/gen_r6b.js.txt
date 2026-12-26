@@ -1,0 +1,109 @@
+// HakosukaS20 board r6: print, windows, pointers and lamps as SVG layers (4K). compose_r6.py adds the cowls,
+// the cone with the mirrored print and the lamp light in linear light.
+// node gen_r6.js OUT  ->  OUT/<state>.face.svg, .lit.svg, .move.svg
+const fs=require('fs'), P=require('./print.js'); const {F2,pol,numeral,hang,layout,grey,enc}=P; const OUT=process.argv[2];
+const T=110, H=26.7, W=0.8; let INK=0.45;                       // tick radius, numeral height, extra stroke, print level
+const TACH=[1610,1815], SPEEDO=[2230,1815], SM=[[1280,1729],[1280,1901],[2560,1729],[2560,1901]];
+const BAY={x:1871,y:1686,w:98,h:218}, JEWEL=[TACH[0]+51,TACH[1]+78];
+const lin=(r,g,b)=>'#'+[r,g,b].map(v=>enc(v).toString(16).padStart(2,'0')).join('');
+const ink=l=>lin(l*1.012,l,l*.965);
+const YEL=[1.07,.714,.014], RED=[.479,.0176,.0222], sc=(c,k)=>lin(...c.map(v=>v*k));
+let YK=1; const YREST=.42, RREST=.62, SHIFT=8439, LIMIT=8700, MAXR=10000;
+const B0=97, B1=T;                                          // the band: 13 px, the ticks run through it
+const S={
+ '01_rest':{rpm:900,mph:0,gear:'N',odo:'04512',trip:[0,0,7,6.0],sm:[0,.02,.35,.68]},
+ '02_cruise':{rpm:5200,mph:118,gear:'4',odo:'04524',trip:[0,1,9,4.0],sm:[.08,.33,.44,.68]},
+ '02a_build_up':{rpm:8300,mph:146,gear:'5',odo:'04539',trip:[0,3,3,8.45],sm:[.36,.68,.57,.65]},
+ '02b_shift':{rpm:8500,mph:149,gear:'5',odo:'04539',trip:[0,3,3,9.2],sm:[.40,.67,.57,.65],shift:1},
+ '03_limiter_on':{rpm:8680,mph:152,gear:'5',odo:'04539',trip:[0,3,4,0.0],sm:[.42,.66,.58,.65],shift:1,lim:'on'},
+ '03c_limiter_off':{rpm:8680,mph:152,gear:'5',odo:'04539',trip:[0,3,4,0.0],sm:[.42,.66,.58,.65],shift:1,lim:'off'},
+ '03b_limiter_no_strobe':{rpm:8680,mph:152,gear:'5',odo:'04539',trip:[0,3,4,0.0],sm:[.42,.66,.58,.65],shift:1,lim:'steady'},
+ '04_drift_handbrake':{rpm:7100,mph:74,gear:'3',odo:'04546',trip:[0,4,1,8.2],sm:[-.58,.12,.74,.63],brake:1},
+};
+const FACES={mph:{max:160,big:20,small:10,yel:62,red:121,unit:'MPH'},kmh:{max:240,big:20,small:10,yel:100,red:195,unit:'Km/h'},
+ mph2:{max:320,big:40,small:20,yel:124,red:242,unit:'MPH'},kmh2:{max:480,big:40,small:20,yel:200,red:390,unit:'Km/h'}};
+const tachA=(r,m=MAXR)=>-125+250*r/m, spA=(v,f)=>-135+270*v/f.max;
+const ln=(x0,y0,x1,y1,c,w,e='')=>`<line x1="${F2(x0)}" y1="${F2(y0)}" x2="${F2(x1)}" y2="${F2(y1)}" stroke="${c}" stroke-width="${F2(w)}"${e}/>`;
+const txt=(x,y,s,cap,wt,c,e='',fam='Barlow Condensed')=>`<text x="${F2(x)}" y="${F2(y+cap/2)}" font-family="${fam}" font-weight="${wt}" font-size="${F2(cap/.7)}" fill="${c}" text-anchor="middle"${e}>${s}</text>`;
+function band(cx,cy,r0,r1,a0,a1,c,e=''){const [ax,ay]=pol(cx,cy,r1,a0),[bx,by]=pol(cx,cy,r1,a1),[dx,dy]=pol(cx,cy,r0,a1),[ex,ey]=pol(cx,cy,r0,a0),g=a1-a0>180?1:0;return `<path d="M${F2(ax)},${F2(ay)}A${r1} ${r1} 0 ${g} 1 ${F2(bx)},${F2(by)}L${F2(dx)},${F2(dy)}A${r0} ${r0} 0 ${g} 0 ${F2(ex)},${F2(ey)}Z" fill="${c}"${e}/>`;}
+const tick=(cx,cy,a,big,edge)=>{const r0=big?.786*T:.855*T,w=(big?.026:.0126)*T+W+.65,[x0,y0]=pol(cx,cy,r0,a),[x1,y1]=pol(cx,cy,T,a);return (edge?ln(x0,y0,x1,y1,grey(.006),w+2.4):'')+ln(x0,y0,x1,y1,ink(INK),w);};
+const num=(cx,cy,n,a,h=H)=>{const q=hang(n,a,h,1.075*T,W),[x,y]=pol(cx,cy,q.r,a);return numeral(n,x,y,h,ink(INK),W);};
+const lens=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r+1.6}" fill="${grey(.004)}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c[0]}"/><circle cx="${F2(x+r*.12)}" cy="${F2(y+r*.18)}" r="${F2(r*.68)}" fill="${c[1]}"/><path d="M${F2(x-r*.62)},${F2(y-r*.28)}A${F2(r*.68)} ${F2(r*.68)} 0 0 1 ${F2(x-r*.1)},${F2(y-r*.67)}" fill="none" stroke="${grey(.11)}" stroke-width="${F2(r*.14)}" stroke-linecap="round"/>`;
+const screw=(x,y,a)=>{const r=.06*T;let o=`<circle cx="${F2(x+1.5)}" cy="${F2(y+2)}" r="${F2(r+.6)}" fill="#000" fill-opacity=".55"/><circle cx="${x}" cy="${y}" r="${F2(r)}" fill="${grey(.013)}"/><circle cx="${F2(x-.6)}" cy="${F2(y-.8)}" r="${F2(r*.78)}" fill="${grey(.021)}"/>`;
+ for(const k of [0,90]){const [ax,ay]=pol(x,y,r*.56,a+k),[bx,by]=pol(x,y,-r*.56,a+k);o+=ln(ax,ay,bx,by,'#000',1.9,' stroke-linecap="round"');} return o;};
+// a counter window: a hole in the sheet with a soft rolled edge, never a frame
+function well(cx,cy,w,h,inner){const x=cx-w/2,y=cy-h/2,r=.06*T;
+ return `<rect x="${F2(x-2.6)}" y="${F2(y-2.6)}" width="${F2(w+5.2)}" height="${F2(h+5.2)}" rx="${F2(r+2.6)}" fill="url(#roll)"/><rect x="${F2(x-.4)}" y="${F2(y-.4)}" width="${F2(w+.8)}" height="${F2(h+.8)}" rx="${F2(r)}" fill="${grey(.0012)}"/>${inner}<rect x="${F2(x)}" y="${F2(y)}" width="${F2(w)}" height="${F2(h)}" rx="${F2(r)}" fill="url(#wellShade)"/>`;}
+const FIG=(x,y,s,cap,c)=>txt(x,y,s,cap,700,c,` stroke="${c}" stroke-width=".7"`,'Barlow Semi Condensed');
+function wheel(x,y,w,h,v,cap,c,id){ // v may lie between two figures: the wheel turns upwards
+ const lo=Math.floor(v),f=v-lo,p=cap*1.72; let o=`<clipPath id="${id}"><rect x="${F2(x-w/2)}" y="${F2(y-h/2)}" width="${F2(w)}" height="${F2(h)}"/></clipPath><rect x="${F2(x-w/2)}" y="${F2(y-h/2)}" width="${F2(w)}" height="${F2(h)}" fill="url(#drum)"/><g clip-path="url(#${id})">`;
+ for(const k of [-1,0,1,2]) o+=FIG(x,y+(k-f)*p,String(((lo+k)%10+10)%10),cap,c); return o+'</g>';}
+function counters(cx,cy,st){const w1=.86*T,h1=.29*T,y1=cy-.35*T,w2=.89*T,h2=.33*T,y2=cy+.405*T,c=lin(.93,.915,.88),y=lin(.98,.68,.04); let a='',b='';
+ for(let i=0;i<4;i++) a+=wheel(cx+(i-1.5)*.243*w1,y1+.5,.148*w1,h1*.74,st.trip[i],17.9,i===3?y:c,'t'+i);
+ for(let i=0;i<3;i++) a+=`<rect x="${F2(cx+(i-1)*.243*w1-.042*w1)}" y="${F2(y1-h1*.40)}" width="${F2(.084*w1)}" height="${F2(h1*.78)}" fill="url(#plate)"/>`;
+ for(let i=0;i<5;i++) b+=wheel(cx+(i-2)*.18*w2,y2+.5,.166*w2,h2*.74,+st.odo[i],19.6,c,'o'+i);
+ for(let i=0;i<4;i++) b+=ln(cx+(i-1.5)*.18*w2,y2-h2*.29,cx+(i-1.5)*.18*w2,y2+h2*.31,ink(.34),1.3);
+ return well(cx,y1,w1,h1,a)+well(cx,y2,w2,h2,b);}
+const DEFS=`<defs><linearGradient id="roll" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${grey(.0015)}"/><stop offset=".45" stop-color="${grey(.005)}"/><stop offset="1" stop-color="${grey(.030)}"/></linearGradient>
+<linearGradient id="wellShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".92"/><stop offset=".2" stop-color="#000" stop-opacity=".25"/><stop offset=".34" stop-color="#000" stop-opacity="0"/><stop offset=".74" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></linearGradient>
+<linearGradient id="drum" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${grey(.002)}"/><stop offset=".42" stop-color="${grey(.016)}"/><stop offset=".6" stop-color="${grey(.012)}"/><stop offset="1" stop-color="${grey(.002)}"/></linearGradient>
+<linearGradient id="plate" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${grey(.050)}"/><stop offset=".55" stop-color="${grey(.031)}"/><stop offset="1" stop-color="${grey(.012)}"/></linearGradient>
+<linearGradient id="gearDrum" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".3" stop-color="${grey(.007)}"/><stop offset=".6" stop-color="${grey(.006)}"/><stop offset="1" stop-color="#000"/></linearGradient>
+<radialGradient id="gearLamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${lin(1,.70,.20)}"/><stop offset=".36" stop-color="${lin(1,.53,.07)}"/><stop offset=".62" stop-color="${lin(.86,.33,.022)}" stop-opacity=".72"/><stop offset=".84" stop-color="${lin(.6,.18,.010)}" stop-opacity=".22"/><stop offset="1" stop-color="${lin(.4,.10,.005)}" stop-opacity="0"/></radialGradient><linearGradient id="gearShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset=".20" stop-color="#000" stop-opacity=".34"/><stop offset=".42" stop-color="#000" stop-opacity="0"/><stop offset=".60" stop-color="#000" stop-opacity="0"/><stop offset=".80" stop-color="#000" stop-opacity=".30"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient><clipPath id="gearClip"><rect x="${BAY.x+6}" y="${BAY.y+6}" width="${BAY.w-12}" height="${BAY.h-12}" rx="5"/></clipPath>
+<radialGradient id="jOn" cx=".47" cy=".45" r=".56"><stop offset="0" stop-color="#FFFFFB"/><stop offset=".68" stop-color="#FFF6DE"/><stop offset="1" stop-color="#F3C98A"/></radialGradient>
+<filter id="b3" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="2.4"/></filter><filter id="b5" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="5"/></filter></defs>`;
+function tachFace(o){const [cx,cy]=TACH; const s=o.shift_rpm??SHIFT,M=o.maxr??MAXR,k=M/MAXR,A=r=>tachA(r,M); let q='';
+ q+=band(cx,cy,B0,B1,A(s-500*k),A(s),sc(YEL,YREST*YK))+band(cx,cy,B0,B1,A(s),A(M),sc(RED,RREST*YK));
+ for(let i=0;i<=20;i++) q+=tick(cx,cy,tachA(i*500),i%2===0,i*500*k>=s-500*k); for(let i=0;i<=10;i++) q+=num(cx,cy,String(i*10*k),tachA(i*1000));
+ q+=numeral('X100',cx,cy+.49*T,.136*T,ink(INK),W*.9)+numeral('RPM',cx,cy+.79*T,.168*T,ink(INK),W);
+ q+=txt(cx-.31*T,cy+1.055*T,'BRAKE',12.4,600,ink(INK))+txt(cx+.31*T,cy+1.055*T,'BEAM',12.4,600,ink(INK));
+ q+=lens(cx-.31*T,cy+1.265*T,9.6,[lin(.022,.0012,.0012),lin(.034,.0016,.0014)])+lens(cx+.31*T,cy+1.265*T,9.6,[lin(.0012,.006,.022),lin(.0015,.009,.036)]);
+ q+=screw(cx-.51*T,cy-.06*T,28)+screw(cx+.51*T,cy-.06*T,64);
+ return q;}
+function speedFace(f,st){const [cx,cy]=SPEEDO,A=v=>spA(v,f); let q='';
+ q+=band(cx,cy,B0,B1,A(f.yel),A(f.red),sc(YEL,YREST*YK))+band(cx,cy,B0,B1,A(f.red),A(f.max),sc(RED,RREST*YK));
+ for(let v=0;v<=f.max;v+=f.small) q+=tick(cx,cy,A(v),v%f.big===0,v>=f.yel); for(let v=0;v<=f.max;v+=f.big) q+=num(cx,cy,String(v),A(v));
+ {const a=A(0),d=.058*T,ux=Math.sin(a*Math.PI/180),uy=-Math.cos(a*Math.PI/180),nx=-uy,ny=ux; q+=ln(cx+ux*.863*T+nx*d,cy+uy*.863*T+ny*d,cx+ux*T+nx*d,cy+uy*T+ny*d,ink(INK),.0126*T+W+.2);} // the thin line beside the 0
+ q+=counters(cx,cy,st);
+ q+=f.unit==='MPH'?numeral('MPH',cx,cy+.76*T,.157*T,ink(INK),W):txt(cx,cy+.76*T,'Km/h',.165*T,400,ink(INK),' letter-spacing=".6"');
+ q+=txt(cx,cy+1.055*T,'CHG',12.4,600,ink(INK))+lens(cx,cy+1.24*T,8.3,[lin(.022,.0012,.0012),lin(.034,.0016,.0014)]);
+ q+=screw(cx-.51*T,cy-.06*T,12)+screw(cx+.51*T,cy-.06*T,50); return q;}
+// small gauge: the pivot lies under a raised plate, the figures stand outside the ticks
+const SP=48, ST=60, SH=17.5, SA=23; const LAB=[['−','0','+','AMP'],['0','3','6','OIL'],['50','90','130','TEMP'],['E','½','F','FUEL']];
+const plateD=(cx,cy)=>`M${F2(cx-50)},${F2(cy+3)}Q${cx},${F2(cy+41)} ${F2(cx+50)},${F2(cy+3)}A55 55 0 0 1 ${F2(cx-50)},${F2(cy+3)}Z`;
+function smallFace(i){const [cx,cy]=SM[i],py=cy+SP; let q='';
+ [-SA,0,SA].forEach((a,k)=>{const [x0,y0]=pol(cx,py,ST*(k===1?.78:.74),a),[x1,y1]=pol(cx,py,ST,a); q+=ln(x0,y0,x1,y1,ink(INK),k===1?2.4:3.6);
+  const s=LAB[i][k],aa=k===1?a:a*1.14,[x,y]=pol(cx,py,ST+(k===1?12.5:14),aa); q+=/^\d+$/.test(s)?numeral(s,x,y,SH,ink(INK),1):s==='−'||s==='+'?(ln(x-6.5,y,x+6.5,y,ink(INK),3.8)+(s==='+'?ln(x,y-6.5,x,y+6.5,ink(INK),3.8):'')):txt(x,y,s,k===1?SH*1.12:SH*1.04,700,ink(INK));});
+ return q;}
+function smallPlate(i){const [cx,cy]=SM[i]; return `<path d="${plateD(cx,cy-3.2)}" fill="#000" fill-opacity=".75" filter="url(#b3)"/><path d="${plateD(cx,cy)}" fill="${grey(.0075)}"/><path d="M${F2(cx-50)},${F2(cy+3)}Q${cx},${F2(cy+41)} ${F2(cx+50)},${F2(cy+3)}" fill="none" stroke="${grey(.045)}" stroke-width="1.5"/><path d="M${F2(cx-46)},${F2(cy+8)}Q${cx},${F2(cy+43)} ${F2(cx+46)},${F2(cy+8)}" fill="none" stroke="${grey(.016)}" stroke-width="2.4"/>`+txt(cx,cy+36.5,LAB[i][3],15,600,sc(YEL,.62*YK),' letter-spacing=".8"');}
+function pointer(cx,cy,a,tip,tail,w){ // lit ridge, ogive tip, and the joint at .77 T as on ref_13 and ref_21
+ const R=(r,s)=>{const [x,y]=pol(cx,cy,r,a),[nx,ny]=pol(0,0,1,a+90);return `${F2(x+nx*s)},${F2(y+ny*s)}`;}, h=w/2, t=tip-w*1.5;
+ const lit=Math.cos((a+90+45)*Math.PI/180)>0?1:-1, side=(s,c)=>`<path d="M${R(-tail,0)}L${R(-tail+1,s*h*.7)}L${R(-tail+2.4,s*h)}L${R(t,s*h)}Q${R(tip-w*.45,s*h*.92)} ${R(tip,0)}Z" fill="${c}"/>`;
+ return side(lit,lin(.86,.35,.012))+side(-lit,lin(.50,.175,.004))+`<path d="M${R(-tail+3,lit*.35)}L${R(t+2,lit*.35)}" stroke="${lin(1,.62,.16)}" stroke-width="${F2(w*.2)}" stroke-opacity=".85" stroke-linecap="round" fill="none"/>`+(tip>90?`<path d="M${R(.77*T,-h)}L${R(.77*T,h)}" stroke="${lin(.16,.05,.002)}" stroke-width="1.1"/>`:'');}
+const shadow=(cx,cy,a,tip,tail,w,dx,dy,op,f)=>{const [x0,y0]=pol(cx+dx,cy+dy,-tail,a),[x1,y1]=pol(cx+dx,cy+dy,tip-2,a);return ln(x0,y0,x1,y1,'#000',w+1.5,` stroke-opacity="${op}" stroke-linecap="round" filter="url(#${f})"`);};
+function gearFig(g,c){const cx=1920,cy=1795,k=1.34; if(g==='N') return `<path transform="translate(${F2(cx-24*k)},${F2(cy-50*k)}) scale(${k})" fill="${c}" d="M0,0L12,0L36,70L36,0L48,0L48,100L36.5,100L12,29L12,100L0,100Z"/>`; if(g==='10'){const G=P.G,w=G['1'].w+13+G['0'].w,sx=1.34*.80,q=(k,x)=>`<path transform="translate(${F2(cx+(x-w/2-G[k].x0)*sx)},${F2(cy-50.5*1.34)}) scale(${sx.toFixed(4)},1.34)" d="${G[k].d}"/>`;return `<g fill="${c}" fill-rule="evenodd" stroke="${c}" stroke-width="2.4">${q('1',0)}${q('0',G['1'].w+13)}</g>`;} return numeral(g,cx,cy,134,c,3.2);}
+const small=(v,i)=>i===0?SA*Math.max(-1,Math.min(1,v)):SA*(2*v-1);
+function build(name,st,f){
+ const svg=b=>`<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">${DEFS}${b}</svg>`;
+ const face=tachFace(st)+speedFace(f,st)+[0,1,2,3].map(smallFace).join('');
+ // light: the zone behind its print. r = level of the lamp; past the limiter the lamp ends and only its spill is left
+ const s=st.shift_rpm??SHIFT,L=st.limit??LIMIT,[cx,cy]=TACH,M=st.maxr??MAXR,k=M/MAXR,A=r=>tachA(r,M); let lamp=st.lim?.55:st.shift?1:Math.max(0,Math.min(.5,(st.rpm-(s-1500))/3000)); let lit='';
+ if(lamp>0){const mix=(c,rest,full)=>c.map((v,i)=>v*rest+(full[i]-v*rest)*lamp), y=mix(YEL,YREST,[.93,.69,.012]), r=mix(RED,RREST,[1,.082,.034]), r2=mix(RED,RREST,[.54,.044,.021]);
+  lit+=band(cx,cy,B0,B1,A(s-500*k),A(s),lin(...y))+band(cx,cy,B0,B1,A(s),A(L),lin(...r))+band(cx,cy,B0,B1,A(L),A(M),lin(...r2));
+  for(let i=0;i<=20;i++) if(i*500*k>=s-500*k) lit+=tick(cx,cy,tachA(i*500),i%2===0,1);}
+ if(st.brake){lit+=`<circle cx="${F2(cx-.31*T)}" cy="${F2(cy+1.265*T)}" r="9.6" fill="${lin(.78,.020,.012)}"/><circle cx="${F2(cx-.31*T)}" cy="${F2(cy+1.265*T)}" r="5.4" fill="${lin(1,.19,.10)}"/>`;}
+ // pointers, plates, gear, jewel
+ let mv=''; for(const [c,a] of [[TACH,A(Math.min(st.rpm,M))],[SPEEDO,spA(f.unit==='MPH'?st.mph:st.mph*1.609,f)]]) mv+=shadow(...c,a,.885*T,.29*T,8,4.5,7,.6,'b3')+pointer(...c,a,.885*T,.29*T,8);
+ [0,1,2,3].forEach(i=>{const [x,y]=SM[i],a=small(st.sm[i],i),[bx,by]=pol(x,y+SP,14,a); mv+=shadow(x,y+SP,a,ST-1,-14,5.2,2.6,4,.55,'b3')+pointer(x,y+SP,a,ST-1,-14,5.6)+smallPlate(i);});
+ mv+=`<rect x="${BAY.x+6}" y="${BAY.y+6}" width="${BAY.w-12}" height="${BAY.h-12}" rx="5" fill="url(#gearDrum)"/>`;
+ mv+=gearFig(st.gear,st.shift?lin(1,.875,.60):lin(.90,.895,.88))+`<rect x="${BAY.x+6}" y="${BAY.y+6}" width="${BAY.w-12}" height="${BAY.h-12}" rx="5" fill="url(#gearShade)"/>`;
+ if(st.shift&&!st.lim) mv+=`<g clip-path="url(#gearClip)">`+[BAY.y+5,BAY.y+BAY.h-5].map(y=>`<ellipse cx="1920" cy="${y}" rx="78" ry="47" fill="url(#gearLamp)"/>`).join('')+'</g>';
+ if(st.lim){const r=(w,c,e='')=>`<rect x="${BAY.x+9.5}" y="${BAY.y+9.5}" width="${BAY.w-19}" height="${BAY.h-19}" rx="4" fill="none" stroke="${c}" stroke-width="${w}"${e}/>`; mv+=`<g clip-path="url(#gearClip)">`+r(9,lin(.55,.09,.006),' stroke-opacity=".35" filter="url(#b3)"')+r(5.6,lin(1,.255,.022))+r(2,lin(1,.40,.07))+'</g>';}
+ const [jx,jy]=JEWEL; mv+=`<circle cx="${jx+2}" cy="${jy+3}" r="17.5" fill="#000" fill-opacity=".6" filter="url(#b3)"/><circle cx="${jx}" cy="${jy}" r="14" fill="${grey(.0042)}"/><circle cx="${jx+1.6}" cy="${jy+2.2}" r="9.6" fill="${lin(.0098,.0092,.0088)}"/>`;
+ if(st.lim==='on') mv+=`<circle cx="${jx}" cy="${jy}" r="14" fill="url(#jOn)"/>`; else if(st.lim==='steady') mv+=`<circle cx="${jx}" cy="${jy}" r="14" fill="url(#jOn)" fill-opacity=".8"/>`; else mv+=`<path d="M${jx-8.6},${jy-4}A9.5 9.5 0 0 1 ${jx-1.5},${jy-9.4}" fill="none" stroke="${grey(.11)}" stroke-width="2" stroke-linecap="round"/>`;
+ fs.writeFileSync(`${OUT}/${name}.face.svg`,svg(face)); fs.writeFileSync(`${OUT}/${name}.lit.svg`,svg(lit||'<g/>')); fs.writeFileSync(`${OUT}/${name}.move.svg`,svg(mv));
+ return {lamp,brake:!!st.brake,g:st.g??(name.startsWith('04')?-.9:name.startsWith('02')?.18:0),shift:!!st.shift,lim:st.lim||''};}
+const meta={}; const hi={...S['02_cruise'],maxr:20000,shift_rpm:12028,limit:12400,rpm:10900,mph:198,gear:'10',sm:[.12,.52,.55,.61]};
+meta['01_cruise']=build('01_cruise',S['02_cruise'],FACES.mph); meta['02_shift']=build('02_shift',S['02b_shift'],FACES.mph); meta['03_limiter']=build('03_limiter',S['03_limiter_on'],FACES.mph);
+meta['04_high_rev_gear_10']=build('04_high_rev_gear_10',hi,FACES.mph2);
+fs.writeFileSync(`${OUT}/meta.json`,JSON.stringify(meta)); console.log(Object.keys(meta).length,'boards');

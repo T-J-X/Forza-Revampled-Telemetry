@@ -23,12 +23,21 @@
 //! plus the held rev-limiter review (rev-limiter spec S7): the held "at shift, under limiter" and
 //! limiter states (`h1_shift_held`, `h2_limiter_held`) and the 96-frame held sequence
 //! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
+//! `--stills` leaves out both sequences and the page, for trying a look: in 27 sets the motion
+//! frames took 88% of the time. The flash audit, the gate and the panel need the full set.
+//! `--layers` also saves each still as `<state>_premul.png` with the GPU's premultiplied sRGB
+//! bytes and original alpha. Composite these over dimmed dashboards with premultiplied over.
+//! `--housing on|off` selects the OSD's frame on a dash that has the switch. Both options need
+//! `--cluster NAME`. The housing choices have their own output folders unless `--out` is set.
 //!
-//! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequence
+//! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequences
 //! (`fh6_clusters::review::revs_sequence_frame`: a car with a learned limiter, shift point and
 //! top gear) to `<out>/<Name>/revs_motion/`: every frame for a packet whose `EngineMaxRpm` is the
-//! car's real limiter, the middle of each hold for one that says 8% more, and `key.csv` with
-//! each frame's rev signals.
+//! car's real limiter, the middle of each hold for one that says 8% more, every frame of an
+//! engine that bounces off its limiter by 3, 5 and 8% and then falls in the same gear
+//! (`revs_bounce_frame`), and `key.csv` with each frame's rev signals; the hood view's folders
+//! start with `hood_`. With `--limiter-style breath` or `steady` the folder is
+//! `revs_motion_breath/` or `revs_motion_steady/`.
 //!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
 //! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to
@@ -47,11 +56,21 @@
 //! `mockups/face-<choice>/` unless `--out` says otherwise. The OSD states set their own, and
 //! `--revs-motion` renders Real only.
 //!
+//! `--steer N` with `--cluster` holds the wheel at N, from -127 (full left) to 127 (full right), in
+//! every state and sequence, for a dash whose parts turn with the wheel; the review states steer
+//! straight ahead. The output goes to `mockups/steer-<N>/` unless `--out` says otherwise.
+//!
 //! `--frames N` sets the warm-up length (default 30 frames at 60 Hz).
-//! `--car ORDINAL` picks the car whose brand logo every logo zone shows, loaded from
-//! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads the same dial on a worker
-//! thread) (default 3667, the 2021 Porsche 911 GT3; 0 for no car,
-//! which shows the custom name).
+//! Every logo zone shows TJX's own logo (`assets/logos/own/`), as the game does for the menu's
+//! "TJX logo". `--car ORDINAL` shows that car's brand logo instead (0: no car, the custom name),
+//! and `--logo-zone Brand|Name|Both|TJX` another choice of the config's `LogoZone`; the brand is
+//! then that of `--car`, else of car 4122, the 2025 BMW M4 CS. A dial is loaded from
+//! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads it on a worker thread).
+//! `--car-colours` with `--cluster NAME` draws the dash in the colours the game gives the car of
+//! `--car` (`Palette::for_car`, the default colour mode) instead of its family's: many brands'
+//! first colour is close to the alarm red. Without `--car` they are those of car 3667, the 2021
+//! Porsche 911 GT3, one of these brands. The output goes to `mockups/car-colours-<ORDINAL>/`
+//! unless `--out` says otherwise.
 //! `--no-assets` renders what a player without the asset folder sees: every dash and the OSD are
 //! built with no assets (`assets: None`, as `fh6-app` does when `assets/` is missing), no pack
 //! fonts are loaded, the OSD gets an empty car database and the logo zone shows only the custom
@@ -59,20 +78,25 @@
 //! `--out` says otherwise, so the normal renders are not overwritten.
 //! `--fonts` renders only the category type-set specimen sheets into `mockups/fonts/` (see
 //! `fonts.rs` and `docs/design/fonts.md`).
+//!
+//! Worker threads finish and write the pictures while the next frame renders (`save.rs`); every
+//! file is complete before the run ends.
 mod cluster;
 mod fit;
 mod fonts;
 mod gallery;
 mod osd;
+mod save;
 
 use fh6_clusters::review::{DriveContext, Driver, STATES};
-use fh6_clusters::{catalog, registry};
+use fh6_clusters::{catalog, placement, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
-use fh6_kit::logo::{BrandId, LogoIndex};
+use fh6_kit::logo::{BrandId, LogoIndex, OWN_BRAND};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Kit, Layout, Logo, Palette, Tokens, View};
+use fh6_kit::{Kit, Logo, Palette, Tokens, View};
 use gallery::{Badges, Render};
+use save::Saver;
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -85,8 +109,12 @@ const THUMB_FACTOR: u32 = 4;
 const DT: f32 = 1.0 / 60.0;
 /// Most frames a render is repeated while glyphs are still being added to the atlas.
 const MAX_GLYPH_PASSES: usize = 16;
-/// The car whose logo the previews show unless `--car` says otherwise: the 2021 Porsche 911 GT3.
-const DEFAULT_CAR: i32 = 3667;
+/// The car whose brand a logo zone shows when it asks for one and no `--car` names it (`--logo-zone
+/// Both`, the OSD states that show a brand): the 2025 BMW M4 CS.
+const BRAND_CAR: i32 = 4122;
+/// The car whose colours `--car-colours` takes when no `--car` names one: the 2021 Porsche 911 GT3,
+/// whose brand's first colour is close to the alarm red.
+const COLOURS_CAR: i32 = 3667;
 /// The driver's custom name in every preview config: what a dash's greeting says, and what the
 /// logo zone falls back to.
 pub(crate) const DRIVER_NAME: &str = "TJX";
@@ -99,15 +127,24 @@ struct Args {
     frames: u32,
     out: Option<PathBuf>,
     cluster: Option<String>,
+    /// With `--cluster`: the states only, no motion sequences and no page.
+    stills: bool,
+    layers: bool,
+    housing: Option<bool>,
     backdrop: Option<PathBuf>,
     osd: bool,
     osd_state: Option<String>,
     no_timing: bool,
-    car: i32,
+    /// The car whose brand to show (`--car`; 0 for no car).
+    car: Option<i32>,
+    /// With `--cluster`: the car's own colours instead of the family's (`--car-colours`).
+    car_colours: bool,
     no_assets: bool,
-    /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
-    logo_zone: LogoZone,
+    /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`). See [`Args::zone`].
+    logo_zone: Option<LogoZone>,
     fonts: bool,
+    /// The plate study's cars (`--plate-study FILE`, with `--fit`).
+    plate_study: Option<PathBuf>,
     /// The review car's `EngineMaxRpm` (`--max-rpm`; default 8,700, the golden review car).
     max_rpm: f32,
     /// The driver's limiter style (`--limiter-style`; default Strobe, the golden one).
@@ -116,6 +153,8 @@ struct Args {
     face_light: FaceLight,
     /// Only the car-aware revs sequence of `--cluster` (`--revs-motion`).
     revs_motion: bool,
+    /// Where the wheel is held (`--steer`; default 0, straight ahead).
+    steer: i8,
 }
 
 /// `EngineMaxRpm` of the review car every golden state uses.
@@ -136,6 +175,22 @@ impl Args {
     fn other_face_light(&self) -> bool {
         self.face_light != FaceLight::Real
     }
+
+    /// What the logo zones of the run show: `--logo-zone`, else the brand of `--car`, else TJX's
+    /// own logo (TJX, 2026-12-22: "For all dashes instead of using Porsche use my logo").
+    fn zone(&self) -> LogoZone {
+        let unnamed = if self.car.is_some() {
+            LogoZone::Brand
+        } else {
+            LogoZone::Tjx
+        };
+        self.logo_zone.unwrap_or(unnamed)
+    }
+
+    /// The car whose colours `--car-colours` gives the dash.
+    fn colours_car(&self) -> i32 {
+        self.car.unwrap_or(COLOURS_CAR)
+    }
 }
 
 /// Reads the arguments after the program's name.
@@ -145,22 +200,31 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         frames: 30,
         out: None,
         cluster: None,
+        stills: false,
+        layers: false,
+        housing: None,
         backdrop: None,
         osd: false,
         osd_state: None,
         no_timing: false,
-        car: DEFAULT_CAR,
+        car: None,
+        car_colours: false,
         no_assets: false,
-        logo_zone: LogoZone::Brand,
+        logo_zone: None,
         fonts: false,
+        plate_study: None,
         max_rpm: REVIEW_MAX_RPM,
         limiter_style: LimiterStyle::Strobe,
         face_light: FaceLight::Real,
         revs_motion: false,
+        steer: 0,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
             "--fit" => args.fit = true,
+            "--plate-study" => {
+                args.plate_study = Some(PathBuf::from(it.next().ok_or("--plate-study needs a file")?));
+            }
             "--fonts" => args.fonts = true,
             "--no-assets" => args.no_assets = true,
             "--frames" => args.frames = it.next().ok_or("--frames needs a value")?.parse()?,
@@ -169,18 +233,28 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--backdrop" => args.backdrop = Some(PathBuf::from(it.next().ok_or("--backdrop needs a value")?)),
             "--osd" => args.osd = true,
             "--no-timing" => args.no_timing = true,
+            "--stills" => args.stills = true,
+            "--layers" => args.layers = true,
+            "--housing" => {
+                args.housing = Some(match it.next().as_deref() {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => return Err("--housing needs on or off".into()),
+                });
+            }
             "--revs-motion" => args.revs_motion = true,
+            "--car-colours" => args.car_colours = true,
             "--osd-state" => {
                 args.osd = true;
                 args.osd_state = Some(it.next().ok_or("--osd-state needs a name")?);
             }
             "--car" => {
                 let value = it.next().ok_or("--car needs an ordinal")?;
-                args.car = value.parse().map_err(|e| format!("--car {value:?}: {e}"))?;
+                args.car = Some(value.parse().map_err(|e| format!("--car {value:?}: {e}"))?);
             }
             "--logo-zone" => {
-                let value = it.next().ok_or("--logo-zone needs Brand, Name or Both")?;
-                args.logo_zone = value.parse().map_err(|e| format!("--logo-zone {value:?}: {e}"))?;
+                let value = it.next().ok_or("--logo-zone needs Brand, Name, Both or TJX")?;
+                args.logo_zone = Some(value.parse().map_err(|e| format!("--logo-zone {value:?}: {e}"))?);
             }
             "--max-rpm" => {
                 let value = it.next().ok_or("--max-rpm needs an rpm")?;
@@ -198,14 +272,40 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
                 let value = it.next().ok_or("--face-light needs real, dim or dark")?;
                 args.face_light = value.parse().map_err(|e| format!("--face-light {value:?}: {e}"))?;
             }
+            "--steer" => {
+                let value = it.next().ok_or("--steer needs -127 to 127")?;
+                args.steer = value.parse().map_err(|e| format!("--steer {value:?}: {e}"))?;
+                if args.steer == i8::MIN {
+                    return Err("--steer needs -127 to 127".into());
+                }
+            }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills] [--layers] [--housing on|off]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--car-colours] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both|TJX] [--steer N] [--no-assets]"
                 );
                 std::process::exit(0);
             }
             other => return Err(format!("unknown argument {other:?}").into()),
         }
+    }
+    if args.stills && args.cluster.is_none() {
+        return Err("--stills needs --cluster NAME".into());
+    }
+    if args.steer != 0 && args.cluster.is_none() {
+        return Err("--steer needs --cluster NAME".into());
+    }
+    if (args.layers || args.housing.is_some())
+        && (args.cluster.is_none()
+            || args.revs_motion
+            || args.fit
+            || args.fonts
+            || args.osd
+            || args.osd_state.is_some())
+    {
+        return Err("--layers and --housing are for the --cluster NAME review set".into());
+    }
+    if args.car_colours && (args.cluster.is_none() || args.car == Some(0) || args.no_assets) {
+        return Err("--car-colours needs --cluster NAME and a car, and the assets".into());
     }
     Ok(args)
 }
@@ -266,6 +366,15 @@ fn run() -> Result<()> {
         if args.other_face_light() {
             base = base.join(format!("face-{}", args.face_light.name().to_ascii_lowercase()));
         }
+        if args.steer != 0 {
+            base = base.join(format!("steer-{}", args.steer));
+        }
+        if let Some(on) = args.housing {
+            base = base.join(if on { "housing-on" } else { "housing-off" });
+        }
+        if args.car_colours {
+            base = base.join(format!("car-colours-{}", args.colours_car()));
+        }
         base
     });
     if args.other_car_rpm() {
@@ -280,6 +389,9 @@ fn run() -> Result<()> {
     }
     if args.other_face_light() {
         println!("Face light: {} (--face-light)", args.face_light);
+    }
+    if args.steer != 0 {
+        println!("wheel held at {} of 127 (--steer)", args.steer);
     }
     fs::create_dir_all(&out)?;
 
@@ -304,6 +416,8 @@ fn run() -> Result<()> {
     }
     // What the dashes and the OSD are built with: the asset folder, or nothing (`--no-assets`).
     let assets = (!args.no_assets).then_some(asset_dir.as_path());
+    // The dash blocker's carbon plate, for the scrim cards and any view that draws it.
+    fh6_kit::scrim::load_plates(&mut kit.setup(&ctx.device, &ctx.queue, assets));
     if args.no_assets {
         println!("assets: none (--no-assets): no pack fonts, no images, no logos");
     } else if asset_dir.join("fonts").is_dir() {
@@ -324,29 +438,42 @@ fn run() -> Result<()> {
     // The whole run draws the OSD states, which need the car database; `--cluster` and `--fit`
     // use it only to name the car's brand.
     let whole_run = args.cluster.is_none() && !args.fit;
+    let zone = args.zone();
     let cars = if args.no_assets {
         // The app's no-asset path: an empty database, so no brand palettes and no car names.
         whole_run.then(CarDatabase::default)
-    } else if whole_run || args.car != 0 {
-        load_cars(&asset_dir, whole_run)?
+    } else if whole_run || args.car_colours || (zone != LogoZone::Tjx && args.car != Some(0)) {
+        load_cars(&asset_dir, whole_run || args.car_colours)?
     } else {
         None
     };
-    let car = if args.no_assets { 0 } else { args.car };
-    // As the app hands it to the dashes (`CarLogo::show`): `Name` empties the brand.
-    let logo = car_logo(&ctx, &mut kit, &asset_dir, cars.as_ref(), car).with_zone(args.logo_zone);
-    if args.logo_zone != LogoZone::Brand {
-        println!("logo zone: {} (the custom name {DRIVER_NAME:?})", args.logo_zone);
+    let logos = ReviewLogos::load(&ctx, &mut kit, &asset_dir, cars.as_ref(), &args, whole_run);
+    let logo = logos.shown(zone, true);
+    if !matches!(zone, LogoZone::Brand | LogoZone::Tjx) {
+        println!("logo zone: {zone} (the custom name {DRIVER_NAME:?})");
     }
+    // Whose colours the dash wears: the car's, as in the game, or the family's.
+    let colours = cars
+        .as_ref()
+        .filter(|_| args.car_colours)
+        .map(|cars| (cars, args.colours_car()));
     if args.revs_motion {
         let name = args.cluster.as_deref().ok_or("--revs-motion needs --cluster NAME")?;
-        if args.other_limiter_style() {
-            return Err("--revs-motion renders the Strobe limiter only; leave out --limiter-style".into());
-        }
         if args.other_face_light() {
             return Err("--revs-motion renders the Real face light only; leave out --face-light".into());
         }
-        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo);
+        return cluster::run_revs(
+            &ctx,
+            &mut kit,
+            &tokens,
+            assets,
+            &out,
+            name,
+            &logo,
+            args.limiter_style,
+            args.steer,
+            colours,
+        );
     }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
@@ -358,15 +485,35 @@ fn run() -> Result<()> {
             &out,
             name,
             args.frames,
+            args.stills,
+            args.layers,
+            args.housing,
             timing,
             &logo,
             args.max_rpm,
             args.limiter_style,
             args.face_light,
+            args.steer,
+            colours,
         );
+    }
+    if let (true, Some(file)) = (args.fit, &args.plate_study) {
+        for f in fit::plate_study(&ctx, &mut kit, &tokens, assets, file, &out)? {
+            println!("{f}");
+        }
+        println!("Plate study written to {}", out.join("plate-study").display());
+        return Ok(());
     }
     if args.fit {
         fit::run(&ctx, &mut kit, &tokens, &root, assets, &out, args.frames, &logo)?;
+        fit::scrims(&ctx, &mut kit, &tokens, assets, &out)?;
+        if let Some(p) = &args.backdrop {
+            let (width, height, pixels) = fh6_kit::images::decode_png(&fs::read(p)?)?;
+            let bg = RgbaImage { width, height, pixels };
+            for f in fit::plates_over(&ctx, &mut kit, &tokens, assets, &bg, &out)? {
+                println!("{f}");
+            }
+        }
         println!("Fit review written to {}", out.join("fit").display());
         return Ok(());
     }
@@ -389,7 +536,7 @@ fn run() -> Result<()> {
             &out,
             timing,
             backdrop.as_ref(),
-            &logo,
+            &logos,
             only,
         )?;
         if let (Some(name), true) = (only, osd_renders.is_empty()) {
@@ -399,7 +546,7 @@ fn run() -> Result<()> {
         // The product page lists every state and plays the motion sequence, so a run of some
         // states leaves both alone.
         if only.is_none() {
-            let reel = osd::render_sequence(&ctx, &mut kit, &tokens, assets, cars, &logo, &out)?;
+            let reel = osd::render_sequence(&ctx, &mut kit, &tokens, assets, cars, &logos, &out)?;
             osd::write_page(&out, &osd_renders, &reel, ctx.adapter_summary().to_string().as_str())?;
         }
         println!(
@@ -410,14 +557,15 @@ fn run() -> Result<()> {
         return Ok(());
     }
     let target = Offscreen::new(&ctx.device, W, H);
-    let layout = Layout::from_config(&cfg, &tokens, View::Cockpit, (W, H));
     let fonts = kit.font_choice(None);
     let mut renders = Vec::new();
+    let saver = Saver::new()?;
 
     // The one browse order: category in TJX's order, then shelf.
     for cat in catalog::in_browse_order() {
         let entry = registry::resolve(cat.theme);
         let name = entry.theme.to_string();
+        let layout = placement::layout(cat.theme, &cfg, &tokens, View::Cockpit, (W, H));
         let palette = Palette::family(&tokens, entry.family.key());
         for state in &STATES {
             let started = Instant::now();
@@ -476,15 +624,19 @@ fn run() -> Result<()> {
             }
             let full = out.join("kit").join(&name).join(format!("{}.png", state.name));
             let thumb = out.join("_thumbs/kit").join(&name).join(format!("{}.png", state.name));
-            let shown = img.over([0, 0, 0]);
-            shown.save_png(&full)?;
-            shown.downsample(THUMB_FACTOR).save_png(&thumb)?;
-            // A 1:1 crop around the cluster for close review.
-            let (cx, cy) = (layout.anchor.x as u32, layout.anchor.y as u32);
-            let crop = shown.crop(cx.saturating_sub(800), cy.saturating_sub(450), 1600, 760);
-            crop.save_png(&out.join("kit").join(&name).join(format!("{}_crop.png", state.name)))?;
+            let crop_path = full.with_file_name(format!("{}_crop.png", state.name));
+            let (full_rel, thumb_rel) = (rel(&out, &full), rel(&out, &thumb));
             let figure = cluster::figure_pixels(cat, cluster.as_ref(), &layout);
             let badges = Badges::compute(&img, &palette, &tokens, &stats, gpu_ms, figure);
+            // A 1:1 crop around the cluster for close review.
+            let (cx, cy) = (layout.anchor.x as u32, layout.anchor.y as u32);
+            saver.save(move || {
+                let shown = img.over([0, 0, 0]);
+                save::png(&shown, &full)?;
+                save::png(&shown.downsample(THUMB_FACTOR), &thumb)?;
+                let crop = shown.crop(cx.saturating_sub(800), cy.saturating_sub(450), 1600, 760);
+                save::png(&crop, &crop_path)
+            })?;
             println!(
                 "{name:<22} {:<18} {:>6.3} ms GPU  {:>3} draws  {:>4} instances  ({:.1} s)",
                 state.name,
@@ -497,12 +649,13 @@ fn run() -> Result<()> {
                 cluster: name.clone(),
                 display: format!("{} · {} · catalog row {}", cat.display, cat.category.label(), cat.row),
                 state: state.name.to_string(),
-                full: rel(&out, &full),
-                thumb: rel(&out, &thumb),
+                full: full_rel,
+                thumb: thumb_rel,
                 badges,
             });
         }
     }
+    saver.finish()?;
 
     let cars = cars.as_ref().ok_or("the car database was not read")?;
     let osd_renders = osd::render_all(
@@ -514,13 +667,13 @@ fn run() -> Result<()> {
         &out,
         timing,
         backdrop.as_ref(),
-        &logo,
+        &logos,
         None,
     )?;
     fit::scrims(&ctx, &mut kit, &tokens, assets, &out)?;
     let adapter = ctx.adapter_summary().to_string();
     gallery::write_index(&out, &renders, &osd_renders, &adapter)?;
-    let reel = osd::render_sequence(&ctx, &mut kit, &tokens, assets, cars, &logo, &out)?;
+    let reel = osd::render_sequence(&ctx, &mut kit, &tokens, assets, cars, &logos, &out)?;
     osd::write_page(&out, &osd_renders, &reel, &adapter)?;
     verify(&out, &renders, &osd_renders)?;
     println!("Export complete: {} kit renders in {}", renders.len(), out.display());
@@ -548,7 +701,7 @@ fn with_cause(e: &dyn Error) -> String {
         .map_or_else(|| e.to_string(), |cause| format!("{e}: {cause}"))
 }
 
-/// What `--car` asks the logo zone to show, before any image is loaded.
+/// What a logo zone is asked to show, before any image is loaded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct CarChoice {
     /// The car, as the "logo:" line names it: `car 3667 (2021 Porsche 911 GT3)`.
@@ -596,6 +749,96 @@ fn choose(cars: Option<&CarDatabase>, index: Option<&LogoIndex>, car: i32) -> Ca
     }
 }
 
+/// TJX's own logo, as the app picks it for a logo zone set to it ([`LogoIndex::zone_brand`]).
+fn own_choice(index: Option<&LogoIndex>) -> CarChoice {
+    let no_index = LogoIndex::default();
+    let brand = index
+        .unwrap_or(&no_index)
+        .zone_brand(&CarDatabase::default(), 0, LogoZone::Tjx);
+    CarChoice {
+        car: "TJX's own".to_string(),
+        dial: brand.logo,
+        brand_name: brand.name,
+        why_not: if index.is_some() {
+            " is not in logos.json"
+        } else {
+            ": logos.json was not read"
+        },
+    }
+}
+
+/// The logos of a run: TJX's own, and the brand of the car that is driven.
+pub(crate) struct ReviewLogos {
+    /// What a logo zone shows until a review state sets its own ([`Args::zone`]).
+    pub(crate) zone: LogoZone,
+    /// TJX's own logo.
+    own: Logo,
+    /// The brand of the driven car, with the driver's custom name.
+    car: Logo,
+}
+
+impl ReviewLogos {
+    /// Loads what the run draws, before any cluster is built: the logo its zone asks for, and
+    /// both when it draws the OSD states (`osd`), some of which set a zone of their own.
+    fn load(
+        ctx: &GpuContext,
+        kit: &mut Kit,
+        assets: &Path,
+        cars: Option<&CarDatabase>,
+        args: &Args,
+        osd: bool,
+    ) -> Self {
+        let zone = args.zone();
+        let names = |brand: &str| Logo {
+            brand_name: brand.to_string(),
+            custom_name: DRIVER_NAME.to_string(),
+            ..Logo::default()
+        };
+        let mut logos = Self {
+            zone,
+            own: names(OWN_BRAND),
+            car: names(""),
+        };
+        if args.no_assets {
+            println!("logo: none (--no-assets), the name {DRIVER_NAME:?}");
+            return logos;
+        }
+        let index = match LogoIndex::load(assets) {
+            Ok(index) => Some(index),
+            Err(e) => {
+                eprintln!("logos: {e}; the logo zone shows names");
+                None
+            }
+        };
+        let index = index.as_ref();
+        if osd || zone == LogoZone::Tjx {
+            logos.own = load_logo(ctx, kit, assets, index, own_choice(index));
+        }
+        if osd || zone != LogoZone::Tjx {
+            match args.car.unwrap_or(BRAND_CAR) {
+                0 => println!("logo: no car, the custom name {DRIVER_NAME:?}"),
+                car => logos.car = load_logo(ctx, kit, assets, index, choose(cars, index, car)),
+            }
+        }
+        logos
+    }
+
+    /// A logo zone set to `zone`, as the app fills it (`LogoIndex::zone_brand`,
+    /// `CarLogo::show`): `Name` empties the brand and `TJX` the custom name. Before a car is
+    /// `driven` there is no brand, and TJX's own logo shows all the same.
+    pub(crate) fn shown(&self, zone: LogoZone, driven: bool) -> Logo {
+        let logo = match zone {
+            LogoZone::Tjx => self.own.clone(),
+            _ if driven => self.car.clone(),
+            _ => Logo {
+                custom_name: self.car.custom_name.clone(),
+                ..Logo::default()
+            },
+        };
+        logo.with_zone(zone)
+    }
+}
+
 /// The "logo:" line for a car that shows a name instead of a logo: why ([`CarChoice::why_not`]),
 /// and the wordmark the zone draws for `names` ([`fh6_kit::logo::wordmark`]: the brand's name,
 /// else the custom name).
@@ -605,29 +848,12 @@ fn no_logo_line(car: &str, why: &str, names: &Logo) -> String {
     format!("logo: {car}{why}; the wordmark shows {shown:?}")
 }
 
-/// The logo zone for `car`, as the app fills it: the brand's dial image (loaded into `kit` once,
-/// before any cluster is built), the brand name it falls back to, and the custom name. Every
-/// case prints one "logo:" line on stdout. A logo index that cannot be read, or a dial that
-/// cannot be loaded, leaves the names, with the reason on stderr; so does a car database that
-/// could not be read (`cars` is `None`, and [`load_cars`] has said why).
-fn car_logo(ctx: &GpuContext, kit: &mut Kit, assets: &Path, cars: Option<&CarDatabase>, car: i32) -> Logo {
-    let custom_name = DRIVER_NAME.to_string();
-    if car == 0 {
-        println!("logo: no car, the custom name {custom_name:?}");
-        return Logo {
-            custom_name,
-            ..Logo::default()
-        };
-    }
-    let index = match LogoIndex::load(assets) {
-        Ok(index) => Some(index),
-        Err(e) => {
-            eprintln!("logos: {e}; the logo zone shows names");
-            None
-        }
-    };
-    let choice = choose(cars, index.as_ref(), car);
-    let loaded = index.as_ref().zip(choice.dial).map(|(index, id)| {
+/// The logo of `choice`: its dial image (loaded into `kit` once), the brand name it falls back to,
+/// and the custom name. Every case prints one "logo:" line on stdout. A logo index that could not
+/// be read, or a dial that cannot be loaded, leaves the names, with the reason on stderr; so does
+/// a car database that could not be read ([`load_cars`] has said why).
+fn load_logo(ctx: &GpuContext, kit: &mut Kit, assets: &Path, index: Option<&LogoIndex>, choice: CarChoice) -> Logo {
+    let loaded = index.zip(choice.dial).map(|(index, id)| {
         let path = index.dial_path(id).unwrap_or_default();
         (
             index.load_dial(kit.images_mut(), &ctx.device, &ctx.queue, id),
@@ -648,7 +874,7 @@ fn car_logo(ctx: &GpuContext, kit: &mut Kit, assets: &Path, cars: Option<&CarDat
     let logo = Logo {
         image,
         brand_name: choice.brand_name,
-        custom_name,
+        custom_name: DRIVER_NAME.to_string(),
         loading: false,
         zone: LogoZone::Brand,
     };
@@ -708,6 +934,23 @@ mod tests {
     }
 
     #[test]
+    fn a_dash_can_be_drawn_in_its_cars_own_colours() {
+        let a = args(&["--cluster", "AmgMbuxSupersport", "--car-colours"]).expect("--car-colours");
+        assert!(a.car_colours && a.colours_car() == COLOURS_CAR);
+        assert_eq!(a.zone(), LogoZone::Tjx, "a car's colours, and TJX's own logo");
+        let named = args(&["--cluster", "AmgMbuxSupersport", "--car-colours", "--car", "4122"]).expect("a car");
+        assert_eq!((named.colours_car(), named.zone()), (4122, LogoZone::Brand));
+        assert!(!args(&["--cluster", "AmgMbuxSupersport"]).expect("a dash").car_colours);
+        for without in [
+            &["--car-colours"][..],
+            &["--cluster", "BoschDdu", "--car-colours", "--car", "0"][..],
+            &["--cluster", "BoschDdu", "--car-colours", "--no-assets"][..],
+        ] {
+            assert!(args(without).is_err(), "{without:?}");
+        }
+    }
+
+    #[test]
     fn max_rpm_defaults_to_the_review_car_and_checks_its_range() {
         let a = args(&[]).expect("no arguments");
         assert_eq!(a.max_rpm, REVIEW_MAX_RPM);
@@ -747,6 +990,38 @@ mod tests {
     }
 
     #[test]
+    fn steer_defaults_to_straight_ahead_and_takes_both_locks_of_one_dash() {
+        assert_eq!(args(&[]).expect("no arguments").steer, 0);
+        for (value, steer) in [("-127", -127), ("40", 40)] {
+            let a = args(&["--cluster", "KoenigseggGyro", "--steer", value]).expect("a lock");
+            assert_eq!(a.steer, steer);
+        }
+        assert!(args(&["--cluster", "KoenigseggGyro", "--steer", "200"]).is_err());
+        assert!(args(&["--cluster", "KoenigseggGyro", "--steer", "-128"]).is_err());
+        assert!(args(&["--steer", "40"]).is_err(), "one dash only");
+    }
+
+    #[test]
+    fn a_held_wheel_keeps_the_requested_layers_and_housing() {
+        for value in ["-127", "127"] {
+            let a = args(&[
+                "--cluster",
+                "ValkyrieLmp1",
+                "--stills",
+                "--layers",
+                "--housing",
+                "off",
+                "--steer",
+                value,
+            ])
+            .expect("combined review");
+            assert_eq!(a.steer.to_string(), value);
+            assert_eq!(a.housing, Some(false));
+            assert!(a.layers && a.stills);
+        }
+    }
+
+    #[test]
     fn face_light_defaults_to_real_and_takes_each_choice() {
         let a = args(&[]).expect("no arguments");
         assert_eq!(a.face_light, FaceLight::Real, "the golden choice");
@@ -770,13 +1045,76 @@ mod tests {
 
     #[test]
     fn car_takes_an_ordinal_and_names_a_bad_one() {
-        assert_eq!(args(&[]).expect("no arguments").car, DEFAULT_CAR);
-        assert_eq!(args(&["--car", "0"]).expect("--car 0").car, 0);
-        assert_eq!(args(&["--fit", "--car", "3595"]).expect("--car 3595").car, 3595);
+        assert_eq!(args(&[]).expect("no arguments").car, None);
+        assert_eq!(args(&["--car", "0"]).expect("--car 0").car, Some(0));
+        assert_eq!(args(&["--fit", "--car", "3595"]).expect("--car 3595").car, Some(3595));
         let bad = args(&["--car", "abc"]).expect_err("not a number").to_string();
         assert!(bad.starts_with("--car \"abc\": "), "{bad}");
         let none = args(&["--cluster", "PorscheAnalog", "--car"]).expect_err("no value");
         assert_eq!(none.to_string(), "--car needs an ordinal");
+    }
+
+    /// TJX, 2026-12-22: "For all dashes instead of using Porsche use my logo".
+    #[test]
+    fn every_picture_shows_tjx_s_own_logo_until_a_car_or_a_zone_is_named() {
+        let zone = |list: &[&str]| args(list).expect("arguments").zone();
+        assert_eq!(zone(&[]), LogoZone::Tjx);
+        assert_eq!(zone(&["--cluster", "KoenigseggGyro"]), LogoZone::Tjx);
+        assert_eq!(zone(&["--osd"]), LogoZone::Tjx);
+        assert_eq!(zone(&["--car", "3595"]), LogoZone::Brand, "that car's own");
+        assert_eq!(zone(&["--car", "0"]), LogoZone::Brand, "no car: the custom name");
+        assert_eq!(zone(&["--logo-zone", "Both"]), LogoZone::Both);
+        assert_eq!(zone(&["--logo-zone", "tjx", "--car", "3595"]), LogoZone::Tjx);
+        let bad = args(&["--logo-zone"]).expect_err("no value").to_string();
+        assert_eq!(bad, "--logo-zone needs Brand, Name, Both or TJX");
+    }
+
+    #[test]
+    fn a_logo_zone_is_filled_as_the_app_fills_it() {
+        let names = |brand: &str| Logo {
+            brand_name: brand.into(),
+            custom_name: DRIVER_NAME.into(),
+            ..Logo::default()
+        };
+        let logos = ReviewLogos {
+            zone: LogoZone::Tjx,
+            own: names("own"),
+            car: names("BMW M"),
+        };
+        for (zone, driven, brand, custom) in [
+            (LogoZone::Tjx, true, "own", ""),
+            (LogoZone::Tjx, false, "own", ""),
+            (LogoZone::Brand, true, "BMW M", "TJX"),
+            (LogoZone::Both, true, "BMW M", "TJX"),
+            (LogoZone::Name, true, "", "TJX"),
+            (LogoZone::Brand, false, "", "TJX"),
+        ] {
+            let logo = logos.shown(zone, driven);
+            assert_eq!(
+                (logo.brand_name.as_str(), logo.custom_name.as_str()),
+                (brand, custom),
+                "{zone}, a car is driven: {driven}"
+            );
+        }
+        assert_eq!(logos.shown(LogoZone::Both, true).zone, LogoZone::Both);
+    }
+
+    #[test]
+    fn tjx_s_own_logo_comes_from_its_own_folder() {
+        let (_, index, assets) = shipped();
+        let own = own_choice(Some(&index));
+        assert_eq!((own.car.as_str(), own.brand_name.as_str()), ("TJX's own", "TJX"));
+        let dial = own.dial.expect("the index has it");
+        assert_eq!(
+            rel(&assets, &index.dial_path(dial).expect("its file")),
+            "logos/own/tjx_dial.png"
+        );
+        let unread = own_choice(None);
+        assert_eq!(unread.dial, None);
+        assert_eq!(
+            line(&unread, unread.why_not),
+            "logo: TJX's own: logos.json was not read; the wordmark shows \"TJX\""
+        );
     }
 
     #[test]
@@ -786,6 +1124,41 @@ mod tests {
         assert!(a.no_assets);
         assert_eq!(a.cluster.as_deref(), Some("PorscheAnalog"));
         assert!(args(&["--fit", "--no-assets"]).expect("--fit --no-assets").no_assets);
+    }
+
+    #[test]
+    fn a_layer_review_uses_the_drivers_housing_switch() {
+        let defaults = args(&["--cluster", "ValkyrieLmp1"]).expect("normal set");
+        assert!(!defaults.layers);
+        assert_eq!(defaults.housing, None);
+        for (choice, state) in [("on", true), ("off", false)] {
+            let a = args(&["--cluster", "ValkyrieLmp1", "--stills", "--layers", "--housing", choice])
+                .expect("layer review");
+            assert!(a.stills && a.layers);
+            assert_eq!(a.housing, Some(state));
+        }
+        for invalid in [
+            &["--layers"][..],
+            &["--housing", "on"][..],
+            &["--cluster", "ValkyrieLmp1", "--housing"][..],
+            &["--cluster", "ValkyrieLmp1", "--housing", "yes"][..],
+            &["--cluster", "ValkyrieLmp1", "--revs-motion", "--layers"][..],
+            &["--cluster", "ValkyrieLmp1", "--fit", "--housing", "off"][..],
+        ] {
+            assert!(args(invalid).is_err(), "{invalid:?}");
+        }
+    }
+
+    #[test]
+    fn stills_need_a_cluster() {
+        assert!(!args(&["--cluster", "LiquidGlass"]).expect("the full set").stills);
+        assert!(
+            args(&["--stills", "--cluster", "LiquidGlass"])
+                .expect("--stills")
+                .stills
+        );
+        let bad = args(&["--stills"]).expect_err("no cluster").to_string();
+        assert_eq!(bad, "--stills needs --cluster NAME");
     }
 
     /// The shipped car database and logo index, and the assets folder.
@@ -852,14 +1225,14 @@ mod tests {
             "logo: car 999999 is not in car_brands.json; the wordmark shows \"TJX\""
         );
         // A database that was not read knows no car, whatever the index says.
-        let no_cars = choose(None, Some(&index), DEFAULT_CAR);
+        let no_cars = choose(None, Some(&index), 3667);
         assert_eq!(no_cars.dial, None);
         assert_eq!(
             line(&no_cars, no_cars.why_not),
             "logo: car 3667: car_brands.json was not read; the wordmark shows \"TJX\""
         );
         // Without the index the car keeps its brand palette's name.
-        let no_index = choose(Some(&cars), None, DEFAULT_CAR);
+        let no_index = choose(Some(&cars), None, 3667);
         assert_eq!(no_index.dial, None);
         assert_eq!(
             line(&no_index, no_index.why_not),

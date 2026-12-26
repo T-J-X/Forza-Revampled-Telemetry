@@ -1,0 +1,55 @@
+"""Multi-resolution landscape evolution for the AuroraVeil massif (scratch look-dev; port to Rust later).
+Units: 1 unit = 1 local 4K px. X -800..800, Y 0 (shore, near)..640 (far), Z up."""
+import numpy as np, sys, time
+t0=time.time(); seed=int(sys.argv[1]) if len(sys.argv)>1 else 320101; out=sys.argv[2] if len(sys.argv)>2 else 'lem.npz'
+def vnoise(px,py,s):
+    g=np.random.default_rng(s).random((97,257)).astype(np.float32)
+    ix=np.floor(px).astype(int); iy=np.floor(py).astype(int); fx=(px-ix).astype(np.float32); fy=(py-iy).astype(np.float32)
+    u=fx*fx*fx*(fx*(fx*6-15)+10); v=fy*fy*fy*(fy*(fy*6-15)+10)
+    a=g[iy%97,ix%257]; b=g[iy%97,(ix+1)%257]; c=g[(iy+1)%97,ix%257]; d=g[(iy+1)%97,(ix+1)%257]
+    return a+(b-a)*u+((c+(d-c)*u)-(a+(b-a)*u))*v
+def fbm(px,py,o,s,gain=.5):
+    r=0;a=1;n=0
+    for i in range(o): r=r+a*vnoise(px,py,s+i*7); n+=a; a*=gain; px=px*2.03+11.3; py=py*2.03+5.7
+    return r/n
+PEAKS=[(-655,300,80,100,1.05),(-520,255,62,85,.86),(-410,320,60,90,.56),(-315,215,48,60,.27),(-760,230,60,80,.72),
+       (575,310,82,110,1.20),(700,250,72,95,.95),(455,270,58,85,.70),(345,205,50,65,.33),(775,330,60,90,.66)]
+def fields(step):
+    nx,ny=int(1600/step),int(640/step); x=(np.arange(nx)+.5)*step-800; y=(np.arange(ny)+.5)*step; X,Y=np.meshgrid(x,y)
+    wx=(fbm(X/150+3,Y/150+9,3,seed+11)-.5)*170; wy=(fbm(X/150+31,Y/150+4,3,seed+23)-.5)*150
+    U=np.zeros_like(X)
+    for px,py,sx,sy,a in PEAKS: U+=a*np.exp(-(((X+wx-px)/sx)**2+((Y+wy-py)/sy)**2)/2)
+    U+=np.exp(-((Y+wy*.6-540)/50)**2)*(.10+.34*fbm(X/110,Y/200,3,seed+51)**1.5)
+    U*=.72+.56*fbm(X/45,Y/45,3,seed+61)
+    sh0=np.clip((Y-(22+22*(fbm(X/70,Y*0+2,3,seed+77)-.5)))/60,0,1); sh0=sh0*sh0*(3-2*sh0)
+    return X,Y,(U*sh0).astype(np.float32),sh0.astype(np.float32)
+NB=[(-1,0,1.),(1,0,1.),(0,-1,1.),(0,1,1.),(-1,-1,2**.5),(-1,1,2**.5),(1,-1,2**.5),(1,1,2**.5)]
+def evolve(h,U,shore,step,n,K=.20,m=.42,D=.05,up=.62,tal=1.25,fade=.6):
+    ny,nx=h.shape; P=np.pad(h,1,mode='edge'); A=np.ones_like(h)
+    I=slice(1,-1)
+    for it in range(n):
+        P[I,I]=h; P[0]=P[1]; P[-1]=P[-2]; P[:,0]=P[:,1]; P[:,-1]=P[:,-2]
+        w=[];S=np.zeros_like(h);mvout=np.zeros_like(h);mv=[]
+        for dy,dx,d in NB:
+            s=(h-P[1+dy:ny+1+dy,1+dx:nx+1+dx])/(d*step); np.maximum(s,0,out=s); np.maximum(S,s,out=S)
+            t=np.maximum(s-tal,0)*d*step*.09; mv.append(t); mvout+=t; w.append(s*np.sqrt(s))
+        tot=np.add.reduce(w)+1e-9; q=A/tot; Q=np.zeros((ny+2,nx+2),np.float32); T=np.zeros((ny+2,nx+2),np.float32)
+        for (dy,dx,d),wi,t in zip(NB,w,mv):
+            Q[1+dy:ny+1+dy,1+dx:nx+1+dx]+=q*wi; T[1+dy:ny+1+dy,1+dx:nx+1+dx]+=t
+        A=1+Q[I,I]
+        E=np.minimum(K*(A*step*step)**m*S,S*step*.5)
+        lap=P[:-2,I]+P[2:,I]+P[I,:-2]+P[I,2:]-4*h
+        h=h+up*U*(1-fade*it/n)-E+D*lap-mvout+T[I,I]
+        h=np.where(shore<=0,0,np.maximum(h,0)).astype(np.float32)
+    return h,A
+def up2(a,shape):
+    ny,nx=shape; yi=np.clip((np.arange(ny)+.5)/ny*a.shape[0]-.5,0,a.shape[0]-1.001); xi=np.clip((np.arange(nx)+.5)/nx*a.shape[1]-.5,0,a.shape[1]-1.001)
+    y0=yi.astype(int); x0=xi.astype(int); fy=(yi-y0)[:,None]; fx=(xi-x0)[None,:]
+    return ((a[y0][:,x0]*(1-fx)+a[y0][:,x0+1]*fx)*(1-fy)+(a[y0+1][:,x0]*(1-fx)+a[y0+1][:,x0+1]*fx)*fy).astype(np.float32)
+h=None
+for step,n in ((8,420),(4,260),(2,90)):
+    X,Y,U,shore=fields(step)
+    h=(U*20).astype(np.float32) if h is None else up2(h,U.shape)
+    h=h+((fbm(X/(step*4),Y/(step*4),3,seed+90+step)-.5)*step*1.1*shore).astype(np.float32)
+    h,A=evolve(h,U,shore,step,n); print(step,'h max %.1f'%h.max(),round(time.time()-t0,1),'s',flush=True)
+np.savez(out,h=h,A=A,shore=shore,step=2.0)

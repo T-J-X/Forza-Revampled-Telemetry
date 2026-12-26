@@ -1,72 +1,85 @@
 # SolarisWarpCore: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: first build
+- On the branch, not on `main`: the whole dash in code, coil sprites v2 and the plasma striation tile v2 (`e5a7adba`, 2026-12-16 13:38 UTC). `main` has the scaffold and three older coil sprites. The branch is 25 commits behind `main` (2026-12-22).
+- Lead · Design passed board r5 (12:41), the coil sprites and the tile (stage 4) on 2026-12-16. Tools · Asset check passed both sets of plates and let both stand on 2026-12-22 (06:35). 17 dash tests, `dash_gates` and clippy passed at `e5a7adba`.
+- Measured on 2026-12-22, and all of it goes on one board and into one Blender job: the hoop sprites have no opening (board r5: 12 px); the end winding is closed too and no wider than a hoop; in one column the streaks change the light by 2%; the plasma is brightest in its middle and has no skin; the lit tyre bars (0.452) outshine the plasma (0.193). Sources: [AGENTS.md](AGENTS.md), "Who you are".
+- No code render exists: the first one was queued on 2026-12-16 and has no result on file.
+- One change in the chat's worktree is not committed: the tyre cells take their first value at once instead of fading in, with a test.
+- Needs: a build slot, then the 3070, then Penpot, then the 3070 again, then WSL goldens, then a panel seat.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. The fault reached the striation tile v2 as well: hold it against its 1024 px base at 1:1; if it is damaged it is made again, although it has passed.
+- These pages were rewritten on 2026-12-21 from `e5a7adba`. The old ones are in `D:\FH6\dashes\solaris_warp_core\archive\pages_2026-12-21\`.
 
-- Status on main: ☐ not started. [mod.rs](mod.rs) is the shared scaffold; no thread, branch or pull request exists. A v1 module of this rebuild is at commit `21e8a06`.
-- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28 (Gas Dynamic Trap benchmark, plasma maths, colour physics, idle-is-still rule).
-- Assets: no pre-build kit, no bespoke asset, no masters; four LIBRARY GAP lines open.
-- Board: none. Goldens: four of the scaffold frame.
+## Next action
 
-## Audit 2026-12-01
+Commit the tyre-cell change in the chat's worktree, merge `origin/main` (it brings the shared rule for no shift cue in top gear), draw the striation tile 256 px wide instead of 1024 in `draw_striation` (else the render shows no streaks to judge), build `preview-export`, and render `--cluster SolarisWarpCore` once to `D:\FH6\dashes\solaris_warp_core\renders\`. The proof is the 4K mid-cruise render beside `r5_02_mid_cruise.png` on one sheet, posted as P6.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+Each gate is asked once, with everything in it: one R0 (item 2), one plate check (item 3), one direction check (item 5), one panel (item 7).
 
-## What is left, in order
-
-### 1. Check and extend the research (step 1)
-Search the web first. Find a visible-light photograph of GDT plasma (Budker Institute, Ivanov and Prikhodko 2013) or record that none exists; confirm the adiabatic exponent in Chen or Bellan; cite a text for bremsstrahlung scaling and for the Balmer line intensity ratios; add the DGM15 pre-flight charts (height and pinch across a 4-cylinder, a V8, a V12, a high-boost diesel, an NA car and an EV; the striation dressing's aliasing; the GPU budget) and the sibling check against `NeuralCyberSynapse` and `TeslaAdas`; save fetched images to `D:\FH6\dashes\solaris_warp_core\research\`. Pass the LIBRARY GAP lines to the coordinator.
-- Done when: RESEARCH.md holds each point with a source or an explicit "unconfirmed", plus the charts and the sibling check.
-- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
-
-### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
-Inspect the five shipped goldens at 1:1, with `RetroCyber` as the family's finish and its audit findings in mind; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over the shared titanium swatches, `shift_led_32`, `accretion_shear_filaments`, `fh6_kit::noise` and `common/`; write the inventory into RESEARCH.md.
-- Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
-- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
-
-### 3. Penpot board (step 2)
-Create `07 · SolarisWarpCore` and draw on the 3840 × 2160 board: two columns 380 px tall, 90 px wide and 520 px apart, each ringed by ten circular hoops with a heavier end pair, 1 px titanium rims, black between; the filament at 40 px and pinched to 22 px; the gear (Saira Condensed 800, cap 220) between the columns under the 36 px 12-pod strip; speed (Saira Condensed 700, cap 96) under it; four unglowing tyre-thermal cells at the column bases; power and torque micro-labels; the arc bridge at the shift point; the boot in 5 steps and the upshift cascade as motion notes; the four review states. Decide RESEARCH.md §9 items 1 to 9 (hoop shape, end coils, core colour, fallback, NA cars and the vacuum label). Check AHP11. Write the zone table into `mod.rs` and the IDs into README.md.
-- Done when: the page exists with the states and the signature moments, IDs are in README.md, and exports are in `D:\FH6\dashes\solaris_warp_core\boards\`.
-- Done: yes (2026-12-09, orch-sci-fi: round 2; board drawn, IDs in README.md, exports on D:; orch-reviewers review pending)
-
-### 4. ComfyUI texture (step 3)
-Make `plasma_striation_luma_4096`, seamless 4096² greyscale filamentary striations along one axis, on the cloud lane with a raw-material prompt (KPR9); vet it at 1:1 for tiling and edges (KPR8).
-- Done when: it is in `assets/clusters/solaris_warp_core/` with its ledger row and master on D:.
+### 1. First render, as evidence for the board
+Lane: a build slot, the 3070
+No gate is asked here. Beside board r5 at 1:1, answer: can the streaks be counted in both columns; is the coils' static p95 at most 0.20; how much plasma shows at idle; does the arc light from the caps inward; is the keystone the only thing that changes on the limiter.
+Done when: each line has a yes or a measured no on one sheet, and each no is on the list for board r6 or fixed in code.
 - Done: no
 
-### 5. Blender hardware (step 4)
-Render `mirror_coil_hoop` through the hero library: a circular titanium coil seen from slightly above, a wound-conductor band in a machined case, central and end weights, off and lit, rest and two G-swing keys, faces at or under 0.20 luminance with a light-driven 1 px rim.
-- Done when: the sprites are in `assets/clusters/solaris_warp_core/` with ledger rows and masters on D:.
+### 2. Board r6: every open change in one round
+Lane: Penpot, a review
+All states, full size and compact, on one R0 request:
+- hoops with the opening of r5; an end winding of twelve turns, with the plasma rising out of its bore;
+- plasma with a bright skin, an even width and a top that fades, beside references 04 and 18;
+- tie rods behind the hoops, because a real coil stack is held together: two or three thin dark rods, one fine glint each, never in front of the plasma (Lead · Design, 2026-12-22, no. 231);
+- the plasma's light on the coils; end cheeks; a rendered keystone body;
+- the arc starting at the winding's edge (x 241 instead of 260), so that its first segments show whole; tyre bars at most 0.20;
+- the 1200 x 540 layout with the gear at least 72 px and the speed at least 36 px high, the binnacle housing, and the Porsche logo or the name TJX readable at 1:1.
+Done when: three blind readers of the crop beside reference 18 do not say "light sabre" or "bar", and Lead · Design passes r6 (R0) with a yes or no on each proposal.
 - Done: no
 
-### 6. First build and direction check (step 5)
-Replace the scaffold with a first build: the hoop sprites at full strength, the plasma model from rpm and boost, the live data roughed in. Render `02_mid_cruise`, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills, compare with the GDT figure and the Sci-Fi sibling sheet, and post `DIRECTION CHECK SolarisWarpCore`.
-- Done when: the decision and every finding are in the handover draft and posted.
+### 3. All hardware in one Blender job
+Lane: the 3070, a review
+Each column as one scene with real titanium colour and lower exposure: hoops and windings in back and front halves, the tie rods behind them, lights on four sides, the second finish, and a pass lit only by the plasma. The housing and the keystone body go into the same job.
+Done when: every sprite passes Asset check on every key; the hoop's opening is 10 to 11 px; round each hoop and winding the brightest 10 degrees are at least 7 times the darkest on every key, leaving out 20 degrees at each cut end (v2 on key 1: 5.0 on the front halves, 3.6 on the windings); no two hoops look alike beside `03-black-titanium`; and Lead · Design says yes to stage 4.
 - Done: no
 
-### 7. Build the dash (step 6)
-Implement plasma height on the `ribbon` spring, the axial taper from the mirror profile (MODEL), the pinch law and the core brightness curve tone-mapped under 70% (MODEL), the lateral push up to 18 px, distance-and-boost advection with the per-frame clamp (fallback speed × dt), the arc capsule with 100 rpm hysteresis, the strip, the coil cascade, the boot, the tyre cells (empty outline when there is no data), the fuel tick, power and torque (fallback τ = P × 60 ÷ (2π rpm), hidden under 300 rpm); no allocation after warm-up.
-- Done when: `mod.rs` has no `Scaffold::new` and the unit tests of RESEARCH.md §4 pass without a GPU.
+### 4. Plasma, coil light and both layouts in code
+Lane: a build slot
+Put in what "While you wait" prepared: skin, fading top, bow under lateral G, streak limit, coil light per hoop, start-up once, tyre bars at most 0.20. Then the new sprites as ten strips a column, and the compact layout.
+Done when: the new tests and `dash_gates` pass, at idle only the lowest coils are lit, at the shift all ten are, and no row of the motion plan in [SKILLS.md](SKILLS.md) says "change" or "not built".
 - Done: no
 
-### 8. Verify (step 7)
-Run preview-export, the goldens on WSL lavapipe twice without a rewrite, `dash_gates` (update the matrix row to the inputs read), clippy and fmt on the dash's files, the idle-still check, the parked and active GPU cost under 0.5 ms, the live bench against a scaffold baseline; compare renders with the board.
-- Done when: every command's real output is in the handover and all pass.
+### 5. Direction check on the whole dash
+Lane: the 3070, a review
+One render of every state in both layouts, beside board r6 at 1:1, with the static p95 of the coils and the streaks between 0.70 and 1.0 of the plasma.
+Done when: none of the five "send it back" lines of AGENTS.md applies, and Orchestrator · Sci-Fi says yes to the look.
 - Done: no
 
-### 9. Product page and handover (steps 8 and 9)
-Generate `mockups/SolarisWarpCore/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, cloud spend and the departures (circular hoops, heavier ends, palette core with an edge sheath, the model fallback in place of curl noise, each replacement with its MODEL label).
-- Done when: HANDOVER.md exists with every section of the template.
+### 6. Verify
+Lane: a build slot, the 3070, WSL goldens
+Hold the limiter for 21 frames or more, top gear with no shift cue, a car at rest, a return from a pause and from the OSD, a low-rev and a high-rev car and an electric one; parked and dimmed cost; the live bench (tell TJX first).
+Done when: the flash audit passes, the idle picture does not change, the bench is inside the budget (under 0.5 ms of GPU) and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 10. Closing review, panel and merge (step 10)
-Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED SolarisWarpCore` line with the `origin/main` head in the dash thread and the chain thread.
-- Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
+### 7. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot
+List the departures from the real machine: bare round hoops for the trap's coils, a heavier end pair, the driver's colour in the core, a pinch law taken from another machine (the Z-pinch), no fuel gauge.
+Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed, and `MERGED SolarisWarpCore` is posted.
 - Done: no
 
-## Review loop (2026-12-09)
+## While you wait
 
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+- Write the coil light and the bow into `model.rs`, with tests: 0.5 at the plasma's top, 0.81 one hoop below, 0.19 one above; no bow in either winding, 18 px at mid-column.
+- Write the streak step as a function, with tests: 0 at rest, 10.2 px a frame at 30 mph, 17.5 at 88 mph, under 20 at 200 mph with full boost; and a test on the tile's own pixels that each column's slice changes the light by 25% or more across 40 px.
+- Change the recipe to the numbers in SKILLS.md, "How to build the column", with its two projection tests, ready for item 3.
+- Make the first race frame spend the start-up. Today it replays each time the OSD closes and hides the plasma for 0.5 s (SKILLS.md, motion plan). Test it with race, OSD preview, race: the plasma stands at its height on the first frame back.
+- Make the evidence sheet for r6 on the CPU: the coils of r5, the runtime sprites, references 02 and 15, at one size, with each opening measured.
+- Write "Housing in the wheel delete" in `RESEARCH.md`; board r6 needs it.
+
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| Does the game send tyre temperature in Fahrenheit, torque in newton metres and a running distance? | a real packet from the game, through Orchestrator · Sci-Fi | 2026-11-28 (RESEARCH.md) |
+| PINCH MODEL prints a Z-pinch law, but coils squeeze a column by their field: the width goes as 1/√B, so 40 to 22 px needs 3.3 times the field. Keep the Bennett law, or let boost drive the coils? | Orchestrator · Sci-Fi, for the maths row in `CATALOG.md` | 2026-12-22 |

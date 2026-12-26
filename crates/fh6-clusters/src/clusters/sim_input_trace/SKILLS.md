@@ -1,6 +1,6 @@
 # SimInputTrace: skills, Blender plan and motion plan
 
-What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in the shared rules.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
 ## Skills by step
 
@@ -72,6 +72,8 @@ The recipe `tools/asset-forge/src/recipes/sim_input_trace.rs` renders one scene 
 Checks run on GitHub at each push (`bash ~/Documents/Dash_Tools/bin/gh-check.sh --wait 40`). On the PC, each through its lane:
 
 ```
+cargo test -p fh6-clusters sim_input_trace
+cargo test -p fh6-clusters --test dash_gates
 cargo run --release -p asset-forge -- --masters sim_input_trace build --set sim_input_trace
 cargo run --release -p preview-export -- --cluster SimInputTrace --out D:\FH6\dashes\sim_input_trace\renders\<date>_<label>
 cargo run --release -p visual-review -- flash <render folder>\SimInputTrace\sequence --frames 0-59
@@ -84,3 +86,17 @@ cargo run --release -p visual-review -- flash <render folder>\SimInputTrace\held
 - The recipe's `moulding`, `cast` and `frame_part` are not in the hero library; SimPitWall's beam needs a lipped edge too.
 - No shared trace ring in `common/`, and no kit API for the compact layout yet.
 - `instrument-motion` has no line on stripes or texture that scroll; asked for as a row in `D:\FH6\orchestrators\SKILL-AGENTS-UPDATES.md`.
+
+## Main review constraints preserved during reconciliation
+
+Main records r5.2 R0 PASS on 2026-12-22 at 11:17 UTC (all three layouts);
+use moving frames, not stills, for flash evidence. The compact scene shares
+the scrim owner's housing. No render, plate PASS or hardware look test is
+implied by the above implementation table. Test the hard coat at 1:1 and 4x,
+inspect seams, and grade the real geometry before full renders. The branch
+material values, repeat size, and line segmentation describe its implementation
+rather than approval; check them against the recipe and r5.2 actual visuals.
+Main's older eight-segment proposal and 96 px tile repeat are historical,
+not automatic overrides of the unvalidated branch plan. Retain the three
+layouts, original plates, and both shared-code gates. Inspect the steering
+rail in the actual view; every hardware verdict remains in TASK.md.

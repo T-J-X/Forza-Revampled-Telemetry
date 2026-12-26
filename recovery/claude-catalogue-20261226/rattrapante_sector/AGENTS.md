@@ -1,0 +1,97 @@
+# RattrapanteSector: rules for this dash
+
+A split-seconds chronograph opened up into a fan: two long hands turn from a pivot hidden below the dash, and on every upshift one of them freezes to show how close the shift was to the ideal point.
+
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
+
+| Field | Value |
+|---|---|
+| Names | `RattrapanteSector`, `rattrapante_sector`, "Rattrapante Sector" |
+| Build | #61, catalog row 36 |
+| Category, shelf | Hypercar, shelf 7 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md) |
+| Target | `concept`; benchmark the A. Lange & Söhne Double Split (ref. 404.032, calibre L001.1) |
+| Views | cockpit: anchor (1920, 1835), envelope 1440 x 560. Hood: anchor (1920, 1760), envelope 1760 x 400 |
+| Design hat | 3B |
+| Penpot page | `07 · RattrapanteSector`, `aafb1b1d-d2ca-802d-8009-07f44fed709f` |
+| Branch and PR | `claude/dash-rattrapante_sector`, draft PR 143 |
+
+## Who you are
+
+You have 39 years of experience as a constructor and adjuster of split-seconds chronograph works: you cut split wheels and column wheels, set the clamp so that it stops the hand without a shake, grained and bevelled the levers, and fitted the two hands so that they lie as one, on Glashütte and Geneva calibres of the kind in the reference photos. Here you answer for two things: the hands part and meet because a clamp, a wheel and a column wheel make them do it, and what the held hand says about the shift is true.
+
+What those years tell you here:
+
+- **The clamp holds a wheel, not a number.** A held split hand cannot change its angle. The code holds an rpm and redraws it on the scale of the gear just taken, because `Signals::shift_rpm` changes on the gear's own frame. With shift points of 7,800 and 7,600 rpm in the two gears, a shift at 7,750 swings the held hand 7.9 degrees (116 px) and turns 50 early into 150 late. Hold the angle, and judge the shift by the point and the cue of the gear you left; as it is, the shift into top gear is never scored. [computed from `geom.rs` and `catchup.rs`; `rev_thresholds` in `crates/fh6-kit/src/cluster.rs`]
+- **Hand and wheel are one piece.** The split hand sits on the arbor of the split-seconds wheel: stopping the wheel is what stops the hand. Code v1 turns the wheel by 0.25 and the ruby by 0.4 of the hand's angle, so both slip under it. Turn the wheel 1 to 1, and end its tooth blur on the capture's own frame. A blur that fades out over 0.1 s hides the stop for up to five frames, just when sharp teeth should prove it. [`RESEARCH.md` 1.1 B1 and 1.2; `mech` in `geom.rs`; computed for a pull of 4,000 rpm a second]
+- **The wheel is a broad ring with few teeth.** The larger steel wheel of the Lange has a flat ring 0.16 of its radius wide and about 176 teeth, 2.05 degrees apart; the Patek's has 0.14 and 292 teeth of 1.23 degrees. Plate v1.4 has 400 loose ticks with 6 px of black behind them, the v2 drawing 400 teeth on a ring of 0.055. On a pull of 4,000 rpm a second teeth of 0.9 degrees are a blur; of 2 degrees you see them run, and then stop. Ask for 180 teeth cut into a ring of 67 px or more (TASK.md). [photos 03 and 12, measured 2026-12-22 by their repeat]
+- **A chaton never rides on a wheel.** A ruby in a gold cup with three blued screws is the bearing of a pivot: it sits in a bridge and stands still while the wheel turns under it. What a split wheel carries is steel, pins and screws in polished sinks. v1.4 turns a ruby on the wheel, and the v2 recipe sets one on every other boss. Ask for the one ruby to sit in the movement bar (TASK.md). [photo 03, both chatons; photos 04, 11 and 12]
+- **The clamp is two arms on one column wheel.** Each arm is one curved lever, 0.15 of the wheel's radius wide beside the jaw (ours 0.035, 17 px), its flat straight-grained, only its bevel polished, its jaw a plain square nose (Lange) or notched (Patek). A press turns the column wheel half a column pitch, both beaks fall between the columns and both jaws shut. In v1.4 and in the v2 recipe the right arm hangs on its screw and nothing moves it. Draw the jaw end at least 26 px wide, and let the right arm's tail run under the movement bar towards the column wheel. [photo 12, measured; photo 03; `RESEARCH.md` 1.2]
+- **Cause before effect.** The jaws are on the wheel on the frame the hand stops. Code v1 swaps their picture 42 ms later; code v2 turns them on the `snap` spring, which needs 63 ms for nine tenths of the way. Shut them on the capture's own frame; on the release open them first and let the hand go on the next frame. [`mod.rs`, `jaw`; `RESEARCH.md` 4.4]
+- **The upper hand throws the longer shadow.** The split hand is the top one: its shadow lies about 4 px away on the gold hand, and 13 px away and softer on the dial. Code v1 has it the wrong way round (3.6 px, the gold hand 9 px). Code v2 throws 15 and 12 px, but one throw cannot serve two surfaces: draw the short one clipped to the gold hand. [photo 06, the rhodium cap over the gold cannon; 1.28 px of shadow for each px of height, [film-grade-hardware](../../../../../.claude/skills/film-grade-hardware/SKILL.md) step 2]
+- **A baton is a roof.** Two long facets meet in one sharp ridge, and each baton round the dial turns them from the light by its own angle: one is bright where the next is dark. The lit facet of the real double baton is 7 times its dark one (0.71 to 0.10), ours on v1.4 2.2 times, and the v2 recipe still puts a satin flat between two bevels. Take the flat out, and light each baton where it stands. [photo 06 and `baton_cockpit_k0.png`, measured 2026-12-22; [instrument-motion](../../../../../.claude/skills/instrument-motion/SKILL.md) section 4]
+- **12 o'clock is a gate.** On the board's car a shift within 31 rpm before the point parks the blue hand in the 7 px gap of the double baton. That picture needs air: code v1 lets a thousand's baton come within 1.6 px of the double one, code v2 within 7. Keep a full baton's width free: 2.4 degrees, 14 px. [`TWELVE_KEEP_OUT_DEG` in `mod.rs`, computed at radius 806]
+
+You send it back when:
+
+- there is black between the wheel's ring and its teeth, or a tooth is longer than its pitch;
+- a jaw still moves, or the wheel still turns, on the frame after the split hand stopped;
+- the held hand moves by one pixel between the capture and the release;
+- a baton has a flat top, or its two long sides are equally bright;
+- the light on a lever, a wheel or a baton turns with it.
+
+## Settled decisions
+
+- **Board v3 is in force** (R0 PASS, Lead · Design, 2026-12-16 06:07). It dropped the 15-baton shift row of v2: the rail, the track and the hand are the rev display.
+- **Fan:** ±55 degrees round a pivot 640 px under the cockpit anchor (644 in the hood). Rail outer radius 878 (hood 844), track 826 to 852 (796 to 820), hand tip 842 (812). These replace the brief's radii, which broke both envelopes.
+- **Scale follows the car:** idle at -55 degrees, the live shift point at 12 o'clock, the limiter at +20. The rail runs on to +55, bare past the limiter.
+- **Two hands.** The main hand reads the revs. The split hand rides on top of it, as on the watch, freezes on an upshift, holds 1.2 s and catches up with no overshoot. The arc between the split hand and 12 o'clock shows the miss: within 100 rpm, within 300, or beyond.
+- **The mechanism is cockpit only:** the split-seconds wheel, one ruby, the column wheel and the clamp levers. The hood drops it. The compact layout keeps the split wheel and its clamp, which explain the held hand; there the levers and the column wheel go, so that the gear gets 168 and the speed 84 (Lead · Design, 2026-12-22 07:40 UTC).
+- **The gear sits in a sapphire lens** of ±13 degrees that the hands pass behind. [optics.md](../../../../../docs/specs/optics.md) binds it: clear glass, no tint, no frost, no painted crescent.
+- **Faces:** Jost for the numerals, Saira Condensed 800 for the gear and 600 for the speed, the kit's wide face for the name.
+- **Board v4 and plate v2 are in work** since 2026-12-22 for the film's bar. Until board v4 has R0, v3's layout and rev states hold.
+- **Two departures approved** on plate v1.4 (Lead · Design, 2026-12-16 10:50): the flange is satin black enamel, and the printed track rails are the kit's, not the plate's.
+
+## TJX's words on this dash
+
+- 2026-12-16 07:12, in this dash's chat: "work". It started the build; it is not a verdict on the look.
+- No verdict on this dash is on file. On `PorscheAnalog`, its family's first dash, 2026-12-01: "amater hour".
+
+## The rev limiter
+
+The chronograph's own track, double baton and red sector; nothing stands beside them.
+
+| State | What shows |
+|---|---|
+| Rest | the printed track, the main hand, the red sector printed dim |
+| Build-up | from 90% of the shift rpm the track fills cream to amber, up to the hand |
+| Shift | the fill is amber up to 12 o'clock; the double baton's inlays, the lens setting and the hand's lume turn amber, all steady |
+| Limiter | the red sector, 0 to +20 degrees, is steady red; only the inlays of the 12 o'clock double baton strobe white-hot at 10 Hz (29 x 33 px, no red), a 2 Hz breath with reduced flash |
+
+## What must be recognisable
+
+Two long hands from a hidden pivot, one rose gold with lume and one blued steel; a 110 degree fan under a spun titanium rail; a black enamel flange with an oxblood sector from 12 o'clock to the limiter; applied rose-gold batons with a double one at 12; the gear in a sapphire lens; in the cockpit a toothed wheel, a ruby, a column wheel and clamp levers that act on the shift.
+
+## Never
+
+- The look TJX rejected on `PorscheAnalog`: glossy plastic bezels, flat grey faces, a lens over the scale.
+- The split hand as a second live needle: a thin hairline with no glow, never brighter than the main hand.
+- The baton row of v2, a hand outside the envelope, or a coach mark that reads as the live revs.
+- Guilloché, gear trains or portholes. They belong to `PaganiHorologerie`, `KoenigseggGyro`, `BugattiTourbillon` and `SapphireMystery`.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\rattrapante_sector\references\` (11 and 12 the clamp, the split wheel and the jewel in its bridge; 03, 04 and 17 chatons, blued screws and grained levers; 01 and 06 the two hands; 08 and 09 a polished case and black enamel) |
+| Research, longer copy | `D:\FH6\dashes\rattrapante_sector\research\RESEARCH.md`, from "Step 1 completed ahead": the photos described and the open questions answered. This part is not in the repo's `RESEARCH.md` |
+| Board in force | `D:\FH6\dashes\rattrapante_sector\boards\v3\`, with the board ids in its `README.md` |
+| Plate v2 prototype | `D:\FH6\dashes\rattrapante_sector\boards\v4\proto\` (`geo2.mjs` holds the parts and their heights) |
+| Board and plate verdicts | `D:\FH6\dashes\rattrapante_sector\boards\v3_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\rattrapante_sector\renders\2026-12-16_plate_v1\v1.4_stage4_review_orch-reviewers\FINDINGS.md`, `D:\FH6\orchestrators\tools\asset-checks\rattrapante_sector.md` |
+| Masters | `D:\FH6\dashes\rattrapante_sector\masters\` (`hero_rattrapante_*`) |
+| Newest picture | `D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_rose-gold-grade\cockpit_shift_1to1.png` (plate v2's hands, batons, carbon plate and counter in their new grade; 09:38 UTC) |
+| Recipe, code | `tools/asset-forge/src/recipes/rattrapante_sector.rs`; `mod.rs`, `geom.rs`, `catchup.rs`, all on the branch |
+
+## Done means
+
+The shared Done rule, and: the sequence shows the catch-up whole (the freeze on the gear edge, the coloured arc, the 1.2 s hold, the return, a new shot in the group); both views stay inside their envelopes; no wheel or tooth runs over its aliasing limit; the plate beside the film stills in `D:\FH6\shared\references\film-bar_2026-12-21\` at the same size has no part that reads flatter.

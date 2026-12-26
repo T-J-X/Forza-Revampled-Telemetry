@@ -1,80 +1,84 @@
-# Gt3RsApogee: skills, tools and reuse
+# Gt3RsApogee: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase table is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for Gt3RsApogee |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the Classic Analog spec, the Supercar "A render must show" line and the `PorscheAnalog` goldens, read with the audit's findings on that dash |
-| 1. R&D | web search, built-in browser, `research-scout-lead` (optional) | Check whether a 992.2 GT3 RS has been shown (then its cluster is the better target for the turned scale); open a photo of the RS dial face (numerals, needle colour, lettering); find the shift assistant's bar shape, segments, start rpm and flash rate; read Porsche's gear ratios; fetch the 13 references of RESEARCH.md §2 to `D:\FH6\dashes\gt3_rs_apogee\references\`; study FDAI photos 1 to 3 for the ball's markings; open the Hohmann sources |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | The kit (ring, docking lights, foil height, star field, heat-shield coating), the shared matcaps of RESEARCH.md §8, the D: `prebuild-worktree` gold maps |
-| 2. Penpot | `penpot` MCP (one copy via `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `automotive-hardware-parity` (AHP11) | Answer RESEARCH.md §9 items 1 to 9 on the board; the three detached parts (Ø500 ring at (0, −20), Ø260 ball left, 300 × 300 plot right), the 760 × 30 docking strip, the four states, the transfer burn |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Vet `mli_foil_crinkle_height` and `star_field_tile` at 1:1; any new texture describes raw material only (foil, ceramic tile), never gauges |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The LIBRARY GAP parts: the attitude ball (glTF about 2,000 triangles, 4096 × 2048 albedo, sprite fallback), the gimbal cage, the rim craft, safety-wired fasteners; machined titanium from the hero cookbook |
-| 5. First build and direction check | `rust-best-practices`, `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real-vs-render sheet against the 992.1 RS cluster photos; sibling sheet against `PorscheAnalog` and `AmgMbuxSupersport` |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The per-gear `[f32; 10]` speed-per-rpm table; ellipses in chunks of 8 segments |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | The maths tests of AGENTS.md "Done means"; goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)) |
-| 8. Product page | none | `mockups/Gt3RsApogee/index.html` |
-| 9. Handover | none | Departures D1 to D7 and the §9 answers |
-| 10. Closing review and panel | `fh6-visual-review` (V1 to V26), the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; panel agents `hmi-design-director` (hat 3B), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker` | [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md) |
+| Board v10.5 | `automotive-hardware-parity`, `fh6-visual-review`, `penpot` MCP on one writer | The car's edges from the Blender plan, the constant yellow ring, the logo zone, mph and the compact layout, all in one round |
+| One texture | `comfyui-hero-textures` | The pillar's moulded grain, made before the render |
+| Plates and sprites | `film-grade-hardware`, `blender-hero-assets` | The table below. Photos 01 and 02 and the film's stills beside every render |
+| Code | `rust-best-practices`, `instrument-motion` | `mod.rs` is the scaffold on `main` and on the branch |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Blind read of the gear, held limiter, the yellow ring's static brightness |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-supercar |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::mesh` (the glTF mesh pass): the attitude ball, with a sprite fallback.
-- `fh6_kit::anim`: the `needle` spring with `rpm_rate` feed-forward for the craft, `gBall` (T 0.168, ζ 0.9) for the ball, `fast` for the ellipse closing (about 130 ms).
-- `fh6_kit::Hysteresis`: speed digits and the docking stages (120 rpm).
-- `common::needle_dial` (`DialScale`, `OperatingBand`, `NeedleDial`): the turned 240° scale and the red band, without its hub.
-- `common::ShiftLights` with `common::shift` pods: the 12 docking lights outside-in, strobing at 10 Hz on their own clock.
-- `common::gball::felt_force`: felt force for ball pitch and roll; `common::VirtualLight` for the one moving light.
-- `common::speed::TabularSpeed`, `common::hero_gear::HeroGear`, `common::label` (`micro_label`, `logo_zone` for the crest).
-- `common::bezel` with `bezel::over_clear` or `bezel::level_alpha` for translucent hardware over clear pixels; `housing::shown(input.config, ClusterTheme::Gt3RsApogee)`.
-- Shared files (RESEARCH.md §8): `polished_steel_matcap` (PaganiHorologerie) for fasteners and pivots, `chrome_matcap` (KineticLiquidMetal), `spun_titanium` swatch (LfaV10Nurburgring).
-- LIBRARY GAP (RESEARCH.md §8): the attitude ball sphere, the gimbal cage, the rim craft, a gold matcap and Fresnel table from gold's optical constants, a safety-wired fastener sprite. A `gold_fresnel_lut_master.png` and `gold_matcap_master.png` are on D: under `masters\prebuild-worktree\computed\` but not on `main`: check them before use.
+Recipe `tools/asset-forge/src/recipes/gt3_rs_apogee.rs` on the branch (`68c77d11`): five scenes at 2x, three light keys, the needle with eight. Its tests passed on 2026-12-16. Nothing of it is rendered, and its edges are those of board v10.4.
 
-## Assets
+The edges below are the car's, measured on photo 01 on 2026-12-22, good to 0.015 R. R is the counter's outer radius, 268 px on the board. To repeat it: in the photo the scale's centre is at (1966, 914), and the bright hairline on the outer edge fits a circle round (1969, 918) with a radius of 715 px (22 points, 1.2 px rms). Average left and right: parts at another depth shift sideways. They go on board v10.5 first, then into the recipe. The table runs from back to front.
 
-- Pre-build kit (PREBUILD.md): texture `mli_foil_crinkle_height` (ComfyUI, seed 200001; height only, shaded with metal GOLD by the dash); texture `star_field_tile` (ComfyUI, seed 200003; reflection environment); sprite `rev_counter_ring_500` (Blender, 516 px, no hub, 22 px width proposed); sprites `docking_light_off` and `docking_light_on` (Blender, 38 px); computed `heat_shield_tile_coating` (seed 200004; the tile grid is geometry). Deferred to the thread: the attitude ball and its gimbal cage.
-- Recipe: [gt3_rs_apogee.rs](../../../../../tools/asset-forge/src/recipes/gt3_rs_apogee.rs), registered and empty (11 lines).
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters gt3_rs_apogee build --set gt3_rs_apogee`; kit: `cargo run --release -p asset-forge -- --lane cloud prebuild gt3_rs_apogee`; each queued with `gpu-lock run --lane cloud`.
-- ComfyUI (brief): crinkled gold insulation foil for the dial's backing, a heat-shield tile surface, a faint star-field plate (the kit covers all three; vet them). Blender (brief): the ring as flight hardware (machined titanium, safety-wired fasteners, a ceramic-white index ring), the ball in its cage, the docking-light caps.
-- Masters go to `D:\FH6\dashes\gt3_rs_apogee\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\gt3_rs_apogee\` is the fallback.
+Turn everything from the rolled edge in to the chrome ring as one `Part::lathe`: one `Profile`, one material slot per band. Put counter and pillar in one scene. Keep the true metal colour and lower `rig.exposure`; do not darken the metal. Then walk FG1 to FG12.
 
-## Penpot
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Pillar, 348 px wide at the top, 390 at the foot | moulded dark plastic: `Part::extrude` over a four-point `Outline` | soft edges; the counter's shadow falls on it | fine moulded grain from ComfyUI, fed in as `hero-demo` feeds its leather: `.set("texture", ..)`, `.set("tile_px", ..)` | in the recipe as a plain 568 x 500 block | black shows left and right of the dial |
+| Side screens, 840 x 456 | black cover glass in a satin black frame 6 px wide | one soft reflection; bevel p95 at most 0.20, peaks at most 0.35, only on the side that faces the key | none | in the recipe | black glass at an angle, no navy |
+| Rolled edge, 0.96 to 1.00 R | gloss black, `mat::piano_black`, ending in a polished hairline 2 px wide | the hairline lights on one side and dies on the other | none | in the recipe as a black-chrome chamfer, no hairline | one bright line, on the outside only |
+| Bezel band, 0.88 to 0.96 R, 22 px high | blasted anthracite, the film's black titanium: `mat::machined_alu().color([0.085, 0.086, 0.096]).rough(0.36)` | one soft lobe 45 degrees wide; the far side is about 100 times darker | bead, grain 1.2 | in the recipe as `mat::spun`, too narrow, with a polished inner chamfer | beside photos 01 and 02: a wide dark dish, not a hoop of black plastic (the v8 plate) |
+| Wall, 0.84 to 0.88 R | gloss black, `mat::piano_black` | mirrors batons and ticks | none | matte in the recipe | a soft streak of light in it, not flat black |
+| Tick floor, 0.80 to 0.84 R | matte black, deep below the bezel | the bezel darkens its outer edge | none | in the recipe | the floor sits lower than ring and bezel |
+| Ledge, 0.73 to 0.78 R | the satin of the bezel band | bright on the same side as the bezel | bead | missing | a second satin ring shows inside the ticks |
+| `baton` sprite, 28 x 11 px, 0.73 to 0.835 R | milky light guide bent over the ledge: `Part::mesh`, `mat::enamel([0.86, 0.86, 0.84])` | eight keys, as the needle; its lit state in `emission.png` (`Passes { emission: true, .. }`) | none | missing: the board draws flat bars | the bend shows at 3x |
+| Numeral ring, 0.585 to 0.71 R | satin lacquer, light grey, tinted one constant yellow in code ([TASK.md](TASK.md), item 1); stands 2.5 px proud | soft shade on both edges, a slow sheen | fine grain; ten turned grooves 4.5 px apart in the lower half, clear in the empty foot (photos 01 and 02) | in the recipe, 60 px wide, no grooves; wider than 48 px it covers the ledge | the tint reads as lacquer, not as a flat fill |
+| Chrome ring, 0.545 to 0.55 R | polished chrome | breaks into short glints | none | in the recipe | no even grey line all round |
+| Face, to 0.54 R | smoked gloss black, `mat::piano_black`, with the unlit tell-tales as dark print ([TASK.md](TASK.md), item 1) | one faint reflection | none | matte in the recipe | the mirrored needle belongs on it |
+| Window cover | glossy black, straight top edge at +38 (the car: +54), its two upper corners cut at a slant over the last 16 px | one soft reflection that ends above the figures | none | in the recipe, corners not cut | the edge is a step in the glass, not a drawn line |
+| Needle, 10 px wide, tip 206, tail 29 (the car: 60; the recipe's assert keeps it more than 8 px off the window at +38) | light guide: a white core 5 px wide with a dark edge on each side ([TASK.md](TASK.md), item 1), black from 188 px to the tip, black tail | the core does not change with the light; a live shadow | none | in the recipe as a faceted lacquer blade, tip 246, tail 22 | edge, core, edge: three lines at 3x; at 960x540 it reads where it crosses the yellow |
+| Hub, r 22 | flat aluminium cap cut in rings: `Part::lathe`, `mat::spun(metal::ALUMINIUM).rough(0.20)`, a 1 px chamfer | a fan of light that stays put; no collar shows from the front | turned rings | in the recipe as a brushed dome, r 19 | bright metal as in photo 02, not a grey ball (board) |
 
-Page `07 · Gt3RsApogee` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\gt3_rs_apogee\boards\`.
+## Motion plan
 
-## Review commands
+No code yet: every constant is a proposal from the skill, the tokens or photo 01 until `mod.rs` has it.
 
-All from the repo root. Cargo commands go through `gpu-lock run --lane build`; renders also need `gpu.lock`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Needle | rpm with its rate | token `needle`: 0.070 s, ζ 0.75, feed-forward. It rests on the peak of a limiter bounce, has no lead for 0.15 s after a gear change and never passes the data | sprite, the nearest two of eight keys | proposal |
+| Its mirror image and its shadow | the needle's shown value | same angle, same frame. Mirror: 10 px straight up the screen, because the eye sits above the counter; a third of the light, inside the face only (photo 01). Shadow: 3 px, σ 2 px, 40% (`common/needle_dial.rs`), on ring and ledge | the sprite again under `Painter::clip`, radius 145; `Painter::shadow` | proposal |
+| Batons and their repeat in the wall | rpm against each 1,000 | white at once on the crossing frame, grey 120 rpm lower: a steady 3,000 rpm, or a limiter at 8,000, must not flicker | `emission.png` with `BlendMode::Add`; a streak outwards at 0.3 to 0.6 of it (photo 01) | proposal |
+| Yellow ring | nothing | stands still: one constant yellow, no fill with the revs ([TASK.md](TASK.md), item 1) | kit tint over the plate | proposal |
+| Tick stages | rpm against `shift_rpm` | on at once on the crossing frame, off 120 rpm lower; not on the next 100 rpm tick. At 85% the light runs inwards over the ledge, as the batons do: 11 px becomes 28 | kit | proposal |
+| Limiter sector | `on_limiter` | 10 Hz, half on, lit first; reduced flash is a 2 Hz breath. No repeat of it in the wall: the flashing box stays within 42 px | kit | proposal |
+| Gear, speed | gear, speed | gear whole on its frame (`HeroGear`); speed held by 0.6 | kit text | proposal |
+| Speedometer pointer | speed | token `needle` without feed-forward: `Signals` has no speed rate, so it runs 16.7 ms behind. Clipped to the screen, not shortened | kit | proposal |
+| Tyre figures and bars, fuel, lap | tyre temperatures, fuel, lap time | figures held; fuel row hidden at 0.995 and above; "No lap" at 0 (`common::lap`) | kit | proposal |
+| G dot | felt lateral and long G | already smoothed in `Signals`, add none | kit | proposal; the sign is not confirmed in the game |
+| Light on the metal | lateral G | `VirtualLight`: up to 25 degrees at 1.5 g, 0.150 s | plates, 3 keys | proposal |
+| Start-up | the first race start the dash has seen | token `ignitionSweep`: up in 0.35 s, back in 0.30 s, gear and speed live. No source shows the car doing it (RESEARCH section 3) | needle sprite | proposal |
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster Gt3RsApogee` (cockpit only) | build lane, then `gpu.lock` |
-| `cargo test -p fh6-clusters gt3_rs_apogee` | build lane; `gpu.lock` on the card; goldens written only on WSL lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane only |
-| `visual-review unwrap` and `visual-review annotate --protractor` on `mockups/Gt3RsApogee/02_mid_cruise.png` with `--anchor cockpit` and the ring's centre (0, −20) and radii from the board (the turned scale, shift at 12) | build lane (CPU only) |
-| `visual-review tiles` on `mockups/Gt3RsApogee/02_mid_cruise.png` with `--anchor cockpit`, the craft's or fastener's region and `--zoom 3` (3× macro) | build lane |
-| `cargo run --release -p visual-review -- flash mockups/Gt3RsApogee/sequence --frames 30-41` (docking strip only) | build lane |
-| `visual-review static` over `mockups/Gt3RsApogee/0[1-4]_*.png` and `mockups/Gt3RsApogee/sequence` (titanium ring and foil ≤ 0.20) | build lane |
-| `visual-review sheet` real vs render (992.1 RS cluster) and beside `PorscheAnalog`, `AmgMbuxSupersport` and the finished Supercar dashes | build lane |
-| Live bench with `mock-udp --scenario bmw_m4_cs`, a scaffold baseline and the `parked` scenario (`--bench-out mockups/Gt3RsApogee/live_bench.md`) | `gpu.lock`; tell TJX first |
+## Reuse
 
-## Who to ask, and the asset gate (2026-12-09)
+- `porsche_analog/readout.rs` holds the needle on the limiter, and `porsche_analog/hardware.rs` picks the two nearest renders: use it for needle and batons. Take the method, not the look.
+- `common::needle_dial::DialScale`, `common::gball::felt_force`, `common::lap`, `VirtualLight`, `HeroGear`, `TabularSpeed`, and `label` for the logo zone.
+- `assets/clusters/gt3_rs_apogee/prebuild/` belongs to the dropped idea. Use none of it.
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Commands
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+Run each through its lane (shared rules).
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+```
+cargo test -p asset-forge gt3_rs_apogee
+cargo build --release -p asset-forge
+cargo run --release -p asset-forge -- --masters gt3_rs_apogee build --set gt3_rs_apogee
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p preview-export -- --cluster Gt3RsApogee --out D:\FH6\dashes\gt3_rs_apogee\renders\<date>_<label>
+```
+
+## Gaps
+
+- The recipe is Blender only, but every cluster owes one ComfyUI asset of its own (CLUSTER_PROMPT). The pillar's grain is the one organic surface here.
+- `geom::blade` makes a ridged blade with a lume strip from 45 to 90%: the light guide needs its own `Part::mesh`. No kit pass mirrors a part, so the two mirror images are second draws.
+- The hero library has no bright-surround light preset, and this branch has no highlight knee. Add four soft lights in the recipe and take `img::cap_highlights` from commit `2e3b1a14` (film skill, steps 1 and 3).
+- `common::needle_dial::NeedleDial` lacks the three needle rules above: build the needle in the dash's own folder.
+- The scale is drawn for one car. A limiter above 9,500 rpm needs another top: keep the 240 degrees and take the first whole thousand at least 500 above the limiter (RESEARCH sections 4 and 6).

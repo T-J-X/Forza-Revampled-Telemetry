@@ -1,0 +1,187 @@
+// R8 instrument board. Reuse the R7 masks, state conventions and live layout.
+// Run locally beside the reference copy. No game or source tree writes.
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+const [out,logoPath] = process.argv.slice(2)
+if (!out || !logoPath || existsSync(out)) throw Error('supply a new proof directory')
+mkdirSync(out, {recursive:true})
+const badge = readFileSync(logoPath).toString('base64')
+const embedLogo = process.argv.includes('--embed')
+const f2 = (n) => (+n).toFixed(2);
+const G = {
+  '0': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  '1': ['00100', '01100', '10100', '00100', '00100', '00100', '11111'],
+  '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  '3': ['01110', '10001', '00001', '00110', '00001', '10001', '01110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  '5': ['11111', '10000', '11110', '00001', '00001', '00001', '11110'],
+  '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  'N': ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+  'R': ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  'A': ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  'W': ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
+  'D': ['11100', '10010', '10001', '10001', '10001', '10010', '11100'],
+  'P': ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  'I': ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
+  ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
+};
+const txt = (x, y, size, str, o = {}) => `<text x="${f2(x)}" y="${f2(y)}" font-family="Titillium Web" font-weight="${o.w || 600}" font-size="${size}" fill="${o.fill || '#747579'}" text-anchor="${o.anchor || 'middle'}"${o.ls ? ` letter-spacing="${o.ls}"` : ''}>${str}</text>`;
+
+
+const C = { yellow:'#fac524', amber:'#ffaa00', red:'#ff2a14', ember:'#bf704a', brake:'#ff8734' }
+const idle=800, max=8000, limit=7800, shift=7000
+const rect=(x,y,w,h,fill,r=0,attr='')=>'<rect x="'+f2(x)+'" y="'+f2(y)+'" width="'+f2(w)+'" height="'+f2(h)+'" rx="'+r+'" fill="'+fill+'" '+attr+'/>'
+const dot=(x,y,r,c,attr='')=>'<circle cx="'+f2(x)+'" cy="'+f2(y)+'" r="'+f2(r)+'" fill="'+c+'" '+attr+'/>'
+const stroke=(d,c,w=1,o=1)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" stroke-opacity="'+o+'" stroke-linecap="round" fill="none"/>'
+const line=(x,y,u,v,c,w=1,o=1)=>stroke('M'+x+' '+y+'L'+u+' '+v,c,w,o)
+const paint=n=>'url(#'+n+')'
+const grad=(id,stops,xy='x1="0%" x2="0%" y1="0%" y2="100%"',type='linearGradient')=>'<'+type+' id="'+id+'" '+xy+'>'+stops.map(([n,c,a=1])=>'<stop offset="'+n+'" stop-color="'+c+'" stop-opacity="'+a+'"/>').join('')+'</'+type+'>'
+const rad=(id,c,opacity=1)=>grad(id,[[0,c,opacity],[0.39,c,opacity*.62],[.7,c,opacity*.2],[1,c,0]],'','radialGradient')
+const ref=(x,y,w,h,id)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+h+'" fill="'+paint(id)+'"/>'
+const defs='<defs>'+
+  grad('bezel',[[0,'#686b70'],[.035,'#404247'],[.19,'#25272b'],[.52,'#191b1e'],[.94,'#2b2e32'],[1,'#50545b']])+
+  grad('inset',[[0,'#020203'],[.72,'#0f1013'],[1,'#4b4d52']])+
+  grad('module',[[0,'#24262b'],[.42,'#191b1f'],[1,'#15171a']])+
+  grad('rim',[[0,'#494650'],[.08,'#211c27'],[.52,'#130f17'],[.96,'#211d29'],[1,'#57515d']])+
+  grad('floor',[[0,'#38313f'],[.25,'#4c414f'],[.66,'#403746'],[1,'#36303d']],'x1="0" y1="0" x2="1" y2="0.9"')+
+  grad('silicon',[[0,'#574d59'],[.2,'#67636c'],[.53,'#4e5462'],[1,'#746779']],'x1="0" y1="0" x2="0.75" y2="1"')+
+  grad('pad',[[0,'#ac8547'],[.25,'#e0bb77'],[.52,'#b79558'],[.85,'#c69c59'],[1,'#7e551e']],'x1="0.15" y1="0" x2="1" y2="0.1"')+
+  grad('wire',[[0,'#654013'],[.26,'#977441'],[.48,'#e4c684'],[.78,'#b79252'],[1,'#6d5436']],'x1="0" y1="0" x2="1" y2="0"')+
+  grad('window',[[0,'#cad7e2',0],[.21,'#cad7e2',.026],[.23,'#f9fcff',.105],[.36,'#e8eff7',.042],[.48,'#f1f8ff',0],[1,'#eef7ff',0]],'x1="0" y1="0" x2="0.78" y2="1"')+
+  grad('rowlight',[[0,'#ffbb33',0],[.21,'#ffcd51',.27],[.50,'#ffdf77',.91],[.79,'#ffcd51',.27],[1,'#ffbb33',0]])+
+  grad('cell',[[0,'#18151c'],[.44,'#322c35'],[1,'#41323a']])+
+  grad('glass',[[0,'#ffcd4a',.06],[.4,'#1f1a1f',.035],[1,'#111118',.12]])+
+  rad('flash','#fffcf0',.78)+rad('corona',C.yellow,.55)+rad('diffuse',C.amber,.49)+rad('red',C.red,.5)+
+  '<pattern id="rows" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 .4H3" stroke="#060507" stroke-opacity=".18" stroke-width=".6"/></pattern>'+
+  '<pattern id="grain" width="9" height="11" patternUnits="userSpaceOnUse"><path stroke="#fff" stroke-opacity=".04" d="M0 2h1m3 1h1m-1 6h1M6 7h2M2 5h1"/></pattern>'+
+  '<clipPath id="gear-window">'+rect(1820,1608,200,272,'white',3)+'</clipPath><clipPath id="package">'+rect(2050,1713,348,134,'white',3)+'</clipPath>'+
+  '</defs>'
+function pigment(c,k){
+ const encode=x=>Math.round(255*(x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055))
+ return '#'+[1,3,5].map(i=>{let a=parseInt(c.slice(i,i+2),16)/255;return encode((a<=.04045?a/12.92:((a+.055)/1.055)**2.4)*k).toString(16).padStart(2,'0')}).join('')
+}
+function gear(st) {
+ let frame=rect(1812,1600,216,288,paint('bezel'),6)+rect(1814,1602,212,284,paint('inset'),5)+rect(1818,1606,204,276,'#0c0c0e',4)+rect(1820,1608,200,272,'#090a0c',3)
+ let inner=rect(1842,1636,156,216,'#020204',2)+rect(1845,1639,150,210,paint('module'),1)+rect(1845,1639,150,210,paint('grain'),1)
+ let halo='',light='',off=''
+ for(let y=0;y<7;y++)for(let x=0;x<5;x++) {
+  let a=1860+x*30,b=1654+y*30
+  if(G[st.gear][y][x]==='1'){
+   halo+=dot(a,b,27,paint(st.ink===C.amber?'diffuse':'corona'))
+   light+=dot(a,b,12,st.ink)+dot(a,b,11.8,paint('flash'))+dot(a,b,7.05,'#fff5c2','opacity=".74"')
+  } else off+=dot(a,b,12,'#393b40')
+ }
+ let lid=rect(1820,1608,200,272,paint('rows'))+rect(1820,1608,200,272,paint('window'))
+ let edge=st.cue && st.rpm>=shift?rect(1819.5,1607.5,201,273,'none',4,'stroke="'+C.red+'" stroke-width="3"'):''
+ return {bezel:frame+inner+off,gearHalo:halo,gear:light,gearLid:lid,shiftRim:edge}
+}
+function speedPackage(st) {
+ const X=[2084,2177,2271,2364], code=st.speed===null?'    ':String(st.speed).padStart(4,' ')
+ let body=rect(2036,1700,376,160,paint('rim'),6)+rect(2038,1702,372,156,'#0c0a0f',4)+rect(2044,1708,360,144,'#121015',3)+rect(2049,1712,350,136,paint('inset'),3)+rect(2052,1715,344,130,paint('floor'),2)+rect(2052,1715,344,130,paint('grain'),2)
+ let routing='', chips='',wire='',glass=''
+ const glow=[],dies=[],off=[]
+ for(let i=0;i<4;i++){
+  const cx=X[i], digit=G[code[i]]
+  for(let c=0;c<5;c++){
+   const x=cx+(c-2)*12, jx=x+(i%2?1:-1)*1.5
+   routing+=rect(jx-3.15,1718.4,6.3,9.5,paint('pad'),.7)+rect(jx-3.15,1832.1,6.3,9.5,paint('pad'),.7)
+   wire+=line(x,1728,x,1832,'#c9ae77',.45,.45)
+   for(let r=0;r<7;r++){
+    const y=1738+r*14, on=digit[r][c]==='1'
+    if(c===0) routing+=rect(cx-29,y-4.5,58,9,'#715541',1)+line(cx-28,y-4.2,cx+28,y-4.2,'#aa8859',.68,.63)
+    if(on){
+     glow.push(ref(x,y,11.7,8.4,st.ink===C.amber?'diffuse':'corona'))
+     if(c<4&&digit[r][c+1]==='1')glow.push(rect(x,y-5.1,12,10.2,paint('rowlight')))
+     const hot=st.ink===C.amber?'#ffcf56':'#ffef7e',pad=st.ink===C.amber?'#da8523':'#d79529'
+     dies.push(rect(x-5.45,y-5.45,10.9,10.9,st.ink,1.1)+rect(x-4.65,y-4.65,9.3,9.3,hot,.8)+rect(x-1.6,y-1.6,3.2,3.2,pad,.6)+line(x-.55,y+1.3,x+1.4,y+1.3,'#ffed9f',.48,.74))
+    } else {
+     off.push(rect(x-5.15,y-5.15,10.3,10.3,paint('cell'),.58)+rect(x-1.6,y-1.6,3.2,3.2,'#6b5842',.3))
+    }
+    if(r<6) wire+=stroke('M'+x+' '+(y+1.35)+'q1.3 5.9 0 11.3','#cfb67b',.62,on?.54:.74)
+   }
+  }
+ }
+ for(let x of [2130.5,2317.5]){
+  chips+=rect(x-10.4,1748,21.6,66,'#211d26',.7)+rect(x-9.7,1747.7,19.4,64.6,paint('silicon'),.8)
+  for(let i=0;i<12;i++){
+   let y=1751.8+5*i
+   chips+=rect(x-6.3,y,12.6,3.8,i%3===0?'#43464b':'#4f5057',.3)+line(x-4.3,y+.4,x+4.7,y+.4,'#a79c8b',.4,.62)+rect(x-2,y+1,3,1.8,'#6a625e')
+  }
+  for(let d of [-1,1])for(let j=0;j<7;j++){
+   const Y=1738+14*j, y=1753.7+8.8*j,b=x+d*8.35,e=x+d*17.5
+   chips+=rect(b-1.15,y-1,2.3,2,'#c5ae87',.18)
+   wire+=stroke('M'+b+' '+y+'Q'+(x+15.4*d)+' '+(y-1)+' '+e+' '+Y,paint('wire'),.92)
+  }
+  for(let d of [-1,1])for(let j=0;j<5;j++){
+   const sx=x-6+3*j,ex=x+(j-2)*6.6,ey=1780+56*d
+   routing+=rect(ex-2.1,ey-3.7,4.2,7.4,paint('pad'),.35)
+   wire+=stroke('M'+sx+' '+(1780+d*31)+'Q'+sx+' '+(1780+d*40)+' '+ex+' '+ey,'#d1b573',.78,.84)
+  }
+ }
+ glass=rect(2050,1713,348,134,paint('window'),2)+line(2053,1713.5,2393,1713.5,'#757b83',.78,.74)+line(2051,1846,2396,1846,'#81777c',.6,.62)
+ return {ceramic:body,gold:routing,drivers:chips,unlit:off.join(''),wires:wire,rowLight:'<g clip-path="url(#package)">'+glow.join('')+'</g>',digits:dies.join(''),lid:glass,unit:txt(2224,1898,36,st.unit||'mph',{fill:'#7a7b7c',w:700})}
+}
+function bar(st){
+ let housing=rect(1330,1922,1180,70,paint('bezel'),3)+rect(1332,1924,1176,66,'#121214',2)+rect(1330,1994,1180,22,'#141416',2)
+ let off='',lights='',cue='',legends='',brake=''
+ const col=v=>Math.max(0,Math.min(64,Math.round((v-idle)/(max-idle)*64)))
+ const count=col(st.rpm),red=st.cue?col(shift):65,armed=st.cue&&st.rpm>=shift
+ for(let k=0;k<64;k++){
+  let x=1346+18*k
+  if(k%8===0&&k>0)housing+=line(x-9,1925,x-9,1990,'#060609',2)
+  for(let y of [1942,1960,1978]){
+   let hit=armed&&st.rpm>=limit&&k>=62&&y===1960, redLit=armed&&k>=red
+   if(hit) {
+    cue+=st.on?dot(x,y,10,paint('flash'))+dot(x,y,7,'#fff9eb')+dot(x,y,5,'#ffffff'):dot(x,y,7,'#a74c27')+dot(x,y,4.3,'#af7754')
+   } else if(redLit||k<count){
+    const c=redLit?C.red:st.ink
+    const power=redLit||k>=count-2?1:(st.peak!=null&&k>col(st.peak)?.35:.55)
+    lights+=dot(x,y,7,pigment(c,power))
+    if(power===1)lights+=dot(x,y,4.2,redLit?'#ff8060':'#ffefbd')
+   } else off+=dot(x,y,7,k>=red?'#461414':'#25262a')
+  }
+  brake+=dot(x,2005,7,k<Math.round(64*st.brake)?C.brake:'#25262a')
+ }
+ legends+=txt(1318,2013,23,'BRK',{anchor:'end'})+txt(1318,2056,18,'×1000 r/min',{anchor:'end'})
+ for(let n=1;n<=8;n++)legends+=txt(Math.min(2491,1346+18*col(n*1000)),2058,28,String(n),{fill:st.cue&&n>=7?'#b65149':'#78787b'})
+ return {barHousing:housing,offCells:off,rpm:lights,brake,limiter:cue,legends}
+}
+function sides(st){
+ let sub=txt(1224,1683,22,'BST')+txt(1250,1865,21,'POWER',{anchor:'start'})+dot(1323,1858,4.6,'#757579')+txt(1340,1865,21,'TORQUE',{anchor:'start'})+dot(1421,1858,4.2,'none','stroke="#757579" stroke-width="1.7"')+txt(1440,1865,21,'LEARNED AT FULL THROTTLE',{anchor:'start'})
+ let logo=!embedLogo?'':'<image x="2445" y="1597" width="166" height="76" preserveAspectRatio="xMidYMid meet" xlink:href="data:image/png;base64,'+badge+'" opacity=".84"/>'
+ let drive=txt(2432,1712,22,'DRIVE',{anchor:'start'})
+ for(let k=0;k<9;k++) sub+=dot(1224,1832-16.5*k,5,k<Math.round(st.boost*9)?st.ink:'#35343a')
+ for(let c=0;c<3;c++)for(let j=0;j<7;j++)for(let a=0;a<5;a++){
+  const on=G[st.drive[c]][j][a]==='1'
+  drive+=rect(2432.8+c*48+8*a,1724.8+8*j,6.4,6.4,on?pigment(st.ink,.34):'#141417',1)
+ }
+ return {legend:sub,badge:logo,drive}
+}
+const sequence=[
+ ['01_rest','N',0,800,0,0],
+ ['02_mid_cruise','4',118,4300,.32,0],
+ ['03_build_up','3',99,5610,.58,0],
+ ['03b_last_before','5',201,6999,.78,0],
+ ['04_shift','5',201,7000,.78,0],
+ ['05_limiter','5',214,7850,.78,0,true],
+ ['05b_limiter_off','5',214,7850,.78,0,false],
+ ['06_drift','3',96,6400,0,.7],
+ ['07_eighth','8',188,4990,.3,0],
+ ['08_no_cue','4',118,7300,.3,0],
+ ['09_unlit',' ',null,800,0,0]
+]
+function wrap(parts) {
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3840" height="2160" viewBox="0 0 3840 2160">'+defs+'<rect width="3840" height="2160" fill="#000"/>'+Object.entries(parts).map(([k,v])=>'<g id="layer_'+k+'">'+v+'</g>').join('')+'</svg>'
+}
+const ledger=[]
+for(let tint of ['yellow','amber']) for(let [name,gearVal,speed,rpm,boost,brake,on] of sequence) {
+ const st={ink:C[tint],gear:gearVal,speed,rpm,boost,brake,on,cue:!name.includes('no_cue'),drive:'AWD'}
+ const layers={...gear(st),...speedPackage(st),...bar(st),...sides(st)}
+ const file=tint+'_'+name
+ writeFileSync(join(out,file+'.svg'),wrap(layers))
+ ledger.push({file,...st,layers:Object.keys(layers)})
+}
+writeFileSync(join(out,'states.json'),JSON.stringify(ledger,null,2)+'\n')
