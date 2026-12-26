@@ -1,5 +1,0 @@
-// The wheel's two pins from the processor, beside photo 03. node cpu_pins.mjs <out png>
-import * as G from './geo4.mjs'; import { writePNG } from './png.mjs'; import { tris, raster, shade } from './prev4.mjs'; import { pictures, stops } from './sprites4.mjs';
-const v = G.V.cockpit, p = pictures(v).find(q => q.file === 'wheel_pins'), w = pictures(v).find(q => q.file === 'wheel_teeth'), enc = c => c <= .0031308 ? c * 12.92 : 1.055 * Math.min(1, c) ** (1 / 2.4) - .055;
-const Q = 8, F = [-46, -462, 92, 40], R = raster(tris([...w.parts(), ...p.parts()]), F, Q), im = shade(R, { rig: 'film9', az: +(process.argv[3] || -135), v, span: v.env[2], target: [0, -40 - v.piv], spp: 96, exposure: stops(p) }), o = new Float32Array(im.W * im.H * 4);
-let hi = 0; for (let i = 0; i < im.W * im.H; i++) { for (let c = 0; c < 3; c++) o[i * 4 + c] = enc(im.px[i * 4 + c] * 2.2); o[i * 4 + 3] = 1; hi = Math.max(hi, im.px[i * 4]); } writePNG(process.argv[2], { W: im.W, H: im.H, px: o }, false); console.log(im.W, im.H, hi.toFixed(2));
