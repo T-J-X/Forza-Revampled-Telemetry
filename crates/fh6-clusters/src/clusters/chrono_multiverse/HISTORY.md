@@ -27,3 +27,25 @@ By the thread "Dash docs + FH6 drive", after TJX's "im saying make a thread for 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\chrono_multiverse\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\chrono_multiverse\research\references\`, and everything else to `D:\FH6\dashes\chrono_multiverse\masters\google-drive\`. On Drive the folder held: `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-16 · Board r6 (build chat "Build ChronoMultiverse dash")
+The build chat opened on TJX's "thats fine we might aswell spank alot out" (2026-12-16 07:47 UTC, orch-psychedelic's chat). The r6 board answers the seven r5 findings (`D:\FH6\dashes\chrono_multiverse\boards\r5_review_orch-reviewers\FINDINGS.md`, section 4):
+- lit cone bodies with the rims on their own edges;
+- broad, flared spikes on a denser two-rank lattice, each with a specular line and a base ring;
+- the meniscus fades out with no plate;
+- both flank rims lit;
+- larger Exo 2 800 labels, logged as secondary at 2.2–2.7:1;
+- filled slip drops whose rims follow slip;
+- an upright tick row and a zero-G plumb mark.
+
+The rev limiter is built into the crown: twelve pole caps in the rail face, the coils that raise the spikes.
+- Build-up lights them by count in primary.
+- At shift all twelve hold a steady shift orange, and the pole-piece rim gives the gear cue.
+- On the limiter the caps strobe, while one ferrosoliton spike stands steady in shift at the redline end.
+
+Penpot page `07 · ChronoMultiverse`, boards:
+- 02 r6 `45fdee5b-8a42-805c-8009-1ad0155e0422`
+- 03 r6 `45fdee5b-8a42-805c-8009-1ad15fdfe641`
+- 04 r6 `45fdee5b-8a42-805c-8009-1ad1645ee41f`
+
+The board was before/after-checked against r5. Glance: crown 3.5:1 (02) and 3.9:1 (03/04), caps 5.7:1 at shift, numerals 4.3:1, gear 19.3:1, speed 10.4:1. P1 is posted, and R0 was requested at 09:47 UTC (`reviewers\requests\20261216-0947_ChronoMultiverse_board_r6_R0.md`).

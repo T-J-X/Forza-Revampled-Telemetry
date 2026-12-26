@@ -90,3 +90,53 @@ Done when: every closing line is answered, the orchestrator's gate says yes, the
 | Is the constant yellow ring right beside photo 12, with the white needle across it (item 1)? The yes is given and counts with the R0 | Lead · Design, in the R0 of board v10.5 | 2026-12-22 |
 | Where does the ComfyUI asset go? Proposal: the pillar's grain, if photo 01 shows it at 1:1 (general rule B of 2026-12-22: a surface texture only where a photo shows one). Else a panorama that the gloss parts mirror | orch-supercar | 2026-12-21 |
 | Does the game send tyre temperatures in Fahrenheit or Celsius? | a check in the real game (check C) | not recorded |
+
+## Recovered branch checkpoint (historical, not an active ruling)
+
+The current task and latest review rulings above govern the next action. These exact branch-side conflict sections are retained for development continuity; earlier completion claims refer only to those earlier research or board stages, and no new visual acceptance is implied.
+
+### Recovered section 1
+
+````markdown
+## State on 2026-12-16
+
+Direction: the 992.1 GT3 RS (the car sold with the Manthey Kit; TJX 2026-12-15, RESEARCH.md section 12); `spec.md` rewritten to it. Board v10.4 (`D:\FH6\dashes\gt3_rs_apogee\boards\v10_4\`) answers orch-supercar's R0 of v10.1 (8 items), v10.2 (4 items) and v10.3 (1 item) and passed orch-supercar's R0 (`D:\FH6\dashes\gt3_rs_apogee\review\R0_v10_4\R0.md`); Lead · Design passed it for plates and code (2026-12-16; their plate terms: the side screens read as angled glass, the counter bezel as machined metal). The Blender recipe `tools/asset-forge/src/recipes/gt3_rs_apogee.rs` is cut to v10.4 (light lacquer numeral ring for the Racing Yellow tint, hub r19, needle tail 22 / tip 246, the window's glossy cover with its straight top at +38, screens 840x456, pillar 568x500; the stroke script is dropped, the cluster draws the OFL wordmark, D12); not rendered yet (see Next step). Items 3 to 10 below still describe the superseded spaceflight dash and are re-cut when the board passes.
+
+**Paused 2026-12-16 17:15 UTC** (TJX: "Bugatti finishes today"; resumes at the 12-22 reset or when the Project Lead rings). No queue entry or lock is held. The PNGs in `assets/clusters/gt3_rs_apogee/` are the old v8 plates, untracked: do not commit or use them (copy: `D:\FH6\dashes\gt3_rs_apogee\plates\v8_before\`).
+
+**Next step, exactly:** the recipe's two tests, clippy and the release build passed on 2026-12-16. From the worktree root, render on the local lane: `gpu-lock run --thread Gt3RsApogee --lane local --minutes 90 --wait-minutes 240 -- C:\fh6-targets\gt3_rs_apogee\release\asset-forge.exe --masters gt3_rs_apogee build --set gt3_rs_apogee` (240 is the longest wait; re-queue if it runs out). Then, at 1:1: the screen's bevel p95 at or under 0.20 with peaks at or under 0.35 only on the arc facing the key (G29), one soft reflection, the bezel reads as machined metal, the ring tints to Racing Yellow. Post P3/P4, add the row to Tools · Asset check's `INBOX.md`, then Lead · Design stage 4. Dash code starts only after both pass.
+
+Carried to code from the R0 of v10.1 to v10.4:
+1. The speedometer pointer is clipped to the screen, not shortened (its corner touches the glass edge stroke at 171.6–178.4 km/h).
+2. The tyre degree sign is drawn larger or bolder; if check C finds °F, the conversion ships with the dash.
+3. Majors are about 1 px longer than minors; 1 px does not read, so lengthen them (Lead · Design).
+4. Thinnest static print: ring 7 at 2.62:1 and "1/min × 1000" at 2.69:1; the tyre figures keep a 0.49 live margin; gear 7.23:1 at the shift.
+5. The stage look switches on the stage flag on the crossing frame, not on the next 100-rpm tick (RL8, RL4).
+6. Gear "N" and ring "10" each get a few px more room.
+7. Lap and fuel hide rules as RESEARCH.md 12.1 writes them.
+
+## State on 2026-12-15
+
+Direction changed 2026-12-10 (HISTORY.md): the 2023 992.1 GT3 RS cluster; items 3 to 5 below are now the board v8 (Penpot, real vs board), the Blender rev counter (turned dial, bezel, needle, hub, dial print), screen glass and pillar. The ball, cage, transfer plot and docking lights are dropped. Board v8 is with Lead · Design. Branch `claude/dash-gt3-rs-apogee`.
+
+## State on 2026-12-01
+````
+
+### Recovered section 2
+
+````markdown
+- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
+- Category priority (TJX): Supercar is number 4 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
+- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
+- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
+- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
+- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
+- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+
+## Direction since 2026-12-10 (overrides the space theme above where they differ)
+TJX: "I was kind of expecting a more modern GT3 RS, like 2023." The target is the 2023 992.1 GT3 RS cluster, recreated and made better (board v8.3, Penpot page `07 · Gt3RsApogee`):
+- The analogue rev counter is the hero: 5 at 12 o'clock, 24° per 1,000, a machined bezel, a turned numeral ring, a yellow needle on a silver hub, the GT3RS script on the face, and the navy digital window with speed and gear. It is flanked by two angled glass screens: the Track page (tyre temperatures, fuel) and the Chrono lap page.
+- One rev device, the dial's own yellow tick track: lit yellow from 0.75 of `shift_rpm`, hot from 0.93, white-hot at the shift. Live red runs from `shift_rpm` to the limiter only from stage 3, plus a dim static red from the limiter to the top. At the limiter only the shift-to-limit sector changes, as long white-hot ticks on the on phase and red on the off phase; the build-up ticks never change colour. There are no pillar light bars and no filtered glows.
+- Dropped: the attitude ball, the gimbal cage, the transfer plot and the docking lights.
+````

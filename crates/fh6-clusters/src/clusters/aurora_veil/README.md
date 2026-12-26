@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters aurora_veil
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AuroraVeil --stats
 ```
 `preview-export --cluster` writes `mockups/AuroraVeil/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot boards drawn ahead (orch-psychedelic)
+Page `07 · AuroraVeil` (id 9d73f38e-fe6d-80be-8009-10e27a5fa825), board "02 · mid cruise (cockpit)" id 9d73f38e-fe6d-80be-8009-10e2bcc78c50, round 1 (2026-12-08); exports in `D:\FH6\dashes\aurora_veil\boards\`, review request `D:\FH6\orchestrators\reviewers\requests\20261208-1745_AuroraVeil_board.md`. The build thread starts from this board and its findings.

@@ -203,3 +203,21 @@ Tried and unreadable
 - https://www.lamborghini.com/en-en/news/the-new-human-machine-interface-of-lamborghini-revuelto (no content; fr-en locale 404)
 - https://media.lamborghini.com/english/latest-news/lamborghini-lb744--the-new-benchmark-for-hybrid-super-sports-cars/s/cf929f4f-da98-4f5f-9819-8398c0981776 (redirects to the home page)
 - https://www.lamborghini.com/en-en/news/lamborghini-lb744-absolute-driving-experience (redirects)
+
+## 11. Board v3: the rev limiter in the frame, and departures (2026-12-16)
+
+Kept from the real display: the honeycomb ground (now raised, lit tiles in perspective, dark at the centre, ref_01 and ref_05), the Corsa arc 0 to 10 with the real numeral spacing and red end, the lit red frame chamfers (ref_01), the outlined slanted gear on a dark core with one red keyline (ref_01), the neighbouring gears beside it (ref_05), the round Strada dial with its ")(" frame lines and side ring gauges (ref_02), the mode rotors at the bottom edge, the e-power arc in cyan (ref_05), the outer vertical bars (ref_01's battery and fuel bars).
+
+Rev limiter (REV-LIMITER-SPEC §4, golden rule "built in"): the real Corsa frame carries it. The chamfers and the keyline over the arc are the two arms of the Y; they light outside-in at 0.75, 0.85 and 0.93 × shift_rpm (white, white, red from stage 3), meet at the crown directly over the gear at shift_rpm (steady) while the gear's dark core floods hot red, and only the crown strobes on the limiter (10 Hz, white-hot / dark). Strada does the same with its ")(" brackets and the dial's top crown. The red sector runs from shift_rpm to limiter_rpm. This replaces the brief's Y shift strip of 2 × 6 cells and the v1/v2 red dashes beside the gear: one instrument, no added row.
+
+Departures:
+- D1. No hexagon pod: the real gear stands free on the honeycomb, so the hexagon lives in the tiles only.
+- D2. The Y is the frame (chamfers, keyline, crown), not a separate cell strip (above).
+- D3. Tyre temperatures sit on the real coolant and oil bars' place, parallel to the chamfers.
+- D4. G meter (left) and power (right) replace the media line and the odometer; throttle and brake replace the battery and fuel bars.
+- D5. The gear's keyline is a light guide (red body, hot core) at about 6 % of the glyph height, heavier than the real 3 %, so the gear reads at 7:1 at 960×540 on a dark core.
+- D6. Gear face Saira Semi Condensed ExtraBold (static cut: no overlap seams in the outline); the numerals stay Saira wide italic, labels Titillium Web Black at the static cap (#797B80, L 0.198).
+- D7. The red "10" and the active rotor label print at L 0.198 (#F21C24), under the static cap; live red from stage 3 only.
+
+### D8 (2026-12-16, plates): the crown 28 px outside the arc
+The board drew the Corsa crown guide 40 px outside the arc. That put its top edge 2 to 9 px above the cockpit envelope (y 1515). The plate recipe and the code put it 28 px outside, with the light guide's channel 12 px wide. The Strada crown ring (r 279) fits as drawn.

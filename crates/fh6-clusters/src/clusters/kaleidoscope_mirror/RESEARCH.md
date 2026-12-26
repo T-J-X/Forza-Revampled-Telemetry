@@ -14,7 +14,7 @@ What makes it, and the view through it, recognisable:
 |---|---|---|
 | B1 | A black hardboard barrel, a brass eyepiece, and at the far end a spoked brass wheel ("ship's wheel" spokes) that turns the object cell by hand, all on a turned wooden stand. | **Cited**, Brewster Society; Lapada listing |
 | B2 | A basic mix of about 35 pieces in the cell, about a third of them liquid-filled; brilliant, well-chosen colours; the patterns "the finest of any 19th century kaleidoscope". | **Cited**, Brewster Society |
-| B3 | The ampoule patent (US 143,271, 30 September 1873): a sealed glass vessel "resembling a miniature glass spirit level", with two immiscible coloured liquids or a liquid and a bubble, made to fall into new positions under gravity as the cell turns. | **Cited**, US 143,271 |
+| B3 | The ampoule patent (US 143,271, 30 September 1873; reissued as No. 5,649 on 11 November 1873): a hermetically sealed glass vessel likened to a spirit level, in which a second, immiscible liquid of another density (and colour) takes the place of the level's air bubble; gravity moves the liquids as the cell turns, independently of the cell. Air-bubble ampoules are the Brewster Society's description of the shipped pieces, not the patent's claim (corrected 2026-12-01). | **Cited**, US 143,271 (Google Patents); reissue, Historic New England |
 | B4 | The object case is two glass plates a brass rim apart, "one of the glasses ... transparent, and the other ground": the light comes through a ground-glass diffuser from the room behind. | **Cited**, Britannica 1860 |
 | B5 | The eye sits "as near as possible to the angular point" (the mirrors' meeting edge), the only place where symmetry is perfect and "the uniformity of the reflected light is the greatest". | **Cited**, Britannica 1860 |
 | B6 | The view is a round eyepiece field holding the mandala; with two mirrors the mandala has 2n points, more "depending on the narrowness of the angle". | **Cited**, Brewster Society, "The Kaleidoscopic Image" |
@@ -127,8 +127,8 @@ The row's 0.831, 0.498 and 0.988 Hz and its 45.00° at 1 g **check**. The speed-
 | Backlight through the ground glass | `throttle` | verified | brightness, capped so no chip exceeds 35% of the gear's luminance |
 | Speed | `speed` | verified | km/h or mph from `AppConfig` |
 | Felt force number | `g_lat`, `g_long` | verified | √(g_lat² + g_long²) in g, one decimal, hysteresis 0.05 g |
-| EV detection (section 6) | `num_cylinders` | decoded, offset confirmed at check C | 0 cylinders means electric; fallback: idle_rpm 0 and no gear other than 1 after 60 s of driving |
-| Object cell turn (idea, below) | `orientation` yaw | decoded, offset confirmed at check C | fallback from verified fields: heading rate ≈ g_lat × g ÷ v for v > 3 m/s |
+| EV detection (section 6) | `num_cylinders` | **unverified** (not in AGENTS.md rule 1's list; corrected 2026-12-01) | use the fallback from verified fields only: drivetrain/`car_ordinal` plus gear never leaving 1 after 60 s above 20 km/h; `idle_rpm` is one of the three verified RPMs |
+| Object cell turn (idea, below) | `orientation` yaw, or `Signals::yaw_rate` (`angular_velocity_y`) | **unverified** (neither is in rule 1's list; corrected 2026-12-01) | use the fallback from verified fields: heading rate ≈ g_lat × g ÷ v for v > 3 m/s |
 
 **What the game cannot send.** Every readout above comes from verified fields. What the benchmark has and the telemetry cannot drive are the viewer's hands and the room:
 
@@ -217,3 +217,172 @@ Optics and maths
 
 Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row), `crates/fh6-kit/src/cluster.rs` (`Signals`, `Gear::from_raw`), `crates/fh6-core/src/telemetry.rs`, `docs/TELEMETRY_USAGE_MATRIX.md`, `docs/design/families/fluid-generative.md`, PR #18 branch `PREBUILD.md`, `kits.rs` and this dash's prebuild manifest; sibling notes `lorenz_butterfly/RESEARCH.md` and `harmonograph_drive/RESEARCH.md`.
+
+## Research-ahead check (orch-abstract, 2026-12-01)
+
+Done by the orch-abstract research-ahead agent before the build thread starts, following `D:\FH6\orchestrators\abstract\RESEARCH_AGENT_BRIEF.md`. Labels as above: **Cited** (read from the source on 2026-12-01), **Computed** (arithmetic shown), **Our reading**. Findings and yes/no only.
+
+### What changed and why
+
+1. **Bush's instrument is a two-mirror kaleidoscope.** **Cited**, US 151,005 (C. G. Bush of Boston, 19 May 1874, filed 20 Dec 1873; read on the scanned text page):
+   - the prism has only two reflecting sides, and its third, upper side is wood;
+   - Bush argues that a third mirror makes the figure faint and confused;
+   - the same patent covers the rotating object box (one ground glass and one clear) and the "parti-coloured reflector card" on a rod behind the instrument, which is the colour-wheel backdrop of §5.
+
+   **Our reading:** the benchmark draws exactly this dash's figure, two mirrors, D_n, 2n sectors, a lower angle with the eye at its point. §1 is strengthened, not changed.
+2. **The dates on the Bush scopes.**
+   - **Cited**, US 156,875: the take-apart stand is dated 17 Nov 1874, which is the date stamped on The Henry Ford's leg.
+   - **Cited**, The Henry Ford: object 30.1442.44 (THF170263), maker Charles Gustavus Bush (1825–1900), 12.25 × 11 × 9.5 in. The page gives no image licence beyond "From the Collections of The Henry Ford".
+   - Kenyon's page spells the maker "G. G. Bush" and gives a patent of 11 Nov 1873. **Cited**, Historic New England: that date is reissue No. 5,649 of the ampoule patent, not the stand.
+3. **B3 corrected** (in the table above). US 143,271 claims a sealed vessel with two immiscible liquids of different density, the second liquid taking the place of a spirit level's air bubble. The air bubbles are the Brewster Society's description of the shipped pieces. §5's ampoule idea (a) is still period-correct through the Society; idea (b) is the patent's own.
+4. **Brewster's treatise, read at last** (archive.org scan of the 1819 *Treatise*; Gutenberg answered 503 again).
+   - **Checks:**
+     - the eye sits at the mirrors' junction, in the plane of both (B5 and the brief's eyepiece);
+     - for irregular objects only an even aliquot part of the circle gives a symmetric picture (§4.1);
+     - the sectors formed by the most reflections are the darkest (§4.2's R^k, qualitatively);
+     - the object plate is one transparent and one ground glass a brass rim apart (B4).
+   - **New, Cited:** Bate's polyangular instrument has a graduated ring with an index, engraved with the convenient even aliquot parts; setting the index to 12 gives 30°. That is the exact period precedent for "the gear is the index" and is used in the layout below.
+   - **Correction 1 (reflector length):** the treatise asks for reflectors of 4 or 5 to 10 or 12 inches, about an inch broad for six inches. The 6 to 10 inches in §4.1 is Britannica 1860's figure. Both are now cited; the §4.3 grazing-angle numbers used 8 in × 1.25 in, which lies inside both.
+   - **Correction 2 (pleasing angles):** the treatise names 45°, 36° and 30° and, for small metal instruments, not less than 36° or 45°. It does **not** name 18°, 20° and 22½°. Those three rest only on Wikipedia's account of the 1817 patent (British patent No. 4136, 10 July 1817), whose text was not read. The brief's sentence stays **Cited (secondary)**.
+   - **Correction 3 (dates):** Britannica 1860 and the treatise give 1814 for the first idea; Wikipedia adds an improved form in February 1815. The brief's "1814 to 1816" should read "1814, improved 1815, patented 10 July 1817".
+5. **Metal against glass.** **Cited**, Britannica 1860: polarisation adds to the loss, which is why metal mirrors were preferred. **Cited**, treatise: Bouguer's figure is about 25 rays in 1000 reflected from plate glass at normal incidence, and a back-silvered glass image is offset by the glass thickness. §4.3's first-surface choice stands.
+6. **Aluminium re-derived.** **Cited**, RefractiveIndex.INFO database file (Rakić 1995, CC0): n = 1.0728, k = 6.7839 at 563.57 nm and n = 1.3660, k = 7.4052 at 619.93 nm. **Computed:**
+   - Linear interpolation at 587.6 nm uses t = (587.6 − 563.57) ÷ 56.36 = 0.4264. Then n = 1.0728 + 0.4264 × 0.2932 = 1.1978 and k = 6.7839 + 0.4264 × 0.6213 = 7.0488, as §4.3 says.
+   - Normal R = ((n − 1)² + k²) ÷ ((n + 1)² + k²) = (0.0391 + 49.686) ÷ (4.8303 + 49.686) = 49.725 ÷ 54.516 = **0.912**.
+   - At 81.1°, Rs = 0.986, Rp = 0.710 and the mean is 0.848. At 85.5°, Rs = 0.993, Rp = 0.747 and the mean is 0.870. Rp has its minimum, 0.7085, at 81.9°. All of these check.
+   - The ray angles are atan(8 ÷ 1.25) = 81.12° and atan(8 ÷ 0.625) = 85.53°.
+   - The Edmund Optics page answered 403 today, so its Table 1 stays as cited on 2026-11-28.
+7. **Formula values re-computed** (g = 9.80665 m/s²; all match §4 and the catalog row):
+   - **Copies:** 2n copies for n = 1 to 10. The brute-force depth list min(m, 2n − m) has exactly one copy at k = n for every n.
+   - **Darkest copy:** 0.92^6 = 0.6064 and 0.92^10 = 0.4344. At R 0.86, 0.86^10 = 0.2213. At the 35% cap, tenth gear's darkest chip is 35% × 0.4344 = 15.2% of the gear.
+   - **Swing frequency of the 0.36 m chip:** √(9.80665 ÷ 0.36) = √27.241 = 5.2193 rad/s, so f = 5.2193 ÷ 2π = **0.8307 Hz**. At 1 g the factor (1 + 1²)^¼ = 2^¼ = 1.18921 gives **0.9878 Hz**.
+   - **Other chip lengths:** 1 m gives 3.1316 ÷ 2π = **0.4984 Hz**. The stale 0.25 m gives 0.9968 Hz at rest and 1.1854 Hz at 1 g.
+   - **Shortest chip under 1 Hz at 1 g:** L = √2 · g ÷ (2π)² = 13.8686 ÷ 39.4784 = **0.3513 m**.
+   - **Hang angles:** atan(1) = **45.00°**, atan(0.5) = 26.57°, atan(0.3) = 16.70°. The clamped diagonal (0.707 g each way) hangs at 35.26° with the arm at √1.5 ÷ √2 = 0.866 L.
+   - **Proposed lengths:** ratio (1 ÷ 0.36)^(1/7) = 1.1570, giving 0.360, 0.417, 0.482, 0.558, 0.645, 0.747, 0.864 and 1.000 m. At rest they swing at 0.831 … 0.498 Hz and at 1 g at 0.988 … 0.593 Hz.
+   - **Damping at ζ 0.3:**
+     - overshoot exp(−πζ ÷ √(1 − ζ²)) = exp(−0.9425 ÷ 0.9539) = exp(−0.9880) = 0.372;
+     - 2% settling −ln(0.02 · 0.9539) ÷ (ζω) = 3.9591 ÷ 1.5658 = **2.53 s** for 0.36 m and 3.9591 ÷ 0.9395 = **4.21 s** for 1 m;
+     - damped frequency 0.8307 × 0.9539 = 0.792 Hz.
+   - **Integration step:** the fastest ω, at 1 g on the 0.36 m chip, is √(9.80665 × 1.41421 ÷ 0.36) = 6.207 rad/s, so ω·Δt = 0.0124 at a 2 ms substep.
+8. **Telemetry fields (AGENTS.md rule 1), corrected in §5 above.**
+   - **Unverified:** `num_cylinders`, and `orientation` yaw or `Signals::yaw_rate` (from `angular_velocity_y`). Both now use only fallbacks from verified fields.
+   - **Verified:**
+     - `car_ordinal` (the learned top speed per car, §6) and steer (§5 option b);
+     - `g_lat` and `g_long`, from acceleration and smoothed at τ 0.06 s in `crates/fh6-kit/src/cluster.rs`;
+     - gear, through `Gear::from_raw` (0 is R, 1 to 10 forward, anything else N).
+   - **One shift rpm:** `Signals::shift_rpm` is a single value, max_rpm × the tokens' shift % (default 0.97, clamped 0.5 to 1.0, `cluster.rs` line 292), not per gear (Q6 stands).
+9. **New references** (D:\FH6\dashes\kaleidoscope_mirror\research\references\, with SOURCES.md and sha256):
+   - **Lapada:** twelve photos. Ref 05 shows the cell end: a ground-glass disc in a brass rim, the spoked wheel, and the pieces as shadows through the frosting (B1, B4). Ref 07 shows the eye end: a small brass eyepiece with a black cup, set off the barrel's centre. **Our reading:** the eyepiece sits off centre because the eye belongs at the mirrors' angular point, not on the tube's axis.
+   - **Patent scans:** US 151,005, 143,271 and 156,875.
+   - **Not fetched:** row 11's SVG (Wikimedia error page twice) and row 13's figures (403).
+   - Still no photo taken through a Bush eyepiece.
+
+### 5-golden benchmark inspection (DESIGN_BAR §1; goldens read at 1:1)
+
+- **LiquidGlass** (`LiquidGlass_02_mid_cruise.png`): match its true-black separation and its single bright hero (the gear inside a dark lens with a clear gap round it). Our core must be as black as its lens interior, and no chip may approach the gear's brightness (the 35% cap). Beat it on material: our chips are cut glass with real absorption, not one glass object repeated.
+- **PorscheAnalog** (`PorscheAnalog_02_mid_cruise.png`): match its hardware depth on the eyepiece ring (knurl, specular, bevel) and the way its tach numerals sit outside a lit arc. TJX rejected this dash as "amater hour" on 2026-12-01, so it is a floor for depth, not a target. Do not copy its five-dial row: ours is one instrument.
+- **BoschDdu** (`BoschDdu_03_redline_strobe.png`): match its shift-light behaviour. Its lamps are a single crown row that fills outside-in, and only the lamps strobe; the big centre tach keeps reading. Beat it on calm: our figure keeps swinging, never flashes at the limiter (L1), and nothing else on screen changes colour except the arc's steady `shift` hold.
+- **Gt7HoodPro** (`Gt7HoodPro_hood_04_drift_braking.png`): match its dark-until-alert discipline and its numerals' black keylines with no boxes. Our speed sits in the black core with no pad, so it needs the same keyline against the figure behind the core edge. Cockpit only, so the hood view is not judged.
+- **RetroCyber** (`RetroCyber_03_redline_strobe.png`): match its period authenticity. Its VFD reads as real hardware, and ours must read as a real Bush or Bate instrument (knurled eyepiece, graduated index ring, ground-glass light), not as a generic mirror shader. Beat it on lit area: chips are small and sparse, far below its phosphor area.
+
+### Kit & Prebuild Reuse Gate (read-only, pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/kaleidoscope_mirror/prebuild/manifest.json` lists two items:
+  - Sprite `eyepiece_ring_380`: Blender, 396 px at 1:1, keys `_0` to `_2`, and all three runtime PNGs are present.
+  - Computed `chip_glass_inclusions`: seed 510001, a 4096² master, with no runtime file yet.
+
+  `PREBUILD.md` #51 matches. Drive masters are mirrored at `D:\FH6\dashes\kaleidoscope_mirror\masters\google-drive\` (`prebuild/`, `hero_prebuild_kaleidoscope_mirror_eyepiece_ring_380/` beauty and emission passes, and `comfyui/hero_chip_glass_inclusions_seam_00001_.png`).
+- `KPR2`: yes. Kit primitives map as follows:
+  - **Mirror copies:** `Painter::save`/`restore` with `Affine::rotate_about` and `Affine::scale_xy(-1, 1)` (`crates/fh6-kit/src/math.rs`). Each copy is the wedge's chips under one D_n element, all instanced (`painter.rs` merges same-blend draws).
+  - **Stacked filters:** `BlendMode::Multiply` (`paint.rs`), with per-copy R^k as opacity.
+  - **Chips:** `Shape::Polygon` (`sd_polygon`) or `Piece` from `shape.rs`.
+  - **Chip glass:** `paint.rs` `ImagePaint` with the inclusion map, or `OpticalGlass` only if the board wants refraction. The Abstract rule bars frost; the chips are coloured cut glass, so `OpticalGlass` absorption is the honest route.
+  - **Seams:** `Shape::Polyline`.
+  - **Rpm arc:** see `TachArc` (KPR3).
+  - **Springs and limiter:** `anim.rs` `Spring` / `Tween` for the hinge (G2), `Hysteresis` for the force number, `Strobe` / `StrobeClock` for the lamps.
+  - **Chip colours:** `color.rs` `Oklch` ramps from palette primary, secondary and accent.
+  - **Brand logo:** `logo.rs` `CarLogo`.
+  - **Not used:** `fluid.rs` and `particles.rs`; the figure is the closed-form mirror group plus ODE pendulums.
+- `KPR2` gap: yes, a finding. `Painter::clip` takes a rounded **rect** only (`painter.rs` line 263); there is no wedge or polygon clip. A chip that crosses a mirror line must be cut to the wedge on the CPU (Sutherland–Hodgman against two half-planes, dash-local, at most 8 chips × 20 copies) or kept inside the wedge by its pivot. That choice is dash-local, not shared code.
+- `KPR2` open: SDF shapes under a mirrored (negative-determinant) `Affine` have not been verified to keep winding and anti-aliasing. The build thread tests one reflected polygon before relying on it.
+- `KPR3`: yes. From `common/`:
+  - `tach.rs` `TachArc` (`with_sweep` for the 270° U, `with_limiter_cue`, `draw_numerals`);
+  - `shift.rs` `draw_pod` / `PodShape` / `LimiterCue` for ten lamps placed on an arc;
+  - `hero_gear.rs` `HeroGear` and `speed.rs` `TabularSpeed` inside the core;
+  - `gball.rs` `felt_force` for the clamped force vector and the number;
+  - `label.rs` `micro_label` and `logo_zone`;
+  - `housing.rs` (decide `has_housing`; Our reading: no slab, the eyepiece ring is the housing) and `review.rs` (`STATES`, `sequence_frame`).
+  - The Hakosuka `jewel_lamp_28_on` / `_off` sprites are on `main`, made for 28 px; ours are 22 px, so either scale them down or draw the pods.
+- `KPR3` gap: no. `common/` has no dihedral-copy or pendulum helper. Both are dash-local maths in `kaleidoscope_mirror/`, so no shared change is needed.
+- `KPR4`: NOT ASSESSED (no recipe yet). The `hero/` library (`mat.rs`, `part.rs`, `geom.rs`, `rig.rs`, `sdxl.rs`, `texture.rs`) is present. The brief's Blender chips and the ground-glass disc are the §8 LIBRARY GAPs. The `liquid_glass` studio plate (`assets/clusters/liquid_glass/studio_env.png`) is the shared "dim studio".
+- `KPR5`: yes, with one departure to record. The layout below draws the field at Ø420, not Ø380, so `eyepiece_ring_380` would have to be scaled 1.11× (soft) or re-rendered at about 436 px from the same hero recipe. The other option is to keep Ø380 and shrink the annulus to 65 px. Dash-local maths only; no new optical effect, so `docs/specs/optics.md` is untouched.
+- `KPR8`: partly. `eyepiece_ring_380_0.png` was viewed at 1:1: a dark knurled ring with a clean outer edge, the knurl visible along the right and bottom, and no fringe seen against the viewer's white. The chip inclusion master and the ComfyUI seam tile were not viewed at 1:1 here (the build thread does that). §8 already notes the inclusions fall to about 1 px after downsizing.
+- `KPR9`: NOT ASSESSED (no SDXL job yet). A ComfyUI seam tile exists on the Drive; its prompt is checked at the asset step.
+- `KPR6`, `KPR7`: NOT ASSESSED (closing review).
+
+### Layout that is not the shared skeleton
+
+The audit's shared skeleton is a centred object, gear and speed as bare text either side, a bead row above and a wordmark below. The brief's starting layout is that skeleton: a straight lamp row at y −300, speed and force at ±390, and the figure in the middle. **Our reading, after Bate's index ring and Bush's eyepiece:** the whole dash is **one round instrument, and every reading lives in it or on its rim**. There is no text on either side and no row above.
+
+All positions are local (4K px at scale 1, anchor (1920, 1835), y down) with the absolute value in brackets. The cockpit envelope is x −720…+720, y −320…+240.
+
+- **The instrument centre** is O = (0, −45) [(1920, 1790)].
+- **The core is the mirrors' angular point** (Brewster's and Bush's eye position): true black, Ø250 (R 125).
+  - **Gear:** Exo 2 800, cap 130, centred at (0, −75) [(1920, 1760)], spanning y −140…−10 [1695…1825]. **Computed:** at its top, 95 px above O, the core's chord is 2√(125² − 95²) = 162 px, enough for "10" at about 156 px.
+  - **Speed:** tabular, Exo 2 300, cap 50, under the gear, from top +10 to baseline +60 [1845…1895], a 20 px gap. **Computed:** at its baseline, 105 px below O, the chord is 2√(125² − 105²) = 136 px against about 93 px for three digits.
+  - The gear and the speed are read where the figure converges, so the figure frames them instead of standing between them.
+- **The figure** is the annulus from R 125 to R 210 (field Ø420): the 2n mirror copies of the wedge. Its sector count is the gear, readable without the numeral.
+  - **Computed** wedge widths, inner to outer: tenth gear 125π ÷ 10 = 39.3 to 66.0 px; sixth gear 65.4 to 110 px; second gear 196 to 330 px.
+  - The direct (brightest) wedge sits at 6 o'clock and the darkest copy at 12, under the lamps (Q5).
+  - The chips' common lean is the felt lateral force, and their foreshortening is the longitudinal force; throttle is the light behind them.
+- **The eyepiece ring** runs from R 210 to R 220, knurled black metal (rank 5).
+- **The revs: Bate's graduated index ring as a U.** It is a lit arc of R 234, 10 px thick, 276° long, from 138° (upper left, angles anticlockwise from 3 o'clock with up positive) down the left, across the bottom and up the right to 42° (upper right). It is lit from the left and fills in that direction. The shift mark sits near its right end, and at the shift point it holds a steady `shift` colour.
+  - Its ends are at about (−174, −202) [(1746, 1633)] and (+174, −202) [(2094, 1633)].
+  - Barlow Semi Condensed numerals stand outside it at R 262, but not in the bottom 60°.
+  - **Computed:** the arc's lowest edge is at −45 + 234 + 5 = +194 [2029]. A numeral at R 262 at 6 o'clock would reach +228, which is too near the +240 envelope, so the bottom 60° is left for the force number.
+- **The shift lights close the ring.** Ten lamps, Ø22, sit on R 250 across the crown from 50° to 130°, at 8.89° steps (pitch 250 × 0.1551 = 38.8 px). They fill outside-in, from the two ends of the U toward 12 o'clock, so the revs run round the figure and the lamps finish the circle.
+  - **Computed:** the outer lamps are at (±160.7, −236.5) [(2080.7 / 1759.3, 1598.5)]. The two inner lamps (85.6° and 94.4°) are at (±19.4, −294.3) [(1939.4 / 1900.6, 1540.7)], with their top edge at −305.3, 14.7 px inside the envelope.
+  - Only the lamps strobe on the limiter.
+- **The felt force** is a small tabular number (cap 26, one decimal, `g`) at 6 o'clock, centred at (0, +222) [(1920, 2057)], just below the arc in the 60° the numerals leave free (15 px from the arc edge at +194), under the direct wedge whose chips show the same force.
+- **Logo and label:** `logo_zone` at (+430, +170) [(2350, 2005)], small and dim. There is no wordmark under the figure.
+- **Scrim fit:** the whole instrument lies within x ±262 and y −305…+235. Against the core half-width (592 at local −320, 640 at −75, 541 at +240, `crates/fh6-core/src/fit.rs` test values), it stays at least 279 px inside at every height.
+
+How this differs from each Abstract sibling (from their briefs in `CATALOG.md` and SuminagashiMarble's check):
+
+- **VisionPetals**: a glass flower round a core, a straight bead row at −296, and speed and G-dot at ±370. Ours has no row and nothing at the sides, and it is mirror copies of loose chips with straight seams.
+- **LiquidMorph**: three drops in a row, a straight drop strip at −292, and a channel at +170. Ours is one round body with the lamps on its crown.
+- **LorenzButterfly**: two trails on a parabola tach in the x–z plane, with a lamp row at −296. Ours is closed, round and dihedral, with the tach a U round the figure.
+- **SuminagashiMarble**: an off-centre source at (−300, 0) with lamps on its lip, speed and force stacked downstream on the right, and a lower rim bar. Ours is centred and closed, with speed inside the core, force at 6 o'clock and the revs round the figure.
+- **GoldenAngle**: a wide ellipse of beads, a lamp row, and pads at ±330. Ours is compact (Ø about 520), with no pads.
+- **HopfFibration**: the gear above the figure at (0, −180), speed and force at ±260, and an arc on the lower half. Ours has the gear inside the figure and the arc running up both sides into the lamps.
+- **HyperbolicTiles**: two discs at ±430 with the gear and speed between them. Ours has one disc with the gear and speed inside it.
+- **FaradayMandala**: a Ø760 dish with lamps in a straight row above it and speed below it. Ours is Ø about 520, with lamps on an arc and speed inside.
+
+The tells at thumbnail size are one compact round object with black on both sides, a star of 2n straight seams (count the points), and a ring that is lit up the sides and closed by lamps at the top.
+
+### Open questions (97% rule: list, never guess)
+
+1. **Speed at cap 50 inside the core**, against the brief's cap 90 at the side. Is that legible enough for rank 2 in cockpit view `[3]`? The HMI lead decides at the direction check. The fallback is to keep the U and lamps and move speed to 6 o'clock below the ring at cap 70, which needs the instrument centre about 45 px higher and the lamps on a smaller radius (not computed here).
+2. **Field Ø420 against the prebuilt Ø380 ring** (KPR5): re-render the ring at about 436 px, or keep Ø380 and accept a 65 px annulus (tenth-gear wedge 39 to 60 px).
+3. **A U tach that fills anticlockwise down the left side** is unusual. Is it read correctly at a glance? The alternative is two mirrored half-arcs filling from 6 o'clock up both sides, which is symmetric and matches the outside-in lamps.
+4. **Mirrored `Affine` with the SDF shapes** (KPR2 open): untested.
+5. **The patent angles 18°, 20° and 22½°** are not in the 1819 treatise. Only Wikipedia's account of the 1817 patent gives them; the patent text itself is unread.
+6. **"Metallic images become almost invisible near grazing incidence."** A machine summary of the treatise reported this, which conflicts with metal's high Rs at grazing (§4.3). The passage was not read in the original; the build thread re-reads it before using it.
+7. **Kenyon's "G. G. Bush"** is taken as a typo for C. G. Bush (the patents and The Henry Ford agree on Charles G. Bush). Unconfirmed with Kenyon.
+8. The open questions of §9 (neutral and reverse, EVs, R, the brake cue, the direct wedge's position, one shift rpm, chip pivots, damping) are unchanged. Q5 is answered as 6 o'clock by the layout above, pending the board.
+
+### What the build thread can skip
+
+- The step-1 fact check of §1 (B1–B8), §4.1 and the brief's References line: done, with the corrections above (B3, the treatise's angles and reflector length, the dates, Bush's two-mirror prism).
+- Reading Brewster's treatise on eye position, even aliquot parts, light loss per sector, the object plate and Bate's index ring: done (archive.org 1819 scan). Gutenberg's 3rd edition is still unread.
+- Re-computing every value of §4.2 to §4.5 and the catalog row (copies, R^n, frequencies, 0.351 m, hang angles, damping, step size, Al Fresnel from Rakić): done, all check.
+- The telemetry-field audit against AGENTS.md rule 1: done. `num_cylinders` and yaw are unverified and §5 is changed to fallbacks; `car_ordinal`, steer, g and gear are verified; there is one shift rpm.
+- The reference fetch:
+  - rows 1–10 and 12 are on the Drive;
+  - the Lapada photos (row 14) and the three Bush patent scans are in `D:\FH6\dashes\kaleidoscope_mirror\research\references\` with `SOURCES.md`;
+  - rows 11 and 13 could not be fetched;
+  - the through-the-eyepiece photo is still missing.
+- The 5-golden inspection lines (DESIGN_BAR §1): done above.
+- The pre-Penpot reuse gate (KPR1–KPR3, KPR5, and KPR8 for the ring sprite): done above. KPR4, KPR8 for the chip maps, and KPR9 remain for the asset steps.
+- A first non-skeleton layout with absolute px, the envelope and scrim checks, and the sibling tell-apart: done above, open to the board and the direction check.

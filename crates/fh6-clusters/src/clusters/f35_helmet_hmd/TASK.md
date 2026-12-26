@@ -92,3 +92,27 @@ Done when: the code draws the 1200 x 540 board that passed.
 | Question | Who answers | Since |
 |---|---|---|
 | May the tile and a band made from it go to Asset check in one request? The tile is only ever seen through the band, but no recipe may use a tile before its PASS | Tools · Asset check | 2026-12-22, raised with these pages |
+
+## Recovered branch checkpoint (historical, not a new approval)
+
+The following records the original draft branch wording at `5766b8a9`. The current plan and gates above remain authoritative; verify any queued job, resource hold or claimed status before acting.
+
+### Recovered passage 1
+
+## State on 2026-12-16 (build chat)
+
+- Board r3 passed orch-reviewers' re-gate (2026-12-09); the build chat re-checked SHIFT and hood G: yes (`RESEARCH.md` 11.9).
+- TJX, 2026-12-16 (through the Project Lead): viewing distance "About 1 m"; green "Real yellow-green" (`#66FF4D` default, configurable). Size check at 1 m: type passes as drawn, strokes go from 4 to 3 px on board r4 (`RESEARCH.md` 11.10).
+- Bespoke assets: ComfyUI night cloud-deck tile (rounds 1 and 2 rejected on the chat's own 1:1 vet, round 3 queued) and the Blender perspective deck band; board r4 adds the band and the 3 px strokes before R0.
+- Draft pull request: #166.
+
+## State on 2026-12-22 (build chat)
+
+- Cloud deck round 4 (Asset check BACK on `_f`: A11 seam, then A4 form): new computed layout matched to NASA's MODIS photo, no seam pass (`RESEARCH.md` 11.11). Four SDXL candidates `_g` to `_j` in the recipe.
+- Builds and tests run on GitHub (`D:\FH6\orchestrators\BUILDS-ON-GITHUB.md`): push, then `gh-check.sh`; the fetched `asset-forge.exe` is in `C:\fh6-targets\f35_helmet_hmd\gh\`.
+- In the 3070 line since 09:31 UTC: one hold that makes the four tiles (4x upscale, masters to `D:\FH6\dashes\f35_helmet_hmd\masters\comfyui\`), four more SDXL look variants (`review\look_r4\`) and a small sweep of the volume deck. It rewrites the shared ledgers: put them back with `git checkout`.
+- Next step: vet the candidates at 1:1, at 2 x 2 and beside the photo; file the best in `D:\FH6\orchestrators\asset-check\INBOX.md` with the 2 x 2 sheet; mark the two open mailbox rows done; set `PASSED_TILE` after its PASS.
+- Then render the band (`--only deck_band`; `BAND_BPY` is the volume deck now), judge it against the two aircraft photos (`RESEARCH.md` 11.12) and file it too.
+- Board r4: the plan is `RESEARCH.md` 11.13 (one 18 px per degree scale, the rev line that closes the gear's box, the picture behind the page's lower half). Previewed in `mockups/F35HelmetHmd/r4/` (not in git), then drawn in Penpot. Then P1 and P2 posts and R0 straight with Lead · Design, with a mail row to orch-sci-fi. Then code.
+
+## Audit 2026-12-01

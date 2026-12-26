@@ -83,3 +83,23 @@ Done when: Orchestrator · Abstract writes GATE YES, the six-lead panel has run 
 | Size against swell, inside that ellipse. Ours: 12.5° per g, up to 16.7°, with the torus 222 px high at rest; at 1 g its fat side is 1.26 to 1.47 times the thin one. At the settled 25° per g it may be only 145 px high. Round 2 draws 252 px | Orchestrator · Abstract | 2026-12-22 |
 | The eye at 25° or 35°? Ours: 25°, with the waist as the tell once the hole has shut. 18° is out: from there the hole never opens | Orchestrator · Abstract | 2026-12-01 |
 | Does the base sphere replace the force number, or stand beside it? Ours: it replaces it, because its circle leans to the side of the push and by its size | Orchestrator · Abstract | 2026-12-08 |
+
+## Recovered branch checkpoint (historical, not an active ruling)
+
+The current task and latest review rulings above govern the next action. These exact branch-side conflict sections are retained for development continuity; earlier completion claims refer only to those earlier research or board stages, and no new visual acceptance is implied.
+
+### Recovered section 1
+
+````markdown
+## What is left, in order
+
+### 1. Step 1: check and extend the pre-research
+Read [RESEARCH.md](RESEARCH.md), `spec.md` and the Drive `references\SOURCES.md` first (TJX, 2026-11-28 10:40, CLUSTER_PROMPT.md step 1: "Make sure it links to each one and when it launches it knows to access that Info"). Confirm the benchmark's look on the image (tubes, colour by base point, base-sphere inset, the central line); read the leads marked "not opened"; add the five-golden notes, the DGM15 pre-flight charts (θ range per car is the same fraction, so chart the tilt cap against G across rev ranges, the far-strand aliasing on WOLED, the cost of 384 instances per pass) and confirm the sibling check.
+- Done when: `RESEARCH.md` has the confirmed benchmark, charts, golden notes and sibling check with sources.
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
+
+### 2. Step 1b: reuse gate
+Run KPR1 to KPR5 and record it: the `liquid_glass` studio plate, `ShiftLights`, `tach` arc, `TabularSpeed`, `HeroGear`, `gball` for the base sphere, the 28 px lamp lenses of `hakosuka_s20` or the `shift_led_32` caps. Send the LIBRARY GAP lines to the coordinator.
+- Done when: the inventory is in `RESEARCH.md`.
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
+````

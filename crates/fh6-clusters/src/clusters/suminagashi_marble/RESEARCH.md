@@ -6,7 +6,7 @@ Labels: **Cited** means read from the linked source on 2026-11-28. **Computed** 
 
 ## 1. The benchmark
 
-A `concept` dash names one real object for the visual review to measure against. **Ours is a real suminagashi sheet from the Echizen tradition**: the Hiroba workshop sheet photographed by the Asahi Shimbun (R1, public domain), with the 12th-century Nishi Honganji pages (R2, R3) as the historical anchor. Ebru photographs (R6 to R8) are the secondary benchmark for combing only; they are a different craft (thick size, many colours, combs) and the dash must not drift toward them.
+A `concept` dash names one real object for the visual review to measure against. **Ours is real suminagashi from the Echizen tradition**: the Hiroba workshop photographed by the Asahi Shimbun (R1, public domain; checked 2026-12-01: R1 is not a finished sheet but the master at work over a pale, rounded tray, the brush touching left of centre and the pattern streaming round the tray, see "Research-ahead check"), with the 12th-century Nishi Honganji pages (R2, R3) as the historical anchor. Ebru photographs (R6 to R8) are the secondary benchmark for combing only; they are a different craft (thick size, many colours, combs) and the dash must not drift toward them.
 
 What makes a suminagashi print recognisable:
 
@@ -16,7 +16,7 @@ What makes a suminagashi print recognisable:
 | B2 | **Each new drop pushes the earlier rings outward**, so the oldest ink is the outermost and thinnest ring. | **Cited**, Jaffer, "Dropping Paint" (an annulus keeps its area and gets thinner as it expands); **Our reading** that this is what gives the prints their fine outer lines. |
 | B3 | **Irregular, wobbling circles, never compass rings.** The Met says "irregular circles"; R1 and R2 show contours that wander like wood grain or a contour map. | **Cited**, Met; **Our reading** of R1, R2 (step 1 confirms on the fetched photos). |
 | B4 | **The rings are bent by air, a hand or a hair, not by a comb.** Blowing or fanning (Met, Echizen workshop guide), a hand swished through the water before the ink, a single hair, a fan (TOAST Magazine). The Echizen workshop guide: the artisan blows gently once the pattern fills the surface. | **Cited** |
-| B5 | **Spirals from stirring.** A 19th-century Kyoto master used a split piece of bamboo to stir gently, giving concentric spiral designs (Wikipedia). The Japanese Wikipedia method: holes are opened in the ink film with an oiled toothpick and the surface is stirred with bamboo into swirls; the ink film repels oil, so black and clear never mix. | **Cited** |
+| B5 | **Spirals from stirring.** A 19th-century Kyoto master (Tokutaro Yagi, per Wikipedia, checked 2026-12-01) used a split piece of bamboo to stir gently, giving concentric spiral designs (Wikipedia). The Japanese Wikipedia method: holes are opened in the ink film with an oiled toothpick and the surface is stirred with bamboo into swirls; the ink film repels oil, so black and clear never mix. | **Cited** |
 | B6 | **Few colours**: black sumi, indigo (ai) and safflower red (beni) (JAANUS); crimson, indigo and black from brushes held in both hands (Echizen workshop guide); vermilion and indigo (TOAST). Sumi is made from burnt pine (TOAST). | **Cited** |
 | B7 | **Unsized washi lifts the print**: laid on the water and peeled off (Met); ganpishi most often (JAANUS); kozo, unsized and strong (Wikipedia). | **Cited** |
 | B8 | **History.** Oldest surviving sample in the early-12th-century Sanjurokuninshu at Nishi Honganji (JAANUS, Wikipedia; presented in 1112 per the Wikipedia caption); the Hiroba family of Echizen claim to have made it since 1151 for 55 generations (Wikipedia, citing Narita). Used on cloth, lacquer, metal and ceramics too (JAANUS, Met). | **Cited** |
@@ -29,7 +29,7 @@ What makes a suminagashi print recognisable:
 
 | # | What it shows | Direct image URL | Source page |
 |---|---|---|---|
-| R1 | Benchmark: Hiroba workshop suminagashi sheet, Echizen | https://upload.wikimedia.org/wikipedia/commons/9/9d/Hiroba_Jizaemon_2.JPG | https://commons.wikimedia.org/wiki/File:Hiroba_Jizaemon_2.JPG |
+| R1 | Benchmark: the Hiroba master making suminagashi at the tray, Echizen (a working photo, not a sheet) | https://upload.wikimedia.org/wikipedia/commons/9/9d/Hiroba_Jizaemon_2.JPG | https://commons.wikimedia.org/wiki/File:Hiroba_Jizaemon_2.JPG |
 | R2 | Mitsune pages on suminagashi paper, Nishi Honganji, about 1112 (large) | https://upload.wikimedia.org/wikipedia/commons/c/cf/36poets_collection_MITSUNE1L.jpg | https://commons.wikimedia.org/wiki/File:36poets_collection_MITSUNE1L.jpg |
 | R3 | The same pages (the Japanese Wikipedia scan) | https://upload.wikimedia.org/wikipedia/commons/3/34/36poets_collection_MITSUNE1.JPG | https://commons.wikimedia.org/wiki/File:36poets_collection_MITSUNE1.JPG |
 | R4 | Fan-shaped Lotus Sutra booklet, 12th century, suminagashi under painting | https://upload.wikimedia.org/wikipedia/commons/0/0d/Senmen-kosyakyou.jpg | https://commons.wikimedia.org/wiki/File:Senmen-kosyakyou.jpg |
@@ -140,10 +140,10 @@ Edges e_1 = 134.54 and e_10 = 301.66 px; gaps e_10 − e_9 = 13.74; ring areas �
 | Felt force number, third stone | `g_lat`, `g_long` | verified (derived) | √(g_lat² + g_long²), one decimal, tabular |
 | Newest ring brightness | `throttle` | verified | brightness ramp, capped |
 | Idea: stroke angle in a drift | body slip β = atan2(v_x, v_z) (`slip_deg`) | verified (derived) | lateral stroke line tilted by β, capped ±30° |
-| Idea: vortex at the stone | `yaw_rate` | decoded, offset confirmed at check C; fallback ω = a_lat ÷ v from verified fields | M5 vortex, angle at the rim ∝ ω, capped |
-| Idea: puddle drops at the four corners | `puddle` per wheel | decoded, offset confirmed at check C; no cheap fallback, so the feature is off until then | clear drop (M1) at the tray corner of that wheel, radius on a spring |
-| Idea: per-car wobble | `car_ordinal` | decoded, offset confirmed at check C | fixed seeded set of tiny drops at load time, never animated |
-| Gear-change twist | `gear` change, `clutch` | gear verified; clutch decoded, offset confirmed at check C | §7 G2 |
+| Idea: vortex at the stone | `yaw_rate` | **unverified** (angular velocity is not in AGENTS.md rule 1's list); use the fallback ω = a_lat ÷ v from verified fields | M5 vortex, angle at the rim ∝ ω, capped |
+| Idea: puddle drops at the four corners | `puddle` per wheel | **unverified** (not in AGENTS.md rule 1's list; 2026-12-01); no cheap fallback, so the feature is off until then | clear drop (M1) at the tray corner of that wheel, radius on a spring |
+| Idea: per-car wobble | `car_ordinal` | verified (AGENTS.md rule 1 lists car ordinal; corrected 2026-12-01) | fixed seeded set of tiny drops at load time, never animated |
+| Gear-change twist | `gear` change, `clutch` | gear verified; clutch **unverified** (not in AGENTS.md rule 1's list; 2026-12-01): replace with the gear change plus the revs settling (`rpm_rate` near 0, from verified rpm) | §7 G2 |
 
 **What the game cannot send** (for a `concept` dash, the parts of the benchmark no telemetry field drives):
 1. **The marbler's breath and fan (B4).** Replacement: **the felt force combs the rings** (brief's tine lines, recommended). Second: in a drift, the comb line tilts by the body slip angle, so the feather points along the slide.
@@ -249,3 +249,127 @@ Photos (Wikimedia Commons): R1 to R11 in §2.
 
 Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row, rules); `docs/design/families/fluid-generative.md`; `docs/TELEMETRY_USAGE_MATRIX.md`; `crates/fh6-kit/src/cluster.rs` (Signals); `crates/fh6-core/src/telemetry.rs`; `docs/design/TOKENS.md` (springs); PR #18 branch `claude/project-thread-ib67x9` (`PREBUILD.md`, `kits.rs`, the manifest).
+
+## Research-ahead check (orch-abstract, 2026-12-01)
+
+Done by the orch-abstract research-ahead agent before the build thread starts, following `D:\FH6\orchestrators\abstract\RESEARCH_AGENT_BRIEF.md`. Labels as above: **Cited** (read from the source on 2026-12-01), **Computed** (arithmetic shown), **Our reading**. Findings and yes/no only.
+
+### What changed and why
+
+1. **R1 is not a sheet.** **Cited** (the photo itself, read at full size): R1 shows the Hiroba master at work. A pale tray with a sloped, rounded rim, the brush touching the water **left of centre**, the dark new ink spreading under it, and the older pattern streaming round the tray in long bent tongues rather than closed rings, with the free hand open as if to fan. Fixed in §1 and §2. **Our reading:** the benchmark supports an off-centre touch point and the flow that bends the rings, and argues against a centred bullseye (see the layout below).
+2. **Where Wikipedia says it.** **Cited**, Wikipedia "Paper marbling": the negative surfactant drop (B1) and blowing, fanning or a hair (B4) come from the article's general Procedure section, not its suminagashi section. They still hold for suminagashi through the Met and the Echizen guide (B1, B4), but the §1 table should not credit them to Wikipedia's suminagashi text. The split-bamboo master is Tokutaro Yagi (fixed in B5). Other points check: the *Sanjūrokunin Kashū* was presented to Emperor Shirakawa for his 60th birthday in 1112. The Hiroba family claim the paper since 1151 over 55 generations, citing Narita, and the article gives that as their claim. The paper is washi, often kozo, unsized.
+3. **JAANUS checks.** **Cited**: sumi with indigo (ai) and safflower red (beni). Ganpishi is the paper used most often, not the only one. The earliest example is in the early-12th-century *Sanjūrokuninshū*, Nishi Honganji. The technique is also used on cloth, and similar work appears on lacquer and ceramics.
+4. **Jaffer's maps check.** **Cited**, "Dropping Paint": the drop formula, its inverse for ‖Q − C‖ ≥ r, and the annulus that keeps its area and thins. The page states no exactness claim; it notes the map is not differentiable at C. "The Mathematics of Marbling": the tine line F(P) = P + z·u^d·M, u = 1 ÷ 2^(1/c) as a "rough equivalence", maximum displacement capped so the map stays invertible, the straight stroke's inverse is z negated, composition order matters, and the last stroke is the most visible. That confirms §4.3's ordering rule. The circular tine is a = z·u^d ÷ ‖P − C‖. The vortex form in §4.1 M5 is kept as written; the page text as fetched was garbled at the exponent.
+5. **Oseen-flow numbers.** **Cited**, arXiv 1702.02106 (ar5iv): Re = U·D ÷ ν with a 2 mm stylus at 5 cm/s. **Computed:** on 10W-40 engine oil (ν ≈ 10⁻³ m²/s), Re = 0.05 × 0.002 ÷ 10⁻³ = 0.1. On water (ν ≈ 10⁻⁶), Re = 0.05 × 0.002 ÷ 10⁻⁶ = 100. M7's "oil-like size" means a tank of 10W-40 engine oil in Jaffer's estimate. The abstract calls full rake strokes "exact closed form homeomorphisms" *within the slow-flow model*. That supports §4.1's reading, and the brief's "approximations of the real flow" stays true for plain water.
+6. **Lu et al. 2012.** **Cited** (IEEE Xplore record, Jaffer's list): IEEE CG&A 32(6):26–35, Nov–Dec 2012, doi 10.1109/MCG.2011.51. It was published online on 16 June 2011, which is why the doi says 2011. The authors are Shufang Lu, Aubrey Jaffer, Xiaogang Jin, Hanli Zhao and Xiaoyang Mao.
+7. **Sun, Bush, Spagnolie and Rycroft.** **Cited**: Phys. Rev. Fluids 9, 110506 (2024) is a Gallery of Fluid Motion paper (22 Nov 2024), from a 2023 APS DFD video that won a Milton Van Dyke Award. The full text could not be read (the PDF came back as raw binary), so §1's contrast of suminagashi with ebru rests on the gallery abstract and the other sources. **Unconfirmed** in the paper's own words.
+8. **Drop spreading time (§3's open timing).** **Cited**, arXiv 1712.03192 (Marangoni spreading on a deep bath): early spreading follows L(t) ≈ 0.6·Δσ^½·(ρμ)^(−¼)·t^¾. **Computed** with water, ρμ = 1000 × 10⁻³ = 1, and an assumed surface-tension drop Δσ = 0.03 N/m (Our reading; a typical surfactant). Then L = 0.6 × 0.173 × t^¾ = 0.104·t^¾ m, so a drop reaches 2 cm in (0.02 ÷ 0.104)^(4/3) = 0.11 s and 5 cm in 0.38 s. **Our reading:** this backs the `snap` spring (T 0.102 s, critically damped) for the ring areas. No source ties the t^¾ law to suminagashi itself; a timed video is still the check.
+9. **Telemetry fields corrected (AGENTS.md rule 1).**
+   - `car_ordinal` is a verified field (§5 had it as decoded, unconfirmed).
+   - `clutch`, `yaw_rate` (angular velocity) and `puddle` are **unverified**. G3 (§7) must not wait for the clutch: it uses the gear change plus `rpm_rate` settling. The vortex uses the fallback ω = a_lat ÷ v from verified fields.
+   - `shift_rpm` in `Signals` is one value (limiter × the tokens' shift %, `crates/fh6-kit/src/cluster.rs`), not "the car's per-gear thresholds" as the brief's Telemetry line says. The growing ring's f uses that one shift rpm.
+   - Every other input in §5 (rpm, idle, max, gear, speed, throttle, `g_lat` and `g_long` from acceleration, `slip_deg` from velocity) is verified or derived from verified fields.
+10. **New near-tangent in the brief's tray.** **Computed:** the brief's tray is 330 tall, so its half-height is 165, and ring 2's edge is at √(100² + 2·90²) = √26,200 = 161.86. Ring 2 grazes the top and bottom rims by **3.1 px** at rest (165 − 161.86), worse once a rim lip is drawn. This adds to §4.2's 2.1 px at the side stones. The layout below picks every tray edge between two ring edges.
+11. **Formula values re-computed** (the brief and the maths row):
+    - Ring edges √(100² + k·8100): k = 1 → √18,100 = 134.54; k = 10 → √91,000 = 301.66. The 9 → 10 gap is 301.66 − 287.92 = 13.74.
+    - Ring area π·90² = 8100π = 25,446.9 px².
+    - Stroke at s = 90: 60·2^(−90/90) = 30.0 px per g.
+    - First tray-cut ring: k > (165² − 100²) ÷ 8100 = 17,225 ÷ 8100 = 2.13, so k = 3.
+    - Ring 9 against the side stones: 290 − 287.92 = 2.08 px.
+
+    All of these agree with §4.2 to §4.4 and the catalog row.
+
+### 5-golden benchmark inspection (DESIGN_BAR §1; goldens read at 1:1)
+
+- **LiquidGlass** (`LiquidGlass_02_mid_cruise.png`): match its true-black separation. Every lit object floats on #000 with a clear dark gap, and the gear is the brightest thing on screen. Beat it on material honesty: our water must read as a surface (faint sheen only at the rim light) without a grey panel, as its glass does without frost.
+- **PorscheAnalog** (`PorscheAnalog_02_mid_cruise.png`): match its hardware depth on the lacquered tray rim and the stones (rendered bevels, a real specular). Do not copy its overall finish: TJX rejected this dash as "amater hour" on 2026-12-01, so it is a floor for depth, not a target.
+- **BoschDdu** (`BoschDdu_03_redline_strobe.png`): match its glance hierarchy and its shift-light behaviour. Lamps fill outside-in, and only the lamps strobe on the limiter. Beat it on calm: nothing else on our screen may flash, and the figure stays still at the limiter (L1).
+- **Gt7HoodPro** (`Gt7HoodPro_hood_04_drift_braking.png`): match its dark-until-alert discipline and its numerals' black keylines with no boxes. Our speed sits on open black water with no pad, so it needs the same keyline. This dash is cockpit only, so the hood is not judged.
+- **RetroCyber** (`RetroCyber_03_redline_strobe.png`): match its period authenticity. Its VFD cavity reads as real hardware; our urushi tray and ink must read as real suminagashi (R1, R2), not as a generic ring shader. Beat it on lit area: thin soft ink bands only, far below its large phosphor area.
+
+### Kit & Prebuild Reuse Gate (read-only, pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/suminagashi_marble/prebuild/manifest.json` lists three computed 4096² masters: `urushi_lacquer` (seed 420001), `still_water_sheen` (420002) and `washi_paper_fibre` (420003). The stones are deferred. `README.md` and `sheet.png` are present, and the Drive holds `prebuild/` (masters), `comfyui/` and `references/`.
+- `KPR2`: yes. Kit primitives map as follows:
+  - Ring edges are `Shape::Polyline` (closed) with `Stroke` and `Glow`, encoded as `kind::POLYLINE` in `painter.rs` (`sd_polyline` in `shape.wgsl`).
+  - The ink fill between edges is `Shape::Polygon` (`sd_polygon`).
+  - The stones and the tray are `Shape::round_rect` or `circle` plus `Piece::section` and `dome` for the bevel.
+  - Black legibility backing behind the speed uses `pool.rs` (`Pool`, at most 6).
+  - Springs are `anim.rs` `Spring` (`snap`) and `Hysteresis` (the force number's 0.05 g step); the limiter is `Strobe` / `StrobeClock`.
+  - Ink colours come from the `color.rs` `Oklch` ramp; the rim and sheen use `paint.rs` `ImagePaint` with `Environment` for the lacquer specular.
+  - The fluid solver (`fluid.rs`) is not used: the figure is the closed-form maps, by the family rule.
+- `KPR3`: yes. From `common/`:
+  - `shift.rs` (`draw_pod`, `PodShape`, `LimiterCue`), placed on an arc for the lamp collar.
+  - `hero_gear.rs` `HeroGear` for the gear, and `speed.rs` `TabularSpeed` for the speed.
+  - `gball.rs` `felt_force` for the force number.
+  - `tach.rs` `TachBar` for the lower-rim light bar.
+  - `label.rs` `micro_label` and `logo_zone`.
+  - `housing.rs` (the tray is the dash's own housing: decide `has_housing`) and `review.rs` (`STATES`, `sequence_frame`).
+- `KPR3` gap: no. `common/` has no ring-map helper. The drop map, the tine map and their inverses are dash-local maths in `suminagashi_marble/` (no shared change needed).
+- `KPR4`: NOT ASSESSED (no recipe yet). The `hero/` `mat.rs` cookbook has `piano_black`, `polished`, `enamel`, `glass` and `jewel` but no urushi or river-stone material. `prebuild::surf Urushi` exists as a computed texture to feed `Mat::new` or `piano_black` with a texture. `part.rs` `Part::dome` or `extrude` covers the stones and the tray rim. The Hakosuka `jewel_lamp_28_on` and `_off` sprites (`assets/clusters/hakosuka_s20/prebuild/sprites/`) are on `main`.
+- `KPR5`: yes. The departures are recorded: dash-local marbling maths (no kit primitive is a map), and, under the layout below, a stone lip radius of 130 instead of 100. Both are justified in this note. No new optical effect, so `docs/specs/optics.md` is untouched.
+- `KPR8`: partly. `sheet.png` was viewed: urushi is a deep warm black, still water is a flat mid grey (a height map, fine as normal input), and washi is **pale cream**. Finding: washi under the labels would be the brightest large area on the OLED. Use it only as a faint normal or emboss on black, never as a lit colour. The masters have not been seen at 1:1 here; the build thread does that.
+- `KPR9`: NOT ASSESSED (no SDXL job yet). For the brief's ComfyUI items, the prompts describe raw lacquer, water and paper only.
+- `KPR6`, `KPR7`: NOT ASSESSED (closing review).
+
+### Layout that is not the shared skeleton
+
+The audit's shared skeleton is a centred object, gear and speed as bare text either side, a bead row above and a wordmark below. The brief's own starting layout is that skeleton: a centred stone, speed and force stones at ±420, a lamp row at y −185 and a rim bar below. **Our reading**, after R1 (the brush touches off centre and the ink streams away from it):
+
+- **The source is the gear, off centre.**
+  - The drop point and gear stone sit at C = (−300, 0), local units (4K px at scale 1). That is absolute (1620, 1835) in the 3840×2160 frame, anchor (1920, 1835).
+  - The stone is Ø200 (Exo 2 800, cap 160, numeral −80…+80, absolute y 1755…1915). The ink rings grow from it and are centred on it, so the gear is the figure's origin, not a label beside it.
+- **The shift lights are the brush tips on the stone's lip.**
+  - Ten lamps, Ø20, sit on a collar of radius 118 round C, over the top from 165° to 15° (150°, 34.3 px pitch: 118 × 2.618 ÷ 9). They fill from both ends to 12 o'clock (outside-in), and only they strobe at the limiter.
+  - The top lamp is centred at absolute (1620, 1717) and clears the numeral by 28 px.
+  - This needs the ink's source radius R0 = 130 (the lip) instead of 100. **Computed:** edges are √(130² + k·8100), giving 158.11, 181.93, 202.98, 222.04, 239.58, 255.93, 271.29, 285.83, 299.67 and 312.89. Gaps fall from 28.11 to 13.22 (the 9 → 10 gap), still ≥ 12 at rest, and every ring keeps π·90².
+  - The §4.4 comb cap must be re-run for R0 = 130. A rough fit of §4.4's table (gap loss ≈ 3.5 × 10⁻⁴·z²) puts the cap near z ≈ 55 to 59 px instead of 72, with the same tanh form.
+- **The rings are the rpm in this gear.**
+  - The newest band's fill f = (rpm − entry) ÷ (shift − entry) is the per-gear tach. Every older ring visibly slides outward as it grows, and the ring count is the gear.
+  - The absolute rpm is the lower rim's light bar, which runs downstream from the source side: x −540…+540 at y +192 (absolute x 1380…2460, y 2027), lit from the left. Barlow Semi Condensed numerals are under it, baseline +232 (absolute 2067).
+- **The water and the tray.**
+  - The water is x −578…+578 and y −170…+170 (absolute 1342…2498 × 1665…2005), with a 10 px urushi lip.
+  - Every edge sits between two ring edges. **Computed:** the left water edge is 278 from C, between ring 7 (271.29, 6.7 px clear) and ring 8 (285.83, 7.8 px clear). The top and bottom are 170 from C, between ring 1 (158.11) and ring 2 (181.93), 11.9 px clear each.
+  - The tray cuts rings 2 to 10 top and bottom and rings 8 to 10 on the left, as a real tray does (R1). Ring 10 reaches x −300 + 312.9 = +12.9, plus at most about 59 px of comb.
+- **Speed rides the open water downstream.**
+  - Tabular speed (Exo 2 300, cap 90) is centred at (+300, −30), absolute (2220, 1805), with the unit at (+300, +40) and the felt force (cap 40, tabular, one decimal) at (+300, +105), absolute (2220, 1940).
+  - No stone or pad: black water with the GT7 keyline. Its left edge (about +190) is at least 118 px from the furthest combed ink.
+  - The comb's feather points toward or away from it, so the right half of the tray is where the force shows.
+- **Wordmark and logo.** A small `logo_zone` and label on the upper lip at the right end, (+470, −200), absolute (2390, 1635). There is no wordmark under the figure.
+
+How this differs from each Abstract sibling (from their briefs in `CATALOG.md`):
+
+- **VisionPetals**: its centred glass flower round a core, with a bead row at y −296. Ours is off centre, opaque ink and not glass, has no straight lamp row, and its rings are cut by a tray.
+- **LiquidMorph**: its three glass drops in a row with a straight drop strip at −292. Ours is one source with rings flowing right and lamps on an arc.
+- **LorenzButterfly**: its two trails and parabola eyes in the x–z plane from (0, +215). Ours has nested closed bands, no trails, and a horizontal flow.
+- **KaleidoscopeMirror**: its centred eyepiece (Ø380), lamps at −300, and speed and force at ±390. Ours is asymmetric, with speed and force stacked downstream on the right only.
+- **GoldenAngle**: its centred ellipse of beads, lamp row −296, and pads at ±330. Ours has continuous bands (no dots) and no pads.
+- **HopfFibration**: its gear on top at (0, −180) over a figure seen from above. Ours has the gear inside the figure as its source.
+- **HyperbolicTiles**: its two discs at ±430 with the gear between them. Ours has one source disc at the left third.
+- **FaradayMandala**: its centred Ø760 dish with lamps above and speed below. Ours has a wide, low tray, an off-centre source, and lamps on the source.
+
+The tells at thumbnail size are a lit lower rim, a left-heavy ring stack cut flat by the tray, and a large numeral alone on black at the right.
+
+### Open questions (97% rule: list, never guess)
+
+1. Is an **off-centre gear** (300 px left of the column-gap anchor) acceptable for peripheral glance in cockpit view `[3]`? DESIGN_BAR and the HMI lead normally centre rank 1. If not, mirror the layout (source right) or bring C to −200, re-picking the water edges between ring edges.
+2. **R0 = 130** (the lamp lip) changes the catalog maths row (stone 100). This is the board's and TJX's call; the alternative is the brief's lamp row at y −185 with R0 = 100.
+3. **Scrim fit at the tray's lower corners.** A linear estimate from `crates/fh6-core/src/fit.rs` (core half-width 640 at local −75 and 541 at +240) gives about 560 at y +180, against the rim's ±588. Check with `ScrimFit::dome_distance` and round the corners (about R 90) or narrow the tray. The same applies to the brief's 1240-wide tray.
+4. The comb cap for R0 = 130: re-run §4.4's minimum-gap script (estimate 55 to 59 px, not computed exactly here).
+5. Sun et al. 2024: the full text was not read; the suminagashi-versus-ebru contrast rests on its gallery abstract.
+6. Drop-spreading time: the t^¾ estimate (0.11 to 0.38 s) assumes Δσ = 0.03 N/m. A timed suminagashi video is still unchecked.
+7. Jaffer's vortex formula as fetched was garbled at the exponent. §4.1 M5's l = z′·u^h is kept, and the build thread re-reads the page before coding G2.
+8. Washi texture use: only as an emboss on black (KPR8 finding), or drop it.
+
+### What the build thread can skip
+
+- The step-1 fact check of §1 (B1–B8), §4.1 (M1–M8) and the References line of the brief: done, with the corrections above.
+- Re-computing the brief's and maths row's numbers (ring edges, gaps, areas, first tray-cut ring, stroke displacement, side-stone clearance): done, plus the new ring-2 near-tangent.
+- Lu et al. 2012's volume, issue, pages and doi: done.
+- The Oseen Re numbers and their inputs: done.
+- The telemetry-field audit against AGENTS.md rule 1: done (car_ordinal verified; clutch, yaw_rate and puddle unverified, with replacements; one shift rpm).
+- The reference fetch: R1–R6 and R8–R11 are on the Drive. R7 was fetched to `D:\FH6\dashes\suminagashi_marble\research\references\` (with its `SOURCES.md`). R12–R15 stay as links.
+- R1 read and re-described.
+- The 5-golden inspection lines (DESIGN_BAR §1): done above.
+- The pre-Penpot reuse gate (KPR1–KPR3, KPR5): done above. KPR4, KPR8 at 1:1 and KPR9 remain for the asset steps.
+- A first non-skeleton layout with absolute px and the sibling tell-apart: done above, open to the board and the direction check.

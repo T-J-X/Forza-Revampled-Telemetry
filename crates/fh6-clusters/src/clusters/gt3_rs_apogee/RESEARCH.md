@@ -214,3 +214,73 @@ LIBRARY GAP: safety-wired fastener sprite (the brief's flight-hardware ring), ab
 **Spaceflight and orbits:** [Shirriff, Inside the Apollo FDAI](https://www.righto.com/2025/06/inside-apollo-fdai.html) · [SPACE1 FDAI](https://space1.com/Artifacts/Apollo_Artifacts/FDAI/fdai.html) · [SPACE1 Shuttle ADI](https://space1.com/Artifacts/Space_Shuttle_Artifacts/Controls_-_Displays/Space_Shuttle_ADI/space_shuttle_adi.html) · [NASSP CSM FDAI](https://nassp.space/index.php/CSM_FDAI) · [SpaceX docking simulator](https://iss-sim.spacex.com) · [FAA, Describing Orbits](https://www.faa.gov/sites/faa.gov/files/about/office_org/headquarters_offices/avs/III.4.1.4_Describing_Orbits.pdf) · [Wikipedia, Hohmann transfer orbit](https://en.wikipedia.com/wiki/Hohmann_Orbit) (not opened) · [ASU MMAE 441 lecture 20](https://control.asu.edu/Classes/MMAE441/Spacecraft/441Lecture20.pdf) (not opened)
 
 **Repo:** `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row) · `crates/fh6-clusters/src/clusters/porsche_analog/RESEARCH.md` · `docs/design/families/classic-analog.md` · `data/design_tokens.json` · `crates/fh6-kit/src/cluster.rs` (`Signals`) · `crates/fh6-kit/src/anim.rs` (springs) · PR #18 `PREBUILD.md`, `kits.rs`, `assets/clusters/gt3_rs_apogee/prebuild/manifest.json`
+
+## 11. The 992.2 direction (TJX, 2026-12-15): references, figures and departures
+
+TJX moved the dash to the 992.2 fully digital cluster and asked for every version ("i want all"): `rs26` (2026 GT3 RS, the yellow ring), `std26` (992.2 GT3, ref 07) and `my27` (the 2027 layout). Board v9.2 is in `D:\FH6\dashes\gt3_rs_apogee\boards\v9\`. Sections 1 to 10 above describe the 992.1 direction and stand as history.
+
+### 11.1 References
+
+| Version | Source | Status |
+|---|---|---|
+| rs26 | TJX's photo of a 2026 GT3 RS interior, `references\12_tjx_2026-12-15_gt3rs_2026_yellow_dial.png` (800x600), and his close-up of the same cluster sent in chat (yellow ring with black numerals, GT3 RS script, white needle, digital km/h; left aero page with the car, right G-Force) | The close-up is not on disk yet: it arrived in chat only |
+| std26 | `references\07_gt3_992_2_cockpit_shift_bars_press.jpg` (Porsche press, 992.2 GT3): scale 0 to 10, red 9 to 10 wedge, yellow needle, speed in the middle, the gear in a yellow box right of the speed, the range line under it, a segmented arc outside the scale (the shift assistant, RL21) | **Cited** (photo) |
+| my27 | TJX's 2026-vs-2027 comparison photo sent in chat (a GTS dial: ticks outside the rim, numerals inside, model script and "1/min x 1000", red block at the top of the scale, long needle, speed under the hub) | Not on disk yet; my27 is a **concept** from that photo until the file is saved |
+
+### 11.2 Figures
+
+- Scale 0 to 10,000 rpm, 24° per 1,000 (240° sweep) with a red wedge from 9 to 10 (K3; ref 07). Board v9.0 and v9.1 used 0 to 9 and are corrected in v9.2.
+- Limit 9,000 rpm (K4), shift point 8,730 (0.97 of the limit; REV-LIMITER-SPEC 5.2 for ordinal 3781). Board v9.0 and v9.1 used 8,700 / 8,439 from the v7 board; corrected in v9.2. In code both come from the driven car (`max_rpm`, the learned or default shift point), never constants.
+- Stages 0.75 / 0.85 / 0.93 of the shift point: 6,548, 7,421 and 8,119 rpm on this car.
+- Power full scale 386 kW is this car's rated power (K4); in code it comes from the car database.
+
+### 11.3 The rev limiter in the 992.2 form
+
+The shift-assist arc of ref 07 is the dash's one rev device, outside the tach's scale in all three versions: 14 segments from stage 1 to the shift point fill with the revs (yellow to stage 2, amber to stage 3, orange to shift), and the last segment, the shift→limit sector, goes dim red from stage 3, steady red at shift, white-hot (on) and red-dark (off) on the limiter. The needle sweep keeps one colour. Gear cue at shift: the bar under the gear (rs26, my27) or under the gear box (std26).
+
+### 11.4 Departures (logged)
+
+| # | The real car | The board | Why |
+|---|---|---|---|
+| D11 | rs26: a closed full-yellow ring at rest | The ring is closed, mustard `#8C7A17` (0.196) at rest and lit RS yellow `#F2D31B` above 1,250 rpm with the revs | Static cap 0.20 on OLED; Lead · Design ruled the dim-at-rest ring yes (2026-12-15) |
+| D12 | The GT3 RS wordmark (GT3 solid, RS outlined, Porsche lettering) | GT3 solid and RS outlined in Titillium Web italic | Porsche Next and the wordmark are not OFL |
+| D13 | rs26 left dial: Aerodynamics / Low Downforce with the car in profile, on a speed scale | The car page: four tyre temperatures, throttle and brake arcs, no speed scale | The packet has no aero setting; speed is shown once |
+| D14 | std26: the range line ("480 km") under the speed | Dropped | Range is not in the packet; fuel shows once, on the outer left dial |
+| D15 | Side screens (oil, water, tyre pressure) | Fuel %, power kW, G-force with lap time, the car page | Not in the packet (section 5) |
+| D16 | rs26 static numerals: black on the yellow ring | Black on mustard at rest; the "2" reads 2.4:1 at 960x540 against 2.5:1 | The ring cannot be brighter at rest (cap 0.20); the lit ring is 9:1 and more |
+
+## 12. The newest GT3 RS with the Manthey Kit (TJX, 2026-12-15: "the most modern 2026 gt3 rs ... the one you can get with a mantai kit thats the dash i want")
+
+Research pass 2026-12-15 (web; Porsche Newsroom first).
+
+- **The car is the 992.1 GT3 RS.** On 19 May 2026 the Porsche Newsroom still lists the "992.1 911 GT3 RS with Manthey Kit" ([Road Atlanta release](https://newsroom.porsche.com/en/2026/products/porsche-911-models-with-manthey-kit-set-benchmark-lap-times-in-road-atlanta-42490.html)); evo (26 Nov 2025) calls the 992.2 RS "upcoming" ([evo](https://www.evo.co.uk/porsche/911/gt3-rs/interior-and-tech)). The 992.2 RS is only in spy shots, expected mid-2027 as a 2028 model (*unconfirmed*: [Carscoops, Jun 2026](https://www.carscoops.com/2026/06/porsche-911-gt3-rs-facelift/), [Motor.es](https://www.motor.es/noticias/porsche-911-gt3-rs-facelift-2028-fotos-espia-nurburgring-2026114683.html)). So the dash TJX wants has the **analogue rev counter in the middle and two 7-inch screens beside it**, not the 992.2 GT3's 12.6-inch curved display.
+- **Manthey Kit (992.1 RS)**: global release 22 Nov 2024 ([Newsroom](https://newsroom.porsche.com/en/2024/products/porsche-911-gt3-rs-with-manthey-kit-37927.html)): front lip, arch Gurneys, dive planes, carbon rear-window panel with shark fin and six roof fins, split DRS wing with larger end plates, wider diffuser, carbon aerodiscs; "more than 1,000 kg" downforce at 285 km/h; springs about +30 % front and +15 % rear, semi-active dampers with separate compression and rebound set from the wheel's rotary controls in Track mode. US $116,160 ([Newsroom US](https://newsroom.porsche.com/en_US/2025/products/porsche-911-gt3-rs-with-manthey-kit-38403.html)). Nordschleife 6:45.389 (Bergmeister, Cup 2 R), about four seconds under the stock RS's 6:49.328 ([Manthey](https://www.manthey-racing.com/645389-minutes-porsche-911-gt3-rs-manthey-kit-sets-official-lap-time-nordschleife)). **No cockpit or cluster change is published** for the kit: the only cabin items are Manthey door sills and projectors.
+- **The cluster**: analogue rev counter with gearshift indicators left and right of it ([2022 premiere](https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html)); the four rotary controls and DRS show "graphics in the instrument cluster" when used; the Track Screen button strips both side screens to essentials (992.1 GT3: tyre pressure and temperature, oil pressure and temperature, fuel, water; rev counter "up to 10,000", [Porsche Club GB](https://www.porscheclubgb.com/News-and-Events/News/2021/February/The-new-Porsche-992-GT3-revealed)). Coloured tach faces exist: a red face on a 992.1 RS test car ([carenthusiast](https://www.carenthusiast.com/reviews/article/13788/-/2024-Porsche-911/Driven:+GT3+RS+(992.1).html)); Racing Yellow tach and chrono are reported by owners (Rennlist, *owner forum*). Shift lights in Track mode "ascending yellow to flashing blue" (Rennlist, *owner forum*).
+- **TJX's photo** (`references\12_...`) and his close-up confirm the rest: a Racing Yellow rev-counter face with black numerals and the GT3 RS script, white needle, digital km/h in the dial; the left screen shows the "Aerodynamics / Low Downforce" page with the car in profile beside a round speedometer; the right screen a round G-Force page.
+- **Consequence for the board**: section 11's 992.2 versions do not match the car TJX wants. The 992.1 hardware work (board v8, the Blender turned dial, needle and hub in `tools/asset-forge/src/recipes/gt3_rs_apogee.rs`) is the right base again, now with the Racing Yellow face and the two screens' round-dial pages.
+
+### 12.1 Board v10 against the 992.1 RS references (departures)
+
+References: `references\02_gt3rs_992_1_dial_aero_page_evo.jpg` (evo, the RS's rev counter with the "Aerodynamics / Low Downforce" speedometer page on the left screen and the Performance page on the right) and `references\12_tjx_2026-12-15_gt3rs_2026_yellow_dial.png` (TJX, the same counter with a Racing Yellow numeral ring and black numerals; the left screen shows the car page, the right a range dial). Board v10 is in `D:\FH6\dashes\gt3_rs_apogee\boards\v10\`. Departures D11 to D16 of section 11 are replaced by these:
+
+| # | The real car | Board v10 | Why |
+|---|---|---|---|
+| D11 | The Racing Yellow numeral ring is printed, always fully yellow | Mustard `#8C7A17` at rest, lit RS yellow from 1,250 rpm up to the revs | Static cap 0.20 on OLED; Lead · Design ruled the dim-at-rest ring yes (2026-12-15) |
+| D12 | The GT3RS script wordmark (italic, GT3 solid, RS outlined), Porsche lettering | "GT3 RS" in upright Titillium Web Black (900), both solid in static grey, no inline (board v10.2 on) | Porsche's lettering is not OFL; the Titillium Web faces the board uses (600, 700, 900) have no italic and no 800, and the repo ships no italic face; an outlined RS reads 2.0–2.3:1 at the glance, solid Black reads 2.8:1 |
+| D13 | Left screen: the speedometer (0–350 km/h, yellow pointer) with the "Aerodynamics / Low Downforce" page and the car in profile inside it; trip lines under it | The same speedometer and pointer, with the car top-down and its four tyre temperatures inside; "Fuel %" under it | The game sends no aero setting; tyre temperatures and fuel are in the packet |
+| D14 | Right screen: Performance / Power page (ref 02) or range (photo 12) | The G-Force page (TJX's close-up), total g and lap time under it | G and lap are in the packet; range is not |
+| D15 | Gearshift indicators left and right of the counter (Porsche, 2022) | The rev limiter is the counter's own yellow tick track: lit from stage 1, long lit ticks from stage 2 (the sector stays print red until stage 3, RL18), amber from stage 3, white-hot at the shift, the shift→limit sector red with an ink core at the shift, thick white-hot ticks (on) and red-dark (off) on the limiter | Lead · Design (board v8.1/v8.2): one rev device built into the dial; no bars beside it (golden rule) |
+| D16 | Yellow needle (standard dial, ref 02) | White needle | TJX's close-up of the yellow-ring car shows a white needle |
+| D17 | PRND letters, tell-tales and the speed-limit sign in the face and screens | The game's gear in the digital window; no tell-tales or signs | Not in the packet |
+| D18 | The speed is the window's hero, with a small vertical PRND column right of it (ref 02) | The gear (96 px) right of the speed (60 px), where the real car stacks PRND | The hero gear comes first for the manual-gearbox driver (root AGENTS.md, Agent 1); the speed stays the window's second figure |
+| D19 | No gear cue: the shift indicators sit left and right of the counter (D15) | At the shift and on the limiter the gear turns bright RS yellow (`#FFE45C`) with a short bar under it | REV-LIMITER-SPEC RL20 gear cue, kept inside the window so the dial still has one rev device |
+| D20 | The 1,000 rpm batons are always white | Grey (`#74777C`) until the revs pass them, then white | Static cap 0.20 on OLED: eleven white batons that never change go over it; the lit batons also follow the revs |
+| D21 | "1/min × 1000" in small light print at the bezel's foot | The same words in Titillium Web Black 34 px in the open foot of the tick track | 2.5:1 at the 960×540 glance (2.6:1 measured glyph-tight) |
+| D22 | The screens' ground is near black with a soft grey glow; no drawn edge | A dark navy gradient (`#04070D`–`#0B1322`) with a 2 px glass edge | Shows the two angled screens as lit LCD glass against the OLED-black pillar; the edge is the screen glass's border, kept under the static cap |
+| D23 | The speedometer's "km/h" runs along the scale past 350, rotated | "km/h" upright inside the dial under the car, between 0 and 350; each tyre figure carries a degree sign ("98°"), with no "Tyres °C" label | Upright text reads at a glance; "km/h" on the bottom row read as "12 % km/h" with Fuel; a "Tyres °C" or "°C" label over the car sat in the 100–250 numeral band and read as the scale's unit, and on the car it fell under 2.5:1 (R0 v10.1 item 7, R0 v10.2 item 3, Lead · Design nit) |
+
+Matched to the reference in board v10.2: the digital window's top edge is straight (ref 02), and the hub is r22 on a 268 bezel (0.082; ref about 0.084) with a 22 px tail that stops 15 px above the window.
+
+**Tyre temperature unit (pending check C).** `fh6-core` (`telemetry.rs`, `TireTemp*` at 268–280) leaves the unit open: the page states none, and Forza titles have sent Fahrenheit. The board shows each figure with a degree sign and colours the bars at 75 / 100 / 110 °C. The code reads the packet, converts with (t − 32) × 5/9 if check C on the real game finds Fahrenheit, and applies the bands after conversion; until check C the figures and the bands depend on that check.
+
+**Lap and fuel with nothing to show (board v10.2).** With no lap running (free roam, lap time 0) the lap slot shows "No lap" in static grey. While the game holds fuel at 1 (free roam, fuel ≥ 0.995) the fuel row is hidden. Section 6's fallbacks (mission elapsed time, Δv) belong to the superseded spaceflight direction and do not apply.

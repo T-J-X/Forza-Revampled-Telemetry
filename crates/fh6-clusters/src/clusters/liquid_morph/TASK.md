@@ -82,3 +82,25 @@ Done when: every closing line is answered, the panel's confirmed findings are fi
 |---|---|---|
 | Can the kit's blob take a second blend length, so that the neck joins the rail and the gear drop in one skin? | Coordinator | 2026-12-22 |
 | May the four duplicate photos in `D:\FH6\dashes\liquid_morph\references\` be deleted? They are also in `research\references\`. | TJX, through Lead · TJX desk | 2026-12-16 |
+
+## Recovered branch checkpoint (historical, not an active ruling)
+
+The current task and latest review rulings above govern the next action. These exact branch-side conflict sections are retained for development continuity; earlier completion claims refer only to those earlier research or board stages, and no new visual acceptance is implied.
+
+### Recovered section 1
+
+````markdown
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Check and extend the research (step 1)
+Take frames of the WWDC25 323 morph and the 219 Dynamics chapter; look for a satellite-drop size ratio (Eggers and Villermaux §3.3); open de Gennes et al. chapter 2 for the puddle height; fetch the 13 references to `D:\FH6\dashes\liquid_morph\references\`; write the maths pre-flight (DGM15); record the five-golden notes and the sibling check against `LiquidGlass`, `VisionPetals` and `KineticLiquidMetal`.
+- Done when: every "unconfirmed" in RESEARCH.md is settled or carried with a reason.
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
+
+### 2. Run the reuse gate (step 1b)
+KPR1 to KPR5 in RESEARCH.md: `OpticalGlass`, `Shape::Blob`, `Outline::Capsule`, the springs and easing LUTs, `common::liquid`, the `liquid_glass` studio and panorama, the D: caustic and Young–Laplace masters (accept or reject each), and why `liquid_light.png` is not used.
+- Done when: the KPR answers are in RESEARCH.md.
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
+````

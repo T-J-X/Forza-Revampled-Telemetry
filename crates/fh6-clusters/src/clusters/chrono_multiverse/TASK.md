@@ -73,3 +73,40 @@ Done when: every closing line is answered, the panel has run on the final build,
 | The shift's light: inside the bodies, as on the passed frame, or on the spikes' edges, from the low light behind the crown? Lead · Design expects the edges (no. 243) | Lead · Design, at stage 4, with both pictures of item 1 | 2026-12-22 |
 | r6.1's flanks are a soft maximum of cones fitted to the photo, while the settled line says the Rosensweig surface. Proposal: the theory sets spacing, threshold, height and loop, and the fitted flank is logged as a departure | orch-psychedelic, before the code | 2026-12-22 |
 | Who writes the kit hook for the live liquid, and on which branch? | the coordinator | 2026-12-22 |
+
+## Recovered branch checkpoint (historical, not a new approval)
+
+The following records the original draft branch wording at `3d3e9f7c`. The current plan and gates above remain authoritative; verify any queued job, resource hold or claimed status before acting.
+
+### Recovered passage 1
+
+## State on 2026-12-22, 11:35 UTC
+
+- Status on `main`: ☐ not started (`mod.rs` is the scaffold). The work is on `claude/dash-chrono-multiverse-ef8f46`, draft PR 190.
+- Board r6.1 (Penpot page `07 · ChronoMultiverse`) passed R0 for the cockpit and the hood on 2026-12-22 09:10 UTC. The compact layout (1200 x 540, small instrument openings) gets its own board and R0 later.
+- The recipe `tools/asset-forge/src/recipes/chrono_multiverse` is written: the room (ComfyUI), the crown's look-dev and the still parts in one scene per view (Blender). **No ComfyUI or Blender job has run yet.**
+- Rulings that change the spec: one glowing seam in the rail instead of pole caps; at the limiter only the tall spike's tip flashes (`on_limiter`); the spike, the seam at 60% and the gear's rim read `limiter_held` (PR 183). The Blender crown is black first: about 20% of the liquid brighter than 0.10.
+- Stopped at 11:35 UTC for the usage reset (13:00 UTC). No lock, seat or queue place is held.
+
+### Next step
+
+1. Push a commit without `[skip ci]` so that GitHub compiles the recipe, and fix what is red. The first compile (`978faf47`) stopped at one missing import in `studio.rs`. It is fixed, but nothing after that point (types, the tests, clippy) has been checked yet.
+2. Queue the release build again (build lane; `build_crown.cmd`), then the four room candidates (`CHRONO_ROOM`; two prompts, two seeds), the crown looks and the metal looks (`CHRONO_METAL`) on the local card, one job at a time.
+3. Metal light, found on the CPU with `studio.js` before any render: the parts mirror the sides of the studio, not what is overhead, so `Look::default()` in `hardware.rs` still lights them wrongly. `m1.json` reads as round copper wire and turned steel. Still wrong in it: the coil is only 29% lit, the gear magnet's face ends in a straight vertical edge, and its p95 is 0.23 (cap 0.20). Fix these, then write the light into `Look::default()`.
+4. P4 post with a 1:1 crop and the FG1 sheet, Asset check row (with FG1 to FG12, and the room's 1024 px base beside its master for A12), then Lead · Design's stage 4.
+5. One row in `mail\coordinator.md` for the kit hook: the texture's size, its GPU time at 4K and the values passed each frame. No kit code before the coordinator answers.
+6. Correct the r6.1 R0 request once `visual-review stretch` on `r6_1_04_shift.png` has run; run the blind read; bring AGENTS.md, SKILLS.md, spec.md, README.md and HISTORY.md up to the board.
+
+The CPU light tests are in `D:\FH6\dashes\chrono_multiverse\renders\2026-12-22_metal-light-test\src\`: `still/studio.js` with `m1.json` (metal), `crown/trace4.js`, `room.js` and `l6.json` (its first entry, N1, is the crown's chosen light).
+
+### Recovered passage 2
+
+### 3. Draw the Penpot board (step 2)
+Page `07 · ChronoMultiverse`: board r6.1, cockpit and hood in every rev stage. R0 PASS on 2026-12-22 (`D:\FH6\dashes\chrono_multiverse\boards\r6_1_review_orch-reviewers\FINDINGS.md`). The compact layout is still to come.
+- Done when: the page exists with its states per view, R0 has passed, and its IDs are in README.md.
+- Done: no (R0 passed; the IDs are not in README.md and the compact board is not drawn)
+
+### 4. ComfyUI and Blender assets (steps 3 and 4)
+The room the liquid mirrors (ComfyUI, one pass without a mask); the still parts as sprites per view and light key (Blender); the crown's look-dev as the reference for the live crown. Nothing baked draws a spike.
+- Done when: each asset is in `assets/clusters/chrono_multiverse/` with an ASSETS.md row and its master on D:, and Asset check and Lead · Design have passed them.
+- Done: no (recipe written, nothing rendered)
