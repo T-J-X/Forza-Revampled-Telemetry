@@ -24,7 +24,7 @@ Design Council **3D** leads (family ADAS & HUD, by the phase 7 mapping in `progr
 ## Rules that bind it
 
 - [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the lock line and the gear box's 4 px top bar strobe (10 Hz, 50% duty); the `SHIFT` cue is steady; static strokes (boresight, window edges, brackets) stay at or under 0.20 relative luminance.
+- DESIGN_BAR §4: only the two pieces beside the gear's box strobe (10 Hz, 50% duty, each at most 42 px with its glow; Lead · Design, 2026-12-22, `RESEARCH.md` 11.13); the `SHIFT` and `LIMIT` cues are steady; static strokes (scale ticks, boxes, brackets) stay at or under 0.20 relative luminance, and print holds one constant 0.40 after the Air & Space photo (ruling A).
 - DESIGN_BAR §5: measure GPU in both views and in the parked state, keep goldens on lavapipe in WSL, check the hood envelope (1760 × 400) and the 4-digit fit.
 - The target rule (CATALOG, "Target"): a `recreation` rebuilds its real display; the order of authority puts the real display first, then the brief, then the family spec, then the category.
 - The Sci-Fi category line: a render must show "A piece of future or film hardware that still reads as a dash first: gear, speed and shift lights at a glance." The category note: the real helmet and head-up display conventions lead; the Sci-Fi category adds no film styling.
@@ -55,9 +55,9 @@ On every dash:
 ## Done means
 
 - The Done rule (CATALOG, "The auto-chain", "Words with one meaning"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its signature moment works in `mockups/F35HelmetHmd/sequence/`: the lock line fills outside-in; at the shift rpm the four corner brackets snap into a closed box round the gear and a boxed `SHIFT` lights steady above it; on the limiter only the lock line and the box's 4 px top bar strobe; in a drift the flight-path marker slides off the boresight by β at 14 px/°, joined by a 1 px leash, caged at the window edge with a dashed ghost; below 5 m/s the marker fades out over 120 ms.
+- Its signature moment works in `mockups/F35HelmetHmd/sequence/`: the rev line grows from both ends of the scale to the gear's box; at the shift rpm the four corner brackets close to a box round the gear and a boxed `SHIFT` lights steady under it; on the limiter the cue reads `LIMIT` and only the two pieces where the line meets the box strobe; in a drift the flight-path marker slides along the horizon line by β at 18 px/° (hood 14), caged at ±256 px; below 5 m/s the marker fades out over 120 ms.
 - Both views exist and fit their envelopes; the hood shows ±1 rung in its 150 px window.
-- Its unit tests assert, without a GPU, RESEARCH.md section 5: β = 14.04° and 196.5 px at (5, 20) m/s; −6.84° and −95.8 px at (−3, 25); 45° and caged at (10, 10); vertical 0.955° and 53.5 px at (0.5, 30); 56 px per real degree of pitch; `#3CFF7A` at OKLCH L 0.879 and 15.8:1 on black.
+- Its unit tests assert, without a GPU, RESEARCH.md section 5: at 18 px/° (cockpit), β = 14.04° and 252.7 px at (5, 20) m/s; −6.84° and −123.2 px at (−3, 25); 45° and caged at 256 px at (10, 10); 18 px per real degree of pitch (hood 14); `#3CFF7A` at OKLCH L 0.879 and 15.8:1 on black.
 - Recognisable parts of the real page: a boxed speed on the left and a boxed value on the right, a heading scale, a winged flight-path marker over a thin pitch ladder, positive rungs solid and negative dashed, all in one hue on nothing.
 - Everything else: CLUSTER_PROMPT.md "Exit criteria".
 

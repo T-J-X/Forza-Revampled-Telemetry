@@ -344,7 +344,7 @@ It still owns: the direction check, the Penpot board from 11.2, the per-frame mo
 - **Re-checks left open by the r3 re-gate:** `SHIFT` on `r3_03`: yes, the boxed cue sits 3 px under the closed gear box and 4 px above the +5 rungs, no overlap (`D:\FH6\dashes\f35_helmet_hmd\review\recheck_shift_r3_03.png`, 3x crop of 1780,1740 280x140). Hood `G` on `r3_hood_02`: yes, about 150 px clear of `MPH` and inside the 1760 x 400 envelope by about 3 px, as is the lap clock (`recheck_hood_bottom_edge.png`). Both margins are tight; the code keeps them as board coordinates.
 - **The asset rule on a stroke display (section 9, item 9): it applies in full,** through the one picture the real helmet draws under its strokes: the DAS infrared and night-vision video (R1, R10; reference 8, LANTIRN, the public analogue). The dash has no sensor video, so replacement B is made bespoke rather than borrowed:
   - **ComfyUI:** a seamless 4096 px top-down tile of a moonlit night stratocumulus deck in thermal-infrared greyscale (`tools/asset-forge/src/recipes/f35_helmet_hmd.rs`, `DECK`, seeds 280101 and 280102), vetted at 1:1 and passed by Tools · Asset check before it is used.
-  - **Blender:** that tile on a 120 km deck seen level from 3.2 km, emission only with an exponential extinction into a faint horizon glow, rendered by Cycles as a 4096 x 1024 luminance band with the horizon on row 256 (`BAND_BPY`). Real perspective (cells shrink to the horizon, a soft limb) is what a flat noise band cannot fake.
+  - **Blender:** the deck as a ray-traced cloud volume whose top follows that tile, seen level from 700 m above it, with haze and a faint airglow out to the real limb, rendered by Cycles as a 4096 x 1024 luminance band (`BAND_BPY`, changed on 2026-12-22; the first plan was a flat glowing plane from 3.2 km). Real perspective (cells shrink to the horizon, a soft limb) is what a flat noise band cannot fake.
   - **Use:** inside the attitude window only, below the conformal horizon line, rolled and offset with the ladder (fixed and level until check C confirms the angles), tinted the stroke hue, the window's faded edges as its mask, and capped at 0.20 relative luminance as a static part. Never presented as sensor data: no target, track, map or traffic on it (family honesty rule).
   - Not made: the visor reflection plate (section 8 gap 2): at alpha 12 it would be invisible on the OLED, and anything brighter is a painted optic. The stroke glow LUT (gap 1): dropped for `Painter::glow` (KPR5).
 - **Board:** the band is a visible change, so board r4 adds it to the attitude window in all four states and the hood before any code, and goes back to orch-sci-fi's R0 and Lead · Design's look check with the plates.
@@ -386,7 +386,7 @@ So a real deck is mostly mid grey, its dark share is veil and not sea, and its f
 
 On the real page the DAS picture, the pitch ladder and the flight path marker share one scale (11.2: 41.6 px per degree in both axes; that is what makes them conformal), and the picture lies behind the whole page. Board r3 has no picture, and its ladder has two scales: rung lengths at 34.5 px per degree, rung spacing at 15.6. So its ladder is squat (spacing / half rung 0.84, against 1.85 on the real page). For board r4:
 
-- **One scale, 18 px per page degree in both views:** ±5 degree rungs at ±90 px, half rungs 49 px (2.7 degrees), gap 54 px (3.0 degrees), the marker's cage at ±14.2 degrees (±256 px). At 18 the ±5 rungs still fit the 240 px window; at 20 they fall in its faded edge.
+- **One scale per view for all three, 18 px per page degree in the cockpit** (14 in the hood, 11.13)**:** ±5 degree rungs at ±90 px, half rungs 49 px (2.7 degrees), gap 54 px (3.0 degrees), the marker's cage at ±14.2 degrees (±256 px). At 18 the ±5 rungs still fit the 240 px window; at 20 they fall in its faded edge.
 - **No exaggeration:** pitch and roll at ×1 by default, so the rung labels are the car's real degrees (this settles D5; D8 keeps ×2 to ×4 as an option, with the labels divided to match). Pitch is not re-centred: on a 5 degree climb the +5 rung sits on the marker, as on the real page.
 - **The picture lies behind the page's lower half,** not in a 560 px box: the deck from its limb down to the envelope's edge, faded out at the sides and the bottom, black above the limb.
 - **The dip is real:** the horizon line marks level, and from 700 m above the deck its limb lies 0.85 degrees below that line, 15 px at 18 px per degree, as from a real cockpit.
@@ -399,15 +399,36 @@ On the real page the DAS picture, the pitch ladder and the flight path marker sh
 
 So the mounds are packed and flattened into thin bands far out, each with a lit side and a soft shadow, and the deck fades smoothly into the glow at the limb, with no hard horizon.
 
-### 11.13 Board r4: the plan (2026-12-22)
+### 11.13 Board r4 (2026-12-22)
 
-Local 4K px from the anchor, y down; every structure stroke 3 px, hue `#66FF4D`. Checked against `REV-LIMITER-SPEC.md`.
+**Lead · Design's ruling** (2026-12-22 07:40 UTC, `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`):
+- Do twelve dashes on the top scale count as a separate strip? "Yes, they count as a strip. The ticks stay as the scale; the revs become one line along it that grows from both ends to the gear's box."
+- Which part flashes on the limiter? "The piece where that line meets the gear's box: two mirrored ends, each at most 42 px, in the display's brightest green."
+- Ruling A of the same file: a part that copies a named photo may hold print at one constant level up to 0.75. The photo here is the Air & Space F-35 HMD simulated view (`D:\FH6\dashes\f35_helmet_hmd\references\SOURCES.md`).
 
-- **The rev line closes the gear's box (RL1, RL20).** r3's row of twelve dashes over a separate box goes. One line per side runs in from the page's edge along the heading scale's place, meets the gear box at its top corner, flows along the top edge and down the side, and closes at the middle of the bottom edge exactly at `shift_rpm`. 0 rpm is the outer end; ticks every 1,000 rpm (2,000 above 12,000). It is the page's tachometer and its shift cue in one stroke: 6 px and glowing where lit (0.50 at most in cruise, full from the first shift stage, RL18), 3 px and under 0.20 where not.
-- **Shift:** the box is closed, at full brightness, with the boxed `SHIFT` under it. Steady (RL5).
-- **Limiter (RL13):** r3 strobed the whole 760 px line, which the rule forbids. Now `SHIFT` becomes `LIMIT` (held 0.5 s by `sig.limiter_held`), and only two small carets beside it strobe at 10 Hz, each 30 x 34 px with its glow inside 42 px.
-- **Cockpit (envelope x ±720, y -320 to +240):** rev line at y -292 from x ±550; gear box x ±100, y -292 to -80, gear cap 170 centred at -186; cue box y -74 to -28; speed box x -550 to -270 and rpm box x +222 to +550, y -226 to -86; labels under them; left stack in the real page's order and place (`β`, `G`, `MAX`) at x -550, y +22, +66, +110; horizon at y +66 with everything in it at 18 px per degree (11.12); bank scale of 120 px radius under it; bottom row y +200: brand or name zone left (where the real page has `EMCON` and `DL 014`), lap clock right.
-- **Hood (envelope x ±880, y ±200):** rev line at y -172 from x ±720; gear box x ±86, y -172 to +8, cap 142; cue y +14 to +54; horizon at +95, where the +5 rung hides behind the gear box; boxes 280 and 328 px wide at the page's sides.
-- **The picture (11.12)** runs the page's full width under the horizon, faded at the sides and the bottom, its brightest cloud at about 0.12 so that the text over it keeps 4.5:1.
-- **Type:** punctuation gets a narrow cell (`5,750`, `0.4`, `1:24.6`; r3 set it in full mono cells, `5, 750`).
-- **Brand zone (TJX, 2026-12-16):** every board shows it filled, the Porsche wordmark or `TJX`, at a cap height of 26 px or more.
+This replaces the first plan of the same day (the line wrapped round the box; carets beside the cue).
+
+**The board, in local 4K px from the anchor, y down.** Hue `#66FF4D`, strokes 3 px.
+
+| Part | Cockpit (18 px per degree) | Hood (14 px per degree) |
+|---|---|---|
+| Rev line | y -292, from x ±550 to ±138 | y -172, from ±720 to ±124 |
+| Limiter pieces | 28 x 12 at x ±(104 to 132) | 28 x 12 at x ±(90 to 118) |
+| Gear and its brackets | x ±100, y -292 to -80; cap 170 at y -186 | x ±86, y -172 to +8; cap 142 at y -82 |
+| Cue box (`SHIFT`, `LIMIT`) | x ±90, y -73 to -27, cap 30 bold | x ±86, y +15 to +59, cap 29 bold |
+| Speed box; rpm box | x -550 to -270; +222 to +550; y -212 to -76; caps 92, 72 | x -720 to -440; +392 to +720; y -94 to +36; caps 88, 70 |
+| `MPH`; `SH 7,600` | y -49, cap 28 | y +63, cap 28 |
+| Left stack | x -550, width 208: `β`, `G`, `MAX` at y +14, +68, +122, cap 40 | x -720: `β`, `G` at y +114, +164, cap 36 |
+| Horizon line | y +84, half length 300, cut round the marker | y +98, half length 380 |
+| Lap; brand zone | y +206 right, cap 40; y +213 left, wordmark 26 or `TJX` cap 28 | y +164 right, cap 36; y +114 right |
+
+- **One rev instrument, four states.** The line is full at `shift_rpm`; ticks every 1,000 rpm hang under it, numbered every 2,000. From 0.86 of `shift_rpm` the four brackets grow; at `shift_rpm` they close to a 6 px box with a steady boxed `SHIFT`. On the limiter the cue reads `LIMIT`, and only the two pieces beside the box strobe (10 Hz, lit on the first frame, dark in every other state): 35 x 22 px each with their glow, limit 42.
+- **Levels (relative luminance):** frames and ticks 0.20; print (labels, scale numbers, driver's name) 0.40; the wordmark 0.33, because it is a solid mark; the rev line 0.48 at rest and full from the build-up; live figures full.
+- **Marker:** on the horizon line at β x the view's scale, turned with the roll, upright, caged at ±256 px, hidden below 11 mph. No leash and no ghost: the real page has neither. The nose cross shows only once the marker has left it.
+- **Cloud picture:** cockpit only, inside x ±544 with faded sides, black above the limb. None in the hood, where the real road is behind the page.
+- **Hood:** 2.5 px black keylines at 72% round every stroke, so that it reads over a white bonnet.
+- **Type:** punctuation in cells of 0.44 of the advance (`5,750`, `0.4`, `1:24.6`).
+
+**Measured on the preview** (960 x 540 at sigma 1.5): gear 15.6 to 15.8:1, speed 10.8, rpm 9.1, `β` 4.6, G 5.6, `MAX` 5.8, lap 5.6, cue 5.2 to 5.7, `MPH` 3.5, `SH` 3.3, scale numbers 2.9, horizon 3.0 to 3.4.
+
+**No compact layout.** The lit marks are 1108 x 530 px, so the tightest binnacle on record (GT-R, 526 x 237) shows the full layout at 0.45x: gear 76 px, speed 41, smallest live figure 17.9, against floors of 72, 36 and 17.7 (`COMPACT-BOX.md`).
