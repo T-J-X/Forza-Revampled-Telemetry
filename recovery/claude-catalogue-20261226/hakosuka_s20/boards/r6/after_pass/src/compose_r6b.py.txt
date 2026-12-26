@@ -1,0 +1,97 @@
+# Board r6: cowls, cone with the mirrored print, lamp light and logo, in linear light, over the SVG layers of gen_r6.js.
+# python -I compose_r6.py LAYERS_DIR OUT_DIR LOGO_PNG [state ...]
+import sys,json,os,numpy as np
+from PIL import Image
+L,O,LOGO=sys.argv[1:4]; META=json.load(open(L+"/meta.json")); names=sys.argv[4:] or list(META)
+X0,Y0,WW,HH=1160,1480,1520,640
+LUT=np.array([(v/255/12.92 if v/255<=.04045 else ((v/255+.055)/1.055)**2.4) for v in range(256)],np.float32)
+enc=lambda l:np.where(l<=.0031308,12.92*l,1.055*np.maximum(l,1e-9)**(1/2.4)-.055)
+def load(p):
+    a=np.asarray(Image.open(p).convert("RGBA").crop((X0,Y0,X0+WW,Y0+HH))); al=a[...,3:4].astype(np.float32)/255; c=a[...,:3]
+    if (c.max(2)<=a[...,3]).all() and (a[...,3]<255).any(): c=np.clip(np.round(c/np.maximum(al,1/255)),0,255).astype(np.uint8)  # premultiplied file
+    return LUT[c],al
+def blur(im,s):
+    n=int(3*s)+1; k=np.exp(-.5*(np.arange(-n,n+1)/s)**2).astype(np.float32); k/=k.sum(); f=lambda v:np.convolve(v,k,"same")
+    P=np.fft.rfft; z=im if im.ndim==3 else im[...,None]; h,w=z.shape[:2]; o=[]
+    kx=np.zeros(w,np.float32); kx[:n+1]=k[n:]; kx[-n:]=k[:n]; ky=np.zeros(h,np.float32); ky[:n+1]=k[n:]; ky[-n:]=k[:n]
+    for c in range(z.shape[2]): o.append(np.fft.irfft2(np.fft.rfft2(z[...,c])*P(kx)[None,:]*np.fft.fft(ky)[:,None],(h,w)))
+    o=np.maximum(np.stack(o,2),0).astype(np.float32); return o if im.ndim==3 else o[...,0]
+rng=np.random.default_rng(20); S=2
+def noise(n,s): v=rng.standard_normal((n,n)).astype(np.float32); f=np.fft.fftfreq(n); g=np.exp(-2*(np.pi*s)**2*(f[:,None]**2+f[None,:]**2)); v=np.fft.ifft2(np.fft.fft2(v)*g).real; return (v/v.std()).astype(np.float32)
+NF=L+"/noise.npz"
+if os.path.exists(NF): z=np.load(NF); PEB,GRAIN=z["p"],z["g"]
+else: PEB=noise(1040,1.75)+.35*noise(1040,3.2); GRAIN=noise(1040,.9); np.savez(NF,p=PEB,g=GRAIN)
+GY,GX=np.gradient(PEB); GY/=GX.std(); GX/=GX.std()
+ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+KEYEL=np.radians(34)
+def cowl(rad,g):  # radii: face, cone, ring, throat, lip, foot -> luminance, reflect map
+    F,C,R,Tq,LP,FT=rad; n=int((FT+4)*2*S); n+=n%2; yy,xx=np.mgrid[0:n,0:n].astype(np.float32); dx=(xx+.5-n/2)/S; dy=(yy+.5-n/2)/S; r=np.hypot(dx,dy); a=np.degrees(np.arctan2(dx,-dy)); key=-38+g*28
+    d=lambda c:(a-c+180)%360-180; lobe=lambda c,s:np.exp(-.5*(d(c)/s)**2)
+    kx,ky=np.sin(np.radians(key)),-np.cos(np.radians(key)); ux,uy=dx/np.maximum(r,1e-3),dy/np.maximum(r,1e-3); o=np.zeros_like(r)
+    gx,gy=GX[:n,:n],GY[:n,:n]
+    # face: matt black sheet deep in the tube; the hood shades its upper left
+    sh=1-ss(F*.80,F*1.04,np.hypot(dx-F*.10*-kx,dy-F*.10*-ky)); face=.0030+.0040*sh*(1+.35*(dx*-kx+dy*-ky)/F); face*=1+.07*GRAIN[:n,:n]
+    o=np.where(r<=F,face,o)
+    # cone: gloss black, measured on ref_21: .025 at the top, .014 at the side, .003 at the foot
+    q=np.clip((r-F)/(C-F),0,1); cone=(.0112+.0092*np.cos(np.radians(d(-14))))*(.66+.60*q)+.022*lobe(key+182,24)*np.exp(-.5*((q-.62)/.20)**2); o=np.where((r>F)&(r<=C),np.maximum(cone,.0012),o)
+    # polished ring: broken, its light is the room's
+    u=np.clip((r-(C+R)/2)/((R-C)/2),-1,1); ring=.004+.46*lobe(key,18)*(.62+.38*u)+.19*lobe(key+98,11)+.26*lobe(key+180,25)*(.68-.32*u)+.10*lobe(key-96,14); o=np.where((r>C)&(r<=R),np.clip(ring,.004,.35),o)
+    # throat: curved PVC wall, satin; and the lip rolled over it. One normal field with pebbles, lit by the key and a wide sky
+    phi=np.where(r<=Tq,np.radians(76-34*np.clip((r-R)/(Tq-R),0,1)**1.4),0); v=np.clip((r-Tq)/(LP-Tq),0,1)*2-1; vv=np.where(r<=Tq,-np.sin(phi),np.clip(v*1.02-.02,-1,1)); vv=np.where(r>LP,1-.10*np.exp(-np.maximum(r-LP,0)),vv)
+    pb=np.where(r<=Tq,.06,.15 if F>100 else .09); nx,ny,nz=ux*vv-pb*gx,uy*vv-pb*gy,np.sqrt(np.maximum(1-vv*vv,.02)); m=np.sqrt(nx*nx+ny*ny+nz*nz); nx,ny,nz=nx/m,ny/m,nz/m
+    lx,ly,lz=np.cos(KEYEL)*kx,np.cos(KEYEL)*ky,np.sin(KEYEL); nl=np.maximum(nx*lx+ny*ly+nz*lz,0); hx,hy,hz=lx,ly,lz+1; hm=np.sqrt(hx*hx+hy*hy+hz*hz); nh=np.maximum((nx*hx+ny*hy+nz*hz)/hm,0)
+    inner=ss(R,Tq,r); wall=(.0035+.030*nl**1.5+.090*nh**26)*(.10+.90*inner**1.3); az=.10+.90*((1+np.cos(np.radians(d(key))))/2)**1.7+.30*lobe(key+180,30); lip=.0035+(.098*nl**1.25+.33*nh**24)*az; lip=np.where(lip>.20,.20+(.35-.20)*(1-np.exp(-(lip-.20)/.15)),lip)
+    o=np.where((r>R)&(r<=Tq),wall,o); o=np.where((r>Tq)&(r<=LP),lip,o); o=np.where(r>LP,lip*np.clip((FT-r)/(FT-LP),0,1)**1.6*.55,o)
+    for e,w,k in ((F,1.1,.75),(C-.9,.55,.85),(R+.9,.6,.85),(Tq,1.3,.35)): o*=1-k*np.exp(-.5*((r-e)/w)**2)
+    o=o.reshape(n//S,S,n//S,S).mean((1,3)); r1=r.reshape(n//S,S,n//S,S).mean((1,3)); return np.maximum(o,0),r1
+BIGR=(172,206,209,236,248,251); SMR=(55,71.5,73,75,79,80)
+BIG=[(1610,1815),(2230,1815)]; SMA=[(1280,1729),(1280,1901),(2560,1729),(2560,1901)]
+import hashlib
+KEYT=hashlib.md5(open(sys.argv[0]).read().split("def refl(")[0].encode()).hexdigest()[:8]
+cache={}
+def base(g):
+    if g in cache: return cache[g]
+    CF=f"{L}/base_{KEYT}_{g}.npy"
+    if os.path.exists(CF): cache[g]=np.load(CF); return cache[g]
+    im=np.zeros((HH,WW),np.float32); 
+    for cs,rad in ((BIG,BIGR),(SMA,SMR)):
+        o,_=cowl(rad,g); n=o.shape[0]
+        for cx,cy in cs: x,y=cx-X0-n//2,cy-Y0-n//2; im[y:y+n,x:x+n]=np.maximum(im[y:y+n,x:x+n],o)
+    # gear bay: the same hood edge round a slot
+    bx,by,bw,bh=1871,1686,98,218; yy,xx=np.mgrid[0:HH,0:WW].astype(np.float32); px,py=xx+.5+X0-(bx+bw/2),yy+.5+Y0-(by+bh/2); rr=10; qx,qy=np.abs(px)-bw/2+rr,np.abs(py)-bh/2+rr; sd=np.hypot(np.maximum(qx,0),np.maximum(qy,0))+np.minimum(np.maximum(qx,qy),0)-rr
+    ggy,ggx=np.gradient(sd); v=np.clip((sd+6)/6,0,1)*2-1; key=np.radians(-38+g*28); lx,ly,lz=np.cos(KEYEL)*np.sin(key),-np.cos(KEYEL)*np.cos(key),np.sin(KEYEL); pg=PEB[:HH,:HH]; tile=lambda G:np.tile(G,(1,3))[:HH,:WW]
+    nx,ny,nz=ggx*v-.09*tile(GX),ggy*v-.09*tile(GY),np.sqrt(np.maximum(1-v*v,.03)); m=np.sqrt(nx**2+ny**2+nz**2); nl=np.maximum((nx*lx+ny*ly+nz*lz)/m,0); hm=np.sqrt(lx*lx+ly*ly+(lz+1)**2); nh=np.maximum((nx*lx+ny*ly+nz*(lz+1))/m/hm,0)
+    aa=np.degrees(np.arctan2(px*2.1,-py)); dk=np.radians((aa-(-38+g*28)+180)%360-180); az=.10+.90*((1+np.cos(dk))/2)**1.7; lip=.0035+(.098*nl**1.25+.33*nh**24)*az; lip=np.where(lip>.20,.20+.15*(1-np.exp(-(lip-.20)/.15)),lip); cov=np.clip(.5-sd,0,1)*np.clip(.5+sd+6,0,1); out=np.where(sd>0,lip*np.clip((3-sd)/3,0,1)**1.6*.45,0); im=np.maximum(im,np.where(sd>-6.5,lip*cov+out*(1-cov),0)); cache[g]=im; np.save(CF,im); return im
+def refl(img,r0,rc,cx,cy,k):  # the cone at 60 degrees mirrors the face: r -> r0-k(r-r0)
+    n=int(rc)+2; yy,xx=np.mgrid[-n:n+1,-n:n+1].astype(np.float32); r=np.hypot(xx,yy); q=np.maximum(r0-k*(r-r0),0)/np.maximum(r,1e-3); sx,sy=cx-X0-.5+xx*q,cy-Y0-.5+yy*q; sx,sy=np.clip(sx,0,WW-2),np.clip(sy,0,HH-2); ix,iy=np.floor(sx).astype(int),np.floor(sy).astype(int); fx,fy=(sx-ix)[...,None],(sy-iy)[...,None]
+    s=img[iy,ix]*(1-fx)*(1-fy)+img[iy,ix+1]*fx*(1-fy)+img[iy+1,ix]*(1-fx)*fy+img[iy+1,ix+1]*fx*fy; w=(np.clip(r-r0,0,1)*np.clip(rc-r,0,1))[...,None]; return s*w,slice(cy-Y0-n,cy-Y0+n+1),slice(cx-X0-n,cx-X0+n+1),r
+def logo():  # TJX's white pearl logo: print, as light as the print beside it (.45), its brightest at .75
+    im=Image.open(LOGO).convert("RGBA"); im=im.crop(im.getchannel("A").getbbox()); a=np.asarray(im).astype(np.float32); al=a[...,3:]/255; pm=np.dstack([LUT[np.asarray(im)[...,:3]]*al,al]); w=112; h=round(im.height*w/im.width)
+    ch=[np.asarray(Image.fromarray(pm[...,c]).resize((w,h),Image.BOX)) for c in range(4)]; al=np.clip(ch[3],0,1); rgb=np.stack(ch[:3],2); Y=(rgb@np.array([.2126,.7152,.0722],np.float32))/np.maximum(al,1e-3); k=min(.45/np.median(Y[al>.9]),.75/np.percentile(Y[al>.9],99.5)); print("logo",w,h,"gain %.2f"%k,flush=True); return al,rgb*k,w,h
+LA,LC,LW,LH=logo(); yyG,xxG=np.mgrid[0:HH,0:WW].astype(np.float32)
+for nme in names:
+    m=META[nme]; im=np.repeat(base(m["g"])[...,None],3,2).copy(); fc,fa=load(f"{L}/{nme}.face.png"); lc,la=load(f"{L}/{nme}.lit.png"); mc,ma=load(f"{L}/{nme}.move.png")
+    key=np.radians(-38+m["g"]*28); shade=np.ones((HH,WW),np.float32)
+    for (cx,cy),F in [(c,172) for c in BIG]+[(c,55) for c in SMA]:
+        x,y=xxG+.5+X0-cx,yyG+.5+Y0-cy; r=np.hypot(x,y); s=np.hypot(x+F*.10*np.sin(key),y-F*.10*np.cos(key)); shade=np.where(r<F+1,1-.22*ss(F*.84,F*1.06,s),shade)
+    im=im*(1-fa)+fc*fa*shade[...,None]
+    if la.max()>0:
+        cx,cy=BIG[0]; r=np.hypot(xxG+.5+X0-cx,yyG+.5+Y0-cy); prof=np.where(r<112,.80+.20*np.maximum(np.cos(np.clip((r-103.5)/6.5,-1,1)*np.pi/2),0)**.8,1)[...,None]; tickmask=(np.abs(lc[...,:1]-lc[...,2:])<.05).astype(np.float32)
+        em=lc*la*np.where(tickmask>0,1,prof); im=im*(1-la)+em; col=lc*la*(1-tickmask); lampn=max(m["lamp"],.75 if m["brake"] else 0); q0,q1,q2,q3=cy-Y0-250,cy-Y0+250,cx-X0-250,cx-X0+250; g1=np.zeros_like(col); g2=np.zeros_like(col); g1[q0:q1,q2:q3]=blur(col[q0:q1,q2:q3],5); g2[q0:q1,q2:q3]=blur(col[q0:q1,q2:q3],16)
+        glow=(g1*.10+g2*.16)*lampn; wr=(r>209)&(r<236); w=np.where(r<97,3.0,np.where(r<172,1,np.where(wr,.55,0)))[...,None]; im+=glow*w*(1-la)
+    src=blur(im,1.9); up=lambda n:(lambda q:(.52+.48*np.cos(np.arctan2(q[1],-q[0])+.24))[...,None])(np.mgrid[-n:n+1,-n:n+1].astype(np.float32))  # soft and uneven, strongest at the top as on ref_21
+    for (cx,cy) in BIG: s,a,b,r=refl(src,172,206,cx,cy,2.0); im[a,b]+=s*up(208)*(.030+.034*np.clip((r-172)/34,0,1)[...,None])
+    for (cx,cy) in SMA: s,a,b,r=refl(src,55,71.5,cx,cy,1.6); im[a,b]+=s*up(73)*.035
+    # hubs: grey cap in a polished, broken collar, with its shadow to the lower right
+    def hubs(im):
+        for cx,cy in BIG:
+            x,y=xxG+.5+X0-cx,yyG+.5+Y0-cy; r=np.hypot(x,y); a=np.degrees(np.arctan2(x,-y)); k=np.degrees(key); lb=lambda c,s:np.exp(-.5*(((a-c+180)%360-180)/s)**2)
+            sd=np.hypot(x-4.5,y-6.5); im=im*(1-.72*(1-ss(13,24,sd))[...,None]*(r>16)[...,None])
+            col=np.clip(.085+.265*lb(k,36)+.19*lb(k+180,38)+.07*lb(k+100,14)+.06*lb(k-100,14),0,.35); cap=(.013+.010*(-(x*np.sin(key)-y*np.cos(key))*-1)/14)*(1+.05*GRAIN[:HH,:HH].repeat(3,1)[:,:WW]); c1=np.clip(17.5-r,0,1); c2=np.clip(13.8-r,0,1); h=np.where(c2>0,0,col); lv=col*(1-c2)+np.clip(cap,.005,.035)*c2; lv*=1-.75*np.exp(-.5*((r-13.3)/.55)**2)
+            im=im*(1-c1[...,None])+(lv*c1)[...,None]
+        return im
+    im=im*(1-ma)+mc*ma
+    im=hubs(im); jx,jy=1661,1893
+    x,y=xxG+.5+X0-jx,yyG+.5+Y0-jy; r=np.hypot(x,y); a=np.degrees(np.arctan2(x,-y)); k=np.degrees(key); lb=lambda c,s:np.exp(-.5*(((a-c+180)%360-180)/s)**2); cov=np.clip(17.5-r,0,1)*np.clip(r-13.6,0,1); jr=np.clip(.030+.34*lb(k,26)+.17*lb(k+180,30)+.08*lb(k+100,14),0,.35)*(1-.5*np.exp(-.5*((r-13.9)/.7)**2)); im=im*(1-cov[...,None])+(jr*cov)[...,None]
+    lx,ly=1920-X0-LW//2,2028-Y0-LH//2; al=LA[...,None]; im[ly:ly+LH,lx:lx+LW]=im[ly:ly+LH,lx:lx+LW]*(1-al)+LC
+    e=enc(np.clip(im,0,1))*255; e=np.where(im>2e-5,e+rng.random(e.shape)-.5,0); out=np.zeros((2160,3840,3),np.uint8); out[Y0:Y0+HH,X0:X0+WW]=np.clip(np.round(e),0,255).astype(np.uint8); Image.fromarray(out).save(f"{O}/{nme}.png",compress_level=3); print(nme,flush=True)

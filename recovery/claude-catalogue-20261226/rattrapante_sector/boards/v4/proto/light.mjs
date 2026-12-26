@@ -1,0 +1,4 @@
+// Light of a whole frame, sum of linear luminance over its pixels in thousands (RL11: the shift is the brightest state). node light.mjs <board dir>
+import { readPNG } from './png.mjs'; import fs from 'node:fs';
+const L = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, B = process.argv[2];
+for (const v of ['cockpit', 'hood']) { const o = []; for (const s of ['01_idle', '02_mid_cruise', '03_build_up', '04_shift', '05_limiter', '05b_limiter_off', '06_drift_braking']) { const p = `${B}/crop_${v}_${s}.png`; if (!fs.existsSync(p)) continue; const { W, H, px } = readPNG(p); let t = 0; for (let i = 0; i < W * H; i++) t += .2126 * L(px[i * 4]) + .7152 * L(px[i * 4 + 1]) + .0722 * L(px[i * 4 + 2]); o.push(`${s} ${(t / 1000).toFixed(1)}k`); } if (o.length) console.log(v, o.join(', ')); }

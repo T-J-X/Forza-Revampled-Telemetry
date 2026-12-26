@@ -1,0 +1,58 @@
+{
+  "al-0900.png": {
+    "file": "D:\\SimDash-Tourbillon-v004-Q01\\PM\\material-pairs\\cc15r\\arch-r98\\al-0900.png",
+    "size": [
+      3744,
+      1456
+    ],
+    "sha256": "79816ffc75b9c8e18cc6e4b116c7dced45a3248f8c9650a4507976aa8d8116ee"
+  },
+  "forged_carbon.png": {
+    "file": "C:\\FH6\\dashes\\bugatti_tourbillon\\masters\\blender-5k\\Tourbillon-5K\\previews\\forged_carbon.png",
+    "size": [
+      1728,
+      672
+    ],
+    "sha256": "2eae8bdde643d44a6c2669a136ac242909405ca91a555fddb7620ac380c4f2c3"
+  },
+  "05_paultan_folding_display_2.jpg": {
+    "file": "C:\\FH6\\dashes\\mclaren_slim_display\\research\\references\\05_paultan_folding_display_2.jpg",
+    "size": [
+      4134,
+      2756
+    ],
+    "sha256": "4235c66e287c5327d6e300facbd90fa2f2149b2d2dcd14f0a2239cbd781f703d"
+  },
+  "09_digitaltrends_720s_dashboard.jpg": {
+    "file": "C:\\FH6\\dashes\\mclaren_slim_display\\research\\references\\09_digitaltrends_720s_dashboard.jpg",
+    "size": [
+      1500,
+      1000
+    ],
+    "sha256": "dcb073677bf1014ea1ca70b1e899d480aff1e02d29420feabf7b2f44ae78de87"
+  },
+  "binnacle_k0.png": {
+    "file": "C:\\FH6\\dashes\\mclaren_slim_display\\masters\\v42\\full127\\film\\binnacle_k0.png",
+    "size": [
+      1440,
+      560
+    ],
+    "sha256": "a2dd1cc17e97fbaf35cc13500e9779dc4e3d08cf315ce70f522b68da5fb4217b"
+  },
+  "cowl_k0.png": {
+    "file": "C:\\FH6\\dashes\\mclaren_slim_display\\masters\\v42\\full127\\film\\cowl_k0.png",
+    "size": [
+      1480,
+      148
+    ],
+    "sha256": "f6782eb6c43dcf0c8b0566daa273103859655422bcd48c0aa07d0e243a5bde9e"
+  },
+  "track_k0.png": {
+    "file": "C:\\FH6\\dashes\\mclaren_slim_display\\masters\\v42\\full127\\film\\track_k0.png",
+    "size": [
+      1480,
+      400
+    ],
+    "sha256": "db34bfeb16e7a9c8ba4243de8f3481ebc89fc77e75a15667bd9b4c05f976cbf1"
+  }
+}

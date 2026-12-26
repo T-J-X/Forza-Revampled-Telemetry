@@ -1,0 +1,87 @@
+{
+  "file": "MclarenSlimDisplay-compact.blend",
+  "sha256": "df90e810ac8bfdc16dbf7d92eadbee7e07902cf71d6e77ebb44ab4d43c0e99b8",
+  "scenes": [
+    [
+      "01  Centre   /   compact",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "turned_channel",
+        "axle_seat"
+      ],
+      243615,
+      [
+        6000,
+        2700
+      ],
+      320
+    ],
+    [
+      "02  Left   /   compact",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "turned_channel",
+        "axle_seat"
+      ],
+      243615,
+      [
+        6000,
+        2700
+      ],
+      320
+    ],
+    [
+      "03  Right   /   compact",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "turned_channel",
+        "axle_seat"
+      ],
+      243615,
+      [
+        6000,
+        2700
+      ],
+      320
+    ]
+  ],
+  "packed": [
+    [
+      "01   /   Cycles   /   Centre",
+      [
+        6000,
+        2700
+      ]
+    ],
+    [
+      "02   /   Design board   /   Shift",
+      [
+        3840,
+        2160
+      ]
+    ],
+    [
+      "alcantara_black.png",
+      [
+        4096,
+        4096
+      ]
+    ],
+    [
+      "studio.exr",
+      [
+        1024,
+        512
+      ]
+    ]
+  ]
+}

@@ -1,0 +1,8 @@
+# compose.py BENCH.png OUT_4K.png [LIVE.png]: the rendered bench, the live drawing of board r6 frame 02 and TJX's logo on one black 4K frame.
+import sys
+from PIL import Image
+W="D:/FH6/dashes/sim_pit_wall/boards/src/r6/"
+bench=Image.open(sys.argv[1]).convert("RGBA"); live=Image.open(sys.argv[3] if len(sys.argv)>3 else W+"render/r6_02_live.png").convert("RGBA")
+out=Image.new("RGBA",(3840,2160),(0,0,0,255)); im=Image.new("RGBA",out.size,(0,0,0,0)); im.paste(bench,(1200,1515)); out.alpha_composite(im); out.alpha_composite(live)
+logo=Image.open(W+"tjx_print.png").convert("RGBA"); h=round(34*457/399); w=round(h*logo.width/logo.height); logo=logo.resize((w,h),Image.LANCZOS)
+im=Image.new("RGBA",out.size,(0,0,0,0)); im.paste(logo,(1920-w//2,2057-h//2)); out.alpha_composite(im); out.convert("RGB").save(sys.argv[2]); print("wrote",sys.argv[2])

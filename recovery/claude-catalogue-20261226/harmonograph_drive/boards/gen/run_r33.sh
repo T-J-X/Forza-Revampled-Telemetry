@@ -1,0 +1,4 @@
+cd "$1"; export HD_REPO="$(cygpath -m "$PWD")"; R=D:/FH6/dashes/harmonograph_drive/boards; O=$R/r3/r3.3; L="$(cygpath -u $R)/r3"; mkdir -p "$L/r3.3"
+( python -I $R/gen/hd_r3.py $O full > $L/log_full.txt 2>&1; tail -n 1 $L/log_full.txt | cut -c1-260 ) & ( python -I $R/gen/hd_r3.py $O compact > $L/log_c.txt 2>&1; tail -n 1 $L/log_c.txt | cut -c1-260 ) & wait
+( python -I $R/gen/measure_r3.py $O > $L/meas_full.txt 2>&1; python -I $R/gen/measure_r3.py $O c_ > $L/meas_c.txt 2>&1 ) & ( python -I $R/gen/hd_r3.py $O extras; HD_CAR=low python -I $R/gen/hd_r3.py $O extras; HD_CAR=high python -I $R/gen/hd_r3.py $O extras; python $R/gen/throttle_r3.py $O ) > $L/log_x.txt 2>&1 & wait
+head -n 2 $L/meas_full.txt | cut -c1-330; head -n 2 $L/meas_c.txt | cut -c1-330; grep -i -E "error|Traceback" $L/log_*.txt | head -5; ls $L/r3.3 | wc -l

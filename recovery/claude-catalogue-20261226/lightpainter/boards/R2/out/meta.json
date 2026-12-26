@@ -1,0 +1,392 @@
+[
+ {
+  "view": "cockpit",
+  "state": "A_rest",
+  "stage": "rest",
+  "stops": -0.751,
+  "cam_dist_m": 415.5,
+  "head_px": [
+   1900.0,
+   2045.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2450,
+   1573,
+   2596,
+   1785
+  ],
+  "speed_box": [
+   2405,
+   1815,
+   2596,
+   1907
+  ],
+  "rail": [
+   1270,
+   1561,
+   2292
+  ],
+  "file": "R2_A_rest"
+ },
+ {
+  "view": "cockpit",
+  "state": "B_buildup",
+  "stage": "build",
+  "stops": -0.176,
+  "cam_dist_m": 415.5,
+  "head_px": [
+   1900.0,
+   2045.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2450,
+   1573,
+   2596,
+   1785
+  ],
+  "speed_box": [
+   2338,
+   1815,
+   2596,
+   1907
+  ],
+  "rail": [
+   1270,
+   1561,
+   2292
+  ],
+  "file": "R2_B_buildup"
+ },
+ {
+  "view": "cockpit",
+  "state": "C_shift",
+  "stage": "shift",
+  "stops": 0.003,
+  "cam_dist_m": 415.5,
+  "head_px": [
+   1900.0,
+   2045.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2450,
+   1573,
+   2596,
+   1785
+  ],
+  "speed_box": [
+   2398,
+   1815,
+   2596,
+   1907
+  ],
+  "rail": [
+   1270,
+   1561,
+   2292
+  ],
+  "file": "R2_C_shift"
+ },
+ {
+  "view": "cockpit",
+  "state": "D_limiter",
+  "stage": "limiter",
+  "stops": 0.041,
+  "cam_dist_m": 415.5,
+  "head_px": [
+   1900.0,
+   2045.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2450,
+   1573,
+   2596,
+   1785
+  ],
+  "speed_box": [
+   2385,
+   1815,
+   2596,
+   1907
+  ],
+  "rail": [
+   1270,
+   1561,
+   2292
+  ],
+  "file": "R2_D_limiter"
+ },
+ {
+  "view": "cockpit",
+  "state": "D_limiter_off",
+  "stage": "limiter",
+  "stops": 0.041,
+  "cam_dist_m": 415.5,
+  "head_px": [
+   1900.0,
+   2045.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2450,
+   1573,
+   2596,
+   1785
+  ],
+  "speed_box": [
+   2385,
+   1815,
+   2596,
+   1907
+  ],
+  "rail": [
+   1270,
+   1561,
+   2292
+  ],
+  "file": "R2_D_limiter_off"
+ },
+ {
+  "view": "cockpit",
+  "state": "E_drift",
+  "stage": "rest",
+  "stops": -0.435,
+  "cam_dist_m": 415.5,
+  "head_px": [
+   1900.0,
+   2045.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2460,
+   1573,
+   2596,
+   1785
+  ],
+  "speed_box": [
+   2441,
+   1815,
+   2596,
+   1907
+  ],
+  "rail": [
+   1270,
+   1561,
+   2292
+  ],
+  "file": "R2_E_drift"
+ },
+ {
+  "view": "cockpit",
+  "state": "F_replace",
+  "stage": "rest",
+  "stops": -0.665,
+  "cam_dist_m": 433.5,
+  "head_px": [
+   1748.2,
+   2079.5
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2450,
+   1573,
+   2596,
+   1785
+  ],
+  "speed_box": [
+   2399,
+   1815,
+   2596,
+   1907
+  ],
+  "rail": [
+   1270,
+   1561,
+   2292
+  ],
+  "file": "R2_F_replace"
+ },
+ {
+  "view": "hood",
+  "state": "A_rest",
+  "stage": "rest",
+  "stops": -0.751,
+  "cam_dist_m": 901.6,
+  "head_px": [
+   1909.6,
+   1906.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2630,
+   1584,
+   2756,
+   1768
+  ],
+  "speed_box": [
+   2592,
+   1798,
+   2756,
+   1876
+  ],
+  "rail": [
+   1104,
+   1576,
+   2420
+  ],
+  "file": "R2_HA_rest"
+ },
+ {
+  "view": "hood",
+  "state": "B_buildup",
+  "stage": "build",
+  "stops": -0.176,
+  "cam_dist_m": 901.6,
+  "head_px": [
+   1909.6,
+   1906.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2630,
+   1584,
+   2756,
+   1768
+  ],
+  "speed_box": [
+   2536,
+   1798,
+   2756,
+   1876
+  ],
+  "rail": [
+   1104,
+   1576,
+   2420
+  ],
+  "file": "R2_HB_buildup"
+ },
+ {
+  "view": "hood",
+  "state": "C_shift",
+  "stage": "shift",
+  "stops": 0.003,
+  "cam_dist_m": 901.6,
+  "head_px": [
+   1909.6,
+   1906.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2630,
+   1584,
+   2756,
+   1768
+  ],
+  "speed_box": [
+   2586,
+   1798,
+   2756,
+   1876
+  ],
+  "rail": [
+   1104,
+   1576,
+   2420
+  ],
+  "file": "R2_HC_shift"
+ },
+ {
+  "view": "hood",
+  "state": "D_limiter",
+  "stage": "limiter",
+  "stops": 0.041,
+  "cam_dist_m": 901.6,
+  "head_px": [
+   1909.6,
+   1906.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2630,
+   1584,
+   2756,
+   1768
+  ],
+  "speed_box": [
+   2575,
+   1798,
+   2756,
+   1876
+  ],
+  "rail": [
+   1104,
+   1576,
+   2420
+  ],
+  "file": "R2_HD_limiter"
+ },
+ {
+  "view": "hood",
+  "state": "D_limiter_off",
+  "stage": "limiter",
+  "stops": 0.041,
+  "cam_dist_m": 901.6,
+  "head_px": [
+   1909.6,
+   1906.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2630,
+   1584,
+   2756,
+   1768
+  ],
+  "speed_box": [
+   2575,
+   1798,
+   2756,
+   1876
+  ],
+  "rail": [
+   1104,
+   1576,
+   2420
+  ],
+  "file": "R2_HD_limiter_off"
+ },
+ {
+  "view": "hood",
+  "state": "E_drift",
+  "stage": "rest",
+  "stops": -0.435,
+  "cam_dist_m": 901.6,
+  "head_px": [
+   1909.6,
+   1906.0
+  ],
+  "trail_s": 81.8,
+  "gear_box": [
+   2638,
+   1584,
+   2756,
+   1768
+  ],
+  "speed_box": [
+   2623,
+   1798,
+   2756,
+   1876
+  ],
+  "rail": [
+   1104,
+   1576,
+   2420
+  ],
+  "file": "R2_HE_drift"
+ }
+]

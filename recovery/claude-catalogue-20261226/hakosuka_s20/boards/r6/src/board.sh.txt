@@ -1,0 +1,6 @@
+# bash board.sh OUT [state ...]   draws the layers side by side, then composes
+W="C:/Users/Terry/AppData/Local/Temp/claude/s/956445494766/scratchpad/r6"; R="C:/Users/Terry/Documents/FOV and Dash digtal clusters/.claude/worktrees/dash-hakosuka-s20-b617af"
+O="$1"; shift; mkdir -p "$W/layers" "$O"; node "$W/gen_r6.js" "$W/layers" || exit 1
+N="$@"; [ -z "$N" ] && N=$(python -I -c "import json;print(*json.load(open('$W/layers/meta.json')))")
+for l in face lit move; do ( F=""; for n in $N; do F="$F $W/layers/$n.$l.svg"; done; "$HOME/Documents/Dash_Tools/bin/visual-review.exe" render-svg $F --background none --out "$W/layers" >/dev/null 2>&1 ) & done; wait
+echo $N | xargs -n 6 -P 2 python -I "$W/compose_r6.py" "$W/layers" "$O" "$R/assets/logos/porsche_dial.png"
