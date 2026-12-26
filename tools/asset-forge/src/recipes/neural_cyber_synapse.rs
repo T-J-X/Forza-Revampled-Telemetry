@@ -203,7 +203,8 @@ impl Grade {
                 img::srgb_decode(px[1]),
                 img::srgb_decode(px[2]),
             ];
-            let l = img::luma(lin[0], lin[1], lin[2]);
+            // img::luma decodes sRGB internally; lin is already decoded for RGB scaling.
+            let l = img::luma(px[0], px[1], px[2]);
             if l <= 1e-6 {
                 continue;
             }
@@ -718,6 +719,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn grading_measures_encoded_pixels_once_in_linear_light() {
+        let l = 0.5;
+        let encoded = img::srgb_encode(l);
+        let mut im = Img::from_fn(1, 1, 4, |_, _| [encoded, encoded, encoded, 0.75]);
+        BOUTON_GRADE.apply(&mut im);
+        let measured = img::luma(im.get(0, 0, 0), im.get(0, 0, 1), im.get(0, 0, 2));
+        assert!((measured - BOUTON_GRADE.curve(l)).abs() < 1e-5);
+        assert!((im.get(0, 0, 3) - 0.75).abs() < 1e-6);
+    }
+
     /// The runtime files as committed, read per light key (Asset check A10): the unlit parts peak
     /// at 0.35 at most and 95% of their pixels stay at 0.20 or less, in linear luminance.
     #[test]
@@ -731,13 +743,7 @@ mod tests {
                     .data
                     .chunks_exact(im.c)
                     .filter(|px| px.get(3).is_none_or(|a| *a > 0.5))
-                    .map(|px| {
-                        img::luma(
-                            img::srgb_decode(px[0]),
-                            img::srgb_decode(px[1]),
-                            img::srgb_decode(px[2]),
-                        )
-                    })
+                    .map(|px| img::luma(px[0], px[1], px[2]))
                     .collect();
                 lum.sort_by(f32::total_cmp);
                 let p95 = lum[lum.len() * 95 / 100];

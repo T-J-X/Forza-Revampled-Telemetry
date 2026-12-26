@@ -212,6 +212,26 @@ fn front_target(sig: &Signals) -> f32 {
     ((rpm - idle) / span).clamp(0.0, 1.0)
 }
 
+/// The limiter's own accent hue, with the shared lamp's relative breath opacity.
+/// Full Strobe and Steady frames keep the original accent unchanged.
+fn limiter_bouton_color(palette: &Palette, lit: Color) -> Color {
+    let full = palette.shift_lamp().a;
+    if lit.a < full && full > 0.0 {
+        palette.accent.fade(lit.a / full)
+    } else {
+        palette.accent
+    }
+}
+
+/// Keep the gear itself steady on the limiter: only the boutons may flash or breathe.
+fn update_gear_readout(gear: &mut HeroGear, value: Gear, snap: bool, dt: f32) {
+    if snap {
+        gear.snap(value);
+    } else {
+        gear.update(value, 0.0, dt);
+    }
+}
+
 /// The fonts.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
@@ -636,10 +656,14 @@ impl NeuralCyberSynapse {
     fn draw_boutons_lit(&self, p: &mut Painter<'_>) {
         let limiter = self.sig.on_limiter;
         for j in 0..BOUTONS {
-            if self.shift.color_of(j, &self.palette).is_none() {
+            let Some(lit) = self.shift.color_of(j, &self.palette) else {
                 continue;
-            }
-            let color = if limiter { self.palette.accent } else { self.stage(j) };
+            };
+            let color = if limiter {
+                limiter_bouton_color(&self.palette, lit)
+            } else {
+                self.stage(j)
+            };
             let c = bouton_c(j);
             match self.sprites.bouton_on {
                 Some(keys) => self.sprite(p, keys, Rect::from_center_size(c, Vec2::splat(BOUTON_SPRITE)), color),
@@ -832,14 +856,10 @@ impl Cluster for NeuralCyberSynapse {
             &strip,
             input.t,
             dt,
-            input.reduced_flash,
+            input.limiter_style,
         );
 
-        if snap {
-            self.gear.snap(sig.gear);
-        } else {
-            self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
-        }
+        update_gear_readout(&mut self.gear, sig.gear, snap, dt);
         let speed = if sig.speed.is_finite() { sig.speed.max(0.0) } else { 0.0 };
         self.speed_value = self.speed_shown.update(speed).clamp(0, 999);
 
@@ -995,6 +1015,50 @@ mod tests {
         assert_eq!(k(8), p.accent);
         assert!((bouton_c(0).x + 7.5 * BOUTON_PITCH).abs() < 1e-3);
         assert!((bouton_c(15).y - BOUTON_Y).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_limiter_only_changes_the_boutons_in_the_selected_style() {
+        use fh6_kit::LimiterStyle;
+
+        let tokens = Tokens::default();
+        let palette = Palette::family(&tokens, "sciFi");
+        let sig = Signals {
+            rpm: 8680.0,
+            shift_rpm: 8100.0,
+            on_limiter: true,
+            ..Signals::default()
+        };
+        let dt = 0.025;
+        for style in LimiterStyle::ALL {
+            let mut shift = ShiftLights::new(BOUTONS as u32);
+            let mut gear = HeroGear::new(&tokens);
+            update_gear_readout(&mut gear, Gear::Forward(4), true, dt);
+            let mut dark = false;
+            let mut dim = false;
+            let mut full = false;
+            for i in 0..120 {
+                update_gear_readout(&mut gear, Gear::Forward(4), false, dt);
+                shift.update_split(&sig, true, 120.0, &palette, i as f32 * dt, dt, style);
+                assert_eq!(gear.pulsed(palette.roles.ink), palette.roles.ink);
+                assert_eq!(gear.pulse(), 0.0);
+                match shift.color_of(0, &palette) {
+                    None => dark = true,
+                    Some(lit) => {
+                        let color = limiter_bouton_color(&palette, lit);
+                        full |= color == palette.accent;
+                        dim |= color.a < palette.accent.a;
+                    }
+                }
+            }
+            match style {
+                LimiterStyle::Steady => assert!(full && !dark && !dim),
+                LimiterStyle::Strobe => assert!(full && dark && !dim),
+                LimiterStyle::Breath => assert!(dim && !dark),
+            }
+            update_gear_readout(&mut gear, Gear::Forward(5), false, dt);
+            assert!(gear.was_upshift());
+        }
     }
 
     #[test]

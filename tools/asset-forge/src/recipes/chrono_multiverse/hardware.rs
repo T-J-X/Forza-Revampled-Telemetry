@@ -726,6 +726,7 @@ fn append(m: &mut Mesh, more: Mesh) {
 }
 
 /// Length of a core with `sections` sections, from its top to the end of its foot.
+#[cfg(test)]
 fn core_length(sections: usize) -> f32 {
     lower_cheek(sections)[1] + FOOT_GAP + FOOT[1]
 }

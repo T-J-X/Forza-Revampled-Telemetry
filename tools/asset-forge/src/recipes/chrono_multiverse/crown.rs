@@ -387,6 +387,7 @@ fn stage(name: &str, look: &Look, screen: [f64; 4]) -> Scene {
             .collect(),
         hdri: look.hdri,
         hdri_rot: 0.0,
+        env: None,
         target: live.map(|v| v as f32),
         exposure: look.exposure,
     };

@@ -322,6 +322,7 @@ fn window_rig(key: f32) -> Rig {
         ],
         hdri: 0.04,
         hdri_rot: key,
+        env: None,
         target: [0.0, 0.0, 0.0],
         // The metals keep their real colours; the exposure brings them down to the dash's levels.
         exposure: -3.0,
