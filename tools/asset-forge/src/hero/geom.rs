@@ -393,6 +393,69 @@ impl Outline {
         Self::closed(points)
     }
 
+    /// The window between round neighbours, with corners of `fillet` px: what a mill opens in the arm between
+    /// two dials. Each wall is a circle, its middle and its radius: the window lies outside it, or inside it
+    /// where the radius is negative (a housing's arched border). `near` is a point in or by the window; it
+    /// tells which of the places where two walls meet are meant. `None` where two walls do not meet, or leave no
+    /// room for a corner.
+    #[must_use]
+    pub fn pocket(walls: &[([f32; 2], f32)], fillet: f32, near: [f32; 2]) -> Option<Self> {
+        let far = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let n = walls.len();
+        // The middle of each corner: `fillet` px off two neighbouring walls.
+        let mut middles = Vec::with_capacity(n);
+        for i in 0..n {
+            let ((p, rp), (q, rq)) = (walls[i], walls[(i + 1) % n]);
+            let (a, b, d) = ((rp + fillet).abs(), (rq + fillet).abs(), far(p, q));
+            let t = (d * d + a * a - b * b) / (2.0 * d.max(1e-6));
+            if t.abs() > a {
+                return None;
+            }
+            let s = (a * a - t * t).sqrt();
+            let u = [(q[0] - p[0]) / d.max(1e-6), (q[1] - p[1]) / d.max(1e-6)];
+            let at = |s: f32| [p[0] + t * u[0] - s * u[1], p[1] + t * u[1] + s * u[0]];
+            let m = if far(at(s), near) < far(at(-s), near) {
+                at(s)
+            } else {
+                at(-s)
+            };
+            // Room for the corner itself, and no other wall in it.
+            if walls.iter().any(|&(c, r)| far(m, c) * r.signum() < r + fillet - 0.05) {
+                return None;
+            }
+            middles.push(m);
+        }
+        let mut points = Vec::new();
+        let mut arc = |c: [f32; 2], r: f32, from: [f32; 2], to: [f32; 2]| {
+            let a = (from[1] - c[1]).atan2(from[0] - c[0]);
+            let turn = ((to[1] - c[1]).atan2(to[0] - c[0]) - a + 3.0 * PI).rem_euclid(TAU) - PI;
+            let steps = (turn.abs() * r / 3.0)
+                .max(turn.abs().to_degrees() / 6.0)
+                .ceil()
+                .max(1.0) as usize;
+            points.extend((0..steps).map(|k| {
+                let (s, c1) = (a + turn * k as f32 / steps as f32).sin_cos();
+                [c[0] + r * c1, c[1] + r * s]
+            }));
+        };
+        let foot = |wall: usize, m: [f32; 2]| {
+            let (c, r) = walls[wall];
+            let d = far(m, c).max(1e-6);
+            [0, 1].map(|k| c[k] + (m[k] - c[k]) / d * r.abs())
+        };
+        for i in 0..n {
+            let next = (i + 1) % n;
+            arc(
+                walls[i].0,
+                walls[i].1.abs(),
+                foot(i, middles[(i + n - 1) % n]),
+                foot(i, middles[i]),
+            );
+            arc(middles[i], fillet, foot(i, middles[i]), foot(next, middles[i]));
+        }
+        Some(Self::closed(points))
+    }
+
     /// Px from `(x, y)` to the border: positive inside, negative outside.
     #[must_use]
     pub fn inner(&self, x: f32, y: f32) -> f32 {
@@ -846,9 +909,330 @@ pub fn blade(base: f32, tip: f32, half_w: f32, widest: f32, ridge: f32, lume_w: 
     mesh
 }
 
+/// Parameters for a parametric horological watch wheel or pinion (`#25 BugattiTourbillon` & `#34 PaganiHorologerie`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WatchWheelSpec {
+    /// Number of teeth (`>= 6`).
+    pub teeth: usize,
+    /// Pitch circle radius (px).
+    pub pitch_r: f32,
+    /// Tooth height above the pitch circle (px).
+    pub addendum: f32,
+    /// Tooth depth below the pitch circle (px).
+    pub dedendum: f32,
+    /// Inner radius of the toothed rim (px). Ignored when `spokes == 0`.
+    pub rim_inner_r: f32,
+    /// Outer radius of the central hub (px).
+    pub hub_r: f32,
+    /// Central jewel/arbor bore radius (px, `0.0` for a solid centre).
+    pub arbor_r: f32,
+    /// Number of crossed spokes (`0` = solid pinion/wheel).
+    pub spokes: usize,
+    /// Width of each radial spoke (px).
+    pub spoke_w: f32,
+    /// Total wheel thickness (px).
+    pub thick: f32,
+    /// Anglage chamfer width/height on top rims and spokes (px).
+    pub chamfer: f32,
+}
+
+impl WatchWheelSpec {
+    /// Standard involute wheel proportions (`module = 2 * pitch_r / teeth`) with `spokes` crossed arms.
+    #[must_use]
+    pub fn wheel(teeth: usize, pitch_r: f32, spokes: usize) -> Self {
+        let teeth = teeth.max(6);
+        let m = (2.0 * pitch_r / teeth as f32).max(0.5);
+        let r_root = (pitch_r - 1.25 * m).max(4.0);
+        Self {
+            teeth,
+            pitch_r,
+            addendum: m,
+            dedendum: 1.25 * m,
+            rim_inner_r: (r_root * 0.80).max(3.0),
+            hub_r: (r_root * 0.28).max(2.0),
+            arbor_r: (r_root * 0.12).max(0.8),
+            spokes,
+            spoke_w: (r_root * 0.08).max(1.5),
+            thick: (m * 1.4).max(2.0),
+            chamfer: (m * 0.25).clamp(0.3, 1.2),
+        }
+    }
+
+    /// Solid pinion (`spokes = 0`) with `teeth` leaves at `pitch_r`.
+    #[must_use]
+    pub fn pinion(teeth: usize, pitch_r: f32) -> Self {
+        let mut s = Self::wheel(teeth, pitch_r, 0);
+        s.hub_r = 0.0;
+        s.rim_inner_r = 0.0;
+        s
+    }
+}
+
+/// Builds a parametric involute watch wheel or pinion mesh with anglage chamfers and optional
+/// crossed spokes (`WatchWheelSpec`).
+///
+/// Material slots: `0` = flat/brushed wheel face, `1` = polished anglage chamfers & tooth flanks,
+/// `2` = underside & bore walls.
+#[must_use]
+#[allow(clippy::too_many_lines)]
+pub fn watch_wheel(spec: &WatchWheelSpec) -> Mesh {
+    let teeth = spec.teeth.max(6);
+    let r_pitch = spec.pitch_r.max(3.0);
+    let r_tip = r_pitch + spec.addendum.max(0.2);
+    let r_root = (r_pitch - spec.dedendum.max(0.2)).max(1.5);
+    let thick = spec.thick.max(0.5);
+    let ch = spec.chamfer.clamp(0.0, thick * 0.45);
+    let z_ch = thick - ch;
+
+    let mut mesh = Mesh {
+        smooth: false,
+        ..Mesh::default()
+    };
+
+    // Build 6 perimeter samples per tooth (50% tooth width at pitch circle).
+    let n_per = teeth * 6;
+    let mut perim: Vec<[f32; 2]> = Vec::with_capacity(n_per);
+    let dp = TAU / teeth as f32;
+    let pattern = [
+        (0.00_f32, r_root),
+        (0.15, r_root),
+        (0.25, r_pitch),
+        (0.36, r_tip),
+        (0.64, r_tip),
+        (0.75, r_pitch),
+    ];
+    for t in 0..teeth {
+        let base_a = t as f32 * dp;
+        for &(frac, r) in &pattern {
+            let a = base_a + frac * dp;
+            perim.push([r * a.cos(), r * a.sin()]);
+        }
+    }
+
+    let push_ring_pair = |mesh: &mut Mesh, pts: &[[f32; 2]], z_bot: f32, z_top: f32| -> (u32, u32) {
+        let b = mesh.verts.len() as u32;
+        for &[x, y] in pts {
+            mesh.verts.push([x, y, z_bot]);
+        }
+        let t = mesh.verts.len() as u32;
+        for &[x, y] in pts {
+            mesh.verts.push([x, y, z_top]);
+        }
+        (b, t)
+    };
+
+    let spoked = spec.spokes > 0 && spec.rim_inner_r > spec.hub_r + 1.0 && spec.rim_inner_r < r_root - 1.0;
+    let r_inner = if spoked {
+        spec.rim_inner_r
+    } else {
+        spec.arbor_r.clamp(0.0, r_root - 0.5)
+    };
+
+    // Outer perimeter (bottom z=0, chamfer shoulder z=z_ch, top inset by chamfer if r_inner permits).
+    let (ob, oc) = push_ring_pair(&mut mesh, &perim, 0.0, z_ch);
+    let top_perim: Vec<[f32; 2]> = perim
+        .iter()
+        .map(|&[x, y]| {
+            let r = x.hypot(y).max(1e-4);
+            let nr = (r - ch * 0.7).max(r_inner + 0.1);
+            let s = nr / r;
+            [x * s, y * s]
+        })
+        .collect();
+    let ot = mesh.verts.len() as u32;
+    for &[x, y] in &top_perim {
+        mesh.verts.push([x, y, thick]);
+    }
+
+    // Outer tooth walls (0 -> z_ch) and outer anglage bevel (z_ch -> thick), slot 1.
+    for i in 0..n_per {
+        let j = (i + 1) % n_per;
+        let ii = i as u32;
+        let jj = j as u32;
+        mesh.faces.push(vec![ob + ii, ob + jj, oc + jj, oc + ii]);
+        mesh.mats.push(1);
+        if ch > 0.0 {
+            mesh.faces.push(vec![oc + ii, oc + jj, ot + jj, ot + ii]);
+            mesh.mats.push(1);
+        }
+    }
+
+    // Inner ring (rim inner wall for spoked wheel, or arbor bore for solid wheel/pinion).
+    let inner_pts: Vec<[f32; 2]> = (0..n_per)
+        .map(|i| {
+            let a = TAU * i as f32 / n_per as f32;
+            [r_inner * a.cos(), r_inner * a.sin()]
+        })
+        .collect();
+    if r_inner > 0.0 {
+        let (ib, ic) = push_ring_pair(&mut mesh, &inner_pts, 0.0, z_ch);
+        let top_inner: Vec<[f32; 2]> = inner_pts
+            .iter()
+            .map(|&[x, y]| {
+                let r = x.hypot(y).max(1e-4);
+                let nr = r + ch * 0.7;
+                let s = nr / r;
+                [x * s, y * s]
+            })
+            .collect();
+        let it = mesh.verts.len() as u32;
+        for &[x, y] in &top_inner {
+            mesh.verts.push([x, y, thick]);
+        }
+        for i in 0..n_per {
+            let j = (i + 1) % n_per;
+            let ii = i as u32;
+            let jj = j as u32;
+            // Inner wall (faces inward), slot 2 (or 1 for anglage).
+            mesh.faces.push(vec![ib + jj, ib + ii, ic + ii, ic + jj]);
+            mesh.mats.push(2);
+            if ch > 0.0 {
+                mesh.faces.push(vec![ic + jj, ic + ii, it + ii, it + jj]);
+                mesh.mats.push(1);
+            }
+            // Top face (slot 0) and bottom face (slot 2).
+            mesh.faces.push(vec![it + ii, it + jj, ot + jj, ot + ii]);
+            mesh.mats.push(0);
+            mesh.faces.push(vec![ib + jj, ib + ii, ob + ii, ob + jj]);
+            mesh.mats.push(2);
+        }
+    } else {
+        let c_top = mesh.verts.len() as u32;
+        mesh.verts.push([0.0, 0.0, thick]);
+        let c_bot = mesh.verts.len() as u32;
+        mesh.verts.push([0.0, 0.0, 0.0]);
+        for i in 0..n_per {
+            let j = (i + 1) % n_per;
+            let ii = i as u32;
+            let jj = j as u32;
+            mesh.faces.push(vec![c_top, ot + ii, ot + jj]);
+            mesh.mats.push(0);
+            mesh.faces.push(vec![c_bot, ob + jj, ob + ii]);
+            mesh.mats.push(2);
+        }
+    }
+
+    // If spoked, add central hub annulus + crossed spokes with anglage chamfers.
+    if spoked {
+        let n_hub = (spec.spokes * 6).max(24);
+        let hub_r = spec.hub_r;
+        let arbor_r = spec.arbor_r.clamp(0.0, hub_r - 0.4);
+        let hub_out: Vec<[f32; 2]> = (0..n_hub)
+            .map(|i| {
+                let a = TAU * i as f32 / n_hub as f32;
+                [hub_r * a.cos(), hub_r * a.sin()]
+            })
+            .collect();
+        let (hb, ht) = push_ring_pair(&mut mesh, &hub_out, 0.0, thick);
+        for i in 0..n_hub {
+            let j = (i + 1) % n_hub;
+            mesh.faces
+                .push(vec![hb + i as u32, hb + j as u32, ht + j as u32, ht + i as u32]);
+            mesh.mats.push(1);
+        }
+        if arbor_r > 0.0 {
+            let arb: Vec<[f32; 2]> = (0..n_hub)
+                .map(|i| {
+                    let a = TAU * i as f32 / n_hub as f32;
+                    [arbor_r * a.cos(), arbor_r * a.sin()]
+                })
+                .collect();
+            let (ab, at) = push_ring_pair(&mut mesh, &arb, 0.0, thick);
+            for i in 0..n_hub {
+                let j = (i + 1) % n_hub;
+                let ii = i as u32;
+                let jj = j as u32;
+                mesh.faces.push(vec![ab + jj, ab + ii, at + ii, at + jj]);
+                mesh.mats.push(2);
+                mesh.faces.push(vec![at + ii, at + jj, ht + jj, ht + ii]);
+                mesh.mats.push(0);
+                mesh.faces.push(vec![ab + jj, ab + ii, hb + ii, hb + jj]);
+                mesh.mats.push(2);
+            }
+        } else {
+            let c_top = mesh.verts.len() as u32;
+            mesh.verts.push([0.0, 0.0, thick]);
+            let c_bot = mesh.verts.len() as u32;
+            mesh.verts.push([0.0, 0.0, 0.0]);
+            for i in 0..n_hub {
+                let j = (i + 1) % n_hub;
+                mesh.faces.push(vec![c_top, ht + i as u32, ht + j as u32]);
+                mesh.mats.push(0);
+                mesh.faces.push(vec![c_bot, hb + j as u32, hb + i as u32]);
+                mesh.mats.push(2);
+            }
+        }
+
+        // Crossed radial spokes with chamfered top edges.
+        let r0 = (hub_r - 0.4).max(arbor_r + 0.2);
+        let r1 = r_inner + 0.4;
+        let hw = (spec.spoke_w * 0.5).max(0.5);
+        let hw_top = (hw - ch * 0.7).max(0.2);
+        for s in 0..spec.spokes {
+            let a = TAU * s as f32 / spec.spokes as f32;
+            let (sa, ca) = a.sin_cos();
+            let pt = |rad: f32, w: f32, z: f32| [rad * ca - w * sa, rad * sa + w * ca, z];
+            let base = mesh.verts.len() as u32;
+            mesh.verts.extend([
+                pt(r0, -hw, 0.0),       // 0
+                pt(r1, -hw, 0.0),       // 1
+                pt(r1, hw, 0.0),        // 2
+                pt(r0, hw, 0.0),        // 3
+                pt(r0, -hw, z_ch),      // 4
+                pt(r1, -hw, z_ch),      // 5
+                pt(r1, hw, z_ch),       // 6
+                pt(r0, hw, z_ch),       // 7
+                pt(r0, -hw_top, thick), // 8
+                pt(r1, -hw_top, thick), // 9
+                pt(r1, hw_top, thick),  // 10
+                pt(r0, hw_top, thick),  // 11
+            ]);
+            mesh.faces.extend([
+                vec![base + 8, base + 9, base + 10, base + 11], // top flat (0)
+                vec![base + 4, base + 5, base + 9, base + 8],   // left chamfer (1)
+                vec![base + 6, base + 7, base + 11, base + 10], // right chamfer (1)
+                vec![base, base + 1, base + 5, base + 4],       // left wall (1)
+                vec![base + 2, base + 3, base + 7, base + 6],   // right wall (1)
+                vec![base + 3, base + 2, base + 1, base],       // underside (2)
+            ]);
+            mesh.mats.extend([0, 1, 1, 1, 1, 2]);
+        }
+    }
+
+    mesh
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pocket_keeps_its_distance_from_the_walls_round_it() {
+        // Between two dials 365 px apart, inside a housing's arch over both.
+        let walls = [([0.0, 0.0], 220.0), ([365.0, 0.0], 150.0), ([140.0, 640.0], -840.0)];
+        let far = |p: [f32; 2], c: [f32; 2]| (p[0] - c[0]).hypot(p[1] - c[1]);
+        let o = Outline::pocket(&walls, 10.0, [240.0, -130.0]).unwrap();
+        assert!(o.area() > 3000.0, "{}", o.area());
+        for (c, r) in walls {
+            let off: Vec<f32> = o.points.iter().map(|p| (far(*p, c) - r.abs()) * r.signum()).collect();
+            let nearest = off.iter().copied().fold(f32::MAX, f32::min);
+            assert!(nearest.abs() < 0.05, "it follows the wall at {c:?}: {nearest}");
+            let along = off.iter().filter(|d| d.abs() < 0.05).count();
+            assert!(along > 8, "a side of it lies on the wall at {c:?}: {along}");
+        }
+        // The corners are round: no two sides turn by more than one step of a fillet.
+        let n = o.points.len();
+        let side = |i: usize| {
+            let (a, b) = (o.points[i % n], o.points[(i + 1) % n]);
+            (b[1] - a[1]).atan2(b[0] - a[0])
+        };
+        let turn = |i: usize| (side(i + 1) - side(i) + 3.0 * PI).rem_euclid(TAU) - PI;
+        assert!((0..n).all(|i| turn(i).abs() < 0.13), "a crisp corner");
+        // A corner that does not fit, or a wall the others do not reach, leaves none.
+        assert!(Outline::pocket(&walls, 60.0, [240.0, -130.0]).is_none());
+        let wide = [walls[0], walls[1], (walls[2].0, -900.0)];
+        assert!(Outline::pocket(&wide, 10.0, [240.0, -130.0]).is_none());
+    }
 
     #[test]
     fn bezel_profile_spans_the_ring_and_rises_to_its_height() {
@@ -1005,5 +1389,27 @@ mod tests {
         assert_eq!(m.mats.iter().filter(|&&s| s == 1).count(), 1, "one lume insert");
         assert_eq!(m.faces.len(), m.mats.len());
         assert!(m.faces.iter().flatten().all(|&i| (i as usize) < m.verts.len()));
+    }
+
+    #[test]
+    fn watch_wheel_and_pinion_have_valid_teeth_spokes_and_bores() {
+        let spec = WatchWheelSpec::wheel(48, 80.0, 5);
+        let w = watch_wheel(&spec);
+        assert!(!w.verts.is_empty());
+        assert_eq!(w.faces.len(), w.mats.len());
+        assert!(w.faces.iter().flatten().all(|&i| (i as usize) < w.verts.len()));
+        assert!(w.mats.contains(&0) && w.mats.contains(&1) && w.mats.contains(&2));
+        let max_r = w.verts.iter().map(|v| v[0].hypot(v[1])).fold(0.0_f32, f32::max);
+        assert!(
+            (max_r - (spec.pitch_r + spec.addendum)).abs() < 1e-3,
+            "tip radius {max_r}"
+        );
+
+        let p_spec = WatchWheelSpec::pinion(12, 18.0);
+        let p = watch_wheel(&p_spec);
+        assert!(!p.verts.is_empty());
+        assert_eq!(p.faces.len(), p.mats.len());
+        assert!(p.faces.iter().flatten().all(|&i| (i as usize) < p.verts.len()));
+        assert!(w.faces.len() > p.faces.len());
     }
 }

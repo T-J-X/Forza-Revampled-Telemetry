@@ -28,6 +28,7 @@ Dial numerals `dial` (Barlow Semi Condensed); gear and speed `display`; wordmark
 ## Motion and signature moments
 - **Signature:** the dauphine facet swap during a sweep (light vs shadow facet flip as the needle crosses the light vector), and the hub ring turning warning red only from stage 3.
 - **Limiter:** only the jewel visor strobes; the face takes a **steady** red wash that ramps in from 92% of the limiter (LFA precedent), never flashing.
+  - `BugattiTourbillon` has no visor: its rev device is the real dial's own ring. The ring's steel takes the colours of tempered steel behind the rev hand, its four rubies light one by one into the shift, and the red line runs from the car's shift rpm to the end of the scale. On the limiter the whole ring stands a steady red and only the red line's last 28 px flash; the gear stays white, as on the car (its RESEARCH.md §11.w).
 - **Needle:** `needle` spring (T 0.07, ζ 0.75, feed-forward); LFA afterimage above 180°/s.
 - **Sweep:** 350 ms up / 300 ms down on the first race start only.
 

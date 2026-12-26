@@ -1,0 +1,97 @@
+[
+ [
+  "R2_C_A_rest_cruise",
+  "A · cruise (rest stage)",
+  "cockpit"
+ ],
+ [
+  "R2_C_B_buildup",
+  "B · build-up (from 0.85 x shift_rpm)",
+  "cockpit"
+ ],
+ [
+  "R2_C_C_shift_steady",
+  "C · shift (steady, at shift_rpm)",
+  "cockpit"
+ ],
+ [
+  "R2_C_D1_limiter_on",
+  "D1 · limiter: rim white-hot steady, jewel on-frame (10 Hz)",
+  "cockpit"
+ ],
+ [
+  "R2_C_D2_limiter_off",
+  "D2 · limiter: jewel off-frame",
+  "cockpit"
+ ],
+ [
+  "R2_C_E_braking",
+  "E · braking 1.2 g (well slides ahead)",
+  "cockpit"
+ ],
+ [
+  "R2_C_F_grip_tear",
+  "F · grip loss: the rim tears (signature)",
+  "cockpit"
+ ],
+ [
+  "R2_C_G1_parallax_rest",
+  "G1 · parallax proof, t = 0 (0 g)",
+  "cockpit"
+ ],
+ [
+  "R2_C_G2_parallax_1g",
+  "G2 · parallax proof, t = +1/6 s (1 g right turn)",
+  "cockpit"
+ ],
+ [
+  "R2_H_A_rest_cruise",
+  "A · cruise (rest stage)",
+  "hood"
+ ],
+ [
+  "R2_H_B_buildup",
+  "B · build-up (from 0.85 x shift_rpm)",
+  "hood"
+ ],
+ [
+  "R2_H_C_shift_steady",
+  "C · shift (steady, at shift_rpm)",
+  "hood"
+ ],
+ [
+  "R2_H_D1_limiter_on",
+  "D1 · limiter: rim white-hot steady, jewel on-frame (10 Hz)",
+  "hood"
+ ],
+ [
+  "R2_H_D2_limiter_off",
+  "D2 · limiter: jewel off-frame",
+  "hood"
+ ],
+ [
+  "R2_H_E_braking",
+  "E · braking 1.2 g (well slides ahead)",
+  "hood"
+ ],
+ [
+  "R2_H_F_grip_tear",
+  "F · grip loss: the rim tears (signature)",
+  "hood"
+ ],
+ [
+  "R2_H_G1_parallax_rest",
+  "G1 · parallax proof, t = 0 (0 g)",
+  "hood"
+ ],
+ [
+  "R2_H_G2_parallax_1g",
+  "G2 · parallax proof, t = +1/6 s (1 g right turn)",
+  "hood"
+ ],
+ [
+  "R2_H_A_rest_cruise_daylight",
+  "A · cruise over a flat bright bonnet (#B9BEC4), keylines on",
+  "hood"
+ ]
+]

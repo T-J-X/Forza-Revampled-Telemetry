@@ -56,9 +56,9 @@ mod geom;
 mod hardware;
 
 use crate::common::gball::GBall;
-use crate::common::gt7;
+use crate::common::gt7::{self, Edge, WideFigures};
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone, Keyline, LogoVariant};
 use crate::common::race::draw_fixed;
 use crate::common::shift::LimiterLamps;
 use crate::common::speed::TabularSpeed;
@@ -72,11 +72,6 @@ use fh6_kit::{
 use geom::{b, br, ARCH};
 use hardware::Sprites;
 
-/// Michroma's digits are 0.95 to 1.0 em wide and the kit's tabular cell is 0.60 em, so the
-/// speed adds this much tracking (em) to hold them (as `Gt7HoodPro`).
-const MICHROMA_TRACKING: f32 = 0.36;
-/// The kit's tabular cell (em).
-const TABULAR_CELL_EM: f32 = 0.6;
 /// The lit run in ink: the share of the ink's light. At 0.21 (board r10's 52% as encoded alpha)
 /// the cruise run read 2.4 to 2.9:1 at the blur gate, under the 3:1 a graphic needs and under
 /// the logo (panel, HMI/UX); at 0.28 it measured 2.8:1 over the cockpit; at 0.32 it clears 3:1
@@ -161,8 +156,7 @@ const FLASH_ALPHA: f32 = 0.4;
 /// Black keylines round the readout (the cockpit is dark, so one hard ring).
 const KEYLINE: f32 = 3.0;
 const KEYLINE_ALPHA: f32 = 0.9;
-const SPEED_WEIGHT: f32 = 0.3;
-const LABEL_TRACKING: f32 = 0.08;
+const LABEL_TRACKING: f32 = 0.0;
 /// Power: watts per horsepower, and the change the readout waits for (display units).
 const W_PER_HP: f32 = 745.699_9;
 const POWER_HOLD: f32 = 3.0;
@@ -181,16 +175,12 @@ const RUN_MAX_RISE_MS2: f32 = 3.0 * 9.806_65;
 /// The faces, resolved once in `new()`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
-    /// Speed digits (Michroma, the hood's).
-    speed: FontId,
-    /// Gear and the tile's digit (Orbitron 600).
-    gear: FontId,
-    /// Units, labels and side readouts (Titillium Web 600).
+    /// Speed, gear and the tile's digit: GT7's own wide digits.
+    figures: WideFigures,
+    /// Units, labels and side readouts (Inter, the nearest of the pack to the game's own).
     label: FontId,
     /// The logo zone's wordmark.
     wide: FontId,
-    /// Extra tabular tracking (em) for the speed face; `None` for a user face.
-    tracking: Option<f32>,
 }
 
 /// The rev arch: GT7's light bar in four states (`REV-LIMITER-SPEC.md` RL4): the ink run to
@@ -457,16 +447,10 @@ impl Gt7CockpitPro {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let wide = setup.fonts.role(FontRole::Wide);
-        let (speed, tracking) = match setup.fonts.find("Michroma", 400, false) {
-            Some(face) => (face, Some(MICHROMA_TRACKING)),
-            None => (wide, None),
-        };
         let faces = Faces {
-            speed,
-            gear: setup.fonts.find("Orbitron", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            figures: WideFigures::default(),
+            label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide: setup.fonts.find("Michroma", 400, false).unwrap_or(wide),
-            tracking,
         };
         Self {
             faces,
@@ -513,9 +497,7 @@ impl Cluster for Gt7CockpitPro {
                 self.own
             } else {
                 Faces {
-                    speed: display,
-                    gear: display,
-                    tracking: None,
+                    figures: WideFigures(Some(display)),
                     ..self.own
                 }
             };
@@ -618,21 +600,6 @@ impl Cluster for Gt7CockpitPro {
 }
 
 impl Gt7CockpitPro {
-    /// The tabular tracking (em) of the speed face at `cap` (`Gt7HoodPro`'s rule).
-    fn tracking(&self, p: &Painter<'_>, cap: f32) -> f32 {
-        if let Some(t) = self.faces.tracking {
-            return t;
-        }
-        let style = TextStyle::new(self.faces.speed, cap);
-        let em = cap / p.fonts().cap_ratio(self.faces.speed).max(0.1);
-        let widest = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
-            .iter()
-            .map(|d| p.measure(d, &style).width)
-            .filter(|w| w.is_finite())
-            .fold(0.0, f32::max);
-        (widest / em.max(1e-3) - TABULAR_CELL_EM).max(0.0)
-    }
-
     /// The static print: the shift marker and the pod's outline, and the arch's rim when the
     /// plate (which carries it as a brushed-steel lip) is missing.
     fn draw_static(&self, p: &mut Painter<'_>, pal: &Palette, rim: bool) {
@@ -845,20 +812,15 @@ impl Gt7CockpitPro {
     /// The speed, its unit, the divider and the gear, each glyph with a black keyline.
     fn draw_readout(&self, p: &mut Painter<'_>, pal: &Palette) {
         let black = pal.roles.oled_black.with_alpha(KEYLINE_ALPHA);
-        let mut speed = TextStyle::new(self.faces.speed, geom::SPEED_CAP)
-            .paint(pal.roles.ink)
-            .tabular()
-            .tracking(self.tracking(p, geom::SPEED_CAP))
-            .align(Align::Right, VAlign::CapTop);
-        speed.weight = SPEED_WEIGHT;
-        let em = geom::SPEED_CAP / p.fonts().cap_ratio(speed.font).max(0.1);
-        let bias = 0.5 * speed.tracking * em;
-        let pos = b([geom::SPEED_RIGHT, geom::SPEED_TOP]) + vec2(bias, 0.0);
-        let value = self.speed.value().clamp(0, 999);
-        keyline(p, |p, d| {
-            p.number(pos + d, value, geom::SPEED_CELLS, &speed.paint(black), None);
+        let edge = Some(Edge {
+            black: pal.roles.oled_black,
+            width: KEYLINE,
+            rings: Keyline::Hard,
         });
-        p.number(pos, value, geom::SPEED_CELLS, &speed, None);
+        let figures = self.faces.figures;
+        let at = b([geom::SPEED_RIGHT, geom::SPEED_TOP]);
+        let value = self.speed.value().clamp(0, 999);
+        figures.number(p, at, value, geom::SPEED_CELLS, geom::SPEED_CAP, pal.roles.ink, edge);
 
         let ink = static_ink(pal.roles.ink);
         let unit = match self.sig.unit {
@@ -883,27 +845,17 @@ impl Gt7CockpitPro {
             Gear::Neutral => pal.roles.ink,
             _ => self.gear.color(pal),
         };
-        let mut style = TextStyle::new(self.faces.gear, geom::GEAR_CAP)
-            .paint(color)
-            .align(Align::Left, VAlign::CapTop);
-        let width = p.measure(label, &style).width;
-        if width > geom::GEAR_MAX_W && width.is_finite() {
-            style.cap = geom::GEAR_CAP * geom::GEAR_MAX_W / width;
+        let mut cap = geom::GEAR_CAP;
+        let mut width = figures.width(p, label, cap);
+        if width > geom::GEAR_MAX_W {
+            cap *= geom::GEAR_MAX_W / width;
+            width = geom::GEAR_MAX_W;
         }
-        let width = finite(width).min(geom::GEAR_MAX_W);
-        let (dy, scale) = self.gear.entry();
         let center = b([geom::GEAR_LEFT, geom::GEAR_TOP]) + vec2(width * 0.5, geom::GEAR_CAP * 0.5);
-        let at = vec2(-width * 0.5, -style.cap * 0.5);
+        let at = vec2(-width * 0.5, -cap * 0.5);
         p.scoped(|p| {
-            // The new gear rises inside the pod, never onto the black under it (frames 42-43).
-            p.clip(br(geom::POD_BOUNDS), 0.0);
-            p.translate(center + vec2(0.0, dy));
-            p.scale(scale);
-            let key = style.paint(black);
-            keyline(p, |p, d| {
-                p.text(at + d, label, &key);
-            });
-            p.text(at, label, &style);
+            p.translate(center);
+            figures.label(p, at, label, cap, color, edge);
         });
     }
 
@@ -955,22 +907,23 @@ impl Gt7CockpitPro {
                     pal.roles.ink,
                 );
                 let label = Gear::Forward(d).label();
-                let mut style = TextStyle::new(self.faces.gear, geom::TILE_CAP)
-                    .paint(pal.roles.ink)
-                    .align(Align::Center, VAlign::CapMiddle);
-                let width = p.measure(label, &style).width;
+                let figures = self.faces.figures;
+                let mut cap = geom::TILE_CAP;
+                let mut width = figures.width(p, label, cap);
                 let room = geom::TILE_FACE[0] - 2.0 * TILE_MARGIN;
-                if width > room && width.is_finite() {
-                    style.cap = geom::TILE_CAP * room / width;
+                if width > room {
+                    cap *= room / width;
+                    width = room;
                 }
                 // The digit keeps the readout's black keyline over the red face (2.0:1 at the
                 // gate without it; panel, HMI/UX).
-                let at = vec2(c.x, c.y + geom::TILE_DIGIT_DY);
-                let key = style.paint(pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
-                keyline(p, |p, d| {
-                    p.text(at + d, label, &key);
-                });
-                p.text(at, label, &style);
+                let edge = Edge {
+                    black: pal.roles.oled_black,
+                    width: KEYLINE,
+                    rings: Keyline::Hard,
+                };
+                let at = vec2(c.x - width * 0.5, c.y + geom::TILE_DIGIT_DY - cap * 0.5);
+                figures.label(p, at, label, cap, pal.roles.ink, Some(edge));
             });
         });
     }

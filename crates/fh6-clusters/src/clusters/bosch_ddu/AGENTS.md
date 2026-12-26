@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560. The module still holds a hood table at 0.68 |
 | Design hat | 3B |
 | Penpot page | `07 · BoschDdu`, `b568ed3f-64cd-806f-8008-fd94834f5850` |
-| Branch and PR | merged by PR 8, PR 47 (race page) and PR 141 (car-aware revs). The rework will be `claude/rework-bosch-ddu` (start card, below); it did not exist on 2026-12-22. The coordinator's `claude/limiter-style` also edits this dash |
+| Branch and PR | merged by PR 8, PR 47 (race page) and PR 141 (car-aware revs). The rework will be `claude/rework-bosch-ddu` (start card, below); it did not exist on 2026-12-22. The coordinator's `claude/limiter-look-strip` (PR 231, 2026-12-22) gives it the limiter look below |
 
 ## Who you are
 
@@ -53,7 +53,7 @@ You send it back when:
 - **Levels:** a part that copies the photo may use the recreation terms once the board's R0 names `ddu10_press.jpg`: print at one level up to 0.75, metal base 0.30, highlight 0.75 through a knee, with Face light, orbit and idle dim. Make a thin figure larger or heavier before brighter. Until that yes, 0.20 and 0.35 hold (Lead · Design, 2026-12-22, rule A). The bevel has its yes: the photo's own levels (item 3 of [TASK.md](TASK.md)).
 - **The glass mirrors nothing.** The screen stays OLED black (orch-motorsport, 2026-12-16, change G).
 - **The housing in the car:** a bonded display on a bolted forged-carbon plate is the reference (Lead · Design, 2026-12-16). The plate and the outer case are orch-scrim's; the DDU's own case is this dash's.
-- **Faces:** Saira Condensed 700 for the gear, regular Saira for rpm, speed and lap times (item 1 of [TASK.md](TASK.md)), Saira Semi Condensed 600 for the other figures, Titillium Web for labels.
+- **Faces:** regular Saira for every figure, 600 for the gear and 500 for the rest; Share Tech Mono, drawn a little heavier and 1.28 times as wide, for the labels: on the photo a letter steps on by its whole height. In a panel's rows a word takes what its value leaves it, at most 1.24.
 
 ## TJX's words on this dash
 
@@ -72,9 +72,9 @@ The unit's own ten lights and the band of its round gauge.
 | Rest | ten dark slots; the band short behind its needle |
 | Build-up | from 0.75 of the shift point the lights come on left to right in three colours, by their groups of 2, 6 and 2; the band fills in the primary colour |
 | Shift | all ten steady in the shift lamp; the band turns white |
-| Limiter | ruled by Lead · Design on 2026-12-22: two beads replace the middle six. The two lights nearest the gear, here the fifth and sixth, turn white-hot, each at most 42 px wide with its glow, and strobe at 10 Hz, breathe at 2 Hz or hold, as the driver chose. The other eight keep the shift lamp, and the gear does not pulse. Built today: the middle six strobe over 218 px, and the gear pulses at 2 Hz |
+| Limiter | eight lights turn the alarm red and hold. The fifth and sixth, nearest the gear, go dark, and in each a soft white light of at most 42 px strobes at 10 Hz, breathes at 2 Hz or stays lit, as the driver chose. The gear stands still (Lead · Design, 2026-12-22, 14:24 UTC) |
 
-In the top gear there is no build-up and no shift cue; the limiter still shows (RL17, note of 2026-12-22). The new limiter picture lands with `claude/limiter-style`, part 2, after its own R0. Board v3 shows the same picture.
+In the top gear there is no build-up and no shift cue; the limiter still shows (RL17, note of 2026-12-22). Board v3 shows the same limiter picture.
 
 ## What must be recognisable
 

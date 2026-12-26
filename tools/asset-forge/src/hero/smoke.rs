@@ -604,7 +604,8 @@ mod tests {
     #[test]
     fn every_proof_builds_its_scene() {
         for name in PROOFS.iter().filter(|n| **n != super::super::film_proof::NAME) {
-            assert!(proof_scene(name).is_some(), "{name}");
+            let (s, _) = proof_scene(name).unwrap_or_else(|| panic!("{name}"));
+            super::super::sound(name, &s.to_json(std::path::Path::new("out"))).unwrap();
         }
         assert!(proof_scene("no_such_proof").is_none());
         let light = lens_proof(true).unwrap().light_pass();

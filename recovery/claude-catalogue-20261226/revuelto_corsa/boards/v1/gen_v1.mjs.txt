@@ -1,0 +1,134 @@
+// RevueltoCorsa board v1 generator (orch-supercar scratch tool, not repo code).
+// Layout from RESEARCH.md 11.6 (direction A "Corsa Letterbox"), cockpit view, four review states.
+import fs from 'node:fs';
+const FONTS = process.argv[2], OUT = process.argv[3];
+const f = n => n.toFixed(1);
+const T = (txt, fam, w, size, col, x, y, anchor = 'middle', extra = '') => `<text x="${f(x)}" y="${f(y)}" font-family="${fam}" font-weight="${w}" font-size="${size}" fill="${col}" text-anchor="${anchor}" dominant-baseline="central" ${extra}>${txt}</text>`;
+const TAB = 'font-variant-numeric="tabular-nums"';
+const RED = '#E2232A', INK = '#F2F2F2', DIMNUM = '#5A5A60', STAT = '#76787C', STAT_DIM = '#4A4E55';
+const ROLE = { go: '#2BE37A', caution: '#FFB020', warning: '#FF2D3A' };
+const LIM = 8700, SHIFT = 8439;
+// Rev arc: chord 1051, sagitta 96, apex (1920, 1550); circle centre below.
+const AR = 1486, ACX = 1920, ACY = 1550 + AR;
+// Real Corsa numeral spacing (Computed from ref_01): x offset as a fraction of the half chord, by thousand.
+const U = [-1.0, -0.926, -0.828, -0.719, -0.592, -0.426, -0.228, 0, 0.281, 0.616, 1.0];
+const uOf = rpm => { const k = Math.max(0, Math.min(10, rpm / 1000)), i = Math.min(9, Math.floor(k)), t = k - i; return U[i] + (U[i + 1] - U[i]) * t; };
+const onArc = (u, dr = 0) => { const x = ACX + 525.5 * u, dx = x - ACX, ang = Math.asin(dx / AR); return [ACX + (AR + dr) * Math.sin(ang), ACY - (AR + dr) * Math.cos(ang), ang]; };
+const arcPath = (u0, u1, dr = 0, n = 60) => { let d = ''; for (let i = 0; i <= n; i++) { const [x, y] = onArc(u0 + (u1 - u0) * i / n, dr); d += (i ? 'L' : 'M') + f(x) + ' ' + f(y); } return d; };
+const BOX = 'M1260 1530H2580L2640 1590V2015L2580 2075H1260L1200 2015V1590Z';   // chamfered letterbox
+
+function defs() {
+  return `<defs>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="glowS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<clipPath id="box"><path d="${BOX}"/></clipPath>
+<radialGradient id="wingLight" cx="1920" cy="1800" r="760" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="#fff" stop-opacity="0.45"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></radialGradient>
+<mask id="honeyMask"><rect x="1200" y="1530" width="1440" height="545" fill="url(#wingLight)"/></mask>
+<linearGradient id="lensOff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A1C20"/><stop offset="1" stop-color="#08090A"/></linearGradient>
+</defs>`;
+}
+function honeycomb() {
+  // flat-top hexagons, pitch 48, wall 3 px, brighter towards the wings (the real soft edge light)
+  const r = 26, w = 1.5 * r, h = Math.sqrt(3) * r; let d = '';
+  for (let col = 0, x = 1190; x < 2660; col++, x += w) {
+    for (let y = 1520 + (col % 2 ? h / 2 : 0); y < 2090; y += h) {
+      let p = ''; for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k; p += (k ? 'L' : 'M') + f(x + r * Math.cos(a)) + ' ' + f(y + r * Math.sin(a)); }
+      d += p + 'Z';
+    }
+  }
+  return `<g clip-path="url(#box)"><g mask="url(#honeyMask)"><path d="${d}" fill="none" stroke="#24242A" stroke-width="3"/></g></g>`;
+}
+function revArc(s) {
+  let g = '';
+  // track (static, dim) and the live fill from 0 to the rpm
+  g += `<path d="${arcPath(-1, 1)}" stroke="${STAT_DIM}" stroke-width="2" fill="none"/>`;
+  g += `<path d="${arcPath(-1, uOf(s.rpm))}" stroke="${INK}" stroke-width="5" fill="none" opacity="0.85"/>`;
+  // red sector: radial hatch from the limiter to the end of the scale
+  let hatch = ''; for (let r = LIM; r <= 10000; r += 50) { const [x0, y0] = onArc(uOf(r), -8), [x1, y1] = onArc(uOf(r), -46); hatch += `M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`; }
+  g += `<path d="${hatch}" stroke="${RED}" stroke-opacity="0.45" stroke-width="2"/>`;
+  // ticks above the numerals: every 100, longer every 1000
+  let tmin = '', tmaj = ''; for (let r = 0; r <= 10000; r += 100) { const maj = r % 1000 === 0; const [x0, y0] = onArc(uOf(r), -2), [x1, y1] = onArc(uOf(r), maj ? -20 : -10); const s2 = `M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`; if (maj) tmaj += s2; else tmin += s2; }
+  g += `<path d="${tmin}" stroke="${STAT_DIM}" stroke-width="1.5"/><path d="${tmaj}" stroke="${STAT}" stroke-width="3"/>`;
+  // numerals ride under the arc, small and dim 0-4, large 5-10, the end in red; the nearest is lit
+  for (let k = 0; k <= 10; k++) {
+    const big = k >= 5, [x, y] = onArc(uOf(k * 1000), big ? -62 : -50), near = Math.abs(k * 1000 - s.rpm) <= 600;
+    const col = k === 10 ? RED : near ? INK : big ? STAT : DIMNUM;
+    g += T(k, 'MI', 400, big ? 50 : 34, col, x, y, 'middle', `font-style="italic"`);
+  }
+  // the live marker at the exact rpm
+  const [mx0, my0] = onArc(uOf(s.rpm), 6), [mx1, my1] = onArc(uOf(s.rpm), -30);
+  g += `<path d="M${f(mx0)} ${f(my0)}L${f(mx1)} ${f(my1)}" stroke="${RED}" stroke-width="10" opacity="0.6" filter="url(#glowS)"/><path d="M${f(mx0)} ${f(my0)}L${f(mx1)} ${f(my1)}" stroke="#FFFFFF" stroke-width="4"/>`;
+  // lit top edge, red, with a V-notch at each end that rises to the corner strips
+  const [lx, ly] = onArc(-1, 28), [rx, ry] = onArc(1, 28);
+  g += `<path d="M1262 1598L${f(lx - 26)} ${f(ly + 20)}L${f(lx)} ${f(ly)}${arcPath(-1, 1, 28).replace('M', 'L')}L${f(rx + 26)} ${f(ry + 20)}L2578 1598" stroke="${RED}" stroke-width="3" fill="none"/>`;
+  g += `<path d="M1262 1598L${f(lx - 26)} ${f(ly + 20)}L${f(lx)} ${f(ly)}${arcPath(-1, 1, 28).replace('M', 'L')}L${f(rx + 26)} ${f(ry + 20)}L2578 1598" stroke="${RED}" stroke-width="8" fill="none" opacity="0.35" filter="url(#glowS)"/>`;
+  return g;
+}
+function yArms(s) {
+  // two arms of 6 cells from (1590,1715) and (2250,1715) down to the crown (1920,1905): the shift strip, outside-in
+  let g = ''; const frac = s.rpm / SHIFT, lim = s.rpm >= LIM - 50;
+  const thr = [0.75, 0.80, 0.85, 0.89, 0.93, 0.97], col = [ROLE.go, ROLE.go, ROLE.caution, ROLE.caution, ROLE.warning, ROLE.warning];
+  for (const side of [-1, 1]) {
+    const x0 = 1920 + side * 330, y0 = 1712, x1 = 1920, y1 = 1918, L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L, ang = Math.atan2(uy, ux) * 180 / Math.PI;
+    for (let i = 0; i < 6; i++) {
+      const t = 4 + i * 63, cx = x0 + ux * (t + 28), cy = y0 + uy * (t + 28), on = lim || frac >= thr[i], c = lim ? '#FFFFFF' : col[i];
+      const rect = `x="${f(cx - 28)}" y="${f(cy - 15)}" width="56" height="30" rx="4" transform="rotate(${f(ang)} ${f(cx)} ${f(cy)})"`;
+      if (on) g += `<rect ${rect} fill="${c}" opacity="0.6" filter="url(#glowS)"/>`;
+      g += `<rect ${rect} fill="${on ? c : 'url(#lensOff)'}" stroke="${on ? '#FFFFFF' : '#2A2D33'}" stroke-opacity="${on ? 0.35 : 1}" stroke-width="1.5"/>`;
+    }
+  }
+  g += `<path d="M1920 1918V1932" stroke="${STAT}" stroke-width="3"/>`;
+  return g;
+}
+function centre(s) {
+  let g = '';
+  const gcol = s.gear === 'R' ? ROLE.warning : s.gear === 'N' ? '#8A8F99' : RED;
+  const gT = (stroke, w, extra) => `<text x="1920" y="1768" font-family="MI" font-size="215" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linejoin="miter" text-anchor="middle" dominant-baseline="central" transform="skewX(-12) translate(${f(1768 * Math.tan(12 * Math.PI / 180))} 0)" ${extra}>${s.gear}</text>`;
+  // the real red outline, with a bright core line so the rank-1 gear passes the 7:1 glance gate (red alone tops out near 4.6:1)
+  g += gT(gcol, 16, 'opacity="0.5" filter="url(#glowS)"') + gT(gcol, 13, '') + gT(s.gear === 'N' ? '#C9CED6' : '#FFE6E8', 5, '');
+  g += T(s.speed, 'SC', 600, 118, INK, 1920, 1988, 'middle', TAB) + T('mph', 'TW', 600, 26, STAT, 2015, 2006, 'start');
+  // mode plate and logo zone
+  g += `<rect x="1850" y="2037" width="140" height="26" rx="13" fill="none" stroke="${RED}" stroke-width="1.5"/>` + T('CORSA', 'TW', 700, 18, RED, 1920, 2050);
+  g += `<rect x="2115" y="2036" width="70" height="28" fill="none" stroke="${STAT_DIM}" stroke-width="1.5" stroke-dasharray="3 4"/>` + T('LOGO', 'B612M', 400, 11, STAT_DIM, 2150, 2050);
+  return g;
+}
+function wings(s) {
+  let g = '';
+  // left wing: G dot in a 120 px ring with the lateral and longitudinal values
+  const gx = 1460, gy = 1860; g += `<circle cx="${gx}" cy="${gy}" r="60" fill="none" stroke="${STAT_DIM}" stroke-width="2"/><circle cx="${gx}" cy="${gy}" r="30" fill="none" stroke="${STAT_DIM}" stroke-width="1"/><path d="M${gx - 60} ${gy}H${gx + 60}M${gx} ${gy - 60}V${gy + 60}" stroke="${STAT_DIM}" stroke-width="1"/>`;
+  g += `<circle cx="${f(gx + s.glat * 40)}" cy="${f(gy - s.glong * 40)}" r="9" fill="${RED}" stroke="#FFFFFF" stroke-width="2"/>`;
+  g += T('G', 'TW', 600, 22, STAT, gx, gy - 82) + T(`${s.gtot.toFixed(1)}`, 'SC', 600, 40, '#E6E6E6', gx + 110, gy, 'start', TAB);
+  // right wing: power value and bar (4-digit fit)
+  g += T('POWER', 'TW', 600, 22, STAT, 2390, 1800) + T(s.power, 'SC', 600, 80, '#E6E6E6', 2400, 1868, 'end', TAB) + T('hp', 'TW', 600, 26, STAT, 2410, 1882, 'start');
+  g += `<rect x="2270" y="1920" width="260" height="10" rx="5" fill="#15171B"/><rect x="2270" y="1920" width="${f(260 * s.pw)}" height="10" rx="5" fill="${INK}"/><rect x="2510" y="1920" width="20" height="10" rx="3" fill="${RED}" opacity="0.6"/>`;
+  // outer bars: throttle (left) and brake (right), white fill with a red end
+  for (const [x, v, lab] of [[1236, s.thr, 'THR'], [2604, s.brk, 'BRK']]) {
+    g += `<rect x="${x - 8}" y="1685" width="16" height="260" rx="4" fill="#121316"/><rect x="${x - 8}" y="${f(1945 - 260 * v)}" width="16" height="${f(260 * v)}" rx="4" fill="${INK}"/><rect x="${x - 8}" y="1685" width="16" height="16" rx="3" fill="${RED}" opacity="0.6"/>`;
+    g += T(lab, 'TW', 600, 18, STAT, x, 1968);
+  }
+  // corner strips: tyre temperature, four steps, slanted 17 degrees
+  for (const [x, sgn, v, lab] of [[1320, 1, s.tyreF, 'FRONT'], [2520, -1, s.tyreR, 'REAR']]) {
+    let st = ''; for (let i = 0; i < 4; i++) { const on = v * 4 > i; st += `<rect x="${x - 60 + i * 31}" y="1614" width="27" height="12" rx="2" fill="${on ? (i === 3 ? RED : '#D8D8DC') : '#1A1B1F'}"/>`; }
+    g += `<g transform="rotate(${-17 * sgn} ${x} 1620)">${st}</g>` + T(lab, 'TW', 600, 16, STAT, x, 1650);
+  }
+  return g;
+}
+const S = {
+  '01_idle':           { rpm: 900,  gear: 'N', speed: 0,   power: '0',   pw: 0,    thr: 0,    brk: 0,    glat: 0,   glong: 0,   gtot: 0.0, tyreF: 0.25, tyreR: 0.25 },
+  '02_mid_cruise':     { rpm: 5200, gear: '4', speed: 118, power: '412', pw: 0.41, thr: 0.45, brk: 0,    glat: 0.3, glong: 0.2, gtot: 0.4, tyreF: 0.5,  tyreR: 0.55 },
+  '03_redline_strobe': { rpm: 8680, gear: '5', speed: 152, power: '1015', pw: 1.0, thr: 1.0,  brk: 0,    glat: 0,   glong: 0.45, gtot: 0.5, tyreF: 0.65, tyreR: 0.75 },
+  '04_drift_braking':  { rpm: 7100, gear: '3', speed: 74,  power: '0',   pw: 0,    thr: 0,    brk: 0.85, glat: 0.9, glong: -1.0, gtot: 1.3, tyreF: 0.85, tyreR: 0.95 },
+};
+const css = [
+  `@font-face{font-family:MI;src:url('file:///${FONTS}/michroma/Michroma-Regular.ttf')}`,
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:TW;src:url('file:///${FONTS}/titillium-web/TitilliumWeb-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:TW;src:url('file:///${FONTS}/titillium-web/TitilliumWeb-Bold.ttf');font-weight:700}`,
+  `@font-face{font-family:B612M;src:url('file:///${FONTS}/b612-mono/B612Mono-Regular.ttf');font-weight:400}`,
+].join('');
+const page = svg => `<!doctype html><html><head><meta charset="utf-8"><style>${css}html,body{margin:0;background:#000}</style></head><body>${svg}</body></html>`;
+for (const [k, s] of Object.entries(S)) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#000"/>${defs()}${honeycomb()}${revArc(s)}${yArms(s)}${wings(s)}${centre(s)}</svg>`;
+  fs.writeFileSync(`${OUT}/${k}.html`, page(svg));
+}
+console.log('ok');

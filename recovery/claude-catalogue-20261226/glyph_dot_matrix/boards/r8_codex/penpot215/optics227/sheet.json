@@ -1,0 +1,282 @@
+[
+ {
+  "key": "yellow_01_rest",
+  "title": "Glyph R8 · Yellow · 01 Rest",
+  "x": 0,
+  "y": 17800,
+  "w": 3840,
+  "h": 2160,
+  "parts": 10,
+  "id": "270fe0da-cd70-80ca-8009-23b98ab8ce96"
+ },
+ {
+  "key": "yellow_02_mid_cruise",
+  "title": "Glyph R8 · Yellow · 02 Cruise",
+  "x": 0,
+  "y": 20120,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23b9c49fa100"
+ },
+ {
+  "key": "yellow_03_build_up",
+  "title": "Glyph R8 · Yellow · 03 Acceleration",
+  "x": 0,
+  "y": 22440,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23b9d9fd6587"
+ },
+ {
+  "key": "yellow_03b_last_before",
+  "title": "Glyph R8 · Yellow · 03b Below shift",
+  "x": 0,
+  "y": 24760,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23b9efd85466"
+ },
+ {
+  "key": "yellow_04_shift",
+  "title": "Glyph R8 · Yellow · 04 Shift",
+  "x": 0,
+  "y": 27080,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23ba0477702b"
+ },
+ {
+  "key": "yellow_05_limiter",
+  "title": "Glyph R8 · Yellow · 05 Limiter on",
+  "x": 0,
+  "y": 29400,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23ba193551bd"
+ },
+ {
+  "key": "yellow_05b_limiter_off",
+  "title": "Glyph R8 · Yellow · 05b Limiter off",
+  "x": 0,
+  "y": 31720,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23ba2e27fdc9"
+ },
+ {
+  "key": "yellow_06_drift",
+  "title": "Glyph R8 · Yellow · 06 Braking",
+  "x": 0,
+  "y": 34040,
+  "w": 3840,
+  "h": 2160,
+  "parts": 10,
+  "id": "270fe0da-cd70-80ca-8009-23ba445cb12f"
+ },
+ {
+  "key": "yellow_07_eighth",
+  "title": "Glyph R8 · Yellow · 07 Eighth",
+  "x": 0,
+  "y": 36360,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23ba5be9afd3"
+ },
+ {
+  "key": "yellow_08_no_cue",
+  "title": "Glyph R8 · Yellow · 08 No cue",
+  "x": 0,
+  "y": 38680,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23ba6eb5cb3e"
+ },
+ {
+  "key": "yellow_09_unlit",
+  "title": "Glyph R8 · Yellow · 09 Power off",
+  "x": 0,
+  "y": 41000,
+  "w": 3840,
+  "h": 2160,
+  "parts": 10,
+  "id": "270fe0da-cd70-80ca-8009-23ba8124c433"
+ },
+ {
+  "key": "amber_01_rest",
+  "title": "Glyph R8 · Amber · 01 Rest",
+  "x": 3990,
+  "y": 17800,
+  "w": 3840,
+  "h": 2160,
+  "parts": 10,
+  "id": "270fe0da-cd70-80ca-8009-23ba944d3960"
+ },
+ {
+  "key": "amber_02_mid_cruise",
+  "title": "Glyph R8 · Amber · 02 Cruise",
+  "x": 3990,
+  "y": 20120,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23baa7f69eb0"
+ },
+ {
+  "key": "amber_03_build_up",
+  "title": "Glyph R8 · Amber · 03 Acceleration",
+  "x": 3990,
+  "y": 22440,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23babab509bf"
+ },
+ {
+  "key": "amber_03b_last_before",
+  "title": "Glyph R8 · Amber · 03b Below shift",
+  "x": 3990,
+  "y": 24760,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bacd7c58a6"
+ },
+ {
+  "key": "amber_04_shift",
+  "title": "Glyph R8 · Amber · 04 Shift",
+  "x": 3990,
+  "y": 27080,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bae1e699fe"
+ },
+ {
+  "key": "amber_05_limiter",
+  "title": "Glyph R8 · Amber · 05 Limiter on",
+  "x": 3990,
+  "y": 29400,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23baf6384ec3"
+ },
+ {
+  "key": "amber_05b_limiter_off",
+  "title": "Glyph R8 · Amber · 05b Limiter off",
+  "x": 3990,
+  "y": 31720,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bb08d548e4"
+ },
+ {
+  "key": "amber_06_drift",
+  "title": "Glyph R8 · Amber · 06 Braking",
+  "x": 3990,
+  "y": 34040,
+  "w": 3840,
+  "h": 2160,
+  "parts": 10,
+  "id": "270fe0da-cd70-80ca-8009-23bb1ab97317"
+ },
+ {
+  "key": "amber_07_eighth",
+  "title": "Glyph R8 · Amber · 07 Eighth",
+  "x": 3990,
+  "y": 36360,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bb2df9aff4"
+ },
+ {
+  "key": "amber_08_no_cue",
+  "title": "Glyph R8 · Amber · 08 No cue",
+  "x": 3990,
+  "y": 38680,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bb4100c9a5"
+ },
+ {
+  "key": "amber_09_unlit",
+  "title": "Glyph R8 · Amber · 09 Power off",
+  "x": 3990,
+  "y": 41000,
+  "w": 3840,
+  "h": 2160,
+  "parts": 10,
+  "id": "270fe0da-cd70-80ca-8009-23bb53511407"
+ },
+ {
+  "key": "review_00",
+  "title": "Glyph R8 · Pull · Frame 00 · 0 mph",
+  "x": 7980,
+  "y": 17800,
+  "w": 3840,
+  "h": 2160,
+  "parts": 10,
+  "id": "270fe0da-cd70-80ca-8009-23bb650f039c"
+ },
+ {
+  "key": "review_18",
+  "title": "Glyph R8 · Pull · Frame 18 · 59 mph",
+  "x": 7980,
+  "y": 20120,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bb77930e64"
+ },
+ {
+  "key": "review_22",
+  "title": "Glyph R8 · Pull · Frame 22 · 75 mph",
+  "x": 7980,
+  "y": 22440,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bb8b63a2e7"
+ },
+ {
+  "key": "review_44",
+  "title": "Glyph R8 · Pull · Frame 44 · 93 mph",
+  "x": 7980,
+  "y": 24760,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bb9e628448"
+ },
+ {
+  "key": "review_45",
+  "title": "Glyph R8 · Pull · Frame 45 · 93 mph",
+  "x": 7980,
+  "y": 27080,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bbb14ae250"
+ },
+ {
+  "key": "review_59",
+  "title": "Glyph R8 · Pull · Frame 59 · 103 mph",
+  "x": 7980,
+  "y": 29400,
+  "w": 3840,
+  "h": 2160,
+  "parts": 11,
+  "id": "270fe0da-cd70-80ca-8009-23bbc4081917"
+ }
+]

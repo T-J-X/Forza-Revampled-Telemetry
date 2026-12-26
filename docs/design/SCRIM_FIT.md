@@ -65,9 +65,9 @@ A plate that would end within 60 px of the screen's bottom edge runs off it with
 | "CarbonFrosted", "CarbonGloss" | the lit carbon plate below |
 | "CarbonShadow" | the frosted plate, with a soft shadow round it on the cabin: 10 px down, sigma 20, black at 0.62. It lifts the plate off the cabin without a dark halo (TJX, 2026-12-22: "Do one also with shadow that's tamw") |
 | "BlackOled" | the outline in plain `#000000`, a screen that is off: no carbon, no edge light |
-| "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 90 px of it (sigma 16), at the same distance all round, the arched lip included. It goes to the kit as one pool (`Pool::Arched`) |
+| "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 90 px of it (sigma 16), at the same distance all round, the arched lip included. It goes to the kit as one pool (`Pool::Arched`). Below 100% it ends at the outline of a car with a fit (§2c) |
 
-"Dome" and "Off" are in the same row. Off, and any finish below 100% opacity, let the car's own dials show: that is the driver's choice.
+"Dome" and "Off" are in the same row. Below 100% opacity the car's display is only dimmed: every finish is then the same plain black with a soft edge (§2c, "Over a dimmed display"). Off covers nothing.
 
 **It stays on the dials**
 - The plate is stored in 4K reference pixels of the screen and drawn in the cluster's local units (`ScrimFit::to_local`), so it stays on the binnacle in the game and follows the cluster in the OSD's live view. The wheel void's pool stays below its lower edge.
@@ -101,8 +101,14 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 **A dash that does not go in** (neither layout reads, or the car has no fit)
 - It keeps its own size and place, on the same stand as in the opening.
 - The plate grows round it (`ScrimFit::holding`): 24 px of plate past the dash's glass or case on every side, room for a fastener in each corner, over the car's dials as before. The lip keeps its height above the screen's bottom unless the dash comes within 30 px of it. So a plate's corners never look out from under a larger dash.
-- Only at 100% opacity with a plate finish. Through a thinner plate or the dome the driver wants to see the car's own dials, so the dash stands on nothing there, as before.
+- Only at 100% opacity with a plate finish.
 - WindshieldHud, a raised head-up dash, floats over the plate and never stands on it.
+
+**Over a dimmed display** (any finish below 100%, and the dome; TJX, 2026-12-22: "sometimes we just dim the original display or dash cluster in place of mine it might need oiled background / housing with some bevel like carbon or other material or it might flow nice without", where "oiled" is read as OLED)
+- The dash keeps its own size and place, and its ground stays under it at full strength, at every opacity: its glass, the glass round its dials, or its own case. A dash that flows well with nothing behind it says so in its row (`Row::bare_when_dimmed`); on the plate it stands on its glass all the same.
+- The cover is plain black with a soft edge (the "SoftShadow" pool). In a car with a fit it ends at the plate's outline, so that no smudge lies on a light cowl (Lead · Design, 2026-12-22): sigma 5, half gone 10 px inside the outline and never closer than 14 px to a dial (a small Plate margin), gone 8 px past the outline. Its corners have a radius of at least 120 px, as a binnacle's hood is arched (on the Subaru's cowl the outline's own corners stood out like ears; Lead · Design, 2026-12-23), and its foot goes 72 px further down, over the lower frame of the car's display (the Alpine's light rim). In a car with no fit it keeps the wide soft end. No carbon and no fasteners, whatever the finish. The dome stays the dome. The shadow behind the cluster (`VoidPoolPct`) is then as strong as under a whole plate.
+- No numeral or hand of the car can be read beside a dash that is narrower than the car's display. So any strength from 1 to 99% is black (`fh6_core::binnacle::dimmed`, 99.9% at the least), and the setting changes nothing one can see there. The stencil knows the binnacle, not each dial in it, so the whole cover gets that black. On the five measured cars the best lit digit keeps at most 1.34:1 through the glance blur at 70% black, 1.06:1 at 90% (the Subaru's sunlit dial can still be read up close) and 1.03:1 at 95%, where its numerals still stood at 5 of 255 levels between a Porsche's bezels. That is how Windows blends for an SDR screen; in HDR mode, which TJX's LG runs in, it blends in linear light, and 95% black leaves 63 of 255 of white (change panel, 2026-12-23).
+- Under a head-up dash the opacity stays the driver's own: nothing stands in front of the display there.
 
 **Its own cover** (`Row::cover`, `own_cover`), drawn while Blocker style is "ClusterOwn". The finish follows the object (Lead · Design, 2026-12-15 to 12-22; TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make"):
 
@@ -110,7 +116,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 |---|---|---|
 | "BlackOled": one pane of black glass over the whole binnacle, with no frame, carbon or fasteners | AMG MBUX Superscreen and Supersport (with their slab on too), Tesla ADAS, Vision Spatial Glass, Liquid Glass, GT7 Cockpit Pro, and a dash without a row yet | a screen, or glass that floats: no edge or lighter rectangle shows where the dash ends |
 | "BlackOled" | Valkyrie LMP1 | its wheel face is carbon itself, and two carbons side by side fight each other |
-| "CarbonFrosted": the bolted plate | Bosch DDU, Retro Cyber, Porsche Analog | a case or five bezels, set into the plate |
+| "CarbonFrosted": the bolted plate | Bosch DDU, Bugatti Tourbillon, Retro Cyber, Porsche Analog | a case, or dials in their own bezels, set into the plate |
 
 - Windshield HUD brings "BlackOled" too: its glass floats in front of the cover, and carbon's flakes would shine through it behind the small print.
 - It counts at any strength, so nothing changes from black to carbon at 99%.
@@ -118,8 +124,8 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 
 **What it stands on** (`Stand`), on a carbon finish. The black finishes need nothing: the dash's light stands on `#000000` as on its own glass.
 - **A pane of black glass** (off pixels) for a dash without a case: 12 px past its outermost mark, corners of 48 px at its own size (at least 26 on the screen).
-- **A pane that follows its dials** for Porsche Analog: 12 px outside each of the five tubes. Round instruments on a tablet look wrong.
-- **Its own case** for Bosch DDU, Valkyrie LMP1 and Retro Cyber (and an AMG MBUX dash with its slab on): a dark gap of 2 px round the outline and a soft shadow below it, on the carbon.
+- **A pane that follows its dials** for Porsche Analog, and for the Bugatti Tourbillon with its outside frame off: 12 px outside each tube or rim. Round instruments on a tablet look wrong.
+- **Its own case** for Bosch DDU, the Bugatti Tourbillon, Valkyrie LMP1 and Retro Cyber (and an AMG MBUX dash with its slab on): a dark gap of 2 px round the outline and a soft shadow below it, on the carbon.
 - The pane's ground chamfer is 3 px wide, bright at the top left (0.19 linear) and dark at the bottom right (0.006), with a glint of at most 0.33 on the short stretch that faces the key. It swings with the plate's light.
 
 **Who goes in where.** Scales on the five measured cars, from the plate the calibration gives them (computed, 2026-12-22; the test `who_goes_in_where_is_what_the_spec_says` holds the table). It goes by the rev counter, which in the Subaru and the Skyline is the smaller of the two large dials. A dash marked `-` needs its compact layout there; until it has one, it stands at its own size and the plate grows round it.
@@ -129,6 +135,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 | AMG MBUX Superscreen | 0.76 | 0.92 | 0.89 | 0.83 | 0.83 | - (0.44) |
 | AMG MBUX Supersport | 0.78 | 0.80 | - (0.77) | 0.84 | - (0.71) | - (0.38) |
 | Bosch DDU | 0.60 | 0.97 | 0.99 | 0.81 | 1.00 | 0.70 |
+| Bugatti Tourbillon | 1.00 | 1.00 | 1.00 | - (0.84) | 1.00 | - (0.56) |
 | GT7 Cockpit Pro | 0.98 | - (0.87) | - (0.84) | - (0.87) | - (0.78) | - (0.41) |
 | Liquid Glass | 1.00 | - (0.82) | - (0.79) | - (0.74) | - (0.73) | - (0.39) |
 | Porsche Analog | 1.00 | - (0.79) | - (0.76) | - (0.87) | - (0.71) | - (0.38) |

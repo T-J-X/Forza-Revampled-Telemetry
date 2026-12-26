@@ -1,0 +1,178 @@
+[
+  {
+    "key": "01-on",
+    "state": "01_rest",
+    "mode": "on",
+    "title": "Tourbillon 3.0a · 01 Idle · Aluminium",
+    "x": 0,
+    "y": 43000,
+    "w": 1440,
+    "h": 560,
+    "parts": 11
+  },
+  {
+    "key": "01-off",
+    "state": "01_rest",
+    "mode": "off",
+    "title": "Tourbillon 3.0a · 01 Idle · Open dials",
+    "x": 1580,
+    "y": 43000,
+    "w": 1440,
+    "h": 560,
+    "parts": 11
+  },
+  {
+    "key": "02-on",
+    "state": "02_mid_cruise",
+    "mode": "on",
+    "title": "Tourbillon 3.0a · 02 Cruise · Aluminium",
+    "x": 0,
+    "y": 43720,
+    "w": 1440,
+    "h": 560,
+    "parts": 11
+  },
+  {
+    "key": "02-off",
+    "state": "02_mid_cruise",
+    "mode": "off",
+    "title": "Tourbillon 3.0a · 02 Cruise · Open dials",
+    "x": 1580,
+    "y": 43720,
+    "w": 1440,
+    "h": 560,
+    "parts": 11
+  },
+  {
+    "key": "03-on",
+    "state": "03_build_up",
+    "mode": "on",
+    "title": "Tourbillon 3.0a · 03 Build-up · Aluminium",
+    "x": 0,
+    "y": 44440,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "03-off",
+    "state": "03_build_up",
+    "mode": "off",
+    "title": "Tourbillon 3.0a · 03 Build-up · Open dials",
+    "x": 1580,
+    "y": 44440,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "04-on",
+    "state": "03b_last_before",
+    "mode": "on",
+    "title": "Tourbillon 3.0a · 04 Before shift · Aluminium",
+    "x": 0,
+    "y": 45160,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "04-off",
+    "state": "03b_last_before",
+    "mode": "off",
+    "title": "Tourbillon 3.0a · 04 Before shift · Open dials",
+    "x": 1580,
+    "y": 45160,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "05-on",
+    "state": "04_shift",
+    "mode": "on",
+    "title": "Tourbillon 3.0a · 05 Shift · Aluminium",
+    "x": 0,
+    "y": 45880,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "05-off",
+    "state": "04_shift",
+    "mode": "off",
+    "title": "Tourbillon 3.0a · 05 Shift · Open dials",
+    "x": 1580,
+    "y": 45880,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "06-on",
+    "state": "05_limiter",
+    "mode": "on",
+    "title": "Tourbillon 3.0a · 06 Limiter on · Aluminium",
+    "x": 0,
+    "y": 46600,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "06-off",
+    "state": "05_limiter",
+    "mode": "off",
+    "title": "Tourbillon 3.0a · 06 Limiter on · Open dials",
+    "x": 1580,
+    "y": 46600,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "07-on",
+    "state": "05b_limiter_off",
+    "mode": "on",
+    "title": "Tourbillon 3.0a · 07 Limiter off · Aluminium",
+    "x": 0,
+    "y": 47320,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "07-off",
+    "state": "05b_limiter_off",
+    "mode": "off",
+    "title": "Tourbillon 3.0a · 07 Limiter off · Open dials",
+    "x": 1580,
+    "y": 47320,
+    "w": 1440,
+    "h": 560,
+    "parts": 12
+  },
+  {
+    "key": "08-on",
+    "state": "06_drift",
+    "mode": "on",
+    "title": "Tourbillon 3.0a · 08 Drift · Aluminium",
+    "x": 0,
+    "y": 48040,
+    "w": 1440,
+    "h": 560,
+    "parts": 11
+  },
+  {
+    "key": "08-off",
+    "state": "06_drift",
+    "mode": "off",
+    "title": "Tourbillon 3.0a · 08 Drift · Open dials",
+    "x": 1580,
+    "y": 48040,
+    "w": 1440,
+    "h": 560,
+    "parts": 11
+  }
+]
