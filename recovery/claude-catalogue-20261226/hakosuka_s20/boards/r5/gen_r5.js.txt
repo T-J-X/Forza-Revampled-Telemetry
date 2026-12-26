@@ -1,0 +1,240 @@
+// HakosukaS20 board R5 generator (scratch only, not in the repo). Writes 4K SVG + HTML per state.
+// Geometry: Lead · Design 12-16 ruling (mouth ~1.44x face, 62 px glossy throat, chrome ring at
+// the bottom of the throat, jewel row removed; rev limiter = lit red zone + needle, steady gear
+// cue, one <=42 px period telltale in the tach face at the red zone).
+const fs = require('fs');
+const out = process.argv[2];
+const F2 = (v) => v.toFixed(2);
+const rad = (d) => (d * Math.PI) / 180;
+const pol = (cx, cy, r, a) => [cx + r * Math.sin(rad(a)), cy - r * Math.cos(rad(a))];
+
+// layout (4K px)
+const CY = 1815;
+const BIG = { M: 248, F: 172 };
+const SMALL = { M: 80, F: 55 };
+const K = BIG.F / 210; // R4 face r210 -> R5 r172: print scale
+const KS = SMALL.F / 75;
+const TACH = [1612, CY], SPEEDO = [2228, CY];
+const SM = [[1280, 1735], [1280, 1895], [2560, 1735], [2560, 1895]];
+const BAY = { x: 1864, y: 1683, w: 112, h: 224 };
+const INK = '#7A7A76', NEEDLE = '#DB8D04';
+
+const STATES = {
+  '01_idle': { rpm: 850, kmh: 0, gear: 'N', odo: '04512', small: [0, -20, -10, 16], g: 0, brake: false },
+  '02_mid_cruise': { rpm: 4300, kmh: 118, gear: '4', odo: '04524', small: [10.8, 4.5, 0, 16.2], g: 0, brake: false },
+  '02b_shift_point': { rpm: 7500, kmh: 168, gear: '4', odo: '04531', small: [24, 28, 9, 15], g: 0.1, brake: false, shift: true },
+  '03_redline_strobe': { rpm: 9750, kmh: 214, gear: '5', odo: '04539', small: [27, 31.5, 10.8, 14.4], g: 0.2, brake: false, shift: true, lim: true, strobe: 'on' },
+  '03c_redline_strobe_offphase': { rpm: 9750, kmh: 214, gear: '5', odo: '04539', small: [27, 31.5, 10.8, 14.4], g: 0.2, brake: false, shift: true, lim: true, strobe: 'off' },
+  '03b_redline_limiter_off': { rpm: 9750, kmh: 214, gear: '5', odo: '04539', small: [27, 31.5, 10.8, 14.4], g: 0.2, brake: false, shift: true, lim: true, strobe: 'disabled' },
+  '04_drift_braking': { rpm: 6400, kmh: 96, gear: '3', odo: '04546', small: [-31.5, -9, 28.8, 12.6], g: -0.9, brake: true },
+};
+
+function defs() {
+  return `<defs>
+<radialGradient id="hood" cx="0.5" cy="0.35" r="0.6"><stop offset="0.8" stop-color="#000"/><stop offset="1" stop-color="#0E0E0D"/></radialGradient>
+<linearGradient id="lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A38"/><stop offset="0.45" stop-color="#1C1C1B"/><stop offset="1" stop-color="#070707"/></linearGradient>
+<linearGradient id="ringMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#74746F"/><stop offset="0.5" stop-color="#4A4A47"/><stop offset="1" stop-color="#1E1E1D"/></linearGradient>
+<linearGradient id="hoodShadow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.5"/><stop offset="0.025" stop-color="#000" stop-opacity="0.1"/><stop offset="0.045" stop-color="#000" stop-opacity="0"/></linearGradient>
+<linearGradient id="drumShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.5"/><stop offset="0.14" stop-color="#000" stop-opacity="0.05"/><stop offset="0.86" stop-color="#000" stop-opacity="0.05"/><stop offset="1" stop-color="#000" stop-opacity="0.5"/></linearGradient>
+<radialGradient id="jewelOff" cx="0.45" cy="0.4" r="0.6"><stop offset="0" stop-color="#2A2724"/><stop offset="1" stop-color="#0E0D0C"/></radialGradient>
+<radialGradient id="jewelOn" cx="0.45" cy="0.42" r="0.6"><stop offset="0" stop-color="#FFFDF4"/><stop offset="0.55" stop-color="#FFE7B8"/><stop offset="1" stop-color="#E9A65A"/></radialGradient>
+<filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="soft" x="-0.5" y="-0.5" width="2" height="2"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="soft2" x="-0.5" y="-0.5" width="2" height="2"><feGaussianBlur stdDeviation="2"/></filter>
+<filter id="zoneGlow" x="-0.5" y="-0.5" width="2" height="2"><feGaussianBlur stdDeviation="9"/></filter>
+<clipPath id="gearClip"><rect x="${BAY.x + 6}" y="${BAY.y + 6}" width="${BAY.w - 12}" height="${BAY.h - 12}"/></clipPath>
+</defs>`;
+}
+
+// throat: glossy black PVC tube wall from the lip down to the chrome ring at the face
+function throatGrad(id, cx, cy, rIn, rOut) {
+  const o = (rIn / rOut).toFixed(3);
+  return `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${rOut}"><stop offset="${o}" stop-color="#020202"/><stop offset="${(0.5 + o / 2).toFixed(3)}" stop-color="#070707"/><stop offset="0.94" stop-color="#101010"/><stop offset="1" stop-color="#151514"/></radialGradient>`;
+}
+
+function arc(cx, cy, r, a0, a1) {
+  const [x0, y0] = pol(cx, cy, r, a0), [x1, y1] = pol(cx, cy, r, a1);
+  return `M${F2(x0)},${F2(y0)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${F2(x1)},${F2(y1)}`;
+}
+
+function cowl(id, cx, cy, M, F, s, g) {
+  const lipW = Math.max(4, Math.round(M * 0.05)), ring = Math.max(2, Math.round(M * 0.016));
+  const rOut = M - lipW, rIn = F + ring;
+  const mid = (rOut + rIn) / 2, band = rOut - rIn;
+  const swing = -40 + g * 28; // reflection arc centre, swings with lateral G
+  let o = `<defs>${throatGrad('th' + id, cx, cy, rIn, rOut)}</defs>`;
+  o += `<circle cx="${cx}" cy="${cy}" r="${M + 6}" fill="url(#hood)"/>`;
+  // rolled PVC mouth
+  o += `<circle cx="${cx}" cy="${cy}" r="${M - lipW / 2}" fill="none" stroke="url(#lip)" stroke-width="${lipW}"/>`;
+  o += `<path d="${arc(cx, cy, M - lipW * 0.45, swing - 55, swing + 55)}" fill="none" stroke="#FFF" stroke-opacity="0.10" stroke-width="${Math.max(1.5, lipW * 0.3)}" stroke-linecap="round" filter="url(#soft2)"/>`;
+  // the tube wall
+  o += `<circle cx="${cx}" cy="${cy}" r="${rOut}" fill="url(#th${id})"/>`;
+  // one broad soft reflection arc on the glossy wall, darkening toward the face
+  o += `<path d="${arc(cx, cy, mid + band * 0.18, swing - 50, swing + 50)}" fill="none" stroke="#FFF" stroke-opacity="0.085" stroke-width="${F2(band * 0.42)}" stroke-linecap="round" filter="url(#soft)"/>`;
+  o += `<path d="${arc(cx, cy, mid + band * 0.22, swing - 32, swing + 32)}" fill="none" stroke="#FFF" stroke-opacity="0.07" stroke-width="${F2(Math.max(2, band * 0.09))}" stroke-linecap="round" filter="url(#soft2)"/>`;
+  o += `<path d="${arc(cx, cy, mid - band * 0.25, swing + 130, swing + 200)}" fill="none" stroke="#FFF" stroke-opacity="0.03" stroke-width="${F2(band * 0.3)}" stroke-linecap="round" filter="url(#soft)"/>`;
+  // chrome ring at the bottom of the throat, round the face
+  o += `<circle cx="${cx}" cy="${cy}" r="${F + ring / 2}" fill="none" stroke="url(#ringMetal)" stroke-width="${ring}"/>`;
+  o += `<path d="${arc(cx, cy, F + ring / 2, swing - 30, swing + 30)}" fill="none" stroke="#FFF" stroke-opacity="0.18" stroke-width="${F2(ring * 0.6)}" stroke-linecap="round"/>`;
+  o += `<circle cx="${cx}" cy="${cy}" r="${F}" fill="#0A0A0A"/>`;
+  return o;
+}
+function faceShadow(cx, cy, F) {
+  return `<circle cx="${cx}" cy="${cy}" r="${F}" fill="url(#hoodShadow)"/>`;
+}
+
+function line(x1, y1, x2, y2, c, w, extra = '') {
+  return `<line x1="${F2(x1)}" y1="${F2(y1)}" x2="${F2(x2)}" y2="${F2(y2)}" stroke="${c}" stroke-width="${w}"${extra}/>`;
+}
+function text(x, y, s, size, weight = 700, fill = INK, extra = '') {
+  return `<text x="${F2(x)}" y="${F2(y)}" font-family="Barlow Condensed" font-weight="${weight}" font-size="${F2(size)}" fill="${fill}" text-anchor="middle"${extra}>${s}</text>`;
+}
+function needle(cx, cy, a, len, tail, w, hub) {
+  const [tx, ty] = pol(cx, cy, len, a), [bx, by] = pol(cx, cy, -tail, a);
+  let o = line(bx + 3, by + 4, tx + 3, ty + 4, '#000', w + 2, ' stroke-opacity="0.45" stroke-linecap="round"');
+  o += line(bx, by, tx, ty, NEEDLE, w, ' stroke-linecap="round"');
+  o += `<circle cx="${cx}" cy="${cy}" r="${hub}" fill="url(#ringMetal)"/><circle cx="${cx}" cy="${cy}" r="${F2(hub * 0.83)}" fill="#101011"/><circle cx="${F2(cx - hub * 0.3)}" cy="${F2(cy - hub * 0.35)}" r="${F2(hub * 0.25)}" fill="#FFF" fill-opacity="0.06"/>`;
+  return o;
+}
+function band(cx, cy, r0, r1, a0, a1, fill, extra = '') {
+  const [p0x, p0y] = pol(cx, cy, r1, a0), [p1x, p1y] = pol(cx, cy, r1, a1);
+  const [q1x, q1y] = pol(cx, cy, r0, a1), [q0x, q0y] = pol(cx, cy, r0, a0);
+  const lg = a1 - a0 > 180 ? 1 : 0;
+  return `<path d="M${F2(p0x)},${F2(p0y)} A${r1} ${r1} 0 ${lg} 1 ${F2(p1x)},${F2(p1y)} L${F2(q1x)},${F2(q1y)} A${r0} ${r0} 0 ${lg} 0 ${F2(q0x)},${F2(q0y)} Z" fill="${fill}"${extra}/>`;
+}
+
+function tach(st) {
+  const [cx, cy] = TACH, F = BIG.F;
+  const ang = (r) => -125 + (r / 10000) * 250;
+  let o = cowl('t', cx, cy, BIG.M, F, K, st.g);
+  // red zone 7500..10000 (and yellow 7000..7500): printed, lit by the dial lamps as revs climb
+  const r0 = 120 * K, r1 = 140 * K;
+  o += band(cx, cy, r0, r1, ang(7000), ang(7500), '#807000');
+  o += band(cx, cy, r0, r1, ang(7500), ang(10000), '#8A1E22');
+  const warm = st.lim ? 1 : Math.max(0, Math.min(0.6, (st.rpm - 6500) / 2500));
+  if (warm > 0) {
+    o += band(cx, cy, r0 - 3, r1 + 3, ang(7500), ang(10000), '#FF5A2A', ` fill-opacity="${F2(0.18 + 0.32 * warm)}" filter="url(#zoneGlow)"`);
+    o += band(cx, cy, r0, r1, ang(7500), ang(10000), '#C8402E', ` fill-opacity="${F2(0.55 * warm)}"`);
+  }
+  for (let i = 0; i <= 20; i++) {
+    const a = ang(i * 500), major = i % 2 === 0;
+    const [x0, y0] = pol(cx, cy, (major ? 140 : 150) * K, a), [x1, y1] = pol(cx, cy, 162 * K, a);
+    o += line(x1, y1, x0, y0, INK, major ? 5 * K : 3 * K);
+  }
+  for (let i = 0; i <= 10; i++) {
+    const [x, y] = pol(cx, cy, 150, ang(i * 1000));
+    o += text(x, y + 16, String(i * 10), 47);
+  }
+  o += text(cx, cy + 64 * K, 'X100', 26 * K, 400, INK, ' letter-spacing="1"');
+  o += text(cx, cy + 98 * K, 'RPM', 30 * K, 500, INK, ' letter-spacing="1"');
+  // BRAKE / BEAM telltales (period)
+  o += text(cx - 44 * K, cy + 126 * K, 'BRAKE', 15 * K, 600, INK, ' letter-spacing="0.5"');
+  o += `<circle cx="${F2(cx - 44 * K)}" cy="${F2(cy + 140 * K)}" r="${F2(10 * K)}" fill="#AD0306" fill-opacity="${st.brake ? 1 : 0.35}"/>`;
+  if (st.brake) o += `<circle cx="${F2(cx - 44 * K)}" cy="${F2(cy + 140 * K)}" r="${F2(15 * K)}" fill="#AD0306" fill-opacity="0.35" filter="url(#glow)"/>`;
+  o += text(cx + 44 * K, cy + 126 * K, 'BEAM', 15 * K, 600, INK, ' letter-spacing="0.5"');
+  o += `<circle cx="${F2(cx + 44 * K)}" cy="${F2(cy + 140 * K)}" r="${F2(10 * K)}" fill="#025696" fill-opacity="0.35"/>`;
+  // mounting screws
+  o += `<circle cx="${F2(cx - 107 * K)}" cy="${cy}" r="${F2(5 * K)}" fill="#3A3A3A"/><circle cx="${F2(cx + 107 * K)}" cy="${cy}" r="${F2(5 * K)}" fill="#3A3A3A"/>`;
+  // the one strobe: a 36 px period jewel telltale at the red zone (bulb-warm, never saturated red)
+  const [jx, jy] = pol(cx, cy, 80, 70);
+  o += `<circle cx="${F2(jx)}" cy="${F2(jy)}" r="18" fill="url(#ringMetal)"/>`;
+  if (st.strobe === 'on') {
+    o += `<circle cx="${F2(jx)}" cy="${F2(jy)}" r="14" fill="url(#jewelOn)"/>`;
+  } else if (st.strobe === 'disabled') {
+    o += `<circle cx="${F2(jx)}" cy="${F2(jy)}" r="14" fill="url(#jewelOff)"/>`;
+    o += `<circle cx="${F2(jx)}" cy="${F2(jy)}" r="14" fill="url(#jewelOn)" fill-opacity="0.18"/>`;
+  } else {
+    o += `<circle cx="${F2(jx)}" cy="${F2(jy)}" r="14" fill="url(#jewelOff)"/>`;
+    o += `<path d="M${F2(jx - 5)},${F2(jy - 4)} l5,-5 l5,5 l-5,5 z" fill="#FFF" fill-opacity="0.07"/>`;
+  }
+  o += text(jx - 38, jy + 5, 'REV', 13, 600, INK, ' letter-spacing="0.5"');
+  o += faceShadow(cx, cy, F);
+  o += needle(cx, cy, ang(st.rpm), 165 * K, 22 * K, 5 * K + 0.9, 24 * K);
+  return o;
+}
+
+function speedo(st) {
+  const [cx, cy] = SPEEDO, F = BIG.F;
+  const ang = (v) => -135 + (v / 240) * 270;
+  let o = cowl('s', cx, cy, BIG.M, F, K, st.g);
+  for (let v = 100; v < 240; v += 10) {
+    o += band(cx, cy, 120 * K, 140 * K, ang(v) + 0.5, ang(v + 10) - 0.5, v < 190 ? '#807000' : '#8A1E22');
+  }
+  for (let i = 0; i <= 24; i++) {
+    const a = ang(i * 10), major = i % 2 === 0;
+    const [x0, y0] = pol(cx, cy, (major ? 140 : 150) * K, a), [x1, y1] = pol(cx, cy, 162 * K, a);
+    o += line(x1, y1, x0, y0, INK, major ? 5 * K : 3 * K);
+  }
+  for (let v = 0; v <= 240; v += 20) {
+    const [x, y] = pol(cx, cy, 150, ang(v));
+    o += text(x, y + 15, String(v), 43);
+  }
+  // odometer drums
+  const ow = 164 * K, oh = 52 * K, ox = cx - ow / 2, oy = cy + 60 * K;
+  o += `<rect x="${F2(ox)}" y="${F2(oy)}" width="${F2(ow)}" height="${F2(oh)}" rx="${F2(4 * K)}" fill="url(#ringMetal)"/>`;
+  const wx = ox + 4 * K, wy = oy + 4 * K, ww = ow - 8 * K, wh = oh - 8 * K;
+  o += `<rect x="${F2(wx)}" y="${F2(wy)}" width="${F2(ww)}" height="${F2(wh)}" fill="#0C0C0C"/>`;
+  const dw = ww / 5;
+  for (let i = 0; i < 5; i++) {
+    const x = wx + i * dw;
+    o += `<rect x="${F2(x + 2 * K)}" y="${F2(wy)}" width="${F2(dw - 4 * K)}" height="${F2(wh)}" fill="#030303"/>`;
+    o += text(x + dw / 2, wy + wh * 0.75, st.odo[i], 42.78 * K, 600, '#FFFFFF');
+    if (i) o += line(x, wy, x, wy + wh, '#000', 3 * K);
+  }
+  o += `<rect x="${F2(wx)}" y="${F2(wy)}" width="${F2(ww)}" height="${F2(wh)}" fill="url(#drumShade)"/>`;
+  o += text(cx, cy + 150 * K, 'Km/h', 38 * K, 700, INK, ' letter-spacing="2"');
+  o += text(cx, cy + 174 * K, 'CHG', 12 * K, 500);
+  o += `<circle cx="${cx}" cy="${F2(cy + 186 * K)}" r="${F2(8 * K)}" fill="#AD0306" fill-opacity="0.35"/>`;
+  o += faceShadow(cx, cy, F);
+  o += needle(cx, cy, ang(st.kmh), 165 * K, 22 * K, 5 * K + 0.9, 24 * K);
+  return o;
+}
+
+function small(i, st) {
+  const [cx, cy] = SM[i], F = SMALL.F;
+  const labels = [['−', '0', '+', 'AMP'], ['0', '3', '6', 'OIL'], ['50', '90', '130', 'TEMP'], ['E', '½', 'F', 'FUEL']][i];
+  let o = cowl('m' + i, cx, cy, SMALL.M, F, KS, st.g);
+  const px = cx, py = cy + 30 * KS;
+  for (let k = -2; k <= 2; k++) {
+    const a = k * 22.5, major = k % 2 === 0;
+    const [x0, y0] = pol(px, py, (major ? 78 : 84) * KS, a), [x1, y1] = pol(px, py, (major ? 92 : 86) * KS, a);
+    o += line(x0, y0, x1, y1, INK, (major ? 4 : 2.5) * KS);
+  }
+  [-45, 0, 45].forEach((a, k) => {
+    const [x, y] = pol(px, py, 62 * KS, a);
+    o += text(x, y + 2, labels[k], 22 * KS, 500);
+  });
+  o += `<rect x="${F2(cx - 30 * KS)}" y="${F2(cy + 46 * KS)}" width="${F2(60 * KS)}" height="${F2(20 * KS)}" rx="3" fill="#161616" stroke="#2E2E2C" stroke-width="1"/>`;
+  o += text(cx, cy + 62 * KS, labels[3], 16 * KS, 600, INK, ' letter-spacing="2"');
+  o += faceShadow(cx, cy, F);
+  o += needle(px, py, st.small[i], 86 * KS, 0, 5 * KS + 0.6, 9 * KS);
+  return o;
+}
+
+function gear(st) {
+  let o = `<rect x="${BAY.x}" y="${BAY.y}" width="${BAY.w}" height="${BAY.h}" rx="6" fill="url(#ringMetal)"/>`;
+  const shift = !!st.shift; // RL20: steady shift cue at the gear, bulb-warm backlight
+  o += `<rect x="${BAY.x + 6}" y="${BAY.y + 6}" width="${BAY.w - 12}" height="${BAY.h - 12}" fill="${shift ? '#1C140A' : '#101010'}"/>`;
+  const seq = ['N', '1', '2', '3', '4', '5', '6'];
+  const idx = seq.indexOf(st.gear);
+  const cx = BAY.x + BAY.w / 2, base = BAY.y + 189;
+  const col = shift ? '#FFD59A' : '#F6F6F6';
+  o += `<g clip-path="url(#gearClip)">`;
+  if (idx > 0) o += text(cx, base - 177, seq[idx - 1], 200, 500, '#F6F6F6', ' fill-opacity="0.3"');
+  if (shift) o += text(cx, base, st.gear, 200, 500, '#FFB25A', ' fill-opacity="0.55" filter="url(#glow)"');
+  o += text(cx, base, st.gear, 200, 500, col);
+  if (idx < seq.length - 1) o += text(cx, base + 177, seq[idx + 1], 200, 500, '#F6F6F6', ' fill-opacity="0.3"');
+  o += `</g><rect x="${BAY.x + 6}" y="${BAY.y + 6}" width="${BAY.w - 12}" height="${BAY.h - 12}" fill="url(#drumShade)"/>`;
+  return o;
+}
+
+for (const [name, st] of Object.entries(STATES)) {
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">${defs()}<rect width="3840" height="2160" fill="#000"/>`;
+  svg += tach(st) + speedo(st) + gear(st);
+  for (let i = 0; i < 4; i++) svg += small(i, st);
+  svg += `</svg>`;
+  fs.writeFileSync(`${out}/${name}.svg`, svg);
+  const head = `<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&display=block" rel="stylesheet"><style>html,body{margin:0;background:#000;overflow:hidden}</style></head><body>`;
+  fs.writeFileSync(`${out}/${name}.html`, head + svg + `</body></html>`);
+}
+console.log('ok', Object.keys(STATES).length);

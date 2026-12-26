@@ -1,0 +1,16 @@
+from PIL import Image, ImageDraw, ImageFont
+R="D:/FH6/dashes/hakosuka_s20/"; f=ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf",22); C=480; z=C/370
+def cell(im,cx,cy,k): return im.convert("RGB").transform((C,C),Image.AFFINE,(1/k,0,cx-C/2/k,0,1/k,cy-C/2/k),Image.BICUBIC) if k>=1 else im.convert("RGB").crop((int(cx-C/2/k),int(cy-C/2/k),int(cx+C/2/k),int(cy+C/2/k))).resize((C,C),Image.LANCZOS)
+r20=Image.open(R+"references/ref_20_pivot_repro_late_10k_orange_needle.jpg"); r13=Image.open(R+"references/ref_13_kpgc10_001445_speedo_closeup_rm.webp"); r21=Image.open("t_ref21_speedo.png")
+r5=Image.open("r5_vr.png"); r6=Image.open("b/05_kmh.png")
+def big(im,x,y,w,k=4): return im.convert("RGB").crop((x,y,x+w,y+w)).resize((C,C),Image.LANCZOS)
+rows=[[("the car's rev counter (ref_20)",cell(r20,959.5,958.5,z*110/491)),("r5",cell(r5,1612,1815,z)),("r6",cell(r6,1610,1815,z)),("r6 at 4x",big(r6,1688,1740,120))],
+ [("the car's speedometer (ref_13)",cell(r13,1118,730,z*110/350)),("the same binnacle, 2000GT (ref_21)",cell(r21,588,693,z*110/311)),("r5",cell(r5,2228,1815,z)),("r6, the km/h face",cell(r6,2230,1815,z))]]
+S=Image.new("RGB",(4*C+30,2*(C+36)),(38,40,46)); d=ImageDraw.Draw(S)
+for j,row in enumerate(rows):
+    for i,(t,im) in enumerate(row): x,y=i*(C+10),j*(C+36); d.text((x+6,y+4),t,font=f,fill=(235,235,235)); S.paste(im,(x,y+36))
+S.save("v_proof.png")
+S=Image.new("RGB",(4*520+30,556),(38,40,46)); d=ImageDraw.Draw(S)
+for i,(n,t) in enumerate([("02_cruise","mph (drives with this)"),("05_kmh","km/h, as on the car"),("06_mph_double","mph doubled, over 160 mph"),("07_kmh_double","km/h doubled, over 240 km/h")]):
+    x=i*530; d.text((x+6,4),t,font=f,fill=(235,235,235)); S.paste(Image.open(f"b/{n}.png").crop((1970,1555,2490,2075)),(x,36))
+S.save("v_faces.png")

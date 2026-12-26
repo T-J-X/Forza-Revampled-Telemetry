@@ -1,0 +1,231 @@
+# Tracker status, 2026-12-23 03:49 UTC
+Written by pm.js from the same snapshot as the tracker page (https://claude.ai/artifact/UZH8Z3NNJ4sFGJ1pegqudk). 55 checks, 38 clean, 17 problems (3 to act on now).
+
+Main: origin/main d92c29bb. Dashes: 11 merged, 17 building (0 working, 7 paused), 46 not started. Chats: 80 open, 0 working.
+Usage: weekly 100%, +3.3%/h; reset 2026-12-29 13:00 UTC.
+PC: RAM 6.2 of 31.7 GB free; C: 184.8, D: 145.8, E: 213.7 GB free; CPU 5%; 107 Claude processes (11.8 GB), 0 rustc/cargo.
+Runpod: $14.06 of $50 spent. Penpot: 0 writers connected, 4 held. Queues: local GPU 0, cloud 0, Penpot 0, build 0 waiting.
+
+## Numbers since 2026-12-22 13:00 UTC
+- Dashes merged in this allowance: 0 (goal 4). With Codex since 12-22: 0 of 8 by 12-29 (Claude 0, Codex 0). Shared code merged, counted apart: 44 branches
+- Points an hour: 7 (goal about 6)
+- Boards that pass at the first try: 100% (23 of 23) (goal 80%)
+- Plates that come back: 20% (7 of 35) (goal 25% or less)
+- Load on the graphics card while its line was held: 24% (goal 50%)
+
+## Waits on TJX
+- nothing
+
+## Problems and drift
+- [ACT] Chats: Build AmgMbuxClassic dash stopped 57 min ago: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits. A message starts it again. (for: Lead · TJX desk)
+- [ACT] Chats: Build RattrapanteSector dash stopped 56 min ago: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits. A message starts it again. (for: Lead · TJX desk)
+- [ACT] Chats: Lead · Tracking stopped 41 min ago: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits. A message starts it again. (for: Lead · TJX desk)
+- [check] Catalog: docs/TELEMETRY_USAGE_MATRIX.md says "Ten dashes have their own code" but 11 are marked done on main. (for: Coordinator)
+- [check] Chats: Build FaradayMandala dash has waited 1.1 h for an answer: wait for the weekly allowance reset on 29 Dec 13:00 UTC, or raise the usage limit (for: Lead · TJX desk)
+- [check] Dash chats: "Tools · Penpot" has written to claude/project-thread-jqvmgb, the branch of DriftGlass, whose own chat is "Build DriftGlass dash". Two chats on one dash branch overwrite each other. (for: Coordinator)
+- [check] Ledger: Gt7CockpitPro is done on main but is not in the ledger's done list. (for: Coordinator)
+- [check] Ledger: Gt7CockpitPro is merged but the ledger still holds it as a bound build (session, worktree and target not released). (for: Coordinator)
+- [check] Ledger: The ledger's pull request numbers are wrong or missing for AmgOneF1 (#120, ledger has #56). (for: Coordinator)
+- [check] Orchestrators: 4 times. orch-supercar's status file has 100 lines; the briefing asks for under 40. The others: orch-github-long, orch-liquid-glass-long, none. (for: Orchestrator · Supercar)
+- [check] Sidebar: 20 times. "Build ZNismoSport dash" is filed under no section; it belongs in "N · Retro". The others: ArNavWayfinder, HarmonographDrive, SynthwaveOutrun, F35HelmetHmd, EvaBioSync, HakosukaS20, NeuralCyberSynapse, TreadSeismograph, AuroraVeil, GtrNismoMfd, IsochromaticLoadPath, SolarisWarpCore, ChronoEventHorizon, GlyphDotMatrix, ChronoMultiverse, GeodesicWell…. (for: Project Lead)
+- [check] GitHub: 5 times. Pull request #284 (Kit: a ribbon's piece stays whole in a tight bend seen from low down) has no open chat working on its branch claude/kit-ribbon-turn. The others: 277, 242, 203, 94. (for: Orchestrator · GitHub)
+- [check] GitHub: 7 building dashes have a pull request that is not marked draft (VisionPetals #58, CymaticResonanceField #57, AmgOneF1 #56, VernierLoupe #55, FaradayMandala #25, SkylineR34Mfd #22, KineticLiquidMetal #16). Rule 17: a draft while the work is in progress. (for: Orchestrator · GitHub)
+- [check] GitHub: Pull request #281 (TJX's own logo in the menu and in every review picture; the row Outsi…) conflicts with main. (for: Orchestrator · OSD)
+- [check] GitHub: Pull request #243 (Shared code for 2026-12-23) conflicts with main. (for: Coordinator · Dash ledger & merges)
+- [check] GitHub: Pull request #88 (orch-hypercar: research and boards ahead for the Hypercar dashes) conflicts with main. (for: Orchestrator · Hypercar)
+- [check] Usage: weekly use 100%, reset in 6 days, rising 3.3% an hour over the last 2 hours. This figure is 36 min old (the app's own file lags); pass the live percent with --usage=NN (for: Lead · Efficiency)
+
+## Chats
+- Tracking assistant | Lead · Tracking | stopped | wrote 41 min ago | needs: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits
+- Coordinator | Coordinator · Dash ledger & merges | idle | wrote 1.1 h ago | AMG Superscreen passed GitHub's test together with the newest main version. Its last steps up to the merge now run by themselves and stop if anything is off. T…
+- OSD orchestrator | Orchestrator · OSD | idle | wrote 1.6 h ago | PR 281 pushed; waiting on GitHub's two final checks
+- GitHub & docs orchestrator | Orchestrator · GitHub & docs | resting | wrote 7.6 h ago | PR 253 merged to main as 0da14945 after CI passed
+- Scrim & dash fit orchestrator | Orchestrator · Scrim & dash fit | resting | wrote 1.4 h ago | PR 274 green and ready; hood trace after usage reset
+- Category orchestrator · Abstract | Orchestrator · Abstract | resting | wrote 4.4 h ago | build chat sent fixes; Lead·Design answering orange and limiter questions
+- Category orchestrator · Apple Vision | Orchestrator · Apple Vision | resting | wrote 1.6 h ago | lens ring rendered for 3 layouts; 4K files saved on D:
+- Category orchestrator · Hypercar | Orchestrator · Hypercar | idle | wrote 1.3 h ago | T50Floodlit reviewers queued for 29 Dec usage reset
+- Category orchestrator · Liquid Glass | Orchestrator · Liquid Glass | resting | wrote 6 days ago | noted messaging tool split; no reply sent to orch-scrim
+- Category orchestrator · Motorsport | Orchestrator · Motorsport | resting | wrote 4 h ago | PR 231 fixes in; remaining items sit with coordinator
+- Category orchestrator · Psychedelic | Orchestrator · Psychedelic | resting | wrote 1.1 h ago | LoadPath look test ran; judging pictures after usage reset
+- Category orchestrator · Retro | Orchestrator · Retro | resting | wrote 1.2 h ago | needs: give the yes to start the full render
+- Category orchestrator · Sci-Fi | Orchestrator · Sci-Fi | resting | wrote 1 h ago | Solaris coil renders saved; chat paused until 29 Dec reset
+- Category orchestrator · Supercar | Orchestrator · Supercar | resting | wrote 2 h ago | needs: which look do you want: 1, 2, 3 or plain black?
+- Dash build | Build AbyssalShearBloom dash | resting | wrote 3.4 h ago | needs: a yes, or corrections, in mail\AbyssalShearBloom.md
+- Dash build | Build AeroSmokeTunnel dash | resting | wrote 16.3 h ago | AeroSmokeTunnel pushed ed798608; resumes after reset
+- Dash build | Build AmgMbuxClassic dash | stopped | wrote 57 min ago | needs: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits
+- Dash build | Build AmgMbuxSuperscreen dash | resting | wrote 7 days ago | AmgMbuxSuperscreen is merged: main was fast-forwarded to 421334e3, PR #17 shows merged, and GitHub removed the branch. The six-lead panel, the WSL lavapipe gol…
+- Dash build | Build AmgMbuxSupersport dash | resting | wrote 7 days ago | AmgMbuxSupersport is merged: main fast-forwarded to 41900f1, PR #21 shows merged, and GitHub deleted the branch. The closing panel and workspace gate ran; repo…
+- Dash build | Build AmgMbuxTrackPace dash | resting | wrote 7.1 h ago | compact layout moved after merge; board v3.3 next
+- Dash build | Build AmgOneF1 dash | resting | wrote 7.8 h ago | The AMG ONE v8 notes are committed and pushed (953ffad7), and GitHub's tests on the merged code are green. Work on v8 is resting until its turn comes. The new…
+- Dash build | Build ArNavWayfinder dash | resting | wrote 15.8 h ago | needs: Shall I save and pause: write the next step in `TASK.md`, copy the board script to D:, commit the plate recipe changes and push them to my own branch, and send Lead · Design the corrected numbers?
+- Dash build | Build AuroraVeil dash | resting | wrote 16.3 h ago | AuroraVeil pushed eba963d7; plates resume after 13:00 UTC ring
+- Dash build | Build BionicSpaceframe dash | resting | wrote 6.2 h ago | BionicSpaceframe pushed 0cb43f6b; draft PR 167, untested
+- Dash build | Build BugattiTourbillon dash | idle | wrote 1.9 h ago | 48 frame on/off renders saved; resting until timer, then reviewing
+- Dash build | Build CarplayIsland dash | idle | wrote 1.5 h ago | render refused by quality gate; resting until allowance resets
+- Dash build | Build ChronoEventHorizon dash | resting | wrote 6.7 h ago | handed dash to Codex; fix round 1 broken, weak test found
+- Dash build | Build ChronoMultiverse dash | resting | wrote 16.2 h ago | paused for 13:00 UTC reset; PR 190 pushed, fix uncompiled
+- Dash build | Build CymaticResonanceField dash | resting | wrote 1.6 h ago | The failed check on GitHub is fixed and pushed (e8ff15c3): my draft handover called a section "Closing review" before the review panel had run. The gate passes…
+- Dash build | Build DriftGlass dash | resting | wrote 1.6 h ago | DriftGlass is saved and pushed, and rests until the week's allowance is back. The third render of the real 3D car has not run: it left the graphics card's line…
+- Dash build | Build EvaBioSync dash | resting | wrote 6 days ago | EvaBioSync paused; WIP pushed as 603302e8, nothing left to do
+- Dash build | Build F35HelmetHmd dash | resting | wrote 14.1 h ago | needs: Should I write my next step in TASK.md, commit and push this branch, release the Penpot seat if I still hold it, stop my local file server, and then do nothing more until after 13:00 UTC?
+- Dash build | Build FaradayMandala dash | waiting | wrote 1.1 h ago | needs: wait for the weekly allowance reset on 29 Dec 13:00 UTC, or raise the usage limit
+- Dash build | Build GeodesicWell dash | resting | wrote 1.6 h ago | cockpit and hood frames drawing; paused for allowance reset
+- Dash build | Build GlyphDotMatrix dash | resting | wrote 8.2 h ago | dash handed to Codex; 33 tests pass, worktree uncommitted
+- Dash build | Build Gt3RsApogee dash | resting | wrote 6 days ago | needs: - Do you also still want the 2026/2027 992.2 versions?
+- Dash build | Build Gt7CockpitPro dash | resting | wrote 6.7 h ago | asked PR 240 coordinator chat to fix the main-line wording
+- Dash build | Build Gt7ModularTripod dash | resting | wrote 16.3 h ago | This chat now owns Gt7ModularTripod and is parked under TJX's usage order. I wrote `D:\FH6\dashes\gt7_modular_tripod\STATUS.md` and added the ownership row to…
+- Dash build | Build GtrNismoMfd dash | resting | wrote 14.7 h ago | needs: Shall I copy the carbon comparison scripts to the D: drive now, and carry on with the carbon and metal plates after the usage reset at 13:00 UTC?
+- Dash build | Build HakosukaS20 dash | resting | wrote 1.2 h ago | test 3 rendered; judging paused until allowance resets
+- Dash build | Build HarmonographDrive dash | resting | wrote 16.1 h ago | cancelled Blender render and asset build; commit af4adfbd pushed
+- Dash build | Build IsochromaticLoadPath dash | resting | wrote 1.1 h ago | look test 4 ran clean; judging after allowance reset
+- Dash build | Build KineticLiquidMetal dash | resting | wrote 7 days ago | KineticLiquidMetal v14 is paused for Bugatti on the Project Lead's word. Its build slot and 3070 take are released and the WIP is pushed at 10be36aa, but v14 i…
+- Dash build | Build KoenigseggGyro dash | idle | wrote 2.1 h ago | PR #147 gate passed; hardware and six-lead panel running
+- Dash build | Build LfaV10Nurburgring dash | resting | wrote 16.5 h ago | paused until 13:00 UTC; then reads specialist pages, files v4
+- Dash build | Build Lightpainter dash | resting | wrote 1.6 h ago | ring rendered, brightness in limits; resting for allowance
+- Dash build | Build LiquidGlass dash | resting | wrote 7 days ago | Liquid Glass on main @21e8a06; 2 items with coordinator
+- Dash build | Build MclarenSlimDisplay dash | resting | wrote 16.5 h ago | MclarenSlimDisplay saved; paused until rung after 13:00 UTC
+- Dash build | Build NeuralCyberSynapse dash | resting | wrote 7.4 h ago | synapse glass render timed out; resting until Lead rings
+- Dash build | Build PaganiHorologerie dash | idle | wrote 1.1 h ago | dials pushed as 8a68a7c8 on PR 134; resting until quota resets
+- Dash build | Build PorscheAnalog dash | resting | wrote 7 days ago | fix merged and pushed to main (6b08236); thread resolved
+- Dash build | Build RackFocus dash | resting | wrote 15.6 h ago | needs: reply "save" (commit, push, check log) or "go" (save, then full plan after 13:00 UTC reset)
+- Dash build | Build RattrapanteSector dash | stopped | wrote 56 min ago | needs: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits
+- Dash build | Build RetroCyber dash | resting | wrote 16.2 h ago | building RetroCyber programs locally; parked until 13:00 UTC reset
+- Dash build | Build RevueltoCorsa dash | resting | wrote 6 days ago | RL13 v3.2 re-check sent to Lead · Design; plate render queued
+- Dash build | Build SimInputTrace dash | resting | wrote 13.2 h ago | needs: a go (reply to continue)
+- Dash build | Build SimPitWall dash | resting | wrote 1.4 h ago | SimPitWall render stored; lamp mix and review after allowance reset
+- Dash build | Build SkylineR34Mfd dash | resting | wrote 1.4 h ago | The third metal render of the R34 dash is drawn and saved, but not yet compared with your film. The weekly allowance is at 99 %, so I rest until it resets on 2…
+- Dash build | Build SolarisWarpCore dash | resting | wrote 1 h ago | needs: weekly usage allowance resets; agent resumes after
+- Dash build | Build StarSailOrigami dash | resting | wrote 16.3 h ago | StarSailOrigami paused at 83% usage; resumes after 13:00 UTC
+- Dash build | Build SynthwaveOutrun dash | resting | wrote 7.3 h ago | needs: confirm Codex has released the dash, or tell me to proceed anyway
+- Dash build | Build T50Floodlit dash | idle | wrote 1.2 h ago | nothing new; housing_k0-k2 recheck queued for next start
+- Dash build | Build TreadSeismograph dash | resting | wrote 7.1 h ago | pushed c57e2a79; lamps step waits for Lead's turn
+- Dash build | Build TwinDialCharm dash | resting | wrote 8.9 h ago | Seat released. Now recording r2.1 in the repo and on D:.
+- Dash build | Build ValkyrieLmp1 dash | resting | wrote 7 days ago | ValkyrieLmp1 is merged: main fast-forwarded to fbbd50a after a green gate (1341 passed). The six-lead panel and checker are recorded, and PR #19 shows merged.…
+- Dash build | Build VernierLoupe dash | resting | wrote 6 days ago | Lead · Design's rulings on items 11, 15, 17 and 26 are now recorded in their own words in the family doc, spec.md, RESEARCH and HANDOVER. The branch head is ff…
+- Dash build | Build VisionPetals dash | resting | wrote 16 h ago | VisionPetals is saved and paused until 13:00 UTC: the board is redrawn as one v3.2 set and everything is pushed. The first render of the new code waits in the…
+- Dash build | Build VisionSpatialGlass dash | resting | wrote 7 days ago | VisionSpatialGlass is merged into main at 28a8a7d, and PR #20 shows merged. The panel fixes, the lavapipe goldens, the bench at 093b005 and the green workspace…
+- Dash build | Build WindshieldHud dash | resting | wrote 5.9 h ago | PR 192 merged to main as 6acf8631; WindshieldHud parked
+- Dash build | Build ZNismoSport dash | resting | wrote 1.2 h ago | housing Blender test rendered; resuming after reset
+- Other | Lead · Design (reviewers) | idle | wrote 1.6 h ago | resting until weekly reset; will review 3D car render after
+- Other | Lead · Efficiency & models | stopped | wrote 11 min ago | needs: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits
+- Other | Lead · TJX desk | stopped | wrote 56 min ago | needs: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits
+- Other | Project lead (replaces the project manager) | stopped | wrote 57 min ago | needs: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits
+- Other | Tools · Asset check | stopped | wrote 28 min ago | needs: You've hit your weekly limit · resets Dec 29, 5am (America/Los_Angeles) · out of usage credits
+- Other | Tools · Blender | idle | wrote 1.1 h ago | render 5 within plate limits; film comparison waits on allowance
+- Other | Tools · ComfyUI | idle | wrote 1.2 h ago | remake done: 19 pictures saved; waiting on Lead · Efficiency ring
+
+## Dashes
+- #1 LiquidGlass | Liquid Glass | Done | Merged
+- #2 PorscheAnalog | Retro | Done | Merged | refs 10
+- #3 Gt7HoodPro | Motorsport | Done | Merged
+- #4 BoschDdu | Motorsport | Done | Merged | refs 2
+- #5 TeslaAdas | Sci-Fi | Done | Merged
+- #6 RetroCyber | Retro | Done | Merged, rework open | PR 168 | boards 340 | refs 3
+- #7 KineticLiquidMetal | Psychedelic | Building | Resting | PR 16 | boards 5
+- #8 AmgMbuxSuperscreen | Supercar | Done | Merged
+- #9 ValkyrieLmp1 | Hypercar | Done | Merged
+- #10 VisionSpatialGlass | Apple Vision | Done | Merged | refs 2
+- #11 AmgMbuxSupersport | Supercar | Done | Merged | boards 10 | refs 31
+- #12 SkylineR34Mfd | Retro | Building | Resting | PR 22 | boards 300 | refs 66
+- #13 DriftGlass | Motorsport | Building | Resting | PR 24 | boards 209 | refs 37
+- #14 CymaticResonanceField | Psychedelic | Building | Resting | PR 57 | boards 159 | refs 12
+- #15 VisionPetals | Abstract | Building | Resting | PR 58 | boards 65 | refs 8
+- #16 AmgOneF1 | Hypercar | Building | Resting | PR 120 | boards 71 | refs 11
+- #17 VernierLoupe | Liquid Glass | Building | Resting | PR 55 | boards 114 | refs 8
+- #18 CarplayIsland | Apple Vision | Building | Board ahead | PR 144 | boards 464 | refs 36
+- #19 ChronoEventHorizon | Sci-Fi | To do | Codex: free | PR 162 | boards 301 | refs 15
+- #20 Gt3RsApogee | Supercar | To do | Board ahead | PR 133 | boards 309 | refs 19
+- #21 GlyphDotMatrix | Retro | To do | Codex: free | PR 163 | boards 300 | refs 45
+- #22 Gt7CockpitPro | Motorsport | Done | Merged | boards 144 | refs 22
+- #23 ChronoMultiverse | Psychedelic | To do | Board ahead | PR 190 | boards 264 | refs 23
+- #24 LiquidMorph | Abstract | To do | Board ahead | boards 232 | refs 19
+- #25 BugattiTourbillon | Hypercar | Building | Board ahead | PR 135 | boards 329 | refs 35
+- #26 ShibuyaChromaticPrisma | Liquid Glass | To do | Board ahead | boards 304 | refs 29
+- #27 WindshieldHud | Apple Vision | To do | Board ahead | PR 172 | boards 318 | refs 23
+- #28 F35HelmetHmd | Sci-Fi | To do | Board ahead | PR 166 | boards 26 | refs 29
+- #29 AmgMbuxTrackPace | Supercar | To do | Board ahead | PR 159 | boards 301 | refs 15
+- #30 GtrNismoMfd | Retro | To do | Board ahead | PR 169 | boards 316 | refs 34
+- #31 SimInputTrace | Motorsport | To do | Board ahead | PR 186 | boards 311 | refs 18
+- #32 AuroraVeil | Psychedelic | To do | Board ahead | PR 160 | boards 84 | refs 13
+- #33 LorenzButterfly | Abstract | To do | Board ahead | boards 22 | refs 21
+- #34 PaganiHorologerie | Hypercar | Building | Board ahead | PR 134 | boards 301 | refs 47
+- #35 SapphireMystery | Liquid Glass | To do | Board ahead | boards 59 | refs 36
+- #36 ArNavWayfinder | Apple Vision | To do | Board ahead | PR 153 | boards 304 | refs 14
+- #37 NeuralCyberSynapse | Sci-Fi | To do | Board ahead | PR 151 | boards 141 | refs 20
+- #38 AmgMbuxClassic | Supercar | Building | Board ahead | PR 145 | boards 308 | refs 15
+- #39 SynthwaveOutrun | Retro | Building | Codex: working | PR 157 | boards 352 | refs 35
+- #40 Gt7ModularTripod | Motorsport | To do | Board ahead | PR 149 | boards 308 | refs 27
+- #41 HarmonographDrive | Psychedelic | To do | Board ahead | PR 161 | boards 301 | refs 11
+- #42 SuminagashiMarble | Abstract | To do | Board ahead | boards 32 | refs 14
+- #43 T50Floodlit | Hypercar | Building | Board ahead | PR 142 | boards 303 | refs 22
+- #44 DichroicLouvre | Liquid Glass | To do | Board ahead | boards 29 | refs 30
+- #45 GeodesicWell | Apple Vision | To do | Board ahead | PR 155 | boards 308 | refs 15
+- #46 SolarisWarpCore | Sci-Fi | To do | Board ahead | PR 154 | boards 27 | refs 32
+- #47 LfaV10Nurburgring | Supercar | To do | Board ahead | PR 152 | boards 333 | refs 17
+- #48 HakosukaS20 | Retro | To do | Board ahead | PR 173 | boards 266 | refs 27
+- #49 SimPitWall | Motorsport | To do | Board ahead | PR 148 | boards 312 | refs 14
+- #50 IsochromaticLoadPath | Psychedelic | To do | Board ahead | PR 198 | boards 164 | refs 6
+- #51 KaleidoscopeMirror | Abstract | To do | Board ahead | boards 37 | refs 36
+- #52 KoenigseggGyro | Hypercar | Building | Board ahead | PR 147 | boards 301 | refs 20
+- #53 ApertureNine | Liquid Glass | To do | Board ahead | boards 40 | refs 30
+- #54 Lightpainter | Apple Vision | To do | Board ahead | PR 181 | boards 301 | refs 10
+- #55 AeroPlasmaBlade | Sci-Fi | To do | Board ahead | boards 20 | refs 25
+- #56 RevueltoCorsa | Supercar | To do | Board ahead | PR 158 | boards 305 | refs 13
+- #57 ZNismoSport | Retro | To do | Board ahead | PR 164 | boards 300 | refs 28
+- #58 RackFocus | Motorsport | To do | Board ahead | PR 174 | boards 105 | refs 14
+- #59 AeroSmokeTunnel | Psychedelic | To do | Board ahead | PR 188 | boards 99 | refs 3
+- #60 GoldenAngle | Abstract | To do | Board ahead | boards 31 | refs 17
+- #61 RattrapanteSector | Hypercar | Building | Board ahead | PR 143 | boards 313 | refs 36
+- #62 LumenEtch | Liquid Glass | To do | Board ahead | boards 28 | refs 29
+- #63 TreadSeismograph | Apple Vision | To do | Board ahead | PR 156 | boards 139 | refs 17
+- #64 EvaBioSync | Sci-Fi | To do | Board ahead | PR 150 | boards 16 | refs 31
+- #65 MclarenSlimDisplay | Supercar | Building | Codex: working | PR 146 | boards 379 | refs 17
+- #66 AbyssalShearBloom | Psychedelic | To do | Board ahead | PR 265 | boards 183 | refs 6
+- #67 HopfFibration | Abstract | To do | Board ahead | boards 66 | refs 20
+- #68 BionicSpaceframe | Hypercar | To do | Board ahead | PR 167 | boards 248 | refs 26
+- #69 FibreOpticCorona | Liquid Glass | To do | Board ahead | boards 29 | refs 34
+- #70 StarSailOrigami | Apple Vision | To do | Board ahead | PR 165 | boards 287 | refs 16
+- #71 ArcLadderCascade | Sci-Fi | To do | Board ahead | boards 15 | refs 20
+- #72 HyperbolicTiles | Abstract | To do | Board ahead | boards 60 | refs 38
+- #73 FaradayMandala | Abstract | Building | Waiting for an answer | PR 25 | boards 103 | refs 9
+- #74 TwinDialCharm | Retro | To do | Board ahead | PR 136 | boards 146 | refs 1
+
+## Checks run
+- [ok] Tracker: Build-order table on main read: 74 dashes read from origin/main d92c29bb
+- [ok] Tracker: Chat records read: 179 chat records, 80 not archived
+- [ok] Tracker: GitHub read: 69 open pull requests, 90 branches
+- [ok] Tracker: Coordinator ledger read: state.json read, last written 1.3 h ago
+- [ok] Tracker: FH6 drive connected: D: connected, 145.8 GB free
+- [ok] Tracker: Claude usage history read: last sample 36 min ago
+- [ok] Tracker: Who is working right now: worked out from the app's record of each chat and the end of its transcript: a turn is open, and it wrote in the last 30 min or holds a place in a lane
+- [ok] Catalog: Status on main matches the Done rule: all 11 merged dashes hold RESEARCH.md, HANDOVER.md and a real mod.rs; no other dash does
+- [ok] Catalog: Asset ledger lists every dash with assets: assets/ASSETS.md names every folder under assets/clusters on main
+- [ok] Dash chats: Every building dash has an open pull request: all 8 building dashes have one
+- [ok] Chats: No turn hangs without progress: no chat is mid-turn without having written for 30 min
+- [ok] Chats: The dashes at work keep moving: none of the dashes at work has been quiet for 3 hours
+- [ok] Chats: Chat short names are unique: no two open chats share a short name
+- [ok] Pace: Tracking rounds run on time: last round logged 30 min ago
+- [ok] Sidebar: Permission mode of each chat: 30 of 70 program chats are on bypass, 40 on another mode. Only TJX changes a permission mode, so this is listed under what waits on TJX, not as a fault.
+- [ok] GitHub: Branches without a pull request: 90 branches on GitHub: 69 with an open pull request, 14 backups, 6 others with none (claude/ci-frames, claude/goldens-sheet-trial, claude/scrim-own-covers, claude/shared-2026-12-22, claude/tools-comfy-blender-cfe48c, claude/train-6d79791b). Rule 17: GitHub keeps main and the branches of threads at work.
+- [ok] GitHub: Design sign-off record on GitHub: 18 sign-off issues (18 open) and 1 rework branches exist.
+- [ok] GitHub: Shared checkout is on main: the main checkout is on main
+- [ok] FH6 drive: Drive index matches main: INDEX.md gives every dash the status main gives it
+- [ok] FH6 drive: Every dash has its folder on the drive: all 74 dash folders exist
+- [ok] FH6 drive: Review queue read: 27 dashes in the review queue, written 1.6 h ago
+- [ok] Catalog: Per-dash AGENTS, SKILLS, HISTORY and TASK files on main: 74 of 74 dashes have all four files on main.
+- [ok] Lanes: No lock is held past its limit: every held lock is inside its time limit
+- [ok] Lanes: Penpot writers are held only while drawing: no Penpot writer has been held for an hour, and no chat holds two
+- [ok] Lanes: Jobs waiting for a lane: nobody waits for any lane
+- [ok] Penpot: Penpot writers are healthy: 0 local writers healthy, 10 parked or in the cloud
+- [ok] Cloud: Cloud GPU spend against the budget: $14.06 of the $50 budget is spent; last job logged 21 days ago.
+- [ok] This PC: Free memory: 6.2 GB of 31.7 GB memory is free (107 Claude processes hold 11.8 GB; 0 rustc or cargo running).
+- [ok] This PC: Free space on C: (system): 184.8 GB free on C: (system)
+- [ok] This PC: Free space on E: (build targets): 213.7 GB free on E: (build targets)
+- [ok] This PC: Free space on D: (FH6 drive): 145.8 GB free on D: (FH6 drive)
+- [ok] This PC: CPU not pinned: CPU 5% now
+- [ok] Memory: Memory index matches its notes: 97 notes, all indexed
+- [ok] Numbers of the day: Dashes merged in this allowance: 0 (goal 4). With Codex since 12-22: 0 of 8 by 12-29 (Claude 0, Codex 0). Shared code merged, counted apart: 44 branches
+- [ok] Numbers of the day: Points an hour: 7 (goal about 6)
+- [ok] Numbers of the day: Boards that pass at the first try: 100% (23 of 23) (goal 80%)
+- [ok] Numbers of the day: Plates that come back: 20% (7 of 35) (goal 25% or less)
+- [ok] Numbers of the day: Load on the graphics card while its line was held: 24% (goal 50%)

@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:TW;src:url('file:///C:/Users/Terry/Documents/FOV%20and%20Dash%20digtal%20clusters/assets/fonts/titillium-web/TitilliumWeb-SemiBold.ttf')}
+body{margin:0;background:#0b0b0c;color:#cfcfcf;font-family:TW;width:3420px}
+h1{font-size:40px;margin:24px 32px 4px;color:#eee}h2{font-size:24px;margin:10px 0 6px;color:#9a9a9a;font-weight:normal}
+.row{display:flex;gap:28px;margin:0 32px}.col{display:flex;flex-direction:column}
+img{display:block;border:1px solid #222}.th img{width:614px}.key img{width:614px}
+.notes{font-size:22px;line-height:1.45;margin:16px 32px;columns:2;column-gap:60px;color:#bdbdbd}.notes b{color:#fff}
+</style></head><body>
+<h1>RetroCyber · rework board R1 · Toyota Supra A70 Panoramic Digital Meter (issue #102) · 1:1 crops of the 4K frame</h1>
+<div class="row">
+ <div class="col"><h2>Cockpit · 02 cruise (5,200 rpm, scale 9, red from 7.5)</h2><img src="cockpit_s02_cruise.png"><h2>Cockpit · 03b limiter, strobe on phase</h2><img src="cockpit_s03b_limit_on.png"></div>
+ <div class="col"><h2>Hood · 02 cruise</h2><img src="hood_s02_cruise.png"><h2>Hood · 03c limiter, strobe off phase (held dim-lit, never dark)</h2><img src="hood_s03c_limit_off.png"><h2>Hood · 04 drift braking</h2><img src="hood_s04_drift.png" style="width:1200px"></div>
+</div>
+<div class="row th"><div class="col"><h2>01 idle (bars below idle at ghost)</h2><img src="cockpit_s01_idle.png"></div><div class="col"><h2>03a shift stage: red arc fills from the shift point</h2><img src="cockpit_s03a_stage.png"></div><div class="col"><h2>03c limiter off phase</h2><img src="cockpit_s03c_limit_off.png"></div><div class="col"><h2>04 drift braking</h2><img src="cockpit_s04_drift.png"></div><div class="col"><h2>05 gear 10: two cells</h2><img src="cockpit_s05_gear10.png"></div></div>
+<div class="row key"><div class="col"><h2>OSD key "Phosphor filter": A70 (default)</h2><img src="key_a70.png"></div><div class="col"><h2>Blue-green tube</h2><img src="key_bluegreen.png"></div><div class="col"><h2>Amber filter (gear turns blue-green)</h2><img src="key_amber.png"></div><div class="col"><h2>Ice-blue filter</h2><img src="key_ice.png"></div></div>
+<div class="notes">
+<b>R0 call 1 · grammar.</b> The A70 meter leads (target <i>recreation</i>): bowed constant-height tach band between a ticked scale arc and a curved baseline, white numerals, windows in the A70 order, stepped lens. The 3C chevron arc and octagon bay are dropped; sci-fi.md and the 3C lines are rewritten to match (F16). SynthwaveOutrun is a colour CRT now, so no shared skeleton.<br>
+<b>R0 call 2 · shift and limiter in the form.</b> No pod row. The red-zone arc is the cue: static red at ~0.09; from the shift point its six 250-rpm segments thicken and light hot red-orange, one per step; at the limiter all six strobe 10 Hz (2 Hz breath in reduced flash), the off phase held dim-lit (F28); the band steps back to 60% so the cue ranks first (F1). Flash area about 1,900 px² cockpit, one phase, no halo outside it (F27); level reset on a gear change (F26). Replaces F7/F13.<br>
+<b>R0 call 3 · gear colour.</b> Amber tube (the A70's own orange ECT/TEMS phosphor), same slanted segment set as the speed (F14); core ~0.73 so gear ranks first; 10+ in two cells (F6).<br>
+<b>Colour (F11, F30):</b> tach and side gauges A70 yellow-green, speed and G a bluer green; one OSD key <code>phosphor_filter</code> (A70, blue-green, amber, ice-blue), every choice keeps gear, speed and cue apart.<br>
+<b>Print (F2, F4, F8, F12):</b> all static print #767676 (0.181, 4.5:1, under the 0.20 cap); power figure 18 px; boost zero tick on the boost slant's own edge; drawn pictograms (pedal, brake telltale, skid car, engine, turbo) in the A70 line style.<br>
+<b>Digits (F5, F24):</b> G readout filled segments at the side gauges' level, "0." held at print level; tach bars below idle at ghost.<br>
+<b>Lens and housing (F18-F20, F23):</b> smoked PMMA, one soft reflection band over the upper third (≤0.10), rim catches light; moulding 22 px cockpit / 18 px hood with a polished chamfer and a dark contact line. Plates follow at P3/P4 (F21, F22, F35, F36). Scale follows limiters past 12,000 (F33); logo zone shows a square emblem at 36 px (F34).
+</div></body></html>

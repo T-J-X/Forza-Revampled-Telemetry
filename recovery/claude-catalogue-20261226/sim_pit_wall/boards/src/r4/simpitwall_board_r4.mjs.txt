@@ -1,0 +1,395 @@
+// SimPitWall board r3 generator (board only; never committed to the repo).
+// Writes 3840x2160 SVGs in frame pixels: cockpit envelope 1440x560 from (1200,1515), anchor (1920,1835);
+// hood envelope 1760x400 from (1040,1540), anchor (1920,1760).
+// usage: node simpitwall_board_r3.mjs OUTDIR
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+const OUT = process.argv[2];
+mkdirSync(OUT, { recursive: true });
+
+// ---------- tokens (data/design_tokens.json colorRoles / revStages) ----------
+const INK = "#F4F7FB", GO = "#2BE37A", CAUTION = "#FFB020", WARN = "#FF2D3A";
+const PRIMARY = "#3B8BFF";          // demo palette primary (fill under the power curve)
+const PRIMARY_LINE = "#4C7BC4";     // learned power curve line: the same all session for one car, so it is static print: rel. luminance 0.197 (static cap 0.20), drawn 8 px so it holds 2.5:1 after the blur
+const ACCENT = "#5FD4FF";           // envelope growth highlight + gain tag
+const LABEL = "#787B81";            // static print: micro labels, numerals, units; rel. luminance 0.1975 (static cap 0.20)
+const MAXC = "#787B81";            // held MAX values: they change only on a new maximum, so they are static print: rel. luminance 0.1975 (static cap 0.20)
+const GRID = "#262626", AXIS = "#454545", RING = "#343434", FRAME_HI = "#3A3E44", FRAME_LO = "#1C1E22";
+const HEAD = "#0A0A0A";             // i2 component title band
+const GHOST = "#141414";            // unlit strip
+const STROBE_ON = "#FFE8EC";        // r4 (RL13): the limiter segment strobes white-hot on its lit frame, no saturated red
+const STROBE_OFF = "#3A1612";       // r4 (RL13): and dark red on its off frame
+const REDBASE = "#3A0A0D";          // red-zone base, from stage 3 only (RL15, RL18)
+// i2 global channel colours (B7), swatch use only
+const CH = { glat: "#3BC45A", glong: "#22B8D0", spd: "#C9CDD3", pwr: PRIMARY_LINE, boost: "#9A8CF0" };
+// i2-style speed colour bar for the persistence scatter (B3, B9); no red bin (red = state only)
+const SPDBINS = [
+  // r4: lightness-matched at OKLab L 0.70 (R0 condition), so no bin outranks another or the rev strip
+  { lo: 0, hi: 35, c: "#7498FF" }, { lo: 35, hi: 65, c: "#22B0CC" }, { lo: 65, hi: 95, c: "#38BB55" },
+  { lo: 95, hi: 125, c: "#B2A004" }, { lo: 125, hi: 999, c: "#DD8736" },
+];
+const spdCol = v => SPDBINS.find(b => v >= b.lo && v < b.hi).c;
+
+// ---------- demo car (RESEARCH §4 test curve A) ----------
+const MAXRPM = 8000, SHIFT = 0.97 * MAXRPM;              // Signals fallback shift_rpm 7,760
+const ST1 = 0.75 * SHIFT, ST2 = 0.85 * SHIFT, ST3 = 0.93 * SHIFT; // 5,820 / 6,596 / 7,217
+const LIMIN = 0.985 * MAXRPM;                           // on_limiter at 7,880 (shared fallback)
+const torque = n => (n <= 6000 ? 500 : 500 - 0.1 * (n - 6000));
+const kW = n => (torque(n) * 2 * Math.PI * n) / 60 / 1000;
+const HP = 745.69987;
+const PEAK_KW = kW(6000); // 314.159
+const BW = Math.max(250, MAXRPM / 48); // band width 250
+// learned bands: peak power per 250 rpm band, learned from 1,250 to 8,000 rpm on earlier full-throttle pulls
+const bands = [];
+for (let b = 0; b < 48; b++) {
+  const lo = b * BW, hi = lo + BW;
+  if (lo < 1250 || hi > MAXRPM) continue;
+  let pk = 0; for (let n = lo; n <= hi; n += 10) pk = Math.max(pk, kW(n));
+  bands.push({ b, mid: lo + BW / 2, kw: pk });
+}
+
+// ---------- helpers ----------
+const SAIRA = "Saira Condensed", TIT = "Titillium Web";
+const fs = cap => (cap / 0.7).toFixed(1);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const T = (x, y, s, o = {}) => {
+  const { cap = 13, fam = TIT, w = 700, fill = LABEL, anchor = "start", op = 1, tab = false, key = 0, ls = 0, rot = 0 } = o;
+  const tr = rot ? ` transform="rotate(${rot} ${x} ${y})"` : "";
+  const k = key ? ` stroke="#000000" stroke-width="${key}" stroke-linejoin="round" paint-order="stroke"` : "";
+  return `<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" font-family="${fam}" font-weight="${w}" font-size="${fs(cap)}" fill="${fill}" fill-opacity="${op}" text-anchor="${anchor}"${ls ? ` letter-spacing="${ls}"` : ""}${tab ? ' font-variant-numeric="tabular-nums"' : ""}${k}${tr}>${esc(s)}</text>`;
+};
+const R = (x, y, w, h, fill, extra = "") => `<rect x="${(+x).toFixed(2)}" y="${(+y).toFixed(2)}" width="${(+w).toFixed(2)}" height="${(+h).toFixed(2)}" fill="${fill}" ${extra}/>`;
+const L = (x1, y1, x2, y2, c, w = 1, extra = "") => `<line x1="${(+x1).toFixed(2)}" y1="${(+y1).toFixed(2)}" x2="${(+x2).toFixed(2)}" y2="${(+y2).toFixed(2)}" stroke="${c}" stroke-width="${w}" ${extra}/>`;
+const fmt = (v, d) => (Math.abs(v) < 0.005 && d > 0 ? (0).toFixed(d) : v.toFixed(d));
+const thou = v => Math.round(v).toLocaleString("en-US");
+// anodised frame edge (board stand-in for the Blender strip: lit from the top-left key)
+const frameEdge = (x, y, w, h) =>
+  `<rect x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${h + 2}" fill="none" stroke="url(#anod)" stroke-width="2"/>`;
+
+// deterministic PRNG
+let seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+// egg-shaped g-g limit (acceleration convention: drive up, braking down; wider than tall, heavier at the bottom)
+const limitR = th => { // th: 0 = drive (up), clockwise toward right
+  const c = Math.cos(th), s = Math.sin(th);
+  const up = 0.54, down = 1.21, side = 1.15;
+  const ry = c >= 0 ? up : down;
+  const base = 1 / Math.sqrt((s * s) / (side * side) + (c * c) / (ry * ry));
+  return base * (1 + 0.05 * Math.sin(2 * th) * (c < 0 ? 1 : 0.3));
+};
+const envBase = Array.from({ length: 24 }, (_, k) => limitR(((7.5 + 15 * k) * Math.PI) / 180) * 0.985);
+// persistence scatter (4 s at 64 Hz bins = 256 points): the last corners as i2 traces, coloured by speed.
+// Each corner: straight-line braking, trail-brake arc into peak lateral, then the exit arc onto drive.
+let SCATTER = [];
+// brk/lat/acc: peaks; p: trail-brake shape (1 = round, <1 = squarer, >1 = straight-line novice); n: samples
+const corners = [
+  { side: 1, brk: 1.12, lat: 1.08, acc: 0.50, p: 0.8, v0: 150, vmin: 62, n: 48 },
+  { side: -1, brk: 0.90, lat: 1.04, acc: 0.46, p: 1.3, v0: 118, vmin: 54, n: 44 },
+  { side: 1, brk: 0.62, lat: 0.92, acc: 0.52, p: 1.0, v0: 92, vmin: 46, n: 40 },
+  { side: -1, brk: 1.17, lat: 1.11, acc: 0.38, p: 0.7, v0: 166, vmin: 84, n: 48 },
+  { side: 1, brk: 0.45, lat: 0.74, acc: 0.30, p: 1.6, v0: 128, vmin: 96, n: 36 },
+  { side: -1, brk: 0.30, lat: 0.55, acc: 0.42, p: 1.0, v0: 70, vmin: 52, n: 40 },
+];
+// the 4 s window holds a different run of corners in each state (it is live data, never a static print)
+const buildScatter = idx => {
+  seed = 20261215 + 7919 * idx; SCATTER = [];
+  for (let j = 0; j < 5; j++) { const c = corners[(idx + j) % corners.length];
+  for (let i = 0; i < c.n; i++) {
+    const t = i / (c.n - 1); let lat, lon, spd;
+    if (t < 0.28) { const u = t / 0.28; lat = 0.05 * c.side * u; lon = -c.brk * Math.min(1, u * 1.5); spd = c.v0 - (c.v0 - c.vmin) * 0.7 * u; }
+    else if (t < 0.6) { const u = (t - 0.28) / 0.32, a = (u * Math.PI) / 2; lat = c.side * c.lat * Math.pow(Math.sin(a), c.p); lon = -c.brk * Math.pow(Math.cos(a), c.p); spd = c.v0 - (c.v0 - c.vmin) * (0.7 + 0.3 * u); }
+    else { const u = (t - 0.6) / 0.4, a = (u * Math.PI) / 2; lat = c.side * c.lat * Math.cos(a); lon = c.acc * Math.sin(a); spd = c.vmin + (c.v0 - c.vmin) * 0.6 * u; }
+    lat += (rnd() - 0.5) * 0.09; lon += (rnd() - 0.5) * 0.09;
+    SCATTER.push({ lat, lon, spd });
+  }
+  }
+};
+
+// ---------- the g-g plot ----------
+function gg(st, g) {
+  const { x0, y0, size, cap } = g;            // square
+  const cx = x0 + size / 2, cy = y0 + size / 2, ppg = size / 2 / 2.0; // 2.0 g at the rim
+  const P = (lat, lon) => [cx + ppg * lat, cy - ppg * lon];
+  let s = "";
+  // title band (i2 component header)
+  // i2 component title (r3: no band fill, so the title print keeps its contrast after the blur)
+  s += T(x0 + 8, y0 - g.head / 2 + 2 + cap * 0.35, g.short ? "G-G [g] · 64 Hz" : "G-G [g]", { cap, w: 900 });
+  if (!g.short) s += T(x0 + size - 8, y0 - g.head / 2 + 2 + cap * 0.35, `${SCATTER.length} · 64 Hz`, { cap, w: 900, anchor: "end" });
+  // dotted grid every 0.5 g (i2), solid zero axes, rings at 0.5 g
+  for (let v = -2; v <= 2; v += 0.5) {
+    if (v === 0) continue;
+    const [gx] = P(v, 0), [, gy] = P(0, v);
+    s += L(gx, y0, gx, y0 + size, GRID, 1, 'stroke-dasharray="2 4"');
+    s += L(x0, gy, x0 + size, gy, GRID, 1, 'stroke-dasharray="2 4"');
+  }
+  for (const rg of [0.5, 1.0, 1.5]) s += `<circle cx="${cx}" cy="${cy}" r="${rg * ppg}" fill="none" stroke="${RING}" stroke-width="1"/>`;
+  s += L(x0, cy, x0 + size, cy, AXIS, 1) + L(cx, y0, cx, y0 + size, AXIS, 1);
+  s += frameEdge(x0, y0, size, size);
+  // axis numerals (i2: under and left of the plot)
+  for (const v of (g.ticks || [-2, -1, 0, 1, 2])) {
+    const [gx] = P(v, 0), [, gy] = P(0, v);
+    s += T(gx, y0 + size + g.num + 4, String(v), { cap: g.numCap, fam: SAIRA, w: 800, anchor: "middle", tab: true });
+    s += T(x0 - 8, gy + g.numCap * 0.5, String(v), { cap: g.numCap, fam: SAIRA, w: 800, anchor: "end", tab: true });
+  }
+  if (!g.noAxisTitle) {
+    // axis names inside the plot (i2 keeps them on the axes): ACC up, BRK down, L and R on the lateral axis
+    const ac = 20;
+    s += T(cx + 8, y0 + 8 + ac, "ACC", { cap: ac, w: 900 });
+    s += T(cx + 8, y0 + size - 10, "BRK", { cap: ac, w: 900 });
+    s += T(x0 + 8, cy + ac + 8, "L", { cap: ac, w: 900 });
+    s += T(x0 + size - 8, cy + ac + 8, "R", { cap: ac, w: 900, anchor: "end" });
+  }
+  // speed colour bar legend (the i2 colour bar), beside the plot on its right
+  if (g.legend) {
+    const lx = x0 + size + 30, ly = y0 + 34;
+    s += T(lx - 8, y0 + 20, "MPH", { cap: 18, w: 700 });
+    SPDBINS.slice().reverse().forEach((b, i) => {
+      s += R(lx - 8, ly + i * 26 + 2, 13, 13, b.c, `fill-opacity="0.45"`);
+      s += T(lx + 12, ly + i * 26 + 15, b.lo === 125 ? "125+" : String(b.lo), { cap: 20, fam: SAIRA, w: 800, tab: true });
+    });
+  }
+  // persistence scatter: hollow i2 markers, rank 4
+  let sc = "";
+  for (const p of SCATTER) {
+    const [px, py] = P(p.lat, p.lon);
+    sc += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${g.mark}" fill="none" stroke="${spdCol(p.spd)}" stroke-width="1.2" stroke-opacity="0.62"/>`;
+  }
+  s += `<g>${sc}</g>`;
+  // envelope (held, the "reference lap" in white per B4), 24 sector centres
+  const env = envBase.slice();
+  if (st.grow) env[st.grow.k] = st.grow.to;
+  const pts = env.map((r, k) => { const a = ((7.5 + 15 * k) * Math.PI) / 180; return P(r * Math.sin(a), r * Math.cos(a)); });
+  s += `<polygon points="${pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#777B81" stroke-width="1.5" stroke-linejoin="round"/>`;
+  if (st.grow) { // the grown edge: 3 px accent for 1.5 s, old radius as a 1 px tick, gain tag outside the rim
+    const k = st.grow.k, a = n => ((7.5 + 15 * n) * Math.PI) / 180;
+    const pa = pts[(k + 23) % 24], pb = pts[k], pc = pts[(k + 1) % 24];
+    s += `<polyline points="${[pa, pb, pc].map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${ACCENT}" stroke-width="3" stroke-linejoin="round"/>`;
+    const [ox, oy] = P(st.grow.from * Math.sin(a(k)), st.grow.from * Math.cos(a(k)));
+    const [nx, ny] = pb;
+    s += L(ox, oy, nx, ny, ACCENT, 1);
+    const [tx, ty] = P(1.62 * Math.sin(a(k)), 1.62 * Math.cos(a(k)));
+    s += T(tx, ty + 6, `+${(st.grow.to - st.grow.from).toFixed(2)} g`, { cap: g.tagCap, fam: SAIRA, w: 600, fill: ACCENT, anchor: "middle", tab: true });
+  }
+  // 500 ms trail (32 bins) and the live dot
+  const tr = st.trail || [[st.g[0] * 0.8, st.g[1] * 0.8], st.g];
+  for (let i = 0; i < tr.length - 1; i++) {
+    const [a1, b1] = P(...tr[i]), [a2, b2] = P(...tr[i + 1]);
+    s += L(a1, b1, a2, b2, INK, 2, `stroke-opacity="${(0.15 + 0.6 * (i / (tr.length - 1))).toFixed(2)}" stroke-linecap="round"`);
+  }
+  const [dx, dy] = P(...st.g);
+  s += `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${g.dot}" fill="${INK}" stroke="#000000" stroke-width="1.5"/>`;
+  // live legend (i2: channel name and live value in the channel colour, top-left)
+  const gc = Math.hypot(...st.g);
+  s += T(x0 + 8, y0 + 8 + g.legCap, "G COMB", { cap: g.legCap - 2, w: 700, key: g.key });
+  s += T(x0 + 8 + g.legCap * 5.4, y0 + 8 + g.legCap, gc.toFixed(2), { cap: g.legCap, fam: SAIRA, w: 600, fill: INK, tab: true, key: g.key });
+  return s;
+}
+
+// ---------- the rev trace: rev bar drawn over the learned power curve ----------
+function revTrace(st, v) {
+  const { x0, x1, yTop, yStrip, yBot, numY, numCap, headCap } = v;
+  const W = x1 - x0, X = rpm => x0 + (rpm / MAXRPM) * W;
+  const plotH = yStrip - yTop, Pmax = 340;
+  const Y = kw => yStrip - (kw / Pmax) * plotH;
+  const rpm = st.rpm;
+  const onLim = rpm >= LIMIN, atShift = rpm >= SHIFT && !onLim;
+  const stage3 = rpm >= ST3 || onLim;
+  let s = "";
+  // header band
+  // i2 component title, no band fill (see the g-g title)
+  s += T(x0 + 8, yTop - v.head / 2 + headCap * 0.35, `ENGINE POWER [kW] · RPM ×1000 · LEARNED · PEAK ${PEAK_KW.toFixed(0)} kW @ 6,000`, { cap: headCap, w: 700 });
+  // grid: dotted verticals per 1,000 rpm, one dotted horizontal at 50% and 100% of peak
+  for (let n = 1000; n < MAXRPM; n += 1000) s += L(X(n), yTop, X(n), yStrip, GRID, 1, 'stroke-dasharray="2 4"');
+  for (const f of [0.5, 1]) s += L(x0, Y(PEAK_KW * f), x1, Y(PEAK_KW * f), GRID, 1, 'stroke-dasharray="2 4"');
+  // area under the learned curve up to the cursor, coloured by stage; the strip under it is the rev bar
+  const pts = bands.map(b => [X(b.mid), Y(b.kw)]);
+  const curveAt = n => { // piecewise-linear through the band peaks
+    if (n <= bands[0].mid) return bands[0].kw * Math.max(0, (n - 900) / (bands[0].mid - 900));
+    for (let i = 0; i < bands.length - 1; i++) if (n <= bands[i + 1].mid) {
+      const t = (n - bands[i].mid) / (bands[i + 1].mid - bands[i].mid); return bands[i].kw + t * (bands[i + 1].kw - bands[i].kw);
+    }
+    return bands[bands.length - 1].kw;
+  };
+  const area = (a, b, col, op) => { // polygon under the curve from rpm a to b
+    if (b <= a) return "";
+    const ps = [[X(a), yStrip]];
+    for (let n = a; n < b; n += 25) ps.push([X(n), Y(curveAt(n))]);
+    ps.push([X(b), Y(curveAt(b))], [X(b), yStrip]);
+    return `<polygon points="${ps.map(p => p.map(q => q.toFixed(1)).join(",")).join(" ")}" fill="${col}" fill-opacity="${op}"/>`;
+  };
+  const strip = (a, b, col, op = 1) => (b > a ? R(X(a), yStrip + 2, X(b) - X(a), yBot - yStrip - 2, col, `fill-opacity="${op}"`) : "");
+  // unlit strip and the red-zone base (from stage 3 only)
+  s += R(x0, yStrip + 2, W, yBot - yStrip - 2, GHOST);
+  if (stage3) s += strip(SHIFT, MAXRPM, REDBASE);
+  const r = Math.min(rpm, MAXRPM);
+  if (onLim) {
+    // LIMITER: the trace drops to half light; the segment from shift_rpm to the limiter strobes at 10 Hz,
+    // white-hot on and dark red off (r4, RL13); the red shift mark and its label stay steady
+    s += area(900, SHIFT, INK, 0.16) + strip(0, SHIFT, INK, 0.42);
+    // the segment starts at the shift mark's right edge, so no pixel of the steady red mark is part of the flash
+    const sx = Math.ceil(X(SHIFT) + 1);
+    s += R(sx, yStrip + 2, X(MAXRPM) - sx, yBot - yStrip - 2, st.phase === "off" ? STROBE_OFF : STROBE_ON);
+  } else if (atShift) {
+    // SHIFT: the whole trace turns ink, steady, the brightest it ever shows
+    s += area(900, r, INK, 0.30) + strip(0, r, INK, 1);
+  } else {
+    const segs = [[0, ST1, PRIMARY], [ST1, ST2, GO], [ST2, ST3, CAUTION], [ST3, SHIFT, WARN]];
+    for (const [a, b, c] of segs) {
+      const e = Math.min(b, r); if (e <= a) continue;
+      s += area(Math.max(a, 900), e, c, c === PRIMARY ? 0.34 : 0.3) + strip(a, e, c, 1);
+    }
+  }
+  // the learned curve: band peaks as small diamonds joined by a line (i2 binned averages, B8)
+  s += `<polyline points="${pts.map(p => p.map(q => q.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${PRIMARY_LINE}" stroke-width="${v.curveW}" stroke-linejoin="round"/>`;
+  for (const [px, py] of pts) s += `<path d="M${px.toFixed(1)} ${(py - v.dia).toFixed(1)} l${v.dia} ${v.dia} l${-v.dia} ${v.dia} l${-v.dia} ${-v.dia} Z" fill="${PRIMARY_LINE}"/>`;
+  s += frameEdge(x0, yTop, W, yBot - yTop);
+  // live shift mark at shift_rpm and the limiter mark at limiter_rpm (RL15), from stage 3
+  if (stage3) {
+    s += R(X(SHIFT) - 1, yTop - 2, 2, yBot - yTop + 8, WARN);
+    s += T(X(SHIFT) - 6, yTop - v.head / 2 + headCap * 0.35, `SHIFT ${thou(SHIFT)}`, { cap: headCap + 1, w: 700, fill: WARN, anchor: "end" });
+  }
+  // cursor (i2 vertical cursor) at live rpm, with its value
+  const cx = X(r);
+  s += L(cx, yTop, cx, yBot + 4, INK, 1.5);
+  s += T(cx + (cx > x1 - 90 ? -6 : 6), yTop + numCap + 6, `${thou(rpm)}`, { cap: 18, fam: SAIRA, w: 600, fill: INK, tab: true, key: 4, anchor: cx > x1 - 90 ? "end" : "start" });
+  // rpm numerals every 1,000 rpm (never a shift or limiter mark at a numeral)
+  for (let n = 0; n <= 8; n++) s += T(X(n * 1000), numY, String(n), { cap: numCap, fam: SAIRA, w: 800, anchor: "middle", tab: true, key: v.key });
+
+  // upshift landing marker (signature moment G-A), held 1.5 s, steady
+  if (st.land) {
+    const a = X(st.land.from), b = X(st.land.to), yb = yBot + 8;
+    s += L(b, yStrip - 2, b, yb + 8, INK, 1.5, 'stroke-opacity="0.75"') + L(a, yb, b, yb, INK, 1, 'stroke-opacity="0.55" stroke-dasharray="4 3"');
+    s += L(a, yStrip + 6, a, yb, INK, 1, 'stroke-opacity="0.55"');
+    const share = Math.round((kW(st.land.to) / PEAK_KW) * 100);
+    s += T(b - 6, yStrip - 8, `${st.land.gears} LANDS ${thou(st.land.to)} · ${share}% PWR`, { cap: 18, w: 600, fill: INK, op: 0.8, anchor: "end", key: 4 });
+  }
+  return s;
+}
+
+// ---------- the channel report table ----------
+function table(st, t) {
+  const { x0, x1, yHead, rows, pitch, liveCap, labCap, maxCap, liveEnd } = t;
+  let s = "";
+  // i2 component title, no band fill
+  s += T(x0 + 8, yHead - t.head / 2 + t.hdrCap * 0.35, "CHANNEL REPORT", { cap: t.hdrCap + 2, w: 700 });
+  s += T(x0, yHead + 22, "CHANNEL", { cap: t.hdrCap, w: 700 });
+  s += T(liveEnd, yHead + 22, "LIVE", { cap: t.hdrCap, w: 700, anchor: "end" });
+  s += T(x1, yHead + 22, "MAX", { cap: t.hdrCap, w: 700, anchor: "end" });
+  s += R(x0, yHead + 30, x1 - x0, 2, "url(#anodH)");
+  rows.forEach((row, i) => {
+    const y = yHead + 30 + pitch * (i + 1) - (pitch - liveCap) / 2;
+    s += R(x0, y - labCap + 2, 10, 10, row.col, `fill-opacity="0.45"`);
+    s += T(x0 + 18, y - 2, row.label, { cap: labCap, w: 700 });
+    if (row.unit) s += T(x0 + t.unitDx, y - 2, row.unit, { cap: t.hdrCap, w: 700 });
+    s += T(liveEnd, y, row.live, { cap: liveCap, fam: SAIRA, w: 600, fill: INK, anchor: "end", tab: true, key: t.key });
+    s += T(x1, y, row.max, { cap: maxCap, fam: SAIRA, w: 800, fill: MAXC, anchor: "end", tab: true, key: t.key });
+    if (i < rows.length - 1) s += L(x0, y + (pitch - liveCap) / 2 + 2, x1, y + (pitch - liveCap) / 2 + 2, "#1A1A1A", 1, 'stroke-dasharray="1 3"');
+  });
+  return s;
+}
+
+// ---------- hero gear, speed, RL20 cue ----------
+function hero(st, h) {
+  let s = "";
+  const onLim = st.rpm >= LIMIN, atShift = st.rpm >= SHIFT && !onLim;
+  s += T(h.gx, h.gy, st.gear, { cap: h.gearCap, fam: SAIRA, w: 800, fill: INK, anchor: "middle", key: h.key });
+  if (atShift) { // RL20: i2 dual cursors either side of the gear, steady at the shift point
+    for (const sx of [-1, 1]) s += R(h.gx + sx * h.cursorDx - h.cursorW / 2, h.gy - h.gearCap - 6, h.cursorW, h.gearCap + 12, INK);
+  }
+  if (onLim && h.pulseNote) s += T(h.gx, h.gy - h.gearCap - 14, "HEROGEAR 2 Hz PULSE (gear cursors off)", { cap: 12, fill: INK, op: 0.3, anchor: "middle" });
+  s += T(h.sx, h.sy, st.mph, { cap: h.spdCap, fam: SAIRA, w: 600, fill: INK, anchor: h.sAnchor, tab: true, key: h.key });
+  s += T(h.ux, h.uy, "MPH", { cap: h.unitCap, w: 900, anchor: h.uAnchor, key: h.key ? 3 : 0 });
+  return s;
+}
+
+// ---------- states ----------
+const P2HP = n => Math.round((kW(n) * 1000) / HP);
+const MAXROW = { latl: "1.12", latr: "1.15", brk: "1.21", acc: "0.52", spd: "163", pwr: String(Math.round((PEAK_KW * 1000) / HP)), boost: "14.2" };
+const rowsFor = (st, compact) => {
+  const lat = st.g[0], lon = st.g[1];
+  const all = [
+    { k: "latl", label: "LAT G L", unit: "g", col: CH.glat, live: fmt(Math.max(0, -lat), 2) },
+    { k: "latr", label: "LAT G R", unit: "g", col: CH.glat, live: fmt(Math.max(0, lat), 2) },
+    { k: "brk", label: "BRK G", unit: "g", col: CH.glong, live: fmt(Math.max(0, -lon), 2) },
+    { k: "acc", label: "ACC G", unit: "g", col: CH.glong, live: fmt(Math.max(0, lon), 2) },
+    { k: "spd", label: "SPEED", unit: "mph", col: CH.spd, live: st.mph },
+    { k: "pwr", label: "POWER", unit: "hp", col: CH.pwr, live: String(st.hp) },
+    { k: "boost", label: "BOOST", unit: "psi", col: CH.boost, live: st.boost },
+  ].map(r => ({ ...r, max: (st.max && st.max[r.k]) || MAXROW[r.k] }));
+  if (!compact) return all;
+  const latMax = Math.max(+MAXROW.latl, +MAXROW.latr).toFixed(2);
+  return [
+    { label: "LAT G", unit: "g", col: CH.glat, live: fmt(Math.abs(lat), 2), max: latMax },
+    all[2], all[4], all[5],
+  ];
+};
+const STATES = {
+  "01": { title: "01 CRUISE · 3,200 rpm, 4th, 58 mph, part throttle. Trace in primary to the cursor, no red anywhere, no shift mark (RL18)",
+    rpm: 3200, gear: "4", mph: "58", g: [0.08, 0.05], hp: 72, boost: "2.1" },
+  "02": { title: "02 BUILD-UP · 6,900 rpm (stage 2). Fill past stage 1 (5,820) go, past stage 2 (6,596) caution; red base + live SHIFT mark wait for stage 3 (7,217). 3→4 landing marker held",
+    rpm: 6900, gear: "4", mph: "108", g: [0.10, 0.32], hp: P2HP(6900), boost: "13.6", land: { from: 7000, to: 5180, gears: "3→4" } },
+  "03": { title: "03 SHIFT, STEADY · 7,800 rpm ≥ shift_rpm 7,760. Whole trace ink, steady, brightest (RL5, RL11); dual cursors at the gear (RL20); red base + SHIFT mark live (RL15)",
+    rpm: 7800, gear: "4", mph: "121", g: [0.08, 0.30], hp: P2HP(7800), boost: "14.1" },
+  "04L": { title: "04 LIMITER · 7,950 rpm (on_limiter ≥ 7,880). Shift→limiter segment strobes 10 Hz: white-hot #FFE8EC on, dark red #3A1612 off; SHIFT mark + label steady red; trace at half light; gear cursors off, HeroGear pulses",
+    rpm: 7950, gear: "4", mph: "124", g: [0.05, 0.18], hp: P2HP(7950), boost: "14.2" },
+  "04": { title: "04 DRIFT + BRAKING · 4,100 rpm, 3rd, 74 mph, off throttle. Envelope grows in sector 9 (1.06 → 1.10 g): 3 px accent edge, old-radius tick, +0.04 g tag, 1.5 s steady",
+    rpm: 4100, gear: "3", mph: "74", g: [0.62, -0.91], hp: 0, boost: "0.0", grow: { k: 9, from: 1.06, to: 1.10 },
+    trail: [[0.18, -0.95], [0.30, -0.97], [0.42, -0.96], [0.52, -0.94], [0.58, -0.92], [0.62, -0.91]] },
+  "AHP": { title: "AHP11 FIT CHECK · a 1,000+ hp car (1,479 hp) in the POWER row, 4 tabular digits in the LIVE and MAX columns",
+    rpm: 3200, gear: "4", mph: "58", g: [0.08, 0.05], hp: 1386, boost: "2.1", max: { pwr: "1,479", spd: "247" } },
+};
+// envelope base at sector 9 is 1.06 before the growth (the grown frame shows 1.10)
+envBase[9] = 1.06;
+
+// ---------- views ----------
+const COCKPIT = {
+  env: [1200, 1515, 1440, 560], cap: [1200, 1478],
+  rev: { x0: 1250, x1: 2590, yTop: 1556, yStrip: 1622, yBot: 1646, numY: 1692, numCap: 34, headCap: 24, head: 38, curveW: 8, dia: 6, key: 0 },
+  gg: { x0: 1250, y0: 1736, size: 296, head: 38, cap: 24, num: 26, numCap: 28, axisOff: 34, legend: true, ticks: [-1, 0, 1], mark: 3.2, dot: 7, tagCap: 20, legCap: 18, key: 0 },
+  tb: { x0: 2210, x1: 2590, yHead: 1736, head: 36, pitch: 40, liveCap: 26, labCap: 22, hdrCap: 22, maxCap: 24, liveEnd: 2490, unitDx: 140, key: 0 },
+  hero: { gx: 1920, gy: 1890, gearCap: 180, cursorDx: 104, cursorW: 8, sx: 1920, sy: 1998, spdCap: 92, sAnchor: "middle", ux: 1920, uy: 2028, unitCap: 18, uAnchor: "middle", key: 0, pulseNote: true },
+  logo: [1920, 2072, 24, "middle"],
+  pools: [],
+};
+const HOOD = {
+  env: [1040, 1540, 1760, 400], cap: [1040, 1508],
+  rev: { x0: 1220, x1: 2620, yTop: 1580, yStrip: 1628, yBot: 1652, numY: 1690, numCap: 32, headCap: 24, head: 38, curveW: 8, dia: 6, key: 3 },
+  gg: { x0: 1236, y0: 1724, size: 170, head: 34, cap: 22, num: 24, numCap: 26, axisOff: 28, legend: false, noAxisTitle: true, short: true, ticks: [-1, 0, 1], mark: 2.2, dot: 6, tagCap: 18, legCap: 18, key: 3 },
+  tb: { x0: 2260, x1: 2620, yHead: 1726, head: 30, pitch: 44, liveCap: 28, labCap: 22, hdrCap: 22, maxCap: 24, liveEnd: 2540, unitDx: 140, key: 4 },
+  hero: { gx: 1920, gy: 1856, gearCap: 140, cursorDx: 80, cursorW: 8, sx: 1920, sy: 1932, spdCap: 62, sAnchor: "middle", ux: 1992, uy: 1932, unitCap: 18, uAnchor: "start", key: 5, pulseNote: false },
+  logo: [2744, 1592, 24],
+  // black pools behind each group (daylight over a white bonnet); invisible on OLED black
+  pools: [[1080, 1540, 1590, 176], [1780, 1686, 360, 254], [1140, 1650, 344, 290], [2222, 1666, 426, 274], [2660, 1548, 116, 60]],
+};
+
+function frame(view, key, opts = {}) {
+  const st = STATES[key];
+  buildScatter(["01", "02", "03", "04L", "04", "AHP"].indexOf(key === "04Loff" ? "04L" : key));
+  let body = "";
+  for (const [x, y, w, h] of view.pools) body += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#000000" filter="url(#pool)"/>`;
+  body += revTrace(st, view.rev);
+  body += gg(st, view.gg);
+  body += table(st, { ...view.tb, rows: rowsFor(st, view === HOOD) });
+  body += hero(st, view.hero);
+  body += T(view.logo[0], view.logo[1], "TJX", { cap: view.logo[2], w: 900, anchor: view.logo[3] || "end" });
+  if (!opts.noCaption) body += T(view.cap[0], view.cap[1], st.title, { cap: 15, w: 600, fill: opts.capFill || INK, op: 0.45 });
+  const bg = opts.bg || "#000000";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+<defs>
+<linearGradient id="anod" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${FRAME_HI}"/><stop offset="0.5" stop-color="#2A2D32"/><stop offset="1" stop-color="${FRAME_LO}"/></linearGradient>
+<linearGradient id="anodH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${FRAME_HI}"/><stop offset="1" stop-color="${FRAME_LO}"/></linearGradient>
+<filter id="pool" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+</defs>
+<rect width="3840" height="2160" fill="${bg}"/>
+${body}
+</svg>`;
+}
+
+// r4: cockpit only (the hood is out of scope; the r3 hood boards are retired). 04L is the strobe lit frame, 04Loff its off frame.
+STATES["04Loff"] = { ...STATES["04L"], phase: "off" };
+const jobs = [];
+for (const k of ["01", "02", "03", "04L", "04Loff", "04", "AHP"]) jobs.push([`r4_${k}.svg`, frame(COCKPIT, k)]);
+for (const [n, svg] of jobs) writeFileSync(join(OUT, n), svg);
+console.log("wrote", jobs.length, "svgs to", OUT, "| stage1", ST1, "stage2", ST2, "stage3", ST3, "shift", SHIFT, "lim", LIMIN, "peak kW", PEAK_KW.toFixed(3), "hp", (PEAK_KW * 1000 / HP).toFixed(1));
+

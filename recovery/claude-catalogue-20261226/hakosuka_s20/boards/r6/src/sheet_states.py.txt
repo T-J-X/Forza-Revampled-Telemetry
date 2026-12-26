@@ -1,0 +1,8 @@
+from PIL import Image, ImageDraw, ImageFont
+import os
+F=ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf",24)
+N=[("01_rest","rest"),("02_cruise","cruise"),("02a_build_up","build-up, 8,300 (the shift point is 8,439)"),("02b_shift","shift, 8,500: steady, the brightest"),("03_limiter_on","limiter, jewel lit"),("03c_limiter_off","limiter, jewel dark half"),("03b_limiter_no_strobe","limiter, strobe switched off"),("04_drift_handbrake","drift with the handbrake on")]
+w,h=1460,590; S=Image.new("RGB",(2*w+20,4*(h+40)),(38,40,46)); d=ImageDraw.Draw(S)
+for i,(n,t) in enumerate(N):
+    x,y=(i%2)*(w+20),(i//2)*(h+40); d.text((x+8,y+4),t,font=F,fill=(235,235,235)); S.paste(Image.open(f"b/{n}.png").crop((1190,1500,2650,2090)),(x,y+40))
+S.save("v_sheet.png"); S.resize((S.width//2,S.height//2),Image.LANCZOS).save("v_sheet_half.png")

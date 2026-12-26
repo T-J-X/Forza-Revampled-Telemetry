@@ -1,0 +1,48 @@
+// RackFocus board r6 = r5 + the R0 board items (Lead · Design 12-15):
+//  (a) stage table: pairs light at 0.90/0.92/0.94/0.96/0.98 x shift, so at 0.95 the amber pair is lit and
+//      the red base (from 0.94) never shows with only the go pairs lit;
+//  (b) hood bar: a dark backing under the 60 cells and numerals plus a 1.5 px black keyline per cell (daylight);
+//  (c) cockpit states composited over the passed Blender plate_0 (Asset check round 2 PASS, ad1b3951) at its
+//      frame (-720,-315,1440,560) round the anchor: the plate carries the slab, rim, collars, unlit lenses,
+//      bar carrier and coins, so the vector stand-ins for those are dropped.
+import { readFileSync, writeFileSync } from "node:fs";
+const [, , r5gen, srcDir, outDir, plate] = process.argv;
+let g = readFileSync(r5gen, "utf8");
+const rep = (a, b) => { if (!g.includes(a)) throw new Error("missing: " + a.slice(0, 60)); g = g.replace(a, b); };
+rep("const pairs = ST.rpm >= SHIFT ? 5 : Math.floor(frac * 5 + 1e-9);",
+    "const pairs = ST.rpm >= SHIFT ? 5 : ST.rpm >= STAGE1 ? Math.min(5, Math.floor(frac * 5 + 1e-9) + 1) : 0;");
+// plate carries rim, crescent, collars and unlit lenses
+rep("s += `<path d=\"M-684 -289 Q0 -229 684 -289 Z\" fill=\"url(#cres)\"/>`;", "");
+rep("s += `<path d=\"M-700 -262 Q-700 -290 -672 -290 L672 -290 Q700 -290 700 -262\" stroke=\"${RIM}\" stroke-width=\"1\" fill=\"none\"/>`;", "");
+rep("s += `<rect x=\"${cx - 32}\" y=\"-262\" width=\"64\" height=\"40\" rx=\"20\" fill=\"#0B0B0C\" stroke=\"#2A2A2C\" stroke-width=\"1\"/>`;", "");
+rep("s += `<rect x=\"${cx - 29}\" y=\"-259\" width=\"58\" height=\"34\" rx=\"17\" fill=\"${col}\"/>`;",
+    "if (col !== GHOST) s += `<rect x=\"${cx - 29}\" y=\"-259\" width=\"58\" height=\"34\" rx=\"17\" fill=\"${col}\"/>`;");
+// plate carries the unlit coins
+rep("coins += `<circle cx=\"${x + 10}\" cy=\"110\" r=\"4\" fill=\"${GHOST}\" stroke=\"#2A2A2C\" stroke-width=\"1\"/>`;", "");
+// plate under everything in the slab
+const b64 = readFileSync(plate).toString("base64");
+rep("return `<g transform=\"translate(${ax} ${ay})\">${p2}",
+    "return `<g transform=\"translate(${ax} ${ay})\"><image x=\"-720\" y=\"-315\" width=\"1440\" height=\"560\" href=\"data:image/png;base64,PLATE64\"/>${p2}");
+rep('"02 BUILD-UP: 7,420 rpm (stage 1 = 0.90 x shift 7,800). Outside-in pairs 1-2 green (3 amber, 4 amber, 5 red still to come); bar red zone base and live shift mark from stage 3"',
+    '"02 BUILD-UP: 7,420 rpm (0.95 x shift 7,800). Pairs light at 0.90/0.92/0.94/0.96/0.98 x shift: green, green, AMBER lit (r6); amber 2 and red still to come; red base and live shift mark from 0.94 (pair 3)"');
+g = g.replace("PLATE64", "${PLATE64}").replace('import { writeFileSync } from "node:fs";', 'import { writeFileSync } from "node:fs";\nconst PLATE64 = process.env.PLATE64;');
+writeFileSync(outDir + "/rackfocus_board_r6.mjs", g);
+// hood: edit the r5 SVGs
+const AMB = "#FFB020", GL = (x) => `<rect x="${x + 7}" y="-200" width="44" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.35"/>`;
+for (const k of ["01", "02", "03", "03_day", "04", "04L"]) {
+  let s = readFileSync(`${srcDir}/r5_hood_${k}.svg`, "utf8");
+  const pool = '<ellipse cx="0" cy="116" rx="520" ry="60" fill="url(#pool)"/>';
+  if (!s.includes(pool)) throw new Error("pool " + k);
+  s = s.replace(pool, pool + '<rect x="-446" y="88" width="892" height="52" rx="12" fill="#000000" fill-opacity="0.88"/>');
+  s = s.replace(/(<rect x="[-\d.]+" y="100" width="11\.05" height="12" fill="#[0-9A-F]{6}"( fill-opacity="[\d.]+")?) ?\/>/g, '$1 stroke="#000000" stroke-width="1.5"/>');
+  if (k === "02") {
+    for (const x of [-209, 151]) {
+      const a = `<rect x="${x}" y="-205" width="58" height="34" rx="17" fill="#161616"/>`;
+      if (!s.includes(a)) throw new Error("lens " + x);
+      s = s.replace(a, `<rect x="${x}" y="-205" width="58" height="34" rx="17" fill="${AMB}"/>` + GL(x));
+    }
+    s = s.replace(/HOOD 02 BUILD-UP:[^<]*/, "HOOD 02 BUILD-UP: 7,420 rpm (0.95 x shift 7,800). Pairs at 0.90/0.92/0.94/0.96/0.98 x shift: green, green, AMBER lit (r6); red base + live shift mark from 0.94. Bar on a dark backing, cells keylined");
+  }
+  writeFileSync(`${outDir}/r6_hood_${k}.svg`, s);
+}
+console.log("ok");

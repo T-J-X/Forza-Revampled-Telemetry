@@ -1,0 +1,12 @@
+# Chrono Event Horizon · R10 reference inventory
+
+23 December 2026. The source list is in inventory.txt. Existing research on this branch remains the basis for the disk. See references/SOURCES.md for the nine source records. These checks precede the R10 Penpot changes.
+
+- The five benchmarks are in examples.png. LiquidGlass separates white edges from the black panel, PorscheAnalog keeps the scale still, BoschDdu distinguishes figures from labels, Gt7HoodPro's inactive warning recedes, and RetroCyber gives the readout a dark field. Use all five lessons in the one cockpit view. No donor artwork.
+- The nine sources in research.png include the 1979 luminance study, the Goddard examples of band occlusion, the measured inclination from 05 and the geometry of Flamm's paraboloid in 11. The sky in a board mockup is an optical proposal only. The funnel is subject to a hardware comparison against the film when cleared for production.
+- KPR1 yes. The repository manifest still has one entry, and the archived Drive manifest has four. The shear texture is unsuitable and the chrome swatch has no fit to a luminous disk. Neither computed map can give the shared edge of the two independently lensed images at 84 degrees and a changing mass. Keep all four out of the display.
+- KPR2 yes. Use the kit's filled paths, gradient stops, additive light, bloom and cover for the disk, the existing spring for the mass and the packet's shared light hold for position. The arc is a direct integration of the photon trajectory. Hysteresis and the kit strobe govern the loop and white indicator. Dimming uses the kit pool.
+- KPR3 yes. Reuse HeroGear, TabularSpeed, the label zone with the real pearl mark, gball::felt_force and the glass plate dimming pad. The common housing and binnacle keep their own roles. review.rs supplies the state records. No duplicated timing model or imaginary temperatures.
+- KPR4 yes for planning. The proposed hardware uses hero's Scene, lathe, piano black, cyclorama, film rig, texture loader and SDXL service. The approved disk is a measurement reference only. Neither a LiquidGlass pane nor a fluid flow map is a substitute for a small open paraboloid.
+- KPR5 yes. The lensed geometry and the outline coordinate are specific to the rev instrument. The physical justification is in RESEARCH.md sections 4, 11 and 12. No shared shader change.
+- KPR6, KPR7 NOT ASSESSED until the final implementation. KPR8, KPR9 no for the earlier texture. Its visible grid remains excluded. No new stock has been accepted.
