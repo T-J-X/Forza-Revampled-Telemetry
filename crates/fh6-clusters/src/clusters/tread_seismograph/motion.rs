@@ -223,7 +223,11 @@ impl Motion {
 
     /// Advances by one frame. `calm` is the legacy reduced-flash setting.
     pub fn update(&mut self, s: &Signals, tokens: &RevStages, dt: f32, calm: bool) {
-        let style = if calm { LimiterStyle::Breath } else { LimiterStyle::Strobe };
+        let style = if calm {
+            LimiterStyle::Breath
+        } else {
+            LimiterStyle::Strobe
+        };
         self.update_styled(s, tokens, dt, style);
     }
 

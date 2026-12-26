@@ -13,10 +13,10 @@ Build #52, catalog row 11, category Hypercar, Target `recreation`, family Classi
 | # | Feature | Label and source |
 |---|---|---|
 | R1 | **Where it sits.** A "racing-inspired and very compact 5.0 inch, 108 mm x 64.8 mm SmartCluster instrument screen", "mounted directly behind the steering wheel", it "turns as the steering wheel turns". In the photos it stands on a short post above the airbag hub, inside the rim's upper opening, landscape, its lower edge just behind the chrome hub ring. The Drive calls it the display "mounted at the top" of the wheel. | Cited: [Koenigsegg, Jesko](https://www.koenigsegg.com/model/jesko-attack); [The Drive](https://www.thedrive.com/news/28249/300-mph-koenigsegg-jesko-hypercar-boasts-worlds-first-gyroscopic-gauge-cluster). Photo 1, 3 |
-| R2 | **What turns and what stays level.** "While the screen physically rotates with the steering wheel, the central zone, and the key information within it, always remains at level as the steering wheel turns." Photo 2 shows it: the frame stands 56° clockwise of the rpm band and the figures (measured on 2026-12-22 by line segments: long edges at +40.4°, short edges at -48.9°, the band at -16.1°; the picture itself leans). Qt's own page says of the SmartWheel, not of the SmartCluster, that its UI turns against the wheel: read together with the touch buttons in the next sentence, that seems to mean the pads on the spokes, so it proves nothing about the screen. | Cited: [Qt press release via Automotive World, 2019](https://www.automotiveworld.com/news/qt-brings-digital-cockpit-to-koenigsegg-hypercars/). Measured: photo 2. Read again on 2026-12-22: [Qt, built with Qt](https://www.qt.io/development/koenigsegg-built-with-qt) |
+| R2 | **What turns and what stays level.** "While the screen physically rotates with the steering wheel, the central zone, and the key information within it, always remains at level as the steering wheel turns." Qt: the UI "follows the steering wheel orientation in real-time and keeps its contents in alignment against the rotation". In photo 2 the frame is tilted about 30° while the rpm band and the speed are close to level. | Cited: [Qt press release via Automotive World, 2019](https://www.automotiveworld.com/news/qt-brings-digital-cockpit-to-koenigsegg-hypercars/); [Qt, built with Qt](https://www.qt.io/koenigsegg-built-with-qt). Photo 2 |
 | R3 | **Sensor.** The Drive says "the cluster uses a gyroscope to rotate the important information inversely to the wheel's movement". Qt and Koenigsegg do not name the sensor (it could equally be the steering-angle sensor). | Cited: The Drive; **unconfirmed** which sensor |
 | R4 | **Screen geometry.** 108 x 64.8 mm is exactly 5:3, diagonal 125.9 mm (4.96 in). A 5:3 panel of that size is commonly 800 x 480. | Computed: hypot(108, 64.8) = 125.95 mm; 108 / 64.8 = 1.667. The resolution is Our reading, **unconfirmed** |
-| R5 | **Bezel.** A black chrome frame with a polished edge and an arched crown, "Jesko" engraved in script on the crown. Two legs run down from it behind the airbag's stepped chrome ring, whose inner field is black leather; between the legs, under the screen, an open recess shows gloss carbon twill (corrected 2026-12-22, section 11). The carbon cylinder of Photo 1 is the hub behind that ring: the driver does not see it. | Photo 1, 2, 3. Steel or chrome-plated, **unconfirmed** |
+| R5 | **Bezel.** A polished bright-metal frame with "Jesko" engraved in script on its top edge, on a polished post over a gloss carbon-twill hub cylinder. | Photo 1, 2. Steel or chrome-plated, **unconfirmed** |
 | R6 | **The level central zone is round.** A large circle fills the screen height: an outer ring of thick rectangular segments (two rows deep on the left), inside it thin concentric lime-green arcs. The circle's diameter is about the screen height, so it can turn inside the rectangle without being cut. | Photo 1, 2. Segment count is roughly 30 to 40 per side, **unconfirmed**: step 1 counts on a sharper frame |
 | R7 | **Gear.** A large white bold "N" at 12 o'clock inside the ring, with a soft glow. | Photo 1, 2, 3 |
 | R8 | **Engine speed.** A digital "0000" with a small "rpm" unit, white bold digits on a lighter horizontal pill band across the circle's centre. Whether the segment ring also fills with rpm is not visible on a parked car (Photo 1 shows the segments grey, Photo 2 purple). | Photo 1, 2. The ring as a rev bar is Our reading, **unconfirmed** |
@@ -45,7 +45,7 @@ Build #52, catalog row 11, category Hypercar, Target `recreation`, family Classi
 |---|---|---|
 | Outer part turns with steering, a core stays level | Screen and frame turn; the round central zone stays level (R2) | **Matches** in principle |
 | Ring turns ±32° at full lock | The wheel turns ±1.45 turns, ±522° (R18, section 4) | **Invention**; ±32° is 6.1% of the real angle |
-| Ø540 carbon-and-titanium ring | A 5:3 rectangle in a black chrome bezel with a polished edge and an engraved "Jesko", over an open carbon recess and the airbag's chrome ring (R4, R5); the round thing that turns is the Alcantara rim with its 12 o'clock stripe (R16) | **Invention** in shape and material |
+| Ø540 carbon-and-titanium ring | A 5:3 rectangle in a polished bezel with an engraved "Jesko", over a carbon hub (R4, R5); the round thing that turns is the Alcantara rim with its 12 o'clock stripe (R16) | **Invention** in shape and material |
 | Gear in a fixed W reference symbol; horizon and pitch ladder | "N" at 12 in the level circle (R7); no attitude display on the car | **Invention** (aircraft) |
 | 13 chevron pods on a level shelf | No shift lights on the wheel or screen in any photo | **Invention** (the house rule needs a strip; section 7) |
 | Rev arc on the rotating ring, shift at the ring's 12 | Rev segments are inside the level circle (R6, R8); the rim's 12 o'clock stripe turns with the wheel (R16) | Arc placement is an **invention**; a turning 12 o'clock mark is **real** |
@@ -61,7 +61,7 @@ Build #52, catalog row 11, category Hypercar, Target `recreation`, family Classi
 | # | What it shows | Direct image URL | Source page |
 |---|---|---|---|
 | 1 | SmartCluster close-up, ignition on: N, segment ring, lime arcs, POWER and BOOST labels, rpm band, wordmark, speed, corner icons, polished "Jesko" bezel | https://static0.topspeedimages.com/wordpress/wp-content/uploads/2023/10/2020-koenigsegg-jesko-steering-wheel.jpg | [TopSpeed Jesko pictures](https://www.topspeed.com/cars/koenigsegg/2020-koenigsegg-jesko-ar184895/pictures.html) |
-| 2 | Wheel turned by 56° against the level central zone; violet theme with km/h and rpm units; lime G-meter on the dash | https://www.thedrive.com/wp-content/uploads/images-by-url-td/content/2019/05/20190528-Jesko-Steering-Wheel.jpg?quality=85 | [The Drive, 2019](https://www.thedrive.com/news/28249/300-mph-koenigsegg-jesko-hypercar-boasts-worlds-first-gyroscopic-gauge-cluster) |
+| 2 | Wheel turned about 30°, central zone near level; violet theme with km/h and rpm units; lime G-meter on the dash | https://www.thedrive.com/wp-content/uploads/images-by-url-td/content/2019/05/20190528-Jesko-Steering-Wheel.jpg?quality=85 | [The Drive, 2019](https://www.thedrive.com/news/28249/300-mph-koenigsegg-jesko-hypercar-boasts-worlds-first-gyroscopic-gauge-cluster) |
 | 3 | The whole wheel straight on: rim, 12 o'clock stripe, hub, screen, paddles, touch pads | https://www.supervettura.com/images/koenigsegg/jesko-gallery-3.jpg | SuperVettura Jesko Absolut gallery (official UK dealer) |
 | 4 | Regera SmartCluster | https://www.supervettura.com/blobs/Cars/123/3af12109-1459-4f15-bd3d-fb5a263d17fa.jpg | SuperVettura Regera listing |
 | 5 | Gemera wheel screen (press render "Gemera interior 4") | not captured | [Koenigsegg press room on Cision](https://news.cision.com/koenigsegg) |
@@ -115,10 +115,10 @@ Computed (`python3`). Our reading: whether FH6 reduces steer input with speed is
 | Frame (bezel, edge scales, 12 o'clock stripe) angle | `steer` (raw i8 in `FrameInput::telemetry`; not in `Signals`) | verified | 4.1, critically damped spring (brief: 12 rad/s, settles to 2% in 0.48 s, Computed 5.8/ω); optional clamp and a 'fixed frame' OSD toggle |
 | Level circle counter-rotation | the frame angle | derived | −θ each frame, same spring state, so it never lags |
 | Gear numeral at 12 | `gear` | verified | `Gear` to glyph; R `warning`, N 72% ink |
-| Digital rpm on the band | `rpm` | verified | integer, held within 0.8 % of the limiter, 60 rpm at least (first 60 rpm; see HISTORY, 2026-12-22) |
+| Digital rpm on the band | `rpm` | verified | integer, last digit held with 60 rpm hysteresis |
 | Segment ring | `rpm`, `idle_rpm`, `max_rpm`, `shift_rpm` | verified | segments lit = floor(n × rpm / max_rpm), `ribbon` spring |
 | POWER (kW) arc | `power` | verified | power ÷ peak power seen this session (learned), unit `signals.power_unit` |
-| BOOST (bar) arc | `boost` | verified | psi × 0.0689476 bar (12 psi = 0.83 bar, Computed). The plan was to hide it for NA cars and EVs; not built (`HANDOVER.md`, "Departures") |
+| BOOST (bar) arc | `boost` | verified | psi × 0.0689476 bar (12 psi = 0.83 bar, Computed); hidden for NA cars and EVs |
 | Speed | `speed` | verified | tabular, km/h or mph from config |
 | Trip pair under the wordmark | `race_progress.distance_traveled` | decoded, offset confirmed at check C | km or mi; fallback ∫ speed dt from `timestamp` |
 | Fuel edge scale (E to F) | `fuel` | decoded, offset confirmed at check C | 0..1 assumed, **unconfirmed** units; fallback: hide |
@@ -143,10 +143,10 @@ Computed (`python3`). Our reading: whether FH6 reduces steer input with speed is
 
 - **Max rpm 0 or tiny:** `Signals` floors max at 1; draw the segments empty and the digits only. **Idle near max:** segments start from idle, so a car with idle 90% of max shows a short live range, not a full ring.
 - **12,000+ rpm:** the digital rpm needs five digits; size the band for 5. **Diesel 4,500:** fewer segments lit, same geometry. Scale always from the driven car's max (CATALOG, "Rev scales follow the car").
-- **EVs and the Regera:** the Regera has a single-speed direct drive (its own cluster shows R N D, Photo 4); when gear stays 1 and `num_cylinders` is 0 (decoded), show **D**; hide BOOST. Not built, because no real packet of such a car has been seen (`HANDOVER.md`, "Departures").
+- **EVs and the Regera:** the Regera has a single-speed direct drive (its own cluster shows R N D, Photo 4); when gear stays 1 and `num_cylinders` is 0 (decoded), show **D**; hide BOOST.
 - **Reverse:** R in `warning`. **Neutral:** N at 72% ink. **Gear above 10:** two digits, the numeral box sized for "10".
 - **Units:** km/h or mph and kW or hp from `AppConfig`; the real screen prints "km/h" and "kW" (Photo 2), so print the user's unit in the same place.
-- **Limiter bounce (about 50 rpm a frame):** hysteresis of 0.8 % of the limiter (60 rpm at least) on the digits and on the end of the ring's light, so neither a 50 rpm bounce nor a held shift point (60 rpm a frame at 8,700) flickers.
+- **Limiter bounce (about 50 rpm a frame):** 60 rpm hysteresis on the last digit and on the segment edge, so a 50 rpm bounce never flickers.
 - **Steering spikes:** a crash snaps `steer`; the spring and a 720°/s slew cap keep the frame from whipping. Real mode at ±522° turns the frame upside down; content stays level, edge scales read upside down as on the car.
 - **Huge G, airborne:** the pendulum clamps at ±70°; in the air (`g_vert` near 0, verified) it eases to rest.
 - **Stale or paused:** the host hides the dash. **Palette extremes:** the level circle keeps contrast against true black; segments never take red except at the shift point.
@@ -167,7 +167,7 @@ Computed (`python3`). Our reading: whether FH6 reduces steer input with speed is
 ## 8. What it needs from the 4K library
 
 **The kit made for this dash** (PREBUILD.md and `kits.rs` on `origin/claude/project-thread-ib67x9`, manifest in `assets/clusters/koenigsegg_gyro/prebuild/manifest.json`):
-- `carbon_twill_12` (Blender swatch, 4096²): the gloss carbon of the lower rim (R16). The recess under the screen (R5) has its own finer weave, tows of 8 px, made for this dash.
+- `carbon_twill_12` (Blender swatch, 4096²): the gloss carbon of the hub post and lower rim (R5, R16).
 - `brushed_titanium` (Blender swatch, 4096²): no real counterpart on the wheel; keep for the G-meter case side.
 - `instrument_ring_540` (Blender sprite, 556 px, three light keys): the brief's ring. The real turning part is a 5:3 bezel and an Alcantara rim, so this ring only survives if the board keeps a round frame (section 9).
 
@@ -188,72 +188,6 @@ LIBRARY GAP: an engraved-line normal strip, 2048 × 64, for the polished bezel's
 7. **Fonts.** Michroma or another square extended face for digits, against the brief's Saira and B612; the swappable font still applies.
 8. **Colour.** Real lime and violet or grey; the family's orange `primary` matches the orange G-meter (Top Gear). Lime goes to `accent` so palettes still recolour it.
 9. **Siblings.** ValkyrieLmp1 is a carbon yoke with a blue round rev counter and ten LEDs; PaganiHorologerie two dials in a tonneau; BugattiTourbillon a skeleton movement; T50Floodlit one floodlit dial. This dash is the only one whose frame turns with the wheel, the only 5:3 window, and the only one with a pendulum: keep all three.
-
-## 11. What the build thread measured (2026-12-16 to 2026-12-22)
-
-Measured on photos 1, 2, 3 and 13 at 4x or more, squared up so that the screen is 5:3. Lengths are in board px: 1 mm on the car is 5.93 px, and the screen is 640 × 384. This is what board v5 follows.
-
-| Part | Measured on the car | Photo |
-|---|---|---|
-| Frame, from outside in | Polished edge 5 to 7 px along the crown and both flanks; crown face 57 px tall, almost black, with the script; flanks 41 px, their outer half taking one broad, very bright reflection that starts in a point a fifth of the way down; polished chamfer 10 to 14 px round the glass, mostly dark, with thin bright lines and bright corners; a black bar under the screen | 3 |
-| Below the screen | Open recess with gloss twill, strong light and dark tows, legs on both sides, then the airbag's ring | 3 |
-| Airbag ring | About 48 px wide: dark outer steps with thin bright lines, one broad polished band that mirrors a window, a dark line, a light satin band, then black leather | 2, 3 |
-| Level circle | 60 % of the screen's width, as computed in 1.1; ring of cells about 9° each, a trapezoid tile for the gear at 12 and one for the speed at the foot | 1, 2, 3 |
-| Band | A pill with pointed ends across the whole circle, one arrow inside each end; pointers on the frame's side meet it from outside | 2, 3 |
-| Lower quarters | Two rows of cells, the inner row half as wide; POWER (kW) and BOOST (bar) set letter by letter on the curve inside them | 1, 2 |
-| Corner gauges | Six cells each on a curve round the circle, an icon in a lime ring, numerals at both ends | 1, 2, 3 |
-| Digits | Width 0.81 of the cap height, stems 0.27, counters 0.28 × 0.5. Russo One is the closest open face; Michroma only fits the wordmark and the crown | 1, 3 |
-| G-meter | Broad near-white polished ring with dark patches, white-silver scale ring with black marks, bright lime satin face, a flat polished bar across the full diameter, a thin black needle with arrowheads at right angles to it, black housing | 2, 13 |
-| Colours | Violet cells, lime lines and numerals, near-white digits on blue-black (photos 2 and 3); photo 1 is the same screen in another light | 1, 2, 3 |
-
-R9 is settled as far as photos can: the arrows sit where turn signals would, and photo 3 shows both lit with the lamp tell-tales in the dome. R12's fourth gauge stays unknown. R13 is settled for the scales, which turn with the frame; the icons were not seen level in any photo.
-
-**Housing in the wheel delete.** The dash is for the cockpit without a steering wheel. The real display is part of the wheel, so with the wheel gone nothing in the car holds it, and the game's own instruments are covered by the scrim. The dash therefore brings its own housing: the frame with its legs, the carbon recess and the top of the airbag's ring, cut level at the foot of the envelope and faded to black over the last 27 px, so nothing floats. The G-meter keeps its own arm beside the frame.
-
-**Departures from the car, all on the approved board.**
-
-1. The frame turns by a tenth of the steering angle and at most 4° (the car: the full wheel angle). A frame that turns freely fits only at 480 × 288 (4.2). The level part stays level, as on the car.
-2. The turn-signal arrows are the shift arrows. They fill over the last 8 % before the shift point, stand solid at it, and their heads strobe on the limiter. The game sends no turn signals.
-3. A lime chevron pair lights in the dome at the shift point, where the car shows its lamp tell-tales.
-4. The rev cells fill from the band up to the gear on both sides. No photo shows the ring with the engine running.
-5. The corner gauges show throttle, brake, lateral G and longitudinal G. The game sends no coolant, oil or fuel-pressure figures.
-6. The wordmark's panel shows the driven car's own brand, and the crown carries the driver's name, left blank when the panel already shows it.
-7. The speed follows the unit setting: mph on this PC, km/h on the car's photos. Power and boost follow it too.
-8. The trip pair shows the distance since the drive began (left) and since the last standstill (right), in miles or kilometres.
-9. The G-meter stands left of the frame, not on top of the dashboard, and is smaller against the screen than on the car. Its bar hangs along the felt force.
-10. The still print is at 0.45 of full light, with the Face light setting for less (0.30, 0.195). On the car it is as bright as the digits.
-11. Tight binnacles get a compact layout: the display's own face without the frame, the G-meter, the scales and the trip pair.
-
-12. The frame leans round the middle of its own screen. On the car it turns round the wheel's axis, 627 px lower on this scale; from there 4° would push the screen 44 px sideways, off the level core. Lead · Design said yes on 2026-12-22: the digits must stand still.
-
-**Gaps (not verified).** The pendulum's real spring and damping (the dash uses 0.5 s at a damping of 0.6, a guess). What the pair of three-digit numbers shows on the car. The fourth corner gauge. How the ring, POWER and BOOST move with the engine running. The bezel's metal.
-
-## 12. Benchmarks and the reuse gate (2026-12-22)
-
-These lines come late. The board was drawn on section 8's inventory, and the answers were only written down now.
-
-**The five golden dashes** (`tests/golden/images/*_02_mid_cruise.png`, side by side at one scale):
-
-| Dash | What it does well | What this dash takes from it |
-|---|---|---|
-| LiquidGlass | One large white gear in the middle of true black, everything else smaller and dimmer | The gear and the live figures are the only full white on the glass; print stays at 0.45 |
-| PorscheAnalog | Black dials told apart by thin lit rims | Black metal needs a lit edge. TJX called this dash "amater hour" on 2026-12-01, so its even grey rims are the warning: a polished part must mirror something that can be named |
-| BoschDdu | A screen in a rounded frame, one accent colour, and only for what is live | Violet cells for live values, lime for lines and scale ends. Its frame is a single grey outline; ours has an edge, a flank, a lip and a recess |
-| Gt7HoodPro | Shift strip dark until the alert | The arrows stay dark until 92 % of the shift point |
-| RetroCyber | A display deep in its housing, with its unlit segments just visible | The unlit cells stay faintly visible, so an empty scale still reads as a scale |
-
-**Reuse gate**
-
-- `KPR1`: yes, `assets/clusters/koenigsegg_gyro/prebuild/manifest.json` was read. None of its three items is used. `instrument_ring_540` is the brief's round ring, which the car does not have (1.3). `carbon_twill_12` has tows of 12 px and no map of their direction; the recess needs 8 px (section 11). `brushed_titanium` has no counterpart on the car.
-- `KPR2`: yes. Shapes, gradients, glow and clip (`Painter`, `Shape`, `Paint`), MSDF text, `Spring`, `Smoothed`, `Hysteresis`, `Strobe` and `StrobeClock`, `Signals` for revs, shift and limiter, `Palette::family`, `LogoIndex`. No glass, fluid, particles, mesh or pools: the real display is a flat screen in a metal frame.
-- `KPR3`: yes. `common/`: `HeroGear`, `VirtualLight`, `face_light`, `label::logo_zone`. Left out, with the reason: `ShiftLights` and `draw_pod` (a row of pods beside the display breaks the rev-limiter law), `TachArc` (this ring fills from both sides up to the gear), `TabularSpeed` (the car's figures have leading zeros and no ghost digits), `GBall` (the car has a pendulum), `Bezel` (a round rim), `housing.rs` (the frame is the display's own body, so there is no switch for it).
-- `KPR4`: yes. The recipe builds on `hero::{Scene, Rig, Light, Part, geom, mat, texture}` and holds no bpy of its own. The shared chrome matcaps are not used: the metal is rendered by Blender, not shaded in the kit.
-- `KPR5`: yes, each helper of the recipe is there because the library has no such part:
-  - `Section`, `sweep`, `field` and `Rim`: cross-sections written as tilts. The frame's section changes from flank to crown round the corner and the G-meter's rim changes with the angle; `Part::lathe` and `Part::extrude` keep one section all the way.
-  - `wall`, `window` and `softbox`: lights given by what a mirror sees of them, between two elevations. The library's lamps are given by power and one middle.
-  - `tow_height` and the tow-direction map: the relief and the grain of the weave, on the texture's own phase.
-  - No new optical effect in the kit, so `docs/specs/optics.md` is untouched.
-- `KPR6` to `KPR9` are answered at the closing review. Already known for `KPR8`: the first carbon tile was damaged by our own seam pass and is made again (`HISTORY.md`, 2026-12-22).
 
 ## 10. Sources
 

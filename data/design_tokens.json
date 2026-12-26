@@ -352,13 +352,6 @@
         "accent": "#1D57B8",
         "shift": "#FFFFFF"
       },
-      "koenigseggGyro": {
-        "doc": "The Koenigsegg Gyro dash's own colours (the Jesko SmartCluster, board v5): violet cells, indigo band, lime arrows. Used while the palette is factory or family; Custom and Random override it.",
-        "primary": "#5B45B8",
-        "secondary": "#5140AC",
-        "accent": "#B8E840",
-        "shift": "#B8E840"
-      },
       "amgMbux": {
         "doc": "The AMG MBUX dashes' own default palette (TJX, 2026-11-28: the Sporty dash is red like the real display, past the red budget). Used while the palette is factory or family; Custom and Random override it.",
         "primary": "#E3122E",
