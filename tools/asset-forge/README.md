@@ -9,6 +9,7 @@ cargo run --release -p asset-forge -- build --set glass          # glass|fluid|s
 cargo run --release -p asset-forge -- build --set fluid --force  # ignore fingerprints
 cargo run --release -p asset-forge -- build --only caustic       # jobs whose id contains the text
 cargo run --release -p asset-forge -- sheet                      # rewrite ASSETS.md and the contact sheet
+cargo run --release -p asset-forge -- texture --list             # list recipes and seeds without starting GPU tools
 ```
 
 ## How it works

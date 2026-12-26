@@ -9,6 +9,7 @@
 //! cargo run --release -p asset-forge -- hero-scrim <out_dir> [--texture <png>] # the forged-carbon scrim plate and its edge kit
 //! cargo run --release -p asset-forge -- hero-scene <scene.json> <out_dir> --set rigs.key.power=0.8 ... # try a look, no build
 //! cargo run --release -p asset-forge -- texture <name> <out_dir> [size] [seed] # one cookbook texture or environment, or computed forged carbon (the only one with a seed), no ledger change
+//! cargo run --release -p asset-forge -- texture --list # list recipes and seeds, without GPU tools
 //! cargo run --release -p asset-forge -- tile-vet <png>...  # does a tile wrap, with no copied border and no stamp?
 //! cargo run --release -p asset-forge -- gate <png or folder>... [--level normal|print|live] [--rim cx,cy,inner,outer] # would these plates come back?
 //! ```
@@ -370,18 +371,49 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] [--sketch <folder>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] [seed] | tile-vet <png>... | gate <png or folder>... [--level normal|print|live] [--rim <cx,cy,inner,outer>] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--try <name> ...]... | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] [--sketch <folder>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] [seed] | texture --list | tile-vet <png>... | gate <png or folder>... [--level normal|print|live] [--rim <cx,cy,inner,outer>] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--try <name> ...]... | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }
 
+/// Describes the current recipes without starting any rendering tools.
+fn texture_catalog_lines() -> Vec<String> {
+    use hero::{carbon, texture as tex};
+    let mut lines = Vec::new();
+    lines.extend(tex::COOKBOOK.iter().map(|r| {
+        format!(
+            "{} (seamless texture) seed={} prompt=\"{}\" negative=\"{}, {}\"",
+            r.name, r.seed, r.prompt, tex::NEGATIVE, r.negative
+        )
+    }));
+    lines.extend(tex::PLATES.iter().map(|r| {
+        format!(
+            "{} (environment panorama 2:1) seed={} prompt=\"{}\" negative=\"{}\"",
+            r.name, r.seed, r.prompt, r.negative
+        )
+    }));
+    lines.push(format!(
+        "{} (procedural forged carbon) seed={}",
+        carbon::NAME,
+        carbon::SEED
+    ));
+    lines
+}
+
 /// `texture <name> <out_dir> [size] [seed]`: one texture of the cookbook, one environment, or the
 /// computed forged carbon of `seed`, 4096 px wide unless `size` says otherwise.
+/// `texture --list` prints the recipe catalogue without rendering anything.
 fn texture(paths: &paths::Paths, args: &[String]) -> Result<()> {
     use hero::{carbon, texture as tex};
+    if args.len() == 1 && args[0] == "--list" {
+        for line in texture_catalog_lines() {
+            println!("{line}");
+        }
+        return Ok(());
+    }
     let (Some(name), Some(dir)) = (args.first(), args.get(1).map(Path::new)) else {
         return Err(ForgeError::Usage(
-            "asset-forge texture <name> <out_dir> [size] [seed]".into(),
+            "asset-forge texture <name> <out_dir> [size] [seed] | texture --list".into(),
         ));
     };
     let size = match args.get(2).map(|s| s.parse::<usize>()) {
@@ -546,6 +578,25 @@ mod tests {
         let mut paths = paths::Paths::discover();
         let rest = globals_from(&mut paths, &args(list), None, None);
         (rest, paths)
+    }
+
+    #[test]
+    fn texture_catalog_lists_every_recipe_without_a_gpu() {
+        use hero::{carbon, texture as tex};
+        let lines = texture_catalog_lines();
+        assert_eq!(lines.len(), tex::COOKBOOK.len() + tex::PLATES.len() + 1);
+        for r in tex::COOKBOOK.iter().chain(tex::PLATES) {
+            assert!(lines.iter().any(|line| {
+                line.starts_with(&format!("{} (", r.name))
+                    && line.contains(&format!("seed={}", r.seed))
+            }));
+        }
+        assert!(lines.iter().any(|line| {
+            line.starts_with(&format!("{} (", carbon::NAME))
+                && line.contains(&format!("seed={}", carbon::SEED))
+        }));
+        let (rest, paths) = parse(&["texture", "--list", "--sketch", "looks"]);
+        dispatch(&paths, &rest.unwrap()).unwrap();
     }
 
     #[test]

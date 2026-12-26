@@ -189,7 +189,34 @@ Layout-dependent (not gaps): the seeded lattice glTF and its baked 1440 × 560 R
 10. **Distinct from siblings.** `IsochromaticLoadPath` (Psychedelic) draws stress as photoelastic fringes: this dash shows stress only as geometry, never colour by stress or fringes. `BugattiTourbillon` is a skeleton movement with bridges, jewels and gear trains: no jewels, no gears here. `KoenigseggGyro` a turning ring and pendulum, `PaganiHorologerie` two dials and guilloché, `RattrapanteSector` a split-hand fan, `T50Floodlit` one floodlit dial, `ValkyrieLmp1` a carbon yoke, `AmgOneF1` F1 shift lights; `SapphireMystery` (Liquid Glass) a floating hand in clear sapphire. BionicSpaceframe is the only dash with no dial and no panel, whose open structure is the layout.
 11. **21C display in motion** (D7). Step 1 frame-steps an onboard lap for shift lights, rev bar and start-up before borrowing anything more.
 
-## 10. Sources
+## 10. Housing in the wheel delete
+
+TJX drives in the cockpit view with the wheel deleted, and the factory dials are always covered (2026-12-16: "i dont wanna see oem but our beatiful clustersw"; "each scrim and dash fit is custom for each dash we make"). Orchestrator · Scrim & dash fit owns the housing and builds it; it accepted this one on 2026-12-22 (07:18 UTC), with the panel as Lead · Design ruled it (07:12).
+
+**What it is.** The casting is the housing. The Spyder's NeuralNode is an exoskeleton that encases the instrument panel and reaches toward the driver on two arms (1.3), so nothing goes round our frame: no case and no bezel.
+
+**Hardware**
+- **Panel:** black glass behind the whole open frame, frameless, with a lit chamfer 1 to 2 px wide. It reaches at least 12 px past every mark the dash draws, so every reading stands on true black. The scrim's carbon is the surround outside it.
+- **Joint:** the two column pads bolt to the panel at (±470, 196) with the plate's own zinc flange bolts. Nothing else touches it; the frame stands about 30 px proud, and the light between the two is what gives it depth.
+- **Shadow:** the frame's contact shadow never falls on a reading (Lead · Design ruling 4 in `FIT-RECORD-SPEC.md`).
+
+**The frame's outline** (local px; three rounded rectangles, joined). Every mark lies inside it by at least 1 px: the casting, the beam's end arcs and the MODEL labels. The panel is this outline grown by 12 px. It is measured on the plate v3 recipe's own geometry and is confirmed here once the plate has passed.
+
+| Piece | x | y | Corner radius |
+|---|---|---|---|
+| The beam with its end arcs | −645 to 645 | −319 to −227 | 34 |
+| The hub, both modules, the tyres, the legs and the lamps | −548 to 548 | −319 to 241 | 70 |
+| The lamp bar and the column pads | −596 to 596 | 164 to 241 | 31 |
+
+**Sources.** The exoskeleton and its two arms: the Spyder press release and Jalopnik (1.3). The black carbon behind pale nodes: photos 1 to 5 (S7). The black glass panel and the bolted pads are **our design**; no source shows how Czinger closes the space behind the NeuralNode.
+
+**Departures.** The NeuralNode carries a screen and air vents; ours carries the readings in the frame itself. The real frame joins the car's structure; ours stands on a panel, because it has to cover a road car's dials. The real nodes stand against carbon; ours stand on black glass, and the carbon starts outside it.
+
+**Conditions**
+- The housing draws only where `housing::shown` says so. The hood view has none: there the frame floats, as on the board.
+- The compact layout (1200 x 540) is laid out again for the binnacle, not shrunk.
+
+## 11. Sources
 
 Czinger and Divergent
 - https://www.czinger.com/new-czinger-21c-spyder
@@ -221,3 +248,42 @@ Shading
 Telemetry
 - https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation (via the RackFocus note, not re-read)
 - Repo: `program/phases/07-cluster-factory/CATALOG.md`, `CLUSTER_PROMPT.md`, `docs/design/families/race-dash.md`, `docs/specs/optics.md`, `data/design_tokens.json`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-kit/src/cluster.rs`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-clusters/src/common/bezel.rs`, sibling notes in `crates/fh6-clusters/src/clusters/`; PREBUILD.md and the kit manifest on branch `claude/project-thread-ib67x9`.
+
+## 12. Benchmarks and reuse
+
+Written on 2026-12-22, after the board and plate v2. `docs/DESIGN_BAR.md` section 1 and `kit-and-prebuild-reuse-gate` ask for both before Penpot, so the closing review answers those lines no. Nothing below changes the board.
+
+### 12.1 The five golden dashes
+
+Compared in cruise at one scale beside a CPU preview of our casting: `five_goldens.png` and `squint.png` in `D:\FH6\dashes\bionic_spaceframe\research\goldens_2026-12-22\`.
+
+| Golden | What it teaches | Here |
+|---|---|---|
+| `LiquidGlass` | One large gear in its own lens, speed beside it, separate pieces on black | The same order: gear in the hub, speed in the left module, three tiles in the right |
+| `PorscheAnalog` | The hardware is nearly black and shows by its edges; only ticks, numerals and needles are bright | Our casting is pale metal, as the real one is, so its brightness has to be watched (below) |
+| `BoschDdu` | Lap tiles that fall back in free roam, one lamp per warning | The same fallback, and lamps that stay dark until they have a cause |
+| `Gt7HoodPro` | A shift strip that is dark until it matters, then unmistakable | The ten windows are dark at idle; the shift point lights them all, and the limiter adds one strobing lens |
+| `RetroCyber` | The tach is the instrument's own shape | The beam's windows are the only rev scale |
+
+**Finding.** In the preview, 17.7 % of the envelope lies between 0.05 and 0.35 relative luminance; the five goldens have 4.3 to 5.4 %. The mean is about twice theirs. With the picture blurred the gear still reads first and the speed second, so the frame may stay pale, but it gets no brighter than this: the casting's median stays at 0.07 or below.
+
+### 12.2 What is reused
+
+| Need | Taken from |
+|---|---|
+| Gear, speed, logo zone | `common`: `HeroGear`, `TabularSpeed`, `label::logo_zone` |
+| Rev states | `common::ShiftLights` (levels and thresholds only; the windows are drawn by the dash) |
+| Lap fields and text, SPIN and LOCK causes, the hot-tyre edge | `common::lap`, `common::race`, `common::tyre_slip` |
+| Light swing, springs, held digits | `common::VirtualLight`, the kit's `Spring` and `Hysteresis` |
+| Light, metals, parts and the ComfyUI texture | `asset-forge`'s hero library (`Rig::hero`, `Mat`, `Part`, `make_texture`) |
+
+Left out, with the reason:
+
+- **`brushed_titanium_strut`**, the only item of the dash's pre-built kit: the photos show blasted aluminium, not brushed titanium (S7, and Lead · Design on 2026-12-22).
+- **`AlarmColumn`**: it draws a column or row of its own lenses. The four lamps here are openings in the casting, so the dash lights those, by the causes in `common::race`.
+- **`TyreSlipQuad`**: it draws a car from above. Here each tyre has its own turned socket.
+- **`shift::draw_pod`**: a pod strip over the beam would be a second rev display (RL1).
+- **The kit's tabular figures** (`Painter::number`, `TextStyle::tabular`): their cell is 0.60 em, and the widest digit of Saira Condensed Bold is 0.487 em. The figures would stand apart, and three digits would outgrow the left hexagon. The dash sets its digits in cells as wide as the face's own widest digit (`Figures` in `mod.rs`), so they still hold still as they change.
+- **The label style of the tokens** (Saira 600 to 800 at 0.16 em, as `label::micro_label` sets it): at 15 px and the 0.20 cap it reads at 2.0 to 2.4:1 on a 960x540 view, where print needs 2.5:1. The print here is weight 900 at 0.06 em, which gives 2.5 to 2.7:1 in the same ink. Heavier, not brighter, as the glance rule asks.
+
+New in the recipe: the casting itself, one height field over the struts, nodes and webs. The hero library has lathes, extrusions and bezels but no blended casting.

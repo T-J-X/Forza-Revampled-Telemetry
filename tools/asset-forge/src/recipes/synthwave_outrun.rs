@@ -1,218 +1,265 @@
-//! SynthwaveOutrun bespoke assets (`assets/clusters/synthwave_outrun/`), set `synthwave_outrun`:
-//! the CRT hardware around the live scene (board R3, orch-reviewers' TV1, TV3 and TV6).
-//!
-//! - `crt_bezel_<light>.png`: the moulded black housing with its cavity lip (Blender).
-//! - `crt_glass.png`: the curved faceplate's studio reflection on black, drawn additively over
-//!   the scene (Blender).
-//! - `crt_mask.png`: the slot mask and scanline tile, a multiplier (computed here).
-//!
-//! The dash draws the scene, the text and the phosphor bloom with the kit.
-use crate::blender;
+//! R4 Synthwave Outrun hardware. The eye, key, spherical deposit and glass
+//! stay in register when the outer moulding is hidden. The lamp groups are
+//! separate from each daylight key so no warning is baked into a plate.
+mod materials;
+mod tube;
+
 use crate::ctx::Ctx;
-use crate::error::{io_err, Result};
+use crate::error::{io_err, tool_err, Result};
+use crate::hero::ship::{self, Ship};
+use crate::hero::Scene;
 use crate::img::{self, Img};
-use serde_json::json;
-use std::fmt::Write as _;
+use materials::DASH;
+use std::path::Path;
+use tube::{View, VIEWS};
 
+// Keep the production master and all three emission returns at capture
+// exposure. Only daylight keys use the same exposure as the tube study.
+const DAYLIGHT: f32 = 1.2;
+// The lower corners reflect a strip in a small area on the smooth ABS.
+// Keep the film knee and leave headroom for dithering that reflection.
+const WALL_LIMIT: f32 = 0.196;
 const DIR: &str = "assets/clusters/synthwave_outrun";
-const SCALE: f32 = 2.0;
-const MARGIN: f32 = 6.0;
-const SAMPLES: u32 = 128;
-const BLENDER_SEED: u32 = 3101;
-/// Board R3: the housing's top-left and size, and the tube aperture's.
-const BEZEL_AT: (f32, f32) = (1200.0, 1515.0);
-const BEZEL_SIZE: (f32, f32) = (1440.0, 560.0);
-const TUBE_AT: (f32, f32) = (1220.0, 1535.0);
-const TUBE_SIZE: (f32, f32) = (1400.0, 520.0);
-const MASK_TILE: usize = 12;
+const GROUPS: [&str; 3] = ["dome", "cheeks", "sill"];
 
-/// The housing and the faceplate reflection.
-pub const PART: &str = r#"
-sc = reset()
-gpu_cycles(sc, samples=ARGS['samples'], denoise=True, bounces=8)
-sc.render.film_transparent = True
-view(sc, 'Standard')
-KIND = ARGS['kind']
-W, H = float(ARGS['w']), float(ARGS['h'])
-MARGIN, S = float(ARGS['margin']), float(ARGS['scale'])
-
-def principled(name, base, rough, metallic=0.0, bump=0.0, bump_scale=0.5):
-    m, NT = new_mat(name)
-    out = node(NT, 'ShaderNodeOutputMaterial')
-    b = node(NT, 'ShaderNodeBsdfPrincipled')
-    b.inputs['Base Color'].default_value = (base[0], base[1], base[2], 1.0)
-    b.inputs['Roughness'].default_value = rough
-    b.inputs['Metallic'].default_value = metallic
-    if bump > 0.0:
-        tc = node(NT, 'ShaderNodeTexCoord')
-        nz = node(NT, 'ShaderNodeTexNoise')
-        nz.inputs['Scale'].default_value = bump_scale
-        nz.inputs['Detail'].default_value = 2.0
-        lk(NT, tc.outputs['Object'], nz.inputs['Vector'])
-        bp = node(NT, 'ShaderNodeBump')
-        bp.inputs['Strength'].default_value = bump
-        bp.inputs['Distance'].default_value = 1.2
-        lk(NT, nz.outputs['Fac'], bp.inputs['Height'])
-        lk(NT, bp.outputs['Normal'], b.inputs['Normal'])
-    lk(NT, b.outputs['BSDF'], out.inputs['Surface'])
-    return m
-
-def cut(target, cutter):
-    mod = target.modifiers.new('cut', 'BOOLEAN')
-    mod.operation = 'DIFFERENCE'
-    mod.solver = 'EXACT'
-    mod.object = cutter
-    bpy.context.view_layer.update()
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(target.evaluated_get(dg))
-    target.modifiers.clear()
-    target.data = me
-    bpy.data.objects.remove(cutter, do_unlink=True)
-
-span_x, span_y = W + 2.0 * MARGIN, H + 2.0 * MARGIN
-resolution(sc, round(span_x * S), round(span_y * S))
-ortho_cam(sc, span_x, z=900.0, clip_end=2000.0)
-
-if KIND == 'bezel':
-    PLASTIC = principled('abs_stipple', (0.016, 0.017, 0.020), 0.55, bump=0.35, bump_scale=0.55)
-    LIP = principled('lip', (0.012, 0.012, 0.015), 0.28)
-    body = plate_mesh('body', outline('rrect', W, H, 28.0, segs=16), 34.0, 9.0, segs=8)
-    body.data.materials.append(PLASTIC)
-    cut(body, plate_mesh('hole', outline('rrect', W - 32.0, H - 32.0, 18.0, segs=16), 80.0, 0.0))
-    bpy.data.objects['body'].location = (0.0, 0.0, 0.0)
-    ring = plate_mesh('ring', outline('rrect', W - 32.0, H - 32.0, 18.0, segs=16), 12.0, 3.0, segs=6)
-    ring.data.materials.append(LIP)
-    cut(ring, plate_mesh('ring_hole', outline('rrect', W - 40.0, H - 40.0, 16.0, segs=16), 40.0, 0.0))
-    studio_world(sc, strength=0.30, visible=False)
-    key = None
-    for (name, az) in ARGS['lights']:
-        if key is not None:
-            bpy.data.objects.remove(key, do_unlink=True)
-        a = math.radians(az)
-        d = 1400.0
-        loc = (math.cos(a) * d * 0.866, -math.sin(a) * d * 0.866, d * 0.5)
-        key = area_light('key', loc, (0.0, 0.0, 0.0), 500.0, 1.1e7)
-        save(sc, os.path.join(OUT, 'crt_bezel_%s.png' % name), depth='8', mode='RGBA')
-else:
-    # The faceplate: a black glossy surface bulged like a tube, lit by one soft studio strip near the top edge, clear of the readouts.
-    # Only their reflections show, so the render adds over the live scene.
-    sc.render.film_transparent = False
-    world = bpy.data.worlds.new('black')
-    world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.0, 0.0, 0.0, 1.0)
-    sc.world = world
-    GLASS = principled('faceplate', (0.0, 0.0, 0.0), 0.24)
-    NX, NY, BULGE = 140, 56, 90.0
-    bm = bmesh.new()
-    rows = []
-    for j in range(NY + 1):
-        v = j / NY * 2.0 - 1.0
-        row = []
-        for i in range(NX + 1):
-            u = i / NX * 2.0 - 1.0
-            z = BULGE * (1.0 - u * u * 0.85) * (1.0 - v * v * 0.85)
-            row.append(bm.verts.new((u * W * 0.5, v * H * 0.5, z)))
-        rows.append(row)
-    for j in range(NY):
-        for i in range(NX):
-            f = bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]))
-            f.smooth = True
-    ob = mesh_obj('tube', bm)
-    ob.data.materials.append(GLASS)
-    area_light('window', (-380.0, 540.0, 700.0), (-250.0, 220.0, 0.0), 620.0, 1.6e5, size_y=60.0)
-    save(sc, os.path.join(OUT, 'crt_glass.png'), depth='8', mode='RGB')
-done()
-"#;
-
-/// The slot mask and scanlines as one multiplier tile (board R3's two patterns).
-fn mask_tile() -> Img {
-    let mut t = Img::new(MASK_TILE, MASK_TILE, 3);
-    for y in 0..MASK_TILE {
-        for x in 0..MASK_TILE {
-            let scan = if y % 4 >= 2 { 0.55 } else { 1.0 };
-            let col = x % 6;
-            let slot = if (col == 0 && y < 11) || (col == 2 && y >= 6) || (col == 4 && y < 5) {
-                0.78
-            } else {
-                1.0
-            };
-            for ch in 0..3 {
-                t.set(x, y, ch, scan * slot);
-            }
-        }
+/// Reduce before splitting. The box integrates linear light times coverage,
+/// and the split puts the remaining coverage into the value just once.
+/// An sRGB grey channel is sufficient for an additive field on black.
+fn returns(raw: &Img, size: (u32, u32)) -> Result<[Img; 3]> {
+    if (raw.w as u32, raw.h as u32) != size || raw.c < 3 || !raw.w.is_multiple_of(2) || !raw.h.is_multiple_of(2) {
+        return Err(tool_err("Synthwave", "expected a double-size RGB light pass"));
     }
-    t
-}
-
-/// Builds the set.
-pub fn build(ctx: &mut Ctx) -> Result<()> {
-    let out_dir = ctx.abs(DIR);
-    std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
-    let scratch = ctx.scratch("synthwave_outrun")?;
-    let mut rows = Vec::new();
-
-    let rel = format!("{DIR}/crt_mask.png");
-    let bytes = img::save_png(&mask_tile(), &ctx.abs(&rel), false, true)?;
-    rows.push(format!(
-        "| `crt_mask.png` | multiplier tile, tileable | {MASK_TILE}x{MASK_TILE} | {bytes} B | computed: synthwave_outrun::mask_tile (board R3 slot and scan patterns) | MIT (asset-forge) | the tube's slot mask and scanlines |"
-    ));
-
-    let lights = [("l160", -160), ("l110", -110)];
-    for (kind, size) in [("bezel", BEZEL_SIZE), ("glass", TUBE_SIZE)] {
-        let out = scratch.join(kind);
-        let margin = if kind == "bezel" { MARGIN } else { 0.0 };
-        let params = json!({
-            "out": out.to_string_lossy(),
-            "seed": BLENDER_SEED,
-            "kind": kind,
-            "w": size.0, "h": size.1,
-            "margin": margin, "scale": SCALE,
-            "samples": SAMPLES,
-            "lights": lights.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
-        });
-        println!("  blender {kind}");
-        blender::run(&ctx.paths, &format!("synthwave_outrun_{kind}"), PART, &params)?;
-        let files: Vec<(String, usize, &str)> = if kind == "bezel" {
-            lights
-                .iter()
-                .map(|(n, _)| {
-                    (
-                        format!("crt_bezel_{n}.png"),
-                        4,
-                        "the housing; the two lights blend by lateral G",
-                    )
-                })
-                .collect()
-        } else {
-            vec![(
-                "crt_glass.png".to_owned(),
-                3,
-                "the faceplate's reflection, added over the scene",
-            )]
-        };
-        for (file, channels, use_) in files {
-            let im = img::load(&out.join(&file))?.to_channels(channels);
-            let rel = format!("{DIR}/{file}");
-            let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
-            rows.push(format!(
-                "| `{file}` | colour | {w}x{h} | {kb} KB | blender:synthwave_outrun::PART kind={kind} size={sw}x{sh} margin={margin} scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED} | MIT (asset-forge) | {use_} |",
-                w = im.w,
-                h = im.h,
-                kb = bytes / 1024,
-                sw = size.0,
-                sh = size.1,
+    let lights = img::split_groups(&img::box_down(raw, 2)).map(|im| im.to_channels(1));
+    for (label, im) in GROUPS.into_iter().zip(&lights) {
+        if !im.data.iter().any(|v| *v >= 1. / 65535.) || !im.data.iter().all(|v| v.is_finite()) {
+            return Err(tool_err(
+                "Synthwave",
+                format!("missing or invalid reflection from {label}"),
             ));
         }
     }
+    Ok(lights)
+}
 
-    let mut md = format!(
-        "# SynthwaveOutrun assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters synthwave_outrun build --set synthwave_outrun` (recipe `tools/asset-forge/src/recipes/synthwave_outrun.rs`). Board positions: housing top-left ({}, {}), tube top-left ({}, {}). The dash draws a procedural fallback for each when the file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
-        BEZEL_AT.0, BEZEL_AT.1, TUBE_AT.0, TUBE_AT.1
-    );
-    for r in rows {
-        let _ = writeln!(md, "{r}");
+fn lamps(ctx: &Ctx, view: View, scene: &Scene, stem: &str, dir: &Path) -> Result<Vec<String>> {
+    let out = scene.render(&ctx.paths, dir)?;
+    let path = out
+        .emission
+        .as_deref()
+        .ok_or_else(|| tool_err("Synthwave", "expected emission.png"))?;
+    let lights = view.wall_returns(&img::load(path)?)?;
+    let job = format!("hero_{}", scene.name);
+    let store = match &ctx.paths.masters {
+        Some(dir) => dir.clone(),
+        None => crate::lane::masters_dir(DASH)?,
+    };
+    // Fresh renders with --masters have already been saved. Cache hits
+    // and runs without that flag must keep their masters as well.
+    if ctx.paths.masters.is_none() || !store.join(crate::lane::safe_name(&job)).join("emission.png").is_file() {
+        crate::lane::sink_dir(&store, &job, dir)?;
     }
-    img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
-    println!("  wrote {DIR}/");
+    let mut rows = Vec::new();
+    for (label, im) in GROUPS.into_iter().zip(lights) {
+        let name = format!("{stem}_{label}.png");
+        let bytes = img::save_png(&im, &ctx.abs(&format!("{DIR}/{name}")), true, true)?;
+        rows.push(format!(
+            "| `{name}` | 16-bit grey, additive | {}x{} | {bytes} B | blender:hero (Cycles {} samples, seed 0, `{job}/emission.png`, linear 2x2 area average) | MIT (asset-forge) | light on the return from {label} |",
+            im.w,im.h,scene.samples));
+    }
+    Ok(rows)
+}
+
+fn ledger(rows: &[String]) -> String {
+    format!(
+        "# Synthwave Outrun R4 hardware\n\n\
+    Build with `asset-forge --masters synthwave_outrun build --set synthwave_outrun`. \
+    The cockpit cabinet, hood visor and small case each have a second set ending in `_rim`. \
+    The glass and phosphor stay in the same place when the outer moulding is hidden. \
+    Keys 0, 1 and 2 are the centre, left and right studio views. \
+    The dome, cheeks and sill maps are separate returns from the sun, horizon and gear. \
+    Only the moulding is visible to the camera in these three maps.\n\n\
+    The 4096 px P22 deposit and ABS finish are in `masters/r4f` with their original 1024 px bases and vet records. \
+    The recipe in `materials.rs` uses SDXL Base 1.0 and Refiner 1.0 with 4x-UltraSharp, \
+    seeds {} and {} respectively, CreativeML Open RAIL++-M. \
+    The two 16-bit relief maps keep local detail from an 8 px radius around each texel. \
+    The three daylight keys get {DAYLIGHT:+.1} stops before the film knee. \
+    The glossy ABS return uses roughness 0.17 and specular level {:.2} in daylight and in all three lamp groups. \
+    The corners roll off towards {WALL_LIMIT:.3} in linear light. Lamp returns stay at 0 EV. \
+    The key moves 1.25 degrees each way, keeping one window on the curved glass. \
+    Both slot masks are computed from one staggered triad and the measured scan profile.\n\n\
+    | File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n\
+    |---|---|---|---|---|---|---|\n{}\n",
+        materials::P22.seed,
+        materials::ABS.seed,
+        tube::RETURN_SPEC,
+        rows.join("\n")
+    )
+}
+
+fn daylight<'a>(stem: &'a str, what: &'a str) -> Ship<'a> {
+    let mut spec = Ship::new(DASH, stem, what).film().gain(DAYLIGHT);
+    spec.roll_off = Some((ship::FILM_KNEE.0, WALL_LIMIT));
+    spec
+}
+
+fn stems(view: View) -> [String; 2] {
+    let name = view.label();
+    [name.to_owned(), format!("{name}_rim")]
+}
+
+/// Material and single-key studies never write to the shipping tree.
+/// Select a stem for a bounded production job. Only the complete cached
+/// pass can publish the manifest for all six sets.
+pub fn build(ctx: &mut Ctx) -> Result<()> {
+    let selection = ctx.only.as_deref();
+    match selection {
+        Some(job @ ("stock" | "powder" | "plastic" | "mask-proof")) => return materials::prepare(ctx, job),
+        Some(job @ ("case-look" | "case-views" | "case-rims" | "case-light" | "case-rim-light")) => {
+            return tube::study(ctx, job)
+        }
+        Some(job) if !VIEWS.into_iter().flat_map(stems).any(|s| s == job) => {
+            return Err(tool_err("Synthwave", format!("unknown set {job}")))
+        }
+        _ => {}
+    }
+    let stock = materials::checked(ctx)?;
+    let scratch = ctx.scratch(DASH)?.join("r4g");
+    let dest = ctx.abs(DIR);
+    std::fs::create_dir_all(&dest).map_err(|e| io_err(&dest, e))?;
+    let mut rows = Vec::new();
+    for view in VIEWS {
+        for (index, stem) in stems(view).into_iter().enumerate() {
+            if selection.is_some_and(|job| job != stem) {
+                continue;
+            }
+            let (scene, what) = if index == 0 {
+                (view.scene(&stock), "ABS moulding, inner rim and curved tube")
+            } else {
+                (view.rim(&stock), "inner rim and curved tube")
+            };
+            let dir = scratch.join(&stem);
+            let beauty = scene.render(&ctx.paths, &dir.join("plate"))?;
+            let spec = daylight(&stem, what);
+            rows.extend(ship::ship(ctx, &scene, &beauty, &spec)?);
+            rows.extend(lamps(ctx, view, &view.light(scene), &stem, &dir.join("light"))?);
+        }
+    }
+    if selection.is_none() {
+        for (label, drive) in materials::FIELDS {
+            let tile = materials::display_mask(drive);
+            let name = format!("slot_{label}.png");
+            let bytes = img::save_png(&tile, &dest.join(&name), false, true)?;
+            rows.push(format!("| `{name}` | RGB multiplier, tileable | {}x{} | {bytes} B | computed: materials::display_mask({drive}) | MIT (asset-forge) | {label} scans |",tile.w,tile.h));
+        }
+        img::write_file(&dest.join("ASSETS.md"), ledger(&rows).as_bytes())?;
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn hardware_and_light_masters_pair_without_sharing_a_file() {
+        let mut jobs = BTreeSet::new();
+        let mut outputs = BTreeSet::new();
+        let stock = Path::new("stock");
+        for view in VIEWS {
+            for (stem, scene) in stems(view).into_iter().zip([view.scene(stock), view.rim(stock)]) {
+                let (w, h) = scene.frame.resolution();
+                let size = match view {
+                    View::Cockpit => (2880, 1120),
+                    View::Hood => (3520, 800),
+                    View::Compact => (2400, 1080),
+                };
+                assert_eq!((w, h), size);
+                assert_eq!(scene.samples, 320);
+                assert_eq!(scene.rigs().len(), 3);
+                assert!(scene.passes.beauty && scene.passes.swing && !scene.passes.emission);
+                let capture = scene.rig.exposure;
+                let spec = daylight(&stem, "tube");
+                assert_eq!(capture + spec.gain, -3.3);
+                let frame = scene.frame;
+                let eye = scene.eye;
+                assert!(jobs.insert(scene.name.clone()));
+                let light = view.light(scene);
+                assert!(!light.passes.beauty && light.passes.emission);
+                assert_eq!(light.frame, frame);
+                assert_eq!(light.eye, eye);
+                // light_pass uses a neutral rig for the self-lit returns.
+                assert_eq!(light.rig.exposure, 0.0);
+                assert_eq!(light.samples, 320);
+                assert!(jobs.insert(light.name));
+                for group in ["k0", "k1", "k2"].into_iter().chain(GROUPS) {
+                    assert!(outputs.insert(format!("{stem}_{group}.png")));
+                }
+            }
+        }
+        assert_eq!(jobs.len(), 12);
+        assert_eq!(outputs.len(), 36);
+    }
+
+    #[test]
+    fn the_wall_keeps_its_dark_tones_and_softens_the_strip_reflection() {
+        let (knee, cap) = daylight("visor", "tube").roll_off.unwrap();
+        assert_eq!(knee, ship::FILM_KNEE.0);
+        let levels = [0.02, 0.10, 0.12, 0.18, 0.28, 0.40, 0.60];
+        let mut strip = Img::from_fn(levels.len(), 1, 4, |x, _| {
+            let v = img::srgb_encode(levels[x]);
+            [v, v, v, 0.75]
+        });
+        img::cap_highlights(&mut strip, knee, cap);
+        let mut last = 0.;
+        for (x, source) in levels.into_iter().enumerate() {
+            let y = img::srgb_decode(strip.get(x, 0, 0));
+            assert!(y > last && y < 0.20);
+            if source <= knee {
+                assert!((y - source).abs() < 1e-5);
+            } else {
+                assert!(y < source);
+            }
+            assert_eq!(strip.get(x, 0, 3), 0.75);
+            last = y;
+        }
+    }
+
+    #[test]
+    fn a_translucent_return_has_coverage_applied_once_in_linear_light() {
+        let rgb = [
+            [1., 0., 0., 0.50],
+            [0., 1., 0., 0.25],
+            [0., 0., 1., 1.],
+            [1., 1., 1., 0.],
+        ];
+        let raw = Img::from_fn(2, 2, 4, |x, y| rgb[2 * y + x]);
+        for (field, expected) in returns(&raw, (2, 2)).unwrap().iter().zip([0.125, 0.0625, 0.25]) {
+            assert_eq!((field.w, field.h, field.c), (1, 1, 1));
+            let encoded = field.get(0, 0, 0);
+            assert!((img::srgb_decode(encoded) - expected).abs() < 1e-5);
+        }
+        assert!(returns(&raw, (4, 4)).is_err());
+        let erroneous = Img::from_fn(2, 2, 4, |_, _| [1., 1., 0., 1.]);
+        assert!(returns(&erroneous, (2, 2)).is_err());
+    }
+
+    #[test]
+    fn ledger_tracks_the_stock_seeds_and_the_rendered_rows() {
+        let body = ledger(&["| cabinet_k0.png |".into(), "| small_rim_sill.png |".into()]);
+        for name in [
+            "masters/r4f",
+            "224031",
+            "224037",
+            "16-bit relief",
+            "1.25 degrees",
+            "+1.2 stops",
+            "towards 0.196",
+            "specular level 0.22",
+            "cabinet_k0.png",
+            "small_rim_sill.png",
+        ] {
+            assert!(body.contains(name), "{name}");
+        }
+    }
 }

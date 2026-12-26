@@ -115,6 +115,8 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
+| Bionic Spaceframe | every tyre slipping, off the pedals, low tank | `throttle` (SPIN: a driven tyre slipping under power), `brake` (LOCK: a front tyre slipping under the brake), `fuel` (FUEL: a low tank that drains) |
+| Bionic Spaceframe | rear drive, on the throttle | `tyre_slip_ratio` (SPIN: a driven tyre that starts to slip) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
 | GT7 Modular Tripod | power on, rear drive, tyres near the limit | `tyre_slip_ratio` (SPIN: throttle and a driven tyre past its grip) |
 | GT7 Modular Tripod | front wheels lock on the brake | No new input. LOCK turns the display to the BRAKE page, so the warm-frame allocation gate runs that page, the slide between two pages and the brake bar's red share. |
@@ -169,7 +171,7 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `ArNavWayfinder` | AR Nav Wayfinder | `rpm`, `max_rpm`, `gear`, `speed` |
 | `F35HelmetHmd` | F-35 Helmet HMD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RetroCyber` | Retro Cyber | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `car_ordinal`, `power`, `boost` |
-| `SynthwaveOutrun` | Synthwave Outrun | `rpm`, `max_rpm`, `gear`, `speed` |
+| `SynthwaveOutrun` | Synthwave Outrun | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `velocity`, `yaw_rate`, `car_ordinal`, `position`, `power`, `race_progress` |
 | `EvaBioSync` | EVA Bio-Sync | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ChronoEventHorizon` | Chrono Event Horizon | `rpm`, `max_rpm`, `gear`, `speed` |
 | `NeuralCyberSynapse` | Neural Cyber Synapse | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `clutch`, `steer`, `g_lat` |
@@ -188,7 +190,7 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `RattrapanteSector` | Rattrapante Sector | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SapphireMystery` | Sapphire Mystery | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RackFocus` | Rack Focus | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BionicSpaceframe` | Bionic Spaceframe | `rpm`, `max_rpm`, `gear`, `speed` |
+| `BionicSpaceframe` | Bionic Spaceframe | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `car_class`, `tyre_temp`, `fuel`, `race_progress` |
 | `GeodesicWell` | Geodesic Well | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Lightpainter` | Lightpainter | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TreadSeismograph` | Tread Seismograph | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -217,7 +219,7 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `SimPitWall` | Sim Pit Wall | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `clutch`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `KaleidoscopeMirror` | Kaleidoscope Mirror | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RevueltoCorsa` | Revuelto Corsa | `rpm`, `max_rpm`, `gear`, `speed` |
-| `ZNismoSport` | Z Nismo Sport | `rpm`, `max_rpm`, `gear`, `speed` |
+| `ZNismoSport` | Z Nismo Sport | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `tyre_combined_slip`, `tyre_temp` |
 | `GoldenAngle` | Golden Angle | `rpm`, `max_rpm`, `gear`, `speed` |
 | `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
