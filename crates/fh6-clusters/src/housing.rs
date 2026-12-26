@@ -41,6 +41,8 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         ClusterTheme::ValkyrieLmp1 | ClusterTheme::BugattiTourbillon => Some(true),
         // The hood and the aluminium panel round the dials, and the display's housing.
         ClusterTheme::SkylineR34Mfd => Some(true),
+        // The moulded dash recess round the CRT (or the flat cabinet bezel).
+        ClusterTheme::SynthwaveOutrun => Some(true),
         _ => None,
     }
 }
@@ -94,6 +96,7 @@ mod tests {
             ClusterTheme::ValkyrieLmp1,
             ClusterTheme::BugattiTourbillon,
             ClusterTheme::SkylineR34Mfd,
+            ClusterTheme::SynthwaveOutrun,
         ] {
             assert!(shown(&cfg, t), "{t:?} stands in its frame by default");
             set(&mut cfg, t, false);

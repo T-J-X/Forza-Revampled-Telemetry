@@ -67,7 +67,7 @@ The windows of the printed beam, which are part of the truss itself.
 | Rest | ten dark smoked windows |
 | Build-up | the windows light from both ends towards the middle, in the primary colour |
 | Shift | all ten windows in the steady shift colour, and the gear's double hexagon with them |
-| Limiter | the windows hold steady, the hub ring takes a soft steady reflection, LIM is lit; only the 32 px lens in the hub ring's top node strobes white-hot at 10 Hz, a 2 Hz breath with reduced flash |
+| Limiter | the windows hold steady, the hub ring takes a soft steady reflection, LIM is lit; only the 32 px lens in the hub ring's top node strobes white-hot at 10 Hz (or breathes at 2 Hz, or stays lit: the driver's Limiter light setting). All but the lens hold through a bounce off the limiter |
 
 ## What must be recognisable
 
@@ -86,7 +86,7 @@ No panel and no dial: an open metal structure that is the layout. Webbed nodes w
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\bionic_spaceframe\references\` (25 the printed node, 05 the upright's windows and the red bond line, 02 webbed nodes and bolts, 20 the display bracket, 26 the Spyder's cockpit) |
-| Board in force | `D:\FH6\dashes\bionic_spaceframe\boards\v3\`, drawn by `gen3.mjs`; its lettering set again by measurement in `D:\FH6\dashes\bionic_spaceframe\boards\v3.1\` (2026-12-22; the R0 holds for what did not change, and the speed and R and N wait for one answer: [TASK.md](TASK.md), item 3) |
+| Board in force | `D:\FH6\dashes\bionic_spaceframe\boards\v3.2\`, drawn by `gen32.mjs` (2026-12-22): board v3, which has the R0, with its lettering, its print and the tyres' light set by measurement. The R0 holds for what did not change, and the speed and R and N wait for one answer: [TASK.md](TASK.md), item 3 |
 | Board and plate verdicts | `D:\FH6\dashes\bionic_spaceframe\boards\v3_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\bionic_spaceframe\masters\plates\v2\stage4_review_orch-reviewers\FINDINGS.md`, `D:\FH6\orchestrators\tools\asset-checks\bionic_spaceframe.md` |
 | Masters | `D:\FH6\dashes\bionic_spaceframe\masters\hero_bionic_spaceframe_plate_cockpit\` |
 | Newest picture | `D:\FH6\dashes\bionic_spaceframe\renders\2026-12-22_look-cast\post_p4_ref.png`: plate v3 in a CPU preview, not a Blender render, beside the real casting. Plate v2: `D:\FH6\dashes\bionic_spaceframe\masters\plates\v2\sheet_p4.png` |

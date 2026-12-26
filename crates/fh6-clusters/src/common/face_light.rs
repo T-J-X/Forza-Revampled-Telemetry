@@ -49,6 +49,7 @@ pub const fn supported(theme: ClusterTheme) -> bool {
         ClusterTheme::BugattiTourbillon
             | ClusterTheme::KoenigseggGyro
             | ClusterTheme::LfaV10Nurburgring
+            | ClusterTheme::SynthwaveOutrun
             | ClusterTheme::T50Floodlit
     )
 }
@@ -102,10 +103,11 @@ fn step(light: FaceLight, real: f32, dark: f32) -> f32 {
 mod tests {
     use super::*;
 
-    const LISTED: [ClusterTheme; 4] = [
+    const LISTED: [ClusterTheme; 5] = [
         ClusterTheme::BugattiTourbillon,
         ClusterTheme::KoenigseggGyro,
         ClusterTheme::LfaV10Nurburgring,
+        ClusterTheme::SynthwaveOutrun,
         ClusterTheme::T50Floodlit,
     ];
 
