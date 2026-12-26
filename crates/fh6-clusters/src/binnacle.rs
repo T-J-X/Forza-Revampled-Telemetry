@@ -376,10 +376,6 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
             pane(rect(-717.0, -312.0, 717.0, 241.0), 0.72).or_compact(pane(rect(-583.0, -267.0, 583.0, 269.0), 0.43))
         }
         ClusterTheme::Gt7CockpitPro => pane(rect(-654.0, -303.0, 662.0, 194.0), 0.98),
-        // Its box is as wide on the right as on the left, where the G-meter hangs.
-        ClusterTheme::KoenigseggGyro => {
-            pane(rect(-608.0, -315.0, 608.0, 240.0), 0.82).or_compact(pane(rect(-600.0, -258.0, 600.0, 258.0), 0.42))
-        }
         ClusterTheme::LiquidGlass => pane(rect(-696.0, -364.0, 697.0, 226.0), OWN_SIZE),
         ClusterTheme::PorscheAnalog => {
             let marks = rect(-720.0, -290.0, 720.0, 208.0);
@@ -593,13 +589,12 @@ mod tests {
     use fh6_kit::Tokens;
     use std::path::Path;
 
-    const ROWS: [ClusterTheme; 13] = [
+    const ROWS: [ClusterTheme; 12] = [
         ClusterTheme::AmgMbuxSuperscreen,
         ClusterTheme::AmgMbuxSupersport,
         ClusterTheme::BoschDdu,
         ClusterTheme::BugattiTourbillon,
         ClusterTheme::Gt7CockpitPro,
-        ClusterTheme::KoenigseggGyro,
         ClusterTheme::LiquidGlass,
         ClusterTheme::PorscheAnalog,
         ClusterTheme::RetroCyber,
@@ -826,14 +821,13 @@ mod tests {
     fn who_goes_in_where_is_what_the_spec_says() {
         // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
         // It is about the full layouts; where one stays out, a compact one goes in if there is one.
-        const SPEC: [(ClusterTheme, [bool; 5]); 13] = [
+        const SPEC: [(ClusterTheme, [bool; 5]); 12] = [
             (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
             (ClusterTheme::AmgMbuxSupersport, [true, false, true, false, false]),
             (ClusterTheme::BoschDdu, [true; 5]),
             (ClusterTheme::BugattiTourbillon, [true, true, false, true, false]),
             (ClusterTheme::CarplayIsland, [true, true, true, false, false]),
             (ClusterTheme::Gt7CockpitPro, [false; 5]),
-            (ClusterTheme::KoenigseggGyro, [true; 5]),
             (ClusterTheme::LiquidGlass, [false; 5]),
             (ClusterTheme::PorscheAnalog, [false; 5]),
             (ClusterTheme::RetroCyber, [false; 5]),
@@ -984,11 +978,10 @@ mod tests {
     #[test]
     fn a_dash_brings_its_own_cover_until_the_driver_picks_one() {
         // The list of docs/design/SCRIM_FIT.md, 2c.
-        const BLACK: [ClusterTheme; 9] = [
+        const BLACK: [ClusterTheme; 8] = [
             ClusterTheme::AmgMbuxSuperscreen,
             ClusterTheme::AmgMbuxSupersport,
             ClusterTheme::Gt7CockpitPro,
-            ClusterTheme::KoenigseggGyro,
             ClusterTheme::LiquidGlass,
             ClusterTheme::TeslaAdas,
             ClusterTheme::ValkyrieLmp1,
