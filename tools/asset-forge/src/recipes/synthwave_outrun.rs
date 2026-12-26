@@ -131,7 +131,11 @@ fn mask_tile() -> Img {
         for x in 0..MASK_TILE {
             let scan = if y % 4 >= 2 { 0.55 } else { 1.0 };
             let col = x % 6;
-            let slot = if (col == 0 && y < 11) || (col == 2 && y >= 6) || (col == 4 && y < 5) { 0.78 } else { 1.0 };
+            let slot = if (col == 0 && y < 11) || (col == 2 && y >= 6) || (col == 4 && y < 5) {
+                0.78
+            } else {
+                1.0
+            };
             for ch in 0..3 {
                 t.set(x, y, ch, scan * slot);
             }
@@ -171,10 +175,20 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let files: Vec<(String, usize, &str)> = if kind == "bezel" {
             lights
                 .iter()
-                .map(|(n, _)| (format!("crt_bezel_{n}.png"), 4, "the housing; the two lights blend by lateral G"))
+                .map(|(n, _)| {
+                    (
+                        format!("crt_bezel_{n}.png"),
+                        4,
+                        "the housing; the two lights blend by lateral G",
+                    )
+                })
                 .collect()
         } else {
-            vec![("crt_glass.png".to_owned(), 3, "the faceplate's reflection, added over the scene")]
+            vec![(
+                "crt_glass.png".to_owned(),
+                3,
+                "the faceplate's reflection, added over the scene",
+            )]
         };
         for (file, channels, use_) in files {
             let im = img::load(&out.join(&file))?.to_channels(channels);

@@ -16,7 +16,10 @@
 //!
 //! `--osd` renders only the OSD (states, sequence and page) into `mockups/osd/`; `--osd-state
 //! <name>` renders only the states whose name contains `<name>`, without the sequence and the
-//! page (both skip the clusters, the scrims and the gallery).
+//! page (both skip the clusters, the scrims and the gallery). With `--osd-state browse:LiquidGlass`
+//! the host moves into the requested card, visits the next one and comes back. It also tries the
+//! outside-frame switch in both positions where offered. `browse:all` does this for every selectable
+//! dashboard. The final cards are written to `osd/<module>.png` and `_thumbs/osd/<module>.png`.
 //!
 //! `--cluster <Name>` renders only one catalog cluster's review set into `mockups/<Theme>/`
 //! (4 states per view at 4K, crops, in-cockpit composites, the 60-frame sequence; `cluster.rs`),
@@ -281,7 +284,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills] [--layers] [--housing on|off]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--car-colours] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both|TJX] [--steer N] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME|browse:THEME|browse:all] [--no-timing] [--cluster NAME [--stills] [--layers] [--housing on|off]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--car-colours] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both|TJX] [--steer N] [--no-assets]"
                 );
                 std::process::exit(0);
             }
