@@ -47,6 +47,7 @@ pub const fn supported(theme: ClusterTheme) -> bool {
     matches!(
         theme,
         ClusterTheme::BugattiTourbillon
+            | ClusterTheme::CarplayIsland
             | ClusterTheme::KoenigseggGyro
             | ClusterTheme::LfaV10Nurburgring
             | ClusterTheme::SynthwaveOutrun
@@ -105,6 +106,7 @@ mod tests {
 
     const LISTED: [ClusterTheme; 5] = [
         ClusterTheme::BugattiTourbillon,
+        ClusterTheme::CarplayIsland,
         ClusterTheme::KoenigseggGyro,
         ClusterTheme::LfaV10Nurburgring,
         ClusterTheme::SynthwaveOutrun,

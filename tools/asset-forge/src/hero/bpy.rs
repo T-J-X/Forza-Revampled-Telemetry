@@ -18,6 +18,7 @@ const OPTIONS: &[&str] = &[
     "catcher",
     "env_picture",
     "eye",
+    "floats",
     "holdout",
     "ortho_tilt",
     "relief",
@@ -344,7 +345,28 @@ def mat_carbon(d):
     hy = M(nt, 'SINE', M(nt, 'MULTIPLY', M(nt, 'FRACT', M(nt, 'DIVIDE', y, t)), 3.14159265))
     hx = M(nt, 'SINE', M(nt, 'MULTIPLY', M(nt, 'FRACT', M(nt, 'DIVIDE', x, t)), 3.14159265))
     h = M(nt, 'ADD', M(nt, 'MULTIPLY', o, hy), M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', 1.0, o), hx))
+    if d.get('floats'):
+        # Opt-in tapered floats: each float runs two tows along its own direction and dives under
+        # the cross tow at both ends, so its height, albedo and gloss fall off there. With flat
+        # per-cell bulges a weave of a few px per tow reads as a maze of T shapes; with the
+        # floats tapered the 2x2 diagonal reads, as on a real glossy twill.
+        c = M(nt, 'FLOORED_MODULO', M(nt, 'ADD', u, v), 4.0)
+        fx = M(nt, 'FRACT', M(nt, 'DIVIDE', x, t))
+        fy = M(nt, 'FRACT', M(nt, 'DIVIDE', y, t))
+        sh = M(nt, 'MULTIPLY', M(nt, 'ADD', c, fx), 0.5)
+        sv = M(nt, 'MULTIPLY', M(nt, 'ADD', M(nt, 'SUBTRACT', c, 2.0), fy), 0.5)
+        s = M(nt, 'ADD', M(nt, 'MULTIPLY', o, sh), M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', 1.0, o), sv))
+        along = M(nt, 'POWER', M(nt, 'MAXIMUM', M(nt, 'SINE', M(nt, 'MULTIPLY', s, 3.14159265)), 0.0), 0.5)
+        h = M(nt, 'MULTIPLY', h, along)
+        lit = M(nt, 'ADD', 0.45, M(nt, 'MULTIPLY', along, 0.55))
+        base = d.get('color', (0.02, 0.02, 0.02))
+        lk(nt, vec3(nt, M(nt, 'MULTIPLY', lit, base[0]), M(nt, 'MULTIPLY', lit, base[1]), M(nt, 'MULTIPLY', lit, base[2])), bs.inputs['Base Color'])
+        r0 = d.get('rough', 0.3)
+        lk(nt, M(nt, 'SUBTRACT', r0 * 1.4, M(nt, 'MULTIPLY', along, r0 * 0.5)), bs.inputs['Roughness'])
     bump(nt, bs, h, 0.6, t * 0.15)
+    if d.get('floats'):
+        # The softer normal replaces the standard link where tapered tows cross.
+        bump(nt, bs, h, 0.3, t * 0.15)
     setin(bs, 'Anisotropic', d.get('aniso', 0.8))
     lk(nt, vec3(nt, o, M(nt, 'SUBTRACT', 1.0, o), 0.0), bs.inputs['Tangent'])
     setin(bs, 'Coat Weight', 1.0)
@@ -924,6 +946,9 @@ mod tests {
                      def make(d):\n    m = metal(d)\n    return m\n";
         assert_eq!(without(with, &["across", "eye"]), plain);
         assert_eq!(without(with, &[]), with);
+        let tapered = "bump(nt, bs, h, 0.3, t * 0.15)";
+        assert!(!script_for(r#"{"material":"carbon"}"#).contains(tapered));
+        assert!(script_for(r#"{"floats":true}"#).contains(tapered));
         let turned = "setin(bs, 'Anisotropic Rotation', 0.25)";
         assert!(script_for(r#"{"across":true}"#).contains(turned));
         assert!(!script_for(r#"{"finish":"spun"}"#).contains(turned));

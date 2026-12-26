@@ -136,6 +136,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 | AMG MBUX Supersport | 0.78 | 0.80 | - (0.77) | 0.84 | - (0.71) | - (0.38) |
 | Bosch DDU | 0.60 | 0.97 | 0.99 | 0.81 | 1.00 | 0.70 |
 | Bugatti Tourbillon | 1.00 | 1.00 | 1.00 | - (0.84) | 1.00 | - (0.56) |
+| CarPlay Island | 0.72, compact 0.43 | 0.79 | 0.77 | 0.78 | - (0.71), compact 0.87 | - (0.38), compact 0.47 |
 | GT7 Cockpit Pro | 0.98 | - (0.87) | - (0.84) | - (0.87) | - (0.78) | - (0.41) |
 | Liquid Glass | 1.00 | - (0.82) | - (0.79) | - (0.74) | - (0.73) | - (0.39) |
 | Porsche Analog | 1.00 | - (0.79) | - (0.76) | - (0.87) | - (0.71) | - (0.38) |

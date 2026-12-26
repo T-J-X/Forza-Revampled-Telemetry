@@ -285,6 +285,8 @@ pub use fh6_core::TripTotals;
 pub struct Signals {
     /// True while racing (`IsRaceOn == 1`).
     pub race_on: bool,
+    /// The host is displaying its simulated dyno. This never changes the packet's race flag.
+    pub dyno: bool,
     /// Speed in display units.
     pub speed: f32,
     /// Speed display unit.
@@ -628,6 +630,7 @@ impl SignalSmoother {
         self.last_shift_rpm = shift_rpm;
         Signals {
             race_on: data.is_race_on == 1,
+            dyno: false,
             speed: match unit {
                 SpeedUnit::Mph => f(data.speed_mph()),
                 SpeedUnit::Kmh => f(data.speed_kmh()),

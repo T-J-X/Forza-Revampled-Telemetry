@@ -43,6 +43,8 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         ClusterTheme::SkylineR34Mfd => Some(true),
         // The moulded dash recess round the CRT (or the flat cabinet bezel).
         ClusterTheme::SynthwaveOutrun => Some(true),
+        // The pod's rim, the leather brows, the vents, the screens' frames and the switches.
+        ClusterTheme::T50Floodlit => Some(true),
         _ => None,
     }
 }

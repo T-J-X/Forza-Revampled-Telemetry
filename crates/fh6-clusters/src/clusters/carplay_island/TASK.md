@@ -2,37 +2,50 @@
 
 ## Now
 
-- Stage: plates
-- Board R8.1 passed R0 on 2026-12-22 at 07:48 UTC (Lead · Design), the compact layout too, with the logo back under the car (done at 08:00). The plates come next, and stage 4 lays them beside Apple's photo. The verdict: `D:\FH6\dashes\carplay_island\boards\R8_1_review_orch-reviewers\FINDINGS.md`.
-- The boards lie in `D:\FH6\dashes\carplay_island\boards\R8\` and `D:\FH6\dashes\carplay_island\boards\R8_1\`: five states, a sheet beside Apple's display, and the compact box over the GT-R. The dials on R8.1 are first Blender renders. The studies of the car and of the dial's body are in `src\` of R8 (`car_study.py`, `dial_study.py`). No plate of R8 has gone to Asset check.
-- Why R8: the direction check on r3 (2026-12-22 06:28 UTC) said no to the look. The cold reviewer did not recognise a car display, no material could be named, light left the envelope, and the held limiter took 0.536 ms of GPU against 0.5. The layout and the data stay. All answers are in `HANDOVER.md` on the branch.
-- The branch's head is `788bbd68` (2026-12-22 10:15 UTC, pushed): board R8.1 in code, the recipe of the car and of the dial, and the telemetry row. It holds `claude/limiter-hold` and `claude/limiter-style`, so it reaches `main` only after them. The first picture of that code (09:27 UTC) was drawn on the processor, with the board's drafts as plates; on the one of 10:14 UTC the chat still names the hard end of the highlight at the top right corner. `main` has the scaffold and four scaffold goldens.
-- Passed so far: board R7 (R0, orch-apple-vision, 2026-12-15) with its studio plate (Asset check, 2026-12-15) and stage 4 (Lead · Design, 2026-12-15); board R8.1 (R0, 2026-12-22). No plate of R8.1 yet.
-- Needs: the 3070 and Penpot now, then a review, a build slot, WSL goldens and a panel seat. Tests and clippy run on GitHub.
-- These pages were rewritten on 2026-12-21 from `26f76cd8` and brought up to board R8.1 on 2026-12-22 (07:41 UTC). The old ones are in `D:\FH6\dashes\carplay_island\archive\pages_2026-12-21\`.
+- Stage: board R8.3 (the film's look) passed, the code follows it, its plates in the 3070's line
+- **Board R8.3 is in force** (R0 pass, full and compact, and the film yes for the whole dash: dials, pane, bar; Lead · Design, 2026-12-23 01:23 UTC, `D:\FH6\dashes\carplay_island\boards\R8_3\review_lead-design\FINDINGS.md`). It keeps the layout of R8.2 and gives it the look of TJX's film render.
+- **The code follows R8.3**, first as a prototype with the real kit, since 2026-12-23 in this module. Until the new plates are in `assets/`, the dash draws its stand-ins for them.
+- The plates of R8.2 passed (Asset check, 2026-12-22 16:30 and 18:29 UTC). Of these the car and the cabin scene stay; dials, pane and bar are rendered anew.
+- **Both layouts are in one dash** since `7b660874`, with its row in `crates/fh6-clusters/src/binnacle.rs`.
+- Passed so far: board R8.3 with its film yes (2026-12-23), the car's plates. Stage 4 comes once more, with the final plates.
+- Needs: the 3070 for the timing, the goldens and a panel seat. Tests and clippy run on GitHub.
 
 ## Next action
 
-Before the dial's plate is rendered for Asset check, put three corrections on the board first and then into `light.rs` and `geom.rs`: light the channel all the way round, so that the light runs on through the foot (99 degrees wide; the code fades it over 38); set speed and gear on one baseline (43 px apart on the board); draw a speed tick every 2 mph (`geom.rs` has them, the board has not).
+**Stopped here on 2026-12-23, 01:46 UTC: the week's allowance is used up. After the reset, in this order:**
+- **The render ran (before 02:22 UTC, `renders\2026-12-22_look-film\plates1.log`); the recipe's own gate refused it, so nothing goes to Asset check yet.** Every scene is in the cache, so both points need no card: (1) `bar.png` has its p95 at 0.268 instead of 0.195: set `LAMPS` for the bar to the mix that has the yes; (2) each dial has 0.36 to 0.43 % of its part in one even lit tone. That was the old gate: `main`'s counts such a tone only where it fills over 30 % of its smooth area, so build asset-forge from the merged branch and run it again before changing a light. The pictures lie uncommitted in `assets/clusters/carplay_island/`; do not commit them before they pass.
+- GitHub's check of `2cb3c407` (`main` merged in, clippy clean and 78 tests green on the PC): read its result with `gh-check.sh`.
+- The lettering picture of step 2. The changed prototype, its script and the kit copy's script are in `boards\R8_3\src\letters\` on the dash's folder on D:. Build both viewers with one kit (`kit277.sh`, then `letters_build.sh`), draw cruise and limiter with each, old above new, run the glance gate on both layouts (weight 600 in the compact layout is not measured yet), then one row to Lead · Design.
+
+TJX, 2026-12-22 20:08 UTC, about every dash: "keep going, make them all look like the blender renders" (the film of the Bugatti; `D:\FH6\orchestrators\reviewers\film-bar\README.md`). TJX again at 20:30 UTC, in this dash's own chat, on the sheet with its three drawn parts beside the film: "Exactly looks how realistic my blender render is and for the film, for sim dash this is whet we aim for". Beside the film this dash holds half: the metal rings and the car are real, three parts still look drawn (Project Lead, 20:14 UTC). This comes before r4, the goldens and the panel.
+1. **The plates.** The recipe's own full build is in the 3070's line since 2026-12-23 00:12 UTC (`ready\asset-forge-film.exe --masters carplay_island build --set carplay_island`, log `renders\2026-12-22_look-film\plates1.log`): every lamp of the glass is a picture of its own, so the balance in `LAMPS` (`carplay_island.rs`) needs no card. When it is done:
+   - `git restore` the four ledgers, copy `assets/clusters/carplay_island/*.png` into a plates folder of the prototype, hold the dials against the passed ones at idle, set `LAMPS` to the mix that has the yes (`boards\R8_3\src\glassmix.py`), and draw both layouts;
+   - mend two readings: the fuel value under hard braking (4.4 of 4.5) and the gear at the held shift in the compact layout at 0.43 (6.8 of 7);
+   - row to Asset check with FG1 to FG12 and the film sheet, then one sheet beside the film to Lead · Design (stage 4).
+   - look first at the pane's two lit corners: in the look test the light broke at both ends of each corner (0.02 to 0.04 between 0.15 and 0.31; orch-apple-vision, 01:32 UTC), because corner and sides had a lamp each. The recipe has one long lamp for all three. Take only the weights from `glassmix.py`, not its gaps.
+2. **From Lead · Design's findings on R8.3:** the bar rests in a cool grey on every car (done), in the top gear it stays at rest until the limiter (was so, tested), TJX's logo at 0.55 of its light in our pictures (done). **Open:** the speed stands by its ink, because 118 falls apart into 1 18: `TextStyle::set_figures()` with `Painter::number` (`Figures::Set`, PR 277). One line in `draw.rs` as soon as that is on `main`.
+   - The rev band's light stops at 0.55 in the build-up and jumps to 0.75 on the shift's first frame (RL12 as changed on 2026-12-23).
+   - **The modern lettering** (`D:\FH6\orchestrators\reviewers\modern\dashes\carplay_island.md`, from TJX's "Way better font", "Just fucking modern bro"): Inter Tight 600 for gear, speed and words, `mph`, `mi`, `rpm` in lower case as on Apple's own display, the speed by its ink. A passed board keeps its letters until Lead · Design says yes to one picture, old above new: drawn with the prototype (`check_shim\proto_letters`, PR 277's kit), handed in with the film sheet. Then the board first, then the code.
+   - The compact layout gets a picture at rest, on the board and in r4.
+3. **Graphics time:** the shift took 0.51 ms with the lean drawing (`aade9895`, `renders\2026-12-22_r4\ab2.log`); the packed dials are not measured yet. Rendered glass would take the live glass out (0.16 ms). The kit itself can draw every dash about 30 % faster: `renders\2026-12-22_r4\kit_patch\README.md`, for the coordinator.
+4. Merge `main`, build `preview-export` with `--release`, render r4 (`renders\2026-12-22_r4\r4.sh`: `set`, `revs`, `looks`, and `time` with `--alone`), answer item 3 below on it, then the second direction check with its fresh reviewer (item 4).
 
 ## Left, in order
 
 ### 1. Three corrections on board R8.1
-Lane: Penpot
-R8.1 is passed and needs no new R0. Measured on its cruise state against reference 01, three things are still off. The foot is as dark as the unlit track, where the real one glows at 0.06 to 0.11; this goes into the dial's plate, so settle it before that render. Speed and gear have caps of 82 and 160 on two baselines, although the direction check asked for closer sizes on one. The speed scale has 45 ticks instead of 111. The page also holds the housing in the wheel delete, and reference 01 beside the cruise state at one scale.
-Done when: each of the three corrections is on the board, or logged as deliberate; the board stands on the Penpot page; the five "send it back" lines of AGENTS.md are answered with crops; the lines of the frozen list that R8 changes (F5, F6, F8, F11, F12, F13) are logged in `HANDOVER.md` with their reasons; and each new reading (tyre load, trip, top-speed mark) names its packet field.
-- Done: no
+The light through the foot, one baseline and the 2 mph ticks are on board R8.2 and in the code; what Apple's light does was measured on three of its pictures (RESEARCH.md 10.10). The numerals the light has passed stay dark, as on Apple's display (Lead · Design, 11:19 UTC). The five "send it back" lines of AGENTS.md are answered with crops on the first render with the final plates (item 3), and the lines of the frozen list that R8 changes are in `HANDOVER.md`.
+- Done: yes (2026-12-22, board R8.2 and `6a2646e3`)
 
 ### 2. The plates, in one visit to the 3070
 Lane: the 3070, a review
-This runs beside item 1. One queue entry makes the car from above, the dial's body (seat, lip, light channel lit all the way round) and a preview of cruise and limiter with the new lens section. One row at Asset check, then one stage 4 request.
+All of them are made and in git: the cabin scene and the studio, the three dials' bodies with the light in their channel, the car from above and its brake lamps. One row is at Asset check, with the named real photos and the scene's 1024 px base beside its master; one stage 4 request follows.
 Done when: each plate has its PASS on A1 to A12 with its FG answers, and Lead · Design says yes to glass, metal and car beside film still `06-white-ceramic-G05692.png` and the car of reference 04.
-- Done: no
+- Done: yes (2026-12-22, Asset check 16:30 and 18:29 UTC, Lead · Design 16:40 and 18:39 UTC)
 
-### 3. Code R8.1, in one build
+### 3. The dash with the final plates, in one build
 Lane: a build slot, the 3070
-The code is on the branch since `994db548`: the scale, the ink, the glass section and the island's light. One `preview-export` (r4) with the passed plates shows whether look, light and budget are right. Without the bloom the glow stays inside the glass, and the 0.05 to 0.1 ms that the kit guide gives for one come back.
-Done when: tests show the light resting on the peak through a bounce, snapping after a gap of 0.09 s, never past the data, and sharing its angle with the ink; tests hold the island at its rest width in the fast reversal of RESEARCH.md section 4 (R7: 200 px, and 182.5 without the clamp) and the rim's bend at 1.46 times its base; the scale's front stays at 0.75 at every reading, and Face light dims it; the widest and the tallest of the 91 dial logos fit the 220 x 36 zone; and on r4 nothing is lit more than 40 px outside the envelope, the island's glow has no cut at 3x, the speed is centred with one, two and three digits, and GPU p99 is under 0.5 ms in the sequence, on the held limiter, parked and dimmed.
+The code is written. One `preview-export` (r4) with the passed plates shows whether look, light and budget are right. Before the new light the held shift took 0.41 to 0.42 ms beside another job (2026-12-22); measure again with `--alone`.
+Done when: the five "send it back" lines of AGENTS.md are answered with crops; the flash audit passes on bounces of 3, 5 and 8 % at 8 Hz in all three limiter styles; the glance gate, the light outside the envelope and the parts that never move are measured again; the widest and the tallest of the 91 dial logos fit the 220 x 36 zone; and on r4 nothing is lit more than 40 px outside the envelope, the island's glow has no cut at 3x, the speed is centred with one, two and three digits, and GPU p99 is under 0.5 ms in the sequence, on the held limiter, parked and dimmed.
 - Done: no
 
 ### 4. Second direction check, then verify on the same build
@@ -53,14 +66,16 @@ Done when: fuel, tyre temperature, tyre load, trip and cylinders are checked on 
 
 ## While you wait
 
-- Write the test that ties the scale together: band, ticks and numerals take the same head angle at every reading, on both dials.
 - Read GitHub's `check` on the branch head and put right what is red.
-- Hold the studio's cabin plate (seed 18203) against its 1024 px picture at 1:1: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC).
 - Work out the tach for four cars from `fh6_core::shift_sim` (low-rev, 9,000 rpm, 12,000 rpm, EV): tick count, which numerals fit at radius 165, and the angle from shift point to limiter. On r3 it was 300 rpm, 9 degrees.
 - Unroll both dials of reference 01 and of the board's cruise state with `unwrap` (SKILLS.md, "Commands") and set the strips under each other: it is the evidence sheet for items 1 and 4.
 
 ## Open questions
 
-- The typeface: R8 sets every figure in Inter Tight; R7 and the family use Saira and Titillium Web. The request on R8 lists this as a change without asking, and the answer does not name it. The R0 of R8.1 does not name it either. Lead · Design decides, at stage 4.
-- How far may the gear shrink to meet the speed's baseline? About 130 is the most that fits; R8.1 has 160. orch-apple-vision decides, with item 1; the gear stays the largest.
-- Does the gear keep its 2 Hz pulse on the limiter, now that the centre piece strobes? R8.1 closes the accent ring round the gear instead. On WindshieldHud's board Lead · Design let one small piece flash in place of the gear's pulse (2026-12-22). orch-apple-vision confirms it for this dash.
+- The typeface is answered: Inter Tight passed at stage 4 (Lead · Design, 2026-12-22 16:40 UTC).
+- The gear at cap 124 beside the speed at 80, with the driven wheels as a word under it: yes (orch-apple-vision, 2026-12-22 20:22 UTC). Three sizes lie outside the token minimums (gear 124 of 150, speed 80 of 84, speed 944 px from the gear where 460 is the most), as on Apple's own display; orch-apple-vision asked Lead · Design for the exception at 20:22 UTC. The answer goes into HANDOVER.md.
+- The review telemetry sets the driven wheels only on the race page, so the plain review states read FWD beside a Porsche logo (`review.rs`, shared): the coordinator was asked on 2026-12-22 20:50 UTC; it has to be in before the goldens.
+
+## Next round
+
+- A top speed in the shared trip computer (`TripTotals`), so that the mark on the speed scale outlives a restart of the dash.

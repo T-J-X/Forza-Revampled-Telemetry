@@ -204,7 +204,7 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `car_ordinal`, `power`, `boost` |
 | `VisionPetals` | Vision Petals | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `velocity` |
 | `AmgOneF1` | AMG ONE F1 | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
-| `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
+| `CarplayIsland` | CarPlay Island | `race_on`, `timestamp`, `rpm`, `max_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `drivetrain`, `tyre_temp`, `fuel` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `power` |
 | `LiquidMorph` | Liquid Morph | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -214,14 +214,14 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `LorenzButterfly` | Lorenz Butterfly | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgMbuxClassic` | AMG MBUX Classic | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SuminagashiMarble` | Suminagashi Marble | `rpm`, `max_rpm`, `gear`, `speed` |
-| `T50Floodlit` | T.50 Floodlit | `rpm`, `max_rpm`, `gear`, `speed` |
+| `T50Floodlit` | T.50 Floodlit | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `handbrake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `tyre_combined_slip`, `tyre_temp`, `fuel` |
 | `HakosukaS20` | Hakosuka S20 | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SimPitWall` | Sim Pit Wall | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `clutch`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `KaleidoscopeMirror` | Kaleidoscope Mirror | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RevueltoCorsa` | Revuelto Corsa | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ZNismoSport` | Z Nismo Sport | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `tyre_combined_slip`, `tyre_temp` |
 | `GoldenAngle` | Golden Angle | `rpm`, `max_rpm`, `gear`, `speed` |
-| `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
+| `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `drivetrain`, `power`, `boost`, `tyre_temp`, `race_progress` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
 | `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `cylinders` |

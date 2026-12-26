@@ -1,6 +1,6 @@
 # MclarenSlimDisplay: rules for this dash
 
-The McLaren 720S folding driver display, made more dramatic: the full display with its orange ring opens out of the slim strip's hinge, and on the hood the strip stays above it as the rev band.
+The McLaren 720S folding driver display, made more dramatic: the full display with its orange ring opens out of the slim strip's hinge, and the hood uses the Track display that folds down to the slim strip.
 
 Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
@@ -11,7 +11,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Category, shelf | Supercar, shelf 8 |
 | Family | [modern-digital](../../../../../docs/design/families/modern-digital.md) |
 | Target | `inspired` |
-| Views | hood: anchor (1920, 1760), 1760 x 400. Cockpit: anchor (1920, 1835), 1440 x 560 |
+| Views | hood: anchor (1920, 1740), 1760 x 400. Cockpit: anchor (1920, 1835), 1440 x 560 |
 | Design hat | 3B |
 | Penpot page | `07 · MclarenSlimDisplay`, `38e3645b-0ebb-80a7-8009-10f1217f55a6`; board v3.3 is `23ba23bd-4108-8001-8009-19bfb58f925a`, the new ones are named `v4.1 · ...` |
 | Branch and PR | `claude/dash-mclaren-slim-display`, draft PR 146; worktree `%USERPROFILE%\Documents\fh6-worktrees\mclaren_slim_display` |
@@ -35,24 +35,31 @@ What those years tell you here (R is the outer edge of the ring's white rim, h t
 You send it back when:
 
 - the folded dash, or any frame of the fold, shows no gear or no speed at 960x540;
-- the ring stands clear of the screen's lower edge, or the hood's R is under v4.1's 136 px;
+- the ring stands clear of the screen's lower edge, or the hood retains a ring after the transition;
 - the pointer's thick end is nearer to the gear than to the rim, or the pointer touches the gear;
 - at half open the display's free edge is as wide as its hinge;
 - fewer than 14 tows stand in the strip window's height, so that the weave reads as bricks.
 
 ## Settled decisions
 
-- **The hood is one carbon unit** (board v4; Lead · Design, 2026-12-22 07:48). The slim strip on top is its only rev device. In the 720S screen under it the ring is larger than on v3.3, has no pointer and is the gear's quiet frame; the logo zone lies in that screen.
+- The Sport car stays a 188 px relief. The dark glass, intakes, vents, bonnet ribs, lamp ends and chrome follow the shell at shared edges. Inspect the bare seat as well as the upholstered body. Keep the existing wheel positions, tones and heights.
+
+- **Housing, message 361.** The shared switch defaults to on. With it off the screen keeps its dark bevel, glass, dial rim, position and scale. The outer trim and its hinge hardware come off. Use the corresponding seated sets through the fold. The compact board needs the same choice when implemented after merge.
+
+- As of 22 December, board 229, the review badge is the original pearl TJX dial artwork with the car-logo fit. The Sport zone is 282.5 × 75 at (330, −241.25) from the tach centre. Keep its own colour. Only the active face carries the badge. The live brand follows the driven car and driver settings.
+- When the car display is dimmed, keep the black backing and the bevel of the measured 720S case. Check the upper and lower edges on both test cars in every new fit.
+
+- **Hood v4.2** (Lead Design 11:19 and 11:55, Supercar 12:28 UTC on 2026-12-22). One carbon unit. The film at 13.4 s shows Track with a broad arc and large gear. The ring opens into the arc. It stays in the cockpit. At 13.55 to 15.56 s the display folds into a thin scale with white figures and no orange fill.
 - **Board v4 replaces v3.3** (orch-supercar 07:38 and Lead · Design 07:48, 2026-12-22). The first build's look goes; its code for limiter, fold and strobe stays, with the tests.
 - **The twist is the unfold.** The display opens from the strip's hinge once at the first race start of a launch, or when the player changes the mode. It never moves by itself while driving.
 - **The mode** is `MclarenSlimDisplayMode` in `config.extra`, "full" or "slim". A change in the middle of a move reverses from where the display stands.
 - **The cockpit's ring follows the car:** the whole band is lit inside a white rim line, as above (Lead · Design, 2026-12-22, in place of the calm ring of 2026-12-15). Only the dim inner band is red-brown at the start of the scale, as on the car.
-- **No window glass on the strip, and no slab behind the open display** (Lead · Design, 2026-12-15). The one shell is the hood unit's own (yes of 2026-12-22). The dark face plate shows only while the display folds.
+- **A physical frame with a cover and its shadow**, on every screen (22 December, 20:24 UTC, board 171). The strip belongs to the same carbon case. See the film comparison before deciding on any finish.
 - **On a white bonnet** each live part has a 3 px black keyline and a soft dark pool behind it.
 - **Honest labels.** The gearbox letter and the drive mode of the real screen are gone, because the game sends neither. The drivetrain label is the packet's.
 - **Tyre temperatures** are white and turn amber from 100 °C; the real display also goes from white to amber (handbook, page 3.07).
 - **The cockpit has its own frame:** the whole 720S display without the strip, boost centred on 1.16 R and power on 2.57 R as on the car (orch-supercar, 2026-12-22 07:38 and 07:51; the re-fit of 2026-12-16 is withdrawn). The left panel is a fan that shows the drift angle; a G dish is refused (Lead · Design).
-- **Light:** white print at 0.75 at most, metal at 0.30 with highlights to 0.75 through a knee, and the Face light setting (Lead · Design, 2026-12-22).
+- **Light.** Fixed white print follows Face light and stays at or below 0.75. The drift fan is limited to 0.20. Use the common film limits for all hardware, p95 at most 0.20 and highlights at most 0.35 (22 December, board 159 and 171).
 
 ## TJX's words on this dash
 
@@ -65,7 +72,15 @@ All 2026-12-09, in the orch-supercar chat unless it says otherwise.
 
 ## The rev limiter
 
-On the hood the slim strip alone, as on the real folded display; the ring below repeats no cue. As built from board v3.3:
+Track and slim use three equal blocks. Green grows from 0.75 to 0.93 of shift rpm, red from 0.93 to 1.00 (RL21, original hardware). Blue lights in full on the shift frame. Use 0.55 linear drive for the active blocks and the rising Sport sector until then, 1.00 at shift and an absolute 0.60 on the held limiter. The permanent orange track remains lit. These colours stay fixed across brands. The end lamp alone flashes on the limiter, 26 x 22 on Track and 26 x 18 on slim. Read light_rpm() for the lights, limiter_held for the steady reduction and limiter_light_on(limiter_style) for the flash.
+
+Both faces use the same red emitter, #FF5445. The 60% drive is linear. Judge it against the empty strip above the block, clear of its green and blue neighbours, as directed in 313. Keep the full-frame audit with the separate measurement.
+
+On Track and slim the bright sector ends exactly at the live cut. The numeral beyond it keeps its printed red. A fixed continuation no brighter than 40% of the red rail reaches that last mark. The small white cut tick uses the scale ink. No sweep, flash or moving accent enters the continuation. See photo 05 and Lead Design ruling 277.
+
+Review stills use TJX's original three-letter pearl mark, with the standard fit and a single linear gain of 0.50 at full face light (board 406). Measure the pearl again in the mounted display. The glance ceiling is about 5.5 to 1. Keep driven-car and menu behaviour in the live display.
+
+Historical build v3.3, superseded by v4.2:
 
 | State | What shows |
 |---|---|
@@ -76,7 +91,7 @@ On the hood the slim strip alone, as on the real folded display; the ring below 
 
 With `no_shift_cue` set the shift look stays off. The blind reader found the sector easy to miss, so v4 lets the band swell towards it, 42 px at most.
 
-The cockpit has no strip, so its ring carries the cue (Lead · Design, 2026-12-22). At the shift the rim's end turns red, the band is full, the gear goes white, and the lamp in the rim stays dark. On the limiter the lamp alone flashes, in a box of 21 x 36 px, and the band drops to about 60%. Band, rim's end and gear read `sig.limiter_held`, the lamp reads `sig.on_limiter` (PR 183): write no timer. The other strobe boxes on v4.1: hood 32 x 24 px, compact 20 x 34.
+The cockpit has no strip, so its ring carries the cue (Lead · Design, 2026-12-22). At the shift the rim's end turns red, the band is full, the gear goes white, and the lamp in the rim stays dark. On the limiter the lamp alone flashes, in a box of 21 x 36 px, and the band drops to about 60%. Band, rim's end and gear read `sig.limiter_held`, the lamp reads limiter_light_on(limiter_style) (PR 183): write no timer. The other strobe boxes on v4.1: hood 32 x 24 px, compact 20 x 34.
 
 ## What must be recognisable
 

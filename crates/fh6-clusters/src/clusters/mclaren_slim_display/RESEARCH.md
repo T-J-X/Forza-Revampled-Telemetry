@@ -216,3 +216,212 @@ LIBRARY GAP: a hinge-knuckle profile strip, 4096 × 64 with normal and height, f
 
 **Repo**
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, Supercar row, flash and telemetry), `docs/design/families/modern-digital.md`, `docs/design/TOKENS.md` (springs, strobe, gear change), `crates/fh6-kit/src/anim.rs` (spring definition), `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs`, `assets/car_brands/car_brands.json`, the PR #18 branch's `PREBUILD.md`, `kits.rs` and this dash's prebuild manifest.
+
+## 11. Step 1 check (orch-supercar, 2026-12-08)
+
+Done ahead of the build thread. It checks sections 1 to 10 against the web and, for the first time, against lit photos of the real display. Labels: **Cited** (link, read 2026-12-08), **Computed** (inputs shown), **Our reading** (judgement from the photos). Local coordinates are 4K px from the anchor, x right, y down. Cockpit: envelope 1440 x 560 from (1200, 1515), anchor (1920, 1835), so x -720 to 720, y -320 to +240. Hood: envelope 1760 x 400 from (1040, 1540), anchor (1920, 1760), so x -880 to 880, y -220 to +180. Photos are in `D:\FH6\dashes\mclaren_slim_display\research\references\`; `SOURCES.md` has URL, page, licence and sha256.
+
+### 11.1 Facts re-checked
+
+| Fact | Old status | New status | Source |
+|---|---|---|---|
+| Slim strip order, left to right: gear, gearbox mode, rev counter, speed, shift lights | Cited (text only) | **Holds, and now seen.** Photo 05 shows exactly: a large "N" with a small "M" at the left, a rev scale with numerals 1 to 9 in the middle, the speed "0" in a rounded box at the right | Cited: [Diariomotor](https://www.diariomotor.com/noticia/mclaren-720s-instrumentacion/) (read 2026-12-08, text matches); Our reading for the photo |
+| The strip is a second, smaller screen | Cited | **Holds.** "revealing a second, smaller screen" is on the page. Photo 05 shows a small black window set into a carbon cowl, with a visible lip all round | Cited: [Car Throttle](https://www.carthrottle.com/news/mclarens-imminent-new-super-series-will-have-futuristic-folding-double-display-because-racecar); Our reading for the photo |
+| "Carbon-clad strip of revs and speed"; dials slot into the dash; auto-fold in the most aerodynamic mode | Cited | **Unconfirmed (relabelled 2026-12-08).** The Top Gear page returns 403 from here and a search for the "carbon-clad" wording found no page that has it. Other pages (Tires and Parts, search summaries) agree only that the strip shows speed, revs and gear, with no word on carbon or auto-fold | Unconfirmed: [Top Gear](https://www.topgear.com/car-news/geneva-motor-show/behold-mclarens-bewitching-new-speedo) (not opened); the carbon cowl itself rests on photo 05 (Our reading) |
+| A button press folds the screen down; the strip shows only speed, gear and tachometer | not noted | **New, agrees.** Newer source for the same behaviour | Cited: [Tires and Parts](https://tiresandparts.net/news/parts/mclaren-develops-slim-display-mode-720s-2) |
+| Entry unfold "con un movimiento ascendente giratorio" | Cited | **Holds.** Text read again | Cited: Diariomotor |
+| Full display has a round tachometer | Cited (text) | **Holds, and now seen** in three images. It is a ring with a gap at the bottom, numerals 0 to 9 inside, the gear in the middle | Cited: The Drive page text ("larger speedometer and tachometer", read 2026-12-08); Our reading for photos ref_01, 02, 09 |
+| Full display is "8-inch" | Unconfirmed | **Probably wrong, still unmeasured.** The Drive says "the full 8-inch screen"; McLaren gives 8 inches only for the central screen (unconfirmed here: the 765LT release was not opened; search summaries of it say 8.0-inch for the central screen). In photo 09 the driver screen is about 3:1 and wide, so it is not an 8-inch 16:10 panel. No dimension found | Cited: [The Drive](https://www.thedrive.com/tech/7993/mclaren-720s-will-have-a-fancy-new-folding-digital-gauge-display); Our reading |
+| 765LT has the Folding Driver Display, carbon surround option, 8.0-inch central screen | Cited | **Not re-opened.** The McLaren release text now returns 403 from here, and a search for its wording found nothing. Relabelled 2026-12-08: not opened (403), but a search on 2026-12-08 returned McLaren's media PDFs and Parkers saying the 765LT pairs an 8.0-inch central screen with a Folding Driver Display and offers carbon-fibre surrounds for both; that is a second source, in search summary form only. Photos 02 to 10 are 720S launch images, not the 765LT | Cited via search summary (McLaren media PDF, Parkers; pages not opened); original link not opened: [765LT release](https://s3.documentcloud.org/documents/6793113/McLaren-765LT-Coupe-Press-Release.txt) |
+| 765LT lists "shift lights in slim display mode" (a used-car listing, from a search snippet) | not noted | **Not found.** The listing page has no such text. Dropped. The shift code in the strip rests on Diariomotor only | Cited: Diariomotor (read 2026-12-08); listing: not confirmed |
+| 750S does not fold | Cited | **Holds.** Photo 08 (Artura, same family) shows a fixed column binnacle with the drive-mode pod on the cowl. 750S photo 07 is display-off. The Wikimedia file page (opened) only describes a 750S interior and says nothing about folding, so "does not fold" is not Cited | Our reading from photos 07 and 08; the Wikimedia pages give licence and identity only |
+| Max engine speed 8,500 rpm | Cited | **Holds** for the engine (page opened 2026-12-08: "redlines at 8500 rpm"). The photo scales end at 9 (numerals 1 to 9, 8 and 9 red), which fits 8,500 | Cited: Wikipedia M840T; Our reading for the scale |
+| Colours "beyond full-colour TFT" | not established | **Now estimated.** Orange ring, orange gear, red 8 and 9, white speed. The 2017 press render (02) is grey and white with no orange, so the colour looks to depend on mode or release | Our reading, photos ref_01, 02, 09 |
+| The hinge, fold angle and duration | resolved in §11.14 | The top tips towards the driver about the bottom edge. The film gives about 90 to 100 degrees over 2.0 to 2.1 s. | McLaren film and photo 10 |
+| 600LT display | not established | **Dropped.** Not needed: the in-game car is the 765LT | not checked |
+| `fuel`, tyre, power mapping (section 5) | decoded | **Unchanged.** Photo 09 shows the real right panel carries a car-top tyre view with four tyre pressures, two bars (the temperature bars, 201 F and 198 F), a fuel bar and a range. That is the same job as our replacement in section 5, so the replacement is now a kept part and no longer a departure | Our reading, photo 09 |
+
+### 11.2 Reference photos
+
+12 files incl. `SOURCES.md`; 10 images, 4 distinct lit images of the display (ref_01, 02, 05, 09). 02, 03 and 04 are one press image from three sites; 05 and 06 are one press image from two sites.
+
+| File | What it shows |
+|---|---|
+| `ref_01_mclaren_own_film_folding.jpg` | McLaren film frame: lit Full Display, orange ring, big N, speed 0 KM/H, blurred side panels |
+| `02_gtspirit_folding_display_1.jpg` | Press image: Full Display in a carbon-topped binnacle, grey ring tach, trip panel left, temperature and fuel gauges right |
+| `03_topgear_full_display_carousel.jpg` | Same image as 02, wider crop |
+| `04_paultan_folding_display_1.jpg` | Same image as 02, largest (2352 px wide); use this one for pixel work |
+| `05_paultan_folding_display_2.jpg` | Press image: Slim Display Mode in its carbon cowl. The best view of the strip's content |
+| `06_carthrottle_teaser.jpg` | Same image as 05, small |
+| `07_wikimedia_750s_interior_jp.jpg` | 750S cabin, display off (context) |
+| `08_wikimedia_artura_interior_jp.jpg` | Artura cabin, display off, drive-mode pod on the cowl (context) |
+| `09_digitaltrends_720s_dashboard.jpg` | Real 720S, Full Display lit: orange ring, big N, speed box, warning text, tyre panel, "H SPORT / P COMFORT". The best colour and type reference |
+| `10_tiresandparts_slim_and_full_pair.jpg` | Slim above, full below, same camera: the only view that shows both bodies in the same place |
+
+Not found: any lit photo of the Track or Sport Full Display screens, any lit photo of the 765LT's own display, and any video of the fold. McLaren's press site and the 765LT release return 403 from here.
+
+### 11.3 What the photos show (not in the text above)
+
+Corrected by 11.10: the speed's "outline" is the digit 0, and the orange band is constant.
+
+Hex values are by eye (no pixel tool); a pixel pass on the board is open item 4.
+
+- **Slim strip (photo 05).** The glass is roughly 500 × 105 px seen obliquely. The carbon lip wraps around it. With the glass height as h, the N on the left has a cap of 0.21 h and the small M stands near its foot. The scale runs above numerals 1 to 9 of about 0.075 h. The last two are red. The wide zero at the right has a cap of about 0.17 h, with a small unit below. The thin band above the scale carries the shift lights. See §11.14 for its proportions.
+- **Full display (photos 09, ref_01).** About 3:1 wide. Three zones: a left info panel (about 28% of the width), a ring tach (about 33%, as tall as the screen), a right panel (about 28%). The ring is a thick orange band (about #F26B1D) with a thin white needle with a tail; 8 and 9 and the end of the band are red (about #E0402F); numerals 1 to 9 sit inside the ring, white or grey, in a wide squared face with rounded corners (the "N" and "5 6 7" look like Saira or Michroma at a wider cut). The gear is orange (about #FF8A2A), one glyph about 27% of the screen height, with a tiny "A" at its lower right; the speed is a wide white zero to the lower right of the gear, about 10% of the height, with "MPH" under it. Left and right panels are framed by thin orange curved hairlines (top and bottom) that bend toward the ring. The "START/STOP" tab is a small orange tag at the ring's foot. Right panel (09): a car-top tyre view, two vertical green bars with 201 F and 198 F, a fuel bar with "--- mi", and "H SPORT / P COMFORT" in red and green at the foot. Status text white; the "720S" badge sits at the top right in red italic.
+- **Press render (photo 02).** Same layout but grey and white: grey ring, white 0 and 8 9 in red, a speed-limit sign, trip list on the left. This is a 2017 render and differs from the lit photos in colour only. Our reading: the colour is a mode or release setting; the build should treat orange as the McLaren look and let the palette engine swap it.
+- **Housing.** Full: a soft-touch (Alcantara-looking) hood with a flat-topped, chamfered, nearly rectangular opening, topped by carbon on the left edge. Slim: a carbon cowl, glossy twill, a visor over a small window. The fold: the same housing footprint holds both; the strip window sits at the lower third of the full screen's height.
+- **Fold direction.** Photo 10 shows the raised face and the carbon back in the folded position. The strip occupies the lower edge of the open cluster. McLaren’s film resolves the direction between the two stills. The upper lip comes towards the driver, the broad face turns down and the narrow face rises into view. See §11.14.
+
+### 11.4 Five-golden inspection
+
+Looked at `tests/golden/images/*_02_mid_cruise.png` (and the hood golden), and at today's Supercar boards (Gt3RsApogee v4, AmgMbuxTrackPace cockpit and hood v1, AmgMbuxClassic v1, LfaV10Nurburgring v1, RevueltoCorsa v1).
+
+- `LiquidGlass`: take the dark field and one lit object carrying the gear; do not copy glass drops or a floating ribbon.
+- `PorscheAnalog`: take real hardware depth (a lit rim, a needle with a hub); do not copy the five-dial layout or a Dauphine needle.
+- `BoschDdu`: take the tabular figures and the strict grid for the strip; do not copy a framed race tile or the blue tach wedge.
+- `RetroCyber`: take true black and a clear stepped shape that reads at a glance; do not copy a cavity, scanlines or a ghost 7-segment.
+- `Gt7HoodPro` (hood): take the dark-until-alert shift strip, the black keyline and the compact solid plate; do not copy a short strip over two numerals in a row at the centre. This dash puts the gear at the left end and the speed at the right end of one long window.
+- Today's siblings: Apogee, AmgMbuxClassic and Lfa are round-dial dashes; Revuelto is a wide red arc with a honeycomb; TrackPace is a G-force circle with a lap panel. This dash must not use a second round dial pair, a red arc over an outlined gear, a G circle, or a honeycomb. Its own shapes: a solid black window in a carbon cowl, a single orange ring, and the fold.
+
+### 11.5 Reuse gate
+
+Ran `kit-and-prebuild-reuse-gate` as a checklist by hand (the Skill tool was not used; answers are from the repo).
+
+- `KPR1`: yes. `assets/clusters/mclaren_slim_display/prebuild/manifest.json` (same on `origin/main`) has two computed surfaces, `antiglare_matte_grain` (4096 x 4096, seed 160001) and `alcantara_black` (seed 650002). Both are needed (screen face, hood). No carbon item: the twill swatches are shared (`carbon_twill_*`).
+- `KPR2`: partly. Kit has `Painter`, SDF shapes, `TickRing`/`SegmentedBar`, `Spring`, `Hysteresis`, `Strobe`, text, `Pool` legibility, `LogoIndex`/`CarLogo`, `perspective.rs` (a pinhole camera) and `mesh.rs` (glTF pass). **Gap:** no 2D quad homography to draw the flat slab at a fold angle. Options for the thread to test: the mesh pass with a textured plane under `Camera25`, or draw the slab into an offscreen and warp it. Decide before the board's motion frames.
+- `KPR3`: yes. Reuse `common/tach.rs` `TachArc` (`with_sweep`, `angle_at`, `draw_numerals`, limiter cue) for the ring (sweep about 250 degrees), `TachBar` (`with_segments`, `draw_scale`) for the strip's shift band and scale, `common/shift.rs`, `hero_gear.rs`, `speed.rs`, `gball.rs`, `tyre_slip.rs`, `signed_bar.rs`, `label.rs` (`logo_zone`), `housing.rs`. Not reused: `needle_dial.rs` (the needle is a thin white tailed line, simple enough to draw directly), `bezel.rs`.
+- `KPR4`: yes for the plan. Hero library `tools/asset-forge/src/hero/` has `carbon`, `alcantara`, `matte`, `piano_black`, `glass`, `emissive` in `mat.rs` and `part.rs`/`geom.rs` for the cowl and the housing. `recipes/mclaren_slim_display.rs` is empty (`build` does nothing), so the cowl and hinge are the Blender job. The three LIBRARY GAPs of section 8 stand.
+- `KPR5`: yes with one note. The real carbon cowl (photo 05) is a glossy twill, not matte: the shared `carbon_twill_surround` swatch fits; confirm its tow size at 1:1 against the cowl before use. Findings: nothing duplicated.
+
+### 11.6 Three directions, and the proposed zone table
+
+**A. "Folding Binnacle" (recommended).** The real object and its real screens. Cockpit: the full binnacle, a soft-touch hood on a 1200 x 400 screen with the orange ring tach in the middle and two framed side panels, a 12-cell shift strip on the crown. Hood: the slim strip, a solid black window in a carbon cowl, gear and mode at the left, the rev scale in the middle with the shift band above it, speed at the right: the order of photo 05. The fold between them is the signature, with a trapezoid profile (section 4). Colour is McLaren orange on black with white ink; red only for 8, 9 and the limit. At thumbnail size the hood reads as one long window, which no sibling is; the cockpit reads as one orange ring in a hood, not twin dials.
+
+**B. "Unroll".** The same two states, but the fold is the rev graphic changing shape: the ring tach unrolls into the strip's straight scale (the ring's 250-degree arc straightens into the 780 px line and the gear tab slides to the left end) while the housing tips. One continuous shape, so rpm stays readable the whole move. Ranked second: it is the most original idea, but it asks the kit for a bend (a path morph) that does not exist, and it hides the physical fold that makes this dash recognisable. It can be a detail of A, not a separate dash.
+
+**C. "Active Dynamics".** Builds on the 765LT's name for its drive-mode pod: the full display's left panel becomes a live chassis panel (slip angle slider with nine ticks, the four tyre bars, "H" and "P" lines set from the OSD look, never from telemetry). Ranked third: it moves attention to the side panels and away from the ring, and the "H" and "P" lines would be labels of a setting, not a game state.
+
+**Recommendation: A, with C's tyre and slip panel as the right panel and B's idea kept as the fold's detail (the numerals stay readable through the move).** One question for the board: Comfort, Sport and Track looks (open question 2 of section 9) are not seen in any photo, so the board should draw one full look and let the palette carry the rest.
+
+**Proposed zones, cockpit (full binnacle).** Computed from the proportions in 11.3 scaled to a 1200 x 400 screen (3:1) centred at (0, -40).
+
+| Zone | Part | Rank | Size and position | Note |
+|---|---|---|---|---|
+| C0 | Housing: soft-touch hood with chamfered opening, carbon on the left edge | ground | 1280 x 480, x -640 to 640, y -280 to +200 | Alcantara prebuild; edge light from `g_lat` |
+| C1 | Screen (black, anti-glare grain) | ground | 1200 x 400, x -600 to 600, y -240 to +160 | grain at most 4% |
+| C2 | Ring tach: band, needle, numerals 0 to 9 | 3 | centre (0, -40), outer radius 200, band 22 px, sweep about 250 degrees with the gap at the bottom, numerals 34 px at radius 150 | 27.8 degrees per 1,000 rpm for a 9 scale (Computed 250 / 9); 8 and 9 red; thin white needle with tail |
+| C3 | Gear | 1 | centre (0, -75), cap 150 (the real glyph is 27% of the screen, 108 px; the brief's 200 would overrun the ring), "M" or "A" mark 28 px at its lower right | Computed: top at -150, bottom 0, inside the ring (inner radius 178) |
+| C4 | Speed in a rounded box | 2 | centre (0, +65), cap 70, box 200 x 80, "mph" 24 px under | Computed: 3 digits at font 100 and 0.55 em = 165 px; chord at y +100 is 220 px, so it fits the ring |
+| C5 | Shift strip, 12 cells | 1 (as the brief) | 760 x 30 on the housing crown at (0, -297), cells 58 x 30, gap 6 | sits on the housing, above the screen; outside-in; strobe on the limiter only |
+| C6 | Left panel: G dot, throttle, brake | 4 | frame x -590 to -250, y -215 to +135; G ring 140 px at (-420, -50); two bars 200 x 14 at y +70 and +105 | framed by two orange hairlines (top and bottom, 2 px) that bend toward the ring |
+| C7 | Right panel: tyre quad, power, boost | 4 | frame x +250 to +590, same y; tyre view 110 x 150 at (+330, -60); power value cap 56 at (+470, -40), "hp" 28 px; boost cap 40 at (+470, +50) | 4-digit fit: "1015" at cap 56 (font 80, digit 44 px) is 176 px plus "hp" 44 = 220 px in a 300 px field (Computed) |
+| C8 | Warning and mode line | 5 | (+420, +125), 300 x 28 px | status from real events only; "H" and "P" labels are a setting |
+| C9 | Brand logo zone | 5 | (+420, -215), 140 x 36 px | where the real "720S" badge sits; shows the car's brand or the driver's name |
+| C10 | Start/stop tab (the ring's foot mark) | 5 | (0, +150), 90 x 34 px, orange | optional: shows the lap or ignition state |
+
+**Proposed zones, hood (slim strip).** The hood shows the slim strip. The cockpit shows the full binnacle by default; with the OSD setting `MclarenSlimDisplayMode` = slim it shows the same strip at (0, +105) in a cowl y +10 to +200 (1440 wide fits the envelope exactly). Fold hinge in cockpit: the housing's lower edge, y +200 (Our reading from photo 10).
+
+| Zone | Part | Rank | Size and position | Note |
+|---|---|---|---|---|
+| H0 | Carbon cowl with visor lip | ground | 1440 x 190, x -720 to 720, y -105 to +85, centre (0, -10) | twill swatch; the lip is 18 px all round |
+| H1 | Window (black) | ground | 1300 x 118, x -650 to 650, y -69 to +49 | it is the legibility pad on a bright bonnet: solid black, no scrim; the real strip is the same |
+| H2 | Gear tab: "N" with the "M" mark | 1 | x -640 to -520, centre (-580, -10), cap 100 (the photo 05 glyph is about 21% of the window; 100 is 85%, the bigger size for the road view) | Computed: cap 100 is 85% of 118; keyline 6 px; reads at 220 mph |
+| H3 | Shift band | 1 | x -480 to 300, y -62 to -46, 12 cells of 61 px with a 4 px gap | Computed: (780 - 11 x 4) / 12 = 61.3; dark until the alert, then fills; red from the shift point |
+| H4 | Scale line and exact-rpm fill | 3 | x -480 to 300, y -36 to -28; fill 8 px; marker 14 px tall at the live rpm | numerals 1 to 9 under it, cap 34, 86.7 px apart (Computed 780 / 9); 8 and 9 red |
+| H5 | Speed in a rounded box | 2 | x +340 to +640, centre (+490, -10), cap 90, box 280 x 96, "mph" 24 px | Computed: 3 digits at font 128 and 0.55 em = 211 px, fits 280 |
+| H6 | Brand logo zone | 5 | (+790, -10), 100 x 40 px, outside the cowl | square emblems keep their ratio |
+| H7 | Power (optional, for the OSD look) | 5 | none | the real strip has none; leave empty |
+
+The whole hood strip is 1440 x 190, 82% of the 1760 width and 48% of the 400 height, so the bonnet shows through above and below. Which view shows which: the **cockpit** view shows the full binnacle (C0 to C10); the **hood** view shows the slim strip (H0 to H6). Four-digit power fits only in the full display (C7).
+
+### 11.7 What the build thread can skip, and what is still open
+
+**Skip (already settled):**
+- Whether the 720S family has the fold, and what the strip shows: settled. Order, content, the carbon cowl and the black window are seen in photo 05.
+- Re-checking the strip order, the round ring tach on the full display and the gear and speed styling: photos 09, 05 and ref_01 settle them.
+- Finding more lit photos: the same four lit images are on every press site; a further search is unlikely to pay off before a video frame or a 765LT owner photo turns up.
+- The reuse inventory, the five-golden notes, the zone tables and the 4-digit power check (11.4 to 11.6).
+- The corrections in the earlier sections (spring timing, projection, section 4 test values): carry them over unchanged.
+
+**Still open (and why):**
+1. **Answered on 2026-12-22, see 11.14.** The film establishes the hinge, direction and duration. The apparent settle could be camera motion. Use a rigid stop.
+2. **Track answered on 2026-12-22, see 11.14; Comfort and Sport are still open.** The Comfort, Sport and Track layouts of the full display: only one lit mode is seen in the photos (orange). Do not guess; draw one look and let the palette carry the rest.
+3. The 765LT's own display: no lit 765LT photo was found, and its press release was not readable on 2026-12-08. The 720S photos are used as the family reference.
+4. Hex values in 11.3 are by eye. Sample them from photos 09 and 05 in a pixel tool before the palette is fixed.
+5. The typeface: McLaren names none. Use Saira at a wider cut or Michroma after a type test on the board.
+6. A 2D quad warp in the kit (11.5, `KPR2`): the thread tests the mesh route first.
+7. The real screen's pixel size and the full display's exact aspect: photo 09 gives about 3:1, no figure published.
+
+### 11.9 Citation check (2026-12-08)
+
+Every link in 11.1 was opened again with WebFetch. Results:
+
+- **Confirmed (page says it):** Diariomotor (strip order, "con un movimiento ascendente giratorio"; the shift code is worded as "un código de luces para avisarnos del momento idóneo para cambiar de marcha", never "shift lights"), Car Throttle ("revealing a second, smaller screen"), Tires and Parts (button folds the display; strip shows speed, gear, tachometer), The Drive ("larger speedometer and tachometer", "full 8-inch screen"), Wikipedia M840T (8,500 rpm). That is 7 rows of 15 (strip order, second screen, new button row, entry unfold, round tach, shift-code row, 8,500 rpm), plus the Drive half of the 8-inch row.
+- **Corrected:**
+  1. Top Gear row: relabelled Unconfirmed. Page gives 403 and no second source carries "carbon-clad" or the auto-fold wording.
+  2. 765LT row: no longer plain Cited. Original 403; kept only as "Cited via search summary" (McLaren media PDF, Parkers).
+  3. 8-inch row: the claim that McLaren gives 8 inches only for the central screen is marked unconfirmed (the Drive part holds).
+  4. 750S "does not fold" row: relabelled Our reading; the Wikimedia page does not mention folding.
+- Not Cited rows (Our reading, Computed or dropped) were not checked against pages.
+- Reference images: all 10 image files exist and their sha256 match `SOURCES.md`; `FETCHED.md` is a non-image file and was not hashed.
+
+### 11.10 The real display measured (2026-12-22; corrects 11.3)
+
+Measured on photo 09 at 3x and 4x, in units of the ring's radius R. The full table is `D:\FH6\dashes\mclaren_slim_display\boards\v4\MEASURED.md`. Where 11.3 differs, this section wins.
+
+- **The speed has no box.** What 11.3 calls "a rounded-square outline" is the digit 0 of the speed itself, drawn in a wide face with a thick stroke. Photo 05's speed is a 0 as well.
+- **The orange band does not fill with the revs.** It is lit all the way round at any rpm. The revs are the needle and a glow of about 30 degrees behind it. The rim turns from white to red at about 7,700.
+- **The ring is large.** It is as tall as the screen, which cuts it at 0.90 R below the centre. Numerals 1 to 9 stand inside it at 0.74 R with a cap of 0.119 R; there is no 0. One thousand is 30 degrees, with 9 at 3 o'clock.
+- **Hairlines, not frames.** Two orange lines a side run in from the edge, turn about 21 degrees with a soft bend and fade out at the rim.
+- **Right panel:** the car from above between two curved gauges (oil and coolant temperature), the fuel bar under them. The packet sends neither temperature, so the dash puts boost and power there, and the pedals in the fuel bar's place.
+
+TJX on this dash, 2026-12-09 (Orchestrator · Supercar's chat and `LEAD-STATE.md`): "Yes but as we know we make a big twist and customise them way better than original"; "Yes animation wild crazy unique"; on the hood view, "i want both for mclaren, and the others no add more" (the full display and the slim strip together).
+
+### 11.11 Finer details of the real display (2026-12-22, 5x crops of photo 09 and McLaren's film frame `ref_01`)
+
+- **The START/STOP tab ends the ring.** At six o'clock a trapezoid with an orange outline covers the start of the ring: its top edge is at 0.700 R below the centre and 0.184 R to each side, its foot 0.2245 R to each side. So the ring needs no cut edge and no end cap.
+- **The rim** is a thin white line, 0.976 to 1.000 R. It is brightest at the top (0.91 to 0.97 of white between 120 and 165 degrees, counted clockwise from six o'clock), falls to about 0.65 at the sides, and turns red from its outer edge from about 232 degrees to fully red at 268.
+- **The band** is one even orange all the way round, luminance 0.35 to 0.38, about `#FC8224`. The inner band beside it is a dark brown, 0.012 to 0.02, warmer towards the low end.
+- **The gauges beside the car** are channels 0.086 R wide: a white line on the outer edge, tapered ticks, and the green fill on the inner half only.
+- **The numerals** have an aspect of 1.12 and a stem of 0.224 of the cap. Michroma with a stroke of 0.10 of the cap added comes closest among the shipped OFL faces. Hair ticks stand every 200 rpm.
+- **The slim strip (photo 05)** reads gear on the left, then a bar above a thin scale line with the numerals under it and a white blade on the scale, then the speed on the right.
+
+### 11.12 The left panel: a drift fan (Our reading, approved in the direction answers of 2026-12-22)
+
+The real car's own drift display is the source. McLaren's Variable Drift Control lets the driver set the slide with a slider beside a picture of a 720S in a corner ([CAR magazine](https://carmagazine.co.uk/car-news/tech/mclaren-variable-drift-control-how-does-it-work), [Autoblog](https://www.autoblog.com/2017/03/01/mclaren-720s-driver-interface/), [Jalopnik](https://jalopnik.com/1794894685)), and it has nine levels ([IEEE Spectrum](https://spectrum.ieee.org/2018s-top-ten-tech-cars-mclaren-720s)). Search summaries only; the pages were not opened.
+
+So the panel is nine blades on one pivot, like a hand fan. They lie stacked when the car runs straight and spread to the side it slides to. The white marker points where the car travels, the figure at the pivot is the angle, and a small orange mark keeps the best angle of the run. The value is `Signals::slip_deg`, held at 0 below about 10 mph, where the angle is noise.
+
+### 11.13 The left gauge on a car without a turbo
+
+Boost stays at 0.0 on every naturally aspirated and every electric car, the default 911 GT3 included, so the gauge would be dead on them. It shows boost once the car has shown any, and torque until then. Torque is power divided by the engine's angular speed, both already in the matrix, so no new packet field is needed.
+
+### 11.14 McLaren's film measured (2026-12-22; answers 11.7 items 1 and 2, corrects the fold of board v4.1)
+
+[The film](https://www.youtube.com/watch?v=PUHm-rzsbsI) runs 21.26 s at 1080p and 25 fps. The frames are private references on the FH6 drive (`research\references\film_1` to `film_5`, listed in `SOURCES.md`), and the fit is `research\fold\fit_fold.py`. Orchestrator · Supercar measured the same film on its own; where the two readings differ, both are given.
+
+**The fold**
+- **Direction:** the hinge is the lower edge and the top tips **towards the driver**, so the glass ends up facing down. Board v4.1 had it tip away.
+- **Time:** it starts at 13.45 to 13.55 s and lands at about 15.55 s, so 2.0 to 2.1 s. A soft start of 0.2 to 0.4 s, then a constant speed of about 42 to 50 degrees a second. The total is about 90 to 100 degrees; the fit cannot pin it closer.
+- **The two pictures:** the big one squeezes down to its lower edge and fades, gone by about 15.0 s. The strip is lit from the start, first shows as a line of light at 14.2 to 14.4 s and is half open at 14.7 s. So the gear and the speed can be read at every moment.
+- **After landing (not settled):** my fit shows the head easing back about 4 degrees over 1.3 s; the orchestrator reads that as the camera moving, with no bounce. Measure a fixed cabin point again before any settle is drawn; until then there is none.
+
+**Track mode, full display**
+- There is no ring. The rev scale is a wide band across the top whose ends hang lower than its middle: two white rails, a dark channel, ticks like clips, a white blade with an orange-brown wedge behind it, and 8 and 9 in red.
+- Above it stands the car's own shift bar: one flat bar of three equal parts, green, red and blue.
+- The gear is large with no ring round it, and the speed stands at its lower right.
+- **The mode change unrolls the ring into the band** in about 0.5 to 0.6 s: the needle and the side panels go first, the ring opens and flattens with its numerals travelling along, and the bar, the blade and the panels fade in last.
+
+**The strip at rest**
+- In order: gear, START/STOP with M, the three-part bar over a thin scale line, speed.
+- The bar is 1.52 times as wide as the distance from 1 to 9, and its height is 4.5% of its width. The blade starts under it and never touches it.
+- The scale and the numerals are white, red from about 7,700. No orange fills it; behind the blade there is only a short grey fill.
+- The lit parts show as soft streaks in the gloss ledge under the glass.
+
+### 11.15 Senna handbook, checked 2026-12-22
+
+The [European Senna Owner’s Manual, 15QA035CP](https://mclaren-web.s3.eu-west-2.amazonaws.com/files/Senna%20-%20Owner%20Manual%20-%20P15%20-%20Europe%20-%20English%20-%2015QA035CP.pdf) explains which parts of the related display vary with the selected mode. The 720S photos and film above determine the visible geometry here.
+
+- **Pages 3.02–3.03.** The red numeral follows the current engine limit. A cold engine or neutral can lower that limit. Under hard acceleration in Track, the green, red and blue segments come on in that order. The final blue segment marks the upshift. Use the packet’s limit and the shared shift decision. There is no independent oil-temperature model in the dash.
+- **Pages 3.14–3.15.** Sport and Track put the gear in the middle, exchanging it with speed. The large face follows that layout. The narrow face has its own left and right reading positions.
+- **Page 4.15.** The settings picture offers four deployment choices. The driver can keep either face showing, request folding from Sport upwards, or reserve folding for Track and Race. The prose for the Sport choice names Sport and Track only. This records the manufacturer’s options. WheelDash keeps its existing display setting and receives no McLaren mode selector from the packet.
