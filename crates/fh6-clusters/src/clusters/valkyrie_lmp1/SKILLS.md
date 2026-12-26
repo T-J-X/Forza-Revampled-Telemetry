@@ -39,9 +39,9 @@ One lit layer is enough for ten lights: their boxes are 42 px wide and 68 px apa
 |---|---|---|---|---|
 | Rev pointer | rpm | the raw rpm, no spring: it is a picture on a screen and has no mass; held at `limiter_rpm` on the limiter | kit: a red bar turned with `Painter::rotate_about` | today an arc that fills: to do |
 | Red zone | `shift_rpm`, `limiter_rpm` | its start follows a new shift point, critically damped, 0.9 s (`instrument-motion`, "Turning bezel or scale") | kit | built as a 5 px line to the end of the scale: to do |
-| Lights | rpm against `shift_rpm` | `ShiftLights::update_split`: on at once, off with a decay of 25 ms, let go 120 rpm lower, 10 Hz on `on_limiter` | `draw_at` with `PodShape::Jewel` over the lit layer | built with ten flashing lenses; one strobe of 42 px is TASK item 3 |
+| Lights | rpm against `shift_rpm` | `ShiftLights::update_split`: on at once, off with a decay of 25 ms, let go 120 rpm lower; on the limiter eight are red and steady and a white core flashes in the two over the gear, in the driver's style | `draw_at` with `PodShape::Jewel` over the lit layer; `common::shift::LimiterLamps` | built; the five pairs of the real panel are TASK item 3 |
 | Tunnel | rpm | seven rings, unlit 0.06, lit 0.14 to 0.50, limiter 0.42 | kit | built; `REV-LIMITER-SPEC.md` 6.2 asks for 0.75 to 1.0 of the shift point |
-| Gear | gear | `HeroGear`: new numeral whole on its first frame, token `fast`; 2 Hz pulse after 0.5 s on the limiter | text | built; crosses "RPM x1000" for two frames |
+| Gear | gear | `HeroGear`: new numeral whole on its first frame, token `fast`; it stands still on the limiter | text | built; crosses "RPM x1000" for two frames |
 | Speed | speed | `TabularSpeed` with its hysteresis | text | built |
 | Power | `power_watts` | smoothed over 0.10 s, shown in steps of 5, peak held | kit | built |
 | Side bars | left: throttle and brake; right: share of the power peak | pedals raw, power as in its own row; a segment is on or off, never half lit | kit | today arcs round the rotaries (throttle outside, brake inside); bars if question 1 says toggles |
@@ -54,7 +54,7 @@ Toggles, paddles and rotaries do not move: the game sends no switch position.
 
 ## Reuse
 
-- `common::{ShiftLights, HeroGear, TabularSpeed, VirtualLight}` and `common::label::logo_zone`, all in use.
+- `common::{ShiftLights, HeroGear, TabularSpeed, VirtualLight}` and `common::label::logo_zone_at`, all in use.
 - `common::race::AlarmColumn` draws the TC and ABS lamps. `TC_REAR_SLIP` and `ABS_FRONT_SLIP` beside it, both 1.0, are the family's limits.
 - `D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png` and `forged_carbon_v3b_direction.png`: the film's carbon was made with these two maps. Try them on this face before a new ComfyUI job.
 - `D:\FH6\dashes\valkyrie_lmp1\masters\google-drive\comfyui\valkyrie_forged_carbon_restyled.png`: the texture of today, seed 90002. Keep it as the "before".
@@ -75,7 +75,7 @@ cargo run --release -p visual-review -- flash <render folder>\ValkyrieLmp1\seque
 
 ## Gaps
 
-- Shared code to ask the coordinator for: a `GBall` whose full scale can be set, a per-dash entry distance for `HeroGear`, a chin label helper, and `preview-export` switches for a tenth gear, over 1,000 hp and the Housing row (`--car`, `--max-rpm` and `--logo-zone` exist).
+- Shared code to ask the coordinator for: a `GBall` whose full scale can be set, a per-dash entry distance for `HeroGear`, a chin label helper, and `preview-export` switches for a tenth gear, over 1,000 hp and the row Outside frame (`--car`, `--max-rpm` and `--logo-zone` exist).
 - `asset-forge` has no knee for highlights on `main`: `img::cap_highlights` is in commit `2e3b1a14`.
 - Not found in any source: the shape and count of the lights on the road car itself, how fast its red zone moves, and what its thin red line from 5,000 to 7,000 rpm means (P1 and R2 have it).
 - Tyre pressure and temperature "pips" wait for the real-game check of those fields.

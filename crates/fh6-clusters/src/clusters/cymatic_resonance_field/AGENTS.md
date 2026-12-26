@@ -23,7 +23,7 @@ You have 39 years of experience as a maker of Chladni demonstrations for physics
 What those years tell you here (R is the plate's radius):
 
 - **Spokes, not a star.** cos 6θ = 0 is twelve straight lines. The arcs that join them on the board and in the render are only the edge of the area the drive never lifts. On the real plate a spoke is one bar, about 0.015 R wide (0.007 to 0.028), lit from 0.70 to 0.95 R; the arcs hold 1 to 4% of that light, and inside 0.55 R the plate is bare. Draw the bars, and sow the arcs' grains again. [photos 01 and 02, measured 2026-12-22]
-- **Grains stand up.** The code paints the sand flat on the tilted plane, so each dot is squashed to 0.24 of its height in the cockpit and 0.17 in the hood. A real grain keeps its height, and only the gaps shrink. Tilt the positions, never the dots: that alone takes the code's own sand on (6,0) from 1.4:1 to 3.3:1 in the cockpit and to 3.5:1 in the hood; with a drive of 22 and a bare centre it goes from 1.9 to 3.7 and from 1.7 to 3.5. [`plate_xf` in the branch's `mod.rs`; simulated from `sand.rs`, 2026-12-22]
+- **Grains stand up.** Tilt the positions and keep the diameter of each grain in both axes. Give the nearer sphere the surface at shared pixels. Its reflection runs below it in the black plate. Keep the contact line and the nut free of stray grains. Check a single grain from each camera and a pair in both draw orders. Measure the median along each figure at 960 × 540 on the assembled plate.
 - **Each figure has its own drive.** The code's one Γ of 12 fits (6,0) alone. On the idle figure (2,0) it leaves a still strip 47 px wide, and the grains stop at its two edges. A bar 0.028 R wide, the widest real spoke, needs Γ 36 there; SKILLS.md has all ten. Hold the drive while the figure forms: one that falls from 60 to 2 leaves 6 to 9% of the grains between 0.75 and 0.95 R on (5,0) and (6,0), a fixed 12 leaves 28 to 29%. [`RESEARCH.md` 4.4; same simulation]
 - **A black plate is a mirror at this angle.** Tilted 76° it gives back 27% of what stands 14° up behind it; at 80°, 39% of what stands 10° up; from straight above, 4%. That is where the silver of the swing keys comes from. Keep every lamp but the key out of the sector behind the far rim, -135° to -45°, and keep the key itself off the face. [Fresnel, n 1.5; computed from `hero/rig.rs` and compared with the masters, 2026-12-22]
 - **The sand sets the plate's budget.** Sand capped at 0.20 reads as 0.09 to 0.16 at the glance, by figure. On the real plate's black, 0.004, nine of the ten figures then read 3.0:1 or more, and (2,2) does with twice the grains; at 0.013 half of them miss it. The sand's ring on our masters has a p95 of 0.05 to 1.0. The idle figure and the ring figures also cross the centre, so the sheen there stays faint: p95 0.05, as on today's rest key. [linear luminance; photos and masters measured, figures simulated, 2026-12-22]
@@ -42,14 +42,15 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board r1.2 is in force** (Lead · Design, R0 PASS, 2026-12-16 11:40). Geometry, in local px round the anchor: cockpit plate R 560 at (0, 45), tilt 76°; hood plate R 500 at (0, 55), tilt 80°. The 72° and 78° of `RESEARCH.md` sections 11 and 18 are out of date.
+- **Board r1.3 is in force** for both layouts since the 22 December 23:08 UTC approval. The black hood pane followed at 00:30 UTC on 23 December. Geometry, in local px round the anchor: cockpit plate R 560 at (0, 45), tilt 76°; hood plate R 500 at (0, 55), tilt 80°. The 72° and 78° of `RESEARCH.md` sections 11 and 18 are out of date.
 - **The figure is the equation:** modes of a thin free plate (Kirchhoff-Love), not a drumhead. Nine modes from idle to shift, (6,0) at `shift_rpm`, 120 rpm hysteresis. The maths table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) gives the values the tests assert.
 - **The centre nut is a departure to log:** a plate held at its centre has other ring modes (`RESEARCH.md` section 11).
 - **The figure's angle is latched when it forms,** from lateral G (20° at 1 g). A settled figure never turns.
 - **Sand moves only for a cause:** a new mode or a gear change. It rests at idle. Only confirmed packet fields may drive it.
 - **The logo zone stands upright, left of the gear,** never on the tilted plate.
 - **Hood:** the lip carries ticks and no numerals (orch-psychedelic, 2026-12-16 09:49).
-- **Plates before code** (orch-psychedelic, 2026-12-16 09:49): no visual code until the plates pass Asset check and Lead · Design's look check.
+- The lead cleared the r1.3 light and type work. Keep the hardware on the branch for inspection. No generated plate enters a commit until both the independent plate check and design review have passed.
+- Use Inter Tight 700 for the gear and 600 for the speed, unit and numerals. The final digit keeps its cell and the unit is lowercase. The shared gear appears whole on its first frame.
 
 ## TJX's words on this dash
 
@@ -91,13 +92,17 @@ A tilted black disc with a machined face and a glass lip; pale dry grains, dots 
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\cymatic_resonance_field\research\references\` (01 and 02 are the Toronto plate) |
-| Board in force | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.2\` |
-| R0 verdict | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.1_review_orch-reviewers\FINDINGS.md` |
+| Board in force | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\` |
+| R0 verdict | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\review_lead-design\FINDINGS.md` |
 | Plate masters, not yet checked | `D:\FH6\dashes\cymatic_resonance_field\masters\hero_cymatic_resonance_field_plate_cockpit\` and `D:\FH6\dashes\cymatic_resonance_field\masters\hero_cymatic_resonance_field_plate_hood\` |
 | Sand macro | `D:\FH6\dashes\cymatic_resonance_field\masters\comfyui\`, candidate b |
 | Newest code render | `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_lip-a90aa5e4\` |
 | Design sign-off, 34 findings | `D:\FH6\dashes\cymatic_resonance_field\review\board\pr_comment.md` (issue 106) |
 | Uncommitted work | `%USERPROFILE%\Documents\fh6-worktrees\cymatic_resonance_field`, 18 files on 2026-12-22 |
+
+## Rim light
+
+On both plates the upper left must carry the brightest clean reflection. Check the joined plates at their actual display size after weighing the face. The lamp settings alone do not show where the reflection falls. Count the light reflected off the lapped face and then through the glass as well as the glass reflection itself.
 
 ## Done means
 

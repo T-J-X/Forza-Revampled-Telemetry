@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod anim;
+mod arrivals;
 mod clock;
 pub mod cluster;
 pub mod color;
@@ -42,6 +43,7 @@ pub mod particles;
 pub mod perspective;
 mod pool;
 mod renderer;
+mod ribbon;
 mod scene;
 pub mod scrim;
 pub mod shape;
@@ -60,7 +62,7 @@ pub use cluster::{
 pub use color::Color;
 pub use family::Family;
 pub use images::Images;
-pub use kit::{Kit, KitError};
+pub use kit::{Awaited, Kit, KitError};
 pub use math::{deg, vec2, Affine, Rect, Vec2};
 pub use paint::{
     BlendMode, Brushed, Environment, Glass, Gradient, GradientKind, Grooves, ImageId, ImagePaint, ImageWrap,
@@ -71,6 +73,7 @@ pub use painter::Painter;
 pub use palette::{Palette, PaletteSource};
 pub use pool::{Pool, Pools, MAX_POOLS};
 pub use renderer::{FrameStats, GpuPassKind, GpuPassTime};
+pub use ribbon::RibbonNode;
 pub use scene::{Backdrop, Bloom, LayerOptions, Scene};
 pub use shape::{
     Axis, Cap, Dome, Glow, Outline, Piece, Radii, SegmentedBar, Shadow, Shape, Stroke, StrokeAlign, StrokeUnit,

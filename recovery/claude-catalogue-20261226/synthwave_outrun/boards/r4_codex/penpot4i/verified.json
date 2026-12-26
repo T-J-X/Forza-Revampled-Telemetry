@@ -1,0 +1,229 @@
+{
+  "result": [
+    [
+      "22 Dec · Synthwave R4i · cockpit_shift",
+      "0adfce6c-4e73-8036-8009-23410d224df2",
+      3,
+      0,
+      60261
+    ],
+    [
+      "22 Dec · Synthwave R4i · hood_shift",
+      "0adfce6c-4e73-8036-8009-234114588e85",
+      3,
+      2000,
+      60261
+    ],
+    [
+      "22 Dec · Synthwave R4i · compact_shift",
+      "0adfce6c-4e73-8036-8009-23411b9c06c6",
+      3,
+      4000,
+      60261
+    ],
+    [
+      "22 Dec · Synthwave R4i · cockpit_limiter",
+      "0adfce6c-4e73-8036-8009-2341233842c7",
+      3,
+      0,
+      61061
+    ],
+    [
+      "22 Dec · Synthwave R4i · hood_limiter",
+      "0adfce6c-4e73-8036-8009-23412a5b0a6e",
+      3,
+      2000,
+      61061
+    ],
+    [
+      "22 Dec · Synthwave R4i · compact_limiter",
+      "0adfce6c-4e73-8036-8009-2341339ee246",
+      3,
+      4000,
+      61061
+    ],
+    [
+      "22 Dec · Synthwave R4i · cockpit_limiter_off",
+      "0adfce6c-4e73-8036-8009-23413be2a22f",
+      3,
+      0,
+      61861
+    ],
+    [
+      "22 Dec · Synthwave R4i · hood_limiter_off",
+      "0adfce6c-4e73-8036-8009-2341440c03cc",
+      3,
+      2000,
+      61861
+    ],
+    [
+      "22 Dec · Synthwave R4i · compact_limiter_off",
+      "0adfce6c-4e73-8036-8009-23414b1fae19",
+      3,
+      4000,
+      61861
+    ],
+    [
+      "22 Dec · Synthwave R4i · cockpit_idle",
+      "0adfce6c-4e73-8036-8009-23415435a3f6",
+      3,
+      0,
+      62661
+    ],
+    [
+      "22 Dec · Synthwave R4i · hood_idle",
+      "0adfce6c-4e73-8036-8009-23415b714e3d",
+      3,
+      2000,
+      62661
+    ],
+    [
+      "22 Dec · Synthwave R4i · compact_idle",
+      "0adfce6c-4e73-8036-8009-234162391a72",
+      3,
+      4000,
+      62661
+    ],
+    [
+      "22 Dec · Synthwave R4i · cockpit_cruise",
+      "0adfce6c-4e73-8036-8009-23416bb97eeb",
+      3,
+      0,
+      63461
+    ],
+    [
+      "22 Dec · Synthwave R4i · hood_cruise",
+      "0adfce6c-4e73-8036-8009-23417251ea1c",
+      3,
+      2000,
+      63461
+    ],
+    [
+      "22 Dec · Synthwave R4i · compact_cruise",
+      "0adfce6c-4e73-8036-8009-23417a3154b4",
+      3,
+      4000,
+      63461
+    ],
+    [
+      "22 Dec · Synthwave R4i · cockpit_build",
+      "0adfce6c-4e73-8036-8009-234181e938d9",
+      3,
+      0,
+      64261
+    ],
+    [
+      "22 Dec · Synthwave R4i · hood_build",
+      "0adfce6c-4e73-8036-8009-2341890c03f0",
+      3,
+      2000,
+      64261
+    ],
+    [
+      "22 Dec · Synthwave R4i · compact_build",
+      "0adfce6c-4e73-8036-8009-23418fde5fef",
+      3,
+      4000,
+      64261
+    ],
+    [
+      "22 Dec · Synthwave R4i · cockpit_early",
+      "0adfce6c-4e73-8036-8009-2341967ef9d2",
+      3,
+      0,
+      65061
+    ],
+    [
+      "22 Dec · Synthwave R4i · hood_early",
+      "0adfce6c-4e73-8036-8009-23419d952bc9",
+      3,
+      2000,
+      65061
+    ],
+    [
+      "22 Dec · Synthwave R4i · compact_early",
+      "0adfce6c-4e73-8036-8009-2341a5ee91fc",
+      3,
+      4000,
+      65061
+    ],
+    [
+      "22 Dec · Synthwave R4i · cockpit_brake",
+      "0adfce6c-4e73-8036-8009-2341ad452951",
+      3,
+      0,
+      65861
+    ],
+    [
+      "22 Dec · Synthwave R4i · hood_brake",
+      "0adfce6c-4e73-8036-8009-2341b452db02",
+      3,
+      2000,
+      65861
+    ],
+    [
+      "22 Dec · Synthwave R4i · compact_brake",
+      "0adfce6c-4e73-8036-8009-2341bbf7581e",
+      3,
+      4000,
+      65861
+    ],
+    [
+      "22 Dec · Synthwave R4i · bonnet",
+      "0adfce6c-4e73-8036-8009-2341c2fe9186",
+      1,
+      0,
+      66661
+    ],
+    [
+      "22 Dec · Synthwave R4i · in_gtr",
+      "0adfce6c-4e73-8036-8009-2341c9b5fdd5",
+      1,
+      2000,
+      66661
+    ],
+    [
+      "22 Dec · Synthwave R4i · in_legacy",
+      "0adfce6c-4e73-8036-8009-2341cfae4662",
+      1,
+      4000,
+      66661
+    ],
+    [
+      "22 Dec · Synthwave R4i · hud",
+      "0adfce6c-4e73-8036-8009-2341d63e93a2",
+      1,
+      0,
+      68221
+    ],
+    [
+      "22 Dec · Synthwave R4i · gtr_cruise",
+      "0adfce6c-4e73-8036-8009-2341dc7fb412",
+      1,
+      2000,
+      68221
+    ],
+    [
+      "22 Dec · Synthwave R4i · gtr",
+      "0adfce6c-4e73-8036-8009-2341e3ed1a17",
+      1,
+      4000,
+      68221
+    ],
+    [
+      "22 Dec · Synthwave R4i · walls",
+      "0adfce6c-4e73-8036-8009-2341e9a01446",
+      1,
+      0,
+      69781
+    ],
+    [
+      "22 Dec · Synthwave R4i · warning",
+      "0adfce6c-4e73-8036-8009-2341efbf5127",
+      1,
+      2000,
+      69781
+    ]
+  ],
+  "log": ""
+}

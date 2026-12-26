@@ -1,0 +1,5 @@
+// Grades a whole-scene look test as the plate's own grade does, and writes it at 1:1: node grade_scene.mjs <scene dir> <out dir> <x,y,w,h> [gain factor]
+import fs from 'node:fs'; import { readPNG, writePNG } from './png.mjs'; import * as G from './geo4.mjs'; import { develop, finish, GRADES } from './develop4.mjs';
+const [, , S, O, fr, k = '1'] = process.argv, frame = fr.split(',').map(Number), v = G.V.cockpit; fs.mkdirSync(O, { recursive: true });
+const g = structuredClone(GRADES.metal); g.hw[0] *= +k;
+for (const f of fs.readdirSync(S).filter(f => /^beauty_\d\.png$/.test(f))) { const d = develop({ file: 'plate_cockpit', frame, origin: [0, 0], emission: false }, v, g, `${S}/${f}`); const Y = []; for (let i = 0; i < d.W * d.H; i++) if (d.px[i * 4 + 3] > .5) { const y = .2126 * d.px[i * 4] + .7152 * d.px[i * 4 + 1] + .0722 * d.px[i * 4 + 2]; if (y > .002) Y.push(y); } Y.sort((a, b) => a - b); console.log(f, 'p50', Y[Y.length >> 1].toFixed(3), 'p95', Y[Math.floor(Y.length * .95)].toFixed(3), 'max', Y[Y.length - 1].toFixed(3)); writePNG(`${O}/${f.replace('beauty', 'rig')}`, finish(d, 1), false); }

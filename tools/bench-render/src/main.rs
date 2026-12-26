@@ -1,27 +1,30 @@
 //! Offscreen benchmark of the render kit at 3840x2160.
 //!
 //! Scenarios: the two showcase clusters (bloom on and off), glass with and without a
-//! refraction source, a liquid-metal disc flat and with six standing waves, the fluid solver on,
-//! and an empty frame. For each it reports, over N
-//! frames after warm-up:
+//! refraction source, a liquid-metal disc flat and with six standing waves, the fluid solver on, a
+//! road drawn as polygons and as ribbons, and an empty frame. For each it reports, over N frames
+//! after warm-up:
 //! - CPU `update` + `draw` (recording into the arena);
 //! - CPU `Kit::render` (packing, the single upload, pass recording);
 //! - GPU time from timestamp queries around the whole frame.
 //!
 //! `--frames N` (default 600), `--out FILE` writes the Markdown report
-//! (e.g. `docs/perf/render-kit.md`). `--glass-spikes` runs the glass layer's frame-by-frame bench
+//! (e.g. `docs/perf/render-kit.md`). `--only TEXT` runs the scenarios whose name holds the text.
+//! `--glass-spikes` runs the glass layer's frame-by-frame bench
 //! instead (`spikes.rs`; `--csv FILE` also writes every frame).
 
+mod road;
 mod spikes;
 
+use fh6_clusters::placement;
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::fluid::{Fluid, FluidConfig};
 use fh6_kit::optics::{Conductor, Profile};
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Brushed, Cluster, Color, Family, FrameInput, Glass, Grooves, ImagePaint, Kit, LayerOptions, Layout,
-    Logo, OpticalGlass, Palette, Rect, Refraction, RingLight, Shape, SignalSmoother, StandingWaves, Tokens, View,
+    deg, vec2, Brushed, Cluster, Color, Family, FrameInput, Glass, Grooves, ImagePaint, Kit, LayerOptions, Logo,
+    OpticalGlass, Palette, Rect, Refraction, RingLight, Shape, SignalSmoother, StandingWaves, Tokens, View,
 };
 use std::error::Error;
 use std::fmt::Write as _;
@@ -95,6 +98,15 @@ enum Extra {
     SetIn,
     /// The cluster in a car with no fit, on the one plate over every binnacle, in this style.
     Unfitted(ScrimStyle),
+    /// A road in perspective, every quad a polygon with its own paint.
+    RoadPolygons,
+    /// The same road as ribbons.
+    RoadRibbons,
+    /// The cluster in a car with no fit whose own display is only dimmed: soft black under the black
+    /// glass it stands on.
+    Dimmed,
+    /// The same in a car with a fit: the black ends at the outline of its binnacle.
+    DimmedFitted,
     /// Nothing at all.
     Empty,
 }
@@ -126,12 +138,14 @@ fn main() -> Result<()> {
     let mut frames = 600usize;
     let mut out: Option<PathBuf> = None;
     let mut csv: Option<PathBuf> = None;
+    let mut only = String::new();
     let mut glass_spikes = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--frames" => frames = args.next().ok_or("--frames needs a value")?.parse()?,
             "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a value")?)),
+            "--only" => only = args.next().ok_or("--only needs a value")?,
             "--csv" => csv = Some(PathBuf::from(args.next().ok_or("--csv needs a value")?)),
             "--glass-spikes" => glass_spikes = true,
             other => return Err(format!("unknown argument {other:?}").into()),
@@ -154,7 +168,6 @@ fn main() -> Result<()> {
     }
     let target = Offscreen::new(&ctx.device, W, H);
     let cfg = AppConfig::default();
-    let layout = Layout::from_config(&cfg, &tokens, View::Cockpit, (W, H));
     let logo = Logo {
         custom_name: "TJX".into(),
         ..Logo::default()
@@ -184,7 +197,6 @@ fn main() -> Result<()> {
         view_formats: &[],
     });
     let world_view = world_tex.create_view(&Default::default());
-    let world_rect = layout.transform().apply_rect(&layout.envelope.expand(48.0));
 
     let mut fluid = Fluid::new(&ctx.device, 256, 128, FluidConfig::default());
     let dye = kit
@@ -295,6 +307,30 @@ fn main() -> Result<()> {
             extra: Extra::Unfitted(ScrimStyle::SoftShadow),
         },
         Scenario {
+            name: "Road of 1,600 quads as polygons",
+            theme: None,
+            bloom: false,
+            extra: Extra::RoadPolygons,
+        },
+        Scenario {
+            name: "Road of 1,600 quads as ribbons",
+            theme: None,
+            bloom: false,
+            extra: Extra::RoadRibbons,
+        },
+        Scenario {
+            name: "Liquid Glass (pilot) in a car with no fit, its display only dimmed: soft black, black glass",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::Dimmed,
+        },
+        Scenario {
+            name: "Liquid Glass (pilot) in a car with a fit, its display only dimmed: black, black glass",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::DimmedFitted,
+        },
+        Scenario {
             name: "Empty frame (hidden)",
             theme: None,
             bloom: true,
@@ -314,10 +350,21 @@ fn main() -> Result<()> {
         )]),
         ..scrim_cfg.clone()
     };
-    let own_layout = layout;
+    let road = road::Road::new();
+    let asphalt: Vec<u8> = (0..512 * 512_u32)
+        .flat_map(|i| {
+            let grain = 60 + (i.wrapping_mul(2_654_435_761) >> 25) as u8;
+            [grain, grain, grain, 255]
+        })
+        .collect();
+    let asphalt = kit
+        .images_mut()
+        .upload_rgba8(&ctx.device, &ctx.queue, 512, 512, &asphalt, "bench asphalt");
     let mut rows = Vec::new();
     let mut fluid_note: Option<Stats> = None;
-    for sc in &scenarios {
+    for sc in scenarios.iter().filter(|sc| sc.name.contains(only.as_str())) {
+        let theme = sc.theme.unwrap_or(cfg.cockpit_hud_style);
+        let own_layout = placement::layout(theme, &cfg, &tokens, View::Cockpit, (W, H));
         let scrim_cfg = match sc.extra {
             Extra::SetIn => roomy_cfg.clone(),
             Extra::Unfitted(style) => AppConfig {
@@ -325,19 +372,32 @@ fn main() -> Result<()> {
                 oem_gauge_shapes: fh6_core::Stencil::EMPTY,
                 ..scrim_cfg.clone()
             },
+            Extra::Dimmed => AppConfig {
+                oem_dash_opaque_pct: 70,
+                oem_gauge_shapes: fh6_core::Stencil::EMPTY,
+                ..scrim_cfg.clone()
+            },
+            Extra::DimmedFitted => AppConfig {
+                oem_dash_opaque_pct: 70,
+                ..scrim_cfg.clone()
+            },
             _ => scrim_cfg.clone(),
         };
         let scrim_cfg = &scrim_cfg;
         let placed = match (sc.theme, sc.extra) {
-            (Some(theme), Extra::SetIn | Extra::Unfitted(_)) => {
+            (Some(theme), Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed | Extra::DimmedFitted) => {
                 fh6_clusters::binnacle::place(theme, scrim_cfg, own_layout)
             }
             _ => fh6_clusters::binnacle::Placed::at(own_layout),
         };
         let layout = placed.layout;
         // As the overlay draws the dash blocker, where the scene has one.
-        let blocker = matches!(sc.extra, Extra::Scrim | Extra::SetIn | Extra::Unfitted(_)).then(|| {
-            let fit = fh6_core::ScrimFit::from_config(scrim_cfg, fh6_core::FitView::Cockpit);
+        let covered = matches!(
+            sc.extra,
+            Extra::Scrim | Extra::SetIn | Extra::Unfitted(_) | Extra::Dimmed | Extra::DimmedFitted
+        );
+        let blocker = covered.then(|| {
+            let fit = placement::scrim(theme, scrim_cfg, &tokens, View::Cockpit, (W, H));
             placed.scrim(fh6_kit::scrim::pinned(fit, &layout))
         });
         kit.set_pools(
@@ -368,6 +428,7 @@ fn main() -> Result<()> {
                     depth_or_array_layers: 1,
                 },
             );
+            let world_rect = layout.transform().apply_rect(&layout.envelope.expand(48.0));
             Some((world_view.clone(), world_rect))
         } else {
             None
@@ -472,7 +533,16 @@ fn main() -> Result<()> {
                         let fr = Rect::from_xywh(-500.0, -240.0, 1000.0, 460.0);
                         p.fill(&Shape::round_rect(fr, 48.0), ImagePaint::new(dye, fr));
                     }
-                    Extra::None | Extra::Empty | Extra::Scrim | Extra::SetIn | Extra::Unfitted(_) => {}
+                    Extra::RoadPolygons | Extra::RoadRibbons => {
+                        road.draw(&mut p, asphalt, sc.extra == Extra::RoadRibbons, f);
+                    }
+                    Extra::None
+                    | Extra::Empty
+                    | Extra::Scrim
+                    | Extra::SetIn
+                    | Extra::Unfitted(_)
+                    | Extra::Dimmed
+                    | Extra::DimmedFitted => {}
                 }
             }
             let t_recorded = Instant::now();

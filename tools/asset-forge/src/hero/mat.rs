@@ -70,6 +70,19 @@ impl Mat {
         self.set("rough", json!(r))
     }
 
+    /// With `by` times its base colour.
+    #[must_use]
+    pub fn dimmed(self, by: f32) -> Self {
+        let rgb = self.v.get("color").and_then(Value::as_array).map(|c| {
+            let at = |i: usize| c.get(i).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            [at(0) * by, at(1) * by, at(2) * by]
+        });
+        match rgb {
+            Some(rgb) => self.color(rgb),
+            None => self,
+        }
+    }
+
     /// Renames (one cookbook material used twice with different parameters).
     #[must_use]
     pub fn named(self, name: &str) -> Self {
@@ -80,6 +93,21 @@ impl Mat {
     #[must_use]
     pub fn name(&self) -> &str {
         self.v.get("name").and_then(Value::as_str).unwrap_or("mat")
+    }
+
+    /// Takes the tint out of an unlit material (grey of the same luminance). One that glows keeps
+    /// its colour.
+    pub fn neutral(&mut self) {
+        let glows = self.v.get("kind").and_then(Value::as_str) == Some("emission")
+            || self.v.get("emit_strength").and_then(Value::as_f64) > Some(0.0);
+        let rgb = self.v.get("color").and_then(Value::as_array).map(|c| {
+            let at = |i: usize| c.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+            0.2126 * at(0) + 0.7152 * at(1) + 0.0722 * at(2)
+        });
+        if let (false, Some(y)) = (glows, rgb) {
+            let grey = [y as f32; 3];
+            self.v.insert("color".into(), json!(grey));
+        }
     }
 
     /// JSON for Blender.
@@ -186,8 +214,9 @@ pub fn knurled(base: [f32; 3], pitch: f32, reeded: bool) -> Mat {
         .set("knurl_kind", if reeded { "reeded" } else { "diamond" })
 }
 
-/// Guilloché: `clous` (Clous de Paris pyramids), `rose` (rosette waves) or `wave` (barleycorn
-/// waves), pitch in px.
+/// Guilloché: `clous` (Clous de Paris pyramids), `rose` (rosette waves), `wave` (barleycorn
+/// waves), `stripes` (Côtes de Genève), `tapisserie` (unrotated truncated-pyramid waffle), or
+/// `perlage` (overlapping circular-brushed rosettes), pitch in px.
 #[must_use]
 pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
     Mat::new("guilloche", "guilloche")
@@ -196,6 +225,18 @@ pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
         .set("pattern", pattern)
         .set("pitch", pitch)
         .set("depth", 1.0)
+}
+
+/// Circular arc-milled (fly-cut) metal finish, `pitch` = tool-path spacing in px.
+#[must_use]
+pub fn fly_cut(base: [f32; 3], pitch: f32) -> Mat {
+    Mat::new("metal", "fly_cut")
+        .color(base)
+        .rough(0.18)
+        .set("finish", "fly_cut")
+        .set("aniso", 0.85)
+        .set("grain", 1.2)
+        .set("pitch", pitch)
 }
 
 /// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px. Optional key `aniso`
@@ -210,8 +251,8 @@ pub fn carbon(tow: f32) -> Mat {
         .set("tow", tow)
 }
 
-/// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture (the ComfyUI
-/// macro of resin-cast chips): its luminance drives the colour between two dark levels, the
+/// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture
+/// ([`super::carbon`] draws it, with its direction map): its luminance drives the colour between two dark levels, the
 /// fibre sparkle and the bump. `tile_px` is one texture tile in local px. Optional keys: `coat` (clear-coat
 /// weight, default 1.0), `sparkle` (the brightest chip's metallic, default 0.85), `dark` and `light`
 /// (the base-colour range, default 0.006 to 0.06), `direction` (a fibre-direction map on the same
@@ -345,6 +386,10 @@ pub fn cookbook() -> Vec<Mat> {
         knurled(metal::TITANIUM, 6.0, false).named("knurled_titanium"),
         guilloche([0.78, 0.76, 0.72], "clous", 10.0).named("guilloche_clous"),
         guilloche([0.20, 0.30, 0.55], "rose", 8.0).named("guilloche_rose"),
+        guilloche(metal::STEEL, "stripes", 24.0).named("guilloche_stripes"),
+        guilloche(metal::STEEL, "tapisserie", 16.0).named("guilloche_tapisserie"),
+        guilloche(metal::STEEL, "perlage", 28.0).named("guilloche_perlage"),
+        fly_cut(metal::ALUMINIUM, 32.0).named("fly_cut_alu"),
         carbon(8.0),
         piano_black(),
         sapphire(),

@@ -2,25 +2,25 @@
   "build": 20,
   "dash": "Gt3RsApogee",
   "deferred": [
-    "the attitude ball and its gimbal cage: markings settle in step 1 against the reference ball"
+    "the attitude ball and its Ø300 gimbal cage: layout-dependent markings settle against the Penpot board"
   ],
   "drive_folder": "FH6 WheelDash v2 - 4K Masters/gt3_rs_apogee/prebuild",
   "items": [
     {
       "dims": "4096x4096",
       "fingerprint_fnv64": "cccf0a53974d8a79",
-      "generator": "comfyui hero::texture::make_texture (SDXL base 1.0 + refiner, 1024², half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=200001 prompt=\"macro photograph of crumpled thin insulation foil, dense random crinkles and soft folds, uniform mid grey, relief only, flat top-down view, even diffuse light, seamless tileable texture\" extra negative=\"gold colour, metallic reflections, text, objects, lighting falloff, perspective, seams, blur, cartoon\", tile seam score 1.8797",
+      "generator": "comfyui hero::texture::make_texture_sized (SDXL base 1.0 + refiner, 4096x4096, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=200001 prompt=\"macro photograph of crumpled thin insulation foil, dense random crinkles and soft folds, uniform mid grey, relief only, flat top-down view, even diffuse light, seamless tileable texture\" extra negative=\"gold colour, metallic reflections, text, objects, lighting falloff, perspective, seams, blur, cartoon\", tile seam score 1.8797",
       "kind": "texture (ComfyUI, seamless, sRGB)",
       "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
       "master": "gt3_rs_apogee/prebuild/textures/mli_foil_crinkle_height.png",
       "name": "mli_foil_crinkle_height",
       "runtime": [],
-      "use": "height only: the dash's gold-foil dial backing shades it with metal GOLD (SDXL never draws the metal)"
+      "use": "height only: the dash's gold-foil backing shades it with Johnson & Christy Gold (SDXL never draws the metal)"
     },
     {
       "dims": "4096x4096",
       "fingerprint_fnv64": "23034f94d5c535bb",
-      "generator": "comfyui hero::texture::make_texture (SDXL base 1.0 + refiner, 1024², half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=200003 prompt=\"photograph of a faint star field in deep black space, sparse dim stars of varied brightness, no nebula, seamless tileable texture\" extra negative=\"planets, nebula, galaxy, spacecraft, text, objects, perspective, seams, blur, cartoon\", tile seam score 1.0866",
+      "generator": "comfyui hero::texture::make_texture_sized (SDXL base 1.0 + refiner, 4096x4096, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=200003 prompt=\"photograph of a faint star field in deep black space, sparse dim stars of varied brightness, no nebula, seamless tileable texture\" extra negative=\"planets, nebula, galaxy, spacecraft, text, objects, perspective, seams, blur, cartoon\", tile seam score 1.0866",
       "kind": "texture (ComfyUI, seamless, sRGB)",
       "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
       "master": "gt3_rs_apogee/prebuild/textures/star_field_tile.png",
@@ -30,7 +30,7 @@
     },
     {
       "dims": "516x516 at 1:1 (1032x1032 master)",
-      "fingerprint_fnv64": "63235c3bd7e02d5b,d693a2b1b723a2a6,c619583b8b2b05f9",
+      "fingerprint_fnv64": "2e87c58cae20b77d,4ca4c37ea140e0fe,daee368d27067d0f",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 516 local px at 2 px/px, hero rig, box-filtered to 1:1; parts ring",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
@@ -45,7 +45,7 @@
     },
     {
       "dims": "38x38 at 1:1 (76x76 master)",
-      "fingerprint_fnv64": "d9e5857a209a34bf,c0fc4974049e0e51,b1d46406551bb26e",
+      "fingerprint_fnv64": "d6b16b5e96560d7b,cd76ef4581cb440d,e914a4372bdcbc2b",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 38 local px at 2 px/px, hero rig, box-filtered to 1:1; parts collar, cap",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
@@ -81,10 +81,36 @@
       "name": "heat_shield_tile_coating",
       "runtime": [],
       "use": "surface of the side parts; the tile grid itself is geometry (seed 200004: 200002 drew a 2x2 tile grid into the texture)"
+    },
+    {
+      "dims": "256x1 runtime (256x1 master)",
+      "fingerprint_fnv64": "2fe4605fdc411d6e",
+      "generator": "computed: prebuild::liquid::conductor_reflectance, exact unpolarised, integrated 380..780 nm with the CIE 1931 fit (Wyman 2013), flat spectrum = white; Au, Johnson & Christy, Phys. Rev. B 6, 4370 (1972), via refractiveindex.info (CC0)",
+      "kind": "Fresnel LUT 256x1, 16-bit linear sRGB reflectance, x = cos theta 0..1",
+      "licence": "MIT (asset-forge); optical constants CC0 (refractiveindex.info)",
+      "master": "gt3_rs_apogee/prebuild/computed/gold_fresnel_lut_master.png",
+      "name": "gold_fresnel_lut",
+      "runtime": [
+        "assets/clusters/gt3_rs_apogee/prebuild/computed/gold_fresnel_lut.png"
+      ],
+      "use": "exact Johnson & Christy 1972 gold Fresnel reflectance LUT (256x1 linear) for MLI thermal foil"
+    },
+    {
+      "dims": "1024x1024 runtime (4096x4096 master)",
+      "fingerprint_fnv64": "5720288b5305ef96",
+      "generator": "computed: prebuild::liquid::matcap, perfectly smooth sphere, mirror direction into the studio x exact spectral Fresnel (Au, Johnson & Christy, Phys. Rev. B 6, 4370 (1972), via refractiveindex.info (CC0)), 4x4 supersampled",
+      "kind": "matcap (view-space normal u, v = -1..1, y down), straight alpha = disc coverage; runtime sRGB 8-bit RGBA, master 16-bit linear; white = radiance 16",
+      "licence": "MIT (asset-forge); optical constants CC0 (refractiveindex.info)",
+      "master": "gt3_rs_apogee/prebuild/computed/gold_matcap_master.png",
+      "name": "gold_matcap",
+      "runtime": [
+        "assets/clusters/gt3_rs_apogee/prebuild/computed/gold_matcap.png"
+      ],
+      "use": "liquid/foil gold matcap in the studio rig (4096^2 master / 1024^2 sRGB runtime)"
     }
   ],
   "made_by": "asset-forge prebuild (tools/asset-forge/src/prebuild/)",
-  "notes": "Space-instrument materials for an out-of-this-world GT3 RS dash.",
+  "notes": "Space-instrument materials for an out-of-this-world GT3 RS dash; attitude ball and Ø300 gimbal cage excluded per PREBUILD.md.",
   "preview": false,
   "schema": 1,
   "snake": "gt3_rs_apogee"

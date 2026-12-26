@@ -7,10 +7,10 @@
 //! - [`make_patch`]: a texture that is used once and never repeats.
 //!
 //! A repeating texture is made as txt2img → rolled by half → its old borders, now a cross through
-//! the centre, repainted and given the picture's own grain and tone → the picture's pixels put
-//! back everywhere else → the same for the two ends of the cross, where they do not meet across the
-//! wrap → 4x upscale with the far side as padding → [`tile::vet`] and [`tile::drift`]. A texture
-//! that fails a test stops the build.
+//! the centre, evened out in tone, repainted, and given the picture's own grain and tone → the
+//! picture's pixels put back everywhere else → the same for the two ends of the cross, where they
+//! do not meet across the wrap → 4x upscale with the far side as padding → [`tile::vet`] and
+//! [`tile::drift`]. A texture that fails a test stops the build.
 //!
 //! Every job is cached next to its output with a `.fp` fingerprint of the graph, so reruns are
 //! free and a changed prompt or seed regenerates. Jobs run one at a time and VRAM is freed
@@ -82,13 +82,6 @@ pub const COOKBOOK: &[Recipe] = &[
                  suspended bubbles, flat top-down, seamless tileable texture, even light",
         negative: "numerals, hands, indices",
         seed: 61_523,
-    },
-    Recipe {
-        name: "carbon_forged",
-        prompt: "macro photograph of forged carbon fibre composite, marbled chopped fibre flakes \
-                 under clear resin, flat top-down, seamless tileable texture, even light",
-        negative: "woven pattern, twill",
-        seed: 61_631,
     },
 ];
 
@@ -255,7 +248,7 @@ fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out:
         Ok(tile::join(picture, &run(c, r, &sdxl::build(&again))?, mask, wrap))
     };
     let base = run(c, r, &sdxl::build(job))?;
-    let rolled = tile::roll(&base, wrap);
+    let rolled = tile::level(&tile::roll(&base, wrap), SEAM_BAND, wrap);
     let (w, h) = (rolled.w, rolled.h);
     let mut joined = repaint(&rolled, &tile::seam_mask(w, h, SEAM_BAND, wrap), "seam")?;
     if wrap == Wrap::Tile && !tile::ends_meet(&joined, SEAM_BAND) {
@@ -311,8 +304,30 @@ fn file(t: &Img, base: &Img, wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
 
 /// Generates the cookbook texture `r` as a seamless tile of `size` px (sRGB PNG in `dir`).
 pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Result<PathBuf> {
-    let job = Job::new(r.prompt, &format!("{NEGATIVE}, {}", r.negative), r.seed);
-    generate(paths, r, job, (size, size), Wrap::Tile, dir)
+    make_texture_sized(paths, r, size, size, true, dir)
+}
+
+/// [`make_texture`] at an explicit `(width, height)`: a 4096² tile, or with `tile_y` false a
+/// texture that repeats left to right only (a 4096×2048 panorama, a 4096×1024 cloud or wave
+/// strip).
+pub fn make_texture_sized(
+    paths: &Paths,
+    r: &Recipe,
+    width: usize,
+    height: usize,
+    tile_y: bool,
+    dir: &Path,
+) -> Result<PathBuf> {
+    let mut job = Job::new(r.prompt, &format!("{NEGATIVE}, {}", r.negative), r.seed);
+    if width != height || !tile_y {
+        let ratio = (height as f32 / width.max(1) as f32).clamp(0.2, 1.0);
+        let jw = ((1_048_576.0 / ratio).sqrt() as u32 / 8 * 8).clamp(512, 1408);
+        let jh = ((jw as f32 * ratio) as u32 / 8 * 8).max(256);
+        job.size = (jw, jh);
+        job.steps = 32;
+    }
+    let wrap = if tile_y { Wrap::Tile } else { Wrap::Panorama };
+    generate(paths, r, job, (width, height), wrap, dir)
 }
 
 /// Generates the cookbook texture `r` as a patch of `size` px that is not made seamless: the SDXL
@@ -503,6 +518,33 @@ pub fn detail_pass(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A recipe with a seam step of its own misses what [`make`] does: the level before the repaint, the
+    /// upscale across the wrap and the test that stops a damaged picture.
+    #[test]
+    fn no_recipe_repaints_a_seam_by_itself() {
+        let mut dirs = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src/recipes")];
+        let (mut read, mut own) = (0, Vec::new());
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let entry = entry.unwrap();
+                let path = entry.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                read += 1;
+                if std::fs::read_to_string(&path).unwrap().contains(".mask = Some") {
+                    own.push(entry.file_name());
+                }
+            }
+        }
+        assert!(read > 10, "only {read} recipes read");
+        assert!(
+            own.is_empty(),
+            "call `make_panorama` or `make_texture` instead: {own:?}"
+        );
+    }
 
     #[test]
     fn half_offset_moves_the_corner_to_the_centre() {

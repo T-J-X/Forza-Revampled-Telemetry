@@ -947,8 +947,8 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 11,
         pattern_setter: false,
-        // The red gate burns steady (TJS, 2026-11-28).
-        limiter_light: false,
+        // One cell a side flashes at the limiter mark; the red gate burns steady (TJS, 2026-11-28).
+        limiter_light: true,
     },
     CatalogEntry {
         row: 50,
@@ -1019,7 +1019,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         shelf: 2,
         family: Family::ClassicAnalog,
         kind: Kind::New,
-        target: Target::Inspired,
+        target: Target::Recreation,
         views: Views::COCKPIT,
         build_order: 20,
         pattern_setter: false,

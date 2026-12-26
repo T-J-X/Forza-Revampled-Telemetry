@@ -1,0 +1,2851 @@
+{
+ "yellow_01_rest": {
+  "source": "029380047653034b39e32f71d6a4bd04abc3b184a959d3a116d8768e8f4f9632",
+  "parts": [
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_01_rest-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_01_rest-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "57029dd364680c423398dd21d779dfd9901f14e53e30efc94978eb84fe40f35e",
+    "png": "yellow_01_rest-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "1ba86f9e6f00aa05fafa796d8c1bffb8d9b132046638918598dc2e8e2d804b19",
+    "png": "yellow_01_rest-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_01_rest-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_01_rest-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "2caa9a8b8fd630c4b3f019226d472dfc8401144f2e7858305e13e94194cd608a",
+    "png": "yellow_01_rest-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "e33f3d41b899f712677cdc317d6fbfec49b3ca6925b199d2dd08f122154d00e2",
+    "png": "yellow_01_rest-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_01_rest-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_01_rest-10.png"
+   }
+  ]
+ },
+ "yellow_02_mid_cruise": {
+  "source": "e419ecb776fa6d1de6a064103fd8b849a61dbc7be8f1bc0127c4cec84a8e9f1e",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "d8a063ada40a85d8114a2fb3c6755c9ee25fbf3c7f9ea161ff72d1676bfaf4a0",
+    "png": "yellow_02_mid_cruise-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_02_mid_cruise-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_02_mid_cruise-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "c805e0d498881f8385020dc13fc1f513a4cd950416daebe01ec792e905ffd91d",
+    "png": "yellow_02_mid_cruise-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "ec3bc0e3e3c8ad980805dc136db1dd03c14073174c61baac812b912c40833958",
+    "png": "yellow_02_mid_cruise-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_02_mid_cruise-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_02_mid_cruise-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_02_mid_cruise-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "97bfa905ce678fd7e9778e01ca4e9acf91e2c4874083d84118a20de404ed71e5",
+    "png": "yellow_02_mid_cruise-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_02_mid_cruise-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_02_mid_cruise-10.png"
+   }
+  ]
+ },
+ "yellow_03_build_up": {
+  "source": "3fcb91d57ae236301a3a361f6521fb9e5602f5469f36a37fe03ca4b721f5e799",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "c16e50fd4401a6247938321c1515edb559a64689efd7af38b0c1021c8c1d4d6d",
+    "png": "yellow_03_build_up-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_03_build_up-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_03_build_up-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "be8529b0df75f0f0df5b2b5f7077580bd438cc660aa3f4af0119ba0e0bfa4540",
+    "png": "yellow_03_build_up-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "de6de0b5f7a24dbdee99f2c58e908d2bae181dcd99d04333f0a35dc95be66262",
+    "png": "yellow_03_build_up-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_03_build_up-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_03_build_up-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_03_build_up-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "5edcc6c56bb4ecea0eae87aa7b9605f20e1b6fd03f2dfce0680c748c9803b987",
+    "png": "yellow_03_build_up-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_03_build_up-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_03_build_up-10.png"
+   }
+  ]
+ },
+ "yellow_03b_last_before": {
+  "source": "6a0261f86c08cea2adfb96223f603393a9404ba9dc34c6b9b2babe611ff66896",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "410295ac3762d0f94a3987efb90b9cfbb55bf381f7c58f1d10e0ed8f77f6653e",
+    "png": "yellow_03b_last_before-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_03b_last_before-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_03b_last_before-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "025b2ddc5314afa5ede8a30b36ba128e0243aa30c6c9c68eaa9e32cad44f5e2c",
+    "png": "yellow_03b_last_before-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "cbddfc2458ce84eeebde4bd2b8aa2ff39b1db92532b2fa6a9412a1b3839b31a4",
+    "png": "yellow_03b_last_before-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_03b_last_before-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_03b_last_before-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_03b_last_before-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "972e4ed9ddae010f4c4a86c7d8d5dbb0adc30a66728dcad125ec4c12a2e118bb",
+    "png": "yellow_03b_last_before-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_03b_last_before-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_03b_last_before-10.png"
+   }
+  ]
+ },
+ "yellow_04_shift": {
+  "source": "755c5f0206aead8b33348bb4e779e75a2c7c84ea853365592bf2458952294659",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "410295ac3762d0f94a3987efb90b9cfbb55bf381f7c58f1d10e0ed8f77f6653e",
+    "png": "yellow_04_shift-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_04_shift-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_04_shift-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "95230981ee5dec1ffce7ba2dbf87b036afecdd78051d69aed5a421f0b131db73",
+    "png": "yellow_04_shift-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "cbddfc2458ce84eeebde4bd2b8aa2ff39b1db92532b2fa6a9412a1b3839b31a4",
+    "png": "yellow_04_shift-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_04_shift-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_04_shift-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_04_shift-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "edfe2356d3a78b8ccc71d2269897eeaf427bd4a95ac9a5907ff1dc6f7e3188d1",
+    "png": "yellow_04_shift-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_04_shift-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_04_shift-10.png"
+   }
+  ]
+ },
+ "yellow_05_limiter": {
+  "source": "d69ab88cf1a5473fec2b54b73fd08a0902a13a6499acbdc0106e1e80df3461c6",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "410295ac3762d0f94a3987efb90b9cfbb55bf381f7c58f1d10e0ed8f77f6653e",
+    "png": "yellow_05_limiter-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_05_limiter-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_05_limiter-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "95230981ee5dec1ffce7ba2dbf87b036afecdd78051d69aed5a421f0b131db73",
+    "png": "yellow_05_limiter-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "6063812996173647082f95ddcc5193e6b0a818cc7176ee472fed306bc4e22bbb",
+    "png": "yellow_05_limiter-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_05_limiter-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_05_limiter-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_05_limiter-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "ae776962795cb8d917a8b04ced689b56edddc69f28de1b726c0c1806b90723c7",
+    "png": "yellow_05_limiter-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_05_limiter-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_05_limiter-10.png"
+   }
+  ]
+ },
+ "yellow_05b_limiter_off": {
+  "source": "18f538113cd3e69b2dc4f870680ab8f6d360d34646982c718e4c2680a454445d",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "410295ac3762d0f94a3987efb90b9cfbb55bf381f7c58f1d10e0ed8f77f6653e",
+    "png": "yellow_05b_limiter_off-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_05b_limiter_off-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_05b_limiter_off-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "95230981ee5dec1ffce7ba2dbf87b036afecdd78051d69aed5a421f0b131db73",
+    "png": "yellow_05b_limiter_off-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "6063812996173647082f95ddcc5193e6b0a818cc7176ee472fed306bc4e22bbb",
+    "png": "yellow_05b_limiter_off-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_05b_limiter_off-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_05b_limiter_off-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_05b_limiter_off-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "15b1ce2df36d891ccfdeb04859e7d9be923888290a88ad67fc78d31aac803a7b",
+    "png": "yellow_05b_limiter_off-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_05b_limiter_off-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_05b_limiter_off-10.png"
+   }
+  ]
+ },
+ "yellow_06_drift": {
+  "source": "16716a77da471b0d01b8091054f9c44dd443d070bec5fa8cfd3cbf7c52a30554",
+  "parts": [
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_06_drift-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_06_drift-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "be8529b0df75f0f0df5b2b5f7077580bd438cc660aa3f4af0119ba0e0bfa4540",
+    "png": "yellow_06_drift-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "f8cacb33ca4d844faded4e1c44c3ff53ed37f5c69a7cc579142b23e0ba35b772",
+    "png": "yellow_06_drift-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_06_drift-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_06_drift-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_06_drift-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "7b2e402a4c46649224d0861548569336512881e56013ab8e7f209e450193d16c",
+    "png": "yellow_06_drift-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "c5ed9b355be18f1a0b1e8fa8ab6eb3eccd1696583160308fca012a8e422c765b",
+    "png": "yellow_06_drift-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_06_drift-10.png"
+   }
+  ]
+ },
+ "yellow_07_eighth": {
+  "source": "8e5343382958611645d0c573193020555fa02b7f768263fdf07aceb287e322e8",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "d8a063ada40a85d8114a2fb3c6755c9ee25fbf3c7f9ea161ff72d1676bfaf4a0",
+    "png": "yellow_07_eighth-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_07_eighth-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_07_eighth-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "f450a602873850953d83075ff3124a1add1e9990983e50ca1d2aa2b946304db2",
+    "png": "yellow_07_eighth-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "9f4e9b7ed672afe24a74df5489a07af7b115cafbd2ad283a5eaa9cedcc568669",
+    "png": "yellow_07_eighth-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "11d453d90a65b923c536c22a2439c6132672a207cb7e14f1e52f465a832f6931",
+    "png": "yellow_07_eighth-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_07_eighth-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_07_eighth-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "6deefa43e458e1263d49e053db6d4df0e94779ac799e655fce772a8dafe0cb05",
+    "png": "yellow_07_eighth-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_07_eighth-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_07_eighth-10.png"
+   }
+  ]
+ },
+ "yellow_08_no_cue": {
+  "source": "74d186f080a617fd2887d5c40cc09ca035d26d6fe997f37699f45001630e8552",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "d8a063ada40a85d8114a2fb3c6755c9ee25fbf3c7f9ea161ff72d1676bfaf4a0",
+    "png": "yellow_08_no_cue-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_08_no_cue-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_08_no_cue-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "c805e0d498881f8385020dc13fc1f513a4cd950416daebe01ec792e905ffd91d",
+    "png": "yellow_08_no_cue-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "ec3bc0e3e3c8ad980805dc136db1dd03c14073174c61baac812b912c40833958",
+    "png": "yellow_08_no_cue-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_08_no_cue-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_08_no_cue-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "0227f3b0c8c8a2e337d71a5c84dbd41d1dcc2334a1801f9d2690c60f177b88ba",
+    "png": "yellow_08_no_cue-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "74c1531d8da6161f2f2e9ec03e7d7709d733bddfe8c7e47b19ba96709212b325",
+    "png": "yellow_08_no_cue-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_08_no_cue-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "b7b12075a15c3bad68c4982c0a77197deee14bf6e7b388ac67fae3abdc654853",
+    "png": "yellow_08_no_cue-10.png"
+   }
+  ]
+ },
+ "yellow_09_unlit": {
+  "source": "00227217abe7270dd563633c192bdcfe76a38a6c38864c08ca94387e1c796990",
+  "parts": [
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "yellow_09_unlit-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "yellow_09_unlit-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "38ad9e904616a8b40f2c6005197e3e040012b047b3fab3e8f16456cad4854570",
+    "png": "yellow_09_unlit-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "98edc84bc2085c8735cc770d48d040e29213d8a36c1501d1f84371d65250bb59",
+    "png": "yellow_09_unlit-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "yellow_09_unlit-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "yellow_09_unlit-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "a4673f38aaf6fbe1597af85fab2e8da65032a60ead34defbfaa0bb0f0e1962a7",
+    "png": "yellow_09_unlit-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "9b1d02efa2504669180d91561184fbaffc9bb65ee951b85a3cb17f905245c4d9",
+    "png": "yellow_09_unlit-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "yellow_09_unlit-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "yellow_09_unlit-10.png"
+   }
+  ]
+ },
+ "amber_01_rest": {
+  "source": "5ac6022b0c9d32eb82b1724729997d717e40d81da8cb330516eadd6c23ac7233",
+  "parts": [
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_01_rest-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_01_rest-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "a395e980939db8177e86a089b943988579b47c68abd37227297430156148ee5d",
+    "png": "amber_01_rest-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "91496d599a3b27aee20055009770da9998d908c132094564f0e0315df7a8b2f4",
+    "png": "amber_01_rest-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_01_rest-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_01_rest-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "46cbcaebfeeaebc386c3bc7ebc060db3e929febe76866cf975a60af7485cd4d9",
+    "png": "amber_01_rest-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "da1cc0e18ec3271ac00c3bc6fcb4a437225192e3aee6d7436ad59ee07dcb4549",
+    "png": "amber_01_rest-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_01_rest-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_01_rest-10.png"
+   }
+  ]
+ },
+ "amber_02_mid_cruise": {
+  "source": "f9054f1db95bb4c1d1cb5919252f1a87961f2ba8d4828416f4deae87b598fddd",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "e53b16ab55cf31603e1bc8404527589aac48834a4a3b822aae8b64545a99b6ee",
+    "png": "amber_02_mid_cruise-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_02_mid_cruise-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_02_mid_cruise-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "890e99d470e8af1404bd04777075f7fc6f4f034ac7b03a2d1a017b8789452d90",
+    "png": "amber_02_mid_cruise-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "25e91e499c88a5eb98bbf8e25d58a4a518d2d6fd2d2f662c97a6dbe30bc2c91f",
+    "png": "amber_02_mid_cruise-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_02_mid_cruise-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_02_mid_cruise-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_02_mid_cruise-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "aac50a504d2922f88758136ab2143d1fbf91ffcf216613d142222996dfefb738",
+    "png": "amber_02_mid_cruise-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_02_mid_cruise-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_02_mid_cruise-10.png"
+   }
+  ]
+ },
+ "amber_03_build_up": {
+  "source": "5cf11318fec453ad72ff788d7f772bbc7f90d2613e858fd26b9d1935dc951bf1",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "0db07cd848b55e03f9dd3dfa5e0b9b78e4ef2e89c8f9d1f05f6eef0d1bcf663c",
+    "png": "amber_03_build_up-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_03_build_up-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_03_build_up-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "a26ac952f02a07d4047d1e03b7d3912cc48ebde98541b8464afd498ca81d8f08",
+    "png": "amber_03_build_up-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "43e806afac128935eae75290631c6d543e3300d622017b5bcd6d60a385f90dbc",
+    "png": "amber_03_build_up-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_03_build_up-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_03_build_up-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_03_build_up-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "78d83ae6228ea73b1f61cab6e0e3385739433df196ef7cc5f96f7c9bad1cb2dc",
+    "png": "amber_03_build_up-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_03_build_up-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_03_build_up-10.png"
+   }
+  ]
+ },
+ "amber_03b_last_before": {
+  "source": "e12e813a2de36c3eea52efebab5e2c313fce21c540a6a0480f10126e921dc751",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "e9ac32197c5482530c449183ff187616751a4ff666e4ae7c35f233a4ab3f1b46",
+    "png": "amber_03b_last_before-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_03b_last_before-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_03b_last_before-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "120b971e104e64a9f7605849d7d7964ac9e36186f1b887045f75c1153f592e38",
+    "png": "amber_03b_last_before-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "9044c4bd0825271049d1c3d1133dc1a87d1966baebbcd89b133523326aef1779",
+    "png": "amber_03b_last_before-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_03b_last_before-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_03b_last_before-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_03b_last_before-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "639436a209b0d9a97041d8a835bf6626935c5f0a84f2f8252d00ebed3c3dbd42",
+    "png": "amber_03b_last_before-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_03b_last_before-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_03b_last_before-10.png"
+   }
+  ]
+ },
+ "amber_04_shift": {
+  "source": "74c123197276a612fb341c154b33407c0a110e1f873cec2abe23e35be7cffeb6",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "e9ac32197c5482530c449183ff187616751a4ff666e4ae7c35f233a4ab3f1b46",
+    "png": "amber_04_shift-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_04_shift-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_04_shift-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "4fb1190051e156d6ccbc98dd60cbe64356e2b494a7c69ac297e3ef4e177ea50a",
+    "png": "amber_04_shift-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "9044c4bd0825271049d1c3d1133dc1a87d1966baebbcd89b133523326aef1779",
+    "png": "amber_04_shift-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_04_shift-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_04_shift-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_04_shift-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "5b5f4f2519b188a648cbdf09fad436ead941e0c51e502e8eb322337436281a90",
+    "png": "amber_04_shift-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_04_shift-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_04_shift-10.png"
+   }
+  ]
+ },
+ "amber_05_limiter": {
+  "source": "92ff34bd89d83481b11b425b444daefec17938f37ceaff96505758e505433761",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "e9ac32197c5482530c449183ff187616751a4ff666e4ae7c35f233a4ab3f1b46",
+    "png": "amber_05_limiter-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_05_limiter-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_05_limiter-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "4fb1190051e156d6ccbc98dd60cbe64356e2b494a7c69ac297e3ef4e177ea50a",
+    "png": "amber_05_limiter-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "0d8a12f533c1230b6a1d09ecfc4c0968816f52538900d89e6b591c32f9d9278e",
+    "png": "amber_05_limiter-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_05_limiter-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_05_limiter-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_05_limiter-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "379244c82ec9709acd568159ee78c65697d36771429677453998ac4921e83274",
+    "png": "amber_05_limiter-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_05_limiter-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_05_limiter-10.png"
+   }
+  ]
+ },
+ "amber_05b_limiter_off": {
+  "source": "f12e3a2267129ed230ba2c7d6d1ce589cbf6bac81672ab4c9e7a70f230586a1a",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "e9ac32197c5482530c449183ff187616751a4ff666e4ae7c35f233a4ab3f1b46",
+    "png": "amber_05b_limiter_off-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_05b_limiter_off-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_05b_limiter_off-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "4fb1190051e156d6ccbc98dd60cbe64356e2b494a7c69ac297e3ef4e177ea50a",
+    "png": "amber_05b_limiter_off-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "0d8a12f533c1230b6a1d09ecfc4c0968816f52538900d89e6b591c32f9d9278e",
+    "png": "amber_05b_limiter_off-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_05b_limiter_off-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_05b_limiter_off-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_05b_limiter_off-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "67c9cca3904c51195dc8a1dd6ad2d2db89082e0238f48a6d854e2c8e2f6cafe9",
+    "png": "amber_05b_limiter_off-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_05b_limiter_off-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_05b_limiter_off-10.png"
+   }
+  ]
+ },
+ "amber_06_drift": {
+  "source": "8348631fea76910ebb211df1d9d6ede925d8e81e273190fc4d6a167379e038c3",
+  "parts": [
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_06_drift-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_06_drift-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "a26ac952f02a07d4047d1e03b7d3912cc48ebde98541b8464afd498ca81d8f08",
+    "png": "amber_06_drift-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "ef6b495e3805c99cfeed16bbd3b7ea729d4dc2aed02d3fb336e23c6cf7e6816e",
+    "png": "amber_06_drift-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_06_drift-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_06_drift-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_06_drift-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "78b6766366984a02f3ceb08f14839a87b0614d45e8a1aa6b4b0945dcc73308db",
+    "png": "amber_06_drift-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "c5ed9b355be18f1a0b1e8fa8ab6eb3eccd1696583160308fca012a8e422c765b",
+    "png": "amber_06_drift-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_06_drift-10.png"
+   }
+  ]
+ },
+ "amber_07_eighth": {
+  "source": "cb80b051c13f530f5353b5919c71eef3a04e124a1b9c8f9e91719ad3b3134172",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "e53b16ab55cf31603e1bc8404527589aac48834a4a3b822aae8b64545a99b6ee",
+    "png": "amber_07_eighth-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_07_eighth-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_07_eighth-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "56b51baf7bf8738bb3d6db820050e4081bf9923f021acd2ee1b7ec81385a6a19",
+    "png": "amber_07_eighth-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "5a173fc853cb722c7b158ba04aff93fe83468ad96d6fd52b514b4bd6ef3fb878",
+    "png": "amber_07_eighth-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "11d453d90a65b923c536c22a2439c6132672a207cb7e14f1e52f465a832f6931",
+    "png": "amber_07_eighth-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_07_eighth-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_07_eighth-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "17aa8c8d3c605bd065613ca87921475719047657dead799188e13a2e9e6e5a26",
+    "png": "amber_07_eighth-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_07_eighth-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_07_eighth-10.png"
+   }
+  ]
+ },
+ "amber_08_no_cue": {
+  "source": "7f67d09d30146644dee0dd2233531e9b3b8c1ed89813a4c4e07e8a807e75cbee",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "e53b16ab55cf31603e1bc8404527589aac48834a4a3b822aae8b64545a99b6ee",
+    "png": "amber_08_no_cue-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_08_no_cue-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_08_no_cue-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "890e99d470e8af1404bd04777075f7fc6f4f034ac7b03a2d1a017b8789452d90",
+    "png": "amber_08_no_cue-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "25e91e499c88a5eb98bbf8e25d58a4a518d2d6fd2d2f662c97a6dbe30bc2c91f",
+    "png": "amber_08_no_cue-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_08_no_cue-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_08_no_cue-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "3988a88679a74ffe2fec761320fc8457287d1573d2da9c0c4d98a1a1105ae4b2",
+    "png": "amber_08_no_cue-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "8a94ca9ac649d2fbaf9ffb16a6b2f02f644b19a16b403721349a0bb6b333b659",
+    "png": "amber_08_no_cue-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_08_no_cue-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "b7b12075a15c3bad68c4982c0a77197deee14bf6e7b388ac67fae3abdc654853",
+    "png": "amber_08_no_cue-10.png"
+   }
+  ]
+ },
+ "amber_09_unlit": {
+  "source": "f4b24baa81c0280f6a1db6728aeb5c19ff4c28b9e76aac8e2c1656b170a4c181",
+  "parts": [
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "amber_09_unlit-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "f4cf1a8f05227410018e1f8773ca33253d7d2eb7b313ec850d45a7799d109bd8",
+    "png": "amber_09_unlit-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "38ad9e904616a8b40f2c6005197e3e040012b047b3fab3e8f16456cad4854570",
+    "png": "amber_09_unlit-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "98edc84bc2085c8735cc770d48d040e29213d8a36c1501d1f84371d65250bb59",
+    "png": "amber_09_unlit-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "amber_09_unlit-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "amber_09_unlit-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "a4673f38aaf6fbe1597af85fab2e8da65032a60ead34defbfaa0bb0f0e1962a7",
+    "png": "amber_09_unlit-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "9b1d02efa2504669180d91561184fbaffc9bb65ee951b85a3cb17f905245c4d9",
+    "png": "amber_09_unlit-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "amber_09_unlit-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "a0d2d28fd1d6d34d7272004861df2b1a4af955ceb7ffbf9c27f6ba318dfdb7c0",
+    "png": "amber_09_unlit-10.png"
+   }
+  ]
+ },
+ "review_00": {
+  "source": "315368a75ffda677cf3a9caafaf2836141181ea13d0490d1db447f5b6c3b8443",
+  "parts": [
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "5bf894efe57bfe01e42d4bcfdba141c086083501a1828f29914ad81069eeb806",
+    "png": "review_00-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "43ec5bbdaf1f8f6693202b3c08c3e5cb14def06fedf94e17c85f8d4eb99961ef",
+    "png": "review_00-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "57029dd364680c423398dd21d779dfd9901f14e53e30efc94978eb84fe40f35e",
+    "png": "review_00-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "1ba86f9e6f00aa05fafa796d8c1bffb8d9b132046638918598dc2e8e2d804b19",
+    "png": "review_00-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "review_00-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "review_00-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "cd20fc4195c5d062be4f15d151190e81ac7e3dea9e04c5c6a29a19fd60656802",
+    "png": "review_00-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "7a3262487461e28108c15779695415b59429dd86ff51910cf5b58d4d43777ee7",
+    "png": "review_00-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "review_00-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "e3e5840b44c3b55687688bf0acbd9c8450935d0c66628dfc5cd313ec5b4a7733",
+    "png": "review_00-10.png"
+   }
+  ]
+ },
+ "review_18": {
+  "source": "e86c77d1fabc5a38786a1f222d0dffac04ee629d608c849c9555d26c38f4433e",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "410295ac3762d0f94a3987efb90b9cfbb55bf381f7c58f1d10e0ed8f77f6653e",
+    "png": "review_18-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "cf81c9b14e9d05a8d65d7ee0f70d798206a36cdf7eb7c7386ac83aa0312e935f",
+    "png": "review_18-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "9d5e3d217338312b65f541f5bda911f1767c719ab2e5018c638c8e499c821dab",
+    "png": "review_18-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "be8529b0df75f0f0df5b2b5f7077580bd438cc660aa3f4af0119ba0e0bfa4540",
+    "png": "review_18-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "dbd2d2736e3678093086f34b4d683c343bca6686de6061dda4c5213a31784971",
+    "png": "review_18-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "review_18-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "review_18-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "cd20fc4195c5d062be4f15d151190e81ac7e3dea9e04c5c6a29a19fd60656802",
+    "png": "review_18-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "01d77719686e3b7f500fe549d2562f25e09541ab451930dd9726a0b0b1dfa72e",
+    "png": "review_18-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "review_18-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "e3e5840b44c3b55687688bf0acbd9c8450935d0c66628dfc5cd313ec5b4a7733",
+    "png": "review_18-10.png"
+   }
+  ]
+ },
+ "review_22": {
+  "source": "82a92afad6dc44389366ae16628cc27b0d3b6cd0a2120e442205cda623215ad6",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "410295ac3762d0f94a3987efb90b9cfbb55bf381f7c58f1d10e0ed8f77f6653e",
+    "png": "review_22-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "fded7db78c462f32e292c401d2ff162aee5df1df6d7e7fcef1a7db533b6beaef",
+    "png": "review_22-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "9d5e3d217338312b65f541f5bda911f1767c719ab2e5018c638c8e499c821dab",
+    "png": "review_22-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "be8529b0df75f0f0df5b2b5f7077580bd438cc660aa3f4af0119ba0e0bfa4540",
+    "png": "review_22-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "947aa37df01db303a96d27b680fdcb775d0fdf069f065bfb356b00bd35eaf17d",
+    "png": "review_22-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "review_22-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "review_22-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "cd20fc4195c5d062be4f15d151190e81ac7e3dea9e04c5c6a29a19fd60656802",
+    "png": "review_22-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "9b8de967ffb87af1c35336284d963a1dd567e0d84b36d6b8ca80f50be366e6fd",
+    "png": "review_22-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "review_22-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "e3e5840b44c3b55687688bf0acbd9c8450935d0c66628dfc5cd313ec5b4a7733",
+    "png": "review_22-10.png"
+   }
+  ]
+ },
+ "review_44": {
+  "source": "9b644702b0cfd25912f8b2f128b2a454ec38584cea1fa74a4362bd6fc93a999d",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "f1b825278925d39fc8969cc0209172bb84fe91dd51892728fd367422a9c4e61b",
+    "png": "review_44-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "e4d5bc2ac00bec77334cbeac866b8a435dc80a5faf8df80759955ef7c011fb46",
+    "png": "review_44-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "9d5e3d217338312b65f541f5bda911f1767c719ab2e5018c638c8e499c821dab",
+    "png": "review_44-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "c805e0d498881f8385020dc13fc1f513a4cd950416daebe01ec792e905ffd91d",
+    "png": "review_44-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "651f3d3fed5477051bcd61d8940f47b4ea47d3f9946b6ace8e9e2796aa3fe662",
+    "png": "review_44-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "review_44-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "review_44-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "cd20fc4195c5d062be4f15d151190e81ac7e3dea9e04c5c6a29a19fd60656802",
+    "png": "review_44-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "356d6e71391478db4848d2180cda915da6b26370030776134985bfb792322484",
+    "png": "review_44-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "review_44-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "e3e5840b44c3b55687688bf0acbd9c8450935d0c66628dfc5cd313ec5b4a7733",
+    "png": "review_44-10.png"
+   }
+  ]
+ },
+ "review_45": {
+  "source": "2bdd5a34184db8d75fe54b081a1aad7ec5dc4698aa72a08bc0f424dc83d0aba1",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "410295ac3762d0f94a3987efb90b9cfbb55bf381f7c58f1d10e0ed8f77f6653e",
+    "png": "review_45-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "e459b1e5e1f8f361cb29736914f1741963a3aa1a25e3ca550d7a276f60bd5885",
+    "png": "review_45-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "9d5e3d217338312b65f541f5bda911f1767c719ab2e5018c638c8e499c821dab",
+    "png": "review_45-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "c805e0d498881f8385020dc13fc1f513a4cd950416daebe01ec792e905ffd91d",
+    "png": "review_45-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "651f3d3fed5477051bcd61d8940f47b4ea47d3f9946b6ace8e9e2796aa3fe662",
+    "png": "review_45-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "review_45-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "review_45-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "cd20fc4195c5d062be4f15d151190e81ac7e3dea9e04c5c6a29a19fd60656802",
+    "png": "review_45-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "356d6e71391478db4848d2180cda915da6b26370030776134985bfb792322484",
+    "png": "review_45-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "review_45-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "e3e5840b44c3b55687688bf0acbd9c8450935d0c66628dfc5cd313ec5b4a7733",
+    "png": "review_45-10.png"
+   }
+  ]
+ },
+ "review_59": {
+  "source": "d5dde71cf89c532bbeaf5931f89432bde2b5ff81ffc851fbfcccda3df1fff854",
+  "parts": [
+   {
+    "name": "01   Boost",
+    "x": 1200,
+    "y": 1570,
+    "w": 45,
+    "h": 278,
+    "hash": "410295ac3762d0f94a3987efb90b9cfbb55bf381f7c58f1d10e0ed8f77f6653e",
+    "png": "review_59-0.png"
+   },
+   {
+    "name": "02   Learned power and torque",
+    "x": 1245,
+    "y": 1570,
+    "w": 560,
+    "h": 278,
+    "hash": "9bf00abd603d758210c19799e0f64edd63ceaa506be5d65d3a04f3d4e9113283",
+    "png": "review_59-1.png"
+   },
+   {
+    "name": "03   Power and torque key",
+    "x": 1200,
+    "y": 1848,
+    "w": 605,
+    "h": 70,
+    "hash": "9d5e3d217338312b65f541f5bda911f1767c719ab2e5018c638c8e499c821dab",
+    "png": "review_59-2.png"
+   },
+   {
+    "name": "04   Gear module",
+    "x": 1805,
+    "y": 1580,
+    "w": 227,
+    "h": 338,
+    "hash": "c805e0d498881f8385020dc13fc1f513a4cd950416daebe01ec792e905ffd91d",
+    "png": "review_59-3.png"
+   },
+   {
+    "name": "05   Four-character package",
+    "x": 2032,
+    "y": 1696,
+    "w": 392,
+    "h": 167,
+    "hash": "65ac4028879ae3c2c0c61193f949dad83dedbb3b8045e6780968d642153de813",
+    "png": "review_59-4.png"
+   },
+   {
+    "name": "06   Speed unit",
+    "x": 2032,
+    "y": 1863,
+    "w": 392,
+    "h": 55,
+    "hash": "0382055d7f474feaae75504c9bc2a9d318d14cc835ac90cfe268801100b15359",
+    "png": "review_59-5.png"
+   },
+   {
+    "name": "07   Pearl maker mark",
+    "x": 2424,
+    "y": 1580,
+    "w": 216,
+    "h": 101,
+    "hash": "26572fd301edcff4c852ccee2d3bebbd401fa11425054ac7e528d1dc1a2b6f44",
+    "png": "review_59-6.png"
+   },
+   {
+    "name": "08   Drive wheels",
+    "x": 2424,
+    "y": 1681,
+    "w": 216,
+    "h": 237,
+    "hash": "cd20fc4195c5d062be4f15d151190e81ac7e3dea9e04c5c6a29a19fd60656802",
+    "png": "review_59-7.png"
+   },
+   {
+    "name": "09   Rev bar and shift",
+    "x": 1325,
+    "y": 1918,
+    "w": 1190,
+    "h": 75,
+    "hash": "840e733133b4550e0dc4f63089fce34a2504e7aaf2b1e4235b64a82bbd4e6eb6",
+    "png": "review_59-8.png"
+   },
+   {
+    "name": "10   Brake row",
+    "x": 1260,
+    "y": 1993,
+    "w": 1255,
+    "h": 33,
+    "hash": "4e1481c3e1428995a30c40139da789b53481489e8d08792538e28acdb19af747",
+    "png": "review_59-9.png"
+   },
+   {
+    "name": "11   Printed scale",
+    "x": 1200,
+    "y": 2026,
+    "w": 1350,
+    "h": 49,
+    "hash": "e3e5840b44c3b55687688bf0acbd9c8450935d0c66628dfc5cd313ec5b4a7733",
+    "png": "review_59-10.png"
+   }
+  ]
+ }
+}

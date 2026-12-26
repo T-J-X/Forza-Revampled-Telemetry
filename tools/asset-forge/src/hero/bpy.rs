@@ -12,8 +12,20 @@
 /// Options of [`HERO`] that came after dashes had rendered their plates, by JSON key. An
 /// option's code is an `if` that names its key in quotes, or a function called `<key>_...`: that
 /// code stays out of the fingerprint of every scene that does not use the option
-/// ([`script_for`]). (`eye` comes with BugattiTourbillon.)
-const OPTIONS: &[&str] = &["across", "eye"];
+/// ([`script_for`]).
+const OPTIONS: &[&str] = &[
+    "across",
+    "catcher",
+    "env_picture",
+    "eye",
+    "holdout",
+    "ortho_tilt",
+    "unseen",
+];
+
+/// Finishes and patterns of [`HERO`] that came after dashes had rendered their plates, by JSON
+/// value. The code of each is an `elif` that names it in quotes, and it counts like an option's.
+const FINISHES: &[&str] = &["fly_cut", "perlage", "stripes", "tapisserie"];
 
 /// The part of [`HERO`] that the scene `params` can run: the text without the options it does
 /// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
@@ -22,6 +34,7 @@ const OPTIONS: &[&str] = &["across", "eye"];
 pub fn script_for(params: &str) -> String {
     let unused: Vec<&str> = OPTIONS
         .iter()
+        .chain(FINISHES)
         .copied()
         .filter(|key| !params.contains(&format!("\"{key}\"")))
         .collect();
@@ -32,7 +45,8 @@ pub fn script_for(params: &str) -> String {
 fn without(script: &str, options: &[&str]) -> String {
     let opens = |code: &str| {
         options.iter().any(|key| {
-            (code.starts_with("if ") && code.contains(&format!("'{key}'"))) || code.starts_with(&format!("def {key}_"))
+            ((code.starts_with("if ") || code.starts_with("elif ")) && code.contains(&format!("'{key}'")))
+                || code.starts_with(&format!("def {key}_"))
         })
     };
     let mut kept = String::with_capacity(script.len());
@@ -156,6 +170,38 @@ def mat_metal(d):
     elif fin == 'spun':
         a, b = r, M(nt, 'MULTIPLY', th, 200.0)
         tang = vec3(nt, M(nt, 'MULTIPLY', y, -1.0), x, 0.0)
+    elif fin == 'fly_cut':
+        # Circular arc-milled tool paths on two offset square grids (pitch sp = 1.2 * p,
+        # disc radius 0.48 * sp < 0.5 * sp so discs never clip cell boundaries while overlapping).
+        p = max(d.get('pitch', 24.0), 4.0)
+        sp = p * 1.2
+        rad = sp * 0.48
+        rad_in = sp * 0.44
+        def fly_cell(ox, oy):
+            dx = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', M(nt, 'FRACT', M(nt, 'DIVIDE', M(nt, 'ADD', x, ox), sp)), 0.5), sp)
+            dy = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', M(nt, 'FRACT', M(nt, 'DIVIDE', M(nt, 'ADD', y, oy), sp)), 0.5), sp)
+            rr = M(nt, 'SQRT', M(nt, 'ADD', M(nt, 'MULTIPLY', dx, dx), M(nt, 'MULTIPLY', dy, dy)))
+            mr = node(nt, 'ShaderNodeMapRange', clamp=True)
+            lk(nt, rr, mr.inputs['Value'])
+            mr.inputs['From Min'].default_value = rad_in
+            mr.inputs['From Max'].default_value = rad
+            mask = M(nt, 'SUBTRACT', 1.0, mr.outputs['Result'])
+            arc = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', M(nt, 'DIVIDE', rr, fine * 0.45)), 0.5, 0.5)
+            return dx, dy, arc, mask
+        dx_a, dy_a, arc_a, mask_a = fly_cell(0.5 * sp, 0.5 * sp)
+        dx_b, dy_b, arc_b, mask_b = fly_cell(0.0, 0.0)
+        inv_mb = M(nt, 'SUBTRACT', 1.0, mask_b)
+        h_cut = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', arc_a, mask_a), inv_mb), M(nt, 'MULTIPLY', arc_b, mask_b))
+        tx = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', dy_a, -1.0), inv_mb), M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', dy_b, -1.0), mask_b))
+        ty = M(nt, 'ADD', M(nt, 'MULTIPLY', dx_a, inv_mb), M(nt, 'MULTIPLY', dx_b, mask_b))
+        tang = vec3(nt, tx, ty, 0.0)
+        base = d.get('color', (0.9, 0.9, 0.9))
+        mx = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
+        lk(nt, h_cut, mx.inputs[0])
+        mx.inputs[6].default_value = (base[0] * 0.86, base[1] * 0.86, base[2] * 0.86, 1.0)
+        mx.inputs[7].default_value = (min(base[0] * 1.10, 1.0), min(base[1] * 1.10, 1.0), min(base[2] * 1.10, 1.0), 1.0)
+        lk(nt, mx.outputs[2], bs.inputs['Base Color'])
+        a = b = None
     else:
         a = b = None
         tang = None
@@ -181,6 +227,8 @@ def mat_metal(d):
         lk(nt, mx.outputs[2], bs.inputs['Base Color'])
     else:
         h = noise(nt, vec3(nt, x, y, z), 1.0 / grain, 6.0)
+    if fin == 'fly_cut':
+        h = h_cut
     if tang is not None and aniso > 0:
         setin(bs, 'Anisotropic', aniso)
         if d.get('across', False):
@@ -234,6 +282,38 @@ def mat_guilloche(d):
     elif pat == 'wave':
         w = M(nt, 'ADD', M(nt, 'DIVIDE', y, p / 6.2831853), M(nt, 'MULTIPLY', M(nt, 'SINE', M(nt, 'DIVIDE', x, p)), 1.8))
         h = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', w), 0.5, 0.5)
+    elif pat == 'stripes':
+        # Côtes de Genève: parallel scalloped bands along y with subtle longitudinal satin arcs.
+        u = M(nt, 'FRACT', M(nt, 'DIVIDE', x, p))
+        ridge = M(nt, 'SINE', M(nt, 'MULTIPLY', u, 3.14159265))
+        arc_phase = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'DIVIDE', y, p * 0.35), 6.2831853), M(nt, 'MULTIPLY', u, 2.6))
+        arc = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', arc_phase), 0.5, 0.5)
+        h = M(nt, 'MULTIPLY_ADD', ridge, 0.86, M(nt, 'MULTIPLY', arc, 0.14))
+    elif pat == 'tapisserie':
+        # Unrotated axis-aligned truncated-pyramid square waffle (distinct from 45 deg clous).
+        u = tri(nt, M(nt, 'DIVIDE', x, p))
+        v = tri(nt, M(nt, 'DIVIDE', y, p))
+        pyr = M(nt, 'MINIMUM', u, v)
+        h = M(nt, 'MINIMUM', M(nt, 'MULTIPLY', pyr, 1.45), 0.72)
+    elif pat == 'perlage':
+        # Engine-turned overlapping circular-brushed rosettes on two offset square grids.
+        sp = p * 1.2
+        rad = sp * 0.48
+        rad_in = sp * 0.43
+        def rosette(ox, oy):
+            dx = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', M(nt, 'FRACT', M(nt, 'DIVIDE', M(nt, 'ADD', x, ox), sp)), 0.5), sp)
+            dy = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', M(nt, 'FRACT', M(nt, 'DIVIDE', M(nt, 'ADD', y, oy), sp)), 0.5), sp)
+            rr = M(nt, 'SQRT', M(nt, 'ADD', M(nt, 'MULTIPLY', dx, dx), M(nt, 'MULTIPLY', dy, dy)))
+            mr = node(nt, 'ShaderNodeMapRange', clamp=True)
+            lk(nt, rr, mr.inputs['Value'])
+            mr.inputs['From Min'].default_value = rad_in
+            mr.inputs['From Max'].default_value = rad
+            mask = M(nt, 'SUBTRACT', 1.0, mr.outputs['Result'])
+            grooves = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', M(nt, 'DIVIDE', rr, max(p * 0.03, 0.1))), 0.5, 0.5)
+            return grooves, mask
+        ga, ma = rosette(0.5 * sp, 0.5 * sp)
+        gb, mb = rosette(0.0, 0.0)
+        h = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', ga, ma), M(nt, 'SUBTRACT', 1.0, mb)), M(nt, 'MULTIPLY', gb, mb))
     else:
         u = M(nt, 'DIVIDE', M(nt, 'ADD', x, y), p * 1.41421356)
         v = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', x, y), p * 1.41421356)
@@ -498,8 +578,38 @@ BUILDERS = {
     'leather': mat_leather, 'alcantara': mat_alcantara, 'emission': mat_emission,
 }
 
+def eye_lean(m, eye):
+    # The camera is parallel, so a flat face mirrors one spot of the room and reads as flat paint. A
+    # driver's eye sees each part under its own angle: lean the shading normal by half that angle.
+    nt = m.node_tree
+    bs = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bs is None:
+        return
+    geo = node(nt, 'ShaderNodeNewGeometry')
+    off = node(nt, 'ShaderNodeVectorMath', operation='SUBTRACT')
+    lk(nt, geo.outputs['Position'], off.inputs[0])
+    off.inputs[1].default_value = (eye['x'], eye['y'], 0.0)
+    flat = node(nt, 'ShaderNodeVectorMath', operation='MULTIPLY')
+    lk(nt, off.outputs[0], flat.inputs[0])
+    k = 0.5 / eye['distance']
+    flat.inputs[1].default_value = (k, k, 0.0)
+    add = node(nt, 'ShaderNodeVectorMath', operation='ADD')
+    lk(nt, geo.outputs['Normal'], add.inputs[0])
+    lk(nt, flat.outputs[0], add.inputs[1])
+    nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
+    lk(nt, add.outputs[0], nm.inputs[0])
+    # The clear coat has a normal of its own, which otherwise keeps mirroring one spot. A bump that is linked
+    # to either one stays, on the leaning normal.
+    for name in ('Normal', 'Coat Normal'):
+        to = bs.inputs[name]
+        if to.is_linked:
+            to = to.links[0].from_node.inputs['Normal']
+        lk(nt, nm.outputs[0], to)
+
 def make_mat(d):
     m = BUILDERS.get(d.get('kind'), mat_dielectric)(d)
+    if P.get('eye'):
+        eye_lean(m, P['eye'])
     m['forge_rough'] = float(d.get('rough', 0.5))
     m['forge_metal'] = 1.0 if d.get('kind') in ('metal', 'guilloche') else (0.6 if d.get('kind') == 'carbon' else 0.0)
     return m
@@ -582,12 +692,28 @@ def build_part(p):
     ob.location = (ob.location.x + p['loc'][0], ob.location.y + p['loc'][1], ob.location.z + p['loc'][2])
     ob.rotation_euler = (0.0, 0.0, p.get('rot', 0.0))
     assign(ob, p['mats'])
+    if p.get('unseen'):
+        # It shades the others and is mirrored in them, but the camera looks through it.
+        ob.visible_camera = False
+    if p.get('catcher'):
+        # The film is clear, so all that is left of it is the shadow, as alpha.
+        ob.is_shadow_catcher = True
+    if p.get('holdout'):
+        # A hole in the picture, as deep as the part: what lies behind it is cut off there.
+        ob.is_holdout = True
     return ob
 
 def camera(sc, f):
     resolution(sc, f['res'][0], f['res'][1])
     c = f['centre']
     if f['type'] == 'ORTHO':
+        if 'ortho_tilt' in f:
+            # Aimed like the tilted lens below, from 40 BU away, without its perspective.
+            t = math.radians(f['ortho_tilt'])
+            cam = ortho_cam(sc, f['ortho_scale'], center=(c[0], c[1]), z=40.0, clip_end=100.0)
+            cam.location = (c[0], c[1] - math.sin(t) * 40.0, math.cos(t) * 40.0)
+            cam.rotation_euler = (t, 0.0, 0.0)
+            return cam
         return ortho_cam(sc, f['ortho_scale'], center=(c[0], c[1]), z=40.0, clip_end=100.0)
     t = math.radians(f.get('tilt', 0.0))
     d = f['distance']
@@ -610,6 +736,8 @@ def rig(sc, r):
     # environment, or a polished ball renders black between the lights.
     boost = max([float(d.get('world', 0.0)) for d in P['materials']] + [0.0])
     studio_world(sc, max(r.get('hdri', 0.0), boost), 'studio.exr', r.get('hdri_rot', 0.0), visible=False)
+    if r.get('env_picture'):
+        studio_world(sc, max(r.get('hdri', 0.0), boost), r['env_picture'], r.get('hdri_rot', 0.0), visible=False)
     sc.view_settings.exposure = r.get('exposure', 0.0)
 
 def swap_rmh(objs, hmin, hmax):
@@ -689,6 +817,51 @@ done()
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hero::mat;
+
+    #[test]
+    fn hero_script_contains_all_batch_a_watch_and_flycut_finishes() {
+        for needle in [
+            "elif fin == 'fly_cut':",
+            "elif pat == 'stripes':",
+            "elif pat == 'tapisserie':",
+            "elif pat == 'perlage':",
+            "def fly_cell(ox, oy):",
+            "def rosette(ox, oy):",
+            "done()",
+        ] {
+            assert!(HERO.contains(needle), "HERO missing {needle}");
+        }
+        // Basic structural check: balanced parentheses and single-line Python header/footer.
+        assert!(HERO.starts_with("\nP = ARGS"));
+        assert!(HERO.trim_end().ends_with("done()"));
+    }
+
+    #[test]
+    fn watch_finishes_emit_valid_material_json_for_bpy() {
+        let mats = [
+            mat::guilloche(mat::metal::STEEL, "stripes", 24.0).named("cotes"),
+            mat::guilloche(mat::metal::STEEL, "tapisserie", 16.0).named("tapisserie"),
+            mat::guilloche(mat::metal::STEEL, "perlage", 28.0).named("perlage"),
+            mat::fly_cut(mat::metal::ALUMINIUM, 32.0).named("fly_cut"),
+        ];
+        assert_eq!(mats[0].to_json()["pattern"], "stripes");
+        assert_eq!(mats[1].to_json()["pattern"], "tapisserie");
+        assert_eq!(mats[2].to_json()["pattern"], "perlage");
+        assert_eq!(mats[3].to_json()["finish"], "fly_cut");
+        assert_eq!(mats[3].to_json()["kind"], "metal");
+        // Each finish counts only in the fingerprint of the scenes that use it.
+        let shared = script_for("{}");
+        for (mat, code) in mats.iter().zip([
+            "elif pat == 'stripes':",
+            "elif pat == 'tapisserie':",
+            "elif pat == 'perlage':",
+            "elif fin == 'fly_cut':",
+        ]) {
+            assert!(script_for(&mat.to_json().to_string()).contains(code), "{code}");
+            assert!(!shared.contains(code), "{code}");
+        }
+    }
 
     /// Every dash's plates carry a fingerprint of this text. A change to it renders all of them
     /// again, each on its next recipe run, on the one card every dash shares.

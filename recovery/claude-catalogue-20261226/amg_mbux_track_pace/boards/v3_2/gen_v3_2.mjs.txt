@@ -1,0 +1,401 @@
+// AmgMbuxTrackPace board v3.1 generator (R0 v3 HOLD: stage-3 hot core, hood timer spacing) (dash chat scratch tool, not repo code; run as .mjs with node).
+// v3 answers the v2 re-check (boards\v2_review_orch-reviewers\FINDINGS.md) and REV-LIMITER-SPEC:
+// - the rev indication is the floor's own horizon: 12 + 12 lamp cells set into the blue horizon glow,
+//   filling outside-in onto the gear's plinth, staged at 0.75 / 0.85 / 0.93 x shift_rpm (RL1, RL4, RL20);
+//   each lit cell spills its light down its own lane of the floor (RL3); at the shift point every lane of
+//   the floor lights steady white and the plinth under the gear lights (RL5, RL11, RL12, RL20); on the
+//   limiter only the horizon cells strobe at 10 Hz, white, 26 px tall with glow (RL13); no red flash.
+// - no backing slabs: the G and Lap parts float on black inside glass "wings" drawn as a lit inner rim
+//   with thickness (bevel) and a fall-off, like the real tunnel walls (DESIGN_BAR 2).
+// - the floor: lanes and a halftone dot glass, no cross lines (it read as a synthwave grid in v2).
+// - the radar: a domed sapphire lens, hatch bent by refraction toward the rim, a crescent specular,
+//   a caustic arc on the far rim, a two-line rim (bent light).
+// - lap time brighter and heavier (4.4:1 in 03), hood delta text bigger and lighter (4.1-4.3:1).
+// - the path ahead is predicted from steer and speed only (named on the board); the map is the
+//   dead-reckoned TRAIL until check C verifies world position.
+import fs from 'node:fs';
+const FONTS = process.argv[2], OUT = process.argv[3];
+const f = n => n.toFixed(1);
+const PAL = {
+  red:  { primary: '#E3122E', secondary: '#C3C8CF', accent: '#FFFFFF', shift: '#FFFFFF', name: 'AMG red (default)' },
+  blue: { primary: '#1E7BE6', secondary: '#C3C8CF', accent: '#FFFFFF', shift: '#FFFFFF', name: 'real MBUX blue (alternative)' },
+};
+// Stage roles (named on the board): stage 1 ice, stage 2 caution amber, stage 3 primary red, shift white.
+const ROLE = { go: '#2BE37A', caution: '#E89418', warning: '#FF2D3A', ice: '#7FA2E0', mtag: '#8C7830', gval: '#FF8A86' };
+const GLASS = { edge: '#2F6FD0', rim: '#3A74D2', deep: '#06142B', mid: '#0A2550', floor: '#1D5FD0', haze: '#123E8C' };
+const STAT = '#767A80';     // static labels, luminance 0.19 (OLED static cap 0.20)
+const STAT_B = '#5A7CAD';   // static blue labels (G-Force title), luminance 0.196
+const STAT_DIM = '#3A3E45';
+// rev model: the shared Signals fallbacks (REV-LIMITER-SPEC section 4 terms), never a constant of the dash.
+const LIMITER = 8700, SHIFT = 0.97 * LIMITER;            // limiter_rpm = EngineMaxRpm; OSD default 97 %
+const STAGES = [0.75, 0.85, 0.93].map(k => k * SHIFT);    // 6329, 7173, 7848 of 8439
+const ON_LIMIT = 0.985 * LIMITER;                         // latch in (out at 0.975)
+function revState(rpm) {
+  if (rpm >= ON_LIMIT) return 'limiter';
+  if (rpm >= SHIFT) return 'shift';
+  if (rpm >= STAGES[2]) return 's3';
+  if (rpm >= STAGES[1]) return 's2';
+  if (rpm >= STAGES[0]) return 's1';
+  return 'rest';
+}
+const T = (txt, fam, w, size, col, x, y, anchor = 'middle', extra = '') =>
+  `<text x="${f(x)}" y="${f(y)}" font-family="${fam}" font-weight="${w}" font-size="${size}" fill="${col}" text-anchor="${anchor}" dominant-baseline="central" ${extra}>${txt}</text>`;
+const TAB = 'font-variant-numeric="tabular-nums"';
+const DEFS = p => `<defs>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="glowS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="glowL" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="14"/></filter>
+<pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="1.25" fill="${GLASS.edge}"/></pattern>
+<pattern id="dotsF" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.0" fill="#3D7FE8"/></pattern>
+<radialGradient id="disc" cx="0.5" cy="0.42" r="0.6"><stop offset="0" stop-color="#0D2C5C"/><stop offset="0.7" stop-color="${GLASS.deep}"/><stop offset="1" stop-color="#02060E"/></radialGradient>
+<radialGradient id="discDots" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.55" stop-color="#fff" stop-opacity="0.15"/><stop offset="0.97" stop-color="#fff" stop-opacity="0.55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<mask id="discMask"><circle cx="0" cy="0" r="1" fill="url(#discDots)"/></mask>
+<linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A4FB0" stop-opacity="0.50"/><stop offset="0.35" stop-color="${GLASS.mid}" stop-opacity="0.42"/><stop offset="1" stop-color="${GLASS.deep}" stop-opacity="0.10"/></linearGradient>
+<linearGradient id="floorDotsG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="1" stop-color="#fff" stop-opacity="0.05"/></linearGradient>
+<mask id="floorDotsM"><rect x="1400" y="1840" width="1040" height="230" fill="url(#floorDotsG)"/></mask>
+<radialGradient id="horizon" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="${GLASS.floor}" stop-opacity="0.75"/><stop offset="1" stop-color="${GLASS.floor}" stop-opacity="0"/></radialGradient>
+<linearGradient id="laneLit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/><stop offset="0.45" stop-color="#9CC2FF" stop-opacity="0.38"/><stop offset="1" stop-color="#3D7FE8" stop-opacity="0"/></linearGradient>
+<linearGradient id="wingL" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="${GLASS.rim}" stop-opacity="0.22"/><stop offset="0.3" stop-color="#0A2550" stop-opacity="0.08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+<linearGradient id="wingR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${GLASS.rim}" stop-opacity="0.22"/><stop offset="0.3" stop-color="#0A2550" stop-opacity="0.08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+<linearGradient id="rule" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${GLASS.rim}" stop-opacity="0"/><stop offset="0.5" stop-color="${GLASS.rim}" stop-opacity="0.9"/><stop offset="1" stop-color="${GLASS.rim}" stop-opacity="0"/></linearGradient>
+${[['ice', ROLE.ice], ['caution', ROLE.caution], ['red', '#FF3048']].map(([n, c]) => `<linearGradient id="spill_${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="0.9"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`).join('')}
+<radialGradient id="spec" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#CFE0FF" stop-opacity="0.55"/><stop offset="1" stop-color="#CFE0FF" stop-opacity="0"/></radialGradient>
+<radialGradient id="mapVig" cx="0.5" cy="0.5" r="0.55"><stop offset="0" stop-color="#fff" stop-opacity="0.65"/><stop offset="0.8" stop-color="#fff" stop-opacity="0.25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+</defs>`;
+
+// ---------- the rev horizon (the dash's own rev indication) ----------
+// cells: 12 per side, outside-in, lit count = round(12 x rpm / limiter_rpm); below stage 1 the lit cells are
+// the screen's own dim blue (a live readout, rank 3); from stage 1 they take the stage colour; at the shift
+// point all 24 light white steady, every lane of the floor lights, and the gear plinth lights; on the
+// limiter the cells strobe (phase on / off), the lanes and plinth stay steady.
+function horizon(rpm, phaseOn, cx, y, halfW, gap, cellH, laneNearY, laneNearHalf, withFloor) {
+  const st = revState(rpm), n = 12, cw = (halfW - 3 * (n - 1)) / n;
+  const lit = (st === 'shift' || st === 'limiter') ? n : Math.min(n, Math.round(n * rpm / LIMITER));
+  const col = { rest: '#2A5FB8', s1: ROLE.ice, s2: ROLE.caution, s3: '#FF5468', shift: '#FFFFFF', limiter: '#FFFFFF' }[st];
+  const strobeOff = st === 'limiter' && !phaseOn;
+  let g = '';
+  // the horizon glow the cells sit in (static, low)
+  g += `<ellipse cx="${cx}" cy="${y + cellH / 2}" rx="${halfW + gap + 60}" ry="22" fill="url(#horizon)"/>`;
+  const cells = [];
+  for (let side = -1; side <= 1; side += 2) for (let i = 0; i < n; i++) {
+    // i = 0 is the outer cell; x runs from the outer end toward the centre gap
+    const x = side < 0 ? cx - gap - halfW + i * (cw + 3) : cx + gap + halfW - (i + 1) * cw - i * 3;
+    cells.push({ x, i, side, on: i < lit });
+  }
+  // light spilled down each lit cell's lane (RL3: light inside the floor, falling off toward the driver)
+  if (withFloor) {
+    const spill = (st === 'shift' || st === 'limiter') ? 1.0 : (st === 'rest' ? 0 : 0.42);
+    if (spill > 0) for (const c of cells) if (c.on) {
+      const xc0 = c.x, xc1 = c.x + cw;
+      const t = v => cx + (v - cx) * (laneNearHalf / (halfW + gap));
+      const len = st === 'shift' || st === 'limiter' ? 1.0 : 0.38;
+      const yN = y + cellH + (laneNearY - y - cellH) * len;
+      const k = (yN - y) / (laneNearY - y);
+      const n0 = xc0 + (t(xc0) - xc0) * k, n1 = xc1 + (t(xc1) - xc1) * k;
+      const fill = st === 'shift' || st === 'limiter' ? 'url(#laneLit)' : `url(#spill_${{ s1: 'ice', s2: 'caution', s3: 'red' }[st]})`;
+      const op = st === 'shift' || st === 'limiter' ? 0.75 : 0.40;
+      g += `<path d="M${f(xc0)} ${y + cellH}L${f(xc1)} ${y + cellH}L${f(n1)} ${f(yN)}L${f(n0)} ${f(yN)}Z" fill="${fill}" opacity="${op}"/>`;
+    }
+  }
+  // the cells: unlit = an etched slot in the glow; lit = emission core with fall-off
+  for (const c of cells) {
+    if (c.on) {   // v3.2 (RL13): the cells hold steady white on the limiter; only the centre pill strobes
+      const bright = st !== 'rest';
+      g += `<rect x="${f(c.x - 3)}" y="${y - 5}" width="${f(cw + 6)}" height="${cellH + 10}" rx="4" fill="${col}" opacity="${bright ? 0.55 : 0.25}" filter="url(#glowS)"/>`;
+      g += `<rect x="${f(c.x)}" y="${y}" width="${f(cw)}" height="${cellH}" rx="2" fill="${col}" opacity="${bright ? 1 : 0.55}"/>`;
+      if (bright) { const hot = st === 's3';   // stage 3: a hot pink-white core inside the red cell (RL3), brighter than stage 2, below the shift
+        g += `<rect x="${f(c.x + (hot ? 1 : 1.5))}" y="${f(y + cellH * (hot ? 0.12 : 0.3))}" width="${f(cw - (hot ? 2 : 3))}" height="${f(cellH * (hot ? 0.76 : 0.35))}" rx="1" fill="${hot ? '#FFD2D7' : '#FFFFFF'}" opacity="${hot ? 1 : 0.55}"/>`; }
+    } else {
+      g += `<rect x="${f(c.x)}" y="${y}" width="${f(cw)}" height="${cellH}" rx="2" fill="#0A1426" stroke="#1E3A66" stroke-width="1"/>`;
+    }
+  }
+  // the shift mark: the live shift_rpm cell boundary on each side (dim at rest, red from stage 3)
+  const sCell = Math.round(n * SHIFT / LIMITER) - 0.5;   // 11.6 -> between the 11th and 12th cell
+  const mk = (st === 's3' || st === 'shift' || st === 'limiter') ? '#FF3048' : '#4A1A22';
+  const onLim = st === 'limiter';   // v3.2: on the limiter (both phases) the two marks burn brighter and wider: the steady cue shift lacks
+  for (let side = -1; side <= 1; side += 2) {
+    const xm = side < 0 ? cx - gap - halfW + sCell * (cw + 3) : cx + gap + halfW - sCell * (cw + 3);
+    if (onLim) g += `<path d="M${f(xm)} ${y - 11}v${cellH + 22}" stroke="#FF4A60" stroke-opacity="0.55" stroke-width="7"/>`;
+    g += `<path d="M${f(xm)} ${y - (onLim ? 11 : 9)}v${cellH + (onLim ? 22 : 18)}" stroke="${onLim ? '#FF7080' : mk}" stroke-width="${onLim ? 3 : 2}"/>`;
+  }
+  // the gear plinth in the centre gap, where both fills land (RL20)
+  // v3.2 (RL13): the pill is the limiter's only strobe, a 30 x 12 px white-hot core with a 34 x 16 px halo
+  // (no blur, so the on/off changed box stays inside 34 x 16 px, under 42 px); off-phase an 18 % ember stays lit
+  const PW = 30, PH = cellH - 2, px = cx - PW / 2, py = y + 1;
+  if (st === 'shift' || (st === 'limiter' && phaseOn)) {
+    g += `<rect x="${px - 2}" y="${py - 2}" width="${PW + 4}" height="${PH + 4}" rx="6" fill="#FFFFFF" opacity="0.45"/>`;
+    g += `<rect x="${px}" y="${py}" width="${PW}" height="${PH}" rx="4" fill="#FFFFFF"/>`;
+  } else if (strobeOff) {
+    g += `<rect x="${px}" y="${py}" width="${PW}" height="${PH}" rx="4" fill="#0A1426"/><rect x="${px}" y="${py}" width="${PW}" height="${PH}" rx="4" fill="#FF7A50" opacity="0.24" stroke="#FF8A70" stroke-opacity="0.45" stroke-width="1"/>`;
+  } else {
+    g += `<rect x="${px}" y="${py}" width="${PW}" height="${PH}" rx="4" fill="#0A1426" stroke="#1E3A66" stroke-width="1"/>`;
+  }
+  return g;
+}
+
+// ---------- parts ----------
+function gear(cx, cy, cap, g, mx, my, mcap, plinthOn) {
+  const size = cap / 0.70;
+  const col = g === 'N' ? '#BEC2C9' : g === 'R' ? ROLE.warning : '#FFFFFF';
+  let s = '';
+  if (plinthOn) s += T(g, 'SC', 800, size, '#9CC2FF', cx, cy, 'middle', 'filter="url(#glow)" opacity="0.8" stroke="#9CC2FF" stroke-width="6"');   // the steady shift cue at the gear: the numeral lit from within
+  return s + T(g, 'SC', 800, size, col, cx, cy) + T('M', 'SC', 700, mcap / 0.7, ROLE.mtag, mx, my);
+}
+// speed: the real screen's italic figure between two hairlines, unit under it
+function speed(cx, cy, cap, v, unitY, lineHalf) {
+  let g = `<path d="M${cx - lineHalf} ${unitY - 4}H${cx - cap * 1.25}M${cx + cap * 1.25} ${unitY - 4}H${cx + lineHalf}" stroke="url(#rule)" stroke-width="2"/>`;
+  return g + T(v, 'SA', 700, cap / 0.70, '#F2F3F5', cx, cy, 'middle', `font-style="italic" ${TAB}`) + T('mph', 'SA', 700, 36, STAT, cx, unitY + 6, 'middle', 'font-style="italic"');
+}
+// the floor: the real screen's blue glass lanes with a halftone dot face, no cross lines
+function floor(s, cx, hy, ny, farHalf, nearHalf, chevY) {
+  let g = `<path d="M${cx - farHalf} ${hy}L${cx + farHalf} ${hy}L${cx + nearHalf} ${ny}L${cx - nearHalf} ${ny}Z" fill="url(#floorG)"/>`;
+  g += `<path d="M${cx - farHalf} ${hy}L${cx + farHalf} ${hy}L${cx + nearHalf} ${ny}L${cx - nearHalf} ${ny}Z" fill="url(#dotsF)" mask="url(#floorDotsM)" opacity="0.35"/>`;
+  let lanes = '';
+  for (let i = -6; i <= 6; i++) { const xf = cx + i * farHalf / 6, xn = cx + i * nearHalf / 6; lanes += `M${f(xf)} ${hy}L${f(xn)} ${ny}`; }
+  g += `<path d="${lanes}" stroke="${GLASS.edge}" stroke-opacity="0.34" stroke-width="1.4"/>`;
+  // edge rails of the floor (the real screen's lit floor edges)
+  g += `<path d="M${cx - farHalf} ${hy}L${cx - nearHalf} ${ny}M${cx + farHalf} ${hy}L${cx + nearHalf} ${ny}" stroke="${GLASS.rim}" stroke-opacity="0.65" stroke-width="2.2"/>`;
+  // the sheen: one soft band that slides toward the driver with distance driven (live)
+  if (s.sheen != null) { const yy = hy + (ny - hy) * s.sheen, k = (yy - hy) / (ny - hy), hw = farHalf + (nearHalf - farHalf) * k; g += `<rect x="${f(cx - hw)}" y="${f(yy - 5)}" width="${f(2 * hw)}" height="10" fill="#5B93F0" opacity="0.16" filter="url(#glowS)"/>`; }
+  // the path ahead, predicted from steer and speed (kappa = steer x max lock / wheelbase)
+  if (s.noPath) return g;
+  const B = s.k * 10, zs = [];
+  for (let z = 1; z <= 15.0001; z += 0.25) { if (Math.abs(B * (z - 1)) > farHalf * 0.9) break; zs.push(z); }
+  const yOf = z => hy + 8 + (ny - hy - 30) / z, xOf = z => cx + B * (z - 1);
+  if (s.trail) {
+    let d = ''; for (let i = 0; i < 8 && i + 1 < zs.length; i += 2) d += `M${f(xOf(zs[i]))} ${f(yOf(zs[i]))}L${f(xOf(zs[i + 1]))} ${f(yOf(zs[i + 1]))}`;
+    g += `<path d="${d}" stroke="#C9CED6" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round"/>`;
+  } else {
+    const line = 'M' + zs.map(z => f(xOf(z)) + ' ' + f(yOf(z))).join('L');
+    g += `<path d="${line}" stroke="#7FB2FF" stroke-opacity="0.35" stroke-width="12" fill="none" filter="url(#glowS)"/><path d="${line}" stroke="#FFFFFF" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  }
+  const yaw = (s.slip || 0) * Math.PI / 180;
+  const c = (a, b) => `${f(cx + a * Math.cos(yaw) - b * Math.sin(yaw))} ${f(chevY + a * Math.sin(yaw) + b * Math.cos(yaw))}`;
+  g += `<path d="M${c(0, -20)}L${c(18, 13)}L${c(0, 5)}L${c(-18, 13)}Z" fill="${ROLE.mtag}" stroke="#000" stroke-width="3" stroke-linejoin="round"/>`;
+  return g;
+}
+// the tunnel's curved walls behind the gear (static, low), like the real screen's arches
+function tunnel(cx, hy, radii) {
+  let g = '';
+  radii.forEach((r, i) => {
+    const op = 0.20 + 0.10 * i;
+    for (const side of [-1, 1]) {
+      const a0 = side < 0 ? 196 : 304, a1 = side < 0 ? 236 : 344;
+      const p = a => [cx + r * Math.cos(a * Math.PI / 180), hy + r * 0.92 * Math.sin(a * Math.PI / 180)];
+      const [x0, y0] = p(a0), [x1, y1] = p(a1);
+      g += `<path d="M${f(x0)} ${f(y0)}A${r} ${f(r * 0.92)} 0 0 1 ${f(x1)} ${f(y1)}" fill="none" stroke="${GLASS.rim}" stroke-opacity="${f(op)}" stroke-width="${i === radii.length - 1 ? 2.5 : 1.5}"/>`;
+    }
+  });
+  return g;
+}
+// a glass wing: the lit inner rim with a bevel (thickness) and a fall-off; no slab, no fill
+function wing(side, xRim, y0, y1, bulge, width) {
+  // side -1 = the left wing (its rim faces the centre at xRim, its glass falls off to the left)
+  const ym = (y0 + y1) / 2, xb = xRim - side * bulge, d = -side;
+  const id = `wv${side < 0 ? 'L' : 'R'}`;
+  let g = `<defs><linearGradient id="${id}G" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.3" stop-color="#fff" stop-opacity="1"/><stop offset="0.75" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${id}"><rect x="${Math.min(xRim, xRim + side * width) - 40}" y="${y0}" width="${width + 80}" height="${y1 - y0}" fill="url(#${id}G)"/></mask></defs>`;
+  g += `<path d="M${xRim} ${y0}Q${f(xb)} ${ym} ${xRim} ${y1}L${xRim + side * width} ${y1}L${xRim + side * width} ${y0}Z" fill="url(#${side < 0 ? 'wingL' : 'wingR'})" mask="url(#${id})"/>`;
+  g += `<path d="M${xRim} ${y0}Q${f(xb)} ${ym} ${xRim} ${y1}" fill="none" stroke="#020814" stroke-width="7"/>`;   // bevel shadow
+  g += `<path d="M${xRim - d * 4} ${y0 + 6}Q${f(xb - d * 4)} ${ym} ${xRim - d * 4} ${y1 - 6}" fill="none" stroke="${GLASS.rim}" stroke-opacity="0.35" stroke-width="5"/>`;   // glass body
+  g += `<path d="M${xRim} ${y0}Q${f(xb)} ${ym} ${xRim} ${y1}" fill="none" stroke="#4C86E2" stroke-opacity="0.85" stroke-width="2"/>`;   // lit edge
+  return g;
+}
+// G-meter: a domed sapphire lens over the radar; light bends at the rim (hatch twisted, rings compressed)
+function gtarget(s, p, cx, cy, R, valSize, totalY, showLabel, labelY) {
+  let g = '';
+  g += `<circle cx="${cx}" cy="${cy}" r="${R + 12}" fill="${GLASS.edge}" opacity="0.14" filter="url(#glow)"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#disc)"/>`;
+  // halftone face, brighter toward the rim (the real radar's dot-matrix face)
+  let dots = '';
+  for (let rr = 0.30; rr < 0.99; rr += 0.075) { const nA = Math.round(2 * Math.PI * rr * R / 9); for (let k = 0; k < nA; k++) { const t = k / nA * 2 * Math.PI; dots += `M${f(cx + rr * R * Math.cos(t))} ${f(cy + rr * R * Math.sin(t))}h0.01`; } }
+  g += `<path d="${dots}" stroke="#3D7FE8" stroke-opacity="0.28" stroke-width="2.4" stroke-linecap="round"/>`;
+  // radial hatch, bent toward the rim (refraction through the dome): angle drifts with r^3
+  let hatch = '';
+  for (let a = 0; a < 360; a += 6) {
+    let d = ''; for (let i = 0; i <= 10; i++) { const r = 0.42 + 0.58 * i / 10, t = (a + 9 * Math.pow(r, 3)) * Math.PI / 180; d += (i ? 'L' : 'M') + f(cx + r * R * Math.cos(t)) + ' ' + f(cy + r * R * Math.sin(t)); }
+    hatch += d;
+  }
+  g += `<path d="${hatch}" fill="none" stroke="${GLASS.edge}" stroke-opacity="0.26" stroke-width="1"/>`;
+  // rings at 0.5, 1.0, 1.5 g seen through the dome: compressed toward the rim
+  const lens = r => R * Math.sin((r / R) * Math.PI / 2 * 0.92) / Math.sin(Math.PI / 2 * 0.92);
+  const rings = [0.25, 0.5, 0.75].map(q => lens(q * R));
+  for (const r of rings) g += `<circle cx="${cx}" cy="${cy}" r="${f(r)}" fill="none" stroke="#4F78B0" stroke-opacity="0.85" stroke-width="1.6"/>`;
+  let ch = `M${cx - R} ${cy}H${cx + R}M${cx} ${cy - R}V${cy + R}`;
+  for (const r of rings) ch += `M${f(cx + r)} ${cy - 6}v12M${f(cx - r)} ${cy - 6}v12M${cx - 6} ${f(cy + r)}h12M${cx - 6} ${f(cy - r)}h12`;
+  g += `<path d="${ch}" stroke="#6F8FBF" stroke-width="1.6"/>`;
+  // two-line rim (thickness), the caustic on the far rim, the crescent specular top-left
+  g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#020814" stroke-width="6"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="${R - 4}" fill="none" stroke="${GLASS.rim}" stroke-opacity="0.45" stroke-width="3"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="${R + 2}" fill="none" stroke="#4C86E2" stroke-opacity="0.9" stroke-width="2"/>`;
+  g += `<path d="M${f(cx + R * 0.88 * Math.cos(0.35))} ${f(cy + R * 0.88 * Math.sin(0.35))}A${R * 0.88} ${R * 0.88} 0 0 1 ${f(cx + R * 0.88 * Math.cos(1.6))} ${f(cy + R * 0.88 * Math.sin(1.6))}" fill="none" stroke="#7FB0FF" stroke-opacity="0.55" stroke-width="3" filter="url(#glowS)"/>`;
+  g += `<path d="M${f(cx + R * 0.80 * Math.cos(3.55))} ${f(cy + R * 0.80 * Math.sin(3.55))}A${R * 0.80} ${R * 0.80} 0 0 1 ${f(cx + R * 0.80 * Math.cos(4.45))} ${f(cy + R * 0.80 * Math.sin(4.45))}" fill="none" stroke="#CFE0FF" stroke-opacity="0.30" stroke-width="${f(R * 0.07)}" stroke-linecap="round" filter="url(#glowS)"/>`;
+  ['0.5', '1.0', '1.5 g'].forEach((t, i) => { const r = rings[i]; g += T(t, 'SA', 500, Math.max(15, valSize * 0.40), STAT, cx + r * 0.72 + 10, cy - r * 0.72 - 6, 'start', 'font-style="italic"'); });
+  // held maxima ticks (red) and the live dot on the gBall spring
+  const scale = R / 2.0; const mx = s.max; const tk = [];
+  if (mx.fwd) tk.push(`M${cx - 10} ${f(cy - mx.fwd * scale)}h20`);
+  if (mx.back) tk.push(`M${cx - 10} ${f(cy + mx.back * scale)}h20`);
+  if (mx.left) tk.push(`M${f(cx - mx.left * scale)} ${cy - 10}v20`);
+  if (mx.right) tk.push(`M${f(cx + mx.right * scale)} ${cy - 10}v20`);
+  if (tk.length) g += `<path d="${tk.join('')}" stroke="${ROLE.warning}" stroke-width="4"/>`;
+  const dx = cx + s.gx * scale, dy = cy - s.gy * scale;
+  g += `<line x1="${cx}" y1="${cy}" x2="${f(dx)}" y2="${f(dy)}" stroke="${p.primary}" stroke-opacity="0.6" stroke-width="2"/>`;
+  g += `<circle cx="${f(dx)}" cy="${f(dy)}" r="${R * 0.09}" fill="${p.primary}" opacity="0.6" filter="url(#glowS)"/><circle cx="${f(dx)}" cy="${f(dy)}" r="${R * 0.055}" fill="${p.primary}" stroke="#FFFFFF" stroke-width="1.5"/>`;
+  const v = (x, a) => (x == null ? '0.0' : (a ? '-' : '') + x.toFixed(1));
+  g += T(v(mx.fwd, true), 'SC', 800, valSize, ROLE.gval, cx, cy - R - valSize * 0.62, 'middle', TAB);
+  g += T(v(mx.back, false), 'SC', 800, valSize, ROLE.gval, cx, cy + R + valSize * 0.55, 'middle', TAB);
+  g += T(v(mx.left, true), 'SC', 800, valSize, ROLE.gval, cx - R - 10, cy, 'end', TAB);
+  g += T(v(mx.right, false), 'SC', 800, valSize, ROLE.gval, cx + R + 10, cy, 'start', TAB);
+  g += T(`${s.total.toFixed(1)} g`, 'SC', 800, valSize * 1.05, ROLE.gval, cx, totalY, 'middle', TAB);
+  if (showLabel) g += T('G-Force', 'TW', 700, 40, STAT_B, cx, labelY) + `<path d="M${cx - 150} ${labelY + 24}H${cx + 150}" stroke="url(#rule)" stroke-width="2"/>`;
+  return g;
+}
+// delta box (cockpit), sign and arrow carry the message; colour is never the only cue
+function deltaBox(d, x, y, w, h, cap) {
+  if (d == null) return '';
+  const ahead = d < 0, col = ahead ? ROLE.go : ROLE.warning, fill = ahead ? '#062010' : '#2E080C';
+  const txtCol = ahead ? '#B4FFC0' : '#FFB3BA';
+  const s = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1);
+  const ax = x + w - 32, ay = y + h / 2;
+  const arrow = ahead ? `M${ax - 12} ${ay + 8}L${ax} ${ay - 10}L${ax + 12} ${ay + 8}Z` : `M${ax - 12} ${ay - 8}L${ax} ${ay + 10}L${ax + 12} ${ay - 8}Z`;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${fill}" stroke="${col}" stroke-opacity="0.8" stroke-width="2.5"/>`
+    + T(s, 'SC', 700, cap / 0.7, txtCol, x + (w - 44) / 2 + 6, y + h / 2, 'middle', TAB) + `<path d="${arrow}" fill="${txtCol}"/>`;
+}
+// delta bar (hood): grows from the zero line; the figure leads, the bar is dimmer
+function deltaBar(d, cx, y, w, h, cap) {
+  let g = `<rect x="${cx - w / 2}" y="${y}" width="${w}" height="${h}" rx="4" fill="#070A10" stroke="${STAT_DIM}" stroke-width="1.2"/><path d="M${cx} ${y - 6}v${h + 12}" stroke="${STAT}" stroke-width="2"/>`;
+  g += T('0', 'SC', 600, 22, STAT, cx, y + h + 20, 'middle', TAB);
+  if (d == null) return '';   // no reference lap: no bar, no dashes
+  const ahead = d < 0, col = ahead ? ROLE.go : ROLE.warning, len = Math.min(1, Math.abs(d) / 2.0) * (w / 2 - 4);
+  g += ahead ? `<rect x="${cx}" y="${y + 4}" width="${f(len)}" height="${h - 8}" rx="2" fill="${col}" opacity="0.7"/>` : `<rect x="${f(cx - len)}" y="${y + 4}" width="${f(len)}" height="${h - 8}" rx="2" fill="${col}" opacity="0.7"/>`;
+  const s = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1);
+  g += T(s, 'SC', 700, cap / 0.7, ahead ? '#B4FFC0' : '#FFB3BA', cx + w / 2 + 74, y + h / 2, 'middle', TAB);
+  const ax = cx + w / 2 + 146, ay = y + h / 2;
+  g += `<path d="${ahead ? `M${ax - 12} ${ay + 9}L${ax} ${ay - 11}L${ax + 12} ${ay + 9}Z` : `M${ax - 12} ${ay - 9}L${ax} ${ay + 11}L${ax + 12} ${ay - 9}Z`}" fill="${ahead ? '#B4FFC0' : '#FFB3BA'}"/>`;
+  return g;
+}
+// the map floats: halftone glass under a vignette, no box, no border
+function map(s, p, x, y, w, h) {
+  let g = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#dots)" opacity="0.22" mask="url(#mapM)"/>`;
+  g += T(s.trail ? 'TRAIL' : 'LAP', 'TW', 700, 32, STAT, x + 6, y + 14, 'start');
+  if (s.trail) { g += `<path d="M${x + w / 2} ${y + h - 30}v-16" stroke="#C9CED6" stroke-opacity="0.4" stroke-width="3" stroke-dasharray="4 5"/><circle cx="${x + w / 2}" cy="${y + h - 24}" r="6" fill="${ROLE.mtag}"/>`; return g; }
+  const pts = [[0, 0], [60, -10], [110, -40], [150, -30], [175, 5], [160, 45], [120, 60], [95, 95], [50, 105], [10, 80], [-25, 60], [-40, 20], [-20, 5]].map(q => [q[0] - 70, q[1] - 45]);
+  const sc = 0.9 * Math.min(w / 260, h / 170);
+  const tr = q => [x + w / 2 + sc * q[0], y + h / 2 + 8 + sc * q[1]];
+  const P = pts.map(tr); const path = 'M' + P.map(q => f(q[0]) + ' ' + f(q[1])).join('L') + 'Z';
+  g += `<path d="${path}" fill="none" stroke="#3D7FE8" stroke-opacity="0.35" stroke-width="9" stroke-linejoin="round" filter="url(#glowS)"/>`;
+  g += `<path d="${path}" fill="none" stroke="#F2F5FA" stroke-opacity="0.45" stroke-width="3" stroke-linejoin="round"/>`;
+  const st = P[0]; g += `<path d="M${f(st[0])} ${f(st[1] - 9)}v18" stroke="#FFFFFF" stroke-width="3"/>`;
+  const at = k => { const i = Math.floor(k), t = k - i, a = P[i % P.length], b = P[(i + 1) % P.length]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+  const car = at(s.mapPos), ghost = at(Math.max(0, s.mapPos + s.ghostOff));
+  g += `<circle cx="${f(ghost[0])}" cy="${f(ghost[1])}" r="7" fill="none" stroke="${p.secondary}" stroke-width="2"/><circle cx="${f(car[0])}" cy="${f(car[1])}" r="8" fill="#F2C94C" stroke="#000" stroke-width="2"/>`;
+  return g;
+}
+function chips(sectors, x, y, w, h, gap) {
+  let g = '';
+  sectors.forEach((d, i) => {
+    const xx = x + i * (w + gap);
+    if (d == null) { g += `<rect x="${xx}" y="${y}" width="${w}" height="${h}" rx="6" fill="none" stroke="${STAT_DIM}" stroke-width="1.2"/>` + T(`S${i + 1}`, 'TW', 700, 36, STAT, xx + w / 2, y + h / 2); return; }   // a sector not yet run: its name only
+    const ahead = d < 0, col = ahead ? ROLE.go : ROLE.warning;
+    g += `<rect x="${xx}" y="${y}" width="${w}" height="${h}" rx="6" fill="none" stroke="${col}" stroke-opacity="0.55" stroke-width="1.5"/>`;
+    g += T(`S${i + 1} ${(d < 0 ? '−' : '+') + Math.abs(d).toFixed(1)}`, 'SC', 700, 32, ahead ? '#B4FFC0' : '#FFB3BA', xx + w / 2, y + h / 2, 'middle', TAB);   // one live string
+  });
+  return g;
+}
+function pedal(label, v, x, y, w, col) {
+  return T(label, 'TW', 700, 35, STAT, x, y, 'start') + `<rect x="${x + 96}" y="${y - 4}" width="${w}" height="8" rx="4" fill="#10141C"/><rect x="${x + 96}" y="${y - 4}" width="${f(w * v)}" height="8" rx="4" fill="${col}"/>`;
+}
+const lapStr = s => s.lap == null ? '--:--.-' : s.lap;
+
+// ---------- views ----------
+function cockpit(s, p) {
+  let g = `<defs><mask id="mapM"><rect x="2300" y="1896" width="310" height="156" fill="url(#mapVig)"/></mask></defs>`;
+  const st = revState(s.rpm), plinth = st === 'shift' || st === 'limiter';
+  g += wing(-1, 1606, 1548, 2010, 24, 70) + wing(1, 2234, 1548, 2010, 24, 70);
+  g += tunnel(1920, 1842, [190, 230, 270]);
+  g += floor(s, 1920, 1846, 2062, 222, 370, 2024);
+  g += horizon(s.rpm, s.phaseOn !== false, 1920, 1830, 196, 26, 14, 2062, 370, true);
+  g += speed(1920, 1558, 50, s.speed, 1602, 250);
+  g += gear(1920, 1724, 148, s.gear, 2018, 1664, 30, plinth);
+  // left: G-Force
+  g += gtarget(s, p, 1418, 1800, 100, 50, 1984, true, 1570);
+  g += T('Power', 'TW', 700, 33, STAT, 1262, 2024, 'start') + T(s.power, 'SC', 700, 36, '#E6E8EB', 1440, 2024, 'end', TAB) + T('hp', 'TW', 700, 20, STAT, 1448, 2026, 'start');
+  g += pedal('Gas', s.thr, 1262, 2056, 34, '#C9CED6') + pedal('Brake', s.brk, 1404, 2056, 40, ROLE.warning);
+  // right: timing column; before a closed lap it is the acceleration timers (verified fields only) and the TRAIL
+  if (s.lapNo == null) {
+    g += T('Timers', 'TW', 700, 36, STAT, 2262, 1572, 'start') + `<path d="M2262 1598H2600" stroke="url(#rule)" stroke-width="2"/>`;
+    [['0–60 mph', 1650], ['¼ mile', 1712], ['60–0 brake', 1774]].forEach(([l, y]) => { g += T(l, 'TW', 700, 36, STAT, 2262, y, 'start') + T('Ready', 'SC', 700, 40, '#E9ECF0', 2604, y, 'end'); });
+    g += map(s, p, 2300, 1896, 310, 156);
+    return g;
+  }
+  g += T(`Lap ${s.lapNo}`, 'TW', 700, 36, STAT, 2262, 1572, 'start') + `<path d="M2262 1598H2600" stroke="url(#rule)" stroke-width="2"/>`;
+  g += T(lapStr(s), 'SC', 700, 60, '#E9ECF0', 2604, 1640, 'end', TAB);
+  g += deltaBox(s.delta, 2364, 1678, 240, 80, 54);
+  if (s.delta == null && s.lapNo != null) g += T('no reference yet', 'TW', 700, 22, STAT, 2604, 1718, 'end');
+  g += T('Best', 'TW', 700, 36, STAT, 2262, 1786, 'start') + T(s.best || '--:--.-', 'SC', 600, 38, '#D5D9DE', 2604, 1786, 'end', TAB);
+  g += T('Last', 'TW', 700, 36, STAT, 2262, 1824, 'start') + T(s.last || '--:--.-', 'SC', 600, 38, '#D5D9DE', 2604, 1822, 'end', TAB);
+  g += chips(s.sectors, 2262, 1846, 108, 40, 9);
+  g += map(s, p, 2300, 1896, 310, 156);
+  return g;
+}
+function hood(s, p) {
+  let g = `<defs><mask id="mapM"><rect x="0" y="0" width="1" height="1"/></mask></defs>`;
+  const st = revState(s.rpm), plinth = st === 'shift' || st === 'limiter';
+  g += floor({ ...s, trail: true, k: 0, sheen: null, noPath: true }, 1920, 1802, 1838, 250, 330, -999);
+  g += horizon(s.rpm, s.phaseOn !== false, 1920, 1788, 220, 28, 14, 1838, 330, true);
+  g += speed(1920, 1566, 44, s.speed, 1600, 240);
+  g += gear(1920, 1712, 112, s.gear, 1994, 1664, 24, plinth);
+  g += deltaBar(s.delta, 1920, 1862, 500, 24, 40);
+  g += gtarget(s, p, 1250, 1720, 96, 40, 1888, false, 0);
+  g += T('Power', 'TW', 700, 33, STAT, 1120, 1924, 'start') + T(s.power, 'SC', 700, 34, '#E6E8EB', 1300, 1924, 'end', TAB) + T('hp', 'TW', 700, 20, STAT, 1308, 1926, 'start');
+  if (s.lapNo == null) {   // free roam: the acceleration timers, live status words only
+    g += T('Timers', 'TW', 700, 36, STAT, 2470, 1588, 'start') + `<path d="M2470 1612H2780" stroke="url(#rule)" stroke-width="2"/>`;
+    [['0–60 mph', 1664], ['¼ mile', 1724]].forEach(([l, y]) => { g += T(l, 'TW', 700, 36, STAT, 2470, y, 'start') + T('Ready', 'SC', 700, 40, '#E9ECF0', 2780, y, 'end'); });
+    return g;
+  }
+  g += T(`Lap ${s.lapNo}`, 'TW', 700, 36, STAT, 2470, 1588, 'start') + `<path d="M2470 1612H2780" stroke="url(#rule)" stroke-width="2"/>`;
+  g += T(lapStr(s), 'SC', 700, 58, '#E9ECF0', 2780, 1660, 'end', TAB);
+  g += T('Best', 'TW', 700, 36, STAT, 2470, 1730, 'start') + T(s.best, 'SC', 600, 38, '#D5D9DE', 2780, 1730, 'end', TAB);
+  g += T('Last', 'TW', 700, 36, STAT, 2470, 1774, 'start') + T(s.last, 'SC', 600, 38, '#D5D9DE', 2780, 1774, 'end', TAB);
+  return g;
+}
+
+const base = { scroll: 0, k: 0.8, slip: 0, lapNo: 2, lap: '0:58.7', delta: -1.1, best: '1:57.4', last: '1:58.9', sectors: [-0.4, -0.7, null], gx: 0.3, gy: -0.2, max: { fwd: 0.9, left: 1.3, right: 1.0 }, total: 0.4, mapPos: 5.4, ghostOff: -0.35, power: '312', thr: 0.45, brk: 0, sheen: 0.45, trail: false };
+const S = {
+  '01_idle':           { ...base, rpm: 900,  gear: 'N', speed: 0, power: '0', thr: 0, trail: true, k: 0, lapNo: null, lap: null, delta: null, best: null, last: null, sectors: [null, null, null], gx: 0, gy: 0, max: {}, total: 0.0, sheen: null },
+  '02_mid_cruise':     { ...base, rpm: 5200, gear: '4', speed: 118 },
+  '03_redline_strobe': { ...base, rpm: 8680, gear: '5', speed: 152, power: '502', thr: 1.0, k: 0.0, lap: '1:12.3', delta: 0.4, sectors: [-0.4, 0.6, null], gx: 0.0, gy: -0.45, total: 0.5, mapPos: 7.2, ghostOff: 0.3, sheen: 0.7 },
+  '04_drift_braking':  { ...base, rpm: 7100, gear: '3', speed: 74, power: '0', thr: 0, brk: 0.85, k: -2.2, slip: 14, lap: '1:31.8', delta: 0.3, sectors: [-0.4, 0.6, 0.1], gx: 0.9, gy: 1.0, max: { fwd: 1.0, left: 1.3, right: 0.9 }, total: 1.3, mapPos: 9.6, ghostOff: 0.25, sheen: 0.15 },
+};
+// stage frames (RL4, RL22): build-up 1-3, shift held under the limiter, limiter on and off
+const STG = {
+  'st1_build_075': { ...S['03_redline_strobe'], rpm: 6800, gear: '4', speed: 131, power: '420' },
+  'st2_build_085': { ...S['03_redline_strobe'], rpm: 7600, gear: '4', speed: 139, power: '462' },
+  'st3_build_093': { ...S['03_redline_strobe'], rpm: 8200, gear: '4', speed: 146, power: '488' },
+  'st4_shift':     { ...S['03_redline_strobe'], rpm: 8500, gear: '4', speed: 150, power: '498' },
+  'st5_limiter_on':  { ...S['03_redline_strobe'], phaseOn: true },
+  'st6_limiter_off': { ...S['03_redline_strobe'], phaseOn: false },
+};
+const css = [
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-ExtraBold.ttf');font-weight:800}`,
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-Bold.ttf');font-weight:700}`,
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:SA;src:url('file:///${FONTS}/saira/Saira[wdth,wght].ttf');font-weight:100 900}`,
+  `@font-face{font-family:TW;src:url('file:///${FONTS}/titillium-web/TitilliumWeb-Bold.ttf');font-weight:700}`,
+].join('');
+const page = svg => `<!doctype html><html><head><meta charset="utf-8"><style>${css}html,body{margin:0;background:#000;overflow:hidden}</style></head><body>${svg}</body></html>`;
+const wrap = (p, body, guide) => `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#000"/>${DEFS(p)}${body}${guide}</svg>`;
+const G_ON = !!process.env.GUIDE;
+const GUIDE_C = G_ON ? `<rect x="1200" y="1515" width="1440" height="560" fill="none" stroke="#2A2A2A" stroke-width="2" stroke-dasharray="12 10"/>` : '';
+const GUIDE_H = G_ON ? `<rect x="1040" y="1540" width="1760" height="400" fill="none" stroke="#2A2A2A" stroke-width="2" stroke-dasharray="12 10"/>` : '';
+const files = [];
+const put = (name, html) => { fs.writeFileSync(`${OUT}/${name}.html`, html); files.push(name); };
+for (const [k, s] of Object.entries(S)) { put(k, page(wrap(PAL.red, cockpit(s, PAL.red), GUIDE_C))); put(`hood_${k}`, page(wrap(PAL.red, hood(s, PAL.red), GUIDE_H))); }
+for (const [k, s] of Object.entries(STG)) { put(k, page(wrap(PAL.red, cockpit(s, PAL.red), GUIDE_C))); put(`hood_${k}`, page(wrap(PAL.red, hood(s, PAL.red), GUIDE_H))); }
+put('alt_blue_02_mid_cruise', page(wrap(PAL.blue, cockpit(S['02_mid_cruise'], PAL.blue), GUIDE_C)));
+// limiter hold sequence for the flash audit: 60 fps, 10 Hz strobe = 3 frames lit, 3 dark, lit first (RL9, RL13)
+if (process.env.SEQ) {
+  fs.mkdirSync(`${OUT}/seq_limiter`, { recursive: true });
+  for (let i = 0; i < 30; i++) { const on = Math.floor(i / 3) % 2 === 0; fs.writeFileSync(`${OUT}/seq_limiter/frame_${String(i).padStart(3, '0')}.html`, page(wrap(PAL.red, cockpit({ ...S['03_redline_strobe'], phaseOn: on }, PAL.red), ''))); }
+}
+fs.writeFileSync(`${OUT}/files.txt`, files.join('\n'));
+console.log('ok', files.length, 'stages', STAGES.map(Math.round).join('/'), 'shift', Math.round(SHIFT), 'limiter-in', Math.round(ON_LIMIT));

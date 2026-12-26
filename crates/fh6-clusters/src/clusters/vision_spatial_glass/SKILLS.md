@@ -54,7 +54,7 @@ Values are those in `mod.rs` on `main` unless marked "proposal".
 | Warp ring | gear change | from the first ring clear of the pane to ring 15 in 0.22 s | one ring | built; off with reduced flash |
 | Streaks, clouds | speed | a rail in 1.3 s at 40 m/s, clouds 0.4 px/s per m/s; backwards in R; still in a pause and with reduced flash | light on the four corner rails | built; at a glance nobody can say what they mean (F8): item 1 |
 | Shift | `shift_rpm` | on the exact frame, off 120 rpm below; ring 15 is 12 px wide on that frame, and the other rings dim over 0.25 s (proposal) | ring 15, but for its dark piece | built on the blade: item 1 moves it |
-| Limiter light | `on_limiter` and the driver's limiter style (`FrameInput::limiter_style` on `claude/limiter-style`) | Strobe: 10 Hz, lit on its first frame. Breath: 2 Hz, 40% deep. Steady: lit | the dark piece of ring 15's top run, above the gear, now white-hot, at most 42 px with its glow; ring 15's steady look reads `sig.limiter_held` | on `main` all 15 pods strobe: item 1 |
+| Limiter light | `on_limiter` and the driver's limiter style (`FrameInput::limiter_style`) | Strobe: 10 Hz, lit on its first frame. Breath: 2 Hz, 40% deep. Steady: lit | the dark piece of ring 15's top run, above the gear, now white-hot, at most 42 px with its glow; ring 15's steady look reads `sig.limiter_held` | on `main` the blade's middle pod carries it and the rest hold red (`common::shift::LimiterLamps`, PR 231): item 1 moves it |
 | Floor light | throttle, brake | smoothed over 0.15 s and 0.08 s | glow under the pane | built |
 | Brake arcs | brake | three steps, no fade | arcs under the puck | built |
 | Showing | race on | 200 ms, back to front; hides in one frame | glass thickness | built |

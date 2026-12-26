@@ -86,6 +86,39 @@ No wgpu validation error or warning appeared in either run or in the kit's GPU t
 3. **The driving position is cheap.** Its five rendered layers, the rim pass, the fan and the legend together cost about 0.1 ms (12 with everything else off: 0.895 ms against 1.006 with only the pools off).
 4. **A longer warm-up for the first timed state.** The carousel's early 1.66 ms reading was the laptop GPU still clocking up after 100 frames; with 600 it reads 1.2 ms.
 
+### A step of the Cluster card (2026-12-22)
+
+The live app on the PC, the card to itself, `--demo --open-osd`: the D-pad held for 3.1 s twice, then 11 taps every 0.8 s twice, through the eleven shipped dashes. The scripts, the logs and their readers are in `D:\FH6\osd\bench\card-step-2026-12-22\`. A frame is long when the render thread worked on it for more than one refresh (8.33 ms).
+
+| | Before: the dash is built in the step's own frame (`37c59e99`) | Since #218: the name first, the dash after |
+|---|---|---|
+| Held | A dash seen for the first time: 193 to 916 ms, and its name came with it. Seen before: in time | Name and count in the step's own frame: 8 of 10 steps in time, two late by 132 and 244 ms. The live dash 15 to 25 ms after its name. The picture beside it, first time only: 243 to 1222 ms |
+| Tapped | First time: 259 to 976 ms. Seen before: in time, two frames of 9 and 12 ms | Name and count in the step's own frame: 20 of 22 steps in time, two late by 83 and 104 ms. The live dash 3 to 17 ms after its name. The picture beside it, first time only: 162 to 749 ms. Every tap counted |
+
+The two late names are VisionSpatialGlass and AmgMbuxSupersport, on their first visit only. No dash is built in those frames, and drawing, submitting and presenting never took more than 9 ms in either run, so what is left is most likely the letters of a font face that the dash's middle picture is the first to use: `Kit::render` makes them before the frame goes out. Building itself is as long as before: files are read and decoded on the render thread. A second visit is in time, because the kit keeps every picture it has loaded. #245 ends both, below.
+
+### First visits beside the frames (2026-12-22)
+
+Since #245 threads read and decode a dash's pictures and make its letters, and the dash before stays live until the new one is complete (`docs/design/OSD.md`, `docs/kit/README.md`). A program without a window timed it, with the card to itself: the real menu and the app's own way of turning to a dash, 120 frames a second on a raised thread like the app's, from the pad to the submit. A new kit for each table, so every dash is a first visit. Other programs kept the PC's processors at 100 % the whole time. Each cell: the smallest, the middle and the largest of the eleven shipped dashes, in ms.
+
+| | Before: the dash is loaded in a frame | Since #245 |
+|---|---|---|
+| Menu, a tap when the dash before is complete: the longest frame until the next tap | 2 / 352 / 961 | 2 / 4 / 34 |
+| the live dash follows its name after | 10 / 11 / 17 | 10 / 11 / 46 |
+| Menu, held, a dash every 0.3 s: the longest frame until the next dash | 2 / 475 / 1396 | 2 / 4 / 15 |
+| Road, a camera change to another dash: the longest frame | 68 / 693 / 1730 | 3 / 4 / 14 |
+| the new dash stands in its window after (until then the blocker alone) | 68 / 693 / 1730 | 76 / 176 / 1109 |
+| Road, another car: the longest frame | 75 / 418 / 1576 | 2 / 4 / 15 |
+| the new dash is there after (until then the dash before goes on) | 75 / 418 / 1576 | 151 / 464 / 2210 |
+
+In the menu a step to the right loads the dash that comes into the card on the right, and the card's first three are loaded before it opens for the first time: hence the short steps at the end of the round, in both columns. With nothing to load, a frame of the menu takes 1.5 ms in both (p50; p99 2.1 to 2.2 ms before, 3.2 to 3.7 since).
+
+What is left is one long frame in 3 to 4 of the 11 steps in the menu (12 to 15 ms, and 34 at PorscheAnalog) and in 2 of 11 on the road (PorscheAnalog and LiquidGlass, 10 to 15 ms).
+
+The threads run at the usual priority. Timed with the same eleven camera changes, right after each other: below it a dash took 51 / 632 / 9206 ms to come, at the usual one 44 / 118 / 925. The longest frames were 2 / 7 / 19 and 3 / 3 / 14 ms, so the lower one spares the frames nothing.
+
+The program, its logs and the load beside them are in `D:\FH6\osd\bench\first-visit-2026-12-22\`.
+
 ### Reproduce
 
 ```
@@ -95,7 +128,7 @@ target/release/fh6-stand-in.exe                          # separate terminal
 target/release/FH6_WheelDash.exe --demo --open-osd --game-process fh6-stand-in.exe --config <copy of data/config.json> --bench-seconds 12 [--pad-script <file>]
 ```
 
-The pad timeline starts at process start and the render loop about 6 s later, so a script that switches tabs presses RB at 7.4 s or later (`0 0 / 7400 0x0200 / 7500 0` for the first tab to the right).
+The pad timeline starts at process start, the render loop only when the fonts are loaded: 7 s later on a quiet PC, 16 to 23 s on a busy one (2026-12-22). So let the first press come at 45 s (`0 0 / 45000 0x0200 / 45100 0` for the first tab to the right) and read in the log when the OSD opened.
 
 # Phase 9 (the OSD before the rebuild)
 

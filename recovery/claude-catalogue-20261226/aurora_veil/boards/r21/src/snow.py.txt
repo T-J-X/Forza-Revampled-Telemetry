@@ -1,0 +1,27 @@
+import numpy as np, sys, time
+src_,out,seed,TH=sys.argv[1],sys.argv[2],int(sys.argv[3]),float(sys.argv[4]); sys.argv=['x',str(seed),out]
+src=open('lem2.py').read().split('h=None')[0].replace("seed=int(sys.argv[1]) if len(sys.argv)>1 else 320101","seed=%d"%seed); exec(src)
+def smooth(t): t=np.clip(t,0,1); return t*t*(3-2*t)
+z_=np.load(src_); h=z_['h']; shore=z_['shore']; x=(np.arange(h.shape[1])+.5)-800; y=(np.arange(h.shape[0])+.5); X,Y=np.meshgrid(x,y)
+st=1.0; h=h*(128/h.max())
+def blur(a,r):
+    a=a.astype(np.float32)
+    for ax in (0,1):
+        for _ in range(3):
+            c=np.cumsum(np.pad(a,[(r+1,r) if i==ax else (0,0) for i in (0,1)],mode='edge'),axis=ax,dtype=np.float64); n=a.shape[ax]
+            a=((np.take(c,np.arange(2*r+1,2*r+1+n),ax)-np.take(c,np.arange(n),ax))/(2*r+1)).astype(np.float32)
+    return a
+def slope(a): gy,gx=np.gradient(a,st); return np.hypot(gx,gy)
+sl1=slope(blur(h,1)); steep=smooth((sl1-.55)/.45)
+bed=h+.13*X+11*fbm(X/70,Y/70,3,seed+301)+3*fbm(X/14,Y/14,3,seed+302); band=np.abs(((bed/9.5)%1)-.5)*2
+rock=h+steep*((band-.5)*1.1+(fbm(X/7,Y/9+h/6,4,seed+311)-.5)*4.6+(fbm(X/2.6,Y/3+h/2.4,3,seed+321)-.5)*1.6)
+gy,gx=np.gradient(blur(h,4),st); sl=slope(blur(h,2)); hollow=np.clip((blur(h,9)-h)/2.2,-1,1); lee=np.clip((gx*.8-gy*.2),-1,1)
+q=(TH-sl)/.24+hollow*1.0+lee*.55+(fbm(X/22,Y/22,3,seed+401)-.5)*1.7+(fbm(X/5.5,Y/5.5+h/9,4,seed+411)-.5)*2.6+(band-.5)*.7*steep
+cover=smooth(q*.5+.5); top=blur(np.maximum(rock,h)*cover+rock*(1-cover),2)
+surf=np.maximum(rock,top+1.5*cover-.45)*cover+rock*(1-cover)
+snow=np.clip(np.clip((surf-rock)/.5,0,1)*1.2-.1,0,1)*np.clip(cover*1.7-.25,0,1)
+surf=surf+snow*(fbm(X/9+Y/30,Y/4,3,seed+451)-.5)*.28
+lake=(shore<=.02)
+surf=np.where(lake,0,np.maximum(surf,.05)); snow=np.where(lake,0,snow)
+print('rock share of steep land %.2f'%(1-(snow>.5)[(shore>.9)&(sl>.35)].mean()),round(time.time()-t0,1),'s')
+np.savez(out,h=h.astype(np.float32),hs=surf.astype(np.float32),snow=snow.astype(np.float32),shore=shore,lake=lake,step=st)

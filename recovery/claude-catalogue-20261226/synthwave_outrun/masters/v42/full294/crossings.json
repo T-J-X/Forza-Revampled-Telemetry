@@ -1,0 +1,86 @@
+{
+ "cockpit_shift": {
+  "count": 51,
+  "oldOutside": 102,
+  "newOutside": 0,
+  "endError": 0.004641139005605075,
+  "oldMax": 5.9999999022881605
+ },
+ "cockpit_early": {
+  "count": 51,
+  "oldOutside": 102,
+  "newOutside": 0,
+  "endError": 0.004641139005605075,
+  "oldMax": 5.9999999022881605
+ },
+ "cockpit_limiter": {
+  "count": 51,
+  "oldOutside": 102,
+  "newOutside": 0,
+  "endError": 0.004641139005605075,
+  "oldMax": 5.9999999022881605
+ },
+ "cockpit_limiter_off": {
+  "count": 51,
+  "oldOutside": 102,
+  "newOutside": 0,
+  "endError": 0.004641139005605075,
+  "oldMax": 5.9999999022881605
+ },
+ "hood_shift": {
+  "count": 47,
+  "oldOutside": 175,
+  "newOutside": 0,
+  "endError": 0.004917748079594714,
+  "oldMax": 5.960236527460949
+ },
+ "hood_early": {
+  "count": 47,
+  "oldOutside": 175,
+  "newOutside": 0,
+  "endError": 0.004917748079594714,
+  "oldMax": 5.960236527460949
+ },
+ "hood_limiter": {
+  "count": 47,
+  "oldOutside": 175,
+  "newOutside": 0,
+  "endError": 0.004917748079594714,
+  "oldMax": 5.960236527460949
+ },
+ "hood_limiter_off": {
+  "count": 47,
+  "oldOutside": 175,
+  "newOutside": 0,
+  "endError": 0.004917748079594714,
+  "oldMax": 5.960236527460949
+ },
+ "compact_shift": {
+  "count": 51,
+  "oldOutside": 634,
+  "newOutside": 0,
+  "endError": 0.004848135107520914,
+  "oldMax": 12.234416780385821
+ },
+ "compact_early": {
+  "count": 51,
+  "oldOutside": 634,
+  "newOutside": 0,
+  "endError": 0.004848135107520914,
+  "oldMax": 12.234416780385821
+ },
+ "compact_limiter": {
+  "count": 51,
+  "oldOutside": 634,
+  "newOutside": 0,
+  "endError": 0.004848135107520914,
+  "oldMax": 12.234416780385821
+ },
+ "compact_limiter_off": {
+  "count": 51,
+  "oldOutside": 634,
+  "newOutside": 0,
+  "endError": 0.004848135107520914,
+  "oldMax": 12.234416780385821
+ }
+}

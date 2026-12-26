@@ -1,0 +1,21 @@
+import fs from 'node:fs';
+let t = fs.readFileSync('gen5.mjs', 'utf8');
+const rep = (a, b) => { if (!t.includes(a)) throw new Error('missing: ' + a.slice(0, 90)); t = t.replace(a, () => b); };
+rep("K = { cap: 112, gear: 240, gy: 84, compact: true };", "K = { cap: 106, gear: 240, gy: 84, compact: true };");
+rep("    if (process.env.NUMS) console.log(q, 'centre r', lo.toFixed(1), 'cap', ink.h.toFixed(1), 'width', ink.w.toFixed(1), 'x', f(x), 'y', f(c[1] * lo));\n", "    if (st.id) (ZONES[(K.compact ? 'c_' : '') + st.id] ??= {})[q] = [c[0] * lo, c[1] * lo, ink.w, ink.h].map(v => +v.toFixed(1));\n");
+rep("const glyphs = outlines(", "const ZONES = {};   // where each numeral's ink stands: the glance checks read it\nconst glyphs = outlines(");
+rep("console.log('ok');", "{ const zf = `${OUT}/check/zones.json`; if (fs.existsSync(`${OUT}/check`)) fs.writeFileSync(zf, JSON.stringify({ ...(fs.existsSync(zf) ? JSON.parse(fs.readFileSync(zf, 'utf8')) : {}), ...ZONES })); }\nconsole.log('ok');");
+fs.writeFileSync('gen5.mjs', t);
+let g = fs.readFileSync('glance.sh', 'utf8');
+g = g.replace(/if \[ "\$s" = 07_t50_scale \][\s\S]*?; fi\n/, `if [ "\${s:0:2}" = 07 ]; then D="--zone redzone:1980,1582,52,50:3"; else D="--zone redzone:2008,1598,52,48:3"; fi\nD="$D $(node zones.mjs "\${s%_D[IA]*}" full)"\n`);
+g = g.replace('for s in "$@"; do', 'cd "$(dirname "$0")"; for s in "$@"; do');
+fs.writeFileSync('glance.sh', g);
+fs.writeFileSync('zones.mjs', `// zones.mjs <state> full|gtr: glance zones for every numeral, from where gen5 drew it
+import fs from 'node:fs';
+const [s, how] = process.argv.slice(2), z = JSON.parse(fs.readFileSync('check/zones.json', 'utf8'))[(how === 'gtr' ? 'c_' : '') + s], k = how === 'gtr' ? 526 / 1200 : 1, cx = 1920, cy = how === 'gtr' ? 1500 + 270 * k : 1785, pad = how === 'gtr' ? 5 : 8;
+console.log(Object.entries(z).map(([q, [x, y, w, h]]) => '--zone n' + q + ':' + [cx + x * k - w * k / 2 - pad, cy + y * k - h * k / 2 - pad, w * k + 2 * pad, h * k + 2 * pad].map(v => Math.round(v)).join(',') + ':2.5').join(' '));
+`);
+let r = fs.readFileSync('runall.sh', 'utf8');
+r = r.replace(/for s in 02_mid_cruise 05_limiter; do echo "== compact at GT-R 0\.438x, \$s";[\s\S]*?done > check\/compact_glance\.txt/, `for s in 02_mid_cruise 04_shift 05_limiter 07_t50_scale; do echo "== compact at GT-R 0.438x, $s"; "$VR" glance "$W/c_gtr4k_\${s}.png" --zone gear:1888,1574,64,90:7 --zone speed:1677,1584,113,60:4.5 --zone power:2054,1592,108,52:4.5 $(node zones.mjs $s gtr) --out "$W/check/c_\${s}" 2>&1 | grep "^zone [a-z0-9]* " | sed -E "s#at .*: bright#bright#; s#, needs #  needs #"; done > check/compact_glance.txt`);
+r = r.replace('node gtr_glance.mjs 02_mid_cruise 05_limiter;', 'node gtr_glance.mjs 02_mid_cruise 04_shift 05_limiter 07_t50_scale;');
+fs.writeFileSync('runall.sh', r);

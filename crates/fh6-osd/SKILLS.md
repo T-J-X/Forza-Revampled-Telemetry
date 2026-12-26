@@ -10,7 +10,7 @@ The skill table of the root [SKILLS.md](../../SKILLS.md) applies. This file hold
 | 2. Board | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate` | Penpot page `09 · OSD next`, with a seat from `gpu-lock take --lane penpot`. Refine it in several passes until it reads as finished. Then ask Lead · Design: a request file in `D:\FH6\orchestrators\reviewers\requests\` and a row in `mail\lead-design.md` |
 | 3. Textures, 4. Blender | `comfyui-hero-textures`, `blender-hero-assets`, [film-grade-hardware](../../.claude/skills/film-grade-hardware/SKILL.md) | Only the driving position uses them today. Tools · Asset check passes a new render before a board or code uses it |
 | 5. Motion | [instrument-motion](../../.claude/skills/instrument-motion/SKILL.md), `driver-glance-and-motion-audit` | Springs come from the tokens. A new stretch, light or colour change turns off with the Breath and Steady limiter styles (`LimiterStyle::reduced_flash`), as the built ones do |
-| 6. Code | `rust-best-practices`, `rust-skills`, `rust-testing` | New rows go in `model.rs`, holds and repeats in `nav.rs`, new motion in `anim.rs`, drawing in `draw.rs`. A hold or a repeat gets a unit test with the clock passed in |
+| 6. Code | `rust-best-practices`, `rust-skills`, `rust-testing` | New rows go in `model.rs`, holds and repeats in `hold.rs`, new motion in `anim.rs`, drawing in `draw.rs`. A hold or a repeat gets a unit test with the clock passed in |
 | 7. Review | `fh6-visual-review`, the agent `cold-reviewer`, `design:design-critique`, `design:accessibility-review`, `optical-oled-physics-audit` | Each once per round, on 1:1 tiles, over black and over the game picture in `D:\FH6\osd\standin\` |
 | 8. Merge | Root AGENTS.md rule 16 | Push on the coordinator's word, in the order of `D:\FH6\orchestrators\MERGE-ORDER.md`. The OSD has no goldens of its own. The dashes' goldens run on GitHub, or twice on lavapipe in WSL ([docs/goldens.md](../../docs/goldens.md)), then the P6 post |
 
@@ -35,6 +35,7 @@ All live. The springs are the tokens' `fast`, `default` and `expressive` (`data/
 | Movement | Driven by | Model and constants | Status |
 |---|---|---|---|
 | Open | The held button | The glass grows from nothing in 200 ms, the column slides 64 px, the dash glides to x 1190 on `default`. Closing takes one frame | Built |
+| Held slider | D-pad left, right, held | Speed climbs smoothly from 10 steps a second to 45 % of the range a second in 0.6 s (`hold.rs`); stands 0.3 s on its default mark when it comes to it | Built (#218) |
 | Focused row; tab underline; keyboard focus | D-pad; LB, RB | Leading edge on `fast`, trailing edge on `expressive`, so the light stretches and settles, on the keyboard on all four edges of the glass cap. The rows scroll on `default` and crossfade in 150 ms from tab to tab | Built |
 | Change light; breathing light | A new value; the live dash's revs | `default`, held 0.18 s after the last step; luminance 0.15 to 0.19 on `default`, turning to the shift colour at the shift point, held 0.25 s, but never on the Limiter light row | Built; the breathing as a prototype, TJX's answer is not on file |
 | Glass highlights | The height of the focused row | The key light leans by up to 0.07 rad | Built |
@@ -44,7 +45,7 @@ All live. The springs are the tokens' `fast`, `default` and `expressive` (`data/
 | Hold bar; text cursor; notice, such as "Name saved" | The held new button; the open keyboard; the end of an action | Fills in 1 s; blinks 1.6 times a second, on for 55% of it, also with the Breath and Steady styles; shown for 2.2 s, on and off in one frame | Built, flat; built; static |
 | Idle dim | 3 minutes without an allowed button | Falls at 0.9 a second to `OledDimmerMinAlpha`; an allowed button brings the light back in one frame | Built, in `fh6-core` |
 | Held limiter | The Limiter light row has focus; Left or Right | `dyno.rs`: up in 0.9 s, on the limiter 1.6 s (16 whole flashes, ending in the dark half of the last), back in 0.5 s; a press shows the new light on the next frame; three rounds without a press, then the sweep | Built (#184) |
-| Carousel step; slider knob, switch knob, number beside the dash; key press on the keyboard | D-pad left, right; a new value; RB | None: the three cards swap in one frame, and the new live dash is built in that same frame; each knob and number jumps to its value; the key does not answer | Static |
+| Carousel step; slider knob, switch knob, number beside the dash; key press on the keyboard | D-pad left, right; a new value; RB | None: the name, the count and the three cards swap in one frame, the live dash follows in the next, and a picture that is missing after that; each knob and number jumps to its value; the key does not answer | Static |
 
 ## Numbers
 
@@ -52,21 +53,21 @@ Worked out on 2026-12-22 from the code at `9353666c` and the render `D:\FH6\osd\
 
 | Text | Cap | At 1 m | At 2.2 m | At 3 m | At 3 m, 130 % |
 |---|---|---|---|---|---|
-| Legend of the driving position | 26 px | 28 | 13 | 9 | 12 |
-| Tabs, hints, help, headings | 34 px (48 px from ascender to descender) | 37 | 17 | 12 | 16 |
+| Tabs, hints, help, headings, the driving position's legend | 34 px (48 px from ascender to descender) | 37 | 17 | 12 | 16 |
 | Labels and values | 42 px | 46 | 21 | 15 | 20 |
 | Focused row | 46 px | 50 | 23 | 17 | 22 |
 | The value beside the dash | 84 px | 92 | 42 | 31 | 40 |
 
 | Thing | Number today |
 |---|---|
-| Held D-pad (`nav.rs`) | First repeat after 280 ms, then every 65 ms, every 25 ms from 900 ms. A slider takes 4 steps a time from 1.2 s and 10 from 2.5 s, but the longest slider, Hue, is at its end after 2.2 s |
-| Let go 250 ms after the middle | Lands on the far end: the three FOV rows, Saturation, Brightness, Cluster scale, Blocker width and height, Edge feather, Steering column gap. Hue lands at 73 %, Seat height at 79 % |
-| Choice, switch and action rows; LB on the keyboard | One press, one step; holding does nothing more |
-| Focus light | Front edge 90 % there after 92 ms, back edge after 153, the list's scroll after 129 |
-| Presses to the farthest row from a fresh start | Cluster 6 (13 rows), Colour 4, Type & logo 4, Fit & camera 10 (17 rows), Controls 3. The first and last row of a tab are one press apart. TJX on the keyboard takes 17 |
-| Eye angle at 1 m | From a value in the column to the live dash 44 degrees, from the large value above the dash 16, from the Cluster card to the header's name 45 |
-| Outer 5% | 192 px at the sides, 108 at top and bottom. Lit pixels start 160 px in on the left (header), 109 on the right (scroll bar), 178 at the top and 116 at the bottom |
+| Held D-pad (`hold.rs`, #218) | First repeat after 280 ms. Then a row or a key every 100 ms, a dash of the Cluster card or a typeface every 300 ms, a slider 45 % of its range a second. A slider goes from end to end in 2.3 to 3.0 s |
+| Let go 250 ms after the middle | Every one of the 23 sliders stands at 62.5 % at most, at 60 and at 120 frames a second (a test in `nav.rs`). Before #218, 11 stood at the far end |
+| The other choice rows, switches and actions | One press, one step; holding does nothing more |
+| LB on the keyboard | One letter at once, then one every 100 ms from 400 ms on (`BACK_DELAY`) |
+| Focus light | Front edge 90 % there after 92 ms, back edge after 153, the list's scroll after 129. Down a held list the front edge has come 93 % of the way to a row when the focus goes on (a test in `draw.rs` asks for 90) |
+| Presses to the farthest row from a fresh start, which opens on the Cluster card | Cluster 5, or 6 with twelve rows; Fit 6 with a plate, 7 with the Dome; Colour 5, Type & logo 5, Camera 5, Controls 4. Tabs and rows wrap, so the first and last row of a tab are one press apart. TJX on the keyboard takes 17 |
+| Eye angle at 1 m | From a value in the column to the live dash 44 degrees, from the large value above the dash 16, from the Cluster card to the header 45, so the card carries the name |
+| Outer 5% | 192 px at the sides, 108 at top and bottom. Lit pixels start 192 px in on the left (header), 109 on the right (scroll bar), 178 at the top and 116 at the bottom |
 | Opening | 400 ms of holding, up to 8 ms until the pad is read, 200 ms until the menu is fully lit |
 
 ## Reuse
@@ -92,8 +93,8 @@ gpu-lock run --thread T --job "osd assets" --minutes 60 -- cargo run --release -
 ```
 
 - `--backdrop` writes each state twice: `<state>.png` over black and `<state>_over_game.png`. Both are opaque, so `glance --over` refuses them. Until TJX's picture exists, the game picture is `D:\FH6\osd\standin\STAND-IN_cockpit_with_wheel_4k.png`.
-- `--osd-state 30_revs_manual_shift` in place of `--osd` renders one state; `--no-timing`, `--car ORDINAL`, `--logo-zone Brand|Name|Both` and `--no-assets` also apply. The state names are in `tools/preview-export/src/osd.rs`.
+- `--osd-state 30_revs_manual_shift` in place of `--osd` renders one state; `--no-timing`, `--car ORDINAL`, `--logo-zone Brand|Name|Both|TJX` and `--no-assets` also apply. Without `--car` and `--logo-zone` the live dash shows TJX's own logo, and Logo shows says so. The state names are in `tools/preview-export/src/osd.rs`.
 - A live run draws on TJX's screen, so tell TJX first. The OSD saves its edits there, so always pass a copy of the config. Without `--bench-out` the bench overwrites `docs/perf/engine.md`.
-- `--pad-script <file>` presses the buttons for you; its clock starts about 6 s before the first frame ([docs/perf/osd.md](../../docs/perf/osd.md)). The one script in the repo, `docs/handover-shots/phase9-osd-tour.pad` (2026-11-23), opens the OSD itself, so leave out `--open-osd`. Its steps no longer match the rows: the first step down now lands on Category, not on the carousel.
+- `--pad-script <file>` presses the buttons for you; its clock starts when the pad is made, before the app's shaders are built, which took 7 to 28 s ([TASK.md](TASK.md), item 14), so let the first press come at 45 s ([docs/perf/osd.md](../../docs/perf/osd.md)). The two scripts of the Cluster card, held and tapped, are in `D:\FH6\osd\bench\card-step-2026-12-22\` with the readers of their logs. The one script in the repo, `docs/handover-shots/phase9-osd-tour.pad` (2026-11-23), opens the OSD itself, so leave out `--open-osd`. Its steps no longer match the rows: the first step down now lands on Category, not on the carousel.
 - The recipe and the ledger still print `--lane cloud`; leave it out (closed 2026-12-08). `--masters osd` copies to `D:\FH6\shared\osd\masters\`; move the files to the OSD's own `D:\FH6\osd\masters\`.
 - In Penpot, look shapes up through `currentPage`; `findShapeById` hangs the plugin.

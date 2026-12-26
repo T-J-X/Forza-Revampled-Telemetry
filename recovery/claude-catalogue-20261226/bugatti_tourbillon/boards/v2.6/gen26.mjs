@@ -1,0 +1,161 @@
+// BugattiTourbillon board v2.6 (R0 HOLD on RL4: limiter on-phase white-hot + inlay full; from gen25 v2.5b)
+// BugattiTourbillon board v2 generator (fix round on orch-reviewers' findings of 2026-12-01).
+// Changes from v1.1: gear leads the window (cap >= 57 px); hands told apart (speed: dark stem + lume beyond 0.70R;
+// rpm: 0.60R + accent tip); jewel strip in the rev track (16 px, smoked until lit); housing fits 1515..2075;
+// dark flats with bright chamfers; four wheels, racks and pinions; torque scale; raised rev ring; no CHARGE arc.
+import fs from 'node:fs';
+const OUT = process.argv[2], FONTS = process.argv[3];
+const W = 1000, CX = 1920, TOP = 1515 + 24;
+const R = 0.21 * W, CY = TOP + 0.22 * W, SY = CY + 0.14 * W;
+const L = { x: CX - 0.35 * W, y: SY, r: 0.14 * W }, Rt = { x: CX + 0.35 * W, y: SY, r: 0.135 * W };
+const C = { face: '#08090B', chap: '#1E2024', revring: '#2C2F34', ink: '#F4ECD8', inkCool: '#CFCFCB', revnum: '#A4AAB0', red: '#E0262C', ruby: '#B4204C', rubyHi: '#E0507A', accent: '#E6B450', lume: '#F4ECD8' };
+const rad = d => d * Math.PI / 180, f = n => n.toFixed(1);
+const P = (cx, cy, r, deg) => [cx + r * Math.sin(rad(deg)), cy - r * Math.cos(rad(deg))];
+const arc = (cx, cy, r, a0, a1) => { const [x0, y0] = P(cx, cy, r, a0), [x1, y1] = P(cx, cy, r, a1); return `M${f(x0)} ${f(y0)} A${f(r)} ${f(r)} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} 1 ${f(x1)} ${f(y1)}`; };
+const tick = (cx, cy, r0, r1, a, w, col, op = 1) => { const [x0, y0] = P(cx, cy, r0, a), [x1, y1] = P(cx, cy, r1, a); return `<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}" stroke="${col}" stroke-width="${w}" stroke-opacity="${op}"/>`; };
+const T = (str, x, y, size, o = {}) => `<text x="${f(x)}" y="${f(y)}" font-family="${o.font || 'Barlow Semi Condensed'}" font-weight="${o.w || 600}" font-size="${f(size)}" fill="${o.c || C.ink}" fill-opacity="${o.op ?? 1}" text-anchor="${o.a || 'middle'}" letter-spacing="${o.ls || 0}"${o.rot ? ` transform="rotate(${f(o.rot)} ${f(x)} ${f(y)})"` : ''}${o.glow ? ` style="filter:drop-shadow(0 0 4px rgba(244,226,190,0.45))"` : ''}>${str}</text>`;
+function wheel(cx, cy, r, z, rot, col = '#9AA0A7') {   // involute-like teeth, crossed spokes, jewel bearing
+  let d = '';
+  for (let i = 0; i < z; i++) { const a = rot + i * 360 / z, h = 360 / z; const p = [P(cx, cy, r - 1.5, a - h * 0.32), P(cx, cy, r + 2.5, a - h * 0.18), P(cx, cy, r + 2.5, a + h * 0.18), P(cx, cy, r - 1.5, a + h * 0.32)]; d += (i ? 'L' : 'M') + p.map(q => `${f(q[0])} ${f(q[1])}`).join(' L') + ' '; }
+  let s = `<path d="${d}Z" fill="${col}"/><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r * 0.78)}" fill="#0B0C0E"/><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r * 0.78)}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
+  for (let k = 0; k < 4; k++) s += tick(cx, cy, r * 0.18, r * 0.78, rot + 45 + k * 90, 3.5, col);
+  return s;
+}
+function jewel(x, y, r, mode, accent) {   // mode: 'ruby' | 'off' | 'lit'
+  const id = `j${Math.round(x)}_${Math.round(y)}`;
+  const st = mode === 'hot' ? ['#FFFFFF', '#FFE4EA', '#B4204C'] : mode === 'lit' ? ['#FFE6EE', accent, '#8A1030'] : mode === 'off' ? ['#3A1A22', '#1A080E', '#060203'] : [C.rubyHi, C.ruby, '#4A0A1E'];
+  return `<defs><radialGradient id="${id}" cx="0.38" cy="0.32" r="0.75"><stop offset="0" stop-color="${st[0]}"/><stop offset="0.45" stop-color="${st[1]}"/><stop offset="1" stop-color="${st[2]}"/></radialGradient></defs>` +
+    `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + (r < 4 ? 0.6 : 1.5))}" fill="${mode === 'ruby' ? '#8A8F96' : '#1C1D20'}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="url(#${id})"/>` + (mode === 'lit' ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.35)}" fill="${accent}" opacity="0.25"/>` : mode === 'hot' ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.6)}" fill="#FFE4EA" opacity="0.30"/>` : '');   // v2.6: limiter on-phase white-hot, ruby rim kept
+}
+function hand(cx, cy, len, tail, deg, w, tipFrom, tipCol, hair = true, tipW = null) {
+  const [x1, y1] = P(cx, cy, len, deg), [x0, y0] = P(cx, cy, -tail, deg), [tx, ty] = P(cx, cy, tipFrom, deg);
+  return `<line x1="${f(x0 + 3)}" y1="${f(y0 + 5)}" x2="${f(x1 + 3)}" y2="${f(y1 + 5)}" stroke="#000" stroke-width="${w + 3}" stroke-opacity="0.55" stroke-linecap="round"/>` +
+    `<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}" stroke="#3A3E44" stroke-width="${w}" stroke-linecap="round"/>` +
+    (hair ? `<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}" stroke="#B8BDC3" stroke-width="1.2" stroke-opacity="0.8"/>` : '') +
+    `<line x1="${f(tx)}" y1="${f(ty)}" x2="${f(x1)}" y2="${f(y1)}" stroke="${tipCol}" stroke-width="${f(tipW || w * 0.7)}" stroke-linecap="round"/>`;
+}
+function state(st) {
+  const accent = C.accent, light = -45 + 25 * st.glat;   // VirtualLight: -135° + 25° x gLat (CATALOG, Rules)
+  const [gx1, gy1] = P(0.5, 0.5, 0.5, light + 180), [gx2, gy2] = P(0.5, 0.5, 0.5, light);
+  let s = `<defs>
+<linearGradient id="cham" x1="${f(gx2)}" y1="${f(gy2)}" x2="${f(gx1)}" y2="${f(gy1)}"><stop offset="0" stop-color="#A9AFB5"/><stop offset="0.5" stop-color="#5E646B"/><stop offset="1" stop-color="#2E3237"/></linearGradient>
+<linearGradient id="flat" x1="${f(gx2)}" y1="${f(gy2)}" x2="${f(gx1)}" y2="${f(gy1)}"><stop offset="0" stop-color="#2A2D31"/><stop offset="1" stop-color="#121417"/></linearGradient>
+<radialGradient id="faceG" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#101215"/><stop offset="1" stop-color="${C.face}"/></radialGradient>
+<linearGradient id="tiG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5E646B"/><stop offset="0.5" stop-color="#4E535A"/><stop offset="1" stop-color="#2E3237"/></linearGradient>
+<linearGradient id="chaton" x1="${f(gx2)}" y1="${f(gy2)}" x2="${f(gx1)}" y2="${f(gy1)}"><stop offset="0" stop-color="#F2D79A"/><stop offset="0.5" stop-color="#B08A4A"/><stop offset="1" stop-color="#4A3418"/></linearGradient>
+<filter id="washBlur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+<path id="engr" d="${arc(L.x, L.y, L.r + 6.5, -105, -40)}"/><path id="engr2" d="${(() => { const r = L.r + 13, [x0, y0] = P(L.x, L.y, r, 165), [x1, y1] = P(L.x, L.y, r, 70); return `M${f(x0)} ${f(y0)} A${f(r)} ${f(r)} 0 0 0 ${f(x1)} ${f(y1)}`; })()}"/>
+</defs><rect width="3840" height="2160" fill="#000"/>`;
+  // housing: one union; a bright chamfer only round the outside (hull +4 under hull 0), dark brushed flats
+  const hull = pad => { const cR = R + 30 + pad, lR = L.r + 22 + pad, rR = Rt.r + 22 + pad;
+    return `<circle cx="${f(CX)}" cy="${f(CY)}" r="${f(cR)}"/><circle cx="${f(L.x)}" cy="${f(L.y)}" r="${f(lR)}"/><circle cx="${f(Rt.x)}" cy="${f(Rt.y)}" r="${f(rR)}"/>` +
+      `<path d="M${f(L.x)} ${f(L.y - lR)} C${f(L.x + 40)} ${f(CY - cR * 0.62)} ${f(CX - R * 0.9)} ${f(CY - cR)} ${f(CX)} ${f(CY - cR)} C${f(CX + R * 0.9)} ${f(CY - cR)} ${f(Rt.x - 40)} ${f(CY - cR * 0.62)} ${f(Rt.x)} ${f(Rt.y - rR)} L${f(Rt.x)} ${f(Rt.y + rR)} C${f(Rt.x - 140)} ${f(Rt.y + rR - 10)} ${f(CX + 150)} ${f(CY + cR - 6)} ${f(CX)} ${f(CY + cR + 4)} C${f(CX - 150)} ${f(CY + cR - 6)} ${f(L.x + 140)} ${f(L.y + lR - 10)} ${f(L.x)} ${f(L.y + lR)} Z"/>`; };
+  s += `<g fill="#000" opacity="0.7" transform="translate(0 12)">${hull(4)}</g><g fill="url(#cham)">${hull(4)}</g><g fill="url(#flat)">${hull(0)}</g>`;
+  const tri = pts => `<path d="M${pts.map(p => p.map(f).join(' ')).join(' L')} Z" fill="#000" stroke="url(#cham)" stroke-width="3.5" stroke-linejoin="round"/>`;
+  s += tri([[CX - R - 30, CY - R * 0.62], [CX - R - 108, CY - R * 0.18], [CX - R - 26, CY - R * 0.02]]) + tri([[CX + R + 30, CY - R * 0.62], [CX + R + 108, CY - R * 0.18], [CX + R + 26, CY - R * 0.02]]);
+  s += tri([[CX - R + 10, CY + R + 4], [CX - 0.6 * R, CY + 0.66 * R], [CX - 0.42 * R, CY + R + 16]]) + tri([[CX + R - 10, CY + R + 4], [CX + 0.6 * R, CY + 0.66 * R], [CX + 0.42 * R, CY + R + 16]]);
+  // ---- centre dial: stepped polished bezel (bright only at its edge)
+  s += `<circle cx="${f(CX)}" cy="${f(CY)}" r="${f(R + 12)}" fill="url(#cham)"/><circle cx="${f(CX)}" cy="${f(CY)}" r="${f(R + 8)}" fill="#1A1C1F"/><circle cx="${f(CX)}" cy="${f(CY)}" r="${f(R + 3)}" fill="none" stroke="#6A7077" stroke-width="1.5"/>`;
+  s += `<circle cx="${f(CX)}" cy="${f(CY)}" r="${f(R)}" fill="${C.chap}"/>`;
+  const spA = v => -131 + 262 * v / 550;
+  for (let v = 0; v <= 550; v += 10) s += tick(CX, CY, R * 0.70, R * (v % 50 ? 0.74 : 0.78), spA(v), v % 50 ? 2 : 4, C.inkCool, v % 50 ? 0.32 : 0.75);
+  for (let v = 0; v <= 550; v += 50) { const [x, y] = P(CX, CY, R * 0.87, spA(v)); s += T(String(v), x, y + R * 0.045, R * 0.105, { w: 700, c: '#CFC7B4' }); }   // backlit ceramic numerals
+  // raised rev ring: drop shadow + bright top edge
+  const rvA = k => -135 + 27 * k;
+  s += `<circle cx="${f(CX + 3)}" cy="${f(CY + 5)}" r="${f(R * 0.68)}" fill="#000" opacity="0.6"/><circle cx="${f(CX)}" cy="${f(CY)}" r="${f(R * 0.68)}" fill="${C.revring}"/>`;
+  s += `<path d="${arc(CX, CY, R * 0.675, -150, 20)}" stroke="#AEB4BA" stroke-width="2" fill="none" opacity="0.7"/>`;
+  s += `<circle cx="${f(CX)}" cy="${f(CY)}" r="${f(R * 0.48)}" fill="url(#faceG)"/>`;
+  // v2.5 (R0, RL15): the red sector is engraved on the chapter ring from LIVE shift_rpm to limiter_rpm (no painted 9.25–10);
+  // a thin inlaid red line, one stop under the stones, so in squint the lit rubies and the sector are two masses (fix 6).
+  s += `<path d="${arc(CX, CY, R * 0.695, rvA(st.shiftK), rvA(st.limK))}" stroke="${C.red}" stroke-width="${st.limiter && st.strobeOn ? 4 : 3}" stroke-opacity="${st.limiter && st.strobeOn ? 1 : 0.55}" fill="none"/>`;   // v2.6: the inlay lights full on the limiter on-phase
+  for (let k = 0; k <= 10; k += 0.5) if (k < st.shiftK - 0.05 || k > st.limK + 0.05) s += tick(CX, CY, R * 0.60, R * (k % 1 ? 0.63 : 0.66), rvA(k), k % 1 ? 2 : 3, k >= st.shiftK ? C.red : C.revnum);
+  for (let k = 1; k <= 10; k++) { const [x, y] = P(CX, CY, R * 0.545, rvA(k)); s += T(String(k), x, y + R * 0.035, R * 0.085, { c: k >= st.shiftK ? C.red : C.revnum }); }
+  // skeleton: four wheels (12/3/6/9) with jewels, a pinion and a rack driving the rpm hand, X bridge, EB cut-out (logo) in the block
+  const wr = R * 0.095;
+  s += wheel(CX, CY, R * 0.30 - wr - 1, 40, -st.rot * 0.5, '#7E848B');   // 10: centre wheel on the hub meshing the train (the link to the hands)
+  [0, 90, 180].forEach((a, i) => { const [x, y] = P(CX, CY, R * 0.30, a); s += wheel(x, y, wr, 24, st.rot); });
+  const [pxx, pyy] = P(CX, CY, R * 0.30, 0); { const pr = wr * 0.5, qx = pxx + wr * 1.5, qy = pyy + wr * 0.55; let d = ''; for (let i = 0; i < 10; i++) { const a = -st.rot * 1.8 + i * 36; const p = [P(qx, qy, pr - 2, a - 10), P(qx, qy, pr + 3, a - 6), P(qx, qy, pr + 3, a + 6), P(qx, qy, pr - 2, a + 10)]; d += (i ? 'L' : 'M') + p.map(q => `${f(q[0])} ${f(q[1])}`).join(' L') + ' '; } s += `<path d="${d}Z" fill="#B8BDC3"/><circle cx="${f(qx)}" cy="${f(qy)}" r="3" fill="#2A2D31"/>`; }   // pinion meshing the 12 o'clock wheel
+  const rackX = CX + R * 0.30 + wr - 1, rackY0 = CY - R * 0.14 + st.rack * 0.4, rackY1 = rackY0 + R * 0.28;     // vertical rack beside the 3 o'clock wheel
+  let rack = `<rect x="${f(rackX + 4)}" y="${f(rackY0)}" width="6" height="${f(rackY1 - rackY0)}" fill="#9AA0A7"/>`; for (let y = rackY0; y < rackY1; y += 6) rack += `<rect x="${f(rackX)}" y="${f(y)}" width="4" height="3" fill="#9AA0A7"/>`; s += rack;
+  for (const a of [45, 135, 225, 315]) { const [x, y] = P(CX, CY, R * 0.47, a); s += `<line x1="${f(CX)}" y1="${f(CY)}" x2="${f(x)}" y2="${f(y)}" stroke="url(#tiG)" stroke-width="${f(R * 0.08)}"/><line x1="${f(CX)}" y1="${f(CY)}" x2="${f(x)}" y2="${f(y)}" stroke="#C9CED4" stroke-width="1" stroke-opacity="${f(0.25 + 0.35 * Math.max(0, Math.cos(rad(a - light))))}"/>`; }
+  [0, 90, 180].forEach(a => { const [x, y] = P(CX, CY, R * 0.30, a); s += jewel(x, y, R * 0.028, 'ruby'); });
+  { s += `<circle cx="${f(CX)}" cy="${f(CY)}" r="17" fill="#2A2D31" stroke="#9AA0A7" stroke-width="1.5"/>`; const [lx, ly] = P(CX, CY, R * 0.30, 270); s += `<rect x="${f(lx - 28)}" y="${f(ly - 28)}" width="56" height="56" rx="4" fill="#0B0C0E" stroke="#7A8087" stroke-width="1.5"/><rect x="${f(lx - 24)}" y="${f(ly - 24)}" width="48" height="48" rx="3" fill="none" stroke="#6A7077" stroke-dasharray="4 3"/>` + T('LOGO', lx, ly + 4, 11, { c: '#8A9097' }); }
+  // jewel strip: 7 stones in the rev track at 7–9k, 16 px, smoked until lit; thresholds follow the car's shift rpm (board: 9,000)
+  // v2.5 (R0 section 7, RL4): seven rubies set in gold chatons ON the chapter ring, the first at live shift_rpm, the last at limiter_rpm.
+  // rest: all smoked; build-up: 2 / 4 / 6 light at 0.75 / 0.85 / 0.93 of shift; shift: all 7 steady; limiter: all 7 strobe.
+  { const rr = st.rpm / 1000 / st.shiftK, nLit = st.limiter ? (st.strobeOn ? 7 : 0) : rr >= 1 ? 7 : rr >= 0.93 ? 6 : rr >= 0.85 ? 4 : rr >= 0.75 ? 2 : 0;
+    // v2.5b: one row on the chapter ring's outer edge, the stones sized to the live band (no pavé cluster):
+    // a narrow band gives a fine jewelled arc, a wide one bigger stones; never a stack of beads.
+    const rr0 = R * 0.68, pitch = rr0 * rad(27 * (st.limK - st.shiftK) / 6), sr = Math.min(4.4, pitch * 0.32), cr = Math.min(7, pitch * 0.48);
+    for (let i = 0; i < 7; i++) { const k = st.shiftK + (st.limK - st.shiftK) * i / 6, [x, y] = P(CX, CY, rr0, rvA(k));
+      s += `<circle cx="${f(x + 1)}" cy="${f(y + 1.5)}" r="${f(cr + 0.5)}" fill="#000" opacity="0.6"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(cr)}" fill="url(#chaton)"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(sr + 1)}" fill="#120A06"/>`;
+      s += jewel(x, y, sr, i < nLit ? (st.limiter ? 'hot' : 'lit') : 'off', '#FF4D7A'); } }
+  // v2.5 (open fix 1): TOURS MINUTE X1000 engraved: dark upper wall, light lower lip, recessed floor at about 0.20 luminance
+  { const ty = CY + R * 0.515, o = { w: 600, ls: 2 }; s += T('TOURS MINUTE X1000', CX, ty - 1.2, 15, { ...o, c: '#000000', op: 0.9 }) + T('TOURS MINUTE X1000', CX, ty + 1.2, 15, { ...o, c: '#9EA4AA', op: 0.8 }) + T('TOURS MINUTE X1000', CX, ty, 15, { ...o, c: '#3E4247' }); }
+  // window at 6: gear leads (cap >= 57 px), speed beside it, one face, one ink
+  const wy0 = CY + R * 0.57, wy1 = CY + R * 0.97, ww = R * 1.16;
+  s += `<path d="M${f(CX - ww / 2)} ${f(wy0)} L${f(CX + ww / 2)} ${f(wy0)} L${f(CX + ww / 2 - 18)} ${f(wy1 - 30)} Q${f(CX)} ${f(wy1 + 14)} ${f(CX - ww / 2 + 18)} ${f(wy1 - 30)} Z" fill="#050607" stroke="${st.rpm / 1000 >= st.shiftK || st.limiter ? accent : '#55595F'}" stroke-width="${st.rpm / 1000 >= st.shiftK || st.limiter ? 3.5 : 2}"/>`;   // v2.5 RL20: steady accent rim at the shift and through the limiter, never pulsing
+  s += T(st.gear, CX - ww * 0.20, wy0 + 66, 82, { font: 'Saira Condensed', w: 700, c: '#FFFFFF' });
+  s += T(String(Math.round(st.kmh)).padStart(3, '0'), CX + ww * 0.17, wy0 + 47, 52, { font: 'Saira Condensed', w: 500, c: '#FFFFFF' }) + T('km/h', CX + ww * 0.17, wy0 + 63, 15, { c: '#D0D4DA' });
+  // hands: rpm to 0.60R with an accent tip; speed on a dark polished stem with lume beyond 0.70R
+  s += hand(CX, CY, R * 0.60, R * 0.08, rvA(st.rpm / 1000), 8, R * 0.40, accent, true, 7);
+  s += hand(CX, CY, R * 0.74, R * 0.12, spA(st.kmh), 7, R * 0.62, C.lume, false);
+  s += `<circle cx="${f(CX)}" cy="${f(CY)}" r="12" fill="#8E949A" stroke="#4A4F55" stroke-width="2"/>`;
+  
+  // ---- left clover: TYRE °C (front solid, rear hollow), BOOST bar (no red at zero), CARBURANT
+  s += `<circle cx="${f(L.x)}" cy="${f(L.y)}" r="${f(L.r + 9)}" fill="url(#cham)"/><circle cx="${f(L.x)}" cy="${f(L.y)}" r="${f(L.r + 4)}" fill="#1A1C1F"/><circle cx="${f(L.x)}" cy="${f(L.y)}" r="${f(L.r)}" fill="#0E1013"/>`;
+  s += `<text font-family="Barlow Semi Condensed" font-weight="600" font-size="12" fill="#7A8087" letter-spacing="3"><textPath href="#engr">HORLOGERIE SUISSE</textPath></text>` + `<text font-family="Barlow Semi Condensed" font-weight="600" font-size="12" fill="#7A8087" letter-spacing="3"><textPath href="#engr2">HYBRIDE RECHARGEABLE</textPath></text>` + T('1 / 250', L.x, L.y - L.r + 16, 11, { c: '#A8AEB5' });
+  const sr = 0.057 * W;
+  const subs = [{ x: L.x - L.r * 0.40, y: L.y - L.r * 0.34, k: 'temp' }, { x: L.x + L.r * 0.42, y: L.y - L.r * 0.30, k: 'boost' }, { x: L.x + L.r * 0.05, y: L.y + L.r * 0.48, k: 'fuel' }];
+  for (const d of subs) {
+    s += `<circle cx="${f(d.x)}" cy="${f(d.y)}" r="${f(sr + 4)}" fill="#5E646B"/><circle cx="${f(d.x)}" cy="${f(d.y)}" r="${f(sr)}" fill="url(#faceG)"/>`;
+    if (d.k === 'temp') {
+      for (let k = 0; k <= 8; k++) { s += tick(d.x, d.y, sr * 0.80, sr * 0.95, -90 + k * 22.5, 2, k >= 7 ? C.red : C.inkCool) + tick(d.x, d.y, sr * 0.80, sr * 0.95, -90 - k * 22.5, 2, k >= 7 ? C.red : C.inkCool); }
+      s += T('50', d.x - sr * 0.60, d.y - 4, sr * 0.17, { c: C.inkCool }) + T('130', d.x + sr * 0.56, d.y - 4, sr * 0.17, { c: C.red }) + T('90', d.x, d.y - sr * 0.52, sr * 0.17, { c: C.inkCool }) + T('50', d.x - sr * 0.60, d.y + 16, sr * 0.17, { c: C.inkCool }) + T('130', d.x + sr * 0.56, d.y + 16, sr * 0.17, { c: C.red }) + T('90', d.x, d.y + sr * 0.66, sr * 0.17, { c: C.inkCool }) + `<line x1="${f(d.x - sr * 0.95)}" y1="${f(d.y)}" x2="${f(d.x + sr * 0.95)}" y2="${f(d.y)}" stroke="#3A3E44" stroke-width="1"/>`;
+      s += T('F', d.x - sr * 0.18, d.y - sr * 0.18, sr * 0.16, { c: C.revnum }) + T('R', d.x - sr * 0.18, d.y + sr * 0.34, sr * 0.16, { c: C.revnum }) + T('°C', d.x + sr * 0.30, d.y + sr * 0.36, sr * 0.14, { c: C.revnum });
+      s += hand(d.x, d.y, sr * 0.78, sr * 0.1, -90 + 180 * st.tF, 3, sr * 0.5, C.lume);
+      const [rx, ry] = P(d.x, d.y, sr * 0.62, 270 - 180 * st.tR); s += `<line x1="${f(d.x)}" y1="${f(d.y)}" x2="${f(rx)}" y2="${f(ry)}" stroke="${C.inkCool}" stroke-width="1.5"/><circle cx="${f(rx)}" cy="${f(ry)}" r="4" fill="none" stroke="${C.inkCool}" stroke-width="2"/>`;
+    } else {
+      for (let k = 0; k <= 4; k++) s += tick(d.x, d.y, sr * 0.78, sr * 0.95, -120 + 60 * k, 2.5, d.k === 'fuel' && k === 0 ? C.red : C.inkCool);
+      const lab = d.k === 'fuel' ? ['0', '1/4', '1/2', '3/4', '1'] : ['0', '0.5', '1.0', '1.5', '2.0'];
+      [0, 1, 2, 3, 4].forEach(k => { const [x, y] = P(d.x, d.y, sr * 0.55, -120 + 60 * k); s += T(lab[k], x, y + 5, sr * (k % 2 ? 0.16 : 0.2), { c: d.k === 'fuel' && k === 0 ? C.red : C.inkCool }); }); s += d.k === 'fuel' ? `<path d="M${f(d.x - 6)} ${f(d.y + sr * 0.22)} h9 v14 h-9 z M${f(d.x + 3)} ${f(d.y + sr * 0.22 + 4)} l4 3 v8" fill="none" stroke="${C.revnum}" stroke-width="1.6"/>` : `<path d="M${f(d.x - 7)} ${f(d.y + sr * 0.30)} a7 7 0 1 1 14 0" fill="none" stroke="${C.revnum}" stroke-width="1.6"/><line x1="${f(d.x)}" y1="${f(d.y + sr * 0.30)}" x2="${f(d.x + 4)}" y2="${f(d.y + sr * 0.30 - 6)}" stroke="${C.revnum}" stroke-width="1.6"/>`;
+      s += T(d.k === 'fuel' ? 'CARBURANT' : 'BOOST bar', d.x, d.y + sr * 0.78, sr * 0.13, { c: C.revnum, ls: 1 });
+      s += hand(d.x, d.y, sr * 0.8, sr * 0.12, -120 + 240 * (d.k === 'fuel' ? st.fuel : st.boost / 2), 3.5, sr * 0.5, C.lume);
+    }
+    s += `<circle cx="${f(d.x)}" cy="${f(d.y)}" r="4.5" fill="#8A9096"/>`;
+  }
+  // ---- right dial: V16 power (outer, hp) and torque (inner scale 0–10 x100 Nm, its own hand); skeleton behind
+  s += `<circle cx="${f(Rt.x)}" cy="${f(Rt.y)}" r="${f(Rt.r + 9)}" fill="url(#cham)"/><circle cx="${f(Rt.x)}" cy="${f(Rt.y)}" r="${f(Rt.r + 4)}" fill="#1A1C1F"/><circle cx="${f(Rt.x)}" cy="${f(Rt.y)}" r="${f(Rt.r)}" fill="#0C0E11"/>`;
+  for (const a of [45, 135, 225, 315]) { const [x, y] = P(Rt.x, Rt.y, Rt.r * 0.42, a); s += `<line x1="${f(Rt.x)}" y1="${f(Rt.y)}" x2="${f(x)}" y2="${f(y)}" stroke="url(#tiG)" stroke-width="${f(Rt.r * 0.07)}"/>`; }
+  for (const a of [0, 90, 180, 270]) { const [x, y] = P(Rt.x, Rt.y, Rt.r * 0.28, a); s += jewel(x, y, Rt.r * 0.04, 'ruby'); }
+  const pA = v => -140 + 280 * v / 1000, tA = v => -120 + 240 * v / 10;
+  for (let v = 0; v <= 1000; v += 25) s += tick(Rt.x, Rt.y, Rt.r * 0.80, Rt.r * (v % 100 ? 0.86 : 0.92), pA(v), v % 100 ? 1.5 : 3, C.inkCool);
+  for (let v = 200; v <= 1000; v += 200) { const [x, y] = P(Rt.x, Rt.y, Rt.r * 0.70, pA(v)); s += T(String(v), x, y + 6, Rt.r * 0.10, { c: C.inkCool, rot: pA(v) }); }
+  for (let v = 0; v <= 10; v++) s += tick(Rt.x, Rt.y, Rt.r * 0.50, Rt.r * (v % 5 ? 0.54 : 0.57), tA(v), v % 5 ? 1.5 : 2.5, C.revnum);
+  for (const v of [0, 5, 10]) { const [x, y] = P(Rt.x, Rt.y, Rt.r * 0.44, tA(v)); s += T(String(v), x, y + 4, Rt.r * 0.07, { c: C.revnum }); }
+  s += T('PUISSANCE V16 · HP', Rt.x, Rt.y + Rt.r * 0.80, Rt.r * 0.08, { c: C.inkCool, ls: 1 }) + T('COUPLE ×100 Nm', Rt.x, Rt.y + Rt.r * 0.64, Rt.r * 0.06, { c: C.revnum });
+  s += hand(Rt.x, Rt.y, Rt.r * 0.54, Rt.r * 0.08, tA(st.torque / 100), 4, Rt.r * 0.36, accent);
+  s += hand(Rt.x, Rt.y, Rt.r * 0.86, Rt.r * 0.12, pA(st.power), 5, Rt.r * 0.66, C.lume);
+  s += `<circle cx="${f(Rt.x)}" cy="${f(Rt.y)}" r="8" fill="#8E949A"/>`;
+  return s;
+}
+// v2.5: a car with shift 8,600 and limiter 9,400 rpm, so the sector visibly follows the live values (not the old painted 9.25–10)
+const base = { glat: 0, limiter: false, shiftK: 8.6, limK: 9.4, maxK: 9.4, rot: 0, rack: 0 };
+const states = [
+  { ...base, id: '01_rest', title: 'Rest · N · 0 km/h · 850 rpm · movement still, rubies smoked', gear: 'N', kmh: 0, rpm: 850, power: 30, torque: 60, fuel: 0.78, boost: 0, tF: 0.15, tR: 0.12 },
+  { ...base, id: '02_mid_cruise', title: 'Mid cruise · 4th · 128 km/h · 4,200 rpm', gear: '4', kmh: 128, rpm: 4200, power: 260, torque: 340, fuel: 0.62, boost: 0.6, tF: 0.45, tR: 0.58, glat: 0.2, rot: 22, rack: 8 },
+  { ...base, id: '03_build_up', title: 'Build-up · 4th · 205 km/h · 7,350 rpm (0.85 of shift): 4 of 7 rubies', gear: '4', kmh: 205, rpm: 7350, power: 760, torque: 590, fuel: 0.58, boost: 1.6, tF: 0.55, tR: 0.66, glat: 0.1, rot: 34, rack: 16 },
+  { ...base, id: '04_shift', title: 'Shift · 4th · 236 km/h · 8,650 rpm: all 7 steady, window rim lit', gear: '4', kmh: 236, rpm: 8650, power: 900, torque: 600, fuel: 0.56, boost: 1.75, tF: 0.58, tR: 0.7, glat: 0.1, rot: 38, rack: 20 },
+  { ...base, id: '05_limiter', title: 'Limiter · 5th · 262 km/h · 9,400 rpm: rubies strobe (on-phase), rim steady', gear: '5', kmh: 262, rpm: 9400, power: 940, torque: 610, fuel: 0.55, boost: 1.8, tF: 0.6, tR: 0.74, glat: 0.1, limiter: true, strobeOn: true, rot: 41, rack: 22 },
+  { ...base, id: '05b_limiter_off', title: 'Limiter · off-phase: rubies dark, rim steady', gear: '5', kmh: 262, rpm: 9400, power: 940, torque: 610, fuel: 0.55, boost: 1.8, tF: 0.6, tR: 0.74, glat: 0.1, limiter: true, strobeOn: false, rot: 41, rack: 22 },
+  { ...base, id: '06_drift_braking', title: 'Drift + braking · 3rd · 96 km/h · light swung by lateral G', gear: '3', kmh: 96, rpm: 5600, power: 120, torque: 280, fuel: 0.5, boost: 0.2, tF: 0.72, tR: 0.92, glat: 1.3, rot: 63, rack: 12 },
+];
+const b64 = p => fs.readFileSync(p).toString('base64');
+const css = `<style>@font-face{font-family:'Barlow Semi Condensed';src:url(data:font/ttf;base64,${b64(FONTS + '/barlow-semi-condensed/BarlowSemiCondensed-SemiBold.ttf')})}@font-face{font-family:'Saira Condensed';font-weight:600 700;src:url(data:font/ttf;base64,${b64(FONTS + '/saira-condensed/SairaCondensed-Bold.ttf')})}@font-face{font-family:'Saira Condensed';font-weight:500;src:url(data:font/ttf;base64,${b64(FONTS + '/saira-condensed/SairaCondensed-Medium.ttf')})}</style>`;
+fs.mkdirSync(OUT, { recursive: true });
+for (const st of states) {
+  fs.writeFileSync(`${OUT}/${st.id}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">${css}${state(st)}</svg>`);
+  fs.writeFileSync(`${OUT}/${st.id}_guide.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">${css}${state(st)}<rect x="1200" y="1515" width="1440" height="560" fill="none" stroke="#2C6E8A" stroke-width="2" stroke-dasharray="12 8"/><circle cx="1920" cy="1835" r="6" fill="#2C6E8A"/></svg>`);
+  fs.writeFileSync(`${OUT}/crop_${st.id}.html`, `<html><body style='margin:0;background:#000;overflow:hidden'><img src='${st.id}_guide.svg' style='position:absolute;left:-1170px;top:-1490px'></body></html>`);
+}
+console.log('ok');

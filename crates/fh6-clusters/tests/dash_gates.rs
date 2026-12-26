@@ -42,6 +42,7 @@
 
 use fh6_clusters::catalog;
 use fh6_clusters::common::{charm, face_light};
+use fh6_clusters::placement;
 use fh6_clusters::registry::REGISTRY;
 use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
 use fh6_core::shift_learn::{CarRevs, LearnedRevs, RevOverrides};
@@ -233,8 +234,8 @@ const INPUTS: &[Input] = &[
     Input {
         key: "drivetrain",
         fields: "drivetrain_type",
-        // The scenarios are front drive (0): rear and all-wheel drive.
-        changes: &[|t| t.drivetrain_type = 1, |t| t.drivetrain_type = 2],
+        // The review car is rear-driven (1): front and all-wheel drive.
+        changes: &[|t| t.drivetrain_type = 0, |t| t.drivetrain_type = 2],
     },
     Input {
         key: "position",
@@ -468,9 +469,9 @@ const COMMON: &[Scenario] = &[
 /// then run in [`COMMON`] and in these. The matrix's `## Scenarios` table lists them.
 const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
     // BoschDdu's race page: a lap under way, tyre temperatures, a draining tank, and wheelspin
-    // under throttle at the rear only, so the TC column's drivetrain (front drive in the base
-    // packet: its fronts are under the column's first step) and each tyre's grip pip (combined
-    // slip, which the probe lifts past 1.0 at the rear) are reachable.
+    // under throttle at the rear only, so the TC column's drivetrain (as front drive its fronts
+    // are under the column's first step) and each tyre's grip pip (combined slip, which the probe
+    // lifts past 1.0 at the rear) are reachable.
     (
         ClusterTheme::BoschDdu,
         Scenario {
@@ -585,6 +586,31 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
                 t.engine_idle_rpm = 1000.0;
                 t.current_engine_rpm = 700.0;
                 t.power_watts = 30_000.0;
+                t
+            },
+        },
+    ),
+    // SimPitWall learns the engine's power curve at full throttle and shows it once three rpm
+    // bands are known: a pull in 3rd goes up through a dozen of them. The upshift then draws the
+    // landing marker with the share of the power it finds, so the warm-frame gate runs those
+    // paths too.
+    (
+        ClusterTheme::SimPitWall,
+        Scenario {
+            name: "full-throttle pull, upshift",
+            packet: |i| {
+                const SHIFT_AT: u32 = 26;
+                // Engine rpm for each m/s in 3rd and in 4th.
+                const RATIOS: [f32; 2] = [211.0, 159.0];
+                let mut t = base_packet();
+                let up = i >= SHIFT_AT;
+                let third = 2_600.0 + 130.0 * i.min(SHIFT_AT) as f32;
+                let fourth = third * RATIOS[1] / RATIOS[0] + 40.0 * i.saturating_sub(SHIFT_AT) as f32;
+                t.gear = if up { 4 } else { 3 };
+                t.current_engine_rpm = if up { fourth } else { third };
+                t.speed_ms = t.current_engine_rpm / RATIOS[usize::from(up)];
+                t.power_watts = 36.0 * t.current_engine_rpm;
+                t.accel = 255;
                 t
             },
         },
@@ -792,7 +818,7 @@ impl NoopKit {
         for _ in 0..4 {
             let start = self.kit.fonts().atlas_generation();
             let mut cluster = self.make(entry, true);
-            let layout = Layout::from_config(&drive.config, &self.tokens, view, TARGET);
+            let layout = placement::layout(entry.theme, &drive.config, &self.tokens, view, TARGET);
             let ctx = drive.ctx(view);
             let mut driver = Driver::new();
             let mut prints = [0; CHECKS.len()];
@@ -1361,7 +1387,7 @@ fn robustness(
         ("chase", View::Chase, false, LimiterStyle::Strobe),
     ] {
         drive.set_units_and_limiter(kmh, style);
-        let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+        let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
         for (name, packet) in whole {
             let what = format!("{theme}, {name}, {variant}");
             stage.replace(what.clone());
@@ -1389,7 +1415,7 @@ fn robustness(
     drive.set_units_and_limiter(false, LimiterStyle::Strobe);
     // One field at a time on a warm dash, in each view it is designed for.
     for view in designed_views(entry) {
-        let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+        let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
         let ctx = drive.ctx(view);
         let mut cluster = nk.make(entry, true);
         let mut driver = Driver::new();
@@ -1415,7 +1441,7 @@ fn robustness(
             stage.replace(what.clone());
             let since = repairs();
             let mut cluster = nk.make(entry, true);
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, size);
+            let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, size);
             {
                 let ctx = drive.ctx(view);
                 Driver::new().settle(cluster.as_mut(), &STATES[2], &ctx, COLD_FRAMES, SEQUENCE_DT);
@@ -1490,7 +1516,7 @@ fn on_the_limiter<T>(
     };
     let mut drive = Drive::new(nk, entry);
     drive.set_units_and_limiter(false, style);
-    let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+    let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
     for _ in 0..4 {
         let start = nk.kit.fonts().atlas_generation();
         let mut cluster = nk.make(entry, !STEADY_WITHOUT_ASSETS.contains(&entry.theme));
@@ -1532,7 +1558,7 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
 /// telemetry at a standstill nothing in the frame may change. It does not see what only moves or
 /// flashes while the car is moving, or an animation inside a shader; the flash audit of the held
 /// sequence covers those. The same hold in Strobe must change, so the gate is known to see change
-/// in that dash (for AmgMbuxSupersport that change is its sparks: it has no strobing light).
+/// in that dash.
 #[test]
 fn the_steady_limiter_style_never_flashes_in_any_dash() {
     let failures = for_each_dash(true, 2, |nk, entry| {
@@ -1688,7 +1714,7 @@ fn face_light_frames(nk: &mut NoopKit, entry: &ClusterEntry, view: View) -> [[u6
         let mut prints = [[0; 2]; 3];
         for (light, print) in FaceLight::ALL.into_iter().zip(&mut prints) {
             drive.config.face_light = light;
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
             let mut cluster = nk.make(entry, true);
             let ctx = drive.ctx(view);
             let mut driver = Driver::new();
@@ -1761,7 +1787,7 @@ fn warm_frames_do_not_allocate() {
             .collect();
         for view in designed_views(entry) {
             let mut cluster = nk.make(entry, true);
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
             let ctx = drive.ctx(view);
             let mut driver = Driver::new();
             // Pass 1 warms caches and the glyph atlas on every frame.
@@ -1814,7 +1840,7 @@ fn dashes_build_and_draw_without_assets() {
         let theme = entry.theme.name();
         let mut failures = Vec::new();
         let drive = Drive::new(nk, entry);
-        let layout = Layout::from_config(&drive.config, &nk.tokens, View::Cockpit, TARGET);
+        let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, View::Cockpit, TARGET);
         let ctx = drive.ctx(View::Cockpit);
         for state in &STATES {
             let since = repairs();
@@ -1963,7 +1989,7 @@ fn charm_pendant_warm_frames_do_not_allocate() {
             custom_name: config.custom_driver_name.clone(),
             ..Logo::default()
         };
-        let layout = Layout::from_config(&config, &nk.tokens, view, TARGET);
+        let layout = placement::layout(theme, &config, &nk.tokens, view, TARGET);
         let mut pendant = charm::Pendant::new(theme).with_declaration(lane);
         let mut packet = base_packet();
         let frame = |pendant: &mut charm::Pendant, i: u32, packet: &mut FH6TelemetryData, config: &AppConfig| {
@@ -2152,7 +2178,7 @@ fn car_aware_revs_stay_finite_and_warm_frames_do_not_allocate() {
         let drive = Drive::new(nk, entry);
         let theme = entry.theme.name();
         for view in designed_views(entry) {
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let layout = placement::layout(entry.theme, &drive.config, &nk.tokens, view, TARGET);
             let ctx = drive.ctx(view);
             for (name, revs, packets) in &cases {
                 let what = format!("{theme}, {view:?}, {name}");
