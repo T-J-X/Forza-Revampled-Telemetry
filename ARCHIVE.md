@@ -1,0 +1,34 @@
+# Telemetry recovery archive (2026-12-26)
+
+This is an index of exact previously published Codex recovered branch tips, not a runtime build, release or merge candidate. Every original commit is a parent of the archive commit and retains its complete source/tree and history. These are independent recovery snapshots and may contain unique, unfinished dashboard work. The source catalogue on main remains the map; do not merge this index into main or assume visual acceptance.
+
+To recover: git fetch origin refs/tags/archive/telemetry-recovery-20261226; git switch -c work/<dashboard> <original commit SHA>. Compare the exact snapshot to the latest validated main and integrate only tested source.
+
+| Original recovery branch | Exact original commit | Tree |
+|---|---|---|
+| codex/recovery-20261226/bugatti-film-review-local | [89f506bc5c579882fb329b9bb98d72d5cf6ae60b](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/89f506bc5c579882fb329b9bb98d72d5cf6ae60b) | 41cfed753103e41bcdfaf336e1b082b8f9492ff9 |
+| codex/recovery-20261226/dash-ar-nav-wayfinder-c8d1eb | [eaf2e2f75aa704cd1c717af944ae56db1914404d](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/eaf2e2f75aa704cd1c717af944ae56db1914404d) | a226a2657623f7fdb9b3e6607bad3d96d349fa59 |
+| codex/recovery-20261226/dash-carplay_island | [b513b8f75033b6fa4725a1681034c8e1a44f7ad2](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/b513b8f75033b6fa4725a1681034c8e1a44f7ad2) | d165857d7fa2477a96bc5f5e47c24fa0eecf7afb |
+| codex/recovery-20261226/dash-cymatic_resonance_field | [4449d23ef3023978e70161c454fb1e406fbd3d2e](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/4449d23ef3023978e70161c454fb1e406fbd3d2e) | 3cc5d8f8746f3fa9dac4706c2c84586ca2108d01 |
+| codex/recovery-20261226/dash-eva-bio-sync-ee860b | [2c71daedab473c61bf6d61f753b5a1d662b2be0e](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/2c71daedab473c61bf6d61f753b5a1d662b2be0e) | 94bf284e993305e65c7640898d763bacc3ec493b |
+| codex/recovery-20261226/dash-f35-helmet-hmd-961739 | [b815812c93ab12c8d06aea03561b6ce06e1762cf](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/b815812c93ab12c8d06aea03561b6ce06e1762cf) | 445ab9a97747f85b31a5001c3e8a88d0a2191057 |
+| codex/recovery-20261226/dash-gt3-rs-apogee | [555827fdc0b00b4f88f973eafe17adadf64f97be](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/555827fdc0b00b4f88f973eafe17adadf64f97be) | 7363a4fd969216c87903ab5a2833d7053093f5a3 |
+| codex/recovery-20261226/dash-gt7-cockpit-pro-23c7d6 | [9dbda299925c78235462959bb747237f70fbd76a](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/9dbda299925c78235462959bb747237f70fbd76a) | aa2f41a5044089177ab659bdb3a47c3a6d50e6de |
+| codex/recovery-20261226/dash-gtr-nismo-mfd-df812a | [6ab76f8891607b4731fa3cb442c1c93215edf904](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/6ab76f8891607b4731fa3cb442c1c93215edf904) | 3ad23f702d2ad0b26c02bb5ba1eea3c0b2db4303 |
+| codex/recovery-20261226/dash-koenigsegg_gyro | [afadfb5e832dbcc501e08abb1155a3987d64ab8b](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/afadfb5e832dbcc501e08abb1155a3987d64ab8b) | 93abf52d704d45f2c5421269853a6c11a1202d9f |
+| codex/recovery-20261226/dash-lightpainter-049a6f | [c2432878035cd6d9274497c3b08fdc12700b486f](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/c2432878035cd6d9274497c3b08fdc12700b486f) | 9708a8a5913258bffbd5c89274c2fdcdccc58dda |
+| codex/recovery-20261226/dash-mclaren-slim-display | [7c6291b89cc80246823a0713ebb3f7219cf114d2](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/7c6291b89cc80246823a0713ebb3f7219cf114d2) | 8741394c51f9af0d4a584c1f17ff797c13896fb5 |
+| codex/recovery-20261226/dash-rack_focus | [9e1b73edbc5567308b5c42343534d64be74faaa9](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/9e1b73edbc5567308b5c42343534d64be74faaa9) | f37dbce0983d0d56660fcc8232dda118cfe7ce5a |
+| codex/recovery-20261226/dash-rattrapante_sector | [991701dbabd554b5d85bede998afcbe1dc47e1f5](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/991701dbabd554b5d85bede998afcbe1dc47e1f5) | d7d735178bda04074f2908cf9fa28be35a03095b |
+| codex/recovery-20261226/dash-synthwave-outrun-r4 | [65dac1027fc54cab1957658bf16b4aba7a176432](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/65dac1027fc54cab1957658bf16b4aba7a176432) | b9f05a330d5b964e62a859f852c264292490a98a |
+| codex/recovery-20261226/festive-maxwell-8720cd | [cbee1d7cdabae9c15910776d74ae19102d0432ef](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/cbee1d7cdabae9c15910776d74ae19102d0432ef) | 9809173ee48995324a7ab8390eb60745072430cb |
+| codex/recovery-20261226/orch-abstract-685073 | [188398539a8d40af99cc5ea372db99547ffe7603](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/188398539a8d40af99cc5ea372db99547ffe7603) | 993f08510c06a51c60bf59c00fb2f5abec561cd1 |
+| codex/recovery-20261226/orch-apple-vision-54779c | [a75446f6fa2e90c772db393613e22675048d3b8b](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/a75446f6fa2e90c772db393613e22675048d3b8b) | 603a53f37e5ecd50e0a90615ac6ee58a3d0411a6 |
+| codex/recovery-20261226/orch-hypercar-aefcbe | [6054d998a2a2153211fa951814a9b8493e32f2ce](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/6054d998a2a2153211fa951814a9b8493e32f2ce) | 37c5aaeb3063d919c51b9b50438a47197e99fe84 |
+| codex/recovery-20261226/orch-hypercar-amg-v7 | [30edd296dc6f5dd952e25974ba4c393d168eacf7](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/30edd296dc6f5dd952e25974ba4c393d168eacf7) | 29a893e0483bff6fabdc28d496b90972c887cf24 |
+| codex/recovery-20261226/orch-liquid-glass-d0376d | [04a1139cd66568cf71dc248da2e4464ddc3ab03a](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/04a1139cd66568cf71dc248da2e4464ddc3ab03a) | 8f699c14c89636c1eccea407a6b609fb440e1836 |
+| codex/recovery-20261226/orch-psychedelic-4d1286 | [76fd2149223a3260d0db34f75c1d5ac89da3a582](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/76fd2149223a3260d0db34f75c1d5ac89da3a582) | 4e91a74adc4d607ab98a63bf475a12fbf02a4e12 |
+| codex/recovery-20261226/orch-supercar-a5cb30 | [63adcde4ef29bbb2fcc93a9f7c1e0f9fe88b2a44](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/63adcde4ef29bbb2fcc93a9f7c1e0f9fe88b2a44) | b205de0218deb55508712d2f4ac8e39ee79b4f24 |
+| codex/recovery-20261226/project-thread-hqrmcu | [64da87dc84b7cb34621f88a505f9fbd71d20f493](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/64da87dc84b7cb34621f88a505f9fbd71d20f493) | a56b691fe22ce401664e307b7a9595ba38f2be46 |
+| codex/recovery-20261226/tools-comfy-tile-seam | [62151c991d8a353220f6e14cf0b8a66f46c10f07](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/62151c991d8a353220f6e14cf0b8a66f46c10f07) | 22faf115bf736e069242d602a29b44529e2dfe75 |
+| codex/recovery-20261226/windshield-hud | [ec480caef544ad6a8a01709767ee49b53338ff9b](https://github.com/T-J-X/Forza-Revampled-Telemetry/tree/ec480caef544ad6a8a01709767ee49b53338ff9b) | 139a502a4078bccc0b8d2c92e36841cec65a044d |
