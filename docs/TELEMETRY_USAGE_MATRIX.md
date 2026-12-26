@@ -162,7 +162,7 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `PaganiHorologerie` | Pagani Horologerie | `rpm`, `max_rpm`, `gear`, `speed` |
 | `BugattiTourbillon` | Bugatti Tourbillon | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `power`, `boost`, `tyre_temp`, `fuel` |
 | `LfaV10Nurburgring` | LFA V10 Nürburgring | `rpm`, `max_rpm`, `gear`, `speed` |
-| `KoenigseggGyro` | Koenigsegg Gyro | `rpm`, `max_rpm`, `gear`, `speed` |
+| `KoenigseggGyro` | Koenigsegg Gyro | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `tyre_temp`, `fuel`, `race_progress` |
 | `ValkyrieLmp1` | Valkyrie LMP1 | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
 | `Gt7ModularTripod` | GT7 Modular Tripod | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `clutch`, `handbrake`, `g_lat`, `g_long`, `velocity`, `car_ordinal`, `drivetrain`, `boost`, `tyre_slip_ratio`, `rumble_strip`, `car_class`, `fuel`, `driving_line` |

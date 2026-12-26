@@ -2311,8 +2311,8 @@ mod tests {
 
     #[test]
     fn the_face_light_row_comes_and_goes_with_the_dash() {
-        // None of its dashes has shipped yet, so the carousel only steps away from one. The three
-        // dashes here have no housing, charm or weather: this row is all that can differ.
+        // LFA and Bosch have no housing, charm or weather: their Face light row differs.
+        // Koenigsegg and T50 both add the same housing row.
         let edit = EditState::default();
         let mut cfg = AppConfig {
             cockpit_hud_style: ClusterTheme::LfaV10Nurburgring,
@@ -2324,8 +2324,10 @@ mod tests {
             e.rows
         };
         assert!(to(ClusterTheme::BoschDdu), "the row goes");
-        assert!(to(ClusterTheme::KoenigseggGyro), "the row comes");
-        assert!(!to(ClusterTheme::LfaV10Nurburgring), "the next dash has it too");
+        assert!(to(ClusterTheme::LfaV10Nurburgring), "the face light row comes");
+        assert!(to(ClusterTheme::KoenigseggGyro), "the housing row comes");
+        assert!(!to(ClusterTheme::T50Floodlit), "both rows stay");
+        assert!(to(ClusterTheme::LfaV10Nurburgring), "only the housing row goes");
     }
 
     #[test]

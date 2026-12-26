@@ -54,9 +54,9 @@ The logic is written (`record.rs`, `motion.rs` and `ground.rs`, branch head `9f8
 | Puddle | puddle flag per wheel | the lens lies where the wheel met water and runs off with the paper | `OpticalGlass`, index 1.333, `Profile` with `thickness` = `bevel` and `exponent` 2 | value written |
 | Airborne | all travel under 0.02 | the pens leave the paper until the car lands | gap in the trace | value written |
 | Gear change | `gear` | one lift moves all four pens on the same frame, as the clock does for the minute mark (RESEARCH, B3): up in 16 ms, held 55 ms, down in 35 ms | plate raised, its shadow moved off | value written |
-| Rpm stylus | rpm with its rate | 0.070 s, damping 0.75, fed forward, never past the data. It locks on the notch at the shift and runs on to the stop on the limiter | plate on the rail | value written |
+| Rpm stylus | rpm with its rate | 0.070 s, damping 0.75, fed forward, never past the data. It locks on the notch at the shift and runs on to the stop while `limiter_held` | plate on the rail | value written |
 | Rpm trace | time | 46 points in 1.5 s, up 72 px (hood 40, board R2), one width from end to end; only its tone fades | `Shape::Polyline` | value written |
-| Stop lens | `on_limiter` | 10 Hz, half on, lit on its first frame, 20% in the dark half; dies to a third in 25 ms; 2 Hz breath 40% deep with reduced flash | lens plate and one light, no glow | value written |
+| Stop lens | `Signals::limiter_light_on(style)` | Strobe uses `on_limiter`: 10 Hz, half on, lit on its first frame, 20% in the dark half; dies to a third in 25 ms. Breath is 2 Hz and 40% deep, and Steady stays lit; both use the held limiter state. | lens plate and one light, no glow | value written; fresh tests and visual check required |
 | Sway of the paper | `g_lat` | 0.10 m per g, 0.15 m at most, 12 rad/s, critically damped | camera offset | value written |
 | Light on the steel | `g_lat` | the one dash light, same spring | cross-fade of the three keys | planned |
 

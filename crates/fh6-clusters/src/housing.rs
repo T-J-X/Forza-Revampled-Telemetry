@@ -45,6 +45,8 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         ClusterTheme::SynthwaveOutrun => Some(true),
         // The pod's rim, the leather brows, the vents, the screens' frames and the switches.
         ClusterTheme::T50Floodlit => Some(true),
+        // The steel frame round the Koenigsegg.
+        ClusterTheme::KoenigseggGyro => Some(true),
         _ => None,
     }
 }
@@ -99,6 +101,8 @@ mod tests {
             ClusterTheme::BugattiTourbillon,
             ClusterTheme::SkylineR34Mfd,
             ClusterTheme::SynthwaveOutrun,
+            ClusterTheme::T50Floodlit,
+            ClusterTheme::KoenigseggGyro,
         ] {
             assert!(shown(&cfg, t), "{t:?} stands in its frame by default");
             set(&mut cfg, t, false);

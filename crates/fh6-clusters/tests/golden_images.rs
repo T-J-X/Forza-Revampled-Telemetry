@@ -6,7 +6,8 @@
 //! 1920x1080, cropped to the view envelope and compared perceptually with
 //! `tests/golden/images/<Theme>[_hood]_<state>.png`. A dash with a race page
 //! (`review::RACE_PAGE`) is also settled on the same states in a race (`review::RACE_STATES`),
-//! compared with `<Theme>[_hood]_race_<state>.png`.
+//! compared with `<Theme>[_hood]_race_<state>.png`. A dash in [`UNFRAMED`] is drawn once more without
+//! its outside frame, in cruise, and compared with `<Theme>[_hood]_unframed_02_mid_cruise.png`.
 //!
 //! The goldens are lavapipe's (Mesa's software Vulkan driver), on GitHub or in WSL on the PC, and
 //! only with it are they compared or written (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe
@@ -33,6 +34,10 @@ use fh6_clusters::{
 use fh6_core::ClusterTheme;
 use fh6_kit::View;
 
+/// The dashes whose outside frame the driver can take away (`fh6_clusters::housing`) and whose picture
+/// without it is a golden too. In the order of their names.
+const UNFRAMED: [ClusterTheme; 1] = [ClusterTheme::KoenigseggGyro];
+
 /// Renders every view and state of `theme` and compares them with the goldens.
 fn check(theme: ClusterTheme) {
     let entry = registry::entry(theme).expect("registered");
@@ -53,6 +58,14 @@ fn check(theme: ClusterTheme) {
         for state in &STATES {
             let img = gpu.render_cluster(entry, view, state);
             let name = format!("{theme}{suffix}_{}", state.name);
+            if let Some(f) = support::check_golden(&name, &img, mode) {
+                failures.push(f);
+            }
+        }
+        if UNFRAMED.contains(&theme) {
+            let state = &STATES[1];
+            let img = gpu.render_cluster_unframed(entry, view, state);
+            let name = format!("{theme}{suffix}_unframed_{}", state.name);
             if let Some(f) = support::check_golden(&name, &img, mode) {
                 failures.push(f);
             }
