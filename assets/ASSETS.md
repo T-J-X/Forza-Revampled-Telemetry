@@ -735,7 +735,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/tesla_adas/underglow_pool_cockpit.png` | mask | linear / straight | 2880x1080 | 95 KB | blender:tesla_adas::POOL cockpit chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 | `assets/clusters/tesla_adas/underglow_pool_hood.png` | mask | linear / straight | 2880x1080 | 70 KB | blender:tesla_adas::POOL hood chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 
-## Files without a record in this ledger (304 files)
+## Files without a record in this ledger (308 files)
 
 | Path | Size | Origin | Licence |
 |---|---|---|---|
@@ -777,9 +777,13 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/amg_mbux_supersport/tunnel_0.png` | 494 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_mbux_supersport/tunnel_1.png` | 499 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_mbux_supersport/tunnel_2.png` | 491 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/amg_one_f1/ASSETS.md` | 5 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
 | `assets/clusters/amg_one_f1/prebuild/README.md` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_one_f1/prebuild/manifest.json` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/amg_one_f1/prebuild/sheet.png` | 260 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/amg_one_f1/wheel_bar_0.png` | 92 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/amg_one_f1/wheel_bar_1.png` | 99 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/amg_one_f1/wheel_bar_2.png` | 93 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/aperture_nine/prebuild/README.md` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/aperture_nine/prebuild/manifest.json` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/aperture_nine/prebuild/sheet.png` | 41 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
