@@ -116,6 +116,8 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
+| GT7 Modular Tripod | power on, rear drive, tyres near the limit | `tyre_slip_ratio` (SPIN: throttle and a driven tyre past its grip) |
+| GT7 Modular Tripod | front wheels lock on the brake | No new input. LOCK turns the display to the BRAKE page, so the warm-frame allocation gate runs that page, the slide between two pages and the brake bar's red share. |
 | Sim Pit Wall | full-throttle pull, upshift | `throttle` (the power curve is learned at full throttle, and shows once three rpm bands are known). It also draws the curve and the landing marker, so the warm-frame allocation gate runs those paths. |
 
 Every other dash's inputs are reachable in the common scenarios.
@@ -131,6 +133,17 @@ AMG MBUX Supersport shows torque derived from `power`, `rpm` and `idle_rpm` (τ 
 idle as the floor of n). It does not read the packet's `torque`, which is unverified: no golden
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
+
+Kinetic Liquid Metal reads `cylinders` (`num_cylinders`), which is unverified: no golden packet carries it and it has not been checked against the real game. With a count outside 1..=16 (0 from a packet that does not fill it) the drop falls back to the virtual-four mode ladder, c = 24 (rpm ÷ idle)².
+
+Faraday Mandala's `cylinders` is unverified: bytes 228..231 come from the official field list and
+are 0 in every golden packet; 0 falls back to the `FaradayMandalaCylinders` setting.
+
+GT7 Modular Tripod shows one of six pages (`config.extra["Gt7ModularTripodPage"]`), and the gate
+runs the default, G-G. `position` shows on TRAIL and `race_progress` on LAP, which no gate scenario
+picks, so neither is in its row; the dash's own tests cover every page. `power` shows on POWER and,
+for a car that made no boost over a full pull of a second, on the tachometer's inset; no gate
+scenario pulls that long.
 
 AMG ONE F1 derives its torque the same way from `power` and `rpm` (0 under 500 rpm), and does not
 read the packet's `torque`. Its second stack row shows `boost`, or the engine speed until the car has shown boost.
@@ -150,7 +163,7 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `KoenigseggGyro` | Koenigsegg Gyro | `rpm`, `max_rpm`, `gear`, `speed` |
 | `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `tyre_temp`, `fuel`, `race_progress` |
 | `ValkyrieLmp1` | Valkyrie LMP1 | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
-| `Gt7ModularTripod` | GT7 Modular Tripod | `rpm`, `max_rpm`, `gear`, `speed` |
+| `Gt7ModularTripod` | GT7 Modular Tripod | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `clutch`, `handbrake`, `g_lat`, `g_long`, `velocity`, `car_ordinal`, `drivetrain`, `boost`, `tyre_slip_ratio`, `rumble_strip`, `car_class`, `fuel`, `driving_line` |
 | `TeslaAdas` | Tesla ADAS | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `rumble_strip`, `puddle`, `tyre_combined_slip`, `race_progress`, `driving_line` |
 | `WindshieldHud` | Windshield HUD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ArNavWayfinder` | AR Nav Wayfinder | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -160,10 +173,10 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `EvaBioSync` | EVA Bio-Sync | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ChronoEventHorizon` | Chrono Event Horizon | `rpm`, `max_rpm`, `gear`, `speed` |
 | `NeuralCyberSynapse` | Neural Cyber Synapse | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `clutch`, `steer`, `g_lat` |
-| `SolarisWarpCore` | Solaris Warp Core | `rpm`, `max_rpm`, `gear`, `speed` |
+| `SolarisWarpCore` | Solaris Warp Core | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `power`, `boost`, `torque`, `tyre_temp` |
 | `AeroPlasmaBlade` | Aero Plasma Blade | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ShibuyaChromaticPrisma` | Shibuya Chromatic Prisma | `rpm`, `max_rpm`, `gear`, `speed` |
-| `KineticLiquidMetal` | Kinetic Liquid Metal | `rpm`, `max_rpm`, `gear`, `speed` |
+| `KineticLiquidMetal` | Kinetic Liquid Metal | `rpm`, `max_rpm`, `idle_rpm`, `cylinders`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `g_vert`, `velocity` |
 | `CymaticResonanceField` | Cymatic Resonance Field | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat` |
 | `ChronoMultiverse` | Chrono Multiverse | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LumenEtch` | Lumen Etch | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -186,8 +199,8 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `AbyssalShearBloom` | Abyssal Shear Bloom | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HarmonographDrive` | Harmonograph Drive | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgMbuxSupersport` | AMG MBUX Supersport | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `car_ordinal`, `power` |
-| `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed` |
-| `VisionPetals` | Vision Petals | `rpm`, `max_rpm`, `gear`, `speed` |
+| `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `car_ordinal`, `power`, `boost` |
+| `VisionPetals` | Vision Petals | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `velocity` |
 | `AmgOneF1` | AMG ONE F1 | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -209,5 +222,5 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
-| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `gear`, `speed` |
+| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `cylinders` |
 | `TwinDialCharm` | Twin Dial Charm | `rpm`, `max_rpm`, `gear`, `speed` |

@@ -43,24 +43,23 @@ How to build the column:
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Plasma height | rpm, `idle_rpm`, `shift_rpm` | (rpm - idle) / (shift - idle); the token ribbon spring; 30 px floor of 380 px | sheath, body and core layers; full width, the top fifth fades | in code with a pointed top: change |
-| Plasma width | boost | 40 px x (1 + 0.48968 b)^(-3/2), b = boost over 20 psi (RESEARCH.md 4.2); the token default spring | the same layers; the core brightens 0.45 to 0.70 | in code |
-| Plasma lean | lateral G | 18 px at 1.5 g x sin(π z / 380), z up from the lower winding: both windings hold the column on the axis (our reading of RESEARCH.md 11.2); the token default spring | the filament bows inside the coils | in code as a straight lean: change |
-| Streaks | distance travelled, boost | wanted w = 64 px a metre x (1 + 1.5 b); drawn step = L (1 - e^(-w/L)), L = 1,200 px/s x dt: 10 px a 60 Hz frame at 30 mph, 17.5 at 88 mph, never 20 (half the 43 px over which the tile resembles itself); still at rest | tile 256 x 1024 px, offset, one slice a column | in code at 1024 px and without the limit: change |
-| Coil light | plasma height | opacity (a/√(54² + a²) + c/√(54² + c²)) / 2; a and c are the px of plasma above and below the hoop's plane, negative when it ends before the plane (inverse-square law) | plasma-lit sprite, `BlendMode::Add`, tinted with the palette's primary | not built |
+| Plasma width | boost | 40 px / √(1 + 2.3058 b), b = boost over 20 psi: the coils' field rises and the plasma keeps its flux (RESEARCH.md 4.2); the token default spring | the same layers; the core brightens 0.45 to 0.70 | in code |
+| Plasma lean | lateral G | 18 px at 1.5 g x sin(π z / 380), z up from the lower winding: both windings hold the column on the axis (our reading of RESEARCH.md 11.2); the token default spring | the filament bows inside the coils | `model::bow` with tests; drawn as a straight lean: change |
+| Streaks | distance travelled, boost | wanted w = 64 px a metre x (1 + 1.5 b); drawn step = L (1 - e^(-w/L)), L = 1,200 px/s x dt: 10 px a 60 Hz frame at 30 mph, 17.5 at 88 mph, never 20 (half the 43 px over which the tile resembles itself); still at rest | tile 256 x 1024 px, offset, one slice a column | `model::streak_step` with tests; drawn at 1024 px and without the limit: change |
+| Coil light | plasma height | opacity (a/√(54² + a²) + c/√(54² + c²)) / 2; a and c are the px of plasma above and below the hoop's plane, negative when it ends before the plane (inverse-square law) | plasma-lit sprite, `BlendMode::Add`, tinted with the palette's primary | `model::coil_light` with tests; sprites not built |
 | Arc segments | revs near the shift | outside inward, released 120 rpm lower (the shared token; the 100 in the file's own comment is out of date) | 12 segments, 10 px band | in code |
-| Keystone | `on_limiter` only | 10 Hz, 3 frames on and 3 off; 2 Hz with reduced flash | kit shape, small glow | in code |
+| Keystone | `on_limiter`; in the breath and the steady style also `limiter_held` | the driver's limiter style (`FrameInput::limiter_style`): 10 Hz, 3 frames on and 3 off, a 2 Hz breath, or steady white-hot | kit shape, small glow | in code |
 | Upshift | gear change | the coil rims flash down the ten coils in 50 ms at 60%; off with reduced flash | rim light on the new ellipse, 54 x 9.4 px, its back half behind the plasma | in code as a whole ring over the plasma: change |
 | Coil highlights | lateral G | the shared virtual light | three keys crossfaded | in code |
-| Tyre cells | tyre temperature | four steps with 2 degrees of hysteresis, crossfade from the token; snaps on a fresh dash | bars, lit level at most 0.20 | snap not committed yet; lit bars at full level: change |
+| Tyre cells | tyre temperature | four steps with 2 degrees of hysteresis, crossfade from the token; snaps on a fresh dash | bars, lit level at most 0.20 | snap in code; lit bars at full level: change |
 | Pinch, power, torque | boost, power, torque | power smoothed 0.10 s, steps of 5 | tabular digits | in code |
-| Start-up | a race start, once; a dash that has shown one race frame has none left (IM10) | five steps of 0.10 s, coils before plasma; gear and speed live from the first frame | levels | in code on every rise of the race flag. The OSD's preview sends flag 0, so closing the OSD replays it and hides the plasma for 0.5 s: change |
+| Start-up | a race start, once; a dash that has shown one race frame has none left (IM10) | five steps of 0.10 s, coils before plasma; gear and speed live from the first frame | levels | in code (`Boot`, with a test). The OSD's preview sends flag 0, so a start-up on every rise of the flag played again each time the OSD closed |
 
 ## Reuse
 
 - `common::HeroGear` (call it without the limiter pulse), `TabularSpeed`, `VirtualLight`, `LogoZone`.
 - `model.rs` on the branch holds the pinch, height and distance maths with tests; do not write them again.
 - The kit's `Hysteresis` and springs, and `BlendMode::Add` for the coils' plasma-light pass.
-- `Boot` in `retro_cyber/mod.rs`, with its test `boot_runs_only_on_the_first_observed_race_start`: the pattern for a start-up that runs once. It still plays when the OSD first closes in mid-race, so here a race frame on the very first update must spend it too.
 - Bugatti's film stills and method for titanium: `D:\FH6\shared\references\film-bar_2026-12-21\`.
 
 ## Commands

@@ -2,69 +2,72 @@
 
 ## Now
 
-- Stage: verify, before a new READY FOR GATE
-- On the branch, not on `main`: board r11, plate v22b and code v24 at `e4412b4b`. The four commits after it, up to `e91f7dfd` (2026-12-22 11:07 UTC), change two pages and no code. `main` holds the scaffold, its four goldens and the prebuilt studio maps.
-- Both GATE YES of 2026-12-16 are withdrawn: the render exe had not been rebuilt after v22d, so v22d was compared with itself. Redone on `6da2adaa`, 150 of 161 pictures are identical to v22d, and 11 idle ones differ by one level in one or two pixels. Orchestrator · Abstract accepted that on 2026-12-22.
-- Ruling of 2026-12-22 09:15 (Project Lead): the kit's limiter hold goes in first (GF5, PR 183), then one READY, one gate and one panel. PR 178 and PR 183 merge ahead of the dash.
-- The hold is in (v24, `5884cee2`). GitHub's run 51031294664 is green on `e4412b4b`, all five jobs. Its pictures against the `6da2adaa` set: 97 of 176 identical, all 20 stills among them; the other 79 differ only in the metal, from the first limiter frame on, and all are named and shown in pairs (`review\r13\pairs_*.png`).
-- The flash audit over a 5% bounce passes in Strobe (617 px at 8.6 Hz; 21,526 are allowed) and in Breath (nothing over 3 Hz). Asset check passed the etch on A12 (11:08 UTC), so no plate of r11 changes.
-- Still to come for that head: the audit in Steady and at 8%, the measurement log, the brand crops, the bench pair and the goldens. The kit renders run one by one through the build lane; goldens and gate are planned for after 13:00 UTC (Project Lead, 2026-12-22 10:44).
-- The last six-lead panel, 2026-12-15 on `f58ac408`, said not ready. Rounds 10 and 11 answered it; no panel has seen the result.
-- Needs: a review, then Penpot, the 3070, a build slot, WSL goldens and a panel seat.
+- Stage: the hardware is being rebuilt to the bar of TJX's film. v26 (board r13, plate v23) passed Orchestrator · Abstract's gate on 2026-12-22, 19:24 UTC. The panel of that evening sent back a list, and at 20:08 UTC TJX said about every dash: "keep going, make them all look like the blender renders". Both are answered in one round. The order, with its six points, is `ORDER.md` in `review\film-bar_2026-12-22\` on the drive; the panel's list is `review\panel_r3\FINDINGS.md`.
+- **Numbering:** board **r14**, version B, is this hardware: one cast body, a rev arc and a thin ring round the gear as lit glass tubes, the amber and red zones as a rod of tinted glass, and a shade on the liquid. Its code is v27.
+- On the branch: the code and the recipe of r14 with their tests. **The plates in `assets/` are still those of r13**, so the dash's own pictures are wrong until the final render; the draft plates that the look checks use are never committed.
+- The Project Lead on look render "housing 3", 2026-12-22, 22:01 UTC: "this is the step we wanted", yes to the lit tube, its light on the rim and the cells of the liquid. Three points come before the final plate: lift the two shoulders and the arms (.13 to .16, about .04 in the middle, one broad light that fades along each arm); make the zone from 7 to 9 the same glass tube; and TJX's pearl logo instead of the Porsche (`shared\logos\tjx\tjx_dial.png` on the drive).
+- Beside the film, Orchestrator · Abstract said yes to the ring, the tube, its light on the rim, the liquid and the collar (22:30 UTC, last section of `ORDER.md`). The whole dash gets its yes or no on the sheet of the final plate, with no test round in between.
+- Taken up in the code: the liquid mirrors the shift colour itself; the arc's hot top turns 30 degrees towards yellow and the thin tube 9, so that neither goes pink; the limiter's tube is full of white light. Lead · Design said yes to both turns and to the thin tube as the gear's sign on the limiter (RL20) on 2026-12-22, 22:45 UTC, and asked for two things more, both in: the print beside the orange arc reads 38 to 42 degrees, and the white tube lights the metal and the ticks beside it as the orange one does. No tick crosses the glass of a zone: there the ticks stand beside it on the plate, and a figure is its own mark. All of it is numbers in the code, nothing in the plate.
+- The housing's shape and light are in the recipe since `2f8dfdf2` (2026-12-23): a fine rail and groove along the outline over a round shoulder, and five broad lights near the housing, the strongest over the left display. The first real render (2026-12-23, 02:16 UTC) had .239 on the left end's outer 20 px and .118 on the right, and the recipe refused it with a p95 of .203: a lamp that near is up to three times as bright in Blender as in a sketch. The lamps are weaker now, calculated on that render (`ggx_pick.py`; it meets the render within about 20%): .152 on the left and .109 on the right (the film .135 and .109), the upper edge falls from .17 to .04, the whole plate's p95 is .162. The render of 02:40 UTC has .170 and .106, and a p95 of .14. The turned plate is darker and finer since `d151e654`: the new lights stood behind the figures and took the 1 to 2.04:1. A sketch has no glass: the tubes, the rods of the zones and the scale's figures are judged on the final plate.
 
 ## Next action
 
-Send Orchestrator · Abstract one row: the cruise crop beside the laboratory photograph, the count (0.02 against 0.6 to 0.8), and the question whether items 2 to 4 go in before the READY. The render, the measurements and the bounce audit of `e4412b4b` go on meanwhile, because board r12 needs them as its "before". Ask before the goldens start: a changed metal asks for the goldens, the bench and the READY again.
+1. **Saved and at rest since 2026-12-23, 02:45 UTC** (the week's allowance is used up; it resets 2026-12-29, 13:00 UTC). The final plate is rendered (02:40 UTC, recipe `af368063`): masters on the drive, the runtime pictures in `assets/`, uncommitted until Asset check passes them, with a copy in `review\film-bar_2026-12-22\runtime_af368063\`. Measured on it: outer 20 px .170 on the left and .106 on the right (the film .135 and .109), upper edge .18 to .04, p95 .14 on all three keys, no even face. In the program: figures 2.70:1 and more, thin tube 3.16 and more when lit, gear 13.7 and more, lit amber 3.78, lit red 3.23. The gate tool says no to `lamps.png`, `zone_light.png` and `shade.png`: these are light and shade layers, not plates. Sheet: `beside_film_final_plate.png`.
+2. **Open on this plate: the unlit rods read 1.8 to 1.9:1 at the glance, 3:1 is asked under .20.** They stand at .13 there, so by the formula the ground beside them is at about .048. First find what lights that ground, then `ZONE_TINT`; a new plate only if the code cannot do it.
+3. **Letters, ordered by Lead - Design (01:41 UTC), before the goldens and the panel.** The list is `reviewers\modern\FACES.md`. Gear Jost 600, cap 116 (N about 105, 10 about 92), 13 px of black round each. Speed Jost 500, cap 60, rpm Jost 500, cap 44, both with `set_figures()` from PR 277 once it is on main. The words rpm and mph and the scale IBM Plex Sans Condensed 600, cap 26 to 28, 2.5:1 at the glance. Number and unit stand together in the middle of their window, the unit 12 px behind the number. A new gear stands whole and still on its first frame. One picture, old above new, with 4, 8, N and 10, goes on the next sheet to Lead - Design.
+4. The row to Tools - Asset check, which starts with that sheet and answers FG1 to FG12; the housing's rail on board r14b in Penpot; RL11's sum as a test over `lamps.png` (`edit36.py`).
+5. The gate's yes on that sheet, the evidence of `FINDINGS.md` sections 1 and 3, new goldens, and the `pane` row in `binnacle.rs`. The ground over a dimmed car display is OLED black: the cast body is a case of its own, but the logo stands beside it, and nothing a dash lights may stand on bare carbon. The audits' answers are drafted, open lines marked `??`: `audits.md` in `review\film-bar_2026-12-22\tools\`, beside the measuring scripts.
 
 ## Left, in order
 
-Items 2 to 4 stand before the READY, because three panels have sent the metal back for one fault, and the render of 2026-12-22 still shows it. The first open question asks for that order.
+Items 1 to 6 are done. Item 7 is the round now running.
 
 ### 1. The limiter hold (GF5)
 Lane: a build slot
 Built in v24, green on GitHub. Four points go beyond the ruling, and Orchestrator · Abstract agreed to all of them on 2026-12-22, 10:59 UTC: the held rpm and the digits only rise while the look holds; the breath and the steady light run on `limiter_held`; in Strobe the last 9 degrees are dark on held frames off the limiter; the cut starts and ends on the signal's own frame. The still pictures stay the same, so a note under board r11 is enough.
 The tests on bounces of 3, 5 and 8% are in the code, the note that the digits can show the peak for up to 0.5 s after a lift is in `HANDOVER.md`, and the 79 frames are named.
-Done when: the flash audit passes over a bounce in Strobe, Breath and Steady. Strobe and Breath pass at 5%; Steady and a run at 8% are queued.
-- Done: no
+Done when: the flash audit passes over a bounce in Strobe, Breath and Steady.
+- Done: yes, on `e4412b4b` (`HANDOVER.md`, "Limiter hold (v24)").
 
-### 2. Board r12: metal and rig in one round
+### 2. Board r13: metal and rig in one round
 Lane: Penpot, a review
-The panels of v15 (finding 5), v16d (D16) and `f58ac408` (G12) each sent the metal back for hooks and nuts, and the cruise render of 2026-12-22 still shows them. One board settles every visible point, beside the laboratory photograph and a film still: the net, the line at the wall, the panel the metal mirrors, the band without speckle, the lip, the pods and necks. Show rest, cruise, shift, limiter, and 3,000 rpm with the throttle open, where the squares must read. The brim round the gear is a variant B.
+The panels of v15 (finding 5), v16d (D16) and `f58ac408` (G12) each sent the metal back for hooks and nuts, and v25's cruise still showed them. One board settled every visible point, beside the laboratory photograph and a film still: the net, the line at the wall, the panel the metal mirrors, the band without speckle, the lip, the pods and necks. Show rest, cruise, shift, limiter, and 3,000 rpm with the throttle open, where the squares must read. The brim round the gear is a variant B.
 Done when: P1 is posted and R0 is yes, with a yes or no on the brim.
-- Done: no
+- Done: yes, 2026-12-22: Orchestrator · Abstract 14:07 UTC, Lead · Design 14:21, both with the brim. Conditions P1 to P4 and C1 to C4 are in `review\R0_board_r13.md` on the drive
 
 ### 3. Panorama and plate v23
 Lane: the 3070, a review
-The ComfyUI panorama first, then one plate with every change of the Blender plan. The etch leaves the band.
+Rendered on 2026-12-22, 15:40 to 15:41 UTC: the lamp's picture, plate v23 and the brim. The numbers are in `HANDOVER.md`, "The metal drawn anew"; the request is in `asset-check\INBOX.md`.
 Done when: Tools · Asset check says PASS on both, with FG1 to FG12 answered, and Lead · Design passes stage 4.
-- Done: no
+- Done: yes, 2026-12-22: Asset check PASS on all seven pictures (Check 8), stage 4 PASS with two small code changes, both in (`ec24c719`)
 
 ### 4. The metal in code
 Lane: a build slot, the 3070
-The changes are the rows marked "r12" in the motion plan. Board r12 settles the numbers.
+Written on 2026-12-22 (v26); the measurements wait for the plate.
 Done when: at cruise the largest joined piece of light holds over half of the lit area, `flash` passes on the pull and on both held stretches, the gear keeps 7:1, and the GPU stays under 0.5 ms.
-- Done: no
+- Done: yes. The largest joined piece holds 0.91 of the light at cruise. On the pull the flash area, the WCAG count and the red line pass; the strip-height line says no (61 px) for moving waves, which Lead · Design ruled no fault. Both held stretches pass. The gear is 13.9:1 or more, the GPU 0.38 ms at most
 
 ### 5. One gate on one head
 Lane: the 3070, WSL goldens
 The pictures come from GitHub's exe for that head (shared rules, section 10). Until TJX allows the download, a local build of exactly that head will do, with the head, the cargo line, the time and the SHA256 in the log (Orchestrator · Abstract and the Project Lead, 2026-12-22). They are compared with the `6da2adaa` set in `review\r13\`, and each change is named. With them go a flash audit over the pull, both held stretches and a bounce, the full measurement log with the parked GPU time, the goldens twice, one bench pair, and 1:1 crops of the logo zone in four states.
 Done when: READY FOR GATE is in Orchestrator · Abstract's mailbox, it answers GATE YES, and the head has not moved since.
-- Done: no
+- Done: yes, 2026-12-22, 19:24 UTC, on `263659d6` (code `a759b444`); after it only .md
 
 ### 6. The panel
 Lane: a panel seat
-Six seats and the checker, with the briefs in `panel_r3` and the new head put in. The checker walks `panel_r2\checker.md` item by item.
+Six seats and the checker, on `263659d6`.
 Done when: the result is in `review\PANEL.md` and in `HANDOVER.md` under "Review panel" with all seven names.
-- Done: no
+- Done: yes, 2026-12-22, 21:03 UTC: the list is `review\panel_r3\FINDINGS.md`, the text for the handover `HANDOVER_section.md` beside it
 
-### 7. Answer the panel
+### 7. Answer the panel, on hardware like the film's
 Lane: Penpot, the 3070, a build slot
-Done when: every confirmed finding is fixed or reported, and no hardware or material gap is left open.
+Section 1 of the list goes with the new plate, and its numbers are shown afterwards. Section 2, the code: all twelve points are in, with tests. Sections 3 and 4 are the evidence, the handover and the research notes: 4 is done, 3 waits for the final build. After it three seats look once more, without a checker; Orchestrator · Abstract starts them.
+Done when: every confirmed finding is fixed or reported, no hardware or material gap is left open, and Lead · Design or the Project Lead has said yes on the sheet beside the film.
 - Done: no
 
 ### 8. Merge
-Lane: WSL goldens
-Ask the coordinator for the place in the line once the panel is clean. `main` will hold these new pages and the branch the old ones: keep `main`'s three pages, then add what is newer.
+Lane: GitHub
+Once the panel is clean, write `ready, <sha>` in the coordinator's mailbox, with the head of the green golden run, and leave the branch alone: the merge train does the rest (`docs/merging.md`).
 Done when: the steps of root `AGENTS.md` rule 16 have passed and `MERGED FaradayMandala` is posted.
 - Done: no
 
@@ -77,18 +80,11 @@ Done when: PR 131 is merged or closed with a reason, and Orchestrator · Abstrac
 ## While you wait
 
 - Count the net on each new cruise render, as SKILLS.md, "Count the net", says, and write the number beside the photograph's.
-- Write the test for the ring: sample the waves with `StandingWaves::sample` and the light with `RingLight::radiance_toward`, and hold the lit share at 10, 42 and 100% throttle.
-- Write the lathe profile of the lip and the crowned pod faces into the recipe, without a render.
-- Write the prompt and the mapping of the panorama: which circle of the octahedral map lies within 24 degrees of the zenith.
-- Correct `RESEARCH.md`: 0.534 N/m is a measured value (section 2.2, departure 14), and departure 22 (thin lines instead of the photograph's web) can go, because the web lights 0.24 of the metal at cruise against 0.18 today (computed).
 - Lay out the FG1 sheet and the answers to `panel_r2\checker.md`, with an empty field for each new crop.
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
-| May items 2 to 4 go in before the READY, so that gate and panel are asked once? If not, items 5 and 6 come first. | Orchestrator · Abstract with the Project Lead | 2026-12-22 |
-| May a thin polished brim stand at the edge of the still middle, where board r11 has a soft black fade, and may the band's opal become black-and-white acrylic, black when off? | Lead · Design, at R0 of board r12 | 2026-12-22 |
 | Ruling A took the lamps off and lets the dish be the rev counter. Is that what "Isn't the Rev counter the animation ?" meant? | TJX | 2026-12-15 |
-| May the dash's chat download the `preview-export.exe` that GitHub builds for its head? Until then it builds the same head on the PC. | TJX, asked in the dash's chat | 2026-12-22 |
 | Is the packet's cylinder count right in the real game, and what do electric cars and rotaries send? | whoever runs the next in-game test | 2026-12-01 |

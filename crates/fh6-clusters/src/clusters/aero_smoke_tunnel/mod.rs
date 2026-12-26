@@ -4,6 +4,10 @@
 //! **Scaffold.** Draws the shared Phase 7 under-construction frame (`common::scaffold`) until the
 //! dash thread replaces this module with the dash described in `spec.md`
 //! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
+// The dash takes this up once its board and plates pass; until then only its tests run.
+#[cfg(test)]
+mod flow;
+
 use crate::common::scaffold::Scaffold;
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
