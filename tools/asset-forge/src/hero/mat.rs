@@ -158,7 +158,9 @@ pub fn jewel(color: [f32; 3], glow: f32, radius: f32) -> Mat {
         .set("radius", radius)
 }
 
-/// Linear brushed metal (grain along x). New plates add `across` (see the module's top).
+/// Linear brushed metal (grain along x). New plates add `across` (see the module's top). `streak`
+/// (default 1) sets how far the lines differ from one another. At 1 they came out at 5 % from line to line
+/// on the R34's panel, where photos of the real one show 8 to 12 %.
 #[must_use]
 pub fn brushed(base: [f32; 3]) -> Mat {
     Mat::new("metal", "brushed")

@@ -4,7 +4,7 @@
 //!
 //! - [`make_texture`] and [`restyle_texture`]: a tile that repeats both ways.
 //! - [`make_panorama`]: a 2:1 environment that repeats left to right.
-//! - [`make_patch`]: a texture that is used once and never repeats.
+//! - [`make_patch`] and [`restyle_patch`]: a texture that is used once and never repeats.
 //!
 //! A repeating texture is made as txt2img → rolled by half → its old borders, now a cross through
 //! the centre, evened out in tone, repainted, and given the picture's own grain and tone → the
@@ -349,18 +349,25 @@ pub fn make_patch(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Result<
     job.refiner = models.refiner.clone().map(|m| (m, 0.8));
     // The upscale is a step of its own, so the picture before it can be filed too.
     job.upscale = None;
-    let base = run(&c, r, &sdxl::build(&job))?;
-    let mut t = enlarge(&c, r, &base)?;
+    patch(&c, r, &job, size, &out, &fp)?;
+    Ok(out)
+}
+
+/// Runs `job`, upscales its picture to `size` px without a seam pass, and files both.
+fn patch(c: &Comfy, r: &Recipe, job: &Job, size: usize, out: &Path, fp: &str) -> Result<()> {
+    let base = run(c, r, &sdxl::build(job))?;
+    let mut t = enlarge(c, r, &base)?;
     c.free();
     if t.w != size || t.h != size {
         t = t.resize(size, size, true);
     }
+    let dir = out.parent().unwrap_or(Path::new(""));
     std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
-    img::save_png(&t, &out, false, true)?;
+    img::save_png(&t, out, false, true)?;
     file_base(&base, dir, r.name)?;
-    stamp(&out, &fp)?;
+    stamp(out, fp)?;
     println!("  texture {} (patch, not tiled)", r.name);
-    Ok(out)
+    Ok(())
 }
 
 /// Generates the environment `r` as a 2:1 panorama of `width` px that repeats left to right (sRGB
@@ -393,6 +400,26 @@ fn generate(paths: &Paths, r: &Recipe, mut job: Job, size: (usize, usize), wrap:
 /// chopped carbon: coal chunks, liquid folds); SDXL adds the sheen, filaments and resin depth.
 /// Cached by the graph and the source pixels (sRGB PNG in `dir`).
 pub fn restyle_texture(paths: &Paths, src: &Img, r: &Recipe, denoise: f32, size: usize, dir: &Path) -> Result<PathBuf> {
+    restyle(paths, src, r, denoise, size, Some(Wrap::Tile), dir)
+}
+
+/// Restyles a drawing like [`restyle_texture`], for a picture that is used once and never repeats:
+/// straight through the 4x upscaler like [`make_patch`], because the seam pass would repaint a cross
+/// through its middle. For a picture whose layout must be exact, which words alone do not hold.
+pub fn restyle_patch(paths: &Paths, src: &Img, r: &Recipe, denoise: f32, size: usize, dir: &Path) -> Result<PathBuf> {
+    restyle(paths, src, r, denoise, size, None, dir)
+}
+
+/// [`restyle_texture`] with a `wrap`, [`restyle_patch`] without one.
+fn restyle(
+    paths: &Paths,
+    src: &Img,
+    r: &Recipe,
+    denoise: f32,
+    size: usize,
+    wrap: Option<Wrap>,
+    dir: &Path,
+) -> Result<PathBuf> {
     let out = dir.join(format!("{}.png", r.name));
     let small = src.to_channels(3).resize(1024, 1024, true);
     let src_png = img::encode_png(&small, false, true)?;
@@ -415,7 +442,7 @@ pub fn restyle_texture(paths: &Paths, src: &Img, r: &Recipe, denoise: f32, size:
     }
     let (fresh, fp) = cached(&out, &job);
     if fresh {
-        return Ok(reuse(out, &fp));
+        return Ok(if wrap.is_some() { reuse(out, &fp) } else { out });
     }
     let name = c.upload_image(&src_name, &src_png)?;
     job.init = Some((name.clone(), denoise));
@@ -428,7 +455,10 @@ pub fn restyle_texture(paths: &Paths, src: &Img, r: &Recipe, denoise: f32, size:
         job.refiner.is_some(),
         job.control.is_some()
     );
-    make(&c, r, &job, (size, size), Wrap::Tile, &out, &fp)?;
+    match wrap {
+        Some(wrap) => make(&c, r, &job, (size, size), wrap, &out, &fp)?,
+        None => patch(&c, r, &job, size, &out, &fp)?,
+    }
     Ok(out)
 }
 

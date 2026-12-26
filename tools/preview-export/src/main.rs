@@ -38,8 +38,8 @@
 //! top gear) to `<out>/<Name>/revs_motion/`: every frame for a packet whose `EngineMaxRpm` is the
 //! car's real limiter, the middle of each hold for one that says 8% more, every frame of an
 //! engine that bounces off its limiter by 3, 5 and 8% and then falls in the same gear
-//! (`revs_bounce_frame`), and `key.csv` with each frame's rev signals; the hood view's folders
-//! start with `hood_`. With `--limiter-style breath` or `steady` the folder is
+//! (`revs_bounce_frame`), every frame of a two-second pull in first gear (`revs_pull_frame`), and
+//! `key.csv` with each frame's rev signals; the hood view's folders start with `hood_`. With `--limiter-style breath` or `steady` the folder is
 //! `revs_motion_breath/` or `revs_motion_steady/`.
 //!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)

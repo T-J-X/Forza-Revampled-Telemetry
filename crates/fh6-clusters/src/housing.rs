@@ -39,6 +39,8 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         // The carbon wheel face round the screen; the casting round the three dials, which stand in rims of their own
         // without it.
         ClusterTheme::ValkyrieLmp1 | ClusterTheme::BugattiTourbillon => Some(true),
+        // The hood and the aluminium panel round the dials, and the display's housing.
+        ClusterTheme::SkylineR34Mfd => Some(true),
         _ => None,
     }
 }
@@ -88,7 +90,11 @@ mod tests {
     #[test]
     fn a_default_on_housing_turns_off_and_a_dash_without_one_never_shows() {
         let mut cfg = AppConfig::default();
-        for t in [ClusterTheme::ValkyrieLmp1, ClusterTheme::BugattiTourbillon] {
+        for t in [
+            ClusterTheme::ValkyrieLmp1,
+            ClusterTheme::BugattiTourbillon,
+            ClusterTheme::SkylineR34Mfd,
+        ] {
             assert!(shown(&cfg, t), "{t:?} stands in its frame by default");
             set(&mut cfg, t, false);
             assert!(!shown(&cfg, t), "{t:?}");

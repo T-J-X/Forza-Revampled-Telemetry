@@ -100,3 +100,19 @@ Heavy, smooth liquid metal that mirrors one window and a black horizon; faint oi
 ## Done means
 
 The shared Done rule, and: no film gives the bare metal; the film's first bright green (550 nm at n 1.47) falls at 93.5 nm; its thickness halves at four times the time; the drawn drop, lean and bulge included, never touches a numeral; held shift and held limiter are told apart in a blind read in both strobe phases; `HANDOVER.md` tells the next Fluid dash how a figure is tested against its row in the maths table.
+
+## Recovered branch design context (historical)
+
+The records below were recovered from the earlier branch. Later decisions and unresolved gates above remain authoritative; this is not design or release sign-off.
+
+- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before any board change, and run the reuse gate.
+- DESIGN_BAR §4 and the rev-limiter law (REV-LIMITER-SPEC, v14): the rev indication is the metal itself, never a row of beads. Build-up tints the thread from stage 1; the shift is steady (the stretch in the shift lamp and the well's lip lit at the gear); only the drip at the thread's tip strobes, and only on `Signals::on_limiter`, in a box under 42 px. Every static part (track, scale, numerals, logo, flank dishes) stays at or under 0.20 relative luminance in `visual-review static`.
+- DESIGN_BAR §5: primary sources for every constant (`DGM10`), pre-flight charts across 4-cyl, V8, V12, EV and rotary and a sibling check (`DGM11`, `DGM15`), goldens on lavapipe in WSL only (`DGM13`).
+- Family spec: the physics lives under the readouts, comes to rest at idle and never crosses the gear glyph; near-white under 15% of lit pixels; pool luminance inside the gear box capped at 45%.
+- Target rule (`concept`): name one real benchmark in `RESEARCH.md` and review against it. Today the branch's benchmark section still names the retired mercury thermometer; the blob's benchmark (star-shaped drops of Dong et al. and Ma and Burton, liquid metal, an oil film on metal) must replace it.
+- Category line ("A render must show"): a figure that is the solution of a named equation, driven by telemetry and still at idle; symmetry, interference or morphing; colour only where the model produces it.
+- Category note (brief): this is the first Psychedelic dash built, so its thread settles how a figure is tested against its maths row; the shared `common::liquid` tilt uses atan(gLat ÷ (1 + |gLong|)), hydrostatics needs vertical g there, so the handover asks for that shared fix.
+- Maths row ("Real geometry and maths"): film reflectance from the Airy sum of [optics.md](../../../../../docs/specs/optics.md) §9 with the metal as a complex-index substrate, integrated over wavelength; thickness h = √(μ s ÷ (ρ g_eff t)) (Jeffreys), constants set so h spans 900 to 100 nm over 20 s; skin at Σ q_i² ÷ |x − c_i|² = 1.
+- Colour law (CATALOG "Psychedelic and Abstract"): the film's interference colour lives only on the rank-4 figure (the drop and the thread of the same metal); gear, speed, beads and tach stay on palette roles; red stays reserved; baked assets dress the surface and never draw the figure.
+- Optics rule: the metal-substrate film was added to `optics.md` §9 on the branch with its source [S46]; it reaches `main` with this dash's merge. Any further effect is added there first, with its source.
+- Brief Risk line: at most 60% of the blob's lit area saturated; the gear's void keeps a feathered dark pad so the numeral passes the blur gate; the negative charge keeps a void radius of at least 1.3 × the numeral's cap; perf estimate 0.15 ms for one SDF pass over about 1000 × 700 with at most 8 charges.

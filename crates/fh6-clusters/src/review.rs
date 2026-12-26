@@ -667,6 +667,41 @@ pub fn revs_bounce_frame(i: u32) -> FH6TelemetryData {
     revs_packet(i, REVS_CUT_RPM, drive)
 }
 
+/// Frames of the pull sequence ([`revs_pull_frame`]) at [`SEQUENCE_DT`]: 2.6 s.
+pub const REVS_PULL_FRAMES: u32 = 156;
+/// The stretches of the pull sequence.
+pub const REVS_PULL_PHASES: [RevsPhase; 2] = [
+    RevsPhase {
+        name: "pull",
+        start: 12,
+        end: 132,
+    },
+    RevsPhase {
+        name: "at_shift",
+        start: 132,
+        end: 156,
+    },
+];
+
+/// Frame `i` of the pull sequence, for the same car as [`revs_sequence_frame`]: first gear at full
+/// throttle, from 2,000 rpm past the shift point in two seconds, then held there. The main sequence
+/// runs through its revs in a third of a second, too short to show a flash by the second that
+/// WCAG 2.3.1 counts over; what moves with the revs (waves, ribbons, wheels) runs its longest here.
+#[must_use]
+pub fn revs_pull_frame(i: u32) -> FH6TelemetryData {
+    let i = i.min(REVS_PULL_FRAMES - 1);
+    let [pull, hold] = REVS_PULL_PHASES;
+    let drive = if i < pull.start {
+        (2000.0, 1, 10.0, 0.3, 0.1)
+    } else if i < hold.start {
+        let t = (i - pull.start) as f32 / (pull.end - pull.start) as f32;
+        (2000.0 + 6590.0 * t, 1, 10.0 + 32.0 * t, 1.0, 0.7)
+    } else {
+        (if i.is_multiple_of(2) { 8560.0 } else { 8620.0 }, 1, 42.0, 0.9, 0.2)
+    };
+    revs_packet(i, REVS_CUT_RPM, drive)
+}
+
 /// The packet of frame `i` of a revs sequence, at `(rpm, gear, mph, throttle, longitudinal G)`.
 fn revs_packet(i: u32, engine_max_rpm: f32, drive: (f32, u8, f32, f32, f32)) -> FH6TelemetryData {
     let (rpm, gear, mph, throttle, g_long) = drive;
@@ -1048,6 +1083,23 @@ mod tests {
             .iter()
             .all(|p| p.end - p.start >= 21 && p.end <= REVS_SEQUENCE_FRAMES));
         assert!(REVS_PHASES.windows(2).all(|w| w[0].end <= w[1].start));
+    }
+
+    #[test]
+    fn the_pull_sequence_climbs_past_the_shift_point_and_stays_off_the_limiter() {
+        let (cfg, tokens, revs) = (AppConfig::default(), Tokens::default(), revs_car());
+        let mut smoother = SignalSmoother::new();
+        let frames: Vec<_> = (0..REVS_PULL_FRAMES)
+            .map(|i| smoother.update_with_revs(&revs_pull_frame(i), &cfg, &tokens, &revs, SEQUENCE_DT))
+            .collect();
+        let [pull, hold] = REVS_PULL_PHASES;
+        assert!(pull.end - pull.start >= 60 && pull.end == hold.start && hold.end == REVS_PULL_FRAMES);
+        assert!(frames.iter().all(|s| s.gear == frames[0].gear && !s.on_limiter));
+        assert!(frames[pull.start as usize..pull.end as usize]
+            .windows(2)
+            .all(|w| w[1].rpm > w[0].rpm));
+        assert!(frames[pull.start as usize].rpm < 0.25 * REVS_CUT_RPM);
+        assert!(frames[hold.start as usize..].iter().all(|s| s.rpm > s.shift_rpm));
     }
 
     #[test]

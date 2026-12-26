@@ -38,6 +38,9 @@ pub struct Light {
     pub color: [f32; 3],
     /// Rotate the softbox's long side to face the target tangentially (strips).
     pub strip: bool,
+    /// Stays put in the swing passes: a fixture of the part, not a light that turns with the G
+    /// key (a window's overhead strip). Not sent to Blender: only [`super::Scene::rigs`] reads it.
+    pub fixed: bool,
 }
 
 impl Light {
@@ -53,6 +56,7 @@ impl Light {
             power,
             color: [1.0, 1.0, 1.0],
             strip: false,
+            fixed: false,
         }
     }
 
@@ -68,7 +72,15 @@ impl Light {
             power,
             color: [1.0, 1.0, 1.0],
             strip: true,
+            fixed: false,
         }
+    }
+
+    /// Kept still in the swing passes ([`Light::fixed`]).
+    #[must_use]
+    pub fn fixed(mut self) -> Self {
+        self.fixed = true;
+        self
     }
 
     /// With a tint.

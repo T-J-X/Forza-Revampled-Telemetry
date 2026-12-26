@@ -87,3 +87,42 @@ Done when: every closing line is answered, the gears sheet and the siblings shee
 |---|---|---|
 | Which cut: 28 px on 10 as settled (1.04 times), or 58.5 px with no base, which gives the 1.14 times the board draws? This page suggests the second: more bend, and the outer 43 px of a petal mirror the studio, not 17. | Orchestrator · Abstract, at R0 of item 3 | 2026-12-22 |
 | May the pool's colour run across the flower, as on the Watch, under glass that stays clear? | Orchestrator · Abstract, at R0 of item 3 | 2026-12-22 |
+
+## Recovered branch checkpoint (historical)
+
+Preserved for continuity. The instructions above include the later board and review work; old commands, dates, and reported completion below are historical, not new authorization or proof of a current pass. Verify against the current tree and live review evidence.
+
+## State on 2026-12-22, 11:40 UTC
+
+Paused on the Efficiency lead's word: the rest of the week's usage goes to the merges until 13:00 UTC.
+
+- Branch `claude/dash-vision_petals` (draft PR #58), code head `b835fc5d`. It holds PR 176, 177 and 183, so it merges after them.
+- Board v3.2 has its R0 yes (`D:\FH6\dashes\vision_petals\review\R0_board_v3.2.md`). Its points: N5 done (whole set exported again to `D:\FH6\dashes\vision_petals\boards\v3.2\`, gear on the ring's centre), N6 done (`b835fc5d`, bounce test at 3, 5 and 8% in Breath and Steady), N7 open (the crown's box on the runtime render, at most 42 px with its glow), N1 open (the petals' rims on the first runtime render).
+- GitHub run 51044524088 on `b835fc5d`: lint, forge, tools and `test-dashes` green; `test-rest` was still running at 11:36 UTC.
+- The studio rebuild and render r2 wait in the card's line as their own process and need no chat: `C:\FH6\dashes\vision_petals\scratch\r2_unattended.sh` runs `gpu_r2.sh`, log `r2-gpu.log` beside them (last line `GPU JOB EXIT n`). It gives up about 15:37 UTC; `gpu-lock.exe cancel --thread "VisionPetals" --lane local` stops it.
+- Penpot page `07 · VisionPetals`, board v3.2: 01 `005c537e-0bee-80da-8009-1abf60c9394d`, 02 `005c537e-0bee-80da-8009-1abf64af37a3`, 03 `48683b57-ee84-8015-8009-229524f792e8`, 04 `005c537e-0bee-80da-8009-1ac00f5f4c64`, stages `48683b57-ee84-8015-8009-22952356e557`, gears `433b5fd7-3661-80be-8009-22a4d541a796`, limiter in N, 1st, 2nd, top gear and on a Porsche `433b5fd7-3661-80be-8009-22a4e2ebda6c`.
+- Brand colours: in the game the shift colour is the car's brand's, white or red on 18 of 37 brands (458 of 693 cars). White reads as the white-hot limiter piece and red as the red stage, so `with_own_shift` keeps the family violet there.
+- `main`: the scaffold, `RESEARCH.md` §1 to §10 and four scaffold goldens.
+
+Next step, in this order:
+
+1. `gh run view 51044524088`: fix whatever is red.
+2. Read `r2-gpu.log`. If the job ran, `git checkout --` the four shared ledgers, commit `assets/clusters/vision_petals/studio_env.png`, and review r2 at 1:1 (`scratch\r2_check.py`, then `visual-review` glance, cvd, static, flash and motion, and the crown's box). The rings over the pool may pass the 0.20 static cap (RL18). Post P6 with the head, the run and the SHA-256 of `preview-export.exe`. If it did not run, start `r2_unattended.sh` again.
+3. Send the first runtime render to Lead · Design (petal rims, ruling 68) and the four states to Orchestrator · Abstract for R1.
+4. Carry N5, N6 and the brand rule into `README.md`, `AGENTS.md`, `HISTORY.md` and `HANDOVER.md`. Two requests for shared code go there: one guard for the shift colour in the kit's palette, and a brand palette option in `preview-export`, which always draws the family's.
+5. The coordinator puts "Breath and Steady read `limiter_held`" into the shared `update_split` after PR 183. Once it is on `main`, drop the pick in `RevInstrument::update` and keep the test.
+6. Once PR 194 is on `main`: make the dusk plate and the studio again (Asset check A12), update the plate hash in `gpu_r2.sh`, and file both with the plate's 1024 px base.
+7. Then items 1, 2, 4 and 6 to 11 below.
+
+### 3. Speed, rpm and G as instruments
+Audit: speed and rpm are bare text; the G bead is small and far left; the cold reviewer found the rpm readout competing with the speed and the G lens without a scale. Answer it on the board first: give each readout a form within the family (a glass piece or a lit element, not a panel), or drop the rpm readout the arc already carries.
+- Done when: the board shows the decision, the code follows it, and the handover records why.
+- Done: yes (board v3.1: speed under its own low dome, the rpm readout dropped, G as a bubble level with 0.5 g and 1 g rings)
+
+### 5. Finish the assets
+Runpod is closed (TJX, 2026-12-08): build on the local lane, `asset-forge build --set vision_petals` under `gpu-lock run`. The cached plate failed the 1:1 check on 2026-12-16 (a gravel path drawn down the seam and dark edge columns), so the recipe was fixed and the plate and the Blender studio are rebuilt. Vet the panorama and the environment at 1:1 (`KPR8`). Commit `studio_env.png` with its `ASSETS.md`; put the masters in `D:\FH6\dashes\vision_petals\masters\`; record the cloud spend of the first build (about $0.20).
+- Done when: `assets/clusters/vision_petals/ASSETS.md` lists each file with recipe, seed, licence and master, and the files are tracked.
+
+### 7. Finish the build
+Allocation-free `update()` and `draw()`; the studio environment's procedural fallback; palette roles and the user's font; gear `10` inside the lens's flat part; the new petal unfolding out of petal 0 on `snap`; the corolla dark over a new gear.
+- Done when: closing-review lines A1 to A4 and B14 to B21 are yes with evidence.

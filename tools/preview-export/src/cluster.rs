@@ -28,15 +28,17 @@ use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::placement;
 use fh6_clusters::registry;
 use fh6_clusters::review::{
-    self, held_sequence_frame, revs_bounce_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver, RevsPhase,
-    HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES,
-    REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
+    self, held_sequence_frame, revs_bounce_frame, revs_pull_frame, revs_sequence_frame, sequence_frame, DriveContext,
+    Driver, RevsPhase, HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_BOUNCE_FRAMES,
+    REVS_BOUNCE_PHASES, REVS_CUT_RPM, REVS_PHASES, REVS_PULL_FRAMES, REVS_PULL_PHASES, REVS_SEQUENCE_FRAMES,
+    SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
 use fh6_core::{AppConfig, CarDatabase, FH6TelemetryData, FaceLight, LimiterStyle};
 use fh6_gpu::GpuContext;
+use fh6_kit::color::srgb_to_linear;
 use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Cluster, FrameStats, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{BlendMode, Cluster, Color, FrameStats, Kit, Layout, Logo, Palette, Shape, SignalSmoother, Tokens, View};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -372,6 +374,51 @@ pub fn run(
         }
     }
 
+    // The parked, idle-dimmed frame (OOP9), as the app draws it (`render_loop::dim_dash`): the
+    // idle state, its light turned down to the config's dim floor by a multiply over the envelope,
+    // and no bloom, which no draw can dim. Its GPU time is the parked and dimmed cost.
+    if let (Some(idle), Some((view, _))) = (STATES.first(), views(cat).first().copied()) {
+        let layout = placement::layout(cat.theme, &cfg, tokens, view, (W, H));
+        let crop = envelope_crop(&layout, 48.0);
+        let ctx = DriveContext {
+            config: &cfg,
+            palette: &palette,
+            tokens,
+            fonts,
+            logo,
+            view,
+            limiter_style: cfg.limiter_style,
+        };
+        let started = Instant::now();
+        let mut cluster = sh.build(entry, assets);
+        Driver::new().settle_for(cluster.as_mut(), idle, &ctx, frames, DT, max_rpm);
+        let light = srgb_to_linear(cfg.oled_dimmer_min_alpha.clamp(0.0, 1.0));
+        sh.kit.set_bloom(false);
+        let shot = sh.render(&layout, |p| {
+            cluster.draw(p, &layout);
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Multiply);
+                p.fill(&Shape::rect(layout.envelope), Color::BLACK.with_alpha(1.0 - light));
+            });
+        });
+        sh.kit.set_bloom(true);
+        let shot = shot?;
+        let shown = shot.img.over([0, 0, 0]);
+        shown.save_png(&dir.join("parked_dimmed.png"))?;
+        shown
+            .crop(crop.0, crop.1, crop.2, crop.3)
+            .save_png(&dir.join("parked_dimmed_crop.png"))?;
+        println!(
+            "  {:<24} {:>6.3} ms GPU  {:>3} draws  {:>4} instances  ({:.1} s; dim floor {:.2}, no bloom)",
+            "parked_dimmed",
+            shot.gpu_ms.unwrap_or(f64::NAN),
+            shot.stats.draw_calls,
+            shot.stats.instances,
+            started.elapsed().as_secs_f32(),
+            cfg.oled_dimmer_min_alpha
+        );
+    }
+
     if stills {
         saver.finish()?;
         println!(
@@ -456,7 +503,7 @@ struct RevsRun {
 }
 
 /// The runs of `--revs-motion`, in the order they are written.
-const REVS_RUNS: [RevsRun; 3] = [
+const REVS_RUNS: [RevsRun; 4] = [
     RevsRun {
         name: "exact",
         frames: REVS_SEQUENCE_FRAMES,
@@ -478,12 +525,20 @@ const REVS_RUNS: [RevsRun; 3] = [
         phases: &REVS_BOUNCE_PHASES,
         every_frame: true,
     },
+    RevsRun {
+        name: "pull",
+        frames: REVS_PULL_FRAMES,
+        packet: revs_pull_frame,
+        phases: &REVS_PULL_PHASES,
+        every_frame: true,
+    },
 ];
 
 /// Writes the car-aware revs sequences of `name` (`--revs-motion`) to `<out>/<Theme>/revs_motion/`:
 /// `exact/` (every frame; the packet's `EngineMaxRpm` is the car's real limiter), `high/` (the
 /// middle of each hold; the packet says 8% more), `bounce/` (every frame of an engine that bounces
-/// off its limiter, then falls in the same gear) and `key.csv` (the rev signals of each frame).
+/// off its limiter, then falls in the same gear), `pull/` (every frame of a two-second pull in first
+/// gear) and `key.csv` (the rev signals of each frame).
 /// The hood view's folders start with `hood_`; it has no `high/` of its own. Breath and Steady go
 /// to `revs_motion_breath/` and `revs_motion_steady/`.
 #[allow(clippy::too_many_arguments)]
