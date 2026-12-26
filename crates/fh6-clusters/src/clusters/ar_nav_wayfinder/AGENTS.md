@@ -1,87 +1,109 @@
 # ArNavWayfinder: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md), [spec.md](spec.md) and [README.md](README.md).
+A head-up navigation view of a road the dash has learned by driving it: two rails of light beside the road carry the revs, and lit gates stand where you braked before.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md), [HISTORY.md](HISTORY.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `ArNavWayfinder`, `ar_nav_wayfinder` (`ClusterTheme::ArNavWayfinder`) |
-| Build #, catalog row | build #36, catalog row 17 |
-| Category, shelf | Apple Vision, shelf 5 (`catalog.rs`) |
-| Family | ADAS & HUD, spec [adas-hud.md](../../../../../docs/design/families/adas-hud.md) |
-| Target | `concept`: no real car. The idea comes from the brief and the category; `RESEARCH.md` names one real benchmark, Mercedes-Benz MBUX Augmented Reality navigation (first in the 2018 A-Class). |
-| Views | cockpit and hood. Cockpit: anchor (1920, 1835), envelope 1440 × 560 from (1200, 1515). Hood: anchor (1920, 1760), envelope 1760 × 400 from (1040, 1540). |
-| Pattern-setter | no (the family's is `TeslaAdas`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold, `RESEARCH.md` is the pre-research, there is no `HANDOVER.md` |
+| Names | `ArNavWayfinder`, `ar_nav_wayfinder`, "AR Nav Wayfinder" |
+| Build | #36, catalog row 17 |
+| Category, shelf | Apple Vision, shelf 5 |
+| Family | [adas-hud](../../../../../docs/design/families/adas-hud.md) |
+| Target | `concept`. Benchmark: Mercedes MBUX augmented-reality navigation (2018 A-Class) |
+| Views | cockpit: anchor (1920, 1835), 1440 x 560. Hood: anchor (1920, 1760), 1760 x 400 |
+| Design hat | 3D |
+| Penpot page | `07 · ArNavWayfinder`, `30cd9ce6-ec0a-8053-8009-07e9f7fcae36` |
+| Branch and PR | `claude/dash-ar-nav-wayfinder-c8d1eb`, PR 153 (draft) |
+| Chat | "Build ArNavWayfinder dash", `local_0dbd04d5-2c21-4ce0-be91-0f1790a27ec2` |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source of these values. Only the dash chain edits that table.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a contact-analog navigation engineer, the person who makes drawn guidance stand on a real road: you built tunnel-in-the-sky flight displays, then the arrows and gates that car clusters lay over their camera picture, set each one up by eye height, focal length and pitch, and measured against surveyed marks how far it swam. On this dash you answer for one camera and one memory: road, kerbs, gates and grain obey them, and nothing is shown that neither of them knows.
 
-Design Council hat **3D** (the phase 7 `AGENTS.md` gives ADAS, HUD and AR navigation to 3D). Root `AGENTS.md` writes 3D's mandate for `TeslaAdas`: a frameless speed, a gear pill, a sequential rev bar, and a 3D homogeneous perspective road with low-speed singularity guards. This dash keeps the perspective road and its guards and drops the ego car and traffic.
+What those years tell you here:
 
-## Rules that bind it
+- **Size is the distance.** A driver reads how near a gate is from how fast it swells: 2.4 m is 50 px wide at 95 m, 99 px at 48 m, 237 px at 20 m. With a floor of 64 px the next gate would not grow at all from 110 m to 74 m. So it has its true size, and the amber light at its foot is the mark of constant size (TASK.md, item 1). [measured on `R31_A`, `R31_B`, `R31_C`; RESEARCH 10.1 V9]
+- **Keep the gate under the eye.** The eye is 1.1 m up, so the agreed 1.0 m gate, at its true size, stays below the horizon at every distance and reaches no figure. Look test 3 drew it 1.5 m tall, and its lintel stood 26 px above the horizon at 30 m and 40 px at 20 m, through the gear's foot. Look test 4 has 1.0 m: keep it. Fade it from 20 m to 12 m, because its post reaches `mph` at 11.9 m; VW fades its arrows too as the car closes in. [`look3.json`; computed; RESEARCH 1, Volkswagen]
+- **What stands still must be plain.** The kerbs keep their place while the road runs, so a mark along them rides with the car. LED dots every 125 mm would pass 400 times a second at 50 m/s and blur into a line; look test 4 has only a 6% ripple left of them. Its kerbs still end in a plate with screws 7.8 m ahead. In the cockpit and the compact layout draw them plain, and let them leave the picture at both bottom corners; the hood keeps its end plates (TASK.md, item 1). [`body4.py`; computed]
+- **One row is one distance.** Ground on one row of the picture is equally far: 2176 / z px below the horizon, on the hood 2660 / z. So a half-filled kerb lights the road up to one row. The look test renders that light in 10 slices. Bake it once and clip it at the row where the fill ends; the 0.3 m of light past it is 4 px at 12 m. [`comp5.py`, `SEG`; computed]
+- **Relief, not colour, makes tarmac.** In the nearest road one pixel covers 3 mm across and 19 mm along, so a 10 mm stone is half a pixel high. Ground e laid in this camera as colour is a plain grey with 5% contrast. The look test lights a 3 mm bump from the kerbs, lifts the photo's detail and gets 26 to 35%. It still lacks the seams and patches by which `ref_01` reads as a road: ask ComfyUI for those, as bump and gloss. [ground e projected, look test measured, 2026-12-22]
+- **Moving grain is streaks.** At 3 m/s the near road moves 2.7 px a frame, five times the height of a stone, so a texture that scrolls only flickers. Draw each mark as long as one frame of travel, 0.83 m at 50 m/s, along the car's real path: one ends where the next begins, and a slide shows. The light picture under it may have no stones of its own; `body4.py` still puts `stones` and `grit` in. [computed at 60 Hz; Lead · Design, R3.2 point 3; `instrument-motion` IM5]
+- **A guess is good for one second.** When 1 g of turn builds up in a second, a road drawn from the curvature of now is 1.6 m out after 1 s and 11 m out after 2 s. R3.1's uncharted road runs to 180 m, 5.4 s at its 74 mph, with the edges and fill of a remembered one. Draw one line, full to 1 s of travel and gone at 2 s. [computed; RESEARCH 10.7; `R31_D`]
+- **Roads climb.** On a 10% grade the road 100 m on lies 10 m up, and a level camera draws it 198 px higher, among the figures. So the memory takes the slope under the car off every height, from the heights 20 m before and behind it (written on 2026-12-22). Draw from no other height. A Toyota patent corrects head-up graphics for ground height for the same reason. [`road_memory.rs`, `slope_at`; computed; [US 10049499](https://patents.google.com/patent/US10049499B2/en)]
+- **The direction comes in steps.** The memory takes the direction of travel anew after 0.5 m. In a hairpin of 12 m radius each step turns the view by 42 mrad: the road's far end jumps 82 px, ten times a second at 5 m/s. Add curvature x (0.25 m + the distance since the last step) in the drawing code. [`road_memory.rs`, `TURN`; computed]
 
-- **[DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1:** inspect the five goldens and the Drive `ar_nav_wayfinder\references\` folder, and run `kit-and-prebuild-reuse-gate`, before Penpot.
-- **DESIGN_BAR §4:** the rails fill toward the gear and step to the shift look on the exact shift_rpm frame (board R3, 2026-12-15: the chevron strip is gone, REV-LIMITER-SPEC section 7); race panels (lap delta, gate distance) fall back cleanly in free roam: on uncharted road only the κ arc and `UNCHARTED`, never a dead `---` box or an invented gate. The rails' unlit track and any static label stay at or below 0.20 relative luminance.
-- **DESIGN_BAR §5:** envelope fit in both views (`AHP11`; the hood is 1760 × 400); view-switch memory stability, and the 65,536-sample road memory never reallocated (`DGM12`); gear 10 fits and shift lights stay dark over a new gear (`DGM14`); goldens on lavapipe in WSL (`DGM13`).
-- **Family spec:** a grey world, one saturated hue for what is in the path, red only for imminent action; the honesty rule: the packet carries no map or route, so the road ahead is predicted or remembered from the car's own motion and drawn and labelled as such, never as sensor data.
-- **Category Apple Vision, "A render must show":** content at two or more real depths, which parallax proves, or graphics fixed to the world. The category note: gates and the road edges are placed in the world (the chevrons were removed in board R3); no glass panes. The glass rule binds any glass part an Apple Vision dash draws; this dash draws none.
-- **Real geometry and maths:** no row. Its camera, memory and gate rule (RESEARCH §4) still get unit tests.
-- **Flash and telemetry:** the rails are the one rev device (board R3.1): blue build-up fill, a steady violet shift look at shift_rpm with a steady violet sill under the gear, and on the limiter only the two 40 px beads at the rails' gear ends strobe (10 Hz, lit on the first frame; 2 Hz breath at 40% depth with reduced_flash) while the rails stay steady. Lap number, lap times, distance, orientation, yaw rate and the driving-line bytes are decoded, not verified: confirm at check C or fall back, and say which in the handover. `Signals` carries no orientation, race fields or driving line; read them from `FrameInput.telemetry`.
-- **Brief's Risk line:** the risk is memory and localisation, not pixels. Preallocate the ring and the spatial hash at start, bound the nearest-sample search, require a heading match so a crossing road is never taken for the one ahead, and draw a gate dashed after one pass and solid only when a second pass agrees within 4 m. GPU under 0.08 ms. The pre-research corrects the rest of that line: the lap fields are decoded since `60c99c9`, and the memory is 1.25 to 1.5 MiB with timestamps.
+You send it back when:
 
-## TJX's words
+- a gate has its lintel above the horizon, or is not 2.4 m wide (50 px at 95 m, 158 px at 30 m, 237 px at 20 m);
+- above 3 m/s a stone or a seam stands still on the road, or the grain flickers from frame to frame;
+- the light on the road ends at another row than the fill of its kerb;
+- the UNCHARTED picture shows a gate, a target gear, a lap delta, or a road line beyond 2 s of travel;
+- the road's far end jumps in a hairpin, or climbs into the figures on a hill.
 
-- **On this dash:** none recorded. TJX's verdicts page does not name it, and it has had no thread.
-- **On the Apple Vision category,** from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md): on the `VisionSpatialGlass` boards (2026-11-28), "This is on path to being insane holy! Love this how it's going"; on that dash's flat outline sheet, "This is ass".
-- **On concept dashes,** 2026-11-28: "it doesnt need a real car target take inspiration from my catagories" and "each chat though should first web search" ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Target").
-- **On every dash:** 2026-11-27, on the Liquid Glass pilot's direction: "exactly we want 2027 future not anything less just modern in all fairness"; 2026-11-23: "force it to use blender and comfyui, we want the best not subpar" (both tjx-verdicts.md); 2026-11-28: "never ever dont we always make in penpot first then code ?" (CLUSTER_PROMPT.md); 2026-12-01: "Seriously make sure all threads are correct alot of work looks like shit" (`D:\FH6\audit\2026-12-01\findings.md`).
+## Settled decisions
 
-## What it must never look like
+- **The rails are the tach**, and since 2026-12-22 they are light kerbs. Two straight ones in perspective, one on each side of the remembered road, fill towards the gear and stop short of it. The strip of chevrons is gone (board R3, 2026-12-15; R3.1 passed by Lead · Design, 2026-12-16).
+- **The road ahead comes only from the dash's own memory** of earlier passes. It stores a sample every 2 m, up to 65,536, and matches a past pass within ±30° of heading.
+- **Honest about what it knows.** The label reads CHARTED or UNCHARTED. A gate is dashed after one pass and solid after a second brake point within 4 m. The view draws no traffic, no ego car and no claim of a map.
+- **Gate size:** 2.4 x 1.0 m in perspective, at its true size at every distance ([TASK.md](TASK.md), item 1). The floors of 2026-12-09, 64 x 64 px and 50 x 40 px for the gate behind it, no longer count.
+- **Layout:** the gear stands at the vanishing point; the speed is on the horizon at the left; lap delta and the distance to the gate are at the right. The target gear stands beside the gear with one tick per downshift.
+- **Camera:** one fixed camera for every car ([TASK.md](TASK.md), item 3): eye 1.1 m above the road; focal length 1978.18 px in the cockpit and 2417.78 px on the hood.
+- **Depth:** the near road moves 4 px per g, a gate by 4 x (6.4 / z), the horizon not at all. The hood uses 3 px per g.
+- **World position (bytes 244 to 255) is unverified** until it is checked in the real game. The driving-line bytes stay unused until then too.
+- **Without a memory** the road follows the heading of travel and the curvature from lateral G and speed.
+- **Answers for R3.2** (Lead · Design, 2026-12-22, point 1 corrected at 07:40 UTC; the face levels are under "The rev limiter"):
+  - The kerbs light the road, and this dash may have a lit road: p95 0.05 or less, black before the picture's edge. Log it as a departure from the family page.
+  - The road, its gates and the asphalt swing with the slip angle: true camera, 25° at most, off below 5 m/s; the road may run out of the picture ([TASK.md](TASK.md), item 3). The asphalt moves along the car's real path. Kerbs, gear and logo stand still.
+  - The gate fades within 12 px of the gear and of the sill.
+  - The car's logo is light on the near road, 1.8:1 or more on the amber road too; the name TJX the same way.
+  - No pace light. The gate's distance is in feet with mph and in metres with km/h.
 
-- A flat outline sheet ("This is ass") or a procedural-only "straight factory" look ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)).
-- The family's "Is not" list: flat-shaded boxes, a lit navy road surface, a chase camera that hides the road.
-- The audit's findings on `TeslaAdas`, the family's pattern-setter: a road that is black with white dashes and no depth cue beyond the lines, a shift row of grey pills with a dark gap that reads as a fault. Across the concept dashes: the same skeleton (a gear lens, plain speed text, a row of beads, a wordmark) and large empty areas of black.
-- A sibling (RESEARCH §5): `WindshieldHud` (raised windscreen position, crown staves, stop bar), `TeslaAdas` (ego car, chase camera, FSD chevrons in the path), `AmgMbuxTrackPace` (a top-down driven-line map, a "BRAKE 80 m" text countdown), `F35HelmetHmd` (pitch ladder, flight-path marker). No invented traffic: it would read as sensor data.
-- A ghost gear in `inkGhost` (1.10:1 on black, unreadable) or stacked above the gear (RESEARCH §4, corrections 3 and 4).
-- Audit 2026-12-01: no section for this dash.
+## TJX's words on this dash
 
-## Done means
+None on file for this dash. What TJX said about the category and about concept dashes is in [TJX's verdicts](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md) and the shared rules.
 
-- The Done rule ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "The auto-chain"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its own bar: a first-person road to a vanishing point pinned on the gear, with guidance in perspective that shrinks with distance and bends with the remembered road, and labels pinned to places in the world, as MBUX AR navigation reads; drawn only once the car is localised in its own memory (Apple's "localise, then draw").
-- Signature moments: the target-gear ghost (in `inkMuted`, beside the gear on the horizon) stepping toward the hero with one tick per downshift still needed and merging when they match; a passed gate's arch laid flat on the ribbon while the next rises from the vanishing point over 200 ms; at the limiter only the chevron strip strobes.
-- Both views exist: cockpit, and hood with the vanishing point near y −100, rails to the 1760 px corners (RESEARCH §9, item 7).
-- Unit tests assert, without a GPU (RESEARCH §4): f = 1978.18 px for 1440 px at 40°, a 16.11° vertical field, z_near 5.726 m with rail corners at ±2.084 m, ribbon widths 316.5, 63.3 and 12.7 px at 10, 50 and 250 m, rail screen length 814.1 px, hood f = 2417.78 px, 65,536 samples at 2 m covering 131.1 km, a crossing road at 90° never matching (cos 30° = 0.8660), stop distances at 1 g of 45.9, 127.5 and 249.8 m, and no allocation after start.
-- Everything else: CLUSTER_PROMPT.md, "Exit criteria".
+## The rev limiter
+
+Built into the two kerbs beside the road. Board R3.2 is the rule.
+
+| State | What shows |
+|---|---|
+| Rest | bare kerb face 0.04 or less; blue fill under 0.20 at idle; a violet mark on each kerb shows the zone from shift to limiter |
+| Build-up | the blue fill climbs to the gear and gets brighter: up to 0.50 in cruise, full only from the shift zone on. Its light on the road goes with it |
+| Shift | both kerbs and their light on the road steady violet at full length, and a steady violet sill under the gear. R3.1 also has an outer hairline |
+| Limiter | the kerbs stay as in shift; only two white beads at their gear ends strobe at 10 Hz. Each is drawn 40 px, at most 42 px with its soft edge, with no glow outside; their light on kerb and road does not flicker |
+| Reduced flash | the beads breathe at 2 Hz, 40% deep |
+
+## What must be recognisable
+
+- A dark road with real perspective that runs to the gear, between two kerbs that point at the same place.
+- A gate that stands on the road, grows as you near it, and lies flat once passed.
+- Light that seems to stand in the world: it moves with depth, the way MBUX and VW show it (`ref_01`, `ref_04`).
+- The target gear and its ticks, readable beside the live gear before the corner.
+
+## Never
+
+- A chevron strip, a road lit past p95 0.05 or up to the picture's edge, or a kerb drawn as an outline.
+- Traffic, an ego car, `---` in an empty field, or a gate where the car never braked.
+- A road photograph with painted lines as the ground texture.
+- The look of a sibling: TeslaAdas, WindshieldHud, Lightpainter, AmgMbuxTrackPace, F35HelmetHmd.
+- Shared ledgers (`assets/ASSETS.md`, `assets.json`, contact sheet, forge lock) in a commit; the chat's worktree has regenerated copies.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28; step 1 not done |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\ar_nav_wayfinder\references\` with `SOURCES.md` (URLs only); `D:\FH6\dashes\ar_nav_wayfinder\research\` | Drive not mounted on 2026-12-01, so unverified; the D: folder holds copies of `RESEARCH.md`, `README.md` and `spec.md` |
-| Penpot page | `07 · ArNavWayfinder` in the master file | not created; no IDs recorded |
-| Pre-build kit | none ("procedural only by their briefs", PREBUILD.md) | none |
-| Bespoke runtime assets and `ASSETS.md` | `assets/clusters/ar_nav_wayfinder/` | folder does not exist |
-| Recipe | [ar_nav_wayfinder.rs](../../../../../tools/asset-forge/src/recipes/ar_nav_wayfinder.rs) | registered, empty (11 lines) |
-| Masters | `D:\FH6\dashes\ar_nav_wayfinder\masters\` (Google Drive is the fallback) | empty |
-| Ledger rows | `assets/ASSETS.md` | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's) |
-| Goldens | `tests/golden/images/ArNavWayfinder_0*.png` and `ArNavWayfinder_hood_0*.png`; copies in `D:\FH6\dashes\ar_nav_wayfinder\renders\goldens-main\` | 8 files (4 cockpit, 4 hood), drawing the scaffold |
-| Renders, product page | `mockups/ArNavWayfinder/` (not in git); `D:\FH6\dashes\ar_nav_wayfinder\renders\` | no dash render yet |
-| Boards | `D:\FH6\dashes\ar_nav_wayfinder\boards\` | empty |
-| Handover shots | `docs/handover-shots/cluster-ar_nav_wayfinder-*.png` | none |
+| What | Where |
+|---|---|
+| Board in force | `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\`: `R32_board.png` and one file for each state (R0 on 2026-12-22), with the changes of [TASK.md](TASK.md), item 1. Before it `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.1\`; its Penpot ids are in the branch's README |
+| Look test for R3.2 | sheets in `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\look\`; `body.py`, `look3.json` and `comp5.py` in `D:\FH6\dashes\ar_nav_wayfinder\boards\gen\look_r32\`; look test 4 (`body4.py`, `comp6.py`, `cockpit.json`) in `D:\FH6\dashes\ar_nav_wayfinder\boards\gen\look_r32\look4\`; the first pictures of R3.2 in `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\posts\` |
+| Board generator | `D:\FH6\dashes\ar_nav_wayfinder\boards\gen\make_arnav_r31.mjs`; it writes `arnav_lib_r31.mjs` (camera, gates, rails), `arnav_r31.mjs` (cockpit) and `arnav_hood_r31.mjs` beside it |
+| Lead · Design on the boards | `D:\FH6\dashes\ar_nav_wayfinder\boards\R3_1_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2_review_orch-reviewers\FINDINGS.md` |
+| Photos and plate references | `D:\FH6\dashes\ar_nav_wayfinder\references\` (`SOURCES.md`, `PLATE_REFS.md`) |
+| Masters | `D:\FH6\dashes\ar_nav_wayfinder\masters\` |
+| RESEARCH 10.1 to 10.9 | "Ahead of the build" in `RESEARCH.md` on the branch; the page on `main` ends at "10. Sources" |
+| Self-check of plates v2, crops of v3 | `D:\FH6\dashes\ar_nav_wayfinder\review\v2\`, `D:\FH6\dashes\ar_nav_wayfinder\review\v3\` |
+| Recipe | `tools/asset-forge/src/recipes/ar_nav_wayfinder.rs` on the branch; the code is there too (`road_memory.rs`, `view.rs`, `revs.rs`, `guide.rs`; `b397ab07`); version 3 is uncommitted in the chat's worktree `affectionate-feynman-8494b3` |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Apple Vision is number 3 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: a fixture with two passes shows a dashed gate, then a solid one; a road that crosses at 90° never matches; a rewind or a fast travel leaves no false gate; the memory allocates nothing after start; the parallax pair proves two or more depths in both views.

@@ -1,0 +1,7 @@
+// RL11 total light per frame, RL13 changed box between limiter on and off, bounds of the ink against the envelope
+const png = require('./png.js'), D = 'D:/FH6/dashes/chrono_multiverse/boards/r6_1/r6_1_', lum = (I, q) => 0.2126 * png.dec(I.px[q]) + 0.7152 * png.dec(I.px[q + 1]) + 0.0722 * png.dec(I.px[q + 2]);
+const T = {}; for (const [k, ox, oy] of [['01_idle', 1160, 1480], ['02_mid_cruise', 1160, 1480], ['03_build_up', 1160, 1480], ['04_shift', 1160, 1480], ['05_limiter_on', 1160, 1480], ['06_limiter_off', 1160, 1480], ['07_hood_cruise', 1000, 1500], ['08_hood_shift', 1000, 1500], ['09_hood_limiter_on', 1000, 1500]]) {
+  const I = png.read(D + k + '_crop.png'); let s = 0, x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0; for (let y = 0; y < I.h; y++) for (let x = 0; x < I.w; x++) { const l = lum(I, (y * I.w + x) * 4); s += l; if (l > 0.002) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+  T[k] = I; console.log(k.padEnd(20), 'light', (s / 1000).toFixed(1) + 'k', 'ink x', x0 + ox, x1 + ox, 'y', y0 + oy, y1 + oy); }
+const a = T['05_limiter_on'], b = T['06_limiter_off']; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const q = (y * a.w + x) * 4; if (Math.max(...[0, 1, 2].map((c) => Math.abs(a.px[q + c] - b.px[q + c]))) > 1.5 / 255) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+console.log('limiter on/off changed box', x1 - x0 + 1, 'x', y1 - y0 + 1, 'px at', x0 + 1160, y0 + 1480);

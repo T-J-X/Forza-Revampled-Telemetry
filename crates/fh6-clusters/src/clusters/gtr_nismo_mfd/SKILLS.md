@@ -1,83 +1,98 @@
-# GtrNismoMfd: skills, tools and reuse
+# GtrNismoMfd: skills, Blender plan and motion plan
 
-[Root SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps them to the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §3 | Freeze expectations from the 2024 lit cluster and the MFM pages (references 1 to 7 on D:) before opening any render. |
-| 1. R&D | web search, built-in browser | Find a sharp NISMO red tach close-up (2020 or 2024), a night shot with the dimmer low and one 8-inch MFM gauge page; confirm the tach's scale end (C4) and whether the 2017+ MFM redrew the gauges (M10); compare type crops of CW-P1 and US24. Inspect the five goldens, and `PorscheAnalog`'s audit section in `D:\FH6\audit\2026-12-01\findings.md`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory the kit (`tach_ring_460`, `carbon_twill_surround`), the shared kits (`alcantara_black`, `lcd_backlight_mura`, `antiglare_matte_grain`, `shift_led_32_off/on`, `pod_crystal_170`, `spun_aluminium_chapter`), `common::needle_dial`, `seg7`, `shift`, `hero_gear`, `speed`, `housing.rs`, the hero library's carbon and machined materials. |
-| 2. Penpot | `penpot` MCP (`gpu-lock --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · GtrNismoMfd`: the Ø460 tach at (0, −20), the gear window or pod at its upper right, the 12-lamp row, six slots in real MFM styles, the NISMO red chapter preset; the glance test of the off-centre gear. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The carbon-look meter surround and the fine pattern of the display face (brief), raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | Re-run `tach_ring_460` at about 26 px wide; the LIBRARY GAP parts: the mesh-gear tooth ring with its emissive root mask, the carbon-weave face print, the amber needle and black hub cap, the thick pod ring. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, `automotive-hardware-parity` (AHP1 to AHP7, AHP11, with the Retro rule and a 3× macro of ring and hub), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real cluster against render, both orders; `visual-review sheet` beside every finished Retro dash, `SkylineR34Mfd` and `ZNismoSport` above all. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Slot choices parsed from `config.extra` when the config changes, never per frame; the 20 s histories in fixed ring buffers. |
-| 7. Verify | `rust-testing`, `visual-review` | The mapping tests of RESEARCH.md section 4; goldens on lavapipe in WSL ([goldens.md](../../../../../docs/goldens.md)). |
-| 8. Product page | `preview-export` | `mockups/GtrNismoMfd/index.html`; read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Parts kept and departures; every Retro OSD key; the red-face note. |
-| 10. Closing review | all four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, the six-lead panel ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | The 3B seat of `hmi-design-director`; the tech-artist seat checks the hardware reads at glance scale. |
+| The seven changes to r6 | `penpot-uiux-design`, `automotive-hardware-parity`, `driver-glance-and-motion-audit` | Item 1 of [TASK.md](TASK.md), in `D:\FH6\dashes\gtr_nismo_mfd\boards\r6\src\gtr_board_r6.mjs`. One picture beside `ref_01`, `ref_03` and `ref_11` at one size; no new R0 |
+| Parts | `film-grade-hardware`, `blender-hero-assets` | Every still part in one scene. `ref_01` is the bar for ring, hub and wall, `ref_02` for the close view |
+| Textures | `comfyui-hero-textures` | One is owed: SDXL failed on the twill (seed 3302), so ask it for a grain, such as the red plate's or the dark dish's |
+| Code | `rust-best-practices`, `instrument-motion` | Slot choices are parsed when the config changes; the 20 s histories are fixed ring buffers |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held limiter over 21 frames or more; the 6,000 and the 12,000 rpm car; every MFM page |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run with orch-retro |
 
-## Reuse from the kit and common/
+## The car in numbers
 
-- `common::needle_dial`: the horology-style tach (true-black cavity, needle, hub) under the rendered ring and face.
-- `common::seg7`: the gear pod's segmented LCD glyph with ghost segments, if the board takes segments (RESEARCH.md section 9, item 4).
-- `common::shift`: the 12-lamp row with the real AUTO and MANUAL upshift logic and the strobe on the strip's own clock.
-- `common::hero_gear`, `common::speed`: the gear and tabular speed in the LCD quadrant.
-- `common::label` (LogoZone): the page name and the driven car's logo or custom name.
-- `housing.rs`: the meter hood (Alcantara) as an OSD-toggled housing where the real car has one.
-- Shared kits named by RESEARCH.md section 8: `alcantara_black` (`MclarenSlimDisplay`), `lcd_backlight_mura` (`SkylineR34Mfd`), `antiglare_matte_grain` and `shift_led_32_off/on` (`SimInputTrace`), `pod_crystal_170` (`ZNismoSport`), `spun_aluminium_chapter` (`T50Floodlit`).
-- The hero library (`tools/asset-forge/src/hero/`): machined and knurled bezels, carbon, piano black, LED caps.
-- LIBRARY GAP lines from RESEARCH.md section 8: mesh-gear tooth ring (about Ø420, emissive mask at the roots), carbon-weave face print (4096²), lit amber needle and black hub cap, thick machined pod ring (about Ø180, 22 px rim), MSDF atlas of an OFL segment font (DSEG7 Classic or similar).
+Measured on `ref_01` on 2026-12-22 unless another photo is named. Px at a tach of 460, from the dial's centre; R is 230; angles clockwise from 12 o'clock; light is linear.
 
-## Assets
-
-- Pre-build kit ([manifest](../../../../../assets/clusters/gtr_nismo_mfd/prebuild/manifest.json), [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md)): swatch `carbon_twill_surround` (Blender tile, 2×2 twill, the meter surround, 4096²); sprite `tach_ring_460` (Blender, 476 px at 1:1, rest key −135° and swing keys −160° and −110°; RESEARCH.md finds the real ring about 26 px wide, not the proposed 20 px).
-- Recipe: [`recipes/gtr_nismo_mfd.rs`](../../../../../tools/asset-forge/src/recipes/gtr_nismo_mfd.rs), registered and empty.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters gtr_nismo_mfd build --set gtr_nismo_mfd`, and for the kit `cargo run --release -p asset-forge -- --lane cloud prebuild gtr_nismo_mfd`. Queue each through `gpu-lock run --lane cloud`; run `asset-forge cloud down` after the batch ([cloud-gpu.md](../../../../../docs/cloud-gpu.md)).
-- ComfyUI: the carbon-look meter surround and the display face's fine pattern (brief). Blender: the tach with its machined ring and the gear window, one shared slot frame, three light azimuths (brief), plus the gap parts above.
-- Masters go to `D:\FH6\dashes\gtr_nismo_mfd\masters\`; the Google Drive folder is the fallback.
-
-## Penpot
-
-- Page `07 · GtrNismoMfd` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Page and board IDs: not recorded (no board yet).
-- Export boards at 3840 × 2160 to `D:\FH6\dashes\gtr_nismo_mfd\boards\`.
-
-## Review commands
-
-Run from the repo root. `VR="cargo run --release -p visual-review --"`; the commands are in [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md).
-
-| Command | Lane |
+| Part | On the car |
 |---|---|
-| `cargo run --release -p preview-export -- --cluster GtrNismoMfd` (cockpit) | build it under `--lane build`, run it under `gpu.lock` |
-| `$VR tiles mockups/GtrNismoMfd/02_mid_cruise_cockpit.png` and a `--zoom 3` tile of the ring and hub | none |
-| `$VR glance mockups/GtrNismoMfd/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` (the off-centre gear must pass 7:1) | none |
-| `$VR unwrap mockups/GtrNismoMfd/02_mid_cruise.png --anchor cockpit --center 0,-20 ...` (count ticks, read the needle angle against θ(rpm)) | none |
-| `$VR flash mockups/GtrNismoMfd/sequence --frames 30-41` | none |
-| `$VR cvd mockups/GtrNismoMfd/03_redline_strobe.png` (green, yellow, red lamps by position too) | none |
-| `$VR static` over the four states and `sequence` (the printed red zone and ring stay at or under 0.20) | none |
-| `cargo test -p fh6-clusters gtr_nismo_mfd` (twice, no golden rewrite) | build lane, then `gpu.lock` (it renders) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters gtr_nismo_mfd` | lavapipe in WSL only |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster GtrNismoMfd --stats --bench-seconds 60 --bench-out mockups/GtrNismoMfd/live_bench.md` with `mock-udp` streaming | `gpu.lock`; tell TJX first |
+| Scale | 0 at -134.2, 8,000 at +74.1 degrees; 13.02 degrees for 500 rpm; then 25 degrees of empty black to the LCD |
+| Ticks | start at 0.885 R. 1,000s: 9 to 5 px wide, in to 0.74 R. 500s: 7 to 4.5 px, to 0.79 R. 250s: 1.7 px, to 0.80 R. The five from 7,000 are red |
+| Toothed edge | floor at 169 px, 3 degrees wide; gap at 180 px; walls 2 degrees each; light 0.16 on the floor, 0.008 in the gap |
+| Numerals | 27 px high at 0.64 R, all white, also 7 and 8; `RPMx1000` 11 px high at 0.50 R |
+| Red plate (`ref_11`) | 0.47 to 0.72 R; #D43639 as photographed |
+| Needle | tail 25, tip 195; 9.5 px wide at the tail, 8.5 at the pivot, 7 at 0.41 R, 4.5 at the tip; #FFD90E at the pivot, #FFAE09 at 0.23 R, #FE6926 at 0.68 R, #EC1119 at the tip |
+| Hub | polished ring Ø 58, black groove, flat dark cap Ø 42 |
+| Tach ring | lip 204 to 208, dark line, land 209 to 230 |
+| LCD corner | top edge 26 px under the centre; arc of 74 px round the hub; outer circle 184; left edge from (0, 74) to (-74, 166); #012FCC. The car's speed figure is 35 px high |
+| Lamp | three bars and a block, 31 x 36 px, centre 0.42 R at 60 degrees |
+| Gear pod, of its radius | LCD to 0.545, black wall to 0.78, lip at 0.80, land to 1.0; figure 0.28 of the diameter; middle bar cut by two slanted joints; unlit A left and M right, each underlined |
+| Small pods | 0.41 of the tach; needle pivot about 0.36 of the pod's radius right of its centre (by eye) |
+| Boost dial (`ref_03`) | -1 at -121, -0.5 at -59, 0 at 0, 0.5 at +38, 1 at +79, 1.5 at +122 degrees; draw -120, -60, 0, 40, 80 and 120 (R0 of r6) |
 
-## Who to ask, and the asset gate (2026-12-09)
+## Blender plan
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+One `Scene` for every still part, at real depths, so that the rings light each other. 2x size, 128 samples, three light keys (l160, l135, l110), float EXR, one exposure for the set, then the knee. The recipe on the branch still renders part by part with its own script; use `Part::lathe` for rings, hubs and walls and `Part::mesh` for the plate, under four `Light::soft` at azimuth -90, 0, 90 and 180, elevation 30. No photo gives a height: ours go on the FG1 sheet.
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+**The teeth carry the scale.** The pockets stand under this car's ticks, so a plate with its edge baked in is wrong for every car but one. Render the plate without its edge. Draw edge, walls and lit floors live from the tick angles.
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+| Part, from the bottom up | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| LCD corner | blue LCD under flat glass | the plate's cut throws a soft shadow on it | faint cell grid; `lcd_backlight_mura` is a prebuild of SkylineR34Mfd | live, in the r6 draft | 288 stays 6 px clear |
+| Black band, ticks | satin black; white wedges from the lip inward | live; a darker far side gives each wedge a body | none | live, in the r6 draft | the taper shows |
+| NISMO red plate | red under white print; woven or plain is open | live edge; a soft sheen from the left | the owed ComfyUI grain | drawn, no plate yet | beside `ref_11`: width, red, dark disc |
+| Carbon face (OSD option) | 2x2 twill, flat under lacquer | one tow direction lit, the other nearly black; one broad sheen from the key side, black at the rim | recipe-drawn, 512 px tile, tows 8 px | v3 BACK (sticks), v4 BACK (wicker, 2026-12-22); v7 in the recipe (`f3edf2c4`), not checked yet | on a 52 x 63 px patch p95/p5 about 9 and p75/p25 about 3.4, as `ref_01` |
+| Centre dish | plain dark plate, matt | a slow fall of light from the key side | a fine matt grain | prototype | no pattern on the red face |
+| Lamp windows | smoked lens, three bars and a block | live: dark, yellow, red | none | live, in the r6 draft | the gaps show |
+| Hub | polished ring, black groove, flat dark cap | one thin highlight on the ring | none | prototype. A domed cap is the 2011 car's | lies under the needle |
+| Needles | light pipe | glow, so one emission sprite serves every light key; live shadow on the face | none | drawn in one orange | yellow to red; the small two orange |
+| Tach ring | turned satin alloy, one broad polished lip of about 5 px | on every key: land at least 0.15 all round, up to 0.75 through the knee in two places, lower left (225 to 250 degrees) and right (110 to 125); the lip is the brightest part (Lead · Design, R0 of r6). Asset check's list of 07:23 has the top at 0.012 to 0.014: quote the R0 in the row | fine turned grain, sd/mean about 0.06 | v3's PASS withdrawn 2026-12-22: near black all round | beside `ref_01` and `ref_11` |
+| Gear pod | the same alloy; black wall; LCD at its foot; flat glass | no blue on the wall, no dome, no reflection | as the tach ring | ring as the tach ring; wall not started | the figure lies deeper than the ring |
+| Fuel and heat pods | the same alloy, dark faces, needle over the hub | as the tach ring; the marks point at the hub | as the tach ring | prototype | one set with the tach |
+| MFM trim | smooth dark chrome, two steps, about 21 px | bright land 0.75 at most | none: the brush lines were wrong | v3's PASS withdrawn 2026-12-22 | beside `ref_09`; the screen sits below it |
+
+## Motion plan
+
+Nothing is in code: every row is a proposal from `instrument-motion`, the design tokens, RESEARCH.md or the manual.
+
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Tach needle | rpm with its rate | token `needle`, 0.070 s, damping 0.75, feed-forward; no lead for 0.15 s after a gear change; rests on the peak at the limiter; never past the data | one emission sprite over the hub, live shadow | proposal |
+| Fuel and heat needles | fuel, tyre temperature | token `default`, 0.237 s, damping 0.9. The real fuel needle also stirs under braking and turning ([manual, page 2-7](https://www.manualsdir.com/manuals/192484/nissan-r35-d-2009-gt-r.html?page=84)); no amount is given, so leave it out | sprite | proposal |
+| Gear figure | gear | new segments whole on the first frame, old ones dark on the same frame (RESEARCH.md section 7 has a 40 ms fade: two gears would show) | kit, `Seg7Digit::with_segments` | proposal |
+| Speed, trip | speed, distance | hysteresis 0.6 on the speed | bitmap figures | proposal |
+| Upshift lamp | raw rpm against the live shift point | full on its first frame; yellow from shift point minus 700 x (max rpm / 9,000); red and steady from the shift point | kit | proposal |
+| Red teeth, pod ring | rpm over the shift point | full on the first frame, steady; the ring at 60% while `limiter_held` is on (R0 of r6) | kit, bloom | proposal |
+| Limiter piece | `on_limiter` | 10 Hz, white-hot, 42 px at most with its glow; dark until then | kit | proposal |
+| MFM arcs | boost, torque, G | smoothed over 0.10 s; the figure stays raw. Boost angle: 120 x v below 0, 80 x v above, v in kgf/cm²: -2 psi at -17, 5.6 at +31, 16 at +90 degrees. Figure and numerals in the player's unit, psi with mph | kit | proposal |
+| MFM histories | G, pedals | one ring buffer over 20 s, newest at the right; it fills while another page shows | kit | proposal |
+| Light on the rings | lateral G | `VirtualLight`, three keys cross-faded in linear light | sprites | to be rendered again |
+| Start-up | ignition | no needle sweep until a video of the car shows one | none | open |
+
+## Reuse
+
+- `common::seg7` for the gear figure, `common::needle_dial` for the small pods, `common::VirtualLight`, `common::label` for the logo zone, `fh6_kit::Hysteresis`.
+- `TickRing` (`crates/fh6-kit/src/shape.rs`) draws bars of one width: it cannot draw these wedges or pockets. Draw them as polygons from the tick angles.
+- `porsche_analog/readout.rs` (held needle): the code, not the look.
+- The float EXR path in this recipe: one exposure for all keys, then a soft shoulder with no pile. Other dashes can use it.
+- `face_carbon` builds without the 3070 with `--only face_carbon`.
+
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters gtr_nismo_mfd
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters gtr_nismo_mfd build --set gtr_nismo_mfd
+cargo run --release -p preview-export -- --cluster GtrNismoMfd --out D:\FH6\dashes\gtr_nismo_mfd\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\GtrNismoMfd\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- No toothed edge or tapered tick that follows a car's scale, in the kit or the hero library; no bitmap LCD figures; no preset for a bright surround.
+- No sharp close-up of the NISMO red tach is on file: `ref_11` is 585 px wide. The r6 generator names a 5,000 px cabin photo of 2014 (`n15`) that is not in the references folder yet.

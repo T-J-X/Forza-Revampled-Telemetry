@@ -13,23 +13,46 @@
 //! - [`rig`]: calibrated studio rigs in the kit's light convention, plus the G-swing azimuths.
 //! - [`mat`]: the PBR cookbook as data (metals by measured F0, finishes, glass, leather …).
 //! - [`geom`]: lathe profiles with fillets, outlines, needle blades, all in px.
+//! - [`edge`]: the machined edge (lip, ledge, land, wall), cut into a plate or turned as a rim.
+//! - [`film`]: the build of TJX's Tourbillon film as ready parts and metals.
+//! - [`hand`]: hands and needles, lit from all round.
+//! - [`lens`]: lenses, lamp caps and stones, unlit and as a light layer.
+//! - [`lettering`]: words and scales cut into the metal or standing proud of it.
 //! - [`part`]: bezels, faces, rings, crystals, domes, housings, needles, stitches.
 //! - [`bpy`]: the Blender side, a Rust string constant.
+//! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
+//!   limits Tools · Asset check reads, also as `asset-forge gate <png>...`.
+//! - [`look`]: `asset-forge hero-scene`, trials of lights, finishes and edges with no build.
+//! - [`sketch`]: `--sketch <folder>`, a scene's shape and light in half a minute without the card.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
+//! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
+//! - [`carbon`]: forged carbon, computed.
 pub mod bpy;
+pub mod carbon;
 pub mod demo;
+pub mod edge;
+pub mod film;
+mod film_proof;
 pub mod frame;
+pub mod gate;
 pub mod geom;
+pub mod hand;
+pub mod lens;
+pub mod lettering;
+pub mod look;
 pub mod mat;
 pub mod part;
 pub mod rig;
 pub mod scrim;
 pub mod sdxl;
+pub mod ship;
+pub mod sketch;
 pub mod smoke;
 pub mod texture;
+pub mod tile;
 
-use crate::error::{io_err, Result};
+use crate::error::{io_err, tool_err, Result};
 use crate::img::{self, Img};
 use crate::paths::Paths;
 use frame::Frame;
@@ -96,6 +119,11 @@ pub struct Scene {
     pub passes: Passes,
     /// AO distance (px).
     pub ao_px: f32,
+    /// Lights that stand still while the swing turns the rest, by name: a lamp of the car, a window.
+    pub still: Vec<&'static str>,
+    /// The driver's eye, when a parallel camera should still show each flat face its own piece of
+    /// the room: `[x, y, distance]` in local px. `None` leaves every shading normal alone.
+    pub eye: Option<[f32; 3]>,
 }
 
 /// Where a render's passes landed.
@@ -133,12 +161,75 @@ impl Scene {
             samples: 256,
             passes: Passes::ALL,
             ao_px: 30.0,
+            still: Vec::new(),
+            eye: None,
         }
     }
 
     /// Adds a part.
     pub fn add(&mut self, p: Part) -> &mut Self {
         self.parts.push(p);
+        self
+    }
+
+    /// This scene as a light pass: the studio off, and only what the lit parts give and throw on the
+    /// rest, for a layer to add. The exposure is 0, so a lamp of strength 1 is white. The unlit
+    /// materials lose their tint, so a lamp in the red channel lights them as much as one in the blue
+    /// (see [`img::split_groups`]).
+    #[must_use]
+    pub fn light_pass(mut self) -> Self {
+        self.name.push_str("_light");
+        self.passes = Passes {
+            beauty: false,
+            emission: true,
+            ..Passes::BEAUTY
+        };
+        self.swing.clear();
+        self.rig.exposure = 0.0;
+        for m in self.parts.iter_mut().flat_map(|p| &mut p.mats) {
+            m.neutral();
+        }
+        self
+    }
+
+    /// The shadows of this scene on what the kit draws at height `z` (the picture of a screen, a dial that
+    /// is drawn live), one per light key: black, with the shadow as alpha. The kit lays it over the live
+    /// picture, which then lies *in* its frame. Nothing else of the scene is in it.
+    #[must_use]
+    pub fn shadow_pass(mut self, z: f32) -> Self {
+        self.name.push_str("_shadow");
+        for p in &mut self.parts {
+            p.seen = part::Seen::No;
+        }
+        let f = self.frame;
+        let [cx, cy] = f.centre();
+        let plane = geom::Outline::rrect(cx, cy, f.w * 1.5, f.h * 1.5, 0.0, 1);
+        let white = mat::matte([0.8, 0.8, 0.8]).named("shadow_plane");
+        // A hair over the glass that lies there, or the glass would shade it.
+        self.parts
+            .push(Part::extrude("shadow_plane", plane, z - 0.7, 1.0, 0.0, white).shadow_only());
+        self.passes = Passes {
+            swing: self.passes.swing,
+            ..Passes::BEAUTY
+        };
+        self
+    }
+
+    /// The named parts alone, `stops` brighter, in the light and the shadows of this scene: numerals and
+    /// marks that read white on a dark plate, with real sides. What lies in front of them cuts its hole,
+    /// so the kit lays this layer over the plate. Leave the same parts in the plate: then no edge shows.
+    /// Print is held to [`gate::Level::Print`].
+    #[must_use]
+    pub fn print_pass(mut self, names: &[&str], stops: f32) -> Self {
+        self.name.push_str("_print");
+        for p in self.parts.iter_mut().filter(|p| !names.contains(&p.name.as_str())) {
+            p.seen = part::Seen::Hole;
+        }
+        self.rig.exposure += stops;
+        self.passes = Passes {
+            swing: self.passes.swing,
+            ..Passes::BEAUTY
+        };
         self
     }
 
@@ -156,7 +247,8 @@ impl Scene {
         out
     }
 
-    /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it).
+    /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it, except
+    /// the lights named in [`Scene::still`]).
     #[must_use]
     pub fn rigs(&self) -> Vec<Rig> {
         let rest = self.rig.clone();
@@ -164,7 +256,7 @@ impl Scene {
         let mut v = vec![rest.clone()];
         for &az in &self.swing {
             let mut r = rest.clone();
-            for l in &mut r.lights {
+            for l in r.lights.iter_mut().filter(|l| !self.still.contains(&l.name)) {
                 l.az += az - base;
             }
             r.hdri_rot += az - base;
@@ -182,10 +274,10 @@ impl Scene {
 
     /// The parameters Blender reads.
     #[must_use]
-    pub fn to_json(&self, out: &Path) -> Value {
+    pub fn to_json(&self, dir: &Path) -> Value {
         let [h0, h1] = self.height_range();
-        json!({
-            "out": out.to_string_lossy(),
+        let mut out = json!({
+            "out": dir.to_string_lossy(),
             "frame": self.frame.to_json(),
             "rigs": self.rigs().iter().map(Rig::to_json).collect::<Vec<_>>(),
             "materials": self.materials().iter().map(Mat::to_json).collect::<Vec<_>>(),
@@ -197,27 +289,49 @@ impl Scene {
             },
             "height_range": [h0 * frame::PX, h1 * frame::PX],
             "ao_distance": self.ao_px * frame::PX,
-        })
+        });
+        // Only when set, so the scenes without it keep their JSON.
+        if let (Some([x, y, d]), Some(o)) = (self.eye, out.as_object_mut()) {
+            let eye = json!({ "x": x * frame::PX, "y": -y * frame::PX, "distance": d * frame::PX });
+            o.insert("eye".into(), eye);
+        }
+        out
     }
 
     /// Renders into `out` (skipped when the same scene was already rendered there), then
     /// converts the EXR data passes to PNG. GPU jobs run one at a time; a failed render is
-    /// retried once (another chat may have been holding the 8 GB card).
+    /// retried once (another chat may have been holding the 8 GB card). A run with `--sketch` draws the
+    /// scene as [`sketch`] does instead, and stops.
     pub fn render(&self, paths: &Paths, out: &Path) -> Result<Rendered> {
-        std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
-        let params = self.to_json(out);
+        let mut params = self.to_json(out);
+        sound(&self.name, &params)?;
+        if let Some(picture) = &self.rig.env {
+            // Without the picture Blender would light the plate with an even grey and not say so. A
+            // new picture under the old name is a new scene, so its contents count for the stamp.
+            let bytes = std::fs::read(picture).map_err(|e| io_err(picture, e))?;
+            params["env_print"] = crate::ledger::fingerprint(&[&bytes]).into();
+        }
         let text = serde_json::to_string(&params).unwrap_or_default();
         let fp = crate::ledger::fingerprint(&[
-            bpy::HERO.as_bytes(),
+            bpy::script_for(&text).as_bytes(),
             crate::recipes::PRELUDE.as_bytes(),
             text.as_bytes(),
         ]);
         let fp_path = out.join(".fp");
-        let n_beauty = if self.passes.swing { 1 + self.swing.len() } else { 1 };
+        let n_beauty = match (self.passes.beauty, self.passes.swing) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 1 + self.swing.len(),
+        };
         let beauty: Vec<PathBuf> = (0..n_beauty).map(|i| out.join(format!("beauty_{i}.png"))).collect();
-        let fresh =
-            std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) && beauty.iter().all(|p| p.is_file());
+        let light = self.passes.emission.then(|| out.join("emission.png"));
+        let fresh = std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp)
+            && beauty.iter().chain(&light).all(|p| p.is_file());
         if !fresh {
+            if let Some(folder) = &paths.sketch {
+                return Err(sketch::show(self, folder)?);
+            }
+            std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
             let name = format!("hero_{}", self.name);
             if let Err(first) = crate::blender::run(paths, &name, bpy::HERO, &params) {
                 eprintln!("  {name}: retrying once after: {first}");
@@ -227,9 +341,11 @@ impl Scene {
             convert_passes(out)?;
             // A plate with nothing in it (camera off the parts, film or alpha lost) is a failed
             // render, not a master: refuse it here, before a dash composites blank film.
+            // The one picture that is black by nature is a shadow: there only the alpha counts.
+            let shadow = self.parts.iter().any(|p| p.seen == part::Seen::Shadow);
             for b in &beauty {
                 let st = plate_stats(&img::load(b)?);
-                if let Some(why) = st.fault() {
+                if let Some(why) = st.fault().filter(|_| !shadow || st.coverage < 1e-5) {
                     return Err(crate::error::tool_err(
                         "blender",
                         format!("{}: {why} ({st})", b.display()),
@@ -368,10 +484,34 @@ fn convert_passes(out: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Refuses a scene with a number that is none, such as 0 / 0 or the root of a negative one. JSON has `null`
+/// for it, and Blender would stop there: seconds after the start, but an hour or more into the card's line.
+fn sound(scene: &str, params: &Value) -> Result<()> {
+    fn broken(v: &Value) -> bool {
+        match v {
+            Value::Null => true,
+            Value::Array(a) => a.iter().any(broken),
+            Value::Object(o) => o.values().any(broken),
+            _ => false,
+        }
+    }
+    for (key, v) in params.as_object().into_iter().flatten() {
+        let named = v.as_array().and_then(|a| a.iter().find(|e| broken(e)));
+        let what = match named.and_then(|e| e.get("name")).and_then(Value::as_str) {
+            Some(name) => format!("{key} \"{name}\""),
+            None if broken(v) => key.clone(),
+            None => continue,
+        };
+        let why = "has a number that is none (0 / 0, or the root or the power of a negative one)";
+        return Err(tool_err("scene", format!("{scene}: {what} {why}")));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hero::geom::BezelSpec;
+    use crate::hero::geom::{BezelSpec, Profile};
 
     #[test]
     fn scene_json_dedupes_materials_and_turns_every_light_for_the_swing() {
@@ -399,6 +539,17 @@ mod tests {
     }
 
     #[test]
+    fn a_named_light_stands_still_while_the_key_swings() {
+        let mut s = Scene::new("t", Frame::square(0.0, 0.0, 600.0));
+        s.rig = s.rig.surround(600.0);
+        s.still = vec!["cyc_n"];
+        let rigs = s.rigs();
+        let az = |r: &Rig, name: &str| r.lights.iter().find(|l| l.name == name).map(|l| l.az);
+        assert!(rigs.iter().all(|r| az(r, "cyc_n") == Some(-90.0)));
+        assert_eq!(az(&rigs[1], "cyc_e"), Some(rig::SWING[1] - rig::SWING[0]));
+    }
+
+    #[test]
     fn plate_stats_flag_blank_film_and_black_hardware_and_pass_a_lit_plate() {
         let blank = Img::new(8, 8, 4);
         assert_eq!(plate_stats(&blank).fault(), Some("blank film: no pixel has alpha"));
@@ -414,5 +565,29 @@ mod tests {
         assert_eq!(st.fault(), None);
         assert!((st.coverage - 0.5).abs() < 1e-6);
         assert!(st.peak_luma > 0.5);
+    }
+
+    #[test]
+    fn a_number_that_is_none_is_named_before_the_wait_for_the_card() {
+        let mut s = Scene::new("odd", Frame::rect(0.0, 0.0, 10.0, 10.0));
+        let disc = || Profile::new().sharp(0.0, 1.0, 0).sharp(2.0, 1.0, 0).sharp(2.0, 0.0, 0);
+        s.add(Part::lathe(
+            "sound",
+            [5.0, 5.0],
+            0.0,
+            disc(),
+            vec![mat::matte([0.1; 3])],
+        ));
+        assert!(sound(&s.name, &s.to_json(Path::new("out"))).is_ok());
+        s.add(Part::lathe(
+            "bent",
+            [5.0, 5.0],
+            (-1.0f32).sqrt(),
+            disc(),
+            vec![mat::matte([0.1; 3])],
+        ));
+        let why = sound(&s.name, &s.to_json(Path::new("out"))).unwrap_err().to_string();
+        assert!(why.contains("odd: parts \"bent\" has a number that is none"), "{why}");
+        assert!(sketch::draw(&s).unwrap_err().to_string().contains("bent"));
     }
 }

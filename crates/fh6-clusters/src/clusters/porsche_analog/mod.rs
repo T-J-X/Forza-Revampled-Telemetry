@@ -14,8 +14,8 @@
 //! | Zone | Part | Centre | Size | Holds |
 //! |---|---|---|---|---|
 //! | T | rev counter | (0, −40) | bezel R 248, dial R 214, raised scale ring R 150–214, hub cap R 20 | ranks 1 and 3: the shift ring (11 lenses at R 231 in the bezel, from 205° over 130°, so only the approach to the shift point and the red zone carry lenses), the scale (240°, ticks to R 204, numerals tucked 5 px inside the bars, cap 32), the needle (tail 26, tip 200), the logo zone on the hub's vertical (160 × 20, 100 below the hub when that clears the window; else 120 × 18, 104 below; else 160 × 20, 84 above; a logo narrower than the Porsche wordmark keeps the wordmark's area and stands up to 40 tall on its line) and "1/min × 1000" under it |
-//! | T·W | gear window | the middle of the scale's dead zone, 116 from the hub, reaching across the numeral-free part of the scale ring | porthole R 70, rim R 76 | rank 1: the gear (cap 96, "10" at 0.76 of it, magnified about 5 % by the low sapphire cyclops) and, from the shift point, the "+" upshift cue beside it in the same window, as on the Carrera |
-//! | L | left tube | (−396, −8), 36 px behind the rev counter's bezel | bezel R 184, dial R 160, scale ring R 112–160 | rank 2 by default: speed (pointer R 126–156, numerals cap 17 tucked inside the bars, digits cap 66) |
+//! | T·W | gear window | the middle of the scale's dead zone, 116 from the hub, reaching across the numeral-free part of the scale ring | porthole R 70, rim R 76 | rank 1: the gear (cap 96, "10" at 0.65 and N and R at 0.8 of it, magnified about 5 % by the low sapphire cyclops) and, from the shift point, the "+" upshift cue beside it in the same window, as on the Carrera |
+//! | L | left tube | (−396, −8), 36 px behind the rev counter's bezel | bezel R 184, dial R 160, scale ring R 112–160 | rank 2 by default: speed (pointer R 126–156, numerals cap 17 tucked inside the bars, digits cap 58) |
 //! | R | right tube | (396, −8) | as L | rank 4 by default: G (felt force), throttle and brake; the driver greeting while parked |
 //! | FL / FR | outer tubes | (∓612, 16) | bezel R 108, dial R 92 | power and boost by default, read on the visible outer crescent |
 //!
@@ -95,11 +95,9 @@ const SHIFT_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS
 const RESUME_DT: f32 = 0.09;
 /// A two-character gear ("10") is drawn at this share of the gear cap, so it stays inside the
 /// magnifier's view and clear of the "+".
-const TWO_DIGIT_GEAR: f32 = 0.76;
-/// A cluster built mid-race settles the gear glyph's entry motion in this many steps of this
-/// length (s) before its first draw.
-const GEAR_SETTLE_STEPS: u32 = 30;
-const GEAR_SETTLE_DT: f32 = 1.0 / 60.0;
+const TWO_DIGIT_GEAR: f32 = 0.65;
+/// The same for the letters: the wide N stood on the lens's inner ring.
+const LETTER_GEAR: f32 = 0.8;
 /// Below this throttle the driver has lifted, and the power and boost scales may re-range.
 const RANGE_LIFT: f32 = 0.2;
 /// The window rim's flash on a gear change (s, linear fade).
@@ -187,6 +185,7 @@ struct Geom {
     side_tick_out: f32,
     side_num_cap: f32,
     speed_cap: f32,
+    side_value_cap: f32,
     pointer: (f32, f32),
     far_open: f32,
     far_outer: f32,
@@ -223,14 +222,14 @@ const GEOM: Geom = Geom {
     porthole_rim: 76.0,
     gear_cap: 96.0,
     plus_at: vec2(0.74, -0.30),
-    plus_cap: 24.0,
+    plus_cap: 19.0,
     logo_below: 100.0,
     logo_above: 84.0,
     logo_size: vec2(160.0, 20.0),
     logo_below_narrow: 104.0,
     logo_narrow: vec2(120.0, 18.0),
     logo_emblem_max: 40.0,
-    legend_drop: 24.0,
+    legend_drop: 20.0,
     tubes: [
         vec2(-612.0, 16.0),
         vec2(-396.0, -8.0),
@@ -242,7 +241,8 @@ const GEOM: Geom = Geom {
     side_scale_in: 112.0,
     side_tick_out: 152.0,
     side_num_cap: 17.0,
-    speed_cap: 66.0,
+    speed_cap: 58.0,
+    side_value_cap: 46.0,
     pointer: (126.0, 156.0),
     far_open: 92.0,
     far_outer: 108.0,
@@ -348,7 +348,12 @@ fn distance_to_rect(p: Vec2, r: Rect) -> f32 {
 /// round `c`. Its width is measured in tabular cells (no shaping; a little wide for a "1", so
 /// the gap only grows), its height is the style's cap.
 fn tucked(p: &Painter<'_>, c: Vec2, inner: f32, angle: f32, label: &str, style: &TextStyle) -> Vec2 {
-    let width = p.fonts().tabular_cell(style) * label.len() as f32;
+    tucked_with(p.fonts(), c, inner, angle, label, style)
+}
+
+/// [`tucked`] from the fonts alone.
+fn tucked_with(fonts: &fh6_kit::Fonts, c: Vec2, inner: f32, angle: f32, label: &str, style: &TextStyle) -> Vec2 {
+    let width = fonts.tabular_cell(style) * label.len() as f32;
     let reach = angle.cos().abs() * width * 0.5 + angle.sin().abs() * style.cap * 0.5;
     Vec2::polar(c, inner - NUM_GAP - reach, angle)
 }
@@ -566,13 +571,10 @@ impl PorscheAnalog {
         let dial_role = setup.fonts.role(FontRole::Dial);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            dial: setup
-                .fonts
-                .find("Barlow Semi Condensed", 600, false)
-                .unwrap_or(dial_role),
-            gear: setup.fonts.find("Barlow Semi Condensed", 700, false).unwrap_or(display),
-            speed: setup.fonts.find("Barlow Semi Condensed", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            dial: setup.fonts.find("Albert Sans", 700, false).unwrap_or(dial_role),
+            gear: setup.fonts.find("Albert Sans", 800, false).unwrap_or(display),
+            speed: setup.fonts.find("Albert Sans", 600, false).unwrap_or(display),
+            label: setup.fonts.find("Albert Sans", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -774,13 +776,11 @@ impl Cluster for PorscheAnalog {
         self.turn.update(self.scale_goal, dt);
 
         // The gear first: a gear change ends any limiter hold and, for a moment, the needle's
-        // feed-forward. Snapped frames show the engaged gear at rest, with no entry motion, no
-        // rim flash and no upshift quiet: the glyph's motion is settled before the first draw.
+        // feed-forward. Snapped frames show the engaged gear with no rim flash and no upshift
+        // quiet.
         let rpm = if sig.rpm.is_finite() { sig.rpm.max(0.0) } else { 0.0 };
         if snap {
-            for _ in 0..GEAR_SETTLE_STEPS {
-                self.gear.update(sig.gear, 0.0, GEAR_SETTLE_DT);
-            }
+            self.gear.snap(sig.gear);
         } else {
             let changed = sig.gear != self.gear.gear();
             // No limiter pulse: on this dash the limiter is the lenses' job.
@@ -832,7 +832,7 @@ impl Cluster for PorscheAnalog {
             ..sig
         };
         self.shift
-            .update(&ring, &self.palette, self.strobe_t, dt, input.reduced_flash);
+            .update(&ring, &self.palette, self.strobe_t, dt, input.limiter_style);
         self.rim_flash.update(dt);
         self.show.update(dt);
 
@@ -1043,7 +1043,8 @@ impl PorscheAnalog {
         // Every thousand, or every other one where two-digit numerals would run together (a
         // face to 14,000 or more).
         let spacing = (inner - NUM_GAP - g.num_cap * 0.5) * scale.per_rpm() * 1000.0;
-        let step = numeral_step(spacing, p.fonts().tabular_cell(&style));
+        let cell = style.tracking(p.fonts().tabular_tight(self.faces.dial));
+        let step = numeral_step(spacing, p.fonts().tabular_cell(&cell));
         for k in (0..=scale.thousands()).step_by(step) {
             let Some(label) = NUMERALS.get(k as usize) else {
                 break;
@@ -1081,7 +1082,6 @@ impl PorscheAnalog {
         }
         let legend = TextStyle::new(self.faces.label, self.nano_cap)
             .paint(pal.roles.ink_label)
-            .tracking(self.tracking * 0.5)
             .align(Align::Center, VAlign::CapMiddle);
         p.text(zone.center() + vec2(0.0, g.legend_drop), "1/min × 1000", &legend);
     }
@@ -1093,18 +1093,14 @@ impl PorscheAnalog {
         // The porthole is black; its depth is the rendered rim and the magnifier over it.
         p.fill(&Shape::circle(c, g.porthole), pal.roles.oled_black);
         // Printed under the magnifier, not glowing (bloom fringed the glyph through the glass),
-        // and held inside the porthole while it slides in on a gear change.
+        // and held inside the porthole.
         // Neutral at full ink here (the shared glyph dims it): parked, the gear still leads.
         let gear = self.gear.gear();
         let ink = match gear {
             Gear::Neutral => pal.roles.ink,
             _ => self.gear.color(pal),
         };
-        let cap = if gear.label().len() > 1 {
-            g.gear_cap * TWO_DIGIT_GEAR
-        } else {
-            g.gear_cap
-        };
+        let cap = g.gear_cap * gear_scale(gear);
         p.scoped(|p| {
             p.clip(Rect::from_center_size(c, Vec2::splat(g.porthole * 2.0)), g.porthole);
             self.gear.draw_with(p, c, self.faces.gear, cap, ink);
@@ -1279,6 +1275,15 @@ impl PorscheAnalog {
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(PorscheAnalog::new(setup))
+}
+
+/// The size of a gear against a single digit's.
+fn gear_scale(gear: Gear) -> f32 {
+    match gear {
+        Gear::Neutral | Gear::Reverse => LETTER_GEAR,
+        Gear::Forward(n) if n > 9 => TWO_DIGIT_GEAR,
+        Gear::Forward(_) => 1.0,
+    }
 }
 
 #[cfg(test)]

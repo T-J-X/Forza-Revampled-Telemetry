@@ -1,0 +1,222 @@
+{
+  "static": {
+    "brassHi": {
+      "hex": "#8a7246",
+      "lum": 0.1788
+    },
+    "brassMid": {
+      "hex": "#5e4c2c",
+      "lum": 0.0773
+    },
+    "brassLo": {
+      "hex": "#2c2312",
+      "lum": 0.0178
+    },
+    "steelLip": {
+      "hex": "#3e434a",
+      "lum": 0.0553
+    },
+    "steelFloor": {
+      "hex": "#15181c",
+      "lum": 0.009
+    },
+    "tick": {
+      "hex": "#5a5f66",
+      "lum": 0.1132
+    },
+    "scaleNum": {
+      "hex": "#6c7178",
+      "lum": 0.1635
+    },
+    "printRed": {
+      "hex": "#5a1d16",
+      "lum": 0.0311
+    },
+    "lampOff": {
+      "hex": "#2a1f0e",
+      "lum": 0.015
+    },
+    "plaqueText": {
+      "hex": "#70757c",
+      "lum": 0.1762
+    },
+    "unitText": {
+      "hex": "#70757c",
+      "lum": 0.1762
+    },
+    "cardEdge": {
+      "hex": "#2b3138",
+      "lum": 0.03
+    },
+    "cardFace": {
+      "hex": "#07090c",
+      "lum": 0.0027
+    },
+    "bobFace": {
+      "hex": "#08090b",
+      "lum": 0.0027
+    }
+  },
+  "live": {
+    "gear": {
+      "hex": "#f2f4f6",
+      "lum": 0.9023
+    },
+    "speed": {
+      "hex": "#eef1f4",
+      "lum": 0.8762
+    },
+    "caption": {
+      "hex": "#a7b1bb",
+      "lum": 0.4325
+    },
+    "ink": {
+      "hex": "#a9d8ff",
+      "lum": 0.6477
+    },
+    "inkDeep": {
+      "hex": "#5aa6ee",
+      "lum": 0.3562
+    },
+    "fill": {
+      "hex": "#7cc0ff",
+      "lum": 0.492
+    },
+    "shift": {
+      "hex": "#ffb43c",
+      "lum": 0.5423
+    },
+    "shiftCore": {
+      "hex": "#ffe2a8",
+      "lum": 0.7848
+    },
+    "red": {
+      "hex": "#ff3a24",
+      "lum": 0.2441
+    },
+    "redCore": {
+      "hex": "#ffd2c4",
+      "lum": 0.7134
+    },
+    "redDim": {
+      "hex": "#c42a1a",
+      "lum": 0.1347
+    }
+  },
+  "captionOnCard": 9.16,
+  "captionShiftOnCard": 11.25,
+  "gearOnBobFace": 18.07,
+  "speedOnBobFace": 17.57,
+  "states": [
+    {
+      "id": "s01_idle",
+      "title": "01 Idle (N, parked)",
+      "rpm": 850,
+      "gear": "N",
+      "mph": 0,
+      "k": 1.658,
+      "stage": "rest",
+      "lamp": 0
+    },
+    {
+      "id": "s02_cruise",
+      "title": "02 Mid cruise (4th, grip)",
+      "rpm": 4800,
+      "gear": "4",
+      "mph": 72,
+      "k": 1.658,
+      "stage": "rest",
+      "lamp": 0
+    },
+    {
+      "id": "s03a_shift",
+      "title": "03a At shift, under limiter (3rd)",
+      "rpm": 8650,
+      "gear": "3",
+      "mph": 101,
+      "k": 2.106,
+      "stage": "shift",
+      "lamp": 1
+    },
+    {
+      "id": "s03b_limiter_on",
+      "title": "03b Limiter, strobe on-phase",
+      "rpm": 9000,
+      "gear": "3",
+      "mph": 105,
+      "k": 2.106,
+      "stage": "limOn",
+      "lamp": 1.25
+    },
+    {
+      "id": "s03c_limiter_off",
+      "title": "03c Limiter, strobe off-phase",
+      "rpm": 9000,
+      "gear": "3",
+      "mph": 105,
+      "k": 2.106,
+      "stage": "limOff",
+      "lamp": 0.4
+    },
+    {
+      "id": "s04_drift",
+      "title": "04 Drift / wheelspin (2nd, +14% slip)",
+      "rpm": 6200,
+      "gear": "2",
+      "mph": 47,
+      "k": 2.992,
+      "stage": "rest",
+      "lamp": 0
+    },
+    {
+      "id": "s05_first",
+      "title": "05 First gear (high k), build-up",
+      "rpm": 7400,
+      "gear": "1",
+      "mph": 33,
+      "k": 4.956,
+      "stage": "build",
+      "lamp": 0.18139534883720929
+    }
+  ],
+  "car": {
+    "brand": "PORSCHE",
+    "maxRpm": 9500,
+    "shiftRpm": 8600,
+    "limiterRpm": 9000
+  },
+  "geometry": {
+    "railY": -290,
+    "railX": 650,
+    "head": {
+      "x": 470,
+      "y": 10,
+      "r": 130
+    },
+    "arc": {
+      "r": 172,
+      "w": 20,
+      "a0": 105,
+      "sweep": 150,
+      "num": 204
+    },
+    "card": {
+      "x0": -222,
+      "x1": 222,
+      "y0": -150,
+      "y1": 140,
+      "rx": 7
+    },
+    "fig": {
+      "cx": 0,
+      "cy": -18,
+      "R": 116
+    },
+    "envelope": {
+      "x0": -720,
+      "y0": -320,
+      "x1": 720,
+      "y1": 240
+    }
+  }
+}

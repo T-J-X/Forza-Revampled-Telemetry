@@ -57,3 +57,24 @@ The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in
 
 ### 2026-12-15 · Car-aware revs adopted
 Branch `claude/revs-adopt-11`. The shift line uses `ShiftLights::update_split` with the tokens' 120 rpm hysteresis: the steady shift lamp from `sig.shift_rpm`, the strobe only on `sig.on_limiter`, nothing of the shift under `no_shift_cue`; the limiter cue and the hero gear's pulse key on the limiter itself. The power scale still resets on a new `max_rpm` (an engine change). Form unchanged. Goldens rewritten on lavapipe: `TeslaAdas_03_redline_strobe`, `TeslaAdas_hood_03_redline_strobe` (the line's colour on the limiter is now the S5 shift lamp). Crop pairs: `D:\FH6\dashes\tesla_adas\review\revs-adopt\`. Owed (spec 6.x form items, not done): the gear pill's retirement. Penpot before/after board, Lead · Design's R0 and the six-lead panel are owed. Details: `HANDOVER.md`, "Car-aware revs adoption (2026-12-15)".
+
+### 2026-12-22 · Limiter style: Strobe, Breath or Steady
+Branch `claude/limiter-style` (the coordinator's order; Lead · Design's C1). The shift line takes the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at the full shift-lamp level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished** and can only be reached by editing `config.json`. The limiter's new look, with its board, R0 and this dash's change panel, is part 2 (Project Lead, 2026-12-22 07:14 UTC).
+
+### 2026-12-22 · The limiter look holds through a bounce
+Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The shared strip: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). New test: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear). No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead · Design, 2026-12-22 14:24 UTC: "PASS for BoschDdu, ValkyrieLmp1, VisionSpatialGlass, LiquidGlass and TeslaAdas, with five terms for the code."). Until now all 16 pills flashed on the limiter, over 952 px, in the colour of the shift.
+- Shift: as before, all 16 steady in the shift lamp.
+- Limiter: 14 pills turn the alarm red and hold. The last two on the right, beside the gear, go dark, and in each a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
+- The glow under the car turns the same red and holds. Before, it stayed violet on the limiter.
+- The gear no longer pulses on the limiter, in any style.
+- In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+- After the change panel (22 December 2026): the red of the pills is 0.60 of the alarm red instead of 0.45, the light under the car stays at 0.45. The two white cores stand on black while the limiter holds, so that they show over a bright bonnet in the hood view too. In the top gear the pills go dark on the frame the look ends, where stage lights came on again for two frames.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\TeslaAdas\`, Penpot page "08 · Limiter look".
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). The speed and the small figures are Noto Sans at 550, the weight measured on the photo. The units keep their capitals, as on the real screen, one step heavier (600) for the glance. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit). A new gear stands whole on its first frame: no slide, no growth.
+### 2026-12-23 · TJX's own logo in the cockpit is held to 0.50 of its light
+With TJX's own logo (PR 281, the menu's chat). Over the game's dash blocker it stood a fifth lighter than on the plain pictures (6.1:1 at the glance, level with the G, rpm and hp figures); `Geom::own_logo` holds it to 5.0:1 there. The hood view has no blocker behind it and keeps the light it had (Lead · Design, 23 December 2026, 01:23 UTC). A car's logo did not change.
