@@ -63,7 +63,11 @@ fn the_readouts_sit_in_their_windows_and_the_gear_on_the_black_middle() {
         glyph.snap(Gear::Forward(1));
         glyph.update(gear, 0.0, 0.0);
         let (slide, size) = glyph.entry();
-        assert_eq!((slide, size), (0.0, 1.0), "the shared first frame must be whole and still");
+        assert_eq!(
+            (slide, size),
+            (0.0, 1.0),
+            "the shared first frame must be whole and still"
+        );
         assert_eq!(glyph.gear(), gear);
         let share = entry_share(gear);
         let label = gear.label();

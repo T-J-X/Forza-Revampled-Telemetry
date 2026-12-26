@@ -372,15 +372,8 @@ impl Revs {
         self.limiter = sig.on_limiter;
         self.no_cue = sig.no_shift_cue;
         self.style = style;
-        self.lights.update_split(
-            sig,
-            sig.on_limiter,
-            hysteresis_rpm,
-            palette,
-            self.clock(),
-            dt,
-            style,
-        );
+        self.lights
+            .update_split(sig, sig.on_limiter, hysteresis_rpm, palette, self.clock(), dt, style);
     }
 
     fn clock(&self) -> f32 {
