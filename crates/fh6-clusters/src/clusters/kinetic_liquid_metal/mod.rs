@@ -62,8 +62,8 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::optics::Conductor;
 use fh6_kit::{
     vec2, Align, BlendMode, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis,
-    ImageId, ImagePaint, LayerOptions, Layout, Logo, OpticalGlass, Outline, Painter, Palette, Piece, Rect, Shape,
-    Signals, Spring, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2,
+    ImageId, ImagePaint, LayerOptions, Layout, LimiterStyle, Logo, OpticalGlass, Outline, Painter, Palette, Piece,
+    Rect, Shape, Signals, Spring, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2,
 };
 use physics::{Drips, ModeLadder, UTube};
 
@@ -340,7 +340,7 @@ struct Revs {
     since: Option<f32>,
     limiter: bool,
     no_cue: bool,
-    calm: bool,
+    style: LimiterStyle,
 }
 
 impl Revs {
@@ -350,11 +350,19 @@ impl Revs {
             since: None,
             limiter: false,
             no_cue: false,
-            calm: false,
+            style: LimiterStyle::Strobe,
         }
     }
 
-    fn update(&mut self, sig: &Signals, palette: &Palette, hysteresis_rpm: f32, dt: f32, reduced_flash: bool) {
+    fn update(
+        &mut self,
+        sig: &Signals,
+        palette: &Palette,
+        hysteresis_rpm: f32,
+        dt: f32,
+        style: impl Into<LimiterStyle>,
+    ) {
+        let style = style.into();
         let dt = finite(dt).max(0.0);
         self.since = match (sig.on_limiter, self.since) {
             (false, _) => None,
@@ -363,7 +371,7 @@ impl Revs {
         };
         self.limiter = sig.on_limiter;
         self.no_cue = sig.no_shift_cue;
-        self.calm = reduced_flash;
+        self.style = style;
         self.lights.update_split(
             sig,
             sig.on_limiter,
@@ -371,7 +379,7 @@ impl Revs {
             palette,
             self.clock(),
             dt,
-            reduced_flash,
+            style,
         );
     }
 
@@ -394,20 +402,23 @@ impl Revs {
         (f >= pal.stages[0]).then(|| pal.rev_stage(f))
     }
 
-    /// The lit drip's level on the limiter: the 10 Hz strobe (lit or dark), or the 2 Hz breath in
-    /// reduced-flash mode. `None` off the limiter.
+    /// The lit drip's level on the limiter: 10 Hz Strobe, 2 Hz Breath, or full Steady.
+    /// `None` off the limiter.
     fn drip_level(&self, pal: &Palette) -> Option<f32> {
         if !self.limiter {
-            None
-        } else if self.calm {
-            Some(Strobe::breath(self.clock()))
-        } else {
-            Some(if self.lights.color_of(0, pal).is_some() {
-                1.0
-            } else {
-                0.0
-            })
+            return None;
         }
+        Some(match self.style {
+            LimiterStyle::Steady => 1.0,
+            LimiterStyle::Breath => Strobe::breath(self.clock()),
+            LimiterStyle::Strobe => {
+                if self.lights.color_of(0, pal).is_some() {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+        })
     }
 
     fn animating(&self) -> bool {
@@ -703,6 +714,18 @@ impl KineticLiquidMetal {
         }
     }
 
+    /// The old mode rings down and the new one grows: start with a quick response and settle
+    /// smoothly, while keeping the full transition exactly MORPH_S. The stored morph is the
+    /// actual shape weight, so a retarget keeps the share of the dominant mode.
+    fn advance_morph(morph: f32, dt: f32) -> f32 {
+        let morph = morph.clamp(0.0, 1.0);
+        if dt <= 0.0 || morph >= 1.0 {
+            return morph;
+        }
+        let remaining = ((1.0 - morph).sqrt() - dt / MORPH_S).max(0.0);
+        1.0 - remaining * remaining
+    }
+
     /// The drop's shape this frame: its smooth star, the bulge toward the felt gravity, and
     /// where the satellites sit.
     fn drop_shape(&self) -> DropShape {
@@ -936,7 +959,7 @@ impl Cluster for KineticLiquidMetal {
             &self.palette,
             input.tokens.rev_stages.hysteresis_rpm,
             dt,
-            input.reduced_flash,
+            input.limiter_style,
         );
         let limiter = sig.on_limiter;
         self.cue.update_on_limiter(&sig, 0.08, dt);
@@ -965,8 +988,9 @@ impl Cluster for KineticLiquidMetal {
         if self.ladder.update(self.rev_rpm, sig.idle_rpm, cylinders) {
             (self.from_n, self.morph) = Self::retarget(self.from_n, self.morph, before);
         }
-        self.morph = (self.morph + dt / MORPH_S).min(1.0);
-        self.gear.update_on_limiter(sig.gear, limiter, dt);
+        self.morph = Self::advance_morph(self.morph, dt);
+        self.gear
+            .update_on_limiter_styled(sig.gear, limiter && !sig.no_shift_cue, input.limiter_style, dt);
         if upshift_kicks(&self.gear, self.calm) {
             self.ring = (self.ring + RING_KICK).min(RING_MAX);
         }
@@ -1510,6 +1534,36 @@ mod tests {
     }
 
     #[test]
+    fn the_star_morph_responds_early_but_keeps_its_quarter_second_duration() {
+        let half = KineticLiquidMetal::advance_morph(0.0, MORPH_S * 0.5);
+        assert!((half - 0.75).abs() < 1e-6);
+        assert_eq!(KineticLiquidMetal::advance_morph(half, MORPH_S * 0.5), 1.0);
+        assert_eq!(KineticLiquidMetal::advance_morph(half, 0.0), half);
+        for hz in [60.0, 120.0, 144.0] {
+            let frames = (MORPH_S * hz) as usize;
+            let mut weight = 0.0;
+            for _ in 0..frames {
+                let next = KineticLiquidMetal::advance_morph(weight, 1.0 / hz);
+                assert!(next >= weight && next <= 1.0);
+                weight = next;
+            }
+            assert!((weight - 1.0).abs() < 1e-6, "{hz} Hz: {weight}");
+        }
+    }
+
+    #[test]
+    fn retarget_preserves_the_weight_of_the_dominant_mode() {
+        for (old_weight, want_from, want_weight) in [(0.25, 2, 0.25), (0.75, 3, 0.25)] {
+            let (from, weight) = KineticLiquidMetal::retarget(2, old_weight, 3);
+            assert_eq!(from, want_from);
+            assert_eq!(weight, want_weight);
+            let previous_leading_weight = old_weight.max(1.0 - old_weight);
+            assert_eq!(1.0 - weight, previous_leading_weight);
+            assert!(KineticLiquidMetal::advance_morph(weight, 1.0 / 60.0) > weight);
+        }
+    }
+
+    #[test]
     fn the_leading_star_mode_follows_the_review_pull() {
         // The review sequence's pull in 3rd (frames 10–29) at 60 fps, through the real ladder
         // and the morph: the mode with the larger share must keep up with the rpm (QA, v3: it
@@ -1525,7 +1579,7 @@ mod tests {
             if ladder.update(rpm, crate::review::IDLE_RPM, 0) {
                 (from_n, morph) = KineticLiquidMetal::retarget(from_n, morph, before);
             }
-            morph = (morph + dt / MORPH_S).min(1.0);
+            morph = KineticLiquidMetal::advance_morph(morph, dt);
             leading = if morph >= 0.5 { ladder.n } else { from_n };
             if frame == 20 {
                 assert!(leading >= 3, "frame 20 leads with n {leading}");
@@ -1647,7 +1701,11 @@ mod tests {
     /// Runs the rev states over `frames` (rpm, frame time) for a car that shifts at 8,439 and is
     /// on the limiter from 0.985 × 8,700 (a stateless stand-in for the shared latch, outside its
     /// bounce band), and returns each frame's (shift lit, drip level).
-    fn revs_run(frames: impl IntoIterator<Item = (f32, f32)>, no_cue: bool, calm: bool) -> Vec<(bool, Option<f32>)> {
+    fn revs_run(
+        frames: impl IntoIterator<Item = (f32, f32)>,
+        no_cue: bool,
+        style: impl Into<LimiterStyle> + Copy,
+    ) -> Vec<(bool, Option<f32>)> {
         let t = Tokens::default();
         let pal = Palette::family(&t, "fluidGenerative");
         let mut revs = Revs::new();
@@ -1664,7 +1722,7 @@ mod tests {
                     no_shift_cue: no_cue,
                     ..Signals::default()
                 };
-                revs.update(&sig, &pal, t.rev_stages.hysteresis_rpm, dt, calm);
+                revs.update(&sig, &pal, t.rev_stages.hysteresis_rpm, dt, style);
                 (revs.shift_lit(), revs.drip_level(&pal))
             })
             .collect()
@@ -1709,6 +1767,19 @@ mod tests {
         // RL14: in reduced-flash mode the drip breathes and never goes dark.
         let calm = revs_run((0..60).map(|_| (8680.0, dt)), false, true);
         assert!(calm.iter().all(|&(_, d)| d.is_some_and(|v| v >= 0.55)), "{calm:?}");
+    }
+
+    #[test]
+    fn steady_limiter_drip_holds_and_breath_still_changes() {
+        let dt = 0.025;
+        let steady = revs_run((0..120).map(|_| (8680.0, dt)), false, LimiterStyle::Steady);
+        assert!(steady.iter().all(|&(lit, level)| lit && level == Some(1.0)));
+        let breath = revs_run((0..120).map(|_| (8680.0, dt)), false, LimiterStyle::Breath);
+        assert!(breath.iter().all(|&(_, level)| level.is_some_and(|v| v >= 0.55)));
+        assert!(breath.iter().any(|&(_, level)| level.is_some_and(|v| v < 0.9)));
+        let strobe = revs_run((0..120).map(|_| (8680.0, dt)), false, LimiterStyle::Strobe);
+        assert!(strobe.iter().any(|&(_, level)| level == Some(0.0)));
+        assert!(strobe.iter().any(|&(_, level)| level == Some(1.0)));
     }
 
     #[test]

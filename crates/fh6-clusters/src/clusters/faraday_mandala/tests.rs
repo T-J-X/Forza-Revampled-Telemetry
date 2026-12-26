@@ -56,25 +56,28 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
 fn the_readouts_sit_in_their_windows_and_the_gear_on_the_black_middle() {
     let g = COCKPIT;
     // The gear's widest ("10") and its cap stay on the black middle, inside the brim.
-    // v20 (G23): with the change's entry too, the dash's share of the glyph's 1.12 of its size and
-    // 24 px off its place (`common::hero_gear`), so no frame of a change puts the numeral over the waves.
+    // Lead Design now requires a new gear whole and still on its first frame (TASK.md, item 3).
+    // Keep v20 (G23)'s previous 24 px / 1.12 entry as an additional envelope stress case.
     for gear in [Gear::Forward(10), Gear::Neutral, Gear::Reverse, Gear::Forward(8)] {
         let mut glyph = HeroGear::new(&Tokens::default());
         glyph.snap(Gear::Forward(1));
         glyph.update(gear, 0.0, 0.0);
         let (slide, size) = glyph.entry();
-        assert!(slide.abs() > 20.0 && size > 1.1, "the shared entry: {slide} px, {size}");
+        assert_eq!((slide, size), (0.0, 1.0), "the shared first frame must be whole and still");
+        assert_eq!(glyph.gear(), gear);
         let share = entry_share(gear);
         let label = gear.label();
         let half = vec2(gear_width(label), g.gear_cap) * 0.5;
         assert!(half.length() < g.still_r, "gear {label} reaches {}", half.length());
-        let grown = 1.0 + (size - 1.0) * share;
-        let entering = vec2(half.x * grown, half.y * grown + slide.abs() * share);
-        assert!(
-            entering.length() < g.still_r,
-            "gear {label} entering reaches {}",
-            entering.length()
-        );
+        for (slide, size) in [(slide, size), (24.0, 1.12)] {
+            let grown = 1.0 + (size - 1.0) * share;
+            let entering = vec2(half.x * grown, half.y * grown + slide.abs() * share);
+            assert!(
+                entering.length() < g.still_r,
+                "gear {label} entering reaches {} (slide {slide}, scale {size})",
+                entering.length()
+            );
+        }
     }
     // Every line of digits and unit stands in the middle of its window with air on either side, measured in
     // the faces it is set in: the speed in both units, the rpm of a car with four digits and with five.

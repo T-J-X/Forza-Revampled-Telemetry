@@ -12,14 +12,14 @@ use super::pod::fit_width;
 use super::rev::{progress, rev_scale, rev_scale_in, Revs, Stage, MAX_MAJORS};
 use super::Gt7ModularTripod;
 use crate::common::face_light::{FaceLight, STILL_DARK};
+use crate::placement;
 use crate::review::{DriveContext, Driver, LIMITER_RPM, SEQUENCE_DT, STATES};
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
 use fh6_kit::math::repairs;
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    effective_shift_rpm, vec2, wgpu, Align, Cluster, Color, Gear, Kit, Layout, LimiterHold, LimiterLatch, LimiterStyle,
-    Logo, Palette, PaletteSource, PowerUnit, Rect, Signals, SpeedUnit, Tokens, Vec2, View, LIMITER_IN_PCT,
-    LIMITER_OUT_PCT,
+    effective_shift_rpm, vec2, wgpu, Align, Cluster, Color, Gear, Kit, LimiterHold, LimiterLatch, LimiterStyle, Logo,
+    Palette, PaletteSource, PowerUnit, Rect, Signals, SpeedUnit, Tokens, Vec2, View, LIMITER_IN_PCT, LIMITER_OUT_PCT,
 };
 use std::future::Future;
 use std::path::Path;
@@ -938,7 +938,7 @@ fn the_host_asks_for_the_compact_layout_with_the_binnacles_box() {
     let (config, tokens) = (AppConfig::default(), Tokens::default());
     for view in [View::Cockpit, View::Hood, View::Chase] {
         for target in [(3840, 2160), (5120, 1440), (1920, 1080)] {
-            let mut layout = Layout::from_config(&config, &tokens, view, target);
+            let mut layout = placement::layout(ClusterTheme::Gt7ModularTripod, &config, &tokens, view, target);
             assert!(!compact::asked(&layout), "{view:?} keeps its own layout");
             layout.envelope = compact::FRAME;
             assert_eq!(compact::asked(&layout), view == View::Cockpit);
@@ -1062,7 +1062,7 @@ fn the_compact_layout_draws_whole_without_its_render() {
         custom_name: "TJX".into(),
         ..Logo::default()
     };
-    let mut layout = Layout::from_config(&config, &tokens, View::Cockpit, TARGET);
+    let mut layout = placement::layout(ClusterTheme::Gt7ModularTripod, &config, &tokens, View::Cockpit, TARGET);
     layout.envelope = compact::FRAME;
     let since = repairs();
     let review = STATES.iter().map(|s| s.telemetry());

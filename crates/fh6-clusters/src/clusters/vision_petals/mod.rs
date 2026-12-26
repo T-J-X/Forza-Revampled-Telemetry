@@ -1478,7 +1478,7 @@ mod tests {
             }
         }
         // It ends with the rest of the limiter look, half a second after the engine leaves it.
-        let lift = (0..120).map(|i| (4, if i < 30 { 8690.0 } else { 7600.0 }));
+        let lift = (0..120).map(|i| (4, if i < 30 { 8690.0 } else { 7900.0 }));
         for revs in driven_in(LimiterStyle::Steady, lift, 60.0) {
             let look = matches!(revs.corolla, Corolla::Limiter(_));
             assert_eq!(revs.crown.is_some(), look, "{revs:?}");
@@ -1490,13 +1490,19 @@ mod tests {
         let up = driven((0..40).map(|i| if i < 30 { (4, 8690.0) } else { (5, 6000.0) }), 60.0);
         assert!(matches!(up[29].corolla, Corolla::Limiter(_)));
         assert_eq!(up[30], Revs::default());
-        let lift = driven((0..120).map(|i| (4, if i < 30 { 8690.0 } else { 7600.0 })), 60.0);
+        let lift = driven((0..120).map(|i| (4, if i < 30 { 8690.0 } else { 7900.0 })), 60.0);
         let gone = lift.iter().position(|r| !matches!(r.corolla, Corolla::Limiter(_)));
         let gone = gone.expect("the look ends");
         assert!((58..=61).contains(&gone), "{gone}: 0.5 s after frame 29");
         assert!(lift[30..gone].iter().all(|r| r.crown.is_none() && r.cue.is_some()));
         // The ring and the cue change on the same frame.
         assert!(matches!(lift[gone].corolla, Corolla::Build(..)) && lift[gone].cue.is_none());
+        // A deep lift beyond the shared bounce depth ends it immediately.
+        let deep_lift = driven((0..40).map(|i| (4, if i < 30 { 8690.0 } else { 7600.0 })), 60.0);
+        assert!(matches!(deep_lift[29].corolla, Corolla::Limiter(_)));
+        assert!(matches!(deep_lift[30].corolla, Corolla::Build(..)));
+        assert_eq!(deep_lift[30].crown, None);
+        assert_eq!(deep_lift[30].cue, None);
     }
 
     #[test]
