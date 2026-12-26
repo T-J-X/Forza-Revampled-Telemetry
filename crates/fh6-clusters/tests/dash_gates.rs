@@ -570,7 +570,8 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
     ),
     // RackFocus's SPIN lamp reads the slip of the wheels that are driven (front drive in the base
     // packet, and only the rears spin here), and its tyre seats the grip each tyre uses. A lap is
-    // under way, so the lap tile, a low tank and a hot tyre are drawn too.
+    // under way, so the lap tile and a hot tyre are drawn too. The tank runs low as a probe
+    // begins: a lamp stays lit longer than a probe lasts.
     (
         ClusterTheme::RackFocus,
         Scenario {
@@ -592,7 +593,7 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
                     tire_combined_slip_fr: 0.4,
                     tire_combined_slip_rl: 0.6,
                     tire_combined_slip_rr: 0.6,
-                    fuel: 0.08,
+                    fuel: if i < LEAD { 0.4 } else { 0.08 },
                     lap_number: 2,
                     race_position: 4,
                     best_lap: 92.4,

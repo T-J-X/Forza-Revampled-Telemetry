@@ -21,3 +21,9 @@ The thread "Dash docs + FH6 drive" wrote `AGENTS.md`, `SKILLS.md`, `HISTORY.md` 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\rack_focus\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\rack_focus\research\references\`, and everything else to `D:\FH6\dashes\rack_focus\masters\google-drive\`. On Drive the folder held: `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-15 and 2026-12-16 · Boards r5 and r6, first plates
+Board r5 passed R0 (Lead · Design). The first plates (obsidian face, pods, carrier, coins) passed Asset check and stage 4. Board r6 passed but for RL13: all ten lamps strobed on the limiter. TJX, 2026-12-16: "if penpot free then go for it".
+
+### 2026-12-22 · Plate v2, the code, the compact layout
+TJX raised the bar to the film renders of 2026-12-21, so the first plates are replaced: a cine-lens barrel as the slab's top lip over struck obsidian. Its iris ring turns with the focus pull and its ten milled windows hold the shift lamps, with one jewel between the fifth and the sixth. The dash was written in full (pull request 174). On the limiter only the jewel flashes; the lamps, the bar and the gear hold through a bouncing engine, and the driver's limiter style is read. The obsidian's ComfyUI tile turned out damaged by the seam fault, so its flow bands are computed.
