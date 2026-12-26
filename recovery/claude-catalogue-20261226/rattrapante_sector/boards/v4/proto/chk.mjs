@@ -1,2 +1,0 @@
-import * as A from './all.mjs';
-for (const view of ['cockpit', 'hood']) { const p = A.scene({ view, plate: 'ply', track: 'ply' }); let bad = 0, n = 0; for (const q of p) if (q.type === 'mesh') { n += q.m.faces.length; for (const v of q.m.verts) if (!v.every(Number.isFinite)) bad++; } console.log(view, p.length, 'parts', n, 'faces, bad', bad, p.flatMap(q => q.mats).filter(m => m.pv).map(m => m.name + ' ' + m.texture.split('/').pop() + ' ' + m.origin_px.join(',') + ' ' + m.tile_px).join(' | ')); }
