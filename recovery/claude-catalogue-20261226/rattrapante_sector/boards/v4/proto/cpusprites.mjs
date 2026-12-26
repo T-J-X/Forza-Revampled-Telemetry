@@ -1,7 +1,0 @@
-// Stand-in masters from the CPU previewer, to check the board's composition before the card is free (never a deliverable).
-// node cpusprites.mjs <outDir> <cockpit|hood> <name,name> [spp]
-import fs from 'node:fs'; import path from 'node:path'; import * as G from './geo3.mjs'; import { tris, raster, shade } from './prev3.mjs'; import { writePNG } from './png.mjs'; import { pictures, stops } from './sprites3.mjs';
-const [, , OUT, tag, names, spp = '24'] = process.argv, v = G.V[tag], only = names.split(','), enc = x => x <= .0031308 ? x * 12.92 : 1.055 * Math.min(1, x) ** (1 / 2.4) - .055; G.plyFor(v);
-for (const p of pictures(v)) { if (p.emission || !only.some(n => p.file.startsWith(n))) continue; const dir = path.join(OUT, p.file); fs.mkdirSync(dir, { recursive: true }); const T = tris(p.parts()), R = raster(T, p.frame, 2), keys = p.keys.length === 3 ? [p.keys[0]] : p.keys, t = Date.now();
-  keys.forEach((az, i) => { const im = shade(R, { v, span: v.env[2], target: [-p.origin[0], -40 - p.origin[1]], rig: 'studio', exposure: stops(p), spp: +spp, az }); for (let k = 0; k < im.W * im.H; k++) for (let c = 0; c < 3; c++) im.px[k * 4 + c] = enc(im.px[k * 4 + c]); writePNG(path.join(dir, `beauty_${i}.png`), im, false); });
-  if (keys.length === 1) for (const i of [1, 2]) fs.copyFileSync(path.join(dir, 'beauty_0.png'), path.join(dir, `beauty_${i}.png`)); console.log(p.file, R.W + 'x' + R.H, Date.now() - t, 'ms'); }

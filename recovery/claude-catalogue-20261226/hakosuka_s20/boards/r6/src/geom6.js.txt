@@ -1,8 +1,0 @@
-// every numeral of every face: nearest and farthest point from the pivot, and the smallest gap to its neighbour (px)
-const P=require('./print.js'),{pol,hang,points}=P; const T=110,H=26.7,W=.8,F=172;
-const faces={rpm:[11,i=>-125+25*i,i=>i*10],mph:[9,i=>-135+33.75*i,i=>i*20],kmh:[13,i=>-135+22.5*i,i=>i*20],mph2:[9,i=>-135+33.75*i,i=>i*40],kmh2:[13,i=>-135+22.5*i,i=>i*40]};
-for(const [n,[c,a,v]] of Object.entries(faces)){let lo=1e9,hi=0,gap=1e9,prev=null,wg='';
- for(let i=0;i<c;i++){const s=String(v(i)),q=hang(s,a(i),H,1.075*T,W),[x,y]=pol(0,0,q.r,a(i)); const pts=[]; for(const c of points(s,x,y,H)) for(let k=0;k<c.length;k++){const p=c[k],o=c[(k+1)%c.length],m=Math.ceil(Math.hypot(o[0]-p[0],o[1]-p[1])/.6); for(let j=0;j<m;j++) pts.push([p[0]+(o[0]-p[0])*j/m,p[1]+(o[1]-p[1])*j/m]);}
-  for(const p of pts){const r=Math.hypot(...p); lo=Math.min(lo,r-W/2); hi=Math.max(hi,r+W/2);}
-  if(prev){let g=1e9; for(const p of pts) for(const o of prev) g=Math.min(g,Math.hypot(p[0]-o[0],p[1]-o[1])); g-=W; if(g<gap){gap=g;wg=v(i-1)+'/'+s;}} prev=pts;}
- console.log(n.padEnd(5),'nearest point',lo.toFixed(1),'= '+(lo-T).toFixed(1)+' px outside ticks and band; farthest',hi.toFixed(1),'= '+(F-hi).toFixed(1)+' px inside the edge; smallest gap between two numerals',gap.toFixed(1),'px ('+wg+')');}
