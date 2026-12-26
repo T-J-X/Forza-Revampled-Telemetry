@@ -1,3 +1,0 @@
-const id0='30cd9ce6-ec0a-8053-8009-07f2fc103565';const pg=penpot.currentFile.pages.find(p=>p.id===id0);if(!pg||!pg.name.includes('SynthwaveOutrun'))throw Error('Page missing');if(penpot.currentPage.id!==id0)await penpot.openPage(pg);if(penpot.currentPage.id!==id0)throw Error('Wrong page');
-const boards=penpot.root.children, prefix="22 Dec · Synthwave R4i · ";const first=boards.find(b=>b.name===prefix+'cockpit_shift');
-return [penpot.currentPage.name,boards.length,Math.max(...boards.map(b=>b.y+b.height))];

@@ -1,3 +1,0 @@
-// where each state's ring, ball and jewel stand on the screen, local to the view's anchor: input for the contrast checks
-const { setup, STATES } = require('./gen_r26.js'), HW = require('./hw.js'); const [,, what] = process.argv, L = { C: 'cockpit', H: 'hood', K: 'compact' };
-for (const k of Object.keys(L)) for (const st of STATES) { const S = setup(L[k], st), v = S.v, at = (th, up) => HW.toScreen(v, HW.hoop(v, S.p, th, 0, up)).map((q, i) => Math.round(q - v.anchor[i])), n = at(0, v.tube * 1.15), j = at(Math.PI, 12 * v.jewelU / 33); console.log(`${k}_${st.id} near ${n} jewel ${j} arc ${n[0] - 60},${n[1] - 15},120,30`); }

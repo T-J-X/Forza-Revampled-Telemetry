@@ -1,3 +1,0 @@
-// node clip.mjs <sprites dir> : share of covered pixels in every master with a channel at the top of its range
-import fs from 'node:fs'; import { readPNG } from './png.mjs'; const S = process.argv[2];
-for (const d of fs.readdirSync(S)) { const r = []; for (let k = 0; k < 6; k++) { const f = `${S}/${d}/beauty_${k}.png`; if (!fs.existsSync(f)) continue; const im = readPNG(f); let n = 0, c = 0; for (let i = 0; i < im.px.length; i += 4) if (im.px[i + 3] > .5) { n++; if (Math.max(im.px[i], im.px[i + 1], im.px[i + 2]) > .9995) c++; } r.push(`k${k} ${(100 * c / n).toFixed(2)}%`); } if (r.length) console.log(d.padEnd(16), r.join('  ')); }
