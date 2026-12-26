@@ -256,7 +256,11 @@ impl Scene {
         let mut v = vec![rest.clone()];
         for &az in &self.swing {
             let mut r = rest.clone();
-            for l in r.lights.iter_mut().filter(|l| !l.fixed && !self.still.contains(&l.name)) {
+            for l in r
+                .lights
+                .iter_mut()
+                .filter(|l| !l.fixed && !self.still.contains(&l.name))
+            {
                 l.az += az - base;
             }
             r.hdri_rot += az - base;

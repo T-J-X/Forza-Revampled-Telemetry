@@ -706,6 +706,7 @@ fn rig(span: f32, at: [f32; 2]) -> Rig {
         .collect(),
         hdri: 0.0,
         hdri_rot: key,
+        env: None,
         target: [at[0], at[1], 0.0],
         exposure: EXPOSURE,
     }

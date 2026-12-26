@@ -309,6 +309,7 @@ fn window_rig(key: f32) -> Rig {
         power: 1.5,
         color: [1.0, 0.985, 0.96],
         strip: false,
+        fixed: false,
     };
     let fill = |name, az: f32| Light::soft(name, az + key - SWING[0], 24.0, s * 2.2, s * 1.3, 0.07);
     Rig {

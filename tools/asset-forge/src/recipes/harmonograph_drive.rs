@@ -92,6 +92,7 @@ fn scene(name: &str, view: [f32; 4], scale: f32, parts: Vec<Part>) -> Scene {
         lights: Vec::new(),
         hdri: studio::PEAK,
         hdri_rot: 0.0,
+        env: None,
         target: [0.0; 3],
         exposure: STOPS,
     };

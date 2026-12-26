@@ -373,6 +373,7 @@ fn bar_rig() -> Rig {
                 power: 0.30,
                 color: [1.0, 1.0, 1.0],
                 strip: false,
+                fixed: false,
             },
             Light {
                 name: "roll",
@@ -383,6 +384,7 @@ fn bar_rig() -> Rig {
                 power: 0.08,
                 color: [1.0, 1.0, 1.0],
                 strip: false,
+                fixed: false,
             },
         ],
         hdri: 0.006,

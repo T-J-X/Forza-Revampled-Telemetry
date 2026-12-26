@@ -493,6 +493,7 @@ pub fn rig(key: f32) -> Rig {
         ],
         hdri: 0.0,
         hdri_rot: key,
+        env: None,
         target: [0.0, -40.0, 0.0],
         exposure: 0.0,
     }
