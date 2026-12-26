@@ -590,6 +590,31 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
+    // SimPitWall learns the engine's power curve at full throttle and shows it once three rpm
+    // bands are known: a pull in 3rd goes up through a dozen of them. The upshift then draws the
+    // landing marker with the share of the power it finds, so the warm-frame gate runs those
+    // paths too.
+    (
+        ClusterTheme::SimPitWall,
+        Scenario {
+            name: "full-throttle pull, upshift",
+            packet: |i| {
+                const SHIFT_AT: u32 = 26;
+                // Engine rpm for each m/s in 3rd and in 4th.
+                const RATIOS: [f32; 2] = [211.0, 159.0];
+                let mut t = base_packet();
+                let up = i >= SHIFT_AT;
+                let third = 2_600.0 + 130.0 * i.min(SHIFT_AT) as f32;
+                let fourth = third * RATIOS[1] / RATIOS[0] + 40.0 * i.saturating_sub(SHIFT_AT) as f32;
+                t.gear = if up { 4 } else { 3 };
+                t.current_engine_rpm = if up { fourth } else { third };
+                t.speed_ms = t.current_engine_rpm / RATIOS[usize::from(up)];
+                t.power_watts = 36.0 * t.current_engine_rpm;
+                t.accel = 255;
+                t
+            },
+        },
+    ),
 ];
 
 // --- Field coverage --------------------------------------------------------------------------
