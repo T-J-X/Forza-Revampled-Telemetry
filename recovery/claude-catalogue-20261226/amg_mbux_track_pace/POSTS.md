@@ -1,7 +1,0 @@
-# AmgMbuxTrackPace: PNG posts (BRIEFING "PNG posts at every stage")
-
-| UTC | P# | PNG path | caption |
-|---|---|---|---|
-| 2026-12-16 09:23 | P1 | D:\FH6\dashes\amg_mbux_track_pace\boards\v3\P1_cockpit_states_1to1.png ; P1_hood_states_1to1.png ; P1_rev_stages.png ; P1_real_v2_v3.png | Board v3 (R0 request): rev limiter is the floor horizon (24 cells outside-in onto the gear plinth, stages 0.75/0.85/0.93 x shift, shift lights every lane, only the cells strobe); no slabs, lensed radar, no synthwave grid; CHECK all yes (lap 9.8:1, hood delta 6.9:1, static p95 0.196/0.199, strobe 25 px) |
-| 2026-12-16 11:21 | P2 | D:\FH6\dashes\amg_mbux_track_pace\boards\v3_1\P2_rev_stages_v3_vs_v3_1.png ; P2_hood_v3_vs_v3_1.png ; P2_cockpit_states_1to1.png ; P2_hood_states_1to1.png | Board v3.1 after R0 HOLD fixes: stage-3 red with a hot core 4.2:1 -> 6.3/7.2:1, build-up rises ice<amber<red<white shift (0.304/0.320/0.369/0.749); hood timers 65 px clear; CHECK_v3_1.md 97/97 yes |
-| 2026-12-16 11:40 | P2 (b) | D:\FH6\dashes\amg_mbux_track_pace\boards\v3_2\P2b_rl13_limiter_2x.png | P2, the board after its R0 fixes: v3.2, R0 PASS by Lead · Design 11:41. Board v3.2 after Lead · Design HOLD (RL13): cells steady white on the limiter, only the centre pill strobes (34x16 px changed box, cockpit and hood; 10 Hz 3/3, 512 px2 field, 0 red); limiter-off keeps burning marks + ember pill; CHECK_v3_2.md all yes |

@@ -1,8 +1,0 @@
-#!/bin/bash
-# Board v4.5: live SVGs, Chrome screenshots, composites. usage: make.sh [state ids]
-cd "$(dirname "$0")"; REPO="${REPO:?}"; CH="/c/Program Files/Google/Chrome/Application/chrome.exe"
-node gen55.mjs . "$REPO/assets/fonts" D:/FH6/shared/logos/tjx/tjx_dial.png || exit 1
-IDS="${*:-$(ls *.layers.json | sed 's/\.layers\.json//')}"; HERE="$(cygpath -m "$PWD")"
-for id in $IDS; do for p in "live_$id:$id" "top_$id:$id.top"; do
-  "$CH" --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000 --force-device-scale-factor=1 --window-size=3840,2160 --user-data-dir="$HERE/.chrome" --screenshot="$HERE/${p%%:*}.png" "file:///$HERE/${p##*:}.svg" >/dev/null 2>&1; done
-  powershell -NoProfile -ExecutionPolicy Bypass -File compose.ps1 -Dir "$HERE" -Assets "$HERE/assets" -Id "$id"; done
