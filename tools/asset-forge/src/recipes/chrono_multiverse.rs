@@ -351,7 +351,7 @@ fn crop(im: &Img, rect: [f64; 4], screen: [f64; 4]) -> Option<Img> {
     let span = |k: usize, size: usize| {
         let from = (rect[k] - screen[k]).max(0.0) as usize;
         let to = (rect[k] + rect[k + 2] - screen[k]).clamp(0.0, size as f64) as usize;
-        (from < to).then_some((from, to - from))
+        (from < to).then(|| (from, to - from))
     };
     let ((x0, w), (y0, h)) = (span(0, im.w)?, span(1, im.h)?);
     Some(Img::from_fn(w, h, 4, |x, y| {
@@ -488,6 +488,11 @@ mod tests {
         assert_eq!(at([1190.0, 1490.0, 20.0, 20.0]), Some((10, 10, 0.0, 0.0)));
         assert_eq!(at([1235.0, 1515.0, 20.0, 20.0]), Some((5, 5, 35.0, 15.0)));
         assert_eq!(at([1300.0, 1505.0, 8.0, 4.0]), None);
+        assert_eq!(at([1210.0, 1600.0, 8.0, 4.0]), None);
+        assert_eq!(at([1190.0, 1505.0, 10.0, 4.0]), None);
+        assert_eq!(at([1210.0, 1490.0, 8.0, 10.0]), None);
+        assert_eq!(at([1240.0, 1505.0, 8.0, 4.0]), None);
+        assert_eq!(at([1210.0, 1520.0, 8.0, 4.0]), None);
     }
 
     #[test]
