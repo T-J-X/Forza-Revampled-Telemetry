@@ -150,6 +150,70 @@ const VALKYRIE_CASE: [Vec2; 42] = [
     vec2(-546.0, -300.0),
 ];
 
+/// The right half of the Bugatti Tourbillon's milled casting, from the top of the arch down to the middle of its lower
+/// edge, traced on its plate; the left half is its mirror.
+const BUGATTI_HALF: [(f32, f32); 37] = [
+    (0.0, -306.4),
+    (33.4, -304.4),
+    (64.4, -298.9),
+    (120.1, -279.9),
+    (162.9, -260.4),
+    (198.1, -240.4),
+    (257.6, -203.4),
+    (304.9, -171.4),
+    (365.1, -133.4),
+    (414.6, -98.4),
+    (434.1, -82.4),
+    (450.1, -66.1),
+    (463.6, -48.6),
+    (476.9, -27.1),
+    (487.9, -3.6),
+    (493.9, 15.6),
+    (500.4, 44.4),
+    (502.4, 65.9),
+    (498.4, 96.1),
+    (489.9, 124.6),
+    (479.4, 147.6),
+    (464.6, 169.6),
+    (448.4, 187.1),
+    (429.6, 200.4),
+    (408.6, 209.9),
+    (382.1, 216.4),
+    (364.4, 218.4),
+    (341.4, 218.9),
+    (310.4, 214.9),
+    (289.6, 210.4),
+    (254.1, 199.9),
+    (181.6, 188.9),
+    (164.9, 182.9),
+    (119.1, 161.9),
+    (62.6, 145.4),
+    (44.9, 143.4),
+    (0.0, 144.4),
+];
+
+/// The whole casting: that half, and its mirror back up.
+const BUGATTI_CASE: [Vec2; 2 * BUGATTI_HALF.len() - 2] = {
+    let last = BUGATTI_HALF.len() - 1;
+    let mut points = [vec2(0.0, 0.0); 2 * BUGATTI_HALF.len() - 2];
+    let mut i = 0;
+    while i <= last {
+        let (x, y) = BUGATTI_HALF[i];
+        points[i] = vec2(x, y);
+        if i > 0 && i < last {
+            points[2 * last - i] = vec2(-x, y);
+        }
+        i += 1;
+    }
+    points
+};
+/// Its three dials without the casting, to the outside of their rims.
+const BUGATTI_DIALS: [(Vec2, f32); 3] = [
+    (vec2(0.0, -76.0), 221.0),
+    (vec2(-350.0, 64.0), 152.0),
+    (vec2(350.0, 64.0), 147.0),
+];
+
 /// Porsche Analog's five tubes, to the outside of their bezels.
 const PORSCHE_DIALS: [(Vec2, f32); 5] = [
     (vec2(-612.0, 16.0), 108.0),
@@ -217,6 +281,21 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
                 smooth: 0.0,
             },
         ),
+        ClusterTheme::BugattiTourbillon => {
+            let marks = rect(-506.0, -310.0, 506.0, 223.0);
+            if housed {
+                cased(marks, OWN_SIZE, Shape::Polygon { points: &BUGATTI_CASE })
+            } else {
+                // With its casting off it is three dials in their own rims, at the same size and place.
+                Row {
+                    face: face(marks, OWN_SIZE, false),
+                    stand: Stand::Dials(&BUGATTI_DIALS),
+                    cover: ScrimStyle::PLAIN,
+                    bare: false,
+                    compact: None,
+                }
+            }
+        }
         ClusterTheme::Gt7CockpitPro => pane(rect(-654.0, -303.0, 662.0, 194.0), 0.98),
         ClusterTheme::LiquidGlass => pane(rect(-696.0, -364.0, 697.0, 226.0), OWN_SIZE),
         ClusterTheme::PorscheAnalog => {
@@ -418,14 +497,15 @@ mod tests {
     use fh6_core::stencil::{fill_half, MEASURED_CARS};
     use fh6_core::{FitView, GaugeShape, Stencil};
     use fh6_kit::scrim::{fastener_centres, plate_fuse, plate_pieces, FASTENER, FASTENER_CLEAR};
-    use fh6_kit::shape::blob_distance;
+    use fh6_kit::shape::{blob_distance, polygon_distance};
     use fh6_kit::Tokens;
     use std::path::Path;
 
-    const ROWS: [ClusterTheme; 10] = [
+    const ROWS: [ClusterTheme; 11] = [
         ClusterTheme::AmgMbuxSuperscreen,
         ClusterTheme::AmgMbuxSupersport,
         ClusterTheme::BoschDdu,
+        ClusterTheme::BugattiTourbillon,
         ClusterTheme::Gt7CockpitPro,
         ClusterTheme::LiquidGlass,
         ClusterTheme::PorscheAnalog,
@@ -520,6 +600,47 @@ mod tests {
         }
     }
 
+    /// The Bugatti's plate with its outside frame and without: its metal fills what it stands on up to the edge and
+    /// ends there, so neither a strip of the car's display nor a wide gap shows beside it.
+    #[test]
+    fn the_bugattis_metal_ends_where_its_stand_does() {
+        let mut cfg = AppConfig::default();
+        for (framed, plate) in [(true, "plate_cockpit_k0"), (false, "plate_open_k0")] {
+            housing::set(&mut cfg, ClusterTheme::BugattiTourbillon, framed);
+            let row = row(ClusterTheme::BugattiTourbillon, &cfg).expect("a row");
+            let outside = |p: Vec2| match row.stand {
+                Stand::Case(Shape::Polygon { points }) => polygon_distance(points, p),
+                Stand::Dials(dials) => dials
+                    .iter()
+                    .map(|(c, r)| (p - *c).length() - r)
+                    .fold(f32::MAX, f32::min),
+                stand => panic!("the Bugatti on {stand:?}"),
+            };
+            assert_eq!(row.face.own_case, framed, "{plate}");
+            let file = Path::new(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../assets/clusters/bugatti_tourbillon"
+            ))
+            .join(plate)
+            .with_extension("png");
+            let png = std::fs::read(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+            let (w, _, rgba) = fh6_kit::images::decode_png(&png).expect("a plate decodes");
+            for (i, px) in rgba.chunks_exact(4).enumerate() {
+                let p = vec2((i % w as usize) as f32 + 0.5, (i / w as usize) as f32 + 0.5) * 0.5 - vec2(720.0, 320.0);
+                let d = outside(p);
+                assert!(
+                    px[3] < 128 || d < 1.5,
+                    "{plate}: metal at {p:?}, {d} px outside its stand"
+                );
+                assert!(
+                    px[3] >= 128 || d > -1.5,
+                    "{plate}: a hole at {p:?}, {} px inside its stand",
+                    -d
+                );
+            }
+        }
+    }
+
     #[test]
     fn every_row_reads_at_its_own_size() {
         let cfg = AppConfig::default();
@@ -610,10 +731,11 @@ mod tests {
     #[test]
     fn who_goes_in_where_is_what_the_spec_says() {
         // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
-        const SPEC: [(ClusterTheme, [bool; 5]); 10] = [
+        const SPEC: [(ClusterTheme, [bool; 5]); 11] = [
             (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
             (ClusterTheme::AmgMbuxSupersport, [true, false, true, false, false]),
             (ClusterTheme::BoschDdu, [true; 5]),
+            (ClusterTheme::BugattiTourbillon, [true, true, false, true, false]),
             (ClusterTheme::Gt7CockpitPro, [false; 5]),
             (ClusterTheme::LiquidGlass, [false; 5]),
             (ClusterTheme::PorscheAnalog, [false; 5]),
@@ -786,7 +908,10 @@ mod tests {
                         picked => picked,
                     };
                     // The driver's row Outside frame changes the dash, not its cover.
-                    let switches = matches!(theme, ClusterTheme::AmgMbuxSupersport | ClusterTheme::ValkyrieLmp1);
+                    let switches = matches!(
+                        theme,
+                        ClusterTheme::AmgMbuxSupersport | ClusterTheme::BugattiTourbillon | ClusterTheme::ValkyrieLmp1
+                    );
                     for housed in [false, true].into_iter().skip(usize::from(!switches)) {
                         if switches {
                             housing::set(&mut cfg, theme, housed);
@@ -965,14 +1090,29 @@ mod tests {
     }
 
     #[test]
+    fn tourbillon_without_its_frame_keeps_three_opaque_seats_over_a_dimmed_car() {
+        let theme = ClusterTheme::BugattiTourbillon;
+        let mut cfg = covered(ScrimStyle::CarbonFrosted, 73, fitted());
+        housing::set(&mut cfg, theme, false);
+        let own = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
+        let placed = place(theme, &cfg, own);
+        assert_eq!(placed.layout, own);
+        assert_eq!(placed.seat, Some(Seat::new(Stand::Dials(&BUGATTI_DIALS), &own)));
+    }
+
+    #[test]
     fn a_housing_the_driver_turns_on_or_off_changes_the_row() {
         let mut cfg = fitted();
         assert!(!row(ClusterTheme::AmgMbuxSupersport, &cfg).unwrap().face.own_case);
         housing::set(&mut cfg, ClusterTheme::AmgMbuxSupersport, true);
         let slab = row(ClusterTheme::AmgMbuxSupersport, &cfg).unwrap().face;
         assert!(slab.own_case && slab.marks == (SLAB.min.x, SLAB.min.y, SLAB.max.x, SLAB.max.y));
-        assert!(row(ClusterTheme::ValkyrieLmp1, &cfg).unwrap().face.own_case);
-        housing::set(&mut cfg, ClusterTheme::ValkyrieLmp1, false);
-        assert!(!row(ClusterTheme::ValkyrieLmp1, &cfg).unwrap().face.own_case);
+        for theme in [ClusterTheme::BugattiTourbillon, ClusterTheme::ValkyrieLmp1] {
+            let housed = row(theme, &cfg).unwrap().face;
+            housing::set(&mut cfg, theme, false);
+            let bare = row(theme, &cfg).unwrap().face;
+            assert!(housed.own_case && !bare.own_case, "{theme}");
+            assert_eq!(housed.marks, bare.marks, "{theme} moves when its housing goes");
+        }
     }
 }

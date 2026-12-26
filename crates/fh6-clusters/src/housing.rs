@@ -33,8 +33,9 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         | ClusterTheme::AmgMbuxSupersport
         | ClusterTheme::AmgMbuxTrackPace
         | ClusterTheme::AmgMbuxClassic => Some(false),
-        // The carbon wheel face round the screen.
-        ClusterTheme::ValkyrieLmp1 => Some(true),
+        // The carbon wheel face round the screen; the casting round the three dials, which stand in rims of their own
+        // without it.
+        ClusterTheme::ValkyrieLmp1 | ClusterTheme::BugattiTourbillon => Some(true),
         _ => None,
     }
 }
@@ -83,9 +84,11 @@ mod tests {
     #[test]
     fn a_default_on_housing_turns_off_and_a_dash_without_one_never_shows() {
         let mut cfg = AppConfig::default();
-        assert!(shown(&cfg, ClusterTheme::ValkyrieLmp1));
-        set(&mut cfg, ClusterTheme::ValkyrieLmp1, false);
-        assert!(!shown(&cfg, ClusterTheme::ValkyrieLmp1));
+        for t in [ClusterTheme::ValkyrieLmp1, ClusterTheme::BugattiTourbillon] {
+            assert!(shown(&cfg, t), "{t:?} stands in its frame by default");
+            set(&mut cfg, t, false);
+            assert!(!shown(&cfg, t), "{t:?}");
+        }
 
         assert!(!has_housing(ClusterTheme::BoschDdu));
         set(&mut cfg, ClusterTheme::BoschDdu, true);
