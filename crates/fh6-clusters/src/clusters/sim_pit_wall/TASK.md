@@ -1,72 +1,82 @@
 # SimPitWall: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates. Board r5b, the recorder hardware in the full and the compact layout, has the R0 pass (Lead · Design, 2026-12-22, 07:48 UTC; `D:\FH6\dashes\sim_pit_wall\boards\r5b_review_orch-reviewers\FINDINGS.md`). Plates and code are made from r5c, which is r5b with Lead · Design's answers 92 to 95 of the same day.
+- The code draws r5c in full, on the plates of the old design until the new ones pass. Its motion follows the recorder: one value for light, arm and figure, a power pen of one speed, new ink that stays lit for 1.5 s, a learning gate that reads the clutch. Every review picture starts after a practice lap, so its graphs are full.
+- The recipe is written for both layouts, the three keys and every sprite (`50801512`). It puts no figure and no letter into the metal. The first look test ran at 22:01 UTC on 2026-12-22 and is not as real as TJX's film (`D:\FH6\dashes\sim_pit_wall\renders\film_look1_2026-12-22.png`): flat bars that mirror an empty room, and a stone that reads as gravel. No balance of its lamps mends that. The metal is built again before the full set is rendered.
+- Pushed to PR 148 (draft). Kept as the fallback: board r4 and the plates of round 3, both passed on 2026-12-16 (`9ce54c96`).
+- SimPitWall is not one of the eight dashes at work: normal priority on every lane, apart from a look test of up to 5 minutes and the work right before the closing review, panel and merge.
+- Needs: the 3070, then Asset check and Lead · Design, then GitHub's goldens, then a panel seat. A build slot here only for the live bench.
 
-- Status on main: ☐ not started. [mod.rs](mod.rs) is the shared scaffold; no thread, branch or pull request exists.
-- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28; six i2 screenshots fetched to `D:\FH6\dashes\sim_pit_wall\references\`.
-- Assets: the four-item pre-build kit; no bespoke ComfyUI or Blender asset; no masters.
-- Board: none. Goldens: four of the scaffold frame.
+## Next action
 
-## Audit 2026-12-01
+Look 3 makes the metal one milled housing in the form of a portal: the beam holds the rev recorder, the left leg the g-g recorder, the right leg the channel report; the gear stands between the legs. One opening for each recorder, near-black inlays under everything printed, a flat satin face with a crisp chamfer (a crowned face read as bent tube). Board r6's live drawing already follows it (`boards\src\r6\`: ruler figures, ticks and plot 6 px lower, words 3 px higher, gear 174 high, report rows 44.5 px apart).
+**Saved on 2026-12-23 at 01:46 UTC (the week's allowance was at 95 %). Start here after the reset:**
+- *Read the card job first* (log: `look3.log` in the scratchpad's `jobs` folder, or the pictures in `target/asset-forge/sim_pit_wall/look3/{still_a,move,still_b}/`). It rewrites the four shared ledgers while it runs: `git checkout -- assets/ASSETS.md assets/assets.json assets/contact-sheet.html assets/forge.lock.json` before anything else. Has it not run: `look3.cmd` and `card.txt` lie in the `look3` folder below.
+- *Then:* mix with the "card gains", join (`join.py`), lay it beside the film (`beside_film.py`) and ask the film question; the yes comes from Lead · Design or the Project Lead. After it render `off` and the compact three, write R0 (all states, with and without the frame, the pre-check printed).
+**Board r6 stands in all states** in `D:\FH6\dashes\sim_pit_wall\boards\r6\`: ten full states and nine compact ones, each with the frame and without it, TJX's logo, print at the film's light. Its metal is a preview from the processor. **Lead · Design said yes to both questions (2026-12-23 01:23 UTC, my mailbox):** figures and ticks 0.60 and words 0.36 on the terms of section 8 (one constant level, Face light, pixel orbit, idle dim), and this "frame off". The three corrections of that answer are drawn, no metal had to move:
+- the rev scale runs from local x -664 to 664 (0 and 8 stand 12 px from the window's edge), figures cap 28 on baseline -271, ticks down to the step at -258: 9 px at a figure, 17 at the half, 7 between;
+- 4 px between every figure and its tick; the small rulers' figures cap 23, ticks 8 px, the compact ticks 11 px;
+- with the frame off the small rulers' print stands 6 px further out (`FRAME=off` in `states.sh`), so their ticks end 3 px before the rim.
+New on this board and to be named in R0: the shift call is white, red letters gave 2.3:1 at the glance, the red stays in the mark beside it and in the base; the bar under the limiter at 0.36 instead of 0.42; the rpm flag 108 x 41 with figures cap 28; compact gear 200, speed 120.
+*Pre-check so far (`boards\r6\precheck\`, `round.sh` draws and tests everything in 90 s):* glance yes on every text of every version (lowest: print 2.5, live 5.0, gear 14.4 at the GT-R's scale); `check.py board` yes on all four (step to the shift 75,504 px full, 20,608 px compact; one strobing piece, 38 x 27 px). The still parts are over 0.20 only by the print and the held figures, which have the terms above. **Not done:** the flash test over the whole held shift on this board, the static test with the live digits masked, `cvd` on the shift and the limiter, and a look at 1:1 at AHP, 04Loff and the compact states CLD, CPRE, C03, C04, C04Loff, CAHP.
+Everything lies in `D:\FH6\dashes\sim_pit_wall\recipe-lookdev_2026-12-22\look3\`: the scene `look.rs` (`compact = 1`; `show` = 1 what stands still, 2 what moves, 3 frame off), `lookdev3.sh` (builds it on the film library's a7bc975c and takes everything back), `run.sh` (a sketch without the card for each `[variant]` of a tune file), `shade.py` (each lamp alone at its real place, on the processor), `mix.py` with the balance in `gains.txt`, `states.sh`, `join.py` and `joinc.py` (the live drawing of every state over the metal, moving parts in place). One card job stands in line since 00:27 UTC on 2026-12-23 (`look3.cmd` with `card.txt`: the still housing in two finishes and the moving parts, 20 lamps each, about 5 minutes); its layers land in `target/asset-forge/sim_pit_wall/look3/{still_a,move,still_b}/`. Then: mix with the "card gains", join, lay it beside the film (`beside_film.py`) and ask the question; after the yes render `off` and the compact three, then R0. The level to reach is the frame TJX called "cool as fuck" (2026-12-22, 22:05 UTC, `D:\FH6\dashes\amg_mbux_classic\renders\posts\2026-12-22_2204_film_frame_and_wells.png`):
+1. sections that are round instead of flat: rolled lips round each window, a crown on the rail, the cheeks and the corner block, deeper windows; `Plate`, `EdgeSpec` and `Screen` of `hero/film.rs` (branch `claude/tools-blender-film`) before any shape of our own;
+2. satin metal exposed dark, with a different finish on each neighbour, and the arm and the slide darker than the pen;
+3. light from windows near the bench, as in AmgMbuxClassic's `scene.rs`: it begins somewhere on an edge, is brightest at one place and dies away; `Scene.eye` over the middle, so that flat faces are not one even grey;
+4. a stone of fine, even grain: at our size the rim shows 10 px of it.
+After a no: change the shapes or the windows and test again, up to 5 minutes, with merge priority. After a yes the board gets the new metal as r6, and the recipe takes it in for both layouts once the film library (PR 268) is on `main`. Until then: "While you wait".
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it). Its findings on `BoschDdu` and `Gt7HoodPro` are listed in [AGENTS.md](AGENTS.md).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. The learning logic
+Lane: none
+The tests of `RESEARCH.md` section 4 stand in `gg.rs`, `curve.rs` and `session.rs`: the sectors, the crash wait, a packet past 3.5 g, the car change; those of the limiter's bounce in `mod.rs`; the pen's third of a second at 60, 120 and 144 Hz in `motion.rs`.
+- Done: 2026-12-22
 
-## What is left, in order
-
-### 1. Measure the benchmark (step 1)
-Search the web first. Measure the i2 dark scheme on `ref_01` to `ref_05` (plot-area colour, grid colour and weight, channel palette, UI font, tabular figures); watch the HP Academy g-g videos at the cited times; compare ATLAS and Pi Toolbox screenshots and say in RESEARCH.md if either is the better benchmark; add the sibling check against `SimInputTrace`, `BoschDdu`, `RackFocus` and `Gt7ModularTripod`. Pass the LIBRARY GAP lines to the coordinator.
-- Done when: RESEARCH.md states the measured scheme and the benchmark choice, with sources.
+### 2. Realism: the recorder in metal
+Lane: the 3070, a review
+On the r3 plate the hardware is two black rectangles with a 2 px grey outline and no glass to see. The granite and one Blender run for both layouts, the three keys and all sprites replace it, so that Asset check and stage 4 each get one request.
+The first question of every look: at its own size on the screen, beside TJX's film render, is it as real? One no, and the plate is rendered again (TJX, 2026-12-22, 19:52 UTC, on the Bugatti: "this is not the insane realistic like the bolenmder redners").
+Done when: Asset check passes the granite and the plates (A1 to A12, FG1 to FG12, the output of `PRE-CHECK.md` with the row), and Lead · Design passes stage 4 on a sheet beside `ref_14` and `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`.
+To tell Lead · Design with that request:
+- the g-g dots stay on the paper, one for each place the pen has been, all of a lap;
+- the trace takes the family palette's blue, `#00B4FF`, instead of the board's `#3B8BFF`;
+- frame 04 reads `+0.19 g` where the board says `+0.04 g`, with the pen on the left: the review packet is a left-hander, and the practice lap is gentler there;
+- the slots of `ref_14` are scaled to our bed: 9 x 3 px at a pitch of 29.6;
+- new ink is dimmer while the pen has its light of rest, so that it stays under half the pen's light;
+- on the limiter two index marks point at the gear in place of the shift cursors, and the gear no longer pulses (RL20 as changed at 20:51 and 21:54 UTC; three signs compared in `boards\src\r5c\render\r5c_limiter_sign_2026-12-22.png`);
+- in the compact layout the rail is 64 high instead of 52, with the full layout's face in its window, and the gear 200 instead of 208, so that a comma stays inside the window.
 - Done: no
 
-### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
-Inspect the five shipped goldens at 1:1, with the audit findings on `BoschDdu` and `Gt7HoodPro` in mind; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over the kit, `common::gball`, `common::race`, `common::shift` and the fonts; write the inventory into RESEARCH.md.
-- Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
+### 3. The board in code, and its check on the same render
+Lane: `light`
+The drawing is written. When the plates have passed: take them in with their moving parts, then one run of `preview-export` for that head gives the states and both sequences. Use it for P6, for the glance test, and for the flash audit on a limiter hold of 21 frames or more with the pen in the picture. Then check the top gear with `no_shift_cue`, a car with a low redline and one with a high redline.
+Add the dash's row to `crates/fh6-clusters/src/binnacle.rs`: a `pane`, black glass. TJX, 2026-12-22 about 21:50 UTC, in KoenigseggGyro's chat: "Remember sometimes we just dim the original display or dash cluster in place of mine it might need oiled background / housing with some bevel like carbon or other material or it might flow nice without tell all chats". Here the gear, the speed and the report stand free between two machines, so a car's dimmed dials would show between them.
+Done when: `dash_gates` passes; the render lies beside the board at 1:1, posted as P6; only the limiter piece strobes, at 10 Hz and inside 42 px with its spill, and no red flash is found; the shift and limiter stills differ at 960 x 540 and without colour.
 - Done: no
 
-### 3. Penpot board (step 2)
-Create `07 · SimPitWall` and draw on the strict grid: the gear (Saira Condensed 800, cap 200) at (0, −60) under 14 LEDs (760 × 32, 56 px pitch); tabular speed under the gear; the rev bar across the top over the learned power curve (plain until three bands hold data); the Ø300 g-g diagram on the left (full scale 2.0 g proposed, rings every 0.5 g, axes labelled as acceleration), its live dot, 500 ms trail and 24-sector envelope, the four tyre circles in its corners; the six-row channel table on the right with live values bright and `MAX` values small and dim, plus the race or free-roam seventh row; the envelope growth with its `+0.04 g` tag; the landing marker. Four review states, motion notes, the zen tier. Decide RESEARCH.md §9 items 3 to 8 (full scale, torque unit, persistence, paging) and the LED fill (§7 L-A or L-B). Check AHP11 and a 1000+ HP row. Write the zone table into `mod.rs` and the IDs into README.md.
-- Done when: the page exists with the states and signature moments, IDs are in README.md, and exports are in `D:\FH6\dashes\sim_pit_wall\boards\`.
+### 4. Verify
+Lane: a build slot, the whole card, GitHub's goldens
+Done when: the live bench is inside the budget active, parked and dimmed, and the goldens match twice on lavapipe.
 - Done: no
 
-### 4. ComfyUI texture (step 3)
-Make the etched anti-glare cover-glass macro, 4096² seamless, on the cloud lane with a raw-material prompt (KPR9); vet it at 1:1 (KPR8); keep its luminance modulation subtle over black.
-- Done when: it is in `assets/clusters/sim_pit_wall/` with its ledger row and master on D:.
+### 5. Handover, closing review, panel, merge
+Lane: a review, a panel seat
+Post `READY FOR GATE` in `mail\orch-motorsport.md`, as orch-motorsport asked. The compact layout is on the board and in the recipe; its code comes after the merge, when Orchestrator · Scrim's switch exists.
+Done when: every closing line is answered, each confirmed panel finding is fixed, and `MERGED SimPitWall` is posted.
 - Done: no
 
-### 5. Blender hardware (step 4)
-Render the anodised frame-edge strip for the diagram and the table at the rest key and two light azimuths, and the LED carrier from `carbon_twill_carrier`, through the hero library; lit LEDs at the swing keys only if the board makes them swing; AHP12 macro crops.
-- Done when: the renders are in `assets/clusters/sim_pit_wall/` with ledger rows and masters on D:.
-- Done: no
+## While you wait
 
-### 6. First build and direction check (step 5)
-Replace the scaffold with a first build: the carrier and frame edges at full strength, the g-g dot, envelope and table from live telemetry roughed in. Render `02_mid_cruise`, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills, compare with `ref_01` and `ref_05` and the Motorsport sibling sheet, and post `DIRECTION CHECK SimPitWall`.
-- Done when: the decision and every finding are in the handover draft and posted.
-- Done: no
+- Lay the look test's edges and shadows beside the measures of `ref_14` in [RESEARCH.md](RESEARCH.md) section 1b: joints of 1 to 2 px, one lit edge to each face, two shadows to each moving part.
+- The handover is drafted: `D:\FH6\dashes\sim_pit_wall\handover-draft.md` (closing lines, motion, shared code) and `handover-draft_limiter.md` (RL1 to RL22). Fill in "later" as the evidence comes. It moves into this folder at the gate, because a `HANDOVER.md` here counts as a finished dash.
+- Read `D:\FH6\orchestrators\reviewers\modern\MODERN.md` when it is there: TJX wants a modern look and lettering on every dash (2026-12-22, 21:39 and 21:42 UTC, Project Lead's chat). Until then no new font. A change to the type goes to the board first.
 
-### 7. Build the dash (step 6)
-Implement the g-g from `Signals` (acceleration, not felt force), the sector index and envelope with the growth gates (3 frames, |g| up to 3.5 g, the crash and airborne gates), the trail, the gain tag, the power curve with band width max(250, max_rpm ÷ 48) learned under its throttle and clutch gates and cleared on a car change, the LED fill and strobe, the landing marker, the per-gear ratio table, the channel table with `MAX` rows, the seventh row (Δ BEST or BOOST), the tyre circles gated by check C; no allocation after warm-up.
-- Done when: `mod.rs` has no `Scaffold::new` and the unit tests of RESEARCH.md §4 and §6 pass without a GPU.
-- Done: no
+## Open questions
 
-### 8. Verify (step 7)
-Run preview-export, the goldens on WSL lavapipe twice without a rewrite, `dash_gates` (update the matrix row to the inputs read), clippy and fmt on the dash's files, the rank-4 luminance under 35%, the parked and active GPU cost under 0.5 ms, the live bench against a scaffold baseline; compare renders with the board.
-- Done when: every command's real output is in the handover and all pass.
-- Done: no
-
-### 9. Product page and handover (steps 8 and 9)
-Generate `mockups/SimPitWall/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, cloud spend and the departures (acceleration on the g-g, the band width, the tyre circles and Δ BEST gated by check C, session-only learning).
-- Done when: HANDOVER.md exists with every section of the template.
-- Done: no
-
-### 10. Closing review, panel and merge (step 10)
-Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED SimPitWall` line with the `origin/main` head in the dash thread and the chain thread.
-- Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| Do the tyre-slip and lap fields read right in the real game? Until then the tyre circles and the lap delta stay out. | a check against the real game | 2026-11-28 |
+| Is packet byte 317 the clutch in the real game? Until then the learning gate believes it only once it has been seen let go. | a check against the real game | 2026-12-22 |

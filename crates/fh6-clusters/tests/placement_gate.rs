@@ -18,11 +18,14 @@ use std::path::{Path, PathBuf};
 const CONSTRUCTORS: [&str; 2] = ["Layout::from_config", "ScrimFit::from_config"];
 /// The helper itself.
 const HELPER: &str = "crates/fh6-clusters/src/placement.rs";
-/// The crates that define the constructors and test them, the helper, and this gate.
-const ALLOWED: [&str; 4] = [
+/// The crates that define the constructors and test them, the helper, the module that sets a dash
+/// into the car's binnacle (it gets the helper's layout, and its tests build plain ones), and this
+/// gate.
+const ALLOWED: [&str; 5] = [
     "crates/fh6-core/",
     "crates/fh6-kit/",
     HELPER,
+    "crates/fh6-clusters/src/binnacle.rs",
     "crates/fh6-clusters/tests/placement_gate.rs",
 ];
 

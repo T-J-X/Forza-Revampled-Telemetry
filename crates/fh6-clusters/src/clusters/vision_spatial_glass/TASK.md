@@ -1,136 +1,76 @@
 # VisionSpatialGlass: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: merged, rework
+- On `main` since 2026-11-30 (`28a8a7d`). The car-aware revs landed on 2026-12-16 (`433af4cb`, merged in `08a41d8d`): the shift is steady and only the limiter strobes. No golden moved. That change passed Lead · Design's R0 on 2026-12-22. Its change panel is still owed and also covers the limiter's look below.
+- Shared changes of 2026-12-22 to `mod.rs` here: PR 177 lets the blade's pods follow the driver's choice, Strobe, Breath or Steady; PR 183 holds the limiter's look for 0.5 s (`sig.limiter_held`); `claude/limiter-look-strip` (PR 231) gives the limiter its own look and the shift a paler colour. The strip, the tunnel's lines and the rev bars turn red and hold, and a white light flashes in the middle pod. Board v6 follows the ruling of 2026-12-22, 06:51 UTC. Take `main` into the rework branch before any work on `Strip`.
+- The design sign-off board said no on 2026-12-01, with 33 confirmed findings (issue 98). Lead · Design said no to the rev limiter as merged, on R1, R2, R3, R6 and R8.
+- No rework branch, no pull request, no board v6, no `POSTS.md` and no mailbox exist (checked on 2026-12-22). The dash's chat was last active on 2026-12-09.
+- The causes of the stripes behind the gear (F5), the pane's even outline, the grey in its middle (F21, by calculation) and the flat wings are found, on the renders of 2026-12-01 and in `mod.rs`: "Who you are" in [AGENTS.md](AGENTS.md) and the notes under the Blender plan in [SKILLS.md](SKILLS.md). No extra render is needed for them.
+- GPU 0.418 ms p50 and 0.437 ms p99 (renders of 2026-12-01); the dash's own CPU 0.040 ms (live bench, 2026-11-30).
+- Needs: Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
+- These pages were rewritten on 2026-12-21 from `989ad2c4` on `main` and RESEARCH.md of `64e6f6f2`. The old ones are in `D:\FH6\dashes\vision_spatial_glass\archive\pages_2026-12-21\`.
 
-- On `main`: merged at `28a8a7d` (PR #20, 2026-11-30); the Done rule holds. Merged is not accepted: the "Design sign-off board" thread plans a rework of every built dash on a `claude/rework-*` branch.
-- Exists: [RESEARCH.md](RESEARCH.md) (sections 1 to 11), [HANDOVER.md](HANDOVER.md) (direction check, closing review, six-lead panel), Penpot boards v2 to v5, one runtime asset (`cabin_env.png`, ComfyUI panorama in the Blender studio), the module, four goldens written by the thread on WSL lavapipe.
-- Missing: unit tests for the maths row's values, a `SOURCES.md` beside the references, board exports on D:, a cloud spend line for this dash.
-- Thread "Build VisionSpatialGlass dash" is archived; GitHub deleted its branch `claude/project-thread-cx5bbu` after the merge. A rework runs on a new branch.
+## Next action
 
-## Audit 2026-12-01
+Draw sheet A of board v6, the held shift and the limiter, in Penpot over `D:\FH6\dashes\vision_spatial_glass\renders\VisionSpatialGlass\03_redline_strobe_cockpit.png`. Put these numbers in from the start: ring 15 is 12 px wide and grows inwards from its outer edge at y -318; the wings' outer centres stand at x 580 and their inner ends 20 px higher; the pane's core is solid; one rpm scale and no row of pods; one piece of ring 15 above the gear, at most 42 px, is dark at the shift and white-hot on the limiter; the other rings stand at 0.145 or less. Draw no blade: Lead · Design answered on 2026-12-22 that it goes. The proof is a squint pair at 960 x 540 where ring 15 is at least twice as bright as the brightest other ring, and two stills, shift and limiter, that differ without any motion.
 
-From `D:\FH6\audit\2026-12-01\findings.md` (one reviewer's first look at the thread's 4K crop of 2026-11-30; main's render was pending; the design sign-off board's cold review replaces it where they differ). Each finding is an item below (items 1 to 4).
-- Two rpm sliders show the same value; the left one runs 8 to 1, which reads backwards.
-- The logo sits inside the right slider's capsule under its scale.
-- The shift-light bar is a dark strip whose cells are barely visible when unlit.
-- The thin ray lines with dots at the four corners add clutter and carry no data.
+## Left, in order
 
-Design sign-off issue: [#98](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/98), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF VisionSpatialGlass: no`, 33 confirmed findings on the build of `main` 5fbe5a14.
+### 1. Board v6, all of it in one round
+Lane: Penpot, a review
 
-## What is left, in order
+| Sheet | Shows | Passes when |
+|---|---|---|
+| A. Rev limiter | rest, build-up, held shift and limiter at 1:1 and as squints; the shift point at 0.80, 0.90 and 1.00 of the OSD; no blade | RL1 to RL22; ring 15 alone has the shift colour; shift and limiter differ in a still in all three limiter styles; no pods; the wing track shows the shift zone at 0.18 or less |
+| B. Depth | the drift state at -1 g and at +1 g, laid over each other | rings, wings, pane and puck each move by their own amount; horizon and puck's line lean the same way; wing tips and ring 15 no longer meet |
+| C. Reading | one rpm scale, its steps growing from 25 px at the pane to 47 px at the tip; labels at 28 px cap; the idle 0 centred; a clear zone for the logo, crossed by no ring; the corner diagonals gone, or with data | MPH, the rpm label and the logo at 4.5:1 (today 1.9 to 2.7:1), with the contrast table on the sheet; the Porsche logo or the name TJX readable |
+| D. Glass | pane, wing and puck at 1:1 and 3x beside film still `06-white-ceramic-G05692.png`: solid core, a puck that hides what is behind it, and the pane three times: straight sides, sides with a bow of 18 px, sides with a bow of 8 px. The bow has its yes, and so has the lower even base of the family's horizon ring in this dash's own studio map; draw both beside the straight pane. A visionOS window is the model: the bow may be felt in the light, never seen as a bulge. Lead · Design chooses there by eye (Lead · Design, 2026-12-22, no. 134) | no side of the pane has one brightness from corner to corner |
+| E. Compact | the 1200 x 540 box over the GT-R and the Subaru at 1:1; gear cap at least 168 px, speed at least 84 px and Saira 500 or heavier (the thin one failed at 3.8:1) | gear at 7:1 and speed at 4.5:1 at the GT-R's scale |
 
-### 1. One rpm reading, read the right way
-The two wing ribbons mirror about the pane and show one value; the left scale runs 8 to 1 (audit; cold reviewer finding 1; panel H6). It was kept for board v5's symmetry. Decide on a Penpot board first: one scale, or two that each carry their own reading and both run low to high outward.
-- Done when: the board and a render show no scale reading backwards and no two scales repeating one value, and a blind read gives the rpm zone right on 8 of 8 frames.
+New on sheet A: the gear carries a steady sign on the limiter, at 3:1 at the glance (RL20 as changed on 2026-12-22), and the ends of the rev bars may rest in a bounce as a needle may (RL13, the notes on needles) (Lead · Design, 2026-12-22 21:34, on the frames of PR 231). Older, on every frame of `main` too: beside each pod lies a dark blue patch with a straight upper edge (cockpit crop, y about 325). Sheet B shows the ground there without it. **The last build-up, the shift and the limiter stand on this board once more in the palette of a red brand,** the Porsche one, because the game gives `primary` the car's own colour (Lead · Design, 2026-12-22 22:55). No ring line runs through the small rev scales, the bead at the bottom says what it shows or goes, and the captions grow (the blind reader and the change panel of PR 231, 2026-12-22).
+
+Section 6.3 of the rev-limiter spec keeps the blade's cells and strobes them as one bar. The rulings of 2026-12-16 and 2026-12-22 are newer and win.
+Done when: one R0 request holds all five sheets, and Lead · Design says yes to each.
 - Done: no
 
-### 2. Move the logo out of the wing
-The logo zone sits inside the right wing's capsule under its scale (audit; board v5 put it there). Place it on the board where no ring or rim crosses it, and render a square emblem (AHP11 NOT ASSESSED).
-- Done when: a 1:1 crop shows the logo clear of the wing and the rings, and a square-emblem render reads without zoom.
+### 2. Cabin plate, then the studio
+Lane: the 3070, a review
+The seam fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. The tiles and panoramas made between 2026-11-27 and that fix are damaged, with shards where the upscaler met leftover noise. The plate goes first and alone: a plate that has not passed Asset check is not used in a recipe. Then one bake of `cabin_env.png` takes the passed plate and the lower horizon ring together. The rims are judged in item 4, on the pane that sheet D chose: on today's straight sides no studio can pass.
+Done when: the plate has no lettering, emblem or screen at 3x, and the plate and the new map have passed Asset check.
 - Done: no
 
-### 3. Unlit pods that read as glass hardware
-The blade's unlit cells barely show (audit); the panel's fix made them near-black slits (`POD_UNLIT` 0.012), and the lit pods have no lens of their own (D9). Keep unlit pods dark by the family rule, and give each pod a visible glass form (its own dome or rim catch light).
-- Done when: at full frame the 15 pods read as 15 glass cells when unlit, with `static` p95 at or under 0.2, and lit pods keep 3:1 or more.
+### 3. Code
+Lane: none
+`depth.rs` first: one eye offset, one horizon and one tilt, from which each ring, wing end, numeral and streak takes its place. Then the drawing in `mod.rs`: the blade out, ring 15 with the driver's limiter style, the solid cores, the pane's sides as sheet D decided, the one scale, the compact layout, roughness 0.02 on the `clear` glass.
+Done when: board v6 is in `mod.rs`, and tests cover the slab shift at 45 degrees, a car whose shift is at 4,500 rpm, an EV (F30), ring 15 alone in the shift colour at every OSD shift point, a still that differs between shift and limiter in all three styles, a ring that always moves less than the one behind it, a horizon and a puck's line of one sign at -1 g and +1 g, and a hop that stays off with reduced flash; GitHub's `check` is green on the head.
 - Done: no
 
-### 4. Corner rails that carry data or go
-The four corner rails with dots read as clutter (audit) and a dated trope (D19, design critique 8). They carry the speed streaks (F14), which no still frame shows. Decide on the board whether the streaks earn them.
-- Done when: the board records the decision and the render either drops the rails or a reviewer reads them as speed in the sequence.
+### 4. Verify, from one render run
+Lane: the 3070, a build slot, WSL goldens
+One `preview-export --cluster` run gives the states, both sequences and the GPU times. The glance, static, flash, motion and blind reads all use it, on the CPU. Look for the contour bands in the dark glass (F22) on the panel itself in the same live bench.
+Done when: Lead · Design says yes to the rims at 1:1 beside film still 06, a blind read passes on the new render, the flash audit passes on the held limiter, each layer of the -1 g and +1 g pair moves by its own amount, the live bench is inside the budget active, parked and dimmed, and the new goldens match twice on WSL lavapipe.
 - Done: no
 
-### 5. Tests for the maths row
-The catalog's row binds: far-edge scale = d ÷ (d + w sin ψ) and the slab shift t · sin(θ − θ_t) ÷ cos θ_t per channel; a sapphire slab at 45° shifts red, green and blue by 0.39832, 0.39907 and 0.40057 of its thickness. No test in `mod.rs` asserts them, and the wings use tapered capsules, not the homography (RESEARCH §9).
-- Done when: unit tests assert the three values (CPU, no GPU) and the handover names the homography departure.
+### 5. Records, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+RESEARCH.md takes the housing section, the notes on the golden dashes, the siblings and the reuse inventory.
+Done when: every finding of issue 98 is answered in `HANDOVER.md`, the panel has run, and `MERGED VisionSpatialGlass` is posted.
 - Done: no
 
-### 6. The limiter reads apart from the decoration, and the speed outlasts the tunnel
-On the limiter the lit tunnel and the pods share one violet, and in the squint view the lit tunnel (rank 3) outlasts the speed (rank 2) (V10, D1, design critique 11). The tunnel is TJX's chosen concept; change its weight, not the idea.
-- Done when: in `glance` squint views of all four states the speed fades after the tunnel, and a cold reviewer names the limiter state from the pods alone.
-- Done: no
+## While you wait
 
-### 7. Speed placement and the idle "0"
-The speed sits 16 px above the gear and reads weak; the idle "0" sits on the N's shoulder (D2, D3, H3; cold reviewer finding 3). A pane layout change goes to a Penpot board first.
-- Done when: the board and a render show the speed and gear apart, and the idle frame centres its digits.
-- Done: no
+- Open the two missing records: `POSTS.md` in the dash's folder and `VisionSpatialGlass.md` in `D:\FH6\orchestrators\mail\`. Lead · Design and Asset check take no request without the first.
+- Write `depth.rs` and its tests: the formulas and numbers are in AGENTS.md ("Who you are") and in the motion plan. It needs no `Painter`, no assets and no board.
+- Write the new `PLATE_PROMPT`, set `job.refiner` before the fingerprint (F31), and ask the coordinator for two shared changes: `pub(crate)` on the cube-map helpers of `liquid_glass.rs` (F32), and an eye distance in the kit's glass (SKILLS.md, Gaps).
+- Bring RESEARCH.md up to date: section 12 from `claude/scrim-carbon-plate-test`; lines 35 and 38 on the puck (F16); the golden dashes, the siblings and the reuse inventory (F14, F17, F33); the changed spacing, sway and tilt in section 9.
+- Take the frames at 7:20 and 16:50 of WWDC25 session 219 as references R3 and R4, and write `SOURCES.md` beside them (F14, F15). Time how one highlight travels in them: the hop's 40 ms a layer has no source.
+- Draft the table for F1 to F33 in `HANDOVER.md`: the finding, the sheet, test or render that answers it, and what is still open.
 
-### 8. The puck clear of the pane, or the overlap justified
-The puck sits 34 px over the pane's lower edge (glass on glass), and the drift bead is cut there (V19, D6, T2, OOP4, AHP12).
-- Done when: V19 answers yes, or the board shows the overlap with its reason and the bead no longer cut.
-- Done: no
+## Open questions
 
-### 9. Light through the glass instead of painted glints, and liquid fusion
-The Z-hop glints are painted strokes (D4, OOP3) and no pieces fuse (D10); the kit lacks a per-piece rim-light gain and a smooth union across glass pieces. Ask the coordinator for the kit work, then use it.
-- Done when: the glints come from the rim light and at least one fusion moment of the family spec (braking or limiter) is built, or the coordinator's refusal is in the handover.
-- Done: no
-
-### 10. Labels over 4.5:1 where they can be
-"RPM ×1000", "MPH" and the wing numerals measure 2.0 to 2.6:1 over the lit tunnel in the blur gate (V6, H5, D12), bounded by the 0.2 static cap.
-- Done when: the board moves the labels off the lit rings, and `glance` on the label zone gives 4.5:1 or the reason is recorded.
-- Done: no
-
-### 11. A cabin plate that shows, and a clean SDXL master
-The cabin environment is a token the family studio dominates (T3); its raw SDXL master has invented lettering, gauges and an emblem (KPR9, T4); the recipe's cache key is partial (T5, S10).
-- Done when: a new plate reads in the rims at full frame, its raw master passes a 1:1 check with no glyphs, and the cache key hashes the whole job.
-- Done: no
-
-### 12. Shared code and kit findings followed up
-Move `Strip`, `static_ink`, `backlash` and the cube-map helpers to shared code; the `ShiftLights` release lag after an upshift (H2); the bevel stipple at a steep bevel (T7); a GPU timer for the dimmed frame (OOP9).
-- Done when: each has the coordinator's answer recorded in the handover.
-- Done: no
-
-### 13. References, boards and spend on record
-Write `SOURCES.md` beside R1 and R2 (AHP1), fetch the wanted WWDC frames (RESEARCH §10.2), export boards v2 to v5 to `D:\FH6\dashes\vision_spatial_glass\boards\`, copy the Drive masters to `masters\` once Drive is mounted, and record the cabin job's cloud spend (closing line 34).
-- Done when: the files are on D: and the handover has the spend line.
-- Done: no
-
-### 14. Rework by the design sign-off board, then a new panel
-Run the rework on a `claude/rework-*` branch: direction check, closing review, the six-lead panel, goldens on WSL lavapipe, merge by AGENTS.md rule 16.
-- Done when: `REVIEW PANEL VisionSpatialGlass` and `MERGED` are posted for the rework, and the handover quotes TJX's verdict if TJX gives one.
-- Done: no
-
-### 15. Fix the design sign-off board's findings (issue #98)
-The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 33 findings. Each is a checklist item on [issue #98](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/98), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
-
-- F1 (hmi-ux-lead; cold-reviewer) The speed unit "MPH", the "RPM ×1000" label and the brand logo fail the 4.5:1 blur gate.
-- F2 (hmi-design-director, hmi-ux-lead; cold-reviewer) Tunnel rings run through the wing numerals, "RPM ×1000" and the logo.
-- F3 (hmi-design-director, hmi-ux-lead; cold-reviewer) On the limiter the lit tunnel takes the pods' hue, and the pods are dimmer than the stages before them.
-- F4 (hmi-ux-lead; cold-reviewer) In luminance the red stage is the darkest stage, and the hue then changes to violet on the limiter.
-- F5 (hmi-design-director) Horizontal stripe bands fill the pane behind the gear and the speed in the lit states.
-- F6 (research-scout-lead; cold-reviewer) On the review car nothing marks the shift point on the rpm scale.
-- F7 (cold-reviewer) At idle the single "0" of the speed sits right of centre, over the right stem of the "N".
-- F8 (cold-reviewer; confirmed in part) The dashed diagonals to the four corners have no meaning that shows at a glance.
-- F9 (cold-reviewer; confirmed in part) The round piece under the pane has no job that shows at a glance.
-- F10 (cold-reviewer; confirmed in part) At low rpm one white ring sits apart from the lit blue rings, and the wings poke through it.
-- F11 (cold-reviewer; confirmed in part) The speed is 64 px tall against a gear of 236 px, with about 15 px between them (`mod.rs:288, 290`).
-- F12 (cold-reviewer; confirmed in part) The idle "N" is dimmer than the gear digits of the other states: 0.59 to 0.60 at f00, f05 and f09, against 0.84 in 02 and 0.99 in 03.
-- F13 (research-scout-lead, cold-reviewer; confirmed in part; hmi-design-director answers V15 yes) A blind viewer did not name the benchmark.
-- F14 (hmi-design-director, research-scout-lead) `RESEARCH.md` cites none of the five shipped goldens.
-- F15 (research-scout-lead) Reference R2 does not show the glass material.
-- F16 (research-scout-lead, review-panel-checker) `RESEARCH.md` contradicts the code on the puck.
-- F17 (research-scout-lead) `RESEARCH.md` has no sibling-uniqueness section.
-- F18 (research-scout-lead) Nothing sources the shift strip's stage thresholds, its colours or its outside-in fill.
-- F19 (research-scout-lead; confirmed in part) `RESEARCH.md:128` attributes "1280 × 720 pt" to WWDC23 10076 and builds the 11 px overlap plan on it.
-- F20 (hmi-design-director, tech-artist-lead; cold-reviewer) The puck's glass sits on the pane's glass and leaves a seam.
-- F21 (hmi-design-director, tech-artist-lead; cold-reviewer) The pane's body is never off over black. In `01_idle.png` a 60x120 probe at 1665,1640 is 0.00% off, with a median luminance of 0.0015 (#050709). Just outside the pane, at 1580,1640, 88.15% is off. Frames 00, 05 and 09 give the same. `RESEARCH.md:254` keeps…
-- F22 (tech-artist-lead; confirmed in part) Stepped contour bands show in the pane, the floor glow and the clouds in the stretched idle view.
-- F23 (hmi-design-director, tech-artist-lead; confirmed in part; hmi-ux-lead answers V11 yes) Static rim light is over the 0.20 cap in small areas, while the overall static p95 of 0.190 passes.
-- F24 (tech-artist-lead) The blade's pods read as flat discs, not as lights under glass.
-- F25 (tech-artist-lead) The SDXL cabin plate inside the shipped `assets/clusters/vision_spatial_glass/cabin_env.png` has made-up lettering on the door sill, an emblem on the wheel and two gauge screens.
-- F26 (hmi-ux-lead) The palette's base hue is 6%, 19%, 3% and 21% of the lit pixels in the four states.
-- F27 (hmi-design-director) The family's liquid behaviour is missing, and it is not logged as a departure.
-- F28 (hmi-ux-lead; confirmed in part) The review set shows neither a settled idle nor the re-show after a pause.
-- F29 (hmi-ux-lead) Fit: on the still cockpit composite the wing tips and the outer tunnel rings reach past the scrim's black core onto the lit cabin.
-- F30 (research-scout-lead; confirmed in part) No test covers an electric car's rev span.
-- F31 (tech-artist-lead) The plate's cache fingerprint ignores the refiner.
-- F32 (tech-artist-lead) The recipe copies the family recipe's cube-map helpers instead of calling them.
-- F33 (tech-artist-lead) `RESEARCH.md` has no prebuild or reuse inventory: a search for "prebuild" or "reuse" finds nothing.
-
-- Done when: every item is ticked on issue #98, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF VisionSpatialGlass: yes` on the issue (or the remaining no's).
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| Which pane does the dash get: straight sides, a bow of 8 px or a bow of 18 px? | Lead · Design, by eye, on sheet D (item 1) | 2026-12-22 |
+| Part 2 of `claude/limiter-style` gives the blade's pods a new limiter picture, with a board, an R0 and a change panel of its own. This rework deletes the pods. May part 2 leave this dash out, and may the panel of the rework answer for the car-aware revs as well? | Project Lead | 2026-12-22 |

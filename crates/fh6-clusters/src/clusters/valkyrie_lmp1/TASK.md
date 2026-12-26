@@ -1,149 +1,91 @@
 # ValkyrieLmp1: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: merged, rework
+- On `main` since `fbbd50af` (2026-11-30, PR 19). The car-aware shift and limiter (`79bd5baf`) followed on 2026-12-16 with `08a41d8d`, PR 141. No rework branch exists.
+- Passed at the merge: the six-lead panel of 2026-11-30. Since then the design sign-off of 2026-12-01 answered no (issue 95, 49 confirmed findings).
+- The car-aware change was merged on 2026-12-16 with no board, no R0 and no panel. Lead · Design's R0 followed on 2026-12-22 and passed. The panel is still owed: item 1.
+- The limiter has a look of its own since 2026-12-22: eight lights red and steady, a white core in the two over the gear. It passed R0 as a drawing and is built on `claude/limiter-look-strip` (PR 231). Its frames, item 1 and new goldens come before it merges.
+- Measured on 2026-12-22 from photos of a customer's car: the lights, the counter's sweep and band, the red zone, the side controls and the badge of the merged dash differ from the real wheel (`AGENTS.md`, "Who you are").
+- GPU on 2026-12-01: 0.255 ms p50, 0.260 ms p99.
+- Its chat, "Build ValkyrieLmp1 dash", is in `Finished`, idle since 2026-11-30. The merged dash keeps running until its rework merges.
+- Needs: research, then Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
+- These pages were rewritten on 2026-12-21 from `9cdcf267`. The old ones are in `D:\FH6\dashes\valkyrie_lmp1\archive\pages_2026-12-21\`.
 
-- On `main`: merged at `fbbd50a` (PR #19); the Done rule holds. TJX has given no verdict on it; the "Design sign-off board" thread plans a rework of every built dash on a `claude/rework-*` branch.
-- Exists: [RESEARCH.md](RESEARCH.md) (six passes), [HANDOVER.md](HANDOVER.md) (closing review, audit lines, six-lead panel), Penpot boards v1 to v3.1, the ComfyUI-restyled forged carbon and the Blender wheel face (three keys per view), the module, eight goldens (cockpit and hood) from main's WSL lavapipe regeneration.
-- Missing: reference photos stored anywhere, a `references\SOURCES.md`, board exports on disk, a render of the 0 to 12 counter, of 1000+ hp, of a square emblem and of gear 10.
-- Thread "Build ValkyrieLmp1 dash" is archived (Finished). Its branch `claude/project-thread-rck9qi` was re-created by a push after the merge at `fbbd50a` and holds nothing `main` lacks. A rework runs on a new branch.
+## Next action
 
-## Audit 2026-12-01
+Take the seven photos named in `AGENTS.md` (P1 to P3, R1, R2, S1, S2) as full-size screenshots from the browser pane into a new `references\` folder beside `D:\FH6\dashes\valkyrie_lmp1\masters\`, with a `SOURCES.md`, and put P1, R2 and today's cockpit render on one sheet with their screens at the same height.
 
-From `D:\FH6\audit\2026-12-01\findings.md` (one reviewer's first look at a 4K crop of mid cruise; the design sign-off board's cold review replaces it where they differ). Each finding is an item below (items 1 to 5).
-- The housing's forged carbon reads as blurred grey camouflage: no chopped-fibre flakes, no specular change between flakes.
-- The gold knurled rings look pasted on: no contact shadow, the same light all the way round.
-- The eight top buttons and two corner buttons are flat grey lozenges with no legend, light or travel.
-- The screen is a generic arc tach with TC and ABS as plain text. As a recreation it needs a side-by-side with the real wheel display.
-- The trace panel is small and its title is longer than the trace.
-- GPU p50 0.255 ms, p99 0.260 ms.
+## Left, in order
 
-Design sign-off issue: [#95](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/95), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF ValkyrieLmp1: no`, 49 confirmed findings on the build of `main` 5fbe5a14.
-
-## What is left, in order
-
-### 1. Forged carbon that reads as chopped fibre
-The audit sees blurred grey camouflage; the panel found the face darker and coarser than R1's silver-grey marble, with SDXL marks on the left shoulder and no coat band (V18 C1, panel "Face finish"). Re-run the restyle (`hero::texture::restyle_texture`) for a finer, brighter marble with flake-to-flake specular change, re-seed the tile, add a coat band, and keep the face under the static cap.
-- Done when: a full-frame `02_mid_cruise_cockpit` crop shows separate flakes with their own highlights, a 1:1 crop of the left shoulder shows no SDXL marks, and `static` p95 stays at or under 0.2.
+### 1. The car-aware change and the limiter styles, reviewed after the fact
+Lane: a review, a panel seat
+The boards and both R0s are done. orch-hypercar runs one change panel on the revs and the limiter look together, on the frames of `claude/limiter-look-strip`. It does not wait for the rework, and the rework does not wait for it.
+Done when: `HANDOVER.md` has "Change panel: car-aware revs" with its answers, and each no is fixed or the dash's commit is reverted.
 - Done: no
 
-### 2. Gold rings seated in the face, with clean knurl
-The audit: no contact shadow and the same light all round. The panel: the knurl aliases at 3x, has a seam at 9 o'clock in key 1, and the spun caps' streak runs across the key and doubles under G (V17, V18, AHP12, OOP3).
-- Done when: a 3x crop shows no aliasing or seam, the rings cast a contact shadow, their light changes round the ring and between `02` and `04`, and AHP12 and OOP3 answer yes.
+### 2. References and the real-against-render sheet
+Lane: research
+Crop the light panel, the counter, the plate, a toggle and the badge at 4x, photo beside render.
+Done when: the seven photos and `SOURCES.md` are in the folder, and the sheet names every part that reads flatter than the photo or is not on the wheel.
 - Done: no
 
-### 3. Buttons that read as hardware
-The eight top and two corner buttons read as flat grey lozenges with no legend, light or travel (audit). Their count and places match the 1 + 8 + 1 smoked LED lenses, which are dark unless lit; check which parts the audit means on its render first. Decide on the board what they carry when unlit, then render them in Blender.
-- Done when: a full-frame crop shows each button as a physical part with its own light, and the design director seat agrees.
+### 3. Board v4: cockpit, hood, compact and housing-off, one R0
+Lane: Penpot, a review
+One request holds all four layouts, P1 and R2 beside them, and the three open questions, each drawn both ways. Its first two points are the gear's steady sign on the limiter and the build-up: eight blue lights with two dark were read as "change gear now", and so was the limiter while its flash is dark. So the build-up is at least 1.5:1 weaker than the shift at the glance, and the blind read is repeated on this board (Lead · Design, 2026-12-22 22:55).
+- **The last build-up, the shift and the limiter stand on this board once more in the palette of a red brand,** the Porsche one, because the game gives `primary` the car's own colour (Lead · Design, 2026-12-22 22:55).
+- Lights: five pairs; the shift steady and the brightest; the row still reads at 960x540, where it had 4.3:1.
+- Limiter: as built since 2026-12-22, on the five pairs: eight lights red and steady, a white core of at most 42 px in each of the two over the gear.
+- Counter: 270 degrees, the red zone from shift to limiter, the tunnel closing on the gear with the lights at the shift point. The gear's entry clears "RPM x1000".
+- The gear carries a steady sign on the limiter, at 3:1 at the glance (RL20 as changed on 2026-12-22): the two lights over it are that sign only while they sit right beside it, so show the glance. The end of the counter may rest in a bounce as a needle may (RL13, the notes on needles) (Lead · Design, 2026-12-22 21:34, on the frames of PR 231).
+- The speed's last digit keeps clear of the dial's ring (the blind reader and the change panel of PR 231, 2026-12-22).
+- Figures: labels at least 17.7 px; the trace larger than its caption; brake and steering differ in brightness; no green for a normal state; the logo or the name reads at 1:1, centred under the window.
+- Hood: no 0.7 copy. Compact: the sizes in `AGENTS.md`; the compact layout of `T50Floodlit` passed R0 on 2026-12-22, so look at it first. Housing-off: a rail or panel for the lights.
+Done when: Lead · Design gives R0 on all states of all four, with the limiter on and off frames compared, and has answered the three questions.
 - Done: no
 
-### 4. A side-by-side with the real wheel display, and the screen's own look
-The audit calls the screen a generic arc tach with TC and ABS as plain text. Save R1 and R2 into `references\` with `SOURCES.md`, make a `visual-review sheet` of R1, R2 and the render, and decide on a board which real screen parts come in (R1's red C-arc and outlined digits are the alternatives not taken; the ghosted neighbour gear was left out).
-- Done when: the sheet is in the handover with its findings, AHP2 is answered against it, and the board records each part taken or left with its reason.
+### 4. Plates, both views in one recipe run
+Lane: the 3070, a review
+As the Blender plan says. Both plates and their lit layers go to Asset check in one row, then to Lead · Design in one look. Today's carbon reads flat and blotchy beside the knobs, which look real (the blind reader and the change panel of PR 231, 2026-12-22).
+Done when: they pass Asset check and Lead · Design's 1:1 look, beside P2, S1 and `D:\FH6\shared\references\film-bar_2026-12-21\01-forged-carbon-G04083.png`.
 - Done: no
 
-### 5. A trace panel that earns its place
-The trace is small and its caption "THR BRK STR · 4 S" longer than the trace (audit); brake and steer differ by width and position, not luminance (DGM8).
-- Done when: the trace is larger than its caption on the board and the render, and the `cvd` luminance view tells brake from steer.
+### 5. Code
+Lane: a build slot
+The lenses: a few single bright pixels stand at their corners in every state, older than the limiter's look (Lead · Design, 2026-12-22 21:34, on the frames of PR 231). Find the cause at 3x and draw them clean. In a bounce: the power figure changes at 8.6 Hz in a deep bounce: hold it at its highest while `sig.limiter_held` (the blind reader and the change panel of PR 231, 2026-12-22).
+Done when: every layout matches board v4; the counter lights from the idle rpm; no still part is over 0.20 (the ticks' p95 was 0.212, the gold rings' 0.42); the lit lights move with the face; TC and ABS use the slip limit 1.0 of [race-dash](../../../../../docs/design/families/race-dash.md), not the 0.15 planned in `RESEARCH.md`; and the three layout tests and `dash_gates` pass.
 - Done: no
 
-### 6. A hood layout of its own
-The hood view is the cockpit layout at 0.7; the brief's shoulders spread to the 1760 x 400 envelope and a 3 s trace (panel, HANDOVER "Changes").
-- Done when: a Penpot hood board and the hood renders show the layout filling the hood envelope, with `glance` gear 7:1 and speed 4.5:1 in all four hood states.
+### 6. One visit to the card for every case
+Lane: the 3070
+Render both views once with the finished build, then run the live bench in the same visit (tell TJX first).
+Done when: the review set also holds the Valkyrie's own car (`--car 2968 --max-rpm 11100`, a 0 to 12 counter), a car at `--max-rpm 4500`, a car over 1,000 hp, a square badge, a tenth gear, the logo zone set to Name and to Both, and the row Outside frame off; and the bench is inside the budget.
 - Done: no
 
-### 7. Render the cases the review car never shows
-The 0 to 12 counter (an 11,100 rpm car), a 1000+ hp readout, a square emblem in the logo zone (hood zone 19.6 px), gear 10 and the Name and Both logo modes are unit-tested or laid out, not rendered (AHP11, DGM14, panel).
-- Done when: renders with `--car` of a high-revving 1000+ hp car and a square-emblem brand, and a gear 10 frame, are in the handover with their checks.
+### 7. Close, panel, merge
+Lane: WSL goldens, a build slot, a review, a panel seat
+Done when: every finding of issue 95 is ticked or answered, the goldens match twice on WSL lavapipe, orch-hypercar's gate and the panel have said yes, and `MERGED ValkyrieLmp1` is posted.
 - Done: no
 
-### 8. The gear entry clears "RPM x1000"
-The shared `HeroGear` entry (24 px slide, 1.12 scale) overlaps the label for two frames (V23, DGM5). Ask the coordinator for a per-dash entry size, or move the label on the board.
-- Done when: `review/upshift.png` frames 42 to 44 show no overlap.
+### 8. In the game, after the merge
+Lane: TJX
+Done when: TC, ABS and the tyre fields were compared with the game on a real lap, and the labels say what was found.
 - Done: no
 
-### 9. Small print and the logo zone
-Rank-4 and rank-5 print stays under 4.5:1 at the blur gate (DGM2); the brand wordmark is about 12 px tall (HMI-F3).
-- Done when: the board sets a logo zone that gives a wordmark at least the size AHP11 asks, and `glance` on the labels is recorded.
-- Done: no
+## While you wait
 
-### 10. Real-game check C, then the lap and tyre parts
-Lap, distance, tyre-temperature and slip-ratio fields need a real capture; then board v3's tyre-temperature pips and lap delta come back and TC and ABS stop being derived (RESEARCH pass 4, HANDOVER requests).
-- Done when: check C's results are in the handover and the lamps read `tyre_slip_ratio` with the "derived" label gone.
-- Done: no
+- Start `POSTS.md` in the dash's folder on `D:`. It did not exist on 2026-12-22, and without it neither Lead · Design nor Asset check takes a request.
+- Write `counter.rs` without a `Painter`: sweep, numeral step, pointer angle, red zone, first lit rpm. Write its tests for 4,500, 8,700, 11,100 and 20,000 rpm; they run in the build slot of item 5.
+- Write `lights.rs`: the ten centres from S1 and the five pairs, with `common::shift::LimiterLamps` on the two over the gear. Write a test that its box with the glow is at most 42 px and that every other light holds.
+- Write the recipe parts that hang on no question: the frame, the screen, the plate with its scoop.
+- Write a seventh pass in `RESEARCH.md`: P1 to P3, toggles where the fifth pass says rotaries, the yoke's real 2.60:1 (1400 x 538 in `mod.rs`; F27), the slip limit 1.0. Measure on P1 and P3 what is still open: a toggle, the side bars, the slant of the figures.
+- Sort the 49 findings of issue 95 into three lists: gone with board v4, for the code, to answer. The closing review needs that table.
 
-### 11. Shared-code requests followed up
-A configurable `GBall`, a `common::label` chin helper, `preview-export --housing on|off`, the power peak kept across a view switch, `restyle_texture`'s cache check before connecting (HANDOVER "Requests for shared code").
-- Done when: each request has the coordinator's answer recorded in the handover.
-- Done: no
+## Open questions
 
-### 12. Masters and board exports on D:
-Copy the Drive masters listed in the handover into `D:\FH6\dashes\valkyrie_lmp1\masters\` once Drive is mounted, and export boards v1 to v3.1 to `boards\`.
-- Done when: both folders hold the files and the hashes of the masters match the ledger.
-- Done: no
+All three go into the R0 of board v4, and Lead · Design decides.
 
-### 13. Rework by the design sign-off board, then a new panel
-Run the rework on a `claude/rework-*` branch: direction check, closing review, the six-lead panel, goldens on WSL lavapipe written by the thread, merge by AGENTS.md rule 16.
-- Done when: `REVIEW PANEL ValkyrieLmp1` and `MERGED` are posted for the rework, and the handover quotes TJX's verdict if TJX gives one.
-- Done: no
-
-### 14. Fix the design sign-off board's findings (issue #95)
-The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 49 findings. Each is a checklist item on [issue #95](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/95), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
-
-- F1 (UX, cold) Data labels, the trace and the encoder arcs fall below the glance-gate minimums in every state.
-- F2 (cold) The tach numerals are small and dim: cap 26 at `PRINT_ALPHA` 0.48, held there by the static cap (`mod.rs:119-123`) (C52).
-- F3 (UX, director) The hood view is the cockpit layout at 0.7, not a hood layout.
-- F4 (UX) Hood text is small. Labels come out at cap 11.2, lamp legends at 12.6 and the MPH unit at 16.8, all under 17.7 px; the rev numerals at 18.2 (C9).
-- F5 (cold, checker) The outermost tunnel ring runs through the bottom of the RPM x1000 label.
-- F6 (UX) The friction circle is small and its rings are faint.
-- F7 (director) Green is lit on any throttle. The throttle trace and arc use `roles.go` (`mod.rs:1135`, `mod.rs:1264`), against `race-dash.md:39`, "Don't light green for nominal" (C21).
-- F8 (cold) The trace caption names three channels (THR BRK STR), but one green line and one grey line show.
-- F9 (cold) The PEDALS label does not say which arc is throttle and which is brake.
-- F10 (cold) At idle both encoder arcs disappear and leave bare knobs with labels.
-- F11 (cold) The first shift stage lights the two corner lamps alone while the centre row stays dark (frame 21, 73% of the limiter; `mod.rs:22-23`).
-- F12 (cold) Every lit lamp is the arc's blue until the shift point, so the lamps carry the stage by count only (`primary` until `over_shift`, `mod.rs:904`).
-- F13 (cold) The ghost 8s read as a smudge beside a smooth sans face (`GHOST_8` 0.03, `mod.rs:111`; `D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\window_01_1x.png`).
-- F14 (cold) At idle the lit "0" sits about 25 px from the arc start, with a wide gap on its left.
-- F15 (cold) The last digit of "118" and of "102" sits about 13 px from the rev arc at 1:1, with no touch (`window_02_1x.png`).
-- F16 (cold) "118" reads as three separate figures. The tabular cells leave the 1s gapped, as the spec intends (`window_02_1x.png`) (C49).
-- F17 (cold) The top of the gear digit sits about 30 px under the 4 and 5 scale numerals: close, but clear (`window_02_1x.png`).
-- F18 (cold) The "N" is grey, not the white of the numbered gears (`window_01_1x.png`).
-- F19 (cold) The right third of the window is sparse: about 100 px of empty black between "104 HP" and the trace (`window_02_1x.png`) (C60).
-- F20 (director, UX, scout, artist) The window reads as a current flat round tach, not 2027: a flat arc, ticks, numerals, tabular figures and a polyline trace, with no depth beyond the faint rings (`D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\window_02_1x.png`, `window_03_1x.png`).
-- F21 (scout, cold) A viewer would not name the Valkyrie. The cold reviewer named no car or maker, and the chin shows the test car's PORSCHE wordmark (`D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\face_left_02_1x.png`) (C34).
-- F22 (scout) The screen shares BoschDdu's vocabulary: a blue 0 to 9 round tach, PEDALS, POWER hp and a G circle at lower left (`D:\FH6\dashes\valkyrie_lmp1\review\seat_scout\siblings_02.png`).
-- F23 (director) The digit shapes do not match the outlined digits of the production photo R1.
-- F24 (scout) "0 to 12" is never shown in a render. The review car's limiter is 8,700 rpm, so every state shows 0 to 9; only the unit test `scale_top(11_100)=12` covers 12 (`mod.rs:1396`) (C41).
-- F25 (director, scout) No 1000+ HP render and no square-emblem render exists, so AHP11 is NOT ASSESSED.
-- F26 (scout, director) The reference pictures are not on disk, so V15, AHP2 and V16 are NOT ASSESSED.
-- F27 (director) `RESEARCH.md:96` gives the yoke as 1400:512 and calls it close to the replica's 2.05:1.
-- F28 (director, artist, cold) The ten LED caps do not read as lenses. Lit, a cap is a flat fill: the gradient holds 100% to 0.55 of the radius and nothing is drawn on top (`mod.rs:909-915`; `D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\pods_L_03_3x.png`). Unlit, it is a flat smoked…
-- F29 (director) The lit lenses part from their rendered housings under G.
-- F30 (artist) The gold knurl rings are static and over the 0.2 cap.
-- F31 (UX) The rev arc's segment from 0 to idle stays lit #00B4FF at 0.399 whenever the engine runs.
-- F32 (director, artist) The long ticks at each thousand are static and over the 0.2 cap: p95 0.212, max 0.230 (static areas 3, 4 and 5 in `D:\FH6\dashes\valkyrie_lmp1\review\static_cockpit.txt`).
-- F33 (director, artist, cold) The forged carbon reads matte, with no clear-coat reflection: soft grey camouflage chips and no coat band (`D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\face_left_02_1x.png`).
-- F34 (artist) The encoder well, a piano-black part, renders as a flat lifted grey: #333333, flat from p5 to p95 (0.0331) (C31).
-- F35 (artist, cold) The knurl aliases into single-pixel gold sparkle.
-- F36 (artist) A block of about 5 parallel lines sits in the carbon between the left single pod and the partition, visible at 3x (`pods_L_01_3x.png`, `pods_L_04_3x.png`).
-- F37 (UX) With the wheel face turned off, the hood view's encoder labels, arcs and pods have no keyline, Pool or halo over the bonnet.
-- F38 (director, scout) The limiter state on the dial departs from the family spec, and the docs are stale.
-- F39 (UX, cold) On the limiter, the strip's off phase leaves the dial as the only steady cue, and the red band is thin.
-- F40 (director, UX) The gear's upshift entry covers the RPM x1000 label for one to two frames.
-- F41 (director, cold) The rev tunnel's rings are faint (0.06 to 0.50, `mod.rs:146-150`) and simply concentric, and the limiter gives them no state of their own.
-- F42 (UX) The brake trace draws a red line along the baseline for about 23 px before the step (`D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\trace_04_3x.png`).
-- F43 (UX) POWER % is the share of the highest power seen since the cluster was built.
-- F44 (director, scout) `RESEARCH.md` cites none of the five goldens.
-- F45 (scout) The code and the research still contradict the sixth-pass corrections.
-- F46 (scout) The sibling table compares against AmgOneF1 only "per its brief" (`RESEARCH.md:179-183`).
-- F47 (scout) The frozen hue tolerance for the tach blue names no colour space.
-- F48 (artist) The ledger and the prebuild manifest name different masters for the computed tile.
-- F49 (artist) Three unused prebuild sprites are tracked in git: `assets/clusters/valkyrie_lmp1/prebuild/sprites/encoder_ring_knurled_184_{0,1,2}.png`.
-
-- Done when: every item is ticked on issue #95, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF ValkyrieLmp1: yes` on the issue (or the remaining no's).
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+1. **Knurled knobs or the wheel's toggles?** No photo shows a knob. Advice: still toggles in gold, with pedals and power in two segment bars beside the counter. That ends findings F30, F34 and F35 and takes the costliest parts out of the plate.
+2. **An arc that fills, or the real band and pointer?** The counter is to follow R2, and R2 and P1 both have the band, a red pointer and 270 degrees. Only R2 is blue; P1 is white and red on black. Advice: the band in R2's blue, under 0.20, with the red pointer.
+3. **Ten lenses in a partition, or one hidden panel?** `REV-LIMITER-SPEC.md` 6.2 keeps the lenses and the partition. The photos show one smoked panel with no partition. Advice: the panel, with the same count and order.

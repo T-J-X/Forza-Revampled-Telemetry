@@ -68,6 +68,16 @@ impl Arch {
         }
     }
 
+    /// The square round LED `i`'s middle, as wide as the LED shrunk by `inset` is long: light that
+    /// falls off inside the lens ([`LimiterLamps::red_lens`](crate::common::shift::LimiterLamps::red_lens))
+    /// is measured on it.
+    #[must_use]
+    pub fn lens_box(&self, i: usize, inset: [f32; 2]) -> Rect {
+        let a = self.start() + self.pitch() * i as f32;
+        let middle = b(self.c) + vec2(a.cos(), a.sin()) * (self.r_out - 0.5 * self.len);
+        Rect::from_center_size(middle, Vec2::splat(self.len - 2.0 * inset[0]))
+    }
+
     /// The angle from one tick to the next.
     #[must_use]
     pub fn pitch(&self) -> f32 {
@@ -124,19 +134,18 @@ pub const POD: [[f32; 2]; 8] = [
     [330.0, 260.0],
     [330.0, 200.0],
 ];
-/// The pod's bounds (x, y, w, h), the gear's clip.
-pub const POD_BOUNDS: [f32; 4] = [330.0, 150.0, 780.0, 150.0];
 
 /// The readout: speed right-aligned to the divider's left, its unit under it, the gear right of
-/// the divider. Caps are the hood's (58, 22, 88) × 1.36 (`RESEARCH.md` §11.4, Q3).
+/// the divider, as far from it as on GT7's cockpit still. The gear is 1.71 times as high as the
+/// speed there, and here (120 to 70); three of the game's wide digits end inside the pod.
 pub const DIVIDER: [f32; 4] = [719.0, 165.0, 2.0, 112.0];
-pub const SPEED_RIGHT: f32 = 658.0;
-pub const SPEED_TOP: f32 = 168.0;
-pub const SPEED_CAP: f32 = 79.0;
+pub const SPEED_RIGHT: f32 = 684.0;
+pub const SPEED_TOP: f32 = 171.0;
+pub const SPEED_CAP: f32 = 70.0;
 pub const SPEED_CELLS: u8 = 3;
 pub const UNIT_TOP: f32 = 266.0;
 pub const UNIT_CAP: f32 = 24.0;
-pub const GEAR_LEFT: f32 = 780.0;
+pub const GEAR_LEFT: f32 = 757.0;
 pub const GEAR_TOP: f32 = 165.0;
 pub const GEAR_CAP: f32 = 120.0;
 /// A two-digit gear is set smaller to keep clear of the tile.

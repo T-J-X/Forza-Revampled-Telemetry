@@ -4,6 +4,8 @@ TJX, 2026-12-01, in the cloud chat "Project pruning and orchestrator setup": "ev
 
 **Status, 2026-12-08:** the cloud chat's ask has not reached the chats on the PC yet. The sign-off board reworks the merged dashes one at a time, starting with `PorscheAnalog`, to its own GPU bar, "not slower than now". This page applies to a chat once the Project manager passes it on as a numbered update in `BRIEFING.md`; until then the table below says who would do what.
 
+**Status, 2026-12-21:** the design sign-off board is closed ([README.md](README.md), the note at the top). A merged dash is reworked in its own chat, which its category orchestrator starts (CLUSTER_PROMPT.md, "The dash pipeline and the review loop"). The board's findings stay on issues #95 to #112, and its records are in `D:\FH6\orchestrators\signoff\`. Below, read the Project manager as the Project Lead, `orch-reviewers` as Lead · Design and `pm-tracker` as Lead · Tracking.
+
 ## What it means here
 
 - **Every built dash is reworked:** the ten that are merged, and the eight being built before they merge. A merged dash is not an accepted one: on its first pass (2026-12-01) the design sign-off board said no to all eighteen (issues #95 to #112).
@@ -15,7 +17,7 @@ TJX, 2026-12-01, in the cloud chat "Project pruning and orchestrator setup": "ev
 
 | Who | Does |
 |---|---|
-| The design sign-off board | Reworks each merged dash on its own `claude/rework-<snake_name>` branch, one dash at a time, from the findings on its issue; merges it by rule 16 and posts `MERGED <Name> · <sha>`. |
+| The dash's own chat (the design sign-off board until 2026-12-21) | Reworks its merged dash on a `claude/rework-<snake_name>` branch, from the findings on its issue; merges it by rule 16 and posts `MERGED <Name> · <sha>`. |
 | A dash thread still building | Applies this page to its own dash before its closing review, and fixes the board's findings on its issue. |
 | The category orchestrator | Checks that a reworked dash still fits its category and stays apart from its siblings. |
 | `orch-reviewers` | Reviews a rework's board, and any change in pixels, on request. |
@@ -46,18 +48,18 @@ The eight being built (`DriftGlass` #104, `SkylineR34Mfd` #105, `CymaticResonanc
 
 ## The order
 
-The design sign-off board keeps the order: `PorscheAnalog` first (TJX rejected it), then worst first by the board's findings. One case is the GPU's own: `RetroCyber` is over rule 7's limit on `main`, and its step 1 below (lighter, with the pixels unchanged) need not wait for its design rework.
+The design sign-off board set the order: `PorscheAnalog` first (TJX rejected it), then worst first by the board's findings. Since 2026-12-09 the Project Lead grants the build slots, by TJX's category order (root `AGENTS.md` rule 18). One case is the GPU's own: `RetroCyber` is over rule 7's limit on `main`, and its step 1 below (lighter, with the pixels unchanged) need not wait for its design rework.
 
 ## Two steps, kept apart
 
 A rework changes both the look and the cost. Mixed in one commit, nobody can tell whether a saving cost quality. So each dash takes two steps, each with its own commits.
 
 **Step 1: lighter, with the look untouched.** Only changes that should leave every pixel as it is.
-- The proof is the dash's goldens: byte-identical on lavapipe in WSL, checked twice, with none rewritten (`docs/goldens.md`).
+- The proof is the dash's goldens: byte-identical on lavapipe with none rewritten, in GitHub's `goldens` run or in two runs in WSL (`docs/goldens.md`).
 - Where a golden does change, the step is not lossless as it stands. Either take the change out, or show it with `visual-review diff` against the render before (the crop pairs and the heat map at 1:1) and have `orch-reviewers` answer yes or no to "is anything worse". A no sends it back.
 - Measure before and after with the same command, on the same card, in the same states: `preview-export --cluster <Name>` prints the GPU time per state, and the live bench (`--bench-seconds`) gives the CPU share.
 
-**Step 2: better.** This is the design rework itself: the board first, then the code, the closing review with the six-lead panel, and new goldens. Its GPU time must still be under the figure step 1 reached, or the handover says in numbers what the new look costs and why it is worth it.
+**Step 2: better.** This is the design rework itself: the board first, then the code, the closing review with the six-lead panel, and new goldens. Hardware is made with `film-grade-hardware` and held to the stills in `D:\FH6\shared\references\film-bar_2026-12-21\`; motion is designed and built with `instrument-motion`. Its GPU time must still be under the figure step 1 reached, or the handover says in numbers what the new look costs and why it is worth it.
 
 ## Where the GPU time goes
 
@@ -74,4 +76,4 @@ A change that trades look for time (a smaller blur, fewer samples, bloom off) is
 
 ## What goes on record
 
-In the dash's `HANDOVER.md` and `HISTORY.md`, for each step: the GPU p50 and p99 per state before and after, the command and the commit they were measured at, the golden check's output, and for step 2 the review panel. The board posts the before and after on the dash's sign-off issue.
+In the dash's `HANDOVER.md` and `HISTORY.md`, for each step: the GPU p50 and p99 per state before and after, the command and the commit they were measured at, the golden check's output, and for step 2 the review panel. The dash's chat posts the before and after on the dash's sign-off issue.

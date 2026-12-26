@@ -32,6 +32,7 @@ use serde_json::{Map, Value};
 use crate::fit::FitView;
 use crate::oled_care::DEFAULT_MIN_ALPHA;
 use crate::serde_str::serde_by_name;
+use crate::stencil::Stencil;
 use crate::theme::ClusterTheme;
 
 /// The file name the overlay looks for next to its executable.
@@ -219,6 +220,15 @@ impl SpeedUnit {
             SpeedUnit::Kmh => "KM/H",
         }
     }
+
+    /// The same label in lower case (`"mph"`, `"km/h"`), as cars and phones print it today.
+    #[must_use]
+    pub fn label_lower(self) -> &'static str {
+        match self {
+            SpeedUnit::Mph => "mph",
+            SpeedUnit::Kmh => "km/h",
+        }
+    }
 }
 
 impl FromStr for SpeedUnit {
@@ -379,19 +389,22 @@ pub enum LogoZone {
     Name,
     /// The brand logo with the custom name on a line under it (`"Both"`).
     Both,
+    /// TJX's own logo in its own colour, whatever car is driven (`"TJX"`).
+    Tjx,
 }
 
 impl LogoZone {
     /// Every option, in the order the OSD steps through them.
-    pub const ALL: [LogoZone; 3] = [LogoZone::Brand, LogoZone::Name, LogoZone::Both];
+    pub const ALL: [LogoZone; 4] = [LogoZone::Brand, LogoZone::Name, LogoZone::Both, LogoZone::Tjx];
 
-    /// The config name (`"Brand"`, `"Name"`, `"Both"`).
+    /// The config name (`"Brand"`, `"Name"`, `"Both"`, `"TJX"`).
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             LogoZone::Brand => "Brand",
             LogoZone::Name => "Name",
             LogoZone::Both => "Both",
+            LogoZone::Tjx => "TJX",
         }
     }
 
@@ -438,7 +451,7 @@ impl fmt::Display for LogoZone {
     }
 }
 
-serde_by_name!(LogoZone, "a logo zone (Brand, Name or Both)");
+serde_by_name!(LogoZone, "a logo zone (Brand, Name, Both or TJX)");
 
 /// The weather a dash that can draw it shows (`Weather`): the driver's choice, global to every
 /// dash. Which dashes draw weather is `fh6_clusters::weather`.
@@ -515,6 +528,146 @@ impl fmt::Display for WeatherMode {
 }
 
 serde_by_name!(WeatherMode, "a weather (Auto, Clear or Rain)");
+
+/// What hides the factory dash in the cockpit view (`OemDashStyle`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ScrimStyle {
+    /// Nothing (`"Off"`).
+    Off,
+    /// The feathered black dome (`"Dome"`).
+    #[default]
+    Dome,
+    /// Each cluster's own cover (`"ClusterOwn"`): black glass for a screen, say, and carbon round a
+    /// case. `fh6_clusters::binnacle` knows which, and what is drawn is always one of the others
+    /// ([`ScrimStyle::or_own`]).
+    ClusterOwn,
+    /// A bolted forged-carbon blanking plate with a gloss clear coat (`"CarbonGloss"`).
+    CarbonGloss,
+    /// The same plate with a frosted coat (`"CarbonFrosted"`).
+    CarbonFrosted,
+    /// The frosted plate with a soft shadow round it on the cabin (`"CarbonShadow"`).
+    CarbonShadow,
+    /// A crisp panel of pure black in the plate's outline, like a screen that is off
+    /// (`"BlackOled"`).
+    BlackOled,
+    /// The same black with a soft edge that fades into the cabin (`"SoftShadow"`).
+    SoftShadow,
+}
+
+impl ScrimStyle {
+    /// Every style, in the order the OSD steps through them.
+    pub const ALL: [ScrimStyle; 8] = [
+        ScrimStyle::Off,
+        ScrimStyle::Dome,
+        ScrimStyle::ClusterOwn,
+        ScrimStyle::CarbonGloss,
+        ScrimStyle::CarbonFrosted,
+        ScrimStyle::CarbonShadow,
+        ScrimStyle::BlackOled,
+        ScrimStyle::SoftShadow,
+    ];
+
+    /// The cover of a cluster that brings none of its own: the plate TJX picked on 2026-12-15
+    /// ("frosted darkest").
+    pub const PLAIN: ScrimStyle = ScrimStyle::CarbonFrosted;
+
+    /// The cover that is drawn: `own` where the driver leaves it to the cluster, or else the one the
+    /// driver picked.
+    #[must_use]
+    pub const fn or_own(self, own: ScrimStyle) -> ScrimStyle {
+        match self {
+            ScrimStyle::ClusterOwn => own,
+            picked => picked,
+        }
+    }
+
+    /// True for the styles that cover the car's own dials in the outline of its plate
+    /// ([`crate::stencil`]): all but off and the dome.
+    #[must_use]
+    pub const fn is_plate(self) -> bool {
+        !matches!(self, ScrimStyle::Off | ScrimStyle::Dome)
+    }
+
+    /// True for the plates of carbon, on which a dash needs glass or a case of its own. The others
+    /// are black, like the dash's own ground. A question for the cover that is drawn
+    /// ([`ScrimStyle::or_own`]).
+    #[must_use]
+    pub const fn is_carbon(self) -> bool {
+        matches!(
+            self,
+            ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted | ScrimStyle::CarbonShadow
+        )
+    }
+
+    /// The config name, the variant's own (`"CarbonFrosted"`).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            ScrimStyle::Off => "Off",
+            ScrimStyle::Dome => "Dome",
+            ScrimStyle::ClusterOwn => "ClusterOwn",
+            ScrimStyle::CarbonGloss => "CarbonGloss",
+            ScrimStyle::CarbonFrosted => "CarbonFrosted",
+            ScrimStyle::CarbonShadow => "CarbonShadow",
+            ScrimStyle::BlackOled => "BlackOled",
+            ScrimStyle::SoftShadow => "SoftShadow",
+        }
+    }
+
+    /// The label the OSD shows.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            ScrimStyle::Off => "Off",
+            ScrimStyle::Dome => "Dome",
+            ScrimStyle::ClusterOwn => "Cluster's own",
+            ScrimStyle::CarbonGloss => "Carbon plate gloss",
+            ScrimStyle::CarbonFrosted => "Carbon plate frosted",
+            ScrimStyle::CarbonShadow => "Carbon plate shadow",
+            ScrimStyle::BlackOled => "Black OLED",
+            ScrimStyle::SoftShadow => "Soft shadow",
+        }
+    }
+
+    /// The style `steps` along [`ScrimStyle::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> ScrimStyle {
+        let idx = Self::ALL.iter().position(|s| *s == self).unwrap_or(1) as i64;
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for ScrimStyle {
+    type Err = ParseSettingError;
+
+    /// A style's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        ScrimStyle::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError {
+                setting: "dash blocker style",
+            })
+    }
+}
+
+impl fmt::Display for ScrimStyle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(
+    ScrimStyle,
+    "a dash blocker style (Off, Dome, ClusterOwn, CarbonGloss, CarbonFrosted, CarbonShadow, BlackOled or \
+     SoftShadow)"
+);
 
 /// One of the six charms a dash may hang in its charm lane (`CharmStyle`; spec
 /// `docs/specs/charm.md`, charms C1 to C6). Which charms a dash offers is the fit list in
@@ -928,6 +1081,8 @@ pub struct AppConfig {
     // The dome scrim that hides the OEM dash (4K px at user scale 1.0).
     /// Core opacity of the scrim in the cockpit (0..=100; the hood and chase force 0).
     pub oem_dash_opaque_pct: i32,
+    /// What hides the factory dash: off, the dome, a plate of carbon or black, or each cluster's own.
+    pub oem_dash_style: ScrimStyle,
     /// Vertical dome offset (px, ±600).
     pub oem_dash_binnacle_offset_y: i32,
     /// Dome width multiplier (0.5–1.6).
@@ -944,6 +1099,18 @@ pub struct AppConfig {
     pub oem_dash_feather_px: f32,
     /// Width of the steering-column void cut below the cluster in px (0 = no void).
     pub oem_dash_column_void_px: f32,
+    /// The car's own dials, learned by the gauge calibration (Scrim v3): the carbon plate is cut
+    /// to them. Empty means not learned, and the default plate is drawn. Usually per car, from
+    /// `car_profiles.json`.
+    pub oem_gauge_shapes: Stencil,
+    /// Padding around the learned dials when the plate is drawn (px, 0–120).
+    pub oem_gauge_margin_px: f32,
+    /// The cowl's median luminance next to the dials, sampled by the calibration (linear 0..1;
+    /// 0 = not sampled). The plate's tone sits just under it.
+    pub oem_cowl_luma: f32,
+    /// Strength of the soft shadow pool behind the cluster in the wheel void (0..=100; Scrim v3:
+    /// 82 for frameless dashes; the host caps housed dashes at 50).
+    pub void_pool_pct: i32,
 
     // The ambient wash on the binnacle lip.
     /// Draw the ambient wash.
@@ -979,7 +1146,7 @@ pub struct AppConfig {
     pub custom_driver_name: String,
     /// Show the brand logo zone.
     pub show_logo: bool,
-    /// What the logo zone shows: the brand, the custom name, or both.
+    /// What the logo zone shows: the brand, the custom name, both, or TJX's own logo.
     pub logo_zone: LogoZone,
     /// Show the frame-time overlay.
     pub show_stats: bool,
@@ -1128,7 +1295,11 @@ impl Default for AppConfig {
             chase_hud_style: None,
             resync_camera_index: 3,
             resync_hold_ms: 1000,
+            // TJX, 2026-12-15: "frosted darkest" (the carbon plate, not the dome); full strength
+            // until the 73% he named is confirmed (at 73% the factory dials show through). And on
+            // 2026-12-16: "each scrim and dash fit is custom for each dash we make".
             oem_dash_opaque_pct: 100,
+            oem_dash_style: ScrimStyle::ClusterOwn,
             oem_dash_binnacle_offset_y: 0,
             oem_dash_width_scale: 1.0,
             oem_dash_offset_x: 0,
@@ -1137,6 +1308,10 @@ impl Default for AppConfig {
             oem_dash_corner_softness: 0.7,
             oem_dash_feather_px: 96.0,
             oem_dash_column_void_px: 220.0,
+            oem_gauge_shapes: Stencil::EMPTY,
+            oem_gauge_margin_px: crate::stencil::DEFAULT_MARGIN,
+            oem_cowl_luma: 0.0,
+            void_pool_pct: 82,
             ambient_glow_enabled: true,
             ambient_glow_intensity: 0.25,
             night_ambient_glow_enabled: false,
@@ -1422,6 +1597,14 @@ impl AppConfig {
         fix(&mut self.oem_dash_corner_softness, d.oem_dash_corner_softness, 0.0, 1.0);
         fix(&mut self.oem_dash_feather_px, d.oem_dash_feather_px, 8.0, 240.0);
         fix(&mut self.oem_dash_column_void_px, d.oem_dash_column_void_px, 0.0, 600.0);
+        fix(
+            &mut self.oem_gauge_margin_px,
+            d.oem_gauge_margin_px,
+            0.0,
+            crate::stencil::MARGIN_MAX,
+        );
+        fix(&mut self.oem_cowl_luma, d.oem_cowl_luma, 0.0, 1.0);
+        self.void_pool_pct = self.void_pool_pct.clamp(0, 100);
 
         // Camera. The patcher keeps each offset inside the game's own limits; here a value that is
         // not a number (or too large for an f32, which would save as null) takes its default.
@@ -2324,6 +2507,7 @@ mod tests {
         assert_eq!(load(r#"{"LogoZone":"Name"}"#).logo_zone, LogoZone::Name);
         assert_eq!(load(r#"{"LogoZone":" both "}"#).logo_zone, LogoZone::Both);
         assert_eq!(load(r#"{"LogoZone":"driver"}"#).logo_zone, LogoZone::Name);
+        assert_eq!(load(r#"{"LogoZone":"tjx"}"#).logo_zone, LogoZone::Tjx);
         // A value that is no option takes the default and the rest of the file still loads.
         let bad = load(r#"{"LogoZone":"Sticker","CustomDriverName":"TJX"}"#);
         assert_eq!(
@@ -2358,9 +2542,14 @@ mod tests {
         let err = "sticker".parse::<LogoZone>().expect_err("not a zone");
         assert_eq!(err.to_string(), "unknown logo zone");
         assert_eq!(LogoZone::Brand.step(1), LogoZone::Name);
-        assert_eq!(LogoZone::Both.step(1), LogoZone::Brand, "wraps forward");
-        assert_eq!(LogoZone::Brand.step(-1), LogoZone::Both, "wraps back");
-        assert_eq!(LogoZone::Name.step(3), LogoZone::Name);
+        assert_eq!(
+            LogoZone::Both.step(1),
+            LogoZone::Tjx,
+            "TJX's own logo is the last choice"
+        );
+        assert_eq!(LogoZone::Tjx.step(1), LogoZone::Brand, "wraps forward");
+        assert_eq!(LogoZone::Brand.step(-1), LogoZone::Tjx, "wraps back");
+        assert_eq!(LogoZone::Name.step(4), LogoZone::Name);
     }
 
     #[test]
@@ -2422,6 +2611,40 @@ mod tests {
         cfg.set_housing(ClusterTheme::AmgMbuxClassic, true);
         let back = load(&serde_json::to_string(&cfg).expect("serializes"));
         assert_eq!(back.housing(ClusterTheme::AmgMbuxClassic), Some(true));
+    }
+
+    #[test]
+    fn the_dash_blocker_steps_through_every_style_and_loads_each() {
+        let mut style = AppConfig::default().oem_dash_style;
+        assert_eq!(style, ScrimStyle::ClusterOwn);
+        for next in [
+            ScrimStyle::CarbonGloss,
+            ScrimStyle::CarbonFrosted,
+            ScrimStyle::CarbonShadow,
+            ScrimStyle::BlackOled,
+            ScrimStyle::SoftShadow,
+            ScrimStyle::Off,
+            ScrimStyle::Dome,
+            ScrimStyle::ClusterOwn,
+        ] {
+            assert_eq!(next.step(-1), style, "back from {next}");
+            style = style.step(1);
+            assert_eq!(style, next);
+            let cfg = load(&format!(r#"{{"OemDashStyle": "{}"}}"#, next.name().to_lowercase()));
+            assert_eq!(cfg.oem_dash_style, next);
+            assert_eq!(next.name().parse(), Ok(next));
+            let twins = ScrimStyle::ALL.iter().filter(|s| s.label() == next.label());
+            assert_eq!(twins.count(), 1, "{next}'s label is its own");
+            assert!(next.is_plate() || !next.is_carbon(), "{next}");
+            // A cluster's own cover gives way to the driver's pick.
+            for own in [ScrimStyle::BlackOled, ScrimStyle::PLAIN] {
+                let drawn = if next == ScrimStyle::ClusterOwn { own } else { next };
+                assert_eq!(next.or_own(own), drawn);
+            }
+        }
+        assert_eq!(ScrimStyle::ALL.len(), 8);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_plate()).count(), 6);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_carbon()).count(), 3);
     }
 
     #[test]

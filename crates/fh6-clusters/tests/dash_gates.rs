@@ -51,7 +51,10 @@ use fh6_core::telemetry::{decode, encode, MAX_ABS, PACKET_LEN};
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, FaceLight, LimiterStyle, PowerUnit, SpeedUnit};
 use fh6_kit::math::repairs;
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
-use fh6_kit::{wgpu, Cluster, ClusterEntry, FontChoice, Kit, Layout, Logo, Palette, Tokens, View};
+use fh6_kit::{
+    vec2, wgpu, Cluster, ClusterEntry, Color, FontChoice, FrameInput, Kit, Layout, Logo, Painter, Palette, Scene,
+    Setup, Shape, Strobe, Tokens, View,
+};
 use serde_json::{Map, Value};
 use std::any::Any;
 use std::cell::RefCell;
@@ -231,8 +234,8 @@ const INPUTS: &[Input] = &[
     Input {
         key: "drivetrain",
         fields: "drivetrain_type",
-        // The scenarios are front drive (0): rear and all-wheel drive.
-        changes: &[|t| t.drivetrain_type = 1, |t| t.drivetrain_type = 2],
+        // The review car is rear-driven (1): front and all-wheel drive.
+        changes: &[|t| t.drivetrain_type = 0, |t| t.drivetrain_type = 2],
     },
     Input {
         key: "position",
@@ -466,9 +469,9 @@ const COMMON: &[Scenario] = &[
 /// then run in [`COMMON`] and in these. The matrix's `## Scenarios` table lists them.
 const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
     // BoschDdu's race page: a lap under way, tyre temperatures, a draining tank, and wheelspin
-    // under throttle at the rear only, so the TC column's drivetrain (front drive in the base
-    // packet: its fronts are under the column's first step) and each tyre's grip pip (combined
-    // slip, which the probe lifts past 1.0 at the rear) are reachable.
+    // under throttle at the rear only, so the TC column's drivetrain (as front drive its fronts
+    // are under the column's first step) and each tyre's grip pip (combined slip, which the probe
+    // lifts past 1.0 at the rear) are reachable.
     (
         ClusterTheme::BoschDdu,
         Scenario {
@@ -583,6 +586,31 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
                 t.engine_idle_rpm = 1000.0;
                 t.current_engine_rpm = 700.0;
                 t.power_watts = 30_000.0;
+                t
+            },
+        },
+    ),
+    // SimPitWall learns the engine's power curve at full throttle and shows it once three rpm
+    // bands are known: a pull in 3rd goes up through a dozen of them. The upshift then draws the
+    // landing marker with the share of the power it finds, so the warm-frame gate runs those
+    // paths too.
+    (
+        ClusterTheme::SimPitWall,
+        Scenario {
+            name: "full-throttle pull, upshift",
+            packet: |i| {
+                const SHIFT_AT: u32 = 26;
+                // Engine rpm for each m/s in 3rd and in 4th.
+                const RATIOS: [f32; 2] = [211.0, 159.0];
+                let mut t = base_packet();
+                let up = i >= SHIFT_AT;
+                let third = 2_600.0 + 130.0 * i.min(SHIFT_AT) as f32;
+                let fourth = third * RATIOS[1] / RATIOS[0] + 40.0 * i.saturating_sub(SHIFT_AT) as f32;
+                t.gear = if up { 4 } else { 3 };
+                t.current_engine_rpm = if up { fourth } else { third };
+                t.speed_ms = t.current_engine_rpm / RATIOS[usize::from(up)];
+                t.power_watts = 36.0 * t.current_engine_rpm;
+                t.accel = 255;
                 t
             },
         },
@@ -1445,7 +1473,8 @@ fn g5_hostile_telemetry_and_odd_targets_stay_finite() {
 // --- The steady limiter style ---------------------------------------------------------------
 
 /// Updates on the limiter before the steady gate looks: the springs, the gear's entry, the limiter
-/// cue's ramp and the gear's 0.5 s pulse delay are all over.
+/// cue's ramp and the gear's 0.5 s pulse delay are all over. A dash that shows a longer past gets
+/// as many as it takes until the hold is all of that past.
 const STEADY_LEAD: u32 = 600;
 /// Frames the steady gate compares: one second, two whole periods of the 2 Hz breath.
 const STEADY_FRAMES: u32 = 40;
@@ -1463,9 +1492,18 @@ const STEADY_NOT_ADOPTED: [ClusterTheme; 1] = [ClusterTheme::RetroCyber];
 /// light still is.
 const STEADY_WITHOUT_ASSETS: [ClusterTheme; 1] = [ClusterTheme::LiquidGlass];
 
-/// The frames (of [`STEADY_FRAMES`]) that differ from the first, for `entry` held on the limiter
-/// at a standstill in `style`. Measured again when the glyph atlas grew on the way.
-fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: LimiterStyle) -> Vec<u32> {
+/// What `read` makes of each of `frames` drawn frames of `entry` held on the limiter at a
+/// standstill in `style`, [`STEADY_DT`] apart, after [`STEADY_LEAD`] updates and one of `offset`
+/// seconds. Measured again when the glyph atlas grew on the way.
+fn on_the_limiter<T>(
+    nk: &mut NoopKit,
+    entry: &ClusterEntry,
+    view: View,
+    style: LimiterStyle,
+    offset: Option<f32>,
+    frames: u32,
+    read: impl Fn(&Scene) -> T,
+) -> Vec<T> {
     // Standing still: the surfaces that travel with the car's speed do not move.
     let packet = FH6TelemetryData {
         is_race_on: 1,
@@ -1484,24 +1522,35 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
         let mut cluster = nk.make(entry, !STEADY_WITHOUT_ASSETS.contains(&entry.theme));
         let ctx = drive.ctx(view);
         let mut driver = Driver::new();
-        for _ in 0..STEADY_LEAD {
+        let past = cluster.history().map_or(0.0, |h| h.seconds + 1.0);
+        for _ in 0..STEADY_LEAD.max((past / STEADY_DT) as u32) {
             driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
         }
-        let mut first = None;
-        let mut changed = Vec::new();
-        for i in 0..STEADY_FRAMES {
+        if let Some(offset) = offset {
+            driver.step(cluster.as_mut(), &packet, &ctx, offset);
+        }
+        let mut seen = Vec::new();
+        for _ in 0..frames {
             driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
             nk.draw_complete(cluster.as_ref(), &layout);
-            let print = nk.kit.scene().fingerprint();
-            if *first.get_or_insert(print) != print {
-                changed.push(i);
-            }
+            seen.push(read(nk.kit.scene()));
         }
         if nk.kit.fonts().atlas_generation() == start {
-            return changed;
+            return seen;
         }
     }
     panic!("the glyph atlas grew on four runs of the same hold");
+}
+
+/// The frames (of [`STEADY_FRAMES`]) that differ from the first, for `entry` held on the limiter
+/// at a standstill in `style`.
+fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: LimiterStyle) -> Vec<u32> {
+    let prints = on_the_limiter(nk, entry, view, style, None, STEADY_FRAMES, Scene::fingerprint);
+    (0..)
+        .zip(&prints)
+        .filter(|(_, print)| Some(*print) != prints.first())
+        .map(|(i, _)| i)
+        .collect()
 }
 
 /// Every registry dash, so one that merges later is covered too. The recorder cannot tell a light
@@ -1509,7 +1558,7 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
 /// telemetry at a standstill nothing in the frame may change. It does not see what only moves or
 /// flashes while the car is moving, or an animation inside a shader; the flash audit of the held
 /// sequence covers those. The same hold in Strobe must change, so the gate is known to see change
-/// in that dash (for AmgMbuxSupersport that change is its sparks: it has no strobing light).
+/// in that dash.
 #[test]
 fn the_steady_limiter_style_never_flashes_in_any_dash() {
     let failures = for_each_dash(true, 2, |nk, entry| {
@@ -1539,6 +1588,116 @@ fn the_steady_limiter_style_never_flashes_in_any_dash() {
         failures
     });
     assert!(failures.is_empty(), "steady limiter failures:\n{}", failures.join("\n"));
+}
+
+/// Frames of one cycle of the 10 Hz strobe at [`STEADY_DT`], and the cycles the strobe check
+/// compares: half a second, one whole swell of the 2 Hz breath.
+const STROBE_FRAMES: usize = 4;
+const STROBE_CYCLES: usize = 5;
+
+/// Whether a light on `entry`, held on the limiter in Strobe, goes on and off ten times a second:
+/// some piece is drawn at one point of every cycle and never at another point. What only swells
+/// at 2 Hz, and what moves by itself (sparks), is not the same at one point of every cycle.
+fn strobes(nk: &mut NoopKit, entry: &ClusterEntry, view: View) -> bool {
+    // Half a step in, so no frame falls on an edge of the strobe.
+    let frames = on_the_limiter(
+        nk,
+        entry,
+        view,
+        LimiterStyle::Strobe,
+        Some(0.5 * STEADY_DT),
+        (STROBE_CYCLES * STROBE_FRAMES) as u32,
+        |scene| scene.piece_prints().into_iter().collect::<BTreeSet<u64>>(),
+    );
+    let at = |point: usize| frames.iter().skip(point).step_by(STROBE_FRAMES);
+    (0..STROBE_FRAMES).any(|on| {
+        let always = at(on).skip(1).fold(frames[on].clone(), |all, frame| &all & frame);
+        (0..STROBE_FRAMES).any(|off| always.iter().any(|piece| at(off).all(|frame| !frame.contains(piece))))
+    })
+}
+
+/// What a [`Lamp`] does on the limiter.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Show {
+    /// The 10 Hz strobe, its dark half at a low level, as on most dashes.
+    Flashes,
+    /// The 2 Hz breath.
+    Swells,
+    /// Always lit and never twice in the same place, like a spark.
+    Drifts,
+}
+
+/// A dash of one lamp, for the check of the strobe check.
+struct Lamp {
+    show: Show,
+    t: f32,
+}
+
+impl Cluster for Lamp {
+    fn update(&mut self, input: &FrameInput<'_>) {
+        self.t = if input.signals.on_limiter {
+            self.t + input.dt
+        } else {
+            0.0
+        };
+    }
+
+    fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
+        let (x, light) = match self.show {
+            Show::Flashes if Strobe::LIMITER.on(self.t) => (0.0, 1.0),
+            Show::Flashes => (0.0, 0.3),
+            Show::Swells => (0.0, Strobe::breath(self.t)),
+            Show::Drifts => (self.t, 1.0),
+        };
+        p.fill(&Shape::circle(vec2(x, 0.0), 10.0), Color::WHITE.with_alpha(light));
+    }
+}
+
+#[test]
+fn the_strobe_check_sees_a_flash_and_neither_a_swell_nor_a_spark() {
+    type Make = fn(&mut Setup<'_>) -> Box<dyn Cluster>;
+    fn lamp(show: Show) -> Box<dyn Cluster> {
+        Box::new(Lamp { show, t: 0.0 })
+    }
+    let mut nk = NoopKit::new(false);
+    let lamps: [(Show, Make); 3] = [
+        (Show::Flashes, |_| lamp(Show::Flashes)),
+        (Show::Swells, |_| lamp(Show::Swells)),
+        (Show::Drifts, |_| lamp(Show::Drifts)),
+    ];
+    for (show, make) in lamps {
+        let entry = ClusterEntry { make, ..REGISTRY[0] };
+        assert_eq!(
+            strobes(&mut nk, &entry, View::Cockpit),
+            show == Show::Flashes,
+            "{show:?}"
+        );
+    }
+}
+
+/// The help line of the OSD's Limiter light row is read from the dash's catalogue row
+/// (`CatalogEntry::limiter_light`), so all it can say has to be true: with a limiter light, that
+/// it flashes ten times a second in Strobe and swells in Breath; without one, that nothing on the
+/// dash does either. A dash that does only one of the two fails here, whatever its row says: the
+/// line has no words for it.
+#[test]
+fn every_dash_says_in_the_catalogue_whether_it_has_a_limiter_light() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme;
+        let says = catalog::entry(theme).is_some_and(|row| row.limiter_light);
+        let mut failures = Vec::new();
+        for view in designed_views(entry) {
+            let flashes = strobes(nk, entry, view);
+            let swells = !limiter_changes(nk, entry, view, LimiterStyle::Breath).is_empty();
+            if (flashes, swells) != (says, says) {
+                failures.push(format!(
+                    "{theme}, {view:?}: its catalogue row says limiter_light: {says}. On its limiter, a light flashes at 10 Hz in Strobe: {flashes}; something changes in Breath: {swells}"
+                ));
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "limiter light failures:\n{}", failures.join("\n"));
 }
 
 // --- Face light ------------------------------------------------------------------------------

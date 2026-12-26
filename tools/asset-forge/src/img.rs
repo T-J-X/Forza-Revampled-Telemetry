@@ -211,6 +211,19 @@ pub fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Takes a light pass with three lamp groups in its red, green and blue apart: one neutral white
+/// picture per group, on black, to add over the plate in the lamp's colour (`hero::lens::channel`
+/// puts the groups in).
+pub fn split_groups(light: &Img) -> [Img; 3] {
+    [0, 1, 2].map(|group| {
+        Img::from_fn(light.w, light.h, 4, |x, y| {
+            let a = if light.c >= 4 { light.get(x, y, 3) } else { 1.0 };
+            let v = srgb_encode(srgb_decode(light.get(x, y, group)) * a);
+            [v, v, v, 1.0]
+        })
+    })
+}
+
 // ---------------------------------------------------------------- IO
 
 /// Loads any PNG or EXR into 0..1 floats (PNG values stay encoded; EXR is linear float).
@@ -310,6 +323,22 @@ pub fn save_thumb(img: &Img, path: &Path, max: usize) -> Result<u64> {
 
 // ---------------------------------------------------------------- texture maths
 
+/// Cross-fades the left/right edges into a half-width-shifted copy so the image tiles along X.
+pub fn make_seamless_x(img: &Img, band: f32) -> Img {
+    let (w, h) = (img.w, img.h);
+    let bw = (w as f32 * band).max(1.0);
+    Img::from_fn(w, h, img.c, |x, y| {
+        let d = (x as f32 + 0.5).min(w as f32 - x as f32 - 0.5);
+        let wgt = smoothstep(0.0, bw, d);
+        let sx = (x + w / 2) % w;
+        let mut out = [0.0f32; 4];
+        for (ch, o) in out.iter_mut().enumerate().take(img.c) {
+            *o = img.get(x, y, ch) * wgt + img.get(sx, y, ch) * (1.0 - wgt);
+        }
+        out
+    })
+}
+
 /// Makes an image tile seamlessly: blends it with its half-offset copy using a weight that is 0
 /// at the original borders and 1 inside, so the borders come from the copy's interior.
 /// `band` is the blend band as a fraction of the size (0.1..0.5).
@@ -319,18 +348,8 @@ pub fn make_seamless(img: &Img, band: f32) -> Img {
     // Then the same vertically on that result, which keeps every row seamless. (A single 2D pass
     // leaks the shifted copy's wrap row into the side bands as a seam at mid-height.)
     let (w, h) = (img.w, img.h);
-    let bw = (w as f32 * band).max(1.0);
     let bh = (h as f32 * band).max(1.0);
-    let pass_x = Img::from_fn(w, h, img.c, |x, y| {
-        let d = (x as f32 + 0.5).min(w as f32 - x as f32 - 0.5);
-        let wgt = smoothstep(0.0, bw, d);
-        let sx = (x + w / 2) % w;
-        let mut out = [0.0f32; 4];
-        for (ch, o) in out.iter_mut().enumerate().take(img.c) {
-            *o = img.get(x, y, ch) * wgt + img.get(sx, y, ch) * (1.0 - wgt);
-        }
-        out
-    });
+    let pass_x = make_seamless_x(img, band);
     Img::from_fn(w, h, img.c, |x, y| {
         let d = (y as f32 + 0.5).min(h as f32 - y as f32 - 0.5);
         let wgt = smoothstep(0.0, bh, d);
@@ -499,6 +518,44 @@ pub fn crush_blacks(img: &mut Img, b: f32) {
     }
 }
 
+/// Dithers the colour channels of an sRGB-encoded image by up to ±0.5 of one 8-bit step before
+/// it is quantised, so a smooth dark gradient (a navy dial face) stores as fine noise instead of
+/// one-level contour rings. The noise is a hash of the pixel, the channel and `seed`, so a build
+/// is reproducible. Alpha is untouched; pixels with no alpha are left as they are.
+pub fn dither_8bit(img: &mut Img, seed: u32) {
+    let c = img.c;
+    if c == 0 {
+        return;
+    }
+    let colour = c.min(3);
+    let w = img.w.max(1);
+    for (i, px) in img.data.chunks_exact_mut(c).enumerate() {
+        if c == 4 && px[3] <= 0.0 {
+            continue;
+        }
+        let (x, y) = ((i % w) as u32, (i / w) as u32);
+        for (ch, v) in px.iter_mut().take(colour).enumerate() {
+            let u = hash_unit(x, y, ch as u32, seed) - 0.5;
+            *v = (*v + u / 255.0).clamp(0.0, 1.0);
+        }
+    }
+}
+
+/// A uniform value in [0, 1) from a pixel, a channel and a seed (a 32-bit integer hash).
+pub(crate) fn hash_unit(x: u32, y: u32, ch: u32, seed: u32) -> f32 {
+    let mut h = x
+        .wrapping_mul(0x8DA6_B343)
+        .wrapping_add(y.wrapping_mul(0xD816_3841))
+        .wrapping_add(ch.wrapping_mul(0xCB1A_B31F))
+        .wrapping_add(seed.wrapping_mul(0x9E37_79B9));
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x7FEB_352D);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x846C_A68B);
+    h ^= h >> 16;
+    (h >> 8) as f32 / (1u32 << 24) as f32
+}
+
 /// Renormalises 0.5-centred normals stored in RGB (after filtering).
 pub fn renormalize(img: &mut Img) {
     let c = img.c;
@@ -592,9 +649,83 @@ pub fn neutral_luma(src: &Img, window: usize, spread: f32) -> Img {
     })
 }
 
+/// Lights a picture by `stops` (sRGB-encoded, straight alpha): the linear RGB is scaled, alpha is untouched.
+pub fn gain(img: &mut Img, stops: f32) {
+    let c = img.c;
+    if c < 3 || stops == 0.0 {
+        return;
+    }
+    let k = stops.exp2();
+    for px in img.data.chunks_exact_mut(c) {
+        for v in px.iter_mut().take(3) {
+            *v = srgb_encode(srgb_decode(*v) * k);
+        }
+    }
+}
+
+/// Soft-caps the baked highlights of a static OLED plate or sprite (straight alpha, sRGB-encoded):
+/// linear luminance above `knee` rolls off towards `cap` and never reaches it, and the hue is kept
+/// (the linear RGB is scaled). Alpha is untouched. Lead · Design's static-highlight rule (2026-12-15)
+/// caps a static plate's peak at 0.35; a knee of 0.2 keeps every glint's own p95 at or under 0.2.
+pub fn cap_highlights(img: &mut Img, knee: f32, cap: f32) {
+    let c = img.c;
+    if c < 3 || cap <= knee {
+        return;
+    }
+    let span = cap - knee;
+    for px in img.data.chunks_exact_mut(c) {
+        let lin = [srgb_decode(px[0]), srgb_decode(px[1]), srgb_decode(px[2])];
+        let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+        if y <= knee {
+            continue;
+        }
+        let rolled = knee + span * (1.0 - (-(y - knee) / span).exp());
+        let k = rolled / y;
+        for (v, l) in px.iter_mut().zip(lin) {
+            *v = srgb_encode(l * k);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gain_is_in_stops_of_light_and_leaves_alpha() {
+        let mut im = Img::from_fn(2, 1, 4, |x, _| {
+            [srgb_encode(0.1), srgb_encode(0.02), 0.0, 0.25 + 0.5 * x as f32]
+        });
+        gain(&mut im, 1.0);
+        for (c, want) in [(0, 0.2), (1, 0.04), (2, 0.0)] {
+            assert!((srgb_decode(im.get(0, 0, c)) - want).abs() < 1e-4, "{c}");
+        }
+        assert_eq!((im.get(0, 0, 3), im.get(1, 0, 3)), (0.25, 0.75));
+        let as_is = im.clone();
+        gain(&mut im, 0.0);
+        assert_eq!(im.data, as_is.data);
+    }
+
+    #[test]
+    fn three_lamp_groups_come_apart_as_neutral_light() {
+        // Red at half cover, green full, nothing in blue.
+        let light = Img::from_fn(2, 1, 4, |x, _| {
+            if x == 0 {
+                [srgb_encode(0.8), 0.0, 0.0, 0.5]
+            } else {
+                [srgb_encode(0.1), srgb_encode(0.6), 0.0, 1.0]
+            }
+        });
+        let [r, g, b] = split_groups(&light);
+        let at = |i: &Img, x: usize| {
+            assert_eq!(i.get(x, 0, 0), i.get(x, 0, 2));
+            assert_eq!(i.get(x, 0, 3), 1.0);
+            srgb_decode(i.get(x, 0, 1))
+        };
+        assert!((at(&r, 0) - 0.4).abs() < 1e-4 && (at(&r, 1) - 0.1).abs() < 1e-4);
+        assert!(at(&g, 0) == 0.0 && (at(&g, 1) - 0.6).abs() < 1e-4);
+        assert!(b.data.chunks(4).all(|p| p[..3] == [0.0; 3]));
+    }
 
     #[test]
     fn the_wrapping_box_blur_keeps_the_total_and_wraps_round_the_edges() {
@@ -627,6 +758,28 @@ mod tests {
         let g = box_down(&grey, 2);
         assert!((g.get(0, 0, 0) - srgb_encode(0.5)).abs() < 1e-6);
         assert!((g.get(0, 0, 3) - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn dither_stays_within_half_a_step_and_breaks_a_flat_level() {
+        let v = 10.3 / 255.0;
+        let mut img = Img::from_fn(64, 64, 4, |_, _| [v, v, v, 1.0]);
+        dither_8bit(&mut img, 7);
+        let mut levels = std::collections::BTreeSet::new();
+        for px in img.data.chunks_exact(4) {
+            for &c in &px[..3] {
+                assert!((c - v).abs() <= 0.5 / 255.0 + 1e-6, "moved by more than half a step");
+                levels.insert((c * 255.0).round() as i32);
+            }
+            assert!((px[3] - 1.0).abs() < 1e-6, "alpha moved");
+        }
+        assert_eq!(levels.len(), 2, "a level between two steps must store as both");
+        let again = {
+            let mut i = Img::from_fn(64, 64, 4, |_, _| [v, v, v, 1.0]);
+            dither_8bit(&mut i, 7);
+            i
+        };
+        assert_eq!(img.data, again.data, "the dither must be reproducible");
     }
 
     #[test]
@@ -684,5 +837,29 @@ mod tests {
         let back = back.unwrap_or_else(|_| image::Rgba32FImage::new(1, 1));
         assert_eq!(back.width(), 4);
         assert!((back.get_pixel(3, 2)[0] - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn cap_highlights_rolls_off_under_the_cap_and_keeps_darks() {
+        let mut img = Img::from_fn(4, 1, 4, |x, _| {
+            let v = [0.2, 0.6, 0.8, 1.0][x];
+            [v, v, v, 0.5]
+        });
+        let before = img.clone();
+        cap_highlights(&mut img, 0.2, 0.34);
+        let y = |im: &Img, x: usize| luma(im.get(x, 0, 0), im.get(x, 0, 1), im.get(x, 0, 2));
+        assert!(
+            (img.get(0, 0, 0) - before.get(0, 0, 0)).abs() < 1e-6,
+            "a dark pixel moved"
+        );
+        for x in 1..4 {
+            assert!(y(&img, x) < 0.34, "pixel {x} at {}", y(&img, x));
+            assert!(y(&img, x) > 0.2);
+            assert!((img.get(x, 0, 3) - 0.5).abs() < 1e-6, "alpha moved");
+        }
+        assert!(
+            y(&img, 1) < y(&img, 2) && y(&img, 2) < y(&img, 3),
+            "the roll-off must stay monotonic"
+        );
     }
 }

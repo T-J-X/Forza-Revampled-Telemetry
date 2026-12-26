@@ -366,7 +366,7 @@ impl Piece {
     /// A piece with a flat cross-section (give it one with [`Piece::section`] or
     /// [`Piece::dome`]).
     #[must_use]
-    pub fn new(outline: Outline) -> Self {
+    pub const fn new(outline: Outline) -> Self {
         Self {
             outline,
             thickness: 0.0,
@@ -377,13 +377,13 @@ impl Piece {
 
     /// A disc.
     #[must_use]
-    pub fn circle(center: Vec2, radius: f32) -> Self {
+    pub const fn circle(center: Vec2, radius: f32) -> Self {
         Self::new(Outline::Circle { center, radius })
     }
 
     /// A rounded rectangle.
     #[must_use]
-    pub fn round_rect(rect: Rect, radius: f32) -> Self {
+    pub const fn round_rect(rect: Rect, radius: f32) -> Self {
         Self::new(Outline::RoundRect { rect, radius })
     }
 
@@ -406,7 +406,7 @@ impl Piece {
 
     /// A round-ended band of full `width` along an arc.
     #[must_use]
-    pub fn arc(center: Vec2, radius: f32, width: f32, start: f32, sweep: f32) -> Self {
+    pub const fn arc(center: Vec2, radius: f32, width: f32, start: f32, sweep: f32) -> Self {
         Self::new(Outline::Arc {
             center,
             radius,
@@ -458,6 +458,30 @@ pub fn blob_distance(pieces: &[Piece], smooth: f32, p: Vec2) -> f32 {
         .map(|piece| piece.outline.distance(p))
         .reduce(|acc, d| smooth_union(acc, d, smooth))
         .unwrap_or(f32::MAX)
+}
+
+/// Signed distance from `p` to a closed polygon (even-odd rule, as [`Shape::Polygon`] fills it):
+/// negative inside, `f32::MAX` with no points.
+#[must_use]
+pub fn polygon_distance(points: &[Vec2], p: Vec2) -> f32 {
+    let Some(mut a) = points.last().copied() else {
+        return f32::MAX;
+    };
+    let (mut nearest, mut inside) = (f32::MAX, false);
+    for &b in points {
+        let (side, to) = (b - a, p - a);
+        let t = (to.dot(side) / side.dot(side).max(1e-12)).clamp(0.0, 1.0);
+        nearest = nearest.min((to - side * t).length());
+        if (a.y > p.y) != (b.y > p.y) && to.x < side.x * to.y / side.y {
+            inside = !inside;
+        }
+        a = b;
+    }
+    if inside {
+        -nearest
+    } else {
+        nearest
+    }
 }
 
 /// Most pieces one [`Shape::Blob`] can hold; more are ignored.
@@ -1245,6 +1269,30 @@ mod tests {
         );
         let p = vec2(70.0, 75.0);
         assert!((arc.outline.distance(p) - back.outline.distance(p)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_polygon_measures_distance() {
+        // An L: the notch at its top right is outside.
+        let l = [
+            vec2(0.0, 0.0),
+            vec2(40.0, 0.0),
+            vec2(40.0, 60.0),
+            vec2(100.0, 60.0),
+            vec2(100.0, 100.0),
+            vec2(0.0, 100.0),
+        ];
+        for (p, d) in [
+            (vec2(20.0, 30.0), -20.0),
+            (vec2(70.0, 80.0), -20.0),
+            (vec2(70.0, 30.0), 30.0),
+            (vec2(130.0, 140.0), 50.0),
+            (vec2(-7.0, 50.0), 7.0),
+            (vec2(40.0, 20.0), 0.0),
+        ] {
+            assert!((polygon_distance(&l, p) - d).abs() < 1e-4, "{p:?}");
+        }
+        assert_eq!(polygon_distance(&[], Vec2::ZERO), f32::MAX);
     }
 
     #[test]

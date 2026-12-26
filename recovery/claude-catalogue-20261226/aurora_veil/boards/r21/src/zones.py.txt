@@ -1,0 +1,12 @@
+# glance zones, per state, from the same geometry the frame is drawn with (4K coordinates)
+import sys; exec(open('frame.py').read().split("if __name__=='__main__':")[0])
+def tight(txt,f,x,y,anchor,m=5):  # ink box of a label
+    b=f.getbbox(txt,anchor=anchor); return (x+b[0]-m,y+b[1]-m,b[2]-b[0]+2*m,b[3]-b[1]+2*m)
+z=lambda n,b,c:'--zone %s:%d,%d,%d,%d:%s'%(n,b[0],b[1],b[2],b[3],c)
+fl=font(LB,48); fm=font(LB,44); fs=font(SAIRA,138,[300,100]); fg=font(SAIRA,288,[600,100]); fn=F_NUM()
+for n,st in STATES.items():
+    o=[z('gear',tight(st['gear'],fg,1920,1944,'ms'),7),z('speed',tight(st['speed'],fs,2056,1944,'ls'),4.5)]
+    for r,nm in ((2000,'two'),(4000,'four'),(6000,'six')):
+        x,y,a=[float(v) for v in BIG.arc(frac(r)/2)]; o.append(z(nm,tight(str(r//1000),fn,x-math.sin(a)*62,y+math.cos(a)*62,'mm'),2.5))
+    o+=[z('keogram',tight('KEOGRAM',fl,1438,2055,'rs',10),2.5),z('now',tight('NOW',fl,2416,2055,'ls',10),2.5),z('mph',tight('MPH',fm,2056+fs.getlength(st['speed'])+16,1944,'ls',10),2.5),z('logo',(1447,1914,354,35),2.5)]
+    open('zb_%s.txt'%n,'w').write(' '.join(o))

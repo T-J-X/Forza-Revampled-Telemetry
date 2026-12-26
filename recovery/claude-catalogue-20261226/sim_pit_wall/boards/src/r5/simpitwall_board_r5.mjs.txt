@@ -1,0 +1,368 @@
+// SimPitWall board r5 generator (r4 data and states, recorder hardware) (board only; never committed to the repo).
+// Writes 3840x2160 SVGs in frame pixels: cockpit envelope 1440x560 from (1200,1515), anchor (1920,1835);
+// hood envelope 1760x400 from (1040,1540), anchor (1920,1760).
+// usage: node simpitwall_board_r3.mjs OUTDIR
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+const OUT = process.argv[2];
+mkdirSync(OUT, { recursive: true });
+
+// ---------- tokens (data/design_tokens.json colorRoles / revStages) ----------
+const INK = "#F4F7FB", GO = "#2BE37A", CAUTION = "#FFB020", WARN = "#FF2D3A";
+const PRIMARY = "#3B8BFF";          // demo palette primary (fill under the power curve)
+const PRIMARY_LINE = "#4C7BC4";     // learned power curve line: the same all session for one car, so it is static print: rel. luminance 0.197 (static cap 0.20), drawn 8 px so it holds 2.5:1 after the blur
+const ACCENT = "#5FD4FF";           // envelope growth highlight + gain tag
+const LABEL = "#787B81";            // static print: micro labels, numerals, units; rel. luminance 0.1975 (static cap 0.20)
+const MAXC = "#787B81";            // held MAX values: they change only on a new maximum, so they are static print: rel. luminance 0.1975 (static cap 0.20)
+const GRID = "#262626", AXIS = "#454545", RING = "#343434", FRAME_HI = "#3A3E44", FRAME_LO = "#1C1E22";
+const HEAD = "#0A0A0A";             // i2 component title band
+const GHOST = "#141414";            // unlit strip
+const STROBE_ON = "#FFE8EC";        // r4 (RL13): the limiter segment strobes white-hot on its lit frame, no saturated red
+const STROBE_OFF = "#3A1612";       // r4 (RL13): and dark red on its off frame
+const REDBASE = "#3A0A0D";          // red-zone base, from stage 3 only (RL15, RL18)
+// i2 global channel colours (B7), swatch use only
+const CH = { glat: "#3BC45A", glong: "#22B8D0", spd: "#C9CDD3", pwr: PRIMARY_LINE, boost: "#9A8CF0" };
+// i2-style speed colour bar for the persistence scatter (B3, B9); no red bin (red = state only)
+const SPDBINS = [
+  // r4: lightness-matched at OKLab L 0.70 (R0 condition), so no bin outranks another or the rev strip
+  { lo: 0, hi: 35, c: "#7498FF" }, { lo: 35, hi: 65, c: "#22B0CC" }, { lo: 65, hi: 95, c: "#38BB55" },
+  { lo: 95, hi: 125, c: "#B2A004" }, { lo: 125, hi: 999, c: "#DD8736" },
+];
+const spdCol = v => SPDBINS.find(b => v >= b.lo && v < b.hi).c;
+
+// ---------- demo car (RESEARCH §4 test curve A) ----------
+const MAXRPM = 8000, SHIFT = 0.97 * MAXRPM;              // Signals fallback shift_rpm 7,760
+const ST1 = 0.75 * SHIFT, ST2 = 0.85 * SHIFT, ST3 = 0.93 * SHIFT; // 5,820 / 6,596 / 7,217
+const LIMIN = 0.985 * MAXRPM;                           // on_limiter at 7,880 (shared fallback)
+const torque = n => (n <= 6000 ? 500 : 500 - 0.1 * (n - 6000));
+const kW = n => (torque(n) * 2 * Math.PI * n) / 60 / 1000;
+const HP = 745.69987;
+const PEAK_KW = kW(6000); // 314.159
+const BW = Math.max(250, MAXRPM / 48); // band width 250
+// learned bands: peak power per 250 rpm band, learned from 1,250 to 8,000 rpm on earlier full-throttle pulls
+const bands = [];
+for (let b = 0; b < 48; b++) {
+  const lo = b * BW, hi = lo + BW;
+  if (lo < 1250 || hi > MAXRPM) continue;
+  let pk = 0; for (let n = lo; n <= hi; n += 10) pk = Math.max(pk, kW(n));
+  bands.push({ b, mid: lo + BW / 2, kw: pk });
+}
+
+// ---------- helpers ----------
+const SAIRA = "Saira Condensed", TIT = "Titillium Web";
+const fs = cap => (cap / 0.7).toFixed(1);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const T = (x, y, s, o = {}) => {
+  const { cap = 13, fam = TIT, w = 700, fill = LABEL, anchor = "start", op = 1, tab = false, key = 0, ls = 0, rot = 0 } = o;
+  const tr = rot ? ` transform="rotate(${rot} ${x} ${y})"` : "";
+  const k = key ? ` stroke="#000000" stroke-width="${key}" stroke-linejoin="round" paint-order="stroke"` : "";
+  return `<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" font-family="${fam}" font-weight="${w}" font-size="${fs(cap)}" fill="${fill}" fill-opacity="${op}" text-anchor="${anchor}"${ls ? ` letter-spacing="${ls}"` : ""}${tab ? ' font-variant-numeric="tabular-nums"' : ""}${k}${tr}>${esc(s)}</text>`;
+};
+const R = (x, y, w, h, fill, extra = "") => `<rect x="${(+x).toFixed(2)}" y="${(+y).toFixed(2)}" width="${(+w).toFixed(2)}" height="${(+h).toFixed(2)}" fill="${fill}" ${extra}/>`;
+const L = (x1, y1, x2, y2, c, w = 1, extra = "") => `<line x1="${(+x1).toFixed(2)}" y1="${(+y1).toFixed(2)}" x2="${(+x2).toFixed(2)}" y2="${(+y2).toFixed(2)}" stroke="${c}" stroke-width="${w}" ${extra}/>`;
+const fmt = (v, d) => (Math.abs(v) < 0.005 && d > 0 ? (0).toFixed(d) : v.toFixed(d));
+const thou = v => Math.round(v).toLocaleString("en-US");
+// anodised frame edge (board stand-in for the Blender strip: lit from the top-left key)
+const frameEdge = (x, y, w, h) =>
+  `<rect x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${h + 2}" fill="none" stroke="url(#anod)" stroke-width="2"/>`;
+
+// deterministic PRNG
+let seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+// egg-shaped g-g limit (acceleration convention: drive up, braking down; wider than tall, heavier at the bottom)
+const limitR = th => { // th: 0 = drive (up), clockwise toward right
+  const c = Math.cos(th), s = Math.sin(th);
+  const up = 0.54, down = 1.21, side = 1.15;
+  const ry = c >= 0 ? up : down;
+  const base = 1 / Math.sqrt((s * s) / (side * side) + (c * c) / (ry * ry));
+  return base * (1 + 0.05 * Math.sin(2 * th) * (c < 0 ? 1 : 0.3));
+};
+const envBase = Array.from({ length: 24 }, (_, k) => limitR(((7.5 + 15 * k) * Math.PI) / 180) * 0.985);
+// persistence scatter (4 s at 64 Hz bins = 256 points): the last corners as i2 traces, coloured by speed.
+// Each corner: straight-line braking, trail-brake arc into peak lateral, then the exit arc onto drive.
+let SCATTER = [];
+// brk/lat/acc: peaks; p: trail-brake shape (1 = round, <1 = squarer, >1 = straight-line novice); n: samples
+const corners = [
+  { side: 1, brk: 1.12, lat: 1.08, acc: 0.50, p: 0.8, v0: 150, vmin: 62, n: 48 },
+  { side: -1, brk: 0.90, lat: 1.04, acc: 0.46, p: 1.3, v0: 118, vmin: 54, n: 44 },
+  { side: 1, brk: 0.62, lat: 0.92, acc: 0.52, p: 1.0, v0: 92, vmin: 46, n: 40 },
+  { side: -1, brk: 1.17, lat: 1.11, acc: 0.38, p: 0.7, v0: 166, vmin: 84, n: 48 },
+  { side: 1, brk: 0.45, lat: 0.74, acc: 0.30, p: 1.6, v0: 128, vmin: 96, n: 36 },
+  { side: -1, brk: 0.30, lat: 0.55, acc: 0.42, p: 1.0, v0: 70, vmin: 52, n: 40 },
+];
+// the 4 s window holds a different run of corners in each state (it is live data, never a static print)
+const buildScatter = idx => {
+  seed = 20261215 + 7919 * idx; SCATTER = [];
+  for (let j = 0; j < 5; j++) { const c = corners[(idx + j) % corners.length];
+  for (let i = 0; i < c.n; i++) {
+    const t = i / (c.n - 1); let lat, lon, spd;
+    if (t < 0.28) { const u = t / 0.28; lat = 0.05 * c.side * u; lon = -c.brk * Math.min(1, u * 1.5); spd = c.v0 - (c.v0 - c.vmin) * 0.7 * u; }
+    else if (t < 0.6) { const u = (t - 0.28) / 0.32, a = (u * Math.PI) / 2; lat = c.side * c.lat * Math.pow(Math.sin(a), c.p); lon = -c.brk * Math.pow(Math.cos(a), c.p); spd = c.v0 - (c.v0 - c.vmin) * (0.7 + 0.3 * u); }
+    else { const u = (t - 0.6) / 0.4, a = (u * Math.PI) / 2; lat = c.side * c.lat * Math.cos(a); lon = c.acc * Math.sin(a); spd = c.vmin + (c.v0 - c.vmin) * 0.6 * u; }
+    lat += (rnd() - 0.5) * 0.09; lon += (rnd() - 0.5) * 0.09;
+    SCATTER.push({ lat, lon, spd });
+  }
+  }
+};
+
+// ---------- states ----------
+const P2HP = n => Math.round((kW(n) * 1000) / HP);
+const MAXROW = { latl: "1.12", latr: "1.15", brk: "1.21", acc: "0.52", spd: "163", pwr: String(Math.round((PEAK_KW * 1000) / HP)), boost: "14.2" };
+const rowsFor = (st, compact) => {
+  const lat = st.g[0], lon = st.g[1];
+  const all = [
+    { k: "latl", label: "LAT G L", unit: "g", col: CH.glat, live: fmt(Math.max(0, -lat), 2) },
+    { k: "latr", label: "LAT G R", unit: "g", col: CH.glat, live: fmt(Math.max(0, lat), 2) },
+    { k: "brk", label: "BRK G", unit: "g", col: CH.glong, live: fmt(Math.max(0, -lon), 2) },
+    { k: "acc", label: "ACC G", unit: "g", col: CH.glong, live: fmt(Math.max(0, lon), 2) },
+    { k: "spd", label: "SPEED", unit: "mph", col: CH.spd, live: st.mph },
+    { k: "pwr", label: "POWER", unit: "hp", col: CH.pwr, live: String(st.hp) },
+    { k: "boost", label: "BOOST", unit: "psi", col: CH.boost, live: st.boost },
+  ].map(r => ({ ...r, max: (st.max && st.max[r.k]) || MAXROW[r.k] }));
+  if (!compact) return all;
+  const latMax = Math.max(+MAXROW.latl, +MAXROW.latr).toFixed(2);
+  return [
+    { label: "LAT G", unit: "g", col: CH.glat, live: fmt(Math.abs(lat), 2), max: latMax },
+    all[2], all[4], all[5],
+  ];
+};
+const STATES = {
+  "01": { title: "01 CRUISE · 3,200 rpm, 4th, 58 mph, part throttle. Trace in primary to the cursor, no red anywhere, no shift mark (RL18)",
+    rpm: 3200, gear: "4", mph: "58", g: [0.08, 0.05], hp: 72, boost: "2.1" },
+  "02": { title: "02 BUILD-UP · 6,900 rpm (stage 2). Fill past stage 1 (5,820) go, past stage 2 (6,596) caution; red base + live SHIFT mark wait for stage 3 (7,217). 3→4 landing marker held",
+    rpm: 6900, gear: "4", mph: "108", g: [0.10, 0.32], hp: P2HP(6900), boost: "13.6", land: { from: 7000, to: 5180, gears: "3→4" } },
+  "03": { title: "03 SHIFT, STEADY · 7,800 rpm ≥ shift_rpm 7,760. Whole trace ink, steady, brightest (RL5, RL11); dual cursors at the gear (RL20); red base + SHIFT mark live (RL15)",
+    rpm: 7800, gear: "4", mph: "121", g: [0.08, 0.30], hp: P2HP(7800), boost: "14.1" },
+  "04L": { title: "04 LIMITER · 7,950 rpm (on_limiter ≥ 7,880). Shift→limiter segment strobes 10 Hz: white-hot #FFE8EC on, dark red #3A1612 off; SHIFT mark + label steady red; trace at half light; gear cursors off, HeroGear pulses",
+    rpm: 7950, gear: "4", mph: "124", g: [0.05, 0.18], hp: P2HP(7950), boost: "14.2" },
+  "04": { title: "04 DRIFT + BRAKING · 4,100 rpm, 3rd, 74 mph, off throttle. Envelope grows in sector 9 (1.06 → 1.10 g): 3 px accent edge, old-radius tick, +0.04 g tag, 1.5 s steady",
+    rpm: 4100, gear: "3", mph: "74", g: [0.62, -0.91], hp: 0, boost: "0.0", grow: { k: 9, from: 1.06, to: 1.10 },
+    trail: [[0.18, -0.95], [0.30, -0.97], [0.42, -0.96], [0.52, -0.94], [0.58, -0.92], [0.62, -0.91]] },
+  "AHP": { title: "AHP11 FIT CHECK · a 1,000+ hp car (1,479 hp) in the POWER row, 4 tabular digits in the LIVE and MAX columns",
+    rpm: 3200, gear: "4", mph: "58", g: [0.08, 0.05], hp: 1386, boost: "2.1", max: { pwr: "1,479", spd: "247" } },
+};
+// envelope base at sector 9 is 1.06 before the growth (the grown frame shows 1.10)
+envBase[9] = 1.06;
+
+// ====================================================================================================
+// r5: the recorder. r4's data, colours and rev states stay; the panes become two X-Y recorders and a
+// report frame on one machined gantry (reference: Coulter X-Y Recorder II, printed ruler on a top rail,
+// arm under it, pen carriage on the arm). Metal here is a board stand-in for the Blender plate.
+// ====================================================================================================
+const lin2hex = v => { const c = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; const h = Math.round(Math.max(0, Math.min(1, c)) * 255).toString(16).padStart(2, "0"); return h; };
+const metal = (v, tint = [0.97, 0.99, 1.04]) => "#" + tint.map(t => lin2hex(v * t)).join("");
+const RR = (x, y, w, h, r, fill, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${extra}/>`;
+
+// one beam: wrinkle-black body, polished rolled lip, inlaid matte scale tape with its own cut edge
+function beam(x, y, w, h, o = {}) {
+  const { r = 7, tape = [16, 6, 16, 6] } = o; // tape insets: left, top, right, bottom
+  let s = RR(x, y, w, h, r, "url(#lipV)");                                   // rolled polished lip
+  s += RR(x + 3, y + 3, w - 6, h - 6, r - 2, metal(0.004));                  // dark ledge
+  s += RR(x + 4.5, y + 4.5, w - 9, h - 9, r - 3, "url(#bodyV)") + RR(x + 4.5, y + 4.5, w - 9, h - 9, r - 3, "#ffffff", 'filter="url(#bead)" opacity="0.16"'); // beaded black titanium
+  const [l, t, rr, b] = tape;
+  s += RR(x + l - 1.5, y + t - 1.5, w - l - rr + 3, h - t - b + 3, 3, "url(#cutV)");
+  s += RR(x + l, y + t, w - l - rr, h - t - b, 2, "#050506");
+  return s;
+}
+// a window frame under a beam: side and bottom lips
+function frame3(x, y, w, h, o = {}) {
+  const { t = 11, b = 10 } = o; let s = "";
+  // sides and bottom as one U: lip, ledge, land, wall
+  const U = (i, fill) => `<path d="M${x + i} ${y} V${y + h - i - 5} Q${x + i} ${y + h - i} ${x + i + 5} ${y + h - i} H${x + w - i - 5} Q${x + w - i} ${y + h - i} ${x + w - i} ${y + h - i - 5} V${y} H${x + w - t} V${y + h - b} H${x + t} V${y} Z" fill="${fill}" fill-rule="evenodd"/>`;
+  s += U(0, "url(#lipU)") + U(3, metal(0.004)) + U(4.5, "url(#bodyU)");
+  s += `<path d="M${x + t - 1} ${y} V${y + h - b + 1} H${x + w - t + 1} V${y}" fill="none" stroke="url(#cutU)" stroke-width="2"/>`;
+  return s;
+}
+const screw = (cx, cy, r = 7, a = 20) => {
+  let s = `<circle cx="${cx}" cy="${cy}" r="${r + 1.6}" fill="#020202"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#screw)"/><circle cx="${cx}" cy="${cy}" r="${r - 0.8}" fill="none" stroke="${metal(0.16)}" stroke-width="0.8"/>`;
+  const p = []; for (let i = 0; i < 12; i++) { const q = i % 2 ? r * 0.34 : r * 0.56, t = ((a + i * 30) * Math.PI) / 180; p.push(`${(cx + q * Math.cos(t)).toFixed(2)},${(cy + q * Math.sin(t)).toFixed(2)}`); }
+  return s + `<polygon points="${p.join(" ")}" fill="#010101"/>`;
+};
+const granite = (x, y, w, h) => R(x, y, w, h, "url(#sheen)") + R(x, y, w, h, "#ffffff", 'filter="url(#granite)"');
+// the arm: two polished rods with the lit hairline between them
+function arm(x, y0, y1, o = {}) {
+  const { gap = 5, rod = 4, hair = 0, hairCol = INK } = o; let s = "";
+  s += R(x - gap - rod / 2 + 4, y0, 2 * gap + rod + 2, y1 - y0, "#000000", 'opacity="0.55" filter="url(#soft)"');
+  for (const d of [-1, 1]) s += R(x + d * gap - rod / 2, y0, rod, y1 - y0, "url(#rod)");
+  if (hair) s += R(x - hair / 2, y0, hair, y1 - y0, hairCol);
+  return s;
+}
+// the pen carriage: beaded aluminium block, bronze bush, lit tip
+function carriage(x, y, w, h, tip, o = {}) {
+  const { r = 6, lit = 1, bush = 3 } = o; let s = "";
+  s += RR(x - w / 2 + 4, y - h / 2 + 5, w, h, 4, "#000000", 'opacity="0.7" filter="url(#soft)"');
+  s += RR(x - w / 2, y - h / 2, w, h, 4, "url(#lipV)");
+  s += RR(x - w / 2 + 1.6, y - h / 2 + 1.6, w - 3.2, h - 3.2, 3, "url(#alu)") + RR(x - w / 2 + 1.6, y - h / 2 + 1.6, w - 3.2, h - 3.2, 3, "#ffffff", 'filter="url(#bead)" opacity="0.35"');
+  s += `<circle cx="${x}" cy="${y}" r="${r + bush + 1}" fill="#030303"/><circle cx="${x}" cy="${y}" r="${r + bush}" fill="url(#bronze)"/><circle cx="${x}" cy="${y}" r="${r + 0.8}" fill="#020202"/>`;
+  s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${tip}" fill-opacity="${lit}"/>`;
+  return s;
+}
+
+function defsR5() {
+  const g = (id, dir, stops) => `<linearGradient id="${id}" ${dir}>${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
+  const V = 'x1="0" y1="0" x2="0" y2="1"', H = 'x1="0" y1="0" x2="1" y2="0"', D = 'x1="0" y1="0" x2="1" y2="1"';
+  return [
+    g("lipV", V, [[0, metal(0.30)], [0.05, metal(0.17)], [0.12, metal(0.05)], [0.6, metal(0.02)], [0.93, metal(0.035)], [1, metal(0.09)]]),
+    g("lipU", D, [[0, metal(0.22)], [0.35, metal(0.07)], [0.7, metal(0.03)], [1, metal(0.10)]]),
+    g("bodyU", D, [[0, metal(0.045)], [0.5, metal(0.018)], [1, metal(0.028)]]),
+    g("bodyV", V, [[0, metal(0.075)], [0.35, metal(0.04)], [1, metal(0.02)]]),
+    g("cutV", V, [[0, metal(0.002)], [0.45, metal(0.01)], [0.92, metal(0.05)], [1, metal(0.16)]]),
+    g("cutU", D, [[0, metal(0.01)], [0.5, metal(0.03)], [1, metal(0.12)]]),
+    g("rod", H, [[0, metal(0.012)], [0.28, metal(0.32)], [0.45, metal(0.12)], [0.75, metal(0.03)], [1, metal(0.07)]]),
+    g("rodH", V, [[0, metal(0.012)], [0.28, metal(0.32)], [0.45, metal(0.12)], [0.75, metal(0.03)], [1, metal(0.07)]]),
+    g("alu", D, [[0, metal(0.20)], [0.4, metal(0.10)], [1, metal(0.045)]]),
+    g("bronze", D, [[0, metal(0.34, [1.35, 0.92, 0.5])], [0.5, metal(0.10, [1.35, 0.9, 0.48])], [1, metal(0.05, [1.35, 0.9, 0.48])]]),
+    g("screw", D, [[0, metal(0.16)], [0.5, metal(0.05)], [1, metal(0.10)]]),
+    g("pipeOff", V, [[0, metal(0.004)], [0.18, metal(0.045)], [0.32, metal(0.012)], [1, metal(0.004)]]),
+    g("pipeShade", V, [[0, "#000000"], [0.12, "#000000"], [1, "#000000"]]),
+    `<filter id="wrinkle" x="0" y="0" width="100%" height="100%" color-interpolation-filters="linearRGB"><feTurbulence type="turbulence" baseFrequency="0.17 0.2" numOctaves="2" seed="7" result="n"/><feDiffuseLighting in="n" surfaceScale="2.6" diffuseConstant="0.055" lighting-color="#e8eef8" result="l"><feDistantLight azimuth="225" elevation="28"/></feDiffuseLighting><feComposite in="l" in2="SourceAlpha" operator="in"/></filter>`,
+    `<filter id="bead" x="0" y="0" width="100%" height="100%" color-interpolation-filters="linearRGB"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="1" seed="3" result="n"/><feDiffuseLighting in="n" surfaceScale="1" diffuseConstant="0.12" lighting-color="#ffffff" result="l"><feDistantLight azimuth="225" elevation="40"/></feDiffuseLighting><feComposite in="l" in2="SourceAlpha" operator="in"/></filter>`,
+    `<filter id="granite" x="0" y="0" width="100%" height="100%" color-interpolation-filters="linearRGB"><feTurbulence type="fractalNoise" baseFrequency="0.41" numOctaves="2" seed="11" result="n"/><feColorMatrix in="n" type="matrix" values="1.3 0 0 0 -0.86  1.3 0 0 0 -0.855  1.3 0 0 0 -0.84  0 0 0 0 1" result="c"/><feComponentTransfer in="c"><feFuncR type="linear" slope="0.16"/><feFuncG type="linear" slope="0.17"/><feFuncB type="linear" slope="0.19"/></feComponentTransfer></filter>`,
+    g("sheen", D, [[0, metal(0.010)], [0.5, metal(0.002)], [1, "#000000"]]),
+    `<filter id="soft" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.6"/></filter>`,
+  ].join("\n");
+}
+
+// ---------- r5 geometry (frame px) ----------
+const G5 = {
+  a: { x: 1222, y: 1517, w: 1396, beam: 54, x0: 1250, x1: 2590, yTop: 1571, yStrip: 1642, yBot: 1664, lip: 10, numCap: 31, penW: 28, penH: 18 },
+  row: { base: 1699, cap: 20 },
+  b: { x: 1238, y: 1705, w: 310, beam: 34, x0: 1250, y0: 1739, size: 286, lip: 12, bot: 10 },
+  c: { x: 2196, y: 1705, w: 406, beam: 34, x0: 2212, x1: 2588, yHead: 1739, bottom: 2049 },
+};
+
+// ---------- the rev recorder ----------
+function rev5(st) {
+  const a = G5.a, { x0, x1, yTop, yStrip, yBot } = a, W = x1 - x0;
+  const X = rpm => x0 + (rpm / MAXRPM) * W, Pmax = 332;
+  const base = yStrip - 3, top = yTop + 7;
+  const Y = kw => base - (kw / Pmax) * (base - top);
+  const rpm = st.rpm, onLim = rpm >= LIMIN, atShift = rpm >= SHIFT && !onLim, stage3 = rpm >= ST3 || onLim, r = Math.min(rpm, MAXRPM);
+  let s = "";
+  // lapped black granite bed (ComfyUI texture on the plate)
+  s += granite(x0, yTop - 4, W, yStrip - yTop + 4);
+  for (let n = 1000; n < MAXRPM; n += 1000) s += L(X(n), yTop, X(n), yStrip, GRID, 1, 'stroke-dasharray="2 4"');
+  for (const f of [0.5, 1]) s += L(x0, Y(PEAK_KW * f), x1, Y(PEAK_KW * f), GRID, 1, 'stroke-dasharray="2 4"');
+  const pts = bands.map(b => [X(b.mid), Y(b.kw)]);
+  const curveAt = n => { if (n <= bands[0].mid) return bands[0].kw * Math.max(0, (n - 900) / (bands[0].mid - 900));
+    for (let i = 0; i < bands.length - 1; i++) if (n <= bands[i + 1].mid) { const t = (n - bands[i].mid) / (bands[i + 1].mid - bands[i].mid); return bands[i].kw + t * (bands[i + 1].kw - bands[i].kw); }
+    return bands[bands.length - 1].kw; };
+  const area = (p, q, col, op) => { if (q <= p) return ""; const ps = [[X(p), yStrip]]; for (let n = p; n < q; n += 25) ps.push([X(n), Y(curveAt(n))]); ps.push([X(q), Y(curveAt(q))], [X(q), yStrip]);
+    return `<polygon points="${ps.map(z => z.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="${col}" fill-opacity="${op}"/>`; };
+  // the light pipe in its milled channel: smoked when off
+  s += R(x0, yStrip, W, yBot - yStrip, "url(#pipeOff)");
+  const pipe = (p, q, col, op = 1) => { if (q <= p) return ""; const px = X(p), pw = X(q) - X(p), h = yBot - yStrip - 2, y = yStrip + 1;
+    return R(px, y, pw, h, col, `fill-opacity="${op}"`) + R(px, y, pw, 3, "#000000", 'fill-opacity="0.34"') + R(px, y + h - 3, pw, 3, "#000000", 'fill-opacity="0.42"') + R(px, y + 5, pw, 3, "#ffffff", `fill-opacity="${(0.22 * op).toFixed(2)}"`); };
+  if (stage3) s += pipe(SHIFT, MAXRPM, REDBASE);
+  if (onLim) {
+    s += area(900, SHIFT, INK, 0.16) + pipe(0, SHIFT, INK, 0.42);
+    const sx = Math.ceil(X(SHIFT) + 1); s += R(sx, yStrip + 1, X(MAXRPM) - sx, yBot - yStrip - 2, st.phase === "off" ? STROBE_OFF : STROBE_ON);
+  } else if (atShift) { s += area(900, r, INK, 0.30) + pipe(0, r, INK, 1); }
+  else for (const [p, q, c] of [[0, ST1, PRIMARY], [ST1, ST2, GO], [ST2, ST3, CAUTION], [ST3, SHIFT, WARN]]) { const e = Math.min(q, r); if (e <= p) continue; s += area(Math.max(p, 900), e, c, c === PRIMARY ? 0.34 : 0.3) + pipe(p, e, c, 1); }
+  // learned curve: the pen's line
+  s += `<polyline points="${pts.map(p => p.map(q => q.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${PRIMARY_LINE}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if (stage3) s += R(X(SHIFT) - 1, yTop, 2, yBot - yTop + 4, WARN);
+  if (st.land) { const p = X(st.land.from), q = X(st.land.to), yb = yStrip - 5;
+    s += L(q, yb, p, yb, INK, 1.5, 'stroke-opacity="0.6" stroke-dasharray="5 4"') + R(q - 1.5, yb - 4, 3, yBot - yb + 3, INK, 'fill-opacity="0.9"');
+    s += T(q - 8, yb - 6, `${st.land.gears} LANDS ${thou(st.land.to)} · ${Math.round((kW(st.land.to) / PEAK_KW) * 100)}% PWR`, { cap: 18, w: 600, fill: INK, op: 0.85, anchor: "end", key: 4 }); }
+  // the arm under the beam, its pen at the live power
+  const cx = X(r), kwLive = (st.hp * HP) / 1000;
+  s += arm(cx, yTop - 4, yBot + 3, { gap: 6, rod: 4, hair: 2.5 });
+  const py = Math.min(yStrip - a.penH / 2 - 1, Math.max(yTop + a.penH / 2, Y(kwLive)));
+  s += carriage(cx, py, a.penW, a.penH, INK, { r: 4, bush: 2 });
+  const right = cx > x1 - 100;
+  s += T(cx + (right ? -20 : 20), Math.min(py, yStrip - 24) + (py < yTop + 26 ? 26 : -4), thou(rpm), { cap: 18, fam: SAIRA, w: 600, fill: INK, tab: true, key: 4, anchor: right ? "end" : "start" });
+  // metal: the beam with its printed ruler, the lower channel lip, the end cheeks
+  s += frame3(a.x, yTop - 4, a.w, yBot - yTop + 4 + a.lip, { t: 28, b: a.lip });
+  s += beam(a.x, a.y, a.w, a.beam, { tape: [14, 6, 14, 5] });
+  for (let n = 0; n <= MAXRPM; n += 100) { const big = n % 1000 === 0, mid = n % 500 === 0; s += R(X(n) - (big ? 1.25 : 0.75), a.y + a.beam - 5 - (big ? 10 : mid ? 8 : 5), big ? 2.5 : 1.5, big ? 10 : mid ? 8 : 5, big ? LABEL : "#55585D"); }
+  for (let n = 0; n <= 8; n++) s += T(X(n * 1000), a.y + 6 + a.numCap + 1, String(n), { cap: a.numCap, fam: SAIRA, w: 800, anchor: "middle", tab: true });
+  for (const [sx, an] of [[1235, 12], [2605, 40]]) for (const sy of [1600, 1650]) s += screw(sx, sy, 6.5, an + sy);
+  // the title row under the recorder
+  s += T(x0 + 24, G5.row.base, "ENGINE POWER [kW] · RPM ×1000 · LEARNED", { cap: G5.row.cap, w: 700 }) + T(2050, G5.row.base, `PEAK ${PEAK_KW.toFixed(0)} kW @ 6,000`, { cap: G5.row.cap, w: 700 });
+  if (stage3) s += T(X(SHIFT) - 4, G5.row.base, `SHIFT ${thou(SHIFT)}`, { cap: G5.row.cap + 1, w: 700, fill: WARN, anchor: "end" });
+  // hangers to the lower frames
+  for (const hx of [1240, 2578]) s += R(hx, 1672, 22, 36, "url(#lipU)") + R(hx + 2.5, 1672, 17, 36, metal(0.02)) + screw(hx + 11, 1690, 5.5, hx);
+  return s;
+}
+
+// ---------- the g-g recorder ----------
+function gg5(st) {
+  const b = G5.b, { x0, y0, size } = b, cx = x0 + size / 2, cy = y0 + size / 2, ppg = size / 4;
+  const P = (lat, lon) => [cx + ppg * lat, cy - ppg * lon]; let s = "";
+  s += granite(x0, y0 - 4, size, size + 4);
+  for (let v = -1.5; v <= 1.5; v += 0.5) { if (v === 0) continue; const [gx] = P(v, 0), [, gy] = P(0, v);
+    s += L(gx, y0, gx, y0 + size, GRID, 1, 'stroke-dasharray="2 4"') + L(x0, gy, x0 + size, gy, GRID, 1, 'stroke-dasharray="2 4"'); }
+  for (const rg of [0.5, 1.0, 1.5]) s += `<circle cx="${cx}" cy="${cy}" r="${rg * ppg}" fill="none" stroke="${RING}" stroke-width="1"/>`;
+  s += L(x0, cy, x0 + size, cy, AXIS, 1) + L(cx, y0, cx, y0 + size, AXIS, 1);
+  const ac = 20;
+  s += T(x0 + size - 8, y0 + 8 + ac, "ACC", { cap: ac, w: 900, anchor: "end" }) + T(x0 + size - 8, y0 + size - 10, "BRK", { cap: ac, w: 900, anchor: "end" });
+  s += T(x0 + 8, cy + ac + 8, "L", { cap: ac, w: 900 }) + T(x0 + size - 8, cy + ac + 8, "R", { cap: ac, w: 900, anchor: "end" });
+  for (const p of SCATTER) { const [px, py] = P(p.lat, p.lon); s += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.2" fill="none" stroke="${spdCol(p.spd)}" stroke-width="1.2" stroke-opacity="0.62"/>`; }
+  const env = envBase.slice(); if (st.grow) env[st.grow.k] = st.grow.to;
+  const ang = k => ((7.5 + 15 * k) * Math.PI) / 180, pts = env.map((r, k) => P(r * Math.sin(ang(k)), r * Math.cos(ang(k))));
+  s += `<polygon points="${pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#777B81" stroke-width="1.5" stroke-linejoin="round"/>`;
+  if (st.grow) { const k = st.grow.k, tri = [pts[(k + 23) % 24], pts[k], pts[(k + 1) % 24]];
+    s += `<polyline points="${tri.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${ACCENT}" stroke-width="3" stroke-linejoin="round"/>`;
+    const [ox, oy] = P(st.grow.from * Math.sin(ang(k)), st.grow.from * Math.cos(ang(k))); s += L(ox, oy, pts[k][0], pts[k][1], ACCENT, 1);
+    st.tag = `+${(st.grow.to - st.grow.from).toFixed(2)} g`; }
+  const tr = st.trail || [[st.g[0] * 0.8, st.g[1] * 0.8], st.g];
+  for (let i = 0; i < tr.length - 1; i++) { const [a1, b1] = P(...tr[i]), [a2, b2] = P(...tr[i + 1]); s += L(a1, b1, a2, b2, INK, 2, `stroke-opacity="${(0.15 + 0.6 * (i / (tr.length - 1))).toFixed(2)}" stroke-linecap="round"`); }
+  const gc = Math.hypot(...st.g);
+  const [dx, dy] = P(...st.g);
+  s += arm(dx, y0 - 4, y0 + size + 3, { gap: 7, rod: 4 });
+  s += carriage(dx, dy, 34, 26, INK, { r: 7, bush: 3 });
+  if (st.tag) { const flip = dx > x0 + size - 100; s += T(dx + (flip ? -26 : 26), dy + 9, st.tag, { cap: 20, fam: SAIRA, w: 600, fill: ACCENT, tab: true, key: 4, anchor: flip ? "end" : "start" }); }
+  s += T(x0 + 8, y0 + 26, "G", { cap: 18, w: 700, key: 4 }) + T(x0 + 26, y0 + 26, gc.toFixed(2), { cap: 20, fam: SAIRA, w: 600, fill: INK, tab: true, key: 4 });
+  // metal
+  s += frame3(b.x, y0 - 4, b.w, size + 4 + b.bot, { t: b.lip, b: b.bot });
+  s += beam(b.x, b.y, b.w, b.beam, { r: 6, tape: [10, 5, 10, 4] });
+  for (let v = -20; v <= 20; v++) { const big = v % 10 === 0, mid = v % 5 === 0, tx = cx + (ppg * v) / 10; if (Math.abs(tx - cx) > size / 2 - 1) continue; s += R(tx - (big ? 1 : 0.6), b.y + b.beam - 4 - (big ? 7 : mid ? 5 : 3), big ? 2 : 1.2, big ? 7 : mid ? 5 : 3, big ? LABEL : "#55585D"); }
+  s += T(b.x + 18, b.y + 24, "G-G [g]", { cap: 17, w: 900 }) + T(b.x + b.w - 18, b.y + 24, `${SCATTER.length} · 64 Hz`, { cap: 17, w: 900, anchor: "end" });
+  for (const v of [-1, 0, 1]) { const [gx] = P(v, 0), [, gy] = P(0, v);
+    s += T(gx, y0 + size + b.bot + 34, String(v), { cap: 28, fam: SAIRA, w: 800, anchor: "middle", tab: true }) + T(b.x - 6, gy + 14, String(v), { cap: 28, fam: SAIRA, w: 800, anchor: "end", tab: true }); }
+  const lx = b.x + b.w + 18, ly = y0 + 34; s += T(lx, y0 + 20, "MPH", { cap: 18, w: 700 });
+  SPDBINS.slice().reverse().forEach((q, i) => { s += R(lx, ly + i * 26 + 2, 13, 13, q.c, 'fill-opacity="0.45"') + T(lx + 20, ly + i * 26 + 15, q.lo === 125 ? "125+" : String(q.lo), { cap: 20, fam: SAIRA, w: 800, tab: true }); });
+  return s;
+}
+
+// ---------- the channel report ----------
+function table5(st) {
+  const c = G5.c, rows = rowsFor(st, false), { x0, x1, yHead } = c, liveEnd = 2488, pitch = 38.6; let s = "";
+  s += T(x0, yHead + 25, "CHANNEL", { cap: 21, w: 700 }) + T(liveEnd, yHead + 25, "LIVE", { cap: 21, w: 700, anchor: "end" }) + T(x1, yHead + 25, "MAX", { cap: 21, w: 700, anchor: "end" });
+  s += R(x0, yHead + 32, x1 - x0, 2, "url(#anodH)");
+  rows.forEach((row, i) => { const y = yHead + 33 + pitch * (i + 1) - 7;
+    s += R(x0, y - 20, 10, 10, row.col, 'fill-opacity="0.45"') + T(x0 + 18, y - 2, row.label, { cap: 22, w: 700 });
+    if (row.unit) s += T(x0 + 140, y - 2, row.unit, { cap: 22, w: 700 });
+    s += T(liveEnd, y, row.live, { cap: 26, fam: SAIRA, w: 600, fill: INK, anchor: "end", tab: true }) + T(x1, y, row.max, { cap: 24, fam: SAIRA, w: 800, fill: MAXC, anchor: "end", tab: true });
+    if (i < rows.length - 1) s += L(x0, y + 8, x1, y + 8, "#1A1A1A", 1, 'stroke-dasharray="1 3"'); });
+  s += frame3(c.x, yHead - 4, c.w, c.bottom - yHead + 4 + 10, { t: 11, b: 10 });
+  s += beam(c.x, c.y, c.w, c.beam, { r: 6, tape: [10, 5, 180, 4] }) + screw(c.x + c.w - 24, c.y + 17, 6.5, 33);
+  s += T(c.x + 18, c.y + 25, "CHANNEL REPORT", { cap: 18, w: 700 });
+  return s;
+}
+
+function hero5(st) {
+  let s = ""; const onLim = st.rpm >= LIMIN, atShift = st.rpm >= SHIFT && !onLim;
+  s += T(1920, 1888, st.gear, { cap: 180, fam: SAIRA, w: 800, fill: INK, anchor: "middle" });
+  if (atShift) for (const sx of [-1, 1]) s += R(1920 + sx * 104 - 4, 1888 - 186, 8, 192, INK);
+  s += T(1920, 1996, st.mph, { cap: 92, fam: SAIRA, w: 600, fill: INK, anchor: "middle", tab: true });
+  s += T(1920, 2026, "MPH", { cap: 18, w: 900, anchor: "middle" }) + T(1920, 2070, "TJX", { cap: 24, w: 900, anchor: "middle" });
+  return s;
+}
+
+STATES["04Loff"] = { ...STATES["04L"], phase: "off" };
+for (const k of ["01", "02", "03", "04L", "04Loff", "04", "AHP"]) {
+  const st = STATES[k];
+  buildScatter(["01", "02", "03", "04L", "04", "AHP"].indexOf(k === "04Loff" ? "04L" : k));
+  const cap = st.title.replace(/^(\S+)/, "r5 $1");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><defs>
+<linearGradient id="anod" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${FRAME_HI}"/><stop offset="1" stop-color="${FRAME_LO}"/></linearGradient>
+<linearGradient id="anodH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${FRAME_HI}"/><stop offset="1" stop-color="${FRAME_LO}"/></linearGradient>
+${defsR5()}</defs><rect width="3840" height="2160" fill="#000000"/>
+${rev5(st)}${gg5(st)}${table5(st)}${hero5(st)}
+${T(1200, 1478, cap, { cap: 15, w: 600, fill: INK, op: 0.45 })}</svg>`;
+  writeFileSync(join(OUT, `r5_${k}.svg`), svg);
+}
+console.log("wrote r5 boards to", OUT);
