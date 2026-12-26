@@ -1,0 +1,26 @@
+# ChronoEventHorizon: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-22 · Phase 7 setup
+Commit `33dcc78a` ("Phase 7 setup WIP: catalog, 48 scaffolds, registry, review harness, per-cluster tooling, shared helpers in progress") is the first commit on `main` that touches this dash's module. It was one of the Phase 3 catalog's 48 dashes (catalog row 22).
+
+### 2026-11-28 · Code re-cut
+Commit `2d1f114a` ("Code re-cut: 72 dashes in 9 categories, 24 new scaffold modules") placed it in the Sci-Fi category as build #19, with the scaffold `mod.rs`, `spec.md`, `README.md` and the empty recipe. The four scaffold goldens on `main` show the under-construction frame (their commit date is not in the sources).
+
+### 2026-11-28 · Pre-build library
+Commits `f8f65dde` (batch 2: manifests, READMEs, 1:1 sprites), `e59abb14` (batch 3) and `ecc75e5e` (batch 3b re-render) produced the kit in `assets/clusters/chrono_event_horizon/prebuild/`: the ComfyUI texture `accretion_shear_filaments` (seed 190001). RESEARCH.md §8 names the source as PR #18 (`claude/project-thread-ib67x9`); the merges `796a0c62` and `77339b13` into that branch appear in the module's log.
+
+### 2026-11-28 · Pre-research
+Commit `6459ac73` ("Pre-research: ChronoEventHorizon, GlyphDotMatrix, Gt7CockpitPro, ChronoMultiverse, LiquidMorph, BugattiTourbillon") wrote `RESEARCH.md` from the thread "Research the upcoming dashes ahead": benchmark Gargantua (James et al. 2015); the maths row checks (b_c 2.598076, α(100 r_s) 0.020300); 78° does not give 1100 × 190; the arch reaches 316 px at m = 1.15; the near side crosses the gear; two LIBRARY GAP lines (an image table, a shear flow map).
+
+### 2026-11-28 · Catalog brief corrected
+Commit `f21404ad` ("Cluster catalog: sweep the pre-research corrections into each brief and spec (57 dashes)") added the "Checked by pre-research" line to the brief.
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive", after TJX's "im saying make a thread for skills.md, agents.md history.md task.md for each dash with all research and assets we are storing all assets and work on the external fh6 hardrie i auth this" (2026-12-01, that thread). No dash thread, branch or pull request exists for this dash. Local work found on the PC: none, so nothing local to copy. `D:\FH6\dashes\chrono_event_horizon\` holds `research\` (README.md, RESEARCH.md, spec.md), `masters\prebuild-worktree\` (the kit sheet, two computed maps and a black chrome ring swatch), `renders\goldens-main\` (the four scaffold goldens) and an empty `boards\`. The audit of 2026-12-01 has no section for this dash.
+
+### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
+The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\chrono_event_horizon\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\chrono_event_horizon\research\references\`, and everything else to `D:\FH6\dashes\chrono_event_horizon\masters\google-drive\`. On Drive the folder held: `comfyui`, `hero_prebuild_chrono_event_horizon_black_chrome_ring_swatch`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.

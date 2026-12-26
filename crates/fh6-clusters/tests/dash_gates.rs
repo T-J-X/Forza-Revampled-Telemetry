@@ -234,8 +234,8 @@ const INPUTS: &[Input] = &[
     Input {
         key: "drivetrain",
         fields: "drivetrain_type",
-        // The scenarios are front drive (0): rear and all-wheel drive.
-        changes: &[|t| t.drivetrain_type = 1, |t| t.drivetrain_type = 2],
+        // The review car is rear-driven (1): front and all-wheel drive.
+        changes: &[|t| t.drivetrain_type = 0, |t| t.drivetrain_type = 2],
     },
     Input {
         key: "position",
@@ -469,9 +469,9 @@ const COMMON: &[Scenario] = &[
 /// then run in [`COMMON`] and in these. The matrix's `## Scenarios` table lists them.
 const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
     // BoschDdu's race page: a lap under way, tyre temperatures, a draining tank, and wheelspin
-    // under throttle at the rear only, so the TC column's drivetrain (front drive in the base
-    // packet: its fronts are under the column's first step) and each tyre's grip pip (combined
-    // slip, which the probe lifts past 1.0 at the rear) are reachable.
+    // under throttle at the rear only, so the TC column's drivetrain (as front drive its fronts
+    // are under the column's first step) and each tyre's grip pip (combined slip, which the probe
+    // lifts past 1.0 at the rear) are reachable.
     (
         ClusterTheme::BoschDdu,
         Scenario {
@@ -586,6 +586,31 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
                 t.engine_idle_rpm = 1000.0;
                 t.current_engine_rpm = 700.0;
                 t.power_watts = 30_000.0;
+                t
+            },
+        },
+    ),
+    // SimPitWall learns the engine's power curve at full throttle and shows it once three rpm
+    // bands are known: a pull in 3rd goes up through a dozen of them. The upshift then draws the
+    // landing marker with the share of the power it finds, so the warm-frame gate runs those
+    // paths too.
+    (
+        ClusterTheme::SimPitWall,
+        Scenario {
+            name: "full-throttle pull, upshift",
+            packet: |i| {
+                const SHIFT_AT: u32 = 26;
+                // Engine rpm for each m/s in 3rd and in 4th.
+                const RATIOS: [f32; 2] = [211.0, 159.0];
+                let mut t = base_packet();
+                let up = i >= SHIFT_AT;
+                let third = 2_600.0 + 130.0 * i.min(SHIFT_AT) as f32;
+                let fourth = third * RATIOS[1] / RATIOS[0] + 40.0 * i.saturating_sub(SHIFT_AT) as f32;
+                t.gear = if up { 4 } else { 3 };
+                t.current_engine_rpm = if up { fourth } else { third };
+                t.speed_ms = t.current_engine_rpm / RATIOS[usize::from(up)];
+                t.power_watts = 36.0 * t.current_engine_rpm;
+                t.accel = 255;
                 t
             },
         },

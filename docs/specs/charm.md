@@ -5,7 +5,7 @@ TJX, 2026-12-09: "each dash can have a charm pendant in 3d or 2d if its fitting 
 The spec is Lead · Design's, on the FH6 drive, and it is law:
 
 - `D:\FH6\orchestrators\reviewers\charm\CHARM-SPEC.md`: the rules CH1 to CH10, the lanes, the swing, the six charms
-- `D:\FH6\orchestrators\reviewers\charm\FIT-LIST.md`: the 73 dashes, 28 "yes" and 45 "no", with each yes's render style and charms
+- `D:\FH6\orchestrators\reviewers\charm\FIT-LIST.md`: the 74 dashes, 29 "yes" and 45 "no", with each yes's render style and charms
 - `D:\FH6\orchestrators\reviewers\charm\BOARD.md` and `board_v1.png`: the board and its R0 pass
 
 This page records what the code does and where it lives. It does not replace the spec.
@@ -14,8 +14,8 @@ This page records what the code does and where it lives. It does not replace the
 
 All of it is in `crates/fh6-clusters/src/common/charm.rs`.
 
-- **Fit list:** `FIT_LIST`, keyed by the catalog display name. Catalog row 74, Twin Dial Charm, came after the list and is not on it, so it offers no charm until Lead · Design adds it.
-- **Lanes and declarations:** `CharmLane` holds the four lanes (cockpit left and right, hood left and right) in the cluster's local units. `declaration(theme)` returns each dash's `charm_lane` for the cockpit and the hood, together with its glance zones. Every dash declares no lane today. A dash adds its lane only once its next board passes R0 with the charm in place.
+- **Fit list:** `FIT_LIST`, keyed by the catalog display name. It covers the whole catalog.
+- **Lanes and declarations:** `CharmLane` holds the four corner lanes (cockpit left and right, hood left and right) and `CentreNotch`, the notch between two pods, whose hook, box, cord and charm size the dash brings itself (Twin Dial Charm first). `narrow` keeps a notch's charm to ±18° where the full swing would touch a glance zone. `declaration(theme)` returns each dash's `charm_lane` for the cockpit and the hood, together with its glance zones. Every dash declares no lane today. A dash adds its lane only once its next board passes R0 with the charm in place.
 - **Swing:** `Pendulum` drives the swing from `lateral_g` and `longitudinal_g`.
 - **Host side:** `Pendant` is what a host runs next to the active cluster.
 - **CH2 gate:** `swept_hull` and `check_lanes`.

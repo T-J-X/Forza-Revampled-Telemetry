@@ -1,0 +1,27 @@
+# ComfyUI look test for the night-sky plate: same graph as asset-forge's sdxl::build (base + refiner), 1536x640, no upscale yet.
+import json, urllib.request, time, sys, os, uuid
+B='http://127.0.0.1:8188'; out=os.path.join(os.path.dirname(os.path.abspath(__file__)),'sky'); t0=time.time()
+def post(p,d):
+    r=urllib.request.urlopen(urllib.request.Request(B+p,json.dumps(d).encode(),{'Content-Type':'application/json'}),timeout=60).read(); return json.loads(r) if r else {}
+def get(p): return urllib.request.urlopen(B+p,timeout=60).read()
+NEG="aurora curtains, milky way core, galaxy, nebula, mountains, trees, landscape, ground, silhouette, people, moon, planet, clouds, text, watermark, logo, frame, border, lens flare, big glowing stars, star spikes, bokeh, cartoon, painting, oversaturated, bright"
+P={'a':"long exposure astrophotograph of a clear polar night sky, thousands of tiny pinpoint stars of different brightness, soft green airglow bands low at the bottom fading into deep blue black above, very dark, natural, 14mm lens, underexposed",
+   'b':"deep black arctic winter night sky with faint fine stars, smooth diffuse teal airglow gradient rising from the bottom edge, thin high haze, subtle violet tint at the top, underexposed astrophotography, clean sensor"}
+def graph(p,seed,W=1536,H=640,steps=32,cfg=5.5,sw=25):
+    return {"1":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":"sd_xl_base_1.0.safetensors"}},"2":{"class_type":"CLIPTextEncode","inputs":{"text":p,"clip":["1",1]}},"3":{"class_type":"CLIPTextEncode","inputs":{"text":NEG,"clip":["1",1]}},
+    "4":{"class_type":"EmptyLatentImage","inputs":{"width":W,"height":H,"batch_size":1}},"5":{"class_type":"KSamplerAdvanced","inputs":{"model":["1",0],"add_noise":"enable","noise_seed":seed,"steps":steps,"cfg":cfg,"sampler_name":"dpmpp_2m","scheduler":"karras","positive":["2",0],"negative":["3",0],"latent_image":["4",0],"start_at_step":0,"end_at_step":10000,"return_with_leftover_noise":"disable"}},
+    "6":{"class_type":"VAEDecodeTiled","inputs":{"samples":["5",0],"vae":["1",2],"tile_size":512,"overlap":64,"temporal_size":64,"temporal_overlap":8}},"7":{"class_type":"SaveImage","inputs":{"images":["6",0],"filename_prefix":"aurora_veil_sky"}}}
+if __name__=='__main__':
+    try: get('/system_stats')
+    except Exception as e: print('[sky] ComfyUI not answering:',e); sys.exit(1)
+    for name,seed in (('a',32011),('a',32012),('a',32013),('b',32021),('b',32022),('b',32023)):
+        r=post('/prompt',{"prompt":graph(P[name],seed),"client_id":uuid.uuid4().hex}); i=r['prompt_id']
+        while True:
+            time.sleep(.7); h=json.loads(get('/history/'+i))
+            if i in h: break
+            if time.time()-t0>200: print('[sky] timeout'); sys.exit(1)
+        if h[i].get('status',{}).get('status_str')=='error': print('[sky] failed',str(h[i]['status'])[:400]); sys.exit(1)
+        for n in h[i]['outputs'].values():
+            for im in n.get('images',[]): open(os.path.join(out,f'{name}_{seed}.png'),'wb').write(get('/view?filename=%s&subfolder=%s&type=%s'%(im['filename'],im['subfolder'],im['type'])))
+        print('[sky]',name,seed,round(time.time()-t0,1),'s',flush=True)
+    post('/free',{"unload_models":True,"free_memory":True})

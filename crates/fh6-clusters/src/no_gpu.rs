@@ -20,6 +20,8 @@ use std::task::{Context, Poll, Waker};
 
 /// `EngineMaxRpm` of the review car.
 const LIMITER_RPM: f32 = 8700.0;
+/// The longest step the host hands a dash (`fh6_osd::dyno::MAX_STEP`), so also the first after a pause.
+const GAP_DT: f32 = 0.1;
 
 fn block_on<F: Future>(f: F) -> F::Output {
     let mut f = pin!(f);
@@ -41,7 +43,22 @@ pub(crate) fn drive_held<C: Cluster>(
     style: LimiterStyle,
     probe: impl FnMut(u32, &C, &Palette),
 ) {
-    let packets = (0..HELD_SEQUENCE_FRAMES).map(|i| held_sequence_frame(i, LIMITER_RPM));
+    drive_held_with_a_gap(theme, make, style, None, probe);
+}
+
+/// [`drive_held`] with the dash hidden before frame `gap` (a pause menu): that frame's step is as long as
+/// the host makes the first one after a pause.
+pub(crate) fn drive_held_with_a_gap<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    style: LimiterStyle,
+    gap: Option<u32>,
+    probe: impl FnMut(u32, &C, &Palette),
+) {
+    let packets = (0..HELD_SEQUENCE_FRAMES).map(|i| {
+        let dt = if gap == Some(i) { GAP_DT } else { SEQUENCE_DT };
+        (held_sequence_frame(i, LIMITER_RPM), dt)
+    });
     drive(theme, make, style, None, Driver::new(), packets, probe);
 }
 
@@ -53,7 +70,7 @@ pub(crate) fn drive_bounce<C: Cluster>(
     style: LimiterStyle,
     probe: impl FnMut(u32, &C, &Palette),
 ) {
-    let packets = (0..REVS_BOUNCE_FRAMES).map(revs_bounce_frame);
+    let packets = (0..REVS_BOUNCE_FRAMES).map(|i| (revs_bounce_frame(i), SEQUENCE_DT));
     drive(theme, make, style, None, Driver::with_revs(revs_car()), packets, probe);
 }
 
@@ -72,7 +89,10 @@ pub(crate) fn drive_bounce_to_its_end<C: Cluster>(
         gear: top.gear,
         ..revs_bounce_frame(i)
     });
-    let packets = (0..REVS_BOUNCE_FRAMES).map(revs_bounce_frame).chain(lift);
+    let packets = (0..REVS_BOUNCE_FRAMES)
+        .map(revs_bounce_frame)
+        .chain(lift)
+        .map(|packet| (packet, SEQUENCE_DT));
     let driver = Driver::with_revs(revs_car());
     drive(theme, make, LimiterStyle::Strobe, palette, driver, packets, probe);
 }
@@ -85,7 +105,7 @@ fn drive<C: Cluster>(
     style: LimiterStyle,
     palette: Option<Palette>,
     mut driver: Driver,
-    packets: impl Iterator<Item = FH6TelemetryData>,
+    packets: impl Iterator<Item = (FH6TelemetryData, f32)>,
     mut probe: impl FnMut(u32, &C, &Palette),
 ) {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -113,8 +133,8 @@ fn drive<C: Cluster>(
         view: View::Cockpit,
         limiter_style: style,
     };
-    for (i, packet) in (0..).zip(packets) {
-        driver.step(&mut dash, &packet, &ctx, SEQUENCE_DT);
+    for (i, (packet, dt)) in (0..).zip(packets) {
+        driver.step(&mut dash, &packet, &ctx, dt);
         probe(i, &dash, &palette);
     }
 }
@@ -181,6 +201,10 @@ pub(crate) fn assert_follows_the_limiter_style<C: Cluster>(
 /// `lights` changes at all; the breath runs on from the first limiter frame: no light goes dark or
 /// jumps (rev-limiter spec, the note under RL13). In Strobe the light between two bounces is the
 /// steady light of the shift point, never a build-up colour.
+#[allow(
+    dead_code,
+    reason = "the shipped dashes have a limiter look of its own; dashes in the making call it"
+)]
 pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
     theme: ClusterTheme,
     make: impl Fn(&mut Setup<'_>) -> C,
@@ -251,7 +275,7 @@ pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
 }
 
 /// The limiter look of a lamp strip ([`LimiterLamps`]), through an engine's bounces off the limiter
-/// (3, 5 and 8%; [`revs_bounce_frame`]) in all three styles. `shift` is a lamp of the strip that is
+/// (3, 5 and 8%, and 5% in the top gear; [`revs_bounce_frame`]) in all three styles. `shift` is a lamp of the strip that is
 /// lit at the shift point. Up to the limiter the core is dark; from the limiter's first frame the
 /// strip is red and nothing changes it, and the core is the one light that moves: lit first and
 /// then whole on or off in Strobe, never dark and never jumping in Breath, still in Steady. Once
@@ -263,6 +287,8 @@ pub(crate) fn assert_strip_on_the_limiter<C: Cluster>(
     shift: impl Fn(&C, &Palette) -> Option<Color>,
 ) {
     let bounces = REVS_BOUNCE_PHASES[0].start..REVS_BOUNCE_PHASES[2].end;
+    let top_gear = &REVS_BOUNCE_PHASES[4];
+    assert!(top_gear.name.starts_with("top_gear"), "{}", top_gear.name);
     for style in [LimiterStyle::Strobe, LimiterStyle::Breath, LimiterStyle::Steady] {
         let (mut last, mut seen, mut dark, mut lit_at_shift) = (None::<f32>, 0_u32, 0_u32, false);
         drive_bounce(theme, &make, style, |i, dash, pal| {
@@ -273,21 +299,25 @@ pub(crate) fn assert_strip_on_the_limiter<C: Cluster>(
                     "{theme}: {style}, frame {i}: red after the lift"
                 );
             }
-            if i >= bounces.end {
+            if i >= bounces.end && i < top_gear.start && !now.held() {
+                // Lifted, or on the way up in the top gear: the next limiter frame is a first one.
+                last = None;
                 return;
             }
             let Some(before) = last else {
                 // Not on the limiter yet: the shift's own steady lamp, the core dark.
                 if !now.held() {
                     assert_eq!(light, 0.0, "{theme}: {style}, frame {i}: a core before the limiter");
-                    lit_at_shift = shift(dash, pal).is_some_and(|c| c.luminance() * c.a > 0.0);
+                    if i < bounces.end {
+                        lit_at_shift = shift(dash, pal).is_some_and(|c| c.luminance() * c.a > 0.0);
+                    }
                     return;
                 }
                 assert_eq!(
                     light, 1.0,
                     "{theme}: {style}, frame {i}: the first limiter frame is lit"
                 );
-                (last, seen) = (Some(light), 1);
+                (last, seen) = (Some(light), seen + 1);
                 return;
             };
             assert!(
@@ -307,7 +337,7 @@ pub(crate) fn assert_strip_on_the_limiter<C: Cluster>(
             (last, seen) = (Some(light), seen + 1);
         });
         assert!(
-            seen > 60 && lit_at_shift,
+            seen > 100 && lit_at_shift,
             "{theme}: {style}: {seen} frames, lit at the shift {lit_at_shift}"
         );
         assert_eq!(

@@ -116,6 +116,7 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
+| Sim Pit Wall | full-throttle pull, upshift | `throttle` (the power curve is learned at full throttle, and shows once three rpm bands are known). It also draws the curve and the landing marker, so the warm-frame allocation gate runs those paths. |
 
 Every other dash's inputs are reachable in the common scenarios.
 
@@ -141,11 +142,11 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `GlyphDotMatrix` | Glyph Dot Matrix | `rpm`, `max_rpm`, `gear`, `speed` |
 | `PorscheAnalog` | Porsche Analog | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `PaganiHorologerie` | Pagani Horologerie | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BugattiTourbillon` | Bugatti Tourbillon | `rpm`, `max_rpm`, `gear`, `speed` |
+| `BugattiTourbillon` | Bugatti Tourbillon | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `power`, `boost`, `tyre_temp`, `fuel` |
 | `LfaV10Nurburgring` | LFA V10 Nürburgring | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KoenigseggGyro` | Koenigsegg Gyro | `rpm`, `max_rpm`, `gear`, `speed` |
 | `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `tyre_temp`, `fuel`, `race_progress` |
-| `ValkyrieLmp1` | Valkyrie LMP1 | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
+| `ValkyrieLmp1` | Valkyrie LMP1 | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
 | `Gt7ModularTripod` | GT7 Modular Tripod | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TeslaAdas` | Tesla ADAS | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `rumble_strip`, `puddle`, `tyre_combined_slip`, `race_progress`, `driving_line` |
 | `WindshieldHud` | Windshield HUD | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -160,7 +161,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `AeroPlasmaBlade` | Aero Plasma Blade | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ShibuyaChromaticPrisma` | Shibuya Chromatic Prisma | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KineticLiquidMetal` | Kinetic Liquid Metal | `rpm`, `max_rpm`, `gear`, `speed` |
-| `CymaticResonanceField` | Cymatic Resonance Field | `rpm`, `max_rpm`, `gear`, `speed` |
+| `CymaticResonanceField` | Cymatic Resonance Field | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat` |
 | `ChronoMultiverse` | Chrono Multiverse | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LumenEtch` | Lumen Etch | `rpm`, `max_rpm`, `gear`, `speed` |
 | `VernierLoupe` | Vernier Loupe | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -197,7 +198,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `SuminagashiMarble` | Suminagashi Marble | `rpm`, `max_rpm`, `gear`, `speed` |
 | `T50Floodlit` | T.50 Floodlit | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HakosukaS20` | Hakosuka S20 | `rpm`, `max_rpm`, `gear`, `speed` |
-| `SimPitWall` | Sim Pit Wall | `rpm`, `max_rpm`, `gear`, `speed` |
+| `SimPitWall` | Sim Pit Wall | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `clutch`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `KaleidoscopeMirror` | Kaleidoscope Mirror | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RevueltoCorsa` | Revuelto Corsa | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ZNismoSport` | Z Nismo Sport | `rpm`, `max_rpm`, `gear`, `speed` |

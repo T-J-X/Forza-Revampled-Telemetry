@@ -13,6 +13,7 @@ mod support;
 // `instruments_<family>_detail_{top,bottom}.png` (redline and drift at 1:1 4K pixels).
 
 use fh6_clusters::common::gball::GBall;
+use fh6_clusters::common::hero_gear::HeroGear;
 use fh6_clusters::common::race::{
     abs_condition, rev_condition, tc_condition, tyre_condition, AlarmColumn, AlarmLamp, AlarmSide, DataTile,
     TileFormat, TileFrame,
@@ -24,8 +25,8 @@ use fh6_clusters::review::STATES;
 use fh6_core::AppConfig;
 use fh6_kit::testing::RgbaImage;
 use fh6_kit::{
-    vec2, Align, FontId, FontRole, Gradient, Layout, Painter, Palette, Rect, Shape, SignalSmoother, TextStyle, Tokens,
-    VAlign, Vec2,
+    vec2, Align, FontId, FontRole, Gear, Gradient, Layout, Painter, Palette, Rect, Shape, SignalSmoother, TextStyle,
+    Tokens, VAlign, Vec2,
 };
 
 /// Frames each state is settled for.
@@ -529,6 +530,38 @@ fn check_pixels(img: &RgbaImage, tokens: &Tokens, family: &str) {
     );
     let (n, _) = lit_local(img, row_lamp(cruise_x, 3.0));
     assert!(n == 0, "{family}: cruise LIM unlit ({n} px)");
+}
+
+/// A new gear is drawn whole and in its place on the frame of the change: that picture and the one
+/// a second later are the same, up, down and into the tenth.
+#[test]
+fn a_new_gear_is_drawn_the_same_on_its_first_frame_as_at_rest() {
+    let tokens = Tokens::default();
+    let palette = Palette::family(&tokens, "raceDash");
+    let layout = support::shot_layout();
+    let mut gpu = support::gpu();
+    for (from, to) in [(3, 4), (4, 3), (9, 10), (10, 9), (1, 0)] {
+        let mut gear = HeroGear::new(&tokens);
+        gear.snap(Gear::from_raw(from));
+        let mut draw = |gear: &HeroGear| {
+            gpu.render(&layout, |p, _| {
+                let font = p.fonts().role(FontRole::Display);
+                gear.draw(p, vec2(0.0, GEAR_Y), font, GEAR_CAP, &palette);
+            })
+        };
+        let before = draw(&gear);
+        gear.update(Gear::from_raw(to), 0.0, 1.0 / 60.0);
+        let first = draw(&gear);
+        for _ in 0..60 {
+            gear.update(Gear::from_raw(to), 0.0, 1.0 / 60.0);
+        }
+        let rest = draw(&gear);
+        assert!(before.pixels != first.pixels, "{from} to {to}: nothing changed");
+        assert!(
+            first.pixels == rest.pixels,
+            "{from} to {to}: the first frame is not at rest"
+        );
+    }
 }
 
 #[test]

@@ -861,10 +861,28 @@ pub const SOFT_SIGMA: f32 = 16.0;
 /// the outline 0.6% is left of what lies under it, and of a dial, which lies further in, next to
 /// nothing.
 pub const SOFT_REACH: f32 = 2.5 * SOFT_SIGMA;
+/// Softness of its edge over a display that is only dimmed, in a car whose own outline is known
+/// ([`ScrimFit::learned`]): it ends at that outline, so that no smudge lies on a light cowl
+/// (Lead · Design, 2026-12-22).
+pub const DIM_SIGMA: f32 = 5.0;
+/// How far inside the outline the dimming is half gone there, where the outline keeps its margin of
+/// 24 px round the dials ([`ScrimFit::margin`]).
+pub const DIM_INSET: f32 = 10.0;
+/// How far past the dials it is half gone at the least, whatever that margin is: it is whole again
+/// over them.
+pub const DIM_ROUND: f32 = 14.0;
+/// How much further down than the outline it goes there: the lower frame of the car's display can
+/// shine under a dash (the Alpine's, whose light rim lies up to 40 px below the plate).
+pub const DIM_BELOW: f32 = 72.0;
+/// The least radius of its corners there, where the outline goes round a whole binnacle under its
+/// lip. A binnacle's hood is arched: on a light cowl the corners of the outline itself stood out
+/// like ears (Lead · Design, 2026-12-23).
+pub const DIM_CORNER: f32 = 120.0;
 
 /// The whole of [`ScrimStyle::SoftShadow`]: the plate in black with a soft edge, its arched lip
-/// included, opaque at the fit's opacity over every factory dial. `None` for the other styles and
-/// when nothing shows.
+/// included, opaque at the fit's opacity over every factory dial. Below full strength it ends at the
+/// outline of a car that has its own ([`DIM_SIGMA`]). `None` for the other styles and when nothing
+/// shows.
 #[must_use]
 pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Option<Pool> {
     if fit.style != ScrimStyle::SoftShadow || !fit.visible() {
@@ -888,12 +906,22 @@ pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Option<Pool> {
         let (x, y) = fit.to_local((x, y));
         layout.to_target(vec2(x, y))
     };
-    let g = SOFT_REACH;
+    let (sigma, g, below, least) = if fit.opacity < 1.0 && fit.learned {
+        (
+            DIM_SIGMA,
+            -DIM_INSET.min(fit.margin - DIM_ROUND),
+            DIM_BELOW,
+            // Round the dials alone a corner can be a display's own.
+            if lip.is_some() { DIM_CORNER } else { 0.0 },
+        )
+    } else {
+        (SOFT_SIGMA, SOFT_REACH, 0.0, 0.0)
+    };
     Some(Pool::Arched {
-        rect: Rect::from_points(at(x0 - g, y0 - g), at(x1 + g, y1 + g)),
-        radius: (corner + g) * k,
+        rect: Rect::from_points(at(x0 - g, y0 - g), at(x1 + g, y1 + g + below)),
+        radius: (corner + g).max(least) * k,
         rise: rise * k,
-        sigma: SOFT_SIGMA * k,
+        sigma: sigma * k,
         alpha: fit.opacity,
     })
 }
@@ -1042,7 +1070,7 @@ mod tests {
     use crate::cluster::View;
     use fh6_core::binnacle::{DashFace, CARBON_ROUND_PX};
     use fh6_core::fit::{speed_zoom, FitView, SCREEN_CENTRE};
-    use fh6_core::stencil::{fill_half, MEASURED_CARS};
+    use fh6_core::stencil::{fill_half, LIP_RISE, MEASURED_CARS};
 
     #[test]
     fn the_plate_face_never_repeats_inside_a_wide_plate() {
@@ -1390,6 +1418,50 @@ mod tests {
     }
 
     #[test]
+    fn no_dial_of_a_measured_car_shows_beside_the_dimming() {
+        for (car, dials, recess) in MEASURED_CARS {
+            let learned = Stencil::from_shapes(&dials[..1]).binnacle_fill(fill_half(car), recess);
+            let learned = learned.expect("a round rev counter");
+            for margin in [0.0, 12.0, 24.0, 60.0] {
+                let cfg = AppConfig {
+                    oem_dash_style: ScrimStyle::SoftShadow,
+                    oem_dash_opaque_pct: 70,
+                    oem_gauge_shapes: learned,
+                    oem_gauge_margin_px: margin,
+                    ..AppConfig::default()
+                };
+                for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
+                    let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, target);
+                    let (px, dx) = ref_to_target(target);
+                    for mph in [0.0, 60.0, 130.0, 261.0] {
+                        let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base).at_speed(mph, &cfg);
+                        let black = soft_plate(&fit, &base).expect("a pool");
+                        let zoom = speed_zoom(mph, cfg.wheel_less_cockpit_fov);
+                        // The box measured round the Skyline's warning lamps has an empty corner:
+                        // their panel ends on a slant there.
+                        let empty = |(x, y): (f32, f32), z: f32| {
+                            let (cx, cy) = SCREEN_CENTRE;
+                            let (x, y) = (cx + (x - cx) / z, cy + (y - cy) / z);
+                            car.contains("Skyline") && x > 2637.0 + 0.45 * (y - 1675.0)
+                        };
+                        for at in dial_points(dials, zoom) {
+                            if empty(at, 1.0) || empty(at, zoom) {
+                                continue;
+                            }
+                            let whole = black.alpha_at(vec2(at.0 * px + dx, at.1 * px)) / fit.opacity;
+                            // Less than all of it only at the rim of a box, which is measured to 6 px.
+                            assert!(
+                                whole > 0.9,
+                                "{car}, margin {margin}, {mph} mph, {target:?}: {at:?} is {whole} covered"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn only_the_soft_shadow_is_drawn_as_a_pool() {
         let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
         let count = |cfg: &AppConfig, view| {
@@ -1450,6 +1522,68 @@ mod tests {
         assert!(covered(left - SOFT_REACH - 3.0 * SOFT_SIGMA, y) < 0.002, "gone");
     }
 
+    /// The point on `ray` from the middle of the plate of `fit` that lies `far` px outside its
+    /// outline (negative inside).
+    fn off_the_outline(fit: &ScrimFit, ray: Vec2, far: f32) -> Vec2 {
+        let (x0, y0, x1, y1) = fit.stencil.bounds().expect("a plate");
+        let middle = vec2(0.5 * (x0 + x1), 0.5 * (y0 + y1));
+        let (mut near, mut out) = (0.0, 2.0 * (x1 - x0));
+        for _ in 0..40 {
+            let q = middle + ray * (0.5 * (near + out));
+            if fit.stencil.distance(q.x, q.y) < far {
+                near = 0.5 * (near + out);
+            } else {
+                out = 0.5 * (near + out);
+            }
+        }
+        middle + ray * near
+    }
+
+    #[test]
+    fn the_dimming_is_whole_over_every_dial_and_ends_at_a_known_outline() {
+        // Gone just past the outline the scrim has learned, the foot apart; soft round the board of
+        // a car with no fit.
+        for (shapes, end, below, corner) in [
+            (Stencil::reference_plate(), 8.0, DIM_BELOW, DIM_CORNER),
+            (Stencil::EMPTY, SOFT_REACH + 3.0 * SOFT_SIGMA, 0.0, 0.0),
+        ] {
+            let cfg = AppConfig {
+                oem_dash_style: ScrimStyle::SoftShadow,
+                oem_dash_opaque_pct: 70,
+                oem_gauge_shapes: shapes,
+                ..AppConfig::default()
+            };
+            let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
+            let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base);
+            let black = soft_plate(&fit, &base).expect("a pool");
+            let (x0, top, x1, foot) = fit.stencil.bounds().expect("a plate");
+            for i in 0..90 {
+                let ray = Vec2::from_angle(deg(4.0 * i as f32));
+                let dial = off_the_outline(&fit, ray, -cfg.oem_gauge_margin_px);
+                // Its corners are rounder than the outline's, and its arc starts further in: the
+                // test before this one looks at the dials there.
+                let round = foot - dial.y < corner && (dial.x - x0).min(x1 - dial.x) < corner;
+                if !(round || corner > 0.0 && dial.y < top + LIP_RISE + corner) {
+                    let dial = black.alpha_at(dial);
+                    assert!(dial > 0.99 * fit.opacity, "{} degrees: {dial}", 4 * i);
+                }
+                // Beside its lower corners the black goes on down to a foot of its own.
+                let past = off_the_outline(&fit, ray, end);
+                if past.y < foot - 100.0 {
+                    let past = black.alpha_at(past);
+                    assert!(past < 0.01, "{} degrees: {past}", 4 * i);
+                }
+            }
+            let under = |y: f32| black.alpha_at(vec2(0.5 * (x0 + x1), y));
+            assert!(under(top + cfg.oem_gauge_margin_px) > 0.99 * fit.opacity, "the top");
+            assert!(
+                under(foot + 0.5 * below - DIM_INSET) > 0.99 * fit.opacity,
+                "the lower frame"
+            );
+            assert!(under(foot + below + end) < 0.01, "{}", under(foot + below + end));
+        }
+    }
+
     #[test]
     fn the_soft_shadow_fades_at_the_same_distance_all_round_the_plate() {
         // A fitted car's plate, the board of a car with no fit, and each round a large dash. On a
@@ -1464,20 +1598,9 @@ mod tests {
             let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base);
             for fit in [fit, fit.holding(base.plate_box(&LARGEST, CARBON_ROUND_PX))] {
                 let black = soft_plate(&fit, &base).expect("a pool");
-                let (x0, y0, x1, y1) = fit.stencil.bounds().expect("a plate");
-                let middle = vec2(0.5 * (x0 + x1), 0.5 * (y0 + y1));
                 for i in 0..90 {
                     let ray = Vec2::from_angle(deg(4.0 * i as f32));
-                    let (mut near, mut far) = (0.0, 2.0 * (x1 - x0));
-                    for _ in 0..40 {
-                        let q = middle + ray * (0.5 * (near + far));
-                        if fit.stencil.distance(q.x, q.y) < SOFT_REACH {
-                            near = 0.5 * (near + far);
-                        } else {
-                            far = 0.5 * (near + far);
-                        }
-                    }
-                    let a = black.alpha_at(middle + ray * near);
+                    let a = black.alpha_at(off_the_outline(&fit, ray, SOFT_REACH));
                     assert!((a - 0.5).abs() < 0.01, "{} degrees round {fit:?}: {a}", 4 * i);
                 }
             }

@@ -81,22 +81,22 @@ Random and custom palettes stay allowed. Our reading: map every palette colour i
 
 ## 2. Reference photos
 
-| # | What it shows | Direct image URL | Source page |
-|---|---|---|---|
-| 1 | Out Run upright cabinet, monitor and bezel in the cabinet | https://upload.wikimedia.org/wikipedia/commons/1/1e/Outrun.jpg | https://commons.wikimedia.org/wiki/File:Outrun.jpg |
-| 2 | Out Run sit-down deluxe cabinet | https://upload.wikimedia.org/wikipedia/commons/c/cf/Outrun-sit-down-cabinet.jpg | https://commons.wikimedia.org/wiki/Category:Out_Run_(arcade_racing_game) |
-| 3 | Out Run image (555 x 496; step 1 checks whether it is the screen) | https://upload.wikimedia.org/wikipedia/commons/d/d6/Out_Run.jpg | same category |
-| 4 | Toyota Electro Multivision, Soarer 3000 GT-Limited | https://global.toyota/en/download/8200182 | https://global.toyota/en/detail/7790394 |
-| 5 | The Electro Multivision system sheet | https://global.toyota/en/download/8200186 | same release |
-| 6 | Slot array (TV) against dot array (PC) at one magnification | https://upload.wikimedia.org/wikipedia/commons/0/04/CRT_pixel_array.jpg | https://commons.wikimedia.org/wiki/File:CRT_pixel_array.jpg |
-| 7 | Shadow-mask close-up with a cursor | https://upload.wikimedia.org/wikipedia/commons/8/8d/Shadow_mask_closeup_cursor.jpg | https://commons.wikimedia.org/wiki/File:Shadow_mask_closeup_cursor.jpg |
-| 8 | CRT phosphor close-up | https://upload.wikimedia.org/wikipedia/commons/9/9f/CRT_screen._closeup.jpg | https://commons.wikimedia.org/wiki/File:CRT_screen._closeup.jpg |
-| 9 | Spectra of P22 red, green and blue (figure on the page) | https://upload.wikimedia.org/wikipedia/commons/2/29/CRT_phosphors.png | https://en.wikipedia.org/wiki/Phosphor |
-| 10 | Battlezone cabinet, small | https://upload.wikimedia.org/wikipedia/commons/b/bb/Atari-bz-arcade.jpg | https://commons.wikimedia.org/wiki/Category:Battlezone |
-| 11 | Battlezone at the Musee Mecanique | https://upload.wikimedia.org/wikipedia/commons/4/48/Mus%C3%A9e_M%C3%A9canique_205.JPG | same category |
-| 12 | 1987 Corvette C4 LCD dashboard | https://upload.wikimedia.org/wikipedia/commons/6/63/MMWA_1987_Chevrolet_Corvette-Dashboard.jpg | https://commons.wikimedia.org/wiki/File:MMWA_1987_Chevrolet_Corvette-Dashboard.jpg |
-| 13 | Lagonda interior (binnacle shape; check which series) | https://upload.wikimedia.org/wikipedia/commons/a/a1/AstonMartinLagonda-interior.jpg | https://commons.wikimedia.org/wiki/File:AstonMartinLagonda-interior.jpg |
-| 14 | Subaru XT Turbo, 300ZX Z31, Renault 11 and Riviera GCC dashes (article photos) | page only | https://www.hagerty.co.uk/articles/12-favourite-retro-digital-dashboards-volume-one/ |
+| # | What it shows | Direct image URL | Source page | Saved |
+|---|---|---|---|---|
+| 1 | Out Run upright cabinet, monitor and bezel in the cabinet | https://upload.wikimedia.org/wikipedia/commons/1/1e/Outrun.jpg | https://commons.wikimedia.org/wiki/File:Outrun.jpg | `D:\FH6\dashes\synthwave_outrun\references\ref_01_out_run_upright_cabinet.jpg` |
+| 2 | Out Run sit-down deluxe cabinet | https://upload.wikimedia.org/wikipedia/commons/c/cf/Outrun-sit-down-cabinet.jpg | https://commons.wikimedia.org/wiki/Category:Out_Run_(arcade_racing_game) | `D:\FH6\dashes\synthwave_outrun\references\ref_02_out_run_sit_down.jpg` |
+| 3 | Out Run image (555 x 496; step 1 checks whether it is the screen) | https://upload.wikimedia.org/wikipedia/commons/d/d6/Out_Run.jpg | same category | `D:\FH6\dashes\synthwave_outrun\references\ref_03_out_run_image_555.jpg` |
+| 4 | Toyota Electro Multivision, Soarer 3000 GT-Limited | https://global.toyota/en/download/8200182 | https://global.toyota/en/detail/7790394 | `D:\FH6\dashes\synthwave_outrun\references\ref_04_electro_multivision_cockpit_1985.jpg` |
+| 5 | The Electro Multivision system sheet | https://global.toyota/en/download/8200186 | same release | `D:\FH6\dashes\synthwave_outrun\references\ref_05_electro_multivision_system_sheet.jpg` |
+| 6 | Slot array (TV) against dot array (PC) at one magnification | https://upload.wikimedia.org/wikipedia/commons/0/04/CRT_pixel_array.jpg | https://commons.wikimedia.org/wiki/File:CRT_pixel_array.jpg | `D:\FH6\dashes\synthwave_outrun\references\ref_06_tv_slot_array_against.jpg` |
+| 7 | Shadow-mask close-up with a cursor | https://upload.wikimedia.org/wikipedia/commons/8/8d/Shadow_mask_closeup_cursor.jpg | https://commons.wikimedia.org/wiki/File:Shadow_mask_closeup_cursor.jpg | `D:\FH6\dashes\synthwave_outrun\references\ref_07_shadow_mask_close_up.jpg` |
+| 8 | CRT phosphor close-up | https://upload.wikimedia.org/wikipedia/commons/9/9f/CRT_screen._closeup.jpg | https://commons.wikimedia.org/wiki/File:CRT_screen._closeup.jpg | `D:\FH6\dashes\synthwave_outrun\references\ref_08_crt_phosphor_close_up.jpg` |
+| 9 | Spectra of P22 red, green and blue (figure on the page) | https://upload.wikimedia.org/wikipedia/commons/2/29/CRT_phosphors.png | https://en.wikipedia.org/wiki/Phosphor | `D:\FH6\dashes\synthwave_outrun\references\ref_09_spectra_p22_red_green.png` |
+| 10 | Battlezone cabinet, small | https://upload.wikimedia.org/wikipedia/commons/b/bb/Atari-bz-arcade.jpg | https://commons.wikimedia.org/wiki/Category:Battlezone | `D:\FH6\dashes\synthwave_outrun\references\ref_10_battlezone_cabinet_small.jpg` |
+| 11 | Battlezone at the Musee Mecanique | https://upload.wikimedia.org/wikipedia/commons/4/48/Mus%C3%A9e_M%C3%A9canique_205.JPG | same category | `D:\FH6\dashes\synthwave_outrun\references\ref_11_battlezone_musee_mecanique.jpg` |
+| 12 | 1987 Corvette C4 LCD dashboard | https://upload.wikimedia.org/wikipedia/commons/6/63/MMWA_1987_Chevrolet_Corvette-Dashboard.jpg | https://commons.wikimedia.org/wiki/File:MMWA_1987_Chevrolet_Corvette-Dashboard.jpg | `D:\FH6\dashes\synthwave_outrun\references\ref_12_1987_corvette_c4_lcd.jpg` |
+| 13 | Lagonda interior (binnacle shape; check which series) | https://upload.wikimedia.org/wikipedia/commons/a/a1/AstonMartinLagonda-interior.jpg | https://commons.wikimedia.org/wiki/File:AstonMartinLagonda-interior.jpg | `D:\FH6\dashes\synthwave_outrun\references\ref_13_aston_martin_lagonda_interior.jpg` |
+| 14 | Subaru XT Turbo, 300ZX Z31, Renault 11 and Riviera GCC dashes (article photos) | page only | https://www.hagerty.co.uk/articles/12-favourite-retro-digital-dashboards-volume-one/ | not saved (page only, no image URLs) |
 
 Commons URLs are built from the MD5 of the file name (**Computed**); the PC fetches each and drops any that 404. Drive `references` folder: https://drive.google.com/drive/folders/1Mbz05rTg0sT2wxTOWsjwoID9xZdMas1A (with `SOURCES.md`; no image bytes saved from here).
 
@@ -251,3 +251,120 @@ Layout-dependent and not gaps: the tube bezel and hood shape (sized by the board
 **Photos:** the Commons and Toyota links in section 2.
 
 **Repo:** `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row, Retro wish), `docs/design/families/sci-fi.md`, `crates/fh6-clusters/src/clusters/retro_cyber/RESEARCH.md`, `crates/fh6-clusters/src/clusters/glyph_dot_matrix/RESEARCH.md`, `assets/ASSETS.md` (scifi rows), PR #18 `tools/asset-forge/src/prebuild/kits.rs` and `PREBUILD.md`, `docs/TELEMETRY_USAGE_MATRIX.md`.
+
+## 11. Research-ahead (orch-retro, 2026-12-01)
+
+Written by the research-ahead pass before the dash thread starts. It checks sections 1 to 10, adds the photos, the 5-golden notes, the reuse gate, the sibling separation and a proposed board layout. Same labels as above (**Cited**, **Computed**, **Our reading**). Findings and yes/no only.
+
+### 11.1 What was checked, and what changed
+
+Re-read on 2026-12-01: the Toyota 1985 release (H1), Cannonball `ohud.cpp` (B5 to B9), the Wikipedia Out Run page (B1 to B3, image list), Jalopnik "Toyota Put A TV In Your Dash Back In 1985", Toyota's three 1985 press images, and Wikimedia Commons (search and file pages). Not re-read today, so they stand as Cited on 2026-11-28 only: Margolin, Jankowiak, Duffey's gist, US 4,310,784, the CRT Database, the Wikipedia Phosphor and Vector monitor pages, PixelatedArcade, Hagerty UK.
+
+Corrections and additions:
+
+1. **Out Run's own picture is daylight, not a night sunset.** The stage-1 capture (ref_15) shows a blue sky with white cumulus, a beach, palms and a grey road (**Cited**, ref_15). The magenta sunset, chrome type and wire grid are the later synthwave poster grammar named in the brief's references, not the 1986 game. **Our reading:** the dash keeps the brief's night horizon as its concept, and takes from Out Run only what is really there: the low horizon, the corner HUD (rev cells and speed digits) and the raster tube. Section 1.1's "night-drive horizon in Out Run's grammar" should be read that way.
+2. **B9 confirmed (HUD position).** The speed and rev bar sit in the bottom-left corner, the rev bar on the bottom text row under the speed; TIME, SCORE and LAP run along the top; STAGE sits bottom right (**Cited**, ref_15). The "unconfirmed" in B9 is closed.
+3. **B5 and B6 refined.** Re-read: the loop runs i = 0 to 0x13 and advances the tile address only on odd i, so 10 tiles carry 20 cells (**Cited**, `ohud.cpp`). In cells: 10 white (i 0 to 9), 4 green (10 to 13), 6 red (14 to 19) (**Computed**). The screen capture shows the cells as separate small boxes, 10 pale, 4 green, then red (**Cited**, ref_15 and ref_19). B6's "5 white, 2 green, 3 red tiles" is the same thing counted in tiles; the build should count cells.
+4. **HUD colours sampled** from ref_15 (a capture downscaled from 320 x 224 to 377 x 263, so edges are blended and every hex is approximate, **Our reading** on accuracy): speed digits red `#FB2808` with a black drop shadow, blocky segment-like shapes; "km/h" orange `#FBBA59`, italic; white cells `#D3E3F3` / `#C3D3E3`; green cells `#92E3B2` / `#A2F3C3`; the first red cell reads pink `#E3B2C3` in the downscale (the hardware RED palette value is unconfirmed).
+5. **H1 size.** Toyota's release says "Type 6 cathode ray tube" and gives no size (**Cited**, Toyota). Jalopnik gives a 6-inch (152 mm) CRT, a ¥200,000 option on the automatic 3.0GT-Limited, TV only with the parking brake on and the lever in P or N (**Cited**, Jalopnik).
+6. **What the Electro Multivision really drew** (**Cited**, ref_04 and ref_05, Toyota's 1985 system sheet, black-and-white press images): the CRT is the left window of a two-window binnacle; the right window is a separate digital panel with large segment speed digits ("98 km/h"), a 10-step fuel bar and a temperature bar, a twin-trip odometer strip under it and a strip of warning symbols at the foot. CRT page 1: "TACH" with the rpm as a number, a rising staircase bar on a square grid scaled 0 to 8 x1000, a vertical P R N D 2 L column with the selected letter boxed, and TEMS and ECT mode labels on a bottom row. Page 2: a horizontal bar tach 0 to 8 above a 5-minute fuel-use history grid. Page 4: CHECK ENGINE, CHECK ECT and similar boxed warnings. CRT type is a rounded geometric sans in capitals for English labels (**Our reading** from the images). The speed panel's technology (VFD or LCD) is not stated (**open**).
+7. **A lit Electro Multivision tube** (ref_16, Toyota Crown JZS155, 1995 to 1999, a later and centre-stack version): a dark-tinted faceplate deep in a black moulded recess, a bright reflection band along the recess's top lip, visible phosphor noise, and a boot screen in **chrome-lettered type with a reflection** (**Cited**, photo). Sampled: recess plastic `#131418`, recess top lip `#546283`, the blue field `#3D5E8A`, the white field `#F3F4F6`, chrome letter mid band `#8097C3`. **Our reading:** chrome lettering on a car's colour CRT is period-true for the 1990s Electro Multivision; no 1985 photo shows it.
+8. **The cabinets.** ref_01 is a sit-down cabinet, not an upright as its file name says; ref_03 is the deluxe motion cabinet in play, not a screen capture (closes ref 3's "check whether it is the screen"). Both cabinets carry a physical analogue tach and speedometer pod under the monitor (**Our reading** from the photos). Not to copy: TJX rejected speed shown twice (PorscheAnalog, 2026-12-01).
+9. **Lagonda photos.** ref_13 shows the touch-pad interior (**Our reading:** a Series 2, not the Series 3 CRT car; it shows no lit display). ref_18 is a 1984 Lagonda with its binnacle removed. No free photo of a lit Lagonda Series 3 CRT was found. ref_12 (Corvette C4) shows its LCDs switched off. These three stay mood-only (H2, H4).
+10. **Maths re-checked** (**Computed**): 900 x 1.2 / z = 216, 108, 54, 27 px; 2 atan(700/900) = 75.7 deg and 2 atan(850/900) = 86.7 deg; clamp 1400 / (900 x 40) = 0.0389; asin(1/1.52) = 41.14 deg, 2 tan(41.14 deg) = 1.747, halo 3.49 t; a 19 inch 4:3 tube is 0.6 x 482.6 = 289.6 mm tall, 520 / 289.6 = 1.80 px per mm, 3.49 x 10 x 1.80 = 63 px. All of sections 4 and 1.3 C9 hold.
+11. **Envelope (correction to the brief's numbers, not to its sizes).** The cockpit envelope is 1440 x 560 at local (-720, -320), the hood's 1760 x 400 at (-880, -220) (**Cited**, `data/design_tokens.json` layout). The brief's 1400 x 520 and 1700 x 400 windows fit; the hood window has no room for a bezel taller than 0 px, so the hood bezel must sit inside the 400 px (11.6).
+12. **Section 9 item 10** is closed for Out Run (ref_15) and for the Electro Multivision layout (ref_04, ref_05); a lit colour photo of the 1985 meter page is still missing (ref_16 stands in for the tube). **C13** (1986 arcade monitor triad pitch, faceplate thickness, tint) stays open.
+
+### 11.2 Photos on D:
+
+`D:\FH6\dashes\synthwave_outrun\references\` holds 19 images, ref_01 to ref_19, with `SOURCES.md` (file, what it shows, URL, licence, pixels), the Drive's `SOURCES_drive_2026-11-28.md` and `FETCHED.md`. Rows 01 to 13 are copies of the Drive folder. New on 2026-12-01: ref_04 (Electro Multivision cockpit, 1577 x 1027), ref_05 (system sheet, 1615 x 1605), ref_14 (Soarer GT-Limited, 1922 x 1057), ref_15 (Out Run stage 1 capture, 377 x 263, non-free, reference only), ref_16 (lit Crown EMV, 2048 x 2048, CC BY 4.0), ref_17 (Soarer Z30 interior, context only, CC BY 2.0), ref_18 (1984 Lagonda, binnacle out, CC BY-SA 2.0), ref_19 (ref_15's HUD at 8x, derived). Not fetched: the Hagerty article photos (no image URLs), a lit 1985 meter page in colour, a lit Lagonda Series 3 CRT, an arcade monitor data sheet.
+
+### 11.3 5-golden benchmark inspection (DESIGN_BAR section 1)
+
+Viewed: `LiquidGlass_01_idle.png`, `PorscheAnalog_01_idle.png`, `BoschDdu_01_idle.png`, `Gt7HoodPro_hood_01_idle.png`, `RetroCyber_01_idle.png`, `RetroCyber_hood_01_idle.png`.
+
+- **LiquidGlass.** Takes: true black between parts, and light that lives under a real optical surface; here the faceplate glass (`OpticalGlass`) carries one studio reflection over the raster. Avoid: separate floating drops or capsule pills; the tube is one window.
+- **PorscheAnalog** (TJX 2026-12-01: "amater hour"). Avoid, point by point: no overlapping parts (sun, gear pad and speed keep clear margins), no plastic-looking bezel (the bezel is moulded ABS with a real stipple and one soft reflection, ref_16), no flat face (the tube has a curved faceplate reflection and a corner fall-off), no lens over the tach (the gear pad is a dimming of the raster, not a lens on the sun), and no speed shown twice (no cabinet gauge pod).
+- **BoschDdu.** Takes: tabular discipline in the bottom HUD row (odometer, lap clock) and hardware-ordered shift cells. Avoid: its tile grid and housing.
+- **Gt7HoodPro.** Takes for the hood: daylight legibility from black keylines and a compact plinth, and a strip that stays dark until its band. Avoid: a long empty bar.
+- **RetroCyber** (the sibling to stay away from). Its golden shows a chamfered housing with a bright rim, a cyan rising segment staircase with numerals, ghost 888 seven-segment speed, a segmented gear on black, bar columns and labels under a rule. Avoid all of it: no seven-segment digits, no ghost segments, no staircase arc, no chamfer, no cyan-on-black VFD look. SynthwaveOutrun's look comes from a raster picture (scanlines, slot mask, a scene with a horizon) inside a moulded tube recess.
+
+### 11.4 Kit and prebuild reuse gate (pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/synthwave_outrun/` does not exist (no prebuild, no manifest); `PREBUILD.md` says "SynthwaveOutrun's chrome bevel follows its font atlas" and `tools/asset-forge/src/prebuild/kits.rs` lists it with the dashes that have nothing layout-independent to make; the Drive folder holds only `references\`; `tools/asset-forge/src/recipes/synthwave_outrun.rs` is the empty registered stub.
+- `KPR2`: yes. Mapping: grid and ridge on `fh6_kit::perspective` (`Camera25`, `RoadCurve`) and `sd_polyline` in `shape.wgsl`; sun slats on `Shape` SDF bars with `anim::Hysteresis` per slat; crown cells on `shape::SegmentedBar` or `common::shift` pods with `anim::Strobe` / `StrobeClock` for the limiter; faceplate on `paint::OpticalGlass` with `Environment`; bloom for the beam spread on `bloom.wgsl`; gear dimming pad on `pool.wgsl` / `glass_plate::dimming_pad`; chrome speed on the shared `chrome_matcap.png` and `chrome_fresnel.png` (`kinetic_liquid_metal/prebuild/computed/`, also copied under `faraday_mandala/prebuild/computed/`); spring for the chrome highlight on `anim::Spring`; brand zone on `logo::CarLogo`. No kit primitive draws a brightness-dependent scanline profile or a slot mask: both are new (`KPR5`).
+- `KPR3`: yes. Reuse: `common::hero_gear::HeroGear` (Saira Condensed 800 gear), `common::speed::TabularSpeed` as the layout base for the chrome speed, `common::shift` (`draw_pod`, `LimiterCue`), `common::label` (`micro_label`, `logo_zone`, `metric`), `common::glass_plate::dimming_pad`, `common::race` / `LapTracker` for the lap clock when present on `main`, `housing.rs` (`shown`) for the bezel option, `review.rs` (`STATES`, `sequence_frame`). Do not reuse `common::seg7` (its `Seg7Number` and `draw_scanlines` are RetroCyber's VFD language; `draw_scanlines` is a fixed-width mask, C7 needs width that grows with brightness).
+- `KPR4`: NOT ASSESSED (no recipe yet). Plan: the moulded ABS recess and the faceplate swatch through `hero/` (`Mat`, `Part`, `Rig`, `geom`), the phosphor grain through `hero/sdxl.rs`, no hand-rolled bpy.
+- `KPR5`: yes, with these justified departures for the build thread to write up: (a) an analytic scanline beam profile (C7, Duffey), because the kit's and `seg7`'s scanlines are fixed-width; (b) a slot-mask tile, computed, because `phosphor_triad.png` is an aperture grille; (c) a faceplate halo kernel (C8, US 4,310,784), to add to `docs/specs/optics.md` with its source first.
+- `KPR6`, `KPR7`: NOT ASSESSED (no code yet).
+- `KPR8`: yes, vetted at 1:1 on 2026-12-01. `assets/scifi/phosphor_triad.png` (36 x 36): tiles seamlessly in x, but has a dark horizontal row at every tile edge, a 36 px banding that no real aperture grille has (a grille has one or two damper wires across the whole screen); and it is a grille, not the slot mask of ref_06. Reject for the default; usable only for the `aperture` option after the dark row is removed. `assets/scifi/plate_synth_sun.png` (2048 x 2048, SDXL): a neon poster sun with blurred, uneven line edges and soft artefacts at 1:1, not 4K, and flat stylised UI against the Retro wish. Reject. `scanline_2px.png` and `scanline_3px.png`: fixed-width masks; fallback only (section 8). `holo_floor_grid.png`, `grid_*_2k.png`: not used (the grid is analytic).
+- `KPR9`: NOT ASSESSED (no SDXL job yet). For the phosphor grain and ABS stipple prompts: raw material only ("settled phosphor powder coating under glass, fine grain", "moulded black ABS plastic, fine stipple texture"); never "screen", "display", "dashboard", "gauge" or digits.
+- Findings: `assets/scifi/phosphor_triad.png` has a 36 px dark banding row, smallest fix: compute the mask in asset-forge (section 8 gap 1) and drop the triad from the default path. `assets/scifi/plate_synth_sun.png`: unused, leave it out of the dash.
+
+### 11.5 Sibling separation
+
+PorscheAnalog is five overlapping round needle dials with a gear lens over the tach; SynthwaveOutrun has no dial and no needle, one rectangular raster window. SkylineR34Mfd is a round rendered tach with floating MFD tiles (bar and line graphs on an LCD); here the rpm is a scene (the sun) and there are no tiles. RetroCyber is a VFD: chamfered bezel, cyan segment staircase arc, ghost 888 seven-segment speed, octagonal gear bay; here there are no segments at all: the picture is a raster scene with scanlines and a slot mask, the speed is a chrome glyph, the gear a type glyph on a dimming of the picture. HakosukaS20 is two large mechanical dials with number drums and four small gauges; nothing mechanical here. GlyphDotMatrix builds everything from round LED dots on a pitch; here nothing is a dot, and the screen texture is vertical slots under horizontal scanlines. GtrNismoMfd is a central machined-ring tach with six assignable gauge slots; here there is one picture and no slots. ZNismoSport is a screen tach with the red zone at 12 o'clock and three hooded needle pods above it; here no dial and no pods. SynthwaveOutrun is the only Retro dash whose rpm is a landscape (a sun rising over a horizon) on a colour CRT.
+
+### 11.6 Proposed board layout (Our reading, for the Penpot board)
+
+**Period technology:** one colour raster CRT (Electro Multivision class, H1) seen through a dark-tinted curved faceplate, set deep in a moulded black ABS recess with a lit top lip, as in ref_16. Everything drawn is light from the tube: scanlines (4 px pitch, C7 width model), a faint slot mask (ref_06 geometry, 6 px triad), phosphor grain at 3 to 5% on lit areas, a faint halo round the brightest parts (C8). Black outside lit content stays `#000000` (OLED); the tube shows itself only through the faceplate reflection and the recess.
+
+**Rank order:** 1 gear, 2 speed, 3 the sun (rpm) with the crown cells (shift light), 4 grid, 5 ridge and the HUD row.
+
+**Cockpit** (anchor (1920, 1835); local px, 4K absolute in brackets):
+
+| Zone | Rank | Local rect / point | 4K absolute | Technology and look |
+|---|---|---|---|---|
+| Recess bezel (moulded ABS) | - | (-720, -320) to (720, 240), 1440 x 560, 20 px wall, corner radius 28 | x 1200-2640, y 1515-2075 | stippled black ABS `#131418` at 20% luminance or less, one soft top-lip reflection (ref_16); `housing::shown` |
+| Tube aperture | - | (-700, -300) to (700, 220), 1400 x 520 | x 1220-2620, y 1535-2055 | dark-tinted faceplate, `OpticalGlass` reflection band along the top, corner fall-off |
+| Horizon line | 3 | y -40, x -700 to 700, 1 px | y 1795 | one bright scanline; 1 to 3 px beam overdrive at the limiter (section 7 B) |
+| Crown cells (shift light) | 1 | 16 cells, (-370, -290) to (370, -254), 36 px tall | x 1550-2290, y 1545-1581 | raster cells, filled left to right in Out Run's order: 8 white, 3 green, 5 red (B5 scaled to 16, **Computed** 10/4/6 x 0.8 = 8/3.2/4.8); strobe 10 Hz on the limiter only |
+| Sun (rpm) | 3 | centre (0, -40), r 170, 14 slats, y -210 to -40 | x 1750-2090, y 1625-1795 | lit raster slats bottom-up, gaps 4 px narrowing to the crown; bright slats fatten their scanlines (C7) |
+| Gear | 1 | cap 210, centre x 0, cap top -215, baseline -5 | y 1620-1830 | Saira Condensed 800, 10 deg shear, phosphor white on a feathered dimming of the raster (no lens, no box) |
+| Speed (chrome) | 2 | cap 104, x +300 to +620, cap top -92, baseline +12 (horizon at mid-cap) | x 2220-2540, y 1743-1847 | chrome-band type with the horizon cut, as the lit EMV boot type (ref_16); unit label "km/h" or "mph" italic below at +40 |
+| Grid | 4 | y -40 to +120 (160 px band), full width | y 1795-1955 | hairline raster lines at 20% luminance or less, unglowing; nearest line 6.75 m |
+| Ridge | 5 | y -80 to -40, x -700 to -200 and +200 to +700 | y 1755-1795 | one raster line of own elevation, dim |
+| HUD row | 5 | y +140 to +200 | y 1975-2035 | Out Run's bottom text row: odometer of this drive left (x -680 to -300), lap clock only when a lap runs, tabular |
+| Warnings corner | 5 | (+520, -290) to (+680, -250) | x 2440-2600, y 1545-1585 | EMV's upper-right corner (H1): real inferred events only, dark otherwise |
+| Logo zone | 5 | (-680, -290) to (-460, -250) | x 1240-1460, y 1545-1585 | `logo_zone`, brand or driver name, raster-drawn, dim |
+
+**Hood** (anchor (1920, 1760); envelope 1760 x 400; no recess hood, a thin flat black cabinet-style bezel):
+
+| Zone | Rank | Local | 4K absolute | Note |
+|---|---|---|---|---|
+| Bezel | - | (-880, -220) to (880, 180), 8 px wall, black keyline | x 1040-2800, y 1540-1940 | daylight legibility (Gt7HoodPro lesson) |
+| Tube aperture | - | (-850, -212) to (850, 172), 1700 x 384 | x 1070-2770, y 1548-1932 | scale s = 384/520 = 0.74 (**Computed**) |
+| Horizon | 3 | y -40 | y 1720 | |
+| Crown cells | 1 | 16 cells, (-370, -206) to (370, -178), 28 px | x 1550-2290, y 1554-1582 | |
+| Sun | 3 | centre (0, -40), r 126 | x 1794-2046, y 1594-1720 | |
+| Gear | 1 | cap 150, cap top -170, baseline -20 | y 1590-1740 | |
+| Speed | 2 | cap 80, x +380 to +640, cap top -80, baseline 0 | x 2300-2560, y 1680-1760 | horizon at mid-cap |
+| Grid | 4 | y -40 to +78 (118 px) | y 1720-1838 | |
+| HUD row | 5 | y +100 to +150 | y 1860-1910 | odometer, lap clock |
+| Scanlines | - | 4 px pitch, 96 lines | | even pitch only |
+
+**Default colours** (P22 gamut; Our reading unless marked): gear and labels phosphor white `#F3F4F6` (ref_16 white field); sun ramp base magenta `#E8357F` to crown amber `#FFB347` (open question 2 of section 9 still decides the role); crown cells white `#D3E3F3`, green `#92E3B2`, red `#FB2808` (Out Run's own HUD values, ref_15/ref_19); grid and ridge P22 green-cyan `#2FB8A0` drawn at 20% luminance or less; speed chrome bands from `#8097C3` mid (ref_16) through the chrome matcap, with `#FB2808` as the `flat` option (Out Run's red speed digits); recess plastic `#131418`; faceplate reflection tint `#546283` at low alpha.
+
+**OSD keys** (Retro rule; the dash has no needle, so "needle colour" maps to the lit-object colour, the sun):
+- `SynthwaveOutrunPhosphor`: `p22` (default), `p31`, `p1`, `p3` (display colour as a different tube phosphor, C3 C4)
+- `SynthwaveOutrunSun`: palette `accent` to `secondary` ramp, default as above (the "needle" equivalent: the rpm object's colour)
+- `SynthwaveOutrunChrome`: `chrome` (default), `gold`, `flat`
+- `SynthwaveOutrunMask`: `slot` (default), `aperture`, `delta`, `none`
+- `SynthwaveOutrunScanlines`: 0 to 1, default 0.6
+- `SynthwaveOutrunGlass`: `dark` (default), `clear`, `none` (the "face colour" equivalent: the faceplate tint)
+- `SynthwaveOutrunBezel`: `dash` (default, moulded recess), `cabinet` (flat black)
+
+Every choice keeps gear, speed and crown cells above the blur gate; the P22 triangle mapping (1.4) applies to random palettes.
+
+**What the board must get right:** the picture must read as a lit CRT (scanline width varying with brightness, slot mask visible only at 1:1, faceplate reflection), not as neon vector UI; no seven-segment shapes anywhere; gear, sun and speed never overlap each other's glyph bounds; the idle state shows one dim slat and a still grid; the hood version still reads in daylight.
+
+### 11.7 What the build thread can now skip
+
+- Fetching the references: all 19 images and `SOURCES.md` are on D:; copy them to the Drive folder's `references\` when the Drive copy is next written.
+- Finding the Out Run HUD position and colours (11.1 items 2 to 4) and the Electro Multivision page layout (item 6).
+- Re-checking the maths of sections 1.3 and 4 (item 10).
+- The 5-golden inspection (11.3) and the pre-Penpot reuse gate `KPR1` to `KPR3`, `KPR5`, `KPR8` (11.4); it still runs `KPR4`, `KPR6`, `KPR7`, `KPR9` later.
+- Vetting `phosphor_triad.png` and `plate_synth_sun.png` (both rejected for the default).
+- The sibling-separation paragraph (11.5).
+
+Still open for the thread: the family dialect line in `sci-fi.md` (9.1), the sun's colour role (9.2), the crown cells' fill order (left to right as Out Run, against the family's outside-in; 11.6), the speed panel technology of the 1985 EMV, a lit colour photo of the 1985 meter page, and C13.

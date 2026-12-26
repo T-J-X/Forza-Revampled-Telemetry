@@ -81,27 +81,29 @@ Random and custom palettes stay allowed (house rule); a non-LED colour such as b
 
 ## 2. Reference photos
 
-| # | What it shows | URL | Saved to Drive |
+| # | What it shows | URL | Saved (D:, 2026-12-01) |
 |---|---|---|---|
-| 1 | Glyph Matrix LED allocation, Phone (3) 25 × 25 and Phone (4a) Pro 13 × 13 | https://github.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit/blob/main/image/23111_25111_LED_allocation.svg | yes, `ref_01_glyph_matrix_led_allocation.svg` |
-| 2 | Nothing wordmark on its 5-row dot grid, with the Ndot alphabet | https://github.com/xeji01/nothingfont/blob/main/assets/Ndot-55a.png | yes, `ref_02_ndot_wordmark_grid.png` |
-| 3 | Ndot 57 full character set (5 × 7, touching dots) | https://github.com/xeji01/nothingfont/blob/main/assets/Ndot-57glyph.png | yes, `ref_03_ndot57_character_set.png` |
-| 4 | Ndot 55 text sample | https://github.com/xeji01/nothingfont/blob/main/assets/comparisonb.png | yes, `ref_04_ndot55_text_sample.png` |
-| 5 | 1088AS 8 × 8 LED matrix: schematic, data and product photo (black face, round dots) | https://raw.githubusercontent.com/d2r2/go-max7219/master/docs/LED8x8_1088AS.pdf | yes, page 1 as `ref_05_1088as_8x8_led_matrix_datasheet.png` |
-| 6 | Nothing Phone (3) back with the Glyph Matrix lit (official) | https://intl.nothing.tech/products/phone-3 | no (fetch budget) |
-| 7 | Glyph Matrix close-ups and toys in use | https://www.engadget.com/mobile/smartphones/nothing-phone-3-hands-on-dot-matrix-glyph-flagship-phone-173019742.html | no |
-| 8 | Glyph Matrix guide with toy screenshots | https://gadgets.beebom.com/guides/nothing-phone-3-glyph-matrix-guide | no |
-| 9 | Kingbright TA07 5 × 7 module, lit | https://uk.rs-online.com/web/p/led-displays/1451359 | no |
-| 10 | Corvette C4 cluster start-up (period mood) | https://www.thedrive.com/news/c4-corvette-start-up-sequence-proves-digital-dashes-used-to-be-sick | no |
-| 11 | Lagonda Series 2 dash (period mood) | https://www.hagerty.co.uk/articles/lists/12-favourite-retro-digital-dashboards-volume-one/ | no |
-| 12 | Oblivion screen graphics (GMUNK), the brief's layout reference | https://gmunk.com/OBLIVION-GFX | no |
-| 13 | Stadium scoreboard history (matrix boards) | https://www.athleticbusiness.com/facilities/stadium-arena/article/15152114/how-scoreboards-and-video-displays-have-evolved | no |
-| 14 | HP HDSP-2010 5 × 7 LED display on a breadboard (red glass package) | https://raw.githubusercontent.com/anachrocomputer/testHDSP2000/master/HDSP2010breadboard.jpg (page https://github.com/anachrocomputer/testHDSP2000) | no, URL for the PC |
-| 15 | HP HDSP-2010 close-up, lit dots behind red glass | https://raw.githubusercontent.com/anachrocomputer/testHDSP2000/master/HDSP2010display.jpg | no, URL for the PC |
-| 16 | HP HDSP-2xxx packages and die photos | https://www.industrialalchemy.org/articleview.php?item=750 (thumbnails on the page) | no |
-| 17 | HP/Agilent AN 1015, contrast filter figures and tables | https://www.hpmemoryproject.org/an/pdf/an_1015.pdf | no |
+| 1 | Glyph Matrix LED allocation, Phone (3) 25 × 25 and Phone (4a) Pro 13 × 13 | https://github.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit/blob/main/image/23111_25111_LED_allocation.svg | `D:\FH6\dashes\glyph_dot_matrix\references\ref_01_glyph_matrix_led_allocation.svg` (also on Drive) |
+| 2 | Nothing wordmark on its 5-row dot grid, with the Ndot alphabet | https://github.com/xeji01/nothingfont/blob/main/assets/Ndot-55a.png | `D:\...\references\ref_02_ndot_wordmark_grid.png` (also on Drive) |
+| 3 | Ndot 57 full character set (5 × 7, touching dots) | https://github.com/xeji01/nothingfont/blob/main/assets/Ndot-57glyph.png | `D:\...\references\ref_03_ndot57_character_set.png` (also on Drive) |
+| 4 | Ndot 55 text sample | https://github.com/xeji01/nothingfont/blob/main/assets/comparisonb.png | `D:\...\references\ref_04_ndot55_text_sample.png` (also on Drive) |
+| 5 | 1088AS 8 × 8 LED matrix: schematic, data and product photo (black face, round dots) | https://raw.githubusercontent.com/d2r2/go-max7219/master/docs/LED8x8_1088AS.pdf | `D:\...\references\ref_05_1088as_8x8_led_matrix_datasheet.png` (page 1; also on Drive) |
+| 6 | Nothing Phone (3) back with the Glyph Matrix lit (official) | https://intl.nothing.tech/products/phone-3 | the page has no fetchable stills; the official press images are `ref_30`, `ref_31`, `ref_32` (via Design Milk) |
+| 7 | Glyph Matrix close-ups and toys in use | https://www.engadget.com/mobile/smartphones/nothing-phone-3-hands-on-dot-matrix-glyph-flagship-phone-173019742.html | `ref_37`, `ref_38`, `ref_39_engadget_glyph_*.jpg` |
+| 8 | Glyph Matrix guide with toy screenshots | https://gadgets.beebom.com/guides/nothing-phone-3-glyph-matrix-guide | `ref_40_beebom_battery_toy.jpg`, `ref_42_beebom_custom_animation.jpg` |
+| 9 | Kingbright TA07 5 × 7 module | https://uk.rs-online.com/web/p/led-displays/1451359 | RS refused (HTTP 403); the maker's datasheets instead: `ref_28_kingbright_ta07_11srwa.pdf`, `ref_29_kingbright_ta07_11ewa.pdf` (no lit photo) |
+| 10 | Corvette C4 cluster start-up (period mood) | https://www.thedrive.com/news/c4-corvette-start-up-sequence-proves-digital-dashes-used-to-be-sick | page is video; the cluster still is `ref_45_hagerty_corvette_c4_dash.jpg` |
+| 11 | Lagonda Series 2 dash (period mood) | https://www.hagerty.co.uk/articles/lists/12-favourite-retro-digital-dashboards-volume-one/ | `ref_44_hagerty_lagonda_dash.jpg` |
+| 12 | Oblivion screen graphics (GMUNK), the brief's layout reference | https://gmunk.com/OBLIVION-GFX | `ref_46_gmunk_oblivion_hud_03.jpg` |
+| 13 | Stadium scoreboard history (matrix boards) | https://www.athleticbusiness.com/facilities/stadium-arena/article/15152114/how-scoreboards-and-video-displays-have-evolved | refused (HTTP 403); see 11.2, correction C4 |
+| 14 | HP HDSP-2010 5 × 7 LED display on a breadboard (red glass package) | https://raw.githubusercontent.com/anachrocomputer/testHDSP2000/master/HDSP2010breadboard.jpg | `ref_06_hdsp2010_breadboard.jpg` (on Drive under its fetch name) |
+| 15 | HP HDSP-2010 close-up, lit dots behind red glass | https://raw.githubusercontent.com/anachrocomputer/testHDSP2000/master/HDSP2010display.jpg | `ref_07_hdsp2010_display_lit.jpg` (on Drive under its fetch name) |
+| 16 | HP HDSP-2xxx packages and die photos | https://www.industrialalchemy.org/articleview.php?item=750 | `ref_19` to `ref_27_ia_*.jpg` (nine full-size photos) |
+| 17 | HP/Agilent AN 1015, contrast filter figures and tables | https://www.hpmemoryproject.org/an/pdf/an_1015.pdf | `ref_17_hp_an1015_contrast_filters.pdf` |
+| 18 | HDSP-2000 family application note (heights, spacing, colours) | https://docs.broadcom.com/wcs-public/products/application-notes/application-note/398/296/5953-7787.pdf | `ref_18_broadcom_hdsp2000_appnote.pdf` |
+| 19 | HDSP-2000 unlit macro (glass, dice, bond wires) and VQC10D opened, CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:HDSP2000.jpg , https://commons.wikimedia.org/wiki/File:VQC10D_1.jpg | `ref_34_commons_hdsp2000.jpg`, `ref_35_commons_vqc10d.jpg` |
 
-Drive `references` folder: https://drive.google.com/drive/folders/1KDjkcKpIUOs6W8Q3WuyzNPlhBq_1gl8L (`G:\My Drive\FH6 WheelDash v2 - 4K Masters\glyph_dot_matrix\references\`), with `SOURCES.md`.
+Drive `references` folder: https://drive.google.com/drive/folders/1KDjkcKpIUOs6W8Q3WuyzNPlhBq_1gl8L (`G:\My Drive\FH6 WheelDash v2 - 4K Masters\glyph_dot_matrix\references\`), with `SOURCES.md`. Since 2026-12-01 the full set is on the external drive, `D:\FH6\dashes\glyph_dot_matrix\references\` (34 reference files and its own `SOURCES.md` with URL, credit and pixel size per file; the Drive folder still holds only rows 1 to 5, 14 and 15).
 
 ## 3. How the real thing behaves, with motion notes
 
@@ -256,3 +258,139 @@ LIBRARY GAP: lit LED dot core and halo profile table, 256 × 1, per filter tint,
 - GMUNK, Oblivion GFX: https://gmunk.com/OBLIVION-GFX
 
 **Repository:** `program/phases/07-cluster-factory/CATALOG.md` (brief, Retro row, Flash and telemetry); `CLUSTER_PROMPT.md` (The bar, Asset rules); `docs/design/families/modern-digital.md`; `crates/fh6-core/src/telemetry.rs` (as of main `60c99c9`, all 88 fields); `crates/fh6-kit/src/cluster.rs` (`Signals`); `docs/TELEMETRY_USAGE_MATRIX.md`; PREBUILD.md and `kits.rs` on `origin/claude/project-thread-ib67x9`; v1 code at `f1b3a3c`.
+
+## 11. Research-ahead (orch-retro, 2026-12-01)
+
+Done by the research-ahead pass of the Retro chain on 2026-12-01, before this dash's own thread. Same labels as above (**Cited** with source, **Computed** with working, **Our reading**). The reference files are on the external drive, `D:\FH6\dashes\glyph_dot_matrix\references\`, with their own `SOURCES.md` (file, what it shows, URL, credit, pixel size). No cargo, GPU, Penpot or asset job was run.
+
+### 11.1 Photos and documents now on D:
+
+34 reference files (the 7 from Drive, 27 fetched today). The ones that matter for the board:
+
+| File | Use on the board |
+|---|---|
+| `ref_07_hdsp2010_display_lit.jpg`, `ref_19_ia_2010.jpg`, `ref_20_ia_2010close.jpg` | **The look to match when lit:** HP red glass, square dice, white-hot cores, the red halo held inside the glass, unlit dice still visible |
+| `ref_34_commons_hdsp2000.jpg` (CC BY-SA 4.0) | **The look to match when unlit, and the Blender model:** plum-black glass lid over the ceramic, blue-grey square dice on pads, gold bond wires, a driver die between each pair of characters |
+| `ref_23_ia_hdsp2003mag.jpg` | die and wire detail at macro scale, one column lit |
+| `ref_26_ia_yellowhpdisplay.jpg` | the same package in yellow under clear glass (the colour proposed in 11.6) |
+| `ref_17_hp_an1015_contrast_filters.pdf` | filter tints, transmissions, louvres, tilt (P6) |
+| `ref_18_broadcom_hdsp2000_appnote.pdf` | HDSP-2000 family sizes and colours |
+| `ref_28`, `ref_29` Kingbright TA07 datasheets | the epoxy 5 × 7 module (gear module) |
+| `ref_30`, `ref_31`, `ref_38`, `ref_40`, `ref_42` | the benchmark: Glyph Matrix lit, under its smoked disc |
+| `ref_44` Lagonda, `ref_45` C4, `ref_46` Oblivion | period mood and layout restraint only; none is a dot matrix |
+
+Refused or not found: the RS listing (HTTP 403), the Athletic Business scoreboard history (HTTP 403), the HDSP-2000 datasheet drawing (one mirror 403, one timed out), the HP 1986 catalogue (not tried, very large). Nothing was taken from a site after it refused.
+
+### 11.2 What was checked, corrected and filled
+
+Checked and holding: B1 to B10 (the developer-kit and press facts; the press photos `ref_30` to `ref_42` show the matrix exactly as B9 describes, monochrome, under the back glass); E1 to E3; P1 (confirmed on the Industrial Alchemy page: HDSP-2010 and -2030 are red glass on ceramic, most rivals red epoxy); P5's wavelengths; P6 (read in AN 1015: red long-pass about 70% T with cut-off 600 to 630 nm for standard red in dim rooms, 40 to 45% for high-efficiency red, neutral grey or bronze 18 to 25% above 200 footcandles, untextured filters canted forward so specular reflections go down and away; a louvred filter "operates similarly to a venetian blind", aspect 2.75 : 1 gives a 60° included angle, a 45° louvre for overhead light).
+
+Corrections:
+
+- **C1. The HP dots are square, not round.** In `ref_07`, `ref_19`, `ref_20`, `ref_23` and `ref_34` every HDSP dot is a square LED die (blue-grey when unlit) on a gold pad with a bond wire, and lit it shows a square-ish white core inside a soft red halo. Round dots belong to the epoxy modules: the 1088AS has 3 mm round dots (E1) and the Kingbright TA07 2 mm round dots (`ref_28`, **Cited**). **Our reading:** the brief's "round SDF dots" stays right for the gear and bar modules (epoxy, round diffused lenses) and is wrong for an HP package; the speed, drawn as an HP-style package, uses square dice with rounded corners (corner radius about 20% of the die). The note's 1.3 "what realistic means", item (2), should read "a hot core and a soft halo inside the lens or glass", whatever the die shape.
+- **C2. Kingbright TA07 is 18 mm (0.7 in), not 17.2 mm.** `ref_28`, `ref_29` (**Cited**): "18 mm (0.7 inch) Single Color Dot Matrix Display", "Dot size 2mm", "Standard: gray face, white dot". TA07-11SRWA: peak 655 nm, dominant 640 nm; TA07-11EWA (high-efficiency red): peak 627 nm, dominant 617 nm. E4 is corrected to these values; the 30.5 mm TA12 size is still only from the RS title (unconfirmed).
+- **C3. The HDSP-2000 family came in four colours, and its sizes are now known.** `ref_18` (**Cited**): red, high-efficiency red, yellow and high-performance green; character height 3.8 mm with 4.5 mm spacing (HDSP-2000 to -2003), 4.9 mm / 5.0 mm (HDSP-230x), 6.9 mm / 8.9 mm (HDSP-249x). Dot size and pitch are still not in hand. A search snippet gives the later HDSP-2002LP viewing area as 3.71 × 2.11 mm (**unconfirmed**, the datasheet did not download); if it holds, the vertical dot pitch is about 3.71 ÷ 7 = 0.53 mm and the horizontal 2.11 ÷ 5 = 0.42 mm (**Computed**, cell taller than wide).
+- **C4. 1980s matrix scoreboards were mostly lamps, not LEDs.** Daktronics' own history (found by search; Athletic Business refused the fetch): its first large matrix colour board (Caesars Palace, 1984) was Starburst, which Daktronics lists as incandescent full-matrix; its LED line-matrix and character-matrix series run from 1990 (**Cited**, Daktronics 50th-anniversary timeline and discontinued-products list, via search). **Our reading:** the period LED dot matrix is the character display (HP HDSP family, epoxy 5 × 7 and 8 × 8 modules); a 1980s scoreboard was a lamp matrix. The dash keeps the scoreboard *grammar* (big character cells, a dot bar) but draws LED character hardware. The category note's "LED dot-matrix displays and scoreboards of the 1980s" is fine as wording; the board must not draw incandescent lamps.
+- **C5. Ghost and unlit dots are physically visible.** In `ref_19` and `ref_34` the unlit dice are clearly seen through the glass: dark grey-blue squares, dimmer under red glass. This replaces the "ghost 8s" idea of a VFD (`RetroCyber`): here the unlit dot is the real die, at the same position as every lit one, never a drawn "888". **Our reading.**
+- **C6. A period filter option the note missed.** AN 1015 describes a **purple** contrast filter for standard red displays: the background reads purple while the lit dots stay red, giving colour contrast as well as luminance contrast (**Cited**). It becomes a filter choice in the OSD (11.6).
+- **C7. The legacy `21e8a06` copy and a pre-2026-11-27 Penpot page** were not checked in this pass (out of scope, no Penpot); they stay open for step 1.
+
+Sampled colours (**Computed** by sorting the pixels of a crop by luminance and averaging bands; camera-exposed photos, so they describe hue and ratios, not absolute OLED levels):
+
+| Source | Darkest 10% | Middle | Bright band (85 to 95%) | Top 2% |
+|---|---|---|---|---|
+| `ref_07` HDSP-2010 lit | `#3B1419` (glass) | `#95383F` (halo) | `#DBA18D` | `#FBFEE9` (core, clipped) |
+| `ref_20` HDSP-2010 macro | `#290B12` | `#7A0918` | `#EBA2B9` | `#EBF7F7` (clipped) |
+| `ref_26` yellow HP lit | `#0A0B0A` | `#684F3B` | `#FAC524` (dot) | `#FEF761` |
+| `ref_34` HDSP-2000 unlit | `#04080A` | `#322E3F` (plum glass on ceramic) | `#9EA5AF` (dice) | specular |
+| `ref_31` Glyph Matrix lit | `#000000` | `#010101` | `#D0DCE1` (cool white dot) | `#FFFFFE` |
+
+**Our reading on colour:** a lit LED photographs as a white core (clipped) inside a saturated halo, which is the 2-stop core in the brief, confirmed. Unlit red glass reads as a very dark plum-red (`#290B12` to `#3B1419` on camera); on the OLED it must be far darker to keep static parts under 0.20 relative luminance (DESIGN_BAR §4), so the face target is about `#140507` with the dice at about `#1C0A0D` (**Our reading**, to be probed with `visual-review` on the board). 635 nm lies outside sRGB; the nearest displayable hue is a gamut-clipped red near `#FF2A14` (**Our reading**; replaces the note's `#FF3A1A` estimate, still to be checked against CIE tables in step 1).
+
+Gap still open from section 9: B11 (the matrix's physical diameter and pitch), HDSP dot size and pitch, a lit photo of a TA07 or 1088AS module, a real LED ghosting photo (P8).
+
+### 11.3 Five-golden benchmark inspection (DESIGN_BAR §1)
+
+Viewed `tests/golden/images/LiquidGlass_01_idle.png`, `PorscheAnalog_01_idle.png`, `BoschDdu_01_idle.png`, `Gt7HoodPro_hood_01_idle.png`, `RetroCyber_01_idle.png`.
+
+- **LiquidGlass.** Take: true-black space between detached parts, and one hero numeral that obviously wins. Avoid: lens optics. The contrast filter here is a flat, forward-tilted sheet with one sheen, not a refracting drop; no magnification over a digit.
+- **PorscheAnalog** (TJX 2026-12-01: "amater hour"; a benchmark of what not to do). Take only the idea that parts are rendered objects. Avoid each named fault: no overlapping parts (every module window stands apart with black between), no plastic-looking bezels (the package frames are glass-on-ceramic or matte epoxy, rendered in Blender), no flat faces (the dice and lens wells have depth and the filter has a sheen), no gear lens over another instrument (the gear has its own module), speed shown once only (no speed on the bar).
+- **BoschDdu.** Take: a strict grid, tabular discipline, LED caps in a row above the data. Avoid: the large dark housing slab and the round tach arc in the middle; this dash has no slab and no arc.
+- **Gt7HoodPro.** Take: a strip that is dark until it matters, and keylines instead of boxes. The super-dots stay dark until the shift fraction starts (behaviour rule, DESIGN_BAR §4). Hood view is not built for this dash.
+- **RetroCyber**, the nearest sibling. Take: a real period display drawn as it lights, emission over true black, unlit elements visible. Avoid all of its own signature parts: seven-segment glyphs, cyan phosphor, scanlines, filament wires, the hex grid, the big chamfered cavity, the octagon gear bay. LED multiplexing is invisible (section 3), so no scanlines here.
+
+### 11.4 Kit and prebuild reuse gate (`kit-and-prebuild-reuse-gate`, pre-Penpot)
+
+- `KPR1`: yes. No `assets/clusters/glyph_dot_matrix/` folder and no `prebuild/manifest.json` exist; `program/phases/07-cluster-factory/PREBUILD.md` line 25 lists this dash as "procedural only by their briefs"; `tools/asset-forge/src/prebuild/kits.rs` has no entry; `tools/asset-forge/src/recipes/glyph_dot_matrix.rs` is the empty stub of the code re-cut.
+- `KPR2`: yes. Kit mapping: dots and dice as SDF `Shape::circle` and rounded rectangles in `crates/fh6-kit/src/shape.rs`, merged by the painter into instanced draws (`painter.rs`, `MAX_INSTANCES` guard); bloom (`shaders/bloom.wgsl`) on the gear only; `anim.rs` `Strobe` / `StrobeClock` for the limiter, `Hysteresis` for speed and the bar edge, `Spring` not used for dots (LEDs step, section 3); `color.rs` `Oklab` for the core-toward-white stop; filter sheen from `optics.rs` `ggx_specular` lit by `common::VirtualLight`; Blender plates through `images.rs` / `paint.rs` `ImagePaint`; the logo zone through `logo.rs` `CarLogo`. `OpticalGlass` is not used (not a glass-category dash; the filter is flat).
+- `KPR3`: yes. Reuse from `crates/fh6-clusters/src/common/`: `ShiftLights` (outside-in fill, 0 ms attack, `mod.rs` line 30) for the 11 super-dots' state, `shift.rs` `LimiterCue`, `label.rs` (`micro_label`, `shy`, `logo_zone`), `VirtualLight`; `housing.rs` (no slab: the modules float); `review.rs` states for the four renders. Not reused, on purpose: `seg7.rs` (segments are `RetroCyber`'s), `hero_gear.rs` (an MSDF font gear; this gear is a dot bitmap). `RetroCyber`'s dot G-scope lives inside its own module and is not shared. A new private helper is needed: a 5 × 7 dot-glyph renderer with original const bitmaps (see `KPR5`).
+- `KPR4`: NOT ASSESSED (pre-cloud stage). The hero library has what the packages need: `mat.rs` `led_cap`, `glass(tint)`, `matte`, `emissive`, `polished` (gold pads), `Part::extrude` and `Part::face`; it lacks a square LED die part, a bond wire and a ceramic material (see 11.7).
+- `KPR5`: yes, recorded here: the 5 × 7 bitmap glyph renderer has no equivalent in `common/` (justified, the brief requires original bitmaps and no font licence); a square-die hero part and a ceramic material would be added to the shared hero library, not hand-rolled.
+- `KPR6`, `KPR7`: NOT ASSESSED (closing stage).
+- `KPR8`: no, for the one candidate prebuilt. `shift_led_32_off` / `shift_led_32_on` (identical in `sim_pit_wall/prebuild/sprites/` and `sim_input_trace/prebuild/sprites/`, viewed on `sim_pit_wall/prebuild/sheet.png`) are motorsport lamps: a domed clear lens inside a dark metal ring with specular glints, and the unlit cap is mid grey (about 50% luminance on the sheet). A chrome ring around each dot is not period LED hardware, and a mid-grey static cap would break the static-luminance rule. Not reused. `antiglare_matte_grain` is an LCD screen grain; not the right surface for a filter sheet (not reused).
+- `KPR9`: NOT ASSESSED (no SDXL job yet). Note for the build: prompts describe only the raw material ("smoked acrylic sheet with faint micro-scratches", "dark alumina ceramic", "black epoxy"), never "display", "digits" or "dashboard".
+
+### 11.5 Telling it apart from the other Retro dashes
+
+No sibling shares this skeleton. `PorscheAnalog` is five overlapping round dials with needles; this dash has no dial, no needle and no circle. `SkylineR34Mfd` is one rendered tachometer with an MFD tile on each side and a line graph; here there is no tach face and the only graph is the dot dyno. `RetroCyber` is one wide chamfered VFD cavity with seven-segment digits, a chevron arc and cyan phosphor; here there are separate LED modules, dot glyphs, no segments, no arc, red or yellow LEDs and no cavity. `HakosukaS20` is two large dials with number drums and four small dials; nothing here turns. `GtrNismoMfd` is a machined tachometer with six gauge slots stacked beside it; here there is no tachometer ring and no slot grid. `SynthwaveOutrun` is a horizon scene with a sliced sun and a perspective grid; here everything is flat character hardware with no perspective. `ZNismoSport` is a screen tachometer under three hooded pods; here there are no pods and no tach. **The skeleton is unique:** a row of discrete LED lamps over a separate large 5 × 7 gear module, an HP-style character package for speed, a long LED strip bar, and a dim dot dyno, all as separate pieces of period hardware on black.
+
+### 11.6 Proposed board layout (cockpit only; envelope 1440 × 560 from (1200, 1515), anchor (1920, 1835))
+
+**Our reading**, for the direction check; every zone is a separate module on true black (no housing slab), each behind its own filter window.
+
+| Zone | Rank | 4K rectangle (x0, y0 to x1, y1) | Contents | Period technology |
+|---|---|---|---|---|
+| Z1 super-dot strip | 1 (shift) | window (1540, 1531) to (2300, 1573), 42 px tall | 11 round LED lamps Ø30 at 72 px pitch, centres x = 1560 + 72k, y 1552; span 720 px; outside-in fill; only part that strobes | discrete T-1¾ (5 mm) LED indicator lamps in a matte black panel strip |
+| Z2 gear module | 1 (gear) | package (1812, 1600) to (2028, 1888); glyph (1848, 1628) to (1992, 1832) | one 5 × 7 glyph, 30 px pitch, round dots Ø24 (0.80), cap 204 to 210, centred on X 1920; the only bloom | single-character epoxy 5 × 7 module, black face, round diffused lenses (TA07 / TA12 class) |
+| Z3 speed package | 2 | package (2040, 1700) to (2360, 1856); digits (2066, 1724) to (2334, 1832) | three 5 × 7 cells, 16 px pitch, square dice 12 px with rounded corners, one blank column between cells, centre x 2200 (280 px right of the gear), bottom aligned with the gear; unit in Titillium Web at y 1876 | HP HDSP-2000-class glass-on-ceramic package, square dice, gold pads and driver dice visible when unlit |
+| Z4 rev bar | 3 | window (1330, 1922) to (2510, 2018) | 64 × 3 round dots Ø14 at 18 px pitch, x 1346 to 2494, rows at y 1942, 1960, 1978; brake row 64 × 1 at y 2004 filling from the right in `warning` | eight butt-joined 8-column epoxy strip modules (8 × 18 = 144 px each), black face |
+| Z5 dyno | 4 | window (1236, 1620) to (1776, 1872); plot (1250, 1640) to (1760, 1832) | 64 columns × 24 rows at 8 px pitch, dots Ø6; power filled, torque as ring dots; 2 × 2 operating point; 3-dot crown; ≤ 30% luminance, no glow | a block of dim grey-face dot modules (the scoreboard grammar at small size) |
+| Z6 shy column | 5 | (2400, 1600) to (2620, 1872) | PI as three 5 × 7 digits at 8 px pitch (y 1620 to 1676); drivetrain word (y 1700 to 1740); logo zone 200 × 90 at (2410, 1760) to (2610, 1850), large enough for square emblems | same HP package style as Z3 at small size |
+| boost | 5 | (1208, 1700) to (1226, 1832) | 9-dot column at x 1217, hidden for NA cars | one 1 × 9 strip |
+
+Glance order: Z1 and Z2 brightest, then Z3, then Z4; Z5 and Z6 dim. Every part stays inside x 1200 to 2640 and y 1515 to 2075 (checked against the table). The dyno moves from the brief's "under gear and speed" to the left of the gear, because the bar fills the band under them inside the 560 px envelope (departure, reason: envelope height).
+
+**Default colours (proposal A, recommended):** the LED family is **yellow 583 nm** (HDSP-2001 / QDSP yellow, `ref_26`): lit dot `#FAC524` with its core toward white, as photographed; super-dots in **high-efficiency red** (gamut-clipped near `#FF2A14`), so red appears only at the limit, as the Modern Digital family spec requires ("red only for limits"); torque ring dots amber `#FF8A1A` (**Our reading**); brake row `warning`; face and filter neutral grey 20% (AN 1015), face about `#0A0A0B`, unlit dice about `#15161A`. **Proposal B:** the pure HP look, everything in high-efficiency red behind red glass (`ref_07`), face about `#140507`, dice about `#1C0A0D`; it breaks the family's red rule and needs that departure in the handover. The board shows both; the direction check picks one.
+
+**OSD keys** (`config.extra`; Retro rule, DESIGN_BAR §3):
+
+| Key | Values | What it physically changes |
+|---|---|---|
+| `GlyphDotMatrixLed` | `yellow` (default), `hered`, `red`, `green`, `custom` | the LED chemistry: 583, 635, 655, 569 nm (AN 1015), or the palette for `custom` (backlight / display colour key) |
+| `GlyphDotMatrixShiftLed` | `hered` (default), `yellow`, `green` | the lamp colour of the 11 super-dots |
+| `GlyphDotMatrixFilter` | `grey` (default with A), `red` (default with B), `purple`, `amber`, `none` | the contrast filter sheet (AN 1015 tints and transmissions) |
+| `GlyphDotMatrixFace` | `black_epoxy` (default), `plum_ceramic`, `grey_face` | the package face (the "dial face" key); `grey_face` is the Kingbright grey face with white dots, dimmed so unlit parts stay ≤ 0.20 |
+| `GlyphDotMatrixDie` | `auto` (default: round on epoxy modules, square in the HP package), `round`, `square` | the die or lens shape |
+| `GlyphDotMatrixLouvre` | bool, default on | the faint 45° louvre film (AN 1015) |
+| `GlyphDotMatrixGhost` | bool, default off | multiplex ghosting (a fault, P8) |
+
+There is no needle, so the Retro rule's needle-colour key does not apply; the handover says so. The gear, speed and super-dots stay legible in every combination (test with the blur gate on each `GlyphDotMatrixLed` value).
+
+### 11.7 The assets it really needs (resolving "procedural only" against the asset rules)
+
+`PREBUILD.md` calls the dash procedural only; `CLUSTER_PROMPT.md` "Asset rules" requires at least one bespoke ComfyUI and one bespoke Blender asset, visibly used, and materials that read as rendered objects. The dash's light stays procedural (dot emission, glyph bitmaps, the dyno, motion); the hardware the light sits in is rendered. **Our reading**, in build order:
+
+Blender (`asset-forge` hero library; masters to Drive, runtime to `assets/clusters/glyph_dot_matrix/`):
+1. **HP-style 4-character package** (Z3, and small for Z6): dark ceramic base, square dice on gold pads, gold bond wires, a driver die between character pairs, a glass lid with a polished edge, modelled from `ref_34` and `ref_23`; beauty plate unlit at three light azimuths plus normal and roughness passes. Needs two new shared hero items: a square-die part with its bond wire, and a ceramic material.
+2. **Single-character epoxy 5 × 7 module** (Z2): matte black face with 35 round recessed lens wells at 30 px pitch, white diffused lenses, a moulded rim; unlit plate and normals.
+3. **Bar strip module** (Z4): 8 × 3 round wells at 18 px, butt-jointed edges so eight of them tile with visible seams.
+4. **Super-dot lamp strip** (Z1): eleven 5 mm lamp domes seated in a matte black strip; off and on sprites at Ø30 (a new period lamp, not the motorsport `led_cap` with its ring).
+5. **Lit-dot profile tables**: one lit die and one lit lens rendered behind each filter tint and reduced to 256 × 1 radial tables (core, halo, edge in the glass), so the procedural dots match a rendered LED.
+
+ComfyUI (raw-material prompts only, 4096 seamless masters):
+6. **Filter-sheet surface**: smoked acrylic with faint micro-scratches and dust, used as the roughness and sheen modulation of each filter window under the virtual light, at a strength that reads in the full 4K frame.
+7. **Ceramic and epoxy grain**: dark alumina ceramic and moulded black epoxy textures, fed to the Blender materials of items 1 to 3.
+
+Procedural fallback for every item (`setup.assets` may be `None`): SDF dice and wells, analytic sheen.
+
+### 11.8 What the build thread can now skip
+
+- Fetching the HP, Kingbright, AN 1015 and Glyph Matrix references: they are on D: with credits.
+- Reading AN 1015 for filter values, the HDSP-2000 family table and the TA07 datasheets: the numbers are in 11.2.
+- Sampling the reference colours: 11.2 table.
+- The five-golden inspection and the reuse-gate pre-Penpot lines: 11.3 and 11.4 (re-check only if `main` changed).
+- The sibling-separation paragraph: 11.5.
+- Deciding the asset list: 11.7 (the thread still writes the recipe and runs the jobs).
+- A first layout: 11.6 gives zones and coordinates for the Penpot board.
+
+Still for the build thread: the CIE conversion of 583, 617, 635 and 640 nm to sRGB; HDSP dot size and pitch (C3); B11; the legacy `21e8a06` and old Penpot page check (C7); the class-letter mapping (section 9, item 3); choosing proposal A or B at the direction check.

@@ -1,0 +1,27 @@
+{
+  "finish": "forged_carbon",
+  "replayed_from": "job6/a_final",
+  "samples": 128,
+  "size": [
+    5760,
+    2240
+  ],
+  "camera": "ORTHO",
+  "device": "GPU",
+  "objects": 232,
+  "materials": 34,
+  "exposure": -3.0,
+  "display": "Standard",
+  "embedded": {
+    "forged_carbon_v3b_direction.png": "58317140987138541c9526762d1857fd42a8387a612cfa0fffcf7ff2607387d6",
+    "forged_carbon_v3b_layout.png": "e63e3e276f4deef3043d3771d8ed1a0276ec7769b2d894ccd6c1226533e31133",
+    "scales-fr.png": "973f417977b2ee5592c6a137d600749d9c69aa0b8d79e2e268db8c9fb8a5138d",
+    "studio.exr": "c36c7fd390b2cdf8693360cf3662cb1d710c95fa799d9f822f42997167839b56"
+  },
+  "hashes": {
+    "a_final.json": "7df3a06eb0351386ce2781be104acc30e5bcc3e58e5580b919ce7b0946c75ee9",
+    "a_final.exr": "87a2eb566e82f4313b18a71ef47bcca35c014ef5da9ede44e7b4114ccd62c88c",
+    "forged_carbon-5760.png": "894b3d7c3ec94cdf652ae9c9f3f393590689fd69abc2f61965b99ecbc845ba9a",
+    "forged_carbon.blend": "5c9706725fe69441265629bbdc57914e166a3b32517eb329a205a5a08a2bdab9"
+  }
+}

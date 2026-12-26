@@ -1,0 +1,38 @@
+[
+ {
+  "name": "Cockpit",
+  "points": 2048,
+  "front_quads": 13680,
+  "oldMinRadialPx": 4.061538461538462,
+  "newSeatPx": 4.4,
+  "glassUnderSealPx": 1.35,
+  "maxSagSamplePx": 0.004958707832884102,
+  "negativeCorners": 0,
+  "negativeReturns": 0,
+  "minimumArea": 0.6313235331782172
+ },
+ {
+  "name": "Bonnet",
+  "points": 2048,
+  "front_quads": 13680,
+  "oldMinRadialPx": 2.707692307692308,
+  "newSeatPx": 4.4,
+  "glassUnderSealPx": 1.35,
+  "maxSagSamplePx": 0.004564539877264906,
+  "negativeCorners": 0,
+  "negativeReturns": 0,
+  "minimumArea": 0.3762528350203307
+ },
+ {
+  "name": "Compact",
+  "points": 2048,
+  "front_quads": 13680,
+  "oldMinRadialPx": 4.4,
+  "newSeatPx": 4.4,
+  "glassUnderSealPx": 1.35,
+  "maxSagSamplePx": 0.0038647808792120486,
+  "negativeCorners": 0,
+  "negativeReturns": 0,
+  "minimumArea": 0.6313235331782172
+ }
+]

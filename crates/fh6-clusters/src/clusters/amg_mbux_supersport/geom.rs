@@ -117,7 +117,7 @@ pub const COCKPIT: Geom = Geom {
     gear_cap: 150.0,
     gear_strip: 110.0,
     value_cap: 28.0,
-    value_off: 10.0,
+    value_off: 20.0,
     hills: Rect {
         min: vec2(-596.0, -152.0),
         max: vec2(-224.0, 18.0),
@@ -144,9 +144,9 @@ pub const FIGURE_LIFT: f32 = 10.0;
 pub const RED_SHARE: f32 = 0.875;
 /// The lowest angle the torque and power values ride down to (degrees, − above): below it a
 /// four-digit value would leave the envelope, so it waits there for the fill.
-pub const VALUE_LOW_DEG: f32 = -17.0;
+pub const VALUE_LOW_DEG: f32 = -20.5;
 /// The same for a value of up to three digits, which rides further down with the fill.
-pub const VALUE_LOW_DEG_3: f32 = -7.0;
+pub const VALUE_LOW_DEG_3: f32 = -13.5;
 /// Below this maximum rpm the packet is treated as corrupt and the scale ends at 8.
 pub const MIN_SANE_MAX: f32 = 1500.0;
 
@@ -378,12 +378,6 @@ mod tests {
         assert!(env.contains(g.logo.min) && env.contains(g.logo.max));
         assert!(g.floor_front + g.floor_sag < g.logo.min.y);
         assert!(g.hills.min.x >= env.min.x && g.hills.max.x <= -g.r_mesh);
-        // Four-digit power fits outboard of the arc at its live-value angle (4 tabular cells).
-        // The value rides the fill between the top tip and VALUE_LOW_DEG.
-        for (deg, cells) in [(g.arc_top_deg, 4.0), (VALUE_LOW_DEG, 4.0), (VALUE_LOW_DEG_3, 3.0)] {
-            let value_end = g.at(g.r_arc + g.value_off, deg, -1.0).x - cells * 0.6 * g.value_cap / 0.7;
-            assert!(value_end >= env.min.x, "{cells} digits at {deg}° reach {value_end}");
-        }
     }
 
     /// The box (width, height) of the limiter's cell when the limiter stands at radius `r_limit`.

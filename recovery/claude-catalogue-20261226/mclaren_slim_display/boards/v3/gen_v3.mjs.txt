@@ -1,0 +1,111 @@
+// MclarenSlimDisplay board v2 generator (orch-supercar scratch tool, not repo code).
+// Layout from RESEARCH.md 11.6 (direction A "Folding Binnacle"): cockpit = full binnacle, hood = slim strip.
+// v2 (orch-reviewers v1 findings): no backing slab, the real 720S light (glow behind the tach that follows the
+// needle, a red-to-orange lit arc, a short rim-lit needle that stops clear of the gear), a heavier, brighter gear
+// that ranks first, static outlines at the cap, tyre pads dark unless hot, no logo placeholder; hood: the real
+// thin bar over a baseline scale (no blocks), and a carbon cowl that reads as carbon.
+import fs from 'node:fs';
+const FONTS = process.argv[2], OUT = process.argv[3];
+const f = n => n.toFixed(1);
+const P = (cx, cy, r, d) => { const a = d * Math.PI / 180; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; };
+const arc = (cx, cy, r, d0, d1) => { const [x0, y0] = P(cx, cy, r, d0), [x1, y1] = P(cx, cy, r, d1); return `M${f(x0)} ${f(y0)} A${r} ${r} 0 ${(d1 - d0) > 180 ? 1 : 0} 1 ${f(x1)} ${f(y1)}`; };
+const T = (txt, fam, w, size, col, x, y, anchor = 'middle', extra = '') => `<text x="${f(x)}" y="${f(y)}" font-family="${fam}" font-weight="${w}" font-size="${size}" fill="${col}" text-anchor="${anchor}" dominant-baseline="central" ${extra}>${txt}</text>`;
+const TAB = 'font-variant-numeric="tabular-nums"';
+const OR = '#F26B1D', GEAR = '#FFB05A', RD = '#C4C7CC', RED = '#E0402F', INK = '#F2F2F2', STAT = '#76787C', STAT_DIM = '#4A4E55', CAPLINE = '#6E7074';
+const ROLE = { go: '#2BE37A', caution: '#FFB020', warning: '#FF2D3A' };
+const LIM = 8700, SHIFT = 8439;
+const defs = `<defs>
+<filter id="glowS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="glowL" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+<radialGradient id="tipGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FF7A1E" stop-opacity="0.55"/><stop offset="0.45" stop-color="#E0402F" stop-opacity="0.18"/><stop offset="1" stop-color="#E0402F" stop-opacity="0"/></radialGradient>
+<linearGradient id="arcGrad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#E0402F"/><stop offset="0.55" stop-color="#F26B1D"/><stop offset="1" stop-color="#FF8A2A"/></linearGradient>
+<linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9AA0A8"/><stop offset="0.45" stop-color="#FFFFFF"/><stop offset="1" stop-color="#7C828A"/></linearGradient>
+<pattern id="twill" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+ <rect width="16" height="16" fill="#0C0C0E"/><rect width="8" height="8" fill="#22232A"/><rect x="8" y="8" width="8" height="8" fill="#22232A"/>
+ <rect width="8" height="1.5" fill="#34353D" opacity="0.8"/><rect x="8" y="8" width="8" height="1.5" fill="#34353D" opacity="0.8"/></pattern>
+<linearGradient id="cowlSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/><stop offset="0.12" stop-color="#FFFFFF" stop-opacity="0.04"/><stop offset="0.5" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.55"/></linearGradient>
+<linearGradient id="cowlSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.65"/><stop offset="0.18" stop-color="#000" stop-opacity="0"/><stop offset="0.82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.65"/></linearGradient>
+</defs>`;
+function hood(s) {
+  // v3: the hood view is a full McLaren dash in the 1760x400 envelope (x 1040-2800, y 1560-1960); the slim strip is
+  // its own rev band across the top. Cockpit unchanged (v2.1).
+  let g = '';
+  const lim = s.rpm >= LIM - 50, C = [1920, 1812], R = 118, d = r => 30 * (r / 1000 - 6);
+  // the slim strip across the top: one thin bar, scale below it, live cursor; numerals 1 to 9; flashes white at the limiter
+  const x0 = 1340, w = 1160, xOf = r => x0 + w * r / 9000, by = 1590;
+  g += `<rect x="${x0}" y="${by}" width="${w}" height="7" rx="2" fill="#2A2B30"/><rect x="${f(xOf(7000))}" y="${by}" width="${f(xOf(LIM) - xOf(7000))}" height="7" fill="#5A1A14"/><rect x="${f(xOf(LIM))}" y="${by}" width="${f(xOf(9000) - xOf(LIM))}" height="7" fill="#7A2218"/>`;
+  if (s.rpm > 50) {
+    if (lim) g += `<rect x="${x0 - 4}" y="${by - 4}" width="${w + 8}" height="15" rx="4" fill="#FFFFFF" opacity="0.6" filter="url(#glowS)"/>`;
+    g += `<rect x="${x0}" y="${by}" width="${f(lim ? w : xOf(s.rpm) - x0)}" height="7" rx="2" fill="${lim ? '#FFFFFF' : s.rpm >= 0.93*SHIFT ? '#FF7A3C' : s.rpm >= 0.85*SHIFT ? '#FFB020' : '#D8DADF'}"/>`;
+  }
+  // twist: the strip is the display's fold line. A hinge glow under it follows the revs; the three shift stages are marked on the strip
+  const lvl = Math.min(1, s.rpm / LIM); g += `<rect x="${x0}" y="${by + 54}" width="${w}" height="3" rx="1.5" fill="#FF7A3C" opacity="${(0.12 + 0.55 * lvl).toFixed(2)}" filter="url(#glowS)"/>`;
+  for (const [st, c] of [[0.75, '#E8ECF4'], [0.85, '#FFB020'], [0.93, '#FF7A3C']]) g += `<path d="M${f(xOf(st * SHIFT))} ${by - 6}v18" stroke="${c}" stroke-width="2" opacity="${s.rpm >= st * SHIFT ? 1 : 0.35}"/>`;
+  let tk = ''; for (let r = 0; r <= 9000; r += 500) tk += `M${f(xOf(r))} ${by + 14}v${r % 1000 === 0 ? 10 : 6}`;
+  g += `<path d="M${x0} ${by + 14}H${x0 + w}" stroke="${STAT_DIM}" stroke-width="1.5"/><path d="${tk}" stroke="${CAPLINE}" stroke-width="2"/>`;
+  g += `<path d="M${f(xOf(s.rpm))} ${by - 8}v34" stroke="#FFF" stroke-width="3"/>`;
+  for (let k = 1; k <= 9; k++) { const near = Math.abs(k * 1000 - s.rpm) <= 600; g += T(k, 'SA', 700, 30, k >= 8 ? (near ? '#FF6A52' : '#C8403A') : near ? INK : STAT, xOf(k * 1000), by + 44, 'middle', 'font-stretch="125%"'); }
+  // the ring tach, as the cockpit's, smaller; the real face: 6 at 12 o'clock, 9 at 3
+  const [gx0, gy0] = P(C[0], C[1], 110, d(s.rpm));
+  if (s.rpm > 50) g += `<circle cx="${f(gx0)}" cy="${f(gy0)}" r="110" fill="url(#tipGlow)"/>`;
+  g += `<path d="${arc(C[0], C[1], R, d(0), d(9000))}" stroke="#4A2410" stroke-width="14" fill="none"/><path d="${arc(C[0], C[1], R, d(LIM), d(9000))}" stroke="${RED}" stroke-opacity="0.45" stroke-width="14" fill="none"/>`;
+  if (s.rpm > 50) {
+    g += `<path d="${arc(C[0], C[1], R, d(0), d(s.rpm))}" stroke="${lim ? '#FFF' : OR}" stroke-opacity="0.55" stroke-width="24" fill="none" filter="url(#glow)"/><path d="${arc(C[0], C[1], R, d(0), d(s.rpm))}" stroke="${lim ? '#FFE2C8' : 'url(#arcGrad)'}" stroke-width="14" fill="none"/><path d="${arc(C[0], C[1], R + 7, d(0), d(s.rpm))}" stroke="#FFD2A8" stroke-opacity="0.8" stroke-width="2" fill="none"/>`;
+  }
+  let t2 = ''; for (let r = 0; r <= 9000; r += 1000) { const [a, b] = P(C[0], C[1], R + 8, d(r)), [c, e] = P(C[0], C[1], R - 10, d(r)); t2 += `M${f(a)} ${f(b)}L${f(c)} ${f(e)}`; }
+  g += `<path d="${t2}" stroke="#000" stroke-width="4"/><path d="${t2}" stroke="${CAPLINE}" stroke-width="2"/>`;
+  const tt = d(s.rpm) * Math.PI / 180, ux = Math.sin(tt), uy = -Math.cos(tt), nx = Math.cos(tt), ny = Math.sin(tt), q = (r, w2) => `${f(C[0] + ux * r + nx * w2)} ${f(C[1] + uy * r + ny * w2)}`;
+  const nd = `M${q(86, -4)}L${q(R + 12, -1)}L${q(R + 12, 1)}L${q(86, 4)}Z`;
+  g += `<path d="${nd}" fill="${lim ? '#FFF' : OR}" opacity="0.7" filter="url(#glowS)"/><path d="${nd}" fill="url(#chrome)" stroke="#000" stroke-width="1"/>`;
+  g += T(s.gear, 'SA', 800, 118, s.gear === 'N' ? '#D9A070' : GEAR, 1915, 1796, 'middle', 'font-stretch="125%"') + T('M', 'SA', 700, 24, '#A0582A', 1975, 1838, 'middle', 'font-stretch="125%"');
+  // speed box beside the ring (right of it), static outline at the cap
+  g += `<rect x="2090" y="1790" width="170" height="76" rx="14" fill="none" stroke="${CAPLINE}" stroke-width="3"/>` + T(s.speed, 'SA', 700, 54, RD, 2175, 1822, 'middle', `font-stretch="125%" ${TAB}`) + T('MPH', 'SA', 600, 15, STAT, 2175, 1853, 'middle', 'font-stretch="125%"');
+  // orange swoosh frames, dimmed to the cap
+  for (const sd of [-1, 1]) { const xo = 1920 + sd * 860, xi = 1920 + sd * 330; g += `<path d="M${xo} 1690H${xi - sd * 20}Q${xi} 1690 ${xi + sd * 20} 1715" stroke="#8A3A10" stroke-width="2.5" fill="none"/><path d="M${xo} 1950H${xi - sd * 20}Q${xi} 1950 ${xi + sd * 20} 1925" stroke="#8A3A10" stroke-width="2.5" fill="none"/>`; }
+  // left: G ring, THR, BRK
+  const gx = 1250, gy = 1800;
+  g += `<circle cx="${gx}" cy="${gy}" r="62" fill="none" stroke="${STAT_DIM}" stroke-width="2"/><circle cx="${gx}" cy="${gy}" r="31" fill="none" stroke="${STAT_DIM}" stroke-width="1"/><path d="M${gx - 62} ${gy}H${gx + 62}M${gx} ${gy - 62}V${gy + 62}" stroke="${STAT_DIM}" stroke-width="1"/>`;
+  g += `<circle cx="${f(gx + s.glat * 40)}" cy="${f(gy - s.glong * 40)}" r="13" fill="${OR}" opacity="0.5" filter="url(#glowS)"/><circle cx="${f(gx + s.glat * 40)}" cy="${f(gy - s.glong * 40)}" r="9" fill="${OR}"/>` + T('G', 'TW', 600, 20, STAT, gx, gy - 82) + T(s.gtot.toFixed(1), 'SC', 600, 38, RD, gx + 108, gy, 'middle', TAB);
+  for (const [lab, v, y, c] of [['THR', s.thr, 1880, INK], ['BRK', s.brk, 1912, RED]]) g += T(lab, 'TW', 600, 17, STAT, 1130, y, 'start') + `<rect x="1180" y="${y - 6}" width="190" height="12" rx="6" fill="#101114"/><rect x="1180" y="${y - 6}" width="${f(190 * v)}" height="12" rx="6" fill="${c}"/>`;
+  // right: tyre quad, power, boost, mode
+  const tx = 2400, ty = 1800;
+  g += `<rect x="${tx - 24}" y="${ty - 56}" width="48" height="112" rx="18" fill="none" stroke="${STAT_DIM}" stroke-width="2"/>`;
+  for (const [ox, oy, v] of [[-34, -36, s.tyreF], [34, -36, s.tyreF], [-34, 36, s.tyreR], [34, 36, s.tyreR]]) { const hot = v > 0.8; g += `<rect x="${tx + ox - 8}" y="${ty + oy - 16}" width="16" height="32" rx="4" fill="${hot ? ROLE.caution : '#16171B'}" stroke="${hot ? '#FFE0A0' : STAT_DIM}" stroke-width="1.2"/>`; }
+  g += T('POWER', 'TW', 600, 18, STAT, 2540, 1740) + T(s.power, 'SC', 600, 66, RD, 2650, 1790, 'end', TAB) + T('hp', 'TW', 600, 22, STAT, 2658, 1800, 'start');
+  g += T('BOOST', 'TW', 600, 18, STAT, 2540, 1860) + T(s.boost, 'SC', 600, 48, RD, 2650, 1900, 'end', TAB) + T('bar', 'TW', 600, 20, STAT, 2658, 1908, 'start');
+  g += T(s.mode, 'TW', 700, 20, OR, 2540, 1938, 'start');
+  return g;
+}
+const S = {
+  '01_idle':           { rpm: 900,  gear: 'N', speed: 0,   power: '0',    boost: '-0.6', thr: 0,    brk: 0,    glat: 0,   glong: 0,    gtot: 0.0, tyreF: 0.3,  tyreR: 0.3,  mode: 'COMFORT' },
+  '02_mid_cruise':     { rpm: 5200, gear: '4', speed: 118, power: '412',  boost: '0.6',  thr: 0.45, brk: 0,    glat: 0.3, glong: 0.2,  gtot: 0.4, tyreF: 0.55, tyreR: 0.6,  mode: 'SPORT' },
+  '03_redline_strobe': { rpm: 8680, gear: '5', speed: 152, power: '1015', boost: '1.4',  thr: 1.0,  brk: 0,    glat: 0,   glong: 0.45, gtot: 0.5, tyreF: 0.7,  tyreR: 0.78, mode: 'TRACK' },
+  '04_drift_braking':  { rpm: 7100, gear: '3', speed: 74,  power: '0',    boost: '-0.4', thr: 0,    brk: 0.85, glat: 0.9, glong: -1.0, gtot: 1.3, tyreF: 0.85, tyreR: 0.92, mode: 'TRACK' },
+};
+const css = [
+  `@font-face{font-family:MI;src:url('file:///${FONTS}/michroma/Michroma-Regular.ttf')}`,
+  `@font-face{font-family:SA;src:url('file:///${FONTS}/saira/Saira[wdth,wght].ttf');font-weight:100 900;font-stretch:50% 125%}`,
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:TW;src:url('file:///${FONTS}/titillium-web/TitilliumWeb-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:TW;src:url('file:///${FONTS}/titillium-web/TitilliumWeb-Bold.ttf');font-weight:700}`,
+].join('');
+const page = svg => `<!doctype html><html><head><meta charset="utf-8"><style>${css}html,body{margin:0;background:#000}</style></head><body>${svg}</body></html>`;
+for (const [k, s] of Object.entries(S)) fs.writeFileSync(`${OUT}/hood_${k}.html`, page(`<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#000"/>${defs}${hood(s)}</svg>`));
+console.log('ok');
+// ---- the unfold: key frames of the hood dash opening from its fold line (the slim strip) ----
+const FOLD_Y = 1590 + 60;   // the hinge, just under the strip's scale numerals
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const frames = [[0, 'f0_folded'], [0.2, 'f1_lift'], [0.45, 'f2_open'], [0.7, 'f3_overshoot'], [0.9, 'f4_settle'], [1, 'f5_open']];
+const base = { rpm: 6400, gear: '3', speed: 96, power: '640', boost: '0.9', thr: 0.7, brk: 0, glat: 0.2, glong: 0.3, gtot: 0.4, tyreF: 0.5, tyreR: 0.55, mode: 'TRACK' };
+for (const [t, name] of frames) {
+  const k = Math.max(0.001, ease(t)), over = t === 0.7 ? 1.04 : 1, sy = k * over, sx = 0.86 + 0.14 * Math.min(1, k);
+  const body = hood(base);
+  // the ghost sweep: while it opens the tach needle runs 0 to 9 and back, leaving a fading trail (wild bit of the twist)
+  const lit = Math.sin(Math.PI * Math.min(1, t * 1.3));
+  const ghost = `<path d="${arc(1920, 1812, 118, -135, -135 + 270 * lit)}" stroke="#FFD2A8" stroke-width="3" fill="none" opacity="${(0.8 * lit).toFixed(2)}"/>`;
+  const hinge = `<rect x="1330" y="${FOLD_Y - 2}" width="1180" height="4" rx="2" fill="#FF7A3C" opacity="${(0.9 - 0.7 * k).toFixed(2)}" filter="url(#glowS)"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#000"/>${defs}<clipPath id="top"><rect x="0" y="0" width="3840" height="${FOLD_Y}"/></clipPath><clipPath id="bot"><rect x="0" y="${FOLD_Y}" width="3840" height="2160"/></clipPath>` +
+    `<g clip-path="url(#top)">${body}</g><g clip-path="url(#bot)" opacity="${Math.min(1, k * 1.4).toFixed(2)}"><g transform="translate(1920 ${FOLD_Y}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(-1920 ${-FOLD_Y})">${body}${ghost}</g></g>${hinge}</svg>`;
+  fs.writeFileSync(`${OUT}/fold_${name}.html`, `<!doctype html><html><head><meta charset="utf-8"><style>${css}html,body{margin:0;background:#000}</style></head><body>${svg}</body></html>`);
+}
