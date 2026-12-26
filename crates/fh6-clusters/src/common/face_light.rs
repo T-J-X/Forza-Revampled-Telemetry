@@ -104,7 +104,7 @@ fn step(light: FaceLight, real: f32, dark: f32) -> f32 {
 mod tests {
     use super::*;
 
-    const LISTED: [ClusterTheme; 5] = [
+    const LISTED: [ClusterTheme; 6] = [
         ClusterTheme::BugattiTourbillon,
         ClusterTheme::CarplayIsland,
         ClusterTheme::KoenigseggGyro,
