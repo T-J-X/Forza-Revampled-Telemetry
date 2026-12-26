@@ -383,7 +383,11 @@ fn texture_catalog_lines() -> Vec<String> {
     lines.extend(tex::COOKBOOK.iter().map(|r| {
         format!(
             "{} (seamless texture) seed={} prompt=\"{}\" negative=\"{}, {}\"",
-            r.name, r.seed, r.prompt, tex::NEGATIVE, r.negative
+            r.name,
+            r.seed,
+            r.prompt,
+            tex::NEGATIVE,
+            r.negative
         )
     }));
     lines.extend(tex::PLATES.iter().map(|r| {
@@ -587,13 +591,11 @@ mod tests {
         assert_eq!(lines.len(), tex::COOKBOOK.len() + tex::PLATES.len() + 1);
         for r in tex::COOKBOOK.iter().chain(tex::PLATES) {
             assert!(lines.iter().any(|line| {
-                line.starts_with(&format!("{} (", r.name))
-                    && line.contains(&format!("seed={}", r.seed))
+                line.starts_with(&format!("{} (", r.name)) && line.contains(&format!("seed={}", r.seed))
             }));
         }
         assert!(lines.iter().any(|line| {
-            line.starts_with(&format!("{} (", carbon::NAME))
-                && line.contains(&format!("seed={}", carbon::SEED))
+            line.starts_with(&format!("{} (", carbon::NAME)) && line.contains(&format!("seed={}", carbon::SEED))
         }));
         let (rest, paths) = parse(&["texture", "--list", "--sketch", "looks"]);
         dispatch(&paths, &rest.unwrap()).unwrap();
