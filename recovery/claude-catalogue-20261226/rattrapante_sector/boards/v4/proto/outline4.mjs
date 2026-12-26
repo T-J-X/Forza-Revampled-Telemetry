@@ -1,0 +1,9 @@
+// The case's outline as few points as hold it: for the scrim's row, for the black field, and the strips its rim's tiles follow. node outline4.mjs
+import * as G from './geo4.mjs';
+const fine = d => { const L = G.caseLine(d, 8000); return L; }; // clockwise from the top, evenly spaced
+const half = L => { const n = L.length, r = L.slice(0, n / 2 + 1).map(p => [Math.max(0, p[0]), p[1]]); return r; };
+const seg = (p, a, b) => { const [dx, dy] = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(dx, dy) || 1; return Math.abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / l; };
+const dp = (P, i, j, tol, keep) => { let m = 0, k = -1; for (let q = i + 1; q < j; q++) { const e = seg(P[q], P[i], P[j]); if (e > m) { m = e; k = q; } } if (m > tol) { keep.add(k); dp(P, i, k, tol, keep); dp(P, k, j, tol, keep); } };
+const thin = (d, tol) => { const H = half(fine(d)), keep = new Set([0, H.length - 1]); dp(H, 0, H.length - 1, tol, keep); const R = [...keep].sort((a, b) => a - b).map(i => H[i]); return [...R, ...R.slice(1, -1).reverse().map(([x, y]) => [-x, y])]; };
+const inside = (P, x, y) => { let d = 1e9; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); d = Math.min(d, ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / l); } return d; };
+for (const [name, d, tol] of [['OUTLINE', -.15, .45], ['OUTLINE2', -.2, .6], ['FIELD', 7.5, 4.5], ['FIELD2', 6.5, 6]]) { const P = thin(d, tol).map(p => p.map(q => Math.round(q * 10) / 10 + 0)); let lo = 1e9, hi = -1e9; const L = fine(0); for (const [x, y] of L) { const e = inside(P, x, y); lo = Math.min(lo, e); hi = Math.max(hi, e); } console.log(name, P.length, 'points; the outer edge lies', lo.toFixed(2), 'to', hi.toFixed(2), 'px inside it'); if (process.argv[2] === name) console.log(P.map(([x, y]) => `    vec2(${x.toFixed(1)}, ${y.toFixed(1)}),`).join('\n')); }

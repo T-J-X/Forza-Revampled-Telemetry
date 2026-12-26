@@ -1,0 +1,229 @@
+{
+  "result": [
+    [
+      "22 Dec · Synthwave R4g · cockpit_shift",
+      "af2007a6-b497-803c-8009-232d067fa550",
+      2,
+      0,
+      38246
+    ],
+    [
+      "22 Dec · Synthwave R4g · hood_shift",
+      "af2007a6-b497-803c-8009-232d0c0d19af",
+      2,
+      2000,
+      38246
+    ],
+    [
+      "22 Dec · Synthwave R4g · compact_shift",
+      "af2007a6-b497-803c-8009-232d11681b62",
+      2,
+      4000,
+      38246
+    ],
+    [
+      "22 Dec · Synthwave R4g · cockpit_limiter",
+      "af2007a6-b497-803c-8009-232d16deebcf",
+      2,
+      0,
+      39046
+    ],
+    [
+      "22 Dec · Synthwave R4g · hood_limiter",
+      "af2007a6-b497-803c-8009-232d1c7815cd",
+      2,
+      2000,
+      39046
+    ],
+    [
+      "22 Dec · Synthwave R4g · compact_limiter",
+      "af2007a6-b497-803c-8009-232d221a464f",
+      2,
+      4000,
+      39046
+    ],
+    [
+      "22 Dec · Synthwave R4g · cockpit_limiter_off",
+      "af2007a6-b497-803c-8009-232d276b010a",
+      2,
+      0,
+      39846
+    ],
+    [
+      "22 Dec · Synthwave R4g · hood_limiter_off",
+      "af2007a6-b497-803c-8009-232d2e9c2a60",
+      2,
+      2000,
+      39846
+    ],
+    [
+      "22 Dec · Synthwave R4g · compact_limiter_off",
+      "af2007a6-b497-803c-8009-232d357095c4",
+      2,
+      4000,
+      39846
+    ],
+    [
+      "22 Dec · Synthwave R4g · cockpit_idle",
+      "af2007a6-b497-803c-8009-232d3b8909ef",
+      2,
+      0,
+      40646
+    ],
+    [
+      "22 Dec · Synthwave R4g · hood_idle",
+      "af2007a6-b497-803c-8009-232d41928376",
+      2,
+      2000,
+      40646
+    ],
+    [
+      "22 Dec · Synthwave R4g · compact_idle",
+      "af2007a6-b497-803c-8009-232d470c4d5a",
+      2,
+      4000,
+      40646
+    ],
+    [
+      "22 Dec · Synthwave R4g · cockpit_cruise",
+      "af2007a6-b497-803c-8009-232d4c57537f",
+      2,
+      0,
+      41446
+    ],
+    [
+      "22 Dec · Synthwave R4g · hood_cruise",
+      "af2007a6-b497-803c-8009-232d51f4ac78",
+      2,
+      2000,
+      41446
+    ],
+    [
+      "22 Dec · Synthwave R4g · compact_cruise",
+      "af2007a6-b497-803c-8009-232d57bdb005",
+      2,
+      4000,
+      41446
+    ],
+    [
+      "22 Dec · Synthwave R4g · cockpit_build",
+      "af2007a6-b497-803c-8009-232d5e272870",
+      2,
+      0,
+      42246
+    ],
+    [
+      "22 Dec · Synthwave R4g · hood_build",
+      "af2007a6-b497-803c-8009-232d64d77faf",
+      2,
+      2000,
+      42246
+    ],
+    [
+      "22 Dec · Synthwave R4g · compact_build",
+      "af2007a6-b497-803c-8009-232d6b95abd0",
+      2,
+      4000,
+      42246
+    ],
+    [
+      "22 Dec · Synthwave R4g · cockpit_early",
+      "af2007a6-b497-803c-8009-232d70d09ca3",
+      2,
+      0,
+      43046
+    ],
+    [
+      "22 Dec · Synthwave R4g · hood_early",
+      "af2007a6-b497-803c-8009-232d76707c92",
+      2,
+      2000,
+      43046
+    ],
+    [
+      "22 Dec · Synthwave R4g · compact_early",
+      "af2007a6-b497-803c-8009-232d8022e188",
+      2,
+      4000,
+      43046
+    ],
+    [
+      "22 Dec · Synthwave R4g · cockpit_brake",
+      "af2007a6-b497-803c-8009-232d86e3ca7e",
+      2,
+      0,
+      43846
+    ],
+    [
+      "22 Dec · Synthwave R4g · hood_brake",
+      "af2007a6-b497-803c-8009-232d8d60945a",
+      2,
+      2000,
+      43846
+    ],
+    [
+      "22 Dec · Synthwave R4g · compact_brake",
+      "af2007a6-b497-803c-8009-232d975ac10d",
+      2,
+      4000,
+      43846
+    ],
+    [
+      "22 Dec · Synthwave R4g · bonnet",
+      "af2007a6-b497-803c-8009-232d9f1c49d9",
+      1,
+      0,
+      44646
+    ],
+    [
+      "22 Dec · Synthwave R4g · shrouds",
+      "af2007a6-b497-803c-8009-232da41de567",
+      1,
+      2000,
+      44646
+    ],
+    [
+      "22 Dec · Synthwave R4g · glass",
+      "af2007a6-b497-803c-8009-232da8a5ffbd",
+      1,
+      4000,
+      44646
+    ],
+    [
+      "22 Dec · Synthwave R4g · hud",
+      "af2007a6-b497-803c-8009-232dad6ca1a2",
+      1,
+      0,
+      46206
+    ],
+    [
+      "22 Dec · Synthwave R4g · recess",
+      "af2007a6-b497-803c-8009-232db29471eb",
+      1,
+      2000,
+      46206
+    ],
+    [
+      "22 Dec · Synthwave R4g · gtr",
+      "af2007a6-b497-803c-8009-232db741ab8b",
+      1,
+      4000,
+      46206
+    ],
+    [
+      "22 Dec · Synthwave R4g · walls",
+      "af2007a6-b497-803c-8009-232dbbd6d5d1",
+      1,
+      0,
+      47766
+    ],
+    [
+      "22 Dec · Synthwave R4g · warning",
+      "af2007a6-b497-803c-8009-232dc10b91fc",
+      1,
+      2000,
+      47766
+    ]
+  ],
+  "log": ""
+}

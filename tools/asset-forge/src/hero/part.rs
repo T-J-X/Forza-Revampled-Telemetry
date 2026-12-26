@@ -1,9 +1,11 @@
 //! Physical parts: the "render physical part" helper. Each constructor builds one piece of
 //! instrument hardware at a position in local px, with its materials per slot. A [`super::Scene`]
 //! renders any set of parts together, so bezels shadow faces and crystals refract dials.
+use super::edge::{Plate, Rim};
 use super::frame::PX;
-use super::geom::{self, BezelSpec, Mesh, Outline, Profile};
+use super::geom::{self, BezelSpec, Mesh, Outline, Profile, WatchWheelSpec};
 use super::mat::Mat;
+use crate::error::Result;
 use serde_json::{json, Value};
 
 /// The geometry of a part.
@@ -25,6 +27,29 @@ pub enum Shape {
     Mesh(Mesh),
 }
 
+/// How a part is in the picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Seen {
+    /// As it is.
+    #[default]
+    Yes,
+    /// Not at all, yet it shades the others and they mirror it.
+    No,
+    /// Only the shadow that falls on it: black, as strong as the shadow is deep.
+    Shadow,
+    /// As a hole: it hides what lies behind it, and shades and is mirrored as ever.
+    Hole,
+}
+
+/// The lip of a round rim: where a plate's edge has to gleam on one side and go dark on the other.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lip {
+    /// Centre (local px).
+    pub at: [f32; 2],
+    /// From the opening to the end of the roll (px).
+    pub r: [f32; 2],
+}
+
 /// One part.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Part {
@@ -40,6 +65,10 @@ pub struct Part {
     pub shape: Shape,
     /// Material per slot.
     pub mats: Vec<Mat>,
+    /// How it is in the picture.
+    pub seen: Seen,
+    /// Its round lips, for the gate's rim test.
+    pub lips: Vec<Lip>,
 }
 
 impl Part {
@@ -51,6 +80,8 @@ impl Part {
             rot: 0.0,
             shape,
             mats,
+            seen: Seen::Yes,
+            lips: Vec::new(),
         }
     }
 
@@ -178,16 +209,76 @@ impl Part {
         Self::new(name, [0.0, 0.0], z, Shape::Extrude { outline, thick, bevel }, vec![mat])
     }
 
+    /// A plate cut the way a machine leaves it ([`super::edge`]): a crowned face, a rolled border and
+    /// openings with a lip, a ledge, a land and a wall. Slots: lip, ledge, land, wall, face, and ink
+    /// for a plate with lettering. Refuses a plate whose edges do not fit it.
+    pub fn machined(name: &str, z: f32, plate: &Plate, mats: &[Mat]) -> Result<Self> {
+        let slots = 5 + usize::from(plate.words.is_some());
+        if mats.len() != slots {
+            let why = format!(
+                "{name} has {} materials for {slots} slots (lip, ledge, land, wall, face, and ink with lettering)",
+                mats.len()
+            );
+            return Err(crate::error::tool_err("machined plate", why));
+        }
+        let mut part = Self::mesh(name, [0.0, 0.0], z, plate.mesh()?, mats.to_vec());
+        part.lips = plate
+            .openings
+            .iter()
+            .filter_map(|(hole, edge)| {
+                hole.as_circle().map(|(at, r)| Lip {
+                    at,
+                    r: [r, r + edge.width],
+                })
+            })
+            .collect();
+        Ok(part)
+    }
+
+    /// A round machined rim with the same edge towards the dial. Slots: lip, ledge, land, wall, face.
+    #[must_use]
+    pub fn rim(name: &str, at: [f32; 2], z: f32, rim: Rim, mats: [Mat; 5]) -> Self {
+        let mut part = Self::lathe(name, at, z, rim.profile(), mats.to_vec());
+        part.lips.push(Lip {
+            at,
+            r: [rim.r_in, rim.r_in + rim.inner.width],
+        });
+        part
+    }
+
     /// A mesh part (needles, stitches).
     #[must_use]
     pub fn mesh(name: &str, at: [f32; 2], z: f32, mesh: Mesh, mats: Vec<Mat>) -> Self {
         Self::new(name, at, z, Shape::Mesh(mesh), mats)
     }
 
+    /// Parametric involute watch wheel or pinion with three materials:
+    /// `[face, polished anglage & flanks, underside/bore]`.
+    #[must_use]
+    pub fn watch_wheel(name: &str, at: [f32; 2], z: f32, spec: &WatchWheelSpec, mats: [Mat; 3]) -> Self {
+        Self::mesh(name, at, z, geom::watch_wheel(spec), mats.to_vec())
+    }
+
     /// Rotated `deg` clockwise on screen about its position.
     #[must_use]
     pub fn rotated(mut self, deg: f32) -> Self {
         self.rot = deg;
+        self
+    }
+
+    /// There, but not in the picture: it shades the others and they mirror it. A hand rendered with its
+    /// dial, bezel and bridge unseen is lit as it is in the car, on a clear ground.
+    #[must_use]
+    pub fn unseen(mut self) -> Self {
+        self.seen = Seen::No;
+        self
+    }
+
+    /// Only the shadow that falls on it, black with the shadow as its alpha: see
+    /// [`super::Scene::shadow_pass`].
+    #[must_use]
+    pub fn shadow_only(mut self) -> Self {
+        self.seen = Seen::Shadow;
         self
     }
 
@@ -232,6 +323,16 @@ impl Part {
             for (k, v) in e {
                 o.insert(k.clone(), v.clone());
             }
+        }
+        // Only when set, so the parts of finished plates keep their JSON.
+        let how = match self.seen {
+            Seen::Yes => None,
+            Seen::No => Some("unseen"),
+            Seen::Shadow => Some("catcher"),
+            Seen::Hole => Some("holdout"),
+        };
+        if let (Some(how), Some(o)) = (how, out.as_object_mut()) {
+            o.insert(how.into(), true.into());
         }
         out
     }
@@ -329,5 +430,23 @@ mod tests {
         // Perimeter ≈ 2(320 + 120) + 2π·40 ≈ 1131 px → about 94 stitches.
         assert!((90..=96).contains(&count), "{count}");
         assert_eq!(m.faces.len(), m.mats.len());
+    }
+
+    #[test]
+    fn watch_wheel_part_emits_three_material_slots() {
+        let w = Part::watch_wheel(
+            "fourth_wheel",
+            [0.0, 0.0],
+            2.0,
+            &WatchWheelSpec::wheel(60, 72.0, 5),
+            [
+                mat::guilloche(mat::metal::STEEL, "stripes", 4.0),
+                mat::polished(mat::metal::GOLD),
+                mat::brushed(mat::metal::TITANIUM),
+            ],
+        );
+        let j = w.to_json();
+        assert_eq!(j["type"], "mesh");
+        assert_eq!(j["mats"].as_array().map(Vec::len), Some(3));
     }
 }

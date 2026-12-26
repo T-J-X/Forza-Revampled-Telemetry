@@ -1563,7 +1563,7 @@ mod tests {
             assert!(brightest.contains(&peak), "peak {peak}");
             assert!(map.get(0, 0, 3) > 0.9, "the corner is closed");
         }
-        assert!(LIGHT_PEAK / FACE_MEAN < 0.35, "the brightest fleck of the tile");
+        const { assert!(LIGHT_PEAK / FACE_MEAN < 0.35, "the brightest fleck of the tile") };
     }
 
     #[test]

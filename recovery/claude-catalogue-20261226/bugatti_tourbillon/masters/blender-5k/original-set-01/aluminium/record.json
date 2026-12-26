@@ -1,0 +1,25 @@
+{
+  "finish": "aluminium",
+  "replayed_from": "job6/a_final",
+  "samples": 128,
+  "size": [
+    5760,
+    2240
+  ],
+  "camera": "ORTHO",
+  "device": "GPU",
+  "objects": 232,
+  "materials": 33,
+  "exposure": -3.0,
+  "display": "Standard",
+  "embedded": {
+    "scales-fr.png": "973f417977b2ee5592c6a137d600749d9c69aa0b8d79e2e268db8c9fb8a5138d",
+    "studio.exr": "c36c7fd390b2cdf8693360cf3662cb1d710c95fa799d9f822f42997167839b56"
+  },
+  "hashes": {
+    "a_final.json": "f303012808ec57cffd3a1ed1405bac6766f93c6cc717dd19c62316348c21755f",
+    "a_final.exr": "12760fc14ab0fc1d01ef56dac8dcd9b59f015a91118c06bcf4687807e3cf5c38",
+    "aluminium-5760.png": "9bf8a2236abee3cd47b76abbf352ad9da46b87a0f341da2b53cea1f58e5ab347",
+    "aluminium.blend": "70d7519eee5243240b5b219ba603af03c0577ca1f855a9fede0abae7778bb0d1"
+  }
+}

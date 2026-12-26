@@ -1,79 +1,84 @@
-# GlyphDotMatrix: skills, tools and reuse
+# GlyphDotMatrix: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase table is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for GlyphDotMatrix |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the Modern Digital spec, the Retro wish and Retro rule (§3), and the `Gt7HoodPro` and `RetroCyber` goldens |
-| 1. R&D | web search, built-in browser, `research-scout-lead` (optional) | Read the HP 1986 Optoelectronics catalogue for the HDSP-2000 dot size and pitch; the Kingbright TA07 datasheet; the Glyph Matrix diameter and pitch (B11); convert 635 nm and 583 nm to sRGB with the CIE 1931 tables; read the ghosting sources; fetch refs 6 to 17 of RESEARCH.md §2 to `D:\FH6\dashes\glyph_dot_matrix\references\`; look for a Penpot page from before 2026-11-27; read the v1 code at `21e8a06` |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | No kit on `main`; check `shift_led_32_off` / `shift_led_32_on` and `antiglare_matte_grain` (SimPitWall kit) and the D: `prebuild-worktree` filter and halo maps |
-| 2. Penpot | `penpot` MCP (one copy via `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `automotive-hardware-parity` (AHP11) | Board the gear cell (5 × 7 on 30 px), speed cells (16 px), the 64 × 3 bar (18 px pitch, 1,152 px), the 11 super-dots, the dyno at ≤ 30% luminance, the filter and wells; answer RESEARCH.md §9 items 1 to 10 (dot ratio per element, super-dots 30 or 32 px, period colours against the family's violet `shift`) |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The scratch layer of the contrast filter sheet (RESEARCH.md §8), raw material only; vet at 1:1 |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The LIBRARY GAP parts: the domed LED lens in a black well (30 px and 16 / 18 px, off and on), the black module face with recessed wells, the louvred filter, one lit lens rendered and reduced to a radial halo table |
-| 5. First build and direction check | `rust-best-practices`, `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Check moiré at 1:1 on even pitches; real-vs-render sheet against a lit 5 × 7 or 8 × 8 module photo |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Original 5 × 7 glyph bitmaps as Rust consts; two fixed `[f32; 64]` dyno arrays |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | The tests of AGENTS.md "Done means"; goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)) |
-| 8. Product page | none | `mockups/GlyphDotMatrix/index.html` |
-| 9. Handover | none | Every Retro `config.extra` key, the departures of RESEARCH.md §9 |
-| 10. Closing review and panel | `fh6-visual-review` (V1 to V26), the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; panel agents `hmi-design-director` (hat 3B), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker` | [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md) |
+| Save the open work | `rust-best-practices` | The 9 uncommitted files first |
+| Board r8 | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `driver-glance-and-motion-audit`, `fh6-visual-review` | Every visible change in one round. `ref_26` and `ref_34`, straightened, stand beside it; `glance` on each state |
+| Plates | `film-grade-hardware`, `blender-hero-assets`; `comfyui-hero-textures` only if a grain comes back | The table below, all three parts in one run. `ref_26` is the bar for the lit package, `ref_34` for the unlit one |
+| Code | `rust-best-practices`, `instrument-motion` | `geom.rs` and its tests first, then `die`, `lens` and `draw_filter` |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Blind read of 3, N and 8; colour-vision views of the bar's end; held shift and held limiter |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run with orch-retro |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::shape` SDF circles drawn as instances (about 1,500 dots in one draw); `fh6_kit::Hysteresis` for speed (0.5 unit) and the bar (one dot); `fh6_kit::anim` for the gear re-raster timing.
-- `common::ShiftLights` and `common::shift` (`PodStyle`, `draw_pod`): the 11 super-dots outside-in, 10 Hz on their own clock, with the 1 px rim lit during off frames (RESEARCH.md §7).
-- `common::VirtualLight`: the sheen azimuth on every dot from lateral G.
-- `common::label` (`micro_label`, `logo_zone`): Titillium Web labels and the driven car's logo or custom name.
-- `common::glass_plate::dimming_pad` only if the board needs it; there is no glass slab.
-- `common::hero_gear`'s gear-change timing, with the glyph itself as dot bitmaps (not the font).
-- Reusable kit files (RESEARCH.md §8): `shift_led_32_off` / `shift_led_32_on` (SimPitWall and SimInputTrace kits), `antiglare_matte_grain` (SimPitWall) at 4% luminance or less.
-- LIBRARY GAP (RESEARCH.md §8): LED dot lens sprite in a black well; black dot-matrix module face swatch; contrast filter sheet in four tints with its sheen map; 45° louvred filter swatch; lit LED core and halo profile table per tint. Files with matching names are on D: under `masters\prebuild-worktree\` (contrast filter tints, LED dot halos, smoked filter substrate) but not on `main`: vet them before use.
+Recipe on the branch, with its own Blender code: Cycles at 128 samples, seed 2101, two light keys (l160, l110), 2 px per screen px, 8-bit files. The gear stands in a world of 0.9 and its neighbours in 0.35. For the next set: one world and one exposure for all parts; four large soft lights round each part (`area_light` at azimuth -90, 0, 90 and 180, 30° up); 256 samples; 16-bit files; a knee that ends at 0.35. The parts run from back to front. On the speed package 21.24 px are 1 mm.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Speed: ceramic floor | fired alumina, plum-grey, matte, roughness .42 to .62 | paler than the frame, darker at its foot | ceramic grain, seed 2102 | rendered at 0.008, too dark | the floor is brighter than the frame |
+| Speed: gold print | thick-film gold in the colour of real gold, roughness .4; today .42 .30 .14. One trace under each row out to its driver; five or six pads of 5 x 9 px under each character, five above each driver | each pad catches the key; 6 to 7 times the floor | none | pads only, five above and five below every character; hardly visible | pads and traces counted against `ref_26` |
+| Speed: 140 dice | bare chips, 9.5 px on 12 x 14 px, smooth top with a metal pad in the middle | four dark cut sides, a thin lit edge | none | 11.5 px on 14 x 14 px, no pad | square, with a pad, rows apart |
+| Speed: gold wires | round wire, 1 px. One a column, stitched from die to die through all seven rows to its pad; seven short ones on each side of a driver | one hot point on each arch | none | stubs that end at the first die | a thread runs down every column |
+| Speed: 2 driver dice | silicon, mirror-flat with a fine grey metal pattern, 24 x 72 px, between characters 1 and 2, 3 and 4 | mirrors one soft light; 1.6 times the floor | the pattern, made in the recipe | a plain slab of 20 x 98 px, as dark as the floor | found at once on the unlit plate |
+| Speed: frame | black glass seal on the ceramic wall, about 16 px wide, inside corners rounded | the darkest part, with one thin bright line at the lid's edge | none | 5 px wide, paler than the floor | a black frame round a paler floor |
+| Speed: lid | clear flat glass, IOR 1.5, polished edge | one soft window reflection over the blank first character, gone before the digits | none | rendered; no reflection | you can name the light in it |
+| Gear: bezel, 216 x 288 | moulded black plastic, smoother than the module | rolled lip, ledge in shade, dark wall down to the module. The brightest part is 7 times the darkest; today 1.6 | epoxy grain, seed 2103, finer scale | v2 rendered, not committed. A flat grey tile with a thin even edge | it stands up; the light side and the dark side differ |
+| Gear: module, 150 x 210 | black epoxy, matte and flat | a shadow line where it sits in the bezel | epoxy grain | missing: one piece with the housing | two parts, not one |
+| Gear: 35 discs | white diffused epoxy, 24 px, flush, smoother than the face | a hairline joint, no light of their own | none | sunk in 27 px wells, so each has a dark ring | pale flat discs; no ring, no glint |
+| Bar: 8 modules of 8 x 3, and the brake row | as the gear's module and discs, 14 px on 18 px. Joints are hairlines, half-way between two dots | one bezel round all of them | epoxy grain | rendered, not committed; grey tiles with dark joints | one strip built of modules |
+| Filter sheet | smoked polycarbonate; louvre level, or none | one reflection per window | SDXL, seed 2104 | built; `draw_filter` runs the slats on the diagonal | seen only at a raking key |
 
-- Pre-build kit: none on `main`. PREBUILD.md lists this dash as procedural only by its brief; the asset rules still require one bespoke ComfyUI and one bespoke Blender asset.
-- Recipe: [glyph_dot_matrix.rs](../../../../../tools/asset-forge/src/recipes/glyph_dot_matrix.rs), registered and empty (11 lines).
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters glyph_dot_matrix build --set glyph_dot_matrix`, queued with `gpu-lock run --lane cloud`. `prebuild glyph_dot_matrix` has no kit entry on `main`.
-- ComfyUI: the filter's micro-scratch layer. Blender: the LED lens and well, the module face, the louvre, the lit-lens halo. Computed: exact filter transmission per tint.
-- Masters go to `D:\FH6\dashes\glyph_dot_matrix\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\glyph_dot_matrix\` is the fallback.
+Over the plate the kit draws the light:
 
-## Penpot
+- **Lit die:** a square in the LED colour, a dark pad of 3 px in its middle, a glow that reaches the next die of its row and stops before the next row.
+- **Lit disc:** a hot centre, colour to the edge, a soft spill on the black face.
+- **Order:** all glows of a character first, then all its dots. Today `die()` paints glow and die together, so each next glow covers the die before it: the right side falls from 0.63 to 0.39, and only the last die of a row is whole. `lens()` with its halo on (the gear) has the same fault over 2.4 px.
 
-Page `07 · GlyphDotMatrix` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded. Export boards to `D:\FH6\dashes\glyph_dot_matrix\boards\`.
+## Motion plan
 
-## Review commands
+From the code on the branch, except where a row says proposal. The part lights a column and darkens it again inside 2 ms (AN 1016, `ref_18`, p. 3), so every dot is full on its first frame and dark on the next.
 
-All from the repo root. Cargo commands go through `gpu-lock run --lane build`; renders also need `gpu.lock`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Bar fill | rpm, idle to limiter | raw rpm, whole columns; moves on after 1.0 column (0.6 at `558c6e3b`), so a 30 rpm wobble no longer flickers the head | kit | changed, not committed |
+| Brake row under the bar | brake | whole columns, left to right, amber at 0.8; raw value | kit | built |
+| Red zone and gear rim | rpm over the live shift point | full on its first frame; 120 rpm hysteresis | kit, bloom on the rim | built |
+| Limiter element | `on_limiter` only | 10 Hz, lit on its first frame, ember at 0.5 | kit | built. Newest held render: 608 px in 38 x 20, nothing else flashes |
+| Gear glyph | gear | new glyph whole on its first frame; rows rise from 0.6 to 1.0 top to bottom in 0.05 s (brief). A row-cathode module is lit row by row, so the direction is right (RESEARCH 1.2, E1) | kit | built |
+| Speed digits | speed | hysteresis 0.6; the digit changes whole, as the part redraws within 10 ms | kit | built |
+| Dimmed dots (bar body 0.55, past the peak 0.35) | rpm and the learned peak | linear light at one hue, as an LED dims by its on-time | kit, `Color::intensity` | built |
+| Dyno bins | power at 0.95 throttle or more, per car | keeps the highest value; spikes over 1.5 times the peak dropped after 8 bins; no torque under 300 rpm | kit | built |
+| Operating point | rpm and power | raw | kit, 0.45 | built |
+| Boost column | boost | 9 dots to 22 psi; hidden until 0.5 psi has been seen | kit | built |
+| Light on the housings | lateral G, held to 3 g | `VirtualLight`; keys cross-faded from -160 to -110 degrees | sprites | built |
+| Reflection in the lid and the gear's window | the same light | moves with the housings' light, never over a digit | in the two key renders | proposal; it replaces a glint on each lens, because the discs are flat |
+| Start-up | none | no warm-up: gear and speed are live on the first frame | none | on purpose; the code has no boot |
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster GlyphDotMatrix` (cockpit only) | build lane, then `gpu.lock` |
-| `cargo test -p fh6-clusters glyph_dot_matrix` | build lane; `gpu.lock` on the card; goldens written only on WSL lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane only |
-| `cargo run --release -p visual-review -- tiles mockups/GlyphDotMatrix/02_mid_cruise_cockpit.png` (dots, wells and moiré at 1:1) | build lane (CPU only) |
-| `cargo run --release -p visual-review -- glance mockups/GlyphDotMatrix/02_mid_cruise_cockpit.png --anchor cockpit` (the gear leads; v1's rank inversion) | build lane |
-| `cargo run --release -p visual-review -- flash mockups/GlyphDotMatrix/sequence --frames 30-41` (super-dots only) | build lane |
-| `visual-review static` over `mockups/GlyphDotMatrix/0[1-4]_*.png` and `mockups/GlyphDotMatrix/sequence` (unlit wells ≤ 0.20) | build lane |
-| `cargo run --release -p visual-review -- cvd mockups/GlyphDotMatrix/03_redline_strobe.png` (stages by count, not colour) | build lane |
-| `visual-review sheet` of `02_mid_cruise` beside `RetroCyber`, `SynthwaveOutrun` and the finished Retro dashes, and real vs render against a lit LED module | build lane |
-| Live bench with `mock-udp --scenario bmw_m4_cs`, a scaffold baseline and the `parked` scenario (`--bench-out mockups/GlyphDotMatrix/live_bench.md`) | `gpu.lock`; tell TJX first |
+## Reuse
 
-## Who to ask, and the asset gate (2026-12-09)
+- `common::VirtualLight`, `common::label` for the logo zone, `common::ShiftLights` for its latch, `fh6_kit::Hysteresis`.
+- `dyno.rs` is a tested file without a `Painter`. Another dash that learns a curve can start from it.
+- The recipe's helpers `slab`, `drill`, `disc` and `wires` build most of the table. New: a stitched wire over several dice, and the driver's pattern.
+- The epoxy and ceramic grains are in `D:\FH6\dashes\glyph_dot_matrix\masters\comfyui\`.
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Commands
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+Run each through its lane (shared rules). Boards: `render.sh` beside the generator, about 40 s a state, CPU only.
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+```
+cargo test -p fh6-clusters glyph_dot_matrix
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters glyph_dot_matrix build --set glyph_dot_matrix
+cargo run --release -p preview-export -- --cluster GlyphDotMatrix --out D:\FH6\dashes\glyph_dot_matrix\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\GlyphDotMatrix\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- The kit has no LED dot: neither a moulded disc with a hot centre nor a bare die with a dark pad and light along its row. This dash draws both.
+- The hero library has no bright surround, bare die, stitched wire, thick-film gold or fired ceramic. The recipe models its own. `img::cap_highlights`, the knee, is not on `main` (commit `2e3b1a14`).
+- No photo on file shows a yellow die unlit. The green part's dice are red-brown (`ref_23`), the red part's blue-grey (`ref_34`).

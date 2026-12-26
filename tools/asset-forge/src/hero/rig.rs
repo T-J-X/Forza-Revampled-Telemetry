@@ -17,6 +17,7 @@
 //! draw thin highlights round every machined edge.
 use super::frame::PX;
 use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
 
 /// One light.
 #[derive(Debug, Clone, PartialEq)]
@@ -98,6 +99,12 @@ impl Light {
     }
 }
 
+/// The exposure of [`Rig::film`] (stops): under a knee from 0.12 to 0.35 the film's own rim keeps 11 of
+/// its 12 times from its darkest to its brightest part, and a plate's lip stays near 0.20 (p95).
+pub const FILM_STOPS: f32 = -4.5;
+/// How much further and larger the film's lights are than the hero rig's.
+const FILM_SPREAD: f32 = 2.2;
+
 /// A light rig: lights plus a dim, camera-invisible studio HDRI for reflections in curved parts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rig {
@@ -111,6 +118,9 @@ pub struct Rig {
     pub target: [f32; 3],
     /// Global exposure in stops (applied as Blender view exposure).
     pub exposure: f32,
+    /// A 360 degree picture (2:1, a full path) that metal and glass mirror in place of
+    /// `studio.exr`, as bright as `hdri` says and turned by `hdri_rot`; `None` for the studio.
+    pub env: Option<PathBuf>,
 }
 
 impl Rig {
@@ -141,6 +151,7 @@ impl Rig {
             hdri_rot: key_az,
             target: [0.0, 0.0, 0.0],
             exposure: 0.0,
+            env: None,
         }
     }
 
@@ -166,6 +177,7 @@ impl Rig {
             // the sky stays faint and the whole rig sits a little under (batch 3: bright metals
             // and the anodise clipped to white or mid-grey at 0 stops with a 0.32 sky).
             exposure: -0.8,
+            env: None,
         }
     }
 
@@ -179,13 +191,59 @@ impl Rig {
             hdri_rot: 0.0,
             target: [0.0, 0.0, 0.0],
             exposure: 0.0,
+            env: None,
         }
+    }
+
+    /// Adds something bright for the metal to mirror: four big soft lights round a plate `span` px
+    /// across. Machined edges, rolled rims and lips show only what stands round them, and in the hero
+    /// rig's dark studio they go black (94 % of KoenigseggGyro's rounded shoulder did). They turn with
+    /// the swing like the rest. Bright metal under this rig belongs at an exposure of about -4.5
+    /// stops, or -3 for a named real part whose highlights may reach 0.75.
+    #[must_use]
+    pub fn surround(mut self, span: f32) -> Self {
+        let s = span.max(100.0);
+        for (name, az) in [("cyc_n", -90.0), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {
+            self.lights.push(Light::soft(name, az, 30.0, s * 2.2, s * 1.3, 0.30));
+        }
+        self
+    }
+
+    /// Every light `k` times as far away and `k` times as large. As bright as before and with highlights
+    /// of the same size, but the light falls more evenly over a wide cluster.
+    #[must_use]
+    pub fn spread(mut self, k: f32) -> Self {
+        for l in &mut self.lights {
+            l.dist *= k;
+            l.size = l.size.map(|v| v * k);
+        }
+        self
+    }
+
+    /// The light of TJX's Tourbillon film for a part `span` px across: the hero key, its two strips and
+    /// two skies, and four big soft lights round it, all 2.2 times as far and as large. The exposure is
+    /// for the caps of a plate that stays on the OLED ([`FILM_STOPS`]); the film itself stands at -3.
+    /// Give each part the colour of its real metal and leave this exposure alone: aluminium at -4.5
+    /// stops is dark metal with gleaming edges, a dark metal at 0 stops is a grey card with none.
+    /// Finish the render with [`super::ship::Ship::film`] or [`super::ship::film`].
+    #[must_use]
+    pub fn film(span: f32) -> Self {
+        let mut r = Self::hero(span, SWING[0]).surround(span).spread(FILM_SPREAD);
+        r.exposure = FILM_STOPS;
+        r
     }
 
     /// Aims the rig at `(x, y)` local px, height `z` px.
     #[must_use]
     pub fn at(mut self, x: f32, y: f32, z: f32) -> Self {
         self.target = [x, y, z];
+        self
+    }
+
+    /// Puts a picture of the dash's own round the parts, in place of the studio ([`Rig::env`]).
+    #[must_use]
+    pub fn with_env(mut self, picture: &Path) -> Self {
+        self.env = Some(picture.to_path_buf());
         self
     }
 
@@ -203,10 +261,14 @@ impl Rig {
     #[must_use]
     pub fn to_json(&self) -> Value {
         let t = [self.target[0], self.target[1]];
-        json!({
+        let mut rig = json!({
             "lights": self.lights.iter().map(|l| l.to_json(t, self.target[2])).collect::<Vec<_>>(),
             "hdri": self.hdri, "hdri_rot": self.hdri_rot.to_radians(), "exposure": self.exposure,
-        })
+        });
+        if let Some(picture) = &self.env {
+            rig["env_picture"] = picture.to_string_lossy().into();
+        }
+        rig
     }
 }
 
@@ -234,5 +296,40 @@ mod tests {
         assert!(r.lights.iter().any(|l| l.el < 20.0 && l.strip));
         let j = r.to_json();
         assert_eq!(j["lights"].as_array().map(Vec::len), Some(5));
+    }
+
+    #[test]
+    fn the_surround_stands_on_all_four_sides_and_the_key_stays_first() {
+        let r = Rig::hero(500.0, -135.0).surround(500.0);
+        assert_eq!(r.lights.len(), 9);
+        // The swing turns every light by what it turns the first one.
+        assert_eq!(r.lights[0].name, "key");
+        let mut az: Vec<f32> = r.lights[5..].iter().map(|l| l.az).collect();
+        az.sort_by(f32::total_cmp);
+        assert_eq!(az, [-90.0, 0.0, 90.0, 180.0]);
+        assert!(r.lights[5..].iter().all(|l| l.size[0] == 650.0 && l.dist == 1100.0));
+    }
+
+    #[test]
+    fn the_film_rig_is_as_bright_and_as_soft_as_the_hero_rig_with_its_surround() {
+        let (film, near) = (Rig::film(500.0), Rig::hero(500.0, SWING[0]).surround(500.0));
+        assert_eq!(film.lights.len(), 9);
+        assert_eq!(film.exposure, FILM_STOPS);
+        for (f, n) in film.lights.iter().zip(&near.lights) {
+            assert_eq!((f.name, f.az, f.el, f.power), (n.name, n.az, n.el, n.power));
+            assert!((f.dist / n.dist - FILM_SPREAD).abs() < 1e-4);
+            // The same angle, so the highlight keeps its size.
+            assert!((f.size[0] / f.dist - n.size[0] / n.dist).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn a_rig_names_a_picture_only_when_it_has_one() {
+        let studio = Rig::hero(500.0, -135.0);
+        assert!(studio.to_json().get("env_picture").is_none());
+        let own = studio.with_env(Path::new("D:/hall.png"));
+        assert_eq!(own.to_json()["env_picture"], "D:/hall.png");
+        // It keeps its strength and its turn.
+        assert!((own.power(2.0).hdri - 0.16).abs() < 1e-6);
     }
 }

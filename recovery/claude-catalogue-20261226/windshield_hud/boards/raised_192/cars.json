@@ -1,0 +1,270 @@
+[
+ {
+  "name": "alpine_a110",
+  "backdrop": "D:/FH6/osd/plate-study/backdrops/alpine_a110.png",
+  "hug": [
+   {
+    "Kind": "Circle",
+    "Cx": 1717,
+    "Cy": 1880,
+    "R": 176
+   },
+   {
+    "Kind": "Circle",
+    "Cx": 2092,
+    "Cy": 1880,
+    "R": 176
+   },
+   {
+    "Kind": "RoundRect",
+    "X0": 1828,
+    "Y0": 1700,
+    "X1": 1982,
+    "Y1": 2015,
+    "R": 24
+   }
+  ],
+  "fill": [
+   {
+    "Kind": "RoundRect",
+    "X0": 1300,
+    "Y0": 1548,
+    "X1": 2510,
+    "Y1": 2150,
+    "R": 4
+   },
+   {
+    "Kind": "Arch",
+    "Cx": 1905,
+    "Cy": 9059.2,
+    "R": 7525.2,
+    "W": 16,
+    "A": 0.0765
+   }
+  ],
+  "dashes": [
+   "WindshieldHud"
+  ],
+  "options": [
+   "fill100lip"
+  ]
+ },
+ {
+  "name": "subaru_legacy",
+  "backdrop": "D:/FH6/osd/plate-study/backdrops/subaru_legacy.png",
+  "hug": [
+   {
+    "Kind": "Circle",
+    "Cx": 1512,
+    "Cy": 1768,
+    "R": 92
+   },
+   {
+    "Kind": "Circle",
+    "Cx": 1730,
+    "Cy": 1728,
+    "R": 176
+   },
+   {
+    "Kind": "Circle",
+    "Cx": 2064,
+    "Cy": 1724,
+    "R": 186
+   },
+   {
+    "Kind": "Circle",
+    "Cx": 2314,
+    "Cy": 1753,
+    "R": 100
+   }
+  ],
+  "fill": [
+   {
+    "Kind": "RoundRect",
+    "X0": 1290,
+    "Y0": 1577,
+    "X1": 2555,
+    "Y1": 1965,
+    "R": 4
+   },
+   {
+    "Kind": "Arch",
+    "Cx": 1920,
+    "Cy": 4131.4,
+    "R": 2616,
+    "W": 16,
+    "A": 0.2314
+   }
+  ],
+  "dashes": [
+   "WindshieldHud"
+  ],
+  "options": [
+   "fill100lip"
+  ]
+ },
+ {
+  "name": "nissan_skyline_2000_turbo_rs_1983",
+  "backdrop": "D:/FH6/osd/plate-study/backdrops/nissan_skyline_2000_turbo_rs_1983.png",
+  "hug": [
+   {
+    "Kind": "Circle",
+    "Cx": 1630,
+    "Cy": 1900,
+    "R": 255
+   },
+   {
+    "Kind": "Circle",
+    "Cx": 2206,
+    "Cy": 1902,
+    "R": 248
+   },
+   {
+    "Kind": "RoundRect",
+    "X0": 1110,
+    "Y0": 1735,
+    "X1": 1390,
+    "Y1": 2080,
+    "R": 16
+   },
+   {
+    "Kind": "RoundRect",
+    "X0": 2465,
+    "Y0": 1675,
+    "X1": 2745,
+    "Y1": 2080,
+    "R": 16
+   }
+  ],
+  "fill": [
+   {
+    "Kind": "RoundRect",
+    "X0": 880,
+    "Y0": 1666,
+    "X1": 2940,
+    "Y1": 2160,
+    "R": 4
+   },
+   {
+    "Kind": "Arch",
+    "Cx": 1910,
+    "Cy": 121722,
+    "R": 120052,
+    "W": 16,
+    "A": 0.0082
+   }
+  ],
+  "dashes": [
+   "WindshieldHud"
+  ],
+  "options": [
+   "fill100lip"
+  ]
+ },
+ {
+  "name": "porsche_992_gt3rs_game",
+  "backdrop": "D:/FH6/osd/plate-study/backdrops/porsche_992_gt3rs_game.png",
+  "hug": [
+   {
+    "Kind": "RoundRect",
+    "X0": 1553,
+    "Y0": 1476,
+    "X1": 1775,
+    "Y1": 1708,
+    "R": 100
+   },
+   {
+    "Kind": "RoundRect",
+    "X0": 1789,
+    "Y0": 1456,
+    "X1": 2052,
+    "Y1": 1677,
+    "R": 105
+   },
+   {
+    "Kind": "RoundRect",
+    "X0": 2064,
+    "Y0": 1482,
+    "X1": 2297,
+    "Y1": 1703,
+    "R": 100
+   }
+  ],
+  "fill": [
+   {
+    "Kind": "RoundRect",
+    "X0": 1537,
+    "Y0": 1446,
+    "X1": 2314,
+    "Y1": 1712,
+    "R": 4
+   },
+   {
+    "Kind": "Arch",
+    "Cx": 1925,
+    "Cy": 4082.3,
+    "R": 2652.3,
+    "W": 16,
+    "A": 0.1346
+   }
+  ],
+  "dashes": [
+   "WindshieldHud"
+  ],
+  "options": [
+   "fill100lip"
+  ]
+ },
+ {
+  "name": "gtr_r35",
+  "backdrop": "D:/FH6/osd/plate-study/backdrops/gtr_r35_reference.png",
+  "hug": [
+   {
+    "Kind": "RoundRect",
+    "X0": 1707,
+    "Y0": 1403,
+    "X1": 1840,
+    "Y1": 1579,
+    "R": 66
+   },
+   {
+    "Kind": "Circle",
+    "Cx": 1928,
+    "Cy": 1489,
+    "R": 92
+   },
+   {
+    "Kind": "RoundRect",
+    "X0": 2017,
+    "Y0": 1407,
+    "X1": 2150,
+    "Y1": 1578,
+    "R": 30
+   }
+  ],
+  "fill": [
+   {
+    "Kind": "RoundRect",
+    "X0": 1696,
+    "Y0": 1439,
+    "X1": 2164,
+    "Y1": 1596,
+    "R": 4
+   },
+   {
+    "Kind": "Arch",
+    "Cx": 1930,
+    "Cy": 2455.5,
+    "R": 1030.5,
+    "W": 16,
+    "A": 0.2052
+   }
+  ],
+  "dashes": [
+   "WindshieldHud"
+  ],
+  "options": [
+   "fill100lip"
+  ]
+ }
+]

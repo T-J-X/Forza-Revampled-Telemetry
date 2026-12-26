@@ -8,9 +8,9 @@
 //! (`review::RACE_PAGE`) is also settled on the same states in a race (`review::RACE_STATES`),
 //! compared with `<Theme>[_hood]_race_<state>.png`.
 //!
-//! The goldens are lavapipe's (Mesa's software Vulkan driver) in WSL on the PC, and only there are
-//! they compared or written (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and
-//! 2026-11-30: "WSL lavapipe here"). On any other adapter (the
+//! The goldens are lavapipe's (Mesa's software Vulkan driver), on GitHub or in WSL on the PC, and
+//! only with it are they compared or written (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe
+//! only", and 2026-11-30: "WSL lavapipe here"). On any other adapter (the
 //! PC's card, WARP) each cluster is still rendered, so a wgpu error or a panic fails, but nothing is
 //! compared unless `FH6_GOLDEN_STRICT=1`, and `FH6_UPDATE_GOLDEN` fails there rather than overwrite
 //! a lavapipe golden with a card render (`support::GoldenMode`).
@@ -40,6 +40,8 @@ fn check(theme: ClusterTheme) {
     let mut failures = Vec::new();
     let mut gpu = support::gpu();
     let mode = support::golden_mode(gpu.ctx.adapter_summary());
+    // All dashes share one kit, and no dash may show in the pictures of another.
+    gpu.forget_earlier_drawings();
     for (view, suffix) in [(View::Cockpit, ""), (View::Hood, "_hood")] {
         let wanted = match view {
             View::Hood => views.hood,

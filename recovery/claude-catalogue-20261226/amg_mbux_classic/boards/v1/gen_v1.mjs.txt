@@ -1,0 +1,177 @@
+// AmgMbuxClassic board v1 generator (orch-supercar scratch tool, not repo code).
+// Layout from RESEARCH.md 11.6 (proposed zone table), cockpit view, four review states.
+import fs from 'node:fs';
+const FONTS = process.argv[2], OUT = process.argv[3];
+const f = n => n.toFixed(1);
+const P = (cx, cy, r, d) => { const a = d * Math.PI / 180; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; };
+const arc = (cx, cy, r, d0, d1) => { const [x0, y0] = P(cx, cy, r, d0), [x1, y1] = P(cx, cy, r, d1); return `M${f(x0)} ${f(y0)} A${r} ${r} 0 ${(d1 - d0) > 180 ? 1 : 0} 1 ${f(x1)} ${f(y1)}`; };
+const seg = (cx, cy, r0, r1, d) => { const [a, b] = P(cx, cy, r0, d), [c, e] = P(cx, cy, r1, d); return `M${f(a)} ${f(b)}L${f(c)} ${f(e)}`; };
+const PAL = {
+  red:  { primary: '#E3122E', sky: ['#050A1E', '#1C3F8C', '#4C7FD0'], dots: ['#3A48E0', '#7A6BFF'], name: 'AMG red (default)' },
+  blue: { primary: '#2E86FF', sky: ['#050A1E', '#1C3F8C', '#4C7FD0'], dots: ['#3A48E0', '#7A6BFF'], name: 'blue needles (swap check)' },
+};
+const ROLE = { go: '#2BE37A', warning: '#FF2D3A', mtag: '#987617', goDim: '#46885A' };
+const STAT = '#767A80', RING = '#767B84', STAT_DIM = '#4A4E55', LIVE = '#F4F5F8';
+const T = (txt, fam, w, size, col, x, y, anchor = 'middle', extra = '') =>
+  `<text x="${f(x)}" y="${f(y)}" font-family="${fam}" font-weight="${w}" font-size="${size}" fill="${col}" text-anchor="${anchor}" dominant-baseline="central" ${extra}>${txt}</text>`;
+const TAB = 'font-variant-numeric="tabular-nums"';
+const IT = 'font-style="italic"';
+const R = 234, LC = [1465, 1795], RC = [2375, 1795], HORIZON = 1832;
+
+function defs(p, s) {
+  const k = s.glow;   // sky brightness: dim at rest, rises with speed (live)
+  return `<defs>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="glowS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter>
+<linearGradient id="skyV" x1="0" y1="${1580}" x2="0" y2="${HORIZON}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${p.sky[0]}"/><stop offset="0.75" stop-color="${p.sky[1]}" stop-opacity="${(0.55 * k).toFixed(2)}"/><stop offset="1" stop-color="${p.sky[2]}" stop-opacity="${(0.85 * k).toFixed(2)}"/></linearGradient>
+<radialGradient id="horizonGlow" cx="1920" cy="${HORIZON}" r="520" gradientUnits="userSpaceOnUse" gradientTransform="translate(1920 ${HORIZON}) scale(1 0.22) translate(-1920 -${HORIZON})"><stop offset="0" stop-color="#BFE2FF" stop-opacity="${(0.55 * k).toFixed(2)}"/><stop offset="0.45" stop-color="${p.sky[2]}" stop-opacity="${(0.35 * k).toFixed(2)}"/><stop offset="1" stop-color="${p.sky[2]}" stop-opacity="0"/></radialGradient>
+<linearGradient id="fadeX" x1="1240" y1="0" x2="2600" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.1" stop-color="#fff" stop-opacity="1"/><stop offset="0.9" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="fadeY" x1="0" y1="1580" x2="0" y2="2070" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.12" stop-color="#fff" stop-opacity="1"/><stop offset="0.6" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="skyMask"><rect x="1240" y="1580" width="1360" height="490" fill="url(#fadeX)"/></mask>
+<mask id="floorMask"><rect x="1240" y="${HORIZON}" width="1360" height="240" fill="url(#fadeY)"/></mask>
+<radialGradient id="face" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#05070F" stop-opacity="0.94"/><stop offset="0.8" stop-color="#08101E" stop-opacity="0.80"/><stop offset="1" stop-color="#0B1424" stop-opacity="0.62"/></radialGradient>
+<radialGradient id="fanFade" cx="0.5" cy="0.5" r="0.5"><stop offset="0.5" stop-color="#05070F" stop-opacity="1"/><stop offset="0.78" stop-color="#05070F" stop-opacity="0.55"/><stop offset="0.93" stop-color="#05070F" stop-opacity="0"/></radialGradient>
+<linearGradient id="lensOff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A1C20"/><stop offset="1" stop-color="#08090A"/></linearGradient>
+</defs>`;
+}
+// The shared horizon behind both dials: sky, glow, ridge, dotted floor. Live: brightness follows speed.
+function horizon(p, s) {
+  let g = `<g mask="url(#skyMask)"><rect x="1240" y="1580" width="1360" height="${HORIZON - 1580}" fill="url(#skyV)"/><rect x="1240" y="${HORIZON - 120}" width="1360" height="240" fill="url(#horizonGlow)"/>`;
+  // ridge
+  let ridge = `M1240 ${HORIZON}`; for (let x = 1240; x <= 2600; x += 40) { const y = HORIZON - 6 - 14 * Math.abs(Math.sin(x / 97)) - 8 * Math.abs(Math.sin(x / 41)); ridge += `L${x} ${f(y)}`; }
+  ridge += `L2600 ${HORIZON}Z`;
+  g += `<path d="${ridge}" fill="#03050C"/></g>`;
+  // dotted floor in perspective (rows recede to the horizon)
+  let dots = '';
+  for (let row = 0; row < 9; row++) {
+    const z = 1 + row * 0.55, y = HORIZON + 210 / z, sz = 11 / z, gap = 46 / z;
+    const col = row % 2 ? p.dots[1] : p.dots[0];
+    for (let x = 1920 - 700 + (row % 2) * gap / 2; x <= 2620; x += gap) dots += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(sz * 1.6)}" ry="${f(sz * 0.7)}" fill="${col}"/>`;
+  }
+  g += `<g mask="url(#floorMask)" opacity="${(0.35 * s.glow).toFixed(2)}" filter="url(#soft)">${dots}</g>`;
+  return g;
+}
+// One tube dial: face tint, hairline fan (lit from 0 to the needle), ticks, ring, numerals, red area, needle.
+function dial(c, p, o) {
+  const [cx, cy] = c; let g = '';
+  g += `<circle cx="${cx}" cy="${cy}" r="${R - 2}" fill="url(#face)"/>`;
+  // hairline fan
+  let fanDim = '', fanLit = '';
+  for (let d = o.d0; d <= o.d1 + 0.01; d += 2.5) { const l = seg(cx, cy, 120, R - 18, d); if (d <= o.needle) fanLit += l; else fanDim += l; }
+  g += `<path d="${fanDim}" stroke="#8090A8" stroke-opacity="0.22" stroke-width="1.2"/>`;
+  if (fanLit) g += `<path d="${fanLit}" stroke="${p.primary}" stroke-opacity="0.55" stroke-width="1.4"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="${R - 16}" fill="url(#fanFade)"/>`;
+  // red area (steady), inside the ticks
+  if (o.redFrom != null) g += `<path d="${arc(cx, cy, 210, o.redFrom, o.d1)}" stroke="${p.primary}" stroke-width="14" fill="none"/>`;
+  // ticks: majors doubled, minors single
+  let maj = '', min = '', majR = '';
+  for (const t of o.ticks) {
+    if (t.major) { const a = 0.9; const s1 = seg(cx, cy, R - 24, R - 6, t.d - a), s2 = seg(cx, cy, R - 24, R - 6, t.d + a); if (t.red) majR += s1 + s2; else maj += s1 + s2; }
+    else min += seg(cx, cy, R - 14, R - 6, t.d);
+  }
+  g += `<path d="${min}" stroke="${STAT_DIM}" stroke-width="2"/><path d="${maj}" stroke="${RING}" stroke-width="2.6"/>`;
+  if (majR) g += `<path d="${majR}" stroke="${p.primary}" stroke-width="2.6"/>`;
+  // ring (static, held at 0.20) and the lit ring from 0 to the needle
+  g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${RING}" stroke-width="3"/>`;
+  if (o.needle > o.d0 + 0.5) { g += `<path d="${arc(cx, cy, R, o.d0, o.needle)}" stroke="${p.primary}" stroke-width="6" fill="none" opacity="0.55" filter="url(#glowS)"/><path d="${arc(cx, cy, R, o.d0, o.needle)}" stroke="${p.primary}" stroke-width="3" fill="none"/>`; }
+  // numerals: lit near the needle, dim elsewhere
+  for (const n of o.nums) { const [x, y] = P(cx, cy, 172, n.d); const near = Math.abs(n.d - o.needle) <= o.litSpan; g += T(n.t, 'SA', near ? 560 : 300, near ? 42 : 36, near ? LIVE : STAT, x, y, 'middle', IT); }
+  g += T(o.unit, 'SA', 400, 24, STAT, cx, cy - 92, 'middle', IT);
+  // run-out tick (speedometer): where this gear reaches the limiter
+  if (o.runout != null) g += `<path d="${seg(cx, cy, R - 30, R + 2, o.runout)}" stroke="${p.primary}" stroke-width="4.5"/>`;
+  // the needle: a hairline of light, white-hot at the ring, no hub
+  const t = o.needle * Math.PI / 180, ux = Math.sin(t), uy = -Math.cos(t), nx = Math.cos(t), ny = Math.sin(t);
+  const q = (r, w) => `${f(cx + ux * r + nx * w)} ${f(cy + uy * r + ny * w)}`;
+  g += `<path d="M${q(R - 2, -2.2)}L${q(56, -0.6)}L${q(56, 0.6)}L${q(R - 2, 2.2)}Z" fill="${p.primary}"/>`;
+  g += `<path d="M${q(R - 2, -1.6)}L${q(R - 40, -0.9)}L${q(R - 40, 0.9)}L${q(R - 2, 1.6)}Z" fill="#FFFFFF" opacity="0.85"/>`;
+  const [sx, sy] = P(cx, cy, R, o.needle);
+  g += `<circle cx="${f(sx)}" cy="${f(sy)}" r="12" fill="#FFFFFF" opacity="0.55" filter="url(#glow)"/><circle cx="${f(sx)}" cy="${f(sy)}" r="3.2" fill="#FFFFFF"/>`;
+  return g;
+}
+function bottomArc(c, p, frac, segs, labels, label, value, unit) {
+  const [cx, cy] = c; let g = ''; const a0 = 148, a1 = 212, gap = 1.6, span = (a1 - a0 - gap * (segs - 1)) / segs;
+  for (let i = 0; i < segs; i++) {
+    const s0 = a0 + i * (span + gap), s1 = s0 + span, fill = Math.max(0, Math.min(1, frac * segs - i));
+    // drawn right-to-left so it fills from the left end (0) at angle a1
+    const e1 = a1 - i * (span + gap), e0 = e1 - span;
+    g += `<path d="${arc(cx, cy, R - 12, e0, e1)}" stroke="${STAT_DIM}" stroke-width="7" fill="none"/>`;
+    if (fill > 0) g += `<path d="${arc(cx, cy, R - 12, e1 - span * fill, e1)}" stroke="#A8ADB5" stroke-width="7" fill="none"/>`;
+  }
+  const [lx, ly] = P(cx, cy, R - 34, a1 + 4), [rx, ry] = P(cx, cy, R - 34, a0 - 4);
+  g += T(labels[0], 'SA', 400, 22, STAT, lx, ly, 'middle', IT) + T(labels[1], 'SA', 400, 22, STAT, rx, ry, 'middle', IT);
+  g += T(label, 'TW', 600, 22, STAT, cx - 62, cy + 132, 'end') + T(value, 'SC', 600, 34, '#E6E8EB', cx - 52, cy + 132, 'start', TAB) + T(unit, 'TW', 600, 20, STAT, cx + 48, cy + 134, 'start');
+  return g;
+}
+function upshift(cx, y, w, h, frac) {
+  const n = 12, gap = 4, cw = (w - gap * (n - 1)) / n, x0 = cx - w / 2;
+  const thr = [0.75, 0.80, 0.85, 0.89, 0.93, 0.97], pc = [ROLE.go, ROLE.go, '#FFB020', '#FFB020', ROLE.warning, ROLE.warning];
+  const lim = frac >= 1.0; let g = '';
+  for (let i = 0; i < n; i++) {
+    const pair = i < 6 ? i : 11 - i, on = lim || frac >= thr[pair], col = lim ? '#FFFFFF' : pc[pair], x = x0 + i * (cw + gap);
+    if (on) g += `<rect x="${f(x - 2)}" y="${y - 2}" width="${f(cw + 4)}" height="${h + 4}" rx="4" fill="${col}" opacity="0.5" filter="url(#glowS)"/>`;
+    g += `<rect x="${f(x)}" y="${y}" width="${f(cw)}" height="${h}" rx="3" fill="${on ? col : 'url(#lensOff)'}" stroke="${on ? '#FFFFFF' : '#2A2D33'}" stroke-opacity="${on ? 0.35 : 1}" stroke-width="1.2"/>`;
+  }
+  return g;
+}
+
+function cockpit(s, p) {
+  let g = horizon(p, s);
+  // speedometer: mph, linear 0..220 by 20 over 265 degrees (P01's mph face)
+  const vd = v => -132.5 + 265 * Math.min(v, 230) / 220;
+  const sticks = []; for (let v = 0; v <= 220; v += 10) sticks.push({ d: vd(v), major: v % 20 === 0 });
+  const snums = []; for (let v = 0; v <= 220; v += 20) snums.push({ d: vd(v), t: v });
+  g += dial(LC, p, { d0: vd(0), d1: vd(220), needle: vd(s.speed), ticks: sticks, nums: snums, litSpan: 18, unit: 'mph', redFrom: null, runout: s.vout == null ? null : vd(s.vout) });
+  // rev counter: 0..9 x1000 over 260 degrees, red area from the limiter
+  const rd = r => -130 + 260 * r / 9000;
+  const rticks = []; for (let r = 0; r <= 9000; r += 500) rticks.push({ d: rd(r), major: r % 1000 === 0, red: r >= 8700 });
+  const rnums = []; for (let r = 0; r <= 9; r++) rnums.push({ d: rd(r * 1000), t: r });
+  g += dial(RC, p, { d0: rd(0), d1: rd(9000), needle: rd(s.rpm), ticks: rticks, nums: rnums, litSpan: 20, unit: 'x1000/min', redFrom: rd(8700), runout: null });
+  // bottom arcs: fuel (left) and boost (right)
+  g += bottomArc(LC, p, s.fuel, 4, ['0', '1'], 'TRIP', s.trip, 'mi');
+  g += bottomArc(RC, p, (s.boost + 1) / 3, 4, ['−1', '2'], 'BOOST', s.boost.toFixed(1), 'bar');
+  // centre column: upshift bar (keep-or-drop flag), speed, gear with M tag
+  g += upshift(1920, 1518, 560, 18, s.rpm / 8439);
+  g += T(s.speed, 'SA', 300, 117, LIVE, 1920, 1592, 'middle', `${IT} ${TAB}`);
+  g += `<path d="M1715 1652H1855M1985 1652H2125" stroke="${STAT}" stroke-width="2"/>` + T('mph', 'SA', 400, 26, STAT, 1920, 1652, 'middle', IT);
+  const gcol = s.gear === 'N' ? '#8A8F99' : s.gear === 'R' ? ROLE.warning : '#FFFFFF';
+  g += T(s.gear, 'SC', 800, 214, gcol, 1920, 1756) + T('M', 'SC', 700, 43, ROLE.mtag, 2015, 1686);
+  // centre content: Engine data (default here; the OSD picks it)
+  g += T('Engine data', 'TW', 600, 22, STAT, 1920, 1864);
+  g += T(s.torque, 'SC', 600, 42, '#E6E8EB', 1868, 1920, 'end', TAB) + T('lb ft', 'TW', 600, 20, STAT, 1876, 1922, 'start');
+  g += T(s.power, 'SC', 600, 42, '#E6E8EB', 2040, 1920, 'end', TAB) + T('hp', 'TW', 600, 20, STAT, 2048, 1922, 'start');
+  g += `<rect x="1760" y="1950" width="150" height="6" rx="3" fill="#15171B"/><rect x="1760" y="1950" width="${f(150 * s.tqFrac)}" height="6" rx="3" fill="${p.primary}"/>`;
+  g += `<rect x="1930" y="1950" width="150" height="6" rx="3" fill="#15171B"/><rect x="1930" y="1950" width="${f(150 * s.pwFrac)}" height="6" rx="3" fill="${p.primary}"/>`;
+  // logo zone under the speedometer centre, as the real wordmark sits
+  g += `<rect x="1395" y="1870" width="140" height="30" fill="none" stroke="${STAT_DIM}" stroke-width="1.5" stroke-dasharray="3 4"/>` + T('BRAND', 'B612M', 400, 13, STAT_DIM, 1465, 1885);
+  // status row: clock, PARK lamp (only when parked), class chip
+  g += T(s.time, 'SA', 400, 34, s.time.startsWith('--') ? STAT : '#E6E8EB', 1770, 2053, 'middle', TAB) + T('EVENT', 'TW', 600, 16, STAT, 1700, 2053, 'end');
+  if (s.park) g += `<circle cx="1920" cy="2053" r="17" fill="none" stroke="${ROLE.warning}" stroke-width="3"/>` + T('P', 'SC', 700, 26, ROLE.warning, 1920, 2054);
+  g += `<rect x="2034" y="2037" width="72" height="32" rx="5" fill="none" stroke="${STAT}" stroke-width="1.5"/>` + T('A 800', 'SC', 600, 24, STAT, 2070, 2053);
+  // gear stack R N M with the engaged letter large, and the drivetrain box
+  const eng = s.gear === 'N' ? 'N' : s.gear === 'R' ? 'R' : 'M';
+  [['R', 1972], ['N', 2008], ['M', 2050]].forEach(([l, y]) => { const on = l === eng; g += T(l, 'SC', on ? 700 : 500, on ? 52 : 28, on ? '#F2F3F5' : STAT, 2545, y); });
+  g += `<rect x="2568" y="2023" width="64" height="34" rx="5" fill="none" stroke="${ROLE.goDim}" stroke-width="1.5"/>` + T('AWD', 'SC', 600, 24, ROLE.goDim, 2600, 2040);
+  return g;
+}
+
+const S = {
+  '01_idle':           { speed: 0,   rpm: 900,  gear: 'N', power: '0',   torque: '0',   tqFrac: 0,    pwFrac: 0,    boost: -0.6, fuel: 0.62, trip: '123.4', vout: null, park: true,  glow: 0.35, time: '--:--' },
+  '02_mid_cruise':     { speed: 118, rpm: 5200, gear: '4', power: '312', torque: '315', tqFrac: 0.68, pwFrac: 0.52, boost: 0.6,  fuel: 0.60, trip: '131.8', vout: 197,  park: false, glow: 0.78, time: '0:58' },
+  '03_redline_strobe': { speed: 152, rpm: 8680, gear: '5', power: '502', torque: '304', tqFrac: 0.66, pwFrac: 0.84, boost: 1.4,  fuel: 0.58, trip: '139.0', vout: 152,  park: false, glow: 0.90, time: '1:12' },
+  '04_drift_braking':  { speed: 74,  rpm: 7100, gear: '3', power: '0',   torque: '0',   tqFrac: 0,    pwFrac: 0,    boost: -0.4, fuel: 0.57, trip: '142.6', vout: 91,   park: false, glow: 0.62, time: '1:31' },
+};
+const css = [
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-ExtraBold.ttf');font-weight:800}`,
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-Bold.ttf');font-weight:700}`,
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-Medium.ttf');font-weight:500}`,
+  `@font-face{font-family:SA;src:url('file:///${FONTS}/saira/Saira[wdth,wght].ttf');font-weight:100 900}`,
+  `@font-face{font-family:TW;src:url('file:///${FONTS}/titillium-web/TitilliumWeb-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:B612M;src:url('file:///${FONTS}/b612-mono/B612Mono-Regular.ttf');font-weight:400}`,
+].join('');
+const page = svg => `<!doctype html><html><head><meta charset="utf-8"><style>${css}html,body{margin:0;background:#000}</style></head><body>${svg}</body></html>`;
+const wrap = (p, s, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#000"/>${defs(p, s)}${body}</svg>`;
+for (const [k, s] of Object.entries(S)) fs.writeFileSync(`${OUT}/${k}.html`, page(wrap(PAL.red, s, cockpit(s, PAL.red))));
+fs.writeFileSync(`${OUT}/alt_blue_02_mid_cruise.html`, page(wrap(PAL.blue, S['02_mid_cruise'], cockpit(S['02_mid_cruise'], PAL.blue))));
+console.log('ok');

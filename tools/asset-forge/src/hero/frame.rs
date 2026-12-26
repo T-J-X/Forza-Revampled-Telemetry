@@ -47,6 +47,14 @@ pub enum View {
         /// Tilt about the x axis (degrees).
         tilt_deg: f32,
     },
+    /// Tilted like [`View::Persp`], but without perspective: a flat part at z = 0 shows squashed
+    /// by the cosine of the tilt, exactly as a cluster draws a tilted disc, and what stands on it
+    /// shows its height. The frame is a rectangle on the screen; the camera aims at the point of
+    /// z = 0 that shows at its centre.
+    OrthoTilt {
+        /// Tilt about the x axis (degrees; 0 = straight down).
+        tilt_deg: f32,
+    },
 }
 
 /// A render frame in local px.
@@ -107,6 +115,13 @@ impl Frame {
         self
     }
 
+    /// The same frame tilted about the x axis, without perspective ([`View::OrthoTilt`]).
+    #[must_use]
+    pub fn ortho_tilt(mut self, tilt_deg: f32) -> Self {
+        self.view = View::OrthoTilt { tilt_deg };
+        self
+    }
+
     /// Output resolution (rounded, at least 1 px).
     #[must_use]
     pub fn resolution(&self) -> (u32, u32) {
@@ -139,6 +154,14 @@ impl Frame {
                 "type": "ORTHO", "res": [rx, ry], "centre": [cx * PX, -cy * PX],
                 "ortho_scale": width_bu,
             }),
+            View::OrthoTilt { tilt_deg } => {
+                // z = 0 at local y shows at y cos(tilt), so the aim lies further out by as much.
+                let squash = tilt_deg.to_radians().cos().max(1e-3);
+                json!({
+                    "type": "ORTHO", "res": [rx, ry], "centre": [cx * PX, -cy / squash * PX],
+                    "ortho_scale": width_bu, "ortho_tilt": tilt_deg,
+                })
+            }
             View::Persp { lens_mm, tilt_deg } => {
                 let dist = width_bu * lens_mm / 36.0;
                 json!({
@@ -172,6 +195,22 @@ mod tests {
         assert_eq!(f.resolution(), (256, 256));
         assert!((f.px_per_pixel() - 2.0).abs() < 1e-6);
         assert!((f.to_json()["ortho_scale"].as_f64().unwrap_or(0.0) - 5.12).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_tilted_frame_keeps_its_scale_and_aims_at_what_shows_at_its_centre() {
+        let frame = Frame::square(0.0, -60.0, 400.0);
+        let plain = frame.to_json();
+        assert!(
+            plain.get("ortho_tilt").is_none(),
+            "a straight frame's camera is as it was"
+        );
+        let tilted = frame.ortho_tilt(60.0).to_json();
+        assert_eq!((&tilted["type"], &tilted["res"]), (&plain["type"], &plain["res"]));
+        assert_eq!(tilted["ortho_scale"], plain["ortho_scale"]);
+        // y = -120 on the plate shows at -60 on the screen (cos 60 degrees = 0.5): Blender +1.2.
+        assert!((tilted["centre"][1].as_f64().unwrap_or(0.0) - 1.2).abs() < 1e-4);
+        assert!((tilted["ortho_tilt"].as_f64().unwrap_or(0.0) - 60.0).abs() < 1e-6);
     }
 
     #[test]

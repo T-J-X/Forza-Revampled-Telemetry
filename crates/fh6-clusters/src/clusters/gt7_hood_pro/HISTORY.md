@@ -55,3 +55,30 @@ The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in
 
 ### 2026-12-15 · Car-aware revs adopted
 Branch `claude/revs-adopt-11`. The rev bar keys on `sig.limiter_rpm` and `sig.on_limiter` (its own LIM_ON/LIM_OFF latch is gone): steady from `sig.shift_rpm` (120 rpm release), strobing only on the limiter; the shift alert and tile are off under `sig.no_shift_cue`; the limiter lamp follows the limiter state. The hero gear keeps its own draw (no pulse added). Form unchanged. Goldens: none rewritten (no golden of this dash changed on lavapipe). Penpot before/after board, Lead · Design's R0 and the six-lead panel are owed. Details: `HANDOVER.md`, "Car-aware revs adoption (2026-12-15)".
+
+### 2026-12-22 · Limiter style: Strobe, Breath or Steady
+Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). The rev bar takes the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at full level through the whole limiter hold). Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished** and can only be reached by editing `config.json`. The limiter's new look, with its board, R0 and this dash's change panel, is part 2 (Project Lead, 2026-12-22 07:14 UTC).
+
+### 2026-12-22 · The limiter look holds through a bounce
+Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The bar: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). The limiter lamp reads `Signals::limiter_held` and no longer blinks with the bounce. New test: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear). No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look-gt7` (PR 240), part 2 of the limiter light. Lead · Design passed the drawing on 2026-12-22 at 15:38 UTC, with two terms: the hood dash's red rev lamp holds through a bounce, and the top gear shows the limiter without the tile for the next gear. Until now the whole bar flashed on the limiter, in the red of the shift.
+- Shift: steady red with bright cores, as before, but the last four lenses now stay dark. They belong to the limiter.
+- Limiter: the run turns GT7's own pale red-pink (`#C84F70`) at 60% of its light at the shift, and holds while the engine bounces. The last four lenses burn white-hot, and only they flash. They follow the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
+- The red rev lamp on the right reads `limiter_held`: it stays lit through a bounce.
+- The gear stands still on the limiter, as before.
+- In the top gear the limiter shows the same picture without the tile.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\gt7\Gt7HoodPro\`, Penpot page "08 · Limiter look".
+
+### 2026-12-22 · After the change panel of the limiter look
+Branch `claude/limiter-look-gt7` (PR 240). The panel (orch-motorsport, 20:48 UTC, `D:\FH6\orchestrators\reviewers\limiter-style\panel\gt7\ANSWER.md`) found that the look holds and named six points for the two GT7 dashes; Lead · Design answered its questions at 20:55 UTC.
+- After an upshift the red run is dark on that very frame (RL10). Until now 15 and then 2 of its LEDs stayed lit for two more frames, a release from before the car-aware revs.
+- The bar reads the release hysteresis from the tokens and the lowest limiter from the kit. Both were copies.
+- New tests: the bar follows the limiters RL15 names, from 4,500 to 21,000 rpm; through bounces of 3, 5 and 8% and in the top gear nothing of the run changes while the limiter look holds, and the tile lights on the same frame as the run (`common::gt7::assert_the_run_rests_on_the_limiter`).
+- What was older than the look stands in TASK.md.
+
+### 2026-12-22 · Modern lettering
+Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Speed, gear and the tile's digit are GT7's own wide digits, drawn as strokes on measures taken from its stills (`common/wide_digits.rs`), instead of Michroma and Orbitron; the trip and its unit are Inter 600. The dark edge is two wider strokes under the digit instead of twenty copies of it. A new gear stands whole on its first frame: no slide, no growth.
+### 2026-12-23 · TJX's own logo is held to 0.40 of its light
+With TJX's own logo (PR 281, the menu's chat). At 161 px it is the widest logo of any dash; at the usual 0.57 it read 7.8:1 at the glance, more than every reading but the speed and the gear, and more than the speed's 0 at a standstill. `common::label::QUIET_LOGO_LIGHT` holds it to 0.40, 5.8:1. A car's logo did not change. Lead · Design's yes: 23 December 2026, 00:54 UTC.

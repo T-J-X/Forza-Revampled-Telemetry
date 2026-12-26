@@ -4,16 +4,17 @@
 //! share a blend mode and texture are merged into one instanced GPU draw; a typical cluster is a
 //! handful of draw calls whatever its shape count.
 use crate::color::Color;
-use crate::images::Images;
+use crate::images::{light_of, Images, OWN_COLOUR_MOST};
 use crate::math::{finite_or, note_repair, vec2, Affine, Rect, Vec2};
 use crate::mesh::{MeshCmd, MeshDraw};
 use crate::paint::{
     BlendMode, Environment, GradientKind, Grooves, ImageId, ImageWrap, OpticalGlass, Paint, Refraction, Spread,
 };
 use crate::palette::Palette;
+use crate::ribbon::{self, RibbonNode, Strip};
 use crate::scene::{
     pack_bloom, Bloom, DrawCmd, GpuClip, GpuPaint, Instance, LayerOptions, Scene, Segment, MAX_CLIPS, MAX_INSTANCES,
-    MAX_MESHES, MAX_MISSING, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
+    MAX_MESHES, MAX_MISSING, MAX_NODES, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
 };
 use crate::shape::{
     encode_piece, encode_simple, flag, kind, mode, Encoded, Glow, Piece, Shadow, Shape, Stroke, StrokeAlign,
@@ -261,7 +262,17 @@ impl<'f> Painter<'f> {
     /// axis-aligned target-space bounds of the transformed rectangle, intersected with any
     /// current clip.
     pub fn clip(&mut self, rect: Rect, radius: f32) {
-        let world = self.state.xf.apply_rect(&rect);
+        let r = finite_or(radius, 0.0).max(0.0) * self.state.xf.scale_factor();
+        self.clip_target(self.state.xf.apply_rect(&rect), r);
+    }
+
+    /// [`Painter::clip`] to a rectangle in target pixels: two that share an edge on a whole pixel
+    /// meet without a seam.
+    pub(crate) fn clip_px(&mut self, rect: Rect) {
+        self.clip_target(rect, 0.0);
+    }
+
+    fn clip_target(&mut self, world: Rect, r: f32) {
         let world = match self.state.clip_rect {
             Some(c) => world.intersect(&c),
             None => world,
@@ -270,7 +281,6 @@ impl<'f> Painter<'f> {
             self.scene.dropped += 1;
             return;
         }
-        let r = finite_or(radius, 0.0).max(0.0) * self.state.xf.scale_factor();
         self.scene.clips.push(GpuClip {
             rect: world.to_array(),
             params: [r, 0.0, 0.0, 0.0],
@@ -379,6 +389,60 @@ impl<'f> Painter<'f> {
         self.push(enc, rect, &paint, mode::FILL, [0.0; 4]);
     }
 
+    /// Lays `image` along a path: a strip through the cross-sections `nodes`, such as a road, a
+    /// trail of light or a wall seen in perspective.
+    ///
+    /// Neighbours meet without a seam or a line drawn twice, also when they add light, so one
+    /// strip may be cut into several calls that share a node. Its two long sides are soft; its
+    /// two ends are not. Ribbons that follow each other with the same blend mode and image are
+    /// one draw call.
+    ///
+    /// A node behind the eye (a depth of 0 or less), far off the screen or with a value that is
+    /// no number ends the strip there; the next one starts another. When the frame's list of
+    /// nodes is full the rest is left out and counted ([`Scene::dropped`]).
+    pub fn ribbon(&mut self, image: ImageId, nodes: impl IntoIterator<Item = RibbonNode>) {
+        if self.state.opacity <= 0.0 {
+            return;
+        }
+        let first = self.scene.nodes.len();
+        let strip = Strip {
+            xf: self.state.xf,
+            opacity: self.state.opacity,
+            clip: self.state.clip,
+            bloom: pack_bloom(self.state.bloom),
+            straight: self.images.is_straight(image),
+        };
+        let (mut bounds, dropped) = ribbon::record(&mut self.scene.nodes, MAX_NODES, &strip, nodes.into_iter());
+        self.scene.dropped += u32::from(dropped);
+        if let Some(clip) = self.state.clip_rect {
+            bounds = bounds.intersect(&clip.expand(1.0));
+        }
+        if bounds.is_empty() || !self.ensure_segment() {
+            self.scene.nodes.truncate(first);
+            return;
+        }
+        self.mark_drawn(&bounds);
+        self.scene.bloom_used |= strip.bloom != 0;
+        let blend = self.state.blend;
+        let added = first as u32..self.scene.nodes.len() as u32;
+        let open = self.last_draw_is_open();
+        match self.scene.draws.last_mut() {
+            Some(DrawCmd::Ribbon {
+                nodes,
+                blend: b,
+                image: i,
+            }) if open && *b == blend && *i == image => nodes.end = added.end,
+            _ => self.scene.draws.push(DrawCmd::Ribbon {
+                nodes: added,
+                blend,
+                image,
+            }),
+        }
+        if let Some(seg) = self.scene.segments.last_mut() {
+            seg.draws.end = self.scene.draws.len() as u32;
+        }
+    }
+
     /// Records a mesh draw (glTF car) at the current layer. The mesh pass is depth-tested and
     /// unlit / matcap with a rim light.
     pub fn mesh(&mut self, draw: &MeshDraw) {
@@ -418,12 +482,16 @@ impl<'f> Painter<'f> {
         }
         let paint = style.paint;
         let mut xf_saved = None;
-        if style.slant.abs() > 1e-4 {
+        let across = style.across();
+        if style.slant.abs() > 1e-4 || (across - 1.0).abs() > 1e-4 {
             xf_saved = Some(self.state.xf);
-            let skew = Affine::translate(-origin)
+            // It leans about the middle of its capitals, so a centred line stays centred.
+            let pivot = vec2(origin.x, origin.y - style.cap * 0.5);
+            let shape = Affine::translate(-pivot)
+                .then(&Affine::scale_xy(across, 1.0))
                 .then(&Affine::skew_x(-style.slant))
-                .then(&Affine::translate(origin));
-            self.state.xf = skew.then(&self.state.xf);
+                .then(&Affine::translate(pivot));
+            self.state.xf = shape.then(&self.state.xf);
         }
         let font_index = run.font_index();
         fonts.layout(text, style, &run, origin, |g| match g {
@@ -465,10 +533,19 @@ impl<'f> Painter<'f> {
     /// Draws an integer in `cells` fixed-width digit cells (tabular, tokens `type`): cells
     /// without a digit show a ghost `8` in `ghost` when given, so the field width never changes.
     /// `pos` is the field's anchor per `style.align`. Allocation-free.
+    ///
+    /// With [`Figures::Set`](crate::text::Figures::Set) the digits stand by their ink with the same
+    /// air between them, the last one at the left of a cell of the widest digit: `pos` anchors the
+    /// figure itself, there is no ghost, and the rectangle returned is
+    /// [`Fonts::set_width`](crate::Fonts::set_width) wide. Right-aligned, the last digit never moves;
+    /// centred, it steps only where [`Fonts::set_room`](crate::Fonts::set_room) does.
     pub fn number(&mut self, pos: Vec2, value: i64, cells: u8, style: &TextStyle, ghost: Option<Paint>) -> Rect {
         let mut buf = [0u8; 24];
         let text = format_int(value, &mut buf);
         let cells = usize::from(cells.clamp(1, 20));
+        if style.figures == crate::text::Figures::Set {
+            return self.set_number(pos, value, &text[text.len().saturating_sub(cells)..], style);
+        }
         let mut tab = *style;
         tab.figures = crate::text::Figures::Tabular;
         let cell_w = self.fonts.tabular_cell(&tab);
@@ -497,6 +574,36 @@ impl<'f> Painter<'f> {
     }
 
     // ----- internals ---------------------------------------------------------------------
+
+    /// [`Painter::number`] with `Figures::Set`; `digits` is `value` in ASCII.
+    fn set_number(&mut self, pos: Vec2, value: i64, digits: &str, style: &TextStyle) -> Rect {
+        let width = self.fonts.set_width(value, style);
+        let right = match style.align {
+            crate::text::Align::Left => pos.x + width,
+            crate::text::Align::Center => pos.x + self.fonts.set_room(value, style) * 0.5,
+            crate::text::Align::Right => pos.x,
+        };
+        let mut own = *style;
+        own.figures = crate::text::Figures::Proportional;
+        own.align = crate::text::Align::Left;
+        let air = self.fonts.set_air(style);
+        let cell = self.fonts.set_field(1, style);
+        // From the last digit, at the left of a cell of the widest one, back to the first: every gap
+        // is the same, before a last 1 too (centred there, 121 read as 12 1).
+        let mut x = right - cell;
+        let mut field = Rect::from_points(vec2(right - width, pos.y), vec2(right, pos.y));
+        for i in (0..digits.len()).rev() {
+            let one = digits.get(i..i + 1).unwrap_or_default();
+            let (bearing, ink) = self.fonts.set_ink(one, style);
+            if i + 1 < digits.len() {
+                x -= ink + air;
+            }
+            let r = self.text(vec2(x - bearing, pos.y), one, &own);
+            field.min.y = field.min.y.min(r.min.y);
+            field.max.y = field.max.y.max(r.max.y);
+        }
+        field
+    }
 
     fn draw(&mut self, shape: &Shape<'_>, paint: &Paint, coverage_mode: u32, style: [f32; 4], flags: u32, pad: f32) {
         let enc = match *shape {
@@ -575,6 +682,7 @@ impl<'f> Painter<'f> {
             backdrop_px: self.state.segment.backdrop_px,
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            glass: false,
         });
         self.segment_open = true;
         true
@@ -590,6 +698,14 @@ impl<'f> Painter<'f> {
         if let Some(seg) = self.scene.segments.last_mut() {
             seg.bounds = seg.bounds.union(&drawn);
         }
+    }
+
+    /// Whether the last draw call is the open segment's, so that more of the same may join it.
+    fn last_draw_is_open(&self) -> bool {
+        self.scene
+            .segments
+            .last()
+            .is_some_and(|s| s.draws.end == self.scene.draws.len() as u32 && s.draws.start < s.draws.end)
     }
 
     fn push(&mut self, enc: Encoded, bbox: Rect, paint: &Paint, coverage_mode: u32, style: [f32; 4]) {
@@ -686,11 +802,7 @@ impl<'f> Painter<'f> {
         let extend = matches!(
             self.scene.draws.last(),
             Some(DrawCmd::Shapes { instances, blend: b, image: i }) if *b == blend && *i == image && instances.end == index
-        ) && self
-            .scene
-            .segments
-            .last()
-            .is_some_and(|s| s.draws.end == self.scene.draws.len() as u32 && s.draws.start < s.draws.end);
+        ) && self.last_draw_is_open();
         if extend {
             if let Some(DrawCmd::Shapes { instances, .. }) = self.scene.draws.last_mut() {
                 instances.end = index + 1;
@@ -704,6 +816,7 @@ impl<'f> Painter<'f> {
         }
         if let Some(seg) = self.scene.segments.last_mut() {
             seg.draws.end = self.scene.draws.len() as u32;
+            seg.glass |= is_glass;
         }
     }
 
@@ -875,7 +988,22 @@ fn gpu_paint(paint: &Paint, images: &Images) -> GpuPaint {
             g.g1 = [img.uv.min.x, img.uv.min.y, img.uv.width(), img.uv.height()];
             let straight = if images.is_straight(img.image) { 1.0 } else { 0.0 };
             g.g2 = [w as f32, h as f32, images.mip_count(img.image) as f32, straight];
-            g.colors[0] = img.tint.to_array();
+            let tint = if images.keeps_colour(img.image) {
+                light_of(img.tint, OWN_COLOUR_MOST)
+            } else {
+                img.tint
+            };
+            g.colors[0] = tint.to_array();
+            if let Some(light) = img.relight {
+                let share = |v: f32| finite_or(v, 0.0).max(0.0);
+                let per = |half: f32| 1.0 / finite_or(half, 1.0).abs().max(1e-3);
+                let [left, rest, right] = light.mix();
+                let c = light.center.sanitized();
+                g.head[1] = 1;
+                g.g3 = [left, rest, right, share(light.veil)];
+                g.colors[1] = [c.x, c.y, per(light.half.x), per(light.half.y)];
+                g.colors[2] = [share(light.ambient), share(light.pool), 0.0, 0.0];
+            }
         }
         Paint::Glass(gl) => {
             let (w, h) = gl.caustic.and_then(|c| images.size(c)).unwrap_or((1, 1));

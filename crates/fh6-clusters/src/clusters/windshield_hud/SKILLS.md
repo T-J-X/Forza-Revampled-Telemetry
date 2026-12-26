@@ -1,82 +1,85 @@
-# WindshieldHud: skills, tools and reuse
+# WindshieldHud: skills, Blender plan and motion plan
 
-[Root SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps them to the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the AR-HUD benchmark (RESEARCH.md section 1, B1 to B6) before opening any render. |
-| 1. R&D | web search, built-in browser | Check RESEARCH.md at its sources; open the leads it could not (the Mercedes owner's manual AR-HUD pages, the IEEE Spectrum article, the TI solar-loading paper, the NHTSA 1995 review); watch the Mercedes, VW and Audi videos for start-up and stop behaviour. Inspect the five goldens and read `tesla_adas/RESEARCH.md` for the family rules. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory `fh6_kit::perspective`, `pool`, `scrim` (the dithered feather), `common::adas_road`, `fh6_core::trail`, `assets/glass/blue_noise_128.png`; no kit of its own exists. |
-| 2. Penpot | `penpot` MCP (`gpu-lock --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · WindshieldHud`: the raised-HUD guide at (1920, 1595); near band (3 m) and far plane (10 m) if the two-plane choice holds; the pad and its contrast over named backdrops; nothing below y +230. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The review backdrop set where PC capture is not possible (RESEARCH.md section 8, LIBRARY GAP), plus the bespoke ComfyUI asset step 1 names. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The bespoke Blender asset step 1 names; RESEARCH.md proposes none for a stroke display, so the thread proposes one and records why. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Judge the pad over bright sky, overcast, sunset, night street and tunnel exit; `visual-review sheet` beside every finished Apple Vision dash. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The code gaps of RESEARCH.md section 8: `Layout` has no raised view and `fh6_core::trail` stores only x and z and returns a `Vec`; ask the coordinator for shared-code changes, never edit them on the dash branch. |
-| 7. Verify | `rust-testing`, `visual-review` | The model tests of RESEARCH.md section 4; goldens on lavapipe in WSL ([goldens.md](../../../../../docs/goldens.md)). |
-| 8. Product page | `preview-export` | `mockups/WindshieldHud/index.html`; read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures (two planes, pad halo, colours, units) and every drop with its replacement. |
-| 10. Closing review | all four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, the six-lead panel ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | The 3D seat of `hmi-design-director`; the HMI seat checks the sightline and the contrast over sky. |
+| Blade p4 | `film-grade-hardware`, `blender-hero-assets` | The plan below, with its change before the next render, for the panes of both views |
+| The picture in the glass | `comfyui-hero-textures` | Made on 2026-12-22, seed 18407: a dusk sky over a tree line, which the glass mirrors in two car windows. It is this dash's ComfyUI asset. Hold it against its 1024 px picture at 1:1: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC) |
+| Shared code, two pull requests | `rust-best-practices`, `rust-testing` | What goes in each is in the coordinator's rows of 2026-12-22, 06:30, 07:02 and 08:36 UTC (`D:\FH6\orchestrators\mail\WindshieldHud.md`) |
+| R4.3 on the Penpot page | `penpot` MCP on one writer, `fh6-visual-review` | With the points of TASK.md item 4. `render-svg`, `glance --over` and `cvd` measure a board on the CPU before anyone reviews it |
+| Backdrops | `comfyui-hero-textures` | Only where a real FH6 frame is missing; review pictures, never shipped |
+| Code | `rust-best-practices`, `instrument-motion` | `tape.rs` and `ahead.rs` are written; left are rungs by distance, level, trail, depth, the smoke, blade and the drawing |
+| Verify | `fh6-visual-review` with `--anchor hud`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Glance test over five backdrops, premultiplied edges |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | Run by orch-apple-vision |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::perspective` (pinhole camera and road-curvature model) and `common::adas_road`: the ribbon, κ = ω_y ÷ max(v, 3) with the verified fallback a_lat ÷ v² (as `TeslaAdas`).
-- `fh6_kit::pool` and the scrim's dithered smoothstep feather: the model for the feathered dimming pad; `assets/glass/blue_noise_128.png` dithers it.
-- `fh6_core::trail`: the 120-point trail; it needs a brake byte per node in its fixed array and an allocation-free read (shared code, through the coordinator).
-- `common::hero_gear`, `common::speed`: the gear in its reticle and the B612 Mono speed with 0.6 hysteresis.
-- `common::shift` and `tach.rs`: the stave row's outside-in fill and the strobe on the strip's own clock.
-- `fh6_kit::anim` springs: the `parallax` spring (ω 12 rad/s), near 4 px/g, far 1.2 px/g.
-- Not used: the `tesla_adas` car sprites, the `amg_mbux_supersport` horizon haze.
-- LIBRARY GAP from RESEARCH.md section 8: a review backdrop set for the raised HUD, five 3840 × 2160 cockpit frames (noon sky, overcast, sunset into the sun, night street, tunnel exit), captured in FH6 on the PC or made in ComfyUI.
+Recipe `tools/asset-forge/src/recipes/windshield_hud.rs`, the p4 version in the worktree, read on 2026-12-22 at 07:43 UTC: its own bpy in `PLATE`, Cycles at 384 samples, seed 18403. A slab of crown glass, n 1.52, 13 mm thick, leans 30 degrees towards an eye 1.5 m away, with a wedge of 0.6 mrad, polished arrises of 1.7 mm and a ground wall. Three light keys stand 417, 268 (at rest) and 119 px left of the centre. The outline is given on the picture plane, 1340 px wide at the top, so lean and thickness change without moving it on screen. One px on screen is 1.34 mm. It renders 5760 x 2240 and averages down to 2880 x 1120, twice the screen size. The windows in the glass are no longer baked: the dash draws them.
 
-## Assets
+Change this before the next render: **`THICK` from 0.013 to 0.026, and a wall that gets thinner towards the ends** ([TASK.md](TASK.md), item 1). With one thickness all along, as the recipe has it, the ground wall is 6.3 px on screen at the crown's centre and 6.9 at the corners, in place of 3.2 and 3.5 (computed). Front line, land, dark line and rear line need about 6 px together. Leave the lean at 30.
 
-- Pre-build kit: none (PREBUILD.md lists it as procedural only by its brief).
-- Recipe: [`recipes/windshield_hud.rs`](../../../../../tools/asset-forge/src/recipes/windshield_hud.rs), registered and empty.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters windshield_hud build --set windshield_hud` through `gpu-lock run --lane cloud`; `asset-forge cloud down` after the batch ([cloud-gpu.md](../../../../../docs/cloud-gpu.md)). There is no kit to `prebuild`.
-- ComfyUI and Blender: the brief asks for none; the asset rule requires one of each, visibly used. Step 1 names them; record the choice in RESEARCH.md.
-- Masters go to `D:\FH6\dashes\windshield_hud\masters\`; the Google Drive folder is the fallback.
+A look test needs one key at `SUPERSAMPLE` 1: a twelfth of the rays of the full build. Asset check reads two caps on every key: 0.35 at the peak, 0.20 at the 95th percentile of the highlights. Look test 3 passes the first (0.276, 0.267, 0.274) and misses the second (0.219, 0.206, 0.218).
 
-## Penpot
+| Part, front to back | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Engraved marks | four corner marks and two short lines of text in the front face | 0.28 at most (target v2); they light with the violet edge | none: live kit layer, not baked | on the look test 3 sheet with "543 nm", which is green and goes. R4.3 engraves "n 1.52 · λ 484 nm", the wavelength of its own blue (Lead · Design's answer on R4.2) | sharp at 3x, every word true of this glass |
+| Front line | the polished front arris, roughness 0.03 | 1 px, bright on the lit side, dark on the other | none | look test 3: melted into the wall | a line of its own at 3x |
+| Ground wall | the same glass ground matt: roughness 0.32, scatter 0.06, a faint grey-green | gathers a strip of light that follows the outline; pale, under the front line | none | look test 3: one grey line of 3 to 4 px in all | a band beside the Iskra photo, not a line |
+| Dark line and rear line | the rear arris, seen past the wall | a thin dark gap, then a line dimmer than the front one | none | missing in look test 3 | two bright lines with a dark one between |
+| Faces | clear, no tint, alpha 0.02 at most; magnesium fluoride on the back | nothing on them but the reflection | none | look test 3: clear and black, right | median 0 over black |
+| Mirrored windows | a door window and a quarter light, leaning with the roof line | soft edges; brightest sky 0.058, fading towards the horizon | the ComfyUI dusk sky, beside its own mirror image so that it repeats: `combiner_world`, 2912 x 720 | a live kit layer since look test 4, as Lead · Design approved with R4.2 | no cloud band or tree line that reads as a second horizon |
+| Grazing band | the brighter reflection in the 37 px below the crown | a gradient that ends inside the glass, with a slow tint from the coat | none | p3: a flat stripe; look test 3: fades | no visible lower border |
+| Film glint | dropped from the recipe on 2026-12-22 | if it comes back: white, one border cool, the other warm, a few px apart | none | look test 2: a rainbow of 78 by 10 px along the arc | the colours change up and down |
+| Side and bottom edges | the same cut edge; corners of 8 px at the top, 16 px at the bottom | one level for each side, set by the key | none | in the recipe | the side away from the light is darker |
+| Violet edge light | light held inside the glass, leaving at the edge | on the front line and the engraved marks only | none: live kit layer | look test 3: beside the edge, not on it; the new outline is meant to fix that | on the front line at 3x, no violet on the face |
 
-- Page `07 · WindshieldHud` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Page and board IDs: not recorded (no board yet).
-- Export boards at 3840 × 2160 to `D:\FH6\dashes\windshield_hud\boards\`.
+## Motion plan
 
-## Review commands
+Rows marked `tape.rs` or `ahead.rs` are written in the worktree with their tests. The others are proposals from the board, the brief or RESEARCH.md.
 
-Run from the repo root. `VR="cargo run --release -p visual-review --"`; the commands are in [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md). The raised HUD uses `--anchor hud` and `@hud`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Rev tape | rpm | the raw rpm on its frame, no spring: light has no mass (`instrument-motion`). A half is 0 at idle, 0.92 at the shift rpm and 1 on the limiter; a lit rung lets go 100 rpm under it | two halves as `Shape::Polyline`, rungs as short strokes | `tape.rs` |
+| Shift and limiter | `shift_rpm`, `on_limiter`, `limiter_held` | exact frame, 120 rpm release; every rev cue reads the one stage. Only the diamond flashes: 10 Hz, lit on its first frame, 2 Hz breath with reduced flash. The closed tape, the bracket and the half edge stay for the kit's 0.5 s | stroke weight, corner marks, bracket, diamond | the flash is in `tape.rs`; the hold and the drawing are left |
+| Blade edge light | the same stage | the whole edge: full on the shift frame, half on the limiter; the engraved marks take the same level | live stroke round the glass with `Painter::glow` | approved on R4.3 |
+| Gear change | `gear` | the new numeral is whole on its first frame, 24 px out and from 1.12, on the token fast spring; the old one goes at once | strokes | proposal |
+| Depth: glass, near, far | felt lateral G | critical spring, 12 rad/s; 12 px per g divided by the distance in metres: blade at 1.5 m 8, near band at 3 m 4, far plane at 10 m 1.2, horizon 0 | position | proposal; the blade is new here |
+| Light on crown and rim | lateral G | the shared virtual light picks and crossfades the three keys | `Painter::image` with `combiner_plate_l`, centre, `_r` | p3 files exist, p4 to come |
+| Windows in the glass | lateral G, heading | they move with the same light. A mirror turns the world round: in a right-hand bend the road ahead slides left and the mirrored sky slides right | `Painter::image` with `combiner_world` | approved with R4.2; the recipe makes the strip |
+| Road ahead | yaw rate over speed, speed floored at 3 m/s | exact arc, 3 s long, fading from 1.5 s; gone within 120 ms below 3 m/s | strokes through `Camera25`, fitted to the board | `ahead.rs`; the sign of yaw needs the real game |
+| Road rungs | distance driven, speed times `dt` | fixed to the ground, one every 20 m: rung n lies 20 n metres ahead, less the distance driven modulo 20. At 100 m/s and 60 Hz they move a twelfth of a pitch a frame, well under the half pitch of IM5. On the board's camera 20 m is 18 px at the near end and 4 px at 150 m, so they fade with the road | short strokes across the road | proposal; `ahead.rs` has five that stand still (`RUNGS_M`) |
+| Road's level | `input.telemetry.roll` | minus the roll about the vanishing point, on the frame, no spring; level if the value is not finite | `Painter::rotate_about` | in the brief, not in `ahead.rs` yet; the sign needs the real game |
+| Trail | world position | 120 nodes, one each 2 m | strokes, brake steps in colour | proposal; needs PR 176 |
+| Stop bar | speed and deceleration | v² / 2a from 0.1 g, capped at 2 g: 141.9 m from 52.75 m/s at 1 g | bar across the road | `ahead.rs`; the drawing is left |
+| Slip arrow | local velocity | above 5 m/s | thin arrow at the chevron | `ahead.rs`; the drawing is left |
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster WindshieldHud` | build it under `--lane build`, run it under `gpu.lock` |
-| `$VR tiles mockups/WindshieldHud/02_mid_cruise_cockpit.png` | none |
-| `$VR glance mockups/WindshieldHud/<state>_cockpit.png --anchor hud --zone gear:... --zone speed:...` (gear 7:1, speed 4.5:1; zones from the `Geom` table) | none |
-| `$VR glance ... --over <backdrop>` once renders keep their alpha (the tool refuses `preview-export`'s black-backed renders today) | none |
-| `$VR flash mockups/WindshieldHud/sequence --frames 30-41` | none |
-| `$VR cvd mockups/WindshieldHud/04_drift_braking.png` (zones and stop bar read by thickness too) | none |
-| `$VR static` over the four states and `sequence` | none |
-| `cargo test -p fh6-clusters windshield_hud` (twice, no golden rewrite) | build lane, then `gpu.lock` (it renders) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters windshield_hud` | lavapipe in WSL only |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster WindshieldHud --stats --bench-seconds 60 --bench-out mockups/WindshieldHud/live_bench.md` with `mock-udp` streaming | `gpu.lock`; tell TJX first |
+## Reuse
 
-## Who to ask, and the asset gate (2026-12-09)
+- `ahead.rs` stands on `fh6_kit::perspective::Camera25` and `common::adas_road::curvature`; rungs and roll go there too. Not `RoadCurve::project_line`: it is a parabola and goes 62 m to the side where the true arc goes 36 (curvature 0.05, 50 m of road). Not `AdasRoad`, which is TeslaAdas's scene.
+- The smoke of the pane: one vertical gradient in the pane's own shape, black at 55, 70, 80 and 84%, drawn before the readouts. Look for the gradient in the kit first; `assets/glass/blue_noise_128.png` against banding. The `Pool` pads are out.
+- `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`.
+- From PR 176: `fh6_core::trail` with a brake value for each node, and `keyline_text` in `common/label.rs`, here for the tape only. Both are on `main` since 2026-12-22. The trail's invented touge road must never feed a live frame.
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Commands
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+Run each through its lane (shared rules), from the branch's worktree. The last three are CPU only and need no lane with the ready `%USERPROFILE%\Documents\Dash_Tools\bin\visual-review.exe`.
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+```
+cargo test -p fh6-clusters windshield_hud
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters windshield_hud build --set windshield_hud
+cargo run --release -p preview-export -- --cluster WindshieldHud --out D:\FH6\dashes\windshield_hud\renders\<date>_<label>
+visual-review flash <render folder>\WindshieldHud\held_sequence --frames 45-71
+visual-review render-svg <board>.svg --background none --out <board>.png
+visual-review glance <board>.png --zone gear:X,Y,W,H:7 --zone speed:X,Y,W,H:4.5 --over <backdrop>.png
+```
+
+## Gaps
+
+- Not on `main` yet: a raised view in the kit's `Layout` (pull request 2), a brake value and an allocation-free read in `fh6_core::trail` (PR 176), a position in the review stills (SimInputTrace's run-up).
+- The hero library has no leaning pane with polished arrises and a ground wall: `mat::glass` has one finish, and `Part::extrude` one bevel and one material. This recipe builds one in its own bpy; it is worth moving to `tools/asset-forge/src/hero/` when p4 has passed.
+- No library set of cockpit backdrops at 3840 x 2160 (noon, overcast, sunset, night street, tunnel exit).
+- No free photo of a production AR-HUD was found; the maker pictures are linked in `SOURCES.md`.

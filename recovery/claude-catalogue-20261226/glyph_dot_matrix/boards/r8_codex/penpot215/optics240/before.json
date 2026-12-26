@@ -1,0 +1,2721 @@
+{
+  "result": [
+    {
+      "id": "270fe0da-cd70-80ca-8009-23b98ab8ce96",
+      "name": "Glyph R8 · Yellow · 01 Rest",
+      "x": 0,
+      "y": 17800,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b98d4681c8"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bbeb56c37c"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b98df778af"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23be25cab192"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23b9c49fa100",
+      "name": "Glyph R8 · Yellow · 02 Cruise",
+      "x": 0,
+      "y": 20120,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "edf432ae-c0b3-810a-8009-23b9c78f7711"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9c7c1284b"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bbfc761e88"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23be39622a73"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23b9d9fd6587",
+      "name": "Glyph R8 · Yellow · 03 Acceleration",
+      "x": 0,
+      "y": 22440,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "edf432ae-c0b3-810a-8009-23b9dd18d814"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9dd49e8ee"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "285fe7e4-4e4d-803f-8009-23bc0cf235d8"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23be4c89848e"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23b9efd85466",
+      "name": "Glyph R8 · Yellow · 03b Below shift",
+      "x": 0,
+      "y": 24760,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b9f3053185"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9f33158de"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bc1dd6b759"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23be5ffee773"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23ba0477702b",
+      "name": "Glyph R8 · Yellow · 04 Shift",
+      "x": 0,
+      "y": 27080,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b9f3053185"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23ba07fc4ca6"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bc1dd6b759"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23ba082c74b0"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23ba193551bd",
+      "name": "Glyph R8 · Yellow · 05 Limiter on",
+      "x": 0,
+      "y": 29400,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b9f3053185"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23ba07fc4ca6"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bc3eede786"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23ba1ced030b"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23ba2e27fdc9",
+      "name": "Glyph R8 · Yellow · 05b Limiter off",
+      "x": 0,
+      "y": 31720,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b9f3053185"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23ba07fc4ca6"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bc3eede786"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23ba31deca31"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23ba445cb12f",
+      "name": "Glyph R8 · Yellow · 06 Braking",
+      "x": 0,
+      "y": 34040,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9dd49e8ee"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bc60eb09fd"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23be7342222a"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "edf432ae-c0b3-810a-8009-23ba48102c6c"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23ba5be9afd3",
+      "name": "Glyph R8 · Yellow · 07 Eighth",
+      "x": 0,
+      "y": 36360,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "edf432ae-c0b3-810a-8009-23b9c78f7711"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23ba5f1e92cc"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "285fe7e4-4e4d-803f-8009-23bc721614c0"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "edf432ae-c0b3-810a-8009-23bc723c154e"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23be8616f403"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23ba6eb5cb3e",
+      "name": "Glyph R8 · Yellow · 08 No cue",
+      "x": 0,
+      "y": 38680,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "edf432ae-c0b3-810a-8009-23b9c78f7711"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9c7c1284b"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bbfc761e88"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23b9c823801e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23be98de3a7c"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "edf432ae-c0b3-810a-8009-23ba726b97b5"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23ba8124c433",
+      "name": "Glyph R8 · Yellow · 09 Power off",
+      "x": 0,
+      "y": 41000,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23ba844e4718"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bc96607e63"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23ba84b2e8eb"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23ba84db397a"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23ba944d3960",
+      "name": "Glyph R8 · Amber · 01 Rest",
+      "x": 3990,
+      "y": 17800,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23ba9786b306"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bca8c9cc41"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "edf432ae-c0b3-810a-8009-23ba97dc5f6e"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23beac843d6f"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23baa7f69eb0",
+      "name": "Glyph R8 · Amber · 02 Cruise",
+      "x": 3990,
+      "y": 20120,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23baab0b0848"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23baab3415e9"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "285fe7e4-4e4d-803f-8009-23bcbbbdfefb"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23bebfbcc38c"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23babab509bf",
+      "name": "Glyph R8 · Amber · 03 Acceleration",
+      "x": 3990,
+      "y": 22440,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "edf432ae-c0b3-810a-8009-23babdeb1c0e"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23babe166a41"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "285fe7e4-4e4d-803f-8009-23bccd622e60"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23bed3c8acab"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bacd7c58a6",
+      "name": "Glyph R8 · Amber · 03b Below shift",
+      "x": 3990,
+      "y": 24760,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23bad0b84726"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23bad0e050c7"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bcdf1dbbbf"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23bee7c4363b"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bae1e699fe",
+      "name": "Glyph R8 · Amber · 04 Shift",
+      "x": 3990,
+      "y": 27080,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23bad0b84726"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23bae56ac2b5"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bcdf1dbbbf"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23bae5987469"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23baf6384ec3",
+      "name": "Glyph R8 · Amber · 05 Limiter on",
+      "x": 3990,
+      "y": 29400,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23bad0b84726"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23bae56ac2b5"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "285fe7e4-4e4d-803f-8009-23bd04681121"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23baf9ebe526"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb08d548e4",
+      "name": "Glyph R8 · Amber · 05b Limiter off",
+      "x": 3990,
+      "y": 31720,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23bad0b84726"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23bae56ac2b5"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "285fe7e4-4e4d-803f-8009-23bd04681121"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23bb0c87d34b"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb1ab97317",
+      "name": "Glyph R8 · Amber · 06 Braking",
+      "x": 3990,
+      "y": 34040,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "285fe7e4-4e4d-803f-8009-23babe166a41"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bd2960c222"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23befb2faafd"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "edf432ae-c0b3-810a-8009-23ba48102c6c"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb2df9aff4",
+      "name": "Glyph R8 · Amber · 07 Eighth",
+      "x": 3990,
+      "y": 36360,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23baab0b0848"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23bb315c912e"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bd3b9a0f4b"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "edf432ae-c0b3-810a-8009-23bc723c154e"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23bf0dabfa1b"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb4100c9a5",
+      "name": "Glyph R8 · Amber · 08 No cue",
+      "x": 3990,
+      "y": 38680,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23baab0b0848"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23baab3415e9"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "285fe7e4-4e4d-803f-8009-23bcbbbdfefb"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23baab8746d9"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23bf227b98d6"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "edf432ae-c0b3-810a-8009-23ba726b97b5"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb53511407",
+      "name": "Glyph R8 · Amber · 09 Power off",
+      "x": 3990,
+      "y": 41000,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "285fe7e4-4e4d-803f-8009-23bca8a1ab6f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23ba844e4718"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bc96607e63"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23ba84b2e8eb"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23ba84db397a"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "285fe7e4-4e4d-803f-8009-23b98e71ee26"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb650f039c",
+      "name": "Glyph R8 · Pull · Frame 00 · 0 mph",
+      "x": 7980,
+      "y": 17800,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b98ce99afb"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bbeb2a3100"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b98d4681c8"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bbeb56c37c"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23bb68749c26"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23bf35b89621"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "edf432ae-c0b3-810a-8009-23bb68c5cb37"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb77930e64",
+      "name": "Glyph R8 · Pull · Frame 18 · 59 mph",
+      "x": 7980,
+      "y": 20120,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b9f3053185"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "edf432ae-c0b3-810a-8009-23bd84ff4dab"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bd852c628f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9dd49e8ee"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bd855decfb"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23bb68749c26"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23bf472c3943"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "edf432ae-c0b3-810a-8009-23bb68c5cb37"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb8b63a2e7",
+      "name": "Glyph R8 · Pull · Frame 22 · 75 mph",
+      "x": 7980,
+      "y": 22440,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b9f3053185"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "edf432ae-c0b3-810a-8009-23bd97d2cccd"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bd852c628f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9dd49e8ee"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "285fe7e4-4e4d-803f-8009-23bd980075e0"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23bb68749c26"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "edf432ae-c0b3-810a-8009-23bf597bbc17"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "edf432ae-c0b3-810a-8009-23bb68c5cb37"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bb9e628448",
+      "name": "Glyph R8 · Pull · Frame 44 · 93 mph",
+      "x": 7980,
+      "y": 24760,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23bba1a09059"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "edf432ae-c0b3-810a-8009-23bdaaecafec"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bd852c628f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9c7c1284b"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bdab1bb0ce"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23bb68749c26"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23bf6ba9030d"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "edf432ae-c0b3-810a-8009-23bb68c5cb37"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bbb14ae250",
+      "name": "Glyph R8 · Pull · Frame 45 · 93 mph",
+      "x": 7980,
+      "y": 27080,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b9f3053185"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "285fe7e4-4e4d-803f-8009-23bdbeaca7a3"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bd852c628f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9c7c1284b"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bdab1bb0ce"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23bb68749c26"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23bf6ba9030d"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "edf432ae-c0b3-810a-8009-23bb68c5cb37"
+        ]
+      ]
+    },
+    {
+      "id": "270fe0da-cd70-80ca-8009-23bbc4081917",
+      "name": "Glyph R8 · Pull · Frame 59 · 103 mph",
+      "x": 7980,
+      "y": 29400,
+      "w": 3840,
+      "h": 2160,
+      "clip": true,
+      "parts": [
+        [
+          "01   Boost",
+          1200,
+          1570,
+          45,
+          278,
+          "285fe7e4-4e4d-803f-8009-23b9f3053185"
+        ],
+        [
+          "02   Learned power and torque",
+          1245,
+          1570,
+          560,
+          278,
+          "edf432ae-c0b3-810a-8009-23bdd7b8ba5c"
+        ],
+        [
+          "03   Power and torque key",
+          1200,
+          1848,
+          605,
+          70,
+          "edf432ae-c0b3-810a-8009-23bd852c628f"
+        ],
+        [
+          "04   Gear module",
+          1805,
+          1580,
+          227,
+          338,
+          "edf432ae-c0b3-810a-8009-23b9c7c1284b"
+        ],
+        [
+          "05   Four-character package",
+          2036,
+          1696,
+          388,
+          167,
+          "edf432ae-c0b3-810a-8009-23bdd7e52ed6"
+        ],
+        [
+          "06   Speed unit",
+          2036,
+          1863,
+          388,
+          55,
+          "285fe7e4-4e4d-803f-8009-23bbeb8061e2"
+        ],
+        [
+          "07   Pearl maker mark",
+          2424,
+          1580,
+          216,
+          101,
+          "285fe7e4-4e4d-803f-8009-23bbeba7271a"
+        ],
+        [
+          "08   Drive wheels",
+          2424,
+          1681,
+          216,
+          237,
+          "285fe7e4-4e4d-803f-8009-23bb68749c26"
+        ],
+        [
+          "09   Rev bar and shift",
+          1325,
+          1918,
+          1190,
+          75,
+          "285fe7e4-4e4d-803f-8009-23bf90506880"
+        ],
+        [
+          "10   Brake row",
+          1260,
+          1993,
+          1255,
+          33,
+          "285fe7e4-4e4d-803f-8009-23b98e4de7a2"
+        ],
+        [
+          "11   Printed scale",
+          1200,
+          2026,
+          1350,
+          49,
+          "edf432ae-c0b3-810a-8009-23bb68c5cb37"
+        ]
+      ]
+    }
+  ],
+  "log": ""
+}
