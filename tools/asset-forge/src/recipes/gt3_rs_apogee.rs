@@ -12,7 +12,7 @@
 //!   when that dash's grain is already built (and the other way round).
 //! - **Main dial pod (Blender, Cycles):** the dial is O500 centred in its sprite, on a machined
 //!   titanium ring from R 250 to 262 with a diamond-cut inner chamfer and six fasteners evenly
-//!   spaced on the ring's top, safety-wired in pairs by arcs of lockwire. The face inside R 250 is
+//!   spaced on the ring's top, gold iridite plated (no safety wire: at sprite scale it read as a procedural band, 2026-12-10). The face inside R 250 is
 //!   the grained paint, matte near black, with no printed scale.
 //! - **Attitude ball cage (Blender):** the ball is a matte dark sphere of R 118 with a straight
 //!   two-tone horizon (dark charcoal over darker graphite), sunk in a stepped, machined cage and
@@ -80,12 +80,6 @@ const FASTENER_HEAD: f32 = 4.5;
 const FASTENER_H: f32 = 3.4;
 const FASTENER_BEVEL: f32 = 1.2;
 const FASTENER_FIRST_DEG: f32 = 0.0;
-/// The lockwire between a pair of fasteners: half its width, its foot and top above the ring's
-/// top (it runs through the heads' cross-drilled holes), and its segments per arc.
-const WIRE_HALF_W: f32 = 2.0;
-const WIRE_FOOT: f32 = 0.3;
-const WIRE_TOP: f32 = 3.6;
-const WIRE_SEGS: usize = 24;
 
 /// The ball: its radius, how far its centre sits below the cage's dial plane (so the cage's inner
 /// wall hides the sphere's rim), the sphere's mesh resolution (latitude rings from the pole to the
@@ -160,7 +154,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             pod_scene(&grain),
             "pod",
             format!(
-                "main dial pod: O500 grained matte near-black dial, machined titanium ring R 250 to 262 with a diamond-cut inner chamfer, six safety-wired fasteners; {s} px square, centred on ({x}, {y})",
+                "main dial pod: O500 grained matte near-black dial, machined titanium ring R 250 to 262 with a diamond-cut inner chamfer, six gold iridite fasteners; {s} px square, centred on ({x}, {y})",
                 s = POD_SPRITE,
                 x = POD_AT[0],
                 y = POD_AT[1],
@@ -342,51 +336,7 @@ fn head(name: &str, i: usize, n: usize, first_deg: f32, r: f32, circum: f32, bas
     )
 }
 
-/// The lockwire from fastener `i` to the next one round the ring: a square-section wire on the
-/// ring's top following the arc at [`FASTENER_R`], its ends inside the two heads.
-fn lockwire(i: usize) -> Part {
-    let a0 = fastener_angle(i, FASTENERS, FASTENER_FIRST_DEG);
-    let a1 = fastener_angle(i + 1, FASTENERS, FASTENER_FIRST_DEG);
-    let base = RING_H;
-    let (z0, z1) = (base + WIRE_FOOT, base + WIRE_TOP);
-    let (r_in, r_out) = (FASTENER_R - WIRE_HALF_W, FASTENER_R + WIRE_HALF_W);
-    let mut verts: Vec<[f32; 3]> = Vec::with_capacity(4 * (WIRE_SEGS + 1));
-    for s in 0..=WIRE_SEGS {
-        let a = a0 + (a1 - a0) * s as f32 / WIRE_SEGS as f32;
-        let (sa, ca) = a.sin_cos();
-        // Per station: inner foot, inner top, outer top, outer foot.
-        verts.push([r_in * ca, r_in * sa, z0]);
-        verts.push([r_in * ca, r_in * sa, z1]);
-        verts.push([r_out * ca, r_out * sa, z1]);
-        verts.push([r_out * ca, r_out * sa, z0]);
-    }
-    let mut faces: Vec<Vec<u32>> = Vec::with_capacity(3 * WIRE_SEGS);
-    for s in 0..WIRE_SEGS {
-        let (a, b) = (4 * s as u32, 4 * (s as u32 + 1));
-        // Top (CCW seen from +z in Blender's y-up, which is negative area in these y-down px).
-        faces.push(vec![a + 1, b + 1, b + 2, a + 2]);
-        // Outer side, then inner side, each facing away from the wire.
-        faces.push(vec![a + 3, a + 2, b + 2, b + 3]);
-        faces.push(vec![a, b, b + 1, a + 1]);
-    }
-    let mats = vec![0u8; faces.len()];
-    let mesh = Mesh {
-        verts,
-        faces,
-        mats,
-        smooth: false,
-    };
-    Part::mesh(
-        &format!("lockwire_{i:02}"),
-        [0.0, 0.0],
-        0.0,
-        mesh,
-        vec![mat::polished([0.93, 0.93, 0.95]).rough(0.48).named("gt3_lockwire")],
-    )
-}
-
-/// The main dial pod: the grained dial, the ring, six heads and three lockwires (between
-/// fasteners 0 and 1, 2 and 3, 4 and 5).
+/// The main dial pod: the grained dial, the ring, and six gold heads.
 fn pod_scene(grain: &Path) -> Scene {
     let mut s = Scene::new(
         "gt3_rs_apogee_pod",
@@ -433,9 +383,6 @@ fn pod_scene(grain: &Path) -> Scene {
             FASTENER_H,
             FASTENER_BEVEL,
         ));
-    }
-    for pair in 0..FASTENERS / 2 {
-        s.add(lockwire(2 * pair));
     }
     s
 }
@@ -608,45 +555,6 @@ mod tests {
     }
 
     #[test]
-    fn the_lockwire_joins_pairs_along_the_ring_and_ends_inside_the_heads() {
-        let s = pod_scene(Path::new("grain.png"));
-        let wires: Vec<&Part> = s.parts.iter().filter(|p| p.name.starts_with("lockwire_")).collect();
-        assert_eq!(wires.len(), 3, "one wire per pair");
-        for (k, w) in wires.iter().enumerate() {
-            let Shape::Mesh(m) = &w.shape else {
-                panic!("a lockwire is a mesh");
-            };
-            assert!(m.verts.iter().all(|v| {
-                let r = v[0].hypot(v[1]);
-                (r - FASTENER_R).abs() <= WIRE_HALF_W + 1e-3 && v[2] > RING_H && v[2] <= RING_H + WIRE_TOP + 1e-3
-            }));
-            assert_eq!(m.faces.len(), m.mats.len());
-            // Top faces wind with negative area in the y-down plane (CCW in Blender).
-            for f in m.faces.iter().step_by(3) {
-                let pts: Vec<[f32; 2]> = f
-                    .iter()
-                    .map(|&i| [m.verts[i as usize][0], m.verts[i as usize][1]])
-                    .collect();
-                let area: f32 = (0..pts.len())
-                    .map(|i| pts[i][0] * pts[(i + 1) % pts.len()][1] - pts[(i + 1) % pts.len()][0] * pts[i][1])
-                    .sum();
-                assert!(area < 0.0, "wire top face area {area}");
-            }
-            // The first and last stations sit at the two fasteners of pair `k`.
-            let at = |v: &[f32; 3]| v[1].atan2(v[0]).to_degrees().rem_euclid(360.0);
-            let want0 = (FASTENER_FIRST_DEG + 120.0 * k as f32).rem_euclid(360.0);
-            let want1 = (want0 + 60.0).rem_euclid(360.0);
-            assert!(
-                (at(&m.verts[0]) - want0).abs() < 0.2,
-                "start {} vs {want0}",
-                at(&m.verts[0])
-            );
-            let last = &m.verts[m.verts.len() - 1];
-            assert!((at(last) - want1).abs() < 0.2, "end {} vs {want1}", at(last));
-        }
-    }
-
-    #[test]
     fn the_ball_is_a_sphere_with_a_straight_two_tone_horizon() {
         let m = ball_mesh(BALL_R, BALL_RINGS, BALL_SEGS);
         for v in &m.verts {
@@ -677,8 +585,9 @@ mod tests {
     #[test]
     fn the_scenes_hold_their_hardware_and_swing_with_the_light() {
         let pod = pod_scene(Path::new("grain.png"));
-        // Dial, ring, six heads, three wires.
-        assert_eq!(pod.parts.len(), 2 + FASTENERS + FASTENERS / 2);
+        // Dial, ring, six heads (no safety wire).
+        assert_eq!(pod.parts.len(), 2 + FASTENERS);
+        assert!(pod.parts.iter().all(|p| !p.name.starts_with("lockwire")));
         assert!(
             pod.parts.iter().all(|p| p.at == [0.0, 0.0]),
             "all hardware centred in its sprite"

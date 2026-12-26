@@ -316,7 +316,7 @@ pub fn write_all(
         let src = img::load(lut_master)?;
         let b = img::save_png(&src, &out_dir.join("gold_fresnel_lut.png"), true, false)?;
         rows.push(format!(
-            "| `gold_fresnel_lut.png` | gold Fresnel table from gold's optical constants, 256 samples over the angle of incidence (linear, 16-bit) | 256x1 | {kb} KB | prebuild kit `gold_fresnel_lut_master.png` | MIT (asset-forge) | the gold's angle response |",
+            "| `gold_fresnel_lut.png` | gold Fresnel table from gold's optical constants, 256 samples over cos θ (index 0 is grazing; linear, 16-bit) | 256x1 | {kb} KB | prebuild kit `gold_fresnel_lut_master.png` | MIT (asset-forge) | the gold's angle response |",
             kb = b.div_ceil(1024),
         ));
     } else {
