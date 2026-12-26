@@ -1,0 +1,56 @@
+# Board stand-in for the ComfyUI plate: one dusk dune landscape behind the three windows (two tubes and the page).
+# Envelope 1440x560 from (1200,1515), drawn at 2x. Colours linear, encoded once at the end, dithered.
+import numpy as np, sys
+from PIL import Image
+W, H, K = 1440, 560, 2
+rng = np.random.default_rng(61)
+x = (np.arange(W * K) + .5) / K; y = (np.arange(H * K) + .5) / K
+X, Y = np.meshgrid(x, y)
+HOR = 187.0                      # horizon: screen y 1702
+def smooth_noise(n, period, seed):
+    r = np.random.default_rng(seed); k = int(n / period) + 4
+    pts = r.uniform(-1, 1, k); t = np.arange(n) / period; i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f)
+    return pts[i] * (1 - f) + pts[i + 1] * f
+def lin(h): c = np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]); return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+glow_x = 640.0                   # the last light, left of the page's middle
+gx = np.exp(-((X - glow_x) / 430.0) ** 2) * .82 + .18
+# sky
+d = np.clip((HOR - Y) / 150.0, 0, 1.3)
+sky = lin('#0B2A52')[None, None] * np.exp(-d * 2.6)[..., None] * 1.05 + lin('#3F7FB4')[None, None] * np.exp(-d * 7.5)[..., None] * .62 + lin('#CFE0E8')[None, None] * np.exp(-d * 26)[..., None] * .26
+sky *= gx[..., None]
+# thin cloud streaks low in the sky
+cl = np.zeros_like(X)
+for (yy, th, sd, a) in ((150, 5.0, 3, .5), (128, 7.5, 5, .35), (167, 3.2, 8, .6)):
+    n = smooth_noise(W * K, 170 * K, sd) * .6 + smooth_noise(W * K, 47 * K, sd + 40) * .4
+    cy = yy + 5 * smooth_noise(W * K, 260 * K, sd + 80)
+    cl += a * np.clip(n + .15, 0, 1)[None] * np.exp(-((Y - cy[None]) / th) ** 2)
+sky *= (1 - .55 * np.clip(cl, 0, 1))[..., None]
+img = sky.copy()
+# dunes, far to near: ridge height above the horizon line, period, body colour, crest light
+def ridge(base, amp, period, seed, skew=0):
+    r = base - amp * (smooth_noise(W * K, period * K, seed) * .75 + smooth_noise(W * K, period * K * .37, seed + 11) * .25)
+    return r
+layers = [
+    (ridge(HOR - 7, 13, 190, 24), '#0B1D31', '#4A82AC', .62, 24),
+    (ridge(HOR + 9, 21, 260, 35), '#050E18', '#37698D', .66, 34),
+    (ridge(HOR + 34, 25, 330, 46), '#03080F', '#234C6B', .60, 50),
+    (ridge(HOR + 76, 27, 400, 57), '#02050A', '#153348', .55, 80),
+]
+for r, body, crest, k, fall in layers:
+    slope = np.gradient(r, 1 / K)                     # d ridge / dx: faces toward the light catch it
+    face = np.clip(.40 - 3.4 * slope * np.tanh((x - glow_x) / 160.0), 0.04, 1.0)
+    depth = np.clip((Y - r[None]) / fall, 0, 3)
+    lit = np.exp(-depth * 3.2) * face[None] * k * gx
+    aa = np.clip((Y - r[None]) * 1.2 + .5, 0, 1)[..., None]
+    col = lin(body)[None, None] * (.35 + .65 * gx[..., None]) * np.exp(-depth * .55)[..., None] + lin(crest)[None, None] * lit[..., None]
+    # wind ripples on the lit faces
+    rip = 1 + .10 * np.sin((Y - r[None]) * 2.1 + 3 * smooth_noise(W * K, 33 * K, int(fall))[None]) * np.exp(-depth * 2)
+    img = img * (1 - aa) + col * rip[..., None] * aa
+# floor falls to black
+img *= (1 - np.clip((Y - HOR - 95) / 150, 0, 1) ** .8)[..., None]
+top = np.clip((Y - 62) / 60, 0, 1); img *= (top * top * (3 - 2 * top))[..., None]
+lum = img @ np.array([.2126, .7152, .0722])
+print('peak', round(float(lum.max()), 3), 'p95', round(float(np.quantile(lum, .95)), 3))
+v = np.where(img <= .0031308, img * 12.92, 1.055 * np.clip(img, 0, None) ** (1 / 2.4) - .055)
+v = v * 255 + rng.uniform(-.5, .5, v.shape[:2])[..., None]
+Image.fromarray(np.clip(np.round(v), 0, 255).astype('uint8')).save(sys.argv[1])

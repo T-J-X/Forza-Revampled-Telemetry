@@ -1,0 +1,19 @@
+<html><body><pre id="o">running</pre><script>
+const dirs = (new URLSearchParams(location.search)).get('d').split(',');
+const ids = ['01_idle','02_mid_cruise','03_redline_strobe','04_drift_braking'];
+const X=1404,Y=1515,Wd=1027,Ht=550;
+const lin = c => { c/=255; return c<=0.04045? c/12.92 : Math.pow((c+0.055)/1.055,2.4); };
+const load = src => new Promise((ok,err)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>err(src); i.src=src; });
+(async()=>{ const out=[];
+ for (const d of dirs) {
+  const datas=[];
+  for (const id of ids){ const im=await load(d+'/full_'+id+'.png'); const c=document.createElement('canvas'); c.width=Wd; c.height=Ht; const g=c.getContext('2d'); g.drawImage(im,-X,-Y); datas.push(g.getImageData(0,0,Wd,Ht).data); }
+  const lum=[]; let stat=0, nonblack=0;
+  for (let i=0;i<Wd*Ht*4;i+=4){ let same=true; for(let k=1;k<4;k++){ if(datas[k][i]!==datas[0][i]||datas[k][i+1]!==datas[0][i+1]||datas[k][i+2]!==datas[0][i+2]){same=false;break;} } if(!same) continue; stat++;
+   const r=datas[0][i],g=datas[0][i+1],b=datas[0][i+2]; if(r+g+b===0) continue; nonblack++; lum.push(0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b)); }
+  lum.sort((a,b)=>a-b); const p=q=>lum[Math.floor(q*(lum.length-1))]||0;
+  out.push(d.split('/').pop()+': static '+stat+' px, non-black '+nonblack+', p95 '+p(0.95).toFixed(3)+', p99 '+p(0.99).toFixed(3)+', max '+p(1).toFixed(3));
+ }
+ document.getElementById('o').textContent=out.join('\n');
+})().catch(e=>{document.getElementById('o').textContent='ERR '+e;});
+</script></body></html>

@@ -1,0 +1,2 @@
+const id0='38e3645b-0ebb-80a7-8009-10f1217f55a6';const page0=penpot.currentFile.pages.find(p=>p.id===id0); if(!page0||!page0.name.includes('MclarenSlimDisplay'))throw Error('Page missing');if(penpot.currentPage.id!==id0)await penpot.openPage(page0);if(penpot.currentPage.id!==id0)throw Error('Page changed');
+return penpot.root.children.filter(b=>b.name.startsWith("22 Dec · McLaren · ")).map(b=>[b.name,b.id,b.children.length,b.x,b.y]);

@@ -1,0 +1,534 @@
+{
+ "exe": "853BDDC26E98EEB8381847672EB8C95080257395389BE422524EC4821FAAAADC",
+ "head": "dd4f87ff",
+ "scenes": {
+  "visor": {
+   "frost": {
+    "rigs.exposure": -3,
+    "rigs.hdri": 0.033,
+    "materials.abs_stipple.grain": 1.14,
+    "materials.abs_stipple.tile_px": 2360,
+    "materials.abs_stipple.tint": [
+     0.117,
+     0.119,
+     0.127
+    ],
+    "materials.abs_stipple.rough": 0.45,
+    "materials.rolled_lip.rough": 0.167,
+    "materials.rolled_lip.color": [
+     0.025,
+     0.026,
+     0.031
+    ],
+    "materials.abs_return.rough": 0.22,
+    "materials.abs_return.color": [
+     0.019,
+     0.019,
+     0.021
+    ],
+    "materials.smoked_faceplate.rough": 0.035,
+    "materials.p22_powder.tint": [
+     0.019,
+     0.019,
+     0.024
+    ],
+    "rigs.sky2.power": 0.0032,
+    "rigs.key.az": -117,
+    "rigs.key.el": 35,
+    "rigs.key.dist": 3396.8,
+    "rigs.key.size": [
+     2024,
+     756.8
+    ],
+    "rigs.key.power": 5.05,
+    "rigs.rim.az": 39,
+    "rigs.rim.el": 20,
+    "rigs.rim.dist": 3520,
+    "rigs.rim.size": [
+     2921.6,
+     492.8
+    ],
+    "rigs.rim.power": 2.2,
+    "rigs.kick.az": -45,
+    "rigs.kick.el": 18,
+    "rigs.kick.dist": 3344,
+    "rigs.kick.size": [
+     2076.8,
+     316.8
+    ],
+    "rigs.kick.power": 1.2,
+    "rigs.sky.az": -156,
+    "rigs.sky.el": 62,
+    "rigs.sky.dist": 4628.8,
+    "rigs.sky.size": [
+     5772.8,
+     5209.6
+    ],
+    "rigs.sky.power": 0.021,
+    "rigs.cyc_e.az": 6,
+    "rigs.cyc_e.el": 14,
+    "rigs.cyc_e.dist": 5632,
+    "rigs.cyc_e.size": [
+     2728,
+     1320
+    ],
+    "rigs.cyc_e.power": 0.74,
+    "rigs.cyc_w.az": 175,
+    "rigs.cyc_w.el": 13,
+    "rigs.cyc_w.dist": 6424,
+    "rigs.cyc_w.size": [
+     2200,
+     1496
+    ],
+    "rigs.cyc_w.power": 0.92,
+    "rigs.cyc_s.az": 94,
+    "rigs.cyc_s.el": 27,
+    "rigs.cyc_s.dist": 4364.8,
+    "rigs.cyc_s.size": [
+     3344,
+     1654.4
+    ],
+    "rigs.cyc_s.power": 2.73,
+    "rigs.cyc_n.az": -88,
+    "rigs.cyc_n.el": 24,
+    "rigs.cyc_n.dist": 4241.6,
+    "rigs.cyc_n.size": [
+     3080,
+     1936
+    ],
+    "rigs.cyc_n.power": 1.95,
+    "materials.p22_powder.tile_px": 1090,
+    "rigs.sky2.az": -179,
+    "rigs.sky2.el": 56,
+    "rigs.sky2.dist": 5808,
+    "rigs.sky2.size": [
+     202.4,
+     1188
+    ],
+    "materials.inner_glass.rough": 0.32
+   },
+   "west": {
+    "rigs.exposure": -3,
+    "rigs.hdri": 0.033,
+    "materials.abs_stipple.grain": 1.14,
+    "materials.abs_stipple.tile_px": 2360,
+    "materials.abs_stipple.tint": [
+     0.117,
+     0.119,
+     0.127
+    ],
+    "materials.abs_stipple.rough": 0.45,
+    "materials.rolled_lip.rough": 0.167,
+    "materials.rolled_lip.color": [
+     0.025,
+     0.026,
+     0.031
+    ],
+    "materials.abs_return.rough": 0.22,
+    "materials.abs_return.color": [
+     0.019,
+     0.019,
+     0.021
+    ],
+    "materials.smoked_faceplate.rough": 0.035,
+    "materials.p22_powder.tint": [
+     0.019,
+     0.019,
+     0.024
+    ],
+    "rigs.sky2.power": 0.0032,
+    "rigs.key.az": -118.25,
+    "rigs.key.el": 35,
+    "rigs.key.dist": 3396.8,
+    "rigs.key.size": [
+     2024,
+     756.8
+    ],
+    "rigs.key.power": 5.05,
+    "rigs.rim.az": 37.75,
+    "rigs.rim.el": 20,
+    "rigs.rim.dist": 3520,
+    "rigs.rim.size": [
+     2921.6,
+     492.8
+    ],
+    "rigs.rim.power": 2.2,
+    "rigs.kick.az": -46.25,
+    "rigs.kick.el": 18,
+    "rigs.kick.dist": 3344,
+    "rigs.kick.size": [
+     2076.8,
+     316.8
+    ],
+    "rigs.kick.power": 1.2,
+    "rigs.sky.az": -157.25,
+    "rigs.sky.el": 62,
+    "rigs.sky.dist": 4628.8,
+    "rigs.sky.size": [
+     5772.8,
+     5209.6
+    ],
+    "rigs.sky.power": 0.021,
+    "rigs.cyc_e.az": 4.75,
+    "rigs.cyc_e.el": 14,
+    "rigs.cyc_e.dist": 5632,
+    "rigs.cyc_e.size": [
+     2728,
+     1320
+    ],
+    "rigs.cyc_e.power": 0.74,
+    "rigs.cyc_w.az": 173.75,
+    "rigs.cyc_w.el": 13,
+    "rigs.cyc_w.dist": 6424,
+    "rigs.cyc_w.size": [
+     2200,
+     1496
+    ],
+    "rigs.cyc_w.power": 0.92,
+    "rigs.cyc_s.az": 92.75,
+    "rigs.cyc_s.el": 27,
+    "rigs.cyc_s.dist": 4364.8,
+    "rigs.cyc_s.size": [
+     3344,
+     1654.4
+    ],
+    "rigs.cyc_s.power": 2.73,
+    "rigs.cyc_n.az": -89.25,
+    "rigs.cyc_n.el": 24,
+    "rigs.cyc_n.dist": 4241.6,
+    "rigs.cyc_n.size": [
+     3080,
+     1936
+    ],
+    "rigs.cyc_n.power": 1.95,
+    "materials.p22_powder.tile_px": 1090,
+    "rigs.sky2.az": -180.25,
+    "rigs.sky2.el": 56,
+    "rigs.sky2.dist": 5808,
+    "rigs.sky2.size": [
+     202.4,
+     1188
+    ],
+    "materials.inner_glass.rough": 0.32,
+    "rigs.hdri_rot": -136.25
+   },
+   "east": {
+    "rigs.exposure": -3,
+    "rigs.hdri": 0.033,
+    "materials.abs_stipple.grain": 1.14,
+    "materials.abs_stipple.tile_px": 2360,
+    "materials.abs_stipple.tint": [
+     0.117,
+     0.119,
+     0.127
+    ],
+    "materials.abs_stipple.rough": 0.45,
+    "materials.rolled_lip.rough": 0.167,
+    "materials.rolled_lip.color": [
+     0.025,
+     0.026,
+     0.031
+    ],
+    "materials.abs_return.rough": 0.22,
+    "materials.abs_return.color": [
+     0.019,
+     0.019,
+     0.021
+    ],
+    "materials.smoked_faceplate.rough": 0.035,
+    "materials.p22_powder.tint": [
+     0.019,
+     0.019,
+     0.024
+    ],
+    "rigs.sky2.power": 0.0032,
+    "rigs.key.az": -115.75,
+    "rigs.key.el": 35,
+    "rigs.key.dist": 3396.8,
+    "rigs.key.size": [
+     2024,
+     756.8
+    ],
+    "rigs.key.power": 5.05,
+    "rigs.rim.az": 40.25,
+    "rigs.rim.el": 20,
+    "rigs.rim.dist": 3520,
+    "rigs.rim.size": [
+     2921.6,
+     492.8
+    ],
+    "rigs.rim.power": 2.2,
+    "rigs.kick.az": -43.75,
+    "rigs.kick.el": 18,
+    "rigs.kick.dist": 3344,
+    "rigs.kick.size": [
+     2076.8,
+     316.8
+    ],
+    "rigs.kick.power": 1.2,
+    "rigs.sky.az": -154.75,
+    "rigs.sky.el": 62,
+    "rigs.sky.dist": 4628.8,
+    "rigs.sky.size": [
+     5772.8,
+     5209.6
+    ],
+    "rigs.sky.power": 0.021,
+    "rigs.cyc_e.az": 7.25,
+    "rigs.cyc_e.el": 14,
+    "rigs.cyc_e.dist": 5632,
+    "rigs.cyc_e.size": [
+     2728,
+     1320
+    ],
+    "rigs.cyc_e.power": 0.74,
+    "rigs.cyc_w.az": 176.25,
+    "rigs.cyc_w.el": 13,
+    "rigs.cyc_w.dist": 6424,
+    "rigs.cyc_w.size": [
+     2200,
+     1496
+    ],
+    "rigs.cyc_w.power": 0.92,
+    "rigs.cyc_s.az": 95.25,
+    "rigs.cyc_s.el": 27,
+    "rigs.cyc_s.dist": 4364.8,
+    "rigs.cyc_s.size": [
+     3344,
+     1654.4
+    ],
+    "rigs.cyc_s.power": 2.73,
+    "rigs.cyc_n.az": -86.75,
+    "rigs.cyc_n.el": 24,
+    "rigs.cyc_n.dist": 4241.6,
+    "rigs.cyc_n.size": [
+     3080,
+     1936
+    ],
+    "rigs.cyc_n.power": 1.95,
+    "materials.p22_powder.tile_px": 1090,
+    "rigs.sky2.az": -177.75,
+    "rigs.sky2.el": 56,
+    "rigs.sky2.dist": 5808,
+    "rigs.sky2.size": [
+     202.4,
+     1188
+    ],
+    "materials.inner_glass.rough": 0.32,
+    "rigs.hdri_rot": -133.75
+   }
+  },
+  "small": {
+   "west": {
+    "rigs.exposure": -3,
+    "rigs.hdri": 0.033,
+    "materials.abs_stipple.grain": 1.14,
+    "materials.abs_stipple.tile_px": 2360,
+    "materials.abs_stipple.tint": [
+     0.117,
+     0.119,
+     0.127
+    ],
+    "materials.abs_stipple.rough": 0.45,
+    "materials.rolled_lip.rough": 0.167,
+    "materials.rolled_lip.color": [
+     0.025,
+     0.026,
+     0.031
+    ],
+    "materials.abs_return.rough": 0.22,
+    "materials.abs_return.color": [
+     0.019,
+     0.019,
+     0.021
+    ],
+    "materials.smoked_faceplate.rough": 0.035,
+    "materials.p22_powder.tint": [
+     0.019,
+     0.019,
+     0.024
+    ],
+    "rigs.sky2.power": 0.0032,
+    "rigs.key.az": -118.25,
+    "rigs.key.el": 35,
+    "rigs.key.dist": 2316,
+    "rigs.key.size": [
+     1380,
+     516
+    ],
+    "rigs.key.power": 5.05,
+    "rigs.rim.az": 37.75,
+    "rigs.rim.el": 20,
+    "rigs.rim.dist": 2400,
+    "rigs.rim.size": [
+     1992,
+     336
+    ],
+    "rigs.rim.power": 2.2,
+    "rigs.kick.az": -46.25,
+    "rigs.kick.el": 18,
+    "rigs.kick.dist": 2280,
+    "rigs.kick.size": [
+     1416,
+     216
+    ],
+    "rigs.kick.power": 1.2,
+    "rigs.sky.az": -157.25,
+    "rigs.sky.el": 62,
+    "rigs.sky.dist": 3156,
+    "rigs.sky.size": [
+     3936,
+     3552
+    ],
+    "rigs.sky.power": 0.021,
+    "rigs.cyc_e.az": 4.75,
+    "rigs.cyc_e.el": 14,
+    "rigs.cyc_e.dist": 3840,
+    "rigs.cyc_e.size": [
+     1860,
+     900
+    ],
+    "rigs.cyc_e.power": 0.74,
+    "rigs.cyc_w.az": 173.75,
+    "rigs.cyc_w.el": 13,
+    "rigs.cyc_w.dist": 4380,
+    "rigs.cyc_w.size": [
+     1500,
+     1020
+    ],
+    "rigs.cyc_w.power": 0.92,
+    "rigs.cyc_s.az": 92.75,
+    "rigs.cyc_s.el": 27,
+    "rigs.cyc_s.dist": 2976,
+    "rigs.cyc_s.size": [
+     2280,
+     1128
+    ],
+    "rigs.cyc_s.power": 2.73,
+    "rigs.cyc_n.az": -89.25,
+    "rigs.cyc_n.el": 24,
+    "rigs.cyc_n.dist": 2892,
+    "rigs.cyc_n.size": [
+     2100,
+     1320
+    ],
+    "rigs.cyc_n.power": 1.95,
+    "materials.p22_powder.tile_px": 1090,
+    "rigs.sky2.az": -170.25,
+    "rigs.sky2.el": 56,
+    "rigs.sky2.dist": 3960,
+    "rigs.sky2.size": [
+     138,
+     810
+    ],
+    "materials.inner_glass.rough": 0.32,
+    "rigs.hdri_rot": -136.25
+   },
+   "east": {
+    "rigs.exposure": -3,
+    "rigs.hdri": 0.033,
+    "materials.abs_stipple.grain": 1.14,
+    "materials.abs_stipple.tile_px": 2360,
+    "materials.abs_stipple.tint": [
+     0.117,
+     0.119,
+     0.127
+    ],
+    "materials.abs_stipple.rough": 0.45,
+    "materials.rolled_lip.rough": 0.167,
+    "materials.rolled_lip.color": [
+     0.025,
+     0.026,
+     0.031
+    ],
+    "materials.abs_return.rough": 0.22,
+    "materials.abs_return.color": [
+     0.019,
+     0.019,
+     0.021
+    ],
+    "materials.smoked_faceplate.rough": 0.035,
+    "materials.p22_powder.tint": [
+     0.019,
+     0.019,
+     0.024
+    ],
+    "rigs.sky2.power": 0.0032,
+    "rigs.key.az": -115.75,
+    "rigs.key.el": 35,
+    "rigs.key.dist": 2316,
+    "rigs.key.size": [
+     1380,
+     516
+    ],
+    "rigs.key.power": 5.05,
+    "rigs.rim.az": 40.25,
+    "rigs.rim.el": 20,
+    "rigs.rim.dist": 2400,
+    "rigs.rim.size": [
+     1992,
+     336
+    ],
+    "rigs.rim.power": 2.2,
+    "rigs.kick.az": -43.75,
+    "rigs.kick.el": 18,
+    "rigs.kick.dist": 2280,
+    "rigs.kick.size": [
+     1416,
+     216
+    ],
+    "rigs.kick.power": 1.2,
+    "rigs.sky.az": -154.75,
+    "rigs.sky.el": 62,
+    "rigs.sky.dist": 3156,
+    "rigs.sky.size": [
+     3936,
+     3552
+    ],
+    "rigs.sky.power": 0.021,
+    "rigs.cyc_e.az": 7.25,
+    "rigs.cyc_e.el": 14,
+    "rigs.cyc_e.dist": 3840,
+    "rigs.cyc_e.size": [
+     1860,
+     900
+    ],
+    "rigs.cyc_e.power": 0.74,
+    "rigs.cyc_w.az": 176.25,
+    "rigs.cyc_w.el": 13,
+    "rigs.cyc_w.dist": 4380,
+    "rigs.cyc_w.size": [
+     1500,
+     1020
+    ],
+    "rigs.cyc_w.power": 0.92,
+    "rigs.cyc_s.az": 95.25,
+    "rigs.cyc_s.el": 27,
+    "rigs.cyc_s.dist": 2976,
+    "rigs.cyc_s.size": [
+     2280,
+     1128
+    ],
+    "rigs.cyc_s.power": 2.73,
+    "rigs.cyc_n.az": -86.75,
+    "rigs.cyc_n.el": 24,
+    "rigs.cyc_n.dist": 2892,
+    "rigs.cyc_n.size": [
+     2100,
+     1320
+    ],
+    "rigs.cyc_n.power": 1.95,
+    "materials.p22_powder.tile_px": 1090,
+    "rigs.sky2.az": -167.75,
+    "rigs.sky2.el": 56,
+    "rigs.sky2.dist": 3960,
+    "rigs.sky2.size": [
+     138,
+     810
+    ],
+    "materials.inner_glass.rough": 0.32,
+    "rigs.hdri_rot": -133.75
+   }
+  }
+ }
+}

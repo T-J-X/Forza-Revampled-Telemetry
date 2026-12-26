@@ -1253,10 +1253,21 @@
     "vision_petals": 9,
     "vision_spatial_glass": 8,
     "windshield_hud": 97,
-    "z_nismo_sport": 91
+    "z_nismo_sport": 91,
+    "amg_mbux_classic": 173,
+    "bugatti_tourbillon": 225,
+    "carplay_island": 178,
+    "faraday_mandala": 76,
+    "glyph_dot_matrix": 551,
+    "koenigsegg_gyro": 65,
+    "mclaren_slim_display": 849,
+    "pagani_horologerie": 161,
+    "rattrapante_sector": 158,
+    "synthwave_outrun": 1761,
+    "t50_floodlit": 165
   },
-  "source_file_count": 3085,
-  "source_bytes": 73510565,
+  "source_file_count": 7447,
+  "source_bytes": 161615259,
   "privacy_exclusions": [],
-  "scope": "Independent WIP preservation, not merged or validated. All 74 original D-drive dash folders remain unchanged; 74 existing private Drive folders mapped separately to cloud task. Selected source docs, scripts and latest modest-size SVG exports only. Larger renders, masters, archived copies and private Drive links remain outside Git."
+  "scope": "Independent WIP preservation, not merged or validated. All 74 original D-drive dash folders remain unchanged; 74 existing private Drive folders mapped separately to cloud task. Selected source docs, scripts and latest modest-size SVG exports only. Larger renders, masters, archived copies and private Drive links remain outside Git. Eleven verified C-drive project folders, linked from D, added in this follow-up."
 }
