@@ -23,11 +23,9 @@
 //! the forge scratch by fingerprint. The 4K masters are copied to the dash's masters folder on
 //! the FH6 drive (`crate::lane::masters_dir`), else to the Drive masters folder.
 use crate::blender;
-use crate::comfy::Comfy;
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
-use crate::hero::sdxl::{self, Job};
-use crate::hero::texture::Models;
+use crate::hero::texture::{self, Recipe};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use crate::prebuild::liquid::oct_dir;
@@ -36,7 +34,6 @@ use serde_json::json;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/vision_petals";
@@ -54,14 +51,13 @@ const PLATE_NEGATIVE: &str = "people, person, hikers, figures, crowd, tree, bush
     jpeg artifacts, path, road, trail, track, gravel, rocks, sand, beach, shore in the foreground, \
     grain, noise";
 const PLATE_SEED: u64 = 51_203;
-/// How hard the seam column is repainted: enough to join two halves of a different hue (0.40
-/// left a hard cut with seed 51207, 2026-12-16). With 0.55 and no path in the negative, seed
-/// 51203 once drew a gravel path down the seam; the negative now bans it.
-const SEAM_DENOISE: f32 = 0.55;
-/// Half-width of the repainted seam band, as a share of the plate's width.
-const SEAM_HALF_WIDTH: f32 = 0.07;
-/// Columns either side of the left/right wrap that are mixed with their partner across it.
-const WRAP_BAND: usize = 48;
+/// Shared panorama recipe.
+const PLATE: Recipe = Recipe {
+    name: "dusk_plate",
+    prompt: PLATE_PROMPT,
+    negative: PLATE_NEGATIVE,
+    seed: PLATE_SEED,
+};
 /// Plate size (2:1).
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama: the dusk horizon shows in the rounded edges
@@ -164,7 +160,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut master_rows = Vec::new();
 
     // 1. ComfyUI: the dusk plate (the picture on Blender's cyclorama).
-    let plate_path = dusk_plate(ctx, &scratch)?;
+    let plate_path = texture::make_panorama(&ctx.paths, &PLATE, PLATE_SIZE.0, &scratch)?;
     let plate_kb = std::fs::metadata(&plate_path).map_or(0, |m| m.len() / 1024);
     copy_master(
         masters.as_deref(),
@@ -252,7 +248,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| (no runtime file: baked into `studio_env.png`) | dusk panorama, seamless left to right | {}x{} | {plate_kb} KB (master) | comfyui:vision_petals::dusk_plate (SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam column repainted at denoise {SEAM_DENOISE}, 4x-UltraSharp) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the picture on the cyclorama of the Blender studio: the dusk horizon and its mirror in the lake, seen as faint second reflections in every petal rim. Master `dusk_plate_master.png` |",
+        "| (no runtime file: baked into `studio_env.png`) | dusk panorama, seamless left to right | {}x{} | {plate_kb} KB (master) | comfyui:hero::texture::make_panorama (SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 30 steps cfg 6, shared seam repaint at denoise 0.55, wrapped 4x-UltraSharp, shared vetting) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the picture on the cyclorama of the Blender studio: the dusk horizon and its mirror in the lake, seen as faint second reflections in every petal rim. Master `dusk_plate_master.png` |",
         PLATE_SIZE.0, PLATE_SIZE.1
     );
     let _ = writeln!(
@@ -349,85 +345,6 @@ fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
     img::save_png(&soft, &out, false, true)?;
     img::write_file(&fp_path, fp.as_bytes())?;
     Ok(out)
-}
-
-/// Generates the dusk panorama: txt2img near 1 MP, roll by half the width, repaint the seam
-/// column, 4x upscale, resize to [`PLATE_SIZE`]. The rolled plate's outer columns are the base's
-/// middle, so they already meet; nothing is blended across them.
-fn dusk_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
-    let out = scratch.join("dusk_plate.png");
-    let mut job = Job::new(PLATE_PROMPT, PLATE_NEGATIVE, PLATE_SEED);
-    job.size = (1408, 704);
-    job.steps = 32;
-    job.prefix = "fh6_vision_petals_plate".into();
-    let graph = serde_json::to_string(&sdxl::build(&job)).map_err(|e| tool_err("comfyui", e.to_string()))?;
-    let fp = fingerprint(&[
-        graph.as_bytes(),
-        format!("x-seam v4 {SEAM_DENOISE} {SEAM_HALF_WIDTH} {WRAP_BAND}").as_bytes(),
-    ]);
-    let fp_path = out.with_extension("fp");
-    if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
-        println!("  = comfyui dusk plate (fresh)");
-        return Ok(out);
-    }
-    println!("  comfyui dusk plate (SDXL, {}x{})", PLATE_SIZE.0, PLATE_SIZE.1);
-    let c = Comfy::connect(&ctx.paths)?;
-    let models = Models::probe(&c);
-    job.refiner = models.refiner.clone().map(|m| (m, 0.8));
-    let decode = |bytes: Vec<Vec<u8>>, what: &str| -> Result<Img> {
-        let b = bytes
-            .into_iter()
-            .next()
-            .ok_or_else(|| tool_err("comfyui", format!("{what}: no image")))?;
-        let tmp = scratch.join(format!("{what}.png"));
-        img::write_file(&tmp, &b)?;
-        img::load(&tmp)
-    };
-    let base = decode(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, "plate_base")?.to_channels(3);
-    // Move the left/right seam to the middle column and repaint a band round it.
-    let (w, h) = (base.w, base.h);
-    let rolled = Img::from_fn(w, h, 3, |x, y| {
-        let sx = (x + w / 2) % w;
-        [base.get(sx, y, 0), base.get(sx, y, 1), base.get(sx, y, 2), 1.0]
-    });
-    let mask = Img::from_fn(w, h, 3, |x, _| {
-        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * SEAM_HALF_WIDTH);
-        let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
-        [v, v, v, 1.0]
-    });
-    let up = c.upload_image("fh6_vp_plate_rolled.png", &img::encode_png(&rolled, false, true)?)?;
-    let mk = c.upload_image("fh6_vp_plate_seam.png", &img::encode_png(&mask, false, false)?)?;
-    let mut seam = job.clone();
-    seam.init = Some((up, SEAM_DENOISE));
-    seam.mask = Some(mk);
-    seam.upscale = Some(crate::paths::UPSCALER.into());
-    seam.prefix = "fh6_vision_petals_plate_seam".into();
-    let big = decode(
-        c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?,
-        "plate_seam",
-    )?
-    .to_channels(3);
-    c.free();
-    let plate = join_wrap(&big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false), WRAP_BAND);
-    img::save_png(&plate, &out, false, true)?;
-    img::write_file(&fp_path, fp.as_bytes())?;
-    Ok(out)
-}
-
-/// Joins the plate's left and right edges. The 4x upscaler pads the borders, which left a faint
-/// step at the wrap (seed 51203, 2026-12-16). Within `band` columns of the wrap each column is
-/// mixed with the column the same distance across it: half and half at the wrap, its own value
-/// from `band` on.
-fn join_wrap(p: &Img, band: usize) -> Img {
-    let w = p.w;
-    let band = band.min(w / 2).max(1);
-    Img::from_fn(w, p.h, 3, |x, y| {
-        let d = x.min(w - 1 - x) as f32;
-        let k = 0.5 * (1.0 - img::smoothstep(0.0, band as f32, d));
-        let m = w - 1 - x;
-        let mix = |c: usize| p.get(x, y, c) * (1.0 - k) + p.get(m, y, c) * k;
-        [mix(0), mix(1), mix(2), 1.0]
-    })
 }
 
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
@@ -553,20 +470,30 @@ mod tests {
     }
 
     #[test]
-    fn the_wrap_join_makes_the_edges_meet() {
-        let p = Img::from_fn(256, 4, 3, |x, _| {
-            let v = x as f32 / 255.0;
+    fn the_shared_panorama_vets_the_seam_and_preserves_the_padded_pixels() {
+        use crate::hero::tile::{self, Wrap};
+        let p = Img::from_fn(64, 64, 3, |x, _| {
+            let v = x as f32 / 63.0;
             [v, 1.0 - v, 0.5, 1.0]
         });
-        let j = join_wrap(&p, WRAP_BAND);
+        let report = tile::vet(&p, Wrap::Panorama);
+        assert!(
+            report
+                .faults()
+                .iter()
+                .any(|f| f.contains("left and right edges do not meet")),
+            "{report}"
+        );
+        let padded = tile::pad(&p, 4, Wrap::Panorama);
+        assert_eq!((padded.w, padded.h), (72, 64));
         for c in 0..3 {
-            assert!((j.get(0, 1, c) - j.get(255, 1, c)).abs() < 1e-6);
-            // the middle is untouched
-            assert_eq!(j.get(128, 1, c), p.get(128, 1, c));
+            assert_eq!(padded.get(0, 1, c), p.get(60, 1, c));
+            assert_eq!(padded.get(68, 1, c), p.get(0, 1, c));
         }
+        let restored = tile::unpad(&padded, (p.w, p.h), 4, 1, Wrap::Panorama).unwrap();
+        assert_eq!(restored.data, p.data);
         assert!(PLATE_NEGATIVE.contains("people") && PLATE_NEGATIVE.contains("hikers"));
     }
-
     #[test]
     fn the_plate_fades_to_black_at_its_caps() {
         let h = 2048;
