@@ -73,3 +73,25 @@ Done when: every closing line is answered, the orchestrator's gate is yes, the p
 | May a rule throw the points off their eyes at rho 24.74, so that the butterfly shows in a normal pull? The catalog's row does not have it. For it: an analogue computer also starts its integrator from a value that is set ([the Lorenz patch](https://the-analog-thing.org/docs/_sources/rst/applications/lorenz/alpaca_2.rst.txt)). | Orchestrator · Abstract, at R0 | 2026-11-28 |
 | May the revs wind the clock in the shift window, 6 units in all? Without it a wing holds at most two loops in first gear. | Orchestrator · Abstract, at R0 | 2026-12-22 |
 | Does the kit get a beam stroke (SKILLS.md, Gaps), or does this dash draw its trails from about 2,060 lines a frame? | Coordinator | 2026-12-22 |
+
+## Recovered branch checkpoint (historical, not an active ruling)
+
+The current task and latest review rulings above govern the next action. These exact branch-side conflict sections are retained for development continuity; earlier completion claims refer only to those earlier research or board stages, and no new visual acceptance is implied.
+
+### Recovered section 1
+
+````markdown
+### 2. Step 1: check and extend the research
+Check every RESEARCH.md point at its source; confirm the "to confirm" image URLs and fetch the references to `D:\FH6\dashes\lorenz_butterfly\references\`; re-run the integrations. Write the DGM15 pre-flight charts (per-car rpm ranges for 4-cylinder, V8, V12 and EV mapped to ρ; trail chord and aliasing; steps per frame and the GPU budget), the five-golden notes and the sibling check against `HarmonographDrive`, `GoldenAngle` and `HopfFibration`.
+- Done when: RESEARCH.md says what was checked, corrected and added, with sources and charts, and its LIBRARY GAP lines have gone to the coordinator.
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
+````
+
+### Recovered section 2
+
+````markdown
+### 4. Step 1b: reuse gate
+Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: the kit, `jewel_lamp_28_off/on`, `ribbon`, `anim`, `pool`, `shift`, `hero_gear`, `speed`, `label`, the fonts.
+- Done when: the inventory is in RESEARCH.md.
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
+````

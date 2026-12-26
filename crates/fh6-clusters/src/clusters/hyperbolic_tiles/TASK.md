@@ -73,3 +73,25 @@ Done when: Orchestrator · Abstract writes GATE YES, the six-lead panel has run 
 | Question | Who answers | Since |
 |---|---|---|
 | In the 12 frames of a swing at 1 g, does the eye go to the disc before it goes to the gear? If so, the slide takes 0.8 of its step (item 2) | Lead · Design, at R0 | 2026-12-22 |
+
+## Recovered branch checkpoint (historical, not an active ruling)
+
+The current task and latest review rulings above govern the next action. These exact branch-side conflict sections are retained for development continuity; earlier completion claims refer only to those earlier research or board stages, and no new visual acceptance is implied.
+
+### Recovered section 1
+
+````markdown
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Step 1: check and extend the pre-research
+Read [RESEARCH.md](RESEARCH.md), `spec.md` and the Drive `references\SOURCES.md` first (TJX, 2026-11-28 10:40, CLUSTER_PROMPT.md step 1: "Make sure it links to each one and when it launches it knows to access that Info"). Check on Dunham's fig. 2 where Circle Limit IV is centred (B6); open the Circle Limit II and III records; read Coxeter's papers directly if reachable; settle the slide direction against the `Signals` sign of g_lat. Add the five-golden notes, the DGM15 pre-flight charts (edge counts per gear under the 3.2 cut and the 6 px cut, rim shimmer, GPU budget) and confirm the sibling check (`FaradayMandala`, `KaleidoscopeMirror`).
+- Done when: `RESEARCH.md` has the confirmed benchmark, charts, golden notes and sibling check with sources.
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" re-runs the tiling maths and the five-golden notes, with sources)
+
+### 2. Step 1b: reuse gate
+KPR1 to KPR5 in `RESEARCH.md`: `disc_rim_ring_400`, `etched_glass_grain`, `Shape::Arc` and `Shape::Line`, `ShiftLights`, `tach` arc, `TabularSpeed`, `HeroGear`, `label`. Send the two LIBRARY GAP lines to the coordinator.
+- Done when: the inventory is recorded.
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
+````

@@ -30,4 +30,6 @@ Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · NeuralCyb
 | 03 redline | `e6c95bd1-6edc-80d6-8009-07eeb72830c8` |
 | 04 drift + braking | `e6c95bd1-6edc-80d6-8009-07eebaab071f` |
 
+Round 6 (2026-12-16, build chat): the same four board ids now hold the r6 render (the non-mirrored Rall tree, RESEARCH §11.9, Lead · Design PASS) as an image fill, with the r5 vectors kept in a hidden group; boards renamed "· round 6". Sources `boards\r6_src\`.
+
 The 3840 × 2160 exports and the 1:1 crops are in `D:\FH6\dashes\neural_cyber_synapse\boards\`; the reference photos are in `D:\FH6\dashes\neural_cyber_synapse\references\`.

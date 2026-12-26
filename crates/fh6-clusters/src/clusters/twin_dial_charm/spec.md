@@ -14,3 +14,39 @@ Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALO
 - **Charm:** the shared G-force charm pendant (OSD toggle), first shipped here; it swings on a spring from the packet's lateral and longitudinal acceleration. The shared charm is designed by Lead · Design and coded by the coordinator; this dash designs how it hangs (anchor, length, clearance, what it must never cover, rest pose, damping, limits).
 - **Retro wish and keys:** realistic period hardware by default, with OSD keys for at least the needle colour, and the backlight and dial face colour where the dash has them (CATALOG.md, "Retro wish"); listed here, in `mod.rs` and in `HANDOVER.md` when the dash is built.
 - **Tell it apart:** `HakosukaS20` and `AmgMbuxClassic` also draw two large round dials; at thumbnail size this dash must not be mistaken for either.
+
+## Step 1 result (2026-12-15)
+
+[RESEARCH.md](RESEARCH.md) holds the sources, the reasoning and the departures. This section repeats what the board and the build must hold.
+
+- **Period and hardware:** BMW E34 M5 "high" cluster (1989–95): one shallow cowl over both dials, white print lit by BMW's 605 nm orange-red, red M5 needles. The gear field is after the Porsche 928 S4. The fuel and the left/right layout follow TJX's reference: speedometer left, tachometer right.
+- **Rev device (RL1–RL22):** the tachometer's own zone track (F2), the upshift arrow lamp in the gear field (F4) and the gear's 2 Hz pulse on the limiter. There is no added light row. RESEARCH.md §4 gives the stages.
+- **Glance gates (orch-retro brief):** static print at or under 0.20 relative luminance and at least 2.5:1; live readouts 4.5:1; the gear 7:1, all at the 960×540 glance.
+
+### Frozen feature inventory
+
+| # | Element | Rank | Telemetry | View |
+|---|---|---|---|---|
+| F1 | Tachometer: film face, 1,000 rpm numerals, red needle, hub | 2 | rpm, limiter_rpm | cockpit, hood |
+| F2 | Tachometer zone track: caution zone 0.75 × shift → shift (3 steps), red zone shift → limiter (steady at shift), 10 Hz white-hot strobe on the limiter | 1 at shift | shift_rpm, limiter_rpm, on_limiter | cockpit, hood |
+| F3 | Gear field: LCD window under the tachometer hub, 2 Hz pulse on the limiter | 1 | gear | cockpit, hood |
+| F4 | Upshift arrow lamp in the gear field, steady from shift | 1 at shift | shift_rpm | cockpit, hood |
+| F5 | Speedometer: 0–320 km/h or 0–200 mph, red needle, stop pin | 3 | speed, unit | cockpit, hood |
+| F6 | Speed LCD window: tabular speed, unit, trip | 1 | speed | cockpit, hood |
+| F7 | Centre check-control LCD: TRAIL (NO POSITION fallback) or COMPUTER | 4 | position; trip, mean speed, timer, power, boost | cockpit; hood: 1-line strip |
+| F8 | Left quarter gauge: FUEL (BOOST/VAC fallback) | 4 | fuel, boost | cockpit, hood |
+| F9 | Right quarter gauge: TYRE TEMP (THROTTLE fallback) | 4 | tyre temps, accel | cockpit, hood |
+| F10 | Service-interval LED row and print, always unlit | 5 | none | cockpit |
+| F11 | Cowl, lip highlight, flat anti-glare glass | static | none | cockpit; hood: no cowl |
+| F12 | The charm, centre-notch lane | none | g_lat, g_long | cockpit only |
+| F13 | Logo zone in the speedometer face | 5 | car ordinal, config | cockpit, hood |
+
+### Retro OSD keys
+
+| Key | Default | Choices |
+|---|---|---|
+| `TwinDialCharmNeedle` | M5 red | M5 red, E34 white, Porsche orange |
+| `TwinDialCharmBacklight` | BMW orange-red | BMW orange-red, Audi orange, Porsche 928 red |
+| `TwinDialCharmFace` | black film | black film, dark grey anthracite |
+| `TwinDialCharmCentre` | TRAIL | TRAIL, COMPUTER |
+| `TwinDialCharmComputer` | AVG SPEED | TRIP, AVG SPEED, TIMER, POWER, BOOST |

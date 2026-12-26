@@ -116,8 +116,7 @@ The brief's line "The lap and tyre-temperature fields are not yet decoded by fh6
 - **Coolant temperature arc** (top left). **Replacement A (recommended):** front tyre temperatures, mean of FL and FR, on the same arc and scale shape, decoded, offset confirmed at check C (units likely °F: step 1 checks against a known cold start). B: engine load = power ÷ learned peak power.
 - **Oil temperature arc** (top right). **A (recommended):** rear tyre temperatures (RL, RR mean). B: torque ÷ learned peak torque (`torque`, decoded; fallback power × 60 ÷ (2π rpm)).
 - **Oil pressure arc** (bottom right). **A (recommended):** torque arc, as above, which suits an engine famous for its 90% torque plateau. B: boost for turbo cars, hidden when the car never shows boost.
-- **Outside temperature** (left). **A (recommended):** race position or lap number "L 3" when in an event, else blank space kept dark. B: the learned peak-power rpm "P 8,700", which explains the SPORT face's top numeral.
-- **Clock** (right). The PC clock is real data, not telemetry: **A (recommended):** the local time, as the real car shows. B: race time (`current_race_time`, decoded).
+- **Outside temperature** (left) and **clock** (right). Settled on 2026-12-22 (`readouts.rs`): in an event the lap and the race position; in free roam the average speed and the time driven. The line under the gear is the lap timer in an event and "TRIP A" with the distance in free roam, the two pages of photos 14 and 1. The PC's clock is out: a cluster never reads the wall clock (closing checklist, line 19), the game sends no time of day, and render code may not ask Windows for it.
 - **Tire Pressure page** (Status menu). **A (recommended):** a four-corner tyre-temperature figure on the real meter's own top-view car icon (R8), four discrete steps with a 150 ms crossfade plus a numeric step so colour is never the only cue. B: per-wheel slip ratio on the same icon.
 - **Oil level, oil maintenance, door and seat-belt lamps, master warning, trip fuel consumption and range.** Dropped. Their space goes to the stopwatch line and the icon above. No fake warnings.
 - **Drive-mode selector (AUTO, NORMAL, SPORT, WET).** The game has no mode. **A (recommended):** a user face setting (`config.extra`, default SPORT) shown in the mode pill. B: the pill reads WET automatically while `puddle` reports a wheel in water (decoded), as a playful nod; the face does not change.
@@ -169,6 +168,68 @@ LIBRARY GAP: the ring finish as the real car has it, satin silver to light champ
 10. **Open:** NORMAL and WET face looks, the start-up timing, the slide timing and whether the ring slots are cut or printed: step 1 needs a good owner video (frame-step at 30 fps).
 11. **Sibling distinction:** `ValkyrieLmp1` is a wheel OLED with an 11,100 rpm blue tach and ten blue LEDs; `PaganiHorologerie` is twin analogue dials with skeleton portholes in fluted aluminium. This dash is one central round TFT dial in a single moving metal ring with a white SPORT face: at thumbnail size the white annulus and the sliding ring are unique in the category and the family.
 
+## 11. Measured on the photos (2026-12-22, for board v4)
+
+**Computed** from photo 1 (SPORT), photo 13b (`ref_13`, the evo press photo: straight on, the best for proportions) and photo 15 (`ref_15`, two owner cars). Lengths are in RO, the ring's outer radius (1.00). At this dash's RO of 270 px, 0.01 RO is 2.7 px.
+
+### 11.1 The ring, from the outside in
+| Part | Radii | What it is |
+|---|---|---|
+| Outer bevel | 1.00 to 0.926 | A cone falling outward, satin with a fine sandy grain. |
+| Crest | 0.926 | Where the two bevels meet: one crisp edge, no flat land and no dark gap (`ref_13` unrolled at 4x, confirmed on photo 2). |
+| Inner bevel | 0.926 to 0.895 | A smooth satin slope facing the display. |
+| Barrel | 0.893 to 0.850 | Six pale concentric steps going down to the glass, luminance 0.10 to 0.17, parted by thin low-contrast lines at about 0.07. The lit face mirrors in it. |
+| Glass edge | 0.845 | A thin glossy lip, then the display. |
+
+- **The light (`ref_13`, luminance by clock position, 0 = 12 o'clock):** one bright window at the left explains all of it. The outer bevel is near black except from 255 to 300 degrees, where it is 0.58 to 0.99 with hard edges. The inner bevel answers on the opposite side: 0.79 at 125 degrees and 0.17 to 0.58 from 75 to 155, else 0.01 to 0.06. The steps stay at 0.04 to 0.10, with humps to 0.34 at 105 to 135 and to 0.21 at 275 to 345.
+- **The 12 marks are round-ended light pipes in raised metal lugs**, not printed ticks. A pipe runs from 0.909 to 0.978 and is 0.016 wide. It starts on the inner bevel and crosses the crest. Its lug is 0.040 wide, stands proud of the rim by about 0.016 and has a bright top and a dark side.
+- **Which pipes are lit:** white from the scale's start to its end, red at the scale's end (2 o'clock in SPORT, 4 o'clock in AUTO), dark beyond it. In `ref_13` the 5 o'clock pipe is dark because the scale ends at 4 o'clock.
+- The black line and thin white band outside the white face in photo 1 are the face mirrored in the barrel, seen from the lower left. They are not drawn on the display.
+
+This replaces "a narrow band with 12 through-slots" in R4 and section 8.
+
+### 11.2 SPORT face (photo 1)
+- Disc 0.574, with a blue glow at its edge that fades inwards over 0.087. Numerals centred at 0.667, cap 0.094, stroke 0.147 of the cap.
+- Majors 0.841 to 0.755; half ticks 0.821 to 0.760, blue-grey; a fine tick every 100 rpm, 0.777 to 0.766.
+- The red sector fills the whole annulus from 9 to 10 and pales towards the disc.
+- **The needle is long** (this corrects R9): it starts under the gear at 0.10, fades out of navy, is widest at the disc's edge and ends in a point at 0.766. It passes behind the speed.
+- Centre stack, from the dial's centre downwards: speed -0.40 to -0.23, unit -0.20 to -0.16, rule -0.13 (half-width 0.276), gear -0.09 to +0.09, SPORT +0.11 to +0.16, two trip rows down to +0.37.
+- **Red bath (photo 14):** the whole annulus turns red; the numerals and ticks stay black, with white halos.
+
+### 11.3 AUTO face (`ref_13`)
+- A flat steel-blue annulus, rgb (52, 95, 124), with a hard outer edge at 0.763 and a soft inner edge from 0.65 to 0.53. Fine ticks stand just outside it in the black band.
+- The red band sits outside the ticks, 0.795 to 0.84. The green and amber Rev Indicator bands use the same track (photo 15, left).
+
+### 11.4 Side gauges (`ref_13`)
+- The outer line is the ring's own outline slid sideways by 0.39. It has horizontal hooks at its ends and, at the top, a red shoulder that turns in to the last label.
+- The fill is a bar 0.048 wide with horizontal ends, just inside that line. Labels with short dash ticks, and the icon, sit between the bar and the ring.
+- Label cap 0.048 for the end values and 0.037 for the ones between; the middle reading is 0.066.
+- Brightness: the outline is dim (luminance 0.02 to 0.10) and its red shoulder dimmer still (0.04 to 0.06); the bars and the lettering carry the light. Nothing dark stands behind the empty part of a bar.
+- The fuel pump is a solid sign with a window, its hose on the right and an arrow to the filler side.
+
+### 11.5 Type
+Every family of the pack was laid over the photos' own glyphs and ranked by overlap (0 to 1). All three choices are OFL.
+- **Thin set, Saira 500:** the speed (overlap 0.85, first of all families) and the numerals of the white and the red face (stem 0.14 to 0.16 of the cap on photo 14; Saira 500 has 0.164). Labels and the stopwatch take Saira 600, for the glance size.
+- **Bold set, Inter Tight 700:** the gear, the R N D row and AUTO's numerals. Geist 800 comes first (0.85) and Inter Tight 800 next (0.83), but the kit loads Geist only up to 600, and the photos' bloom thickens the strokes.
+- **SPORT, Saira Semi Condensed 700:** cap 14.9 px and 59.5 px wide on the board; it is as bright as the gear.
+- The lettering is blue-white on SPORT (photo 1) and white on AUTO (`ref_13`, photo 3).
+
+### 11.6 The red face (`ref_14`)
+- A flat, deep red: sRGB (187, 0, 1), luminance 0.11. No gradient and no orange.
+- Black numerals with the thin set's stem, each in a white edge as wide as the stem (0.16 of the cap on every side). The numbered ticks have the same edge, the half ticks a pink one, and there are no 100 rpm ticks. With this edge the numerals pass at the glance size (2.9 to 5.0:1); with the thin edge of the first drawing they did not.
+- The needle turns red there and vanishes over the face. Ours stays blue.
+
+### 11.7 The ring's marks at rest
+On photos 1 and 3 and on `ref_13` the pipes are lit white from the scale's start to its end, red at its end and dark past it. They are the brightest thing on the ring in every light.
+
+## 12. Housing in the wheel delete
+TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make". An OEM cluster keeps its own finish (Lead · Design, 2026-12-16), so the housing is the LFA's own binnacle.
+
+- **What the car has** (photos 10, 17 and 20): a small, tight, rounded hood wrapped in dark grey leather. Inside it is a deep, unlit black well, and the meter seems to float in it. There is no trim ring, bezel or carbon round the glass.
+- **Ours:** a flat black-glass panel in the binnacle's opening, `#000000` where nothing is lit, under the hood's own lip. The one metal part is the moving ring. The factory dials are covered completely, on every car.
+- **Not used:** a carbon blanking plate or fasteners. The LFA has none here, and a second hardware object would compete with the ring.
+- The housing draws only when `housing::shown` says so. The panel, its fit per car and its runtime are Orchestrator · Scrim & dash fit's; the compact layout for the 1200 x 540 box is this dash's.
+
 ## 10. Sources
 **Maker material and manuals**
 - Lexus GB press release, 21 Oct 2009 (full text): https://lexusenthusiast.com/2009/10/21/full-lexus-lfa-press-release/
@@ -189,6 +250,9 @@ LIBRARY GAP: the ring finish as the real car has it, satin silver to light champ
 - ClubLexus thread on the moving ring: https://clublexus.com/forums/lfa-model-2012/463002-this-is-something-cool-that-the-lf-a-has-that-ferrari-doesnt-have.html
 - Yazaki booth meter demo, Tokyo 2009: https://www.youtube.com/watch?v=51U1KiNUlTo
 - ClubLexus gauge video threads (leads for step 1): https://www.clublexus.com/forums/lfa-model-2012/593293-lexus-lfa-gauge-cluster-video-vip-auto-salon.html and https://www.caradvice.com.au/105751/video-lexus-lfa-launch-control-tachometer-close-up/
+
+- Car Design News meter photo, 3000 x 2001, AUTO face (viewed in the browser on 2026-12-22, not saved; its ring is almost black, so it shows the marks but not the metal): on the Car Design News page above
+- `ref_13`, evo press photo, and `ref_14`, `ref_15`: rows in the FH6 drive's `SOURCES.md`
 
 **Photos:** Wikimedia Commons files listed in section 2 (CC BY 2.0 and CC BY-SA).
 

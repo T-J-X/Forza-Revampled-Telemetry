@@ -76,3 +76,18 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 | Which numerals does the psi dial carry? `ref_03` shows only the kgf/cm² one | research: a photo of a boost page in psi | 2026-12-22 |
 | Is the NISMO's red plain or woven? `ref_11` is too small to tell | research: a sharp photo of the 2020 or 2024 car | 2026-12-22 |
 | Does the needle sweep at start-up? | research: a video of the car | 2026-12-22 |
+
+## Recovered branch status (PR 169, not a completed gate)
+
+The independent branch's earlier checklist records its introduction and scaffold
+render, KPR inventory, and recorded choices in RESEARCH.md section 12.5 and
+spec.md. It reports that board r6.1 holds the seven changes following r6 R0,
+with pictures, generator and checks under
+`D:\FH6\dashes\gtr_nismo_mfd\boards\r6_1\`. Verify this evidence against item 1
+above before marking it done; the files are not verified here.
+
+The branch reports that the carbon is drawn by the recipe after SDXL produced
+knitted cord. Carbon still requires Asset check; the rings and bezel currently
+in the branch are old plates, not approved replacements. Keep the recipe and
+old assets until their replacement is verified. There is no completed dash
+code beyond the scaffold. All main checklist item verdicts stay unchanged.

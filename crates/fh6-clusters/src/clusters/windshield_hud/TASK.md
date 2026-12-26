@@ -91,3 +91,28 @@ Done when: the signs of yaw rate, roll and world position are checked on a left 
 | Question | Who answers | Since |
 |---|---|---|
 | Does the edge pass on the rendered plate, beside the real glass? Its width is ruled (item 1) | Lead · Design, with the glass plate of item 1 | 2026-12-22 |
+
+## Where it stands, 2026-12-22 21:56 UTC (parked: eight other dashes go first; Lead · Efficiency rings, or TJX says go on)
+
+- Branch `claude/windshield-hud`, draft PR 172. The raised place (PR 192, mine) is on `main` since 21:52 UTC (6acf8631): the dash stands at anchor (1920, 1595) in the cockpit, and every host asks `fh6_clusters::placement`.
+- Passed: board R4.3, both views (R0, Lead · Design, 09:32 UTC). Smoked glass, black from 55 % at the crown to 84 % at the bottom, both views, and no compact layout (Lead · Design, 11:22 UTC). With the smoke the black patches go, and so do the black outlines of the gear, the speed, MPH and PREDICTED; the tape may keep its own.
+- Confirmed 20:55 UTC (Lead · Design): the 240 px stay, and no compact layout. The glass (y 1286 to 1828) stands **in front of** the covered dials, 157 to 280 px of its 542, not clear above them as my request of 11:09 said. Any higher it would cover the road. Pictures: `D:\FH6\dashes\windshield_hud\boards\raised_192\`.
+- Behind the glass comes black, not carbon, so that no flakes show through behind the small print: orch-scrim's PR 267, `binnacle::own_cover`. This dash needs no row there.
+- TJX, 21:50 UTC, to every chat: "Remember sometimes we just dim the original display or dash cluster in place of mine it might need oiled background / housing with some bevel like carbon or other material or it might flow nice without". For this dash the smoked glass is the ground, so no housing. Still to prove (step 3): with the car's dials only dimmed they can shine through the smoke behind the gear and the speed.
+- Decided 12:35 UTC (Lead · Design): the pane is 26 mm thick and its edge 6.3 to 6.9 px at the thickest place, thinner towards the ends. The faint double of the tape goes: only the edge of the glass shows two lines.
+- Code, logic only: `ahead.rs` (camera now board R4.3), `tape.rs` (follows `LimiterStyle`), and new, **never compiled or tested yet**, `behind.rs` (the road driven, with the brake on it) and `depth.rs` (the slip of the planes, the light).
+- Glass plates: not passed. Look test 5 ran at 13:04 UTC, bottom light 0.35, three light keys each. Only its numbers are read, nobody has looked at the pictures. The peak is 0.26 or less on all twelve keys (cap 0.35). The p95 (cap 0.20), keys left, rest, right:
+
+| Pane | 13 mm | 26 mm (decided) |
+|---|---|---|
+| Cockpit | 0.201, 0.190, 0.185 | 0.185, 0.178, 0.173 |
+| Bonnet | 0.194, 0.184, 0.178 | **0.206, 0.202**, 0.199 |
+
+- Pictures and scratch tools of this round: `D:\FH6\dashes\windshield_hud\archive\scratch_2026-12-22\` (`look\t5*`, the board generator `fit3\fit3.py`, the smoke tests in `car\`).
+
+Next, in this order:
+
+1. Merge `origin/main` here: take its new `AGENTS.md`, `SKILLS.md` and `TASK.md` of this folder and put this section back in. Then `cargo fmt --all -- --check`, push without `[skip ci]`, and get `behind.rs` and `depth.rs` green on GitHub. `Signals::limiter_held` is on `main` now: the held limiter look of the tape follows it, the flash follows `on_limiter`.
+2. Glass: `THICK` 0.026 in the recipe, the bottom light of the bonnet a little under 0.35 until all three keys are at 0.20 or less. Look at both panes at 3x beside photo 09, then render the final keys, Asset check, Lead · Design at 1:1. No code draws the plate before that.
+3. Measure the gear (7:1) and the speed (4.5:1) again without outlines, over plain white and over a cockpit whose dials are only dimmed; put the smoke in the sixteen Penpot boards and take the patches, the outlines and the double out. The GT-R at 1:1 with the outlines still in is shown (20:50 UTC); show it again with the new board.
+4. `RESEARCH.md` and `README.md` from `claude/orch-apple-vision-54779c`, with the decisions of step 2, the housing section and the in-car finding.

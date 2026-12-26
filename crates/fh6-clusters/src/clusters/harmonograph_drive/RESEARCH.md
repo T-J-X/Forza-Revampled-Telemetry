@@ -4,11 +4,15 @@ Build #41, catalog row 48, category Psychedelic, target `concept`, family Fluid 
 
 Labels used below: **Cited** means read from the named source on 2026-11-28 (link in section 10). **Computed** means worked out here with `python3 -I` and numpy/scipy from cited constants; inputs and numbers are given so the unit tests can assert them. **Our reading** is a conclusion or idea for this dash, open to the direction check.
 
+Rechecked 2026-12-01 by the orch-psychedelic pre-build check (section 11): every Cited fact of sections 1 and 4 was opened again at its source, and every Computed value was worked out again (in a scratch script outside the repo, not with python). Corrections are marked "(2026-12-01)" where they stand.
+
 ## 1. The real display or benchmark
 
-**The benchmark is Joseph Goold's harmonograph figure RS.11169 (Royal Society archive MM/22/85), ca. 1901**: "Overlapping spiral curves showing interference patterns made by a twin elliptic pendulum harmonograph", ink on paper, 114 mm high by 76 mm wide, one of three specimens sent out in an envelope with Goold's pamphlet "Sound-Curve Tracings" (**Cited**, Royal Society Picture Library). The Royal Society's librarian describes the machine from the pamphlet's sketch: one pendulum guides the pen across paper mounted on a support moved by a second pendulum (**Cited**, Royal Society blog "Swinging art"). Goold co-wrote *Harmonic Vibrations and Vibration Figures* (Newton and Co., 1909) (**Cited**, same two sources).
+**The benchmark is Joseph Goold's harmonograph figure RS.11169 (Royal Society archive MM/22/85), ca. 1901**: "Overlapping spiral curves showing interference patterns made by a twin elliptic pendulum harmonograph", ink on paper, 114 mm high by 76 mm wide, one of three specimens sent out in an envelope with Goold's pamphlet "Sound-Curve Tracings" (**Cited**, Royal Society Picture Library). The Royal Society's librarian describes the machine from the pamphlet's sketch: one pendulum guides the pen across paper mounted on a support moved by a second pendulum (**Cited**, Royal Society blog "Swinging art"). Goold co-wrote *Harmonic Vibrations and Vibration Figures* (Newton and Co., 1909) (**Cited**, same two sources). (2026-12-01) The full author list is Joseph Goold, Charles E. Benham, Richard Kerr and L. R. Wilberforce (**Cited**, Baez's harmonograph page, which links a scan of the book). A. Williams, *Things to Make* (1913), shows "Goold's Twin Elliptic Pendulum Hamonograph" as its fig. 169 and describes gimbals "giving motion in all directions" (**Cited**, chestofbooks.com reprint). That each of Goold's two pendulums traces an ellipse, which is what makes the rotary model fit, is **Our reading** from the name and the gimbals; the book's own twin-elliptic chapter was not read (its PDF is over 10 MB and would not load). The build thread can confirm it from the scan's plates. The figure's credit line is "©The Royal Society": it is a reference to look at, not to copy.
 
-The hardware reference is the **Newton & Co. harmonograph of 1909** in the Science Museum (object 1909-192): two pendulums on a three-legged wooden stand, a sliding-ball extension on one pendulum, heavy sliding weights with screw clamps, and a glass writing pen, in brass, mahogany, cast iron, ivory and glass, 1180 × 660 × 430 mm; "The pen is lowered carefully to the table", and the swing is tuned by "the number and position of the weights" (**Cited**, Science Museum Group). Goold's machine and this one come from the same firm and book.
+**Blackburn pendulum** (the brief's reference, 2026-12-01): a bob hung from a Y (V-shaped) pair of strings, so it swings with two different periods at right angles and traces a Lissajous-like path; named after Hugh Blackburn, who described it in 1844, though James Dean devised it in 1815 and Nathaniel Bowditch analysed it the same year (**Cited**, Wikipedia "Harmonograph"; Whitaker, *Am. J. Phys.* 59 (1991) 330). Blackburn's bob let sand run out through a hole (**Cited**, same). It is one bob, damped by friction, so its figure is only an approximate Lissajous curve (**Cited**, Wikipedia "Lissajous curve"). It is the ancestor, not the benchmark: it cannot draw a rosette.
+
+The hardware reference is the **Newton & Co. harmonograph of 1909** in the Science Museum (object 1909-192): two pendulums on a three-legged wooden stand, a sliding-ball extension on one pendulum, heavy sliding weights with screw clamps, and a glass writing pen, in brass, mahogany, cast iron, ivory and glass, 1180 × 660 × 430 mm; "The pen is lowered carefully to the table", and the swing is tuned by "the number and position of the weights" (**Cited**, Science Museum Group). Goold's machine and this one come from the same firm and book. (2026-12-01) The museum's text also says "the pen and drawing table swing at right angles to each other" (**Cited**): the Newton machine is a **lateral** two-pendulum harmonograph, not a twin elliptic one. Take its materials (brass weights, clamp screws, glass pen) from it, not its figure. Its image is CC BY-NC-SA 4.0 (**Cited**).
 
 What makes the benchmark recognisable (**Our reading**, from the descriptions and checked against the maths in section 4):
 1. **One continuous thin line**, never lifted, so every crossing is the same stroke.
@@ -43,6 +47,8 @@ No better real target was found: an oscilloscope Lissajous (the brief's other re
 
 Drive `references` folder: https://drive.google.com/drive/folders/1zMZR4_ZD4xk8jBBjenTqfkBWMUaloqFA (holds `SOURCES.md` with every URL and licence; no image bytes were saved, the PC fetches the direct URLs). Step 1 should get a direct image of RS.11169 (the benchmark) from the picture library viewer.
 
+(2026-12-01) The working list for the board is now `D:\FH6\dashes\harmonograph_drive\references\SOURCES.md`: 12 entries with what each shows, its licence as the source states it, and what the board takes from it. Licences checked there: Harmonograph_2.jpg GFDL / CC BY-SA 3.0 / CC BY 2.5; Questacon Harmonograph.jpg public domain; Benham_harmonograph.png public domain (Williams, *Things to Make*, 1913, fig. 170); the sand Lissajous CC BY-SA 4.0; the 1:3 oscilloscope photo GFDL / CC BY-SA 3.0; Newton & Co. CC BY-NC-SA 4.0. The Royal Society figures and Sims's drawings are all rights reserved: look, never copy. RS.11169's page gives no direct image URL. No openly licensed photo of a rotary rosette was found. No file was downloaded.
+
 ## 3. How the real thing behaves, with motion notes
 
 A harmonograph has no car states, so each car state is mapped to what the machine does (**Our reading** unless marked).
@@ -61,14 +67,14 @@ A harmonograph has no car states, so each car state is mapped to what the machin
 | Neutral | Pen lifted. | Pen lifted: the last figure stays at 35% with no live end. |
 | Shut-down | Swings die, the line reaches the centre. | Host hides the dash on a stale stream; no own animation. |
 
-Real timings: a 0.9 m simple pendulum swings with a period of 1.903 s (**Computed**, 2π √(0.9 / 9.80665)); a drawing of a few dozen turns therefore takes about a minute, so the dash's figure is a time-lapse of a whole card, not a live pen. Frequency goes as the inverse square root of length (**Cited**, Sims), so a fifth (3:2) needs lengths 4:9; on a 36 in pendulum that is 20.0 in shorter, against Sims's measured "around 19" (**Computed**; the difference is centre-of-mass position, which Sims names).
+Real timings: a 0.9 m simple pendulum swings with a period of 1.903 s (**Computed**, 2π √(0.9 / 9.80665)); a drawing of a few dozen turns therefore takes about a minute, so the dash's figure is a time-lapse of a whole card, not a live pen. Frequency goes as the inverse square root of length (**Cited**, Sims), so a fifth (3:2) needs lengths 4:9; on a 36 in pendulum that is 20.0 in shorter, against Sims's measured "around 19" (**Computed**; the difference is centre-of-mass position, which Sims names). (2026-12-01) Sims gives "around 19" or 15" for 3:2 and 4:3 (**Cited**); 4:3 needs lengths 9:16, 15.75 in shorter on 36 in (**Computed**). Both agree to about an inch.
 
 ## 4. The maths / physics
 
 ### 4.1 The three forms
 
 - **Lateral (two pendulums at right angles):** x = A_x sin(ω_x t + p_x) e^(−d_x t), y = A_y sin(ω_y t + p_y) e^(−d_y t). The general four-term form adds a second sine to each axis (**Cited**, Wikipedia "Harmonograph"). The undamped figure "closes if the frequencies are whole number ratios", and a/b sets the lobes (**Cited**, Wikipedia "Lissajous curve").
-- **Rotary (twin elliptic, Goold's machine):** z(t) = A₁ e^(−d₁ t) e^(i(ω₁ t + φ₁)) + A₂ e^(−d₂ t) e^(−i(ω₂ t + φ₂)), with the second motion counter-rotating (**Our reading**, the complex form of two circular pendulum motions; Cumber 2025 derives the full rotary model, **Cited** abstract).
+- **Rotary (twin elliptic, Goold's machine):** z(t) = A₁ e^(−d₁ t) e^(i(ω₁ t + φ₁)) + A₂ e^(−d₂ t) e^(−i(ω₂ t + φ₂)), with the second motion counter-rotating (**Our reading**, the complex form of two circular pendulum motions; Cumber 2025 derives the full rotary model, **Cited** abstract). (2026-12-01) Wikipedia: rotary designs have "one or more pendulums ... mounted on gimbals to allow movement in any direction" (**Cited**). Cumber, *Int. J. Mech. Eng. Education*, online 29 September 2025, models two- and three-pendulum rotary machines from first principles (**Cited**, Heriot-Watt research portal); the paper itself was not read, so the counter-rotating sign above stays Our reading.
 - **Three-pendulum (Sims, Ashton):** two lateral pendulums move the pen in x and y; a rotary pendulum moves the paper "by swinging on any axis or in circular motions" (**Cited**, Sims). z = x_pen + i y_pen − z_table.
 
 **Recommended: the rotary form** (**Our reading**). The brief's own words ("dense 5-lobe rosette", "top gear a near-ellipse", "rotates through its own lobes") describe the rotary form, the benchmark is twin elliptic, and section 4.3 shows its phase drift is an exact rigid rotation. The lateral form morphs instead (a figure "viewed as if it were actually a three-dimensional curve", **Cited**).
@@ -93,7 +99,7 @@ For z = A₁ e^(it) + A₂ e^(−i(kt + φ)), shifting time by τ gives z(t + τ
 ### 4.4 The catalog row, rechecked (Computed)
 
 - Both identities check (4.2).
-- "A 3:2 figure detuned by 1% repeats every 50 x-periods" **checks**: for x = sin 3t, y = sin(2t + b), the same point set returns when b moves by 2π/3, which a 1% detune of either axis reaches after 1/(2δ) = 50 x-periods. f_beat = q · f_x · |δ| = 2 × 0.01 f_x = f_x / 50 checks. **Add to the row:** the mirror image (y → −y) appears at half that, 25 x-periods (distance 4e-4), so the eye sees the figure "come back" twice as often.
+- "A 3:2 figure detuned by 1% repeats every 50 x-periods" **checks**: for x = sin 3t, y = sin(2t + b), the same point set returns when b moves by 2π/3, which a 1% detune of either axis reaches after 1/(2δ) = 50 x-periods. f_beat = q · f_x · |δ| = 2 × 0.01 f_x = f_x / 50 checks. **Add to the row:** the mirror image (y → −y) appears at half that, 25 x-periods (distance 4e-4), so the eye sees the figure "come back" twice as often. (2026-12-01, Computed again, Hausdorff distance over 3,000 samples, x and y in ±1.) From a generic start b₀ = 0.3: after 25 x-periods the figure is 0.49 from the original but 0.0000 from its y-mirror; after 50 it is 0.0000 from the original. The reason: the figure depends only on ψ = 2p_x − 3p_y, it repeats when ψ moves by 2π (Δb = 2π/3, 50 periods), and a move of π (Δb = π/3, 25 periods) gives the y-mirror. Every 3:2 figure is also symmetric about x = 0. One trap for the tests: from b₀ = 0 the figure is its own mirror, so "same set at 25" passes there and proves nothing; assert from a generic phase.
 - "The figure closes only if ω_x ÷ ω_y = p ÷ q" holds for the undamped curve only; with any damping it never closes, it spirals. Suggested wording: "the undamped figure closes only if...".
 - **The row needs the rotary form** the brief describes (4.1), with the tests of 4.2 and 4.3. The lead reports this.
 
@@ -112,7 +118,7 @@ Toyota UK lists 3.626, 2.189, 1.541, 1.213, 1.000, 0.767, reverse 3.438, final d
 | R | 14.096 | n/a | 4.699 | co-rotating | n/a |
 
 - The brief's linear map into 1.5 to 5 gives 5.0, 3.24, 2.45, 2.05, 1.79, 1.5: top gear then draws a 3:2 figure, **not** the "near-ellipse" the brief promises. Only k → 1 draws an ellipse.
-- **Recommended:** k = clamp(r_gear / 3.0, 0.75, 6.0), a fixed reference, so a figure never changes when another gear is learned later. 1st draws about six petals on this car, so "5-lobe" is car-dependent; say "five or six".
+- **Recommended:** k = clamp(r_gear / 3.0, 0.75, 6.0), a fixed reference, so a figure never changes when another gear is learned later. 1st draws about six petals on this car, so "5-lobe" is car-dependent; say "five or six". (2026-12-01, all numbers of this table recomputed and they hold.) The fixed reference has its own cost: top gear draws an ellipse only for a car whose top overall ratio is near 3.0. A long-geared supercar's top gear (overall about 2.3) gives k ≈ 0.77, against the clamp; a short-geared race car's (about 4.5) gives k = 1.5, a three-lobed figure. Non-integer k never closes, so most gears draw an open rosette that the damping spiral hides. See open question 1 in section 11.
 - Snapping k to musical intervals (Ashton's theme) was tried and rejected as the default: GR86 gears snap to 5, 3, 2, 8/5, 4/3, 1, whose lobe counts (6, 4, 3, 13, 7, 2) jump about between neighbouring gears. It could be an option (section 9).
 
 ### 4.6 Drawing size and vertex budget (Computed)
@@ -127,10 +133,10 @@ With 24 base turns and e^(−dT) = e^(−1.5) over the card, neighbouring turns 
 | Speed | speed | verified | display unit, tabular |
 | Parenthesis arcs | rpm, max_rpm, rpm_rate | verified | rpm fraction, `ribbon` spring (0.070 s, ζ 0.90) with feed-forward |
 | 15 bobs | rpm, shift_rpm | verified | per-gear thresholds, outside-in |
-| Figure ratio k | per-gear r_gear | derived | r_gear = ω_e / mean(ω driven wheels) with clutch < 0.02, wheel_speed decoded, offset confirmed at check C; fallback 2π rpm/60 × R / v from the learned `[f32; 10]` speed ÷ rpm table (verified fields). Learn when \|r − r̄\| < 1% for 0.5 s |
-| Figure turn (precession) | tyre slip s = ω̄_driven R / v − 1 | derived | wheel_speed and drivetrain decoded, offset confirmed at check C; fallback s = (rpm/v) / (rpm/v)_gear − 1 (verified fields, valid with the clutch engaged). Deadband 1.5%, `fast` spring, clamp ±0.30. dφ/dt = 2π s / 0.10: **one lobe a second at 10% slip, in every gear** |
-| Smear | clutch slip ω_e − r_gear ω̄_driven, clutch | decoded, offset confirmed at check C | motion blur along the stroke while clutch > 0.05 and slip > 2% |
-| Driven axle | drivetrain | decoded, offset confirmed at check C | 0 FWD, 1 RWD, 2 AWD (**Cited**, Data Out page); AWD averages all four |
+| Figure ratio k | per-gear r_gear | derived | r_gear = ω_e / mean(ω driven wheels) with clutch < 0.02, wheel_speed decoded at the documented offset, real-game check C still pending; fallback 2π rpm/60 × R / v from the learned `[f32; 10]` speed ÷ rpm table (verified fields). Learn when \|r − r̄\| < 1% for 0.5 s |
+| Figure turn (precession) | tyre slip s = ω̄_driven R / v − 1 | derived | wheel_speed decoded at the documented offset, real-game check C still pending; drivetrain verified; fallback s = (rpm/v) / (rpm/v)_gear − 1 (verified fields, valid with the clutch engaged). Deadband 1.5%, `fast` spring, clamp ±0.30. dφ/dt = 2π s / 0.10: **one lobe a second at 10% slip, in every gear** |
+| Smear | clutch slip ω_e − r_gear ω̄_driven, clutch | decoded at the documented offset, real-game check C still pending | motion blur along the stroke while clutch > 0.05 and slip > 2% |
+| Driven axle | drivetrain | verified (one of the fields the golden packets cover) | 0 FWD, 1 RWD, 2 AWD (**Cited**, Data Out page); AWD averages all four |
 | Damping d | throttle | verified | e^(−dT) from 0.08 (lift: a spiral to the centre) to 0.45 (full: crisp outer turns) on the `slow` spring |
 | Arc lighting | g_lat, g_long | verified | light azimuth for the steel channels |
 | Limiter tint | rpm ≥ shift_rpm | verified | steady `shift` on the figure |
@@ -141,7 +147,7 @@ With 24 base turns and e^(−dT) = e^(−1.5) over the card, neighbouring turns 
 **What the game cannot send.** The benchmark is a drawing machine, so the dropped parts are its own:
 1. **The pendulum weights and their positions** (the real tuning). **Replacement A (recommended):** the 15 bobs carry the gear's tuning: each bob's resting height is set once per gear from k, so the strip reads as a row of pendulum weights clamped for this gear, then lights for the shift. **B:** a faint ruler tick on the card's edge at k.
 2. **The card's handwritten caption** (Goold's cards came with a printed description). **Replacement A (recommended):** a small Michroma caption under the card, "3 · 2.11 : 1", the gear's learned ratio, shown only once learned. **B:** the nearest musical interval name in Ashton's sense ("octave"), as an option.
-3. **The dyno printout the brief cites** (per-gear curves). **Replacement A (recommended):** a 1 px torque-against-rpm trace learned live inside the arcs' inner edge, from torque (decoded, offset confirmed at check C; fallback power × 60 / (2π rpm)), drawn once a bin has data. **B:** the per-gear landing rpm as small notches on the arcs.
+3. **The dyno printout the brief cites** (per-gear curves). **Replacement A (recommended):** a 1 px torque-against-rpm trace learned live inside the arcs' inner edge, from torque (decoded at the documented offset, real-game check C still pending; fallback power × 60 / (2π rpm)), drawn once a bin has data. **B:** the per-gear landing rpm as small notches on the arcs.
 4. **The pen's ink colour and paper.** Replacement: ink is `primary`, the card is smoked glass (section 1); both palette-driven.
 
 Nothing is faked: unlearned gears say so by showing no caption and no turn (the brief's rule that the figure "can never fake slip" stands).
@@ -158,7 +164,7 @@ Nothing is faked: unlearned gears say so by showing no caption and no turn (the 
 - **Neutral, clutch fully in:** no learning, no precession, pen lifted.
 - **mph and km/h, hp and kW:** display only; learning uses m/s.
 - **Spikes, crashes, huge G:** slip clamped to ±0.30 (one lobe in 0.33 s at most); arcs light from smoothed G.
-- **Airborne:** driven wheels free-spin and s jumps: hold φ while all four normalised suspension travels are below 0.05 (decoded, check C) or g_vert says free fall.
+- **Airborne:** driven wheels free-spin and s jumps: hold φ while all four normalised suspension travels are below 0.05 (decoded at the documented offset, real-game check C still pending) or g_vert says free fall.
 - **Stale or paused stream:** the host hides the dash.
 - **Palette extremes and random palettes:** ink takes `primary`, lifted to a minimum luminance of 0.35 on black; the `shift` tint keeps its role.
 - **Font swap:** caption and numerals follow the font roles; the figure is font-free.
@@ -200,7 +206,7 @@ LIBRARY GAP (optional): glass writing pen nib sprite, about 40 px, resting at th
 7. **Interval caption** (Ashton): ratio number by default, interval name as an option; it must not crowd the gear.
 8. **Ink density model** (1 / pen speed) is a MODEL with no cited source; drop it if the direction check finds it noisy.
 9. **Tell it apart:** LorenzButterfly (Abstract) is the other curve dash; this one is a damped, symmetric, single-stroke rosette on a small card, never two lobes in free space. Among the Psychedelic siblings it is the only one made of a single line.
-10. **Catalog text that is out of date:** the Telemetry and Risk lines say wheel speeds need a decoder extension; they are decoded now (offsets confirmed at check C).
+10. **Catalog text that is out of date:** the Telemetry and Risk lines say wheel speeds need a decoder extension; they are decoded now, at the offsets of the documented field order; real-game check C has not confirmed them yet (`fh6-core` `telemetry.rs`, 2026-12-01).
 
 ## 10. Sources
 
@@ -225,3 +231,84 @@ Car and telemetry
 - Toyota UK, GR86 technical specifications: https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/240429-GR86-Tech-Specs.pdf
 
 Images: the Commons files of section 2 (licences in `SOURCES.md` on Drive).
+
+Added 2026-12-01
+- A. Williams, *Things to Make* (1913), "Home-made harmonographs", fig. 169 "Goold's Twin Elliptic Pendulum Hamonograph" and the gimbal text: https://chestofbooks.com/crafts/popular-mechanics/Things-To-Make/I-Home-Made-Harmonographs-Part-2.html
+- D. Whitaker, "A note on the Blackburn pendulum", *Am. J. Phys.* 59 (1991) 330: https://ui.adsabs.harvard.edu/abs/1991AmJPh..59..330W/abstract
+- Commons: https://commons.wikimedia.org/wiki/File:Harmonograph_2.jpg, https://commons.wikimedia.org/wiki/File:Harmonograph.jpg, https://commons.wikimedia.org/wiki/File:Benham_harmonograph.png, https://commons.wikimedia.org/wiki/File:Lissajous_figure_-_sand_on_paper.jpg, https://commons.wikimedia.org/wiki/File:Lissajous-Figur_1_zu_3_(Oszilloskop).jpg
+- The working reference list: `D:\FH6\dashes\harmonograph_drive\references\SOURCES.md`
+
+## 11. Pre-build check (orch-psychedelic, 2026-12-01)
+
+Done ahead of the build thread: the facts above checked again at their sources, the reference list, the 5-golden inspection, the reuse gate and the sibling check. Findings and yes/no only.
+
+### 11.1 Facts checked
+
+| Claim | Label | Result |
+|---|---|---|
+| RS.11169 = MM/22/85, ca. 1901, 114 × 76 mm, Goold, twin elliptic, "interference patterns", pamphlet "Sound-Curve Tracings" | Cited | Holds (Royal Society Picture Library). |
+| Goold's machine: one pendulum guides the pen, a second moves the paper | Cited | Holds (Royal Society blog). |
+| 1909 book, Newton and Co. | Cited | Holds; authors Goold, Benham, Kerr, Wilberforce. |
+| Newton & Co. 1909, 1909-192: materials, size, weights, glass pen | Cited | Holds. Correction: it is a lateral machine ("at right angles"), not twin elliptic (section 1). |
+| Twin elliptic = gimballed pendulums | Cited / Our reading | Gimbals and the fig. 169 name are cited; "each traces an ellipse" is our reading (section 1). |
+| Blackburn pendulum | Cited | Y-suspension, 1844; Dean and Bowditch 1815; sand trace (section 1). |
+| Rotary harmonograph: gimballed pendulums | Cited | Holds (Wikipedia); Cumber 2025 exists as described (abstract only). |
+| Lissajous closure for whole-number ratios; irrational ratios appear to rotate | Cited | Holds (Wikipedia "Lissajous curve"). |
+| Sims: 3:2 five points, 4:3 seven, eye-like designs, silver gel pen on black | Cited | Holds. |
+| Kenyon: Tisley 1873, smoked glass, white line, damping too large | Cited | Holds. |
+| y = 1 − 2x² for x = sin t, y = cos 2t | Computed | Max error 3.3e-16 over 10,001 samples. |
+| y = 4x³ − 3x for x = cos t, y = cos 3t | Computed | Max error 2.4e-15. |
+| 3:2 detuned 1% repeats every 50 x-periods; mirror at 25 | Computed | Both hold from a generic phase (section 4.4); the test must not start at b = 0. |
+| Phase shift Δ on (1, −4) = rotation by Δ/5 | Computed | 4.0e-4 at Δ = 0.9 (0.446 the wrong way), with A₂ = 0.6. |
+| GR86 overall ratios, k columns, km/h per 1000 rpm, tyre radius 0.3146 m | Computed | All hold. |
+| Brief's linear map gives 5.0 … 1.5, top gear 3:2 | Computed | Holds: 5.00, 3.24, 2.45, 2.05, 1.79, 1.50. |
+| k = r / 3.0 | Our reading | Holds for the GR86; car-dependent for others (section 4.5). |
+| ω_engine / ω_wheel cannot show wheelspin | Our reading | Holds: with the clutch closed the engine is geared to the mean driven wheel, so the ratio stays r_gear. Use tyre slip, ω̄_driven R / v − 1, or the verified fallback (rpm/v) ÷ (rpm/v)_gear − 1. |
+| Line spacing: R ≥ 82.5 px, card ≥ about 165 px | Computed | Holds (2.18 px at R 36, 6.66 px at R 110). |
+| Wheel speeds "offset confirmed at check C" | Correction | Not so. `fh6-core` decodes them at the documented field order, but the golden packets hold 0 there and real-game check C is still pending. Fixed in sections 5, 6 and 9. `drivetrain` is one of the fields the golden packets cover. |
+
+### 11.2 Five-golden inspection (DESIGN_BAR §1), what this dash must match
+
+- **LiquidGlass `02_mid_cruise`:** every readout sits in a lit object (the gear in a lens, speed and power in glass pills) on true black. Match: the gear and speed need a physical seat; bare numerals on black fall below this bar.
+- **PorscheAnalog `02_mid_cruise`:** rendered bezels with real metal grain and depth, a lit needle hub. Match: the steel arcs and brass bobs must read as Blender-rendered metal at 1:1, not as flat strokes and discs.
+- **BoschDdu `02_mid_cruise`:** a strict grid and LED lens caps that read lit and unlit. Match: the 15 bobs carry real lens caps with a clear off state, and the numerals are tabular.
+- **Gt7HoodPro `hood_02_mid_cruise`:** frameless, the shift strip dark until alert, one compact plinth. Match: the bobs stay dark below the first threshold; nothing boxes the figure.
+- **RetroCyber `02_mid_cruise`:** emission on a black cavity, with the unlit segments faintly present. Match: the figure is a light line in a dark cavity (the smoked-glass card), bright like phosphor with no bloom, and the card's surface shows only at 3% or less.
+
+### 11.3 Kit and prebuild reuse gate
+
+- `KPR1`: yes. No `assets/clusters/harmonograph_drive/` exists; `PREBUILD.md` line 25 lists the dash as "procedural only by their briefs"; no Drive `prebuild/` for it.
+- `KPR2`: yes, with one finding. The figure: `Shape::Polyline` evaluated on the CPU (route (a) of CATALOG "What the kit can draw today"), in chunks of at most 8 segments (`docs/kit/README.md`: a polyline evaluates every segment over its bounding box). 4,096 points make 512 chunks: 512 instances and 4,608 points, inside `MAX_INSTANCES` and `MAX_POINTS` (16,384 each, `fh6-kit` `scene.rs`). The length-wise fade is a per-chunk colour (512 steps). Arcs: `common::tach::TachArc` or `common::ribbon::PathRibbon` (chunked already). Springs: `anim::Spring` / `Smoothed`; the limiter strobe and reduced flash: `anim::Strobe` / `StrobeClock`. Legibility: `pool.rs` pools behind gear and speed. Logo: `logo::CarLogo` via `common::label::logo_zone`. No optics, fluid, particles or mesh needed.
+- `KPR3`: yes. `common::GearGlyph` or `hero_gear::HeroGear` (gear), `speed::TabularSpeed` (speed), `common::ShiftLights` with `shift::draw_pod` (the bobs as pods), `tach::TachArc` / `draw_numerals` (the Barlow numerals outboard), `label::micro_label` and `logo_zone`, `glass_plate::dimming_pad` (under the speed), `common::tyre_slip` holds the slip helpers worth reading before writing a new one. `housing.rs` default; `review.rs` `STATES` and `sequence_frame` for the motion sequence.
+- `KPR4`: NOT ASSESSED (pre-cloud; no recipe yet). For the plan: the hero library has `Part::lathe`, `Part::dome` and `Part::jewel` for a bob with a lamp lens, `mat::polished`, `mat::brushed`, `mat::led_cap`, `mat::glass`; it has no brass constant (`metal::GOLD` and `COPPER` only). Shared prebuilds that fit: `pagani_horologerie/prebuild/sprites/polished_steel_matcap_*.png`, `kinetic_liquid_metal/prebuild/computed/chrome_matcap.png`, `bugatti_tourbillon` `brushed_steel_linear` swatch, `assets/glass/blue_noise_128.png`. Fonts Exo 2, Barlow Semi Condensed and Michroma are in `assets/fonts/`.
+- `KPR5`: yes, two departures need their reason written in the handover: a brass metal constant for the bob (or use `GOLD` with a lower F0), and the smoked-glass card (ComfyUI) as the dash's bespoke ComfyUI asset, since nothing shared fits.
+- `KPR6`–`KPR9`: NOT ASSESSED (closing and pre-cloud).
+- Finding: the brief's "a static 4096-vertex polyline whose positions are evaluated in the vertex shader from 6 uniforms" cannot be built: a cluster supplies no shader of its own (CATALOG "What the kit can draw today"). Route (a) above replaces it. Because slip only turns the figure (section 4.3), the points are built once per gear, damping or form change and turned per frame, so the per-frame cost is a rotation of 4,096 points into a fixed array, with no allocation.
+- Finding: the brief's "2 px SDF-antialiased stroke with a length-wise alpha falloff" fits `Polyline` (constant width per chunk) with a per-chunk alpha; a stroke that thins along its length is also possible per chunk.
+
+### 11.4 Siblings and the repeated skeleton
+
+HarmonographDrive is the only dash in either category whose figure is **one continuous drawn line that spirals inward**. KineticLiquidMetal is a metal skin with thin-film colour, CymaticResonanceField sand on a tilted plate, ChronoMultiverse a ferrofluid crown of spikes, AuroraVeil a curtain of rays, IsochromaticLoadPath fringe fields in a clear car, AbyssalShearBloom glowing wakes in flow, and AeroSmokeTunnel many parallel smoke lines round a body: none is a single stroke. In Abstract no dash names Lissajous, guilloché or spirograph figures, but three come close and must be checked on the sibling sheet: **KaleidoscopeMirror**, whose symmetry order is also set by the gear (2n sectors, rising with the gear, where this dash's lobes fall from about six to two) and which also uses damped pendulums; **VisionPetals**, a rosette of N circles; and **LorenzButterfly**, the other curve dash (two lobes in free space, never a damped symmetric spiral). The brief's own "rose-engine guilloché" reference points at watch dials (PaganiHorologerie, BugattiTourbillon): keep the figure a drawn ink line on a card, never an engraved dial pattern.
+
+The audit of 2026-12-01 (`D:\FH6\audit\2026-12-01\findings.md`) found one skeleton repeated across four concept dashes: a gear lens in the middle, the speed as plain text, a row of small beads above, a wordmark below. The brief as written has three of the four: the gear in the middle (bracketed by the arcs), 15 bobs in a row above at y −300, and the Michroma wordmark below between the arc feet; the speed is plain Exo 2 text under the gear. The figure, which is what makes this dash itself, sits at rank 4 on a small card under the speed. The audit also flagged bare-text readouts in other dashes; the speed here is one.
+
+The 640 × 80 drawing table merges the turns into a smudge (section 4.6): a card needs about 165 px of height. Making the card taller is the natural way out of the skeleton too (open question 2).
+
+### 11.5 Open questions for the board
+
+1. **Ratio reference.** k = r / 3.0 keeps every figure fixed once learned but gives a near-ellipse in top only on cars like the GR86. k = r / r_top gives every car an ellipse in top but redraws all figures when top gear is first learned. Which matters more, or a hybrid (fixed reference set from the car's database class)?
+2. **Where the card goes.** At ≥ 165 px tall (3:2, for example 360 × 240) the card no longer fits under the speed. Options for the board: the card as the centre object with the gear set into it on a dimming pad (the family forbids the figure crossing the gear glyph, so the gear needs a clear well); or the card between the arc feet replacing the wordmark row. Either breaks the repeated skeleton.
+3. **The bob row.** A straight row of 15 lamps above is the skeleton's bead row. Hanging the bobs from short rods so they read as pendulums (resting height set by k per gear, section 5 replacement A), or arcing them along the top of the parentheses, would make them this dash's own.
+4. **Speed housing.** Speed needs a seat (a caption plate on the card's edge, or a brass scale) rather than bare text, to meet the LiquidGlass and BoschDdu bar.
+5. **Rotary sign.** The counter-rotating form gives order 1 + k; the build thread confirms it from Goold's plates in the 1909 scan before the tests freeze it.
+6. **Wheel speeds before check C.** Until real-game check C confirms the wheel-speed offsets, precession runs on the verified fallback (rpm/v against the learned ratio); the wheel-speed path is wired but labelled unverified.
+
+### 11.6 What the build thread can skip
+
+- Re-deriving the identities, the 50 / 25 period result, the GR86 table, the lobe orders and the line spacing: all were computed twice (2026-11-28 and 2026-12-01). Copy the numbers into the unit tests; only start the 3:2 test at a generic phase.
+- Re-checking the benchmark, the Newton & Co. machine, Blackburn, Sims, Kenyon, Cumber and the Lissajous facts: cited above with links.
+- Searching for reference images and their licences: `D:\FH6\dashes\harmonograph_drive\references\SOURCES.md` has 12, with what to take from each. It still has to fetch them on the PC (none was downloaded).
+- The 5-golden inspection and the pre-Penpot reuse gate (`KPR1`–`KPR5`): done in 11.2 and 11.3; the thread re-answers `KPR4` at pre-cloud and `KPR6`–`KPR9` at closing.
+- Looking for a shared bob, card or channel asset: none exists beyond the matcaps, the brushed-steel swatch and blue noise named in 11.3.
+
+Still to do by the build thread: read the twin-elliptic chapter of the 1909 scan (open question 5), and decide open questions 1 to 4 on the board.

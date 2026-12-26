@@ -349,3 +349,50 @@ Node x is the mean of its terminals, so the tree is exactly symmetric. Each fibr
 - THR/BRK/STR: the board pixels were already at the cap (`#7B7B7B`, 0.198 at 1:1); the 0.066 read at 960x540 is thin glyphs averaged with black. Fix by size, not level: 28 px at weight 700 (the heaviest the face has), right edge 35 px clear of the traces.
 - Trace rows 2 to 3 px up (y 2020, 2044, 2067): nothing lit below y 2075 (measured 0 px on r5_01).
 - Exports `r5_*.png`.
+
+### 11.9 Board round 6: the non-mirrored Rall tree (build chat, 2026-12-16)
+Answers the open r2 Q1 ("a living neuron rather than a bracket") on the board, before plates and code. Exports `r6_*.png` in `D:\FH6\dashes\neural_cyber_synapse\boards\`, sources and the generator in `boards\r6_src\` (drawn offline with `visual-review render-svg`; Penpot gets the reviewed final). The build ports the generator to Rust as fixed arrays computed once at load (seed 370037, xorshift64*), so the board and the dash draw the same tree.
+- **Topology kept:** 1 → 2 → 4 → 8 → 16, so each level still takes an equal share of the rpm (front X = 5f) and the 16 terminals stay on the straight 30 px bouton strip at the §11.5 x positions.
+- **Geometry not mirrored:** every branch point has its own height and x. Trunk top (1904, 1702), leaning 16 px left. Level 2 splits at y 1679 on the left and 1655 on the right; level 3 nodes in y 1612 to 1655 (at least 24 px above their parent), level 4 in 1584 to 1612 (at least 20 px above). Node x is its terminals' mean plus a seeded offset of up to ±40 / ±34 / ±16 px (levels 2, 3, 4).
+- **Rall with unequal splits:** terminal diameters seeded 0.82 to 1.20 × 2.0 px (1.65 to 2.39 px); every parent d = (d1^1.5 + d2^1.5)^(2/3). Trunk 13.0 px, level 2 8.43 and 7.96 px. The §4 unit tests (0.62996 for a symmetric split, 12.70 px for sixteen 2.0 px tips) still hold for the law; the dash's tree is the seeded case.
+- **Fibres:** cubic Béziers whose control points stay inside the chord's box (c1 = P0 + (r1 Δx, s1 Δy), c2 = P3 − (r2 Δx, s2 Δy), r ≤ 0.5, s 0.35 to 0.6), so x and y are monotone and no fibre loops or folds back (the first r6 draft with free tangents did, and read as noise). A seeded wobble of at most 2.2 px, zero at both ends; 32 points per fibre.
+- **Rationed detail:** 7 blind oblique twigs on levels 1 to 3 (35 to 65° off the fibre, 14 to 42 px, d = 0.42 × host, more on the left), 37 spines of 2.5 to 4.5 px on levels 4 and 5 only (one every 30 to 55 px), a flared apical cone where the trunk leaves the soma, and two unequal basal stubs on the soma's shoulders (205° 74 px, −28° 58 px) at alpha 40 (static 0.014). Lit twigs and spines draw at 0.45 and 0.5 of the front.
+- **Drift state:** the front at the terminals and the outer two bouton pairs lit, so tree and strip agree (r2 Q2).
+- **Gates (visual-review glance, the r3 to r5 zones):** gear 20.8 to 20.9:1, speed 8.3 to 8.9:1, MPH 2.9 to 3.4:1, labels 2.5:1, traces 3.2 to 4.2:1, boutons lit 5.3 to 7.6:1. Static: the dark tree is under the map's threshold; the labels and logo 0.198.
+
+### 11.10 Board round 7: the cell as one piece of lampworked glass (build chat, 2026-12-22)
+Replaces r6's drawn tree and its bouton, soma and vesicle sprites with one rendered nerve cell. Reasons: the film bar of 2026-12-21, and Lead · Design's ruling on the limiter ("One piece on the gear's membrane, where the trunk enters. The sixteen endings stay as the ends of the branches, in the branch's colour, never as traffic lights."). Sources and generators: `D:\FH6\dashes\neural_cyber_synapse\boards\r7_src\`.
+- **Topology kept:** 1 → 2 → 4 → 8 → 16 fibres (31), seed 370037, so each level still takes an equal share of the rpm.
+- **Shape, corrected against photos (11:00 UTC).** The first r7 cell read as an onion or a flask: a thin trunk on a round body. I measured the two real pyramidal cells in `references\` with their bodies scaled to one width (267 px): the trunk is 0.27 to 0.30 of the body's width in the GFP cell and 0.28 to 0.32 in the Golgi cell, one body length out, and the roots leave the corners as cones about as thick, with the underside hollow between them. Ours now: straight flanks, the corners drawn out into roots, a flat underside, and a trunk of 43 px, 0.16 of the body. That is slimmer than life on purpose: a trunk of 80 px would leave the crown no room to open.
+- **Sizes:** mean diameter in the middle of each level 45, 28, 17, 11 and 5.5 px. The radii follow Rall's 3/2 rule at every fork; the last branches also thin out by a quarter towards their ends, so the bud (9 to 11 px) stands clear.
+- **Fork angles:** the first seven forks open 30 to 96 degrees over the first fifth of their branches (81 to 139 before). No branch turns back towards the body, and no two cross.
+- **Side branches:** 363 hair-thin ones give the crown a dendrite's outline.
+- **Sources the dash's new page names, not yet opened by this chat:** dendrite dimensions, https://synapseweb.clm.utexas.edu/tutorials/morphology-dendrites/some-typical-dimensions-dendrites-few-types-neurons ; fork angles, https://link.springer.com/10.1007/s00429-016-1311-0 ; bulb and cleft, https://pmc.ncbi.nlm.nih.gov/articles/PMC6573206 ; the dip after a spike, https://pmc.ncbi.nlm.nih.gov/articles/PMC1190438 .
+- **Material:** clear lampworked glass (index 1.47) with a milk-glass core inside every fibre, 0.6 of its radius. The core is what lights, and the glass round it magnifies it 1.47 times, so the light fills the fibre instead of running down it as a bright wire. Real model: the Blaschkas' glass invertebrates (`SOURCES.md`). The body is blown thin and dark inside, so the gear keeps its contrast.
+- **Four pictures, one hue:** at rest the glass is unlit. In the build-up the light climbs from the trunk to the endings, which light in pairs from the outside in. At the shift point the whole tree is lit, steady and at its brightest. At the limiter the trunk goes dark, the endings hold at 60%, the body's rim lights steadily, and one white piece of 26 x 35 px where the trunk enters the body flashes at 10 Hz. The gear stays steady.
+- **Colour:** the light takes the driver's primary; strength is brightness, never a second hue. The unlit glass stays grey in every colour: with a deep blue it first looked half lit, because the tint was scaled by luminance.
+- **Forks:** the light's sum over the tree rises at each of 30 steps from idle to the shift point (a first version dipped by up to 4.3% at the forks).
+- **Open until the graphics card has rendered it:** which glass (milky, clearer, clearest), the crown in the final light, the glance check at 960 x 540.
+
+## Housing in the wheel delete
+
+TJX, 2026-12-16: "see i ride in cockpit no steering wheel, i dont wanna see oem but our beatiful clustersw", and "yes each scrim and dash fit is custom for each dash we make".
+
+**What it is.** A specimen chamber: one frameless pane of black glass fills the car's binnacle and covers the factory dials completely, and the glass nerve cell hangs in the dark behind it. The window is `#000000` wherever nothing is lit. That is the finish Lead · Design's rule gives a pane ("a HUD is a frameless pane ... a screen gets black glass"), and the placement is the scrim panel's: A, set into the binnacle as the car's own cluster, the plate at 100% and filling the opening.
+
+**Hardware**
+- **Pane:** black glass from edge to edge, no carbon, no screws, no maker's plate and no second frame. The cell is the object; anything with a texture of its own beside it would compete with it.
+- **Reflection:** weak, as from real glass seen straight on. Cover glass has n = 1.5255, so one surface returns ((n - 1) / (n + 1))² = 4.3% of the light. No reflection and no shadow of the hood lip crosses the gear, the speed, the traces or the crown.
+- **Edge:** a thin polished edge, dark, with one soft catch on the side that faces the key light. It keeps the static caps: 0.20 for the edge, 0.35 for the catch.
+- **The cell behind it:** its light does not colour the pane. The haze ends in a soft oval before the box does, so the pane never shows as a lit rectangle.
+
+**Fit.** One layout for every car (board r7), inside the shared compact box of 1200 x 540 with corners of 80: gear cap 184, speed cap 100. At 0.438 on the GT-R that is 81 and 44 px (floors 72 and 36); at 0.674 on the Subaru, 124 and 67 px. The limiter's piece measures 26 x 35 px at full size (limit 42) and is smaller in every car.
+
+**Sources**
+- Cover glass, design thickness 0.17 mm: ISO 8255-1:2017, https://www.iso.org/standard/72610.html ; n = 1.5255 ± 0.0015 and 0.170 ± 0.005 mm for a No. 1.5H glass: https://www.micro-shop.zeiss.com/en/us/shop/search/474030-9000-000
+- Slides, n = 1.53 ± 0.02: ISO 8037-1:1986, https://cdn.standards.iteh.ai/samples/15048/fe9f69c9c2ec4aee93d647b39e076113/ISO-8037-1-1986.pdf
+- Glass models of living things on black: the Blaschka invertebrates, https://mcz.harvard.edu/blaschka-glass-invertebrates (more photos in the dash's `SOURCES.md`).
+
+**Departures.** No car carries a specimen chamber; the pane is our design. A real specimen lies flat under its cover glass, stained; ours is a solid glass model, closer to a Blaschka model in its case. The Harvard models stand on white plaster plates, not on black.
+
+**Who builds it.** orch-scrim owns the pane and its fit to each car (`orchestrators\scrim\compact\COMPACT-BOX.md`). The dash draws no housing of its own, so `housing::default_for` has no entry for it and the OSD shows no Housing row.

@@ -78,3 +78,45 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 | Question | Who answers | Since |
 |---|---|---|
 | Which real photo of a synapse stands beside the endings? `SOURCES.md` in `D:\FH6\dashes\neural_cyber_synapse\references\` lists none yet. If it shows an ending otherwise, the photo wins (no. 232) | the dash's chat finds it, before the R0 of r7 | 2026-12-22 |
+
+## Recovered branch checkpoint (historical, not an active ruling)
+
+The current task and Lead · Design rulings above govern the next action. These exact branch-side conflict sections are retained for development continuity; old pending questions or instructions are not reinstated, and no visual acceptance is implied.
+
+### Recovered section 1
+
+````markdown
+## State on 2026-12-22
+
+- **Resting since 11:10 UTC** (BRIEFING section 1: eight dashes are at work, and this one is not among them). Lead · Efficiency rings when a place is free. One look test may still run by itself on the local lane; it needs nobody.
+- **When rung, first:** `git fetch`, merge `origin/main` once, take main's `AGENTS.md`, `SKILLS.md` and `TASK.md` of this folder (7ac3db52 or later) and add the points below to its "State". Read `clusters\AGENTS.md` once.
+- **Decided by Lead · Design, 2026-12-22 12:35 UTC** (these win over older pages):
+  - The endings are synapses: our branch ends in a thin tip with a small cup, and another cell's bulb sits over it. Put a real photo of one beside it in the R0; if the photo shows it otherwise, the photo wins. So `grow.py` loses its buds, and the skin gets sixteen cups and sixteen separate bulbs.
+  - No drops on the upshift. No clutch gap, no 2 px lean, no start-up show.
+  - Rule F: the shift colour never comes from the car's brand; keep the family's shift colour.
+- **TJX said yes in this chat** (11:17 UTC) to downloading asset-forge.exe, preview-export.exe and visual-review.exe that GitHub builds from this branch into `C:\fh6-targets\dash-neural-cyber-synapse-914124\gh`, now and after later pushes.
+- **Next: board r7 to R0**, in this order. Sources: `D:\FH6\dashes\neural_cyber_synapse\boards\r7_src\`.
+  1. **Look test 3** (ticket "glass cell plates for board r7", local lane): the reshaped cell at 2x (unlit and its light passes), the crown lit and unlit at 3x in three milk densities, the body at 3x, and one ending both ways at 6x. The whole cell still wears the old buds; it decides the glass, the body and the light, not the endings. If the ticket ran out, queue the same `look3.sh` again. Its files are `cell9.json`, `cell9_v06.npz` and `look3_final.py`.
+  2. **Judge it** against the film bar (`D:\FH6\shared\references\film-bar_2026-12-21\`), the GFP and Golgi cells and the Blaschka photos: does a blind viewer say "nerve cell", does the light fill the fibres, does the body read as real glass? Pick one milk density and set it in `scene.py`.
+  3. **Change the draft code** (`code\`), before the board is drawn with it: the climbing light stays at 0.50 or less at idle and in cruise and is full only from the shift zone on (RL18, 2026-12-22); one stroke per pair of sister branches, so a fork is never lit twice; after an upshift the branches the light has left dip to 0.55 and are back in 100 ms; each ending glows 20 px down its own branch; the shift colour follows rule F; MPH cap 42 px in every layout. Make `tree.rs` and `plates.rs` again (`gen_tree.py`, `gen_plates.py`).
+  4. **Draw the seven states** with `board_r7.py` (it runs the dash's own draw code) and the limiter's difference sheet; `fit7.py` for the GT-R and the Subaru; glance check at 960 x 540.
+  5. **One R0 request** to Lead · Design: the seven states, top gear without a shift cue, the strobe's box in px, the 1200 x 540 box in both cars, a thumbnail beside EvaBioSync, SolarisWarpCore and ArcLadderCascade, the housing, a photo of a real synapse beside our ending, and the one open question (whether the lit threads round the gear are its steady cue at the shift). Penpot after the yes.
+- **After R0** (all of it is drafted and formatted in `boards\r7_src\`, none of it compiled yet):
+  - the recipe: `port\new\neural_cyber_synapse.rs` and `port\new\neural_cyber_synapse\cell.rs` replace the bouton, soma and vesicle sprites and render the masters at 3x with three light keys; then Asset check, stage 4;
+  - the dash: `code\mod.rs`, `tree.rs` and `plates.rs` (make `plates.rs` again from the final plates with `gen_plates.py`). It strobes on `sig.on_limiter` and holds the rest on `sig.limiter_held`, so it needs PR 183 on `main`; no gear pulse.
+- **GitHub's checks on 83d0cc08** (run 51012693955): lint, every build and all tests pass except two known ones: this dash's row in `docs/TELEMETRY_USAGE_MATRIX.md` (update it with the r7 code) and the sprite cap test in asset-forge (those sprites go away with r7).
+- **Asset check, 06:35 (re-grade the unlit bulb and the soma):** both parts are replaced by r7's plates, so there is nothing to re-grade.
+- **Blender runs on the card only** (Tools · Blender, 09:17), look tests included.
+
+## State on 2026-12-16
+
+- **Code, first build (14:4x, WIP pushed):** `mod.rs` replaces the scaffold; `tree.rs` ports the r6 generator (seed 370037; trunk 13.008 px, 37 spines, as the board); 12 lib tests pass. The recipe writes the runtime haze (`neuropil_haze_1440x560.png`) from the passed master on the CPU (`--only neuropil_haze_1440`, no GPU lock).
+- **Paused for Bugatti (Project Lead, 14:4x):** the release preview-export run on the build lane was stopped and its slot released; clippy had failed (see 2026-12-22). **Re-run after Bugatti posts MERGED or after the 12-22 reset:** (1) build lane: `cargo fmt --all`, clippy `-D warnings` on fh6-clusters and asset-forge, release asset-forge and preview-export; (2) no lock: `asset-forge --masters neural_cyber_synapse build --set neural_cyber_synapse --only neuropil_haze_1440`, then restore the shared ledgers; (3) local lane: `preview-export --cluster NeuralCyberSynapse`, then DIRECTION CHECK.
+- Thread: "Build NeuralCyberSynapse dash" (one chat per dash), branch `claude/dash-neural-cyber-synapse-914124`; reports to orch-sci-fi by mailbox row.
+- Board: r5 passed Lead · Design's re-gates; r6 (the non-mirrored Rall tree, RESEARCH §11.9) drawn offline and sent for a re-check; Penpot gets r6 after the yes.
+- Assets: recipe written (ComfyUI neuropil candidates; Blender bouton off/on, soma shell, vesicle); jobs queued on the local card. No dash code until the plates pass Tools · Asset check and Lead · Design's 1:1 look check.
+
+- Plates r2 (2026-12-16 13:11): r1 rejected at my own 1:1 vet; r2 sprites at 8139f7fc, neuropil haze_a picked (master only). Waiting on Tools · Asset check (INBOX row), then Lead · Design stage 4. No dash code until both pass.
+
+## State on 2026-12-01
+````

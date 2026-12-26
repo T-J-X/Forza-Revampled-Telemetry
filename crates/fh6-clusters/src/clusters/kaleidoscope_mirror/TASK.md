@@ -86,3 +86,29 @@ Done when: its board has passed R0 and the layout is in code.
 |---|---|---|
 | Do the mirrors turn as a hinge in about 250 ms, or fade in 150 ms? | orch-abstract, at R0 | 2026-11-28 |
 | What does an electric car with one gear show: sectors by speed band, or six? | orch-abstract, at R0 | 2026-11-28 |
+
+## Recovered branch checkpoint (historical, not an active ruling)
+
+The current task and latest review rulings above govern the next action. These exact branch-side conflict sections are retained for development continuity; earlier completion claims refer only to those earlier research or board stages, and no new visual acceptance is implied.
+
+### Recovered section 1
+
+````markdown
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Check and extend the research
+Read `RESEARCH.md` in full and check each point against its source. Read the 1819 kaleidoscope treatise (Gutenberg or the archive.org scan) for light loss and the polyangular scope; find a photo taken through a Bush eyepiece; check a protected-aluminium reflectance curve at grazing angles. Re-run the copy count, R^n table and pendulum frequencies of §4. Check whether FH6 reports N mid-shift (§6). Fetch the 14 reference images to `D:\FH6\dashes\kaleidoscope_mirror\research\`. Add the `DGM15` pre-flight charts and the five-golden notes.
+- Done when: `RESEARCH.md` has a dated step-1 section marking each pre-research point kept or corrected, with the charts and golden notes; the photos are on the FH6 drive.
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
+````
+
+### Recovered section 2
+
+````markdown
+### 3. Reuse gate
+Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: the two kit items, the `liquid_glass` studio plate, the `hakosuka_s20` jewel lamps, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, Exo 2 and Barlow Semi Condensed. Vet `chip_glass_inclusions` at the chips' runtime size (`KPR8`).
+- Done when: the inventory has a yes or no per KPR line and the downsized inclusion map is judged.
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
+````
