@@ -590,6 +590,42 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
+    // Gt7ModularTripod's SPIN lamp: throttle with a driven tyre past its grip. The common
+    // scenarios are front drive, and the probe's front tyres stay under it.
+    (
+        ClusterTheme::Gt7ModularTripod,
+        Scenario {
+            name: "power on, rear drive, tyres near the limit",
+            packet: |_| {
+                let mut t = base_packet();
+                t.accel = 230;
+                t.drivetrain_type = 1;
+                t.tire_slip_ratio_rl = 0.5;
+                t.tire_slip_ratio_rr = 0.5;
+                t
+            },
+        },
+    ),
+    // Its LOCK lamp turns the display to the BRAKE page: no input of its own, but the warm-frame
+    // gate then runs that page, the slide between two pages and the brake bar's red share.
+    (
+        ClusterTheme::Gt7ModularTripod,
+        Scenario {
+            name: "front wheels lock on the brake",
+            packet: |i| {
+                let mut t = base_packet();
+                let lock = if i < LEAD / 2 { -0.4 } else { -1.3 };
+                t.accel = 0;
+                t.brake = 230;
+                t.acceleration_z = -0.95 * 9.806_65;
+                t.tire_slip_ratio_fl = lock;
+                t.tire_slip_ratio_fr = lock;
+                t.tire_slip_ratio_rl = -0.3;
+                t.tire_slip_ratio_rr = -0.3;
+                t
+            },
+        },
+    ),
     // SimPitWall learns the engine's power curve at full throttle and shows it once three rpm
     // bands are known: a pull in 3rd goes up through a dozen of them. The upshift then draws the
     // landing marker with the share of the power it finds, so the warm-frame gate runs those

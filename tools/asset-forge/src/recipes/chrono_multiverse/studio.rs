@@ -148,6 +148,7 @@ impl Lead {
             power: (0.4 * w * h * self.level * gain) as f32,
             color: self.col,
             strip: false,
+            fixed: false,
         }
     }
 }

@@ -20,6 +20,8 @@ const OPTIONS: &[&str] = &[
     "eye",
     "holdout",
     "ortho_tilt",
+    "relief",
+    "streak",
     "unseen",
 ];
 
@@ -218,6 +220,10 @@ def mat_metal(d):
         h1 = noise(nt, grain_vec(fine, fine * 160.0, 0.0), 1.0, 2.0)
         h2 = noise(nt, grain_vec(fine * 8.0, fine * 400.0, 3.7), 1.0, 2.0)
         h = M(nt, 'MULTIPLY_ADD', h1, 0.55, M(nt, 'MULTIPLY', h2, 0.45))
+        if 'streak' in d:
+            # How far the lines differ from one another; 1 is the quiet stock of the older plates.
+            h = M(nt, 'MULTIPLY_ADD', M(nt, 'SUBTRACT', h, 0.5), d['streak'], 0.5)
+            h = M(nt, 'MINIMUM', M(nt, 'MAXIMUM', h, 0.0), 1.0)
         # Streaks show as a little albedo and roughness variation, as on real brushed stock.
         base = d.get('color', (0.9, 0.9, 0.9))
         mx = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
@@ -436,6 +442,39 @@ def mat_dielectric(d):
     if d.get('emit_strength', 0.0) > 0:
         setin(bs, 'Emission Color', d.get('emit', d.get('color')))
         setin(bs, 'Emission Strength', d['emit_strength'])
+    if 'relief' in d and d['relief'] and os.path.isfile(d['relief']):
+        rel = d['relief']
+        # A seamless macro texture (e.g. obsidian flow banding) under the face: its luminance sets
+        # the base colour between `relief_dark` and `relief_light`, and a fine bump on the base and
+        # the coat, so the studio's reflections ripple over the relief instead of a flat fill.
+        x, y, z, r, th = coords(nt)
+        im = node(nt, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
+        im.image = bpy.data.images.load(rel, check_existing=True)
+        im.image.colorspace_settings.name = 'Non-Color'
+        tile = d.get('relief_tile_px', 512.0)
+        lk(nt, vec3(nt, M(nt, 'DIVIDE', x, tile), M(nt, 'DIVIDE', y, tile), 0.0), im.inputs['Vector'])
+        bw = node(nt, 'ShaderNodeRGBToBW')
+        lk(nt, im.outputs['Color'], bw.inputs[0])
+        lo = d.get('relief_dark', 0.002)
+        hi = d.get('relief_light', 0.008)
+        # `relief_from`: the texture's own value range (raw, Non-Color), stretched to 0..1.
+        f0, f1 = d.get('relief_from', (0.0, 1.0))
+        col = node(nt, 'ShaderNodeMapRange', clamp=True)
+        lk(nt, bw.outputs[0], col.inputs['Value'])
+        col.inputs['From Min'].default_value = f0
+        col.inputs['From Max'].default_value = f1
+        col.inputs['To Min'].default_value = lo
+        col.inputs['To Max'].default_value = hi
+        lk(nt, col.outputs['Result'], bs.inputs['Base Color'])
+        hn = node(nt, 'ShaderNodeMapRange', clamp=True)
+        lk(nt, bw.outputs[0], hn.inputs['Value'])
+        hn.inputs['From Min'].default_value = f0
+        hn.inputs['From Max'].default_value = f1
+        b = bump(nt, bs, hn.outputs['Result'], d.get('relief_bump', 0.3), d.get('relief_dist_px', 1.0))
+        try:
+            lk(nt, b.outputs['Normal'], bs.inputs['Coat Normal'])
+        except Exception:
+            log('no input', 'Coat Normal')
     return m
 
 def mat_glass(d):
@@ -888,5 +927,11 @@ mod tests {
         let turned = "setin(bs, 'Anisotropic Rotation', 0.25)";
         assert!(script_for(r#"{"across":true}"#).contains(turned));
         assert!(!script_for(r#"{"finish":"spun"}"#).contains(turned));
+        let relief = "im.image = bpy.data.images.load(rel, check_existing=True)";
+        assert!(script_for(r#"{"relief":"stone.png"}"#).contains(relief));
+        assert!(!script_for(r#"{"finish":"linear"}"#).contains(relief));
+        let wider = "d['streak'], 0.5)";
+        assert!(script_for(r#"{"streak":2.0}"#).contains(wider));
+        assert!(!script_for(r#"{"finish":"linear"}"#).contains(wider));
     }
 }

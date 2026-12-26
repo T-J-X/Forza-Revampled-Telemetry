@@ -248,7 +248,7 @@ impl Scene {
     }
 
     /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it, except
-    /// the lights named in [`Scene::still`]).
+    /// lights marked [`rig::Light::fixed`] or named in [`Scene::still`]).
     #[must_use]
     pub fn rigs(&self) -> Vec<Rig> {
         let rest = self.rig.clone();
@@ -256,7 +256,11 @@ impl Scene {
         let mut v = vec![rest.clone()];
         for &az in &self.swing {
             let mut r = rest.clone();
-            for l in r.lights.iter_mut().filter(|l| !self.still.contains(&l.name)) {
+            for l in r
+                .lights
+                .iter_mut()
+                .filter(|l| !l.fixed && !self.still.contains(&l.name))
+            {
                 l.az += az - base;
             }
             r.hdri_rot += az - base;
@@ -536,6 +540,22 @@ mod tests {
         for r in &rigs {
             assert!(((r.lights[3].az - r.lights[0].az) - 180.0).abs() < 1e-4);
         }
+    }
+
+    #[test]
+    fn a_fixed_light_stays_put_in_the_swing_rigs() {
+        let mut s = Scene::new("t", Frame::square(0.0, 0.0, 600.0));
+        s.rig
+            .lights
+            .push(rig::Light::strip("window", 30.0, 80.0, 1200.0, 600.0, 20.0, 0.1).fixed());
+        let rigs = s.rigs();
+        assert_eq!(rigs.len(), 1 + s.swing.len());
+        for r in &rigs {
+            let w = r.lights.last().map(|l| l.az);
+            assert_eq!(w, Some(30.0));
+        }
+        // The key still turns.
+        assert!(rigs.windows(2).all(|p| p[0].lights[0].az != p[1].lights[0].az));
     }
 
     #[test]

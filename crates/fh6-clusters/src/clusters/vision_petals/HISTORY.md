@@ -42,3 +42,18 @@ By the thread "Dash docs + FH6 drive", after TJX (2026-12-01): "im saying make a
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\vision_petals\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\vision_petals\research\references\`, and everything else to `D:\FH6\dashes\vision_petals\masters\google-drive\`. On Drive the folder held: `comfyui`, `dusk_plate_master.png`, `hero_prebuild_vision_petals_anodised_petal_rail`, `prebuild`, `prebuild_vision_petals_studio_env`, `references`, `studio_nx.exr`, `studio_ny.exr`, `studio_nz.exr`, `studio_px.exr`, `studio_py.exr`, `studio_pz.exr`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-16 · Boards v3 and v3.1; R0 yes; the board in code
+Resumed by Orchestrator · Abstract. Board v3 dropped the bead row and made the flower and the ring round it the rev instrument; R0 was no with seven findings. Board v3.1 answered them (one ring scale bent by every petal, the corolla, the speed under its own dome, a bubble level for G) and R0 was yes. Commit `e392a0c3` puts it in code: petals R 110, core 70, corolla r 234. Dusk plate v4 (seed 51203) and the studio were made on the local card; five rounds of a Cycles render of clear sapphire domes are the optics evidence.
+
+### 2026-12-22 · First render of v3.1: black dashes where petals overlap
+GPU 0.250, 0.333, 0.472 and 0.424 ms per state. At 1:1 the 1000 rpm rings broke into black dashes wherever petals overlapped: all pieces of one glass layer share the backdrop of the layer's start, so a thin line under k petals was taken away k times and given back beside itself. Commit `83cfb422` fixed the speed that showed one digit and the plate's caps.
+
+### 2026-12-22 · Lead · Design's rulings 68 and 69; board v3.2
+Ruling 68: the studio passes the look check once both light strips end softly. Ruling 69: the limiter's lit phase is white-hot, one crown piece of about 8 degrees and at most 42 px; the broken ring stays violet and steady; the gear's pulse goes. Board v3.2 draws ruling 69 (stage sheet and state 03) and centres the gears in their cores.
+
+### 2026-12-22 · Rings bent in the dash, the crown piece, soft strip ends
+Commit `3b630388`: `lines.rs` bends each ring once through the petal on top and draws it as light inside the glass layer, within 0.6 px of the traced sight line. The crown piece reads `on_limiter` and the driver's limiter style; everything else the limiter changes reads `limiter_held` (PR 183), so an engine bouncing 3 to 8% at 8 Hz flashes only the crown piece. The recipe fades both strips out over the last 45% of each half.
+
+### 2026-12-22 · Asset check withdraws its PASS on the dusk plate
+Line A12: the sky is mottled where the 1024 px base has a smooth gradient. The cause is asset-forge's masked seam pass (PR 194), not this recipe. The plate and the studio are made again once PR 194 is on `main`; until then the code goes on with the current map.
