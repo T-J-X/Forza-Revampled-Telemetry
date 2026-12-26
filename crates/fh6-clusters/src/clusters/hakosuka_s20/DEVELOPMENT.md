@@ -31,3 +31,5 @@ Current [TASK.md](TASK.md) and review decisions remain authoritative. Do not int
 | `tools/asset-forge/src/recipes/hakosuka_s20/development/grain.rs` | `tools/asset-forge/src/recipes/hakosuka_s20/grain.rs` | `e4a173270274901e82d5bb66c90f1a7d03bf67c3` |
 | `tools/asset-forge/src/recipes/hakosuka_s20/development/print.rs` | `tools/asset-forge/src/recipes/hakosuka_s20/print.rs` | `5e530353f4f74423f9c73d6503e478b2326ead81` |
 | `tools/asset-forge/src/recipes/hakosuka_s20/development/scene.rs` | `tools/asset-forge/src/recipes/hakosuka_s20/scene.rs` | `a3af6fb71e4f7840ad58f29cb021cf562d0f5302` |
+
+Compatibility note: the staged `development/drawn.rs` uses the current shared placement helper instead of the old direct layout constructor. Original exact blob `d6c548ad4408abb91b76b0c5385bf5cfb6642d24` remains at the source PR commit; staged compatibility blob `c59425780ced33040a4f562b137c7dcaa8778d3c`. No runtime registration or visual qualification changed.

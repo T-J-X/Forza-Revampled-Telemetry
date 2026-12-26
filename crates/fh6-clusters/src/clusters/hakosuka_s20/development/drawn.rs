@@ -59,7 +59,13 @@ impl Bench {
             let print = Print::new(&mut setup);
             (print, Wheels::new(&mut setup, &print))
         };
-        let layout = Layout::from_config(&AppConfig::default(), &tokens, View::Cockpit, (3840, 2160));
+        let layout = crate::placement::layout(
+            fh6_core::theme::ClusterTheme::HakosukaS20,
+            &AppConfig::default(),
+            &tokens,
+            View::Cockpit,
+            (3840, 2160),
+        );
         Self {
             kit,
             layout,
