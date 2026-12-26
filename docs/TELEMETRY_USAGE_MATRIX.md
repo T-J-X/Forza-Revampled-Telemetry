@@ -159,7 +159,7 @@ read the packet's `torque`. Its second stack row shows `boost`, or the engine sp
 | `SynthwaveOutrun` | Synthwave Outrun | `rpm`, `max_rpm`, `gear`, `speed` |
 | `EvaBioSync` | EVA Bio-Sync | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ChronoEventHorizon` | Chrono Event Horizon | `rpm`, `max_rpm`, `gear`, `speed` |
-| `NeuralCyberSynapse` | Neural Cyber Synapse | `rpm`, `max_rpm`, `gear`, `speed` |
+| `NeuralCyberSynapse` | Neural Cyber Synapse | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `clutch`, `steer`, `g_lat` |
 | `SolarisWarpCore` | Solaris Warp Core | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AeroPlasmaBlade` | Aero Plasma Blade | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ShibuyaChromaticPrisma` | Shibuya Chromatic Prisma | `rpm`, `max_rpm`, `gear`, `speed` |
