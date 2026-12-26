@@ -77,7 +77,9 @@ The far horizon of the glass road, 12 cells from each side, filling toward the g
 | Shift | every cell and lane white and steady, the gear lit from within: the brightest state |
 | Limiter | cells and lanes stay white; only the centre pill between the two red marks strobes white-hot at 10 Hz, box 34 x 16 px in both views |
 
-On the limiter the red marks burn wider and the pill keeps a warm ember in its off phase, so the state differs from the shift in every frame. The red marks stand at the live `shift_rpm`. The pill reads `sig.on_limiter`, the marks `sig.limiter_held`, which lasts 0.5 s longer (PR 183): write no timer.
+On the limiter the red marks burn wider and the pill keeps a warm ember in its off phase, so the state differs from the shift in every frame. The red marks stand at the live `shift_rpm`. The pill reads `limiter_light_on(limiter_style)`, the marks `limiter_held`, which lasts 0.5 s longer; both are on `main`: write no timer.
+
+The table shows board v3.2. From v3.3 on the shift has the family's `#978DFC` in place of white, and the pill stays dark until the limiter ([shared rules](../AGENTS.md), section 4, lines 2 and 3).
 
 ## What must be recognisable
 

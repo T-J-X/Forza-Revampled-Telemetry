@@ -97,3 +97,18 @@ Measured on r5.1: the strobe is 26 x 26 px in the cockpit and 22 x 24 px on the 
 ## Done means
 
 The shared Done rule, and: the traces cost less than the GPU budget in both views; two shift marks drawn 8 s apart are 1000 px apart at any frame rate; the trace goes on through a change of camera; a second of moving chart passes the flash audit; and the lenses read as glass at 1:1.
+
+## Reconciled branch notes (PR 186, not a finished dash)
+
+Keep the R0 pass for r5.2 above, not the earlier branch's pending-review status.
+The branch records the pedal readings at most four times a second, with 0 and
+100 shown at once, the 6 px inset (12 units compact), a 1 s standstill delay
+with no input, and no gap, overlap or shift measurement across a break.
+Its neutral-between-gears rule, 0.5 s gap window, and 62 ms overlap threshold
+are implementation details to verify against the final render. The dash
+retains history across camera changes and requests 12 s of run-up.
+The no-shift-cue state has no caret. The lens reads on_limiter; the held
+appearance reads limiter_held. The six pure logic modules are trace.rs,
+revs.rs, geom.rs, line.rs, shade.rs and reading.rs, not a completed renderer.
+The branch repeats that the face between metal parts is #000000.
+Do not reintroduce a separate LED row or old GT7 hood layout.

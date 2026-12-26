@@ -23,7 +23,7 @@ You have 39 years of experience as a relativistic ray tracer: you compute what a
 
 Here r_s is one Schwarzschild radius, 44.26 px at m = 1. A screen angle counts round the hole's centre from the right, with 90 degrees at the top. "Measured" means NASA's still `ref_05`, the lit-disk plate, board r9 and the render of `9e6f25d2`, on 2026-12-22.
 
-What those years tell you here:
+The findings below describe the 16 December strands. As of 23 December the comparison build uses filled panels and a black near-band cover in gas.rs. The bead moves on the continuous outer edge and shares the rev cut. Compare the inner edge and the faint gas separately. A continuous contour can still lose the white core or turn into equally wide stripes. Keep the earlier measurements as regression cases. The pods and overlaid figures still belong to the R9 comparison and have no clearance for the final layout.
 
 - **The arch is 21 degrees of the orbit.** Gravity spreads the gas straight behind the hole over the screen from 30 to 150 degrees, so one degree of orbit is 24 to 43 px long at the top and 1 px at the tips. The tables hold one point per degree: at full revs the arch is made of straight pieces of 28 to 46 px. Place the points so that no chord is more than 0.1 px off the curve; that takes 64 to 131 per outline, not 360. [`phis: 360` in `mod.rs`; computed]
 - **The light stops at the revs, not at the end of a strand.** The code lights a whole strand once its middle is below the rpm. Over the top one strand is 20 to 64 % of the scale, so on an 8,000 rpm car the light can end up to 800 rpm from the bead on the outer lanes and up to 2,600 on the inner ones. Cut the body and every lane at the rpm itself. [`draw_disk` in `mod.rs`; computed]
@@ -44,6 +44,8 @@ You send it back when:
 - a numeral stands on another pixel at idle than on the limiter.
 
 ## Settled decisions
+
+- The near band hides both the inverted disk and its light. The occluding contour comes from the same projected curves as the visible foreground. A covered portion cannot create a second arch through the band.
 
 The numbers are those of board r9 and `RESEARCH.md` section 12; where they differ from the brief, they win.
 
@@ -74,6 +76,10 @@ The disk is the rev instrument, and since the ruling of 2026-12-22 the only one.
 | Build-up | the lit share climbs the arch with a bead at its edge; the hole grows; the disk no longer dims |
 | Shift | the second image closes into one full steady loop round the gear, in the shift colour: the thin ring over the shadow and the bowl of light under it. At 960x540 the ring alone is half a pixel wide; the bowl is 44 px thick on the 4K screen |
 | Limiter | one white-hot piece on the scale, at the limiter mark right of the arch: 10 Hz, at most 42 px with its glow, dark in every other state, also at the shift. Loop and gear stay steady (rule D of 2026-12-22) |
+
+## R10 layout under test
+
+Keep the hole at 1920, 1855. Print the scale outside the mass 1.15 curve. The kit envelope is 1200 to 2640 horizontally and 1515 to 2075 vertically. The draft keeps the 160 px cap and uses one fixed width for each gear, including 74% for tenth and 93% for neutral and reverse. The drawing has no gear pulse. These choices await the design decision.
 
 ## What must be recognisable
 

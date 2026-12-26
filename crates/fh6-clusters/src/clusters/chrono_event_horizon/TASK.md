@@ -2,20 +2,33 @@
 
 ## Now
 
-- Stage: first build
+- R10 preflight on 23 December. All nine jobs passed for c6dfddd4 on 51302139446. Median light at the inner arch is 0.58931 versus the Blender plate at 0.61927 on 1,201 rays. The prior reading was 0.767. The old overlay remains in code.
+- See boards/r10_codex/study360 and review/codex-20261223/fit362.png. The 26 private study frames passed 335 contrast zones. Minimum gear contrast 7.7, speed 9.7, printed index 2.6, unit 2.8 and G 4.6. All 26 stay in the envelope. The single white cue changed a 37 by 37 area at threshold 0.001. Fixed widths for N, R and 10 cleared 12 px at zero rpm. These are design measurements only. R0 is open.
+
+- 23 December, third optical study. The second set at 4b7d9787 passed all nine checks in run 51295723958. The inner median rose to 0.767 against the plate at 0.619. The band test also found a narrow light from the inverted image in front of the disk. See arch-4b7d9787.png and band-4b7d9787.txt in review/codex-20261223.
+- The third profile lowers the white core and resolves the underside into unequal strips. Omit the occluded parts from the bloom source before the cover is painted. Twelve focused tests, 19 dash gates and strict Clippy passed locally. Keep the overlay for comparison until the R10 layout decision.
+
+### Earlier studies
+
+- 23 December, second disk study. Check 51292860608 passed all nine jobs for 0a4b1141. The live crown stayed continuous on 1,201 rays. The inner median was 0.298 against the Blender 0.619 and the green bands looked too wide. The earlier overlay also runs past the right of the nominal envelope. See the 1:1 comparison in review/codex-20261223/arch-0a4b1141.png. The R10 board must resolve unit placement and protect the full numeral width.
+- Keep the first run intact. The next profile puts narrow emitting regions between broad lanes of dim gas. With 38 primary lanes and eight secondary it reaches 11,102 points before a cut, and at most 11,286 including all cuts. See gas296.log. Worst sag 0.091 px and scale error 0.002998. Recheck the renders and static coverage.
+
+- Stage: first build, optical comparison pending
+- 23 December. The four failures at 1702df6e are reproduced on GitHub in run 51290573130. Whole strands lost 2,700 items in the first top-gear capture, and 39 of 40 frames changed in Steady. The filled disk cleared the three capacity failures. Passing the actual limiter style cleared the fourth. Local dash_gates now has 19 passes.
+- The first gas tests measure a 0.084 px maximum chord error on the dense source and a 0.001999 fraction error in the cut. Both images and the black cover use 9,348 polygon points before clipping. At most 36 lanes split once with four extra points each. The rim is 259.80 px high at m = 1 and 279.11 at m = 1.15. See review/codex-20261223 under the dash for gas278.log and dash280.log.
 - On the branch, not on `main`: the first build `9e6f25d2` (2026-12-16 11:03 UTC). Its post records 7 dash tests, clippy, fmt and `dash_gates` 15 of 15 passed, and 0.20 ms GPU at p50. It is the last post, P6 at 13:05 UTC.
-- Not committed: fix round 1, one changed file (`mod.rs`), in the worktree `dash-chrono-event-horizon-3e81db`. orch-sci-fi asked on 2026-12-16 12:59 to commit and push it first.
-- Do not render that file. By count it sends 26,000 to 36,000 points in one pass; the kit holds 16,384 in a frame and drops the rest, so part of the disk would be missing. Item 1 replaces its strands.
+- Saved the unfinished filament changes in `59350f7b` on 23 December. The earlier stage 4 clearance covers only the Blender disk reference. It does not cover the proposed panorama or funnel.
+- The 16 December render of that change exhausted the 16,384 point budget after 2,340 strands. It misses whole sections and contains bright joins. Its performance readings are invalid. Keep its failure record as the regression case.
 - Passed: board r9 (Lead · Design, 2026-12-09); the lit-disk reference plate (Asset check and Lead · Design, 2026-12-16). The direction check has not run.
-- Ruled on 2026-12-22 (Lead · Design): the fifteen pods go; one ComfyUI asset for every cluster, no exception; where the limiter strobes and in what colour; the limiter hold comes from the kit (PR 183, not on `main` yet).
-- On `main`: the scaffold. The branch is 25 commits behind. The merge brings the shared top-gear rule (no shift cue in the last gear) and the GitHub check.
+- Ruled on 2026-12-22 (Lead · Design): the fifteen pods go; one ComfyUI asset for every cluster, no exception; where the limiter strobes and in what colour; the limiter hold comes from the kit (available in `fh6-kit`).
+- The build remains on the dash branch. The merge from 61c273fc brings the current top-gear rule, limiter hold, tile validation and CI.
 - Needs: the 3070 (items 1, 3, 4, 5), Penpot and a review (item 2), then WSL goldens and a panel seat. Builds and tests run on GitHub, so no local build slot.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). Here that is the sky panorama of item 3; the funnel in Blender may go first.
+- The seam fix c8eb8d7b is present. Keep the earlier rejected grain studies as references. The panorama and funnel wait for the R10 decision.
 - These pages were rewritten on 2026-12-21 from `9e6f25d2`, and on 2026-12-22 with new measurements. The old ones are in `D:\FH6\dashes\chrono_event_horizon\archive\pages_2026-12-21\`.
 
 ## Next action
 
-In the worktree `dash-chrono-event-horizon-3e81db`: commit the changed `mod.rs` as work in progress, merge `origin/main`, push, and start `bash ~/Documents/Dash_Tools/bin/gh-check.sh`. `git status` empty and the check's result for that head prove it. A red `dash_gates` with "items dropped" is expected there, and item 1 answers it.
+Complete the six start-up and gear-change frames. Keep the idle contrast checks and the fixed zero-rpm gear widths from study360. Prepare the native Penpot layers and the six design comparisons for R0, with the sky still a proposal.
 
 ## Left, in order
 
@@ -34,7 +47,7 @@ Lane: Penpot, a review
 - The near band opaque; the logo and the driver's name readable at 1:1.
 - In pairs, for the open questions below: the white, the underside, the strobe, the gear change in six frames.
 - The start-up in six frames, and the G funnel with its sky.
-- The 1200 x 540 box for the binnacle. If it holds the R0 up, take it off: no dash waits for its compact layout to merge (orch-scrim, 2026-12-22).
+- Schedule the separate 1200 × 540 compact layout after merge under the shared fit rules.
 Done when: Lead · Design has answered every line of the R0, and the answers stand in a new section 13 of `RESEARCH.md`.
 - Done: no
 

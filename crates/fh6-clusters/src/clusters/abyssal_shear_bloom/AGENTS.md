@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3C |
 | Penpot page | `07 · AbyssalShearBloom`, `2b9b2896-7e0f-8074-8009-1ae864f63d4d` |
-| Branch and PR | `claude/festive-maxwell-8720cd`, on this PC only, never pushed; no PR |
+| Branch and PR | `claude/festive-maxwell-8720cd`, draft PR 265 |
 
 ## Who you are
 
@@ -57,7 +57,7 @@ Lead · Design accepted the first five with board r2.1 (R0 PASS, 2026-12-16 09:4
 
 ## TJX's words on this dash
 
-No quote about this dash is on file. These bind it through its category (2026-11-28):
+No verdict on this dash is on file; the two orders of 2026-12-22 stand in [HISTORY.md](HISTORY.md). These bind it through its category (2026-11-28):
 
 - "the fluid ones i want real geomatry and maths going on"; the psychedelic ones "will be insane", with "very complex geomatry on some".
 - On the family's first dash, KineticLiquidMetal, its first board: "looks not abstract enough it's boring".
@@ -93,13 +93,15 @@ A keyhole outline: long channel left, oval cell right. Thin torn lines of blue l
 |---|---|
 | Board in force, r2.1 | `D:\FH6\dashes\abyssal_shear_bloom\boards\r2\`; board ids are in `README.md` on the branch |
 | What draws it | `D:\FH6\dashes\abyssal_shear_bloom\boards\src\r2\gen_r2.py` |
+| Board r3, waiting for its R0 | `D:\FH6\dashes\abyssal_shear_bloom\boards\r3\`, drawn by `gen_r3.py` in `boards\src\r3\` |
 | Lead · Design's review | `D:\FH6\dashes\abyssal_shear_bloom\boards\r2_review_orch-reviewers\FINDINGS.md` |
 | Ruling 55, on the water | `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md` |
-| First plates (2026-12-16 18:03 UTC, unchecked) | `D:\FH6\dashes\abyssal_shear_bloom\masters\` |
+| First plates (2026-12-16 18:03 UTC, not accepted) | `D:\FH6\dashes\abyssal_shear_bloom\masters\` |
 | Their runtime copies, not committed | `assets/clusters/abyssal_shear_bloom/` in the worktree `agitated-carson-bb6317` |
 | Recipe | `tools/asset-forge/src/recipes/abyssal_shear_bloom.rs` on the branch; an empty stub on `main` |
 | Film stills to compare the plates with | `D:\FH6\shared\references\film-bar_2026-12-21\` |
-| Photo links (no photo is saved) | `D:\FH6\dashes\abyssal_shear_bloom\references\SOURCES.md` |
+| Photo links | `D:\FH6\dashes\abyssal_shear_bloom\references\SOURCES.md` |
+| The two saved photos, never in the repo | `D:\FH6\dashes\abyssal_shear_bloom\references\commons\` |
 
 ## Done means
 

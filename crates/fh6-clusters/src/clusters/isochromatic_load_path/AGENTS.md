@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3C |
 | Penpot page | `07 · IsochromaticLoadPath`, `7c052bd3-2dfb-8094-8009-1ad1058ae776` |
-| Branch and PR | `claude/dash-isochromatic-load-path-43781f`, on this PC only: not pushed, no PR |
+| Branch and PR | `claude/dash-isochromatic-load-path-43781f`, draft PR 198 |
 
 ## Who you are
 
@@ -37,15 +37,16 @@ You send it back when:
 - the car brakes, pulls or corners and the light stops at a tyre, or anything is lit behind the gear or the speed;
 - the middle line of the wing is not black, the shift included, or you cannot count seven dark lines at the shift point;
 - a fringe crosses another, or ends anywhere but at an edge or at the puck: they are contour lines;
-- the outline falls under 2.5:1 at 960x540 anywhere, or reads as a grey tube;
-- a rev part is over 0.20 at idle or in cruise (r3: the wing's lines 0.29 in cruise), or the shift is not the brightest frame.
+- the outline falls under 2.5:1 at 960x540 anywhere, or reads as a grey tube (both at once have not worked in three look tests; asked Lead · Design on 2026-12-23 whether the shaded side may go lower);
+- at idle or in cruise the wing's lines are over 0.50, or any other rev part over 0.20 (RL18 with its note of 2026-12-22; r3.1: lines at 0.25 and 0.29), or the shift is not the brightest frame.
 
 ## Settled decisions
 
 - **Form** (Lead · Design, 2026-12-22): a plan-view single-seater in one closed outline, wider than long, one solid blade to each tyre, no nose line. The front wing is the tachometer, with a puck on its leading edge. The gear stands in the cockpit opening, the speed on the engine cover, the brand on the rear wing. The type is Exo 2, numerals `#6F7D8C`.
 - **The wing is a beam:** held at its left end, pressed by the puck, supported 31 px inboard on the trailing edge. Its highest order is `0.75 + 0.75 t + 2 t^4`, with t the share of the shift point, so 3.5 at the shift.
 - **The tyres are blocks in white light,** pressed by the road and held by the blade: order 2.0 in the middle at rest. An unloaded one may be almost black.
-- **Lead · Design on r3, 2026-12-22 09:53 UTC, a HOLD for one more picture:**
+- **Board r3.1 has R0 PASS,** full and compact (Lead · Design, 2026-12-22 11:17 UTC). It is the board to build. Yes as well: the logo as it stands (a logo needs about 1.8:1 at the glance, 2.5:1 is for scale print), the two thin edge lines with clear material between, and the wing in pale blue where the brand's colour stands near the shift orange. Near means less than 60 degrees of hue (rule G, 14:20 UTC the same day): 17 of the 37 brands, with a test over all of them.
+- **What it answers, Lead · Design on r3,** 2026-12-22 09:53 UTC; all six still bind the code:
   1. The load path shows: the car as one clear sheet, loaded at the four tyres and held at the tub. Close to black at idle and in cruise, front blades lit under braking, rear ones under power, nothing behind the gear and the speed.
   2. The puck is black with a thin rim until the limiter. Only there it goes white-hot, and the dark half of the flash is that same black.
   3. The wing at the shift shows its fringes, the bright ones hotter, and stays the brightest frame.
@@ -70,7 +71,7 @@ The load on the wing, handed to the cockpit rim round the gear. The wing alone s
 
 | State | What shows |
 |---|---|
-| Rest | straight lines from the endplate to the black puck, black past it, 0.20 at most (r3: 0.29 in cruise) |
+| Rest | straight lines from the endplate to the black puck, black past it, 0.50 at most (r3.1: 0.25 at idle, 0.29 in cruise) |
 | Build-up | the number of dark lines: 3, then 5 from 0.76 of `shift_rpm`, 7 from 0.94; the light grows with them |
 | Shift | the whole wing, its cut edge and the rim round the gear in the shift colour, on one frame, steady and the brightest, the black fringes showing |
 | Limiter | the puck, at the wing's end, strobes white-hot in a box of 42 px at most, glow included (r3: 37 x 38), and is black in between; everything else holds |
@@ -91,12 +92,16 @@ A clear plate with a polished edge that carries light; straight lines along the 
 
 | What | Where |
 |---|---|
-| Findings on r3, the order for the next picture | `D:\FH6\dashes\isochromatic_load_path\boards\r3_review_orch-reviewers\FINDINGS.md` |
+| **R0 PASS on r3.1** | `D:\FH6\dashes\isochromatic_load_path\boards\r31_review_orch-reviewers\FINDINGS.md` |
+| Findings on r3 | `D:\FH6\dashes\isochromatic_load_path\boards\r3_review_orch-reviewers\FINDINGS.md` |
 | Board r3 beside r2, and its request | `D:\FH6\dashes\isochromatic_load_path\boards\r3\r3_vs_r2.png`; `D:\FH6\orchestrators\reviewers\requests\20261222-0947_IsochromaticLoadPath_board_r3_R0.md` |
-| Board r3.1, asked for R0 on 2026-12-22 at 11:02 UTC | `D:\FH6\dashes\isochromatic_load_path\boards\r31\r31_board.png`, frames in `states\` beside it; `D:\FH6\orchestrators\reviewers\requests\20261222-1102_IsochromaticLoadPath_board_r3.1_R0.md` |
+| Board r3.1, the one to build; Penpot ids in `README.md` | `D:\FH6\dashes\isochromatic_load_path\boards\r31\r31_board.png`, frames in `states\` beside it; `D:\FH6\orchestrators\reviewers\requests\20261222-1102_IsochromaticLoadPath_board_r3.1_R0.md` |
 | Sources of r3 and of r3.1: `physics.py` and `sheet.py` (the fields), `car.py` (the outline), `render.py` (the levels), `measure.py` | `D:\FH6\dashes\isochromatic_load_path\boards\src\r3\`; `D:\FH6\dashes\isochromatic_load_path\boards\src\r31\` |
 | Findings on r2 and on r1 | `D:\FH6\dashes\isochromatic_load_path\boards\r2_review_orch-reviewers\FINDINGS.md`; `D:\FH6\dashes\isochromatic_load_path\boards\R1_review_orch-reviewers\FINDINGS.md` |
 | The ring photo (dark field, white light) and the beam photo (light field, orange lamp) | `D:\FH6\dashes\isochromatic_load_path\references\photos\Isochromatic.jpg` and `Isochromatics_in_polariscope.JPG` beside it |
+| Look test 1 of the sheet's edge | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet\` |
+| Look test 2, the sheet as a thick solid, and `strip.py`, the edge calculator | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet2\` |
+| Look tests 3 and 4, with the edge preview; `judge\live.py` gives the board's live light without its drawn sheet, `judge\sheet_lights.py` lays it on a render | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet3\` |
 | Recipe | `tools/asset-forge/src/recipes/isochromatic_load_path.rs` (empty) |
 
 ## Done means

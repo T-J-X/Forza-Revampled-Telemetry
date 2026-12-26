@@ -79,3 +79,17 @@ Done when: every closing line has its answer, each confirmed finding of the pane
 | Question | Who answers | Since |
 |---|---|---|
 | Do clutch, handbrake, slip and rumble read right in the game, is `steer` positive to the right, and does `accel` dip on a shift? Their marks stay out until then. | a check against the real game | 2026-11-28 |
+
+## Exact-head branch checkpoint (reconciled 2026-12-26)
+
+The previous PR head 77f39a4d89dec07ad0c35c5415ef85bf7c3ef497 passed
+GitHub check run 51041555993: lint (rustfmt and workspace strict Clippy),
+test-rest, test-dashes, tools and forge. This is evidence for that head,
+not for a new merged head. The branch records six pure logic modules and
+73 focused tests; actual rendered code, plate verification and the final
+panel are not claimed. Re-run exact-head CI following reconciliation and
+retain the existing checklist gates. Main's R0 PASS is not a stage-4 plate
+or closing review. Reconcile the recipe and geometry discrepancies:
+hood brighter line at -6 s; centred middle label; limiter lane lines 3 px
+on whole pixels. Compare to r5.2 boards before changing the design. Confirm
+the corrected ComfyUI tile step before 4K master production.

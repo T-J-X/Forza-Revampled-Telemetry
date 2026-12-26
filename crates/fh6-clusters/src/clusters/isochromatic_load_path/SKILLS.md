@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Board r3.1 | `fh6-hmi-design-rules`, `fh6-visual-review`, `kit-and-prebuild-reuse-gate`, `driver-glance-and-motion-audit` | The load path below, both layouts in one picture; probe idle and cruise for the 0.20 limit |
+| Board (r3.1 is passed; for a next round) | `fh6-hmi-design-rules`, `fh6-visual-review`, `kit-and-prebuild-reuse-gate`, `driver-glance-and-motion-audit` | The load path below, both layouts in one picture; at idle and in cruise the wing's lines at most 0.50, every other rev part 0.20 |
 | Wear map | `comfyui-hero-textures` | Hairline scratches and scribe marks for roughness only, no colour |
 | Plate | `film-grade-hardware`, `blender-hero-assets` | Clear plastic, not metal: take its lit edges, true heights and double-size render. In FG3 name the black faces: they are the dark field |
 | Code | `rust-best-practices`, `instrument-motion` | Loads, unit maps, wing cells and movers in files without a `Painter`, tests first |
@@ -15,7 +15,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-There is no plate yet. Lead · Design lets the sheet start now with the board's outline; start it when `car.py` of r3.1 is final, because the wall and the rear blade shape the cut. One scene, dark field, at least 256 samples, no denoiser, twice its size on screen and box-filtered. The camera is orthographic and tilted 4.3 degrees back, which shows 2.5 px more of a rear wall. Three light keys for lateral G, at -152, -118 and -84 degrees, as the board swings them.
+There is no plate yet. The outline is final: `car.py` of r3.1, passed on 2026-12-22. Look test 1 (`TASK.md`, Now) tried its edge as a thin 8.7 px chamfer: too faint and too even, a drawn double line. Look test 2 tried a solid 33 px thick with flat cuts (6 px at 45 degrees above, 8 px at 35 below) in a tent of even light: bright enough, but a flat cut shows one value all across, so the edge was a grey tube. Look test 3 tried a rolled rim, a satin wall and a foot in a light solved for them: a grey band of 12 px, worse. What works is lamps: strips with soft ends below the sheet (28 to 33 degrees from straight below, one group for each side), a window 24 degrees off the zenith behind, twice the tilt, which the faces mirror at 5% and which also runs through the slab to the front walls, and next to no even light. Render each group as a picture of its own and mix afterwards. **Trap:** a light panorama wraps at its pole, so the camera's straight-down view mixes in half of the brightest row overhead and the black background lights up (3.2 instead of 0). Keep the first and the last row of the panorama black, and read a corner pixel of each picture. One scene, dark field, at least 256 samples, no denoiser, twice its size on screen and box-filtered. The camera is orthographic and tilted 4.3 degrees back, which shows 2.5 px more of a rear wall. Three light keys for lateral G, at -152, -118 and -84 degrees, as the board swings them.
 
 The rig is four `Light::strip` at 12 to 14 degrees round the plate, `hdri` 0 and nothing overhead, as in r2's proof. Not `Rig::hero`: its key at 38 and its skies at 64 and 76 degrees lay a grey veil on flat faces seen from above.
 
@@ -39,7 +39,7 @@ Baked highlights stay at 0.35 or less, their p95 at 0.20 or less.
 | Body and blades | 2 px elements on the outline, held inside the tub's hoop. Four unit loads on the tyres' outer faces: along and across the car, front and rear; mirrored for the left side. A second solver took 4 s for all four | sum the stresses first, then `sqrt((sx - sy)^2 + 4 txy^2)` times the sheet's constant; loads in quarters of the weight |
 
 - **The sheet's constant: 8 px, not 16.** r3.1 has 16 (`SHEET_ORDERS`, 10:11 UTC). In a corner at 0.58 g of braking that still reads: 4.8 orders, 4.0 px a fringe. At 1 g 70% of the front blade falls under 3 px a fringe and fades to grey, just when it should say the most. With 8 px it has 3.4 orders at 1 g and nothing under 3 px; the rear neck has 2.9 at 0.62 g of drive, and cruise stays under 0.4. [solved 2026-12-22 on r3.1's outline, inside the walls]
-- **The wing at the shift.** Black fringes in the plain shift colour average 0.14 over the wing, less than the build-up's 0.21. With crests of 62% shift colour and 38% ink they average 0.26, and the shift stays the brightest.
+- **The wing at the shift.** Black fringes in the plain shift colour average 0.14 over the wing, less than the build-up's 0.21. r3.1 passed with crests that run hot, toward linear (1.0, 0.36, 0.08): the wing averages 0.28 and the shift stays the brightest. Its hue goes from 40 degrees in the dark parts to 56 in the brightest, toward amber. Never mix in ink: half way there the orange is pink (hue 18) and has passed the alarm red (29). From the next board on it is lifted along its own hue (rule G).
 - `primary` has a luminance of 0.63: a lamp of 0.317 gives the 0.20 of rest. The board has that at idle, and 0.46 in cruise.
 - White light is `led_table`: bands at 455, 530 and 625 nm, 12, 18 and 12 wide, looked up by N. `RESEARCH.md` 4.6 has the flat white.
 
@@ -51,9 +51,9 @@ The optics have no lag: all smoothing is in the springs (`RESEARCH.md` section 3
 |---|---|---|---|---|
 | Puck, and the end of the light | `rpm`, `rpm_rate` | token `ribbon`, 0.070 s, damping 0.9, feed-forward; x from -516 at 0 to +516 at the limiter | sprite and wing cell at one x | board |
 | Lines on the wing | the same value over `shift_rpm` | the order law of AGENTS.md; lines enter at both edges and move inward; held from the shift until 2% under it (board note) | two nearest cells, mixed | board |
-| Wing light | the same share | lamp 0.31 up to 0.6 of the shift point, then up to 0.66 at the shift | tint | board climbs from 0.1 on |
+| Wing light | the same share | `wing_lamp` of r3.1, which climbs from 0.1 of the shift point on, up to 0.66 at the shift | tint | board |
 | Shift | `shift_rpm`, `no_shift_cue` | wing, its cut edge and the gear's rim on one frame, no spring | the same cells, tinted hot | board |
-| Limiter | `on_limiter` | 10 Hz, lit on frame 1, the dark half black; 2 Hz breath with reduced flash | `StrobeClock` on the puck, 42 px at most with its glow | board |
+| Limiter | `limiter_light_on(limiter_style)` | 10 Hz, lit on frame 1, the dark half black; 2 Hz breath with reduced flash | `StrobeClock` on the puck, 42 px at most with its glow | board |
 | Load path in blades and floor | `g_long`, `g_lat` | braking 60/40, drive on the driven axle, `g_lat` times each load; token `fast`, 0.168 s, damping 0.9; dead band 2% (proposal) | own pass | r3.1 |
 | Tyre loops | the same | load model of `RESEARCH.md` 4.4 on the same springs, so that tyre and blade move as one | own pass | board |
 | Light of tyres and sheet | each load, each grip | tyre 0.20 at the static load, growing to the power 2.4, 0.80 at most; sheet 0.25 at 1.2 units, power 1.7 (r3.1) | level of the pass | board |
@@ -87,5 +87,5 @@ cargo run --release -p visual-review -- flash <render folder>\IsochromaticLoadPa
 - The kit has no paint that sums images or puts their value through a formula or a colour table. Tyres and sheet need it (TASK item 6).
 - The hero beauty pass always denoises (`gpu_cycles(.., denoise=True, ..)` in `tools/asset-forge/src/hero/bpy.rs`), and on black faces that leaves mottle; cutting it away broke r2's outline. Add a switch there, and a dark-field rig; name both in the handover.
 - `Part::extrude` has one round bevel and one material. The hero library has no polycarbonate: use the `mat::glass` call above.
-- `img::cap_highlights` is in commit 2e3b1a14, not on `main`. No tool here solves a stress field: the recipe brings its own conjugate-gradient solver, with no new crate.
+- `img::cap_highlights` is on `main` now. `Part::machined` with its `EdgeSpec` is not (PR 197). No tool here solves a stress field: the recipe brings its own conjugate-gradient solver, with no new crate.
 - An outline scan under the glance blur has to see black on all sides: cut the frame close under the rear wing and it reads 2.2:1 instead of 2.5:1.
