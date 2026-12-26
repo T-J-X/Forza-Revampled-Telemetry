@@ -735,7 +735,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/tesla_adas/underglow_pool_cockpit.png` | mask | linear / straight | 2880x1080 | 95 KB | blender:tesla_adas::POOL cockpit chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 | `assets/clusters/tesla_adas/underglow_pool_hood.png` | mask | linear / straight | 2880x1080 | 70 KB | blender:tesla_adas::POOL hood chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 
-## Files without a record in this ledger (323 files)
+## Files without a record in this ledger (336 files)
 
 | Path | Size | Origin | Licence |
 |---|---|---|---|
@@ -896,6 +896,12 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/lfa_v10_nurburgring/prebuild/sprites/titanium_ring_480_0.png` | 87 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/lfa_v10_nurburgring/prebuild/sprites/titanium_ring_480_1.png` | 87 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/lfa_v10_nurburgring/prebuild/sprites/titanium_ring_480_2.png` | 87 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/lightpainter/ASSETS.md` | 5 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/lightpainter/road.ktx2` | 3.5 MB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/lightpainter/road_atlas.json` | 13 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/lightpainter/star18_256.png` | 6 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/lightpainter/viewfinder.json` | 6 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/lightpainter/viewfinder.ktx2` | 1.4 MB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/liquid_glass/ASSETS.md` | 4 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
 | `assets/clusters/liquid_glass/liquid_light.png` | 7.9 MB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/liquid_glass/studio_env.png` | 1.3 MB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
@@ -1053,6 +1059,13 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/porsche_tach_dial.png` | 937 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/reference/cockpit_with_wheel.jpg` | 86 KB | Reference photo from the initial import; design reference only, never loaded or shipped | Reference use only (not redistributed in builds) |
 | `assets/reference/target_wide_cockpit_fov.jpg` | 52 KB | Reference photo from the initial import; design reference only, never loaded or shipped | Reference use only (not redistributed in builds) |
+| `assets/scrim/plate/ASSETS.md` | 2 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/scrim/plate/dzus.png` | 2 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/scrim/plate/frosted/body.png` | 7.0 MB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/scrim/plate/frosted/frame.png` | 30 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/scrim/plate/gloss/body.png` | 6.8 MB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/scrim/plate/gloss/frame.png` | 33 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/scrim/plate/screw.png` | 1 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/textures/4k/adas_ego_coupe.png` | 53 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/textures/4k/adas_traffic_sedan.png` | 35 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/textures/4k/adas_traffic_suv.png` | 39 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
