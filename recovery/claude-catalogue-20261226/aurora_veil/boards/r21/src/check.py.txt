@@ -1,9 +1,0 @@
-# numbers for every state: light sum, curtain and massif caps, envelope, strobe box
-import numpy as np, sys; from PIL import Image
-def rd(p): return np.asarray(Image.open(p).convert('RGB'))
-def L(a): a=a.astype(np.float32)/255; a=np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4); return a@np.array([.2126,.7152,.0722],np.float32)
-R={}
-for n in ('01_idle','02_mid_cruise','05_drift_braking','03_shift','04_limiter_on','04b_limiter_off'):
-    a=rd('out/%s.png'%n)[1400:2160,1100:2740]; R[n]=a; y=L(a); c=y[100:412,100:1540].copy(); c[212:,540:900]=0; lit=c[c>.02]; o=a.copy(); o[115:675,100:1540]=0; m=y[480:612,100:340]
-    print('%-18s light sum %4.0fk | curtain max %.2f p95 %.2f | left massif max %.2f p95 %.2f | lit px outside the envelope %d'%(n,y.sum()/1000,c.max(),np.percentile(lit,95),m.max(),np.percentile(m[m>.004],95),(o.max(-1)>0).sum()))
-d=np.abs(R['04_limiter_on'].astype(int)-R['04b_limiter_off'].astype(int)).max(-1)>12; ys,xs=np.where(d); print('strobe box, delta over 12: %d x %d px'%(xs.max()-xs.min()+1,ys.max()-ys.min()+1))

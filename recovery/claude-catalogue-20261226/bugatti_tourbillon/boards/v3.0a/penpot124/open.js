@@ -1,2 +1,0 @@
-const p=penpot.currentFile.pages.find(s=>s.id==='1f56c9c2-6544-80e9-8009-07e252a738b7');if(!p||!p.name.includes('BugattiTourbillon'))throw Error('Tourbillon page missing');if(penpot.currentPage.id!==p.id)await penpot.openPage(p);if(penpot.currentPage.id!==p.id)throw Error('Page changed');
-return [penpot.currentFile.name,p.id,p.name,penpot.root.children.length,Math.max(...penpot.root.children.map(x=>x.y+x.height)),penpot.root.children.filter(x=>x.name.includes("3.0a")).map(x=>x.name)];

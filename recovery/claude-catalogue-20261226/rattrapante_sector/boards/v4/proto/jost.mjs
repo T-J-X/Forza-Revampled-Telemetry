@@ -1,7 +1,0 @@
-// Advance of the digits of Jost 800, em: the right ink edge of "dd" less that of "d". node jost.mjs
-import { execFileSync } from 'node:child_process'; import fs from 'node:fs'; import { readPNG } from './png.mjs';
-const VR = `${process.env.USERPROFILE}/Documents/Dash_Tools/bin/visual-review.exe`, D = `${process.env.TEMP.replaceAll('\\', '/')}/jost`; fs.mkdirSync(`${D}/o`, { recursive: true }); const list = [];
-for (let d = 0; d < 10; d++) for (const s of [`${d}`, `${d}${d}`]) { const p = `${D}/${d}_${s.length}.svg`; fs.writeFileSync(p, `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><text x="60" y="800" font-family="Jost" font-weight="800" font-size="1000" fill="#fff">${s}</text></svg>`); list.push(p); }
-execFileSync(VR, ['render-svg', ...list, '--size', '1600x900', '--background', 'none', '--out', `${D}/o`], { stdio: 'ignore' });
-const edge = f => { const im = readPNG(f); let l = 1e9, r = -1, t = 1e9, b = -1; for (let y = 0; y < im.H; y++) for (let x = 0; x < im.W; x++) if (im.px[(y * im.W + x) * 4 + 3] > .5) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return [l, r, t, b]; };
-for (let d = 0; d < 10; d++) { const a = edge(`${D}/o/${d}_1.png`), b = edge(`${D}/o/${d}_2.png`); console.log(d, 'advance', (b[1] - a[1]) / 1000, 'ink', (a[0] - 60) / 1000, (a[1] + 1 - 60) / 1000, 'top', (800 - a[2]) / 1000, 'bottom', (800 - a[3] - 1) / 1000); }

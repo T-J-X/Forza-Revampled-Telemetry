@@ -1,7 +1,0 @@
-// The recipe's lamps against the prototype's: node cmp_light.mjs <recipe.rs>
-import fs from 'node:fs';
-const src = fs.readFileSync('lib.mjs', 'utf8').split(/\r?\n/), pick = n => { const l = src.find(q => q.trim().startsWith(n + ':')); return eval('(' + l.trim().slice(n.length + 1).replace(/,\s*$/, '').replace(/,?\s*\/\/.*$/, '') + ')'); };
-const rs = fs.readFileSync(process.argv[2], 'utf8'), table = n => { const b = rs.slice(rs.indexOf(`const ${n}: &[Lamp]`)); return [...b.slice(0, b.indexOf('];')).matchAll(/\("(\w+)", ([\d.-]+), ([\d.]+), ([\d.]+), \[([\d.]+), ([\d.]+)\], ([\d.]+), \[([\d., ]+)\]\)/g)].map(m => [m[1], +m[2], +m[3], +m[4], +m[5], +m[6], +m[7], m[8].split(',').map(Number)]); };
-for (const [p, r] of [['film9', 'STUDIO'], ['marks', 'MARKERS']]) { const A = pick(p), Q = table(r); console.log(r, Q.length, 'lamps;', p, A.length);
-  for (const q of Q) { const a = A.find(a => typeof a[1] === 'number' && Math.abs(a[1] - q[1]) < .01 && Math.abs(a[2] - q[2]) < .01); if (!a) { console.log('  not by angle:', JSON.stringify(q)); continue; } const same = a.slice(1, 7).every((v, i) => Math.abs(v - q[i + 1]) < 1e-3) && a[7].every((v, i) => Math.abs(v - q[7][i]) < 2e-3); console.log(same ? '  same ' : '  DIFFERENT', a[0], '=', q[0], same ? '' : JSON.stringify(a) + ' / ' + JSON.stringify(q)); }
-  console.log('  prototype only:', A.filter(a => !Q.some(q => typeof a[1] === 'number' && Math.abs(a[1] - q[1]) < .01 && Math.abs(a[2] - q[2]) < .01)).map(a => JSON.stringify(a)).join(' ')); }
