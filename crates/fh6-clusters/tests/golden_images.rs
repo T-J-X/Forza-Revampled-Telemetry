@@ -4,11 +4,13 @@
 //! Each cluster is settled on the four review states (`fh6_clusters::review::STATES`) in every view
 //! it is designed for (cockpit, and hood when the catalog says so), rendered on the GPU at
 //! 1920x1080, cropped to the view envelope and compared perceptually with
-//! `tests/golden/images/<Theme>[_hood]_<state>.png`.
+//! `tests/golden/images/<Theme>[_hood]_<state>.png`. A dash with a race page
+//! (`review::RACE_PAGE`) is also settled on the same states in a race (`review::RACE_STATES`),
+//! compared with `<Theme>[_hood]_race_<state>.png`.
 //!
-//! The goldens are lavapipe's (Mesa's software Vulkan driver) in WSL on the PC, and only there are
-//! they compared or written (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and
-//! 2026-11-30: "WSL lavapipe here"). On any other adapter (the
+//! The goldens are lavapipe's (Mesa's software Vulkan driver), on GitHub or in WSL on the PC, and
+//! only with it are they compared or written (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe
+//! only", and 2026-11-30: "WSL lavapipe here"). On any other adapter (the
 //! PC's card, WARP) each cluster is still rendered, so a wgpu error or a panic fails, but nothing is
 //! compared unless `FH6_GOLDEN_STRICT=1`, and `FH6_UPDATE_GOLDEN` fails there rather than overwrite
 //! a lavapipe golden with a card render (`support::GoldenMode`).
@@ -24,7 +26,10 @@
 
 mod support;
 
-use fh6_clusters::{catalog, registry, review::STATES};
+use fh6_clusters::{
+    catalog, registry,
+    review::{RACE_PAGE, STATES},
+};
 use fh6_core::ClusterTheme;
 use fh6_kit::View;
 
@@ -35,6 +40,8 @@ fn check(theme: ClusterTheme) {
     let mut failures = Vec::new();
     let mut gpu = support::gpu();
     let mode = support::golden_mode(gpu.ctx.adapter_summary());
+    // All dashes share one kit, and no dash may show in the pictures of another.
+    gpu.forget_earlier_drawings();
     for (view, suffix) in [(View::Cockpit, ""), (View::Hood, "_hood")] {
         let wanted = match view {
             View::Hood => views.hood,
@@ -48,6 +55,15 @@ fn check(theme: ClusterTheme) {
             let name = format!("{theme}{suffix}_{}", state.name);
             if let Some(f) = support::check_golden(&name, &img, mode) {
                 failures.push(f);
+            }
+        }
+        if RACE_PAGE.contains(&theme) {
+            for (i, state) in STATES.iter().enumerate() {
+                let img = gpu.render_cluster_race(entry, view, i);
+                let name = format!("{theme}{suffix}_race_{}", state.name);
+                if let Some(f) = support::check_golden(&name, &img, mode) {
+                    failures.push(f);
+                }
             }
         }
     }
@@ -151,6 +167,7 @@ goldens! {
     hopf_fibration => HopfFibration,
     hyperbolic_tiles => HyperbolicTiles,
     faraday_mandala => FaradayMandala,
+    twin_dial_charm => TwinDialCharm,
 }
 
 /// Only lavapipe on Vulkan is the reference: not the card, not WARP, not llvmpipe through GL.

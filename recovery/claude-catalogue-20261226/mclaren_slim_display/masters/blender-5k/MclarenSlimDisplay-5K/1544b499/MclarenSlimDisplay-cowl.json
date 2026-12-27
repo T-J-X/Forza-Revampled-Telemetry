@@ -1,0 +1,88 @@
+{
+  "file": "MclarenSlimDisplay-cowl.blend",
+  "sha256": "3519c6d3325f3193e6e00ee71b8a6333f217a2e0075c1426b81d6708d2ea0eca",
+  "scenes": [
+    [
+      "01  Centre   /   cowl",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass"
+      ],
+      172034,
+      [
+        5920,
+        592
+      ],
+      320
+    ],
+    [
+      "02  Left   /   cowl",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass"
+      ],
+      172034,
+      [
+        5920,
+        592
+      ],
+      320
+    ],
+    [
+      "03  Right   /   cowl",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass"
+      ],
+      172034,
+      [
+        5920,
+        592
+      ],
+      320
+    ]
+  ],
+  "packed": [
+    [
+      "01   /   Cycles   /   Centre",
+      [
+        5920,
+        592
+      ]
+    ],
+    [
+      "02   /   Design board   /   Shift",
+      [
+        3840,
+        2160
+      ]
+    ],
+    [
+      "alcantara_black.png",
+      [
+        4096,
+        4096
+      ]
+    ],
+    [
+      "strip-room.png",
+      [
+        1024,
+        512
+      ]
+    ],
+    [
+      "studio.exr",
+      [
+        1024,
+        512
+      ]
+    ]
+  ]
+}

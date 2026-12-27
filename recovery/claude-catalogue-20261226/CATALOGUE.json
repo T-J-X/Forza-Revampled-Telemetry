@@ -1,0 +1,1273 @@
+{
+  "catalogue": [
+    {
+      "dash": "AbyssalShearBloom",
+      "folder": "abyssal_shear_bloom",
+      "stage_as_of_20261222": "plates",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 233,
+        "bytes": 120626968,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "AeroSmokeTunnel",
+      "folder": "aero_smoke_tunnel",
+      "stage_as_of_20261222": "board",
+      "pr": "188",
+      "source_branch": "claude/dash-aero-smoke-tunnel-d67de8",
+      "local_inventory": {
+        "files": 336,
+        "bytes": 258473335,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "AuroraVeil",
+      "folder": "aurora_veil",
+      "stage_as_of_20261222": "plates",
+      "pr": "160",
+      "source_branch": "claude/dash-aurora-veil-fab968",
+      "local_inventory": {
+        "files": 147,
+        "bytes": 111633132,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "ChronoMultiverse",
+      "folder": "chrono_multiverse",
+      "stage_as_of_20261222": "plates",
+      "pr": "190",
+      "source_branch": "claude/dash-chrono-multiverse-ef8f46",
+      "local_inventory": {
+        "files": 364,
+        "bytes": 90976710,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "CymaticResonanceField",
+      "folder": "cymatic_resonance_field",
+      "stage_as_of_20261222": "plates",
+      "pr": "57",
+      "source_branch": "claude/dash-cymatic_resonance_field",
+      "local_inventory": {
+        "files": 16033,
+        "bytes": 7487525322,
+        "editables": [
+          [
+            "masters\\blender-5k\\CymaticResonanceField-5K\\bf22cbb4-453\\CymaticResonanceField-cockpit.blend",
+            78154622
+          ],
+          [
+            "masters\\blender-5k\\CymaticResonanceField-5K\\bf22cbb4-453\\CymaticResonanceField-hood.blend",
+            49758051
+          ]
+        ],
+        "large_count": 1
+      }
+    },
+    {
+      "dash": "HarmonographDrive",
+      "folder": "harmonograph_drive",
+      "stage_as_of_20261222": "plates",
+      "pr": "161",
+      "source_branch": "claude/dash-harmonograph-drive-b08623",
+      "local_inventory": {
+        "files": 1101,
+        "bytes": 2157167639,
+        "editables": [],
+        "large_count": 7
+      }
+    },
+    {
+      "dash": "IsochromaticLoadPath",
+      "folder": "isochromatic_load_path",
+      "stage_as_of_20261222": "board",
+      "pr": "198",
+      "source_branch": "claude/dash-isochromatic-load-path-43781f",
+      "local_inventory": {
+        "files": 495,
+        "bytes": 1427651879,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "KineticLiquidMetal",
+      "folder": "kinetic_liquid_metal",
+      "stage_as_of_20261222": "board",
+      "pr": "16",
+      "source_branch": "claude/project-thread-nrluim",
+      "local_inventory": {
+        "files": 2131,
+        "bytes": 1033570875,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "AeroPlasmaBlade",
+      "folder": "aero_plasma_blade",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 71,
+        "bytes": 46141640,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "ArcLadderCascade",
+      "folder": "arc_ladder_cascade",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 57,
+        "bytes": 9871934,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "ChronoEventHorizon",
+      "folder": "chrono_event_horizon",
+      "stage_as_of_20261222": "first build",
+      "pr": "162",
+      "source_branch": "claude/dash-chrono-event-horizon-3e81db",
+      "local_inventory": {
+        "files": 1721,
+        "bytes": 1194867167,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "EvaBioSync",
+      "folder": "eva_bio_sync",
+      "stage_as_of_20261222": "board",
+      "pr": "150",
+      "source_branch": "claude/dash-eva-bio-sync-ee860b",
+      "local_inventory": {
+        "files": 117,
+        "bytes": 284221016,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "F35HelmetHmd",
+      "folder": "f35_helmet_hmd",
+      "stage_as_of_20261222": "plates",
+      "pr": "166",
+      "source_branch": "claude/dash-f35-helmet-hmd-961739",
+      "local_inventory": {
+        "files": 167,
+        "bytes": 600495548,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "NeuralCyberSynapse",
+      "folder": "neural_cyber_synapse",
+      "stage_as_of_20261222": "board",
+      "pr": "151",
+      "source_branch": "claude/dash-neural-cyber-synapse-914124",
+      "local_inventory": {
+        "files": 228,
+        "bytes": 532367357,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "SolarisWarpCore",
+      "folder": "solaris_warp_core",
+      "stage_as_of_20261222": "first build",
+      "pr": "154",
+      "source_branch": "claude/dash-solaris-warp-core-7ca262",
+      "local_inventory": {
+        "files": 433,
+        "bytes": 213968546,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "TeslaAdas",
+      "folder": "tesla_adas",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 898,
+        "bytes": 400947890,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "AmgMbuxClassic",
+      "folder": "amg_mbux_classic",
+      "stage_as_of_20261222": "plates",
+      "pr": "145",
+      "source_branch": "claude/dash-amg-mbux-classic",
+      "local_inventory": {
+        "files": 7194,
+        "bytes": 10601801912,
+        "editables": [
+          [
+            "masters\\blender-5k\\AmgMbuxClassic-5K\\8b14eb4f\\editable\\AmgMbuxClassic-Classic.blend",
+            155147904
+          ]
+        ],
+        "large_count": 4
+      }
+    },
+    {
+      "dash": "AmgMbuxSuperscreen",
+      "folder": "amg_mbux_superscreen",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 2515,
+        "bytes": 1502351165,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "AmgMbuxSupersport",
+      "folder": "amg_mbux_supersport",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 1872,
+        "bytes": 1048954600,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "AmgMbuxTrackPace",
+      "folder": "amg_mbux_track_pace",
+      "stage_as_of_20261222": "plates",
+      "pr": "159",
+      "source_branch": "claude/dash-amg-mbux-track-pace-29bef3",
+      "local_inventory": {
+        "files": 651,
+        "bytes": 109596931,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "Gt3RsApogee",
+      "folder": "gt3_rs_apogee",
+      "stage_as_of_20261222": "plates",
+      "pr": "133",
+      "source_branch": "claude/dash-gt3-rs-apogee",
+      "local_inventory": {
+        "files": 8373,
+        "bytes": 998921237,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "LfaV10Nurburgring",
+      "folder": "lfa_v10_nurburgring",
+      "stage_as_of_20261222": "board",
+      "pr": "152",
+      "source_branch": "claude/dash-lfa-v10-nurburgring-e63f20",
+      "local_inventory": {
+        "files": 1051,
+        "bytes": 400697779,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "MclarenSlimDisplay",
+      "folder": "mclaren_slim_display",
+      "stage_as_of_20261222": "?",
+      "pr": "146",
+      "source_branch": "claude/dash-mclaren-slim-display",
+      "local_inventory": {
+        "files": 8507,
+        "bytes": 10338792230,
+        "editables": [
+          [
+            "masters\\blender-5k\\MclarenSlimDisplay-5K\\1544b499\\MclarenSlimDisplay-binnacle.blend",
+            55229525
+          ],
+          [
+            "masters\\blender-5k\\MclarenSlimDisplay-5K\\1544b499\\MclarenSlimDisplay-compact.blend",
+            58460814
+          ],
+          [
+            "masters\\blender-5k\\MclarenSlimDisplay-5K\\1544b499\\MclarenSlimDisplay-cowl.blend",
+            33890986
+          ],
+          [
+            "masters\\blender-5k\\MclarenSlimDisplay-5K\\1544b499\\MclarenSlimDisplay-track.blend",
+            42405322
+          ],
+          [
+            "masters\\blender-5k\\MclarenSlimDisplay-5K\\85b6cc71\\MclarenSlimDisplay-binnacle.blend",
+            114009307
+          ]
+        ],
+        "large_count": 6
+      }
+    },
+    {
+      "dash": "RevueltoCorsa",
+      "folder": "revuelto_corsa",
+      "stage_as_of_20261222": "plates",
+      "pr": "158",
+      "source_branch": "claude/dash-revuelto-corsa-db63c0",
+      "local_inventory": {
+        "files": 437,
+        "bytes": 230134515,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "AmgOneF1",
+      "folder": "amg_one_f1",
+      "stage_as_of_20261222": "board",
+      "pr": "56",
+      "source_branch": "claude/dash-amg_one_f1",
+      "local_inventory": {
+        "files": 1567,
+        "bytes": 1416411120,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "BionicSpaceframe",
+      "folder": "bionic_spaceframe",
+      "stage_as_of_20261222": "plates",
+      "pr": "167",
+      "source_branch": "claude/dash-bionic_spaceframe",
+      "local_inventory": {
+        "files": 993,
+        "bytes": 735243304,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "BugattiTourbillon",
+      "folder": "bugatti_tourbillon",
+      "stage_as_of_20261222": "first build",
+      "pr": "135",
+      "source_branch": "claude/admiring-cray-fd889f",
+      "local_inventory": {
+        "files": 59633,
+        "bytes": 115291053365,
+        "editables": [
+          [
+            "masters\\blender-5k\\original-set-01\\aluminium\\aluminium.blend",
+            19547981
+          ],
+          [
+            "masters\\blender-5k\\original-set-01\\black_titanium\\black_titanium.blend",
+            19554650
+          ],
+          [
+            "masters\\blender-5k\\original-set-01\\burnt_titanium\\burnt_titanium.blend",
+            19557025
+          ],
+          [
+            "masters\\blender-5k\\original-set-01\\digital_obsidian\\plates-4x\\digital_obsidian.blend",
+            27129667
+          ],
+          [
+            "masters\\blender-5k\\original-set-01\\forged_carbon\\forged_carbon.blend",
+            35917375
+          ],
+          [
+            "masters\\blender-5k\\original-set-01\\rose_gold\\rose_gold.blend",
+            19555049
+          ],
+          [
+            "masters\\blender-5k\\original-set-01\\white_ceramic\\white_ceramic.blend",
+            19552815
+          ]
+        ],
+        "large_count": 25
+      }
+    },
+    {
+      "dash": "KoenigseggGyro",
+      "folder": "koenigsegg_gyro",
+      "stage_as_of_20261222": "plates",
+      "pr": "147",
+      "source_branch": "claude/dash-koenigsegg_gyro",
+      "local_inventory": {
+        "files": 8883,
+        "bytes": 8017123352,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "PaganiHorologerie",
+      "folder": "pagani_horologerie",
+      "stage_as_of_20261222": "plates",
+      "pr": "134",
+      "source_branch": "claude/laughing-goldwasser-e3ac26",
+      "local_inventory": {
+        "files": 4360,
+        "bytes": 5070734520,
+        "editables": [],
+        "large_count": 12
+      }
+    },
+    {
+      "dash": "RattrapanteSector",
+      "folder": "rattrapante_sector",
+      "stage_as_of_20261222": "plates",
+      "pr": "143",
+      "source_branch": "claude/dash-rattrapante_sector",
+      "local_inventory": {
+        "files": 11307,
+        "bytes": 4209544041,
+        "editables": [],
+        "large_count": 6
+      }
+    },
+    {
+      "dash": "T50Floodlit",
+      "folder": "t50_floodlit",
+      "stage_as_of_20261222": "plates",
+      "pr": "142",
+      "source_branch": "claude/t50-floodlit",
+      "local_inventory": {
+        "files": 15585,
+        "bytes": 21160914191,
+        "editables": [
+          [
+            "masters\\blender-5k\\T50Floodlit-5K\\b96a761a\\editable\\T50Floodlit-Floodlit.blend",
+            196586827
+          ]
+        ],
+        "large_count": 2
+      }
+    },
+    {
+      "dash": "ValkyrieLmp1",
+      "folder": "valkyrie_lmp1",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 1716,
+        "bytes": 1149420423,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "ApertureNine",
+      "folder": "aperture_nine",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 120,
+        "bytes": 284426295,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "DichroicLouvre",
+      "folder": "dichroic_louvre",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 94,
+        "bytes": 28214145,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "FibreOpticCorona",
+      "folder": "fibre_optic_corona",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 89,
+        "bytes": 20880885,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "LiquidGlass",
+      "folder": "liquid_glass",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 1070,
+        "bytes": 1069681204,
+        "editables": [],
+        "large_count": 4
+      }
+    },
+    {
+      "dash": "LumenEtch",
+      "folder": "lumen_etch",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 83,
+        "bytes": 22344493,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "SapphireMystery",
+      "folder": "sapphire_mystery",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 131,
+        "bytes": 24696670,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "ShibuyaChromaticPrisma",
+      "folder": "shibuya_chromatic_prisma",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 467,
+        "bytes": 1757923870,
+        "editables": [],
+        "large_count": 8
+      }
+    },
+    {
+      "dash": "VernierLoupe",
+      "folder": "vernier_loupe",
+      "stage_as_of_20261222": "paused",
+      "pr": "55",
+      "source_branch": "claude/dash-vernier_loupe",
+      "local_inventory": {
+        "files": 6084,
+        "bytes": 4275262813,
+        "editables": [],
+        "large_count": 8
+      }
+    },
+    {
+      "dash": "ArNavWayfinder",
+      "folder": "ar_nav_wayfinder",
+      "stage_as_of_20261222": "plates",
+      "pr": "153",
+      "source_branch": "claude/dash-ar-nav-wayfinder-c8d1eb",
+      "local_inventory": {
+        "files": 578,
+        "bytes": 415288924,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "CarplayIsland",
+      "folder": "carplay_island",
+      "stage_as_of_20261222": "plates",
+      "pr": "144",
+      "source_branch": "claude/dash-carplay_island",
+      "local_inventory": {
+        "files": 2609,
+        "bytes": 10601372650,
+        "editables": [],
+        "large_count": 45
+      }
+    },
+    {
+      "dash": "GeodesicWell",
+      "folder": "geodesic_well",
+      "stage_as_of_20261222": "plates",
+      "pr": "155",
+      "source_branch": "claude/dash-geodesic-well-183865",
+      "local_inventory": {
+        "files": 821,
+        "bytes": 599221452,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "Lightpainter",
+      "folder": "lightpainter",
+      "stage_as_of_20261222": "plates",
+      "pr": "181",
+      "source_branch": "claude/dash-lightpainter-049a6f",
+      "local_inventory": {
+        "files": 1136,
+        "bytes": 3314423682,
+        "editables": [],
+        "large_count": 4
+      }
+    },
+    {
+      "dash": "StarSailOrigami",
+      "folder": "star_sail_origami",
+      "stage_as_of_20261222": "plates",
+      "pr": "165",
+      "source_branch": "claude/dash-star-sail-origami-2d6b46",
+      "local_inventory": {
+        "files": 393,
+        "bytes": 388230707,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "TreadSeismograph",
+      "folder": "tread_seismograph",
+      "stage_as_of_20261222": "plates",
+      "pr": "156",
+      "source_branch": "claude/dash-tread-seismograph-82d52e",
+      "local_inventory": {
+        "files": 206,
+        "bytes": 119189465,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "VisionSpatialGlass",
+      "folder": "vision_spatial_glass",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 1471,
+        "bytes": 1967017502,
+        "editables": [],
+        "large_count": 8
+      }
+    },
+    {
+      "dash": "WindshieldHud",
+      "folder": "windshield_hud",
+      "stage_as_of_20261222": "plates",
+      "pr": "172",
+      "source_branch": "claude/windshield-hud",
+      "local_inventory": {
+        "files": 705,
+        "bytes": 241433578,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "BoschDdu",
+      "folder": "bosch_ddu",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 1055,
+        "bytes": 468658669,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "DriftGlass",
+      "folder": "drift_glass",
+      "stage_as_of_20261222": "board",
+      "pr": "24",
+      "source_branch": "claude/project-thread-jqvmgb",
+      "local_inventory": {
+        "files": 1157,
+        "bytes": 2382183700,
+        "editables": [
+          [
+            "masters\\blender-5k\\DriftGlass-5K\\c156d1db\\editable\\DriftGlass-Carbon.blend",
+            180649175
+          ],
+          [
+            "review\\codex-20261223\\proof-661\\DriftGlass-Carbon.blend",
+            180748361
+          ]
+        ],
+        "large_count": 3
+      }
+    },
+    {
+      "dash": "Gt7CockpitPro",
+      "folder": "gt7_cockpit_pro",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 806,
+        "bytes": 664919430,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "Gt7HoodPro",
+      "folder": "gt7_hood_pro",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 679,
+        "bytes": 136694453,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "Gt7ModularTripod",
+      "folder": "gt7_modular_tripod",
+      "stage_as_of_20261222": "plates",
+      "pr": "149",
+      "source_branch": "claude/dash-gt7-modular-tripod",
+      "local_inventory": {
+        "files": 406,
+        "bytes": 170064514,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "RackFocus",
+      "folder": "rack_focus",
+      "stage_as_of_20261222": "board",
+      "pr": "174",
+      "source_branch": "claude/dash-rack_focus",
+      "local_inventory": {
+        "files": 297,
+        "bytes": 169373192,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "SimInputTrace",
+      "folder": "sim_input_trace",
+      "stage_as_of_20261222": "plates",
+      "pr": "186",
+      "source_branch": "claude/dash-sim-input-trace",
+      "local_inventory": {
+        "files": 546,
+        "bytes": 871884565,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "SimPitWall",
+      "folder": "sim_pit_wall",
+      "stage_as_of_20261222": "plates",
+      "pr": "148",
+      "source_branch": "claude/dash-sim-pit-wall",
+      "local_inventory": {
+        "files": 1112,
+        "bytes": 531730466,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "FaradayMandala",
+      "folder": "faraday_mandala",
+      "stage_as_of_20261222": "verify",
+      "pr": "25",
+      "source_branch": "claude/project-thread-hqrmcu",
+      "local_inventory": {
+        "files": 7381,
+        "bytes": 4571858361,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "GoldenAngle",
+      "folder": "golden_angle",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 92,
+        "bytes": 74960312,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "HopfFibration",
+      "folder": "hopf_fibration",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 108,
+        "bytes": 25229006,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "HyperbolicTiles",
+      "folder": "hyperbolic_tiles",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 142,
+        "bytes": 179935895,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "KaleidoscopeMirror",
+      "folder": "kaleidoscope_mirror",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 115,
+        "bytes": 58322908,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "LiquidMorph",
+      "folder": "liquid_morph",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 298,
+        "bytes": 153274560,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "LorenzButterfly",
+      "folder": "lorenz_butterfly",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 78,
+        "bytes": 137525623,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "SuminagashiMarble",
+      "folder": "suminagashi_marble",
+      "stage_as_of_20261222": "board",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 87,
+        "bytes": 250785671,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "VisionPetals",
+      "folder": "vision_petals",
+      "stage_as_of_20261222": "first build",
+      "pr": "58",
+      "source_branch": "claude/dash-vision_petals",
+      "local_inventory": {
+        "files": 828,
+        "bytes": 5003228315,
+        "editables": [],
+        "large_count": 28
+      }
+    },
+    {
+      "dash": "GlyphDotMatrix",
+      "folder": "glyph_dot_matrix",
+      "stage_as_of_20261222": "first build",
+      "pr": "163",
+      "source_branch": "claude/glyph-dot-matrix-build",
+      "local_inventory": {
+        "files": 7621,
+        "bytes": 2033595321,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "GtrNismoMfd",
+      "folder": "gtr_nismo_mfd",
+      "stage_as_of_20261222": "plates",
+      "pr": "169",
+      "source_branch": "claude/dash-gtr-nismo-mfd-df812a",
+      "local_inventory": {
+        "files": 844,
+        "bytes": 709244866,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "HakosukaS20",
+      "folder": "hakosuka_s20",
+      "stage_as_of_20261222": "board",
+      "pr": "173",
+      "source_branch": "claude/dash-hakosuka-s20-b617af",
+      "local_inventory": {
+        "files": 552,
+        "bytes": 1304291074,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "PorscheAnalog",
+      "folder": "porsche_analog",
+      "stage_as_of_20261222": "merged",
+      "pr": "",
+      "source_branch": "none yet",
+      "local_inventory": {
+        "files": 1207,
+        "bytes": 528261396,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "RetroCyber",
+      "folder": "retro_cyber",
+      "stage_as_of_20261222": "merged",
+      "pr": "168",
+      "source_branch": "claude/rework-retro_cyber",
+      "local_inventory": {
+        "files": 1069,
+        "bytes": 587336410,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "SkylineR34Mfd",
+      "folder": "skyline_r34_mfd",
+      "stage_as_of_20261222": "plates",
+      "pr": "22",
+      "source_branch": "claude/project-thread-tenxez",
+      "local_inventory": {
+        "files": 1626,
+        "bytes": 1224152054,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "SynthwaveOutrun",
+      "folder": "synthwave_outrun",
+      "stage_as_of_20261222": "first build",
+      "pr": "157",
+      "source_branch": "claude/dash-synthwave-outrun-0958a3",
+      "local_inventory": {
+        "files": 15569,
+        "bytes": 16286381729,
+        "editables": [
+          [
+            "masters\\blender-5k\\SynthwaveOutrun-5K\\scenes\\SynthwaveOutrun-cabinet.blend",
+            101105339
+          ],
+          [
+            "masters\\blender-5k\\SynthwaveOutrun-5K\\scenes\\SynthwaveOutrun-small.blend",
+            107995537
+          ],
+          [
+            "masters\\blender-5k\\SynthwaveOutrun-5K\\scenes\\SynthwaveOutrun-visor.blend",
+            96432824
+          ],
+          [
+            "review\\codex-5k-20261223\\diagnose\\unverified328\\SynthwaveOutrun-cabinet.blend",
+            101098750
+          ]
+        ],
+        "large_count": 10
+      }
+    },
+    {
+      "dash": "TwinDialCharm",
+      "folder": "twin_dial_charm",
+      "stage_as_of_20261222": "board",
+      "pr": "136",
+      "source_branch": "claude/dash-twin-dial-charm",
+      "local_inventory": {
+        "files": 162,
+        "bytes": 26997051,
+        "editables": [],
+        "large_count": 0
+      }
+    },
+    {
+      "dash": "ZNismoSport",
+      "folder": "z_nismo_sport",
+      "stage_as_of_20261222": "board",
+      "pr": "164",
+      "source_branch": "claude/dash-z-nismo-sport-98858e",
+      "local_inventory": {
+        "files": 2786,
+        "bytes": 3660871685,
+        "editables": [],
+        "large_count": 0
+      }
+    }
+  ],
+  "verified_recovery_branches": [
+    {
+      "ref": "codex/recovery-20261226/dash-carplay_island",
+      "sha": "b513b8f75033b6fa4725a1681034c8e1a44f7ad2",
+      "files": 11
+    },
+    {
+      "ref": "codex/recovery-20261226/bugatti-film-review-local",
+      "sha": "89f506bc5c579882fb329b9bb98d72d5cf6ae60b",
+      "files": 5
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-cymatic_resonance_field",
+      "sha": "4449d23ef3023978e70161c454fb1e406fbd3d2e",
+      "files": 12
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-koenigsegg_gyro",
+      "sha": "afadfb5e832dbcc501e08abb1155a3987d64ab8b",
+      "files": 1
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-mclaren-slim-display",
+      "sha": "7c6291b89cc80246823a0713ebb3f7219cf114d2",
+      "files": 40
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-rack_focus",
+      "sha": "9e1b73edbc5567308b5c42343534d64be74faaa9",
+      "files": 4
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-rattrapante_sector",
+      "sha": "991701dbabd554b5d85bede998afcbe1dc47e1f5",
+      "files": 99
+    },
+    {
+      "ref": "codex/recovery-20261226/project-thread-hqrmcu",
+      "sha": "64da87dc84b7cb34621f88a505f9fbd71d20f493",
+      "files": 9
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-synthwave-outrun-r4",
+      "sha": "65dac1027fc54cab1957658bf16b4aba7a176432",
+      "files": 38
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-ar-nav-wayfinder-c8d1eb",
+      "sha": "eaf2e2f75aa704cd1c717af944ae56db1914404d",
+      "files": 6
+    },
+    {
+      "ref": "codex/recovery-20261226/festive-maxwell-8720cd",
+      "sha": "cbee1d7cdabae9c15910776d74ae19102d0432ef",
+      "files": 10
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-eva-bio-sync-ee860b",
+      "sha": "2c71daedab473c61bf6d61f753b5a1d662b2be0e",
+      "files": 16
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-f35-helmet-hmd-961739",
+      "sha": "b815812c93ab12c8d06aea03561b6ce06e1762cf",
+      "files": 3
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-gtr-nismo-mfd-df812a",
+      "sha": "6ab76f8891607b4731fa3cb442c1c93215edf904",
+      "files": 5
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-lightpainter-049a6f",
+      "sha": "c2432878035cd6d9274497c3b08fdc12700b486f",
+      "files": 6
+    },
+    {
+      "ref": "codex/recovery-20261226/orch-abstract-685073",
+      "sha": "188398539a8d40af99cc5ea372db99547ffe7603",
+      "files": 1
+    },
+    {
+      "ref": "codex/recovery-20261226/orch-apple-vision-54779c",
+      "sha": "a75446f6fa2e90c772db393613e22675048d3b8b",
+      "files": 2
+    },
+    {
+      "ref": "codex/recovery-20261226/orch-hypercar-aefcbe",
+      "sha": "6054d998a2a2153211fa951814a9b8493e32f2ce",
+      "files": 1
+    },
+    {
+      "ref": "codex/recovery-20261226/orch-hypercar-amg-v7",
+      "sha": "30edd296dc6f5dd952e25974ba4c393d168eacf7",
+      "files": 1
+    },
+    {
+      "ref": "codex/recovery-20261226/orch-liquid-glass-d0376d",
+      "sha": "04a1139cd66568cf71dc248da2e4464ddc3ab03a",
+      "files": 1
+    },
+    {
+      "ref": "codex/recovery-20261226/orch-psychedelic-4d1286",
+      "sha": "76fd2149223a3260d0db34f75c1d5ac89da3a582",
+      "files": 1
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-gt7-cockpit-pro-23c7d6",
+      "sha": "9dbda299925c78235462959bb747237f70fbd76a",
+      "files": 1
+    },
+    {
+      "ref": "codex/recovery-20261226/orch-supercar-a5cb30",
+      "sha": "63adcde4ef29bbb2fcc93a9f7c1e0f9fe88b2a44",
+      "files": 6
+    },
+    {
+      "ref": "codex/recovery-20261226/dash-gt3-rs-apogee",
+      "sha": "555827fdc0b00b4f88f973eafe17adadf64f97be",
+      "files": 21
+    },
+    {
+      "ref": "codex/recovery-20261226/tools-comfy-tile-seam",
+      "sha": "62151c991d8a353220f6e14cf0b8a66f46c10f07",
+      "files": 2
+    },
+    {
+      "ref": "codex/recovery-20261226/windshield-hud",
+      "sha": "ec480caef544ad6a8a01709767ee49b53338ff9b",
+      "files": 4
+    }
+  ],
+  "source_files_per_dash": {
+    "abyssal_shear_bloom": 19,
+    "aero_plasma_blade": 5,
+    "aero_smoke_tunnel": 56,
+    "amg_mbux_superscreen": 30,
+    "amg_mbux_supersport": 14,
+    "amg_mbux_track_pace": 158,
+    "amg_one_f1": 64,
+    "aperture_nine": 7,
+    "ar_nav_wayfinder": 151,
+    "arc_ladder_cascade": 5,
+    "aurora_veil": 30,
+    "bionic_spaceframe": 50,
+    "bosch_ddu": 6,
+    "chrono_event_horizon": 468,
+    "chrono_multiverse": 40,
+    "cymatic_resonance_field": 11,
+    "dichroic_louvre": 5,
+    "drift_glass": 23,
+    "eva_bio_sync": 8,
+    "f35_helmet_hmd": 6,
+    "fibre_optic_corona": 5,
+    "geodesic_well": 78,
+    "golden_angle": 15,
+    "gt3_rs_apogee": 105,
+    "gt7_cockpit_pro": 15,
+    "gt7_hood_pro": 5,
+    "gt7_modular_tripod": 33,
+    "gtr_nismo_mfd": 105,
+    "hakosuka_s20": 100,
+    "harmonograph_drive": 82,
+    "hopf_fibration": 8,
+    "hyperbolic_tiles": 24,
+    "isochromatic_load_path": 56,
+    "kaleidoscope_mirror": 16,
+    "kinetic_liquid_metal": 23,
+    "lfa_v10_nurburgring": 70,
+    "lightpainter": 52,
+    "liquid_glass": 4,
+    "liquid_morph": 21,
+    "lorenz_butterfly": 11,
+    "lumen_etch": 5,
+    "neural_cyber_synapse": 66,
+    "porsche_analog": 4,
+    "rack_focus": 38,
+    "retro_cyber": 326,
+    "revuelto_corsa": 34,
+    "sapphire_mystery": 7,
+    "shibuya_chromatic_prisma": 21,
+    "sim_input_trace": 38,
+    "sim_pit_wall": 38,
+    "skyline_r34_mfd": 67,
+    "solaris_warp_core": 8,
+    "star_sail_origami": 66,
+    "suminagashi_marble": 15,
+    "tesla_adas": 6,
+    "tread_seismograph": 67,
+    "twin_dial_charm": 33,
+    "valkyrie_lmp1": 15,
+    "vernier_loupe": 28,
+    "vision_petals": 9,
+    "vision_spatial_glass": 8,
+    "windshield_hud": 97,
+    "z_nismo_sport": 91,
+    "amg_mbux_classic": 173,
+    "bugatti_tourbillon": 225,
+    "carplay_island": 178,
+    "faraday_mandala": 76,
+    "glyph_dot_matrix": 551,
+    "koenigsegg_gyro": 65,
+    "mclaren_slim_display": 849,
+    "pagani_horologerie": 161,
+    "rattrapante_sector": 158,
+    "synthwave_outrun": 1761,
+    "t50_floodlit": 165
+  },
+  "source_file_count": 7447,
+  "source_bytes": 161615259,
+  "privacy_exclusions": [],
+  "scope": "Independent WIP preservation, not merged or validated. All 74 original D-drive dash folders remain unchanged; 74 existing private Drive folders mapped separately to cloud task. Selected source docs, scripts and latest modest-size SVG exports only. Larger renders, masters, archived copies and private Drive links remain outside Git. Eleven verified C-drive project folders, linked from D, added in this follow-up."
+}

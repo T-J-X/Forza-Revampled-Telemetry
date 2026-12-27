@@ -1,0 +1,422 @@
+{
+  "Sport-on-alpine_a110": {
+    "levels": {
+      "gear": 8.7,
+      "speed": 12.7,
+      "mph": 7.2,
+      "num6": 3.5,
+      "num7": 3.3,
+      "num9": 4.1,
+      "lapLbl": 3.9,
+      "lap": 7.1,
+      "best": 6.6,
+      "drift": 7.4,
+      "driftLbl": 3.4,
+      "rwd": 3.3,
+      "tripLbl": 4.4,
+      "trip": 7.4,
+      "bar": 7.7,
+      "barLbl": 4.7,
+      "hp": 8,
+      "hpLbl": 5,
+      "tyre": 7.9,
+      "thrLbl": 3.9,
+      "pedal": 4.1,
+      "rpmLbl": 7.2,
+      "logo": 5.2,
+      "bandLive": 5.3,
+      "needle": 8.4
+    },
+    "misses": []
+  },
+  "Sport-off-alpine_a110": {
+    "levels": {
+      "gear": 8.7,
+      "speed": 12.7,
+      "mph": 7.2,
+      "num6": 3.5,
+      "num7": 3.3,
+      "num9": 4.1,
+      "lapLbl": 3.9,
+      "lap": 7.1,
+      "best": 6.6,
+      "drift": 7.4,
+      "driftLbl": 3.4,
+      "rwd": 3.3,
+      "tripLbl": 4.4,
+      "trip": 7.4,
+      "bar": 7.7,
+      "barLbl": 4.7,
+      "hp": 8,
+      "hpLbl": 5,
+      "tyre": 7.9,
+      "thrLbl": 3.9,
+      "pedal": 4.1,
+      "rpmLbl": 7.2,
+      "logo": 5.2,
+      "bandLive": 5.3,
+      "needle": 8.4
+    },
+    "misses": []
+  },
+  "Sport-on-subaru_legacy": {
+    "levels": {
+      "gear": 8.7,
+      "speed": 12.7,
+      "mph": 7.2,
+      "num6": 3.5,
+      "num7": 3.3,
+      "num9": 4.1,
+      "lapLbl": 3.9,
+      "lap": 7.1,
+      "best": 6.6,
+      "drift": 7.4,
+      "driftLbl": 3.4,
+      "rwd": 3.3,
+      "tripLbl": 4.4,
+      "trip": 7.4,
+      "bar": 7.7,
+      "barLbl": 4.7,
+      "hp": 8,
+      "hpLbl": 5,
+      "tyre": 7.9,
+      "thrLbl": 3.9,
+      "pedal": 4.1,
+      "rpmLbl": 7.2,
+      "logo": 5.2,
+      "bandLive": 5.3,
+      "needle": 8.4
+    },
+    "misses": []
+  },
+  "Sport-off-subaru_legacy": {
+    "levels": {
+      "gear": 8.7,
+      "speed": 12.7,
+      "mph": 7.2,
+      "num6": 3.5,
+      "num7": 3.3,
+      "num9": 4.1,
+      "lapLbl": 3.9,
+      "lap": 7.1,
+      "best": 6.6,
+      "drift": 7.4,
+      "driftLbl": 3.4,
+      "rwd": 3.3,
+      "tripLbl": 4.4,
+      "trip": 7.4,
+      "bar": 7.7,
+      "barLbl": 4.7,
+      "hp": 8,
+      "hpLbl": 5,
+      "tyre": 7.9,
+      "thrLbl": 3.9,
+      "pedal": 4.1,
+      "rpmLbl": 7.2,
+      "logo": 5.2,
+      "bandLive": 5.3,
+      "needle": 8.4
+    },
+    "misses": []
+  },
+  "Compact-on-alpine_a110": {
+    "levels": {
+      "gear": 9.9,
+      "speed": 16.5,
+      "mph": 8.9,
+      "num6": 5.6,
+      "num7": 5.8,
+      "bar": 14.5,
+      "barLbl": 6,
+      "hp": 14.6,
+      "hpLbl": 5.8,
+      "logo": 5
+    },
+    "misses": []
+  },
+  "Compact-off-alpine_a110": {
+    "levels": {
+      "gear": 9.9,
+      "speed": 16.5,
+      "mph": 8.9,
+      "num6": 5.6,
+      "num7": 5.8,
+      "bar": 14.5,
+      "barLbl": 6,
+      "hp": 14.6,
+      "hpLbl": 5.8,
+      "logo": 5
+    },
+    "misses": []
+  },
+  "Compact-on-subaru_legacy": {
+    "levels": {
+      "gear": 9.9,
+      "speed": 16.5,
+      "mph": 8.9,
+      "num6": 5.6,
+      "num7": 5.8,
+      "bar": 14.5,
+      "barLbl": 6,
+      "hp": 14.6,
+      "hpLbl": 5.8,
+      "logo": 5
+    },
+    "misses": []
+  },
+  "Compact-off-subaru_legacy": {
+    "levels": {
+      "gear": 9.9,
+      "speed": 16.5,
+      "mph": 8.9,
+      "num6": 5.6,
+      "num7": 5.8,
+      "bar": 14.5,
+      "barLbl": 6,
+      "hp": 14.6,
+      "hpLbl": 5.8,
+      "logo": 5
+    },
+    "misses": []
+  },
+  "Track-on-alpine_a110": {
+    "levels": {
+      "gear": 8.6,
+      "speed": 12.8,
+      "mph": 6.4,
+      "lapLbl": 4.2,
+      "lap": 7.1,
+      "best": 6.5,
+      "drift": 5.7,
+      "driftLbl": 3.6,
+      "bar": 6.8,
+      "barLbl": 4.4,
+      "hp": 5.8,
+      "hpLbl": 6,
+      "tyre": 7.4,
+      "logo": 3.6,
+      "mark1": 5.2,
+      "mark2": 6.4,
+      "mark3": 6.2,
+      "mark4": 6,
+      "mark5": 7.1,
+      "mark6": 6.5,
+      "mark7": 5.4,
+      "mark8": 6.7,
+      "mark9": 3.2,
+      "green": 1.5,
+      "red": 1.4,
+      "blue": 1.6
+    },
+    "misses": [
+      "green",
+      "red",
+      "blue"
+    ]
+  },
+  "Track-off-alpine_a110": {
+    "levels": {
+      "gear": 8.6,
+      "speed": 12.8,
+      "mph": 6.4,
+      "lapLbl": 4.2,
+      "lap": 7.1,
+      "best": 6.5,
+      "drift": 5.7,
+      "driftLbl": 3.6,
+      "bar": 6.8,
+      "barLbl": 4.4,
+      "hp": 5.8,
+      "hpLbl": 6,
+      "tyre": 7.4,
+      "logo": 3.6,
+      "mark1": 5.2,
+      "mark2": 6.4,
+      "mark3": 6.2,
+      "mark4": 6,
+      "mark5": 7.1,
+      "mark6": 6.5,
+      "mark7": 5.4,
+      "mark8": 6.7,
+      "mark9": 3.2,
+      "green": 1.4,
+      "red": 1.3,
+      "blue": 1.4
+    },
+    "misses": [
+      "green",
+      "red",
+      "blue"
+    ]
+  },
+  "Track-on-subaru_legacy": {
+    "levels": {
+      "gear": 8.6,
+      "speed": 12.8,
+      "mph": 6.4,
+      "lapLbl": 4.2,
+      "lap": 7.1,
+      "best": 6.5,
+      "drift": 5.7,
+      "driftLbl": 3.6,
+      "bar": 6.8,
+      "barLbl": 4.4,
+      "hp": 5.8,
+      "hpLbl": 6,
+      "tyre": 7.4,
+      "logo": 3.6,
+      "mark1": 5.2,
+      "mark2": 6.4,
+      "mark3": 6.2,
+      "mark4": 6,
+      "mark5": 7.1,
+      "mark6": 6.5,
+      "mark7": 5.4,
+      "mark8": 6.7,
+      "mark9": 3.2,
+      "green": 1.5,
+      "red": 1.4,
+      "blue": 1.6
+    },
+    "misses": [
+      "green",
+      "red",
+      "blue"
+    ]
+  },
+  "Track-off-subaru_legacy": {
+    "levels": {
+      "gear": 8.6,
+      "speed": 12.8,
+      "mph": 6.4,
+      "lapLbl": 4.2,
+      "lap": 7.1,
+      "best": 6.5,
+      "drift": 5.7,
+      "driftLbl": 3.6,
+      "bar": 6.8,
+      "barLbl": 4.4,
+      "hp": 5.8,
+      "hpLbl": 6,
+      "tyre": 7.4,
+      "logo": 3.6,
+      "mark1": 5.2,
+      "mark2": 6.4,
+      "mark3": 6.2,
+      "mark4": 6,
+      "mark5": 7.1,
+      "mark6": 6.5,
+      "mark7": 5.4,
+      "mark8": 6.7,
+      "mark9": 3.2,
+      "green": 1.4,
+      "red": 1.4,
+      "blue": 1.4
+    },
+    "misses": [
+      "green",
+      "red",
+      "blue"
+    ]
+  },
+  "Folded-on-alpine_a110": {
+    "levels": {
+      "gear": 11.7,
+      "speed": 9.2,
+      "mph": 6.3,
+      "logo": 4.8,
+      "mark1": 4.2,
+      "mark2": 5.1,
+      "mark3": 5.1,
+      "mark4": 5.6,
+      "mark5": 7,
+      "mark6": 5.6,
+      "mark7": 4.2,
+      "mark8": 5.8,
+      "mark9": 3,
+      "green": 1.8,
+      "red": 2.1,
+      "blue": 1.6
+    },
+    "misses": [
+      "green",
+      "red",
+      "blue"
+    ]
+  },
+  "Folded-off-alpine_a110": {
+    "levels": {
+      "gear": 11.8,
+      "speed": 9.6,
+      "mph": 7,
+      "logo": 4.8,
+      "mark1": 4.2,
+      "mark2": 5.1,
+      "mark3": 5.1,
+      "mark4": 5.6,
+      "mark5": 7,
+      "mark6": 5.6,
+      "mark7": 4.2,
+      "mark8": 5.8,
+      "mark9": 3,
+      "green": 1.8,
+      "red": 2.1,
+      "blue": 1.5
+    },
+    "misses": [
+      "green",
+      "red",
+      "blue"
+    ]
+  },
+  "Folded-on-subaru_legacy": {
+    "levels": {
+      "gear": 11.7,
+      "speed": 9.2,
+      "mph": 6.3,
+      "logo": 4.8,
+      "mark1": 4.2,
+      "mark2": 5.1,
+      "mark3": 5.1,
+      "mark4": 5.6,
+      "mark5": 7,
+      "mark6": 5.6,
+      "mark7": 4.2,
+      "mark8": 5.8,
+      "mark9": 3,
+      "green": 1.8,
+      "red": 2.1,
+      "blue": 1.6
+    },
+    "misses": [
+      "green",
+      "red",
+      "blue"
+    ]
+  },
+  "Folded-off-subaru_legacy": {
+    "levels": {
+      "gear": 11.8,
+      "speed": 9.6,
+      "mph": 7.1,
+      "logo": 4.8,
+      "mark1": 4.2,
+      "mark2": 5.1,
+      "mark3": 5.1,
+      "mark4": 5.6,
+      "mark5": 7,
+      "mark6": 5.6,
+      "mark7": 4.2,
+      "mark8": 5.8,
+      "mark9": 3,
+      "green": 1.8,
+      "red": 2.1,
+      "blue": 1.5
+    },
+    "misses": [
+      "green",
+      "red",
+      "blue"
+    ]
+  }
+}

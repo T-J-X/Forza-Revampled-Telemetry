@@ -25,6 +25,10 @@ struct Params {
     opacity: f32,
     bloom_on: f32,
     origin: vec2<f32>,
+    // Smallest valid source UV: 0 except for the backdrop's mips, which hold only a region round
+    // the glass (renderer.rs `backdrop_mips`).
+    src_min: vec2<f32>,
+    pad: vec2<f32>,
 };
 
 @group(0) @binding(0) var<uniform> pp: Params;
@@ -39,7 +43,7 @@ fn vs_full(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
 }
 
 fn tap(uv: vec2<f32>) -> vec4<f32> {
-    return textureSampleLevel(src, samp, clamp(uv, vec2<f32>(0.0), pp.src_max), pp.src_lod);
+    return textureSampleLevel(src, samp, clamp(uv, pp.src_min, pp.src_max), pp.src_lod);
 }
 
 // Dual-filter downsample: centre plus four diagonal half-texel taps.

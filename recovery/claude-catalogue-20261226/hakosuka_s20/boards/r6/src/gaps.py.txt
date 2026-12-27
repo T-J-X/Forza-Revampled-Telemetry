@@ -1,0 +1,12 @@
+# distances between parts, and round the limiter lamp, from the drawn layers
+import numpy as np, math
+from PIL import Image
+Image.MAX_IMAGE_PIXELS=None
+JX,JY,JR=1661,1893,17.5
+a=np.asarray(Image.open('layers/02_cruise.face.png').convert('RGBA'))[1640:1990,1440:1790,3]>96
+yy,xx=np.nonzero(a); d=np.hypot(xx+1440.5-JX,yy+1640.5-JY); i=d.argmin(); print('limiter lamp, collar to the nearest print, tick or lamp: %.1f px'%(d[i]-JR))
+C=[('rev counter',1610,1815,251),('speedometer',2230,1815,251),('AMP',1280,1729,80),('OIL',1280,1901,80),('TEMP',2560,1729,80),('FUEL',2560,1901,80)]
+g=[(math.hypot(x-X,y-Y)-r-R,n,m) for i,(n,x,y,r) in enumerate(C) for m,X,Y,R in C[i+1:]]
+for cx,cy,w,h,k in ((1920,1795,98,218,'gear slot'),(1920,2028,230,17,'logo')):
+    g+=[(math.hypot(max(abs(x-cx)-w/2,0),max(abs(y-cy)-h/2,0))-r,n,k) for n,x,y,r in C]
+g.append((2028-8.5-(1795+109),'gear slot','logo')); print('gaps between parts, smallest first: '+', '.join('%.1f px %s to %s'%t for t in sorted(g)[:7]))

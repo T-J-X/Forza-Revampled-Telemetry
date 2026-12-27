@@ -1,0 +1,94 @@
+{
+  "file": "DriftGlass-Carbon.blend",
+  "sha256": "67e4efe5a8eaff3167600d46fd9de4037a36a6825d9f9838ca0d765812e724ef",
+  "scenes": [
+    {
+      "name": "01   /   Carbon   /   0 degrees",
+      "meshes": 40,
+      "faces": 567408,
+      "lights": 0,
+      "resolution": [
+        2880,
+        5760
+      ],
+      "samples": 320,
+      "source": "cf5364bfff9f9dd0e818f0beef86e3f685a2340e990d37e97a8b9a69e77b660e"
+    },
+    {
+      "name": "02   /   Carbon   /   -38 degrees",
+      "meshes": 40,
+      "faces": 567408,
+      "lights": 0,
+      "resolution": [
+        2880,
+        5760
+      ],
+      "samples": 320,
+      "source": "cf5364bfff9f9dd0e818f0beef86e3f685a2340e990d37e97a8b9a69e77b660e"
+    },
+    {
+      "name": "03   /   Carbon   /   -75 degrees",
+      "meshes": 40,
+      "faces": 567408,
+      "lights": 0,
+      "resolution": [
+        2880,
+        5760
+      ],
+      "samples": 320,
+      "source": "cf5364bfff9f9dd0e818f0beef86e3f685a2340e990d37e97a8b9a69e77b660e"
+    }
+  ],
+  "pictures": {
+    "01   /   5K   /   -38 degrees": {
+      "sha256": "cd2f69f54cbb2ce8f7cac3f7e2863a07574f1c6976204f5b38c820695b9f01eb",
+      "dimensions": [
+        2880,
+        5760
+      ]
+    },
+    "02   /   5K   /   0 degrees": {
+      "sha256": "217dc51ac33aaf334eaebbec4c14c8bacf3969db5292671bd749127bc26e2cc4",
+      "dimensions": [
+        2880,
+        5760
+      ]
+    },
+    "03   /   5K   /   -75 degrees": {
+      "sha256": "9238c82fff63c65770622b4cb0cacab3faf9cbed4042b7bcebae964a95aede2d",
+      "dimensions": [
+        2880,
+        5760
+      ]
+    },
+    "04   /   Display   /   0 degrees": {
+      "sha256": "6877c8864203894fd3833943d3dae020933bd4cfc2dc98c57c493036995a9fc6",
+      "dimensions": [
+        240,
+        480
+      ]
+    },
+    "05   /   Display   /   -38 degrees": {
+      "sha256": "6c7f5f633a61f43b977753dee0e8fe1fef1366b1c7a6afb7f0b4e47b2515d6a3",
+      "dimensions": [
+        240,
+        480
+      ]
+    },
+    "06   /   Display   /   -75 degrees": {
+      "sha256": "bc9a69355b6611061ec1ebddc73973d44516ca3d29cb6d9f5f1e67f5b7740c9d",
+      "dimensions": [
+        240,
+        480
+      ]
+    },
+    "07   /   Display comparison": {
+      "sha256": "67a1dbf119fea09303f3e042470f6d0bc1db7dcb6c6745c27c95c823c333fe86",
+      "dimensions": [
+        860,
+        618
+      ]
+    }
+  },
+  "loose_images": []
+}

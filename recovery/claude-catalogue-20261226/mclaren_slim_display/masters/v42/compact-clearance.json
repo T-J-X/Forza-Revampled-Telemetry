@@ -1,0 +1,87 @@
+[
+ {
+  "panel": "compact",
+  "file": "compact_cruise.png",
+  "clear": 7.0,
+  "pt": [
+   -56,
+   257
+  ],
+  "bounds": [
+   -565,
+   -251,
+   575,
+   258
+  ],
+  "out": 0,
+  "active": 96292
+ },
+ {
+  "panel": "compact",
+  "file": "compact_idle.png",
+  "clear": 7.0,
+  "pt": [
+   -56,
+   257
+  ],
+  "bounds": [
+   -565,
+   -251,
+   575,
+   258
+  ],
+  "out": 0,
+  "active": 87546
+ },
+ {
+  "panel": "compact",
+  "file": "compact_limiter.png",
+  "clear": 7.0,
+  "pt": [
+   -56,
+   257
+  ],
+  "bounds": [
+   -565,
+   -251,
+   575,
+   258
+  ],
+  "out": 0,
+  "active": 97214
+ },
+ {
+  "panel": "compact",
+  "file": "compact_limiter_off.png",
+  "clear": 7.0,
+  "pt": [
+   -56,
+   257
+  ],
+  "bounds": [
+   -565,
+   -251,
+   575,
+   258
+  ],
+  "out": 0,
+  "active": 96961
+ },
+ {
+  "panel": "compact",
+  "file": "compact_shift.png",
+  "clear": 7.0,
+  "pt": [
+   -56,
+   257
+  ],
+  "bounds": [
+   -565,
+   -251,
+   575,
+   258
+  ],
+  "out": 0,
+  "active": 96643
+ }
+]

@@ -1,6 +1,28 @@
 {
   "version": 1,
   "doc": "Logo sources for asset-forge (data, not code). source=commons: downloaded from the url and kept as SVG; source=remade: a wordmark set in an OFL face from assets/fonts and outlined to SVG. Trademarks belong to their owners and are used only to identify the car. mono: auto | silhouette | knockout.",
+  "own": {
+    "doc": "TJX's own logo, supplied by hand (assets/logos/own/, taken from TJX's film). Its entry and alias go into assets/logos/logos.json as they are.",
+    "logos": {
+      "TJX": {
+        "aspect": 2.424,
+        "dial": "own/tjx_dial.png",
+        "full": "own/tjx_full.png",
+        "kind": "wordmark",
+        "licence": "TJX's own",
+        "mono": "own/tjx_mono.png",
+        "mono_mode": "silhouette",
+        "name": "TJX",
+        "own_colour": true,
+        "remade": false,
+        "source": "TJX's film",
+        "svg": "own/tjx.svg"
+      }
+    },
+    "aliases": {
+      "TJX": "TJX"
+    }
+  },
   "logos": [
     {
       "key": "ACURA",

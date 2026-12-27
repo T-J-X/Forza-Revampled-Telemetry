@@ -30,3 +30,4 @@ image = { version = "0.25", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 fh6-gpu = { path = "../fh6-gpu" }
+wgpu = { workspace = true, features = ["noop"] }

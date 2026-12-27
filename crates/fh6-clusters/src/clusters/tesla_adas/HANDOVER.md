@@ -370,3 +370,40 @@ File `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · TeslaAdas` `b568ed3f-64
 | hood 2 cruise | `347e5ae2-9e0b-80b1-8009-0356855632f5` |
 | hood 3 redline | `347e5ae2-9e0b-80b1-8009-03568907d954` |
 | hood 4 drift-braking | `347e5ae2-9e0b-80b1-8009-03568caa256e` |
+
+## Car-aware revs adoption (2026-12-15)
+
+Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shipped dashes adopt car-aware revs, merged at 8cf4f0a3). The dash's marks now follow `Signals::shift_rpm`, `limiter_rpm`, `on_limiter`, `top_gear` and `no_shift_cue` (the rev-limiter spec, `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`); the form is unchanged (the golden rule: no device the reference lacks).
+
+- The shift line uses `ShiftLights::update_split` with the tokens' 120 rpm hysteresis: the steady shift lamp from `sig.shift_rpm`, the strobe only on `sig.on_limiter`, nothing of the shift under `no_shift_cue`; the limiter cue and the hero gear's pulse key on the limiter itself. The power scale still resets on a new `max_rpm` (an engine change).
+- Form unchanged. Goldens rewritten on lavapipe: `TeslaAdas_03_redline_strobe`, `TeslaAdas_hood_03_redline_strobe` (the line's colour on the limiter is now the S5 shift lamp). Crop pairs: `D:\FH6\dashes\tesla_adas\review\revs-adopt\`.
+- Owed (spec 6.x form items, not done): the gear pill's retirement.
+- Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
+- Owed, not done in this pass: the Penpot before/after board (step 2 of the Project Lead's order) and Lead · Design's R0 on the adopted dash; the six-lead review panel did not run on this change. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
+- The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
+
+## Limiter style (2026-12-22)
+
+Branch `claude/limiter-style` (the coordinator's order; Lead · Design's C1). The shift line takes the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at the full shift-lamp level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished:** it can only be reached by editing `config.json` (the OSD offers Strobe and Breath), and in Steady it looks the same at the shift point and on the limiter. The Project Lead split the work on 2026-12-22 (07:14 UTC): this part is the setting only; the limiter's new look comes in part 2, with its board, Lead · Design's R0 and this dash's change panel. This part goes without an R0 only if every held limiter frame in Strobe and Breath equals `main`'s.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
+
+- **Shift:** all 16 lamps and the light under the car in the shift lamp, steady, as before. **Limiter:** 14 lamps and that light turn red on the same frame and hold; in the last two, over the gear, a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
+- **What flashes:** the two white cores, 38 x 20 px each, light included, 1,296 px together. Lit against dark they read 8.1:1 at the glance gate, and 3.7:1 against the red beside them. The red is 0.60 of the alarm red and reads 3.2:1 on its ground at the glance.
+- **Flash audit, 192 frames at 60 Hz:** 3,394 px on the held limiter, against 18,956 before. In bounces of 3, 5 and 8% it is 3,090, 3,173 and 3,350 px, against 18,655, 18,735 and 18,915. All but the two cores is the traffic, the lane marks and the rolling figures, as before; Breath and Steady show only those (2,537 px). The 5% bounce and the fall from the limiter keep their old no from them.
+- **Light of the whole frame:** rest 34.7k, build-up 38.4k, shift 42.6k, limiter 33.8k lit and 33.2k dark. The shift is the brightest.
+- **Glance gate:** gear 18.8:1 at the shift and on the limiter, speed 13.9:1.
+- **GPU at 3840x2160**, release build, whole card, highest of three runs: idle 0.087, cruise 0.232, redline 0.322, drift 0.357, held shift 0.325, held limiter 0.323 ms; hood at most 0.437; 60-frame sequence p50 0.319, p99 0.328 ms. Limit 0.5 ms.
+- **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.
+- **Frames:** the final code in `D:\FH6\archive\limiter-look\_strips_b\TeslaAdas\` (stills, `revs_motion`), audits beside it in `_audit\`; the reviewed ones, with `_breath`, `_steady` and `_frames.png` as one sheet, in `D:\FH6\archive\limiter-look\TeslaAdas\`.
+- **Goldens:** drawn again on lavapipe from `2649660e`, with Lead · Design's yes (22 December 2026, 22:55 UTC): `TeslaAdas_03_redline_strobe` and `TeslaAdas_hood_03_redline_strobe`, the other pictures unchanged.
+
+## Change panel: limiter look
+
+Change panel for PR 231 (limiter look) on ad94828e, 2026-12-22: three seats once for all five strips (hmi-design-director, hmi-ux-lead, rust-systems-lead), no separate checker (the Project Lead's rule for a change); orch-motorsport opened the evidence of each finding. A blind reader named 25 mixed pictures: every state of this dash named right. Answers and findings: `D:\FH6\orchestrators\reviewers\limiter-style\panel\strips\ANSWER.md`.
+
+- **Fixed before the merge:** the red of the pills is 0.60 of the alarm red instead of 0.45, the light under the car stays at 0.45 (row 7); the two white cores stand on black (0.92) while the limiter holds, so that they show over a bright bonnet in the hood view too (row 4); in the top gear no stage light comes on for two frames after the limiter (row 2); the test asks every pill in every phase (row 5); the pages say that the cores are the two pills nearest the gear (row 6). Commit 1e5158a1.
+- **Lead · Design on the three questions** (22:55 UTC): yes to a share of the red for each dash; yes to the Valkyrie's lamps in the family's colours on every car; the Valkyrie's weaker build-up and the steady sign at the gear come first on its next board.
+- **Reported, for the next board:** rows 12, 13 and 15 to 17, now in `TASK.md`.

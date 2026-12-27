@@ -4,7 +4,8 @@
 //! - Hard hide, complete on the very next frame: `IsRaceOn == 0` (menus, pause), a stale
 //!   stream (no packet for 250 ms), or Forza not being the foreground window.
 //! - Soft hide, a ~120 ms fade-out: only while still racing, when the user hides the overlay.
-//! - Show: a ~120 ms fade-in.
+//! - Show: a ~120 ms fade-in, unless the dash blocker is drawn: then the first visible frame is
+//!   already at full opacity, because the factory needles would show through a fading plate.
 //! - Live preview (the OSD live dyno) lifts the race-off and stale rules so the dash animates
 //!   while the game is paused, but never the foreground rule.
 //! - Bypass (`--demo`, `--bench-seconds`, for testing) keeps the dash visible regardless.
@@ -28,6 +29,8 @@ pub struct VisibilityInputs {
     pub live_preview: bool,
     /// Test modes (`--demo`, `--bench-seconds`): ignore every gate above.
     pub bypass: bool,
+    /// The dash blocker covers the factory dials this frame: show at full opacity at once.
+    pub covers_dials: bool,
 }
 
 /// Why the dash is hidden, for logs and the stats line.
@@ -104,7 +107,8 @@ impl VisibilityController {
 
         let hidden_because = (inputs.user_hidden && !inputs.bypass).then_some(HideReason::User);
         let target = if hidden_because.is_some() { 0.0 } else { 1.0 };
-        let step = if self.fade.is_zero() {
+        let showing = target > self.opacity;
+        let step = if self.fade.is_zero() || (showing && inputs.covers_dials) {
             1.0
         } else {
             (dt.as_secs_f32() / self.fade.as_secs_f32()).clamp(0.0, 1.0)
@@ -136,6 +140,7 @@ mod tests {
             user_hidden: false,
             live_preview: false,
             bypass: false,
+            covers_dials: false,
         }
     }
 
@@ -158,6 +163,26 @@ mod tests {
         }
         // 120 ms at 60 Hz is 7.2 frames.
         assert!((7..=9).contains(&frames), "took {frames} frames");
+    }
+
+    #[test]
+    fn a_plate_over_the_dials_shows_at_full_opacity_on_the_first_frame() {
+        let mut ctl = VisibilityController::default();
+        let plate = VisibilityInputs {
+            covers_dials: true,
+            ..racing()
+        };
+        let first = ctl.update(plate, FRAME);
+        assert_eq!(first.opacity, 1.0, "no factory needle shows through a fading plate");
+        assert!(!first.animating);
+        // The driver's own hide still fades, and showing again snaps back.
+        let hide = VisibilityInputs {
+            user_hidden: true,
+            ..plate
+        };
+        let v = ctl.update(hide, FRAME);
+        assert!(v.opacity > 0.0 && v.opacity < 1.0, "soft fade, got {}", v.opacity);
+        assert_eq!(ctl.update(plate, FRAME).opacity, 1.0);
     }
 
     #[test]

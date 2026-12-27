@@ -1,0 +1,16 @@
+{
+  "result": {
+    "id": "270fe0da-cd70-80ca-8009-23bb53511407",
+    "n": 10,
+    "name": "Glyph R8 · Amber · 09 Power off",
+    "x": 3990,
+    "y": 41000,
+    "changed": [
+      "03   Power and torque key",
+      "08   Drive wheels",
+      "10   Brake row",
+      "11   Printed scale"
+    ]
+  },
+  "log": ""
+}

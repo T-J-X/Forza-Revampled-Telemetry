@@ -1,0 +1,254 @@
+[
+ {
+  "key": "yellow_01_rest",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 01 Rest",
+  "id": "270fe0da-cd70-80ca-8009-23b98ab8ce96",
+  "n": 10,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "b25468f756ecaa947056a4bf678c60be524ae762374c65e296e3d024f71391f5"
+ },
+ {
+  "key": "yellow_02_mid_cruise",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 02 Cruise",
+  "id": "270fe0da-cd70-80ca-8009-23b9c49fa100",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "2d056b2849db4f412161a7920cc505e584b3b661eca1f2c252e325ea3d95e7fa"
+ },
+ {
+  "key": "yellow_03_build_up",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 03 Acceleration",
+  "id": "270fe0da-cd70-80ca-8009-23b9d9fd6587",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "d5d09286b51ebde77f43314e391fedaba8b61ee53c3d1cf46bdc9002109e2628"
+ },
+ {
+  "key": "yellow_03b_last_before",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 03b Below shift",
+  "id": "270fe0da-cd70-80ca-8009-23b9efd85466",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "02d839711a75ca47f9efc6acca70d7abff4557419caa8f644b2d88c465b9231d"
+ },
+ {
+  "key": "yellow_04_shift",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 04 Shift",
+  "id": "270fe0da-cd70-80ca-8009-23ba0477702b",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "eef80062a6a1706c3d0f2042625ba3e97469839aa81df00abaffe02e148c3a94"
+ },
+ {
+  "key": "yellow_05_limiter",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 05 Limiter on",
+  "id": "270fe0da-cd70-80ca-8009-23ba193551bd",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "3751b64d1d4d9ae0a9db965d60fae35f57a9ff4efedefb998a3972ca21250bbe"
+ },
+ {
+  "key": "yellow_05b_limiter_off",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 05b Limiter off",
+  "id": "270fe0da-cd70-80ca-8009-23ba2e27fdc9",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "0d08b2e26619d68e0379c064dfb4586b3ab221b9b66d250b5d465a50ddd07931"
+ },
+ {
+  "key": "yellow_06_drift",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 06 Braking",
+  "id": "270fe0da-cd70-80ca-8009-23ba445cb12f",
+  "n": 10,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "b47108c3418862c95ec096db143d5d3ee11f5fb4b3b7c6ca23a502b8c98f58ab"
+ },
+ {
+  "key": "yellow_07_eighth",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 07 Eighth",
+  "id": "270fe0da-cd70-80ca-8009-23ba5be9afd3",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "0d802dbd9b5867078b2afb8f85088734f0760321affef9283a6d045f5a27e6d9"
+ },
+ {
+  "key": "yellow_08_no_cue",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 08 No cue",
+  "id": "270fe0da-cd70-80ca-8009-23ba6eb5cb3e",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "a52c41dca40b904dc0734531899de8d25c92446ccb2bb5b6eb3985c5a437f1e6"
+ },
+ {
+  "key": "yellow_09_unlit",
+  "title": "Glyph R8 \u00b7 Yellow \u00b7 09 Power off",
+  "id": "270fe0da-cd70-80ca-8009-23ba8124c433",
+  "n": 10,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "749d8f7369916783d8a4c66fb90691e3f8c78ff160a04079ee7f2ee605560fd6"
+ },
+ {
+  "key": "amber_01_rest",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 01 Rest",
+  "id": "270fe0da-cd70-80ca-8009-23ba944d3960",
+  "n": 10,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "0fe729ea10b3fb43744baa5521eb1255ed0ab347c3bf1d6261925c6b6f413cad"
+ },
+ {
+  "key": "amber_02_mid_cruise",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 02 Cruise",
+  "id": "270fe0da-cd70-80ca-8009-23baa7f69eb0",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "9e0279d899d3fba46490be7c9227a6e45cf6a584d9efd0f4b86bcc8eac968fbf"
+ },
+ {
+  "key": "amber_03_build_up",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 03 Acceleration",
+  "id": "270fe0da-cd70-80ca-8009-23babab509bf",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "0ea47de14c7339c2c201d8695d5237af88dfcdb3fe466439f22a186dbed2e0f4"
+ },
+ {
+  "key": "amber_03b_last_before",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 03b Below shift",
+  "id": "270fe0da-cd70-80ca-8009-23bacd7c58a6",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "8069d194d562207a03af35c97752092399b95402ba3e2e16e94aaa620b1db0ce"
+ },
+ {
+  "key": "amber_04_shift",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 04 Shift",
+  "id": "270fe0da-cd70-80ca-8009-23bae1e699fe",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "baf492f6595b57272d5fe1b51edd416d30a50546f936fc8a8b995329ef419650"
+ },
+ {
+  "key": "amber_05_limiter",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 05 Limiter on",
+  "id": "270fe0da-cd70-80ca-8009-23baf6384ec3",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "a5b277f411c7f6763cf4b6873ed061d580e418c692eed228c5eaf438c5a862be"
+ },
+ {
+  "key": "amber_05b_limiter_off",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 05b Limiter off",
+  "id": "270fe0da-cd70-80ca-8009-23bb08d548e4",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "92dc8f5f91390c6f4d81f330c5c6223411b6cb184d8a98cb9c46812863fb0235"
+ },
+ {
+  "key": "amber_06_drift",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 06 Braking",
+  "id": "270fe0da-cd70-80ca-8009-23bb1ab97317",
+  "n": 10,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "119a8c9c349007c984b2351db0722e668248a8b6304d895b27547a0832ae1334"
+ },
+ {
+  "key": "amber_07_eighth",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 07 Eighth",
+  "id": "270fe0da-cd70-80ca-8009-23bb2df9aff4",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "1c4498e18bf58e7136e2232e273210c1c2c8ca25b6a8fd5e27b1ce980165206d"
+ },
+ {
+  "key": "amber_08_no_cue",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 08 No cue",
+  "id": "270fe0da-cd70-80ca-8009-23bb4100c9a5",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "5eb3a7cdff40ebe476bb249ab938cccc72cf204ed27a8d59b8437d9601780e50"
+ },
+ {
+  "key": "amber_09_unlit",
+  "title": "Glyph R8 \u00b7 Amber \u00b7 09 Power off",
+  "id": "270fe0da-cd70-80ca-8009-23bb53511407",
+  "n": 10,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "11e217505ddb0d79c0f8dbacf9468d1946353460c0bf1cb4b68abdd8a8309e7d"
+ },
+ {
+  "key": "review_00",
+  "title": "Glyph R8 \u00b7 Pull \u00b7 Frame 00 \u00b7 0 mph",
+  "id": "270fe0da-cd70-80ca-8009-23bb650f039c",
+  "n": 10,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "0fabc3847fcb72c01cb18b8a893cecad47a547fd730eb2298f9916f074b6850a"
+ },
+ {
+  "key": "review_18",
+  "title": "Glyph R8 \u00b7 Pull \u00b7 Frame 18 \u00b7 59 mph",
+  "id": "270fe0da-cd70-80ca-8009-23bb77930e64",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "3ba36af0664539ddd2bff97d90309fd4c21b47587cc48b3f837e9df236d8b276"
+ },
+ {
+  "key": "review_22",
+  "title": "Glyph R8 \u00b7 Pull \u00b7 Frame 22 \u00b7 75 mph",
+  "id": "270fe0da-cd70-80ca-8009-23bb8b63a2e7",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "42e4a1bb612c6fdc887bc93c9e2c61a234d9800e3e0940c47883c415d431ae2b"
+ },
+ {
+  "key": "review_44",
+  "title": "Glyph R8 \u00b7 Pull \u00b7 Frame 44 \u00b7 93 mph",
+  "id": "270fe0da-cd70-80ca-8009-23bb9e628448",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "d2ce95f1aca18f3603cf807e7264c29c910cd99d192daa8fc2ee34801f315dee"
+ },
+ {
+  "key": "review_45",
+  "title": "Glyph R8 \u00b7 Pull \u00b7 Frame 45 \u00b7 93 mph",
+  "id": "270fe0da-cd70-80ca-8009-23bbb14ae250",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "5abfcb5a437f87caf6aadd905e45f4cbeb3ec82c987cfd926aba2c55f6c5c4ce"
+ },
+ {
+  "key": "review_59",
+  "title": "Glyph R8 \u00b7 Pull \u00b7 Frame 59 \u00b7 103 mph",
+  "id": "270fe0da-cd70-80ca-8009-23bbc4081917",
+  "n": 11,
+  "mismatch": 0,
+  "maxdiff": 0,
+  "sha256": "6c6786c84dad0a2a4629a2d721e93ca86531f5aafe37ee3e0acf6ce4d7fc3f40"
+ }
+]

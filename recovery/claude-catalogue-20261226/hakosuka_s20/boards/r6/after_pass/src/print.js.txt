@@ -1,0 +1,29 @@
+// The period print: figures traced from ref_20 (see NOTES.md), placed by their nearest edge as on the car.
+const fs=require('fs');
+const G=JSON.parse(fs.readFileSync(__dirname+'/digits.json','utf8'));
+const F2=v=>(+v).toFixed(2), rad=d=>d*Math.PI/180, pol=(cx,cy,r,a)=>[cx+r*Math.sin(rad(a)),cy-r*Math.cos(rad(a))];
+function parse(d){ // -> list of closed polylines (glyph units)
+  const t=d.match(/[MLCZ]|-?\d+(?:\.\d+)?/g); const out=[]; let i=0,c=null,p=[0,0];
+  const n=()=>parseFloat(t[i++]);
+  while(i<t.length){const k=t[i++]; if(k==='M'){c=[];p=[n(),n()];c.push(p);} else if(k==='L'){p=[n(),n()];c.push(p);}
+    else if(k==='C'){const a=[n(),n()],b=[n(),n()],e=[n(),n()];for(let j=1;j<=10;j++){const u=j/10,v=1-u;c.push([0,1].map(q=>v*v*v*p[q]+3*v*v*u*a[q]+3*v*u*u*b[q]+u*u*u*e[q]));}p=e;}
+    else if(k==='Z'){out.push(c);c=null;}}
+  return out;}
+// capitals of the dial, read off ref_20 at 5x (100 = cap height)
+Object.assign(G,{
+ R:{w:50,x0:0,d:'M0,0L30,0C43,0 48,9 48,24C48,38 44,45 36,47L50,100L38.8,100L24.5,48L10.5,48L10.5,100L0,100ZM10.5,6.3L27,6.3C35,6.3 37,12 37,23.5C37,35 34.5,40.5 26.5,40.5L10.5,40.5Z'},
+ P:{w:48,x0:0,d:'M0,0L30,0C43,0 48,9 48,24C48,39 43,48 30,48L10.8,48L10.8,100L0,100ZM10.8,6.3L27,6.3C35,6.3 37,12 37,23.5C37,35 34.5,40.5 26.5,40.5L10.8,40.5Z'},
+ M:{w:68.8,x0:0,d:'M0,1.2L9.2,1.2L33.6,83.5L59.6,1.2L68.8,1.2L68.8,100L57.2,100L57.2,36L37.5,100L26.2,100L7,34L7,100L0,100Z'},
+ H:{w:48,x0:0,d:'M0,0L10.5,0L10.5,44L37.5,44L37.5,0L48,0L48,100L37.5,100L37.5,51L10.5,51L10.5,100L0,100Z'},
+ X:{w:50,x0:0,d:'M0,0L12,0L26.5,39L42,0L49.5,0L30.3,48.5L50,100L38,100L22.8,60L7,100L-.5,100L19,51Z'}});
+for(const k in G) G[k].poly=parse(G[k].d);
+const GAP={2:17,3:16,4:14,5:15,6:16,7:13,8:14,9:14,0:16};
+function layout(s){ let x=0; const g=[]; for(let i=0;i<s.length;i++){const c=s[i]; g.push([c,x-G[c].x0]); x+=G[c].w; if(i<s.length-1) x+= c==='1'?(s.length===2?25:15):(GAP[c]??17); } return {g,w:x}; }
+// outline points of a numeral of height h centred on (x,y)
+function points(s,x,y,h){ const l=layout(s),k=h/100,o=[]; for(const [c,gx] of l.g) for(const p of G[c].poly) o.push(p.map(q=>[x+(q[0]+gx-l.w/2)*k, y+(q[1]-50.5)*k])); return o; }
+// centre distance at which the nearest outline point (stroke included) stands `edge` from the pivot
+function hang(s,a,h,edge,w=0){ let lo=edge,hi=edge+3*h; for(let i=0;i<40;i++){const m=(lo+hi)/2,[x,y]=pol(0,0,m,a); let d=1e9; for(const c of points(s,x,y,h)) for(const p of c) d=Math.min(d,Math.hypot(p[0],p[1])); if(d-w/2<edge) lo=m; else hi=m;} const [x,y]=pol(0,0,hi,a); let far=0; for(const c of points(s,x,y,h)) for(const p of c) far=Math.max(far,Math.hypot(p[0],p[1])); return {r:hi,far:far+w/2}; }
+function numeral(s,x,y,h,fill,w=0){ const l=layout(s),k=h/100; let o=''; for(const [c,gx] of l.g) o+=`<path transform="translate(${F2(x+(gx-l.w/2)*k)},${F2(y-50.5*k)}) scale(${k.toFixed(4)})" d="${G[c].d}"/>`; return `<g fill="${fill}" fill-rule="evenodd"${w?` stroke="${fill}" stroke-width="${F2(w/k)}" stroke-linejoin="miter"`:''}>${o}</g>`; }
+const enc=l=>{const s=l<=0.0031308?12.92*l:1.055*Math.pow(l,1/2.4)-0.055; return Math.round(255*Math.min(1,Math.max(0,s)));};
+const grey=l=>{const v=enc(l).toString(16).padStart(2,'0');return '#'+v+v+v;};
+module.exports={G,F2,rad,pol,layout,points,hang,numeral,enc,grey};

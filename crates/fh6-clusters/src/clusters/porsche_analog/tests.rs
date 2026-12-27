@@ -190,15 +190,15 @@ fn the_gear_window_sits_in_the_dead_zone_clear_of_the_hub_and_the_scale() {
         let off = shortest_turn(scale.dead_centre(), (c - g.tach).y.atan2((c - g.tach).x)).abs();
         assert!(off < 1e-4);
         // The "+" cue sits inside the window beside the gear, clear of the gear and of the
-        // window's edge. Ink half-widths in Barlow Semi Condensed Bold: a digit up to 0.3 of its
-        // cap (the "8"), "10" 0.56 of its smaller cap (proportional "1" and "0"), the "+" 0.3.
+        // window's edge. Ink half-widths in Albert Sans ExtraBold: a digit up to 0.42 of its cap
+        // (the "4"), "10" 0.67 of its smaller cap (proportional "1" and "0"), the "+" 0.36.
         let plus = g.plus_centre(&scale) - c;
         assert!(
             plus.length() + g.plus_cap * 0.5 < g.porthole - 2.0,
             "{mode:?} {max} {pct}: plus edge"
         );
-        for half_gear in [g.gear_cap * 0.3, g.gear_cap * TWO_DIGIT_GEAR * 0.56] {
-            assert!(plus.x - g.plus_cap * 0.3 > half_gear + 2.0, "plus meets the gear");
+        for half_gear in [g.gear_cap * 0.42, g.gear_cap * TWO_DIGIT_GEAR * 0.67] {
+            assert!(plus.x - g.plus_cap * 0.36 > half_gear + 1.0, "plus meets the gear");
         }
     }
 }
@@ -207,9 +207,9 @@ fn the_gear_window_sits_in_the_dead_zone_clear_of_the_hub_and_the_scale() {
 fn a_two_digit_gear_stays_inside_what_the_magnifier_shows() {
     // Through the dome the porthole shows content out to about 63 px from its centre (the
     // review's trace of `view_through` at the rim); "10" at the smaller cap reaches its "1"'s
-    // flag about 0.71 cap out from the centre.
+    // foot 0.84 cap out from the centre.
     let g = &GEOM;
-    let reach = g.gear_cap * TWO_DIGIT_GEAR * 0.71;
+    let reach = g.gear_cap * TWO_DIGIT_GEAR * 0.84;
     assert!(reach < 60.0, "\"10\" reaches {reach} px");
 }
 
@@ -225,8 +225,8 @@ fn distance_to_rect_measures_to_the_nearest_edge() {
 
 #[test]
 fn numerals_thin_out_only_where_two_digit_ones_would_meet() {
-    // Barlow at the numeral cap: one tabular cell is 0.6 em of a 0.7 cap ratio.
-    let cell = GEOM.num_cap / 0.7 * 0.6;
+    // Albert Sans at the numeral cap: its widest digit is 0.655 em, its cap height 0.7 em.
+    let cell = GEOM.num_cap / 0.7 * 0.655;
     let r = GEOM.tick_out - GEOM.major.0 - NUM_GAP - GEOM.num_cap * 0.5;
     for (max, step) in [(7500.0, 1), (8700.0, 1), (11_000.0, 1), (14_000.0, 2), (19_999.0, 2)] {
         let s = DialScale::new(Mode::Track, max, max * 0.97);
@@ -306,9 +306,10 @@ fn the_magnifier_shows_the_gear_larger_and_unbroken() {
     let magnified = 10.0 / (10.0 + near.offset.x);
     // A low dome: about 5 % (a taller one read as a glass button stuck on the dial).
     assert!((1.03..=1.10).contains(&magnified), "magnification {magnified}");
-    // The gear (about 0.6 cap wide) seen through it stays inside the porthole.
+    // The gear seen through it stays inside the porthole: Albert Sans ExtraBold's "2" reaches
+    // furthest from its centre, 0.62 cap; N and R 0.66.
     let seen = g.gear_cap * magnified;
-    let half_diag = vec2(seen * 0.3, seen * 0.5).length();
+    let half_diag = seen * 0.66;
     assert!(
         half_diag < g.porthole - 2.0,
         "seen cap {seen}, half diagonal {half_diag}"
@@ -318,9 +319,9 @@ fn the_magnifier_shows_the_gear_larger_and_unbroken() {
 #[test]
 fn the_side_digits_fit_inside_the_scale_ring() {
     let g = &GEOM;
-    // Three tabular cells of 0.6 em; Barlow's cap height is about 0.7 em.
+    // Three of Albert Sans' widest digits, 0.655 em; its cap height is 0.7 em.
     let em = g.speed_cap / 0.7;
-    let half_w = 1.5 * 0.6 * em;
+    let half_w = 1.5 * 0.655 * em;
     let corner = vec2(half_w, g.speed_cap * 0.5 + 6.0).length();
     assert!(corner < g.side_scale_in + 2.0, "speed digits reach R {corner}");
     // The pointer stays on the scale ring.
@@ -510,4 +511,33 @@ fn the_wordmark_shape_is_its_files() {
     let bytes = std::fs::read(&path).expect("the Porsche wordmark ships in assets/logos");
     let (w, h) = fh6_kit::images::png_size(&bytes).expect("a PNG header");
     assert_eq!(w as f32 / h as f32, MAKER_ASPECT, "{w} x {h}");
+}
+
+#[test]
+fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+    crate::no_gpu::assert_follows_the_limiter_style(
+        fh6_core::ClusterTheme::PorscheAnalog,
+        PorscheAnalog::new,
+        |dash, pal| (0..LEDS).map(|i| dash.lens_color(&GEOM, i, pal)).collect(),
+    );
+}
+
+/// The lens's inner ring runs 65 px from its middle: the gears that fill the corners of their box,
+/// drawn as large as the lens shows them, keep 5 px from it (the N at a digit's full size stood on
+/// it).
+#[test]
+fn the_letters_and_the_tenth_gear_stand_clear_of_the_lens_ring() {
+    const MAGNIFIED: f32 = 1.08;
+    let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    fonts.load_dir(&dir).expect("assets/fonts");
+    let face = fonts.find("Albert Sans", 800, false).expect("the gear's face");
+    fonts.ensure_preloaded(face);
+    for gear in [Gear::Neutral, Gear::Reverse, Gear::Forward(10)] {
+        let cap = GEOM.gear_cap * gear_scale(gear) * MAGNIFIED;
+        let width = fonts.measure(gear.label(), &TextStyle::new(face, cap)).width;
+        // The letters' own air at both sides, about 0.06 em each.
+        let reach = (width * 0.5 - cap * 0.08).hypot(cap * 0.5);
+        assert!(reach <= 60.0, "gear {} reaches {reach} px", gear.label());
+    }
 }

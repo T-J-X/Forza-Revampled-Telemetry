@@ -1,0 +1,4 @@
+#!/bin/bash
+cd D:/FH6/dashes/mclaren_slim_display/boards/v4/work
+python pen_layers.py cockpit:idle cockpit:cruise cockpit:build cockpit:shift cockpit:limiter cockpit:limiter_off cockpit:drift cockpit:brake cockpit:early cockpit:na cockpit:ev hood:idle hood:cruise hood:shift hood:limiter hood:limiter_off hood:drift slim:idle slim:cruise slim:shift slim:limiter slim:limiter_off compact:idle compact:cruise compact:shift compact:limiter compact:limiter_off > _pen.log 2>&1
+NOCACHE=1 python v41h.py ck:idle ck:cruise ck:build ck:shift ck:limiter ck:limiter_off ck:drift ck:brake ck:early ck:na ck:ev ck:f1 ck:diesel hd:idle hd:cruise hd:build hd:shift hd:limiter hd:limiter_off hd:drift hd:brake hd:na sl:idle sl:cruise sl:build sl:shift sl:limiter sl:limiter_off cp:idle cp:cruise cp:build cp:shift cp:limiter cp:limiter_off cp:early cp:ev fold > _v41_all.log 2>&1

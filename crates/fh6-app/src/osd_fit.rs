@@ -4,9 +4,10 @@
 //! them up from the watched config and writes the game's camera files when `CameraPatchAuto` is
 //! on (queued while the game runs). This backend only reads the published patch status to
 //! choose the notice, and drives the camera-ring resync. No file I/O on the render thread.
+use crate::gauge_learner::GaugeLearner;
 use fh6_core::{AppConfig, CameraPatchHandle, CameraPatchState};
 use fh6_input::InputShared;
-use fh6_osd::{CameraApply, CockpitFit};
+use fh6_osd::{CameraApply, CockpitFit, LearnStatus};
 use std::sync::Arc;
 
 /// The patcher-backed [`CockpitFit`].
@@ -14,13 +15,25 @@ use std::sync::Arc;
 pub struct PatcherFit {
     camera: CameraPatchHandle,
     input: Arc<InputShared>,
+    learner: Option<GaugeLearner>,
 }
 
 impl PatcherFit {
     /// A backend reading `camera`'s status and resyncing through `input`.
     #[must_use]
     pub fn new(camera: CameraPatchHandle, input: Arc<InputShared>) -> Self {
-        Self { camera, input }
+        Self {
+            camera,
+            input,
+            learner: None,
+        }
+    }
+
+    /// Offers "Fit factory dash", which arms `learner`.
+    #[must_use]
+    pub fn with_learner(mut self, learner: GaugeLearner) -> Self {
+        self.learner = Some(learner);
+        self
     }
 }
 
@@ -49,6 +62,20 @@ impl CockpitFit for PatcherFit {
 
     fn resync(&mut self, cfg: &AppConfig) {
         self.input.resync_camera(cfg);
+    }
+
+    fn can_learn(&self) -> bool {
+        self.learner.is_some()
+    }
+
+    fn learn_gauges(&mut self, _cfg: &AppConfig) {
+        if let Some(l) = self.learner.as_ref() {
+            l.arm();
+        }
+    }
+
+    fn learn_status(&self) -> LearnStatus {
+        self.learner.as_ref().map_or(LearnStatus::Idle, GaugeLearner::status)
     }
 }
 

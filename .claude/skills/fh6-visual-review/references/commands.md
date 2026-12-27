@@ -78,6 +78,12 @@ $VR motion mockups/$N/sequence                         # change per frame, stall
 
 `motion` labels each frame with its segment (also inside a `--frames` range) and flags a stall (nothing changed during a pull) or a spike (a frame changing far more than its neighbours, or changing while they are still: check it is an intended stage change). Its idle line is a finding only when a settled idle exists (SKILL.md section 8).
 
+Four checks the tools do not make for you:
+- **Shift against limiter, in numbers.** `diff` the shift frame with the limiter frame's lit phase and read the mean and the largest change. The same pixels, or a change of hue alone on a strip under about 5 px, is a no on RL4, RL12 and RL19. Do it again after every change to either.
+- **The build-up track keeps its colour at the limiter.** Recolouring the whole lit sweep is a no, even where the part from shift to limit is right.
+- **The held shift counts too.** Run `flash` on `held_sequence` frames 12 to 41 as well as on the limiter hold: a reading that is steadied only on the limiter flickers around the shift point (VernierLoupe, 8,470 against 8,530 rpm).
+- **A pattern that scrolls** (a chart, stripes, a grid) is judged on moving frames, at its real speed and size, never on a still. `flash` counts every line that passes a pixel, so there it reads too high: count the pairs of opposing changes per pixel within one second.
+
 ## Colour, black and static parts
 
 ```bash
@@ -90,6 +96,8 @@ $VR probe   mockups/$N/02_mid_cruise.png --anchor cockpit --region 400,60,200,60
 ```
 
 `static` compares each pixel on its own (no smoothing), so an edge next to a moving glyph is not counted as live. Give it the sequence folder with the states: four states alone count the strokes that different readouts share (the "1" of 118 and 152) as static, while the sequence's pull sweeps every readout; from the review sequence it takes frames 10 to 59, because 0 to 9 hold the start-up, where labels still fade in. It lists every static area over the 0.2 cap first (small ones included), then the 10 largest of the rest, each with its place and p95 brightness, and boxes every listed area on its map with the same number: name each area over the cap (a label, a unit, a digit that never changes, such as the last 0 of an rpm readout held by 100) and fix it or say why it stays. `--mask X,Y,W,H` leaves out a zone (the logo, when the rules let it be bright). It answers NOT ASSESSED when no lit pixel is the same in every picture. The sequence is drawn in the first view the dash is designed for, so the other view's run is the four states only: read its area list with the shared-stroke caveat in mind. `stretch` on a full frame counts every pixel that is not off outside the view's envelope plus 40 px, faint ones included: stray light the panel shows.
+
+Boards need the same care. A gear digit that is the same on every board counts as static, so vary it from state to state, or mask the live readouts. Print at the cap is `#7A7A7A` (0.195) or darker: `#7C7C7C` is 0.201 and fails. A thin glyph that fails the glance gate gets more size or weight, never more light. Write a level as linear luminance and name the tool that read it: 0.46 in sRGB is 0.18.
 
 ## Dials and needles
 
@@ -109,6 +117,25 @@ $VR key                                                                  # the r
 
 Pick a seed whose folder `mockups/blind/<n>/` does not exist yet (threads share `mockups/`; the tool refuses a folder that holds anything) and record it. It writes `mockups/blind/<n>/glance_01.png` to `glance_08.png` (full frames at 1430x804, the logo zone black) and the key to `mockups/$N/review/blind_key_<n>.txt`; the blind folder never names the dash, and the tool refuses a key inside it. Take the logo zone from your `Geom` table (Liquid Glass: centre (466, 100), 240x48) and check the mask on a `crop --mask` first. Give the reader only the image paths (see method.md, "The cold-reviewer packet"). `key` prints the gear, speed and rpm of all 60 frames and the four states, with the rpm as a share of the 8700 rpm limiter and its zone (low below 50%, mid below 80%, high below 97%, limiter above). The key holds no shift-light state: check the reader's answer on the lights against what that frame shows.
 
+## Boards drawn offline
+
+```bash
+$VR render-svg D:/FH6/dashes/gt3_rs_apogee/boards/r2_cockpit.svg --guide                  # beside the review outputs
+$VR render-svg r2_cockpit.svg r2_hood.svg --guide --dash gt3_rs_apogee                    # into D:\FH6\dashes\gt3_rs_apogee\boards\
+$VR render-svg r2_cockpit.svg --background none --out D:/FH6/dashes/gt3_rs_apogee/boards/r2_layer.png   # keep transparency
+```
+
+Draws an SVG board to a 3840x2160 PNG on the CPU (resvg), with every font in `assets/fonts/` (101 OFL files) and any `--fonts DIR` you add: no browser, no Penpot writer tab (about 1 GB of RAM each) and no GPU lock, so a board can be drafted and iterated while the card is busy with ComfyUI or Blender. Penpot stays the design file: the reviewed final goes there (TJX, 2026-11-28: board first, then code).
+
+Read the SVG before the picture. A blurred glow (`filter=`) on a tick, strip, needle or screen edge, or a red span at a fixed rpm, held three boards at R0 (12-09 to 12-15).
+
+- Write the SVG at `width="3840" height="2160"` in frame pixels, so its numbers are the `Geom` table's; another size is scaled to fit and centred, with a note when the aspect differs. `--size WxH` draws at another size.
+- The background is OLED black unless `--background #RRGGBB` or `none` (transparent, straight alpha) says otherwise.
+- `--guide` also writes `<board>_guide.png`: the cockpit `[3]` envelope 1440x560 from (1200, 1515) with its anchor (1920, 1835), and the hood `[4]` envelope 1760x400 from (1040, 1540) with its anchor (1920, 1760), read from `data/design_tokens.json` (CATALOG.md, "Design boards").
+- `--dash <snake_name>` writes into `<root>\dashes\<snake_name>\boards\` (root: `--root`, else the `FH6_ROOT` variable, else `D:\FH6`); the dash's folder must exist, so a misspelt name fails instead of making a stray folder. Without it, `--out FILE.png|DIR` or the usual review folder.
+- It warns about every `font-family` the pack does not hold (that text is drawn in a fallback face), and about raster `<image>` elements (PNG, JPEG, GIF, WebP), which this build of resvg does not draw; nested SVG images are drawn.
+- Then review the PNG like any render: `tiles`, `glance` with your zones, `sheet` against the before board or the reference, `diff --fit --straight` against a Penpot export.
+
 ## Screenshots for progress posts
 
 ```bash
@@ -117,4 +144,4 @@ $VR annotate mockups/$N/02_mid_cruise_cockpit.png --view cockpit \
       --note "$N build 3: cruise" --out mockups/$N/review/progress_03.png
 ```
 
-Boxes, rings and arrows are numbered on the image; their labels go in a legend under it and the `--note` caption in a strip above it, so nothing covers the pixels (a narrow crop is widened to 480 px so the text can be read). Send the PNG with SendUserFile and attach it to the thread message.
+Boxes, rings and arrows are numbered on the image; their labels go in a legend under it and the `--note` caption in a strip above it, so nothing covers the pixels (a narrow crop is widened to 480 px so the text can be read). Send the PNG with SendUserFile and attach it to the thread message. A desktop capture (`tools/screen-capture`) does not see the overlay, which draws through DirectComposition: show `preview-export` renders, or ask TJX for a photo of the screen.

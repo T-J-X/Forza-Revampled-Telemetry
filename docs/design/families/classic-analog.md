@@ -20,7 +20,7 @@ Horology rendered for a transparent OLED. Every finish is a height or tangent fi
 The default face is the symmetric 270° sweep. **Track mode** (optional, per car) rotates the scale so the shift rpm stands at 12 o'clock (`layout.classicDial.trackMode`).
 
 ## Materials and light
-`materials.brushedTitanium` (≤ 24% luminance, two anisotropic lobes facing `light`), `guilloche` (≤ 14 alpha, baked to mip-mapped normals to avoid WRGB moiré), domed sapphire (fresnel to 40/255, crescent 18/255, AR rim `#7B6CFF`), dauphine needle (lit facet ink, shadow facet `#8C929C`, swapped by `n·L`; 6 px lume insert in `primary` with a 2 px black keyline; shadow 3 px away from the light, σ 2, 40%).
+`materials.brushedTitanium` (≤ 24% luminance, two anisotropic lobes facing `light`), `guilloche` (≤ 14 alpha, baked to mip-mapped normals to avoid WRGB moiré), domed sapphire (fresnel to 40/255, crescent 18/255, AR rim `#9E51FF`), dauphine needle (lit facet ink, shadow facet `#8C929C`, swapped by `n·L`; 6 px lume insert in `primary` with a 2 px black keyline; shadow 3 px away from the light, σ 2, 40%).
 
 ## Type and colour
 Dial numerals `dial` (Barlow Semi Condensed); gear and speed `display`; wordmark `wide`. `primary` = lume insert and speed pointer (family default `#FF7A1A`, ≥ 25° from warning); `secondary` = logo-zone rule; operating band in lume day at 35%; red only for the red sector, numerals 8–9 and the hub ring from stage 3. Throttle ink, brake warning.
@@ -28,6 +28,7 @@ Dial numerals `dial` (Barlow Semi Condensed); gear and speed `display`; wordmark
 ## Motion and signature moments
 - **Signature:** the dauphine facet swap during a sweep (light vs shadow facet flip as the needle crosses the light vector), and the hub ring turning warning red only from stage 3.
 - **Limiter:** only the jewel visor strobes; the face takes a **steady** red wash that ramps in from 92% of the limiter (LFA precedent), never flashing.
+  - `BugattiTourbillon` has no visor: its rev device is the real dial's own ring. The ring's steel takes the colours of tempered steel behind the rev hand, its four rubies light one by one into the shift, and the red line runs from the car's shift rpm to the end of the scale. On the limiter the whole ring stands a steady red and only the red line's last 28 px flash; the gear stays white, as on the car (its RESEARCH.md §11.w).
 - **Needle:** `needle` spring (T 0.07, ζ 0.75, feed-forward); LFA afterimage above 180°/s.
 - **Sweep:** 350 ms up / 300 ms down on the first race start only.
 

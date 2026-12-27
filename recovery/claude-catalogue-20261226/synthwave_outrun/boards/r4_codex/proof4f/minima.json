@@ -1,0 +1,42 @@
+{
+  "cockpit": {
+    "gear": 13.4,
+    "speed": 8,
+    "unit": 4.2,
+    "odo": 5.2,
+    "lap": 5.2,
+    "driver": 3.7
+  },
+  "hood": {
+    "gear": 13.1,
+    "speed": 7.8,
+    "unit": 4.6,
+    "odo": 4.7,
+    "lap": 4.9,
+    "driver": 3.5
+  },
+  "compact": {
+    "gear": 13.3,
+    "speed": 7.5,
+    "unit": 3.7,
+    "odo": 7.4,
+    "lap": 8.2,
+    "driver": 4.1
+  },
+  "gtr": {
+    "gear": 10.8,
+    "speed": 5.2,
+    "unit": 3.5,
+    "odo": 5.1,
+    "lap": 4.7,
+    "driver": 2.9
+  },
+  "bonnet": {
+    "gear": 13.1,
+    "speed": 7.8,
+    "unit": 4.6,
+    "odo": 4.7,
+    "lap": 4.9,
+    "driver": 3.5
+  }
+}

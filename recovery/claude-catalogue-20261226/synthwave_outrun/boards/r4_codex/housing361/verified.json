@@ -1,0 +1,74 @@
+[
+ {
+  "key": "cockpit_on",
+  "id": "1a582bcc-beab-80f0-8009-2358b6ad67f7",
+  "layers": 3,
+  "x": 0,
+  "y": 71260,
+  "width": 1440,
+  "height": 560,
+  "maximum": 0,
+  "above_three": 0,
+  "sha256": "92ceb6645cea564f9cb1326f4dc26e0875471d9fa55efdc72cc86449205cc73c"
+ },
+ {
+  "key": "cockpit_off",
+  "id": "1a582bcc-beab-80f0-8009-2358be43cd2c",
+  "layers": 3,
+  "x": 2000,
+  "y": 71260,
+  "width": 1440,
+  "height": 560,
+  "maximum": 0,
+  "above_three": 0,
+  "sha256": "23a9680c6781f9447edc94b641e2e18858947824b73bb5abf71d1d00bf709498"
+ },
+ {
+  "key": "hood_on",
+  "id": "1a582bcc-beab-80f0-8009-2358c5e7f065",
+  "layers": 3,
+  "x": 0,
+  "y": 72020,
+  "width": 1760,
+  "height": 400,
+  "maximum": 0,
+  "above_three": 0,
+  "sha256": "543b06378c74aa2de671ad066986423fb103e1362dcce7ef2e03424de04219ee"
+ },
+ {
+  "key": "hood_off",
+  "id": "1a582bcc-beab-80f0-8009-2358cd330f0b",
+  "layers": 3,
+  "x": 2000,
+  "y": 72020,
+  "width": 1760,
+  "height": 400,
+  "maximum": 0,
+  "above_three": 0,
+  "sha256": "bf0072a0e63809f3eeeb3b5a2e80ef13d60b24b235dc7270fe0cf82cde0b534a"
+ },
+ {
+  "key": "compact_on",
+  "id": "1a582bcc-beab-80f0-8009-2358d48abebe",
+  "layers": 3,
+  "x": 0,
+  "y": 72780,
+  "width": 1200,
+  "height": 540,
+  "maximum": 0,
+  "above_three": 0,
+  "sha256": "cff2aa9f25d8aecc61b20798de7cf90028d106ddf3f75427ea908252c983cd37"
+ },
+ {
+  "key": "compact_off",
+  "id": "1a582bcc-beab-80f0-8009-2358de485827",
+  "layers": 3,
+  "x": 2000,
+  "y": 72780,
+  "width": 1200,
+  "height": 540,
+  "maximum": 0,
+  "above_three": 0,
+  "sha256": "6027385dc74f39775817a4ea33020f236a06458457ce378f85b7505dbbf3e6e9"
+ }
+]

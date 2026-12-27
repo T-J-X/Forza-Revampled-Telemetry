@@ -4,9 +4,9 @@ Step 1 of `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`. Researched on 2
 
 ## Deliberate changes (read first)
 
-These are the places where the dash departs from the real display on purpose. The catalog's AMG rules ask every AMG `RESEARCH.md` to open with them (`program/phases/07-cluster-factory/CATALOG.md`, "The five AMG dashes").
+The numbered changes below record the v3 proposal. The v6 table near the end records what shipped. For board v7 use the two photos below, [AGENTS.md](AGENTS.md) and [TASK.md](TASK.md). On `7b2a3ed1` the walls carry revs, the gear sits at bottom right, the logo lies on the road and only the two white cells flash. The PR 242 ruling still applies.
 
-1. **No flashing area outside the shift strip.** The real Sporty display has no shift light at all. The house rule is that only a shift strip strobes, and nothing large flashes ([TOKENS.md](../../../../../docs/design/TOKENS.md), limiter strobe). So the dash adds a thin 14-segment strip along the glass's top edge. Only that strip strobes, at 10 Hz on its own clock, or with a 2 Hz breath in reduced flash. At the limiter the crescents hold full and steady.
+1. **No flashing area outside the shift strip.** The real Sporty display has no shift light at all. The house rule is that nothing large flashes ([TOKENS.md](../../../../../docs/design/TOKENS.md), limiter strobe). The first plan was a thin 14-segment strip along the glass's top edge; it was never shipped. What the dash does instead is change 1 of "As shipped".
 2. **Deltas by role, with a sign.** This style shows no lap or speed delta. If an AMG dash shows one (TRACK PACE), faster and slower use the `go` and `warning` roles with a sign and a direction, never colour alone.
 3. **No maker's marks.** The logo zone (bottom left) shows the driven car's logo, or the custom name. No AMG, Mercedes or star mark is drawn anywhere, and no asset carries one.
 4. **Palette roles, not literal colours.** The red is the dash's own default palette, `paletteModes.familyDefaults.amgMbux` in `data/design_tokens.json`: primary `#E3122E`, secondary `#C3C8CF`, accent and shift `#FFFFFF`. TJX chose "red, like the real display" on 2026-11-28, past the tokens' 5% red budget. It applies while the host palette is factory or family; a custom or random palette replaces it, and the Blender tunnel plate is luminance-only so it recolours with the primary.
@@ -28,21 +28,25 @@ The 3D driver display is a separate option; owners discuss it in [mbworld, "3D i
 
 ## What makes it recognisable
 
-Studied at full size from a press-grade photo of a W214's driver display in the Sporty style, parked, with the US speed unit ([motaauto, 2024 E-Class](https://www.motaauto.com/wp-content/uploads/2024/09/2024-Mercedes-Benz-E-Class-2.jpg)); the local copy for review is `mockups/references/AmgMbuxSuperscreen/w214_sport_full.jpg` (git-ignored, never committed). Positions are given as shares of the screen.
+The parked [W214 in Sporty mode](https://www.motaauto.com/wp-content/uploads/2024/09/2024-Mercedes-Benz-E-Class-2.jpg) is 1600 × 1066, with km/h above a separate mph box. The [GLC 300 Sport photograph](https://cdn-fastly.autoguide.com/media/2023/10/10/11241/2023-mercedes-benz-glc-300-exploring-the-mbux-driver-displays.jpg?size=720x845&nocrop=1) in [AutoGuide’s tour](https://www.autoguide.com/auto/manufacturers/mercedes-benz/2023-mercedes-benz-glc-300-exploring-the-mbux-driver-displays-44607835) is 720 × 405 and shows 1,400 rpm. Both were checked on 2026-12-27 at their published sizes. Keep the images outside Git.
+
+To align the W214 photo, place (792.5, 465.5) at (1920, 1799) in the 4K frame and multiply offsets by 1.0225. At an outer band radius R of 300 px, sample both sides every 2° from 10° above horizontal to 30° below. Locate each edge by the steepest local change in red minus the average of green and blue, after taking the angular median over ±1.25°. The W214 band spans 56.25 px at the median, with the middle 90% from 55.25 to 57.48 px. The same measurement on the `02_mid_cruise` frame from `7b2a3ed1` gives 74 px, down to about 59 px near the floor. Its face has a bright stripe. The median of the 42 radial p95 values is 0.217 in linear luminance, excluding 6 px at the inside edge and 7 px at the outside. Board v7 calls for a 57 px band with a face at or below 0.16.
+
+The resting red front is near 0.39 R on the W214. On the GLC, measured about (358.5, 206.5) with R about 130 photo pixels, the bright front is near 0.54 R. The GLC is seen at an angle. Two different cars cannot establish a motion curve or absolute screen brightness. Keep the front ring and its motion separate from the five fixed ribs.
 
 ### Layout
 1. **Three zones.** A G-Force widget at the left, an Engine data widget at the right, and the "tunnel" rev counter in the middle, taking about 55% of the width.
-2. **Two red crescents, "( )".** They are thick at 9 and 3 o'clock and taper to points, standing about 85 to 90% of the screen's height. They are saturated red in front, fading to a wine red in depth. A dotted halftone runs on their inner side.
-3. **The tunnel.** Between the crescents, concentric rings shrink towards a dim grey-white disc a little above the centre, as if looking down a lit tube. The inner rings carry the same dotted halftone.
+2. **Two red bands.** The inner and outer edges are nearly concentric. The light fades above the centre and the floor cuts the band below. The fine diagonal texture stays inside the band.
+3. **The tunnel.** Thin rings run down to a smooth grey-white disc. At R = 300 the five board radii are 51, 84, 117, 153 and 195 px. Dots sit on the walls. The coloured stripes on the photographed disc are camera moiré. The sky ends at the horizon, the red crosses it and the floor underneath is black.
 4. **The floor.** A dark trapezoid opens from the disc to the bottom edge, its edges drawn as thin lines in perspective. It holds the rpm figure ("0", large, slanted light digits) with "rpm" under it.
-5. **Side scales outside the crescents.** Torque on the left, with numerals 600, 400, 200, 0 and −500 and "Nm" at the bottom. Power on the right, with numerals 240, 160, 80, 0 and −100 and "kW" at the bottom. Each is a thin grey arc of about 100° with fine ticks and its numerals on the inner side, between the arc and the crescent. Zero sits low, about two thirds of the way down, because the scales run negative for recuperation.
+5. **Side scales outside the bands.** The W214 sweeps about 48° with torque at left and power at right, a mark at zero and no row of fine ticks. Its negative values allow recuperation. The GLC sweeps about 32° with zero at the bottom. Violet haze above the horizon sets off the numerals. See the shipped table for the difference in our scales.
 6. **Speed at the top centre.** It is thin, about 12% of the screen height, with "km/h" under it and a second readout "0 mph" in a small box. A thin horizontal line runs either side of it just below the digits, across the tunnel.
 7. **Bottom row.** Fuel bar, clock, telltales, READY, P, outside temperature, battery bar, EL mode and the selector stack "R N D P" with the engaged position large.
 8. **Widgets.** G-Force: two red rings with a crosshair and a red dot on a round dark lens, its title above. Engine data: a round gauge with a small scale (20, 140, 150), a pressure in kPa in the middle and an oil-can symbol, its title above.
 
 ### Colour, light and type
 9. **One saturated red on true black.** Measured from the photo: about #E0102A to #FF2030 in front and #5A0010 in depth. Type is white for live values and grey for labels and scales. Nothing else is coloured apart from the green READY and the blue P and EL telltales.
-10. **Light type.** The speed and rpm are a light, slightly slanted grotesque, and the labels are a regular weight of the same family ("G-Force", "Engine data", "Nm", "kW", "rpm"). No source names the typeface.
+10. **Light type.** The figures lean roughly 15° (a horizontal offset of 0.28 times cap height). On the GLC the leading 1 in 1400 stands taller than the 400. Keep the thousands prominent for the glance test. The real typeface is unidentified. The signed implementation uses Saira 500 for the figures and 600 for the gear. Board v7 will test weight 450 for the speed, rpm and scales.
 
 ### Motion
 11. **Not documented.** No source read describes how the crescents, rings or scales move while driving. A start-up animation exists in owner videos but was not opened (gap 1).
@@ -160,7 +164,7 @@ What follows for the draw plan:
 
 **Wet road: darker, and a mirror near the horizon.**
 - Darker: Ångström's measurements, quoted by Lekner and Dorf ("Why some things are darker when wet", Applied Optics 27(7), 1988), put dry sand at 0.182 and wet sand at 0.091 albedo, and black mould at 0.141 dry and 0.084 wet. So the wet road plate is about 0.5 to 0.6 times as bright as the dry one.
-- Mirror: a water film reflects by Fresnel (n 1.333, unpolarised). With the same f = 312 px, the reflectance at a given depth below the horizon is:
+- The mirror calculation uses fresh water at 20 °C, refractive index 1.333 at 589 nm in vacuum ([OpenStax, University Physics Volume 3, table 1.1](https://openstax.org/books/university-physics-volume-3/pages/1-1-the-propagation-of-light)). The following unpolarised Fresnel estimates take f = 312 px. This index describes the water film only.
 
 | below the horizon | incidence | reflectance |
 |---|---|---|
@@ -196,7 +200,7 @@ So the wet road shows the clouds mirrored in the horizon, strong just under it a
 
 | zone | input | rule |
 |---|---|---|
-| portal rings (rev counter) | `rpm / max_rpm`, shift fraction | rings light far to near; red rings from the shift point; horizon strobe on the limiter |
+| portal rings (rev counter) | `rpm / max_rpm`, shift fraction | rings light far to near; the near three pale from the shift point, the alarm red on the limiter |
 | sky drift | `speed_ms` | scroll by metres × 0.5, wrapping |
 | horizon lean | `g_lat` | 5° per g, capped at 8° |
 | sky warmth | shift fraction | warm veil from 72% |
@@ -239,7 +243,7 @@ On this dash's road (7 m wide, the lane mapping's 70 m of depth, `y = horizon + 
 
 TJX on the v4/v5 render and boards: "this looks like the temu version", "speak to your orchestrator design review over and over until even beter than mercedes", "the tunnel could be the rev limiter like the road starting to glow etc and justvery clean beating mbux", "just looks so shit mbus 1 to 1 but beter man", "just olock in in penpot".
 
-**Second real reference, engine running.** AutoGuide's tour of the second-generation MBUX driver displays (GLC 300, the same step as the W214; [AutoGuide, 24 Oct 2023](https://cdn-fastly.autoguide.com/auto/manufacturers/mercedes-benz/2023-mercedes-benz-glc-300-exploring-the-mbux-driver-displays-44607835)) shows the Sport style at 1400 rpm and says it "features a large dial in the center with red elements to give it a 3D shape". With the engine running, the tunnel is not grey: its rings are **luminous red halftone bands**, brightest on the left and right walls, fading towards the top and hidden by the floor at the bottom, with a grey-white glow at the far end. This closes part of gap 1: the tunnel lights red when the engine runs (how it changes with revs is still not shown).
+**Second real reference, engine running.** The GLC 300 Sport frame in AutoGuide’s tour, linked above, shows red halftone walls under the leading ring. They fade toward the top and meet the road below. Gap 1 still needs a continuous pull in the same car.
 
 **Design review round 1** (three fresh reviewers against the W214 and GLC photos, findings only). What read cheap in v4:
 - equal white ring strokes ("a slinky");
@@ -258,7 +262,7 @@ TJX on the v4/v5 render and boards: "this looks like the temu version", "speak t
 - **G-Force:** the real red disc, done as light: dark centre, glowing red rings, a hot dot.
 - **Engine data:** a hairline dial with fine ticks and a hot red arc, no chrome.
 - **Type:** speed light and slanted at 104 px with its unit under it (as the real display), rpm 50 px quieter, gear 160 px with the selector column.
-- **The limiter (TJX's idea):** in the last part of the shift window, light flows down the road from the horizon towards the driver. On the limiter the road and the near rings hold lit (steady) and only the 4 px horizon line strobes.
+- **The limiter (TJX's idea):** in the last part of the shift window, light flows down the road from the horizon towards the driver. On the limiter the road and the near rings hold lit (steady). What flashes there is in change 1 of "As shipped".
 - **Rain:** streaks from the physical source, the sky mirrored in the wet road by Fresnel, beads on the near ribs.
 - **The car's logo:** painted on the road, glossier when wet.
 
@@ -268,7 +272,7 @@ TJX on the v4/v5 render and boards: "this looks like the temu version", "speak t
 
 The numbered changes above and the match table describe the v3 build. The shipped v6 (review rounds 5 to 11, TJX's "Keep refining", "Crescent depth pass" and "Go to merge") differs as follows; where this list and an earlier line disagree, this list holds.
 
-- **Change 1 (flashing):** there is no 14-segment strip. The limiter cue is TJX's: the rings lit far to near as the rev counter, the road glowing from the horizon toward the driver near the limiter and steady on it, and only two thin strips strobe (the 3 px horizon line in the tube, `LIMITER_HORIZON`, and the 5 px strip under the gear), at 10 Hz on the strobe's own clock, a 2 Hz breath in reduced flash. The rpm figure stays white on the limiter with a steady red underline.
+- **Change 1 (shift and limiter):** there is no 14-segment strip. The rev counter is TJX's idea (29 Nov): the rings lit far to near, and "the road starting to glow" from the horizon toward the driver near the limiter, steady on it. Since 22 December 2026 the shift and the limiter each have a picture of their own (the board `limiter-style/board/superscreen`, Lead · Design's R0): the near rings, the crescents' inner edges and the strip under the gear are white at the shift point and the alarm red on the limiter, all steady; the gap between the tube and the crescents, black until then, fills with red dots; and only one white cell a side, in that gap at 9 and 3 o'clock, flashes, in the driver's style (10 Hz, a 2 Hz breath, or steady). The horizon line and the gear no longer flash. The rpm figure stays white with a steady red underline. **None of this is on the real display, which has no shift light and no limiter.** The departure follows TJX (9 December 2026): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better."
 - **Change 6 (gear):** the gear stays where the real selector is, bottom right, large (cap 112 at (604, 121)) with the upright `M` before it; the tunnel's vanishing disc shows the sky.
 - **Change 7 (crescents):** the crescents do not fill. They are glossy red lenses (a halftone body shaded like a rounded section lit from the tunnel, a soft core and a lit 2 px outer rim, `crescent_hot`) whose light follows the throttle from 0.8 to 1.0; the tunnel's 12 rings are the rev counter (TJX, 29 Nov: "the tunnel could be the rev limiter").
 - **Change 8 (type):** speed at the top, cap 62; rpm in the road, cap 50, held by 100 with a dim static "00"; both Barlow Semi Condensed 500, slanted; gear cap 112.
@@ -276,21 +280,23 @@ The numbered changes above and the match table describe the v3 build. The shippe
 | # | Feature of the real display | As shipped | Match |
 |---|---|---|---|
 | 1 | Three zones | G-Force at x −500, the tube at the centre, Engine data at x 500 | matched |
-| 2 | Two tapered red crescents | r 300 round (0, −36), 76 px at 9 and 3 o'clock, lunes to points over ±60°, glossy halftone lenses | matched, lit by throttle (change 7) |
+| 2 | Almost constant-width bands, about 0.19 R | At R = 300 the glossy crescents span 76 px at 9 and 3 o’clock and taper to points over ±60° | Wider and more tapered than the photo. Throttle controls their light. |
 | 3 | Luminous red halftone tunnel to a glowing far disc | 12 Blender ribs and halftone wall plates to the near ring r 202, lit far to near with rpm; the far disc is the dusk sky (TJS: "Just don't lose the clouds") | matched, the disc changed |
 | 4 | Dark floor holding the rpm | The Blender road in the prebuild's wet asphalt, its fade to black inside the tube, the rpm on a dark pool, the car's logo painted on the road | matched |
-| 5 | Torque and power arcs | Arcs outside the crescents, rim hairline and ticks, numerals inside, the scales' full value grows with the car (400 and 600 to start, steps of 200) | close: zero at the bottom (no recuperation in the telemetry) |
+| 5 | W214 torque and power scales, about 48°, with violet haze above the horizon | The rim spans 150° to 216°. Its numbered portion covers 84% of 66°, about 55.4°. A row of ticks and no violet haze. | Zero stays at the bottom for the available telemetry. F8 and F9 concern the shorter scale and missing haze. |
 | 6 | Thin speed at the top, thin lines either side, a small second-unit box | Speed at the top of the tube on a dark pool, its unit under it; the lines either side are not drawn (they would cross the clouds in the tube), and the second-unit box is left out (one unit, the user's) | changed |
 | 7 | Bottom row, selector | The logo on the road; bottom right `M` and the gear | changed (changes 3, 6, 9) |
 | 8 | G-Force, Engine data | G-Force dish with rings, crosshair and the felt-force dot (two 60 ms poles, then the gBall spring); Engine data a 270° boost dial −15 to 30 psi | matched; boost replaces oil (change 9) |
 | 9 | One red on black | The `amgMbux` palette; static parts at or under 0.20 luminance | matched |
 | 10 | Light slanted grotesque | Barlow Semi Condensed 500 slanted for speed and rpm, the gear upright | close (change 5) |
 
-**Five shipped goldens (benchmark notes).** Gt7HoodPro and BoschDdu set the bar for rendered hardware under live data, kept dim so the data leads; LiquidGlass for light living under a material; PorscheAnalog for a physical rim and ticks; RetroCyber for a single accent on black. This dash takes the first: Blender hardware (ribs, road, lens) and CPU light plates under vector data, with the red as light, not paint.
+**Five shipped goldens (benchmark notes).** These notes first appeared in the closing review on 2026-11-30 (`9ad7f608`, issue 99 F11). The earlier inspection date is unknown. Mid-cruise controls on `7b2a3ed1` are under `tests/golden/images/` as `Gt7HoodPro_hood_02_mid_cruise.png`, `BoschDdu_02_mid_cruise.png`, `LiquidGlass_02_mid_cruise.png`, `PorscheAnalog_02_mid_cruise.png` and `RetroCyber_02_mid_cruise.png`.
 
-**Reuse inventory (KPR).** Kit: `Painter` shapes and gradients, `ImagePaint` tints, `LayerOptions::bloom`, `HeroGear`, `Hysteresis`, `Spring` (tokens' gBall), `Strobe`, `logo::draw`. Shared clusters code: `bezel::level_alpha` and `over_clear`, `housing::shown`, `common::gball::felt_force`, `common::race::format_fixed`, `crate::weather::mode`. Prebuild: the wet-asphalt albedo, normal and roughness masters, the water-bead sprites. Bespoke: the SDXL sky, the Blender assembly and lens (bpy as Rust strings in the recipe), seven CPU light plates (`plates.rs`).
+Gt7HoodPro and BoschDdu set the bar for rendered hardware under live data, kept dim so the data leads; LiquidGlass for light living under a material; PorscheAnalog for a physical rim and ticks; RetroCyber for a single accent on black. This dash takes the first: Blender hardware (ribs, road, lens) and CPU light plates under vector data, with the red as light, not paint.
 
-**Sibling uniqueness ("keep both tunnels").** VisionSpatialGlass also has a tunnel: a glass tube of light rings over OLED black, read through sapphire. Both share one mechanism: rings filling back to front with rpm, a sky at the far end and a horizon that leans with lateral G. They differ in behaviour, not only material: VisionSpatialGlass bends its rings through glass lenses and has no road; this one runs a road down the tube that glows toward the driver near the limiter, paints the car's logo on it, and carries weather (rain streaks from the physical source, the wet road's Fresnel sheen). Other tunnel dashes (AeroSmokeTunnel) and the family members Gt7HoodPro and DriftGlass, and the AMG rows AmgMbuxClassic and AmgMbuxTrackPace, share no part of this layout. AmgMbuxSupersport (electric blue, its own layout) and AmgOneF1 (the F1 wheel display) share the AMG notes above but no part of this layout.
+**Reuse inventory (KPR).** Kit: `Painter` shapes and gradients, `ImagePaint` tints, `LayerOptions::bloom`, `HeroGear`, `Hysteresis`, `Spring` (tokens' gBall), `logo::draw`. Shared clusters code: `common::shift::LimiterLamps` (the limiter's hold, clock and white core), `bezel::level_alpha` and `over_clear`, `housing::shown`, `common::gball::felt_force`, `common::race::format_fixed`, `crate::weather::mode`. Prebuild: the wet-asphalt albedo, normal and roughness masters, the water-bead sprites. Bespoke: the SDXL sky, the Blender assembly and lens (bpy as Rust strings in the recipe), seven CPU light plates (`plates.rs`).
+
+**Sibling comparison.** [AmgMbuxSupersport](../amg_mbux_supersport/RESEARCH.md) shares the ring tunnel, road, torque at left, power at right and speed at top centre. Its blue tunnel has mirrored rev scales and fire lines. Superscreen uses broad red bands around the sky, a lit road with the car’s logo and halftone walls that fill from the far end. VisionSpatialGlass shares the rising rev rings and horizon tilt. Its rings show through sapphire and it has no road.
 
 ## Gaps (not guessed)
 
@@ -298,4 +304,4 @@ The numbered changes above and the match table describe the v3 build. The shippe
 2. **The exact red.** It is measured from one photo with unknown white balance; the token is a reasoned value in that range.
 3. **The typeface.** It is not documented anywhere opened.
 4. **The AMG-specific Sporty content.** The E 53's "AMG-specific displays" are not itemised in the sources read; the dash shows the base Sporty layout.
-5. **Halftone dot pitch and ring count.** These come from one photo at 1000 px wide; the Blender plate follows them approximately.
+5. **Halftone dot pitch.** Keep the five measured rings distinct from twelve rev steps. Verify the row spacing against the two photos at the same outer radius during board review.

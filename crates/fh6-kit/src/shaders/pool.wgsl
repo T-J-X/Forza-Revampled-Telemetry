@@ -6,7 +6,8 @@
 struct Pool {
     // Centre and half size (ellipse radii or the rectangle's half extents), in target px.
     shape: vec4<f32>,
-    // Corner radius, sigma (target px), core alpha, kind (1 ellipse, 2 rounded rectangle).
+    // Corner radius, sigma (target px), core alpha, kind (1 ellipse, 2 rounded rectangle; what it
+    // has over 2 is how far the rectangle's top edge bows up in the middle, in target px).
     style: vec4<f32>,
 };
 
@@ -41,6 +42,25 @@ fn sd_round_box(p: vec2<f32>, h: vec2<f32>, radius: f32) -> f32 {
     return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
+// A rounded box whose top edge bows up by `rise` in the middle, on an arc through the middles of
+// its top corners.
+fn sd_arched_box(p: vec2<f32>, h: vec2<f32>, radius: f32, rise: f32) -> f32 {
+    let plain = sd_round_box(p, h, radius);
+    if (rise <= 0.0) {
+        return plain;
+    }
+    let r = min(radius, min(h.x, h.y));
+    let chord = h.x - r;
+    let arc = 0.5 * (chord * chord + rise * rise) / rise;
+    // From the arc's centre. Past the ends of the arc the box's own corners go on.
+    let q = vec2<f32>(abs(p.x), p.y + h.y - r + rise - arc);
+    if (q.x * (arc - rise) > -q.y * chord) {
+        return plain;
+    }
+    // All of it under the arc is inside, down to the middle of the box.
+    return min(plain, max(length(q) - arc - r, p.y));
+}
+
 // One pool's alpha at `p` (target px). The ellipse is the painter's radial gradient with stops
 // at 0 (the core alpha), 0.55 (three quarters of it) and 1 (nothing); the rounded rectangle is
 // the painter's shadow (`M_SHADOW` in shape.wgsl) with no offset or spread.
@@ -57,7 +77,7 @@ fn pool_alpha(pool: Pool, p: vec2<f32>) -> f32 {
         }
         return alpha * 0.75 * (1.0 - t) / 0.45;
     }
-    let d = sd_round_box(q, pool.shape.zw, pool.style.x);
+    let d = sd_arched_box(q, pool.shape.zw, pool.style.x, pool.style.w - 2.0);
     return alpha * 0.5 * (1.0 - erf_approx(d / (max(pool.style.y, 1e-4) * 1.41421356)));
 }
 

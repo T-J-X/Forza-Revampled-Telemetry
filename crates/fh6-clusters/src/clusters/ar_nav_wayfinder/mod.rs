@@ -9,6 +9,16 @@ use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 
+// Tested on their own until the dash that draws them replaces the scaffold.
+#[cfg(test)]
+mod guide;
+#[cfg(test)]
+mod revs;
+#[cfg(test)]
+mod road_memory;
+#[cfg(test)]
+mod view;
+
 /// AR Nav Wayfinder (scaffold).
 #[derive(Debug, Clone)]
 pub struct ArNavWayfinder {

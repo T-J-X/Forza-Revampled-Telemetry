@@ -1,0 +1,88 @@
+{
+  "file": "SynthwaveOutrun-small.blend",
+  "sha256": "213430bc6031ced789db8f9f2577fcfc772436dd99cd44b78c05b231408a8120",
+  "scenes": [
+    [
+      "01  Centre   /   small",
+      9,
+      [
+        "moulding",
+        "phosphor_bed",
+        "picture_tube"
+      ],
+      162240,
+      [
+        6000,
+        2700
+      ],
+      320
+    ],
+    [
+      "02  Left   /   small",
+      9,
+      [
+        "moulding",
+        "phosphor_bed",
+        "picture_tube"
+      ],
+      162240,
+      [
+        6000,
+        2700
+      ],
+      320
+    ],
+    [
+      "03  Right   /   small",
+      9,
+      [
+        "moulding",
+        "phosphor_bed",
+        "picture_tube"
+      ],
+      162240,
+      [
+        6000,
+        2700
+      ],
+      320
+    ]
+  ],
+  "packed": [
+    [
+      "01   /   Cycles   /   Centre",
+      [
+        6000,
+        2700
+      ]
+    ],
+    [
+      "02   /   Production preview   /   Shift",
+      [
+        1200,
+        540
+      ]
+    ],
+    [
+      "abs_stipple.png",
+      [
+        4096,
+        4096
+      ]
+    ],
+    [
+      "p22_powder.png",
+      [
+        4096,
+        4096
+      ]
+    ],
+    [
+      "studio.exr",
+      [
+        1024,
+        512
+      ]
+    ]
+  ]
+}

@@ -1,0 +1,12 @@
+# bash checks.sh : every check on the finished pictures in b/, side by side; prints one summary
+cd "$(dirname "$0")"; VR="$HOME/Documents/Dash_Tools/bin/visual-review.exe"; rm -rf g_* cvd_*; node zones6.js > zones6.txt
+S="01_rest 02_cruise 02a_build_up 02b_shift 03_limiter_on 03c_limiter_off 03b_limiter_no_strobe 04_drift_handbrake 08_face_light_dark"
+g(){ for n in "$@"; do "$VR" glance b/$n.png $(cat zones6.txt) --out g_$n > g_$n.txt 2>&1; done; }
+g 01_rest 02_cruise 02a_build_up & g 02b_shift 03_limiter_on 03c_limiter_off & g 03b_limiter_no_strobe 04_drift_handbrake 08_face_light_dark &
+( "$VR" static b/01_rest.png b/02_cruise.png b/02a_build_up.png b/02b_shift.png b/03_limiter_on.png b/03c_limiter_off.png b/04_drift_handbrake.png --view cockpit --out static.png > static.txt 2>&1
+  python D:/FH6/orchestrators/tools/preflight/check.py board --shift b/02b_shift.png --on b/03_limiter_on.png --off b/03c_limiter_off.png > check.txt 2>&1 ) & wait
+( "$VR" cvd b/02a_build_up.png --view cockpit --out cvd_build > cvd_build.txt 2>&1; "$VR" cvd b/02b_shift.png --view cockpit --out cvd_shift > cvd_shift.txt 2>&1 ) &
+( "$VR" cvd b/03c_limiter_off.png --view cockpit --out cvd_off > cvd_off.txt 2>&1; "$VR" cvd b/03_limiter_on.png --view cockpit --out cvd_on > cvd_on.txt 2>&1 ) &
+( "$VR" stretch b/02_cruise.png --out stretch.png > stretch.txt 2>&1; "$VR" diff b/03_limiter_on.png b/03c_limiter_off.png --delta 12 --out diff_onoff > diff_onoff.txt 2>&1 ) & wait
+cat check.txt; grep -v "^note" static.txt | cut -c1-170; grep -i "outside" stretch.txt | cut -c1-200; grep -i "changed\|box\|area" diff_onoff.txt | head -4 | cut -c1-200
+for n in $S; do f=g_$n.txt; echo "$n: $(grep -c 'yes$' $f) yes; no: $(grep '^zone.*no$' $f | sed -E 's/^zone ([a-zA-Z0-9]+) .*contrast ([0-9.]+):1.*/\1 \2/' | tr '\n' ',')"; done

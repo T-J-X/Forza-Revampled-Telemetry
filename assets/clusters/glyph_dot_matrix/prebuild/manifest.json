@@ -1,0 +1,102 @@
+{
+  "build": 21,
+  "dash": "GlyphDotMatrix",
+  "deferred": [
+    "the 7x5 glyph matrix layout and dot pitch: determined by the Penpot board"
+  ],
+  "drive_folder": "FH6 WheelDash v2 - 4K Masters/glyph_dot_matrix/prebuild",
+  "items": [
+    {
+      "dims": "4096x4096",
+      "fingerprint_fnv64": "0ac8bd86c2687d88",
+      "generator": "comfyui hero::texture::make_texture_sized (SDXL base 1.0 + refiner, 4096x4096, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=210001 prompt=\"macro photograph of fine matte dark smoked polycarbonate diffuser sheet micro-grain, uniform subtle frosted texture, flat top-down view, even diffuse light, seamless tileable texture\" extra negative=\"dots, grid, LED, pixels, text, objects, lighting falloff, perspective, seams, blur, cartoon\", tile seam score 6.3080",
+      "kind": "texture (ComfyUI, seamless, sRGB)",
+      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
+      "master": "glyph_dot_matrix/prebuild/textures/polycarbonate_diffuser_grain.png",
+      "name": "polycarbonate_diffuser_grain",
+      "runtime": [],
+      "use": "micro-frosted polycarbonate diffuser sheet behind the dot-matrix contrast window"
+    },
+    {
+      "dims": "4096x4096",
+      "fingerprint_fnv64": "75783d024da25c1e",
+      "generator": "blender:hero prebuild swatch, Cycles 256 samples, ortho top-down 2048 local px to 4096 px, hero rig at 16x span key -135°, Standard view; material {\"coat\":1.0,\"coat_rough\":0.04,\"color\":[0.00800000037997961,0.00800000037997961,0.009999999776482582],\"kind\":\"dielectric\",\"name\":\"smoked_filter_substrate\",\"rough\":0.30000001192092896,\"sss\":0.15}",
+      "kind": "swatch tile (Blender, seamless, 16-bit sRGB) + _normal + _rmh",
+      "licence": "MIT (asset-forge)",
+      "master": "glyph_dot_matrix/prebuild/swatches/smoked_filter_substrate.png",
+      "name": "smoked_filter_substrate",
+      "runtime": [],
+      "use": "dark smoked optical filter surface substrate"
+    },
+    {
+      "dims": "256x1 runtime (256x1 master)",
+      "fingerprint_fnv64": "5e000abf5f45bedd",
+      "generator": "computed: prebuild::luts::led_dot_halo_lut(red_longpass, CIE 1931 spectrum x filter passband + scattering halo)",
+      "kind": "radial LED dot halo PSF LUT 256x1 RGBA 16-bit linear (RGB=spectral tint, A=radial envelope): x = r/r_max in [0,1]",
+      "licence": "MIT (asset-forge)",
+      "master": "glyph_dot_matrix/prebuild/computed/led_dot_halo_red_master.png",
+      "name": "led_dot_halo_red",
+      "runtime": [
+        "assets/clusters/glyph_dot_matrix/prebuild/computed/led_dot_halo_red.png"
+      ],
+      "use": "256x1 radial LED dot halo PSF through red longpass contrast filter"
+    },
+    {
+      "dims": "256x1 runtime (256x1 master)",
+      "fingerprint_fnv64": "401aea19385cb8ae",
+      "generator": "computed: prebuild::luts::led_dot_halo_lut(neutral_20, CIE 1931 spectrum x filter passband + scattering halo)",
+      "kind": "radial LED dot halo PSF LUT 256x1 RGBA 16-bit linear (RGB=spectral tint, A=radial envelope): x = r/r_max in [0,1]",
+      "licence": "MIT (asset-forge)",
+      "master": "glyph_dot_matrix/prebuild/computed/led_dot_halo_neutral_master.png",
+      "name": "led_dot_halo_neutral",
+      "runtime": [
+        "assets/clusters/glyph_dot_matrix/prebuild/computed/led_dot_halo_neutral.png"
+      ],
+      "use": "256x1 radial LED dot halo PSF through ND 20% contrast filter"
+    },
+    {
+      "dims": "256x1 runtime (256x1 master)",
+      "fingerprint_fnv64": "ecc1c21805b16f20",
+      "generator": "computed: prebuild::luts::led_dot_halo_lut(amber, CIE 1931 spectrum x filter passband + scattering halo)",
+      "kind": "radial LED dot halo PSF LUT 256x1 RGBA 16-bit linear (RGB=spectral tint, A=radial envelope): x = r/r_max in [0,1]",
+      "licence": "MIT (asset-forge)",
+      "master": "glyph_dot_matrix/prebuild/computed/led_dot_halo_amber_master.png",
+      "name": "led_dot_halo_amber",
+      "runtime": [
+        "assets/clusters/glyph_dot_matrix/prebuild/computed/led_dot_halo_amber.png"
+      ],
+      "use": "256x1 radial LED dot halo PSF through amber contrast filter"
+    },
+    {
+      "dims": "256x1 runtime (256x1 master)",
+      "fingerprint_fnv64": "f0eb9e0bc1a0d54b",
+      "generator": "computed: prebuild::luts::led_dot_halo_lut(clear, CIE 1931 spectrum x filter passband + scattering halo)",
+      "kind": "radial LED dot halo PSF LUT 256x1 RGBA 16-bit linear (RGB=spectral tint, A=radial envelope): x = r/r_max in [0,1]",
+      "licence": "MIT (asset-forge)",
+      "master": "glyph_dot_matrix/prebuild/computed/led_dot_halo_clear_master.png",
+      "name": "led_dot_halo_clear",
+      "runtime": [
+        "assets/clusters/glyph_dot_matrix/prebuild/computed/led_dot_halo_clear.png"
+      ],
+      "use": "256x1 radial LED dot halo PSF through clear optical window"
+    },
+    {
+      "dims": "256x4 runtime (256x4 master)",
+      "fingerprint_fnv64": "b46ca56931ad7ed8",
+      "generator": "computed: prebuild::luts::contrast_filter_tints_lut (CIE 1931 integrated passbands)",
+      "kind": "spectral contrast-filter PSF atlas 256x4 RGBA 16-bit linear (rows 0..3: red_longpass, neutral_20, amber, clear)",
+      "licence": "MIT (asset-forge)",
+      "master": "glyph_dot_matrix/prebuild/computed/contrast_filter_tints_master.png",
+      "name": "contrast_filter_tints",
+      "runtime": [
+        "assets/clusters/glyph_dot_matrix/prebuild/computed/contrast_filter_tints.png"
+      ],
+      "use": "256x4 combined spectral contrast-filter PSF atlas (4 rows)"
+    }
+  ],
+  "made_by": "asset-forge prebuild (tools/asset-forge/src/prebuild/)",
+  "notes": "Spectral LED dot halo PSFs and smoked polycarbonate diffuser.",
+  "preview": false,
+  "schema": 1,
+  "snake": "glyph_dot_matrix"
+}

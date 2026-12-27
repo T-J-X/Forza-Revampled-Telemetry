@@ -8,7 +8,18 @@
   "items": [
     {
       "dims": "4096x4096",
-      "fingerprint_fnv64": "806250c11a716d4e",
+      "fingerprint_fnv64": "52aa8308bacf4e93",
+      "generator": "comfyui hero::texture::make_texture_sized (SDXL base 1.0 + refiner, 4096x4096, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=160002 prompt=\"macro photograph of fine dark charcoal automotive micro-suede alcantara fabric, tight matte micro-fibres, subtle nap variation, flat top-down view, even diffuse light, seamless tileable texture\" extra negative=\"stitching, seams, logo, text, leather pebbles, bright highlight, perspective, blur, cartoon\", tile seam score 1.3333",
+      "kind": "texture (ComfyUI, seamless, sRGB)",
+      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
+      "master": "amg_one_f1/prebuild/textures/amg_alcantara_cowl.png",
+      "name": "amg_alcantara_cowl",
+      "runtime": [],
+      "use": "cowl micro-suede surround behind the F1 carbon rim"
+    },
+    {
+      "dims": "4096x4096",
+      "fingerprint_fnv64": "f7d333a6746c884b",
       "generator": "blender:hero prebuild swatch, Cycles 256 samples, ortho top-down 2016 local px to 4096 px, hero rig at 16x span key -135°, Standard view; material {\"color\":[0.017999999225139618,0.017999999225139618,0.019999999552965164],\"kind\":\"carbon\",\"name\":\"carbon_twill_rim\",\"rough\":0.3199999928474426,\"tow\":12.0}",
       "kind": "swatch tile (Blender, seamless, 16-bit sRGB) + _normal + _rmh",
       "licence": "MIT (asset-forge)",
@@ -27,10 +38,23 @@
       "name": "antiglare_matte_grain",
       "runtime": [],
       "use": "labelled micro-grain over the screen face (luminance modulation of 4% at most); the pixel grid stays procedural"
+    },
+    {
+      "dims": "256x1 runtime (256x1 master)",
+      "fingerprint_fnv64": "0f50e0b369a0355c",
+      "generator": "computed: prebuild::liquid::conductor_reflectance, exact unpolarised, integrated 380..780 nm with the CIE 1931 fit (Wyman 2013), flat spectrum = white; Al, A. D. Rakić, Appl. Opt. 34, 4755 (1995), via refractiveindex.info (CC0)",
+      "kind": "Fresnel LUT 256x1, 16-bit linear sRGB reflectance, x = cos theta 0..1",
+      "licence": "MIT (asset-forge); optical constants CC0 (refractiveindex.info)",
+      "master": "amg_one_f1/prebuild/computed/aluminium_fresnel_lut_master.png",
+      "name": "aluminium_fresnel_lut",
+      "runtime": [
+        "assets/clusters/amg_one_f1/prebuild/computed/aluminium_fresnel_lut.png"
+      ],
+      "use": "exact Rakic 1995 aluminium Fresnel reflectance LUT (256x1 linear)"
     }
   ],
   "made_by": "asset-forge prebuild (tools/asset-forge/src/prebuild/)",
-  "notes": "Twill carbon is Blender, never SDXL.",
+  "notes": "Twill carbon is Blender, never SDXL; cowl suede and anti-glare grain support the carbon surround.",
   "preview": false,
   "schema": 1,
   "snake": "amg_one_f1"

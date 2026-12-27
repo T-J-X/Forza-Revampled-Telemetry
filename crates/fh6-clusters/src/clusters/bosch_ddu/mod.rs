@@ -17,20 +17,23 @@
 //! | Zone | Part | Where | Holds |
 //! |---|---|---|---|
 //! | H | housing | x ±405, y −316..232 (arch crest −316, corners −306), top corners R 120, bottom R 44 | anodised body, black glass face, light sensor (359, 24) R 8 |
-//! | L·T | top LEDs | 10 lenses 28 × 10, centres y −284 on the arch, x ±19, ±57, ±95 (6) and ±161, ±199 (2 + 2) | rank 1: shift lights, left to right from the first rev stage to the shift point (the tenth lights at it), two green, six amber, two red (the palette's stage colours), then all ten in the shift lamp (`shift`, lifted toward ink to at least the amber stage's light, so that state is the brow's brightest for any palette) with a hotter core; the middle six strobe at 10 Hz from the shift point |
-//! | L·S | side LEDs | 5 lenses 28 × 10 per side at x ±359, centres y −70 up to −222 (pitch 38) | left: brake (fifths, `warning`), on the brake bar's side; right: body slip (one per 2.5°, `caution`); a halo, no bloom |
+//! | L·T | top LEDs | 10 lenses 28 × 10, centres y −284 on the arch, x ±19, ±57, ±95 (6) and ±161, ±199 (2 + 2) | rank 1: shift lights, left to right from the first rev stage to the shift point (the tenth lights at it), two green, six amber, two red (the palette's stage colours), then all ten in the shift lamp (`shift`, lifted toward ink to at least the amber stage's light, so that state is the brow's brightest for any palette) with a hotter core; on the limiter red and steady, with a white core flashing at 10 Hz in the two over the gear |
+//! | L·S | side LEDs | 5 lenses 28 × 10 per side at x ±359, centres y −70 up to −222 (pitch 38) | left: brake (fifths, `warning`), on the brake bar's side; right: traction control as BMW's M4 GT3 column shows it, from the driven wheels' slip ratio under throttle (one LED at 0.6, one more every 0.2, the third at the grip limit 1.0), or body slip (one per 2.5°) when the game sends no slip ratios; `caution`; a halo, no bloom |
 //! | S | screen | x ±312, y −204..170 | true black |
 //! | Z | horizon | y 9, across both panel columns and the gauge's disc | a tinted line with a soft band of light over it: it splits the rows, cuts the disc flat and carries the beam's apex |
 //! | R | rev gauge | centre (0, −39), scale ring R 115 over 270° from 7:30, the lit band R 91..113 inside it, numerals outside at R 137 (cap 20) | rank 3: the rpm as a band in `primary` with a needle at its head (cross-faded to ink over the shift point, so only the LEDs carry `shift`); the limiter's tick wider than the others and reaching further in (its outer end where theirs is); the rpm digits (cap 36) and "rpm" in the disc |
 //! | G | gear beam | trapezoid y 9..170, ±32 at the horizon, ±120 at the foot | rank 1: the gear (cap 132, every gear in ink) in a beam of `primary` light, whose two edge lines turn `warning` in reverse |
-//! | Q1 | PEDALS | x −312..−156, y −204..−15 | throttle and brake bars: 28 fine lines, a marker at the value |
-//! | Q2 | G-FORCE | x −312..−156, y 9..170 | a full ring (R 54, band 14) at (−234, 108) on a dim track (half `ink_ghost`), filled clockwise from 12 o'clock by the felt force of the shared `GBall` (full at 1.5 g), a bead at the force's bearing, the total G (cap 26) and its unit inside |
-//! | Q3 | ENGINE | x 156..312, y −204..−15 | power (cap 28, `signals.power_unit`), boost (its label the panel's one accent line, the text-safe accent at the print's light; its value in ink with "psi" after it in print), the shift rpm boxed |
+//! | Q1 | TYRES | x −312..−156, y −204..−15 | the DDU's TEMP quarter with the four tyre temperatures in plan (cap 22, °F or °C by the user's unit), each over a 12-line bar in its thermal step's colour (cold, optimal, hot, overheated: `colorRoles.thermal`, cross-faded, ±1.5 °C hysteresis); a `caution` pip at a tyre's inner end past the grip limit. PEDALS (throttle and brake bars, 28 fine lines) when the game sends no tyre temperatures |
+//! | Q2 | FUEL | x −312..−156, y 9..170 | the DDU's FUEL ring (R 54, band 14) filled clockwise from 12 o'clock by the tank, `warning` under 10 %, the per cent inside and the laps left on the header's line (from the last whole lap's use). G-FORCE (the ring filled by the shared `GBall`'s felt force, full at 1.5 g) when the game sends no fuel or a full tank that never moves |
+//! | Q3 | LAP TIMES | x 156..312, y −204..−15 | the DDU's list: ACTUAL (cap 28; LAST for 5 s after the line) with lap and position, DIFF (the live gap to the best lap at the same distance, `go` ahead, `warning` behind) and PREDICTED boxed (best lap plus the gap; BEST before a reference lap exists). ENGINE (power, boost, the shift rpm boxed) when the game sends no lap data |
 //! | Q4 | SPEED | x 156..312, y 9..170 | rank 2: tabular speed (cap 58, no ghost 8s: at a glance they read as digits) and its unit |
 //! | C | chin | y 170..232 | the custom name (left zone), the car's logo zone (right); the hood view keeps a logo image only |
 //!
 //! The four quarter panels can be swapped or hidden with the config key `BoschDduPanels`: every
-//! panel fits every slot (the slots mirror about the gauge). A top panel's header stands on a
+//! panel fits every slot (the slots mirror about the gauge). A race panel the game sends nothing
+//! for (free roam) gives way to its fallback (`Content::resolve`), so a free-roam frame is the
+//! pre-race-page dash's frame to the bit. The units the game's race fields arrive in are
+//! assumptions in named constants in `race.rs`, confirmed at real-game check C. A top panel's header stands on a
 //! tinted rule that turns up at the gauge; a bottom panel's stands under the horizon. A panel
 //! uses three type sizes: its header and labels (cap 15: 16 arcminutes at the 0.9 m seat is
 //! 14.1 px), one big value and one small value; a row's unit follows its label in lower case,
@@ -59,17 +62,16 @@
 //!   from there to the shift point, so nine are lit just under it and the tenth lights at it.
 //!   Each LED has its group's colour as BMW sets the M4 GT3's: two green, six amber, two red
 //!   (the palette's three stage colours). At the shift point all ten turn the shift lamp with a
-//!   hotter core, the brow's brightest state for any palette (lens and halo), and the middle
-//!   six strobe at 10 Hz on their own clock (the strobe's first frame is lit) while the outer
-//!   pairs stay lit, as the shared
-//!   `ShiftLights` strobes from the shift point too (the tokens' text says "at the limiter").
+//!   hotter core, the brow's brightest state for any palette (lens and halo), steady. On the
+//!   limiter they turn red and hold, and a white core flashes at 10 Hz in the two over the gear,
+//!   lit from the limiter's first frame (`common::shift::LimiterLamps`).
 //!   The LEDs go out within 50 ms of the rpm falling. Over the shift point the band cross-fades
 //!   to ink in 0.1 s (held at least 0.35 s, no bloom while ink). Over the shift point, or on a
 //!   limiter bounce just under it, the rpm digits and the band show the highest rpm of the last
 //!   0.3 s, so neither the digits nor the band's head flicker on a bounce; an upshift's drop
-//!   releases them at once. With reduced flash the middle six breathe at 2 Hz between 0.6
-//!   and full, from the peak, instead of strobing.
-//! - **Gear change:** the token glyph motion inside the beam; the beam flares once.
+//!   releases them at once. With reduced flash the two cores breathe at 2 Hz between 0.6 and
+//!   full, from the peak, instead of flashing.
+//! - **Gear change:** the new gear stands in the beam at once; the beam flares once.
 //! - **Light:** lateral G swings one key light 25° across the housing (three renders,
 //!   cross-faded).
 //!
@@ -81,37 +83,50 @@
 //! whatever the speed unit (the config has no pressure unit yet). Every readout shows its raw
 //! value on the frame it moves, held by `fh6_kit::Hysteresis` (rpm by 30, power by 1 % and at
 //! least 3, boost by 0.3 psi, total G by 0.03).
+#[cfg(test)]
+mod board_v3;
 mod hardware;
+mod race;
 
 use crate::common::gball::GBall;
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
-use crate::common::race::{draw_fixed, saturate_to_cells};
+use crate::common::label::{logo_zone_at, LogoPrint, LogoVariant};
+use crate::common::race::{draw_fixed, saturate_to_cells, TC_THROTTLE};
+use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
 use core::f32::consts::{PI, TAU};
+use core::fmt::Write as _;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     vec2, Align, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
-    LayerOptions, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, SpeedUnit, Strobe, Stroke,
-    TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    LayerOptions, Layout, LimiterStyle, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, SpeedUnit,
+    Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View, LIMITER_OUT_PCT,
 };
 use hardware::Sprites;
+use race::{FuelUse, LapTracker, Tyres};
 
 /// The hood view draws the cockpit table's large parts at this scale (housing 548 px tall → 373,
 /// inside the hood's 400 px envelope); [`shows`] says what it leaves out.
 const HOOD_SCALE: f32 = 0.68;
 /// Top LEDs.
 const TOP_LEDS: usize = 10;
-/// The outer LEDs at each end of the brow (the 2 of the 2-6-2 groups) stay steady over the
-/// shift point while the middle six strobe.
+/// The outer LEDs at each end of the brow: the 2 of the 2-6-2 groups.
 const OUTER: usize = 2;
 /// LEDs in each side column.
 const SIDE_LEDS: usize = 5;
 /// Body slip per side LED (degrees), and the fall back a lit LED needs before it goes out.
 const SLIP_STEP_DEG: f32 = 2.5;
 const SLIP_HYST_DEG: f32 = 0.5;
+/// The TC column with the game's slip ratios (normalised, 1.0 the grip limit): under throttle
+/// (over `common::race::TC_THROTTLE`), LED `k` (1 to 5) lights at a driven-wheel slip ratio of
+/// `SPIN_START + SPIN_STEP × (k − 1)`: 0.6, 0.8, 1.0 (the limit, the family's TC threshold
+/// `common::race::TC_REAR_SLIP`), 1.2 and 1.4, as the M4 GT3's column climbs with TC
+/// intervention. A lit LED goes out [`SPIN_HYST`] under its step.
+const SPIN_START: f32 = 0.6;
+const SPIN_STEP: f32 = 0.2;
+const SPIN_HYST: f32 = 0.05;
 /// Brake below this is off (pedal noise); a lit first LED goes out only [`BRAKE_HYST`] of this
 /// under it, so a trigger resting at the dead zone does not flicker it.
 const BRAKE_DEAD: f32 = 0.02;
@@ -120,24 +135,23 @@ const BRAKE_DEAD: f32 = 0.02;
 const RELEASE_S: f32 = 0.05;
 /// Once over the shift point the lights stay over until the rpm falls this far under it
 /// (tokens `hysteresisRpm`).
-const SHIFT_HYSTERESIS_RPM: f32 = 120.0;
+const SHIFT_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS_RPM;
 /// A gap in updates at least this long (s) ends in a snapped frame: take the car's state as it
 /// is. The host caps `dt` (`fh6-app` `MAX_DT`, 0.1 s), so this must stay under that cap for a
 /// gap to show in `dt`. The cluster's own clock (`FrameInput::t`, f32 seconds) is not used: after
 /// about 12 days its step passes this value and every step would read as a gap.
 const RESUME_DT: f32 = 0.09;
 /// The rpm digits show the highest rpm of a window this long (s), kept in two buckets of half
-/// its length ([`PeakWindow`]), while [`holds_peak`] says so: over the shift point, or on a
-/// limiter bounce just under it. A bounce is 50 to 150 ms, so the window always holds a whole
-/// bounce and the digits stay on its peak instead of dipping and coming back. The band and its
-/// needle take the same held rpm, or their head would jump between the bounce's top and bottom
-/// on every frame of a limiter hold (a 30 Hz flash in the flash audit).
+/// its length ([`PeakWindow`]), while [`holds_peak`] says so: on the limiter
+/// (`Signals::on_limiter`), or on a limiter bounce just under it. A bounce is 50 to 150 ms, so
+/// the window always holds a whole bounce and the digits stay on its peak instead of dipping and
+/// coming back. The band and its needle take the same held rpm, or their head would jump between
+/// the bounce's top and bottom on every frame of a limiter hold (a 30 Hz flash in the flash audit).
 const PEAK_HOLD_S: f32 = 0.3;
 /// A limiter bounce falls at most this far (rpm) under its peak: within [`ARC_HOLD_S`] of the
-/// rpm last reaching the shift point (its latch's band) the digits keep the peak while the rpm
-/// stays this close to it, even when the bounce drops out of the shift lights' latch (a shift
-/// point at the limiter, or a deep bounce). An upshift drops far more, so it releases the digits
-/// at once.
+/// rpm last reaching the limiter latch's band (0.975 x the limiter) the digits keep the peak
+/// while the rpm stays this close to it, even when a deep bounce drops out of the latch. An
+/// upshift drops far more, so it releases the digits at once.
 const BOUNCE_RPM: f32 = 500.0;
 /// The readouts' hysteresis (the kit's `Hysteresis` on the raw value, as the lessons of
 /// `CLUSTER_PROMPT.md` set it): rpm by 30 (in tens), power by 1 % and at least 3 of its unit,
@@ -206,6 +220,10 @@ const RULE_TINT: f32 = 0.3;
 /// The static cap (relative luminance over black): no part that never moves is brighter, the
 /// burn-in rule.
 const STATIC_CAP: f32 = 0.2;
+/// Normal-state FUEL ring luminance cap: under [`STATIC_CAP`] with sRGB rounding margin while
+/// staying >= 4.5:1 over black (`0.19` -> `4.8:1`), reserving full luminance for the `< 10%`
+/// `warning` alarm.
+const FUEL_RING_CAP: f32 = 0.19;
 /// Labels at cap 15 sit this far (px) from their line, so their cap edges (7.5 px either side of
 /// the cap middle) land on whole pixels. The values keep their lines.
 const LABEL_NUDGE: f32 = -0.5;
@@ -223,10 +241,16 @@ const SHIFT_CORE: f32 = 0.8;
 /// A lit LED's inner rim, 1 device px: alpha of ink (tokens `pod.innerRimAlphaPct` 50). It keeps
 /// neighbouring lit lenses apart.
 const LED_RIM: f32 = 0.5;
-/// Reduced flash: the middle six breathe at this rate (Hz) by this depth under full (tokens
-/// `motion.limiterStrobe.reducedFlash`: 2 Hz, 40 %), starting at the peak.
-const BREATH_HZ: f32 = 2.0;
-const BREATH_DEPTH: f32 = 0.4;
+/// The strip's red on the limiter, as a share of `warning`'s light. The lenses are 26 px wide: with
+/// more of it the white core beside it falls under 3:1 (Lead · Design, 2026-12-22).
+const LIMITER_RED: f32 = 0.6;
+/// The two LEDs over the gear, whose white core is the only light that flashes on the limiter
+/// ([`LimiterLamps`]), and that core.
+const CORE_LEDS: [usize; 2] = [TOP_LEDS / 2 - 1, TOP_LEDS / 2];
+const LIMITER_CORE: LimiterCore = LimiterCore {
+    hot: Vec2 { x: 20.0, y: 5.0 },
+    sigma: 2.0,
+};
 /// The rev gauge's lit band: its strength under the scale ring and at its inner edge, and the
 /// bright edge under the ring: its strength at the band's start (its head is at full strength)
 /// and its width (px).
@@ -255,11 +279,32 @@ const LIMIT_TICK_W: f32 = 3.5;
 const LIMIT_TICK_OUT: f32 = TICK_OUT - (LIMIT_TICK_W - TICK_W) * 0.5;
 /// The shift box's inner padding at each end (px), and the air between a row's label and its
 /// unit.
-const SHIFT_PAD: f32 = 6.0;
+const SHIFT_PAD: f32 = 5.0;
 const ROW_GAP: f32 = 4.0;
-/// The gap (px) between the boost value and its unit after it: a thin space at the label cap,
-/// which leaves the value 7.5 px clear of the accent label at the widest value ("60.0").
-const UNIT_GAP: f32 = 2.0;
+/// The lap time box's inner padding at each end (px): seven glyphs to the hundredth fill more of
+/// it than the shift point's five digits do.
+const LAP_PAD: f32 = 3.0;
+/// The gap (px) between the boost value and its unit after it, so that "5.6 psi" reads as two
+/// words; the row's letters give way for it ([`row_stretch`]).
+const UNIT_GAP: f32 = 8.0;
+/// The machine letters' width against the face's own: on the DDU 11's press photo a letter steps
+/// on by its whole height, Share Tech Mono's by three quarters of it.
+const LABEL_STRETCH: f32 = 1.28;
+/// The same inside a panel's rows at most, where a word shares its line with a value: each row takes
+/// what its line leaves it ([`row_stretch`]). The letters keep their height, since smaller ones
+/// would fall under the 14.1 px a word needs.
+const ROW_STRETCH: f32 = 1.24;
+/// The machine letters of a row stand this much closer (em).
+const ROW_TRACKING: f32 = -0.02;
+/// Figures up to this cap (px) are as heavy as the gear.
+const SMALL_FIGURES: f32 = 22.0;
+/// What stays free between a row's words and its value (px).
+const ROW_AIR: f32 = 9.0;
+/// The size of a gear with two digits, against one with a single digit: "10" fits the beam.
+const TWO_DIGIT_GEAR: f32 = 0.77;
+/// The machine letters come in one thin weight: this much bolder (the kit's synthetic weight, two
+/// thirds of a pixel on a stroke at the label's size), their strokes hold at a glance.
+const LABEL_WEIGHT: f32 = 0.5;
 /// The red zone on the scale ring (px wide), and its strength (alpha of `warning`; a static part,
 /// held under [`STATIC_CAP`]).
 const RED_BAND: f32 = 5.0;
@@ -273,8 +318,8 @@ const PRINT_SHARE: f32 = 0.44;
 /// print: this share of the `hairline` role (0.11 relative luminance, 3.2:1 over black),
 /// drawn opaque so crossing strokes show no brighter joints.
 const HAIRLINE_SHARE: f32 = 0.6;
-/// A logo image carries no label alpha of its own, so it draws at this opacity: a white logo
-/// then stays under the static cap (0.2).
+/// A car's logo shows this share of its ink's light, about that of the print beside it, so a white
+/// logo stays under the static cap (0.2) too.
 const LOGO_SHARE: f32 = 0.19;
 /// The outline of the box round the shift point (alpha of `primary`; a static part, held under
 /// [`STATIC_CAP`]). The box has no fill: the printed digits stand on black.
@@ -286,6 +331,18 @@ const HATCH: usize = 28;
 const HATCH_W: f32 = 2.0;
 const MARKER_OVER: f32 = 4.0;
 const BAR_LABEL: f32 = 12.5;
+/// A tyre bar: its fine lines (fewer than a pedal bar's, in a cell half as wide), the gap between
+/// the left and right cells (px), and the scale it fills over (°C): from well under the tokens'
+/// cold step to past their overheated edge, so every step has its stretch of the bar. A tyre
+/// under the scale (cold, on the grid) still lights the first line, so its step's colour shows.
+const TYRE_HATCH: usize = 12;
+const TYRE_GAP: f32 = 12.0;
+const TYRE_BAR_MIN_C: f32 = 40.0;
+const TYRE_BAR_MAX_C: f32 = 130.0;
+/// A tyre past the grip limit shows a pip of this radius (px) at its value's inner end.
+const GRIP_PIP: f32 = 3.5;
+/// The fuel readout's hysteresis (per cent).
+const FUEL_HYST_PCT: f32 = 0.6;
 
 /// Numerals 0 to 20 (thousands), so drawing never formats a string.
 const NUMERALS: [&str; 21] = [
@@ -356,6 +413,13 @@ struct Geom {
     speed_dy: f32,
     speed_cap: f32,
     unit_dy: f32,
+    /// TYRES: the front and rear rows' value lines below the header, their cap, and each bar's
+    /// top below its value's line and height.
+    tyre_front_dy: f32,
+    tyre_rear_dy: f32,
+    tyre_cap: f32,
+    tyre_bar_dy: f32,
+    tyre_bar_h: f32,
     /// The chin's two zones: the custom name (left) and the car's logo (right).
     name: Rect,
     logo: Rect,
@@ -415,8 +479,13 @@ const GEOM: Geom = Geom {
     shift_dy: 128.0,
     shift_h: 26.0,
     speed_dy: 81.0,
-    speed_cap: 58.0,
+    speed_cap: 56.0,
     unit_dy: 128.0,
+    tyre_front_dy: 44.0,
+    tyre_rear_dy: 98.0,
+    tyre_cap: 22.0,
+    tyre_bar_dy: 18.0,
+    tyre_bar_h: 8.0,
     name: Rect {
         min: Vec2 { x: -330.0, y: 184.0 },
         max: Vec2 { x: -150.0, y: 220.0 },
@@ -527,9 +596,17 @@ impl Geom {
     }
 }
 
-/// What a quarter panel shows.
+/// What a quarter panel shows. The three race panels of the real DDU page (TEMP, FUEL, LAP
+/// TIMES) show the game's own data where it sends it and fall back to a panel of the same form
+/// with data it always sends ([`Content::resolve`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Content {
+    /// TYRES: the four tyre temperatures (the DDU's TEMP panel); PEDALS when none is sent.
+    Tyres,
+    /// FUEL: the fuel ring with the laps left; G-FORCE when the tank is full or not sent.
+    Fuel,
+    /// LAP TIMES: the lap timer, the live delta and the predicted lap; ENGINE in free roam.
+    Laps,
     Pedals,
     GForce,
     Engine,
@@ -541,6 +618,12 @@ impl Content {
     fn parse(value: &str) -> Option<Content> {
         let v = value.trim();
         [
+            ("tyres", Content::Tyres),
+            ("tires", Content::Tyres),
+            ("temp", Content::Tyres),
+            ("fuel", Content::Fuel),
+            ("laps", Content::Laps),
+            ("laptimes", Content::Laps),
             ("pedals", Content::Pedals),
             ("g", Content::GForce),
             ("gforce", Content::GForce),
@@ -552,13 +635,34 @@ impl Content {
         .into_iter()
         .find_map(|(name, content)| v.eq_ignore_ascii_case(name).then_some(content))
     }
+
+    /// The panel drawn for this content with what the game sends now: a race panel whose data
+    /// is not sent gives way to its fallback (the same form, data the packet always carries), so
+    /// no panel shows zeros or a full ring that never moves.
+    fn resolve(self, sent: Sent) -> Content {
+        match self {
+            Content::Tyres if !sent.tyres => Content::Pedals,
+            Content::Fuel if !sent.fuel => Content::GForce,
+            Content::Laps if !sent.laps => Content::Engine,
+            other => other,
+        }
+    }
+}
+
+/// Which race data the game sends on this frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Sent {
+    tyres: bool,
+    fuel: bool,
+    laps: bool,
 }
 
 /// The dash's own option, from the config's extra key `BoschDduPanels` (hot-reloaded; set by
 /// hand in `config.json` until the OSD and the configurator offer it): the four quarter panels'
 /// contents as a comma-separated list in the order left top, left bottom, right top, right
-/// bottom, each `Pedals`, `G`, `Engine`, `Speed` or `Off` (default `Pedals,G,Engine,Speed`). A
-/// missing or unknown entry keeps its default.
+/// bottom, each `Tyres`, `Fuel`, `Laps`, `Pedals`, `G`, `Engine`, `Speed` or `Off` (default
+/// `Tyres,Fuel,Laps,Speed`, the real DDU page's TEMP, FUEL, LAP TIMES and SPEED). A missing or
+/// unknown entry keeps its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Options {
     panels: [Content; PANELS],
@@ -567,7 +671,7 @@ struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            panels: [Content::Pedals, Content::GForce, Content::Engine, Content::Speed],
+            panels: [Content::Tyres, Content::Fuel, Content::Laps, Content::Speed],
         }
     }
 }
@@ -642,10 +746,11 @@ fn led_halo(t: &Tokens) -> Option<Glow> {
         .map(|lobe| Glow::new(lobe.sigma, lobe.intensity))
 }
 
-/// True when the shift point's limiter is known: `Signals` reports a missing limiter as 1 and
-/// derives the shift rpm from it.
+/// True when the car's limiter is known: `Signals` reports a missing limiter as 0 (or a
+/// missing `EngineMaxRpm` as 1) and derives the shift rpm from it. Keyed on the car's own
+/// limiter (`Signals::limiter_rpm`, car-aware revs), not the scale's top.
 fn limiter_known(sig: &Signals) -> bool {
-    sig.max_rpm > LIMITER_MIN_RPM && sig.shift_rpm > 0.0
+    sig.limiter_rpm > LIMITER_MIN_RPM && sig.shift_rpm > 0.0
 }
 
 /// The faces this cluster sets (a user display font replaces the figures).
@@ -659,17 +764,16 @@ struct Faces {
 }
 
 /// The ten brow LEDs: they fill left to right from the palette's first rev stage to the shift
-/// point (0 ms attack, a release of at most 50 ms), turn `shift` together at the shift point
-/// and strobe from there.
+/// point (0 ms attack, a release of at most 50 ms) and turn the steady shift lamp together at the
+/// shift point. On the limiter they are red and steady, and a white core flashes in the two over
+/// the gear ([`LimiterLamps`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct TopLeds {
     /// Share of the strip lit (0..=1): LED `i` (0 at the left) is lit from `(i + 1) / 10`.
     level: f32,
     over: bool,
-    /// The strobe's own clock (s): from the frame the shift point is reached.
-    strobe_t: f32,
-    strobe_on: bool,
-    breath: f32,
+    /// The limiter's look: the red that holds and the core that flashes.
+    limiter: LimiterLamps,
     /// True while the level falls toward its target (the release).
     releasing: bool,
 }
@@ -679,30 +783,38 @@ impl TopLeds {
         Self {
             level: 0.0,
             over: false,
-            strobe_t: 0.0,
-            strobe_on: true,
-            breath: 1.0,
+            limiter: LimiterLamps::with_red(LIMITER_RED),
             releasing: false,
         }
     }
 
     /// Feeds the rpm. A car that sends no limiter or shift point leaves the strip dark.
-    fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, calm: bool, snap: bool) {
+    fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, style: impl Into<LimiterStyle>, snap: bool) {
         if snap {
-            // A snapped frame starts from the car's state: no latch or strobe phase carries over.
+            // A snapped frame starts from the car's state: no latch or flash carries over.
             self.over = false;
-            self.strobe_t = 0.0;
+            self.limiter = LimiterLamps::with_red(LIMITER_RED);
         }
         let known = limiter_known(sig);
+        let own = Signals {
+            on_limiter: known && sig.on_limiter,
+            limiter_held: known && sig.limiter_held,
+            ..*sig
+        };
+        self.limiter.update(&own, dt, style);
+        // The limiter implies the shift (RL6); with no gear to shift to (RL17) only the limiter
+        // lights the strip. Its look runs through a bounce off it.
+        let limiter = self.limiter.held();
+        let cue = !sig.no_shift_cue;
         let rpm = sig.rpm.max(0.0);
-        let frac = if known { sig.shift_fraction.max(0.0) } else { 0.0 };
-        let over = known
-            && if self.over {
-                rpm >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM
-            } else {
-                frac >= 1.0
-            };
-        self.strobe_t = if over && self.over { self.strobe_t + dt } else { 0.0 };
+        let frac = if known && cue { sig.shift_fraction.max(0.0) } else { 0.0 };
+        let crossed = if self.over {
+            rpm >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM
+        } else {
+            frac >= 1.0
+        };
+        // Between two bounces off the limiter the strip keeps its steady shift look.
+        let over = limiter || (known && cue && (crossed || sig.shift_look_holds()));
         self.over = over;
         let start = pal.stages[0];
         let target = if over {
@@ -717,42 +829,33 @@ impl TopLeds {
         } else {
             0.0
         };
-        self.level = if target >= self.level || snap {
+        // In the top gear the limiter's look ends dark at once: a release would run back through the
+        // stages (RL17).
+        self.level = if target >= self.level || snap || !cue {
             target
         } else {
             // A linear release: even a full strip is dark within [`RELEASE_S`].
             (self.level - dt.max(0.0) / RELEASE_S).max(target)
         };
         self.releasing = self.level > target;
-        if calm {
-            // A breath from the peak: full on the frame the shift point is reached.
-            self.strobe_on = true;
-            let dip = 0.5 - 0.5 * (self.strobe_t * TAU * BREATH_HZ).cos();
-            self.breath = 1.0 - BREATH_DEPTH * dip;
-        } else {
-            self.strobe_on = Strobe::LIMITER.on(self.strobe_t);
-            self.breath = 1.0;
-        }
     }
 
-    /// The colour of LED `i` (0 at the left), or `None` when it is dark or strobed off. LED `i`
+    /// The colour of LED `i` (0 at the left), or `None` when it is dark. LED `i`
     /// lights when the rpm reaches `stage 1 + (1 − stage 1) × i / 9` of the shift rpm, so the
     /// first lights as stage 1 is crossed and the tenth at the shift point. A lit LED has its
     /// group's colour (the lenses' 2-6-2 groups, as BMW sets the M4 GT3's): the palette's three
-    /// stage colours in turn; over the shift point all are the shift lamp ([`shift_lamp`]).
+    /// stage colours in turn; over the shift point all are the shift lamp ([`shift_lamp`]); on the
+    /// limiter all are red but the two whose core flashes.
     fn color_of(&self, i: usize, pal: &Palette) -> Option<Color> {
+        if let Some(red) = self.limiter.red(pal) {
+            return (!CORE_LEDS.contains(&i)).then_some(red);
+        }
         let rank = (i + 1) as f32 / TOP_LEDS as f32;
         if self.level < rank - 1e-4 {
             return None;
         }
         if self.over {
-            // The outer pairs stay lit, so the strobe's dark phase never reads as "no shift";
-            // the middle six strobe.
-            let lamp = shift_lamp(pal);
-            if !(OUTER..TOP_LEDS - OUTER).contains(&i) {
-                return Some(lamp);
-            }
-            return self.strobe_on.then(|| lamp.fade(self.breath));
+            return Some(shift_lamp(pal));
         }
         let stage = if i < OUTER {
             pal.roles.go
@@ -773,10 +876,10 @@ impl TopLeds {
         }
     }
 
-    /// True while the strip changes without new telemetry: the strobe or breath over the shift
-    /// point, or a release under way. A steady staged fill is still.
+    /// True while the strip changes without new telemetry: the core on the limiter, or a release
+    /// under way. A steady staged fill and the steady shift are still.
     fn animating(&self) -> bool {
-        self.over || self.releasing
+        self.limiter.held() || self.releasing
     }
 }
 
@@ -956,14 +1059,18 @@ impl Rev {
         }
     }
 
-    fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, calm: bool, snap: bool) {
+    fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, style: LimiterStyle, snap: bool) {
         let was_over = self.leds.over;
-        self.leds.update(sig, pal, dt, calm, snap);
+        self.leds.update(sig, pal, dt, style, snap);
         let over = self.leds.over;
         self.arc.update(over, over && !was_over, dt, snap);
         let rpm = sig.rpm.max(0.0);
-        let near = limiter_known(sig) && rpm >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM;
-        self.digits.update(rpm, over, near, dt, snap);
+        // The digits and the band hold a bounce's peak on the limiter itself (car-aware revs),
+        // and through a bounce that dips under the limiter latch's release.
+        let known = limiter_known(sig);
+        let limiter = known && sig.on_limiter;
+        let near = known && rpm >= LIMITER_OUT_PCT * sig.limiter_rpm;
+        self.digits.update(rpm, limiter, near, dt, snap);
     }
 }
 
@@ -1016,12 +1123,21 @@ pub struct BoschDdu {
     g_shown: i64,
     power_shown: i64,
     boost_shown: i64,
+    /// The race page: the lap timer with its reference lap, the fuel used per lap, the fuel
+    /// level as shown, and the four tyres.
+    laps: LapTracker,
+    fuel: FuelUse,
+    fuel_level: f32,
+    fuel_pct: Hysteresis,
+    fuel_shown: i64,
+    tyres: Tyres,
+    /// The four panels as drawn on this frame (`Content::resolve`).
+    shown: [Content; PANELS],
     /// The custom name alone, for the chin's left zone (kept in step with the frame's logo).
     name: Logo,
     light: VirtualLight,
     /// True while the virtual light moved on the last update (its spring still settling).
     light_moving: bool,
-    tracking: f32,
 }
 
 impl BoschDdu {
@@ -1032,15 +1148,12 @@ impl BoschDdu {
         let t: &Tokens = setup.tokens;
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
-        let figures = setup
-            .fonts
-            .find("Saira Semi Condensed", 600, false)
-            .or_else(|| setup.fonts.find("Saira Condensed", 600, false))
-            .unwrap_or(display);
+        // As wide as on the real screen (its 3 is 0.73 as wide as high, Saira's 0.70), and its
+        // own machine letters for the words: footed I and r, one width.
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            figures,
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            gear: setup.fonts.find("Saira", 600, false).unwrap_or(display),
+            figures: setup.fonts.find("Saira", 500, false).unwrap_or(display),
+            label: setup.fonts.find("Share Tech Mono", 400, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -1068,10 +1181,16 @@ impl BoschDdu {
             g_shown: 0,
             power_shown: 0,
             boost_shown: 0,
+            laps: LapTracker::new(),
+            fuel: FuelUse::new(),
+            fuel_level: 0.0,
+            fuel_pct: Hysteresis::new(0.0, FUEL_HYST_PCT),
+            fuel_shown: 0,
+            tyres: Tyres::new(),
+            shown: Options::default().panels.map(|c| c.resolve(Sent::default())),
             name: Logo::default(),
             light: VirtualLight::new(t),
             light_moving: false,
-            tracking: t.type_scale.label_tracking,
         }
     }
 
@@ -1227,6 +1346,7 @@ impl Cluster for BoschDdu {
             self.flare = Tween::new(FLARE_S);
         } else {
             let changed = sig.gear != self.gear.gear();
+            // Steady on the limiter in every style: the flash is the brow's (RL20).
             self.gear.update(sig.gear, 0.0, dt);
             if changed && !self.calm {
                 self.flare.restart();
@@ -1237,13 +1357,49 @@ impl Cluster for BoschDdu {
         // Shift lights, the rev band's colour and the rpm digits (over the shift point and on a
         // limiter bounce they and the band show the peak of the last 0.3 s, so a bounce never
         // moves them), then the side columns.
-        self.rev.update(&sig, &self.palette, dt, self.calm, snap);
+        self.rev.update(&sig, &self.palette, dt, input.limiter_style, snap);
         if snap {
             self.slip_lit = 0;
             self.brake_lit = 0;
         }
-        self.slip_lit = latched(self.slip_lit, sig.slip_deg, SLIP_STEP_DEG, SLIP_HYST_DEG, SIDE_LEDS);
+        let tm = input.telemetry;
+        // The right column: the driven wheels' spin under throttle where the game sends slip
+        // ratios (the TC column), body slip (derived from the velocity) where it sends none.
+        self.slip_lit = match race::driven_slip(tm) {
+            Some(spin) => {
+                let under_power = if sig.throttle > TC_THROTTLE { spin } else { 0.0 };
+                let over = (under_power - (SPIN_START - SPIN_STEP)).max(0.0);
+                latched(self.slip_lit, over, SPIN_STEP, SPIN_HYST, SIDE_LEDS)
+            }
+            None => latched(self.slip_lit, sig.slip_deg, SLIP_STEP_DEG, SLIP_HYST_DEG, SIDE_LEDS),
+        };
         self.brake_lit = brake_latched(self.brake_lit, sig.brake);
+
+        // The race page. A paused or menu packet (racing off) changes nothing, so a pause keeps
+        // the lap, its reference and the fuel rate.
+        if sig.race_on {
+            self.laps.update(tm, dt);
+            self.fuel.update(
+                tm.fuel,
+                self.laps.fields().in_race(),
+                self.laps.rolled(),
+                self.laps.restarted(),
+            );
+            self.fuel_level = fh6_kit::math::finite_or(tm.fuel, 0.0).clamp(0.0, 1.0);
+        }
+        if snap {
+            self.fuel_pct = Hysteresis::new(self.fuel_level * 100.0, FUEL_HYST_PCT);
+        }
+        self.fuel_shown = self.fuel_pct.update(self.fuel_level * 100.0).clamp(0, 100);
+        let fahrenheit = sig.unit == SpeedUnit::Mph;
+        self.tyres
+            .update(tm, fahrenheit, input.tokens.durations.crossfade, dt, snap);
+        let sent = Sent {
+            tyres: self.tyres.sent(),
+            fuel: race::fuel_sent(self.fuel_level),
+            laps: self.laps.fields().in_race(),
+        };
+        self.shown = self.opts.panels.map(|c| c.resolve(sent));
 
         // Speed, G (the shared ball, on the tokens' spring), power and boost.
         self.speed.update(sig.speed);
@@ -1296,12 +1452,15 @@ impl Cluster for BoschDdu {
             Self::draw_horizon(p, g, pal);
             self.draw_rev(p, g, pal);
             self.draw_gear(p, g, pal);
-            for (i, &content) in self.opts.panels.iter().enumerate() {
+            for (i, &content) in self.shown.iter().enumerate() {
                 if !shows(self.view, Part::Panel(content)) {
                     continue;
                 }
                 let slot = g.slot(i);
                 match content {
+                    Content::Tyres => self.draw_tyres(p, g, slot, pal),
+                    Content::Fuel => self.draw_fuel(p, g, slot, pal),
+                    Content::Laps => self.draw_laps(p, g, slot, pal),
                     Content::Pedals => self.draw_pedals(p, g, slot, pal),
                     Content::GForce => self.draw_g(p, g, slot, pal),
                     Content::Engine => self.draw_engine(p, g, slot, pal),
@@ -1315,8 +1474,11 @@ impl Cluster for BoschDdu {
 
     fn animating(&self) -> bool {
         // The G ball counts only where it is drawn (its trail is never drawn here).
-        let ball_drawn = shows(self.view, Part::Panel(Content::GForce)) && self.opts.panels.contains(&Content::GForce);
+        let drawn = |c: Content| shows(self.view, Part::Panel(c)) && self.shown.contains(&c);
+        let ball_drawn = drawn(Content::GForce);
         self.rev.leds.animating()
+            || (drawn(Content::Tyres) && self.tyres.animating())
+            || (drawn(Content::Laps) && self.laps.holding())
             || self.rev.arc.animating(self.rev.leds.over)
             || self.gear.animating()
             || self.flare.running()
@@ -1370,6 +1532,13 @@ fn shift_box(pal: &Palette) -> Color {
     static_tint(pal.primary, SHIFT_BOX)
 }
 
+/// Normal-state FUEL ring colour: `primary` attenuated to at most [`FUEL_RING_CAP`] relative
+/// luminance and drawn opaque so `g_track` underneath cannot lift it over [`STATIC_CAP`].
+fn fuel_ring_color(pal: &Palette) -> Color {
+    let l = pal.primary.luminance().max(1e-3);
+    solid(pal.primary.fade((FUEL_RING_CAP / l).min(1.0)))
+}
+
 /// The gear beam at rest: the alpha of its body at the apex, and its edge bands' colour (in
 /// `warning` in reverse) with their alpha, before the flare. The parts are capped as they stack
 /// at the apex (the beam is drawn from under the horizon rule, see `draw_gear`, so it lies on
@@ -1410,6 +1579,38 @@ fn solid(color: Color) -> Color {
     Color { a: 1.0, ..color }
 }
 
+/// The gear's size against that of a single digit.
+fn gear_scale(label: &str) -> f32 {
+    if label.len() > 1 {
+        TWO_DIGIT_GEAR
+    } else {
+        1.0
+    }
+}
+
+/// How wide a row's machine letters may be when its `words` share `room` px: at most
+/// [`ROW_STRETCH`], and a hair narrower than the face draws them only beside a shift point of five
+/// digits.
+fn row_stretch(fonts: &fh6_kit::Fonts, row: &TextStyle, words: &[&str], room: f32) -> f32 {
+    let own = row.stretched(1.0);
+    let width: f32 = words.iter().map(|w| fonts.measure(w, &own).width).sum();
+    if width > 0.0 {
+        (room / width).clamp(0.92, ROW_STRETCH)
+    } else {
+        ROW_STRETCH
+    }
+}
+
+/// The boost as it is written: tenths under ten psi, whole psi from ten (no driver needs the tenth
+/// there, and the row's words get its room). `tenths` is not negative; the value and its decimals.
+fn boost_figure(tenths: i64) -> (i64, u8) {
+    if tenths >= 100 {
+        ((tenths + 5) / 10, 0)
+    } else {
+        (tenths, 1)
+    }
+}
+
 impl BoschDdu {
     /// True when the fine print is drawn: not in the hood view ([`shows`]).
     fn fine_print(&self) -> bool {
@@ -1417,24 +1618,34 @@ impl BoschDdu {
     }
 
     fn label(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
-        TextStyle::new(self.faces.label, cap)
+        let mut style = TextStyle::new(self.faces.label, cap)
             .paint(ink)
-            .tracking(self.tracking)
             .align(align, VAlign::CapMiddle)
+            .stretched(LABEL_STRETCH);
+        style.weight = LABEL_WEIGHT;
+        style
     }
 
-    /// A row label inside a panel: no tracking, so label and value share the narrow panel.
+    /// A row label inside a panel, its letters a little closer ([`ROW_STRETCH`]).
     fn row_label(&self, cap: f32, ink: Color) -> TextStyle {
-        TextStyle::new(self.faces.label, cap)
-            .paint(ink)
-            .align(Align::Left, VAlign::CapMiddle)
+        self.label(cap, ink, Align::Left)
+            .tracking(ROW_TRACKING)
+            .stretched(ROW_STRETCH)
     }
 
-    fn figures(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
-        TextStyle::new(self.faces.figures, cap)
+    /// Figures that run in every place at once: fixed cells, as wide as the face's widest digit. The
+    /// small ones take the gear's weight, or they fall under 4.5:1 at a glance.
+    fn figures(&self, p: &Painter<'_>, cap: f32, ink: Color, align: Align) -> TextStyle {
+        let face = if cap <= SMALL_FIGURES {
+            self.faces.gear
+        } else {
+            self.faces.figures
+        };
+        TextStyle::new(face, cap)
             .paint(ink)
             .align(align, VAlign::CapMiddle)
             .tabular()
+            .tracking(p.fonts().tabular_tight(face))
     }
 
     /// One LED lens: lit as one soft oval of light with a hot centre ([`lens_core`]), a 1 px
@@ -1467,12 +1678,33 @@ impl BoschDdu {
         }
     }
 
+    /// A brow LED on the limiter: red light inside the lens, with no white in its middle or its rim
+    /// (the white is the flashing core's alone), and the lit lens's halo.
+    fn red_led(p: &mut Painter<'_>, rect: Rect, red: Color) {
+        let shape = Shape::round_rect(rect, rect.width().min(rect.height()) * 0.5);
+        if let Some(halo) = led_halo(p.tokens()) {
+            p.glow(&shape, red, halo);
+        }
+        p.layer(LayerOptions::bloom(), |p| {
+            p.fill(&shape, LimiterLamps::red_lens(red, rect))
+        });
+    }
+
     /// The brow's shift lights and the two side columns.
     fn draw_leds(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let leds = &self.rev.leds;
         let core = leds.core();
+        let red = leds.limiter.red(pal);
         for i in 0..TOP_LEDS {
-            self.led(p, g.top_led_rect(i), leds.color_of(i, pal), core, true, pal);
+            let rect = g.top_led_rect(i);
+            match (red, leds.color_of(i, pal)) {
+                (Some(_), Some(red)) => Self::red_led(p, rect, red),
+                (Some(_), None) => {
+                    self.led(p, rect, None, core, true, pal);
+                    leds.limiter.draw_core(p, rect.center(), &LIMITER_CORE, pal);
+                }
+                (None, lit) => self.led(p, rect, lit, core, true, pal),
+            }
         }
         for i in 0..SIDE_LEDS {
             // The brake on the left, the side its bar is on. Each column keeps one colour, and
@@ -1533,7 +1765,10 @@ impl BoschDdu {
         // The scale ring, red from the shift point to the scale's end.
         p.fill(&Shape::arc(c, ring, 2.0, g.rev_start, g.rev_sweep, Cap::Butt), print);
         let known = limiter_known(&self.sig);
-        let max = self.sig.max_rpm;
+        // The limiter tick sits on the first whole thousand at or over the car's own limiter
+        // (`Signals::limiter_rpm`; the scale's end when the limiter is `EngineMaxRpm`), never
+        // past the scale.
+        let limit = ((self.sig.limiter_rpm / 1000.0).ceil() * 1000.0).min(top);
         let shift = self.sig.shift_rpm;
         if known && shift < top {
             let a0 = self.rev_angle(g, shift);
@@ -1592,12 +1827,12 @@ impl BoschDdu {
         // wider and reaches further in; outside the ring it ends where the others do.
         let thousands = (top / 1000.0).round() as usize;
         let (step, parts) = if thousands > 10 { (2, 2) } else { (1, 4) };
-        let style = self.figures(g.num_cap, print_ink(pal), Align::Center);
+        let style = self.figures(p, g.num_cap, print_ink(pal), Align::Center);
         for k in 0..=thousands {
             let at = k as f32 * 1000.0;
             let a = self.rev_angle(g, at);
             let numeral = if fine && k % step == 0 { NUMERALS.get(k) } else { None };
-            let (inside, outside, width, tick) = if known && at >= max - 1.0 {
+            let (inside, outside, width, tick) = if known && at >= limit - 1.0 {
                 (LIMIT_TICK_IN, LIMIT_TICK_OUT, LIMIT_TICK_W, red)
             } else {
                 (TICK_IN, TICK_OUT, TICK_W, print)
@@ -1623,10 +1858,18 @@ impl BoschDdu {
                 p.text(Vec2::polar(c, g.num_r, a), label, &style);
             }
         }
-        // The rpm digits and their unit in the disc, centred on the gauge's axis.
-        let digits = self.figures(g.rpm_cap, ink, Align::Center);
+        // The rpm digits and their unit in the disc, centred on the gauge's axis: five of them 3 px
+        // to its left, for they start with a narrow 1 and would near the ring on the right.
+        let digits = self.figures(p, g.rpm_cap, ink, Align::Center);
         let rpm_digits = &self.rev.digits;
-        p.number(g.rpm_at, rpm_digits.shown, rpm_digits.cells, &digits, None);
+        let nudge = if rpm_digits.cells > 4 { 3.0 } else { 0.0 };
+        p.number(
+            g.rpm_at - vec2(nudge, 0.0),
+            rpm_digits.shown,
+            rpm_digits.cells,
+            &digits,
+            None,
+        );
         if fine {
             let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
             p.text(vec2(g.rpm_at.x, g.rpm_at.y + g.rpm_cap * 0.5 + 15.0), "rpm", &unit);
@@ -1690,7 +1933,8 @@ impl BoschDdu {
         p.scoped(|p| {
             p.clip(g.screen, 0.0);
             p.layer(glow, |p| {
-                self.gear.draw_with(p, g.gear_at, self.faces.gear, g.gear_cap, ink);
+                let cap = g.gear_cap * gear_scale(self.gear.gear().label());
+                self.gear.draw_with(p, g.gear_at, self.faces.gear, cap, ink);
             });
         });
     }
@@ -1735,15 +1979,36 @@ impl BoschDdu {
     /// A horizontal bar as the DDU draws it: a strip of fine lines between two hairlines, lit up
     /// to `value` (0..=1), with a taller ink marker at the value.
     fn bar(p: &mut Painter<'_>, x: (f32, f32), y: f32, h: f32, value: f32, lit: Color, pal: &Palette) {
+        Self::hatched(p, x, y, h, HATCH, value, lit, pal);
+    }
+
+    /// [`Self::bar`] with `lines` fine lines; the lines stand 3 px inside the two hairlines, or
+    /// fill the bar when it is too thin for that.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one bar's place, size, fill and paints; a struct would only rename them"
+    )]
+    fn hatched(
+        p: &mut Painter<'_>,
+        x: (f32, f32),
+        y: f32,
+        h: f32,
+        lines: usize,
+        value: f32,
+        lit: Color,
+        pal: &Palette,
+    ) {
         let rule = hairline(pal);
         let w = x.1 - x.0;
         p.fill(&Shape::rect(Rect::from_xywh(x.0, y, w, 1.0)), rule);
         p.fill(&Shape::rect(Rect::from_xywh(x.0, y + h - 1.0, w, 1.0)), rule);
         let v = value.clamp(0.0, 1.0);
-        let pitch = (w - HATCH_W) / (HATCH as f32 - 1.0);
-        for i in 0..HATCH {
-            let on = (i as f32 + 0.5) / HATCH as f32 <= v;
-            let line = Rect::from_xywh(x.0 + i as f32 * pitch, y + 3.0, HATCH_W, h - 6.0);
+        let lines = lines.max(2);
+        let pitch = (w - HATCH_W) / (lines as f32 - 1.0);
+        let inset = if h >= 12.0 { 3.0 } else { 2.0 };
+        for i in 0..lines {
+            let on = (i as f32 + 0.5) / lines as f32 <= v;
+            let line = Rect::from_xywh(x.0 + i as f32 * pitch, y + inset, HATCH_W, h - 2.0 * inset);
             p.fill(&Shape::rect(line), if on { lit } else { pal.roles.ink_ghost });
         }
         if v > 0.0 {
@@ -1754,6 +2019,195 @@ impl BoschDdu {
                 h + 2.0 * MARKER_OVER,
             );
             p.fill(&Shape::rect(marker), pal.roles.ink);
+        }
+    }
+
+    /// The end of a panel's header line away from its header (where the header is not), and the
+    /// alignment that keeps text there inside the panel: a second item on the header's line.
+    fn header_aside(s: Slot) -> (f32, Align) {
+        if s.right_side && s.top {
+            (s.x.0, Align::Left)
+        } else {
+            (s.x.1, Align::Right)
+        }
+    }
+
+    /// TYRES, in the place of the DDU's TEMP panel: the four tyres as a plan of the car (front
+    /// row over rear, left over right), each its temperature in the readout unit (°F with mph,
+    /// °C with km/h) over a short bar of the DDU's fine lines, filled over 40 to 130 °C in the
+    /// colour of its thermal step (the tokens' four steps, cross-faded), and a pip in `caution`
+    /// at its value's inner end while that tyre is past the grip limit (combined slip over 1.0).
+    fn draw_tyres(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
+        let header = if self.sig.unit == SpeedUnit::Mph {
+            "TYRES °F"
+        } else {
+            "TYRES °C"
+        };
+        self.header(p, g, s, header, pal);
+        let (x0, x1) = s.x;
+        let mid = (x0 + x1) * 0.5;
+        for w in 0..race::WHEELS {
+            let (shown, c, color, sliding) = self.tyres.wheel(w, &pal.roles);
+            let left = w % 2 == 0;
+            let y = s.head + if w < 2 { g.tyre_front_dy } else { g.tyre_rear_dy };
+            let cell = if left {
+                (x0, mid - TYRE_GAP * 0.5)
+            } else {
+                (mid + TYRE_GAP * 0.5, x1)
+            };
+            let (at, align, inner) = if left {
+                (cell.0, Align::Left, cell.1)
+            } else {
+                (cell.1, Align::Right, cell.0)
+            };
+            let style = self.figures(p, g.tyre_cap, pal.roles.ink, align);
+            draw_fixed(p, vec2(at, y), shown, 0, &style);
+            if sliding {
+                let side = if left { -1.0 } else { 1.0 };
+                p.fill(
+                    &Shape::circle(vec2(inner + side * GRIP_PIP, y), GRIP_PIP),
+                    pal.roles.caution,
+                );
+            }
+            let share = ((c - TYRE_BAR_MIN_C) / (TYRE_BAR_MAX_C - TYRE_BAR_MIN_C)).max(1.0 / TYRE_HATCH as f32);
+            Self::hatched(p, cell, y + g.tyre_bar_dy, g.tyre_bar_h, TYRE_HATCH, share, color, pal);
+        }
+    }
+
+    /// FUEL, as the DDU draws it: a full ring filled clockwise from 12 o'clock by the level the
+    /// game sends (in attenuated `primary` under the static cap, or full `warning` under 10 %: the
+    /// family's FUEL alarm), the per cent centred inside it, and on the header's line the laps
+    /// left at the last whole lap's use.
+    fn draw_fuel(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
+        self.header(p, g, s, "FUEL", pal);
+        let c = vec2((s.x.0 + s.x.1) * 0.5, s.head + g.g_dy);
+        p.fill(&Shape::ring(c, g.g_r, G_BAND), g_track(pal));
+        let share = self.fuel_level.clamp(0.0, 1.0);
+        if share > 0.0 {
+            let lit = if share < race::FUEL_LOW {
+                pal.roles.warning
+            } else {
+                fuel_ring_color(pal)
+            };
+            p.fill(&Shape::arc(c, g.g_r, G_BAND, G_START, TAU * share, Cap::Butt), lit);
+        }
+        let value = self.figures(p, g.g_value_cap, pal.roles.ink, Align::Center);
+        let cells = match self.fuel_shown {
+            ..=9 => 1,
+            10..=99 => 2,
+            _ => 3,
+        };
+        p.number(vec2(c.x, c.y - 4.0), self.fuel_shown, cells, &value, None);
+        let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
+        p.text(vec2(c.x, c.y + g.g_value_cap * 0.5 + 11.0), "%", &unit);
+        let Some(tenths) = self.fuel.laps_left_tenths() else {
+            return;
+        };
+        if !self.fine_print() {
+            return;
+        }
+        let (x, align) = Self::header_aside(s);
+        let y = s.head + LABEL_NUDGE;
+        let digits = self.figures(p, g.value_cap, pal.roles.ink, align);
+        let head = self.label(g.head_cap, print_ink(pal), align);
+        let taken = p.measure("FUEL", &head).width + p.measure("9.9", &digits).width + 2.0 * ROW_AIR;
+        let row = self.row_label(g.label_cap, print_ink(pal));
+        let unit = row
+            .stretched(row_stretch(p.fonts(), &row, &["laps"], s.x.1 - s.x.0 - taken))
+            .align(align, VAlign::CapMiddle);
+        let unit_w = p.measure("laps", &unit).width;
+        // Tenths under ten laps, whole laps from ten (a fuel calculation needs no tenth there).
+        let (value, decimals) = if tenths >= 100 { (tenths / 10, 0) } else { (tenths, 1) };
+        if align == Align::Right {
+            p.text(vec2(x, y), "laps", &unit);
+            draw_fixed(p, vec2(x - unit_w - ROW_GAP, s.head), value, decimals, &digits);
+        } else {
+            let r = draw_fixed(p, vec2(x, s.head), value, decimals, &digits);
+            p.text(vec2(r.max.x + ROW_GAP, y), "laps", &unit);
+        }
+    }
+
+    /// LAP TIMES, as the DDU's page lists them: ACTUAL (the running lap, to the tenth; for
+    /// [`race::LAP_HOLD_S`] after the line LAST, the finished lap to the hundredth) with the lap
+    /// and the position on its label's line; DIFF, the live delta once a reference lap exists
+    /// (its label the panel's one accent line, the value in `go` when gaining and `warning` when
+    /// losing; after the line the finished lap's gap); and PRED, the reference plus the delta,
+    /// boxed, or BEST once a whole/best lap exists (omitted on Lap 1 when none exists yet).
+    fn draw_laps(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
+        let (x0, x1) = s.x;
+        let print = print_ink(pal);
+        let ink = pal.roles.ink;
+        self.header(p, g, s, "LAP TIMES", pal);
+        let f = self.laps.fields();
+        let held = self.laps.held();
+        // One width for the panel's words: what the boxed time leaves PRED and BEST.
+        let small = self.figures(p, g.value_cap, ink, Align::Right);
+        let box_w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
+        let row = self.row_label(g.label_cap, print);
+        let words = row_stretch(p.fonts(), &row, &["PRED"], x1 - x0 - box_w - ROW_AIR);
+        let label = row.stretched(words);
+        let row_y = s.head + g.row_dy + LABEL_NUDGE;
+        let mut line = fh6_kit::StackStr::<24>::new();
+        let _ = write!(line, "L{}", f.lap_shown());
+        if f.position > 0 {
+            let _ = write!(line, " P{}", f.position);
+        }
+        let name = if held.is_some() { "LAST" } else { "ACTUAL" };
+        // Narrower still from the tenth lap in tenth place on.
+        let top = label.stretched(words.min(row_stretch(p.fonts(), &row, &[name, line.as_str()], x1 - x0 - ROW_AIR)));
+        p.text(vec2(x0, row_y), name, &top);
+        p.text(
+            vec2(x1, row_y),
+            line.as_str(),
+            &top.align(Align::Right, VAlign::CapMiddle),
+        );
+        let big = self.figures(p, g.power_cap, ink, Align::Right);
+        let actual = match held {
+            Some((time, _)) => race::lap_text(time, 2),
+            None => race::lap_text(f.current_lap, 1),
+        };
+        p.text(vec2(x1, s.head + g.power_dy), actual.as_str(), &big);
+
+        // DIFF: the accent label, the gap in its sign's colour (omitted until a reference exists).
+        let diff_y = s.head + g.boost_dy;
+        let gap = match held {
+            Some((_, gap)) => gap.map(|v| (v * 100.0).round() as i64),
+            None => self.laps.delta_centi(),
+        };
+        if let Some(centi) = gap {
+            p.text(
+                vec2(x0, diff_y + LABEL_NUDGE),
+                "DIFF",
+                &self.row_label(g.label_cap, accent_print(pal)).stretched(words),
+            );
+            let paint = match centi.signum() {
+                -1 => pal.roles.go,
+                1 => pal.roles.warning,
+                _ => ink,
+            };
+            let text = race::gap_text(centi);
+            p.text(
+                vec2(x1, diff_y),
+                text.as_str(),
+                &self.figures(p, g.value_cap, paint, Align::Right),
+            );
+        }
+
+        // PRED (or BEST) boxed, as the DDU boxes its key value (omitted until a lap exists).
+        let (name, time) = match (held, self.laps.predicted()) {
+            (None, Some(pred)) => ("PRED", Some(pred)),
+            _ => (
+                "BEST",
+                self.laps.reference().or((f.best_lap > 0.0).then_some(f.best_lap)),
+            ),
+        };
+        if let Some(time) = time {
+            let (y0, y1) = g.shift_row(s);
+            let cy = (y0 + y1) * 0.5;
+            p.text(vec2(x0, cy + LABEL_NUDGE), name, &label);
+            let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - box_w, y0), vec2(x1, y1)), 4.0);
+            p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
+            p.text(vec2(x1 - LAP_PAD, cy), race::lap_text(time, 2).as_str(), &small);
         }
     }
 
@@ -1789,7 +2243,7 @@ impl BoschDdu {
             let at = c + ball.normalize_or_zero() * g.g_r;
             p.fill(&Shape::circle(at, G_BEAD), pal.roles.ink.fade(bead));
         }
-        let value = self.figures(g.g_value_cap, pal.roles.ink, Align::Center);
+        let value = self.figures(p, g.g_value_cap, pal.roles.ink, Align::Center);
         draw_fixed(p, vec2(c.x, c.y - 4.0), self.g_shown, 2, &value);
         let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
         p.text(vec2(c.x, c.y + g.g_value_cap * 0.5 + 11.0), "g", &unit);
@@ -1816,7 +2270,7 @@ impl BoschDdu {
             PowerUnit::Kw => "kW",
         };
         self.row(p, g, vec2(x0, s.head + g.row_dy), "POWER", power_unit, print_ink(pal));
-        let big = self.figures(g.power_cap, pal.roles.ink, Align::Right);
+        let big = self.figures(p, g.power_cap, pal.roles.ink, Align::Right);
         p.number(vec2(x1, s.head + g.power_dy), self.power_shown, POWER_CELLS, &big, None);
 
         // Boost: the label alone on the left in the text-safe accent at the printed parts'
@@ -1824,35 +2278,34 @@ impl BoschDdu {
         // so the value stands clear of the accent label at a glance (board v2).
         let boost_y = s.head + g.boost_dy;
         let label_y = boost_y + LABEL_NUDGE;
+        let small = self.figures(p, g.value_cap, pal.roles.ink, Align::Right);
+        let row = self.row_label(g.label_cap, print_ink(pal));
+        let taken = p.measure("9.9", &small).width + ROW_AIR + UNIT_GAP;
+        let words = row_stretch(p.fonts(), &row, &["BOOST", "psi"], x1 - x0 - taken);
         p.text(
             vec2(x0, label_y),
             "BOOST",
-            &self.row_label(g.label_cap, accent_print(pal)),
+            &self.row_label(g.label_cap, accent_print(pal)).stretched(words),
         );
-        let unit = self
-            .row_label(g.label_cap, print_ink(pal))
-            .align(Align::Right, VAlign::CapMiddle);
+        let unit = row.stretched(words).align(Align::Right, VAlign::CapMiddle);
         let unit_w = p.measure("psi", &unit).width;
         p.text(vec2(x1, label_y), "psi", &unit);
-        let small = self.figures(g.value_cap, pal.roles.ink, Align::Right);
-        draw_fixed(
-            p,
-            vec2(x1 - unit_w - UNIT_GAP, boost_y),
-            self.boost_shown.max(0),
-            1,
-            &small,
-        );
+        let (boost, decimals) = boost_figure(self.boost_shown.max(0));
+        draw_fixed(p, vec2(x1 - unit_w - UNIT_GAP, boost_y), boost, decimals, &small);
 
         // The shift point in an outlined box, as the DDU boxes its key value. It never changes
         // while a car is driven, so it is printed at the labels' level, on black.
         let (y0, y1) = g.shift_row(s);
         let cy = (y0 + y1) * 0.5;
         let print = print_ink(pal);
-        p.text(vec2(x0, cy + LABEL_NUDGE), "SHIFT", &self.row_label(g.label_cap, print));
         let shift = saturate_to_cells((self.sig.shift_rpm / 10.0).round() as i64 * 10, RPM_CELLS).max(0);
         let (cells, field) = if shift > 9999 { (5, "00000") } else { (4, "0000") };
-        let printed = self.figures(g.value_cap, print, Align::Right);
+        let printed = self.figures(p, g.value_cap, print, Align::Right);
         let w = p.measure(field, &printed).width + 2.0 * SHIFT_PAD;
+        // Its word gives way to a shift point of five digits.
+        let row = self.row_label(g.label_cap, print);
+        let word = row.stretched(row_stretch(p.fonts(), &row, &["SHIFT"], x1 - x0 - w - ROW_AIR));
+        p.text(vec2(x0, cy + LABEL_NUDGE), "SHIFT", &word);
         let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
         p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
         // With no limiter from the car there is no shift point to print: the box stays empty,
@@ -1866,8 +2319,16 @@ impl BoschDdu {
     /// a ghost read as a digit), and the unit in lower case under their last digit.
     fn draw_speed(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
         self.header(p, g, s, "SPEED", pal);
-        let digits = self.figures(g.speed_cap, pal.roles.ink, Align::Right);
-        p.number(vec2(s.x.1, s.head + g.speed_dy), self.speed.value(), 3, &digits, None);
+        // One figure: 118 keeps together, and its last digit stays where it is.
+        let digits = self.figures(p, g.speed_cap, pal.roles.ink, Align::Right);
+        p.number(
+            vec2(s.x.1, s.head + g.speed_dy),
+            self.speed.value(),
+            3,
+            // Set digits bring air of their own: without the cells' tracking.
+            &digits.tracking(0.0).set_figures(),
+            None,
+        );
         if !self.fine_print() {
             return;
         }
@@ -1892,10 +2353,15 @@ impl BoschDdu {
                     image: Some(image),
                     ..Logo::default()
                 };
-                p.scoped(|p| {
-                    p.set_opacity(LOGO_SHARE);
-                    logo_zone(p, g.logo, &only, self.faces.wide, LogoVariant::Full, pal);
-                });
+                logo_zone_at(
+                    p,
+                    g.logo,
+                    &only,
+                    self.faces.wide,
+                    LogoVariant::Full,
+                    pal,
+                    LogoPrint::new(LOGO_SHARE, true),
+                );
             }
             return;
         }
@@ -1917,14 +2383,20 @@ impl BoschDdu {
         if loading {
             return;
         }
-        p.scoped(|p| {
-            p.set_opacity(if self.logo.image.is_some() {
-                LOGO_SHARE
-            } else {
-                PRINT_SHARE
-            });
-            logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal);
-        });
+        let light = if self.logo.image.is_some() {
+            LOGO_SHARE
+        } else {
+            print_ink(pal).a
+        };
+        logo_zone_at(
+            p,
+            g.logo,
+            &self.logo,
+            self.faces.wide,
+            LogoVariant::Full,
+            pal,
+            LogoPrint::new(light, true),
+        );
     }
 }
 
@@ -2018,7 +2490,7 @@ mod tests {
             beam[2].x < g.right.0 && beam[3].x > g.left.1,
             "beam clear of the panels"
         );
-        // The gear (at its 1.12 entry) stays on the screen and under the horizon (its width
+        // The gear, with 12 % to spare, stays on the screen and under the horizon (its width
         // against the beam's is measured in `panel_rows_fit_the_narrowest_slot`).
         assert!(g.gear_at.y + g.gear_cap * 0.56 <= s.max.y, "gear on the screen");
         assert!(g.gear_at.y - g.gear_cap * 0.56 >= g.horizon, "gear under the horizon");
@@ -2075,13 +2547,14 @@ mod tests {
             g.power_cap,
             g.speed_cap,
             g.g_value_cap,
+            g.tyre_cap,
         ] {
             assert!(cap >= 17.7);
         }
         // The recorded exception to the family's zone minimums (150, 84, 720; the module doc):
         // the real DDU 10's proportions lead, and these three sizes are held where they are.
         assert_eq!(g.gear_cap, 132.0);
-        assert_eq!(g.speed_cap, 58.0);
+        assert_eq!(g.speed_cap, 56.0);
         assert_eq!(g.top_led_x[TOP_LEDS - 1] - g.top_led_x[0] + g.top_led.x, 426.0);
         // Labels and units: 16 arcminutes at 0.9 m is 14.1 px (the review's standards table);
         // the tokens' smallest size is 12. The sizes that are the tokens' own stay bound to them.
@@ -2112,11 +2585,29 @@ mod tests {
         let inside = g.g_r - G_BAND * 0.5;
         let unit_foot = g.g_value_cap * 0.5 + 11.0 + g.unit_cap * 0.5;
         assert!(unit_foot + 6.0 <= inside, "the G unit inside the ring");
+        // TYRES: the front row's values under the rule, each bar clear of the value over it and
+        // of the row under it, the values' cap edges on whole pixels.
+        assert!(
+            g.tyre_front_dy - g.tyre_cap * 0.5 >= g.head_cap * 0.5 + RULE_DROP + 8.0,
+            "front tyres under the rule"
+        );
+        assert!(
+            g.tyre_bar_dy - MARKER_OVER >= g.tyre_cap * 0.5 + 2.0,
+            "a bar under its value"
+        );
+        assert!(
+            g.tyre_front_dy + g.tyre_bar_dy + g.tyre_bar_h + MARKER_OVER + 8.0 <= g.tyre_rear_dy - g.tyre_cap * 0.5,
+            "the front bars clear of the rear values"
+        );
+        for dy in [g.tyre_front_dy, g.tyre_rear_dy] {
+            assert_eq!((dy - g.tyre_cap * 0.5).fract(), 0.0);
+        }
         let lowest = [
             g.brk_dy + g.bar_h + MARKER_OVER,
             g.g_dy + reach,
             g.shift_dy + g.shift_h * 0.5,
             g.unit_dy + g.unit_cap,
+            g.tyre_rear_dy + g.tyre_bar_dy + g.tyre_bar_h + MARKER_OVER,
         ];
         for i in 0..PANELS {
             let s = g.slot(i);
@@ -2138,21 +2629,83 @@ mod tests {
     #[test]
     fn panels_option_swaps_and_hides() {
         assert_eq!(Options::parse(""), Options::default());
+        assert_eq!(
+            Options::default().panels,
+            [Content::Tyres, Content::Fuel, Content::Laps, Content::Speed],
+            "the real DDU page: TEMP, FUEL, LAP TIMES, SPEED"
+        );
         let o = Options::parse("speed, OFF, bogus");
         assert_eq!(
             o.panels,
-            [Content::Speed, Content::Off, Content::Engine, Content::Speed],
+            [Content::Speed, Content::Off, Content::Laps, Content::Speed],
             "unknown and missing entries keep their defaults"
         );
         assert_eq!(Options::parse("g,gforce,hidden,pedals").panels[2], Content::Off);
+        assert_eq!(
+            Options::parse("engine,tires,LapTimes,temp").panels,
+            [Content::Engine, Content::Tyres, Content::Laps, Content::Tyres]
+        );
+    }
+
+    #[test]
+    fn race_panels_give_way_to_their_fallbacks_when_the_game_sends_nothing() {
+        let none = Sent::default();
+        assert_eq!(Content::Tyres.resolve(none), Content::Pedals);
+        assert_eq!(Content::Fuel.resolve(none), Content::GForce);
+        assert_eq!(Content::Laps.resolve(none), Content::Engine);
+        let all = Sent {
+            tyres: true,
+            fuel: true,
+            laps: true,
+        };
+        for c in [Content::Tyres, Content::Fuel, Content::Laps] {
+            assert_eq!(c.resolve(all), c);
+        }
+        // A panel the user chose stays whatever the game sends.
+        for c in [
+            Content::Pedals,
+            Content::GForce,
+            Content::Engine,
+            Content::Speed,
+            Content::Off,
+        ] {
+            assert_eq!(c.resolve(none), c);
+            assert_eq!(c.resolve(all), c);
+        }
+    }
+
+    #[test]
+    fn the_tc_column_climbs_to_the_grip_limit_and_past_it() {
+        // LED 3 is the limit, the family's TC threshold.
+        assert_eq!(SPIN_START + 2.0 * SPIN_STEP, crate::common::race::TC_REAR_SLIP);
+        let lit = |prev: usize, spin: f32| {
+            latched(
+                prev,
+                (spin - (SPIN_START - SPIN_STEP)).max(0.0),
+                SPIN_STEP,
+                SPIN_HYST,
+                SIDE_LEDS,
+            )
+        };
+        assert_eq!(lit(0, 0.1), 0, "rolling");
+        assert_eq!(lit(0, 0.55), 0);
+        assert_eq!(lit(0, 0.65), 1);
+        assert_eq!(lit(0, 1.05), 3, "past the limit");
+        assert_eq!(lit(0, 3.0), 5, "at most five");
+        assert_eq!(lit(3, 0.98), 3, "held within the hysteresis");
+        assert_eq!(lit(3, 0.9), 2);
     }
 
     /// The signals of a car at `rpm` with this limiter and shift point, as `Signals` derives
     /// them.
+    /// The car as the host feeds it: its limiter is `EngineMaxRpm`, and the limiter state is the
+    /// shared latch's entry (0.985 x the limiter; a stateless stand-in outside the bounce band).
     fn signals_at(rpm: f32, max_rpm: f32, shift_rpm: f32) -> Signals {
         Signals {
             rpm,
             max_rpm,
+            limiter_rpm: max_rpm,
+            on_limiter: max_rpm >= fh6_kit::MIN_LIMITER_RPM && rpm >= fh6_kit::LIMITER_IN_PCT * max_rpm,
             shift_rpm,
             shift_fraction: rpm / shift_rpm,
             ..Signals::default()
@@ -2161,6 +2714,27 @@ mod tests {
 
     fn signals(rpm: f32) -> Signals {
         signals_at(rpm, 8000.0, 7760.0)
+    }
+
+    #[test]
+    fn rl17_no_shift_cue_lights_no_stage_and_no_shift_lamp_but_the_limiter() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let top = |rpm: f32| Signals {
+            top_gear: true,
+            no_shift_cue: true,
+            ..signals(rpm)
+        };
+        let mut leds = TopLeds::new();
+        for rpm in [6500.0, 7700.0, 7800.0, 7870.0] {
+            leds.update(&top(rpm), &pal, 1.0 / 60.0, false, false);
+            assert!(
+                !leds.over && (0..TOP_LEDS).all(|i| leds.color_of(i, &pal).is_none()),
+                "{rpm}"
+            );
+        }
+        leds.update(&top(7900.0), &pal, 1.0 / 60.0, false, false);
+        assert!(leds.limiter.held() && leds.over && leds.color_of(0, &pal) == leds.limiter.red(&pal));
     }
 
     #[test]
@@ -2201,25 +2775,31 @@ mod tests {
         );
         assert_eq!(colors[TOP_LEDS - 1], None, "LED 10 waits for the shift point");
         assert_eq!(leds.core(), LED_CORE);
-        // Over the shift point all ten are the shift lamp on the strobe's first frame and the
-        // second (frames 0 and 1 at 60 Hz), and a middle one is dark on frame 4, in the second
-        // half of the 6-frame cycle.
+        // Over the shift point all ten are the shift lamp, steady (RL5): no strobe until the
+        // limiter.
         let lamp = shift_lamp(&pal);
-        leds.update(&signals(7800.0), &pal, 1.0 / 60.0, false, false);
-        assert!((0..TOP_LEDS).all(|i| leds.color_of(i, &pal) == Some(lamp)));
-        assert_eq!(leds.core(), SHIFT_CORE, "the shift state has the hotter core");
-        assert!(leds.animating(), "the strobe runs without new telemetry");
-        leds.update(&signals(7900.0), &pal, 1.0 / 60.0, false, false);
-        assert_eq!(leds.color_of(4, &pal), Some(lamp), "still lit on the second frame");
-        for _ in 0..3 {
-            leds.update(&signals(7900.0), &pal, 1.0 / 60.0, false, false);
+        for _ in 0..12 {
+            leds.update(&signals(7800.0), &pal, 1.0 / 60.0, false, false);
+            assert!((0..TOP_LEDS).all(|i| leds.color_of(i, &pal) == Some(lamp)));
+            assert!(
+                leds.over && !leds.limiter.held() && !leds.animating(),
+                "the shift is steady"
+            );
         }
-        assert!(
-            leds.color_of(4, &pal).is_none(),
-            "a middle LED strobed off on the fifth frame, mid-phase (6 frames per cycle)"
-        );
-        assert_eq!(leds.color_of(0, &pal), Some(lamp), "the outer pairs stay lit");
-        assert_eq!(leds.color_of(9, &pal), Some(lamp));
+        assert_eq!(leds.core(), SHIFT_CORE, "the shift state has the hotter core");
+        // On the limiter (0.985 x 8,000 = 7,880) eight are red and steady; the two over the gear
+        // are dark lenses whose core is lit for the first three frames at 60 Hz and dark for the
+        // next three.
+        for light in [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0] {
+            leds.update(&signals(7900.0), &pal, 1.0 / 60.0, false, false);
+            let red = leds.limiter.red(&pal);
+            assert!(red.is_some() && red != Some(lamp));
+            for i in 0..TOP_LEDS {
+                assert_eq!(leds.color_of(i, &pal), if CORE_LEDS.contains(&i) { None } else { red });
+            }
+            assert_eq!(leds.limiter.light(), light);
+            assert!(leds.animating(), "the core runs without new telemetry");
+        }
         // A dip inside the hysteresis keeps it over; an upshift's drop clears it at once.
         leds.update(&signals(7700.0), &pal, 1.0 / 60.0, false, false);
         assert!(leds.over);
@@ -2399,8 +2979,6 @@ mod tests {
             assert!(light(lamp) >= light(pal.roles.caution) - 1e-4 || lamp == pal.shift);
             assert!(light(lamp) >= light(pal.shift) - 1e-4);
         }
-        // The outer pairs alone (the strobe's dark phase) do not have to beat the staged fill:
-        // the cue there is the strobe itself.
     }
 
     #[test]
@@ -2413,10 +2991,8 @@ mod tests {
         let mut levels = Vec::new();
         for _ in 0..60 {
             calm.update(&signals(7900.0), &pal, 1.0 / 60.0, true, false);
-            assert!(calm.strobe_on, "reduced flash never strobes");
-            assert_eq!(calm.color_of(4, &pal), Some(lamp.fade(calm.breath)));
-            assert_eq!(calm.color_of(0, &pal), Some(lamp), "the outer pairs stay full");
-            levels.push(calm.breath);
+            assert_eq!(calm.color_of(0, &pal), calm.limiter.red(&pal), "the strip holds still");
+            levels.push(calm.limiter.light());
         }
         assert_eq!(levels[0], 1.0, "the cue starts at its peak");
         let floor = levels.iter().copied().fold(f32::MAX, f32::min);
@@ -2575,7 +3151,13 @@ mod tests {
                 for frame in 0..480 {
                     let phase = (frame % period) as f32 / period as f32;
                     let rpm = top(frame / period) - depth * phase;
-                    rev.update(&signals_at(rpm, 9000.0, shift_rpm), &pal, dt, false, frame == 0);
+                    rev.update(
+                        &signals_at(rpm, 9000.0, shift_rpm),
+                        &pal,
+                        dt,
+                        LimiterStyle::Strobe,
+                        frame == 0,
+                    );
                     dropped_out |= !rev.leds.over;
                     shown.push(rev.digits.shown);
                     band.push(rev.digits.held);
@@ -2601,21 +3183,63 @@ mod tests {
         // An upshift's drop releases the digits on its first frame, and an old peak never comes
         // back as the rpm climbs again.
         let mut rev = Rev::new();
-        rev.update(&signals_at(9000.0, 9000.0, 9000.0), &pal, dt, false, true);
-        rev.update(&signals_at(9000.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(9000.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            true,
+        );
+        rev.update(
+            &signals_at(9000.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 9000);
-        rev.update(&signals_at(6500.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(6500.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 6500, "an upshift shows the new rpm at once");
-        rev.update(&signals_at(8600.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(8600.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(
             rev.digits.shown, 8600,
             "released until the shift point is reached again"
         );
         // A climb that has not reached the shift point is never held.
         let mut rev = Rev::new();
-        rev.update(&signals_at(8000.0, 9000.0, 8730.0), &pal, dt, false, true);
-        rev.update(&signals_at(8600.0, 9000.0, 8730.0), &pal, dt, false, false);
-        rev.update(&signals_at(8400.0, 9000.0, 8730.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(8000.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            true,
+        );
+        rev.update(
+            &signals_at(8600.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
+        rev.update(
+            &signals_at(8400.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 8400);
     }
 
@@ -2768,6 +3392,7 @@ mod tests {
                 ("header rules and horizon", rule_tint(&pal)),
                 ("red zone", red_zone(&pal)),
                 ("shift box", shift_box(&pal)),
+                ("fuel ring", fuel_ring_color(&pal)),
                 ("horizon light", static_tint(pal.primary, HORIZON_GLOW)),
                 ("disc light", static_tint(pal.primary, DISC_GLOW)),
             ] {
@@ -2776,6 +3401,9 @@ mod tests {
         }
         // The family's own palette keeps its levels: the cap only bites on light colours.
         assert_eq!(static_alpha(family.primary, SHIFT_BOX), SHIFT_BOX);
+        // The attenuated normal-state FUEL ring stays <= STATIC_CAP and >= 4.5:1 on black.
+        let fuel_ring = fuel_ring_color(&family);
+        assert!(light(fuel_ring) <= cap && (light(fuel_ring) + 0.05) / 0.05 >= 4.5);
         // The beam keeps its apex; its edges give up a little where they lie over the body.
         let (apex, _, edge) = beam_rest(&family, false);
         assert!(apex == BEAM_APEX && edge > 0.8 * BEAM_EDGE, "{apex} {edge}");
@@ -2787,6 +3415,9 @@ mod tests {
         // SPEED panel (its digits) and leaves out the other panels and all fine print (headers,
         // labels, units, rev numerals and the chin's wordmarks).
         let contents = [
+            Content::Tyres,
+            Content::Fuel,
+            Content::Laps,
             Content::Pedals,
             Content::GForce,
             Content::Engine,
@@ -2818,7 +3449,7 @@ mod tests {
                 "cap {cap} is over its floor in the hood view: draw it there"
             );
         }
-        for cap in [g.num_cap, g.value_cap, g.g_value_cap] {
+        for cap in [g.num_cap, g.value_cap, g.g_value_cap, g.tyre_cap] {
             assert!(
                 cap * HOOD_SCALE < 17.7,
                 "cap {cap} is over its floor in the hood view: draw it there"
@@ -2843,72 +3474,157 @@ mod tests {
         let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
         fonts.load_dir(&dir).expect("assets/fonts");
-        let label = fonts.find("Titillium Web", 600, false).expect("label face");
-        let figures = fonts.find("Saira Semi Condensed", 600, false).expect("figures face");
-        assert_eq!(
-            fonts.desc(figures).map(|d| d.weight),
-            Some(600),
-            "the SemiBold face is in the pack"
-        );
+        let label = fonts.find("Share Tech Mono", 400, false).expect("label face");
+        let figures = fonts.find("Saira", 500, false).expect("figures face");
         // Pack faces load their glyphs lazily; measure the real advances.
-        let gear_face = fonts.find("Saira Condensed", 700, false).expect("gear face");
+        let gear_face = fonts.find("Saira", 600, false).expect("gear face");
+        assert_eq!(
+            fonts.desc(gear_face).map(|d| d.weight),
+            Some(600),
+            "the face at its weight"
+        );
         fonts.ensure_preloaded(label);
         fonts.ensure_preloaded(figures);
         fonts.ensure_preloaded(gear_face);
-        let t = Tokens::default();
         let g = &GEOM;
         assert_eq!(g.left.1 - g.left.0, g.right.1 - g.right.0, "the slots mirror");
         assert_eq!(g.left.1, -g.right.0, "about the gauge");
         let narrow = g.right.1 - g.right.0;
         let width = |text: &str, style: &TextStyle| fonts.measure(text, style).width;
-        let head = TextStyle::new(label, g.head_cap).tracking(t.type_scale.label_tracking);
-        for text in ["PEDALS", "G-FORCE", "ENGINE", "SPEED"] {
+        let run = |cap: f32| {
+            let face = if cap <= SMALL_FIGURES { gear_face } else { figures };
+            TextStyle::new(face, cap).tabular().tracking(fonts.tabular_tight(face))
+        };
+        let head = TextStyle::new(label, g.head_cap).stretched(LABEL_STRETCH);
+        for text in [
+            "PEDALS",
+            "G-FORCE",
+            "ENGINE",
+            "SPEED",
+            "TYRES °C",
+            "TYRES °F",
+            "FUEL",
+            "LAP TIMES",
+        ] {
             assert!(width(text, &head) <= narrow, "header {text}");
         }
-        // A value keeps at least this much air from the label and unit before it.
-        const AIR: f32 = 4.0;
-        let row = TextStyle::new(label, g.label_cap);
-        let small = TextStyle::new(figures, g.value_cap).tabular();
-        let boost = width("BOOST", &row) + AIR + width("60.0", &small) + UNIT_GAP + width("psi", &row);
+        // A row's words take what its value leaves them ([`row_stretch`]), and every row fits.
+        const AIR: f32 = ROW_AIR;
+        let row = TextStyle::new(label, g.label_cap)
+            .tracking(ROW_TRACKING)
+            .stretched(ROW_STRETCH);
+        let words = |words: &[&str], taken: f32| {
+            let wide = row_stretch(&fonts, &row, words, narrow - taken);
+            (row.stretched(wide), wide)
+        };
+        let small = run(g.value_cap);
+        // The widest boost is "9.9": whole psi from ten.
+        assert_eq!(boost_figure(99), (99, 1));
+        assert_eq!(boost_figure(100), (10, 0));
+        assert_eq!(boost_figure(156), (16, 0));
+        let value = width("9.9", &small).max(width("60", &small));
+        let (style, wide) = words(&["BOOST", "psi"], width("9.9", &small) + AIR + UNIT_GAP);
+        let boost = width("BOOST", &style) + AIR + value + UNIT_GAP + width("psi", &style);
         assert!(boost <= narrow, "BOOST row: {boost} px in {narrow}");
-        let shift = width("SHIFT", &row) + AIR + SHIFT_PAD + 5.0 * fonts.tabular_cell(&small) + SHIFT_PAD;
-        assert!(
-            shift <= narrow,
-            "SHIFT row with five boxed cells: {shift} px in {narrow}"
-        );
+        assert!(wide > 1.05, "BOOST's letters are {wide} of their own width");
+        // The shift point: four boxed cells beside a wide word, or five.
+        for (cells, least) in [(4.0, 1.15), (5.0, 0.92)] {
+            let boxed = cells * fonts.tabular_cell(&small) + 2.0 * SHIFT_PAD;
+            let (style, wide) = words(&["SHIFT"], boxed + AIR);
+            let shift = width("SHIFT", &style) + AIR + boxed;
+            assert!(shift <= narrow, "SHIFT row, {cells} cells: {shift} px in {narrow}");
+            assert!(wide >= least, "SHIFT row, {cells} cells: letters {wide}");
+        }
         assert!(g.value_cap + 6.0 <= g.shift_h, "the shift point inside its box");
-        let power = TextStyle::new(figures, g.power_cap).tabular();
+        let power = run(g.power_cap);
         assert!(4.0 * fonts.tabular_cell(&power) <= narrow, "four power cells");
         assert!(width("POWER", &row) + ROW_GAP + width("kW", &row) <= narrow);
-        let speed = TextStyle::new(figures, g.speed_cap).tabular();
-        assert!(3.0 * fonts.tabular_cell(&speed) <= narrow, "three speed cells");
+        let speed = TextStyle::new(figures, g.speed_cap).set_figures();
+        let widest = fonts.set_field(3, &speed);
+        assert!(widest <= narrow, "three speed digits: {widest} px in {narrow}");
+        // LAP TIMES: the lap and position after ACTUAL, a running lap of up to 59:59.9, the
+        // widest gap, and a boxed time to the hundredth after PRED or BEST.
+        let boxed = width("0:00.00", &small) + 2.0 * LAP_PAD;
+        let (style, wide) = words(&["PRED"], boxed + AIR);
+        for name in ["PRED", "BEST"] {
+            let w = width(name, &style) + AIR + boxed;
+            assert!(w <= narrow, "{name} row: {w} px in {narrow}");
+        }
+        assert!(wide > 0.92, "PRED's letters are {wide} of their own width");
+        for line in ["L9 P9", "L99 P99"] {
+            let (top, _) = words(&["ACTUAL", line], AIR);
+            let laps = width("ACTUAL", &top) + AIR + width(line, &top);
+            assert!(laps <= narrow + 0.01, "ACTUAL row with {line}: {laps} px in {narrow}");
+        }
+        assert!(width("59:59.9", &power) <= narrow, "the running lap");
+        let diff = width("DIFF", &style) + AIR + width("+99.99", &small);
+        assert!(diff <= narrow, "DIFF row: {diff} px in {narrow}");
+        // Times under ten minutes keep to the box (tabular digits all have one width).
+        assert!(width("9:59.99", &small) <= width("0:00.00", &small) + 0.01);
+        // FUEL: the laps left on the header's line (tenths under ten laps, whole laps to 99).
+        let widest = width("9.9", &small).max(width("99", &small));
+        let (style, _) = words(&["laps"], width("FUEL", &head) + AIR + widest + ROW_GAP);
+        let fuel = width("FUEL", &head) + AIR + widest + ROW_GAP + width("laps", &style);
+        assert!(fuel <= narrow, "FUEL header line: {fuel} px in {narrow}");
+        let pct = run(g.g_value_cap);
+        assert!(
+            3.0 * fonts.tabular_cell(&pct) + 4.0 <= (g.g_r - G_BAND * 0.5) * 2.0,
+            "100 in the ring"
+        );
+        // TYRES: three digits and the grip pip, 4 px apart, in a cell.
+        let tyre = run(g.tyre_cap);
+        let cell = (narrow - TYRE_GAP) * 0.5;
+        let w = width("888", &tyre) + 4.0 + 2.0 * GRIP_PIP;
+        assert!(w <= cell, "a tyre cell: {w} px in {cell}");
         // The G ring stays in the panel, and its value (0.00 to 9.99, bounded by `G_CELLS`)
         // inside the ring.
         assert!((g.g_r + G_BAND * 0.5) * 2.0 <= narrow);
-        let g_value = TextStyle::new(figures, g.g_value_cap).tabular();
+        let g_value = run(g.g_value_cap);
         let chord = {
             let (r, up) = (g.g_r - G_BAND * 0.5, 4.0 + g.g_value_cap * 0.5);
             2.0 * (r * r - up * up).sqrt()
         };
         assert!(width("9.99", &g_value) + 4.0 <= chord, "the G value inside its ring");
-        // Every gear's label fits inside the beam at the gear's middle line: a single glyph even
-        // at its 1.12 entry, the two-digit "10" at rest (its entry passes the beam's edges there
-        // for the moment of the change).
+        // Every gear's label fits inside the beam at the gear's middle line, a single glyph with
+        // 12 % to spare.
         let beam = g.beam();
         let along = (g.gear_at.y - g.horizon) / (beam[3].y - g.horizon);
         let beam_w = 2.0 * (beam[1].x + (beam[2].x - beam[1].x) * along);
         for raw in 0..=11u8 {
             let label = Gear::from_raw(raw).label();
-            let entry = if label.len() > 1 { 1.0 } else { 1.12 };
-            let w = width(label, &TextStyle::new(gear_face, g.gear_cap * entry));
+            let spare = if label.len() > 1 { 1.0 } else { 1.12 };
+            let w = width(
+                label,
+                &TextStyle::new(gear_face, g.gear_cap * gear_scale(label) * spare),
+            );
             assert!(w <= beam_w, "gear {label} ({w} px) in the beam ({beam_w} px)");
         }
         // The rpm digits (five cells at most) stay inside the disc.
-        let rpm = TextStyle::new(figures, g.rpm_cap).tabular();
+        let rpm = run(g.rpm_cap);
         let inner = g.disc_r();
         assert!(
             5.0 * fonts.tabular_cell(&rpm) <= 2.0 * inner - 8.0,
             "five rpm cells in the disc"
+        );
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        let theme = fh6_core::ClusterTheme::BoschDdu;
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            BoschDdu::new,
+            |dash| dash.rev.leds.limiter,
+            |dash, pal| dash.rev.leds.color_of(0, pal),
+        );
+        assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            BoschDdu::new,
+            TOP_LEDS,
+            &CORE_LEDS,
+            |dash| dash.rev.leds.limiter,
+            |dash, pal, i| dash.rev.leds.color_of(i, pal),
         );
     }
 }

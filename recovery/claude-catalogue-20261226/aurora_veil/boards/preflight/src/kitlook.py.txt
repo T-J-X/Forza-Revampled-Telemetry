@@ -1,0 +1,47 @@
+"""Pre-flight: the same frame with only what the kit can draw. No per-pixel tone curve and no blur: every ray is one additive sprite whose strength is set once (its own column sum, soft-capped),
+and the glow is in the wide soft rays behind. Usage: python kitlook.py <state> ..."""
+import sys
+src=open('frame.py').read(); src=src[:src.index("if __name__=='__main__':")]
+a="tone=knee(c+(blur(c,9*k)*.24+blur(c,30*k)*.24)*(.20+.80*up),cap)*dim"; assert src.count(a)==1
+src=src.replace(a,"tone=c*dim").replace("c=curtain(g,f,","c=kit_curtain(g,f,cap,")
+exec(src)
+NB=48
+def soft(y,cap,start=.55): s0=start*cap; return np.where(y>s0,s0+(cap-s0)*(1-np.exp(-(y-s0)/(cap-s0))),y)
+def prof(t): t=np.asarray(t,F); return np.where((t>0)&(t<1.5),np.interp(np.clip(t,0,1.5),TT,PROF),0.).astype(F)
+def rays(g,f,gain,phase,curls,liftz,seed=32):
+    px=g.span/1300.; closed=f>=SF; L={}
+    for sheet in ('front','back'):
+        n=340 if sheet=='front' else NB; s=(np.arange(n,dtype=F)+.5)/n; r=np.random.default_rng(seed+(0 if sheet=='front' else 9)); s=np.clip(s+r.normal(0,.22/n,n).astype(F),0,1); e=np.minimum(s,1-s); dist=(f/2-e)*g.L
+        lit=np.ones(n,F) if closed else sm(dist/10+.5); fade=sm(e*g.L/60)*(1 if closed else sm((dist-6)/70)); sd=seed+(1 if sheet=='front' else 5); ph=2*np.pi*(8.4*s+1.25*vn(s*6.3,sd))+phase+(0 if sheet=='front' else 2.2)
+        A=(12+38*vn(s*7.5,seed+2)**1.3)*px*fade; Z=(3+19*vn(s*6.5+3,seed+3))*px*fade; ax,ay,_=g.arc(s); bx=ax+A*np.sin(ph); by=ay-Z*(.5+.5*np.cos(ph+.5))
+        if curls: q=curls*fade; bx=bx+7*px*q*np.sin(2*np.pi*s*g.L/62); by=by-6*px*q*(.5+.5*np.cos(2*np.pi*s*g.L/62))
+        big=vn(s*8.7,seed+11); m=big*.62+vn(s*27,seed+12)*.38; am=.05+1.05*m**3.1*(.72+.56*vn(s*110,seed+13)); hh=.56+.62*m+.16*vn(s*41,seed+15); w=r.uniform(4.6,8.,n).astype(F)*px
+        if sheet=='front':
+            pick=r.choice(n,46,replace=False); w[pick]=r.uniform(2.2,3.4,46)*px; am[pick]*=r.uniform(1.3,2.1,46); hh[pick]*=r.uniform(1.04,1.20,46)
+            if not closed: am=am*(1+.6*np.exp(-np.maximum(dist,0)/40))+.16*np.exp(-np.maximum(dist,0)/26)
+        else: w=np.full(n,27.,F)*px; hh=hh*1.10+.08; by=by-11*px
+        am=am*sm(e*g.L/50+.10)*(5.*px/w)*lit*gain*(1. if sheet=='front' else 340/n*.55); H=np.minimum((52+84*f)*g.hmax/160.*liftz*hh,(by-g.top)/1.22); L[sheet]=dict(s=s,ax=ax,x=bx,y=by,w=w,H=H,a=am.astype(F))
+    return L
+GLOW=float(os.environ.get('GLOW','.30')); GT=np.array([.70,.97,1.22],F)
+def env(x,r):                                                                                         # local top of a row of values, then its mean: O(n)
+    n=len(x); p=np.pad(x,r,mode='edge'); m=np.max(np.stack([p[i:i+n] for i in range(2*r+1)]),0); p=np.pad(m,r,mode='edge'); return np.mean(np.stack([p[i:i+n] for i in range(2*r+1)]),0)
+def kit_curtain(g,f,cap,lean=0.,gain=1.,phase=0.,curls=0.,liftz=1.,fr_gain=1.,hem=None,seed=32):
+    px=g.span/1300.; L=rays(g,f,gain,phase,curls,liftz,seed); fr,bk=L['front'],L['back']; col=float(lum(np.array([.60,.92,1.40],F)*BODY[98])); gc=float(lum(GT*BODY[98]))
+    o=np.argsort(fr['x']); 
+    d=(fr['x'][None]-bk['x'][:,None])/(30*px); bk['glow']=GLOW*(fr['a'][None]*fr['w'][None]*np.exp(-.5*d*d)).sum(1)/(27*px)
+    yp=fr['y']-.327*fr['H']; own=(fr['a'][None]*np.exp(-.5*((fr['x'][:,None]-fr['x'][None])/fr['w'][None])**2)*prof((fr['y'][None]-yp[:,None])/fr['H'][None])).sum(1)
+    beh=((bk['a']*col+bk['glow']*gc)[None]*np.exp(-.5*((fr['x'][:,None]-bk['x'][None])/bk['w'][None])**2)*prof((bk['y'][None]-yp[:,None])/bk['H'][None])).sum(1)
+    tot=(own+beh)[o]; e=env(tot,5); fr['A']=np.empty_like(e); fr['A'][o]=e/cap; bk['A']=np.interp(bk['x'],fr['x'][o],e/cap).astype(F); peak=0.                # overdrive: how far the column stands over the cap
+    out=np.zeros((g.h,g.w,3),F); X=np.arange(g.w,dtype=F)+g.x0+.5; hm=(FRINGE if hem is None else hem)
+    for sheet in ('back','front'):
+        S=L[sheet]; th=np.radians(lean+(vn(S['s']*5,seed+21)-.5)*3.2); lev=np.round(np.clip(S['A'],.05,4)*8)/8                                                     # 1/8 steps: the image atlas's cells
+        for j in np.where(S['a']>1e-4)[0]:
+            y0=max(int(S['y'][j]-1.5*S['H'][j]-g.y0),0); y1=min(int(S['y'][j]-g.y0+5),g.h); iy=np.arange(y0,y1); hy=S['y'][j]-(iy+g.y0+.5); t=hy/S['H'][j]; ok=t<1.5; tk=np.clip(t,0,1.499)
+            v=sm((hy+3.*px)/(7.*px))*ok*sm((iy+g.y0+.5-g.top)/(62*px)); q=lev[j]; p=soft(np.interp(tk,TT,PROF)*q,1.)/q                                              # the soft cap, baked into the profile
+            body=np.stack([np.interp(tk,TT,BODY[:,i]) for i in range(3)],-1); cx=S['x'][j]+hy*math.tan(th[j]); x0=max(int(cx.min()-3*S['w'][j]-g.x0),0); x1=min(int(cx.max()+3*S['w'][j]-g.x0)+2,g.w); K=np.exp(-.5*((X[x0:x1][None]-cx[:,None])/S['w'][j])**2)
+            if sheet=='back': c=(v*p)[:,None]*body*(S['a'][j]*np.array([.60,.92,1.40],F)+S['glow'][j]*GT)
+            else: u=np.interp(tk,TT,FR); c=(v*S['a'][j])[:,None]*(p[:,None]*body*(1-.6*u[:,None])+(u*.17*fr_gain)[:,None]*hm)
+            out[y0:y1,x0:x1]+=K[...,None]*c[:,None]
+    print('  curtain max %.2f'%lum(out).max()); return out
+if __name__=='__main__':
+    for n in sys.argv[1:]: save(n,False,'outk')

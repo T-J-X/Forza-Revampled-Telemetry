@@ -1,0 +1,427 @@
+[
+ {
+  "panel": "cockpit",
+  "file": "cockpit_brake.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -624,
+   -251,
+   646,
+   249
+  ],
+  "out": 0,
+  "active": 83252
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_build.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -623,
+   -251,
+   687,
+   249
+  ],
+  "out": 0,
+  "active": 86630
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_cruise.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -622,
+   -251,
+   674,
+   249
+  ],
+  "out": 0,
+  "active": 81481
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_drift.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -623,
+   -251,
+   685,
+   249
+  ],
+  "out": 0,
+  "active": 92674
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_early.png",
+  "clear": 6.082762530298219,
+  "pt": [
+   695,
+   -118
+  ],
+  "bounds": [
+   -622,
+   -251,
+   697,
+   249
+  ],
+  "out": 0,
+  "active": 90334
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_ev.png",
+  "clear": 5.830951894845301,
+  "pt": [
+   694,
+   -121
+  ],
+  "bounds": [
+   -625,
+   -251,
+   695,
+   249
+  ],
+  "out": 0,
+  "active": 81679
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_idle.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -632,
+   -251,
+   650,
+   249
+  ],
+  "out": 0,
+  "active": 73707
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_limiter.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -627,
+   -251,
+   683,
+   249
+  ],
+  "out": 0,
+  "active": 86442
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_limiter_off.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -627,
+   -251,
+   683,
+   249
+  ],
+  "out": 0,
+  "active": 86195
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_na.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -630,
+   -251,
+   686,
+   249
+  ],
+  "out": 0,
+  "active": 88165
+ },
+ {
+  "panel": "cockpit",
+  "file": "cockpit_shift.png",
+  "clear": 14.0,
+  "pt": [
+   -55,
+   248
+  ],
+  "bounds": [
+   -626,
+   -251,
+   681,
+   249
+  ],
+  "out": 0,
+  "active": 86476
+ },
+ {
+  "panel": "track",
+  "file": "v42_hood_at7.png",
+  "clear": 11.704699910719626,
+  "pt": [
+   534,
+   -133
+  ],
+  "bounds": [
+   -618,
+   -153,
+   644,
+   165
+  ],
+  "out": 0,
+  "active": 49031
+ },
+ {
+  "panel": "track",
+  "file": "v42_hood_at8.png",
+  "clear": 11.704699910719626,
+  "pt": [
+   534,
+   -133
+  ],
+  "bounds": [
+   -618,
+   -153,
+   644,
+   165
+  ],
+  "out": 0,
+  "active": 54486
+ },
+ {
+  "panel": "track",
+  "file": "v42_hood_build.png",
+  "clear": 11.704699910719626,
+  "pt": [
+   534,
+   -133
+  ],
+  "bounds": [
+   -618,
+   -153,
+   644,
+   165
+  ],
+  "out": 0,
+  "active": 53666
+ },
+ {
+  "panel": "track",
+  "file": "v42_hood_cruise.png",
+  "clear": 11.704699910719626,
+  "pt": [
+   534,
+   -133
+  ],
+  "bounds": [
+   -616,
+   -133,
+   632,
+   165
+  ],
+  "out": 0,
+  "active": 41555
+ },
+ {
+  "panel": "track",
+  "file": "v42_hood_idle.png",
+  "clear": 11.40175425099138,
+  "pt": [
+   -624,
+   130
+  ],
+  "bounds": [
+   -625,
+   -133,
+   611,
+   165
+  ],
+  "out": 0,
+  "active": 30209
+ },
+ {
+  "panel": "track",
+  "file": "v42_hood_limiter.png",
+  "clear": 11.0,
+  "pt": [
+   307,
+   -153
+  ],
+  "bounds": [
+   -621,
+   -153,
+   640,
+   165
+  ],
+  "out": 0,
+  "active": 63514
+ },
+ {
+  "panel": "track",
+  "file": "v42_hood_limiter_off.png",
+  "clear": 11.704699910719626,
+  "pt": [
+   534,
+   -133
+  ],
+  "bounds": [
+   -621,
+   -153,
+   640,
+   165
+  ],
+  "out": 0,
+  "active": 62946
+ },
+ {
+  "panel": "track",
+  "file": "v42_hood_shift.png",
+  "clear": 11.704699910719626,
+  "pt": [
+   534,
+   -133
+  ],
+  "bounds": [
+   -620,
+   -153,
+   638,
+   165
+  ],
+  "out": 0,
+  "active": 63566
+ },
+ {
+  "panel": "strip",
+  "file": "v42_slim_build.png",
+  "clear": 9.0,
+  "pt": [
+   -429,
+   90
+  ],
+  "bounds": [
+   -536,
+   90,
+   551,
+   159
+  ],
+  "out": 0,
+  "active": 13342
+ },
+ {
+  "panel": "strip",
+  "file": "v42_slim_cruise.png",
+  "clear": 12.0,
+  "pt": [
+   289,
+   158
+  ],
+  "bounds": [
+   -538,
+   96,
+   551,
+   159
+  ],
+  "out": 0,
+  "active": 9019
+ },
+ {
+  "panel": "strip",
+  "file": "v42_slim_idle.png",
+  "clear": 10.44030650891055,
+  "pt": [
+   -538,
+   97
+  ],
+  "bounds": [
+   -540,
+   96,
+   551,
+   159
+  ],
+  "out": 0,
+  "active": 7249
+ },
+ {
+  "panel": "strip",
+  "file": "v42_slim_limiter.png",
+  "clear": 9.0,
+  "pt": [
+   -429,
+   90
+  ],
+  "bounds": [
+   -536,
+   90,
+   551,
+   159
+  ],
+  "out": 0,
+  "active": 21891
+ },
+ {
+  "panel": "strip",
+  "file": "v42_slim_limiter_off.png",
+  "clear": 9.0,
+  "pt": [
+   -429,
+   90
+  ],
+  "bounds": [
+   -536,
+   90,
+   551,
+   159
+  ],
+  "out": 0,
+  "active": 21427
+ },
+ {
+  "panel": "strip",
+  "file": "v42_slim_shift.png",
+  "clear": 9.0,
+  "pt": [
+   -429,
+   90
+  ],
+  "bounds": [
+   -536,
+   90,
+   551,
+   159
+  ],
+  "out": 0,
+  "active": 21405
+ }
+]

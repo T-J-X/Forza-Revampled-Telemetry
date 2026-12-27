@@ -367,3 +367,40 @@ Walked line by line on the final tree (HEAD 9afae78 plus this thread's changes, 
 - Hold every readout's digits with `fh6_kit::Hysteresis`, and keep labels, units and logos under the 20% static cap by their light, not their alpha (`static_ink` in `mod.rs` is a pattern to copy). Probe the render: an ink at 22% alpha with nothing under it shows at 3%.
 - Pass `ShiftLights::update` the time since the shift point (the pilot's `Strip` keeps that clock), or the strip can go dark at the moment to shift.
 - Stopping a background GPU job on this PC leaves its child processes rendering; end every one of them before you release `gpu.lock` (this thread overlapped Phase B's lock for about two minutes that way). Build `asset-forge` from the current `main` before a cloud run.
+
+## Car-aware revs adoption (2026-12-15)
+
+Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shipped dashes adopt car-aware revs, merged at 8cf4f0a3). The dash's marks now follow `Signals::shift_rpm`, `limiter_rpm`, `on_limiter`, `top_gear` and `no_shift_cue` (the rev-limiter spec, `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`); the form is unchanged (the golden rule: no device the reference lacks).
+
+- The cabochon strip: whole in the shift colour, steady, from `sig.shift_rpm` (120 rpm release), the strobe only on `sig.on_limiter` (its clock starts at the limiter), no shift light under `no_shift_cue`; the rod's scale, its spring and its graduations run to `limiter_rpm`; the bead's heat and the gear's pulse key on the limiter itself. Test `the_strobe_starts_on_at_the_shift_point` became `the_shift_is_steady_and_the_strobe_starts_on_at_the_limiter`.
+- Form unchanged. Goldens: none rewritten (lavapipe check passes; the changes are at noise level).
+- Owed (spec 6.x form items, not done): the one-rod form.
+- Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
+- Owed, not done in this pass: the Penpot before/after board (step 2 of the Project Lead's order) and Lead · Design's R0 on the adopted dash; the six-lead review panel did not run on this change. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
+- The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
+
+## Limiter style (2026-12-22)
+
+Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). The 16 cabochons take the driver's limiter style (`FrameInput::limiter_style`) instead of `reduced_flash`: Strobe (the default, 10 Hz), Breath (the old reduced flash, 2 Hz) or Steady (lit at full level through the whole limiter hold). The gear's 2 Hz limiter pulse is off in Steady. Strobe and Breath take the same path as before, so the goldens are not meant to change. New test: `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`. **Steady is unfinished:** it can only be reached by editing `config.json` (the OSD offers Strobe and Breath), and in Steady the cabochons keep their colour and fuse into one bar. The Project Lead split the work on 2026-12-22 (07:14 UTC): this part is the setting only; the limiter's new look comes in part 2, with its board, Lead · Design's R0 and this dash's change panel. This part goes without an R0 only if every held limiter frame in Strobe and Breath equals `main`'s.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each. What changed in the code is the last entry of `HISTORY.md`.
+
+- **Shift:** all 16 cabochons in the paler shift lamp, steady. **Limiter:** 14 turn red and hold, and in the two over the gear a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
+- **What flashes:** the two white cores, 41 x 24 px each, light included (over the glass alone they showed 36). Lit against dark they read 11.3:1 at the glance gate, and 3.9:1 against the red beside them. The red is 0.45 of the alarm red and reads 3.3:1 on its ground at the glance.
+- **Flash audit, 192 frames at 60 Hz:** 1,760 px flash on the held limiter, against 20,550 before. In bounces of 3, 5 and 8% it is 4,676, 3,128 and 3,438 px, against 23,649, 21,728 and 22,039. In Breath and Steady 588 px remain: the glass fuses during the first quarter second, and its blue reflections slide on slowly, both as before. The fall from the limiter keeps its old no from the rolling digits.
+- **Light of the whole frame:** rest 34.3k, build-up 43.5k, shift 47.2k, limiter 39.4k lit and 38.6k dark. The shift is the brightest (before: 41.8k, darker than the build-up).
+- **Glance gate:** gear 17.0:1 at the shift and 17.8:1 on the limiter, speed 13.9:1.
+- **GPU at 3840x2160**, release build, whole card, highest of three runs: idle 0.328, cruise 0.341, redline 0.490, drift 0.451, held shift 0.346, held limiter 0.493 ms; hood at most 0.476; 60-frame sequence p50 0.344, p99 0.489 ms. Limit 0.5 ms. The lamps are drawn one by one unless two of them fuse, instead of all sixteen as one blob. Of 828 pictures 456 are the same bytes as with the one blob; the other 372 differ at the edges of the lamps, by at most 28 of 255 on at most 1,648 px.
+- **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.
+- **Frames:** the final code in `D:\FH6\archive\limiter-look\_strips_b\LiquidGlass\` (stills, `revs_motion`), audits beside it in `_audit\`; the reviewed ones, with `_breath`, `_steady` and `_frames.png` as one sheet, in `D:\FH6\archive\limiter-look\LiquidGlass\`.
+- **Goldens:** drawn again on lavapipe from `2649660e`, with Lead · Design's yes (22 December 2026, 22:55 UTC): all eight. The two limiter pictures show the new look; the other six change by one step of 255 on 1 to 6 px, because the lamps are drawn one by one (yes of 22:51 UTC).
+
+## Change panel: limiter look
+
+Change panel for PR 231 (limiter look) on ad94828e, 2026-12-22: three seats once for all five strips (hmi-design-director, hmi-ux-lead, rust-systems-lead), no separate checker (the Project Lead's rule for a change); orch-motorsport opened the evidence of each finding. A blind reader named 25 mixed pictures: every state of this dash named right. Answers and findings: `D:\FH6\orchestrators\reviewers\limiter-style\panel\strips\ANSWER.md`.
+
+- **Fixed before the merge:** in both views the two white cores stand on the figures' black (0.92) while the limiter holds, so that they show over a bright bonnet too (row 4); in the top gear no stage light comes on for two frames after the limiter (row 2); the test asks every cabochon in every phase (row 5); `RESEARCH.md` has the look as a change of its own (row 6). The red stays at 0.45, it read 3.3:1 (row 7). Commit 1e5158a1.
+- **Lead · Design on the three questions** (22:55 UTC): yes to a share of the red for each dash; yes to the Valkyrie's lamps in the family's colours on every car; the Valkyrie's weaker build-up and the steady sign at the gear come first on its next board.
+- **Reported, for the next board:** rows 14 to 17, now in `TASK.md`.

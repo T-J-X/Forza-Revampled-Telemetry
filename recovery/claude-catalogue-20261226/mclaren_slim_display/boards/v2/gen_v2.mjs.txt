@@ -1,0 +1,125 @@
+// MclarenSlimDisplay board v2 generator (orch-supercar scratch tool, not repo code).
+// Layout from RESEARCH.md 11.6 (direction A "Folding Binnacle"): cockpit = full binnacle, hood = slim strip.
+// v2 (orch-reviewers v1 findings): no backing slab, the real 720S light (glow behind the tach that follows the
+// needle, a red-to-orange lit arc, a short rim-lit needle that stops clear of the gear), a heavier, brighter gear
+// that ranks first, static outlines at the cap, tyre pads dark unless hot, no logo placeholder; hood: the real
+// thin bar over a baseline scale (no blocks), and a carbon cowl that reads as carbon.
+import fs from 'node:fs';
+const FONTS = process.argv[2], OUT = process.argv[3];
+const f = n => n.toFixed(1);
+const P = (cx, cy, r, d) => { const a = d * Math.PI / 180; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; };
+const arc = (cx, cy, r, d0, d1) => { const [x0, y0] = P(cx, cy, r, d0), [x1, y1] = P(cx, cy, r, d1); return `M${f(x0)} ${f(y0)} A${r} ${r} 0 ${(d1 - d0) > 180 ? 1 : 0} 1 ${f(x1)} ${f(y1)}`; };
+const T = (txt, fam, w, size, col, x, y, anchor = 'middle', extra = '') => `<text x="${f(x)}" y="${f(y)}" font-family="${fam}" font-weight="${w}" font-size="${size}" fill="${col}" text-anchor="${anchor}" dominant-baseline="central" ${extra}>${txt}</text>`;
+const TAB = 'font-variant-numeric="tabular-nums"';
+const OR = '#F26B1D', GEAR = '#FFB05A', RD = '#C4C7CC', RED = '#E0402F', INK = '#F2F2F2', STAT = '#76787C', STAT_DIM = '#4A4E55', CAPLINE = '#6E7074';
+const ROLE = { go: '#2BE37A', caution: '#FFB020', warning: '#FF2D3A' };
+const LIM = 8700, SHIFT = 8439;
+const defs = `<defs>
+<filter id="glowS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="glowL" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+<radialGradient id="tipGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FF7A1E" stop-opacity="0.55"/><stop offset="0.45" stop-color="#E0402F" stop-opacity="0.18"/><stop offset="1" stop-color="#E0402F" stop-opacity="0"/></radialGradient>
+<linearGradient id="arcGrad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#E0402F"/><stop offset="0.55" stop-color="#F26B1D"/><stop offset="1" stop-color="#FF8A2A"/></linearGradient>
+<linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9AA0A8"/><stop offset="0.45" stop-color="#FFFFFF"/><stop offset="1" stop-color="#7C828A"/></linearGradient>
+<pattern id="twill" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+ <rect width="16" height="16" fill="#0C0C0E"/><rect width="8" height="8" fill="#22232A"/><rect x="8" y="8" width="8" height="8" fill="#22232A"/>
+ <rect width="8" height="1.5" fill="#34353D" opacity="0.8"/><rect x="8" y="8" width="8" height="1.5" fill="#34353D" opacity="0.8"/></pattern>
+<linearGradient id="cowlSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/><stop offset="0.12" stop-color="#FFFFFF" stop-opacity="0.04"/><stop offset="0.5" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.55"/></linearGradient>
+<linearGradient id="cowlSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.65"/><stop offset="0.18" stop-color="#000" stop-opacity="0"/><stop offset="0.82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.65"/></linearGradient>
+</defs>`;
+function cockpit(s) {
+  let g = '';
+  const C = [1920, 1795], d = r => 30 * (r / 1000 - 6);   // the real face: 6 at 12 o'clock, 9 at 3, 0 at 6 (photo 09)
+  const lim = s.rpm >= LIM - 50;
+  // the display's light behind the tach: a warm glow that sits where the needle is (live)
+  const [gx0, gy0] = P(C[0], C[1], 175, d(s.rpm));
+  if (s.rpm > 50) g += `<circle cx="${f(gx0)}" cy="${f(gy0)}" r="170" fill="url(#tipGlow)"/>`;
+  // ring: dim band (static, deep), the red end, the lit arc red-to-orange with its bloom (live)
+  g += `<path d="${arc(C[0], C[1], 189, d(0), d(9000))}" stroke="#4A2410" stroke-width="20" fill="none"/>`;
+  g += `<path d="${arc(C[0], C[1], 189, d(LIM), d(9000))}" stroke="${RED}" stroke-opacity="0.45" stroke-width="20" fill="none"/>`;
+  if (s.rpm > 50) {
+    const lit = lim ? '#FFE2C8' : 'url(#arcGrad)';
+    g += `<path d="${arc(C[0], C[1], 189, d(0), d(s.rpm))}" stroke="${lim ? '#FFFFFF' : OR}" stroke-opacity="0.55" stroke-width="34" fill="none" filter="url(#glow)"/>`;
+    g += `<path d="${arc(C[0], C[1], 189, d(0), d(s.rpm))}" stroke="${lit}" stroke-width="20" fill="none"/>`;
+    g += `<path d="${arc(C[0], C[1], 199, d(0), d(s.rpm))}" stroke="#FFD2A8" stroke-opacity="0.8" stroke-width="2" fill="none"/>`;   // the lit arc's bright outer lip
+  }
+  let tk = ''; for (let r = 0; r <= 9000; r += 1000) { const [a, b] = P(C[0], C[1], 200, d(r)), [c, e] = P(C[0], C[1], 170, d(r)); tk += `M${f(a)} ${f(b)}L${f(c)} ${f(e)}`; }
+  g += `<path d="${tk}" stroke="#000" stroke-width="5"/><path d="${tk}" stroke="${CAPLINE}" stroke-width="2"/>`;
+  for (let k = 1; k <= 9; k++) { const [x, y] = P(C[0], C[1], 148, d(k * 1000)), near = Math.abs(k * 1000 - s.rpm) <= 600; g += T(k, 'MI', 400, 34, k >= 8 ? (near ? '#FF6A52' : '#C8403A') : near ? INK : STAT, x, y); }
+  // needle: a short tapered chrome pointer from the rim inward, rim-lit in orange, stopping at R 122 (clear of the gear)
+  const t = d(s.rpm) * Math.PI / 180, ux = Math.sin(t), uy = -Math.cos(t), nx = Math.cos(t), ny = Math.sin(t), q = (r, w) => `${f(C[0] + ux * r + nx * w)} ${f(C[1] + uy * r + ny * w)}`;
+  const needle = `M${q(122, -5)}L${q(206, -1.2)}L${q(206, 1.2)}L${q(122, 5)}Z`;
+  g += `<path d="${needle}" fill="${lim ? '#FFFFFF' : OR}" opacity="0.7" filter="url(#glowS)"/><path d="${needle}" fill="url(#chrome)" stroke="#000" stroke-width="1"/>`;
+  // gear: heavy wide orange, the brightest thing in the binnacle; the M mark beside it
+  g += T(s.gear, 'SA', 800, 176, s.gear === 'N' ? '#D9A070' : GEAR, 1912, 1770, 'middle', 'font-stretch="125%"') + T('M', 'SA', 700, 34, '#A0582A', 2002, 1826, 'middle', 'font-stretch="125%"');
+  // speed in its box: the outline is static, so it is held at the cap; the digits are live
+  g += `<rect x="1996" y="1852" width="156" height="70" rx="14" fill="none" stroke="${CAPLINE}" stroke-width="3"/>` + T(s.speed, 'SA', 700, 52, RD, 2074, 1886, 'middle', `font-stretch="125%" ${TAB}`) + T('MPH', 'SA', 600, 18, STAT, 2074, 1940, 'middle', 'font-stretch="125%"');
+  // side panels framed by the real display's orange swoosh lines (dimmed to the cap, they are static)
+  for (const side of [-1, 1]) {
+    const xo = 1920 + side * 590, xi = 1920 + side * 250, k = side;
+    g += `<path d="M${xo} 1625H${xi - k * 20}Q${xi} 1625 ${xi + k * 20} 1660" stroke="#8A3A10" stroke-width="2.5" fill="none"/><path d="M${xo} 1965H${xi - k * 20}Q${xi} 1965 ${xi + k * 20} 1930" stroke="#8A3A10" stroke-width="2.5" fill="none"/>`;
+  }
+  // left: G ring (static at the cap), the live dot, throttle and brake bars
+  const gx = 1480, gy = 1775;
+  g += `<circle cx="${gx}" cy="${gy}" r="70" fill="none" stroke="${STAT_DIM}" stroke-width="2"/><circle cx="${gx}" cy="${gy}" r="35" fill="none" stroke="${STAT_DIM}" stroke-width="1"/><path d="M${gx - 70} ${gy}H${gx + 70}M${gx} ${gy - 70}V${gy + 70}" stroke="${STAT_DIM}" stroke-width="1"/>`;
+  g += `<circle cx="${f(gx + s.glat * 46)}" cy="${f(gy - s.glong * 46)}" r="14" fill="${OR}" opacity="0.5" filter="url(#glowS)"/><circle cx="${f(gx + s.glat * 46)}" cy="${f(gy - s.glong * 46)}" r="10" fill="${OR}"/>`;
+  g += T('G', 'TW', 600, 22, STAT, gx, gy - 94) + T(s.gtot.toFixed(1), 'SC', 600, 40, RD, gx + 120, gy, 'middle', TAB);
+  for (const [lab, v, y, c] of [['THR', s.thr, 1905, INK], ['BRK', s.brk, 1940, RED]]) g += T(lab, 'TW', 600, 18, STAT, 1350, y, 'start') + `<rect x="1400" y="${y - 7}" width="220" height="14" rx="7" fill="#101114"/><rect x="1400" y="${y - 7}" width="${f(220 * v)}" height="14" rx="7" fill="${c}"/>`;
+  // right: tyre quad, dark unless a tyre runs hot (alarm by exception), power and boost
+  const tx = 2250, ty = 1785;
+  g += `<rect x="${tx - 26}" y="${ty - 62}" width="52" height="124" rx="20" fill="none" stroke="${STAT_DIM}" stroke-width="2"/>`;
+  for (const [ox, oy, v] of [[-38, -40, s.tyreF], [38, -40, s.tyreF], [-38, 40, s.tyreR], [38, 40, s.tyreR]]) {
+    const hot = v > 0.8;
+    g += `<rect x="${tx + ox - 9}" y="${ty + oy - 18}" width="18" height="36" rx="4" fill="${hot ? ROLE.caution : '#16171B'}" stroke="${hot ? '#FFE0A0' : STAT_DIM}" stroke-width="1.2"/>`;
+  }
+  g += T('POWER', 'TW', 600, 20, STAT, 2420, 1720) + T(s.power, 'SC', 600, 80, RD, 2440, 1778, 'end', TAB) + T('hp', 'TW', 600, 26, STAT, 2448, 1792, 'start');
+  g += T('BOOST', 'TW', 600, 20, STAT, 2420, 1850) + T(s.boost, 'SC', 600, 56, RD, 2440, 1892, 'end', TAB) + T('bar', 'TW', 600, 22, STAT, 2448, 1902, 'start');
+  g += T(s.mode, 'TW', 700, 22, OR, 2340, 1950);
+  return g;
+}
+function hood(s) {
+  let g = '';
+  const lim = s.rpm >= LIM - 50;
+  // carbon cowl: 2x2 twill with a lit top lip, falling into shade, dark at the ends; the black window inside
+  g += `<rect x="1200" y="1655" width="1440" height="190" rx="40" fill="url(#twill)"/><rect x="1200" y="1655" width="1440" height="190" rx="40" fill="url(#cowlSheen)"/><rect x="1200" y="1655" width="1440" height="190" rx="40" fill="url(#cowlSide)"/>`;
+  g += `<path d="M1240 1657H2600" stroke="#9A9CA4" stroke-opacity="0.35" stroke-width="2"/>`;
+  g += `<rect x="1270" y="1691" width="1300" height="118" rx="14" fill="#000" stroke="#000" stroke-width="2"/>`;
+  // gear tab
+  g += T(s.gear, 'SA', 800, 124, s.gear === 'N' ? '#C9CDD3' : INK, 1345, 1752, 'middle', 'font-stretch="125%"') + T('M', 'SA', 700, 26, STAT, 1420, 1790, 'middle', 'font-stretch="125%"');
+  // the real slim bar (press photo): one thin bar over the scale; its fill grows with rpm, its red section is the
+  // limit, and the whole bar flashes white at the limiter (the shift cue)
+  const x0 = 1450, w = 760, xOf = r => x0 + w * r / 9000;
+  g += `<rect x="${x0}" y="1702" width="${w}" height="7" rx="2" fill="#2A2B30"/><rect x="${f(xOf(7000))}" y="1702" width="${f(xOf(LIM) - xOf(7000))}" height="7" fill="#5A1A14"/><rect x="${f(xOf(LIM))}" y="1702" width="${f(xOf(9000) - xOf(LIM))}" height="7" fill="#7A2218"/>`;
+  if (s.rpm > 50) {
+    const fillCol = lim ? '#FFFFFF' : s.rpm >= 7000 ? RED : '#D8DADF';
+    if (lim) g += `<rect x="${x0 - 4}" y="1698" width="${w + 8}" height="15" rx="4" fill="#FFFFFF" opacity="0.6" filter="url(#glowS)"/>`;
+    g += `<rect x="${x0}" y="1702" width="${f((lim ? w : xOf(s.rpm) - x0))}" height="7" rx="2" fill="${fillCol}"/>`;
+  }
+  // the baseline scale: a hairline with minor ticks, numerals 1 to 9, a live cursor at the rpm
+  let tk = ''; for (let r = 0; r <= 9000; r += 500) tk += `M${f(xOf(r))} 1732v${r % 1000 === 0 ? 10 : 6}`;
+  g += `<path d="M${x0} 1732H${x0 + w}" stroke="${STAT_DIM}" stroke-width="1.5"/><path d="${tk}" stroke="${CAPLINE}" stroke-width="2"/>`;
+  g += `<path d="M${f(xOf(s.rpm))} 1720v30" stroke="#FFFFFF" stroke-width="3"/><path d="M${f(xOf(s.rpm))} 1720v30" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="7" filter="url(#glowS)"/>`;
+  for (let k = 1; k <= 9; k++) { const near = Math.abs(k * 1000 - s.rpm) <= 600; g += T(k, 'SA', 700, 40, k >= 8 ? (near ? '#FF6A52' : '#C8403A') : near ? INK : STAT, xOf(k * 1000), 1776, 'middle', 'font-stretch="125%"'); }
+  // speed in its box (outline static at the cap)
+  g += `<rect x="2272" y="1704" width="280" height="92" rx="16" fill="none" stroke="${CAPLINE}" stroke-width="3"/>` + T(s.speed, 'SA', 700, 58, INK, 2412, 1740, 'middle', `font-stretch="125%" ${TAB}`) + T('MPH', 'SA', 600, 15, STAT, 2412, 1782, 'middle', 'font-stretch="125%"');
+  return g;
+}
+const S = {
+  '01_idle':           { rpm: 900,  gear: 'N', speed: 0,   power: '0',    boost: '-0.6', thr: 0,    brk: 0,    glat: 0,   glong: 0,    gtot: 0.0, tyreF: 0.3,  tyreR: 0.3,  mode: 'COMFORT' },
+  '02_mid_cruise':     { rpm: 5200, gear: '4', speed: 118, power: '412',  boost: '0.6',  thr: 0.45, brk: 0,    glat: 0.3, glong: 0.2,  gtot: 0.4, tyreF: 0.55, tyreR: 0.6,  mode: 'SPORT' },
+  '03_redline_strobe': { rpm: 8680, gear: '5', speed: 152, power: '1015', boost: '1.4',  thr: 1.0,  brk: 0,    glat: 0,   glong: 0.45, gtot: 0.5, tyreF: 0.7,  tyreR: 0.78, mode: 'TRACK' },
+  '04_drift_braking':  { rpm: 7100, gear: '3', speed: 74,  power: '0',    boost: '-0.4', thr: 0,    brk: 0.85, glat: 0.9, glong: -1.0, gtot: 1.3, tyreF: 0.85, tyreR: 0.92, mode: 'TRACK' },
+};
+const css = [
+  `@font-face{font-family:MI;src:url('file:///${FONTS}/michroma/Michroma-Regular.ttf')}`,
+  `@font-face{font-family:SA;src:url('file:///${FONTS}/saira/Saira[wdth,wght].ttf');font-weight:100 900;font-stretch:50% 125%}`,
+  `@font-face{font-family:SC;src:url('file:///${FONTS}/saira-condensed/SairaCondensed-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:TW;src:url('file:///${FONTS}/titillium-web/TitilliumWeb-SemiBold.ttf');font-weight:600}`,
+  `@font-face{font-family:TW;src:url('file:///${FONTS}/titillium-web/TitilliumWeb-Bold.ttf');font-weight:700}`,
+].join('');
+const page = svg => `<!doctype html><html><head><meta charset="utf-8"><style>${css}html,body{margin:0;background:#000}</style></head><body>${svg}</body></html>`;
+for (const [k, s] of Object.entries(S)) {
+  fs.writeFileSync(`${OUT}/${k}.html`, page(`<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#000"/>${defs}${cockpit(s)}</svg>`));
+  fs.writeFileSync(`${OUT}/hood_${k}.html`, page(`<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#000"/>${defs}${hood(s)}</svg>`));
+}
+console.log('ok');

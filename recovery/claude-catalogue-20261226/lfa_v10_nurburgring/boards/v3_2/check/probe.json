@@ -1,0 +1,128 @@
+{
+ "s0_rest_6000": {
+  "face_median": 0.721,
+  "slots_top_p99": 0.197,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "s1_stage1_6600": {
+  "face_median": 0.721,
+  "slots_top_p99": 0.32,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "s2_stage2_7400": {
+  "face_median": 0.721,
+  "slots_top_p99": 0.658,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "s3_stage3_8000": {
+  "face_median": 0.721,
+  "slots_top_p99": 0.512,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "s4_shift_8460": {
+  "face_median": 0.155,
+  "slots_top_p99": 0.956,
+  "slots_all_p99": 0.543,
+  "disc_edge_p95": 0.181,
+  "disc_edge_median": 0.021
+ },
+ "s5_limiter_on": {
+  "face_median": 0.157,
+  "slots_top_p99": 0.956,
+  "slots_all_p99": 0.963,
+  "disc_edge_p95": 0.181,
+  "disc_edge_median": 0.021
+ },
+ "s5b_limiter_off": {
+  "face_median": 0.155,
+  "slots_top_p99": 0.956,
+  "slots_all_p99": 0.963,
+  "disc_edge_p95": 0.181,
+  "disc_edge_median": 0.021
+ },
+ "dark_s3_stage3_8000": {
+  "face_median": 0.012,
+  "slots_top_p99": 0.512,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "dark_s4_shift_8460": {
+  "face_median": 0.155,
+  "slots_top_p99": 0.956,
+  "slots_all_p99": 0.543,
+  "disc_edge_p95": 0.181,
+  "disc_edge_median": 0.021
+ },
+ "01_idle": {
+  "face_median": 0.721,
+  "slots_top_p99": 0.197,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "02_mid_cruise": {
+  "face_median": 0.721,
+  "slots_top_p99": 0.197,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "dim_02_mid_cruise": {
+  "face_median": 0.36,
+  "slots_top_p99": 0.197,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "dim_s4_shift_8460": {
+  "face_median": 0.155,
+  "slots_top_p99": 0.956,
+  "slots_all_p99": 0.543,
+  "disc_edge_p95": 0.181,
+  "disc_edge_median": 0.021
+ },
+ "dark_s0_rest_6000": {
+  "face_median": 0.012,
+  "slots_top_p99": 0.197,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "dark_s1_stage1_6600": {
+  "face_median": 0.012,
+  "slots_top_p99": 0.197,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "dark_s2_stage2_7400": {
+  "face_median": 0.012,
+  "slots_top_p99": 0.197,
+  "slots_all_p99": 0.197,
+  "disc_edge_p95": 0.027,
+  "disc_edge_median": 0.0
+ },
+ "dark_s5_limiter_on": {
+  "face_median": 0.157,
+  "slots_top_p99": 0.956,
+  "slots_all_p99": 0.963,
+  "disc_edge_p95": 0.181,
+  "disc_edge_median": 0.021
+ },
+ "dark_s5b_limiter_off": {
+  "face_median": 0.155,
+  "slots_top_p99": 0.956,
+  "slots_all_p99": 0.963,
+  "disc_edge_p95": 0.181,
+  "disc_edge_median": 0.021
+ }
+}

@@ -94,9 +94,9 @@ Sizes are **cap heights**. Font size = `capPx / capRatio` of the active face, so
 | `segment` | procedural | VFD 7-segment digits drawn as SDF segments, not a font |
 | `fallback` | Noto Sans | missing glyphs, including JP |
 
-Scale (cap px): gearHero 200, gearCompact 150, speedHero 112, speedCompact 84, metricPrimary 44, metricSecondary 30, dialNumeral 34, unit 20, microLabel 16, nano 12 (the floor). Micro-labels are uppercase with +16% tracking at `inkLabel`. Ratios (`type.ratios`): speed is 0.40–0.56 of the gear, labels 0.22–0.30 of their value.
+Scale (cap px): gearHero 200, gearCompact 150, speedHero 112, speedCompact 84, metricPrimary 44, metricSecondary 30, dialNumeral 34, unit 20, microLabel 16, nano 12 (the floor). Words are in mixed case beside their figure, without extra tracking, unless the real display prints capitals. Ratios (`type.ratios`): speed is 0.40–0.56 of the gear, labels 0.22–0.30 of their value.
 
-**Tabular digits:** every number sits in fixed cells of `0.60 em`, centred, whatever the face. Speed is a fixed 3-cell field; unused leading cells draw a ghost `8` in `inkGhost`, so the width never changes from 0 to 999. Phase 6 records which faces ship `tnum`; the kit forces fixed advances either way.
+**Digits** (TJX, 2026-12-22: "Way better font"): figures that run in every place at once (rpm, power) stand in fixed cells as wide as the face's widest digit (`tabular()` with `Fonts::tabular_tight`). A speed is one figure: its digits stand by their ink with the same air between them (`set_figures()`), its last digit and its unit hold still while it counts, and it steps only at 10, 20, 100 and 200. Ghost 8s belong to the segment display (RetroCyber) alone. The cell of `0.60 em` stays the default of `tabular()`.
 
 **User fonts:** a user font replaces `display` (and optionally `text`). Layouts survive because sizes are cap-height based, digits use fixed cells, labels shrink to 85% then elide, and vertical centring uses cap height. Faces with a cap ratio outside 0.60–0.78 are clamped.
 
@@ -128,8 +128,8 @@ Clusters animate from `FrameInput` `dt`, never the wall clock. Springs are **clo
 
 - **Durations** sit on the Material 3 50 ms scale (50 … 1000). Named: micro 50, short 100, crossfade 150, materialize 200, medium 300, long 500, boot ≤ 1000. Easings (`emphasized`, `emphasizedDecelerate`, `standardAccelerate`) are baked to 256-entry LUTs at load.
 - **Shift lights:** 0 ms attack, release ≤ 50 ms.
-- **Limiter strobe:** 10 Hz, 50% duty (3 on / 3 off frames at 60 Hz, 6 / 6 at 120 Hz), **on the shift strip only** (≤ 42 px tall at scale 1.0, ≤ 59 px at 1.40). Nothing taller flashes faster than 3 Hz; no large saturated-red area ever flashes; red washes are steady ramps. The hero gear may pulse at 2 Hz after 0.5 s on the limiter. Reduced-flash mode swaps every strobe for a 2 Hz sine breath.
-- **Gear change:** the old glyph scales to 0.92 and fades in 50 ms; the new glyph enters from 1.12 with a 24 px slide (up for an upshift) on the `fast` spring; a 1-frame rim flash at 60%. Each family adds one flourish (for example, glow running round the glass rims at 4000 px/s).
+- **Limiter strobe:** 10 Hz, 50% duty (3 on / 3 off frames at 60 Hz, 6 / 6 at 120 Hz), **on the shift strip only** (≤ 42 px tall at scale 1.0, ≤ 59 px at 1.40). Nothing taller flashes faster than 3 Hz; no large saturated-red area ever flashes; red washes are steady ramps. The gear never pulses (limiter rule RL20, 2026-12-22). Reduced-flash mode swaps every strobe for a 2 Hz sine breath.
+- **Gear change:** the new gear stands whole and in its place on its first frame, and the old one is gone on that same frame (Lead · Design, 2026-12-23). The figure is only read: the shift light going out and one answer of the dash's own round the figure show the change (a 1-frame rim flash at 60%, or glow running round the glass rims at 4000 px/s). Real mechanisms (drums, a caught hand) keep their own movement.
 - **Ignition sweep:** 350 ms up, 300 ms down, only on the first `IsRaceOn` 0 → 1 after launch, never on unpause, skippable. Boot ≤ 1 s; gear and speed are live from frame 1.
 - **Visibility:** hide in 0 ms (within one frame, AGENTS rule 9), show over 200 ms.
 - **Idle is still:** with constant telemetry nothing moves outside telemetry-bound regions; static structure stays ≤ 20% luminance.

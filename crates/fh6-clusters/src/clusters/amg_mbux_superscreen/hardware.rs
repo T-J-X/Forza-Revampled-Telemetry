@@ -72,9 +72,11 @@ fn tinted(p: &mut Painter<'_>, shape: &Shape<'_>, image: ImageId, rect: Rect, ti
 pub(super) struct CrescentLight {
     /// The body's light (0..1 of the primary).
     pub body: f32,
-    /// The inner light pipe's light (0..1, in the hot role) and its white share (the limiter).
+    /// The inner light pipe's light (0..1).
     pub pipe: f32,
-    pub pipe_white: f32,
+    /// The light pipe's colour: the crescents' red, white at the shift point, the alarm red on the
+    /// limiter.
+    pub pipe_color: Color,
     /// The hot highlights' light (the outer rim and the core, in a light tint of the primary).
     pub hot: f32,
     /// The soft glow into the black (0..1 of the primary).
@@ -228,7 +230,6 @@ impl Plates {
     /// left mirrored about the tunnel's axis), or the procedural lune.
     pub fn draw_crescents(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, light: CrescentLight) {
         let primary = pal.primary;
-        let pipe = pal.primary_text.lerp(pal.shift, light.pipe_white.clamp(0.0, 1.0));
         let have = self.crescent_body.is_some();
         for side in [-1.0_f32, 1.0] {
             p.scoped(|p| {
@@ -259,7 +260,7 @@ impl Plates {
                         &Shape::rect(g.crescent_rect),
                         image,
                         g.crescent_rect,
-                        pipe.fade(light.pipe),
+                        light.pipe_color.fade(light.pipe),
                     );
                 }
                 if let Some(image) = self.crescent_hot {

@@ -1,0 +1,9 @@
+// The housing's chamfer from the processor, graded as the gear's frame is. node rim4.mjs <out dir>
+import * as G from './geo4.mjs'; import { writePNG } from './png.mjs'; import { tris, raster, shade } from './prev4.mjs'; import fs from 'node:fs';
+const v = G.V.cockpit, OUT = process.argv[2], enc = c => c <= .0031308 ? c * 12.92 : 1.055 * Math.min(1, c) ** (1 / 2.4) - .055; fs.mkdirSync(OUT, { recursive: true });
+const O = G.caseLine(0, 2000), xs = O.map(p => p[0]), ys = O.map(p => p[1]); console.log('box', Math.min(...xs).toFixed(1), Math.min(...ys).toFixed(1), Math.max(...xs).toFixed(1), Math.max(...ys).toFixed(1));
+const F = [-740, -260, 1480, 522], Q = 2, [gain, knee, top, max] = [1.2, .10, .20, .34];
+for (const [name, slope, rough, az] of [['a', .35, .30, -135], ['b', .55, .30, -135], ['c', .75, .30, -135], ['d', .55, .20, -135], ['e', .55, .45, -135], ['b2', .55, .30, -110]]) {
+  process.env.RIM_R = String(rough); const R = raster(tris([G.caseRim(slope)]), F, Q), im = shade(R, { rig: 'film9', az, v, span: v.env[2], target: [0, -40 - v.piv], spp: 64, exposure: -5 }), o = new Float32Array(im.W * im.H * 4), Y = [];
+  for (let i = 0; i < im.W * im.H; i++) { let [r, g, b] = [0, 1, 2].map(c => im.px[i * 4 + c] * gain); let y = .2126 * r + .7152 * g + .0722 * b; if (y > knee) { const e = y - knee, y2 = knee + e / (1 + e / (max - knee)); r *= y2 / y; g *= y2 / y; b *= y2 / y; y = y2; } const x = F[0] + (i % im.W + .5) / Q, w = F[1] + (Math.floor(i / im.W) + .5) / Q, d = G.caseField(x, w); if (d > .4 && d < 2.6) Y.push(y); [r, g, b].forEach((c, k) => { o[i * 4 + k] = enc(c); }); o[i * 4 + 3] = 1; }
+  Y.sort((a, b) => a - b); const q = t => Y[Math.floor(t * (Y.length - 1))].toFixed(3); writePNG(`${OUT}/${name}.png`, { W: im.W, H: im.H, px: o }, false); console.log(name, 'slope', slope, 'rough', rough, 'key', az, 'p5', q(.05), 'median', q(.5), 'p95', q(.95), 'max', q(1)); }

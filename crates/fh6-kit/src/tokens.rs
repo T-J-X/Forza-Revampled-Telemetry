@@ -378,6 +378,16 @@ pub struct RevStages {
     pub stage3: f32,
     /// Shift rpm as a fraction of the limiter (default 0.97).
     pub shift_pct: f32,
+    /// Release hysteresis of the shift state in rpm (tokens `colorRoles.revStages.hysteresisRpm`,
+    /// 120): a shift look that came on at the shift rpm goes off only once the rpm falls this far
+    /// below it.
+    pub hysteresis_rpm: f32,
+}
+
+impl RevStages {
+    /// The tokens' shift release hysteresis (`colorRoles.revStages.hysteresisRpm`), for code that
+    /// needs it as a constant. `data/design_tokens.json` holds the same value (a test checks it).
+    pub const DEFAULT_HYSTERESIS_RPM: f32 = 120.0;
 }
 
 impl Default for RevStages {
@@ -387,6 +397,38 @@ impl Default for RevStages {
             stage2: 0.85,
             stage3: 0.93,
             shift_pct: 0.97,
+            hysteresis_rpm: Self::DEFAULT_HYSTERESIS_RPM,
+        }
+    }
+}
+
+/// The limiter strobe's companions (tokens `motion.limiterStrobe`): the hero gear's limiter
+/// pulse and the reduced-flash breath.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LimiterStrobeTokens {
+    /// Hero gear pulse rate in Hz (`heroGearPulse.hz`, 2).
+    pub hero_gear_pulse_hz: f32,
+    /// Seconds on the limiter before the hero gear pulse starts (`heroGearPulse.afterMsOnLimiter`,
+    /// 500 ms).
+    pub hero_gear_pulse_after_s: f32,
+    /// Depth of the hero gear pulse, 0..1 (`heroGearPulse.depthPct`, 25%): at the pulse's peak
+    /// the glyph's light is this much lower.
+    pub hero_gear_pulse_depth: f32,
+    /// Reduced-flash breath rate in Hz (`reducedFlash.hz`, 2).
+    pub reduced_flash_hz: f32,
+    /// Depth of the reduced-flash breath, 0..1 (`reducedFlash.depthPct`, 40%): the breath runs
+    /// between `1 - depth` and 1 ([`crate::anim::Strobe::breath`]).
+    pub reduced_flash_depth: f32,
+}
+
+impl Default for LimiterStrobeTokens {
+    fn default() -> Self {
+        Self {
+            hero_gear_pulse_hz: 2.0,
+            hero_gear_pulse_after_s: 0.5,
+            hero_gear_pulse_depth: 0.25,
+            reduced_flash_hz: 2.0,
+            reduced_flash_depth: crate::anim::Strobe::REDUCED_FLASH_DEPTH,
         }
     }
 }
@@ -447,6 +489,8 @@ pub struct Tokens {
     pub roles: Roles,
     /// Rev stages.
     pub rev_stages: RevStages,
+    /// The limiter strobe's hero gear pulse and reduced-flash breath (`motion.limiterStrobe`).
+    pub limiter_strobe: LimiterStrobeTokens,
     /// Springs.
     pub springs: Springs,
     /// Easings.
@@ -485,6 +529,7 @@ impl Default for Tokens {
         Self {
             roles: Roles::default(),
             rev_stages: RevStages::default(),
+            limiter_strobe: LimiterStrobeTokens::default(),
             springs: Springs::default(),
             easing: Easings::default(),
             durations: Durations::default(),
@@ -602,6 +647,31 @@ impl Tokens {
         }
         if let Some(x) = num(v, &["colorRoles", "revStages", "shiftPct"]) {
             rs.shift_pct = x;
+        }
+        if let Some(x) = num(v, &["colorRoles", "revStages", "hysteresisRpm"]) {
+            if x.is_finite() && x >= 0.0 {
+                rs.hysteresis_rpm = x;
+            }
+        }
+        let ls = &mut t.limiter_strobe;
+        for (part, key, slot, divisor) in [
+            ("heroGearPulse", "hz", &mut ls.hero_gear_pulse_hz, 1.0),
+            (
+                "heroGearPulse",
+                "afterMsOnLimiter",
+                &mut ls.hero_gear_pulse_after_s,
+                1000.0,
+            ),
+            ("heroGearPulse", "depthPct", &mut ls.hero_gear_pulse_depth, 100.0),
+            ("reducedFlash", "hz", &mut ls.reduced_flash_hz, 1.0),
+            ("reducedFlash", "depthPct", &mut ls.reduced_flash_depth, 100.0),
+        ] {
+            if let Some(x) = num(v, &["motion", "limiterStrobe", part, key]) {
+                let x = x / divisor;
+                if x.is_finite() && x >= 0.0 {
+                    *slot = x;
+                }
+            }
         }
         let sp = &mut t.springs;
         for (key, slot) in [
@@ -905,5 +975,32 @@ mod tests {
         assert!((t.type_scale.gear_hero - 200.0).abs() < 1e-3);
         assert_eq!(t.glass.rim[0].to_srgb8(), [255, 255, 255, 235]);
         assert_eq!(t.roles.warning.to_string(), "#FF2D3A");
+    }
+
+    #[test]
+    fn repo_tokens_bind_the_rev_hysteresis_and_the_limiter_strobe() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/design_tokens.json");
+        let t = Tokens::load(&path).expect("data/design_tokens.json loads");
+        // The constant the components and dashes use is the tokens' value.
+        assert_eq!(t.rev_stages.hysteresis_rpm, RevStages::DEFAULT_HYSTERESIS_RPM);
+        assert_eq!(t.rev_stages, RevStages::default());
+        let ls = t.limiter_strobe;
+        assert_eq!(
+            ls,
+            LimiterStrobeTokens::default(),
+            "the built-in defaults are the file's values"
+        );
+        assert!((ls.hero_gear_pulse_depth - 0.25).abs() < 1e-6);
+        assert!((ls.hero_gear_pulse_after_s - 0.5).abs() < 1e-6);
+        assert!((ls.reduced_flash_depth - 0.40).abs() < 1e-6);
+        assert!((ls.reduced_flash_hz - 2.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_bad_hysteresis_keeps_the_default() {
+        let t = Tokens::from_json(r#"{"colorRoles":{"revStages":{"hysteresisRpm":-5}}}"#).expect("json");
+        assert_eq!(t.rev_stages.hysteresis_rpm, RevStages::DEFAULT_HYSTERESIS_RPM);
+        let t = Tokens::from_json(r#"{"colorRoles":{"revStages":{"hysteresisRpm":200}}}"#).expect("json");
+        assert!((t.rev_stages.hysteresis_rpm - 200.0).abs() < 1e-6);
     }
 }

@@ -1,0 +1,81 @@
+{
+ "strobe_left": [
+  33,
+  29
+ ],
+ "strobe_right": [
+  33,
+  29
+ ],
+ "light_sum_k": {
+  "s01_idle": 32.4,
+  "s02_cruise": 33.2,
+  "s05_buildup": 38.4,
+  "s03a_shift": 57.9,
+  "s03b_limiter_on": 47.9,
+  "s03c_limiter_off": 47.4,
+  "s04_drift": 34.9
+ },
+ "static_p95": 0.195,
+ "static_max": 0.34,
+ "lit_outside": {
+  "s01_idle": 0,
+  "s02_cruise": 0,
+  "s05_buildup": 0,
+  "s03a_shift": 0,
+  "s03b_limiter_on": 0,
+  "s03c_limiter_off": 0,
+  "s04_drift": 0
+ },
+ "glance": {
+  "s01_idle": {
+   "gear": "12.2",
+   "speed": "9.8",
+   "mph": "2.4",
+   "mph_blanked": "2.7",
+   "logo": "2.2"
+  },
+  "s02_cruise": {
+   "gear": "15.1",
+   "speed": "9.0",
+   "mph": "2.4",
+   "mph_blanked": "2.7",
+   "logo": "2.2"
+  },
+  "s05_buildup": {
+   "gear": "15.9",
+   "speed": "8.7",
+   "mph": "2.4",
+   "mph_blanked": "2.7",
+   "logo": "2.2"
+  },
+  "s03a_shift": {
+   "gear": "12.4",
+   "speed": "5.1",
+   "mph": "2.4",
+   "mph_blanked": "3.9",
+   "logo": "2.2"
+  },
+  "s03b_limiter_on": {
+   "gear": "13.2",
+   "speed": "5.9",
+   "mph": "2.2",
+   "mph_blanked": "2.9",
+   "logo": "2.2"
+  },
+  "s03c_limiter_off": {
+   "gear": "13.2",
+   "speed": "5.9",
+   "mph": "2.2",
+   "mph_blanked": "2.9",
+   "logo": "2.2"
+  },
+  "s04_drift": {
+   "gear": "15.6",
+   "speed": "9.4",
+   "mph": "2.4",
+   "mph_blanked": "2.7",
+   "logo": "2.2"
+  }
+ }
+}

@@ -15,3 +15,7 @@ serde_json = { workspace = true, features = ["preserve_order"] }
 thiserror.workspace = true
 arc-swap.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+# The learner's zero-allocation test (`tests/shift_learn.rs`); the same counter the dash gates use.
+allocation-counter = "0.8.1"

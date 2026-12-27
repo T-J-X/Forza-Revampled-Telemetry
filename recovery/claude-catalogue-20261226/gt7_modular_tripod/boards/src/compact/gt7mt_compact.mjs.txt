@@ -1,0 +1,485 @@
+// Gt7ModularTripod board r5.1: r5 with Lead · Design's R0 list of 2026-12-22 06:42 UTC (heavier numerals, GT7-size lamps, the LAP table with room, clear windows).
+// Writes one 3840x2160 SVG per state into argv[2]; argv[3] = real | dim (the level of the printed scale: 0.45 or 0.18).
+import { writeFileSync, mkdirSync } from "node:fs";
+const OUT = process.argv[2];
+const FACE = process.argv[3] || "real";
+mkdirSync(OUT, { recursive: true });
+
+// ---------- palette (defaults of RESEARCH §9 item 9) ----------
+const INK = "#F2F1EC";          // live fills and figures
+const SHIFT = "#FF5068";        // GT7 alert red-pink (shift role), lifted from the sampled #E0405A for the 3:1 glance gate
+const SHIFT_CORE = "#FF8496";
+const WARN = "#E8090E";         // suggested-gear box
+const ACC = "#2E8BDA";          // page accent (POWER arc)
+const PRINT = "#767676";        // static print, L 0.181 (<= 0.20), 4.6:1 on black
+const SCALE = FACE === "real" ? "#B3B2AE" : PRINT; // dial numerals, units, major ticks: L 0.45 (recreation level) or 0.18
+const NUM = FACE === "real" ? "#DBDAD6" : "#7C7B78";  // dial and boost numerals: L 0.70 (recreation level) or 0.20
+const PRINT_DIM = "#5E5F62";    // limiter mark at rest, L 0.11
+const TICK_MAJ = FACE === "real" ? "#A3A3A0" : "#55565A", TICK_MIN = FACE === "real" ? "#5C5D60" : "#3E3F42";
+const RING_OFF = "#3A3B3D";
+
+// ---------- demo car (REV-LIMITER-SPEC S1 fallback) ----------
+const LIMITER = 8700;                 // limiter_rpm = EngineMaxRpm
+const SHIFT_RPM = 0.97 * LIMITER;     // 8439
+const STAGE1 = 0.93 * SHIFT_RPM;      // GT7 MinAlertRPM reading, 7848
+const ON_LIM = 0.985 * LIMITER;       // 8570 latch in
+const TACH_END = Math.ceil(LIMITER / 1000) * 1000; // 9000
+const SPEED_END = 200;                // mph
+const MINCAP = 12;                    // tokens type.scale.nano: the smallest allowed size
+const mc = v => Math.max(MINCAP, v);
+
+const f1 = v => Number(v.toFixed(1));
+const rad = a => (a * Math.PI) / 180;
+const pt = (cx, cy, r, a) => [f1(cx + r * Math.sin(rad(a))), f1(cy - r * Math.cos(rad(a)))];
+const arc = (cx, cy, r, a0, a1) => {
+  const [x0, y0] = pt(cx, cy, r, a0), [x1, y1] = pt(cx, cy, r, a1);
+  return `M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
+};
+const band = (cx, cy, r0, r1, a0, a1) => {
+  if (a1 - a0 < 0.05) return "";
+  const [ox0, oy0] = pt(cx, cy, r1, a0), [ox1, oy1] = pt(cx, cy, r1, a1);
+  const [ix1, iy1] = pt(cx, cy, r0, a1), [ix0, iy0] = pt(cx, cy, r0, a0);
+  const L = a1 - a0 > 180 ? 1 : 0;
+  return `M${ox0} ${oy0} A${r1} ${r1} 0 ${L} 1 ${ox1} ${oy1} L${ix1} ${iy1} A${r0} ${r0} 0 ${L} 0 ${ix0} ${iy0} Z`;
+};
+const fsz = (cap, fam) => (cap / (fam === "Michroma" ? 0.71 : fam === "Orbitron" ? 0.72 : 0.69)).toFixed(1);
+const T = (x, y, s, o) => {
+  if (o.cap < 11.99) throw new Error(`cap ${o.cap} under the smallest allowed size: ${s}`);
+  const { cap, fam = "Titillium Web", w = 600, fill = PRINT, anchor = "start", ls = 0, key = false, op = 1 } = o;
+  const k = key ? ` stroke="#000000" stroke-width="${(cap * 0.09 + 2).toFixed(1)}" stroke-linejoin="round" paint-order="stroke"` : "";
+  const esc = String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<text x="${f1(x)}" y="${f1(y)}" font-family="${fam}" font-weight="${w}" font-size="${fsz(cap, fam)}" fill="${fill}" fill-opacity="${op}" text-anchor="${anchor}" letter-spacing="${ls}"${k}>${esc}</text>`;
+};
+
+
+// ---------- pictograms, GT7's thin-ring telltale icons ----------
+// Each icon is a list of primitives on a 24-unit grid centred on 0,0 (ported 1:1 to the kit):
+// ["l", w, x0,y0, x1,y1, ...] polyline with round caps; ["p", x0,y0, ...] filled polygon; ["c", w, x,y,r] circle outline;
+// ["d", x,y,r] disc; ["a", w, x,y,r, from,to] arc, degrees clockwise from 12 o'clock.
+const brackets = r => [["a", 1.9, 0, 0, r, 52, 128], ["a", 1.9, 0, 0, r, 232, 308]];
+// a skid mark: one S of 1.7 to each side, 6.4 long
+const skid = x0 => Array.from({ length: 9 }, (_, i) => [x0 + 1.7 * Math.sin(i / 8 * 2 * Math.PI), 5.6 + 6.4 * i / 8]).flat();
+const ICON = {
+  // engine power on a car with no turbo: a piston on its rod
+  PISTON: [["p", -6.4, -9.4, 6.4, -9.4, 6.4, -7.6, -6.4, -7.6], ["p", -6.4, -6.4, 6.4, -6.4, 6.4, -4.8, -6.4, -4.8],
+           ["l", 1.6, -5.6, -3.2, -5.6, 1.4, -2.6, 1.4, -2.6, -0.6, 2.6, -0.6, 2.6, 1.4, 5.6, 1.4, 5.6, -3.2], ["l", 2.0, 0, -0.2, 0, 5.2], ["c", 1.8, 0, 8, 2.5]],
+  // brakes locked: a padlock between the brake symbol's brackets
+  LOCK: [...brackets(11), ["p", -5, -0.6, 5, -0.6, 5, 6.6, -5, 6.6], ["a", 1.9, 0, -1.4, 3.3, 270, 450]],
+  // handbrake: GT7's own "(!)"
+  HBK: [...brackets(11.2), ["c", 1.9, 0, 0, 7.4], ["l", 2.2, 0, -4, 0, 0.9], ["d", 0, 4.2, 1.35]],
+  // kerb: a tyre over a rumble strip
+  KERB: [["c", 2.4, 0, -3.6, 5.6], ["d", 0, -3.6, 1.5], ["l", 2.0, -10.5, 8.6, -7, 4.8, -3.5, 8.6, 0, 4.8, 3.5, 8.6, 7, 4.8, 10.5, 8.6]],
+  // driven wheels spin: the traction-control car over its skid marks
+  SPIN: [["p", -7.8, 1.6, -7.8, -2.6, -6.6, -4.0, 6.6, -4.0, 7.8, -2.6, 7.8, 1.6], ["l", 1.7, -5.7, -3.6, -4.1, -8.8, 4.1, -8.8, 5.7, -3.6], ["p", -7.2, 1.2, -4.2, 1.2, -4.2, 3.2, -7.2, 3.2], ["p", 4.2, 1.2, 7.2, 1.2, 7.2, 3.2, 4.2, 3.2],
+         ["l", 1.7, ...skid(-5.7)], ["l", 1.7, ...skid(5.7)]],
+  // the car slides: GT7's countersteer wheel
+  SLIDE: [["c", 2.1, 0, 0, 7.2], ["d", 0, 0, 2.2], ["l", 2.1, -7, 0, 7, 0], ["l", 2.1, 0, 0, 0, 7], ["l", 2.0, 0, -9.4, 0, -12], ["l", 2.0, 0, 9.4, 0, 12], ["l", 2.0, -9.4, 0, -12, 0], ["l", 2.0, 9.4, 0, 12, 0]],
+  // low fuel: the pump
+  FUEL: [["l", 1.9, -6.2, 8.2, -6.2, -8.2, 2.2, -8.2, 2.2, 8.2], ["l", 2.1, -8, 8.6, 4, 8.6], ["p", -4.1, -5.9, 0.1, -5.9, 0.1, -1.4, -4.1, -1.4], ["l", 1.8, 2.2, 0.4, 5.2, 0.4, 5.2, 5.4, 8.2, 5.4, 8.2, -3.4, 4.8, -7]],
+  // the pedal bars' icons: brake pads on a disc, the throttle butterfly
+  BRAKE: [...brackets(10.4), ["c", 1.7, 0, 0, 6.9], ["p", -4.9, -2.3, -1.2, 0, -4.9, 2.3], ["p", 4.9, -2.3, 1.2, 0, 4.9, 2.3]],
+  THROTTLE: [["a", 1.8, -15.6, 0, 8.6, 52, 128], ["a", 1.8, 15.6, 0, 8.6, 232, 308], ["l", 1.9, -4.4, -5.4, 4.4, 5.4], ["d", 0, 0, 2.2]],
+  // boost: a compressor volute
+TURBO: [["a", 1.5, 0, 0, 9, 14, 316], ["l", 1.5, 2.2, -8.8, 12.4, -8.8], ["l", 1.5, 7.2, -5.2, 12.4, -5.2], ["d", 0, 0, 1.7],
+          ...[0, 1, 2, 3, 4, 5].map(i => { const t = i * Math.PI / 3, q = (r, o) => [r * Math.sin(t + o), -r * Math.cos(t + o)]; return ["l", 1.3, ...q(2.4, 0), ...q(4.2, 0.32), ...q(5.9, 0.42)]; })],
+};
+function icon(name, x, y, s, ink) {
+  const P = (a, b) => `${f1(x + a * s)} ${f1(y + b * s)}`;
+  let o = "";
+  for (const q of ICON[name]) {
+    const [op, ...a] = q;
+    if (op === "l" || op === "p") {
+      const v = op === "l" ? a.slice(1) : a; let d = "";
+      for (let i = 0; i < v.length; i += 2) d += `${i ? "L" : "M"}${P(v[i], v[i + 1])} `;
+      o += op === "l" ? `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${(a[0] * s).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>` : `<path d="${d}Z" fill="${ink}"/>`;
+    } else if (op === "c") o += `<circle cx="${f1(x + a[1] * s)}" cy="${f1(y + a[2] * s)}" r="${f1(a[3] * s)}" fill="none" stroke="${ink}" stroke-width="${(a[0] * s).toFixed(2)}"/>`;
+    else if (op === "d") o += `<circle cx="${f1(x + a[0] * s)}" cy="${f1(y + a[1] * s)}" r="${f1(a[2] * s)}" fill="${ink}"/>`;
+    else if (op === "a") o += `<path d="${arc(f1(x + a[1] * s), f1(y + a[2] * s), f1(a[3] * s), a[4], a[5])}" fill="none" stroke="${ink}" stroke-width="${(a[0] * s).toFixed(2)}" stroke-linecap="round"/>`;
+  }
+  return o;
+}
+
+// ---------- the car's brand mark (the 2021 911 GT3's wordmark, 240 x 16 units) or the driver's name ----------
+const PORSCHE = ["m 26.7733,11.7867 c 2.5654,0 3.9467,-1.3814 3.9467,-3.9467 V 3.94667 C 30.72,1.38133 29.3387,0 26.7733,0 H 0 v 16 h 3.62667 v -4.2133 z m 0.32,-7.6267 v 3.46667 c 0,0.416 -0.224,0.64 -0.64,0.64 H 3.62667 V 3.52 H 26.4533 c 0.416,0 0.64,0.224 0.64,0.64 z M 39.2533,16 C 36.688,16 35.3067,14.6187 35.3067,12.0533 V 3.94667 C 35.3067,1.38133 36.688,0 39.2533,0 h 22.24 C 64.0587,0 65.44,1.38133 65.44,3.94667 V 12.0533 C 65.44,14.6187 64.0587,16 61.4933,16 Z m 21.92,-3.52 c 0.416,0 0.64,-0.224 0.64,-0.64 V 4.16 c 0,-0.416 -0.224,-0.64 -0.64,-0.64 h -21.6 c -0.416,0 -0.64,0.224 -0.64,0.64 v 7.68 c 0,0.416 0.224,0.64 0.64,0.64 z m 36,-1.92 c 2.1251,0.8937 3.6187,2.992 3.6267,5.44 h -3.6267 c 0,-2.88 -1.3333,-4.2133 -4.2133,-4.2133 H 73.7067 V 16 H 70.08 V 0 H 96.8533 C 99.4187,0 100.8,1.38133 100.8,3.94667 V 6.6208 c 0,2.45653 -1.2667,3.8272 -3.6267,3.9392 z m -0.64,-2.29333 c 0.416,0 0.64,-0.224 0.64,-0.64 V 4.16 c 0,-0.416 -0.224,-0.64 -0.64,-0.64 H 73.7067 v 4.74667 z m 8.6397,-4.32 C 105.173,1.38133 106.555,0 109.12,0 h 26.24 v 2.98667 h -25.92 c -0.416,0 -0.64,0.224 -0.64,0.64 v 2.24 c 0,0.416 0.224,0.64 0.64,0.64 h 22.507 c 2.565,0 3.946,1.38133 3.946,3.94663 v 1.6 c 0,2.5654 -1.381,3.9467 -3.946,3.9467 h -26.24 v -2.9867 h 25.92 c 0.416,0 0.64,-0.224 0.64,-0.64 v -2.24 c 0,-0.41597 -0.224,-0.63997 -0.64,-0.63997 H 109.12 c -2.565,0 -3.947,-1.38133 -3.947,-3.94666 z m 35.254,0 C 140.427,1.38133 141.808,0 144.373,0 h 25.6 v 3.52 h -25.28 c -0.416,0 -0.64,0.224 -0.64,0.64 v 7.68 c 0,0.416 0.224,0.64 0.64,0.64 h 25.28 V 16 h -25.6 c -2.565,0 -3.946,-1.3813 -3.946,-3.9467 z M 203.573,0 v 16 h -3.626 V 9.76 H 178.24 V 16 h -3.627 V 0 h 3.627 v 6.24 h 21.707 V 0 Z m 8.32,2.98667 v 3.52 H 240 V 9.49333 H 211.893 V 13.0133 H 240 V 16 H 208.267 V 0 H 240 v 2.98667 z"];
+function brandMark(logo, x, y, w, h) {
+  if (logo !== "PORSCHE") return T(x, y + Math.min(h, 22) / 2, logo, { cap: Math.min(h, 22), fam: "Michroma", w: 400, fill: SCALE, anchor: "middle", ls: 1.5 });
+  const k = Math.min(w / 240, h / 16);
+  return `<g transform="translate(${f1(x - 120 * k)} ${f1(y - 8 * k)}) scale(${k.toFixed(4)})">` + PORSCHE.map(d => `<path d="${d}" fill="${SCALE}"/>`).join("") + `</g>`;
+}
+
+// ---------- dial ----------
+const NUMW = 15.4;              // Titillium Web SemiBold: the advance of a digit at cap 19
+const ang = (v, end) => 222 + 276 * Math.max(0, Math.min(1, v / end));
+function dial(cx, cy, R, d, hood) {
+  const k = R / 188;
+  let s = "";
+  const END = d.end;
+  // hood daylight: a feathered black pool (shadow, not a panel), invisible over black.
+  // smoked display-glass face (same material as the pod: micro-matrix, key light from the upper left), no panel beyond the ring
+  s += `<circle cx="${cx}" cy="${cy}" r="${R + 1}" fill="url(#dialFace)" fill-opacity="${hood ? 0.9 : 1}"/><circle cx="${cx}" cy="${cy}" r="${R + 1}" fill="url(#matrix)"/><circle cx="${cx}" cy="${cy}" r="${R + 1}" fill="url(#faceSheen)"/>`;
+  // machined outer lip (sweep only) and satin track
+  s += `<path d="${arc(cx, cy, R + 2, 222, 498)}" stroke="url(#lip)" stroke-width="1.6" fill="none"/>`;
+  s += `<path d="${band(cx, cy, R - 8.5, R - 3, 222, 498)}" fill="url(#track)"/>`;
+  s += `<path d="${arc(cx, cy, R - 15, 222, 498)}" stroke="#1C1D1F" stroke-width="1" fill="none"/>`;
+  // ticks and numerals (static print)
+  for (let v = 0; v <= END + 1e-6; v += d.minor) {
+    const a = ang(v, END), maj = Math.abs(v / d.major - Math.round(v / d.major)) < 1e-6;
+    const [x0, y0] = pt(cx, cy, R - (maj ? 26 : 21) * k, a), [x1, y1] = pt(cx, cy, R - 16 * k, a);
+    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${maj ? TICK_MAJ : TICK_MIN}" stroke-width="${maj ? 2.4 : 1.4}"/>`;
+    if (maj) {
+      const txt = d.label(v), hh = 9.5 * k, hw = (txt.length * NUMW * k - 2) / 2, ux = Math.abs(Math.sin(rad(a))), uy = Math.abs(Math.cos(rad(a)));
+      const reach = Math.min(ux > 1e-3 ? hw / ux : 1e9, uy > 1e-3 ? hh / uy : 1e9);
+      const [nx, ny] = pt(cx, cy, R - 26 * k - 8 * k - reach, a);
+      s += T(nx, ny + hh, txt, { cap: 19 * k, w: 600, anchor: "middle", fill: NUM });
+    }
+  }
+  // red zone: live, from shift_rpm to limiter_rpm, only from the build-up stage (RL15, RL18)
+  if (d.redFrom != null) s += `<path d="${band(cx, cy, R + 4, R + 9, ang(d.redFrom, END), ang(d.redTo, END))}" fill="${d.value >= d.redFrom ? SHIFT : "#5A1622"}"/>`; // dim red base until the fill reaches shift_rpm
+  // limiter mark at limiter_rpm (never a numeral): dim at rest, ink on the limiter
+  if (d.limAt != null) {
+    const a = ang(d.limAt, END);
+    const [x0, y0] = pt(cx, cy, R - 15, a), [x1, y1] = pt(cx, cy, R + 12, a);
+    if (d.limLit) s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${INK}" stroke-width="7" opacity="0.45" filter="url(#glow4)"/>`;
+    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${d.limLit ? INK : PRINT_DIM}" stroke-width="2.6"/>`;
+  }
+  // the fill band (live): thick band over the thin track, no needle
+  const a1 = ang(d.value, END);
+  if (hood) s += `<path d="${band(cx, cy, R - 14, R + 1.5, 222, a1)}" fill="#000000"/>`; // daylight keyline
+  s += `<path d="${band(cx, cy, R - 12, R - 0.5, 222, a1)}" fill="${d.fill}" opacity="0.35" filter="url(#glow3)"/>`;
+  s += `<path d="${band(cx, cy, R - 12, R - 0.5, 222, a1)}" fill="${d.fill}"/>`;
+  s += `<path d="${arc(cx, cy, R - 6.2, 222, a1)}" stroke="#FFFFFF" stroke-opacity="${d.fill === INK ? 0.0 : 0.22}" stroke-width="2" fill="none"/>`;
+  // unit label
+  s += T(cx, cy - 66 * k, d.unit, { cap: mc(13 * k), anchor: "middle", fill: SCALE });
+  s += d.extra(cx, cy, k);
+  return s;
+}
+
+function speedExtras(st, logo) {
+  return (cx, cy, k) => {
+    let s = "";
+    // inset fuel semicircle E..F (decoded; hidden while fuel never changes, OOP10; a slow value, held to the static cap like the odometer)
+    const fy = cy + 50 * k, fr = 40 * k;
+    s += `<path d="${arc(cx, fy, fr, 270, 450)}" stroke="#26272A" stroke-width="3.5" fill="none"/>`;
+    s += `<path d="${arc(cx, fy, fr, 270, 270 + 180 * st.fuel)}" stroke="#7A7A76" stroke-width="3.5" fill="none"/>`;
+    for (const a of [270, 315, 360, 405, 450]) { const [x0, y0] = pt(cx, fy, fr + 4, a), [x1, y1] = pt(cx, fy, fr + 9, a); s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${TICK_MIN}" stroke-width="1.4"/>`; }
+    s += T(cx - fr - 11 * k, fy + 6 * k, "E", { cap: 18, w: 700, anchor: "end", fill: NUM }) + T(cx + fr + 11 * k, fy + 6 * k, "F", { cap: 18, w: 700, fill: NUM });
+    s += icon("FUEL", cx - 0.5 * k, fy - 10 * k, 1.08 * k, SCALE);
+    // odometer box (changes once per 0.1 mi: held to the static cap)
+    const ow = 124 * k, oh = 31 * k, oy = cy + 78 * k;
+    s += `<rect x="${f1(cx - ow / 2)}" y="${f1(oy)}" width="${f1(ow)}" height="${f1(oh)}" rx="${f1(6 * k)}" fill="#0B0C0D" stroke="#2A2B2D" stroke-width="1.2"/>`;
+    s += `<rect x="${f1(cx - ow / 2 + 2)}" y="${f1(oy + 1.5)}" width="${f1(ow - 4)}" height="1" fill="#000000"/>`;
+    s += T(cx, oy + oh / 2 + 8.5 * k, st.odo, { cap: 17 * k, w: 600, anchor: "middle", ls: 1.6 * k, fill: SCALE });
+    // logo window 196 x 40 with a 180 x 40 logo zone: a 15:1 wordmark stands 12 px high, a crest 30 px
+    const lw = 196 * k, lh = 40 * k, lx = cx - lw / 2, ly = cy - 47 * k;
+    s += `<rect x="${f1(lx)}" y="${f1(ly)}" width="${f1(lw)}" height="${f1(lh)}" rx="${f1(9 * k)}" fill="#08090A" stroke="#2A2B2D" stroke-width="1.2"/>`;
+    s += `<path d="M${f1(lx + 9 * k)} ${f1(ly + 1.4)} H${f1(lx + lw - 9 * k)}" stroke="#000000" stroke-width="1.4"/>`;
+    s += brandMark(logo, cx, ly + lh / 2, 180 * k - 2 * 0.12 * lh, lh * 0.76);
+    return s;
+  };
+}
+function tachExtras(st) {
+  return (cx, cy, k) => {
+    let s = "";
+    // inset boost sub-gauge, x100 kPa, -1..2 (boosted cars only)
+    const by = cy + 52 * k, br = 44 * k, bang = v => 180 + 90 * (v + 1);
+    s += `<path d="${arc(cx, by, br, 180, 450)}" stroke="#26272A" stroke-width="3.5" fill="none"/>`;
+    for (const v of [-1, 0, 1, 2]) {
+      const [x0, y0] = pt(cx, by, br + 3, bang(v)), [x1, y1] = pt(cx, by, br + 9, bang(v));
+      s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${TICK_MAJ}" stroke-width="1.6"/>`;
+      const txt = String(st.na ? (v + 1) * st.na.step : v), hw = (txt.length * NUMW * k - 2) / 2;
+      const [nx, ny] = pt(cx, by, br + 9 + 6 * k + (v % 2 === 0 ? hw : 9.5 * k), bang(v));
+      s += T(nx, ny + 9.5 * k, txt, { cap: 19 * k, w: 600, anchor: "middle", fill: NUM });
+    }
+    if (st.na) {
+      // a car with no turbo: the same arc reads the engine's power, three steps of so many hundreds
+      s += `<path d="${arc(cx, by, br, 180, 180 + 270 * st.na.share)}" stroke="${INK}" stroke-width="4" fill="none"/>`;
+      s += icon("PISTON", cx, by, 1.5 * k, SCALE);
+      s += T(cx + 21 * k, by + 31 * k, "x100", { cap: mc(13 * k), fill: SCALE }) + T(cx + 21 * k, by + 50 * k, st.na.unit, { cap: mc(13 * k), fill: SCALE });
+    } else {
+    const b0 = bang(0), b1 = bang(st.boost);
+    s += `<path d="${b1 >= b0 ? arc(cx, by, br, b0, b1) : arc(cx, by, br, b1, b0)}" stroke="${INK}" stroke-width="4" fill="none"/>`;
+    s += icon("TURBO", cx, by, 1.5 * k, SCALE);
+    s += T(cx + 21 * k, by + 31 * k, "x100", { cap: mc(13 * k), fill: SCALE }) + T(cx + 21 * k, by + 50 * k, "kPa", { cap: mc(13 * k), fill: SCALE });
+    }
+    // drivetrain glyph in the headlight's place (inner side)
+    const gx = cx - 72 * k, gy = cy - 22 * k;
+    s += `<rect x="${f1(gx - 28 * k)}" y="${f1(gy - 13 * k)}" width="${f1(56 * k)}" height="${f1(26 * k)}" rx="${f1(13 * k)}" fill="${st.dtLit ? SHIFT : "#0B0C0D"}" stroke="${st.dtLit ? "#FF7A8A" : RING_OFF}" stroke-width="1.3"/>`;
+    s += T(gx, gy + 6 * k, "RWD", { cap: mc(13 * k), w: 700, fill: st.dtLit ? "#FFFFFF" : SCALE, anchor: "middle", ls: 0.6 });
+    return s;
+  };
+}
+
+// ---------- telltale (GT7 three-circle rows) ----------
+function telltale(x, y, r, label, state, cap = 9.5) {
+  let s = "";
+  if (state === "on") {
+    s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r + 4)}" fill="${SHIFT}" opacity="0.35" filter="url(#glow4)"/>`;
+    s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="#D9303F" stroke="#FF7A86" stroke-width="1.4"/>`;
+  } else s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="#0B0B0C" stroke="${state === "armed" ? INK : RING_OFF}" stroke-width="1.5"/>`;
+  s += icon(label, x, y, r / 19 * 1.14, state === "on" ? "#16020A" : state === "armed" ? INK : PRINT);
+  return s;
+}
+
+// ---------- pod with the tick strip ----------
+function pod(g, st, hood) {
+  const { cx, top, w, sag, side, h, wb } = g;
+  const x0 = cx - w / 2, x1 = cx + w / 2, R = (w * w / 4 + sag * sag) / (2 * sag), ccy = top + R;
+  const arcY = x => ccy - Math.sqrt(R * R - (x - cx) ** 2);
+  const yc = top + sag, bot = top + h;
+  const shape = `M${x0} ${f1(yc)} A${f1(R)} ${f1(R)} 0 0 1 ${x1} ${f1(yc)} L${x1} ${f1(yc + side)} L${cx + wb / 2} ${bot} L${cx - wb / 2} ${bot} L${x0} ${f1(yc + side)} Z`;
+  let s = "";
+  const tint = st.podRed ? "url(#podRed)" : "url(#podGlass)";
+  s += `<path d="${shape}" fill="${tint}" fill-opacity="${hood ? 0.9 : 1}"/>`;
+  s += `<path d="${shape}" fill="url(#matrix)"/>`;
+  s += `<path d="${shape}" fill="url(#sheen)"/>`;
+  s += `<path d="${shape}" fill="none" stroke="#1D1E20" stroke-width="1"/>`;
+  // chamfer facets catch the key light a little more (upper-left)
+  s += `<path d="M${x0} ${f1(yc + side)} L${cx - wb / 2} ${bot}" stroke="#2C2D30" stroke-width="1.2"/>`;
+  s += `<path d="M${x1} ${f1(yc + side)} L${cx + wb / 2} ${bot}" stroke="#1A1B1D" stroke-width="1.2"/>`;
+  s += `<path d="M${x0} ${f1(yc)} A${f1(R)} ${f1(R)} 0 0 1 ${x1} ${f1(yc)}" stroke="url(#bevel)" stroke-width="1.6" fill="none"/>`;
+  // kerb half-rings at the pod ends (GT7's blindside rings; light while that side is on a rumble strip)
+  for (const [kx, dir] of [[x0 + 34, -1], [x1 - 34, 1]]) for (const r of [10, 17, 24]) {
+    const lit = st.kerb && st.kerb === dir;
+    const p = dir < 0 ? arc(kx, yc + side + 6, r, 180, 360) : arc(kx, yc + side + 6, r, 0, 180);
+    s += `<path d="${p}" stroke="${lit ? SHIFT : "#232427"}" stroke-width="1.6" fill="none"/>`;
+  }
+  // carrier rail under the strip
+  const N = 100, pad = 16, xs0 = x0 + pad, xs1 = x1 - pad, pitch = (xs1 - xs0) / (N - 1);
+  const tTop = 5, tH = hood ? 18 : 19;
+  const railTop = (x) => arcY(x) + tTop - 3;
+  let rail = `M${xs0 - 6} ${f1(railTop(xs0 - 6))}`;
+  for (let x = xs0; x <= xs1 + 6; x += 12) rail += ` L${f1(x)} ${f1(railTop(x))}`;
+  for (let x = xs1 + 6; x >= xs0 - 6; x -= 12) rail += ` L${f1(x)} ${f1(railTop(x) + tH + 6)}`;
+  rail += " Z";
+  s += `<path d="${rail}" fill="#050506" stroke="#1E1F21" stroke-width="0.8"/>`;
+  // lit count: GT7 alert progress from MinAlertRPM (stage 1) to shift_rpm
+  const fr = Math.max(0, Math.min(1, (st.rpm - STAGE1) / (SHIFT_RPM - STAGE1)));
+  const mode = st.rpm >= ON_LIM ? "lim" : st.rpm >= SHIFT_RPM ? "shift" : "build";
+  const lit = mode === "build" ? Math.round(fr * N) : N;
+  const TIP = 5, GAP = N - TIP - 1;          // tip = lenses 95..99 (about 28 px + glow, under 42 px), gap = lens 94
+  const litOn = true;                          // the strip itself never strobes (RL13)
+  const tipOn = mode === "lim" ? st.strobeOn : false;
+  const steadyLit = mode === "lim" ? GAP : lit; // on the limiter the red strip ends before the gap
+  // light spill on the rail and pod top (steady source; the strobe modulates only the lens fills)
+  if (steadyLit > 0 && litOn) {
+    const xe = xs0 + (steadyLit - 1) * pitch - (mode === "lim" ? 4 : 0);
+    let sp = `M${xs0 - 4} ${f1(railTop(xs0) - 2)}`;
+    for (let x = xs0; x <= xe + 4; x += 10) sp += ` L${f1(x)} ${f1(railTop(x) - 2)}`;
+    for (let x = xe + 4; x >= xs0 - 4; x -= 10) sp += ` L${f1(x)} ${f1(railTop(x) + tH + 8)}`;
+    sp += " Z";
+    const sc = mode === "shift" ? "#FF9AA8" : SHIFT;
+    s += `<path d="${sp}" fill="${sc}" opacity="${mode === "shift" ? 0.42 : 0.32}" filter="url(#glow6)"/>`;
+  }
+  for (let i = 0; i < N; i++) {
+    const x = xs0 + i * pitch, y = arcY(x) + tTop, rot = f1(Math.atan((x - cx) / Math.sqrt(R * R - (x - cx) ** 2)) * 180 / Math.PI);
+    const on = i < steadyLit && litOn;
+    let body = "url(#lensOff)", core = null;
+    if (mode === "lim" && i === GAP) { body = "#000000"; core = "#000000"; }            // 1-lens black gap
+    else if (mode === "lim" && i > GAP) { if (tipOn) { body = "#FFE8EC"; core = "#FFFFFF"; } } // strobing tip: white-hot on, dark off
+    else if (on && mode === "shift") { body = "#FFC9D1"; core = "#FFFFFF"; }
+    else if (on) { body = "#FF5068"; core = "#FFA3B0"; } // lit lens: emission core in a red lens (RL3)
+    s += `<g transform="rotate(${rot} ${f1(x)} ${f1(y + tH / 2)})">`;
+    s += `<rect x="${f1(x - 2.1)}" y="${f1(y)}" width="4.2" height="${tH}" rx="1.4" fill="${body}"/>`;
+    if (core) s += `<rect x="${f1(x - 0.6)}" y="${f1(y + 2.5)}" width="1.2" height="${tH - 5}" rx="0.6" fill="${core}"/>`;
+    else s += `<rect x="${f1(x - 1.2)}" y="${f1(y + 1)}" width="2.4" height="3" rx="1" fill="#2B2C2F"/>`; // smoked cap glint
+    s += `</g>`;
+  }
+  if (mode === "lim" && tipOn) {
+    const xa = xs0 + (GAP + 1) * pitch, xb = xs0 + (N - 1) * pitch, ym = arcY((xa + xb) / 2) + tTop;
+    s += `<rect x="${f1(xa - 3)}" y="${f1(ym - 1)}" width="${f1(xb - xa + 6)}" height="${tH + 2}" rx="4" fill="#FFF4F6" opacity="0.35" filter="url(#glow2)"/>`;
+  }
+  return { s, yc, bot };
+}
+
+// ---------- speed | gear block ----------
+function readout(g, st, hood) {
+  const { cx } = g;
+  const sCap = hood ? 48 : 46, gCap = hood ? 74 : 72;
+  const base = g.readBase;
+  let s = "";
+  s += `<line x1="${cx}" y1="${base - gCap + 2}" x2="${cx}" y2="${base + 18}" stroke="#3A3B3D" stroke-width="1.6"/>`;
+  s += T(cx - 16, base, st.mph, { cap: sCap, fam: "Michroma", w: 400, fill: INK, anchor: "end", key: hood });
+  s += T(cx - 16, base + 21, "mph", { cap: 14, anchor: "end", fill: SCALE });
+  s += T(cx + 18, base + 2, st.gear.replace("0", "O"), { cap: gCap, fam: "Orbitron", w: 800, fill: INK, key: hood });
+  const adv = gCap * 1.02; // Orbitron 800 figure advance at this size
+  const bx = cx + 18 + st.gear.length * adv + 14, bw = 66, bh = 56, by = base + 2 - gCap + (gCap - bh) / 2;
+  if (st.suggest) {
+    s += `<rect x="${f1(bx - 4)}" y="${f1(by - 4)}" width="${bw + 8}" height="${bh + 8}" rx="9" fill="${WARN}" opacity="0.4" filter="url(#glow4)"/>`;
+    s += `<rect x="${f1(bx)}" y="${f1(by)}" width="${bw}" height="${bh}" rx="6" fill="url(#suggest)" stroke="#FF6A70" stroke-width="1"/>`;
+    s += `<rect x="${f1(bx + 4)}" y="${f1(by + 3)}" width="${bw - 8}" height="5" rx="2.5" fill="#FFFFFF" opacity="0.22"/>`;
+    s += T(bx + bw / 2, by + bh / 2 + 15, st.suggest, { cap: 30, fam: "Orbitron", w: 800, fill: "#FFFFFF", anchor: "middle" });
+  } else {
+    s += `<rect x="${f1(bx)}" y="${f1(by)}" width="${bw}" height="${bh}" rx="6" fill="#0A0A0B" stroke="#25262A" stroke-width="1.2"/>`;
+  }
+  s += T(bx + bw / 2, base + 21, "MT", { cap: 14, anchor: "middle", fill: SCALE });
+  return s;
+}
+
+// ---------- a synthetic 60 s trail for the board: two bends and a hairpin behind the car, in metres, newest first ----------
+function trailPath() {
+  const out = []; let x = 0, y = 0, th = 0; const dt = 0.25, bump = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
+  for (let i = 0; i < 240; i++) {
+    const t = i * dt, v = 38 - 14 * bump(t, 8.5, 2.6) - 20 * bump(t, 18, 2.8) - 12 * bump(t, 31, 3);
+    const k = 0.018 * bump(t, 3.8, 1.5) - 0.030 * bump(t, 8.6, 1.9) + 0.062 * bump(t, 18.2, 2.1) - 0.028 * bump(t, 31, 2.6) + 0.012 * bump(t, 41, 3);
+    out.push([x, y, (t > 10 && t < 11.8) || (t > 20.2 && t < 23.4) || (t > 33.6 && t < 35.4) ? 1 : 0]);
+    th += k * v * dt; x -= Math.sin(th) * v * dt; y -= Math.cos(th) * v * dt;
+  }
+  return out;
+}
+
+const defs = `<defs>
+<filter id="glow3" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="glow2" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
+<filter id="glow4" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+<filter id="glow6" x="-10%" y="-80%" width="120%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>
+<linearGradient id="lip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A4C50"/><stop offset="0.45" stop-color="#2A2B2E"/><stop offset="1" stop-color="#141516"/></linearGradient>
+<linearGradient id="track" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C2D30"/><stop offset="0.5" stop-color="#1A1B1D"/><stop offset="1" stop-color="#101112"/></linearGradient>
+<linearGradient id="podGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17181B"/><stop offset="0.35" stop-color="#101113"/><stop offset="1" stop-color="#08090A"/></linearGradient>
+<linearGradient id="podRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A0C14"/><stop offset="0.4" stop-color="#2A080E"/><stop offset="1" stop-color="#160406"/></linearGradient>
+<linearGradient id="mfdGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#111214"/><stop offset="1" stop-color="#070708"/></linearGradient>
+<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.045"/><stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.0"/></linearGradient>
+<linearGradient id="bevel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4A4C50"/><stop offset="0.5" stop-color="#34363A"/><stop offset="1" stop-color="#1C1D1F"/></linearGradient>
+<linearGradient id="bevelH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3A3C40"/><stop offset="1" stop-color="#18191B"/></linearGradient>
+<linearGradient id="lensOff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202124"/><stop offset="1" stop-color="#121315"/></linearGradient>
+<linearGradient id="suggest" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2262E"/><stop offset="1" stop-color="#B0070C"/></linearGradient>
+<radialGradient id="dialFace" cx="0.42" cy="0.38" r="0.62"><stop offset="0" stop-color="#111214"/><stop offset="0.7" stop-color="#0A0B0C"/><stop offset="1" stop-color="#050506"/></radialGradient>
+<linearGradient id="faceSheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.05"/><stop offset="0.4" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+<radialGradient id="cross" gradientUnits="userSpaceOnUse" cx="1920" cy="1830" r="210"><stop offset="0" stop-color="#5A5B5E"/><stop offset="0.75" stop-color="#2C2D30"/><stop offset="1" stop-color="#101113"/></radialGradient>
+<radialGradient id="pool"><stop offset="0" stop-color="#000000" stop-opacity="0.93"/><stop offset="0.62" stop-color="#000000" stop-opacity="0.85"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+<pattern id="matrix" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="none"/><rect x="1" y="1" width="1" height="1" fill="#FFFFFF" fill-opacity="0.035"/><rect x="3" y="3" width="1" height="1" fill="#000000" fill-opacity="0.25"/></pattern>
+</defs>`;
+
+// ---------- states ----------
+const base = { logo: "PORSCHE", fuel: 0.62, odo: "004218.6", hbk: false, dtLit: false, kerb: 0, podRed: false, brk: 0, absCut: 0, strobeOn: true, suggest: null,
+  g: [0.04, -0.03], trail: [], gv: "0.05", tt: {} };
+const S = {
+  "01": { ...base, title: "01 CRUISE (rest): 3,400 rpm, 4th, 49 mph. Strip dark, tach fill white, no red anywhere (RL18), suggested slot dark", rpm: 3400, gear: "4", mph: "49", mphV: 49, thr: 0.22, boost: -0.45, page: "G-G", g: [0.05, -0.04], trail: [[0.03, -0.02], [0.04, -0.03]], gv: "0.06", pShare: 0.12, kw: "58", nm: "163" },
+  "02": { ...base, title: "02 BUILD-UP: 8,150 rpm (stage 1 = GT7 alert start 0.93 x shift 8,439 = 7,848). Strip red from the left, 51 of 100; tach fill turns red on the same frame; live red zone shift_rpm..limiter", rpm: 8150, gear: "4", mph: "118", mphV: 118, thr: 1, boost: 1.18, page: "G-G", g: [0.10, 0.36], trail: [[0.08, 0.30], [0.09, 0.33], [0.10, 0.35]], gv: "0.37", pShare: 0.96, kw: "452", nm: "530", tt: { SPIN: "armed" } },
+  "03": { ...base, title: "03 SHIFT, STEADY: 8,480 rpm (>= shift 8,439, < limiter latch 8,570). Whole strip white-hot, steady (RL5, RL11 brightest); red gear+1 box beside the gear (RL20)", rpm: 8480, gear: "4", mph: "123", mphV: 123, thr: 1, boost: 1.21, page: "G-G", g: [0.09, 0.34], trail: [[0.10, 0.36], [0.10, 0.35], [0.09, 0.34]], gv: "0.35", pShare: 1.0, kw: "468", nm: "527", suggest: "5" },
+  "04L": { ...base, title: "04 LIMITER: 8,690 rpm (on_limiter >= 0.985 x 8,700). Strip steady red, full; only the 5-lens tip at the limiter end strobes 10 Hz, white-hot (on frame shown), behind a 1-lens black gap; limiter mark lit at 8,700; box held; no HeroGear pulse (strobe beside the gear)", rpm: 8690, gear: "4", mph: "126", mphV: 126, thr: 1, boost: 1.20, page: "G-G", g: [0.06, 0.22], trail: [[0.09, 0.33], [0.08, 0.28], [0.06, 0.24]], gv: "0.23", pShare: 0.98, kw: "461", nm: "507", suggest: "5" },
+  "04Loff": { ...base, title: "04 LIMITER, off frame of the 10 Hz tip strobe (tip lenses dark; red strip, red zone, limiter mark, tach fill and box steady)", rpm: 8690, gear: "4", mph: "126", mphV: 126, thr: 1, boost: 1.20, page: "G-G", g: [0.06, 0.22], trail: [[0.09, 0.33], [0.08, 0.28], [0.06, 0.24]], gv: "0.23", pShare: 0.98, kw: "461", nm: "507", suggest: "5", strobeOn: false },
+  "05": { ...base, title: "05 BRAKING + DRIFT: 5,200 rpm, 3rd, 71 mph. Pod tinted red (AI brake difference, steady); brake bar 72% with ABS cut in red; LOCK and SLIDE engaged; G-G dot forward-left", rpm: 5200, gear: "3", mph: "71", mphV: 71, thr: 0, brk: 0.72, absCut: 0.14, boost: -0.7, page: "G-G", podRed: true, g: [-0.62, -0.78], trail: [[-0.30, -0.40], [-0.42, -0.55], [-0.52, -0.66], [-0.58, -0.74]], gv: "1.00", pShare: 0.0, kw: "0", nm: "0", tt: { LOCK: "on", SLIDE: "on", HBK: "off" } },
+  "F": { ...base, title: "FIT CHECK: gear 10 with its suggested slot, 4-digit power on the POWER page (1,014 kW), 199 mph", rpm: 6400, gear: "10", mph: "199", mphV: 199, thr: 1, boost: 1.6, page: "POWER", g: [0.0, 0.2], gv: "0.20", pShare: 0.97, kw: "1014", nm: "1512" },
+};
+
+// ---------- the compact layout: the 1200 x 540 box of COMPACT-BOX.md, local units, origin at its centre ----------
+const VAR = process.argv[4] || "c";
+const C = { dx: 392, cy: 44, R: 188, top: -258, sag: 40, half: 584, N: 100, pad: 28, tw: 8.2, th: 36, gCap: 180, gBase: -8, sCap: 86, sBase: 112, logoY: 194, logoW: 440, logoH: 62 };
+const GLASS_LIP = `<linearGradient id="suggestC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8141C"/><stop offset="1" stop-color="#8E0509"/></linearGradient><linearGradient id="roof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A1B1E"/><stop offset="0.5" stop-color="#0F1012"/><stop offset="1" stop-color="#08090A"/></linearGradient>`;
+// a numeral's box pushed out as far as its far corner stays inside radius `rin`
+function fitR(a, hw, hh, rin) { const u = Math.abs(Math.sin(rad(a))), v = Math.abs(Math.cos(rad(a))), b = u * hw + v * hh, c = hw * hw + hh * hh - rin * rin; return -b + Math.sqrt(b * b - c); }
+function cdial(cx, cy, d) {
+  const R = C.R, END = d.end; let s = "";
+  s += `<circle cx="${cx}" cy="${cy}" r="${R + 1}" fill="url(#dialFace)"/><circle cx="${cx}" cy="${cy}" r="${R + 1}" fill="url(#matrix)"/><circle cx="${cx}" cy="${cy}" r="${R + 1}" fill="url(#faceSheen)"/>`;
+  s += `<path d="${arc(cx, cy, R + 2, 222, 498)}" stroke="url(#lip)" stroke-width="2.4" fill="none"/>`;
+  s += `<path d="${band(cx, cy, R - 18, R - 3, 222, 498)}" fill="url(#track)"/>`;
+  for (let v = 0; v <= END + 1e-6; v += d.minor) {
+    const a = ang(v, END), maj = Math.abs(v / d.major - Math.round(v / d.major)) < 1e-6;
+    const [x0, y0] = pt(cx, cy, R - (maj ? 37 : 32), a), [x1, y1] = pt(cx, cy, R - 25, a);
+    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${maj ? TICK_MAJ : TICK_MIN}" stroke-width="${maj ? 4.6 : 2.8}"/>`;
+    if (maj && d.label(v) != null) {
+      const txt = d.label(v), hw = (txt.length * d.cap * 0.829 - 2.7) / 2, rc = fitR(a, hw, d.cap / 2, R - 41);
+      const [nx, ny] = pt(cx, cy, rc, a);
+      s += T(nx, ny + d.cap / 2, txt, { cap: d.cap, w: 700, anchor: "middle", fill: NUM });
+    }
+  }
+  if (d.redFrom != null) s += `<path d="${band(cx, cy, R + 4, R + 11, ang(d.redFrom, END), ang(d.redTo, END))}" fill="${d.value >= d.redFrom ? SHIFT : "#5A1622"}"/>`;
+  if (d.limAt != null) {
+    const a = ang(d.limAt, END), [x0, y0] = pt(cx, cy, R - 20, a), [x1, y1] = pt(cx, cy, R + 12, a);
+    if (d.limLit) s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${INK}" stroke-width="10" opacity="0.45" filter="url(#glow4)"/>`;
+    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${d.limLit ? INK : PRINT_DIM}" stroke-width="5"/>`;
+  }
+  const a1 = ang(d.value, END);
+  s += `<path d="${band(cx, cy, R - 21.5, R, 222, a1)}" fill="${d.fill}" opacity="0.35" filter="url(#glow3)"/>`;
+  s += `<path d="${band(cx, cy, R - 21.5, R, 222, a1)}" fill="${d.fill}"/>`;
+  s += T(cx + (d.unitDx || 0), cy + d.unitDy, d.unit, { cap: 42, anchor: "middle", fill: SCALE });
+  return s;
+}
+function croof(st) {
+  const { top, sag, half, N, pad, tw, th } = C, R = (half * half + sag * sag) / (2 * sag), ccy = top + R;
+  const arcY = x => ccy - Math.sqrt(R * R - x * x);
+  const ye = arcY(half); let s = "";
+  let shape;
+  const under = x => arcY(x) + 58, U = half - 18; let uR = "", uL = "";
+  for (let x = U; x >= 266; x -= 10) uR += `L${x} ${f1(under(x))} `;
+  for (let x = 266; x <= U; x += 10) uL += `L${-x} ${f1(under(x))} `;
+  if (VAR !== "b") {                       // the pod: GT7's trapezoid with speed and gear, grown out into a roof over both dials
+    const mid = VAR === "a" ? "L250 -178 L186 16 L-186 16 L-250 -178 " : "L248 -178 L184 6 L178 104 L150 134 L-150 134 L-178 104 L-184 6 L-248 -178 ";
+    shape = `M${-half} ${f1(ye)} A${f1(R)} ${f1(R)} 0 0 1 ${half} ${f1(ye)} L${half} ${f1(ye + 38)} ${uR}${mid}${uL}L${-half} ${f1(ye + 38)} Z`;
+  } else {                                 // the roof alone
+    shape = `M${-half} ${f1(ye)} A${f1(R)} ${f1(R)} 0 0 1 ${half} ${f1(ye)} L${half} ${f1(ye + 24)} L${half - 30} ${f1(ye + 54)} A${f1(R)} ${f1(R)} 0 0 0 ${-(half - 30)} ${f1(ye + 54)} L${-half} ${f1(ye + 24)} Z`;
+  }
+  const fill = st.podRed ? "url(#podRed)" : "url(#roof)";
+  s += `<path d="${shape}" fill="${fill}"/><path d="${shape}" fill="url(#matrix)"/><path d="${shape}" fill="url(#sheen)"/><path d="${shape}" fill="none" stroke="#26272A" stroke-width="1.6"/>`;
+  s += `<path d="M${-half} ${f1(ye)} A${f1(R)} ${f1(R)} 0 0 1 ${half} ${f1(ye)}" stroke="url(#bevel)" stroke-width="2.6" fill="none"/>`;
+  const xs0 = -half + pad, xs1 = half - pad, pitch = (xs1 - xs0) / (N - 1), rt = x => arcY(x) + 6;
+  let rail = "";
+  for (let x = xs0 - 9; x <= xs1 + 9; x += 10) rail += `${rail ? "L" : "M"}${f1(x)} ${f1(rt(x))} `;
+  for (let x = xs1 + 9; x >= xs0 - 9; x -= 10) rail += `L${f1(x)} ${f1(rt(x) + th + 8)} `;
+  s += `<path d="${rail}Z" fill="#050506" stroke="#1E1F21" stroke-width="1.2"/>`;
+  const fr = Math.max(0, Math.min(1, (st.rpm - STAGE1) / (SHIFT_RPM - STAGE1)));
+  const mode = st.rpm >= ON_LIM ? "lim" : st.rpm >= SHIFT_RPM ? "shift" : "build";
+  const TIP = 3, GAP = N - TIP - 1, lit = mode === "build" ? Math.round(fr * N) : mode === "lim" ? GAP : N;
+  if (lit > 0) {
+    const xe = xs0 + (lit - 1) * pitch - (mode === "lim" ? 8 : 0); let sp = "";
+    for (let x = xs0 - 5; x <= xe + 5; x += 10) sp += `${sp ? "L" : "M"}${f1(x)} ${f1(rt(x))} `;
+    for (let x = xe + 5; x >= xs0 - 5; x -= 10) sp += `L${f1(x)} ${f1(rt(x) + th + 8)} `;
+    s += `<path d="${sp}Z" fill="${mode === "shift" ? "#FF9AA8" : SHIFT}" opacity="${mode === "shift" ? 0.42 : 0.32}" filter="url(#glow6)"/>`;
+  }
+  for (let i = 0; i < N; i++) {
+    const x = xs0 + i * pitch, y = arcY(x) + 10, rot = f1(Math.atan(x / Math.sqrt(R * R - x * x)) * 180 / Math.PI);
+    let body = "url(#lensOff)", core = null;
+    if (mode === "lim" && i === GAP) body = "#000000";
+    else if (mode === "lim" && i > GAP) { if (st.strobeOn) { body = "#FFE8EC"; core = "#FFFFFF"; } }
+    else if (i < lit && mode === "shift") { body = "#FFC9D1"; core = "#FFFFFF"; }
+    else if (i < lit) { body = SHIFT; core = "#FFA3B0"; }
+    s += `<g transform="rotate(${rot} ${f1(x)} ${f1(y + th / 2)})"><rect x="${f1(x - tw / 2)}" y="${f1(y)}" width="${tw}" height="${th}" rx="2.4" fill="${body}"/>`;
+    s += core ? `<rect x="${f1(x - 1.1)}" y="${f1(y + 4)}" width="2.2" height="${th - 8}" rx="1.1" fill="${core}"/>` : `<rect x="${f1(x - 2.1)}" y="${f1(y + 2)}" width="4.2" height="5" rx="1.6" fill="#2B2C2F"/>`;
+    s += `</g>`;
+  }
+  if (mode === "lim" && st.strobeOn) { const xa = xs0 + (GAP + 1) * pitch, xb = xs0 + (N - 1) * pitch, ym = arcY((xa + xb) / 2) + 10; s += `<rect x="${f1(xa - 4)}" y="${f1(ym - 1)}" width="${f1(xb - xa + 8)}" height="${th + 2}" rx="4" fill="#FFF4F6" opacity="0.35" filter="url(#glow2)"/>`; }
+  return s;
+}
+function clamp1(x, y, name, state) { return telltale(x, y, 32, name, state || "off").replace('fill="#D9303F"', `fill="${SHIFT}"`); }
+function compact(st) {
+  const mode = st.rpm >= ON_LIM ? "lim" : st.rpm >= SHIFT_RPM ? "shift" : st.rpm >= STAGE1 ? "build" : "rest", alert = mode !== "rest";
+  let s = "";
+  s += cdial(-C.dx, C.cy, { end: SPEED_END, cap: 42, major: 50, minor: 10, value: st.mphV, fill: INK, unit: "mph", unitDy: 36, unitDx: -24, label: v => String(v) });
+  s += cdial(C.dx, C.cy, { end: TACH_END, cap: 48, major: 1000, minor: 500, value: st.rpm, fill: alert ? SHIFT : INK, unit: "rpm", unitDy: 38, label: v => String(v / 1000), redFrom: alert ? SHIFT_RPM : null, redTo: LIMITER, limAt: LIMITER, limLit: mode === "lim" });
+  s += croof(st);
+  // gear, with GT7's suggested-gear box
+  const gAdv = c => ({ "1": 0.543, "4": 1.014, "7": 0.917 })[c] || 1.158, gw = [...st.gear].reduce((a, c) => a + gAdv(c), 0) * C.gCap, bw = 100, bh = 86;
+  const cellW = (st.gear.length > 1 ? gw : 1.158 * C.gCap), tot = cellW + (st.gear.length > 1 ? 0 : 16 + bw), gx = -tot / 2;
+  s += T(gx + cellW / 2, C.gBase, st.gear.replace("0", "O"), { cap: C.gCap, fam: "Orbitron", w: 800, fill: INK, anchor: "middle" });
+  if (st.gear.length === 1) {
+    const bx = gx + cellW + 16, by = C.gBase - C.gCap + (C.gCap - bh) / 2;
+    if (st.suggest) {
+      s += `<rect x="${f1(bx - 5)}" y="${f1(by - 5)}" width="${bw + 10}" height="${bh + 10}" rx="13" fill="${WARN}" opacity="0.4" filter="url(#glow4)"/><rect x="${f1(bx)}" y="${f1(by)}" width="${bw}" height="${bh}" rx="9" fill="url(#suggestC)" stroke="#FF6A70" stroke-width="1.6"/><rect x="${f1(bx + 6)}" y="${f1(by + 5)}" width="${bw - 12}" height="6" rx="3" fill="#FFFFFF" opacity="0.14"/>`;
+      s += T(bx + bw / 2, by + bh / 2 + 24, st.suggest, { cap: 48, fam: "Orbitron", w: 800, fill: "#FFFFFF", anchor: "middle" });
+    } else s += `<rect x="${f1(bx)}" y="${f1(by)}" width="${bw}" height="${bh}" rx="9" fill="#0A0A0B" stroke="#2A2B2F" stroke-width="2.6"/>`;
+  }
+  s += T(0, C.sBase, st.mph, { cap: C.sCap, fam: "Michroma", w: 400, fill: INK, anchor: "middle" });
+  // logo window, GT7's gear-side logo zone
+  const { logoY: ly, logoW: lw, logoH: lh } = C;
+  s += `<rect x="${-lw / 2}" y="${ly - lh / 2}" width="${lw}" height="${lh}" rx="12" fill="#08090A" stroke="#2A2B2D" stroke-width="1.6"/>`;
+  s += st.logo === "PORSCHE" ? brandMark("PORSCHE", 0, ly, 410, 44) : T(0, ly + 21, st.logo, { cap: 42, fam: "Michroma", w: 400, fill: SCALE, anchor: "middle", ls: 4 }).replace("<text ", `<text stroke="${SCALE}" stroke-width="3" stroke-linejoin="round" `);
+  s += clamp1(-C.dx, C.cy + 150, "LOCK", st.tt.LOCK) + clamp1(C.dx, C.cy + 150, "SPIN", st.tt.SPIN);
+  return s;
+}
+const Q = {
+  "01": { ...S["01"], tt: {} },
+  "02": { ...S["02"], tt: {} },
+  "03": { ...S["03"], tt: {} },
+  "04L": { ...S["04L"], tt: {} },
+  "04Loff": { ...S["04Loff"], tt: {} },
+  "05": { ...S["05"], tt: { LOCK: "on" } },
+  "F": { ...S["F"], tt: { SPIN: "on" }, logo: "TJX" },
+};
+const only = process.argv[5] ? process.argv[5].split(",") : Object.keys(Q);
+const CARS = { full: 1, gtr: 0.438, subaru: 0.674 };
+for (const k of only) for (const [car, z] of Object.entries(CARS)) {
+  const clip = `<clipPath id="box"><rect x="-600" y="-270" width="1200" height="540" rx="80"/></clipPath>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">\n${defs.replace("</defs>", GLASS_LIP + clip + "</defs>")}\n<rect width="3840" height="2160" fill="#000000"/><g transform="translate(1920 1080) scale(${z})"><g clip-path="url(#box)">\n${compact(Q[k])}\n</g></g></svg>`;
+  writeFileSync(`${OUT}/c_${car}_${k}.svg`, svg);
+}
+console.log("compact", VAR, only.join(" "));

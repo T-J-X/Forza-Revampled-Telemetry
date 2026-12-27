@@ -1,0 +1,25 @@
+{
+  "finish": "black_titanium",
+  "replayed_from": "job6/a_final",
+  "samples": 128,
+  "size": [
+    5760,
+    2240
+  ],
+  "camera": "ORTHO",
+  "device": "GPU",
+  "objects": 232,
+  "materials": 34,
+  "exposure": -3.0,
+  "display": "Standard",
+  "embedded": {
+    "scales-fr.png": "973f417977b2ee5592c6a137d600749d9c69aa0b8d79e2e268db8c9fb8a5138d",
+    "studio.exr": "c36c7fd390b2cdf8693360cf3662cb1d710c95fa799d9f822f42997167839b56"
+  },
+  "hashes": {
+    "a_final.json": "3b4b7ba0a707e0e538561eeecaa8a82ed3356fac640e7d908ac0a1b1afcf9d84",
+    "a_final.exr": "1262b448c77f7b4e3b1a53c06470078688855a4d9124aa0b476436be960aff7b",
+    "black_titanium-5760.png": "b421455e2e776627f5df29bcf5c64ac8aca9e6024d54977c4b5f2a3be602eb70",
+    "black_titanium.blend": "b1205e571383bf349d20b682d83f332faa052006dccc3789bb23a59745be669f"
+  }
+}

@@ -6,7 +6,7 @@
 //! Node and input names match ComfyUI 0.46 core nodes (`CheckpointLoaderSimple`,
 //! `CLIPTextEncode`, `CLIPTextEncodeSDXLRefiner`, `KSamplerAdvanced`, `ControlNetLoader`,
 //! `ControlNetApplyAdvanced`, `Canny`, `LoadImage`, `LoadImageMask`, `SetLatentNoiseMask`,
-//! `VAEEncodeTiled`, `VAEDecodeTiled`, `UpscaleModelLoader`, `ImageUpscaleWithModel`).
+//! `SolidMask`, `VAEEncodeTiled`, `VAEDecodeTiled`, `UpscaleModelLoader`, `ImageUpscaleWithModel`).
 use serde_json::{json, Map, Value};
 
 /// A ControlNet conditioning.
@@ -179,6 +179,16 @@ pub fn build(job: &Job) -> Value {
     );
     let mut samples = base;
     if let Some((refiner, _)) = &job.refiner {
+        if job.mask.is_some() {
+            // Outside a mask a sampler returns its input as it came. The refiner's input still has
+            // the base sampler's leftover noise in it, and a 4x upscaler draws that as shards, so
+            // the refiner finishes the whole picture.
+            let whole = g.add("SolidMask", json!({ "value": 1.0, "width": w, "height": h }));
+            samples = g.add(
+                "SetLatentNoiseMask",
+                json!({ "samples": o(&samples, 0), "mask": o(&whole, 0) }),
+            );
+        }
         let rk = g.add("CheckpointLoaderSimple", json!({ "ckpt_name": refiner }));
         let rp = g.add(
             "CLIPTextEncodeSDXLRefiner",
@@ -219,6 +229,20 @@ pub fn build(job: &Job) -> Value {
         "SaveImage",
         json!({ "images": o(&image, 0), "filename_prefix": job.prefix }),
     );
+    Value::Object(g.nodes)
+}
+
+/// Builds the workflow that only upscales an uploaded `image` with `model`.
+#[must_use]
+pub fn upscale(image: &str, model: &str, prefix: &str) -> Value {
+    let mut g = Graph::default();
+    let li = g.add("LoadImage", json!({ "image": image }));
+    let ul = g.add("UpscaleModelLoader", json!({ "model_name": model }));
+    let up = g.add(
+        "ImageUpscaleWithModel",
+        json!({ "upscale_model": o(&ul, 0), "image": o(&li, 0) }),
+    );
+    g.add("SaveImage", json!({ "images": o(&up, 0), "filename_prefix": prefix }));
     Value::Object(g.nodes)
 }
 
@@ -271,7 +295,8 @@ mod tests {
         assert_eq!(class_count(&v, "KSamplerAdvanced"), 2);
         assert_eq!(class_count(&v, "CLIPTextEncodeSDXLRefiner"), 2);
         assert_eq!(class_count(&v, "ControlNetApplyAdvanced"), 1);
-        assert_eq!(class_count(&v, "SetLatentNoiseMask"), 1);
+        // The seam mask for the base sampler, and a full one for the refiner.
+        assert_eq!(class_count(&v, "SetLatentNoiseMask"), 2);
         assert_eq!(class_count(&v, "ImageUpscaleWithModel"), 1);
         assert!(links_resolve(&v));
         // Img2img at denoise 0.3 starts the base at step 21 of 30; the refiner takes over at 24.
@@ -283,5 +308,38 @@ mod tests {
         let base = base.unwrap_or_default();
         assert_eq!(base["inputs"]["start_at_step"], 21);
         assert_eq!(base["inputs"]["end_at_step"], 24);
+    }
+
+    #[test]
+    fn the_refiner_finishes_the_whole_picture_of_a_masked_job() {
+        let mut j = Job::new("leather", "plastic", 1);
+        j.init = Some(("rolled.png".into(), 0.55));
+        j.mask = Some("seam.png".into());
+        j.refiner = Some(("refiner.safetensors".into(), 0.8));
+        let v = build(&j);
+        let node = |link: &Value| v[link[0].as_str().unwrap_or_default()].clone();
+        let refiner = v
+            .as_object()
+            .and_then(|m| m.values().find(|n| n["inputs"]["add_noise"] == "disable"))
+            .cloned()
+            .unwrap_or_default();
+        // Straight from the base sampler, everything outside the seam mask would keep its noise.
+        let masked = node(&refiner["inputs"]["latent_image"]);
+        assert_eq!(masked["class_type"], "SetLatentNoiseMask");
+        let whole = node(&masked["inputs"]["mask"]);
+        assert_eq!(whole["class_type"], "SolidMask");
+        assert_eq!(whole["inputs"]["value"], 1.0);
+        assert_eq!(node(&masked["inputs"]["samples"])["class_type"], "KSamplerAdvanced");
+        // Without a mask nothing changes, so no other job's cache key moves.
+        j.mask = None;
+        assert_eq!(class_count(&build(&j), "SolidMask"), 0);
+    }
+
+    #[test]
+    fn the_upscale_graph_only_upscales() {
+        let v = upscale("joined.png", "4x-UltraSharp.pth", "hero_leather_4x");
+        assert_eq!(class_count(&v, "ImageUpscaleWithModel"), 1);
+        assert_eq!(class_count(&v, "KSamplerAdvanced"), 0);
+        assert!(links_resolve(&v));
     }
 }

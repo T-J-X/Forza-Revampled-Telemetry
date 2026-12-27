@@ -1,0 +1,99 @@
+{
+  "file": "MclarenSlimDisplay-track.blend",
+  "sha256": "c10fd1cb06385ab20d3610e3277ba10c6cd4d27b042c1370f47510eac0719ccc",
+  "scenes": [
+    [
+      "01  Centre   /   track",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "hinge_-1_0",
+        "hinge_-1_1",
+        "hinge_-1_2",
+        "hinge_1_0",
+        "hinge_1_1",
+        "hinge_1_2"
+      ],
+      149686,
+      [
+        5920,
+        1600
+      ],
+      320
+    ],
+    [
+      "02  Left   /   track",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "hinge_-1_0",
+        "hinge_-1_1",
+        "hinge_-1_2",
+        "hinge_1_0",
+        "hinge_1_1",
+        "hinge_1_2"
+      ],
+      149686,
+      [
+        5920,
+        1600
+      ],
+      320
+    ],
+    [
+      "03  Right   /   track",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "hinge_-1_0",
+        "hinge_-1_1",
+        "hinge_-1_2",
+        "hinge_1_0",
+        "hinge_1_1",
+        "hinge_1_2"
+      ],
+      149686,
+      [
+        5920,
+        1600
+      ],
+      320
+    ]
+  ],
+  "packed": [
+    [
+      "01   /   Cycles   /   Centre",
+      [
+        5920,
+        1600
+      ]
+    ],
+    [
+      "02   /   Design board   /   Shift",
+      [
+        3840,
+        2160
+      ]
+    ],
+    [
+      "alcantara_black.png",
+      [
+        4096,
+        4096
+      ]
+    ],
+    [
+      "studio.exr",
+      [
+        1024,
+        512
+      ]
+    ]
+  ]
+}

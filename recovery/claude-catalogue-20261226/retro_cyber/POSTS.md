@@ -1,0 +1,13 @@
+# RetroCyber: posts
+
+| UTC | P# | PNG path | caption |
+|---|---|---|---|
+| 2026-12-16 07:44 | intro | D:\FH6\dashes\retro_cyber\renders\RetroCyber\03_redline_strobe.png | Intro: the build on main (5fbe5a14), sign-off no (#102, 36 findings); plan D:\FH6\dashes\retro_cyber\research\notes\PLAN.md; parked until TJX's go |
+| 2026-12-16 07:58 | P1 | D:\FH6\dashes\retro_cyber\boards\r1\RetroCyber_board_r1.png | Board R1 (A70 rework, issue #102): red-zone arc is the built-in shift/limiter cue, amber gear, yellow-green bars, pictograms, OSD phosphor key; R0 requested |
+| 2026-12-16 08:02 | P2 | D:\FH6\dashes\retro_cyber\boards\r2\RetroCyber_board_r2_strobe_diff.png | Board R2: R0 fix, only the last red segment strobes (white/dim, 29x32 cockpit, 35x28 hood), 1-4 steady, 5 dim gap; logo zone follows the car's brand |
+| 2026-12-16 15:46 | P4 | D:\FH6\dashes\retro_cyber\renders\2026-12-16_plates_v2\P4_blender_surround_sheet.png | Blender surround v2 (hero rig 0.45, darker graphite): stepped moulding, both views x2 keys, p95 Y 0.107-0.171 (cap 0.20); shoulder 3x crop beside it |
+| 2026-12-16 15:51 | P3 | D:\FH6\dashes\retro_cyber\renders\2026-12-16_plates_v2\P3_phosphor_1to1_2x.png | Phosphor plate: SDXL restyle v2 drew hatching + an edge band (A11 tells), replaced by the exact computed powder (150k grains, seamless, 4096 16-bit master); cluster tile 80 -> 512 local px so grain shows at 1:1 (F21) |
+| 2026-12-22 07:07 | P2 | D:\FH6\dashes\retro_cyber\boards\r21\RetroCyber_board_r21_vs_r2.png | Board R2.1 beside R2: real logo zone (Porsche, Toyota), even lit cells as on a real tube, weaker lens reflection, print at 4.5:1 under it, scale figures centred; sent to Lead · Design |
+| 2026-12-22 07:53 | P2 | D:\FH6\dashes\retro_cyber\boards\r22\SHEET_real_vs_r22.png | Board R2.2: colours corrected to the real A70 meter (blue-green bars, lime frames), one bar per 100 rpm, two-sided gauge frames, lettering matched to the photo; SHEET_r21_vs_r22.png and SHEET_states.png beside it; sent to Lead · Design |
+| 2026-12-22 08:12 | P2 | D:\FH6\dashes\retro_cyber\boards\r23\SHEET_real_vs_r23.png | Board R2.3: digits at the real meter's proportions (0.70 wide, 0.95 pitch, fitted on two photos), lime frames at 0.50 (0.80 at the shift) per Lead · Design's R2.2 pass; sent to Lead · Design as one yes/no |
+| 2026-12-22 11:05 | P2 | D:\FH6\dashes\retro_cyber\boards\r25\SHEET_r24_vs_r25.png | Board R2.5 beside the real meter and R2.4: all four side gauges lean 15 degrees, slip is the mirror image, the white rule steps up after it; sent to Lead · Design as one yes/no. R2.4 (scale figures 18 px, units 14) passed at 10:22, its sheet is boards\r24\SHEET_r23_vs_r24.png |

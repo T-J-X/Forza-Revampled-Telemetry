@@ -5,6 +5,11 @@
 //!
 //! Colours are **linear** RGB. Metals use measured F0 reflectance (the `metal` module) rather
 //! than eyeballed greys; everything else is albedo.
+//!
+//! **Brushed, sunray and spun metal on a new plate: `.set("across", true)`.** Grooves scatter
+//! light across themselves, so a turned ring shines in line with the light, and a sunray dial at
+//! right angles to it. The kit lights them that way too (`docs/specs/optics.md` §7). Without
+//! `across` the shine is a quarter turn off: the default stays because older plates were lit for it.
 use serde_json::{json, Map, Value};
 
 /// Measured metal reflectance at normal incidence (linear RGB, from published n/k data).
@@ -65,6 +70,19 @@ impl Mat {
         self.set("rough", json!(r))
     }
 
+    /// With `by` times its base colour.
+    #[must_use]
+    pub fn dimmed(self, by: f32) -> Self {
+        let rgb = self.v.get("color").and_then(Value::as_array).map(|c| {
+            let at = |i: usize| c.get(i).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            [at(0) * by, at(1) * by, at(2) * by]
+        });
+        match rgb {
+            Some(rgb) => self.color(rgb),
+            None => self,
+        }
+    }
+
     /// Renames (one cookbook material used twice with different parameters).
     #[must_use]
     pub fn named(self, name: &str) -> Self {
@@ -75,6 +93,21 @@ impl Mat {
     #[must_use]
     pub fn name(&self) -> &str {
         self.v.get("name").and_then(Value::as_str).unwrap_or("mat")
+    }
+
+    /// Takes the tint out of an unlit material (grey of the same luminance). One that glows keeps
+    /// its colour.
+    pub fn neutral(&mut self) {
+        let glows = self.v.get("kind").and_then(Value::as_str) == Some("emission")
+            || self.v.get("emit_strength").and_then(Value::as_f64) > Some(0.0);
+        let rgb = self.v.get("color").and_then(Value::as_array).map(|c| {
+            let at = |i: usize| c.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+            0.2126 * at(0) + 0.7152 * at(1) + 0.0722 * at(2)
+        });
+        if let (false, Some(y)) = (glows, rgb) {
+            let grey = [y as f32; 3];
+            self.v.insert("color".into(), json!(grey));
+        }
     }
 
     /// JSON for Blender.
@@ -125,7 +158,9 @@ pub fn jewel(color: [f32; 3], glow: f32, radius: f32) -> Mat {
         .set("radius", radius)
 }
 
-/// Linear brushed metal (grain along x).
+/// Linear brushed metal (grain along x). New plates add `across` (see the module's top). `streak`
+/// (default 1) sets how far the lines differ from one another. At 1 they came out at 5 % from line to line
+/// on the R34's panel, where photos of the real one show 8 to 12 %.
 #[must_use]
 pub fn brushed(base: [f32; 3]) -> Mat {
     Mat::new("metal", "brushed")
@@ -137,7 +172,8 @@ pub fn brushed(base: [f32; 3]) -> Mat {
 }
 
 /// Sunray (sunburst) dial: grain runs radially from the centre, so a bright wedge pair turns
-/// with the light. Full strength: this is the dial, not an overlay.
+/// with the light. Full strength: this is the dial, not an overlay. New plates add `across` (see
+/// the module's top).
 #[must_use]
 pub fn sunray(base: [f32; 3]) -> Mat {
     Mat::new("metal", "sunray")
@@ -148,7 +184,8 @@ pub fn sunray(base: [f32; 3]) -> Mat {
         .set("grain", 0.7)
 }
 
-/// Spun / turned (concentric grain, like a lathe-turned bezel top or a CD).
+/// Spun / turned (concentric grain, like a lathe-turned bezel top or a CD). New plates add `across`
+/// (see the module's top).
 #[must_use]
 pub fn spun(base: [f32; 3]) -> Mat {
     Mat::new("metal", "spun")
@@ -179,8 +216,9 @@ pub fn knurled(base: [f32; 3], pitch: f32, reeded: bool) -> Mat {
         .set("knurl_kind", if reeded { "reeded" } else { "diamond" })
 }
 
-/// Guilloché: `clous` (Clous de Paris pyramids), `rose` (rosette waves) or `wave` (barleycorn
-/// waves), pitch in px.
+/// Guilloché: `clous` (Clous de Paris pyramids), `rose` (rosette waves), `wave` (barleycorn
+/// waves), `stripes` (Côtes de Genève), `tapisserie` (unrotated truncated-pyramid waffle), or
+/// `perlage` (overlapping circular-brushed rosettes), pitch in px.
 #[must_use]
 pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
     Mat::new("guilloche", "guilloche")
@@ -191,8 +229,25 @@ pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
         .set("depth", 1.0)
 }
 
-/// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px.
+/// Circular arc-milled (fly-cut) metal finish, `pitch` = tool-path spacing in px.
 #[must_use]
+pub fn fly_cut(base: [f32; 3], pitch: f32) -> Mat {
+    Mat::new("metal", "fly_cut")
+        .color(base)
+        .rough(0.18)
+        .set("finish", "fly_cut")
+        .set("aniso", 0.85)
+        .set("grain", 1.2)
+        .set("pitch", pitch)
+}
+
+/// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px. Optional key `aniso`
+/// (default 0.8): the fibre's anisotropy. Lower it (about 0.4) when a single strip light leaves the
+/// tows that cross it black: real twill shows both directions, the cross tows dimmer, and that is
+/// what makes the diagonal read. A 3K 2×2 twill has a 2.0 mm tow pitch (12.5 ends per inch).
+#[must_use]
+/// Optional key `floats` (1.0 to turn on): each float tapers and darkens where it dives under the
+/// cross tow, so the diagonal reads at a few px per tow (off by default: other plates unchanged).
 pub fn carbon(tow: f32) -> Mat {
     Mat::new("carbon", "carbon")
         .color([0.018, 0.018, 0.02])
@@ -200,11 +255,16 @@ pub fn carbon(tow: f32) -> Mat {
         .set("tow", tow)
 }
 
-/// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture (the ComfyUI
-/// macro of resin-cast chips): its luminance drives the colour between two dark levels, the
+/// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture
+/// ([`super::carbon`] draws it, with its direction map): its luminance drives the colour between two dark levels, the
 /// fibre sparkle and the bump. `tile_px` is one texture tile in local px. Optional keys: `coat` (clear-coat
 /// weight, default 1.0), `sparkle` (the brightest chip's metallic, default 0.85), `dark` and `light`
-/// (the base-colour range, default 0.006 to 0.06). Without the file the
+/// (the base-colour range, default 0.006 to 0.06), `direction` (a fibre-direction map on the same
+/// tile, R = cos·0.5+0.5 and G = sin·0.5+0.5 with the angle measured y-down: each flake's
+/// anisotropic lobe follows its fibre, so the rig's key picks which flakes glint; use it with the
+/// texture's unlit layout, not a baked sheen), `aniso` (that lobe's strength, default 0.85) and
+/// `origin_px` (where a tile starts, default [0, 0]).
+/// Without the file the
 /// Blender side falls back to the procedural twill of [`carbon`].
 #[must_use]
 pub fn forged(texture: &str, tile_px: f32) -> Mat {
@@ -296,7 +356,8 @@ pub fn alcantara(color: [f32; 3]) -> Mat {
         .set("sheen", 1.0)
 }
 
-/// Matte rubber or plastic.
+/// Matte rubber or plastic. Optional key `spec` (Principled's specular level; unset keeps Blender's 0.5):
+/// 0 for a light trap such as a shadow gap, which must not catch the key.
 #[must_use]
 pub fn matte(color: [f32; 3]) -> Mat {
     Mat::new("dielectric", "matte").color(color).rough(0.75)
@@ -329,6 +390,10 @@ pub fn cookbook() -> Vec<Mat> {
         knurled(metal::TITANIUM, 6.0, false).named("knurled_titanium"),
         guilloche([0.78, 0.76, 0.72], "clous", 10.0).named("guilloche_clous"),
         guilloche([0.20, 0.30, 0.55], "rose", 8.0).named("guilloche_rose"),
+        guilloche(metal::STEEL, "stripes", 24.0).named("guilloche_stripes"),
+        guilloche(metal::STEEL, "tapisserie", 16.0).named("guilloche_tapisserie"),
+        guilloche(metal::STEEL, "perlage", 28.0).named("guilloche_perlage"),
+        fly_cut(metal::ALUMINIUM, 32.0).named("fly_cut_alu"),
         carbon(8.0),
         piano_black(),
         sapphire(),

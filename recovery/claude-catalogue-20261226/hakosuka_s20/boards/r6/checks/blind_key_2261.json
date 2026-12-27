@@ -1,0 +1,10 @@
+{
+ "glance_01": "02b_shift",
+ "glance_02": "03b_limiter_no_strobe",
+ "glance_03": "02a_build_up",
+ "glance_04": "01_rest",
+ "glance_05": "02_cruise",
+ "glance_06": "04_drift_handbrake",
+ "glance_07": "03c_limiter_off",
+ "glance_08": "03_limiter_on"
+}

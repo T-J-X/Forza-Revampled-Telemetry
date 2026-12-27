@@ -20,6 +20,15 @@ What makes it recognisable:
 
 **Our reading, and a better target for one rule.** The brief departs from Gargantua on purpose in one respect: it keeps Doppler **beaming as intensity only**. That matches two other real images better than Gargantua: Luminet's 1979 bolometric (black-and-white) image, "the first computer simulation of a black hole accretion disk", where one side is far brighter, and NASA Goddard's 2019 visualisation, where "the disk looks brighter on the left than it does on the right" (**Cited**, Luminet blog 3/6; NASA SVS 13326). The benchmark stays Gargantua for the **shape** (B1 to B3); Luminet 1979 and NASA 2019 are the reference for the **brightness asymmetry**. Both are Schwarzschild (non-spinning), which matches the catalog's maths row; Gargantua's 0.6 spin barely changes the silhouette at this inclination (**unconfirmed**: step 1 checks against the paper's §4 figures, which the reader could not reach today because the ar5iv text stops in §3.4.1).
 
+**Step-1 check of §1 (2026-12-01, orch-sci-fi).** Each source re-read today unless said otherwise.
+- **Correction, licence.** The article's text is CC BY 3.0 (**Cited**, IOP data page: "Content from this work may be used under the terms of the Creative Commons Attribution 3.0 licence"), but the film images are not: the captions of Figures 4, 13 and 16 read "TM & ©Warner Bros. Entertainment Inc." and "may be used under the terms of the Creative Commons Attribution-NonCommercial-NoDerivs 3.0 (CC BY-NC-ND 3.0) license" (**Cited**, [ar5iv full text](https://ar5iv.labs.arxiv.org/html/1502.03808), figure captions). So the Gargantua stills are reference only: never traced, never shipped.
+- **Which figure is the film's disk.** Figure 16, "a variant of the accretion disk seen in Interstellar", is Figure 15a (the a/M = 0.6 disk) with lens flare added (**Cited**, same). This closes the "figure number unconfirmed" of §2 row 7.
+- **The film's camera is almost in the disk plane.** Figures 13 to 16 use r_c = 74.1 M and θ_c = 1.511 rad, the camera "slightly above the disk plane" (**Cited**, same). **Computed:** θ_c = 1.511 rad = 86.57° from the spin axis, so the benchmark is seen at i ≈ 86.6°, 3.4° above the plane, not at the brief's 78°. This matters for §4 and §11.4: the razor-thin band across the shadow (B1) is the look of i ≈ 85° to 87°.
+- **B5 holds:** Nolan and Franklin "slowed the spin to a/M=0.6" for visual reasons; the fully realistic fast-spin disk was "exceedingly lopsided, with the hole's shadow barely discernible" (**Cited**, ar5iv §1). The paper does not describe the a/M = 0.6 shadow outline; it says only that the receding side bulges and the approaching side "squeezes inward and flattens", most at a/M = 0.999 (**Cited**). "0.6 barely changes the silhouette" stays **Our reading** (a D-shaped flattening at 0.6 is small; the paper gives no number).
+- **B1, B2, B4 sources re-read:** DNEG "thin accretion discs get warped into rainbows of fire that stretch over and under the black hole" (**Cited**, DNEG page, today); Luminet "spreading above, below and in front of Gargantua's silhouette", "a highly deformed picture of the bottom of the disk", "the right shape but not the right lopsidedness" (**Cited**, Luminet blog 3/6, today). The EHT FAQ returned HTTP 403 today (page and `faq.md`); its "razor-thin" and "Doppler effect is switched off" quotes stay as read on 2026-11-28, not re-checked.
+- **B3 re-read:** Johnson et al.: subrings "becoming exponentially narrower but weaker with increasing orbit number" (**Cited**, abstract). The abstract gives no demagnification number; the e^(−π) per half-turn of §4 stays **Computed** (Bozza's log law).
+- **NASA 2019 re-read:** "Viewed from the side, the disk looks brighter on the left than it does on the right", knots "constantly form and dissipate", shear "producing light and dark lanes", rings "grow progressively fainter and thinner", "mass invariant", and the asymmetry "disappears when we see the disk exactly face on" (**Cited**, SVS 13326, today). Credit line: "NASA's Goddard Space Flight Center/Jeremy Schnittman".
+
 **Why not the EHT images.** M87* is "an asymmetric bright emission ring with a diameter of 42±3 micro-as" around a central depression with "a flux ratio ~10:1", mass (6.5±0.7) × 10⁹ solar masses, at 1.3 mm; the asymmetry "can be explained in terms of relativistic beaming" (**Cited**, [EHT paper I, arXiv:1906.11238](https://arxiv.org/abs/1906.11238)). Sgr A* is "a bright, thick ring with a diameter of 51.8 ± 2.3 µas" with "modest azimuthal brightness asymmetry", and models disfavour inclinations above 50° (**Cited**, [arXiv:2311.08680](https://arxiv.org/abs/2311.08680)). Both are thick, blurred, near face-on rings: they prove the physics (ring, shadow, beaming) but do not show the disk-over-the-top look. They are the reference for the **Einstein-ring signature** only (§7).
 
 ## 2. Reference photos
@@ -40,6 +49,10 @@ No image bytes were saved (the lead's instruction of 2026-11-28: list URLs and t
 | 10 | Riazuelo's lensed star field (for the star-field idea in §5) | page only, first figure | same Luminet page |
 | 11 | Flamm's paraboloid plot (for the G funnel) | page only | https://en.wikipedia.org/wiki/Schwarzschild_metric |
 | 12 | DNEG movies of lensed star fields and critical curves | page only | https://www.dneg.com/news/gravitational-lensing-by-spinning-black-holes |
+
+**Fetched 2026-12-01.** The full set is now on the external drive at `D:\FH6\dashes\chrono_event_horizon\references\` with its own `SOURCES.md` (file, URL, licence, what it shows, SHA-256): rows 1 to 3 copied from Drive, plus row 4 (NASA first frame, 1024², the pre-research's 403 is gone), row 5 (`BH_labeled.jpg`, 3851×2166, the annotated still), row 6 (`BH_optics_explained.jpg`, 1920×1305, the ray diagram), row 10 (Riazuelo's lensed LMC, CC BY-SA 2.5, 1280 px copy; the 2560 px original hit HTTP 429 three times) and row 11 (Flamm's paraboloid, CC BY-SA 3.0, 1920 px render of the SVG). Rows 7, 8, 9 and 12 are film stills, DNEG video or unlicensed: recorded by URL only (row 7: Figure 15a and 16, CC BY-NC-ND 3.0, Warner Bros). Commons holds Luminet 1979 at 700×346 only (CC BY-SA 4.0, Jean-Pierre Luminet; checked on the Commons API). These are not yet on Drive: the coordinator copies them if wanted.
+
+**What the NASA annotated still adds (Our reading, from ref_05 at 1:1).** At its near edge-on view the underside image is a broad lower arc of the same brightness family as the far-side arch, separated from the near-side band by a black gap; the photon ring is a 1 to 2 px line inside the shadow edge on both halves; and the brighter (approaching) side shows as a brighter left half of both arch and band, carried mostly by brightness (NASA's orange-to-yellow ramp is its own colour map; the dash uses the palette primary lifted to white instead). This is the composition to copy, mirrored to the dash's palette.
 
 ## 3. How the real thing behaves, with motion notes
 
@@ -118,13 +131,23 @@ At m = 1 the outer-edge primary image runs (550, 0), (303, 175), (153, 265), (0,
 
 The brief's "receding side 60%" is a strong compression of a 5:1 to 54:1 effect. Recommended MODEL: brightness ∝ (g / g_app)^p with p = 0.512, which gives exactly 60% at the ISCO (ln 0.6 / ln(0.4839/1.3128)) and keeps the right shape with radius; labelled `MODEL` on the dash. Hue never changes (red stays reserved; Marck's blue-to-red disk is the thing not to do).
 
-**Computed, the disk's own light (for §5).** Radiative efficiency at the ISCO η = 1 − √(8/9) = 0.0572 (binding energy of the last stable orbit; **unconfirmed** source, step 1 cites a textbook). Newtonian thin-disk flux F ∝ r⁻³(1 − √(3/r)) peaks at r = (3.5/3)² × 3 = **4.083 r_s** (MODEL; the relativistic Page-Thorne profile differs slightly, unconfirmed). Luminet: "The maximum brilliance comes from the inner regions close to the horizon" (**Cited**, blog 3/6).
+**Computed, the disk's own light (for §5).** Radiative efficiency at the ISCO η = 1 − √(8/9) = 0.0572 (binding energy of the last stable orbit; **unconfirmed** source, step 1 cites a textbook). Newtonian thin-disk flux F ∝ r⁻³(1 − √(3/r)) peaks at r = (3.5/3)² × 3 = **4.083 r_s** (MODEL, Newtonian; superseded: the Page-Thorne peak is 4.776 r_s, §4 step-1 check). Luminet: "The maximum brilliance comes from the inner regions close to the horizon" (**Cited**, blog 3/6).
 
 **Computed, Flamm's paraboloid (the G funnel).** w = 2√(r_s(r − r_s)) (**Cited**, Schwarzschild metric page): w(1.5) = 1.4142, w(2) = 2, w(3) = 2.8284, w(5) = 4 r_s; slope dw/dr = √(r_s/(r − r_s)) = 1 at r = 2, 0.5 at r = 5. The same page warns it "should not be confused with a gravity well": no particle's worldline lies on it. The test particle on the funnel is therefore a **MODEL** read-out, not physics.
 
-**Tests the dash can assert (no GPU).** b_c = 2.598076; α(100) = 0.020300 and α(10) = 0.236136, α(5) = 0.590396, α(3) = 1.719388; α + ln(b/b_c − 1) within 0.001 of −0.4002 at b/b_c − 1 = 10⁻⁵; table lookups at m = 0.8 and 1.15 equal the m = 1 table scaled; at 78° the far-side ISCO image at 3.354 and the 12 r_s image at 6.753 r_s (±0.5%); the 60% receding brightness at the ISCO; flux peak at 4.083 r_s; w(2) = 2, w(5) = 4.
+**Tests the dash can assert (no GPU).** b_c = 2.598076; α(100) = 0.020300 and α(10) = 0.236136, α(5) = 0.590396, α(3) = 1.719388; α + ln(b/b_c − 1) within 0.001 of −0.4002 at b/b_c − 1 = 10⁻⁵; table lookups at m = 0.8 and 1.15 equal the m = 1 table scaled; at 78° the far-side ISCO image at 3.354 and the 12 r_s image at 6.753 r_s (±0.5%); the 60% receding brightness at the ISCO; flux peak at 4.776 r_s (Page-Thorne; 4.083 is the Newtonian MODEL); w(2) = 2, w(5) = 4.
 
 **Checked against the EHT (Computed).** θ_g = GM/(Dc²) for M = 6.5 × 10⁹ M☉ (Cited) and D = 16.8 Mpc (**unconfirmed**, the paper's value) is 3.82 µas; the Schwarzschild shadow 2√27 θ_g = 39.7 µas, against the measured ring of 42 ± 3 µas: the ring sits just outside the shadow edge, as the photon ring should.
+
+**Step-1 check of §4 (2026-12-01, orch-sci-fi).** Re-run with a fresh, independent solver (pure Python 3 in WSL, 96- and 200-node Gauss-Legendre with the u = u₀(1 − t²) substitution, bisection on the monotone direct-then-turning path; scratch script, not in the repo) and checked by a 200,000-step midpoint integral.
+- **The image table reproduces** to 4 significant figures: ISCO at 78° top 3.3538, bottom 0.6249, right 3.4661, top secondary 2.6336, bottom secondary 3.1355; 12 r_s top 6.7526, bottom 2.4961 (**Computed**). The midpoint check gives sweep 11.99999° at b = 0.62488, r = 3: the near-side value is right.
+- **Doppler g is now Cited.** For a Schwarzschild thin disk, 1 + z = √((1 − 2/r_o*)/(1 − 3/r_e*)) (1 − b* r_e*^(−3/2) sin i sin α), r* = r/M ([arXiv:2210.02164](https://arxiv.org/html/2210.02164) eq. 40, following Luminet 1979). **Computed:** with r_o → ∞ and r_s units (r* = 2r, b* = 2b) this is exactly §4's g = √(1 − 1.5/r) / (1 ∓ Ω b sin i), Ω = √(0.5/r³). The same paper: bolometric flux goes as (1 + z)^(−4) (Luminet), so the "g⁴" column is the 1979 image's law.
+- **Disk flux, now Cited, and a correction.** Page-Thorne for Schwarzschild: F = (3Ṁ/8πM²) · 1/((r* − 3) r*^(5/2)) · [√r* − √6 + (√3/2) ln(((√6 − √3)(√r* + √3)) / ((√6 + √3)(√r* − √3)))] (**Cited**, arXiv:2210.02164 eq. 35). **Computed:** a direct Page-Thorne integral (−Ω′/(E − ΩL)² ∫(E − ΩL)L′ dr) has a constant ratio 1.5000 to this form at r* = 7 to 40, so the √3/2 coefficient is right. Its peak is at r* = 9.551, **r = 4.776 r_s**, not the Newtonian 4.083 r_s: **use 4.776 r_s** for the radial brightness (Newtonian kept only as a cheap fallback).
+- **Efficiency η = 5.72% is Cited:** E_ISCO = 0.942809 and η = 1 − E_ISCO = 5.72% in the Schwarzschild limit ([arXiv:2606.30195](https://arxiv.org/pdf/2606.30195), via search snippet); 0.942809 = √(8/9) (**Computed**).
+- **M87 distance Cited:** D = 16.8 (+0.8, −0.7) Mpc and θ_g = GM/(Dc²) = 3.8 ± 0.4 µas (EHT paper VI, [arXiv:1906.11243](https://arxiv.org/abs/1906.11243), via search result). Paper I's abstract does not give the distance (**Cited**, re-read). The 3.82 µas and 39.7 µas of §4 stand.
+- **Beloborodov's validity Cited:** "applies at R≥2r_g only", error 1% at R = 3 r_g, with r_g = 2GM/c² (**Cited**, abstract, re-read). Our 3.8% to 8.0% error on the far-side arch is consistent: that is ψ > π/2 at large r, where the closed form degrades. Keep the exact table.
+- **The prebuilt lensing LUT is 0.3% to 3% off** (sampled at 1:1 from the 16-bit master, nearest texel): r = 3, ψ = 168°: 3.363 (exact 3.354); r = 12, 168°: 6.783 (6.753); r = 3, ψ = 12°: 0.643 (0.625, +2.9%); r = 12, 12°: 2.559 (2.496, +2.5%); r = 3 and 12 at 90°: 3.484, 12.497 (3.466, 12.490). Its G channel stores the secondary as b(sweep = 2π − ψ) (G at ψ = 12° is 2.634, our top secondary). At m = 1.15 the error is up to 3 px on the near band. See §11.5.
+- **Ringdown constants, for §7 idea C, now Cited:** the dominant Schwarzschild mode (l = 2, n = 0) is Mω = 0.3737 − 0.0890i ([arXiv:1801.07064](https://arxiv.org/pdf/1801.07064), via search snippet). **Computed:** period 16.81 M, e-fold time 11.24 M, amplitude ×0.224 per cycle (exp(−2π·0.0890/0.3737)), so a two-cycle ringdown reads 1 → 0.22 → 0.05: the second cycle is barely visible, which argues for A (the plunge) over C.
 
 ## 5. Telemetry mapping
 
@@ -151,7 +174,7 @@ The brief's "receding side 60%" is a strong compression of a 5:1 to 54:1 effect.
 
 1. **The lensed star field** behind Gargantua (and Riazuelo's lensed sky). There is no sky in the packet. **Replacement (recommended): a sparse star field lensed by the same α table, drifting with distance travelled**, so the hole visibly bends a sky that moves only when the car does (60 to 90 points, alpha ≤ 15%, nothing inside the shadow). Second idea: the stars are the **last lap's speed trace** wrapped round the sky (decoded `best_lap`/`last_lap` timing gates the sweep), rejected for rank creep.
 2. **The hole's spin and the D-shaped Kerr shadow** (B5). No field is an angular momentum, and the maths row is Schwarzschild. **Replacement (recommended): the disk's rotation sense from yaw rate** (above), which is the one thing spin changes that a viewer reads. Second idea: throttle as frame-dragging, swirling the inner-edge texture faster (MODEL), not recommended because it fights the frozen-when-parked rule.
-3. **The disk's temperature and colour** (Marck's colours, Luminet's "hottest" inner rings). **Replacement (recommended): engine power is the accretion luminosity**, and the radial brightness follows F(r) with its peak at 4.083 r_s, all in palette primary. Second idea: tyre temperatures (decoded, check C) as a hot spot that orbits at the ISCO when a tyre leaves its window, MODEL, event only.
+3. **The disk's temperature and colour** (Marck's colours, Luminet's "hottest" inner rings). **Replacement (recommended): engine power is the accretion luminosity**, and the radial brightness follows F(r) with its peak at 4.776 r_s (Page-Thorne, §4 step-1 check), all in palette primary. Second idea: tyre temperatures (decoded, check C) as a hot spot that orbits at the ISCO when a tyre leaves its window, MODEL, event only.
 4. **The jet and the EHT's knots** (M87*'s jet; Sgr A*'s three bright knots). **Replacement (recommended): surface rumble and rumble strips (decoded, check C) as short-lived bright knots** born in the disk that then shear into arcs, as NASA describes. Second idea: boost as a faint polar jet, rejected (a large glowing area breaks the flash and lit-area rules).
 
 ## 6. Edge cases
@@ -217,6 +240,165 @@ Papers: James, von Tunzelmann, Franklin, Thorne 2015, [IOP](https://iopscience.i
 
 Makers and agencies: [DNEG news page](https://www.dneg.com/news/gravitational-lensing-by-spinning-black-holes); [EHT FAQ on Interstellar](https://eventhorizontelescope.org/faq/how-realistic-are-movie-depictions-black-holes-eg-interstellar); [NASA SVS 13326](https://svs.gsfc.nasa.gov/13326/) and [its API record](https://svs.gsfc.nasa.gov/api/13326); [ESO eso1907a](https://eso.org/public/images/eso1907a); [ESO eso2208-eht-mwa](https://www.eso.org/public/images/eso2208-eht-mwa/).
 
+Added 2026-12-01: [arXiv:2210.02164](https://arxiv.org/html/2210.02164) (redshift eq. 40, Page-Thorne flux eq. 35, after Luminet 1979); EHT paper VI, [arXiv:1906.11243](https://arxiv.org/abs/1906.11243) (distance, θ_g); [arXiv:1801.07064](https://arxiv.org/pdf/1801.07064) (Schwarzschild QNM); [arXiv:2606.30195](https://arxiv.org/pdf/2606.30195) (E_ISCO, η); [ar5iv full text of James et al.](https://ar5iv.labs.arxiv.org/html/1502.03808) (θ_c, Figure 16, figure licences); NASA SVS stills `BH_labeled.jpg` and `BH_optics_explained.jpg`; Wikimedia Commons [BH_LMC.png](https://commons.wikimedia.org/wiki/File:BH_LMC.png) and [Flamm's paraboloid.svg](https://commons.wikimedia.org/wiki/File:Flamm%27s_paraboloid.svg).
+
 Commentary and reference: [Luminet, The Warped Science of Interstellar 3/6](https://blogs.futura-sciences.com/e-luminet/2016/01/10/warped-science-interstellar-36-accretion-disk-tidal-stress/); [Wikimedia, Luminet 1979 image](https://commons.wikimedia.org/wiki/File:BH-JPL-A%26A1979.jpg); [Wikipedia, Schwarzschild metric](https://en.wikipedia.org/wiki/Schwarzschild_metric); [Wikipedia, Photon sphere](https://en.wikipedia.org/wiki/Photon_sphere).
 
 Repo: `program/phases/07-cluster-factory/CATALOG.md` (brief, Sci-Fi maths row); `docs/design/families/sci-fi.md`; `docs/specs/optics.md` §12.1; `docs/TELEMETRY_USAGE_MATRIX.md` and `crates/fh6-core/src/telemetry.rs` on origin/main; PR #18 kit and manifest.
+
+## 11. Ahead-of-build status (orch-sci-fi, 2026-12-01)
+
+Done by the orchestrator's Sci-Fi R&D pass before the build thread starts. No code, no GPU work, no Penpot.
+
+### 11.1 What is done
+- **Sources checked.** Every Cited point of §1 and §4 was re-read today, except the EHT FAQ (HTTP 403 today; its two quotes stand as read on 2026-11-28). New checks are in the "Step-1 check" blocks under §1 and §4. Corrections: the film images are CC BY-NC-ND 3.0 (Warner Bros), not CC BY 3.0; the film's camera is at i ≈ 86.6°, not 78°; the disk's flux peak is 4.776 r_s (Page-Thorne), not 4.083 r_s. Closed "unconfirmed" items: the Doppler g formula, Page-Thorne, η, the M87 distance, Beloborodov's range, the ringdown constants, the film figure number. Still open: the a/M = 0.6 silhouette (the paper gives no number; Our reading stands).
+- **Photos fetched.** 9 image files at `D:\FH6\dashes\chrono_event_horizon\references\` with `SOURCES.md` (3 copied from Drive, 6 fetched; one of the copies, `ref_03b`, is byte-identical to `ref_03`). 5 rows recorded by URL only (film stills, DNEG video, Marck 1996). See §2.
+- **Five-golden inspection** (§11.3), **reuse gate** (§11.5) and **board geometry** (§11.4) below.
+
+### 11.2 What the build thread can skip
+- Re-reading the sources marked Cited in §1, §4 and §10, and fetching the photos: both are done; read `D:\...\references\SOURCES.md` and look at ref_04, ref_05 and ref_03 before the board.
+- Recomputing the image table, the Doppler, the flux peak and the pixel geometry: §4 and §11.4 hold the checked numbers and the tests to assert.
+- The pre-Penpot part of step 2: the five-golden inspection and `KPR1` to `KPR5` are answered below. Open the five goldens once more only to put them beside the board.
+- It cannot skip: the board, the four states, the frozen expectations, the direction check, `KPR6` to `KPR9` at closing, and the decisions of §11.6.
+
+### 11.3 Five-golden inspection (DESIGN_BAR §1)
+Looked at `tests/golden/images/` on this branch: `LiquidGlass_02_mid_cruise`, `PorscheAnalog_02_mid_cruise`, `BoschDdu_03_redline_strobe`, `Gt7HoodPro_hood_02_mid_cruise`, `RetroCyber_03_redline_strobe` (read as downscaled images; no 1:1 detail judged).
+
+| Golden | Take | Avoid |
+|---|---|---|
+| `LiquidGlass` | Detached pieces on true black with no backing panel; the gear centred in one round optic with clear air round it; a light ribbon whose lit head reads at a glance. | Glass drops, pill tiles and sapphire rims (the Liquid Glass family's language); a straight ribbon with dashed pods above it (ours is one curved strip on the arch); RPM as text. |
+| `PorscheAnalog` | Depth from light on form; the hub glyph framed by light that moves round it (our disk orbiting the gear is the same hierarchy). | Rendered bezels, metal rings, dial numerals and a row of five gauges: the hole has no hardware, the photon ring is light, not chrome. |
+| `BoschDdu` | Tabular digits and exact numbers; dark-until-lit pods; the gear sitting on a lit perspective wedge (our near-side band under the gear must not read as that wedge: keep it thin and dimmed behind the gear). | The housing, labelled data tiles (PEDALS, ENGINE), and any grid of tiles. |
+| `Gt7HoodPro` | Dark-until-alert strip; legibility from keylines, not boxes; minimal ink. | Its plinth and bar layout; hood geometry (this dash is cockpit only). |
+| `RetroCyber` (family pattern-setter) | Sector boot; accent only at the limiter; ghost parts at low alpha; everything outside the lit figure off. | The VFD dialect: cavity, scanlines, 7-segment digits, chamfer bezel and the cyan-yellow-magenta stepped bar. This dash is the FUI/film dialect. |
+
+### 11.4 Board geometry: fixes for the three pre-research findings (Computed)
+Same solver as the §4 check. Local px, y up from the cockpit anchor (1920, 1835); the envelope is x ±720, y +320 to −240.
+
+Options compared (top of the outer far-side arch / near band, px from the hole centre):
+
+| i | outer half-width | arch top at m 0.8 / 1.0 / 1.15 | near band at m = 1 | unlensed ellipse |
+|---|---|---|---|---|
+| 78° | 550 | 272 / 298 / 316 | −28 to −110 | 1100 × 229 |
+| 80.05° | 550 | 263 / 289 / 307 | −23 to −91 | 1100 × 190 |
+| 84° | 500 | 233 / 260 / 278 | −14 to −50 | 1000 × 105 |
+| 86.56° (film) | 500 | 224 / 251 / 270 | −8 to −29 | 1000 × 60 |
+
+Proposed for the board (recommended):
+1. **Inclination 84°**, stated as such; the disk's unlensed ellipse is 1000 × 105. It sits between the brief's 78° and the film's 86.6°: a thin band across the shadow like Gargantua (36 px at m = 1) while the disk still reads as a disk. This replaces "78°, 1100 × 190" (finding 1). Option B: 86.6°, the film's own angle, if the board wants the razor-thin band.
+2. **Disk outer edge pinned at 500 px half-width** (was 550), so r_out = 12.80 / 10.81 / 9.34 r_s at m = 0.85 / 1.0 / 1.15.
+3. **Mass scale m = 0.85 to 1.15**, r_s = 44.26 m px: shadow Ø 195.5 / 230 / 264.5. **Gear cap 170** (was 200): at idle the 195.5 px shadow holds a 170 px numeral with 12 px clear each side; at cap 200 the brief's m = 0.8 shadow (184 px) is smaller than the gear.
+4. **Hole centre 20 px below the anchor**: 4K (1920, 1855).
+5. **Arch** (outer far-side primary) at m = 1.15, from the centre: (±500, 0), (±326, 87), (±259, 149), (±203, 203), (±141, 244), (±72, 269), (0, 278); at m = 1: (0, 260), (±132, 228), (±244, 141). Top 258 px above the anchor at m = 1.15 (finding 2: was 316 above the centre, 4 px short of the envelope).
+6. **Strip**: 15 pods, 34 px, on the m = 1.15 arch offset 12 px outward, between screen angles 30° and 150°; inner edge 290, outer 324 above the centre, so 304 above the anchor, 16 px inside the envelope. The strip path is fixed (it does not breathe with m). `ShiftLights::draw_at` takes the pod centres from this path (`arc_centers` is circular only).
+7. **Underside (secondary) image drawn for r = 3 to 6 r_s only** (the brightest part, around the 4.78 r_s peak): bottom −207 below the centre at m = 1.15, −227 from the anchor, 13 px inside. Drawing the whole disk's secondary would reach −242 − 20 = −262, past −240. Secondary bottom by radius at m = 1.15: 4 r_s −179, 5 r_s −194, 6 r_s −207, 8 r_s −229.
+8. **Gear and near band** (finding 3): the band runs −14 to −50 px at every m (−12 to −50 at 0.85, −16 to −49 at 1.15), so it always crosses the lower half of a centred numeral (±85). No placement inside the shadow avoids it (the shadow above the band is only 110 px tall at idle). So: the gear draws over a glyph-shaped dimming pad (`dimming_pad` plus `legibility_halo`, 10 px), and the band inside the gear's box plus 10 px drops to at most 15% of its luminance, keeping 7:1. Physically the disk is in front; the gear is an overlay, which the board labels.
+9. **Lensing pass**: x ±524, y +348 to −251 from the centre (arch, strip and 24 px bloom): **1056 × 600**, 633.6 k px against the brief's 1200 × 520 (624 k), +1.5%, so the 0.15 ms estimate stands (Our reading until measured).
+10. Free space for ranks 2 and 4: right of the arch, x 330 to 720 and y +90 to +300 from the anchor for the speed (cap 100, three tabular digits ≈ 165 px wide); x 520 to 720, y −20 to −240 for the funnel. The left side mirrors it for the logo zone and the name.
+
+Tests to add (no GPU): at 84°, r_out such that the right primary is 500/(44.26 m) r_s; arch top 260 px at m = 1 (±1 px); near band −14 and −50 px; secondary at 6 r_s −180 px at m = 1.
+
+### 11.5 Kit & Prebuild Reuse Gate (pre-Penpot)
+- `KPR1`: yes. Repo `assets/clusters/chrono_event_horizon/prebuild/manifest.json` (on this branch and on `origin/main`) lists one item, `accretion_shear_filaments`. The Drive manifest (`chrono_event_horizon/prebuild/manifest.json`, 2026-11-29) and `D:\FH6\dashes\chrono_event_horizon\masters\prebuild-worktree\` list four: that texture, `black_chrome_ring_swatch` (Blender), `schwarzschild_lensing_lut` (512², 16-bit) and `keplerian_shear_flow` (4096² master, 1024² runtime). The two computed maps answer both LIBRARY GAP lines of §8, but their runtime files are in no git branch, and the code the manifest names (`prebuild::luts`, a Schwarzschild solver in `fh6_kit::optics`) is not in the repo: `fh6-kit` and `asset-forge` have no `schwarzschild` or `keplerian` symbol.
+- `KPR2`: yes. Kit mapping: shadow pad → `kit` pools (`Pool`, `MAX_POOLS` 6) via `common::glass_plate::dimming_pad`; arch, band, photon ring, underside arc → `shape.wgsl` `sd_polyline` / `PathRibbon`; three-term light → bloom pyramid (`bloom.wgsl`); approaching side → `optics::doppler_factor` and `beaming_gain` (§12.1 of `docs/specs/optics.md`) plus the gravitational factor of §4; primary lifted to white → `color::Oklch`; grain fallback → `noise::fbm2`; springs → `anim::Spring` (mass, critical), `Hysteresis` (ring closure), `Strobe`/`StrobeClock` (10 Hz strip); funnel → `sd_polyline` wireframe (the mesh pass only if the board makes it a solid). Missing: the Schwarzschild image table (see `KPR5`).
+- `KPR3`: yes. `common::shift` (`ShiftLights::draw_at`, `PodStyle`, `LimiterCue`), `hero_gear::HeroGear`, `speed::TabularSpeed`, `label::logo_zone` and `micro_label`, `glass_plate::dimming_pad` and `legibility_halo`, `ribbon::PathRibbon` (lit arc), `gball::felt_force` (the particle's input; `GBall`'s drawing is not used). `housing::default_for` returns `None` for this theme: no housing, which is right for a concept on black. `review.rs`: `STATES` and the sequence; `RACE_PAGE` and `LapTracker` are not on this branch.
+- `KPR4`: NOT ASSESSED (no recipe yet). Finding: no ComfyUI or Blender job is needed for the shape; the hero library's metal parts do not apply (no hardware).
+- `KPR5`: yes, with the justification to carry into the handover: the lensing table is new maths (exact Schwarzschild sweep and its inverse), needed because the closed form is 8% off on the arch (§4); put it in the dash module, or in `fh6_kit::optics` with a `docs/specs/optics.md` section and its sources first if a sibling will reuse it.
+- `KPR6`, `KPR7`: NOT ASSESSED (closing review).
+- `KPR8`: no.
+  - `accretion_shear_filaments` (Drive master, 4096², 24-bit RGB) at 1:1: the wrap-seam tile shows faceted, painterly patches and a hatched lattice rectangle near the top seam, a dark blob, faint green and pink tints (not greyscale), and the filaments curl and run vertically rather than "in one horizontal direction"; the centre crop has smoke whorls and a glassy shard. Reject for the disk; use `noise::fbm2` advected by the Keplerian shear (the brief's own fallback), or a new run.
+  - `schwarzschild_lensing_lut`: smooth, no artefacts, but its values are 0.3% to 2.9% off the exact table (§4 check), it is 16-bit RGB, not the RGBA the manifest says, and its generator is not in git, so it cannot be rebuilt or tested. Do not ship it; build the table at load by tabulating the forward sweep(b, r) on a grid and inverting each row (no per-cell bisection), or have the pre-build thread fix and commit the generator.
+  - `keplerian_shear_flow`: the corner crop at 1:1 is clean (flat outside the disk, a smooth boundary); usable as a reference, but it is one line of maths (Ω ∝ r^(−3/2)) that the dash can compute per annulus, and its generator is not in git either.
+  - `black_chrome_ring_swatch`: flat, featureless dark grey at 1:1; nothing in this design is chrome. Not used.
+- `KPR9`: no. The texture's prompt is raw material only (no gauge words: yes), but the 1:1 tile shows the lattice artefact above, so it fails the "zero artefacts" half.
+- Findings: (1) the Drive and repo manifests disagree (four items against one); the coordinator should ask the pre-build thread where `prebuild::luts` went. (2) The Phase 6 plate ban of §8 stands.
+
+### 11.6 Open questions for the board
+1. Inclination: 84° (recommended), the film's 86.6°, or keep 78° with a 1100 × 229 ellipse and move everything else.
+2. Gear cap 170 with m 0.85 to 1.15 (recommended), or keep cap 200 and raise the idle mass (shadow Ø ≥ 224 at idle pushes the arch top past the envelope at m = 1.15 unless the disk shrinks again).
+3. The near band behind the gear: the 15% knockout (recommended), or let it pass in front at full strength and rely on the pad alone (fails 7:1 at 0% scrim, Our reading).
+4. The disk grain: procedural FBM with Keplerian shear (recommended) or a new SDXL run with a horizontal-streak prompt; then what the Blender step makes for a dash with no hardware (a Cycles render of the lit disk as the reference plate only, Our reading), which the tech artist decides.
+5. The lensing table: build at load (recommended) or a fixed prebuilt LUT with its generator in git.
+6. Doppler exponent p (0.512 for 60%) against the true g⁴ with a floor: still open (§9 item 6).
+7. Sibling `GeodesicWell`: the funnel stays rank 4 and small; check at thumbnail size on the sheet.
+8. Riazuelo's original 2560 px image and the EHT FAQ page: fetch again later (rate limit and 403 today).
+
+## 12. Board decisions (orch-sci-fi, board round 3, 2026-12-01)
+
+These answer orch-reviewers' round 2 findings (`D:\FH6\dashes\chrono_event_horizon\boards\R2_review_orch-reviewers\FINDINGS.md`). Where they differ from the brief or §9, this section wins until the direction check.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | Inclination 84°: unlensed disk 1000 × 105, outer edge pinned at ±500 px | §11.4; a thin band across the shadow like the references, and the underside image fits the envelope (at 78° it needs −189 to −264 px, past −240) |
+| 2 | Mass scale m = 0.85 + 0.30 f, with f = rpm ÷ max rpm; r_s = 44.26 m px; shadow Ø 195.5 to 264.5 | §11.4 item 3; replaces the board's 0.80 and the brief's "Einstein radius 0.8 to 1.15" |
+| 3 | Gear cap 170 (Saira Condensed 700), centred in the shadow | 12 px clear of the photon ring at idle (finding: the N met the ring at cap 200) |
+| 4 | Hole centre 20 px below the anchor, 4K (1920, 1855) | §11.4 item 4 |
+| 5 | One rpm mapping: the lit arc sweeps 300° clockwise from 7 o'clock, d = 300° × f, on the disk's own image (the arch above, the near band below) | The scout found two mappings stated; this is the only one |
+| 6 | The arch is the computed lensed hump of §11.4 item 5 (scaled by the arch top at each m), not an ellipse | Scout: the board's ellipse was 74 to 95 px off |
+| 7 | Underside (secondary) image drawn for r = 3 to 6 r_s only, bottom at most −227 px from the anchor | §11.4 item 7; missing in round 2 |
+| 8 | Near band: the disk's real light at a static intensity of at most 0.18, dropped to 15% inside the gear's box plus 10 px; colour by intensity, never by alpha (OOP1) | Physically in front of the shadow; replaces round 2's alpha 0.06 dead zone |
+| 9 | Strip: 15 pods 34 px on a fixed path (the m = 1.15 arch offset 12 px outward), from 22° to 158°, path length ≥ 720 px; it does not breathe with m | §11.4 item 6, widened from 30°–150° so the row meets `shiftRowSpanMinPx` |
+| 10 | Strip stages from the tokens' `revStages` as fractions of shift rpm (max rpm × `ShiftPointPct` 0.97): 0.75 / 0.85 / 0.93, outside-in, in the family's cyan → yellow → magenta; at shift the whole row is magenta and strobes 10 Hz | The scout found no source for "dark until 75%": it is `data/design_tokens.json` `revStages` |
+| 11 | The disk dims to at most 60% of its luminance once stage 1 lights | HMI/UX: at shift the inner disk (0.333) out-shone the pods (0.252) |
+| 12 | Rpm scale: a major tick every 1000 rpm (every 2000 when the maximum is over 10,000), 4 × 24 px outside the outer edge, and 4 × 12 notches under the strip; ink numerals with a black 3 px keyline on the band's outer rim, static at an intensity of at most 0.18, lifted to 0.9 once the rpm passes them | Reviewers: black-cut numerals were 1.2 to 1.8:1 and vanished on the unlit side; there is no room outside the band under the strip, so the keyline keeps them readable on both sides |
+| 13 | Redline ticks are ink like the others, and turn magenta only while the rpm is at or above shift | Ruling on the director's question: in `sci-fi.md`, magenta marks the shift state, so static magenta never appears |
+| 14 | One crisp radial lit edge, 3 px, with a 10 px bead on the outer rim | Reviewers: round 2's 25 to 40 px feathered edge could not be read to a value |
+| 15 | The disk is drawn as sheared filament segments (Keplerian shear), brightest at 4.776 r_s, with the inner edge lifted to white-hot; the approaching side lifts to near white | Reviewers: 40 concentric hairlines read as record grooves; Doppler only reached mint |
+| 16 | The start of the lit arc ramps from 40% to 100% over its first 25°, so the always-lit origin stays under the 0.20 static cap | Static check: 0.227 at the 7 o'clock origin |
+| 17 | The G funnel is a shaded surface, not a wireframe, raised 25 px into the envelope; MPH and G labels at an intensity of at most 0.18; the logo zone mirrors the speed on the left | Reviewers: "0.36 G" ended at y 2091 against the 2075 envelope; labels at 0.262 |
+| 18 | Yaw fallback: until a real capture verifies the sign of AngularVelocityY, the approaching (bright) side is fixed on the left and does not flip; board 04 shows the flip as the verified behaviour | Scout: the golden packets do not cover the yaw sign or rear slip |
+
+### 12.1 Round 4 changes (after orch-reviewers' round 3 re-check, `boards\R3_review_orch-reviewers\FINDINGS.md`)
+These replace the rows of section 12 they name.
+- **#2, #3:** m = 0.90 + 0.25 f (shadow Ø 207 to 265 px); gear cap 160 (Saira Condensed 700). Idle cleared the photon ring by only 1 to 2 px at cap 170 and m 0.85.
+- **#5 (rpm mapping, restated):** the lit fraction is s ≤ f, where s is the normalised arc length along each annulus's outline. The outline runs from u = −0.8 on the near band's left, out to the left tip, over the arch, to the right tip, and back to u = +0.8. The 0 and 8 marks therefore sit near the disk tips. The near band between u = ±0.8 is not part of the tach. The old "300° clockwise from 7 o'clock" no longer applies.
+- **#8 (near band):** the near band is drawn at disk intensity everywhere (static intensity ≤ 0.52 of primary, under the 0.20 luminance cap). The gear cuts it with a 6 px black keyline (a black copy of the glyph with a 12 px stroke behind it). The 15% gear-box dimming and its stubs are gone.
+- **#7 (underside image):** one continuous band for r = 3 to 6 r_s, faded at its ends.
+- **#9 (strip):** the angle range widens until the strip's chord is at least 730 px: 13° to 167° on the fixed m = 1.15 arch. The token `shiftRowSpanMinPx` is read as the chord.
+- **#10:** lit shift pods and the closed Einstein ring use #FF6BB5, the shift colour lifted to 7:1 on black (the palette's #FF2E97 measured 6.1:1). This is a palette proposal for the build thread.
+- **#12 (scale):** each numeral sits on a black 38 × 40 pad on the band's outer rim (the pad is the keyline). Passed numerals are ink 0.95 and the others ink 0.47. The 8 sits outside the outer rim. Tick 0 is never lit.
+- **#14 (lit edge):** a 28 px cut along the rim's inward normal plus a 11 px bead on the outer rim. Never a line across the whole band, which near the tips is about 330 px and read as a needle.
+- **#15 (finish):** unlit disk intensity 0.10 to 0.16, so the whole disk shows. The lit intensity floor is 0.35, the inner two annuli are white-hot, and the approaching side lifts to near white.
+- **#17 (funnel):** shells shaded black to primary, the rim lit from the G side. Under braking (felt −0.3 g or harder) the rim and trail turn caution yellow and the G value shows `BRK` (board 04). The G value is live data, at ink 0.85.
+
+### 12.2 Round 5 changes (orch-reviewers' round 4 "smallest fixes" 1–12)
+- Near band ×0.9 (static under the 0.20 cap).
+- Numerals: Chakra Petch 600 at cap 30, with a glyph-shaped 3 px black keyline (no pads); passed ink 1.0, unpassed 0.5.
+- The lit edge and bead are drawn above the numerals.
+- Strip offset 37 px (8 px further out); ticks under the strip 8 px.
+- Strip stages: stage 1 cyan at 0.70 and stage 2 yellow at 0.68 intensity, capped below shift; shift lifted to #FF8CC6 so it is the brightest stage.
+- Underside image: seeded segments with the disk's Doppler law.
+- Approaching side lifted toward white by 0.35 + 0.6 × the approach factor.
+- Live G value at ink 1.0; braking rim 3 px.
+- Pods: lit caps with a radial gradient, unlit smoked lenses.
+- Ticks and numerals at exact arc-length positions on a dense path, so the 0–1 and 7–8 spacing equals the rest.
+- The accretion-disk plate (the flat-finish finding) is asset work for the build thread: ComfyUI raw-material grain (rejected prebuilt texture, §11.5 KPR8) or procedural FBM sheared by Ω ∝ r^(−3/2), on the local card.
+
+### 12.3 Round 6 changes (orch-reviewers' round 5 noes)
+- Numeral legibility: the filaments and unlit lines are cut geometrically round each numeral (an ellipse of 26 × 30 px half-axes); no keyline copies or pads. A text stroke and a text spread shadow both render as rectangles in a Penpot export, so the build should cut the disk's light in its shader (a signed-distance mask round each numeral), not draw a keyline.
+- The approaching side and the underside lift toward white more strongly (see the round 6 request for the numbers); the braking rim is a solid 3 px caution line; the lit-edge stem is 14 px.
+- The 8 sits on the band's rim line like the others; its short screen distance from the 7 is the outline's turn round the disk tip.
+
+### 12.4 Round 7 changes (orch-reviewers' round 6 noes, `boards\R6_review_orch-reviewers\FINDINGS.md`)
+- Numerals: every numeral gets a feathered knockout (a black ellipse 1.5 × glyph width + 12 px by 1.12 × glyph height, layer blur 8) between the lit disk and the type, on top of the round 6 cuts; the 8 now has one too. The passed 7 and 8 in the shift colour use a lighter tint of it, `#FFAAD4` (luminance 0.55), for the numerals only; the strip keeps `#FF8CC6`. Board 03: the 7 and 8 measure about 12:1 against their knockout.
+- Approaching side and underside: the lit runs on the approaching side are raised to a peak of 150 + 95 t (t the approach factor, 0 at the centre line, 1 at 420 px out) and mixed toward white by 0.55 t; under them a soft body (copies of the same runs, `#D6F1EC`, 4 × width + 16 px, opacity 0.30 + 0.30 t, layer blur 16) fills the gaps between filaments, so the whole approaching side glows whiter, as Doppler beaming does, not only its peaks. The approaching side is the left on boards 01, 02, 03, 05 and 06 and the right on 04 (drift). Board 02 medians: reviewers' left-arch probe 0.089 (was 0.005), on the body 0.53; reviewers' underside probe 0.017 (it lies mostly below the arcs), on the arcs 0.22; the receding side's mirror probe 0.000.
+- Bead on the 5: the lit-edge stem is 8 px on every board (was 14), clear of the 5's corner on board 04.
+- MPH and the logo zone: `#767676` (luminance 0.18, was 0.147).
+- The build: the body is the dash's own light (a blurred copy of the lit runs, or the bloom pyramid over them), and the knockout is a signed-distance mask round each numeral, as in 12.3. The disk plate (ComfyUI grain, then Blender) is asset work; the recipe `tools/asset-forge/src/recipes/chrono_event_horizon.rs` makes the grain candidates.
+
+### 12.5 Round 8 changes (orch-reviewers' round 7 re-check, `boards\r7_review_orch-reviewers\FINDINGS.md`)
+- The 5 moves 16 px away from the rim (8 px toward the centre line, 14 px down) on every board, with its knockout, so the lit-edge bead at 62.5% no longer meets it.
+- MPH and the logo zone are larger, not only brighter: font size × 1.5, `#8A8A8A`.
+- Board 04 (drift), answered without a change: the right side is the approaching side, but the disk is lit only up to the rpm (62.5%, the bead), so the right half past the bead is unlit by design and its median stays dark. The lit approaching runs between the 4 and the bead do carry the body.
+- The underside median stays mixed: the arcs are whiter (0.22 on the arcs); the space below them is black by the lensing geometry.
+- The passed pink 7/8 at 3.4–3.5:1 pass on the project manager's interim static-print basis (about 2.5:1), pending TJX's static print rule.
+
+### 12.6 Round 9 (orch-reviewers' round 8 re-check: 4, 2 and 3 yes)
+- MPH and the logo zone: `#7B7B7B` (luminance 0.198, under the 0.20 static cap), weight 600, size kept at 1.5x. Round 8 measured 2.6:1 and 3.0:1 at the gate at `#8A8A8A`.
+- Open for TJX: the static print rule for the passed shift-colour 7/8 (round 8: s02 7 at 2.2:1, 8 at 2.7:1; s03 8 at 1.4:1).
+
+### 12.7 Disk grain, first ComfyUI run (2026-12-09, local RTX 3070 Ti)
+`asset-forge --masters chrono_event_horizon build --set chrono_event_horizon` made both candidates (masters in `D:\FH6\dashes\chrono_event_horizon\masters\comfyui\`). Vetted at 1:1, both are rejected:
+- `disk_grain_a` (seed 190101): curling, vertical wisps and soft blobs, not lanes; the seam-repaint cross shows as a hard rectangle at the centre (tile seam score 28.3).
+- `disk_grain_b` (seed 190102): perspective rays fanning from a vanishing point, which draws a figure; the centre cross shows as hard-edged panels (seam score 13.4).
+- Decision: SDXL does not give a flat, horizontal, seamless lane texture from text alone. The disk grain is procedural instead (RESEARCH §11 item 4, the recommended route): `noise::fbm2` stretched along the orbit and sheared by Ω ∝ r^(−3/2) per annulus in the dash, with no baked texture. The recipe stays, as the record of this run; the Blender step for this dash is the reference plate of the lit disk only.

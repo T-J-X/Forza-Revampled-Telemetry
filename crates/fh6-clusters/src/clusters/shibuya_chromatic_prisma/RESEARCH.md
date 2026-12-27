@@ -4,6 +4,110 @@ Build #26, catalog row 26, category Liquid Glass, Target `concept`, family Sci-F
 
 Labels: **Cited** means read on 2026-11-28 from the linked source. **Computed** means worked out here with `python3 -I` and numpy from cited constants; the inputs and the numbers are given so step 1 can re-run them. **Our reading** is a conclusion or proposal for this dash, open to the board and the direction check. "Unconfirmed" marks what step 1 must still check.
 
+## 0. Step 1 completed ahead (orch-liquid-glass, 2026-12-01)
+
+Step 1 of CLUSTER_PROMPT was finished on 2026-12-01 ahead of this dash's own thread. In this section **Cited** means read on 2026-12-01 at the link; **Computed** means re-run on 2026-12-01 with an independent script (Sellmeier, exact Snell and exact unpolarised Fresnel, no small-angle steps); **Our reading** is a proposal for the board.
+
+### 0.1 What was checked and what changed
+
+Every number of sections 4.1 to 4.4 was re-run and holds (**Computed**): N-BK7 n = 1.51587, 1.51857, 1.52410 at 611, 549, 464 nm; delta_min at the d line 38.647°; F to C spread 0.7090° (each at its own minimum) and 0.7097° (at the d line's incidence); theta1 for minimum deviation of G 49.401°; deviations 38.565, 38.803, 39.291°; total internal reflection at phi = 19.661 (B), 20.079 (G), 20.283 (R); 0.179° between R and B inside the glass (0.44 px over 140 px); N-SF11 and sapphire columns; mercury lines through N-SF11 74.741, 71.955, 67.263, 66.534°; water Fresnel 0.0204, 0.2124, 0.3479, 0.5835, 0.8040 at 0, 75, 80, 85, 88°; n = 1.5 gives 37.1808°. The "green leaves at" column is the beam angle minus delta_G and holds. The catalog maths row's 0.708° should read 0.709° (unchanged finding).
+
+Changed in place, each marked "(corrected 2026-12-01)":
+- **The benchmark photos do not show separate lines.** Photos 01 and 02 show broad overlapping bands (violet-blue, green, yellow, orange) with no black between them, because no slit narrows the lamp's beam. Separate lines with black between appear only behind a slit: photo 09's bottom panel (a compact fluorescent lamp behind a card slit gives separate red, green, blue and violet lines). For this dash that is the point: the slit is what turns the display's three primaries into three separate bands, so the slit collimator is part of the instrument, not decoration (section 1, B2).
+- **Photo 01 is bright-field.** Its faces are lit grey by scatter. Photo 02 (near dark-field) is the fan reference, and photo 08 (a clear prism on black in white light, read by bright edges and internal reflections) is the glass-body reference (section 1, B1).
+- **Photo 09 is a slit and a prism**, with no collimator lens or telescope (section 1, "A better target?"; section 2).
+- **Photo 05 is an acrylic painting** of the experimentum crucis, not a photograph. The experimentum crucis shows that one colour sent through a second prism is turned again but not split again; recombining the colours into white is a different figure of Newton's Opticks (photo 06). Gear-change idea A is renamed "recombination" (sections 2 and 7).
+- **Photo 07 is a POV-Ray render.** It still shows the right physics (colour separating inside the glass), so it stays as a diagram (section 2).
+- **The d delta / d n formula is not on the Wikipedia page today**, and the page attributes no formula to Born and Wolf. The formula is the derivative of the minimum-deviation law; it gives 0.724° against the exact 0.726°, so it is labelled Computed (section 4.1).
+- **Blue transmission in the slip table** is now exact: 0.883, 0.853, 0.779, 0.627, 0.478, 0.188 at phi = 0, 10, 15, 18, 19, 19.6 (section 4.3).
+- **Telemetry status.** Yaw rate, tyre slip angle, combined slip, puddle, rumble strip and surface rumble are decoded at the offsets of the documented field order, but the 20 golden packets hold 0 in all of them and real-game check C has not been run, so their offsets are unconfirmed. The note's "offset confirmed at check C" read as if the check had been done; it has not (section 5).
+- **The 280 px prism cannot hold a cap-180 gear** (section 9.8). Measured from `SairaCondensed-ExtraBold.ttf` (cap height 688 units): the widest glyphs are "4" at 0.642 cap, "R" 0.635 and "N" 0.629. A glyph w wide and h tall standing on the base, kept 24 px from every face (16 px bevel plus 8 px clear), needs a side s ≥ w + (2/√3)(48 + 24 + h). Cap 180 needs s ≥ 407 px; cap 170 needs 389; cap 150 needs 353. A 280 px prism holds cap 109 at most (**Computed**). The board brief below uses s = 420.
+- **Canon's Vari-Angle Prism is now cited**: two flat glass plates joined by a bellows with a high-index liquid sealed between them; actuators tilt the plates to set "the requisite prism angle" ([TV Tech, part 2, 2011](https://www.tvtechnology.com/news/camera-lens-image-stabilization-part-2)). Patents add that parallel plates deviate nothing ([US5781339](https://patents.google.com/patent/US5781339)). No source gives its range; an apex of 60° is far beyond any stabiliser and is our extrapolation (section 9.2).
+- **Mercury's yellow line** is 578 nm on [Wikipedia's mercury-vapour lamp table](https://en.wikipedia.org/wiki/Mercury-vapor_lamp) (404.7, 435.8, 546.1, 578); the note's 578.2 comes from RP Photonics, which refused an automated read today (section 1, B2).
+
+Confirmed today (**Cited**): the benchmark file page (CC BY-SA 3.0 AT, 2309 × 2818, 18 June 2009, used on "Dispersive prism", "Visible spectrum", "Spectroscopy" and others); the Spigget render's flaw note ("The dispersion happens inside the prism"); [Dispersive prism](https://en.wikipedia.org/wiki/Dispersive_prism) on equilateral prisms ("Most frequently, dispersive prisms are equilateral"), flint glass, blue turned more than red, and the album cover splitting "only after leaving the prism's rear facet"; N-SF11's Sellmeier constants, n_d 1.78472 and V_d 25.68 from the SCHOTT Zemax catalogue 2017-01-20 on [refractiveindex.info](https://refractiveindex.info/?shelf=specs&book=SCHOTT-optical&page=N-SF11) (the page showed no k value today, so k = 3.13e-8 stays a 2026-11-28 reading); [vfxblog](https://vfxblog.com/2017/11/08/a-visual-journey-through-the-screen-graphics-of-blade-runner-2049/): the director's words "abstract, organic, optical, physical", stages that "shunt across physically as optical lenses", "looping and holding states", and "degradation of all everything mechanical"; the phrase "degradation as register" does not appear there. Shaw's glitter result (angular length four times the steepest slope for a high source, half the size with the same width-to-length ratio for a source at the observer's height) is confirmed in the [Montana State copy](https://www.montana.edu/jshaw/documents/Glitter_patterns_OPN1999.pdf) as quoted by search; the NOAA copy refused a connection today.
+
+### 0.2 What stays open
+
+- **Real-game check C** for yaw rate, rear tyre slip angle, the four combined slips, puddle flags, rumble strip flags and surface rumble. The dash must work with their fallbacks (section 5) until a capture confirms them. Body slip from `velocity`, rpm, gear, speed, throttle and acceleration are covered by the golden packets.
+- **The FH6 Data Out page** answered 403 today, so "TireSlipAngle is normalised", "puddle is a flag" and "torque in newton-metres" stay 2026-11-28 readings. `telemetry.rs` independently documents the puddle flag ("1 in a puddle, 0 out. A flag, not a depth").
+- **The width-to-length ratio = sin(elevation)** of Shaw's glitter pattern was not re-read today.
+- **Cyberpunk 2077's glitch-as-event**: the GDC talk is still title-only. The Sci-Fi family spec holds the rule anyway.
+- **Edmund Optics' N-SF11 prism page** was not re-read (it only shows that such a prism is a product).
+- Board decisions of section 9 (band colours, one white ray at grip, glass choice) and the new layout choices of 0.7.
+
+### 0.3 Reference photos fetched
+
+13 images in `D:\FH6\dashes\shibuya_chromatic_prisma\references\` with `SOURCES.md` (file, source page, licence, size, what it shows, checked by eye). Five came from Commons today; Commons rate-limited the rest (HTTP 429), so they were copied from the Drive `references` folder and matched by SHA-256 to the hashes of their 2026-11-28 Commons downloads. Best targets: **02** for the fan, **08** for the glass body, **09 (bottom panel)** for what a slit does to a lamp of a few narrow bands, **11** and **12** for the wet-road streaks, **04** as the counter-example.
+
+### 0.4 Five-golden inspection (DESIGN_BAR §1; the `02_mid_cruise` goldens in `tests/golden/images/`)
+
+| Golden | Take | Do not copy |
+|---|---|---|
+| `LiquidGlass` | Clear glass read only by thin studio rims on black; light drawn first and bent by the glass; a black core under the numeral; the gear as the brightest thing; a strobing strip of at most 42 px at the crown. | The dome-lens gear, the side capsules and the rev rod with its bead: this dash's hero is a flat-topped triangular block and an in-plane spectrum, not drops. |
+| `PorscheAnalog` | Rendered hardware depth on one physical part: the slit collimator's machined jaws should read as real metal, the way its bezels and needle hub do. | Round dials, white-on-black numeral rings, orange needles, any bezel round the dash. |
+| `BoschDdu` | Tabular discipline: speed in fixed cells that never jitter, labels ≥22 px and quiet, one strict alignment line (here the beam's line). | The housing, the tile grid and the boxed layout; nothing here is boxed. |
+| `Gt7HoodPro` (hood) | Dark until it matters: the strip, the fan's shift colour and the mirror stay off or short until the data calls for them; keylines rather than boxes. | Its hood layout, the car silhouette and the boost gauge; this dash is cockpit only. |
+| `RetroCyber` | The Sci-Fi family's discipline: true black outside lit parts, light that behaves like a physical emitter (phosphor there, the beam's core, halo and bloom here), and the 3-state boot. | The 45° bezel, the VFD cavity, scanlines, 7-segment digits and the stepped chevron tach; the family's VFD dialect does not apply to this FUI member. |
+
+### 0.5 Reuse gate (`kit-and-prebuild-reuse-gate`, pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/shibuya_chromatic_prisma/prebuild/manifest.json` lists one item, `wet_asphalt_ripple` (WetAsphalt, seed 260001, 4096² master, colour plus height and normal). The Drive folder holds more than the manifest lists: `_height`, `_normal` and `_rough` masters (expected), plus `rain_streaks_master.png` (384 × 512) and `water_beads_master.png` (256 × 256), and a ComfyUI tile `comfyui/hero_wet_asphalt_ripple_seam_00001_.png` (4096²) that no manifest names.
+- `KPR8` (vetted at 1:1 today): the computed height master tiles seamlessly (a 1024 px crop across both wrap seams shows no join). At 1:1 its Worley stones read as a crazed mosaic with dark grout lines rather than asphalt, so use it only as a low-amplitude height under the mirror's streaks, never as a visible colour. **Reject the ComfyUI tile**: its left-right wrap has a hard seam, it holds pebble and hatched-grid shapes SDXL invented, and it is not asphalt.
+- `KPR2`: yes, mapped. `fh6_kit::OpticalGlass` on a `Shape::Polygon` triangle works as is: `glass_field` in `shape.wgsl` takes the exact polygon distance (`sd_polygon`) with the paint's `Profile`, so the prism needs no new outline type. `Dispersion::CROWN_BK7.primaries()` gives the three channel indices at `PRIMARY_NM` = 611, 549, 464 nm. `optics::prism_deviation(n, apex, incidence)` is the trace and returns `None` at total internal reflection, which is the spin-out blackout. `optics::fresnel_dielectric` dims the bands and sets the reflected ray; `optics::critical_angle` exists. `Environment::Studio` is the fallback environment; `LayerOptions::glass`, bloom and blur exist. `anim::Spring`, `Smoothed`, `Hysteresis`, `Strobe` and `StrobeClock` cover the strip, the fan tip and the mirror fade. `Signals` gives `slip_deg` (80 ms smoothing), `yaw_rate`, `g_lat` and `throttle`; `FH6TelemetryData::wheels_in_puddle()` gives the puddle count. Beams and bands are `Shape::Polyline` and `Shape::Polygon` with `Gradient` paints (route a).
+- `KPR3`: yes. Reuse `common::shift` (`PodShape`, `PodStyle`, `draw_pod`, `LimiterCue`) for the 15-pod strip; `common::hero_gear::HeroGear` and `common::speed::TabularSpeed` for the numerals; `common::label` (`micro_label`, `logo_zone`) for labels and the logo or name zone; `common::gball::felt_force` for the light's swing; `review.rs` (`ReviewState`, `STATES`, the sequence) for the review set. Not used: `common::glass_plate` (legacy alpha slab glass, against the glass rule), `housing.rs` (frameless dash), `common::tyre_slip::TyreSlipQuad` (draws a different figure; read its slip thresholds only).
+- `KPR4` (planned): `tools/asset-forge/src/hero/` has what the bespoke Blender asset needs: `Scene` over `Frame::envelope(&frame::COCKPIT)`, `Part::extrude` with `mat::machined_alu()` or `mat::anodised(..)` for the slit jaws, and the rig's G-swing keys. Shared prebuilds: `assets/clusters/liquid_glass/studio_env.png` as the environment until the rain-night map exists; the shift LED caps `shift_led_32_off_*` / `_on_0` exist in `sim_input_trace/prebuild/sprites/` and `sim_pit_wall/prebuild/sprites/` if the board takes 32 px caps.
+- `KPR5`: no kit change is needed for the default build. Missing, and to be added by the build: (1) a dash-local table, built at load, of B-R split against prism turn phi, inverted to give phi from the wanted split (section 4.3); (2) a dash-local minimum-deviation incidence, asin(n sin(A/2)), one line next to `prism_deviation` (could join the kit with a test if a second dash needs it); (3) the mirror as a flipped re-draw of the beam, fan tip and strip pods with vertical glint capsules, because `LayerOptions::blur` is isotropic and the kit has no streak blur (route a); (4) only if the board takes N-SF11: a `Dispersion` constant for it, which first needs a row in `docs/specs/optics.md` §1 with the SCHOTT source and a test.
+- Findings: the manifest misses four Drive files; the ComfyUI wet-asphalt tile fails KPR8 and must not ship; the family spec `sci-fi.md` lists "chromatic prism plates (Shibuya)" as Phase 6 assets, which the glass rule forbids (the spectrum is computed).
+
+### 0.6 Sibling check (CATALOG "Tell it apart")
+
+- **LiquidGlass**: symmetric triptych, gear in a central dome lens, capsules left and right, rod and cabochons across the crown.
+- **VernierLoupe**: horizontal rail across the crown with a sliding round loupe; gear in a fixed round lens below.
+- **SapphireMystery**: a round mystery dial (floating hand, invisible disc), gear in a domed cabochon.
+- **DichroicLouvre**, **LumenEtch**, **ApertureNine**, **FibreOpticCorona**: all four put the gear at the centre inside an arc or ring that wraps round it (fins, etched arch, iris, fibre arc) with a strip above the apex. Those four share one skeleton; each is kept apart only by what the arc is made of.
+- **VisionSpatialGlass**: stacked panes at depth with a blade above. **VisionPetals**: a radial flower of petals.
+
+This dash shares no skeleton with any of them. It is the only asymmetric one and the only one whose layout is a line: slit on the left, beam rising into a triangular prism at X = 1920, fan leaving to the right. Its tach is a length on one side (the fan), not an arc round the gear, and its hero object is the only triangle in the set. The nearest is FibreOpticCorona (light radiating from the object that holds the gear); it stays apart because its fan is 96 fibres all round, counted by rpm, and this one is three bands on one side whose length is rpm and whose spread is slip. The crown pod strip is shared with most siblings and is not what identifies any of them.
+
+### 0.7 Board brief
+
+Local px from the cockpit anchor (1920, 1835), x right, y down. The catalog sets the cockpit envelope at 1440 × 560 from (1200, 1515) (CATALOG "Design boards"; CLUSTER_PROMPT step 2), so here x runs −720 to +720 and y −320 to +240. All geometry below is **Computed** from that and the numbers above; the sizes are proposals for the board.
+
+| Rank | Zone | Size and place (local px) | Notes |
+|---|---|---|---|
+| 1 | Shift strip | 15 pods 40 × 36 with 12 px gaps (768 × 36) at x −384..+384, y −316..−280 | Only this strobes: 10 Hz from the shift point, starting lit; a 2 Hz breath in reduced-flash mode. ≤42 px tall (family rule). |
+| 1 | Gear | Saira Condensed 800, cap 180, ink ≤116 px wide, centred x 0, cap top −90, baseline +90 | Sits on the prism's flat top, centred on the anchor; a black core (alpha 0.92) under it shaped as the flat top (the triangle inset 24 px from every face), cut off at y −110 so the beam inside the glass stays clear. Check: the glyph's top corners (±58, −90) sit 29.6 px from the faces. |
+| hero | Prism | Equilateral, side 420, point up: apex (0, −250), base y +114 from x −210 to +210 (height 363.7); bevel 16 | `OpticalGlass` on a `Shape::Polygon`, N-BK7. Corners sharp or a 4 px chamfer (6-point polygon). |
+| 3 | Beam | From the slit at (−600, +49), rising at 19.40° to the left face at (−63.5, −140); inside the glass level along y −140 to (+63.5, −140) | The minimum-deviation path of N-BK7 at 549 nm. Core 3 px (so bands can separate), halo 6 px, bloom 24 px at 0.12 (the family's neon light). Brightness 0.35 + 0.65 × throttle. Inside the glass drawn faint (scatter only). |
+| 3 | Fan | Leaves the right face at (+63.5, −140); G band falls 19.40° below level at grip, up to 34.2° at full slip; length 180 + 380 × rpm fraction | Tip at (+233, −80) at idle, (+592, +46) at the limiter with grip, (+527, +175) at the limiter at full slip. Bands start at the entry face, never at the exit face (photo 04). |
+| 3 | Rpm ruler | 1 px arc ticks centred on the exit point, radius 180 to 560, spanning 15° to 40° below level (blue leaves at 38.2° just before it goes out) | Arcs, so the fan's tip reads its rpm at any slip angle; ticks every 500 or 1000 rpm, at least 12 px apart; a long tick at the shift rpm; ≤20% luminance. |
+| hardware | Slit collimator | Blender sprite ≤160 × 56 centred about (−620, +52), its slit on the beam's line | The machined jaws the beam leaves from (photo 09: a slit makes lines). |
+| 2 | Speed | Saira Condensed 700, cap 104, three tabular cells (about 72 px each, 216 px), right edge x −340, cap from y −200 to −96; unit Titillium Web 600, 22 px, at x −330, y −120 | Above the beam, which passes 50 to 130 px below it. |
+| 4 | Tyre beams | Four mini prisms (side 24 px) with 48 px beams in a 2 × 2 footprint at (±70, +134) and (±70, +166) | Unglowing; each turns by its tyre's combined slip and splits by the same function. |
+| 5 | Wet-road mirror | 1400 × 56 at y +184..+240 | Only when puddle flags are set; fades in over 200 ms; vertical glint streaks of the beam, fan tip and pods. The prism leaves only 126 px under its base, so the mirror is shorter than the catalog's 120 px: the board chooses between this and a smaller prism with a smaller gear. |
+| 5 | Logo or name zone | 160 × 56 at x +540..+700, y −316..−260 | Brand logo, driver name or both (the logo zone rule); ≤20% luminance. |
+| — | Reflected ray (option) | From the entry point (−63.5, −140) at 100.6° from screen-right (up and a little left), stopping at y −270 | 5.9% of the beam at grip (exact Fresnel, n 1.5186 at 49.4°); photos 01, 02 and 08 all show it. |
+
+States to draw:
+- **Idle**: fan at 180 px, the three bands 1 to 3 px apart (white with faint coloured edges), beam at 35%, strip dark, mirror off.
+- **Mid cruise**: fan about half way, beam about 70%, prism at minimum deviation, strip part lit.
+- **Redline strobe**: fan tip on the shift tick in the shift colour, steady; strip strobing (draw the lit frame); slit option B (closing to a hairline) shown as an alternative.
+- **Drift braking**: prism turned toward grazing exit (phi about 19°): at a 400 px fan R to G 5.9 px, G to B 14.1 px, R to B 20.0 px, blue dimmed to 0.48 by Fresnel loss, beam dimmed by the brake, rear tyre beams split, mirror on with streaks.
+
+The glass rule, applied: the prism is clear `OpticalGlass` in N-BK7 (`Dispersion::CROWN_BK7`; the Sci-Fi family is not tied to sapphire, and optics.md §1 allows N-BK7 for any cluster). No frost, no flat tint, no painted rim, no fresnel band, no neon tubes on the glass. Its edges show only where the bevel mirrors the environment (the Liquid Glass studio, later the rain-night map). Colour comes only from dispersion (the fan, computed with `prism_deviation` per channel), from light under the glass (the gear, the beam) and from absorption, which for N-BK7 over 420 px is too small to see. The family's "80–120 ms RGB split" glitch exists here only as the prism's own event: the spin-out blackout.
+
+### 0.8 What the build thread can skip
+
+- Step 1's web research and source checks: done above; only the items of 0.2 stay open.
+- Fetching and viewing reference photos: 13 are in `D:\FH6\dashes\shibuya_chromatic_prisma\references\` with `SOURCES.md`.
+- Re-deriving the optics: every value in sections 4.2 to 4.4 and in 0.1 was re-run independently on 2026-12-01; the unit-test list of 4.6 stands (use 0.709 for the F to C spread and 0.478 for blue transmission at phi = 19 if it is tested).
+- The glyph-fit and layout geometry: 0.7 gives a fitted layout; the board refines it instead of starting from the brief's 280 px prism.
+- The five-golden inspection and the pre-Penpot reuse gate (KPR1 to KPR5): done in 0.4 and 0.5. The build still runs KPR at the pre-cloud step (its recipe) and at the closing review.
+- The research-level sibling check: done in 0.6. The visual `sheet` comparison at the direction check is still required.
+
+The build cannot skip: the Penpot board, the bespoke ComfyUI panorama and Blender assets (section 8), the code, the direction check, the visual reviews, the closing review and the six-lead panel.
+
 ## 1. The real display or benchmark
 
 **The benchmark: a photograph of a flint-glass prism dispersing a mercury-vapour lamp on black** (Wikimedia Commons, "Light dispersion of a mercury-vapor lamp with a flint glass prism IPNr°0125.jpg", photo taken 18 June 2009, CC BY-SA 3.0 AT, 2309 x 2818 px). **Cited**: [Commons file page](https://commons.wikimedia.org/wiki/File:Light_dispersion_of_a_mercury-vapor_lamp_with_a_flint_glass_prism_IPNr%C2%B00125.jpg). It is used on the English Wikipedia pages "Dispersive prism", "Visible spectrum" and "Spectroscopy" (same page, file usage list).
@@ -14,18 +118,18 @@ What makes the benchmark recognisable (to be confirmed against the photo at step
 
 | # | Feature | Label |
 |---|---|---|
-| B1 | A clear triangular block of flint glass on black, readable only by its edges and faces catching light (dark-field), with no frame or painted outline. | Our reading of the photo; optics.md section 7 cites dark-field lighting [S21] |
-| B2 | Discrete coloured lines, not a continuous band: low-pressure mercury emits at 404.7, 435.8, 546.1 and 578.2 nm in the visible. | **Cited**, [RP Photonics, mercury vapour lamps](https://www.rp-photonics.com/mercury_vapor_lamps.html) |
+| B1 | A clear triangular block of flint glass on black, with no frame or painted outline. (corrected 2026-12-01) In photo 01 the faces are lit grey by scatter (bright-field); photo 02 is close to dark-field (the block reads by its edges and chips); photo 08 (white light) is the clearest dark-field glass: bright edges and internal reflections on black faces. | Our reading of the photos, checked by eye 2026-12-01; optics.md section 7 cites dark-field lighting [S21] |
+| B2 | (corrected 2026-12-01) The photos show broad overlapping bands (violet-blue, green, yellow, orange) with no black between them, because no slit narrows the beam. Separate lines with black between need a slit (photo 09, bottom panel). Low-pressure mercury emits at 404.7, 435.8, 546.1 and 578.2 nm in the visible (578 nm in Wikipedia's table). | Photos: our reading 2026-12-01. Lines: **Cited** 2026-11-28, [RP Photonics, mercury vapour lamps](https://www.rp-photonics.com/mercury_vapor_lamps.html) (refused an automated read on 2026-12-01); [Mercury-vapor lamp](https://en.wikipedia.org/wiki/Mercury-vapor_lamp) read 2026-12-01 |
 | B3 | Blue and violet are turned most, red least, so the order of the lines is fixed by physics. | **Cited**, [Dispersive prism](https://en.wikipedia.org/wiki/Dispersive_prism) |
 | B4 | The spread is a few degrees, not a fan of 30 degrees: through N-SF11 at 60 degrees, set for minimum deviation at 546.1 nm, the lines leave at 74.741, 71.955, 67.263 and 66.534 degrees (404.7 to 578.2 nm), so green to yellow is only 0.73 degrees apart. | **Computed** (Sellmeier of N-SF11, section 4) |
 | B5 | Most dispersing prisms are equilateral, and flint is used for strong visible dispersion. | **Cited**, [Dispersive prism](https://en.wikipedia.org/wiki/Dispersive_prism); [Edmund Optics 50 mm N-SF11 equilateral prism](https://www.edmundoptics.com/p/50mm-n-sf11-uncoated-equilateral-prism/9863/) (product exists) |
 
 Mood references kept from the brief, not the benchmark:
-- **Shibuya on a wet night.** Commons holds CC BY 2.0 photographs of the Shibuya crossing "during a rainy evening with many umbrellas and reflections on the ground" (**Cited**, [Tokyo (16230379595).jpg](https://commons.wikimedia.org/wiki/File:Tokyo_%2816230379595%29.jpg)). What they show (our reading, step 1 confirms on the photos): signs mirrored in the road as long vertical streaks, not as sharp images. Section 4.4 gives the physics.
+- **Shibuya on a wet night.** Commons holds CC BY 2.0 photographs of the Shibuya crossing "during a rainy evening with many umbrellas and reflections on the ground" (**Cited**, [Tokyo (16230379595).jpg](https://commons.wikimedia.org/wiki/File:Tokyo_%2816230379595%29.jpg)). What they show (our reading, step 1 confirms on the photos): signs mirrored in the road as long vertical streaks, not as sharp images. (confirmed by eye 2026-12-01 on photos 11 and 12; photo 13 is dusk, not full night.) Section 4.4 gives the physics.
 - **Blade Runner 2049 screens (Territory Studio).** The director's words for the look were "abstract, organic, optical, physical"; the studio brought "optical lenses, old school projections, microfiche" into the studio, and its morgue screen has stages that "shunt across physically as optical lenses", built as "looping and holding states triggered on set" (**Cited**, [vfxblog, 2017](https://vfxblog.com/2017/11/08/a-visual-journey-through-the-screen-graphics-of-blade-runner-2049/)). The catalog's phrase "degradation as register" was not found in that source; the source speaks of "degradation of all everything mechanical" as the look reference. Step 1 should quote the source, not the phrase.
 - **Cyberpunk 2077's glitch as event.** Only search titles were found (a GDC talk "User Interface in Cyberpunk 2077", [gdcvault](https://gdcvault.com/play/1034160/User-Interface-in-Cyberpunk-2077)). Unconfirmed; the Sci-Fi family spec already holds the rule (glitch and aberration only as events).
 
-**A better target?** None found. A prism spectroscope (collimator, prism, telescope; [Commons "Simple spectroscope.jpg"](https://commons.wikimedia.org/wiki/File:Simple_spectroscope.jpg)) is the same bench with a slit and a scale. Our reading: borrow its slit and scale (section 5) and keep the mercury-lamp photograph as the benchmark.
+**A better target?** None found. (corrected 2026-12-01) [Commons "Simple spectroscope.jpg"](https://commons.wikimedia.org/wiki/File:Simple_spectroscope.jpg) is "a slit in cardboard and a prism", with no collimator lens or telescope; its bottom panel shows a compact fluorescent lamp behind the slit giving separate red, green, blue and violet lines. Our reading: borrow its slit and a scale (section 5), keep the mercury-lamp photographs as the benchmark (photo 02 for the fan), and take photo 08 for the glass body.
 
 ## 2. Reference photos
 
@@ -35,18 +139,18 @@ Mood references kept from the brief, not the benchmark:
 | 2 | Same lamp and flint prism, second photograph | https://upload.wikimedia.org/wikipedia/commons/a/a4/Light_dispersion_of_a_mercury-vapor_lamp_with_a_flint_glass_prism_PNr%C2%B00124.jpg | [file page](https://commons.wikimedia.org/wiki/File:Light_dispersion_of_a_mercury-vapor_lamp_with_a_flint_glass_prism_PNr%C2%B00124.jpg) |
 | 3 | Same lamp through an Amici direct-vision prism (lines with no net turn) | https://upload.wikimedia.org/wikipedia/commons/4/44/Light_dispersion_of_a_mercury-vapor_lamp_with_an_Amici_direct-vision_prism_PNr%C2%B00122.jpg | [file page](https://commons.wikimedia.org/wiki/File:Light_dispersion_of_a_mercury-vapor_lamp_with_an_Amici_direct-vision_prism_PNr%C2%B00122.jpg) |
 | 4 | Counter-example: render that splits only at the exit face (flagged on Commons) | https://upload.wikimedia.org/wikipedia/commons/0/0b/Dispersive_Prism_Illustration_by_Spigget.jpg | [file page](https://commons.wikimedia.org/wiki/File:Dispersive_Prism_Illustration_by_Spigget.jpg) |
-| 5 | Newton's experimentum crucis, photographed (two prisms) | https://upload.wikimedia.org/wikipedia/commons/a/a7/Newton%27s_Experimentum_Crucis_%28Grusche_2015%29.jpg | [file page](https://commons.wikimedia.org/wiki/File:Newton%27s_Experimentum_Crucis_%28Grusche_2015%29.jpg) |
+| 5 | Newton's experimentum crucis: an acrylic painting (2015), not a photograph of the experiment (corrected 2026-12-01) | https://upload.wikimedia.org/wikipedia/commons/a/a7/Newton%27s_Experimentum_Crucis_%28Grusche_2015%29.jpg | [file page](https://commons.wikimedia.org/wiki/File:Newton%27s_Experimentum_Crucis_%28Grusche_2015%29.jpg) |
 | 6 | Recombination of a spectrum into white (engraving) | https://upload.wikimedia.org/wikipedia/commons/7/7e/Recombination_of_spectrum_from_white_light_Wellcome_M0010895.jpg | [file page](https://commons.wikimedia.org/wiki/File:Recombination_of_spectrum_from_white_light_Wellcome_M0010895.jpg) |
-| 7 | High- and low-dispersion prisms compared | https://upload.wikimedia.org/wikipedia/commons/e/ef/Prisms_with_high_and_low_dispersion.png | [file page](https://commons.wikimedia.org/wiki/File:Prisms_with_high_and_low_dispersion.png) |
+| 7 | High- and low-dispersion prisms compared (a POV-Ray render, corrected 2026-12-01) | https://upload.wikimedia.org/wikipedia/commons/e/ef/Prisms_with_high_and_low_dispersion.png | [file page](https://commons.wikimedia.org/wiki/File:Prisms_with_high_and_low_dispersion.png) |
 | 8 | Real prism photo, flat spectrum | https://upload.wikimedia.org/wikipedia/commons/f/fa/Prism_flat_rainbow_%28cropped%29.jpg | [file page](https://commons.wikimedia.org/wiki/File:Prism_flat_rainbow_%28cropped%29.jpg) |
-| 9 | Prism spectroscope (collimator, prism, telescope) | https://upload.wikimedia.org/wikipedia/commons/1/1a/Simple_spectroscope.jpg | [file page](https://commons.wikimedia.org/wiki/File:Simple_spectroscope.jpg) |
+| 9 | A cardboard slit and a prism; continuous spectrum from a bulb, separate lines from a compact fluorescent lamp (corrected 2026-12-01: no collimator or telescope) | https://upload.wikimedia.org/wikipedia/commons/1/1a/Simple_spectroscope.jpg | [file page](https://commons.wikimedia.org/wiki/File:Simple_spectroscope.jpg) |
 | 10 | Fraunhofer's prisms (museum objects) | https://upload.wikimedia.org/wikipedia/commons/1/14/Fraunhofer_prisms.jpg | [file page](https://commons.wikimedia.org/wiki/File:Fraunhofer_prisms.jpg) |
 | 11 | Shibuya crossing, rainy evening, reflections on the ground | https://upload.wikimedia.org/wikipedia/commons/5/5f/Tokyo_%2816230379595%29.jpg | [file page](https://commons.wikimedia.org/wiki/File:Tokyo_%2816230379595%29.jpg) |
 | 12 | Shibuya crossing in the rain with umbrellas | https://upload.wikimedia.org/wikipedia/commons/9/9f/Tokyo_%2816204487106%29.jpg | [file page](https://commons.wikimedia.org/wiki/File:Tokyo_%2816204487106%29.jpg) |
 | 13 | Shibuya crossing at night (its uploader titled it "Blade Runner") | https://upload.wikimedia.org/wikipedia/commons/3/33/Shibuya_Crossing_at_night_%2814738088849%29.jpg | [file page](https://commons.wikimedia.org/wiki/File:Shibuya_Crossing_at_night_%2814738088849%29.jpg) |
 | 14 | Blade Runner 2049 morgue and baseline screens (optical lenses, stepped states) | page figures only | [vfxblog](https://vfxblog.com/2017/11/08/a-visual-journey-through-the-screen-graphics-of-blade-runner-2049/) |
 
-Image URLs 2 to 13 follow Commons' MD5 path rule from the file name; only URL 1 was opened. Drive `references` folder (holds `SOURCES.md`; the PC fetches the images): https://drive.google.com/drive/folders/15PdjRJh_S_yZcEPAeHsAzQnvt-otvVoi
+Image URLs 2 to 13 follow Commons' MD5 path rule from the file name; only URL 1 was opened. (corrected 2026-12-01) All 13 URLs resolve to the Commons originals; the files are in `D:\FH6\dashes\shibuya_chromatic_prisma\references\` with `SOURCES.md` (licences and what each shows, section 0.3). Drive `references` folder (holds `SOURCES.md`; the PC fetches the images): https://drive.google.com/drive/folders/15PdjRJh_S_yZcEPAeHsAzQnvt-otvVoi
 
 ## 3. How the real thing behaves, with motion notes
 
@@ -75,7 +179,7 @@ Deviation of a prism of apex A for a ray meeting its first face at theta1 (optic
 
 delta = theta1 + theta2 - A, with sin theta1 = n sin theta1', theta2' = A - theta1', sin theta2 = n sin theta2'.
 
-Minimum deviation (symmetric passage): n = sin((A + delta) / 2) / sin(A / 2). Angular dispersion there: d delta / d n = 2 sin(A/2) / sqrt(1 - n^2 sin^2(A/2)) (Born and Wolf, via [Dispersive prism](https://en.wikipedia.org/wiki/Dispersive_prism); the formula is the derivative of the line above, checked numerically below).
+Minimum deviation (symmetric passage): n = sin((A + delta) / 2) / sin(A / 2). Angular dispersion there: d delta / d n = 2 sin(A/2) / sqrt(1 - n^2 sin^2(A/2)) (the formula is the derivative of the line above, checked numerically below). (corrected 2026-12-01) [Dispersive prism](https://en.wikipedia.org/wiki/Dispersive_prism) gives only the thick-prism deviation and its thin-prism limit today and attributes no formula to Born and Wolf, so this line is **Computed**, not Cited: it gives 0.724° for N-BK7 against the exact 0.726°.
 
 Glasses (Sellmeier, lambda in micrometres):
 
@@ -112,12 +216,12 @@ Our reading of the instrument: the white beam is fixed, rising into the left fac
 |---|---|---|---|---|---|
 | 0 | 49.40 | 38.565, 38.803, 39.291 | -19.40 | 1.7, 3.4, 5.1 | 0.88 |
 | 10 | 39.40 | 40.420, 40.726, 41.361 | -21.32 | 2.1, 4.4, 6.6 | 0.86 |
-| 15 | 34.40 | 43.743, 44.156, 45.027 | -24.75 | 2.9, 6.1, 9.0 | about 0.79 |
-| 18 | 31.40 | 47.881, 48.505, 49.885 | -29.10 | 4.4, 9.6, 14.0 | about 0.6 |
-| 19 | 30.40 | 50.282, 51.126, 53.147 | -31.72 | 5.9, 14.1, 20.0 | about 0.5 |
-| 19.6 | 29.80 | 52.425, 53.627, 57.597 | -34.23 | 8.4, 27.7, 36.1 | under 0.3 |
+| 15 | 34.40 | 43.743, 44.156, 45.027 | -24.75 | 2.9, 6.1, 9.0 | 0.779 (corrected 2026-12-01) |
+| 18 | 31.40 | 47.881, 48.505, 49.885 | -29.10 | 4.4, 9.6, 14.0 | 0.627 (corrected 2026-12-01) |
+| 19 | 30.40 | 50.282, 51.126, 53.147 | -31.72 | 5.9, 14.1, 20.0 | 0.478 (corrected 2026-12-01) |
+| 19.6 | 29.80 | 52.425, 53.627, 57.597 | -34.23 | 8.4, 27.7, 36.1 | 0.188 (corrected 2026-12-01) |
 
-**Computed** (N-BK7; transmission is the product of the exact Fresnel transmission at both faces, optics.md section 3; the 0.6 and 0.5 rows are read between computed points at theta1 = 31 and 30.5). Total internal reflection at the second face starts at phi = 19.661 (blue), 20.079 (green) and 20.283 (red). The other turning direction narrows the spread (0.630 degrees at phi = -20), so the instrument should turn the prism by the size of the slip, not its sign.
+**Computed** (N-BK7; transmission is the product of the exact Fresnel transmission at both faces, optics.md section 3; the 0.6 and 0.5 rows were read between computed points at theta1 = 31 and 30.5; (corrected 2026-12-01) every row is now computed at its own theta1: 0.883, 0.853, 0.779, 0.627, 0.478, 0.188). Total internal reflection at the second face starts at phi = 19.661 (blue), 20.079 (green) and 20.283 (red). The other turning direction narrows the spread (0.630 degrees at phi = -20), so the instrument should turn the prism by the size of the slip, not its sign.
 
 What this gives the brief, all exact:
 - **"Coincident with grip"** is nearly true, not exactly: at minimum deviation the three bands sit 1.7 and 3.4 px apart at the tip of a 400 px fan, inside a 6 px band core, so they read as one white ray with faint coloured edges. A prism is never free of dispersion. If the board wants exactly one white ray, see departure 2.
@@ -158,12 +262,12 @@ The beam runs in the screen plane through a triangular block of glass seen from 
 | Speed above the beam | `speed` | verified | km/h or mph by the user's unit |
 | Beam brightness | `throttle` | verified | luminance 0.35 + 0.65 x throttle (proposal); brake may close the slit to 60% |
 | Prism turn phi | body slip beta = atan2(v_x, v_z) from `velocity` | derived from verified fields | phi from the target-split table of 4.3, gated by speed (already in `car_slip_angle_rad`) |
-| Prism turn, extra lead | `yaw_rate` | decoded, offset confirmed at check C | optional: add k x yaw rate x sign agreement; fallback a_lat / V |
-| "Grip" gate | rear `tyre_slip` (normalised: 0 grip, above 1 loss of grip) | decoded, offset confirmed at check C | phi forced to 0 while both rear values are below 1; fallback |beta| < 2 degrees |
-| Four tyre beams | `tyre_combined_slip` x4 (normalised) | decoded, offset confirmed at check C | each a small prism of the same function, turned by clamp((|s| - 0.5) / 1.0) x 19.6 degrees; fallback: rears from beta, fronts from steer against yaw |
-| Mirror strength | `puddle` x4 (flags) | decoded, offset confirmed at check C | count / 4, eased 200 ms |
-| Mirror ripple | `surface_rumble` x4 | decoded, offset confirmed at check C | streak length, MODEL; fallback: none (mirror stays still) |
-| Kerb ripple in the mirror | `rumble_strip` x4 | decoded, offset confirmed at check C | short ring per flagged wheel (idea, section 5 list) |
+| Prism turn, extra lead | `yaw_rate` | decoded at the documented offset; unconfirmed until real-game check C (golden packets hold 0) (corrected 2026-12-01) | optional: add k x yaw rate x sign agreement; fallback a_lat / V |
+| "Grip" gate | rear `tyre_slip` (normalised: 0 grip, above 1 loss of grip) | decoded at the documented offset; unconfirmed until real-game check C (golden packets hold 0) (corrected 2026-12-01) | phi forced to 0 while both rear values are below 1; fallback |beta| < 2 degrees |
+| Four tyre beams | `tyre_combined_slip` x4 (normalised) | decoded at the documented offset; unconfirmed until real-game check C (golden packets hold 0) (corrected 2026-12-01) | each a small prism of the same function, turned by clamp((|s| - 0.5) / 1.0) x 19.6 degrees; fallback: rears from beta, fronts from steer against yaw |
+| Mirror strength | `puddle` x4 (flags) | decoded at the documented offset; unconfirmed until real-game check C (golden packets hold 0) (corrected 2026-12-01) | count / 4, eased 200 ms |
+| Mirror ripple | `surface_rumble` x4 | decoded at the documented offset; unconfirmed until real-game check C (golden packets hold 0) (corrected 2026-12-01) | streak length, MODEL; fallback: none (mirror stays still) |
+| Kerb ripple in the mirror | `rumble_strip` x4 | decoded at the documented offset; unconfirmed until real-game check C (golden packets hold 0) (corrected 2026-12-01) | short ring per flagged wheel (idea, section 5 list) |
 | Key light azimuth | `g_lat` | verified | optics.md section 7: -135 + 25 x clamp(g / 1.5) degrees |
 | Glass lean | `g_lat`, `g_long` | verified | 6 degrees per g (`tiltDegPerG`) |
 
@@ -202,7 +306,7 @@ Limiter and shift (only the strip strobes, 10 Hz at 50% duty, 2 Hz breath in gen
 - **B. The slit narrows.** Above the shift rpm the slit closes to a hairline over 120 ms, so the beam and fan thin to a single bright line (steady, no flash), and reopen on the upshift. Exact in spirit: a narrower slit is a sharper spectrum.
 
 Gear change:
-- **A. Experimentum crucis (recommended).** For 120 ms a second, inverted prism image slides behind the first and the three bands recombine into one white ray (Newton's recombination, references 5 and 6), then it slides away and the fan reopens at the new rpm. The new glyph appears under the flat top at the moment of white.
+- **A. Recombination (recommended; renamed, corrected 2026-12-01: the experimentum crucis of reference 5 sends one colour through a second prism and shows it is not split again; recombining the colours into white is the figure of reference 6).** For 120 ms a second, inverted prism image slides behind the first and the three bands recombine into one white ray (Newton's recombination, reference 6), then it slides away and the fan reopens at the new rpm. The new glyph appears under the flat top at the moment of white.
 - **B. Shutter.** The beam is cut for 60 ms at the slit and comes back; the fan relights from the entry face outwards.
 - **C. Lensed entry.** The new digit enters from under the bevel and the contact model bends it as it crosses onto the flat top (optics.md section 4), never split by colour.
 
@@ -210,7 +314,7 @@ Drift event: **the spin-out blackout** (4.3). Above a body slip of about 40 degr
 
 ## 8. What it needs from the 4K library
 
-Pre-built for this dash (PR #18, `kits.rs` and `assets/clusters/shibuya_chromatic_prisma/prebuild/manifest.json` on branch `claude/project-thread-ib67x9`): one computed map, `wet_asphalt_ripple` (WetAsphalt, seed 260001, 4096 x 4096 master: Worley stones of 16 px with tones 0.040 to 0.060, height 35% stones plus 65% shallow 260 px ripples; colour, height and normal). It is the street grain under the mirror's streaks. Kit note: "The prism dispersion is the dash's optics; this is only the wet street grain."
+Pre-built for this dash (PR #18, `kits.rs` and `assets/clusters/shibuya_chromatic_prisma/prebuild/manifest.json` on branch `claude/project-thread-ib67x9`): one computed map, `wet_asphalt_ripple` (WetAsphalt, seed 260001, 4096 x 4096 master: Worley stones of 16 px with tones 0.040 to 0.060, height 35% stones plus 65% shallow 260 px ripples; colour, height and normal). It is the street grain under the mirror's streaks. Kit note: "The prism dispersion is the dash's optics; this is only the wet street grain." (corrected 2026-12-01) The Drive `prebuild` folder also holds `rain_streaks_master.png` (384 × 512) and `water_beads_master.png` (256 × 256), which the manifest does not list, and Drive `comfyui/hero_wet_asphalt_ripple_seam_00001_.png` (4096²), which fails the 1:1 check (a hard wrap seam, invented pebbles and hatched grids) and must not ship; see section 0.5.
 
 Shared parts it can reuse: the Liquid Glass studio (`assets/clusters/liquid_glass/studio_env.png`, octahedral, cleared within 44 degrees of the viewer) for what the prism's bevel mirrors; the Saira Condensed TTFs in `assets/fonts/saira-condensed/` (the kit builds MSDF glyphs at load, so no atlas is needed); the shared `shift_led_32_off` / `_on` caps from SimInputTrace's kit if the board accepts 32 px caps in 36 px pods.
 
@@ -226,13 +330,13 @@ The prism, the beam, the bands and the mirror are computed and are not gaps.
 ## 9. Departures and open questions for the board
 
 1. **The brief's glass words break the glass rule.** "Tint alpha 44", "1 px rim", "fresnel band" and "neon-tube edges" are all ruled out (CATALOG, glass rule; category note: neon "never as tubes on the glass"). The prism is clear `OpticalGlass` in N-BK7; its edges are drawn by the profile normal and the environment.
-2. **One white ray at grip.** A prism always disperses (4.3). Options: (a) accept the 5 px fringe at grip (recommended, exact); (b) a recombining second prism behind the first that slides away with slip, exact zero split at grip (experimentum crucis); (c) a variable-angle liquid wedge whose apex goes from 0 at grip to 60 degrees in a drift (the principle of Canon's Vari-Angle Prism stabiliser; unconfirmed, step 1 reads a source such as the [TV Technology article](https://www.tvtechnology.com/news/camera-lens-image-stabilization-part-2)).
+2. **One white ray at grip.** A prism always disperses (4.3). Options: (a) accept the 5 px fringe at grip (recommended, exact); (b) a recombining second prism behind the first that slides away with slip, exact zero split at grip (recombination, reference 6; corrected 2026-12-01, not the experimentum crucis); (c) a variable-angle liquid wedge whose apex goes from 0 at grip to 60 degrees in a drift (the principle of Canon's Vari-Angle Prism stabiliser). (corrected 2026-12-01) The principle is now **Cited**: two flat glass plates joined by a bellows with a high-index liquid sealed between them, tilted by actuators to set the prism angle ([TV Technology, 2011](https://www.tvtechnology.com/news/camera-lens-image-stabilization-part-2)); parallel plates deviate nothing ([US5781339](https://patents.google.com/patent/US5781339)), so the split is exactly 0 at grip. No source gives the range; a 60° apex is our extrapolation, far beyond a stabiliser.
 3. **"yaw x 6 + beta x 18 px" becomes a prism angle.** optics.md section 10 forbids made-up channel offsets; slip turns the prism and the pixels follow.
 4. **"Rear TireSlipAngle" is normalised in FH6** (0 grip, above 1 loss of grip), not an angle. Use it as the grip gate; beta is the angle.
 5. **"WheelInPuddleDepth" is a flag.** Mirror opacity steps by wheels in puddle.
 6. **Band colours.** The brief puts the bands in primary, secondary and accent. The maths row says the split is "the deviation at the three channel wavelengths". Recommended: bands are the R, G, B components of the beam's colour (exact); alternative: tint each channel band with a palette role in the order of deviation. The R band versus "warning red is never used" needs a decision.
 7. **Glass choice.** N-BK7 (in the kit) recommended; N-SF11 only as an optional mode after it is added to optics.md.
-8. **Geometry check.** A 280 px equilateral prism is 242.5 px tall; the fan falls at 19.4 degrees at grip and about 34 degrees at full slip, so a 400 px fan drops 133 to 225 px. The board checks this fits the 1440 x 560 cockpit envelope from (1200, 1515) with the strip at the crown.
+8. **Geometry check.** A 280 px equilateral prism is 242.5 px tall; the fan falls at 19.4 degrees at grip and about 34 degrees at full slip, so a 400 px fan drops 133 to 225 px. The board checks this fits the 1440 x 560 cockpit envelope from (1200, 1515) with the strip at the crown. (corrected 2026-12-01) A 280 px prism cannot hold the brief's cap-180 gear: measured from the Saira Condensed ExtraBold TTF, the widest glyph ("4") is 0.642 cap wide, and kept 24 px from every face the gear needs a side of at least 407 px; 280 px holds cap 109 at most. Section 0.7 lays out a 420 px prism (apex at y −250, base at +114 from the anchor) that fits the envelope with the strip, the beam, the fan and a 56 px mirror.
 
 ## 10. Sources
 

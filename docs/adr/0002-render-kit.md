@@ -55,7 +55,7 @@ pub trait Cluster {
 `fh6-kit` depends on `wgpu` (re-exported), not on `fh6-gpu`: the host passes a device and queue. Natively `fh6-gpu` provides them (DX12 + DirectComposition); in the browser `tools/web-preview` requests a WebGPU adapter. Readback helpers (`fh6_kit::testing`) are native-only.
 
 ### 7. One upload per frame
-Instances, paints, clips, polyline points, per-segment globals and post-pass parameters are packed into one CPU staging vector and written with a single `Queue::write_buffer` into one GPU buffer; regions are bound with dynamic offsets. This replaces Phase 4's per-buffer uploads (ADR 0001 action 6). A persistent mapped ring was considered and not needed: one write per frame costs microseconds at cluster sizes.
+Instances, paints, clips, polyline points, ribbon nodes, per-segment globals and post-pass parameters are packed into one CPU staging vector and written with a single `Queue::write_buffer` into one GPU buffer; regions are bound with dynamic offsets. This replaces Phase 4's per-buffer uploads (ADR 0001 action 6). A persistent mapped ring was considered and not needed: one write per frame costs microseconds at cluster sizes.
 
 ## Options considered
 | Option | Why not |

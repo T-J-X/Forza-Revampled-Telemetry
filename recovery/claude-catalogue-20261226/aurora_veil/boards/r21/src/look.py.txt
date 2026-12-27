@@ -1,0 +1,12 @@
+# Runs the Blender look tests listed in look.json (read when the lock is granted, so it can be edited while queued), then the ComfyUI sky look test.
+import json, subprocess, time, os, sys, urllib.request
+B=os.path.expandvars(r'%USERPROFILE%\Documents\Dash_Tools\blender-5.3.0-windows-x64\blender.exe')
+here=os.path.dirname(os.path.abspath(__file__)); jobs=json.load(open(os.path.join(here,'look.json')))
+try: urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8188/free',b'{"unload_models":true,"free_memory":true}',{'Content-Type':'application/json'}),timeout=20).read()
+except Exception as e: print('free:',e)
+for j in jobs:
+    t=time.time(); out=os.path.join(here,j['out']); os.makedirs(out,exist_ok=True)
+    r=subprocess.run([B,'-b','--factory-startup','-P',os.path.join(here,j.get('script','massif.py')),'--']+[os.path.join(here,j['src']),out]+[str(v) for v in j['args']],capture_output=True,text=True)
+    open(os.path.join(out,'log.txt'),'w',encoding='utf8').write(r.stdout+r.stderr)
+    print(j['out'],'exit',r.returncode,round(time.time()-t,1),'s'); print('\n'.join(l for l in (r.stdout+r.stderr).splitlines() if '[massif]' in l or 'Error' in l or 'Traceback' in l),flush=True)
+if os.path.exists(os.path.join(here,'sky.go')): r=subprocess.run([sys.executable,os.path.join(here,'sky.py')],capture_output=True,text=True); print(r.stdout+r.stderr[-1500:],flush=True)

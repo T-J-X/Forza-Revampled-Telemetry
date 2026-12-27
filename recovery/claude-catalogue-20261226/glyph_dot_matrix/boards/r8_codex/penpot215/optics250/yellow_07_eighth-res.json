@@ -1,0 +1,17 @@
+{
+  "result": {
+    "id": "270fe0da-cd70-80ca-8009-23ba5be9afd3",
+    "n": 11,
+    "name": "Glyph R8 · Yellow · 07 Eighth",
+    "x": 0,
+    "y": 36360,
+    "changed": [
+      "01   Boost",
+      "03   Power and torque key",
+      "08   Drive wheels",
+      "10   Brake row",
+      "11   Printed scale"
+    ]
+  },
+  "log": ""
+}

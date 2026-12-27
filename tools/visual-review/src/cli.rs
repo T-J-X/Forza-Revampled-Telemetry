@@ -35,13 +35,41 @@ pub struct Ctx {
     pub straight: bool,
 }
 
+/// The environment variable that names the repo checkout to read tokens and fonts from.
+pub const REPO_ENV: &str = "FH6_REPO";
+
+/// Whether `dir` is a checkout of this repo (it holds the tokens and the font pack).
+fn is_repo(dir: &Path) -> bool {
+    dir.join("data").join("design_tokens.json").is_file() && dir.join("assets").join("fonts").is_dir()
+}
+
+/// The checkout the tool reads its tokens and fonts from: `FH6_REPO` when it names one, else the
+/// nearest folder at or above `cwd` that is one (so the shared copy in `Dash_Tools\bin` works
+/// from any checkout's root or sub-folder), else the checkout this binary was built from.
+pub fn repo_root(env: Option<PathBuf>, cwd: Option<&Path>) -> PathBuf {
+    if let Some(r) = env {
+        if is_repo(&r) {
+            return r;
+        }
+        warn!(
+            "warning: {REPO_ENV}={} holds no data/design_tokens.json and assets/fonts; ignored",
+            r.display()
+        );
+    }
+    if let Some(found) = cwd.and_then(|c| c.ancestors().find(|a| is_repo(a))) {
+        return found.to_path_buf();
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+}
+
 impl Ctx {
-    /// The repo this binary was built from.
+    /// The repo checkout [`repo_root`] finds.
     ///
     /// # Errors
     /// When the tokens cannot be read.
     pub fn new(straight: bool) -> Result<Self> {
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let cwd = std::env::current_dir().ok();
+        let root = repo_root(std::env::var_os(REPO_ENV).map(PathBuf::from), cwd.as_deref());
         let tokens = Tokens::load(&root)?;
         let at_root = match (
             std::env::current_dir().and_then(std::fs::canonicalize),
@@ -355,6 +383,37 @@ mod tests {
 
     fn ctx() -> Ctx {
         Ctx::new(false).expect("tokens")
+    }
+
+    #[test]
+    fn the_repo_is_found_from_the_env_then_the_cwd_then_the_build() {
+        let tmp = std::env::temp_dir().join(format!("vr-repo-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let fake = tmp.join("checkout");
+        std::fs::create_dir_all(fake.join("data")).expect("data");
+        std::fs::create_dir_all(fake.join("assets").join("fonts")).expect("fonts");
+        std::fs::write(fake.join("data").join("design_tokens.json"), "{}").expect("tokens");
+        let deep = fake.join("tools").join("x");
+        std::fs::create_dir_all(&deep).expect("deep");
+        let elsewhere = tmp.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).expect("elsewhere");
+        let built = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+
+        assert_eq!(repo_root(Some(fake.clone()), Some(&elsewhere)), fake, "FH6_REPO wins");
+        assert_eq!(repo_root(None, Some(&deep)), fake, "found above the current folder");
+        assert_eq!(repo_root(None, Some(&fake)), fake, "the current folder itself");
+        assert_eq!(
+            repo_root(Some(elsewhere.clone()), Some(&deep)),
+            fake,
+            "a bad FH6_REPO is ignored"
+        );
+        assert_eq!(
+            repo_root(None, Some(&elsewhere)),
+            built,
+            "else the checkout it was built from"
+        );
+        assert_eq!(repo_root(None, None), built);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]

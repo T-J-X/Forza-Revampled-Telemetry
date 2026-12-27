@@ -1,0 +1,25 @@
+{
+  "finish": "rose_gold",
+  "replayed_from": "job6/a_final",
+  "samples": 128,
+  "size": [
+    5760,
+    2240
+  ],
+  "camera": "ORTHO",
+  "device": "GPU",
+  "objects": 232,
+  "materials": 34,
+  "exposure": -3.0,
+  "display": "Standard",
+  "embedded": {
+    "scales-fr.png": "973f417977b2ee5592c6a137d600749d9c69aa0b8d79e2e268db8c9fb8a5138d",
+    "studio.exr": "c36c7fd390b2cdf8693360cf3662cb1d710c95fa799d9f822f42997167839b56"
+  },
+  "hashes": {
+    "a_final.json": "dddf154289c4f4afda8da48cf568d60f3d30c7052b545edc0e84a62ab91c07b3",
+    "a_final.exr": "7803714c7d82caa9b9c53f423294a1cb15912f6551a40bd90ff7ea326a86fd12",
+    "rose_gold-5760.png": "55f541d6f05428db11ce2db8474aeb708d0584bb8b15a3d0f591e790745e6a27",
+    "rose_gold.blend": "e24ac7378696a3fef0e3835cdce23f932e624f86fd52ea390ef4620b79d851d2"
+  }
+}

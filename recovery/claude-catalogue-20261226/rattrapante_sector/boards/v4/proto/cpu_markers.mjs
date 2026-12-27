@@ -1,0 +1,7 @@
+// Stand-in masters for the gold markers from the processor, in Blender's format, so the board can be laid out while the card is busy. node cpu_markers.mjs <out dir>
+import * as L from './lib.mjs'; import * as G from './geo4.mjs'; import { writePNG } from './png.mjs'; import { tris, raster, shade } from './prev4.mjs'; import { pictures, stops } from './sprites4.mjs'; import fs from 'node:fs';
+const OUT = process.argv[2], enc = c => c <= .0031308 ? c * 12.92 : 1.055 * Math.min(1, c) ** (1 / 2.4) - .055, Q = 3;
+for (const v of [G.V.cockpit, G.V.hood]) for (const p of pictures(v)) { if (!new RegExp(process.argv[3] || "^(baton|double)_").test(p.file)) continue; const R = raster(tris(p.parts()), p.frame, 2 * Q), dir = `${OUT}/${p.file}`; fs.mkdirSync(dir, { recursive: true });
+  p.keys.forEach((k, n) => { const im = shade(R, { rig: 'marks', az: k, v, span: v.env[2], target: [0, -40 - v.piv], spp: 128, exposure: stops(p) }), W = Math.round(p.frame[2] * 2), H = Math.round(p.frame[3] * 2), o = new Float32Array(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let a = 0; const s = [0, 0, 0]; for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const e = ((y * Q + j) * im.W + x * Q + i) * 4, w = im.px[e + 3]; a += w; for (let c = 0; c < 3; c++) s[c] += im.px[e + c] * w; } const t = (y * W + x) * 4; if (a > 0) for (let c = 0; c < 3; c++) o[t + c] = enc(s[c] / a); o[t + 3] = a / Q / Q; }
+    writePNG(`${dir}/beauty_${n}.png`, { W, H, px: o }, false); }); console.log(p.file, p.keys.length); }

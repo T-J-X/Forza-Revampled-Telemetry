@@ -1,0 +1,24 @@
+# Synthwave Outrun R4f | Design R0 | 22 December 2026
+
+Please review the cockpit and hood together for R0. The compact study is here too, including 526 px in the GT-R opening. A separate compact implementation follows the merge. Please judge whether the sun now gives enough warning without relying on hue, and whether the 8 px face and bowed glass read as a tube. This request is for the board. The actual light on the plastic and the cast light from the glass will need the film comparison at plate review.
+
+Folder D:\FH6\dashes\synthwave_outrun\boards\r4_codex. Penpot page 07 · SynthwaveOutrun, 30cd9ce6-ec0a-8053-8009-07f2fc103565. Use only **22 Dec · Synthwave R4f**, the last 30 boards. The board IDs and positions are in penpot4f\verified.json. Exports in penpot4f\export, 4K frames in r4f. Crops in proof4f, real photos in D:\FH6\dashes\synthwave_outrun\references.
+
+## Decisions that shaped this version
+
+Lead Design and the desk allowed the 1328 x 493 picture and the magenta base of the sunset in messages 31 and 54. The crown is gone. White, green and red are separate from sunset colours, confined to the tips. Every brand uses the same set. The number of burning slats is the other cue. Compare hud.png, cockpit_shift.png and the two limiter exports. Only the middle of the top slat can flash. The held shift is the brightest state. No pulsing gear, including in steady mode. The line at the horizon gets stronger at the limiter and stays a single scan line wide.
+
+A fresh reader recognised the sunset and picture tube, reading gear and speed correctly in all eight earlier samples. The dark limiter was too similar to shift. The horizon was running through the speed. In R4f the last three slats flare to white gold only at shift, the horizon dims under the dark digit edges, and the hold dims the sun and gear. The amber light follows the gear's shape. The least readable secondary numbers were enlarged and given a clearer beam. See proof4f\changes.png. This is still a study. A fresh motion read on the working build remains due.
+
+## Self-check
+
+1. Rest (idle), cruise, build, early (13 of 14), shift, limiter lit, limiter dark, braking. All three views. Six detail and reference boards. The individual files follow.
+2–4. Preflight and visual-review diff below. The separate centre slat layer fits the exact screen break. A held shift is brighter than either limiter state in each view. Compare proof4f\cockpit_luma.png, hood_luma.png, compact_luma.png. Colour-vision sheets for build, shift and limiter are in check4f. The strobe clock, breath, steady mode and the full one-second flash audit are for the live build.
+5. Every stage sits in the sun. No extra lights. The slat ends take over the rev-cue role of the original arcade cells. The ridge continues behind it. Brake changes the road, with no effect on the limiter.
+6. Six zones on 40 full frames, including the simulated bright bonnet in ref4f\bonnet.png and the compact layout in ref4f\gtr_size.png. All counters use 4.5, gear 7, fixed unit and TJX lettering 2.5. The 0 kW at rest is checked at 4.5 too. Full printout below.
+7. Static p95 under 0.20 on the three sets of eight. Also see the smaller flagged patches listed by the tool. Several figures have common strokes over eight states. A wider speed, lap and distance sweep is due in the live check. No higher static allowance requested.
+8. TJX is the driver name in all views. 1:1 crops in proof4f\logos.png.
+9. 1440 x 560 cockpit, 1760 x 400 hood, 1200 x 540 compact. Guides and tiles in proof4f. Heights snap relative to the scan origin, not screen pixel zero. The 4 px and 8 px gaps inside the sun and mask are part of one graphic. The 31 px halo surrounding the gear is intentional. Layers of grid and horizon pass behind the opaque speed key. No element of the limiter travels beyond the centre cut.
+10. See glass.png, recess.png and shrouds.png. Reference 01 is the upright Out Run cabinet with a return reflected on the top wall. Its bow is about 2.8% of the width. The middle of ours is 24 px higher than the ends, 1.8% of 1328. The 8 px face preserves 1328 x 492 at the centre versus 1306 x 468 with 20 px. Reference 16 informs the recess only. Reference 19 shows the original 10 white, four green and six red cells at 8x. R4f uses seven white, three green and four red ends. The tip inks #FFFAF0, #5EFF97 and #FC533A lift the original #D3E3F3, #92E3B2 and #FB2808 for the beam mask. Compare proof4f\stages19.png. The close-up of the Crown at 1:1 in proof4f\recess16.png is for plastic and highlight shape only. The 4 px pitch and the 6 px staggered triads are scaled for this screen. The enlarged trial against a synthetic white bonnet is a contrast test. It does not claim a real-game photograph. The actual hardware, black shroud and coloured return still need the three light keys and comparison to the film at 1:1.
+
+## Picture posted to Terry

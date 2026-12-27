@@ -1,0 +1,130 @@
+{
+  "signed_images": {
+    "01   /   Cycles   /   Centre": "0f565cbc2860c97086b43b270c878bd87f6d8369db7d6d3ae96da7dc781d398d",
+    "02   /   Design board   /   Shift": "cc9a4f8ffe78764ce999773eec616440d5f31c5ef7e1c6e19c899c81dbc6f840",
+    "03   /   Cycles   /   Left": "f4cd4e249e7fb319ebc6aa15fb22f0f8870f24a5240c4afa61a25d2f3edb7415",
+    "04   /   Cycles   /   Right": "c4f03079e1f06f79e39e8dc8240ae76a9246b4ce9cb5a9e99ff964d806cdaad2",
+    "05   /   Bodywork   /   Native comparison": "3d1a9f9c7be6b591793fe0a82b04f32afbe66d59de34ead912acfd4aeebc2fe2"
+  },
+  "file": "MclarenSlimDisplay-binnacle.blend",
+  "sha256": "74aca453345c616f523817d387828327935f640a70de5d664e125cf83401c609",
+  "scenes": [
+    [
+      "01  Centre   /   binnacle",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "turned_channel",
+        "axle_seat",
+        "mid_engine_body",
+        "tyre_0_-1",
+        "tyre_0_1",
+        "tyre_1_-1",
+        "tyre_1_1"
+      ],
+      272341,
+      [
+        5760,
+        2240
+      ],
+      320
+    ],
+    [
+      "02  Left   /   binnacle",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "turned_channel",
+        "axle_seat",
+        "mid_engine_body",
+        "tyre_0_-1",
+        "tyre_0_1",
+        "tyre_1_-1",
+        "tyre_1_1"
+      ],
+      272341,
+      [
+        5760,
+        2240
+      ],
+      320
+    ],
+    [
+      "03  Right   /   binnacle",
+      9,
+      [
+        "rolled_bezel",
+        "lcd_black_matrix",
+        "cover_glass",
+        "turned_channel",
+        "axle_seat",
+        "mid_engine_body",
+        "tyre_0_-1",
+        "tyre_0_1",
+        "tyre_1_-1",
+        "tyre_1_1"
+      ],
+      272341,
+      [
+        5760,
+        2240
+      ],
+      320
+    ]
+  ],
+  "packed": [
+    [
+      "01   /   Cycles   /   Centre",
+      [
+        5760,
+        2240
+      ]
+    ],
+    [
+      "02   /   Design board   /   Shift",
+      [
+        3840,
+        2160
+      ]
+    ],
+    [
+      "03   /   Cycles   /   Left",
+      [
+        5760,
+        2240
+      ]
+    ],
+    [
+      "04   /   Cycles   /   Right",
+      [
+        5760,
+        2240
+      ]
+    ],
+    [
+      "05   /   Bodywork   /   Native comparison",
+      [
+        1152,
+        907
+      ]
+    ],
+    [
+      "alcantara_black.png",
+      [
+        4096,
+        4096
+      ]
+    ],
+    [
+      "studio.exr",
+      [
+        1024,
+        512
+      ]
+    ]
+  ]
+}

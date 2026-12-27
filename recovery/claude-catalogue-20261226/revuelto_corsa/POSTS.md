@@ -1,0 +1,8 @@
+# RevueltoCorsa: PNG posts
+
+| UTC | P# | PNG path | caption |
+|---|---|---|---|
+| 2026-12-16 09:10 | WIP | D:\FH6\dashes\revuelto_corsa\boards\v3\crops\corsa_s3.png | board v3 work in progress, stage 3: dark-core gear, lit hex tiles, Y arms along the frame |
+| 2026-12-16 09:10 | P1 | D:\FH6\dashes\revuelto_corsa\boards\v3\board_v3_corsa.png; D:\FH6\dashes\revuelto_corsa\boards\v3\board_v3_strada.png; D:\FH6\dashes\revuelto_corsa\boards\v3\stages_v3_corsa.png; D:\FH6\dashes\revuelto_corsa\boards\v3\stages_v3_strada.png | board v3 for R0: v2 findings fixed, Strada drawn, rev limiter in the Y frame (0.75/0.85/0.93 of shift 9,215; crown closes + gear floods at shift; crown-only 10 Hz strobe). Self-check: 0 glance fails over 22 frames, static p95 0.198, flash 17 % field, strobe 19 px |
+| 2026-12-16 11:30 | P2 | D:\FH6\dashes\revuelto_corsa\boards\v3\stages_v3_corsa.png; D:\FH6\dashes\revuelto_corsa\boards\v3\stages_v3_strada.png; D:\FH6\dashes\revuelto_corsa\boards\v3\board_v3_corsa.png; D:\FH6\dashes\revuelto_corsa\boards\v3\board_v3_strada.png | board v3.1 after R0 HOLD (3): RL11 shift now brightest (0.845 vs build-up peak 0.457 = 0.54), Corsa tyre bars on own track 44 px off the chamfer and amber not red, Strada gear neighbours dropped. 0 glance fails / 22, static p95 0.198 / 0.105, flash 17 % / 12 % |
+| 2026-12-16 14:01 | P2b | D:\FH6\dashes\revuelto_corsa\boards\v3\rl13_keystone_v3_2.png; D:\FH6\dashes\revuelto_corsa\boards\v3\stages_v3_corsa.png; D:\FH6\dashes\revuelto_corsa\boards\v3\stages_v3_strada.png | board v3.2 for Lead · Design RL13 hold: crown steady at the shift light on the limiter, a white keystone strobes in a steady dark gate; on/off box 33x11 / 39x11 (<= 42), red flash 0, field 1.4 %; D8 guides at 28 px |

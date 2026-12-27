@@ -9,6 +9,26 @@ use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 
+// The dash's logic, written and tested ahead of its drawing code (which waits for the plates).
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod geom;
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod line;
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod reading;
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod revs;
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod shade;
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod trace;
+
 /// Sim Input Trace (scaffold).
 #[derive(Debug, Clone)]
 pub struct SimInputTrace {

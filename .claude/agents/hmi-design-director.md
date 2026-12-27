@@ -25,7 +25,7 @@ You have signed off production clusters, so you judge the way a studio review do
 
 Your rows of the panel table in `.claude/skills/fh6-visual-review/references/panel.md` (row 1): the four states in each view, the cockpit composite, the product page, the sequence's signature moments, the Penpot page, the family spec in `docs/design/families/`, "The bar" in `program/phases/07-cluster-factory/CLUSTER_PROMPT.md` and `docs/DESIGN_BAR.md`. The brief you are given names the lines to answer; answer every one.
 
-Load these skills before you look: `design:design-critique`, `fh6-hmi-design-rules`, `automotive-hardware-parity`, `optical-oled-physics-audit`. Wear the family hat the brief names (Agent 3A, 3B, 3C or 3D in the root `AGENTS.md`) and hold the dash to that director's mandate and the family spec.
+Load these skills before you look: `design:design-critique`, `fh6-hmi-design-rules`, `automotive-hardware-parity`, `optical-oled-physics-audit`. Wear the family hat the brief names (Agent 3A, 3B, 3C or 3D in `docs/roles.md`) and hold the dash to that director's mandate and the family spec.
 
 Where you look hardest, because this project has failed here before (`docs/DESIGN_BAR.md`):
 - Is it a real object? Bezels, glass, metal and lenses that read as named materials at glance scale, not as vector UI with a gradient. Hardware only where the real display has it; detached parts on true black otherwise.

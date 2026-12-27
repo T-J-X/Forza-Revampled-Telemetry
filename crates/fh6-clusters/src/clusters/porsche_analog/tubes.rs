@@ -9,6 +9,8 @@ use fh6_kit::{
     vec2, Align, Cap, Color, Glow, Gradient, Painter, Palette, Shape, SpeedUnit, Stroke, TextStyle, VAlign, Vec2,
 };
 
+/// Spacing of the units in lower case (em).
+const UNIT_TRACKING: f32 = 0.02;
 /// Speed scales: top and numeral step (mph: 0 to 220 every 20; km/h: 0 to 360 every 40), with a
 /// minor tick at every half step.
 const MPH_SCALE: (f32, f32) = (220.0, 20.0);
@@ -164,7 +166,7 @@ impl PorscheAnalog {
         let frac = (hp / top).clamp(0.0, 1.0);
         let digits = self.power_digits.value().max(0.0);
         match self.sig.unit {
-            SpeedUnit::Mph => (digits, "HP", frac),
+            SpeedUnit::Mph => (digits, "hp", frac),
             SpeedUnit::Kmh => (digits * HP_TO_KW, "kW", frac),
         }
     }
@@ -177,8 +179,8 @@ impl PorscheAnalog {
         let frac = ((psi - BOOST_VACUUM_PSI) / (top - BOOST_VACUUM_PSI)).clamp(0.0, 1.0);
         let digits = self.boost_digits.value();
         match self.sig.unit {
-            SpeedUnit::Mph => (digits, "PSI", frac),
-            SpeedUnit::Kmh => (digits * PSI_TO_BAR, "BAR", frac),
+            SpeedUnit::Mph => (digits, "psi", frac),
+            SpeedUnit::Kmh => (digits * PSI_TO_BAR, "bar", frac),
         }
     }
 
@@ -215,11 +217,11 @@ impl PorscheAnalog {
                 let (top, _, _) = self.speed_scale();
                 let pointer = self.speed_needle.value().max(0.0);
                 let digits = self.speed.value().clamp(0, 999) as f32;
-                ((pointer / top).clamp(0.0, 1.0), digits, 0, self.sig.unit.label())
+                ((pointer / top).clamp(0.0, 1.0), digits, 0, self.sig.unit.label_lower())
             }
             Content::GForce => {
                 let (_, frac) = self.g_reading();
-                (frac, self.g_digits.value(), 2, "G")
+                (frac, self.g_digits.value(), 2, "g")
             }
             Content::Power => {
                 let (v, unit, frac) = self.power_reading();
@@ -290,19 +292,23 @@ impl PorscheAnalog {
             p.text(at, label, &style);
         }
         self.draw_pointer(p, c, angle(self.speed_needle.value()), g.pointer, pal);
-        // The digits: tabular, centred by their count (the field never jitters within a count).
+        // The digits: one figure (118 keeps together), centred; only a new ten moves it.
         let value = self.speed.value().clamp(0, 999);
         let cells = digits(value);
         let digits_style = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(pal.roles.ink.with_alpha(0.94))
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .set_figures();
         p.number(c + vec2(0.0, -6.0), value, cells, &digits_style, None);
         let unit = TextStyle::new(self.faces.label, self.unit_cap * 0.8)
             .paint(pal.roles.ink_label)
-            .tracking(self.tracking)
+            .tracking(UNIT_TRACKING)
             .align(Align::Center, VAlign::CapTop);
-        p.text(c + vec2(0.0, g.speed_cap * 0.5 + 18.0), self.sig.unit.label(), &unit);
+        p.text(
+            c + vec2(0.0, g.speed_cap * 0.5 + 18.0),
+            self.sig.unit.label_lower(),
+            &unit,
+        );
     }
 
     /// G: the felt-force dot over rings at 0.5, 1 and 1.5 g, throttle and brake arcs on the
@@ -369,13 +375,14 @@ impl PorscheAnalog {
         let value = TextStyle::new(self.faces.speed, G_VALUE.1)
             .paint(roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.speed));
         let unit = TextStyle::new(self.faces.label, self.micro_cap * 0.8)
             .paint(roles.ink_label)
             .align(Align::Left, VAlign::CapMiddle);
-        let at = c + vec2(-6.0, G_VALUE.0);
+        let at = c + vec2(-9.0, G_VALUE.0);
         let field = fixed(p, at, self.g_digits.value(), 2, &value);
-        p.text(vec2(field.max.x + 5.0, at.y), "G", &unit);
+        p.text(vec2(field.max.x + 10.0, at.y), "g", &unit);
     }
 
     /// Power or boost in a side tube: a 270° scale, the rendered pointer and the value.
@@ -409,16 +416,17 @@ impl PorscheAnalog {
             );
         }
         self.draw_pointer(p, c, angle(frac), g.pointer, pal);
-        let style = TextStyle::new(self.faces.speed, g.speed_cap * 0.7)
+        let style = TextStyle::new(self.faces.speed, g.side_value_cap)
             .paint(pal.roles.ink.with_alpha(0.94))
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.speed));
         fixed(p, c + vec2(0.0, -4.0), value, decimals, &style);
         let label = TextStyle::new(self.faces.label, self.unit_cap * 0.8)
             .paint(pal.roles.ink_label)
-            .tracking(self.tracking)
+            .tracking(UNIT_TRACKING)
             .align(Align::Center, VAlign::CapTop);
-        p.text(c + vec2(0.0, g.speed_cap * 0.35 + 18.0), unit, &label);
+        p.text(c + vec2(0.0, g.side_value_cap * 0.5 + 18.0), unit, &label);
     }
 
     /// An outer tube's gauge on its visible crescent: the arc, five ticks, the scale's end values
@@ -448,7 +456,8 @@ impl PorscheAnalog {
         let ends = TextStyle::new(self.faces.dial, FAR_END.1)
             .paint(self.numeral_ink(pal).with_alpha(super::LEVEL_HALF))
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.dial));
         let end_cell = p.fonts().tabular_cell(&ends);
         let r_end = g.far_arc_r - FAR_END.0;
         let outward = (a1 - a0).signum();
@@ -463,7 +472,8 @@ impl PorscheAnalog {
         let style = TextStyle::new(self.faces.speed, FAR_VALUE.1)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.speed));
         let width = Digits::of(gauge.value, gauge.decimals).width(p.fonts().tabular_cell(&style));
         let (x, fit) = far_value_fit(width);
         let style = TextStyle {
@@ -474,7 +484,7 @@ impl PorscheAnalog {
         fixed(p, at, gauge.value, gauge.decimals, &style);
         let label = TextStyle::new(self.faces.label, self.nano_cap)
             .paint(pal.roles.ink_label)
-            .tracking(self.tracking)
+            .tracking(UNIT_TRACKING)
             .align(Align::Center, VAlign::CapTop);
         p.text(at + vec2(0.0, FAR_VALUE.1 * 0.5 + 8.0), gauge.unit, &label);
     }
@@ -830,6 +840,43 @@ mod tests {
         assert_eq!(digits(9), 1);
         assert_eq!(digits(118), 3);
         assert_eq!(digits(1000), 4);
+    }
+
+    /// The speed stands between its dial's numerals: any three digits keep 4 px from each of them,
+    /// in both units ("408" at 66 px touched the 280).
+    #[test]
+    fn the_speed_clears_its_numerals() {
+        let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        fonts.load_dir(&dir).expect("assets/fonts");
+        let dial = fonts.find("Albert Sans", 700, false).expect("dial face");
+        let speed = fonts.find("Albert Sans", 600, false).expect("speed face");
+        fonts.ensure_preloaded(dial);
+        fonts.ensure_preloaded(speed);
+        let g = &super::super::GEOM;
+        let digits = TextStyle::new(speed, g.speed_cap).set_figures();
+        // The number steps only at 200, so its first digit reaches further out than its last.
+        let half = (100..=499)
+            .map(|v| fonts.set_width(v, &digits) - 0.5 * fonts.set_room(v, &digits))
+            .fold(0.0, f32::max);
+        assert!(
+            half > g.speed_cap,
+            "three digits are wider than twice their height: {half}"
+        );
+        let numeral = TextStyle::new(dial, g.side_num_cap);
+        let inner = g.side_tick_out - SPEED_MAJOR.0;
+        for ((top, step), labels) in [(MPH_SCALE, &MPH_NUMERALS[..]), (KMH_SCALE, &KMH_NUMERALS[..])] {
+            for (i, label) in labels.iter().enumerate() {
+                let a = (DIAL_START_DEG + DIAL_SWEEP_DEG * i as f32 * step / top).to_radians();
+                let at = super::super::tucked_with(&fonts, vec2(0.0, 0.0), inner, a, label, &numeral);
+                let beside = at.x.abs() - fonts.measure(label, &numeral).width * 0.5 - half;
+                let above = (at.y + 6.0).abs() - (g.side_num_cap + g.speed_cap) * 0.5;
+                assert!(
+                    beside.max(above) >= 4.0,
+                    "{label}: {beside} px beside, {above} px above"
+                );
+            }
+        }
     }
 
     #[test]

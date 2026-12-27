@@ -1,0 +1,113 @@
+{
+ "LIM": 8700,
+ "SHIFT": 8439,
+ "ST": [
+  6329,
+  7173,
+  7848
+ ],
+ "LIM_ON": 8569.5,
+ "E": 10000,
+ "T": 8000,
+ "K": 4000,
+ "states": {
+  "01_idle": {
+   "rpm": 900,
+   "stage": 0,
+   "gear": 11,
+   "mph": 0,
+   "mode": "SPORT"
+  },
+  "02_mid_cruise": {
+   "rpm": 5200,
+   "stage": 0,
+   "gear": 4,
+   "mph": 118,
+   "mode": "SPORT"
+  },
+  "03_redline_strobe": {
+   "rpm": 8680,
+   "stage": 5,
+   "gear": 5,
+   "mph": 152,
+   "mode": "SPORT"
+  },
+  "03b_redline_strobe_off": {
+   "rpm": 8680,
+   "stage": 5,
+   "gear": 5,
+   "mph": 152,
+   "mode": "SPORT"
+  },
+  "04_drift_braking": {
+   "rpm": 7100,
+   "stage": 1,
+   "gear": 3,
+   "mph": 74,
+   "mode": "SPORT"
+  },
+  "s0_rest_6000": {
+   "rpm": 6000,
+   "stage": 0,
+   "gear": 4,
+   "mph": 131,
+   "mode": "SPORT"
+  },
+  "s1_stage1_6600": {
+   "rpm": 6600,
+   "stage": 1,
+   "gear": 4,
+   "mph": 140,
+   "mode": "SPORT"
+  },
+  "s2_stage2_7400": {
+   "rpm": 7400,
+   "stage": 2,
+   "gear": 4,
+   "mph": 151,
+   "mode": "SPORT"
+  },
+  "s3_stage3_8000": {
+   "rpm": 8000,
+   "stage": 3,
+   "gear": 4,
+   "mph": 160,
+   "mode": "SPORT"
+  },
+  "s4_shift_8460": {
+   "rpm": 8460,
+   "stage": 4,
+   "gear": 4,
+   "mph": 166,
+   "mode": "SPORT"
+  },
+  "s5_limiter_on": {
+   "rpm": 8680,
+   "stage": 5,
+   "gear": 4,
+   "mph": 168,
+   "mode": "SPORT"
+  },
+  "s5b_limiter_off": {
+   "rpm": 8680,
+   "stage": 5,
+   "gear": 4,
+   "mph": 168,
+   "mode": "SPORT"
+  },
+  "05_auto_cruise": {
+   "rpm": 5200,
+   "stage": 0,
+   "gear": 4,
+   "mph": 118,
+   "mode": "AUTO"
+  },
+  "06_osd_ring_slide": {
+   "rpm": 900,
+   "stage": 0,
+   "gear": 11,
+   "mph": 0,
+   "mode": "AUTO"
+  }
+ }
+}

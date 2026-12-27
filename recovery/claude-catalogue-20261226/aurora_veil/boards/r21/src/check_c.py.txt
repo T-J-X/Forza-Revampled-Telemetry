@@ -1,0 +1,11 @@
+# compact: light sum, caps, light outside the rounded box, strobe box (local units), cap heights
+import numpy as np; from PIL import Image, ImageDraw, ImageFont
+rd=lambda p:np.asarray(Image.open(p).convert('RGB'))
+def L(a): a=a.astype(np.float32)/255; a=np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4); return a@np.array([.2126,.7152,.0722],np.float32)
+m=Image.new('L',(1200,540),0); ImageDraw.Draw(m).rounded_rectangle([0,0,1199,539],80,fill=255); out=np.asarray(m)<128; R={}
+for n in ('01_idle','02_mid_cruise','03_shift','04_limiter_on','04b_limiter_off'):
+    a=rd('out/c_%s.png'%n); R[n]=a; y=L(a); c=y[:215].copy(); c[205:,470:730]=0; lit=c[c>.02]; e=np.concatenate([a[:2].reshape(-1,3),a[-2:].reshape(-1,3),a[:,:2].reshape(-1,3),a[:,-2:].reshape(-1,3)])
+    print('%-16s light sum %3.0fk | curtain max %.2f p95 %.2f | lit px outside the rounded box %d, on its 2 px edge %d'%(n,y.sum()/1000,c.max(),np.percentile(lit,95),((a.max(-1)>0)&out).sum(),(e.max(-1)>0).sum()))
+d=np.abs(R['04_limiter_on'].astype(int)-R['04b_limiter_off'].astype(int)).max(-1)>12; ys,xs=np.where(d); print('strobe box, delta over 12: %d x %d local'%(xs.max()-xs.min()+1,ys.max()-ys.min()+1))
+def ink(a,box): x,y,w,h=box; s=L(a[y:y+h,x:x+w])>.08; r=np.where(s.any(1))[0]; return r.max()-r.min()+1
+a=R['02_mid_cruise']; print('ink heights: gear %d, speed %d, numeral %d, MPH %d, logo %d'%(ink(a,(500,215,200,240)),ink(a,(738,280,286,160)),ink(a,(120,248,46,70)),ink(a,(1040,370,140,70)),ink(a,(306,462,588,74))))

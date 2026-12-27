@@ -1,0 +1,12 @@
+import random, os, json, shutil
+from PIL import Image, ImageDraw
+SEED=2261; O=f"D:/FH6/blind/{SEED}"; os.makedirs(O,exist_ok=True)
+S=["01_rest","02_cruise","02a_build_up","02b_shift","03_limiter_on","03c_limiter_off","03b_limiter_no_strobe","04_drift_handbrake"]
+R=random.Random(SEED); order=S[:]; R.shuffle(order); key={}
+for i,n in enumerate(order,1):
+    im=Image.open(f"g_{n}/{n}_glance.png").convert("RGB"); ImageDraw.Draw(im).rectangle((446,500,516,514),fill=(0,0,0)); im.crop((290,380,670,536)).save(f"{O}/glance_{i:02d}.png"); key[f"glance_{i:02d}"]=n
+a=Image.open("b/02_cruise.png").convert("RGB"); ImageDraw.Draw(a).rectangle((1795,2012,2045,2046),fill=(0,0,0)); a.crop((1190,1540,2650,2100)).save(f"{O}/A.png")
+Q="D:/FH6/dashes/hakosuka_s20/references/"
+for i,(f,b) in enumerate((("ref_20_pivot_repro_late_10k_orange_needle.jpg",None),("ref_13_kpgc10_001445_speedo_closeup_rm.webp",None)),1):
+    im=Image.open(Q+f).convert("RGB"); im.thumbnail((1400,1100),Image.LANCZOS); im.save(f"{O}/R{i}.jpg",quality=92)
+json.dump(key,open(f"blind_key_{SEED}.json","w"),indent=1); print(os.listdir(O))

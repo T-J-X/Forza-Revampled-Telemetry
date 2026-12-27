@@ -1,0 +1,16 @@
+# the hardware alone: every still pixel that no print, pointer, window, lamp or logo touches
+import numpy as np
+from PIL import Image
+Image.MAX_IMAGE_PIXELS=None
+def Y(p):
+    a=np.asarray(Image.open(p).convert('RGB').crop((1160,1475,2680,2115)),np.float32)/255; a=np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4); return a@np.array([.2126,.7152,.0722],np.float32)
+S=["01_rest","02_cruise","02b_shift","04_drift_handbrake"]; m=None
+for n in S:
+    for l in ('face','lit','move'):
+        a=np.asarray(Image.open(f'layers/{n}.{l}.png').convert('RGBA').crop((1160,1475,2680,2115)))[...,3]>0; m=a if m is None else m|a
+m[2015-1475:2042-1475,1800-1160:2040-1160]=True
+for n in ("02_cruise","04_drift_handbrake"):
+    v=Y(f'b/{n}.png'); z=v[(~m)&(v>.0015)]; print(n,'hardware only: %d px, median %.4f, p95 %.3f, max %.3f, over .20: %.2f %%'%(z.size,np.median(z),np.percentile(z,95),z.max(),100*(z>.2).mean()))
+v=Y('b/02_cruise.png'); yy,xx=np.mgrid[0:640,0:1520]; r=np.hypot(xx+1160.5-1610,yy+1475.5-1815); a=(np.degrees(np.arctan2(xx+1160.5-1610,-(yy+1475.5-1815)))+360)%360
+for nme,r0,r1 in (('lip',237,247),('ring',206,209),('cone',176,200)):
+    q=[np.median(v[(r>=r0)&(r<r1)&(a>=k*10)&(a<k*10+10)]) for k in range(36)]; print(nme,'brightest 10 degrees %.3f, darkest %.4f = %.1f times'%(max(q),min(q),max(q)/min(q)))

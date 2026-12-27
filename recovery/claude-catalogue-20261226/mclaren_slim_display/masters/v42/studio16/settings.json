@@ -1,0 +1,56 @@
+{
+ "exe": "A0624CFE79C41E667B85AAC11BFDDD89ABCAC0F07B4CCD818D0FE8DD00904DC0",
+ "head": "fd937967",
+ "scenes": {
+  "cowl": {
+   "wash": {
+    "rigs.exposure": -3,
+    "materials.clear_twilled_brow.aniso": 0.42,
+    "rigs.sky2.az": -145,
+    "rigs.sky2.el": 58,
+    "rigs.sky2.dist": 3108,
+    "rigs.sky2.size": [
+     1687.2,
+     917.6
+    ],
+    "rigs.sky2.power": 0.18
+   },
+   "taper": {
+    "rigs.exposure": -3,
+    "materials.clear_twilled_brow.aniso": 0.49,
+    "rigs.sky2.az": -138,
+    "rigs.sky2.el": 51,
+    "rigs.sky2.dist": 3108,
+    "rigs.sky2.size": [
+     2160.8,
+     917.6
+    ],
+    "rigs.sky2.power": 0.41
+   },
+   "fall": {
+    "rigs.exposure": -3,
+    "materials.clear_twilled_brow.aniso": 0.49,
+    "rigs.sky2.az": -154,
+    "rigs.sky2.el": 54,
+    "rigs.sky2.dist": 3108,
+    "rigs.sky2.size": [
+     2604.8,
+     799.2
+    ],
+    "rigs.sky2.power": 0.26
+   },
+   "cove": {
+    "rigs.exposure": -3,
+    "materials.clear_twilled_brow.aniso": 0.38,
+    "rigs.sky2.az": -138,
+    "rigs.sky2.el": 55,
+    "rigs.sky2.dist": 3108,
+    "rigs.sky2.size": [
+     799.2,
+     1776
+    ],
+    "rigs.sky2.power": 0.14
+   }
+  }
+ }
+}

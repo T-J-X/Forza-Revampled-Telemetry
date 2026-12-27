@@ -1,13 +1,14 @@
 //! A dash's housing: the slab, bezel or wheel face round its display, which the driver can turn
 //! on or off per dash from the OSD (TJX, 2026-11-28: "have an option to turn the slab on and off
-//! in the osd").
+//! in the osd"; 2026-12-22, of a dash with its outside frame: "It doesn't always need a frame btw
+//! this does look cool as fuck though so always keep as an option").
 //!
 //! The choice is stored in the config key `Housing`, a JSON object from dash name to on or off
 //! (`"Housing": {"ValkyrieLmp1": false}`); a dash with no entry uses its default below. A dash
 //! that draws a housing:
 //!
 //! 1. adds its default to [`default_for`], one match arm (`Some(true)` for on, `Some(false)` for
-//!    off); the OSD shows its "Housing" row only for dashes listed there;
+//!    off); the OSD shows its "Outside frame" row only for dashes listed there;
 //! 2. reads [`shown`] in its `update` (`housing::shown(input.config, ClusterTheme::Mine)`), so a
 //!    change applies on the next frame, and draws the housing only when it is true; with the
 //!    housing off, everything else floats on OLED black;
@@ -31,9 +32,19 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         ClusterTheme::AmgMbuxSuperscreen
         | ClusterTheme::AmgMbuxSupersport
         | ClusterTheme::AmgMbuxTrackPace
-        | ClusterTheme::AmgMbuxClassic => Some(false),
-        // The carbon wheel face round the screen.
-        ClusterTheme::ValkyrieLmp1 => Some(true),
+        | ClusterTheme::AmgMbuxClassic
+        // The AMG ONE's free-standing display has a thin metal frame; the dash floats on
+        // black by default like every AMG dash (docs/DESIGN_BAR.md §2).
+        | ClusterTheme::AmgOneF1 => Some(false),
+        // The carbon wheel face round the screen; the casting round the three dials, which stand in rims of their own
+        // without it.
+        ClusterTheme::ValkyrieLmp1 | ClusterTheme::BugattiTourbillon => Some(true),
+        // The hood and the aluminium panel round the dials, and the display's housing.
+        ClusterTheme::SkylineR34Mfd => Some(true),
+        // The moulded dash recess round the CRT (or the flat cabinet bezel).
+        ClusterTheme::SynthwaveOutrun => Some(true),
+        // The pod's rim, the leather brows, the vents, the screens' frames and the switches.
+        ClusterTheme::T50Floodlit => Some(true),
         _ => None,
     }
 }
@@ -70,6 +81,7 @@ mod tests {
             ClusterTheme::AmgMbuxSupersport,
             ClusterTheme::AmgMbuxTrackPace,
             ClusterTheme::AmgMbuxClassic,
+            ClusterTheme::AmgOneF1,
         ] {
             assert!(has_housing(t));
             assert!(!shown(&cfg, t), "{t:?} floats on black by default");
@@ -82,9 +94,16 @@ mod tests {
     #[test]
     fn a_default_on_housing_turns_off_and_a_dash_without_one_never_shows() {
         let mut cfg = AppConfig::default();
-        assert!(shown(&cfg, ClusterTheme::ValkyrieLmp1));
-        set(&mut cfg, ClusterTheme::ValkyrieLmp1, false);
-        assert!(!shown(&cfg, ClusterTheme::ValkyrieLmp1));
+        for t in [
+            ClusterTheme::ValkyrieLmp1,
+            ClusterTheme::BugattiTourbillon,
+            ClusterTheme::SkylineR34Mfd,
+            ClusterTheme::SynthwaveOutrun,
+        ] {
+            assert!(shown(&cfg, t), "{t:?} stands in its frame by default");
+            set(&mut cfg, t, false);
+            assert!(!shown(&cfg, t), "{t:?}");
+        }
 
         assert!(!has_housing(ClusterTheme::BoschDdu));
         set(&mut cfg, ClusterTheme::BoschDdu, true);

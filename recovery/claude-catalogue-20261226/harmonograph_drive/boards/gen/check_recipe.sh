@@ -1,0 +1,4 @@
+#!/bin/bash
+# the whole recipe without cargo: real hero files, stand-ins for ComfyUI, Blender and the PNG codec. usage: check_recipe.sh <worktree> <harness folder> [test filter]
+W="$1"; S="$2"; R="$W/tools/asset-forge/src/recipes"; rustfmt --edition 2021 --config-path "$W" "$R/harmonograph_drive.rs"; mkdir -p "$S/recipes/harmonograph_drive"; cp "$R/harmonograph_drive.rs" "$S/recipes/"; cp "$R"/harmonograph_drive/*.rs "$S/recipes/harmonograph_drive/"; sed -i "s/^mod /pub mod /" "$S/recipes/harmonograph_drive.rs"; cd "$S" || exit 1
+python mk_forge.py "$(cygpath -m "$W")" "$(cygpath -m "$S")" && rm -f ft.exe && rustc --edition 2021 -C opt-level=2 --test forge.rs -L lib --extern serde_json=lib/libserde_json.rlib -o ft.exe 2>&1 | grep -A12 "^error\|^warning: unused" | head -70; ./ft.exe "${3:-harmonograph}" 2>&1 | grep -v " ok$" | tail -n 40

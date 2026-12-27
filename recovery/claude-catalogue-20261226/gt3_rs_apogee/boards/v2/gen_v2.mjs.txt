@@ -1,0 +1,83 @@
+// Gt3RsApogee board v1 generator (orch-supercar scratch tool, not repo code).
+import fs from 'node:fs';
+const FONTS = process.argv[2]; const OUT = process.argv[3];
+const C={cx:1920,cy:1812,R:250}; const LIM=8700,SHIFT=8439,TOP=10000;
+const phi=rpm=>240*(rpm-SHIFT)/TOP; const P=(cx,cy,r,d)=>{const a=d*Math.PI/180;return[cx+r*Math.sin(a),cy-r*Math.cos(a)]}; const f=n=>n.toFixed(1);
+const arcPath=(cx,cy,r,d0,d1)=>{const[x0,y0]=P(cx,cy,r,d0),[x1,y1]=P(cx,cy,r,d1);return`M${f(x0)} ${f(y0)} A${r} ${r} 0 ${(d1-d0)>180?1:0} 1 ${f(x1)} ${f(y1)}`};
+const annulus=(cx,cy,r0,r1)=>`M${cx-r1} ${cy} a${r1} ${r1} 0 1 0 ${2*r1} 0 a${r1} ${r1} 0 1 0 ${-2*r1} 0 Z M${cx-r0} ${cy} a${r0} ${r0} 0 1 1 ${2*r0} 0 a${r0} ${r0} 0 1 1 ${-2*r0} 0 Z`;
+const COL={lemon:'#F2EA65',tickLit:'#F5C84A',tickDim:'#3A3117',zone:'#6B5A22',white:'#F4F3F1',red:'#FF2D3A',navy:'#0C1019',go:'#2BE37A',caution:'#FFB020',shift:'#978DFC',label:'#B4B9C0'};
+const seg=(cx,cy,r0,r1,d)=>{const[a,b]=P(cx,cy,r0,d),[c,e]=P(cx,cy,r1,d);return`M${f(a)} ${f(b)}L${f(c)} ${f(e)}`};
+const DEFS=`<defs><linearGradient id="ti" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C8CDD4"/><stop offset="0.35" stop-color="#3A3D42"/><stop offset="0.6" stop-color="#9AA0A8"/><stop offset="1" stop-color="#26282C"/></linearGradient><radialGradient id="foil" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#2A1F08"/><stop offset="1" stop-color="#0B0A09"/></radialGradient><radialGradient id="band" cx="0.5" cy="0.5" r="0.5"><stop offset="0.7" stop-color="#232322"/><stop offset="1" stop-color="#3A3A38"/></radialGradient><radialGradient id="shade" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/><stop offset="0.7" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.55"/></radialGradient><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#2C2B28"/><stop offset="1" stop-color="#56534B"/></linearGradient><linearGradient id="lens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23252A"/><stop offset="0.5" stop-color="#0D0E10"/><stop offset="1" stop-color="#060607"/></linearGradient><clipPath id="inner"><circle cx="1920" cy="1812" r="157"/></clipPath><clipPath id="ball"><circle cx="1440" cy="1830" r="118"/></clipPath><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>`;
+const T=(txt,fam,w,size,col,x,y,extra='')=>`<text x="${f(x)}" y="${f(y)}" font-family="${fam}" font-weight="${w}" font-size="${size}" fill="${col}" text-anchor="middle" dominant-baseline="central" ${extra}>${txt}</text>`;
+function dial(s){const{cx,cy,R}=C;let g='';
+g+=`<path d="${annulus(cx,cy,R,R+12)}" fill="url(#ti)" fill-rule="evenodd"/>`;
+for(let k=0;k<6;k++){const[x,y]=P(cx,cy,R+6,30+60*k);g+=`<circle cx="${f(x)}" cy="${f(y)}" r="4.5" fill="#15161A" stroke="#D8DCE2" stroke-width="1.2"/>`}
+g+=`<path d="${annulus(cx,cy,217,R)}" fill="#0E0D0D" fill-rule="evenodd"/><path d="${annulus(cx,cy,160,217)}" fill="url(#band)" fill-rule="evenodd"/><circle cx="${cx}" cy="${cy}" r="160" fill="url(#foil)"/>`;
+g+=`<rect x="${cx-5}" y="${cy-R-12}" width="10" height="12" fill="${s.limiter?COL.shift:COL.lemon}"/>`;
+g+=`<path d="${arcPath(cx,cy,R-3,phi(LIM),phi(TOP))}" stroke="${COL.red}" stroke-width="5" fill="none"/>`;
+const gr={maj:'',majR:'',dim:'',zone:'',lit:'',red:''};
+for(let rpm=0;rpm<=TOP;rpm+=100){const d=phi(rpm),red=rpm>=LIM;
+ if(rpm%1000===0){gr[red?'majR':'maj']+=seg(cx,cy,222,247,d)}
+ else{const lit=s.assist&&rpm>=s.assist[0]&&rpm<=Math.min(s.assist[1],s.rpm);const inZ=s.zone&&rpm>=s.zone&&rpm<=SHIFT;
+  if(red)gr.red+=seg(cx,cy,233,246,d);else if(lit)gr.lit+=seg(cx,cy,229,246,d);else if(inZ)gr.zone+=seg(cx,cy,233,246,d);else gr.dim+=seg(cx,cy,233,246,d)}}
+g+=`<path d="${gr.maj}" stroke="${COL.white}" stroke-width="7"/>`; if(gr.majR)g+=`<path d="${gr.majR}" stroke="${COL.red}" stroke-width="7"/>`;
+g+=`<path d="${gr.dim}" stroke="${COL.tickDim}" stroke-width="2.4"/>`; if(gr.zone)g+=`<path d="${gr.zone}" stroke="${COL.zone}" stroke-width="2.4"/>`;
+if(gr.red)g+=`<path d="${gr.red}" stroke="${COL.red}" stroke-width="2.4"/>`;
+if(gr.lit)g+=`<path d="${gr.lit}" stroke="${COL.tickLit}" stroke-width="6" filter="url(#glow)" opacity="0.8"/><path d="${gr.lit}" stroke="${COL.tickLit}" stroke-width="3.2"/>`;
+for(let k=0;k<=10;k++){const[x,y]=P(cx,cy,188,phi(k*1000));g+=T(k,'BSC',600,38,k*1000>=LIM?COL.red:COL.white,x,y)}
+{const[x,y]=P(cx,cy,190,97);g+=T('×1000 /min','B612M',400,16,COL.label,x,y)}
+const dc=phi(s.rpm),len=s.retro?10:4+16*s.thr,d0=s.retro?dc:dc-len,d1=s.retro?dc+len:dc,pc=s.retro?COL.caution:COL.lemon;
+g+=`<path d="${arcPath(cx,cy,236,d0,d1)}" stroke="${pc}" stroke-width="14" fill="none" stroke-linecap="round" filter="url(#glow)" opacity="0.7"/><path d="${arcPath(cx,cy,236,d0,d1)}" stroke="${pc}" stroke-opacity="0.85" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+const t=dc*Math.PI/180,[px,py]=P(cx,cy,236,dc),tx=Math.cos(t),ty=Math.sin(t),nx=Math.sin(t),ny=-Math.cos(t);
+g+=`<circle cx="${f(px)}" cy="${f(py)}" r="20" fill="${COL.lemon}" opacity="0.45" filter="url(#glow)"/><path d="M${f(px+tx*16)} ${f(py+ty*16)}L${f(px-tx*12+nx*10)} ${f(py-ty*12+ny*10)}L${f(px-tx*5)} ${f(py-ty*5)}L${f(px-tx*12-nx*10)} ${f(py-ty*12-ny*10)}Z" fill="${COL.lemon}" stroke="#FFFFFF" stroke-width="2"/>`;
+g+=`<rect x="${cx-160}" y="${cy+62}" width="320" height="82" fill="${COL.navy}" clip-path="url(#inner)"/><line x1="${cx-140}" y1="${cy+62}" x2="${cx+140}" y2="${cy+62}" stroke="#2A3550" stroke-width="2"/>`;
+g+=T(s.gear,'SC',800,236,'#FFFFFF',cx,cy-58);
+g+=T(s.speed,'SC',600,86,'#FFFFFF',cx-14,cy+103,'font-variant-numeric="tabular-nums"')+T('MPH','B612M',700,17,COL.label,cx+82,cy+116);
+return g}
+function ball(s){const cx=1440,cy=1830,r=118;let g='';const off=r*Math.sin(s.pitch*Math.PI/180);
+let inner=`<rect x="${cx-3*r}" y="${f(cy-3*r+off)}" width="${6*r}" height="${3*r}" fill="url(#sky)"/><rect x="${cx-3*r}" y="${f(cy+off)}" width="${6*r}" height="${3*r}" fill="#050505"/>`;
+let lat='';for(const p of[-60,-30,30,60]){const yy=cy+off-r*Math.sin(p*Math.PI/180);lat+=`M${cx-3*r} ${f(yy)}H${cx+3*r}`}
+let mer='';for(const m of[-60,-30,30,60]){const xx=cx+r*Math.sin(m*Math.PI/180);mer+=`M${f(xx)} ${cy-3*r}V${cy+3*r}`}
+inner+=`<path d="${lat}" stroke="#3E3C38" stroke-width="2"/><path d="${mer}" stroke="#3A3936" stroke-opacity="0.6" stroke-width="1.5"/><path d="M${cx-3*r} ${f(cy+off)}H${cx+3*r}" stroke="#E8E4DA" stroke-width="2.5"/>`;
+if(Math.abs(s.pitch)>60)inner+=`<circle cx="${cx}" cy="${f(cy+off+(s.pitch<0?1:-1)*r)}" r="12" fill="#9E2A2A" fill-opacity="0.7"/>`;
+for(const m of[-60,-30,30,60]){const xx=cx+r*Math.sin(m*Math.PI/180);inner+=T(String(((m+360)%360)/10).padStart(2,'0'),'B612M',400,13,'#9A968C',xx+12,cy+off-12)}
+g+=`<g clip-path="url(#ball)"><g transform="rotate(${-s.roll} ${cx} ${cy})">${inner}</g><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#shade)"/></g>`;
+g+=`<path d="${annulus(cx,cy,r+2,r+30)}" fill="#141518" fill-rule="evenodd"/><circle cx="${cx}" cy="${cy}" r="${r+30}" fill="none" stroke="url(#ti)" stroke-width="5"/>`;
+let maj='',min='';for(let d=0;d<360;d+=10){const m=d%30===0;const[x0,y0]=P(cx,cy,r+(m?6:14),d),[x1,y1]=P(cx,cy,r+22,d);const s2=`M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`;if(m)maj+=s2;else min+=s2}
+g+=`<path d="${maj}" stroke="#DADDE2" stroke-width="2.5"/><path d="${min}" stroke="#DADDE2" stroke-opacity="0.45" stroke-width="1.5"/>`;
+for(const d of[0,90,180,270]){const[x,y]=P(cx,cy,r+40,d);g+=`<rect x="${f(x-5)}" y="${f(y-5)}" width="10" height="10" fill="#F4F3F1" transform="rotate(${d+45} ${f(x)} ${f(y)})"/>`}
+g+=`<path d="M${cx} ${cy-r-2}l-9 -14h18Z" fill="${COL.lemon}"/><path d="M${cx-62} ${cy}h40l10 12l10 -12l10 12l10 -12h40" fill="none" stroke="${COL.lemon}" stroke-width="5" stroke-linejoin="round"/><circle cx="${cx}" cy="${cy}" r="3.5" fill="${COL.lemon}"/>`;
+const bx=cx+r*Math.sin(s.beta*Math.PI/180);
+g+=`<g opacity="${Math.abs(s.beta)>3?1:0.35}"><circle cx="${f(bx)}" cy="${cy}" r="11" fill="none" stroke="${COL.go}" stroke-width="3"/><path d="M${f(bx)} ${cy-11}v-10M${f(bx-11)} ${cy}h-10M${f(bx+11)} ${cy}h10" stroke="${COL.go}" stroke-width="3"/></g>`;
+const sy=cy+r+56;g+=`<rect x="${cx-110}" y="${sy}" width="220" height="10" rx="2" fill="#B9CCD0" fill-opacity="0.22"/>`;let tk='';for(let i=-4;i<=4;i++)tk+=`M${cx+i*25} ${sy}v${i===0?14:8}`;g+=`<path d="${tk}" stroke="#DADDE2" stroke-width="2"/>`;
+const yx=cx+Math.max(-1,Math.min(1,s.yaw/60))*100;g+=`<path d="M${f(yx)} ${sy-2}l-9 -14h18Z" fill="${COL.white}"/>`;
+g+=T('ATTITUDE · FELT G','B612M',400,16,COL.label,cx,1652)+T('YAW','B612M',400,16,COL.label,cx-142,sy+6);
+return g}
+function plot(s){const cx=2400,cy=1830;let g=`<circle cx="${cx}" cy="${cy}" r="9" fill="#C9CED6"/><circle cx="${cx}" cy="${cy}" r="18" fill="none" stroke="#C9CED6" stroke-opacity="0.25" stroke-width="1.5"/>`;const r2=140,r1=s.r1;
+g+=`<circle cx="${cx}" cy="${cy}" r="${r1}" fill="none" stroke="#C9CED6" stroke-opacity="0.5" stroke-width="2.5"/>`;
+g+=T(s.labels[0],'SC',600,28,'#C9CED6',cx+r1*0.72+18,cy+r1*0.72+14);
+if(!s.single){g+=`<circle cx="${cx}" cy="${cy}" r="${r2}" fill="none" stroke="#C9CED6" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="10 9"/>`+T(s.labels[1],'SC',600,28,'#C9CED6',cx-r2*0.72-18,cy-r2*0.72-14);
+const a=(r1+r2)/2,e=(r2-r1)/(r2+r1),rr=th=>a*(1-e*e)/(1+e*Math.cos(th)),pt=th=>[cx+rr(th)*Math.sin(th),cy+rr(th)*Math.cos(th)];
+for(let i=0;i<48;i+=4){const v=Math.sqrt(2/rr(Math.PI*i/48)-1/a)/Math.sqrt(2/r1-1/a);let d='';for(let j=0;j<=4;j++){const p=pt(Math.PI*(i+j)/48);d+=(j?'L':'M')+f(p[0])+' '+f(p[1])}g+=`<path d="${d}" fill="none" stroke="${COL.lemon}" stroke-opacity="${(0.35+0.65*v).toFixed(2)}" stroke-width="${(2+2.5*v).toFixed(1)}" stroke-linecap="round"/>`}
+let gh='';for(let i=0;i<=48;i++){const p=pt(Math.PI+Math.PI*i/48);gh+=(i?'L':'M')+f(p[0])+' '+f(p[1])}g+=`<path d="${gh}" fill="none" stroke="${COL.lemon}" stroke-opacity="0.12" stroke-width="1.5"/>`;
+const k=pt(s.theta*Math.PI);g+=`<circle cx="${f(k[0])}" cy="${f(k[1])}" r="16" fill="${COL.lemon}" opacity="0.5" filter="url(#glow)"/><circle cx="${f(k[0])}" cy="${f(k[1])}" r="7" fill="${COL.lemon}" stroke="#FFFFFF" stroke-width="2"/><path d="M${cx} ${cy-r2-8}v16" stroke="${s.limiter?COL.shift:COL.lemon}" stroke-width="4"/>`}
+g+=T('TRANSFER','B612M',400,16,COL.label,cx,1652);
+return g}
+function dock(s){let g='';const w=52,h=22,gap=12,x0=1920-(12*w+11*gap)/2,y=1522;for(let i=0;i<12;i++){const side=i<6?i:11-i,on=side<s.n,x=x0+i*(w+gap);
+if(on)g+=`<rect x="${x-4}" y="${y-4}" width="${w+8}" height="${h+8}" rx="9" fill="${s.col}" opacity="0.7" filter="url(#glow)"/>`;
+g+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${on?s.col:'url(#lens)'}" stroke="${on?'#FFFFFF':'#3A3D44'}" stroke-opacity="${on?0.5:1}" stroke-width="1.5"/>`;if(!on)g+=`<rect x="${x+6}" y="${y+3}" width="${w-12}" height="3" rx="1.5" fill="#FFFFFF" fill-opacity="0.12"/><circle cx="${x+w/2}" cy="${y+h/2+2}" r="3" fill="#2A2C31"/>`}return g}
+const S={
+ '01_idle':{rpm:900,thr:0,gear:'N',speed:0,zone:null,assist:null,limiter:false,ball:{pitch:0,roll:0,beta:0,yaw:0},plot:{r1:100,single:true,theta:0,labels:['1']},dock:{n:0,col:COL.go},readout:'SINGLE ORBIT',sub:'GEAR 1 · NEUTRAL'},
+ '02_mid_cruise':{rpm:5200,thr:0.45,gear:'4',speed:118,zone:6575,assist:null,limiter:false,ball:{pitch:6,roll:9,beta:2,yaw:8},plot:{r1:116,theta:0,labels:['4','5']},dock:{n:0,col:COL.go},readout:'SHIFT @ 191',sub:'Δv +73 MPH'},
+ '03_redline_strobe':{rpm:8680,thr:1,gear:'5',speed:152,zone:6991,assist:[6991,8439],limiter:true,ball:{pitch:8,roll:0,beta:1,yaw:2},plot:{r1:121,theta:1,labels:['5','6'],limiter:true},dock:{n:6,col:COL.shift},readout:'SHIFT ▲',sub:'Δv 0 MPH'},
+ '04_drift_braking':{rpm:7100,thr:0,retro:true,gear:'3',speed:74,zone:6099,assist:[6099,7100],limiter:false,ball:{pitch:-28,roll:26,beta:14,yaw:42},plot:{r1:109,theta:0.43,labels:['3','4']},dock:{n:2,col:COL.go},readout:'SHIFT @ 88',sub:'Δv +14 MPH'}};
+const font=(n,file)=>`@font-face{font-family:${n};src:url('file:///${FONTS}/${file}')}`;
+const css=[font('SC','saira-condensed/SairaCondensed-ExtraBold.ttf').replace('}',';font-weight:800}'),font('SC','saira-condensed/SairaCondensed-SemiBold.ttf').replace('}',';font-weight:600}'),font('BSC','barlow-semi-condensed/BarlowSemiCondensed-SemiBold.ttf'),font('B612M','b612-mono/B612Mono-Regular.ttf').replace('}',';font-weight:400}'),font('B612M','b612-mono/B612Mono-Bold.ttf').replace('}',';font-weight:700}')].join('');
+for(const[k,s]of Object.entries(S)){
+ const lz=`<rect x="1365" y="2036" width="150" height="34" fill="none" stroke="#5A5E66" stroke-width="1.5" stroke-dasharray="3 4"/>`+T('BRAND','B612M',400,14,'#6A6E76',1440,2053);
+ const ro=T(s.readout,'SC',600,30,'#E6E8EB',2400,2010)+T(s.sub,'B612M',400,16,COL.label,2400,2042);
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"><rect width="3840" height="2160" fill="#000"/>${DEFS}<rect x="1200" y="1515" width="1440" height="560" fill="none" stroke="#3A3A3A" stroke-opacity="${process.env.GUIDE?0.6:0}" stroke-width="2" stroke-dasharray="12 10"/>${dial(s)}${ball(s.ball)}${plot(s.plot)}${dock(s.dock)}${ro}${lz}</svg>`;
+ fs.writeFileSync(`${OUT}/${k}.svg`,svg);
+ fs.writeFileSync(`${OUT}/${k}.html`,`<!doctype html><html><head><meta charset="utf-8"><style>${css}html,body{margin:0;background:#000}</style></head><body>${svg}</body></html>`);
+}
+console.log('ok');

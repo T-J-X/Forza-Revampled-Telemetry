@@ -1,0 +1,108 @@
+{
+  "file": "corners5.png",
+  "title": "Synthwave Outrun     /     Curved joints at 5×",
+  "note": "Three 320-sample cases. The outer bead, lower return and inner seat stay separate as the corners turn.",
+  "w": 1210,
+  "h": 914,
+  "items": [
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/cabinet_k1.png",
+      "Cockpit    /    Upper return",
+      16,
+      105,
+      0,
+      0,
+      76,
+      46,
+      5
+    ],
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/cabinet_k1.png",
+      "Cockpit    /    Lower return",
+      413,
+      105,
+      1364,
+      514,
+      76,
+      46,
+      5
+    ],
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/cabinet_rim_k1.png",
+      "Cockpit    /    Seat",
+      810,
+      105,
+      46,
+      42,
+      76,
+      46,
+      5
+    ],
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/visor_k1.png",
+      "Hood    /    Upper return",
+      16,
+      374,
+      0,
+      0,
+      76,
+      46,
+      5
+    ],
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/visor_k1.png",
+      "Hood    /    Lower return",
+      413,
+      374,
+      1684,
+      354,
+      76,
+      46,
+      5
+    ],
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/visor_rim_k1.png",
+      "Hood    /    Seat",
+      810,
+      374,
+      46,
+      30,
+      76,
+      46,
+      5
+    ],
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/small_k1.png",
+      "Compact    /    Upper return",
+      16,
+      643,
+      0,
+      0,
+      76,
+      46,
+      5
+    ],
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/small_k1.png",
+      "Compact    /    Lower return",
+      413,
+      643,
+      1124,
+      494,
+      76,
+      46,
+      5
+    ],
+    [
+      "D:/FH6/dashes/synthwave_outrun/masters/v42/full294/film/small_rim_k1.png",
+      "Compact    /    Seat",
+      810,
+      643,
+      46,
+      42,
+      76,
+      46,
+      5
+    ]
+  ]
+}

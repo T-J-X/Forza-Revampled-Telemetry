@@ -1,5 +1,7 @@
 //! Loads the real `data/config.json` and checks the values the overlay depends on.
-use fh6_core::config::{AppConfig, LogoZone, PowerUnit, SpeedUnit, WeatherMode, CONFIG_VERSION, RETIRED_KEYS};
+use fh6_core::config::{
+    AppConfig, FaceLight, LimiterStyle, LogoZone, PowerUnit, SpeedUnit, WeatherMode, CONFIG_VERSION, RETIRED_KEYS,
+};
 use fh6_core::config_watch::ConfigWatcher;
 use fh6_core::ClusterTheme;
 use std::path::PathBuf;
@@ -29,6 +31,7 @@ fn data_config_loads_real_values() {
     assert_eq!(cfg.cockpit_hud_style, ClusterTheme::BoschDdu);
     assert_eq!(cfg.bonnet_hud_style, ClusterTheme::Gt7HoodPro);
     assert_eq!(cfg.weather(), WeatherMode::Auto);
+    assert_eq!(cfg.face_light, FaceLight::Real);
     assert_eq!(cfg.oem_dash_opaque_pct, 100);
     assert_eq!((cfg.speed_unit, cfg.power_unit), (SpeedUnit::Mph, PowerUnit::Hp));
 
@@ -85,7 +88,7 @@ fn a_file_the_rust_build_saved_before_7_loads_with_its_osd_settings() {
     let expected = AppConfig {
         show_logo: false,
         show_stats: true,
-        reduced_flash: true,
+        limiter_style: LimiterStyle::Breath,
         glass_refraction: true,
         cluster_font: Some("Saira".into()),
         palette_seed: Some(4242),

@@ -2,7 +2,7 @@
 
 Catalog row 4 · `ClusterTheme::AmgMbuxSuperscreen` (config value `"AmgMbuxSuperscreen"`) · Supercar category · target `recreation` · Modern Digital 2027 family · cockpit · build #8.
 
-The W214 E-Class driver display in its Sporty style, "MBUX 1:1, but better" (TJX, 2026-11-29): the real display's red crescents, torque and power scales, G-Force and Engine data round TJS's sky tunnel. The dusk sky is seen through a tube whose halftone walls light from the far end towards the driver as the rev counter, and the road starts to glow near the limiter. Rain (Auto from the wheels' puddle flags, or the `Weather` setting) and the car's logo painted on the road. Research and the record of every round: `RESEARCH.md`; the build's state: `HANDOVER.md`.
+The W214 E-Class driver display in its Sporty style, "MBUX 1:1, but better" (TJX, 2026-11-29): the real display's red crescents, torque and power scales, G-Force and Engine data round TJS's sky tunnel. The dusk sky is seen through a tube whose halftone walls light from the far end towards the driver as the rev counter, and the road starts to glow near the limiter. On the limiter the gap round the tube fills with red dots, and two small white cells in it flash. Rain (Auto from the wheels' puddle flags, or the `Weather` setting) and the car's logo painted on the road. Research and the record of every round: `RESEARCH.md`; the build's state: `HANDOVER.md`.
 
 ## Design boards
 - Penpot master file "FH6 WheelDash v2 — Design System", page `07 · AmgMbuxSuperscreen`.

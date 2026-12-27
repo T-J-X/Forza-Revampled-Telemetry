@@ -5,7 +5,18 @@
 //! cargo run --release -p asset-forge -- doctor
 //! cargo run --release -p asset-forge -- build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>]
 //! cargo run --release -p asset-forge -- sheet      # rewrite assets/contact-sheet.html and ASSETS.md
+//! cargo run --release -p asset-forge -- hero-smoke # one small GPU render: Blender path health check
+//! cargo run --release -p asset-forge -- hero-scrim <out_dir> [--texture <png>] # the forged-carbon scrim plate and its edge kit
+//! cargo run --release -p asset-forge -- hero-scene <scene.json> <out_dir> --set rigs.key.power=0.8 ... # try a look, no build
+//! cargo run --release -p asset-forge -- texture <name> <out_dir> [size] [seed] # one cookbook texture or environment, or computed forged carbon (the only one with a seed), no ledger change
+//! cargo run --release -p asset-forge -- texture --list # list recipes and seeds, without GPU tools
+//! cargo run --release -p asset-forge -- tile-vet <png>...  # does a tile wrap, with no copied border and no stamp?
+//! cargo run --release -p asset-forge -- gate <png or folder>... [--level normal|print|live] [--rim cx,cy,inner,outer] # would these plates come back?
 //! ```
+//! `--sketch <folder>` before any command that renders draws its first scene that is not up to date into
+//! that folder instead, in half a minute and without the card, and stops ([`hero::sketch`]): shape,
+//! heights, layout and lamps, before a job queues.
+//!
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
 //! seed) matches `assets/forge.lock.json` and its files exist.
 //!
@@ -37,12 +48,15 @@ mod paths;
 mod prebuild;
 mod procedural;
 mod recipes;
+mod scrim_plate;
 mod selftest;
 mod sets;
 mod sheet;
 mod svg;
+mod turn;
 
 use error::{ForgeError, Result};
+use std::path::Path;
 use std::process::ExitCode;
 
 const SETS: &[&str] = &[
@@ -128,12 +142,15 @@ const SETS: &[&str] = &[
     "hopf_fibration",
     "hyperbolic_tiles",
     "faraday_mandala",
+    "twin_dial_charm",
 ];
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args) {
-        Ok(()) => ExitCode::SUCCESS,
+    let done = run(&args);
+    blender::close();
+    match done {
+        Ok(()) | Err(ForgeError::Sketched(_)) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("asset-forge: {e}");
             ExitCode::FAILURE
@@ -141,8 +158,9 @@ fn main() -> ExitCode {
     }
 }
 
-/// Takes `--lane <local|cloud>` and `--masters <snake_name>` out of the arguments (they may
-/// stand anywhere) and applies them, or `FH6_GPU_LANE` and `FH6_MASTERS` when they are absent.
+/// Takes `--lane <local|cloud>`, `--masters <snake_name>` and `--sketch <folder>` out of the arguments
+/// (they may stand anywhere) and applies them, or `FH6_GPU_LANE` and `FH6_MASTERS` for the first two
+/// when they are absent.
 fn globals(paths: &mut paths::Paths, args: &[String]) -> Result<Vec<String>> {
     globals_from(
         paths,
@@ -166,15 +184,15 @@ fn globals_from(
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            flag @ ("--lane" | "--masters") => {
+            flag @ ("--lane" | "--masters" | "--sketch") => {
                 let value = it
                     .next()
                     .cloned()
                     .ok_or_else(|| ForgeError::Usage(format!("{flag} needs a value")))?;
-                if flag == "--lane" {
-                    lane = Some(value);
-                } else {
-                    masters = Some(value);
+                match flag {
+                    "--lane" => lane = Some(value),
+                    "--masters" => masters = Some(value),
+                    _ => paths.sketch = Some(value.into()),
                 }
             }
             _ => rest.push(arg.clone()),
@@ -192,15 +210,29 @@ fn globals_from(
 fn run(args: &[String]) -> Result<()> {
     let mut paths = paths::Paths::discover();
     let args = globals(&mut paths, args)?;
+    // A folder outside a checkout (`gate` runs on any) gets no scratch folder of its own.
+    let in_checkout = paths.root.join("Cargo.toml").is_file();
+    let _in_use = in_checkout.then(|| turn::use_folder(&paths.scratch));
     let result = dispatch(&paths, &args);
     // Closes the forward to the pod, if this run opened one. The pod's idle clock starts here.
     cloud::close();
     result
 }
 
+/// True for the copy in `Dash_Tools\bin`, which any chat may run for `hero-scene` and `gate`.
+fn is_shared_copy(paths: &paths::Paths) -> bool {
+    let here = std::env::current_exe().ok().and_then(|p| p.canonicalize().ok());
+    let shared = paths.tools.join("bin").canonicalize().ok();
+    shared.is_some() && here.as_deref().and_then(std::path::Path::parent) == shared.as_deref()
+}
+
 fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
     let paths = paths.clone();
     match args.first().map(String::as_str) {
+        // It has the recipes of `main`, so a dash that built with it would get those, not its own.
+        Some(command @ ("build" | "prebuild" | "sheet")) if is_shared_copy(&paths) => Err(ForgeError::Usage(format!(
+            "{command} needs the asset-forge of your own branch (cargo build --release -p asset-forge): this shared copy has the recipes of main"
+        ))),
         Some("doctor") if paths.lane == lane::Lane::Cloud => cloud::cli(&paths, &["doctor".to_owned()]),
         Some("doctor") => doctor(&paths),
         Some("cloud") => cloud::cli(&paths, &args[1..]),
@@ -237,7 +269,51 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             Ok(())
         }
         Some("prebuild") => prebuild::cli(&paths, &args[1..]),
+        Some("texture") => texture(&paths, &args[1..]),
+        Some("tile-vet") => tile_vet(&args[1..]),
         Some("hero-demo") => hero::demo::run(&paths, args.iter().any(|a| a == "--preview")),
+        Some("hero-smoke") => hero::smoke::run(&paths, args.iter().any(|a| a == "--cpu-ok")),
+        Some("hero-proof") => {
+            let (Some(name), Some(out)) = (args.get(1), args.get(2)) else {
+                return Err(ForgeError::Usage(format!(
+                    "asset-forge hero-proof <{}> <out_dir>",
+                    hero::smoke::PROOFS.join("|")
+                )));
+            };
+            hero::smoke::proof(&paths, name, std::path::Path::new(out))
+        }
+        Some("gate") => hero::gate::cli(&args[1..]),
+        Some("hero-scene") => hero::look::cli(&paths, &args[1..]),
+        Some("hero-scrim") => {
+            let Some(out) = args.get(1) else {
+                return Err(ForgeError::Usage(
+                    "asset-forge hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough <r>] [--fibre-dark <f0>] [--fibre-light <f0>] [--frost-fibre-rough <r>] [--frost-fibre-light <f0>] [--preview]".into(),
+                ));
+            };
+            let flag = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1));
+            let num = |k: &str, d: f32| flag(k).and_then(|t| t.parse::<f32>().ok()).unwrap_or(d);
+            let d = hero::scrim::Look::default();
+            let look = hero::scrim::Look {
+                sky: num("--sky", d.sky),
+                rough: num("--fibre-rough", d.rough),
+                dark: num("--fibre-dark", d.dark),
+                light: num("--fibre-light", d.light),
+                frost: num("--frost-fibre-rough", d.frost),
+                frost_light: num("--frost-fibre-light", d.frost_light),
+            };
+            hero::scrim::run(
+                &paths,
+                std::path::Path::new(out),
+                &hero::scrim::Opts {
+                    texture: flag("--texture").map(std::path::Path::new),
+                    direction: flag("--direction").map(std::path::Path::new),
+                    tile: num("--tile", 512.0),
+                    only: flag("--only").map(String::as_str),
+                    look,
+                    preview: args.iter().any(|a| a == "--preview"),
+                },
+            )
+        }
         Some("hero-detail") => {
             let (Some(beauty), Some(out)) = (args.get(1), args.get(2)) else {
                 return Err(ForgeError::Usage(
@@ -280,15 +356,126 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             );
             hero::demo::versus(std::path::Path::new(board), std::path::Path::new(after), &out).map(|p| println!("wrote {}", p.display()))
         }
+        Some("scrim-plate") => {
+            let (Some(masters), Some(direction), Some(out)) = (args.get(1), args.get(2), args.get(3)) else {
+                return Err(ForgeError::Usage(
+                    "asset-forge scrim-plate <plate v2 masters dir> <fibre direction map.png> <out dir>".into(),
+                ));
+            };
+            let [masters, direction, out] = [masters, direction, out].map(std::path::Path::new);
+            scrim_plate::build(masters, direction, out).map(|_| ())
+        }
         Some("sheet") => {
             let mut ledger = ledger::Ledger::load(&paths.assets())?;
             ledger.save()?;
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] [--sketch <folder>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] [seed] | texture --list | tile-vet <png>... | gate <png or folder>... [--level normal|print|live] [--rim <cx,cy,inner,outer>] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--try <name> ...]... | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
+}
+
+/// Describes the current recipes without starting any rendering tools.
+fn texture_catalog_lines() -> Vec<String> {
+    use hero::{carbon, texture as tex};
+    let mut lines = Vec::new();
+    lines.extend(tex::COOKBOOK.iter().map(|r| {
+        format!(
+            "{} (seamless texture) seed={} prompt=\"{}\" negative=\"{}, {}\"",
+            r.name,
+            r.seed,
+            r.prompt,
+            tex::NEGATIVE,
+            r.negative
+        )
+    }));
+    lines.extend(tex::PLATES.iter().map(|r| {
+        format!(
+            "{} (environment panorama 2:1) seed={} prompt=\"{}\" negative=\"{}\"",
+            r.name, r.seed, r.prompt, r.negative
+        )
+    }));
+    lines.push(format!(
+        "{} (procedural forged carbon) seed={}",
+        carbon::NAME,
+        carbon::SEED
+    ));
+    lines
+}
+
+/// `texture <name> <out_dir> [size] [seed]`: one texture of the cookbook, one environment, or the
+/// computed forged carbon of `seed`, 4096 px wide unless `size` says otherwise.
+/// `texture --list` prints the recipe catalogue without rendering anything.
+fn texture(paths: &paths::Paths, args: &[String]) -> Result<()> {
+    use hero::{carbon, texture as tex};
+    if args.len() == 1 && args[0] == "--list" {
+        for line in texture_catalog_lines() {
+            println!("{line}");
+        }
+        return Ok(());
+    }
+    let (Some(name), Some(dir)) = (args.first(), args.get(1).map(Path::new)) else {
+        return Err(ForgeError::Usage(
+            "asset-forge texture <name> <out_dir> [size] [seed] | texture --list".into(),
+        ));
+    };
+    let size = match args.get(2).map(|s| s.parse::<usize>()) {
+        None => 4096,
+        Some(Ok(px)) if (256..=8192).contains(&px) => px,
+        Some(_) => return Err(ForgeError::Usage("the size is a number of px from 256 to 8192".into())),
+    };
+    let made = match (tex::recipe(name), tex::plate(name)) {
+        (Some(r), _) => vec![tex::make_texture(paths, &r, size, dir)?],
+        (None, Some(r)) => vec![tex::make_panorama(paths, &r, size, dir)?],
+        (None, None) if name == carbon::NAME => {
+            let seed = args.get(3).map_or(Ok(carbon::SEED), |s| s.parse());
+            let seed = seed.map_err(|_| ForgeError::Usage("the seed is a whole number".into()))?;
+            carbon::sheet(dir, size, seed)?
+        }
+        (None, None) => {
+            let known: Vec<&str> = tex::COOKBOOK.iter().chain(tex::PLATES).map(|r| r.name).collect();
+            return Err(ForgeError::Usage(format!(
+                "no texture named {name}; there are {}, {}",
+                known.join(", "),
+                carbon::NAME
+            )));
+        }
+    };
+    for path in made {
+        println!("wrote {}", path.display());
+    }
+    Ok(())
+}
+
+/// `tile-vet <png>...`: the test every ComfyUI tile gets, on files that already exist. A picture
+/// twice as wide as it is high counts as a panorama.
+fn tile_vet(files: &[String]) -> Result<()> {
+    use hero::tile::{vet, Wrap};
+    if files.is_empty() {
+        return Err(ForgeError::Usage("asset-forge tile-vet <png>...".into()));
+    }
+    let mut refused = 0;
+    for f in files {
+        let t = img::load(Path::new(f))?;
+        let report = vet(&t, if t.w == 2 * t.h { Wrap::Panorama } else { Wrap::Tile });
+        let faults = report.faults();
+        println!(
+            "{} {f}: {report}",
+            if faults.is_empty() { "sound  " } else { "REFUSED" }
+        );
+        for fault in &faults {
+            println!("        {fault}");
+        }
+        refused += usize::from(!faults.is_empty());
+    }
+    if refused > 0 {
+        return Err(error::tool_err(
+            "tile-vet",
+            format!("{refused} of {} refused", files.len()),
+        ));
+    }
+    Ok(())
 }
 
 /// Checks Blender, ComfyUI, the models and the GPU; fails when a required piece is missing.
@@ -376,7 +563,7 @@ mod tests {
             assert!(SETS.contains(&name.as_str()), "{name} has no asset-forge set");
             seen += 1;
         }
-        assert_eq!(seen, 73);
+        assert_eq!(seen, 74);
         // `sets::build` ignores an unknown name, so a set without its arm would build nothing.
         let arms = include_str!("sets/mod.rs");
         for set in SETS {
@@ -395,6 +582,23 @@ mod tests {
         let mut paths = paths::Paths::discover();
         let rest = globals_from(&mut paths, &args(list), None, None);
         (rest, paths)
+    }
+
+    #[test]
+    fn texture_catalog_lists_every_recipe_without_a_gpu() {
+        use hero::{carbon, texture as tex};
+        let lines = texture_catalog_lines();
+        assert_eq!(lines.len(), tex::COOKBOOK.len() + tex::PLATES.len() + 1);
+        for r in tex::COOKBOOK.iter().chain(tex::PLATES) {
+            assert!(lines.iter().any(|line| {
+                line.starts_with(&format!("{} (", r.name)) && line.contains(&format!("seed={}", r.seed))
+            }));
+        }
+        assert!(lines.iter().any(|line| {
+            line.starts_with(&format!("{} (", carbon::NAME)) && line.contains(&format!("seed={}", carbon::SEED))
+        }));
+        let (rest, paths) = parse(&["texture", "--list", "--sketch", "looks"]);
+        dispatch(&paths, &rest.unwrap()).unwrap();
     }
 
     #[test]
@@ -420,6 +624,21 @@ mod tests {
         )
         .unwrap();
         assert_eq!(paths.lane, lane::Lane::Local);
+    }
+
+    #[test]
+    fn a_run_that_only_sketches_starts_neither_blender_nor_comfyui() {
+        let (rest, paths) = parse(&["build", "--sketch", "looks", "--set", "glass"]);
+        assert_eq!(rest.unwrap(), args(&["build", "--set", "glass"]));
+        assert_eq!(paths.sketch.as_deref(), Some(Path::new("looks")));
+        assert!(paths.may_start("Blender").is_err());
+        assert!(comfy::Comfy::connect(&paths).is_err());
+        assert!(blender::run(&paths, "nothing", "", &serde_json::json!({})).is_err());
+        assert!(parse(&["doctor"]).1.may_start("Blender").is_ok());
+        assert!(parse(&["doctor", "--sketch"]).0.is_err());
+        // The half-size flag of the demo, the scrim and the prebuild is another one, and theirs.
+        let (rest, paths) = parse(&["hero-demo", "--preview"]);
+        assert_eq!((rest.unwrap(), paths.sketch), (args(&["hero-demo", "--preview"]), None));
     }
 
     #[test]

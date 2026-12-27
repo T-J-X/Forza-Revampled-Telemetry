@@ -1,0 +1,478 @@
+// SimInputTrace board r5.1 (2026-12-22): r5 with Lead - Design's print change and the token table's speed size.
+// - Only the numerals over the lenses stay; 1 to 5 and x1000 go, the graduations stay.
+// - The driver's name stands in the wide face at the zone's height; the shift numbers and COAST are one step brighter.
+// - Speed cap 84 px in the cockpit (tokens: z2_speed.capMinPx) and 66 px in the hood; the gear is 172 and 132 px.
+// SimInputTrace board r5 (2026-12-22): r4 with its housing, print and logo zone finished; the rev logic, the traces
+// and every live element stay as reviewed in r3 and r4.
+// 1. Housing: the rim rises over the rpm scale and the rev channel sits in a rail milled across the instrument, so no
+//    printed figure floats over the game.
+// 2. Print: every static label is Saira Condensed ExtraBold at cap 22 to 24 (20 under the pedal bars) and every scale numeral Saira ExtraBold at cap 28,
+//    at L 0.198, because the 13 and 14 px labels read 1.3 to 1.9:1 at the glance gate (floor 2.5:1). LIMIT included.
+// 3. Logo zone: 420 x 48 px (cockpit) and 480 x 44 px (hood), right-aligned with the trace window: the shipped logo or the name.
+// SimInputTrace board r3: the sim racer's input-trace overlay as a dash (benchmark: irdashies Input widget,
+// cross-checked with SimTrace and Marble Trace). Cockpit (envelope 1440x560 at 1920,1835) and hood
+// (envelope 1760x400 at 1920,1760). Writes one 3840x2160 SVG per state into argv[2].
+// REV-LIMITER-SPEC section 7 (Motorsport, SimInputTrace): the floating 16-LED row is dropped; the segmented
+// rev bar is the trace panel's top rule, staged from the live shift_rpm, and its head lands over the gear.
+// Static parts stay at or under 0.20 linear luminance; off pixels are #000000.
+import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
+const LOGO_PNG = readFileSync(process.argv[3]).toString("base64"); // assets/logos/porsche_dial.png, 966 x 70
+const OUT = process.argv[2];
+mkdirSync(OUT, { recursive: true });
+
+// ---------- palette (design_tokens colorRoles) ----------
+const INK = "#F4F7FB";            // ink: gear, speed, live figures
+const GO = "#2BE37A";             // go: throttle trace and bar, build-up lenses
+const WARN = "#FF2D3A";           // warning: brake edge and bar, live red zone from the shift point
+const SHIFT = "#B27CFF";          // shift (Race Dash default violet): the limiter strobe and the limiter hatch
+const STEER = "#DDE1E8";          // secondary (pale): steering line
+const PRINT = "#7B7B7B";          // static print, L 0.198
+const LABEL = { fam: "Saira Condensed", w: 800, ls: 0.6 }, SCALE = { fam: "Saira", w: 800 }; // the two print styles
+const PRINT_DIM = "#5E5F62";      // minor static print, L 0.111
+const GRID = "#26282C", GRID_MAJ = "#33363B", GRID_MIN = "#1A1C1F";
+const LENS_FILL = "#5A5D63";      // the rule's rest fill (live rpm so far), L 0.107
+
+// ---------- demo car (REV-LIMITER-SPEC S1 fallback; a live limiter that is not a round number) ----------
+const LIMITER = 7350;                    // limiter_rpm = EngineMaxRpm
+const SHIFT_RPM = Math.round(0.97 * LIMITER);   // 7130
+const STAGE1 = Math.round(0.75 * SHIFT_RPM);    // 5348, RESEARCH section 4 stage-1 share
+const ON_LIM = Math.round(0.985 * LIMITER);     // 7240 latch in (out at 0.975 = 7166)
+
+const f1 = v => Number(v.toFixed(1));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const smooth = (a, b, t) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const CAP = 0.688; // Saira Condensed and Titillium Web cap ratio (fonts.json)
+const T = (x, y, s, o) => {
+  const { cap, fam = "Titillium Web", w = 600, fill = PRINT, anchor = "start", ls = 0, key = 0, op = 1 } = o;
+  const k = key ? ` stroke="#000000" stroke-width="${f1(key)}" stroke-linejoin="round" paint-order="stroke"` : "";
+  const esc = String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<text x="${f1(x)}" y="${f1(y)}" font-family="${fam}" font-weight="${w}" font-size="${f1(cap / CAP)}" fill="${fill}" fill-opacity="${op}" text-anchor="${anchor}" letter-spacing="${ls}"${k}>${esc}</text>`;
+};
+
+// ---------- geometry (local to the view anchor; the Geom table for mod.rs) ----------
+const GEOM = {
+  cockpit: {
+    ax: 1920, ay: 1835, oy: 36, env: [1440, 560], W: 8,
+    house: [-712, -260, 712, 150], r: 20, rail: [-220, -174],
+    rule: { x0: -700, tx1: 150, lx0: 172, pitch: 29, lensW: 22, rz0: 640, x1: 688, y0: -212, y1: -182, lensH: 22, threadH: 14, numY: -224, numCap: 28 },
+    caret: { y0: -174, h: 11, w: 17 },
+    hatch: { y0: -162, y1: -148, base: -145 },
+    head: { y: -122, cap: 20 },
+    win: { x0: -700, x1: 300, y0: -112, y1: 58 },
+    tlab: { y: 90, cap: 24 },
+    leg: { y: 130, cap: 22 },
+    bars: { xs: [330, 378], w: 34, valY: -122, valCap: 24, labY: 88 },
+    str: { x0: 330, x1: 412, y: 107 },
+    div: 446,
+    gear: { x: 604, base: 18, cap: 172, cap2: 150 },
+    speed: { x: 624, base: 124, cap: 84, unitCap: 22 },
+    logo: { x: -120, y: 95, w: 420, h: 48 },
+    traceW: 5, steerW: 3,
+  },
+  hood: {
+    ax: 1920, ay: 1760, oy: 20, env: [1760, 400], W: 12,
+    house: [-872, -214, 872, 124], r: 18, rail: [-174, -134],
+    rule: { x0: -860, tx1: 380, lx0: 398, pitch: 24.5, lensW: 18.5, rz0: 790, x1: 846, y0: -168, y1: -140, lensH: 20, threadH: 12, numY: -178, numCap: 30 },
+    caret: { y0: -134, h: 10, w: 16 },
+    hatch: { y0: -122, y1: -109, base: -105 },
+    head: { y: -82, cap: 18 },
+    win: { x0: -860, x1: 640, y0: -70, y1: 40 },
+    tlab: { y: 72, cap: 24 },
+    leg: { y: 108, cap: 22 },
+    bars: null,
+    str: null,
+    div: 656,
+    gear: { x: 764, base: 19, cap: 132, cap2: 118 },
+    speed: { x: 792, base: 106, cap: 66, unitCap: 22 },
+    logo: { x: 160, y: 75, w: 480, h: 44 },
+    traceW: 5, steerW: 3,
+  },
+};
+
+// ---------- telemetry histories (absolute seconds); 64 Hz bins ----------
+const BIN = 1 / 64;
+const dip = (t, ts, dur, depth) => (t >= ts && t < ts + dur ? depth : null);
+function scenarioA() { // corner exit, pull through 2nd to the limiter, upshift to 3rd, pull in 3rd
+  const lift = 12.25, bon = lift + 12 * BIN; // 12-bin coast gap = 187.5 ms -> "190 ms"
+  const thr = t => {
+    if (t < lift) return 1;
+    if (t < bon) return 0;
+    for (const [ts] of [[12.86], [13.48]]) if (t >= ts && t < ts + 0.09) return 0.32 * Math.sin(Math.PI * (t - ts) / 0.09); // blips
+    if (t < 14.3) return 0;
+    if (t < 15.35) return smooth(14.3, 15.35, t) * (1 - 0.06 * Math.sin(t * 9));
+    const d = dip(t, 17.6, 0.12, 0.08); if (d != null) return d;
+    return 1;
+  };
+  const brk = t => {
+    if (t < bon || t > 14.15) return 0;
+    if (t < bon + 0.12) return 0.88 * (t - bon) / 0.12;
+    if (t < 12.8) return 0.88 - 0.04 * (t - bon - 0.12) / (12.8 - bon - 0.12);
+    if (t < 13.55) return lerp(0.84, 0.44, (t - 12.8) / 0.75);
+    return lerp(0.44, 0, (t - 13.55) / 0.6);
+  };
+  const str = t => {
+    if (t < 12.9) return 0.03 * Math.sin(t * 1.7);
+    if (t < 13.95) return lerp(0.0, 0.36, smooth(12.9, 13.95, t));
+    if (t < 15.7) return lerp(0.36, 0.04, smooth(13.95, 15.7, t));
+    return 0.04 - 0.02 * Math.sin(t * 1.3);
+  };
+  return {
+    thr, brk, str,
+    marks: [{ t: 12.86, g: "3", dn: true }, { t: 13.48, g: "2", dn: true }, { t: 17.6, g: "3", dn: false }],
+    hatch: [[17.32, 17.58]],
+    gaps: [{ a: lift, b: bon, label: "190 ms" }],
+    coast: [[14.15, 14.3]],
+  };
+}
+function scenarioB() { // braking and drift: lift, 190 ms coast gap, brake peak, trail-brake, downshift with blip, counter-steer
+  const lift = 5.9, bon = lift + 12 * BIN;
+  const thr = t => {
+    if (t < lift) { const d = dip(t, 3.4, 0.12, 0.08) ?? dip(t, -0.6, 0.12, 0.08); return d ?? 1; }
+    if (t >= 6.9 && t < 6.99) return 0.34 * Math.sin(Math.PI * (t - 6.9) / 0.09);
+    if (t >= 7.55 && t < 7.64) return 0.3 * Math.sin(Math.PI * (t - 7.55) / 0.09);
+    if (t < 9.45) return 0;
+    return 0.28 * smooth(9.45, 10.0, t);
+  };
+  const brk = t => {
+    if (t < bon || t > 9.0) return 0;
+    if (t < bon + 0.11) return 0.92 * (t - bon) / 0.11;
+    if (t < 6.65) return 0.92 - 0.03 * (t - bon - 0.11) / (6.65 - bon - 0.11);
+    if (t < 7.85) return lerp(0.89, 0.46, (t - 6.65) / 1.2);
+    return lerp(0.46, 0, (t - 7.85) / 1.15);
+  };
+  const str = t => {
+    if (t < 7.0) return 0.025 * Math.sin(t * 1.9);
+    if (t < 8.4) return lerp(0.0, 0.43, smooth(7.0, 8.4, t));
+    return lerp(0.43, -0.24, smooth(8.4, 10.0, t));
+  };
+  return {
+    thr, brk, str,
+    marks: [{ t: -0.6, g: "4", dn: false }, { t: 3.4, g: "5", dn: false }, { t: 6.9, g: "4", dn: true }, { t: 7.55, g: "3", dn: true }],
+    hatch: [], gaps: [{ a: lift, b: bon, label: "190 ms" }], coast: [[9.0, 9.45]],
+  };
+}
+function scenarioC() { // cruise in 4th, part throttle
+  const thr = t => { const d = dip(t, 25.2, 0.14, 0.06) ?? dip(t, 20.4, 0.14, 0.06); if (d != null) return d;
+    return 0.23 + 0.05 * Math.sin(2 * Math.PI * t / 3.1) + 0.025 * Math.sin(2 * Math.PI * t / 1.27) + (t < 25.2 ? 0.1 * smooth(24.0, 25.0, t) : 0); };
+  return { thr, brk: () => 0, str: t => 0.07 * Math.sin(2 * Math.PI * t / 5.3) + 0.02 * Math.sin(t * 2.3),
+    marks: [{ t: 20.4, g: "3", dn: false }, { t: 25.2, g: "4", dn: false }], hatch: [], gaps: [], coast: [] };
+}
+function scenarioF() { // fit: pinned throttle in 10th
+  const thr = t => dip(t, 46.0, 0.12, 0.07) ?? dip(t, 40.2, 0.12, 0.07) ?? 1;
+  return { thr, brk: () => 0, str: t => 0.015 * Math.sin(t * 1.1),
+    marks: [{ t: 40.2, g: "9", dn: false }, { t: 46.0, g: "10", dn: false }], hatch: [], gaps: [], coast: [] };
+}
+const A = scenarioA(), B = scenarioB(), C = scenarioC(), F = scenarioF();
+
+// ---------- the states ----------
+const S = {
+  "01": { sc: C, T0: 30.0, rpm: 2900, gear: "4", mph: "52", title: "01 CRUISE (rest): 2,900 rpm, 4th, 52 mph. rpm thread lit to 2,900 (rank 3, dim); 16 shift lenses dark; no red zone, no caret (RL18)" },
+  "02": { sc: A, T0: 20.0, rpm: 6350, gear: "3", mph: "74", title: "02 BUILD-UP: 6,350 rpm (stage 1 = 0.75 x shift 7,130 = 5,348). thread full; 9 of 16 shift lenses lit go-green by count; dim red base shift..limiter; caret outline" },
+  "03": { sc: A, T0: 20.9, rpm: 7160, gear: "3", mph: "83", title: "03 SHIFT, STEADY: 7,160 rpm (>= shift 7,130, < limiter latch 7,240). all 16 lenses white-hot and steady (brightest), red zone lit, caret lit over the gear (RL5, RL11, RL20)" },
+  "04L": { sc: A, T0: 21.35, rpm: 7290, gear: "3", mph: "85", lim: true, strobeOn: true, title: "04 LIMITER 7,290 rpm (on_limiter >= 7,240), r4: lenses 1-14 steady violet, lens 15 a dark gap, lens 16 the tip strobes at 10 Hz (white-hot on, dark off); red zone, limiter mark, caret, hatch steady" },
+  "04Loff": { sc: A, T0: 21.35, rpm: 7290, gear: "3", mph: "85", lim: true, strobeOn: false, title: "04 LIMITER 7,290 rpm (on_limiter >= 7,240), r4: lenses 1-14 steady violet, lens 15 a dark gap, lens 16 the tip strobes at 10 Hz (white-hot on, dark off); red zone, limiter mark, caret, hatch steady" },
+  "05": { sc: B, T0: 10.0, rpm: 5200, gear: "3", mph: "71", title: "05 BRAKING + DRIFT: 5,200 rpm, 3rd, 71 mph. 190 ms coast gap, brake peak 92%, trail-brake hatch, two downshift marks with blips, counter-steer, COAST" },
+  "F": { sc: F, T0: 50.0, rpm: 6300, gear: "10", mph: "199", title: "FIT CHECK: gear 10 (two digits condensed to the block), 199 mph, 6,300 rpm build-up, upshift marks 9 and 10" },
+};
+
+// ---------- rule (the segmented rev bar is the trace panel's top rule) ----------
+// One machined channel along the panel's top edge: a lit rpm thread over the trace (0 .. stage 1, numbered),
+// then 16 shift lenses over the newest end, the bars and the gear (stage 1 .. shift_rpm, thresholds spread evenly,
+// RESEARCH section 4), then the red zone (shift_rpm .. limiter_rpm) and the limiter mark at the channel's end.
+const rpmThread = (g, rpm) => g.rule.x0 + (g.rule.tx1 - g.rule.x0) * clamp(rpm / STAGE1, 0, 1);
+function lensSet(g) {
+  const R = g.rule, out = [];
+  for (let i = 0; i < 16; i++) {
+    const x = R.lx0 + i * R.pitch;
+    out.push({ x, xc: x + R.lensW / 2, rpmAt: STAGE1 + i * (SHIFT_RPM - STAGE1) / 15 });
+  }
+  return out;
+}
+const shiftX = g => { const R = g.rule; return R.lx0 + 15 * R.pitch + R.lensW + (R.rz0 - (R.lx0 + 15 * R.pitch + R.lensW)) / 2; };
+function rule(g, st, X, Y, day) {
+  const R = g.rule, lenses = lensSet(g);
+  let s = "";
+  const cy0 = R.y0, cy1 = R.y1, ch = cy1 - cy0;
+  // the rail across the instrument: black titanium, diamond-cut edges (the plate's sculpted frame)
+  const [rx0, , rx1] = g.house, [ry0, ry1] = g.rail;
+  s += `<rect x="${X(rx0) + 4}" y="${Y(ry0)}" width="${rx1 - rx0 - 8}" height="${ry1 - ry0}" fill="url(#railTi)"/>`;
+  s += `<rect x="${X(rx0) + 4}" y="${Y(ry0)}" width="${rx1 - rx0 - 8}" height="0.8" fill="#6C7077"/><rect x="${X(rx0) + 4}" y="${Y(ry1) - 0.8}" width="${rx1 - rx0 - 8}" height="0.8" fill="#3A3C41"/>`;
+  // carrier channel: dark anodised, recessed; its upper lip catches the key light from the upper left
+  s += `<rect x="${X(R.x0 - 8)}" y="${Y(cy0)}" width="${R.x1 - R.x0 + 16}" height="${ch}" rx="6" fill="url(#carrier)"/>`;
+  s += `<rect x="${X(R.x0 - 8)}" y="${Y(cy0)}" width="${R.x1 - R.x0 + 16}" height="${ch}" rx="6" fill="url(#anoGrain)"/>`;
+  s += `<rect x="${X(R.x0 - 8) + 0.5}" y="${Y(cy0) + 0.5}" width="${R.x1 - R.x0 + 15}" height="${ch - 1}" rx="6" fill="none" stroke="url(#lipStroke)" stroke-width="1"/>`;
+  const stage = st.lim ? "lim" : st.rpm >= SHIFT_RPM ? "shift" : st.rpm >= STAGE1 ? "build" : "rest";
+  // rpm thread: a light pipe in the channel, lit to the live rpm (rank 3, held dim: L about 0.2)
+  const ty = cy0 + ch / 2 - R.threadH / 2;
+  s += `<rect x="${X(R.x0)}" y="${Y(ty)}" width="${R.tx1 - R.x0}" height="${R.threadH}" rx="${R.threadH / 2}" fill="#101114"/>`;
+  const tEnd = rpmThread(g, st.rpm);
+  s += `<rect x="${X(R.x0)}" y="${Y(ty)}" width="${f1(tEnd - R.x0)}" height="${R.threadH}" rx="${R.threadH / 2}" fill="url(#thread)"/>`;
+  s += `<rect x="${f1(X(tEnd) - 2)}" y="${Y(ty) - 3}" width="4" height="${R.threadH + 6}" rx="2" fill="#777B82"/>`; // thread head (held at the 0.20 cap in cruise, RL18)
+  // thread ticks every 1,000 rpm (static print) and numerals on the bezel above
+  for (let k = 1000; k < STAGE1 - 250; k += 1000) {
+    const x = X(rpmThread(g, k));
+    s += `<rect x="${f1(x - 1)}" y="${Y(g.rail[0])}" width="2" height="${R.y0 - g.rail[0]}" fill="${PRINT}"/>`; // graduation cut across the rail's land
+  }
+  // the scale goes on over the lenses: numerals at the lens whose threshold they are (lens i lights at STAGE1 + i * step)
+  for (let k = Math.ceil(STAGE1 / 1000) * 1000; k <= SHIFT_RPM; k += 1000) {
+    const fi = (k - STAGE1) / ((SHIFT_RPM - STAGE1) / 15);
+    const x = X(R.lx0 + fi * R.pitch + R.lensW / 2);
+    s += T(x, Y(R.numY), String(k / 1000), { cap: R.numCap, ...SCALE, anchor: "middle", fill: PRINT, key: day ? 3 : 0 });
+    s += `<rect x="${f1(x - 1)}" y="${Y(g.rail[0])}" width="2" height="${R.y0 - g.rail[0]}" fill="${PRINT}"/>`; // graduation cut across the rail's land
+  }
+  // 16 shift lenses: smoked caps in collars, light inside the lens with fall-off and spill onto the collar
+  const ly0 = cy0 + (ch - R.lensH) / 2;
+  for (const L of lenses) {
+    const lit = L.rpmAt <= st.rpm || stage === "shift" || stage === "lim";
+    let kind = "off";
+    if (lit && stage === "build") kind = "go";
+    if (stage === "shift") kind = "hot";
+    // r4 (RL13): on the limiter lenses 0-13 hold steady violet, lens 14 is a one-lens dark gap,
+    // and only lens 15, the tip at the limiter end (22 px cockpit, 18.5 px hood), strobes: white-hot on, dark off
+    const tip = L === lenses[15], gapLens = L === lenses[14];
+    if (stage === "lim") kind = tip ? (st.strobeOn ? "hot" : "off") : gapLens ? "off" : "vio";
+    const x = X(L.x), y = Y(ly0), w = R.lensW, h = R.lensH;
+    s += `<rect x="${f1(x - 1.5)}" y="${f1(y - 1.5)}" width="${w + 3}" height="${h + 3}" rx="4.5" fill="#030304"/>`;
+    if (kind === "off") {
+      s += `<rect x="${f1(x)}" y="${f1(y)}" width="${w}" height="${h}" rx="3.5" fill="url(#lensOff)"/>`;
+      s += `<rect x="${f1(x + 2)}" y="${f1(y + 1.5)}" width="${w - 4}" height="2" rx="1" fill="#FFFFFF" fill-opacity="0.06"/>`;
+    } else {
+      const id = { go: "lensGo", hot: "lensHot", vio: "lensVio" }[kind];
+      const glow = { go: GO, hot: INK, vio: SHIFT }[kind];
+      if (stage === "lim" && tip) s += `<rect x="${f1(x - 1.5)}" y="${f1(y - 1.5)}" width="${w + 3}" height="${h + 3}" rx="4.5" fill="${glow}" fill-opacity="0.30"/>`; // the tip's halo stays inside its collar: no blur, so nothing steady around it joins the flash
+      else s += `<rect x="${f1(x - 3)}" y="${f1(y - 3)}" width="${w + 6}" height="${h + 6}" rx="6" fill="${glow}" fill-opacity="${kind === "hot" ? 0.34 : 0.28}" filter="url(#spill)"/>`;
+      s += `<rect x="${f1(x)}" y="${f1(y)}" width="${w}" height="${h}" rx="3.5" fill="url(#${id})"/>`;
+      s += `<rect x="${f1(x + 2)}" y="${f1(y + 1.5)}" width="${w - 4}" height="2" rx="1" fill="#FFFFFF" fill-opacity="0.24"/>`;
+    }
+  }
+  // red zone shift_rpm .. limiter_rpm: absent at rest (RL18), a dim red base in build-up, lit red from the shift point (steady, never strobes)
+  const rzW = R.x1 - R.rz0, rzy = ly0 + 3, rzh = R.lensH - 6;
+  s += `<rect x="${X(R.rz0)}" y="${Y(rzy)}" width="${rzW}" height="${rzh}" rx="3" fill="${stage === "rest" ? "#0C0D0F" : stage === "build" ? "#3A0D12" : WARN}"/>`;
+  if (stage === "shift") s += `<rect x="${X(R.rz0) - 3}" y="${Y(rzy) - 3}" width="${rzW + 6}" height="${rzh + 6}" rx="5" fill="${WARN}" fill-opacity="0.25" filter="url(#spill)"/>`;
+  if (stage === "lim") {
+    const tipEnd = X(lenses[15].x) + R.lensW + 1.5 + 2, cid = "rzClip" + st.key;
+    s += `<clipPath id="${cid}"><rect x="${f1(tipEnd)}" y="0" width="${f1(X(R.x1) + 40 - tipEnd)}" height="2160"/></clipPath>`;
+    s += `<rect x="${X(R.rz0) - 3}" y="${Y(rzy) - 3}" width="${rzW + 6}" height="${rzh + 6}" rx="5" fill="${WARN}" fill-opacity="0.25" filter="url(#spill)" clip-path="url(#${cid})"/>`;
+  }
+  // limiter mark at limiter_rpm (the channel's live end), dim at rest, ink on the limiter
+  const lx = X(R.x1) + 5;
+  s += `<rect x="${f1(lx - 1.5)}" y="${Y(cy0 - 4)}" width="3" height="${ch + 8}" rx="1.5" fill="${st.lim ? INK : PRINT_DIM}"/>`;
+  if (st.lim) s += `<rect x="${f1(lx - 4)}" y="${Y(cy0 - 6)}" width="8" height="${ch + 12}" rx="4" fill="${INK}" fill-opacity="0.35" filter="url(#spill)"/>`;
+  // shift caret at shift_rpm, pointing down into the gear (RL20): outline in build-up, lit at shift and on the limiter
+  if (stage !== "rest") {
+    const cx = X(shiftX(g)), c = g.caret;
+    const p = `M${f1(cx - c.w / 2)} ${Y(c.y0)} L${f1(cx + c.w / 2)} ${Y(c.y0)} L${f1(cx)} ${Y(c.y0 + c.h)} Z`;
+    if (stage === "build") s += `<path d="${p}" fill="none" stroke="${PRINT}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    else s += `<path d="${p}" fill="${INK}"/>`;
+  }
+  return { s, stage };
+}
+
+// ---------- trace window ----------
+function traceWindow(g, st, X, Y, idx) {
+  const w = g.win, W = g.W, sc = st.sc, T0 = st.T0;
+  const xw0 = X(w.x0), xw1 = X(w.x1), yw0 = Y(w.y0), yw1 = Y(w.y1), hh = w.y1 - w.y0;
+  const pps = (w.x1 - w.x0) / W; // 125 px/s in both views
+  const tx = t => xw1 - (T0 - t) * pps;
+  const yP = v => yw1 - 7 - v * (hh - 14);          // pedal 0..1 on one axis, 0 and 100% just inside the frame (irdashies -0.05..1.05)
+  const yS = v => (yw0 + yw1) / 2 - v * (hh / 2 - 7); // steer -1..1 about the centre
+  let s = "";
+  const clip = `winClip${idx}`;
+  s += `<clipPath id="${clip}"><rect x="${xw0}" y="${yw0}" width="${w.x1 - w.x0}" height="${hh}"/></clipPath>`;
+  // display face: etched anti-glare glass, near black, micro-matrix
+  s += `<rect x="${xw0}" y="${yw0}" width="${w.x1 - w.x0}" height="${hh}" fill="#040505"/>`;
+  s += `<rect x="${xw0}" y="${yw0}" width="${w.x1 - w.x0}" height="${hh}" fill="url(#matrix)"/>`;
+  // grid: verticals each second (time-locked, they scroll with the data), dashed horizontals 0/25/50/75/100
+  for (let k = Math.ceil(T0 - W); k <= T0; k++) {
+    const x = f1(tx(k));
+    s += `<line x1="${x}" y1="${yw0}" x2="${x}" y2="${yw1}" stroke="${k % 4 === 0 ? GRID : GRID_MIN}" stroke-width="1"/>`;
+  }
+  for (const v of [0.25, 0.5, 0.75]) s += `<line x1="${xw0}" y1="${f1(yP(v))}" x2="${xw1}" y2="${f1(yP(v))}" stroke="${GRID}" stroke-width="1" stroke-dasharray="4 4"/>`;
+  s += `<line x1="${xw0}" y1="${f1(yP(1))}" x2="${xw1}" y2="${f1(yP(1))}" stroke="${GRID_MAJ}" stroke-width="1"/>`;
+  // bins
+  const n = Math.round(W * 64);
+  const P = [];
+  for (let i = 0; i <= n; i++) { const t = T0 - W + i * BIN; P.push({ t, x: tx(t), a: clamp(sc.thr(t), 0, 1), b: clamp(sc.brk(t), 0, 1), s: clamp(sc.str(t), -1, 1) }); }
+  // brake: filled area (build, peak, bleed read as a shape), dim fill under a brighter edge, never blooms
+  let area = `M${f1(P[0].x)} ${f1(yP(0))}`;
+  for (const p of P) area += ` L${f1(p.x)} ${f1(yP(p.b))}`;
+  area += ` L${f1(P[P.length - 1].x)} ${f1(yP(0))} Z`;
+  s += `<g clip-path="url(#${clip})">`;
+  s += `<path d="${area}" fill="url(#brakeFill)"/>`;
+  // trail-brake hatch where brake > 2% while |steer| > 0.08 (style, not colour)
+  const brakeClip = `brkClip${idx}`;
+  s += `<clipPath id="${brakeClip}"><path d="${area}"/></clipPath>`;
+  let runs = [], a0 = null;
+  for (const p of P) { const on = p.b > 0.02 && Math.abs(p.s) > 0.08; if (on && a0 == null) a0 = p.x; if (!on && a0 != null) { runs.push([a0, p.x]); a0 = null; } }
+  if (a0 != null) runs.push([a0, P[P.length - 1].x]);
+  for (const [x0, x1] of runs) s += `<rect x="${f1(x0)}" y="${yw0}" width="${f1(x1 - x0)}" height="${hh}" fill="url(#trailHatch)" clip-path="url(#${brakeClip})"/>`;
+  let edge = "", started = false;
+  for (const p of P) { if (p.b > 0.004) { edge += `${started ? " L" : "M"}${f1(p.x)} ${f1(yP(p.b))}`; started = true; } else started = false; }
+  if (edge) s += `<path d="${edge}" fill="none" stroke="${WARN}" stroke-width="2" stroke-linejoin="round"/>`;
+  // shift marks: 1 px line dropped through the window in the frame the gear changed, notch up or down, number above
+  for (const m of sc.marks) {
+    const x = tx(m.t); if (x < xw0 - 1 || x > xw1) continue;
+    s += `<line x1="${f1(x)}" y1="${yw0}" x2="${f1(x)}" y2="${yw1}" stroke="#8C9097" stroke-width="1.2"/>`;
+  }
+  // steering: pale 1.5 px line about the centre
+  let sp = ""; P.forEach((p, i) => { sp += `${i ? " L" : "M"}${f1(p.x)} ${f1(yS(p.s))}`; });
+  s += `<path d="${sp}" fill="none" stroke="${STEER}" stroke-opacity="1" stroke-width="${g.steerW}" stroke-linejoin="round"/>`;
+  // throttle: solid 3 px line with a 1 px black keyline so it reads over the brake fill
+  let tp = ""; P.forEach((p, i) => { tp += `${i ? " L" : "M"}${f1(p.x)} ${f1(yP(p.a))}`; });
+  s += `<path d="${tp}" fill="none" stroke="#000000" stroke-width="${g.traceW + 3}" stroke-linejoin="round" stroke-opacity="0.9" clip-path="url(#${brakeClip})"/>`; // keyline only over the brake fill
+  s += `<path d="${tp}" fill="none" stroke="${GO}" stroke-width="${g.traceW}" stroke-linejoin="round"/>`;
+  // COAST on the baseline: neither pedal above 2% and speed above 5 m/s
+  for (const [a, b] of sc.coast) {
+    const x0 = tx(a), x1 = tx(b); if (x1 < xw0 || x0 > xw1) continue;
+    s += `<rect x="${f1(x0)}" y="${f1(yP(0) - 1)}" width="${f1(x1 - x0)}" height="3" fill="#B9BDC4"/>`;
+    s += T((x0 + x1) / 2, yP(0) - 24, "COAST", { cap: 16, fam: "Saira Condensed", w: 800, key: 3, anchor: "middle", fill: "#E6E9EE", ls: 0.6 });
+  }
+  // coast gap: lift-to-brake bracket on the baseline with its length
+  for (const gp of sc.gaps) {
+    const x0 = tx(gp.a), x1 = tx(gp.b); if (x1 < xw0 || x0 > xw1) continue;
+    const yb = yP(0) - 3;
+    s += `<path d="M${f1(x0)} ${f1(yb - 10)} V${f1(yb)} H${f1(x1)} V${f1(yb - 10)}" fill="none" stroke="#D9DCE2" stroke-width="1.6"/>`;
+    s += T(x0 - 8, yb, gp.label, { cap: 16, fam: "Saira Condensed", w: 700, key: 3, anchor: "end", fill: "#D9DCE2", ls: 0.4 });
+  }
+  s += `</g>`;
+  // live heads at the right edge, where the lines are born
+  const last = P[P.length - 1];
+  s += `<circle cx="${f1(xw1)}" cy="${f1(yP(last.a))}" r="4.5" fill="${GO}" stroke="#000" stroke-width="1.5"/>`;
+  s += `<circle cx="${f1(xw1)}" cy="${f1(yS(last.s))}" r="3.2" fill="${STEER}" stroke="#000" stroke-width="1.2"/>`;
+  if (last.b > 0.02) s += `<rect x="${f1(xw1 - 4)}" y="${f1(yP(last.b) - 4)}" width="8" height="8" fill="${WARN}" stroke="#000" stroke-width="1.2"/>`;
+  // shift-mark numbers and notches in the header band (time-locked)
+  for (const m of sc.marks) {
+    const x = tx(m.t); if (x < xw0 - 1 || x > xw1) continue;
+    const ny = Y(g.head.y);
+    s += T(x, ny, m.g, { cap: g.head.cap, fam: "Saira Condensed", w: 800, anchor: "middle", fill: INK });
+    const nt = yw0 - 3; // notch at the window top: up or down
+    s += m.dn ? `<path d="M${f1(x - 5)} ${f1(nt - 6)} L${f1(x + 5)} ${f1(nt - 6)} L${f1(x)} ${f1(nt)} Z" fill="#B9BDC4"/>`
+              : `<path d="M${f1(x - 5)} ${f1(nt)} L${f1(x + 5)} ${f1(nt)} L${f1(x)} ${f1(nt - 6)} Z" fill="#B9BDC4"/>`;
+  }
+  // limiter hatch lane: time on the limiter, hatched in time over the traces, steady (never flashes)
+  const hl = g.hatch;
+  const labW = 72, lane0 = xw0 + labW; // r4: the lane's title cell, "LIMIT"
+  s += T(xw0, Y(hl.base), "LIMIT", { cap: 22, ...LABEL, anchor: "start", fill: PRINT });
+  s += `<rect x="${lane0}" y="${Y(hl.y0)}" width="${f1(xw1 - lane0)}" height="${hl.y1 - hl.y0}" rx="2" fill="#0A0B0C"/>`;
+  const hatch = [...sc.hatch]; if (st.lim) hatch.push([21.05, T0]);
+  for (const [a, b] of hatch) {
+    const x0 = Math.max(lane0, tx(a)), x1 = Math.min(xw1, tx(b)); if (x1 <= x0) continue;
+    s += `<rect x="${f1(x0)}" y="${Y(hl.y0)}" width="${f1(x1 - x0)}" height="${hl.y1 - hl.y0}" fill="url(#limHatch)"/>`;
+    s += `<rect x="${f1(x0)}" y="${Y(hl.y0)}" width="${f1(x1 - x0)}" height="${hl.y1 - hl.y0}" fill="none" stroke="${SHIFT}" stroke-width="1"/>`;
+  }
+  // window frame edge: slim anodised profile, key light from the upper left
+  s += `<rect x="${xw0 - 3}" y="${yw0 - 3}" width="${w.x1 - w.x0 + 6}" height="${hh + 6}" rx="3" fill="none" stroke="url(#frameEdge)" stroke-width="2"/>`;
+  return { s, last };
+}
+
+// ---------- the frame ----------
+function frame(view, st, day = false) {
+  const g = GEOM[view];
+  const X = dx => g.ax + dx, Y = dy => g.ay + g.oy + dy;
+  let s = "";
+  const [hx0, hy0, hx1, hy1] = g.house;
+  if (day) s += `<ellipse cx="${X(0)}" cy="${Y((hy0 + hy1) / 2)}" rx="${(hx1 - hx0) / 2 + 70}" ry="${(hy1 - hy0) / 2 + 70}" fill="url(#pool)"/>`;
+  // housing: one strip like the benchmark (trace | bars | gear), dark anodised lip, etched anti-glare face
+  s += `<rect x="${X(hx0)}" y="${Y(hy0)}" width="${hx1 - hx0}" height="${hy1 - hy0}" rx="${g.r}" fill="#000000"/>`; // the face between the parts is OLED off (#000000), not a lit panel
+  s += `<rect x="${X(hx0) + 2}" y="${Y(hy0) + 2}" width="${hx1 - hx0 - 4}" height="${hy1 - hy0 - 4}" rx="${g.r - 2}" fill="none" stroke="url(#railTi)" stroke-width="4"/>`;
+  s += `<rect x="${X(hx0) + 0.6}" y="${Y(hy0) + 0.6}" width="${hx1 - hx0 - 1.2}" height="${hy1 - hy0 - 1.2}" rx="${g.r - 0.6}" fill="none" stroke="url(#lipStroke)" stroke-width="1.2"/>`;
+  // divider between the trace side and the gear block
+  s += `<line x1="${X(g.div)}" y1="${Y(g.win.y0 - 40)}" x2="${X(g.div)}" y2="${Y(hy1 - 14)}" stroke="#1C1E21" stroke-width="1.5"/>`;
+  const R = rule(g, st, X, Y, day);
+  s += R.s;
+  const tw = traceWindow(g, st, X, Y, view + st.key);
+  s += tw.s;
+  // time labels and legend (static print)
+  const w = g.win;
+  for (const [k, lab] of [[g.W, `−${g.W} s`], [g.W / 2, `−${g.W / 2} s`]]) s += T(X(w.x1) - k * (w.x1 - w.x0) / g.W, Y(g.tlab.y), lab, { cap: g.tlab.cap, ...LABEL, anchor: k === g.W ? "start" : "middle", key: day ? 3 : 0 });
+  s += T(X(w.x1), Y(g.tlab.y), "NOW", { cap: g.tlab.cap, ...LABEL, anchor: "end", fill: PRINT, key: day ? 3 : 0 });
+  // legend: style swatches so the three traces read without colour
+  const ly = Y(g.leg.y), lx = X(w.x0);
+  const lc = g.leg.cap;
+  s += `<line x1="${lx}" y1="${ly - lc / 2}" x2="${lx + 30}" y2="${ly - lc / 2}" stroke="#1A8A4A" stroke-width="4"/>` + T(lx + 38, ly, "THR", { cap: lc, ...LABEL, fill: PRINT });
+  s += `<rect x="${lx + 100}" y="${ly - lc}" width="30" height="${lc}" fill="#5A1219"/><line x1="${lx + 100}" y1="${ly - lc}" x2="${lx + 130}" y2="${ly - lc}" stroke="#C42430" stroke-width="2"/>` + T(lx + 138, ly, "BRK", { cap: lc, ...LABEL, fill: PRINT });
+  s += `<line x1="${lx + 200}" y1="${ly - lc / 2}" x2="${lx + 230}" y2="${ly - lc / 2}" stroke="${PRINT}" stroke-width="1.5"/>` + T(lx + 238, ly, "STR", { cap: lc, ...LABEL, fill: PRINT });
+  s += `<line x1="${lx + 300}" y1="${ly - lc - 2}" x2="${lx + 300}" y2="${ly + 2}" stroke="${PRINT}" stroke-width="1.2"/>` + T(lx + 308, ly, "GEAR", { cap: lc, ...LABEL, fill: PRINT });
+  // logo zone, right-aligned with the trace window: LogoZone Brand (the car's dial, here the shipped Porsche wordmark
+  // of the demo car), Name (the driver's name) or Both; fitted as fh6_kit::logo::fit does (padding 8% of the short side)
+  const L = g.logo, pad = Math.min(L.w, L.h) * 0.12;
+  if (st.zone === "name") {
+    const cap = L.h - 2 * pad, fs = cap / 0.715; // Michroma, the kit's wide face
+    s += `<text x="${f1(X(L.x) + L.w - pad + 0.12 * fs)}" y="${f1(Y(L.y) + L.h / 2 + cap / 2)}" font-family="Michroma" font-size="${f1(fs)}" fill="${PRINT}" text-anchor="end" letter-spacing="${f1(0.12 * fs)}">TJX</text>`;
+  } else {
+    const k = Math.min((L.w - 2 * pad) / 966, (L.h - 2 * pad) / 70), iw = 966 * k, ih = 70 * k;
+    s += `<image x="${f1(X(L.x) + L.w - pad - iw)}" y="${f1(Y(L.y) + (L.h - ih) / 2 - L.h * 0.02)}" width="${f1(iw)}" height="${f1(ih)}" href="data:image/png;base64,${LOGO_PNG}" opacity="0.482"/>`;
+  }
+  // live pedal bars (cockpit), steering tick rail
+  if (g.bars) {
+    const b = g.bars, h = w.y1 - w.y0;
+    const vals = [["BRK", tw.last.b, WARN], ["THR", tw.last.a, GO]];
+    vals.forEach(([lab, v, col], i) => {
+      const x = X(b.xs[i]);
+      s += `<rect x="${x}" y="${Y(w.y0)}" width="${b.w}" height="${h}" rx="3" fill="#07080A" stroke="url(#frameEdge)" stroke-width="1.5"/>`;
+      if (v > 0.005) s += `<rect x="${x + 4}" y="${f1(Y(w.y1) - 4 - v * (h - 8))}" width="${b.w - 8}" height="${f1(v * (h - 8))}" rx="1.5" fill="${col}"/>`;
+      // end stops: lit when the pedal is touched, and at full press
+      s += `<rect x="${x + 4}" y="${Y(w.y1) - 3}" width="${b.w - 8}" height="2" fill="${v > 0.02 ? col : "#24262A"}"/>`;
+      s += `<rect x="${x + 4}" y="${Y(w.y0) + 1}" width="${b.w - 8}" height="2" fill="${v > 0.98 ? col : "#24262A"}"/>`;
+      const pct = Math.round(v * 100);
+      s += T(x + b.w / 2, Y(b.valY), String(pct), { cap: b.valCap, fam: "Saira Condensed", w: 800, anchor: "middle", fill: pct > 0 ? INK : "#6E6E6E", key: day ? 3 : 0 });
+      s += T(x + b.w / 2, Y(b.labY), lab, { cap: 20, ...LABEL, ls: 0, anchor: "middle", key: day ? 3 : 0 });
+    });
+    const r = g.str, mid = (r.x0 + r.x1) / 2;
+    s += `<rect x="${X(r.x0)}" y="${Y(r.y) - 2}" width="${r.x1 - r.x0}" height="4" rx="2" fill="#16181B"/>`;
+    s += `<rect x="${X(mid) - 0.75}" y="${Y(r.y) - 6}" width="1.5" height="12" fill="${PRINT_DIM}"/>`;
+    const sx = X(mid) + tw.last.s * (r.x1 - r.x0) / 2;
+    s += `<rect x="${f1(sx - 2)}" y="${Y(r.y) - 9}" width="4" height="18" rx="1.5" fill="${STEER}"/>`;
+    s += T(X(mid), Y(r.y) + 34, "STR", { cap: 22, ...LABEL, anchor: "middle", key: day ? 3 : 0 });
+  }
+  // gear (rank 1) and speed under it (rank 2): separated by position and size, never one "374" row
+  const G = g.gear, two = st.gear.length > 1;
+  const gcap = two ? G.cap2 : G.cap;
+  s += T(X(G.x), Y(G.base), st.gear, { cap: gcap, fam: "Saira Condensed", w: 800, anchor: "middle", fill: INK, ls: two ? -6 : 0, key: day ? 6 : 0 });
+  const SP = g.speed;
+  s += T(X(SP.x), Y(SP.base), st.mph, { cap: SP.cap, fam: "Saira Condensed", w: 600, anchor: "end", fill: "#DCE0E6", key: day ? 4 : 0 });
+  s += T(X(SP.x) + 8, Y(SP.base), "MPH", { cap: SP.unitCap, ...LABEL, fill: PRINT, key: day ? 3 : 0 });
+  return s;
+}
+
+const defs = `<defs>
+<filter id="spill" x="-60%" y="-120%" width="220%" height="340%"><feGaussianBlur stdDeviation="3.2"/></filter>
+<linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0C0D0F"/><stop offset="0.3" stop-color="#08090A"/><stop offset="1" stop-color="#050506"/></linearGradient>
+<linearGradient id="faceSheen" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.035"/><stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+<linearGradient id="lipStroke" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#4C4F54"/><stop offset="0.4" stop-color="#2A2C30"/><stop offset="1" stop-color="#121315"/></linearGradient>
+<linearGradient id="railTi" x1="0" y1="0" x2="1" y2="0.2"><stop offset="0" stop-color="#3A3C42"/><stop offset="0.28" stop-color="#26282C"/><stop offset="0.62" stop-color="#1B1C20"/><stop offset="1" stop-color="#2A2C31"/></linearGradient>
+<linearGradient id="frameEdge" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#43464B"/><stop offset="0.5" stop-color="#25272A"/><stop offset="1" stop-color="#141517"/></linearGradient>
+<linearGradient id="carrier" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020203"/><stop offset="0.5" stop-color="#0B0C0E"/><stop offset="1" stop-color="#151619"/></linearGradient>
+<pattern id="anoGrain" width="6" height="3" patternUnits="userSpaceOnUse"><rect width="6" height="1" fill="#FFFFFF" fill-opacity="0.018"/></pattern>
+<linearGradient id="lensOff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1D1E22"/><stop offset="0.55" stop-color="#121316"/><stop offset="1" stop-color="#0C0D0F"/></linearGradient>
+<linearGradient id="lensRedBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A0D12"/><stop offset="1" stop-color="#22070A"/></linearGradient>
+<linearGradient id="thread" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#777B82"/><stop offset="0.25" stop-color="#777B82"/><stop offset="0.8" stop-color="#73777E"/><stop offset="1" stop-color="#5E6168"/></linearGradient>
+<radialGradient id="lensRest" cx="0.5" cy="0.42" r="0.8"><stop offset="0" stop-color="#8A8E96"/><stop offset="0.45" stop-color="#5C5F66"/><stop offset="1" stop-color="#2E3034"/></radialGradient>
+<radialGradient id="lensGo" cx="0.5" cy="0.45" r="0.75"><stop offset="0" stop-color="#D9FFE9"/><stop offset="0.28" stop-color="#5BF29C"/><stop offset="0.75" stop-color="#2BE37A"/><stop offset="1" stop-color="#159A4F"/></radialGradient>
+<radialGradient id="lensHot" cx="0.5" cy="0.45" r="0.75"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#F4F7FB"/><stop offset="1" stop-color="#C9D0DC"/></radialGradient>
+<radialGradient id="lensRed" cx="0.5" cy="0.45" r="0.75"><stop offset="0" stop-color="#FFD9DC"/><stop offset="0.3" stop-color="#FF6A73"/><stop offset="0.75" stop-color="#FF2D3A"/><stop offset="1" stop-color="#B0141E"/></radialGradient>
+<radialGradient id="lensVio" cx="0.5" cy="0.45" r="0.75"><stop offset="0" stop-color="#F1E6FF"/><stop offset="0.3" stop-color="#C9A2FF"/><stop offset="0.75" stop-color="#B27CFF"/><stop offset="1" stop-color="#7448B8"/></radialGradient>
+<linearGradient id="brakeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8E1C26"/><stop offset="0.55" stop-color="#5C0F16"/><stop offset="1" stop-color="#34080C"/></linearGradient>
+<pattern id="trailHatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="9" fill="#FFFFFF" fill-opacity="0.28"/></pattern>
+<pattern id="limHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="7" height="7" fill="#1A1226"/><rect width="2.5" height="7" fill="${SHIFT}"/></pattern>
+<pattern id="matrix" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="1" height="1" fill="#FFFFFF" fill-opacity="0.03"/><rect x="3" y="3" width="1" height="1" fill="#000000" fill-opacity="0.3"/></pattern>
+<radialGradient id="pool"><stop offset="0" stop-color="#000000" stop-opacity="0.92"/><stop offset="0.72" stop-color="#000000" stop-opacity="0.8"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+</defs>`;
+
+const write = (name, body, bg = "#000000") => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">\n${defs}\n<rect width="3840" height="2160" fill="${bg}"/>\n${body}\n</svg>`;
+  writeFileSync(`${OUT}/${name}.svg`, svg);
+  console.log("wrote", name, svg.length);
+};
+const cap = (txt, view) => T(80, 96, `SimInputTrace board r5.1 · ${view}`, { cap: 26, fill: "#9A9A9A", w: 600 }) + T(80, 140, txt, { cap: 21, fill: "#8A8A8A", w: 600 });
+
+const VC = "cockpit (envelope 1440 x 560 at 1920,1835)", VH = "hood (envelope 1760 x 400 at 1920,1760)";
+for (const k of ["01", "02", "03", "04L", "04Loff", "05", "F"]) {
+  const key = k === "04Loff" ? "04L" : k;
+  write(`r51_${k}`, cap(S[k].title, VC) + frame("cockpit", { ...S[k], key }));
+  write(`r51_hood_${k}`, cap(S[k].title, VH) + frame("hood", { ...S[k], key: "h" + key }));
+}
+write("r51_02_name", cap("LogoZone Name: the driver's name in place of the car's brand", VC) + frame("cockpit", { ...S["02"], key: "02n", zone: "name" }));
+write("r51_hood_02_name", cap("LogoZone Name: the driver's name in place of the car's brand", VH) + frame("hood", { ...S["02"], key: "h02n", zone: "name" }));
+writeFileSync(`${OUT}/geom.json`, JSON.stringify({ LIMITER, SHIFT_RPM, STAGE1, ON_LIM, GEOM, lenses: { cockpit: lensSet(GEOM.cockpit), hood: lensSet(GEOM.hood) }, shiftX: { cockpit: shiftX(GEOM.cockpit), hood: shiftX(GEOM.hood) } }, null, 1));

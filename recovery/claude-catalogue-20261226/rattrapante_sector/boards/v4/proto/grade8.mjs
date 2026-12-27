@@ -1,0 +1,4 @@
+// Grades the look test's crops as the recipe grades hardware, at 1:1 and at the 2x of the master. node grade8.mjs
+import fs from 'node:fs'; import * as G from './geo4.mjs'; import { develop, GRADES, boxDown, finish } from './develop4.mjs'; import { writePNG } from './png.mjs';
+const T = process.argv[2], v = G.V.cockpit, F = { c: [-392, 66, 784, 176], p: [-60, 172, 120, 48], r: [-40, 192, 80, 48] }, file = { c: 'plate_cockpit', p: 'wheel_pins', r: 'bridge' };
+for (const n of fs.readdirSync(T)) { const src = `${T}/${n}/beauty_0.png`; if (!fs.existsSync(src)) continue; const k = n[0]; let o = develop({ file: file[k], frame: F[k], origin: [0, 0] }, v, GRADES.metal, src); if (o.px === undefined) o = o[0] || o; console.log(n, o.W, o.H, Object.keys(o).join()); writePNG(`${T}/${n}.png`, finish(o, 1), false); }

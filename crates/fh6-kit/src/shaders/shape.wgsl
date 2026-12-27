@@ -63,6 +63,15 @@ struct Globals {
     world_valid: f32,
     world_origin: vec2<f32>,
     world_size: vec2<f32>,
+    // Where the backdrop's mips hold the plane a glass layer mirrors (work pixels): its optical
+    // glass and 256 px round it (renderer.rs `mirror_region`).
+    mirror_min: vec2<f32>,
+    mirror_max: vec2<f32>,
+    // The black underlay's transmission, decoded (renderer.rs `Globals::world_gain`).
+    world_gain: f32,
+    pad0: f32,
+    pad1: f32,
+    pad2: f32,
 };
 
 struct Paint {
@@ -81,6 +90,8 @@ struct Clip {
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
+// Whether this pipeline draws the glass paints. Everything else runs a much smaller program.
+override GLASS: bool = true;
 @group(0) @binding(1) var<storage, read> paints: array<Paint>;
 @group(0) @binding(2) var<storage, read> clips: array<Clip>;
 @group(0) @binding(3) var<storage, read> points: array<vec2<f32>>;
@@ -446,7 +457,82 @@ fn median3(v: vec3<f32>) -> f32 {
 // ---------------------------------------------------------------- liquid groups (K_BLOB)
 //
 // A blob's pieces live in `points`, six records each (shape.rs `encode_piece`): (kind, radius),
-// three outline vectors, (thickness, bevel), (base, 0).
+// three outline vectors, (thickness, bevel), (base, 0); a polar outline keeps its phase in that
+// last 0.
+
+// A smooth star r(t) = r0 (1 + aa cos(na t) + ab cos(nb t)), t = theta - phase (shape.rs
+// `Outline::Polar`, `polar_distance`): the distance to the nearest point of the curve found within
+// one lobe pitch either side of the point's angle: exact distances to POLAR_SAMPLES chords of the curve,
+// then two Newton steps.
+const POLAR_SAMPLES: u32 = 24u;
+
+// (r, r', r'') at t.
+fn polar_r(r0: f32, ma: vec2<f32>, mb: vec2<f32>, t: f32) -> vec3<f32> {
+    let ca = cos(ma.x * t);
+    let cb = cos(mb.x * t);
+    let r = r0 * (1.0 + ma.y * ca + mb.y * cb);
+    let dr = -r0 * (ma.y * ma.x * sin(ma.x * t) + mb.y * mb.x * sin(mb.x * t));
+    let ddr = -r0 * (ma.y * ma.x * ma.x * ca + mb.y * mb.x * mb.x * cb);
+    return vec3<f32>(r, dr, ddr);
+}
+
+fn polar_point(r0: f32, ma: vec2<f32>, mb: vec2<f32>, t: f32) -> vec2<f32> {
+    return vec2<f32>(cos(t), sin(t)) * polar_r(r0, ma, mb, t).x;
+}
+
+fn sd_polar(p: vec2<f32>, c: vec2<f32>, r0: f32, ma: vec2<f32>, mb: vec2<f32>, phase: f32) -> f32 {
+    // Rotate the point by -phase, so angles are measured from the crests.
+    let d = p - c;
+    let cp = cos(-phase);
+    let sp = sin(-phase);
+    let q = vec2<f32>(d.x * cp - d.y * sp, d.x * sp + d.y * cp);
+    let rho = length(q);
+    let tp = atan2(q.y, q.x);
+    let r_here = polar_r(r0, ma, mb, tp).x;
+    let n = max(ma.x, mb.x);
+    if (n < 1.0) {
+        return rho - r_here;
+    }
+    let w = 6.2831853 / n;
+    var best_t = tp;
+    let e0 = q - polar_point(r0, ma, mb, tp);
+    var best = dot(e0, e0);
+    let seg = 2.0 * w / f32(POLAR_SAMPLES);
+    var prev = polar_point(r0, ma, mb, tp - w);
+    for (var i = 1u; i <= POLAR_SAMPLES; i = i + 1u) {
+        let t1 = tp - w + seg * f32(i);
+        let cur = polar_point(r0, ma, mb, t1);
+        let ab = cur - prev;
+        let h = clamp(dot(q - prev, ab) / max(dot(ab, ab), 1e-12), 0.0, 1.0);
+        let e = q - prev - ab * h;
+        let d2 = dot(e, e);
+        if (d2 < best) {
+            best = d2;
+            best_t = t1 - seg * (1.0 - h);
+        }
+        prev = cur;
+    }
+    let step_max = seg;
+    var t = best_t;
+    for (var k = 0u; k < 2u; k = k + 1u) {
+        let rr = polar_r(r0, ma, mb, t);
+        let u = vec2<f32>(cos(t), sin(t));
+        let v = vec2<f32>(-u.y, u.x);
+        let cc = u * rr.x;
+        let c1 = u * rr.y + v * rr.x;
+        let c2 = u * (rr.z - rr.x) + v * (2.0 * rr.y);
+        let e = q - cc;
+        let g = -dot(e, c1);
+        let h = dot(c1, c1) - dot(e, c2);
+        if (h > 1e-6) {
+            t = t - clamp(g / h, -step_max, step_max);
+        }
+        let e2 = q - polar_point(r0, ma, mb, t);
+        best = min(best, dot(e2, e2));
+    }
+    let dist = sqrt(best);
+    return select(dist, -dist, rho < r_here);
+}
 
 fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     let head = points[i];
@@ -462,6 +548,9 @@ fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     }
     if (k == 2u) {
         return sd_uneven_capsule(p, v1, v2, v3.x, v3.y);
+    }
+    if (k == 4u) {
+        return sd_polar(p, v1, head.y, v2, v3, points[i + 5u].y);
     }
     return sd_arc(p, v1, v2.x, v2.y, v3.x, v3.y, true);
 }
@@ -493,13 +582,14 @@ fn blob_field(p: vec2<f32>, first: u32, count: u32, k: f32) -> vec4<f32> {
 
 // ---------------------------------------------------------------- paint
 
-fn ramp(pa: Paint, t_in: f32) -> vec4<f32> {
-    let n = pa.head.y;
+fn ramp(idx: u32, t_in: f32) -> vec4<f32> {
+    let head = paints[idx].head;
+    let n = head.y;
     if (n == 0u) {
         return vec4<f32>(0.0);
     }
     var t = t_in;
-    let spread = pa.head.z;
+    let spread = head.z;
     if (spread == 1u) {
         t = fract(t);
     } else if (spread == 2u) {
@@ -508,14 +598,14 @@ fn ramp(pa: Paint, t_in: f32) -> vec4<f32> {
     } else {
         t = clamp(t, 0.0, 1.0);
     }
-    var c = pa.colors[0];
-    var prev_o = pa.offsets[0].x;
+    var c = paints[idx].colors[0];
+    var prev_o = paints[idx].offsets[0].x;
     if (t <= prev_o) {
         return c;
     }
     for (var i = 1u; i < n; i = i + 1u) {
-        let o = pa.offsets[i / 4u][i % 4u];
-        let next = pa.colors[i];
+        let o = paints[idx].offsets[i / 4u][i % 4u];
+        let next = paints[idx].colors[i];
         if (t <= o) {
             let span = o - prev_o;
             let k = select(1.0, (t - prev_o) / span, span > 1e-6);
@@ -527,53 +617,68 @@ fn ramp(pa: Paint, t_in: f32) -> vec4<f32> {
     return c;
 }
 
-fn sample_image_paint(pa: Paint, p: vec2<f32>, px: f32) -> vec4<f32> {
-    let rect_min = pa.g0.xy;
-    let rect_size = max(pa.g0.zw, vec2<f32>(1e-6));
+// One grey surface rendered under three positions of the key (red: swung left, green: at rest, blue:
+// swung right), mixed by g3.xyz and lit by a soft pool (colors[1]: centre and 1 / half size;
+// colors[2]: the light away from it and what it adds; g3.w: a clear coat's haze). The pool falls
+// off slowly over near-black, so it is dithered by one 8-bit sRGB step (black stays black).
+fn relight(idx: u32, p: vec2<f32>, px: f32, c: vec4<f32>) -> vec4<f32> {
+    let q = (p - paints[idx].colors[1].xy) * paints[idx].colors[1].zw;
+    let pool = exp(-1.6 * dot(q, q));
+    let lit = dot(c.rgb, paints[idx].g3.xyz) * (paints[idx].colors[2].x + paints[idx].colors[2].y * pool) + paints[idx].g3.w * pool * c.a;
+    let at = floor(p * px);
+    let dither = (hash2(at) + hash2(at + 37.0) - 1.0) * min(lit, 1.0 / (255.0 * 12.92));
+    return vec4<f32>(vec3<f32>(lit + dither), c.a);
+}
+
+fn sample_image_paint(idx: u32, p: vec2<f32>, px: f32) -> vec4<f32> {
+    let rect_min = paints[idx].g0.xy;
+    let rect_size = max(paints[idx].g0.zw, vec2<f32>(1e-6));
     var rel = (p - rect_min) / rect_size;
-    if (pa.head.z == 1u) {
+    if (paints[idx].head.z == 1u) {
         rel = fract(rel);
     }
-    let uv = pa.g1.xy + rel * pa.g1.zw;
-    let tex = pa.g2.xy;
-    let texels_per_px = (abs(pa.g1.zw) * tex / rect_size) / max(px, 1e-6);
-    let lod = clamp(log2(max(max(texels_per_px.x, texels_per_px.y), 1e-6)), 0.0, max(pa.g2.z - 1.0, 0.0));
+    let uv = paints[idx].g1.xy + rel * paints[idx].g1.zw;
+    let tex = paints[idx].g2.xy;
+    let texels_per_px = (abs(paints[idx].g1.zw) * tex / rect_size) / max(px, 1e-6);
+    let lod = clamp(log2(max(max(texels_per_px.x, texels_per_px.y), 1e-6)), 0.0, max(paints[idx].g2.z - 1.0, 0.0));
     var c: vec4<f32>;
-    if (pa.head.z == 1u) {
+    if (paints[idx].head.z == 1u) {
         c = textureSampleLevel(image, samp_rep, uv, lod);
     } else {
         c = textureSampleLevel(image, samp, uv, lod);
     }
-    if (pa.g2.w > 0.5) {
+    if (paints[idx].g2.w > 0.5) {
         c = vec4<f32>(c.rgb * c.a, c.a);
     }
-    return c * pa.colors[0];
+    if (paints[idx].head.y == 1u) {
+        c = relight(idx, p, px, c);
+    }
+    return c * paints[idx].colors[0];
 }
 
 fn eval_paint(idx: u32, solid: vec4<f32>, p: vec2<f32>, px: f32) -> vec4<f32> {
     if (idx == 0u) {
         return solid;
     }
-    let pa = paints[idx];
-    let k = pa.head.x;
+    let k = paints[idx].head.x;
     if (k == P_SOLID) {
-        return pa.colors[0];
+        return paints[idx].colors[0];
     }
     if (k == P_LINEAR) {
-        let a = pa.g0.xy;
-        let b = pa.g0.zw;
+        let a = paints[idx].g0.xy;
+        let b = paints[idx].g0.zw;
         let ab = b - a;
-        return ramp(pa, dot(p - a, ab) / max(dot(ab, ab), 1e-12));
+        return ramp(idx, dot(p - a, ab) / max(dot(ab, ab), 1e-12));
     }
     if (k == P_RADIAL) {
-        return ramp(pa, length(p - pa.g0.xy) / pa.g0.z);
+        return ramp(idx, length(p - paints[idx].g0.xy) / paints[idx].g0.z);
     }
     if (k == P_CONIC) {
-        let q = p - pa.g0.xy;
-        return ramp(pa, wrap_angle(atan2(q.y, q.x) - pa.g0.z) / TAU);
+        let q = p - paints[idx].g0.xy;
+        return ramp(idx, wrap_angle(atan2(q.y, q.x) - paints[idx].g0.z) / TAU);
     }
     if (k == P_IMAGE) {
-        return sample_image_paint(pa, p, px);
+        return sample_image_paint(idx, p, px);
     }
     return vec4<f32>(0.0);
 }
@@ -808,20 +913,24 @@ fn studio(e: vec3<f32>, spread: f32) -> vec3<f32> {
 
 // Section 7, ring light: a band `half` wide on each side of the cone `alpha` off the view
 // axis, lit over `span` radians clockwise from screen azimuth `from`, seen along the screen
-// direction `d`. The band and the arc are each box-filtered over the footprint `spread`
-// (paint.rs `ring_share`, line for line).
-fn ring_light(d: vec3<f32>, spread: f32, ring: vec4<f32>) -> f32 {
+// direction `d`. The band and the arc are each box-filtered over the footprint `spread` or the
+// soft edge `soft`, whichever is wider. Returns the lit arc's share and the whole band's (the
+// base glow's) (paint.rs `ring_share`, line for line).
+fn ring_light(d: vec3<f32>, spread: f32, ring: vec4<f32>, soft: f32) -> vec2<f32> {
     let alpha = ring.x;
     let half = ring.y;
     let span = ring.w;
-    if (span <= 0.0 || half <= 0.0) {
-        return 0.0;
+    if (half <= 0.0) {
+        return vec2<f32>(0.0);
     }
-    let s = max(0.5 * spread, 5e-4);
+    let s = max(max(0.5 * spread, soft), 5e-4);
     let x = acos(clamp(d.z, -1.0, 1.0)) - alpha;
-    let band = (clamp(x + half, -s, s) - clamp(x - half, -s, s)) / (2.0 * s);
-    if (band <= 0.0 || span >= TAU) {
-        return max(band, 0.0);
+    let band = max((clamp(x + half, -s, s) - clamp(x - half, -s, s)) / (2.0 * s), 0.0);
+    if (band <= 0.0 || span <= 0.0) {
+        return vec2<f32>(0.0, band);
+    }
+    if (span >= TAU) {
+        return vec2<f32>(band, band);
     }
     let sa = min(s / max(sin(alpha), 1e-3), PI);
     let rel = atan2(d.y, d.x) - ring.z;
@@ -831,7 +940,7 @@ fn ring_light(d: vec3<f32>, spread: f32, ring: vec4<f32>) -> f32 {
         let c = f32(i) * TAU;
         arc = arc + max(min(t + sa, c + span) - max(t - sa, c), 0.0);
     }
-    return band * min(arc / (2.0 * sa), 1.0);
+    return vec2<f32>(band * min(arc / (2.0 * sa), 1.0), band);
 }
 
 // Octahedral layout of the sphere: the hemisphere facing the viewer fills the inner diamond.
@@ -943,6 +1052,47 @@ fn brushed_dg(p: vec2<f32>, rot: vec4<f32>, n: vec3<f32>, l: vec3<f32>, hv: vec3
     let lam_l = 0.5 * (sqrt(1.0 + (bx2 * lx * lx + by2 * ly * ly) / (nl * nl)) - 1.0);
     let lam_v = 0.5 * (sqrt(1.0 + (bx2 * vx * vx + by2 * vy * vy) / (ci * ci)) - 1.0);
     return d / (1.0 + lam_l + lam_v);
+}
+
+// Section 7, the plane under the piece: how far out (device pixels) the view ray mirrored at
+// inset `s` (local units) meets the plane, D = (h + b) px |r_xy| / -r_z, on the profile of
+// section 2 with rise `rise`, bevel `bevel`, base `base` and exponent `k` (no waves; optics.rs
+// `plane_reach`). 0 at the rim. Inside 45 deg, where -r_z reaches 0, -r_z is held at 1e-3, so
+// the hit runs far off the drawn area instead of becoming infinite.
+fn plane_reach(s: f32, rise: f32, bevel: f32, base: f32, k: f32, px: f32) -> f32 {
+    let w = max(bevel, 1e-3);
+    let t = max(1.0 - clamp(s / w, 0.0, 1.0), 1e-6);
+    let lift = max(1.0 - pow(t, k), 1e-12);
+    let tilt = vec2<f32>(rise * pow(t, k - 1.0), w * pow(lift, 1.0 - 1.0 / k));
+    let n = tilt / max(length(tilt), 1e-12);
+    let down = max(1.0 - 2.0 * n.y * n.y, 1e-3);
+    return (rise * pow(lift, 1.0 / k) + base) * px * (2.0 * n.x * n.y) / down;
+}
+
+// Section 7, the plane under the piece: the backdrop averaged over a pixel's footprint there,
+// the parallelogram with edges `fa` and `fb` (device pixels) round `hit` (target pixels): one
+// anisotropic read of the backdrop's mip chain, which takes up to 16 trilinear samples along the
+// longer edge at the level the shorter edge needs (a hand-written loop of taps cost more, and its
+// registers slowed every shape the shader draws). Nothing is drawn outside the work rectangle, so
+// a hit there reads zero. The mips hold only the layer's glass and 256 px round it
+// (`g.mirror_min`, `g.mirror_max`, with a margin for the footprint): a hit further out reads the
+// region's nearest edge, which only the sliver of a bevel just past 45 deg reaches, where a pixel
+// mirrors hundreds of pixels. There each edge is capped at 256 px and the shorter at 16 px, so
+// the read stays on the chain's five levels with no gaps between its samples: the 256 px round
+// the hit stand for the rest of the strip.
+fn plane_filtered(hit: vec2<f32>, fa: vec2<f32>, fb: vec2<f32>) -> vec4<f32> {
+    let at = hit - g.work_origin;
+    if (any(at < vec2<f32>(0.0)) || any(at > g.work_size)) {
+        return vec4<f32>(0.0);
+    }
+    let c = clamp(at, g.mirror_min, max(g.mirror_max, g.mirror_min));
+    let la = length(fa);
+    let lb = length(fb);
+    let ca = min(la, select(256.0, 16.0, la < lb));
+    let cb = min(lb, select(256.0, 16.0, lb <= la));
+    let ga = fa * (ca / max(la, 1e-6));
+    let gb = fb * (cb / max(lb, 1e-6));
+    return textureSampleGrad(backdrop, samp_aniso, c / g.cap_size, ga / g.cap_size, gb / g.cap_size);
 }
 
 fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) -> vec4<f32> {
@@ -1149,7 +1299,8 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
             textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.y), lod).g,
             textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.z), lod).b,
         );
-        under = under + world * srgb_decode(vec3<f32>(1.0 - veil));
+        // Seen through the black underlay, as the game around the piece is.
+        under = under + world * g.world_gain * srgb_decode(vec3<f32>(1.0 - veil));
         veil = 1.0;
     }
 
@@ -1176,15 +1327,36 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
     // along r itself, not the turned e.
     if ((pa.head.y & OPTIC_RING) != 0u && abs(env_kind - 1.0) > 0.5) {
         let wi = in.ids.y + 1u;
-        let lit = ring_light(r, max(length(de_s), length(de_c)), paints[wi].colors[6]);
-        env = env + pa.colors[1].xyz * paints[wi].colors[7].xyz * lit;
+        let lit = ring_light(r, max(length(de_s), length(de_c)), paints[wi].colors[6], paints[wi].colors[7].w);
+        env = env + pa.colors[1].xyz * (paints[wi].colors[7].xyz * lit.x + paints[wi].g1.yzw * lit.y);
     }
     if (abs(env_kind - 1.0) > 0.5) {
         let below = smoothstep(0.0, 0.05, -r.z);
         var ground = vec3<f32>(0.0);
         if (below > 0.0 && g.backdrop_valid > 0.5) {
-            let far = depth / max(-r.z, 0.25);
-            ground = shown(textureSampleLevel(backdrop, samp, backdrop_uv(wp + r.xy * far * px), 0.0));
+            // Section 7, the plane under the piece: the mirrored ray meets it at
+            // wp + (h + b) px q, q = r_xy / -r_z, and one pixel mirrors the strip of the plane
+            // its footprint sweeps there, tens of pixels long on a rounded edge. The plane is
+            // averaged over that footprint, never point-sampled: across the slope the hit moves
+            // by D(s + 1/2) - D(s - 1/2) - 1 (a finite difference: dD/ds is unbounded at the
+            // rim), along the outline by the step plus (h + b) px dq, dq = dr_xy / -r_z +
+            // q dr_z / -r_z.
+            let down = max(-r.z, 1e-3);
+            let q = r.xy / down;
+            let depth_px = depth * px;
+            var across = vec2<f32>(1.0, 0.0);
+            var along = vec2<f32>(0.0, 1.0);
+            if (big_g > 1e-9) {
+                let downhill = -vec2<f32>(rot.x * gq.x + rot.z * gq.y, rot.y * gq.x + rot.w * gq.y) / big_g;
+                let s = -f0.x;
+                let rise = f0.y * grown;
+                let base = f0.w * grown;
+                let sweep = plane_reach(s + 0.5 * one_px, rise, f0.z, base, k, px)
+                    - plane_reach(max(s - 0.5 * one_px, 0.0), rise, f0.z, base, k, px);
+                across = downhill * (sweep - 1.0);
+                along = vec2<f32>(-downhill.y, downhill.x) + depth_px * (dr_c.xy + q * dr_c.z) / down;
+            }
+            ground = shown(plane_filtered(wp + depth_px * q, across, along));
         }
         env = mix(env, ground, below);
     }
@@ -1338,6 +1510,16 @@ fn fs_main(in: VsOut) -> FsOut {
         }
     } else if (mode == M_FILL) {
         cov = clamp(0.5 - d * px, 0.0, 1.0);
+        if (kind == K_GLYPH) {
+            // A letter's field ends half its range outside the strokes. Small on the screen, or
+            // with an added weight, that end lies less than half a pixel out: it would still be
+            // covered and light the letter's whole box, so what it covers is taken off.
+            let end = (0.5 * in.p1.y - 2.0 * in.p1.z) * in.p1.x;
+            let floor_cov = clamp(0.5 - end * px, 0.0, 1.0);
+            if (floor_cov > 0.0) {
+                cov = max(cov - floor_cov, 0.0) / max(1.0 - floor_cov, 1e-4);
+            }
+        }
     } else if (mode == M_STROKE) {
         var w = in.style.x;
         if ((flags & F_STROKE_PX) != 0u) {
@@ -1381,24 +1563,23 @@ fn fs_main(in: VsOut) -> FsOut {
     }
 
     // Glass writes the change it makes to the scene (blended additively).
-    if (in.ids.y != 0u && paints[in.ids.y].head.x == P_GLASS) {
+    if (GLASS && in.ids.y != 0u && paints[in.ids.y].head.x == P_GLASS) {
         out.color = glass_delta(in, p, d, frag) * cov;
         return out;
     }
-    if (in.ids.y != 0u && paints[in.ids.y].head.x == P_OPTIC) {
+    if (GLASS && in.ids.y != 0u && paints[in.ids.y].head.x == P_OPTIC) {
         out.color = optic_glass(in, p, frag, kind, flags) * cov;
         return out;
     }
 
     var color: vec4<f32>;
     if (kind == K_NINESLICE) {
-        let pa = paints[in.ids.y];
-        let uv = pa.g1.xy + nine_uv * pa.g1.zw;
+        let uv = paints[in.ids.y].g1.xy + nine_uv * paints[in.ids.y].g1.zw;
         var c = textureSampleLevel(image, samp, uv, 0.0);
-        if (pa.g2.w > 0.5) {
+        if (paints[in.ids.y].g2.w > 0.5) {
             c = vec4<f32>(c.rgb * c.a, c.a);
         }
-        color = c * pa.colors[0];
+        color = c * paints[in.ids.y].colors[0];
     } else {
         color = eval_paint(in.ids.y, in.color, paint_pos, px);
     }

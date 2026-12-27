@@ -32,7 +32,7 @@ The brief's car references were checked as well (§4). One of them does not say 
 | Feature of the benchmark | In this dash |
 |---|---|
 | V1 ornaments in front of their window | **Matched.** Four depth layers: the two wing panes (back), the front pane (the "window"), the attitude puck (an ornament under the front pane) and the shift blade (an ornament above it, frontmost). Depth is read from parallax: lateral G shears the layers by a per-layer amount, nearest most. |
-| V2 ornament overlaps the window's edge | **Matched** for the puck: it overlaps the front pane's bottom edge by 20 px. **Changed** for the blade: it floats clear of the front pane's top edge, because the blade strobes and must never cross the gear. |
+| V2 ornament overlaps the window's edge | **Matched** for the puck: it overlaps the front pane's bottom edge by 20 px. **Changed** for the blade: it floats clear of the front pane's top edge, because its light flashes on the limiter and must never cross the gear. |
 | V3 ornament no wider than its window | **Changed on purpose.** The blade is 1040 px over a 560 px front pane, because it is rank 1 (shift lights must read in peripheral vision) and spans the wings, which belong to the same window group. The puck keeps the rule. |
 | V4 all glass, nothing opaque | **Matched.** Every pane, the blade and the puck are the kit's clear optical glass. The only opaque fills are the soft black cores (0.92) under the pane, the puck, the blade and the wing ribbons (family rule, for legibility over a bright cabin). |
 | V5 no stacked glass | **Matched.** Pane overlap is kept at or under 12% of a wing's area, and inside one glass layer glass never bends glass (`docs/kit/README.md` §4). |
@@ -66,7 +66,7 @@ As the pilot: clear synthetic sapphire, n_d 1.768, no frost, one studio, dark-fi
 
 - **Z-hop upshift.** A 1-frame glint on the far wing's rim, hopping forward one layer per 40 ms (wing, front pane, blade); the front pane recedes 6 px in depth on the fast spring and the new gear enters from 1.12. **Our reading:** this is V6 and V13 together, depth shown by light moving through the layers. "Recedes 6 px in depth" is drawn as a 6 px shrink of the pane about its centre (depth is scale on a spatial display, HIG Spatial layout: a farther window is smaller), and the numeral stays still for the glance (family rule).
 - **Parallax shear.** The brief's 0 / 2 / 4 / 6 px per g. **Our reading:** 6 px is about 1.9 mm on a 55-inch 4K panel (0.317 mm per px), too small to read as depth from 0.6 to 0.9 m. Proposed for the board: 0 / 6 / 12 / 18 px per g (wings, front pane, puck, blade), on a spring of ω 12 rad/s, clamped at 1.5 g. The board and the direction check confirm it.
-- **Limiter.** Only the 44 px blade strobes at 10 Hz, on its own clock from the shift point (pilot lesson); the wings' outer rims hold a steady shift-colour line, which is also the cue a still frame shows.
+- **Limiter.** The blade, the tunnel, the rev bars and the wings' outer rims turn red and hold, and a white core of at most 42 px flashes at 10 Hz in the pod over the gear, on a clock that starts on the limiter (Lead · Design, 2026-12-22). At the shift point the blade is violet and steady, so a still tells the two apart.
 - **Show.** Back to front over 200 ms (V14).
 
 ## 6. Telemetry, checked against `tests/golden/packets`
@@ -96,7 +96,7 @@ TJS rejected the first flat outline sheet ("This is ass") and set the rule now i
 
 | Brief | Board v2 and the code | Why |
 |---|---|---|
-| A 10 px light ribbon crossing both wings, refracted behind the pane | **Rev tunnel:** 16 rounded rings receding to a vanishing point (0, −45) behind the pane; they fill back to front with rpm, so the limiter is the ring nearest the driver. Rings past the shift point take the shift colour, and on the limiter the whole lit tunnel holds it. The wings are glass over the tunnel, so they bend it, as the brief wanted the ribbon bent | TJS gave these words on the AmgMbuxSuperscreen board ("the tunnel from the back to front being the rev limiter", tjx-verdicts.md line 12), and this dash took the idea up; depth is the category.s whole subject. Both dashes keep their tunnel: TJX, 30 Nov, "Keep both tunnels" (this one back to front framing the glass window, AmgMbuxSuperscreen its sky-and-road tunnel) |
+| A 10 px light ribbon crossing both wings, refracted behind the pane | **Rev tunnel:** 16 rounded rings receding to a vanishing point (0, −45) behind the pane; they fill back to front with rpm, so the limiter is the ring nearest the driver. Rings past the shift point take the shift colour, not in the top gear, where there is no shift to call; on the limiter the whole lit tunnel holds the strip's red. The wings are glass over the tunnel, so they bend it, as the brief wanted the ribbon bent | TJS gave these words on the AmgMbuxSuperscreen board ("the tunnel from the back to front being the rev limiter", tjx-verdicts.md line 12), and this dash took the idea up; depth is the category.s whole subject. Both dashes keep their tunnel: TJX, 30 Nov, "Keep both tunnels" (this one back to front framing the glass window, AmgMbuxSuperscreen its sky-and-road tunnel) |
 | No background | **Dim visionOS sky:** a horizon through the vanishing point that tilts 4° per g of felt lateral force, a floor glow under it and faint clouds over it | TJS, on the AmgMbuxSuperscreen board ("subtle clouds and horizon tunnel background"), taken up here; the horizon is an attitude cue from verified G |
 | Pitch and roll → puck tilt | Puck tilt from felt G (a gimbal ring rolled by lateral force and foreshortened by longitudinal force) | Pitch and roll are unverified in the golden packets (section 6) |
 | Yaw rate → wing toe ±2° | Yaw derived as lateral G over speed (a = vω), from 3 m/s | `angular_velocity_y` is unverified |
@@ -142,8 +142,8 @@ On Drive (TJS's 08:53 yes), never in the repo: R1 Apple Newsroom visionOS window
 |---|---|---|---|
 | Show | `race_on` turns true | 200 ms, back to front | Same (no flash) |
 | Tunnel fill | rpm through `backlash` (60 rpm band) | Spring tracking `rpm_rate` | Same |
-| Shift-colour heat | pods past the shift point (`LimiterCue`, 0.25 s) | Eases in | Same, no strobe |
-| Pod strobe | limiter held | 10 Hz, 3 frames on / 3 off | Steady lit strip |
+| Limiter heat: the bead's halo, the wings' edges, the tunnel's dimming | on the limiter (`LimiterCue`, 0.25 s) | Eases in; the red itself comes on the first frame | Same |
+| White core in the pod over the gear | on the limiter | 10 Hz, 3 frames on / 3 off | A 2 Hz breath |
 | Z-hop glints | upshift | wings 0, pane 40, blade 80 ms; each 20 ms | Off |
 | Warp ring | upshift | 220 ms, far to near on k² | Off |
 | Pane recede | upshift | 6 px over 200 ms | Off |
@@ -187,7 +187,7 @@ Not read: pitch, roll, `yaw_rate` and per-tyre slip (unverified, section 6); `Wh
 | Low-revving car (800–4500 rpm) | Measured: 3 and 4 fit, at x 352 and 557 | Sparse but readable | Accept |
 | High-revving car (1000–18 000 rpm) | Measured: 11 to 17 fit, 40 to 51 px apart | **Two-digit numerals overlap**: "11" at cap 36 is about 43 px wide, and `numeral_fits` checks the pane, not the gap to the neighbour | Before goldens: thin the numerals to every 2nd (or 5th) when their pitch is under 1.2 × the numeral cap, and add a test for an 18 000 rpm car | **Done:** `numeral_step` thins them; tested at 18 000 rpm.
 | `max_rpm` ≤ `idle_rpm` (menus, bad profile) | Span floored at 1 rpm | No division by zero | — |
-| Limiter held in calm mode | Strip lit steady, no strobe, no glints, no warp | Correct | — |
+| Limiter held in calm mode | Strip red and steady, the core breathes, no glints, no warp | Correct | — |
 | Speed above 999 | Shared `TabularSpeed` clamps | — | — |
 
 ### 10.6 Depth cues: is the tunnel's ring spacing "real"?
@@ -207,7 +207,7 @@ Not read: pitch, roll, `yaw_rate` and per-tyre slip (unverified, section 6); `Wh
 | Motion parallax | The tunnel and sky shear −6 px per g, the glass layers +6 to +18: opposite directions, so the gap between them reads as depth |
 | Motion in depth | The warp ring and the streaks accelerate as they near (k² and the ring curve), as a passing light does |
 
-**From the 3D cluster studies** (Broy et al., AutomotiveUI 2014 and 2015, stereoscopic clusters): putting content in front raised perceived urgency, colour mattered more than depth for urgency, depth made the display read as "clearly structured", and task time and errors did not change. Jitter from shear was a complaint. **Our reading:** the limiter as the ring *nearest* the driver, in the shift colour, is the urgent-in-front pattern, with colour doing most of the work; the parallax must stay smooth (it rides a spring on smoothed G, and V24's motion check covers jitter at the closing review).
+**From the 3D cluster studies** (Broy et al., AutomotiveUI 2014 and 2015, stereoscopic clusters): putting content in front raised perceived urgency, colour mattered more than depth for urgency, depth made the display read as "clearly structured", and task time and errors did not change. Jitter from shear was a complaint. **Our reading:** the limiter as the ring *nearest* the driver, in the alarm red, is the urgent-in-front pattern, with colour doing most of the work; the parallax must stay smooth (it rides a spring on smoothed G, and V24's motion check covers jitter at the closing review).
 
 **Plan.** Keep the curve. If the depth reads weak at the closing review, the cheap lever is a steeper curve only for the outer three rings (closer to 1/z at the near end, where it costs no rev resolution), not a different law.
 
@@ -256,6 +256,34 @@ GPU after v5 (PC RTX card, 29 Nov, `03_redline_strobe`, the dearest state, each 
 Beyond the brief (boards v3 to v5, recorded here at the code review, 30 Nov): the speed streaks on the four rails, the floor glow lifted by the throttle and warmed by the brake, and the gear-change warp ring. The streaks and the warp sit in the bloom layer although the spec says bloom covers ranks 1 to 3 only: they are the tunnel's own light, rank 3. The pane's recede on an upshift is a half-sine tween over the hop, not a spring: it must end where it started, at rest.
 
 Logo zone: TJX, 29 Nov: "car brands do have to change when you change car or the user can add there name in the OSD". The dash draws `input.logo` (the brand follows the car; the custom name shows for a car with no brand). Showing the custom name beside a known brand is a shared kit/OSD setting the coordinator is scheduling (shared fix pending), so the dash adds no name line of its own.
+
+## 12. Housing in the wheel delete (2026-12-16, orch-scrim)
+
+TJX, 2026-12-16, on the first CGI housings: "maybe a black oled panel woild be perfect for this, sizeable we can try it with tiny bezel of some futuristic material or that may no work", and "because then the full spatialglass glow can be retractive and reflective and look insane". And on every housing: "each scrim and dash fit is custom for each dash we make".
+
+**What it is.** In the cockpit view the dash sits on its own black OLED glass panel. The panel fills the car's binnacle under the hood lip, and its top edge is tucked under the lip.
+- The panel is frameless.
+- Its unlit glass is `#000000`.
+- It carries one cover-glass reflection of about 5-6%. That is what bare glass returns at the 45-50 degrees the panel is seen at; 15% would need about 68 degrees. The reflection is a dithered gradient that starts under the lip and reaches 0 within the panel's upper third, never over live data (Lead · Design rulings 3 and G15).
+- The panes' glow is mirrored in the panel at that strength, so the glass reads as reflective without a lifted floor.
+
+The scrim's decision panel chose it. That was the six-lead panel and its checker (record `D:\FH6\orchestrators\scrim\decide\DECISION.md`, D5):
+- **The carbon plate is out:** ruling 2 says a screen gets black glass.
+- **The tiny bezel was tried as TJX asked.** It was re-rendered in titanium with a rolled edge, lit by the windscreen. Its only bright edge faces the windscreen and sits under the hood lip. At 1:1 its sides read as a faint hairline at 0.036, so its material cannot be named (`D:\FH6\orchestrators\scrim\shots\vsg_bezel_test_1to1.png`).
+- The frameless panel stands.
+
+**A deliberate change from V4** ("Everything is glass, nothing is opaque", section 2). The real visionOS window has no backing, but in the car the factory binnacle must be hidden. A clear pane over the factory dials bent the factory's odometer and rpm scale into the glass (`D:\FH6\orchestrators\scrim\shots\vision_oled_before_after_panel_fixes.png`). Over the panel the glass bends only black (`oled_panel_lg_vsg_clean_glass.png`). orch-apple-vision accepted the change on TJX's word (mail, 2026-12-16 08:50).
+
+**What it does not change.**
+- The panes, the puck and the wings stay the kit's clear optical glass; the panel is the surface under them.
+- The scrim draws nothing in the blade slot (Lead · Design, 2026-12-16 08:00). The blade itself goes into this dash's rework (the rev-limiter law).
+- In the hood and chase views there is no panel; the scrim is 0% there.
+
+**Open, owned by orch-scrim.**
+- The runtime panel is not built yet. The concept is Cycles with a 2D composite (`D:\FH6\orchestrators\scrim\panel\concept_v5\`).
+- The reflection's position comes from the mirror geometry at the panel's real tilt (G14).
+- A per-car fit comes from the fit record.
+- The GPU cost is to be measured against this dash's 0.439 ms.
 
 ## 8. Sources
 

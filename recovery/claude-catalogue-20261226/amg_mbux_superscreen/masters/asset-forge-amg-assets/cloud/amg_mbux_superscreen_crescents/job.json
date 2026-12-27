@@ -1,0 +1,22 @@
+{
+  "crescent": [
+    0.0,
+    -36.0,
+    300.0,
+    84.0,
+    48.0
+  ],
+  "dot_tile": 358.3999938964844,
+  "dots": "/workspace/cache/cf4c6ef6503aff3c_100982_halftone_dots.png",
+  "file": "crescents_render.png",
+  "out": "/root/forge-jobs/run36280/amg_mbux_superscreen_crescents/out",
+  "rect": [
+    -304.0,
+    -262.0,
+    304.0,
+    190.0
+  ],
+  "samples": 160,
+  "scale": 2.0,
+  "seed": 1408
+}

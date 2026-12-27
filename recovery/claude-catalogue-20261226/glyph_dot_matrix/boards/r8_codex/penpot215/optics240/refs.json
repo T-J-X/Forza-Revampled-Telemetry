@@ -1,0 +1,60 @@
+{
+ "sheet": {
+  "title": "Glyph references · R8 · Components and timing",
+  "x": 7980,
+  "y": 31800,
+  "w": 2560,
+  "h": 1996,
+  "parts": 6
+ },
+ "compact": [
+  {
+   "name": "01   HP display and board",
+   "x": 24,
+   "y": 24,
+   "w": 1200,
+   "h": 539,
+   "hash": "88394d14f4894d875703f62ce1d6dfdd889c04fd0a1fd6488633509c6b286dff"
+  },
+  {
+   "name": "02   Gear reference",
+   "x": 1320,
+   "y": 24,
+   "w": 1120,
+   "h": 539,
+   "hash": "d87cae0bd6448b8be0a959b4be042f80d38704662f746c67aef58c780e867f2c"
+  },
+  {
+   "name": "03   Pull and upshift",
+   "x": 24,
+   "y": 586,
+   "w": 1464,
+   "h": 808,
+   "hash": "a1c4ef75d8e1c3c750d5016b7e6c29948f7e0aea5a1a71ce8672363fa93d46b0"
+  },
+  {
+   "name": "04   Warning changes by luminance",
+   "x": 1512,
+   "y": 586,
+   "w": 1024,
+   "h": 826,
+   "hash": "cdf0b3163b0f187c0ff7e07633e5fc98cf337c2b5e0c83b58ba1e0df9f4da630"
+  },
+  {
+   "name": "05   Unarmed and shift levels",
+   "x": 24,
+   "y": 1436,
+   "w": 1168,
+   "h": 536,
+   "hash": "0cc066ade70a18788fdf2ece4872a4051fcb0702195c1deb43451d909f2e09f7"
+  },
+  {
+   "name": "06   Timing and signals",
+   "x": 1248,
+   "y": 1436,
+   "w": 1288,
+   "h": 536,
+   "hash": "274f51803883a7a5e7d591a7a65079381355f64da3201b9077733c0fabab2c52"
+  }
+ ]
+}

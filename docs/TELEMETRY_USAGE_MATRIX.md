@@ -28,14 +28,20 @@ snapshot of 2026-11-19, which covered the v1 tiny-skia clusters.
   prints the observed row; copy it only after checking that each change is one the dash means
   to make (the module docs list the telemetry a dash claims).
 - An input the dash reads only together with another (a lamp with two conditions, a rate) needs
-  a scenario where the other conditions hold: add it to `DASH_SCENARIOS` in the test. No dash needs
-  one today (the earlier Bosch DDU's four alarm lamps were the first).
+  a scenario where the other conditions hold: add it to `DASH_SCENARIOS` in the test (`BoschDdu`
+  has one because its race-page TC column reads the drivetrain only while the wheels spin, and
+  `TeslaAdas` has one to exercise its full race-lap path together).
 - `car_ordinal` reaches every dash through the palette and the logo's brand name, which the host
   picks (`fh6-app` `render_loop.rs`, `ensure_palette` and `Logo.brand_name`); the gate gives each
   dash a fixed palette and the default logo, so a row lists `car_ordinal` only when the dash reads
   it itself. `race_on` and a stale stream hide the dash
   in the host (AGENTS.md directive 9); a row lists `race_on` only when the dash draws differently
   for it.
+- The charm pendant (`docs/specs/charm.md`) is drawn by the host next to the dash, not by the
+  dash: it reads `acceleration_x` and `acceleration_z` (lateral and longitudinal G) only while
+  the driver has turned it on for a dash that declares a lane, and no dash declares one yet. The
+  gate probes the dash alone, so no row lists the charm's inputs; the charm has its own gates in
+  the same test (`charm_lane_*`, `charm_pendant_warm_frames_do_not_allocate`).
 
 ## Inputs
 
@@ -104,19 +110,45 @@ Dash scenarios (`DASH_SCENARIOS`):
 
 | Dash | Scenario | Makes reachable |
 |---|---|---|
+| Bosch DDU | race lap, rear wheelspin | `drivetrain` (the TC column: the driven wheels' slip ratio), `tyre_combined_slip` (a tyre's grip pip past 1.0) |
 | Tesla ADAS | wet race on the kerb | No new input (each is reachable in the common scenarios). It draws the lap timer, the departure line, the wet patches, the grip glow and the braking cue together, so the warm-frame allocation gate runs those paths. |
 | Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
+| Bionic Spaceframe | every tyre slipping, off the pedals, low tank | `throttle` (SPIN: a driven tyre slipping under power), `brake` (LOCK: a front tyre slipping under the brake), `fuel` (FUEL: a low tank that drains) |
+| Bionic Spaceframe | rear drive, on the throttle | `tyre_slip_ratio` (SPIN: a driven tyre that starts to slip) |
+| AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
+| GT7 Modular Tripod | power on, rear drive, tyres near the limit | `tyre_slip_ratio` (SPIN: throttle and a driven tyre past its grip) |
+| GT7 Modular Tripod | front wheels lock on the brake | No new input. LOCK turns the display to the BRAKE page, so the warm-frame allocation gate runs that page, the slide between two pages and the brake bar's red share. |
+| Sim Pit Wall | full-throttle pull, upshift | `throttle` (the power curve is learned at full throttle, and shows once three rpm bands are known). It also draws the curve and the landing marker, so the warm-frame allocation gate runs those paths. |
 
 Every other dash's inputs are reachable in the common scenarios.
 
 ## Dashes
 
-Nine dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen). The other 64 (39 from the first catalog, the 24 added on 2026-11-28
-and the liquid-metal dash added later that day, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
+Ten dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
+Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 64 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28,
+the liquid-metal dash added later that day and the Retro dash added on 2026-12-09, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
 limiter, gear and speed.
+
+AMG MBUX Supersport shows torque derived from `power`, `rpm` and `idle_rpm` (τ = P·60 / (2π·n), the
+idle as the floor of n). It does not read the packet's `torque`, which is unverified: no golden
+packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
+(`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
+
+Kinetic Liquid Metal reads `cylinders` (`num_cylinders`), which is unverified: no golden packet carries it and it has not been checked against the real game. With a count outside 1..=16 (0 from a packet that does not fill it) the drop falls back to the virtual-four mode ladder, c = 24 (rpm ÷ idle)².
+
+Faraday Mandala's `cylinders` is unverified: bytes 228..231 come from the official field list and
+are 0 in every golden packet; 0 falls back to the `FaradayMandalaCylinders` setting.
+
+GT7 Modular Tripod shows one of six pages (`config.extra["Gt7ModularTripodPage"]`), and the gate
+runs the default, G-G. `position` shows on TRAIL and `race_progress` on LAP, which no gate scenario
+picks, so neither is in its row; the dash's own tests cover every page. `power` shows on POWER and,
+for a car that made no boost over a full pull of a second, on the tachometer's inset; no gate
+scenario pulls that long.
+
+AMG ONE F1 derives its torque the same way from `power` and `rpm` (0 under 500 rpm), and does not
+read the packet's `torque`. Its second stack row shows `boost`, or the engine speed until the car has shown boost.
 
 | Theme | Dash | Reads |
 |---|---|---|
@@ -128,26 +160,26 @@ limiter, gear and speed.
 | `GlyphDotMatrix` | Glyph Dot Matrix | `rpm`, `max_rpm`, `gear`, `speed` |
 | `PorscheAnalog` | Porsche Analog | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `PaganiHorologerie` | Pagani Horologerie | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BugattiTourbillon` | Bugatti Tourbillon | `rpm`, `max_rpm`, `gear`, `speed` |
+| `BugattiTourbillon` | Bugatti Tourbillon | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `power`, `boost`, `tyre_temp`, `fuel` |
 | `LfaV10Nurburgring` | LFA V10 Nürburgring | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KoenigseggGyro` | Koenigsegg Gyro | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
-| `ValkyrieLmp1` | Valkyrie LMP1 | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
-| `Gt7ModularTripod` | GT7 Modular Tripod | `rpm`, `max_rpm`, `gear`, `speed` |
+| `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `tyre_temp`, `fuel`, `race_progress` |
+| `ValkyrieLmp1` | Valkyrie LMP1 | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
+| `Gt7ModularTripod` | GT7 Modular Tripod | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `clutch`, `handbrake`, `g_lat`, `g_long`, `velocity`, `car_ordinal`, `drivetrain`, `boost`, `tyre_slip_ratio`, `rumble_strip`, `car_class`, `fuel`, `driving_line` |
 | `TeslaAdas` | Tesla ADAS | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `rumble_strip`, `puddle`, `tyre_combined_slip`, `race_progress`, `driving_line` |
 | `WindshieldHud` | Windshield HUD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ArNavWayfinder` | AR Nav Wayfinder | `rpm`, `max_rpm`, `gear`, `speed` |
 | `F35HelmetHmd` | F-35 Helmet HMD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RetroCyber` | Retro Cyber | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `car_ordinal`, `power`, `boost` |
-| `SynthwaveOutrun` | Synthwave Outrun | `rpm`, `max_rpm`, `gear`, `speed` |
+| `SynthwaveOutrun` | Synthwave Outrun | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `velocity`, `yaw_rate`, `car_ordinal`, `position`, `power`, `race_progress` |
 | `EvaBioSync` | EVA Bio-Sync | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ChronoEventHorizon` | Chrono Event Horizon | `rpm`, `max_rpm`, `gear`, `speed` |
-| `NeuralCyberSynapse` | Neural Cyber Synapse | `rpm`, `max_rpm`, `gear`, `speed` |
-| `SolarisWarpCore` | Solaris Warp Core | `rpm`, `max_rpm`, `gear`, `speed` |
+| `NeuralCyberSynapse` | Neural Cyber Synapse | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `clutch`, `steer`, `g_lat` |
+| `SolarisWarpCore` | Solaris Warp Core | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `power`, `boost`, `torque`, `tyre_temp` |
 | `AeroPlasmaBlade` | Aero Plasma Blade | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ShibuyaChromaticPrisma` | Shibuya Chromatic Prisma | `rpm`, `max_rpm`, `gear`, `speed` |
-| `KineticLiquidMetal` | Kinetic Liquid Metal | `rpm`, `max_rpm`, `gear`, `speed` |
-| `CymaticResonanceField` | Cymatic Resonance Field | `rpm`, `max_rpm`, `gear`, `speed` |
+| `KineticLiquidMetal` | Kinetic Liquid Metal | `rpm`, `max_rpm`, `idle_rpm`, `cylinders`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `g_vert`, `velocity` |
+| `CymaticResonanceField` | Cymatic Resonance Field | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat` |
 | `ChronoMultiverse` | Chrono Multiverse | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LumenEtch` | Lumen Etch | `rpm`, `max_rpm`, `gear`, `speed` |
 | `VernierLoupe` | Vernier Loupe | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -158,23 +190,23 @@ limiter, gear and speed.
 | `RattrapanteSector` | Rattrapante Sector | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SapphireMystery` | Sapphire Mystery | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RackFocus` | Rack Focus | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BionicSpaceframe` | Bionic Spaceframe | `rpm`, `max_rpm`, `gear`, `speed` |
+| `BionicSpaceframe` | Bionic Spaceframe | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `car_class`, `tyre_temp`, `fuel`, `race_progress` |
 | `GeodesicWell` | Geodesic Well | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Lightpainter` | Lightpainter | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TreadSeismograph` | Tread Seismograph | `rpm`, `max_rpm`, `gear`, `speed` |
-| `StarSailOrigami` | Star Sail Origami | `rpm`, `max_rpm`, `gear`, `speed` |
+| `StarSailOrigami` | Star Sail Origami | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `boost` |
 | `ArcLadderCascade` | Arc Ladder Cascade | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AuroraVeil` | Aurora Veil | `rpm`, `max_rpm`, `gear`, `speed` |
 | `IsochromaticLoadPath` | Isochromatic Load Path | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AbyssalShearBloom` | Abyssal Shear Bloom | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HarmonographDrive` | Harmonograph Drive | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgMbuxSupersport` | AMG MBUX Supersport | `rpm`, `max_rpm`, `gear`, `speed` |
-| `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed` |
-| `VisionPetals` | Vision Petals | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgOneF1` | AMG ONE F1 | `rpm`, `max_rpm`, `gear`, `speed` |
-| `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
+| `AmgMbuxSupersport` | AMG MBUX Supersport | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `car_ordinal`, `power` |
+| `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `car_ordinal`, `power`, `boost` |
+| `VisionPetals` | Vision Petals | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `velocity` |
+| `AmgOneF1` | AMG ONE F1 | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
+| `CarplayIsland` | CarPlay Island | `race_on`, `timestamp`, `rpm`, `max_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `drivetrain`, `tyre_temp`, `fuel` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
-| `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed` |
+| `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `power` |
 | `LiquidMorph` | Liquid Morph | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgMbuxTrackPace` | AMG MBUX Track Pace | `rpm`, `max_rpm`, `gear`, `speed` |
 | `GtrNismoMfd` | GT-R Nismo MFD | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -182,14 +214,15 @@ limiter, gear and speed.
 | `LorenzButterfly` | Lorenz Butterfly | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgMbuxClassic` | AMG MBUX Classic | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SuminagashiMarble` | Suminagashi Marble | `rpm`, `max_rpm`, `gear`, `speed` |
-| `T50Floodlit` | T.50 Floodlit | `rpm`, `max_rpm`, `gear`, `speed` |
+| `T50Floodlit` | T.50 Floodlit | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `handbrake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `tyre_combined_slip`, `tyre_temp`, `fuel` |
 | `HakosukaS20` | Hakosuka S20 | `rpm`, `max_rpm`, `gear`, `speed` |
-| `SimPitWall` | Sim Pit Wall | `rpm`, `max_rpm`, `gear`, `speed` |
+| `SimPitWall` | Sim Pit Wall | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `clutch`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `KaleidoscopeMirror` | Kaleidoscope Mirror | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RevueltoCorsa` | Revuelto Corsa | `rpm`, `max_rpm`, `gear`, `speed` |
-| `ZNismoSport` | Z Nismo Sport | `rpm`, `max_rpm`, `gear`, `speed` |
+| `ZNismoSport` | Z Nismo Sport | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `tyre_combined_slip`, `tyre_temp` |
 | `GoldenAngle` | Golden Angle | `rpm`, `max_rpm`, `gear`, `speed` |
-| `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
+| `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `drivetrain`, `power`, `boost`, `tyre_temp`, `race_progress` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
-| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `gear`, `speed` |
+| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `cylinders` |
+| `TwinDialCharm` | Twin Dial Charm | `rpm`, `max_rpm`, `gear`, `speed` |

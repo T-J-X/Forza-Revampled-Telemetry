@@ -76,7 +76,8 @@ impl App {
             fonts,
             logo: &self.logo,
             view: View::Cockpit,
-            reduced_flash: false,
+            limiter_style: self.app_config.limiter_style,
+            reduced_flash: self.app_config.limiter_style.reduced_flash(),
         });
         let (w, h) = (self.config.width, self.config.height);
         // Fit the cockpit envelope (1440 x 560 local px) into 88% of the canvas.

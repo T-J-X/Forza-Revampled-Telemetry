@@ -6,13 +6,13 @@
 //! and a road that starts to glow near the limiter). There is no housing: every part floats on OLED black inside the cockpit
 //! envelope (−720, −320, 1440 × 560) over a soft charcoal stage with no edge. Keep the plate geometry in step with
 //! `tools/asset-forge/src/recipes/amg_mbux_superscreen.rs`.
-use fh6_kit::{deg, vec2, Rect, Vec2};
+use fh6_kit::{deg, vec2, Color, Gradient, Rect, Vec2};
 
 /// Crescent outline samples per edge (the outer arc and the tapered inner edge).
 pub(super) const CRESCENT_SAMPLES: usize = 33;
 /// The tunnel's rings (the rev counter): the ribs on the Blender plate, lit by the cluster.
 pub(super) const RINGS: usize = 12;
-/// The nearest rings, which light red (the shift zone) and strobe on the limiter.
+/// The nearest rings: hot below the shift point, pale from it on, the alarm red on the limiter.
 pub(super) const RED_RINGS: usize = 3;
 /// The rings' perspective ease: the near ones spread further apart.
 pub(super) const RING_EASE: f32 = 1.7;
@@ -22,6 +22,12 @@ pub(super) const SKY_SAMPLES: usize = 48;
 pub(super) const SCALE_TICKS: usize = 21;
 /// See [`SCALE_TICKS`].
 pub(super) const SCALE_MAJOR_EVERY: usize = 5;
+
+/// How far round from 9 and 3 o'clock the limiter's red dots reach in the gap (degrees): their light
+/// is gone just inside the crescents' tips.
+const GAP_HALF_DEG: f32 = 58.0;
+/// Slabs of the gap's ground on each side, from its upper end to its lower end.
+pub(super) const GAP_SLABS: usize = 24;
 
 /// Geometry of the cockpit view.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -141,6 +147,9 @@ pub(super) struct Geom {
     pub dish_rect: Rect,
     /// The margin the lens plate keeps round its widget.
     pub lens_margin: f32,
+    /// The limiter's cell, one a side in the gap at 9 and 3 o'clock: the size of its dark bed, which
+    /// ends before the red line on the crescent's edge.
+    pub cell_bed: Vec2,
 }
 
 impl Geom {
@@ -165,20 +174,20 @@ impl Geom {
         floor_top_half: 44.0,
         floor_bottom: 200.0,
         floor_bottom_half: 214.0,
-        speed: Vec2 { x: 0.0, y: -192.0 },
-        speed_cap: 62.0,
+        speed: Vec2 { x: 0.0, y: -186.0 },
+        speed_cap: 58.0,
         speed_unit: Vec2 { x: 0.0, y: -134.0 },
         speed_unit_cap: 15.0,
-        rpm: Vec2 { x: 0.0, y: 30.0 },
-        rpm_cap: 50.0,
-        rpm_unit: Vec2 { x: 0.0, y: 76.0 },
+        rpm: Vec2 { x: 0.0, y: 36.0 },
+        rpm_cap: 46.0,
+        rpm_unit: Vec2 { x: 0.0, y: 72.0 },
         band_in: 312.0,
         band_out: 392.0,
         scale_from: 2.617_994, // 150°
         scale_to: 3.769_911,   // 216°
         scale_span: Vec2 { x: 0.08, y: 0.92 },
         scale_numeral_r: 338.0,
-        scale_cap: 25.0,
+        scale_cap: 22.0,
         torque_value: Vec2 { x: -400.0, y: 163.0 },
         power_value: Vec2 { x: 400.0, y: 163.0 },
         value_cap: 28.0,
@@ -221,6 +230,7 @@ impl Geom {
             max: Vec2 { x: -422.0, y: 26.0 },
         },
         lens_margin: 12.0,
+        cell_bed: Vec2 { x: 18.0, y: 42.0 },
     };
 
     /// Angle (screen convention) of the left crescent at fill `t` (0 = bottom tip, 1 = top tip).
@@ -235,6 +245,76 @@ impl Geom {
         let (r, w) = (self.crescent_r, self.crescent_w);
         let d = (r * r - (r - w) * (r - w)) / (2.0 * (r - w - r * self.crescent_half.cos()));
         (d, r - w + d)
+    }
+
+    /// The gap's outer edge, a circle 4 px before a crescent's: how far its centre sits across the axis
+    /// from the tunnel's middle, and its radius.
+    fn gap_edge(&self) -> (f32, f32) {
+        let (d, r) = self.lune();
+        (d, r - 4.0)
+    }
+
+    /// How far above and below the tunnel's middle the gap closes: where its outer edge meets the ray
+    /// it ends on, [`GAP_HALF_DEG`] from 9 or 3 o'clock.
+    pub(super) fn gap_top(&self) -> f32 {
+        let (sin, cos) = GAP_HALF_DEG.to_radians().sin_cos();
+        let (d, r) = self.gap_edge();
+        ((r * r - (d * sin).powi(2)).max(0.0).sqrt() - d * cos) * sin
+    }
+
+    /// The gap between the tunnel and a crescent, `dy` from the tunnel's middle: the distances from
+    /// its axis where it starts (2.5 px outside the tube) and ends (4 px before the crescent). It
+    /// starts past its end where there is no gap.
+    pub(super) fn gap(&self, dy: f32) -> (f32, f32) {
+        let tube = self.crescent_r - self.crescent_w - self.ring_inset + 2.5;
+        let (d, r) = self.gap_edge();
+        let near = (tube * tube - dy * dy).max(0.0).sqrt();
+        let far = (r * r - dy * dy).max(0.0).sqrt() - d;
+        (near.max(dy.abs() / GAP_HALF_DEG.to_radians().tan()), far)
+    }
+
+    /// Slab `i` of [`GAP_SLABS`] of the gap's ground on the right, from the tunnel's middle. Each
+    /// overlaps the next by `lap` both ways, so no seam shows.
+    pub(super) fn gap_slab(&self, i: usize, lap: f32) -> [Vec2; 4] {
+        let top = self.gap_top();
+        let edge = |i: usize| {
+            let dy = top * (2.0 * i as f32 / GAP_SLABS as f32 - 1.0);
+            let (near, far) = self.gap(dy);
+            (dy, near, far.max(near))
+        };
+        let ((y0, n0, f0), (y1, n1, f1)) = (edge(i), edge(i + 1));
+        [
+            vec2(n0, y0 - lap),
+            vec2(f0, y0 - lap),
+            vec2(f1, y1 + lap),
+            vec2(n1, y1 + lap),
+        ]
+    }
+
+    /// The light of the gap at `q` from the tunnel's middle, by the angle round it: 1 at 9 and 3
+    /// o'clock, 0 at the gap's ends.
+    pub(super) fn gap_level(q: Vec2) -> f32 {
+        let a = q.y.abs().atan2(q.x.abs()).to_degrees() / GAP_HALF_DEG;
+        (a.min(1.0) * core::f32::consts::FRAC_PI_2).cos().powi(2)
+    }
+
+    /// The gap's ground on `side`: `color` in the light of [`Geom::gap_level`].
+    pub(super) fn gap_ground(&self, side: f32, color: Color) -> Gradient {
+        // t = 0 is a quarter turn before 9 or 3 o'clock.
+        let start = -side.signum() * core::f32::consts::FRAC_PI_2;
+        let mut paint = Gradient::conic(self.tunnel, start);
+        for u in [-1.0_f32, -0.82, -0.55, -0.2, 0.2, 0.55, 0.82, 1.0] {
+            let a = deg(u * GAP_HALF_DEG);
+            let level = Self::gap_level(vec2(a.cos(), a.sin()));
+            paint = paint.stop(0.25 + a / core::f32::consts::TAU, color.fade(level));
+        }
+        paint
+    }
+
+    /// The middle of the limiter's cell on `side`: in the gap at 9 or 3 o'clock.
+    pub(super) fn cell(&self, side: f32) -> Vec2 {
+        let (near, far) = self.gap(0.0);
+        self.tunnel + vec2(side * 0.5 * (near + far), 0.0)
     }
 
     /// Thickness of the crescent along its ray at fill `t`: 0 at the tips, `crescent_w` in the

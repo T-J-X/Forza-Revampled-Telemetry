@@ -1,0 +1,37 @@
+from pathlib import Path
+import numpy as np
+from PIL import Image,ImageChops
+d=Path(__file__).parent/'pearl'
+a=Image.open(d/'cased2.png').convert('RGBA')
+b=Image.open(d/'cased4.png').convert('RGBA')
+assert a.size==b.size==(3840,2160)
+assert ImageChops.difference(a.getchannel('A'),b.getchannel('A')).getbbox() is None
+delta=ImageChops.difference(a,b).convert('RGB')
+pix=np.asarray(delta.crop((1152,1440,2688,2160)))
+mask=np.max(pix,axis=-1)!=0
+for label,x,y,w,h in [('best',1538,1877,116,37),('trip',2325,1966,236,47)]:
+    sample=delta.crop((x,y,x+w,y+h)); rect=sample.getbbox()
+    assert rect
+    print(label,'local change box',rect, 'in', w,h, 'window')
+    mask[y-1440:y-1440+h,x-1152:x-1152+w]=False
+print('changed outside windows in dash region',mask.sum())
+assert not np.any(mask)
+def lum(r):
+    v=r[:,:,:3].astype(np.float32)/255.
+    v=np.where(v<0.04045,v/12.92,((v+0.055)/1.055)**2.4)
+    return v @ np.array([.2126,.7152,.0722],dtype=np.float32)
+l,t,r,bot=b.getbbox()
+print('4K alpha extents',l,t,r,bot)
+v=np.asarray(b.crop((1152,1440,2688,2175)))
+print('nonzero alpha', (v[:,:,3]>0).sum(), 'opaque pixels',(v[:,:,3]==255).sum())
+for label,rgba in [('case',v),('face centre',v[122:555,155:1381])]:
+    p=lum(rgba)
+    print(label,'p95 lin',round(float(np.quantile(p[rgba[:,:,3]==255],0.95)),5))
+img=Image.open(d/'dimmed4.png').convert('RGB')
+for label,yy in [('Alpine',40),('Legacy',815)]:
+    over=np.asarray(img.crop((10, yy,1546, yy+735)))
+    m=(v[:,:,3]==255)
+    q=np.abs(over.astype('int16')-v[:,:,:3]).max(axis=-1)
+    print(label,'delta across opaque face',np.count_nonzero(q[m]),'max',np.max(q[m]))
+    assert not np.any(q[m])
+print('OK')

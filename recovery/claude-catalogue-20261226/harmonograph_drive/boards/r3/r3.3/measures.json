@@ -1,0 +1,115 @@
+{
+ "strobe_left": [
+  31,
+  28
+ ],
+ "strobe_right": [
+  31,
+  28
+ ],
+ "light_sum_k": {
+  "s01_idle": 26.5,
+  "s02_cruise": 28.7,
+  "s05_buildup": 35.6,
+  "s03a_shift": 48.5,
+  "s03b_limiter_on": 39.8,
+  "s03c_limiter_off": 39.3,
+  "s04_drift": 31.6
+ },
+ "static_p95": 0.195,
+ "static_max": 0.34,
+ "lit_outside": {
+  "s01_idle": 0,
+  "s02_cruise": 0,
+  "s05_buildup": 0,
+  "s03a_shift": 0,
+  "s03b_limiter_on": 0,
+  "s03c_limiter_off": 0,
+  "s04_drift": 0
+ },
+ "glance": {
+  "s01_idle": {
+   "gear": "18.7",
+   "speed": "10.9",
+   "mph": "2.6",
+   "n0": "2.7",
+   "n4": "2.6",
+   "n8": "2.7",
+   "unit": "2.7",
+   "word": "8.8",
+   "logo": "2.1"
+  },
+  "s02_cruise": {
+   "gear": "18.8",
+   "speed": "11.3",
+   "mph": "2.6",
+   "n0": "2.7",
+   "n4": "2.6",
+   "n8": "2.7",
+   "unit": "2.7",
+   "ratio": "5.9",
+   "word": "9.0",
+   "logo": "2.1"
+  },
+  "s05_buildup": {
+   "gear": "18.8",
+   "speed": "11.1",
+   "mph": "2.6",
+   "n0": "2.7",
+   "n4": "2.6",
+   "n8": "2.7",
+   "unit": "2.7",
+   "ratio": "6.7",
+   "word": "9.0",
+   "logo": "2.1"
+  },
+  "s03a_shift": {
+   "gear": "18.2",
+   "speed": "10.4",
+   "mph": "2.5",
+   "n0": "2.7",
+   "n4": "2.6",
+   "n8": "2.7",
+   "unit": "2.7",
+   "ratio": "5.2",
+   "word": "5.3",
+   "logo": "2.1"
+  },
+  "s03b_limiter_on": {
+   "gear": "18.4",
+   "speed": "10.1",
+   "mph": "2.5",
+   "n0": "2.7",
+   "n4": "2.6",
+   "n8": "2.7",
+   "unit": "2.7",
+   "ratio": "5.2",
+   "word": "5.3",
+   "logo": "2.1"
+  },
+  "s03c_limiter_off": {
+   "gear": "18.4",
+   "speed": "10.1",
+   "mph": "2.5",
+   "n0": "2.7",
+   "n4": "2.6",
+   "n8": "2.7",
+   "unit": "2.7",
+   "ratio": "5.2",
+   "word": "5.3",
+   "logo": "2.1"
+  },
+  "s04_drift": {
+   "gear": "18.8",
+   "speed": "11.1",
+   "mph": "2.6",
+   "n0": "2.7",
+   "n4": "2.6",
+   "n8": "2.7",
+   "unit": "2.7",
+   "ratio": "5.9",
+   "word": "5.8",
+   "logo": "2.1"
+  }
+ }
+}

@@ -1,0 +1,13 @@
+import sys
+from PIL import Image
+plate, vecdir, outdir = sys.argv[1:4]
+p = Image.open(plate).convert("RGBA")
+anchors = {"r6_04_cockpit": [(1920, 1215), (1920, 1835)]}
+for n in ["r6_01", "r6_02", "r6_03", "r6_04L", "r6_04_cockpit"]:
+    v = Image.open(f"{vecdir}/{n}.png").convert("RGBA")
+    base = Image.new("RGBA", v.size, (0, 0, 0, 255))
+    for ax, ay in anchors.get(n, [(1920, 1835)]):
+        base.alpha_composite(p, (ax - 720, ay - 315))
+    base.alpha_composite(v)
+    base.convert("RGB").save(f"{outdir}/{n}.png")
+    print(n)

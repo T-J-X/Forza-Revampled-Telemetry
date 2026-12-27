@@ -1,0 +1,31 @@
+{
+ "static": {
+  "print": 0.1975734829902649,
+  "print_red": 0.0994134321808815,
+  "logo": 0.1946510672569275
+ },
+ "live": {
+  "gear": 0.902,
+  "speed": 0.876,
+  "caption": 0.816,
+  "word": 0.631,
+  "pen": 0.831,
+  "ink": 0.648,
+  "inkDeep": 0.308,
+  "fill": 0.461,
+  "fillTail": 0.205,
+  "shift": 0.542,
+  "shiftCore": 0.785,
+  "hot": 0.925,
+  "red": 0.244
+ },
+ "car": {
+  "max": 21000,
+  "shift": 19200,
+  "lim": 20000,
+  "label": 5000,
+  "major": 5000,
+  "minor": 1000,
+  "car": "20,000 rpm limiter"
+ }
+}

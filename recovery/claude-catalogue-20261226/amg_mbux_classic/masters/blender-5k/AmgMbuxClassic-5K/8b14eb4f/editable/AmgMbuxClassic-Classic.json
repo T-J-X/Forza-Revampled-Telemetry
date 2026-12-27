@@ -1,0 +1,106 @@
+{
+  "file": "AmgMbuxClassic-Classic.blend",
+  "sha256": "66c8a05ed8b9a6e609f30ae872fa83e9d435401dc3ca50e4e1c8882855496589",
+  "scenes": [
+    {
+      "name": "01   /   Metal",
+      "meshes": 10,
+      "faces": 228734,
+      "lights": 14,
+      "resolution": [
+        5760,
+        2240
+      ],
+      "samples": 384,
+      "source": "daa3925738dc1d238bf6e91f8efa4a094806084546718c21a832f797387b589e"
+    },
+    {
+      "name": "02   /   Mirror",
+      "meshes": 10,
+      "faces": 228734,
+      "lights": 3,
+      "resolution": [
+        5760,
+        2240
+      ],
+      "samples": 384,
+      "source": "78091f93996d003106fbdd27700f57ab09f238a244251322c3d22d5b3131fe48"
+    },
+    {
+      "name": "03   /   On page shadow",
+      "meshes": 10,
+      "faces": 228737,
+      "lights": 14,
+      "resolution": [
+        5760,
+        2240
+      ],
+      "samples": 384,
+      "source": "71ff016a78711e4e90a94fb80d7a4927f6db7ae6160e5c2f251bb7ee8c9430d8"
+    },
+    {
+      "name": "04   /   In wells shadow",
+      "meshes": 10,
+      "faces": 228737,
+      "lights": 14,
+      "resolution": [
+        5760,
+        2240
+      ],
+      "samples": 384,
+      "source": "01ba13eb8aaf3c77038709691fb83c5efc303a66f5ce9eafe0a591b599d57ffc"
+    }
+  ],
+  "pictures": {
+    "01   /   Classic at 118 mph": {
+      "sha256": "80c79bbcf782d1eeb054ca06b625bf9d97a81d8037d466fa61d266965f55468e",
+      "dimensions": [
+        1536,
+        656
+      ]
+    },
+    "02   /   Frame and dials   /   5K": {
+      "sha256": "7ea039c66e45f1f35bd3c86a335d1e90e540067bc83e522f936c05e09774fd25",
+      "dimensions": [
+        5760,
+        2240
+      ]
+    },
+    "03   /   Open display   /   5K": {
+      "sha256": "b02357e646a9025a03f415a5cd86fcbe1d372d5c356aed933679a422ea2a297f",
+      "dimensions": [
+        5760,
+        2240
+      ]
+    },
+    "04   /   Open at 118 mph": {
+      "sha256": "0729855303fdcf0b5dabda4aa383e864e6cb5127b18a2b886c97e9c2ca450d79",
+      "dimensions": [
+        1536,
+        656
+      ]
+    },
+    "05   /   Limiter": {
+      "sha256": "e25a238a18309e52db9e4269ad545fbe89dec9e6f5271a54f997021c58348a41",
+      "dimensions": [
+        1536,
+        656
+      ]
+    },
+    "06   /   Metal   /   5K": {
+      "sha256": "cfdd1d00753d6f48e4d5880e3794e6f04e4f84bf5c2845d0cfddc48ad8eea69b",
+      "dimensions": [
+        5760,
+        2240
+      ]
+    },
+    "07   /   Glass   /   5K": {
+      "sha256": "c58f12be696857f1177a3ecdbe92b5180a1cd630e840e07a24eab9b31c375dcd",
+      "dimensions": [
+        5760,
+        2240
+      ]
+    }
+  },
+  "loose_images": []
+}

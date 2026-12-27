@@ -1,5 +1,7 @@
 # T50Floodlit: research note
 
+> **Read "Board v5 and its departures" (2026-12-22) first: it is the current design.** Before it, "Step 1 completed ahead" replaces the older text in sections 1 to 9 ("No photo was viewed", the matt black face, two visible hooded lamps, the Ø200 cap, 300 × 220 panes): the real face is a gunmetal sunburst lit from hidden rim lamps, the scale runs 0 to 13 from about 4:40 clockwise with its gap at 3 o'clock, and the panes are about as wide as the pod. The board's choices are in "Board v2 and its departures" at the end.
+
 Build #43, catalog row 63, category Hypercar, Target `inspired`, family Classic Analog, view cockpit only. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE.
 
 **Labels.** **Cited** means the fact was read on the named page on 2026-11-28 (the link is given). **Computed** means it was worked out with `python3` from cited inputs or from stated assumptions, and the inputs and numbers are shown. **Our reading** is a conclusion or idea drawn for this dash, open to the direction check. "Unconfirmed" marks a point no page opened today settles, and says what step 1 must check. The leads file `hypercar-clusters.json` was written from memory and was used only as a list of things to look up; every one of its six T.50 claims is now confirmed by a source below (the 663 PS figure only for the 2020 release, see R12). The earlier `webcheck/T50Floodlit.md` was rechecked page by page and holds.
@@ -135,7 +137,7 @@ Keys are the Inputs table of `docs/TELEMETRY_USAGE_MATRIX.md`. "Verified" = long
 - **Crashes, huge G, airborne:** clamp the G-ball and any light swing; suspension at full droop when airborne hides the ride-height line rather than reading a false lift.
 - **Stale or paused stream:** the app hides the dash.
 - **Palette extremes, random palettes:** the lamp's white end and the `shift` end both come from palette roles; a lamp colour too dark to light the numerals is clamped to a minimum luminance; red stays for the red zone.
-- **Font swap:** gear, speed and pane digits follow the user's font; ring numerals use the `dial` role on MSDF.
+- **Font swap:** every numeral follows the user's font: gear, speed, pane digits and (changed 2026-12-22, checklist lines 17 and 29) the scale's figures, each no wider than the car's own. The printed words keep the car's lettering.
 - **Reduced-flash mode:** the strip breathes at 2 Hz; the lamps' colour ramp is steady in every mode.
 - **Colour-only cues, colour vision:** the shift cue is carried by strip length and needle position, never by the lamp colour alone; the orange lamp is also a shape (a lit lens) that is either on or off.
 - **Cockpit only;** no hood variant.
@@ -222,3 +224,245 @@ LIBRARY GAP (optional): the aerospace aluminium rotary switch, about 90 px, knur
 - https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf (R. Fernando, NVIDIA: penumbra width estimate)
 
 **Repo**: `program/phases/07-cluster-factory/CATALOG.md` (brief, category, flash rules, maths row); `crates/fh6-clusters/src/clusters/t50_floodlit/spec.md`; `docs/design/families/classic-analog.md`; `docs/TELEMETRY_USAGE_MATRIX.md`; `crates/fh6-kit/src/anim.rs` and `src/cluster.rs`; sibling notes in `bugatti_tourbillon/` and `pagani_horologerie/`; PR #18 branch `origin/claude/project-thread-ib67x9` (`PREBUILD.md`, `kits.rs`, the kit manifest); `assets/car_brands/car_brands.json`; `/mnt/project-files/dash-research/webcheck/T50Floodlit.md` and `hypercar-clusters.json` (leads).
+
+## Step 1 completed ahead (orch-hypercar, 2026-12-01)
+
+Done ahead of the dash's own thread. Every photo below was viewed at full size with 1:1 crops of the dial and the panes. Labels as above: **Cited (file)** means read off the named photo; **Our reading** is a conclusion open to the direction check. Angles were measured on the crops from the hub to each numeral's centre; the photos are taken slightly off-axis, so they carry a few degrees of perspective error.
+
+### Photos viewed
+All in `D:\FH6\dashes\t50_floodlit\references\` (copied from the Drive `references` folder, plus the five Top Gear rows that failed on 2026-11-28 and now fetched; hashes in `FETCHED.md` there). Crops in `references\crops\`.
+- `ref_01_topgear_revcounter.jpg`: the key photo. The dial at night, lit, oil lamp on. Crop `crops\ref_01_dial_night_crop.png`.
+- `ref_02_topgear_interior.jpg`: cabin from the door; the pod, both knob clusters, the camera-mirror screens.
+- `ref_03_topgear_wheel.jpg`: the front road wheel and the side badge (not the steering wheel; no instrument content).
+- `ref_04_topgear_buttons.jpg`: the console start button and three screen buttons (back, home, voice).
+- `ref_05_topgear_seats.jpg`: three-seat layout.
+- `ref_06_interior_ref.jpg`, `ref_07_interior_ref.jpg`: cabin from the door; pod profile and the deep tube housing.
+- `ref_08_interior_ref.jpg`: the driver's view in daylight, dial and both screens straight on. Crops `crops\ref_08_dial_day_crop.png`, `crops\ref_08_panes_day_crop.png`.
+- `ref_09_details_ref.jpg`: the left knob cluster and the left screen close up.
+- `ref_10_gma_2020_reveal_hero.jpg`: a green XP-series track car at night; no instrument content.
+- Web search found no further night or instrument close-up beyond `ref_01`.
+
+### Answers to the open questions
+1. **End numeral and scale.** Cited (`ref_01`, `ref_08`): numerals 0 to 13, every thousand, with `RPM x1000` under the hub. The scale is **not** the family's symmetric 270°. Zero sits at about 4:40 o'clock, the scale runs clockwise through 6, 9 and 12 o'clock, and 13 sits at about 1:45 o'clock. Measured sweep 271° (`ref_01`) and 276° (`ref_08`): read it as 270°. The gap in the scale is on the right, centred near 3 o'clock, not at the foot. 12 o'clock reads about 10,500 rpm; 6 o'clock about 2,300; 9 o'clock about 6,200. The track runs a little past 13.
+2. **Red zone.** Cited (`ref_01`, `ref_08`): no red sector is painted. `ref_01` does show a raised land behind the rail from 11,500 to 12,500 rpm, with chamfered ends, in the wall's own metal (found 2026-12-22): the car marks its power band in relief, not in colour. The outer track carries fine dense graduations near 0 to 1.5 and from about 11.5 to past 13, in the same grey as the other ticks. Our reading: the dash may keep a red sector (house rule), drawn as thin red paint on that fine band, never as a wide arc.
+3. **Face colour and finish.** Cited (`ref_08`): a dark gunmetal face with a strong radial sunburst (rays out from the hub), not matt black. Cited (`ref_01`): at night only the light makes it read; the rays catch the light as blue-white streaks and the face is dark between them. **Correction:** the brief's "matt black centre" and "satin chapter ring" are not the car. There is no separate chapter ring; numerals and ticks sit on the one sunburst face.
+4. **Numerals and type.** Cited (`ref_01`, `ref_08`): white, upright (never rotated), small (cap about 4% of the face diameter), set at about 0.85 R, inside a ring of raised block ticks at about 0.92 to 1.0 R. The face is squared with rounded corners (Eurostile lineage): the 4 has an open top, the 0 is a rounded rectangle. Our reading: closest shipped OFL faces are Michroma (wide) and Oxanium; test both at cap 22 to 26 on the board. The screens' type is a light geometric sans (`TYRE STATUS`, `19.0°`): Jost, already in the Hypercar type set.
+5. **Needle.** Cited (`ref_01`, `ref_08`): one long, thin, straight, tapered needle, bare silver-white, with a **small red tip**; no visible tail or counterweight; its tip ends at 0.87 R, short of the raised blocks (measured on `ref_08`, 2026-12-22; the 0.95 R that stood here was wrong). Hub: a small round cap, about 8% of the face diameter, silver in daylight and a dark cap with a bright rim at night. **Correction:** the brief's Ø200 cap (42% of Ø480) is far larger than the car's hub.
+6. **Lamps.** Cited (`ref_01`): no lamp is visible; the face is lit from its rim and the inner wall of the tube housing glows on the right. Light colour reads cool white to blue. Not settled: the number of lamps and their places; no photo shows them. Our reading: the lamps are hidden in the tube wall under the bezel lip. **Correction:** the brief's two visible hooded lamps on the rim are this dash's invention, not the car's; keep them only if the board needs them to explain the shadows.
+7. **Needle shadows.** Cited (`ref_01`): no distinct needle shadow is visible at this resolution. The computed two-shadow signature stays this dash's own idea (section 4 still holds as maths).
+8. **Oil lamp.** Cited (`ref_01`, `ref_08`): a small round lens at 12 o'clock about 0.27 R above the hub, with `OIL TEMP` engraved under it. Lit, its core is red-orange with an orange halo; off, a dark lens. R4 confirmed in place and look.
+9. **Emblem.** Cited (`ref_01`, `ref_08`): a small white heraldic figure on the face at 3 o'clock, inside the scale's gap: a mermaid with a mirror and a comb, as on the [Murray clan crest](https://www.scotlandshop.com/tartan-finder/murray). Our reading: this is where the dash's logo zone goes (the car's brand dial logo or the driver's name, per the OSD and logo-zone rule).
+10. **Shift lights.** Cited (`ref_01`, `ref_02`, `ref_08`): none on the pod, the hood or the screens. The strip stays a house addition (section 9 item 1).
+11. **Side screens.** Cited (`ref_08`, `ref_09`): two wide rounded screens under dark hoods, with slatted air vents above each. Left: a telltale row on top (red seat belt, green side lights, red brake), a tyre page (car outline from above, a box per corner, `BAR` and `°C` columns, `TYRE STATUS`), the speed as large digits with dim leading zeros (`000`, `KM/H`), and two segmented vertical bars for fuel and coolant with a red top mark. Right: a ring reading `19.0°`, `AUTO`, `HVAC`, then the clock and outside temperature. White on black throughout. Cited (`ref_01`): at night a second left page shows `140` beside an arc.
+12. **Where speed and gear appear.** Cited (`ref_08`): speed is on the left screen, not on the dial. No gear indicator is visible on any screen (H-pattern car). The gear on the hub remains a house departure (rank 1).
+13. **Pod and housing.** Cited (`ref_02`, `ref_06`, `ref_08`): the dial sits deep in a cylindrical satin-black tube on a stalk, outer diameter about 1.2 times the face, with a fine knurled top lip and a thin bright edge at the face. The face is recessed well behind the lip.
+14. **Rotary switches.** Cited (`ref_02`, `ref_09`, `ref_01`): three knurled black knobs each side on a bead-blasted aluminium carrier, each with a thin ring lit white. Not part of the binnacle.
+15. **Symmetry.** Cited (`ref_08`): pod and screens are mirrored about the centre line; the dial's scale is not (its gap is on the right). **Correction:** "exact mirror symmetry" applies to the binnacle, not the scale.
+
+### Corrections to the brief and section 1
+- Face: dark gunmetal radial sunburst, not matt black with a satin chapter ring.
+- Scale: 0 at about 4:40, clockwise to 13 at about 1:45; gap at 3 o'clock; not the family's 7:30 to 4:30.
+- Hub: about 8% of the face, not Ø200.
+- Lamps: hidden in the tube under the lip; cool white to blue; the brief's visible hoods are an invention.
+- Needle: silver-white with a red tip; no tail.
+- No red sector painted; the red is the needle tip and the oil lamp.
+- Speed lives on the left screen in the real car.
+
+### 5-golden inspection (one line each, `_02_mid_cruise`)
+- `LiquidGlass`: take its true-black separation between floating parts; avoid any glass dome or refraction over this face (the T.50 is a metal instrument behind a lip).
+- `PorscheAnalog`: take the rendered-hardware method and the needle spring; avoid its bright grey knurled bezels and lifted grey face (TJX rejected that dash on 2026-12-01).
+- `BoschDdu`: take its strict tabular grid for the two panes' contents; avoid its glowing blue arc and boxed housing.
+- `RetroCyber`: take the idea of a period light source that makes the look; avoid emissive segment ghosts and scanlines on the dial.
+- `Gt7HoodPro`: take its dark-until-alert shift strip and keyline legibility; avoid its flat frameless bar, which would undo the deep-pod hardware.
+
+### Reuse gate (kit-and-prebuild-reuse-gate, yes/no)
+- `fh6-kit` `paint::Brushed` with `Grooves::Radial`: yes, the sunburst face, one pass per lamp with that lamp's direction as the key light.
+- `fh6-kit` paint light model: no point or spot light; one directional key per paint. Each lamp's falloff over the face must come from the baked per-lamp plates or a radial gradient mask (gap below).
+- `fh6-kit` `Painter::shadow` (offset and blur only): no for the projected shadow as such; yes for its blur. The projected shadow of a straight needle is a segment, so draw it as a capsule between the two projected end points, then blur.
+- `fh6-kit` `anim` needle spring with feed-forward: yes.
+- `fh6-kit` `logo` (`CarLogo`, `fit`): yes, the logo zone at 3 o'clock in the scale's gap.
+- `common/needle_dial` `NeedleDial`: partly. Yes for ticks, numerals, afterimage (`Afterimage::Lfa`) and `HubStyle::External`. No for the scale's placement: `DialMode` has `Symmetric` (0 at 7:30) and `Track` (shift rpm at 12) only; the T.50 needs 0 rpm at about 52° clockwise from 3 o'clock (code gap). Its `Lume` has no "none" option and its face draws the family's sapphire sheen: check both before reuse.
+- `common/bezel` `lit_rim`, `chamfer_level`: yes, the knurled lip and the bright face edge.
+- `common/shift` `draw_pod`, `draw_rail`: yes, the house strip if kept.
+- `common/hero_gear` `HeroGear`: yes, the gear on the hub.
+- `common/speed` `TabularSpeed`: yes, but it draws ghost 8s; the car shows dim leading zeros. Pass `ghost: None` and draw dim zeros, or accept 8s as a departure.
+- `common/gball` `GBall`: yes, right pane.
+- `common/tyre_slip` `TyreSlipQuad`: yes, the left pane's tyre page (car outline and four corners, thermal steps), white-on-black styling to check.
+- `common/label`, `common/type_sets` (Hypercar: Jost): yes for `OIL TEMP`, `RPM x1000` and the panes.
+- `common/seg7`, `liquid`, `glass_plate`, `adas_road`: no.
+- `assets/classic/dial_sunburst_slate_*` (albedo, lit, normal): yes, the closest existing asset to the real face; use the normal map under the lamps.
+- Prebuild `dial_ring_480`: no as a face (bright spun aluminium, concentric grain, the wrong finish and value); yes only for its thin bright edge if the board keeps one.
+- Prebuild `spun_aluminium_chapter`: no for the face; yes for the hub cap top.
+- Prebuild `centre_cap_200`: yes in finish, no in size; re-render at the board's hub size.
+- Prebuild `leather_binnacle_black`: yes, the pod's satin-black wall and hoods.
+- Prebuild `carbon_twill_pane_frame`: no; the real screen hoods are plain dark satin, no visible carbon.
+- `hakosuka_s20` `jewel_lamp_28_off`/`_on`: yes, the strip lenses if kept.
+- `pagani_horologerie` `polished_steel_matcap`: yes, hub rim and needle edge.
+- `bugatti_tourbillon` `brushed_steel_linear`: yes, base for the needle.
+- `asset-forge` `hero::mat::sunray`: yes, the face in every Blender plate. `hero::rig::Light::soft` (small size, low elevation): yes, stands in for a point lamp; the rig has no point-light type. `hero::part` (`face`, `ring`, `lathe`, `dome`): yes, tube, face, hub.
+
+LIBRARY GAP lines, checked:
+- Dial lit by each lamp alone: **confirmed, corrected.** Face material `mat::sunray` on dark gunmetal, not spun aluminium; lamps inside the tube wall under the lip, not on the rim; include the tube's inner wall in the plate, because it glows.
+- Hooded flood lamp: **corrected to optional.** The car shows no lamp. Needed only if the board keeps visible hoods.
+- Milled aluminium needle: **confirmed, corrected.** Silver-white, red tip about the last 4% of its length, no tail, 0.87 R.
+- Orange warning lens: **confirmed, corrected.** Red-orange core, at 12 o'clock about 0.27 R above the hub, with `OIL TEMP` engraved under it.
+- ComfyUI texture: **confirmed.** Candidate unchanged: dark alcantara for the pod hood.
+- Rotary switch: **confirmed optional;** add its thin white-lit ring.
+- **New:** the deep cylindrical pod (satin-black tube wall, knurled lip, bright face edge), 1:1 at the board's size, three G keys; Blender.
+- **New (code, not library):** a `DialMode` with a fixed start angle in `common/needle_dial`, and a per-lamp falloff mask if the kit stays directional.
+
+### What the build thread can skip
+- Fetching photos: all ten rows are on D: and viewed; no further instrument photo was found on the web.
+- Reading the dial: end numeral, sweep, gap, red zone, numeral style, needle, hub, oil lamp and emblem are answered above.
+- Reading the screens' real content: answered (item 11).
+- Rechecking section 4's maths: it holds; only the lamp positions it assumed change.
+
+### What is still open
+- The number and exact places of the hidden lamps. No photo shows them; a night start-up video would.
+- Whether the face has a glass over it (no clear reflection in either photo).
+- Whether the needle sweeps at start-up.
+- The board's choices: the rotated real scale or the family's symmetric one; hidden lamps or visible hoods; hub size against the gear (rank 1); panes at real size (about the pod's width each) or the brief's 300 × 220.
+- Pane content mapping (section 5) still stands; the real tyre page and speed digits support it.
+
+### Board v2 and its departures (orch-hypercar, 2026-12-08)
+Board v2 answers a pre-review of v1 (a research check, a check against orch-reviewers' findings on BugattiTourbillon, an adversarial verify; fresh readers, findings and yes/no only). The kept findings and the reasons for the dropped ones: `D:\FH6\dashes\t50_floodlit\boards\v2\precheck_orch-hypercar.txt`; renders and the SVG source (`gen2.mjs`) in the same folder.
+
+| Choice or departure | Why |
+|---|---|
+| Scale A(k) = 140° + 20.8° × k (0 at about 4:40, 13 at about 1:40, a 271° sweep) | Measured on photos 01 and 08 (a few degrees of perspective error); the numerals follow the car's max rpm at build |
+| The gear on a dark spun cap over the hub (Ø 0.22 D, 66 px Saira Condensed 800), the needle passing under it; the real hub is about 0.08 D and the car shows no gear | The brief puts the gear on the cap (rank 1) and the glance rule wants it where the eye already is; v1 put it in the right pane, about 480 px from the needle |
+| The speed stays in the left pane, as on the car, not in the foot of the scale | The brief's "open sector at the foot of the scale" is at 3 o'clock on the real dial, where the emblem (our logo zone) sits |
+| Two hidden lamps at −32° and +50°, the right one brighter and wider | Photo 01 shows the glow strongest on the right; the real count and places are not visible |
+| The lamps turn from white to the `shift` colour over the last tenth before the shift point, steadily | The brief's signature moment; the real lamp colour is unknown |
+| The oil-temperature lens lights while the tyres are cold, at 0.40 R above the hub | No oil temperature in the packet (stand-in); 0.40 R instead of the measured 0.30 R so its label clears the gear cap |
+| Seven 16 px stones on the pod crown as the shift lights, off at about 20%, white in the band, red strobe at the limiter | The car has no shift lights; the brief's ten-lamp straight strip would cross the pod in the cockpit envelope |
+| Right pane: the car's ring holds a G-ball; power with a peak hold in the car's right column | The brief's pane contents; the real right pane is climate and clock, which the game does not send |
+| Left pane as the car: tell-tales (brake red, side lights green, traction red; off states grey), tyre temperatures round the car with pads tinted by temperature, speed with dim leading zeros, fuel bar, and the hottest tyre in the coolant bar's place | The game sends no coolant temperature; colour is never the only cue (the figures are there) |
+| Brake and throttle as thin bars on the panes' inner edges | The brief |
+| Panes scaled to 420 × 268 px with their inner edges curving round the pod | The 1,440 px envelope: pod and two car-proportioned panes would be about 1,584 px |
+| Face floor #0A1118 with uneven brushed rays faint everywhere and bright only where the lamps fall; numeral band darkened so the numerals keep contrast | The car's face stays visibly textured in shadow (photo 01); OLED static rule |
+
+Not measured on the board: the 960 × 540 blur gate and the static-luminance percentiles (the `visual-review` tool needs a build); the build thread runs them.
+
+### Board v3 and its departures (orch-hypercar, 2026-12-09)
+
+Board v3 answers orch-reviewers' review of v2 (`D:\FH6\dashes\t50_floodlit\boards\v2_review_orch-reviewers\FINDINGS.md`: not a pass, held for plates). Renders, guides and source (`gen3.mjs`) are in `D:\FH6\dashes\t50_floodlit\boards\v3\`, with checks in `v3\check\`. The Blender recipe (`tools/asset-forge/src/recipes/t50_floodlit.rs`) is updated to the same geometry, so the plates the review asks for come from the same layout.
+
+| Review item | v3 |
+|---|---|
+| 1. Floodlit falloff and a lit lip from placed lamps | Two hidden lamps on the rim at −34° and 62° (right brighter and wider, as ref_01). Each floods the face with a smooth falloff from its own point and grazes the bezel's inner edge as a soft crescent with a bright core. Nothing else lights the face. |
+| 2. Lamps change colour smoothly | The lamp light ramps from cool blue-white to the shift colour over the last tenth before shift (state 05 shows the ramp, state 03 the full colour). The seven crown dots are removed and nothing strobes. The red zone on the chapter track (12–13) brightens at the limiter. |
+| 3. Spun hub cap, larger digit | The cap is R 100 (spec Ø200), with circular grain, a bow-tie highlight toward the bright lamp, a lit chamfer and a studio catchlight. The gear is Saira Condensed 800 196 px (cap about 137 px); glance 14.2–15.7:1. |
+| 4. The needle's two soft shadows | One shadow per lamp, projected P' = L + (P − L)·H/(H − h) with the lamps low on the rim (H 40, h 5): a core (1.5 px blur) and a penumbra that widens toward the tip (5 px blur). They fall where the lamp light is, so they read on the lit face. The needle is a milled blade with a lit flank and a shaded flank. |
+| 5. Brushed face and machined bezel | Face: dark spun base, fine circular grain (one ring every 1.7 px) and soft anisotropic streaks only where the lamps fall (blurred 1.6 px, no stepped wedges). Bezel: a chunky machined ring R..R+22 with the studio catchlight at the VirtualLight (−135° + 25°·gLat). The Blender plate replaces both at build. |
+| 6. Sweep 271° | 0 at 137° (about 4:30) clockwise to 13 at 48°, as measured on ref_01; the knurl opens over the same gap. |
+| 7. Curved panes | Each pane's hood has an arched top and rounded outer corners; the screen's inner edge still follows the pod. |
+| 8. Crown dots | Removed (the car has none). |
+| 9. LOGO placeholder | Gone from the exports. The logo zone (56×56 at 92°, 140 px from centre, where ref_01 carries the badge) shows only in the `_guide` renders. |
+
+Checks:
+- Static p95 0.096 over five states (`check\static_v3.txt`; v2 0.029).
+- The areas over 0.20 are legible marks, named here:
+  - the white chapter numerals 8–13 (the needle does not reach them in these states);
+  - the TYRE STATUS (0.41) and POWER (0.60) labels;
+  - the gear strokes the five gears share (an artefact of the picture count).
+- Glance (`check\glance_v3.txt`): all 35 zones pass.
+  - Gear: 14.2–15.7:1.
+  - Speed: 5.3–6.6:1.
+  - Numerals 0, 6, 10 and 13: 5.9–8.6:1.
+  - RPM label: 6.1–6.5:1.
+
+Departures:
+- The numerals are white Oxanium 800 at 33 px, with a halo and a soft blurred shade under their circle; they must pass 4.5:1 at glance on the lit side. The real numerals are slimmer and grey-white.
+- The RPM label is drawn with a 1.3 px stroke for the same gate.
+- The cap is the spec's Ø200, much larger than the real car's small hub (the gear needs it; logged since v1).
+- The lamp positions are inferred from ref_01's glow; the lamps themselves are not visible on the car.
+
+### Board v5 and its departures (T50Floodlit, 2026-12-22)
+
+Board v5 replaces v4.1. Next to the film stills and the photos, plate v3.7 was 20% lit where the film's hardware is 80%, and the board itself missed most of the car. v5 is redrawn from measurements of ref_01, ref_02, ref_08 and ref_09. Lead · Design's R0 answer: six times yes (2026-12-22). Source `gen5.mjs`, renders and checks: `D:\FH6\dashes\t50_floodlit\boards\v5\`.
+
+**Measured on the photos, and used.** Photo px divided by the pod's outer radius, times our 264.
+
+| Part | Car (ref_08) | Ours |
+|---|---|---|
+| Pod's outer radius | 211 photo px | 264 |
+| Foot of the inner wall | 206 | 207 |
+| Printed rail | 196 to 205 | 196.5 to 205 |
+| Raised block at each thousand | 190 to 215, 9 wide | 190 to 217, 9.8 wide |
+| Numeral circle | 168 to 170 | 166 |
+| Brow's crest above the dial centre | 231 | 242 |
+| Vent opening above the centre | 154 to 66 | 155 to 66 |
+| Vanes, from the centre | 319, 420, 525 | 319, 420, 521 |
+
+The rail has a rung every 100 rpm at both ends of the scale only, as on the car.
+
+**Corrections to the sections above**
+- **Face:** the grain is turned (circular), not a radial sunburst. ref_01 unrolled shows twelve streaks that bend by 3 to 15° from rim to hub; a turned face lights one streak toward each lamp and one opposite it. Our reading: six lamps in the lip. No source gives the number (R3).
+- **Inner wall:** at night it is the brightest large area of the dial, so the lamps light a conical wall, not only a lip.
+- **Thousand marks:** raised metal blocks that stand from the wall across the rail, not printed ticks.
+- **Brows:** smooth navy leather (ref_09). Dark suede lines the hood's underside, blue suede the lower dash (ref_02, ref_06, ref_08).
+- **Switches:** they stand beside the screens in every press photo, so they are part of the binnacle here. The carriers are bright bead-blasted aluminium (ref_09); the plates on them are dark grey with white print, and the knobs black with straight flutes, a smooth thick rim, a flat recessed face and a dim red-brown dot (ref_08).
+
+**Read again at 4x and 6x (2026-12-22), after the board had passed.** Lead · Design answered what follows from it at 13:07 UTC; board, code and recipe hold it.
+- **Needle:** a parallel blade 5.0 to 5.9 px wide that ends at r 179. The raised blocks start at r 190, so the car's needle never touches them.
+- **Streaks:** straight, not bent. Each runs through the dial's centre toward its lamp, 2.6 to 3.0° wide at half height and equally bright from hub to rim; only lamps that stand far away compared with the dial give that. The bend read earlier came from the photo's perspective.
+- **Blocks:** bars as tall as the wall is deep, with a dark top (0.03), lit flanks and a thin bright chamfer on every edge, and their own shadow on the wall.
+- **The 4** is open at the top.
+- **Wall:** brightest just under the lip, about six times darker at its foot.
+- **Rim (ref_08, unrolled, our px):** r 226 to 252 nearly black (0.006 to 0.012 of white), one thin light line at 254 to 256 all the way round, a dark step at 256 to 259, then a light band at 260 to 268 with 160 places 2.25° apart: a small square notch at each, except under a smooth key block at twelve.
+- **Panel under the dial:** dark satin, from the pod down to the rail's foot between the two struts.
+- **Suede (ref_02, one photo px = 0.52 of ours):** brushed, the strokes from the upper left to the lower right and twice as long as wide. Contrast (deviation of the light's logarithm) by the size of the marks: under 0.7 px 0.113, to 1.4 px 0.072, to 2.8 px 0.081, to 5.6 px 0.115, to 11 px 0.159, to 22 px 0.207.
+- **Grain:** fine turned grooves 1.5 to 2 px apart with low contrast; along a streak the brightness ripples by 7 to 9%.
+- **How the lamps' colour changes with their level (ref_01):** green against blue 0.27 where the light is 0.012 to 0.05 of white, 0.34 at 0.08 to 0.12, 0.41 at 0.12 to 0.2, 0.53 at 0.2 to 0.35, 0.69 above that. Weak light is a deeper blue.
+
+**Each streak's strength (ref_01, the brightest of the twelve = 1 = 0.33 of white).** A lamp makes one streak on its own side of the hub and one opposite. The second pair of numbers says how many times brighter each is at the rim than half way out.
+
+| Lamp (from twelve, clockwise) | Own side | Opposite | Rim, own side | Rim, opposite |
+|---|---|---|---|---|
+| 326° | 0.61 | 0.48 | 1.2 | 1 |
+| 62° | 0.42 | 0.10 | 2 | 1.4 |
+| 96° | 0.76 | 0.14 | 1.5 | 1.6 |
+| 178° | 0.30 | 0.40 | 1 | 1 |
+| 208° | 0.21 | 0.06 | 1 | 1 |
+| 292° | 0.26 | 1.0 | 1.2 | 1 |
+
+Across a streak at r 125 the light keeps 72% of its peak 1° off, 48% at 1.5°, 31% at 2°, 13% at 3°, 8% at 4°, 5% at 5° and 2% at 8°.
+
+| Departure from the car | Why |
+|---|---|
+| The gear stands on a Ø160 cap; the car's hub is about Ø38 and it shows no gear | Rank 1 in the glance order |
+| Numerals 25 px high; to scale they would be 17.5 | They must pass the 960 × 540 glance |
+| The lens at 12 o'clock stands 135 px above the centre (the car's: 63) and reads `TYRE TEMP`; it lights while the tyres are cold | The gear cap covers the real place, and the game sends no oil temperature |
+| The lamps' light turns from blue to amber, lamp by lamp, before the shift point; the wall turns red on the limiter | The car has no shift cue; the house rule needs one |
+| One lamp window in the lip's flat at 12 o'clock is dark until the limiter, then flashes at 10 Hz | The car has no limiter cue; it is the only flashing part |
+| The screens are 0.7 of their real width | The binnacle is about 2,200 px wide at this scale and the envelope is 1,440 |
+| Left screen: tyre temperatures, speed, fuel, tyre heat (the car's coolant bar). Right: a G meter in the climate ring, power and peak in place of the clock and outside temperature, and the brand | What the game sends |
+| The brand stands on the right screen, not on the dial's 3 o'clock | Readable at 1:1 there |
+| The red dot under `AUTO` on the right switch stays dark | Red means an alarm here |
+| The scale follows the driven car: 0 to 13 on the T.50, 0 to 8 or 9 on most | House rule |
+
+## Housing in the wheel delete
+
+TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make".
+
+**What it is.** The car's own binnacle, not a case round a screen: the pod on its stalk, two leather brows with vents under them, two screens, a satin rail with struts up to the pod, and a switch plate at each end. In the cockpit view it stands where the wheel's column would be.
+
+**Hardware, all in one Blender scene**
+- **Pod:** a satin-black tube with a finely toothed lip, a conical inner wall and a recessed, turned face.
+- **Brows:** padded navy leather over a black suede underside. Each ends at the pod in a blunt point against the leather of the pod's shoulder, which shines and runs on behind the rim (ref_08).
+- **Vents:** a satin frame, a black opening and three thin vanes on each side.
+- **Rail and struts:** satin aluminium, with blue suede below.
+- **Switches:** bead-blasted aluminium carriers behind black plates, three ribbed knobs each.
+
+**Sources.** Every part is on the car: ref_01, ref_02, ref_06, ref_08 and ref_09. The measurements are in the table above.
+
+**What is ours, not the car's**
+- The factory dials behind it are covered by the scrim, on every car, so the space round the binnacle is black.
+- The binnacle is 1,488 px wide, narrower than the real one, with its parts closer together.
+
+**In a tight binnacle** (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`): the pod alone, with a larger gear cap (Ø212) and every second numeral, speed at its left, power and the brand at its right. Brows, vents, switches and suede are left out.
+
+**Turned off in the OSD** (once `housing::default_for` lists this dash): the light, the scale, the needle, the gear and the readouts stay, on black.
+
+**Open:** the row in `housing::default_for` and the compact layout's registration are shared code (requested in `HANDOVER.md`).

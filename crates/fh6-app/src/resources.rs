@@ -1,8 +1,8 @@
 //! Files the render kit needs at startup: design tokens, the car/brand palette database, the
 //! brand logo index, the `assets/` folder (Phase 6 fonts and textures) and the user's `fonts/`
 //! folder beside the exe.
-use fh6_core::CarDatabase;
-use fh6_kit::logo::LogoIndex;
+use fh6_core::{AppConfig, CarDatabase};
+use fh6_kit::logo::{CarBrand, LogoIndex};
 use fh6_kit::Tokens;
 use std::path::{Path, PathBuf};
 
@@ -27,6 +27,14 @@ pub struct KitResources {
 }
 
 impl KitResources {
+    /// What the logo zone shows for car `ordinal` under `cfg` ([`LogoIndex::zone_brand`]);
+    /// `None` when the logo is switched off (`ShowLogo: false`).
+    #[must_use]
+    pub fn zone_brand(&self, cfg: &AppConfig, ordinal: i32) -> Option<CarBrand> {
+        cfg.show_logo
+            .then(|| self.logos.zone_brand(&self.cars, ordinal, cfg.logo_zone))
+    }
+
     /// Resolves everything relative to the config file, the exe folder and the working folder.
     #[must_use]
     pub fn resolve(config_path: &Path) -> Self {
@@ -116,6 +124,25 @@ fn find_upwards(starts: &[PathBuf], probe: impl Fn(&Path) -> Option<PathBuf>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_core::LogoZone;
+
+    #[test]
+    fn the_logo_zone_shows_the_cars_brand_or_tjx_s_own_logo_as_the_config_asks() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let r = KitResources::resolve(&repo.join("data/config.json"));
+        let key = |cfg: &AppConfig, car: i32| {
+            r.zone_brand(cfg, car)
+                .map(|brand| brand.logo.and_then(|id| r.logos.key(id).map(str::to_owned)))
+        };
+        let mut cfg = AppConfig::default();
+        assert_eq!(key(&cfg, 3667), Some(Some("PORSCHE".into())), "the car that is driven");
+        assert_eq!(key(&cfg, 0), Some(None), "no car, no brand");
+        cfg.logo_zone = LogoZone::Tjx;
+        assert_eq!(key(&cfg, 3667), Some(Some("TJX".into())), "whatever car is driven");
+        assert_eq!(key(&cfg, 0), Some(Some("TJX".into())), "and before one is");
+        cfg.show_logo = false;
+        assert_eq!(key(&cfg, 3667), None, "the logo is switched off");
+    }
 
     #[test]
     fn repo_resources_resolve_from_the_data_folder() {

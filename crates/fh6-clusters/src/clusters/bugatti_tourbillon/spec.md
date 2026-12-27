@@ -7,11 +7,42 @@ Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALO
 
 **Category note.** No Bugatti is in the game's car list, so no car selects this dash by itself: the driver picks it in the OSD, and its logo zone shows the driven car's logo.
 
-One Ø520 skeleton dial on X = 1920, with no satellites. The movement spills past the dial as openwork bridges reaching 300 px each side on the −4 px layer. They are linearly brushed at ≤20% luminance, with anglage bands that catch the G-driven light. Rank 1: a Ø210 tourbillon cage turns at the dial centre around a gear numeral that stays upright and still (Saira Condensed 800, cap 170). Eleven clear jewels set in the top bridge form the shift strip, 30 × 740 px. Rank 2: tabular Saira Condensed 600 speed, cap 90, in an aperture under the cage. Rank 3: there is no centre hand. A lume-tipped peripheral carriage rides a rail round the dial edge over Barlow Semi Condensed numerals and reaches 12 at the shift rpm. Rank 4: the road drives the movement, so wheelspin visibly overspeeds the cage against a ground-speed index. Rank 5: jewel bearings tinted with the palette accent, and the crest at 6.
+## Current design
 
-- **Signature moment:** Escapement beat. The cage is geared to the driven wheels: it turns with the road and stops dead at a standstill, so idle is perfectly still. On each gear change it takes one visible beat, a 50 ms hold then a 30° jump on the fast spring, as the new numeral rises inside it. The numeral is counter-rotated every frame so it never tilts. At the limiter only the 11-jewel bridge strip strobes. The carriage's lume tip, sitting just past 12, burns a steady shift colour with a 6 px halo.
-- **Telemetry:** rpm drives the peripheral carriage (needle spring with feed-forward) and the jewel thresholds; the car-profile shift rpm puts the carriage at 12 (fallback: limiter × 0.97). The driven-wheel rotation speeds, chosen by DrivetrainType (FWD, RWD or AWD mean), drive the cage and gear-train angle at wheel rps / 16. speed drives the tabular digits and the ground-speed index ring; wheelspin shows as the cage overspeeding the ring. gear drives the cage numeral. boost and fuel feed two shy apertures in the side bridges (rank 5). Lateral G drives the light on the anglage and the parallax (cage 0, dial 2, bridges 4 px). Wheel rotation speed and fuel are not yet decoded by fh6-core; add them and verify them against tests/golden/packets.
-- **References:** Bugatti Tourbillon instrument cluster (Concepto-built, 600+ parts, centre dial with small digital speed and gear); flying-tourbillon haute horlogerie; skeletonised calibres with anglage and Côtes de Genève; peripheral-hand watch architectures
-- **Phase 6 assets:** A glTF tourbillon cage, a 5-wheel gear train and bridges (≤15k tris) from tools/asset-forge, with an SDF recipe as the fallback. Also: a linear-brushed steel albedo with an anglage normal map; a Côtes de Genève stripe normal map for the bridges; a jewel-lens matcap tinted at runtime from the palette; the brand-crest dial variant.
-- **Risk:** v1 drew a grey plate with a gear smaller than its speed and a cog icon. The skeleton can also become busy grey structure that fights the gear and wears the OLED. Keep the movement layer at ≤20% luminance and ≤12% of the envelope's lit area, with no bloom and no live depth of field. The jewels take the palette accent instead of ruby red so red never becomes structure. Performance: a ≤15k-tri mesh pass with MSAA, drawn only into the envelope-clipped target, est. 0.1 ms; whole cluster est. 0.3 ms.
-- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** the real cluster has three dials (a centre dial with concentric speed and rpm hands, a speedometer to 550 km/h and a small digital window; right dial V16 and electric power, left dial temperature, fuel and battery), 8 hands on 8 Faulhaber steppers through visible gear trains and racks. The brief's "one dial, no satellites, no centre hand" and its tourbillon cage are not on the real car; for a recreation the real car wins (CLUSTER_PROMPT step 1), so the brief needs updating. The Telemetry line's "wheel rotation speed and fuel not yet decoded" is out of date. Tolerances are 5 to 50 µm, not 0.5 to 50. Sources disagree on 600, 650 or 2,000 parts and on 700 g or 600 g. The working is in `RESEARCH.md` in this folder, sections 4 and 9.
+**The hardware is the set of TJX's Blender film of this dash (2026-12-22); board v2.9d still says where everything stands.** Penpot page `07 · BugattiTourbillon`; the drawing script and renders are in `D:\FH6\dashes\bugatti_tourbillon\boards\`. The measurements are in `MEASURED.md`, every departure from the car with its reason is in `RESEARCH.md` sections 11 and 12, and how the design got here is in `HISTORY.md`.
+
+A recreation of the car's three-dial cluster: one machined aluminium housing, three dials, an open movement whose wheels turn with the hands. The zone table with every radius is at the top of `mod.rs`.
+
+- **Centre dial (R 210):** speed on the outer scale, 0 to 360 mph by 30 or 0 to 550 km/h by 50, with the unit printed small beside the 0; revs, 0 to 10 thousand, on the raised steel ring inside it. Two white batons read them on one hub: the long one the speed, the short one the revs. The window at 6 o'clock holds the gear, the speed with its leading zeros dimmed, the unit and the logo of the car being driven.
+- **Left dial (R 140):** tyre temperatures front over rear (Forza sends no oil or coolant temperature), boost, and fuel, on three small black dials in a screwed steel carrier. 1/250 and CRAFTED BY TJX are cut into it.
+- **Right dial (R 135):** power to 1001 hp on the outer scale, torque in Nm x100 on the inner ring, a wheel turning under each of its four rubies.
+- **The movement:** a brushed steel cross with four rubies over five wheels. The 40-tooth wheel on the hands' own arbor turns with the rev hand and drives the 30-tooth wheels at 12 and 6 o'clock against it; those at 3 and 9 stand clear of it and turn with the speed hand. On the right dial a hidden 20-tooth wheel on the power hand drives four of 18. At a steady speed nothing moves.
+- **The outside frame is a choice in the OSD, on by default.** Off, the casting goes and nothing else: the three dials keep their place and their size, each in a half-round rim of the same metal.
+- **The rev limiter is the steel ring itself:**
+
+| Moment | What the driver sees |
+|---|---|
+| Idle, cruise | the ring's own polished lip lit from 0 to the hand; the figures the hand has passed are bright, the others dim, and one on an upper tab is cut in black; behind the hand the steel is tempered, from straw towards blue at the shift point |
+| Build-up | the red line from the shift point to the 10 brightens in three steps, and the rubies light one by one |
+| Shift | steady: a full white ring 8 px wide from 0 to the hand, the red line at full with its halo, every ruby lit; the gear stays white, as on the car. The brightest picture of all |
+| Limiter | the whole ring and its line hold one steady red, a little darker than the shift; only the line's last 28 px before the limiter flash, white over dark steel, at 10 Hz (all 28 also where the shift point lies nearer); the gear stays white and steady, as on the car. All of it but the flash stays steady while the engine bounces off its limiter, and the hand shows the bounce; between two bounces the flashing piece is dark |
+| Top gear | no build-up and no shift look, because there is no gear to shift to; the limiter still shows |
+
+- **Signature moment, the retrograde drop:** on an upshift the rev hand falls back on its spring, and its three wheels run back with it, their teeth in a blur.
+- **Light:** the film's own lamps in three places: turned 25 degrees to the left at rest, 50 to the left and straight; lateral G fades between them. Every turning part was taken at up to 48 angles under those still lamps, so its highlight stays with the light and not with the part. The metal is dark, 0.20 linear or less for 95% of it and never over 0.35.
+- **Face light (OSD):** Real, Dim and Dark scale the plate, the covers and the prints; the hands, the live figures, the shift and the limiter keep their light.
+- **Name mode:** the driver's name takes the logo's place in the window; in Both it stands beside it.
+
+## Data
+
+Revs, the shift and limiter revs, gear, speed and lateral G from `Signals`; power and boost from the packet's verified fields; torque worked out from power and revs; tyre temperatures and fuel from the packet (the golden packets do not cover them, so the hands rest on their stops when the game sends nothing).
+
+## Assets
+
+One Blender scene, `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`, the film's own set: two plates at 1440 x 560 (with the outside frame and without it), the two crosses that lie over the wheels, the wheels, the hands with their shadows, the rubies' light and the hub cap, each in the light's three places. Masters are at twice that size on the FH6 drive. No ComfyUI picture is in it, and no figure or letter but the three engravings of the film. There is no tourbillon cage: the car has none.
+
+## Limits
+
+The hands read at 4.5:1 or better against the cross, at three times the film's light. Prints stay at 0.75 linear or under. Nothing flashes but the line's tip. The live colours of the shift and the limiter never follow the car's brand.
+
+**Checked by pre-research (2026-11-28; where it differs from the catalog's brief, this wins):** the real cluster has three dials and eight hands on eight stepper motors through visible wheels and racks. The brief's "one dial, no satellites, no centre hand" and its cage are not on the car, and for a recreation the car wins.

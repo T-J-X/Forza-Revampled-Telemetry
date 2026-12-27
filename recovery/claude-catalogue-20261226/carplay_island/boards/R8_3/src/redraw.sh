@@ -1,0 +1,7 @@
+bash proto_build.sh > proto_build.log 2>&1; tail -2 proto_build.log
+( bash proto_test.sh carplay_island --skip the_limiter_look_follows > proto_test.log 2>&1; grep -E "test result|panicked|FAILED" proto_test.log | tail -3 )
+cd .. && python r83.py draw da_x5 $1 > /dev/null && python r83.py red da_x5 $2 > /dev/null && python r83.py cut da_x5 $3 | awk '{print $NF}' | sort -n | tail -1
+cd check_shim; python ../gatec.py r83/checks/gatec cruise=r83/1x/compact_B_cruise.png last=r83/1x/compact_C_last.png shift=r83/1x/compact_D_shift.png limiter=r83/1x/compact_E_limiter_lit.png gear10=r83/1x/compact_G_gear10.png brake=r83/1x/compact_F_braking.png > r83/checks/glance_compact.txt
+python ../gate3.py r83/checks/gate idle=r83/1x/A_idle.png cruise=r83/1x/B_cruise.png build=r83/1x/C_build.png last=r83/1x/C_last.png shift=r83/1x/D_shift.png lit=r83/1x/E_limiter_lit.png dark=r83/1x/E_limiter_dark.png brake=r83/1x/F_braking.png gear10=r83/1x/G_gear10.png pcruise=r83/1x/H_porsche_cruise.png pshift=r83/1x/H_porsche_shift.png plimiter=r83/1x/H_porsche_limiter.png pbrake=r83/1x/H_porsche_braking.png > r83/checks/glance.txt
+for k in "" compact_; do python D:/FH6/orchestrators/tools/preflight/check.py board --shift r83/1x/${k}D_shift.png --on r83/1x/${k}E_limiter_lit.png --off r83/1x/${k}E_limiter_dark.png --before r83/1x/${k}C_last.png 2>&1 | tail -4; done > r83/checks/check_board.txt
+cat r83/checks/check_board.txt; date -u +%H:%M:%S

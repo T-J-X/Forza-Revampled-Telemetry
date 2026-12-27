@@ -1,0 +1,14 @@
+{
+  "board": "motion + materials",
+  "size": [7940, 1400],
+  "font": "Barlow Semi Condensed",
+  "boxes": [
+    {"x": 80, "y": 80, "w": 7780, "size": 72, "weight": 500, "text": "AmgMbuxSuperscreen v2 · no slab · W214 Sporty, MBUX but better"},
+    {"x": 80, "y": 220, "w": 2500, "size": 40, "weight": 500, "text": "MATERIALS (Blender, one key light, swings with lateral G)"},
+    {"x": 80, "y": 290, "w": 2500, "size": 32, "weight": 400, "text": "Crescents: saturated red halftone (ComfyUI dot macro), bright at the outer front edge, wine red in depth; unlit part dim wine at 25%.\nTunnel rings: six grey metal ridges, top-lit, receding to the disc.\nDisc: lit grey rim, darker core with fine halftone, brightest at the top; the gear sits in it.\nFloor: dark road into the tunnel, lit lip, thin perspective edges.\nSide scales: dark chrome bands with a lit outer rim, fine ticks inward.\nG-Force: domed red glass lens with etched rings; the highlight moves with G.\nBoost: dark gauge face in a chrome bezel."},
+    {"x": 2700, "y": 220, "w": 2500, "size": 40, "weight": 500, "text": "MOTION (all driven by telemetry)"},
+    {"x": 2700, "y": 290, "w": 2500, "size": 32, "weight": 400, "text": "Crescents fill bottom to top with rpm / limiter, both sides together; bloom rises near the limiter.\nShift lights = the horizon lines either side of the speed: 7 white segments per side, outside-in from 80% of the limiter; at the limiter all strobe 3 frames on / 3 off.\nGear change: instant, no morph.\nSide scales: white light line fills from zero with torque and power; scales grow by whole steps.\nG dot: felt force on a spring, 1.5 g at the rim.\nKey light: cross-fades between two Blender renders with lateral G."},
+    {"x": 5320, "y": 220, "w": 2540, "size": 40, "weight": 500, "text": "BETTER THAN MBUX / CHANGES"},
+    {"x": 5320, "y": 290, "w": 2540, "size": 32, "weight": 400, "text": "No housing or screen rectangle: every part floats on OLED black (TJS, 28 Nov).\nThe shift light lives in the real display's horizon lines.\nThe gear is in the disc (the real one has none there).\nBoost replaces oil; torque and power scales start at zero (no recuperation).\nThe car's logo bottom left; M and the gear bottom right; no fuel, clock or temperatures.\nRed is the Sporty red, past the 5% budget (TJS, 28 Nov)."}
+  ]
+}

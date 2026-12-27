@@ -45,9 +45,9 @@ const DIR: &str = "assets/clusters/gt7_hood_pro";
 const MASTERS_SUB: &str = "gt7_hood_pro";
 
 /// Render scale of every scene (image px per 4K px); the runtime files are box-filtered to 1:1.
-const MASTER_SCALE: f32 = 2.0;
+pub(crate) const MASTER_SCALE: f32 = 2.0;
 /// Cycles samples.
-const SAMPLES: u32 = 192;
+pub(crate) const SAMPLES: u32 = 192;
 /// The band sits outdoors over the bonnet but every static part must stay dim (the review's
 /// static-parts cap), so the rig runs at this power: chamfers still clip to white glints.
 const RIG_POWER: f32 = 0.55;
@@ -245,18 +245,18 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 }
 
 /// Polished black chrome: the plinths, rims and bases (dark, so only the chamfers glint).
-fn black_chrome() -> Mat {
+pub(crate) fn black_chrome() -> Mat {
     mat::polished(metal::BLACK_CHROME).named("gt_black_chrome")
 }
 
 /// The light bar and the slots: black glass under a mirror coat.
-fn black_glass() -> Mat {
+pub(crate) fn black_glass() -> Mat {
     mat::piano_black().named("gt_black_glass")
 }
 
 /// A smoked lens over an unlit LED: a touch lighter than the black glass round it, so each lens
 /// reads as its own cell, with a mirror coat for the key's glint.
-fn smoked_lens() -> Mat {
+pub(crate) fn smoked_lens() -> Mat {
     Mat::new("dielectric", "gt_smoked_lens")
         .color([0.016, 0.016, 0.018])
         .rough(0.05)
@@ -266,7 +266,7 @@ fn smoked_lens() -> Mat {
 
 /// The band's rig: the hero rig with its overhead sky and world turned down and the window
 /// softbox added on the key side (see [`SKY_SHARE`]), at [`RIG_POWER`].
-fn band_rig(rest: &Rig) -> Rig {
+pub(crate) fn band_rig(rest: &Rig) -> Rig {
     let mut r = rest.clone();
     let span = r.lights.first().map_or(1000.0, |l| l.dist / 2.2);
     let key_az = r.lights.first().map_or(SWING[0], |l| l.az);
@@ -321,7 +321,7 @@ fn radial_mark(c: [f32; 2], deg: f32, r: f32, len: f32, w: f32) -> Outline {
 }
 
 /// A rounded rectangle extruded `thick` px from `z`.
-fn slab(name: &str, c: [f32; 2], wh: [f32; 2], r: f32, z: f32, thick: f32, bevel: f32, m: Mat) -> Part {
+pub(crate) fn slab(name: &str, c: [f32; 2], wh: [f32; 2], r: f32, z: f32, thick: f32, bevel: f32, m: Mat) -> Part {
     Part::extrude(name, Outline::rrect(c[0], c[1], wh[0], wh[1], r, 8), z, thick, bevel, m)
 }
 
@@ -343,7 +343,7 @@ fn superellipse(c: [f32; 2], half: [f32; 2], n: f32, segs: usize) -> Outline {
 
 /// A band along a circular arc (`a0` to `a1` degrees, clockwise from 3 o'clock, y down) with
 /// round ends.
-fn arc_band(c: [f32; 2], r: f32, width: f32, a0: f32, a1: f32, segs: usize) -> Outline {
+pub(crate) fn arc_band(c: [f32; 2], r: f32, width: f32, a0: f32, a1: f32, segs: usize) -> Outline {
     let (ro, ri) = (r + width * 0.5, r - width * 0.5);
     let at = |rad: f32, deg: f32| {
         let (s, co) = deg.to_radians().sin_cos();
@@ -640,7 +640,7 @@ fn suggest() -> Scene {
 }
 
 /// The key azimuth of beauty `i` of `scene`.
-fn key_azimuth(scene: &Scene, i: usize) -> f32 {
+pub(crate) fn key_azimuth(scene: &Scene, i: usize) -> f32 {
     if i == 0 {
         SWING[0]
     } else {
@@ -650,7 +650,7 @@ fn key_azimuth(scene: &Scene, i: usize) -> f32 {
 
 /// Box-filters a master (straight alpha) to 1 px per 4K px, averaging in linear light weighted
 /// by alpha, and saves it; returns the byte count.
-fn runtime_png(master: &Path, out: &Path) -> Result<u64> {
+pub(crate) fn runtime_png(master: &Path, out: &Path) -> Result<u64> {
     let src = img::load(master)?;
     let k = MASTER_SCALE.round().max(1.0) as usize;
     let (w, h) = (src.w / k, src.h / k);
@@ -726,7 +726,7 @@ fn write_previews(masters: &[(PathBuf, String)], dir: &Path) -> Result<usize> {
 }
 
 /// A path's file name.
-fn file_name(p: &Path) -> String {
+pub(crate) fn file_name(p: &Path) -> String {
     p.file_name()
         .map_or_else(String::new, |s| s.to_string_lossy().to_string())
 }

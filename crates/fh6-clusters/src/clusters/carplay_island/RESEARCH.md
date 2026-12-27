@@ -38,6 +38,8 @@ Kept from the real display: two round dials on a dark field with a panel between
 
 Measured: nothing could be measured from a picture in this pass. **Our reading** of the brief's geometry against the binnacle (Computed from the brief's numbers and the cockpit envelope 1440 × 560 from (1200, 1515) about the anchor (1920, 1835), so local x ±720 and y −320 to +240): the dials reach x ±590, the island's top edge is at y −310 (10 px inside the envelope), the widgets' bottom at y +230 (10 px inside). The island's bottom (−270) clears the dial tops (−210) by 60 px and the pane top (−190) by 80 px. The pane (x ±220) overlaps each dial's inner edge (x ±190) by 30 px, as the brief says. Step 1 measures the real dial diameter to gap ratio from the Apple Newsroom photo (§2, ref 01) and compares.
 
+**Measured (2026-12-15)** from ref 01 as saved at `D:\FH6\dashes\carplay_island\references\Apple-CarPlay-Ultra-cluster-ADAS_big_2x.jpg` (read at 1960 px wide, outer scale ring edges, about ±5 px): speed dial x 455–790 (Ø 335, centre 623), rev dial x 1168–1505 (Ø 337, centre 1336). Centre spacing 713 = 2.12 × Ø; gap between the rings 378 = 1.13 × Ø (diameter to gap 0.89). The brief's Ø400 at ±390 gives a spacing of 1.95 × Ø and a gap of 0.95 × Ø (diameter to gap 1.05). **Our reading:** the brief's dials are about 10% larger for their spacing than Aston's; this is a kept departure, because the centre card on the real car is a full ADAS pane while ours is a smaller G-dot and tyre card, and the larger dials carry the 3 m glance in the binnacle. The build keeps the board's geometry.
+
 Departures (each listed again in §9): no needle option is used; the temperature gauge reads the tyres, because engine temperature is not in the packet (the fuel gauge is no longer a departure, §5); the green Aston livery and the "Made in Great Britain" script are not copied (palette roles and the car's own logo instead); no wallpaper (OLED black); SF type is replaced by OFL Saira and Titillium Web; the cluster's flat panel becomes three depths of clear glass; the island is the dash's own part, from the iPhone's Dynamic Island, and has no counterpart in the real cluster.
 
 ## 2. Reference photos
@@ -232,3 +234,162 @@ Reviews and hands-on:
 - Maker status in 2026 (titles seen in search, not read): https://macrumors.com/2026/08/19/apple-says-carplay-ultra-coming-to-these-vehicles/
 
 Repo: `docs/specs/optics.md` §2, §4; `data/design_tokens.json` (`motion.springs`, `reducedFlash`, `gearChange`); `crates/fh6-kit/src/cluster.rs` (`Signals`); `docs/design/families/liquid-glass.md`; earlier web check `/mnt/project-files/dash-research/webcheck/CarplayIsland.md` (leads only).
+
+## 10. Ahead of the build (orch-apple-vision, 2026-12-01)
+
+Step 1 done ahead of the dash thread by the Apple Vision orchestrator. (The section number repeats the "10. Sources" above because the orchestrator briefing names it so; the build thread may renumber both.) Labels as at the top of this note: **Cited** (read 2026-12-01, URL given), **Computed** (inputs shown), **Our reading**. Pixel values are measured by eye on the 1960 × 1102 Apple photos (all four twin-dial photos share one camera and one layout), so they are good to about ±3 px; no tool sampled the files.
+
+### 10.1 Verified and corrected
+
+| # | Point | Result |
+|---|---|---|
+| V1 | WWDC24 10112 quotes in R8, R9, R10, R11, R12 | **Cited**, re-read in the transcript (https://developer.apple.com/videos/play/wwdc2024/10112/): arc start and end set by the maker; tick count, length, style, position and multiple tick sets; speedometer "always paired with a fuel gauge, or state of charge gauge"; cruise "dot", limiter "simple line"; "current gear for manual drive modes, redline, and arrows for recommended gear changes"; "dynamic content can be stacked behind non-critical gauge elements"; low fuel orange, critical red; variable type with weight, width and corner softness. The transcript never says depth or glass: the dash's glass and depth are ours (confirms R16) |
+| V2 | Layouts (R3, R5) | **Cited**: "IP choices include classic twin dial or innovative 'Power Bar' themes" (Aston Martin brand story, https://www.astonmartin.com/en/our-world/brand-stories/aston-martin-and-apple-carplay-ultra). **Cited (photo)**: the third layout, the full-screen map with speed, gear, a Sport bar and a range bar along the bottom (`aston_ferrite-scrollable-desktop---multi-instrument-new.jpg`). So three layouts are seen; Auto Express's "six" is still unconfirmed (Open) |
+| V3 | No needle (R4) | **Cited (photos)**: none of the four Apple themes or the two Aston photos has a needle; the value is a band filling the dial's annulus clockwise from the lower left. Theme 01 is a thin band with no ticks, theme 03 a thick tickless band, the Aston green theme and theme 04 a band under a full tick ring |
+| V4 | Gear location (R11) | **Correction to the brief's layout.** **Cited (photos)**: in every twin-dial photo the gear ("3") and the drive mode ("Sport") sit in the **tach's centre**, at the same size as the speed in the speedo's centre; parked at 0 mph the Aston photo shows the **car maker's wings logo plus "Sport" in the tach centre** instead of a gear (`aston_lft---widget-support.jpg`). The brief puts the gear in the pane between the dials |
+| V5 | The centre card (R6, R7) | **Cited (photos)**: one rounded card between the dials holding one thing at a time: ADAS lane view, Maps turn card, Now Playing, "Current Trip" (distance, time, speed, consumption), or the TPMS top-view car with four pressures, which floats on black with no card. Nothing sits under it; the base row holds a green headlamp telltale left of centre and the odometer ("1250 mi") at the centre; the top row holds an ADAS icon left of centre and "72°F M" right of centre. **Correction**: the brief's "two glass widgets under the pane" has no counterpart |
+| V6 | Ref 02 in §2 | **Correction**: `Apple-CarPlay-Ultra-cluster-widgets` shows the **centre infotainment screen** (calendar, weather), not the cluster |
+| V7 | Rim script (R5) | **Correction**: the script on the tach's rim reads "HANDBUILT IN GREAT BRITAIN" (1 to 2:30 o'clock, outside the ticks), not "Made in Great Britain"; a small "RPM × 1000" runs along the rim at about 7:30. Not copied (§1.2) |
+| V8 | Fuel and temperature (R10) | **Cited (photos)**: the speedo's bottom sector holds a fuel-pump icon and the range ("200 mi") with a thin arc on the rim below it, lit white from about 7:30 to 6 o'clock (Our reading: the fuel level); the tach's bottom sector holds a coolant icon and "195°F" (or "90°C") with a white dot on the rim arc at 6 o'clock (Our reading: the temperature pointer) |
+| V9 | Makers in 2026 | **Cited**: CarPlay Ultra is "limited to Aston Martin's latest luxury vehicles" (MacRumors, 19 Aug 2026, https://www.macrumors.com/2026/08/19/apple-says-carplay-ultra-coming-to-these-vehicles/); Hyundai, Kia and Genesis announced only. The Aston cluster stays the one real target |
+| V10 | Press release | **Cited** (https://www.automotiveworld.com/news-releases/aston-martin-debuts-apple-carplay-ultra-for-iphone-users/): standard "on all new orders in the USA and Canada" from 15 May 2025, DBX, Vantage, DB12, Vanquish; widgets fit the "10.25” infotainment screen or instrument cluster"; it names no themes and gives no cluster size (R17's 12.3 in stays TechRadar's) |
+| V11 | Q1 lag fix | **Our reading, from the repo**: option (a) already exists. `fh6_kit::anim::Spring::update_tracking(target, target_velocity, dt)` leads the target by 2ζ ÷ ω × target_velocity. **Computed**: ω = 14 rad/s is `SpringSpec::critical(2π ÷ 14 = 0.448799 s)`; the lead at 3,000 rpm/s is 2 ÷ 14 × 3,000 = 428.6 rpm, which cancels the 143 ms lag of §4 |
+
+**Measured from the photos (Computed, 1960 × 1102 Apple files):**
+- Screen active area x 438 to 1522, y 367 to 770: 1084 × 403, aspect 2.69 (a 1920 × 720 panel is 2.67).
+- Dial centres (623, 550) and (1336, 550): spacing 713 px, 0.658 of the screen width; outer radius R = 168 (Ø336), Ø ÷ spacing = 0.471, Ø ÷ screen height = 0.834. Dial centres sit 18 px (0.05 Ø) above the screen's mid-height.
+- Radii as fractions of R: inner accent ring ≈ 0.52; numerals ≈ 0.74; ticks ≈ 0.90 to 0.97; info line of the bottom sector at 0.76 R below centre.
+- Sweep: the 0 and top numerals sit at (∓96, +82) from centre, so the scale runs from 130.5° left of 12 o'clock to 130.5° right: **≈ 261° sweep, ≈ 99° open at the bottom**. Tach 0 to 8 (× 1000), 4 at 12 o'clock, ≈ 32.6° per 1,000 rpm; 7 and 8 red, red minor ticks from about 6,500.
+- Centre card x 812 to 1150, y 435 to 700: 338 × 265, width ÷ dial Ø = 1.006, height ÷ Ø = 0.79, corner radius ≈ 22; centre (981, 567), 17 px (0.05 Ø) below the dial centres; **gap to each dial 21 px (0.06 Ø): the card does not overlap the dials**.
+- Speed and gear numerals: cap ≈ 55 px = 0.164 Ø, regular weight, white; labels ("mph", "Sport") ≈ 0.05 Ø.
+- Onto our envelope: 1440 ÷ 1084 = 1.328, so the real screen maps to 1440 × 535, inside the 1440 × 560 cockpit envelope. The brief's Ø400 at ±390 gives Ø ÷ spacing 0.513 (real 0.471) and a 30 px overlap where the real card has a 21 px gap.
+
+**Colours (Our reading, by eye from the photos; the dash takes palette roles, these are only the reference look):** Aston theme track ≈ `#10261F` (deep green), band fill a pearl gradient ≈ `#E4ECE8` at the rim to `#9DB3AA` inside, inner accent ring ≈ `#1CC3A0`, redline numerals ≈ `#E5231B`, numerals and digits white, labels ≈ `#C8CFCC`; theme 01 cyan ≈ `#1AA3D2`; theme 02 bars pink `#F0215F`, green `#22D42E`, yellow `#F5C400`, magenta dot `#E01AB8`; theme 04 orange-red ≈ `#FF4A12`.
+
+### 10.2 Photos fetched
+
+In `D:\FH6\dashes\carplay_island\references\` with `SOURCES.md` (file, URL, what it shows, licence note): `Apple-CarPlay-Ultra-cluster-ADAS_big_2x.jpg`, `-Maps_big_2x.jpg`, `-TPMS_big_2x.jpg`, `-widgets_big_2x.jpg` (centre screen), `Apple-CarPlay-Ultra-instrument-cluster-themes-01` to `-04_big_2x.jpg` (1960 × 1102 each), `aston_lft---instrument-cluster-replacement.jpg` and `aston_lft---widget-support.jpg` (1480²), `aston_ferrite-scrollable-desktop---multi-instrument-new.jpg` (1920 × 1080), and 980 px copies of the Apple eight in `lowres\`. Not fetched: refs 12 to 15 (SlashGear, Cars.com, Future CDN, HIG figures); the Drive `references\` folder was not updated in this pass.
+
+### 10.3 Five-golden benchmark inspection (DESIGN_BAR §1)
+
+Read on 2026-12-01 at the golden size (1920 × 1080 crops, `tests/golden/images/*_02_mid_cruise.png` and `BoschDdu_03_redline_strobe.png`), plus the sibling `VisionSpatialGlass_02_mid_cruise.png`. Findings and yes/no only.
+- `LiquidGlass`: optical glass reads by thin bright rims on true black, separate pieces with black between them: yes, carry over. Finding: its pills and gear lens lift their insides slightly off black; the CarplayIsland card is 3× larger, so the "clear glass reads as a grey box" risk (brief) is real: keep a black core and tint by absorption only.
+- `PorscheAnalog`: ticks and numerals on a round dial, numerals inside the major ticks, as the Aston dial: yes, the numeral-inside-ticks order matches. Finding: TJX rejected the merged PorscheAnalog (2026-12-01, "amater hour"), so it is a geometry reference only, never a look to copy.
+- `BoschDdu`: discrete LED caps with a visible dark state and a strict grid: yes, the island's ten seats take that discipline (a dark cap at rest, a lit cap, no blur between seats).
+- `Gt7HoodPro`: a shift strip that stays dark until its alert threshold: yes, the island stays a pill with dim dots until the shift window.
+- `RetroCyber`: emissive figures on a black cavity: not applicable beyond the true-black rule.
+- Sibling `VisionSpatialGlass`: front pane with gear and speed together, toed-in wings, fixed 900 px blade of 15 pods, ribbon through the wings. CarplayIsland must share none of those: no tilted panes, no ribbon, no fixed blade, no centred gear-over-speed stack (§10.6).
+- Sibling `LiquidGlass` (2026-12-15, `origin/main` golden `LiquidGlass_02_mid_cruise.png` beside the R7 cruise frame, sheet `D:\FH6\dashes\carplay_island\boards\R7\r0\sibling_sheet.png`): LiquidGlass is a row of separate sapphire drops (speed pill, gear dome, power pill) under a horizontal light-ribbon rod with 17 cabochons above it; no round dials, no card. CarplayIsland is two round dials with arcs and a framed centre card under a top island. Shares the true-black ground and the thin-rim glass language only: distinct thumbnail, yes.
+- Sibling `AmgMbuxClassic` (same date and sheet, golden `AmgMbuxClassic_02_mid_cruise.png`): on `main` it is still the Phase 7 scaffold ("UNDER CONSTRUCTION"), a flat speed / gear / rpm row with a strip, so it has no round dials to compare yet: distinct now, yes. Carried forward: RESEARCH item 10's risk (two round dials) is checked again by whichever of the two dashes builds second; CarplayIsland's island, centre card and arc-only dials (no needles) are the features that keep it apart.
+
+### 10.3.1 Carried forward with reasons (2026-12-15)
+
+- The check C offsets (`fuel`, `tyre_temp`, `race_progress`, `cylinders`, `suspension`) stay "decoded, offset confirmed at check C": the 20 golden packets are synthetic and do not cover them (AGENTS.md directive 1), so only the real game can confirm them. The build reads them through `fh6-core` as decoded today and keeps every fallback in §5 until then.
+- Auto Express's "six layouts" stays Unconfirmed (§13 item 4): it changes nothing in the build, because the dash has one layout by design (§9 item 8).
+- The Idle and Shut-down rows (§4) are "Not described" by any source; the dash's own behaviour is set in the board (R7 A idle) and by the host's one-frame hide, which is all the build needs.
+
+### 10.4 Kit & Prebuild Reuse Gate (pre-Penpot)
+
+- `KPR1`: yes — no `assets/clusters/carplay_island/prebuild/`; `program/phases/07-cluster-factory/PREBUILD.md` line 25 and `tools/asset-forge/src/prebuild/kits.rs` line 16 say it reuses the `liquid_glass` studio plate (seed 77203); `assets/clusters/liquid_glass/studio_env.png` and `liquid_light.png` are in the repo; `D:\FH6\dashes\carplay_island\masters\prebuild-worktree\envs\studio_env\` holds six EXR cube faces (`studio_px` … `studio_nz`, 38 to 141 MB) and `studio_plate_soft.png`. The Drive `carplay_island/prebuild/` folder was not opened (NOT ASSESSED for Drive).
+- `KPR2`: yes — mapping: clear glass for card and island `fh6_kit::OpticalGlass` (`paint.rs`) on `Outline`/`Piece` (`shape.rs`); island capsule width on `Spring` + `SpringSpec::critical(0.448799)` with `update_tracking` (`anim.rs`); limiter `Strobe`/`StrobeClock`; digits `Hysteresis`; upshift ripple through the card's rim `Ripple` (`paint.rs`); optional island-to-card fuse `smooth_union` (`shape.rs` line 445); dial ticks `TickRing` (`shape.rs`); legibility `Pool` (`pool.rs`); type `text.rs` MSDF; the car's logo in the tach centre `logo::CarLogo`; rim light `Environment` with the studio plate.
+- `KPR3`: yes — `common/`: `glass_plate::squircle` (shape only), `gball::GBall` and `felt_force` (G-dot), `speed::TabularSpeed`, `hero_gear::HeroGear`, `label::{micro_label, logo_zone, metric}`, `tach::TachArc::with_sweep` (for the 261° band; check that its fill model can fill the whole annulus width), `shift::{draw_pod, PodShape}` for the ten seats, `needle_dial::DialScale` for numeral placement only, `type_sets::APPLE_VISION`; `housing.rs` none (no housing); `review.rs` states as usual, no race page. Finding: `common::glass_plate::GlassPlate` is a tinted slab (tint alpha 28 to 64, optional frost) and fails the glass rule for an Apple Vision glass part; use `OpticalGlass` directly with `squircle`, never `GlassPlate::draw`.
+- `KPR4`: **yes** (2026-12-09). The recipe `tools/asset-forge/src/recipes/carplay_island.rs` reuses Liquid Glass's shared Blender studio script (`liquid_glass::STUDIO`, panels as data) and panorama/octahedral steps, adding only one key strip, the horizon ring values and the cabin prompt; no hand-rolled bpy. The first cabin plate came back from Tools · Asset check (tan leather, melted wheel); the fix is a stricter negative prompt and a desaturated cyclorama (12% colour kept), and the re-baked `studio_env.png` and plate passed (89b60d18). The plate is never used sharp.
+- `KPR5`: yes — no new optical effect is needed; rim refraction is optics.md §4, fusing optics.md §2.
+- `KPR6`, `KPR7`: NOT ASSESSED (closing review).
+- `KPR8`: NOT ASSESSED — `studio_env.png` and the plate were not inspected at 1:1 in this pass.
+- `KPR9`: NOT ASSESSED — no SDXL prompt yet. Finding for the recipe: the cyclorama prompt describes only a dark cabin at night with warm practical lights, never "gauge", "dial", "speedometer" or "tachometer".
+- Findings: the brief's "LiquidGlass sapphire normal map" does not exist (as §8 says); the category type set (`type_sets.rs`, APPLE_VISION: Nunito, Outfit, Lexend, Inter, B612 Mono) differs from the brief's Saira and Titillium Web (Open).
+
+### 10.5 The build thread can skip
+
+- Re-reading WWDC24 10112, the Aston brand story, the press release and the 2026 maker status (V1, V2, V9, V10).
+- Fetching reference photos: eleven are on D: with `SOURCES.md` (copy them to Drive `carplay_island\references\` and hash-check).
+- Measuring the real dial: geometry, sweep, radii, card size and gap are in §10.1.
+- Choosing the Q1 lag fix: `Spring::update_tracking` already does it (V11).
+- The 5-golden inspection and the pre-Penpot reuse gate (`KPR1` to `KPR3`, `KPR5`) as above; rerun only if the kit changes.
+
+### 10.6 Open
+
+1. **Board decision (Our reading, recommended):** follow the real layout: speed in the speedo's centre, **gear in the tach's centre** (with the car's logo there when parked, V4), and one clear glass card between the dials whose pages hold the brief's rank-4 widgets (a plan-view car with the G-dot and four tyre temperatures in the place of the real TPMS view, the three rings, and the session trip in the place of "Current Trip"). The brief's gear-in-pane layout is the fallback. The direction check decides; the catalog brief is updated if the real layout wins.
+2. Card overlap: the real card does not overlap the dials (21 px gap). The brief's overlap exists to refract the ticks through the card's rim; keep at most 20 px, on tick tips only, or drop it and prove depth by parallax alone.
+3. Type: brief and 3A (Saira, Saira Condensed, Titillium Web) or the category set (`type_sets::APPLE_VISION`, Inter 500 as the closest SF stand-in). The board shows both.
+4. Auto Express's "six layouts" and the thumb-pad swipe behaviour (Top Gear returned 403 on 2026-12-01).
+5. Fuel arc and tyre-temperature unit checks at check C stay as §5 says.
+6. `KPR4`, `KPR8`, `KPR9` at the asset steps; Drive prebuild folder.
+
+### 10.x Board round 3 and its departures from the brief (orch-apple-vision, 2026-12-01)
+Board round 3 (`07 · CarplayIsland`, ids in `README.md`) follows the real cluster, not the brief's starting layout, after orch-reviewers' round-2 findings (`D:\FH6\dashes\carplay_island\boards\R2\review_orch-reviewers\FINDINGS.md`). Departures from the CATALOG brief, for the coordinator to carry into `CATALOG.md`:
+- Dials R 223 at ±473.5 px (the real Ø336 at 713 px ×1.328), not Ø400 at ±390. Computed.
+- The gear sits in the tach centre (Saira Condensed 700, cap ~160), as on the real cluster (WWDC24 10112 "transmission state"; every twin-dial photo). The brief put it in the pane.
+- One clear card 446 × 352 (rx 38) between the dials, 28 px from each ring, holding pages (tyres in °C with the G dot; trip; toasts). The brief's two widgets under the pane and its activity rings are dropped.
+- The card does not overlap the dials, so depth is proven by parallax (dials 0, card 2, island 4 px per g) and by the island fusing down to the card on the limiter (idea L2), not by ghost dials under the card.
+- Limiter: gear white, arcs primary, the ten lamps strobe in the shift colour. Shift point: all ten lit and a chevron between the centre seats (idea L3).
+- Odometer replaced by TRIP (session distance; the packet has no odometer); fuel shown as the rim arc only, no range figure until a fuel model exists.
+- Round 5 (2026-12-08): the shift-point chevron of idea L3 is dropped (it hit the island's lip at 26 px); the ten lamps carry the shift point and the limiter is one fused bar with a near-white core, so the two states differ in form as well as colour. One key light for every glass piece: angle −135° + 16.7° per g of lateral G, in screen space.
+- Round 6 (2026-12-08): units are part of their readouts (the speed's "MPH" in the readout colour under the digits; the rpm unit only in the "RPM 4,300" readout, so the tach scale 0 to 8 carries no separate "×1000" label); the limiter bar's core is white at full opacity; the top-speed toast is white Titillium 700 at 28 px.
+- Round 6.1 (2026-12-09): the toast is in sentence case, "New top speed · 118 mph", 700 at 32 px, as Apple's own notices are. The board passed orch-reviewers. The glance gate for a line of text is the glyph box plus about a third of the cap height of margin on every side, at least 5% ground. A box cut to the glyphs measures blurred letter against blurred counter.
+
+### 10.7 Boards R8.1 and R8.2: what they keep, add and drop (2026-12-22)
+
+Render r3 followed board R7 and was refused at the direction check: a reviewer who had not seen the dash before could not name the display, and nothing on it read as a real material. Board R8 went back to Apple's photo of the tyre-pressure page (`D:\FH6\dashes\carplay_island\references\Apple-CarPlay-Ultra-cluster-TPMS_big_2x.jpg`), and R8.1 passed R0.
+
+**Kept from the real cluster, measured on that photo:** two round dials of one size with a panel between them; speed left, revs right; a wide scale band that is lit up to the value, with the ticks and numerals standing in the light and turning dark there; a thin ring round the figure in the middle that follows the value; the gear in the middle of the rev dial; small printed scales (the speed scale has a numeral every 20 mph, cap 18.5 px, under the family's 22 px label floor because the real one does the same); white figures and grey labels; the car from above with a temperature at each wheel; no needle.
+
+**Added, each with its reason**
+
+| Part | Why |
+|---|---|
+| The island | the brief's idea: a glass capsule over the dials whose one bar of light opens towards the shift point |
+| The violet zone in the rev scale | from the car's live shift point to its live limiter, as a printed redline shows the end of a scale (RL15) |
+| The ring that closes round the gear at the shift point | the cue lands where the driver looks (RL20) |
+| Turned aluminium seats and a machined channel for the light | the dash has to read as hardware on an OLED that shows black as nothing |
+| Light on the ground under each tyre | the weight on it, see "Tyre load" |
+| A trip distance under the speed when the game sends no fuel level | the packet has no odometer |
+
+**How the real cluster marks the shift point is not documented** in any source of section 10, so the staging is this dash's own (RL21): rest, a build-up from 75 % of the shift rpm, the shift point, the limiter.
+
+**Dropped from the earlier rounds:** the ten lens seats and their fusing bar, the neck from the island to the card, the lens over each dial, the G dot, the three activity rings and the top-speed toast (a mark on the speed scale keeps the top speed). With them go the sums of section 4 for the seats (h(n), 760 px) and for the refraction of a lens rim; the spring of section 4 stays, as the closing of the island's glass.
+
+### 10.8 Tyre load
+
+The light under each tyre grows with the share of the car's weight that it carries. A rigid car on level ground moves, for each g, height ÷ track of its weight to the outside and height ÷ wheelbase to the rear (computed; the usual quasi-static weight transfer):
+
+- height of the centre of mass 0.46 m, track 1.60 m, wheelbase 2.62 m (our reading: a two-seat sports car's; the packet names none of them);
+- each outer tyre gains 0.5 × 0.46 ÷ 1.60 = 0.144 of the car's weight per g of cornering, each rear tyre 0.5 × 0.46 ÷ 2.62 = 0.088 per g of acceleration;
+- at rest each carries 0.25, and at 0.96 g to one side under 0.58 g of braking the front outer tyre carries 0.25 + 0.138 + 0.051 = 0.44.
+
+It is a picture of the G and never a figure: a real car also rolls, pitches and leans on its springs and its downforce.
+
+### 10.9 Motion constants
+
+| Constant | Value | Where it comes from |
+|---|---|---|
+| Fronts of the light | the tokens' `ribbon` spring | `data/design_tokens.json`; the rev front also follows the rpm rate, so it does not trail a pull |
+| Rest on the peak of a limiter bounce | the kit's: a bounce is up to 10 % of the limiter deep, and the look holds for 0.5 s after the last limiter frame | `Signals::light_rpm`, `BOUNCE_DEPTH`, `LIMITER_HOLD_S`; tested at 3, 5 and 8 % and 8 Hz (rev-limiter spec, RL13) |
+| No rpm rate after a gear change | 0.15 s | `Signals` averages the rate over the change, so it still holds the old gear's drop |
+| The island's glass closes | critically damped, 14 rad/s: within 5 % after 4.744 ÷ 14 = 0.339 s | section 4 |
+| Brake lamps | full on the first frame, off with a time constant of 25 ms | tokens `shiftLights`: at most 50 ms |
+| Stage release | 120 rpm under the point where it came on | tokens `revStages` |
+| Limiter look | held 0.5 s after the last limiter frame | the kit's `Signals::limiter_held` |
+
+### 10.10 Light levels
+
+| Decision | Where it comes from |
+|---|---|
+| Numerals the light has passed are black, those ahead of it white, and the one at the edge is split | Apple's own picture (`ref_01`): both dials read so, black down to the 0. Lead · Design, 2026-12-22 11:19: "the numerals the light has passed stay dark", and the 2.5:1 line of the blur test does not apply to them. At full size they read 2.8:1 at the 0 and more towards the front |
+| The light starts in the dark at the scale's end (40.5°), runs through the foot and past the 0, and ends in a cut of one pixel, without a glow. Between the two it rises by even steps of the display's own encoding | measured on three of Apple's pictures, relative luminance by angle round the dial. At 4,400 to 4,520 rpm, front near 287°: .010 at 45°, .057 at 90°, .154 at 135°, .314 at 180°, .546 at 225°, .749 at 255°, .982 at 285°; the unlit track .009. The law meets every one of them within 0.02 of the rise |
+| The whole light is dimmer near the 0: a fifth of its rise at the 0, all of it from half the scale on | the same pictures. At a standstill .009 at 45°, .028 at 90°, .054 at 130° and dark behind the 0 mark; at 60 mph, front near 210°, .111 at 90°, .263 at 135°, .615 at 195° (the law gives .06, .21 and .62 of full there, against .09, .27 and .63) |
+| Our front stops at 0.75 where Apple's reaches .98: at 0.75 at most, and constant | Lead · Design on board R8, 2026-12-22: it copies a photographed display, so it may pass the 0.20 cap for still light and the 0.50 of RL18 |
+| The light, the white marks and the labels follow the driver's Face light, each at its own level through `face_light::print`; the figures, the rings, the line at the front and the island never do | the same ruling ("Face light dims it"); `common::face_light` |
+| Metal and car at 0.195 (95th percentile) and 0.35 (highlights) at most | the same levels as Face light's Dark, so they are the same in all three choices |
+| The trip is the shared trip computer's | `Signals::trip`: a dash is built again on every camera change. The mark at the top speed is the dash's own, so it starts again with the camera |
+
+## Housing in the wheel delete
+
+TJX drives in the cockpit view without a steering wheel, so the dash stands in the car's own instrument opening. This dash is a screen, and a screen gets black glass (Lead · Design, 2026-12-16). Orchestrator · Scrim owns the housing and builds it; this dash draws none itself.
+
+- **What it is:** a frameless panel of black cover glass under the hood lip that fills the car's instrument opening and hides the factory dials on every car. Its unlit face is `#000000`, which is the black the dials, the pane and the island are drawn for.
+- **What it must hold:** every mark of the layout, with at least 12 px of black to spare on each side. The dash uses its full layout (1440 × 560 px) where that reads, and its compact one (1200 × 540 px, corners 80 px) where the opening is too small.
+- **What it must not do:** put a reflection or a shadow on the gear, the speed, the revs, the tyre temperatures or the G.
+- **The least size that reads** (measured on 2026-12-22 on renders with the final plates, shrunk step by step through the blur test with a 16 px margin round each figure): full layout 0.72, where the trip figure stands at 4.7:1; compact 0.43, where the gear stands at 7:1 in the held shift.
+- **What goes in where** (computed with the plate the calibration gives each car): full in the Alpine 0.79, the Subaru Legacy 0.77 and the Skyline RS 0.78; compact in the 992 GT3 RS 0.87 and the GT-R 0.47. `fh6_clusters::binnacle` decides and hands the dash `Layout::compact`. The earlier sizes on the board's overlays (`boards\R8_1\png\`) were taken from the openings alone.

@@ -3,6 +3,7 @@
 //! 60/120/144 Hz and allocates nothing.
 use crate::color::Color;
 use crate::math::{finite_or, Vec2};
+use fh6_core::config::LimiterStyle;
 use std::f32::consts::TAU;
 
 /// A spring described like the tokens: period `T` (seconds) and damping ratio `zeta`.
@@ -319,10 +320,24 @@ impl Strobe {
         phase < self.duty
     }
 
-    /// Reduced-flash replacement: a 2 Hz breath between 0.35 and 1.
+    /// Depth of the reduced-flash breath (tokens `motion.limiterStrobe.reducedFlash.depthPct`,
+    /// 40%): the breath runs between `1 - depth` and 1.
+    pub const REDUCED_FLASH_DEPTH: f32 = 0.40;
+    /// Rate of the reduced-flash breath in Hz (tokens `reducedFlash.hz`).
+    pub const REDUCED_FLASH_HZ: f32 = 2.0;
+
+    /// Reduced-flash replacement: a 2 Hz sine breath between 0.6 and 1, the tokens' 40% depth
+    /// ([`Strobe::REDUCED_FLASH_DEPTH`]).
     #[must_use]
     pub fn breath(t: f32) -> f32 {
-        0.675 + 0.325 * (finite_or(t, 0.0) * TAU * 2.0).sin()
+        Self::breath_with_depth(t, Self::REDUCED_FLASH_DEPTH)
+    }
+
+    /// A 2 Hz sine breath between `1 - depth` and 1 (`depth` clamped to 0..1).
+    #[must_use]
+    pub fn breath_with_depth(t: f32, depth: f32) -> f32 {
+        let half = 0.5 * finite_or(depth, Self::REDUCED_FLASH_DEPTH).clamp(0.0, 1.0);
+        1.0 - half + half * (finite_or(t, 0.0) * TAU * Self::REDUCED_FLASH_HZ).sin()
     }
 
     /// True when the strobe is lit for `clock`: never while the clock is idle, and from the
@@ -332,6 +347,29 @@ impl Strobe {
     #[must_use]
     pub fn lit(&self, clock: &StrobeClock) -> bool {
         clock.running() && self.on(clock.t() + StrobeClock::LEAD)
+    }
+
+    /// How lit the limiter light is this frame in the driver's `style` (`FrameInput::limiter_style`),
+    /// 0..1: 0 while `clock` is idle (off the limiter); on it, the strobe ([`Strobe::lit`] as 1 or
+    /// 0) for [`LimiterStyle::Strobe`], the 2 Hz breath at time `t` ([`Strobe::breath`], 0.6..1)
+    /// for [`LimiterStyle::Breath`], and 1 every frame for [`LimiterStyle::Steady`]. Multiply the
+    /// limiter light's level by it; never off, and nothing beyond RL13.
+    #[must_use]
+    pub fn limiter_light(&self, clock: &StrobeClock, t: f32, style: LimiterStyle) -> f32 {
+        if !clock.running() {
+            return 0.0;
+        }
+        match style {
+            LimiterStyle::Strobe => {
+                if self.lit(clock) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+            LimiterStyle::Breath => Self::breath(t),
+            LimiterStyle::Steady => 1.0,
+        }
     }
 }
 
@@ -427,6 +465,25 @@ impl Tween {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reduced_flash_breath_has_the_tokens_depth() {
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for i in 0..=1000 {
+            let b = Strobe::breath(i as f32 * 0.001);
+            lo = lo.min(b);
+            hi = hi.max(b);
+        }
+        assert!((hi - 1.0).abs() < 1e-3, "peaks at full: {hi}");
+        assert!(
+            (lo - (1.0 - Strobe::REDUCED_FLASH_DEPTH)).abs() < 1e-3,
+            "40% depth: {lo}"
+        );
+        // One period lasts half a second (2 Hz).
+        assert!((Strobe::breath(0.1) - Strobe::breath(0.6)).abs() < 1e-5);
+        assert_eq!(Strobe::breath_with_depth(0.3, 0.0), 1.0);
+        assert!(Strobe::breath_with_depth(f32::NAN, f32::NAN).is_finite());
+    }
 
     #[test]
     fn spring_is_frame_rate_independent() {
@@ -542,5 +599,32 @@ mod tests {
     fn strobe_duty() {
         let s = Strobe::LIMITER;
         assert!(s.on(0.0) && s.on(0.049) && !s.on(0.051) && s.on(0.1));
+    }
+
+    #[test]
+    fn the_limiter_light_follows_the_drivers_style() {
+        let s = Strobe::LIMITER;
+        let dt = 1.0 / 60.0;
+        for style in LimiterStyle::ALL {
+            let mut clock = StrobeClock::default();
+            clock.update(false, dt);
+            assert_eq!(s.limiter_light(&clock, 0.3, style), 0.0, "{style}: off the limiter");
+            let mut lights = Vec::new();
+            for i in 0..60 {
+                clock.update(true, dt);
+                lights.push(s.limiter_light(&clock, i as f32 * dt, style));
+            }
+            assert!(lights[0] > 0.0, "{style}: never starts dark");
+            match style {
+                LimiterStyle::Strobe => {
+                    assert!(lights.iter().all(|l| *l == 0.0 || *l == 1.0));
+                    assert!(lights.contains(&0.0), "the strobe has dark frames");
+                }
+                LimiterStyle::Breath => {
+                    assert!(lights.iter().all(|l| (0.6 - 1e-4..=1.0).contains(l)), "{lights:?}");
+                }
+                LimiterStyle::Steady => assert!(lights.iter().all(|l| *l == 1.0), "{lights:?}"),
+            }
+        }
     }
 }
