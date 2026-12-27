@@ -24,6 +24,8 @@
 //!
 //! Option: `config.extra["AmgMbuxSupersportCentre"]` = `"gear"` (default), `"gforce"` or
 //! `"engine"` picks the centre content, as the real vertical menu does.
+#[cfg(test)]
+mod board_v6;
 mod geom;
 
 use crate::common::label::{logo_zone, LogoVariant};
