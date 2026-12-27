@@ -2,14 +2,22 @@
 
 ## Now
 
-- Stage: plates. Board v4.2 passed R0 on 2026-12-22 21:02 UTC; Lead · Design wants a quick proof of the whole Blender scene first, on the sheet of `beside_film.py`, with one limiter picture beside it
-- On `main`: the scaffold, four scaffold goldens and the prebuild kit. Nothing of the design is merged.
-- On the branch: the cluster code draws board v4.2 since 2026-12-22 (`27382cea`): both dials, the gear and speed windows, the limiter's parts, the three display pages, on plain bodies (`hardware.rs`) that stand in for the plates. The recipe is v4.2's since 2026-12-22: one scene, every plate out of it.
+- Board v4.2 passed R0 on 2026-12-22 at 21:02 UTC. Lead · Design still needs the whole Blender scene beside the film and one limiter picture. The plate review remains open.
+- Signed main `7b2a3ed1` already contains the v4.2 drawing and Forge recipe. Both dials, the windows, the limiter and three display pages still use plain bodies in `hardware.rs`. The older sprites in the asset folder cannot establish approval of these plates.
+- Keep the accepted 200 mph face, 250° V-Spec scale and steady REV. lamp. The red bow stays on through the hold. Only the white mark can pulse. Use the v4.2 R0 answers below when reading older board notes.
 - Board v4.2 is drawn and checked (2026-12-22): `D:\FH6\dashes\skyline_r34_mfd\boards\v4.2\`, generator `gen42.mjs`, 22 states in `png\`, sheets and printed checks in `check\`, the photo measurements in `measure\`. Board v4.1 passed R0 on 2026-12-16; v4.2 follows Lead · Design's answers 175 and 176.
-- Not one of the eight dashes at work this week (BRIEFING, 2026-12-22): TJX asked for it in this chat. Work that needs no lane goes on; the 3070 goes to the eight first.
-- Needs: a build slot, the 3070, goldens and a panel seat.
+- Scope of this source check on 2026-12-27 — `tests/v_spec.rs` exercises the existing dash through a persistent signal smoother. It changes no live drawing, plate, profile or OSD behaviour.
+- Open gates include film and plate review, all seven outstanding image checks, performance, goldens and the six-lead panel.
 
 ## Next action
+
+Recheck the original look 3 inputs and assemble the proof requested by Lead · Design. The recovered A and N layers register at cruise (5,200 rpm, 118 mph). A brighter B and a matched limiter pose still need provenance and registration. Keep the originals separate. Measure the upright grain at native size with the original 8–12% method, compare at 3×, and show the complete unit beside the film and on its dimmed ground. The earlier proof sheets and the plain-body test frames cannot stand in for this check.
+
+For the code check run `cargo test --locked -p fh6-clusters --lib skyline_r34_mfd::tests::v_spec`. The four cases cover the bent scale, a profile edit across a gear change, limiter styles and suppressed shift cues. They inspect state and coordinates. Verify the painted ticks, label clearance, steady REV. lens and limiter mark separately on the final plates. Keep the flash sequence, blind review and other gates below.
+
+## Archived look 3 instructions from 2026-12-23
+
+The queue position and local command paths below record the original proof method. They do not describe a live job.
 
 **Look test 3 is in line for the card** (`C:\fh6-targets\r34-look3.sh`, its log beside it; `a` is the code as committed, `b` has a little more light, `n` is the light of the needles and the REV. lamp alone). Changed since look 2, each measured on the photos: the panel's lines at twice their strength (`streak` 2), the needle as wide as the real one with its black carrier only round the tail, the stick (a cone-shaped satin ring, a dome in it, a collar that swells out of the fascia), a bead round the speed window. Lead · Efficiency sorts that line (`efficiency\LOG.md`): at 01:24 it stood 10th. Keep the ticket, ask nobody. After a change to the recipe, before the job starts: `R34_SCENES=C:/fh6-targets/r34-scenes4` with the recipe's tests, then `python -I C:/fh6-targets/r34-scenes-swap.py --go`. It lands in `D:\FH6\dashes\skyline_r34_mfd\renders\2026-12-23_look-unit3\`. Then `python -I C:/fh6-targets/r34-after3.py` makes every sheet in one go (print, limiter, film, six details beside their photos, the dial beside its photo, the dimmed car) and prints the light; `tools\on_hull.py <x>_4k.png <sheet.png>` on D: shows it on its ground, black in the outline of both units (`spec.md`). Answer the film question yes or no. Check first that the lines on the metal now differ by 8 to 12 % (`python C:/fh6-targets/r34-grain.py <look.png>`; look 2 had 5 to 7 %) and look at them beside the photo at 3 times. On a yes: finish `review\draft_scene-proof_to_lead-design.md` on D: (open places are marked OPEN) and file it. On a no: name what is missing, settle it with a sketch, draw again.
 
@@ -72,7 +80,7 @@ Done when: its board has passed R0 and the glance gate holds at the size in the 
 
 - Cut the photo half of the FG1 sheet at our size: panel edge with well, cap with needle, oil dial, odometer, joystick, REV. lamp. The plates then only have to be dropped in.
 - **No `HANDOVER.md` in this folder before the dash is finished:** `crates/fh6-clusters/build.rs` then lists it as shipped in the OSD, and `review_panel_gate` asks for the panel. The answers to F1 to F44 of issue #105 stand in `D:\FH6\dashes\skyline_r34_mfd\FINDINGS-105.md` (2026-12-22) until then; its rows marked Code belong to the code for v4.2.
-- Write the tests for the red zone, the REV. LED and top gear. (The dash's row in the telemetry matrix is right since 2026-12-22.)
+- The red zone, REV. lamp and top gear now have source tests in `tests/v_spec.rs`. Confirm their visible result through each limiter style, including a held cut without a shift cue.
 
 ## Open questions
 

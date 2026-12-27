@@ -8,14 +8,16 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 |---|---|---|
 | Board v4.2 | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `fh6-visual-review` | Drawn offline as SVG; every point beside the photo at one size |
 | Recipe and plates | `film-grade-hardware`, `blender-hero-assets` | The table below. Panel and wells in one scene, so that they shade each other |
-| Dial face texture | `comfyui-hero-textures` | No new job. The print gets its finer grain from a smaller tile; the housing needs no texture |
+| Dial face texture | `comfyui-hero-textures` | No new job. The v4.2 recipe uses smooth printed film, brushed metal and plain moulded plastic |
 | Code | `rust-best-practices`, `instrument-motion` | `mod.rs`, `dials.rs`, `mfd.rs` and `model.rs` draw board v4.2; `hardware.rs` holds plain bodies until the plates come |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Glance figures to hold: gear 14.7:1, speed 7.1 to 8.2:1, rev print 3.1:1 |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel | Run by orch-retro |
 
 ## Blender plan
 
-The recipe has v4.1's eleven sprite sets, three light angles each, at twice the size (`MASTER_SCALE`, then `img::box_down`). The rows run from the back to the front. R is the radius of the hole in the panel. The px values are v4.1's: 240 px on the rev counter, 200 px on the speedometer. On v4.2 both dials have one size, so work each size out from its share of R. Sizes come from the three photos `stock_cluster_*_qest.jpg` and from `mfd_bezel_buttons_s30shiro.jpg`. "Seen" is the render of 2026-12-16 17:55 UTC, looked at on 2026-12-21. "v4.2" waits for Lead · Design's answer on that board.
+The table records the earlier Blender plan from back to front. “Seen” refers to the 2026-12-16 render of v4.1, whose dial radii were 240 and 200 px. The source photos are `stock_cluster_*_qest.jpg` and `mfd_bezel_buttons_s30shiro.jpg`. Keep those references for comparison.
+
+Board v4.2 passed R0 on 2026-12-22. The signed recipe in `tools/asset-forge/src/recipes/skyline_r34_mfd.rs` gives the layer order and its `scene.rs` controls the geometry. Both holes are R207, matching `dials.rs`. Use the accepted 200 mph face. In `mod.rs` the print level is 0.45 and the white face level is 0.30. The older 0.197 print note predates R0. Plate approval is still open.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -39,7 +41,7 @@ The recipe has v4.1's eleven sprite sets, three light angles each, at twice the 
 
 ## Motion plan
 
-Constants are in the branch code of 2026-11-29 (`model.rs`, `mod.rs`); the models stay, the drawing changes.
+Check the v4.2 motion against `model.rs`, `mod.rs`, `dials.rs` and `tests/v_spec.rs`. Sprite descriptions below describe the finished plate target. The current hardware is a stand-in.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
@@ -47,38 +49,38 @@ Constants are in the branch code of 2026-11-29 (`model.rs`, `mod.rs`); the model
 | Speed needle | speed | the token `needle` without a lead: 16.7 ms late (`instrument-motion`, section 3). Past the last mark it rests there and the digits go on | sprite at 8 light angles | new with v4.1 |
 | Needle light | the dash shows | steady in time; along the bar it falls from tail to tip (night photo: red 231 to 72) | the emission sprite | new |
 | Red ticks in the wall | the red zone's light | the tick's own value on the same frame, times 0.04 (measured in the tach close-up) | kit: short strokes at 0.97 to 0.985 R | v4.2 |
-| Gear digit | gear | the new digit whole on its frame, the old one gone on the same frame | text in the window | change: the code cross-fades both over 80 ms |
+| Gear digit | gear | one whole digit on the change frame | text in the window | in code |
 | Speed digits | speed | 0.6 step hold | text in the window | in code; new place |
 | MFD bars | boost, throttle, torque | token needle spring; a figure changes at most 5 times a second; torque load against the most this car has given at full throttle (`model::TorqueLoad`) | kit | in code |
 | History | boost | 600 samples, one each 50 ms, 30 s | kit line | in code |
 | F-TORQUE | wheel speeds, throttle, lateral G | model: floor 0.10, ceiling 0.5, slip gain 0.03 past 3 degrees, lag 0.08 s, from 3 m/s; the white hand stays on the peak (RESEARCH 16.2) | kit dial with a peak hand | in code |
 | G dot | lateral and longitudinal G | token spring | kit | in code |
-| Light of the red ticks, amber frame, red bow | `shift_rpm`, then the limiter hold | steps on the exact frame, 120 rpm release | kit | rewrite for v4.2 |
-| Limiter mark | `limiter_light_on(limiter_style)` | 10 Hz on the limiter, lit on its first frame; a 2 Hz breath with reduced flash; black before | kit | rewrite for v4.2 |
-| REV. LED | the shift, held through the limiter | steady, never a strobe | sprite and kit light | rewrite: the old code strobes a lamp row |
+| Red ticks, amber frame, red bow | live shift point and limiter hold | 120 rpm shift hysteresis at default settings. The bow replaces the frame on the limiter. With no shift cue the ticks stay at print level and the bow still shows the cut | kit | in code |
+| Limiter mark | `limiter_light_on(limiter_style)` | black before the cut, then a 10 Hz strobe starting lit, a 2 Hz breath or steady light. In a held trough only the strobe drops out | kit | in code |
+| REV. LED | shift cue | steady through the hold, suppressed in top gear and by a profile veto | lens and light | state in code, plate check open |
 | Panel and wall light | lateral G | `VirtualLight`, three keys blended | sprites | in code for the old parts |
-| Start-up | a car change | logo, then the rows in turn, as on the car (RESEARCH M10); 1.0 s in all, logo 0.5 s (IM10); gear and speed live at once | kit | change: the code has 1.6 s and 0.8 s |
+| Start-up | a car change | logo, then rows in turn (RESEARCH M10). Total 1.0 s with 0.5 s logo (IM10). Gear and speed live at once | kit | in code |
 
 ## Reuse
 
-- `fh6_kit::logo::draw` for the logo zone, `common::ShiftLights::update_split` (its latch), `VirtualLight`, `fh6_kit::Hysteresis`.
+- `fh6_kit::logo::draw` for the logo zone, `SkylineR34Mfd::update_rev` for the shift latch and mark, `VirtualLight`, `fh6_kit::Hysteresis`.
 - `FTORQUE_SCALE` with `ftorque_deg` in the branch's `model.rs` already walks a table of knots. The bent rev scale stands in `TachScale::angle` since 2026-12-22 (RESEARCH.md 21); print, red zone and needle all read it, so they cannot disagree.
-- `img::cap_highlights` from commit `2e3b1a14` for the knee; `inner_distance`, `round_over` and `cast` from `git show ec65a6fa:tools/asset-forge/src/recipes/bugatti_tourbillon.rs` (l.501 to 618) for the sculpted panel.
+- Use `img::cap_highlights` in the current Forge and the machined panel in `scene.rs`. Both are on signed main.
 
-## Commands
+## Recheck
+
+The restored v4.2 source is in `recovery/claude-catalogue-20261226/skyline_r34_mfd/boards/v4.2/`. Consult `review_lead-design/FINDINGS.md` first. For an archival comparison, run `node gen42.mjs` only in a separate copy with `art/porsche.svg`. The script writes to its own `svg/` folder. That logo belongs to the old comparison. Follow the current TJX logo rule in TASK for the film sheet.
 
 ```
-node gen4.mjs     (in a copy of boards\v4; then visual-review render-svg svg\*.svg --out png)
-cargo test -p fh6-clusters skyline_r34_mfd
-cargo test -p fh6-clusters --test dash_gates
-cargo run --release -p asset-forge -- --masters skyline_r34_mfd build --set skyline_r34_mfd
-cargo run --release -p preview-export -- --cluster SkylineR34Mfd --out D:\FH6\dashes\skyline_r34_mfd\renders\<date>_<label>
-cargo run --release -p visual-review -- flash <render folder>\SkylineR34Mfd\held_sequence --frames 45-71
+cargo test --locked -p fh6-clusters --lib skyline_r34_mfd
+cargo test --locked -p fh6-clusters --test dash_gates
 ```
+
+After proof approval and in the assigned build lane, use the Forge recipe's `build --set skyline_r34_mfd` procedure. The later review uses `preview-export --cluster SkylineR34Mfd` and `visual-review flash` on the held sequence, frames 45–71. Keep the original pictures and use a fresh output folder.
 
 ## Gaps
 
-- `mat::brushed` has one direction. `hero/bpy.rs` lays the hairlines along the part's x and gives `Tangent` a fixed x vector, so `Part::rotated` turns the hairlines and leaves the highlight behind. Ask the coordinator for a direction key. Until then build and light the panel on its side and turn the PNG back.
+- `scene.rs` turns the panel outline and both openings back by a quarter turn in `upright`, then rotates the machined part 90° in `panel`. This puts the brush lines upright and the highlight across them. Keep the output images in register. Check the current `streak` of 2 against the 8–12% target.
 - `Part::extrude` has one bevel, one material and no holes, so the panel needs a sculpted mesh (named as a library gap in `film-grade-hardware`). `leather` has no tile origin; only `forged` has (`origin_px`).
 - `common::needle_dial` draws an even 270 degree scale only.
 - No period LCD in the kit: the slow negative display is drawn by this dash alone.

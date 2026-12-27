@@ -50,3 +50,9 @@ TJX in this chat: "Something went wrong while you were working. Please continue 
 - All 44 findings of issue #105 are answered in `D:\FH6\dashes\skyline_r34_mfd\FINDINGS-105.md`. Three were still true on the board and are fixed there: the display's bars outshone the rev counter (F5), the PEAK figure was too small (F4), the triangle past a red mark was missing (F18).
 - **Board v4.2 passed R0** (Lead · Design, 21:02 UTC): all seven questions yes, 200 mph on every face included, and two small changes, drawn the same hour. On the limiter a steady red bow stands under the gear instead of a thin red ring (1.5:1 before, 5.1:1 now), and the limiter mark is black until the limiter.
 - Four behaviours of the sign-off board are in the code, tests first: the needle rests on the limiter, takes no lead for 0.15 s after a gear change and never moves past the engine (F37, F38); the torque load is measured against the most this car has given at full throttle, and its row has no red zone unless the driver sets one (F1); a figure changes at most five times a second (F38).
+
+### 2026-12-27 · V-Spec source checks for #105
+
+- Added four tests under `tests/v_spec.rs` on the integrated source at `7b2a3ed1`. They compare the settled needle and both face layouts at 1,000, 3,000 and 8,000 rpm, follow a deferred profile edit into fourth and check shift release, top gear and a profile veto on the same device.
+- Checked the distinction in code between the steady REV. lamp, the held bow and the separate limiter mark with cases for all three styles at 60, 120 and 144 Hz. The 3%, 5% and 8% dips are individual state probes. The timed bounce sequence and final plate pictures are still required.
+- Updated the source and recipe notes to distinguish the accepted v4.2 board from the pending film proof. No runtime, assets, integration settings or goldens changed.
