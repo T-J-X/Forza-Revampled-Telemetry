@@ -1,7 +1,8 @@
 //! The original speed defect left only the last digit under the dome. Record the real
 //! draw calls against literal glyphs, without rendering the glass or changing the scene.
 use super::*;
-use fh6_core::{AppConfig, FH6TelemetryData};
+use crate::placement;
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
 use fh6_kit::{Kit, SignalSmoother, SpeedUnit};
 use std::path::Path;
 
@@ -45,7 +46,7 @@ fn every_speed_digit_is_drawn_and_centred_inside_the_dome() {
             speed_unit,
             ..AppConfig::default()
         };
-        let layout = Layout::from_config(&config, &tokens, View::Cockpit, (3840, 2160));
+        let layout = placement::layout(ClusterTheme::VisionPetals, &config, &tokens, View::Cockpit, (3840, 2160));
         // Include the original regression inputs and both current cruise and limiter readings.
         for (value, text) in [(8, "8"), (88, "88"), (288, "288"), (118, "118"), (152, "152")] {
             let packet = FH6TelemetryData {
