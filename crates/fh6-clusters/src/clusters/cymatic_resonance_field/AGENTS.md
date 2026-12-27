@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit and hood |
 | Design hat | 3C |
 | Penpot page | `07 · CymaticResonanceField`, `42d77dd3-2dcc-80ca-8009-04e31f0e5578`; the r1 rows are at y 4800 (cockpit) and 7200 (hood); board ids not recorded |
-| Branch and PR | `claude/dash-cymatic_resonance_field`, PR 57 |
+| Source qualification | Psychedelic · `codex/qualify-cymatic-resonance-field-7b2a3ed1`, based on `main` at `7b2a3ed1`. PR 57 is historical. See [TASK](TASK.md) and #290 for the open review. |
 
 ## Who you are
 
@@ -96,9 +96,9 @@ A tilted black disc with a machined face and a glass lip; pale dry grains, dots 
 | R0 verdict | `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\review_lead-design\FINDINGS.md` |
 | Plate masters, not yet checked | `D:\FH6\dashes\cymatic_resonance_field\masters\hero_cymatic_resonance_field_plate_cockpit\` and `D:\FH6\dashes\cymatic_resonance_field\masters\hero_cymatic_resonance_field_plate_hood\` |
 | Sand macro | `D:\FH6\dashes\cymatic_resonance_field\masters\comfyui\`, candidate b |
-| Newest code render | `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_lip-a90aa5e4\` |
+| December 16 code render | `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_lip-a90aa5e4\` |
 | Design sign-off, 34 findings | `D:\FH6\dashes\cymatic_resonance_field\review\board\pr_comment.md` (issue 106) |
-| Uncommitted work | `%USERPROFILE%\Documents\fh6-worktrees\cymatic_resonance_field`, 18 files on 2026-12-22 |
+| Historical worktree record | `%USERPROFILE%\Documents\fh6-worktrees\cymatic_resonance_field`, 18 files on 2026-12-22 |
 
 ## Rim light
 
