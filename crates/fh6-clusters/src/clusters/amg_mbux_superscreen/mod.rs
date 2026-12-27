@@ -59,6 +59,8 @@ mod hardware;
 mod rain;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wall_study;
 mod weather;
 
 use crate::common::bezel;
