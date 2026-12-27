@@ -83,6 +83,8 @@
 //! whatever the speed unit (the config has no pressure unit yet). Every readout shows its raw
 //! value on the frame it moves, held by `fh6_kit::Hysteresis` (rpm by 30, power by 1 % and at
 //! least 3, boost by 0.3 psi, total G by 0.03).
+#[cfg(test)]
+mod board_v3;
 mod hardware;
 mod race;
 
