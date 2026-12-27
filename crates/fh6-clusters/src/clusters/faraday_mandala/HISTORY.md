@@ -178,3 +178,10 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 - The recipe refused the first real render: p95 .203 where .20 is the limit. The lamp beside the left display put .52 on its edge before the roll-off, the sketch had said .15. `ggx.py` calculates the edge's reflection of every lamp where it really stands and meets that render within about 20%; the new powers come from it (the lamp at the left display 5.0 to 1.2, the one under it 1.8 to .72, exposure -3.96 to -4.14).
 - Lesson: a sketch shows shape and direction. Weigh a lamp that stands near the metal on a Blender render.
 - Lesson: when light will not land where the reference has it, look at the shape first. Twelve mixes of light on the plain roll could not do what the rail did at once.
+
+### 2026-12-27 · r14B tube and lettering checks
+
+- Kept TJX’s 65 test lines from `c0d703f9` unchanged in `light_tests.rs`. Its parent `d62f1e6f` and signed `7b2a3ed1` had the same test file. No runtime or plate changed.
+- The independent readback counted 21,428 opaque pixel centres in the full annulus and summed linear R 8,840.88161 and G 4,445.65502. Recheck the opt-in test with `FH6_FARADAY_LAMPS` pointing to the private 1400 × 560 `lamps.png` from `64da87dc`. Verify SHA-256 `4096e6ecd056960b8f1429653552756fac8503b4bdd7648f8f6866aa6d588d0b` before and after. Count the hot part once, using (R−G) × body light + G × hot light. This equal-area check covers the family and 37 brands. The moving, composited arc still needs review.
+- The recovered idle and cruise 32 px samples at (2156,1828) amber and (2092,1972) red measured 2.35:1 and 1.94:1. Even on black the same p95 values could reach only 2.90:1 and 2.89:1. The separate lit endpoint probe at (2076,1956) measured 2.25:1. Keep these probes distinct from the 23 December sheet.
+- With the proposed Jost 600 caps, 4, 8, N and 10 clear the R93 edge by at least 15.79 px in the font outlines. With Jost 500 at 44, a 12 px gap and Plex Condensed 600 at 26, the reading `24440 RPM` needs 287.09 px in 274. Reusing the unit shrink would take its cap down to 12.52. Keep the current faces until the paired board shows the fit.

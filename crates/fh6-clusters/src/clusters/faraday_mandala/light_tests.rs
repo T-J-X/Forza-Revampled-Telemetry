@@ -309,3 +309,68 @@ fn two_squares_fit_between_the_collar_and_the_bezel_at_3000_rpm() {
     let squares = (hardware::DISH.1 - hardware::DISH.0) * c.k / TAU;
     assert!(squares >= 2.0, "{squares:.2} squares");
 }
+
+/// RL11, a full-tube proxy. R carries the whole arc. G is the hot part of that same arc,
+/// so it gets only the difference between hot and body. Compare equal areas through the real
+/// palette and shift latch. The visible sweep, reflection and print still need the frame check.
+fn check_lamp_sum(red: f64, green: f64) {
+    let family = (FAMILY.to_owned(), Palette::family(&Tokens::default(), FAMILY));
+    let sum = |light: TubeLight| {
+        (red - green) * f64::from(light.body.luminance()) + green * f64::from(light.hot().luminance())
+    };
+    let (mut drive, start) = (Drive::new(), bare());
+    let mut least = f64::INFINITY;
+    for (name, palette) in std::iter::once(family).chain(brands()) {
+        let mut c = start.clone();
+        drive.palette = palette;
+        drive.step(&mut c, &revs(3000.0), 1.0 / 60.0);
+        assert!(c.lights.level() == 0.0 && !c.at_shift(), "{name} rest");
+        let rest = sum(c.arc_light());
+        drive.step(&mut c, &revs(8438.0), 1.0 / 60.0);
+        assert!(c.lights.level() > 0.0 && !c.at_shift(), "{name} build-up");
+        let build = sum(c.arc_light());
+        drive.step(&mut c, &revs(8439.0), 1.0 / 60.0);
+        assert!(c.at_shift() && !c.limiter_look(), "{name} shift");
+        let shift = sum(c.arc_light());
+        assert!(
+            rest > 0.0 && build >= rest && shift >= build,
+            "{name} rev tube, rest {rest}, build-up {build}, shift {shift}"
+        );
+        least = least.min(shift / build);
+    }
+    println!("rev tube R {red:.5}, G {green:.5}, least shift / build {least:.5}");
+}
+
+#[test]
+fn the_r14_tube_keeps_its_light_at_shift() {
+    // Integrated linear weights measured below on the 26 December r14B recovery.
+    check_lamp_sum(8840.88247, 4445.65537);
+}
+
+#[test]
+#[ignore = "Asset check needs the original r14B lamps.png in FH6_FARADAY_LAMPS"]
+fn the_recovered_tube_has_the_measured_weights() {
+    let file = std::env::var_os("FH6_FARADAY_LAMPS").expect("set FH6_FARADAY_LAMPS to lamps.png");
+    let bytes = std::fs::read(file).expect("read the reviewed lamp image");
+    let (w, h, pixels) = decode_png(&bytes).expect("lamps.png");
+    let frame = hardware::FRAME;
+    assert_eq!((w, h), (frame.width() as u32, frame.height() as u32));
+    let linear = |v: u8| f64::from(srgb_to_linear(f32::from(v) / 255.0));
+    let (mut red, mut green) = (0.0, 0.0);
+    for (i, pixel) in pixels.chunks_exact(4).enumerate() {
+        let x = i % w as usize;
+        let y = i / w as usize;
+        let point = frame.min + vec2(x as f32 + 0.5, y as f32 + 0.5);
+        if (point.length() - ARC.axis).abs() <= ARC.glass {
+            assert_eq!(pixel[3], 255, "transparent light at {x},{y}");
+            assert!(pixel[1] <= pixel[0], "top stronger than the whole tube at {x},{y}");
+            red += linear(pixel[0]);
+            green += linear(pixel[1]);
+        }
+    }
+    // The small allowance covers powf rounding between platforms. A different source
+    // needs its own review before changing these weights.
+    assert!((red - 8840.88247).abs() < 0.01, "red total {red}");
+    assert!((green - 4445.65537).abs() < 0.01, "green total {green}");
+    check_lamp_sum(red, green);
+}
