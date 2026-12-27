@@ -1440,6 +1440,9 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 }
 
 #[cfg(test)]
+mod lens_study;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use fh6_kit::math::vec3;
