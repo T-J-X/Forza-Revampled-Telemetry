@@ -2,20 +2,20 @@
 
 ## Now
 
-- Stage: merged, rework
-- On `main`: the first build (PR 9, 2026-11-28), and since 2026-12-16 its red marks and strobe on the car's real shift and limiter rpm (`ca29d2b3`, merged with `08a41d8d`). The sign-off board said no on 2026-12-01: 36 findings, issue #102. No six-lead panel ever ran.
+- The first build is active. The #102 rework remains in development under #290. On 2026-12-27 the inactive Asset Forge recipe gained the stepped moulding and geometry tests in item 2. [DEVELOPMENT.md](DEVELOPMENT.md) identifies what changed since the source transfer. No revised plates have been rendered.
+- The active dashboard came from PR 9 on 2026-11-28. Since 2026-12-16 its red marks and strobe follow the car's real shift and limiter rpm (`ca29d2b3`, merged with `08a41d8d`). The sign-off board declined the first build on 2026-12-01 with 36 findings in #102. The six-lead panel has yet to run.
 - Board R2.5 is the design in force: Lead · Design passed R2.2 to R2.5 on 2026-12-22 (mails of 08:10 to 11:19 UTC). It has the real meter's colours, one bar per 100 rpm, digits in the real proportions, print at 0.25, and side gauges with the real lean, mirror and step.
-- On the branch, pushed, not on `main`: the recipe with Asset check's three fixes (`a60269ca`), the dash rewritten to R2.3 (`a84cc865` to `9b927573`), `RESEARCH.md` measured again on four photos of lit meters (`34192a03`), and the shared limiter style and hold (`517ecea6`, 2026-12-22 10:03 UTC). After it came the code of R2.4 and R2.5 (`d33de189`, `fd5c35e0`), not compiled yet. `34192a03` also edits the old versions of these pages, so expect a conflict there when `main` brings these in.
+- The 2026-12-22 branch handoff recorded the recipe with Asset check's three fixes (`a60269ca`), the dash rewritten to R2.3 (`a84cc865` to `9b927573`), `RESEARCH.md` measured again on four photos of lit meters (`34192a03`), and the shared limiter style and hold (`517ecea6`, 2026-12-22 10:03 UTC). The R2.4 and R2.5 changes (`d33de189`, `fd5c35e0`) were uncompiled at handoff. The recovered cluster and recipe are now in separate, unregistered `development/` directories.
 - GitHub's check was red on `a84cc865` and `9186c017`: a name that did not compile, a clippy finding, a test of the lens edge, a shared test. `9b927573` and `517ecea6` answer all four. On `517ecea6` lint and the release builds were green at 10:15 UTC; the tests still ran at 10:19.
 - Asset check sent plates v2 back on 2026-12-22: glints at 1.0, a cut corner on the hood, a grain 8 times too strong. Its first grain fix (coarser grains) is withdrawn: the addendum of 06:30 UTC counts, and it passes the lip's metal (record: `D:\FH6\orchestrators\tools\asset-checks\retro_cyber.md`). The corrected recipe is not rendered yet.
 - The only render of the rework is from 2026-12-16 17:56 UTC, before R2.1, with `--car 460`, in `mockups\RetroCyber\` of the worktree `dreamy-mcnulty-b6b098`. GPU 0.59 to 0.60 ms in the cockpit view and 0.54 in the hood view: over the 0.5 limit.
 - The car-aware revs on `main` went in without a board, R0 or panel. The Project Lead ruled on 2026-12-22 that Lead · Design looks at them after Bugatti; the panel is the one that closes this rework.
-- Needs: a review for the sheet of item 1, the 3070 for the plates, then WSL goldens and a panel seat.
+- R2.6 review and the specialist correction come before v3 rendering. Plate review, performance, WSL goldens and a panel seat are still outstanding.
 - These pages were rewritten on 2026-12-21 from `434889e6`, and corrected on 2026-12-22 to board R2.3 and `517ecea6`. The old ones are in `D:\FH6\dashes\retro_cyber\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Draw the answers of item 1 and the limiter's look of item 3 on the board: the unlit cells at 4%, the moulding's profile, the last red segment dark until the limiter. Send them to Lead · Design on one sheet. Meanwhile write the profile into the recipe and the rest of item 1 into the code, push, and see GitHub's check of the branch's head through to green; what is red is fixed on the branch and pushed again. None of this needs a lane. Then fetch `asset-forge` from that run (`gh-check.sh --forge`) and start item 2. Proof: `ALL GREEN <sha>`, and the answer to the sheet as a row in the mailbox.
+Prepare one R2.6 comparison sheet for Lead · Design. Place the six answers in item 1 and the limiter treatment in item 3 beside R2.5 and `bench_lhd.jpg`. Include the 4% unlit cells, the stepped surround and the last red cell dark until the limiter. Record the design decision. Keep the recipe inactive and the v2 plates rejected while review is pending.
 
 ## Left, in order
 
@@ -34,8 +34,10 @@ Done when: every change is on one sheet that Lead · Design has passed.
 - Done: no
 
 ### 2. Plates v3: the three fixes and the moulding in one render
-Lane: the 3070, a review
-The fixes are in the recipe. The moulding has its yes (item 1): write its profile with `Part::mesh` before the render, with a unit test on the width of each band, so that Asset check and stage 4 look once, not twice. The "opening" in step 4 of `film-grade-hardware` gives the proportions. `asset-forge` comes from GitHub's build of the branch (`gh-check.sh --forge`).
+The inactive recipe contains the three corrections and a `Part::mesh` profile with tests for band widths, contour errors and lip alignment. The evidence so far covers geometry only. Verify the draft in an isolated checkout against the current hero library. A normal build skips this source.
+
+After the specialist correction and R2.6 approval, review the corrected recipe and build it on the approved revision. Keep the four plates together, with cockpit and hood each under −160° and −110°. Check the shoulder, ledge, land and wall at 3× and the width at glance size for #102 F23. Keep the 0.35 glint ceiling per key, 0.20 static p95 cap and 0.03 drawn grain target. Check the phosphor alongside the four surrounds.
+
 Done when: `VERDICTS.md` has a PASS for all four surrounds and the phosphor, and Lead · Design has passed them at 1:1 beside `bench_lhd.jpg` and film still 02.
 - Done: no
 

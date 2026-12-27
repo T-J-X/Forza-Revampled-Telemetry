@@ -11,23 +11,21 @@
 //!   this powder at denoise 0.38 with 4x-UltraSharp drew hatching inside the grains and a band
 //!   of other texture along two edges, a lattice when tiled (both 2026-12-16).
 //! - **Surround (Blender, Cycles, hero rig):** the A70's stepped moulding round the lens, one
-//!   scene per view: a rounded anodised-graphite moulding ([`Part::extrude`], [`mat::anodised`])
-//!   with a polished gunmetal lip on its inner edge ([`mat::polished`]), the stepped shoulder
-//!   where the lens sits. The outline is the lens's smooth union of a low strip and a raised part
+//!   scene per view. A swept [`Part::mesh`] follows the shoulder, ledge, land and wall of
+//!   [`EdgeSpec::opening`] around the A70 contour. A separate polished gunmetal lip seats at
+//!   its inside edge. The outline is the lens's smooth union of a low strip and a raised part
 //!   ([`lens_sdf`]), the same numbers as the cluster's `Geom`. Rendered top-down and orthographic
 //!   at [`MASTER_SCALE`] px per 4K px under [`Rig::hero`], once per key azimuth of [`LIGHTS`],
 //!   16-bit; the runtime file is box-filtered to 1 px per 4K px with the lens's inside cut out of
 //!   the alpha, so the cluster draws the ring only.
 //!
-//! `cargo run --release -p asset-forge -- --masters retro_cyber build --set retro_cyber`, on the
-//! PC's card (rule 15) under `gpu-lock run --lane local`. The Blender scenes are
-//! cached by their fingerprints, so a rebuild with nothing changed uses no GPU. The files are
-//! written straight to the cluster's folder with its own ledger; the shared `assets/ASSETS.md` is
-//! not touched.
+//! Inactive development source for #102. See the cluster's DEVELOPMENT.md and TASK.md
+//! for the R2.6 board, specialist correction and plate review gates before promotion.
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
+use crate::hero::edge::{self, EdgeSpec, Rim};
 use crate::hero::frame::Frame;
-use crate::hero::geom::Outline;
+use crate::hero::geom::{Mesh, Outline, Profile};
 use crate::hero::mat::{self, metal};
 use crate::hero::part::Part;
 use crate::hero::rig::Rig;
@@ -47,7 +45,9 @@ const LIGHTS: [(&str, f32); 2] = [("l160", -160.0), ("l110", -110.0)];
 const MARGIN: f32 = 4.0;
 /// Cycles samples for the surround (the skill's figure for a 4K beauty).
 const SAMPLES: u32 = 384;
-/// Moulding height and its rounded bevel (local px).
+/// Shoulder, ledge, land and wall together, in local px (film-grade-hardware step 4).
+const OPENING: f32 = 10.0;
+/// Height of the lip seat and moulding crown (local px).
 const MOULD_THICK: f32 = 10.0;
 /// The polished lip: its width inside the moulding and its height above it (local px).
 const LIP: (f32, f32) = (5.0, 2.5);
@@ -109,8 +109,8 @@ const LENS_BLEND: f32 = 24.0;
 const HUMP_OVERLAP: f32 = 80.0;
 /// Rays round each outline before refinement.
 const OUTLINE_POINTS: usize = 1440;
-/// How far a chord's midpoint may lie off the contour (px).
-const OUTLINE_TOLERANCE: f32 = 0.1;
+/// Split at 0.09 px to leave room for the peak between probes under the 0.10 px limit.
+const OUTLINE_TOLERANCE: f32 = 0.09;
 /// Splits of one chord at most (a 1/4096 turn).
 const OUTLINE_MAX_SPLITS: u32 = 12;
 
@@ -161,59 +161,132 @@ pub(crate) fn lens_sdf(v: &ViewShape, p: (f32, f32)) -> f32 {
     smin(strip, hump, LENS_BLEND)
 }
 
-/// The outline at distance `offset` outside the lens, sampled along rays from a point inside
-/// the raised part (the shape is star-shaped from there). Each ray marches in from outside to
-/// the first point inside, then bisects. Rays at equal angles graze the long straight edges
-/// far from the centre, so a chord between two of them can cut a corner (Asset check,
-/// 2026-12-22: a 46 px chord cut the hood's upper-right arc by 1.26 px): every chord whose
-/// midpoint lies more than [`OUTLINE_TOLERANCE`] off the contour is split at the angle between
-/// its ends, until none does.
-pub(crate) fn outline(v: &ViewShape, offset: f32) -> Outline {
+/// The ray origin lies in both rounded rectangles. Once a ray leaves both, their distances
+/// increase and so does the smooth minimum. Bisect for the unique crossing of each nonnegative
+/// offset. Split the whole column if *any* station cuts a corner, so neighbouring bands share
+/// every vertex along the join. A lone 46 px chord cut the hood by 1.26 px in v2.
+fn contours(v: &ViewShape, offsets: &[f32]) -> Vec<Outline> {
     let o = ((v.hump.0 + v.hump.1) * 0.5, v.strip_top + 20.0);
     let far = (v.lens[2] - v.lens[0]).max(v.lens[3] - v.lens[1]) + 4.0 * v.ring;
-    let f = |t: f32, (dx, dy): (f32, f32)| lens_sdf(v, (o.0 + dx * t, o.1 + dy * t)) - offset;
-    let ray = |a: f32| -> [f32; 2] {
-        let d = (a.cos(), a.sin());
-        let (mut hi, step) = (far, 1.0);
-        while hi > 0.0 && f(hi, d) > 0.0 {
-            hi -= step;
-        }
-        let (mut lo_in, mut hi_out) = (hi.max(0.0), hi + step);
-        for _ in 0..24 {
-            let mid = (lo_in + hi_out) * 0.5;
-            if f(mid, d) > 0.0 {
-                hi_out = mid;
-            } else {
-                lo_in = mid;
-            }
-        }
-        let t = (lo_in + hi_out) * 0.5;
-        [o.0 + d.0 * t, o.1 + d.1 * t]
+    let ray = |a: f32| -> Vec<[f32; 2]> {
+        let (dy, dx) = a.sin_cos();
+        let at = |t: f32| (o.0 + dx * t, o.1 + dy * t);
+        offsets
+            .iter()
+            .map(|&offset| {
+                let (mut lo, mut hi) = (0.0, far);
+                for _ in 0..24 {
+                    let mid = (lo + hi) * 0.5;
+                    if lens_sdf(v, at(mid)) > offset {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                let (x, y) = at((lo + hi) * 0.5);
+                [x, y]
+            })
+            .collect()
     };
-    let off = |a: [f32; 2], b: [f32; 2]| {
-        let mid = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
-        (lens_sdf(v, mid) - offset).abs()
+    let needs_split = |a: &[[f32; 2]], b: &[[f32; 2]]| {
+        a.iter().zip(b).zip(offsets).any(|((p, q), &offset)| {
+            // At the hood's step, checking only the midpoint misses a 0.153 px
+            // excursion near the end of the chord from (496, -145) to (467, -145).
+            [0.25, 0.5, 0.75].into_iter().any(|t| {
+                let xy = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t);
+                (lens_sdf(v, xy) - offset).abs() > OUTLINE_TOLERANCE
+            })
+        })
     };
-    // Counter-clockwise on screen with y down: angle decreasing.
+    let mut rings: Vec<_> = offsets
+        .iter()
+        .map(|_| Outline {
+            points: Vec::with_capacity(OUTLINE_POINTS * 2),
+        })
+        .collect();
+    // Counter-clockwise on screen with y down. Close on the exact first ray.
     let step = -std::f32::consts::TAU / OUTLINE_POINTS as f32;
-    let mut points = Vec::with_capacity(OUTLINE_POINTS * 2);
+    let mut left = ray(0.0);
     for i in 0..OUTLINE_POINTS {
         let (a0, a1) = (i as f32 * step, (i + 1) as f32 * step);
-        let (p0, p1) = (ray(a0), ray(a1));
-        // Depth-first splits of the chord p0..p1, emitting every point but the last.
-        let mut stack = vec![(a0, p0, a1, p1, 0u32)];
+        let right = ray(if i + 1 == OUTLINE_POINTS { 0.0 } else { a1 });
+        let mut stack = vec![(a0, left, a1, right.clone(), 0u32)];
+        left = right;
         while let Some((x0, q0, x1, q1, depth)) = stack.pop() {
-            if depth < OUTLINE_MAX_SPLITS && off(q0, q1) > OUTLINE_TOLERANCE {
+            if depth < OUTLINE_MAX_SPLITS && needs_split(&q0, &q1) {
                 let xm = (x0 + x1) * 0.5;
                 let qm = ray(xm);
-                stack.push((xm, qm, x1, q1, depth + 1));
+                stack.push((xm, qm.clone(), x1, q1, depth + 1));
                 stack.push((x0, q0, xm, qm, depth + 1));
             } else {
-                points.push(q0);
+                for (ring, p) in rings.iter_mut().zip(q0) {
+                    ring.points.push(p);
+                }
             }
         }
     }
-    Outline { points }
+    rings
+}
+
+/// Use the hero opening as a cross-section, with lens distance in place of lathe radius.
+/// The 5 px polished lip stays inboard. The remaining 6 px (hood 2) hold the grained face
+/// and its outside roll, split equally. Subtract the crown to keep the same 10 px seat.
+fn moulding_profile(v: &ViewShape) -> Profile {
+    let deck = v.ring - LIP.0 - OPENING;
+    let crown = deck * 0.025;
+    let mut profile = Rim {
+        r_in: LIP.0,
+        r_out: v.ring,
+        height: MOULD_THICK - crown,
+        drop: 0.0,
+        crown,
+        inner: EdgeSpec::opening(OPENING),
+        outer: EdgeSpec::rolled(deck * 0.5),
+    }
+    .profile();
+    // Return up the inside to meet the underside of the gunmetal lip. The hero lathe
+    // carries LAND down the last flank. Here the black wall starts at 88% of the opening.
+    profile.points[0].z = MOULD_THICK;
+    for p in &mut profile.points {
+        if p.mat == edge::LAND && p.r < LIP.0 + 0.12 * OPENING - 1e-3 {
+            p.mat = edge::WALL;
+        }
+    }
+    profile
+}
+
+/// Sweep the stepped section along the actual A70 silhouette. Split only sharp normals,
+/// at exactly coincident rows. The polished lip reuses the seat contour point for point.
+fn moulding(v: &ViewShape) -> (Mesh, Outline) {
+    let profile = moulding_profile(v);
+    let offsets: Vec<_> = profile.points.iter().map(|p| p.r).collect();
+    let mut rings = contours(v, &offsets);
+    let n = rings[0].points.len() as u32;
+    let mut mesh = Mesh {
+        smooth: true,
+        ..Mesh::default()
+    };
+    let row = |i: usize, mesh: &mut Mesh| {
+        let base = mesh.verts.len() as u32;
+        let z = profile.points[i].z;
+        mesh.verts.extend(rings[i].points.iter().map(|&[x, y]| [x, y, z]));
+        base
+    };
+    let mut inner = row(0, &mut mesh);
+    for (i, pair) in profile.points.windows(2).enumerate() {
+        if i > 0 && pair[0].sharp {
+            inner = row(i, &mut mesh);
+        }
+        let outer = row(i + 1, &mut mesh);
+        for k in 0..n {
+            let next = (k + 1) % n;
+            // Blender flips screen y. Walk the outer arc forward to face the camera.
+            mesh.faces.push(vec![outer + k, outer + next, inner + next, inner + k]);
+            mesh.mats.push(pair[0].mat);
+        }
+        inner = outer;
+    }
+    (mesh, rings.swap_remove(0))
 }
 
 /// The render frame of a view: the lens, its ring and a margin, in local px.
@@ -243,17 +316,24 @@ fn surround_scene(v: &ViewShape) -> Scene {
         rmh: false,
         emission: false,
     };
-    s.add(Part::extrude(
+    let (mesh, seat) = moulding(v);
+    // Slots follow hero::edge in order. Limit the fine moulded grain to the outer face.
+    s.add(Part::mesh(
         "moulding",
-        outline(v, v.ring),
+        [0.0; 2],
         0.0,
-        MOULD_THICK,
-        v.ring * 0.42,
-        mat::anodised(GRAPHITE),
+        mesh,
+        vec![
+            mat::anodised(GRAPHITE).rough(0.30).named("a70_shoulder"),
+            mat::brushed([0.16, 0.165, 0.18]).rough(0.34).named("a70_ledge"),
+            mat::anodised(GRAPHITE).rough(0.30).named("a70_land"),
+            mat::matte([0.012, 0.012, 0.014]).named("a70_wall"),
+            mat::leather(GRAPHITE, 1.0).named("a70_moulded"),
+        ],
     ));
     s.add(Part::extrude(
         "lip",
-        outline(v, LIP.0),
+        seat,
         MOULD_THICK,
         LIP.1,
         LIP.1 * 0.8,
@@ -477,7 +557,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let file = format!("surround_{}_{light}.png", v.name);
             let bytes = img::save_png(&small, &out_dir.join(&file), false, true)?;
             rows.push(format!(
-                "| `{file}` | colour, straight alpha, lens cut out | {w}x{h} | {kb} KB | blender:hero (retro_cyber::surround_scene: extrude moulding {ring} px wide {MOULD_THICK} px high, mat::anodised graphite; extrude lip {lw} px, mat::polished gunmetal; Rig::hero key {az}°, Cycles {SAMPLES} samples, ortho {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, 16-bit master box-filtered to 1:1) seed=0 | MIT (asset-forge) | the A70 moulding round the lens; blended with the other azimuth by lateral G. Master `hero_retro_cyber_surround_{view}/{mname}` |",
+                "| `{file}` | colour, straight alpha, lens cut out | {w}x{h} | {kb} KB | blender:hero (retro_cyber::surround_scene: mesh moulding within {ring} px surround, {MOULD_THICK} px seat, {OPENING} px stepped opening, anodised graphite shoulder and land, brushed ledge, matte wall, grained face; extrude lip {lw} px, mat::polished gunmetal; Rig::hero key {az}°, Cycles {SAMPLES} samples, ortho {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, 16-bit master box-filtered to 1:1) seed=0 | MIT (asset-forge) | the A70 moulding round the lens; blended with the other azimuth by lateral G. Master `hero_retro_cyber_surround_{view}/{mname}` |",
                 w = small.w,
                 h = small.h,
                 kb = bytes / 1024,
@@ -521,6 +601,100 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hero::part::Shape;
+
+    fn outline(v: &ViewShape, offset: f32) -> Outline {
+        contours(v, &[offset]).remove(0)
+    }
+
+    #[test]
+    fn the_opening_has_four_measured_bands_and_a_raised_land() {
+        for v in &VIEWS {
+            let p = moulding_profile(v);
+            let mut widths = [0.0; 5];
+            let mut floor = MOULD_THICK;
+            let mut crest = 0.0_f32;
+            for pair in p.points.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                assert!(b.r >= a.r && (a.r != b.r || a.z != b.z));
+                assert!(a.z >= 0.0 && a.z <= MOULD_THICK);
+                if a.r < LIP.0 + OPENING {
+                    widths[a.mat as usize] += b.r - a.r;
+                    if a.mat == edge::LEDGE {
+                        floor = floor.min(a.z);
+                    } else if a.mat == edge::LAND {
+                        crest = crest.max(a.z);
+                    }
+                }
+            }
+            // The 74-degree foot belongs to the ledge, and the metal begins partway
+            // up the land. Check visible widths, not overlapping construction marks.
+            for (width, target) in widths.into_iter().zip([5.0, 2.8, 1.0, 1.2, 0.0]) {
+                assert!((width - target).abs() < 0.01, "{}: {width} vs {target}", v.name);
+            }
+            let face = MOULD_THICK - (v.ring - LIP.0 - OPENING) * 0.025;
+            assert!((face - floor - 6.0).abs() < 0.001);
+            assert!((crest - floor - 1.6).abs() < 0.001);
+            assert!((crest - p.points[1].z - 3.0).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn both_meshes_follow_every_station_and_meet_the_polished_lip() {
+        for v in &VIEWS {
+            let scene = surround_scene(v);
+            let [body, lip] = scene.parts.as_slice() else {
+                panic!("expected the moulding and lip")
+            };
+            let Shape::Mesh(mesh) = &body.shape else {
+                panic!("moulding must be a mesh")
+            };
+            let Shape::Extrude { outline, thick, bevel } = &lip.shape else {
+                panic!("expected the polished lip")
+            };
+            assert_eq!((lip.z, *thick, *bevel), (10.0, 2.5, 2.0));
+            assert_eq!(lip.mats, [mat::polished(metal::GUNMETAL).rough(0.2)]);
+            assert_eq!(
+                body.mats.iter().map(mat::Mat::name).collect::<Vec<_>>(),
+                ["a70_shoulder", "a70_ledge", "a70_land", "a70_wall", "a70_moulded"]
+            );
+            let n = outline.points.len();
+            let p = moulding_profile(v);
+            assert_eq!(mesh.faces.len(), n * (p.points.len() - 1));
+            assert_eq!(mesh.mats.len(), mesh.faces.len());
+            for (i, pair) in p.points.windows(2).enumerate() {
+                let faces = &mesh.faces[i * n..(i + 1) * n];
+                for (k, f) in faces.iter().enumerate() {
+                    let next = &faces[(k + 1) % n];
+                    assert_eq!((f[1], f[2]), (next[0], next[3]));
+                    assert_eq!(mesh.mats[i * n + k], pair[0].mat);
+                    let [x, y, z] = mesh.verts[f[3] as usize];
+                    if i == 0 {
+                        assert_eq!([x, y], outline.points[k]);
+                        assert_eq!(z, lip.z);
+                    } else {
+                        let previous = &mesh.faces[(i - 1) * n + k];
+                        assert_eq!(mesh.verts[previous[0] as usize], [x, y, z]);
+                    }
+                    let [u, w, h] = mesh.verts[f[0] as usize];
+                    let [a, b, _] = mesh.verts[f[1] as usize];
+                    assert_eq!((z, h), (pair[0].z, pair[1].z));
+                    assert!((lens_sdf(v, (u, w)) - pair[1].r).abs() < 0.001);
+                    for sample in 1..32 {
+                        let t = sample as f32 / 32.0;
+                        let xy = (u + (a - u) * t, w + (b - w) * t);
+                        let err = (lens_sdf(v, xy) - pair[1].r).abs();
+                        assert!(err <= 0.10, "{}: band {i} chord {k} at {t} is {err} px off", v.name);
+                    }
+                    if pair[1].r > pair[0].r {
+                        let [c, d, _] = mesh.verts[f[2] as usize];
+                        assert!((a - u) * (y - w) - (b - w) * (x - u) < 0.0, "inverted face {i}/{k}");
+                        assert!((x - c) * (b - d) - (y - d) * (a - c) < 0.0, "inverted face {i}/{k}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_outline_is_the_lens_edge_and_the_ring_stays_inside_the_envelope() {

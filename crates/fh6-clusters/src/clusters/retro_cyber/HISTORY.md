@@ -63,3 +63,9 @@ Branch `claude/revs-adopt-11`. The red zone starts at the car's shift point: the
 
 ### 2026-12-22 · Modern lettering
 Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). The printed words and numerals are Saira 700, a heavier and wider print like the panel print of the time. The tube's segments are unchanged.
+
+### 2026-12-27 · Stepped A70 surround in the inactive recipe
+
+The #102 rework now has the moulding profile from [TASK.md](TASK.md) item 2 in the Asset Forge development copy. The shoulder, ledge, raised land and wall follow the original lens outline within the R2.5 widths of 21 px and 17 px. The gunmetal lip is unchanged. New tests cover the band dimensions, both mesh seams, chord error and the lip seat. [DEVELOPMENT.md](DEVELOPMENT.md) records the PR #168 preimages and the isolated test route.
+
+The active recipe, cluster and assets did not change. No plate was rendered or approved. The specialist correction, R2.6 sheet, four surrounds and phosphor review, glance check for F23 and panel remain open under #290.
