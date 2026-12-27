@@ -63,6 +63,8 @@
 //! Telemetry: rpm (current, idle), the shift rpm, the limiter flag, gear, throttle, speed,
 //! acceleration and body slip (from local velocity). Nothing is synthesised.
 mod lines;
+#[cfg(test)]
+mod speed_study;
 
 use self::lines::{ring_through, Lens};
 use crate::clusters::liquid_glass::{aim_studio, studio_glass};
