@@ -70,6 +70,20 @@ Notes (checked 2026-11-27):
 
 ## 2. MCP servers
 
+### Cloud dashboard tools
+
+Checked on 2026-12-27 against `7b2a3ed1`. Check again in each session. [The cloud instructions](program/orchestrators/README.md#cloud-dashboard-qualification) take precedence over the desktop lane, seat and publication steps below. Server configuration, printed tool names and files in a backup do not establish a live connection.
+
+| Need | Available for this qualification | Boundary |
+|---|---|---|
+| Project guidance | 21 [project skills](.claude/skills/), 3 [Rust skill paths](.agents/skills/) and 9 [agent briefs](.claude/agents/). Read the relevant `SKILL.md` and referenced files directly when a skill picker omits them. | The three Rust names overlap. Role definitions do not start reviewers. `.mcp.json` lists Context7, which was unavailable here. Check pinned crate source for API details. |
+| Source and masters | Git and the GitHub connector for branch, issue and check evidence. Authorized Drive reads for named inputs. Private Library for handoffs. | Verify the original byte count and digest. Record creator, source, permitted use and unresolved rights in the existing research or asset ledger. A model output, badge, logo or car mesh has no automatic distribution clearance. Keep private links and masters out of Git. |
+| Portable checks | Rust 1.100 on Linux, the workspace lockfile, `gpu-lock`, `asset-forge`, `visual-review` and a separate CPU Vulkan validation build of `preview-export`. | Match the [goldens workflow](.github/workflows/goldens.yml) in a disposable copy for Vulkan. Record backend edits and lockfile differences there only. Software timing cannot establish the GPU budget. |
+| Blender | Cycles CPU passed a 4.3.2 smoke render. A separate Blender 5.3 Python runtime handled project studies. Record version, device, scene and input hashes, view transform, passes, samples and seed. | No live Blender MCP. Inspect missing data and packed dependencies before rendering. Check output size, alpha, native crops and reopen the packed scene. A study is separate from plate approval. |
+| Penpot and ComfyUI | Existing board exports, editable sources where present, [SDXL graph](tools/asset-forge/workflows/sdxl_plate.json), recipes and cached plates where verified. | No live Penpot writer, ComfyUI service or ready model installation here. Respect each board gate. Use offline SVG only where allowed. Do not regenerate a missing fingerprint, substitute a master or start a network job. |
+
+### Desktop configuration
+
 | MCP | Use for | Don't use for |
 |---|---|---|
 | **context7** (`.mcp.json`; it needs no API key) | Crate docs before first use of an API: `wgpu` 30, `windows` 0.62, `ttf-parser` 0.25, `rustybuzz` 0.20, `fdsm` 0.8, `resvg` 0.50, `gltf` 1.4, `image` 0.25, `png` 0.17, `ktx2` 0.5, `ureq` 3.1, `wasm-bindgen` / `web-sys`, `serde` / `serde_json`, `arc-swap` and `thiserror` 2.0 | Design decisions |
