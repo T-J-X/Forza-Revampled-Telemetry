@@ -28,6 +28,10 @@
 //! each Blender scene by its own, so a rebuild with nothing changed uses no GPU. With `--masters`
 //! every Blender output and the 4096 px texture are copied to the Drive masters folder; this
 //! recipe also writes a `*_preview.png` beside them for the tracker.
+// R1 is a measurement study. Keep the production recipe and its cache keys unchanged.
+#[cfg(test)]
+mod board_r1;
+
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;

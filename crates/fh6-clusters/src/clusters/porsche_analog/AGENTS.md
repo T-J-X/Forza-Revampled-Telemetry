@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3B |
 | Penpot page | `07 · PorscheAnalog`, `b568ed3f-64cd-806f-8008-fd946dce7013` (holds the rejected design) |
-| Branch and PR | local branch `claude/rework-porsche_analog`, no commit of its own; no open PR |
+| Branch and PR | Signed base `main` at `7b2a3ed1`. Study on `codex/qualify-porsche-analog-7b2a3ed1`, no open PR. #290 retains the #96 findings. |
 
 ## Who you are
 
@@ -41,6 +41,8 @@ You send it back when:
 - at 960x540 a gauge tube reads as a number in a ring, not as a dial with a needle across it.
 
 ## Settled decisions
+
+- **Keep the R1 study separate.** The [axial section](../../../../../tools/asset-forge/src/recipes/porsche_analog/board_r1.rs), geometry, shift and finish studies are test-only. Use the [photo measurements](RESEARCH.md) for the next board. The rejected Penpot work stays intact. The mounting clearance, side banks and type still need review.
 
 - **The merged look is not accepted.** TJX, 2026-12-01; the sign-off board the same day: no, 35 findings ([issue #96](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/96)). A golden of this dash is not proof of quality.
 - **The basis of the rework** is `D:\FH6\dashes\porsche_analog\archive\rework\DIRECTION.md` (2026-12-08): five overlapping deep tubes, each drawn as a floor and a mouth that shift against each other. Lead · Design said yes to it as the basis on 2026-12-22 (07:40 UTC), with three changes: the levels below, the film stills as the bar for its plates, and the car's own shift display beside the rev counter in place of the eleven lenses in the lip. The board still goes to R0. Where the direction differs from the measured dial above, the board shows the measured dial.
