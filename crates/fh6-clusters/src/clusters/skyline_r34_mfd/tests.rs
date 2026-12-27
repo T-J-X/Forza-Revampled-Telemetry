@@ -1,6 +1,8 @@
 //! Unit tests without a GPU: the zone table against the envelope, the two scales, the F-TORQUE dial's
 //! real scale, the ATTESA model's rules, the history, the options, the cap on printed colours, and
 //! what the rev limiter's parts show over the review's pulls.
+mod v_spec;
+
 use super::dials::{speed_glass, R, SPEEDO, TACH};
 use super::hardware::COWL;
 use super::mfd::{REV_LED, SCREEN};
