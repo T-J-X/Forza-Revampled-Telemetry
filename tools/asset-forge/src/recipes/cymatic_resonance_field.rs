@@ -311,27 +311,63 @@ const SAND: [Recipe; 2] = [
     },
 ];
 
+/// Keep the macro, its readback and both sheets on the same store. A cached macro
+/// must not hide a missing explicitly selected store or a different dash's folder.
+fn sand_store(explicit: Option<&Path>) -> Result<Option<PathBuf>> {
+    let forced = std::env::var_os("FH6_MASTERS_DIR").is_some();
+    let path = crate::lane::masters_path(
+        MASTERS_SUB,
+        forced,
+        crate::lane::fh6_drive_root().as_deref(),
+        crate::lane::masters_root().as_deref(),
+    );
+    check_store(explicit, forced, path)
+}
+
+fn check_store(explicit: Option<&Path>, forced: bool, path: Option<PathBuf>) -> Result<Option<PathBuf>> {
+    if let Some(dir) = explicit {
+        if path.as_deref() != Some(dir) || !dir.is_dir() {
+            return Err(tool_err(
+                "masters",
+                format!(
+                    "Expected an available --masters {MASTERS_SUB} store, got {}",
+                    dir.display()
+                ),
+            ));
+        }
+    }
+    if forced && path.is_none() {
+        return Err(tool_err("masters", "FH6_MASTERS_DIR is unavailable"));
+    }
+    Ok(path)
+}
+
 /// Makes the sand-macro candidates (SDXL base, refiner when installed, nothing after) and copies
 /// them to the masters folder's `comfyui\`. Each is cached by a fingerprint of its prompt, seed
 /// and models.
-fn sand_macros(ctx: &Ctx) -> Result<()> {
+fn sand_macros(ctx: &Ctx, store: Option<&Path>) -> Result<()> {
     let scratch = ctx.paths.scratch.join(MASTERS_SUB);
     let tex_dir = scratch.join("textures");
     std::fs::create_dir_all(&tex_dir).map_err(|e| io_err(&tex_dir, e))?;
-    let masters = crate::lane::masters_dir(MASTERS_SUB).ok().map(|d| d.join("comfyui"));
+    let masters = store.map(|d| d.join("comfyui"));
     if let Some(d) = &masters {
         std::fs::create_dir_all(d).map_err(|e| io_err(d, e))?;
     }
+    let mut copies = Vec::new();
     for r in &SAND {
         if ctx.only.as_deref().is_some_and(|o| !r.name.contains(o)) {
             continue;
         }
         let path = sand_base(ctx, r, &tex_dir)?;
         if let Some(d) = &masters {
-            let dst = d.join(file_name(&path));
-            std::fs::copy(&path, &dst).map_err(|e| io_err(&dst, e))?;
-            println!("    master {}", dst.display());
+            let bytes = regular_bytes(&path)?.ok_or_else(|| tool_err("comfyui", "Missing generated sand macro"))?;
+            copies.push((d.join(file_name(&path)), bytes));
         }
+    }
+    let destinations: Vec<_> = copies.iter().map(|(p, data)| (p.clone(), data.as_slice())).collect();
+    preserve_set(&destinations)?;
+    for (dst, _) in copies {
+        println!("    master {}", dst.display());
     }
     Ok(())
 }
@@ -345,7 +381,7 @@ fn sand_base(ctx: &Ctx, r: &Recipe, dir: &Path) -> Result<PathBuf> {
         r.name, r.prompt, r.negative, r.seed
     );
     let fp = crate::ledger::fingerprint(&[key.as_bytes()]);
-    if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) {
+    if cached_macro(&out, &fp_path, &fp)? {
         println!("  texture {} (cached)", r.name);
         return Ok(out);
     }
@@ -362,49 +398,200 @@ fn sand_base(ctx: &Ctx, r: &Recipe, dir: &Path) -> Result<PathBuf> {
         .into_iter()
         .next()
         .ok_or_else(|| tool_err("comfyui", format!("{}: no image", r.name)))?;
-    std::fs::write(&out, &bytes).map_err(|e| io_err(&out, e))?;
-    std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))?;
+    preserve_set(&[(out.clone(), &bytes), (fp_path, fp.as_bytes())])?;
     Ok(out)
 }
 
+/// An old scratch pair can alias a master's bytes. Never truncate either
+/// member in place or repair an incomplete fingerprint by guessing.
+fn cached_macro(out: &Path, key: &Path, fingerprint: &str) -> Result<bool> {
+    match (regular_bytes(out)?, regular_bytes(key)?) {
+        (None, None) => Ok(false),
+        (Some(_), Some(bytes)) if std::str::from_utf8(&bytes).is_ok_and(|v| v.trim() == fingerprint) => Ok(true),
+        _ => Err(tool_err(
+            "gate",
+            format!(
+                "Stale or incomplete macro at {}. Keep it for comparison and select empty scratch for a new candidate.",
+                out.display()
+            ),
+        )),
+    }
+}
+
 /// The grains of the macro that the vet chose, from this run's textures or the masters folder.
-fn quartz(ctx: &Ctx) -> Result<Quartz> {
+fn quartz(ctx: &Ctx, store: Option<&Path>) -> Result<Quartz> {
     let name = format!("{}_base{SAND_BASE}.png", SAND[SAND_PICK].name);
     let made = ctx.paths.scratch.join(MASTERS_SUB).join("textures").join(&name);
-    let master = crate::lane::masters_dir(MASTERS_SUB).map(|d| d.join("comfyui").join(&name));
-    let path = [Some(made), master.ok()]
-        .into_iter()
-        .flatten()
-        .find(|p| p.is_file())
-        .ok_or_else(|| tool_err("comfyui", format!("{name} is missing: `--only sand_macro` makes it")))?;
-    Quartz::read(&img::load(&path)?)
-        .ok_or_else(|| tool_err("comfyui", format!("{name} is not a square picture full of sand")))
+    let master = store.map(|d| d.join("comfyui").join(&name));
+    let bytes = macro_input(&made, master.as_deref())?;
+    // Decode the bytes that were compared. Reopening a path could pick up a later run.
+    let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+        .map_err(|error| crate::error::image_err(Path::new(&name), error))?
+        .into_rgba32f();
+    let sand = Img {
+        w: rgba.width() as usize,
+        h: rgba.height() as usize,
+        c: 4,
+        data: rgba.into_raw(),
+    };
+    Quartz::read(&sand).ok_or_else(|| tool_err("comfyui", format!("{name} is not a square picture full of sand")))
+}
+
+/// A scratch copy must agree with the chosen master before it can supply either sheet.
+fn macro_input(made: &Path, master: Option<&Path>) -> Result<Vec<u8>> {
+    if let Some(bytes) = regular_bytes(made)? {
+        if let Some(archive) = master {
+            matches_existing(archive, &bytes)?;
+        }
+        return Ok(bytes);
+    }
+    if let Some(archive) = master {
+        if let Some(bytes) = regular_bytes(archive)? {
+            return Ok(bytes);
+        }
+    }
+    Err(tool_err(
+        "comfyui",
+        format!("{} is missing: `--only sand_macro` makes it", file_name(made)),
+    ))
+}
+
+fn regular_bytes(path: &Path) -> Result<Option<Vec<u8>>> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => std::fs::read(path).map(Some).map_err(|e| io_err(path, e)),
+        Ok(_) => Err(tool_err("gate", format!("{} is not a regular file", path.display()))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(io_err(path, e)),
+    }
+}
+
+/// Reuse exact copies, including when the output and masters folders coincide.
+/// Only absent files may be created. Two good stills can conceal a change in
+/// the order of the grains, and a matching table does not identify a sheet.
+fn matches_existing(path: &Path, candidate: &[u8]) -> Result<bool> {
+    let Some(previous) = regular_bytes(path)? else {
+        return Ok(false);
+    };
+    if previous != candidate {
+        let first = previous
+            .iter()
+            .zip(candidate)
+            .position(|(a, b)| a != b)
+            .unwrap_or(previous.len().min(candidate.len()));
+        return Err(tool_err(
+            "gate",
+            format!(
+                "{} differs at byte {first} (zero-based, {} existing bytes, {} candidate bytes). \
+                 Use separate empty output and masters folders for a study.",
+                path.display(),
+                previous.len(),
+                candidate.len(),
+            ),
+        ));
+    }
+    Ok(true)
+}
+
+/// A late arrival must never cause a truncate. Report a partial write, leaving
+/// it available for inspection instead of removing somebody else's file.
+fn save_missing(path: &Path, data: &[u8]) -> Result<()> {
+    use std::io::Write as _;
+    let mut file = std::fs::File::create_new(path).map_err(|e| io_err(path, e))?;
+    file.write_all(data)
+        .and_then(|()| file.flush())
+        .map_err(|e| io_err(path, e))
+}
+
+/// Each grain's index fixes both ends of its flight. Check the table before
+/// building either sheet, including when this host uses different float maths.
+fn check_flight_table(out: &Path, masters: Option<&Path>, candidate: &[u8]) -> Result<()> {
+    if let Some(dir) = masters {
+        // The recipe only writes the runtime table. An archived master, if present,
+        // is evidence for this same set and must also agree.
+        matches_existing(&dir.join("grains.bin"), candidate)?;
+    }
+    let path = out.join("grains.bin");
+    if !matches_existing(&path, candidate)? {
+        // An empty checkout can point at a live masters folder.
+        for dir in std::iter::once(out).chain(masters) {
+            for view in &VIEWS {
+                let sheet = dir.join(format!("sand_{}.png", view.name));
+                match std::fs::symlink_metadata(&sheet) {
+                    Ok(_) => return Err(tool_err("gate", format!(
+                        "Missing {} beside an existing sand sheet at {}. Restore the original table or use empty output and masters folders.",
+                        path.display(), sheet.display()
+                    ))),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(io_err(&sheet, e)),
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Preflight every destination before writing the first sheet. Recheck on
+/// creation so that two paths to the same directory only write each file once.
+fn save_sand(out: &Path, masters: Option<&Path>, table: &[u8], sheets: &[(String, Vec<u8>)]) -> Result<()> {
+    check_flight_table(out, masters, table)?;
+    let mut set = vec![(out.join("grains.bin"), table)];
+    for dir in std::iter::once(out).chain(masters) {
+        for (name, data) in sheets {
+            set.push((dir.join(name), data.as_slice()));
+        }
+    }
+    preserve_set(&set)?;
+    check_flight_table(out, masters, table)
+}
+
+/// Validate the entire set before creating any missing file. Recheck absent
+/// leaves on use for aliases, then read back every member before reporting success.
+/// If interrupted, an incomplete set remains available for inspection.
+fn preserve_set(set: &[(PathBuf, &[u8])]) -> Result<()> {
+    let mut pending = Vec::new();
+    for (path, data) in set {
+        if !matches_existing(path, data)? {
+            pending.push((path, data));
+        }
+    }
+    for (path, data) in pending {
+        if !matches_existing(path, data)? {
+            save_missing(path, data)?;
+        }
+    }
+    verify_set(set)
+}
+
+fn verify_set(set: &[(PathBuf, &[u8])]) -> Result<()> {
+    for (path, data) in set {
+        if !matches_existing(path, data)? {
+            return Err(tool_err("gate", format!("{} is missing on readback", path.display())));
+        }
+    }
+    Ok(())
 }
 
 /// Settles the sand of every figure; writes the flying grains' places and a sheet for each view,
 /// with a copy in the masters folder. Returns the ledger rows. It needs no card.
-fn sand_figures(ctx: &Ctx, out_dir: &Path) -> Result<Vec<String>> {
-    let quartz = quartz(ctx)?;
+fn sand_figures(ctx: &Ctx, out_dir: &Path, masters: Option<&Path>) -> Result<Vec<String>> {
+    let quartz = quartz(ctx, masters)?;
     let figures: Vec<_> = (0..sand::MODES.len()).map(sand::figure).collect();
     let name = "grains.bin";
-    let bytes = img::write_file(&out_dir.join(name), &sand::grains_file(&figures))?;
+    let table = sand::grains_file(&figures);
+    check_flight_table(out_dir, masters, &table)?;
+    let bytes = table.len();
     let mut rows = vec![format!(
         "| `{name}` | where {n} grains of each figure lie on the unit disc | {f} figures x {n} | {kb} KB | the recipe's own solver (`sand.rs`: free-plate modes, I. Grabec's random walk) | own work | the grains that fly at a gear change |",
         n = sand::POOL,
         f = figures.len(),
         kb = bytes / 1024,
     )];
-    let masters = crate::lane::masters_dir(MASTERS_SUB).ok();
+    let mut sheets = Vec::new();
     for v in &VIEWS {
         let sheet = sand::sheet(v, &figures, SMOKE[1], &quartz);
         let name = format!("sand_{}.png", v.name);
-        let path = out_dir.join(&name);
-        let bytes = img::save_png(&sheet, &path, false, true)?;
-        if let Some(d) = &masters {
-            let dst = d.join(&name);
-            std::fs::copy(&path, &dst).map_err(|e| io_err(&dst, e))?;
-            println!("    master {}", dst.display());
-        }
+        let png = img::optimize_png(&img::encode_png(&sheet, false, true)?);
+        let bytes = png.len();
         rows.push(format!(
             "| `{name}` | the settled sand of every figure at 1:1, white with the light in the alpha | {w}x{h} | {kb} KB | ComfyUI and the recipe's own solver: grains 2 px across, heaped into ridges, each with the face of a grain of `{study}` (SDXL base and refiner, seed {seed}) | CreativeML Open RAIL++-M | the sand on the plate, tinted by the cluster |",
             study = SAND[SAND_PICK].name,
@@ -413,6 +600,13 @@ fn sand_figures(ctx: &Ctx, out_dir: &Path) -> Result<Vec<String>> {
             h = sheet.h,
             kb = bytes / 1024,
         ));
+        sheets.push((name, png));
+    }
+    save_sand(out_dir, masters, &table, &sheets)?;
+    if let Some(d) = masters {
+        for (name, _) in &sheets {
+            println!("    master {}", d.join(name).display());
+        }
     }
     Ok(rows)
 }
@@ -424,11 +618,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let mut rows: Vec<String> = Vec::new();
-    sand_macros(ctx)?;
+    let store = sand_store(ctx.paths.masters.as_deref())?;
+    sand_macros(ctx, store.as_deref())?;
     if ctx.only.as_deref().is_some_and(|o| o.contains("sand_macro")) {
         return Ok(());
     }
-    rows.extend(sand_figures(ctx, &out_dir)?);
+    rows.extend(sand_figures(ctx, &out_dir, store.as_deref())?);
     if ctx.only.as_deref().is_some_and(|o| o.contains("sand_figures")) {
         return Ok(());
     }
@@ -1042,6 +1237,199 @@ fn file_name(p: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stale_or_partial_cache_never_replaces_an_aliased_macro() {
+        let dir = std::env::temp_dir().join(format!("forge-cymatic-alias-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let master = dir.join("master.png");
+        let scratch = dir.join("scratch.png");
+        let fp = dir.join("scratch.fp");
+        let hit = || cached_macro(&scratch, &fp, "v2");
+        assert!(!hit().unwrap());
+        std::fs::write(&master, b"kept").unwrap();
+        std::fs::hard_link(&master, &scratch).unwrap();
+        assert!(hit().is_err());
+        std::fs::write(&fp, b"v1").unwrap();
+        assert!(hit().is_err());
+        assert!(preserve_set(&[(scratch.clone(), b"new"), (fp.clone(), b"v2")]).is_err());
+        assert_eq!(std::fs::read(&master).unwrap(), b"kept");
+        assert_eq!(std::fs::read(&fp).unwrap(), b"v1");
+        assert!(cached_macro(&scratch, &fp, "v1").unwrap());
+        std::fs::remove_file(&scratch).unwrap();
+        assert!(hit().is_err());
+        std::fs::remove_file(fp).unwrap();
+        std::fs::remove_file(master).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn cached_quartz_must_agree_with_the_archive() {
+        let dir = std::env::temp_dir().join(format!("forge-cymatic-quartz-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let scratch = dir.join("scratch.png");
+        let master = dir.join("master.png");
+        let input = || macro_input(&scratch, Some(&master));
+        assert!(input().is_err());
+        std::fs::write(&master, b"vet").unwrap();
+        assert_eq!(input().unwrap(), b"vet");
+        std::fs::write(&scratch, b"new").unwrap();
+        assert!(input().is_err());
+        assert_eq!(std::fs::read(&master).unwrap(), b"vet");
+        std::fs::write(&scratch, b"vet").unwrap();
+        assert_eq!(input().unwrap(), b"vet");
+        std::fs::remove_file(&master).unwrap();
+        assert_eq!(input().unwrap(), b"vet");
+        assert_eq!(macro_input(&scratch, None).unwrap(), b"vet");
+        std::fs::create_dir(&master).unwrap();
+        assert!(input().is_err());
+        std::fs::remove_dir(master).unwrap();
+        std::fs::remove_file(scratch).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn macro_copy_preflights_the_last_member_and_reads_back_the_first() {
+        let dir = std::env::temp_dir().join(format!("forge-cymatic-pair-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let a = dir.join("a.png");
+        let b = dir.join("b.png");
+        let set = [(a.clone(), b"first".as_slice()), (b.clone(), b"second".as_slice())];
+        std::fs::write(&b, b"old").unwrap();
+        assert!(preserve_set(&set).is_err());
+        assert!(!a.exists());
+        assert_eq!(std::fs::read(&b).unwrap(), b"old");
+        std::fs::remove_file(&b).unwrap();
+        preserve_set(&set).unwrap();
+        verify_set(&set).unwrap();
+        std::fs::write(&a, b"other").unwrap();
+        assert!(verify_set(&set).is_err());
+        std::fs::remove_file(&a).unwrap();
+        assert!(verify_set(&set).is_err());
+        std::fs::remove_file(b).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn an_explicit_store_cannot_disappear_or_change_dashes() {
+        let dir = std::env::temp_dir();
+        let wrong = dir.join("different-dashboard");
+        assert_eq!(check_store(None, false, None).unwrap(), None);
+        assert!(check_store(None, true, None).is_err());
+        assert!(check_store(Some(&dir), false, None).is_err());
+        assert!(check_store(Some(&dir), false, Some(wrong.clone())).is_err());
+        assert_eq!(check_store(Some(&dir), false, Some(dir.clone())).unwrap(), Some(dir));
+    }
+
+    #[test]
+    fn an_archived_table_is_checked_but_never_written() {
+        let root = std::env::temp_dir().join(format!("forge-cymatic-archive-{}", std::process::id()));
+        let masters = root.join("masters");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::create_dir(&masters).unwrap();
+        let old = masters.join("grains.bin");
+        std::fs::write(&old, b"hold").unwrap();
+        let sheet = [("sand_hood.png".to_owned(), b"hood".to_vec())];
+        assert!(save_sand(&root, Some(&masters), b"new", &sheet).is_err());
+        assert!(!root.join("grains.bin").exists());
+        assert!(!root.join("sand_hood.png").exists());
+        assert!(!masters.join("sand_hood.png").exists());
+        assert_eq!(std::fs::read(&old).unwrap(), b"hold");
+        std::fs::remove_file(&old).unwrap();
+        save_sand(&root, Some(&masters), b"hold", &sheet).unwrap();
+        assert!(!old.exists());
+        assert!(save_missing(&root.join("grains.bin"), b"late").is_err());
+        assert_eq!(std::fs::read(root.join("grains.bin")).unwrap(), b"hold");
+        for file in [
+            root.join("grains.bin"),
+            root.join("sand_hood.png"),
+            masters.join("sand_hood.png"),
+        ] {
+            std::fs::remove_file(file).unwrap();
+        }
+        std::fs::remove_dir(masters).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn the_flight_table_must_match_in_length_and_byte_order() {
+        let dir = std::env::temp_dir().join(format!("forge-cymatic-flight-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("grains.bin");
+        let mut grains = vec![[0.1, 0.0]; sand::POOL];
+        grains[0] = [0.0, 0.0];
+        let original = sand::grains_file(&[grains]);
+        for _ in 0..2 {
+            save_sand(&dir, None, &original, &[]).unwrap();
+        }
+        let mut reordered = original.clone();
+        reordered[8..16].rotate_left(4);
+        let error = check_flight_table(&dir, None, &reordered).unwrap_err().to_string();
+        assert!(error.contains("byte 8 "), "{error}");
+        let short = &original[..original.len() - 1];
+        assert!(check_flight_table(&dir, None, short).is_err());
+        let mut long = original.clone();
+        long.push(0);
+        assert!(check_flight_table(&dir, None, &long).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_table_protects_both_local_and_master_sheets() {
+        let dir = std::env::temp_dir().join(format!("forge-cymatic-sheets-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let masters = dir.join("masters");
+        std::fs::create_dir(&masters).unwrap();
+        for root in [&dir, &masters] {
+            for name in ["sand_cockpit.png", "sand_hood.png"] {
+                let sheet = root.join(name);
+                std::fs::write(&sheet, b"keep").unwrap();
+                let error = check_flight_table(&dir, Some(&masters), b"candidate").unwrap_err();
+                assert!(error.to_string().contains(name));
+                assert!(!dir.join("grains.bin").exists());
+                assert_eq!(std::fs::read(&sheet).unwrap(), b"keep");
+                std::fs::remove_file(sheet).unwrap();
+            }
+        }
+        std::fs::remove_dir(masters).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn a_matching_table_does_not_identify_the_master_sheets() {
+        let dir = std::env::temp_dir().join(format!("forge-cymatic-pair-{}", std::process::id()));
+        let masters = dir.join("masters");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::create_dir(&masters).unwrap();
+        let table = dir.join("grains.bin");
+        let pair = [
+            ("sand_cockpit.png".to_owned(), b"cockpit".to_vec()),
+            ("sand_hood.png".to_owned(), b"hood".to_vec()),
+        ];
+        std::fs::write(&table, b"same").unwrap();
+        let other = masters.join(&pair[1].0);
+        std::fs::write(&other, b"preserve").unwrap();
+        check_flight_table(&dir, Some(&masters), b"same").unwrap();
+        let error = save_sand(&dir, Some(&masters), b"same", &pair).unwrap_err().to_string();
+        assert!(error.contains("sand_hood.png"));
+        assert_eq!(std::fs::read(&other).unwrap(), b"preserve");
+        assert!(!masters.join(&pair[0].0).exists());
+        assert!(pair.iter().all(|(name, _)| !dir.join(name).exists()));
+        std::fs::remove_file(&other).unwrap();
+        std::fs::remove_dir(masters).unwrap();
+        for _ in 0..2 {
+            save_sand(&dir, Some(&dir), b"same", &pair).unwrap();
+        }
+        for (name, data) in pair {
+            let path = dir.join(name);
+            assert_eq!(std::fs::read(&path).unwrap(), data);
+            std::fs::remove_file(path).unwrap();
+        }
+        std::fs::remove_file(table).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn the_sand_candidates_are_distinct_greyscale_and_never_a_figure() {

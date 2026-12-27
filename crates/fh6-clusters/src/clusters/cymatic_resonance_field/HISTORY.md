@@ -84,3 +84,9 @@ In the first join, a sharp patch remained on the near wall on key 1. At the stro
 The original sheets cleared six of the twenty median checks at the glance. Resolved the depth of the visible grains and their reflections separately. Gave the last two modes more settled grains and room at the ends of their bars. The first 2,400 positions per mode and the flight table are unchanged. A narrower tint transition overlapped at the hood angle. Six intervals of 0.02 R now keep the edges apart.
 
 The local recipe reproduced both test sheets byte for byte. At 8,700 rpm the private preview cleared twenty of twenty with its lowest median at 8,439 rpm. The margin of 0.040 on the hood needs checking on release. The old diagnostic labelled neutral supplied gear zero, which shows reverse. The measurements use fourth gear. The revised diagnostic separates neutral and reverse. All 34 recipe tests, 47 dash tests and 19 dashboard gates passed locally with clean Clippy on both crates. No runtime assets submitted.
+
+### 27 December 2026 · Protect the settled sand and its flight table
+
+On `7b2a3ed1`, the tracked 96,008-byte table matches the recovered table from `4449d23e` (SHA-256 `633f258c27a52a09308d449079a8f6a344d99726339dd1fb3f5f46470be9c257`). A fresh comparison using the approved macro B produced `c15c30712f61d24482beadbd327c889cff93973bb9d7bb6b3f637462a6017827`. The first divergence and the hood K8 shortfall are recorded in [TASK](TASK.md). The earlier report of identical indexed positions needs its original December 23 inputs for comparison.
+
+The Forge recipe checks existing sheets, table, macro and scratch pair before writing the respective set. It reads created files back. All 42 scoped Forge tests passed on the cloud CPU. No runtime art, table, shared ledger or light balance changed. #290 remains open.

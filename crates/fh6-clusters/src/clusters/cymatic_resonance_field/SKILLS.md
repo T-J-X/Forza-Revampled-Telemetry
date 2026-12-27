@@ -19,7 +19,7 @@ The second set finished on 23 December at 02:12 UTC. Its 14 runtime files includ
 
 After the shared lettering merge test the right-hand cell at 0, 74, 118 and 152. Keep the midpoint of the final digit fixed when the other digits change. The unit uses the driver's speed setting. For the logo on the preview use the kit's own TJX image and verify the hood actually loads its current metal plate.
 
-Recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`; the current recipe is on the branch. Cycles, 192 samples, tilted orthographic camera (`Frame::ortho_tilt`) at 2 px per 4K px, 16-bit masters. The parts stand in the order of their layers, the lowest first; 1 px is 0.50 mm.
+Recipe [cymatic_resonance_field.rs](../../../../../tools/asset-forge/src/recipes/cymatic_resonance_field.rs). Cycles, 192 samples, tilted orthographic camera (`Frame::ortho_tilt`) at 2 px per 4K px, 16-bit masters. The parts stand in the order of their layers, the lowest first; 1 px is 0.50 mm.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -91,6 +91,15 @@ cargo run --release -p preview-export -- --cluster CymaticResonanceField --out D
 cargo run --release -p visual-review -- probe <plate.png> --straight --region X,Y,W,H
 cargo run --release -p visual-review -- flash <render folder>\CymaticResonanceField\held_sequence --frames 45-71
 ```
+
+## Isolated sheet comparison
+
+The two full Forge commands above are historical production routes. Keep them away from the working checkout during qualification. For the CPU check run `cargo test --locked -p asset-forge cymatic_resonance_field` and `cargo build --locked --release -p asset-forge` in the build lane. Add `--offline` with a populated Cargo cache.
+
+1. Use one writer in a new private directory outside any checkout. Give it a separate, absolute `FH6_MASTERS_DIR` under that scratch directory. Put a verified copy of seed 280202 at `$FH6_MASTERS_DIR/cymatic_resonance_field/comfyui/cymatic_resonance_field_sand_macro_b_base1024.png`. SHA-256 must be `59fc6c8ab42c033fab7c13b2897f3c1941a03991d39ea0784e951676cd75ab3c`. A matching recipe fingerprint alone proves no image identity.
+2. From that directory run the absolute release binary with `--masters cymatic_resonance_field build --set cymatic_resonance_field --only sand_figures`. This comparison uses the existing macro without launching ComfyUI or Blender. Record SHA-256 for both sheets in both output roots and for the flight table under `assets/clusters/cymatic_resonance_field/`.
+3. In a second isolated run prefill that output folder with a copy of the signed table. Expect a mismatch at offset 620 for these inputs. Check every existing file before and after. Keep both sets for diagnosis. Use stable, separate paths with no links to originals. The guard checks selected files before creating missing ones. A late write error can leave partial new output. Review it in place and start the next trial in a fresh folder.
+4. Keep the December 23 intake and balance settings with the scene records. The signed rig uses 2× at 192 samples. The recovered 5×, 320-sample job adds an Edges pass. Verify an unchanged join against all three keys in each view before using either set for a new study.
 
 ## Checking the assembled lip
 

@@ -2,6 +2,13 @@
 
 ## Now
 
+- Source qualification on 27 December 2026, Psychedelic. Work from `main` at `7b2a3ed1` on `codex/qualify-cymatic-resonance-field-7b2a3ed1`. PR 57 is historical. Issue #290 retains the findings of #106. Owner signing, Asset check and visual review remain open.
+- Board r1.3 keeps its R0 and macro B keeps its separate approval. The signed checkout contains `grains.bin` and no production plate or sand PNGs in the cluster folder. Keep the fallback. The recipe guard passed 42 scoped tests.
+- Preserve the signed table. A clean sheet build changes 7,849 of 24,000 indexed positions, including 1,411 at K8. The difference starts at byte 620, counting from zero. Do not pair the resulting sheets with a different flight table for production.
+- A private comparison with the signed table and recovered hardware gave **2.947749:1** on the hood at K8, −10°, fourth gear, 8,439 rpm on the 8,700 rpm car. The required median is 3:1. Keep this diagnostic and the earlier 3.040 straight result separate until the original inputs and sampling coordinates match.
+
+## December 23 handover
+
 - Stage on 23 December. The joined glass on 3c006dea clears the upper-left light check in both views. The four engine ranges were rendered from the release tools. The new settled figures passed all twenty median checks in a private preview and await release verification. All original plates, lamp passes, sheets, flight table and ledger remain in the intake archive.
 - Merged 61c273fc at 36669969 without conflicts in the dash. Applied the kit's final-digit spacing and lowercase unit. All 47 focused tests, the 19 dashboard gates and Clippy passed locally. No runtime image is staged.
 - On the branch, not on `main`: the ring's four states as on board r1.2 (the jewel at the seam strobes, the ring holds at half its light), the settled sand as files out of the recipe, the sand macro, the plate recipe that renders lamp by lamp. `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
@@ -17,7 +24,7 @@
 
 ## Next action
 
-Rebuild the two sand sheets with the release recipe. Compare the sheets and grain table to the tested files and repeat the glance check. Check the assembled dashboard with limits of 8,700, 9,000, 12,100 and 18,000 rpm. Keep the revised type in the board and engine comparisons. Use neutral 11 for N and zero for reverse when showing 4, 8, N, R and 10. Prepare the photo and film comparisons for Asset check before staging runtime images.
+Recover the December 23 intake ledger, the preview's `sand_cockpit.png`, `sand_hood.png`, matching `grains.bin` digest and crest and flank coordinates. Verify that the lapped and black lamp passes reproduce the measured plate keys before adjusting any lights. Follow [the isolated sheet comparison](SKILLS.md#isolated-sheet-comparison). Repeat all twenty medians at straight and at both signs of 10° and 20°. Check the assembled dashboard with limits of 8,700, 9,000, 12,100 and 18,000 rpm. Keep the revised type in the board and engine comparisons. Use neutral 11 for N and zero for reverse when showing 4, 8, N, R and 10. Prepare the photo and film comparisons for Asset check before staging runtime images.
 
 ### The items
 
