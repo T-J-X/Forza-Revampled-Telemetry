@@ -3,7 +3,7 @@
 ## Now
 
 - Stage: merged, rework
-- On `main` since `fbbd50af` (2026-11-30, PR 19). The car-aware shift and limiter (`79bd5baf`) followed on 2026-12-16 with `08a41d8d`, PR 141. No rework branch exists.
+- On `main` since `fbbd50af` (2026-11-30, PR 19). The car-aware shift and limiter (`79bd5baf`) followed on 2026-12-16 with `08a41d8d`, PR 141. The 26 December source study is on `codex/qualify-valkyrie-lmp1-7b2a3ed1`.
 - Passed at the merge: the six-lead panel of 2026-11-30. Since then the design sign-off of 2026-12-01 answered no (issue 95, 49 confirmed findings).
 - The car-aware change was merged on 2026-12-16 with no board, no R0 and no panel. Lead · Design's R0 followed on 2026-12-22 and passed. The panel is still owed: item 1.
 - The limiter has a look of its own since 2026-12-22: eight lights red and steady, a white core in the two over the gear. It passed R0 as a drawing and is built on `claude/limiter-look-strip` (PR 231). Its frames, item 1 and new goldens come before it merges.
@@ -12,6 +12,13 @@
 - Its chat, "Build ValkyrieLmp1 dash", is in `Finished`, idle since 2026-11-30. The merged dash keeps running until its rework merges.
 - Needs: research, then Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
 - These pages were rewritten on 2026-12-21 from `9cdcf267`. The old ones are in `D:\FH6\dashes\valkyrie_lmp1\archive\pages_2026-12-21\`.
+
+## 26 December 2026 · Source study for #95
+
+- Owner for this checkpoint is the cloud Hypercar lane. The signed control is `7b2a3ed1`. This is a test-only study for board v4.
+- [Research pass seven](RESEARCH.md) records the measured sweep and material shortfall. All seven named source images were checked privately at native dimensions. Equal-height and 4× comparisons exist. The original browser captures and local review record in item 2 still need checking.
+- The two non-drawing studies below passed 21 scoped tests with `cargo test --locked --offline -p fh6-clusters --lib valkyrie_lmp1`. The independent arithmetic check found a minimum 44.89 px label chord against 42.92 px required across integer scale tops 4 to 24. This checks spacing only. Verify real ink and numeral availability on the board.
+- Next, retain the two prior R0 decisions, compare the new 270° board against P1 and R2, and resolve the existing design questions. The compact study follows the separate sequence in the [shared rules](../AGENTS.md). No panel, asset approval, GPU timing or game verification is recorded by this study.
 
 ## Next action
 
@@ -76,10 +83,10 @@ Done when: TC, ABS and the tyre fields were compared with the game on a real lap
 ## While you wait
 
 - Start `POSTS.md` in the dash's folder on `D:`. It did not exist on 2026-12-22, and without it neither Lead · Design nor Asset check takes a request.
-- Write `counter.rs` without a `Painter`: sweep, numeral step, pointer angle, red zone, first lit rpm. Write its tests for 4,500, 8,700, 11,100 and 20,000 rpm; they run in the build slot of item 5.
-- Write `lights.rs`: the ten centres from S1 and the five pairs, with `common::shift::LimiterLamps` on the two over the gear. Write a test that its box with the glow is at most 42 px and that every other light holds.
+- `counter.rs` tests the sweep, numeral step, pointer angle, red zone and first lit rpm without a `Painter`. Repeat the 4,500, 8,700, 11,100 and 20,000 rpm checks in the build slot of item 5.
+- `lights.rs` checks the ten centres from S1, the five pairs and `common::shift::LimiterLamps` on the two over the gear. It checks the 42 px limit including glow and verifies that the other lights hold.
 - Write the recipe parts that hang on no question: the frame, the screen, the plate with its scoop.
-- Write a seventh pass in `RESEARCH.md`: P1 to P3, toggles where the fifth pass says rotaries, the yoke's real 2.60:1 (1400 x 538 in `mod.rs`; F27), the slip limit 1.0. Measure on P1 and P3 what is still open: a toggle, the side bars, the slant of the figures.
+- Pass seven of `RESEARCH.md` covers P1 to P3, the toggles, the 1400 × 538 yoke (F27) and the slip limit of 1.0. Check the side bars, toggle and slant on the board.
 - Sort the 49 findings of issue 95 into three lists: gone with board v4, for the code, to answer. The closing review needs that table.
 
 ## Open questions

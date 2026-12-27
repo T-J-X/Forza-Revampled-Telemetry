@@ -188,3 +188,24 @@ What separates Valkyrie: the counter is the screen (gear inside it, not in a bea
 ## The limiter's look, 22 Dec (RL21)
 
 No source shows what the wheel's lights do on the limiter. The look is ours: eight lights turn the alarm red and hold, and a white core flashes in the two over the gear, so that the shift and the limiter are two different pictures in a still (rev-limiter spec RL4; Lead · Design, 2026-12-22 14:24 UTC).
+
+## Seventh pass, 26 Dec 2026 · Customer wheel and board v4
+
+Use the source names and links in [AGENTS.md](AGENTS.md). These are measurements of the published photographs in their own pixels. No photograph is a runtime texture. The replica sources give proportions and behaviour to check against the customer car.
+
+**Counter.** On P1 I marked the centres of figures 1 through 12, and on R2 the centres of 0 through 12. For each trial sweep I fitted a translated ellipse to their positions, with the middle mark at the top and equal angular steps before projection. The residual is the root mean square distance to the marked centres in the original image. This fit allows for an oblique view. It does not remove lens distortion.
+
+| Source | Best sweep | RMS at best fit | RMS at 270° | RMS at 240° |
+|---|---:|---:|---:|---:|
+| P1 customer car | 270.97° | 0.65 px | 0.66 px | 4.23 px |
+| R2 replica | 268.31° | 3.18 px | 3.38 px | 17.27 px |
+
+These measurements support 270° for the board. Angles in the study run clockwise from 135° to 405°, with zero degrees pointing right. The specified central gear departure stays distinct from the customer's layout. On the 12,000 scale one thousand takes 22.5°. At a learned cut of 11,100 the tip reaches 384.75°, even with a higher packet maximum. The first light starts at idle. Recalculate the warning from the car's shift point to its learned cut, independently of the printed labels. Test the final label on odd ends and supply the glyphs beyond 20 before wiring a new scale.
+
+**Panel and controls.** P1 and R1 show an unlit smoked arch. S1 supports ten lights grouped as a single, eight at regular pitch and another single. S2 gives the order on the replica only. Its percentages are unsuitable as evidence of shift points in the car. Keep the five pairs outside in and let the existing driver decide when to light them. On P1 the right toggle occupies a 58 × 63 px box at (1192, 638), against a centre-screen height of 231 px. Use toggles in place of the rotaries proposed in pass five. At x = 963 and 1120 two-pixel vertical samples pass 20 local brightness peaks each, over y = 497–614 and 524–653 respectively. This is evidence of a repeated side pattern. Neither the number of physical LEDs nor their signals can be read from those peaks.
+
+**Type and finish.** The outer strokes of the N lean 7.6–8.6° on P1 and 11.0–12.6° on P3 in camera space. The ranges reflect three thresholds per photo. Keep the 8° drawing for comparison until the screen is seen square on. The yoke bounds in `mod.rs` span x −700 to 700 and y −300 to 238, or 1400 × 538 (2.60:1, F27). The replica's overall width and height describe a different outline.
+
+On P2, the ratio of the 95th percentile to median linear luminance is 4.20, 3.98 and 10.41 in the three carbon samples at (709, 497, 88, 72), (1040, 594, 131, 65) and (785, 750, 77, 44). The signed 4K cruise control at `7b2a3ed1` measures 1.22 and 1.24 at (1274, 1676, 115, 72) and (2451, 1676, 115, 63). Coordinates give left, top, width and height. The current shoulders miss the 4× target. Inspect the highlight on a real crease and keep the upper luminance bound at the next material check.
+
+**Pedals and slip.** The ±0.15 suggestion in pass four is superseded. [Race Dash](../../../../../docs/design/families/race-dash.md) and `common::race` set the normalised slip limit at 1.0. Check rear slip with throttle above 20% for TC and front slip with brake above 20% for ABS. The signed dash still derives these lamps from other signals. Keep them labelled as derived and retain the lap check. No test here establishes a game's intervention state.

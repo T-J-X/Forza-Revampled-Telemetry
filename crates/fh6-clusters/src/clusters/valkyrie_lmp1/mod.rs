@@ -1372,6 +1372,12 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(ValkyrieLmp1::new(setup))
 }
 
+// Board v4 measurements. No drawing changes until the rework has passed R0.
+#[cfg(test)]
+mod counter;
+#[cfg(test)]
+mod lights;
+
 #[cfg(test)]
 mod tests {
     use super::*;
