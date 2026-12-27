@@ -57,3 +57,17 @@ Commit `3b630388`: `lines.rs` bends each ring once through the petal on top and 
 
 ### 2026-12-22 · Asset check withdraws its PASS on the dusk plate
 Line A12: the sky is mottled where the 1024 px base has a smooth gradient. The cause is asset-forge's masked seam pass (PR 194), not this recipe. The plate and the studio are made again once PR 194 is on `main`; until then the code goes on with the current map.
+
+### 2026-12-27 · Speed pieces and signed cockpit controls
+
+On `codex/qualify-vision-petals-7b2a3ed1` from `7b2a3ed1`, `cargo test --config profile.test.package.fh6-clusters.codegen-units=219 -p fh6-clusters --locked --offline --lib vision_petals` passed all 29. The independently reviewed test-only study (SHA-256 prefix `94447f6b`) compares speed pieces with literal glyphs for five readings in MPH and KM/H. It leaves the runtime and art intact.
+
+The signed 4K CPU reference set (manifest `0e2fde98`, exporter `b15b87d8`) shows 118 mph in cruise and 152 at the limiter. The old 88 case remains a separate regression control. The two units MPH and G miss the glance threshold. The idle speed and G keys reach 1.0. Beyond the envelope plus 40 px, held shift has 13,632 nonzero RGB pixels and held limiter 10,816. The two supplied limiter crowns are both lit. No N7 claim follows from that pair.
+
+The seven re-exported v3.2 sheets support a check of N5. N6 already has bounce coverage. Keep the original v3.1 flower and v3.2 limiter rulings, N1’s separate uncoated lenses, the A12 withdrawal, and the outstanding findings of closed issue 111 under issue 290. No new board, asset pass or visual acceptance.
+
+### 2026-12-27 · N7 opposite phases on the signed control
+
+The same `7b2a3ed1` exporter (`b15b87d8`) on CPU llvmpipe with the white pearl logo produced both 4K sets (manifest prefixes `0e2fde98` and `aa5a1e0b`). The second run added `--frames 63` to the cluster stills with layers. At 8,680 of 8,700 rpm in fifth the held crown switched from median Y 1.0 to 0.0183. The two first-run limiter views had both shown the bright phase.
+
+The full-frame RGB difference above 12 of 255 spans 40 × 24 on black, with 17 pixels below the original probe. A second changed strip lies at the top of the petal. In the cockpit the strip spans 44 × 3 px and the entire change spans 44 × 26. Keep N7 open under issue 290. The rule is one changing piece at most 42 px including its glow. Do not crop away the second region. No source, art or threshold changed for this comparison.
