@@ -1748,21 +1748,6 @@ fn render_chunk(data: &[u8], index: u32, wght: Option<f32>, upm: f32, chars: &[c
 }
 
 fn render_one(face: &ttf_parser::Face<'_>, upm: f32, ch: char) -> Option<Rendered> {
-    render_one_with(face, upm, ch, OverlapMode::Union)
-}
-
-/// How [`render_one_with`] treats a glyph whose contours overlap.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum OverlapMode {
-    /// Union the contours first ([`crate::glyph_union`]); the texel repair if that fails.
-    Union,
-    /// Only the texel repair ([`crate::glyph_overlap::repair`]), as before 2026-12-01. The
-    /// before half of the review images.
-    #[cfg_attr(not(test), allow(dead_code))]
-    RepairOnly,
-}
-
-fn render_one_with(face: &ttf_parser::Face<'_>, upm: f32, ch: char, overlap_mode: OverlapMode) -> Option<Rendered> {
     let gid = face.glyph_index(ch)?;
     let advance = f32::from(face.glyph_hor_advance(gid).unwrap_or(0)) / upm;
     let empty = Rendered {
@@ -1801,32 +1786,21 @@ fn render_one_with(face: &ttf_parser::Face<'_>, upm: f32, ch: char, overlap_mode
     if shape.contours.is_empty() {
         return Some(empty);
     }
-    // Overlapping contours (kept by many variable fonts) leave edges inside the filled glyph,
-    // which `fdsm` (no overlap support) reads as edges: cracks and creases inside the strokes.
-    // Such a glyph is generated from the union of its contours; when the union is degenerate
-    // the original contours are kept and their cracked texels repaired from the true outline.
-    // A glyph without overlaps takes neither path, so its field is unchanged.
-    let outline = crate::glyph_overlap::Outline::of(face, gid, |x, y| {
-        (
-            (f64::from(x) - x_min) * scale + range,
-            (y_max - f64::from(y)) * scale + range,
-        )
-    });
-    let overlap = outline.has_overlap();
-    let merged = if overlap && overlap_mode == OverlapMode::Union {
-        crate::glyph_union::union(&shape)
-    } else {
-        None
-    };
-    let repair = overlap && merged.is_none();
-    let shape = merged.unwrap_or(shape);
     let colored = Shape::edge_coloring_simple(shape, 0.03, 0x5EED_F46B);
     let prepared = colored.prepare();
     let mut img = image::Rgba32FImage::new(w, h);
     generate_mtsdf(&prepared, range, &mut img);
     correct_error_mtsdf(&mut img, &colored, &prepared, range, &ErrorCorrectionConfig::default());
     correct_sign_mtsdf(&mut img, &prepared, FillRule::Nonzero);
-    if repair {
+    // Overlapping contours (kept by many variable fonts) leave edges inside the filled glyph,
+    // which read as hairline cracks: repair those texels from the true outline.
+    let outline = crate::glyph_overlap::Outline::of(face, gid, |x, y| {
+        (
+            (f64::from(x) - x_min) * scale + range,
+            (y_max - f64::from(y)) * scale + range,
+        )
+    });
+    if outline.has_overlap() {
         crate::glyph_overlap::repair(&outline, &mut img, w, h, range);
     }
     let rgba: Vec<u8> = img
@@ -2023,7 +1997,7 @@ mod tests {
         face.set_variation(Tag::from_bytes(b"wght"), weight);
         let upm = f32::from(face.units_per_em());
         let gid = face.glyph_index(ch).unwrap();
-        let r = render_one_with(&face, upm, ch, mode).unwrap();
+        let r = render_one(&face, upm, ch).unwrap();
         // The same transform as `render_one`.
         let bbox = face.glyph_bounding_box(gid).unwrap();
         let scale = f64::from(ATLAS_EM / upm);

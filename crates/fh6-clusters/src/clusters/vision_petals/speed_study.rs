@@ -46,7 +46,13 @@ fn every_speed_digit_is_drawn_and_centred_inside_the_dome() {
             speed_unit,
             ..AppConfig::default()
         };
-        let layout = placement::layout(ClusterTheme::VisionPetals, &config, &tokens, View::Cockpit, (3840, 2160));
+        let layout = placement::layout(
+            ClusterTheme::VisionPetals,
+            &config,
+            &tokens,
+            View::Cockpit,
+            (3840, 2160),
+        );
         // Include the original regression inputs and both current cruise and limiter readings.
         for (value, text) in [(8, "8"), (88, "88"), (288, "288"), (118, "118"), (152, "152")] {
             let packet = FH6TelemetryData {
