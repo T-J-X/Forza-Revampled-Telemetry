@@ -1728,6 +1728,7 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_core::shift_sim::SimCar;
 
     const G: &Geom = &COCKPIT;
 
@@ -1857,7 +1858,14 @@ mod tests {
 
     #[test]
     fn a_high_revving_cars_wing_numerals_never_touch() {
-        for (idle, max) in [(800.0, 8000.0), (1000.0, 18_000.0), (900.0, 12_500.0), (700.0, 4500.0)] {
+        let ev = SimCar::EV_SINGLE;
+        for (idle, max) in [
+            (800.0, 8000.0),
+            (1000.0, 18_000.0),
+            (900.0, 12_500.0),
+            (700.0, 4500.0),
+            (ev.idle_rpm, ev.engine_max_rpm),
+        ] {
             let step = G.numeral_step(idle, max);
             let (first, last) = numeral_range(idle, max);
             let xs: Vec<(i64, f32)> = (first..=last)
@@ -1865,6 +1873,13 @@ mod tests {
                 .filter_map(|n| G.numeral_at(n, idle, max).map(|x| (n, x)))
                 .collect();
             assert!(!xs.is_empty(), "{max} rpm car: at least one numeral");
+            if (idle, max) == (ev.idle_rpm, ev.engine_max_rpm) {
+                // F30: zero idle must not add a zero label or thin the scale to a single mark.
+                assert_eq!((first, last), (1, 16));
+                assert!(xs.iter().map(|&(n, _)| n).eq([5, 10, 15]), "{xs:?}");
+                assert_eq!(G.numeral_at(last, idle, max), Some(G.ribbon_out));
+                assert!(G.numeral_at(last + 1, idle, max).is_none());
+            }
             for w in xs.windows(2) {
                 let digits = |n: i64| if n >= 10 { 2.0 } else { 1.0 };
                 let need = (digits(w[0].0) + digits(w[1].0)) * 0.5 * NUMERAL_ADVANCE * NUMERAL_CAP;
@@ -1879,6 +1894,125 @@ mod tests {
             G.numeral_step(1000.0, 18_000.0) > 1,
             "an 18 000 rpm car thins its numerals"
         );
+    }
+
+    #[test]
+    fn a_4500_rpm_shift_follows_the_drivers_setting_and_leaves_room_for_the_limiter() {
+        use fh6_core::shift_learn::{CarRevs, RevOverrides, ShiftSource};
+        use fh6_core::{AppConfig, FH6TelemetryData};
+        use fh6_kit::SignalSmoother;
+
+        // The profile gives a 5000 rpm cut. The packet maximum remains 600 rpm higher.
+        let car = SimCar::DISPLAY_GAP.retuned(-2400.0);
+        let revs = CarRevs {
+            car_ordinal: car.ordinal,
+            overrides: RevOverrides {
+                gear_count: Some(car.gears),
+                limiter_rpm: Some(car.cut_rpm),
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        let config = AppConfig {
+            shift_point_pct: Some(0.90),
+            ..AppConfig::default()
+        };
+        let tokens = Tokens::default();
+        let pal = Palette::family(&tokens, "liquidGlass");
+        let mut smoother = SignalSmoother::new();
+        let mut strip = Strip::new();
+        let dt = 1.0 / 60.0;
+        // Cross the shift point both ways, then pass the kit's 98.5% limiter entry and lift.
+        for (rpm, shift_lamps, limiting) in [
+            (4499.0, 0, false),
+            (4500.0, PODS, false),
+            (4380.0, PODS, false),
+            (4379.0, 0, false),
+            (4924.0, PODS, false),
+            (4925.0, 0, true),
+            (5000.0, 0, true),
+            (4379.0, 0, false),
+        ] {
+            let data = FH6TelemetryData {
+                is_race_on: 1,
+                car_ordinal: car.ordinal,
+                gear: 2,
+                engine_idle_rpm: car.idle_rpm,
+                engine_max_rpm: car.engine_max_rpm,
+                current_engine_rpm: rpm,
+                ..FH6TelemetryData::default()
+            };
+            let sig = smoother.update_with_revs(&data, &config, &tokens, &revs, dt);
+            assert_eq!((sig.max_rpm, sig.limiter_rpm, sig.shift_rpm), (5600.0, 5000.0, 4500.0));
+            assert_eq!(sig.shift_source, ShiftSource::Manual);
+            assert!(!sig.top_gear && !sig.no_shift_cue);
+            assert_eq!(sig.on_limiter, limiting, "{rpm} rpm");
+            strip.update(&sig, &pal, tokens.rev_stages.hysteresis_rpm, dt, LimiterStyle::Steady);
+            assert_eq!(strip.limiter.held(), limiting, "{rpm} rpm");
+            let lit = (0..PODS).filter(|&i| strip.light(i, &pal) == Some(pal.shift_lamp()));
+            assert_eq!(lit.count(), shift_lamps, "{rpm} rpm");
+        }
+    }
+
+    #[test]
+    fn a_single_speed_ev_shows_the_full_rev_span_and_only_the_limiter_cue() {
+        use fh6_core::shift_learn::{CarRevs, RevOverrides};
+        use fh6_core::{AppConfig, FH6TelemetryData};
+        use fh6_kit::SignalSmoother;
+
+        // Same synthetic motor and one-speed profile as dash_gates. Cross a driver's 90% shift
+        // point before the limiter, then lift far enough to end the hold.
+        let ev = SimCar::EV_SINGLE;
+        let revs = CarRevs {
+            car_ordinal: ev.ordinal,
+            overrides: RevOverrides {
+                gear_count: Some(ev.gears),
+                no_shift_cue: true,
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        let config = AppConfig {
+            shift_point_pct: Some(0.90),
+            ..AppConfig::default()
+        };
+        let tokens = Tokens::default();
+        let pal = Palette::family(&tokens, "liquidGlass");
+        let mut smoother = SignalSmoother::new();
+        let mut strip = Strip::new();
+        let dt = 1.0 / 60.0;
+        for (rpm, share) in [
+            (0.0, 0.0),
+            (8000.0, 0.5),
+            (15_000.0, 0.9375),
+            (ev.cut_rpm, 1.0),
+            (8000.0, 0.5),
+        ] {
+            let data = FH6TelemetryData {
+                is_race_on: 1,
+                car_ordinal: ev.ordinal,
+                gear: 1,
+                engine_idle_rpm: ev.idle_rpm,
+                engine_max_rpm: ev.engine_max_rpm,
+                current_engine_rpm: rpm,
+                ..FH6TelemetryData::default()
+            };
+            let sig = smoother.update_with_revs(&data, &config, &tokens, &revs, dt);
+            assert!(sig.top_gear && sig.no_shift_cue);
+            assert_eq!(sig.shift_rpm, 14_400.0);
+            assert_eq!(rev_fraction(&sig, sig.rpm), share, "{rpm} rpm");
+            assert_eq!(sig.on_limiter, rpm == ev.cut_rpm, "{rpm} rpm");
+            strip.update(&sig, &pal, 120.0, dt, LimiterStyle::Steady);
+            if sig.on_limiter {
+                assert_eq!(strip.limiter.light(), 1.0);
+                assert!(strip.light(0, &pal).is_some());
+                assert_eq!(strip.light(0, &pal), strip.limiter.red(&pal));
+            } else {
+                assert_eq!(sig.rpm >= sig.shift_rpm, rpm == 15_000.0);
+                assert_eq!(strip.limiter.light(), 0.0);
+                assert!((0..PODS).all(|i| strip.light(i, &pal).is_none()), "{rpm} rpm");
+            }
+        }
     }
 
     #[test]

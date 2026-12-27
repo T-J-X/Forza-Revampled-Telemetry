@@ -74,3 +74,15 @@ Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\VisionSpatialGl
 
 ### 2026-12-22 · Modern lettering
 Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). One family, Outfit: the gear at 600 with cap 200, the speed at 500 with cap 92, the scale at 500 and the words at 600, in lower case (mph, rpm ×1000). The scale of a car that revs past 10,000 shows both digits (it said 2 for 12). Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit). A new gear stands whole on its first frame: no slide, no growth.
+
+### 2026-12-26 · EV scale and limiter checks for #98 F30
+
+On `codex/qualify-vision-spatial-glass-7b2a3ed1` from `7b2a3ed17bd0dea6d0adc4d1c1d36061eab7819e`, only the tests in `mod.rs` changed. The wing spacing test now includes `SimCar::EV_SINGLE`. With zero idle and a 16,000 rpm limit the visible labels are 5, 10 and 15. A second test feeds simulated first-gear packets through `SignalSmoother` and the strip. At 15,000 rpm the motor has crossed the driver's 90% shift point and the lamps stay dark. At 16,000 the limiter lights. Lifting to 8,000 clears it.
+
+`cargo test -p fh6-clusters --locked --offline --lib vision_spatial_glass -- --nocapture` passed all 17 matching tests on Linux. The tested `mod.rs` SHA256 begins `a513e5ac08fe`. No game telemetry, artwork, runtime code or goldens changed. The car-aware revs R0 remains in scope for its change panel. The visual gate in #290 remains open.
+
+### 2026-12-27 · A 4,500 rpm shift and an exact EV setting for #98
+
+On the same branch and base, `mod.rs` (SHA-256 `c0a6d7237b0e` prefix) now checks a 90% setting against a 5,000 rpm cut even though the packet maximum is 5,600. The shared driver lights the shift at 4,500, holds through 4,380, releases at 4,379 and enters the limiter at 4,925. The EV case also checks 14,400 rpm against its 16,000 rpm limit with no shift cue.
+
+`cargo test -p fh6-clusters --locked --offline --lib vision_spatial_glass -- --nocapture` passed all 18 matching tests on Linux. Only test code changed. These are synthetic signals through the existing blade, before board v6. The board, EV picture and visual findings in #290 still need review.

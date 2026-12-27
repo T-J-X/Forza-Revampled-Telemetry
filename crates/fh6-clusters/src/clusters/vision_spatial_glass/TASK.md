@@ -6,7 +6,8 @@
 - On `main` since 2026-11-30 (`28a8a7d`). The car-aware revs landed on 2026-12-16 (`433af4cb`, merged in `08a41d8d`): the shift is steady and only the limiter strobes. No golden moved. That change passed Lead · Design's R0 on 2026-12-22. Its change panel is still owed and also covers the limiter's look below.
 - Shared changes of 2026-12-22 to `mod.rs` here: PR 177 lets the blade's pods follow the driver's choice, Strobe, Breath or Steady; PR 183 holds the limiter's look for 0.5 s (`sig.limiter_held`); `claude/limiter-look-strip` (PR 231) gives the limiter its own look and the shift a paler colour. The strip, the tunnel's lines and the rev bars turn red and hold, and a white light flashes in the middle pod. Board v6 follows the ruling of 2026-12-22, 06:51 UTC. Take `main` into the rework branch before any work on `Strip`.
 - The design sign-off board said no on 2026-12-01, with 33 confirmed findings (issue 98). Lead · Design said no to the rev limiter as merged, on R1, R2, R3, R6 and R8.
-- No rework branch, no pull request, no board v6, no `POSTS.md` and no mailbox exist (checked on 2026-12-22). The dash's chat was last active on 2026-12-09.
+- Source qualification on 2026-12-27 uses `codex/qualify-vision-spatial-glass-7b2a3ed1` from `7b2a3ed1`. The original #98 closed on consolidation. Its findings still need visual review under #290. Board v6 still needs R0. The December 22 check found no `POSTS.md` or mailbox.
+- All 18 scoped tests passed. F30 now covers a zero-idle EV with a 14,400 rpm setting and a car that shifts at 4,500 rpm with a 5,000 rpm cut. The EV still needs a visual check.
 - The causes of the stripes behind the gear (F5), the pane's even outline, the grey in its middle (F21, by calculation) and the flat wings are found, on the renders of 2026-12-01 and in `mod.rs`: "Who you are" in [AGENTS.md](AGENTS.md) and the notes under the Blender plan in [SKILLS.md](SKILLS.md). No extra render is needed for them.
 - GPU 0.418 ms p50 and 0.437 ms p99 (renders of 2026-12-01); the dash's own CPU 0.040 ms (live bench, 2026-11-30).
 - Needs: Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
@@ -18,21 +19,21 @@ Draw sheet A of board v6, the held shift and the limiter, in Penpot over `D:\FH6
 
 ## Left, in order
 
-### 1. Board v6, all of it in one round
+### 1. Board v6, full size in one round
 Lane: Penpot, a review
 
 | Sheet | Shows | Passes when |
 |---|---|---|
 | A. Rev limiter | rest, build-up, held shift and limiter at 1:1 and as squints; the shift point at 0.80, 0.90 and 1.00 of the OSD; no blade | RL1 to RL22; ring 15 alone has the shift colour; shift and limiter differ in a still in all three limiter styles; no pods; the wing track shows the shift zone at 0.18 or less |
 | B. Depth | the drift state at -1 g and at +1 g, laid over each other | rings, wings, pane and puck each move by their own amount; horizon and puck's line lean the same way; wing tips and ring 15 no longer meet |
-| C. Reading | one rpm scale, its steps growing from 25 px at the pane to 47 px at the tip; labels at 28 px cap; the idle 0 centred; a clear zone for the logo, crossed by no ring; the corner diagonals gone, or with data | MPH, the rpm label and the logo at 4.5:1 (today 1.9 to 2.7:1), with the contrast table on the sheet; the Porsche logo or the name TJX readable |
+| C. Reading | One rpm scale with steps growing from 25 px at the pane to 47 px at the tip, labels at 28 px cap and the idle 0 centred. Keep rings clear of the logo. Remove the corner diagonals unless they carry data. | MPH, the rpm label and the logo reach 4.5:1 (today 1.9 to 2.7:1). Show the contrast table on the sheet. TJX’s white pearl logo (`assets/logos/own/tjx_dial.png`) must read at 1:1, including on the red palette. |
 | D. Glass | pane, wing and puck at 1:1 and 3x beside film still `06-white-ceramic-G05692.png`: solid core, a puck that hides what is behind it, and the pane three times: straight sides, sides with a bow of 18 px, sides with a bow of 8 px. The bow has its yes, and so has the lower even base of the family's horizon ring in this dash's own studio map; draw both beside the straight pane. A visionOS window is the model: the bow may be felt in the light, never seen as a bulge. Lead · Design chooses there by eye (Lead · Design, 2026-12-22, no. 134) | no side of the pane has one brightness from corner to corner |
 | E. Compact | the 1200 x 540 box over the GT-R and the Subaru at 1:1; gear cap at least 168 px, speed at least 84 px and Saira 500 or heavier (the thin one failed at 3.8:1) | gear at 7:1 and speed at 4.5:1 at the GT-R's scale |
 
 New on sheet A: the gear carries a steady sign on the limiter, at 3:1 at the glance (RL20 as changed on 2026-12-22), and the ends of the rev bars may rest in a bounce as a needle may (RL13, the notes on needles) (Lead · Design, 2026-12-22 21:34, on the frames of PR 231). Older, on every frame of `main` too: beside each pod lies a dark blue patch with a straight upper edge (cockpit crop, y about 325). Sheet B shows the ground there without it. **The last build-up, the shift and the limiter stand on this board once more in the palette of a red brand,** the Porsche one, because the game gives `primary` the car's own colour (Lead · Design, 2026-12-22 22:55). No ring line runs through the small rev scales, the bead at the bottom says what it shows or goes, and the captions grow (the blind reader and the change panel of PR 231, 2026-12-22).
 
 Section 6.3 of the rev-limiter spec keeps the blade's cells and strobes them as one bar. The rulings of 2026-12-16 and 2026-12-22 are newer and win.
-Done when: one R0 request holds all five sheets, and Lead · Design says yes to each.
+Lead · Design must approve A–D together at R0. Keep sheet E for its own board and R0 after the full-size merge, as specified by the [shared compact-layout rule](../AGENTS.md).
 - Done: no
 
 ### 2. Cabin plate, then the studio
@@ -43,7 +44,7 @@ Done when: the plate has no lettering, emblem or screen at 3x, and the plate and
 
 ### 3. Code
 Lane: none
-`depth.rs` first: one eye offset, one horizon and one tilt, from which each ring, wing end, numeral and streak takes its place. Then the drawing in `mod.rs`: the blade out, ring 15 with the driver's limiter style, the solid cores, the pane's sides as sheet D decided, the one scale, the compact layout, roughness 0.02 on the `clear` glass.
+`depth.rs` first: one eye offset, one horizon and one tilt, from which each ring, wing end, numeral and streak takes its place. Then the drawing in `mod.rs`: the blade out, ring 15 with the driver's limiter style, the solid cores, the pane's sides as sheet D decided, the one scale, roughness 0.02 on the `clear` glass. The compact layout follows its separate review in sheet E.
 Done when: board v6 is in `mod.rs`, and tests cover the slab shift at 45 degrees, a car whose shift is at 4,500 rpm, an EV (F30), ring 15 alone in the shift colour at every OSD shift point, a still that differs between shift and limiter in all three styles, a ring that always moves less than the one behind it, a horizon and a puck's line of one sign at -1 g and +1 g, and a hop that stays off with reduced flash; GitHub's `check` is green on the head.
 - Done: no
 
