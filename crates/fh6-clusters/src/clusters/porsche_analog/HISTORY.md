@@ -49,3 +49,9 @@ Branch `claude/limiter-style` (Project Lead's ruling of 2026-12-22 06:35 UTC). T
 
 ### 2026-12-22 · Modern lettering
 Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Albert Sans instead of Barlow Semi Condensed: 700 on the dials, 800 for the gear, 600 for the speed and the words. Units are written hp, psi, g and mph. "1/min × 1000" is set without extra spacing, 4 px higher, clear of the 2 and the 0, and the plus beside the gear is 19 px (was 24) so that it stays as small as before. The speed's cap is 58 (was 66), so that "408" keeps 6 px from the 280 beside it. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit). A new gear stands whole on its first frame: no slide, no growth.
+
+### 2026-12-27 · Axial section and isolated inputs
+
+From signed `7b2a3ed1` on `codex/qualify-porsche-analog-7b2a3ed1`. The private E study closes the floor under the tube and corrects 17,664 inward-facing front facets. Blender reopened the packed scene with 12 meshes, 29,430 faces, four lights and three packed images. The [registration and seam checks](RESEARCH.md#axial-section-and-photo-registration) leave bar 0, the moving edge and the side fields open.
+
+The library passed 65 scoped tests. Forge passed five scoped tests and the separate export. All proposed modules are test-only. No plate, type choice, driver view or visual acceptance is implied. The 2026-12-01 rejection still applies under #290.

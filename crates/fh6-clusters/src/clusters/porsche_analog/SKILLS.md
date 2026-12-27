@@ -15,7 +15,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-The still parts in layer order, from the floor to the glass. Radii are R2's, measured on 2026-12-22, then ours in px at R 232; `DIRECTION.md` sections 3 and 8 hold the rest. None is rendered. The four side tubes repeat the rings at their own radii (`DIRECTION.md` 2.4). This dial is one metal and five blacks, so what tells the parts apart is finish: keep each real finish, lower the exposure by 3 stops, stand four large soft lights round the cluster (`Light::soft`), and render all still parts of a layer in one scene at their true heights.
+The still parts in layer order, from the floor to the glass. Radii are R2's, measured on 2026-12-22, then ours in px at R 232; `DIRECTION.md` sections 3 and 8 hold the rest. A private axial section has been rendered at one key. The table records the production plate plan. The four side tubes repeat the rings at their own radii (`DIRECTION.md` 2.4). This dial is one metal and five blacks, so what tells the parts apart is finish: keep each real finish, lower the exposure by 3 stops, stand four large soft lights round the cluster (`Light::soft`), and render all still parts of a layer in one scene at their true heights.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -61,10 +61,23 @@ The still parts in layer order, from the floor to the glass. Radii are R2's, mea
 - `porsche_analog_tach_lightpipes.blend` in the study folder: lenses cut into the ring. It is a light test, not the look: there the lit blocks sit on top of the ring.
 - Not again: the dial grain master (seed 70701). The direction drops it for the wrong material and a visible seam (8.3).
 
+## Reproduce the R1 section
+
+Use the branch under [TASK.md](TASK.md) and run from the root in the build lane. The scoped library tests exercise the proposed inputs. The Forge exporter is opt-in and emits a scene description to stdout.
+
+```
+cargo test --locked -p fh6-clusters --lib porsche_analog
+cargo test --locked -p asset-forge porsche_analog
+cargo test --locked -p asset-forge porsche_analog::board_r1::export_section -- --ignored --nocapture
+```
+
+Extract only the single JSON object with 12 parts, one rig and `out` set to `.`. Keep it as `hero_pa_r1_section.json` in a new private study directory. Use the matching Forge binary there. Check first with `asset-forge --lane local hero-scene hero_pa_r1_section.json section --level normal --check`. For an authorised render, take the lane and run the same command without `--check`. Record the backend, studio and exact source hashes. A local lane name alone says nothing about the device.
+
+The CPU study used Blender 5.3.0, Cycles and OpenImageDenoise, seed 0, 48 samples at 960 × 960 and exposure −1.5. Inspect the graded 480 × 480 view at 100%. Measure on the raw 16-bit Standard image before grading. The section uses the rig in [board_r1.rs](../../../../../tools/asset-forge/src/recipes/porsche_analog/board_r1.rs). Keep it separate from the full plate plan above.
+
 ## Commands
 
 ```
-cargo test -p fh6-clusters porsche_analog
 cargo test -p fh6-clusters --test dash_gates
 cargo run --release -p asset-forge -- --masters porsche_analog build --set porsche_analog
 cargo run --release -p preview-export -- --cluster PorscheAnalog --out D:\FH6\dashes\porsche_analog\renders\<date>_<label>
@@ -76,6 +89,6 @@ cargo run --release -p visual-review -- unwrap <R2 or our dial crop> --center <x
 
 - No shared tube with a separate floor and mouth. This dash would be the first to build one; HakosukaS20 and SkylineR34Mfd have deep wells too.
 - No kit paint that blends two sprites without lifting their edges (asked for in `HANDOVER.md`).
-- No wide, bold, plain grotesque for dial figures among the 103 font files in the repo. No new font comes: item 1 of [TASK.md](TASK.md) names the three faces to compare.
-- No tool that measures the figures of a photo (width, cap, ink) and ranks our fonts by them.
+- No wide, bold, plain grotesque for dial figures among the bundled dashboard fonts. No new font comes: item 1 of [TASK.md](TASK.md) names the three faces to compare.
+- The [type comparison](RESEARCH.md) covers three treatments. The face still needs a design decision beside R2 at one size.
 - No needle in the kit with a clear pin or a lit tail (`Shape::needle` is one taper). The ghost trail belongs to `NeedleDial` alone and leaves separate blades, not a filled fan.

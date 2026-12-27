@@ -44,9 +44,16 @@
 //! and smoothed G from `Signals`, and power and boost from the packet. Nothing is synthesised.
 //! The small digital readouts (power, boost, G) refresh at a few hertz with hysteresis, as a
 //! car's display does (`readout.rs`).
+// Rework R1 logic only. Keep the signed drawing and its configuration untouched.
+#[cfg(test)]
+mod finishes;
+#[cfg(test)]
+mod geom;
 mod hardware;
 mod readout;
 mod scale;
+#[cfg(test)]
+mod shift;
 mod tubes;
 
 use crate::common::hero_gear::HeroGear;
