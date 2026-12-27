@@ -78,3 +78,13 @@ Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\TeslaAdas\`, Pe
 Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). The speed and the small figures are Noto Sans at 550, the weight measured on the photo. The units keep their capitals, as on the real screen, one step heavier (600) for the glance. Numbers stand by the ink of their digits, so 118 is one figure and no longer 1 1 8, and only the last digit has a fixed cell: counting moves nothing (`Figures::Set` in the kit). A new gear stands whole on its first frame: no slide, no growth.
 ### 2026-12-23 · TJX's own logo in the cockpit is held to 0.50 of its light
 With TJX's own logo (PR 281, the menu's chat). Over the game's dash blocker it stood a fifth lighter than on the plain pictures (6.1:1 at the glance, level with the G, rpm and hp figures); `Geom::own_logo` holds it to 5.0:1 there. The hood view has no blocker behind it and keeps the light it had (Lead · Design, 23 December 2026, 01:23 UTC). A car's logo did not change.
+
+### 2026-12-27 · Rev line tested before the board
+
+On `codex/qualify-tesla-adas-7b2a3ed1` from `7b2a3ed1`, `mod.rs` loads `revline.rs` for tests only. The first run passed 24 tests. Independent review distinguished the 9,000 rpm control from the review car's 8,700 rpm cut. The revised TeslaAdas library run passed 26 of 26, including six rev-line tests. The tests replayed `review::sequence_frame` from 0 through 50 at 60 Hz.
+
+- With shift at 8,439, frame 42 lands in fourth at 8,600 and remains on the limiter. Frame 43 at 7,510 releases it. Frames 44 and 45 both give 0.732193 fill, rising to 0.768157 on frame 50. At the separate 9,000 cut, 8,600 is below limiter entry.
+- In a continuous cut, changing to top drops the gate without restarting the flash. The line stays full and the dots keep one fifth of their light in the dark half. The tests also cover Breath, Steady, the half-second bounce hold and 120 rpm shift hysteresis.
+- Synthetic cuts of 4,500, 7,000, 9,000, 12,100 and 16,000 rpm include a one-gear EV with shift set to 14,400 rpm. Top gear and explicit suppression hide the approach and retain the limiter.
+
+The study draws nothing. The December R0 covers the car-aware revs only. The replacement line still needs the board, motion evidence and change panel. The findings from #103 remain under #290.

@@ -40,6 +40,8 @@
 //! glow beside each wheel; the lap data → Track Mode's lap timer, which replaces the card's
 //! label while a race runs. The traffic is a seeded ambient simulation:
 //! the game sends nothing about other cars.
+#[cfg(test)]
+mod revline;
 mod scene;
 
 use crate::common::gball::{GBall, RINGS_G};
