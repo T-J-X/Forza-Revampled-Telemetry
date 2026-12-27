@@ -2,6 +2,8 @@
 
 You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work runs as threads: one thread per phase, and one per dash. The pinned Project Lead chat runs the program with its staff and the orchestrators (AGENTS.md rule 18), and `program/orchestrators/README.md` says who owns what and where a question goes (AGENTS.md rule 18). The coordinator starts each dash thread, and a thread merges its own work into `main` once its closing review and the merge gate pass (AGENTS.md rule 16). Each thread reviews and signs off its own work (AGENTS.md rule 12); TJX's own words win when TJX answers. This page is everything a new chat needs before touching the repo.
 
+**Joining a dashboard task in Codex Cloud?** Start with the [dashboard queue and handoff](program/orchestrators/README.md#cloud-dashboard-qualification) and [available tools](SKILLS.md#cloud-dashboard-tools). Follow that scope and owner handoff in place of the desktop build, seat, commit, push and merge steps below.
+
 ## 1. What we are building
 **The overlay:**
 - The widest and most beautiful set of 4K instrument clusters for Forza Horizon 6, mainly for **cockpit view**: classic analog, modern digital (GT7 standard, but 2027), out-of-this-world sci-fi, fluid animation, and a Tesla-style ADAS view with live traffic.

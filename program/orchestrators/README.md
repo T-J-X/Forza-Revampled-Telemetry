@@ -1,5 +1,42 @@
 # Who runs what
 
+## Cloud dashboard qualification
+
+The source is the latest verified owner-signed `origin/main`. The 2026-12-27 audit used `7b2a3ed17bd0dea6d0adc4d1c1d36061eab7819e`. Recheck the remote and any review ref before editing. [#290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290) carries **18 open visual decisions**. Follow the linked original findings even when their issues are closed. [#94](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/94) is parked type research. For this cloud assignment the scope and handoff below supersede the desktop build, seat, commit, push and merge instructions. The dated roster records the desktop workflow.
+
+### Pick up one dashboard
+
+1. Find its category and folder in the [74-row catalogue](../phases/07-cluster-factory/CATALOG.md#build-order). The category orchestrator owns unassigned work in that category. The coordinator names one builder for one bounded task, checks existing worktrees and records the owner, base, branch, review ref if any, next evidence and blocker in that folder’s `TASK.md`. Use the catalogue for routing. Its build marks and auto-chain describe the desktop process. Only the coordinator reconciles shared status. Cloud builders update their own task and history.
+2. Read the [shared rules](../../crates/fh6-clusters/src/clusters/AGENTS.md), the folder’s `AGENTS.md`, `SKILLS.md`, `TASK.md`, recent `HISTORY.md` and any `DEVELOPMENT.md`, including under `development/`. Check the latest ruling, accepted board, original masters and rejections before using an older task list. Protected studies stay inactive. Preserve asset paths and previous approvals. Append evidence and open decisions to the existing history.
+3. Use one isolated worktree per independent task. Reuse its branch if already active. For new work use `codex/qualify-<dash>-<short-base>`. Compare to the signed base, never revive a retired PR branch or promote a recovery tree wholesale. Check [tools and dependencies](../../SKILLS.md#cloud-dashboard-tools) first. Keep Trial 11, OSD, FOV, the shared renderer, game installation and the desktop completely separate. No rented compute or remote GPU.
+
+### Next checks in issue order
+
+| Original findings | Bounded evidence before advancing |
+|---|---|
+| #95–98 | Check Valkyrie’s scale and lamp pairs, Porsche’s R2 angles and surface section, Liquid Glass’s one-rod states and Vision Spatial Glass’s depth and shift limits. Preserve the board and photo gates. |
+| #99–103 | Test the Superscreen wall map, confirm GT7 Hood’s strip timing, register Bosch’s outline, measure RetroCyber’s dormant moulding and verify Tesla’s source views. No rejected plate promotion. |
+| #104–108 | Keep DriftGlass dormant pending its film comparison. Check Skyline’s bow clearance and Cymatic’s paired sand masters. VernierLoupe stays paused. The withdrawn AMG ONE v7 proposal stays out. |
+| #109–112 | Check Faraday’s plate against its reference, Supersport’s bend and type clearance, VisionPetals’ motion and compact fit, and the two limiter phases against Kinetic Liquid Metal’s shift. |
+
+### Check and hand off
+
+From the repository root, record `git ls-remote origin refs/heads/main`, `git rev-parse HEAD`, `git worktree list`, `rustc -Vv` and `cargo metadata --locked --offline --no-deps --format-version 1`. The last command checks manifests. A locked build proves whether the dependency cache is complete. Example for an already provisioned cloud worker, in an available build slot, with the actual module name substituted:
+
+```text
+cargo test --locked --offline -p fh6-clusters --lib porsche_analog
+cargo test --locked --offline -p asset-forge porsche_analog
+cargo test --locked --offline -p fh6-clusters --test dash_gates --test review_panel_gate
+cargo clippy --locked --offline -p fh6-clusters --lib --tests -- -D warnings
+git diff --cached --check
+```
+
+Verify the named tests actually ran. Describe any isolated test wiring for inactive source. Keep full-resolution controls, both held states, the 960 × 540 glance and required motion, flash and performance checks with their exact inputs. Follow [the acceptance checklist](../phases/07-cluster-factory/CLUSTER_PROMPT.md) for the relevant stage. Windows, hardware timing, approved goldens, R0, Asset check and the [six independent leads and checker](../../.claude/skills/fh6-visual-review/references/panel.md) remain distinct gates. Record missing evidence as open. Use bounded workers when slots are limited and reserve the final panel for the same final head.
+
+For each independently reviewed increment, stage explicit paths only. Record parent, target branch, `git write-tree`, the full-index binary-safe source diff, checks, provenance, blockers and SHA-256 digests. Replay the patch against the parent in a clean index and compare trees. Send the private packet to the owner’s signing workflow. No owner commit, push, merge, branch deletion or deployment from this cloud lane. Continue independent work while signing is pending. If the parent moved, reconcile overlapping paths, retest affected changes and issue a new exact tree before signing.
+
+## Desktop roster and history
+
 How the program runs since 2026-12-01: the pinned Project manager chat, its three assistants, the orchestrators, the coordinator and the design sign-off board. AGENTS.md rule 18 points here. The chats live in the Claude desktop app on the PC, and their status files are on the FH6 drive under `D:\FH6\orchestrators\` (`docs/storage.md`). The chats and their jobs were checked against their transcripts on 2026-12-08. `REWORK.md` records TJX's ask from the cloud chat, which has not reached them yet.
 
 > **2026-12-21: nine helper chats were closed,** each finished or replaced (TJX: "all other open chats to be closed if not needed"; AGENTS.md rule 13):
