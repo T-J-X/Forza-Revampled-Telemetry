@@ -150,22 +150,52 @@ fn closed(handover: &str) -> bool {
     section(handover, |title| title.starts_with("closing review")).is_some()
 }
 
+/// Only real Markdown prose is evidence. Fenced examples can contain headings or reviewer names
+/// without recording an actual review. Track matching backtick/tilde fences (including longer
+/// fences and up to three leading spaces), and omit their entire bodies from the gate.
+fn prose_lines(handover: &str) -> impl Iterator<Item = &str> {
+    let mut fence: Option<(u8, usize)> = None;
+    handover.lines().filter(move |line| {
+        let trimmed = line.trim_start_matches(' ');
+        if line.len() - trimmed.len() <= 3 {
+            if let Some(marker) = trimmed.as_bytes().first().copied().filter(|&c| c == b'`' || c == b'~') {
+                let width = trimmed.bytes().take_while(|&c| c == marker).count();
+                let rest = &trimmed[width..];
+                if let Some((open, required)) = fence {
+                    if marker == open && width >= required && rest.trim().is_empty() {
+                        fence = None;
+                    }
+                    return false;
+                }
+                if width >= 3 && (marker != b'`' || !rest.contains('`')) {
+                    fence = Some((marker, width));
+                    return false;
+                }
+            }
+        }
+        fence.is_none()
+    })
+}
+
 /// The text of the first section at heading level 2 or 3 whose lower-case title `wanted`
 /// accepts, up to the next heading of the same or a higher level. `wanted` sees every heading
 /// title at level 2 or 3 in order until it accepts one.
 fn section(handover: &str, mut wanted: impl FnMut(&str) -> bool) -> Option<String> {
-    let mut lines = handover.lines();
+    let mut lines = prose_lines(handover);
     let level = loop {
         let line = lines.next()?.trim_end();
         let hashes = line.chars().take_while(|&c| c == '#').count();
-        if (2..=3).contains(&hashes) && wanted(&line[hashes..].trim_start().to_ascii_lowercase()) {
+        if (2..=3).contains(&hashes)
+            && line[hashes..].starts_with([' ', '\t'])
+            && wanted(&line[hashes..].trim_start().to_ascii_lowercase())
+        {
             break hashes;
         }
     };
     let mut section = String::new();
     for line in lines {
         let hashes = line.chars().take_while(|&c| c == '#').count();
-        if (1..=level).contains(&hashes) && line[hashes..].starts_with(' ') {
+        if (1..=level).contains(&hashes) && line[hashes..].starts_with([' ', '\t']) {
             break;
         }
         section.push_str(line);
@@ -345,4 +375,37 @@ fn only_the_closing_panel_counts() {
         assert!(PANEL.iter().all(|who| names(&section, who)), "{title:?}");
         assert!(!section.contains("none"));
     }
+}
+
+#[test]
+fn fenced_examples_are_not_closing_reviews_or_panels() {
+    let roster = "Design director, HMI, scout, TA, Rust, QA; checker.\n";
+    assert!(!closed(&format!("```markdown\n## Closing review\n{roster}```\n")));
+    for fence in ["```", "~~~"] {
+        let doc = format!("## Closing review\nDone.\n{fence}markdown\n## Review panel\n{roster}{fence}\n");
+        assert!(panel_section(&doc).is_none(), "fenced example counted as panel");
+    }
+}
+
+#[test]
+fn pseudo_heading_is_not_a_panel_receipt() {
+    let doc = "## Closing review\nDone.\n##Review panel\nDesign director, HMI, scout, TA, Rust, QA; checker.\n";
+    assert!(panel_section(doc).is_none(), "a heading needs the Markdown separator");
+}
+
+#[test]
+fn a_longer_fence_preserves_the_actual_final_panel() {
+    let roster = "Design director, HMI, scout, TA, Rust, QA; checker.\n";
+    // The short inner fence does not close the outer fence; its fake later close is not a review.
+    let valid = format!("## Closing review\n## Review panel\n{roster}   ````markdown\n```\n## Closing review (example)\n````\n## Next\n");
+    let actual = panel_section(&valid).expect("real panel before fenced example");
+    assert!(PANEL.iter().all(|who| names(&actual, who)));
+    assert!(!actual.contains("example"));
+}
+
+#[test]
+fn fenced_reviewer_names_do_not_establish_a_roster() {
+    let empty =
+        "## Closing review\n## Review panel\n```\nDesign director, HMI, scout, TA, Rust, QA; checker.\n```\n## Next\n";
+    assert!(panel_section(empty).is_some_and(|s| s.trim().is_empty()));
 }
