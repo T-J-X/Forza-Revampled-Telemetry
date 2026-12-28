@@ -10,16 +10,19 @@ It must still read as a dash. The quality audit of 2026-12-01 found speed and G 
 ## Dashes, families and the leading director
 All eight are `concept` targets. Design Council 3C (sci-fi, retro, synthwave and abstract; the panel's `hmi-design-director` wears the 3C hat for psychedelic) leads every one.
 
+
+Open a dashboard name for its task. Follow the [cloud workflow](../../../../orchestrators/README.md#cloud-dashboard-qualification) and check the current source before acting on older instructions. The desktop assignments below are historical.
+
 | Build # | Dash | Family | Figure (model) |
 |---|---|---|---|
-| 7 ★ | KineticLiquidMetal | Fluid / Generative | thin-film interference on a liquid-metal drop with star modes |
-| 14 | CymaticResonanceField | Fluid / Generative | Kirchhoff–Love free-plate modes (Chladni) with sand |
-| 23 | ChronoMultiverse | Fluid / Generative | Rosensweig instability of a ferrofluid, side-on |
-| 32 | AuroraVeil | Sci-Fi | auroral emission along field lines (Chapman profile, emission lines) |
-| 41 | HarmonographDrive | Fluid / Generative | lateral harmonograph, two damped pendulums |
-| 50 | IsochromaticLoadPath | Fluid / Generative | photoelasticity over Flamant's line load |
-| 59 | AeroSmokeTunnel | Modern Digital 2027 | Joukowski potential flow round an ellipse |
-| 66 | AbyssalShearBloom | Fluid / Generative | Stam stable fluids, light where shear passes a threshold |
+| 7 ★ | [KineticLiquidMetal](../../../../../crates/fh6-clusters/src/clusters/kinetic_liquid_metal/TASK.md) | Fluid / Generative | thin-film interference on a liquid-metal drop with star modes |
+| 14 | [CymaticResonanceField](../../../../../crates/fh6-clusters/src/clusters/cymatic_resonance_field/TASK.md) | Fluid / Generative | Kirchhoff–Love free-plate modes (Chladni) with sand |
+| 23 | [ChronoMultiverse](../../../../../crates/fh6-clusters/src/clusters/chrono_multiverse/TASK.md) | Fluid / Generative | Rosensweig instability of a ferrofluid, side-on |
+| 32 | [AuroraVeil](../../../../../crates/fh6-clusters/src/clusters/aurora_veil/TASK.md) | Sci-Fi | auroral emission along field lines (Chapman profile, emission lines) |
+| 41 | [HarmonographDrive](../../../../../crates/fh6-clusters/src/clusters/harmonograph_drive/TASK.md) | Fluid / Generative | lateral harmonograph, two damped pendulums |
+| 50 | [IsochromaticLoadPath](../../../../../crates/fh6-clusters/src/clusters/isochromatic_load_path/TASK.md) | Fluid / Generative | photoelasticity over Flamant's line load |
+| 59 | [AeroSmokeTunnel](../../../../../crates/fh6-clusters/src/clusters/aero_smoke_tunnel/TASK.md) | Modern Digital 2027 | Joukowski potential flow round an ellipse |
+| 66 | [AbyssalShearBloom](../../../../../crates/fh6-clusters/src/clusters/abyssal_shear_bloom/TASK.md) | Fluid / Generative | Stam stable fluids, light where shear passes a threshold |
 
 ## What the six leads owe a dash of this category
 - **Design director (3C):** the figure is the hero and reads at a glance; no shared skeleton; colour only from the model; the board is richer than or equal to the render.

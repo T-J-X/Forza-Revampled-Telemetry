@@ -13,16 +13,19 @@ A render must show:
 Motorsport dashes from another family (`Gt7HoodPro`, `Gt7CockpitPro` and `DriftGlass` are Modern Digital 2027) take the Motorsport trait and keep their own family's materials (`CATALOG.md`, "Glass, and the two glass categories").
 
 ## The dashes, in shelf order
+
+Open a dashboard name for its task. Follow the [cloud workflow](../../../../orchestrators/README.md#cloud-dashboard-qualification) and check the current source before acting on older instructions. The state column records the December 1 handover.
+
 | Dash | Build | Target | Family | Design Council lead | State (2026-12-01) |
 |---|---|---|---|---|---|
-| `Gt7HoodPro` | #3 | recreation | Modern Digital 2027 | 3B | merged; the design sign-off board re-reviews it |
-| `BoschDdu` | #4 | recreation | Race Dash | 3B | merged; sign-off board rework `claude/rework-bosch_ddu` owns the housing, pods and chin; draft PR #47 owns the race page |
-| `Gt7CockpitPro` | #22 | inspired | Modern Digital 2027 | 3B | not started; the one dash prepared ahead (pace rule, Update 3) |
-| `SimPitWall` | #49 | concept | Race Dash | 3B | not started; research ahead done |
-| `DriftGlass` | #13 | concept | Modern Digital 2027 | 3B | building, paused; thread "Build DriftGlass dash", PR #24 |
-| `SimInputTrace` | #31 | concept | Race Dash | 3B | not started; research ahead done |
-| `Gt7ModularTripod` | #40 | recreation | Race Dash | 3B | not started; research ahead done |
-| `RackFocus` | #58 | concept | Race Dash | 3B | not started; research ahead started, paused |
+| [Gt7HoodPro](../../../../../crates/fh6-clusters/src/clusters/gt7_hood_pro/TASK.md) | #3 | recreation | Modern Digital 2027 | 3B | merged; the design sign-off board re-reviews it |
+| [BoschDdu](../../../../../crates/fh6-clusters/src/clusters/bosch_ddu/TASK.md) | #4 | recreation | Race Dash | 3B | merged; sign-off board rework `claude/rework-bosch_ddu` owns the housing, pods and chin; draft PR #47 owns the race page |
+| [Gt7CockpitPro](../../../../../crates/fh6-clusters/src/clusters/gt7_cockpit_pro/TASK.md) | #22 | inspired | Modern Digital 2027 | 3B | not started; the one dash prepared ahead (pace rule, Update 3) |
+| [SimPitWall](../../../../../crates/fh6-clusters/src/clusters/sim_pit_wall/TASK.md) | #49 | concept | Race Dash | 3B | not started; research ahead done |
+| [DriftGlass](../../../../../crates/fh6-clusters/src/clusters/drift_glass/TASK.md) | #13 | concept | Modern Digital 2027 | 3B | building, paused; thread "Build DriftGlass dash", PR #24 |
+| [SimInputTrace](../../../../../crates/fh6-clusters/src/clusters/sim_input_trace/TASK.md) | #31 | concept | Race Dash | 3B | not started; research ahead done |
+| [Gt7ModularTripod](../../../../../crates/fh6-clusters/src/clusters/gt7_modular_tripod/TASK.md) | #40 | recreation | Race Dash | 3B | not started; research ahead done |
+| [RackFocus](../../../../../crates/fh6-clusters/src/clusters/rack_focus/TASK.md) | #58 | concept | Race Dash | 3B | not started; research ahead started, paused |
 
 3B (GT7 and motorsport) leads every dash here (`program/phases/07-cluster-factory/AGENTS.md`). It owns the Penpot page, the signature moments and the design section of the closing review.
 

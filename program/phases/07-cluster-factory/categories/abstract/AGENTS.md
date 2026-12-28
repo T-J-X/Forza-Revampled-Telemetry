@@ -16,17 +16,20 @@ Binding rules (`CATALOG.md`):
 **The skeleton to avoid.** The quality audit of 2026-12-01 (`D:\FH6\audit\2026-12-01\findings.md`) found one skeleton in `VisionPetals`, `FaradayMandala`, `VernierLoupe` and `KineticLiquidMetal`: a centre object, gear and speed as bare text either side, a bead row above, a wordmark below. An Abstract dash puts its readings on the figure's own geometry. Each not-started dash's `RESEARCH.md`, section "Research-ahead check (orch-abstract, 2026-12-01)", proposes such a layout and says how it differs from each sibling.
 
 ## The nine dashes
+
+Open a dashboard name for its task. Follow the [cloud workflow](../../../../orchestrators/README.md#cloud-dashboard-qualification) and check the current source before acting on older instructions. The desktop assignments below are historical.
+
 | Build # | Dash | Family | Director | View |
 |---|---|---|---|---|
-| 15 | `VisionPetals` | Liquid Glass | 3A | cockpit |
-| 24 | `LiquidMorph` | Liquid Glass | 3A | cockpit |
-| 33 | `LorenzButterfly` | Fluid / Generative | 3C | cockpit+hood |
-| 42 | `SuminagashiMarble` | Fluid / Generative | 3C | cockpit |
-| 51 | `KaleidoscopeMirror` | Fluid / Generative | 3C | cockpit |
-| 60 | `GoldenAngle` | Fluid / Generative | 3C | cockpit+hood |
-| 67 | `HopfFibration` | Fluid / Generative | 3C | cockpit |
-| 72 | `HyperbolicTiles` | Fluid / Generative | 3C | cockpit |
-| 73 | `FaradayMandala` | Fluid / Generative | 3C | cockpit |
+| 15 | [VisionPetals](../../../../../crates/fh6-clusters/src/clusters/vision_petals/TASK.md) | Liquid Glass | 3A | cockpit |
+| 24 | [LiquidMorph](../../../../../crates/fh6-clusters/src/clusters/liquid_morph/TASK.md) | Liquid Glass | 3A | cockpit |
+| 33 | [LorenzButterfly](../../../../../crates/fh6-clusters/src/clusters/lorenz_butterfly/TASK.md) | Fluid / Generative | 3C | cockpit+hood |
+| 42 | [SuminagashiMarble](../../../../../crates/fh6-clusters/src/clusters/suminagashi_marble/TASK.md) | Fluid / Generative | 3C | cockpit |
+| 51 | [KaleidoscopeMirror](../../../../../crates/fh6-clusters/src/clusters/kaleidoscope_mirror/TASK.md) | Fluid / Generative | 3C | cockpit |
+| 60 | [GoldenAngle](../../../../../crates/fh6-clusters/src/clusters/golden_angle/TASK.md) | Fluid / Generative | 3C | cockpit+hood |
+| 67 | [HopfFibration](../../../../../crates/fh6-clusters/src/clusters/hopf_fibration/TASK.md) | Fluid / Generative | 3C | cockpit |
+| 72 | [HyperbolicTiles](../../../../../crates/fh6-clusters/src/clusters/hyperbolic_tiles/TASK.md) | Fluid / Generative | 3C | cockpit |
+| 73 | [FaradayMandala](../../../../../crates/fh6-clusters/src/clusters/faraday_mandala/TASK.md) | Fluid / Generative | 3C | cockpit |
 
 Family specs: `docs/design/families/liquid-glass.md` (3A) and `docs/design/families/fluid-generative.md` (3C). The director owns the Penpot page `07 · <Name>`, the signature moments and the design section of the closing review.
 
