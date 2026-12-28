@@ -286,12 +286,18 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// Pretends `C:\in\weave.png` and `C:\in\car.glb` are files and `C:\in\maps` is a folder.
+    // Plan::place only looks up absolute paths. Keep local fixtures native to the test host.
+    const INPUT_DIR: &str = if cfg!(windows) { r"C:\in" } else { "/in" };
+
+    fn input(name: &str) -> PathBuf {
+        Path::new(INPUT_DIR).join(name)
+    }
+
     fn fake(path: &Path) -> Local {
-        match path.to_string_lossy().as_ref() {
-            r"C:\in\weave.png" => Local::File("aaaa_10".into()),
-            r"C:\in\car.glb" => Local::File("bbbb_20".into()),
-            r"C:\in\maps" => Local::Folder,
+        match path.strip_prefix(INPUT_DIR).ok().and_then(Path::to_str) {
+            Some("weave.png") => Local::File("aaaa_10".into()),
+            Some("car.glb") => Local::File("bbbb_20".into()),
+            Some("maps") => Local::Folder,
             _ => Local::Other,
         }
     }
@@ -314,11 +320,12 @@ mod tests {
     fn existing_files_anywhere_in_the_parameters_are_uploaded_once() {
         let p = plan(&json!({
             "out": r"C:\out",
-            "weave": r"C:\in\weave.png",
-            "materials": [{ "name": "leather", "texture": r"C:\in\weave.png" }],
-            "shots": [[r"C:\in\car.glb", 1.5], [r"C:\in\car.glb", 2.5]],
+            "weave": input("weave.png"),
+            "materials": [{ "name": "leather", "texture": input("weave.png") }],
+            "shots": [[input("car.glb"), 1.5], [input("car.glb"), 2.5]],
         }));
         assert_eq!(p.uploads.len(), 2);
+        assert!(p.missing.is_empty());
         assert_eq!(p.params["weave"], json!("/workspace/cache/aaaa_10_weave.png"));
         assert_eq!(
             p.params["materials"][0]["texture"],
@@ -333,31 +340,32 @@ mod tests {
     fn folders_go_into_the_job_and_other_strings_are_left_alone() {
         let p = plan(&json!({
             "out": r"C:\out",
-            "maps": r"C:\in\maps",
+            "maps": input("maps"),
             "prefix": "housing",
-            "missing": r"C:\in\not-there.png",
+            "missing": input("not-there.png"),
             "relative": "weave.png",
         }));
         assert_eq!(p.params["maps"], json!("/root/forge-jobs/run42/hero_bezel/in/0_maps"));
         assert_eq!(p.params["prefix"], json!("housing"));
         assert_eq!(p.params["relative"], json!("weave.png"));
+        assert_eq!(p.params["missing"], json!(input("not-there.png")));
         assert_eq!(p.uploads.len(), 1);
         assert!(!p.uploads[0].cached);
         // A path of this PC with nothing behind it is listed, so the job is refused here
         // instead of failing on the pod with this PC's folder names in it.
-        assert_eq!(p.missing, vec![PathBuf::from(r"C:\in\not-there.png")]);
+        assert_eq!(p.missing, vec![input("not-there.png")]);
     }
 
     #[test]
     fn a_nested_out_key_is_an_ordinary_value() {
-        let p = plan(&json!({ "out": r"C:\out", "part": { "out": r"C:\in\weave.png" } }));
+        let p = plan(&json!({ "out": r"C:\out", "part": { "out": input("weave.png") } }));
         assert_eq!(p.params["part"]["out"], json!("/workspace/cache/aaaa_10_weave.png"));
         assert_eq!(p.params["out"], json!("/root/forge-jobs/run42/hero_bezel/out"));
     }
 
     #[test]
     fn the_scripts_name_only_this_jobs_folder() {
-        let p = plan(&json!({ "out": r"C:\out", "weave": r"C:\in\weave.png" }));
+        let p = plan(&json!({ "out": r"C:\out", "weave": input("weave.png") }));
         assert_eq!(
             p.prepare_script(),
             "rm -rf /root/forge-jobs/run42/hero_bezel/out /root/forge-jobs/run42/hero_bezel/in && mkdir -p /root/forge-jobs/run42/hero_bezel/out /root/forge-jobs/run42/hero_bezel/in /workspace/cache"
