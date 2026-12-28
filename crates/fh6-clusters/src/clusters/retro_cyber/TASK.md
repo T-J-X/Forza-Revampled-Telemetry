@@ -2,6 +2,7 @@
 
 ## Now
 
+- Orchestrator · Retro owns the review. The cloud builder prepared [the R2.6 study](SKILLS.md#r26-sheet) on `codex/qualify-retro-cyber-383fa6c9` from signed `383fa6c9`. No new PR. R2.5 retains R0. The v2 plates remain rejected.
 - The first build is active. The #102 rework remains in development under #290. On 2026-12-27 the inactive Asset Forge recipe gained the stepped moulding and geometry tests in item 2. [DEVELOPMENT.md](DEVELOPMENT.md) identifies what changed since the source transfer. No revised plates have been rendered.
 - The active dashboard came from PR 9 on 2026-11-28. Since 2026-12-16 its red marks and strobe follow the car's real shift and limiter rpm (`ca29d2b3`, merged with `08a41d8d`). The sign-off board declined the first build on 2026-12-01 with 36 findings in #102. The six-lead panel has yet to run.
 - Board R2.5 is the design in force: Lead · Design passed R2.2 to R2.5 on 2026-12-22 (mails of 08:10 to 11:19 UTC). It has the real meter's colours, one bar per 100 rpm, digits in the real proportions, print at 0.25, and side gauges with the real lean, mirror and step.
@@ -15,7 +16,9 @@
 
 ## Next action
 
-Prepare one R2.6 comparison sheet for Lead · Design. Place the six answers in item 1 and the limiter treatment in item 3 beside R2.5 and `bench_lhd.jpg`. Include the 4% unlit cells, the stepped surround and the last red cell dark until the limiter. Record the design decision. Keep the recipe inactive and the v2 plates rejected while review is pending.
+Review the private `RetroCyber-R2.6-review.png` at 100% with Lead · Design. Check the six answers below and the last cell in both views. It emits only on the limiter. The red scale and cut mark stay visible. Check the halo against the [original flash boxes](SKILLS.md#r26-sheet) before accepting a diffuser. Record the decision and the specialist correction before rendering v3.
+
+The two-cell study leaves a one-cell case open. At a manual shift point of 8,526 rpm, the dormant layout can fit only one cue. Decide how shift remains distinct without lighting the tip early. Recheck top gear and the falling side of the hold in motion.
 
 ## Left, in order
 
@@ -81,4 +84,5 @@ Done when: its board has R0 and the layout is in code.
 
 ## Open questions
 
-None.
+- Are the original flash dimensions upper bounds or a target? Compare the [narrower glow](SKILLS.md#r26-sheet) at native and glance sizes.
+- With room for one cell, what carries the shift cue before the cut? Keep the tip for the limiter.
