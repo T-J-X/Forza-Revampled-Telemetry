@@ -1,9 +1,9 @@
 # AGENTS.md: FH6 WheelDash
 
-**Project:** a Forza Horizon 6 overlay in Rust. It draws ultrawide cockpit and hood instrument clusters (a catalog of 74 dashes in 9 categories, each built in its own chat), a 0–100% blackout scrim over the car's own dash, and a gamepad-driven OSD, all from the game's UDP telemetry. It also patches the game's camera FOV and seat position.
+**Project:** a Forza Horizon 6 overlay in Rust. It draws ultrawide cockpit and hood instrument clusters (a catalogue of 74 dashboard folders in 9 categories, with development and visual acceptance tracked separately), a 0–100% blackout scrim over the car's own dash, and a gamepad-driven OSD, all from the game's UDP telemetry. Camera FOV, seat position and the latest OSD integration are a separate experimental qualification lane; catalogue source tests do not qualify those runtime features.
 **Root:** the repository root, a Cargo workspace. Run every command from it.
 **Toolchain:** rustc / cargo 1.100 on `x86_64-pc-windows-msvc`, edition 2021, declared MSRV 1.90 (`Cargo.toml` and `clippy.toml`).
-**Display:** 55" LG C1 4K OLED at `3840x2160` and 200% DPI. Off pixels are true black, `#000000`.
+**Display target:** 55" LG C1 4K OLED at `3840x2160`; 200% Windows scaling is a qualification target, not a verified result. Off pixels are true black, `#000000`.
 
 Every chat loads this page, so it holds only what binds everybody. The rules keep their numbers, because other pages cite them. TJX's words and the dates behind them: [docs/rules-history.md](docs/rules-history.md).
 
