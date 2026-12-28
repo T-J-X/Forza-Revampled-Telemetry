@@ -13,16 +13,19 @@ A render must show:
 - unlit shift lights that still carry form (a dark strip with invisible cells failed in VisionSpatialGlass).
 
 ## The dashes, in shelf order
+
+Open a dashboard name for its task. Follow the [cloud workflow](../../../../orchestrators/README.md#cloud-dashboard-qualification) and check the current source before acting on older instructions. The state column records the December 1 handover.
+
 | Dash | Build | Target | Family | Design Council lead | State (2026-12-01) |
 |---|---|---|---|---|---|
-| `VisionSpatialGlass` | #10 | concept | Liquid Glass | 3A | merged (28a8a7d); the design sign-off board re-reviews it (audit: twin rpm sliders, logo in a slider, dark shift bar, corner rays) |
-| `CarplayIsland` | #18 | inspired (Aston Martin CarPlay Ultra) | Liquid Glass | 3A | not started; the one dash prepared ahead (pace rule): research §10 done, board round 3 on `07 · CarplayIsland` in review |
-| `WindshieldHud` | #27 | concept | ADAS & HUD | 3D (root `AGENTS.md` lists it under 3B; research §10 leaves the owner open) | not started; research §10 done, board R1 (review paused under the pace rule) |
-| `StarSailOrigami` | #70 | concept | Sci-Fi | 3C, with 3A for its glass capsule | not started; research §11 PARTIAL (paused) |
-| `ArNavWayfinder` | #36 | concept | ADAS & HUD | 3D | not started; research §10 done, board R1 cockpit (review parked) |
-| `Lightpainter` | #54 | concept | ADAS & HUD | 3D | not started; research §11 done, board R1 cockpit (review parked) |
-| `GeodesicWell` | #45 | concept | ADAS & HUD | 3D | not started; research §11 done, board R1 cockpit (review parked) |
-| `TreadSeismograph` | #63 | concept | ADAS & HUD | 3D | not started; research §11 PARTIAL (paused). `CATALOG.md` line 88 still calls it Motorsport: it is Apple Vision |
+| [VisionSpatialGlass](../../../../../crates/fh6-clusters/src/clusters/vision_spatial_glass/TASK.md) | #10 | concept | Liquid Glass | 3A | merged (28a8a7d); the design sign-off board re-reviews it (audit: twin rpm sliders, logo in a slider, dark shift bar, corner rays) |
+| [CarplayIsland](../../../../../crates/fh6-clusters/src/clusters/carplay_island/TASK.md) | #18 | inspired (Aston Martin CarPlay Ultra) | Liquid Glass | 3A | not started; the one dash prepared ahead (pace rule): research §10 done, board round 3 on `07 · CarplayIsland` in review |
+| [WindshieldHud](../../../../../crates/fh6-clusters/src/clusters/windshield_hud/TASK.md) | #27 | concept | ADAS & HUD | 3D (root `AGENTS.md` lists it under 3B; research §10 leaves the owner open) | not started; research §10 done, board R1 (review paused under the pace rule) |
+| [StarSailOrigami](../../../../../crates/fh6-clusters/src/clusters/star_sail_origami/TASK.md) | #70 | concept | Sci-Fi | 3C, with 3A for its glass capsule | not started; research §11 PARTIAL (paused) |
+| [ArNavWayfinder](../../../../../crates/fh6-clusters/src/clusters/ar_nav_wayfinder/TASK.md) | #36 | concept | ADAS & HUD | 3D | not started; research §10 done, board R1 cockpit (review parked) |
+| [Lightpainter](../../../../../crates/fh6-clusters/src/clusters/lightpainter/TASK.md) | #54 | concept | ADAS & HUD | 3D | not started; research §11 done, board R1 cockpit (review parked) |
+| [GeodesicWell](../../../../../crates/fh6-clusters/src/clusters/geodesic_well/TASK.md) | #45 | concept | ADAS & HUD | 3D | not started; research §11 done, board R1 cockpit (review parked) |
+| [TreadSeismograph](../../../../../crates/fh6-clusters/src/clusters/tread_seismograph/TASK.md) | #63 | concept | ADAS & HUD | 3D | not started; research §11 PARTIAL (paused). `CATALOG.md` line 88 still calls it Motorsport: it is Apple Vision |
 
 The director owns the Penpot page, the signature moments and the design section of the closing review (`program/phases/07-cluster-factory/AGENTS.md`). A dash of another family with a glass part brings in 3A for that part.
 

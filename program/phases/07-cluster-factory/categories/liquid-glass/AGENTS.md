@@ -10,16 +10,19 @@ A render must show clear glass that reads by how it bends and catches light: no 
 ## The dashes and who leads them
 Design Council director by family (`program/phases/07-cluster-factory/AGENTS.md`). 3A leads the glass of every dash here.
 
+
+Open a dashboard name for its task. Follow the [cloud workflow](../../../../orchestrators/README.md#cloud-dashboard-qualification) and check the current source before acting on older instructions. The desktop assignments below are historical.
+
 | Build # | Dash | Family | Lead director | Skeleton (one each; see "Kept apart") |
 |---|---|---|---|---|
-| 1 | `LiquidGlass` | Liquid Glass | 3A | separate sapphire drops, one per instrument, over a rev rod |
-| 17 | `VernierLoupe` | Liquid Glass | 3A | a straight rev rail read through a sliding contact loupe |
-| 26 | `ShibuyaChromaticPrisma` | Sci-Fi | 3C, with 3A for the glass | asymmetric slit → beam → prism → fan, one line |
-| 35 | `SapphireMystery` | Classic Analog | 3B, with 3A for the glass | an invisible sapphire disc with one lance and lume indices; gear under a centre cabochon |
-| 44 | `DichroicLouvre` | Liquid Glass | 3A | two towers of thin-film slats closing bottom-up with rpm |
-| 53 | `ApertureNine` | Modern Digital 2027 | 3A (glass); family lead named at the direction check | a nine-blade iris that is the tach, readouts on its horizon line |
-| 62 | `LumenEtch` | Liquid Glass | 3A | edge-lit PMMA sheets: a lit sill below, numbers as lit sheets of stacks |
-| 69 | `FibreOpticCorona` | Liquid Glass | 3A | the slit lamp: a chrome collar low feeding a fan of fibres into a straight tip bar |
+| 1 | [LiquidGlass](../../../../../crates/fh6-clusters/src/clusters/liquid_glass/TASK.md) | Liquid Glass | 3A | separate sapphire drops, one per instrument, over a rev rod |
+| 17 | [VernierLoupe](../../../../../crates/fh6-clusters/src/clusters/vernier_loupe/TASK.md) | Liquid Glass | 3A | a straight rev rail read through a sliding contact loupe |
+| 26 | [ShibuyaChromaticPrisma](../../../../../crates/fh6-clusters/src/clusters/shibuya_chromatic_prisma/TASK.md) | Sci-Fi | 3C, with 3A for the glass | asymmetric slit → beam → prism → fan, one line |
+| 35 | [SapphireMystery](../../../../../crates/fh6-clusters/src/clusters/sapphire_mystery/TASK.md) | Classic Analog | 3B, with 3A for the glass | an invisible sapphire disc with one lance and lume indices; gear under a centre cabochon |
+| 44 | [DichroicLouvre](../../../../../crates/fh6-clusters/src/clusters/dichroic_louvre/TASK.md) | Liquid Glass | 3A | two towers of thin-film slats closing bottom-up with rpm |
+| 53 | [ApertureNine](../../../../../crates/fh6-clusters/src/clusters/aperture_nine/TASK.md) | Modern Digital 2027 | 3A (glass); family lead named at the direction check | a nine-blade iris that is the tach, readouts on its horizon line |
+| 62 | [LumenEtch](../../../../../crates/fh6-clusters/src/clusters/lumen_etch/TASK.md) | Liquid Glass | 3A | edge-lit PMMA sheets: a lit sill below, numbers as lit sheets of stacks |
+| 69 | [FibreOpticCorona](../../../../../crates/fh6-clusters/src/clusters/fibre_optic_corona/TASK.md) | Liquid Glass | 3A | the slit lamp: a chrome collar low feeding a fan of fibres into a straight tip bar |
 
 **Kept apart.** The catalog briefs of DichroicLouvre, LumenEtch, ApertureNine and FibreOpticCorona all put an arc round a centred gear. Their research of 2026-12-01 (section 0 of each `RESEARCH.md`) replaced that with the skeletons above, each following from its own physics.
 

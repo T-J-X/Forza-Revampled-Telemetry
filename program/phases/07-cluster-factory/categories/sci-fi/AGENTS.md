@@ -13,16 +13,19 @@ A render must show:
 Family languages: the FUI / film dialect of `docs/design/families/sci-fi.md` (hairlines, three-term neon, magenta for shift and limiter only) for the six concepts; `docs/design/families/adas-hud.md` for the two recreations.
 
 ## The dashes, in shelf order
+
+Open a dashboard name for its task. Follow the [cloud workflow](../../../../orchestrators/README.md#cloud-dashboard-qualification) and check the current source before acting on older instructions. The state column records the December 1 handover.
+
 | Dash | Build | Target | Family | Design Council lead | State (2026-12-01) |
 |---|---|---|---|---|---|
-| `ChronoEventHorizon` | #19 | concept | Sci-Fi | 3C | not started; the one dash prepared ahead (pace rule, Update 3): research done, Penpot board round 2 under review |
-| `TeslaAdas` | #5 | recreation | ADAS & HUD | 3D | merged; the design sign-off board re-reviews it (cars low in detail, black road, grey pods) |
-| `F35HelmetHmd` | #28 | recreation | ADAS & HUD | 3D | not started; research done, board round 2 drawn, review parked by the pace rule |
-| `SolarisWarpCore` | #46 | concept | Sci-Fi | 3C | not started; research done, board round 2 drawn, review parked |
-| `NeuralCyberSynapse` | #37 | concept | Sci-Fi | 3C | not started; research done, board round 2 drawn, review parked |
-| `EvaBioSync` | #64 | concept | Sci-Fi | 3C | not started; research partial, paused |
-| `AeroPlasmaBlade` | #55 | concept | Sci-Fi | 3C | not started; hood only; research partial, paused |
-| `ArcLadderCascade` | #71 | concept | Sci-Fi | 3C | not started; research partial, paused |
+| [ChronoEventHorizon](../../../../../crates/fh6-clusters/src/clusters/chrono_event_horizon/TASK.md) | #19 | concept | Sci-Fi | 3C | not started; the one dash prepared ahead (pace rule, Update 3): research done, Penpot board round 2 under review |
+| [TeslaAdas](../../../../../crates/fh6-clusters/src/clusters/tesla_adas/TASK.md) | #5 | recreation | ADAS & HUD | 3D | merged; the design sign-off board re-reviews it (cars low in detail, black road, grey pods) |
+| [F35HelmetHmd](../../../../../crates/fh6-clusters/src/clusters/f35_helmet_hmd/TASK.md) | #28 | recreation | ADAS & HUD | 3D | not started; research done, board round 2 drawn, review parked by the pace rule |
+| [SolarisWarpCore](../../../../../crates/fh6-clusters/src/clusters/solaris_warp_core/TASK.md) | #46 | concept | Sci-Fi | 3C | not started; research done, board round 2 drawn, review parked |
+| [NeuralCyberSynapse](../../../../../crates/fh6-clusters/src/clusters/neural_cyber_synapse/TASK.md) | #37 | concept | Sci-Fi | 3C | not started; research done, board round 2 drawn, review parked |
+| [EvaBioSync](../../../../../crates/fh6-clusters/src/clusters/eva_bio_sync/TASK.md) | #64 | concept | Sci-Fi | 3C | not started; research partial, paused |
+| [AeroPlasmaBlade](../../../../../crates/fh6-clusters/src/clusters/aero_plasma_blade/TASK.md) | #55 | concept | Sci-Fi | 3C | not started; hood only; research partial, paused |
+| [ArcLadderCascade](../../../../../crates/fh6-clusters/src/clusters/arc_ladder_cascade/TASK.md) | #71 | concept | Sci-Fi | 3C | not started; research partial, paused |
 
 Each dash's research is in its `RESEARCH.md` section 11. Its board ids are in its `README.md`, and the exports and photos are under `D:\FH6\dashes\<snake_name>\` (`docs/storage.md`).
 
