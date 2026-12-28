@@ -57,3 +57,9 @@ The nine lights were balanced on the CPU from one render's light passes (`KNEE` 
 
 ### 2026-12-22 · The rpm rail, ahead of the drawing
 `rail.rs` (4 tests): the scale runs from 0 to the car's own limiter with the notch at its shift rpm, for limiters from 4,500 to 22,000 (RL15); numerals step by 1, 2, 5 or 10 thousand so that a digit's width stays free between any two (RL16); the stylus takes the nearest of its nine pictures; the line's 45 pieces taper and fade. On the limiter the head now stands at the stop itself, wherever the engine is cut. Only the stop's strobe reads `on_limiter`; the head, its glow and the gear go through `limiter_picture`, which becomes `Signals::limiter_held` when PR 183 is on `main`.
+
+### 28 December 2026 · Plate coverage
+
+A fully transparent master of the right size used to skip the static light check. The recipe now stops before packing that key and names the file. At 4× the test rejects zero and eight opaque texels out of sixteen and measures nine. The 68 studio keys and eight spun flanges use this check. The six additive lamp passes keep their own light. The R3 hardware decision stands. Paper and plate review remain open.
+
+Blender 5.3 on the cloud CPU rendered the front left cockpit pen at 280 × 319. Its top edge landed one pixel short in Blender’s bottom-up coordinates. The recipe now supplies borders checked at master resolution. The regression covers every layout and every job, including origins. The plate rectangles, materials, camera and lights are unchanged.

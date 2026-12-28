@@ -495,6 +495,30 @@ const SEED: u32 = 0;
 /// Exposure (stops): real metal colours in a studio, exposed for a dark cockpit.
 const EXPOSURE: f32 = -3.0;
 
+/// Blender truncates each normalized f32 border times the output size. For example, the
+/// cockpit front pen ends at 412 master px, but (412 / 2240) * 2240 gives 411.99997.
+/// Move only an undershooting edge up by one representable step. The camera stays put.
+fn render_border(p: &Plate) -> [f32; 4] {
+    let [ex, ey, width, height] = VIEWS[p.view].env;
+    let [x, y, w, h] = p.rect.map(|n| n as f32);
+    let edge = |offset: f32, span: f32| {
+        let t = offset / span;
+        if t * span < offset {
+            t.next_up()
+        } else {
+            t
+        }
+    };
+    let left = x - ex;
+    let top = height - (y - ey);
+    [
+        edge(left, width),
+        edge(left + w, width),
+        edge(top - h, height),
+        edge(top, height),
+    ]
+}
+
 /// Everything [`scene::SCENE`] reads.
 fn params(out: &Path, plates: &[Plate]) -> Value {
     let views: serde_json::Map<String, Value> = VIEWS
@@ -522,6 +546,7 @@ fn params(out: &Path, plates: &[Plate]) -> Value {
         .iter()
         .map(|p| {
             json!({"view": VIEWS[p.view].name, "name": file_stem(p), "scale": SCALE, "rect": p.rect,
+                "border": render_border(p),
                 "layers": p.show, "hide": p.hide, "swing": p.keys,
                 "lamps": p.light == Light::Lamp, "spin": p.light == Light::Running})
         })
@@ -693,6 +718,22 @@ fn measure(master: &Img) -> Option<Lit> {
     })
 }
 
+/// Additive lamps bypass the caps. Every other key must be measurable at screen size.
+fn grade_master(master: &mut Img, part: &Plate, key: usize) -> Result<Option<Lit>> {
+    if part.light == Light::Lamp {
+        return Ok(None);
+    }
+    roll_off(master, top(part));
+    let lit = measure(master).ok_or_else(|| {
+        let file = master_file(part, key);
+        tool_err(
+            NAME,
+            format!("{file} has no pixel over half coverage at 1:1 for the static caps"),
+        )
+    })?;
+    Ok(Some(lit))
+}
+
 /// To 8 bit with a dither, so the paper's near-black gradients do not break into steps. Black stays
 /// black.
 fn dithered(im: &Img) -> Img {
@@ -800,21 +841,18 @@ fn build_plates(ctx: &Ctx) -> Result<()> {
                         format!("{} is {got:?}, not {want:?}", master_file(p, k)),
                     ));
                 }
-                if p.light != Light::Lamp {
-                    roll_off(&mut master, top(p));
-                    if let Some(l) = measure(&master) {
-                        let file = master_file(p, k);
-                        println!(
-                            "    {file:<24} {:.4} {:.4} {:.3} {:.3} {:3.0}%",
-                            l.p5,
-                            l.p50,
-                            l.p95,
-                            l.max,
-                            l.share * 100.0
-                        );
-                        if l.p95 > CAPS.0 || l.max > CAPS.1 {
-                            over.push(file);
-                        }
+                if let Some(l) = grade_master(&mut master, p, k)? {
+                    let file = master_file(p, k);
+                    println!(
+                        "    {file:<24} {:.4} {:.4} {:.3} {:.3} {:3.0}%",
+                        l.p5,
+                        l.p50,
+                        l.p95,
+                        l.max,
+                        l.share * 100.0
+                    );
+                    if l.p95 > CAPS.0 || l.max > CAPS.1 {
+                        over.push(file);
                     }
                 }
                 if let Some(d) = &store {
@@ -999,6 +1037,31 @@ mod tests {
     }
 
     #[test]
+    fn the_serialized_render_borders_land_on_the_exact_master_pixels() {
+        let all: Vec<_> = (0..VIEWS.len()).flat_map(plates).collect();
+        let scene = params(Path::new("."), &all);
+        let jobs = scene["jobs"].as_array().unwrap();
+        assert_eq!(jobs.len(), all.len());
+        for (p, job) in all.iter().zip(jobs) {
+            let [x, y, w, h] = p.rect;
+            let [ex, ey, ew, eh] = VIEWS[p.view].env.map(|n| n as i32);
+            let k = SCALE as i32;
+            let pixels = |i: usize, span: i32| {
+                let edge = job["border"][i].as_f64().unwrap() as f32;
+                assert!((0.0..=1.0).contains(&edge));
+                (edge * (span * k) as f32) as i32
+            };
+            let [left, right, bottom, top] = [pixels(0, ew), pixels(1, ew), pixels(2, eh), pixels(3, eh)];
+            assert_eq!(
+                [left, eh * k - top, right - left, top - bottom],
+                [(x - ex) * k, (y - ey) * k, w * k, h * k],
+                "{}",
+                file_stem(p)
+            );
+        }
+    }
+
+    #[test]
     fn the_scene_knows_every_layer_and_material_the_recipe_names() {
         let scene = scene::SCENE;
         for m in materials() {
@@ -1032,6 +1095,36 @@ mod tests {
                 assert!(before > KNEE || im.data[0] == v);
                 assert_eq!(im.data[3], 0.5);
                 last = after;
+            }
+        }
+    }
+
+    #[test]
+    fn required_hardware_needs_a_sample_after_box_filtering() {
+        for p in (0..VIEWS.len()).flat_map(plates) {
+            for key in 0..p.keys.len() {
+                let file = master_file(&p, key);
+                // A narrow shape can cover half a screen pixel with fully opaque master texels.
+                let half = SCALE * SCALE / 2;
+                let swatch = |texels| {
+                    Img::from_fn(SCALE, SCALE, 4, |x, y| {
+                        [1.0, 0.4, 0.2, if y * SCALE + x < texels { 1.0 } else { 0.0 }]
+                    })
+                };
+                if p.light == Light::Lamp {
+                    let mut lamp = swatch(half);
+                    let before = lamp.data.clone();
+                    assert!(grade_master(&mut lamp, &p, key).unwrap().is_none());
+                    assert_eq!(lamp.data, before, "{file}");
+                    continue;
+                }
+                for texels in [0, half] {
+                    let error = grade_master(&mut swatch(texels), &p, key).unwrap_err();
+                    assert!(error.to_string().contains(&file), "{error}");
+                }
+                let mut visible = swatch(half + 1);
+                let lit = grade_master(&mut visible, &p, key).unwrap().unwrap();
+                assert!(lit.max > 0.0 && lit.max <= top(&p) + 1e-6, "{file}");
             }
         }
     }
