@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3B |
 | Penpot page | `07 · GlyphDotMatrix`, `b568ed3f-64cd-806f-8008-fd9fe6b662c9` (rounds 1 to 5; 6 and 7 are not recorded there) |
-| Branch and PR | `claude/glyph-dot-matrix-build`, draft PR 163 |
+| Source | [Current assignment](TASK.md#now) and [retained #163 files](DEVELOPMENT.md) |
 
 ## Who you are
 
@@ -98,7 +98,7 @@ The HP package as a part: a glass block in a black frame, gold pads, small squar
 | Lead · Design on r7 | `D:\FH6\dashes\glyph_dot_matrix\boards\r7_review_orch-reviewers\` |
 | Newest render | `D:\FH6\dashes\glyph_dot_matrix\renders\2026-12-16_r7_hyst\GlyphDotMatrix\` |
 | Masters | `D:\FH6\dashes\glyph_dot_matrix\masters\` |
-| Code, recipe | `glyph_dot_matrix/` with `HANDOVER.md`, and `tools/asset-forge/src/recipes/glyph_dot_matrix.rs`, on the branch |
+| R7 code and recipe | See [the inactive source map](DEVELOPMENT.md#exact-source-map) and [R8 review controls](SKILLS.md#r8-board-and-clock-controls) |
 
 ## Done means
 
