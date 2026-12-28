@@ -145,3 +145,9 @@ The 40 sample checks at the three light positions stayed inside the normal limit
 The original four Blender files and twelve renders from 1544b499 are archived on Drive. At 5,760 px the glass followed whole faces. A first pass cut only the glass. The intake ellipses and lamp ends still stepped. The second pass splits the shell at each material change, including the four vents and the thin bonnet ribs. A test at the lamp tip found one face with four crossings. Its centre now decides the diagonal. The cut keeps the exterior outline, front and rear axle positions and material values.
 
 The controls are review/codex-5k-20261223/edge383.png and detail397.png. The companion logs in optical390/evaluation cover both Sport seats. The six daytime images passed at display size. The archive in masters/blender-5k remains the original geometry. No substitution in the live set.
+
+## 28 December 2026, lower edge of the test projection
+
+The shadow used to switch on at the first nonzero angle and off when the strip took the readings. At y = 198.5 that changed opacity by 0.975 at a single step. The new test failed on the original calculation at 0.01°. Shading now follows the projected overhang, which peaks at 24.91 px. The hard stop, 60° transfer and motor times stay in place.
+
+The v4.2 review and `work/post_r0.py` establish the 20 px fade at 24°. The earlier 42B pictures still show the lower edge on both sides of the transfer. They cannot settle the new motion. This is a test proposal only. Asset check and the Stage 4 design review remain open.

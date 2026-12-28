@@ -38,6 +38,10 @@ Keep the manufacturer artwork slot completely clear before placing the narrower 
 
 Use the film alongside photo 05. The ring plate belongs to the cockpit. Use the film arc for Track, three fixed-colour blocks and one separate end lamp on each hood face. Match the carbon to the window height at one tow per sixteenth. Use a single projected body and switch the readings exactly at 60 degrees. The code still needs the live coverage test in both directions.
 
+In the test projection, measure the front edge in screen pixels relative to the hinge drawing. Clip at y ≥ 199. The shadow covers the last 20 px above the stop. Multiply its strength by the distance the projected bottom extends below 199 divided by 20, clamped to 0–1. At 5° the opacity at y = 189 is about 0.7263. At 24° it is 0.5. At 48°, 59° and 60° it is 1. The intermediate curve is a proposal. The corrected 24° board is the reference for the fade. The older 48° and handover pictures predate that correction.
+
+Run `cargo test --locked -p fh6-clusters --lib mclaren_slim_display` from the root. The slot test checks three fixed rows and the stop every 0.01°. A moving source pixel may still pass behind the stop. Inspect it in motion before accepting the fold.
+
 ## Housing comparison, 23 December
 
 Check the assembled polariser and glass against the outside edge of every bare bezel. A centred scale of the black sheet left 0.62 px above Sport, 0.11 px at Track, 0.14 px on the strip and 0.41 px around Compact. Limit the overlap to 69 percent of each local land for the backing and 56 percent for the glass. Sample every second station on the fold and every fourth elsewhere. Read seat-clearance.json in masters/v42. The tightest black margin is 0.316 px on the fold, the glass has 0.442 px. Retain the interpolation test as well as the vertex checks.
