@@ -67,16 +67,16 @@ impl Turn {
         (1. + self.perspective * (distance / FRONT).clamp(0., 1.)).recip()
     }
 
-    /// The soft edge disappears beneath the lip. At rest the complete
-    /// outline of each face is visible.
+    /// The 24° board darkens the last 20 px. Bring that shadow in as
+    /// the glass slides under the lip, independently of the readout swap.
     pub fn lower_alpha(&self, world_y: f32) -> f32 {
+        const LIP: f32 = 20.;
         if world_y >= STOP {
-            0.
-        } else if self.sin > 0. && self.primary == Primary::Front {
-            ((STOP - world_y) / 20.).min(1.)
-        } else {
-            1.
+            return 0.;
         }
+        let overlap = ((self.bottom - STOP) / LIP).clamp(0., 1.);
+        let shade = (1. - (STOP - world_y) / LIP).max(0.);
+        1. - shade * overlap
     }
 }
 
@@ -100,6 +100,39 @@ mod tests {
         let t = Turn::at(24.);
         for (y, want) in [(175., 1.), (179., 1.), (189., 0.5), (199., 0.), (211., 0.)] {
             assert_eq!(t.lower_alpha(y), want);
+        }
+    }
+
+    #[test]
+    fn the_lip_follows_the_slot_even_when_the_readings_change_faces() {
+        // The lower stop is a screen coordinate. A source texel can move
+        // behind it even while the shading at the stop stays continuous.
+        let last = STOP - 0.5;
+        let mut prev = Turn::at(0.);
+        let mut max_rise = 0_f32;
+        for tick in 1..=9_000 {
+            let pose = Turn::at(tick as f32 * 0.01);
+            let edge = pose.front_y(STOP);
+            max_rise = max_rise.max(edge - STOP);
+            let travel = (edge - prev.front_y(STOP)).abs();
+            for y in [STOP - 20., STOP - 10., last] {
+                let alpha = pose.lower_alpha(y);
+                assert!((0.0..=1.0).contains(&alpha));
+                assert!(
+                    (alpha - prev.lower_alpha(y)).abs() <= travel / 20. + 1e-5,
+                    "tick {tick}, y {y}"
+                );
+            }
+            assert_eq!(pose.lower_alpha(STOP), 0.);
+            prev = pose;
+        }
+        assert!((max_rise - 24.91).abs() < 0.001);
+        let before = Turn::at(59.);
+        let after = Turn::at(60.);
+        assert_eq!((before.primary, after.primary), (Primary::Front, Primary::Strip));
+        for pose in [before, after] {
+            assert_eq!(pose.lower_alpha(last), 1.);
+            assert_eq!(pose.lower_alpha(pose.front_y(last)), 1.);
         }
     }
 

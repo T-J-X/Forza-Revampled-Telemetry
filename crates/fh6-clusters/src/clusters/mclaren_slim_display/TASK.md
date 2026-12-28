@@ -2,6 +2,8 @@
 
 ## Now
 
+- 28 December. The test projection now shades the bottom of the glass by its overlap with the slot. The 24° board keeps its full 20 px fade. Passing 60° changes which face carries speed and gear without switching the shadow. `mod.rs` still limits the projection to tests. The live display and hardware keys are unchanged.
+
 - 23 December. The menu dyno now shows the selected Full or Slim position even before the first drive. The app and preview host label simulated data separately. The packet's race flag and the first-drive welcome stay independent of the menu. The Full preview and thumbnail show the body and speed. In a 3840 × 2160 comparison the explicitly selected Slim preview had no pixels over ΔE 3 against the previous strip.
 - All 62 McLaren tests, 19 shared dash gates and cluster Clippy passed locally. The two new tests cover a preview before the first race, the welcome after it and Slim while the real hinge is in motion. This change does not adopt the new hardware renders or settle their pending asset review.
 
@@ -69,6 +71,8 @@
 ## Next action
 
 Verify the new Sport keys against the release build on the same commit. Send the six corrected plates with the other 34 originals to Asset check. Follow with the Lead Design Stage 4 check on the same physical sources. Hold the live integration until both reviews pass. The code review must check the pointer shadow and the lower fold clipping at every rate.
+
+For the Sport comparison use the six corrected `binnacle` and `binnacle_rim` keys (k0 to k2) from the 85b6cc71 release with its master and key checksums. Keep the earlier six as controls. At the later live check, follow both trims through the start of travel, 19–24°, the edge clearing the slot near 40°, 48° and 59–60° in both directions. Include a mid-turn reversal and the welcome. Watch the moving rim and its final faint row separately from the mask at a fixed screen row.
 
 ## Left, in order
 
