@@ -42,7 +42,7 @@ Values are those in `mod.rs` on `main` unless marked "proposal".
 | Rod fill and bead | rpm with its rate | a 60 rpm backlash, then the token ribbon spring, 0.070 s, damping 0.9, with feed-forward | kit arc, meniscus of 6 px round the bead | built; the bead read about 250 rpm above the engine at the top of the review pull, and its glass ends 130 rpm ahead of its centre |
 | Mirrored rod | the same value | both halves from one value; the front edge of each bead is the value and never passes the data (copy the clamp of `approach` in `common/tach.rs`; it is private there); they meet at `shift_rpm` | one `Piece::arc`, two `Piece::circle`s in separate groups until the shift point | proposal, item 1 |
 | Limiter neck | rpm from `shift_rpm`, then `limiter_held` | clear and dark while it grows down from the crown. On the limiter it closes as real drops join: half width 14 px times the square root of t / 35 ms, the clock one frame ahead, so 69% on the first 60 Hz frame and 98% on the second. It opens again 0.5 s after the last limiter frame, at once on an upshift (note to RL13, 2026-12-22) | its own `Piece::capsule`, the light under it | proposal. The square root is equation 30 of [Eggers, Lister and Stone](https://ar5iv.arxiv.org/html/physics/9903017); 35 ms is that law for a water drop of 14 px, 4.4 mm on the panel (computed with a factor of 1, which the paper leaves open) |
-| Limiter light | `on_limiter` and the driver's `LimiterStyle` | 10 Hz with a floor of 0.2, own clock that starts lit; a 2 Hz breath; or steady | light under the neck only | on `main` the two cabochons over the gear carry it and the other 14 hold red (`common::shift::LimiterLamps`, PR 231); item 1 retires all 16 |
+| Limiter light | `Signals::limiter_light_on(style)` | Strobe starts lit and switches between 1 and 0 at 10 Hz on the cut. Breath (2 Hz, 0.6–1) and Steady (1) continue through the hold. | Two white cores over the gear on `main`. The other 14 cabochons hold red. | `common::shift::LimiterLamps`, PR 231. The single neck and 0.2 light floor are proposals. |
 | Gear | `gear` | whole and in its place on its first frame | `HeroGear` | built |
 | Upshift ripple | upshift | 0.42 s; starts after 24% of it, at 0.90 of the radius, 0.6 px high, 28 px wave | `Ripple` on the gear dome | built; none for gear 10 or in reduced flash |
 | Lap of light, lens swell | upshift | one lap in 0.42 s; the dome rises 15% | arc under the rim | built. Proposal: keep the ripple and drop one of these two |
@@ -52,6 +52,14 @@ Values are those in `mod.rs` on `main` unless marked "proposal".
 | Liquid light | rpm | 90 px/s at the limiter, wraps at 2048 px | tile offset | built on a clock: it flows at a held rpm, and `animating()` has no term for it. Proposal: move it px for px with the bead, as liquid in a tube moves only when its level does |
 | Digits | raw values | held: speed 0.6, rpm 100, power 3 hp or 1%, boost 0.3 psi | `TabularSpeed`, `Hysteresis` | built |
 | Showing | race on | 200 ms, thickness only; hides in one frame | `materialize` | built |
+
+### Private one-rod studies
+
+R3 uses `cockpit.svg` and `hood.svg` in `r3` (blue) and `r3red` (Porsche). The view folders contain `shift.svg`, `limit.svg` and `trough.svg`. Match shift to `h1_shift_held.png` and both limiter phases to `h2_limiter_held.png` from `7b2a3ed1`. Add `hood_` to the PNG names for hood. These are private inputs.
+
+The isolated insert uses `iso1` for cockpit and `iso2` for hood. Candidate F changes only the hood insert (`F` blue, `Fred` Porsche). Use `peak.svg`, `floor.svg` and `off.svg` for full light, 20% and a diagnostic with the white drive disabled. Keep the red contact on in all three. Compare against R3’s `original_off.svg` in `iso1`.
+
+Check the 48 × 12 band beside the gear with `visual-review glance`. Use `--zone adjacent:1896,1596,48,12:3.0` on hood and `--zone adjacent:1896,1613,48,12:3.0` in cockpit. For the held check, `visual-review flash` read 62 consecutive 264 × 112 crops per style at 60 Hz on a fixed fifth-gear background. Repeat on the full moving display before judging the flash.
 
 ## Reuse
 
@@ -63,7 +71,7 @@ Values are those in `mod.rs` on `main` unless marked "proposal".
 
 ## Commands
 
-As the shared rules say: the tests run on GitHub, `asset-forge`, `preview-export` and `visual-review` are the programs that GitHub built from your branch, and the card's work goes through its lane.
+Run scoped tests from the repository root. Check [TASK item 3](TASK.md#3-code-in-one-pass) for hosted checks and verify the revision of each tool before using it.
 
 ```
 cargo test -p fh6-clusters --lib liquid_glass

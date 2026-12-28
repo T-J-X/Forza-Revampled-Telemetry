@@ -83,3 +83,9 @@ With TJX's own logo (PR 281, the menu's chat). At the usual light it read strong
 On `codex/qualify-liquid-glass-7b2a3ed1` from `7b2a3ed1`, `cargo test -p fh6-clusters --locked --offline --lib liquid_glass -- --nocapture` passed all 15 tests in the cloud. Three new checks run only in tests. An 8 px emitter in a 34 px sapphire rod gives about 23 px of light. In each view, 54,104 integer rpm readings put the front edges on the scale and keep the beads apart until shift. With the shared blend, the gap is already closed at one rpm below shift. With two separate necks at full braking, the gear rim stays within 2 px of round from 20 degrees away from each joint.
 
 The neck check uses straight-sided drops. The private R3 study keeps the shift steady. The bowed drops, glints, held shift and limiter still need pictures. No live geometry, assets or goldens changed. The one-rod board still needs R0 and the change panel remains open under #290.
+
+### 2026-12-28 · Held limiter study for #97
+
+On `codex/qualify-liquid-glass-383fa6c9` from `383fa6c9`, the [private optical checks](SKILLS.md#private-one-rod-studies) found 32 red flash pixels in each R3 strobe crop. Isolating the white light removed them but weakened the hood pulse. Candidate F kept all 11 rows of the original red contact and increased the hood pulse from 104 to 132 changing pixels. The maximum change in relative luminance at the glance was 0.478 for R3, 0.232 after isolation and 0.292 for F. With white disabled, F’s steady sign measured 3.058:1 in blue and 3.086:1 in Porsche.
+
+Across 10,056 archived rows, the signal and clock check against the signed source reproduced the study’s light levels within 0.000001. On the held crops, the isolated cockpit and F hood showed a 10 Hz strobe with no red flashes. Neither Breath nor Steady flashed above 3 Hz. These CPU studies leave the full transition, live timing, R0 and #290 open. No runtime, assets or goldens changed.
