@@ -136,7 +136,7 @@ idle as the floor of n). It does not read the packet's `torque`, which is unveri
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
 
-Kinetic Liquid Metal reads `cylinders` (`num_cylinders`), which is unverified: no golden packet carries it and it has not been checked against the real game. With a count outside 1..=16 (0 from a packet that does not fill it) the drop falls back to the virtual-four mode ladder, c = 24 (rpm ÷ idle)².
+Kinetic Liquid Metal reads `cylinders` (`num_cylinders`), which is unverified: no golden packet carries it and it has not been checked against the real game. With a count outside 1..=16 (0 from a packet that does not fill it) the drop uses a virtual four at 15 Hz at idle. In [star_mode](../crates/fh6-clusters/src/clusters/kinetic_liquid_metal/physics.rs), c = 225 × MODE_K × (rpm ÷ idle)² ≈ 1.284 × (rpm ÷ idle)². Idle defaults to 800 rpm if non-finite or below 100 rpm.
 
 Faraday Mandala's `cylinders` is unverified: bytes 228..231 come from the official field list and
 are 0 in every golden packet; 0 falls back to the `FaradayMandalaCylinders` setting.

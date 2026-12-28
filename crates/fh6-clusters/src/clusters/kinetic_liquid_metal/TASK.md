@@ -1,86 +1,62 @@
 # KineticLiquidMetal: task
 
-## Now
+## Now · 2026-12-28
 
-- Stage: board
-- Board v14 (2026-12-16) is on hold: orch-psychedelic asked for four fixes at 13:54 UTC that day. It has not been to Lead · Design.
-- v14 also breaks the shared limiter law, as it stands on 2026-12-22, in two places: the strobe is orange-red where it has to be white, and the thread stands at .83 in cruise where .50 is the most.
-- On the branch, not on `main`: code v14, not compiled since its last edits (head `10be36aa`, 2026-12-16 14:34 UTC, 54 commits ahead of `main`, 11 behind). `main` has the scaffold and the prebuild files.
-- Last code that was built: v13c, 2026-12-08. At v12 the 30 tests, clippy and fmt were clean, and the card took .27 to .36 ms per state, .34 ms p99.
-- The chat stopped on the Project Lead's word on 2026-12-16, so that the Bugatti went first. That hold ended on 2026-12-22 05:48 UTC. At 11:11 UTC that day there was no newer commit or post. At 11:12 orch-psychedelic wrote three more points for the board, now in item 1, for when Lead · Efficiency rings the chat.
-- Needs: Penpot, then the 3070, a build slot, WSL goldens, a panel seat.
-- These pages were rewritten on 2026-12-21 from `10be36aa` and worked over on 2026-12-22. The old ones are in `D:\FH6\dashes\kinetic_liquid_metal\archive\pages_2026-12-21\`.
+**Board held. No R0 for v15.** The December 16 P1 [request](../../../../../recovery/claude-catalogue-20261226/kinetic_liquid_metal/POSTS.md) predates the 13:54 hold. The December 22 scheduling release did not clear the board. [#290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290) tracks [#112](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/112). Keep all [41 findings](RESEARCH.md#issue-112) traceable.
+
+| Responsibility | Checkpoint |
+|---|---|
+| Builder | KineticLiquidMetal cloud lane, Psychedelic. Use `codex/qualify-kinetic-liquid-metal-383fa6c9` for this source task. |
+| Base | `origin/main` at `383fa6c9fb4a5f0dbc61f86f698a9436c2090438`. The integrated v14 source supersedes the old scaffold and missing-name report. PR #16 is historical. No new review PR for this checkpoint. |
+| Review | Psychedelic checks the model and board. Lead · Design decides R0. Keep the [owner signing handoff](../../../../../program/orchestrators/README.md#cloud-dashboard-qualification) separate from visual approval. |
+| Available | Verified original v14 PNG, earlier CPU controls, source, recipe and matched track identity. See [controls](RESEARCH.md#board-controls) and [history](HISTORY.md) for the exact evidence. |
+| Missing or unverified | Live Penpot writer, approved v15 export, local copy of the Laroche ring photo, oil-on-mercury photo, exact `studio_env_master.png` and new room and hardware masters. Resolve [master dimensions](RESEARCH.md#master-identity) before production. |
 
 ## Next action
 
-Draw board v15 from `2026-12-16_v14_board.png` with the whole list of item 1 on it and the photo of the real mercury ring open beside it; the proof is a 960x540 glance of held shift beside held limiter, in both strobe phases, that a blind reader tells apart.
+On a copy of the v14 board, pair the **same held shift** with **limiter lit and dark**. Check the light through the whole slope, the labels and the drip path before taking all states to one R0. On the fixed grey mask v14 changed 585 of 4,700 samples, against 1,175 needed. The limiter was brighter. Keep both failures visible beside the correction. No changes to drop, well or limiter code before R0.
 
 ## Left, in order
 
-### 1. Board v15 with everything on it, then one R0
-Lane: Penpot, a review
-Seen on v14: an even orange ring round the gear, which is a bezel again; a five-pointed star at the shift; soft grey shading where a mirror belongs; shift and limiter that differ by a drip and a few satellites; no idle and no drift state. So v15 shows, once and together:
-- the metal round over its whole width, the window and the strip in it as hard-edged arcs, each twice; the window at .35 at most (v14: .94 in cruise);
-- five lobes with round crests, crest R 148 and hollow R 127, turned a few degrees off 12 o'clock;
-- shift: the metal lit from inside, 15 px wide under a crest and 10 px in a hollow, fading out over the rest of it; the brightest of the four pictures;
-- limiter: that light out, the thread dimmed, the satellites off the crests, the drip white. v14 counts 12.5k in the build-up, 14.2k at the shift and 16.5k on the limiter, without the gear digit, and RL11 keeps the shift the brightest. The request gives the measured strobe box, under 42 px;
-- the thread at .50 at most in cruise, its highlight fading both ways, its reflection in the metal's rim, and the channel with lip, wall and floor;
-- idle (the oval), cruise, build-up, held shift, held limiter in both strobe phases, drift; the compact layout (1200 x 540); the Porsche logo from the car's own file, not typed as on v14, and larger, readable at 1:1;
-- the crops for the open questions.
-File R0 in `D:\FH6\orchestrators\reviewers\requests\`, post the board (P2), and ask the coordinator for the kit's ring section on the same day (SKILLS.md, "Gaps").
-Done when: Lead · Design has written R0 PASS.
-- Done: no
+### 1. Board v15 and one R0
 
-### 2. The room and the hardware, in one job
-Lane: the 3070, a review
-Seen on v13c: the drop's face is flat pale blue and yellow inside a black band, a dark collar sits round the gear, the track is a flat grey band, and the thread has a broken dark line on its inner edge and blue slivers. First the ComfyUI picture of the room, then one Blender job for the studio map and one plate with all the still hardware (SKILLS.md, "Blender plan"). Tools · Asset check gets the files in one row with the FG answers; then the plate goes to Lead · Design at 1:1.
-Done when: a sheet with `02-natural-aluminium-G04351.png` of the film bar shows no part flatter, Tools · Asset check has passed the files, and Lead · Design has passed the plate at 1:1.
-- Done: no
+- Inspect the five benchmarks and reuse inventory again before drawing. Keep `2026-12-16_v14_board.png` as the control. Compare [Laroche Fig. 2a](https://arxiv.org/abs/1908.01507) alongside the board. Use the existing white pearl [TJX dial](../../../../../assets/logos/own/tjx_dial.png), unchanged and readable at 1:1. Test the last build step, shift and cut in a red brand palette too.
+- Show oval idle, cruise, build-up, held shift, both held limiter phases and drift in the full cockpit at 3840 × 2160. Compare the shift against each phase in grey at 960 × 540. Require ≥25% of the metal to change by ≥0.10, a correct blind read, the shift brightest and the white tip light alone within 42 px including glow.
+- Show the barred window and low strip twice each on a continuous, rounded surface. Hold the window to 0.35 and cruise thread to 0.50. Fade its highlight both ways and show its reflection in the rim. Give the channel a lip, wall and floor. Show 15 px of internal light under a crest and 10 in a hollow at shift. Carry it into the slope. Remove it over the full limiter hold and dim the thread.
+- Turn the five rounded lobes a few degrees off noon. Test R148/127 bounds **after** blending. Prove crest recoil, volume, area and numeral clearance under both signs of slide and braking. Resolve the board's five satellites against the source's two at mode five. Include the final 8 and 9, tick ends, free drip landing and scale/label crops. See [clearance](RESEARCH.md#clearance).
+- Include the decision crops below, preflight results and P2 before/after. Ask the coordinator about the inner section in [SKILLS.md](SKILLS.md#gaps). **Exit only with written R0 PASS.** Keep the original desktop request location `D:\FH6\orchestrators\reviewers\requests\` as provenance.
 
-### 3. The code on the board's shape
-Lane: a build slot
-The names the first v14 build missed; the round section, or `PUDDLE_H` and `PUDDLE_EDGE` at 43 px until the kit has it; the cap on the star; the light of shift and limiter on `sig.limiter_held`; a white drip; the satellites at the crests; the thread in the rim.
-Done when: the dash's tests, clippy and fmt are clean on a head that matches the board.
-- Done: no
+### 2. Room and hardware
 
-### 4. One render for every look question
-Lane: the 3070, a review
-One `preview-export` run gives the states, both sequences and the card's time. From that one folder: the cold read, orch-psychedelic's v14 list, the flash audit on held shift and held limiter, the static check, and the sheet beside its three siblings. A twelve-cylinder on the limiter is the worst case for the card; version 12 stood at .34 ms p99 against .5.
-Done when: orch-psychedelic answers yes to its v14 list on a real render; nobody in the cold read says knob, cog, star or bezel; the readout "4,500 rpm" is read right to within one numeral; each state stays under .5 ms p99 on the 3070.
-- Done: no
+While R0 is pending, prepare the [hardware recipe](SKILLS.md#blender-plan) and panorama prompt from `PLATE_PROMPT` in the LiquidGlass recipe. After R0, use the dedicated ComfyUI panorama for the reflected room. Rebuild the studio map, channel and flank hardware through Asset Forge. Preserve the old files and compare native details to `02-natural-aluminium-G04351.png` from the film bar. Require FG1–12 evidence, A1–12 for each new master and Lead · Design's 1:1 plate decision.
 
-### 5. The records
-Lane: none
-`RESEARCH.md` still describes higher modes, a collar and a gain on the film. Bring it to v15: the mercury ring as the nearest real thing, with its law; the constants that are decided; the photos with their licences; the housing section; the compact layout; a line for each of the 41 findings of issue 112.
-Done when: each finding has its line and the note matches the code.
-- Done: no
+### 3. Match approved geometry and timing
 
-### 6. Verify
-Lane: a build slot, the 3070, WSL goldens
-Matrix row, `dash_gates`, live bench active and parked, goldens twice on WSL lavapipe.
-Done when: the output of each is in `HANDOVER.md`.
-- Done: no
+Only after the relevant gates, implement the accepted section, crest bounds, lighting and [signal plan](SKILLS.md#limiter-signals). Test the full motion against real glyph outlines and the shared bounce inputs. Do not infer a kit fix from a proposed bevel. Run the [source checks](SKILLS.md#commands) and formatting on the candidate.
 
-### 7. Handover, closing review, panel, merge
-Lane: a review, a panel seat, a build slot
-The panel of 2026-12-08 was on v3 and does not count.
-Done when: every closing line is answered, the panel has run on the final build, each confirmed finding is fixed, and `MERGED KineticLiquidMetal` is posted.
-- Done: no
+### 4. Verify the actual instrument
 
-## While you wait
+Keep the full-size render, both sequences, settled pairs, native crops, cockpit fit, sibling sheet and matched control. Resolve the v14 concerns with Psychedelic. Require an independent read free of the knob, cog, star or bezel readings and 4,500 rpm within one numeral. Run contrast, colour-vision, motion, flash and static checks. Test gear 10, the V12 worst case and the low/high rpm cases.
 
-- Rewrite `track_scene()` in the recipe: lips, walls and floor along the 240°, the flank parts in the same scene, no collar, no `front_fill`. Only the render needs the 3070.
-- Write the prompt for the picture of the room, from `PLATE_PROMPT` in the `liquid_glass` recipe: one window with bars, one narrow strip, black between them.
-- Go through the 41 findings in `D:\FH6\dashes\kinetic_liquid_metal\review\board\pr_comment.md` and mark each: gone with the old build, covered by item 1, or still open.
-- Measure the drops with 3, 4 and 5 lobes in Fig. 8 of [Ma and Burton](https://ar5iv.labs.arxiv.org/html/1802.06136) in the browser, lobe height and radius of the round caps, and write the values into `RESEARCH.md`.
-- Write the housing section and the zone table of the compact layout for `RESEARCH.md`.
-- Once R0 has passed: put the ring's factor into `physics.rs` with its tests: modes 2 to 5 at .86, .95, .98 and .99 of the drop's frequency, and a four still shows 2 lobes at 900 rpm, 3 at 4,200 and 5 at 8,700.
+Compare layout with existing references for VernierLoupe, VisionPetals and FaradayMandala alongside F17's material comparisons.
+
+### 5. Reconcile records
+
+[Issue rows](RESEARCH.md#issue-112) and [water measurements](RESEARCH.md#water-comparison) recorded. Keep original citations and private source paths with rights and missing inputs identified. Attach actual R0 decisions, plate identities and candidate evidence to each affected row as it becomes available. This remains open.
+
+### 6. Integration evidence
+
+Recheck the telemetry matrix, `dash_gates` and the qualified lavapipe goldens on the same head. Reserve hardware timing and the live bench for the authorized integration lane. Measure each state and sequence p99 below 0.5 ms GPU, active and parked, and CPU share below 0.3 ms against the scaffold. Keep kit render time separate from packet-to-present time.
+
+### 7. Final review and later compact layout
+
+Record the closing review and R1–R12, then the independent six leads and checker on the final build. The December 8 v3 panel cannot qualify v15. Use the owner handoff for any signed change. After the full dash merges, draw compact separately at 1200 × 540 with its own R0 ([shared §6](../AGENTS.md#6-cockpit-scrim-and-fit)).
 
 ## Open questions
 
-- Where the well's fade ends: R 114 on v14. Proposal: R 92, because the second image of each lamp falls at R 92 to 96, and the metal is black by itself at the core. Lead · Design decides at R0 from two crops side by side; until then R 114 stands.
-- How bright the window in the metal may be. An invented part has .35 at most; one that copies a named photo of the real thing may have .75 if R0 says yes (shared rules, section 8). The photo here is the mercury ring. Lead · Design decides at R0 from two crops; until then .35 stands.
-- Mercury in place of galinstan in the maths, and the ring's factor: a radius of 1.52 mm instead of 2.29, each ring-down 1.65 times as long, the change from 2 to 3 lobes on a four at 2,700 rpm instead of 2,920. The ladder of 2 to 5 lobes stays. orch-psychedelic decides, because the 2.29 mm was in its go of 2026-12-16; until then 2.29 mm stands.
+- **Lead · Design** compares equal-exposure R114 and R92 fades at the inner reflection and 0.35 versus proposed 0.75 window crops. R84 opaque, R114 clear and 0.35 maximum remain in force. A higher cap needs a named real part and explicit approval.
+- **Psychedelic** decides the proposed 1.52 mm mercury substitution and ring correction against 2.291 mm galinstan. Retain the existing model pending that decision and R0. See [model assumptions](RESEARCH.md#ring-model).
+- **Board review** must settle the angle, count, neck size, displaced volume, readable type and non-intersecting drip trajectory together. The 4° and 60% calculations are sensitivity checks only.
 
 ## Recovered branch checkpoint (historical)
 

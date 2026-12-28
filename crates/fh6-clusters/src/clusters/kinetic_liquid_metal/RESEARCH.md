@@ -2,6 +2,122 @@
 
 Catalog row 27, build #7, Psychedelic category, target `concept`, Fluid / Generative family, cockpit. Written 2026-11-28 from a web search, as step 1 of `program/phases/07-cluster-factory/CLUSTER_PROMPT.md` asks of every dash whatever its target.
 
+**2026-12-28 · v14 held for correction.** The following checks qualify the evidence for [board v15](TASK.md). No R0, plate approval or visual sign-off. The archived studies below retain earlier ideas, measurements and rejected approaches. Keep the oil film at physical strength and the limiter inside the mercury. No collar, glass boss, separate bead row or ×3.5 gain.
+
+## Board controls
+
+Keep three records separate. [#112](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/112) reviewed November 29 images against `affdf34d`. Those images preceded the slip edit `4d98cf33` and the shared glyph repair. The December 16 v14 board is a four-cell PNG. On December 27 the cloud worker drew registered v14 from `7b2a3ed17bd0dea6d0adc4d1c1d36061eab7819e` on CPU Vulkan (llvmpipe, `--stills --layers --no-timing`). The dash, recipe and controls' runtime assets match the corresponding files at `383fa6c9`. These are earlier control renders.
+
+| Private 3840 × 2160 input | SHA-256 |
+|---|---|
+| `2026-12-16_v14_board.png` | `d32ac45693b42502cb6feb51ad4b8ba3b3e36e64df6ff7b69fe7f179887a6425` |
+| `h1_shift_held.png` | `55f8fd32e0c1276ddb5353d36604bab3da2ee3da7544581636155fb25996bb52` |
+| `h2_limiter_held.png` | `158cb9eaed93cc6c6679d413baa62649f001cdb513decec5768701e385fb141e` |
+
+| Pair | Sum of linear Y, shift → cut | Change ≥0.10 in grey | Cruise thread p95 |
+|---|---:|---:|---:|
+| v14 board | 14,389 → 16,697 (+16.0%) | 585 / 4,700 (12.45%) | 0.826 |
+| CPU controls | 20,271 → 22,620 (+11.6%) | 599 / 4,700 (12.74%) | 1.000 |
+| Required | Shift brightest, including over build-up | ≥1,175 / 4,700 on this mask and both phases read blind | ≤0.50 throughout |
+
+**Method.** Decode sRGB before computing Y. Use pixel centres and the board centres (888,573), (2544,573), (888,1379), (2544,1379) for cruise, build, shift and cut. Use (1920,1811) on the plain renders. Sum from R84 to R260. Sample the cruise thread at R225–239 with x < −55 and y < −30 relative to centre. For the change count, average 4 × 4 blocks on the global grid, align corresponding blocks and take absolute ΔY where the block centre lies at 84 ≤ R < 176. Keep dark gaps. This fixed mask has no blur. Record any alternative mask separately. The [held poses](../../review.rs) differ in rpm, speed and load. They cannot isolate a flash.
+
+In R84–104, 11,756 of 11,820 native control pixels matched exactly and none changed by 0.10. Even changing every sample centre in a 15 px lip adds at most 544 on this fixed grid, short of the 576 needed. This estimate holds geometry fixed and excludes partial edges. Carry light into the slope at shift. On the cut show that light out and the thread dimmed. Separate the window from other glints before comparing to 0.35.
+
+### Reading the labels
+
+`visual-review glance` on the four plain states and both holds used 960 × 540, σ 1.5 and (Y95 + 0.05) / (Y05 + 0.05). Gear minimum was 12.82:1 (needs 7), speed, slip and two G figures at least 4.68:1 (need 4.5). All 36 label zones (unit, LAT, LONG, G, BRK, SLIP) measured 1.431–1.745:1 against 4.5. All 48 printed digit zones measured 1.660–2.086:1 against 2.5. At 8,700 rpm use a 26 × 32 box at each R192 numeral, angle 150° + 240° × rpm / 8,700. Recheck on cockpit composites. Regional contrast cannot certify a glyph or its rank.
+
+Isolated Titillium Web samples on black at `#787878` tested seven labels including both units, three weights, nine cap sizes (24–54 px) and 16 sampling offsets. None of 3,024 label readings reached 4.5:1 (best 4.325). Black 26 cleared printed digits 1–8 in isolation but its “3” overlaps the round tick by 0.284 px in the 8,700 rpm outline study. Rework the space and stroke together. These SVG samples exclude atlas treatment, neighbouring art and runtime spacing.
+
+## Ring model
+
+**Reference.** [Laroche et al., Fig. 2a](https://arxiv.org/abs/1908.01507) shows a mercury ring driven at 16.4 Hz round a solid core. Keep the inner edge circular. The earlier estimate of nine outer lobes at 0.041 R gives n × fractional amplitude ≈0.369. The proposed five-lobe outline gives 5 × (148 − 127) / (148 + 127) = 0.382. Keep the ≤0.40 limit. The comparison is about silhouette. No direct oil-on-mercury photograph has been verified.
+
+**Source.** [`star_mode`](physics.rs) uses 2.291 mm galinstan dynamics, f = rpm × cylinders / 240, n(n² − 1) = `MODE_K` × f² with `MODE_K` = 120 / 145² and a nearest-frequency choice capped at five. A count outside 1…16 uses c = 225 × `MODE_K` × (rpm / idle)² ≈ 1.284 × (rpm / idle)². An idle below 100 rpm or nonfinite becomes 800 rpm in that fallback. The packet count remains unverified. Treat mercury optics, a 140° contact angle, Lamb decay for these two-dimensional modes and the single-mode selector as modelling assumptions.
+
+**Proposal only.** With q = 84 / 136, multiply each free frequency by √[(1 − q²ⁿ)/(1 + q²ⁿ)] from Laroche Eq. 1. The factors for n = 2…5 are about 0.864, 0.946, 0.979, 0.992. The four-cylinder 2→3 boundary moves from about 2,918 to 2,680 rpm before hysteresis. A 1.52 mm mercury model would also change decay. Keep the existing model pending Psychedelic review and R0.
+
+### Water comparison
+
+**Computed from [Ma & Burton, Fig. 8a, p.14](https://arxiv.org/pdf/1802.06136#page=14).** Free water drops on a 623 K substrate. PDF SHA-256 `b54eee26d48c80c0e4c71b93870118ab6919f8f4f143f92b23e6a507020a601c`. Retain measurements only. The 20 mm bar spans 198.002 source pixels. Trace 720 bearings, recenter by area, subtract the mean of adjacent trough radii from each crest, and fit a local circle over ±16 px of arc (σ 1.35 px). Values are medians over lobes.
+
+| Lobes | Full crest height (mm) | Local cap radius (mm) | n × half-height / mid-radius |
+|---:|---:|---:|---:|
+| 3 | 2.511 | 2.348 | 0.688 |
+| 4 | 3.587 | 3.057 | 0.939 |
+| 5 | 4.816 | 3.097 | 1.128 |
+
+Halve full height before comparing to the ring amplitude. The five-lobe edge was weakest. Across lobes, σ 1.0–1.8 and ±12–20 px fits, its cap radius ranged from 1.98 to 3.88 mm. Use these water profiles to study roundness only. The core-bound mercury ring sets the silhouette reference.
+
+## Clearance
+
+- **Mirror.** For the proposed section sin ψ = 1.766u − 0.766 across the metal, a light 38° up gives images at R91.98–95.87 and R113.33–127.65. The R84→114 fade passes only 27–40% of the inner image. Compare R92 at equal exposure. Keep R114 pending review, even where the board subtitle says R112. The current room key is at 40° elevation. Its separate 56° front fill covers the axis. Map radiance 0.748 there is distinct from display Y.
+- **Crest release.** Keep the gear fixed. Move the outer form ±16 px. At +4° clockwise from noon, placing the two current mode-five satellites at unretracted R148 crests reaches R180.37 and R181.26 against R176. The first reaches R178.50 even without slide. Rotation alone fails. With radii at 60% and the same gaps, the larger reach is R174.67. Before recoil the ideal projected annulus grows 4.72% instead of 5.94% including the two drops, measured against settled two-lobe idle excluding R84. These are sensitivity calculations. Test the ≤5% area limit again with actual volume transfer, bulge, mode changes and braking. Five releases need a separate fit.
+- **Tip and flight.** At 11/12 neck growth, a sampled Titillium Web 600 cap-24 outline overlaps the tip by 4.55 px at 8,000/8,000 and 3.33 px at 9,000/9,000. The free drip crosses both final numerals by over 13 px in the 60 Hz model. At 8,680/8,700 the 6 px glow can reach 1.78 px into the 8,500 tick. With the +4° trial, −16 slide and pure lateral load the flight can end clear of the pool. Check landing and illumination across both signs. A negative gap proves a model conflict. A positive sample cannot prove clearance in motion.
+
+## Housing in the wheel delete
+
+The full cockpit uses the 1440 × 560 envelope at (1200,1515), anchor (1920,1835). The ring sits 24 px above the anchor. [`binnacle::row`](../../binnacle.rs) has no Kinetic-specific fit. Check the black-glass support at least 12 px beyond all marks, the driver's name and badge, and both flanks against the actual no-wheel cockpit. Record least readable scale before requesting a fit. Compact follows the full merge with a separate 1200 × 540 board and R0. Reserve at least 168 units for gear, 84 for speed and 42 for other figures. No compact coordinates have been accepted.
+
+## Master identity
+
+The December 26 identity check found that the [recipe](../../../../../tools/asset-forge/src/recipes/kinetic_liquid_metal.rs) box filter reproduces all 254,016 decoded pixels in [`track.png`](../../../../../assets/clusters/kinetic_liquid_metal/track.png) from the private 2016² `masters/hero_kinetic_liquid_metal_track/beauty_0.png`, SHA-256 `8cb425888e9550910111a3c6505a79f4ae3aba66b313ff402c558a2c1d5d7228`. The same suffix under `masters/google-drive/` (`eb80b46c04d6`) differs at 29,970 pixels. Preserve both. The matching input is below 4096². Resolve the new native master dimensions and update the [asset ledger](../../../../../assets/clusters/kinetic_liquid_metal/ASSETS.md) with actual passes when produced.
+
+The scoped inventory lists AO, data, depth, normal and height passes. It did not establish the exact 4096² `studio_env_master.png`. The 2048² runtime map includes the front fill. The shared prebuild is its fallback. Keep the two distinct. KPR4/5 for v15 require a dedicated room panorama, an open channel with flank hardware and a suitable live ring section. The well and live thread replace the watch-glass rim and bead caps. The room supplies the reflection instead of a caustic decoration. Retain private source identities, creator, permission and unresolved rights. Paper figures are viewing references. Record attribution and CC BY-SA 3.0 terms separately for [Billes-Hg](https://commons.wikimedia.org/wiki/File:Billes-Hg.jpg). No distribution clearance follows from these checks.
+
+## Issue 112
+
+These actions follow the [original findings and checker limits](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/112) under [#290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290). Keep packet 4215. Packet 4115 was discarded. A retired feature stays retired. Recheck its replacement where listed.
+
+| Finding | Disposition or next evidence |
+|---|---|
+| F1 | Squint-test 120 px gear over 104 speed, then “10” at 86.4. Isolate reflections beside each glyph. |
+| F2 | Recheck 03 and frame 55. Include actual numeral corners, satellites, lean, slide, smooth bulge and free drips. |
+| F3 | Redesign label spacing. Recheck MPH, BRK and SLIP at 4.5:1 including slip caution above 8°. |
+| F4 | Require idle thread tip ≥3:1 and a blind 4,500 rpm reading within one numeral. |
+| F5 | Inspect gear “4” and speed “74” at native size and enlarged on the current font path. Keep glyph research inactive. |
+| F6 | Recheck the skirt at (2600,1860) and both flanks on a live fit. Default preview alone is inconclusive. |
+| F7 | Check stopped circle, four-cylinder idle oval and the 4,200 rpm trefoil. Avoid a warning triangle at idle. |
+| F8 | Test the 3 px red-zone arc over short shift-to-cut ranges. Record the board choice. |
+| F9 | First tick is 500 rpm. Resolve zero and ×1000 legend, including label spacing above 12,000 rpm. |
+| F10 | Zero has no plus. Positive LONG still differs from LAT. Test both signs at ±0.01 directly and the 0.05 hold separately. |
+| F11 | Retired bead row. Check the thread's dark-to-build transition. |
+| F12 | Retired fused bar and 6 px gap. Check drip glow against the scale. |
+| F13 | Probe lit oil chroma at 0.25, 1 and 2.25 s with identical load. Keep saturation ≤60% of lit drop area and zero gain boost. |
+| F14 | Smooth polar outline supersedes the fractal study. Show visible crest pinch-off, recoil and return without teeth. |
+| F15 | Fused bar retired. Confirm only the mercury tip light strobes. |
+| F16 | Replace the shift-coloured flash on the board with the white tip. Compare both phases against steady shift. |
+| F17 | Compare equal-scale siblings. Distinguish the oily perimeter from ChronoMultiverse spikes, Faraday cells, Cymatic sand and LiquidMorph's joining clear glass. |
+| F18 | The Laroche ring is the benchmark. Thermometer and ferrofluid crown remain retired. |
+| F19 | Five v12 research figures and source notes are inventoried. Obtain authorized real references for V15 and AHP2. |
+| F20 | Glass boss retired. Keep R84 opaque with a soft roll-off and no painted bezel. |
+| F21 | Inspect rounded crests, twin lamp images, seams, plateaus and pinholes on the full section. Reject a knob. |
+| F22 | The anodised band still uses one key. Require lip, wall, floor and contact under changing light, ≥7× between brightest and darkest 10° lip sectors. Reprobe (2125,1840), 18 × 60. |
+| F23 | Collar persists in the old plate and fallback. Exclude it from new hardware. |
+| F24 | Beads and flat bar retired. Inspect the moving drip's edge, falloff and dark phase. |
+| F25 | Static ink cap 0.19 is an input. Recheck p95 ≤0.20 across ≥7 states. Assess the pearl separately under shared §7. Exclude live digits. |
+| F26 | The stretch now has round ends. Check coverage at 3× for square edges or leaks. |
+| F27 | Revisit (2070,1897) through release. The tip drip shares the thread layer. The main drop remains separate. |
+| F28 | Probe native codes 1–8 inside the reflection before using a stretch to diagnose banding. |
+| F29 | Compare tick positions and rim marks at matched poses. Their cause remains open. |
+| F30 | Compare blue slivers with the mapped room stripe and intended rim reflection. Fringe diagnosis remains open. |
+| F31 | See master identity. Show the new reflected panorama and Blender hardware at full size. |
+| F32 | The 30 Hz symptom in frames 30–41 has no established cause. Trace [raw and held effects](SKILLS.md#limiter-signals) through bounce and release. |
+| F33 | Retire the 51 px bar. Measure the actual moving white light including glow against 42 px, plus flash area and cadence. |
+| F34 | The changing LONG digits follow telemetry. Check hysteresis independently of flashing. |
+| F35 | Shared 25 ms release was within 50 ms. Check exact shift frame, 120 rpm fall band and gear handoff. |
+| F36 | Gear width and reconstructed-instance tests exist. Full “10” render and same-instance re-entry remain integration checks. |
+| F37 | Keep the matched 2016² input distinct from a future 4K master. Reconcile pass names and missing studio master. |
+| F38 | 140° remains an inference. Obtain direct evidence for the actual fluid and substrate. |
+| F39 | Drainage source is [Aurégan & Deike §4](https://arxiv.org/pdf/2411.03908). Keep optical substitution, decay and mode choice labelled. |
+| F40 | Preserve [spec.md](spec.md). Compare the fitted 240° R232 thread, 120/104 hierarchy, R176 limit and 300 nm drainage floor with the original brief. |
+| F41 | The brief omits telltales, fuel, temperatures and odometer. No extra instruments owed. |
+
+## Earlier studies and design history
+
+The following record predates this qualification. The smaller drop superseded the factor 24 and the old mode ladder throughout these studies. See [the current model](#ring-model) and [board task](TASK.md) for the active geometry, assets and light.
+
 **How to read this note (2026-12-08).** The dash is the oil-slick chrome blob. Two earlier directions are kept below as history and are retired: "The benchmark (retired: mercury thermometer)" and "Direction: the Ferrofluid crown (retired)"; the crown belongs to `ChronoMultiverse`. The blob's benchmark, its feature table and its departures are the next section; everything from "The sibling check, and the oil-slick chrome blob" on is the blob's.
 
 ## The benchmark: a free star-shaped drop of liquid metal with an oil film
