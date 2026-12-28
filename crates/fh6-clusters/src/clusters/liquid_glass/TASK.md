@@ -3,6 +3,7 @@
 ## Now
 
 - Stage: merged, rework
+- LiquidGlass cloud builder · `codex/qualify-liquid-glass-383fa6c9` from signed `main` at `383fa6c9`. No review ref. The [private timing check](SKILLS.md#private-one-rod-studies) covers the held cut only. The live dash still draws 16 cabochons.
 - On `main` since 2026-11-27 (`a40b0192`, merged with `af87bf4`). The car-aware revs (`cc80264a`) landed with `08a41d8d` on 2026-12-16: the shift is steady and only the limiter strobes.
 - The car-aware revs passed Lead · Design's R0 on 2026-12-22. Its change panel is still owed and also covers the limiter's look below. This chat has nothing to build for either.
 - Three shared changes to this dash's limiter, all of 2026-12-22: the driver's limiter style, Strobe, Breath or Steady (PR 177), shift lamps that go out after a lift, with a 0.5 s limiter hold (PR 183), and the limiter's own look, red with two white lights over the gear, with a paler shift colour (`claude/limiter-look-strip`, PR 231).
@@ -12,14 +13,18 @@
 - Fixed since: the 120 rpm release at the shift point (F37). The ghost figures in the rod were the factory dials behind it, not this dash (orch-liquid-glass, 2026-12-16 13:55).
 - GPU 0.394 ms p50 and 0.461 ms p99 over the sequence, and 0.505 ms in cockpit drift braking (2026-12-01).
 - Source qualification on 2026-12-27, branch `codex/qualify-liquid-glass-7b2a3ed1` from `7b2a3ed1`. All 15 scoped tests passed, including three checks of the proposed lens geometry. The one-rod board still needs R0 and #290 tracks the unresolved findings.
-- Needs: no lane for the next action. Then Penpot, the 3070, a build slot, WSL goldens and a panel seat.
+- The rework still needs the complete motion proof, Penpot board and R0, Asset check, hardware timing, goldens and the change and closing panels.
 - These pages were rewritten on 2026-12-21 from `cc80264a` on `main`, and by the specialist on 2026-12-22. The old ones are in `D:\FH6\dashes\liquid_glass\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Review the private R3 one-rod study in both views and the red palette. Check the steady shift and limiter over the full dashboard and through motion. Keep this drawing brief for the next draft.
+Check candidate F on the hood as the neck closes and opens. Of 132 moving pixels, 86 lie over the unlit lower edge of the projected rod. Check that they stay dark at shift and that the pulse reads through the glass over a white bonnet. Compare with the original R3 and the isolated insert in both palettes.
 
-Draw the one-rod rev limiter offline, as one SVG over `D:\FH6\dashes\liquid_glass\renders\LiquidGlass\03_redline_strobe.png`, with `visual-review.exe render-svg` (CPU, no seat; `D:\FH6\orchestrators\liquid-glass\GLASS_METHOD.md`, "Drawing route"): rest, build-up, shift and limiter, with no cabochons and no hairline. The rod is 34 px thick and its light is seen 23 px wide, with clear glass on both sides; the front edge of each bead is the reading; the neck stays dark until the limiter. The proof is a squint sheet at 960 x 540, in grey, where the shift is the brightest state and differs from the limiter. The reviewed draft then goes to Penpot page `07 · LiquidGlass` in one sitting.
+Show rest, build-up, steady shift and limiter in both views. Start with a dark rod at rest. During build-up, light runs in from both ends. The neck stays dark until the limiter, including at shift.
+
+Capture a continuous full-dashboard pull through the last build-up, shift, limiter, bounce and release. Include the Porsche repeat, a lift, an upshift and a real top-gear cut. R3’s last frame has only the rod and its top-gear layouts still show fifth. Keep those out of the proof.
+
+Use `visual-review render-svg` for the offline draft over `03_redline_strobe.png`. Keep the 34 px rod, 23 px visible light, clear walls and front-edge reading. Omit the hairline and cabochons. Show the brightest steady shift beside the limiter in grey at 960 × 540. Take the reviewed draft to Penpot page `07 · LiquidGlass` for the single R0 request below.
 
 ## Left, in order
 
@@ -45,7 +50,9 @@ Done when: `studio_env.png` and `liquid_light.png` pass Asset check in one reque
 
 ### 3. Code in one pass
 Lane: a build slot
-Start from a `main` that holds PR 177 and PR 231, because they change the same functions of `mod.rs`. The build slot is for short checks while you write; GitHub runs the tests at each push. The board in both views: no hairline, the new rod and its light, the front edges as the reading and never past the data, the beads apart until the shift point, one neck piece for each joint, bowed drops, gear 10 at its own cap, the numeral still on an upshift (F36), dim marks by light and not alpha (F28), black behind the open parts on the hood (F10), the limiter style on the neck alone. The compact layout follows its own post-merge R0.
+Start from the latest verified owner-signed `main` and preserve the shared limiter changes from PRs 177 and 231 in `mod.rs`. Run the scoped tests in a build slot. [check.yml](../../../../../.github/workflows/check.yml) runs on pushes to `main` and `claude/**` only when a change falls outside `**/*.md` and `docs/**`. A `codex/**` branch needs manual dispatch for hosted checks. Verify the tested SHA and the jobs that ran.
+
+The board in both views: no hairline, the new rod and its light, the front edges as the reading and never past the data, the beads apart until the shift point, one neck piece for each joint, bowed drops, gear 10 at its own cap, the numeral still on an upshift (F36), dim marks by light and not alpha (F28), black behind the open parts on the hood (F10), the limiter style on the neck alone. The compact layout follows its own post-merge R0.
 The rim of the glass runs in small steps between the lamps today (Lead · Design, 2026-12-22 21:34, on the frames of PR 231). The lamps go; look at the new rod's rim at 3x, so that the steps do not stay. In a bounce: the power figure changes at 8.6 Hz in a deep bounce: hold it at its highest while `sig.limiter_held` (the blind reader and the change panel of PR 231, 2026-12-22).
 Done when: each is in `mod.rs` with a test, and one test runs over limiters of 6,000 to 20,000 rpm (F41).
 - Done: no
