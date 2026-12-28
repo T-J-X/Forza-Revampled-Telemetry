@@ -63,9 +63,15 @@ From the back to the front. One scene, one eye: the camera stands 800 px in fron
 - From v7, on the branch, with their tests: `shift_point`, `in_hue` and `stage_inks` in `mod.rs` (its own limiter latch goes: the kit's `limiter_held` takes its place; `stage_inks` reads the palette's shift colour: give it the family's, section 4 of the shared rules), the soft knee in the recipe, and the value rounding: torque 5, boost 0.3 psi, rpm 100, power 1%, G 0.05.
 - Not used by v8: the bar masters, the suede master (seed 52101), and in `assets/clusters/amg_one_f1/prebuild/` the antiglare grain.
 
+## v8 board inputs
+
+- [Recovered board sources](../../../../../recovery/claude-catalogue-20261226/amg_one_f1/boards/v8/NOTES.md) match all 47 corresponding files in the private copy by SHA-256. Keep `research/references/ref_13_rm_sothebys_2026_display.webp` (RM Sotheby’s, 1920 × 1440) and `boards/v8/src/haze/wisp.npy` (430 rows × 1080 columns, finite float32) private. The haze is study material pending Asset check.
+- Missing from both sets is `boards/v8/src/paths.json`. Both `gen16.mjs` and `gen17.mjs` read its ordered `pipe` points for the brake and power strip. None of the 18 recovered JSON files for this dash contains that key. `hall9.py` creates a mesh called `pipe` but does not export those points.
+- Before a future board pass, check the projected end of each lit channel against the pointer during build-up. At 8,000 of 8,700 rpm in `st9h.json`, `mix9.py` lights the whole 56th channel at a partial level. Changing the scale constant from 1.3 to 1.19 alone still leaves 25.5 px from the pointer to the far edge at the rail. Only the dim red zone may light beyond the pointer.
+
 ## Commands
 
-Run each through its lane (shared rules).
+The build commands below describe the old implementation. The current recipe and preview cannot produce a v8 proof.
 
 ```
 cargo test -p fh6-clusters amg_one_f1
