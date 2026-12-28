@@ -54,7 +54,21 @@ In the branch's code (`mod.rs` at `517ecea6`, board R2.3), not rendered yet. A t
 - `Geom::cue_poly` shows how to draw a bowed run as one polygon. The band's halo is drawn in pieces of about 52 px (`HALO_PIECE`), not bar by bar: that is how a band of up to 121 bars stays cheap.
 - The computed powder in the recipe (`powder_source`, seed 61906) serves any other VFD or CRT dash. The strobe tip that never goes dark is a pattern for segment displays.
 
+## R2.6 sheet
+
+Use the private `RetroCyber-R2.6-review.png` (SHA-256 `b1bfee0e46ed7755ee2e45a0aa06c81ac91e02b77ec34443dbd9b6fa8599b4e9`). The top rows show the bench, original R2.5 and proposed R2.6 at one source pixel per pixel. The 4× details compare matched Inkscape draws. Use the project SVG reader as a second check on the lamps. It omitted the embedded car mark here.
+
+Keep the [R2.5 generator](../../../../../recovery/claude-catalogue-20261226/retro_cyber/boards/gen/rc_board_r25.mjs) unchanged. Check the private `rc_board_r26.mjs` with `node rc_board_r26.mjs --check <assets>`. Use an absolute path to the checkout’s assets. Draw with `node rc_board_r26.mjs <new-directory> <assets>`. Compare `s04a_print_base` and `s04b_print_full` with identical readings. The front print moves 2 px left and the lit fields stay fixed.
+
+For each view compare `s06a_shift`, `s06b_limit_on`, `s06c_limit_off` and `s06d_steady`. Keep the board’s 8,439 rpm setting for registration. The automatic setting with a known 8,700 rpm limiter is 8,449.5 rpm on this source. The 8,500 rpm shift still assumes rising revs.
+
+For a spatial check, use the [archived flash method](../../../../../recovery/claude-catalogue-20261226/amg_one_f1/boards/v8/src/strobebox.py). Select on/off pixels changing by more than 12 codes in any RGB channel. Join groups by 9 × 9 dilation and measure the original pixels in the tip group. R2.5 measured 17 × 38 px in cockpit and 23 × 34 px on hood. R2.6 measured 20 × 38 and 24 × 33 in Inkscape, 17 × 39 and 24 × 34 in the project reader. Repeat on the target renderer and check the full moving sequence.
+
+The separate `rc_board_r26_separated.mjs` study confines the glow to the historic window using 0.8 px horizontal and 1.5 px vertical blur. On both readers, even a one-code change fits in 13 × 38 px and 17 × 32 px respectively. No centre on the preceding segment changes. Relative to the first R2.6 study, it retains 94.6–95.7% of the local positive luminance change and 34–44% of the change outside the tip in the same sample window. Check that loss at glance size before choosing the diffuser. The main sheet shows the original R2.6.
+
 ## Commands
+
+The usual Cargo tests exercise the active dashboard. Follow [DEVELOPMENT.md](DEVELOPMENT.md) for the isolated recipe checks. The build and export commands below apply after the review gates in [TASK.md](TASK.md).
 
 ```
 cargo test -p fh6-clusters retro_cyber

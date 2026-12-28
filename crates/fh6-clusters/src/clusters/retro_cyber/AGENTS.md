@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit: anchor (1920, 1835), envelope 1440 x 560. Hood: anchor (1920, 1760), envelope 1760 x 400 |
 | Design hat | 3C |
 | Penpot page | `07 · RetroCyber`, `6fe75c5e-bb22-8084-8008-fd924684ddca` (holds the first design) |
-| Branch and PR | `claude/rework-retro_cyber`, PR 168 (draft) |
+| Source and review | Signed `main` owns the active build. [PR 168](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/168) is the historical source for [development](DEVELOPMENT.md). See [TASK](TASK.md) for #102 under #290. |
 
 ## Who you are
 
@@ -101,7 +101,7 @@ In top gear the zone does not light at the shift rpm; the limiter still shows.
 | R0 reports | `FINDINGS.md` in `boards\r1_review_orch-reviewers\` (R1, R2), `boards\r21_review_orch-reviewers\`, `boards\r22_review_orch-reviewers\` and `boards\r23_review_orch-reviewers\` (R2.3 to R2.5) |
 | Rework plan | `D:\FH6\dashes\retro_cyber\research\notes\PLAN.md` |
 | Newest plates, their check | `D:\FH6\dashes\retro_cyber\renders\2026-12-16_plates_v2\`, `D:\FH6\orchestrators\tools\asset-checks\retro_cyber.md` |
-| Newest code render | `mockups\RetroCyber\` in the worktree `dreamy-mcnulty-b6b098` (2026-12-16) |
+| Historical code render | `mockups\RetroCyber\` in the worktree `dreamy-mcnulty-b6b098` (2026-12-16) |
 | Masters, sign-off evidence | `D:\FH6\dashes\retro_cyber\masters\`, `review\` |
 | Recipe, runtime files | `tools/asset-forge/src/recipes/retro_cyber.rs`, `assets/clusters/retro_cyber/` |
 

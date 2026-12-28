@@ -69,3 +69,7 @@ Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fuck
 The #102 rework now has the moulding profile from [TASK.md](TASK.md) item 2 in the Asset Forge development copy. The shoulder, ledge, raised land and wall follow the original lens outline within the R2.5 widths of 21 px and 17 px. The gunmetal lip is unchanged. New tests cover the band dimensions, both mesh seams, chord error and the lip seat. [DEVELOPMENT.md](DEVELOPMENT.md) records the PR #168 preimages and the isolated test route.
 
 The active recipe, cluster and assets did not change. No plate was rendered or approved. The specialist correction, R2.6 sheet, four surrounds and phosphor review, glance check for F23 and panel remain open under #290.
+
+### 2026-12-28 · R2.6 sheet for #102
+
+The [private comparison](SKILLS.md#r26-sheet) places the A70 bench, both R2.5 views and the proposed board at native size. All 21 placements match their source crops. Both offline readers verified the 2 px print shift and identical Steady and limiter-on images. Both exceeded at least one local flash dimension. The sheet awaits Design. The active build, archived generator, R0 and rejected v2 plates are unchanged.
