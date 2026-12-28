@@ -2,15 +2,17 @@
 
 ## Cloud dashboard qualification
 
-The source is the latest verified owner-signed `origin/main`. The 2026-12-27 audit used `7b2a3ed17bd0dea6d0adc4d1c1d36061eab7819e`. Recheck the remote and any review ref before editing. [#290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290) carries **18 open visual decisions**. Follow the linked original findings even when their issues are closed. [#94](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/94) is parked type research. For this cloud assignment the scope and handoff below supersede the desktop build, seat, commit, push and merge instructions. The dated roster records the desktop workflow.
+The source is the latest verified owner-signed `origin/main`. The 2026-12-28 reference is [`383fa6c9`](https://github.com/T-J-X/Forza-Revampled-Telemetry/commit/383fa6c9fb4a5f0dbc61f86f698a9436c2090438) ([nine checks](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/52134492837)). Save any interrupted source and test evidence in the existing isolated worktree before updating. Fetch `origin/main`, verify its commit and tree, then compare the actual paths with any pending review. Keep only the outstanding changes. [#290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290) carries **18 open visual decisions**. Follow the linked original findings even when their issues are closed. The [15 source checkpoints](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/300) already landed. [#94](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/94) remains in history. Preserve the [restored font path and Petals placement correction](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/302) and the checker’s exclusion of fenced examples. For this cloud assignment the scope and handoff below supersede the desktop build, seat, commit, push and merge instructions. The dated roster records the desktop workflow.
 
 ### Pick up one dashboard
 
-1. Find its category and folder in the [74-row catalogue](../phases/07-cluster-factory/CATALOG.md#build-order). The category orchestrator owns unassigned work in that category. The coordinator names one builder for one bounded task, checks existing worktrees and records the owner, base, branch, review ref if any, next evidence and blocker in that folder’s `TASK.md`. Use the catalogue for routing. Its build marks and auto-chain describe the desktop process. Only the coordinator reconciles shared status. Cloud builders update their own task and history.
+1. Find its category and folder in the [74-row catalogue](../phases/07-cluster-factory/CATALOG.md#build-order). The category orchestrator owns unassigned work in that category. The coordinator names one builder for one bounded task, checks existing worktrees and records the owner, base, branch, review ref if any, next evidence and blocker in that folder’s `TASK.md`. Use the catalogue for routing. Its build marks and auto-chain describe the desktop process. Only the coordinator reconciles shared status. Cloud builders update their own task and history. Use the existing `TASK.md` in each folder and the single issue above. Do not open replacement issues or copy the queue.
 2. Read the [shared rules](../../crates/fh6-clusters/src/clusters/AGENTS.md), the folder’s `AGENTS.md`, `SKILLS.md`, `TASK.md`, recent `HISTORY.md` and any `DEVELOPMENT.md`, including under `development/`. Check the latest ruling, accepted board, original masters and rejections before using an older task list. Protected studies stay inactive. Preserve asset paths and previous approvals. Append evidence and open decisions to the existing history.
 3. Use one isolated worktree per independent task. Reuse its branch if already active. For new work use `codex/qualify-<dash>-<short-base>`. Compare to the signed base, never revive a retired PR branch or promote a recovery tree wholesale. Check [tools and dependencies](../../SKILLS.md#cloud-dashboard-tools) first. Keep Trial 11, OSD, FOV, the shared renderer, game installation and the desktop completely separate. No rented compute or remote GPU.
 
 ### Next checks in issue order
+
+The 15 checkpoints covered 13 dashboard sources and two sets of guidance. Keep GT7 Hood’s entry and telemetry tests and Kinetic Liquid Metal’s fallback and v15 checks separate until their own source handoffs. For the first plate comparison, Skyline v4.2 passed board review only. Pair each unit with its own light layer. The fourth-gear limiter in `rev_d` reads 163 mph and the fifth in board `03` reads 152 mph. Compare both with their original print, and check placement at native size before judging the glance.
 
 | Original findings | Bounded evidence before advancing |
 |---|---|
@@ -26,7 +28,8 @@ From the repository root, record `git ls-remote origin refs/heads/main`, `git re
 ```text
 cargo test --locked --offline -p fh6-clusters --lib porsche_analog
 cargo test --locked --offline -p asset-forge porsche_analog
-cargo test --locked --offline -p fh6-clusters --test dash_gates --test review_panel_gate
+cargo test --locked --offline -p fh6-core --test golden_telemetry
+cargo test --locked --offline -p fh6-clusters --test dash_gates --test placement_gate --test review_panel_gate
 cargo clippy --locked --offline -p fh6-clusters --lib --tests -- -D warnings
 git diff --cached --check
 ```
@@ -34,6 +37,8 @@ git diff --cached --check
 Verify the named tests actually ran. Describe any isolated test wiring for inactive source. Keep full-resolution controls, both held states, the 960 × 540 glance and required motion, flash and performance checks with their exact inputs. Follow [the acceptance checklist](../phases/07-cluster-factory/CLUSTER_PROMPT.md) for the relevant stage. Windows, hardware timing, approved goldens, R0, Asset check and the [six independent leads and checker](../../.claude/skills/fh6-visual-review/references/panel.md) remain distinct gates. Record missing evidence as open. Use bounded workers when slots are limited and reserve the final panel for the same final head.
 
 For each independently reviewed increment, stage explicit paths only. Record parent, target branch, `git write-tree`, the full-index binary-safe source diff, checks, provenance, blockers and SHA-256 digests. Replay the patch against the parent in a clean index and compare trees. Send the private packet to the owner’s signing workflow. No owner commit, push, merge, branch deletion or deployment from this cloud lane. Continue independent work while signing is pending. If the parent moved, reconcile overlapping paths, retest affected changes and issue a new exact tree before signing.
+
+[Hosted checks](../../.github/workflows/check.yml) run on pushes to `main` and `claude/**` outside the ignored documentation paths. The owner can run the workflow manually on an exact signed review ref. A `codex/**` push alone will not start it. Verify the tested head and the jobs the plan selected. Cite the run for that head separately from the parent run and any cloud results. A docs-only diff still needs link, scope and replay checks.
 
 ## Desktop roster and history
 
