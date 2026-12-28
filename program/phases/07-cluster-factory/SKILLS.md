@@ -2,6 +2,12 @@
 
 The steps run in this order (TJX, 2026-11-27). `CLUSTER_PROMPT.md` has the details.
 
+**Cloud qualification.** Check the [available tools and project skills](../../../SKILLS.md#cloud-dashboard-tools) and [assignment](../../orchestrators/README.md#cloud-dashboard-qualification) first. The PC, master copy, live editor, progress upload and chat instructions below describe the desktop workflow. Use only the capabilities authorised for this session.
+
+- If the Penpot writer or ComfyUI service is unavailable, name the exact missing page, source or input in the dashboard’s `TASK.md`. Inspect existing exports and recipes. Keep the live edit or generation step open.
+- Run [Asset Forge](../../../tools/asset-forge/README.md) checks offline in a private copy. For a permitted headless Blender study, record the source and input hashes, version, device, seed, exposure and crop. Compare native pixels to the film and reopen the packed scene with scripts disabled. Keep the master, rejection record and A1–A12 gate intact.
+- Record the scoped checks and untested gates in `HISTORY.md`. Keep private proofs apart from the [source patch for owner signing](../../orchestrators/README.md#check-and-hand-off).
+
 | Step | Skills / tools |
 |---|---|
 | Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, and `docs/DESIGN_BAR.md` (read once now: freeze expectations before opening renders) |
@@ -22,4 +28,4 @@ The steps run in this order (TJX, 2026-11-27). `CLUSTER_PROMPT.md` has the detai
 | Progress posts | at each milestone and at least every 20 to 30 minutes: a short update with a screenshot made by `visual-review annotate`, sent with SendUserFile (TJX, 2026-11-27) |
 | Other fan-out (optional, pre-approved, root `SKILLS.md` section 6) | parallel Agent calls or the Workflow tool for research or asset work, at most 4 agents; the review panel may also run at the direction check; findings only, no scores |
 
-MCP: Penpot (`penpot`; run `ToolSearch "penpot"` to load it; if nothing shows, the session started before the server was registered: ask for a fresh session), context7 (kit dependencies when needed; no API key) and the built-in browser (`mockups/index.html`, served over loopback).
+**Desktop connections.** Check whether the authorised Penpot writer and document are connected before step 2. Use context7 for kit dependencies when available and the built-in browser for a permitted loopback preview. A missing tool alone does not establish why the connection is unavailable.

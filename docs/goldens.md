@@ -15,6 +15,23 @@ How it came to this:
 
 `golden_images` enforces this (`crates/fh6-clusters/tests/support/mod.rs`, `GoldenMode`): it compares or writes only on llvmpipe through wgpu's Vulkan backend as a CPU device. On any other adapter (the card, WARP) it still renders every cluster, so a wgpu error or a panic fails, but compares nothing and prints one line saying so; `FH6_UPDATE_GOLDEN` fails there rather than overwrite a golden with a card render. `FH6_GOLDEN_STRICT=1` compares or writes on any adapter, for a deliberate experiment only.
 
+## Compare one dashboard in an isolated Linux build
+
+Use the [reference workflow](../.github/workflows/goldens.yml) for the Vulkan build and the exact driver above. Keep any backend changes in a disposable copy. [The test helper](../crates/fh6-clusters/tests/support/mod.rs) locates `tests/golden/images` relative to the **compiled** cluster manifest. Changing directory cannot redirect the binary. Use a private copy of the references at that root, with no links back to the checkout. Record their hashes before and after the check.
+
+With the reference environment active, set `golden_binary` to the `golden_images` test executable from that build. Replace the example with the [exact test name](../crates/fh6-clusters/tests/golden_images.rs).
+
+```sh
+unset FH6_UPDATE_GOLDEN FH6_GOLDEN_STRICT
+export LP_NATIVE_VECTOR_WIDTH=256
+"$golden_binary" --exact gt7_hood_pro --list
+"$golden_binary" --exact gt7_hood_pro --nocapture --test-threads=1
+```
+
+- **Unset both switches.** Even `FH6_UPDATE_GOLDEN=0` requests a write. Strict mode can force a comparison on a different adapter.
+- Require one selected dashboard, the log line `image goldens: Check on llvmpipe` with the reference Vulkan CPU driver, and the test result. A render-only run or zero selected tests gives no comparison evidence.
+- Start with a clean output directory containing the tracked references. A difference attempts to write `.actual.png` and a pass attempts to remove any old actual. A missing or unreadable reference returns before either operation. Record every expected view, state and applicable race page from the test, including missing or unreadable references. File counts alone cannot establish a pass. Keep [visual review](DESIGN_BAR.md) separate.
+
 ## On GitHub
 
 From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, about 15 minutes, most of it drawing):

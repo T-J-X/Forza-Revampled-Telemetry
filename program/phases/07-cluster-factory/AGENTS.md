@@ -2,9 +2,11 @@
 
 The rules every dash shares are in [`crates/fh6-clusters/src/clusters/AGENTS.md`](../../../crates/fh6-clusters/src/clusters/AGENTS.md) (2026-12-21): read them before a dash's own folder. This page says who leads what.
 
+**In Codex Cloud**, use the [current handoff](../../orchestrators/README.md#cloud-dashboard-qualification) and [category folders](categories/) to assign the work below. The [recovered notes](../../../recovery/claude-catalogue-20261226/orchestration/) are a dated snapshot. An old chat ID, closed finding or resumed session does not clear a hold. Check [the open design decisions](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290) and the latest ruling in the dashboard folder. Keep unsupported review seats marked `NOT ASSESSED` and the panel open until the six leads and checker have reviewed the evidence.
+
 | Lead | Mandate |
 |---|---|
-| **Agent 3 · Design Council:** the director for the cluster's family leads | Classic analog and horology, plus GT7 and motorsport: **3B**. Liquid Glass, spatial and glass: **3A**. Sci-fi, retro, synthwave and abstract: **3C**. ADAS, HUD and AR navigation: **3D**. The director owns the Penpot page, the signature moments and the design section of the closing review. |
+| **Agent 3 · Design Council:** the director for the cluster's family leads | Classic analog and horology, plus GT7 and motorsport: **3B**. Liquid Glass, spatial and glass: **3A**. Sci-fi, retro, synthwave, psychedelic and abstract: **3C**. ADAS, HUD and AR navigation: **3D**. The director owns the Penpot page, the signature moments and the design section of the closing review. |
 | **Agent 2 · Rust Systems & Graphics** | Implements on the kit: allocation-free, under 0.5 ms GPU, springs and smoothing tuned for instant feel. Builds the motion with `instrument-motion`. |
 | **Agent 5 · Technical Artist** | Bespoke assets through asset-forge recipes, ComfyUI textures first and the final 3D in Blender, plus fluid flipbooks and flow maps. Rendered hardware is held to TJX's film with `film-grade-hardware`. |
 | **Agent 1 · HMI/UX** | Glanceability under 150 ms, rank order, binnacle fit, hood variant, logo and custom-name zone. |
