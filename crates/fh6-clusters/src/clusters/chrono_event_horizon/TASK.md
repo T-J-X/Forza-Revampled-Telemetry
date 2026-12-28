@@ -2,6 +2,8 @@
 
 ## Now
 
+- 28 December. The 84° contour test now covers both edges of the near band and the lower bowl at mass 1. This checks the existing projection before clipping. The 15 pods belong to the earlier comparison build. The six R10 decisions below remain open.
+
 - R10 preflight on 23 December. All nine jobs passed for c6dfddd4 on 51302139446. Median light at the inner arch is 0.58931 versus the Blender plate at 0.61927 on 1,201 rays. The prior reading was 0.767. The old overlay remains in code.
 - See boards/r10_codex/study360 and review/codex-20261223/fit362.png. The 26 private study frames passed 335 contrast zones. Minimum gear contrast 7.7, speed 9.7, printed index 2.6, unit 2.8 and G 4.6. All 26 stay in the envelope. The single white cue changed a 37 by 37 area at threshold 0.001. Fixed widths for N, R and 10 cleared 12 px at zero rpm. These are design measurements only. R0 is open.
 
@@ -29,6 +31,8 @@
 ## Next action
 
 Complete the six start-up and gear-change frames. Keep the idle contrast checks and the fixed zero-rpm gear widths from study360. Prepare the native Penpot layers and the six design comparisons for R0, with the sky still a proposal.
+
+For the proposed falling point, compare the first two samples against the gear with its full black stroke. Record the visible core separately from the halo. Include tenth at zero and at idle. Recheck the MPH label against the right edge at x = 2640. The earlier comparison build spills beyond it.
 
 ## Left, in order
 

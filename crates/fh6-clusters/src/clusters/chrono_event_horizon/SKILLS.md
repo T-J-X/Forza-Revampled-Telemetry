@@ -90,3 +90,5 @@ cargo run --release -p visual-review -- flash <render folder>\ChronoEventHorizon
 ## Checking R10
 
 Rebuild the contours from the same 39 upper and 11 lower boundaries as the live gas. Keep the black foreground ahead of the secondary image. Test the cut, the cap widths and the outline of every printed number on a 3840 by 2160 frame. Use the full kit envelope for spill. Measure the gap radially from the actual gear pixels, including at zero rpm. Compare an otherwise identical pair of held limiter frames. The current board shade on the G funnel is a material proposal.
+
+Run `cargo test --locked -p fh6-clusters --lib chrono_event_horizon::gas::tests` for the optical checks. Section 11.4 of RESEARCH uses positive height above the hole. The screen in `gas.rs` uses positive y below it. At 84° and mass 1 the near band crosses the vertical axis 14 and 50 px below the centre, with the bowl 180 px below. Check the arch above the centre separately. These points are measured before the foreground cuts off the lower image.
