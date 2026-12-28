@@ -2,6 +2,16 @@
 
 ## Now
 
+**Board on hold.** The Hypercar orchestrator owns this dash. The 22 December stop stands. The cloud review of existing sources and pictures used `codex/qualify-amg-one-f1-383fa6c9` on signed main `383fa6c9`. [#290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290) retains the unresolved [#108 findings](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/108). No v8 board has passed R0 or received TJX’s approval.
+
+The registered drawing still uses withdrawn v7. Forge builds the older wheel bar. Keep both out of v8. The Penpot draft predates the white shift and red limiter shown at 11:20 UTC. The [source check](SKILLS.md#v8-board-inputs) found the original photo and haze. The brake and power path is missing, and the rev light reaches past the pointer.
+
+After an explicit restart, recover `boards/v8/src/paths.json` before exporting the live layer. Compare the hall with reference 13 at one scale. Take both layouts through Hypercar and Lead · Design R0, then show the board to TJX. Record the dated answer in [HISTORY.md](HISTORY.md). No dash code or final plates before TJX says yes. Keep the existing cold review.
+
+## Desktop record from 22 December 2026
+
+The branch, queue, commands and results below describe that day’s work.
+
 - Stage: board, resting. Lead · TJX desk, 2026-12-22 15:34 UTC: stay stopped. Eight dashes work at a time; this one is in group 4 of `D:\FH6\orchestrators\ETA-ALL-DASHES.md`, and Lead · Efficiency rings it. Until then no render and no place in the card's queue. The next thing TJX sees is the board, before any code.
 - The design is v8, "the revs light the room" ([RESEARCH.md](RESEARCH.md), section v8). The real screen's drawn room becomes a lit hall behind the glass; its ceiling is the tach and throws its light on the gear.
 - On the branch: v8's documents, with `main` merged twice on 2026-12-22, last at `9103ff52` (`4dab5502`). `mod.rs` there still draws v7 (`37a6997c`), and the recipe still builds v6's wheel bar. `main` has only the scaffold. v7's code follows the driver's limiter style (Strobe, Breath, Steady), because a dash gate on `main` asks that of every dash; v8's code must too.
