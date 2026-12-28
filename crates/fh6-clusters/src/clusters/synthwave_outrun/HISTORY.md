@@ -124,3 +124,7 @@ The full273 run at a9b6f103 stopped on small_k2. The long faces were at the left
 ### 23 December 2026 · All six cases in one review
 
 At 2947587c the wide and hood masters stayed the same. Both compact cuts finished after four strip lights moved. The 23 focused tests and Clippy passed locally. Production ended at 09:24 UTC. See masters/v42/full294/all.log, profiles200.log and PLATE-REVIEW-20261223.md. The 38 new pictures went to hardware review at 09:39 UTC in message 738. The assembly checks use the board graphics over these plates. The 5K diagnostic, the old goldens and live motion are separate.
+
+### 28 December 2026 · Restart of the R4 test drawing
+
+After off and on at 8,500 rpm the cockpit sun emitted one drawing command against 85 when settled. The scheduled rise hid all the live slats. The test drawing now restores the lit rows from the second slat onward. The review driver checks both full views through 49 steps at 60 Hz, with separate idle, shift and limiter controls. A gap of 90 ms with racing still on leaves the sun unchanged. The host can skip off packets, so this test alone cannot establish what a driver saw. R3, the hardware and the reference pictures remain unchanged.
