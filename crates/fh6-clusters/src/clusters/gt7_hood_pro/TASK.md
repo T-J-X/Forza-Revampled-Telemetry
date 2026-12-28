@@ -2,27 +2,28 @@
 
 ## Now
 
-- Stage: merged, rework
-- On `main` (this folder is the same at `9353666c` and at `aa0fb3a2`, 2026-12-22): the rebuild (`8251cbb`, 2026-11-28), the rev strip fix (PR 38, 2026-11-28) and the car-aware revs (`9e544ea0`, merged in `08a41d8d`, 2026-12-16). No rework branch exists. The code keeps running meanwhile.
+- Motorsport · Bonnet Line is merged. The original findings from [issue 100](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/100) remain open in [issue 290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290).
+- The current source study on `codex/qualify-gt7-hood-pro-383fa6c9` uses signed `383fa6c9fb4a5f0dbc61f86f698a9436c2090438`. It covers F25, the first live frame after artwork loads, and the [telemetry declaration](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) for `race_on`. Board v4 geometry and the 0.86 start remain test inputs.
 - The six-lead panel ran on the rev strip fix; what it left open stands in HANDOVER.md, "Open, already on `main` before the fix". The sign-off audit of 2026-12-01 said no, with 30 confirmed findings (issue 100).
-- The car-aware revs merged without a board, an R0 or a panel. They stay on `main` while they are reviewed (Project Lead, 2026-12-22): the coordinator draws before and after frames in `D:\FH6\orchestrators\reviewers\revs-adopt-r0\` (this dash's board is there, in `board\Gt7HoodPro\`), Lead · Design gives the R0, then orch-motorsport runs one change panel. A no is fixed or reverted on its own.
+- The 22 December change panel included the car-aware revs. Keep its rulings, the 22 December wide lettering and the 23 December TJX logo adjustment in the baseline. [HISTORY.md](HISTORY.md) records their scope.
 - Two branches changed this dash's `mod.rs` and are on `main` since 2026-12-22, with PR 180: PR 176 moves its keylines to `common/label.rs`, and PR 177 (`claude/limiter-style`, part 1) lets the driver choose strobe, breath or steady. Neither is meant to change the picture. The kit's limiter hold (PR 183) is there too: start the rework from that `main`. Part 2, the new limiter picture, is PR 240. On 2026-12-22 its board passed R0 (15:38 UTC), its frames passed (18:20 UTC), and one change panel looked at both GT7 dashes and at the revs too (20:48 UTC, `D:\FH6\orchestrators\reviewers\limiter-style\panel\gt7\ANSWER.md`); its fixes are in the code.
 - GPU 0.166 ms p50 and 0.247 ms p99 on the card (2026-12-01).
-- It has no chat of its own yet; it gets one when this rework starts.
-- Needs: research, then Penpot and a review, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
-- These pages were rewritten on 2026-12-21 from `9cdcf267`; the old ones are in `D:\FH6\dashes\gt7_hood_pro\archive\pages_2026-12-21\`. On 2026-12-22 GT7's stills were measured: the numbers are in [AGENTS.md](AGENTS.md), "Who you are", and not yet in RESEARCH.md.
+- Motorsport owns the board and closing panel. The cloud study covers F25 and the pre-board calculations and research below. The historical GPU figures above do not measure this change.
+- Next gate is the v4 board in Penpot with Motorsport and Lead · Design. Native performance, WSL image checks and the closing panel follow artwork review. Use the [cloud workflow](../../../../../program/orchestrators/README.md#cloud-dashboard-qualification) for portable checks.
+- The [original stills](RESEARCH.md#original-stills-checked-on-28-december-2026) now match the private source log. The [recording search](RESEARCH.md#normal-view-timing) found no verifiable frame times. Proceed with the 0.86 board decision while timing stays open.
+- The 27 December [entry study](HISTORY.md) passed the scoped tests but missed the race flag in the telemetry matrix. The corrected version passed all 20 dashboard gates. A separate regression then exposed a false shift on entry after repeated loading frames. The revised [motion tests](motion_tests.rs) exercise loading and return at 60, 120 and 144 Hz, with the race edges and limiter clock at 60 Hz.
 
 ## Next action
 
-Find one video of a full pull held on the limiter in GT7's Normal View, and look for one hour at most. There the numbered rev counter, its red zone and the strip stand in one frame; the Bonnet View has no rev counter. The strip's start is settled (item 2), so write in RESEARCH.md when the strip is full and what it does on the limiter, with the link and the frame times. If the hour finds none, write "none found" and go on: the stills are enough for board v4.
+For item 2, use stills 03 and 09 to prepare the 80-lens bow and smoked pod over a white bonnet. Show the 0.86 start alongside the four measured stills. Do not infer the full point or flash rate from separate pictures. If a continuous Normal View pull becomes available, record the first full frame and the held limiter interval alongside the numbered dial and red zone in RESEARCH.md. The bounded search is complete.
 
 ## Left, in order
 
 ### 1. The real strip, in RESEARCH.md
 Lane: research
-RESEARCH.md calls the bar straight (point 5), counts roughly 100 ticks and sees no panel (point 14); the stills say otherwise. The 93% start was a guess and gives way to 0.86 (item 2). No source yet shows what the strip does on the limiter. Read so far on stills 08, 06, 07 and 09: dark at 4,889 rpm, 58% lit at 6,178, 58% at 6,556, 64% at 7,074, with red zones from 6,726, 6,711, 7,040 and 7,480 rpm.
+The bow, tick count, pod, black tile ink, tyres, boost dial and four rpm readings are in [RESEARCH.md](RESEARCH.md). A timed Normal View pull would establish when the strip fills and how the limiter behaves. The 0.86 choice remains a shared board decision independent of that measurement.
 Done when: RESEARCH.md holds the bow, the ticks, the pod, the black digit, the tyres and the boost dial, each with its still; the four readings; the video's link and frame times, or "none found"; and the start of 0.86 beside them.
-- Done: no
+- Done: yes, 28 December 2026. The research record meets the “none found” condition. No claim about the limiter interval or approval of v4.
 
 ### 2. Board v4: one page for everything you can see
 Lane: Penpot, a review
@@ -68,15 +69,16 @@ Done when: every finding of issue 100 and every point the panel left open in HAN
 
 ## While you wait
 
-- Write the strip's logic on top of PR 177: the start at 0.86, read from the one constant of the three GT7 dashes (shared code, so ask the coordinator for it; today `RevBar::update` takes `palette.stages[2]`), and tests for a low-rev car, a V12 at 9,500 rpm, an EV and a rotary (issue 100, F27).
-- Write the bow as one function of x in `geom.rs` and the same in the recipe. `tick_rect`, `bar_rect`, `plinth_rect` and `rail_rect` read it; the test `the_recipe_renders_the_same_band` keeps both equal.
-- Write the snap after a pause and its test: gear 3, one frame of 0.09 s with gear 5, nothing still moving (F25).
-- Fill RESEARCH.md's missing sections, text only: benchmarks (F13), the boost scale's source (F15), constants without a source (F26), the sibling Gt7CockpitPro (F27), prebuild (F28).
-- Write one row to the coordinator for two shared gaps: a cluster render over a white bonnet (F9; `composite` in `tools/preview-export/src/fit.rs` has the maths) and a review state that steers (F7).
+- F27 now has a [test-only study](motion_tests.rs) of `alert_progress` and `RevBar` for a low-rev car, a 9,500 rpm V12, a 20,000 rpm EV and a rotary. The coordinator must supply one shared GT7 start before adoption across the three dashboards. The live bar still reads `palette.stages[2]`.
+- The circular bow test bounds 80 upright apertures and the final four with glow. After board approval, carry the same curve into `geom.rs` and the recipe for `tick_rect`, `bar_rect`, `plinth_rect` and `rail_rect`. Verify `the_recipe_renders_the_same_band` and both flash audits.
+- For F25, use the [entry and return checks](SKILLS.md#check-the-return-from-a-gap). Observe the first visible frame after loading, third to fifth after a 90 ms interruption, an ordinary 89 ms upshift, a fold already under way, both race edges and the held limiter. The real host hide and return still needs an integration check.
+- [RESEARCH.md](RESEARCH.md) now records the benchmark controls (F13), MFD source (F15), display estimates (F26), siblings (F27) and part inventory (F28). The original stills are checked. The coordinator's shared `PREBUILD.md` note and matching master hashes remain open.
+- The [F7 steering sweep and tyre readings](RESEARCH.md#f7-steering-and-tyre-load) cover the present rail. Ask the coordinator for counter-steer in the shared drift fixture. Check the proposed bow and the four larger tyre pills in motion at the glance size. Keep F7 open.
+- The [F9 check on the 95-lens display](RESEARCH.md#f9-contrast-over-black-and-white) found gear and speed below target over white. The six supporting labels fail on both grounds with 4 px margins. Repeat the check on v4 over black and white before R0. Keep F4 and F9 open.
 - Prepare the FG1 sheet at one scale: our car and bar, `01-forged-carbon-G04083.png`, `03-black-titanium-G04621.png` and a photo of a real LED shift bar.
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
-| May board v4's R0 and this rework's panel also cover the car-aware revs and part 2 of `claude/limiter-style`? Each waits for its own board, R0 and panel, on the same four pictures. | Project Lead | 2026-12-22 |
+| Which remaining items from the PR 240 panel need a second paired GT7 review with board v4? Keep the full dashboard panel and blind review open. | Project Lead | 2026-12-22 |

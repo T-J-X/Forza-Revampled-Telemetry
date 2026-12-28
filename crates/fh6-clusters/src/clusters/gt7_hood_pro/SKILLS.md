@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Research: the strip's timing | `automotive-hardware-parity` | One video of a full pull in GT7's Normal View, read frame by frame: the numbered rev counter and the strip share the frame |
+| Strip timing | `automotive-hardware-parity` | [Four stills checked](RESEARCH.md#original-stills-checked-on-28-december-2026). The bounded recording search ended without frame times. Use a new continuous pull only if the numbered dial, strip and held limiter are visible together. |
 | Board v4, one round | `automotive-hardware-parity`, `driver-glance-and-motion-audit`, `penpot` MCP on one writer | The bow, 80 lenses, the smoked pod, the rev pictures, the wide face, GT7's sizes, the logo zone, over black and over a white bonnet. Measure the export with `visual-review glance` before you ask for R0 |
 | ComfyUI asset | `comfyui-hero-textures` | Every cluster has one, and a surface texture only where a photo shows it (Lead · Design, 2026-12-22). Here: a panorama of a dark studio that the lenses, the lamps and the chrome mirror. Today's asset is the SDXL carbon of the car; the scrim's carbon that replaces it is computed, so it does not count |
 | Plate and tile | `film-grade-hardware`, `blender-hero-assets` | The table below, both in one render job. Raise the light, not the tint: today's parts are dark because their material is dark |
@@ -39,7 +39,7 @@ The rig is `band_rig`: the hero rig with its sky at 0.4 and its world at 0.5, on
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Rev strip | raw rpm against 0.86 to 1.00 of `shift_rpm`; the start is the constant all three GT7 dashes share | the first 76 lenses, whole, from the left, lit at once; the release is `TICK_RELEASE_S`, 0.05 s; held until 120 rpm under the shift point (token `hysteresisRpm`) | flat `warning` red in the lenses; a lighter red core only if the glance falls under 4.5:1, never white | built on all 95, from 0.93, with a white core in every lens (`CORE_LIGHT`) |
+| Rev strip | raw rpm against the shift point, with a 2% idle margin | on this frame, 120 rpm hysteresis on the state. The run reads current revs even after an upshift | target 76 red lenses on the bow, four reserved. White only at the limiter | built on 91 + 4 straight lenses with a white core before the limiter. The proposed shared 0.86 start and bow are test inputs only |
 | Halo | the lit run | steady, inside the plinth; GT7's strip has none | kit, `ALERT_BLOOM` | built: it reaches the digits; since PR 240 it no longer beats |
 | Limiter | `on_limiter` for the light, `limiter_held` for the rest | the last four lenses, dark until then, also at the shift point; then white-hot: 34.5 x 26 px and about 3 px of glow, inside the 42 px box. 10 Hz, lit first; a 2 Hz breath with Breath; held lit with Steady. The rest of the bar turns GT7's red-pink, #C84F70, at 60% of the shift's light and stays steady | `common::shift::LimiterLamps`, `common::gt7::red_pink` | built (PR 240) |
 | Tile | shift state | pops 8% on the token snap spring; folds in 0.10 s; fades with 0.01 s when the revs drop | sprite, 3 light keys, outside the bloom layer | built, inside the bloom |
@@ -50,7 +50,7 @@ The rig is `band_rig`: the hero rig with its sky at 0.4 and its world at 0.5, on
 | Tyre loads | the smoothed G in `Signals` | 0.5 at rest, 0.35 per g (a display choice, no source); no filter added; light 0.1 to 0.5 | kit fill | built; cruise and braking look alike at the glance: widen `PILL_LIGHT` |
 | Boost fill | boost | `Smoothed`, 0.10 s, as `instrument-motion` section 1 has it: the needle spring (ζ 0.75) overshoots a step by 2.8% (computed) and shows boost the car never had | kit fill from 9 o'clock; below 0 the comb lights back towards 6 | built on the token needle spring |
 | Light over the metal | lateral G | `VirtualLight`, three keys | plate cross-fade | built; two highlights show half-way through a swing |
-| Return after a pause | `dt` of 0.09 s or more | snap all movers, as `RESUME_DT` in `gt7_cockpit_pro/mod.rs` does | none | missing |
+| Entry and return after a pause | first sample, then `dt` ≥ 0.09 s or a change in `race_on` | take the new gear, prompt, steering, pressure and lighting immediately. On return discard old latches and animation, keep the trip | no catch-up fold or flash | cloud source in `mod.rs` with regressions in `motion_tests.rs`. A normal 89 ms shift still folds |
 
 ## Reuse
 
@@ -68,17 +68,27 @@ The rig is `band_rig`: the hero rig with its sky at 0.4 and its world at 0.5, on
 Run each through its lane (shared rules).
 
 ```
-cargo test -p fh6-clusters gt7_hood_pro
-cargo test -p fh6-clusters --test dash_gates
+cargo test --locked -p fh6-clusters --lib gt7_hood_pro
+cargo clippy --locked -p fh6-clusters --lib --tests -- -D warnings
+cargo test --locked -p fh6-clusters --test review_panel_gate
+cargo test --locked -p fh6-clusters --test dash_gates
 cargo run --release -p asset-forge -- --masters gt7_hood_pro build --set gt7_hood_pro
 cargo run --release -p preview-export -- --cluster Gt7HoodPro --out D:\FH6\dashes\gt7_hood_pro\renders\<date>_<label>
 cargo run --release -p visual-review -- glance <board export without a ground>.png --zone gear:<x>,<y>,<w>,<h>:7 --over "#FFFFFF"
 cargo run --release -p visual-review -- flash <render folder>\Gt7HoodPro\held_sequence --frames 45-71
 ```
 
+### Check the return from a gap
+
+Run `cargo test --locked -p fh6-clusters --lib gt7_hood_pro::motion_tests` and `cargo test --locked -p fh6-clusters --test dash_gates`. The first suite checks the dashboard. The second compares its inputs with the telemetry matrix and exercises the shared limits.
+
+Rehearse several packets on the same dashboard with both clocks zero, as `FrameInput::held()` does while artwork loads. Shift during loading and repeat with the shift first seen on entry. The first visible packet should give the current steering, speed, gear, prompt, boost and light. Count distance once. After the dashboard has gone live, repeating a packet with zero elapsed time must preserve a fold already under way.
+
+In the real host, hide and restore the dashboard during a loaded upshift. The old fold must disappear after a race edge or a gap of at least 90 ms. Preserve an ordinary 89 ms upshift flash and a fresh, valid prompt. A shorter hide without a race edge can still resemble live motion. Steady playback alone cannot establish this result. Check the light with the shipped 150 ms critical spring. Custom spring periods and a previously live thumbnail loading its glyphs again require separate host observations.
+
 ## Gaps
 
-- No review state steers, so the dot and its rail were never judged moving (shared request).
-- `preview-export` saves its renders over black, so `glance --over` refuses them and the built dash cannot be measured over white (issue 100, F9; shared request).
+- The default review states keep steering centred. Run `preview-export --cluster Gt7HoodPro --stills --layers` with `--steer -127`, `--steer 0` and `--steer 127` in separate outputs. Compare the rail over all six inputs. Repeat the [60 Hz counter-steer probe](RESEARCH.md#f7-steering-and-tyre-load) before changing the rail or accepting the bow.
+- Use `preview-export --layers` for `<state>_premul.png`. Check the composite over both black and white for F9. The default black capture alone cannot answer it.
 - Issue 100, F21 (a keyline has stepped corners, because the kit's `TextStyle` has no outline) ends here when the keylines go.
-- The highlight knee of `film-grade-hardware` is not on `main`: take `img::cap_highlights` from commit `2e3b1a14`. Without it the plate and the tile clip at 1.0.
+- The signed forge already supplies `img::cap_highlights` in `tools/asset-forge/src/img.rs`. Verify the knee against every new key and the plate and tile caps before acceptance.

@@ -45,9 +45,9 @@
 //!   limiter the run turns GT7's pale red-pink and holds, also through a bounce, and the last
 //!   four LEDs, dark until then, burn white: the one light that flashes. The tile never does.
 //! - **Gear change, the hand-over:** when the driver takes the suggested gear, the tile brightens
-//!   for one frame and folds shut towards the gear in 100 ms, while the new gear rises into
-//!   place with the tokens' gear motion (`common::hero_gear`). The tile stays away until the
-//!   revs have fallen below the shift point.
+//!   for one frame and folds shut towards the gear in 100 ms. The new gear appears at once.
+//!   The tile stays away until the revs fall below the shift point. Entry or a return
+//!   after a pause starts with the current reading and no hand-over.
 //! - **Light:** lateral G swings the virtual light, and the plate's three renders cross-fade with
 //!   it, so the chamfers and lenses catch the light as the car turns.
 //! - **Limiter style:** the white LEDs flash at 10 Hz, swell at 2 Hz or stay lit, as the driver
@@ -60,6 +60,8 @@
 //! out or replaced by the nearest verified quantity (`RESEARCH.md`, "Deliberate changes").
 mod geom;
 mod hardware;
+#[cfg(test)]
+mod motion_tests;
 
 use crate::common::gball::felt_force;
 use crate::common::gt7::{self, Edge, WideFigures};
@@ -80,6 +82,8 @@ use fh6_kit::{
 use geom::{rect, Geom, HOOD};
 use hardware::Sprites;
 
+/// A gap this long means the dash was hidden (instrument-motion, step 6).
+const RESUME_DT: f32 = 0.09;
 /// The lit LEDs' share of the light below the head LED, so the bar never outshines the gear.
 const TICK_BODY: f32 = 0.78;
 /// The alert range never starts below this share above idle (GT7 note, "idle near max"), so an
@@ -368,8 +372,8 @@ pub struct Gt7HoodPro {
     seen_display: FontId,
     sprites: Sprites,
     sig: Signals,
-    /// True until the first frame: a cluster built mid-race shows what it finds, with no gear
-    /// change, pop or sweep played.
+    /// Stay at the current readings while artwork loads. The first live frame must
+    /// not play a shift or sweep that happened while the cluster was hidden.
     fresh: bool,
     logo: Logo,
     light: VirtualLight,
@@ -442,7 +446,16 @@ impl Cluster for Gt7HoodPro {
             0.0
         };
         let sig = *input.signals;
+        // Compare the race flags before replacing the last frame. A gear shown after a
+        // gap is already engaged. Its old prompt, fold and warning latch cannot follow it.
+        let fresh = self.fresh || dt >= RESUME_DT || self.sig.race_on != sig.race_on;
         self.sig = sig;
+        if fresh {
+            self.rev = RevBar::default();
+            self.tile = Tile::new(input.tokens);
+            self.speed = TabularSpeed::new();
+            self.slide = false;
+        }
         // A user display font (FontChoice.display differs from the role) replaces the numerals;
         // back on the role, the dash's own faces return.
         let display = input.fonts.display;
@@ -461,7 +474,6 @@ impl Cluster for Gt7HoodPro {
             self.logo.clone_from(input.logo);
         }
         let g = &HOOD;
-        let fresh = self.fresh;
 
         self.rev.style = input.limiter_style;
         self.rev.update(&sig, input.palette, self.hyst, g.ticks, dt, fresh);
@@ -511,8 +523,18 @@ impl Cluster for Gt7HoodPro {
         // through a bounce off it, so the lamp never blinks (the note under RL13).
         self.limiter = self.rev.lamps.held();
 
-        self.light.update(sig.g_lat, dt);
-        self.fresh = false;
+        if fresh {
+            // VirtualLight has no snap. As in BionicSpaceframe, settle its 150 ms spring
+            // at the current load in four steps, the largest dt the kit accepts.
+            for _ in 0..4 {
+                self.light.update(sig.g_lat, 0.25);
+            }
+        } else {
+            self.light.update(sig.g_lat, dt);
+        }
+        // FrameInput::held freezes both clocks while the kit waits for artwork.
+        // A repeated zero-duration frame after going live is still a live frame.
+        self.fresh = self.fresh && input.dt == 0.0 && input.t == 0.0;
     }
 
     fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {

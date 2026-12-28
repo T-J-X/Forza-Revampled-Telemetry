@@ -82,3 +82,31 @@ Branch `claude/limiter-look-gt7` (PR 240). The panel (orch-motorsport, 20:48 UTC
 Branch `claude/modern-lettering` (TJX, 2026-12-22: "Way better font", "Just fucking modern"). Speed, gear and the tile's digit are GT7's own wide digits, drawn as strokes on measures taken from its stills (`common/wide_digits.rs`), instead of Michroma and Orbitron; the trip and its unit are Inter 600. The dark edge is two wider strokes under the digit instead of twenty copies of it. A new gear stands whole on its first frame: no slide, no growth.
 ### 2026-12-23 · TJX's own logo is held to 0.40 of its light
 With TJX's own logo (PR 281, the menu's chat). At 161 px it is the widest logo of any dash; at the usual 0.57 it read 7.8:1 at the glance, more than every reading but the speed and the gear, and more than the speed's 0 at a standstill. `common::label::QUIET_LOGO_LIGHT` holds it to 0.40, 5.8:1. A car's logo did not change. Lead · Design's yes: 23 December 2026, 00:54 UTC.
+
+### 2026-12-27 · Entry and resume study for issue 100
+
+The cloud study on `codex/qualify-gt7-hood-pro-7b2a3ed1` starts from signed `7b2a3ed1`. The F25 guard takes the current reading after a gap of 90 ms or a race edge. Independent review found the light still entering from neutral on a loaded first frame. The revised guard settles it on entry too. [Motion tests](motion_tests.rs) distinguish a normal 89 ms hand-over, a resumed prompt and a live limiter clock.
+
+[Research](RESEARCH.md) records the dated still readings, five benchmark sets and shared GT7 dependencies. The 80-lens bow and 0.86 start run only in tests. The 95-lens hardware, shared code and approved controls are unchanged. The timed pull, board v4, photo match, blind review, hardware and live checks, and closing panel remain open.
+
+The cloud comparison used the signed driver and the F25 candidate under software Vulkan. On re-entry at 8,450 rpm the new tile was centred at x2200. The light fitted −138.70° for a received target of −138.69°. At the ordinary 89 ms upshift all 208 tile-edge samples flashed white. After the 90 ms interruption all 208 were transparent. A direct draw on a race-off packet can still show a fresh prompt. The host hide and return check stays open.
+
+The signed control matched all four committed golden crops in decoded RGBA. Idle and drift also matched the candidate exactly. Cruise differed by one blue code at (713,106) and redline by one green code at (625,86), in crop coordinates. Peak ΔE was below 0.116. Goldens are unchanged. The final test-only edit removed a trailing zero from the rotary fixture, with identical f32 bits. The running source is the one rendered. The cloud tests do not measure native GPU time or substitute for the WSL run and panel.
+
+### 2026-12-28 · Entry while artwork loads and the four dial readings
+
+The F25 study on `codex/qualify-gt7-hood-pro-383fa6c9` starts at signed `383fa6c9`. The earlier matrix omitted `race_on`. Adding it restored the input check. A second regression reproduced a false upshift when the same dashboard received several loading packets with both clocks at zero. Entry now follows the latest packet until play starts. A zero-duration repeat during play preserves the active fold. The 90 ms boundary and race edges still reset it.
+
+All 33 module tests passed. Loading and return checks at 60, 120 and 144 Hz covered the 89 and 90 ms boundary. The race-edge and 100 ms limiter clock check ran at 60 Hz. The 80-lens geometry and 0.86 start remain test studies. The production strip still uses 95 lenses and the shipped stage. Real host hide and return, moving clearance, native performance and review remain open under [issue 290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290).
+
+The [nine original stills](RESEARCH.md#original-stills-checked-on-28-december-2026) match their November receipts. The four strip fills agree within one tick. The dial estimates differ by up to 56 rpm. No continuous pull established limiter timing. The photographs remain private and v4 awaits R0.
+
+### 2026-12-28 · Bright bonnet check for issue 100
+
+The four E layers on the `383fa6c9` base matched their black captures pixel for pixel. The [F9 check](RESEARCH.md#f9-contrast-over-black-and-white) found gear and speed below their glance thresholds over white in every state. An independent calculation reproduced all 246 zone verdicts across both grounds and three margins. This measures the existing keylines. The v4 backing and the F4 lettering fixes still need review.
+
+### 2026-12-28 · Loading and steering controls for issue 100
+
+At 4K the signed cold and promoted fourth-gear frames differed at 84,070 pixels, including the entire 170 × 102 suggestion area. In the candidate the pair and the two-packet entry case matched exactly. Shifting earlier during loading also left the suggestion area clear. Its filtered input differed, so the full frame still differed by 59,225 pixels from the cold control. A zero-time repeat held the active fold unchanged. The menu and actual asynchronous load path still need a host check.
+
+The [F7 probe](RESEARCH.md#f7-steering-and-tyre-load) checked 18 stills and 91 moving frames. The straight rail tracks its model. Keep the shared telemetry, the tyre load decision and the proposed curved strip separate from this entry fix.
