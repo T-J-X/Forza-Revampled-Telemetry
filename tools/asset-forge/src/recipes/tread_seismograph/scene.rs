@@ -597,13 +597,9 @@ for job in P['jobs']:
     v = cam(job['view'])
     k = job['scale']
     resolution(sc, round(v['w'] * k), round(v['h'] * k))
-    x0, y0, w, h = job['rect']
     sc.render.use_border = True
     sc.render.use_crop_to_border = True
-    sc.render.border_min_x = (x0 - v['x']) / v['w']
-    sc.render.border_max_x = (x0 + w - v['x']) / v['w']
-    sc.render.border_max_y = 1.0 - (y0 - v['y']) / v['h']
-    sc.render.border_min_y = 1.0 - (y0 + h - v['y']) / v['h']
+    sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = job['border']
     for ly, obs in LAYER.items():
         for ob in obs:
             hit = lambda names: any(ly == n or (n.endswith('*') and ly.startswith(n[:-1])) for n in names)

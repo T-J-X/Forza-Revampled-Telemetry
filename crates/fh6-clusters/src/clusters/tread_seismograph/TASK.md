@@ -13,9 +13,11 @@
 
 ## Next action
 
+The uncorrected R3 crop lost a row from the front left cockpit pen. In a fresh output folder, check that its 0° master spans exactly 280 × 320 and the centre stylus spans 192 × 208. Confirm the origins too. Run the recipe tests before committing to the remaining keys. Keep any previous batch separate.
+
 Source integration note: the draft motion prototype now uses the kit's `limiter_held` for the picture and `limiter_light_on(style)` for the stop lens. Its test-only code is not the live dashboard. The rail still tapers the line; its one-width board requirement remains open. The plate and visual gates below are unchanged.
 
-Render the plates half of the recipe in the local lane: the forge command of SKILLS.md with `--only plates`. Look at one key first, at 1:1, for the points of item 1. The plates do not wait for the soot, because the dash lays the paper's grain over them itself (`mat_smoked` in `scene.rs`). It is proved when that key stands beside the crops of references 02, 04 and 06 at one scale.
+Check one light key at 1:1 against item 1 before reviewing the full set. The Forge command in SKILLS.md with `--only plates` selects the entire hardware step. It requests 35 masters per large view and 12 for compact. The plates do not wait for the soot, because the dash lays the paper's grain over them itself (`mat_smoked` in `scene.rs`). It is proved when that key stands beside the crops of references 02, 04 and 06 at one scale.
 
 The soot half (`--only soot`, seeds 630103 and 630104) needs the seam fix, which is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. Then vet both tiles at 1:1 for clouds, hatching and the seam, and name the better one in `GRAIN_FROM` of the recipe.
 

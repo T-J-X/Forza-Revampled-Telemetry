@@ -15,7 +15,9 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-One lit Cycles scene holds every part in the board's own perspective: focal length 820 px, eye 1.2 m high, front pens at 3.0 m (hood 900 px, 0.9 m, 2.89 m). Each part that moves is a plate of its own. The recipe holds round 3 for the masters: 4x, 256 samples, up to three light keys (0, 24 and -24 degrees). The rows run from the paper up; sizes are cockpit px at the front pens, from `body.py`.
+Check the four render borders as well as the image dimensions. Blender multiplies each stored border by the frame size and truncates to a whole pixel. The recipe advances an edge by one float step only if it would land short. The front left cockpit pen at rest must occupy [548,828) × [1828,2148) in the 5760 × 2240 master frame, measured from the top left. Compare the native 70 × 80 crop after grading. Never stretch a short render.
+
+One lit Cycles scene holds every part in the board's own perspective: focal length 820 px, eye 1.2 m high, front pens at 3.0 m (hood 900 px, 0.9 m, 3.15 m in the current recipe). Each part that moves is a plate of its own. The recipe holds round 3 for the masters: 4x, 256 samples, up to three light keys (0, 24 and -24 degrees). The rows run from the paper up; sizes are cockpit px at the front pens, from `body.py`.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -34,7 +36,8 @@ One lit Cycles scene holds every part in the board's own perspective: focal leng
 | Contact shadows | live (`Painter::shadow`), under carriages, arms and rod | away from the light, softer with height: 1.28 px for each px of height | none | none yet. Proposal | the rod floats over the paper. Drawn before the trace, because no shadow falls on live data |
 
 - `Frame::persp` of the hero library knows a lens and a tilt, not a horizon and an eye height. The scene brings its own camera; keep it in the recipe as a Rust string constant.
-- The recipe rolls the highlights off itself, from `KNEE` 0.04 to `TOP` 0.30, and measures each plate at its size on screen against `CAPS`: p95 0.20, peak 0.35. `look.py` of the look-dev used 0.12 to 0.35; the recipe is newer.
+- The recipe rolls the hardware highlights off from `KNEE` 0.04 towards `TOP` 0.30, or `RAIL_TOP` 0.195 for the rpm rail. At 1:1 each studio key and spinning flange needs a pixel with mean alpha above 0.5. The static caps on those pixels are p95 0.20 and peak 0.35. Check the two additive lamps in each view separately. The older 0.12 and 0.35 roll-off in `look.py` belongs to look development.
+- Run `cargo test --locked -p asset-forge recipes::tread_seismograph::tests` for the offline checks. A missing measurement names the master. Inspect its visible layers, camera crop and alpha before trying again. A measurable patch alone cannot prove the whole part is present.
 - A half shadow takes paper at 0.017 (round 3) from step 35 to 23 of 255, but the board's 0.006 only from 18 to 10. That is the second reason to keep the paper of round 3.
 
 ## Motion plan
