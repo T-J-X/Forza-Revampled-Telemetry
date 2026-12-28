@@ -33,3 +33,9 @@ By the thread "Dash docs + FH6 drive", after TJX's "im saying make a thread for 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\glyph_dot_matrix\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\glyph_dot_matrix\research\references\`, and everything else to `D:\FH6\dashes\glyph_dot_matrix\masters\google-drive\`. On Drive the folder held: `comfyui`, `hero_prebuild_glyph_dot_matrix_smoked_filter_substrate`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-28 · R8 board and R7 timing controls
+
+The cloud review reconciled [#163](DEVELOPMENT.md) with signed `383fa6c9` and the private R8 design archive. All 28 original SVGs and the state ledger reproduced byte for byte. Outside the separate badge pass the original RGB matched. A private clip study removed 1,296 outside-floor pixels summed over 26 states. Reserving the two warning lenses then changed 344 pixels per ink at shift. On the additional quiet 8,550 rpm ascent it cleared one unintended lens. The 38 × 20 white face still fell short at glance.
+
+An isolated replay of the retained R7 clocks matched 449 frames across 15 series and three styles. It did not draw the painter. Keep R7’s R0, the open R8 decision and all six master reviews separate. See [the controls](SKILLS.md#r8-board-and-clock-controls) and [next action](TASK.md#next-action).
