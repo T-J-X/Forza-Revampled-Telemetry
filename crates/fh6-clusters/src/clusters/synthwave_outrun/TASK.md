@@ -2,6 +2,7 @@
 
 ## Now
 
+- 28 December. R4 remains a test drawing. Check the two full views at idle, held shift and limiter when an explicit race-off packet reaches the dash. Compare the return to idle before the first scheduled row with an uninterrupted drive. Keep the R3 painter in use. Hardware request 738 and Lead Design stage 4 still gate the plates.
 - 23 December at 09:39 UTC. One hardware request on the shared board, 738, covers all six R4g sets at 2947587c. Run 51295139536 passed all nine jobs. The 38 runtime pictures and generated ledger remain outside the commit pending clearance. See masters/v42/full294/PLATE-REVIEW-20261223.md.
 - The faintest edge contrast is 7.17 to 1 on the hood and the brightest opaque pixel is 0.191442. The 594 interpolated positions each have one highlight. In 90 staged pictures the brightest steady point outside the readout boxes is 0.18567.
 

@@ -138,7 +138,18 @@ impl Tube {
         }
     }
 
-    pub fn sun(self, p: &mut Painter<'_>, visible: usize) {
+    /// The grid can warm up at its own pace. Preserve the idle rise,
+    /// but once revs build never hide a live slat behind that reveal.
+    fn visible_slats(self, revealed: usize) -> usize {
+        if self.beam.count > 1 {
+            revealed.max(self.beam.count)
+        } else {
+            revealed
+        }
+    }
+
+    pub fn sun(self, p: &mut Painter<'_>, revealed: usize) {
+        let visible = self.visible_slats(revealed);
         let r = self.radius();
         p.scoped(|p| {
             p.clip(rect(-r, -r, 2. * r, r), 0.);
@@ -359,10 +370,117 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_restarting_tube_shows_live_revs_and_resumes_the_rise_at_idle() {
+        use super::super::scene::RevStaging;
+        use crate::review::{IDLE_RPM, LIMITER_RPM, SHIFT_HELD};
+        use fh6_kit::Signals;
+        for hood in [false, true] {
+            for quiet in [false, true] {
+                let mut rev = RevStaging::default();
+                let mut input = Signals {
+                    race_on: true,
+                    idle_rpm: IDLE_RPM,
+                    limiter_rpm: LIMITER_RPM,
+                    shift_rpm: fh6_kit::effective_shift_rpm(LIMITER_RPM, 0.97),
+                    no_shift_cue: quiet,
+                    ..Signals::default()
+                };
+                for rpm in [SHIFT_HELD.rpm, 6200., 2900., IDLE_RPM] {
+                    input.rpm = rpm;
+                    rev.update(&input, 0.75, 120.);
+                    let tube = Tube {
+                        beam: Beam::from_rev(&rev),
+                        ..sample(hood, false)
+                    };
+                    let lit = tube.beam.count;
+                    assert_eq!(lit == 1, rpm == IDLE_RPM);
+                    assert_eq!(lit == SLATS, !quiet && rpm == SHIFT_HELD.rpm);
+                    assert_eq!(tube.beam.reading_only, quiet);
+                    for revealed in 0..=SLATS {
+                        let visible = tube.visible_slats(revealed);
+                        if rpm == IDLE_RPM {
+                            assert_eq!(visible, revealed);
+                        } else {
+                            assert_eq!(visible, lit.max(revealed));
+                        }
+                    }
+                    if quiet {
+                        assert_eq!(tube.beam.bar(lit - 1, hood).tip, 0.);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Feed the race transition directly. An ordinary host may hide the
+    /// off packet, in which case the tube never restarts its warm-up.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn check_sun_restart(
+        kit: &mut fh6_kit::Kit,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        ctx: &crate::review::DriveContext<'_>,
+        layout: &fh6_kit::Layout,
+    ) {
+        use super::super::{boot_slats, SynthwaveOutrun, BOOT_S};
+        use crate::review::{Driver, LIMITER_HELD, SHIFT_HELD, STATES};
+        let hood = ctx.view == fh6_kit::View::Hood;
+        for (state, shift, held) in [
+            (STATES[0], false, false),
+            (SHIFT_HELD, true, false),
+            (LIMITER_HELD, true, true),
+        ] {
+            let mut dash = SynthwaveOutrun::new(&mut kit.setup(device, queue, None));
+            let mut driver = Driver::new();
+            let mut data = state.telemetry();
+            let mut scan = |dash: &SynthwaveOutrun| {
+                let tube = Tube::capture(hood, dash);
+                assert_eq!((tube.beam.shift, tube.beam.held), (shift, held));
+                assert_eq!(tube.beam.count, if shift { SLATS } else { 1 });
+                {
+                    let mut p = kit.begin_frame(layout);
+                    p.translate(vec2(1920., if hood { 1724. } else { 1795. }));
+                    tube.sun(&mut p, boot_slats(dash.boot));
+                }
+                assert_eq!(kit.scene().dropped(), 0);
+                (kit.scene().instance_count(), kit.scene().fingerprint())
+            };
+            driver.step(&mut dash, &data, ctx, 0.);
+            let full = scan(&dash);
+            driver.step(&mut dash, &data, ctx, 0.09);
+            assert_eq!(scan(&dash), full);
+            data.is_race_on = 0;
+            driver.step(&mut dash, &data, ctx, 0.);
+            data.is_race_on = 1;
+            driver.step(&mut dash, &data, ctx, 0.);
+            assert_eq!(dash.boot, 0.);
+            let first = scan(&dash);
+            if shift {
+                assert_eq!(first, full, "restart hid the {} sun in {:?}", state.name, ctx.view);
+            } else {
+                assert!(first.0 < full.0);
+            }
+            for frame in 0..=49 {
+                let dt = if frame == 0 { 0. } else { 1. / 60. };
+                driver.step(&mut dash, &data, ctx, dt);
+                let picture = scan(&dash);
+                if shift || dash.boot >= BOOT_S {
+                    assert_eq!(picture, full);
+                } else if boot_slats(dash.boot) == 0 {
+                    assert_eq!(picture, first);
+                } else {
+                    assert!(first.0 < picture.0 && picture.0 < full.0);
+                }
+            }
+            assert_eq!(dash.boot, BOOT_S);
+        }
+    }
+
     /// Exercise telemetry through the real smoother, counters and picture.
     /// Holding the packet odometer fixed must not flatten a hill.
     #[cfg(not(target_arch = "wasm32"))]
-    fn drive_over_crest(kit: &mut fh6_kit::Kit, device: &wgpu::Device, queue: &wgpu::Queue) {
+    fn check_telemetry(kit: &mut fh6_kit::Kit, device: &wgpu::Device, queue: &wgpu::Queue) {
         use crate::review::{DriveContext, Driver, SEQUENCE_DT, STATES};
         use fh6_kit::{Cluster, LimiterStyle, View};
 
@@ -388,6 +506,7 @@ mod tests {
                 view,
                 limiter_style: LimiterStyle::Strobe,
             };
+            check_sun_restart(kit, device, queue, &ctx, &layout);
             let [flat, hill] = [0., 5.].map(|rise| {
                 let mut dash = super::super::SynthwaveOutrun::new(&mut kit.setup(device, queue, None));
                 let mut driver = Driver::new();
@@ -454,7 +573,7 @@ mod tests {
             fh6_kit::Palette::factory(&tokens, brand, "sciFi")
         });
         let mut kit = Kit::new(&device, &queue, tokens)?;
-        drive_over_crest(&mut kit, &device, &queue);
+        check_telemetry(&mut kit, &device, &queue);
 
         let mut record = |tube: Tube, drive: f32, body: bool| {
             {
@@ -643,7 +762,10 @@ mod tests {
             }
         }
         dash.pal = own;
+        let held = dash.staging;
+        assert!(held.limiter && held.shift && held.lit_slats() == SLATS);
         for hood in [false, true] {
+            dash.staging = held;
             // Park for long enough to reach minimum drive. The change
             // belongs to the picture only, even in the warning state.
             let mut scan = |parked, readouts| {
@@ -696,14 +818,16 @@ mod tests {
             assert_eq!(change(false, true, false).0, 0);
             assert_eq!(change(true, false, true), change(false, false, true));
             dash.gear.snap(dash.sig.gear);
-            let mut capture = |held, style, phase, housing, boot| {
-                dash.staging.limiter = held;
+            let shift = dash.staging;
+            assert!(shift.shift && !shift.limiter && shift.lit_slats() == SLATS);
+            let mut capture = |staging, style, phase, housing, boot| {
+                dash.staging = staging;
                 dash.housing = housing;
                 dash.boot = boot;
                 dash.limiter_style = style;
                 dash.strobe = StrobeClock::default();
-                dash.strobe.update(held, 0.);
-                dash.strobe.update(held, phase);
+                dash.strobe.update(staging.limiter, 0.);
+                dash.strobe.update(staging.limiter, phase);
                 let tube = Tube::capture(hood, &dash);
                 {
                     let mut p = kit.begin_frame(&layout);
@@ -714,16 +838,16 @@ mod tests {
                 (kit.scene().instance_count(), kit.scene().fingerprint())
             };
             let ready = super::super::BOOT_S;
-            let plain = capture(false, LimiterStyle::Strobe, 0., true, ready);
+            let plain = capture(shift, LimiterStyle::Strobe, 0., true, ready);
             assert!(plain.0 > 135);
             for style in LimiterStyle::ALL {
-                assert_eq!(plain, capture(false, style, 0.07, false, ready));
+                assert_eq!(plain, capture(shift, style, 0.07, false, ready));
                 assert_eq!(
-                    capture(true, style, 0., true, ready),
-                    capture(true, style, 0., false, ready)
+                    capture(held, style, 0., true, ready),
+                    capture(held, style, 0., false, ready)
                 );
-                let lit = capture(true, style, 0., true, ready);
-                let later = capture(true, style, 0.07, true, ready);
+                let lit = capture(held, style, 0., true, ready);
+                let later = capture(held, style, 0.07, true, ready);
                 assert_ne!(plain.1, lit.1);
                 if style == LimiterStyle::Steady {
                     assert_eq!(lit, later);
@@ -731,9 +855,19 @@ mod tests {
                     assert_ne!(lit.1, later.1);
                 }
             }
-            let starting = capture(false, LimiterStyle::Steady, 0., true, 0.);
-            let middle = capture(false, LimiterStyle::Steady, 0., true, 0.60);
-            assert!(starting.0 < middle.0 && middle.0 < plain.0);
+            // The decorative rise still plays at idle. Check the whole
+            // picture at a fixed grid width for both high-rev states.
+            for staged in [shift, held] {
+                assert_eq!(
+                    capture(staged, LimiterStyle::Steady, 0., true, 0.40),
+                    capture(staged, LimiterStyle::Steady, 0., true, ready)
+                );
+            }
+            let mut idle = super::super::scene::RevStaging::default();
+            idle.slats[0] = true;
+            let [starting, middle, complete] =
+                [0., 0.60, ready].map(|t| capture(idle, LimiterStyle::Steady, 0., true, t));
+            assert!(starting.0 < middle.0 && middle.0 < complete.0);
         }
         Ok(())
     }

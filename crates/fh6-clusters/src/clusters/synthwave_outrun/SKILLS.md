@@ -101,6 +101,8 @@ From `mod.rs` and `scene.rs` on the branch, unless marked "proposal". A beam has
 
 C7 and B4 are rows of [RESEARCH.md](RESEARCH.md), section 1.
 
+Run `cargo test --locked -p fh6-clusters --lib synthwave_outrun::tube::tests` for the two R4 test views. After an explicit off packet, leave zero or one live slat on the scheduled rise. From two onward, draw at least the live count while the grid warms up. The schedule may reveal dim rows beyond that count. On a release to idle the schedule takes over again. Keep the no-cue tips dark. Compare the sun commands on the first frame, after a second zero-time update and at each step through 0.8 s. Check the actual light and return separately in motion.
+
 ## Reuse
 
 - `common`: `HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`, `bezel::on_screen`. `housing.rs` for the Housing row.
