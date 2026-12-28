@@ -7,14 +7,14 @@
 - Design declined sign-off on 2026-12-01. The 48 findings from closed #103 remain under #290, including the car's clay-like paint.
 - The car-aware revs passed Lead · Design's R0 on 2026-12-22. orch-sci-fi's change panel is still owed: one panel for the revs and for the limiter's look below.
 - On 2026-12-22 PR 177 added the driver's limiter setting. PR 183 fixed two outer pills staying lit after a lift. PR 231 keeps 14 pills red and steady, with a white light in each of the two nearest the gear.
-- `codex/qualify-tesla-adas-7b2a3ed1` from `7b2a3ed1` has no PR. The six new `revline.rs` tests passed with the 20 existing TeslaAdas library tests. The live strip, assets and goldens are unchanged.
+- `a4c78c4b` brought the test-only rev line to `main`. Its six tests passed alongside 20 existing TeslaAdas library tests. The live strip, assets and goldens are unchanged.
 - Research, Penpot and camera approval precede the new plates. Asset check, build, motion, performance, goldens and the review panel still follow.
 - The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is the new night surround; a damaged tile from before is made again, also if it has passed.
 - These pages were rewritten on 2026-12-21 from `main` at `886350da` and revised on 2026-12-22. The old ones are in `D:\FH6\dashes\tesla_adas\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Register the driving illustration against `02_mid_cruise_crop.png` at one panel width. Mark the horizon, lane opening, roof and tail. Compare 102, 130 and 160 px car widths before choosing the camera for either view. Wait for R0 before rebaking plates.
+Check **one 1440 × 560 cockpit frame** at cruise with a 102 px tail and the road in the same projection. Use the [R1 registration](RESEARCH.md#driving-camera-at-one-panel-width) as a guide. Mark the implied horizon at y 27, roof at y 363 and tail at y 427, measured from the panel top. Compare the projected roof with 77 px and measure both gaps to the lane paint. Record any scale compromise for Lead · Design. Keep the three-width, two-colour board and separate hood review below. Wait for R0 before rebaking plates.
 
 The two verified 760 × 392 manual illustrations are [R1, driving](https://www.tesla.com/ownersmanual/images/GUID-8D04A490-CBDC-4A7C-9B4B-79013225F885-online-en-US.png) and [R2, parked](https://www.tesla.com/ownersmanual/images/GUID-89F79559-7E83-45C3-B1C6-789F2E170EE1-online-en-US.png). Their SHA-256 prefixes are `712e074b0411` and `bd65ad77f13b`. R3 remains missing. The proposed Model Y centre screen comparison, [the v14 photo](https://www.teslaoracle.com/wp-content/uploads/2025/10/Tesla-FSD-v14-Visualization-Blue-Indicator-1024x576.jpg) from [Tesla Oracle, 2025-10-11](https://www.teslaoracle.com/2025/10/11/tesla-improves-fsd-v14-driving-visualization-to-indicate-autopilot-in-use-video/), returned HTTP 403. A photo of the Model S/X driver display is also missing. Keep sources in `SOURCES.md` and separate the manual measurements from photographed brightness.
 
@@ -25,7 +25,7 @@ Each of the 48 findings stands in one item, so each gate is asked once.
 ### 1. The real display's numbers in RESEARCH.md
 Lane: research
 Measured on R1 on 2026-12-22: the lane lines would meet at 4% of the panel's height, not at 20, and are gone at 33%; the speed is 15% high with a stem of 0.16 of that, as Noto Sans at 550; the green piece lies at 49 to 59% of the power line, not left of its middle; the lit D is #1B6FFF. Tesla's manual lets that line fill white to the right, green to the left for regeneration and grey for the brakes ([page](https://www.tesla.com/ownersmanual/models/en_us/GUID-3DFFB071-C0F6-474D-8A45-17BE1A006365.html)). The two road standards (links in AGENTS.md) and the [kei limits](https://wwwtb.mlit.go.jp/tohoku/at/number2.htm) settle part of F43; the 330 x 165 mm plate still has no source. Covers F17, F19, F40, F43 to F47.
-The 2026-12-27 check fits 127 rows of R1. The lane widens 0.3434 px per row. Its edges would meet at y67.97, about 4.87% below the panel top. Its car measures 54 × 52 px, about 102 × 101 on the cockpit panel. The current zero-yaw sprite projects to 235.5 × 214.6 px. These are camera inputs only.
+The 2026-12-27 fit of 127 rows still gives 0.3434 px of opening per row. The original 54 × 52 reading included the leader to callout 8. The body alone measures 53 × 52, about 100 × 99 at one cockpit width. The current zero-yaw sprite projects to 235.5 × 214.6 px. The 102 px study leaves space beside the right paint. At 130 the gap is uncertain and at 160 the body overlaps it.
 Done when: the three pictures are on disk with their sources, and every number in `RESEARCH.md` names the picture or page it came from.
 - Done: no
 
