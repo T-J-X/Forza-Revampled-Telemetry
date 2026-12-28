@@ -2,7 +2,19 @@
 
 What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## Skills by step
+## Qualification checks
+
+**2026-12-28.** Use [TASK.md](TASK.md) for current holds and [HISTORY.md](HISTORY.md) for control identities. The December 22 plan below records earlier branch capabilities and proposals. Its commands do not exercise the dormant files on current main.
+
+**Approved v8.5 changes.** One kerb streak at speed, no tyre marks. Fade blocks to the streak from 3.9 to 8.9 m/s. Amber within 1.0 m, orange within 0.5 m, red only on contact. Keep the gap at least 40 px clear of the angle at 2.0 m. Over a light bonnet give the gap the same soft shade as the speed and angle. Require 4.5:1 on “0.4 m”. The angle holds 2° while sliding and goes red from 80°. Use cyan if the brand has no hue or falls within 25° of kerb colours or 30° of family violet. Recheck the 14 of 37 historical brand matches at target luminance 0.64.
+
+- **Roof pivot.** [Car geometry](../../../../../tools/asset-forge/src/recipes/drift_glass/development/car.rs) puts the roof at (0,26) car units. Subtract the [plate origin](../../../../../tools/asset-forge/src/recipes/drift_glass/development/mod.rs) (−96,−192) and multiply by 1.25 texels per unit. For 240 × 480 this gives **(120,272.5)** from the texture edges, or (119.5,272) in pixel-centre indices. Use one roof transform for body, reflected ring, brake, cabin and axle positions. Steering then turns about each front hub.
+- **Kerb.** Compare [footprints](development/kerb.rs) and [visible motion](development/motion.rs) on both axes at 0°, ±38° and ±60°, inside and outside. Their steering limits differ (60° and 38°). Require the line within 2 px of the nearest tyre. A flag must give 0.0 immediately and release must restore at least 0.1 on the first frame a known gap shows. Test smoothing through both transitions. Hide unknown kerbs.
+- **Revs.** Keep seven family violet stages, dark cabin until shift, then a steady bright shift and a half-level white limiter ring. On the hood and compact board, raise the limiter ring 10–15% to reach 3:1 at its weakest point. Shift stays brightest. Check the shift step at 960 × 540 for ≥4,000 pixels changing by 1.5:1. With `no_shift_cue` keep the limiter and suppress build-up and shift.
+- **Pops.** Only the two code-drawn exhaust pops strobe. Check each along its own axes with glow, ≤42 px or ≤46 compact local px. [Dormant revs](development/rev.rs) blank Breath on a raw trough and lack Steady. Test 3/5/8% dips against [`Signals::limiter_light_on`](../../../../fh6-kit/src/cluster.rs). Strobe follows the raw cut. Breath and Steady persist through the hold.
+- **Score.** Keep white SCORE in the angle position for up to four seconds. Try a fresh 10° slide at 6 m/s one second after a score. [The angle](development/drift.rs) opens above 5 m/s while scoring needs over 25 km/h. Card freshness alone can stay positive. Verify the angle wins on frame one and SPIN takes priority.
+
+## Skills by step · December 22
 
 | Step | Load | For this dash |
 |---|---|---|
@@ -65,7 +77,7 @@ The branch's recipe (`e9f93235`, 2026-12-22; it compiles on GitHub, no render of
 - `porsche_analog/hardware.rs`: how a turning sprite picks the two nearest of eight lights; the car does the same with 24.
 - Not from the branch: `hardware.rs` for the bar and frame, and the assets `bar_*`, `frame_*`, `glass_*` and `tarmac.png`.
 
-## Commands
+## Historical branch commands
 
 Run each through its lane (shared rules). In `C:\fh6-targets\slot-8-drift` set `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=line-tables-only` (Lead · Efficiency, 2026-12-22), but never for WSL goldens. On the branch, `--only car` renders one job, and a look file named by `DRIFT_GLASS_LOOK` makes a trial that never writes to `assets/`.
 
