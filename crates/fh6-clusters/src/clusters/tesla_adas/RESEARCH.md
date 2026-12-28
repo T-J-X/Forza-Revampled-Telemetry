@@ -30,7 +30,7 @@ So the "2027 production-grade version" of this display is our extrapolation: the
 
    **Measured from the manual's driving illustration (R1).** The screen area is about 8 : 3 (wider than 16 : 9). Positions are fractions of the screen's width and height, from its top-left corner:
    - the map fills the left 0 to 35 %, with no card edge: it fades into the scene. The next-turn card sits at its bottom (x 8 to 31 %, y 71 to 88 %) and a small grey row with the battery bar, range and temperature runs under it (y about 92 %);
-   - the road scene fills the centre. The vanishing point is at about (53 %, 20 %); the ego car is seen from behind and above at about (50 %, 73 %), about 8 % of the width wide and 20 % of the height tall, so it is small: the road ahead takes most of the scene. Lane lines are thin and grey, and traffic is small and grey;
+   - the road fills the centre. Its lane lines would meet about 5 % below the panel top. The car sits at about (50 %, 75 %) and occupies 7 % of the width and 18 % of the height. See the [cruise measurements](#driving-camera-at-one-panel-width) for how these replace the earlier estimates. Lane lines and traffic are grey.
    - the speed-limit sign is at about (65 %, 12 %);
    - the speed is the largest thing on the screen: bold white digits centred at about (81 %, 52 %), digit height about 16 to 17 % of the screen height, with a small grey unit label under it;
    - the set speed is a small figure at about (92 %, 46 %) with a blue label under it;
@@ -80,13 +80,33 @@ So the "2027 production-grade version" of this display is our extrapolation: the
 
 ## Reference images
 
-Kept in `mockups/references/TeslaAdas/` (not tracked: they are Tesla's and Tesla Oracle's images, used only for comparison).
+R1 and R2 are verified manual illustrations for comparison. The R3 link is historical. Neither that image nor a photo of the Model S/X driver display was available for this check.
 
 | ID | What it shows | Source |
 |---|---|---|
 | R1 | The driving layout, with numbered callouts | [Model S Owner's Manual, "Instrument Panel"](https://www.tesla.com/ownersmanual/models/en_us/GUID-29A7E205-A689-41D1-B69C-3AE821CB70E7.html), image `GUID-8D04A490-CBDC-4A7C-9B4B-79013225F885-online-en-US.png` |
 | R2 | The parked layout | The same page, image `GUID-89F79559-7E83-45C3-B1C6-789F2E170EE1-online-en-US.png` |
 | R3 | The FSD v14 car model with the blue glow and path | [Tesla Oracle, "Tesla improves FSD v14 driving visualizations to indicate Autopilot in use"](https://www.teslaoracle.com/2025/10/11/tesla-improves-fsd-v14-driving-visualizations-to-indicate-autopilot-in-use/) |
+
+### Driving camera at one panel width
+
+The 2026-12-28 check of F14 compared R1 with `02_mid_cruise_crop.png` (SHA-256 prefix `1b042cd56bf0`). The control came from `7b2a3ed1`. Through `383fa6c9` the Tesla scene and assets were unchanged and the only change to `mod.rs` loaded `revline.rs` under `cfg(test)`. This comparison reuses the earlier capture.
+
+Use zero-based rows and half-open bounds. Align the top left of R1's 760 × 287 panel at (0,54) with the 1440 × 560 cockpit panel at (48,48) in the 1536 × 656 crop. Multiply **both** R1 axes by 1440/760. Its height then spans 543.8 px. Do not stretch the last 16.2 px. The parked R2 car spans 311 px at green > 38, or 589 px at this width. Its front three-quarter view cannot set the driving camera.
+
+- **Body.** The earlier green > 81 mask in R1 x [349,405), y [240,298) measured 54 × 52. The leader to callout 8 reaches x 349 on rows 262–266. Excluding x [349,352) on those rows gives x [350,403), y [242,294), or 53 × 52. Width stays 53 at thresholds 55–125. Height varies by one pixel. At equal panel width the two readings are 102.3 × 98.5 and 100.4 × 98.5. Scaling height separately to 560 explains the previous 101 px.
+- **Road.** Fit the separation of the two paint centres against the row centre. R1 gives 0.3434 px per row from 127 rows, with 0.13 px RMS residual. Its projected horizon is 27.4 px below the top. The earlier y 67.97 used row indices. With pixel centres the same fit gives 68.47. The crop gives 1.0819 and 94.0 px from 72 rows (228–254 and 420–464 before the lower fade), with 0.05 px RMS residual. The signed 3.6 m lane, 3.2 m eye and 16° pitch predict 1.0814. The fit locates an implied horizon, never a point to paint.
+- **Taper.** At green > 81 the roof and tail span 40 and 53 px on R1 rows 245 and 279, against 110 and 236 px on crop rows 320 and 459. Sample the roof in R1 x [350,405) and crop x [709,827) to exclude the mirrors. The ratios are 0.75 and 0.47. Moving either roof sample one row gives 38–42 and 110–111 px. Resizing the existing car preserves the wrong taper.
+
+At R1 row 279 the fitted lane opens to 137.3 px at cockpit width. Hold the body centre at x 376.5 in R1. The right paint's inner edge is x 410.22, interpolated at half the rise in red above the road. The left paint is obscured by the leader. Clearance below means the distance from the candidate's right edge to the right paint. Negative values overlap. Varying rows 275–283, centre by ±0.5 px and background from 25 to 29 gives the ranges below. The ranges show sensitivity to those choices.
+
+| Candidate tail | Roof at R1 ratio | Right clearance | Range |
+|---:|---:|---:|---:|
+| 102 px | 77 px | +12.9 px | +11.0 to +15.1 px |
+| 130 px | 98 px | −1.1 px | −3.0 to +1.1 px |
+| 160 px | 121 px | −16.1 px | −18.0 to −13.9 px |
+
+**Try 102 px first.** At 16° the R1 opening alone implies a 10.1 m eye with a 3.6 m lane. That does not solve car scale. At the same image row, a perspective camera over a flat road with square pixels gives a body-to-lane width ratio of _(body width / lane width) × eye height / (eye height − body height above road)_. Even combining the widest body station (1.964 m) with the highest roof (1.405 m) from the [Forge recipe](../../../../../tools/asset-forge/src/recipes/tesla_adas.rs) gives an upper bound of about 87 px across at the R1 tail row. Check one framed projection with the road and car together before choosing how much to depart from the illustration.
 
 ## How the dash matches each feature
 

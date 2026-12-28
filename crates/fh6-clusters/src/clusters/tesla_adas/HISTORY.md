@@ -88,3 +88,7 @@ On `codex/qualify-tesla-adas-7b2a3ed1` from `7b2a3ed1`, `mod.rs` loads `revline.
 - Synthetic cuts of 4,500, 7,000, 9,000, 12,100 and 16,000 rpm include a one-gear EV with shift set to 14,400 rpm. Top gear and explicit suppression hide the approach and retain the limiter.
 
 The study draws nothing. The December R0 covers the car-aware revs only. The replacement line still needs the board, motion evidence and change panel. The findings from #103 remain under #290.
+
+### 2026-12-28 · Register the driving camera
+
+Compared the two verified manual illustrations with the earlier cruise control from `7b2a3ed1` against source at `383fa6c9`. The [F14 measurements](RESEARCH.md#driving-camera-at-one-panel-width) preserve both body masks and separate the driving and parked views. The lane opens about 3.15 times as fast in the control. Of the three widths, 102 px is the first to try together with the road. No camera choice, rebake, runtime change or visual approval. The 48 findings from #103 remain under #290.
