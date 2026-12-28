@@ -891,7 +891,7 @@ mod tests {
 
     #[test]
     fn an_unknown_engine_takes_the_virtual_four_and_rest_is_round() {
-        // No count (an EV, or check C not yet run): n(n² − 1) = 24 (rpm ÷ idle)².
+        // No usable count. The virtual four runs at 15 Hz at idle, independent of the actual idle rpm.
         assert_eq!(star_mode(900.0, 900.0, 0), 2);
         assert_eq!(star_mode(8700.0, 900.0, 0), 5);
         // Out of range counts are unknown too; a zero or hostile idle does not divide by zero.
@@ -900,6 +900,30 @@ mod tests {
         assert!((MIN_MODE..=MAX_MODE).contains(&star_mode(5000.0, f32::NAN, -3)));
         assert_eq!(star_mode(0.0, 900.0, 4), 0);
         assert_eq!(star_mode(f32::NAN, 900.0, 4), 0);
+    }
+
+    #[test]
+    fn the_virtual_four_follows_idle_ratios_only_for_unknown_counts() {
+        // Choose points on each rung, away from the frequency midpoints. A count
+        // of four at 900 rpm sets the same reference drive as the virtual four.
+        for (ratio, expected) in [(1.0, 2), (3.0, 2), (4.0, 3), (6.0, 4), (9.0, 5)] {
+            assert_eq!(star_mode(900.0 * ratio, 900.0, 4), expected);
+            for idle in [100.0, 650.0, 1200.0] {
+                for count in [-1, 0, 17] {
+                    assert_eq!(
+                        star_mode(idle * ratio, idle, count),
+                        expected,
+                        "{ratio} × {idle}, {count}"
+                    );
+                }
+            }
+        }
+        // An unusable idle means 800 rpm. A known count still takes its drive
+        // from absolute rpm, so the same packet gives a different mode.
+        for idle in [0.0, 99.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(star_mode(4800.0, idle, 0), 4);
+            assert_eq!(star_mode(4800.0, idle, 4), 3);
+        }
     }
 
     #[test]

@@ -1,8 +1,8 @@
 # KineticLiquidMetal: rules for this dash
 
-A free drop of liquid mercury with a thin film of oil on it, sitting in a pool of black round the gear. The revs set its shape: it rings in the star modes of a real puddle. A thread of the same metal runs in a machined track round it and is the tach.
+A drop of liquid mercury with a thin film of oil surrounds the gear's black well. Revs set the standing waves on its outer edge. A thread of the same metal runs in a machined track around it and is the tach.
 
-Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), then `RESEARCH.md`, which exists on the branch only.
+Read [the shared rules](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), the latest [history](HISTORY.md) and [measurements](RESEARCH.md#board-controls). Follow the [cloud handoff](../../../../../program/orchestrators/README.md#cloud-dashboard-qualification). Desktop locations below identify original evidence.
 
 | Field | Value |
 |---|---|
@@ -14,7 +14,8 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | cockpit only |
 | Design hat | 3C |
 | Penpot page | `07 · KineticLiquidMetal`, `b568ed3f-64cd-806f-8008-fd9c036d02eb` |
-| Branch and PR | `claude/project-thread-nrluim`, PR 16 |
+| Source | Integrated on `main` in `f4b021bfc`. PR #16 (`claude/project-thread-nrluim`) is historical. [TASK.md](TASK.md) names the current owner and base. |
+| Gate · 2026-12-28 | v14 held. No v15 R0. [#290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290) retains [#112](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/112). |
 
 ## Who you are
 
@@ -43,13 +44,13 @@ You send it back when:
 ## Settled decisions
 
 - **The oil-slick drop** is this dash; the ferrofluid crown is `ChronoMultiverse` and the standing waves are `FaradayMandala` (split by TJX, 2026-11-28 08:20; the drop chosen on the thread's own recommendation).
-- **The shape is Rayleigh's law** for a puddle of 2.29 mm: mode 2 (an oval) at idle, 3 in cruise, up to 5 at the limiter, never more. Higher modes read as a cog (orch-psychedelic, 2026-12-16).
+- **The shape uses Rayleigh's law** for a 2.291 mm galinstan puddle. A four-cylinder selects mode 2 at 900 rpm, 3 at 4,200 and 5 at 8,700. The stopped engine has no drive. The selector caps at five to avoid a cog (orch-psychedelic, 2026-12-16). The existing limiter mixes in the next harmonic. That sixth harmonic cannot carry a shift cue.
 - **Oil film at its physical strength,** no gain on its colour (orch-psychedelic, 2026-12-16).
 - **No bead row and no collar.** The gear sits in a soft black well with no edge of its own (orch-psychedelic, 2026-12-16).
-- **The well stays opaque behind the gear,** R 84, and its fade ends at R 114 (`BOSS_R`, `WELL_CLEAR`). Gear cap 120, speed cap 104.
+- **The well stays opaque behind the gear,** R 84, and its fade ends at R 114 (`BOSS_R`, `WELL_CLEAR`). Gear cap 120, or 86.4 for “10”. Speed cap 104. Check the hierarchy separately in tenth.
 - **The flanks are made of the same metal:** a dish with a drop for G, a brake column, a channel with a bead for slip. No bare text there.
-- **`num_cylinders` is not confirmed on the real game,** so a missing value falls back to a four-cylinder.
-- **Order now:** board first. Nothing new in the drop, well or limiter code until Lead · Design passes R0 (orch-psychedelic, 2026-12-16 13:54).
+- **`num_cylinders` still needs a live packet check.** An unusable count selects the [idle-scaled virtual four](RESEARCH.md#ring-model).
+- **Order now:** board first. Nothing new in the drop, well or limiter code until Lead · Design passes R0 (orch-psychedelic, 2026-12-16 13:54). The end of the scheduling pause on December 22 left this gate in place.
 
 ## TJX's words on this dash
 
@@ -61,16 +62,16 @@ TJX has not judged the drop itself.
 
 ## The rev limiter
 
-It is the mercury itself: the thread carries the build-up, the well's lip takes the shift, a drip marks the limiter.
+The mercury thread carries the build-up, the well's lip takes the shift and a drip marks the limiter. These are the v15 board requirements. Compare them to [what the signed source does](SKILLS.md#limiter-signals) before judging either phase.
 
 | State | What shows |
 |---|---|
 | Rest | plain metal; the thread's length is the revs |
 | Build-up | from 0.75 of the shift point the thread's leading stretch takes the stage colour |
-| Shift | the stretch goes steady in the shift token; the metal round the gear is lit from inside in the same colour, the brightest of the four pictures |
-| Limiter | only the drip at the thread's tip strobes, white when lit, in a 40.4 px box; satellites pinch off the crests; the gear pulses at 2 Hz, which RL20 allows because the strobe does not sit beside it. One more large steady change is owed, because shift and limiter look alike on board v14; proposed: the light in the metal goes out for as long as `sig.limiter_held` is set. The thread dims with it, because v14's limiter is brighter than its shift, 16.5k against 14.2k (orch-psychedelic, 2026-12-22 11:12 UTC) |
+| Shift | Steady family orange `#FF5A1F` in the stretch and reflected inside the metal around the gear. Shift must be the brightest state. Check a red brand against shared rule G. |
+| Limiter | Show the inside light out and the thread dimmed throughout the hold (orch-psychedelic, 2026-12-22 11:12 UTC). Satellites pinch off crests. Only the tip drip strobes white, lit first, ≥4.5:1, ≤42 px including glow. Measure its moving footprint. The model's 40.4 px diameter alone cannot prove it. RL20 permits a separate 2 Hz gear pulse away from the drip. |
 
-With `no_shift_cue` set there is no shift look.
+With `no_shift_cue` set, omit build-up, shift and gear pulse. Retain the limiter. Check the shift against **both** limiter phases in grey at 960 × 540. Keep the 25% change threshold and the independent blind read.
 
 ## What must be recognisable
 
@@ -89,17 +90,17 @@ Heavy, smooth liquid metal that mirrors one window and a black horizon; faint oi
 
 | What | Where |
 |---|---|
-| Newest board, v14 | `D:\FH6\dashes\kinetic_liquid_metal\boards\2026-12-16_v14_board.png` |
-| Last render of built code, v13c | `D:\FH6\dashes\kinetic_liquid_metal\renders\2026-12-08_v13c\KineticLiquidMetal\` |
+| Held board, v14 | `D:\FH6\dashes\kinetic_liquid_metal\boards\2026-12-16_v14_board.png` |
+| Earlier desktop control, v13c | `D:\FH6\dashes\kinetic_liquid_metal\renders\2026-12-08_v13c\KineticLiquidMetal\` |
 | Track master | `D:\FH6\dashes\kinetic_liquid_metal\masters\hero_kinetic_liquid_metal_track\` |
 | Research, figures, the orchestrator's notes | `D:\FH6\dashes\kinetic_liquid_metal\research\` |
 | Design sign-off, 41 findings on an older build | `D:\FH6\dashes\kinetic_liquid_metal\review\board\pr_comment.md` (issue 112) |
-| Physics and its tests | `physics.rs` on the branch |
+| Physics and its tests | [physics.rs](physics.rs) and [mod.rs](mod.rs) |
 | Real photographs | the [ring round a core](https://ar5iv.labs.arxiv.org/html/1908.01507), Fig. 2, and [free star drops](https://ar5iv.labs.arxiv.org/html/1802.06136) with 2 to 13 lobes, Fig. 8: view them in the browser, they are not free to copy. [Beads](https://commons.wikimedia.org/wiki/File:Billes-Hg.jpg): CC BY-SA 3.0 |
 
 ## Done means
 
-The shared Done rule, and: no film gives the bare metal; the film's first bright green (550 nm at n 1.47) falls at 93.5 nm; its thickness halves at four times the time; the drawn drop, lean and bulge included, never touches a numeral; held shift and held limiter are told apart in a blind read in both strobe phases; `HANDOVER.md` tells the next Fluid dash how a figure is tested against its row in the maths table.
+Apply the shared Done rule. Zero film must recover bare metal. For the lower-index test substrate (1.333), the first reflection peak at 550 nm with n = 1.47 falls at 93.54 nm. Mercury has a different phase response. Thickness halves at four times the time within the drainage interval. Prove the drop, lean, bulge, satellites, drip and glow clear the numerals. Retain the blind read of both limiter phases. Record the maths checks in `HANDOVER.md` for the next Fluid dash.
 
 ## Recovered branch design context (historical)
 

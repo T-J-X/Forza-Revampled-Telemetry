@@ -81,3 +81,10 @@ orch-psychedelic's mailbox row of 2026-12-16 08:20 replaced its hold with a GO o
 - **Film:** `FILM_CHROMA_GAIN` (3.5) is removed; the tint is the physics, clamped to 0..1.
 - **Rev limiter in the mercury (REV-LIMITER-SPEC):** the eleven beads are removed. `Revs` runs `ShiftLights::update_split` with one light: stage colours tint the thread from stage 1; the shift lamp (`Palette::shift_lamp`) lights the stretch and the well's lip, steadily, with the tokens' 120 rpm hysteresis; on `Signals::on_limiter` only the drip at the thread's tip strobes (10 Hz, lit on frame 1, 40.4 px box), and `LimiterCue::update_on_limiter`, the satellites, the drips and `HeroGear::update_on_limiter` (2 Hz pulse) all key on the limiter, never on time past the shift (RL7).
 - The branch merged `origin/main` (147 commits, clean) first. The local branch ref had fallen back to `a09b331f` after the restart while the files matched the pushed `790faa68`; the ref was set back to `790faa68`.
+
+### 2026-12-28 · Board evidence reconciled on `383fa6c9`
+
+- The P1 request on December 16 at 13:51 UTC preceded Psychedelic's 13:54 hold. The December 22 05:48 scheduling release left the corrections in place. The 11:12 additions also apply. The pages rewritten from `10be36aa` have a desktop archive at `D:\FH6\dashes\kinetic_liquid_metal\archive\pages_2026-12-21\`. The branch-only status and missing names predate integration in `f4b021bfc`.
+- On December 27 at `7b2a3ed1`, the filtered `fh6-clusters` library tests reported 35 passed, 0 failed. Clippy for the library and tests completed with warnings denied. These logs cover that base only. The CPU Vulkan stills have no hardware timings.
+- [The controls](RESEARCH.md#board-controls) show the limiter brighter than shift on both the v14 board and the integrated source. Both miss the 25% grey change target. [The signal trace](SKILLS.md#limiter-signals) distinguishes held shape amplitude from raw-cut satellites, drip and gear pulse.
+- [All 41 findings](RESEARCH.md#issue-112) from #112 remain traceable under #290. The next decision is [board v15](TASK.md) with both cut phases. No R0 or visual approval.
