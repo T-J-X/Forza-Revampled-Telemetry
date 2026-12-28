@@ -41,10 +41,10 @@ The code is on the branch and passes GitHub's check (`ba7730af`, 2026-12-22); no
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Rev band | rpm | raw on its frame. On the limiter it rests on the peak: a drop under 200 rpm holds for 0.1 s, then sinks 400 rpm per second (`rev.rs`) | kit arc in the plate's track, cut straight at its end | written |
+| Rev band | rpm | raw on its frame. While the limiter holds, keep the peak for 0.1 s after a drop, then follow at 12,000 rpm/s down to the input. On release follow the input immediately (`rev.rs`) | kit arc in the plate's track, cut straight at its end | written |
 | Speed band | speed | raw, the value the digits show; GT7's band ends within 0.1 of its figure | the same | written |
 | Speed scale's end | the car's class, then its gearing | 160 to 280 mph by class; a gear whose speed per rpm holds within 1.2% for 0.5 s gives the real top speed; it only grows, on the default spring (`gauges.rs`). Numerals that slide in a pull are hard to read: let it grow at a stop, or at once when the band is within 5% of its end | ticks and numerals follow | written; the last sentence is a proposal |
-| Tick strip | rpm, from the alert start to shift | raw, each lens whole; start 0.86 of the shift point, the constant all three GT7 dashes share, 120 rpm to let go; dark while the engine idles in the range | lit body and core over the baked caps, 5 px of spill | written from 0.93 (the token `stage3`) |
+| Tick strip | rpm, from the alert start to shift | Raw, each lens whole. Design message 100 calls for a shared start at 0.86 of shift and a 120 rpm release. Keep the strip dark at idle | lit body and core over the baked caps, 5 px of spill | live `stage3` is 0.93. Only `board_rig` in the tests uses 0.86 |
 | Steering dot | `steer` | never the revs; -127 to 127 runs from one end of the rail to the other (RESEARCH.md, section 5) | a white dot on the strip's bow; the grey centre mark stands still | to write |
 | Limiter tip | `on_limiter` | 10 Hz, half on, lit on its first frame; 2 Hz with reduced flash | five lenses | written |
 | Gear, gear+1 tile | gear; the shift state | the new gear is whole on its first frame; the tile empties towards it in 1/12 s and asks again only after the revs have dropped | `suggest_*` over `box_*` | written |
