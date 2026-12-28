@@ -15,6 +15,12 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Panel | the seats' own skills, named in the briefs | Run by Orchestrator · Abstract; the build chat only answers |
 | Merge | `rust-review`, `superpowers:finishing-a-development-branch` | Root `AGENTS.md` rule 16; keep `main`'s `CATALOG.md` and these pages |
 
+## r14B rod check
+
+Use matched 3840 × 2160 cockpit frames over black, scale limit 8,700 rpm, shift 8,439. The v27 dish centre is (1920,1825), 10 px above the anchor. Repeat the 32 px square probes from [27 December](HISTORY.md) at idle, cruise and 8,680 rpm held, strobe dark and lit. At 960 × 540 average linear light in 4 × 4 blocks, blur at σ1.5, then take p05 and p95. Record the coordinates of both and identify whether they land on the rod, the ground or the white arc.
+
+For diagnosis, sample each rod along R250.75, then the inward and outward ground at the same angles. Keep ticks, print and the white arc at R227.4 separate. In v27 the strobe covers the last 8.5° with a 6° mask extension for the tip. Compare the same points across housing, spill, glass, tint, print and full draws. Report both the box contrast and the ground samples. The 3:1 gate stands. Check the .20 static limit on native pixels across the stills and motion sequence with `visual-review static`.
+
 ## Count the net
 
 This number says whether the metal looks like the photograph. On the 4K render take the ring from 125 to 196 px round (1920, 1835). Lit is each pixel over a fifth of the ring's 99th percentile, in linear luminance. Join lit pixels over all eight neighbours (`scipy.ndimage.label`), and divide the largest piece by all lit pixels.
