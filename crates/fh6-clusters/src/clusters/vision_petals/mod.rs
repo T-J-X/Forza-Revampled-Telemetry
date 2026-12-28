@@ -64,6 +64,8 @@
 //! acceleration and body slip (from local velocity). Nothing is synthesised.
 mod lines;
 #[cfg(test)]
+mod nonterminal;
+#[cfg(test)]
 mod speed_study;
 
 use self::lines::{ring_through, Lens};
