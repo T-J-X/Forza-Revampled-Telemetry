@@ -1127,8 +1127,35 @@ mod tests {
         assert!(over > PANEL + 25.0 && beside < PANEL + 14.0, "{over} {beside}");
     }
 
+    /// All the hardware stays in the beauty pass. Only the two needles and the lamp
+    /// should add light when the rev warning is on, with the room switched off.
+    fn check_unit_light(dark: &Scene, light: &Scene) {
+        fn emitters(s: &Scene) -> Vec<&str> {
+            let on = |m: &Mat| m.v.get("emit_strength").and_then(serde_json::Value::as_f64) > Some(0.0);
+            let mut names: Vec<_> = s
+                .parts
+                .iter()
+                .filter(|p| p.mats.iter().any(on))
+                .map(|p| p.name.as_str())
+                .collect();
+            names.sort_unstable();
+            names
+        }
+        assert_eq!(dark.passes, Passes::BEAUTY);
+        assert_eq!(
+            light.passes,
+            Passes {
+                beauty: false,
+                emission: true,
+                ..Passes::BEAUTY
+            }
+        );
+        assert!(emitters(dark).is_empty());
+        assert_eq!(emitters(light), ["rev", "speedo_needle", "tach_needle"]);
+    }
+
     /// Every light is on in its own layer only, and the scene is written for look tests:
-    /// `R34_SCENES=<folder> cargo test -p asset-forge r34` and then `asset-forge hero-scene`.
+    /// `R34_SCENES=<folder> cargo test -p asset-forge the_scene_and_its_light_are_complete` and then `asset-forge hero-scene`.
     #[test]
     fn the_scene_and_its_light_are_complete() {
         let dark = scene();
@@ -1142,15 +1169,71 @@ mod tests {
         .unwrap()
         .light_pass();
         assert_eq!(dark.parts.len(), light.parts.len());
-        let lit = |s: &Scene| {
-            let on = |m: &Mat| m.v.get("emit_strength").and_then(serde_json::Value::as_f64) > Some(0.0);
-            s.parts.iter().filter(|p| p.mats.iter().any(on)).count()
-        };
-        assert_eq!((lit(dark), lit(&light)), (0, 3));
+        check_unit_light(dark, &light);
         if let Some(dir) = std::env::var_os("R34_SCENES").map(std::path::PathBuf::from) {
             for s in [dark, &light] {
                 let text = serde_json::to_string(&s.to_json(&dir)).unwrap();
                 std::fs::write(dir.join(format!("hero_{}.json", s.name)), text).unwrap();
+            }
+        }
+    }
+
+    /// Match the two v4.2 limiter pictures in gen42.mjs. Both are at 8,650 rpm on the
+    /// 10,000 scale. The fourth-gear on/off pair is at 163 mph, the fifth at 152.
+    /// Only hardware and light come from Blender. Gear, bow and the flashing mark
+    /// belong to the print and must never be baked into either pass.
+    #[test]
+    fn limiter_hardware_and_light_match_the_two_board_poses() {
+        // 125° either side of twelve. On the V-Spec face the last 1,350 rpm span
+        // 40.5°. On the 200 mph face the first 10 mph take half a division.
+        let tach = 125.0 - 1.35 * 30.0;
+        let speed = |mph: f32| 125.0 - (200.0 - mph) * 250.0 / 195.0;
+        // Optional export. Use a new directory, separate from R34_SCENES and its cruise pair.
+        let out = std::env::var_os("R34_LIMITER_SCENES").map(std::path::PathBuf::from);
+        if let Some(dir) = &out {
+            std::fs::create_dir(dir).expect("give R34_LIMITER_SCENES a fresh directory");
+        }
+        for (pose, mph, expected) in [("rev_d", 163.0, 77.5641), ("03", 152.0, 63.46154)] {
+            let turn = [tach, speed(mph)];
+            let dark = unit(
+                turn,
+                Lit {
+                    needles: 0.0,
+                    rev: false,
+                },
+            )
+            .unwrap();
+            let light = unit(
+                turn,
+                Lit {
+                    needles: 1.0,
+                    rev: true,
+                },
+            )
+            .unwrap()
+            .light_pass();
+            check_unit_light(&dark, &light);
+            assert_eq!(dark.frame, light.frame);
+            assert_eq!(dark.eye, light.eye);
+            assert_eq!(dark.parts.len(), light.parts.len());
+            for (a, b) in dark.parts.iter().zip(&light.parts) {
+                assert_eq!((&a.name, a.at, a.z, a.rot), (&b.name, b.at, b.z, b.rot));
+                assert!(a.shape == b.shape, "{pose}: {} moved between passes", a.name);
+            }
+            for (name, at, degrees) in [("tach_needle", TACH, 84.5), ("speedo_needle", SPEEDO, expected)] {
+                let bar = part(&dark, name);
+                assert_eq!(bar.at, at);
+                assert!((bar.rot - degrees).abs() < 0.001, "{pose}: {name} at {}", bar.rot);
+            }
+            if let Some(root) = &out {
+                let dir = root.join(pose);
+                std::fs::create_dir(&dir).unwrap();
+                for s in [&dark, &light] {
+                    let file = std::fs::File::create_new(dir.join(format!("hero_{}.json", s.name))).unwrap();
+                    let mut writer = std::io::BufWriter::new(file);
+                    serde_json::to_writer(&mut writer, &s.to_json(&dir)).unwrap();
+                    std::io::Write::flush(&mut writer).unwrap();
+                }
             }
         }
     }
