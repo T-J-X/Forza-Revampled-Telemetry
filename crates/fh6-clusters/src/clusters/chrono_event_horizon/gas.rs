@@ -696,6 +696,28 @@ mod tests {
         assert!(polygons + cuts < 1_900);
     }
 
+    /// RESEARCH.md §11.4, 84° at m = 1. Local screen y increases downwards.
+    /// Sample the actual contours before clipping, colour and bloom. The primary
+    /// near band is centred at s = 1.5. The inverted far pole is below it at s = 0.5.
+    #[test]
+    fn near_band_and_bowl_match_the_cockpit_reference() {
+        let gas = Gas::build(Disk::shared(&SPEC));
+        let inner = gas.top.point(SPEC.primary.0 as f32, 1.5);
+        let outer = gas.top.point(r_out(1.0), 1.5);
+        let bowl = gas.underside.point(SPEC.secondary.1 as f32, 0.5);
+        for (name, point, y) in [
+            ("near inner", inner, 14.0),
+            ("near outer", outer, 50.0),
+            ("bowl", bowl, 180.0),
+        ] {
+            let px = point * RS_PX;
+            assert!(
+                px.x.abs() <= 0.25 && (px.y - y).abs() <= 1.0,
+                "{name} at {px:?}, expected (0, {y}) px"
+            );
+        }
+    }
+
     #[test]
     fn visible_rim_interpolates_up_to_the_real_arch() {
         let gas = Gas::build(Disk::shared(&SPEC));

@@ -59,3 +59,9 @@ The comparison at 4b7d9787 showed a thin ghost on the foreground band. Painting 
 ### 23 December 2026 · Envelope, glare and the tenth gear
 
 The third live exposure at c6dfddd4 cleared all nine checks. The contour study uses the full, offset cockpit envelope from tokens.rs. The first typography pass missed 30 of 179 zones and the second missed eight. Study356 resolved the scale. Tenth at idle was still within 2.96 px of the photon ring. Study360 kept cap 160 with a narrower double digit and a small reduction in the widths of N and R. The minimum measured gap became 12.38 px across 26 frames. See fit360.txt, study360/read/glance.csv and fit362.png. Pending design and motion work is listed in TASK.md.
+
+### 28 December 2026 · Contour check and the proposed falling point
+
+Recovered the three mass-1 contour checks from the earlier optical study. They use the same projected boundaries as the comparison build. No colour, clipping or layout changed.
+
+The 26 R10 registrations are static. Projecting the proposed path onto those gears hides the first core completely in four cases with the glyph fill alone and in fourteen with the 9 px outer knockout before horizontal scaling. At the second sample, idle tenth and zero-rpm tenth still hide part of the core. Check the actual motion before selecting the point or the sector. Keep the panorama, funnel and all six R0 decisions open.
