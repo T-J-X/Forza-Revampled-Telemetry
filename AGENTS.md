@@ -12,7 +12,7 @@ Every chat loads this page, so it holds only what binds everybody. The rules kee
 | For | Read |
 |---|---|
 | Any chat, first | [ONBOARDING.md](ONBOARDING.md), then [docs/PROGRESS.md](docs/PROGRESS.md) (where we are; update it last) |
-| Dashboard work in Codex Cloud | [Current scope, task ownership and owner signing](program/orchestrators/README.md#cloud-dashboard-qualification) before applying the desktop instructions in rules 10 and 13–17 |
+| Dashboard work in Codex Cloud | Start with [task ownership and owner signing](program/orchestrators/README.md#cloud-dashboard-qualification). [Issue 290](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/290) tracks visual decisions. A green source check leaves that decision open. The cloud scope takes precedence over desktop steps in rules 10 and 13–17. |
 | A dash | [the rules every dash shares](crates/fh6-clusters/src/clusters/AGENTS.md), then the dash's own folder, `crates/fh6-clusters/src/clusters/<snake_name>/`: `AGENTS.md`, `SKILLS.md`, `TASK.md` and the last entries of `HISTORY.md` |
 | The OSD | [crates/fh6-osd/AGENTS.md](crates/fh6-osd/AGENTS.md), before any OSD work |
 | Skills, MCPs, the GPU and build lanes | [SKILLS.md](SKILLS.md) |
