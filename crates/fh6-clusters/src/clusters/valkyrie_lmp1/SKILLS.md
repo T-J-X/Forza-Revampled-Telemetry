@@ -43,8 +43,9 @@ One lit layer is enough for ten lights: their boxes are 42 px wide and 68 px apa
 | Tunnel | rpm | seven rings, unlit 0.06, lit 0.14 to 0.50, limiter 0.42 | kit | built; `REV-LIMITER-SPEC.md` 6.2 asks for 0.75 to 1.0 of the shift point |
 | Gear | gear | `HeroGear`: new numeral whole on its first frame, token `fast`; it stands still on the limiter | text | built; crosses "RPM x1000" for two frames |
 | Speed | speed | `TabularSpeed` with its hysteresis | text | built |
-| Power | `power_watts` | smoothed over 0.10 s, shown in steps of 5, peak held | kit | built |
-| Side bars | left: throttle and brake; right: share of the power peak | pedals raw, power as in its own row; a segment is on or off, never half lit | kit | today arcs round the rotaries (throttle outside, brake inside); bars if question 1 says toggles |
+| Power digits | `power_watts` | Convert nonnegative packet watts to hp or kW. When the difference from the last accepted integer reaches 5 units, round the new value. Clamp the display to 0–9,999. | kit | Live. The limiter peak in TASK 5 is a separate study. |
+| Power share | `power_watts` | Smooth watts over 0.10 s. Divide by the highest smoothed value since the peak reset. Show zero below a 1,000 W peak. | right arc | Live. A car change resets the peak and leaves the smoother running. |
+| Side bars | Left pedals and right power share | Use raw pedals and the smoothed share above. Each segment is fully on or off. | kit | Arcs round the rotaries today, with throttle outside and brake inside. Bars depend on question 1. |
 | Friction circle | lateral and longitudinal G | full at 2.5 g; a trail of 8 samples over 0.5 s | kit | built |
 | Trace | throttle, brake, steering | 64 points over 4 s in the cockpit, 3 s in the hood view | kit | built |
 | Light on carbon and metal | lateral G | `VirtualLight`, keys at -135, -160 and -110 degrees | cross-fade of three plates | built |
@@ -57,7 +58,8 @@ Toggles, paddles and rotaries do not move: the game sends no switch position.
 - `common::{ShiftLights, HeroGear, TabularSpeed, VirtualLight}` and `common::label::logo_zone_at`, all in use.
 - `common::race::AlarmColumn` draws the TC and ABS lamps. `TC_REAR_SLIP` and `ABS_FRONT_SLIP` beside it, both 1.0, are the family's limits.
 - `D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png` and `forged_carbon_v3b_direction.png`: the film's carbon was made with these two maps. Try them on this face before a new ComfyUI job.
-- `D:\FH6\dashes\valkyrie_lmp1\masters\google-drive\comfyui\valkyrie_forged_carbon_restyled.png`: the texture of today, seed 90002. Keep it as the "before".
+- Keep `valkyrie_forged_carbon_restyled.png` as the control. The [asset ledger](../../../../../assets/clusters/valkyrie_lmp1/ASSETS.md) records seed 90002 for the computed flake layout and 90101 for its SDXL restyle.
+- For the scoop check, compare [the film recipe](../../../../../tools/asset-forge/src/hero/film.rs) (`Metals::forged_carbon`, 900 px tile, matched fibre directions) with the existing 2,200 px single-texture yoke. Follow the reflection across the crease in P2 and G04083. Check each static glint after the plate gain, with p95 at most 0.20 and peak at most 0.35 in linear luminance.
 - `Affine::skew_x` in the kit slants a figure, if the board takes the slanted speed and gear of P3.
 
 ## Commands
@@ -76,6 +78,6 @@ cargo run --release -p visual-review -- flash <render folder>\ValkyrieLmp1\seque
 ## Gaps
 
 - Shared code to ask the coordinator for: a `GBall` whose full scale can be set, a per-dash entry distance for `HeroGear`, a chin label helper, and `preview-export` switches for a tenth gear, over 1,000 hp and the row Outside frame (`--car`, `--max-rpm` and `--logo-zone` exist).
-- `asset-forge` has no knee for highlights on `main`: `img::cap_highlights` is in commit `2e3b1a14`.
+- [`img::cap_highlights`](../../../../../tools/asset-forge/src/img.rs) is available. The wheel recipe does not call it. Measure each glint’s p95 separately after any roll-off.
 - Not found in any source: the shape and count of the lights on the road car itself, how fast its red zone moves, and what its thin red line from 5,000 to 7,000 rpm means (P1 and R2 have it).
 - Tyre pressure and temperature "pips" wait for the real-game check of those fields.

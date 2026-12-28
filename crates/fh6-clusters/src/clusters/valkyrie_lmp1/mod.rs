@@ -1377,6 +1377,8 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 mod counter;
 #[cfg(test)]
 mod lights;
+#[cfg(test)]
+mod power;
 
 #[cfg(test)]
 mod tests {

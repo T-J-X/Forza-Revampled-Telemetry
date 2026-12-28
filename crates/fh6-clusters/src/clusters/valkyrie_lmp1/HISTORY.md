@@ -75,3 +75,9 @@ With TJX's own logo (PR 281, the menu's chat). The chin's logo and both names we
 ### 2026-12-26 · Board v4 measurements and non-drawing tests
 
 Compared P1, P2, P3 and the replica sources with the signed 4K control at `7b2a3ed1`. Recorded the projected counter fit, toggles, side pattern, carbon, type and slip correction in research pass seven. Added two test-only modules. The falling-cut case first reproduced a warning interval that collapsed while the old shift point was above the new cut. The model now resets it immediately. All 21 scoped Rust tests passed, including the first rising pair, top gear and all three limiter styles. The drawing, assets, driver and existing approvals stay unchanged. Board v4, the change panel and the in-game checks remain open.
+
+### 2026-12-28 · Power readout and carbon evidence
+
+Checked the 26 December studies and all six plates against signed `383fa6c9`. The seven original reference files and both held lamp pairs still match the private evidence. Recorded the diagnostic’s 13-frame delay after lift, the separate carbon seeds and the G04083 and P2 reflection measurements. The available exports stop at v3. Board v4, the original capture record and the combined car-aware review remain open. No change to active behaviour, art or visual approval.
+
+Added the [power experiment](power.rs) under `cfg(test)`. All 26 Valkyrie module tests passed. The 216-frame replay preserved both zero-watt lifts. Across six 117-frame runs with a nonzero release, the first released frame showed the ordinary reading with its threshold intact. Driver recognition of the held value still needs review.

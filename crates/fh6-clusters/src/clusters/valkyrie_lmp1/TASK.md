@@ -3,14 +3,14 @@
 ## Now
 
 - Stage: merged, rework
-- On `main` since `fbbd50af` (2026-11-30, PR 19). The car-aware shift and limiter (`79bd5baf`) followed on 2026-12-16 with `08a41d8d`, PR 141. The 26 December source study is on `codex/qualify-valkyrie-lmp1-7b2a3ed1`.
+- Cloud Hypercar owns the 28 December check on `codex/qualify-valkyrie-lmp1-383fa6c9`, based on signed `main` at `383fa6c9`. No separate review ref. Track the 49 findings of #95 under #290.
+- On `main` since `fbbd50af` (2026-11-30, PR 19). The car-aware shift and limiter (`79bd5baf`) followed on 2026-12-16 with `08a41d8d`, PR 141. The counter and lamp studies landed in `25139b729` under `cfg(test)`. The live sweep is still 240°.
 - Passed at the merge: the six-lead panel of 2026-11-30. Since then the design sign-off of 2026-12-01 answered no (issue 95, 49 confirmed findings).
 - The car-aware change was merged on 2026-12-16 with no board, no R0 and no panel. Lead · Design's R0 followed on 2026-12-22 and passed. The panel is still owed: item 1.
-- The limiter has a look of its own since 2026-12-22: eight lights red and steady, a white core in the two over the gear. It passed R0 as a drawing and is built on `claude/limiter-look-strip` (PR 231). Its frames, item 1 and new goldens come before it merges.
+- The PR 231 limiter drawing passed R0 on 2026-12-22. Eight red lamps hold and the two over the gear carry white cores. [HANDOVER.md](HANDOVER.md) records the limiter panel, fixes and goldens. The separate car-aware panel record in item 1 remains unverified.
 - Measured on 2026-12-22 from photos of a customer's car: the lights, the counter's sweep and band, the red zone, the side controls and the badge of the merged dash differ from the real wheel (`AGENTS.md`, "Who you are").
 - GPU on 2026-12-01: 0.255 ms p50, 0.260 ms p99.
-- Its chat, "Build ValkyrieLmp1 dash", is in `Finished`, idle since 2026-11-30. The merged dash keeps running until its rework merges.
-- Needs: research, then Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
+- Follow the [cloud scope and handoff](../../../../../program/orchestrators/README.md#cloud-dashboard-qualification). The merged dash stays active through review.
 - These pages were rewritten on 2026-12-21 from `9cdcf267`. The old ones are in `D:\FH6\dashes\valkyrie_lmp1\archive\pages_2026-12-21\`.
 
 ## 26 December 2026 · Source study for #95
@@ -22,19 +22,21 @@
 
 ## Next action
 
-Take the seven photos named in `AGENTS.md` (P1 to P3, R1, R2, S1, S2) as full-size screenshots from the browser pane into a new `references\` folder beside `D:\FH6\dashes\valkyrie_lmp1\masters\`, with a `SOURCES.md`, and put P1, R2 and today's cockpit render on one sheet with their screens at the same height.
+Show the current power digits beside the [held-peak study](RESEARCH.md#power-and-carbon-checks) during the two lifts. Can a driver tell that the peak persists for about 217 ms after power reaches zero? Resolve that question before a live change. The six nonzero release cases cover all three styles and both units.
+
+For board v4, obtain the editable 270° board or confirm it still needs drawing. The checked exports stop at v3. Compare the 11,100 rpm scale against P1 and R2, especially the clearance between 12 and the tunnel. Repeat the last build, shift and both limiter phases in the family and Porsche palettes. Keep all three questions open for R0.
 
 ## Left, in order
 
 ### 1. The car-aware change and the limiter styles, reviewed after the fact
 Lane: a review, a panel seat
-The boards and both R0s are done. orch-hypercar runs one change panel on the revs and the limiter look together, on the frames of `claude/limiter-look-strip`. It does not wait for the rework, and the rework does not wait for it.
+Preserve both prior R0s. First recover any combined panel answers for car-aware revs and the limiter. If these are absent, orch-hypercar reviews them together on the PR 231 frames. Keep this review independent of the rework.
 Done when: `HANDOVER.md` has "Change panel: car-aware revs" with its answers, and each no is fixed or the dash's commit is reverted.
 - Done: no
 
 ### 2. References and the real-against-render sheet
 Lane: research
-Crop the light panel, the counter, the plate, a toggle and the badge at 4x, photo beside render.
+Reuse the equal-height sheet and the five photo/render pairs at 4×. Check the full-size browser captures for P1–P3, R1–R2 and S1–S2 and their `references/SOURCES.md` record against the private originals. The capture record is still missing from the checked archive.
 Done when: the seven photos and `SOURCES.md` are in the folder, and the sheet names every part that reads flatter than the photo or is not on the wheel.
 - Done: no
 
@@ -87,7 +89,7 @@ Done when: TC, ABS and the tyre fields were compared with the game on a real lap
 - `lights.rs` checks the ten centres from S1, the five pairs and `common::shift::LimiterLamps` on the two over the gear. It checks the 42 px limit including glow and verifies that the other lights hold.
 - Write the recipe parts that hang on no question: the frame, the screen, the plate with its scoop.
 - Pass seven of `RESEARCH.md` covers P1 to P3, the toggles, the 1400 × 538 yoke (F27) and the slip limit of 1.0. Check the side bars, toggle and slant on the board.
-- Sort the 49 findings of issue 95 into three lists: gone with board v4, for the code, to answer. The closing review needs that table.
+- Reuse the existing #95 review table with 17 board, 11 code and 21 answer rows. All 49 still need an outcome.
 
 ## Open questions
 
