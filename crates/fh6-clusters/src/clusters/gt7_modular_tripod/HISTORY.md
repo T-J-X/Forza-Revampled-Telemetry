@@ -60,3 +60,7 @@ A car's own binnacle shows the dash at 0.44 to 0.9 of its size, where the full l
 
 ### 2026-12-22 · The compact layout in code, and the lenses on their caps
 `compact.rs` draws the approved board: the same dials, strip, gear box and lamps as the full layout, at the compact's own sizes, so both share one set of drawing functions. Two scales needed a rule the board's one car did not show: the speed's unit moves aside when a numeral would touch it (160 mph, 240 or 320 km/h), and the revs count in fives from 14,000 rpm. Writing it found a fault in the full layout: the lit lenses turned about their top edge and the rendered caps about their centre, up to 1 px apart at the strip's ends. Both now turn about the centre, and a test holds them to the recipe's own formula.
+
+### 2026-12-28 · Test the earlier alert against the current dials
+
+Design message 100 gives 30, 58 and 76 whole lenses at 7,000, 7,300 and 7,500 rpm on the 8,000 rpm example. The rig compares both alert settings for one review sequence, including the upshift during the cut. The Forge test checks both nominal radial fill offsets against the slot 2 cross-section in cockpit, hood and compact. No plate or drawing changed. The three GT7 dashboards still need their common setting. Plate v3 and its visual checks remain open.

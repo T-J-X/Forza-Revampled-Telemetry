@@ -3,6 +3,8 @@
 ## Now
 
 - Stage: plates
+- Source check on 2026-12-28 against `383fa6c9`. Run `cargo test --locked -p fh6-clusters --lib gt7_modular_tripod` and `cargo test --locked -p asset-forge --bin asset-forge recipes::gt7_modular_tripod::tests`. The 0.86 strip is exercised in a test rig only. A full strip one rpm before shift must leave the suggestion blank. The 60-frame comparison checks the tach value before drawing. Inspect both painted band ends separately.
+- Keep the current 0.93 setting, 276° dials and white digit as references while qualifying the changes below. Recover the matching `gt7mt_pit_garage_base.png`, `gt7mt_pit_garage.png` and `gt7mt_pit_garage.fp` from the look 5 texture cache before reusing its garage. Check the new black digit against the actual tile in each light. Use 4.5:1 after blur and include gear 10.
 - Board r5.1 passed its R0 on 2026-12-22 at 07:09 UTC, and plate v3 may go. r5 was held at 06:42.
 - Plate v3: five look tests are posted. Look 5 (08:48 UTC) has the final light and the garage made in ComfyUI, and the chat chose masters at 3x. A soft streak still runs between 80 and 100, one beside the 5, and one in both upper corners of the page window. No full render is posted.
 - Pushed (PR 149, `ba7730af`, 09:12 UTC): the code of both views and the six pages, its tests, and the recipe of plate v3. GitHub's check is green on that head (run 51019285839): fmt, clippy, all tests, `dash_gates`. No render of this code is posted, and goldens and live bench are still to do.

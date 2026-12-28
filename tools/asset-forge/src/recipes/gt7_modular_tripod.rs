@@ -1370,16 +1370,25 @@ mod tests {
             })
         };
         assert!(unbroken(&frame_section(5.6, 5.4, 0.0, 2.6)));
-        // In local px, the cluster draws the red zone from 4 px outside the dial, and its band
-        // up to 8.5 px inside it, 21.5 on the compact, where the ticks start at 25.
-        for (v, band, inner) in [(COCKPIT, 8.5, 15.1), (HOOD, 8.5, 15.1), (COMPACT, 21.5, 25.1)] {
+        // The dished track must cover both edges of the live fill, in the painter's local px.
+        // See RingSize::full and compact::RING in the cluster.
+        for (v, fill, inner) in [
+            (COCKPIT, [-12.0, -0.5], 15.1),
+            (HOOD, [-12.0, -0.5], 15.1),
+            (COMPACT, [-21.5, 0.0], 25.1),
+        ] {
             let section = ring_section(v.track, v.unit);
             assert!(unbroken(&section), "{}", v.name);
             let local = |p: &[f32; 2]| p[0] * v.unit;
             let points = section.iter().flat_map(|b| &b.points);
             assert!(points.map(local).all(|x| x <= RING_OUT + 1e-3 && x >= -inner - 1e-3));
             let track = &section.iter().find(|b| b.slot == 2).expect("track").points;
-            assert!(local(&track[0]) > -3.0 && local(&track[track.len() - 1]) < -band);
+            let span = [local(&track[track.len() - 1]), local(&track[0])];
+            assert!(
+                span[0] < fill[0] && span[1] > fill[1],
+                "{} track {span:?} fails to cover {fill:?}",
+                v.name
+            );
         }
     }
 

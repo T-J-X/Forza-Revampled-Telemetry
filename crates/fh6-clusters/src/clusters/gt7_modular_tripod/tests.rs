@@ -212,6 +212,78 @@ fn the_alert_progress_is_gt7s() {
     }
 }
 
+// Design message 100 advances the strip only. Exercise it locally until the three GT7
+// dashboards share the same setting. The current plates and defaults stay under test.
+fn board_rig() -> Rig {
+    let mut tokens = Tokens::default();
+    tokens.rev_stages.stage3 = 0.86;
+    Rig {
+        revs: Revs::new(&tokens),
+        ..Rig::new()
+    }
+}
+
+#[test]
+fn the_earlier_alert_does_not_call_for_the_next_gear_on_a_full_strip() {
+    let mut g = board_rig();
+    for (rpm, stage, lit, digit) in [
+        (6673.0, Stage::Rest, 0, None),
+        (6674.0, Stage::BuildUp, 1, None),
+        (7000.0, Stage::BuildUp, 30, None),
+        (7300.0, Stage::BuildUp, 58, None),
+        (7500.0, Stage::BuildUp, 76, None),
+        (7759.0, Stage::BuildUp, LENSES, None),
+        (7760.0, Stage::Shift, LENSES, Some(5)),
+        (7640.0, Stage::Shift, LENSES, Some(5)),
+        (7639.0, Stage::BuildUp, 89, None),
+        (6554.0, Stage::BuildUp, 1, None),
+        (6553.0, Stage::Rest, 0, None),
+    ] {
+        let r = g.feed(rpm, 8000.0, 0.97);
+        assert_eq!(
+            (r.strip.stage(), r.strip.lit(), r.slot.digit()),
+            (stage, lit, digit),
+            "{rpm}"
+        );
+    }
+    g.no_cue = true;
+    for (rpm, stage) in [(7760.0, Stage::Rest), (7880.0, Stage::Limiter)] {
+        let r = g.feed(rpm, 8000.0, 0.97);
+        assert_eq!((r.strip.stage(), r.slot.digit()), (stage, None), "{rpm}");
+    }
+}
+
+#[test]
+fn the_earlier_alert_leaves_the_band_peak_shift_and_cut_on_their_frames() {
+    let (mut live, mut board) = (Rig::new(), board_rig());
+    for i in 0..crate::review::SEQUENCE_FRAMES {
+        let packet = crate::review::sequence_frame(i);
+        let rpm = packet.current_engine_rpm;
+        live.gear = Gear::from_raw(packet.gear);
+        board.gear = live.gear;
+        let a = live.feed(rpm, packet.engine_max_rpm, 0.97);
+        let b = board.feed(rpm, packet.engine_max_rpm, 0.97);
+        assert_eq!(a.slot.digit(), b.slot.digit(), "suggestion at {i}");
+        assert_eq!(a.strip.tip(), b.strip.tip(), "tip at {i}");
+        assert_eq!(a.fill.rpm(), b.fill.rpm(), "band at {i}");
+        assert!(near(b.fill.rpm(), rpm, 100.0), "band error at {i}");
+        let (stage, count) = match i {
+            24..=26 => (Stage::BuildUp, [32, 62, 86][(i - 24) as usize]),
+            27 => (Stage::Shift, LENSES),
+            28..=42 => (Stage::Limiter, LENSES),
+            43 => (Stage::BuildUp, 21),
+            57..=59 => (Stage::BuildUp, [3, 7, 8][(i - 57) as usize]),
+            _ => (Stage::Rest, 0),
+        };
+        assert_eq!((b.strip.stage(), b.strip.lit()), (stage, count), "frame {i}");
+        assert_eq!(b.slot.digit(), (27..=41).contains(&i).then_some(4), "frame {i}");
+        if i == 42 {
+            // Fourth lands before the limiter releases. Do not suggest fifth on the upshift.
+            assert!(near(b.fill.rpm(), 8690.0, 1e-3));
+        }
+    }
+}
+
 #[test]
 fn the_four_stages_land_on_their_frames_and_let_go_120_rpm_under() {
     let mut g = Rig::new();
