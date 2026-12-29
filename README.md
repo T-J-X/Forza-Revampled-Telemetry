@@ -18,16 +18,18 @@ WheelDash is a Windows external instrument overlay for Forza Horizon 6. It reads
 
 ## Dashboard gallery
 
-<table>
-  <tr>
-    <td width="50%"><img src="tests/golden/images/LiquidGlass_02_mid_cruise.png" alt="Blue LiquidGlass speed and gear cockpit instruments" width="100%" /></td>
-    <td width="50%"><img src="tests/golden/images/PorscheAnalog_02_mid_cruise.png" alt="Porsche-inspired five round analog instruments" width="100%" /></td>
-  </tr>
-  <tr>
-    <td><strong>Liquid Glass</strong><br/>Cool blue highlights, a glass gear display and compact engine readouts.</td>
-    <td><strong>Porsche Analog</strong><br/>Five instrument faces, needle animation and centered gear indication.</td>
-  </tr>
-</table>
+All three displays use the same synthetic cruise scene at **118 mph in fourth gear**.
+Compare the Superscreen above with these two layouts.
+
+**Liquid Glass** puts the gear in the center, with speed on the left and
+power and boost on the right.
+
+![Liquid Glass at 118 mph and 5,200 rpm, showing gear 4, 104 hp and 5.6 psi.](tests/golden/images/LiquidGlass_02_mid_cruise.png)
+
+**Porsche Analog** puts the gear inside the central tachometer.
+The two small outer gauges show power and boost.
+
+![Porsche Analog with five round dials, speed at 118 mph and gear 4 in the tachometer.](tests/golden/images/PorscheAnalog_02_mid_cruise.png)
 
 These examples are retained synthetic-telemetry render fixtures, not approved final artwork. The catalogue contains both working dashboard implementations and experimental or unfinished designs. Explore its [design requirements](docs/DESIGN_BAR.md), [telemetry field matrix](docs/TELEMETRY_USAGE_MATRIX.md) and [golden-image methodology](docs/goldens.md).
 
@@ -52,13 +54,17 @@ cargo test --workspace
 cargo clippy --workspace -- -D warnings
 ```
 
-Offline tools for development and review:
+### Offline tools
 
-| Command | What it does |
-| :--- | :--- |
-| `cargo run --release -p preview-export` | Render clusters, scrim and OSD states to the local `mockups/` gallery (gitignored). |
-| `cargo run -p mock-udp -- --scenario bmw_m4_cs --port 8000` | Generate synthetic telemetry for local testing, without the game. |
-| `cargo run -p parity-dump -- tests/golden/packets` | Check the packet decoder against the retained synthetic fixtures. |
+**Preview the dashboard.** `cargo run --release -p preview-export` renders
+clusters, the scrim and OSD states in the local `mockups/` gallery.
+Git ignores this directory.
+
+**Send sample telemetry.** `cargo run -p mock-udp -- --scenario bmw_m4_cs --port 8000`
+starts a synthetic feed without the game.
+
+**Check packet decoding.** `cargo run -p parity-dump -- tests/golden/packets`
+compares the decoder with the retained synthetic fixtures.
 
 The Windows overlay binary is `FH6_WheelDash` in the `fh6-app` package. Treat it as a developer build, not an installer; live Forza testing and changes to an installed runtime require a separate review.
 
